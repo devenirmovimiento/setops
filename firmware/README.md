@@ -20,6 +20,27 @@ consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../do
   (tu usuario debe estar en el grupo `dialout`); en Windows y macOS hace falta el
   controlador de Silicon Labs.
 
+### Versiones fijadas
+
+| Qué | Versión | Dónde se fija |
+|---|---|---|
+| Plataforma `platformio/espressif32` | **9.0.0** (exacta) | `platformio.ini`, `[env:esp32dev]` |
+| Núcleo Arduino para ESP32 | **4.0.0**, sobre ESP-IDF 6.1.1 | Lo trae la plataforma |
+| ArduinoJson | **7.4.x** (`~7.4.3`) | `platformio.ini` y `lib/setops_core/library.json` |
+
+La plataforma no flota porque el firmware depende de la API de ESP-IDF (p. ej. la del
+perro guardián en `src/main.cpp`), que cambia entre versiones mayores. Para actualizar:
+
+1. Cambia el número en `platformio.ini`; en ArduinoJson, también en
+   `lib/setops_core/library.json`.
+2. `pio run -e esp32dev` (descarga lo nuevo) sin errores ni avisos nuevos, y
+   `pio test -e native`.
+3. `pio pkg list -e esp32dev` dice lo que ha quedado instalado. Actualiza esta tabla con
+   ello; las versiones del núcleo y de ESP-IDF están en el `versions.txt` del paquete
+   `framework-arduinoespressif32-esp32-libs` (en `~/.platformio/packages/`).
+4. Antes de actualizar las cajas, pruébalo en una placa: compilar no demuestra que el
+   perro guardián, la WiFi, los sensores o la actualización por WiFi sigan funcionando.
+
 ## Compilar, flashear y probar
 
 Desde `firmware/`:
