@@ -5,8 +5,9 @@ SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guard
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
 > **Estado (0.3.0)**: el lazo de control está en marcha y no necesita ni la web ni la
-> WiFi, y el firmware se puede actualizar por WiFi. Todavía no se ha probado en una
-> placa real con actuadores conectados.
+> WiFi, y el firmware se puede actualizar por WiFi. Se ha flasheado en una placa real,
+> todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
+> de las cargas no están probados con hardware.
 >
 > **Si la placa lleva un firmware anterior al 0.3.0, hay que flashearla una vez más por
 > USB**: ha cambiado la tabla de particiones (ver «Actualizar por WiFi»). No pierde la

@@ -1,0 +1,93 @@
+# Hoja de ruta
+
+Lo que falta en setops, ordenado por olas, y lo que se ha descartado. Aprobada el
+2026-12-03. Una casilla sin marcar es algo que **todavía no existe** o no está comprobado.
+
+**Cada tarea que cierre una parte de esta hoja de ruta la pone al día** en el mismo PR:
+marca su casilla o, si cambia el alcance, corrige su línea.
+
+## Punto de partida
+
+El firmware 0.3.0 tiene lectura de sensores, lazo de control con salvaguardas, API HTTP y
+actualización por WiFi. La web da de alta estaciones, muestra su estado, guarda el
+histórico, cambia consignas con perfiles de cultivo y tiene imagen Docker y simulador.
+El firmware se ha flasheado en una placa real, sin sensores ni actuadores cableados.
+
+## Ola 1: errores que cuestan datos y cimientos
+
+- [ ] Pedir confirmación antes de quitar una estación y avisar de que se borra su histórico
+- [ ] Fijar las versiones de la plataforma y de las bibliotecas en PlatformIO
+- [ ] Comprobar firmware y web en cada PR (GitHub Actions)
+- [ ] Contrato: `mac` en `/api/estado` y capacidades en `/api/info`
+- [ ] Tolerar fallos sueltos de sensor y recuperar el bus I²C
+- [ ] Diagnóstico en `/api/estado`: motivo del reinicio, memoria y retraso del lazo
+
+## Ola 2: identidad, histórico y acceso
+
+- [ ] Verificar la identidad de cada estación, refrescar nombre y versión y validar sus respuestas
+- [ ] Guardar en el histórico la actividad de los actuadores y los datos secundarios
+- [ ] Mostrar la actividad de los actuadores en las gráficas
+- [ ] Registro de eventos de cada estación
+- [ ] Exportar el histórico a CSV y descargar una copia de la base de datos
+- [ ] Pruebas de humo de extremo a extremo con el simulador
+- [ ] Contraseña opcional de acceso a la web
+
+## Ola 3: alertas, ajustes y salvaguardas
+
+- [ ] Alertas por ntfy, webhook o Telegram, enviadas desde la web
+- [ ] Ajustes de instalación por API y desde el panel
+- [ ] Configurar el SCD40 (autocalibración, altitud) y recalibrarlo, también desde el panel
+- [ ] Salvaguarda de actuador sin efecto (atomizadores o calentador; p. ej. depósito vacío)
+- [ ] Accesibilidad del panel y de las gráficas
+
+## Ola 4: cultivo y funciones avanzadas
+
+- [ ] Cultivos (lotes) y diario por estación
+- [ ] Cambio de fase programado (aplicar un perfil en una fecha)
+- [ ] Actualizar el firmware de una estación desde el panel
+- [ ] Token opcional para las escrituras de la API
+- [ ] Agregados horarios y retención configurable del histórico
+- [ ] Nebulización por ráfagas con reposo
+
+## Ola 5: publicación
+
+- [ ] Decidir la licencia y la visibilidad del repositorio
+- [ ] Licencia, guía para contribuir y política de seguridad
+- [ ] Versión única y publicación automática de firmware e imagen al etiquetar
+- [ ] Instalador del firmware desde el navegador
+
+## Fuera de las olas
+
+- [ ] Guía de construcción de una estación dentro de la web
+
+## Depende de pruebas físicas
+
+Necesita material, una placa o una caja montada; no se puede dar por hecho solo con tests
+o con el simulador.
+
+- [ ] Inventariar el hardware y comprar lo que falta (ver [hardware.md](hardware.md))
+- [ ] Probar en una placa real el portal, mDNS, la API y el fallo de sensor
+- [ ] Probar en banco el lazo de control, las salvaguardas y el perro guardián
+- [ ] Probar la actualización por WiFi en una placa real
+- [ ] Probar en banco los fallos sueltos de sensor, el diagnóstico y el actuador sin efecto
+- [ ] Montar la primera caja y probarla 48 h
+- [ ] Poner la altitud y calibrar al aire libre el SCD40 de cada caja
+
+## Despliegue
+
+Depende del servidor donde corra la web, no del código.
+
+- [ ] Comprobar `docker build` y el contenedor en una máquina con Docker
+- [ ] Desplegar la web en un servidor, accesible solo por la red privada
+- [ ] Definir `SETOPS_TZ` en el despliegue
+- [ ] Elegir y configurar el canal de alertas
+
+## Descartado
+
+| Qué | Por qué |
+|---|---|
+| MQTT y cualquier flujo iniciado por la placa | La red de las estaciones no puede iniciar conexiones: siempre es la web la que llama |
+| Control PID | Los actuadores son todo o nada y el proceso es lento: basta la histéresis |
+| Control de luz | No hay hardware para ello |
+| Notificaciones push del navegador | Exigen HTTPS y la web se sirve por HTTP en la red privada |
+| Internacionalización (i18n) | El proyecto es en español |
