@@ -288,7 +288,7 @@ fallo:
 | `nombre`, `mac`, `version` | string | Como en `/api/info`, para no tener que cruzar llamadas. `mac` dice quién responde aunque la IP haya cambiado de dueño. Falta en los firmwares anteriores a este campo |
 | `uptime_s` | entero | Segundos desde el arranque. Si baja, la estación se reinició |
 | `wifi_rssi_dbm` | entero \| null | Intensidad de la señal WiFi |
-| `sensores.<sensor>.ok` | booleano | `false` si la última lectura falló o es más vieja que 30 s |
+| `sensores.<sensor>.ok` | booleano | `false` si el sensor está caído (3 lecturas fallidas seguidas, o `saturado` desde el primer aviso) o si su última lectura válida tiene más de 30 s. Uno o dos fallos sueltos no lo cambian: mientras tanto vale la última lectura válida, nunca más vieja de 30 s |
 | `sensores.<sensor>.edad_s` | entero \| null | Segundos desde la última lectura válida; `null` si nunca la hubo |
 | `sensores.sht45.temperatura_c`, `humedad_pct` | número \| null | `null` si `ok` es `false` |
 | `sensores.scd40.co2_ppm` | entero \| null | `null` si `ok` es `false` |
@@ -300,11 +300,11 @@ fallo:
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
 | `actuadores.<id>.encendido_s` | entero | Segundos que lleva encendido en este tramo; `0` si está apagado |
 | `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad; `0` si no está bloqueado |
-| `fallos` | array | Fallos activos. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura |
+| `fallos` | array | Fallos activos: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura |
 | `fallos[].sensor` | string | `sht45` o `scd40` |
 | `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`) |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
-| `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo |
+| `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar |
 | `ota` | objeto | Igual que en `/api/info`: `habilitado`, `particion` y `confirmado`. Va al final, después de `fallos` (los ejemplos de arriba no lo muestran) |
 
 Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`.
@@ -332,7 +332,7 @@ desactivar desde la API:
 - **Arranque**: todo apagado salvo una renovación de aire, que empieza nada más
   arrancar. Atomizadores y calentador van con `motivo: "fallo_sensor"` hasta que el
   SHT45 da su primera lectura válida.
-- **SHT45 caído** (sin respuesta, lectura de más de 30 s o `saturado`): atomizadores y
+- **SHT45 caído** (3 fallos seguidos, lectura de más de 30 s o `saturado`): atomizadores y
   calentador apagados con `motivo: "fallo_sensor"`. El calentador no usa la temperatura
   del SCD40 como respaldo. Al volver el sensor se decide de nuevo desde apagado.
 - **SCD40 caído**: el ventilador sigue con el ciclo mínimo de renovación (más aire fresco
