@@ -4,6 +4,7 @@ import { buscarEstacion } from "@/lib/estaciones";
 import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, leerHistorico, type RangoHistorico } from "@/lib/historico";
 import { recolector } from "@/lib/recolector";
+import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioConsignas } from "../../componentes/formulario-consignas";
@@ -35,7 +36,8 @@ export default async function PanelEstacion({
   const { segundos, cubo_s } = RANGOS_HISTORICO[rango];
   const desde_s = hasta_s - segundos;
   const puntos = leerHistorico(estacion.id, rango, hasta_s);
-  const comun = { puntos, desde_s, hasta_s, cubo_s };
+  const zona = zonaHoraria();
+  const comun = { puntos, desde_s, hasta_s, cubo_s, zona };
   const c = vivo.consignas;
 
   return (
@@ -145,7 +147,7 @@ export default async function PanelEstacion({
         <p className="meta">
           Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
           banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
-          la estación o la web estaban apagadas.
+          la estación o la web estaban apagadas. Horas en la zona {zona}.
         </p>
       </section>
     </>

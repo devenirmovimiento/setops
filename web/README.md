@@ -111,6 +111,13 @@ Publica el puerto en la IP privada del servidor (LAN o tailnet), no en todas sus
 interfaces. El `docker-compose.yml` de ejemplo lo deja en `127.0.0.1`: cámbialo por esa
 IP.
 
+**Zona horaria.** Las gráficas se dibujan en el servidor, y dentro del contenedor la hora
+es UTC. Pon `SETOPS_TZ` con el nombre IANA de tu zona (`SETOPS_TZ=Europe/Madrid`, o
+`-e SETOPS_TZ=Europe/Madrid` en `docker run`) para que las marcas del eje (cada 4 h,
+cada medianoche) y sus etiquetas sigan tu reloj, también los días de cambio de hora. Sin
+ella se usa la zona del proceso; si el valor no es válido, la web lo avisa en el registro
+y usa también la del proceso. El pie del histórico dice qué zona se está usando.
+
 Cómo es la imagen (`Dockerfile`):
 
 - Multietapa, con la salida `standalone` de Next.js sobre `node:22-alpine`, y corre como

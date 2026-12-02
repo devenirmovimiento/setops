@@ -15,6 +15,9 @@ services:
       # mDNS no cruza la red de Docker: las estaciones se dan de alta por IP fija.
       # Con `network_mode: host` y el servidor en la LAN de las cajas se puede poner "si".
       SETOPS_MDNS: "no"
+      # Zona horaria de las horas de las gráficas (nombre IANA). Sin ella se usa la del
+      # contenedor, que es UTC.
+      # SETOPS_TZ: Europe/Madrid
     volumes:
       - setops-datos:/data
 

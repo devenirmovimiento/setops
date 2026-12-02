@@ -173,9 +173,10 @@ describe("geometría de las gráficas", () => {
 
   it("marcas X: cada 4 h en 24 h y diarias en 7 días", () => {
     const fin = INICIO / 1000;
-    const horas = marcasX(fin - 86_400, fin);
+    const zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const horas = marcasX(fin - 86_400, fin, zona);
     expect(horas.length).toBeGreaterThanOrEqual(6);
     expect(horas.every((t) => new Date(t * 1000).getHours() % 4 === 0)).toBe(true);
-    expect(marcasX(fin - 7 * 86_400, fin)).toHaveLength(7);
+    expect(marcasX(fin - 7 * 86_400, fin, zona)).toHaveLength(7);
   });
 });
