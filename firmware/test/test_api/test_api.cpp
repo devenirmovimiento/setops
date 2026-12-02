@@ -1,0 +1,393 @@
+// La API contra el contrato de docs/api.md: cuerpos exactos, códigos y cabeceras.
+#include <unity.h>
+
+#include <cstring>
+#include <string>
+
+#include "api.h"
+
+using namespace setops;
+
+namespace {
+
+Consignas consignas;
+Instantanea foto;
+bool guardado_ok;
+int guardados;
+Consignas ultimas_guardadas;
+Entorno entorno;
+
+Instantanea foto_base() {
+  Instantanea f;
+  f.nombre = "caja1";
+  f.version = "0.1.0";
+  f.uptime_s = 86412;
+  f.wifi_conectada = true;
+  f.wifi_rssi_dbm = -61;
+  f.sht45 = SeguimientoSensor(0);
+  f.scd40 = SeguimientoSensor(0);
+  f.sht45.lectura_valida(86410);
+  f.lectura_sht45.temperatura_c = 21.4;
+  f.lectura_sht45.humedad_pct = 91.2;
+  f.scd40.lectura_valida(86409);
+  f.lectura_scd40.co2_ppm = 734;
+  f.lectura_scd40.temperatura_c = 21.9;
+  f.lectura_scd40.humedad_pct = 88.5;
+  f.atomizador_a = actuador_sin_control(true);
+  f.atomizador_b = actuador_sin_control(true);
+  f.ventilador = actuador_sin_control(true);
+  f.calentador = actuador_sin_control(true);
+  return f;
+}
+
+Respuesta pedir(const char* metodo, const char* ruta) {
+  Peticion p;
+  p.metodo = metodo;
+  p.ruta = ruta;
+  return atender(p, entorno);
+}
+
+Respuesta put(const std::string& cuerpo, const char* tipo = "application/json") {
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/consignas";
+  if (tipo != nullptr) {
+    p.tiene_tipo_contenido = true;
+    p.tipo_contenido = tipo;
+  }
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  return atender(p, entorno);
+}
+
+void espera_error(const Respuesta& r, int http, const char* codigo) {
+  TEST_ASSERT_EQUAL(http, r.codigo);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL_STRING(codigo, d["error"]["codigo"].as<const char*>());
+  TEST_ASSERT_TRUE(d["error"]["mensaje"].is<const char*>());
+  TEST_ASSERT_TRUE(d["error"]["detalles"].is<JsonArrayConst>());
+}
+
+const char* const FABRICA =
+    "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5},"
+    "\"co2\":{\"maximo_ppm\":800},"
+    "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
+    "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
+    "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
+    "\"calentador_s\":600,\"pausa_s\":300}}";
+
+const char* const ACTUADORES_SIN_CONTROL =
+    "\"actuadores\":{"
+    "\"atomizador_a\":{\"instalado\":true,\"encendido\":false,\"motivo\":\"sin_control\","
+    "\"encendido_s\":0,\"bloqueo_restante_s\":0},"
+    "\"atomizador_b\":{\"instalado\":true,\"encendido\":false,\"motivo\":\"sin_control\","
+    "\"encendido_s\":0,\"bloqueo_restante_s\":0},"
+    "\"ventilador\":{\"instalado\":true,\"encendido\":false,\"potencia_pct\":0,"
+    "\"motivo\":\"sin_control\",\"encendido_s\":0,\"bloqueo_restante_s\":0},"
+    "\"calentador\":{\"instalado\":true,\"encendido\":false,\"motivo\":\"sin_control\","
+    "\"encendido_s\":0,\"bloqueo_restante_s\":0}},";
+
+}  // namespace
+
+void setUp() {
+  consignas = consignas_de_fabrica();
+  foto = foto_base();
+  guardado_ok = true;
+  guardados = 0;
+  entorno = Entorno();
+  entorno.identidad = {"caja1", "24:6F:28:A1:B2:C3", "0.1.0", "esp32-devkit-38"};
+  entorno.consignas = &consignas;
+  entorno.guardar = [](const Consignas& c) {
+    guardados++;
+    ultimas_guardadas = c;
+    return guardado_ok;
+  };
+  entorno.instantanea = []() { return foto; };
+}
+
+void tearDown() {}
+
+void test_info() {
+  Respuesta r = pedir("GET", "/api/info");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\"}",
+      r.cuerpo.c_str());
+}
+
+void test_estado_con_todo_en_orden() {
+  Respuesta r = pedir("GET", "/api/estado");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  std::string esperado =
+      std::string("{\"nombre\":\"caja1\",\"version\":\"0.1.0\",\"uptime_s\":86412,"
+                  "\"wifi_rssi_dbm\":-61,"
+                  "\"sensores\":{"
+                  "\"sht45\":{\"ok\":true,\"temperatura_c\":21.4,\"humedad_pct\":91.2,"
+                  "\"edad_s\":2},"
+                  "\"scd40\":{\"ok\":true,\"co2_ppm\":734,\"temperatura_c\":21.9,"
+                  "\"humedad_pct\":88.5,\"edad_s\":3}},"
+                  "\"control\":{\"temperatura_c\":21.4,\"humedad_pct\":91.2,\"co2_ppm\":734},") +
+      ACTUADORES_SIN_CONTROL + "\"fallos\":[]}";
+  TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
+}
+
+void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
+  // El ejemplo del contrato: última lectura válida en 90047, falla desde entonces.
+  foto.uptime_s = 90121;
+  foto.wifi_rssi_dbm = -63;
+  foto.sht45 = SeguimientoSensor(0);
+  foto.sht45.lectura_valida(90047);
+  foto.sht45.fallo(90047, CodigoFallo::SinRespuesta);
+  foto.scd40.lectura_valida(90117);
+  foto.lectura_scd40.co2_ppm = 812;
+  foto.lectura_scd40.temperatura_c = 19.8;
+  foto.lectura_scd40.humedad_pct = 86.1;
+
+  Respuesta r = pedir("GET", "/api/estado");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  std::string esperado =
+      std::string("{\"nombre\":\"caja1\",\"version\":\"0.1.0\",\"uptime_s\":90121,"
+                  "\"wifi_rssi_dbm\":-63,"
+                  "\"sensores\":{"
+                  "\"sht45\":{\"ok\":false,\"temperatura_c\":null,\"humedad_pct\":null,"
+                  "\"edad_s\":74},"
+                  "\"scd40\":{\"ok\":true,\"co2_ppm\":812,\"temperatura_c\":19.8,"
+                  "\"humedad_pct\":86.1,\"edad_s\":4}},"
+                  "\"control\":{\"temperatura_c\":null,\"humedad_pct\":null,\"co2_ppm\":812},") +
+      ACTUADORES_SIN_CONTROL +
+      "\"fallos\":[{\"sensor\":\"sht45\",\"codigo\":\"sin_respuesta\","
+      "\"mensaje\":\"El SHT45 no responde en 0x44\",\"desde_s\":90047}]}";
+  TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
+}
+
+void test_estado_sin_ninguna_lectura_todavia() {
+  foto.uptime_s = 3;
+  foto.wifi_conectada = false;
+  foto.sht45 = SeguimientoSensor(0);
+  foto.scd40 = SeguimientoSensor(0);
+  // El SHT45 ni contesta; el SCD40 aún no ha dado su primer dato.
+  foto.sht45.fallo(1, CodigoFallo::SinRespuesta);
+
+  Respuesta r = pedir("GET", "/api/estado");
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_TRUE(d["wifi_rssi_dbm"].isNull());
+  TEST_ASSERT_FALSE(d["sensores"]["sht45"]["ok"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["sht45"]["temperatura_c"].isNull());
+  TEST_ASSERT_TRUE(d["sensores"]["sht45"]["humedad_pct"].isNull());
+  TEST_ASSERT_TRUE(d["sensores"]["sht45"]["edad_s"].isNull());
+  TEST_ASSERT_FALSE(d["sensores"]["scd40"]["ok"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["scd40"]["co2_ppm"].isNull());
+  TEST_ASSERT_TRUE(d["sensores"]["scd40"]["edad_s"].isNull());
+  TEST_ASSERT_TRUE(d["control"]["co2_ppm"].isNull());
+  TEST_ASSERT_EQUAL(1, d["fallos"].size());
+  TEST_ASSERT_EQUAL_STRING("sht45", d["fallos"][0]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL(1, d["fallos"][0]["desde_s"].as<int>());
+  // Ningún valor desconocido sale como 0.
+  TEST_ASSERT_NULL(strstr(r.cuerpo.c_str(), "\"temperatura_c\":0"));
+  TEST_ASSERT_NULL(strstr(r.cuerpo.c_str(), "\"co2_ppm\":0"));
+}
+
+void test_estado_con_lectura_vieja_y_cada_codigo_de_fallo() {
+  foto.uptime_s = 86500;  // el SCD40 lleva 91 s callado
+  foto.sht45.fallo(86480, CodigoFallo::Saturado);
+  Respuesta r = pedir("GET", "/api/estado");
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_FALSE(d["sensores"]["scd40"]["ok"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["scd40"]["co2_ppm"].isNull());
+  TEST_ASSERT_EQUAL(91, d["sensores"]["scd40"]["edad_s"].as<int>());
+  TEST_ASSERT_EQUAL(2, d["fallos"].size());
+  TEST_ASSERT_EQUAL_STRING("saturado", d["fallos"][0]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("El SHT45 está saturado por condensación",
+                           d["fallos"][0]["mensaje"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("scd40", d["fallos"][1]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_respuesta", d["fallos"][1]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("El SCD40 no responde en 0x62",
+                           d["fallos"][1]["mensaje"].as<const char*>());
+  TEST_ASSERT_EQUAL(86439, d["fallos"][1]["desde_s"].as<int>());
+
+  foto.scd40.fallo(86500, CodigoFallo::Crc);
+  d.clear();
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_EQUAL_STRING("crc", d["fallos"][1]["codigo"].as<const char*>());
+  foto.scd40.fallo(86500, CodigoFallo::FueraDeRango);
+  d.clear();
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_EQUAL_STRING("fuera_de_rango", d["fallos"][1]["codigo"].as<const char*>());
+}
+
+void test_estado_actuador_no_instalado_y_encendido() {
+  foto.calentador = actuador_sin_control(false);
+  // Como lo rellenará el lazo de control: ventilador renovando al 100 %.
+  foto.ventilador.encendido = true;
+  foto.ventilador.motivo = motivo::RENOVACION;
+  foto.ventilador.encendido_s = 37;
+  foto.ventilador_potencia_pct = 100;
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  JsonObjectConst calentador = d["actuadores"]["calentador"];
+  TEST_ASSERT_FALSE(calentador["instalado"].as<bool>());
+  TEST_ASSERT_FALSE(calentador["encendido"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("no_instalado", calentador["motivo"].as<const char*>());
+  TEST_ASSERT_TRUE(calentador["potencia_pct"].isNull());
+  JsonObjectConst ventilador = d["actuadores"]["ventilador"];
+  TEST_ASSERT_TRUE(ventilador["encendido"].as<bool>());
+  TEST_ASSERT_EQUAL(100, ventilador["potencia_pct"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("renovacion", ventilador["motivo"].as<const char*>());
+  TEST_ASSERT_EQUAL(37, ventilador["encendido_s"].as<int>());
+}
+
+void test_get_consignas() {
+  Respuesta r = pedir("GET", "/api/consignas");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(FABRICA, r.cuerpo.c_str());
+}
+
+void test_put_parcial_del_contrato() {
+  Respuesta r = put("{\"humedad\": { \"objetivo_pct\": 92 },\"renovacion\": { \"periodo_s\": 600 }}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  const char* esperado =
+      "{\"humedad\":{\"objetivo_pct\":92,\"banda_pct\":5},"
+      "\"co2\":{\"maximo_ppm\":800},"
+      "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
+      "\"renovacion\":{\"periodo_s\":600,\"duracion_s\":60},"
+      "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
+      "\"calentador_s\":600,\"pausa_s\":300}}";
+  TEST_ASSERT_EQUAL_STRING(esperado, r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(1, guardados);
+  TEST_ASSERT_EQUAL_DOUBLE(92, ultimas_guardadas.humedad_objetivo_pct);
+  // El siguiente GET ya las devuelve.
+  TEST_ASSERT_EQUAL_STRING(esperado, pedir("GET", "/api/consignas").cuerpo.c_str());
+}
+
+void test_put_acepta_content_type_con_charset() {
+  TEST_ASSERT_EQUAL(200, put("{}", "Application/JSON; charset=utf-8").codigo);
+}
+
+void test_put_rechazado_del_contrato() {
+  Respuesta r = put("{\"humedad\":{\"objetivo_pct\":97,\"banda_pct\":4},"
+                    "\"tiempos_maximos\":{\"calentador_s\":3600}}");
+  TEST_ASSERT_EQUAL(422, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"error\":{\"codigo\":\"consigna_invalida\","
+      "\"mensaje\":\"Hay consignas que no valen; no se ha cambiado nada\","
+      "\"detalles\":["
+      "{\"campo\":\"tiempos_maximos.calentador_s\",\"motivo\":\"debe estar entre 60 y 1800\"},"
+      "{\"campo\":\"humedad\",\"motivo\":\"objetivo_pct + banda_pct debe ser como mucho 99 "
+      "(es 101)\"}]}}",
+      r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(0, guardados);
+  TEST_ASSERT_EQUAL_STRING(FABRICA, pedir("GET", "/api/consignas").cuerpo.c_str());
+}
+
+void test_put_campo_desconocido() {
+  Respuesta r = put("{\"humedad\":{\"objetivo\":92}}");
+  espera_error(r, 422, "consigna_invalida");
+  JsonDocument d;
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL_STRING("humedad.objetivo", d["error"]["detalles"][0]["campo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("campo desconocido",
+                           d["error"]["detalles"][0]["motivo"].as<const char*>());
+  TEST_ASSERT_EQUAL(0, guardados);
+}
+
+void test_put_json_invalido() {
+  espera_error(put("{\"humedad\":"), 400, "json_invalido");
+  espera_error(put(""), 400, "json_invalido");
+  espera_error(put("[1,2,3]"), 400, "json_invalido");
+  espera_error(put("\"hola\""), 400, "json_invalido");
+  espera_error(put("null"), 400, "json_invalido");
+  TEST_ASSERT_EQUAL(0, guardados);
+}
+
+void test_put_sin_content_type_json() {
+  espera_error(put("{}", nullptr), 415, "tipo_no_soportado");
+  espera_error(put("{}", "text/plain"), 415, "tipo_no_soportado");
+  espera_error(put("humedad=92", "application/x-www-form-urlencoded"), 415, "tipo_no_soportado");
+  TEST_ASSERT_EQUAL(0, guardados);
+}
+
+void test_put_cuerpo_demasiado_grande() {
+  // 2048 bytes justos pasan el control de tamaño (y fallan luego por otro motivo).
+  std::string justo = "{\"humedad\":{\"objetivo_pct\":92}" + std::string(2048 - 31, ' ') + "}";
+  TEST_ASSERT_EQUAL(2048, justo.size());
+  TEST_ASSERT_EQUAL(200, put(justo).codigo);
+  espera_error(put(justo + " "), 413, "cuerpo_demasiado_grande");
+
+  // Basta con que lo declare Content-Length, aunque el cuerpo no se haya leído.
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/consignas";
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.longitud_cuerpo = 1000000;
+  espera_error(atender(p, entorno), 413, "cuerpo_demasiado_grande");
+}
+
+void test_put_fallo_al_guardar() {
+  guardado_ok = false;
+  espera_error(put("{\"co2\":{\"maximo_ppm\":1000}}"), 500, "error_interno");
+  // Las anteriores siguen en uso.
+  TEST_ASSERT_EQUAL_STRING(FABRICA, pedir("GET", "/api/consignas").cuerpo.c_str());
+}
+
+void test_metodo_no_permitido_lleva_allow() {
+  Respuesta r = pedir("POST", "/api/consignas");
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"error\":{\"codigo\":\"metodo_no_permitido\","
+      "\"mensaje\":\"Esta ruta solo admite GET y PUT\",\"detalles\":[]}}",
+      r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(405, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("GET, PUT", r.allow.c_str());
+
+  r = pedir("DELETE", "/api/consignas");
+  espera_error(r, 405, "metodo_no_permitido");
+  r = pedir("PUT", "/api/estado");
+  espera_error(r, 405, "metodo_no_permitido");
+  TEST_ASSERT_EQUAL_STRING("GET", r.allow.c_str());
+  r = pedir("POST", "/api/info");
+  espera_error(r, 405, "metodo_no_permitido");
+  TEST_ASSERT_EQUAL_STRING("GET", r.allow.c_str());
+}
+
+void test_ruta_que_no_existe() {
+  espera_error(pedir("GET", "/api/nada"), 404, "no_encontrado");
+  espera_error(pedir("GET", "/api"), 404, "no_encontrado");
+  espera_error(pedir("GET", "/api/estado/"), 404, "no_encontrado");
+  espera_error(pedir("PUT", "/api/consignas/humedad"), 404, "no_encontrado");
+  TEST_ASSERT_EQUAL_STRING("", pedir("GET", "/api/nada").allow.c_str());
+}
+
+void test_es_ruta_api() {
+  TEST_ASSERT_TRUE(es_ruta_api("/api"));
+  TEST_ASSERT_TRUE(es_ruta_api("/api/estado"));
+  TEST_ASSERT_FALSE(es_ruta_api("/"));
+  TEST_ASSERT_FALSE(es_ruta_api("/apiario"));
+  TEST_ASSERT_FALSE(es_ruta_api("/guardar"));
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_info);
+  RUN_TEST(test_estado_con_todo_en_orden);
+  RUN_TEST(test_estado_con_el_sht45_caido_da_null_y_no_ceros);
+  RUN_TEST(test_estado_sin_ninguna_lectura_todavia);
+  RUN_TEST(test_estado_con_lectura_vieja_y_cada_codigo_de_fallo);
+  RUN_TEST(test_estado_actuador_no_instalado_y_encendido);
+  RUN_TEST(test_get_consignas);
+  RUN_TEST(test_put_parcial_del_contrato);
+  RUN_TEST(test_put_acepta_content_type_con_charset);
+  RUN_TEST(test_put_rechazado_del_contrato);
+  RUN_TEST(test_put_campo_desconocido);
+  RUN_TEST(test_put_json_invalido);
+  RUN_TEST(test_put_sin_content_type_json);
+  RUN_TEST(test_put_cuerpo_demasiado_grande);
+  RUN_TEST(test_put_fallo_al_guardar);
+  RUN_TEST(test_metodo_no_permitido_lleva_allow);
+  RUN_TEST(test_ruta_que_no_existe);
+  RUN_TEST(test_es_ruta_api);
+  return UNITY_END();
+}

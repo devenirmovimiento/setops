@@ -46,8 +46,10 @@ Cada estación se anuncia con:
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna` en esta versión; `token` cuando la haya (ver más abajo) |
 
-`<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. Se fija
-al flashear o aprovisionar la estación; esta versión de la API no lo cambia.
+`<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
+fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
+Se cambia en el portal de configuración del firmware (ver `firmware/README.md`); esta
+versión de la API no lo cambia.
 
 La web identifica cada estación por su **MAC**, no por la IP ni por el nombre: la IP
 puede cambiar con DHCP y el nombre puede repetirse por error. Si mDNS no funciona en la
@@ -256,9 +258,9 @@ fallo:
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
 | `actuadores.<id>.encendido_s` | entero | Segundos que lleva encendido en este tramo; `0` si está apagado |
 | `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad; `0` si no está bloqueado |
-| `fallos` | array | Fallos activos. Vacío si todo va bien |
+| `fallos` | array | Fallos activos. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura |
 | `fallos[].sensor` | string | `sht45` o `scd40` |
-| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado, ver `docs/hardware.md`) |
+| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`) |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
 | `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo |
 
@@ -277,6 +279,7 @@ Si en el futuro se añade el ventilador interior de mezcla, entrará como
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
 | `fallo_sensor` | apagado | Falta el sensor del que depende |
 | `no_instalado` | apagado | La caja no tiene esa pieza |
+| `sin_control` | apagado | El firmware no tiene lazo de control (versión `0.1.0`): todos los actuadores instalados van apagados con este motivo |
 
 #### Comportamiento ante fallos (salvaguardas)
 
