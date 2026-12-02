@@ -1,0 +1,508 @@
+# API HTTP de la estación
+
+Contrato entre el firmware (`firmware/`) y la web (`web/`). Cada ESP32 expone esta API
+en la LAN; la web la consume para mostrar el estado, guardar el histórico y cambiar
+consignas. **Si cambias un lado, actualiza este documento y el otro lado en el mismo PR.**
+
+La estación no depende de la API para funcionar: el lazo de control corre en el ESP32 y
+las consignas viven en su NVS. La API solo deja leer y cambiar consignas.
+
+## Convenciones
+
+- **Transporte**: HTTP/1.1 sin TLS, puerto **80**, solo en la LAN.
+- **Formato**: JSON en UTF-8. Las peticiones con cuerpo llevan
+  `Content-Type: application/json`; las respuestas, `application/json; charset=utf-8`.
+- **Nombres de campo**: en español, `snake_case`, sin tildes.
+- **Unidades**: temperatura en °C, humedad relativa en %, CO₂ en ppm, tiempos en
+  segundos (los campos de tiempo terminan en `_s`). Los decimales usan punto y como
+  mucho un decimal en temperatura y humedad.
+- **Valores desconocidos**: un dato que no se puede medir va como `null`, nunca como
+  `0`, `-1` ni `NaN`.
+- **Tiempo**: el ESP32 puede no tener hora real. Toda referencia temporal es relativa al
+  arranque (`uptime_s`, `desde_s`). La web pone la marca de tiempo al recibir la lectura.
+- **Versión del contrato**: `GET /api/info` devuelve `api` (entero, ahora `1`). Se sube
+  solo con cambios incompatibles (quitar o renombrar campos, cambiar unidades). Añadir
+  campos no sube la versión: la web debe ignorar los que no conozca.
+- **Tamaño**: el cuerpo de una petición no pasa de 2 KiB.
+- **CORS**: no se envían cabeceras CORS. La web llama a las estaciones desde su servidor
+  (rutas o acciones de Next.js), nunca desde el navegador.
+- **Frecuencia**: el SCD40 da un dato cada 5 s. La web no debe consultar `/api/estado`
+  más de una vez cada 5 s por estación; lo recomendado es cada 10 s.
+
+## Descubrimiento por mDNS
+
+Cada estación se anuncia con:
+
+- **Nombre de host**: `setops-<nombre>.local` (p. ej. `setops-caja1.local`).
+- **Servicio DNS-SD**: `_setops._tcp`, puerto 80, nombre de instancia `<nombre>`.
+- **Registros TXT**:
+
+| Clave | Ejemplo | Significado |
+|---|---|---|
+| `nombre` | `caja1` | Nombre de la estación |
+| `mac` | `24:6F:28:A1:B2:C3` | MAC de la interfaz WiFi, identificador estable |
+| `version` | `0.1.0` | Versión del firmware |
+| `api` | `1` | Versión de este contrato |
+| `ruta` | `/api` | Prefijo de la API |
+| `auth` | `ninguna` | `ninguna` en esta versión; `token` cuando la haya (ver más abajo) |
+
+`<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. Se fija
+al flashear o aprovisionar la estación; esta versión de la API no lo cambia.
+
+La web identifica cada estación por su **MAC**, no por la IP ni por el nombre: la IP
+puede cambiar con DHCP y el nombre puede repetirse por error. Si mDNS no funciona en la
+red, la estación se da de alta por IP y se comprueba con `GET /api/info`.
+
+Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
+
+## Endpoints
+
+| Método | Ruta | Uso |
+|---|---|---|
+| `GET` | `/api/info` | Identidad de la estación |
+| `GET` | `/api/estado` | Lecturas, actuadores y fallos |
+| `GET` | `/api/consignas` | Consignas en uso |
+| `PUT` | `/api/consignas` | Cambiar consignas |
+
+### `GET /api/info`
+
+Identidad de la estación. Es barato y no toca los sensores: sirve para el alta y como
+comprobación de que la estación responde.
+
+```http
+GET /api/info HTTP/1.1
+Host: setops-caja1.local
+```
+
+```json
+{
+  "nombre": "caja1",
+  "mac": "24:6F:28:A1:B2:C3",
+  "version": "0.1.0",
+  "api": 1,
+  "hardware": "esp32-devkit-38",
+  "auth": "ninguna"
+}
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `nombre` | string | Igual que en mDNS |
+| `mac` | string | Mayúsculas, separada por `:` |
+| `version` | string | SemVer del firmware |
+| `api` | entero | Versión de este contrato |
+| `hardware` | string | Placa para la que se compiló |
+| `auth` | string | `ninguna` o `token` |
+
+### `GET /api/estado`
+
+Fotografía del momento: lecturas de los sensores, qué hace cada actuador y qué falla.
+
+```http
+GET /api/estado HTTP/1.1
+Host: setops-caja1.local
+```
+
+Respuesta con todo en orden:
+
+```json
+{
+  "nombre": "caja1",
+  "version": "0.1.0",
+  "uptime_s": 86412,
+  "wifi_rssi_dbm": -61,
+  "sensores": {
+    "sht45": {
+      "ok": true,
+      "temperatura_c": 21.4,
+      "humedad_pct": 91.2,
+      "edad_s": 2
+    },
+    "scd40": {
+      "ok": true,
+      "co2_ppm": 734,
+      "temperatura_c": 21.9,
+      "humedad_pct": 88.5,
+      "edad_s": 3
+    }
+  },
+  "control": {
+    "temperatura_c": 21.4,
+    "humedad_pct": 91.2,
+    "co2_ppm": 734
+  },
+  "actuadores": {
+    "atomizador_a": {
+      "instalado": true,
+      "encendido": false,
+      "motivo": "en_consigna",
+      "encendido_s": 0,
+      "bloqueo_restante_s": 0
+    },
+    "atomizador_b": {
+      "instalado": true,
+      "encendido": false,
+      "motivo": "en_consigna",
+      "encendido_s": 0,
+      "bloqueo_restante_s": 0
+    },
+    "ventilador": {
+      "instalado": true,
+      "encendido": true,
+      "potencia_pct": 100,
+      "motivo": "renovacion",
+      "encendido_s": 37,
+      "bloqueo_restante_s": 0
+    },
+    "calentador": {
+      "instalado": true,
+      "encendido": false,
+      "motivo": "en_consigna",
+      "encendido_s": 0,
+      "bloqueo_restante_s": 0
+    }
+  },
+  "fallos": []
+}
+```
+
+La misma caja con el SHT45 caído y un calentador que agotó su tiempo máximo antes del
+fallo:
+
+```json
+{
+  "nombre": "caja1",
+  "version": "0.1.0",
+  "uptime_s": 90121,
+  "wifi_rssi_dbm": -63,
+  "sensores": {
+    "sht45": {
+      "ok": false,
+      "temperatura_c": null,
+      "humedad_pct": null,
+      "edad_s": 74
+    },
+    "scd40": {
+      "ok": true,
+      "co2_ppm": 812,
+      "temperatura_c": 19.8,
+      "humedad_pct": 86.1,
+      "edad_s": 4
+    }
+  },
+  "control": {
+    "temperatura_c": null,
+    "humedad_pct": null,
+    "co2_ppm": 812
+  },
+  "actuadores": {
+    "atomizador_a": {
+      "instalado": true,
+      "encendido": false,
+      "motivo": "fallo_sensor",
+      "encendido_s": 0,
+      "bloqueo_restante_s": 0
+    },
+    "atomizador_b": {
+      "instalado": true,
+      "encendido": false,
+      "motivo": "fallo_sensor",
+      "encendido_s": 0,
+      "bloqueo_restante_s": 0
+    },
+    "ventilador": {
+      "instalado": true,
+      "encendido": true,
+      "potencia_pct": 100,
+      "motivo": "co2_alto",
+      "encendido_s": 12,
+      "bloqueo_restante_s": 0
+    },
+    "calentador": {
+      "instalado": true,
+      "encendido": false,
+      "motivo": "tiempo_maximo",
+      "encendido_s": 0,
+      "bloqueo_restante_s": 410
+    }
+  },
+  "fallos": [
+    {
+      "sensor": "sht45",
+      "codigo": "sin_respuesta",
+      "mensaje": "El SHT45 no responde en 0x44",
+      "desde_s": 90047
+    }
+  ]
+}
+```
+
+#### Campos
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `nombre`, `version` | string | Como en `/api/info`, para no tener que cruzar llamadas |
+| `uptime_s` | entero | Segundos desde el arranque. Si baja, la estación se reinició |
+| `wifi_rssi_dbm` | entero \| null | Intensidad de la señal WiFi |
+| `sensores.<sensor>.ok` | booleano | `false` si la última lectura falló o es más vieja que 30 s |
+| `sensores.<sensor>.edad_s` | entero \| null | Segundos desde la última lectura válida; `null` si nunca la hubo |
+| `sensores.sht45.temperatura_c`, `humedad_pct` | número \| null | `null` si `ok` es `false` |
+| `sensores.scd40.co2_ppm` | entero \| null | `null` si `ok` es `false` |
+| `sensores.scd40.temperatura_c`, `humedad_pct` | número \| null | Solo de contraste: el SCD40 mide mal la HR por encima del ~90 % |
+| `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45, CO₂ del SCD40. `null` = esa variable no se controla ahora |
+| `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
+| `actuadores.<id>.encendido` | booleano | Estado real de la salida |
+| `actuadores.ventilador.potencia_pct` | entero 0–100 | Ciclo de PWM; `0` si está apagado. Solo el ventilador lo tiene |
+| `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
+| `actuadores.<id>.encendido_s` | entero | Segundos que lleva encendido en este tramo; `0` si está apagado |
+| `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad; `0` si no está bloqueado |
+| `fallos` | array | Fallos activos. Vacío si todo va bien |
+| `fallos[].sensor` | string | `sht45` o `scd40` |
+| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado, ver `docs/hardware.md`) |
+| `fallos[].mensaje` | string | Texto legible, solo para mostrar |
+| `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo |
+
+Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`.
+Si en el futuro se añade el ventilador interior de mezcla, entrará como
+`ventilador_interior` sin subir la versión del contrato.
+
+#### Motivos
+
+| `motivo` | Estado | Significado |
+|---|---|---|
+| `en_consigna` | apagado | La variable está dentro de banda |
+| `bajo_consigna` | encendido | Atomizadores o calentador actuando por debajo de objetivo − banda |
+| `renovacion` | encendido | Ventilador en su ciclo mínimo de renovación |
+| `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo |
+| `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
+| `fallo_sensor` | apagado | Falta el sensor del que depende |
+| `no_instalado` | apagado | La caja no tiene esa pieza |
+
+#### Comportamiento ante fallos (salvaguardas)
+
+Lo que la web verá en `/api/estado`; la lógica vive en el firmware y no se puede
+desactivar desde la API:
+
+- **SHT45 caído**: atomizadores y calentador apagados con `motivo: "fallo_sensor"`. El
+  calentador no usa la temperatura del SCD40 como respaldo.
+- **SCD40 caído**: el ventilador sigue con el ciclo mínimo de renovación (más aire fresco
+  es la opción segura) y deja de reaccionar al CO₂.
+- **Tiempo máximo**: un actuador que llega a su `tiempos_maximos.*` se apaga y queda
+  bloqueado `tiempos_maximos.pausa_s` antes de poder volver a encenderse.
+
+### `GET /api/consignas`
+
+Las consignas en uso, tal como están guardadas en NVS.
+
+```http
+GET /api/consignas HTTP/1.1
+Host: setops-caja1.local
+```
+
+```json
+{
+  "humedad": {
+    "objetivo_pct": 90,
+    "banda_pct": 5
+  },
+  "co2": {
+    "maximo_ppm": 800
+  },
+  "temperatura": {
+    "objetivo_c": 21,
+    "banda_c": 1.5
+  },
+  "renovacion": {
+    "periodo_s": 900,
+    "duracion_s": 60
+  },
+  "tiempos_maximos": {
+    "atomizadores_s": 120,
+    "ventilador_s": 900,
+    "calentador_s": 600,
+    "pausa_s": 300
+  }
+}
+```
+
+- **Humedad**: los atomizadores encienden por debajo de `objetivo_pct − banda_pct` y
+  apagan al llegar a `objetivo_pct + banda_pct`.
+- **CO₂**: el ventilador se enciende si el CO₂ pasa de `maximo_ppm` y apaga cuando baja
+  de `maximo_ppm − 100` (histéresis fija del firmware).
+- **Temperatura**: el calentador enciende por debajo de `objetivo_c − banda_c` y apaga
+  al llegar a `objetivo_c + banda_c`. No hay refrigeración.
+- **Renovación**: cada `periodo_s` el ventilador se enciende `duracion_s`, aunque el CO₂
+  esté bien.
+- **Tiempos máximos**: lo más que puede estar encendido cada actuador de forma continua.
+  `atomizadores_s` vale para cada atomizador. Pasado ese tiempo se apaga y descansa
+  `pausa_s`.
+
+Valores de fábrica: los del ejemplo, pensados para fructificación de gírgola
+(*Pleurotus*).
+
+#### Rangos válidos
+
+| Campo | Tipo | Mín. | Máx. | Paso |
+|---|---|---|---|---|
+| `humedad.objetivo_pct` | número | 60 | 98 | 0,5 |
+| `humedad.banda_pct` | número | 1 | 10 | 0,5 |
+| `co2.maximo_ppm` | entero | 400 | 5000 | 1 |
+| `temperatura.objetivo_c` | número | 10 | 30 | 0,1 |
+| `temperatura.banda_c` | número | 0,5 | 5 | 0,1 |
+| `renovacion.periodo_s` | entero | 60 | 7200 | 1 |
+| `renovacion.duracion_s` | entero | 10 | 600 | 1 |
+| `tiempos_maximos.atomizadores_s` | entero | 10 | 600 | 1 |
+| `tiempos_maximos.ventilador_s` | entero | 30 | 3600 | 1 |
+| `tiempos_maximos.calentador_s` | entero | 60 | 1800 | 1 |
+| `tiempos_maximos.pausa_s` | entero | 30 | 1800 | 1 |
+
+Reglas entre campos:
+
+- `humedad.objetivo_pct + humedad.banda_pct ≤ 99` y
+  `humedad.objetivo_pct − humedad.banda_pct ≥ 50`.
+- `temperatura.objetivo_c + temperatura.banda_c ≤ 32`.
+- `renovacion.duracion_s < renovacion.periodo_s`.
+- `renovacion.duracion_s ≤ tiempos_maximos.ventilador_s` (si no, la renovación nunca
+  podría completarse).
+
+Los límites superiores de los tiempos máximos son salvaguardas físicas del firmware: la
+API no permite subirlos más allá de esta tabla. Un valor con más decimales que su paso
+se redondea al paso más cercano; un entero con decimales es un error.
+
+### `PUT /api/consignas`
+
+Cambia las consignas. El cuerpo puede llevar **todas o solo algunas**: los grupos y
+campos que no aparecen conservan su valor. La estación combina lo recibido con lo que
+tiene, valida el resultado completo y lo aplica **todo o nada**: si algo no vale, no
+cambia nada. Si vale, lo guarda en NVS y lo usa desde el siguiente ciclo del lazo.
+
+```http
+PUT /api/consignas HTTP/1.1
+Host: setops-caja1.local
+Content-Type: application/json
+
+{
+  "humedad": { "objetivo_pct": 92 },
+  "renovacion": { "periodo_s": 600 }
+}
+```
+
+Respuesta `200`: las consignas completas que quedan en uso.
+
+```json
+{
+  "humedad": {
+    "objetivo_pct": 92,
+    "banda_pct": 5
+  },
+  "co2": {
+    "maximo_ppm": 800
+  },
+  "temperatura": {
+    "objetivo_c": 21,
+    "banda_c": 1.5
+  },
+  "renovacion": {
+    "periodo_s": 600,
+    "duracion_s": 60
+  },
+  "tiempos_maximos": {
+    "atomizadores_s": 120,
+    "ventilador_s": 900,
+    "calentador_s": 600,
+    "pausa_s": 300
+  }
+}
+```
+
+Petición rechazada por rangos:
+
+```http
+PUT /api/consignas HTTP/1.1
+Content-Type: application/json
+
+{
+  "humedad": { "objetivo_pct": 97, "banda_pct": 4 },
+  "tiempos_maximos": { "calentador_s": 3600 }
+}
+```
+
+```http
+HTTP/1.1 422 Unprocessable Entity
+Content-Type: application/json; charset=utf-8
+```
+
+```json
+{
+  "error": {
+    "codigo": "consigna_invalida",
+    "mensaje": "Hay consignas fuera de rango; no se ha cambiado nada",
+    "detalles": [
+      {
+        "campo": "humedad",
+        "motivo": "objetivo_pct + banda_pct debe ser como mucho 99 (es 101)"
+      },
+      {
+        "campo": "tiempos_maximos.calentador_s",
+        "motivo": "debe estar entre 60 y 1800"
+      }
+    ]
+  }
+}
+```
+
+Un campo desconocido (p. ej. `humedad.objetivo` sin `_pct`) es un error `422` con
+`motivo: "campo desconocido"`: así una errata no pasa como si se hubiera aplicado.
+
+## Errores
+
+Todas las respuestas de error tienen la misma forma:
+
+```json
+{
+  "error": {
+    "codigo": "metodo_no_permitido",
+    "mensaje": "Esta ruta solo admite GET y PUT",
+    "detalles": []
+  }
+}
+```
+
+`codigo` es estable y es lo que debe mirar la web; `mensaje` es texto para mostrar y
+puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo" }`.
+
+| HTTP | `codigo` | Cuándo |
+|---|---|---|
+| 400 | `json_invalido` | El cuerpo no es JSON o no es un objeto |
+| 401 | `no_autorizado` | Falta el token o no vale (solo cuando haya autenticación) |
+| 404 | `no_encontrado` | Ruta que no existe |
+| 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
+| 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
+| 415 | `tipo_no_soportado` | `PUT` sin `Content-Type: application/json` |
+| 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
+| 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas anteriores siguen en uso |
+| 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
+
+Un sensor caído **no** es un error HTTP: `/api/estado` responde `200` y lo cuenta en
+`fallos`.
+
+## Autenticación (pendiente)
+
+Esta versión no tiene autenticación: cualquiera en la LAN puede leer y cambiar
+consignas. Es aceptable porque los tiempos máximos tienen tope en el firmware y no hay
+forma de saltarse las salvaguardas desde la API.
+
+Cómo se añadiría un token, sin romper a los clientes actuales:
+
+1. El token (32 caracteres aleatorios) se genera en el firmware al primer arranque, se
+   guarda en NVS y se muestra por el puerto serie. No viaja por mDNS ni por `/api/info`.
+2. La web lo pide al dar de alta la estación y lo guarda en su SQLite.
+3. Las peticiones que escriben (`PUT`) llevan `Authorization: Bearer <token>`. Sin él, o
+   con uno que no vale, la estación responde `401 no_autorizado` con cabecera
+   `WWW-Authenticate: Bearer`. Las lecturas (`GET`) pueden seguir abiertas o exigirlo
+   también; se decidirá entonces.
+4. `/api/info` y el TXT de mDNS pasan a anunciar `auth: "token"`, para que la web sepa
+   que tiene que pedirlo. La versión `api` no cambia porque los `GET` siguen igual.
+
+Sin TLS el token viaja en claro por la LAN: protege de cambios accidentales o de otro
+equipo de la red, no de alguien que esté escuchando el tráfico.
