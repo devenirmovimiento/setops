@@ -27,7 +27,10 @@ las consignas viven en su NVS. La API solo deja leer y cambiar consignas.
 - **CORS**: no se envían cabeceras CORS. La web llama a las estaciones desde su servidor
   (rutas o acciones de Next.js), nunca desde el navegador.
 - **Frecuencia**: el SCD40 da un dato cada 5 s. La web no debe consultar `/api/estado`
-  más de una vez cada 5 s por estación; lo recomendado es cada 10 s.
+  más de una vez cada 5 s por estación; lo recomendado es cada 10 s. La web lo hace desde
+  un único proceso de su servidor (`web/src/lib/recolector.ts`), cada 10 s, y además lee
+  `/api/consignas` una vez por minuto, sin importar cuántos navegadores tengan el panel
+  abierto. Si una estación no responde en 25 s, la web la muestra como desconectada.
 
 ## Descubrimiento por mDNS
 

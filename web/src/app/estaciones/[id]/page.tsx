@@ -1,0 +1,139 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { buscarEstacion } from "@/lib/estaciones";
+import { RANGOS_HISTORICO, esRangoHistorico, leerHistorico, type RangoHistorico } from "@/lib/historico";
+import { recolector } from "@/lib/recolector";
+import { AutoRefresco } from "../../componentes/auto-refresco";
+import { Avisos, EstadoConexion } from "../../componentes/avisos";
+import { Grafica } from "../../componentes/grafica";
+import { TarjetaEstado } from "../../componentes/tarjeta-estado";
+
+export const dynamic = "force-dynamic";
+
+function n(v: number): string {
+  return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+}
+
+export default async function PanelEstacion({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ rango?: string | string[] }>;
+}) {
+  const { id } = await params;
+  const { rango: rangoPedido } = await searchParams;
+  const estacion = /^\d+$/.test(id) ? buscarEstacion(Number(id)) : null;
+  if (!estacion) notFound();
+  const rango: RangoHistorico = esRangoHistorico(rangoPedido) ? rangoPedido : "24h";
+
+  const { vivo, conexion, avisos, ahora } = await recolector().instantanea(estacion);
+
+  const hasta_s = Math.floor(ahora / 1000);
+  const { segundos, cubo_s } = RANGOS_HISTORICO[rango];
+  const desde_s = hasta_s - segundos;
+  const puntos = leerHistorico(estacion.id, rango, hasta_s);
+  const comun = { puntos, desde_s, hasta_s, cubo_s };
+  const c = vivo.consignas;
+
+  return (
+    <>
+      <p className="migas">
+        <Link href="/">← Estaciones</Link>
+      </p>
+
+      <section className="panel" data-estacion={estacion.nombre}>
+        <div className="titulo-seccion">
+          <div className="tarjeta-cabecera">
+            <h1>{estacion.nombre}</h1>
+            <EstadoConexion conexion={conexion} />
+          </div>
+          <AutoRefresco segundos={5} />
+        </div>
+        <p className="meta">
+          {estacion.direccion} · {estacion.mac} · firmware {vivo.estado?.version ?? estacion.version_firmware ?? "?"}
+        </p>
+
+        <Avisos avisos={avisos} />
+
+        {vivo.estado ? (
+          <div className={conexion === "desconectada" ? "tarjeta caducada" : "tarjeta"}>
+            {conexion === "desconectada" ? (
+              <p className="meta">Último estado conocido, ya no es actual:</p>
+            ) : null}
+            <TarjetaEstado estado={vivo.estado} />
+          </div>
+        ) : null}
+
+        {c ? (
+          <p className="meta consignas-resumen">
+            Consignas: HR {n(c.humedad.objetivo_pct)} ± {n(c.humedad.banda_pct)} % · CO₂ máx.{" "}
+            {n(c.co2.maximo_ppm)} ppm · {n(c.temperatura.objetivo_c)} ± {n(c.temperatura.banda_c)} °C · renovación{" "}
+            {c.renovacion.duracion_s} s cada {Math.round(c.renovacion.periodo_s / 60)} min
+          </p>
+        ) : null}
+      </section>
+
+      <section>
+        <div className="titulo-seccion">
+          <h2>Histórico</h2>
+          <nav className="rangos" aria-label="Periodo">
+            {(Object.keys(RANGOS_HISTORICO) as RangoHistorico[]).map((r) => (
+              <Link
+                key={r}
+                href={`/estaciones/${estacion.id}?rango=${r}`}
+                aria-current={r === rango ? "page" : undefined}
+                scroll={false}
+              >
+                {RANGOS_HISTORICO[r].etiqueta}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        {puntos.length === 0 ? (
+          <p className="vacio">
+            Todavía no hay histórico en este periodo. Mientras la web está en marcha guarda una lectura por minuto
+            de cada estación que responde.
+          </p>
+        ) : null}
+        <div className="graficas">
+          <Grafica
+            titulo="Humedad relativa"
+            unidad="%"
+            decimales={1}
+            minimoRango={10}
+            campo="humedad_pct"
+            consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" }}
+            tono="hr"
+            {...comun}
+          />
+          <Grafica
+            titulo="CO₂"
+            unidad="ppm"
+            decimales={0}
+            minimoRango={200}
+            campo="co2_ppm"
+            consigna={{ tipo: "maximo", maximo: "co2_maximo_ppm" }}
+            tono="co2"
+            {...comun}
+          />
+          <Grafica
+            titulo="Temperatura"
+            unidad="°C"
+            decimales={1}
+            minimoRango={4}
+            campo="temperatura_c"
+            consigna={{ tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" }}
+            tono="temp"
+            {...comun}
+          />
+        </div>
+        <p className="meta">
+          Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
+          banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
+          la estación o la web estaban apagadas.
+        </p>
+      </section>
+    </>
+  );
+}

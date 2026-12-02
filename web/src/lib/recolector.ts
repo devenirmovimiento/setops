@@ -1,0 +1,255 @@
+// Recolector: un único proceso del servidor que sondea cada estación cada 10 s
+// (docs/api.md recomienda 10 s y prohíbe bajar de 5 s), guarda en memoria el último
+// estado para el panel y escribe una lectura por minuto en SQLite para el histórico.
+//
+// Las páginas leen de aquí, no de las estaciones: da igual cuántos navegadores tengan
+// el panel abierto, cada estación recibe la misma carga.
+
+import type { DatabaseSync } from "node:sqlite";
+import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
+import type { Consignas, EstadoEstacion } from "./api-estacion/tipos";
+import { db as dbCompartida } from "./db";
+import { listarEstaciones, marcarVista, type Estacion } from "./estaciones";
+import { guardarLectura, ultimaLecturaGuardada } from "./historico";
+
+/** Cada cuánto se pregunta a cada estación por `/api/estado`. */
+export const PERIODO_SONDEO_MS = 10_000;
+/** Cada cuánto se guarda una lectura en el histórico. */
+export const PERIODO_GUARDADO_S = 60;
+/** Cada cuánto se vuelven a pedir las consignas (para superponerlas en las gráficas). */
+export const PERIODO_CONSIGNAS_MS = 60_000;
+/**
+ * Sin una respuesta buena en este tiempo, la estación se da por desconectada. Dos
+ * sondeos fallidos seguidos: un fallo suelto de la WiFi no dispara el aviso, y una
+ * estación caída aparece como desconectada en menos de 40 s (25 s + sondeo + refresco).
+ */
+export const UMBRAL_DESCONEXION_MS = 25_000;
+/** Tiempo máximo de cada petición a una estación. */
+export const TIMEOUT_PETICION_MS = 3_000;
+
+export interface EstadoVivo {
+  estacionId: number;
+  /** Última respuesta buena de `/api/estado`. Se conserva aunque luego deje de responder. */
+  estado: EstadoEstacion | null;
+  consignas: Consignas | null;
+  /** ms Unix de la última respuesta buena de `/api/estado`. */
+  ultimaRespuesta: number | null;
+  /** ms Unix de las últimas consignas leídas. */
+  consignasLeidas: number | null;
+  ultimoIntento: number | null;
+  /** Error del último sondeo, o `null` si fue bien. */
+  error: string | null;
+}
+
+export type Conexion = "conectada" | "desconectada" | "comprobando";
+
+export function conexionDe(vivo: EstadoVivo | undefined, ahora = Date.now()): Conexion {
+  if (!vivo || vivo.ultimoIntento === null) return "comprobando";
+  if (vivo.ultimaRespuesta !== null && ahora - vivo.ultimaRespuesta <= UMBRAL_DESCONEXION_MS) return "conectada";
+  return "desconectada";
+}
+
+export interface Aviso {
+  tipo: "desconectada" | "fallo_sensor" | "sin_lectura";
+  mensaje: string;
+}
+
+function hace(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 172_800) return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+  return `${Math.floor(s / 86_400)} d`;
+}
+
+/** Avisos visibles de una estación: desconexión y sensores que fallan. */
+export function avisosDe(vivo: EstadoVivo | undefined, ahora = Date.now()): Aviso[] {
+  const conexion = conexionDe(vivo, ahora);
+  if (!vivo || conexion === "comprobando") return [];
+  const avisos: Aviso[] = [];
+  if (conexion === "desconectada") {
+    avisos.push({
+      tipo: "desconectada",
+      mensaje:
+        vivo.ultimaRespuesta === null
+          ? `No responde${vivo.error ? `: ${vivo.error}` : ""}`
+          : `No responde desde hace ${hace(ahora - vivo.ultimaRespuesta)}${vivo.error ? ` (${vivo.error})` : ""}`,
+    });
+    // Con la estación caída, los datos de sensores que se tienen son viejos: no se avisa por ellos.
+    return avisos;
+  }
+  const estado = vivo.estado;
+  if (!estado) return avisos;
+  const conFallo = new Set<string>();
+  for (const f of estado.fallos) {
+    conFallo.add(f.sensor);
+    avisos.push({
+      tipo: "fallo_sensor",
+      mensaje: `${f.sensor.toUpperCase()}: ${f.mensaje} (desde hace ${hace((estado.uptime_s - f.desde_s) * 1000)})`,
+    });
+  }
+  // docs/api.md: en los primeros 30 s un sensor puede ir con ok: false sin fallo.
+  if (estado.uptime_s > 30) {
+    for (const [id, s] of Object.entries(estado.sensores)) {
+      if (!s.ok && !conFallo.has(id)) {
+        avisos.push({ tipo: "sin_lectura", mensaje: `${id.toUpperCase()}: sin lectura válida` });
+      }
+    }
+  }
+  return avisos;
+}
+
+export interface OpcionesRecolector {
+  db?: DatabaseSync;
+  /** Reloj en ms, para tests. */
+  ahora?: () => number;
+  cliente?: OpcionesCliente;
+}
+
+export class Recolector {
+  private readonly vivos = new Map<number, EstadoVivo>();
+  private readonly ultimaGuardada = new Map<number, number>();
+  private readonly enCurso = new Map<number, Promise<EstadoVivo>>();
+  private temporizador: NodeJS.Timeout | null = null;
+  private readonly db: () => DatabaseSync;
+  private readonly ahora: () => number;
+  private readonly opcionesCliente: OpcionesCliente;
+
+  constructor(opciones: OpcionesRecolector = {}) {
+    this.db = opciones.db ? () => opciones.db! : dbCompartida;
+    this.ahora = opciones.ahora ?? Date.now;
+    this.opcionesCliente = { timeoutMs: TIMEOUT_PETICION_MS, ...opciones.cliente };
+  }
+
+  vivo(estacionId: number): EstadoVivo | undefined {
+    return this.vivos.get(estacionId);
+  }
+
+  /**
+   * El estado en memoria. Si aún no se ha sondeado esa estación (recién dada de alta) o
+   * el sondeo periódico no está en marcha (SETOPS_RECOLECTOR=no), la sondea ya.
+   */
+  async obtener(estacion: Estacion): Promise<EstadoVivo> {
+    const vivo = this.vivos.get(estacion.id);
+    if (vivo?.ultimoIntento != null && this.ahora() - vivo.ultimoIntento < 2 * PERIODO_SONDEO_MS) return vivo;
+    return this.sondearEstacion(estacion);
+  }
+
+  /** Lo que muestran las páginas: estado, conexión y avisos, y la hora (ms) a la que se calculó. */
+  async instantanea(
+    estacion: Estacion,
+  ): Promise<{ vivo: EstadoVivo; conexion: Conexion; avisos: Aviso[]; ahora: number }> {
+    const vivo = await this.obtener(estacion);
+    const ahora = this.ahora();
+    return { vivo, conexion: conexionDe(vivo, ahora), avisos: avisosDe(vivo, ahora), ahora };
+  }
+
+  /** Sondea una estación (sin solapar dos sondeos de la misma) y guarda la lectura si toca. */
+  sondearEstacion(estacion: Estacion): Promise<EstadoVivo> {
+    const pendiente = this.enCurso.get(estacion.id);
+    if (pendiente) return pendiente;
+    const p = this.sondear(estacion).finally(() => this.enCurso.delete(estacion.id));
+    this.enCurso.set(estacion.id, p);
+    return p;
+  }
+
+  private async sondear(estacion: Estacion): Promise<EstadoVivo> {
+    const anterior = this.vivos.get(estacion.id);
+    const vivo: EstadoVivo = anterior
+      ? { ...anterior }
+      : {
+          estacionId: estacion.id,
+          estado: null,
+          consignas: null,
+          ultimaRespuesta: null,
+          consignasLeidas: null,
+          ultimoIntento: null,
+          error: null,
+        };
+    const cliente = new ClienteEstacion(estacion.direccion, this.opcionesCliente);
+    vivo.ultimoIntento = this.ahora();
+    try {
+      vivo.estado = await cliente.estado();
+      vivo.ultimaRespuesta = this.ahora();
+      vivo.error = null;
+    } catch (e) {
+      vivo.error = (e as Error).message;
+    }
+
+    if (vivo.error === null) {
+      if (vivo.consignasLeidas === null || this.ahora() - vivo.consignasLeidas >= PERIODO_CONSIGNAS_MS) {
+        try {
+          vivo.consignas = await cliente.consignas();
+          vivo.consignasLeidas = this.ahora();
+        } catch {
+          // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
+        }
+      }
+      const db = this.db();
+      // La estación puede haberse quitado de la lista mientras se le preguntaba.
+      if (db.prepare("SELECT 1 FROM estaciones WHERE id = ?").get(estacion.id)) {
+        marcarVista(estacion.id, db);
+        this.guardarSiToca(estacion.id, vivo, db);
+      }
+    }
+    this.vivos.set(estacion.id, vivo);
+    return vivo;
+  }
+
+  private guardarSiToca(estacionId: number, vivo: EstadoVivo, db: DatabaseSync): void {
+    if (!vivo.estado) return;
+    const ahora_s = Math.floor(this.ahora() / 1000);
+    if (!this.ultimaGuardada.has(estacionId)) {
+      // Tras reiniciar la web no se repite el minuto que ya estaba guardado.
+      const previa = ultimaLecturaGuardada(estacionId, db);
+      if (previa !== null) this.ultimaGuardada.set(estacionId, previa);
+    }
+    const ultima = this.ultimaGuardada.get(estacionId);
+    if (ultima !== undefined && Math.floor(ahora_s / PERIODO_GUARDADO_S) <= Math.floor(ultima / PERIODO_GUARDADO_S)) {
+      return;
+    }
+    guardarLectura(estacionId, vivo.estado, vivo.consignas, ahora_s, db);
+    this.ultimaGuardada.set(estacionId, ahora_s);
+  }
+
+  /** Una vuelta: sondea todas las estaciones dadas de alta. */
+  async vuelta(): Promise<void> {
+    const estaciones = listarEstaciones(this.db());
+    const ids = new Set(estaciones.map((e) => e.id));
+    for (const id of this.vivos.keys()) {
+      if (!ids.has(id)) {
+        this.vivos.delete(id);
+        this.ultimaGuardada.delete(id);
+      }
+    }
+    await Promise.all(estaciones.map((e) => this.sondearEstacion(e)));
+  }
+
+  iniciar(periodoMs = PERIODO_SONDEO_MS): void {
+    if (this.temporizador) return;
+    const tic = () =>
+      void this.vuelta().catch((e: unknown) => console.warn(`[setops] Fallo en el recolector: ${(e as Error).message}`));
+    tic();
+    this.temporizador = setInterval(tic, periodoMs);
+    this.temporizador.unref();
+  }
+
+  parar(): void {
+    if (this.temporizador) clearInterval(this.temporizador);
+    this.temporizador = null;
+  }
+}
+
+const global_ = globalThis as unknown as { __setopsRecolector?: Recolector };
+
+/** Recolector compartido del proceso (sobrevive a la recarga en caliente de `next dev`). */
+export function recolector(): Recolector {
+  global_.__setopsRecolector ??= new Recolector();
+  return global_.__setopsRecolector;
+}
+
+/** Arranca el sondeo periódico. Se desactiva con SETOPS_RECOLECTOR=no. */
+export function iniciarRecolector(): void {
+  if (process.env.SETOPS_RECOLECTOR === "no") return;
+  recolector().iniciar();
+}

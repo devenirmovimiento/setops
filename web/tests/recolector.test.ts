@@ -1,0 +1,181 @@
+import type { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { abrirBaseDeDatos } from "@/lib/db";
+import { guardarEstacion, type Estacion } from "@/lib/estaciones";
+import { escalaY, marcasX, tramos } from "@/lib/grafica";
+import { leerHistorico } from "@/lib/historico";
+import { Recolector, UMBRAL_DESCONEXION_MS, avisosDe, conexionDe, type EstadoVivo } from "@/lib/recolector";
+import { arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
+
+let sim: SimuladorEnMarcha;
+let db: DatabaseSync;
+let reloj: number;
+let recolector: Recolector;
+let estacion: Estacion;
+
+const INICIO = Date.UTC(2026, 11, 1, 10, 0, 0);
+
+beforeEach(async () => {
+  sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false });
+  db = abrirBaseDeDatos(":memory:");
+  estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
+  reloj = INICIO;
+  recolector = new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 } });
+});
+afterEach(async () => {
+  await sim.parar();
+  db.close();
+});
+
+const filas = () => (db.prepare("SELECT * FROM lecturas ORDER BY ts").all() as Record<string, unknown>[]);
+
+describe("recolector", () => {
+  it("guarda una lectura por minuto con las consignas en uso", async () => {
+    // 10 sondeos cada 10 s: minutos 0 y 1 → dos lecturas.
+    for (let i = 0; i < 10; i++) {
+      await recolector.vuelta();
+      sim.estacion.paso(10);
+      reloj += 10_000;
+    }
+    const guardadas = filas();
+    expect(guardadas).toHaveLength(2);
+    expect(guardadas[0]).toMatchObject({
+      estacion_id: estacion.id,
+      ts: INICIO / 1000,
+      hr_objetivo_pct: 90,
+      hr_banda_pct: 5,
+      co2_maximo_ppm: 800,
+      t_objetivo_c: 21,
+      t_banda_c: 1.5,
+      fallos: 0,
+    });
+    expect(typeof guardadas[0].humedad_pct).toBe("number");
+    expect(typeof guardadas[0].co2_ppm).toBe("number");
+    expect(conexionDe(recolector.vivo(estacion.id), reloj)).toBe("conectada");
+  });
+
+  it("no repite el minuto tras reiniciar la web", async () => {
+    await recolector.vuelta();
+    const otro = new Recolector({ db, ahora: () => reloj + 20_000 });
+    await otro.vuelta();
+    expect(filas()).toHaveLength(1);
+  });
+
+  it("da la estación por desconectada si deja de responder, en menos de un minuto", async () => {
+    await recolector.vuelta();
+    await sim.parar();
+    let desconectadaA: number | null = null;
+    for (let t = 0; t <= 60_000; t += 10_000) {
+      reloj = INICIO + t;
+      if (t > 0) await recolector.vuelta();
+      if (conexionDe(recolector.vivo(estacion.id), reloj) === "desconectada") {
+        desconectadaA = t;
+        break;
+      }
+    }
+    expect(desconectadaA).not.toBeNull();
+    expect(desconectadaA!).toBeLessThanOrEqual(UMBRAL_DESCONEXION_MS + 10_000);
+    const avisos = avisosDe(recolector.vivo(estacion.id), reloj);
+    expect(avisos[0]).toMatchObject({ tipo: "desconectada" });
+    expect(avisos[0].mensaje).toMatch(/No responde desde hace/);
+    // Se conserva el último estado conocido, pero no se guardan lecturas mientras está caída.
+    expect(recolector.vivo(estacion.id)?.estado).not.toBeNull();
+    expect(filas()).toHaveLength(1);
+  });
+
+  it("un fallo suelto no la da por desconectada", async () => {
+    await recolector.vuelta();
+    const vivo = { ...recolector.vivo(estacion.id)!, error: "tiempo agotado", ultimoIntento: reloj + 10_000 };
+    expect(conexionDe(vivo, reloj + 10_000)).toBe("conectada");
+  });
+
+  it("avisa de un sensor que falla", async () => {
+    sim.estacion.fallar("sht45", true);
+    sim.estacion.paso(1);
+    await recolector.vuelta();
+    const avisos = avisosDe(recolector.vivo(estacion.id), reloj);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ tipo: "fallo_sensor" });
+    expect(avisos[0].mensaje).toMatch(/^SHT45: /);
+    expect(filas()[0]).toMatchObject({ humedad_pct: null, temperatura_c: null, fallos: 1 });
+  });
+
+  it("instantanea sondea al momento una estación recién dada de alta", async () => {
+    const { conexion, vivo } = await recolector.instantanea(estacion);
+    expect(conexion).toBe("conectada");
+    expect(vivo.estado?.nombre).toBe("caja1");
+  });
+
+  it("sin sondeos todavía, la conexión está pendiente y no hay avisos", () => {
+    expect(conexionDe(undefined)).toBe("comprobando");
+    const vivo: EstadoVivo = {
+      estacionId: 1,
+      estado: null,
+      consignas: null,
+      ultimaRespuesta: null,
+      consignasLeidas: null,
+      ultimoIntento: null,
+      error: null,
+    };
+    expect(avisosDe(vivo)).toEqual([]);
+  });
+
+  it("al quitar una estación se borra su histórico", async () => {
+    await recolector.vuelta();
+    db.prepare("DELETE FROM estaciones WHERE id = ?").run(estacion.id);
+    expect(filas()).toHaveLength(0);
+  });
+});
+
+describe("histórico", () => {
+  function sembrar(segundos: number, cada: number) {
+    const insertar = db.prepare(
+      "INSERT INTO lecturas (estacion_id, ts, humedad_pct, co2_ppm, temperatura_c, hr_objetivo_pct, hr_banda_pct) VALUES (?, ?, ?, ?, ?, 90, 5)",
+    );
+    const fin = INICIO / 1000;
+    for (let t = fin - segundos + cada; t <= fin; t += cada) insertar.run(estacion.id, t, 90, 700, 21);
+  }
+
+  it("24 h: un punto por minuto y nada fuera del rango", () => {
+    sembrar(2 * 86_400, 60);
+    const puntos = leerHistorico(estacion.id, "24h", INICIO / 1000, db);
+    expect(puntos).toHaveLength(1440);
+    expect(puntos[0].t).toBeGreaterThan(INICIO / 1000 - 86_400 - 60);
+    expect(puntos.at(-1)).toMatchObject({ humedad_pct: 90, hr_objetivo_pct: 90, hr_banda_pct: 5, co2_maximo_ppm: null });
+  });
+
+  it("7 y 30 días: promedia en cubos de 10 y 30 min", () => {
+    sembrar(31 * 86_400, 60);
+    expect(leerHistorico(estacion.id, "7d", INICIO / 1000, db)).toHaveLength(7 * 144 + 1); // + el cubo en curso
+    expect(leerHistorico(estacion.id, "30d", INICIO / 1000, db)).toHaveLength(30 * 48 + 1);
+  });
+});
+
+describe("geometría de las gráficas", () => {
+  it("corta la línea en los huecos y en los nulos", () => {
+    const serie = [
+      { t: 0, v: 1 },
+      { t: 60, v: 2 },
+      { t: 600, v: 3 },
+      { t: 660, v: null },
+      { t: 720, v: 4 },
+    ];
+    expect(tramos(serie, 180).map((tr) => tr.map((p) => p.v))).toEqual([[1, 2], [3], [4]]);
+  });
+
+  it("escala Y con marcas redondas y rango mínimo", () => {
+    const y = escalaY([88.2, 91.7], 10);
+    expect(y.min).toBeLessThanOrEqual(85);
+    expect(y.max).toBeGreaterThanOrEqual(95);
+    expect(y.marcas[0]).toBe(y.min);
+    expect(y.marcas.at(-1)).toBe(y.max);
+  });
+
+  it("marcas X: cada 4 h en 24 h y diarias en 7 días", () => {
+    const fin = INICIO / 1000;
+    const horas = marcasX(fin - 86_400, fin);
+    expect(horas.length).toBeGreaterThanOrEqual(6);
+    expect(horas.every((t) => new Date(t * 1000).getHours() % 4 === 0)).toBe(true);
+    expect(marcasX(fin - 7 * 86_400, fin)).toHaveLength(7);
+  });
+});
