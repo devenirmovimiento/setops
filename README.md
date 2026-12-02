@@ -16,11 +16,12 @@ ejecuta en local para monitorizarlas, ajustarlas y explicar cómo construir una.
 - **`firmware/`**: PlatformIO + framework Arduino para ESP32 DevKit de 38 pines.
   Cada estación funciona sola aunque la web esté apagada: el lazo de control corre en
   el ESP32 y las consignas quedan en su memoria (NVS). Expone una API HTTP JSON en la LAN
-  y se anuncia por mDNS (`setops-<nombre>.local`).
+  y se anuncia por mDNS (`setops-<nombre>.local`, servicio `_setops._tcp`). El contrato
+  de esa API está en [docs/api.md](docs/api.md).
 - **`web/`**: Next.js (App Router, TypeScript). Se ejecuta en local con `npm run dev` o
   `npm start`. Descubre o da de alta estaciones por IP o mDNS, guarda el histórico en
   SQLite y permite cambiar las consignas. Incluye la guía de construcción.
-- **`docs/`**: hardware, cableado y decisiones de diseño.
+- **`docs/`**: hardware, cableado, la API entre firmware y web y decisiones de diseño.
 
 ## Control
 
