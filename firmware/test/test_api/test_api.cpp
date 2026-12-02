@@ -109,11 +109,15 @@ void setUp() {
 void tearDown() {}
 
 void test_info() {
+  entorno.ota.habilitado = true;
+  entorno.ota.particion = "app1";
+  entorno.ota.confirmado = false;
   Respuesta r = pedir("GET", "/api/info");
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\"}",
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"ota\":{\"habilitado\":true,"
+      "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
 }
 
@@ -129,11 +133,14 @@ void test_estado_con_todo_en_orden() {
                   "\"scd40\":{\"ok\":true,\"co2_ppm\":734,\"temperatura_c\":21.9,"
                   "\"humedad_pct\":88.5,\"edad_s\":3}},"
                   "\"control\":{\"temperatura_c\":21.4,\"humedad_pct\":91.2,\"co2_ppm\":734},") +
-      ACTUADORES_SIN_CONTROL + "\"fallos\":[]}";
+      ACTUADORES_SIN_CONTROL + "\"fallos\":[],"
+      "\"ota\":{\"habilitado\":false,\"particion\":null,\"confirmado\":true}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
 void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
+  foto.ota.habilitado = true;
+  foto.ota.particion = "app0";
   // El ejemplo del contrato: última lectura válida en 90047, falla desde entonces.
   foto.uptime_s = 90121;
   foto.wifi_rssi_dbm = -63;
@@ -158,7 +165,8 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
                   "\"control\":{\"temperatura_c\":null,\"humedad_pct\":null,\"co2_ppm\":812},") +
       ACTUADORES_SIN_CONTROL +
       "\"fallos\":[{\"sensor\":\"sht45\",\"codigo\":\"sin_respuesta\","
-      "\"mensaje\":\"El SHT45 no responde en 0x44\",\"desde_s\":90047}]}";
+      "\"mensaje\":\"El SHT45 no responde en 0x44\",\"desde_s\":90047}],"
+      "\"ota\":{\"habilitado\":true,\"particion\":\"app0\",\"confirmado\":true}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "setops_core",
-  "version": "0.2.0",
-  "description": "Lógica pura de la estación setops: consignas, tramas de sensores, lazo de control, estado y API",
+  "version": "0.3.0",
+  "description": "Lógica pura de la estación setops: consignas, tramas de sensores, lazo de control, estado, API y actualización por WiFi",
   "dependencies": {
     "bblanchon/ArduinoJson": "^7.2.0"
   }

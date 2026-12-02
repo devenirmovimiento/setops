@@ -3,6 +3,7 @@
 #include <Preferences.h>
 
 #include "nombre.h"
+#include "ota.h"
 
 namespace almacen {
 
@@ -16,6 +17,7 @@ const char* const CLAVE_NOMBRE = "nombre";
 const char* const CLAVE_WIFI_SSID = "wifi_ssid";
 const char* const CLAVE_WIFI_CLAVE = "wifi_clave";
 const char* const CLAVE_CALENTADOR = "calentador";
+const char* const CLAVE_OTA = "ota_clave";
 
 }  // namespace
 
@@ -74,6 +76,21 @@ bool leer_calentador() { return preferencias.getBool(CLAVE_CALENTADOR, true); }
 
 bool guardar_calentador(bool instalado) {
   return preferencias.putBool(CLAVE_CALENTADOR, instalado) == 1;
+}
+
+std::string leer_clave_ota() {
+  if (!preferencias.isKey(CLAVE_OTA)) return "";
+  std::string clave = preferencias.getString(CLAVE_OTA, "").c_str();
+  return setops::clave_ota_valida(clave) ? clave : "";
+}
+
+bool guardar_clave_ota(const std::string& clave) {
+  if (!setops::clave_ota_valida(clave)) return false;
+  return preferencias.putString(CLAVE_OTA, clave.c_str()) == clave.size();
+}
+
+bool borrar_clave_ota() {
+  return !preferencias.isKey(CLAVE_OTA) || preferencias.remove(CLAVE_OTA);
 }
 
 }  // namespace almacen

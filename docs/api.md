@@ -23,7 +23,8 @@ las consignas viven en su NVS. La API solo deja leer y cambiar consignas.
 - **Versión del contrato**: `GET /api/info` devuelve `api` (entero, ahora `1`). Se sube
   solo con cambios incompatibles (quitar o renombrar campos, cambiar unidades). Añadir
   campos no sube la versión: la web debe ignorar los que no conozca.
-- **Tamaño**: el cuerpo de una petición no pasa de 2 KiB.
+- **Tamaño**: el cuerpo de una petición no pasa de 2 KiB (salvo el firmware de
+  `POST /api/ota`).
 - **CORS**: no se envían cabeceras CORS. La web llama a las estaciones desde su servidor
   (rutas o acciones de Next.js), nunca desde el navegador.
 - **Frecuencia**: el SCD40 da un dato cada 5 s. La web no debe consultar `/api/estado`
@@ -68,6 +69,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `GET` | `/api/estado` | Lecturas, actuadores y fallos |
 | `GET` | `/api/consignas` | Consignas en uso |
 | `PUT` | `/api/consignas` | Cambiar consignas |
+| `POST` | `/api/ota` | Actualizar el firmware por WiFi (con contraseña) |
 
 ### `GET /api/info`
 
@@ -86,7 +88,12 @@ Host: setops-caja1.local
   "version": "0.1.0",
   "api": 1,
   "hardware": "esp32-devkit-38",
-  "auth": "ninguna"
+  "auth": "ninguna",
+  "ota": {
+    "habilitado": true,
+    "particion": "app0",
+    "confirmado": true
+  }
 }
 ```
 
@@ -97,7 +104,10 @@ Host: setops-caja1.local
 | `version` | string | SemVer del firmware |
 | `api` | entero | Versión de este contrato |
 | `hardware` | string | Placa para la que se compiló |
-| `auth` | string | `ninguna` o `token` |
+| `auth` | string | `ninguna` o `token`. Habla de la API de consignas, no de `POST /api/ota`, que siempre pide contraseña |
+| `ota.habilitado` | booleano | `true` si la estación tiene contraseña de actualización y admite `POST /api/ota`. La contraseña no se expone nunca. Desde el firmware `0.3.0`; si falta `ota`, la estación no se puede actualizar por WiFi |
+| `ota.particion` | string \| null | Partición de aplicación en marcha: `app0` o `app1`. Cambia con cada actualización por WiFi |
+| `ota.confirmado` | booleano | `false` durante los primeros 60 s de un firmware recién llegado por OTA: si se reinicia antes, vuelve el anterior |
 
 ### `GET /api/estado`
 
@@ -266,6 +276,7 @@ fallo:
 | `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`) |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
 | `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo |
+| `ota` | objeto | Igual que en `/api/info`: `habilitado`, `particion` y `confirmado`. Va al final, después de `fallos` (los ejemplos de arriba no lo muestran) |
 
 Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`.
 Si en el futuro se añade el ventilador interior de mezcla, entrará como
@@ -473,6 +484,86 @@ Content-Type: application/json; charset=utf-8
 Un campo desconocido (p. ej. `humedad.objetivo` sin `_pct`) es un error `422` con
 `motivo: "campo desconocido"`: así una errata no pasa como si se hubiera aplicado.
 
+### `POST /api/ota`
+
+Actualiza el firmware sin cable. La estación **recibe** el binario; nunca abre ella una
+conexión para descargarlo (las estaciones viven en una red que no puede iniciar
+conexiones hacia fuera). Lo normal es usar `firmware/tools/ota.sh`, que hace esta
+petición.
+
+Es la única ruta con autenticación. La contraseña (de 8 a 64 caracteres ASCII sin
+espacios) se fija en el portal de configuración o con `OTA_CLAVE` en `secrets.h` (ver
+`firmware/README.md`) y se envía como `Authorization: Bearer`. **Sin contraseña
+configurada la ruta está desactivada** y responde `403`. Sin TLS viaja en claro por la
+LAN, como todo lo demás.
+
+```http
+POST /api/ota HTTP/1.1
+Host: setops-caja1.local
+Authorization: Bearer <contraseña>
+Content-Type: application/octet-stream
+Content-Length: 1134688
+X-MD5: 529b3a30be200f71739d9803af33e57a
+Expect: 100-continue
+
+<firmware.bin tal cual>
+```
+
+| Cabecera | Obligatoria | Notas |
+|---|---|---|
+| `Authorization` | sí | `Bearer <contraseña>`. Se compara en tiempo constante |
+| `Content-Type` | sí | `application/octet-stream`. No se admite `multipart/form-data` |
+| `Content-Length` | sí | Tamaño exacto del firmware. No puede pasar del tamaño de la partición libre (1 966 080 bytes) |
+| `X-MD5` | sí | MD5 del firmware, 32 dígitos hexadecimales |
+| `Expect` | recomendada | `100-continue`. La estación no responde `100`, pero el cliente espera un momento antes de mandar el cuerpo y así recibe limpio un rechazo |
+
+Respuesta `200`, cuando el firmware está escrito y comprobado. La estación se reinicia
+unos 2 s después:
+
+```json
+{
+  "ok": true,
+  "bytes": 1134688,
+  "md5": "529b3a30be200f71739d9803af33e57a",
+  "reinicio_s": 2
+}
+```
+
+Qué hace la estación, en orden:
+
+1. **Comprueba las cabeceras antes de leer el cuerpo.** Si algo no vale (método,
+   contraseña, tipo, tamaño, MD5) responde el error y **cierra la conexión sin leer el
+   firmware**: no se toca nada y el lazo de control ni se entera. Un cliente que no
+   mande `Expect: 100-continue` puede ver la conexión cortada en vez del error.
+2. **Apaga todos los actuadores** y empieza a escribir en la partición de aplicación
+   que no está en uso. Mientras llega el firmware (unos 15–30 s) el lazo de control
+   está parado, con todo apagado; `/api/estado` no responde.
+3. Al terminar comprueba el tamaño, el MD5 y que la imagen es un firmware válido para
+   la placa. Solo entonces la marca para el siguiente arranque, responde `200` y se
+   reinicia.
+4. **Si la subida se corta o falla** (conexión caída, 5 s sin recibir datos, más de
+   3 minutos en total, MD5 que no coincide, imagen que no vale), descarta lo recibido
+   y **sigue con el firmware de siempre, sin reiniciar**: el lazo vuelve a decidir en
+   el ciclo siguiente.
+5. **Vuelta atrás**: el firmware nuevo arranca a prueba (`ota.confirmado: false`) y se
+   confirma cuando el bucle principal lleva 60 s funcionando. Si antes se cuelga, entra
+   en pánico o se reinicia por lo que sea, el cargador de arranque vuelve solo al
+   firmware anterior. Mientras está a prueba no se admite otra actualización (`503`).
+
+Errores propios de esta ruta (la forma es la común, ver más abajo):
+
+| HTTP | `codigo` | Cuándo |
+|---|---|---|
+| 400 | `cabecera_invalida` | Falta `Content-Length` o `X-MD5`, o no valen; o el cuerpo no mide lo que decía `Content-Length`. `detalles[].campo` es el nombre de la cabecera |
+| 401 | `no_autorizado` | Falta `Authorization: Bearer` o la contraseña no es correcta. Lleva `WWW-Authenticate: Bearer` |
+| 403 | `ota_desactivado` | La estación no tiene contraseña de actualización |
+| 405 | `metodo_no_permitido` | Cualquier método que no sea `POST` |
+| 413 | `cuerpo_demasiado_grande` | El firmware no cabe en la partición libre |
+| 415 | `tipo_no_soportado` | `Content-Type` distinto de `application/octet-stream` |
+| 422 | `firmware_invalido` | El archivo no es un firmware de ESP32, el MD5 no coincide o la imagen no pasa la validación. Sigue en uso el anterior |
+| 500 | `error_interno` | Fallo al escribir en la flash. Sigue en uso el anterior |
+| 503 | `ocupado` | El firmware en marcha aún está a prueba, o la estación ya se está reiniciando con uno nuevo |
+
 ## Errores
 
 Todas las respuestas de error tienen la misma forma:
@@ -493,7 +584,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | HTTP | `codigo` | Cuándo |
 |---|---|---|
 | 400 | `json_invalido` | El cuerpo no es JSON o no es un objeto |
-| 401 | `no_autorizado` | Falta el token o no vale (solo cuando haya autenticación) |
+| 401 | `no_autorizado` | Falta el token o no vale (hoy solo en `POST /api/ota`) |
 | 404 | `no_encontrado` | Ruta que no existe |
 | 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
@@ -502,14 +593,19 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas anteriores siguen en uso |
 | 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
 
+`POST /api/ota` añade los suyos (`cabecera_invalida`, `ota_desactivado`,
+`firmware_invalido`): están en su apartado.
+
 Un sensor caído **no** es un error HTTP: `/api/estado` responde `200` y lo cuenta en
 `fallos`.
 
 ## Autenticación (pendiente)
 
-Esta versión no tiene autenticación: cualquiera en la LAN puede leer y cambiar
-consignas. Es aceptable porque los tiempos máximos tienen tope en el firmware y no hay
-forma de saltarse las salvaguardas desde la API.
+Esta versión no tiene autenticación para leer ni para cambiar consignas: cualquiera en
+la LAN puede hacerlo. Es aceptable porque los tiempos máximos tienen tope en el firmware
+y no hay forma de saltarse las salvaguardas desde la API. La excepción es
+`POST /api/ota`, que cambia el firmware entero y por eso pide siempre su propia
+contraseña (ver su apartado); esa contraseña no sirve para nada más.
 
 Cómo se añadiría un token, sin romper a los clientes actuales:
 

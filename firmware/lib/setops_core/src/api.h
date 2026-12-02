@@ -29,6 +29,7 @@ struct Respuesta {
   int codigo = 200;
   std::string cuerpo;
   std::string allow;  // cabecera Allow; vacía si no lleva
+  std::string autenticar;  // cabecera WWW-Authenticate; vacía si no lleva
 };
 
 struct Identidad {
@@ -47,6 +48,8 @@ struct Entorno {
   std::function<bool(const Consignas&)> guardar;
   // Fotografía del momento para /api/estado.
   std::function<Instantanea()> instantanea;
+  // Estado de la actualización por WiFi, para /api/info.
+  InfoOta ota;
 };
 
 // true si la ruta pertenece a la API (/api o /api/...).

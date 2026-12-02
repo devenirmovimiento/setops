@@ -13,7 +13,8 @@ void iniciar(setops::Entorno* entorno);
 // Se llama en cada vuelta de loop().
 void atender();
 
-// true cuando el portal ha guardado una configuración nueva y toca reiniciar.
+// true cuando el portal ha guardado una configuración nueva o ha llegado un firmware
+// por `POST /api/ota`, y toca reiniciar.
 bool reinicio_pendiente(uint32_t ahora_ms);
 
 }  // namespace servidor

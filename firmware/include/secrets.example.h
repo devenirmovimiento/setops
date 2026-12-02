@@ -8,6 +8,11 @@
 #define WIFI_SSID "mi-red"
 #define WIFI_CLAVE "mi-clave"
 
+// Contraseña de la actualización por WiFi (POST /api/ota), de 8 a 64 caracteres sin
+// espacios. La que se guarda en el portal tiene prioridad. Sin ninguna de las dos, la
+// actualización por WiFi queda desactivada.
+// #define OTA_CLAVE "cambia-esto-tambien"
+
 // Contraseña del punto de acceso del portal de configuración (8 a 63 caracteres).
 // Sin definir, el portal es una red abierta.
 // #define PORTAL_CLAVE "cambia-esto"
