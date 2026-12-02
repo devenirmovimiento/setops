@@ -1,4 +1,5 @@
-// Lo que la estación guarda en NVS: consignas, nombre, WiFi y si lleva calentador.
+// Lo que la estación guarda en NVS: consignas, nombre, WiFi, si lleva calentador
+// y la contraseña de actualización.
 #pragma once
 
 #include <Arduino.h>
@@ -27,5 +28,10 @@ bool guardar_wifi(const String& ssid, const String& clave);
 // Si esta caja lleva calentador (solo hay uno para las dos). De fábrica, sí.
 bool leer_calentador();
 bool guardar_calentador(bool instalado);
+
+// Contraseña de la actualización por WiFi (POST /api/ota). Vacía si no hay o no vale.
+std::string leer_clave_ota();
+bool guardar_clave_ota(const std::string& clave);
+bool borrar_clave_ota();
 
 }  // namespace almacen

@@ -4,8 +4,13 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.2.0)**: el lazo de control está en marcha y no necesita ni la web ni la
-> WiFi. Todavía no se ha probado en una placa real con actuadores conectados.
+> **Estado (0.3.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> WiFi, y el firmware se puede actualizar por WiFi. Todavía no se ha probado en una
+> placa real con actuadores conectados.
+>
+> **Si la placa lleva un firmware anterior al 0.3.0, hay que flashearla una vez más por
+> USB**: ha cambiado la tabla de particiones (ver «Actualizar por WiFi»). No pierde la
+> WiFi ni las consignas.
 
 ## Requisitos
 
@@ -33,7 +38,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.2.0
+[setops] Firmware 0.3.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -51,7 +56,9 @@ Hay dos formas. Lo que se guarda en el portal tiene prioridad sobre `secrets.h`.
    configuración; si no, abre `http://192.168.4.1/`.
 3. Rellena la red WiFi y su contraseña, el **nombre de la estación** (de 1 a 24
    caracteres `a-z`, `0-9` o guion; p. ej. `caja1`) y marca si esa caja lleva el
-   calentador. Pulsa «Guardar y reiniciar».
+   calentador. Si quieres poder actualizar el firmware sin cable, escribe también la
+   **contraseña de actualización** (ver «Actualizar por WiFi»). Pulsa «Guardar y
+   reiniciar».
 4. La estación se reinicia, se conecta y responde en `http://setops-<nombre>.local/api/info`.
 
 Para **cambiar** la WiFi o el nombre más adelante, mantén pulsado el botón **BOOT**
@@ -70,8 +77,67 @@ cp include/secrets.example.h include/secrets.h
 Edita `WIFI_SSID` y `WIFI_CLAVE` y flashea. Git ignora `secrets.h`; sin él el firmware
 compila igual. Solo se usa si en el portal no se ha guardado ninguna red. El mismo
 archivo permite poner contraseña a la red del portal (`PORTAL_CLAVE`), que si no es
-abierta: quien esté cerca mientras el portal está abierto puede cambiar la WiFi y el
-nombre de la estación, pero no las salvaguardas.
+abierta: quien esté cerca mientras el portal está abierto puede cambiar la WiFi, el
+nombre de la estación y la contraseña de actualización, pero no las salvaguardas.
+
+## Actualizar por WiFi
+
+Desde la versión 0.3.0 el firmware se sube a la estación por HTTP (`POST /api/ota`, en
+[docs/api.md](../docs/api.md)), sin cable USB. Es la estación la que recibe: no abre
+ninguna conexión hacia el PC, así que funciona aunque su red no pueda salir.
+
+### Una vez: el último flasheo por USB
+
+El firmware ya no cabía dos veces en la flash con la tabla de particiones de fábrica
+(`default.csv`, 1,25 MB por aplicación). Ahora se usa `min_spiffs.csv`: dos particiones
+de aplicación de 1,9 MB y casi nada para un sistema de archivos que no se usa. La tabla
+de particiones no se puede cambiar por WiFi, así que **toda placa con un firmware
+anterior al 0.3.0 necesita un flasheo por USB más**:
+
+```sh
+pio run -e esp32dev -t upload
+```
+
+La NVS está en el mismo sitio en las dos tablas (`0x9000`, 20 KiB) y el flasheo no la
+borra: la placa conserva la WiFi, el nombre y las consignas. No uses `-t erase`, que
+sí lo borra todo.
+
+### Poner la contraseña
+
+Sin contraseña la actualización por WiFi está **desactivada** (`POST /api/ota` responde
+`403`). Se fija en el portal de configuración (botón **BOOT** 3 segundos), en el campo
+«Contraseña para actualizar el firmware por WiFi»: de 8 a 64 caracteres, sin espacios
+ni tildes. En el mismo portal se puede quitar. También vale `OTA_CLAVE` en `secrets.h`,
+que solo se usa si en el portal no hay ninguna.
+
+La contraseña solo protege la actualización; el resto de la API sigue sin
+autenticación. Viaja sin cifrar por la red local (y por la red del portal al fijarla,
+que conviene proteger con `PORTAL_CLAVE`). `curl http://setops-caja1.local/api/info`
+dice si está puesta (`ota.habilitado`), nunca cuál es.
+
+### Subir un firmware
+
+```sh
+export SETOPS_OTA_CLAVE='la-contraseña'    # o deja que el script la pida
+tools/ota.sh setops-caja1.local            # compila y sube
+tools/ota.sh 192.168.1.57 firmware.bin     # sube un binario ya compilado
+```
+
+El script lee la contraseña de `SETOPS_OTA_CLAVE` (si no está, la pide sin mostrarla),
+no la escribe en disco y no la pasa como argumento a ningún programa. Necesita `curl`
+7.76 o posterior y `md5sum` (o `md5` en macOS).
+
+Qué pasa en la estación:
+
+- **Antes de escribir apaga todos los actuadores** y el lazo de control queda parado
+  mientras llega el firmware (unos 15–30 s). El perro guardián sigue activo.
+- Comprueba el tamaño, el MD5 y que la imagen es válida. Si algo falla, o la subida se
+  corta, **sigue con el firmware anterior sin reiniciar** y el lazo continúa.
+- Si todo va bien se reinicia con el firmware nuevo, que queda **a prueba 60 s**
+  (`ota.confirmado: false` en `/api/info`). Si en ese tiempo se cuelga o se reinicia,
+  la placa **vuelve sola al firmware anterior**. No guardes cambios en el portal ni
+  la desenchufes durante ese minuto: contaría como un arranque fallido.
+- `ota.particion` (`app0` o `app1`) cambia con cada actualización.
 
 ## Comprobar que funciona
 
@@ -124,12 +190,14 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado y la API. Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado, la API y las reglas de la actualización por WiFi (`ota.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal |
 | `src/bus_sensores.*` | Lectura por I²C |
 | `src/salidas.*` | Pines de los actuadores |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
-| `src/almacen.*` | NVS: consignas, nombre, WiFi y si hay calentador |
+| `src/almacen.*` | NVS: consignas, nombre, WiFi, si hay calentador y la contraseña de actualización |
+| `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
+| `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `include/config.h` | Versión y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota` |

@@ -29,6 +29,16 @@ struct EstadoActuador {
   uint32_t bloqueo_restante_s = 0;
 };
 
+// Lo que /api/info y /api/estado cuentan de la actualización por WiFi (`POST /api/ota`).
+// Nunca la contraseña.
+struct InfoOta {
+  bool habilitado = false;  // hay contraseña de actualización
+  std::string particion;    // partición de aplicación en marcha: "app0" o "app1"
+  // false mientras un firmware recién llegado por OTA está a prueba: si se reinicia
+  // antes de confirmarse, vuelve el anterior.
+  bool confirmado = true;
+};
+
 struct Instantanea {
   std::string nombre;
   std::string version;
@@ -46,12 +56,15 @@ struct Instantanea {
   EstadoActuador ventilador;
   int ventilador_potencia_pct = 0;
   EstadoActuador calentador;
+
+  InfoOta ota;
 };
 
 // Actuador apagado sin lazo de control (como en la versión 0.1.0), o porque la caja
 // no lleva esa pieza.
 EstadoActuador actuador_sin_control(bool instalado);
 
+void ota_a_json(const InfoOta& ota, JsonObject destino);
 void estado_a_json(const Instantanea& estado, JsonObject destino);
 std::string serializar_estado(const Instantanea& estado);
 

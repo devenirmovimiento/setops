@@ -37,6 +37,7 @@ Respuesta info(const Entorno& entorno) {
   documento["api"] = VERSION_API;
   documento["hardware"] = entorno.identidad.hardware;
   documento["auth"] = "ninguna";
+  ota_a_json(entorno.ota, documento["ota"].to<JsonObject>());
   return {200, serializar(documento), ""};
 }
 

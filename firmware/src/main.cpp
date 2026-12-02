@@ -7,6 +7,7 @@
 #include <esp_task_wdt.h>
 #include <esp_timer.h>
 
+#include "actualizador.h"
 #include "almacen.h"
 #include "api.h"
 #include "bus_sensores.h"
@@ -16,6 +17,10 @@
 #include "red.h"
 #include "salidas.h"
 #include "servidor.h"
+
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
 
 namespace {
 
@@ -72,7 +77,24 @@ setops::Instantanea instantanea() {
   foto.scd40 = bus_sensores::seguimiento_scd40();
   foto.lectura_scd40 = bus_sensores::lectura_scd40();
   setops::volcar_actuadores(lazo.salidas(), foto);
+  foto.ota = actualizador::info();
   return foto;
+}
+
+// Contraseña de la actualización por WiFi: la del portal (NVS) o, si no hay, la de
+// secrets.h. Vacía = OTA desactivado.
+std::string clave_ota() {
+  std::string clave = almacen::leer_clave_ota();
+#ifdef OTA_CLAVE
+  if (clave.empty()) {
+    if (setops::clave_ota_valida(OTA_CLAVE)) {
+      clave = OTA_CLAVE;
+    } else {
+      Serial.println("[ota] OTA_CLAVE de secrets.h no vale (8 a 64 caracteres sin espacios)");
+    }
+  }
+#endif
+  return clave;
 }
 
 void atender_boton(uint32_t ahora_ms) {
@@ -118,6 +140,9 @@ void setup() {
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());
 
+  actualizador::iniciar(clave_ota());
+  entorno.ota = actualizador::info();
+
   bus_sensores::iniciar(uptime_s());
   // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más.
   controlar(millis());
@@ -135,9 +160,13 @@ void loop() {
   red::atender(ahora_ms);
   servidor::atender();
   atender_boton(ahora_ms);
+  // Llegar aquí durante OTA_CONFIRMACION_S es la prueba de que un firmware recién
+  // actualizado funciona: sensores, lazo, red y servidor han dado vueltas sin colgarse.
+  actualizador::atender(uptime_s());
+  entorno.ota = actualizador::info();
 
   if (servidor::reinicio_pendiente(ahora_ms)) {
-    Serial.println("[setops] Configuración nueva: reiniciando");
+    Serial.println("[setops] Configuración o firmware nuevos: reiniciando");
     salidas::apagar_todo();
     delay(100);
     ESP.restart();

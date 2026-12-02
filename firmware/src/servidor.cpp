@@ -3,8 +3,10 @@
 #include <Arduino.h>
 #include <WebServer.h>
 
+#include "actualizador.h"
 #include "almacen.h"
 #include "nombre.h"
+#include "ota.h"
 #include "red.h"
 
 namespace servidor {
@@ -18,6 +20,9 @@ uint32_t reiniciar_en_ms = 0;
 
 void enviar(const setops::Respuesta& respuesta) {
   if (!respuesta.allow.empty()) web.sendHeader("Allow", respuesta.allow.c_str());
+  if (!respuesta.autenticar.empty()) {
+    web.sendHeader("WWW-Authenticate", respuesta.autenticar.c_str());
+  }
   web.send(respuesta.codigo, setops::TIPO_JSON, respuesta.cuerpo.c_str());
 }
 
@@ -69,6 +74,136 @@ class ManejadorApi : public RequestHandler {
   std::string cuerpo_;
 };
 
+const char* texto_http(int codigo) {
+  switch (codigo) {
+    case 400: return "Bad Request";
+    case 401: return "Unauthorized";
+    case 403: return "Forbidden";
+    case 405: return "Method Not Allowed";
+    case 413: return "Content Too Large";
+    case 415: return "Unsupported Media Type";
+    case 503: return "Service Unavailable";
+    default:  return "Error";
+  }
+}
+
+// `POST /api/ota`: el firmware llega como cuerpo binario y se escribe según llega, sin
+// guardarlo en memoria. Mientras dura la subida el servidor no devuelve el control a
+// loop(): el lazo está parado, y por eso la subida apaga antes todos los actuadores
+// (lib/setops_core, ota.h). Va delante del manejador de la API, que no lo ve.
+class ManejadorOta : public RequestHandler {
+ public:
+  bool canHandle(WebServer&, HTTPMethod, const String& uri) override { return uri == RUTA; }
+
+  bool canRaw(WebServer&, const String& uri) override { return uri == RUTA; }
+
+  void raw(WebServer& servidor_web, const String&, HTTPRaw& trozo) override {
+    setops::ActualizacionOta& subida = actualizador::subida();
+    switch (trozo.status) {
+      case RAW_START:
+        con_cuerpo_ = true;
+        respondida_ = false;
+        aceptada_ = subida.empezar(cabeceras(servidor_web), millis());
+        if (aceptada_) {
+          Serial.printf("[ota] Recibiendo firmware (%d bytes); actuadores apagados\n",
+                        servidor_web.clientContentLength());
+        } else {
+          // Rechazada antes de escribir nada: se responde ya y se cierra, sin leer el
+          // cuerpo, para que una subida sin permiso no pare el lazo de control.
+          responder_y_cerrar(servidor_web, subida.respuesta());
+        }
+        break;
+      case RAW_WRITE:
+        if (!aceptada_) break;
+        if (!subida.recibir(trozo.buf, trozo.currentSize, millis())) {
+          Serial.println("[ota] La subida ha tardado demasiado: cortada");
+          aceptada_ = false;
+          servidor_web.client().stop();
+        }
+        break;
+      case RAW_END:
+        if (aceptada_) subida.terminar();
+        break;
+      case RAW_ABORTED:
+        // La conexión se cayó a medias. No habrá handle(): el bucle principal sigue
+        // con el firmware de siempre.
+        if (aceptada_) {
+          subida.cortar();
+          Serial.println("[ota] Subida cortada; sigue el firmware anterior");
+        }
+        aceptada_ = false;
+        con_cuerpo_ = false;
+        break;
+    }
+  }
+
+  bool handle(WebServer& servidor_web, HTTPMethod, const String&) override {
+    setops::ActualizacionOta& subida = actualizador::subida();
+    if (!con_cuerpo_) {
+      // GET, o un formulario multipart: el servidor no ha pasado por raw(). Ninguna
+      // de las dos se acepta; empezar() dice por qué.
+      if (subida.empezar(cabeceras(servidor_web), millis())) {
+        subida.cortar();
+        enviar(setops::respuesta_error(400, "cabecera_invalida",
+                                       "El firmware debe ir en el cuerpo de la petición"));
+      } else {
+        enviar(subida.respuesta());
+      }
+    } else if (!respondida_) {
+      enviar(subida.respuesta());
+    }
+    con_cuerpo_ = false;
+    aceptada_ = false;
+    if (subida.reinicio_pendiente()) {
+      Serial.println("[ota] Firmware recibido y validado");
+      reiniciar = true;
+      reiniciar_en_ms = millis() + 1500;
+    } else if (!respondida_) {
+      Serial.printf("[ota] Petición rechazada (%d)\n", subida.respuesta().codigo);
+    }
+    return true;
+  }
+
+ private:
+  static constexpr const char* RUTA = "/api/ota";
+
+  static setops::CabecerasOta cabeceras(WebServer& servidor_web) {
+    setops::CabecerasOta c;
+    c.metodo = http_method_str(servidor_web.method());
+    c.tiene_autorizacion = servidor_web.hasHeader("Authorization");
+    c.autorizacion = servidor_web.header("Authorization").c_str();
+    c.tipo_contenido = servidor_web.header("Content-Type").c_str();
+    int declarada = servidor_web.clientContentLength();
+    c.longitud = declarada > 0 ? declarada : -1;
+    c.md5 = servidor_web.header("X-MD5").c_str();
+    return c;
+  }
+
+  // Escribe la respuesta a mano: en este punto el servidor aún no ha preparado la
+  // suya (todavía está leyendo la petición).
+  void responder_y_cerrar(WebServer& servidor_web, const setops::Respuesta& respuesta) {
+    NetworkClient& cliente = servidor_web.client();
+    String texto = "HTTP/1.1 " + String(respuesta.codigo) + " " + texto_http(respuesta.codigo) +
+                   "\r\nContent-Type: " + setops::TIPO_JSON +
+                   "\r\nContent-Length: " + String(respuesta.cuerpo.size()) +
+                   "\r\nConnection: close\r\n";
+    if (!respuesta.allow.empty()) texto += "Allow: " + String(respuesta.allow.c_str()) + "\r\n";
+    if (!respuesta.autenticar.empty()) {
+      texto += "WWW-Authenticate: " + String(respuesta.autenticar.c_str()) + "\r\n";
+    }
+    texto += "\r\n";
+    texto += respuesta.cuerpo.c_str();
+    cliente.print(texto);
+    cliente.flush();
+    cliente.stop();
+    respondida_ = true;
+  }
+
+  bool con_cuerpo_ = false;  // esta petición ha pasado por raw()
+  bool aceptada_ = false;    // la subida está en marcha
+  bool respondida_ = false;  // ya se respondió desde raw()
+};
+
 const char* const CABECERA_HTML =
     "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">"
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
@@ -107,7 +242,20 @@ void pagina_portal(const String& error) {
             "en la red como setops-&lt;nombre&gt;.local.</small>"
             "<label><input type=\"checkbox\" name=\"calentador\" value=\"1\"";
   if (almacen::leer_calentador()) pagina += " checked";
+  bool hay_clave_ota = !almacen::leer_clave_ota().empty();
   pagina += "> Esta caja lleva calentador</label>"
+            "<label for=\"ota\">Contraseña para actualizar el firmware por WiFi</label>"
+            "<input type=\"password\" id=\"ota\" name=\"ota\" maxlength=\"64\" "
+            "autocomplete=\"new-password\">"
+            "<small>De 8 a 64 caracteres, sin espacios. ";
+  pagina += hay_clave_ota ? "Déjala vacía para conservar la que ya está guardada."
+                          : "Sin contraseña no se puede actualizar por WiFi.";
+  pagina += "</small>";
+  if (hay_clave_ota) {
+    pagina += "<label><input type=\"checkbox\" name=\"ota_quitar\" value=\"1\"> Quitar la "
+              "contraseña y desactivar la actualización por WiFi</label>";
+  }
+  pagina += ""
             "<button type=\"submit\">Guardar y reiniciar</button></form></body></html>";
   web.send(error.length() > 0 ? 400 : 200, "text/html; charset=utf-8", pagina);
 }
@@ -118,6 +266,8 @@ void guardar_portal() {
   String clave = web.arg("clave");
   std::string nombre = setops::normalizar_nombre(web.arg("nombre").c_str());
   bool calentador = web.hasArg("calentador");
+  std::string clave_ota = web.arg("ota").c_str();
+  bool quitar_ota = web.hasArg("ota_quitar");
   String ssid_actual = red::ssid_configurado();
 
   if (!setops::nombre_valido(nombre)) {
@@ -131,10 +281,20 @@ void guardar_portal() {
     return pagina_portal("La contraseña de la WiFi debe tener entre 8 y 63 caracteres.");
   }
 
+  if (!quitar_ota && !clave_ota.empty() && !setops::clave_ota_valida(clave_ota)) {
+    return pagina_portal("La contraseña de actualización debe tener de 8 a 64 caracteres, "
+                         "sin espacios ni tildes.");
+  }
+
   // Misma red y sin contraseña nueva: se conserva la guardada.
   bool cambia_wifi = !(ssid == ssid_actual && clave.length() == 0);
   bool guardado = almacen::guardar_nombre(nombre) && almacen::guardar_calentador(calentador);
   if (guardado && cambia_wifi) guardado = almacen::guardar_wifi(ssid, clave);
+  if (guardado && quitar_ota) {
+    guardado = almacen::borrar_clave_ota();
+  } else if (guardado && !clave_ota.empty()) {
+    guardado = almacen::guardar_clave_ota(clave_ota);
+  }
   if (!guardado) {
     return pagina_portal("No se pudo guardar la configuración. Inténtalo otra vez.");
   }
@@ -162,14 +322,17 @@ void fuera_de_la_api() {
   web.send(302, "text/plain", "");
 }
 
+ManejadorOta manejador_ota;
 ManejadorApi manejador_api;
 
 }  // namespace
 
 void iniciar(setops::Entorno* entorno) {
   entorno_api = entorno;
-  static const char* cabeceras[] = {"Content-Type"};
-  web.collectHeaders(cabeceras, 1);
+  static const char* cabeceras[] = {"Content-Type", "Authorization", "X-MD5"};
+  web.collectHeaders(cabeceras, 3);
+  // El orden importa: el primero que acepta la ruta se la queda.
+  web.addHandler(&manejador_ota);
   web.addHandler(&manejador_api);
   web.onNotFound(fuera_de_la_api);
   web.begin();

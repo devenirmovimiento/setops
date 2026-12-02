@@ -71,6 +71,16 @@ EstadoActuador actuador_sin_control(bool instalado) {
   return actuador;
 }
 
+void ota_a_json(const InfoOta& ota, JsonObject destino) {
+  destino["habilitado"] = ota.habilitado;
+  if (ota.particion.empty()) {
+    destino["particion"] = nullptr;
+  } else {
+    destino["particion"] = ota.particion;
+  }
+  destino["confirmado"] = ota.confirmado;
+}
+
 void estado_a_json(const Instantanea& estado, JsonObject destino) {
   uint32_t ahora = estado.uptime_s;
   bool sht45_ok = estado.sht45.ok(ahora);
@@ -136,6 +146,8 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   JsonArray fallos = destino["fallos"].to<JsonArray>();
   fallo_a_json(SHT45, estado.sht45, ahora, fallos);
   fallo_a_json(SCD40, estado.scd40, ahora, fallos);
+
+  ota_a_json(estado.ota, destino["ota"].to<JsonObject>());
 }
 
 std::string serializar_estado(const Instantanea& estado) {
