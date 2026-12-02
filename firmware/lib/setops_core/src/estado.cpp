@@ -1,0 +1,149 @@
+#include "estado.h"
+
+namespace setops {
+
+namespace {
+
+struct InfoSensor {
+  const char* id;
+  const char* nombre;
+  const char* direccion;
+};
+
+const InfoSensor SHT45 = {"sht45", "SHT45", "0x44"};
+const InfoSensor SCD40 = {"scd40", "SCD40", "0x62"};
+
+std::string mensaje_fallo(const InfoSensor& sensor, CodigoFallo codigo) {
+  std::string nombre = std::string("El ") + sensor.nombre;
+  switch (codigo) {
+    case CodigoFallo::SinRespuesta: return nombre + " no responde en " + sensor.direccion;
+    case CodigoFallo::Crc: return nombre + " devuelve datos corruptos (CRC incorrecto)";
+    case CodigoFallo::FueraDeRango: return nombre + " da valores fuera de rango";
+    case CodigoFallo::Saturado: return nombre + " está saturado por condensación";
+    case CodigoFallo::Ninguno: break;
+  }
+  return nombre + " falla";
+}
+
+void edad_a_json(const SeguimientoSensor& seguimiento, uint32_t ahora_s, JsonObject destino) {
+  uint32_t edad = 0;
+  if (seguimiento.edad_s(ahora_s, edad)) {
+    destino["edad_s"] = edad;
+  } else {
+    destino["edad_s"] = nullptr;
+  }
+}
+
+void fallo_a_json(const InfoSensor& sensor, const SeguimientoSensor& seguimiento,
+                  uint32_t ahora_s, JsonArray fallos) {
+  CodigoFallo codigo = CodigoFallo::Ninguno;
+  uint32_t desde = 0;
+  if (!seguimiento.fallo_activo(ahora_s, codigo, desde)) return;
+  JsonObject fallo = fallos.add<JsonObject>();
+  fallo["sensor"] = sensor.id;
+  fallo["codigo"] = texto_codigo(codigo);
+  fallo["mensaje"] = mensaje_fallo(sensor, codigo);
+  fallo["desde_s"] = desde;
+}
+
+void actuador_a_json(const EstadoActuador& actuador, const int* potencia_pct,
+                     JsonObject destino) {
+  // Un actuador no instalado va siempre apagado, diga lo que diga quien lo rellenó.
+  bool encendido = actuador.instalado && actuador.encendido;
+  destino["instalado"] = actuador.instalado;
+  destino["encendido"] = encendido;
+  if (potencia_pct != nullptr) {
+    int potencia = *potencia_pct < 0 ? 0 : (*potencia_pct > 100 ? 100 : *potencia_pct);
+    destino["potencia_pct"] = encendido ? potencia : 0;
+  }
+  destino["motivo"] = actuador.instalado ? actuador.motivo : motivo::NO_INSTALADO;
+  destino["encendido_s"] = encendido ? actuador.encendido_s : 0;
+  destino["bloqueo_restante_s"] = actuador.instalado ? actuador.bloqueo_restante_s : 0;
+}
+
+}  // namespace
+
+EstadoActuador actuador_sin_control(bool instalado) {
+  EstadoActuador actuador;
+  actuador.instalado = instalado;
+  actuador.encendido = false;
+  actuador.motivo = instalado ? motivo::SIN_CONTROL : motivo::NO_INSTALADO;
+  return actuador;
+}
+
+void estado_a_json(const Instantanea& estado, JsonObject destino) {
+  uint32_t ahora = estado.uptime_s;
+  bool sht45_ok = estado.sht45.ok(ahora);
+  bool scd40_ok = estado.scd40.ok(ahora);
+
+  destino["nombre"] = estado.nombre;
+  destino["version"] = estado.version;
+  destino["uptime_s"] = estado.uptime_s;
+  if (estado.wifi_conectada) {
+    destino["wifi_rssi_dbm"] = estado.wifi_rssi_dbm;
+  } else {
+    destino["wifi_rssi_dbm"] = nullptr;
+  }
+
+  // Un sensor que no está bien da null, nunca ceros ni su último valor.
+  JsonObject sensores = destino["sensores"].to<JsonObject>();
+  JsonObject sht45 = sensores["sht45"].to<JsonObject>();
+  sht45["ok"] = sht45_ok;
+  if (sht45_ok) {
+    sht45["temperatura_c"] = estado.lectura_sht45.temperatura_c;
+    sht45["humedad_pct"] = estado.lectura_sht45.humedad_pct;
+  } else {
+    sht45["temperatura_c"] = nullptr;
+    sht45["humedad_pct"] = nullptr;
+  }
+  edad_a_json(estado.sht45, ahora, sht45);
+
+  JsonObject scd40 = sensores["scd40"].to<JsonObject>();
+  scd40["ok"] = scd40_ok;
+  if (scd40_ok) {
+    scd40["co2_ppm"] = estado.lectura_scd40.co2_ppm;
+    scd40["temperatura_c"] = estado.lectura_scd40.temperatura_c;
+    scd40["humedad_pct"] = estado.lectura_scd40.humedad_pct;
+  } else {
+    scd40["co2_ppm"] = nullptr;
+    scd40["temperatura_c"] = nullptr;
+    scd40["humedad_pct"] = nullptr;
+  }
+  edad_a_json(estado.scd40, ahora, scd40);
+
+  // Lo que usa el lazo: T y HR del SHT45, CO2 del SCD40. Sin respaldo entre sensores.
+  JsonObject control = destino["control"].to<JsonObject>();
+  if (sht45_ok) {
+    control["temperatura_c"] = estado.lectura_sht45.temperatura_c;
+    control["humedad_pct"] = estado.lectura_sht45.humedad_pct;
+  } else {
+    control["temperatura_c"] = nullptr;
+    control["humedad_pct"] = nullptr;
+  }
+  if (scd40_ok) {
+    control["co2_ppm"] = estado.lectura_scd40.co2_ppm;
+  } else {
+    control["co2_ppm"] = nullptr;
+  }
+
+  JsonObject actuadores = destino["actuadores"].to<JsonObject>();
+  actuador_a_json(estado.atomizador_a, nullptr, actuadores["atomizador_a"].to<JsonObject>());
+  actuador_a_json(estado.atomizador_b, nullptr, actuadores["atomizador_b"].to<JsonObject>());
+  actuador_a_json(estado.ventilador, &estado.ventilador_potencia_pct,
+                  actuadores["ventilador"].to<JsonObject>());
+  actuador_a_json(estado.calentador, nullptr, actuadores["calentador"].to<JsonObject>());
+
+  JsonArray fallos = destino["fallos"].to<JsonArray>();
+  fallo_a_json(SHT45, estado.sht45, ahora, fallos);
+  fallo_a_json(SCD40, estado.scd40, ahora, fallos);
+}
+
+std::string serializar_estado(const Instantanea& estado) {
+  JsonDocument documento;
+  estado_a_json(estado, documento.to<JsonObject>());
+  std::string texto;
+  serializeJson(documento, texto);
+  return texto;
+}
+
+}  // namespace setops

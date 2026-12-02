@@ -1,0 +1,268 @@
+#include "consignas.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace setops {
+
+namespace {
+
+// Descripción de un campo: dónde vive, su rango y su paso (tabla de docs/api.md).
+struct Campo {
+  const char* grupo;
+  const char* nombre;
+  double Consignas::* decimal;  // nullptr si el campo es entero
+  int Consignas::* entero;
+  double minimo;
+  double maximo;
+  double paso;
+};
+
+const Campo CAMPOS[] = {
+    {"humedad", "objetivo_pct", &Consignas::humedad_objetivo_pct, nullptr, 60, 98, 0.5},
+    {"humedad", "banda_pct", &Consignas::humedad_banda_pct, nullptr, 1, 10, 0.5},
+    {"co2", "maximo_ppm", nullptr, &Consignas::co2_maximo_ppm, 400, 5000, 1},
+    {"temperatura", "objetivo_c", &Consignas::temperatura_objetivo_c, nullptr, 10, 30, 0.1},
+    {"temperatura", "banda_c", &Consignas::temperatura_banda_c, nullptr, 0.5, 5, 0.1},
+    {"renovacion", "periodo_s", nullptr, &Consignas::renovacion_periodo_s, 60, 7200, 1},
+    {"renovacion", "duracion_s", nullptr, &Consignas::renovacion_duracion_s, 10, 600, 1},
+    {"tiempos_maximos", "atomizadores_s", nullptr, &Consignas::max_atomizadores_s, 10, 600, 1},
+    {"tiempos_maximos", "ventilador_s", nullptr, &Consignas::max_ventilador_s, 30, 3600, 1},
+    {"tiempos_maximos", "calentador_s", nullptr, &Consignas::max_calentador_s, 60, 1800, 1},
+    {"tiempos_maximos", "pausa_s", nullptr, &Consignas::max_pausa_s, 30, 1800, 1},
+};
+
+// Orden de los grupos en el JSON de salida.
+const char* const GRUPOS[] = {"humedad", "co2", "temperatura", "renovacion",
+                              "tiempos_maximos"};
+
+const double EPSILON = 1e-6;
+
+std::string ruta_de(const Campo& campo) {
+  return std::string(campo.grupo) + "." + campo.nombre;
+}
+
+double valor_de(const Consignas& c, const Campo& campo) {
+  return campo.decimal ? c.*(campo.decimal) : static_cast<double>(c.*(campo.entero));
+}
+
+bool existe_grupo(const char* grupo) {
+  for (const char* g : GRUPOS) {
+    if (std::strcmp(g, grupo) == 0) return true;
+  }
+  return false;
+}
+
+const Campo* buscar_campo(const char* grupo, const char* nombre) {
+  for (const Campo& campo : CAMPOS) {
+    if (std::strcmp(campo.grupo, grupo) == 0 && std::strcmp(campo.nombre, nombre) == 0) {
+      return &campo;
+    }
+  }
+  return nullptr;
+}
+
+// Redondea al paso del campo y limpia el ruido binario (un decimal como mucho).
+double redondear_al_paso(double valor, double paso) {
+  double redondeado = std::round(valor / paso) * paso;
+  return std::round(redondeado * 10.0) / 10.0;
+}
+
+bool en_rango(const Campo& campo, double valor) {
+  return valor >= campo.minimo - EPSILON && valor <= campo.maximo + EPSILON;
+}
+
+std::string motivo_rango(const Campo& campo) {
+  return "debe estar entre " + formatear_numero(campo.minimo) + " y " +
+         formatear_numero(campo.maximo);
+}
+
+// Valida y asigna un valor JSON a su campo. Devuelve false si añadió un error.
+bool asignar(const Campo& campo, JsonVariantConst valor, Consignas& destino,
+             std::vector<DetalleError>& errores) {
+  // Solo números: ni cadenas ("92"), ni booleanos, ni null.
+  if (!valor.is<double>() || valor.is<bool>()) {
+    errores.push_back({ruta_de(campo), campo.decimal ? "debe ser un número"
+                                                    : "debe ser un número entero"});
+    return false;
+  }
+  double numero = valor.as<double>();
+  if (!std::isfinite(numero)) {
+    errores.push_back({ruta_de(campo), "debe ser un número"});
+    return false;
+  }
+  if (campo.decimal) {
+    numero = redondear_al_paso(numero, campo.paso);
+  } else if (std::fabs(numero - std::round(numero)) > EPSILON) {
+    errores.push_back({ruta_de(campo), "debe ser un número entero"});
+    return false;
+  }
+  if (!en_rango(campo, numero)) {
+    errores.push_back({ruta_de(campo), motivo_rango(campo)});
+    return false;
+  }
+  if (campo.decimal) {
+    destino.*(campo.decimal) = numero;
+  } else {
+    destino.*(campo.entero) = static_cast<int>(std::lround(numero));
+  }
+  return true;
+}
+
+bool grupo_con_error(const std::vector<DetalleError>& errores, const char* grupo) {
+  std::string prefijo = std::string(grupo) + ".";
+  for (const DetalleError& e : errores) {
+    if (e.campo == grupo || e.campo.compare(0, prefijo.size(), prefijo) == 0) return true;
+  }
+  return false;
+}
+
+// Reglas entre campos. Solo se miran en los grupos cuyos campos ya valen por separado,
+// para no repetir el mismo problema con dos mensajes.
+void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores) {
+  bool humedad_mal = grupo_con_error(errores, "humedad");
+  bool temperatura_mal = grupo_con_error(errores, "temperatura");
+  bool renovacion_mal = grupo_con_error(errores, "renovacion");
+  bool tiempos_mal = grupo_con_error(errores, "tiempos_maximos");
+
+  if (!humedad_mal) {
+    double alto = c.humedad_objetivo_pct + c.humedad_banda_pct;
+    double bajo = c.humedad_objetivo_pct - c.humedad_banda_pct;
+    if (alto > 99 + EPSILON) {
+      errores.push_back({"humedad", "objetivo_pct + banda_pct debe ser como mucho 99 (es " +
+                                        formatear_numero(alto) + ")"});
+    }
+    if (bajo < 50 - EPSILON) {
+      errores.push_back({"humedad", "objetivo_pct − banda_pct debe ser como mínimo 50 (es " +
+                                        formatear_numero(bajo) + ")"});
+    }
+  }
+  if (!temperatura_mal) {
+    double alto = c.temperatura_objetivo_c + c.temperatura_banda_c;
+    if (alto > 32 + EPSILON) {
+      errores.push_back({"temperatura", "objetivo_c + banda_c debe ser como mucho 32 (es " +
+                                            formatear_numero(alto) + ")"});
+    }
+  }
+  if (!renovacion_mal) {
+    if (c.renovacion_duracion_s >= c.renovacion_periodo_s) {
+      errores.push_back({"renovacion", "duracion_s debe ser menor que periodo_s (" +
+                                           std::to_string(c.renovacion_periodo_s) + ")"});
+    }
+    if (!tiempos_mal && c.renovacion_duracion_s > c.max_ventilador_s) {
+      errores.push_back({"renovacion.duracion_s",
+                         "debe ser como mucho tiempos_maximos.ventilador_s (" +
+                             std::to_string(c.max_ventilador_s) + ")"});
+    }
+  }
+}
+
+}  // namespace
+
+std::string formatear_numero(double valor) {
+  char texto[32];
+  std::snprintf(texto, sizeof(texto), "%.1f", valor);
+  std::string resultado(texto);
+  if (resultado.size() > 2 && resultado.compare(resultado.size() - 2, 2, ".0") == 0) {
+    resultado.erase(resultado.size() - 2);
+  }
+  return resultado;
+}
+
+Consignas consignas_de_fabrica() {
+  Consignas c;
+  c.humedad_objetivo_pct = 90;
+  c.humedad_banda_pct = 5;
+  c.co2_maximo_ppm = 800;
+  c.temperatura_objetivo_c = 21;
+  c.temperatura_banda_c = 1.5;
+  c.renovacion_periodo_s = 900;
+  c.renovacion_duracion_s = 60;
+  c.max_atomizadores_s = 120;
+  c.max_ventilador_s = 900;
+  c.max_calentador_s = 600;
+  c.max_pausa_s = 300;
+  return c;
+}
+
+bool validar_consignas(const Consignas& consignas, std::vector<DetalleError>& errores) {
+  size_t antes = errores.size();
+  for (const Campo& campo : CAMPOS) {
+    if (!en_rango(campo, valor_de(consignas, campo))) {
+      errores.push_back({ruta_de(campo), motivo_rango(campo)});
+    }
+  }
+  validar_reglas(consignas, errores);
+  return errores.size() == antes;
+}
+
+bool combinar_consignas(const Consignas& actuales, JsonObjectConst cambios,
+                        Consignas& resultado, std::vector<DetalleError>& errores) {
+  size_t antes = errores.size();
+  Consignas candidatas = actuales;
+
+  for (JsonPairConst par_grupo : cambios) {
+    const char* grupo = par_grupo.key().c_str();
+    if (!existe_grupo(grupo)) {
+      errores.push_back({grupo, "campo desconocido"});
+      continue;
+    }
+    if (!par_grupo.value().is<JsonObjectConst>()) {
+      errores.push_back({grupo, "debe ser un objeto"});
+      continue;
+    }
+    for (JsonPairConst par_campo : par_grupo.value().as<JsonObjectConst>()) {
+      const Campo* campo = buscar_campo(grupo, par_campo.key().c_str());
+      if (campo == nullptr) {
+        errores.push_back({std::string(grupo) + "." + par_campo.key().c_str(),
+                           "campo desconocido"});
+        continue;
+      }
+      asignar(*campo, par_campo.value(), candidatas, errores);
+    }
+  }
+
+  validar_reglas(candidatas, errores);
+  if (errores.size() != antes) return false;
+  resultado = candidatas;
+  return true;
+}
+
+void consignas_a_json(const Consignas& consignas, JsonObject destino) {
+  for (const char* grupo : GRUPOS) {
+    JsonObject objeto = destino[grupo].to<JsonObject>();
+    for (const Campo& campo : CAMPOS) {
+      if (std::strcmp(campo.grupo, grupo) != 0) continue;
+      if (campo.decimal) {
+        objeto[campo.nombre] = consignas.*(campo.decimal);
+      } else {
+        objeto[campo.nombre] = consignas.*(campo.entero);
+      }
+    }
+  }
+}
+
+std::string serializar_consignas(const Consignas& consignas) {
+  JsonDocument documento;
+  consignas_a_json(consignas, documento.to<JsonObject>());
+  std::string texto;
+  serializeJson(documento, texto);
+  return texto;
+}
+
+bool consignas_desde_texto(const std::string& texto, Consignas& resultado) {
+  JsonDocument documento;
+  if (deserializeJson(documento, texto) != DeserializationError::Ok) return false;
+  if (!documento.is<JsonObjectConst>()) return false;
+  std::vector<DetalleError> errores;
+  Consignas leidas;
+  if (!combinar_consignas(consignas_de_fabrica(), documento.as<JsonObjectConst>(), leidas,
+                          errores)) {
+    return false;
+  }
+  resultado = leidas;
+  return true;
+}
+
+}  // namespace setops

@@ -1,0 +1,203 @@
+#include "red.h"
+
+#include <DNSServer.h>
+#include <ESPmDNS.h>
+#include <WiFi.h>
+
+#include "almacen.h"
+#include "api.h"
+#include "config.h"
+#include "nombre.h"
+
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+
+namespace red {
+
+namespace {
+
+// Sin red durante este tiempo, se abre el portal.
+const uint32_t ESPERA_ANTES_DEL_PORTAL_MS = 60000;
+// Mientras no haya conexión se reintenta la red guardada cada tanto.
+const uint32_t REINTENTO_MS = 30000;
+// Un portal abierto a mano se cierra solo.
+const uint32_t PORTAL_MANUAL_MS = 5UL * 60UL * 1000UL;
+
+DNSServer dns;
+std::string nombre_estacion;
+String ssid;
+String clave;
+bool hay_credenciales = false;
+bool portal = false;
+bool portal_manual = false;
+bool estaba_conectada = false;
+bool mdns_listo = false;
+uint32_t sin_red_desde_ms = 0;
+uint32_t portal_desde_ms = 0;
+uint32_t ultimo_intento_ms = 0;
+
+void cargar_credenciales() {
+  hay_credenciales = almacen::leer_wifi(ssid, clave);
+#ifdef WIFI_SSID
+  if (!hay_credenciales && strlen(WIFI_SSID) > 0) {
+    ssid = WIFI_SSID;
+#ifdef WIFI_CLAVE
+    clave = WIFI_CLAVE;
+#endif
+    hay_credenciales = true;
+  }
+#endif
+}
+
+void conectar(uint32_t ahora_ms) {
+  ultimo_intento_ms = ahora_ms;
+  if (clave.length() > 0) {
+    WiFi.begin(ssid.c_str(), clave.c_str());
+  } else {
+    WiFi.begin(ssid.c_str());
+  }
+}
+
+void anunciar_mdns(const std::string& mac) {
+  std::string host = "setops-" + nombre_estacion;
+  if (!MDNS.begin(host.c_str())) {
+    Serial.println("[red] No se pudo arrancar mDNS");
+    return;
+  }
+  MDNS.setInstanceName(nombre_estacion.c_str());
+  MDNS.addService("_setops", "_tcp", 80);
+  MDNS.addServiceTxt("_setops", "_tcp", "nombre", nombre_estacion.c_str());
+  MDNS.addServiceTxt("_setops", "_tcp", "mac", mac.c_str());
+  MDNS.addServiceTxt("_setops", "_tcp", "version", SETOPS_VERSION);
+  MDNS.addServiceTxt("_setops", "_tcp", "api", String(setops::VERSION_API).c_str());
+  MDNS.addServiceTxt("_setops", "_tcp", "ruta", "/api");
+  MDNS.addServiceTxt("_setops", "_tcp", "auth", "ninguna");
+  mdns_listo = true;
+}
+
+void cerrar_portal() {
+  if (!portal) return;
+  dns.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  portal = false;
+  portal_manual = false;
+  Serial.println("[red] Portal de configuración cerrado");
+}
+
+}  // namespace
+
+void iniciar(const std::string& nombre, const std::string& mac) {
+  nombre_estacion = nombre;
+  cargar_credenciales();
+
+  WiFi.persistent(false);  // las credenciales viven en nuestro NVS, no en el del SDK
+  // El nombre de host hay que fijarlo antes de arrancar la interfaz.
+  WiFi.setHostname(("setops-" + nombre_estacion).c_str());
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  anunciar_mdns(mac);
+
+  sin_red_desde_ms = millis();
+  if (hay_credenciales) {
+    Serial.printf("[red] Conectando a «%s»\n", ssid.c_str());
+    conectar(millis());
+  } else {
+    Serial.println("[red] No hay WiFi configurada");
+    abrir_portal(false);
+  }
+}
+
+void abrir_portal(bool manual) {
+  if (portal) {
+    portal_manual = portal_manual || manual;
+    return;
+  }
+  portal = true;
+  portal_manual = manual;
+  portal_desde_ms = millis();
+
+  // Con el punto de acceso abierto, los reintentos de conexión los hace atender():
+  // la reconexión automática escanea sin parar y tira a quien esté usando el portal.
+  WiFi.setAutoReconnect(false);
+  WiFi.mode(WIFI_AP_STA);
+  String nombre_ap = ssid_portal();
+#ifdef PORTAL_CLAVE
+  WiFi.softAP(nombre_ap.c_str(), PORTAL_CLAVE);
+#else
+  WiFi.softAP(nombre_ap.c_str());
+#endif
+  // DNS cautivo: cualquier nombre resuelve a la estación para que el móvil abra el portal.
+  dns.setErrorReplyCode(DNSReplyCode::NoError);
+  dns.start(53, "*", WiFi.softAPIP());
+  WiFi.scanNetworks(true);
+  Serial.printf("[red] Portal de configuración abierto: red «%s», http://%s/\n",
+                nombre_ap.c_str(), WiFi.softAPIP().toString().c_str());
+}
+
+void atender(uint32_t ahora_ms) {
+  bool ahora_conectada = conectada();
+  if (ahora_conectada && !estaba_conectada) {
+    Serial.printf("[red] Conectada: http://%s/api/info (setops-%s.local)\n",
+                  WiFi.localIP().toString().c_str(), nombre_estacion.c_str());
+  }
+  if (!ahora_conectada && estaba_conectada) {
+    Serial.println("[red] Se perdió la WiFi");
+    sin_red_desde_ms = ahora_ms;
+  }
+  estaba_conectada = ahora_conectada;
+
+  if (portal) {
+    dns.processNextRequest();
+    if (ahora_conectada && !portal_manual) {
+      cerrar_portal();
+    } else if (portal_manual && ahora_ms - portal_desde_ms >= PORTAL_MANUAL_MS) {
+      // El portal manual caduca; si sigue sin haber red, queda como portal automático.
+      if (ahora_conectada) {
+        cerrar_portal();
+      } else {
+        portal_manual = false;
+      }
+    }
+  } else if (!ahora_conectada &&
+             (!hay_credenciales || ahora_ms - sin_red_desde_ms >= ESPERA_ANTES_DEL_PORTAL_MS)) {
+    Serial.println("[red] Sin red: se abre el portal de configuración");
+    abrir_portal(false);
+  }
+
+  // Reintento periódico de la red guardada. Con el portal abierto solo si nadie lo
+  // está usando, porque el intento cambia de canal y corta a quien esté conectado.
+  if (!ahora_conectada && hay_credenciales && ahora_ms - ultimo_intento_ms >= REINTENTO_MS &&
+      (!portal || WiFi.softAPgetStationNum() == 0)) {
+    conectar(ahora_ms);
+  }
+}
+
+bool conectada() { return WiFi.status() == WL_CONNECTED; }
+
+int rssi_dbm() { return WiFi.RSSI(); }
+
+bool portal_activo() { return portal; }
+
+IPAddress ip_portal() { return WiFi.softAPIP(); }
+
+String ssid_portal() { return String("setops-") + nombre_estacion.c_str(); }
+
+String ssid_configurado() { return hay_credenciales ? ssid : String(); }
+
+String opciones_de_redes() {
+  String opciones;
+  int16_t cuantas = WiFi.scanComplete();
+  for (int16_t i = 0; i < cuantas && i < 20; i++) {
+    String red_vista = WiFi.SSID(i);
+    if (red_vista.length() == 0) continue;
+    opciones += "<option value=\"";
+    opciones += setops::escapar_html(red_vista.c_str()).c_str();
+    opciones += "\">";
+  }
+  return opciones;
+}
+
+}  // namespace red

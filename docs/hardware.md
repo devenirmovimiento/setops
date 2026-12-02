@@ -47,3 +47,8 @@ de contraste.
 | Atomizador B | 26 |
 | Ventilador (PWM) | 27 |
 | Calentador | 33 |
+| Botón BOOT de la placa (abre el portal de configuración) | 0 |
+
+Las salidas de los actuadores son activas a nivel alto (puerta de un MOSFET de canal N)
+y el firmware las pone a nivel bajo nada más arrancar. Los pines están en
+`firmware/include/config.h`: si cambias uno, cambia los dos sitios.

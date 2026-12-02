@@ -1,0 +1,61 @@
+// La API HTTP de docs/api.md, sin red: recibe una petición ya leída y devuelve la
+// respuesta. src/servidor.cpp la conecta al servidor web del ESP32.
+#pragma once
+
+#include <stddef.h>
+
+#include <functional>
+#include <string>
+
+#include "consignas.h"
+#include "estado.h"
+
+namespace setops {
+
+constexpr int VERSION_API = 1;
+constexpr size_t CUERPO_MAXIMO = 2048;  // 2 KiB
+constexpr const char* TIPO_JSON = "application/json; charset=utf-8";
+
+struct Peticion {
+  std::string metodo;  // en mayúsculas: "GET", "PUT"...
+  std::string ruta;    // sin la cadena de consulta
+  bool tiene_tipo_contenido = false;
+  std::string tipo_contenido;
+  size_t longitud_cuerpo = 0;  // la declarada en Content-Length
+  std::string cuerpo;
+};
+
+struct Respuesta {
+  int codigo = 200;
+  std::string cuerpo;
+  std::string allow;  // cabecera Allow; vacía si no lleva
+};
+
+struct Identidad {
+  std::string nombre;
+  std::string mac;
+  std::string version;
+  std::string hardware;
+};
+
+// Lo que la API necesita de la estación.
+struct Entorno {
+  Identidad identidad;
+  // Consignas en uso. PUT las cambia solo si `guardar` devuelve true.
+  Consignas* consignas = nullptr;
+  // Persiste las consignas (NVS). false = no se pudo guardar.
+  std::function<bool(const Consignas&)> guardar;
+  // Fotografía del momento para /api/estado.
+  std::function<Instantanea()> instantanea;
+};
+
+// true si la ruta pertenece a la API (/api o /api/...).
+bool es_ruta_api(const std::string& ruta);
+
+Respuesta atender(const Peticion& peticion, Entorno& entorno);
+
+// Respuesta de error con la forma común de docs/api.md.
+Respuesta respuesta_error(int codigo_http, const char* codigo, const std::string& mensaje,
+                          const std::vector<DetalleError>& detalles = {});
+
+}  // namespace setops

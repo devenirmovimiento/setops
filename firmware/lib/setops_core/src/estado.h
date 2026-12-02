@@ -1,0 +1,58 @@
+// Fotografía de la estación y su JSON para /api/estado (docs/api.md).
+#pragma once
+
+#include <ArduinoJson.h>
+
+#include <string>
+
+#include "sensores.h"
+
+namespace setops {
+
+// Motivos de `actuadores.<id>.motivo`.
+namespace motivo {
+constexpr const char* EN_CONSIGNA = "en_consigna";
+constexpr const char* BAJO_CONSIGNA = "bajo_consigna";
+constexpr const char* RENOVACION = "renovacion";
+constexpr const char* CO2_ALTO = "co2_alto";
+constexpr const char* TIEMPO_MAXIMO = "tiempo_maximo";
+constexpr const char* FALLO_SENSOR = "fallo_sensor";
+constexpr const char* NO_INSTALADO = "no_instalado";
+constexpr const char* SIN_CONTROL = "sin_control";
+}  // namespace motivo
+
+struct EstadoActuador {
+  bool instalado = true;
+  bool encendido = false;
+  const char* motivo = motivo::SIN_CONTROL;
+  uint32_t encendido_s = 0;
+  uint32_t bloqueo_restante_s = 0;
+};
+
+struct Instantanea {
+  std::string nombre;
+  std::string version;
+  uint32_t uptime_s = 0;
+  bool wifi_conectada = false;
+  int wifi_rssi_dbm = 0;
+
+  SeguimientoSensor sht45;
+  LecturaSht45 lectura_sht45;
+  SeguimientoSensor scd40;
+  LecturaScd40 lectura_scd40;
+
+  EstadoActuador atomizador_a;
+  EstadoActuador atomizador_b;
+  EstadoActuador ventilador;
+  int ventilador_potencia_pct = 0;
+  EstadoActuador calentador;
+};
+
+// Actuador apagado porque esta versión aún no tiene lazo de control, o porque la
+// caja no lleva esa pieza.
+EstadoActuador actuador_sin_control(bool instalado);
+
+void estado_a_json(const Instantanea& estado, JsonObject destino);
+std::string serializar_estado(const Instantanea& estado);
+
+}  // namespace setops
