@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+*.db
+*.db-journal
+.env
+.env*.local
+.pio/
+.vscode/
+firmware/include/secrets.h

@@ -1,0 +1,49 @@
+# Hardware
+
+## Lista de materiales (para dos cajas)
+
+| Pieza | Cantidad | Uso | Por caja |
+|---|---|---|---|
+| Caja de almacenaje 25,5 × 41,5 × 35 cm, 25 L | 2 | Cámara de fructificación | 1 |
+| ESP32 DevKit de 38 pines (CP2102) + placa de expansión | 2 | Controlador | 1 |
+| SHT45 (temperatura y humedad, I²C 0x44) | 2 | Humedad de referencia | 1 |
+| SCD40 (CO₂ + T/HR, I²C 0x62) | 2 | CO₂ | 1 |
+| Atomizador ultrasónico de 20 mm | 4 | Humidificación | 2 |
+| Ventilador USB sin escobillas de 50 mm, 5 V | 2 | Extracción / renovación | 1 |
+| Calentador de tela USB de 5 V | 1 | Calefacción | **solo una caja** |
+| Filtro HEPA | 3 | Filtrar el aire que entra | 1 (+1 repuesto) |
+| Tubo de PVC de 10/13 mm, 5 m | 1 | Entrada y salida de aire | — |
+
+El SHT45 y el SCD40 comparten el bus I²C (direcciones distintas). El SCD40 mide mal la
+humedad por encima del ~90 %: la HR de control sale del SHT45, y la del SCD40 solo sirve
+de contraste.
+
+## Lo que falta o hay que comprobar
+
+- [ ] **Etapa de potencia**: el ESP32 no puede alimentar ninguna carga. Hacen falta
+      MOSFET de canal N de nivel lógico (módulos con AO3400 o IRLZ44N, o un módulo de
+      4 canales tipo «MOSFET trigger switch»), unos 4 por caja: atomizadores, ventilador
+      y calentador.
+- [ ] **Placa de los atomizadores**: los discos de 20 mm necesitan su placa de
+      excitación (a ~108 kHz). Comprobar si viene incluida y si arranca **encendida** al
+      recibir alimentación o pide pulsar un botón. Si pide botón, habrá que simularlo
+      con un GPIO en vez de cortar la alimentación.
+- [ ] **Fuente de 5 V** de al menos 4 A por caja (dos atomizadores, ventilador,
+      calentador y ESP32), con masa común con el ESP32.
+- [ ] **Calentador**: solo hay uno. Medir su consumo (los de tela USB suelen tirar de
+      1,5–2 A) y decidir qué caja lo lleva.
+- [ ] **Depósito de agua** para los atomizadores (bandeja con flotador o recipiente
+      dentro de la caja).
+- [ ] **Condensación**: el SHT45 cerca del 100 % se satura. Colocarlo lejos de la niebla
+      y protegido; el firmware puede usar su calentador interno para recuperarlo.
+
+## Asignación de pines (propuesta, a confirmar con la placa de expansión)
+
+| Señal | GPIO |
+|---|---|
+| I²C SDA | 21 |
+| I²C SCL | 22 |
+| Atomizador A | 25 |
+| Atomizador B | 26 |
+| Ventilador (PWM) | 27 |
+| Calentador | 33 |

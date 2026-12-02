@@ -1,0 +1,17 @@
+# Reglas para agentes
+
+- Proyecto en español: textos de la interfaz, comentarios, commits y documentación.
+- Monorepo: `firmware/` (PlatformIO, Arduino, ESP32 DevKit de 38 pines) y `web/`
+  (Next.js, App Router, TypeScript). Cada uno con su propio README de arranque.
+- El contrato entre ambos es la API HTTP del firmware, documentada en `docs/api.md`.
+  Si cambias uno de los dos lados, actualiza ese documento y el otro lado en el mismo PR.
+- La estación debe funcionar **sin la web**: el control vive en el ESP32. La web solo
+  lee, guarda histórico y cambia consignas.
+- Seguridad física: todo actuador que caliente o moje lleva un tiempo máximo encendido
+  y se apaga si fallan los sensores. No quites esas salvaguardas.
+- La web es local y sin cuenta: nada de servicios en la nube. Base de datos SQLite, y las
+  migraciones se aplican solas al arrancar (`prisma migrate deploy` o equivalente), sin
+  pasos manuales.
+- Sin hardware en el sandbox: el firmware tiene que compilar (`pio run`) y su lógica de
+  control tiene tests nativos (`pio test -e native`). La web, `npm run build` y tests.
+- Hardware, cableado y materiales: `docs/hardware.md`. Mantenlo al día.
