@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buscarEstacion } from "@/lib/estaciones";
+import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, leerHistorico, type RangoHistorico } from "@/lib/historico";
 import { recolector } from "@/lib/recolector";
 import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
+import { FormularioConsignas } from "../../componentes/formulario-consignas";
 import { Grafica } from "../../componentes/grafica";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
@@ -72,6 +74,18 @@ export default async function PanelEstacion({
             {c.renovacion.duracion_s} s cada {Math.round(c.renovacion.periodo_s / 60)} min
           </p>
         ) : null}
+      </section>
+
+      <section id="consignas">
+        <h2>Cambiar consignas</h2>
+        {c ? (
+          <FormularioConsignas estacionId={estacion.id} consignas={c} perfiles={listarPerfiles()} />
+        ) : (
+          <p className="vacio">
+            Todavía no se han podido leer las consignas de esta estación. Cuando responda podrás cambiarlas aquí;
+            mientras tanto sigue con las que tiene guardadas.
+          </p>
+        )}
       </section>
 
       <section>
