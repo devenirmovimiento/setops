@@ -23,6 +23,10 @@ ejecuta en local para monitorizarlas, ajustarlas y explicar cómo construir una.
   SQLite y permite cambiar las consignas. Incluye la guía de construcción y un simulador
   de estación para desarrollar sin hardware. Instalación: [web/README.md](web/README.md).
 - **`docs/`**: hardware, cableado, la API entre firmware y web y decisiones de diseño.
+- **CI** (`.github/workflows/ci.yml`): en cada PR y en cada push a `main`, GitHub Actions
+  compila el firmware (`pio run -e esp32dev`) y pasa sus tests nativos (`pio test -e
+  native`), y en la web pasa `npm run typecheck`, `lint`, `test` y `build` y construye la
+  imagen Docker sin publicarla.
 
 ## Control
 
