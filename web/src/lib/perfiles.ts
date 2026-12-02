@@ -1,0 +1,205 @@
+// Perfiles de cultivo: juegos de consignas (humedad, CO₂, temperatura y renovación) que
+// rellenan el formulario de una estación. Los predefinidos están aquí; los propios se
+// guardan en la tabla `perfiles` del SQLite. Un perfil no toca los tiempos máximos: son
+// salvaguardas de cada caja, no del cultivo.
+
+import type { DatabaseSync } from "node:sqlite";
+import { CONSIGNAS_DE_FABRICA, RANGOS, combinarYValidar } from "./api-estacion/consignas";
+import type { DetalleError } from "./api-estacion/tipos";
+import { GRUPOS_PERFIL, type ConsignasPerfil } from "./consignas-formulario";
+import { db as dbCompartida } from "./db";
+
+export interface Perfil {
+  /** `predefinido:<clave>` o `propio:<id>`. */
+  id: string;
+  nombre: string;
+  descripcion: string;
+  propio: boolean;
+  consignas: ConsignasPerfil;
+}
+
+/**
+ * Valores de partida de la bibliografía de cultivo en sustrato (Stamets, *Growing Gourmet
+ * and Medicinal Mushrooms*, y guías de productores). Son un punto de partida: cada cepa y
+ * cada caja piden ajustes, y los propios sirven para guardar esos ajustes.
+ */
+export const PERFILES_PREDEFINIDOS: Perfil[] = [
+  {
+    id: "predefinido:incubacion",
+    nombre: "Incubación (colonización)",
+    descripcion:
+      "Micelio colonizando el sustrato: calor suave, el CO₂ alto no molesta y se renueva poco. Sin calentador, la temperatura la marca la habitación.",
+    propio: false,
+    consignas: {
+      humedad: { objetivo_pct: 80, banda_pct: 5 },
+      co2: { maximo_ppm: 5000 },
+      temperatura: { objetivo_c: 24, banda_c: 1.5 },
+      renovacion: { periodo_s: 3600, duracion_s: 30 },
+    },
+  },
+  {
+    id: "predefinido:girgola",
+    nombre: "Fructificación de gírgola (Pleurotus)",
+    descripcion:
+      "Los valores de fábrica de la estación. Mucho aire fresco: con CO₂ alto salen pies largos y sombreros pequeños.",
+    propio: false,
+    consignas: {
+      humedad: structuredClone(CONSIGNAS_DE_FABRICA.humedad),
+      co2: structuredClone(CONSIGNAS_DE_FABRICA.co2),
+      temperatura: structuredClone(CONSIGNAS_DE_FABRICA.temperatura),
+      renovacion: structuredClone(CONSIGNAS_DE_FABRICA.renovacion),
+    },
+  },
+  {
+    id: "predefinido:shiitake",
+    nombre: "Fructificación de shiitake (Lentinula)",
+    descripcion: "Algo menos de humedad y más fresco que la gírgola; tolera más CO₂.",
+    propio: false,
+    consignas: {
+      humedad: { objetivo_pct: 87, banda_pct: 4 },
+      co2: { maximo_ppm: 1000 },
+      temperatura: { objetivo_c: 18, banda_c: 2 },
+      renovacion: { periodo_s: 1200, duracion_s: 60 },
+    },
+  },
+  {
+    id: "predefinido:melena",
+    nombre: "Fructificación de melena de león (Hericium)",
+    descripcion:
+      "Muy húmedo y con poco CO₂: si el aire se carga, las espinas salen cortas o en forma de coral.",
+    propio: false,
+    consignas: {
+      humedad: { objetivo_pct: 92, banda_pct: 3 },
+      co2: { maximo_ppm: 700 },
+      temperatura: { objetivo_c: 19, banda_c: 1.5 },
+      renovacion: { periodo_s: 600, duracion_s: 60 },
+    },
+  },
+];
+
+export const LONGITUD_MAXIMA_NOMBRE = 60;
+
+/**
+ * Valida un perfil con los rangos y las reglas entre campos de docs/api.md. La regla que
+ * depende de la caja (duración de la renovación frente al máximo del ventilador) se
+ * comprueba al aplicarlo a una estación, no aquí.
+ */
+export function validarPerfil(
+  consignas: unknown,
+): { ok: true; consignas: ConsignasPerfil } | { ok: false; detalles: DetalleError[] } {
+  const base = structuredClone(CONSIGNAS_DE_FABRICA);
+  base.tiempos_maximos.ventilador_s = RANGOS.tiempos_maximos.ventilador_s.max;
+  const detalles: DetalleError[] = [];
+  if (typeof consignas === "object" && consignas !== null) {
+    for (const grupo of Object.keys(consignas)) {
+      if (!(GRUPOS_PERFIL as readonly string[]).includes(grupo)) {
+        detalles.push({ campo: grupo, motivo: "un perfil no guarda este grupo" });
+      }
+    }
+  }
+  const r = combinarYValidar(base, consignas);
+  if (!r.ok) detalles.push(...r.detalles);
+  if (detalles.length > 0 || !r.ok) return { ok: false, detalles };
+  const { humedad, co2, temperatura, renovacion } = r.consignas;
+  return { ok: true, consignas: { humedad, co2, temperatura, renovacion } };
+}
+
+interface FilaPerfil {
+  id: number;
+  nombre: string;
+  hr_objetivo_pct: number;
+  hr_banda_pct: number;
+  co2_maximo_ppm: number;
+  t_objetivo_c: number;
+  t_banda_c: number;
+  renovacion_periodo_s: number;
+  renovacion_duracion_s: number;
+}
+
+function deFila(f: FilaPerfil): Perfil {
+  return {
+    id: `propio:${f.id}`,
+    nombre: f.nombre,
+    descripcion: "Perfil propio",
+    propio: true,
+    consignas: {
+      humedad: { objetivo_pct: f.hr_objetivo_pct, banda_pct: f.hr_banda_pct },
+      co2: { maximo_ppm: f.co2_maximo_ppm },
+      temperatura: { objetivo_c: f.t_objetivo_c, banda_c: f.t_banda_c },
+      renovacion: { periodo_s: f.renovacion_periodo_s, duracion_s: f.renovacion_duracion_s },
+    },
+  };
+}
+
+export function listarPerfilesPropios(db: DatabaseSync = dbCompartida()): Perfil[] {
+  const filas = db.prepare("SELECT * FROM perfiles ORDER BY nombre COLLATE NOCASE, id").all() as unknown as FilaPerfil[];
+  return filas.map(deFila);
+}
+
+/** Predefinidos primero y luego los propios. */
+export function listarPerfiles(db: DatabaseSync = dbCompartida()): Perfil[] {
+  return [...PERFILES_PREDEFINIDOS, ...listarPerfilesPropios(db)];
+}
+
+export class PerfilInvalido extends Error {
+  constructor(
+    mensaje: string,
+    public readonly detalles: DetalleError[] = [],
+  ) {
+    super(mensaje);
+    this.name = "PerfilInvalido";
+  }
+}
+
+/**
+ * Guarda un perfil propio. Si ya hay uno con ese nombre (sin distinguir mayúsculas), lo
+ * sustituye. No deja usar el nombre de un predefinido.
+ */
+export function guardarPerfil(
+  nombreEntrada: string,
+  consignas: unknown,
+  db: DatabaseSync = dbCompartida(),
+): { perfil: Perfil; nuevo: boolean } {
+  const nombre = nombreEntrada.trim().replace(/\s+/g, " ");
+  if (!nombre) throw new PerfilInvalido("Pon un nombre al perfil.");
+  if (nombre.length > LONGITUD_MAXIMA_NOMBRE) {
+    throw new PerfilInvalido(`El nombre del perfil no puede pasar de ${LONGITUD_MAXIMA_NOMBRE} caracteres.`);
+  }
+  if (PERFILES_PREDEFINIDOS.some((p) => p.nombre.toLowerCase() === nombre.toLowerCase())) {
+    throw new PerfilInvalido(`«${nombre}» es un perfil predefinido; elige otro nombre.`);
+  }
+  const r = validarPerfil(consignas);
+  if (!r.ok) throw new PerfilInvalido("El perfil tiene valores fuera de rango; no se ha guardado.", r.detalles);
+  const c = r.consignas;
+  const valores = [
+    c.humedad.objetivo_pct,
+    c.humedad.banda_pct,
+    c.co2.maximo_ppm,
+    c.temperatura.objetivo_c,
+    c.temperatura.banda_c,
+    c.renovacion.periodo_s,
+    c.renovacion.duracion_s,
+  ];
+  const existente = db.prepare("SELECT id FROM perfiles WHERE nombre = ?").get(nombre) as { id: number } | undefined;
+  if (existente) {
+    db.prepare(
+      `UPDATE perfiles
+          SET nombre = ?, hr_objetivo_pct = ?, hr_banda_pct = ?, co2_maximo_ppm = ?, t_objetivo_c = ?,
+              t_banda_c = ?, renovacion_periodo_s = ?, renovacion_duracion_s = ?,
+              actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        WHERE id = ?`,
+    ).run(nombre, ...valores, existente.id);
+  } else {
+    db.prepare(
+      `INSERT INTO perfiles (nombre, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c,
+                             renovacion_periodo_s, renovacion_duracion_s)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(nombre, ...valores);
+  }
+  const fila = db.prepare("SELECT * FROM perfiles WHERE nombre = ?").get(nombre) as unknown as FilaPerfil;
+  return { perfil: deFila(fila), nuevo: !existente };
+}
+
+export function eliminarPerfil(id: number, db: DatabaseSync = dbCompartida()): boolean {
+  return Number(db.prepare("DELETE FROM perfiles WHERE id = ?").run(id).changes) > 0;
+}

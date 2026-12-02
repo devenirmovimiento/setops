@@ -62,6 +62,27 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX lecturas_estacion_ts ON lecturas (estacion_id, ts);
     `,
   },
+  {
+    id: 3,
+    nombre: "perfiles",
+    sql: `
+      -- Perfiles de cultivo propios (los predefinidos viven en src/lib/perfiles.ts).
+      -- Rellenan humedad, CO₂, temperatura y renovación; los tiempos máximos son de la caja.
+      CREATE TABLE perfiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        hr_objetivo_pct REAL NOT NULL,
+        hr_banda_pct REAL NOT NULL,
+        co2_maximo_ppm INTEGER NOT NULL,
+        t_objetivo_c REAL NOT NULL,
+        t_banda_c REAL NOT NULL,
+        renovacion_periodo_s INTEGER NOT NULL,
+        renovacion_duracion_s INTEGER NOT NULL,
+        creado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        actualizado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

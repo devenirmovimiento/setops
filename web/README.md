@@ -164,6 +164,19 @@ haya varios navegadores con el panel abierto.
   últimas 24 h, 7 días o 30 días con la consigna superpuesta (franja objetivo ± banda; en
   CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días, promedios de 10 y 30 min.
   Los ratos sin datos (estación o web apagadas) salen como huecos.
+- **Cambiar consignas** (en el panel de cada estación): un formulario con las once
+  consignas de `PUT /api/consignas`, cada una con su rango al lado. Avisa mientras se
+  escribe de lo que está fuera de rango o incumple una regla entre campos (p. ej. HR
+  objetivo + banda ≤ 99), con el mismo criterio que la estación (`src/lib/api-estacion/consignas.ts`),
+  y no manda nada si algo no vale. Al aplicar envía solo los campos que has tocado, la
+  estación vuelve a validarlos y, si los acepta, los guarda en su memoria y el panel los
+  muestra al momento. Acepta coma o punto decimal.
+- **Perfiles de cultivo**: el desplegable rellena humedad, CO₂, temperatura y renovación
+  con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay cuatro
+  predefinidos en `src/lib/perfiles.ts` (incubación, fructificación de gírgola —los
+  valores de fábrica—, shiitake y melena de león) y puedes guardar los tuyos con
+  «Guardar perfil» (tabla `perfiles` del SQLite; un nombre repetido sustituye al
+  anterior). Los perfiles no tocan los tiempos máximos: son salvaguardas de cada caja.
 - **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
@@ -184,8 +197,13 @@ npm run simulador                          # caja1 en el puerto 8081
 npm run simulador -- --estaciones 2        # caja1 (8081) y caja2 (8082, sin calentador)
 npm run simulador -- --fallo sht45         # con el SHT45 caído desde el arranque
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
+npm run simulador -- --fabrica             # borra las consignas guardadas y arranca con las de fábrica
 npm run simulador -- --ayuda
 ```
+
+Como el firmware con su NVS, cada estación simulada guarda sus consignas al cambiarlas
+(en `datos/simulador/<nombre>.json`, o en la carpeta de `--datos`) y las recupera al
+reiniciar el simulador. Con `--sin-persistencia` arranca siempre con las de fábrica.
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar
@@ -212,7 +230,9 @@ npm run build
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/historico.ts` | Lecturas por minuto: guardarlas y leerlas agregadas por rango |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
-| `src/app/estaciones/[id]/` | Panel de una estación con el histórico |
+| `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
+| `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
+| `src/app/estaciones/[id]/` | Panel de una estación con el histórico y el cambio de consignas |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |

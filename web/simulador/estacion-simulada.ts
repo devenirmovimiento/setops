@@ -3,8 +3,10 @@
 // No es el firmware: si el comportamiento real cambia, el contrato manda (docs/api.md).
 
 import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import path from "node:path";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
 import type {
   Consignas,
@@ -24,6 +26,11 @@ export interface OpcionesSimulador {
   fallos?: SensorId[];
   /** Generador aleatorio, para tests deterministas. */
   aleatorio?: () => number;
+  /**
+   * Archivo JSON donde se guardan las consignas, como la NVS del ESP32: sobreviven a
+   * reiniciar el simulador. Sin él, cada arranque empieza con los valores de fábrica.
+   */
+  archivoConsignas?: string;
 }
 
 const VERSION_FIRMWARE = "0.1.0-sim";
@@ -57,7 +64,7 @@ function actuador(instalado = true): Actuador {
 export class EstacionSimulada {
   readonly nombre: string;
   readonly mac: string;
-  consignas: Consignas = structuredClone(CONSIGNAS_DE_FABRICA);
+  consignas: Consignas;
   uptime_s = 0;
 
   // Estado físico de la caja.
@@ -72,11 +79,14 @@ export class EstacionSimulada {
   private enRenovacion = false;
   private ventiladorPorCo2 = false;
   private readonly aleatorio: () => number;
+  private readonly archivoConsignas: string | null;
 
   constructor(opciones: OpcionesSimulador) {
     this.nombre = opciones.nombre;
     this.mac = macDeNombre(opciones.nombre);
     this.aleatorio = opciones.aleatorio ?? Math.random;
+    this.archivoConsignas = opciones.archivoConsignas ?? null;
+    this.consignas = this.leerConsignasGuardadas();
     this.actuadores = {
       atomizador_a: actuador(),
       atomizador_b: actuador(),
@@ -84,6 +94,33 @@ export class EstacionSimulada {
       calentador: actuador(opciones.conCalentador ?? true),
     };
     for (const s of opciones.fallos ?? []) this.fallos.set(s, 0);
+  }
+
+  /** Lo guardado en el archivo, o los valores de fábrica si no hay nada válido. */
+  private leerConsignasGuardadas(): Consignas {
+    const archivo = this.archivoConsignas;
+    if (!archivo || !existsSync(archivo)) return structuredClone(CONSIGNAS_DE_FABRICA);
+    try {
+      const r = combinarYValidar(CONSIGNAS_DE_FABRICA, JSON.parse(readFileSync(archivo, "utf8")));
+      if (r.ok) return r.consignas;
+      console.warn(`[simulador] ${archivo} no tiene consignas válidas; se usan las de fábrica`);
+    } catch (e) {
+      console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usan las de fábrica`);
+    }
+    return structuredClone(CONSIGNAS_DE_FABRICA);
+  }
+
+  /** Aplica consignas ya validadas y las guarda (como el firmware en NVS). */
+  aplicarConsignas(consignas: Consignas): void {
+    const archivo = this.archivoConsignas;
+    if (archivo) {
+      // Escritura atómica: un corte a medias no deja un archivo roto.
+      mkdirSync(path.dirname(archivo), { recursive: true });
+      const temporal = `${archivo}.tmp`;
+      writeFileSync(temporal, `${JSON.stringify(consignas, null, 2)}\n`);
+      renameSync(temporal, archivo);
+    }
+    this.consignas = consignas;
   }
 
   info(): InfoEstacion {
@@ -323,7 +360,11 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (!r.ok) {
         return error(res, 422, "consigna_invalida", "Hay consignas fuera de rango; no se ha cambiado nada", r.detalles);
       }
-      estacion.consignas = r.consignas;
+      try {
+        estacion.aplicarConsignas(r.consignas);
+      } catch (e) {
+        return error(res, 500, "error_interno", `No se pudieron guardar las consignas: ${(e as Error).message}`);
+      }
       enviar(res, 200, estacion.consignas);
     });
   };

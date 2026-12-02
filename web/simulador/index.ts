@@ -1,9 +1,12 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--sin-mdns]
+//                      [--datos DIR] [--fabrica] [--sin-persistencia]
 //
 // Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
 // por mDNS (`_setops._tcp`) para que la web las descubra sola.
 
+import { rmSync } from "node:fs";
+import path from "node:path";
 import { parseArgs } from "node:util";
 import { Bonjour } from "bonjour-service";
 import type { SensorId } from "../src/lib/api-estacion/tipos";
@@ -20,6 +23,10 @@ Uso: npm run simulador -- [opciones]
   --sin-calentador    La primera estación tampoco tiene calentador.
   --fallo SENSOR      sht45 o scd40: ese sensor falla desde el arranque (se puede repetir).
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
+  --datos DIR         Carpeta donde cada estación guarda sus consignas, como la NVS del
+                      ESP32 (por defecto datos/simulador): sobreviven a reiniciarlo.
+  --fabrica           Borra las consignas guardadas y arranca con las de fábrica.
+  --sin-persistencia  No lee ni guarda consignas: cada arranque, las de fábrica.
   -h, --ayuda         Esta ayuda.
 
 Mientras corre, escribe en la terminal:
@@ -35,6 +42,9 @@ const { values } = parseArgs({
     "sin-calentador": { type: "boolean", default: false },
     fallo: { type: "string", multiple: true, default: [] },
     "sin-mdns": { type: "boolean", default: false },
+    datos: { type: "string", default: path.join("datos", "simulador") },
+    fabrica: { type: "boolean", default: false },
+    "sin-persistencia": { type: "boolean", default: false },
     ayuda: { type: "boolean", short: "h", default: false },
   },
 });
@@ -57,7 +67,12 @@ const nombres = Array.from({ length: cuantas }, (_, i) => (i === 0 ? values.nomb
 
 const enMarcha: SimuladorEnMarcha[] = [];
 for (const [i, nombre] of nombres.entries()) {
+  const archivoConsignas = values["sin-persistencia"]
+    ? undefined
+    : path.resolve(values.datos, `${nombre}.json`);
+  if (archivoConsignas && values.fabrica) rmSync(archivoConsignas, { force: true });
   const sim = await arrancarSimulador({
+    archivoConsignas,
     nombre,
     puerto: puertoBase + i,
     conCalentador: i === 0 ? !values["sin-calentador"] : false,
@@ -66,7 +81,8 @@ for (const [i, nombre] of nombres.entries()) {
   enMarcha.push(sim);
   console.log(
     `Estación «${nombre}» (${sim.estacion.mac}) en http://127.0.0.1:${sim.puerto}/api/estado` +
-      (sim.estacion.actuadores.calentador.instalado ? "" : " · sin calentador"),
+      (sim.estacion.actuadores.calentador.instalado ? "" : " · sin calentador") +
+      (archivoConsignas ? ` · consignas en ${path.relative(process.cwd(), archivoConsignas)}` : ""),
   );
 }
 

@@ -126,6 +126,16 @@ export class Recolector {
   }
 
   /**
+   * Apunta las consignas que la estación acaba de confirmar al cambiarlas desde la web,
+   * para que el panel y el histórico las usen ya y no al cabo de un minuto.
+   */
+  anotarConsignas(estacionId: number, consignas: Consignas): void {
+    const vivo = this.vivos.get(estacionId);
+    if (!vivo) return;
+    this.vivos.set(estacionId, { ...vivo, consignas, consignasLeidas: this.ahora() });
+  }
+
+  /**
    * El estado en memoria. Si aún no se ha sondeado esa estación (recién dada de alta) o
    * el sondeo periódico no está en marcha (SETOPS_RECOLECTOR=no), la sondea ya.
    */
