@@ -1,0 +1,22 @@
+# Ejemplo para ejecutar la web en un servidor: docker compose up -d --build
+# La web no tiene usuarios ni contraseña: publica el puerto solo en una red privada
+# (LAN o VPN como Tailscale), nunca a internet. Ver «Ejecutar en un servidor» en README.md.
+
+services:
+  web:
+    build: .
+    image: setops-web
+    restart: unless-stopped
+    ports:
+      # Solo en la IP privada del servidor (LAN o tailnet), no en 0.0.0.0. Cámbiala por la tuya.
+      - "127.0.0.1:3000:3000"
+    environment:
+      DATABASE_URL: file:/data/setops.db
+      # mDNS no cruza la red de Docker: las estaciones se dan de alta por IP fija.
+      # Con `network_mode: host` y el servidor en la LAN de las cajas se puede poner "si".
+      SETOPS_MDNS: "no"
+    volumes:
+      - setops-datos:/data
+
+volumes:
+  setops-datos:

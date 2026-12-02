@@ -62,7 +62,8 @@ Para otro puerto: `npm start -- -p 8080`. Para verla desde otros equipos de la L
 ### Base de datos y migraciones
 
 No hay que preparar nada: al arrancar (`npm start` o `npm run dev`) la web crea
-`web/datos/setops.db` si no existe y aplica las migraciones pendientes. El histórico
+`web/datos/setops.db` si no existe y aplica las migraciones pendientes, antes de atender
+peticiones. El histórico
 ocupa algo más de 100 bytes por estación y minuto: unos 60 MB al año por estación. Para guardarla en
 otro sitio, define `SETOPS_DB` con la ruta del archivo:
 
@@ -71,9 +72,68 @@ SETOPS_DB=/var/lib/setops/setops.db npm start          # Linux y macOS
 $env:SETOPS_DB="C:\setops\setops.db"; npm start       # Windows (PowerShell)
 ```
 
+También vale `DATABASE_URL` con una URL de SQLite (`file:/data/setops.db`), que es lo que
+usa la imagen Docker; `SETOPS_DB` manda si están las dos. Un `DATABASE_URL` de otro motor
+(`postgresql://…`) se ignora.
+
 Las migraciones están en `src/lib/db/migraciones.ts`. Para cambiar el esquema se añade
 una al final con el siguiente número; las ya publicadas no se tocan. Copia de seguridad:
 basta con copiar `setops.db` con la web parada.
+
+## Ejecutar en un servidor
+
+Para que el histórico se guarde las 24 h sin dejar un ordenador encendido, la web corre
+como contenedor en un servidor siempre encendido (por ejemplo con Coolify o
+`docker compose`). El recolector va dentro del proceso del servidor: el histórico se
+sigue guardando aunque nadie tenga la web abierta.
+
+> **Aviso: la web no tiene usuarios ni contraseña.** Quien llegue al puerto puede ver las
+> estaciones, darlas de baja y cambiar sus consignas. Publícala **solo en una red privada**
+> (la LAN de las cajas o una VPN como Tailscale), **nunca a internet**: ni puerto abierto
+> en el router ni dominio público en el proxy.
+
+```sh
+cd web
+docker compose up -d --build        # usa docker-compose.yml
+docker compose logs -f web          # «Base de datos lista en /data/setops.db»
+curl http://127.0.0.1:3000/api/salud
+```
+
+O sin compose:
+
+```sh
+docker build -t setops-web web/
+docker run -d --name setops --restart unless-stopped \
+  -p 192.168.1.10:3000:3000 -v setops-datos:/data setops-web
+```
+
+Publica el puerto en la IP privada del servidor (LAN o tailnet), no en todas sus
+interfaces. El `docker-compose.yml` de ejemplo lo deja en `127.0.0.1`: cámbialo por esa
+IP.
+
+Cómo es la imagen (`Dockerfile`):
+
+- Multietapa, con la salida `standalone` de Next.js sobre `node:22-alpine`, y corre como
+  el usuario sin privilegios `setops`.
+- La base de datos vive en el volumen `/data` (`DATABASE_URL=file:/data/setops.db`;
+  cámbialo para ponerla en otra ruta). Al arrancar, `docker/entrypoint.sh` comprueba que
+  la carpeta se puede escribir y el servidor aplica las migraciones pendientes antes de
+  atender peticiones: con un volumen vacío crea la base sola. Si montas una carpeta del
+  host en vez de un volumen con nombre, tiene que poder escribirla el usuario del
+  contenedor (`docker run --rm setops-web id` dice cuál).
+- `HEALTHCHECK` contra `GET /api/salud`, que responde 200 con las migraciones aplicadas,
+  el número de estaciones y la hora de la última lectura guardada (`ultimaLectura`, Unix
+  en segundos), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
+  apagada no pone el contenedor como enfermo.
+- Copia de seguridad: copia `setops.db` del volumen con el contenedor parado.
+
+**Estaciones por IP fija.** El mDNS no cruza la red de Docker ni suele llegar a un
+servidor de otra subred o de la VPN, así que en la imagen el descubrimiento automático
+viene apagado (`SETOPS_MDNS=no`) y las estaciones se dan de alta a mano con su IP. Fija
+la IP de cada caja con una reserva DHCP en el router. Si el servidor está en la misma LAN
+que las cajas, puedes probar `network_mode: host` y `SETOPS_MDNS=si`; si el mDNS falla,
+la web lo avisa en el registro y sigue funcionando. El servidor tiene que poder llegar a
+las cajas por HTTP (puerto 80): si está en otra red, enrútala por la VPN.
 
 ## Dar de alta estaciones
 
@@ -85,7 +145,7 @@ basta con copiar `setops.db` con la web parada.
 
 Cada estación se identifica por su MAC: darla de alta dos veces no la duplica. Para
 desactivar el descubrimiento automático (por ejemplo en un servidor sin mDNS):
-`SETOPS_MDNS=no`.
+`SETOPS_MDNS=no`; el botón **Buscar en la red** lo dirá y el alta por IP sigue igual.
 
 ## Panel e histórico
 
@@ -154,6 +214,8 @@ npm run build
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector y descubrimiento |
+| `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
+| `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
 | `simulador/` | Estación simulada (`npm run simulador`) |
 | `tests/` | Tests con Vitest |
 
