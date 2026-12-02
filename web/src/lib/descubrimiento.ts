@@ -6,6 +6,11 @@ import { darDeAltaPorDireccion } from "./estaciones";
 
 export const TIPO_SERVICIO = "setops";
 
+/** En un servidor el mDNS no suele cruzar de red: con SETOPS_MDNS=no no se intenta. */
+export function mdnsDesactivado(): boolean {
+  return process.env.SETOPS_MDNS === "no";
+}
+
 export interface ServicioEncontrado {
   nombre: string;
   mac: string | null;
@@ -60,6 +65,9 @@ async function confirmarYGuardar(s: ServicioEncontrado): Promise<ResultadoDescub
 
 /** Escucha la red durante `duracionMs`, confirma lo encontrado y lo guarda. */
 export async function buscarEnLaRed(duracionMs = 3000): Promise<ResultadoDescubrimiento[]> {
+  if (mdnsDesactivado()) {
+    throw new Error("El descubrimiento por mDNS está desactivado (SETOPS_MDNS=no): da de alta la estación por su IP.");
+  }
   const encontrados = new Map<string, ServicioEncontrado>();
   let fallo: Error | null = null;
   const bonjour = crearBonjour((e) => {
@@ -88,7 +96,7 @@ const global_ = globalThis as unknown as { __setopsDescubrimiento?: Bonjour };
  * anuncie se da de alta sola (o se le actualiza la IP). Se desactiva con SETOPS_MDNS=no.
  */
 export function iniciarDescubrimientoContinuo(): void {
-  if (process.env.SETOPS_MDNS === "no" || global_.__setopsDescubrimiento) return;
+  if (mdnsDesactivado() || global_.__setopsDescubrimiento) return;
   const bonjour = crearBonjour((e) => {
     console.warn(`[setops] mDNS no disponible, el descubrimiento automático queda parado: ${e.message}`);
   });

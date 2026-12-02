@@ -1,0 +1,12 @@
+node_modules
+.next
+datos
+*.db
+*.db-*
+.env
+.env*.local
+tests
+docker-compose.yml
+Dockerfile
+.dockerignore
+*.tsbuildinfo

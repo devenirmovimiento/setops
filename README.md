@@ -19,7 +19,7 @@ ejecuta en local para monitorizarlas, ajustarlas y explicar cómo construir una.
   y se anuncia por mDNS (`setops-<nombre>.local`, servicio `_setops._tcp`). El contrato
   de esa API está en [docs/api.md](docs/api.md).
 - **`web/`**: Next.js (App Router, TypeScript). Se ejecuta en local con `npm run dev` o
-  `npm start`. Descubre o da de alta estaciones por IP o mDNS, guarda el histórico en
+  `npm start`, o en un servidor como contenedor Docker (`web/Dockerfile`). Descubre o da de alta estaciones por IP o mDNS, guarda el histórico en
   SQLite y permite cambiar las consignas. Incluye la guía de construcción y un simulador
   de estación para desarrollar sin hardware. Instalación: [web/README.md](web/README.md).
 - **`docs/`**: hardware, cableado, la API entre firmware y web y decisiones de diseño.
