@@ -87,6 +87,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   bool scd40_ok = estado.scd40.ok(ahora);
 
   destino["nombre"] = estado.nombre;
+  destino["mac"] = estado.mac;
   destino["version"] = estado.version;
   destino["uptime_s"] = estado.uptime_s;
   if (estado.wifi_conectada) {

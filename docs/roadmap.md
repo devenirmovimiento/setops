@@ -18,7 +18,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [ ] Pedir confirmación antes de quitar una estación y avisar de que se borra su histórico
 - [ ] Fijar las versiones de la plataforma y de las bibliotecas en PlatformIO
 - [ ] Comprobar firmware y web en cada PR (GitHub Actions)
-- [ ] Contrato: `mac` en `/api/estado` y capacidades en `/api/info`
+- [x] Contrato: `mac` en `/api/estado` y capacidades en `/api/info`
 - [ ] Tolerar fallos sueltos de sensor y recuperar el bus I²C
 - [ ] Diagnóstico en `/api/estado`: motivo del reinicio, memoria y retraso del lazo
 

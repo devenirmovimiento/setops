@@ -45,10 +45,11 @@ Cada estación se anuncia con:
 |---|---|---|
 | `nombre` | `caja1` | Nombre de la estación |
 | `mac` | `24:6F:28:A1:B2:C3` | MAC de la interfaz WiFi, identificador estable |
-| `version` | `0.1.0` | Versión del firmware |
+| `version` | `0.3.0` | Versión del firmware |
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna` en esta versión; `token` cuando la haya (ver más abajo) |
+| `capacidades` | `consignas,ota` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -85,10 +86,11 @@ Host: setops-caja1.local
 {
   "nombre": "caja1",
   "mac": "24:6F:28:A1:B2:C3",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
+  "capacidades": ["consignas", "ota"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -105,9 +107,34 @@ Host: setops-caja1.local
 | `api` | entero | Versión de este contrato |
 | `hardware` | string | Placa para la que se compiló |
 | `auth` | string | `ninguna` o `token`. Habla de la API de consignas, no de `POST /api/ota`, que siempre pide contraseña |
+| `capacidades` | array de string | Lo que sabe hacer este firmware (ver «Capacidades» más abajo). Si falta, la web la trata como vacía |
 | `ota.habilitado` | booleano | `true` si la estación tiene contraseña de actualización y admite `POST /api/ota`. La contraseña no se expone nunca. Desde el firmware `0.3.0`; si falta `ota`, la estación no se puede actualizar por WiFi |
 | `ota.particion` | string \| null | Partición de aplicación en marcha: `app0` o `app1`. Cambia con cada actualización por WiFi |
 | `ota.confirmado` | booleano | `false` durante los primeros 60 s de un firmware recién llegado por OTA: si se reinicia antes, vuelve el anterior |
+
+#### Capacidades
+
+`capacidades` dice qué partes opcionales de la API implementa el firmware que responde,
+para que la web no tenga que deducirlo de `version`:
+
+| Cadena | Significa |
+|---|---|
+| `consignas` | `GET` y `PUT /api/consignas` |
+| `ota` | `POST /api/ota`. Que el firmware lo sepa hacer no quiere decir que esté activo: eso lo dice `ota.habilitado` |
+
+Reglas:
+
+- **Cada función nueva de la API añade su cadena** a esta tabla y a
+  `setops::CAPACIDADES` (`firmware/lib/setops_core/src/api.h`) en el mismo PR. Añadir una
+  capacidad no sube `api`.
+- **La web decide por estas cadenas qué ofrece** (botones, formularios), no por la
+  versión del firmware. Las que no conozca las ignora.
+- Si `capacidades` falta (firmware anterior a este campo), la web la trata como una lista
+  vacía y no ofrece nada opcional.
+- Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
+  significado.
+- El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
+  `consignas`.
 
 ### `GET /api/estado`
 
@@ -123,7 +150,8 @@ Respuesta con todo en orden:
 ```json
 {
   "nombre": "caja1",
-  "version": "0.1.0",
+  "mac": "24:6F:28:A1:B2:C3",
+  "version": "0.3.0",
   "uptime_s": 86412,
   "wifi_rssi_dbm": -61,
   "sensores": {
@@ -187,7 +215,8 @@ fallo:
 ```json
 {
   "nombre": "caja1",
-  "version": "0.1.0",
+  "mac": "24:6F:28:A1:B2:C3",
+  "version": "0.3.0",
   "uptime_s": 90121,
   "wifi_rssi_dbm": -63,
   "sensores": {
@@ -256,7 +285,7 @@ fallo:
 
 | Campo | Tipo | Notas |
 |---|---|---|
-| `nombre`, `version` | string | Como en `/api/info`, para no tener que cruzar llamadas |
+| `nombre`, `mac`, `version` | string | Como en `/api/info`, para no tener que cruzar llamadas. `mac` dice quién responde aunque la IP haya cambiado de dueño. Falta en los firmwares anteriores a este campo |
 | `uptime_s` | entero | Segundos desde el arranque. Si baja, la estación se reinició |
 | `wifi_rssi_dbm` | entero \| null | Intensidad de la señal WiFi |
 | `sensores.<sensor>.ok` | booleano | `false` si la última lectura falló o es más vieja que 30 s |

@@ -68,6 +68,7 @@ void iniciar_perro_guardian() {
 setops::Instantanea instantanea() {
   setops::Instantanea foto;
   foto.nombre = entorno.identidad.nombre;
+  foto.mac = entorno.identidad.mac;
   foto.version = entorno.identidad.version;
   foto.uptime_s = uptime_s();
   foto.wifi_conectada = red::conectada();

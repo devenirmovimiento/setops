@@ -20,6 +20,7 @@ Entorno entorno;
 Instantanea foto_base() {
   Instantanea f;
   f.nombre = "caja1";
+  f.mac = "24:6F:28:A1:B2:C3";
   f.version = "0.1.0";
   f.uptime_s = 86412;
   f.wifi_conectada = true;
@@ -116,16 +117,38 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"ota\":{\"habilitado\":true,"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\"],"
+      "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
+}
+
+void test_capacidades_en_info_y_en_el_txt_de_mdns() {
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
+  JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
+  TEST_ASSERT_EQUAL(2, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
+  // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
+  TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota", capacidades_txt().c_str());
+}
+
+void test_estado_lleva_la_misma_mac_que_info() {
+  JsonDocument info;
+  JsonDocument estado;
+  deserializeJson(info, pedir("GET", "/api/info").cuerpo);
+  deserializeJson(estado, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_EQUAL_STRING(info["mac"].as<const char*>(), estado["mac"].as<const char*>());
 }
 
 void test_estado_con_todo_en_orden() {
   Respuesta r = pedir("GET", "/api/estado");
   TEST_ASSERT_EQUAL(200, r.codigo);
   std::string esperado =
-      std::string("{\"nombre\":\"caja1\",\"version\":\"0.1.0\",\"uptime_s\":86412,"
+      std::string("{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\","
+                  "\"uptime_s\":86412,"
                   "\"wifi_rssi_dbm\":-61,"
                   "\"sensores\":{"
                   "\"sht45\":{\"ok\":true,\"temperatura_c\":21.4,\"humedad_pct\":91.2,"
@@ -155,7 +178,8 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
   Respuesta r = pedir("GET", "/api/estado");
   TEST_ASSERT_EQUAL(200, r.codigo);
   std::string esperado =
-      std::string("{\"nombre\":\"caja1\",\"version\":\"0.1.0\",\"uptime_s\":90121,"
+      std::string("{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\","
+                  "\"uptime_s\":90121,"
                   "\"wifi_rssi_dbm\":-63,"
                   "\"sensores\":{"
                   "\"sht45\":{\"ok\":false,\"temperatura_c\":null,\"humedad_pct\":null,"
@@ -380,6 +404,8 @@ void test_es_ruta_api() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_info);
+  RUN_TEST(test_capacidades_en_info_y_en_el_txt_de_mdns);
+  RUN_TEST(test_estado_lleva_la_misma_mac_que_info);
   RUN_TEST(test_estado_con_todo_en_orden);
   RUN_TEST(test_estado_con_el_sht45_caido_da_null_y_no_ceros);
   RUN_TEST(test_estado_sin_ninguna_lectura_todavia);

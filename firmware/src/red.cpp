@@ -73,6 +73,7 @@ void anunciar_mdns(const std::string& mac) {
   MDNS.addServiceTxt("_setops", "_tcp", "api", String(setops::VERSION_API).c_str());
   MDNS.addServiceTxt("_setops", "_tcp", "ruta", "/api");
   MDNS.addServiceTxt("_setops", "_tcp", "auth", "ninguna");
+  MDNS.addServiceTxt("_setops", "_tcp", "capacidades", setops::capacidades_txt().c_str());
   mdns_listo = true;
 }
 
