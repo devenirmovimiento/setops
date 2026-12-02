@@ -26,8 +26,12 @@ de contraste.
       y calentador.
 - [ ] **Placa de los atomizadores**: los discos de 20 mm necesitan su placa de
       excitación (a ~108 kHz). Comprobar si viene incluida y si arranca **encendida** al
-      recibir alimentación o pide pulsar un botón. Si pide botón, habrá que simularlo
-      con un GPIO en vez de cortar la alimentación.
+      recibir alimentación o pide pulsar un botón. Si pide botón, el firmware lo
+      simula (`ATOMIZADOR_POR_PULSO` en `firmware/include/config.h`): sigue cortando la
+      alimentación para apagar y, medio segundo después de darla, cierra 200 ms un
+      contacto en paralelo con el botón (transistor u optoacoplador en un segundo GPIO
+      por atomizador). Así el estado real siempre se conoce. Solo vale si la placa
+      arranca apagada y un pulso la deja nebulizando de forma continua.
 - [ ] **Fuente de 5 V** de al menos 4 A por caja (dos atomizadores, ventilador,
       calentador y ESP32), con masa común con el ESP32.
 - [ ] **Calentador**: solo hay uno. Medir su consumo (los de tela USB suelen tirar de
@@ -45,10 +49,15 @@ de contraste.
 | I²C SCL | 22 |
 | Atomizador A | 25 |
 | Atomizador B | 26 |
-| Ventilador (PWM) | 27 |
+| Ventilador | 27 |
 | Calentador | 33 |
+| Botón del atomizador A (solo con `ATOMIZADOR_POR_PULSO`) | 18 |
+| Botón del atomizador B (solo con `ATOMIZADOR_POR_PULSO`) | 19 |
 | Botón BOOT de la placa (abre el portal de configuración) | 0 |
 
 Las salidas de los actuadores son activas a nivel alto (puerta de un MOSFET de canal N)
-y el firmware las pone a nivel bajo nada más arrancar. Los pines están en
+y el firmware las pone a nivel bajo nada más arrancar. Mientras el ESP32 se reinicia los
+pines quedan al aire: cada puerta necesita una resistencia a masa (10 kΩ; muchos módulos
+ya la traen) para que la carga siga apagada. El ventilador se conmuta todo o nada, sin
+PWM. Los pines están en
 `firmware/include/config.h`: si cambias uno, cambia los dos sitios.

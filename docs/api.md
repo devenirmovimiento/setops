@@ -254,7 +254,7 @@ fallo:
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45, CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
 | `actuadores.<id>.encendido` | booleano | Estado real de la salida |
-| `actuadores.ventilador.potencia_pct` | entero 0–100 | Ciclo de PWM; `0` si está apagado. Solo el ventilador lo tiene |
+| `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo el ventilador lo tiene. El firmware `0.2.0` lo conmuta todo o nada: `0` o `100` |
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
 | `actuadores.<id>.encendido_s` | entero | Segundos que lleva encendido en este tramo; `0` si está apagado |
 | `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad; `0` si no está bloqueado |
@@ -272,26 +272,39 @@ Si en el futuro se añade el ventilador interior de mezcla, entrará como
 
 | `motivo` | Estado | Significado |
 |---|---|---|
-| `en_consigna` | apagado | La variable está dentro de banda |
+| `en_consigna` | apagado | La variable está dentro de banda (el ventilador: CO₂ bien y fuera de la renovación) |
 | `bajo_consigna` | encendido | Atomizadores o calentador actuando por debajo de objetivo − banda |
 | `renovacion` | encendido | Ventilador en su ciclo mínimo de renovación |
-| `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo |
+| `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación, el motivo es este |
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
-| `fallo_sensor` | apagado | Falta el sensor del que depende |
+| `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído |
 | `no_instalado` | apagado | La caja no tiene esa pieza |
-| `sin_control` | apagado | El firmware no tiene lazo de control (versión `0.1.0`): todos los actuadores instalados van apagados con este motivo |
+| `sin_control` | apagado | El firmware no tiene lazo de control (solo la versión `0.1.0`; desde la `0.2.0` no aparece): todos los actuadores instalados van apagados con este motivo |
 
 #### Comportamiento ante fallos (salvaguardas)
 
 Lo que la web verá en `/api/estado`; la lógica vive en el firmware y no se puede
 desactivar desde la API:
 
-- **SHT45 caído**: atomizadores y calentador apagados con `motivo: "fallo_sensor"`. El
-  calentador no usa la temperatura del SCD40 como respaldo.
+- **Arranque**: todo apagado salvo una renovación de aire, que empieza nada más
+  arrancar. Atomizadores y calentador van con `motivo: "fallo_sensor"` hasta que el
+  SHT45 da su primera lectura válida.
+- **SHT45 caído** (sin respuesta, lectura de más de 30 s o `saturado`): atomizadores y
+  calentador apagados con `motivo: "fallo_sensor"`. El calentador no usa la temperatura
+  del SCD40 como respaldo. Al volver el sensor se decide de nuevo desde apagado.
 - **SCD40 caído**: el ventilador sigue con el ciclo mínimo de renovación (más aire fresco
   es la opción segura) y deja de reaccionar al CO₂.
 - **Tiempo máximo**: un actuador que llega a su `tiempos_maximos.*` se apaga y queda
-  bloqueado `tiempos_maximos.pausa_s` antes de poder volver a encenderse.
+  bloqueado `tiempos_maximos.pausa_s` antes de poder volver a encenderse. Mientras dura
+  el bloqueo el motivo es `tiempo_maximo`, aunque además falle su sensor. El tiempo
+  encendido se acumula entre tramos y solo vuelve a cero tras `pausa_s` seguidos
+  apagado: un corte breve no sirve para saltarse el máximo. `encendido_s` cuenta solo
+  el tramo actual, así que un actuador puede bloquearse con `encendido_s` por debajo de
+  su máximo.
+- **Ventilador bloqueado**: la renovación que tocaba durante el bloqueo queda pendiente
+  y se hace entera en cuanto termina.
+- **Firmware colgado**: un perro guardián reinicia la placa a los 30 s y arranca con
+  todo apagado. La web lo ve como un `uptime_s` que vuelve a empezar.
 
 ### `GET /api/consignas`
 
@@ -328,17 +341,17 @@ Host: setops-caja1.local
 }
 ```
 
-- **Humedad**: los atomizadores encienden por debajo de `objetivo_pct − banda_pct` y
-  apagan al llegar a `objetivo_pct + banda_pct`.
+- **Humedad**: los atomizadores (los dos a la vez) encienden por debajo de
+  `objetivo_pct − banda_pct` y apagan al llegar a `objetivo_pct + banda_pct`.
 - **CO₂**: el ventilador se enciende si el CO₂ pasa de `maximo_ppm` y apaga cuando baja
   de `maximo_ppm − 100` (histéresis fija del firmware).
 - **Temperatura**: el calentador enciende por debajo de `objetivo_c − banda_c` y apaga
   al llegar a `objetivo_c + banda_c`. No hay refrigeración.
 - **Renovación**: cada `periodo_s` el ventilador se enciende `duracion_s`, aunque el CO₂
-  esté bien.
+  esté bien. La primera es al arrancar y el periodo se cuenta de inicio a inicio.
 - **Tiempos máximos**: lo más que puede estar encendido cada actuador de forma continua.
   `atomizadores_s` vale para cada atomizador. Pasado ese tiempo se apaga y descansa
-  `pausa_s`.
+  `pausa_s` (ver las salvaguardas de `/api/estado`).
 
 Valores de fábrica: los del ejemplo, pensados para fructificación de gírgola
 (*Pleurotus*).

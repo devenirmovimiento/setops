@@ -1,11 +1,11 @@
 # Firmware de la estación
 
 PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Lee el
-SHT45 y el SCD40 por I²C, guarda las consignas en NVS, se anuncia por mDNS y sirve la
-API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
+SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
+consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.1.0)**: todavía no hay lazo de control. Las salidas de los actuadores se
-> configuran y se quedan **apagadas**; `/api/estado` las cuenta con `motivo: "sin_control"`.
+> **Estado (0.2.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> WiFi. Todavía no se ha probado en una placa real con actuadores conectados.
 
 ## Requisitos
 
@@ -33,7 +33,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.1.0
+[setops] Firmware 0.2.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -96,18 +96,40 @@ Con un sensor desenchufado, `/api/estado` sigue respondiendo `200`: ese sensor s
   porque perdió la alimentación un momento) se vuelve a arrancar solo.
 - Todas las tramas llevan CRC y se comprueba. Una lectura con más de 30 s no vale.
 
+## Qué hace con los actuadores
+
+El lazo decide cuatro veces por segundo con las consignas guardadas (las reglas y los
+motivos, en [docs/api.md](../docs/api.md)):
+
+- **Atomizadores**: histéresis sobre la HR del SHT45. Los dos a la vez.
+- **Ventilador**: una renovación de aire por periodo (la primera, al arrancar) y extra
+  mientras el CO₂ del SCD40 pase del máximo. Todo o nada, sin PWM.
+- **Calentador**: histéresis sobre la temperatura del SHT45, solo si la caja lo lleva.
+
+Salvaguardas, que no se pueden desactivar desde la API:
+
+- Al arrancar todas las salidas quedan apagadas y solo se pone en marcha la renovación.
+- Sin SHT45 (caído, saturado o con lecturas viejas) no hay ni niebla ni calor. Sin
+  SCD40 el ventilador se queda en la renovación mínima.
+- Cada actuador tiene un tiempo máximo encendido y después descansa la pausa. El tiempo
+  se acumula aunque haya cortes breves.
+- Si el bucle principal se cuelga, el perro guardián reinicia la placa a los 30 s
+  (`PERRO_GUARDIAN_MS`).
+
+Si la placa de los atomizadores no nebuliza al recibir alimentación y pide pulsar su
+botón, pon `ATOMIZADOR_POR_PULSO = true` en `include/config.h`: tras alimentarla, el
+firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../docs/hardware.md).
+
 ## Organización del código
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, tramas de los sensores, estado y la API. Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado y la API. Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal |
 | `src/bus_sensores.*` | Lectura por I²C |
+| `src/salidas.*` | Pines de los actuadores |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
 | `src/almacen.*` | NVS: consignas, nombre, WiFi y si hay calentador |
 | `include/config.h` | Versión y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_api` |
-
-El lazo de control irá en `lib/setops_core/` para poder probarlo sin placa. El estado
-de cada actuador se rellena en `instantanea()` de `src/main.cpp`.
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api` |

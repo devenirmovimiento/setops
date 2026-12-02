@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-#define SETOPS_VERSION "0.1.0"
+#define SETOPS_VERSION "0.2.0"
 #define SETOPS_HARDWARE "esp32-devkit-38"
 
 // Bus I2C compartido por el SHT45 (0x44) y el SCD40 (0x62).
@@ -16,6 +16,20 @@ constexpr uint8_t PIN_ATOMIZADOR_A = 25;
 constexpr uint8_t PIN_ATOMIZADOR_B = 26;
 constexpr uint8_t PIN_VENTILADOR = 27;
 constexpr uint8_t PIN_CALENTADOR = 33;
+
+// Placas de atomizador que no nebulizan al recibir alimentación y piden pulsar su
+// botón: con `true`, tras alimentar cada placa el firmware le da un pulso por estos
+// pines (contacto en paralelo con el botón; nivel alto = pulsado). Apagar sigue
+// siendo cortar la alimentación. Con `false` estos pines no se tocan.
+constexpr bool ATOMIZADOR_POR_PULSO = false;
+constexpr uint8_t PIN_BOTON_ATOMIZADOR_A = 18;
+constexpr uint8_t PIN_BOTON_ATOMIZADOR_B = 19;
+constexpr uint32_t ATOMIZADOR_ESPERA_MS = 500;  // de la alimentación al pulso
+constexpr uint32_t ATOMIZADOR_PULSO_MS = 200;
+
+// Si el bucle principal se queda colgado este tiempo, el perro guardián reinicia la
+// placa, y al arrancar todas las salidas quedan apagadas.
+constexpr uint32_t PERRO_GUARDIAN_MS = 30000;
 
 // Botón BOOT de la placa: mantenerlo pulsado abre el portal de configuración.
 constexpr uint8_t PIN_BOTON_PORTAL = 0;
