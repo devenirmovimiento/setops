@@ -1,0 +1,126 @@
+import type { DatabaseSync } from "node:sqlite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ClienteEstacion, ErrorEstacion } from "@/lib/api-estacion/cliente";
+import { abrirBaseDeDatos } from "@/lib/db";
+import { darDeAltaPorDireccion, guardarEstacion, listarEstaciones } from "@/lib/estaciones";
+import { EstacionSimulada, arrancarSimulador, macDeNombre, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
+
+let sim: SimuladorEnMarcha;
+let cliente: ClienteEstacion;
+let db: DatabaseSync;
+
+beforeAll(async () => {
+  sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false });
+  cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`);
+  db = abrirBaseDeDatos(":memory:");
+});
+afterAll(async () => {
+  await sim.parar();
+  db.close();
+});
+
+describe("cliente contra el simulador", () => {
+  it("lee la info con la MAC estable", async () => {
+    const info = await cliente.info();
+    expect(info).toMatchObject({ nombre: "caja1", mac: macDeNombre("caja1"), api: 1 });
+  });
+
+  it("lee el estado con lecturas y los cuatro actuadores", async () => {
+    const estado = await cliente.estado();
+    expect(estado.nombre).toBe("caja1");
+    expect(estado.sensores.sht45.ok).toBe(true);
+    expect(typeof estado.control.humedad_pct).toBe("number");
+    expect(typeof estado.control.co2_ppm).toBe("number");
+    expect(Object.keys(estado.actuadores).sort()).toEqual(["atomizador_a", "atomizador_b", "calentador", "ventilador"]);
+    expect(estado.actuadores.ventilador.potencia_pct).toBeTypeOf("number");
+    expect(estado.fallos).toEqual([]);
+  });
+
+  it("cambia consignas parcialmente y devuelve las completas", async () => {
+    const nuevas = await cliente.cambiarConsignas({ humedad: { objetivo_pct: 92 } });
+    expect(nuevas.humedad).toEqual({ objetivo_pct: 92, banda_pct: 5 });
+    expect((await cliente.consignas()).humedad.objetivo_pct).toBe(92);
+  });
+
+  it("traduce un 422 a ErrorEstacion con detalles y no cambia nada", async () => {
+    const error = await cliente
+      .cambiarConsignas({ tiempos_maximos: { calentador_s: 3600 } })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ErrorEstacion);
+    expect(error).toMatchObject({ codigo: "consigna_invalida", estadoHttp: 422 });
+    expect((error as ErrorEstacion).detalles[0].campo).toBe("tiempos_maximos.calentador_s");
+    expect((await cliente.consignas()).tiempos_maximos.calentador_s).toBe(600);
+  });
+
+  it("responde 405 con Allow y 415 sin Content-Type", async () => {
+    const base = `http://127.0.0.1:${sim.puerto}`;
+    const r405 = await fetch(`${base}/api/estado`, { method: "POST" });
+    expect(r405.status).toBe(405);
+    expect(r405.headers.get("allow")).toBe("GET");
+    const r415 = await fetch(`${base}/api/consignas`, { method: "PUT", body: "{}" });
+    expect(r415.status).toBe(415);
+    expect((await r415.json()).error.codigo).toBe("tipo_no_soportado");
+  });
+
+  it("da sin_conexion si no hay nada escuchando", async () => {
+    const error = await new ClienteEstacion("127.0.0.1:1", { timeoutMs: 1000 }).info().catch((e: unknown) => e);
+    expect(error).toMatchObject({ codigo: "sin_conexion" });
+  });
+});
+
+describe("alta de estaciones", () => {
+  it("da de alta por dirección y no duplica la misma MAC", async () => {
+    const primera = await darDeAltaPorDireccion(`http://127.0.0.1:${sim.puerto}/`, "manual", { db });
+    expect(primera.nueva).toBe(true);
+    expect(primera.estacion).toMatchObject({ nombre: "caja1", direccion: `127.0.0.1:${sim.puerto}`, origen: "manual" });
+    const segunda = await darDeAltaPorDireccion(`127.0.0.1:${sim.puerto}`, "mdns", { db });
+    expect(segunda.nueva).toBe(false);
+    expect(listarEstaciones(db)).toHaveLength(1);
+    expect(listarEstaciones(db)[0].origen).toBe("manual");
+  });
+
+  it("mDNS actualiza la IP pero respeta un nombre .local dado a mano", () => {
+    const info = new EstacionSimulada({ nombre: "caja2" }).info();
+    guardarEstacion(info, "setops-caja2.local", "manual", db);
+    const { estacion } = guardarEstacion(info, "192.168.1.50", "mdns", db);
+    expect(estacion.direccion).toBe("setops-caja2.local");
+
+    const info3 = new EstacionSimulada({ nombre: "caja3" }).info();
+    guardarEstacion(info3, "192.168.1.60", "mdns", db);
+    expect(guardarEstacion(info3, "192.168.1.61", "mdns", db).estacion.direccion).toBe("192.168.1.61");
+  });
+});
+
+describe("salvaguardas del simulador", () => {
+  it("apaga atomizadores y calentador si falla el SHT45", () => {
+    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 });
+    e.humedad_pct = 60;
+    e.temperatura_c = 15;
+    e.paso(1);
+    expect(e.actuadores.atomizador_a.encendido).toBe(true);
+    expect(e.actuadores.calentador.encendido).toBe(true);
+    e.fallar("sht45", true);
+    e.paso(1);
+    const estado = e.estado();
+    expect(estado.actuadores.atomizador_a).toMatchObject({ encendido: false, motivo: "fallo_sensor" });
+    expect(estado.actuadores.calentador).toMatchObject({ encendido: false, motivo: "fallo_sensor" });
+    expect(estado.control.humedad_pct).toBeNull();
+    expect(estado.fallos[0]).toMatchObject({ sensor: "sht45", codigo: "sin_respuesta" });
+  });
+
+  it("corta el calentador al llegar al tiempo máximo y lo bloquea la pausa", () => {
+    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 });
+    e.consignas.temperatura.objetivo_c = 30;
+    e.temperatura_c = 10;
+    for (let i = 0; i < e.consignas.tiempos_maximos.calentador_s + 1; i++) e.paso(1);
+    expect(e.actuadores.calentador).toMatchObject({ encendido: false, motivo: "tiempo_maximo" });
+    expect(e.actuadores.calentador.bloqueo_restante_s).toBeGreaterThan(0);
+  });
+
+  it("una caja sin calentador lo da como no instalado", () => {
+    const e = new EstacionSimulada({ nombre: "x", conCalentador: false });
+    e.temperatura_c = 10;
+    e.paso(1);
+    expect(e.estado().actuadores.calentador).toMatchObject({ instalado: false, encendido: false, motivo: "no_instalado" });
+  });
+});

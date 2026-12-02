@@ -1,0 +1,67 @@
+// Migraciones de la base de datos. Se aplican solas al arrancar (instrumentation.ts)
+// y, por si acaso, al abrir la conexión. Cada una corre una sola vez, en una
+// transacción, y queda apuntada en `migraciones`.
+//
+// Para cambiar el esquema: añade una entrada al final con el siguiente id.
+// Nunca edites ni reordenes una migración ya publicada.
+
+import type { DatabaseSync } from "node:sqlite";
+
+export interface Migracion {
+  id: number;
+  nombre: string;
+  sql: string;
+}
+
+export const MIGRACIONES: Migracion[] = [
+  {
+    id: 1,
+    nombre: "estaciones",
+    sql: `
+      CREATE TABLE estaciones (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- Identificador estable (docs/api.md): la IP cambia con DHCP y el nombre puede repetirse.
+        mac TEXT NOT NULL UNIQUE,
+        nombre TEXT NOT NULL,
+        -- host o host:puerto con el que se le habla (IP o nombre .local).
+        direccion TEXT NOT NULL,
+        -- 'manual' (alta por IP o nombre) o 'mdns' (descubierta en la red).
+        origen TEXT NOT NULL CHECK (origen IN ('manual', 'mdns')),
+        version_firmware TEXT,
+        version_api INTEGER,
+        hardware TEXT,
+        creada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        actualizada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        vista_en TEXT
+      );
+    `,
+  },
+];
+
+export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS migraciones (
+      id INTEGER PRIMARY KEY,
+      nombre TEXT NOT NULL,
+      aplicada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+  `);
+  const hechas = new Set(
+    (db.prepare("SELECT id FROM migraciones").all() as { id: number }[]).map((f) => f.id),
+  );
+  const aplicadas: number[] = [];
+  for (const m of [...migraciones].sort((a, b) => a.id - b.id)) {
+    if (hechas.has(m.id)) continue;
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(m.sql);
+      db.prepare("INSERT INTO migraciones (id, nombre) VALUES (?, ?)").run(m.id, m.nombre);
+      db.exec("COMMIT");
+      aplicadas.push(m.id);
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw new Error(`Falló la migración ${m.id} (${m.nombre}): ${(e as Error).message}`);
+    }
+  }
+  return aplicadas;
+}

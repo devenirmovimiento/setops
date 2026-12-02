@@ -1,0 +1,363 @@
+// Estación simulada: imita el firmware (lazo de control y salvaguardas) con una física
+// de juguete y sirve la API de docs/api.md. Sirve para desarrollar la web sin hardware.
+// No es el firmware: si el comportamiento real cambia, el contrato manda (docs/api.md).
+
+import { createHash } from "node:crypto";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
+import type {
+  Consignas,
+  EstadoActuador,
+  EstadoEstacion,
+  FalloSensor,
+  IdActuador,
+  InfoEstacion,
+  SensorId,
+} from "../src/lib/api-estacion/tipos";
+
+export interface OpcionesSimulador {
+  nombre: string;
+  /** Sin calentador, como la segunda caja. */
+  conCalentador?: boolean;
+  /** Sensores que fallan desde el arranque. */
+  fallos?: SensorId[];
+  /** Generador aleatorio, para tests deterministas. */
+  aleatorio?: () => number;
+}
+
+const VERSION_FIRMWARE = "0.1.0-sim";
+const AMBIENTE = { temperatura_c: 17, humedad_pct: 55, co2_ppm: 450 };
+
+/** MAC estable derivada del nombre, con el bit de «administrada localmente». */
+export function macDeNombre(nombre: string): string {
+  const h = createHash("sha256").update(`setops-sim-${nombre}`).digest();
+  const bytes = [0x02, h[0], h[1], h[2], h[3], h[4]];
+  return bytes.map((b) => b.toString(16).padStart(2, "0").toUpperCase()).join(":");
+}
+
+interface Actuador {
+  instalado: boolean;
+  encendido: boolean;
+  motivo: string;
+  encendido_s: number;
+  bloqueo_restante_s: number;
+}
+
+function actuador(instalado = true): Actuador {
+  return {
+    instalado,
+    encendido: false,
+    motivo: instalado ? "en_consigna" : "no_instalado",
+    encendido_s: 0,
+    bloqueo_restante_s: 0,
+  };
+}
+
+export class EstacionSimulada {
+  readonly nombre: string;
+  readonly mac: string;
+  consignas: Consignas = structuredClone(CONSIGNAS_DE_FABRICA);
+  uptime_s = 0;
+
+  // Estado físico de la caja.
+  temperatura_c = 19;
+  humedad_pct = 82;
+  co2_ppm = 950;
+
+  readonly actuadores: Record<IdActuador, Actuador>;
+  private readonly fallos = new Map<SensorId, number>();
+  private ultimaLectura: Record<SensorId, number> = { sht45: 0, scd40: 0 };
+  private renovacionDesde_s = 0;
+  private enRenovacion = false;
+  private ventiladorPorCo2 = false;
+  private readonly aleatorio: () => number;
+
+  constructor(opciones: OpcionesSimulador) {
+    this.nombre = opciones.nombre;
+    this.mac = macDeNombre(opciones.nombre);
+    this.aleatorio = opciones.aleatorio ?? Math.random;
+    this.actuadores = {
+      atomizador_a: actuador(),
+      atomizador_b: actuador(),
+      ventilador: actuador(),
+      calentador: actuador(opciones.conCalentador ?? true),
+    };
+    for (const s of opciones.fallos ?? []) this.fallos.set(s, 0);
+  }
+
+  info(): InfoEstacion {
+    return { nombre: this.nombre, mac: this.mac, version: VERSION_FIRMWARE, api: 1, hardware: "simulador", auth: "ninguna" };
+  }
+
+  sensorOk(s: SensorId): boolean {
+    return !this.fallos.has(s) && this.uptime_s - this.ultimaLectura[s] <= 30;
+  }
+
+  /** Hace fallar (o recuperarse) un sensor. */
+  fallar(s: SensorId, falla: boolean): void {
+    if (falla && !this.fallos.has(s)) this.fallos.set(s, this.uptime_s);
+    if (!falla) this.fallos.delete(s);
+  }
+
+  private ruido(amplitud: number): number {
+    return (this.aleatorio() * 2 - 1) * amplitud;
+  }
+
+  /** Enciende o apaga respetando el tiempo máximo y la pausa de seguridad. */
+  private mandar(a: Actuador, quiere: boolean, motivoOn: string, motivoOff: string, maximo_s: number, dt: number) {
+    if (!a.instalado) return;
+    if (a.bloqueo_restante_s > 0) {
+      a.bloqueo_restante_s = Math.max(0, a.bloqueo_restante_s - dt);
+      a.encendido = false;
+      a.encendido_s = 0;
+      a.motivo = "tiempo_maximo";
+      if (a.bloqueo_restante_s > 0) return;
+    }
+    if (quiere) {
+      a.encendido_s = a.encendido ? a.encendido_s + dt : 0;
+      a.encendido = true;
+      a.motivo = motivoOn;
+      if (a.encendido_s >= maximo_s) {
+        a.encendido = false;
+        a.encendido_s = 0;
+        a.motivo = "tiempo_maximo";
+        a.bloqueo_restante_s = this.consignas.tiempos_maximos.pausa_s;
+      }
+    } else {
+      a.encendido = false;
+      a.encendido_s = 0;
+      a.motivo = motivoOff;
+    }
+  }
+
+  /** Avanza `dt` segundos: física y lazo de control. */
+  paso(dt = 1): void {
+    this.uptime_s += dt;
+    const c = this.consignas;
+    const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
+
+    // Física de juguete.
+    const atomizando = Number(atomizador_a.encendido) + Number(atomizador_b.encendido);
+    const aire = ventilador.encendido ? 1 : 0;
+    this.humedad_pct += dt * (0.35 * atomizando - 0.25 * aire - 0.01 * (this.humedad_pct - AMBIENTE.humedad_pct));
+    this.humedad_pct = Math.min(99.5, Math.max(AMBIENTE.humedad_pct - 5, this.humedad_pct));
+    this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) - 0.002 * (this.temperatura_c - AMBIENTE.temperatura_c));
+    this.co2_ppm += dt * (1.2 - aire * 0.03 * (this.co2_ppm - AMBIENTE.co2_ppm));
+    this.co2_ppm = Math.max(AMBIENTE.co2_ppm, this.co2_ppm);
+
+    if (!this.fallos.has("sht45")) this.ultimaLectura.sht45 = this.uptime_s;
+    if (!this.fallos.has("scd40") && this.uptime_s % 5 === 0) this.ultimaLectura.scd40 = this.uptime_s;
+
+    const sht = this.sensorOk("sht45");
+    const scd = this.sensorOk("scd40");
+
+    // Humedad: histéresis sobre el SHT45. Sin SHT45, apagados.
+    for (const a of [atomizador_a, atomizador_b]) {
+      if (!sht) {
+        this.mandar(a, false, "", "fallo_sensor", c.tiempos_maximos.atomizadores_s, dt);
+        continue;
+      }
+      const bajo = this.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
+      const alto = this.humedad_pct >= c.humedad.objetivo_pct + c.humedad.banda_pct;
+      const quiere = bajo || (a.encendido && !alto);
+      this.mandar(a, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.atomizadores_s, dt);
+    }
+
+    // Temperatura: histéresis sobre el SHT45, sin respaldo del SCD40.
+    if (!sht) {
+      this.mandar(calentador, false, "", "fallo_sensor", c.tiempos_maximos.calentador_s, dt);
+    } else {
+      const bajo = this.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
+      const alto = this.temperatura_c >= c.temperatura.objetivo_c + c.temperatura.banda_c;
+      const quiere = bajo || (calentador.encendido && !alto);
+      this.mandar(calentador, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.calentador_s, dt);
+    }
+
+    // CO₂ y renovación. Sin SCD40, solo el ciclo de renovación.
+    if (scd) {
+      if (this.co2_ppm > c.co2.maximo_ppm) this.ventiladorPorCo2 = true;
+      else if (this.co2_ppm < c.co2.maximo_ppm - 100) this.ventiladorPorCo2 = false;
+    } else {
+      this.ventiladorPorCo2 = false;
+    }
+    const enCiclo = this.uptime_s - this.renovacionDesde_s;
+    if (enCiclo >= c.renovacion.periodo_s) this.renovacionDesde_s = this.uptime_s;
+    this.enRenovacion = this.uptime_s - this.renovacionDesde_s < c.renovacion.duracion_s;
+    this.mandar(
+      ventilador,
+      this.ventiladorPorCo2 || this.enRenovacion,
+      this.ventiladorPorCo2 ? "co2_alto" : "renovacion",
+      "en_consigna",
+      c.tiempos_maximos.ventilador_s,
+      dt,
+    );
+  }
+
+  estado(): EstadoEstacion {
+    const sht = this.sensorOk("sht45");
+    const scd = this.sensorOk("scd40");
+    const r1 = (n: number) => Math.round(n * 10) / 10;
+    const edad = (s: SensorId) => (this.ultimaLectura[s] === 0 && this.fallos.has(s) ? null : this.uptime_s - this.ultimaLectura[s]);
+    const tSht = r1(this.temperatura_c + this.ruido(0.05));
+    const hSht = r1(this.humedad_pct + this.ruido(0.2));
+    const co2 = Math.round(this.co2_ppm + this.ruido(5));
+
+    const fallos: FalloSensor[] = [...this.fallos.entries()].map(([sensor, desde_s]) => ({
+      sensor,
+      codigo: "sin_respuesta",
+      mensaje: sensor === "sht45" ? "El SHT45 no responde en 0x44" : "El SCD40 no responde en 0x62",
+      desde_s,
+    }));
+
+    const actuadores = {} as Record<IdActuador, EstadoActuador>;
+    for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
+      actuadores[id] = {
+        instalado: a.instalado,
+        encendido: a.encendido,
+        ...(id === "ventilador" ? { potencia_pct: a.encendido ? 100 : 0 } : {}),
+        motivo: a.motivo,
+        encendido_s: a.encendido_s,
+        bloqueo_restante_s: a.bloqueo_restante_s,
+      };
+    }
+
+    return {
+      nombre: this.nombre,
+      version: VERSION_FIRMWARE,
+      uptime_s: this.uptime_s,
+      wifi_rssi_dbm: Math.round(-60 + this.ruido(4)),
+      sensores: {
+        sht45: { ok: sht, temperatura_c: sht ? tSht : null, humedad_pct: sht ? hSht : null, edad_s: edad("sht45") },
+        scd40: {
+          ok: scd,
+          co2_ppm: scd ? co2 : null,
+          temperatura_c: scd ? r1(this.temperatura_c + 0.5) : null,
+          humedad_pct: scd ? r1(Math.min(this.humedad_pct - 2.5, 90)) : null,
+          edad_s: edad("scd40"),
+        },
+      },
+      control: {
+        temperatura_c: sht ? tSht : null,
+        humedad_pct: sht ? hSht : null,
+        co2_ppm: scd ? co2 : null,
+      },
+      actuadores,
+      fallos,
+    };
+  }
+}
+
+// ---------------------------------------------------------------- HTTP
+
+function enviar(res: http.ServerResponse, codigo: number, cuerpo: unknown, cabeceras: Record<string, string> = {}) {
+  const texto = JSON.stringify(cuerpo);
+  res.writeHead(codigo, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(texto),
+    ...cabeceras,
+  });
+  res.end(texto);
+}
+
+function error(
+  res: http.ServerResponse,
+  http_: number,
+  codigo: string,
+  mensaje: string,
+  detalles: { campo: string; motivo: string }[] = [],
+  cabeceras: Record<string, string> = {},
+) {
+  enviar(res, http_, { error: { codigo, mensaje, detalles } }, cabeceras);
+}
+
+const LIMITE_CUERPO = 2048;
+
+export function manejador(estacion: EstacionSimulada): http.RequestListener {
+  return (req, res) => {
+    const ruta = (req.url ?? "/").split("?")[0];
+    const metodo = req.method ?? "GET";
+    const rutas: Record<string, string[]> = {
+      "/api/info": ["GET"],
+      "/api/estado": ["GET"],
+      "/api/consignas": ["GET", "PUT"],
+    };
+    const permitidos = rutas[ruta];
+    if (!permitidos) return error(res, 404, "no_encontrado", `No existe ${ruta}`);
+    if (!permitidos.includes(metodo)) {
+      return error(res, 405, "metodo_no_permitido", `Esta ruta solo admite ${permitidos.join(" y ")}`, [], {
+        Allow: permitidos.join(", "),
+      });
+    }
+
+    if (metodo === "GET") {
+      if (ruta === "/api/info") return enviar(res, 200, estacion.info());
+      if (ruta === "/api/estado") return enviar(res, 200, estacion.estado());
+      return enviar(res, 200, estacion.consignas);
+    }
+
+    // PUT /api/consignas
+    if (!(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+      return error(res, 415, "tipo_no_soportado", "El cuerpo debe ser application/json");
+    }
+    const trozos: Buffer[] = [];
+    let tamano = 0;
+    let demasiado = false;
+    req.on("data", (t: Buffer) => {
+      tamano += t.length;
+      if (tamano > LIMITE_CUERPO) demasiado = true;
+      else trozos.push(t);
+    });
+    req.on("end", () => {
+      if (demasiado) return error(res, 413, "cuerpo_demasiado_grande", "El cuerpo pasa de 2 KiB");
+      let cuerpo: unknown;
+      try {
+        cuerpo = JSON.parse(Buffer.concat(trozos).toString("utf8"));
+      } catch {
+        return error(res, 400, "json_invalido", "El cuerpo no es JSON");
+      }
+      if (typeof cuerpo !== "object" || cuerpo === null || Array.isArray(cuerpo)) {
+        return error(res, 400, "json_invalido", "El cuerpo debe ser un objeto JSON");
+      }
+      const r = combinarYValidar(estacion.consignas, cuerpo);
+      if (!r.ok) {
+        return error(res, 422, "consigna_invalida", "Hay consignas fuera de rango; no se ha cambiado nada", r.detalles);
+      }
+      estacion.consignas = r.consignas;
+      enviar(res, 200, estacion.consignas);
+    });
+  };
+}
+
+export interface SimuladorEnMarcha {
+  estacion: EstacionSimulada;
+  servidor: http.Server;
+  puerto: number;
+  parar: () => Promise<void>;
+}
+
+/** Arranca una estación simulada en `puerto` (0 = uno libre). El reloj avanza cada segundo. */
+export async function arrancarSimulador(
+  opciones: OpcionesSimulador & { puerto?: number; host?: string; reloj?: boolean },
+): Promise<SimuladorEnMarcha> {
+  const estacion = new EstacionSimulada(opciones);
+  // Arranca con un rato de historia para que haya lecturas y actuadores en marcha.
+  for (let i = 0; i < 120; i++) estacion.paso(1);
+  const servidor = http.createServer(manejador(estacion));
+  await new Promise<void>((ok, ko) => {
+    servidor.once("error", ko);
+    servidor.listen(opciones.puerto ?? 0, opciones.host ?? "0.0.0.0", () => ok());
+  });
+  const reloj = opciones.reloj === false ? null : setInterval(() => estacion.paso(1), 1000);
+  return {
+    estacion,
+    servidor,
+    puerto: (servidor.address() as AddressInfo).port,
+    parar: () =>
+      new Promise((ok) => {
+        if (reloj) clearInterval(reloj);
+        servidor.close(() => ok());
+        servidor.closeAllConnections();
+      }),
+  };
+}

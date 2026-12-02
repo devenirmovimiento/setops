@@ -1,0 +1,100 @@
+import type { EstadoActuador, EstadoEstacion } from "@/lib/api-estacion/tipos";
+
+const NOMBRES_ACTUADOR: Record<string, string> = {
+  atomizador_a: "Atomizador A",
+  atomizador_b: "Atomizador B",
+  ventilador: "Ventilador",
+  ventilador_interior: "Ventilador interior",
+  calentador: "Calentador",
+};
+
+const MOTIVOS: Record<string, string> = {
+  en_consigna: "en consigna",
+  bajo_consigna: "bajo consigna",
+  renovacion: "renovación",
+  co2_alto: "CO₂ alto",
+  tiempo_maximo: "tiempo máximo",
+  fallo_sensor: "fallo de sensor",
+  no_instalado: "no instalado",
+};
+
+function numero(valor: number | null, decimales: number): string {
+  return valor === null ? "—" : valor.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
+}
+
+export function duracion(segundos: number): string {
+  if (segundos < 60) return `${segundos} s`;
+  if (segundos < 3600) return `${Math.floor(segundos / 60)} min ${segundos % 60} s`;
+  const h = Math.floor(segundos / 3600);
+  if (h < 48) return `${h} h ${Math.floor((segundos % 3600) / 60)} min`;
+  return `${Math.floor(h / 24)} d ${h % 24} h`;
+}
+
+function Actuador({ id, a }: { id: string; a: EstadoActuador }) {
+  if (!a.instalado) return null;
+  let detalle = MOTIVOS[a.motivo] ?? a.motivo;
+  if (a.encendido && a.encendido_s > 0) detalle += ` · ${duracion(a.encendido_s)}`;
+  if (a.encendido && a.potencia_pct !== undefined) detalle += ` · ${a.potencia_pct} %`;
+  if (a.bloqueo_restante_s > 0) detalle += ` · bloqueado ${duracion(a.bloqueo_restante_s)}`;
+  const aviso = a.motivo === "tiempo_maximo" || a.motivo === "fallo_sensor";
+  return (
+    <li className={a.encendido ? "actuador encendido" : aviso ? "actuador alerta" : "actuador"}>
+      <span className="nombre">{NOMBRES_ACTUADOR[id] ?? id}</span>
+      <span className="estado">{a.encendido ? "encendido" : "apagado"}</span>
+      <span className="detalle">{detalle}</span>
+    </li>
+  );
+}
+
+export function TarjetaEstado({ estado }: { estado: EstadoEstacion }) {
+  const { control } = estado;
+  return (
+    <>
+      <dl className="medidas">
+        <div>
+          <dt>Humedad</dt>
+          <dd>
+            {numero(control.humedad_pct, 1)}
+            <small> %</small>
+          </dd>
+        </div>
+        <div>
+          <dt>CO₂</dt>
+          <dd>
+            {numero(control.co2_ppm, 0)}
+            <small> ppm</small>
+          </dd>
+        </div>
+        <div>
+          <dt>Temperatura</dt>
+          <dd>
+            {numero(control.temperatura_c, 1)}
+            <small> °C</small>
+          </dd>
+        </div>
+      </dl>
+
+      {estado.fallos.length > 0 ? (
+        <ul className="fallos">
+          {estado.fallos.map((f) => (
+            <li key={`${f.sensor}-${f.codigo}`}>
+              <strong>{f.sensor.toUpperCase()}</strong>: {f.mensaje} (desde hace{" "}
+              {duracion(Math.max(0, estado.uptime_s - f.desde_s))})
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <ul className="actuadores">
+        {Object.entries(estado.actuadores).map(([id, a]) => (
+          <Actuador key={id} id={id} a={a} />
+        ))}
+      </ul>
+
+      <p className="meta">
+        En marcha desde hace {duracion(estado.uptime_s)}
+        {estado.wifi_rssi_dbm !== null ? ` · WiFi ${estado.wifi_rssi_dbm} dBm` : ""}
+      </p>
+    </>
+  );
+}

@@ -1,0 +1,303 @@
+:root {
+  --fondo: #f4f1ea;
+  --papel: #fffdf8;
+  --tinta: #2b2721;
+  --suave: #6f675b;
+  --borde: #ddd5c6;
+  --musgo: #4d6b3c;
+  --musgo-claro: #e3ecd9;
+  --ambar: #a3611b;
+  --ambar-claro: #f6e7d2;
+  --rojo: #a23b2a;
+  --radio: 10px;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--tinta);
+  background: var(--fondo);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+  display: grid;
+  gap: 2.5rem;
+}
+
+code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+h1,
+h2 {
+  line-height: 1.2;
+  margin: 0 0 0.75rem;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+}
+
+.cabecera {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--borde);
+  background: var(--papel);
+}
+
+.marca {
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: var(--musgo);
+}
+
+.lema {
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
+.titulo-seccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.refresco,
+.meta,
+.ayuda {
+  color: var(--suave);
+  font-size: 0.85rem;
+}
+
+.vacio {
+  color: var(--suave);
+  max-width: 40rem;
+}
+
+.estaciones {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+}
+
+.tarjeta {
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 1rem 1.1rem;
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.tarjeta-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tarjeta-cabecera h2 {
+  margin: 0;
+  flex: 1;
+}
+
+.tarjeta .meta {
+  margin: 0;
+}
+
+.punto {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+.punto.ok {
+  background: var(--musgo);
+}
+
+.punto.caido {
+  background: var(--rojo);
+}
+
+.conexion {
+  font-size: 0.85rem;
+  color: var(--suave);
+}
+
+.medidas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.medidas div {
+  background: var(--fondo);
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+}
+
+.medidas dt {
+  font-size: 0.75rem;
+  color: var(--suave);
+}
+
+.medidas dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.medidas small {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--suave);
+}
+
+.actuadores,
+.fallos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.actuador {
+  display: grid;
+  grid-template-columns: 8.5rem 5.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 6px;
+}
+
+.actuador .estado {
+  color: var(--suave);
+}
+
+.actuador .detalle {
+  color: var(--suave);
+  font-size: 0.85rem;
+}
+
+.actuador.encendido {
+  background: var(--musgo-claro);
+}
+
+.actuador.encendido .estado {
+  color: var(--musgo);
+  font-weight: 600;
+}
+
+.actuador.alerta {
+  background: var(--ambar-claro);
+}
+
+.fallos li {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+}
+
+.error {
+  color: var(--rojo);
+  margin: 0;
+}
+
+.aviso {
+  color: var(--musgo);
+  margin: 0;
+}
+
+.alta {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 44rem;
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+input {
+  flex: 1;
+  min-width: 14rem;
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--papel);
+}
+
+button {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--musgo);
+  background: var(--musgo);
+  color: #fff;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+button.secundario {
+  background: transparent;
+  color: var(--musgo);
+}
+
+button.discreto {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--suave);
+  font-size: 0.8rem;
+  text-decoration: underline;
+}
+
+.pie-tarjeta {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 30rem) {
+  .actuador {
+    grid-template-columns: 1fr auto;
+  }
+
+  .actuador .detalle {
+    grid-column: 1 / -1;
+  }
+}

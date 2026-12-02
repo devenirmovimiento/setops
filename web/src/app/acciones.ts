@@ -1,0 +1,54 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { ErrorEstacion } from "@/lib/api-estacion/cliente";
+import { DireccionInvalida } from "@/lib/api-estacion/direccion";
+import { buscarEnLaRed } from "@/lib/descubrimiento";
+import { darDeAltaPorDireccion, eliminarEstacion } from "@/lib/estaciones";
+
+export interface EstadoFormulario {
+  ok: boolean;
+  mensaje: string;
+}
+
+export async function darDeAlta(_previo: EstadoFormulario | null, datos: FormData): Promise<EstadoFormulario> {
+  const direccion = String(datos.get("direccion") ?? "");
+  try {
+    const { estacion, nueva } = await darDeAltaPorDireccion(direccion, "manual");
+    revalidatePath("/");
+    return {
+      ok: true,
+      mensaje: nueva
+        ? `Estación «${estacion.nombre}» dada de alta.`
+        : `«${estacion.nombre}» ya estaba dada de alta; se ha actualizado su dirección.`,
+    };
+  } catch (e) {
+    if (e instanceof DireccionInvalida || e instanceof ErrorEstacion) return { ok: false, mensaje: e.message };
+    console.error(e);
+    return { ok: false, mensaje: "No se pudo dar de alta la estación." };
+  }
+}
+
+export async function buscar(): Promise<EstadoFormulario> {
+  try {
+    const resultados = await buscarEnLaRed(3000);
+    revalidatePath("/");
+    if (resultados.length === 0) {
+      return { ok: true, mensaje: "No se ha encontrado ninguna estación que se anuncie por mDNS." };
+    }
+    const partes = resultados.map((r) =>
+      r.ok
+        ? `${r.nombre} (${r.direccion})${r.nueva ? ": nueva" : ": ya estaba"}`
+        : `${r.nombre} (${r.direccion}): no responde, ${r.error}`,
+    );
+    return { ok: resultados.every((r) => r.ok), mensaje: `Encontradas: ${partes.join("; ")}.` };
+  } catch (e) {
+    return { ok: false, mensaje: (e as Error).message };
+  }
+}
+
+export async function eliminar(datos: FormData): Promise<void> {
+  const id = Number(datos.get("id"));
+  if (Number.isInteger(id)) eliminarEstacion(id);
+  revalidatePath("/");
+}
