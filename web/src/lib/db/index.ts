@@ -11,7 +11,7 @@ import { aplicarMigraciones } from "./migraciones";
  * (`file:/data/setops.db` o una ruta sin esquema) o `datos/setops.db` dentro de web/.
  * Un `DATABASE_URL` de otro motor (`postgresql://…`) no vale aquí y se ignora.
  */
-export function rutaBaseDeDatos(env: NodeJS.ProcessEnv = process.env): string {
+export function rutaBaseDeDatos(env: Record<string, string | undefined> = process.env): string {
   const configurada = env.SETOPS_DB?.trim();
   if (configurada) return path.resolve(configurada);
   const desdeUrl = rutaDesdeDatabaseUrl(env.DATABASE_URL);
