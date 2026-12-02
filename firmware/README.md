@@ -183,6 +183,15 @@ Con un sensor desenchufado, `/api/estado` sigue respondiendo `200`: ese sensor s
 - **SCD40** (0x62): medida periódica, un dato cada 5 s. Si deja de dar datos (p. ej.
   porque perdió la alimentación un momento) se vuelve a arrancar solo.
 - Todas las tramas llevan CRC y se comprueba. Una lectura con más de 30 s no vale.
+- Un fallo suelto (un CRC, un sensor que no contesta una vez) no tumba el sensor: hacen
+  falta 3 seguidos sin una lectura válida entre medias (`FALLOS_SEGUIDOS_PARA_CAIDO` en
+  `lib/setops_core/src/sensores.h`). Mientras tanto el lazo sigue con la última lectura
+  válida, que nunca vale si tiene más de 30 s: el plazo de la salvaguarda no se alarga.
+  La saturación del SHT45 no espera a la cuenta.
+- Si los dos sensores fallan 3 veces seguidas en el bus (sin respuesta o CRC), el
+  firmware libera el I²C: suelta Wire, da 9 pulsos de reloj en SCL con SDA suelta para
+  que un sensor colgado a medio byte la libere, genera una parada y vuelve a arrancar
+  Wire con los mismos pines y velocidad.
 
 ## Qué hace con los actuadores
 

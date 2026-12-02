@@ -156,14 +156,19 @@ void test_seguimiento_lectura_y_edad() {
   TEST_ASSERT_EQUAL_UINT32(40, desde);
 }
 
+// Da el sensor por caído con FALLOS_SEGUIDOS_PARA_CAIDO fallos en el mismo segundo.
+void tumbar(SeguimientoSensor& s, uint32_t ahora_s, CodigoFallo codigo) {
+  for (uint8_t i = 0; i < FALLOS_SEGUIDOS_PARA_CAIDO; i++) s.fallo(ahora_s, codigo);
+}
+
 void test_seguimiento_fallo_y_recuperacion() {
   SeguimientoSensor s(0);
   s.lectura_valida(100);
-  s.fallo(102, CodigoFallo::Crc);
+  tumbar(s, 102, CodigoFallo::Crc);
   CodigoFallo codigo;
   uint32_t desde;
   uint32_t edad;
-  // La última lectura falló: no está bien aunque la válida sea reciente.
+  // Caído aunque la última lectura válida sea reciente.
   TEST_ASSERT_FALSE(s.ok(102));
   TEST_ASSERT_TRUE(s.fallo_activo(102, codigo, desde));
   TEST_ASSERT_TRUE(codigo == CodigoFallo::Crc);
@@ -179,6 +184,79 @@ void test_seguimiento_fallo_y_recuperacion() {
   s.lectura_valida(180);
   TEST_ASSERT_TRUE(s.ok(180));
   TEST_ASSERT_FALSE(s.fallo_activo(180, codigo, desde));
+}
+
+void test_seguimiento_tolera_fallos_sueltos() {
+  TEST_ASSERT_EQUAL_UINT8(3, FALLOS_SEGUIDOS_PARA_CAIDO);
+  SeguimientoSensor s(0);
+  s.lectura_valida(100);
+  CodigoFallo codigo;
+  uint32_t desde;
+  // Uno y dos fallos sueltos no cambian ok(): vale la última lectura.
+  s.fallo(102, CodigoFallo::Crc);
+  TEST_ASSERT_TRUE(s.ok(102));
+  TEST_ASSERT_FALSE(s.fallo_activo(102, codigo, desde));
+  s.fallo(104, CodigoFallo::SinRespuesta);
+  TEST_ASSERT_TRUE(s.ok(104));
+  TEST_ASSERT_FALSE(s.fallo_activo(104, codigo, desde));
+  TEST_ASSERT_EQUAL_UINT8(2, s.fallos_seguidos());
+  // El tercero seguido, sí. La racha empezó con el primero.
+  s.fallo(106, CodigoFallo::SinRespuesta);
+  TEST_ASSERT_FALSE(s.ok(106));
+  TEST_ASSERT_TRUE(s.fallo_activo(106, codigo, desde));
+  TEST_ASSERT_TRUE(codigo == CodigoFallo::SinRespuesta);
+  TEST_ASSERT_EQUAL_UINT32(102, desde);
+}
+
+void test_seguimiento_una_lectura_valida_pone_la_cuenta_a_cero() {
+  SeguimientoSensor s(0);
+  s.lectura_valida(100);
+  s.fallo(102, CodigoFallo::Crc);
+  s.fallo(104, CodigoFallo::Crc);
+  s.lectura_valida(106);
+  TEST_ASSERT_EQUAL_UINT8(0, s.fallos_seguidos());
+  // Otros dos sueltos tras la lectura válida: siguen sin tumbarlo.
+  s.fallo(108, CodigoFallo::Crc);
+  s.fallo(110, CodigoFallo::Crc);
+  TEST_ASSERT_TRUE(s.ok(110));
+  CodigoFallo codigo;
+  uint32_t desde;
+  TEST_ASSERT_FALSE(s.fallo_activo(110, codigo, desde));
+  s.fallo(112, CodigoFallo::Crc);
+  TEST_ASSERT_FALSE(s.ok(112));
+  TEST_ASSERT_TRUE(s.fallo_activo(112, codigo, desde));
+  TEST_ASSERT_EQUAL_UINT32(108, desde);
+}
+
+void test_seguimiento_sin_lectura_valida_en_30_s_no_vale_aunque_no_haya_tres_fallos() {
+  SeguimientoSensor s(0);
+  s.lectura_valida(100);
+  s.fallo(110, CodigoFallo::Crc);
+  CodigoFallo codigo;
+  uint32_t desde;
+  TEST_ASSERT_TRUE(s.ok(100 + EDAD_MAXIMA_S));
+  // Un solo fallo y luego silencio: pasados 30 s desde la última válida, deja de valer.
+  TEST_ASSERT_FALSE(s.ok(100 + EDAD_MAXIMA_S + 1));
+  TEST_ASSERT_TRUE(s.fallo_activo(100 + EDAD_MAXIMA_S + 1, codigo, desde));
+  // Se informa con el código del fallo suelto y desde cuándo empezó.
+  TEST_ASSERT_TRUE(codigo == CodigoFallo::Crc);
+  TEST_ASSERT_EQUAL_UINT32(110, desde);
+}
+
+void test_seguimiento_la_saturacion_es_inmediata() {
+  SeguimientoSensor s(0);
+  s.lectura_valida(100);
+  s.fallo(102, CodigoFallo::Saturado);
+  CodigoFallo codigo;
+  uint32_t desde;
+  TEST_ASSERT_FALSE(s.ok(102));
+  TEST_ASSERT_TRUE(s.fallo_activo(102, codigo, desde));
+  TEST_ASSERT_TRUE(codigo == CodigoFallo::Saturado);
+  // Un fallo suelto de otro tipo tras la saturación no la levanta.
+  s.fallo(104, CodigoFallo::Crc);
+  TEST_ASSERT_FALSE(s.ok(104));
+  s.lectura_valida(106);
+  TEST_ASSERT_TRUE(s.ok(106));
 }
 
 void test_detector_de_saturacion() {
@@ -236,6 +314,10 @@ int main(int, char**) {
   RUN_TEST(test_seguimiento_recien_arrancado);
   RUN_TEST(test_seguimiento_lectura_y_edad);
   RUN_TEST(test_seguimiento_fallo_y_recuperacion);
+  RUN_TEST(test_seguimiento_tolera_fallos_sueltos);
+  RUN_TEST(test_seguimiento_una_lectura_valida_pone_la_cuenta_a_cero);
+  RUN_TEST(test_seguimiento_sin_lectura_valida_en_30_s_no_vale_aunque_no_haya_tres_fallos);
+  RUN_TEST(test_seguimiento_la_saturacion_es_inmediata);
   RUN_TEST(test_detector_de_saturacion);
   RUN_TEST(test_nombre_valido);
   RUN_TEST(test_nombre_normalizado_y_de_fabrica);

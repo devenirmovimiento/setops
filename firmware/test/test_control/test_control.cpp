@@ -5,6 +5,7 @@
 #include <unity.h>
 
 #include "control.h"
+#include "sensores.h"
 
 using namespace setops;
 
@@ -234,6 +235,75 @@ void test_al_volver_el_sht45_se_decide_desde_apagado() {
   espera(ciclo(401).atomizador_a, true, motivo::BAJO_CONSIGNA);
 }
 
+// El SHT45 tal como lo lee el firmware: cada 2 s una lectura, que puede fallar. El lazo
+// ve `sht45_ok` a través de SeguimientoSensor, igual que en main.cpp.
+void test_fallos_sueltos_del_sht45_no_cortan_el_ciclo_de_niebla() {
+  SeguimientoSensor sht45(0);
+  // Caja seca: arranca la niebla.
+  sht45.lectura_valida(0);
+  entradas.humedad_pct = 80.0;
+  entradas.sht45_ok = sht45.ok(0);
+  espera(ciclo(0).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // Sube dentro de la banda (85-95 %) con fallos sueltos entre lecturas válidas: uno,
+  // dos seguidos, uno... nunca tres. La niebla sigue hasta llegar a objetivo + banda.
+  entradas.humedad_pct = 90.0;
+  const bool falla[] = {true, false, true, true, false, true, false, false, true, true, false};
+  uint32_t t = 0;
+  for (bool f : falla) {
+    for (uint32_t i = 0; i < 2; i++) {
+      t++;
+      if (i == 1) {
+        if (f) {
+          sht45.fallo(t, CodigoFallo::Crc);
+        } else {
+          sht45.lectura_valida(t);
+        }
+      }
+      entradas.sht45_ok = sht45.ok(t);
+      const SalidasControl& s = ciclo(t);
+      espera(s.atomizador_a, true, motivo::BAJO_CONSIGNA);
+      espera(s.atomizador_b, true, motivo::BAJO_CONSIGNA);
+      TEST_ASSERT_EQUAL(t, s.atomizador_a.encendido_s);
+    }
+  }
+  // Llega arriba: se apaga por consigna, no por fallo.
+  t++;
+  sht45.lectura_valida(t);
+  entradas.humedad_pct = 95.0;
+  entradas.sht45_ok = sht45.ok(t);
+  espera(ciclo(t).atomizador_a, false, motivo::EN_CONSIGNA);
+}
+
+void test_con_el_sht45_caido_de_verdad_la_niebla_se_apaga_en_30_s() {
+  // Dos formas de caerse: fallando cada 2 s o sin que nadie avise (lectura vieja).
+  for (int avisa = 0; avisa < 2; avisa++) {
+    setUp();
+    SeguimientoSensor sht45(0);
+    entradas.humedad_pct = 80.0;
+    entradas.temperatura_c = 15.0;
+    sht45.lectura_valida(0);
+    entradas.sht45_ok = sht45.ok(0);
+    espera(ciclo(0).atomizador_a, true, motivo::BAJO_CONSIGNA);
+    espera(lazo->salidas().calentador, true, motivo::BAJO_CONSIGNA);
+    uint32_t apagado_en = 0;
+    for (uint32_t t = 1; t <= 120 && apagado_en == 0; t++) {
+      if (avisa && t % 2 == 0) sht45.fallo(t, CodigoFallo::SinRespuesta);
+      entradas.sht45_ok = sht45.ok(t);
+      const SalidasControl& s = ciclo(t);
+      if (!s.atomizador_a.encendido) {
+        espera(s.atomizador_a, false, motivo::FALLO_SENSOR);
+        espera(s.atomizador_b, false, motivo::FALLO_SENSOR);
+        espera(s.calentador, false, motivo::FALLO_SENSOR);
+        apagado_en = t;
+      }
+    }
+    TEST_ASSERT_TRUE(apagado_en > 0);
+    TEST_ASSERT_TRUE(apagado_en <= EDAD_MAXIMA_S + 1);
+    // Fallando de verdad no hace falta esperar a los 30 s: basta con tres fallos.
+    if (avisa) TEST_ASSERT_EQUAL_UINT32(2 * FALLOS_SEGUIDOS_PARA_CAIDO, apagado_en);
+  }
+}
+
 void test_el_calentador_no_usa_otro_sensor_de_respaldo() {
   // SHT45 caído y SCD40 bien: aunque el lazo tenga una temperatura baja a mano, el
   // calentador no enciende.
@@ -448,6 +518,8 @@ int main(int, char**) {
   RUN_TEST(test_co2_alto_manda_sobre_la_renovacion_en_el_motivo);
   RUN_TEST(test_fallo_del_sht45_apaga_atomizadores_y_calentador);
   RUN_TEST(test_al_volver_el_sht45_se_decide_desde_apagado);
+  RUN_TEST(test_fallos_sueltos_del_sht45_no_cortan_el_ciclo_de_niebla);
+  RUN_TEST(test_con_el_sht45_caido_de_verdad_la_niebla_se_apaga_en_30_s);
   RUN_TEST(test_el_calentador_no_usa_otro_sensor_de_respaldo);
   RUN_TEST(test_fallo_del_scd40_deja_solo_la_renovacion);
   RUN_TEST(test_tiempo_maximo_de_los_atomizadores_y_pausa);

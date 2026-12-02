@@ -38,8 +38,15 @@ CodigoFallo interpretar_scd40(const uint8_t trama[9], LecturaScd40& lectura);
 // Respuesta de 3 bytes a get_data_ready_status. Devuelve false si el CRC no cuadra.
 bool interpretar_dato_listo_scd40(const uint8_t trama[3], bool& listo);
 
-// Una lectura es vieja, y el sensor deja de estar `ok`, pasados estos segundos.
+// Una lectura es vieja, y el sensor deja de estar `ok`, pasados estos segundos. Es una
+// salvaguarda: ningún otro ajuste de este archivo alarga ese plazo.
 constexpr uint32_t EDAD_MAXIMA_S = 30;
+
+// Fallos seguidos (sin una lectura válida entre medias) que hacen falta para dar un
+// sensor por caído. Uno o dos sueltos (un CRC, un NACK por ruido en el bus) no cortan
+// la niebla ni el calor: mientras tanto vale la última lectura válida, siempre que no
+// supere EDAD_MAXIMA_S. La saturación no espera: cuenta desde el primer aviso.
+constexpr uint8_t FALLOS_SEGUIDOS_PARA_CAIDO = 3;
 
 // Lleva la cuenta de si un sensor está bien, desde cuándo falla y qué edad tiene su
 // última lectura válida. Los tiempos son segundos desde el arranque.
@@ -47,23 +54,33 @@ class SeguimientoSensor {
  public:
   explicit SeguimientoSensor(uint32_t inicio_s = 0) : inicio_s_(inicio_s) {}
 
+  // Una lectura válida borra el fallo y pone a cero la cuenta de fallos seguidos.
   void lectura_valida(uint32_t ahora_s);
   void fallo(uint32_t ahora_s, CodigoFallo codigo);
 
-  // true si la última lectura fue buena y no tiene más de EDAD_MAXIMA_S.
+  // true si hay una lectura válida de no más de EDAD_MAXIMA_S y no hay fallo activo
+  // (FALLOS_SEGUIDOS_PARA_CAIDO seguidos, o saturación).
   bool ok(uint32_t ahora_s) const;
   // Segundos desde la última lectura válida; false si nunca la hubo.
   bool edad_s(uint32_t ahora_s, uint32_t& edad) const;
-  // Fallo activo, si lo hay. Un sensor que lleva más de EDAD_MAXIMA_S callado cuenta
-  // como SinRespuesta aunque nadie haya llamado a fallo().
+  // Fallo activo, si lo hay: tras FALLOS_SEGUIDOS_PARA_CAIDO fallos seguidos o una
+  // saturación. Un sensor que lleva más de EDAD_MAXIMA_S sin lectura válida también
+  // cuenta como fallo aunque no se haya llegado a esa cuenta: con el código del último
+  // fallo suelto si lo hubo, o SinRespuesta si nadie llamó a fallo().
   bool fallo_activo(uint32_t ahora_s, CodigoFallo& codigo, uint32_t& desde_s) const;
+  // Fallos desde la última lectura válida.
+  uint8_t fallos_seguidos() const { return fallos_seguidos_; }
 
  private:
+  bool caido() const;
+
   uint32_t inicio_s_;
   bool tiene_valida_ = false;
   uint32_t ultima_valida_s_ = 0;
   CodigoFallo codigo_ = CodigoFallo::Ninguno;
   uint32_t fallo_desde_s_ = 0;
+  uint8_t fallos_seguidos_ = 0;
+  bool saturado_ = false;
 };
 
 // El SHT45 se da por saturado (condensación) si pasa este tiempo seguido al 100 %.

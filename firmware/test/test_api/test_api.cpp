@@ -169,7 +169,10 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
   foto.wifi_rssi_dbm = -63;
   foto.sht45 = SeguimientoSensor(0);
   foto.sht45.lectura_valida(90047);
-  foto.sht45.fallo(90047, CodigoFallo::SinRespuesta);
+  // Caído: FALLOS_SEGUIDOS_PARA_CAIDO fallos seguidos.
+  for (uint8_t i = 0; i < FALLOS_SEGUIDOS_PARA_CAIDO; i++) {
+    foto.sht45.fallo(90047, CodigoFallo::SinRespuesta);
+  }
   foto.scd40.lectura_valida(90117);
   foto.lectura_scd40.co2_ppm = 812;
   foto.lectura_scd40.temperatura_c = 19.8;
@@ -200,7 +203,10 @@ void test_estado_sin_ninguna_lectura_todavia() {
   foto.sht45 = SeguimientoSensor(0);
   foto.scd40 = SeguimientoSensor(0);
   // El SHT45 ni contesta; el SCD40 aún no ha dado su primer dato.
-  foto.sht45.fallo(1, CodigoFallo::SinRespuesta);
+  // Caído: FALLOS_SEGUIDOS_PARA_CAIDO fallos seguidos.
+  for (uint8_t i = 0; i < FALLOS_SEGUIDOS_PARA_CAIDO; i++) {
+    foto.sht45.fallo(1, CodigoFallo::SinRespuesta);
+  }
 
   Respuesta r = pedir("GET", "/api/estado");
   JsonDocument d;

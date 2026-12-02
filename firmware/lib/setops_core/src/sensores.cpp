@@ -86,6 +86,8 @@ void SeguimientoSensor::lectura_valida(uint32_t ahora_s) {
   tiene_valida_ = true;
   ultima_valida_s_ = ahora_s;
   codigo_ = CodigoFallo::Ninguno;
+  fallos_seguidos_ = 0;
+  saturado_ = false;
 }
 
 void SeguimientoSensor::fallo(uint32_t ahora_s, CodigoFallo codigo) {
@@ -93,11 +95,16 @@ void SeguimientoSensor::fallo(uint32_t ahora_s, CodigoFallo codigo) {
   // `desde` es el inicio de la racha de fallos, aunque el código cambie por el camino.
   if (codigo_ == CodigoFallo::Ninguno) fallo_desde_s_ = ahora_s;
   codigo_ = codigo;
+  if (fallos_seguidos_ < 255) fallos_seguidos_++;
+  if (codigo == CodigoFallo::Saturado) saturado_ = true;
+}
+
+bool SeguimientoSensor::caido() const {
+  return saturado_ || fallos_seguidos_ >= FALLOS_SEGUIDOS_PARA_CAIDO;
 }
 
 bool SeguimientoSensor::ok(uint32_t ahora_s) const {
-  return tiene_valida_ && codigo_ == CodigoFallo::Ninguno &&
-         ahora_s - ultima_valida_s_ <= EDAD_MAXIMA_S;
+  return tiene_valida_ && !caido() && ahora_s - ultima_valida_s_ <= EDAD_MAXIMA_S;
 }
 
 bool SeguimientoSensor::edad_s(uint32_t ahora_s, uint32_t& edad) const {
@@ -108,15 +115,21 @@ bool SeguimientoSensor::edad_s(uint32_t ahora_s, uint32_t& edad) const {
 
 bool SeguimientoSensor::fallo_activo(uint32_t ahora_s, CodigoFallo& codigo,
                                      uint32_t& desde_s) const {
-  if (codigo_ != CodigoFallo::Ninguno) {
+  if (caido()) {
     codigo = codigo_;
     desde_s = fallo_desde_s_;
     return true;
   }
   uint32_t referencia = tiene_valida_ ? ultima_valida_s_ : inicio_s_;
   if (ahora_s - referencia > EDAD_MAXIMA_S) {
-    codigo = CodigoFallo::SinRespuesta;
-    desde_s = referencia + EDAD_MAXIMA_S;
+    if (codigo_ != CodigoFallo::Ninguno) {
+      // Fallos sueltos que no llegaron a la cuenta, pero sin lectura válida desde entonces.
+      codigo = codigo_;
+      desde_s = fallo_desde_s_;
+    } else {
+      codigo = CodigoFallo::SinRespuesta;
+      desde_s = referencia + EDAD_MAXIMA_S;
+    }
     return true;
   }
   return false;
