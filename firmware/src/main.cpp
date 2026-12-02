@@ -1,42 +1,63 @@
-// Firmware de la estación setops. Esta versión lee los sensores, guarda las consignas
-// y sirve la API de docs/api.md. El lazo de control todavía no está: los actuadores se
-// quedan apagados y la API los cuenta con motivo `sin_control`.
+// Firmware de la estación setops: lee los sensores, controla los actuadores con el lazo
+// de lib/setops_core (control.h), guarda las consignas y sirve la API de docs/api.md.
+// El control no depende de la red ni de la web.
 #include <Arduino.h>
 
 #include <esp_mac.h>
+#include <esp_task_wdt.h>
 #include <esp_timer.h>
 
 #include "almacen.h"
 #include "api.h"
 #include "bus_sensores.h"
 #include "config.h"
+#include "control.h"
 #include "nombre.h"
 #include "red.h"
+#include "salidas.h"
 #include "servidor.h"
 
 namespace {
 
 // Tiempo que hay que mantener pulsado BOOT para abrir el portal.
 const uint32_t PULSACION_PORTAL_MS = 3000;
+// Cada cuánto decide el lazo. Los tiempos del control van en segundos.
+const uint32_t CICLO_CONTROL_MS = 250;
 
 setops::Consignas consignas;
 setops::Entorno entorno;
 bool calentador_instalado = true;
+setops::LazoControl lazo;
+uint32_t ultimo_control_ms = 0;
 uint32_t boton_desde_ms = 0;
 bool boton_pulsado = false;
 
 // Segundos desde el arranque. No usa millis(), que se desborda a los 49 días.
 uint32_t uptime_s() { return static_cast<uint32_t>(esp_timer_get_time() / 1000000LL); }
 
-// Los actuadores no se conmutan en esta versión: salidas a nivel bajo (apagado), que
-// es también como deben quedar ante cualquier duda.
-void actuadores_a_estado_seguro() {
-  const uint8_t pines[] = {PIN_ATOMIZADOR_A, PIN_ATOMIZADOR_B, PIN_VENTILADOR, PIN_CALENTADOR};
-  for (uint8_t pin : pines) {
-    digitalWrite(pin, LOW);
-    pinMode(pin, OUTPUT);
-    digitalWrite(pin, LOW);
-  }
+// Un ciclo del lazo con las lecturas del momento. Un sensor que no está bien (lectura
+// fallida o vieja) no se usa.
+void controlar(uint32_t ahora_ms) {
+  ultimo_control_ms = ahora_ms;
+  setops::EntradasControl entradas;
+  entradas.ahora_s = uptime_s();
+  entradas.sht45_ok = bus_sensores::seguimiento_sht45().ok(entradas.ahora_s);
+  entradas.temperatura_c = bus_sensores::lectura_sht45().temperatura_c;
+  entradas.humedad_pct = bus_sensores::lectura_sht45().humedad_pct;
+  entradas.scd40_ok = bus_sensores::seguimiento_scd40().ok(entradas.ahora_s);
+  entradas.co2_ppm = bus_sensores::lectura_scd40().co2_ppm;
+  entradas.calentador_instalado = calentador_instalado;
+  lazo.actualizar(entradas, consignas);
+}
+
+// Reinicia la placa si loop() deja de dar vueltas: un firmware colgado no puede dejar
+// un calentador o un atomizador encendido.
+void iniciar_perro_guardian() {
+  esp_task_wdt_config_t configuracion = {};
+  configuracion.timeout_ms = PERRO_GUARDIAN_MS;
+  configuracion.trigger_panic = true;
+  if (esp_task_wdt_reconfigure(&configuracion) != ESP_OK) esp_task_wdt_init(&configuracion);
+  enableLoopWDT();
 }
 
 setops::Instantanea instantanea() {
@@ -50,11 +71,7 @@ setops::Instantanea instantanea() {
   foto.lectura_sht45 = bus_sensores::lectura_sht45();
   foto.scd40 = bus_sensores::seguimiento_scd40();
   foto.lectura_scd40 = bus_sensores::lectura_scd40();
-  foto.atomizador_a = setops::actuador_sin_control(true);
-  foto.atomizador_b = setops::actuador_sin_control(true);
-  foto.ventilador = setops::actuador_sin_control(true);
-  foto.ventilador_potencia_pct = 0;
-  foto.calentador = setops::actuador_sin_control(calentador_instalado);
+  setops::volcar_actuadores(lazo.salidas(), foto);
   return foto;
 }
 
@@ -78,7 +95,7 @@ void atender_boton(uint32_t ahora_ms) {
 }  // namespace
 
 void setup() {
-  actuadores_a_estado_seguro();
+  salidas::iniciar();
   pinMode(PIN_BOTON_PORTAL, INPUT_PULLUP);
 
   Serial.begin(115200);
@@ -102,20 +119,26 @@ void setup() {
                 entorno.identidad.mac.c_str());
 
   bus_sensores::iniciar(uptime_s());
+  // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más.
+  controlar(millis());
+  salidas::aplicar(lazo.salidas(), millis());
   red::iniciar(entorno.identidad.nombre, entorno.identidad.mac);
   servidor::iniciar(&entorno);
+  iniciar_perro_guardian();
 }
 
 void loop() {
   uint32_t ahora_ms = millis();
   bus_sensores::atender(ahora_ms, uptime_s());
+  if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS) controlar(ahora_ms);
+  salidas::aplicar(lazo.salidas(), ahora_ms);
   red::atender(ahora_ms);
   servidor::atender();
   atender_boton(ahora_ms);
 
   if (servidor::reinicio_pendiente(ahora_ms)) {
     Serial.println("[setops] Configuración nueva: reiniciando");
-    actuadores_a_estado_seguro();
+    salidas::apagar_todo();
     delay(100);
     ESP.restart();
   }

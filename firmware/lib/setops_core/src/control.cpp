@@ -1,0 +1,175 @@
+#include "control.h"
+
+namespace setops {
+
+namespace {
+
+uint32_t segundos(int valor) { return valor > 0 ? static_cast<uint32_t>(valor) : 0; }
+
+EstadoActuador apagado(bool instalado, const char* motivo) {
+  EstadoActuador estado;
+  estado.instalado = instalado;
+  estado.encendido = false;
+  estado.motivo = motivo;
+  return estado;
+}
+
+EstadoActuador foto(const GuardaTiempo& guarda, uint32_t ahora_s, const char* motivo) {
+  EstadoActuador estado;
+  estado.instalado = true;
+  estado.encendido = guarda.encendido();
+  estado.motivo = motivo;
+  estado.encendido_s = guarda.encendido_s(ahora_s);
+  estado.bloqueo_restante_s = guarda.bloqueo_restante_s(ahora_s);
+  return estado;
+}
+
+// Atomizadores y calentador: actúan por histéresis sobre un sensor y se apagan si
+// ese sensor falla. El bloqueo por tiempo máximo manda sobre lo demás.
+EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, bool sensor_ok, bool pide,
+                                  uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s) {
+  bool encendido = guarda.actualizar(sensor_ok && pide, ahora_s, maximo_s, pausa_s);
+  const char* motivo = encendido            ? motivo::BAJO_CONSIGNA
+                       : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
+                       : !sensor_ok         ? motivo::FALLO_SENSOR
+                                            : motivo::EN_CONSIGNA;
+  return foto(guarda, ahora_s, motivo);
+}
+
+// Histéresis de una variable que hay que subir: pide por debajo de objetivo − banda
+// y deja de pedir al llegar a objetivo + banda.
+void histeresis(bool& pide, double valor, double objetivo, double banda) {
+  if (valor < objetivo - banda) {
+    pide = true;
+  } else if (valor >= objetivo + banda) {
+    pide = false;
+  }
+}
+
+}  // namespace
+
+bool GuardaTiempo::actualizar(bool pedido, uint32_t ahora_s, uint32_t maximo_s,
+                              uint32_t pausa_s) {
+  pausa_s_ = pausa_s;
+  if (bloqueado_) {
+    if (ahora_s - apagado_desde_s_ < pausa_s) return false;
+    bloqueado_ = false;
+    acumulado_s_ = 0;
+  }
+  if (!pedido) {
+    apagar(ahora_s);
+    return false;
+  }
+  if (!encendido_) {
+    // Solo una pausa completa apagado pone el contador a cero.
+    if (ahora_s - apagado_desde_s_ >= pausa_s) acumulado_s_ = 0;
+    encendido_ = true;
+    tramo_desde_s_ = ahora_s;
+  }
+  if (acumulado_s_ + (ahora_s - tramo_desde_s_) >= maximo_s) {
+    apagar(ahora_s);
+    bloqueado_ = true;
+    return false;
+  }
+  return true;
+}
+
+void GuardaTiempo::apagar(uint32_t ahora_s) {
+  if (!encendido_) return;
+  acumulado_s_ += ahora_s - tramo_desde_s_;
+  encendido_ = false;
+  apagado_desde_s_ = ahora_s;
+}
+
+uint32_t GuardaTiempo::encendido_s(uint32_t ahora_s) const {
+  return encendido_ ? ahora_s - tramo_desde_s_ : 0;
+}
+
+uint32_t GuardaTiempo::bloqueo_restante_s(uint32_t ahora_s) const {
+  if (!bloqueado_) return 0;
+  uint32_t pasado = ahora_s - apagado_desde_s_;
+  return pasado < pausa_s_ ? pausa_s_ - pasado : 0;
+}
+
+void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto) {
+  foto.atomizador_a = salidas.atomizador_a;
+  foto.atomizador_b = salidas.atomizador_b;
+  foto.ventilador = salidas.ventilador;
+  foto.ventilador_potencia_pct = salidas.ventilador_potencia_pct;
+  foto.calentador = salidas.calentador;
+}
+
+LazoControl::LazoControl() {
+  // Hasta el primer ciclo no hay lecturas: todo apagado.
+  salidas_.atomizador_a = apagado(true, motivo::FALLO_SENSOR);
+  salidas_.atomizador_b = apagado(true, motivo::FALLO_SENSOR);
+  salidas_.ventilador = apagado(true, motivo::FALLO_SENSOR);
+  salidas_.calentador = apagado(true, motivo::FALLO_SENSOR);
+}
+
+const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
+                                              const Consignas& consignas) {
+  const uint32_t ahora = entradas.ahora_s;
+  const uint32_t pausa = segundos(consignas.max_pausa_s);
+
+  // Humedad y temperatura salen del SHT45. Sin él no se pide nada, y al volver se
+  // decide de nuevo desde apagado.
+  if (entradas.sht45_ok) {
+    histeresis(pide_humedad_, entradas.humedad_pct, consignas.humedad_objetivo_pct,
+               consignas.humedad_banda_pct);
+    histeresis(pide_calor_, entradas.temperatura_c, consignas.temperatura_objetivo_c,
+               consignas.temperatura_banda_c);
+  } else {
+    pide_humedad_ = false;
+    pide_calor_ = false;
+  }
+
+  const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
+  salidas_.atomizador_a = decidir_por_sensor(guarda_atomizador_a_, entradas.sht45_ok,
+                                             pide_humedad_, ahora, max_atomizadores, pausa);
+  salidas_.atomizador_b = decidir_por_sensor(guarda_atomizador_b_, entradas.sht45_ok,
+                                             pide_humedad_, ahora, max_atomizadores, pausa);
+
+  if (entradas.calentador_instalado) {
+    salidas_.calentador =
+        decidir_por_sensor(guarda_calentador_, entradas.sht45_ok, pide_calor_, ahora,
+                           segundos(consignas.max_calentador_s), pausa);
+  } else {
+    guarda_calentador_.actualizar(false, ahora, segundos(consignas.max_calentador_s), pausa);
+    salidas_.calentador = apagado(false, motivo::NO_INSTALADO);
+  }
+
+  // Ventilador: extra por CO2 (solo con el SCD40 bien) más la renovación periódica,
+  // que no depende de ningún sensor.
+  if (!entradas.scd40_ok) {
+    co2_alto_ = false;
+  } else if (entradas.co2_ppm > consignas.co2_maximo_ppm) {
+    co2_alto_ = true;
+  } else if (entradas.co2_ppm < consignas.co2_maximo_ppm - HISTERESIS_CO2_PPM) {
+    co2_alto_ = false;
+  }
+
+  bool en_renovacion = hubo_renovacion_ &&
+                       ahora - renovacion_desde_s_ < segundos(consignas.renovacion_duracion_s);
+  // Toca empezar otra: la primera nada más arrancar y luego una por periodo. Si el
+  // ventilador está bloqueado, se queda pendiente hasta que pueda encenderse.
+  bool toca_renovar = !hubo_renovacion_ ||
+                      ahora - renovacion_desde_s_ >= segundos(consignas.renovacion_periodo_s);
+  bool ventilando =
+      guarda_ventilador_.actualizar(co2_alto_ || en_renovacion || toca_renovar, ahora,
+                                    segundos(consignas.max_ventilador_s), pausa);
+  if (ventilando && toca_renovar) {
+    hubo_renovacion_ = true;
+    renovacion_desde_s_ = ahora;
+  }
+  const char* motivo_ventilador = ventilando ? (co2_alto_ ? motivo::CO2_ALTO : motivo::RENOVACION)
+                                  : guarda_ventilador_.bloqueado() ? motivo::TIEMPO_MAXIMO
+                                  : !entradas.scd40_ok             ? motivo::FALLO_SENSOR
+                                                                   : motivo::EN_CONSIGNA;
+  salidas_.ventilador = foto(guarda_ventilador_, ahora, motivo_ventilador);
+  salidas_.ventilador_potencia_pct = ventilando ? 100 : 0;
+
+  return salidas_;
+}
+
+}  // namespace setops

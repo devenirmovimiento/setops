@@ -48,8 +48,8 @@ struct Instantanea {
   EstadoActuador calentador;
 };
 
-// Actuador apagado porque esta versión aún no tiene lazo de control, o porque la
-// caja no lleva esa pieza.
+// Actuador apagado sin lazo de control (como en la versión 0.1.0), o porque la caja
+// no lleva esa pieza.
 EstadoActuador actuador_sin_control(bool instalado);
 
 void estado_a_json(const Instantanea& estado, JsonObject destino);
