@@ -1,36 +1,29 @@
-import { ClienteEstacion } from "@/lib/api-estacion/cliente";
-import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
-import { listarEstaciones, marcarVista, type Estacion } from "@/lib/estaciones";
+import Link from "next/link";
+import { listarEstaciones } from "@/lib/estaciones";
+import { recolector } from "@/lib/recolector";
 import { eliminar } from "./acciones";
 import { AutoRefresco } from "./componentes/auto-refresco";
+import { Avisos, EstadoConexion } from "./componentes/avisos";
 import { FormularioAlta } from "./componentes/formulario-alta";
 import { TarjetaEstado } from "./componentes/tarjeta-estado";
 
-// Lee la base de datos y las estaciones en cada visita: nada se genera al compilar.
+// Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
+// compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
 export const dynamic = "force-dynamic";
-
-type Lectura = { estacion: Estacion } & ({ estado: EstadoEstacion; error?: never } | { estado?: never; error: string });
-
-async function leer(estacion: Estacion): Promise<Lectura> {
-  try {
-    const estado = await new ClienteEstacion(estacion.direccion, { timeoutMs: 3000 }).estado();
-    marcarVista(estacion.id);
-    return { estacion, estado };
-  } catch (e) {
-    return { estacion, error: (e as Error).message };
-  }
-}
 
 export default async function Inicio() {
   const estaciones = listarEstaciones();
-  const lecturas = await Promise.all(estaciones.map(leer));
+  const r = recolector();
+  const lecturas = await Promise.all(
+    estaciones.map(async (estacion) => ({ estacion, ...(await r.instantanea(estacion)) })),
+  );
 
   return (
     <>
       <section>
         <div className="titulo-seccion">
           <h1>Estaciones</h1>
-          <AutoRefresco segundos={10} />
+          <AutoRefresco segundos={5} />
         </div>
         {lecturas.length === 0 ? (
           <p className="vacio">
@@ -42,16 +35,21 @@ export default async function Inicio() {
             {lecturas.map((l) => (
               <li key={l.estacion.id} className="tarjeta" data-estacion={l.estacion.nombre}>
                 <div className="tarjeta-cabecera">
-                  <h2>{l.estacion.nombre}</h2>
-                  <span className={l.estado ? "punto ok" : "punto caido"} aria-hidden />
-                  <span className="conexion">{l.estado ? "conectada" : "sin respuesta"}</span>
+                  <h2>
+                    <Link href={`/estaciones/${l.estacion.id}`}>{l.estacion.nombre}</Link>
+                  </h2>
+                  <EstadoConexion conexion={l.conexion} />
                 </div>
                 <p className="meta">
                   {l.estacion.direccion} · {l.estacion.mac} · firmware {l.estacion.version_firmware ?? "?"} ·{" "}
                   {l.estacion.origen === "mdns" ? "descubierta por mDNS" : "alta manual"}
                 </p>
-                {l.estado ? <TarjetaEstado estado={l.estado} /> : <p className="error">{l.error}</p>}
+                <Avisos avisos={l.avisos} />
+                {l.conexion === "conectada" && l.vivo.estado ? <TarjetaEstado estado={l.vivo.estado} /> : null}
                 <form action={eliminar} className="pie-tarjeta">
+                  <Link href={`/estaciones/${l.estacion.id}`} className="enlace-panel">
+                    Panel e histórico →
+                  </Link>
                   <input type="hidden" name="id" value={l.estacion.id} />
                   <button type="submit" className="discreto">
                     Quitar de la lista

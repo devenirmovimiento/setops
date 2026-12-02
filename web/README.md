@@ -62,7 +62,8 @@ Para otro puerto: `npm start -- -p 8080`. Para verla desde otros equipos de la L
 ### Base de datos y migraciones
 
 No hay que preparar nada: al arrancar (`npm start` o `npm run dev`) la web crea
-`web/datos/setops.db` si no existe y aplica las migraciones pendientes. Para guardarla en
+`web/datos/setops.db` si no existe y aplica las migraciones pendientes. El histórico
+ocupa algo más de 100 bytes por estación y minuto: unos 60 MB al año por estación. Para guardarla en
 otro sitio, define `SETOPS_DB` con la ruta del archivo:
 
 ```sh
@@ -85,6 +86,32 @@ basta con copiar `setops.db` con la web parada.
 Cada estación se identifica por su MAC: darla de alta dos veces no la duplica. Para
 desactivar el descubrimiento automático (por ejemplo en un servidor sin mDNS):
 `SETOPS_MDNS=no`.
+
+## Panel e histórico
+
+Mientras la web está en marcha, un recolector del servidor (`src/lib/recolector.ts`)
+pregunta a cada estación por `/api/estado` cada 10 s y por sus consignas cada minuto, y
+guarda **una lectura por minuto** de cada una en la tabla `lecturas` del SQLite (HR, CO₂,
+temperatura, las consignas en uso y cuántos fallos de sensor había). Las páginas leen de
+ese recolector y no de las estaciones, así que cada caja recibe la misma carga aunque
+haya varios navegadores con el panel abierto.
+
+- **Portada** (`/`): una tarjeta por estación con las lecturas y los actuadores. Se
+  actualiza sola cada 5 s.
+- **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
+  tiempo real, cada actuador con su estado y su motivo (`en consigna`, `bajo consigna`,
+  `tiempo máximo`…), las consignas en uso y las gráficas de HR, CO₂ y temperatura de las
+  últimas 24 h, 7 días o 30 días con la consigna superpuesta (franja objetivo ± banda; en
+  CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días, promedios de 10 y 30 min.
+  Los ratos sin datos (estación o web apagadas) salen como huecos.
+- **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
+  **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
+  fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
+  en el panel.
+
+Para desactivar el sondeo periódico: `SETOPS_RECOLECTOR=no` (las páginas siguen
+preguntando a las estaciones al abrirse, pero el histórico solo crece mientras alguien
+tiene una página abierta).
 
 ## Simulador de estación
 
@@ -122,7 +149,11 @@ npm run build
 | `src/lib/db/` | Conexión SQLite y migraciones |
 | `src/lib/estaciones.ts` | Alta, listado y baja de estaciones |
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |
-| `src/instrumentation.ts` | Arranque: migraciones y descubrimiento |
+| `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
+| `src/lib/historico.ts` | Lecturas por minuto: guardarlas y leerlas agregadas por rango |
+| `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
+| `src/app/estaciones/[id]/` | Panel de una estación con el histórico |
+| `src/instrumentation.ts` | Arranque: migraciones, recolector y descubrimiento |
 | `simulador/` | Estación simulada (`npm run simulador`) |
 | `tests/` | Tests con Vitest |
 

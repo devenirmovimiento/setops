@@ -36,6 +36,32 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 2,
+    nombre: "lecturas",
+    sql: `
+      -- Histórico: una fila por estación y minuto, la guarda el recolector (src/lib/recolector.ts).
+      CREATE TABLE lecturas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        -- Segundos Unix en que la web recibió la lectura (la estación no tiene hora real).
+        ts INTEGER NOT NULL,
+        -- Valores del lazo de control (control.* de /api/estado). NULL = sensor caído.
+        temperatura_c REAL,
+        humedad_pct REAL,
+        co2_ppm REAL,
+        -- Consignas en uso en ese momento, para superponerlas en las gráficas.
+        hr_objetivo_pct REAL,
+        hr_banda_pct REAL,
+        co2_maximo_ppm REAL,
+        t_objetivo_c REAL,
+        t_banda_c REAL,
+        -- Número de fallos de sensor activos.
+        fallos INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX lecturas_estacion_ts ON lecturas (estacion_id, ts);
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

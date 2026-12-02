@@ -141,6 +141,45 @@ h2 {
   background: var(--rojo);
 }
 
+.punto.pendiente {
+  background: var(--borde);
+}
+
+.tarjeta-cabecera a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tarjeta-cabecera a:hover {
+  text-decoration: underline;
+}
+
+.tarjeta.caducada {
+  opacity: 0.6;
+}
+
+.avisos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.avisos li {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+}
+
+.avisos li.grave {
+  background: #f5ddd7;
+  color: var(--rojo);
+  font-weight: 600;
+}
+
 .conexion {
   font-size: 0.85rem;
   color: var(--suave);
@@ -289,7 +328,142 @@ button.discreto {
 
 .pie-tarjeta {
   display: flex;
-  justify-content: flex-end;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.enlace-panel,
+.migas a {
+  color: var(--musgo);
+  font-size: 0.9rem;
+}
+
+.migas {
+  margin: 0 0 -1.5rem;
+}
+
+.panel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.panel h1 {
+  margin: 0;
+}
+
+.panel > .meta {
+  margin: 0;
+}
+
+.rangos {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.rangos a {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  color: var(--tinta);
+  text-decoration: none;
+  font-size: 0.85rem;
+  background: var(--papel);
+}
+
+.rangos a[aria-current="page"] {
+  border-color: var(--musgo);
+  background: var(--musgo);
+  color: #fff;
+}
+
+.graficas {
+  display: grid;
+  gap: 1rem;
+}
+
+.grafica {
+  margin: 0;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 0.75rem 0.9rem 0.4rem;
+  --serie: var(--tinta);
+}
+
+.grafica.hr {
+  --serie: #2f6f8f;
+}
+
+.grafica.co2 {
+  --serie: #6b5a3c;
+}
+
+.grafica.temp {
+  --serie: #a3452a;
+}
+
+.grafica figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.titulo-grafica {
+  font-weight: 600;
+}
+
+.grafica svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.grafica .rejilla {
+  stroke: var(--borde);
+  stroke-width: 1;
+}
+
+.grafica .eje {
+  fill: var(--suave);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafica .serie {
+  fill: none;
+  stroke: var(--serie);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.grafica .punto-serie {
+  fill: var(--serie);
+}
+
+.grafica .banda {
+  fill: var(--musgo-claro);
+  opacity: 0.8;
+}
+
+.grafica .objetivo {
+  fill: none;
+  stroke: var(--musgo);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.grafica .maximo {
+  fill: none;
+  stroke: var(--rojo);
+  stroke-width: 1.2;
+  stroke-dasharray: 6 4;
+}
+
+.grafica .sin-datos {
+  fill: var(--suave);
+  font-size: 13px;
 }
 
 @media (max-width: 30rem) {

@@ -74,17 +74,6 @@ export function TarjetaEstado({ estado }: { estado: EstadoEstacion }) {
         </div>
       </dl>
 
-      {estado.fallos.length > 0 ? (
-        <ul className="fallos">
-          {estado.fallos.map((f) => (
-            <li key={`${f.sensor}-${f.codigo}`}>
-              <strong>{f.sensor.toUpperCase()}</strong>: {f.mensaje} (desde hace{" "}
-              {duracion(Math.max(0, estado.uptime_s - f.desde_s))})
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
       <ul className="actuadores">
         {Object.entries(estado.actuadores).map(([id, a]) => (
           <Actuador key={id} id={id} a={a} />
