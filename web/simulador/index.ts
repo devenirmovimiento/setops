@@ -1,0 +1,112 @@
+// npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
+//                      [--sin-calentador] [--fallo sht45|scd40] [--sin-mdns]
+//
+// Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
+// por mDNS (`_setops._tcp`) para que la web las descubra sola.
+
+import { parseArgs } from "node:util";
+import { Bonjour } from "bonjour-service";
+import type { SensorId } from "../src/lib/api-estacion/tipos";
+import { arrancarSimulador, type SimuladorEnMarcha } from "./estacion-simulada";
+
+const AYUDA = `Simulador de estaciones setops
+
+Uso: npm run simulador -- [opciones]
+
+  --estaciones N      Cuántas estaciones levantar (por defecto 1). Se llaman caja1, caja2…
+                      y la segunda y siguientes no tienen calentador, como las cajas reales.
+  --nombre NOMBRE     Nombre de la primera estación (por defecto caja1).
+  --puerto P          Puerto de la primera (por defecto 8081); las demás, los siguientes.
+  --sin-calentador    La primera estación tampoco tiene calentador.
+  --fallo SENSOR      sht45 o scd40: ese sensor falla desde el arranque (se puede repetir).
+  --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
+  -h, --ayuda         Esta ayuda.
+
+Mientras corre, escribe en la terminal:
+  f sht45 / f scd40   hace fallar ese sensor en todas las estaciones
+  r sht45 / r scd40   lo recupera
+`;
+
+const { values } = parseArgs({
+  options: {
+    estaciones: { type: "string", default: "1" },
+    nombre: { type: "string", default: "caja1" },
+    puerto: { type: "string", default: "8081" },
+    "sin-calentador": { type: "boolean", default: false },
+    fallo: { type: "string", multiple: true, default: [] },
+    "sin-mdns": { type: "boolean", default: false },
+    ayuda: { type: "boolean", short: "h", default: false },
+  },
+});
+
+if (values.ayuda) {
+  console.log(AYUDA);
+  process.exit(0);
+}
+
+const cuantas = Number(values.estaciones);
+const puertoBase = Number(values.puerto);
+const fallos = values.fallo as string[];
+if (!Number.isInteger(cuantas) || cuantas < 1 || cuantas > 20) throw new Error("--estaciones debe estar entre 1 y 20");
+if (!Number.isInteger(puertoBase) || puertoBase < 1 || puertoBase > 65535) throw new Error("--puerto no válido");
+for (const f of fallos) if (f !== "sht45" && f !== "scd40") throw new Error(`--fallo: sensor desconocido ${f}`);
+
+const base = values.nombre.replace(/\d+$/, "");
+const primerNumero = Number(/\d+$/.exec(values.nombre)?.[0] ?? 1);
+const nombres = Array.from({ length: cuantas }, (_, i) => (i === 0 ? values.nombre : `${base}${primerNumero + i}`));
+
+const enMarcha: SimuladorEnMarcha[] = [];
+for (const [i, nombre] of nombres.entries()) {
+  const sim = await arrancarSimulador({
+    nombre,
+    puerto: puertoBase + i,
+    conCalentador: i === 0 ? !values["sin-calentador"] : false,
+    fallos: fallos as SensorId[],
+  });
+  enMarcha.push(sim);
+  console.log(
+    `Estación «${nombre}» (${sim.estacion.mac}) en http://127.0.0.1:${sim.puerto}/api/estado` +
+      (sim.estacion.actuadores.calentador.instalado ? "" : " · sin calentador"),
+  );
+}
+
+let bonjour: Bonjour | null = null;
+if (!values["sin-mdns"]) {
+  bonjour = new Bonjour({}, (e: Error) => console.warn(`mDNS: ${e.message}`));
+  const mdns = (bonjour as unknown as { server?: { mdns?: NodeJS.EventEmitter } }).server?.mdns;
+  mdns?.on("error", (e: Error) => console.warn(`No se puede anunciar por mDNS (${e.message}); da de alta a mano.`));
+  mdns?.on("warning", () => {});
+  for (const sim of enMarcha) {
+    const info = sim.estacion.info();
+    bonjour.publish({
+      name: info.nombre,
+      type: "setops",
+      protocol: "tcp",
+      port: sim.puerto,
+      host: `setops-${info.nombre}.local`,
+      txt: { nombre: info.nombre, mac: info.mac, version: info.version, api: String(info.api), ruta: "/api", auth: "ninguna" },
+    });
+  }
+  console.log("Anunciadas por mDNS como _setops._tcp. Para no anunciarlas: --sin-mdns.");
+}
+
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (linea: string) => {
+  const m = /^\s*([fr])\s+(sht45|scd40)\s*$/.exec(linea);
+  if (!m) return console.log("Órdenes: f sht45 | f scd40 | r sht45 | r scd40");
+  for (const sim of enMarcha) sim.estacion.fallar(m[2] as SensorId, m[1] === "f");
+  console.log(`${m[2]} ${m[1] === "f" ? "fallando" : "recuperado"}`);
+});
+
+let parando = false;
+async function parar() {
+  if (parando) return;
+  parando = true;
+  console.log("\nParando el simulador…");
+  await new Promise<void>((ok) => (bonjour ? bonjour.unpublishAll(() => ok()) : ok()));
+  bonjour?.destroy();
+  await Promise.all(enMarcha.map((s) => s.parar()));
+  process.exit(0);
+}
+process.on("SIGINT", parar);
+process.on("SIGTERM", parar);

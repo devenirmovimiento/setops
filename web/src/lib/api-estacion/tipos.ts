@@ -1,0 +1,103 @@
+// Tipos de la API HTTP de la estación (contrato en docs/api.md, versión 1).
+// Si cambias algo aquí, actualiza docs/api.md y el firmware en el mismo PR.
+
+/** Versión del contrato que entiende esta web. */
+export const VERSION_API = 1;
+
+export interface InfoEstacion {
+  nombre: string;
+  /** MAC en mayúsculas separada por `:`. Identificador estable de la estación. */
+  mac: string;
+  version: string;
+  api: number;
+  hardware: string;
+  auth: "ninguna" | "token" | (string & {});
+}
+
+export interface LecturaSht45 {
+  ok: boolean;
+  temperatura_c: number | null;
+  humedad_pct: number | null;
+  edad_s: number | null;
+}
+
+export interface LecturaScd40 {
+  ok: boolean;
+  co2_ppm: number | null;
+  temperatura_c: number | null;
+  humedad_pct: number | null;
+  edad_s: number | null;
+}
+
+export type MotivoActuador =
+  | "en_consigna"
+  | "bajo_consigna"
+  | "renovacion"
+  | "co2_alto"
+  | "tiempo_maximo"
+  | "fallo_sensor"
+  | "no_instalado"
+  | (string & {});
+
+export interface EstadoActuador {
+  instalado: boolean;
+  encendido: boolean;
+  motivo: MotivoActuador;
+  encendido_s: number;
+  bloqueo_restante_s: number;
+  /** Solo el ventilador: ciclo de PWM 0–100. */
+  potencia_pct?: number;
+}
+
+export const IDS_ACTUADOR = ["atomizador_a", "atomizador_b", "ventilador", "calentador"] as const;
+export type IdActuador = (typeof IDS_ACTUADOR)[number];
+
+export type SensorId = "sht45" | "scd40";
+
+export interface FalloSensor {
+  sensor: SensorId | (string & {});
+  codigo: "sin_respuesta" | "crc" | "fuera_de_rango" | "saturado" | (string & {});
+  mensaje: string;
+  desde_s: number;
+}
+
+export interface EstadoEstacion {
+  nombre: string;
+  version: string;
+  uptime_s: number;
+  wifi_rssi_dbm: number | null;
+  sensores: { sht45: LecturaSht45; scd40: LecturaScd40 };
+  control: {
+    temperatura_c: number | null;
+    humedad_pct: number | null;
+    co2_ppm: number | null;
+  };
+  /** Los cuatro de IDS_ACTUADOR; puede traer otros (p. ej. `ventilador_interior`). */
+  actuadores: Record<IdActuador, EstadoActuador> & Record<string, EstadoActuador>;
+  fallos: FalloSensor[];
+}
+
+export interface Consignas {
+  humedad: { objetivo_pct: number; banda_pct: number };
+  co2: { maximo_ppm: number };
+  temperatura: { objetivo_c: number; banda_c: number };
+  renovacion: { periodo_s: number; duracion_s: number };
+  tiempos_maximos: {
+    atomizadores_s: number;
+    ventilador_s: number;
+    calentador_s: number;
+    pausa_s: number;
+  };
+}
+
+/** Cuerpo de `PUT /api/consignas`: todos o solo algunos grupos y campos. */
+export type ConsignasParciales = { [G in keyof Consignas]?: Partial<Consignas[G]> };
+
+export interface DetalleError {
+  campo: string;
+  motivo: string;
+}
+
+export interface CuerpoError {
+  error: { codigo: string; mensaje: string; detalles: DetalleError[] };
+}
