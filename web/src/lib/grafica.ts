@@ -1,6 +1,8 @@
 // Geometría de las gráficas del histórico: tramos continuos, escala del eje Y y marcas
 // del eje X. Separado del componente para poder probarlo.
 
+import { instanteLocal, partesLocales } from "./zona-horaria";
+
 export interface PuntoSerie {
   t: number;
   v: number | null;
@@ -59,24 +61,37 @@ export function escalaY(valores: number[], minimoRango: number): { min: number; 
 }
 
 /**
- * Marcas del eje X en hora local: cada 4 h en 24 h, cada día en 7 días y cada 5 días en
- * 30 días. Devuelve segundos Unix.
+ * Marcas del eje X en la hora de reloj de `zona`: cada 4 h (00, 04, 08…) en 24 h, cada
+ * medianoche en 7 días y cada 5 medianoches en 30 días. Devuelve segundos Unix. No
+ * depende de la zona del proceso, y los días de cambio de hora siguen el reloj local.
  */
-export function marcasX(desde_s: number, hasta_s: number): number[] {
+export function marcasX(desde_s: number, hasta_s: number, zona: string): number[] {
   const duracion = hasta_s - desde_s;
   const marcas: number[] = [];
-  const d = new Date(desde_s * 1000);
   if (duracion <= 2 * 86_400) {
-    d.setMinutes(0, 0, 0);
-    d.setHours(Math.ceil(d.getHours() / 4) * 4);
-    for (; d.getTime() / 1000 <= hasta_s; d.setHours(d.getHours() + 4)) {
-      if (d.getTime() / 1000 >= desde_s) marcas.push(d.getTime() / 1000);
+    // Todas las zonas actuales desfasan UTC en múltiplos de 15 min: basta con mirar
+    // cada cuarto de hora qué hora marca el reloj local.
+    const CUARTO = 900;
+    for (let t = Math.ceil(desde_s / CUARTO) * CUARTO; t <= hasta_s; t += CUARTO) {
+      const p = partesLocales(t, zona);
+      if (p.minuto === 0 && p.segundo === 0 && p.hora % 4 === 0) marcas.push(t);
     }
   } else {
     const cada = duracion <= 10 * 86_400 ? 1 : 5;
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() + 1);
-    for (; d.getTime() / 1000 <= hasta_s; d.setDate(d.getDate() + cada)) marcas.push(d.getTime() / 1000);
+    const inicio = partesLocales(desde_s, zona);
+    for (let n = 1; ; n += cada) {
+      const t = instanteLocal(inicio.anio, inicio.mes, inicio.dia + n, 0, zona);
+      if (t > hasta_s) break;
+      marcas.push(t);
+    }
   }
   return marcas;
+}
+
+/** Etiqueta del eje X en la hora de reloj de `zona`: «08:00» con hora, «3 dic» sin ella. */
+export function etiquetaX(t: number, conHora: boolean, zona: string): string {
+  const opciones: Intl.DateTimeFormatOptions = conHora
+    ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
+    : { day: "numeric", month: "short" };
+  return new Intl.DateTimeFormat("es-ES", { ...opciones, timeZone: zona }).format(new Date(t * 1000));
 }

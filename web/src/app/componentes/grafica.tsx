@@ -2,7 +2,7 @@
 // el navegador). Dibuja la serie medida y, superpuesta, la consigna: una banda
 // objetivo ± banda (humedad y temperatura) o una línea de máximo (CO₂).
 
-import { escalaY, marcasX, tramos, type PuntoSerie } from "@/lib/grafica";
+import { escalaY, etiquetaX, marcasX, tramos, type PuntoSerie } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 
 type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
@@ -25,6 +25,8 @@ interface Props {
   cubo_s: number;
   /** Clase de color: `hr`, `co2` o `temp`. */
   tono: string;
+  /** Zona horaria IANA de las horas del eje X (`zonaHoraria()`). */
+  zona: string;
 }
 
 const ANCHO = 720;
@@ -35,15 +37,8 @@ function fmt(v: number, decimales: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
 }
 
-function etiquetaX(t: number, conHora: boolean): string {
-  const d = new Date(t * 1000);
-  return conHora
-    ? d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString("es-ES", { day: "numeric", month: "short" });
-}
-
 export function Grafica(props: Props) {
-  const { titulo, unidad, decimales, minimoRango, campo, consigna, puntos, desde_s, hasta_s, cubo_s, tono } = props;
+  const { titulo, unidad, decimales, minimoRango, campo, consigna, puntos, desde_s, hasta_s, cubo_s, tono, zona } = props;
   const valor = (p: PuntoHistorico, k: keyof PuntoHistorico) => p[k] as number | null;
 
   const serie: PuntoSerie[] = puntos.map((p) => ({ t: p.t, v: valor(p, campo) }));
@@ -77,7 +72,7 @@ export function Grafica(props: Props) {
     ps.map((p, i) => `${i ? "L" : "M"}${xc(p.t).toFixed(1)},${py(p.v as number).toFixed(1)}`).join("");
 
   const ultimo = [...serie].reverse().find((p) => p.v !== null);
-  const mx = marcasX(desde_s, hasta_s);
+  const mx = marcasX(desde_s, hasta_s, zona);
   const conHora = hasta_s - desde_s <= 2 * 86_400;
   const descripcionConsigna = consigna.tipo === "banda" ? "banda de consigna" : "máximo de consigna";
 
@@ -112,7 +107,7 @@ export function Grafica(props: Props) {
           <g key={`x${t}`}>
             <line className="rejilla" x1={px(t)} x2={px(t)} y1={M.arr} y2={ALTO - M.aba} />
             <text className="eje" x={px(t)} y={ALTO - 8} textAnchor="middle">
-              {etiquetaX(t, conHora)}
+              {etiquetaX(t, conHora, zona)}
             </text>
           </g>
         ))}
