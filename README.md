@@ -26,11 +26,11 @@ ejecuta en local para monitorizarlas y ajustarlas.
   [API entre firmware y web](docs/api.md) y la [hoja de ruta](docs/roadmap.md).
 
 **Red**: la web tiene que poder llegar a las estaciones (HTTP, puerto 80); las estaciones
-no necesitan llegar a la web, porque nunca inician la conexión.
+no necesitan llegar a la web, porque la conexión nunca la inician ellas.
 
 ## Estado y hoja de ruta
 
-El firmware y la web funcionan contra tests y el simulador. El firmware se ha flasheado en
+El firmware y la web tienen tests, y la web se prueba con un simulador de estación. El firmware se ha flasheado en
 una placa real, todavía sin sensores ni actuadores cableados: el control no está probado
 con hardware. Lo que falta y lo que se ha descartado está en
 [docs/roadmap.md](docs/roadmap.md).
