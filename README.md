@@ -24,6 +24,10 @@ ejecuta en local para monitorizarlas y ajustarlas.
   [web/README.md](web/README.md).
 - **`docs/`**: [materiales y pines](docs/hardware.md), la
   [API entre firmware y web](docs/api.md) y la [hoja de ruta](docs/roadmap.md).
+- **CI** (`.github/workflows/ci.yml`): en cada PR y en cada push a `main`, GitHub Actions
+  compila el firmware (`pio run -e esp32dev`) y pasa sus tests nativos (`pio test -e
+  native`), y en la web pasa `npm run typecheck`, `lint`, `test` y `build` y construye la
+  imagen Docker sin publicarla.
 
 **Red**: la web tiene que poder llegar a las estaciones (HTTP, puerto 80); las estaciones
 no necesitan llegar a la web, porque la conexión nunca la inician ellas.
