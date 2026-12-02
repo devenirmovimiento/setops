@@ -37,6 +37,8 @@ Respuesta info(const Entorno& entorno) {
   documento["api"] = VERSION_API;
   documento["hardware"] = entorno.identidad.hardware;
   documento["auth"] = "ninguna";
+  JsonArray capacidades = documento["capacidades"].to<JsonArray>();
+  for (const char* nombre : CAPACIDADES) capacidades.add(nombre);
   ota_a_json(entorno.ota, documento["ota"].to<JsonObject>());
   return {200, serializar(documento), ""};
 }
@@ -87,6 +89,15 @@ Respuesta respuesta_error(int codigo_http, const char* codigo, const std::string
     objeto["motivo"] = detalle.motivo;
   }
   return {codigo_http, serializar(documento), ""};
+}
+
+std::string capacidades_txt() {
+  std::string texto;
+  for (const char* nombre : CAPACIDADES) {
+    if (!texto.empty()) texto += ',';
+    texto += nombre;
+  }
+  return texto;
 }
 
 bool es_ruta_api(const std::string& ruta) {

@@ -25,6 +25,29 @@ describe("cliente contra el simulador", () => {
     expect(info).toMatchObject({ nombre: "caja1", mac: macDeNombre("caja1"), api: 1 });
   });
 
+  it("anuncia sus capacidades en la info y su MAC en el estado", async () => {
+    const info = await cliente.info();
+    expect(info.capacidades).toEqual(["consignas"]);
+    const estado = await cliente.estado();
+    expect(estado.mac).toBe(info.mac);
+  });
+
+  it("acepta una info sin capacidades (firmware anterior) y la deja vacía", async () => {
+    const respuesta = { nombre: "vieja", mac: "24:6f:28:a1:b2:c3", version: "0.3.0", api: 1, hardware: "esp32-devkit-38", auth: "ninguna" };
+    const falso = (async () =>
+      new Response(JSON.stringify(respuesta), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+    const info = await new ClienteEstacion("10.0.0.9", { fetch: falso }).info();
+    expect(info.capacidades).toEqual([]);
+    expect(info.mac).toBe("24:6F:28:A1:B2:C3");
+  });
+
+  it("descarta las capacidades que no son cadenas", async () => {
+    const respuesta = { nombre: "rara", mac: "24:6F:28:A1:B2:C3", version: "0.4.0", api: 1, capacidades: ["consignas", 7, null, "ota"] };
+    const falso = (async () => new Response(JSON.stringify(respuesta), { status: 200 })) as typeof fetch;
+    const info = await new ClienteEstacion("10.0.0.9", { fetch: falso }).info();
+    expect(info.capacidades).toEqual(["consignas", "ota"]);
+  });
+
   it("lee el estado con lecturas y los cuatro actuadores", async () => {
     const estado = await cliente.estado();
     expect(estado.nombre).toBe("caja1");

@@ -12,7 +12,15 @@ export interface InfoEstacion {
   api: number;
   hardware: string;
   auth: "ninguna" | "token" | (string & {});
+  /**
+   * Lo que sabe hacer el firmware (`consignas`, `ota`…). La web decide por estas
+   * cadenas qué ofrece. Vacía si la estación es anterior a este campo.
+   */
+  capacidades: string[];
 }
+
+/** Capacidades conocidas de `/api/info` (docs/api.md, «Capacidades»). */
+export const CAPACIDADES = { consignas: "consignas", ota: "ota" } as const;
 
 export interface LecturaSht45 {
   ok: boolean;
@@ -63,6 +71,8 @@ export interface FalloSensor {
 
 export interface EstadoEstacion {
   nombre: string;
+  /** Como en `/api/info`. Falta en firmwares anteriores a este campo. */
+  mac?: string;
   version: string;
   uptime_s: number;
   wifi_rssi_dbm: number | null;

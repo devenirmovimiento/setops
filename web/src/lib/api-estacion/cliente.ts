@@ -63,6 +63,10 @@ function comprobarInfo(v: unknown): InfoEstacion {
     api: v.api,
     hardware: typeof v.hardware === "string" ? v.hardware : "",
     auth: typeof v.auth === "string" ? v.auth : "ninguna",
+    // Los firmwares anteriores no la mandan: sin ella no se ofrece nada opcional.
+    capacidades: Array.isArray(v.capacidades)
+      ? v.capacidades.filter((c): c is string => typeof c === "string")
+      : [],
   };
 }
 

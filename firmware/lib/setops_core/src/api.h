@@ -16,6 +16,19 @@ constexpr int VERSION_API = 1;
 constexpr size_t CUERPO_MAXIMO = 2048;  // 2 KiB
 constexpr const char* TIPO_JSON = "application/json; charset=utf-8";
 
+// Cadenas de `capacidades` en /api/info (y en el TXT de mDNS, separadas por comas):
+// lo que este firmware sabe hacer. Cada función nueva de la API añade aquí la suya y
+// la web decide por ellas qué ofrece (docs/api.md, «Capacidades»).
+namespace capacidad {
+constexpr const char* CONSIGNAS = "consignas";  // GET y PUT /api/consignas
+constexpr const char* OTA = "ota";              // POST /api/ota
+}  // namespace capacidad
+
+constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA};
+
+// Las capacidades unidas por comas, para el registro TXT de mDNS.
+std::string capacidades_txt();
+
 struct Peticion {
   std::string metodo;  // en mayúsculas: "GET", "PUT"...
   std::string ruta;    // sin la cadena de consulta

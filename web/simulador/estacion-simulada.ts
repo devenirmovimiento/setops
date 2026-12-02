@@ -8,14 +8,15 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
-import type {
-  Consignas,
-  EstadoActuador,
-  EstadoEstacion,
-  FalloSensor,
-  IdActuador,
-  InfoEstacion,
-  SensorId,
+import {
+  CAPACIDADES,
+  type Consignas,
+  type EstadoActuador,
+  type EstadoEstacion,
+  type FalloSensor,
+  type IdActuador,
+  type InfoEstacion,
+  type SensorId,
 } from "../src/lib/api-estacion/tipos";
 
 export interface OpcionesSimulador {
@@ -124,7 +125,16 @@ export class EstacionSimulada {
   }
 
   info(): InfoEstacion {
-    return { nombre: this.nombre, mac: this.mac, version: VERSION_FIRMWARE, api: 1, hardware: "simulador", auth: "ninguna" };
+    return {
+      nombre: this.nombre,
+      mac: this.mac,
+      version: VERSION_FIRMWARE,
+      api: 1,
+      hardware: "simulador",
+      auth: "ninguna",
+      // El simulador no implementa POST /api/ota, así que no anuncia "ota".
+      capacidades: [CAPACIDADES.consignas],
+    };
   }
 
   sensorOk(s: SensorId): boolean {
@@ -261,6 +271,7 @@ export class EstacionSimulada {
 
     return {
       nombre: this.nombre,
+      mac: this.mac,
       version: VERSION_FIRMWARE,
       uptime_s: this.uptime_s,
       wifi_rssi_dbm: Math.round(-60 + this.ruido(4)),

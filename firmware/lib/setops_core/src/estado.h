@@ -41,6 +41,7 @@ struct InfoOta {
 
 struct Instantanea {
   std::string nombre;
+  std::string mac;  // como en /api/info: mayúsculas separada por `:`
   std::string version;
   uint32_t uptime_s = 0;
   bool wifi_conectada = false;
