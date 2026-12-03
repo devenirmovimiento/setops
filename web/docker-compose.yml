@@ -23,6 +23,9 @@ services:
       # Zona horaria de las horas de las gráficas (nombre IANA). Sin ella se usa la del
       # contenedor, que es UTC.
       # SETOPS_TZ: Europe/Madrid
+      # Días que se guardan las lecturas por minuto (README.md, «Panel e histórico»). Sin
+      # ella no se borra nada; los resúmenes por hora se guardan siempre.
+      # SETOPS_RETENCION_DIAS: "365"
       # Notificación de alertas, opcional (README.md, «Alertas y notificaciones»). Sin
       # ninguna, las alertas se ven solo en la web y no sale ninguna petición.
       # SETOPS_NTFY_URL: http://ntfy.lan/setops

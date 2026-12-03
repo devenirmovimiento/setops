@@ -1,6 +1,7 @@
 // Se ejecuta una vez al arrancar el servidor (`next dev`, `next start` o `node server.js`
 // en el contenedor), antes de atender peticiones: aplica las migraciones pendientes y
-// arranca el recolector, el planificador de cambios de fase y el descubrimiento por mDNS.
+// arranca el recolector, el planificador de cambios de fase, el mantenimiento del histórico
+// y el descubrimiento por mDNS.
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -23,6 +24,11 @@ export async function register() {
     // aplica lo vencido hace menos de 24 h y marca fallido lo más antiguo).
     const { iniciarPlanificador } = await import("./lib/programaciones");
     iniciarPlanificador({ alAplicar: (id, consignas) => recolector().anotarConsignas(id, consignas) });
+
+    // Agregados horarios del histórico (relleno por lotes al arrancar) y, con
+    // SETOPS_RETENCION_DIAS, borrado diario de las lecturas por minuto antiguas.
+    const { iniciarMantenimientoHistorico } = await import("./lib/mantenimiento-historico");
+    iniciarMantenimientoHistorico();
   }
 
   // Opcional: si el mDNS no está disponible (contenedor, otra red) no rompe nada y las

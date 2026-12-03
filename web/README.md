@@ -229,8 +229,12 @@ haya varios navegadores con el panel abierto.
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada actuador con su estado y su motivo (`en consigna`, `bajo consigna`,
   `tiempo máximo`…), las consignas en uso y las gráficas de HR, CO₂ y temperatura de las
-  últimas 24 h, 7 días o 30 días con la consigna superpuesta (franja objetivo ± banda; en
-  CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días, promedios de 10 y 30 min.
+  últimas 24 h, 7 días, 30 días, 90 días o 1 año con la consigna superpuesta (franja
+  objetivo ± banda; en CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días,
+  promedios de 10 y 30 min sacados de las lecturas por minuto; en 90 días y 1 año,
+  promedios de 3 h y de un día sacados de los resúmenes por hora (ver abajo). La página se
+  refresca cada 5 s, pero cada gráfica se recalcula como mucho una vez por cubo (una
+  vez por minuto en 24 h, una vez al día en 1 año): el resultado se guarda en memoria.
   Los ratos sin datos (estación o web apagadas) salen como huecos. Bajo cada gráfica,
   en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
   desplegable con la media de cada hora, para quien no ve la gráfica.
@@ -243,7 +247,26 @@ haya varios navegadores con el panel abierto.
   Lo que no hay (sensor caído, filas anteriores a una columna, actuador no instalado)
   va vacío. El archivo se llama `setops-<nombre>-<desde>-<hasta>.csv` y se genera por
   trozos mientras se descarga, así que un año entero no carga la memoria. Una fecha que
-  no vale responde 400 y una estación que no existe, 404.
+  no vale responde 400 y una estación que no existe, 404. Si la retención (abajo) ya ha
+  borrado parte de los días pedidos, el archivo sale con lo que queda, su nombre termina
+  en `-incompleto.csv` y la cabecera `X-Setops-Incompleto` dice cuál es la primera
+  lectura que queda; el pie del panel lo advierte cuando hay retención.
+- **Resúmenes por hora** (tabla `lecturas_hora`): al cerrar cada hora, el recolector la
+  resume por estación con la media, el mínimo y el máximo de HR, CO₂ y temperatura, la
+  media de las consignas y de las fracciones de actividad, y cuántas lecturas con dato
+  entraron en cada media (para combinar horas sin sesgo). Al arrancar, la web resume en
+  segundo plano, por lotes de un día y cediendo el turno entre lote y lote, las horas
+  cerradas que falten (toda la base la primera vez tras actualizar); mientras tanto, 90
+  días y 1 año pueden salir incompletos. Una hora ya resumida no se recalcula nunca.
+- **Retención** (`SETOPS_RETENCION_DIAS`, opcional): sin definir, **no se borra nada**.
+  Con un número de días (`SETOPS_RETENCION_DIAS=365`), una vez al día (y al arrancar) se
+  borran las lecturas por minuto más antiguas que eso, en tandas de 500 filas y solo de
+  horas ya resumidas; los resúmenes por hora se quedan siempre, así que 90 días y 1 año
+  siguen dando datos. Las gráficas de 24 h, 7 y 30 días y el CSV leen las lecturas por
+  minuto: con menos de 30 días de retención esas gráficas se cortan donde empieza lo
+  que queda. Un valor que no sea un número entero de días (1 o más) se avisa en el
+  registro al arrancar y no borra nada. Cada lectura por minuto ocupa unos 100 bytes:
+  un año de una estación son unos 50 MB.
 - **Accesibilidad**: enlace «Saltar al contenido», foco visible, colores de texto con
   contraste AA de 4,5:1 (comprobados en `tests/accesibilidad.test.ts`) y sin animaciones
   con `prefers-reduced-motion`. Los avisos y las alertas no son regiones vivas: a los
@@ -500,7 +523,8 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/estaciones.ts` | Alta, listado y baja de estaciones |
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
-| `src/lib/historico.ts` | Lecturas por minuto: guardarlas y leerlas agregadas por rango |
+| `src/lib/historico.ts` | Lecturas por minuto y resúmenes por hora: guardarlos y leerlos agregados por rango, y la caché del panel |
+| `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar y retención (`SETOPS_RETENCION_DIAS`) |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
@@ -515,7 +539,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
-| `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador y descubrimiento |
+| `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
 | `simulador/` | Estación simulada (`npm run simulador`) |

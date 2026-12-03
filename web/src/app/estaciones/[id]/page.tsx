@@ -8,7 +8,8 @@ import { avisoIncompatible, buscarEstacion, clienteDe, pideToken, tieneCapacidad
 import { listarEventos } from "@/lib/eventos";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarPerfiles } from "@/lib/perfiles";
-import { RANGOS_HISTORICO, esRangoHistorico, leerHistorico, type RangoHistorico } from "@/lib/historico";
+import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
+import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
@@ -54,7 +55,14 @@ export default async function PanelEstacion({
   const hasta_s = Math.floor(ahora / 1000);
   const { segundos, cubo_s } = RANGOS_HISTORICO[rango];
   const desde_s = hasta_s - segundos;
-  const puntos = leerHistorico(estacion.id, rango, hasta_s);
+  // Con caché por cubo: el refresco de cada 5 s no recalcula el histórico.
+  const puntos = historicoEnCache(estacion.id, rango, hasta_s);
+  let retencion: number | null = null;
+  try {
+    retencion = leerRetencion();
+  } catch {
+    // Un valor que no vale no borra nada (se avisa en el registro al arrancar).
+  }
   const zona = zonaHoraria();
   // Cambios de fase y cosechas de sus cultivos, como marcas verticales en las gráficas.
   const marcas = marcasCultivo(estacion.id, desde_s, hasta_s);
@@ -261,6 +269,12 @@ export default async function PanelEstacion({
           la estación o la web estaban apagadas. Barras bajo cada gráfica: parte del tiempo en que estuvo encendido
           cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
           de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
+          {RANGOS_HISTORICO[rango].horario
+            ? " En 90 días y 1 año los puntos son medias de 3 h y de un día hechas con el resumen de cada hora."
+            : ""}
+          {retencion !== null && !RANGOS_HISTORICO[rango].horario && segundos > retencion * 86_400
+            ? ` Las lecturas por minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}: para ver más atrás, usa 90 días o 1 año.`
+            : ""}
         </p>
         <div className="exportar">
           <p>
@@ -269,6 +283,9 @@ export default async function PanelEstacion({
               últimos 30 días
             </a>{" "}
             o entre dos fechas.
+            {retencion !== null
+              ? ` Solo quedan las de los últimos ${retencion} ${retencion === 1 ? "día" : "días"} (SETOPS_RETENCION_DIAS): si pides fechas anteriores, el archivo sale incompleto y su nombre termina en «-incompleto».`
+              : ""}
           </p>
           <form className="fila" action={`/estaciones/${estacion.id}/exportar.csv`} method="get">
             <label>

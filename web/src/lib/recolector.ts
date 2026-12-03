@@ -14,7 +14,9 @@ import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, 
 import { anotarEvento, type NuevoEvento } from "./eventos";
 import {
   actividadDe,
+  agregarHoras,
   anotarMuestra,
+  inicioHora,
   guardarLectura,
   muestrasVacias,
   ultimaLecturaGuardada,
@@ -549,6 +551,11 @@ export class Recolector {
       return;
     }
     guardarLectura(estacionId, vivo.estado, vivo.consignas, ahora_s, actividadDe(muestras), db);
+    // Primera lectura de una hora nueva: la anterior (y las que hubiera desde la última
+    // lectura, si la estación estuvo caída) ya está cerrada y se resume en lecturas_hora.
+    if (ultima !== undefined && inicioHora(ultima) < inicioHora(ahora_s)) {
+      agregarHoras(estacionId, ultima, ahora_s, ahora_s, db);
+    }
     this.ultimaGuardada.set(estacionId, ahora_s);
     this.muestras.delete(estacionId);
   }

@@ -54,6 +54,21 @@ describe("recolector", () => {
     expect(conexionDe(recolector.vivo(estacion.id), reloj)).toBe("conectada");
   });
 
+  it("al cerrar cada hora la resume en lecturas_hora", async () => {
+    // Lecturas a las 10:58 y 10:59; la de las 11:00 cierra la hora de las 10.
+    reloj = INICIO + 3600_000 - 120_000;
+    for (let i = 0; i < 3; i++) {
+      await recolector.vuelta();
+      sim.estacion.paso(60);
+      reloj += 60_000;
+    }
+    expect(filas()).toHaveLength(3);
+    const horas = db.prepare("SELECT * FROM lecturas_hora").all() as Record<string, unknown>[];
+    expect(horas).toHaveLength(1);
+    expect(horas[0]).toMatchObject({ estacion_id: estacion.id, hora: INICIO / 1000, minutos: 2, hr_objetivo_pct_media: 90 });
+    expect(typeof horas[0].humedad_pct_media).toBe("number");
+  });
+
   it("guarda la fracción del minuto encendido de cada actuador y los datos secundarios", async () => {
     // El calentador se fuerza encendido en 3 de los 6 sondeos del segundo minuto.
     const estadoReal = sim.estacion.estado.bind(sim.estacion);

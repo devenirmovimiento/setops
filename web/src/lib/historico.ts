@@ -1,15 +1,26 @@
 // Histórico de lecturas: lo escribe el recolector (una fila por estación y minuto) y lo
-// leen las gráficas del panel, agregado en cubos según el rango pedido.
+// leen las gráficas del panel, agregado en cubos según el rango pedido. Cada hora cerrada
+// se resume además en `lecturas_hora` (media, mínimo y máximo), que es lo que leen los
+// rangos largos y lo que queda cuando la retención borra las filas por minuto antiguas.
 
 import type { DatabaseSync } from "node:sqlite";
 import { IDS_ACTUADOR, type Consignas, type EstadoEstacion, type IdActuador } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 
+/**
+ * Rangos del histórico. `horario`: se lee de `lecturas_hora` (cubos de varias horas) en
+ * vez de las filas por minuto.
+ */
 export const RANGOS_HISTORICO = {
-  "24h": { etiqueta: "24 h", segundos: 86_400, cubo_s: 60 },
-  "7d": { etiqueta: "7 días", segundos: 7 * 86_400, cubo_s: 600 },
-  "30d": { etiqueta: "30 días", segundos: 30 * 86_400, cubo_s: 1_800 },
+  "24h": { etiqueta: "24 h", segundos: 86_400, cubo_s: 60, horario: false },
+  "7d": { etiqueta: "7 días", segundos: 7 * 86_400, cubo_s: 600, horario: false },
+  "30d": { etiqueta: "30 días", segundos: 30 * 86_400, cubo_s: 1_800, horario: false },
+  "90d": { etiqueta: "90 días", segundos: 90 * 86_400, cubo_s: 3 * 3_600, horario: true },
+  "1a": { etiqueta: "1 año", segundos: 365 * 86_400, cubo_s: 24 * 3_600, horario: true },
 } as const;
+
+/** Segundos de una hora: el tamaño de los agregados de `lecturas_hora`. */
+export const HORA_S = 3_600;
 
 export type RangoHistorico = keyof typeof RANGOS_HISTORICO;
 
@@ -117,11 +128,104 @@ export function ultimaLecturaGuardada(estacionId: number, db: DatabaseSync = dbC
   return fila.ts ?? null;
 }
 
+/** Variables con media, mínimo y máximo en `lecturas_hora`. */
+const VARIABLES_EXTREMOS = ["temperatura_c", "humedad_pct", "co2_ppm"] as const;
+/** Variables con solo la media: consignas en uso y fracciones de actividad. */
+const VARIABLES_MEDIA = [
+  "hr_objetivo_pct",
+  "hr_banda_pct",
+  "co2_maximo_ppm",
+  "t_objetivo_c",
+  "t_banda_c",
+  "atomizador_a_on",
+  "atomizador_b_on",
+  "ventilador_on",
+  "calentador_on",
+] as const;
+const VARIABLES = [...VARIABLES_EXTREMOS, ...VARIABLES_MEDIA] as const;
+
+/** Columnas de `lecturas_hora` salvo `estacion_id` y `hora`, en el orden del SELECT de abajo. */
+const COLUMNAS_HORA = [
+  "minutos",
+  "fallos_max",
+  ...VARIABLES_EXTREMOS.flatMap((v) => [`${v}_media`, `${v}_min`, `${v}_max`, `${v}_n`]),
+  ...VARIABLES_MEDIA.flatMap((v) => [`${v}_media`, `${v}_n`]),
+];
+
+/**
+ * SELECT que resume por hora las filas por minuto de una estación en `[:desde, :hasta)`,
+ * con las columnas de `lecturas_hora`. AVG, MIN y MAX no cuentan los nulos; `_n` dice
+ * cuántas filas tenían dato.
+ */
+const SELECT_AGREGADO_HORARIO = `
+  SELECT estacion_id, (ts / ${HORA_S}) * ${HORA_S} AS hora,
+         COUNT(*) AS minutos, MAX(fallos) AS fallos_max,
+         ${VARIABLES_EXTREMOS.map((v) => `AVG(${v}) AS ${v}_media, MIN(${v}) AS ${v}_min, MAX(${v}) AS ${v}_max, COUNT(${v}) AS ${v}_n`).join(",\n         ")},
+         ${VARIABLES_MEDIA.map((v) => `AVG(${v}) AS ${v}_media, COUNT(${v}) AS ${v}_n`).join(",\n         ")}
+    FROM lecturas
+   WHERE estacion_id = :estacion AND ts >= :desde AND ts < :hasta
+   GROUP BY ts / ${HORA_S}`;
+
+/** Una fila de `lecturas_hora`. */
+export type AgregadoHora = { estacion_id: number; hora: number; minutos: number; fallos_max: number | null } & Record<
+  string,
+  number | null
+>;
+
+/** Inicio (s) de la hora UTC que contiene `ts_s`. */
+export function inicioHora(ts_s: number): number {
+  return Math.floor(ts_s / HORA_S) * HORA_S;
+}
+
+/**
+ * Calcula y guarda en `lecturas_hora` las horas con lecturas de `[desde_s, hasta_s)` que
+ * aún no estaban. `hasta_s` se recorta al inicio de la hora en curso de `ahora_s`: una hora
+ * solo se resume cuando está cerrada. Nunca sobrescribe una hora ya guardada, así que es
+ * idempotente y no la estropea aunque la retención haya borrado ya sus filas por minuto.
+ * Devuelve cuántas horas ha añadido.
+ */
+export function agregarHoras(
+  estacionId: number,
+  desde_s: number,
+  hasta_s: number,
+  ahora_s: number = Date.now() / 1000,
+  db: DatabaseSync = dbCompartida(),
+): number {
+  const desde = inicioHora(desde_s);
+  const hasta = Math.min(Math.ceil(hasta_s / HORA_S) * HORA_S, inicioHora(ahora_s));
+  if (hasta <= desde) return 0;
+  const r = db
+    .prepare(
+      `INSERT INTO lecturas_hora (estacion_id, hora, ${COLUMNAS_HORA.join(", ")})
+       ${SELECT_AGREGADO_HORARIO}
+       ON CONFLICT (estacion_id, hora) DO NOTHING`,
+    )
+    .run({ estacion: estacionId, desde, hasta });
+  return Number(r.changes);
+}
+
+/** Las horas de `lecturas_hora` de una estación en `[desde_s, hasta_s)`, por orden. */
+export function leerAgregadosHora(
+  estacionId: number,
+  desde_s: number,
+  hasta_s: number,
+  db: DatabaseSync = dbCompartida(),
+): AgregadoHora[] {
+  return db
+    .prepare("SELECT * FROM lecturas_hora WHERE estacion_id = ? AND hora >= ? AND hora < ? ORDER BY hora")
+    .all(estacionId, desde_s, hasta_s) as unknown as AgregadoHora[];
+}
+
 /**
  * Histórico de una estación en el rango pedido, hasta `ahora_s`, promediado en cubos
- * (1 min en 24 h, 10 min en 7 días, 30 min en 30 días). Los huecos (estación caída o
- * web apagada) no tienen punto: la gráfica corta la línea ahí. La actividad de los
- * actuadores es la media de las fracciones del cubo (las filas sin dato no cuentan).
+ * (1 min en 24 h, 10 min en 7 días, 30 min en 30 días, 3 h en 90 días y un día en un año).
+ * Los huecos (estación caída o web apagada) no tienen punto: la gráfica corta la línea
+ * ahí. La actividad de los actuadores es la media de las fracciones del cubo (las filas
+ * sin dato no cuentan).
+ *
+ * Los rangos de hasta 30 días leen las filas por minuto; los de 90 días y un año, las
+ * horas de `lecturas_hora` (ponderadas por sus filas con dato, así que da lo mismo que
+ * promediar los minutos) más las horas que aún no se han resumido, calculadas al vuelo.
  */
 export function leerHistorico(
   estacionId: number,
@@ -129,27 +233,131 @@ export function leerHistorico(
   ahora_s: number = Date.now() / 1000,
   db: DatabaseSync = dbCompartida(),
 ): PuntoHistorico[] {
-  const { segundos, cubo_s } = RANGOS_HISTORICO[rango];
-  const desde = Math.floor(ahora_s) - segundos;
+  const { segundos, cubo_s, horario } = RANGOS_HISTORICO[rango];
+  const hasta = Math.floor(ahora_s);
+  const desde = hasta - segundos;
+  if (horario) return leerHistoricoHorario(estacionId, desde, hasta, cubo_s, db);
   return db
     .prepare(
       `SELECT (ts / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t,
-              AVG(temperatura_c) AS temperatura_c,
-              AVG(humedad_pct) AS humedad_pct,
-              AVG(co2_ppm) AS co2_ppm,
-              AVG(hr_objetivo_pct) AS hr_objetivo_pct,
-              AVG(hr_banda_pct) AS hr_banda_pct,
-              AVG(co2_maximo_ppm) AS co2_maximo_ppm,
-              AVG(t_objetivo_c) AS t_objetivo_c,
-              AVG(t_banda_c) AS t_banda_c,
-              AVG(atomizador_a_on) AS atomizador_a_on,
-              AVG(atomizador_b_on) AS atomizador_b_on,
-              AVG(ventilador_on) AS ventilador_on,
-              AVG(calentador_on) AS calentador_on
+              ${VARIABLES.map((v) => `AVG(${v}) AS ${v}`).join(",\n              ")}
          FROM lecturas
         WHERE estacion_id = :estacion AND ts > :desde AND ts <= :hasta
         GROUP BY ts / CAST(:cubo AS INTEGER)
         ORDER BY t`,
     )
-    .all({ cubo: cubo_s, estacion: estacionId, desde, hasta: Math.floor(ahora_s) }) as unknown as PuntoHistorico[];
+    .all({ cubo: cubo_s, estacion: estacionId, desde, hasta }) as unknown as PuntoHistorico[];
+}
+
+function leerHistoricoHorario(
+  estacionId: number,
+  desde: number,
+  hasta: number,
+  cubo_s: number,
+  db: DatabaseSync,
+): PuntoHistorico[] {
+  // Las horas posteriores a la última resumida (la que está en curso y las que el
+  // recolector aún no ha cerrado) se calculan de las filas por minuto.
+  const { ultima } = db
+    .prepare("SELECT MAX(hora) AS ultima FROM lecturas_hora WHERE estacion_id = ?")
+    .get(estacionId) as { ultima: number | null };
+  const abiertas = Math.max(inicioHora(desde), ultima === null ? -Infinity : ultima + HORA_S);
+  const media = (v: string) =>
+    `CASE WHEN SUM(${v}_n) > 0 THEN SUM(${v}_media * ${v}_n) / SUM(${v}_n) END AS ${v}`;
+  return db
+    .prepare(
+      `WITH horas AS (
+         SELECT hora, ${COLUMNAS_HORA.join(", ")}
+           FROM lecturas_hora
+          WHERE estacion_id = :estacion AND hora >= :desdeHora AND hora < :abiertas
+         UNION ALL
+         SELECT hora, ${COLUMNAS_HORA.join(", ")} FROM (${SELECT_AGREGADO_HORARIO.replace(":desde", ":abiertas").replace(":hasta", ":hastaMas")})
+       )
+       SELECT (hora / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t,
+              ${VARIABLES.map(media).join(",\n              ")}
+         FROM horas
+        GROUP BY hora / CAST(:cubo AS INTEGER)
+        ORDER BY t`,
+    )
+    .all({
+      cubo: cubo_s,
+      estacion: estacionId,
+      desdeHora: inicioHora(desde),
+      abiertas,
+      hastaMas: hasta + 1,
+    }) as unknown as PuntoHistorico[];
+}
+
+/** Primera lectura por minuto (s) que queda de una estación, o `null`. */
+export function primeraLecturaGuardada(estacionId: number, db: DatabaseSync = dbCompartida()): number | null {
+  const fila = db.prepare("SELECT MIN(ts) AS ts FROM lecturas WHERE estacion_id = ?").get(estacionId) as {
+    ts: number | null;
+  };
+  return fila.ts ?? null;
+}
+
+/**
+ * ¿Faltan filas por minuto en `[desde_s, hasta_s)` porque la retención las ha borrado?
+ * Sí si hay horas resumidas en ese tramo anteriores a la primera lectura que queda.
+ */
+export function rangoRecortado(
+  estacionId: number,
+  desde_s: number,
+  hasta_s: number,
+  db: DatabaseSync = dbCompartida(),
+): boolean {
+  const primera = primeraLecturaGuardada(estacionId, db) ?? Infinity;
+  const tope = Math.min(hasta_s, primera);
+  if (desde_s >= tope) return false;
+  return (
+    db
+      .prepare("SELECT 1 FROM lecturas_hora WHERE estacion_id = ? AND hora + ? > ? AND hora < ? LIMIT 1")
+      .get(estacionId, HORA_S, desde_s, tope) !== undefined
+  );
+}
+
+/**
+ * Caché en memoria de `leerHistorico` para la página del panel, que se refresca cada 5 s:
+ * cada estación y rango se recalcula como mucho una vez por cubo (un minuto en 24 h, un día
+ * en un año). Caduca al empezar el cubo siguiente o al pasar `cubo_s` desde el cálculo.
+ */
+export class CacheHistorico {
+  private readonly entradas = new Map<string, { cubo: number; calculado: number; puntos: PuntoHistorico[] }>();
+
+  constructor(private readonly leer: typeof leerHistorico = leerHistorico) {}
+
+  obtener(
+    estacionId: number,
+    rango: RangoHistorico,
+    ahora_s: number = Date.now() / 1000,
+    db?: DatabaseSync,
+  ): PuntoHistorico[] {
+    const { cubo_s } = RANGOS_HISTORICO[rango];
+    const clave = `${estacionId}:${rango}`;
+    const cubo = Math.floor(ahora_s / cubo_s);
+    const e = this.entradas.get(clave);
+    if (e && e.cubo === cubo && ahora_s - e.calculado < cubo_s && ahora_s >= e.calculado) return e.puntos;
+    const puntos = this.leer(estacionId, rango, ahora_s, db);
+    this.entradas.set(clave, { cubo, calculado: ahora_s, puntos });
+    // Fuera lo caducado, para que no crezca con estaciones que ya no se miran.
+    for (const [k, v] of this.entradas) {
+      const c = RANGOS_HISTORICO[k.split(":")[1] as RangoHistorico].cubo_s;
+      if (ahora_s - v.calculado >= c) this.entradas.delete(k);
+    }
+    return puntos;
+  }
+
+  /** Olvida lo guardado de una estación (o de todas). */
+  olvidar(estacionId?: number): void {
+    if (estacionId === undefined) this.entradas.clear();
+    else for (const k of this.entradas.keys()) if (k.startsWith(`${estacionId}:`)) this.entradas.delete(k);
+  }
+}
+
+const global_ = globalThis as unknown as { __setopsCacheHistorico?: CacheHistorico };
+
+/** `leerHistorico` con la caché del proceso; es lo que usa el panel. */
+export function historicoEnCache(estacionId: number, rango: RangoHistorico, ahora_s?: number): PuntoHistorico[] {
+  global_.__setopsCacheHistorico ??= new CacheHistorico();
+  return global_.__setopsCacheHistorico.obtener(estacionId, rango, ahora_s);
 }

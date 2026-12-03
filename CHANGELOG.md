@@ -10,6 +10,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Histórico de 90 días y 1 año, sacado de una tabla nueva de resúmenes por hora
+  (`lecturas_hora`: media, mínimo y máximo) que el recolector rellena al cerrar cada hora
+  y la web completa por lotes al arrancar. Retención opcional de las lecturas por minuto
+  con `SETOPS_RETENCION_DIAS` (sin ella no se borra nada); el CSV avisa si el rango pedido
+  ya no está completo. El panel no recalcula el histórico en cada refresco de 5 s.
 - Token opcional de las escrituras: si la estación anuncia `auth: "token"`, el panel pide
   su token (la contraseña de actualización), lo comprueba, lo guarda y lo manda en cada
   cambio de consignas, de ajustes y en la calibración del CO₂; sin él, esos cambios

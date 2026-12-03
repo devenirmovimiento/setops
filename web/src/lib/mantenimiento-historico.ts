@@ -1,0 +1,153 @@
+// Mantenimiento del histórico, en segundo plano dentro del servidor:
+//
+// - Relleno de `lecturas_hora` al arrancar: resume las horas cerradas que aún no lo
+//   estaban (la base de antes de esta tabla, o lo que se guardó justo antes de apagar la
+//   web). Va por lotes de un día con una pausa entre lote y lote, para no bloquear el
+//   servidor aunque haya un año de lecturas.
+// - Retención opcional (`SETOPS_RETENCION_DIAS`): una vez al día borra las filas por minuto
+//   más antiguas que esos días, en tandas pequeñas y solo de horas ya resumidas. Los
+//   agregados horarios no se borran nunca (salvo con la estación).
+
+import type { DatabaseSync } from "node:sqlite";
+import { db as dbCompartida } from "./db";
+import { HORA_S, agregarHoras, inicioHora } from "./historico";
+
+/** Horas que resume cada lote del relleno. */
+export const HORAS_POR_LOTE = 24;
+/** Filas por minuto que borra cada tanda de la retención. */
+export const FILAS_POR_TANDA = 500;
+/** Cada cuánto se aplica la retención. */
+export const PERIODO_RETENCION_MS = 24 * 3_600_000;
+
+export interface OpcionesMantenimiento {
+  db?: DatabaseSync;
+  /** Reloj en ms, para tests. */
+  ahora?: () => number;
+  /** Lo que se espera entre lote y lote (por defecto, ceder el turno al bucle de eventos). */
+  pausa?: () => Promise<void>;
+  horasPorLote?: number;
+  filasPorTanda?: number;
+}
+
+const cederTurno = () => new Promise<void>((r) => setImmediate(r));
+
+function opciones(o: OpcionesMantenimiento) {
+  return {
+    db: o.db ?? dbCompartida(),
+    ahora: o.ahora ?? Date.now,
+    pausa: o.pausa ?? cederTurno,
+    horasPorLote: o.horasPorLote ?? HORAS_POR_LOTE,
+    filasPorTanda: o.filasPorTanda ?? FILAS_POR_TANDA,
+  };
+}
+
+/**
+ * Días de `SETOPS_RETENCION_DIAS`: `null` si no está definida o está vacía (no se borra
+ * nada). Un valor que no es un número entero de días mayor que cero es un error.
+ */
+export function leerRetencion(env: Record<string, string | undefined> = process.env): number | null {
+  const texto = env.SETOPS_RETENCION_DIAS?.trim();
+  if (!texto) return null;
+  if (!/^\d+$/.test(texto) || Number(texto) < 1) {
+    throw new Error(`SETOPS_RETENCION_DIAS no vale («${texto}»): pon un número entero de días, 1 o más.`);
+  }
+  return Number(texto);
+}
+
+function estacionesConLecturas(db: DatabaseSync, antesDe: number): { id: number; primera: number }[] {
+  return db
+    .prepare("SELECT estacion_id AS id, MIN(ts) AS primera FROM lecturas WHERE ts < ? GROUP BY estacion_id")
+    .all(antesDe) as { id: number; primera: number }[];
+}
+
+/**
+ * Resume en `lecturas_hora` todas las horas cerradas antes de `hasta_s` (por defecto, la
+ * hora en curso) que tienen lecturas y aún no estaban, por lotes. Idempotente: lo que ya
+ * está no se toca. Devuelve cuántas horas ha añadido.
+ */
+export async function rellenarAgregados(
+  o: OpcionesMantenimiento = {},
+  hasta_s?: number,
+): Promise<number> {
+  const { db, ahora, pausa, horasPorLote } = opciones(o);
+  const ahora_s = ahora() / 1000;
+  const tope = inicioHora(Math.min(hasta_s ?? ahora_s, ahora_s));
+  let nuevas = 0;
+  for (const { id, primera } of estacionesConLecturas(db, tope)) {
+    for (let desde = inicioHora(primera); desde < tope; desde += horasPorLote * HORA_S) {
+      nuevas += agregarHoras(id, desde, Math.min(desde + horasPorLote * HORA_S, tope), ahora_s, db);
+      await pausa();
+    }
+  }
+  return nuevas;
+}
+
+/**
+ * Borra las filas por minuto de más de `dias` días (hasta el inicio de esa hora), en
+ * tandas de `filasPorTanda`. Antes resume las horas que falten, y solo borra filas cuya
+ * hora ya está en `lecturas_hora`. Devuelve cuántas filas ha borrado.
+ */
+export async function aplicarRetencion(dias: number, o: OpcionesMantenimiento = {}): Promise<number> {
+  const { db, ahora, pausa, filasPorTanda } = opciones(o);
+  const corte = inicioHora(ahora() / 1000 - dias * 86_400);
+  await rellenarAgregados(o, corte);
+  const borrar = db.prepare(
+    `DELETE FROM lecturas WHERE id IN (
+       SELECT l.id FROM lecturas l
+        WHERE l.estacion_id = :estacion AND l.ts < :corte
+          AND EXISTS (SELECT 1 FROM lecturas_hora h
+                       WHERE h.estacion_id = l.estacion_id AND h.hora = (l.ts / ${HORA_S}) * ${HORA_S})
+        ORDER BY l.ts
+        LIMIT :tanda)`,
+  );
+  let borradas = 0;
+  for (const { id } of estacionesConLecturas(db, corte)) {
+    for (;;) {
+      const n = Number(borrar.run({ estacion: id, corte, tanda: filasPorTanda }).changes);
+      borradas += n;
+      if (n < filasPorTanda) break;
+      await pausa();
+    }
+  }
+  return borradas;
+}
+
+/**
+ * Una pasada de mantenimiento: relleno de los agregados y, si hay retención, el borrado.
+ * Devuelve lo que ha hecho, para el registro.
+ */
+export async function mantenerHistorico(
+  dias: number | null,
+  o: OpcionesMantenimiento = {},
+): Promise<{ horas: number; borradas: number }> {
+  const horas = await rellenarAgregados(o);
+  const borradas = dias === null ? 0 : await aplicarRetencion(dias, o);
+  return { horas, borradas };
+}
+
+const global_ = globalThis as unknown as { __setopsMantenimiento?: NodeJS.Timeout };
+
+/**
+ * Arranca el mantenimiento: una pasada nada más arrancar (sin esperarla) y otra cada día.
+ * Un `SETOPS_RETENCION_DIAS` que no vale se avisa y no se borra nada.
+ */
+export function iniciarMantenimientoHistorico(): void {
+  if (global_.__setopsMantenimiento) return;
+  let dias: number | null = null;
+  try {
+    dias = leerRetencion();
+  } catch (e) {
+    console.warn(`[setops] ${(e as Error).message} No se borra nada del histórico.`);
+  }
+  const pasada = () =>
+    void mantenerHistorico(dias)
+      .then(({ horas, borradas }) => {
+        if (horas > 0 || borradas > 0) {
+          console.log(`[setops] Histórico: ${horas} horas resumidas, ${borradas} lecturas por minuto borradas.`);
+        }
+      })
+      .catch((e: unknown) => console.warn(`[setops] Fallo en el mantenimiento del histórico: ${(e as Error).message}`));
+  setTimeout(pasada, 0).unref();
+  global_.__setopsMantenimiento = setInterval(pasada, PERIODO_RETENCION_MS);
+  global_.__setopsMantenimiento.unref();
+}

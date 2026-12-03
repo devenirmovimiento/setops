@@ -62,7 +62,8 @@ export function escalaY(valores: number[], minimoRango: number): { min: number; 
 
 /**
  * Marcas del eje X en la hora de reloj de `zona`: cada 4 h (00, 04, 08…) en 24 h, cada
- * medianoche en 7 días y cada 5 medianoches en 30 días. Devuelve segundos Unix. No
+ * medianoche en 7 días, cada 5 medianoches en 30 días, los días 1 y 15 de cada mes en
+ * 90 días y el día 1 de cada mes en un año. Devuelve segundos Unix. No
  * depende de la zona del proceso, y los días de cambio de hora siguen el reloj local.
  */
 export function marcasX(desde_s: number, hasta_s: number, zona: string): number[] {
@@ -75,6 +76,19 @@ export function marcasX(desde_s: number, hasta_s: number, zona: string): number[
     for (let t = Math.ceil(desde_s / CUARTO) * CUARTO; t <= hasta_s; t += CUARTO) {
       const p = partesLocales(t, zona);
       if (p.minuto === 0 && p.segundo === 0 && p.hora % 4 === 0) marcas.push(t);
+    }
+  } else if (duracion > 40 * 86_400) {
+    // 90 días: los días 1 y 15 de cada mes; un año: el día 1.
+    const dias = duracion <= 120 * 86_400 ? [1, 15] : [1];
+    const inicio = partesLocales(desde_s, zona);
+    for (let m = 0; ; m++) {
+      let pasado = false;
+      for (const d of dias) {
+        const t = instanteLocal(inicio.anio, inicio.mes + m, d, 0, zona);
+        if (t > hasta_s) pasado = true;
+        else if (t >= desde_s) marcas.push(t);
+      }
+      if (pasado) break;
     }
   } else {
     const cada = duracion <= 10 * 86_400 ? 1 : 5;
