@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { motorAlertas } from "@/lib/alertas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { DireccionInvalida } from "@/lib/api-estacion/direccion";
 import { buscarEnLaRed } from "@/lib/descubrimiento";
+import { COOKIE_TEMA, DURACION_TEMA_S, TEMAS, type Tema } from "@/lib/tema";
 import { CONFIRMACION_QUITAR, buscarEstacion, darDeAltaPorDireccion, eliminarEstacion } from "@/lib/estaciones";
 
 export interface EstadoFormulario {
@@ -80,4 +82,21 @@ export async function eliminar(datos: FormData): Promise<void> {
   }
   revalidatePath("/");
   redirect("/");
+}
+
+/**
+ * Guarda el tema elegido en la cabecera (src/lib/tema.ts). No exige sesión: es solo una
+ * preferencia de presentación y tiene que funcionar también en /entrar. Un valor que no
+ * sea uno de los tres no cambia nada; «auto» borra la cookie y deja mandar al sistema.
+ */
+export async function cambiarTema(datos: FormData): Promise<void> {
+  const valor = datos.get("tema");
+  if (typeof valor !== "string" || !TEMAS.includes(valor as Tema)) return;
+  const almacen = await cookies();
+  if (valor === "auto") {
+    almacen.delete(COOKIE_TEMA);
+  } else {
+    almacen.set(COOKIE_TEMA, valor, { path: "/", sameSite: "lax", maxAge: DURACION_TEMA_S, httpOnly: true });
+  }
+  revalidatePath("/", "layout");
 }

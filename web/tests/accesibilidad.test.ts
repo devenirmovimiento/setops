@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { leerTema } from "@/lib/tema";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Grafica } from "@/app/componentes/grafica";
@@ -197,13 +198,55 @@ function contraste(a: string, b: string): number {
 }
 
 const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-const variables = new Map([...css.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{3,6})\s*;/g)].map((m) => [m[1], m[2]]));
-const color = (nombre: string) => {
+const sinComentarios = css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+type NombreTema = "claro" | "oscuro";
+
+/**
+ * Valor claro y oscuro de cada variable de color: el claro sale del `:root` de respaldo
+ * (`--x: #hex;`) y el oscuro del segundo argumento de `light-dark()` en el bloque @supports.
+ */
+function leerVariables(fuente: string): Record<NombreTema, Map<string, string>> {
+  const claro = new Map<string, string>();
+  const oscuro = new Map<string, string>();
+  const parClaro = new Map<string, string>();
+  for (const m of fuente.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{3,6})\s*;/g)) claro.set(m[1], m[2]);
+  for (const m of fuente.matchAll(
+    /--([\w-]+):\s*light-dark\(\s*(#[0-9a-fA-F]{3,6})\s*,\s*(#[0-9a-fA-F]{3,6})\s*\)\s*;/g,
+  )) {
+    parClaro.set(m[1], m[2]);
+    oscuro.set(m[1], m[3]);
+  }
+  // Sin par oscuro, la variable vale lo mismo en los dos temas.
+  for (const [nombre, valor] of claro) if (!oscuro.has(nombre)) oscuro.set(nombre, valor);
+  for (const [nombre, valor] of parClaro) {
+    if (claro.get(nombre)?.toLowerCase() !== valor.toLowerCase()) {
+      throw new Error(`--${nombre}: el valor claro de light-dark() no coincide con el de :root`);
+    }
+  }
+  return { claro, oscuro };
+}
+
+const variables = leerVariables(sinComentarios);
+const color = (nombre: string, tema: NombreTema) => {
   if (nombre.startsWith("#")) return nombre;
-  const v = variables.get(nombre);
+  const v = variables[tema].get(nombre);
   if (!v) throw new Error(`globals.css no define --${nombre}`);
   return v;
 };
+
+/** Mezcla un color con opacidad sobre su fondo (lo que se ve). */
+function mezcla(arriba: string, fondo: string, opacidad: number): string {
+  const canales = (hex: string) => {
+    const c = hex.replace("#", "");
+    const largo = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
+    return [0, 2, 4].map((i) => parseInt(largo.slice(i, i + 2), 16));
+  };
+  const [a, f] = [canales(arriba), canales(fondo)];
+  return "#" + a.map((v, i) => Math.round(v * opacidad + f[i] * (1 - opacidad)).toString(16).padStart(2, "0")).join("");
+}
+
+const TEMAS_CSS: NombreTema[] = ["claro", "oscuro"];
 
 /** Texto sobre fondo, tal como aparecen en globals.css. Mínimo 4,5:1. */
 const PARES_TEXTO: [texto: string, fondo: string, donde: string][] = [
@@ -219,7 +262,7 @@ const PARES_TEXTO: [texto: string, fondo: string, donde: string][] = [
   ["musgo", "papel", "enlaces, marca, botones secundarios"],
   ["musgo", "fondo", "enlaces fuera de tarjeta, .aviso"],
   ["musgo", "musgo-claro", ".actuador.encendido .estado"],
-  ["#fff", "musgo", "botón principal, rango activo, «Saltar al contenido»"],
+  ["sobre-musgo", "musgo", "botón principal, rango activo, «Saltar al contenido», tema activo"],
   ["ambar", "ambar-claro", ".avisos li, .alertas li, .fallos li"],
   ["ambar", "papel", ".evento-aviso .gravedad"],
   ["ambar", "fondo", "texto ámbar fuera de tarjeta"],
@@ -234,27 +277,103 @@ const PARES_GRAFICOS: [color: string, fondo: string, donde: string][] = [
   ["borde-campo", "ambar-claro", "borde de un campo cambiado (ámbar encima)"],
   ["musgo", "papel", "anillo de foco"],
   ["musgo", "fondo", "anillo de foco"],
-  ["#2f6f8f", "papel", "serie de humedad"],
-  ["#6b5a3c", "papel", "serie de CO₂"],
-  ["#a3452a", "papel", "serie de temperatura"],
+  ["serie-hr", "papel", "serie de humedad"],
+  ["serie-co2", "papel", "serie de CO₂"],
+  ["serie-temp", "papel", "serie de temperatura"],
 ];
 
+const COMBINACIONES_TEXTO = TEMAS_CSS.flatMap((tema) => PARES_TEXTO.map((p) => [tema, ...p] as const));
+const COMBINACIONES_GRAFICOS = TEMAS_CSS.flatMap((tema) => PARES_GRAFICOS.map((p) => [tema, ...p] as const));
+
 describe("contraste de globals.css", () => {
-  it.each(PARES_TEXTO)("texto %s sobre %s (%s) llega a 4,5:1", (texto, fondo) => {
-    expect(contraste(color(texto), color(fondo))).toBeGreaterThanOrEqual(4.5);
+  it("hay valor claro y oscuro para cada variable de color", () => {
+    expect([...variables.claro.keys()].sort()).toEqual([...variables.oscuro.keys()].sort());
+    expect(variables.oscuro.get("fondo")).not.toBe(variables.claro.get("fondo"));
   });
 
-  it.each(PARES_GRAFICOS)("%s sobre %s (%s) llega a 3:1", (c, fondo) => {
-    expect(contraste(color(c), color(fondo))).toBeGreaterThanOrEqual(3);
+  it.each(COMBINACIONES_TEXTO)("tema %s: texto %s sobre %s (%s) llega a 4,5:1", (tema, texto, fondo) => {
+    expect(contraste(color(texto, tema), color(fondo, tema))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("los colores de las series son los de globals.css", () => {
-    for (const c of ["#2f6f8f", "#6b5a3c", "#a3452a"]) expect(css).toContain(c);
+  it.each(COMBINACIONES_GRAFICOS)("tema %s: %s sobre %s (%s) llega a 3:1", (tema, c, fondo) => {
+    expect(contraste(color(c, tema), color(fondo, tema))).toBeGreaterThanOrEqual(3);
   });
 
+  it.each(TEMAS_CSS)("tema %s: la actividad de los actuadores (75 %% de opacidad) llega a 3:1 sobre papel", (tema) => {
+    const papel = color("papel", tema);
+    for (const serie of ["serie-hr", "serie-co2", "serie-temp"]) {
+      expect(contraste(mezcla(color(serie, tema), papel, 0.75), papel)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("la banda de consigna se distingue del papel en oscuro al menos tanto como en claro", () => {
+    const visible = (tema: NombreTema) =>
+      contraste(mezcla(color("musgo-claro", tema), color("papel", tema), 0.8), color("papel", tema));
+    expect(visible("oscuro")).toBeGreaterThanOrEqual(visible("claro"));
+  });
+
+  it("las series de las gráficas usan sus variables", () => {
+    expect(sinComentarios).toMatch(/\.grafica\.hr\s*\{\s*--serie:\s*var\(--serie-hr\);/);
+    expect(sinComentarios).toMatch(/\.grafica\.co2\s*\{\s*--serie:\s*var\(--serie-co2\);/);
+    expect(sinComentarios).toMatch(/\.grafica\.temp\s*\{\s*--serie:\s*var\(--serie-temp\);/);
+  });
+
+  it("no hay colores fijos fuera de las definiciones de variables de :root", () => {
+    const COLOR_FIJO = new RegExp(
+      String.raw`#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|\b(?:${NOMBRES_DE_COLOR.join("|")})\b`,
+      "i",
+    );
+    const fijos: string[] = [];
+    // Bloques más internos: selector { declaraciones }.
+    for (const bloque of sinComentarios.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = bloque[1].trim();
+      for (const d of bloque[2].matchAll(/([\w-]+)\s*:\s*([^;]+)/g)) {
+        const [propiedad, valor] = [d[1], d[2].replace(/"[^"]*"/g, '""')];
+        if (selector === ":root" && propiedad.startsWith("--")) continue;
+        if (COLOR_FIJO.test(valor)) fijos.push(`${selector} { ${propiedad}: ${valor.trim()} }`);
+      }
+    }
+    expect(fijos).toEqual([]);
+  });
+
+  it("la barra del navegador (themeColor) usa los --fondo de los dos temas", () => {
+    const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
+    expect(layout).toContain(`color: "${variables.claro.get("fondo")}"`);
+    expect(layout).toContain(`color: "${variables.oscuro.get("fondo")}"`);
+  });
   it("no hay opacidad sobre texto salvo en botones desactivados", () => {
     const reglas = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /(^|;|\s)opacity:/.test(m[2]));
     const selectores = reglas.map((m) => m[1].trim());
     expect(selectores).toEqual(["button:disabled", ".grafica .banda", ".grafica .actividad"]);
   });
 });
+
+describe("leerTema", () => {
+  it("acepta claro y oscuro", () => {
+    expect(leerTema("claro")).toBe("claro");
+    expect(leerTema("oscuro")).toBe("oscuro");
+  });
+
+  it("cualquier otra cosa es auto", () => {
+    for (const v of ["auto", undefined, null, "", "OSCURO", "dark", " claro", 1]) expect(leerTema(v)).toBe("auto");
+  });
+});
+
+/** Nombres de color de CSS (CSS Color 4) y los de sistema más comunes. */
+const NOMBRES_DE_COLOR = (
+  "aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown " +
+  "burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan " +
+  "darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred " +
+  "darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink " +
+  "deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold " +
+  "goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush " +
+  "lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey " +
+  "lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime " +
+  "limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen " +
+  "mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin " +
+  "navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise " +
+  "palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue " +
+  "saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow " +
+  "springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen " +
+  "canvas canvastext buttonface buttontext field fieldtext highlight highlighttext linktext graytext"
+).split(" ");
