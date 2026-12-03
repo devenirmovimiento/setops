@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstring>
 
+#include "ota.h"
+
 namespace setops {
 
 namespace {
@@ -38,7 +40,7 @@ Respuesta info(const Entorno& entorno) {
   documento["version"] = entorno.identidad.version;
   documento["api"] = VERSION_API;
   documento["hardware"] = entorno.identidad.hardware;
-  documento["auth"] = "ninguna";
+  documento["auth"] = texto_auth(entorno.token);
   JsonArray capacidades = documento["capacidades"].to<JsonArray>();
   for (const char* nombre : CAPACIDADES) capacidades.add(nombre);
   ota_a_json(entorno.ota, documento["ota"].to<JsonObject>());
@@ -193,6 +195,18 @@ std::string capacidades_txt() {
   return texto;
 }
 
+bool es_escritura(const std::string& metodo, const std::string& ruta) {
+  if (metodo == "PUT") return ruta == "/api/consignas" || ruta == "/api/ajustes";
+  if (metodo == "POST") return ruta == "/api/calibracion/co2";
+  return false;
+}
+
+std::string token_escrituras(bool proteccion_activada, const std::string& clave_ota) {
+  return proteccion_activada ? clave_ota : std::string();
+}
+
+const char* texto_auth(const std::string& token) { return token.empty() ? "ninguna" : "token"; }
+
 bool es_ruta_api(const std::string& ruta) {
   return ruta == "/api" || ruta.compare(0, 5, "/api/") == 0;
 }
@@ -200,6 +214,21 @@ bool es_ruta_api(const std::string& ruta) {
 Respuesta atender(const Peticion& peticion, Entorno& entorno) {
   const std::string& ruta = peticion.ruta;
   const std::string& metodo = peticion.metodo;
+
+  // Antes de mirar el cuerpo: sin el token no se dice ni siquiera si el cambio valdría.
+  if (!entorno.token.empty() && es_escritura(metodo, ruta)) {
+    std::string token;
+    bool hay_token =
+        peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, token);
+    // Se compara aunque no haya token, para que los dos rechazos tarden lo mismo.
+    bool coincide = iguales_tiempo_constante(entorno.token, token);
+    if (!hay_token || !coincide) {
+      Respuesta respuesta = respuesta_error(
+          401, "no_autorizado", "Falta el token de la estación o no es correcto; no se ha cambiado nada");
+      respuesta.autenticar = "Bearer";
+      return respuesta;
+    }
+  }
 
   if (ruta == "/api/info") {
     if (metodo != "GET") return metodo_no_permitido("GET", "Esta ruta solo admite GET");

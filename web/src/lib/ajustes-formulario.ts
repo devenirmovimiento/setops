@@ -198,6 +198,7 @@ export function mensajeErrorCalibracion(codigo: string, mensajeEstacion: string)
     case "ocupado":
       return "La estación está ocupada (arrancando o atendiendo otra petición). No se ha calibrado nada; reinténtalo en unos segundos.";
     case "api_incompatible":
+    case "no_autorizado":
       return `No se ha calibrado nada: ${mensajeEstacion}.`;
     default:
       return `No se ha podido calibrar: ${mensajeEstacion}.`;

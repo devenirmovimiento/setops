@@ -182,7 +182,12 @@ void setup() {
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());
 
-  actualizador::iniciar(clave_ota());
+  std::string clave = clave_ota();
+  // El token de las escrituras es esa misma contraseña, si el portal lo tiene activado.
+  entorno.token = setops::token_escrituras(almacen::leer_api_protegida(), clave);
+  Serial.println(entorno.token.empty() ? "[api] Escrituras sin token"
+                                       : "[api] Las escrituras piden el token");
+  actualizador::iniciar(clave);
   entorno.ota = actualizador::info();
 
   bus_sensores::iniciar(uptime_s());
@@ -190,7 +195,7 @@ void setup() {
   // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más.
   controlar(millis());
   salidas::aplicar(lazo.salidas(), millis());
-  red::iniciar(entorno.identidad.nombre, entorno.identidad.mac);
+  red::iniciar(entorno.identidad.nombre, entorno.identidad.mac, setops::texto_auth(entorno.token));
   servidor::iniciar(&entorno);
   iniciar_perro_guardian();
 }

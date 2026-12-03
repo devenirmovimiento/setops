@@ -48,6 +48,8 @@ struct Peticion {
   std::string tipo_contenido;
   size_t longitud_cuerpo = 0;  // la declarada en Content-Length
   std::string cuerpo;
+  bool tiene_autorizacion = false;
+  std::string autorizacion;  // cabecera Authorization, tal como llega
 };
 
 struct Respuesta {
@@ -83,7 +85,23 @@ struct Entorno {
   std::function<Instantanea()> instantanea;
   // Estado de la actualización por WiFi, para /api/info.
   InfoOta ota;
+  // Token de las escrituras (PUT /api/consignas, PUT /api/ajustes y POST
+  // /api/calibracion/co2). Vacío = sin protección, como de fábrica. Es la contraseña de
+  // actualización cuando la persona marca en el portal que también proteja la API
+  // (token_escrituras). No sale en ninguna respuesta.
+  std::string token;
 };
+
+// true si esa petición cambia algo en la estación y por tanto pide el token cuando lo hay.
+// `POST /api/ota` no pasa por aquí: siempre pide su contraseña (ota.h).
+bool es_escritura(const std::string& metodo, const std::string& ruta);
+
+// El token que protege las escrituras: la contraseña de actualización si la protección
+// está activada y hay contraseña; vacío (sin protección) en cualquier otro caso.
+std::string token_escrituras(bool proteccion_activada, const std::string& clave_ota);
+
+// Valor de `auth` en /api/info y en el TXT de mDNS: "token" o "ninguna".
+const char* texto_auth(const std::string& token);
 
 // true si la ruta pertenece a la API (/api o /api/...).
 bool es_ruta_api(const std::string& ruta);

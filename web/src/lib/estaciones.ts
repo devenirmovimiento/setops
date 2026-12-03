@@ -23,12 +23,25 @@ export interface Estacion {
    * anterior a esta columna); vacía si el firmware no las anuncia.
    */
   capacidades: string[] | null;
+  /**
+   * `auth` de su `/api/info`: `"token"` si pide token en las escrituras, `"ninguna"` si
+   * no. `null` si aún no se ha leído (alta anterior a esta columna).
+   */
+  auth: string | null;
+  /**
+   * Hay un token guardado para esta estación. El token no va en este objeto, que llega a
+   * las páginas: quien lo necesita lo lee con `tokenDe`.
+   */
+  tiene_token: boolean;
   creada_en: string;
   actualizada_en: string;
   vista_en: string | null;
 }
 
-type FilaEstacion = Omit<Estacion, "capacidades"> & { capacidades: string | null };
+type FilaEstacion = Omit<Estacion, "capacidades" | "tiene_token"> & {
+  capacidades: string | null;
+  token: string | null;
+};
 
 function leerCapacidades(json: string | null): string[] | null {
   if (json === null) return null;
@@ -42,8 +55,8 @@ function leerCapacidades(json: string | null): string[] | null {
 
 function deFila(fila: unknown): Estacion | null {
   if (!fila) return null;
-  const f = fila as FilaEstacion;
-  return { ...f, capacidades: leerCapacidades(f.capacidades) };
+  const { token, ...f } = fila as FilaEstacion;
+  return { ...f, capacidades: leerCapacidades(f.capacidades), tiene_token: Boolean(token) };
 }
 
 export function listarEstaciones(db: DatabaseSync = dbCompartida()): Estacion[] {
@@ -72,9 +85,39 @@ export function avisoIncompatible(estacion: Pick<Estacion, "version_api">): stri
   return esIncompatible(estacion) ? motivoIncompatible(estacion.version_api!) : null;
 }
 
-/** Cliente para hablar con la estación, que no le envía escrituras si es incompatible. */
-export function clienteDe(estacion: Pick<Estacion, "direccion" | "version_api">, opciones: OpcionesCliente = {}) {
-  return new ClienteEstacion(estacion.direccion, { ...opciones, versionApi: estacion.version_api });
+/** `true` si la estación anuncia que pide token en las escrituras (`auth: "token"`). */
+export function pideToken(estacion: Pick<Estacion, "auth">): boolean {
+  return estacion.auth === "token";
+}
+
+/** Token guardado de la estación, o `null`. Solo para mandárselo: no se muestra ni se anota. */
+export function tokenDe(id: number, db: DatabaseSync = dbCompartida()): string | null {
+  const fila = db.prepare("SELECT token FROM estaciones WHERE id = ?").get(id) as { token: string | null } | undefined;
+  return fila?.token || null;
+}
+
+/** Guarda el token de la estación, o lo quita con `null`. `false` si la estación ya no está. */
+export function guardarToken(id: number, token: string | null, db: DatabaseSync = dbCompartida()): boolean {
+  const r = db
+    .prepare("UPDATE estaciones SET token = ?, actualizada_en = ? WHERE id = ?")
+    .run(token, new Date().toISOString(), id);
+  return Number(r.changes) > 0;
+}
+
+/**
+ * Cliente para hablar con la estación, que no le envía escrituras si es incompatible y
+ * que lleva su token guardado (si lo hay) en las que sí envía.
+ */
+export function clienteDe(
+  estacion: Pick<Estacion, "id" | "direccion" | "version_api">,
+  opciones: OpcionesCliente = {},
+  db: DatabaseSync = dbCompartida(),
+) {
+  return new ClienteEstacion(estacion.direccion, {
+    token: tokenDe(estacion.id, db),
+    ...opciones,
+    versionApi: estacion.version_api,
+  });
 }
 
 export function eliminarEstacion(id: number, db: DatabaseSync = dbCompartida()): boolean {
@@ -99,15 +142,27 @@ export function guardarEstacion(
   if (!existente) {
     db.prepare(
       `INSERT INTO estaciones
-         (mac, nombre, direccion, origen, version_firmware, version_api, hardware, capacidades, vista_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(info.mac, info.nombre, direccion, origen, info.version, info.api, info.hardware || null, capacidades, ahora);
+         (mac, nombre, direccion, origen, version_firmware, version_api, hardware, capacidades, auth, vista_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      info.mac,
+      info.nombre,
+      direccion,
+      origen,
+      info.version,
+      info.api,
+      info.hardware || null,
+      capacidades,
+      info.auth,
+      ahora,
+    );
   } else {
     const conservarNombreLocal =
       origen === "mdns" && existente.origen === "manual" && /\.local(:\d+)?$/.test(existente.direccion);
     db.prepare(
       `UPDATE estaciones
           SET nombre = ?, direccion = ?, version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?,
+              auth = ?,
               origen = CASE WHEN ? = 'manual' THEN 'manual' ELSE origen END,
               actualizada_en = ?, vista_en = ?
         WHERE mac = ?`,
@@ -118,6 +173,7 @@ export function guardarEstacion(
       info.api,
       info.hardware || null,
       capacidades,
+      info.auth,
       origen,
       ahora,
       ahora,
@@ -142,7 +198,7 @@ export function guardarEstacion(
 }
 
 /**
- * Refresca nombre, versiones, hardware y capacidades de una estación ya dada de alta con
+ * Refresca nombre, versiones, hardware, capacidades y `auth` de una estación ya dada de alta con
  * lo que dice ahora su `/api/info` (la persona puede haberla renombrado o actualizado el
  * firmware). No toca la dirección ni el origen. Quien llama ya ha comprobado la MAC.
  * Devuelve la fila actualizada, o `null` si la estación ya no está.
@@ -154,7 +210,8 @@ export function actualizarIdentidad(
 ): Estacion | null {
   db.prepare(
     `UPDATE estaciones
-        SET nombre = ?, version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?, actualizada_en = ?
+        SET nombre = ?, version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?, auth = ?,
+            actualizada_en = ?
       WHERE id = ?`,
   ).run(
     info.nombre,
@@ -162,6 +219,7 @@ export function actualizarIdentidad(
     info.api,
     info.hardware || null,
     JSON.stringify(info.capacidades),
+    info.auth,
     new Date().toISOString(),
     id,
   );

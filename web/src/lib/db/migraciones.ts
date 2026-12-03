@@ -202,6 +202,17 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX anotaciones_cultivo_ts ON anotaciones (cultivo_id, ts DESC, id DESC);
     `,
   },
+  {
+    id: 9,
+    nombre: "token de las escrituras de cada estación",
+    sql: `
+      -- auth de /api/info ('ninguna' o 'token'). NULL = aún no leído.
+      ALTER TABLE estaciones ADD COLUMN auth TEXT;
+      -- Token que la web manda en las escrituras (Authorization: Bearer) si la estación lo
+      -- pide. En claro: la web tiene que poder enviarlo. NULL = no hay ninguno guardado.
+      ALTER TABLE estaciones ADD COLUMN token TEXT;
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

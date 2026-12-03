@@ -60,6 +60,8 @@ class ManejadorApi : public RequestHandler {
     peticion.longitud_cuerpo = declarada > 0 ? static_cast<size_t>(declarada) : 0;
     peticion.cuerpo.swap(cuerpo_);
     cuerpo_.clear();
+    peticion.tiene_autorizacion = servidor_web.hasHeader("Authorization");
+    peticion.autorizacion = servidor_web.header("Authorization").c_str();
 
     if (entorno_api == nullptr) {
       enviar(setops::respuesta_error(503, "ocupado",
@@ -255,6 +257,12 @@ void pagina_portal(const String& error) {
     pagina += "<label><input type=\"checkbox\" name=\"ota_quitar\" value=\"1\"> Quitar la "
               "contraseña y desactivar la actualización por WiFi</label>";
   }
+  pagina += "<label><input type=\"checkbox\" name=\"api_protegida\" value=\"1\"";
+  if (almacen::leer_api_protegida()) pagina += " checked";
+  pagina += "> Pedir esta contraseña también para cambiar consignas, ajustes y calibrar "
+            "el CO₂</label>"
+            "<small>La web la pedirá como «token de la estación». Las lecturas siguen "
+            "abiertas. Sin HTTPS viaja en claro por la red local.</small>";
   pagina += ""
             "<button type=\"submit\">Guardar y reiniciar</button></form></body></html>";
   web.send(error.length() > 0 ? 400 : 200, "text/html; charset=utf-8", pagina);
@@ -268,6 +276,7 @@ void guardar_portal() {
   bool calentador = web.hasArg("calentador");
   std::string clave_ota = web.arg("ota").c_str();
   bool quitar_ota = web.hasArg("ota_quitar");
+  bool api_protegida = web.hasArg("api_protegida");
   String ssid_actual = red::ssid_configurado();
 
   if (!setops::nombre_valido(nombre)) {
@@ -286,6 +295,17 @@ void guardar_portal() {
                          "sin espacios ni tildes.");
   }
 
+  // El token de la API es la contraseña de actualización: sin una no hay qué pedir, y
+  // decir que sí dejaría la API abierta creyendo que está protegida.
+  bool clave_guardada = !almacen::leer_clave_ota().empty();
+  // Contraseña de secrets.h: el portal no la quita.
+  bool clave_fija = entorno_api != nullptr && entorno_api->ota.habilitado && !clave_guardada;
+  bool habra_clave_ota = clave_fija || (!quitar_ota && (!clave_ota.empty() || clave_guardada));
+  if (api_protegida && !habra_clave_ota) {
+    return pagina_portal("Para proteger los cambios hace falta una contraseña de "
+                         "actualización: escríbela o desmarca esa casilla.");
+  }
+
   // Misma red y sin contraseña nueva: se conserva la guardada.
   bool cambia_wifi = !(ssid == ssid_actual && clave.length() == 0);
   bool guardado = almacen::guardar_nombre(nombre) && almacen::guardar_calentador(calentador);
@@ -295,6 +315,7 @@ void guardar_portal() {
   } else if (guardado && !clave_ota.empty()) {
     guardado = almacen::guardar_clave_ota(clave_ota);
   }
+  if (guardado) guardado = almacen::guardar_api_protegida(api_protegida);
   if (!guardado) {
     return pagina_portal("No se pudo guardar la configuración. Inténtalo otra vez.");
   }

@@ -45,7 +45,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Cultivos (lotes) y diario por estación
 - [ ] Cambio de fase programado (aplicar un perfil en una fecha)
 - [x] Actualizar el firmware de una estación desde el panel
-- [ ] Token opcional para las escrituras de la API
+- [x] Token opcional para las escrituras de la API
 - [ ] Agregados horarios y retención configurable del histórico
 - [ ] Nebulización por ráfagas con reposo
 

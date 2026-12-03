@@ -9,7 +9,8 @@ namespace red {
 
 // Arranca la WiFi con lo guardado en NVS o, si no hay, con secrets.h. No bloquea:
 // la estación sigue midiendo aunque no haya red.
-void iniciar(const std::string& nombre, const std::string& mac);
+// `auth` es lo que anuncia el TXT de mDNS: "ninguna" o "token" (setops::texto_auth).
+void iniciar(const std::string& nombre, const std::string& mac, const std::string& auth);
 
 // Se llama en cada vuelta de loop().
 void atender(uint32_t ahora_ms);

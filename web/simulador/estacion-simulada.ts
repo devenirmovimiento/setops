@@ -55,6 +55,12 @@ export interface OpcionesSimulador {
    * responde `403`, como el firmware sin contraseña.
    */
   claveOta?: string | null;
+  /**
+   * Las escrituras (`PUT /api/consignas`, `PUT /api/ajustes`, `POST /api/calibracion/co2`)
+   * piden `claveOta` como token, igual que el firmware con esa casilla marcada en su
+   * portal. Sin `claveOta` no tiene efecto. Por defecto, apagado.
+   */
+  tokenEnEscrituras?: boolean;
   /** Milisegundos entre aceptar un firmware y «reiniciarse». Por defecto 2000, como el firmware. */
   reinicioOtaMs?: number;
   /** Milisegundos que no responde mientras «arranca» el firmware nuevo. Por defecto 3000. */
@@ -185,6 +191,8 @@ export class EstacionSimulada {
   motivoReinicio: MotivoReinicio = "encendido";
   /** Contraseña de `POST /api/ota`; `null` = actualización por WiFi desactivada. */
   claveOta: string | null;
+  /** Las escrituras piden `claveOta` como token (se puede cambiar en marcha, como en el portal). */
+  tokenEnEscrituras: boolean;
   /** Si es `false` imita un firmware anterior al 0.3.0: sin capacidad `ota` ni la ruta. */
   conOta = true;
   /** Partición de aplicación en marcha; cambia con cada actualización. */
@@ -232,6 +240,7 @@ export class EstacionSimulada {
     this.archivoConsignas = opciones.archivoConsignas ?? null;
     this.archivoAjustes = opciones.archivoAjustes ?? null;
     this.claveOta = opciones.claveOta ?? null;
+    this.tokenEnEscrituras = opciones.tokenEnEscrituras ?? false;
     this.reinicioOtaMs = opciones.reinicioOtaMs ?? 2000;
     this.arranqueOtaMs = opciones.arranqueOtaMs ?? 3000;
     this.consignas = this.leerConsignasGuardadas();
@@ -315,6 +324,11 @@ export class EstacionSimulada {
     return { referencia_ppm, correccion_ppm };
   }
 
+  /** Token que piden las escrituras, o `null` si están abiertas. */
+  token(): string | null {
+    return this.tokenEnEscrituras ? this.claveOta : null;
+  }
+
   info(): InfoEstacion {
     return {
       nombre: this.nombre,
@@ -322,7 +336,7 @@ export class EstacionSimulada {
       version: this.version,
       api: this.api,
       hardware: "simulador",
-      auth: "ninguna",
+      auth: this.token() === null ? "ninguna" : "token",
       capacidades: [
         CAPACIDADES.consignas,
         ...(this.conOta ? [CAPACIDADES.ota] : []),
@@ -729,7 +743,22 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       return enviar(res, 200, estacion.consignas);
     }
 
-    // PUT /api/consignas, PUT /api/ajustes y POST /api/calibracion/co2
+    // PUT /api/consignas, PUT /api/ajustes y POST /api/calibracion/co2. Con token, antes
+    // de mirar el cuerpo, como el firmware.
+    const token = estacion.token();
+    if (token !== null) {
+      const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
+      if (!m || !mismaClave(m[1], token)) {
+        return error(
+          res,
+          401,
+          "no_autorizado",
+          "Falta el token de la estación o no es correcto; no se ha cambiado nada",
+          [],
+          { "WWW-Authenticate": "Bearer" },
+        );
+      }
+    }
     if (!(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
       return error(res, 415, "tipo_no_soportado", "El cuerpo debe ser application/json");
     }

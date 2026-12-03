@@ -2,7 +2,8 @@
 
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
 // ajustes de instalación (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
-// gestionar los perfiles de cultivo propios y actualizar su firmware (POST /api/ota).
+// gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
+// guardar el token que la estación pide en las escrituras.
 // La llamada a la estación sale del servidor.
 
 import { revalidatePath } from "next/cache";
@@ -29,7 +30,15 @@ import {
   mensajeDeDetalle,
   type ValoresFormulario,
 } from "@/lib/consignas-formulario";
-import { avisoIncompatible, buscarEstacion, clienteDe, tieneCapacidad } from "@/lib/estaciones";
+import { CLAVE_OTA_VALIDA } from "@/lib/api-estacion/ota";
+import {
+  avisoIncompatible,
+  buscarEstacion,
+  clienteDe,
+  guardarToken,
+  pideToken,
+  tieneCapacidad,
+} from "@/lib/estaciones";
 import { anotarCalibracionCo2, anotarCambioAjustes, anotarCambioConsignas } from "@/lib/eventos";
 import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware } from "@/lib/ota";
 import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
@@ -407,4 +416,71 @@ export async function actualizarFirmwareEstacion(
     console.error(`[setops] Fallo al actualizar el firmware de ${estacion.nombre}: ${(e as Error).message}`);
     return { ok: false, mensaje: "No se ha podido actualizar el firmware por un error de la web.", marca: Date.now() };
   }
+}
+
+export interface EstadoAccionToken {
+  ok: boolean;
+  mensaje: string;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Guarda (o quita, con `quitar`) el token que la estación pide en las escrituras. Antes
+ * de guardarlo se comprueba con un `PUT /api/consignas` vacío, que no cambia nada: si la
+ * estación lo rechaza, no se guarda. El token no se anota ni se devuelve.
+ */
+export async function guardarTokenEstacion(
+  _previo: EstadoAccionToken | null,
+  datos: FormData,
+): Promise<EstadoAccionToken> {
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionToken => ({ ok, mensaje, marca: Date.now() });
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+
+  if (datos.get("quitar") !== null) {
+    guardarToken(estacion.id, null);
+    revalidarPaneles();
+    return respuesta(true, `La web ya no guarda ningún token de «${estacion.nombre}».`);
+  }
+
+  const crudo = datos.get("token");
+  const token = typeof crudo === "string" ? crudo.trim() : "";
+  if (!token) return respuesta(false, "Escribe el token de la estación.");
+  if (!CLAVE_OTA_VALIDA.test(token)) {
+    return respuesta(false, "El token tiene de 8 a 64 caracteres, sin espacios ni tildes. No se ha guardado.");
+  }
+
+  try {
+    // Un cambio vacío: con el token bueno la estación responde con sus consignas de siempre.
+    await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS, token }).cambiarConsignas({});
+  } catch (e) {
+    if (e instanceof ErrorEstacion && e.codigo === "no_autorizado") {
+      return respuesta(
+        false,
+        "La estación no acepta ese token: no se ha guardado. Es la contraseña de actualización que se puso en su portal de configuración.",
+      );
+    }
+    if (!(e instanceof ErrorEstacion)) {
+      // Sin el FormData en el registro: lleva el token.
+      console.error(`[setops] Fallo al comprobar el token de ${estacion.nombre}: ${(e as Error).message}`);
+      return respuesta(false, "No se ha podido guardar el token por un error de la web.");
+    }
+    // No responde, o no se le pueden enviar cambios: se guarda sin comprobar.
+    guardarToken(estacion.id, token);
+    revalidarPaneles();
+    return respuesta(
+      true,
+      `Token guardado, pero no se ha podido comprobar con «${estacion.nombre}» (${e.message}). Si no es el correcto, lo dirá el primer cambio.`,
+    );
+  }
+  guardarToken(estacion.id, token);
+  revalidarPaneles();
+  return respuesta(
+    true,
+    pideToken(estacion)
+      ? `Token guardado: «${estacion.nombre}» lo acepta.`
+      : `Token guardado. «${estacion.nombre}» no lo pide ahora mismo; se usará cuando lo pida.`,
+  );
 }

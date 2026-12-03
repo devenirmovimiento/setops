@@ -21,6 +21,7 @@ const char* const CLAVE_AJUSTES = "ajustes";
 // migrarla a CLAVE_AJUSTES.
 const char* const CLAVE_CALENTADOR_ANTIGUA = "calentador";
 const char* const CLAVE_OTA = "ota_clave";
+const char* const CLAVE_API_PROTEGIDA = "api_token";
 
 }  // namespace
 
@@ -123,6 +124,15 @@ bool guardar_clave_ota(const std::string& clave) {
 
 bool borrar_clave_ota() {
   return !preferencias.isKey(CLAVE_OTA) || preferencias.remove(CLAVE_OTA);
+}
+
+bool leer_api_protegida() { return preferencias.getBool(CLAVE_API_PROTEGIDA, false); }
+
+bool guardar_api_protegida(bool protegida) {
+  if (!protegida) {
+    return !preferencias.isKey(CLAVE_API_PROTEGIDA) || preferencias.remove(CLAVE_API_PROTEGIDA);
+  }
+  return preferencias.putBool(CLAVE_API_PROTEGIDA, true) == 1;
 }
 
 }  // namespace almacen

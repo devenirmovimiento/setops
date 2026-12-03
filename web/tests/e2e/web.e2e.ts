@@ -9,8 +9,15 @@ let e: EntornoE2E;
 beforeAll(async () => {
   e = await arrancarEntorno([
     { nombre: "caja1" },
-    // La segunda caja, sin calentador y con el SHT45 caído desde el arranque.
-    { nombre: "caja2", conCalentador: false, fallos: ["sht45"] },
+    // La segunda caja, sin calentador, con el SHT45 caído desde el arranque y con las
+    // escrituras protegidas por token.
+    {
+      nombre: "caja2",
+      conCalentador: false,
+      fallos: ["sht45"],
+      claveOta: "clave-de-la-caja2",
+      tokenEnEscrituras: true,
+    },
   ]);
 });
 
@@ -79,6 +86,22 @@ describe("web contra el simulador", () => {
     expect(/<input[^>]*id="ajuste-altitud"[^>]*>/.exec(seccion)?.[0]).toContain('value="0"');
     expect(seccion).toContain("Calibrar el sensor de CO₂");
     expect(seccion).not.toContain("data-sin-capacidad");
+  });
+
+  it("el panel pide el token solo en la estación que lo exige, y no lo enseña", async () => {
+    const conToken = await html(`/estaciones/${e.estaciones.caja2.id}`);
+    const seccion = /<section id="token">([\s\S]*?)<\/section>/.exec(conToken)?.[1] ?? "";
+    expect(seccion).toContain("Token de la estación");
+    expect(seccion).toContain('data-tiene-token="no"');
+    expect(seccion).toContain("la web no tiene ninguno guardado");
+    expect(/<input[^>]*id="token-estacion"[^>]*>/.exec(seccion)?.[0]).toContain('type="password"');
+    expect(conToken).not.toContain("clave-de-la-caja2");
+    // Verla no necesita token: el panel sigue mostrando sus consignas y sus ajustes.
+    expect(conToken).toContain('<section id="consignas">');
+    expect(conToken).toContain('id="ajuste-altitud"');
+
+    const sinToken = await html(`/estaciones/${e.estaciones.caja1.id}`);
+    expect(sinToken).not.toContain('<section id="token">');
   });
 
   it("con el SHT45 en fallo, el panel y la portada avisan", async () => {

@@ -704,6 +704,173 @@ void test_ruta_que_no_existe() {
   TEST_ASSERT_EQUAL_STRING("", pedir("GET", "/api/nada").allow.c_str());
 }
 
+// ---- Token de las escrituras -------------------------------------------------------
+
+const char* const TOKEN = "clave-secreta-123";
+
+Respuesta escribir(const char* metodo, const char* ruta, const std::string& cuerpo,
+                   const char* autorizacion) {
+  Peticion p;
+  p.metodo = metodo;
+  p.ruta = ruta;
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+struct Escritura {
+  const char* metodo;
+  const char* ruta;
+  const char* cuerpo;
+};
+
+const Escritura ESCRITURAS[] = {
+    {"PUT", "/api/consignas", "{\"humedad\":{\"objetivo_pct\":85}}"},
+    {"PUT", "/api/ajustes", "{\"altitud_m\":650}"},
+    {"POST", "/api/calibracion/co2", "{\"referencia_ppm\":420}"},
+};
+
+void espera_no_autorizado(const Respuesta& r) {
+  espera_error(r, 401, "no_autorizado");
+  TEST_ASSERT_EQUAL_STRING("Bearer", r.autenticar.c_str());
+  TEST_ASSERT_NULL(std::strstr(r.cuerpo.c_str(), TOKEN));
+}
+
+void test_token_de_las_escrituras_sale_de_la_clave_de_actualizacion() {
+  TEST_ASSERT_EQUAL_STRING("", token_escrituras(false, "").c_str());
+  TEST_ASSERT_EQUAL_STRING("", token_escrituras(false, TOKEN).c_str());
+  // Protección marcada pero sin contraseña: no hay qué pedir.
+  TEST_ASSERT_EQUAL_STRING("", token_escrituras(true, "").c_str());
+  TEST_ASSERT_EQUAL_STRING(TOKEN, token_escrituras(true, TOKEN).c_str());
+  TEST_ASSERT_EQUAL_STRING("ninguna", texto_auth(""));
+  TEST_ASSERT_EQUAL_STRING("token", texto_auth(TOKEN));
+
+  TEST_ASSERT_TRUE(es_escritura("PUT", "/api/consignas"));
+  TEST_ASSERT_TRUE(es_escritura("PUT", "/api/ajustes"));
+  TEST_ASSERT_TRUE(es_escritura("POST", "/api/calibracion/co2"));
+  TEST_ASSERT_FALSE(es_escritura("GET", "/api/consignas"));
+  TEST_ASSERT_FALSE(es_escritura("GET", "/api/ajustes"));
+  TEST_ASSERT_FALSE(es_escritura("GET", "/api/estado"));
+  TEST_ASSERT_FALSE(es_escritura("GET", "/api/info"));
+}
+
+void test_con_token_las_escrituras_sin_cabecera_o_con_otro_dan_401() {
+  entorno.token = TOKEN;
+  const char* const malas[] = {
+      nullptr,                          // sin cabecera
+      "",                               // vacía
+      "Bearer",                         // sin token
+      "Bearer otra-clave-distinta",     // otro
+      "Bearer clave-secreta-12",        // prefijo del bueno
+      "Bearer clave-secreta-1234",      // el bueno y algo más
+      "Bearer CLAVE-SECRETA-123",       // distingue mayúsculas
+      "Basic Y2xhdmUtc2VjcmV0YS0xMjM=", // otro esquema
+      "clave-secreta-123",              // sin esquema
+  };
+  for (const Escritura& e : ESCRITURAS) {
+    for (const char* mala : malas) {
+      espera_no_autorizado(escribir(e.metodo, e.ruta, e.cuerpo, mala));
+    }
+  }
+  // Nada se ha tocado: ni guardado, ni cambiado en memoria, ni calibrado.
+  TEST_ASSERT_EQUAL(0, guardados);
+  TEST_ASSERT_EQUAL(0, ajustes_guardados);
+  TEST_ASSERT_EQUAL(0, calibraciones);
+  TEST_ASSERT_EQUAL_STRING(FABRICA, serializar_consignas(consignas).c_str());
+  TEST_ASSERT_EQUAL(ajustes_de_fabrica().altitud_m, ajustes.altitud_m);
+}
+
+void test_con_token_el_401_va_antes_de_mirar_el_cuerpo() {
+  entorno.token = TOKEN;
+  // Un cuerpo que sin token daría 400, 413, 415 o 422 no dice nada a quien no lo tiene.
+  espera_no_autorizado(escribir("PUT", "/api/consignas", "{no es json", nullptr));
+  espera_no_autorizado(escribir("PUT", "/api/consignas", "{\"humedad\":{\"objetivo_pct\":10}}", nullptr));
+  espera_no_autorizado(escribir("PUT", "/api/ajustes", std::string(CUERPO_MAXIMO + 1, ' '), nullptr));
+  Peticion sin_tipo;
+  sin_tipo.metodo = "POST";
+  sin_tipo.ruta = "/api/calibracion/co2";
+  espera_no_autorizado(atender(sin_tipo, entorno));
+  // Y con el token bueno, el error de siempre.
+  espera_error(escribir("PUT", "/api/consignas", "{no es json", "Bearer clave-secreta-123"), 400,
+               "json_invalido");
+}
+
+void test_con_token_correcto_las_escrituras_funcionan() {
+  entorno.token = TOKEN;
+  Respuesta r = escribir("PUT", "/api/consignas", ESCRITURAS[0].cuerpo, "Bearer clave-secreta-123");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("", r.autenticar.c_str());
+  TEST_ASSERT_EQUAL(1, guardados);
+  TEST_ASSERT_EQUAL_DOUBLE(85, consignas.humedad_objetivo_pct);
+
+  // El esquema no distingue mayúsculas y se toleran espacios de más (como en /api/ota).
+  r = escribir("PUT", "/api/ajustes", ESCRITURAS[1].cuerpo, "bearer   clave-secreta-123 ");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, ajustes_guardados);
+  TEST_ASSERT_EQUAL(650, ajustes.altitud_m);
+
+  r = escribir("POST", "/api/calibracion/co2", ESCRITURAS[2].cuerpo, "Bearer clave-secreta-123");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, calibraciones);
+  TEST_ASSERT_EQUAL(420, ultima_referencia_ppm);
+}
+
+void test_con_token_los_get_siguen_abiertos_y_no_lo_ensenan() {
+  entorno.token = TOKEN;
+  entorno.ota.habilitado = true;
+  entorno.ota.particion = "app0";
+  const char* const rutas[] = {"/api/info", "/api/estado", "/api/consignas", "/api/ajustes"};
+  for (const char* ruta : rutas) {
+    Respuesta r = pedir("GET", ruta);
+    TEST_ASSERT_EQUAL(200, r.codigo);
+    TEST_ASSERT_EQUAL_STRING("", r.autenticar.c_str());
+    TEST_ASSERT_NULL(std::strstr(r.cuerpo.c_str(), TOKEN));
+  }
+  // Tampoco en las respuestas de las escrituras, aceptadas o no, ni en los demás errores.
+  for (const Escritura& e : ESCRITURAS) {
+    TEST_ASSERT_NULL(std::strstr(
+        escribir(e.metodo, e.ruta, e.cuerpo, "Bearer clave-secreta-123").cuerpo.c_str(), TOKEN));
+    TEST_ASSERT_NULL(std::strstr(
+        escribir(e.metodo, e.ruta, e.cuerpo, "Bearer clave-secreta-124").cuerpo.c_str(), TOKEN));
+  }
+  TEST_ASSERT_NULL(std::strstr(pedir("GET", "/api/nada").cuerpo.c_str(), TOKEN));
+
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL_STRING("token", d["auth"].as<const char*>());
+}
+
+void test_con_token_el_metodo_equivocado_y_la_ruta_que_no_existe_no_piden_token() {
+  entorno.token = TOKEN;
+  Respuesta r = pedir("DELETE", "/api/consignas");
+  espera_error(r, 405, "metodo_no_permitido");
+  TEST_ASSERT_EQUAL_STRING("GET, PUT", r.allow.c_str());
+  espera_error(pedir("GET", "/api/calibracion/co2"), 405, "metodo_no_permitido");
+  espera_error(pedir("PUT", "/api/estado"), 405, "metodo_no_permitido");
+  espera_error(pedir("PUT", "/api/nada"), 404, "no_encontrado");
+}
+
+void test_sin_token_todo_funciona_como_antes() {
+  // De fábrica: sin token, con o sin cabecera Authorization.
+  TEST_ASSERT_EQUAL_STRING("", entorno.token.c_str());
+  for (const Escritura& e : ESCRITURAS) {
+    TEST_ASSERT_EQUAL(200, escribir(e.metodo, e.ruta, e.cuerpo, nullptr).codigo);
+    TEST_ASSERT_EQUAL(200, escribir(e.metodo, e.ruta, e.cuerpo, "Bearer lo-que-sea").codigo);
+  }
+  TEST_ASSERT_EQUAL(2, guardados);
+  TEST_ASSERT_EQUAL(2, ajustes_guardados);
+  TEST_ASSERT_EQUAL(2, calibraciones);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL_STRING("ninguna", d["auth"].as<const char*>());
+}
+
 void test_es_ruta_api() {
   TEST_ASSERT_TRUE(es_ruta_api("/api"));
   TEST_ASSERT_TRUE(es_ruta_api("/api/estado"));
@@ -752,6 +919,13 @@ int main(int, char**) {
   RUN_TEST(test_calibracion_co2_errores_de_forma);
   RUN_TEST(test_calibracion_co2_mientras_arranca);
   RUN_TEST(test_ruta_que_no_existe);
+  RUN_TEST(test_token_de_las_escrituras_sale_de_la_clave_de_actualizacion);
+  RUN_TEST(test_con_token_las_escrituras_sin_cabecera_o_con_otro_dan_401);
+  RUN_TEST(test_con_token_el_401_va_antes_de_mirar_el_cuerpo);
+  RUN_TEST(test_con_token_correcto_las_escrituras_funcionan);
+  RUN_TEST(test_con_token_los_get_siguen_abiertos_y_no_lo_ensenan);
+  RUN_TEST(test_con_token_el_metodo_equivocado_y_la_ruta_que_no_existe_no_piden_token);
+  RUN_TEST(test_sin_token_todo_funciona_como_antes);
   RUN_TEST(test_es_ruta_api);
   return UNITY_END();
 }

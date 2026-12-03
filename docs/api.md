@@ -53,7 +53,7 @@ Cada estación se anuncia con:
 | `version` | `0.3.0` | Versión del firmware |
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
-| `auth` | `ninguna` | `ninguna` en esta versión; `token` cuando la haya (ver más abajo) |
+| `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
 | `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
@@ -114,7 +114,7 @@ Host: setops-caja1.local
 | `version` | string | SemVer del firmware |
 | `api` | entero | Versión de este contrato |
 | `hardware` | string | Placa para la que se compiló |
-| `auth` | string | `ninguna` o `token`. Habla de la API de consignas, no de `POST /api/ota`, que siempre pide contraseña |
+| `auth` | string | `ninguna` o `token`. Con `token`, `PUT /api/consignas`, `PUT /api/ajustes` y `POST /api/calibracion/co2` piden `Authorization: Bearer` (ver «Autenticación»). No habla de `POST /api/ota`, que siempre pide contraseña |
 | `capacidades` | array de string | Lo que sabe hacer este firmware (ver «Capacidades» más abajo). Si falta, la web la trata como vacía |
 | `ota.habilitado` | booleano | `true` si la estación tiene contraseña de actualización y admite `POST /api/ota`. La contraseña no se expone nunca. Desde el firmware `0.3.0`; si falta `ota`, la estación no se puede actualizar por WiFi |
 | `ota.particion` | string \| null | Partición de aplicación en marcha: `app0` o `app1`. Cambia con cada actualización por WiFi |
@@ -472,6 +472,8 @@ Cambia las consignas. El cuerpo puede llevar **todas o solo algunas**: los grupo
 campos que no aparecen conservan su valor. La estación combina lo recibido con lo que
 tiene, valida el resultado completo y lo aplica **todo o nada**: si algo no vale, no
 cambia nada. Si vale, lo guarda en NVS y lo usa desde el siguiente ciclo del lazo.
+Si la estación anuncia `auth: "token"`, hay que mandar `Authorization: Bearer <token>`
+(ver «Autenticación»); sin él responde `401` sin mirar el cuerpo.
 
 ```http
 PUT /api/consignas HTTP/1.1
@@ -648,15 +650,17 @@ Content-Type: application/json; charset=utf-8
 ```
 
 Los booleanos solo admiten `true` o `false` (ni `0`/`1` ni cadenas) y `altitud_m` solo
-enteros: `620.5` es un error, no se redondea. Los errores de forma (`400`, `405` con
-`Allow: GET, PUT`, `413`, `415`, `500`, `503`) son los mismos que en `/api/consignas`.
+enteros: `620.5` es un error, no se redondea. Los errores de forma (`400`, `401` si la
+estación pide token, `405` con `Allow: GET, PUT`, `413`, `415`, `500`, `503`) son los
+mismos que en `/api/consignas`.
 
 ### `POST /api/calibracion/co2`
 
 Recalibración forzada del SCD40: se le dice qué concentración de CO₂ hay **de verdad**
 y el sensor corrige su medida para que coincida. Solo con la capacidad
 `calibracion_co2`. Cuándo y cómo hacerla, en [hardware.md](hardware.md), «Calibrar el
-CO₂».
+CO₂». Con `auth: "token"` pide `Authorization: Bearer <token>`, como las otras
+escrituras (`401` si falta o no vale).
 
 ```http
 POST /api/calibracion/co2 HTTP/1.1
@@ -728,7 +732,7 @@ conexión para descargarlo (las estaciones viven en una red que no puede iniciar
 conexiones hacia fuera). Lo normal es usar `firmware/tools/ota.sh`, que hace esta
 petición.
 
-Es la única ruta con autenticación. La contraseña (de 8 a 64 caracteres ASCII sin
+Es la única ruta que pide autenticación siempre. La contraseña (de 8 a 64 caracteres ASCII sin
 espacios) se fija en el portal de configuración o con `OTA_CLAVE` en `secrets.h` (ver
 `firmware/README.md`) y se envía como `Authorization: Bearer`. **Sin contraseña
 configurada la ruta está desactivada** y responde `403`. Sin TLS viaja en claro por la
@@ -821,7 +825,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | HTTP | `codigo` | Cuándo |
 |---|---|---|
 | 400 | `json_invalido` | El cuerpo no es JSON o no es un objeto |
-| 401 | `no_autorizado` | Falta el token o no vale (hoy solo en `POST /api/ota`) |
+| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
 | 404 | `no_encontrado` | Ruta que no existe |
 | 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
@@ -840,25 +844,65 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 Un sensor caído **no** es un error HTTP: `/api/estado` responde `200` y lo cuenta en
 `fallos`.
 
-## Autenticación (pendiente)
+## Autenticación
 
-Esta versión no tiene autenticación para leer ni para cambiar consignas: cualquiera en
-la LAN puede hacerlo. Es aceptable porque los tiempos máximos tienen tope en el firmware
-y no hay forma de saltarse las salvaguardas desde la API. La excepción es
-`POST /api/ota`, que cambia el firmware entero y por eso pide siempre su propia
-contraseña (ver su apartado); esa contraseña no sirve para nada más.
+De fábrica la API no pide nada para leer ni para cambiar consignas: cualquiera en la LAN
+puede hacerlo. Es aceptable porque los tiempos máximos tienen tope en el firmware y no
+hay forma de saltarse las salvaguardas desde la API. La excepción es `POST /api/ota`,
+que cambia el firmware entero y por eso pide siempre la contraseña de actualización (ver
+su apartado).
 
-Cómo se añadiría un token, sin romper a los clientes actuales:
+### Token opcional de las escrituras
 
-1. El token (32 caracteres aleatorios) se genera en el firmware al primer arranque, se
-   guarda en NVS y se muestra por el puerto serie. No viaja por mDNS ni por `/api/info`.
-2. La web lo pide al dar de alta la estación y lo guarda en su SQLite.
-3. Las peticiones que escriben (`PUT`) llevan `Authorization: Bearer <token>`. Sin él, o
-   con uno que no vale, la estación responde `401 no_autorizado` con cabecera
-   `WWW-Authenticate: Bearer`. Las lecturas (`GET`) pueden seguir abiertas o exigirlo
-   también; se decidirá entonces.
-4. `/api/info` y el TXT de mDNS pasan a anunciar `auth: "token"`, para que la web sepa
-   que tiene que pedirlo. La versión `api` no cambia porque los `GET` siguen igual.
+Quien quiera que tampoco se puedan cambiar las consignas sin permiso lo activa en el
+portal de configuración de la estación (botón **BOOT** 3 s), con la casilla «Pedir esta
+contraseña también para cambiar consignas, ajustes y calibrar el CO₂». Apagado de
+fábrica.
 
-Sin TLS el token viaja en claro por la LAN: protege de cambios accidentales o de otro
-equipo de la red, no de alguien que esté escuchando el tráfico.
+- **El token es la contraseña de actualización**, la misma de `POST /api/ota`: un solo
+  secreto por estación, guardado una vez en NVS y comparado con la misma función en
+  tiempo constante. No hay un segundo secreto que poner, recordar y rotar. Sin
+  contraseña de actualización la casilla no se puede marcar (no habría qué pedir), y al
+  quitar la contraseña se apaga la protección. Cambiar la contraseña en el portal cambia
+  el token.
+- Con el token activo, `PUT /api/consignas`, `PUT /api/ajustes` y
+  `POST /api/calibracion/co2` piden `Authorization: Bearer <token>`. Sin la cabecera, con
+  otro esquema o con un token que no vale, la estación responde `401 no_autorizado` con
+  `WWW-Authenticate: Bearer` **antes de mirar el cuerpo** y no cambia nada:
+
+  ```http
+  HTTP/1.1 401 Unauthorized
+  Content-Type: application/json; charset=utf-8
+  WWW-Authenticate: Bearer
+  ```
+
+  ```json
+  {
+    "error": {
+      "codigo": "no_autorizado",
+      "mensaje": "Falta el token de la estación o no es correcto; no se ha cambiado nada",
+      "detalles": []
+    }
+  }
+  ```
+
+- **Los `GET` siguen abiertos**: `/api/info`, `/api/estado`, `/api/consignas` y
+  `/api/ajustes` no piden token, con él activo o no. Un método equivocado (`405`) o una
+  ruta que no existe (`404`) tampoco.
+- `/api/info` y el TXT de mDNS anuncian `auth: "token"` (si no, `"ninguna"`), para que
+  la web sepa que tiene que pedirlo. La versión `api` no cambia: sin token activo todo
+  funciona como antes, y un cliente que no lo conoce solo deja de poder escribir en las
+  estaciones que lo activan.
+- El token **no aparece en ninguna respuesta** (ni en `/api/info`, ni en los errores, ni
+  en mDNS) ni se escribe por el puerto serie: el arranque solo dice si las escrituras lo
+  piden.
+- La web lo guarda en su SQLite (columna `token` de `estaciones`, en claro: tiene que
+  poder mandarlo), lo pide en el panel de la estación que anuncia `auth: "token"` y lo
+  manda solo en las escrituras. Como es la contraseña de actualización, quien pueda leer
+  la base de datos de la web puede también actualizar el firmware de esa estación:
+  protege el archivo como protegerías la contraseña. La subida de firmware desde el
+  panel sigue pidiéndola en cada envío.
+
+**Sin TLS el token viaja en claro por la LAN** en cada escritura (y por la red del portal
+al fijarlo): protege de cambios accidentales o de otro equipo de la red, no de alguien
+que esté escuchando el tráfico.
