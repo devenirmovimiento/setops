@@ -15,6 +15,30 @@ import { rutaLibre } from "@/lib/sesion";
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CSS = readFileSync(path.join(WEB, "src/app/globals.css"), "utf8");
 
+/**
+ * Un PNG con sus datos de imagen descomprimidos, para comparar por contenido y no por
+ * bytes: deflate no da los mismos bytes con la zlib que trae Node que con la zlib-ng de
+ * algunas distribuciones (Fedora), aunque la imagen sea idéntica. Lo que no es PNG se
+ * devuelve tal cual.
+ */
+function normalizarPng(archivo: Buffer): Buffer {
+  const firma = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (archivo.length < 8 || !archivo.subarray(0, 8).equals(firma)) return archivo;
+  const partes: Buffer[] = [firma];
+  const idat: Buffer[] = [];
+  let i = 8;
+  while (i + 8 <= archivo.length) {
+    const largo = archivo.readUInt32BE(i);
+    const tipo = archivo.subarray(i + 4, i + 8);
+    const datos = archivo.subarray(i + 8, i + 8 + largo);
+    if (tipo.toString("latin1") === "IDAT") idat.push(datos);
+    else partes.push(tipo, datos);
+    i += 12 + largo;
+  }
+  partes.push(Buffer.from("IDAT"), inflateSync(Buffer.concat(idat)));
+  return Buffer.concat(partes);
+}
+
 /** Ancho, alto y tipo de color de un PNG, de su cabecera IHDR. */
 function cabeceraPng(png: Buffer) {
   expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
@@ -83,7 +107,7 @@ describe("icono", () => {
   it("los archivos versionados coinciden con src/lib/icono.ts (si no, `npm run iconos`)", () => {
     for (const { ruta, contenido } of archivosIconos()) {
       const versionado = readFileSync(path.join(WEB, ruta));
-      expect(versionado.equals(Buffer.from(contenido)), ruta).toBe(true);
+      expect(normalizarPng(versionado).equals(normalizarPng(Buffer.from(contenido))), ruta).toBe(true);
     }
   });
 
