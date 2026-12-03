@@ -70,7 +70,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 ## Ola 7: entender el clima de la caja
 
-- [ ] Déficit de presión de vapor (VPD) y punto de rocío
+- [x] Déficit de presión de vapor (VPD) y punto de rocío
 - [ ] Estadísticas del clima por cultivo y por fase
 - [ ] Comparar cultivos lado a lado
 - [ ] Alertas por anomalías

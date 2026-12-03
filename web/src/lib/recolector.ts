@@ -14,6 +14,7 @@ import { db as dbCompartida } from "./db";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
 import { anotarEvento, type NuevoEvento } from "./eventos";
 import { liderActual, soltarLiderazgo, tomarLiderazgo } from "./lider";
+import { riesgoCondensacion } from "./psicrometria";
 import {
   actividadDe,
   agregarHoras,
@@ -76,7 +77,14 @@ export function conexionDe(vivo: EstadoVivo | undefined, ahora = Date.now()): Co
 }
 
 export interface Aviso {
-  tipo: "desconectada" | "fallo_sensor" | "sin_lectura" | "otra_estacion" | "incompatible" | "error_guardado";
+  tipo:
+    | "desconectada"
+    | "fallo_sensor"
+    | "sin_lectura"
+    | "otra_estacion"
+    | "incompatible"
+    | "error_guardado"
+    | "condensacion";
   mensaje: string;
   /**
    * Identifica el aviso de un refresco a otro cuando su mensaje cambia con el tiempo
@@ -97,7 +105,9 @@ function hace(ms: number): string {
 
 /**
  * Avisos visibles de una estación: otra estación en su dirección, API incompatible (si
- * se pasa la fila de la estación), desconexión y sensores que fallan.
+ * se pasa la fila de la estación), desconexión, sensores que fallan y riesgo de
+ * condensación (punto de rocío a menos de 1 °C de la temperatura). Es un aviso, no una
+ * alerta: no se notifica ni queda en el registro.
  */
 export function avisosDe(
   vivo: EstadoVivo | undefined,
@@ -149,6 +159,13 @@ export function avisosDe(
         avisos.push({ tipo: "sin_lectura", mensaje: `${id.toUpperCase()}: sin lectura válida` });
       }
     }
+  }
+  if (riesgoCondensacion(estado.control.temperatura_c, estado.control.humedad_pct)) {
+    avisos.push({
+      tipo: "condensacion",
+      clave: "condensacion",
+      mensaje: "Riesgo de condensación: el aire está casi saturado",
+    });
   }
   return avisos;
 }
