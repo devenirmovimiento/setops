@@ -83,6 +83,19 @@ una placa real, todavía sin sensores ni actuadores cableados: el control no est
 con hardware. Lo que falta y lo que se ha descartado está en
 [docs/roadmap.md](docs/roadmap.md).
 
+## Contribuir y seguridad
+
+Cómo montar el entorno y qué comprobar antes de un PR: [CONTRIBUTING.md](CONTRIBUTING.md).
+Qué protege el sistema, qué no y cómo avisar de un fallo: [SECURITY.md](SECURITY.md).
+
+## Licencia
+
+- **Código** (`firmware/`, `web/`, `scripts/`): [MIT](LICENSE).
+- **Documentación** (`docs/`, los README, la guía de construcción, esquemas e imágenes):
+  [CC BY-SA 4.0](docs/LICENSE).
+
+Las dependencias de terceros conservan sus propias licencias.
+
 ## Control
 
 | Actuador | Controla | Regla inicial |

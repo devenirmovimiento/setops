@@ -52,7 +52,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 ## Ola 5: publicación
 
 - [ ] Decidir la licencia y la visibilidad del repositorio
-- [ ] Licencia, guía para contribuir y política de seguridad
+- [x] Licencia, guía para contribuir y política de seguridad
 - [x] Versión única y publicación automática de firmware e imagen al etiquetar
 - [ ] Instalador del firmware desde el navegador
 
