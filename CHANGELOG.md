@@ -39,6 +39,10 @@ Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versi
   token; sin ella o si no coincide no guarda nada de esa petición. La WiFi, el nombre y
   el calentador se siguen cambiando sin ella. Las reglas del formulario pasan a
   `lib/setops_core` (`portal.*`) con tests nativos.
+- Documentación: sección «Etapa de potencia y alimentación» en `docs/hardware.md`
+  (cableado de cada salida, qué MOSFET usar, protecciones, alimentación, sensores,
+  presupuesto de corriente y lista de la compra por caja), como propuesta a confirmar
+  con el material comprado; las dos cajas llevan calentador.
 - Token opcional de las escrituras, apagado de fábrica: una casilla del portal hace que
   `PUT /api/consignas`, `PUT /api/ajustes` y `POST /api/calibracion/co2` pidan la
   contraseña de actualización como `Authorization: Bearer` (`401` sin ella). Los `GET`
