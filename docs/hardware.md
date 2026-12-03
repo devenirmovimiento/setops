@@ -10,7 +10,7 @@
 | SCD40 (CO₂ + T/HR, I²C 0x62) | 2 | CO₂ | 1 |
 | Atomizador ultrasónico de 20 mm | 4 | Humidificación | 2 |
 | Ventilador USB sin escobillas de 50 mm, 5 V | 2 | Extracción / renovación | 1 |
-| Calentador de tela USB de 5 V | 1 | Calefacción | **solo una caja** |
+| Calentador de tela USB de 5 V, de 5 almohadillas | 1 | Calefacción | 2 almohadillas (la quinta, de repuesto) |
 | Filtro HEPA | 3 | Filtrar el aire que entra | 1 (+1 repuesto) |
 | Tubo de PVC de 10/13 mm, 5 m | 1 | Entrada y salida de aire | — |
 
@@ -76,9 +76,9 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
 ## Lo que falta o hay que comprobar
 
 - [ ] **Etapa de potencia**: el ESP32 no puede alimentar ninguna carga. Hacen falta
-      MOSFET de canal N de nivel lógico (módulos con AO3400 o IRLZ44N, o un módulo de
-      4 canales tipo «MOSFET trigger switch»), unos 4 por caja: atomizadores, ventilador
-      y calentador.
+      MOSFET de canal N de nivel lógico (AO3400, D4184 o módulos tipo «MOSFET trigger
+      switch»), 4 por caja: dos atomizadores, ventilador y calentador. Cableado,
+      protecciones y qué MOSFET evitar, en «Etapa de potencia y alimentación».
 - [ ] **Placa de los atomizadores**: los discos de 20 mm necesitan su placa de
       excitación (a ~108 kHz). Comprobar si viene incluida y si arranca **encendida** al
       recibir alimentación o pide pulsar un botón. Si pide botón, el firmware lo
@@ -86,15 +86,157 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
       alimentación para apagar y, medio segundo después de darla, cierra 200 ms un
       contacto en paralelo con el botón (transistor u optoacoplador en un segundo GPIO
       por atomizador). Así el estado real siempre se conoce. Solo vale si la placa
-      arranca apagada y un pulso la deja nebulizando de forma continua.
-- [ ] **Fuente de 5 V** de al menos 4 A por caja (dos atomizadores, ventilador,
-      calentador y ESP32), con masa común con el ESP32.
-- [ ] **Calentador**: solo hay uno. Medir su consumo (los de tela USB suelen tirar de
-      1,5–2 A) y decidir qué caja lo lleva.
+      arranca apagada y un pulso la deja nebulizando de forma continua. Cada disco trae
+      su placa con un interruptor; la prueba: con el interruptor en ON, desenchufar y
+      volver a enchufar. Si nebuliza sin tocar nada, el interruptor se queda fijo en ON
+      y basta el MOSFET; si hay que pulsarlo otra vez, es un pulsador y hace falta
+      `ATOMIZADOR_POR_PULSO`.
+- [ ] **Fuente de 5 V** para las cargas de al menos 3 A por caja (mejor 4 A, para
+      tener margen): dos atomizadores, ventilador y calentador. El ESP32 va aparte, por
+      su USB y con su propio cargador, con masa común con la fuente de las cargas.
+- [ ] **Calentador**: el de tela USB trae 5 almohadillas en un solo USB (casi seguro en
+      paralelo). Se desarma y van **2 almohadillas por caja**, así que las dos cajas
+      llevan calentador. Si trae mando de niveles, se quita y las almohadillas van
+      directas al MOSFET. Falta medir el consumo de cada almohadilla (cómo, en
+      «Presupuesto de corriente»).
 - [ ] **Depósito de agua** para los atomizadores (bandeja con flotador o recipiente
       dentro de la caja).
 - [ ] **Condensación**: el SHT45 cerca del 100 % se satura. Colocarlo lejos de la niebla
       y protegido; el firmware puede usar su calentador interno para recuperarlo.
+
+## Etapa de potencia y alimentación
+
+> **Propuesta a confirmar con el material comprado.** Lo que sigue es el cableado
+> propuesto, no uno probado. Los consumos son valores típicos **a medir**, y el módulo
+> MOSFET y la placa de los atomizadores hay que confirmarlos con las piezas en la mano
+> antes de cerrar la caja.
+
+### Cada salida
+
+Las cuatro salidas (atomizador A, atomizador B, ventilador y calentador) se cablean
+igual, con el MOSFET de canal N **en el lado de masa** (el «−» de la carga):
+
+```
+GPIO ──[100–220 Ω]──┬── puerta (G)
+                    │
+                 [10 kΩ]
+                    │
+GND ────────────────┴── fuente (S)
+
++5 V ── carga (+) ── carga (−) ── drenador (D)
+```
+
+- Resistencia en serie de 100–220 Ω entre el GPIO y la puerta: limita el pico de
+  corriente al cargar la puerta.
+- 10 kΩ entre puerta y masa: mantiene la carga apagada mientras el ESP32 arranca y sus
+  pines quedan al aire.
+- La fuente del MOSFET a masa; la carga entre +5 V y el drenador.
+
+Los módulos MOSFET comerciales suelen traer ya las dos resistencias (y a veces un LED):
+compruébalo en el módulo antes de añadirlas.
+
+Las cargas son USB. Para no cortar sus cables, usa **conectores USB-A hembra con
+bornera**: el +5 V del conector a la línea de +5 V, y el − (GND del conector) al
+drenador del MOSFET. Las líneas de datos del conector quedan sin conectar.
+
+### Qué MOSFET
+
+El ESP32 da 3,3 V en la puerta, así que el MOSFET tiene que conducir del todo con esa
+tensión:
+
+- Preferible uno especificado con **2,5 V en la puerta** (la hoja de datos da su
+  resistencia de conducción a V<sub>GS</sub> = 2,5 V): **AO3400** o similar.
+- Valen también los módulos con **D4184** o los vendidos como «MOSFET trigger switch»,
+  muy usados a 3,3 V; aun así, mide la caída como se explica abajo.
+- El **IRLZ44N** se especifica con 4–5 V de puerta: con los 3,3 V del ESP32 la hoja de
+  datos no garantiza que conduzca del todo. Si se usa, mide con el calentador encendido
+  la caída entre drenador y fuente (unas decenas de mV es lo normal; varios cientos
+  quiere decir que no conduce bien) y que el MOSFET no se calienta.
+- **Evita los módulos IRF520 «para Arduino»**: piden 10 V de puerta y a 3,3 V apenas
+  conducen.
+
+### Protecciones
+
+- **Diodo en antiparalelo con el ventilador** (1N5819 o 1N4007), con el cátodo (la
+  raya) a +5 V y el ánodo al drenador: el motor es una carga inductiva y, al cortarlo,
+  el pico de tensión puede romper el MOSFET. El calentador es resistivo y no lo
+  necesita.
+- **Fusible de 4 A** (o polifusible equivalente) en la entrada de 5 V de las cargas,
+  justo después de la fuente.
+- **Condensador electrolítico de 470–1000 µF** (1000 µF recomendado, de 10 V o más)
+  junto a las borneras de 5 V de cada caja, respetando la polaridad: absorbe los picos
+  de arranque de los atomizadores y del ventilador.
+- **Masa común** entre la fuente de las cargas y el ESP32: sin ella la puerta no tiene
+  referencia y los MOSFET no conmutan.
+
+### Alimentación del ESP32
+
+La propuesta es separar las dos alimentaciones:
+
+- el **ESP32 por su USB**, con un cargador propio;
+- las **cargas con una fuente de 5 V aparte** (al menos 3 A por caja, mejor 4 A), con
+  su GND unido al GND del ESP32.
+
+Así los arranques de los atomizadores no hunden la tensión de la placa ni la
+reinician.
+
+Si se prefiere una sola fuente, el ESP32 puede alimentarse de los mismos 5 V por el pin
+`5V`/`VIN` (entonces la fuente debe ser de 4 A). En ese caso **no conectes a la vez el
+USB y el pin `5V`/`VIN`** (por ejemplo, para flashear con la caja encendida) sin
+comprobar antes que la placa lleva un diodo entre el USB y ese pin: sin él, una fuente
+alimenta a la otra y se puede dañar el puerto USB del ordenador.
+
+### Sensores
+
+- SHT45 y SCD40 a **3,3 V** (pin `3V3` del ESP32), nunca a 5 V.
+- Bus I²C en **SDA 21** y **SCL 22**, compartido por los dos.
+- El bus necesita resistencias de polarización a 3,3 V en SDA y SCL; las placas de
+  sensor suelen traerlas. Con dos placas que las traen el bus sigue funcionando; si
+  ninguna las trae, añade 4,7 kΩ de cada línea a 3,3 V.
+- Cable corto, orientativamente menos de 50 cm, y lejos de los cables de las cargas.
+- El SCD40 tiene picos de consumo de hasta unos 175 mA a 3,3 V durante la medida, según
+  su hoja de datos: alimenta los sensores desde el pin `3V3`, no desde un GPIO.
+
+### Presupuesto de corriente
+
+Valores típicos por caja, **a medir** con las piezas compradas:
+
+| Carga | Corriente (5 V) | Notas |
+|---|---|---|
+| Atomizador A | ≈ 0,3–0,5 A | con su placa de excitación |
+| Atomizador B | ≈ 0,3–0,5 A | |
+| Ventilador de 50 mm | ≈ 0,1–0,2 A | |
+| Calentador (2 almohadillas) | ≈ 1–2 A | sin medir; en paralelo, se suman |
+| **Total de las cargas** | **≈ 3 A** | fuente de las cargas: ≥ 3 A, mejor 4 A |
+| ESP32 y sensores | picos de ≈ 0,5 A | por su USB; si va por `VIN`, el total sube a ≈ 3,5 A |
+
+Con todo encendido a la vez el total queda cerca de 3 A (3,5 A con el ESP32 en la misma
+fuente), dentro de lo que da una fuente de 4 A y por debajo del fusible.
+
+Cómo medir el consumo:
+
+- **Con un medidor USB** entre la fuente y cada carga: da la corriente directamente.
+- **Por la resistencia**, para el calentador: con la carga desconectada, mide con el
+  multímetro la resistencia R de cada almohadilla entre sus dos cables; la corriente es
+  I = 5 V / R (por ejemplo, 5 Ω son 1 A). Dos almohadillas en paralelo suman sus
+  corrientes.
+
+### Lista de la compra por caja
+
+Lo que añade esta sección, además de las piezas de la lista de materiales:
+
+| Pieza | Cantidad por caja |
+|---|---|
+| MOSFET de nivel lógico (AO3400, D4184) o módulo equivalente | 4 |
+| Resistencia de 100–220 Ω (si el módulo no la trae) | 4 |
+| Resistencia de 10 kΩ (si el módulo no la trae) | 4 |
+| Diodo 1N5819 o 1N4007 | 1 |
+| Fusible de 4 A con portafusibles, o polifusible | 1 |
+| Condensador electrolítico de 1000 µF, 10 V o más | 1 |
+| Conector USB-A hembra con bornera | 4 |
+| Bornas de tornillo para +5 V y GND | 2–3 |
+| Fuente de 5 V para las cargas, ≥ 3 A (mejor 4 A) | 1 |
+| Cargador USB para el ESP32 | 1 |
 
 ## Asignación de pines (propuesta, a confirmar con la placa de expansión)
 
@@ -113,6 +255,7 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
 Las salidas de los actuadores son activas a nivel alto (puerta de un MOSFET de canal N)
 y el firmware las pone a nivel bajo nada más arrancar. Mientras el ESP32 se reinicia los
 pines quedan al aire: cada puerta necesita una resistencia a masa (10 kΩ; muchos módulos
-ya la traen) para que la carga siga apagada. El ventilador se conmuta todo o nada, sin
+ya la traen) para que la carga siga apagada (cableado completo en «Etapa de potencia y
+alimentación»). El ventilador se conmuta todo o nada, sin
 PWM. Los pines están en
 `firmware/include/config.h`: si cambias uno, cambia los dos sitios.
