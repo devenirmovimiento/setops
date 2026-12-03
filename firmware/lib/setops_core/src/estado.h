@@ -17,6 +17,7 @@ constexpr const char* BAJO_CONSIGNA = "bajo_consigna";
 constexpr const char* RENOVACION = "renovacion";
 constexpr const char* CO2_ALTO = "co2_alto";
 constexpr const char* TIEMPO_MAXIMO = "tiempo_maximo";
+constexpr const char* SIN_EFECTO = "sin_efecto";
 constexpr const char* FALLO_SENSOR = "fallo_sensor";
 constexpr const char* NO_INSTALADO = "no_instalado";
 constexpr const char* SIN_CONTROL = "sin_control";
@@ -28,6 +29,10 @@ struct EstadoActuador {
   const char* motivo = motivo::SIN_CONTROL;
   uint32_t encendido_s = 0;
   uint32_t bloqueo_restante_s = 0;
+  // Agotó varias veces su tiempo máximo sin mover su variable (control.h). Sale en
+  // `fallos` de /api/estado desde `sin_efecto_desde_s` hasta que vuelva a tener efecto.
+  bool sin_efecto = false;
+  uint32_t sin_efecto_desde_s = 0;
 };
 
 // Lo que /api/info y /api/estado cuentan de la actualización por WiFi (`POST /api/ota`).

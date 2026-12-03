@@ -273,6 +273,14 @@ Salvaguardas, que no se pueden desactivar desde la API:
   SCD40 el ventilador se queda en la renovación mínima.
 - Cada actuador tiene un tiempo máximo encendido y después descansa la pausa. El tiempo
   se acumula aunque haya cortes breves.
+- Si los atomizadores agotan su tiempo máximo 3 veces seguidas sin subir la humedad al
+  menos 2 puntos (depósito vacío: los discos trabajan en seco y se dañan), descansan
+  30 minutos con el motivo `sin_efecto` y la estación lo cuenta en `fallos`. Después
+  prueban un solo ciclo y, si sigue sin subir, otros 30 minutos. Lo mismo el calentador
+  si no sube 0,5 °C en 3 ciclos. Los umbrales son constantes de
+  `lib/setops_core/src/control.h` (`CICLOS_SIN_EFECTO`, `BLOQUEO_SIN_EFECTO_S`,
+  `SUBIDA_MINIMA_HUMEDAD_PCT`, `SUBIDA_MINIMA_TEMPERATURA_C`), no consignas. La cuenta no
+  sobrevive a un reinicio: tras reiniciar hacen falta otros 3 ciclos.
 - Si el bucle principal se cuelga, el perro guardián reinicia la placa a los 30 s
   (`PERRO_GUARDIAN_MS`).
 

@@ -12,6 +12,7 @@ import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-esta
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
 import {
   CAPACIDADES,
+  CODIGO_SIN_EFECTO,
   REFERENCIA_CO2_MAXIMA_PPM,
   REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
@@ -35,6 +36,11 @@ export interface OpcionesSimulador {
   conCalentador?: boolean;
   /** Sensores que fallan desde el arranque. */
   fallos?: SensorId[];
+  /**
+   * Depósito vacío desde el arranque: los atomizadores no suben la humedad y acaban en
+   * `sin_efecto`, como en el firmware.
+   */
+  sinAgua?: boolean;
   /** Generador aleatorio, para tests deterministas. */
   aleatorio?: () => number;
   /**
@@ -66,6 +72,17 @@ export function versionFirmwareSimulada(
 const VERSION_FIRMWARE = versionFirmwareSimulada();
 /** Como el firmware: el SCD40 tiene que llevar este tiempo midiendo sin fallos para calibrarlo. */
 export const SCD40_ESTABLE_TRAS_S = 180;
+// Actuador sin efecto, con los mismos umbrales que el firmware
+// (firmware/lib/setops_core/src/control.h).
+export const CICLOS_SIN_EFECTO = 3;
+export const BLOQUEO_SIN_EFECTO_S = 1800;
+const SUBIDA_MINIMA_HUMEDAD_PCT = 2;
+const SUBIDA_MINIMA_TEMPERATURA_C = 0.5;
+const MENSAJES_SIN_EFECTO: Partial<Record<IdActuador, string>> = {
+  atomizador_a: "El atomizador A no sube la humedad: revisa el agua del depósito",
+  atomizador_b: "El atomizador B no sube la humedad: revisa el agua del depósito",
+  calentador: "El calentador no sube la temperatura",
+};
 const AMBIENTE = { temperatura_c: 17, humedad_pct: 55, co2_ppm: 450 };
 
 /** MAC estable derivada del nombre, con el bit de «administrada localmente». */
@@ -81,6 +98,20 @@ interface Actuador {
   motivo: string;
   encendido_s: number;
   bloqueo_restante_s: number;
+  /** Ciclos seguidos al máximo sin que su variable suba lo mínimo. */
+  ciclosSinEfecto: number;
+  /** Valor de la variable al empezar el primero de esos ciclos. */
+  referencia: number | null;
+  /** El bloqueo en curso es el largo de `sin_efecto`, no la pausa normal. */
+  bloqueoLargo: boolean;
+  /** `uptime_s` del primer bloqueo largo; `null` si tiene efecto. */
+  sinEfectoDesde_s: number | null;
+}
+
+/** La variable que tiene que mover un actuador y cuánto, para saber si tiene efecto. */
+interface Efecto {
+  valor: number;
+  subidaMinima: number;
 }
 
 function actuador(instalado = true): Actuador {
@@ -90,7 +121,17 @@ function actuador(instalado = true): Actuador {
     motivo: instalado ? "en_consigna" : "no_instalado",
     encendido_s: 0,
     bloqueo_restante_s: 0,
+    ciclosSinEfecto: 0,
+    referencia: null,
+    bloqueoLargo: false,
+    sinEfectoDesde_s: null,
   };
+}
+
+function conEfecto(a: Actuador): void {
+  a.ciclosSinEfecto = 0;
+  a.referencia = null;
+  a.sinEfectoDesde_s = null;
 }
 
 export class EstacionSimulada {
@@ -117,6 +158,8 @@ export class EstacionSimulada {
   private ultimaLectura: Record<SensorId, number> = { sht45: 0, scd40: 0 };
   /** Error de medida del SCD40 (lo que da de más). La recalibración lo corrige; se cambia en los tests. */
   desviacionCo2_ppm = 0;
+  /** Depósito vacío: los atomizadores se encienden pero no nebulizan. Se cambia en marcha. */
+  sinAgua: boolean;
   /** Para los tests: el sensor contesta que no a la recalibración. */
   rechazarCalibracion = false;
   /** `uptime_s` desde el que el SCD40 mide sin fallos ni paradas. */
@@ -134,6 +177,7 @@ export class EstacionSimulada {
     this.nombre = opciones.nombre;
     this.mac = macDeNombre(opciones.nombre);
     this.aleatorio = opciones.aleatorio ?? Math.random;
+    this.sinAgua = opciones.sinAgua ?? false;
     this.archivoConsignas = opciones.archivoConsignas ?? null;
     this.archivoAjustes = opciones.archivoAjustes ?? null;
     this.consignas = this.leerConsignasGuardadas();
@@ -247,30 +291,52 @@ export class EstacionSimulada {
     return (this.aleatorio() * 2 - 1) * amplitud;
   }
 
-  /** Enciende o apaga respetando el tiempo máximo y la pausa de seguridad. */
-  private mandar(a: Actuador, quiere: boolean, motivoOn: string, motivoOff: string, maximo_s: number, dt: number) {
+  /**
+   * Enciende o apaga respetando el tiempo máximo y la pausa de seguridad. Con `efecto`
+   * (atomizadores y calentador con el sensor bien) vigila además que el actuador sirva
+   * de algo: tras `CICLOS_SIN_EFECTO` ciclos al máximo sin la subida mínima, bloqueo
+   * largo con motivo `sin_efecto` y luego un ciclo de reintento.
+   */
+  private mandar(a: Actuador, quiere: boolean, motivoOn: string, motivoOff: string, maximo_s: number, dt: number, efecto?: Efecto) {
     if (!a.instalado) return;
     if (a.bloqueo_restante_s > 0) {
       a.bloqueo_restante_s = Math.max(0, a.bloqueo_restante_s - dt);
       a.encendido = false;
       a.encendido_s = 0;
-      a.motivo = "tiempo_maximo";
+      a.motivo = a.bloqueoLargo ? "sin_efecto" : "tiempo_maximo";
       if (a.bloqueo_restante_s > 0) return;
+      if (a.bloqueoLargo) {
+        a.bloqueoLargo = false;
+        a.ciclosSinEfecto = CICLOS_SIN_EFECTO - 1;
+        a.referencia = null;
+      }
     }
     if (quiere) {
       a.encendido_s = a.encendido ? a.encendido_s + dt : 0;
       a.encendido = true;
       a.motivo = motivoOn;
+      if (efecto && a.referencia === null) a.referencia = efecto.valor;
       if (a.encendido_s >= maximo_s) {
         a.encendido = false;
         a.encendido_s = 0;
         a.motivo = "tiempo_maximo";
         a.bloqueo_restante_s = this.consignas.tiempos_maximos.pausa_s;
+        if (!efecto) return;
+        if (efecto.valor - (a.referencia ?? efecto.valor) >= efecto.subidaMinima) {
+          conEfecto(a);
+        } else if (++a.ciclosSinEfecto >= CICLOS_SIN_EFECTO) {
+          a.bloqueoLargo = true;
+          a.motivo = "sin_efecto";
+          a.bloqueo_restante_s = Math.max(BLOQUEO_SIN_EFECTO_S, a.bloqueo_restante_s);
+          a.sinEfectoDesde_s ??= this.uptime_s;
+        }
       }
     } else {
       a.encendido = false;
       a.encendido_s = 0;
       a.motivo = motivoOff;
+      // La variable llegó a consigna: tuvo efecto.
+      if (efecto) conEfecto(a);
     }
   }
 
@@ -281,10 +347,11 @@ export class EstacionSimulada {
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
 
     // Física de juguete.
-    const atomizando = Number(atomizador_a.encendido) + Number(atomizador_b.encendido);
+    const atomizando = this.sinAgua ? 0 : Number(atomizador_a.encendido) + Number(atomizador_b.encendido);
     const aire = ventilador.encendido ? 1 : 0;
     this.humedad_pct += dt * (0.35 * atomizando - 0.25 * aire - 0.01 * (this.humedad_pct - AMBIENTE.humedad_pct));
-    this.humedad_pct = Math.min(99.5, Math.max(AMBIENTE.humedad_pct - 5, this.humedad_pct));
+    // El ventilador mete aire de fuera: no puede secar la caja por debajo del ambiente.
+    this.humedad_pct = Math.min(99.5, Math.max(AMBIENTE.humedad_pct, this.humedad_pct));
     this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) - 0.002 * (this.temperatura_c - AMBIENTE.temperatura_c));
     this.co2_ppm += dt * (1.2 - aire * 0.03 * (this.co2_ppm - AMBIENTE.co2_ppm));
     this.co2_ppm = Math.max(AMBIENTE.co2_ppm, this.co2_ppm);
@@ -307,7 +374,10 @@ export class EstacionSimulada {
       const bajo = this.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
       const alto = this.humedad_pct >= c.humedad.objetivo_pct + c.humedad.banda_pct;
       const quiere = bajo || (a.encendido && !alto);
-      this.mandar(a, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.atomizadores_s, dt);
+      this.mandar(a, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.atomizadores_s, dt, {
+        valor: this.humedad_pct,
+        subidaMinima: SUBIDA_MINIMA_HUMEDAD_PCT,
+      });
     }
 
     // Temperatura: histéresis sobre el SHT45, sin respaldo del SCD40.
@@ -317,7 +387,10 @@ export class EstacionSimulada {
       const bajo = this.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
       const alto = this.temperatura_c >= c.temperatura.objetivo_c + c.temperatura.banda_c;
       const quiere = bajo || (calentador.encendido && !alto);
-      this.mandar(calentador, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.calentador_s, dt);
+      this.mandar(calentador, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.calentador_s, dt, {
+        valor: this.temperatura_c,
+        subidaMinima: SUBIDA_MINIMA_TEMPERATURA_C,
+      });
     }
 
     // CO₂ y renovación. Sin SCD40, solo el ciclo de renovación.
@@ -360,6 +433,14 @@ export class EstacionSimulada {
 
     const actuadores = {} as Record<IdActuador, EstadoActuador>;
     for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
+      if (a.instalado && a.sinEfectoDesde_s !== null) {
+        fallos.push({
+          sensor: id,
+          codigo: CODIGO_SIN_EFECTO,
+          mensaje: MENSAJES_SIN_EFECTO[id] ?? "No tiene efecto",
+          desde_s: a.sinEfectoDesde_s,
+        });
+      }
       actuadores[id] = {
         instalado: a.instalado,
         encendido: a.encendido,

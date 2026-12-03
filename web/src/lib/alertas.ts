@@ -11,7 +11,7 @@
 // tensión. Esperas y umbrales: variables SETOPS_ALERTA_* (web/README.md).
 
 import type { DatabaseSync } from "node:sqlite";
-import { NOMBRES_ACTUADOR } from "./api-estacion/tipos";
+import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, nombreOrigenFallo } from "./api-estacion/tipos";
 import {
   canalesDesdeEntorno,
   describirErrorCanal,
@@ -362,8 +362,11 @@ export class MotorAlertas {
           regla: "fallo_sensor",
           clave: f.sensor,
           gravedad: "grave",
-          titulo: `fallo del sensor ${f.sensor.toUpperCase()}`,
-          mensaje: `${f.sensor.toUpperCase()}: ${f.mensaje} (${f.codigo})`,
+          titulo:
+            f.codigo === CODIGO_SIN_EFECTO
+              ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
+              : `fallo del sensor ${f.sensor.toUpperCase()}`,
+          mensaje: `${nombreOrigenFallo(f.sensor)}: ${f.mensaje} (${f.codigo})`,
           // La estación dice desde cuándo falla: vale aunque la web acabe de arrancar.
           desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
         });

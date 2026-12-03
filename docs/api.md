@@ -145,7 +145,8 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `diagnostico`, `ajustes` y `calibracion_co2`.
+  `consignas`, `diagnostico`, `ajustes` y `calibracion_co2`. Reproduce también el
+  actuador sin efecto (`npm run simulador -- --sin-agua`).
 
 ### `GET /api/estado`
 
@@ -311,12 +312,12 @@ fallo:
 | `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo el ventilador lo tiene. El firmware `0.2.0` lo conmuta todo o nada: `0` o `100` |
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
 | `actuadores.<id>.encendido_s` | entero | Segundos que lleva encendido en este tramo; `0` si está apagado |
-| `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad; `0` si no está bloqueado |
-| `fallos` | array | Fallos activos: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
-| `fallos[].sensor` | string | `sht45` o `scd40` |
-| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`) |
+| `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad o, con `motivo: "sin_efecto"`, del bloqueo largo; `0` si no está bloqueado |
+| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Y, detrás, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas). Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
+| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b` o `calentador` |
+| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`) o `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`) |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
-| `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar |
+| `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo |
 | `ota` | objeto | Igual que en `/api/info`: `habilitado`, `particion` y `confirmado`. Va al final, después de `fallos` (los ejemplos de arriba no lo muestran) |
 | `diagnostico` | objeto | Salud de la placa, detrás de `ota` (los ejemplos de arriba no lo muestran). Solo con la capacidad `diagnostico`: si falta, la web no muestra nada. Ejemplo: `{"motivo_reinicio": "perro_guardian", "memoria_libre_bytes": 182340, "memoria_minima_bytes": 151208, "ciclo_maximo_ms": 262}` |
 | `diagnostico.motivo_reinicio` | string | Por qué arrancó la placa la última vez, de `esp_reset_reason()`: `encendido` (al darle corriente o pulsar EN), `perro_guardian` (el firmware se colgó; también cuando el perro guardián de tareas salta por pánico), `caida_tension` (*brownout* o pico de tensión), `reinicio_pedido` (el propio firmware: tras cambiar la WiFi, el nombre o actualizar por OTA), `panico` (excepción del firmware) u `otro`. Cadenas estables en minúsculas y sin tildes; la web muestra tal cual las que no conozca |
@@ -337,6 +338,7 @@ Si en el futuro se añade el ventilador interior de mezcla, entrará como
 | `renovacion` | encendido | Ventilador en su ciclo mínimo de renovación |
 | `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación, el motivo es este |
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
+| `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s` |
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído |
 | `no_instalado` | apagado | La caja no tiene esa pieza |
 | `sin_control` | apagado | El firmware no tiene lazo de control (solo la versión `0.1.0`; desde la `0.2.0` no aparece): todos los actuadores instalados van apagados con este motivo |
@@ -363,6 +365,22 @@ desactivar desde la API:
   apagado: un corte breve no sirve para saltarse el máximo. `encendido_s` cuenta solo
   el tramo actual, así que un actuador puede bloquearse con `encendido_s` por debajo de
   su máximo.
+- **Actuador sin efecto** (p. ej. depósito vacío, con los discos de los atomizadores en
+  seco): si un atomizador o el calentador agota su tiempo máximo 3 veces seguidas sin que
+  su variable haya subido, entre el inicio del primer ciclo y el final del último, al
+  menos 2 puntos de HR (atomizadores) o 0,5 °C (calentador), queda bloqueado 30 minutos
+  con `motivo: "sin_efecto"` y aparece en `fallos` con su id en `sensor` y el código
+  `sin_efecto`. Al terminar se reintenta un solo ciclo: si tampoco tiene efecto, otros
+  30 minutos. La cuenta vuelve a cero, y la entrada de `fallos` desaparece, cuando un
+  ciclo termina con la subida mínima o cuando la variable llega a consigna; durante el
+  ciclo de reintento la entrada sigue (el motivo es entonces `bajo_consigna`), para que
+  el aviso no parpadee cada media hora. Solo añade apagado: el tiempo máximo y la pausa
+  se siguen cumpliendo, y sin SHT45 no enciende. Mientras dura el bloqueo largo el
+  motivo es `sin_efecto` aunque falle el sensor o la variable entre en consigna; si
+  `pausa_s` es mayor de 30 minutos, al acabar sigue con `tiempo_maximo` lo que quede. Los
+  umbrales son constantes del firmware (`firmware/lib/setops_core/src/control.h`), no
+  consignas, y la cuenta vive en RAM: un reinicio la pone a cero. Los firmwares
+  anteriores no lo hacen ni mandan ese motivo.
 - **Ventilador bloqueado**: la renovación que tocaba durante el bloqueo queda pendiente
   y se hace entera en cuanto termina.
 - **Firmware colgado**: un perro guardián reinicia la placa a los 30 s y arranca con

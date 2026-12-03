@@ -2,6 +2,7 @@
 // y estado seguro al arrancar. Con las consignas de fábrica salvo que se diga:
 // HR 90 ± 5 %, CO2 800 ppm, 21 ± 1,5 °C, renovación 60 s cada 900 s, máximos 120 s
 // (atomizadores), 900 s (ventilador), 600 s (calentador) y 300 s de pausa.
+#include <string.h>
 #include <unity.h>
 
 #include "control.h"
@@ -41,6 +42,11 @@ const SalidasControl& avanzar(uint32_t desde_s, uint32_t hasta_s) {
 void espera(const EstadoActuador& actuador, bool encendido, const char* motivo) {
   TEST_ASSERT_EQUAL(encendido, actuador.encendido);
   TEST_ASSERT_EQUAL_STRING(motivo, actuador.motivo);
+}
+
+// Los motivos son cadenas: se comparan por contenido, no por puntero.
+bool es(const EstadoActuador& actuador, const char* motivo) {
+  return strcmp(actuador.motivo, motivo) == 0;
 }
 
 }  // namespace
@@ -482,6 +488,275 @@ void test_guarda_de_tiempo_aguanta_el_desbordamiento_del_reloj() {
   TEST_ASSERT_TRUE(guarda.actualizar(true, inicio + 420, 120, 300));
 }
 
+// --- Actuador sin efecto (depósito vacío) ---
+
+void test_tres_ciclos_sin_subir_la_humedad_bloquean_los_atomizadores_30_min() {
+  entradas.humedad_pct = 60.0;  // depósito vacío: la humedad no sube
+  // Dos ciclos al máximo todavía son el bloqueo normal.
+  espera(avanzar(0, 120).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(avanzar(121, 540).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_FALSE(lazo->salidas().atomizador_a.sin_efecto);
+  espera(avanzar(541, 959).atomizador_a, true, motivo::BAJO_CONSIGNA);
+
+  // El tercero sin efecto: bloqueo largo en los dos atomizadores.
+  const SalidasControl& tope = ciclo(960);
+  espera(tope.atomizador_a, false, motivo::SIN_EFECTO);
+  espera(tope.atomizador_b, false, motivo::SIN_EFECTO);
+  TEST_ASSERT_EQUAL(1800, tope.atomizador_a.bloqueo_restante_s);
+  TEST_ASSERT_TRUE(tope.atomizador_a.sin_efecto);
+  TEST_ASSERT_TRUE(tope.atomizador_b.sin_efecto);
+  TEST_ASSERT_EQUAL(960, tope.atomizador_a.sin_efecto_desde_s);
+  // El calentador y el ventilador no tienen nada que ver.
+  TEST_ASSERT_FALSE(tope.calentador.sin_efecto);
+
+  // Media hora entera apagados, también pasada la pausa normal de 300 s.
+  for (uint32_t t = 961; t < 2760; t++) {
+    const SalidasControl& s = ciclo(t);
+    TEST_ASSERT_FALSE(s.atomizador_a.encendido);
+    TEST_ASSERT_FALSE(s.atomizador_b.encendido);
+    TEST_ASSERT_EQUAL_STRING(motivo::SIN_EFECTO, s.atomizador_a.motivo);
+    TEST_ASSERT_EQUAL(2760 - t, s.atomizador_a.bloqueo_restante_s);
+  }
+}
+
+void test_tras_el_bloqueo_largo_se_reintenta_un_ciclo_y_se_repite_si_sigue_sin_efecto() {
+  entradas.humedad_pct = 60.0;
+  avanzar(0, 2759);
+  // Reintento: un ciclo normal, con el aviso todavía activo.
+  const SalidasControl& reintento = ciclo(2760);
+  espera(reintento.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  TEST_ASSERT_EQUAL(0, reintento.atomizador_a.bloqueo_restante_s);
+  TEST_ASSERT_TRUE(reintento.atomizador_a.sin_efecto);
+  espera(avanzar(2761, 2879).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // Un solo ciclo sin efecto basta para volver al bloqueo largo.
+  const SalidasControl& otra = ciclo(2880);
+  espera(otra.atomizador_a, false, motivo::SIN_EFECTO);
+  TEST_ASSERT_EQUAL(1800, otra.atomizador_a.bloqueo_restante_s);
+  // El aviso cuenta desde el primer bloqueo, no desde el último.
+  TEST_ASSERT_EQUAL(960, otra.atomizador_a.sin_efecto_desde_s);
+  espera(avanzar(2881, 4679).atomizador_a, false, motivo::SIN_EFECTO);
+  espera(ciclo(4680).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_si_el_reintento_tiene_efecto_se_quita_el_aviso() {
+  entradas.humedad_pct = 60.0;
+  avanzar(0, 2760);
+  // Han rellenado el depósito: en el reintento la humedad sube.
+  entradas.humedad_pct = 63.0;
+  avanzar(2761, 2879);
+  const SalidasControl& tope = ciclo(2880);
+  espera(tope.atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL(300, tope.atomizador_a.bloqueo_restante_s);
+  TEST_ASSERT_FALSE(tope.atomizador_a.sin_efecto);
+  // Y la cuenta empieza de cero: harían falta otros tres ciclos sin efecto.
+  espera(avanzar(2881, 3300).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(avanzar(3301, 3720).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(avanzar(3721, 4140).atomizador_a, false, motivo::SIN_EFECTO);
+}
+
+void test_con_subida_suficiente_de_humedad_no_hay_sin_efecto() {
+  // Caja muy seca que sube 2 puntos por ciclo: nunca llega a consigna, pero los
+  // atomizadores funcionan. Seis horas sin un solo bloqueo largo.
+  entradas.humedad_pct = 40.0;
+  bool antes = false;
+  for (uint32_t t = 0; t < 6 * 3600; t++) {
+    const SalidasControl& s = ciclo(t);
+    TEST_ASSERT_FALSE(s.atomizador_a.sin_efecto);
+    TEST_ASSERT_TRUE(s.atomizador_a.bloqueo_restante_s <= 300);
+    if (antes && !s.atomizador_a.encendido) entradas.humedad_pct = 40.0;  // se seca en la pausa
+    if (s.atomizador_a.encendido && s.atomizador_a.encendido_s == 100) entradas.humedad_pct = 42.0;
+    antes = s.atomizador_a.encendido;
+  }
+}
+
+void test_la_subida_se_mide_desde_el_inicio_del_primer_ciclo() {
+  // Sube 1 punto por ciclo: al final del segundo ya suma los 2 y la cuenta vuelve a cero.
+  entradas.humedad_pct = 60.0;
+  avanzar(0, 119);
+  entradas.humedad_pct = 61.0;
+  espera(avanzar(120, 539).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  entradas.humedad_pct = 62.0;
+  espera(ciclo(540).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  // Desde aquí no sube más: el bloqueo largo llega tres ciclos después, no uno.
+  espera(avanzar(541, 960).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(avanzar(961, 1380).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(avanzar(1381, 1800).atomizador_a, false, motivo::SIN_EFECTO);
+}
+
+void test_llegar_a_consigna_pone_la_cuenta_a_cero() {
+  entradas.humedad_pct = 60.0;
+  avanzar(0, 540);  // dos ciclos sin efecto
+  entradas.humedad_pct = 96.0;  // llega a consigna por lo que sea
+  espera(ciclo(841).atomizador_a, false, motivo::EN_CONSIGNA);
+  entradas.humedad_pct = 60.0;
+  avanzar(842, 961);
+  espera(ciclo(962).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(avanzar(963, 1382).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(avanzar(1383, 1802).atomizador_a, false, motivo::SIN_EFECTO);
+}
+
+void test_estar_en_consigna_no_acorta_el_bloqueo_largo() {
+  entradas.humedad_pct = 60.0;
+  avanzar(0, 960);
+  entradas.humedad_pct = 96.0;
+  espera(avanzar(961, 1500).atomizador_a, false, motivo::SIN_EFECTO);
+  entradas.humedad_pct = 60.0;
+  espera(avanzar(1501, 2759).atomizador_a, false, motivo::SIN_EFECTO);
+  espera(ciclo(2760).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_el_fallo_del_sensor_no_acorta_el_bloqueo_largo_ni_permite_el_reintento() {
+  entradas.humedad_pct = 60.0;
+  avanzar(0, 960);
+  entradas.sht45_ok = false;
+  const SalidasControl& s = avanzar(961, 2759);
+  espera(s.atomizador_a, false, motivo::SIN_EFECTO);
+  // Acabado el bloqueo, sin sensor sigue apagado.
+  espera(avanzar(2760, 3000).atomizador_a, false, motivo::FALLO_SENSOR);
+  TEST_ASSERT_TRUE(lazo->salidas().atomizador_a.sin_efecto);
+  entradas.sht45_ok = true;
+  espera(ciclo(3001).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // Sigue siendo el ciclo de reintento.
+  espera(avanzar(3002, 3121).atomizador_a, false, motivo::SIN_EFECTO);
+}
+
+void test_tres_ciclos_sin_subir_la_temperatura_bloquean_el_calentador_30_min() {
+  entradas.temperatura_c = 10.0;  // el calentador no calienta
+  espera(avanzar(0, 600).calentador, false, motivo::TIEMPO_MAXIMO);
+  espera(avanzar(601, 1500).calentador, false, motivo::TIEMPO_MAXIMO);
+  entradas.temperatura_c = 10.4;  // 0,4 °C no llegan a la subida mínima
+  espera(avanzar(1501, 2399).calentador, true, motivo::BAJO_CONSIGNA);
+  const SalidasControl& tope = ciclo(2400);
+  espera(tope.calentador, false, motivo::SIN_EFECTO);
+  TEST_ASSERT_EQUAL(1800, tope.calentador.bloqueo_restante_s);
+  TEST_ASSERT_TRUE(tope.calentador.sin_efecto);
+  TEST_ASSERT_EQUAL(2400, tope.calentador.sin_efecto_desde_s);
+  for (uint32_t t = 2401; t < 4200; t++) {
+    const SalidasControl& s = ciclo(t);
+    TEST_ASSERT_FALSE(s.calentador.encendido);
+    TEST_ASSERT_EQUAL_STRING(motivo::SIN_EFECTO, s.calentador.motivo);
+  }
+  // Reintento de un ciclo y, sin efecto, otro bloqueo largo.
+  espera(ciclo(4200).calentador, true, motivo::BAJO_CONSIGNA);
+  espera(avanzar(4201, 4799).calentador, true, motivo::BAJO_CONSIGNA);
+  const SalidasControl& otra = ciclo(4800);
+  espera(otra.calentador, false, motivo::SIN_EFECTO);
+  TEST_ASSERT_EQUAL(1800, otra.calentador.bloqueo_restante_s);
+  // Si en el siguiente reintento calienta, se acaba el aviso.
+  avanzar(4801, 6600);
+  entradas.temperatura_c = 11.0;
+  const SalidasControl& bien = avanzar(6601, 7200);
+  espera(bien.calentador, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_FALSE(bien.calentador.sin_efecto);
+}
+
+void test_con_subida_suficiente_de_temperatura_no_hay_sin_efecto() {
+  // Sube medio grado por ciclo y lo pierde en la pausa: calienta, aunque no llegue.
+  entradas.temperatura_c = 10.0;
+  bool antes = false;
+  for (uint32_t t = 0; t < 12 * 3600; t++) {
+    const SalidasControl& s = ciclo(t);
+    TEST_ASSERT_FALSE(s.calentador.sin_efecto);
+    TEST_ASSERT_TRUE(s.calentador.bloqueo_restante_s <= 300);
+    if (antes && !s.calentador.encendido) entradas.temperatura_c = 10.0;
+    if (s.calentador.encendido && s.calentador.encendido_s == 500) entradas.temperatura_c = 10.5;
+    antes = s.calentador.encendido;
+  }
+}
+
+void test_quitar_el_calentador_olvida_su_sin_efecto() {
+  entradas.temperatura_c = 10.0;
+  espera(avanzar(0, 2400).calentador, false, motivo::SIN_EFECTO);
+  entradas.calentador_instalado = false;
+  const SalidasControl& quitado = ciclo(2401);
+  espera(quitado.calentador, false, motivo::NO_INSTALADO);
+  TEST_ASSERT_FALSE(quitado.calentador.sin_efecto);
+  TEST_ASSERT_EQUAL(0, quitado.calentador.bloqueo_restante_s);
+}
+
+void test_sin_efecto_nunca_supera_los_maximos_ni_acorta_las_pausas() {
+  // Dos días sin agua ni calor, con un SHT45 que falla a ratos y la humedad dando
+  // bandazos (a veces sube, a veces no): cada tramo encendido respeta su máximo, entre
+  // dos tramos agotados pasa al menos la pausa, y tras un sin_efecto, media hora.
+  entradas.co2_ppm = 4000;
+  uint32_t fin_tramo[2] = {0, 0};
+  uint32_t espera_minima[2] = {0, 0};
+  uint32_t encendido_total[2] = {0, 0};
+  bool antes[2] = {false, false};
+  int bloqueos_largos = 0;
+  for (uint32_t t = 0; t < 2 * 86400; t++) {
+    entradas.sht45_ok = (t / 1013) % 7 != 0;
+    entradas.humedad_pct = 50.0 + ((t / 5000) % 3 == 0 ? (t % 700) / 100.0 : 0.0);
+    entradas.temperatura_c = 8.0 + ((t / 9000) % 2 == 0 ? (t % 900) / 1000.0 : 0.0);
+    const SalidasControl& s = ciclo(t);
+    const EstadoActuador* actuadores[2] = {&s.atomizador_a, &s.calentador};
+    const uint32_t maximos[2] = {120, 600};
+    for (int i = 0; i < 2; i++) {
+      const EstadoActuador& a = *actuadores[i];
+      TEST_ASSERT_TRUE(a.encendido_s < maximos[i]);
+      if (!entradas.sht45_ok) TEST_ASSERT_FALSE(a.encendido);
+      if (a.encendido) {
+        encendido_total[i]++;
+        // No vuelve a encender antes de lo que tocaba.
+        if (!antes[i]) TEST_ASSERT_TRUE(t - fin_tramo[i] >= espera_minima[i]);
+      } else if (antes[i]) {
+        fin_tramo[i] = t;
+        bool sin_efecto = es(a, motivo::SIN_EFECTO);
+        bool tope = es(a, motivo::TIEMPO_MAXIMO);
+        espera_minima[i] = sin_efecto ? 1800 : tope ? 300 : 0;
+        if (sin_efecto) bloqueos_largos++;
+      }
+      // Un bloqueo largo nunca anuncia menos espera que la pausa normal en curso.
+      if (es(a, motivo::SIN_EFECTO)) TEST_ASSERT_TRUE(a.bloqueo_restante_s > 0);
+      antes[i] = a.encendido;
+    }
+    TEST_ASSERT_EQUAL(s.atomizador_a.encendido, s.atomizador_b.encendido);
+    TEST_ASSERT_TRUE(s.ventilador.encendido_s < 900);
+  }
+  TEST_ASSERT_GREATER_THAN(10, bloqueos_largos);
+  // Con la salvaguarda trabajan mucho menos que el 120/420 y el 600/900 de antes.
+  TEST_ASSERT_TRUE(encendido_total[0] < 2 * 86400 * 120 / 420);
+  TEST_ASSERT_TRUE(encendido_total[1] < 2 * 86400 * 600 / 900);
+}
+
+void test_el_estado_de_la_api_cuenta_el_sin_efecto_en_fallos() {
+  entradas.humedad_pct = 60.0;
+  entradas.temperatura_c = 10.0;
+  avanzar(0, 2400);
+
+  Instantanea foto;
+  foto.uptime_s = 2400;
+  foto.sht45.lectura_valida(2400);
+  foto.scd40.lectura_valida(2400);
+  volcar_actuadores(lazo->salidas(), foto);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, serializar_estado(foto)) == DeserializationError::Ok);
+  JsonObjectConst atomizador = d["actuadores"]["atomizador_a"];
+  TEST_ASSERT_FALSE(atomizador["encendido"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("sin_efecto", atomizador["motivo"].as<const char*>());
+  TEST_ASSERT_EQUAL(360, atomizador["bloqueo_restante_s"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("sin_efecto", d["actuadores"]["calentador"]["motivo"].as<const char*>());
+  TEST_ASSERT_EQUAL(1800, d["actuadores"]["calentador"]["bloqueo_restante_s"].as<int>());
+
+  JsonArrayConst fallos = d["fallos"];
+  TEST_ASSERT_EQUAL(3, fallos.size());
+  TEST_ASSERT_EQUAL_STRING("atomizador_a", fallos[0]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_efecto", fallos[0]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL(960, fallos[0]["desde_s"].as<int>());
+  TEST_ASSERT_TRUE(fallos[0]["mensaje"].as<std::string>().find("depósito") != std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("atomizador_b", fallos[1]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("calentador", fallos[2]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_efecto", fallos[2]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL(2400, fallos[2]["desde_s"].as<int>());
+
+  // Una caja sin calentador no arrastra su aviso.
+  foto.calentador = actuador_sin_control(false);
+  foto.calentador.sin_efecto = true;
+  d.clear();
+  deserializeJson(d, serializar_estado(foto));
+  TEST_ASSERT_EQUAL(2, d["fallos"].as<JsonArrayConst>().size());
+}
+
 // --- Lo que ve la web ---
 
 void test_el_estado_de_la_api_refleja_la_decision_y_su_motivo() {
@@ -550,6 +825,19 @@ int main(int, char**) {
   RUN_TEST(test_una_pausa_completa_apagado_si_pone_a_cero_el_tiempo_maximo);
   RUN_TEST(test_bajar_el_tiempo_maximo_apaga_lo_que_ya_lo_supera);
   RUN_TEST(test_nunca_se_supera_el_tiempo_maximo_en_una_simulacion_larga);
+  RUN_TEST(test_tres_ciclos_sin_subir_la_humedad_bloquean_los_atomizadores_30_min);
+  RUN_TEST(test_tras_el_bloqueo_largo_se_reintenta_un_ciclo_y_se_repite_si_sigue_sin_efecto);
+  RUN_TEST(test_si_el_reintento_tiene_efecto_se_quita_el_aviso);
+  RUN_TEST(test_con_subida_suficiente_de_humedad_no_hay_sin_efecto);
+  RUN_TEST(test_la_subida_se_mide_desde_el_inicio_del_primer_ciclo);
+  RUN_TEST(test_llegar_a_consigna_pone_la_cuenta_a_cero);
+  RUN_TEST(test_estar_en_consigna_no_acorta_el_bloqueo_largo);
+  RUN_TEST(test_el_fallo_del_sensor_no_acorta_el_bloqueo_largo_ni_permite_el_reintento);
+  RUN_TEST(test_tres_ciclos_sin_subir_la_temperatura_bloquean_el_calentador_30_min);
+  RUN_TEST(test_con_subida_suficiente_de_temperatura_no_hay_sin_efecto);
+  RUN_TEST(test_quitar_el_calentador_olvida_su_sin_efecto);
+  RUN_TEST(test_sin_efecto_nunca_supera_los_maximos_ni_acorta_las_pausas);
+  RUN_TEST(test_el_estado_de_la_api_cuenta_el_sin_efecto_en_fallos);
   RUN_TEST(test_guarda_de_tiempo_aguanta_el_desbordamiento_del_reloj);
   RUN_TEST(test_el_estado_de_la_api_refleja_la_decision_y_su_motivo);
   return UNITY_END();

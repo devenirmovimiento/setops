@@ -25,15 +25,34 @@ EstadoActuador foto(const GuardaTiempo& guarda, uint32_t ahora_s, const char* mo
 }
 
 // Atomizadores y calentador: actúan por histéresis sobre un sensor y se apagan si
-// ese sensor falla. El bloqueo por tiempo máximo manda sobre lo demás.
-EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, bool sensor_ok, bool pide,
+// ese sensor falla. El bloqueo por tiempo máximo manda sobre lo demás, y el vigilante
+// de efecto solo puede añadir apagado: nunca enciende ni acorta una pausa.
+EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto, bool sensor_ok,
+                                  bool pide, double valor, double subida_minima,
                                   uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s) {
-  bool encendido = guarda.actualizar(sensor_ok && pide, ahora_s, maximo_s, pausa_s);
+  bool permitido = efecto.permite(ahora_s);
+  bool estaba_bloqueado = guarda.bloqueado();
+  bool encendido = guarda.actualizar(sensor_ok && pide && permitido, ahora_s, maximo_s, pausa_s);
+  if (encendido) {
+    efecto.encendido(valor);
+  } else if (!estaba_bloqueado && guarda.bloqueado()) {
+    // Solo se agota el máximo con el actuador pedido, es decir, con el sensor bien.
+    efecto.agotado(valor, ahora_s, subida_minima);
+  } else if (sensor_ok && !pide) {
+    efecto.en_consigna();
+  }
   const char* motivo = encendido            ? motivo::BAJO_CONSIGNA
+                       : efecto.bloqueado() ? motivo::SIN_EFECTO
                        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
                        : !sensor_ok         ? motivo::FALLO_SENSOR
                                             : motivo::EN_CONSIGNA;
-  return foto(guarda, ahora_s, motivo);
+  EstadoActuador estado = foto(guarda, ahora_s, motivo);
+  // Lo que falta para poder encender: el mayor de los dos bloqueos.
+  uint32_t resto = efecto.bloqueo_restante_s(ahora_s);
+  if (resto > estado.bloqueo_restante_s) estado.bloqueo_restante_s = resto;
+  estado.sin_efecto = efecto.sin_efecto();
+  estado.sin_efecto_desde_s = efecto.sin_efecto_desde_s();
+  return estado;
 }
 
 // Histéresis de una variable que hay que subir: pide por debajo de objetivo − banda
@@ -91,6 +110,48 @@ uint32_t GuardaTiempo::bloqueo_restante_s(uint32_t ahora_s) const {
   return pasado < pausa_s_ ? pausa_s_ - pasado : 0;
 }
 
+bool VigilanteEfecto::permite(uint32_t ahora_s) {
+  if (bloqueado_ && ahora_s - bloqueo_desde_s_ >= BLOQUEO_SIN_EFECTO_S) {
+    // Un ciclo de prueba, con referencia nueva: si no sube, otro bloqueo largo.
+    bloqueado_ = false;
+    ciclos_ = CICLOS_SIN_EFECTO - 1;
+    hay_referencia_ = false;
+  }
+  return !bloqueado_;
+}
+
+void VigilanteEfecto::encendido(double valor) {
+  if (hay_referencia_) return;
+  hay_referencia_ = true;
+  referencia_ = valor;
+}
+
+void VigilanteEfecto::agotado(double valor, uint32_t ahora_s, double subida_minima) {
+  if (hay_referencia_ && valor - referencia_ >= subida_minima) {
+    reiniciar();
+    return;
+  }
+  if (++ciclos_ < CICLOS_SIN_EFECTO) return;
+  bloqueado_ = true;
+  bloqueo_desde_s_ = ahora_s;
+  if (!sin_efecto_) {
+    sin_efecto_ = true;
+    sin_efecto_desde_s_ = ahora_s;
+  }
+}
+
+void VigilanteEfecto::en_consigna() {
+  if (!bloqueado_) reiniciar();
+}
+
+void VigilanteEfecto::reiniciar() { *this = VigilanteEfecto(); }
+
+uint32_t VigilanteEfecto::bloqueo_restante_s(uint32_t ahora_s) const {
+  if (!bloqueado_) return 0;
+  uint32_t pasado = ahora_s - bloqueo_desde_s_;
+  return pasado < BLOQUEO_SIN_EFECTO_S ? BLOQUEO_SIN_EFECTO_S - pasado : 0;
+}
+
 void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto) {
   foto.atomizador_a = salidas.atomizador_a;
   foto.atomizador_b = salidas.atomizador_b;
@@ -125,16 +186,20 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   }
 
   const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
-  salidas_.atomizador_a = decidir_por_sensor(guarda_atomizador_a_, entradas.sht45_ok,
-                                             pide_humedad_, ahora, max_atomizadores, pausa);
-  salidas_.atomizador_b = decidir_por_sensor(guarda_atomizador_b_, entradas.sht45_ok,
-                                             pide_humedad_, ahora, max_atomizadores, pausa);
+  salidas_.atomizador_a = decidir_por_sensor(
+      guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_,
+      entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+  salidas_.atomizador_b = decidir_por_sensor(
+      guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_,
+      entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
 
   if (entradas.calentador_instalado) {
-    salidas_.calentador =
-        decidir_por_sensor(guarda_calentador_, entradas.sht45_ok, pide_calor_, ahora,
-                           segundos(consignas.max_calentador_s), pausa);
+    salidas_.calentador = decidir_por_sensor(
+        guarda_calentador_, efecto_calentador_, entradas.sht45_ok, pide_calor_,
+        entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
+        segundos(consignas.max_calentador_s), pausa);
   } else {
+    efecto_calentador_.reiniciar();
     guarda_calentador_.actualizar(false, ahora, segundos(consignas.max_calentador_s), pausa);
     salidas_.calentador = apagado(false, motivo::NO_INSTALADO);
   }

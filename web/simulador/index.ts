@@ -1,5 +1,5 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
-//                      [--sin-calentador] [--fallo sht45|scd40] [--sin-mdns]
+//                      [--sin-calentador] [--fallo sht45|scd40] [--sin-agua] [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia]
 //
 // Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
@@ -22,6 +22,8 @@ Uso: npm run simulador -- [opciones]
   --puerto P          Puerto de la primera (por defecto 8081); las demás, los siguientes.
   --sin-calentador    La primera estación tampoco tiene calentador.
   --fallo SENSOR      sht45 o scd40: ese sensor falla desde el arranque (se puede repetir).
+  --sin-agua          Depósito vacío desde el arranque: los atomizadores no suben la humedad
+                      y a los tres ciclos quedan bloqueados 30 min con «sin_efecto».
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
   --datos DIR         Carpeta donde cada estación guarda sus consignas y sus ajustes, como
                       la NVS del ESP32 (por defecto datos/simulador): sobreviven a
@@ -33,6 +35,7 @@ Uso: npm run simulador -- [opciones]
 Mientras corre, escribe en la terminal:
   f sht45 / f scd40   hace fallar ese sensor en todas las estaciones
   r sht45 / r scd40   lo recupera
+  f agua / r agua     vacía o rellena el depósito de los atomizadores
 `;
 
 const { values } = parseArgs({
@@ -42,6 +45,7 @@ const { values } = parseArgs({
     puerto: { type: "string", default: "8081" },
     "sin-calentador": { type: "boolean", default: false },
     fallo: { type: "string", multiple: true, default: [] },
+    "sin-agua": { type: "boolean", default: false },
     "sin-mdns": { type: "boolean", default: false },
     datos: { type: "string", default: path.join("datos", "simulador") },
     fabrica: { type: "boolean", default: false },
@@ -83,6 +87,7 @@ for (const [i, nombre] of nombres.entries()) {
     puerto: puertoBase + i,
     conCalentador: i === 0 ? !values["sin-calentador"] : false,
     fallos: fallos as SensorId[],
+    sinAgua: values["sin-agua"],
   });
   enMarcha.push(sim);
   console.log(
@@ -114,8 +119,12 @@ if (!values["sin-mdns"]) {
 
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (linea: string) => {
-  const m = /^\s*([fr])\s+(sht45|scd40)\s*$/.exec(linea);
-  if (!m) return console.log("Órdenes: f sht45 | f scd40 | r sht45 | r scd40");
+  const m = /^\s*([fr])\s+(sht45|scd40|agua)\s*$/.exec(linea);
+  if (!m) return console.log("Órdenes: f sht45 | f scd40 | f agua | r sht45 | r scd40 | r agua");
+  if (m[2] === "agua") {
+    for (const sim of enMarcha) sim.estacion.sinAgua = m[1] === "f";
+    return console.log(m[1] === "f" ? "depósito vacío" : "depósito lleno");
+  }
   for (const sim of enMarcha) sim.estacion.fallar(m[2] as SensorId, m[1] === "f");
   console.log(`${m[2]} ${m[1] === "f" ? "fallando" : "recuperado"}`);
 });
