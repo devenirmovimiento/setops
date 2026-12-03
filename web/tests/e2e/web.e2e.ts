@@ -1,0 +1,88 @@
+// Pruebas de humo de extremo a extremo: la web compilada de verdad (`next start`) contra
+// estaciones simuladas, comprobadas por HTTP. Se ejecutan con `npm run test:e2e`.
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { arrancarEntorno, type EntornoE2E } from "./entorno";
+
+let e: EntornoE2E;
+
+beforeAll(async () => {
+  e = await arrancarEntorno([
+    { nombre: "caja1" },
+    // La segunda caja, sin calentador y con el SHT45 caído desde el arranque.
+    { nombre: "caja2", conCalentador: false, fallos: ["sht45"] },
+  ]);
+});
+
+afterAll(async () => {
+  await e?.parar();
+});
+
+async function html(ruta: string): Promise<string> {
+  const r = await e.pedir(ruta);
+  expect(r.status, `GET ${ruta}`).toBe(200);
+  return r.text();
+}
+
+describe("web contra el simulador", () => {
+  it("GET /api/salud responde 200 con las migraciones aplicadas y las dos estaciones", async () => {
+    const r = await e.pedir("/api/salud");
+    expect(r.status).toBe(200);
+    const cuerpo = (await r.json()) as { ok: boolean; estaciones: number };
+    expect(cuerpo.ok).toBe(true);
+    expect(cuerpo.estaciones).toBe(2);
+  });
+
+  it("la portada lista las estaciones con su nombre y conectadas", async () => {
+    const pagina = await html("/");
+    for (const nombre of ["caja1", "caja2"]) {
+      const tarjeta = new RegExp(`<li[^>]*data-estacion="${nombre}"[\\s\\S]*?</li>\\s*(?=<li[^>]*data-estacion|</ul>)`);
+      const trozo = tarjeta.exec(pagina)?.[0];
+      expect(trozo, `tarjeta de ${nombre}`).toBeDefined();
+      expect(trozo).toContain(`>${nombre}</a>`);
+      expect(trozo).toContain('data-conexion="conectada"');
+      expect(trozo).toContain(">conectada<");
+    }
+  });
+
+  it("el panel muestra humedad, CO₂ y temperatura con valores y las tres gráficas", async () => {
+    const { id } = e.estaciones.caja1;
+    const pagina = await html(`/estaciones/${id}`);
+    expect(pagina).toContain("<h1>caja1</h1>");
+    expect(pagina).toContain('data-conexion="conectada"');
+
+    const medidas = /<dl class="medidas">([\s\S]*?)<\/dl>/.exec(pagina)?.[1] ?? "";
+    for (const medida of ["Humedad", "CO₂", "Temperatura"]) {
+      const dd = new RegExp(`<dt>${medida}</dt><dd>([^<]*)<`).exec(medidas)?.[1];
+      expect(dd, `valor de ${medida}`).toBeDefined();
+      // Un número (con coma decimal en es-ES), no la raya de «sin dato».
+      expect(dd).toMatch(/^\d[\d.]*(,\d+)?$/);
+    }
+
+    const graficas = pagina.match(/<figure class="grafica [^"]*"/g) ?? [];
+    expect(graficas).toHaveLength(3);
+    for (const titulo of ["Humedad relativa", "CO₂", "Temperatura"]) {
+      expect(pagina).toContain(`<span class="titulo-grafica">${titulo}</span>`);
+    }
+    // La estación sana no tiene avisos.
+    expect(pagina).not.toContain('class="avisos"');
+  });
+
+  it("con el SHT45 en fallo, el panel y la portada avisan", async () => {
+    const { id } = e.estaciones.caja2;
+    const panel = await html(`/estaciones/${id}`);
+    const avisos = /<ul class="avisos" role="alert">([\s\S]*?)<\/ul>/.exec(panel)?.[1];
+    expect(avisos, "lista de avisos del panel").toBeDefined();
+    expect(avisos).toContain("SHT45: El SHT45 no responde en 0x44");
+    // Sin SHT45 no hay humedad ni temperatura que mostrar.
+    expect(panel).toMatch(/<dt>Humedad<\/dt><dd>—</);
+
+    const portada = await html("/");
+    expect(portada).toContain("SHT45: El SHT45 no responde en 0x44");
+  });
+
+  it("una estación inexistente da 404", async () => {
+    expect((await e.pedir("/estaciones/999999")).status).toBe(404);
+    expect((await e.pedir("/estaciones/no-es-un-id")).status).toBe(404);
+  });
+});

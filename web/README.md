@@ -295,10 +295,21 @@ un sensor y `r sht45` / `r scd40` para recuperarlo.
 ```sh
 npm run typecheck
 npm run lint
-npm test
+npm test           # tests rápidos (tests/*.test.ts), sin red ni servidores
 npm run build
+npm run test:e2e   # pruebas de humo de extremo a extremo (más lentas)
 npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-version.mjs)
 ```
+
+`npm run test:e2e` (configuración en `vitest.e2e.config.ts`, tests en `tests/e2e/`) levanta
+la web de verdad contra el simulador y la comprueba por HTTP, sin navegador: arranca dos
+estaciones simuladas en puertos libres de `127.0.0.1` (`caja1` y `caja2`, esta con el SHT45
+caído), las da de alta en una base SQLite temporal, compila la web si no hay compilación o
+si `src/` es más nueva que ella y la sirve con `next start` (`SETOPS_DB` temporal,
+`SETOPS_MDNS=no`). Comprueba que `GET /api/salud` da 200, que la portada lista las
+estaciones conectadas, que el panel muestra humedad, CO₂ y temperatura y las tres gráficas,
+que el fallo del SHT45 sale como aviso y que una estación inexistente da 404. No necesita red
+exterior; al terminar cierra los procesos y borra los temporales. `npm test` no la ejecuta.
 
 ## Estructura
 
