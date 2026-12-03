@@ -4,6 +4,7 @@
 // vuelven al formulario; el alta lleva a la página del cultivo nuevo.
 
 import { revalidatePath } from "next/cache";
+import { exigirSesion } from "@/lib/sesion-servidor";
 import { redirect } from "next/navigation";
 import {
   CultivoInvalido,
@@ -68,6 +69,7 @@ function error(e: unknown, generico: string): EstadoCultivo {
 }
 
 export async function crear(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
   let id: number;
   try {
     const estacionId = entero(datos, "estacion");
@@ -82,6 +84,7 @@ export async function crear(_previo: EstadoCultivo | null, datos: FormData): Pro
 }
 
 export async function editar(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
   try {
     const cultivo = editarCultivo(entero(datos, "id"), datosCultivo(datos));
     revalidar(cultivo.id, cultivo.estacion_id);
@@ -92,6 +95,7 @@ export async function editar(_previo: EstadoCultivo | null, datos: FormData): Pr
 }
 
 export async function cerrar(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
   try {
     const zona = zonaHoraria();
     const ahora = Math.floor(Date.now() / 1000);
@@ -114,6 +118,7 @@ function siguienteDia(fecha: string): string {
 }
 
 export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
   try {
     const cultivoId = entero(datos, "cultivo");
     const tipo = texto(datos, "tipo");
@@ -132,12 +137,14 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
 }
 
 export async function borrarAnotacion(datos: FormData): Promise<void> {
+  await exigirSesion();
   const cultivoId = eliminarAnotacion(entero(datos, "id"));
   if (cultivoId !== null) revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
 }
 
 /** Programa un perfil para la estación del cultivo en una fecha y hora (en SETOPS_TZ). */
 export async function programarFase(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
   try {
     const cultivoId = entero(datos, "cultivo");
     const perfil = texto(datos, "perfil");
@@ -153,6 +160,7 @@ export async function programarFase(_previo: EstadoCultivo | null, datos: FormDa
 }
 
 export async function cancelarFase(datos: FormData): Promise<void> {
+  await exigirSesion();
   const p = buscarProgramacion(entero(datos, "id"));
   if (!p) return;
   cancelarProgramacion(p.id);

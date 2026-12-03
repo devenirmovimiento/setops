@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BotonSalir } from "./componentes/boton-salir";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/">Estaciones</Link>
             <Link href="/cultivos">Cultivos</Link>
           </nav>
+          <BotonSalir />
         </header>
         <main id="contenido" tabIndex={-1}>
           {children}
