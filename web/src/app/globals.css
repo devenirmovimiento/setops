@@ -144,11 +144,14 @@ main:focus {
   }
 }
 
+/* Una sola columna que puede encoger: sin minmax(0, …), una sección con algo ancho (un
+   desplegable con un texto largo, una tabla) ensancha toda la página en el móvil. */
 main {
   max-width: 64rem;
   margin: 0 auto;
   padding: 1.5rem 1rem 4rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2.5rem;
 }
 
@@ -1066,8 +1069,10 @@ button.peligro {
   font-size: 0.85rem;
 }
 
+/* minmax(0, 1fr): el desplegable de perfiles, con su texto largo, no ensancha el panel. */
 .consignas {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -1189,6 +1194,8 @@ select {
   background: var(--papel);
   flex: 1;
   min-width: 14rem;
+  /* Un texto de opción largo no ensancha la página: el desplegable se queda en su caja. */
+  max-width: 100%;
 }
 
 .formulario-firmware,
@@ -1569,9 +1576,82 @@ textarea {
   grid-template-columns: 15rem 4.5rem 1fr;
 }
 
+/* Hasta 40rem (el móvil, 360 px incluidos), además: todo lo que se toca mide al menos
+   44 px de alto (WCAG 2.5.5 y la guía de Apple), sin cambiar cómo se ve en el escritorio. */
 @media (max-width: 40rem) {
   .alertas-resueltas .evento {
     grid-template-columns: 1fr;
     gap: 0.1rem;
+  }
+
+  .cabecera {
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.5rem 1rem;
+  }
+
+  .navegacion {
+    flex-wrap: wrap;
+    gap: 0 0.25rem;
+  }
+
+  .navegacion a,
+  .rangos a,
+  a.boton {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .navegacion a {
+    padding: 0 0.45rem;
+  }
+
+  .rangos {
+    flex-wrap: wrap;
+  }
+
+  button,
+  select,
+  input:not([type="checkbox"], [type="radio"]) {
+    min-height: 44px;
+  }
+
+  button.pequeno {
+    padding: 0.3rem 0.8rem;
+    font-size: 0.85rem;
+  }
+
+  /* Los botones con aspecto de enlace («Borrar», «Quitar») y los enlaces que los imitan. */
+  button.discreto,
+  a.discreto {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  summary {
+    padding: 0.65rem 0;
+  }
+
+  /* Casillas y opciones: la etiqueta entera es la zona táctil. */
+  .casilla input,
+  .tipos-anotacion input {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  /* La casilla, a la altura de la primera línea de su etiqueta (que ya mide 44 px). */
+  .casilla input {
+    margin-top: calc((44px - 1.35rem) / 2);
+  }
+
+  .casilla label,
+  .tipos-anotacion label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
   }
 }

@@ -1,6 +1,6 @@
 // Contraseña opcional de acceso a la web (README.md, «Contraseña de acceso»). Sin
-// usuarios: si `SETOPS_CLAVE` está definida, todo pide una sesión salvo `GET /api/salud` y
-// la página de entrada; sin ella, la web sigue abierta como siempre.
+// usuarios: si `SETOPS_CLAVE` está definida, todo pide una sesión salvo `GET /api/salud`, la
+// página de entrada, el manifiesto y los iconos; sin ella, la web sigue abierta como siempre.
 //
 // La sesión es una cookie firmada con HMAC-SHA256 que lleva su caducidad:
 // `<caduca en segundos Unix>.<firma en base64url>`. La clave de la firma se deriva de
@@ -17,8 +17,20 @@ export const COOKIE_SESION = "setops_sesion";
 export const DURACION_SESION_S = 30 * 24 * 3600;
 export const RUTA_ENTRAR = "/entrar";
 
-/** Rutas que no piden sesión aunque haya contraseña. */
-const RUTAS_LIBRES = new Set([RUTA_ENTRAR, "/api/salud"]);
+/**
+ * Rutas que no piden sesión aunque haya contraseña. El manifiesto y los iconos
+ * (src/app/manifest.ts, src/lib/icono.ts) los pide el navegador sin cookie al añadir la web
+ * a la pantalla de inicio, y no dicen nada de las estaciones.
+ */
+const RUTAS_LIBRES = new Set([
+  RUTA_ENTRAR,
+  "/api/salud",
+  "/manifest.webmanifest",
+  "/icon.svg",
+  "/apple-icon.png",
+  "/icono-192.png",
+  "/icono-512.png",
+]);
 
 /** La contraseña configurada, o `null` si la web va sin contraseña (variable ausente o vacía). */
 export function claveConfigurada(entorno: Record<string, string | undefined> = process.env): string | null {

@@ -1,0 +1,139 @@
+// Icono y manifiesto para añadir la web a la pantalla de inicio (web/README.md, «En el
+// móvil»): el manifiesto es JSON válido con los campos que piden los navegadores, los
+// archivos del icono coinciden con src/lib/icono.ts, sus colores son los de globals.css y
+// no hay service worker.
+
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
+import { describe, expect, it } from "vitest";
+import manifest, { COLOR_FONDO } from "@/app/manifest";
+import { COLORES_ICONO, archivosIconos, iconoPng, iconoSvg } from "@/lib/icono";
+import { rutaLibre } from "@/lib/sesion";
+
+const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const CSS = readFileSync(path.join(WEB, "src/app/globals.css"), "utf8");
+
+/** Ancho, alto y tipo de color de un PNG, de su cabecera IHDR. */
+function cabeceraPng(png: Buffer) {
+  expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  expect(png.toString("ascii", 12, 16)).toBe("IHDR");
+  return { ancho: png.readUInt32BE(16), alto: png.readUInt32BE(20), bits: png[24], tipo: png[25] };
+}
+
+/** Píxeles RGB de un PNG de los nuestros (un solo IDAT, sin filtros). */
+function pixeles(png: Buffer): { lado: number; en: (x: number, y: number) => string } {
+  const { ancho } = cabeceraPng(png);
+  const largo = png.readUInt32BE(33);
+  expect(png.toString("ascii", 37, 41)).toBe("IDAT");
+  const crudo = inflateSync(png.subarray(41, 41 + largo));
+  const fila = 1 + ancho * 3;
+  return {
+    lado: ancho,
+    en: (x, y) => {
+      const i = y * fila + 1 + x * 3;
+      return "#" + [crudo[i], crudo[i + 1], crudo[i + 2]].map((c) => c.toString(16).padStart(2, "0")).join("");
+    },
+  };
+}
+
+describe("manifiesto", () => {
+  const m = JSON.parse(JSON.stringify(manifest())) as Record<string, unknown>;
+
+  it("es JSON válido con nombre, idioma, modo, inicio y colores", () => {
+    expect(m).toMatchObject({
+      name: expect.stringContaining("setops"),
+      short_name: "setops",
+      lang: "es",
+      display: "standalone",
+      start_url: "/",
+      background_color: COLOR_FONDO,
+      theme_color: COLOR_FONDO,
+    });
+    expect((m.short_name as string).length).toBeLessThanOrEqual(12);
+  });
+
+  it("trae iconos PNG de 192 y 512 px, que existen en public/ y responden sin sesión", () => {
+    const iconos = m.icons as { src: string; sizes: string; type: string; purpose: string }[];
+    for (const lado of [192, 512]) {
+      for (const purpose of ["any", "maskable"]) {
+        expect(iconos).toContainEqual({ src: `/icono-${lado}.png`, sizes: `${lado}x${lado}`, type: "image/png", purpose });
+      }
+    }
+    for (const { src, sizes } of iconos) {
+      const png = readFileSync(path.join(WEB, "public", src));
+      const { ancho, alto } = cabeceraPng(png);
+      expect(`${ancho}x${alto}`, src).toBe(sizes);
+      expect(rutaLibre(src), src).toBe(true);
+    }
+    expect(rutaLibre("/manifest.webmanifest")).toBe(true);
+    expect(rutaLibre("/icon.svg")).toBe(true);
+    expect(rutaLibre("/apple-icon.png")).toBe(true);
+  });
+
+  it("el color de fondo es --fondo del tema claro, el mismo que la barra del navegador", () => {
+    expect(CSS).toMatch(new RegExp(`--fondo: ${COLOR_FONDO};`));
+    const layout = readFileSync(path.join(WEB, "src/app/layout.tsx"), "utf8");
+    expect(layout).toContain(`color: "${COLOR_FONDO}"`);
+  });
+});
+
+describe("icono", () => {
+  it("los archivos versionados coinciden con src/lib/icono.ts (si no, `npm run iconos`)", () => {
+    for (const { ruta, contenido } of archivosIconos()) {
+      const versionado = readFileSync(path.join(WEB, ruta));
+      expect(versionado.equals(Buffer.from(contenido)), ruta).toBe(true);
+    }
+  });
+
+  it("sus colores son valores de las variables de globals.css", () => {
+    expect(CSS).toContain(`--musgo: light-dark(${COLORES_ICONO.fondo},`);
+    expect(CSS).toMatch(new RegExp(`--ambar: light-dark\\(#[0-9a-f]+, ${COLORES_ICONO.sombrero}\\)`));
+    expect(CSS).toContain(`--papel: light-dark(${COLORES_ICONO.pie},`);
+  });
+
+  it("el SVG es una seta: fondo, pie, sombrero y motas, solo con esos colores", () => {
+    const svg = iconoSvg();
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 512 512">/);
+    const colores = new Set([...svg.matchAll(/fill="(#[0-9a-f]{6})"/g)].map((r) => r[1]));
+    expect(colores).toEqual(new Set(Object.values(COLORES_ICONO)));
+    expect(svg).not.toMatch(/<script|href=/);
+  });
+
+  it("el PNG va a sangre (fondo en las esquinas) y con la seta en la zona segura de «maskable»", () => {
+    const { lado, en } = pixeles(iconoPng(192));
+    expect(lado).toBe(192);
+    for (const [x, y] of [[0, 0], [191, 0], [0, 191], [191, 191]]) expect(en(x, y)).toBe(COLORES_ICONO.fondo);
+    expect(en(96, 75)).toBe(COLORES_ICONO.sombrero); // Sombrero.
+    expect(en(96, 130)).toBe(COLORES_ICONO.pie); // Pie.
+    // Fuera del círculo de radio 0,4 x lado (la zona que no recorta ninguna máscara) solo hay fondo.
+    const centro = lado / 2;
+    for (let y = 0; y < lado; y++) {
+      for (let x = 0; x < lado; x++) {
+        if (Math.hypot(x + 0.5 - centro, y + 0.5 - centro) > 0.4 * lado) expect(en(x, y)).toBe(COLORES_ICONO.fondo);
+      }
+    }
+  });
+
+  it("apple-icon.png es de 180 px", () => {
+    expect(cabeceraPng(readFileSync(path.join(WEB, "src/app/apple-icon.png")))).toMatchObject({ ancho: 180, alto: 180 });
+  });
+});
+
+describe("sin service worker", () => {
+  function archivos(carpeta: string): string[] {
+    return readdirSync(carpeta).flatMap((e) => {
+      const ruta = path.join(carpeta, e);
+      return statSync(ruta).isDirectory() ? archivos(ruta) : [ruta];
+    });
+  }
+
+  it("no hay archivo de service worker ni llamada a serviceWorker.register", () => {
+    const todos = [...archivos(path.join(WEB, "src")), ...(existsSync(path.join(WEB, "public")) ? archivos(path.join(WEB, "public")) : [])];
+    expect(todos.filter((a) => /(^|[/\\])(sw|service-?worker)\.[a-z]+$/i.test(a))).toEqual([]);
+    for (const a of todos.filter((a) => /\.(ts|tsx|js|mjs)$/.test(a))) {
+      expect(readFileSync(a, "utf8"), a).not.toMatch(/serviceWorker\s*\.\s*register/);
+    }
+  });
+});

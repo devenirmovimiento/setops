@@ -11,6 +11,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
+  libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
+  360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
+  pantallas de hasta 40rem, botones, campos, enlaces de la cabecera y casillas miden al
+  menos 44 px de alto.
 - Sección «Probar las salidas» en el panel de cada estación, si su firmware anuncia la
   capacidad `prueba`: una tabla con el pin de cada salida, a qué nivel se activa, el
   nivel que el firmware pone ahora y si el relé debería estar activado, con los botones
