@@ -224,13 +224,16 @@ ese recolector y no de las estaciones, así que cada caja recibe la misma carga 
 haya varios navegadores con el panel abierto.
 
 - **Portada** (`/`): una tarjeta por estación con las lecturas y los actuadores. Se
-  actualiza sola cada 5 s.
+  actualiza sola cada 5 s; el botón «Pausar la actualización», junto a la hora, la para
+  (y la reanuda) en todas las páginas hasta que se vuelva a pulsar.
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada actuador con su estado y su motivo (`en consigna`, `bajo consigna`,
   `tiempo máximo`…), las consignas en uso y las gráficas de HR, CO₂ y temperatura de las
   últimas 24 h, 7 días o 30 días con la consigna superpuesta (franja objetivo ± banda; en
   CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días, promedios de 10 y 30 min.
-  Los ratos sin datos (estación o web apagadas) salen como huecos.
+  Los ratos sin datos (estación o web apagadas) salen como huecos. Bajo cada gráfica,
+  en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
+  desplegable con la media de cada hora, para quien no ve la gráfica.
 - **Exportar a CSV** (`GET /estaciones/<id>/exportar.csv?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`,
   al pie del histórico del panel y en cada tarjeta de la portada): las lecturas tal cual
   se guardaron, una por minuto y sin promediar, de los días pedidos (ambos incluidos, en
@@ -241,6 +244,10 @@ haya varios navegadores con el panel abierto.
   va vacío. El archivo se llama `setops-<nombre>-<desde>-<hasta>.csv` y se genera por
   trozos mientras se descarga, así que un año entero no carga la memoria. Una fecha que
   no vale responde 400 y una estación que no existe, 404.
+- **Accesibilidad**: enlace «Saltar al contenido», foco visible, colores de texto con
+  contraste AA de 4,5:1 (comprobados en `tests/accesibilidad.test.ts`) y sin animaciones
+  con `prefers-reduced-motion`. Los avisos y las alertas no son regiones vivas: a los
+  lectores de pantalla se les anuncia solo el que aparece, no la lista en cada refresco.
 - **Cambiar consignas** (en el panel de cada estación): un formulario con las once
   consignas de `PUT /api/consignas`, cada una con su rango al lado. Avisa mientras se
   escribe de lo que está fuera de rango o incumple una regla entre campos (p. ej. HR
@@ -363,6 +370,10 @@ de instalación (`/api/ajustes`) al cambiarlos (en `datos/simulador/<nombre>.jso
 `<nombre>.ajustes.json`, o en la carpeta de `--datos`) y los recupera al reiniciar el
 simulador. Si hay ajustes guardados, mandan sobre `--sin-calentador`. Con
 `--sin-persistencia` arranca siempre con los de fábrica.
+También atiende `POST /api/calibracion/co2` con las reglas del firmware: responde
+`409 no_preparado` hasta que el SCD40 simulado lleva 3 minutos midiendo sin fallos (el
+primer minuto tras arrancar, porque empieza con dos de historia) y, tras calibrar, deja
+el CO₂ sin lectura hasta la siguiente medida.
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar

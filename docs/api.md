@@ -54,7 +54,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna` en esta versión; `token` cuando la haya (ver más abajo) |
-| `capacidades` | `consignas,ota,diagnostico,ajustes` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -77,6 +77,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `PUT` | `/api/consignas` | Cambiar consignas |
 | `GET` | `/api/ajustes` | Ajustes de la instalación (calentador, altitud, autocalibración del CO₂) |
 | `PUT` | `/api/ajustes` | Cambiar ajustes de la instalación |
+| `POST` | `/api/calibracion/co2` | Recalibrar el SCD40 con una concentración de CO₂ conocida |
 | `POST` | `/api/ota` | Actualizar el firmware por WiFi (con contraseña) |
 
 ### `GET /api/info`
@@ -97,7 +98,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico", "ajustes"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -130,6 +131,7 @@ para que la web no tenga que deducirlo de `version`:
 | `ota` | `POST /api/ota`. Que el firmware lo sepa hacer no quiere decir que esté activo: eso lo dice `ota.habilitado` |
 | `diagnostico` | El grupo `diagnostico` de `GET /api/estado`: motivo del último reinicio, memoria libre y retraso del lazo |
 | `ajustes` | `GET` y `PUT /api/ajustes`. Sin ella, el calentador solo se cambia en el portal del firmware |
+| `calibracion_co2` | `POST /api/calibracion/co2`, y además el firmware envía al SCD40 `altitud_m` y `co2_autocalibracion` de `/api/ajustes` y lo cuenta en `sensores.scd40.configurado` de `GET /api/estado`. Sin ella esos dos ajustes solo se guardan |
 
 Reglas:
 
@@ -143,7 +145,7 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `diagnostico` y `ajustes`.
+  `consignas`, `diagnostico`, `ajustes` y `calibracion_co2`.
 
 ### `GET /api/estado`
 
@@ -302,6 +304,7 @@ fallo:
 | `sensores.sht45.temperatura_c`, `humedad_pct` | número \| null | `null` si `ok` es `false` |
 | `sensores.scd40.co2_ppm` | entero \| null | `null` si `ok` es `false` |
 | `sensores.scd40.temperatura_c`, `humedad_pct` | número \| null | Solo de contraste: el SCD40 mide mal la HR por encima del ~90 % |
+| `sensores.scd40.configurado` | booleano | `true` si el sensor aceptó `altitud_m` y `co2_autocalibracion` de `/api/ajustes` tal como están ahora. `false` al arrancar, durante los segundos que tarda en aplicarse un cambio y mientras el sensor no contesta: hasta entonces mide con lo que tuviera (de fábrica, altitud 0 y autocalibración activa). Solo con la capacidad `calibracion_co2`; va detrás de `edad_s` (los ejemplos de arriba no lo muestran) |
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45, CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja: `calentador_instalado` de `/api/ajustes`). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
 | `actuadores.<id>.encendido` | booleano | Estado real de la salida |
@@ -309,7 +312,7 @@ fallo:
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
 | `actuadores.<id>.encendido_s` | entero | Segundos que lleva encendido en este tramo; `0` si está apagado |
 | `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad; `0` si no está bloqueado |
-| `fallos` | array | Fallos activos: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura |
+| `fallos` | array | Fallos activos: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
 | `fallos[].sensor` | string | `sht45` o `scd40` |
 | `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`) |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
@@ -350,7 +353,9 @@ desactivar desde la API:
   calentador apagados con `motivo: "fallo_sensor"`. El calentador no usa la temperatura
   del SCD40 como respaldo. Al volver el sensor se decide de nuevo desde apagado.
 - **SCD40 caído**: el ventilador sigue con el ciclo mínimo de renovación (más aire fresco
-  es la opción segura) y deja de reaccionar al CO₂.
+  es la opción segura) y deja de reaccionar al CO₂. Lo mismo durante una recalibración
+  (`POST /api/calibracion/co2`) y hasta la primera medida posterior: la lectura de antes
+  de calibrar se descarta.
 - **Tiempo máximo**: un actuador que llega a su `tiempos_maximos.*` se apaga y queda
   bloqueado `tiempos_maximos.pausa_s` antes de poder volver a encenderse. Mientras dura
   el bloqueo el motivo es `tiempo_maximo`, aunque además falle su sensor. El tiempo
@@ -554,8 +559,14 @@ Host: setops-caja1.local
 | `altitud_m` | entero | 0 a 3000 | `0` | Altitud de la caja sobre el nivel del mar, en metros. Sirve para compensar la presión en la medida del CO₂ |
 | `co2_autocalibracion` | booleano | `true` / `false` | `false` | Autocalibración automática del SCD40. Supone que el sensor ve aire de ~400 ppm al menos una vez por semana, cosa que en una cámara de fructificación cerrada no ocurre: por eso de fábrica va apagada |
 
-En esta versión del firmware `altitud_m` y `co2_autocalibracion` solo se guardan y se
-devuelven; todavía no se aplican al SCD40. `calentador_instalado` sí se aplica.
+Con la capacidad `calibracion_co2` el firmware envía `altitud_m` y
+`co2_autocalibracion` al SCD40 cada vez que arranca la medida (al encender, tras un
+cambio de ajustes y cuando el sensor se recupera de un fallo), y
+`sensores.scd40.configurado` de `/api/estado` dice si los aceptó. El sensor solo se deja
+configurar en reposo: al cambiar uno de los dos, la estación para la medida medio
+segundo, lo aplica y vuelve a arrancar; el CO₂ sigue con su última lectura y hay dato
+nuevo en unos 6 s. Cambiar solo `calentador_instalado` no toca el sensor. Un firmware
+con `ajustes` pero sin `calibracion_co2` solo guarda y devuelve esos dos campos.
 
 Un firmware anterior a esta API guardaba el calentador solo desde el portal: al
 actualizar, la estación conserva ese valor como `calentador_instalado`.
@@ -621,6 +632,76 @@ Content-Type: application/json; charset=utf-8
 Los booleanos solo admiten `true` o `false` (ni `0`/`1` ni cadenas) y `altitud_m` solo
 enteros: `620.5` es un error, no se redondea. Los errores de forma (`400`, `405` con
 `Allow: GET, PUT`, `413`, `415`, `500`, `503`) son los mismos que en `/api/consignas`.
+
+### `POST /api/calibracion/co2`
+
+Recalibración forzada del SCD40: se le dice qué concentración de CO₂ hay **de verdad**
+y el sensor corrige su medida para que coincida. Solo con la capacidad
+`calibracion_co2`. Cuándo y cómo hacerla, en [hardware.md](hardware.md), «Calibrar el
+CO₂».
+
+```http
+POST /api/calibracion/co2 HTTP/1.1
+Host: setops-caja1.local
+Content-Type: application/json
+
+{ "referencia_ppm": 420 }
+```
+
+| Campo | Tipo | Valores | Notas |
+|---|---|---|---|
+| `referencia_ppm` | entero | 400 a 2000 | Obligatorio. La concentración real de CO₂ en la que está el sensor: entre 420 y 430 ppm al aire libre, o lo que marque un medidor de referencia |
+
+Respuesta `200`, cuando el sensor la acepta:
+
+```json
+{ "referencia_ppm": 420, "correccion_ppm": -50 }
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `referencia_ppm` | entero | La que se envió |
+| `correccion_ppm` | entero | Lo que se ha movido la medida, en ppm. Negativa si el sensor medía de más: con `-50`, donde antes daba 470 ahora da 420 |
+
+Qué pasa en la estación:
+
+- Solo se intenta si el SCD40 lleva **al menos 3 minutos seguidos midiendo sin fallos**
+  y con la configuración de `/api/ajustes` aplicada (lo pide el sensor para que la
+  corrección valga). Si no, responde `409 no_preparado` sin tocar nada. La cuenta
+  vuelve a empezar con cada fallo de lectura, cada cambio de `altitud_m` o
+  `co2_autocalibracion` y cada recalibración.
+- La estación **tarda cerca de un segundo en responder** (para la medida, 500 ms; manda
+  la referencia y espera 400 ms a la corrección) y en ese tiempo no atiende otras
+  peticiones ni mueve el lazo; los actuadores se quedan como estaban.
+- Después el SCD40 vuelve a arrancar y da su primera medida a los ~6 s. Hasta entonces
+  va con `ok: false`, `co2_ppm: null` y `edad_s: null`, sin entrada en `fallos`, y el
+  ventilador hace solo la renovación mínima, como con el sensor caído.
+- La corrección se guarda en el propio sensor y sobrevive a los apagones.
+
+Errores propios (los de forma, `400`, `413`, `415` y `503`, son los de
+`/api/consignas`; `405` lleva `Allow: POST`):
+
+| HTTP | `codigo` | Cuándo |
+|---|---|---|
+| 409 | `no_preparado` | El SCD40 no lleva 3 minutos midiendo sin fallos, está caído o aún no tiene aplicada la configuración. No se ha calibrado nada: reintentar más tarde |
+| 422 | `calibracion_invalida` | Falta `referencia_ppm`, no es un entero, está fuera de 400–2000 o hay un campo desconocido. `detalles` dice cuál |
+| 500 | `calibracion_rechazada` | El sensor contestó que no la acepta. Sigue con la calibración que tenía |
+| 500 | `error_interno` | El sensor no contestó o su respuesta llegó corrupta: no se sabe si se aplicó. Mirar `fallos` en `/api/estado` y repetir |
+
+```http
+HTTP/1.1 409 Conflict
+Content-Type: application/json; charset=utf-8
+```
+
+```json
+{
+  "error": {
+    "codigo": "no_preparado",
+    "mensaje": "El SCD40 tiene que llevar al menos 3 minutos midiendo sin fallos; no se ha calibrado nada",
+    "detalles": []
+  }
+}
+```
 
 ### `POST /api/ota`
 
@@ -726,9 +807,12 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 404 | `no_encontrado` | Ruta que no existe |
 | 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
-| 415 | `tipo_no_soportado` | `PUT` sin `Content-Type: application/json` |
+| 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
+| 415 | `tipo_no_soportado` | `PUT` o `POST` sin `Content-Type: application/json` |
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
 | 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |
+| 422 | `calibracion_invalida` | Lo mismo en `POST /api/calibracion/co2` |
+| 500 | `calibracion_rechazada` | El SCD40 no aceptó la recalibración |
 | 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes) anteriores siguen en uso |
 | 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
 

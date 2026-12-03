@@ -237,7 +237,14 @@ Con un sensor desenchufado, `/api/estado` sigue respondiendo `200`: ese sensor s
   firmware enciende su calentador interno 1 s por minuto hasta que se recupera,
   descartando las lecturas de los 20 s siguientes a cada pulso.
 - **SCD40** (0x62): medida periódica, un dato cada 5 s. Si deja de dar datos (p. ej.
-  porque perdió la alimentación un momento) se vuelve a arrancar solo.
+  porque perdió la alimentación un momento) se vuelve a arrancar solo. Antes de cada
+  arranque de la medida, con el sensor en reposo, se le envían la altitud y el estado de
+  la autocalibración de `/api/ajustes` (viven en la RAM del sensor, por eso se repiten);
+  si un ajuste cambia, se para, se configura y se vuelve a arrancar.
+  `POST /api/calibracion/co2` hace la recalibración forzada: exige 3 minutos midiendo
+  sin fallos, bloquea el bucle cerca de un segundo y deja el SCD40 sin lectura hasta su
+  siguiente medida. Comandos y tiempos, con la sección de la hoja de datos de Sensirion,
+  en `lib/setops_core/src/sensores.h` (`setops::scd40`).
 - Todas las tramas llevan CRC y se comprueba. Una lectura con más de 30 s no vale.
 - Un fallo suelto (un CRC, un sensor que no contesta una vez) no tumba el sensor: hacen
   falta 3 seguidos sin una lectura válida entre medias (`FALLOS_SEGUIDOS_PARA_CAIDO` en
@@ -279,7 +286,7 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 |---|---|
 | `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API y las reglas de la actualización por WiFi (`ota.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo |
-| `src/bus_sensores.*` | Lectura por I²C |
+| `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
 | `src/salidas.*` | Pines de los actuadores |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |

@@ -1,5 +1,5 @@
 // Tramas I2C del SHT45 y del SCD40 y seguimiento del estado de cada sensor.
-// Lógica pura (sin Arduino): el bus lo maneja src/sensores.cpp.
+// Lógica pura (sin Arduino): el bus lo maneja src/bus_sensores.cpp.
 #pragma once
 
 #include <stddef.h>
@@ -38,6 +38,129 @@ CodigoFallo interpretar_scd40(const uint8_t trama[9], LecturaScd40& lectura);
 // Respuesta de 3 bytes a get_data_ready_status. Devuelve false si el CRC no cuadra.
 bool interpretar_dato_listo_scd40(const uint8_t trama[3], bool& listo);
 
+// --- Configuración y recalibración del SCD40 ---------------------------------------
+//
+// Códigos y tiempos de la hoja de datos del SCD4x de Sensirion (versión 1.7, abril de
+// 2025), tabla 9 de la sección 3.5 «SCD4x Command Overview». Cada comando tiene además
+// su apartado, que es el que se cita junto a cada constante. Las palabras son de 16 bits
+// con el byte alto primero y cada una lleva detrás su CRC-8 (secciones 3.3 y 3.12).
+namespace scd40 {
+constexpr uint16_t EMPEZAR = 0x21B1;     // 3.6.1 start_periodic_measurement
+constexpr uint16_t LEER = 0xEC05;        // 3.6.2 read_measurement (1 ms)
+constexpr uint16_t PARAR = 0x3F86;       // 3.6.3 stop_periodic_measurement (500 ms)
+constexpr uint16_t ALTITUD = 0x2427;     // 3.7.3 set_sensor_altitude (1 ms)
+constexpr uint16_t RECALIBRAR = 0x362F;  // 3.8.1 perform_forced_recalibration (400 ms)
+constexpr uint16_t AUTOCALIBRACION = 0x2416;  // 3.8.2 set_automatic_self_calibration_enabled (1 ms)
+constexpr uint16_t DATO_LISTO = 0xE4B8;  // 3.9.2 get_data_ready_status (1 ms)
+
+// Tiempo de ejecución de cada comando: hasta que pasa, el sensor no atiende otro.
+constexpr uint32_t ESPERA_PARADA_MS = 500;         // 3.6.3
+constexpr uint32_t ESPERA_AJUSTE_MS = 1;           // 3.7.3 y 3.8.2
+constexpr uint32_t ESPERA_RECALIBRACION_MS = 400;  // 3.8.1
+
+// La altitud y la autocalibración solo se aceptan en reposo (columna «During meas.» de
+// la tabla 9) y viven en la RAM del sensor (3.10.1): se pierden si se queda sin
+// corriente. Por eso se envían cada vez que se arranca la medida, y no se usa
+// persist_settings, que gasta una EEPROM de 2000 escrituras.
+constexpr int ALTITUD_MAXIMA_M = 3000;  // 3.7.3: de 0 a 3000 m
+
+// 3.8.1, paso 1: antes de recalibrar, el sensor tiene que llevar al menos 3 minutos
+// midiendo en el modo de trabajo y en aire de concentración constante.
+constexpr uint32_t ESTABLE_TRAS_S = 180;
+}  // namespace scd40
+
+// Trama de 5 bytes de una escritura con argumento (secuencia «write» de la sección
+// 3.4): el comando, la palabra y el CRC de la palabra.
+constexpr size_t TRAMA_ESCRITURA_SCD40 = 5;
+void codificar_escritura_scd40(uint16_t comando, uint16_t argumento,
+                               uint8_t trama[TRAMA_ESCRITURA_SCD40]);
+
+// set_sensor_altitude: metros sobre el nivel del mar, recortados a 0-3000.
+void trama_altitud_scd40(int altitud_m, uint8_t trama[TRAMA_ESCRITURA_SCD40]);
+// set_automatic_self_calibration_enabled: 1 la activa, 0 la apaga.
+void trama_autocalibracion_scd40(bool activa, uint8_t trama[TRAMA_ESCRITURA_SCD40]);
+// perform_forced_recalibration: la concentración real de CO2, en ppm.
+void trama_recalibracion_scd40(int referencia_ppm, uint8_t trama[TRAMA_ESCRITURA_SCD40]);
+
+enum class RespuestaRecalibracion { Aceptada, Rechazada, Crc };
+
+// Respuesta de 3 bytes a perform_forced_recalibration (3.8.1): 0xFFFF si el sensor la
+// rechaza; si no, la corrección aplicada es la palabra menos 0x8000, en ppm (negativa
+// si el sensor medía de más). Solo toca `correccion_ppm` si es Aceptada.
+RespuestaRecalibracion interpretar_recalibracion_scd40(const uint8_t trama[3],
+                                                       int& correccion_ppm);
+
+// Lo que /api/ajustes pide al SCD40.
+struct ConfigScd40 {
+  int altitud_m = 0;
+  bool autocalibracion = false;
+
+  bool operator==(const ConfigScd40& otra) const {
+    return altitud_m == otra.altitud_m && autocalibracion == otra.autocalibracion;
+  }
+  bool operator!=(const ConfigScd40& otra) const { return !(*this == otra); }
+};
+
+// Decide cuándo hay que (re)configurar el SCD40: compara lo que piden los ajustes con
+// lo último que el sensor aceptó. Como el sensor solo se deja configurar en reposo,
+// «pendiente» quiere decir «hay que parar la medida, configurar y volver a arrancar».
+class ConfiguracionScd40 {
+ public:
+  // Lo que piden los ajustes ahora. Se puede llamar en cada vuelta.
+  void desear(const ConfigScd40& config) { deseada_ = config; }
+  const ConfigScd40& deseada() const { return deseada_; }
+
+  // true si el sensor no tiene lo deseado, o no se sabe qué tiene.
+  bool pendiente() const { return !hay_aplicada_ || aplicada_ != deseada_; }
+  // true si el sensor aceptó justo lo que piden los ajustes (`configurado` en /api/estado).
+  bool aplicada() const { return !pendiente(); }
+
+  // El sensor ha aceptado `config` (la que se envió, que puede no ser ya la deseada).
+  void aceptada(const ConfigScd40& config);
+  // Ya no se sabe qué tiene el sensor: falló al configurarlo o se va a rearrancar la
+  // medida (puede haberse quedado sin corriente y haber vuelto a sus valores de fábrica).
+  void olvidar() { hay_aplicada_ = false; }
+
+ private:
+  ConfigScd40 deseada_;
+  ConfigScd40 aplicada_;
+  bool hay_aplicada_ = false;
+};
+
+// Lleva la cuenta de cuánto tiempo seguido lleva el SCD40 midiendo sin fallos, que es
+// lo que hace falta para recalibrarlo (scd40::ESTABLE_TRAS_S).
+class EstabilidadScd40 {
+ public:
+  // La medida periódica acaba de arrancar.
+  void arranca(uint32_t ahora_s);
+  // Cualquier fallo de lectura (bus, CRC, fuera de rango) vuelve a empezar la cuenta.
+  void fallo(uint32_t ahora_s);
+  // La medida se ha parado (reconfiguración, recalibración o sensor que no contesta).
+  void parada() { midiendo_ = false; }
+
+  bool midiendo() const { return midiendo_; }
+  // Segundos seguidos midiendo sin fallos; 0 si no está midiendo.
+  uint32_t estable_s(uint32_t ahora_s) const;
+  bool preparado(uint32_t ahora_s) const { return midiendo_ && estable_s(ahora_s) >= scd40::ESTABLE_TRAS_S; }
+
+ private:
+  bool midiendo_ = false;
+  uint32_t desde_s_ = 0;
+};
+
+// Resultado de una recalibración forzada, tal como lo necesita POST /api/calibracion/co2.
+enum class EstadoCalibracionCo2 {
+  Hecha,        // el sensor la aceptó; `correccion_ppm` vale
+  NoPreparado,  // no lleva scd40::ESTABLE_TRAS_S midiendo sin fallos: ni se intentó
+  Rechazada,    // el sensor contestó que no (0xFFFF)
+  FalloBus,     // el sensor no contestó o la respuesta llegó corrupta
+};
+
+struct ResultadoCalibracionCo2 {
+  EstadoCalibracionCo2 estado = EstadoCalibracionCo2::NoPreparado;
+  int correccion_ppm = 0;
+};
+
 // Una lectura es vieja, y el sensor deja de estar `ok`, pasados estos segundos. Es una
 // salvaguarda: ningún otro ajuste de este archivo alarga ese plazo.
 constexpr uint32_t EDAD_MAXIMA_S = 30;
@@ -57,6 +180,10 @@ class SeguimientoSensor {
   // Una lectura válida borra el fallo y pone a cero la cuenta de fallos seguidos.
   void lectura_valida(uint32_t ahora_s);
   void fallo(uint32_t ahora_s, CodigoFallo codigo);
+  // Descarta la última lectura sin que sea un fallo: el sensor queda como recién
+  // arrancado (ni `ok` ni fallo activo hasta EDAD_MAXIMA_S). Para cuando la lectura
+  // guardada deja de valer por algo que ha hecho el firmware, como recalibrar.
+  void invalidar(uint32_t ahora_s);
 
   // true si hay una lectura válida de no más de EDAD_MAXIMA_S y no hay fallo activo
   // (FALLOS_SEGUIDOS_PARA_CAIDO seguidos, o saturación).

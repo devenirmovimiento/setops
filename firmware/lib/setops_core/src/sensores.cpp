@@ -82,6 +82,59 @@ bool interpretar_dato_listo_scd40(const uint8_t trama[3], bool& listo) {
   return true;
 }
 
+void codificar_escritura_scd40(uint16_t comando, uint16_t argumento,
+                               uint8_t trama[TRAMA_ESCRITURA_SCD40]) {
+  trama[0] = static_cast<uint8_t>(comando >> 8);
+  trama[1] = static_cast<uint8_t>(comando & 0xFF);
+  trama[2] = static_cast<uint8_t>(argumento >> 8);
+  trama[3] = static_cast<uint8_t>(argumento & 0xFF);
+  trama[4] = crc8_sensirion(trama + 2, 2);
+}
+
+void trama_altitud_scd40(int altitud_m, uint8_t trama[TRAMA_ESCRITURA_SCD40]) {
+  if (altitud_m < 0) altitud_m = 0;
+  if (altitud_m > scd40::ALTITUD_MAXIMA_M) altitud_m = scd40::ALTITUD_MAXIMA_M;
+  codificar_escritura_scd40(scd40::ALTITUD, static_cast<uint16_t>(altitud_m), trama);
+}
+
+void trama_autocalibracion_scd40(bool activa, uint8_t trama[TRAMA_ESCRITURA_SCD40]) {
+  codificar_escritura_scd40(scd40::AUTOCALIBRACION, activa ? 1 : 0, trama);
+}
+
+void trama_recalibracion_scd40(int referencia_ppm, uint8_t trama[TRAMA_ESCRITURA_SCD40]) {
+  // La API ya valida el rango; aquí solo se evita que un valor imposible dé la vuelta.
+  if (referencia_ppm < 0) referencia_ppm = 0;
+  if (referencia_ppm > 0xFFFF) referencia_ppm = 0xFFFF;
+  codificar_escritura_scd40(scd40::RECALIBRAR, static_cast<uint16_t>(referencia_ppm), trama);
+}
+
+RespuestaRecalibracion interpretar_recalibracion_scd40(const uint8_t trama[3],
+                                                       int& correccion_ppm) {
+  if (!palabra_valida(trama)) return RespuestaRecalibracion::Crc;
+  uint16_t valor = palabra(trama);
+  if (valor == 0xFFFF) return RespuestaRecalibracion::Rechazada;
+  correccion_ppm = static_cast<int>(valor) - 0x8000;
+  return RespuestaRecalibracion::Aceptada;
+}
+
+void ConfiguracionScd40::aceptada(const ConfigScd40& config) {
+  aplicada_ = config;
+  hay_aplicada_ = true;
+}
+
+void EstabilidadScd40::arranca(uint32_t ahora_s) {
+  midiendo_ = true;
+  desde_s_ = ahora_s;
+}
+
+void EstabilidadScd40::fallo(uint32_t ahora_s) { desde_s_ = ahora_s; }
+
+uint32_t EstabilidadScd40::estable_s(uint32_t ahora_s) const {
+  return midiendo_ ? ahora_s - desde_s_ : 0;
+}
+
+void SeguimientoSensor::invalidar(uint32_t ahora_s) { *this = SeguimientoSensor(ahora_s); }
+
 void SeguimientoSensor::lectura_valida(uint32_t ahora_s) {
   tiene_valida_ = true;
   ultima_valida_s_ = ahora_s;

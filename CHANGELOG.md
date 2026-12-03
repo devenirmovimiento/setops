@@ -13,6 +13,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versión
 (0.4.0) antes de publicarlo.
 
+- El SCD40 recibe la altitud y el estado de la autocalibración de `/api/ajustes` (antes
+  medía con los de fábrica del sensor: altitud 0 y autocalibración activa), y
+  `POST /api/calibracion/co2` lo recalibra con una concentración conocida. Capacidad
+  nueva `calibracion_co2` y `sensores.scd40.configurado` en `/api/estado`.
 - Un sensor solo se da por caído tras 3 fallos seguidos o cuando su última lectura
   válida es demasiado vieja; la saturación sigue siendo inmediata.
 - Si los dos sensores fallan seguidos, se libera el bus I²C (9 pulsos de SCL) y se

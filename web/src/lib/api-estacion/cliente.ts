@@ -8,6 +8,7 @@ import {
   motivoIncompatible,
   type Ajustes,
   type AjustesParciales,
+  type CalibracionCo2,
   type Consignas,
   type ConsignasParciales,
   type CuerpoError,
@@ -21,7 +22,7 @@ import {
 
 /**
  * Error al hablar con una estación. `codigo` es el de la API (`consigna_invalida`,
- * `ajuste_invalido`, `ocupado`…) o uno de la web: `sin_conexion`, `tiempo_agotado`,
+ * `ajuste_invalido`, `no_preparado`, `ocupado`…) o uno de la web: `sin_conexion`, `tiempo_agotado`,
  * `respuesta_invalida`, `api_incompatible`.
  */
 export class ErrorEstacion extends Error {
@@ -227,6 +228,8 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
           temperatura_c: numeroONulo(scd, "temperatura_c", "sensores.scd40."),
           humedad_pct: numeroONulo(scd, "humedad_pct", "sensores.scd40."),
           edad_s: numeroONulo(scd, "edad_s", "sensores.scd40."),
+          // Opcional: solo lo mandan los firmwares con la capacidad `calibracion_co2`.
+          ...("configurado" in scd ? { configurado: booleano(scd, "configurado", "sensores.scd40.") } : {}),
         },
       },
       control: {
@@ -283,6 +286,17 @@ export function comprobarAjustes(v: unknown): Ajustes {
   });
 }
 
+/** Valida la respuesta de `POST /api/calibracion/co2`. */
+export function comprobarCalibracionCo2(v: unknown): CalibracionCo2 {
+  return validar("/api/calibracion/co2", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return {
+      referencia_ppm: numero(v, "referencia_ppm"),
+      correccion_ppm: numero(v, "correccion_ppm"),
+    };
+  });
+}
+
 export class ClienteEstacion {
   private readonly base: string;
   private readonly timeoutMs: number;
@@ -299,7 +313,7 @@ export class ClienteEstacion {
     this.versionApi = opciones.versionApi ?? null;
   }
 
-  private async peticion(metodo: "GET" | "PUT", ruta: string, cuerpo?: unknown): Promise<unknown> {
+  private async peticion(metodo: "GET" | "PUT" | "POST", ruta: string, cuerpo?: unknown): Promise<unknown> {
     let respuesta: Response;
     try {
       respuesta = await this.fetchImpl(`${this.base}${ruta}`, {
@@ -386,5 +400,19 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarAjustes(await this.peticion("PUT", "/api/ajustes", cambio));
+  }
+
+  /**
+   * `POST /api/calibracion/co2` (capacidad `calibracion_co2`): recalibra el SCD40
+   * diciéndole la concentración real de CO₂, entero de 400 a 2000 ppm. Falla con
+   * `no_preparado` (409) si el sensor no lleva 3 minutos midiendo sin fallos y con
+   * `calibracion_rechazada` si el sensor no la acepta. La estación tarda cerca de un
+   * segundo en responder y el SCD40 queda unos segundos sin lectura.
+   */
+  async calibrarCo2(referencia_ppm: number): Promise<CalibracionCo2> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarCalibracionCo2(await this.peticion("POST", "/api/calibracion/co2", { referencia_ppm }));
   }
 }

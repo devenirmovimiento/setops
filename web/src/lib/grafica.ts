@@ -162,3 +162,59 @@ export function porcentajeActividad(fraccion: number): string {
   if (fraccion > 0.99 && fraccion < 1) return "más del 99 %";
   return `${Math.round(fraccion * 100)} %`;
 }
+
+/** Resumen en texto de una serie: lo que una persona que no ve la gráfica necesita saber. */
+export interface ResumenSerie {
+  minimo: number;
+  maximo: number;
+  /** Media de los puntos con dato (promedios por cubo, todos del mismo tamaño). */
+  media: number;
+  /** Último punto con dato. */
+  ultimo: number;
+  /** Puntos con dato que entran en el resumen. */
+  puntos: number;
+}
+
+/** Mínimo, máximo, media y último valor de la serie, sin contar los nulos. `null` si no hay ninguno. */
+export function resumenSerie(serie: PuntoSerie[]): ResumenSerie | null {
+  const con = serie.filter((p): p is { t: number; v: number } => p.v !== null && Number.isFinite(p.v));
+  if (con.length === 0) return null;
+  let minimo = Infinity;
+  let maximo = -Infinity;
+  let suma = 0;
+  for (const p of con) {
+    if (p.v < minimo) minimo = p.v;
+    if (p.v > maximo) maximo = p.v;
+    suma += p.v;
+  }
+  const ultimo = con.reduce((a, b) => (b.t >= a.t ? b : a)).v;
+  return { minimo, maximo, media: suma / con.length, ultimo, puntos: con.length };
+}
+
+/** Una fila de la tabla alternativa de una gráfica: una hora de reloj. */
+export interface FilaHora {
+  /** Inicio de la hora en el reloj de la zona, en segundos Unix. */
+  t: number;
+  /** Media de la hora, o `null` si en ella no hay ningún dato. */
+  media: number | null;
+}
+
+/**
+ * Agrupa la serie por horas de reloj de `zona` (la hora local que empieza en :00) y da la
+ * media de cada una. Solo salen las horas con algún punto (con o sin dato), en orden. No
+ * depende de la zona del proceso; en los cambios de hora cada hora local es su propia fila.
+ */
+export function valoresPorHora(serie: PuntoSerie[], zona: string): FilaHora[] {
+  const horas = new Map<number, { suma: number; n: number }>();
+  for (const p of [...serie].sort((a, b) => a.t - b.t)) {
+    const l = partesLocales(p.t, zona);
+    const inicio = p.t - l.minuto * 60 - l.segundo;
+    const h = horas.get(inicio) ?? { suma: 0, n: 0 };
+    if (p.v !== null && Number.isFinite(p.v)) {
+      h.suma += p.v;
+      h.n += 1;
+    }
+    horas.set(inicio, h);
+  }
+  return [...horas].map(([t, h]) => ({ t, media: h.n ? h.suma / h.n : null }));
+}

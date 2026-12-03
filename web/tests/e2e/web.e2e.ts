@@ -71,7 +71,7 @@ describe("web contra el simulador", () => {
   it("con el SHT45 en fallo, el panel y la portada avisan", async () => {
     const { id } = e.estaciones.caja2;
     const panel = await html(`/estaciones/${id}`);
-    const avisos = /<ul class="avisos" role="alert">([\s\S]*?)<\/ul>/.exec(panel)?.[1];
+    const avisos = /<ul class="avisos" aria-label="Avisos">([\s\S]*?)<\/ul>/.exec(panel)?.[1];
     expect(avisos, "lista de avisos del panel").toBeDefined();
     expect(avisos).toContain("SHT45: El SHT45 no responde en 0x44");
     // Sin SHT45 no hay humedad ni temperatura que mostrar.

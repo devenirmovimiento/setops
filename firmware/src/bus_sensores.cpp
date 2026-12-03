@@ -19,10 +19,9 @@ const uint8_t DIR_SCD40 = 0x62;
 const uint8_t SHT45_MEDIR = 0xFD;
 const uint8_t SHT45_CALENTAR = 0x2F;
 
-const uint16_t SCD40_PARAR = 0x3F86;
-const uint16_t SCD40_EMPEZAR = 0x21B1;
-const uint16_t SCD40_DATO_LISTO = 0xE4B8;
-const uint16_t SCD40_LEER = 0xEC05;
+// Los comandos del SCD40 y sus tiempos están en sensores.h (setops::scd40), con la
+// sección de la hoja de datos de cada uno.
+namespace scd4x = setops::scd40;
 
 const uint32_t PERIODO_SHT45_MS = 2000;
 // El calentador interno no debe pasar del 10 % del tiempo: un pulso de 1 s por minuto.
@@ -31,7 +30,9 @@ const uint32_t PAUSA_ENTRE_PULSOS_MS = 60000;
 const uint32_t ENFRIAMIENTO_MS = 20000;
 
 const uint32_t PERIODO_SCD40_MS = 1000;
-const uint32_t SCD40_ESPERA_PARADA_MS = 500;
+// Margen sobre los tiempos de la hoja de datos en las esperas con delay(), que puede
+// quedarse un tic corto.
+const uint32_t SCD40_MARGEN_MS = 10;
 const uint32_t SCD40_REINTENTO_MS = 10000;
 // El SCD40 da un dato cada 5 s. Si pasan 20 s sin ninguno es que se reinició y ya no
 // está midiendo: hay que volver a arrancarlo.
@@ -62,6 +63,10 @@ EstadoScd40 scd40_estado = EstadoScd40::Parado;
 uint32_t scd40_siguiente_ms = 0;
 uint32_t scd40_ultimo_dato_ms = 0;
 uint8_t scd40_fallos_seguidos = 0;
+// Lo que piden los ajustes frente a lo que el sensor ha aceptado, y cuánto lleva midiendo
+// sin fallos (para recalibrar). La decisión es de setops_core; aquí solo se obedece.
+setops::ConfiguracionScd40 scd40_config;
+setops::EstabilidadScd40 scd40_estable;
 
 // Fallos de bus (sin respuesta o CRC) seguidos de cada sensor, para recuperar el bus.
 uint8_t sht45_fallos_de_bus = 0;
@@ -121,6 +126,12 @@ bool escribir_comando(uint8_t direccion, uint16_t comando) {
   Wire.beginTransmission(direccion);
   Wire.write(static_cast<uint8_t>(comando >> 8));
   Wire.write(static_cast<uint8_t>(comando & 0xFF));
+  return Wire.endTransmission() == 0;
+}
+
+bool escribir_trama(uint8_t direccion, const uint8_t* trama, size_t longitud) {
+  Wire.beginTransmission(direccion);
+  Wire.write(trama, longitud);
   return Wire.endTransmission() == 0;
 }
 
@@ -207,14 +218,46 @@ void atender_sht45(uint32_t ahora_ms, uint32_t ahora_s) {
   }
 }
 
+// Vuelve a pasar por parar, configurar y arrancar. Lo que el sensor tuviera configurado
+// se da por perdido: puede haberse reiniciado.
 void scd40_reiniciar(uint32_t ahora_ms, uint32_t espera_ms) {
   scd40_estado = EstadoScd40::Parado;
   scd40_siguiente_ms = ahora_ms + espera_ms;
   scd40_fallos_seguidos = 0;
+  scd40_config.olvidar();
+  scd40_estable.parada();
+}
+
+// Envía al sensor, en reposo, la altitud y la autocalibración que piden los ajustes.
+bool scd40_configurar() {
+  const setops::ConfigScd40 config = scd40_config.deseada();
+  uint8_t trama[setops::TRAMA_ESCRITURA_SCD40];
+  setops::trama_altitud_scd40(config.altitud_m, trama);
+  if (!escribir_trama(DIR_SCD40, trama, sizeof(trama))) return false;
+  delay(scd4x::ESPERA_AJUSTE_MS + 1);
+  setops::trama_autocalibracion_scd40(config.autocalibracion, trama);
+  if (!escribir_trama(DIR_SCD40, trama, sizeof(trama))) return false;
+  delay(scd4x::ESPERA_AJUSTE_MS + 1);
+  scd40_config.aceptada(config);
+  Serial.printf("[sensores] SCD40 configurado: altitud %d m, autocalibración %s\n",
+                config.altitud_m, config.autocalibracion ? "activa" : "apagada");
+  return true;
+}
+
+// Un fallo de lectura del SCD40 que no es del bus (valor fuera de rango).
+void scd40_fallo(CodigoFallo codigo, uint32_t ahora_s) {
+  anotar_fallo(scd40, "SCD40", codigo, ahora_s);
+  scd40_estable.fallo(ahora_s);
+}
+
+void scd40_fallo_crc(uint32_t ahora_s) {
+  anotar_fallo_de_bus(scd40, "SCD40", CodigoFallo::Crc, ahora_s, scd40_fallos_de_bus);
+  scd40_estable.fallo(ahora_s);
 }
 
 void scd40_fallo_de_bus(uint32_t ahora_ms, uint32_t ahora_s) {
   anotar_fallo_de_bus(scd40, "SCD40", CodigoFallo::SinRespuesta, ahora_s, scd40_fallos_de_bus);
+  scd40_estable.fallo(ahora_s);
   if (++scd40_fallos_seguidos >= SCD40_FALLOS_PARA_REINICIAR) {
     scd40_reiniciar(ahora_ms, SCD40_REINTENTO_MS);
   }
@@ -228,44 +271,48 @@ void atender_scd40(uint32_t ahora_ms, uint32_t ahora_s) {
     case EstadoScd40::Parado:
       // Tras un reinicio del ESP32 el sensor puede seguir midiendo y no aceptaría
       // «empezar»: primero se para (tarda 500 ms) y luego se arranca.
-      if (!escribir_comando(DIR_SCD40, SCD40_PARAR)) {
+      if (!escribir_comando(DIR_SCD40, scd4x::PARAR)) {
         anotar_fallo_de_bus(scd40, "SCD40", CodigoFallo::SinRespuesta, ahora_s,
                             scd40_fallos_de_bus);
         scd40_siguiente_ms = ahora_ms + SCD40_REINTENTO_MS;
         return;
       }
       scd40_estado = EstadoScd40::EsperandoParada;
-      scd40_siguiente_ms = ahora_ms + SCD40_ESPERA_PARADA_MS;
+      scd40_siguiente_ms = ahora_ms + scd4x::ESPERA_PARADA_MS;
       return;
 
     case EstadoScd40::EsperandoParada:
-      if (!escribir_comando(DIR_SCD40, SCD40_EMPEZAR)) {
+      // En reposo: es el único momento en que el sensor acepta la configuración.
+      if (!scd40_configurar() || !escribir_comando(DIR_SCD40, scd4x::EMPEZAR)) {
         anotar_fallo_de_bus(scd40, "SCD40", CodigoFallo::SinRespuesta, ahora_s,
                             scd40_fallos_de_bus);
         scd40_reiniciar(ahora_ms, SCD40_REINTENTO_MS);
         return;
       }
       scd40_estado = EstadoScd40::Midiendo;
+      scd40_estable.arranca(ahora_s);
       scd40_ultimo_dato_ms = ahora_ms;
       scd40_fallos_seguidos = 0;
       scd40_siguiente_ms = ahora_ms + PERIODO_SCD40_MS;
       return;
 
     case EstadoScd40::Midiendo:
+      if (scd40_config.pendiente()) {
+        Serial.println("[sensores] SCD40: ajustes nuevos, se para la medida para aplicarlos");
+        scd40_reiniciar(ahora_ms, 0);
+        return;
+      }
       break;
   }
 
   scd40_siguiente_ms = ahora_ms + PERIODO_SCD40_MS;
 
   uint8_t estado[3];
-  if (!escribir_comando(DIR_SCD40, SCD40_DATO_LISTO)) return scd40_fallo_de_bus(ahora_ms, ahora_s);
+  if (!escribir_comando(DIR_SCD40, scd4x::DATO_LISTO)) return scd40_fallo_de_bus(ahora_ms, ahora_s);
   delay(1);
   if (!leer(DIR_SCD40, estado, sizeof(estado))) return scd40_fallo_de_bus(ahora_ms, ahora_s);
   bool listo = false;
-  if (!setops::interpretar_dato_listo_scd40(estado, listo)) {
-    anotar_fallo_de_bus(scd40, "SCD40", CodigoFallo::Crc, ahora_s, scd40_fallos_de_bus);
-    return;
-  }
+  if (!setops::interpretar_dato_listo_scd40(estado, listo)) return scd40_fallo_crc(ahora_s);
   scd40_fallos_seguidos = 0;
   scd40_fallos_de_bus = 0;
   if (!listo) {
@@ -277,20 +324,14 @@ void atender_scd40(uint32_t ahora_ms, uint32_t ahora_s) {
   }
 
   uint8_t trama[9];
-  if (!escribir_comando(DIR_SCD40, SCD40_LEER)) return scd40_fallo_de_bus(ahora_ms, ahora_s);
+  if (!escribir_comando(DIR_SCD40, scd4x::LEER)) return scd40_fallo_de_bus(ahora_ms, ahora_s);
   delay(1);
   if (!leer(DIR_SCD40, trama, sizeof(trama))) return scd40_fallo_de_bus(ahora_ms, ahora_s);
   scd40_ultimo_dato_ms = ahora_ms;
   setops::LecturaScd40 lectura;
   CodigoFallo codigo = setops::interpretar_scd40(trama, lectura);
-  if (codigo == CodigoFallo::Crc) {
-    anotar_fallo_de_bus(scd40, "SCD40", codigo, ahora_s, scd40_fallos_de_bus);
-    return;
-  }
-  if (codigo != CodigoFallo::Ninguno) {
-    anotar_fallo(scd40, "SCD40", codigo, ahora_s);
-    return;
-  }
+  if (codigo == CodigoFallo::Crc) return scd40_fallo_crc(ahora_s);
+  if (codigo != CodigoFallo::Ninguno) return scd40_fallo(codigo, ahora_s);
   ultima_scd40 = lectura;
   scd40.lectura_valida(ahora_s);
 }
@@ -309,6 +350,57 @@ void iniciar(uint32_t ahora_s) {
 void atender(uint32_t ahora_ms, uint32_t ahora_s) {
   atender_sht45(ahora_ms, ahora_s);
   atender_scd40(ahora_ms, ahora_s);
+}
+
+void configurar_scd40(const setops::ConfigScd40& config) { scd40_config.desear(config); }
+
+bool scd40_configurado() { return scd40_config.aplicada(); }
+
+// Recalibración forzada, con los pasos de la hoja de datos (3.8.1): parar la medida,
+// esperar, mandar la referencia, esperar y leer la corrección. Bloquea cerca de un
+// segundo; el perro guardián da 30.
+setops::ResultadoCalibracionCo2 recalibrar_co2(int referencia_ppm, uint32_t ahora_s) {
+  setops::ResultadoCalibracionCo2 resultado;
+  if (scd40_estado != EstadoScd40::Midiendo || scd40_config.pendiente() ||
+      !scd40_estable.preparado(ahora_s) || !scd40.ok(ahora_s)) {
+    return resultado;  // NoPreparado: no se ha tocado el sensor
+  }
+
+  // Desde aquí el sensor deja de medir y su última lectura es de antes de calibrar: se
+  // descarta, y el lazo trata el SCD40 como caído hasta que dé la siguiente.
+  scd40.invalidar(ahora_s);
+  resultado.estado = setops::EstadoCalibracionCo2::FalloBus;
+  uint8_t trama[setops::TRAMA_ESCRITURA_SCD40];
+  uint8_t respuesta[3];
+  setops::trama_recalibracion_scd40(referencia_ppm, trama);
+  if (escribir_comando(DIR_SCD40, scd4x::PARAR)) {
+    delay(scd4x::ESPERA_PARADA_MS + SCD40_MARGEN_MS);
+    if (escribir_trama(DIR_SCD40, trama, sizeof(trama))) {
+      delay(scd4x::ESPERA_RECALIBRACION_MS + SCD40_MARGEN_MS);
+      if (leer(DIR_SCD40, respuesta, sizeof(respuesta))) {
+        switch (setops::interpretar_recalibracion_scd40(respuesta, resultado.correccion_ppm)) {
+          case setops::RespuestaRecalibracion::Aceptada:
+            resultado.estado = setops::EstadoCalibracionCo2::Hecha;
+            break;
+          case setops::RespuestaRecalibracion::Rechazada:
+            resultado.estado = setops::EstadoCalibracionCo2::Rechazada;
+            break;
+          case setops::RespuestaRecalibracion::Crc:
+            break;
+        }
+      }
+    }
+  }
+  Serial.printf("[sensores] SCD40: recalibración con %d ppm: %s (corrección %d ppm)\n",
+                referencia_ppm,
+                resultado.estado == setops::EstadoCalibracionCo2::Hecha ? "hecha"
+                : resultado.estado == setops::EstadoCalibracionCo2::Rechazada ? "rechazada"
+                                                                              : "sin respuesta",
+                resultado.correccion_ppm);
+  // Haya ido bien o mal, el sensor está parado (o no se sabe): se vuelve a configurar y
+  // a arrancar por el camino de siempre.
+  scd40_reiniciar(millis(), 0);
+  return resultado;
 }
 
 const setops::SeguimientoSensor& seguimiento_sht45() { return sht45; }
