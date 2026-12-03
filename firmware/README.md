@@ -68,13 +68,16 @@ conecta, su IP:
 
 ### Desde una versión publicada
 
-Cada versión del firmware (etiqueta `firmware-vX.Y.Z`) tiene una GitHub Release con tres
+Cada versión del firmware (etiqueta `firmware-vX.Y.Z`) tiene una GitHub Release con estos
 archivos; cómo se publica, en «Publicar una versión» del [README](../README.md):
 
 | Archivo | Para qué | Se escribe en |
 |---|---|---|
 | `setops-firmware-X.Y.Z.bin` | Actualizar una placa que ya lleva setops 0.3.0 o posterior: por WiFi con `tools/ota.sh`, o por USB | `0x10000` |
 | `setops-firmware-X.Y.Z-completo.bin` | Flashear una placa nueva o recuperar una que no arranca | `0x0` |
+| `LICENSE` | La licencia de setops (MIT) | — |
+| `AVISOS-DE-TERCEROS.txt` | Qué software de terceros lleva el binario (núcleo Arduino-ESP32, ESP-IDF, ArduinoJson…), sus licencias y cómo volver a enlazarlo con otro núcleo | — |
+| `fuente-arduino-esp32-<versión>.tar.gz` | La fuente del núcleo Arduino-ESP32 con la que se compiló: lo pide su licencia LGPL-2.1, porque va enlazado de forma estática | — |
 | `SHA256SUMS` | Comprobar que la descarga está entera | — |
 
 ```sh
@@ -350,5 +353,6 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
+| `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
 | `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal` |

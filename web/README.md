@@ -175,6 +175,11 @@ Cómo es la imagen (`Dockerfile`):
   atender peticiones: con un volumen vacío crea la base sola. Si montas una carpeta del
   host en vez de un volumen con nombre, tiene que poder escribirla el usuario del
   contenedor (`docker run --rm setops-web id` dice cuál).
+- Lleva la licencia y los avisos de terceros en `/app/LICENSE` y
+  `/app/AVISOS-DE-TERCEROS.txt` (`docker run --rm setops-web cat /app/AVISOS-DE-TERCEROS.txt`).
+  Los avisos se generan al compilar con `scripts/avisos-terceros.mjs`, de los paquetes
+  de producción de `package-lock.json`; `LICENSE` es una copia de la de la raíz, porque
+  el contexto de la imagen es `web/`.
 - `HEALTHCHECK` contra `GET /api/salud`, que responde 200 con las migraciones aplicadas,
   el número de estaciones, la hora de la última lectura guardada (`ultimaLectura`, Unix
   en segundos) y si ese proceso es el que sondea (`recolector`), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
@@ -683,6 +688,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
 | `src/lib/sesion.ts`, `src/proxy.ts`, `src/app/entrar/` | Contraseña de acceso opcional (`SETOPS_CLAVE`): cookie de sesión, límite de intentos, comprobación de cada petición y página de entrada |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
+| `scripts/avisos-terceros.mjs`, `licencias/`, `LICENSE` | Avisos de licencias de terceros que lleva la imagen y copia de la licencia de la raíz |
 | `simulador/` | Estación simulada (`npm run simulador`) |
 | `tests/` | Tests con Vitest |
 

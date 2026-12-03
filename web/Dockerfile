@@ -21,8 +21,11 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # La compilación no debe tocar /data: deja su base temporal dentro de la etapa.
 RUN SETOPS_DB=/tmp/build.db SETOPS_MDNS=no npm run build
+# Avisos de licencias de los paquetes de npm que van en la imagen (los de producción).
+RUN node scripts/avisos-terceros.mjs /app/AVISOS-DE-TERCEROS.txt
 
 FROM node:${NODE_VERSION} AS runtime
+LABEL org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -37,6 +40,10 @@ RUN addgroup -S setops && adduser -S -G setops -h /app setops \
 
 COPY --from=build --chown=setops:setops /app/.next/standalone ./
 COPY --from=build --chown=setops:setops /app/.next/static ./.next/static
+# La licencia de setops (web/LICENSE, copia de la de la raíz: el contexto es web/) y los
+# avisos de terceros: /app/LICENSE y /app/AVISOS-DE-TERCEROS.txt.
+COPY LICENSE ./LICENSE
+COPY --from=build /app/AVISOS-DE-TERCEROS.txt ./AVISOS-DE-TERCEROS.txt
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/setops-entrypoint
 
 USER setops
