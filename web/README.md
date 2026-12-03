@@ -64,7 +64,7 @@ Para otro puerto: `npm start -- -p 8080`. Para verla desde otros equipos de la L
 No hay que preparar nada: al arrancar (`npm start` o `npm run dev`) la web crea
 `web/datos/setops.db` si no existe y aplica las migraciones pendientes, antes de atender
 peticiones. El histórico
-ocupa algo más de 100 bytes por estación y minuto: unos 60 MB al año por estación. Para guardarla en
+ocupa unos 165 bytes por estación y minuto: unos 90 MB al año por estación. Para guardarla en
 otro sitio, define `SETOPS_DB` con la ruta del archivo:
 
 ```sh
@@ -142,6 +142,25 @@ que las cajas, puedes probar `network_mode: host` y `SETOPS_MDNS=si`; si el mDNS
 la web lo avisa en el registro y sigue funcionando. El servidor tiene que poder llegar a
 las cajas por HTTP (puerto 80): si está en otra red, enrútala por la VPN.
 
+### Instalar desde lo publicado
+
+Cada versión de la web (etiqueta `web-vX.Y.Z`) se publica como imagen en GHCR con su
+número y con `latest` (cómo se publica: «Publicar una versión» en el
+[README](../README.md)). Así no hace falta compilar en el servidor:
+
+```sh
+docker pull ghcr.io/devenirmovimiento/setops-web:0.1.0
+docker run -d --name setops --restart unless-stopped \
+  -p 192.168.1.10:3000:3000 -v setops-datos:/data ghcr.io/devenirmovimiento/setops-web:0.1.0
+```
+
+Con compose, el `docker-compose.yml` trae comentada la línea `image:` de la imagen
+publicada: quita `build: .`, pon esa línea y `docker compose pull && docker compose up -d`.
+Fija una versión en vez de `latest` para actualizar cuando tú decidas; las migraciones
+de la versión nueva se aplican solas al arrancar. Mientras el repositorio sea privado, la
+imagen también lo es: el servidor necesita `docker login ghcr.io` con un token con
+`read:packages`.
+
 ## Dar de alta estaciones
 
 - **Automático**: mientras la web está en marcha escucha los anuncios mDNS
@@ -176,7 +195,13 @@ desactivar el descubrimiento automático (por ejemplo en un servidor sin mDNS):
 Mientras la web está en marcha, un recolector del servidor (`src/lib/recolector.ts`)
 pregunta a cada estación por `/api/estado` cada 10 s y por sus consignas cada minuto, y
 guarda **una lectura por minuto** de cada una en la tabla `lecturas` del SQLite (HR, CO₂,
-temperatura, las consignas en uso y cuántos fallos de sensor había). Las páginas leen de
+temperatura, las consignas en uso y cuántos fallos de sensor había). Cada lectura lleva
+también la **actividad de los actuadores**: qué fracción de los sondeos de ese minuto
+(de 0 a 1) estaba encendido cada atomizador, el ventilador y el calentador (vacía si no
+está instalado), y los datos secundarios del momento: temperatura y HR del SCD40 (si
+estaba bien), `wifi_rssi_dbm` y `uptime_s`. Las lecturas anteriores a estas columnas
+las tienen vacías. El histórico promedia la actividad en los mismos cubos que las
+lecturas, aunque las gráficas aún no la muestran. Las páginas leen de
 ese recolector y no de las estaciones, así que cada caja recibe la misma carga aunque
 haya varios navegadores con el panel abierto.
 
@@ -245,6 +270,7 @@ npm run lint
 npm test           # tests rápidos (tests/*.test.ts), sin red ni servidores
 npm run build
 npm run test:e2e   # pruebas de humo de extremo a extremo (más lentas)
+npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-version.mjs)
 ```
 
 `npm run test:e2e` (configuración en `vitest.e2e.config.ts`, tests en `tests/e2e/`) levanta
