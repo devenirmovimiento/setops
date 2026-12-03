@@ -234,6 +234,9 @@ haya varios navegadores con el panel abierto.
   trata como `respuesta_invalida` y sale en el aviso de la estación en vez de romper la
   página, y lo desconocido se ignora. Si no se puede guardar una lectura en el SQLite, la
   estación sigue apareciendo con su estado y el error sale como aviso grave.
+- **Alertas**: lo que lleva un rato mal (sin conexión, sensor caído, fuera de consigna…)
+  sale destacado en la tarjeta y en el panel y, si hay un canal configurado, se notifica
+  por ntfy, webhook o Telegram. Ver «Alertas y notificaciones» más abajo.
 - **Eventos** (al final del panel, y todos en `/estaciones/<id>/eventos`, de 50 en 50):
   el registro de lo que ha pasado en cada estación, en la tabla `eventos`
   (`src/lib/eventos.ts`). El recolector anota los **cambios**, no el estado de cada
@@ -249,7 +252,68 @@ haya varios navegadores con el panel abierto.
 
 Para desactivar el sondeo periódico: `SETOPS_RECOLECTOR=no` (las páginas siguen
 preguntando a las estaciones al abrirse, pero el histórico solo crece mientras alguien
-tiene una página abierta).
+tiene una página abierta y no se evalúan las alertas).
+
+### Alertas y notificaciones
+
+Un **aviso** dice cómo está la estación ahora mismo; una **alerta** salta cuando algo lleva
+mal más que su espera, para no avisar por un parpadeo. Las evalúa el motor de
+`src/lib/alertas.ts` en cada vuelta del recolector (cada 10 s) y las guarda en la tabla
+`alertas` del SQLite con su estado, **activa** o **resuelta**. Las activas salen en la
+tarjeta de la estación en la portada y arriba en su panel; el panel lista además las
+últimas resueltas. Se borran con la estación.
+
+| Regla | Salta cuando… | Se resuelve cuando… | Variable (por defecto) |
+|---|---|---|---|
+| Sin conexión | la estación lleva sin responder más de 5 min | vuelve a responder | `SETOPS_ALERTA_DESCONEXION_MIN` (5) |
+| Fallo de sensor | un fallo de `fallos` de `/api/estado` lleva activo más de 5 min (cuenta lo que dice la estación en `desde_s`) | el sensor vuelve a leer | `SETOPS_ALERTA_SENSOR_MIN` (5) |
+| Humedad o temperatura fuera de consigna | el valor de control lleva más de 30 min seguidos por debajo de objetivo − banda o por encima de objetivo + banda | vuelve a la banda | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
+| CO₂ por encima del máximo | lleva más de 30 min seguidos por encima de `co2.maximo_ppm` | baja del máximo | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
+| Actuador en tiempo máximo | un mismo actuador llega a `tiempo_maximo` 3 veces en una hora (se cuentan sus eventos `tiempo_maximo` del registro) | hay menos de 3 en la última hora | `SETOPS_ALERTA_TIEMPO_MAXIMO_VECES` (3) y `SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN` (60) |
+| Reinicio por perro guardián o caída de tensión | `diagnostico.motivo_reinicio` es `perro_guardian` o `caida_tension` y la estación lleva menos de 30 min en marcha; sin espera | aguanta 30 min sin volver a reiniciarse | `SETOPS_ALERTA_REINICIO_MIN` (30) |
+
+Las esperas van en minutos y admiten decimales (`0` = sin espera); `no` apaga la regla. Un
+valor que no vale deja el de por defecto y un aviso en el registro del servidor. Detalles
+que conviene saber:
+
+- Con la estación caída no hay datos nuevos: las alertas de sensor, consigna y reinicio
+  que estuvieran activas siguen activas (no se dan por resueltas) y lo que estaba
+  esperando empieza de cero cuando vuelve. Lo mismo si falta la lectura de ese valor.
+- Una alerta de consigna usa las consignas que el recolector lee de la estación cada
+  minuto; un firmware sin `diagnostico` nunca da la de reinicio.
+- Lo que aún está esperando vive en memoria: al reiniciar la web, las esperas de consigna
+  y de desconexión vuelven a contar; las alertas ya activas se conservan y se resuelven
+  solas si ya no se cumplen.
+- Con `SETOPS_RECOLECTOR=no` no hay vueltas del recolector y no se evalúa ninguna.
+
+**Notificaciones.** Cada alerta se notifica al activarse y al resolverse y, mientras siga
+activa, se repite como mucho una vez cada 6 h (`SETOPS_ALERTA_REPETIR_H`, en horas; `no`
+para no repetir). Los canales son opcionales y están apagados si falta su variable; **sin
+ninguno la web no hace ninguna petición saliente** y las alertas se siguen viendo en ella:
+
+| Variable | Canal | Qué se envía |
+|---|---|---|
+| `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave) y `Tags` |
+| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta` o `prueba`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601 y `alerta` y `estacion` a `null` en la de prueba |
+| `SETOPS_TELEGRAM_TOKEN` y `SETOPS_TELEGRAM_CHAT` | Bot de Telegram (hacen falta las dos) | `sendMessage` al chat, con título y texto |
+
+La web es local y no necesita ningún servicio en la nube: **ntfy.sh y Telegram son
+servicios externos y opcionales**, y usarlos saca de tu red el nombre de la estación y el
+texto de la alerta. La alternativa local es un **ntfy propio** (un contenedor en el mismo
+servidor o en la LAN) o un **webhook** a algo tuyo (Home Assistant, Node-RED, un script).
+En ntfy.sh los temas son públicos para quien adivine su nombre: usa uno largo y difícil.
+Si el ntfy o el webhook piden usuario y contraseña, ponlos en la dirección
+(`https://usuario:clave@host/tema`; con un token de ntfy, `https://:tk_…@host/tema`): se
+mandan en la cabecera `Authorization`, no en la dirección.
+
+Un envío que falla (o que no responde en 5 s) se apunta en el registro del servidor, no
+afecta a los demás canales ni al sondeo y se reintenta en la siguiente vuelta; si sigue
+fallando, cada vez más espaciado (hasta cada 10 min), y a las 24 h ese aviso se abandona.
+Los valores de estas variables (direcciones, token, chat) no se escriben nunca en el
+registro: solo el nombre del canal y el código del error. El botón **Enviar notificación
+de prueba** del apartado «Alertas» de la portada manda un mensaje por cada canal
+configurado y dice cuál ha ido bien. Las variables se leen al arrancar: tras cambiarlas,
+reinicia la web.
 
 ## Simulador de estación
 
@@ -309,6 +373,8 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/historico.ts` | Lecturas por minuto: guardarlas y leerlas agregadas por rango |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
+| `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
+| `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |

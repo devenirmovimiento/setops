@@ -1,0 +1,607 @@
+// Motor de alertas: cada regla con un reloj simulado (se activa tras su espera, no antes,
+// y se resuelve al volver a la normalidad), la repetición de avisos, los canales con un
+// fetch simulado y el enganche con el recolector contra el simulador.
+
+import type { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MotorAlertas, alertasActivas, alertasResueltas, configuracionAlertas, type Alerta } from "@/lib/alertas";
+import { canalesDesdeEntorno } from "@/lib/canales-alerta";
+import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
+import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { abrirBaseDeDatos } from "@/lib/db";
+import { guardarEstacion, type Estacion } from "@/lib/estaciones";
+import { anotarEvento } from "@/lib/eventos";
+import { ultimaLecturaGuardada } from "@/lib/historico";
+import { Recolector, conexionDe, type EstadoVivo } from "@/lib/recolector";
+import { EstacionSimulada, arrancarSimulador } from "../simulador/estacion-simulada";
+
+const INICIO = Date.UTC(2026, 11, 1, 10, 0, 0);
+const MIN = 60_000;
+const HORA = 60 * MIN;
+
+const ENTORNO_CANALES = {
+  SETOPS_NTFY_URL: "https://ntfy.ejemplo.test/setops-secreto",
+  SETOPS_WEBHOOK_URL: "http://10.0.0.5:9000/gancho?clave=secreta",
+  SETOPS_TELEGRAM_TOKEN: "123456:ABC-secreto",
+  SETOPS_TELEGRAM_CHAT: "-100200300",
+};
+
+type Peticion = { url: string; metodo: string; cabeceras: Record<string, string>; cuerpo: string };
+
+/** `fetch` simulado: apunta cada petición y responde lo que diga `responder` (200 si nada). */
+function fetchSimulado(responder: (url: string) => Response | Error = () => new Response("ok")) {
+  const peticiones: Peticion[] = [];
+  const f = (async (entrada: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = String(entrada);
+    peticiones.push({
+      url,
+      metodo: init?.method ?? "GET",
+      cabeceras: Object.fromEntries(new Headers(init?.headers).entries()),
+      cuerpo: String(init?.body ?? ""),
+    });
+    const r = responder(url);
+    if (r instanceof Error) throw r;
+    return r;
+  }) as typeof fetch;
+  return { fetch: f, peticiones };
+}
+
+let db: DatabaseSync;
+let reloj: number;
+let estacion: Estacion;
+let sim: EstacionSimulada;
+let vivo: EstadoVivo;
+let errores: { mock: { calls: unknown[][] } };
+
+beforeEach(() => {
+  db = abrirBaseDeDatos(":memory:");
+  sim = new EstacionSimulada({ nombre: "caja1", aleatorio: () => 0.5 });
+  estacion = guardarEstacion(sim.info(), "10.0.0.9", "manual", db).estacion;
+  reloj = INICIO;
+  vivo = {
+    estacionId: estacion.id,
+    estado: null,
+    consignas: structuredClone(CONSIGNAS_DE_FABRICA),
+    ultimaRespuesta: null,
+    consignasLeidas: null,
+    ultimoIntento: null,
+    error: null,
+    avisoGrave: null,
+  };
+  errores = vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  db.close();
+  vi.restoreAllMocks();
+});
+
+/** Estado en consigna (HR 90 ± 5 %, CO₂ máx. 800 ppm y 21 ± 1,5 °C de fábrica), con los cambios que se pidan. */
+function estadoBueno(cambios: Partial<EstadoEstacion["control"]> = {}): EstadoEstacion {
+  const e = sim.estado();
+  e.uptime_s = 86_400;
+  e.fallos = [];
+  e.control = {
+    humedad_pct: CONSIGNAS_DE_FABRICA.humedad.objetivo_pct,
+    temperatura_c: CONSIGNAS_DE_FABRICA.temperatura.objetivo_c,
+    co2_ppm: CONSIGNAS_DE_FABRICA.co2.maximo_ppm - 100,
+    ...cambios,
+  };
+  return e;
+}
+
+function motorCon(opciones: ConstructorParameters<typeof MotorAlertas>[0] = {}) {
+  return new MotorAlertas({ db, ahora: () => reloj, env: {}, ...opciones });
+}
+
+/**
+ * Una vuelta del recolector vista por el motor: pasan `ms`, la estación responde con
+ * `estado` (o no responde si es `null`), se evalúan las reglas y salen los avisos.
+ */
+async function vuelta(motor: MotorAlertas, estado: EstadoEstacion | null, ms = 10_000) {
+  reloj += ms;
+  vivo.ultimoIntento = reloj;
+  if (estado) {
+    vivo.estado = estado;
+    vivo.ultimaRespuesta = reloj;
+    vivo.error = null;
+  } else {
+    vivo.error = "sin respuesta";
+  }
+  motor.evaluar([{ estacion, vivo, conexion: conexionDe(vivo, reloj) }], reloj);
+  await motor.despachar(reloj);
+}
+
+/** Vueltas cada 10 s durante `ms` con el mismo estado. */
+async function durante(motor: MotorAlertas, ms: number, estado: () => EstadoEstacion | null) {
+  for (let t = 0; t < ms; t += 10_000) await vuelta(motor, estado());
+}
+
+const activas = () => alertasActivas(estacion.id, db);
+const reglas = () => activas().map((a) => (a.clave ? `${a.regla}:${a.clave}` : a.regla));
+const resueltas = () => alertasResueltas(estacion.id, 50, db);
+
+describe("reglas, cada una con su espera", () => {
+  it("estación desconectada: salta a los 5 min sin respuesta y se resuelve al volver", async () => {
+    const motor = motorCon();
+    await vuelta(motor, estadoBueno());
+    await durante(motor, 5 * MIN - 10_000, () => null);
+    expect(activas()).toEqual([]);
+    await vuelta(motor, null);
+    expect(reglas()).toEqual(["desconectada"]);
+    expect(activas()[0]).toMatchObject({ gravedad: "grave", titulo: "sin conexión", desde: Math.floor(INICIO / 1000) + 10 });
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toMatchObject([{ regla: "desconectada", estado: "resuelta", resuelta_en: Math.floor(reloj / 1000) }]);
+  });
+
+  it("estación que no ha respondido nunca: cuenta desde que la web la vigila", async () => {
+    const motor = motorCon();
+    await durante(motor, 5 * MIN, () => null);
+    expect(activas()).toEqual([]);
+    await vuelta(motor, null);
+    expect(reglas()).toEqual(["desconectada"]);
+  });
+
+  it("un sondeo fallido suelto no cuenta ni deja nada a medias", async () => {
+    const motor = motorCon();
+    await vuelta(motor, estadoBueno());
+    for (let i = 0; i < 60; i++) {
+      await vuelta(motor, null);
+      await vuelta(motor, estadoBueno());
+    }
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toEqual([]);
+  });
+
+  it("fallo de sensor: salta cuando lleva 5 min activo y se resuelve cuando vuelve a leer", async () => {
+    const motor = motorCon();
+    const conFallo = (desde_s: number) => {
+      const e = estadoBueno({ humedad_pct: null, temperatura_c: null });
+      e.fallos = [{ sensor: "sht45", codigo: "sin_respuesta", mensaje: "El SHT45 no responde en 0x44", desde_s }];
+      return e;
+    };
+    // La estación dice desde cuándo falla (uptime 86 400 s): hace 4 min 50 s no basta.
+    await vuelta(motor, conFallo(86_400 - 290));
+    expect(activas()).toEqual([]);
+    await vuelta(motor, conFallo(86_400 - 300));
+    expect(reglas()).toEqual(["fallo_sensor:sht45"]);
+    expect(activas()[0]).toMatchObject({ gravedad: "grave", titulo: "fallo del sensor SHT45" });
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toHaveLength(1);
+  });
+
+  it.each([
+    ["humedad", { humedad_pct: 84.9 }, /Humedad 84,9 %, por debajo de 85 %/],
+    ["humedad", { humedad_pct: 95.1 }, /Humedad 95,1 %, por encima de 95 %/],
+    ["temperatura", { temperatura_c: 19.4 }, /Temperatura 19,4 °C, por debajo de 19,5 °C/],
+    ["temperatura", { temperatura_c: 22.6 }, /Temperatura 22,6 °C, por encima de 22,5 °C/],
+    ["co2", { co2_ppm: 801 }, /CO₂ 801 ppm, por encima del máximo de 800 ppm/],
+  ] as const)("%s fuera de consigna (%o): salta a los 30 min y se resuelve al volver", async (regla, cambios, texto) => {
+    expect(CONSIGNAS_DE_FABRICA).toMatchObject({
+      humedad: { objetivo_pct: 90, banda_pct: 5 },
+      temperatura: { objetivo_c: 21, banda_c: 1.5 },
+      co2: { maximo_ppm: 800 },
+    });
+    const motor = motorCon();
+    await vuelta(motor, estadoBueno());
+    await durante(motor, 30 * MIN, () => estadoBueno(cambios));
+    expect(activas()).toEqual([]);
+    await vuelta(motor, estadoBueno(cambios));
+    expect(reglas()).toEqual([regla]);
+    expect(activas()[0].mensaje).toMatch(texto);
+    expect(activas()[0].gravedad).toBe("aviso");
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toMatchObject([{ regla, estado: "resuelta" }]);
+  });
+
+  it("en el borde de la banda y en el máximo de CO₂ no hay alerta", async () => {
+    const motor = motorCon();
+    await durante(motor, 40 * MIN, () => estadoBueno({ humedad_pct: 85, temperatura_c: 22.5, co2_ppm: 800 }));
+    expect(activas()).toEqual([]);
+  });
+
+  it("volver a consigna un momento reinicia la espera", async () => {
+    const motor = motorCon();
+    await durante(motor, 20 * MIN, () => estadoBueno({ humedad_pct: 70 }));
+    await vuelta(motor, estadoBueno());
+    await durante(motor, 20 * MIN, () => estadoBueno({ humedad_pct: 70 }));
+    expect(activas()).toEqual([]);
+    await durante(motor, 10 * MIN + 10_000, () => estadoBueno({ humedad_pct: 70 }));
+    expect(reglas()).toEqual(["humedad"]);
+  });
+
+  it("sin lectura o sin conexión, una alerta de consigna no se da por resuelta", async () => {
+    const motor = motorCon();
+    await durante(motor, 31 * MIN, () => estadoBueno({ humedad_pct: 70 }));
+    expect(reglas()).toEqual(["humedad"]);
+    await vuelta(motor, estadoBueno({ humedad_pct: null }));
+    expect(reglas()).toEqual(["humedad"]);
+    await durante(motor, 6 * MIN, () => null);
+    expect(reglas().sort()).toEqual(["desconectada", "humedad"]);
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+  });
+
+  it("actuador en tiempo máximo 3 veces en una hora: salta a la tercera y se resuelve al salir de la hora", async () => {
+    const motor = motorCon();
+    const maximo = (actuador: string) =>
+      anotarEvento(
+        estacion.id,
+        { tipo: "tiempo_maximo", gravedad: "aviso", mensaje: "x", datos: { actuador, bloqueo_restante_s: 300 } },
+        Math.floor(reloj / 1000),
+        db,
+      );
+    await vuelta(motor, estadoBueno());
+    maximo("atomizador_a");
+    await durante(motor, 20 * MIN, estadoBueno);
+    maximo("atomizador_a");
+    maximo("calentador");
+    await durante(motor, 20 * MIN, estadoBueno);
+    expect(activas()).toEqual([]);
+    maximo("atomizador_a");
+    await vuelta(motor, estadoBueno());
+    expect(reglas()).toEqual(["tiempo_maximo:atomizador_a"]);
+    expect(activas()[0].mensaje).toMatch(/^Atomizador A ha llegado a su tiempo máximo encendido 3 veces en 1 h/);
+    // El primero sale de la ventana de una hora a los 60 min de anotarse.
+    await durante(motor, 19 * MIN, estadoBueno);
+    expect(reglas()).toEqual(["tiempo_maximo:atomizador_a"]);
+    await durante(motor, 2 * MIN, estadoBueno);
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toMatchObject([{ regla: "tiempo_maximo", clave: "atomizador_a" }]);
+  });
+
+  it.each([
+    ["perro_guardian", "reinicio por perro guardián"],
+    ["caida_tension", "reinicio por caída de tensión"],
+  ])("reinicio por %s: salta al verlo y se resuelve cuando aguanta 30 min en marcha", async (motivo, titulo) => {
+    const motor = motorCon();
+    const reiniciada = (uptime_s: number) => {
+      const e = estadoBueno();
+      e.uptime_s = uptime_s;
+      e.diagnostico = { ...e.diagnostico!, motivo_reinicio: motivo };
+      return e;
+    };
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+    await vuelta(motor, reiniciada(8));
+    expect(activas()).toMatchObject([{ regla: "reinicio", gravedad: "grave", titulo }]);
+    await vuelta(motor, reiniciada(1790));
+    expect(reglas()).toEqual(["reinicio"]);
+    await vuelta(motor, reiniciada(1800));
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toHaveLength(1);
+  });
+
+  it("un reinicio normal, o un firmware sin diagnóstico, no da alerta", async () => {
+    const motor = motorCon();
+    const e = estadoBueno();
+    e.uptime_s = 5;
+    await vuelta(motor, e);
+    const sinDiagnostico = estadoBueno();
+    sinDiagnostico.uptime_s = 15;
+    delete sinDiagnostico.diagnostico;
+    await vuelta(motor, sinDiagnostico);
+    expect(activas()).toEqual([]);
+  });
+
+  it("tras reiniciar la web, una alerta activa sigue activa si sigue mal y se resuelve si ya no", async () => {
+    await durante(motorCon(), 31 * MIN, () => estadoBueno({ co2_ppm: 1500 }));
+    expect(reglas()).toEqual(["co2"]);
+    const otro = motorCon();
+    await vuelta(otro, estadoBueno({ co2_ppm: 1500 }));
+    expect(reglas()).toEqual(["co2"]);
+    expect(resueltas()).toEqual([]);
+    await vuelta(otro, estadoBueno());
+    expect(activas()).toEqual([]);
+  });
+
+  it("al quitar la estación se borran sus alertas", async () => {
+    const motor = motorCon();
+    await durante(motor, 6 * MIN, () => null);
+    expect(reglas()).toEqual(["desconectada"]);
+    db.prepare("DELETE FROM estaciones WHERE id = ?").run(estacion.id);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM alertas").get()).toEqual({ n: 0 });
+    motor.evaluar([], reloj);
+  });
+});
+
+describe("configuración", () => {
+  it("las esperas se cambian con SETOPS_ALERTA_* y una regla se apaga con «no»", async () => {
+    const motor = motorCon({ env: { SETOPS_ALERTA_CONSIGNA_MIN: "2", SETOPS_ALERTA_DESCONEXION_MIN: "no" } });
+    await durante(motor, 2 * MIN, () => estadoBueno({ humedad_pct: 70 }));
+    expect(activas()).toEqual([]);
+    await vuelta(motor, estadoBueno({ humedad_pct: 70 }));
+    expect(reglas()).toEqual(["humedad"]);
+    await durante(motor, 20 * MIN, () => null);
+    expect(reglas()).toEqual(["humedad"]);
+  });
+
+  it("lee minutos, veces y horas, y avisa de lo que no vale sin repetir el valor", () => {
+    const { config, avisos } = configuracionAlertas({
+      SETOPS_ALERTA_DESCONEXION_MIN: "1,5",
+      SETOPS_ALERTA_SENSOR_MIN: "0",
+      SETOPS_ALERTA_CONSIGNA_MIN: "valor-raro",
+      SETOPS_ALERTA_TIEMPO_MAXIMO_VECES: "5",
+      SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN: "120",
+      SETOPS_ALERTA_REINICIO_MIN: "no",
+      SETOPS_ALERTA_REPETIR_H: "12",
+    });
+    expect(config).toEqual({
+      desconexionMs: 90_000,
+      sensorMs: 0,
+      consignaMs: 30 * MIN,
+      tiempoMaximoVeces: 5,
+      tiempoMaximoVentanaMs: 2 * HORA,
+      reinicioMs: null,
+      repetirMs: 12 * HORA,
+    });
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatch(/^SETOPS_ALERTA_CONSIGNA_MIN /);
+    expect(avisos[0]).not.toContain("valor-raro");
+  });
+
+  it("sin variables no hay canales; Telegram a medias o una dirección rara quedan apagados con aviso", () => {
+    expect(canalesDesdeEntorno({})).toEqual({ canales: [], avisos: [] });
+    const { canales, avisos } = canalesDesdeEntorno({
+      SETOPS_NTFY_URL: "ftp://secreto.test/tema",
+      SETOPS_TELEGRAM_TOKEN: "123:secreto",
+    });
+    expect(canales).toEqual([]);
+    expect(avisos).toHaveLength(2);
+    expect(avisos.join(" ")).not.toMatch(/secreto/);
+    expect(canalesDesdeEntorno(ENTORNO_CANALES).canales.map((c) => c.nombre)).toEqual(["ntfy", "webhook", "telegram"]);
+  });
+});
+
+describe("notificaciones", () => {
+  /** Lleva la estación a una alerta de humedad recién activada (30 min fuera de consigna). */
+  const activarHumedad = (motor: MotorAlertas) =>
+    durante(motor, 30 * MIN + 10_000, () => estadoBueno({ humedad_pct: 70 }));
+
+  it("sin ninguna variable de canal no sale ninguna petición, y la alerta se ve igual", async () => {
+    const global_ = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no debería llamarse"));
+    const motor = motorCon({ env: {} });
+    expect(motor.canales()).toEqual([]);
+    await activarHumedad(motor);
+    expect(reglas()).toEqual(["humedad"]);
+    await durante(motor, 7 * HORA, () => estadoBueno({ humedad_pct: 70 }));
+    await vuelta(motor, estadoBueno());
+    expect(resueltas()).toHaveLength(1);
+    expect(await motor.probar()).toEqual([]);
+    expect(global_).not.toHaveBeenCalled();
+    expect(db.prepare("SELECT COUNT(*) AS n FROM alertas WHERE aviso_pendiente IS NOT NULL").get()).toEqual({ n: 0 });
+  });
+
+  it("cada canal recibe el cuerpo esperado al activarse la alerta", async () => {
+    const { fetch, peticiones } = fetchSimulado();
+    const motor = motorCon({ env: ENTORNO_CANALES, fetch });
+    await activarHumedad(motor);
+    expect(peticiones).toHaveLength(3);
+    const [ntfy, webhook, telegram] = peticiones;
+    const mensaje = "Humedad 70 %, por debajo de 85 % (consigna 90 ± 5 %).";
+
+    expect(ntfy).toMatchObject({ url: "https://ntfy.ejemplo.test/setops-secreto", metodo: "POST", cuerpo: mensaje });
+    expect(ntfy.cabeceras).toMatchObject({
+      title: "caja1: humedad fuera de consigna",
+      priority: "default",
+      tags: "warning",
+      "content-type": "text/plain; charset=utf-8",
+    });
+
+    expect(webhook).toMatchObject({ url: "http://10.0.0.5:9000/gancho?clave=secreta", metodo: "POST" });
+    expect(webhook.cabeceras["content-type"]).toBe("application/json; charset=utf-8");
+    const alerta = activas()[0];
+    expect(JSON.parse(webhook.cuerpo)).toEqual({
+      origen: "setops",
+      tipo: "activada",
+      gravedad: "aviso",
+      titulo: "caja1: humedad fuera de consigna",
+      mensaje,
+      ts: new Date(reloj).toISOString(),
+      alerta: {
+        id: alerta.id,
+        regla: "humedad",
+        clave: "",
+        estado: "activa",
+        desde: new Date(INICIO + 10_000).toISOString(),
+        activada_en: new Date(INICIO + 30 * MIN + 10_000).toISOString(),
+        resuelta_en: null,
+      },
+      estacion: { id: estacion.id, nombre: "caja1", mac: estacion.mac, direccion: "10.0.0.9" },
+    });
+
+    expect(telegram).toMatchObject({ url: "https://api.telegram.org/bot123456:ABC-secreto/sendMessage", metodo: "POST" });
+    expect(JSON.parse(telegram.cuerpo)).toEqual({
+      chat_id: "-100200300",
+      text: `caja1: humedad fuera de consigna\n${mensaje}`,
+      disable_web_page_preview: true,
+    });
+  });
+
+  it("ntfy: título con caracteres no ASCII en RFC 2047, prioridad alta si es grave y credenciales fuera de la dirección", async () => {
+    const { fetch, peticiones } = fetchSimulado();
+    const motor = motorCon({ env: { SETOPS_NTFY_URL: "https://ana:cl%40ve@ntfy.ejemplo.test/setops" }, fetch });
+    await durante(motor, 6 * MIN, () => null);
+    expect(peticiones).toHaveLength(1);
+    const [p] = peticiones;
+    expect(p.url).toBe("https://ntfy.ejemplo.test/setops");
+    expect(p.cabeceras.authorization).toBe(`Basic ${Buffer.from("ana:cl@ve").toString("base64")}`);
+    expect(p.cabeceras.title).toBe(`=?UTF-8?B?${Buffer.from("caja1: sin conexión").toString("base64")}?=`);
+    expect(p.cabeceras).toMatchObject({ priority: "high", tags: "rotating_light" });
+    expect(p.cuerpo).toBe("La estación no responde: sin respuesta.");
+  });
+
+  it("una alerta activa no se vuelve a notificar antes de 6 h, sí a las 6 h y sí al resolverse", async () => {
+    const { fetch, peticiones } = fetchSimulado();
+    const motor = motorCon({ env: { SETOPS_WEBHOOK_URL: "http://10.0.0.5/gancho" }, fetch });
+    const tipos = () => peticiones.map((p) => (JSON.parse(p.cuerpo) as { tipo: string }).tipo);
+    await activarHumedad(motor);
+    expect(tipos()).toEqual(["activada"]);
+    const notificada = reloj;
+
+    await durante(motor, 6 * HORA - 10_000, () => estadoBueno({ humedad_pct: 71 }));
+    expect(reloj).toBe(notificada + 6 * HORA - 10_000);
+    expect(tipos()).toEqual(["activada"]);
+
+    await vuelta(motor, estadoBueno({ humedad_pct: 72 }));
+    expect(tipos()).toEqual(["activada", "recordatorio"]);
+    const recordatorio = JSON.parse(peticiones[1].cuerpo) as { titulo: string; mensaje: string };
+    expect(recordatorio.titulo).toBe("caja1: sigue — humedad fuera de consigna");
+    // El recordatorio lleva el valor de ahora, no el de cuando se activó.
+    expect(recordatorio.mensaje).toMatch(/^Humedad 72 %, .* Sigue así desde hace 6 h 30 min\.$/);
+
+    await durante(motor, 2 * HORA, () => estadoBueno({ humedad_pct: 72 }));
+    expect(tipos()).toEqual(["activada", "recordatorio"]);
+
+    await vuelta(motor, estadoBueno());
+    expect(tipos()).toEqual(["activada", "recordatorio", "resuelta"]);
+    const resuelta = JSON.parse(peticiones[2].cuerpo) as { titulo: string; mensaje: string; alerta: Alerta };
+    expect(resuelta.titulo).toBe("caja1: resuelto — humedad fuera de consigna");
+    expect(resuelta.mensaje).toMatch(/^Vuelve a la normalidad tras 8 h 30 min\. Era: Humedad 72 %/);
+    expect(resuelta.alerta).toMatchObject({ estado: "resuelta", resuelta_en: new Date(reloj).toISOString() });
+
+    await durante(motor, 7 * HORA, estadoBueno);
+    expect(peticiones).toHaveLength(3);
+  });
+
+  it("un canal que falla no impide los demás; lo suyo se reintenta en la siguiente vuelta, sin repetir a los que ya lo tienen", async () => {
+    let ntfyRoto = true;
+    const { fetch, peticiones } = fetchSimulado((url) =>
+      url.includes("ntfy") && ntfyRoto ? new Response("no", { status: 500 }) : new Response("ok"),
+    );
+    const motor = motorCon({ env: ENTORNO_CANALES, fetch });
+    const a = (canal: string) => peticiones.filter((p) => p.url.includes(canal)).length;
+    await activarHumedad(motor);
+    expect([a("ntfy"), a("gancho"), a("telegram")]).toEqual([1, 1, 1]);
+    expect(activas()[0]).toMatchObject({ aviso_pendiente: "activada", canales_hechos: '["webhook","telegram"]', notificada_en: null });
+    expect(errores).toHaveBeenCalledTimes(1);
+
+    // Siguiente vuelta: reintento solo a ntfy, que vuelve a fallar.
+    await vuelta(motor, estadoBueno({ humedad_pct: 70 }));
+    expect([a("ntfy"), a("gancho"), a("telegram")]).toEqual([2, 1, 1]);
+    // A partir de ahí los reintentos se espacian (30 s): la vuelta siguiente no insiste.
+    await vuelta(motor, estadoBueno({ humedad_pct: 70 }));
+    expect(a("ntfy")).toBe(2);
+
+    ntfyRoto = false;
+    await vuelta(motor, estadoBueno({ humedad_pct: 70 }));
+    expect(a("ntfy")).toBe(2);
+    await vuelta(motor, estadoBueno({ humedad_pct: 70 }));
+    expect([a("ntfy"), a("gancho"), a("telegram")]).toEqual([3, 1, 1]);
+    expect(activas()[0]).toMatchObject({ aviso_pendiente: null, canales_hechos: null, notificada_en: Math.floor(reloj / 1000) });
+  });
+
+  it("los errores de envío no llevan al registro los valores de las variables", async () => {
+    const red = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("getaddrinfo ENOTFOUND ntfy.ejemplo.test"), { code: "ENOTFOUND" }),
+    });
+    const { fetch } = fetchSimulado((url) =>
+      url.includes("ntfy") ? red : url.includes("telegram") ? new Response("no", { status: 401 }) : new DOMException("x", "TimeoutError"),
+    );
+    const motor = motorCon({ env: ENTORNO_CANALES, fetch });
+    await activarHumedad(motor);
+    const prueba = await motor.probar();
+    expect(prueba).toEqual([
+      { canal: "ntfy", ok: false, error: "no se pudo conectar (ENOTFOUND)" },
+      { canal: "webhook", ok: false, error: "sin respuesta en 5 s" },
+      { canal: "telegram", ok: false, error: "respondió HTTP 401" },
+    ]);
+    const registro = errores.mock.calls.map((c) => c.join(" ")).join("\n");
+    expect(registro).toMatch(/no se ha podido notificar por ntfy \(intento 1\)/);
+    for (const secreto of ["ntfy.ejemplo.test", "setops-secreto", "10.0.0.5", "clave=secreta", "ABC-secreto", "100200300"]) {
+      expect(registro).not.toContain(secreto);
+    }
+  });
+
+  it("un aviso que no se puede entregar en 24 h se abandona", async () => {
+    const { fetch, peticiones } = fetchSimulado(() => new Response("no", { status: 503 }));
+    const motor = motorCon({ env: { SETOPS_WEBHOOK_URL: "http://10.0.0.5/gancho" }, fetch, config: { repetirMs: null } });
+    await activarHumedad(motor);
+    for (let t = 0; t < 24 * HORA + 10 * MIN; t += 5 * MIN) await vuelta(motor, estadoBueno({ humedad_pct: 70 }), 5 * MIN);
+    expect(activas()[0]).toMatchObject({ aviso_pendiente: null });
+    const enviadas = peticiones.length;
+    await durante(motor, HORA, () => estadoBueno({ humedad_pct: 70 }));
+    expect(peticiones).toHaveLength(enviadas);
+  });
+
+  it("la notificación de prueba sale por todos los canales", async () => {
+    const { fetch, peticiones } = fetchSimulado();
+    const motor = motorCon({ env: ENTORNO_CANALES, fetch });
+    expect(await motor.probar()).toEqual([
+      { canal: "ntfy", ok: true, error: null },
+      { canal: "webhook", ok: true, error: null },
+      { canal: "telegram", ok: true, error: null },
+    ]);
+    expect(peticiones.map((p) => p.url)).toHaveLength(3);
+    expect(peticiones[0].cabeceras).toMatchObject({
+      title: `=?UTF-8?B?${Buffer.from("setops: notificación de prueba").toString("base64")}?=`,
+      tags: "test_tube",
+    });
+    expect(JSON.parse(peticiones[1].cuerpo)).toMatchObject({ origen: "setops", tipo: "prueba", alerta: null, estacion: null });
+  });
+});
+
+describe("con el recolector y el simulador", () => {
+  it("el recolector alimenta al motor, y un canal caído o colgado no impide el sondeo ni el histórico", async () => {
+    // La estación de los demás tests tiene una dirección inventada: aquí solo se sondea la simulada.
+    db.prepare("DELETE FROM estaciones WHERE id = ?").run(estacion.id);
+    const enMarcha = await arrancarSimulador({ nombre: "caja2", host: "127.0.0.1", reloj: false });
+    try {
+      const real = guardarEstacion(enMarcha.estacion.info(), `127.0.0.1:${enMarcha.puerto}`, "manual", db).estacion;
+      let colgadas = 0;
+      const { fetch, peticiones } = fetchSimulado((url) => (url.includes("ntfy") ? new Error("roto") : new Response("ok")));
+      // El webhook no contesta nunca: solo lo corta el tiempo máximo de la petición.
+      const cuelga = ((entrada: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        if (!String(entrada).includes("gancho")) return fetch(entrada, init);
+        colgadas++;
+        return new Promise<Response>((_, rechazar) => {
+          init!.signal!.addEventListener("abort", () => rechazar(init!.signal!.reason as Error));
+        });
+      }) as typeof fetch;
+      const motor = motorCon({
+        env: { ...ENTORNO_CANALES, SETOPS_ALERTA_SENSOR_MIN: "1", SETOPS_ALERTA_DESCONEXION_MIN: "no" },
+        fetch: cuelga,
+        timeoutMs: 300,
+      });
+      const recolector = new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 }, alertas: motor });
+      const sondeos = async (cuantos: number) => {
+        for (let i = 0; i < cuantos; i++) {
+          enMarcha.estacion.paso(10);
+          reloj += 10_000;
+          await recolector.vuelta();
+          // Los avisos salen sin que la vuelta los espere: se les da un respiro para apuntarlos.
+          await new Promise((r) => setTimeout(r, 5));
+        }
+      };
+      await sondeos(2);
+      enMarcha.estacion.fallar("sht45", true);
+      await sondeos(5);
+      expect(alertasActivas(real.id, db)).toEqual([]);
+      await sondeos(3);
+      expect(alertasActivas(real.id, db)).toMatchObject([{ regla: "fallo_sensor", clave: "sht45" }]);
+      // ntfy falla y el webhook sigue colgado, pero Telegram ya tiene el aviso.
+      expect(peticiones.filter((p) => p.url.includes("ntfy"))).toHaveLength(1);
+      expect(colgadas).toBe(1);
+      expect(peticiones.filter((p) => p.url.includes("telegram"))).toHaveLength(1);
+
+      // Con ese envío aún colgado, el sondeo y el histórico siguen a su ritmo.
+      await sondeos(12);
+      expect(recolector.vivo(real.id)?.ultimaRespuesta).toBe(reloj);
+      expect(ultimaLecturaGuardada(real.id, db)).toBeGreaterThan(Math.floor((reloj - 70_000) / 1000));
+      expect(alertasActivas(real.id, db)[0]).toMatchObject({ aviso_pendiente: "activada", canales_hechos: '["telegram"]' });
+
+      // Cuando el webhook agota su tiempo, el aviso queda pendiente para los dos que faltan.
+      await new Promise((r) => setTimeout(r, 400));
+      expect(errores.mock.calls.map((c) => String(c[0])).join("\n")).toMatch(/por webhook \(intento 1\): sin respuesta en 0 s/);
+
+      enMarcha.estacion.fallar("sht45", false);
+      await sondeos(1);
+      expect(alertasActivas(real.id, db)).toEqual([]);
+      expect(alertasResueltas(real.id, 5, db)).toHaveLength(1);
+    } finally {
+      await enMarcha.parar();
+    }
+  });
+});

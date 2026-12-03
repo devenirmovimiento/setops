@@ -130,6 +130,40 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX eventos_estacion_ts ON eventos (estacion_id, ts DESC, id DESC);
     `,
   },
+  {
+    id: 7,
+    nombre: "alertas",
+    sql: `
+      -- Alertas de cada estación (src/lib/alertas.ts): una fila cada vez que una regla se
+      -- cumple más tiempo que su espera. Las resueltas se quedan como historial.
+      CREATE TABLE alertas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        -- Regla (desconectada, fallo_sensor, humedad, temperatura, co2, tiempo_maximo, reinicio)
+        -- y, en las que tienen varios, qué sensor o actuador ('' en las demás).
+        regla TEXT NOT NULL,
+        clave TEXT NOT NULL DEFAULT '',
+        estado TEXT NOT NULL CHECK (estado IN ('activa', 'resuelta')),
+        gravedad TEXT NOT NULL CHECK (gravedad IN ('aviso', 'grave')),
+        titulo TEXT NOT NULL,
+        mensaje TEXT NOT NULL,
+        -- Segundos Unix: desde cuándo se cumple la condición, cuándo pasó la espera y se dio
+        -- la alerta, y cuándo se resolvió.
+        desde INTEGER NOT NULL,
+        activada_en INTEGER NOT NULL,
+        resuelta_en INTEGER,
+        -- Último aviso entregado, para no repetirlo antes de tiempo.
+        notificada_en INTEGER,
+        -- Aviso que falta por entregar, desde cuándo y por qué canales ha salido ya (lista JSON).
+        aviso_pendiente TEXT CHECK (aviso_pendiente IN ('activada', 'recordatorio', 'resuelta')),
+        aviso_desde INTEGER,
+        canales_hechos TEXT
+      );
+      -- Como mucho una alerta activa por estación, regla y clave.
+      CREATE UNIQUE INDEX alertas_activa ON alertas (estacion_id, regla, clave) WHERE estado = 'activa';
+      CREATE INDEX alertas_estacion ON alertas (estacion_id, estado, resuelta_en DESC);
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {
