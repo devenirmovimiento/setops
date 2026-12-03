@@ -38,7 +38,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [ ] Ajustes de instalación por API y desde el panel
 - [ ] Configurar el SCD40 (autocalibración, altitud) y recalibrarlo, también desde el panel
 - [ ] Salvaguarda de actuador sin efecto (atomizadores o calentador; p. ej. depósito vacío)
-- [ ] Accesibilidad del panel y de las gráficas
+- [x] Accesibilidad del panel y de las gráficas
 
 ## Ola 4: cultivo y funciones avanzadas
 

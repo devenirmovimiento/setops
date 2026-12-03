@@ -74,6 +74,11 @@ export function conexionDe(vivo: EstadoVivo | undefined, ahora = Date.now()): Co
 export interface Aviso {
   tipo: "desconectada" | "fallo_sensor" | "sin_lectura" | "otra_estacion" | "incompatible" | "error_guardado";
   mensaje: string;
+  /**
+   * Identifica el aviso de un refresco a otro cuando su mensaje cambia con el tiempo
+   * («desde hace…»), para anunciarlo solo cuando aparece. Si falta, vale `tipo` + `mensaje`.
+   */
+  clave?: string;
   /** Se muestra resaltado: la estación no se está vigilando como debería. */
   grave?: boolean;
 }
@@ -113,6 +118,7 @@ export function avisosDe(
     avisos.push({
       grave: true,
       tipo: "desconectada",
+      clave: "desconectada",
       mensaje:
         vivo.ultimaRespuesta === null
           ? `No responde${vivo.error ? `: ${vivo.error}` : ""}`
@@ -128,6 +134,7 @@ export function avisosDe(
     conFallo.add(f.sensor);
     avisos.push({
       tipo: "fallo_sensor",
+      clave: `fallo_sensor:${f.sensor}:${f.codigo}`,
       mensaje: `${f.sensor.toUpperCase()}: ${f.mensaje} (desde hace ${hace((estado.uptime_s - f.desde_s) * 1000)})`,
     });
   }
