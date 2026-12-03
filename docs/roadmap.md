@@ -60,7 +60,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 ## Ola 6: lo que se ve y lo que se cablea
 
 - [ ] Tema oscuro automático con conmutador manual
-- [ ] Etapa de potencia, protecciones y presupuesto de corriente en hardware.md
+- [x] Etapa de potencia, protecciones y presupuesto de corriente en hardware.md
 - [ ] Esquemas de conexión de las placas, generados y visibles en la web
 - [ ] El portal pide la contraseña de actualización actual antes de cambiarla
 - [ ] Medias de 90 días y 1 año por días de la zona horaria
