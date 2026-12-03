@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
 import { ClienteEstacion, ErrorEstacion, comprobarAjustes } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
@@ -62,11 +62,12 @@ describe("validación de ajustes (copia de la del firmware)", () => {
 describe("cliente contra el simulador: /api/ajustes", () => {
   let sim: SimuladorEnMarcha;
   let cliente: ClienteEstacion;
-  beforeAll(async () => {
+  // Un simulador nuevo en cada prueba: no dependen del orden (vitest --sequence.shuffle).
+  beforeEach(async () => {
     sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false });
     cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`);
   });
-  afterAll(async () => {
+  afterEach(async () => {
     await sim.parar();
   });
 

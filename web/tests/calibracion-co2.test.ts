@@ -1,5 +1,5 @@
 // POST /api/calibracion/co2 y `sensores.scd40.configurado`: cliente contra el simulador.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ClienteEstacion, ErrorEstacion, comprobarCalibracionCo2, comprobarEstado } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { SCD40_ESTABLE_TRAS_S, arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
@@ -8,19 +8,16 @@ describe("cliente contra el simulador: /api/calibracion/co2", () => {
   let sim: SimuladorEnMarcha;
   let cliente: ClienteEstacion;
   let url: string;
-  beforeAll(async () => {
+  // Un simulador nuevo en cada prueba: no dependen del orden (vitest --sequence.shuffle).
+  beforeEach(async () => {
     sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5 });
     cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`);
     url = `http://127.0.0.1:${sim.puerto}/api/calibracion/co2`;
-  });
-  afterAll(async () => {
-    await sim.parar();
-  });
-  beforeEach(() => {
-    sim.estacion.rechazarCalibracion = false;
-    sim.estacion.fallar("scd40", false);
     // Deja el sensor con más de 3 minutos midiendo sin fallos y una lectura reciente.
     for (let i = 0; i < SCD40_ESTABLE_TRAS_S + 5; i++) sim.estacion.paso(1);
+  });
+  afterEach(async () => {
+    await sim.parar();
   });
 
   it("anuncia la capacidad y dice que el SCD40 está configurado", async () => {

@@ -1,6 +1,8 @@
+import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { abrirBaseDeDatos } from "@/lib/db";
@@ -80,6 +82,77 @@ describe("migraciones", () => {
     ).toThrow();
     db.close();
   });
+
+  it("no repite una migración que otra conexión ha aplicado justo antes de tomar el candado", () => {
+    const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "setops-"));
+    carpetas.push(dir);
+    const ruta = path.join(dir, "setops.db");
+    const real = new DatabaseSync(ruta);
+    const otra = new DatabaseSync(ruta);
+    // La otra conexión las aplica todas entre la comprobación de esta y su BEGIN IMMEDIATE:
+    // antes esto daba «table estaciones already exists».
+    let adelantada = false;
+    const conCarrera = new Proxy(real, {
+      get(objetivo, prop) {
+        if (prop === "exec") {
+          return (sql: string) => {
+            if (sql === "BEGIN IMMEDIATE" && !adelantada) {
+              adelantada = true;
+              aplicarMigraciones(otra);
+            }
+            return objetivo.exec(sql);
+          };
+        }
+        const valor = Reflect.get(objetivo, prop, objetivo);
+        return typeof valor === "function" ? valor.bind(objetivo) : valor;
+      },
+    });
+
+    expect(aplicarMigraciones(conCarrera)).toEqual([]);
+    expect(adelantada).toBe(true);
+    expect(real.prepare("SELECT COUNT(*) AS n FROM migraciones").get()).toEqual({ n: MIGRACIONES.length });
+    real.close();
+    otra.close();
+  });
+
+  // Varios procesos abren a la vez una base nueva, como los workers de vitest o la web y un
+  // script. Necesita que Node quite los tipos de un .ts por su cuenta (22.18 o posterior).
+  it.skipIf(!process.features.typescript)(
+    "varios procesos que abren a la vez una base nueva la dejan migrada sin errores",
+    async () => {
+      const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "setops-"));
+      carpetas.push(dir);
+      const modulo = pathToFileURL(fileURLToPath(new URL("../src/lib/db/migraciones.ts", import.meta.url))).href;
+      const guion = `
+        const { DatabaseSync } = await import("node:sqlite");
+        const { aplicarMigraciones } = await import(${JSON.stringify(modulo)});
+        const db = new DatabaseSync(process.argv[1]);
+        db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
+        aplicarMigraciones(db);
+        db.close();
+      `;
+      const abrir = (ruta: string) =>
+        new Promise<{ codigo: number | null; salida: string }>((resolver) => {
+          const hijo = spawn(process.execPath, ["--no-warnings", "--input-type=module", "-e", guion, ruta], {
+            stdio: ["ignore", "pipe", "pipe"],
+          });
+          let salida = "";
+          hijo.stdout.on("data", (d) => (salida += d));
+          hijo.stderr.on("data", (d) => (salida += d));
+          hijo.on("close", (codigo) => resolver({ codigo, salida }));
+        });
+
+      for (let ronda = 0; ronda < 4; ronda++) {
+        const ruta = path.join(dir, `ronda-${ronda}.db`);
+        const resultados = await Promise.all(Array.from({ length: 6 }, () => abrir(ruta)));
+        expect(resultados.filter((r) => r.codigo !== 0)).toEqual([]);
+        const db = new DatabaseSync(ruta);
+        expect(db.prepare("SELECT COUNT(*) AS n FROM migraciones").get()).toEqual({ n: MIGRACIONES.length });
+        db.close();
+      }
+    },
+    30_000,
+  );
 
   it("deshace una migración que falla y no la apunta", () => {
     const db = new DatabaseSync(":memory:");
