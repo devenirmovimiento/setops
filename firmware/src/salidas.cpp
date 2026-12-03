@@ -14,13 +14,24 @@ setops::SecuenciaAtomizador atomizador_a(ATOMIZADOR_POR_PULSO, ATOMIZADOR_ESPERA
 setops::SecuenciaAtomizador atomizador_b(ATOMIZADOR_POR_PULSO, ATOMIZADOR_ESPERA_MS,
                                          ATOMIZADOR_PULSO_MS);
 
-void escribir(uint8_t pin, bool encendido) { digitalWrite(pin, encendido ? HIGH : LOW); }
+// Salidas que se activan con el pin a nivel bajo (relés sin puente H/L, ver config.h).
+bool activo_bajo(uint8_t pin) {
+  if (pin == PIN_ATOMIZADOR_A) return SETOPS_ATOMIZADOR_A_ACTIVO_BAJO;
+  if (pin == PIN_ATOMIZADOR_B) return SETOPS_ATOMIZADOR_B_ACTIVO_BAJO;
+  if (pin == PIN_VENTILADOR) return SETOPS_VENTILADOR_ACTIVO_BAJO;
+  if (pin == PIN_CALENTADOR) return SETOPS_CALENTADOR_ACTIVO_BAJO;
+  return false;
+}
+
+void escribir(uint8_t pin, bool encendido) {
+  digitalWrite(pin, encendido != activo_bajo(pin) ? HIGH : LOW);
+}
 
 // El nivel se fija antes de pasar el pin a salida para que no haya un pico al arrancar.
 void salida_apagada(uint8_t pin) {
-  digitalWrite(pin, LOW);
+  escribir(pin, false);
   pinMode(pin, OUTPUT);
-  digitalWrite(pin, LOW);
+  escribir(pin, false);
 }
 
 void escribir_atomizador(setops::SecuenciaAtomizador& secuencia, bool encendido,
