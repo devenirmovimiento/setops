@@ -10,10 +10,12 @@ import {
   gramos,
   listarAnotaciones,
 } from "@/lib/cultivos";
+import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { listarPerfiles } from "@/lib/perfiles";
 import { ESTADOS_PROGRAMACION, listarProgramaciones } from "@/lib/programaciones";
 import { lineaDeTiempo } from "@/lib/recetas";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { TablaClima } from "../../componentes/clima-cultivo";
 import { borrarAnotacion, cancelarFase } from "../acciones";
 import {
   FormularioAnotacion,
@@ -38,6 +40,7 @@ export default async function DetalleCultivo({ params }: { params: Promise<{ id:
   const enCurso = cultivo.fin === null;
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
   const programaciones = listarProgramaciones(cultivo.id);
+  const clima = climaCultivoEnCache(cultivo, anotaciones, ahora_s);
   const linea = enCurso ? lineaDeTiempo(programaciones, ahora_s, zona) : null;
   // Propuesta: la fecha de la siguiente fase de la receta; sin ella, a los 14 días del inicio
   // (incubación → fructificación) o, si ya pasaron, en una hora.
@@ -168,6 +171,16 @@ export default async function DetalleCultivo({ params }: { params: Promise<{ id:
             zona={zona}
           />
         ) : null}
+      </section>
+
+      <section id="clima" className="clima-cultivo">
+        <h2>Clima del cultivo</h2>
+        <p className="vacio">
+          Lo que ha medido la estación en cada fase (los tramos entre cambios de fase del diario) y en todo el cultivo.
+          «En consigna» es el tiempo con la humedad y la temperatura dentro de la banda que había puesta en cada momento,
+          y con el CO₂ sin pasar de su máximo; «cobertura», los minutos con lectura guardada sobre los del tramo.
+        </p>
+        <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={fechaHora} />
       </section>
 
       <section id="diario">

@@ -847,6 +847,77 @@ button.peligro {
   margin-top: 0.4rem;
 }
 
+/* Tabla «Clima del cultivo»: ancha, se desplaza en horizontal dentro de su caja. */
+/* main es una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
+.clima-cultivo {
+  min-width: 0;
+}
+
+.tabla-clima {
+  max-height: none;
+  overflow-x: auto;
+}
+
+.tabla-clima table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla-clima caption {
+  text-align: left;
+  color: var(--suave);
+  padding-bottom: 0.4rem;
+  caption-side: top;
+}
+
+.tabla-clima th,
+.tabla-clima td {
+  padding: 0.3rem 1rem 0.3rem 0;
+  border-bottom: 1px solid var(--borde);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabla-clima td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabla-clima thead th {
+  font-size: 0.8rem;
+  color: var(--suave);
+  font-weight: 600;
+  vertical-align: bottom;
+  min-width: 5.5rem;
+}
+
+.tabla-clima th[scope="row"] {
+  min-width: 9rem;
+}
+
+.tabla-clima th .desde {
+  display: block;
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: var(--suave);
+}
+
+.tabla-clima .extremos,
+.tabla-clima .no-disponible {
+  color: var(--suave);
+}
+
+.tabla-clima tfoot th,
+.tabla-clima tfoot td {
+  font-weight: 600;
+  border-bottom: 0;
+}
+
+.nota-clima {
+  margin-top: 0.5rem;
+}
+
 .tabla-grafica table {
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;

@@ -1,0 +1,352 @@
+// Estadísticas del clima de un intervalo del histórico y de las fases de un cultivo:
+// media y extremos de humedad, temperatura y CO₂, tiempo dentro de consigna, VPD medio,
+// cobertura, horas de cada actuador e incidencias (desconexiones, reinicios y fallos de
+// sensor). Todo sale de consultas agregadas sobre `lecturas` (una fila por minuto): no se
+// cargan las filas en memoria. Lo que la retención ya ha borrado se saca de
+// `lecturas_hora`, que conserva medias y extremos pero no si cada minuto estaba en
+// consigna.
+
+import type { DatabaseSync } from "node:sqlite";
+import { IDS_ACTUADOR, type IdActuador } from "./api-estacion/tipos";
+import type { Anotacion, Cultivo } from "./cultivos";
+import { db as dbCompartida } from "./db";
+import { inicioHora, primeraLecturaGuardada } from "./historico";
+
+export const VARIABLES_CLIMA = ["humedad", "temperatura", "co2"] as const;
+export type VariableClima = (typeof VARIABLES_CLIMA)[number];
+
+/** Columna de `lecturas` (y prefijo en `lecturas_hora`) de cada variable. */
+const COLUMNA: Record<VariableClima, string> = {
+  humedad: "humedad_pct",
+  temperatura: "temperatura_c",
+  co2: "co2_ppm",
+};
+
+/**
+ * Condición SQL de «en consigna» de cada variable, con la consigna guardada en la misma
+ * lectura: humedad y temperatura dentro de objetivo ± banda (los bordes cuentan), CO₂ sin
+ * pasar del máximo. Da NULL si falta la medida o la consigna: ese minuto no se evalúa.
+ */
+const EN_CONSIGNA: Record<VariableClima, string> = {
+  humedad: "ABS(humedad_pct - hr_objetivo_pct) <= hr_banda_pct",
+  temperatura: "ABS(temperatura_c - t_objetivo_c) <= t_banda_c",
+  co2: "co2_ppm <= co2_maximo_ppm",
+};
+
+/**
+ * VPD en kPa dentro de SQLite, con las mismas fórmulas que `vpd_kPa` (psicrometria.ts):
+ * Tetens y humedad entre 0 y 100 %. NULL si falta un dato.
+ */
+function sqlVpd(t: string, hr: string): string {
+  return `CASE WHEN ${hr} BETWEEN 0 AND 100 THEN 0.61078 * exp(17.27 * ${t} / (${t} + 237.3)) * (1 - ${hr} / 100.0) END`;
+}
+
+export interface EstadisticaVariable {
+  /** Media de los minutos con dato, o `null` si no hay ninguno. */
+  media: number | null;
+  minimo: number | null;
+  maximo: number | null;
+  /** Minutos con dato de esta variable. */
+  minutos: number;
+  /** Minutos con dato y con consigna guardada (los que se pueden evaluar). */
+  minutos_evaluados: number;
+  /**
+   * Porcentaje de los minutos evaluados en que estaba en consigna. `null` si no hay
+   * ninguno evaluable o si la retención ha borrado parte del intervalo (`recortado`).
+   */
+  en_consigna_pct: number | null;
+}
+
+export interface EstadisticaActuador {
+  /** Horas encendido: suma de las fracciones por minuto, entre 60. `null` sin datos. */
+  horas: number | null;
+  /** Porcentaje del tiempo con dato de ese actuador en que estuvo encendido. */
+  pct: number | null;
+  /** Minutos con dato de ese actuador (instalado y con la columna rellena). */
+  minutos: number;
+}
+
+export interface EstadisticasIntervalo {
+  estacion_id: number;
+  /** Segundos Unix: el intervalo es `[desde_s, hasta_s)`. */
+  desde_s: number;
+  hasta_s: number;
+  /** Minutos del intervalo. */
+  minutos_totales: number;
+  /** Minutos con una lectura guardada (con o sin sensores caídos). */
+  minutos_con_dato: number;
+  /** `minutos_con_dato / minutos_totales × 100`, como mucho 100; `null` si el intervalo está vacío. */
+  cobertura_pct: number | null;
+  /**
+   * La retención ha borrado las filas por minuto de parte del intervalo: medias, extremos
+   * y actuadores salen de los resúmenes por hora y el tiempo en consigna no está disponible.
+   */
+  recortado: boolean;
+  humedad: EstadisticaVariable;
+  temperatura: EstadisticaVariable;
+  co2: EstadisticaVariable;
+  /** VPD medio en kPa (media de los VPD de cada minuto), o `null`. */
+  vpd_medio_kPa: number | null;
+  actuadores: Record<IdActuador, EstadisticaActuador>;
+  /** Eventos `desconexion` del intervalo. */
+  desconexiones: number;
+  /** Eventos `reinicio` del intervalo. */
+  reinicios: number;
+  /** Eventos `fallo_sensor_inicio` del intervalo. */
+  fallos_sensor: number;
+}
+
+/** Sumas parciales de un tramo (por minuto o por hora), con los mismos nombres en los dos. */
+type Parcial = Record<string, number | null>;
+
+const SELECT_MINUTOS = `
+  SELECT COUNT(*) AS filas,
+         ${VARIABLES_CLIMA.map(
+           (v) => `SUM(${COLUMNA[v]}) AS ${v}_suma, COUNT(${COLUMNA[v]}) AS ${v}_n,
+         MIN(${COLUMNA[v]}) AS ${v}_min, MAX(${COLUMNA[v]}) AS ${v}_max,
+         COUNT(${EN_CONSIGNA[v]}) AS ${v}_evaluados, SUM(${EN_CONSIGNA[v]}) AS ${v}_dentro`,
+         ).join(",\n         ")},
+         SUM(${sqlVpd("temperatura_c", "humedad_pct")}) AS vpd_suma,
+         COUNT(${sqlVpd("temperatura_c", "humedad_pct")}) AS vpd_n,
+         ${IDS_ACTUADOR.map((a) => `SUM(${a}_on) AS ${a}_suma, COUNT(${a}_on) AS ${a}_n`).join(",\n         ")}
+    FROM lecturas
+   WHERE estacion_id = :estacion AND ts >= :desde AND ts < :hasta`;
+
+// En las horas resumidas, cada media pesa por sus minutos con dato: da lo mismo que
+// promediar los minutos. El VPD es una aproximación (media de T y de HR de la hora), y
+// pesa por los minutos de la hora que tenían los dos datos como mucho (el menor de los dos).
+const SELECT_HORAS = `
+  SELECT COALESCE(SUM(minutos), 0) AS filas,
+         ${VARIABLES_CLIMA.map(
+           (v) => `SUM(${COLUMNA[v]}_media * ${COLUMNA[v]}_n) AS ${v}_suma, COALESCE(SUM(${COLUMNA[v]}_n), 0) AS ${v}_n,
+         MIN(${COLUMNA[v]}_min) AS ${v}_min, MAX(${COLUMNA[v]}_max) AS ${v}_max,
+         0 AS ${v}_evaluados, NULL AS ${v}_dentro`,
+         ).join(",\n         ")},
+         SUM(${sqlVpd("temperatura_c_media", "humedad_pct_media")} * MIN(temperatura_c_n, humedad_pct_n)) AS vpd_suma,
+         COALESCE(SUM(CASE WHEN ${sqlVpd("temperatura_c_media", "humedad_pct_media")} IS NOT NULL
+                           THEN MIN(temperatura_c_n, humedad_pct_n) END), 0) AS vpd_n,
+         ${IDS_ACTUADOR.map((a) => `SUM(${a}_on_media * ${a}_on_n) AS ${a}_suma, COALESCE(SUM(${a}_on_n), 0) AS ${a}_n`).join(",\n         ")},
+         COUNT(*) AS horas
+    FROM lecturas_hora
+   WHERE estacion_id = :estacion AND hora >= :desde AND hora < :hasta`;
+
+function suma(a: number | null | undefined, b: number | null | undefined): number | null {
+  if (a == null && b == null) return null;
+  return (a ?? 0) + (b ?? 0);
+}
+
+function extremo(fn: (...v: number[]) => number, a: number | null | undefined, b: number | null | undefined): number | null {
+  const valores = [a, b].filter((v): v is number => v != null);
+  return valores.length > 0 ? fn(...valores) : null;
+}
+
+/**
+ * Estadísticas del clima de una estación en `[desde_s, hasta_s)`.
+ *
+ * Si la retención (`SETOPS_RETENCION_DIAS`) ya ha borrado las filas por minuto del
+ * principio del intervalo, ese trozo se saca de `lecturas_hora`: cada hora resumida se
+ * cuenta entera en el intervalo en el que empieza, o en el que contiene el inicio pedido
+ * (así dos fases contiguas no la cuentan dos veces; a cambio, los bordes de ese trozo se
+ * redondean a la hora), y el resultado va marcado como `recortado`, con el tiempo en
+ * consigna a `null`.
+ */
+export function estadisticasIntervalo(
+  estacionId: number,
+  desde_s: number,
+  hasta_s: number,
+  db: DatabaseSync = dbCompartida(),
+): EstadisticasIntervalo {
+  const desde = Math.floor(desde_s);
+  const hasta = Math.max(desde, Math.floor(hasta_s));
+
+  const minutos = db.prepare(SELECT_MINUTOS).get({ estacion: estacionId, desde, hasta }) as Parcial;
+
+  // Horas anteriores a la primera fila por minuto que queda: solo existen resumidas.
+  const primera = primeraLecturaGuardada(estacionId, db);
+  const topeHoras = inicioHora(primera === null ? hasta : Math.min(hasta, primera));
+  const desdeHoras = inicioHora(desde);
+  const horas =
+    topeHoras > desdeHoras
+      ? (db.prepare(SELECT_HORAS).get({ estacion: estacionId, desde: desdeHoras, hasta: topeHoras }) as Parcial)
+      : null;
+  const recortado = Number(horas?.horas ?? 0) > 0;
+
+  const n = (clave: string) => Number(minutos[clave] ?? 0) + Number(horas?.[clave] ?? 0);
+  const variable = (v: VariableClima): EstadisticaVariable => {
+    const total = suma(minutos[`${v}_suma`], horas?.[`${v}_suma`]);
+    const con = n(`${v}_n`);
+    const evaluados = Number(minutos[`${v}_evaluados`] ?? 0);
+    return {
+      media: total !== null && con > 0 ? total / con : null,
+      minimo: extremo(Math.min, minutos[`${v}_min`], horas?.[`${v}_min`]),
+      maximo: extremo(Math.max, minutos[`${v}_max`], horas?.[`${v}_max`]),
+      minutos: con,
+      minutos_evaluados: evaluados,
+      en_consigna_pct:
+        recortado || evaluados === 0 ? null : (Number(minutos[`${v}_dentro`] ?? 0) / evaluados) * 100,
+    };
+  };
+  const actuador = (a: IdActuador): EstadisticaActuador => {
+    const total = suma(minutos[`${a}_suma`], horas?.[`${a}_suma`]);
+    const con = n(`${a}_n`);
+    return con > 0 && total !== null
+      ? { horas: total / 60, pct: (total / con) * 100, minutos: con }
+      : { horas: null, pct: null, minutos: 0 };
+  };
+
+  const eventos = db
+    .prepare(
+      `SELECT COALESCE(SUM(tipo = 'desconexion'), 0) AS desconexiones,
+              COALESCE(SUM(tipo = 'reinicio'), 0) AS reinicios,
+              COALESCE(SUM(tipo = 'fallo_sensor_inicio'), 0) AS fallos_sensor
+         FROM eventos
+        WHERE estacion_id = ? AND ts >= ? AND ts < ?
+          AND tipo IN ('desconexion', 'reinicio', 'fallo_sensor_inicio')`,
+    )
+    .get(estacionId, desde, hasta) as { desconexiones: number; reinicios: number; fallos_sensor: number };
+
+  const minutos_totales = (hasta - desde) / 60;
+  const minutos_con_dato = n("filas");
+  const vpdSuma = suma(minutos.vpd_suma, horas?.vpd_suma);
+  const vpdN = n("vpd_n");
+  return {
+    estacion_id: estacionId,
+    desde_s: desde,
+    hasta_s: hasta,
+    minutos_totales,
+    minutos_con_dato,
+    cobertura_pct: minutos_totales > 0 ? Math.min(100, (minutos_con_dato / minutos_totales) * 100) : null,
+    recortado,
+    humedad: variable("humedad"),
+    temperatura: variable("temperatura"),
+    co2: variable("co2"),
+    vpd_medio_kPa: vpdSuma !== null && vpdN > 0 ? vpdSuma / vpdN : null,
+    actuadores: Object.fromEntries(IDS_ACTUADOR.map((a) => [a, actuador(a)])) as Record<
+      IdActuador,
+      EstadisticaActuador
+    >,
+    desconexiones: Number(eventos.desconexiones),
+    reinicios: Number(eventos.reinicios),
+    fallos_sensor: Number(eventos.fallos_sensor),
+  };
+}
+
+/** Nombre de la primera fase cuando ninguna anotación de fase la nombra. */
+export const FASE_INICIAL = "Inicio";
+
+export interface FaseCultivo {
+  nombre: string;
+  /** Segundos Unix: la fase es `[desde_s, hasta_s)`. */
+  desde_s: number;
+  hasta_s: number;
+}
+
+/**
+ * Fases de un cultivo: los intervalos entre anotaciones de tipo `fase` consecutivas, desde
+ * el inicio hasta el cierre (o `ahora_s` si sigue en curso). La primera se llama «Inicio»;
+ * las demás, como el texto de la anotación que las abre. Una anotación de fase fechada en
+ * el inicio o antes da nombre a la primera; las posteriores al cierre no cuentan. Sin
+ * duración (cultivo que aún no ha empezado) no hay fases.
+ */
+export function fasesCultivo(
+  cultivo: Pick<Cultivo, "inicio" | "fin">,
+  anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto">[],
+  ahora_s: number,
+): FaseCultivo[] {
+  const fin = cultivo.fin ?? Math.floor(ahora_s);
+  if (fin <= cultivo.inicio) return [];
+  const cambios = anotaciones
+    .filter((a) => a.tipo === "fase" && a.ts < fin)
+    .sort((a, b) => a.ts - b.ts || a.id - b.id);
+  const fases: FaseCultivo[] = [{ nombre: FASE_INICIAL, desde_s: cultivo.inicio, hasta_s: fin }];
+  for (const c of cambios) {
+    const actual = fases[fases.length - 1];
+    const nombre = c.texto.trim() || "Fase";
+    if (c.ts <= actual.desde_s) {
+      // Empieza a la vez que la anterior (o antes del inicio): la sustituye.
+      actual.nombre = nombre;
+    } else {
+      actual.hasta_s = c.ts;
+      fases.push({ nombre, desde_s: c.ts, hasta_s: fin });
+    }
+  }
+  return fases;
+}
+
+export interface FilaClima {
+  fase: FaseCultivo;
+  estadisticas: EstadisticasIntervalo;
+}
+
+export interface ClimaCultivo {
+  /** Una fila por fase, por orden. Vacío si el cultivo aún no ha empezado. */
+  fases: FilaClima[];
+  /** Todo el cultivo, del inicio al cierre o a ahora; `null` si aún no ha empezado. */
+  total: EstadisticasIntervalo | null;
+}
+
+/** Estadísticas del clima de cada fase de un cultivo y del cultivo entero. */
+export function climaCultivo(
+  cultivo: Pick<Cultivo, "estacion_id" | "inicio" | "fin">,
+  anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto">[],
+  ahora_s: number,
+  db: DatabaseSync = dbCompartida(),
+): ClimaCultivo {
+  const fases = fasesCultivo(cultivo, anotaciones, ahora_s);
+  if (fases.length === 0) return { fases: [], total: null };
+  return {
+    fases: fases.map((fase) => ({
+      fase,
+      estadisticas: estadisticasIntervalo(cultivo.estacion_id, fase.desde_s, fase.hasta_s, db),
+    })),
+    total: estadisticasIntervalo(cultivo.estacion_id, cultivo.inicio, fases[fases.length - 1].hasta_s, db),
+  };
+}
+
+/**
+ * Caché en memoria de `climaCultivo` para la página de cada cultivo: se recalcula como
+ * mucho una vez por cultivo y minuto (el histórico gana una lectura por minuto), o antes si
+ * cambian sus fechas o sus fases, para que una anotación de fase recién hecha salga ya.
+ */
+export class CacheClima {
+  private readonly entradas = new Map<number, { minuto: number; firma: string; clima: ClimaCultivo }>();
+
+  constructor(private readonly calcular: typeof climaCultivo = climaCultivo) {}
+
+  obtener(
+    cultivo: Pick<Cultivo, "id" | "estacion_id" | "inicio" | "fin">,
+    anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto">[],
+    ahora_s: number = Date.now() / 1000,
+    db?: DatabaseSync,
+  ): ClimaCultivo {
+    const minuto = Math.floor(ahora_s / 60);
+    // El cultivo en curso llega hasta el inicio del minuto: dentro de él, las fases no cambian.
+    const fases = fasesCultivo(cultivo, anotaciones, minuto * 60);
+    const firma = JSON.stringify([cultivo.estacion_id, fases]);
+    const e = this.entradas.get(cultivo.id);
+    if (e && e.minuto === minuto && e.firma === firma) return e.clima;
+    const clima = this.calcular(cultivo, anotaciones, minuto * 60, db);
+    // Fuera lo caducado, para que no crezca con cultivos que ya no se miran.
+    for (const [k, v] of this.entradas) if (v.minuto !== minuto) this.entradas.delete(k);
+    this.entradas.set(cultivo.id, { minuto, firma, clima });
+    return clima;
+  }
+
+  /** Olvida lo guardado de un cultivo (o de todos). */
+  olvidar(cultivoId?: number): void {
+    if (cultivoId === undefined) this.entradas.clear();
+    else this.entradas.delete(cultivoId);
+  }
+}
+
+const global_ = globalThis as unknown as { __setopsCacheClima?: CacheClima };
+
+/** `climaCultivo` con la caché del proceso; es lo que usa la página del cultivo. */
+export function climaCultivoEnCache(
+  cultivo: Pick<Cultivo, "id" | "estacion_id" | "inicio" | "fin">,
+  anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto">[],
+  ahora_s?: number,
+): ClimaCultivo {
+  global_.__setopsCacheClima ??= new CacheClima();
+  return global_.__setopsCacheClima.obtener(cultivo, anotaciones, ahora_s);
+}
