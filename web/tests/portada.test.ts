@@ -1,0 +1,235 @@
+// Portada como panel general: resumen de todas las estaciones, minigráfica de 24 h y
+// estado frente a la consigna en cada medida, y cultivo en curso en la tarjeta.
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { textoMinigrafica } from "@/app/componentes/minigrafica";
+import { TarjetaPortada } from "@/app/componentes/tarjeta-portada";
+import { comprobarEstado } from "@/lib/api-estacion/cliente";
+import type { Consignas, EstadoEstacion } from "@/lib/api-estacion/tipos";
+import type { CultivoConTotales } from "@/lib/cultivos";
+import type { Estacion } from "@/lib/estaciones";
+import type { PuntoHistorico } from "@/lib/historico";
+import { frenteConsigna, reducirSerie, resumenPortada } from "@/lib/portada";
+import type { EstadoVivo } from "@/lib/recolector";
+import { EstacionSimulada } from "../simulador/estacion-simulada";
+
+const AHORA_S = 1_780_000_000;
+
+const CONSIGNAS: Consignas = {
+  humedad: { objetivo_pct: 90, banda_pct: 3 },
+  co2: { maximo_ppm: 1000 },
+  temperatura: { objetivo_c: 22, banda_c: 1 },
+  renovacion: { periodo_s: 900, duracion_s: 60 },
+  tiempos_maximos: { atomizadores_s: 600, ventilador_s: 600, calentador_s: 600, pausa_s: 60 },
+};
+
+const ESTACION: Estacion = {
+  id: 7,
+  mac: "AA:BB:CC:DD:EE:07",
+  nombre: "caja1",
+  direccion: "192.168.1.50",
+  origen: "manual",
+  version_firmware: "0.4.0",
+  version_api: 1,
+  hardware: null,
+  capacidades: [],
+  auth: "ninguna",
+  tiene_token: false,
+  creada_en: "2026-01-01 00:00:00",
+  actualizada_en: "2026-01-01 00:00:00",
+  vista_en: null,
+};
+
+/** Estado del simulador con la humedad, el CO₂ y la temperatura que se pidan. */
+function estado(humedad: number, co2: number, temperatura: number): EstadoEstacion {
+  const sim = new EstacionSimulada({ nombre: "caja1", aleatorio: () => 0.5 });
+  sim.paso(10);
+  const e = comprobarEstado(structuredClone(sim.estado()));
+  return { ...e, control: { ...e.control, humedad_pct: humedad, co2_ppm: co2, temperatura_c: temperatura } };
+}
+
+function vivo(e: EstadoEstacion | null, consignas: Consignas | null = CONSIGNAS): EstadoVivo {
+  return {
+    estacionId: ESTACION.id,
+    estado: e,
+    consignas,
+    ultimaRespuesta: AHORA_S * 1000,
+    consignasLeidas: AHORA_S * 1000,
+    ultimoIntento: AHORA_S * 1000,
+    error: null,
+  };
+}
+
+/** 24 h de lecturas por minuto: la humedad sube de 86 a 93 %. */
+function historico24h(): PuntoHistorico[] {
+  const puntos: PuntoHistorico[] = [];
+  for (let i = 0; i < 1440; i++) {
+    puntos.push({
+      t: AHORA_S - 86_400 + i * 60,
+      humedad_pct: 86 + (7 * i) / 1439,
+      co2_ppm: 800 + (i % 60),
+      temperatura_c: 21.5,
+      hr_objetivo_pct: 90,
+      hr_banda_pct: 3,
+      co2_maximo_ppm: 1000,
+      t_objetivo_c: 22,
+      t_banda_c: 1,
+      atomizador_a_on: null,
+      atomizador_b_on: null,
+      ventilador_on: null,
+      calentador_on: null,
+    });
+  }
+  return puntos;
+}
+
+function tarjeta(p: Partial<Parameters<typeof TarjetaPortada>[0]>): string {
+  return renderToStaticMarkup(
+    createElement(TarjetaPortada, {
+      estacion: ESTACION,
+      conexion: "conectada",
+      vivo: vivo(estado(85, 1200, 22)),
+      avisos: [],
+      alertas: [],
+      ahora: AHORA_S * 1000,
+      historico: historico24h(),
+      cultivo: null,
+      zona: "Europe/Madrid",
+      ...p,
+    }),
+  );
+}
+
+describe("frenteConsigna", () => {
+  it("HR y temperatura frente a objetivo ± banda, bordes incluidos en consigna", () => {
+    expect(frenteConsigna("humedad", 86.9, CONSIGNAS)).toBe("por debajo");
+    expect(frenteConsigna("humedad", 87, CONSIGNAS)).toBe("en consigna");
+    expect(frenteConsigna("humedad", 93, CONSIGNAS)).toBe("en consigna");
+    expect(frenteConsigna("humedad", 93.1, CONSIGNAS)).toBe("por encima");
+    expect(frenteConsigna("temperatura", 20.9, CONSIGNAS)).toBe("por debajo");
+    expect(frenteConsigna("temperatura", 23.5, CONSIGNAS)).toBe("por encima");
+  });
+
+  it("el CO₂ solo tiene máximo", () => {
+    expect(frenteConsigna("co2", 400, CONSIGNAS)).toBe("en consigna");
+    expect(frenteConsigna("co2", 1000, CONSIGNAS)).toBe("en consigna");
+    expect(frenteConsigna("co2", 1001, CONSIGNAS)).toBe("por encima");
+  });
+
+  it("sin valor o sin consignas no dice nada", () => {
+    expect(frenteConsigna("humedad", null, CONSIGNAS)).toBeNull();
+    expect(frenteConsigna("humedad", 90, null)).toBeNull();
+  });
+});
+
+describe("resumenPortada", () => {
+  it("cuenta en plural y en singular", () => {
+    expect(resumenPortada({ estaciones: 2, conectadas: 1, alertas: 0, cultivos: 2 })).toBe(
+      "2 estaciones, 1 conectada · 0 alertas activas · 2 cultivos en curso",
+    );
+    expect(resumenPortada({ estaciones: 1, conectadas: 0, alertas: 1, cultivos: 1 })).toBe(
+      "1 estación, 0 conectadas · 1 alerta activa · 1 cultivo en curso",
+    );
+  });
+});
+
+describe("reducirSerie y textoMinigrafica", () => {
+  it("promedia por cubos, salta los nulos y deja fuera los cubos vacíos", () => {
+    const serie = [
+      { t: 0, v: 1 },
+      { t: 60, v: 3 },
+      { t: 900, v: null },
+      { t: 1800, v: 10 },
+    ];
+    expect(reducirSerie(serie, 900)).toEqual([
+      { t: 0, v: 2 },
+      { t: 1800, v: 10 },
+    ]);
+  });
+
+  it("24 h por minuto quedan en 96 puntos", () => {
+    const serie = historico24h().map((p) => ({ t: p.t, v: p.humedad_pct }));
+    expect(reducirSerie(serie, 900).length).toBeLessThanOrEqual(97);
+  });
+
+  it("el texto alternativo da el rango de la serie, o nada si no hay valores", () => {
+    const serie = historico24h().map((p) => ({ t: p.t, v: p.humedad_pct }));
+    expect(textoMinigrafica(serie, "%", 0)).toBe("últimas 24 h: de 86 a 93 %");
+    expect(textoMinigrafica([{ t: 0, v: 21.5 }], "°C", 1)).toBe("últimas 24 h: 21,5 °C");
+    expect(textoMinigrafica([{ t: 0, v: null }], "%", 0)).toBeNull();
+  });
+});
+
+describe("tarjeta de la portada", () => {
+  it("con histórico: una minigráfica por medida, oculta al lector, con su texto y el estado frente a la consigna", () => {
+    const html = tarjeta({});
+    expect(html).toContain('data-estacion="caja1"');
+    const minis = html.match(/data-minigrafica="(hr|co2|temp)"/g) ?? [];
+    expect(minis).toEqual(['data-minigrafica="hr"', 'data-minigrafica="co2"', 'data-minigrafica="temp"']);
+    expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(3);
+    expect(html).toMatch(/<path d="M[^"]+"/);
+    expect(html).toContain('<span class="solo-lector">últimas 24 h: de 86 a 93 %</span>');
+    expect(html).toContain('<span class="solo-lector">últimas 24 h: de 800 a 859 ppm</span>');
+    expect(html).toContain('<span class="solo-lector">últimas 24 h: 21,5 °C</span>');
+    // HR 85 % con 90 ± 3: por debajo; CO₂ 1200 con máximo 1000: por encima; 22 °C: en consigna.
+    expect(html).toContain('<dd class="frente-consigna fuera">por debajo</dd>');
+    expect(html).toContain('<dd class="frente-consigna fuera">por encima</dd>');
+    expect(html).toContain('<dd class="frente-consigna">en consigna</dd>');
+    // El valor sigue solo en su <dd>, como lo leen las pruebas de extremo a extremo.
+    expect(html).toMatch(/<dt>Humedad<\/dt><dd>85,0<small>/);
+  });
+
+  it("sin histórico (vacío o sin valores) no dibuja minigráfica ni falla", () => {
+    const vacio = tarjeta({ historico: [] });
+    expect(vacio).not.toContain("data-minigrafica");
+    expect(vacio).not.toContain("<svg");
+    expect(vacio).toContain("frente-consigna");
+
+    const nulos = historico24h().map((p) => ({ ...p, humedad_pct: null, co2_ppm: null, temperatura_c: null }));
+    expect(tarjeta({ historico: nulos })).not.toContain("data-minigrafica");
+    expect(tarjeta({ historico: null })).not.toContain("data-minigrafica");
+  });
+
+  it("desconectada: sin estado, sin minigráfica ni estado frente a la consigna", () => {
+    const html = tarjeta({ conexion: "desconectada", historico: null });
+    expect(html).toContain('data-estacion="caja1"');
+    expect(html).toContain('data-conexion="desconectada"');
+    expect(html).not.toContain("data-minigrafica");
+    expect(html).not.toContain("frente-consigna");
+    // Aunque llegara histórico, sin conexión no se dibuja.
+    expect(tarjeta({ conexion: "desconectada" })).not.toContain("data-minigrafica");
+    // Tampoco falla sin ningún estado leído.
+    expect(tarjeta({ conexion: "comprobando", vivo: vivo(null, null), historico: null })).toContain('data-estacion="caja1"');
+  });
+
+  it("sin consignas leídas no dice nada frente a la consigna", () => {
+    expect(tarjeta({ vivo: vivo(estado(85, 1200, 22), null) })).not.toContain("frente-consigna");
+  });
+
+  it("muestra el cultivo en curso con su día, lo cosechado y el enlace", () => {
+    const cultivo: CultivoConTotales = {
+      id: 3,
+      estacion_id: ESTACION.id,
+      nombre: "Ostra gris de otoño",
+      especie: "Pleurotus ostreatus",
+      sustrato: "paja",
+      sustrato_g: 5000,
+      inicio: AHORA_S - 4 * 86_400,
+      fin: null,
+      notas: "",
+      receta: null,
+      estacion_nombre: "caja1",
+      cosechado_g: 1200,
+      cosechas: 2,
+      eficiencia_pct: 24,
+    };
+    const html = tarjeta({ cultivo });
+    expect(html).toContain('data-cultivo="Ostra gris de otoño"');
+    expect(html).toContain('<a href="/cultivos/3">Ostra gris de otoño</a>');
+    expect(html).toMatch(/· día [45] · 2 cosechas, 1,2 kg/);
+    expect(html).toContain("2 cosechas");
+    expect(tarjeta({ cultivo: null })).not.toContain("data-cultivo");
+  });
+});

@@ -50,6 +50,8 @@ describe("web contra el simulador", () => {
       expect(trozo).toContain('data-conexion="conectada"');
       expect(trozo).toContain(">conectada<");
     }
+    // Resumen de todas las estaciones encima de las tarjetas.
+    expect(pagina).toMatch(/<p class="resumen-portada"[^>]*>2 estaciones, 2 conectadas · \d+ alertas? activas? · \d+ cultivos? en curso<\/p>/);
   });
 
   it("el panel muestra humedad, CO₂ y temperatura con valores y las cuatro gráficas", async () => {

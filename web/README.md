@@ -270,9 +270,25 @@ lecturas y la dibuja en franjas bajo cada gráfica. Las páginas leen de
 ese recolector y no de las estaciones, así que cada caja recibe la misma carga aunque
 haya varios navegadores con el panel abierto.
 
-- **Portada** (`/`): una tarjeta por estación con las lecturas y los actuadores. Se
-  actualiza sola cada 5 s; el botón «Pausar la actualización», junto a la hora, la para
-  (y la reanuda) en todas las páginas hasta que se vuelva a pulsar.
+- **Portada** (`/`): el panel general. Arriba, en una línea, cuántas estaciones hay,
+  cuántas conectadas, cuántas alertas activas y cuántos cultivos en curso. Debajo, una
+  tarjeta por estación con las lecturas y los actuadores, y junto a la humedad, el CO₂ y
+  la temperatura:
+  - una **minigráfica de las últimas 24 h** (`src/app/componentes/minigrafica.tsx`), en
+    promedios de 15 min y con los huecos cortando la línea. Es decorativa
+    (`aria-hidden`); lo que dice va en un texto oculto para los lectores de pantalla
+    («últimas 24 h: de 86 a 93 %»). Sin valores en esas 24 h no se dibuja;
+  - el **estado frente a la consigna**, en texto: «en consigna», «por debajo» o «por
+    encima» de la franja objetivo ± banda (en CO₂, del máximo), con las consignas que el
+    recolector leyó de la estación. Sin consignas leídas no se dice nada.
+
+  Si la estación no está conectada, la tarjeta no muestra ni lecturas ni minigráficas.
+  Si tiene un **cultivo en curso**, la tarjeta da su nombre (enlazado a su página), el
+  día en que va y lo cosechado. Las 24 h salen de la misma caché que las gráficas del
+  panel (`historicoEnCache`), que se recalcula como mucho una vez por minuto, y lo
+  demás del recolector y de la base de datos: la portada no hace ninguna petición a las
+  placas. Se actualiza sola cada 5 s; el botón «Pausar la actualización», junto a la
+  hora, la para (y la reanuda) en todas las páginas hasta que se vuelva a pulsar.
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada actuador con su estado y su motivo (`en consigna`, `bajo consigna`,
   `tiempo máximo`…), las consignas en uso y las gráficas de HR, CO₂ y temperatura de las
@@ -689,6 +705,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
+| `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
 | `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
