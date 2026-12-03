@@ -78,6 +78,13 @@ describe("página de confirmación", () => {
     expect(texto).not.toMatch(/cultivo/);
   });
 
+  it("concuerda en singular la lectura y la hora resumida", async () => {
+    lectura(caja1, 720_060);
+    expect(agregarHoras(caja1, 720_000, 723_600, 1_000_000, db)).toBe(1);
+    const { texto } = await pagina(caja1);
+    expect(texto).toContain("Tiene guardadas 1 lectura por minuto y 1 hora resumida, desde el");
+  });
+
   it("con uno dice «su cultivo con su diario»", async () => {
     crearCultivo(caja1, { nombre: "A", inicio: DIA }, db);
     const { texto } = await pagina(caja1);

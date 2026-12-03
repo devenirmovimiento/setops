@@ -41,7 +41,11 @@ export default async function QuitarEstacion({ params }: { params: Promise<{ id:
           <p data-resumen-historico>
             Tiene guardadas <strong>{resumen.lecturas === 1 ? "1 lectura" : `${lecturas} lecturas`}</strong> por
             minuto
-            {resumen.horas > 0 ? ` y ${resumen.horas.toLocaleString("es-ES")} horas resumidas` : ""}, desde el{" "}
+            {resumen.horas === 1
+              ? " y 1 hora resumida"
+              : resumen.horas > 0
+                ? ` y ${resumen.horas.toLocaleString("es-ES")} horas resumidas`
+                : ""}, desde el{" "}
             <strong>{fecha.format(resumen.primera * 1000)}</strong>
             {resumen.ultima !== null ? ` hasta el ${fecha.format(resumen.ultima * 1000)}` : ""}.
           </p>
