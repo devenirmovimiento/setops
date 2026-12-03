@@ -7,6 +7,7 @@
 #include "almacen.h"
 #include "nombre.h"
 #include "ota.h"
+#include "portal.h"
 #include "red.h"
 
 namespace servidor {
@@ -254,6 +255,12 @@ void pagina_portal(const String& error) {
                           : "Sin contraseña no se puede actualizar por WiFi.";
   pagina += "</small>";
   if (hay_clave_ota) {
+    pagina += "<label for=\"ota_actual\">Contraseña de actualización actual</label>"
+              "<input type=\"password\" id=\"ota_actual\" name=\"ota_actual\" "
+              "maxlength=\"64\" autocomplete=\"current-password\">"
+              "<small>Solo hace falta para cambiar o quitar la contraseña, o para cambiar "
+              "la casilla de abajo. La WiFi, el nombre y el calentador se cambian sin "
+              "ella.</small>";
     pagina += "<label><input type=\"checkbox\" name=\"ota_quitar\" value=\"1\"> Quitar la "
               "contraseña y desactivar la actualización por WiFi</label>";
   }
@@ -269,61 +276,47 @@ void pagina_portal(const String& error) {
 }
 
 void guardar_portal() {
-  String ssid = web.arg("ssid");
-  ssid.trim();
-  String clave = web.arg("clave");
-  std::string nombre = setops::normalizar_nombre(web.arg("nombre").c_str());
-  bool calentador = web.hasArg("calentador");
-  std::string clave_ota = web.arg("ota").c_str();
-  bool quitar_ota = web.hasArg("ota_quitar");
-  bool api_protegida = web.hasArg("api_protegida");
-  String ssid_actual = red::ssid_configurado();
+  setops::FormularioPortal formulario;
+  formulario.ssid = web.arg("ssid").c_str();
+  formulario.clave = web.arg("clave").c_str();
+  formulario.nombre = web.arg("nombre").c_str();
+  formulario.calentador = web.hasArg("calentador");
+  formulario.clave_ota = web.arg("ota").c_str();
+  formulario.quitar_ota = web.hasArg("ota_quitar");
+  formulario.api_protegida = web.hasArg("api_protegida");
+  formulario.clave_ota_actual = web.arg("ota_actual").c_str();
 
-  if (!setops::nombre_valido(nombre)) {
-    return pagina_portal("El nombre debe tener de 1 a 24 letras minúsculas, números o "
-                         "guiones, sin guion al principio ni al final.");
-  }
-  if (ssid.length() == 0 || ssid.length() > 32) {
-    return pagina_portal("Escribe el nombre de la red WiFi (32 caracteres como mucho).");
-  }
-  if (clave.length() > 0 && (clave.length() < 8 || clave.length() > 63)) {
-    return pagina_portal("La contraseña de la WiFi debe tener entre 8 y 63 caracteres.");
-  }
+  setops::EstadoPortal estado;
+  estado.ssid = red::ssid_configurado().c_str();
+  estado.clave_ota = almacen::leer_clave_ota();
+  // Contraseña de secrets.h: OTA habilitado sin ninguna en la NVS.
+  estado.clave_ota_fija = entorno_api != nullptr && entorno_api->ota.habilitado;
+  estado.api_protegida = almacen::leer_api_protegida();
 
-  if (!quitar_ota && !clave_ota.empty() && !setops::clave_ota_valida(clave_ota)) {
-    return pagina_portal("La contraseña de actualización debe tener de 8 a 64 caracteres, "
-                         "sin espacios ni tildes.");
-  }
+  // Todo o nada: si algo no vale (o falta la contraseña actual), no se guarda nada.
+  setops::CambiosPortal cambios = setops::validar_portal(formulario, estado);
+  if (!cambios.valido) return pagina_portal(cambios.error.c_str());
 
-  // El token de la API es la contraseña de actualización: sin una no hay qué pedir, y
-  // decir que sí dejaría la API abierta creyendo que está protegida.
-  bool clave_guardada = !almacen::leer_clave_ota().empty();
-  // Contraseña de secrets.h: el portal no la quita.
-  bool clave_fija = entorno_api != nullptr && entorno_api->ota.habilitado && !clave_guardada;
-  bool habra_clave_ota = clave_fija || (!quitar_ota && (!clave_ota.empty() || clave_guardada));
-  if (api_protegida && !habra_clave_ota) {
-    return pagina_portal("Para proteger los cambios hace falta una contraseña de "
-                         "actualización: escríbela o desmarca esa casilla.");
+  String ssid = cambios.ssid.c_str();
+  bool guardado =
+      almacen::guardar_nombre(cambios.nombre) && almacen::guardar_calentador(cambios.calentador);
+  if (guardado && cambios.guardar_wifi) {
+    guardado = almacen::guardar_wifi(ssid, cambios.clave.c_str());
   }
-
-  // Misma red y sin contraseña nueva: se conserva la guardada.
-  bool cambia_wifi = !(ssid == ssid_actual && clave.length() == 0);
-  bool guardado = almacen::guardar_nombre(nombre) && almacen::guardar_calentador(calentador);
-  if (guardado && cambia_wifi) guardado = almacen::guardar_wifi(ssid, clave);
-  if (guardado && quitar_ota) {
+  if (guardado && cambios.clave_ota == setops::CambioClaveOta::borrar) {
     guardado = almacen::borrar_clave_ota();
-  } else if (guardado && !clave_ota.empty()) {
-    guardado = almacen::guardar_clave_ota(clave_ota);
+  } else if (guardado && cambios.clave_ota == setops::CambioClaveOta::guardar) {
+    guardado = almacen::guardar_clave_ota(cambios.clave_ota_nueva);
   }
-  if (guardado) guardado = almacen::guardar_api_protegida(api_protegida);
+  if (guardado) guardado = almacen::guardar_api_protegida(cambios.api_protegida);
   if (!guardado) {
     return pagina_portal("No se pudo guardar la configuración. Inténtalo otra vez.");
   }
 
   String pagina = CABECERA_HTML;
   pagina += "<h1>Guardado</h1><p>La estación se reinicia y se conecta a «" + html(ssid) +
-            "». Cuando esté en la red responderá en <strong>setops-" + html(nombre.c_str()) +
-            ".local</strong>.</p><p>Si no consigue conectarse, esta red de configuración "
+            "». Cuando esté en la red responderá en <strong>setops-" +
+            html(cambios.nombre.c_str()) + ".local</strong>.</p><p>Si no consigue conectarse, esta red de configuración "
             "volverá a aparecer en un minuto.</p></body></html>";
   web.send(200, "text/html; charset=utf-8", pagina);
   reiniciar = true;

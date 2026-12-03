@@ -34,6 +34,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versión
 (0.4.0) antes de publicarlo.
 
+- El portal de configuración pide la «Contraseña de actualización actual» antes de
+  cambiar o quitar una contraseña de actualización guardada, o de cambiar la casilla del
+  token; sin ella o si no coincide no guarda nada de esa petición. La WiFi, el nombre y
+  el calentador se siguen cambiando sin ella. Las reglas del formulario pasan a
+  `lib/setops_core` (`portal.*`) con tests nativos.
 - Documentación: sección «Etapa de potencia y alimentación» en `docs/hardware.md`
   (cableado de cada salida, qué MOSFET usar, protecciones, alimentación, sensores,
   presupuesto de corriente y lista de la compra por caja), como propuesta a confirmar

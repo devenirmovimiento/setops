@@ -156,8 +156,12 @@ cp include/secrets.example.h include/secrets.h
 Edita `WIFI_SSID` y `WIFI_CLAVE` y flashea. Git ignora `secrets.h`; sin él el firmware
 compila igual. Solo se usa si en el portal no se ha guardado ninguna red. El mismo
 archivo permite poner contraseña a la red del portal (`PORTAL_CLAVE`), que si no es
-abierta: quien esté cerca mientras el portal está abierto puede cambiar la WiFi, el
-nombre de la estación y la contraseña de actualización, pero no las salvaguardas.
+abierta. El portal se abre solo tras un minuto sin WiFi, así que quien esté cerca
+mientras está abierto puede cambiar la WiFi, el nombre de la estación y si lleva
+calentador, pero no las salvaguardas. Si aún no hay contraseña de actualización guardada
+en el portal, también puede poner una y, con ella, subir su propio firmware por WiFi:
+ponla al configurar la estación. Una vez guardada, cambiarla, quitarla o tocar la
+casilla del token pide la actual (ver «Poner la contraseña»).
 
 ## Actualizar por WiFi
 
@@ -189,6 +193,22 @@ Sin contraseña la actualización por WiFi está **desactivada** (`POST /api/ota
 ni tildes. En el mismo portal se puede quitar. También vale `OTA_CLAVE` en `secrets.h`,
 que solo se usa si en el portal no hay ninguna.
 
+Con una contraseña ya guardada en el portal, el formulario muestra el campo
+«Contraseña de actualización actual». Hay que escribirla para cambiar la contraseña,
+quitarla o marcar o desmarcar la casilla del token («Proteger los cambios con la
+contraseña»); se compara igual que en `POST /api/ota`. Si falta o no coincide, el
+portal lo dice y **no guarda nada** de esa petición, tampoco la WiFi ni el nombre.
+Cambiar solo la WiFi, el nombre o el calentador no la pide. La de `secrets.h` no cuenta
+como guardada: mientras sea la única, el portal no pide nada (como antes).
+
+**Si se olvida la contraseña**, no hay forma de recuperarla desde la red ni desde el
+portal: hay que flashear por USB la **imagen completa** (`setops-firmware-X.Y.Z-completo.bin`
+en `0x0`, ver «Desde una versión publicada», o la de `tools/imagen-completa.sh`), que
+borra la NVS. Después se configura la estación desde cero en el portal: WiFi, nombre,
+calentador, contraseña nueva y consignas (las de fábrica hasta que la web o la API las
+cambien). `pio run -t upload` y la imagen de la aplicación en `0x10000` no sirven:
+conservan la NVS y, con ella, la contraseña.
+
 De fábrica la contraseña solo protege la actualización; el resto de la API sigue sin
 autenticación. Viaja sin cifrar por la red local (y por la red del portal al fijarla,
 que conviene proteger con `PORTAL_CLAVE`). `curl http://setops-caja1.local/api/info`
@@ -212,7 +232,7 @@ la caja no cambia.
   dice «Las escrituras piden el token»). Viaja en claro por la red local en cada cambio:
   evita cambios por descuido o desde otro equipo, no a quien escuche el tráfico.
 - Para quitarla, abre el portal (botón **BOOT** 3 segundos, con acceso físico a la
-  caja) y desmarca la casilla.
+  caja), desmarca la casilla y escribe la contraseña de actualización actual.
 
 ```sh
 curl -X PUT http://setops-caja1.local/api/consignas \
@@ -319,7 +339,7 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API y las reglas de la actualización por WiFi (`ota.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
 | `src/salidas.*` | Pines de los actuadores |
@@ -330,4 +350,4 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal` |

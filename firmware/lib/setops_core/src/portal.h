@@ -1,0 +1,58 @@
+// Formulario del portal de configuración (`POST /guardar`), sin servidor ni NVS: aquí
+// están las reglas de lo que se acepta y de lo que se guarda. src/servidor.cpp lee los
+// campos, llama a validar_portal() y escribe en la NVS lo que esta decide.
+#pragma once
+
+#include <string>
+
+namespace setops {
+
+// Campos del formulario, tal como llegan (sin recortar ni normalizar).
+struct FormularioPortal {
+  std::string ssid;
+  std::string clave;  // contraseña de la WiFi; vacía = conservar la guardada o red abierta
+  std::string nombre;
+  bool calentador = false;
+  std::string clave_ota;  // contraseña de actualización nueva; vacía = conservar
+  bool quitar_ota = false;
+  bool api_protegida = false;
+  std::string clave_ota_actual;  // «Contraseña de actualización actual»
+};
+
+// Lo que la estación tiene guardado cuando llega el formulario.
+struct EstadoPortal {
+  std::string ssid;       // red WiFi guardada; vacía si no hay
+  std::string clave_ota;  // contraseña de actualización guardada en la NVS; vacía si no hay
+  // Hay contraseña de actualización de secrets.h (y ninguna en la NVS que la tape).
+  bool clave_ota_fija = false;
+  bool api_protegida = false;  // la casilla del token, tal como está guardada
+};
+
+enum class CambioClaveOta { conservar, guardar, borrar };
+
+// Lo que hay que guardar. Si `valido` es false no se guarda nada y `error` dice por qué.
+struct CambiosPortal {
+  bool valido = false;
+  std::string error;
+  std::string nombre;  // normalizado
+  bool calentador = false;
+  bool guardar_wifi = false;  // false = misma red y sin contraseña nueva: se conserva
+  std::string ssid;           // recortado
+  std::string clave;
+  CambioClaveOta clave_ota = CambioClaveOta::conservar;
+  std::string clave_ota_nueva;  // solo con CambioClaveOta::guardar
+  bool api_protegida = false;
+};
+
+// true si el formulario cambia la contraseña de actualización, la quita o cambia la
+// casilla del token respecto a lo guardado.
+bool portal_toca_la_clave_ota(const FormularioPortal& formulario, const EstadoPortal& estado);
+
+// Valida el formulario entero. Con una contraseña de actualización guardada en la NVS,
+// todo lo que la cambie, la quite o cambie la casilla del token exige la actual (se
+// compara en tiempo constante, como en `POST /api/ota`); sin ella, ni siquiera la WiFi
+// o el nombre de esa petición se guardan. Cambiar solo la WiFi, el nombre o el
+// calentador no la pide.
+CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPortal& estado);
+
+}  // namespace setops
