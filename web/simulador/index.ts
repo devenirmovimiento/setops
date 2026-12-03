@@ -23,10 +23,11 @@ Uso: npm run simulador -- [opciones]
   --sin-calentador    La primera estación tampoco tiene calentador.
   --fallo SENSOR      sht45 o scd40: ese sensor falla desde el arranque (se puede repetir).
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
-  --datos DIR         Carpeta donde cada estación guarda sus consignas, como la NVS del
-                      ESP32 (por defecto datos/simulador): sobreviven a reiniciarlo.
-  --fabrica           Borra las consignas guardadas y arranca con las de fábrica.
-  --sin-persistencia  No lee ni guarda consignas: cada arranque, las de fábrica.
+  --datos DIR         Carpeta donde cada estación guarda sus consignas y sus ajustes, como
+                      la NVS del ESP32 (por defecto datos/simulador): sobreviven a
+                      reiniciarlo.
+  --fabrica           Borra consignas y ajustes guardados y arranca con los de fábrica.
+  --sin-persistencia  No lee ni guarda consignas ni ajustes: cada arranque, los de fábrica.
   -h, --ayuda         Esta ayuda.
 
 Mientras corre, escribe en la terminal:
@@ -70,9 +71,14 @@ for (const [i, nombre] of nombres.entries()) {
   const archivoConsignas = values["sin-persistencia"]
     ? undefined
     : path.resolve(values.datos, `${nombre}.json`);
+  const archivoAjustes = values["sin-persistencia"]
+    ? undefined
+    : path.resolve(values.datos, `${nombre}.ajustes.json`);
   if (archivoConsignas && values.fabrica) rmSync(archivoConsignas, { force: true });
+  if (archivoAjustes && values.fabrica) rmSync(archivoAjustes, { force: true });
   const sim = await arrancarSimulador({
     archivoConsignas,
+    archivoAjustes,
     nombre,
     puerto: puertoBase + i,
     conCalentador: i === 0 ? !values["sin-calentador"] : false,

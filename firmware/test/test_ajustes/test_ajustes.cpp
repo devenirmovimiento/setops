@@ -1,0 +1,181 @@
+// Ajustes de la instalación: valores de fábrica, cambios parciales, rangos, campos
+// desconocidos, tipos incorrectos e ida y vuelta por texto (NVS).
+#include <unity.h>
+
+#include <string>
+#include <vector>
+
+#include "ajustes.h"
+
+using namespace setops;
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+bool aplicar_sobre(const Ajustes& base, const char* json, Ajustes& resultado,
+                   std::vector<DetalleError>& errores) {
+  JsonDocument documento;
+  TEST_ASSERT_TRUE(deserializeJson(documento, json) == DeserializationError::Ok);
+  return combinar_ajustes(base, documento.as<JsonObjectConst>(), resultado, errores);
+}
+
+bool tiene_error(const std::vector<DetalleError>& errores, const char* campo,
+                 const char* motivo) {
+  for (const DetalleError& e : errores) {
+    if (e.campo == campo && e.motivo == motivo) return true;
+  }
+  return false;
+}
+
+// El cambio se rechaza con ese error y `resultado` no se toca.
+void espera_error(const char* json, const char* campo, const char* motivo) {
+  Ajustes resultado = ajustes_de_fabrica();
+  resultado.altitud_m = 1234;  // centinela: no debe cambiar
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_FALSE_MESSAGE(aplicar_sobre(ajustes_de_fabrica(), json, resultado, errores), json);
+  TEST_ASSERT_EQUAL(1234, resultado.altitud_m);
+  if (!tiene_error(errores, campo, motivo)) {
+    std::string texto = std::string("falta el error ") + campo + ": " + motivo + ". Hay:";
+    for (const DetalleError& e : errores) texto += " [" + e.campo + ": " + e.motivo + "]";
+    TEST_FAIL_MESSAGE(texto.c_str());
+  }
+}
+
+}  // namespace
+
+void test_fabrica() {
+  Ajustes a = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(a.calentador_instalado);
+  TEST_ASSERT_EQUAL(0, a.altitud_m);
+  TEST_ASSERT_FALSE(a.co2_autocalibracion);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false}",
+      serializar_ajustes(a).c_str());
+}
+
+void test_cambio_parcial_conserva_lo_demas() {
+  Ajustes base = ajustes_de_fabrica();
+  base.altitud_m = 250;
+  Ajustes r;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(aplicar_sobre(base, "{\"calentador_instalado\":false}", r, errores));
+  TEST_ASSERT_EQUAL(0, errores.size());
+  TEST_ASSERT_FALSE(r.calentador_instalado);
+  TEST_ASSERT_EQUAL(250, r.altitud_m);
+  TEST_ASSERT_FALSE(r.co2_autocalibracion);
+
+  TEST_ASSERT_TRUE(aplicar_sobre(r, "{\"altitud_m\":620,\"co2_autocalibracion\":true}", r, errores));
+  TEST_ASSERT_FALSE(r.calentador_instalado);
+  TEST_ASSERT_EQUAL(620, r.altitud_m);
+  TEST_ASSERT_TRUE(r.co2_autocalibracion);
+}
+
+void test_objeto_vacio_no_cambia_nada() {
+  Ajustes r;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(aplicar_sobre(ajustes_de_fabrica(), "{}", r, errores));
+  TEST_ASSERT_EQUAL_STRING(serializar_ajustes(ajustes_de_fabrica()).c_str(),
+                           serializar_ajustes(r).c_str());
+}
+
+void test_rango_de_la_altitud() {
+  Ajustes r;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(aplicar_sobre(ajustes_de_fabrica(), "{\"altitud_m\":0}", r, errores));
+  TEST_ASSERT_EQUAL(0, r.altitud_m);
+  TEST_ASSERT_TRUE(aplicar_sobre(ajustes_de_fabrica(), "{\"altitud_m\":3000}", r, errores));
+  TEST_ASSERT_EQUAL(3000, r.altitud_m);
+  // Un entero escrito con decimal cero vale.
+  TEST_ASSERT_TRUE(aplicar_sobre(ajustes_de_fabrica(), "{\"altitud_m\":700.0}", r, errores));
+  TEST_ASSERT_EQUAL(700, r.altitud_m);
+
+  espera_error("{\"altitud_m\":-1}", "altitud_m", "debe estar entre 0 y 3000");
+  espera_error("{\"altitud_m\":3001}", "altitud_m", "debe estar entre 0 y 3000");
+  espera_error("{\"altitud_m\":1e9}", "altitud_m", "debe estar entre 0 y 3000");
+  espera_error("{\"altitud_m\":120.5}", "altitud_m", "debe ser un número entero");
+}
+
+void test_campos_desconocidos() {
+  espera_error("{\"calentador\":false}", "calentador", "campo desconocido");
+  espera_error("{\"altitud\":300}", "altitud", "campo desconocido");
+  // Un campo de consignas tampoco cuela aquí.
+  espera_error("{\"humedad\":{\"objetivo_pct\":92}}", "humedad", "campo desconocido");
+}
+
+void test_tipos_incorrectos() {
+  espera_error("{\"calentador_instalado\":1}", "calentador_instalado", "debe ser true o false");
+  espera_error("{\"calentador_instalado\":\"true\"}", "calentador_instalado",
+               "debe ser true o false");
+  espera_error("{\"calentador_instalado\":null}", "calentador_instalado",
+               "debe ser true o false");
+  espera_error("{\"co2_autocalibracion\":0}", "co2_autocalibracion", "debe ser true o false");
+  espera_error("{\"altitud_m\":\"300\"}", "altitud_m", "debe ser un número entero");
+  espera_error("{\"altitud_m\":true}", "altitud_m", "debe ser un número entero");
+  espera_error("{\"altitud_m\":null}", "altitud_m", "debe ser un número entero");
+  espera_error("{\"altitud_m\":[300]}", "altitud_m", "debe ser un número entero");
+}
+
+void test_todo_o_nada_y_todos_los_errores() {
+  Ajustes r = ajustes_de_fabrica();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_FALSE(aplicar_sobre(ajustes_de_fabrica(),
+                                  "{\"calentador_instalado\":false,\"altitud_m\":5000,"
+                                  "\"co2_autocalibracion\":\"si\",\"otro\":1}",
+                                  r, errores));
+  TEST_ASSERT_EQUAL(3, errores.size());
+  TEST_ASSERT_TRUE(tiene_error(errores, "altitud_m", "debe estar entre 0 y 3000"));
+  TEST_ASSERT_TRUE(tiene_error(errores, "co2_autocalibracion", "debe ser true o false"));
+  TEST_ASSERT_TRUE(tiene_error(errores, "otro", "campo desconocido"));
+  // El campo que sí valía tampoco se aplica.
+  TEST_ASSERT_TRUE(r.calentador_instalado);
+}
+
+void test_ida_y_vuelta_por_texto() {
+  Ajustes a;
+  a.calentador_instalado = false;
+  a.altitud_m = 2750;
+  a.co2_autocalibracion = true;
+  Ajustes leidos = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(ajustes_desde_texto(serializar_ajustes(a), ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_FALSE(leidos.calentador_instalado);
+  TEST_ASSERT_EQUAL(2750, leidos.altitud_m);
+  TEST_ASSERT_TRUE(leidos.co2_autocalibracion);
+}
+
+void test_texto_incompleto_toma_lo_que_falta_de_la_base() {
+  Ajustes base = ajustes_de_fabrica();
+  base.calentador_instalado = false;
+  Ajustes leidos = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(ajustes_desde_texto("{\"altitud_m\":90}", base, leidos));
+  TEST_ASSERT_FALSE(leidos.calentador_instalado);
+  TEST_ASSERT_EQUAL(90, leidos.altitud_m);
+  TEST_ASSERT_FALSE(leidos.co2_autocalibracion);
+}
+
+void test_texto_que_no_vale_no_toca_el_resultado() {
+  const char* malos[] = {"", "{", "[]", "null", "\"hola\"", "{\"altitud_m\":-5}",
+                         "{\"calentador_instalado\":\"no\"}", "{\"desconocido\":1}"};
+  for (const char* texto : malos) {
+    Ajustes leidos = ajustes_de_fabrica();
+    leidos.altitud_m = 77;
+    TEST_ASSERT_FALSE_MESSAGE(ajustes_desde_texto(texto, ajustes_de_fabrica(), leidos), texto);
+    TEST_ASSERT_EQUAL(77, leidos.altitud_m);
+  }
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_fabrica);
+  RUN_TEST(test_cambio_parcial_conserva_lo_demas);
+  RUN_TEST(test_objeto_vacio_no_cambia_nada);
+  RUN_TEST(test_rango_de_la_altitud);
+  RUN_TEST(test_campos_desconocidos);
+  RUN_TEST(test_tipos_incorrectos);
+  RUN_TEST(test_todo_o_nada_y_todos_los_errores);
+  RUN_TEST(test_ida_y_vuelta_por_texto);
+  RUN_TEST(test_texto_incompleto_toma_lo_que_falta_de_la_base);
+  RUN_TEST(test_texto_que_no_vale_no_toca_el_resultado);
+  return UNITY_END();
+}

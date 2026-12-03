@@ -133,7 +133,8 @@ Hay dos formas. Lo que se guarda en el portal tiene prioridad sobre `secrets.h`.
    configuración; si no, abre `http://192.168.4.1/`.
 3. Rellena la red WiFi y su contraseña, el **nombre de la estación** (de 1 a 24
    caracteres `a-z`, `0-9` o guion; p. ej. `caja1`) y marca si esa caja lleva el
-   calentador. Si quieres poder actualizar el firmware sin cable, escribe también la
+   calentador (también se cambia sin reiniciar con `PUT /api/ajustes`, ver
+   [docs/api.md](../docs/api.md)). Si quieres poder actualizar el firmware sin cable, escribe también la
    **contraseña de actualización** (ver «Actualizar por WiFi»). Pulsa «Guardar y
    reiniciar».
 4. La estación se reinicia, se conecta y responde en `http://setops-<nombre>.local/api/info`.
@@ -276,15 +277,15 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API y las reglas de la actualización por WiFi (`ota.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API y las reglas de la actualización por WiFi (`ota.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo |
 | `src/bus_sensores.*` | Lectura por I²C |
 | `src/salidas.*` | Pines de los actuadores |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
-| `src/almacen.*` | NVS: consignas, nombre, WiFi, si hay calentador y la contraseña de actualización |
+| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂; migra la clave antigua `calentador`), nombre, WiFi y la contraseña de actualización |
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes` |

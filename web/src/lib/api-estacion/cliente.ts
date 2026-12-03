@@ -6,6 +6,8 @@ import {
   IDS_ACTUADOR,
   apiCompatible,
   motivoIncompatible,
+  type Ajustes,
+  type AjustesParciales,
   type Consignas,
   type ConsignasParciales,
   type CuerpoError,
@@ -19,7 +21,7 @@ import {
 
 /**
  * Error al hablar con una estación. `codigo` es el de la API (`consigna_invalida`,
- * `ocupado`…) o uno de la web: `sin_conexion`, `tiempo_agotado`,
+ * `ajuste_invalido`, `ocupado`…) o uno de la web: `sin_conexion`, `tiempo_agotado`,
  * `respuesta_invalida`, `api_incompatible`.
  */
 export class ErrorEstacion extends Error {
@@ -269,6 +271,18 @@ export function comprobarConsignas(v: unknown): Consignas {
   });
 }
 
+/** Valida `/api/ajustes` (GET o respuesta del PUT) y devuelve solo los campos conocidos. */
+export function comprobarAjustes(v: unknown): Ajustes {
+  return validar("/api/ajustes", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return {
+      calentador_instalado: booleano(v, "calentador_instalado"),
+      altitud_m: numero(v, "altitud_m"),
+      co2_autocalibracion: booleano(v, "co2_autocalibracion"),
+    };
+  });
+}
+
 export class ClienteEstacion {
   private readonly base: string;
   private readonly timeoutMs: number;
@@ -359,5 +373,18 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarConsignas(await this.peticion("PUT", "/api/consignas", cambio));
+  }
+
+  /** `GET /api/ajustes` (capacidad `ajustes`). */
+  async ajustes(): Promise<Ajustes> {
+    return comprobarAjustes(await this.peticion("GET", "/api/ajustes"));
+  }
+
+  /** `PUT /api/ajustes`. Devuelve los ajustes completos que quedan en uso. */
+  async cambiarAjustes(cambio: AjustesParciales): Promise<Ajustes> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarAjustes(await this.peticion("PUT", "/api/ajustes", cambio));
   }
 }
