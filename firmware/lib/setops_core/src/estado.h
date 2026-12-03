@@ -52,6 +52,8 @@ struct Instantanea {
   LecturaSht45 lectura_sht45;
   SeguimientoSensor scd40;
   LecturaScd40 lectura_scd40;
+  // El SCD40 aceptó la altitud y la autocalibración de los ajustes en uso.
+  bool scd40_configurado = false;
 
   EstadoActuador atomizador_a;
   EstadoActuador atomizador_b;

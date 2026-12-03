@@ -1,6 +1,8 @@
 #include "api.h"
 
 #include <cctype>
+#include <cmath>
+#include <cstring>
 
 namespace setops {
 
@@ -43,7 +45,7 @@ Respuesta info(const Entorno& entorno) {
   return {200, serializar(documento), ""};
 }
 
-// Comprobaciones comunes de un PUT con cuerpo JSON: tamaño, tipo y que sea un objeto.
+// Comprobaciones comunes de una escritura con cuerpo JSON: tamaño, tipo y que sea un objeto.
 // Devuelve false y rellena `error` si la petición no pasa.
 bool leer_objeto_json(const Peticion& peticion, JsonDocument& documento, Respuesta& error) {
   if (peticion.longitud_cuerpo > CUERPO_MAXIMO || peticion.cuerpo.size() > CUERPO_MAXIMO) {
@@ -101,6 +103,68 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
   }
   *entorno.ajustes = nuevos;
   return {200, serializar_ajustes(nuevos), ""};
+}
+
+// Lee `referencia_ppm` del cuerpo: obligatorio, entero y dentro de rango. Cualquier otro
+// campo es un error, como en las consignas: una errata no pasa por buena.
+bool leer_referencia_co2(JsonObjectConst cuerpo, int& referencia_ppm,
+                         std::vector<DetalleError>& errores) {
+  const char* const CAMPO = "referencia_ppm";
+  bool vista = false;
+  for (JsonPairConst par : cuerpo) {
+    if (std::strcmp(par.key().c_str(), CAMPO) != 0) {
+      errores.push_back({par.key().c_str(), "campo desconocido"});
+      continue;
+    }
+    vista = true;
+    JsonVariantConst valor = par.value();
+    double numero = valor.is<double>() && !valor.is<bool>() ? valor.as<double>() : NAN;
+    if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) {
+      errores.push_back({CAMPO, "debe ser un número entero"});
+    } else if (numero < REFERENCIA_CO2_MINIMA_PPM || numero > REFERENCIA_CO2_MAXIMA_PPM) {
+      errores.push_back({CAMPO, "debe estar entre " + std::to_string(REFERENCIA_CO2_MINIMA_PPM) +
+                                    " y " + std::to_string(REFERENCIA_CO2_MAXIMA_PPM)});
+    } else {
+      referencia_ppm = static_cast<int>(std::lround(numero));
+    }
+  }
+  if (!vista) errores.push_back({CAMPO, "falta"});
+  return errores.empty();
+}
+
+Respuesta calibrar_co2(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  int referencia_ppm = 0;
+  std::vector<DetalleError> errores;
+  if (!leer_referencia_co2(documento.as<JsonObjectConst>(), referencia_ppm, errores)) {
+    return respuesta_error(422, "calibracion_invalida",
+                           "La referencia no vale; no se ha calibrado nada", errores);
+  }
+  if (!entorno.calibrar_co2) {
+    return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+  }
+
+  ResultadoCalibracionCo2 resultado = entorno.calibrar_co2(referencia_ppm);
+  switch (resultado.estado) {
+    case EstadoCalibracionCo2::Hecha: break;
+    case EstadoCalibracionCo2::NoPreparado:
+      return respuesta_error(409, "no_preparado",
+                             "El SCD40 tiene que llevar al menos 3 minutos midiendo sin fallos; "
+                             "no se ha calibrado nada");
+    case EstadoCalibracionCo2::Rechazada:
+      return respuesta_error(500, "calibracion_rechazada",
+                             "El SCD40 ha rechazado la recalibración; sigue con la que tenía");
+    case EstadoCalibracionCo2::FalloBus:
+      return respuesta_error(500, "error_interno",
+                             "El SCD40 no ha contestado a la recalibración; puede no haberse aplicado");
+  }
+  JsonDocument respuesta;
+  respuesta["referencia_ppm"] = referencia_ppm;
+  respuesta["correccion_ppm"] = resultado.correccion_ppm;
+  return {200, serializar(respuesta), ""};
 }
 
 }  // namespace
@@ -163,6 +227,10 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     if (metodo == "GET") return {200, serializar_ajustes(*entorno.ajustes), ""};
     if (metodo == "PUT") return cambiar_ajustes(peticion, entorno);
     return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/calibracion/co2") {
+    if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");
+    return calibrar_co2(peticion, entorno);
   }
   return respuesta_error(404, "no_encontrado", "Esa ruta no existe");
 }

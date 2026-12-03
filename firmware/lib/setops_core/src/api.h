@@ -25,10 +25,18 @@ constexpr const char* CONSIGNAS = "consignas";  // GET y PUT /api/consignas
 constexpr const char* OTA = "ota";              // POST /api/ota
 constexpr const char* DIAGNOSTICO = "diagnostico";  // `diagnostico` en GET /api/estado
 constexpr const char* AJUSTES = "ajustes";          // GET y PUT /api/ajustes
+// POST /api/calibracion/co2 y `sensores.scd40.configurado` en GET /api/estado
+constexpr const char* CALIBRACION_CO2 = "calibracion_co2";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
-                                             capacidad::DIAGNOSTICO, capacidad::AJUSTES};
+                                             capacidad::DIAGNOSTICO, capacidad::AJUSTES,
+                                             capacidad::CALIBRACION_CO2};
+
+// Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
+// aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
+constexpr int REFERENCIA_CO2_MINIMA_PPM = 400;
+constexpr int REFERENCIA_CO2_MAXIMA_PPM = 2000;
 
 // Las capacidades unidas por comas, para el registro TXT de mDNS.
 std::string capacidades_txt();
@@ -68,6 +76,9 @@ struct Entorno {
   Ajustes* ajustes = nullptr;
   // Persiste los ajustes (NVS). false = no se pudo guardar.
   std::function<bool(const Ajustes&)> guardar_ajustes;
+  // Recalibra el SCD40 con esa concentración real de CO2 (ya validada). Bloquea cerca
+  // de un segundo y deja el sensor sin datos hasta su siguiente medida.
+  std::function<ResultadoCalibracionCo2(int referencia_ppm)> calibrar_co2;
   // Fotografía del momento para /api/estado.
   std::function<Instantanea()> instantanea;
   // Estado de la actualización por WiFi, para /api/info.

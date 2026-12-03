@@ -18,6 +18,60 @@ El SHT45 y el SCD40 comparten el bus I²C (direcciones distintas). El SCD40 mide
 humedad por encima del ~90 %: la HR de control sale del SHT45, y la del SCD40 solo sirve
 de contraste.
 
+## Altitud y calibración del CO₂
+
+El SCD40 necesita dos cosas de quien lo instala; las dos se hacen por la API
+([api.md](api.md)), sin abrir la caja ni reflashear.
+
+**Altitud.** El sensor mide el CO₂ por presión parcial: sin saber a qué altitud está,
+da de menos (del orden de un 1 % menos por cada 100 m). Pon `altitud_m` en
+`PUT /api/ajustes` al instalar la caja y cada vez que cambie de sitio. El firmware se la
+envía al sensor en cada arranque de la medida; `sensores.scd40.configurado` en
+`/api/estado` dice si la aceptó.
+
+**Autocalibración (`co2_autocalibracion`).** De fábrica el SCD40 trae la autocalibración
+**activa**: da por hecho que al menos una vez por semana respira aire libre de 400 ppm y
+toma como 400 la lectura más baja que ve. Dentro de una cámara de fructificación eso no
+pasa nunca (el micelio mantiene el CO₂ alto), así que el sensor iría bajando sus
+lecturas semana a semana y el ventilador extraería cada vez menos. Por eso setops la
+**apaga** de fábrica. Actívala solo si la caja se abre y ventila a fondo, varios minutos,
+al menos una vez por semana.
+
+**Calibrar (recalibración forzada).** Con la autocalibración apagada el sensor deriva
+despacio y hay que corregirlo a mano con `POST /api/calibracion/co2`. Cuándo:
+
+- al estrenar el sensor o la caja, y después de cambiar `altitud_m`;
+- unas dos veces al año, o entre cultivos;
+- si al aire libre marca claramente otra cosa que 400–450 ppm, o si las dos cajas, una
+  junto a otra y abiertas, se llevan más de 100 ppm.
+
+Cómo:
+
+1. Pon primero la `altitud_m` correcta: la calibración se hace con ella.
+2. Lleva la caja (o solo el sensor, con la estación encendida) al **aire libre** o junto
+   a una ventana abierta de par en par, lejos de personas, mascotas, cocinas y coches.
+   No respires hacia el sensor.
+3. Espera **al menos 5 minutos** con la estación encendida y sin moverla. El sensor
+   exige 3 minutos seguidos midiendo sin fallos; antes, la estación responde
+   `409 no_preparado`.
+4. Envía la referencia: lo que marque un medidor de CO₂ de confianza puesto al lado o,
+   si no lo tienes, `425` (el aire libre ronda los 420–430 ppm). Vale cualquier entero
+   entre 400 y 2000.
+
+   ```sh
+   curl -X POST http://setops-caja1.local/api/calibracion/co2 \
+     -H 'Content-Type: application/json' -d '{"referencia_ppm": 425}'
+   ```
+
+5. La respuesta trae `correccion_ppm`: lo que se ha movido la medida. Unas decenas de
+   ppm es lo normal; varios cientos quiere decir que el sensor estaba muy desviado o
+   que el aire no era el que creías: ventila mejor y repite.
+
+La corrección queda guardada dentro del sensor. Durante unos segundos tras calibrar el
+SCD40 no da datos y el ventilador hace solo la renovación mínima. No calibres dentro de
+la cámara en marcha ni en una habitación cerrada con gente: le estarías diciendo que
+1000 ppm son 420.
+
 ## Lo que falta o hay que comprobar
 
 - [ ] **Etapa de potencia**: el ESP32 no puede alimentar ninguna carga. Hacen falta
