@@ -1283,6 +1283,38 @@ textarea {
   margin-bottom: 0.75rem;
 }
 
+/* Recetas (src/app/recetas/) y la línea de tiempo de la página de un cultivo. */
+.linea-de-tiempo {
+  margin: 0;
+  max-width: 44rem;
+}
+
+.fases-receta {
+  margin: 0.4rem 0 0.6rem;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.recetas .tarjeta h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.formulario-receta .fase-receta {
+  margin: 0;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 0.5rem 1rem 0.8rem;
+  min-width: 0;
+}
+
+.formulario-receta .fase-receta legend {
+  font-weight: 600;
+  padding: 0 0.3rem;
+}
+
 @media (max-width: 30rem) {
   .evento {
     grid-template-columns: 1fr auto;

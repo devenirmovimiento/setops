@@ -34,6 +34,8 @@ export interface Cultivo {
   /** Segundos Unix del cierre; `null` mientras está en curso. */
   fin: number | null;
   notas: string;
+  /** Nombre de la receta con la que se empezó (src/lib/recetas.ts), o `null` sin receta. */
+  receta: string | null;
 }
 
 export interface CultivoConTotales extends Cultivo {

@@ -120,6 +120,15 @@ describe("web contra el simulador", () => {
     expect(portada).toContain("SHT45: El SHT45 no responde en 0x44");
   });
 
+  it("la página de recetas lista las predefinidas y el alta de cultivos las ofrece", async () => {
+    const recetas = await html("/recetas");
+    expect(recetas).toContain('data-receta="Gírgola"');
+    expect(recetas).toContain('name="fase_nombre_0"');
+    const cultivos = await html("/cultivos");
+    expect(cultivos).toContain('href="/recetas"');
+    expect(cultivos).toMatch(/<select[^>]*name="receta"[\s\S]*?predefinida:girgola/);
+  });
+
   it("una estación inexistente da 404", async () => {
     expect((await e.pedir("/estaciones/999999")).status).toBe(404);
     expect((await e.pedir("/estaciones/no-es-un-id")).status).toBe(404);

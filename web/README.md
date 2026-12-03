@@ -420,6 +420,24 @@ haya varios navegadores con el panel abierto.
   consignas que tenía (el control vive en el ESP32). Al volver a arrancar, lo vencido
   hace menos de 24 h se aplica y lo más antiguo queda como fallido, sin aplicarse tarde.
   Para desactivar el planificador: `SETOPS_PLANIFICADOR=no`.
+- **Recetas de cultivo** (`/recetas`, enlazada desde «Cultivos»): una receta es una
+  lista ordenada de fases, cada una con un nombre, un perfil y una duración de 1 a 120
+  días (la última puede no tenerla: dura hasta el cierre). Hay tres predefinidas
+  (gírgola, melena de león y shiitake, en `src/lib/recetas.ts`) y las propias se crean,
+  editan y borran en esa página (tablas `recetas` y `receta_fases`, hasta 6 fases); una
+  receta con un perfil que no existe o una duración fuera de rango se rechaza con un
+  mensaje. Al empezar un cultivo se puede elegir una: el alta deja una programación por
+  fase, la primera para ese momento y las siguientes a las 09:00 (hora de `SETOPS_TZ`)
+  del día que resulta de sumar las duraciones al día de inicio. Si el inicio es anterior
+  a hoy, se programa para ya la fase que toca y las que ya habrían terminado se saltan.
+  El alta no habla con la estación: las aplica y reintenta el planificador, como
+  cualquier cambio de fase programado, sin tocar los tiempos máximos; se pueden cancelar
+  una a una y cerrar el cultivo cancela las pendientes. La página del cultivo muestra el
+  nombre de la receta y una línea de tiempo en texto («Incubación, día 6 de 14.
+  Siguiente: Fructificación, el…»), y propone la fecha de la siguiente fase en el
+  formulario de programar. La receta se copia al cultivo al empezarlo (el nombre en
+  `cultivos.receta` y cada fase en su programación): editarla o borrarla después no
+  cambia los cultivos en marcha.
 - **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
@@ -629,6 +647,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha y marcas de las gráficas |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
+| `src/lib/recetas.ts`, `src/app/recetas/` | Recetas de cultivo (fases con perfil y duración): predefinidas, propias, el alta de un cultivo con receta y su línea de tiempo; y la página que las lista y edita |
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
