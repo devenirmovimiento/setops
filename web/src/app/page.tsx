@@ -47,9 +47,14 @@ export default async function Inicio() {
                 <Avisos avisos={l.avisos} />
                 {l.conexion === "conectada" && l.vivo.estado ? <TarjetaEstado estado={l.vivo.estado} /> : null}
                 <form action={eliminar} className="pie-tarjeta">
-                  <Link href={`/estaciones/${l.estacion.id}`} className="enlace-panel">
-                    Panel e histórico →
-                  </Link>
+                  <span className="enlaces-tarjeta">
+                    <Link href={`/estaciones/${l.estacion.id}`} className="enlace-panel">
+                      Panel e histórico →
+                    </Link>
+                    <a href={`/estaciones/${l.estacion.id}/exportar.csv`} className="enlace-panel" download>
+                      CSV de 30 días
+                    </a>
+                  </span>
                   <input type="hidden" name="id" value={l.estacion.id} />
                   <button type="submit" className="discreto">
                     Quitar de la lista
@@ -64,6 +69,17 @@ export default async function Inicio() {
       <section>
         <h2>Añadir una estación</h2>
         <FormularioAlta />
+      </section>
+
+      <section>
+        <h2>Copia de seguridad</h2>
+        <p className="meta">
+          <a href="/api/copia" className="enlace-panel" download>
+            Descargar una copia de la base de datos
+          </a>{" "}
+          (estaciones, histórico y perfiles en un archivo SQLite). Se hace en caliente: la web sigue guardando
+          lecturas mientras tanto.
+        </p>
       </section>
     </>
   );

@@ -1,0 +1,113 @@
+// Copia de seguridad de la base de datos en caliente. `VACUUM INTO` escribe una copia
+// coherente (una foto de un instante, sin el WAL a medias) en un archivo temporal, que
+// se envía y se borra. La web sigue funcionando y guardando lecturas mientras tanto.
+
+import { mkdtemp, open, rm, type FileHandle } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { db as dbCompartida } from "./db";
+import { partesLocales, zonaHoraria } from "./zona-horaria";
+
+const TROZO = 64 * 1024;
+
+const dos = (n: number) => String(n).padStart(2, "0");
+
+/** `setops-copia-2026-12-03-1015.db`, con la hora en la zona de la web. */
+export function nombreCopia(ahora_s: number, zona: string): string {
+  const p = partesLocales(Math.floor(ahora_s), zona);
+  return `setops-copia-${p.anio}-${dos(p.mes)}-${dos(p.dia)}-${dos(p.hora)}${dos(p.minuto)}.db`;
+}
+
+export interface OpcionesCopia {
+  db?: DatabaseSync;
+  zona?: string;
+  ahora_s?: number;
+  /** Carpeta donde crear la temporal (por defecto la del sistema, `TMPDIR`). */
+  dirTemporal?: string;
+}
+
+/**
+ * Respuesta de `GET /api/copia`: el archivo SQLite completo como descarga, o 500 si no se
+ * pudo hacer la copia. La carpeta temporal se borra en cuanto se abre el archivo (en
+ * Linux se sigue leyendo por el descriptor) y, si eso falla, al terminar o cortar la descarga.
+ */
+export async function respuestaCopia(opciones: OpcionesCopia = {}): Promise<Response> {
+  const db = opciones.db ?? dbCompartida();
+  const zona = opciones.zona ?? zonaHoraria();
+  const ahora_s = opciones.ahora_s ?? Date.now() / 1000;
+  const fallo = (e: unknown) => {
+    console.error("No se pudo hacer la copia de la base de datos:", e);
+    return Response.json(
+      { error: `No se pudo hacer la copia de la base de datos: ${(e as Error).message}` },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  };
+  let carpeta: string;
+  try {
+    carpeta = await mkdtemp(path.join(opciones.dirTemporal ?? tmpdir(), "setops-copia-"));
+  } catch (e) {
+    return fallo(e);
+  }
+  let borrada = false;
+  const borrar = async () => {
+    if (borrada) return;
+    try {
+      await rm(carpeta, { recursive: true, force: true });
+      borrada = true;
+    } catch {
+      // Archivo aún abierto en un sistema que no deja borrarlo: se reintenta al cerrar.
+    }
+  };
+
+  let archivo: FileHandle;
+  let tamano: number;
+  try {
+    const ruta = path.join(carpeta, "setops.db");
+    db.prepare("VACUUM INTO ?").run(ruta);
+    archivo = await open(ruta, "r");
+    tamano = (await archivo.stat()).size;
+  } catch (e) {
+    await borrar();
+    return fallo(e);
+  }
+  await borrar();
+
+  let cerrado = false;
+  const cerrar = async () => {
+    if (cerrado) return;
+    cerrado = true;
+    await archivo.close().catch(() => {});
+    await borrar();
+  };
+
+  const cuerpo = new ReadableStream<Uint8Array>({
+    async pull(controlador) {
+      try {
+        const buffer = new Uint8Array(TROZO);
+        const { bytesRead } = await archivo.read(buffer, 0, TROZO, null);
+        if (bytesRead === 0) {
+          await cerrar();
+          controlador.close();
+          return;
+        }
+        controlador.enqueue(buffer.subarray(0, bytesRead));
+      } catch (e) {
+        await cerrar();
+        controlador.error(e);
+      }
+    },
+    async cancel() {
+      await cerrar();
+    },
+  });
+
+  return new Response(cuerpo, {
+    headers: {
+      "Content-Type": "application/vnd.sqlite3",
+      "Content-Length": String(tamano),
+      "Content-Disposition": `attachment; filename="${nombreCopia(ahora_s, zona)}"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

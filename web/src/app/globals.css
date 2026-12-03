@@ -339,6 +339,30 @@ button.discreto {
   font-size: 0.9rem;
 }
 
+.enlaces-tarjeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.exportar {
+  font-size: 0.9rem;
+  color: var(--suave);
+}
+
+.exportar p {
+  margin: 1rem 0 0.5rem;
+}
+
+.exportar a {
+  color: var(--musgo);
+}
+
+.exportar input {
+  flex: none;
+  min-width: 0;
+}
+
 .migas {
   margin: 0 0 -1.5rem;
 }

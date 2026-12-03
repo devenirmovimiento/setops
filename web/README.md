@@ -77,8 +77,24 @@ usa la imagen Docker; `SETOPS_DB` manda si están las dos. Un `DATABASE_URL` de 
 (`postgresql://…`) se ignora.
 
 Las migraciones están en `src/lib/db/migraciones.ts`. Para cambiar el esquema se añade
-una al final con el siguiente número; las ya publicadas no se tocan. Copia de seguridad:
-basta con copiar `setops.db` con la web parada.
+una al final con el siguiente número; las ya publicadas no se tocan.
+
+**Copia de seguridad.** Con la web en marcha, descarga `GET /api/copia` (enlace
+«Descargar una copia de la base de datos» al pie de la portada): es una copia coherente
+de todo el SQLite (estaciones, histórico y perfiles), hecha en caliente con
+`VACUUM INTO` en un archivo temporal que se envía y se borra. No hace falta parar nada:
+la web sigue guardando lecturas mientras tanto. No copies `setops.db` a mano con la web
+en marcha: con el modo WAL lo reciente está en `setops.db-wal` y la copia saldría a
+medias. El temporal ocupa lo mismo que la base durante la descarga; va en la carpeta
+temporal del sistema (`TMPDIR`, `/tmp` en la imagen Docker). Desde un script:
+
+```sh
+curl -fOJ http://127.0.0.1:3000/api/copia     # guarda setops-copia-AAAA-MM-DD-HHMM.db
+```
+
+Para restaurarla, para la web, pon el archivo en lugar de `setops.db` (y borra
+`setops.db-wal` y `setops.db-shm` si quedaron) y vuelve a arrancarla: aplica sola las
+migraciones que le falten.
 
 ## Ejecutar en un servidor
 
@@ -132,7 +148,9 @@ Cómo es la imagen (`Dockerfile`):
   el número de estaciones y la hora de la última lectura guardada (`ultimaLectura`, Unix
   en segundos), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
   apagada no pone el contenedor como enfermo.
-- Copia de seguridad: copia `setops.db` del volumen con el contenedor parado.
+- Copia de seguridad: descarga `GET /api/copia` con el contenedor en marcha (ver
+  [Base de datos y migraciones](#base-de-datos-y-migraciones)); para restaurarla, para el
+  contenedor y pon el archivo como `setops.db` en el volumen.
 
 **Estaciones por IP fija.** El mDNS no cruza la red de Docker ni suele llegar a un
 servidor de otra subred o de la VPN, así que en la imagen el descubrimiento automático
@@ -213,6 +231,16 @@ haya varios navegadores con el panel abierto.
   últimas 24 h, 7 días o 30 días con la consigna superpuesta (franja objetivo ± banda; en
   CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días, promedios de 10 y 30 min.
   Los ratos sin datos (estación o web apagadas) salen como huecos.
+- **Exportar a CSV** (`GET /estaciones/<id>/exportar.csv?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`,
+  al pie del histórico del panel y en cada tarjeta de la portada): las lecturas tal cual
+  se guardaron, una por minuto y sin promediar, de los días pedidos (ambos incluidos, en
+  la zona de `SETOPS_TZ`); sin fechas, de hace 30 días a hoy. Separador coma y punto
+  decimal; la primera columna, `fecha_hora`, es ISO 8601 con el desfase de la zona
+  (`2026-12-03T10:15:00+01:00`) y el resto se llaman como las columnas de `lecturas`.
+  Lo que no hay (sensor caído, filas anteriores a una columna, actuador no instalado)
+  va vacío. El archivo se llama `setops-<nombre>-<desde>-<hasta>.csv` y se genera por
+  trozos mientras se descarga, así que un año entero no carga la memoria. Una fecha que
+  no vale responde 400 y una estación que no existe, 404.
 - **Cambiar consignas** (en el panel de cada estación): un formulario con las once
   consignas de `PUT /api/consignas`, cada una con su rango al lado. Avisa mientras se
   escribe de lo que está fuera de rango o incumple una regla entre campos (p. ej. HR
@@ -283,6 +311,8 @@ npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-ver
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/historico.ts` | Lecturas por minuto: guardarlas y leerlas agregadas por rango |
+| `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
+| `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
