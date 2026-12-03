@@ -9,7 +9,8 @@ marca su casilla o, si cambia el alcance, corrige su línea.
 
 ## Punto de partida
 
-El firmware 0.3.0 tiene lectura de sensores, lazo de control con salvaguardas, API HTTP y
+El firmware 0.4.0 tiene lectura de sensores, lazo de control con salvaguardas (también la
+de actuador sin efecto), API HTTP con ajustes, calibración del CO₂ y token opcional, y
 actualización por WiFi. La web da de alta estaciones, muestra su estado, guarda el
 histórico, cambia consignas con perfiles de cultivo y tiene imagen Docker y simulador.
 El firmware se ha flasheado en una placa real, sin sensores ni actuadores cableados.
@@ -66,7 +67,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [ ] Medias de 90 días y 1 año por días de la zona horaria
 - [ ] Portada como panel general con minigráficas y cultivo en curso
 - [ ] Vista móvil, icono y manifiesto (sin service worker ni push)
-- [ ] Preparar el firmware 0.4.0
+- [x] Preparar el firmware 0.4.0
 
 ## Ola 7: entender el clima de la caja
 

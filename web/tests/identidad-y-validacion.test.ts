@@ -119,7 +119,7 @@ describe("refresco de la info", () => {
   it("al cambiar nombre y versión, actualiza la fila sin dar de alta otra", async () => {
     await recolector.vuelta();
     sim.estacion.nombre = "caja1-fructificacion";
-    sim.estacion.version = "0.4.0";
+    sim.estacion.version = "9.0.0";
 
     // Antes de 10 minutos no se vuelve a pedir la info.
     reloj += 60_000;
@@ -136,7 +136,7 @@ describe("refresco de la info", () => {
       id: estacion.id,
       mac: estacion.mac,
       nombre: "caja1-fructificacion",
-      version_firmware: "0.4.0",
+      version_firmware: "9.0.0",
       version_api: 1,
       capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2"],
     });

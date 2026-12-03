@@ -3,7 +3,8 @@
 Lo que cambia en cada versión del firmware y de la web, que se versionan por separado
 (etiquetas `firmware-vX.Y.Z` y `web-vX.Y.Z`). Lo más nuevo, arriba. Cada cambio entra
 en «Sin publicar»; al publicar, esa parte pasa a una sección `## Firmware X.Y.Z` o
-`## Web X.Y.Z`, que `scripts/publicar.sh` usa como notas de la versión. Cómo se
+`## Web X.Y.Z` (en el firmware, cada cambio de código sube además la versión: ver
+[AGENTS.md](AGENTS.md)), que `scripts/publicar.sh` usa como notas de la versión. Cómo se
 publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
@@ -31,8 +32,7 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
-Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versión
-(0.4.0) antes de publicarlo.
+## Firmware 0.4.0 — 2026-12-03
 
 - El portal de configuración pide la «Contraseña de actualización actual» antes de
   cambiar o quitar una contraseña de actualización guardada, o de cambiar la casilla del
@@ -57,6 +57,11 @@ Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versi
   medía con los de fábrica del sensor: altitud 0 y autocalibración activa), y
   `POST /api/calibracion/co2` lo recalibra con una concentración conocida. Capacidad
   nueva `calibracion_co2` y `sensores.scd40.configurado` en `/api/estado`.
+- `GET` y `PUT /api/ajustes`: si la caja lleva calentador, su altitud y la
+  autocalibración del CO₂, guardados en NVS y aplicados sin reiniciar. Capacidad nueva
+  `ajustes`.
+- `/api/estado` lleva `diagnostico` (motivo del último reinicio, memoria libre y mínima y
+  mayor retraso del lazo en el último minuto). Capacidad nueva `diagnostico`.
 - Un sensor solo se da por caído tras 3 fallos seguidos o cuando su última lectura
   válida es demasiado vieja; la saturación sigue siendo inmediata.
 - Si los dos sensores fallan seguidos, se libera el bus I²C (9 pulsos de SCL) y se

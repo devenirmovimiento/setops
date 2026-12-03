@@ -50,7 +50,7 @@ Cada estación se anuncia con:
 |---|---|---|
 | `nombre` | `caja1` | Nombre de la estación |
 | `mac` | `24:6F:28:A1:B2:C3` | MAC de la interfaz WiFi, identificador estable |
-| `version` | `0.3.0` | Versión del firmware |
+| `version` | `0.4.0` | Versión del firmware |
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
@@ -94,7 +94,7 @@ Host: setops-caja1.local
 {
   "nombre": "caja1",
   "mac": "24:6F:28:A1:B2:C3",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
@@ -163,7 +163,7 @@ Respuesta con todo en orden:
 {
   "nombre": "caja1",
   "mac": "24:6F:28:A1:B2:C3",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "uptime_s": 86412,
   "wifi_rssi_dbm": -61,
   "sensores": {
@@ -228,7 +228,7 @@ fallo:
 {
   "nombre": "caja1",
   "mac": "24:6F:28:A1:B2:C3",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "uptime_s": 90121,
   "wifi_rssi_dbm": -63,
   "sensores": {
