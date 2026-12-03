@@ -272,6 +272,24 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 12,
+    nombre: "cerrojo de la instancia que sondea",
+    sql: `
+      -- Qué proceso de la web hace el trabajo que no se puede repetir (src/lib/lider.ts):
+      -- sondear las estaciones, guardar lecturas y evaluar alertas. Durante un despliegue
+      -- rodante hay dos procesos sobre la misma base; solo sondea el que tiene la fila, que
+      -- la renueva en cada vuelta. Si deja de renovarla, la toma otro.
+      CREATE TABLE lider (
+        -- Qué se reparte ('recolector').
+        recurso TEXT PRIMARY KEY,
+        -- Identificador aleatorio del proceso que lo tiene.
+        instancia TEXT NOT NULL,
+        -- ms Unix de la última renovación.
+        renovado_en INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

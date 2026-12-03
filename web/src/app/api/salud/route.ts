@@ -4,6 +4,8 @@
 
 import { db } from "@/lib/db";
 import { MIGRACIONES } from "@/lib/db/migraciones";
+import { liderActual } from "@/lib/lider";
+import { RECURSO_RECOLECTOR, recolector } from "@/lib/recolector";
 
 export const dynamic = "force-dynamic";
 
@@ -17,13 +19,20 @@ export function GET() {
       .prepare("SELECT MAX((SELECT MAX(ts) FROM lecturas WHERE estacion_id = e.id)) AS ts FROM estaciones e")
       .get() as { ts: number | null };
     const ok = aplicadas >= MIGRACIONES.length;
+    // Con dos procesos sobre la misma base (despliegue rodante), solo uno sondea.
+    const lider = ok ? liderActual(conexion, RECURSO_RECOLECTOR, Date.now()) : null;
     return Response.json(
       {
         ok,
         migraciones: { aplicadas, esperadas: MIGRACIONES.length },
         estaciones,
         ultimaLectura: ultima.ts,
-        recolector: process.env.SETOPS_RECOLECTOR === "no" ? "desactivado" : "activo",
+        recolector:
+          process.env.SETOPS_RECOLECTOR === "no"
+            ? "desactivado"
+            : lider?.instancia === recolector().instancia
+              ? "activo"
+              : "en espera",
       },
       { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
     );

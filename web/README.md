@@ -176,8 +176,8 @@ Cómo es la imagen (`Dockerfile`):
   host en vez de un volumen con nombre, tiene que poder escribirla el usuario del
   contenedor (`docker run --rm setops-web id` dice cuál).
 - `HEALTHCHECK` contra `GET /api/salud`, que responde 200 con las migraciones aplicadas,
-  el número de estaciones y la hora de la última lectura guardada (`ultimaLectura`, Unix
-  en segundos), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
+  el número de estaciones, la hora de la última lectura guardada (`ultimaLectura`, Unix
+  en segundos) y si ese proceso es el que sondea (`recolector`), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
   apagada no pone el contenedor como enfermo.
 - Copia de seguridad: descarga `GET /api/copia` con el contenedor en marcha (ver
   [Base de datos y migraciones](#base-de-datos-y-migraciones)); para restaurarla, para el
@@ -431,6 +431,17 @@ Para desactivar el sondeo periódico: `SETOPS_RECOLECTOR=no` (las páginas sigue
 preguntando a las estaciones al abrirse, pero el histórico solo crece mientras alguien
 tiene una página abierta y no se evalúan las alertas).
 
+**Dos procesos sobre la misma base.** En un despliegue rodante (Coolify arranca el
+contenedor nuevo y espera a que pase el healthcheck antes de parar el viejo) hay un rato
+con dos webs sobre el mismo `setops.db`. Para no duplicar sondeos, lecturas, eventos ni
+notificaciones, solo sondea el proceso que tiene el cerrojo de la tabla `lider`
+(`src/lib/lider.ts`): lo renueva en cada vuelta y, si deja de hacerlo durante 30 s, lo
+toma el otro en su siguiente vuelta (menos de un minuto). Al pararse, el proceso lo suelta
+y el relevo es inmediato. El que no lo tiene sigue sirviendo sus páginas, preguntando a
+las estaciones al abrirlas como con `SETOPS_RECOLECTOR=no`, pero sin escribir lecturas ni
+eventos ni evaluar alertas. `/api/salud` dice `"recolector": "activo"` en el que sondea y
+`"en espera"` en el otro.
+
 ### Alertas y notificaciones
 
 Un **aviso** dice cómo está la estación ahora mismo; una **alerta** salta cuando algo lleva
@@ -579,6 +590,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha y marcas de las gráficas |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
+| `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
