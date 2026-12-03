@@ -513,6 +513,21 @@ de prueba** del apartado «Alertas» de la portada manda un mensaje por cada can
 configurado y dice cuál ha ido bien. Las variables se leen al arrancar: tras cambiarlas,
 reinicia la web.
 
+## Cableado
+
+La página **Cableado** (`/cableado`) muestra el esquema de conexión de una caja —ESP32,
+sensores, un MOSFET por salida, cargas y la fuente de 5 V con su fusible y su
+condensador— y la tabla de cables, en tres variantes que se eligen con `?variante=`:
+`base` (sin calentador), `con-calentador` y `atomizador-por-pulso`. Es una propuesta a
+confirmar con las piezas reales, como el resto de `docs/hardware.md`.
+
+Todo sale de `src/lib/cableado/datos.ts`, donde los GPIO se escriben una sola vez:
+`svg.ts` dibuja el esquema (SVG sin dependencias, con los colores de `globals.css`),
+`tabla.ts` saca la tabla y `npm run esquemas` escribe los mismos esquemas en
+`docs/esquemas/` (tres SVG y `conexiones.md`), que se versionan. Tras cambiar los datos,
+ejecuta `npm run esquemas` y sube el resultado: `tests/cableado.test.ts` falla si esos
+archivos no están al día o si un GPIO no coincide con `firmware/include/config.h`.
+
 ## Simulador de estación
 
 Para trabajar sin hardware, `npm run simulador` levanta estaciones falsas que sirven la
@@ -564,6 +579,7 @@ npm test           # tests rápidos (tests/*.test.ts), sin red ni servidores
 npm run build
 npm run test:e2e   # pruebas de humo de extremo a extremo (más lentas)
 npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-version.mjs)
+npm run esquemas   # regenera docs/esquemas/ desde src/lib/cableado/datos.ts
 ```
 
 `npm run test:e2e` (configuración en `vitest.e2e.config.ts`, tests en `tests/e2e/`) levanta
@@ -595,6 +611,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
+| `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |

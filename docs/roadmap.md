@@ -61,7 +61,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 - [ ] Tema oscuro automático con conmutador manual
 - [x] Etapa de potencia, protecciones y presupuesto de corriente en hardware.md
-- [ ] Esquemas de conexión de las placas, generados y visibles en la web
+- [x] Esquemas de conexión de las placas, generados y visibles en la web
 - [x] El portal pide la contraseña de actualización actual antes de cambiarla
 - [ ] Medias de 90 días y 1 año por días de la zona horaria
 - [ ] Portada como panel general con minigráficas y cultivo en curso
