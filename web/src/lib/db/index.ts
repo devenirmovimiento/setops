@@ -37,7 +37,7 @@ const global_ = globalThis as unknown as { __setopsDb?: DatabaseSync };
 export function abrirBaseDeDatos(ruta: string): DatabaseSync {
   if (ruta !== ":memory:") mkdirSync(path.dirname(ruta), { recursive: true });
   const db = new DatabaseSync(ruta);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   aplicarMigraciones(db);
   return db;
 }

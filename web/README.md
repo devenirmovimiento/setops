@@ -696,6 +696,12 @@ npm run esquemas   # regenera docs/esquemas/ desde src/lib/cableado/datos.ts
 npm run iconos     # regenera el icono (src/app/icon.svg, apple-icon.png, public/icono-*.png)
 ```
 
+`npm test` corre los archivos en paralelo y cada uno tiene su propia base SQLite temporal en
+`SETOPS_DB` (`tests/aislar-base.ts`): ninguno toca `datos/setops.db`. Las pruebas no dependen
+del orden; para comprobarlo, `npx vitest run --sequence.shuffle`. Lo que reciba una conexión
+hecha en la prueba (`abrirBaseDeDatos(":memory:")`) tiene que pasársela a todo lo que llame,
+porque el valor por defecto de `src/lib` es la conexión compartida.
+
 `npm run test:e2e` (configuración en `vitest.e2e.config.ts`, tests en `tests/e2e/`) levanta
 la web de verdad contra el simulador y la comprueba por HTTP, sin navegador: arranca dos
 estaciones simuladas en puertos libres de `127.0.0.1` (`caja1` y `caja2`, esta con el SHT45

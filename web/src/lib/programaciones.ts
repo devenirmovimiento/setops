@@ -267,10 +267,12 @@ export class Planificador {
     // Solo los grupos del perfil: nunca tiempos_maximos.
     const cambio: ConsignasParciales = structuredClone(perfil.consignas);
     try {
-      const cliente = clienteDe(estacion, {
-        timeoutMs: this.opciones.timeoutMs ?? TIMEOUT_PLANIFICADOR_MS,
-        fetch: this.opciones.fetch,
-      });
+      // Con la misma base que el resto de la vuelta (el token de la estación está en ella).
+      const cliente = clienteDe(
+        estacion,
+        { timeoutMs: this.opciones.timeoutMs ?? TIMEOUT_PLANIFICADOR_MS, fetch: this.opciones.fetch },
+        db,
+      );
       const actuales = await cliente.consignas();
       const previa = combinarYValidar(actuales, cambio);
       if (!previa.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${previa.detalles.map(mensajeDeDetalle).join("; ")})`);

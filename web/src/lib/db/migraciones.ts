@@ -326,6 +326,9 @@ export const MIGRACIONES: Migracion[] = [
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {
+  // Con varios procesos abriendo la misma base a la vez (la web y un script, o los workers
+  // de vitest), uno espera al otro en vez de fallar al instante con SQLITE_BUSY.
+  db.exec("PRAGMA busy_timeout = 5000;");
   db.exec(`
     CREATE TABLE IF NOT EXISTS migraciones (
       id INTEGER PRIMARY KEY,
@@ -333,20 +336,31 @@ export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = 
       aplicada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     );
   `);
-  const hechas = new Set(
-    (db.prepare("SELECT id FROM migraciones").all() as { id: number }[]).map((f) => f.id),
-  );
+  const yaAplicada = db.prepare("SELECT 1 FROM migraciones WHERE id = ?");
   const aplicadas: number[] = [];
   for (const m of [...migraciones].sort((a, b) => a.id - b.id)) {
-    if (hechas.has(m.id)) continue;
+    if (yaAplicada.get(m.id)) continue;
     db.exec("BEGIN IMMEDIATE");
     try {
+      // Se vuelve a mirar con el candado de escritura ya tomado: otro proceso ha podido
+      // aplicarla entre la consulta de arriba y el BEGIN (y entonces su CREATE TABLE o su
+      // ALTER TABLE fallarían aquí con «already exists» o «duplicate column name»).
+      if (yaAplicada.get(m.id)) {
+        db.exec("COMMIT");
+        continue;
+      }
       db.exec(m.sql);
       db.prepare("INSERT INTO migraciones (id, nombre) VALUES (?, ?)").run(m.id, m.nombre);
       db.exec("COMMIT");
       aplicadas.push(m.id);
     } catch (e) {
-      db.exec("ROLLBACK");
+      // Todo o nada: ni tablas a medias ni el número apuntado. Si SQLite ya deshizo la
+      // transacción por su cuenta, el ROLLBACK falla y lo que importa es el error original.
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        /* ya no había transacción */
+      }
       throw new Error(`Falló la migración ${m.id} (${m.nombre}): ${(e as Error).message}`);
     }
   }

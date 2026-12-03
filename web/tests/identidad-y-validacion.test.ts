@@ -267,7 +267,7 @@ describe("compatibilidad de la API", () => {
     expect(avisos[0]).toMatchObject({ tipo: "incompatible", grave: true });
     expect(avisos[0].mensaje).toMatch(/actualiza la web/);
 
-    const error = await clienteDe(futura, { fetch: f })
+    const error = await clienteDe(futura, { fetch: f }, db)
       .cambiarConsignas({ humedad: { objetivo_pct: 92 } })
       .catch((e: unknown) => e);
     expect((error as ErrorEstacion).codigo).toBe("api_incompatible");
@@ -280,7 +280,7 @@ describe("compatibilidad de la API", () => {
   });
 
   it("una estación compatible sí recibe las consignas", async () => {
-    const nuevas = await clienteDe(estacion).cambiarConsignas({ humedad: { objetivo_pct: 92 } });
+    const nuevas = await clienteDe(estacion, {}, db).cambiarConsignas({ humedad: { objetivo_pct: 92 } });
     expect(nuevas.humedad.objetivo_pct).toBe(92);
   });
 });

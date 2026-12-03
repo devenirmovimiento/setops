@@ -127,6 +127,18 @@ describe("planificador", () => {
     expect(eventos[0].datos).toMatchObject({ programacion: p.id, nuevo: { "humedad.objetivo_pct": 87 } });
   });
 
+  it("habla con la estación usando su propia base, sin abrir la compartida", async () => {
+    // Antes pedía el token de la estación a db() y, con dos workers de vitest migrando a la
+    // vez web/datos/setops.db, la vuelta fallaba en silencio y no aplicaba nada.
+    const global_ = globalThis as unknown as { __setopsDb?: DatabaseSync };
+    global_.__setopsDb?.close();
+    global_.__setopsDb = undefined;
+    const p = programar(cultivoId, { perfil: SHIITAKE.id, cuando: INICIO + DIA }, ahora, db);
+    ahora = INICIO + DIA;
+    expect((await planificador.vuelta()).aplicadas).toEqual([p.id]);
+    expect(global_.__setopsDb).toBeUndefined();
+  });
+
   it("con la estación caída reintenta en cada vuelta y la aplica al volver", async () => {
     const puerto = sim!.puerto;
     const p = programar(cultivoId, { perfil: SHIITAKE.id, cuando: INICIO + DIA }, ahora, db);
