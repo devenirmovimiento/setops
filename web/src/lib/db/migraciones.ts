@@ -290,6 +290,39 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 13,
+    nombre: "recetas de cultivo",
+    sql: `
+      -- Recetas propias (src/lib/recetas.ts; las predefinidas viven en el código): una lista
+      -- ordenada de fases, cada una con un perfil y una duración en días.
+      CREATE TABLE recetas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        descripcion TEXT NOT NULL DEFAULT '',
+        creada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        actualizada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+      CREATE TABLE receta_fases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        receta_id INTEGER NOT NULL REFERENCES recetas(id) ON DELETE CASCADE,
+        -- Posición de la fase en la receta, desde 0.
+        orden INTEGER NOT NULL,
+        nombre TEXT NOT NULL,
+        -- Id del perfil de src/lib/perfiles.ts: predefinido:<clave> o propio:<id>.
+        perfil TEXT NOT NULL,
+        -- Duración en días. NULL solo en la última fase: dura hasta que se cierre el cultivo.
+        dias INTEGER CHECK (dias IS NULL OR dias BETWEEN 1 AND 120),
+        UNIQUE (receta_id, orden)
+      );
+      -- Nombre de la receta con la que se empezó el cultivo. NULL = sin receta.
+      ALTER TABLE cultivos ADD COLUMN receta TEXT;
+      -- Fase de la receta a la que corresponde la programación y lo que dura (NULL en las
+      -- programadas a mano y, la duración, en una última fase sin fin).
+      ALTER TABLE programaciones ADD COLUMN fase TEXT;
+      ALTER TABLE programaciones ADD COLUMN fase_dias INTEGER;
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

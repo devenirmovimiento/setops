@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
+import { listarRecetas, resumenReceta } from "@/lib/recetas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { FormularioCultivo } from "../componentes/formularios-cultivo";
 import { ListaCultivos } from "../componentes/lista-cultivos";
@@ -40,6 +42,10 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
 
       <section id="nuevo">
         <h2>Empezar un cultivo</h2>
+        <p className="vacio">
+          Con una <Link href="/recetas">receta</Link>, los cambios de perfil de cada fase quedan programados desde el
+          alta.
+        </p>
         {estaciones.length === 0 ? (
           <p className="vacio">Primero da de alta una estación en la portada.</p>
         ) : libres.length === 0 ? (
@@ -47,6 +53,7 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
         ) : (
           <FormularioCultivo
             estaciones={estaciones}
+            recetas={listarRecetas().map((r) => ({ id: r.id, nombre: r.nombre, resumen: resumenReceta(r) }))}
             valores={{
               estacion: libres.some((e) => e.id === elegida) ? elegida : libres.length === 1 ? libres[0].id : undefined,
               nombre: "",

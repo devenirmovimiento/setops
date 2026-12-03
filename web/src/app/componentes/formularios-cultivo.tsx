@@ -28,8 +28,11 @@ export interface ValoresCultivo {
 export function FormularioCultivo({
   valores,
   estaciones,
+  recetas,
 }: {
   valores: ValoresCultivo;
+  /** Solo en el alta: recetas con las que se puede empezar (`resumen`: sus fases en una línea). */
+  recetas?: { id: string; nombre: string; resumen: string }[];
   /** Solo en el alta: estaciones donde se puede empezar un cultivo. */
   estaciones?: { id: number; nombre: string; ocupada: string | null }[];
 }) {
@@ -111,6 +114,23 @@ export function FormularioCultivo({
           <label htmlFor={id("inicio")}>Inicio</label>
           <input id={id("inicio")} name="inicio" type="date" defaultValue={valores.inicio} required />
         </div>
+        {alta && recetas && recetas.length > 0 ? (
+          <div className="campo">
+            <label htmlFor={id("receta")}>Receta</label>
+            <select id={id("receta")} name="receta" defaultValue="" aria-describedby={id("ayuda-receta")}>
+              <option value="">Sin receta</option>
+              {recetas.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.nombre}: {r.resumen}
+                </option>
+              ))}
+            </select>
+            <small className="ayuda" id={id("ayuda-receta")}>
+              Opcional. Programa sola el perfil de cada fase: la primera se aplica al momento y las siguientes a las
+              09:00 del día que les toca, contando desde el inicio.
+            </small>
+          </div>
+        ) : null}
       </div>
       <div className="campo">
         <label htmlFor={id("notas")}>Notas</label>

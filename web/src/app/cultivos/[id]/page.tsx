@@ -13,6 +13,7 @@ import {
 import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { listarPerfiles } from "@/lib/perfiles";
 import { ESTADOS_PROGRAMACION, listarProgramaciones } from "@/lib/programaciones";
+import { lineaDeTiempo } from "@/lib/recetas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { TablaClima } from "../../componentes/clima-cultivo";
 import { borrarAnotacion, cancelarFase } from "../acciones";
@@ -40,8 +41,10 @@ export default async function DetalleCultivo({ params }: { params: Promise<{ id:
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
   const programaciones = listarProgramaciones(cultivo.id);
   const clima = climaCultivoEnCache(cultivo, anotaciones, ahora_s);
-  // Propuesta: a los 14 días del inicio (incubación → fructificación) o, si ya pasaron, en una hora.
-  const propuesta = Math.max(cultivo.inicio + 14 * 86_400, ahora_s + 3600);
+  const linea = enCurso ? lineaDeTiempo(programaciones, ahora_s, zona) : null;
+  // Propuesta: la fecha de la siguiente fase de la receta; sin ella, a los 14 días del inicio
+  // (incubación → fructificación) o, si ya pasaron, en una hora.
+  const propuesta = linea?.siguiente?.cuando ?? Math.max(cultivo.inicio + 14 * 86_400, ahora_s + 3600);
 
   return (
     <>
@@ -59,7 +62,36 @@ export default async function DetalleCultivo({ params }: { params: Promise<{ id:
           {cultivo.especie ? ` · ${cultivo.especie}` : ""}
           {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""}
           {cultivo.sustrato_g !== null ? ` (${gramos(cultivo.sustrato_g)})` : ""}
+          {cultivo.receta ? ` · receta «${cultivo.receta}»` : ""}
         </p>
+        {linea ? (
+          <p className="linea-de-tiempo" data-linea-de-tiempo>
+            {linea.actual ? (
+              <>
+                <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
+                {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+                {linea.actual.estado === "pendiente"
+                  ? " (el perfil aún no se ha aplicado)"
+                  : linea.actual.estado === "fallida"
+                    ? " (el perfil no se pudo aplicar)"
+                    : ""}
+                .
+              </>
+            ) : null}
+            {linea.siguiente ? (
+              <>
+                {" "}
+                Siguiente: <strong>{linea.siguiente.nombre}</strong>, el{" "}
+                <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
+                  {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
+                </time>
+                .
+              </>
+            ) : (
+              " Es la última fase de la receta."
+            )}
+          </p>
+        ) : null}
         <dl className="datos-cultivo">
           <div>
             <dt>{enCurso ? "Día" : "Duración"}</dt>
@@ -105,6 +137,7 @@ export default async function DetalleCultivo({ params }: { params: Promise<{ id:
                 <time dateTime={new Date(p.cuando * 1000).toISOString()}>{fechaHora.format(new Date(p.cuando * 1000))}</time>
                 <span className="gravedad">{ESTADOS_PROGRAMACION[p.estado]}</span>
                 <span className="mensaje">
+                  {p.fase ? `${p.fase}: ` : ""}
                   {p.perfil_nombre}
                   {p.detalle && p.estado !== "cancelada" ? (
                     <>

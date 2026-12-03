@@ -11,6 +11,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Recetas de cultivo (`/recetas`, enlazada desde «Cultivos»): listas ordenadas de fases
+  con un perfil y una duración de 1 a 120 días. Tres predefinidas (gírgola, melena de
+  león y shiitake) y las propias, con alta, edición y borrado. Al empezar un cultivo con
+  una receta quedan programados los cambios de perfil de cada fase (el primero al
+  momento y los siguientes a las 09:00 de su día), que aplica el planificador de
+  siempre; la página del cultivo dice en qué fase y día va y cuándo es la siguiente.
 - Sección «Clima del cultivo» en la página de cada cultivo: una tabla con una fila por
   fase (los tramos entre cambios de fase del diario) y otra del total, con media, mínimo
   y máximo de humedad, temperatura y CO₂, tiempo en consigna, VPD medio, cobertura, horas
