@@ -11,6 +11,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
+  libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
+  360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
+  pantallas de hasta 40rem, botones, campos, enlaces de la cabecera y casillas miden al
+  menos 44 px de alto.
 - Bloque «Pausar la caja» en el panel de cada estación, si su firmware anuncia la
   capacidad `pausa`: 10, 20 o 30 minutos y «Reanudar». La tarjeta dice que está en pausa
   y lo que queda, los actuadores salen con el motivo «en pausa», queda un evento al

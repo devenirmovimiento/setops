@@ -116,8 +116,8 @@ La web no tiene usuarios. Funciona de dos modos, según la variable `SETOPS_CLAV
   histórico y la copia de la base de datos.
 - **Con `SETOPS_CLAVE`**, todo pide una sesión: las páginas llevan a `/entrar`, donde se
   escribe esa contraseña, y la exportación CSV, `GET /api/copia` y las acciones del panel
-  responden `401` sin ella. Solo `GET /api/salud` (el `HEALTHCHECK`) y la página de entrada
-  quedan libres. La sesión es una cookie `HttpOnly` y `SameSite=Lax` firmada con una clave
+  responden `401` sin ella. Solo `GET /api/salud` (el `HEALTHCHECK`), la página de entrada,
+  el manifiesto y los iconos (ver «En el móvil») quedan libres. La sesión es una cookie `HttpOnly` y `SameSite=Lax` firmada con una clave
   derivada de la contraseña, dura 30 días y se cierra con «Salir» en la cabecera; cambiar
   `SETOPS_CLAVE` y reiniciar cierra todas las sesiones. Tras 5 contraseñas incorrectas
   desde una IP, esa IP espera 15 minutos (y si hay 50 fallos en 15 minutos, todas), con el
@@ -359,6 +359,25 @@ haya varios navegadores con el panel abierto.
   `light-dark(<claro>, <oscuro>)`; `color-scheme` decide cuál se usa. Un navegador sin
   `light-dark()` se queda en claro. Los tests comprueban el contraste de los dos temas y
   que no haya colores escritos a mano fuera de esas variables.
+- **En el móvil**: la web se adapta a pantallas de 360 px de ancho (nada ensancha la
+  página; las tablas se desplazan dentro de su caja) y en pantallas de hasta 40rem todo lo
+  que se toca mide al menos 44 px de alto. Tiene icono (una seta, `src/app/icon.svg` y
+  `apple-icon.png`) y manifiesto (`/manifest.webmanifest`, de `src/app/manifest.ts`) para
+  añadirla a la pantalla de inicio:
+  - **Android (Chrome)**: menú ⋮ → «Añadir a pantalla de inicio» (o «Instalar aplicación»).
+  - **iPhone o iPad (Safari)**: botón Compartir → «Añadir a pantalla de inicio».
+
+  La instalación completa, que abre la web en su propia ventana sin la barra del
+  navegador, exige que se sirva por **HTTPS** o desde `localhost`. Por HTTP en la red de
+  casa (`http://setops.lan:3000`) Android la deja como un **acceso directo** que se abre
+  en el navegador (en iOS, comprueba cómo se abre en tu versión). No hay service worker ni
+  notificaciones push (descartados en `docs/roadmap.md`): sin conexión con la web no
+  carga, y los avisos van por los canales de alerta. Con `SETOPS_CLAVE`, el manifiesto y
+  los iconos responden sin sesión (el navegador los pide sin cookie) y no dicen nada de
+  las estaciones. Los PNG (180, 192 y 512 px, a sangre y con la seta dentro de la zona
+  segura de los iconos «maskable») los dibuja `src/lib/icono.ts` sin dependencias:
+  tras cambiarlo, `npm run iconos` y sube el resultado; `tests/icono.test.ts` falla si
+  los archivos no coinciden.
 - **Cambiar consignas** (en el panel de cada estación): un formulario con las once
   consignas de `PUT /api/consignas`, cada una con su rango al lado. Avisa mientras se
   escribe de lo que está fuera de rango o incumple una regla entre campos (p. ej. HR
@@ -674,6 +693,7 @@ npm run build
 npm run test:e2e   # pruebas de humo de extremo a extremo (más lentas)
 npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-version.mjs)
 npm run esquemas   # regenera docs/esquemas/ desde src/lib/cableado/datos.ts
+npm run iconos     # regenera el icono (src/app/icon.svg, apple-icon.png, public/icono-*.png)
 ```
 
 `npm run test:e2e` (configuración en `vitest.e2e.config.ts`, tests en `tests/e2e/`) levanta
@@ -708,6 +728,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
 | `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |
+| `src/lib/icono.ts`, `src/app/manifest.ts`, `scripts/iconos.ts` | Icono de la web (SVG y PNG dibujados sin dependencias) y manifiesto para añadirla a la pantalla de inicio |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |

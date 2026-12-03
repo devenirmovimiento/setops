@@ -1,7 +1,7 @@
 // Comprobación central de la contraseña de acceso (src/lib/sesion.ts). Sin `SETOPS_CLAVE`
 // no hace nada. Con ella, sin una sesión válida: las páginas redirigen a /entrar, y la API,
-// la exportación CSV y las acciones de servidor (POST) responden 401. `GET /api/salud` y
-// /entrar quedan libres. Las acciones de servidor comprueban además la sesión por su
+// la exportación CSV y las acciones de servidor (POST) responden 401. `GET /api/salud`,
+// /entrar, el manifiesto y los iconos quedan libres. Las acciones de servidor comprueban además la sesión por su
 // cuenta (`exigirSesion`), por si una cambia de ruta y deja de pasar por aquí.
 
 import { NextResponse, type NextRequest } from "next/server";
