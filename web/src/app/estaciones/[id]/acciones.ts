@@ -18,6 +18,7 @@ import {
   type ValoresFormulario,
 } from "@/lib/consignas-formulario";
 import { avisoIncompatible, buscarEstacion, clienteDe } from "@/lib/estaciones";
+import { anotarCambioConsignas } from "@/lib/eventos";
 import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 
@@ -97,6 +98,13 @@ export async function cambiarConsignas(
     }
     const nuevas = await cliente.cambiarConsignas(cambio);
     recolector().anotarConsignas(estacion.id, nuevas);
+    try {
+      // `actuales` son las que tenía la estación justo antes: el evento guarda anterior y nuevo.
+      anotarCambioConsignas(estacion.id, actuales, nuevas);
+    } catch (e) {
+      // El cambio ya está aplicado en la estación: no se informa como fallo.
+      console.error(`[setops] No se ha podido anotar el cambio de consignas: ${(e as Error).message}`);
+    }
     revalidarPaneles();
     const resumen = Object.entries(cambio).flatMap(([grupo, campos]) =>
       Object.keys(campos ?? {}).map((campo) => {

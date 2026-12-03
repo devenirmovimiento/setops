@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { DireccionInvalida } from "@/lib/api-estacion/direccion";
 import { buscarEnLaRed } from "@/lib/descubrimiento";
-import { darDeAltaPorDireccion, eliminarEstacion } from "@/lib/estaciones";
+import { buscarEstacion, darDeAltaPorDireccion, eliminarEstacion } from "@/lib/estaciones";
 
 export interface EstadoFormulario {
   ok: boolean;
@@ -49,6 +49,10 @@ export async function buscar(): Promise<EstadoFormulario> {
 
 export async function eliminar(datos: FormData): Promise<void> {
   const id = Number(datos.get("id"));
-  if (Number.isInteger(id)) eliminarEstacion(id);
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (estacion && eliminarEstacion(id)) {
+    // Sus eventos se borran con ella (ON DELETE CASCADE): la baja queda en el registro del servidor.
+    console.info(`[setops] Estación «${estacion.nombre}» (${estacion.mac}) quitada, con su histórico y sus eventos.`);
+  }
   revalidatePath("/");
 }

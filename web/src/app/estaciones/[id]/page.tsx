@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
+import { listarEventos } from "@/lib/eventos";
 import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, leerHistorico, type RangoHistorico } from "@/lib/historico";
 import { recolector } from "@/lib/recolector";
@@ -10,6 +11,7 @@ import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioConsignas } from "../../componentes/formulario-consignas";
 import { Grafica } from "../../componentes/grafica";
+import { ListaEventos } from "../../componentes/lista-eventos";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +44,7 @@ export default async function PanelEstacion({
   const c = vivo.consignas;
   const incompatible = avisoIncompatible(estacion);
   // `capacidades` null = aún sin leer (alta anterior): se ofrece como hasta ahora.
+  const eventos = listarEventos(estacion.id, { porPagina: 20 });
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
 
   return (
@@ -163,6 +166,25 @@ export default async function PanelEstacion({
           banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
           la estación o la web estaban apagadas. Horas en la zona {zona}.
         </p>
+      </section>
+
+      <section id="eventos">
+        <div className="titulo-seccion">
+          <h2>Eventos</h2>
+          {eventos.total > 0 ? (
+            <Link href={`/estaciones/${estacion.id}/eventos`}>
+              {eventos.total > eventos.eventos.length ? `Ver los ${eventos.total} eventos` : "Ver en su página"}
+            </Link>
+          ) : null}
+        </div>
+        {eventos.eventos.length === 0 ? (
+          <p className="vacio">
+            Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios y los cambios
+            de consignas desde que la web la vigila.
+          </p>
+        ) : (
+          <ListaEventos eventos={eventos.eventos} zona={zona} />
+        )}
       </section>
     </>
   );

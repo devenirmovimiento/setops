@@ -79,6 +79,15 @@ export interface EstadoActuador {
 export const IDS_ACTUADOR = ["atomizador_a", "atomizador_b", "ventilador", "calentador"] as const;
 export type IdActuador = (typeof IDS_ACTUADOR)[number];
 
+/** Nombre legible de cada actuador (los de IDS_ACTUADOR y otros que puede traer). */
+export const NOMBRES_ACTUADOR: Record<string, string> = {
+  atomizador_a: "Atomizador A",
+  atomizador_b: "Atomizador B",
+  ventilador: "Ventilador",
+  ventilador_interior: "Ventilador interior",
+  calentador: "Calentador",
+};
+
 export type SensorId = "sht45" | "scd40";
 
 export interface FalloSensor {
