@@ -261,7 +261,7 @@ también la **actividad de los actuadores**: qué fracción de los sondeos de es
 está instalado), y los datos secundarios del momento: temperatura y HR del SCD40 (si
 estaba bien), `wifi_rssi_dbm` y `uptime_s`. Las lecturas anteriores a estas columnas
 las tienen vacías. El histórico promedia la actividad en los mismos cubos que las
-lecturas, aunque las gráficas aún no la muestran. Las páginas leen de
+lecturas y la dibuja en franjas bajo cada gráfica. Las páginas leen de
 ese recolector y no de las estaciones, así que cada caja recibe la misma carga aunque
 haya varios navegadores con el panel abierto.
 

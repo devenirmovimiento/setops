@@ -1,7 +1,8 @@
 # Hoja de ruta
 
 Lo que falta en setops, ordenado por olas, y lo que se ha descartado. Aprobada el
-2026-12-03. Una casilla sin marcar es algo que **todavía no existe** o no está comprobado.
+2026-12-03; olas 6 a 10 añadidas el 2026-12-03. Una casilla sin marcar es algo que
+**todavía no existe** o no está comprobado.
 
 **Cada tarea que cierre una parte de esta hoja de ruta la pone al día** en el mismo PR:
 marca su casilla o, si cambia el alcance, corrige su línea.
@@ -16,7 +17,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 ## Ola 1: errores que cuestan datos y cimientos
 
 - [x] Pedir confirmación antes de quitar una estación y avisar de que se borra su histórico
-- [ ] Fijar las versiones de la plataforma y de las bibliotecas en PlatformIO
+- [x] Fijar las versiones de la plataforma y de las bibliotecas en PlatformIO
 - [x] Comprobar firmware y web en cada PR (verificador propio `ci/propio`; GitHub Actions retirado el 2026-12-03)
 - [x] Contrato: `mac` en `/api/estado` y capacidades en `/api/info`
 - [x] Tolerar fallos sueltos de sensor y recuperar el bus I²C
@@ -55,6 +56,54 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Licencia, guía para contribuir y política de seguridad
 - [x] Versión única y publicación automática de firmware e imagen al etiquetar
 - [ ] Instalador del firmware desde el navegador
+
+## Ola 6: lo que se ve y lo que se cablea
+
+- [ ] Tema oscuro automático con conmutador manual
+- [ ] Etapa de potencia, protecciones y presupuesto de corriente en hardware.md
+- [ ] Esquemas de conexión de las placas, generados y visibles en la web
+- [ ] El portal pide la contraseña de actualización actual antes de cambiarla
+- [ ] Medias de 90 días y 1 año por días de la zona horaria
+- [ ] Portada como panel general con minigráficas y cultivo en curso
+- [ ] Vista móvil, icono y manifiesto (sin service worker ni push)
+- [ ] Preparar el firmware 0.4.0
+
+## Ola 7: entender el clima de la caja
+
+- [ ] Déficit de presión de vapor (VPD) y punto de rocío
+- [ ] Estadísticas del clima por cultivo y por fase
+- [ ] Comparar cultivos lado a lado
+- [ ] Alertas por anomalías
+- [ ] Informe semanal
+
+## Ola 8: cultivo guiado
+
+- [ ] Recetas de cultivo con fases
+- [ ] Catálogo de especies
+- [ ] Cosechas por oleada y rendimiento
+- [ ] Fotos en el diario
+- [ ] Mantenimiento y recordatorios
+
+## Ola 9: datos, integraciones y calidad
+
+- [ ] Copias de seguridad automáticas
+- [ ] API de lectura de la web (/api/v1) para integraciones
+- [ ] Métricas en formato Prometheus
+- [ ] Simulador más realista y con escenarios
+- [ ] Datos de demostración y pruebas de extremo a extremo de los flujos
+- [ ] Cabeceras de seguridad y páginas de error
+- [ ] Guía de solución de problemas
+
+## Ola 10: firmware y hardware opcional
+
+- [ ] Pausa de mantenimiento
+- [ ] Prueba de salidas para la puesta en marcha (pendiente de decisión)
+- [ ] Historial de lecturas en la placa (/api/historial)
+- [ ] Rellenar los huecos del histórico con el historial de la placa
+- [ ] Registro persistente de arranques en la placa
+- [ ] Sensor opcional de nivel del depósito
+- [ ] Sonda opcional de temperatura del sustrato
+- [ ] Potencia del ventilador por PWM
 
 ## Fuera de las olas
 
