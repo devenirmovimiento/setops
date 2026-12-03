@@ -95,3 +95,70 @@ export function etiquetaX(t: number, conHora: boolean, zona: string): string {
     : { day: "numeric", month: "short" };
   return new Intl.DateTimeFormat("es-ES", { ...opciones, timeZone: zona }).format(new Date(t * 1000));
 }
+
+/** Un tramo de la franja de actividad: cubos seguidos con la misma fracción (redondeada). */
+export interface TramoActividad {
+  /** Inicio y fin en segundos Unix. */
+  desde: number;
+  hasta: number;
+  /** Fracción del tiempo encendido en esos cubos (0–1), redondeada a décimas. */
+  fraccion: number;
+}
+
+/**
+ * Convierte las fracciones de actividad por cubo (`f`, 0–1, o `null` sin dato) en
+ * tramos para dibujar la franja. Los cubos apagados o sin dato no se dibujan; los
+ * seguidos con la misma fracción redondeada a décimas se juntan en uno solo. Una
+ * fracción encendida pero menor de 0,05 se dibuja como 0,1 para que no desaparezca.
+ */
+export function tramosActividad(puntos: { t: number; f: number | null }[], cubo_s: number): TramoActividad[] {
+  const resultado: TramoActividad[] = [];
+  for (const p of puntos) {
+    if (p.f === null || !(p.f > 0)) continue;
+    const fraccion = Math.min(1, Math.max(0.1, Math.round(p.f * 10) / 10));
+    const ultimo = resultado.at(-1);
+    if (ultimo && ultimo.hasta === p.t && ultimo.fraccion === fraccion) {
+      ultimo.hasta = p.t + cubo_s;
+    } else {
+      resultado.push({ desde: p.t, hasta: p.t + cubo_s, fraccion });
+    }
+  }
+  return resultado;
+}
+
+export interface ResumenActividad {
+  /** Fracción del tiempo con datos en que estuvo encendido (0–1), o `null` sin datos. */
+  fraccion: number | null;
+  /**
+   * Encendidos contados por cubo: veces que un cubo con actividad sigue a uno apagado,
+   * sin dato o a un hueco. Solo tiene sentido con cubos de un minuto (`null` si no).
+   */
+  ciclos: number | null;
+}
+
+/** Porcentaje de tiempo encendido y número de ciclos de un actuador en el rango. */
+export function resumenActividad(puntos: { t: number; f: number | null }[], cubo_s: number): ResumenActividad {
+  const conDato = puntos.filter((p): p is { t: number; f: number } => p.f !== null);
+  if (conDato.length === 0) return { fraccion: null, ciclos: null };
+  const fraccion = conDato.reduce((s, p) => s + p.f, 0) / conDato.length;
+  if (cubo_s > 60) return { fraccion, ciclos: null };
+  let ciclos = 0;
+  let anteriorEncendido = false;
+  let anteriorT: number | null = null;
+  for (const p of puntos) {
+    const encendido = p.f !== null && p.f > 0;
+    const seguido = anteriorT !== null && p.t - anteriorT <= cubo_s;
+    if (encendido && !(seguido && anteriorEncendido)) ciclos += 1;
+    anteriorEncendido = encendido;
+    anteriorT = p.t;
+  }
+  return { fraccion, ciclos };
+}
+
+/** «7 %», «menos del 1 %» o «0 %». */
+export function porcentajeActividad(fraccion: number): string {
+  if (fraccion <= 0) return "0 %";
+  if (fraccion < 0.01) return "menos del 1 %";
+  if (fraccion > 0.99 && fraccion < 1) return "más del 99 %";
+  return `${Math.round(fraccion * 100)} %`;
+}
