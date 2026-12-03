@@ -1061,6 +1061,18 @@ textarea {
   white-space: pre-line;
 }
 
+.programaciones {
+  margin-bottom: 1rem;
+}
+
+.programaciones .programacion-aplicada .gravedad {
+  color: var(--musgo);
+}
+
+.programaciones .programacion-fallida .gravedad {
+  color: var(--rojo);
+}
+
 .editar-cultivo summary {
   cursor: pointer;
   color: var(--musgo);

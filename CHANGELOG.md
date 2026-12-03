@@ -68,6 +68,10 @@ Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versi
 - Actualización del firmware desde el panel: la web sube el `.bin` a la estación con
   `POST /api/ota`, espera a que vuelva, comprueba la versión y lo anota en los eventos.
   La contraseña se pide en cada envío y no se guarda.
+- Cambio de fase programado: en un cultivo se programa un perfil para una fecha y hora
+  (en `SETOPS_TZ`); el planificador del servidor lo aplica a su estación sin tocar los
+  tiempos máximos, lo apunta en el diario y en los eventos, y reintenta durante 24 h si
+  la estación no responde.
 - Horas de las gráficas en la zona de `SETOPS_TZ`.
 - Imagen Docker (`web/Dockerfile`) con usuario sin privilegios, volumen `/data` y
   `HEALTHCHECK` contra `/api/salud`.

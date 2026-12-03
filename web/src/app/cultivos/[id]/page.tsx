@@ -6,12 +6,20 @@ import {
   cultivoConTotales,
   diasTranscurridos,
   fechaFormulario,
+  fechaHoraFormulario,
   gramos,
   listarAnotaciones,
 } from "@/lib/cultivos";
+import { listarPerfiles } from "@/lib/perfiles";
+import { ESTADOS_PROGRAMACION, listarProgramaciones } from "@/lib/programaciones";
 import { zonaHoraria } from "@/lib/zona-horaria";
-import { borrarAnotacion } from "../acciones";
-import { FormularioAnotacion, FormularioCierre, FormularioCultivo } from "../../componentes/formularios-cultivo";
+import { borrarAnotacion, cancelarFase } from "../acciones";
+import {
+  FormularioAnotacion,
+  FormularioCierre,
+  FormularioCultivo,
+  FormularioProgramacion,
+} from "../../componentes/formularios-cultivo";
 import { dias, porcentaje } from "../../componentes/lista-cultivos";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +36,9 @@ export default async function DetalleCultivo({ params }: { params: Promise<{ id:
   const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
   const enCurso = cultivo.fin === null;
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
+  const programaciones = listarProgramaciones(cultivo.id);
+  // Propuesta: a los 14 días del inicio (incubación → fructificación) o, si ya pasaron, en una hora.
+  const propuesta = Math.max(cultivo.inicio + 14 * 86_400, ahora_s + 3600);
 
   return (
     <>
@@ -74,6 +85,56 @@ export default async function DetalleCultivo({ params }: { params: Promise<{ id:
       <section>
         <h2>Anotar</h2>
         <FormularioAnotacion cultivoId={cultivo.id} />
+      </section>
+
+      <section id="programadas">
+        <h2>Cambios de fase programados</h2>
+        <p className="vacio">
+          A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos máximos) a
+          la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto durante 24 h. Necesita
+          la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas que tenía, y al volver se
+          aplica si no han pasado más de 24 h.
+        </p>
+        {programaciones.length > 0 ? (
+          <ol className="eventos diario programaciones">
+            {programaciones.map((p) => (
+              <li key={p.id} className={`evento programacion-${p.estado}`} data-estado={p.estado}>
+                <time dateTime={new Date(p.cuando * 1000).toISOString()}>{fechaHora.format(new Date(p.cuando * 1000))}</time>
+                <span className="gravedad">{ESTADOS_PROGRAMACION[p.estado]}</span>
+                <span className="mensaje">
+                  {p.perfil_nombre}
+                  {p.detalle && p.estado !== "cancelada" ? (
+                    <>
+                      {" · "}
+                      {p.estado === "pendiente" ? `Reintentando: ${p.detalle}` : p.detalle}
+                    </>
+                  ) : null}
+                </span>
+                {p.estado === "pendiente" ? (
+                  <form action={cancelarFase}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <button
+                      type="submit"
+                      className="discreto"
+                      aria-label={`Cancelar «${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
+                    >
+                      Cancelar
+                    </button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {enCurso ? (
+          <FormularioProgramacion
+            cultivoId={cultivo.id}
+            perfiles={listarPerfiles().map((p) => ({ id: p.id, nombre: p.nombre }))}
+            propuesta={fechaHoraFormulario(propuesta, zona)}
+            minimo={fechaHoraFormulario(ahora_s, zona)}
+            zona={zona}
+          />
+        ) : null}
       </section>
 
       <section id="diario">

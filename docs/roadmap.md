@@ -43,7 +43,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 ## Ola 4: cultivo y funciones avanzadas
 
 - [x] Cultivos (lotes) y diario por estación
-- [ ] Cambio de fase programado (aplicar un perfil en una fecha)
+- [x] Cambio de fase programado (aplicar un perfil en una fecha)
 - [x] Actualizar el firmware de una estación desde el panel
 - [ ] Token opcional para las escrituras de la API
 - [ ] Agregados horarios y retención configurable del histórico
