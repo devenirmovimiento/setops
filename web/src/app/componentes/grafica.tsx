@@ -4,13 +4,15 @@
 // franja por cada actuador que actúa sobre esa magnitud, con la fracción de cada cubo
 // en que estuvo encendido (altura de la barra), y un resumen en texto. Para quien no ve
 // la gráfica: mínimo, máximo, media y último valor del rango en texto, y una tabla
-// desplegable con la media de cada hora.
+// desplegable con la media de cada hora. Los cambios de fase y las cosechas del diario
+// de cultivo van como líneas verticales, también listadas en texto.
 
 import {
   escalaY,
   etiquetaX,
   marcasX,
   porcentajeActividad,
+  posicionarMarcas,
   resumenActividad,
   resumenSerie,
   tramos,
@@ -18,6 +20,7 @@ import {
   valoresPorHora,
   type PuntoSerie,
 } from "@/lib/grafica";
+import type { MarcaCultivo } from "@/lib/cultivos";
 import type { PuntoHistorico } from "@/lib/historico";
 
 type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
@@ -60,6 +63,8 @@ interface Props {
    * en el periodo (filas antiguas, o no instalado entonces) no tienen franja.
    */
   actuadores?: ActuadorFranja[];
+  /** Cambios de fase y cosechas de los cultivos de la estación: líneas verticales. */
+  marcas?: MarcaCultivo[];
 }
 
 const ANCHO = 720;
@@ -143,6 +148,11 @@ export function Grafica(props: Props) {
   const yFranja = (i: number) => ALTO - M.aba + SEP_FRANJA + i * (FRANJA + SEP_FRANJA);
   const altoTotal = ALTO + franjas.length * (FRANJA + SEP_FRANJA);
   const etiquetaFranjas = franjas.length ? `. Actividad: ${franjas.map((f) => f.texto).join(". ")}` : "";
+  const marcas = posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, M.izq, ancho).map((m) => ({
+    ...m,
+    texto: `${m.etiqueta}, ${fechaHora(m.t, zona)}`,
+  }));
+  const etiquetaMarcas = marcas.length ? `. Diario: ${marcas.map((m) => m.texto).join(". ")}` : "";
 
   return (
     <figure className={`grafica ${tono}`}>
@@ -160,7 +170,8 @@ export function Grafica(props: Props) {
         aria-describedby={idResumen}
         aria-label={
           (conDatos ? `${titulo}: histórico con ${descripcionConsigna}` : `${titulo}: sin datos en este periodo`) +
-          etiquetaFranjas
+          etiquetaFranjas +
+          etiquetaMarcas
         }
       >
         {y.marcas.map((v) => (
@@ -209,6 +220,18 @@ export function Grafica(props: Props) {
           ),
         )}
 
+        {marcas.map((m, i) => (
+          <g key={`m${i}`} className={`marca-cultivo marca-${m.tipo}`} data-t={m.t}>
+            <title>{m.texto}</title>
+            <line x1={m.x.toFixed(1)} x2={m.x.toFixed(1)} y1={M.arr} y2={ALTO - M.aba} />
+            {m.tipo === "cosecha" ? (
+              <circle cx={m.x.toFixed(1)} cy={M.arr + 3} r={3} />
+            ) : (
+              <path d={`M${(m.x - 3.5).toFixed(1)},${M.arr}h7l-3.5,6z`} />
+            )}
+          </g>
+        ))}
+
         {franjas.map((f, i) => {
           const y0 = yFranja(i);
           return (
@@ -253,6 +276,15 @@ export function Grafica(props: Props) {
         <ul className="resumen-actividad">
           {franjas.map((f) => (
             <li key={f.campo}>{f.texto}</li>
+          ))}
+        </ul>
+      ) : null}
+      {marcas.length ? (
+        <ul className="resumen-actividad resumen-marcas">
+          {marcas.map((m, i) => (
+            <li key={i} className={`marca-${m.tipo}`}>
+              {m.texto}
+            </li>
           ))}
         </ul>
       ) : null}

@@ -164,6 +164,44 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX alertas_estacion ON alertas (estacion_id, estado, resuelta_en DESC);
     `,
   },
+  {
+    id: 8,
+    nombre: "cultivos y anotaciones",
+    sql: `
+      -- Cultivos (lotes) de cada estación y su diario (src/lib/cultivos.ts). Se borran con
+      -- la estación, como el histórico.
+      CREATE TABLE cultivos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        nombre TEXT NOT NULL,
+        especie TEXT NOT NULL DEFAULT '',
+        sustrato TEXT NOT NULL DEFAULT '',
+        -- Peso del sustrato en gramos, para la eficiencia biológica. NULL si no se anotó.
+        sustrato_g REAL CHECK (sustrato_g IS NULL OR sustrato_g > 0),
+        -- Segundos Unix: inicio y cierre. fin NULL = en curso.
+        inicio INTEGER NOT NULL,
+        fin INTEGER,
+        notas TEXT NOT NULL DEFAULT '',
+        creado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        CHECK (fin IS NULL OR fin >= inicio)
+      );
+      -- Como mucho un cultivo en curso por estación.
+      CREATE UNIQUE INDEX cultivos_en_curso ON cultivos (estacion_id) WHERE fin IS NULL;
+      CREATE INDEX cultivos_estacion ON cultivos (estacion_id, inicio DESC);
+
+      CREATE TABLE anotaciones (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cultivo_id INTEGER NOT NULL REFERENCES cultivos(id) ON DELETE CASCADE,
+        -- Segundos Unix del momento al que se refiere la anotación.
+        ts INTEGER NOT NULL,
+        tipo TEXT NOT NULL CHECK (tipo IN ('nota', 'fase', 'cosecha', 'incidencia')),
+        texto TEXT NOT NULL DEFAULT '',
+        -- Peso cosechado en gramos (solo en las de tipo cosecha). NULL si no se pesó.
+        peso_g REAL CHECK (peso_g IS NULL OR peso_g > 0)
+      );
+      CREATE INDEX anotaciones_cultivo_ts ON anotaciones (cultivo_id, ts DESC, id DESC);
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { CAPACIDADES, type IdActuador } from "@/lib/api-estacion/tipos";
+import { cultivoEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
 import { avisoIncompatible, buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { listarPerfiles } from "@/lib/perfiles";
@@ -13,6 +14,7 @@ import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioConsignas } from "../../componentes/formulario-consignas";
 import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
+import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
@@ -49,7 +51,10 @@ export default async function PanelEstacion({
   const desde_s = hasta_s - segundos;
   const puntos = leerHistorico(estacion.id, rango, hasta_s);
   const zona = zonaHoraria();
-  const comun = { puntos, desde_s, hasta_s, cubo_s, zona };
+  // Cambios de fase y cosechas de sus cultivos, como marcas verticales en las gráficas.
+  const marcas = marcasCultivo(estacion.id, desde_s, hasta_s);
+  const comun = { puntos, desde_s, hasta_s, cubo_s, zona, marcas };
+  const cultivo = cultivoEnCurso(estacion.id);
   const c = vivo.consignas;
   const incompatible = avisoIncompatible(estacion);
   // `capacidades` null = aún sin leer (alta anterior): se ofrece como hasta ahora.
@@ -99,6 +104,35 @@ export default async function PanelEstacion({
             {c.renovacion.duracion_s} s cada {Math.round(c.renovacion.periodo_s / 60)} min
           </p>
         ) : null}
+      </section>
+
+      <section id="cultivo">
+        <div className="titulo-seccion">
+          <h2>Cultivo</h2>
+          <Link href={`/cultivos?estacion=${estacion.id}`}>Todos los cultivos</Link>
+        </div>
+        {cultivo ? (
+          <div className="tarjeta en-curso" data-cultivo={cultivo.nombre}>
+            <div className="tarjeta-cabecera">
+              <h3>
+                <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>
+              </h3>
+              <Link href={`/cultivos/${cultivo.id}#anotar`} className="boton">
+                Anotar
+              </Link>
+            </div>
+            <p className="meta">
+              Día {diasTranscurridos(cultivo.inicio, hasta_s, zona)}
+              {cultivo.especie ? ` · ${cultivo.especie}` : ""}
+              {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""} · {resumenCosecha(cultivo)}
+            </p>
+          </div>
+        ) : (
+          <p className="vacio">
+            No hay ningún cultivo en curso en esta estación.{" "}
+            <Link href={`/cultivos?estacion=${estacion.id}#nuevo`}>Empezar uno</Link>
+          </p>
+        )}
       </section>
 
       <section id="consignas">
@@ -184,7 +218,8 @@ export default async function PanelEstacion({
           Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
           banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
           la estación o la web estaban apagadas. Barras bajo cada gráfica: parte del tiempo en que estuvo encendido
-          cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Horas en la zona {zona}.
+          cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
+          de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
         </p>
       </section>
 
