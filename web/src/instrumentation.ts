@@ -1,6 +1,6 @@
 // Se ejecuta una vez al arrancar el servidor (`next dev`, `next start` o `node server.js`
 // en el contenedor), antes de atender peticiones: aplica las migraciones pendientes y
-// arranca el recolector y el descubrimiento por mDNS.
+// arranca el recolector, el planificador de cambios de fase y el descubrimiento por mDNS.
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -16,8 +16,13 @@ export async function register() {
 
   // Sondeo de las estaciones y una lectura por minuto al histórico. No durante `next build`.
   if (process.env.NEXT_PHASE !== "phase-production-build") {
-    const { iniciarRecolector } = await import("./lib/recolector");
+    const { iniciarRecolector, recolector } = await import("./lib/recolector");
     iniciarRecolector();
+
+    // Cambios de fase programados: una vuelta por minuto (y otra nada más arrancar, que
+    // aplica lo vencido hace menos de 24 h y marca fallido lo más antiguo).
+    const { iniciarPlanificador } = await import("./lib/programaciones");
+    iniciarPlanificador({ alAplicar: (id, consignas) => recolector().anotarConsignas(id, consignas) });
   }
 
   // Opcional: si el mDNS no está disponible (contenedor, otra red) no rompe nada y las

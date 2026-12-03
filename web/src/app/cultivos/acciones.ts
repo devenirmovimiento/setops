@@ -1,6 +1,6 @@
 "use server";
 
-// Acciones de los cultivos: alta, edición, cierre y diario. Los errores de validación
+// Acciones de los cultivos: alta, edición, cierre, diario y cambios de fase programados. Los errores de validación
 // vuelven al formulario; el alta lleva a la página del cultivo nuevo.
 
 import { revalidatePath } from "next/cache";
@@ -19,6 +19,7 @@ import {
   leerGramos,
   type DatosCultivo,
 } from "@/lib/cultivos";
+import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
 export interface EstadoCultivo {
@@ -61,7 +62,7 @@ function revalidar(cultivoId?: number, estacionId?: number) {
 }
 
 function error(e: unknown, generico: string): EstadoCultivo {
-  if (e instanceof CultivoInvalido) return mal(e.message);
+  if (e instanceof CultivoInvalido || e instanceof ProgramacionInvalida) return mal(e.message);
   console.error(e);
   return mal(generico);
 }
@@ -133,4 +134,27 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
 export async function borrarAnotacion(datos: FormData): Promise<void> {
   const cultivoId = eliminarAnotacion(entero(datos, "id"));
   if (cultivoId !== null) revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
+}
+
+/** Programa un perfil para la estación del cultivo en una fecha y hora (en SETOPS_TZ). */
+export async function programarFase(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  try {
+    const cultivoId = entero(datos, "cultivo");
+    const perfil = texto(datos, "perfil");
+    if (!perfil) return mal("Elige el perfil.");
+    const cuando = leerFechaHora(datos.get("cuando"), zonaHoraria());
+    if (Number.isNaN(cuando)) return mal("Pon la fecha y hora.");
+    const p = programar(cultivoId, { perfil, cuando });
+    revalidar(cultivoId);
+    return bien(`Programado: «${p.perfil_nombre}».`);
+  } catch (e) {
+    return error(e, "No se pudo programar el cambio de fase.");
+  }
+}
+
+export async function cancelarFase(datos: FormData): Promise<void> {
+  const p = buscarProgramacion(entero(datos, "id"));
+  if (!p) return;
+  cancelarProgramacion(p.id);
+  revalidar(p.cultivo_id);
 }
