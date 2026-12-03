@@ -3,9 +3,12 @@
 // y, para restaurarla, se pone en lugar de setops.db con la web parada.
 
 import { respuestaCopia } from "@/lib/copia";
+import { haySesion, respuestaSinSesion } from "@/lib/sesion-servidor";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export async function GET() {
+  // El proxy ya lo filtra; esto es por si deja de pasar por él.
+  if (!(await haySesion())) return respuestaSinSesion();
   return respuestaCopia();
 }

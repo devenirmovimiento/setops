@@ -7,6 +7,7 @@
 // La llamada a la estación sale del servidor.
 
 import { revalidatePath } from "next/cache";
+import { exigirSesion } from "@/lib/sesion-servidor";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "@/lib/api-estacion/consignas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
@@ -88,6 +89,7 @@ export async function cambiarConsignas(
   _previo: EstadoAccionConsignas | null,
   datos: FormData,
 ): Promise<EstadoAccionConsignas> {
+  await exigirSesion();
   const id = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
   if (!estacion) return fallo("Esa estación ya no está dada de alta.");
@@ -163,6 +165,7 @@ export async function guardarPerfilPropio(
   _previo: EstadoAccionConsignas | null,
   datos: FormData,
 ): Promise<EstadoAccionConsignas> {
+  await exigirSesion();
   const nombre = String(datos.get("nombre_perfil") ?? "");
   const leido = leerValores(valoresDe(datos), GRUPOS_PERFIL);
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
@@ -183,6 +186,7 @@ export async function guardarPerfilPropio(
 }
 
 export async function borrarPerfilPropio(datos: FormData): Promise<void> {
+  await exigirSesion();
   const id = Number(datos.get("perfil_id"));
   if (Number.isInteger(id)) eliminarPerfil(id);
   revalidarPaneles();
@@ -216,6 +220,7 @@ export async function cambiarAjustes(
   _previo: EstadoAccionAjustes | null,
   datos: FormData,
 ): Promise<EstadoAccionAjustes> {
+  await exigirSesion();
   const id = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
   if (!estacion) return falloAjustes("Esa estación ya no está dada de alta.");
@@ -311,6 +316,7 @@ export async function calibrarCo2(
   _previo: EstadoAccionCalibracion | null,
   datos: FormData,
 ): Promise<EstadoAccionCalibracion> {
+  await exigirSesion();
   const id = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
   if (!estacion) return falloCalibracion("Esa estación ya no está dada de alta.");
@@ -382,6 +388,7 @@ export async function actualizarFirmwareEstacion(
   _previo: EstadoAccionFirmware | null,
   datos: FormData,
 ): Promise<EstadoAccionFirmware> {
+  await exigirSesion();
   const id = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
   if (!estacion) return { ok: false, mensaje: "Esa estación ya no está dada de alta.", marca: Date.now() };
@@ -434,6 +441,7 @@ export async function guardarTokenEstacion(
   _previo: EstadoAccionToken | null,
   datos: FormData,
 ): Promise<EstadoAccionToken> {
+  await exigirSesion();
   const respuesta = (ok: boolean, mensaje: string): EstadoAccionToken => ({ ok, mensaje, marca: Date.now() });
   const id = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
