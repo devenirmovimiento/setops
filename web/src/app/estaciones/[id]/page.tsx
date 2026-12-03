@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { buscarEstacion } from "@/lib/estaciones";
+import { CAPACIDADES } from "@/lib/api-estacion/tipos";
+import { avisoIncompatible, buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
 import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, leerHistorico, type RangoHistorico } from "@/lib/historico";
 import { recolector } from "@/lib/recolector";
@@ -39,6 +40,9 @@ export default async function PanelEstacion({
   const zona = zonaHoraria();
   const comun = { puntos, desde_s, hasta_s, cubo_s, zona };
   const c = vivo.consignas;
+  const incompatible = avisoIncompatible(estacion);
+  // `capacidades` null = aún sin leer (alta anterior): se ofrece como hasta ahora.
+  const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
 
   return (
     <>
@@ -80,7 +84,17 @@ export default async function PanelEstacion({
 
       <section id="consignas">
         <h2>Cambiar consignas</h2>
-        {c ? (
+        {incompatible ? (
+          <p className="vacio">
+            No se pueden cambiar las consignas de esta estación desde la web: {incompatible}. Sigue con las que tiene
+            guardadas.
+          </p>
+        ) : sinConsignas ? (
+          <p className="vacio">
+            El firmware de esta estación no anuncia que admita cambiar las consignas por la API (capacidad{" "}
+            <code>consignas</code>). Actualiza su firmware para cambiarlas desde aquí.
+          </p>
+        ) : c ? (
           <FormularioConsignas estacionId={estacion.id} consignas={c} perfiles={listarPerfiles()} />
         ) : (
           <p className="vacio">

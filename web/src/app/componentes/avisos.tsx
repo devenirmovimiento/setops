@@ -19,13 +19,13 @@ export function EstadoConexion({ conexion }: { conexion: Conexion }) {
   );
 }
 
-/** Avisos de desconexión y de sensores. Nada si todo va bien. */
+/** Avisos de identidad, compatibilidad, desconexión y sensores. Nada si todo va bien. */
 export function Avisos({ avisos }: { avisos: Aviso[] }) {
   if (avisos.length === 0) return null;
   return (
     <ul className="avisos" role="alert">
       {avisos.map((a) => (
-        <li key={a.mensaje} className={a.tipo === "desconectada" ? "grave" : undefined}>
+        <li key={a.mensaje} className={a.grave ? "grave" : undefined}>
           {a.mensaje}
         </li>
       ))}

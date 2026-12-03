@@ -83,6 +83,15 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 4,
+    nombre: "capacidades de las estaciones",
+    sql: `
+      -- capacidades de /api/info como lista JSON (["consignas","ota"]). NULL = aún no
+      -- leídas; el recolector las rellena al primer sondeo (src/lib/recolector.ts).
+      ALTER TABLE estaciones ADD COLUMN capacidades TEXT;
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

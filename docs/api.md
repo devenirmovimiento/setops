@@ -22,7 +22,10 @@ las consignas viven en su NVS. La API solo deja leer y cambiar consignas.
   arranque (`uptime_s`, `desde_s`). La web pone la marca de tiempo al recibir la lectura.
 - **Versión del contrato**: `GET /api/info` devuelve `api` (entero, ahora `1`). Se sube
   solo con cambios incompatibles (quitar o renombrar campos, cambiar unidades). Añadir
-  campos no sube la versión: la web debe ignorar los que no conozca.
+  campos no sube la versión: la web debe ignorar los que no conozca. La web declara el
+  rango que entiende (`API_MINIMA`..`VERSION_API` en `web/src/lib/api-estacion/tipos.ts`):
+  una estación fuera de él se puede dar de alta, pero queda marcada como incompatible y
+  no se le envían escrituras.
 - **Tamaño**: el cuerpo de una petición no pasa de 2 KiB (salvo el firmware de
   `POST /api/ota`).
 - **CORS**: no se envían cabeceras CORS. La web llama a las estaciones desde su servidor
@@ -31,7 +34,8 @@ las consignas viven en su NVS. La API solo deja leer y cambiar consignas.
   más de una vez cada 5 s por estación; lo recomendado es cada 10 s. La web lo hace desde
   un único proceso de su servidor (`web/src/lib/recolector.ts`), cada 10 s, y además lee
   `/api/consignas` una vez por minuto, sin importar cuántos navegadores tengan el panel
-  abierto. Si una estación no responde en 25 s, la web la muestra como desconectada.
+  abierto. `/api/info` lo vuelve a pedir al primer sondeo, cada 10 minutos y cuando
+  `uptime_s` baja, para refrescar nombre, versiones y capacidades. Si una estación no responde en 25 s, la web la muestra como desconectada.
 
 ## Descubrimiento por mDNS
 

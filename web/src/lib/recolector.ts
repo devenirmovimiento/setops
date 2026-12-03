@@ -7,9 +7,9 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
-import type { Consignas, EstadoEstacion } from "./api-estacion/tipos";
+import type { Consignas, EstadoEstacion, InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
-import { listarEstaciones, marcarVista, type Estacion } from "./estaciones";
+import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
 import { guardarLectura, ultimaLecturaGuardada } from "./historico";
 
 /** Cada cuánto se pregunta a cada estación por `/api/estado`. */
@@ -24,6 +24,14 @@ export const PERIODO_CONSIGNAS_MS = 60_000;
  * estación caída aparece como desconectada en menos de 40 s (25 s + sondeo + refresco).
  */
 export const UMBRAL_DESCONEXION_MS = 25_000;
+/**
+ * Cada cuánto se vuelve a pedir `/api/info` para refrescar nombre, versiones y
+ * capacidades. También se pide al primer sondeo y cuando `uptime_s` baja (la estación
+ * se ha reiniciado, quizá con un firmware nuevo).
+ */
+export const PERIODO_INFO_MS = 10 * 60_000;
+/** Si `/api/info` falla, se reintenta al cabo de este tiempo y no en cada sondeo. */
+export const REINTENTO_INFO_MS = 60_000;
 /** Tiempo máximo de cada petición a una estación. */
 export const TIMEOUT_PETICION_MS = 3_000;
 
@@ -39,6 +47,11 @@ export interface EstadoVivo {
   ultimoIntento: number | null;
   /** Error del último sondeo, o `null` si fue bien. */
   error: string | null;
+  /**
+   * Aviso grave del último sondeo que no es una desconexión: en la dirección responde
+   * otra estación, o no se ha podido guardar la lectura. `null` si no hay.
+   */
+  avisoGrave?: Aviso | null;
 }
 
 export type Conexion = "conectada" | "desconectada" | "comprobando";
@@ -50,8 +63,10 @@ export function conexionDe(vivo: EstadoVivo | undefined, ahora = Date.now()): Co
 }
 
 export interface Aviso {
-  tipo: "desconectada" | "fallo_sensor" | "sin_lectura";
+  tipo: "desconectada" | "fallo_sensor" | "sin_lectura" | "otra_estacion" | "incompatible" | "error_guardado";
   mensaje: string;
+  /** Se muestra resaltado: la estación no se está vigilando como debería. */
+  grave?: boolean;
 }
 
 function hace(ms: number): string {
@@ -62,13 +77,32 @@ function hace(ms: number): string {
   return `${Math.floor(s / 86_400)} d`;
 }
 
-/** Avisos visibles de una estación: desconexión y sensores que fallan. */
-export function avisosDe(vivo: EstadoVivo | undefined, ahora = Date.now()): Aviso[] {
-  const conexion = conexionDe(vivo, ahora);
-  if (!vivo || conexion === "comprobando") return [];
+/**
+ * Avisos visibles de una estación: otra estación en su dirección, API incompatible (si
+ * se pasa la fila de la estación), desconexión y sensores que fallan.
+ */
+export function avisosDe(
+  vivo: EstadoVivo | undefined,
+  ahora = Date.now(),
+  estacion?: Pick<Estacion, "version_api">,
+): Aviso[] {
   const avisos: Aviso[] = [];
+  const incompatible = estacion ? avisoIncompatible(estacion) : null;
+  if (incompatible) {
+    avisos.push({
+      tipo: "incompatible",
+      grave: true,
+      mensaje: `Incompatible: ${incompatible}. Mientras tanto no se le cambian las consignas.`,
+    });
+  }
+  // Lo que responde no es esta estación: lo demás (desconexión, sensores) sería de la otra.
+  if (vivo?.avisoGrave?.tipo === "otra_estacion") return [...avisos, vivo.avisoGrave];
+  const conexion = conexionDe(vivo, ahora);
+  if (!vivo || conexion === "comprobando") return avisos;
+  if (vivo.avisoGrave) avisos.push(vivo.avisoGrave);
   if (conexion === "desconectada") {
     avisos.push({
+      grave: true,
       tipo: "desconectada",
       mensaje:
         vivo.ultimaRespuesta === null
@@ -109,6 +143,8 @@ export interface OpcionesRecolector {
 export class Recolector {
   private readonly vivos = new Map<number, EstadoVivo>();
   private readonly ultimaGuardada = new Map<number, number>();
+  /** Cuándo se pidió `/api/info` por última vez a cada estación y si respondió bien. */
+  private readonly infoPedida = new Map<number, { en: number; ok: boolean }>();
   private readonly enCurso = new Map<number, Promise<EstadoVivo>>();
   private temporizador: NodeJS.Timeout | null = null;
   private readonly db: () => DatabaseSync;
@@ -151,7 +187,7 @@ export class Recolector {
   ): Promise<{ vivo: EstadoVivo; conexion: Conexion; avisos: Aviso[]; ahora: number }> {
     const vivo = await this.obtener(estacion);
     const ahora = this.ahora();
-    return { vivo, conexion: conexionDe(vivo, ahora), avisos: avisosDe(vivo, ahora), ahora };
+    return { vivo, conexion: conexionDe(vivo, ahora), avisos: avisosDe(vivo, ahora, estacion), ahora };
   }
 
   /** Sondea una estación (sin solapar dos sondeos de la misma) y guarda la lectura si toca. */
@@ -175,33 +211,94 @@ export class Recolector {
           consignasLeidas: null,
           ultimoIntento: null,
           error: null,
+          avisoGrave: null,
         };
     const cliente = new ClienteEstacion(estacion.direccion, this.opcionesCliente);
     vivo.ultimoIntento = this.ahora();
+
+    let estado: EstadoEstacion;
     try {
-      vivo.estado = await cliente.estado();
-      vivo.ultimaRespuesta = this.ahora();
-      vivo.error = null;
+      estado = await cliente.estado();
     } catch (e) {
       vivo.error = (e as Error).message;
+      this.vivos.set(estacion.id, vivo);
+      return vivo;
     }
 
-    if (vivo.error === null) {
-      if (vivo.consignasLeidas === null || this.ahora() - vivo.consignasLeidas >= PERIODO_CONSIGNAS_MS) {
-        try {
-          vivo.consignas = await cliente.consignas();
-          vivo.consignasLeidas = this.ahora();
-        } catch {
-          // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
-        }
+    // ¿Es la estación que tenemos dada de alta? Con DHCP, su IP puede ser ya de otra.
+    if (estado.mac && estado.mac !== estacion.mac) {
+      return this.otraEstacion(vivo, estacion, estado.nombre, estado.mac);
+    }
+    const reiniciada = anterior?.estado != null && estado.uptime_s < anterior.estado.uptime_s;
+    const info = await this.refrescarInfo(estacion.id, cliente, reiniciada);
+    if (info && info.mac !== estacion.mac) return this.otraEstacion(vivo, estacion, info.nombre, info.mac);
+
+    vivo.estado = estado;
+    vivo.ultimaRespuesta = this.ahora();
+    vivo.error = null;
+    vivo.avisoGrave = null;
+
+    if (vivo.consignasLeidas === null || this.ahora() - vivo.consignasLeidas >= PERIODO_CONSIGNAS_MS) {
+      try {
+        vivo.consignas = await cliente.consignas();
+        vivo.consignasLeidas = this.ahora();
+      } catch {
+        // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
       }
+    }
+    try {
       const db = this.db();
       // La estación puede haberse quitado de la lista mientras se le preguntaba.
       if (db.prepare("SELECT 1 FROM estaciones WHERE id = ?").get(estacion.id)) {
+        if (info) actualizarIdentidad(estacion.id, info, db);
         marcarVista(estacion.id, db);
         this.guardarSiToca(estacion.id, vivo, db);
       }
+    } catch (e) {
+      // Un fallo de la base de datos (disco lleno, bloqueo) no deja la estación en
+      // «comprobando…» ni rompe la página: se muestra como aviso.
+      const mensaje = `No se ha podido guardar la lectura: ${(e as Error).message}`;
+      console.error(`[setops] ${estacion.nombre}: ${mensaje}`);
+      vivo.error = mensaje;
+      vivo.avisoGrave = { tipo: "error_guardado", grave: true, mensaje };
     }
+    this.vivos.set(estacion.id, vivo);
+    return vivo;
+  }
+
+  /** Pide `/api/info` si toca (primer sondeo, cada 10 min o tras un reinicio). */
+  private async refrescarInfo(
+    estacionId: number,
+    cliente: ClienteEstacion,
+    reiniciada: boolean,
+  ): Promise<InfoEstacion | null> {
+    const ahora = this.ahora();
+    const ultima = this.infoPedida.get(estacionId);
+    const toca =
+      reiniciada || ultima === undefined || ahora - ultima.en >= (ultima.ok ? PERIODO_INFO_MS : REINTENTO_INFO_MS);
+    if (!toca) return null;
+    try {
+      const info = await cliente.info();
+      this.infoPedida.set(estacionId, { en: ahora, ok: true });
+      return info;
+    } catch {
+      // Sin info nueva se queda lo que había en la tabla; se reintenta en un minuto.
+      this.infoPedida.set(estacionId, { en: ahora, ok: false });
+      return null;
+    }
+  }
+
+  /** En la dirección de la estación responde otra: no se guarda nada y se avisa. */
+  private otraEstacion(vivo: EstadoVivo, estacion: Estacion, nombre: string, mac: string): EstadoVivo {
+    const mensaje = `En esta dirección responde otra estación (${nombre}, ${mac})`;
+    vivo.error = mensaje;
+    vivo.avisoGrave = {
+      tipo: "otra_estacion",
+      grave: true,
+      mensaje: `${mensaje}, no ${estacion.mac}. No se guardan sus lecturas: comprueba la IP de la estación o dala de alta de nuevo.`,
+    };
+    // Que la próxima respuesta buena vuelva a leer la info de la estación correcta.
+    this.infoPedida.delete(estacion.id);
     this.vivos.set(estacion.id, vivo);
     return vivo;
   }
@@ -230,6 +327,7 @@ export class Recolector {
       if (!ids.has(id)) {
         this.vivos.delete(id);
         this.ultimaGuardada.delete(id);
+        this.infoPedida.delete(id);
       }
     }
     await Promise.all(estaciones.map((e) => this.sondearEstacion(e)));

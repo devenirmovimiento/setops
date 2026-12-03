@@ -63,8 +63,13 @@ function actuador(instalado = true): Actuador {
 }
 
 export class EstacionSimulada {
-  readonly nombre: string;
+  /** Se puede cambiar en marcha, como al renombrar la estación desde su portal. */
+  nombre: string;
   readonly mac: string;
+  /** Versión del firmware que anuncia; se cambia en los tests para simular una actualización. */
+  version = VERSION_FIRMWARE;
+  /** Versión del contrato que anuncia en `/api/info`. */
+  api = 1;
   consignas: Consignas;
   uptime_s = 0;
 
@@ -128,8 +133,8 @@ export class EstacionSimulada {
     return {
       nombre: this.nombre,
       mac: this.mac,
-      version: VERSION_FIRMWARE,
-      api: 1,
+      version: this.version,
+      api: this.api,
       hardware: "simulador",
       auth: "ninguna",
       // El simulador no implementa POST /api/ota, así que no anuncia "ota".
@@ -272,7 +277,7 @@ export class EstacionSimulada {
     return {
       nombre: this.nombre,
       mac: this.mac,
-      version: VERSION_FIRMWARE,
+      version: this.version,
       uptime_s: this.uptime_s,
       wifi_rssi_dbm: Math.round(-60 + this.ruido(4)),
       sensores: {
