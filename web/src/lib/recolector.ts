@@ -10,7 +10,14 @@ import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import type { Consignas, EstadoEstacion, InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
-import { guardarLectura, ultimaLecturaGuardada } from "./historico";
+import {
+  actividadDe,
+  anotarMuestra,
+  guardarLectura,
+  muestrasVacias,
+  ultimaLecturaGuardada,
+  type MuestrasActividad,
+} from "./historico";
 
 /** Cada cuánto se pregunta a cada estación por `/api/estado`. */
 export const PERIODO_SONDEO_MS = 10_000;
@@ -143,6 +150,11 @@ export interface OpcionesRecolector {
 export class Recolector {
   private readonly vivos = new Map<number, EstadoVivo>();
   private readonly ultimaGuardada = new Map<number, number>();
+  /**
+   * Estado de los actuadores en cada sondeo bueno desde la última lectura guardada: al
+   * guardar se escribe qué fracción de esos sondeos estaba encendido cada uno.
+   */
+  private readonly muestras = new Map<number, MuestrasActividad>();
   /** Cuándo se pidió `/api/info` por última vez a cada estación y si respondió bien. */
   private readonly infoPedida = new Map<number, { en: number; ok: boolean }>();
   private readonly enCurso = new Map<number, Promise<EstadoVivo>>();
@@ -305,6 +317,12 @@ export class Recolector {
 
   private guardarSiToca(estacionId: number, vivo: EstadoVivo, db: DatabaseSync): void {
     if (!vivo.estado) return;
+    let muestras = this.muestras.get(estacionId);
+    if (!muestras) {
+      muestras = muestrasVacias();
+      this.muestras.set(estacionId, muestras);
+    }
+    anotarMuestra(muestras, vivo.estado);
     const ahora_s = Math.floor(this.ahora() / 1000);
     if (!this.ultimaGuardada.has(estacionId)) {
       // Tras reiniciar la web no se repite el minuto que ya estaba guardado.
@@ -315,8 +333,9 @@ export class Recolector {
     if (ultima !== undefined && Math.floor(ahora_s / PERIODO_GUARDADO_S) <= Math.floor(ultima / PERIODO_GUARDADO_S)) {
       return;
     }
-    guardarLectura(estacionId, vivo.estado, vivo.consignas, ahora_s, db);
+    guardarLectura(estacionId, vivo.estado, vivo.consignas, ahora_s, actividadDe(muestras), db);
     this.ultimaGuardada.set(estacionId, ahora_s);
+    this.muestras.delete(estacionId);
   }
 
   /** Una vuelta: sondea todas las estaciones dadas de alta. */
@@ -327,6 +346,7 @@ export class Recolector {
       if (!ids.has(id)) {
         this.vivos.delete(id);
         this.ultimaGuardada.delete(id);
+        this.muestras.delete(id);
         this.infoPedida.delete(id);
       }
     }
