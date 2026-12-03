@@ -93,6 +93,81 @@ describe("comprobar-version", () => {
   });
 });
 
+describe("comprobar-version --base", () => {
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", copia, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], {
+      stdio: "pipe",
+    });
+  const guardar = () => {
+    git("add", "-A");
+    git("commit", "-q", "-m", "cambio");
+  };
+  const ponerVersion = (v: string) => {
+    cambiar("firmware/include/config.h", /SETOPS_VERSION "[^"]+"/, `SETOPS_VERSION "${v}"`);
+    cambiar("firmware/lib/setops_core/library.json", /"version": "[^"]+"/, `"version": "${v}"`);
+  };
+  const tocar = (archivo: string) => {
+    mkdirSync(path.dirname(path.join(copia, archivo)), { recursive: true });
+    writeFileSync(path.join(copia, archivo), "// cambio\n", { flag: "a" });
+  };
+
+  beforeEach(() => {
+    ponerVersion("1.2.3");
+    git("init", "-q");
+    guardar();
+    git("branch", "base");
+  });
+
+  it.each(["firmware/src/main.cpp", "firmware/lib/setops_core/src/control.cpp", "firmware/include/config.h"])(
+    "falla si cambia %s sin subir la versión",
+    (archivo) => {
+      tocar(archivo);
+      guardar();
+      const r = ejecutar("--raiz", copia, "--base", "base");
+      expect(r.codigo).toBe(1);
+      expect(r.salida).toContain("la versión 1.2.3 no es mayor");
+      expect(r.salida).toContain(archivo);
+    },
+  );
+
+  it("pasa si el cambio sube la versión y falla si la baja", () => {
+    tocar("firmware/src/main.cpp");
+    ponerVersion("1.2.10");
+    guardar();
+    expect(ejecutar("--raiz", copia, "--base", "base").codigo).toBe(0);
+    ponerVersion("1.2.2");
+    guardar();
+    expect(ejecutar("--raiz", copia, "--base", "base").codigo).toBe(1);
+  });
+
+  it("no pide subirla si el firmware no cambia", () => {
+    tocar("firmware/README.md");
+    guardar();
+    const r = ejecutar("--raiz", copia, "--base", "base");
+    expect(r.salida).toContain("firmware sin cambios desde base");
+    expect(r.codigo).toBe(0);
+  });
+
+  it("falla si la base ya ha subido a esa misma versión", () => {
+    git("checkout", "-q", "-b", "rama");
+    tocar("firmware/src/a.cpp");
+    ponerVersion("1.2.4");
+    guardar();
+    git("checkout", "-q", "base");
+    tocar("firmware/src/b.cpp");
+    ponerVersion("1.2.4");
+    guardar();
+    git("checkout", "-q", "rama");
+    expect(ejecutar("--raiz", copia, "--base", "base").codigo).toBe(1);
+  });
+
+  it("falla con una referencia que no existe", () => {
+    const r = ejecutar("--raiz", copia, "--base", "no-existe");
+    expect(r.codigo).toBe(1);
+    expect(r.salida).toContain("no se puede comparar");
+  });
+});
+
 describe("versión del simulador", () => {
   it("sale de firmware/include/config.h", () => {
     expect(versionFirmwareSimulada()).toBe(`${versionDelFirmware()}-sim`);

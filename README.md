@@ -51,12 +51,17 @@ sesión iniciada. Cada versión vive en varios archivos, que tienen que coincidi
 El simulador de la web anuncia la versión del firmware que lee de `config.h`, con el
 sufijo `-sim`. `node scripts/comprobar-version.mjs` (o `npm run comprobar-version` en
 `web/`) falla si alguna no coincide, y también si HEAD tiene una etiqueta
-`firmware-v*` o `web-v*` que no es la versión de los archivos.
+`firmware-v*` o `web-v*` que no es la versión de los archivos. Con `--base <ref>` (p. ej.
+`--base origin/main`) falla además si `firmware/src`, `firmware/lib` o `firmware/include`
+han cambiado respecto a esa referencia y la versión del firmware no es mayor que la suya.
+
+La versión del firmware sube en cada PR que toca su código, no al publicar: así dos
+placas con firmwares distintos no dicen la misma.
 
 Pasos, p. ej. para el firmware 0.4.0:
 
-1. En un PR: sube la versión en sus archivos (en la web, `npm version 0.4.0
-   --no-git-tag-version` dentro de `web/` cambia los dos) y pasa lo de «Sin publicar»
+1. En un PR: sube la versión en sus archivos si no lo está ya (en la web, `npm version
+   X.Y.Z --no-git-tag-version` dentro de `web/` cambia los dos) y pasa lo de «Sin publicar»
    de [CHANGELOG.md](CHANGELOG.md) a una sección `## Firmware 0.4.0 — <fecha>`, que
    serán las notas de la release. Fusiónalo.
 2. Etiqueta `main` y sube la etiqueta:
@@ -78,8 +83,8 @@ Instalar desde lo publicado: el firmware, en «Desde una versión publicada» de
 
 ## Estado y hoja de ruta
 
-El firmware y la web tienen tests, y la web se prueba con un simulador de estación. El firmware se ha flasheado en
-una placa real, todavía sin sensores ni actuadores cableados: el control no está probado
+El firmware (0.4.0, pendiente de publicar) y la web tienen tests, y la web se prueba con
+un simulador de estación. El firmware se ha flasheado en una placa real, todavía sin sensores ni actuadores cableados: el control no está probado
 con hardware. Lo que falta y lo que se ha descartado está en
 [docs/roadmap.md](docs/roadmap.md).
 

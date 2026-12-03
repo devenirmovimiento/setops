@@ -4,6 +4,7 @@
 //
 //   node scripts/comprobar-version.mjs                       # versiones y etiquetas de HEAD
 //   node scripts/comprobar-version.mjs --etiqueta firmware-v0.3.0
+//   node scripts/comprobar-version.mjs --base origin/main    # el firmware cambiado sube versión
 //   node scripts/comprobar-version.mjs --raiz <carpeta>      # otra copia del repo (tests)
 //
 // Firmware: SETOPS_VERSION en firmware/include/config.h y "version" en
@@ -12,6 +13,9 @@
 // Etiqueta web-vX.Y.Z.
 // Sin --etiqueta mira las etiquetas que apuntan a HEAD (si hay git); las que no
 // empiezan por firmware-v ni web-v se ignoran.
+// Con --base <ref>: si los commits desde el ancestro común con <ref> tocan firmware/src,
+// firmware/lib o firmware/include, la versión del firmware tiene que ser mayor que la
+// que hay en <ref>. Si no se puede comparar (sin git, referencia desconocida), falla.
 //
 // Sale con 0 si todo coincide y con 1 si algo no, diciendo qué archivo y qué valor.
 
@@ -25,18 +29,19 @@ const PREFIJOS = { "firmware-v": "firmware", "web-v": "web" };
 
 function uso(mensaje) {
   if (mensaje) console.error(mensaje);
-  console.error("Uso: node scripts/comprobar-version.mjs [--etiqueta firmware-vX.Y.Z|web-vX.Y.Z] [--raiz <carpeta>]");
+  console.error("Uso: node scripts/comprobar-version.mjs [--etiqueta firmware-vX.Y.Z|web-vX.Y.Z] [--base <ref>] [--raiz <carpeta>]");
   process.exit(2);
 }
 
 function argumentos(argv) {
-  const opciones = { etiquetas: [], raiz: null };
+  const opciones = { etiquetas: [], base: null, raiz: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--etiqueta" || a === "--raiz") {
+    if (a === "--etiqueta" || a === "--base" || a === "--raiz") {
       const valor = argv[++i];
       if (!valor) uso(`Falta el valor de ${a}`);
       if (a === "--etiqueta") opciones.etiquetas.push(valor);
+      else if (a === "--base") opciones.base = valor;
       else opciones.raiz = valor;
     } else if (a === "--ayuda" || a === "-h" || a === "--help") {
       uso();
@@ -105,7 +110,50 @@ function etiquetasDeHead(raiz) {
   }
 }
 
-export function comprobar({ raiz, etiquetas, explicitas }) {
+const CODIGO_FIRMWARE = ["firmware/src", "firmware/lib", "firmware/include"];
+
+/** Compara dos versiones X.Y.Z[-pre]: positivo si `a` es posterior a `b`. */
+function compararVersiones(a, b) {
+  const partes = (v) => v.split("-")[0].split(".").map(Number);
+  const [x, y] = [partes(a), partes(b)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  const [preA, preB] = [a.slice(a.split("-")[0].length), b.slice(b.split("-")[0].length)];
+  if (preA === preB) return 0;
+  if (!preA || !preB) return preA ? -1 : 1; // la definitiva va después de sus previas
+  return preA.localeCompare(preB, "en", { numeric: true });
+}
+
+/** Falla si el código del firmware cambió desde `base` sin que subiera su versión. */
+function comprobarSubida(raiz, base, version, errores, lineas) {
+  const git = (...args) =>
+    execFileSync("git", ["-C", raiz, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  let cambiados, anterior;
+  try {
+    // Los cambios, desde el ancestro común; la versión, la de la punta de `base`: así dos
+    // ramas que suben al mismo número no pasan las dos.
+    cambiados = git("diff", "--name-only", `${base}...HEAD`, "--", ...CODIGO_FIRMWARE).split("\n").filter(Boolean);
+    if (cambiados.length === 0) {
+      lineas.push(`firmware sin cambios desde ${base}`);
+      return;
+    }
+    anterior = git("show", `${base}:firmware/include/config.h`).match(/^\s*#define\s+SETOPS_VERSION\s+"([^"]*)"/m)?.[1];
+  } catch (e) {
+    errores.push(`--base ${base}: no se puede comparar con git (${String(e.stderr || e.message).trim().split("\n")[0]})`);
+    return;
+  }
+  if (!anterior || !SEMVER.test(anterior)) {
+    errores.push(`--base ${base}: no tiene un SETOPS_VERSION válido`);
+  } else if (compararVersiones(version, anterior) <= 0) {
+    errores.push(
+      `firmware: cambia respecto a ${base} (${cambiados.join(", ")}) y la versión ${version} no es mayor ` +
+        `que la de ${base} (${anterior}): súbela y apunta el cambio en CHANGELOG.md`,
+    );
+  } else {
+    lineas.push(`firmware cambiado desde ${base}: la versión sube de ${anterior} a ${version}`);
+  }
+}
+
+export function comprobar({ raiz, etiquetas, explicitas, base = null }) {
   const errores = [];
   const lineas = [];
   const fuentes = fuentesDeVersion(raiz, errores);
@@ -126,6 +174,9 @@ export function comprobar({ raiz, etiquetas, explicitas }) {
       lineas.push(`${pieza}: ${distintas[0]} (${lista.map(([a]) => a).join(", ")})`);
     }
   }
+
+  // Sin una versión de firmware coherente ya hay un error arriba.
+  if (base && SEMVER.test(versiones.firmware ?? "")) comprobarSubida(raiz, base, versiones.firmware, errores, lineas);
 
   for (const etiqueta of etiquetas) {
     const prefijo = Object.keys(PREFIJOS).find((p) => etiqueta.startsWith(p));
@@ -152,11 +203,11 @@ if (esPrincipal) {
   const raiz = path.resolve(opciones.raiz ?? path.join(path.dirname(fileURLToPath(import.meta.url)), ".."));
   const explicitas = opciones.etiquetas.length > 0;
   const etiquetas = explicitas ? opciones.etiquetas : etiquetasDeHead(raiz);
-  const { errores, lineas } = comprobar({ raiz, etiquetas, explicitas });
+  const { errores, lineas } = comprobar({ raiz, etiquetas, explicitas, base: opciones.base });
   for (const l of lineas) console.log(l);
   if (errores.length > 0) {
     for (const e of errores) console.error(`ERROR ${e}`);
-    console.error("Versiones desalineadas: cámbialas a la vez (ver «Publicar una versión» en README.md).");
+    console.error("Revisa las versiones: se cambian a la vez (ver «Publicar una versión» en README.md).");
     process.exit(1);
   }
   console.log("Versiones alineadas.");
