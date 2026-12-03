@@ -278,6 +278,14 @@ export class MotorAlertas {
     }
   }
 
+  /**
+   * Olvida desde cuándo se cumple cada condición aún sin alerta. Lo llama el recolector al
+   * tomar el relevo de otro proceso: lo que recordaba de antes puede estar viejo.
+   */
+  olvidarPendientes(): void {
+    this.pendientes.clear();
+  }
+
   /** Espera de cada regla en ms; `null` si está apagada. */
   private espera(regla: ReglaAlerta): number | null {
     const c = this.config;

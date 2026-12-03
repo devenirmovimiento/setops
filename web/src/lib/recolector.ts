@@ -5,6 +5,7 @@
 // Las páginas leen de aquí, no de las estaciones: da igual cuántos navegadores tengan
 // el panel abierto, cada estación recibe la misma carga.
 
+import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { motorAlertas, type MotorAlertas } from "./alertas";
@@ -12,6 +13,7 @@ import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, nombreOrigenFallo, type Consignas,
 import { db as dbCompartida } from "./db";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
 import { anotarEvento, type NuevoEvento } from "./eventos";
+import { liderActual, soltarLiderazgo, tomarLiderazgo } from "./lider";
 import {
   actividadDe,
   agregarHoras,
@@ -177,7 +179,18 @@ export interface OpcionesRecolector {
   cliente?: OpcionesCliente;
   /** Motor de alertas al que se pasa el estado en cada vuelta. Sin él no hay alertas. */
   alertas?: MotorAlertas;
+  /**
+   * Repartir el trabajo con otros procesos sobre la misma base (src/lib/lider.ts): solo
+   * el que tiene el cerrojo sondea en cada vuelta, guarda lecturas, anota eventos y evalúa
+   * alertas. Lo usa el recolector del proceso; los tests lo activan cuando lo prueban.
+   */
+  liderazgo?: boolean;
+  /** Identificador de este proceso en el cerrojo. Por defecto, uno aleatorio. */
+  instancia?: string;
 }
+
+/** Nombre del recurso del recolector en la tabla `lider`. */
+export const RECURSO_RECOLECTOR = "recolector";
 
 export class Recolector {
   private readonly vivos = new Map<number, EstadoVivo>();
@@ -198,12 +211,77 @@ export class Recolector {
   private readonly ahora: () => number;
   private readonly opcionesCliente: OpcionesCliente;
   private readonly alertas: MotorAlertas | null;
+  private readonly liderazgo: boolean;
+  readonly instancia: string;
+  /** Si en la última vuelta este proceso tenía el cerrojo. */
+  private lider = false;
 
   constructor(opciones: OpcionesRecolector = {}) {
     this.db = opciones.db ? () => opciones.db! : dbCompartida;
     this.ahora = opciones.ahora ?? Date.now;
     this.opcionesCliente = { timeoutMs: TIMEOUT_PETICION_MS, ...opciones.cliente };
     this.alertas = opciones.alertas ?? null;
+    this.liderazgo = opciones.liderazgo ?? false;
+    this.instancia = opciones.instancia ?? randomUUID();
+  }
+
+  /** Si este proceso es el que sondea (siempre, sin `liderazgo`). */
+  esLider(): boolean {
+    return !this.liderazgo || this.lider;
+  }
+
+  /**
+   * Si un sondeo puede escribir en la base (lecturas y eventos). Un proceso que no tiene
+   * el cerrojo aún sondea a demanda para enseñar sus páginas, pero no escribe mientras
+   * otro lo tenga vigente: lo haría dos veces. Sin nadie con el cerrojo (por ejemplo, con
+   * SETOPS_RECOLECTOR=no en todos) escribe como siempre.
+   */
+  private escribe(): boolean {
+    if (this.esLider()) return true;
+    try {
+      const otro = liderActual(this.db(), RECURSO_RECOLECTOR, this.ahora());
+      return otro === null || otro.instancia === this.instancia;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Toma o renueva el cerrojo. Al ganarlo olvida lo que recordaba de cada estación:
+   * mientras no lo tenía, el otro proceso ha guardado lecturas y anotado eventos, así que
+   * el primer sondeo vuelve a fijar la referencia como tras reiniciar la web.
+   */
+  private renovarLiderazgo(): boolean {
+    if (!this.liderazgo) return true;
+    let ahora: boolean;
+    try {
+      ahora = tomarLiderazgo(this.db(), RECURSO_RECOLECTOR, this.instancia, this.ahora());
+    } catch (e) {
+      console.warn(`[setops] No se ha podido renovar el cerrojo del recolector: ${(e as Error).message}`);
+      ahora = false;
+    }
+    if (ahora && !this.lider) {
+      this.ultimaGuardada.clear();
+      this.muestras.clear();
+      this.seguimientos.clear();
+      this.alertas?.olvidarPendientes();
+      console.info(`[setops] Este proceso (${this.instancia}) pasa a sondear las estaciones.`);
+    } else if (!ahora && this.lider) {
+      console.info(`[setops] Otro proceso sondea las estaciones; este deja de hacerlo.`);
+    }
+    this.lider = ahora;
+    return ahora;
+  }
+
+  /** Suelta el cerrojo (al parar el proceso) para que otro lo tome sin esperar a que caduque. */
+  soltarLiderazgo(): void {
+    if (!this.liderazgo || !this.lider) return;
+    this.lider = false;
+    try {
+      soltarLiderazgo(this.db(), RECURSO_RECOLECTOR, this.instancia);
+    } catch {
+      // Si no se puede, caduca solo.
+    }
   }
 
   vivo(estacionId: number): EstadoVivo | undefined {
@@ -334,7 +412,7 @@ export class Recolector {
       if (db.prepare("SELECT 1 FROM estaciones WHERE id = ?").get(estacion.id)) {
         if (info) actualizarIdentidad(estacion.id, info, db);
         marcarVista(estacion.id, db);
-        this.guardarSiToca(estacion.id, vivo, db);
+        if (this.escribe()) this.guardarSiToca(estacion.id, vivo, db);
       }
     } catch (e) {
       // Un fallo de la base de datos (disco lleno, bloqueo) no deja la estación en
@@ -381,6 +459,7 @@ export class Recolector {
 
   /** Apunta un evento sin dejar que un fallo de la base de datos rompa el sondeo. */
   private anotar(estacionId: number, evento: NuevoEvento): void {
+    if (!this.escribe()) return;
     try {
       anotarEvento(estacionId, evento, Math.floor(this.ahora() / 1000), this.db());
     } catch (e) {
@@ -560,8 +639,12 @@ export class Recolector {
     this.muestras.delete(estacionId);
   }
 
-  /** Una vuelta: sondea todas las estaciones dadas de alta. */
+  /**
+   * Una vuelta: sondea todas las estaciones dadas de alta y evalúa las alertas. Con
+   * `liderazgo`, solo si este proceso tiene el cerrojo (o lo toma ahora).
+   */
   async vuelta(): Promise<void> {
+    if (!this.renovarLiderazgo()) return;
     const estaciones = listarEstaciones(this.db());
     const ids = new Set(estaciones.map((e) => e.id));
     for (const id of this.vivos.keys()) {
@@ -606,6 +689,7 @@ export class Recolector {
   parar(): void {
     if (this.temporizador) clearInterval(this.temporizador);
     this.temporizador = null;
+    this.soltarLiderazgo();
   }
 }
 
@@ -613,12 +697,16 @@ const global_ = globalThis as unknown as { __setopsRecolector?: Recolector };
 
 /** Recolector compartido del proceso (sobrevive a la recarga en caliente de `next dev`). */
 export function recolector(): Recolector {
-  global_.__setopsRecolector ??= new Recolector({ alertas: motorAlertas() });
+  global_.__setopsRecolector ??= new Recolector({ alertas: motorAlertas(), liderazgo: true });
   return global_.__setopsRecolector;
 }
 
 /** Arranca el sondeo periódico. Se desactiva con SETOPS_RECOLECTOR=no. */
 export function iniciarRecolector(): void {
   if (process.env.SETOPS_RECOLECTOR === "no") return;
-  recolector().iniciar();
+  const r = recolector();
+  r.iniciar();
+  // Al salir (parada del contenedor), suelta el cerrojo para que el otro proceso de un
+  // despliegue rodante tome el relevo en su siguiente vuelta y no al cabo de 30 s.
+  process.once("exit", () => r.soltarLiderazgo());
 }
