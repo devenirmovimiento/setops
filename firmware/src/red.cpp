@@ -59,7 +59,7 @@ void conectar(uint32_t ahora_ms) {
   }
 }
 
-void anunciar_mdns(const std::string& mac) {
+void anunciar_mdns(const std::string& mac, const std::string& auth) {
   std::string host = "setops-" + nombre_estacion;
   if (!MDNS.begin(host.c_str())) {
     Serial.println("[red] No se pudo arrancar mDNS");
@@ -72,7 +72,7 @@ void anunciar_mdns(const std::string& mac) {
   MDNS.addServiceTxt("_setops", "_tcp", "version", SETOPS_VERSION);
   MDNS.addServiceTxt("_setops", "_tcp", "api", String(setops::VERSION_API).c_str());
   MDNS.addServiceTxt("_setops", "_tcp", "ruta", "/api");
-  MDNS.addServiceTxt("_setops", "_tcp", "auth", "ninguna");
+  MDNS.addServiceTxt("_setops", "_tcp", "auth", auth.c_str());
   MDNS.addServiceTxt("_setops", "_tcp", "capacidades", setops::capacidades_txt().c_str());
   mdns_listo = true;
 }
@@ -90,7 +90,7 @@ void cerrar_portal() {
 
 }  // namespace
 
-void iniciar(const std::string& nombre, const std::string& mac) {
+void iniciar(const std::string& nombre, const std::string& mac, const std::string& auth) {
   nombre_estacion = nombre;
   cargar_credenciales();
 
@@ -99,7 +99,7 @@ void iniciar(const std::string& nombre, const std::string& mac) {
   WiFi.setHostname(("setops-" + nombre_estacion).c_str());
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
-  anunciar_mdns(mac);
+  anunciar_mdns(mac, auth);
 
   sin_red_desde_ms = millis();
   if (hay_credenciales) {

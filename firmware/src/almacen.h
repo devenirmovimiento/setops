@@ -1,6 +1,6 @@
 // Lo que la estación guarda en NVS: consignas, ajustes de la instalación (si lleva
-// calentador, altitud, autocalibración del CO2), nombre, WiFi y la contraseña de
-// actualización.
+// calentador, altitud, autocalibración del CO2), nombre, WiFi, la contraseña de
+// actualización y si esa contraseña protege también las escrituras de la API.
 #pragma once
 
 #include <Arduino.h>
@@ -43,5 +43,10 @@ bool guardar_calentador(bool instalado);
 std::string leer_clave_ota();
 bool guardar_clave_ota(const std::string& clave);
 bool borrar_clave_ota();
+
+// Si la contraseña de actualización protege también las escrituras de la API (el token
+// de docs/api.md). Apagado de fábrica; sin contraseña no tiene efecto.
+bool leer_api_protegida();
+bool guardar_api_protegida(bool protegida);
 
 }  // namespace almacen

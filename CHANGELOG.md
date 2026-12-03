@@ -10,6 +10,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Token opcional de las escrituras: si la estación anuncia `auth: "token"`, el panel pide
+  su token (la contraseña de actualización), lo comprueba, lo guarda y lo manda en cada
+  cambio de consignas, de ajustes y en la calibración del CO₂; sin él, esos cambios
+  fallan con un mensaje que dice qué hacer. Simulador con `--token`.
 - Sección «Ajustes de la instalación» en el panel de cada estación: si lleva calentador,
   altitud y autocalibración del CO₂ (`PUT /api/ajustes`), y «Calibrar el sensor de CO₂»
   (`POST /api/calibracion/co2`) con confirmación y los errores de la estación
@@ -21,6 +25,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versión
 (0.4.0) antes de publicarlo.
 
+- Token opcional de las escrituras, apagado de fábrica: una casilla del portal hace que
+  `PUT /api/consignas`, `PUT /api/ajustes` y `POST /api/calibracion/co2` pidan la
+  contraseña de actualización como `Authorization: Bearer` (`401` sin ella). Los `GET`
+  siguen abiertos y `/api/info` y mDNS anuncian `auth: "token"`.
 - Salvaguarda de actuador sin efecto: si los atomizadores (o el calentador) agotan su
   tiempo máximo 3 veces seguidas sin subir la humedad 2 puntos (o la temperatura
   0,5 °C), quedan bloqueados 30 minutos con el motivo nuevo `sin_efecto` y la estación lo

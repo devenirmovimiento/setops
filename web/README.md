@@ -247,6 +247,19 @@ haya varios navegadores con el panel abierto.
   valores de fábrica—, shiitake y melena de león) y puedes guardar los tuyos con
   «Guardar perfil» (tabla `perfiles` del SQLite; un nombre repetido sustituye al
   anterior). Los perfiles no tocan los tiempos máximos: son salvaguardas de cada caja.
+- **Token de la estación**: si la estación anuncia `auth: "token"` (la casilla «Pedir
+  esta contraseña también para cambiar consignas…» de su portal, ver
+  `firmware/README.md`), el panel muestra la sección «Token de la estación» y, hasta que
+  lo escribes, cambiar consignas o ajustes y calibrar el CO₂ fallan diciendo que la
+  estación pide un token. El token es la contraseña de actualización de la caja. Al
+  guardarlo la web lo comprueba contra la estación con un cambio vacío (si no lo acepta,
+  no lo guarda) y desde entonces lo manda en cada escritura como
+  `Authorization: Bearer`; las lecturas no lo llevan. Si la contraseña cambia en la
+  estación, el siguiente cambio dice que el token guardado ya no vale. **Se guarda en
+  claro en la base de datos** (columna `token` de `estaciones`), porque la web tiene que
+  poder enviarlo, y viaja sin cifrar por la red local: quien pueda leer `setops.db`
+  tiene la contraseña de actualización de esa caja. No llega al navegador, ni a los
+  eventos, ni al registro del servidor, y «Quitar el token guardado» lo borra.
 - **Actualizar el firmware** (sección «Firmware» del panel): muestra la versión instalada
   y permite subir un `.bin` (`setops-firmware-X.Y.Z.bin` o `.pio/build/esp32dev/firmware.bin`,
   no el `firmware-completo.bin`) con la contraseña de actualización de la caja. El
@@ -400,6 +413,7 @@ npm run simulador -- --sin-agua            # depósito vacío: a los ~16 min, at
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)
+npm run simulador -- --token               # las escrituras piden esa contraseña como token
 npm run simulador -- --ayuda
 ```
 
@@ -412,6 +426,10 @@ También atiende `POST /api/calibracion/co2` con las reglas del firmware: respon
 `409 no_preparado` hasta que el SCD40 simulado lleva 3 minutos midiendo sin fallos (el
 primer minuto tras arrancar, porque empieza con dos de historia) y, tras calibrar, deja
 el CO₂ sin lectura hasta la siguiente medida.
+Con `--token` anuncia `auth: "token"` y `PUT /api/consignas`, `PUT /api/ajustes` y
+`POST /api/calibracion/co2` responden `401` sin `Authorization: Bearer` con la contraseña
+de `--clave-ota` (por defecto `simulador`), como una placa con esa casilla marcada: en el
+panel aparece «Token de la estación» y ahí se escribe.
 Y `POST /api/ota`, con la contraseña `simulador` (otra con `--clave-ota CLAVE`, o
 desactivada con `--clave-ota ""`): comprueba las cabeceras antes de leer el cuerpo como
 el firmware, luego el MD5 y el byte `0xE9`, responde `200`, deja de responder unos

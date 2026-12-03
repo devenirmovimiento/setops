@@ -1,6 +1,7 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--sin-agua] [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
+//                      [--token]
 //
 // Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
 // por mDNS (`_setops._tcp`) para que la web las descubra sola.
@@ -35,6 +36,10 @@ Uso: npm run simulador -- [opciones]
                       actualización queda desactivada, como en una placa sin contraseña.
                       Al aceptar un firmware la estación deja de responder unos segundos
                       y vuelve con la versión de la imagen (o la siguiente de parche).
+  --token             Las escrituras (PUT /api/consignas, PUT /api/ajustes y POST
+                      /api/calibracion/co2) piden como token la contraseña de --clave-ota,
+                      igual que una placa con esa casilla marcada en su portal. Las
+                      estaciones anuncian auth "token" y la web pide el token en su panel.
   -h, --ayuda         Esta ayuda.
 
 Mientras corre, escribe en la terminal:
@@ -56,6 +61,7 @@ const { values } = parseArgs({
     fabrica: { type: "boolean", default: false },
     "sin-persistencia": { type: "boolean", default: false },
     "clave-ota": { type: "string", default: "simulador" },
+    token: { type: "boolean", default: false },
     ayuda: { type: "boolean", short: "h", default: false },
   },
 });
@@ -73,6 +79,9 @@ if (!Number.isInteger(puertoBase) || puertoBase < 1 || puertoBase > 65535) throw
 const claveOta = values["clave-ota"] === "" ? null : values["clave-ota"];
 if (claveOta !== null && !/^[\x21-\x7e]{8,64}$/.test(claveOta)) {
   throw new Error("--clave-ota: de 8 a 64 caracteres ASCII sin espacios");
+}
+if (values.token && claveOta === null) {
+  throw new Error("--token necesita una contraseña: el token es la de --clave-ota");
 }
 for (const f of fallos) if (f !== "sht45" && f !== "scd40") throw new Error(`--fallo: sensor desconocido ${f}`);
 
@@ -99,11 +108,13 @@ for (const [i, nombre] of nombres.entries()) {
     fallos: fallos as SensorId[],
     sinAgua: values["sin-agua"],
     claveOta,
+    tokenEnEscrituras: values.token,
   });
   enMarcha.push(sim);
   console.log(
     `Estación «${nombre}» (${sim.estacion.mac}) en http://127.0.0.1:${sim.puerto}/api/estado` +
       (sim.estacion.actuadores.calentador.instalado ? "" : " · sin calentador") +
+      (sim.estacion.token() !== null ? " · las escrituras piden token" : "") +
       (archivoConsignas ? ` · consignas en ${path.relative(process.cwd(), archivoConsignas)}` : ""),
   );
 }
@@ -122,7 +133,7 @@ if (!values["sin-mdns"]) {
       protocol: "tcp",
       port: sim.puerto,
       host: `setops-${info.nombre}.local`,
-      txt: { nombre: info.nombre, mac: info.mac, version: info.version, api: String(info.api), ruta: "/api", auth: "ninguna" },
+      txt: { nombre: info.nombre, mac: info.mac, version: info.version, api: String(info.api), ruta: "/api", auth: info.auth },
     });
   }
   console.log("Anunciadas por mDNS como _setops._tcp. Para no anunciarlas: --sin-mdns.");

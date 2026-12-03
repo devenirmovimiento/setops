@@ -24,7 +24,8 @@ import {
 /**
  * Error al hablar con una estación. `codigo` es el de la API (`consigna_invalida`,
  * `ajuste_invalido`, `no_preparado`, `ocupado`…) o uno de la web: `sin_conexion`, `tiempo_agotado`,
- * `respuesta_invalida`, `api_incompatible`.
+ * `respuesta_invalida`, `api_incompatible`. `no_autorizado` (401) lleva un mensaje de la web
+ * que dice si falta el token de la estación o si el guardado ya no vale.
  */
 export class ErrorEstacion extends Error {
   constructor(
@@ -49,6 +50,11 @@ export interface OpcionesCliente {
    * sin llegar a enviarse.
    */
   versionApi?: number | null;
+  /**
+   * Token de la estación (`estaciones.token`). Solo viaja en las escrituras, como
+   * `Authorization: Bearer`; las lecturas no lo llevan. No aparece en ningún error.
+   */
+  token?: string | null;
 }
 
 function esObjeto(v: unknown): v is Record<string, unknown> {
@@ -314,6 +320,7 @@ export class ClienteEstacion {
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
   private readonly versionApi: number | null;
+  private readonly token: string | null;
 
   constructor(
     public readonly direccion: string,
@@ -323,17 +330,19 @@ export class ClienteEstacion {
     this.timeoutMs = opciones.timeoutMs ?? 4000;
     this.fetchImpl = opciones.fetch ?? fetch;
     this.versionApi = opciones.versionApi ?? null;
+    this.token = opciones.token || null;
   }
 
   private async peticion(metodo: "GET" | "PUT" | "POST", ruta: string, cuerpo?: unknown): Promise<unknown> {
     let respuesta: Response;
+    const cabeceras: Record<string, string> = { Accept: "application/json" };
+    if (cuerpo !== undefined) cabeceras["Content-Type"] = "application/json";
+    // Los GET están abiertos: el token no viaja si no hace falta.
+    if (metodo !== "GET" && this.token) cabeceras.Authorization = `Bearer ${this.token}`;
     try {
       respuesta = await this.fetchImpl(`${this.base}${ruta}`, {
         method: metodo,
-        headers:
-          cuerpo === undefined
-            ? { Accept: "application/json" }
-            : { Accept: "application/json", "Content-Type": "application/json" },
+        headers: cabeceras,
         body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
         signal: AbortSignal.timeout(this.timeoutMs),
         cache: "no-store",
@@ -361,6 +370,15 @@ export class ClienteEstacion {
     }
 
     if (!respuesta.ok) {
+      if (respuesta.status === 401) {
+        throw new ErrorEstacion(
+          "no_autorizado",
+          this.token
+            ? "la estación ha rechazado el token guardado en la web (¿ha cambiado su contraseña?); escribe el actual en «Token de la estación»"
+            : "la estación pide un token para aceptar cambios y la web no tiene ninguno guardado; escríbelo en «Token de la estación»",
+          401,
+        );
+      }
       if (esCuerpoError(datos)) {
         throw new ErrorEstacion(
           datos.error.codigo,

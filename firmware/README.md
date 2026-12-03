@@ -135,8 +135,9 @@ Hay dos formas. Lo que se guarda en el portal tiene prioridad sobre `secrets.h`.
    caracteres `a-z`, `0-9` o guion; p. ej. `caja1`) y marca si esa caja lleva el
    calentador (también se cambia sin reiniciar con `PUT /api/ajustes`, ver
    [docs/api.md](../docs/api.md)). Si quieres poder actualizar el firmware sin cable, escribe también la
-   **contraseña de actualización** (ver «Actualizar por WiFi»). Pulsa «Guardar y
-   reiniciar».
+   **contraseña de actualización** (ver «Actualizar por WiFi»), y marca la casilla de
+   debajo si quieres que esa contraseña se pida también para cambiar consignas y ajustes
+   (ver «Proteger los cambios con la contraseña»). Pulsa «Guardar y reiniciar».
 4. La estación se reinicia, se conecta y responde en `http://setops-<nombre>.local/api/info`.
 
 Para **cambiar** la WiFi o el nombre más adelante, mantén pulsado el botón **BOOT**
@@ -188,10 +189,36 @@ Sin contraseña la actualización por WiFi está **desactivada** (`POST /api/ota
 ni tildes. En el mismo portal se puede quitar. También vale `OTA_CLAVE` en `secrets.h`,
 que solo se usa si en el portal no hay ninguna.
 
-La contraseña solo protege la actualización; el resto de la API sigue sin
+De fábrica la contraseña solo protege la actualización; el resto de la API sigue sin
 autenticación. Viaja sin cifrar por la red local (y por la red del portal al fijarla,
 que conviene proteger con `PORTAL_CLAVE`). `curl http://setops-caja1.local/api/info`
 dice si está puesta (`ota.habilitado`), nunca cuál es.
+
+### Proteger los cambios con la contraseña
+
+Opcional y apagado de fábrica. En el portal, bajo la contraseña de actualización, la
+casilla «Pedir esta contraseña también para cambiar consignas, ajustes y calibrar el
+CO₂» hace que `PUT /api/consignas`, `PUT /api/ajustes` y `POST /api/calibracion/co2`
+pidan `Authorization: Bearer <contraseña>` y respondan `401` sin ella. Es la misma
+contraseña de la actualización (el «token» de [docs/api.md](../docs/api.md),
+«Autenticación»): no hay un segundo secreto. Leer (`GET`) sigue abierto y el control de
+la caja no cambia.
+
+- Hace falta una contraseña de actualización: sin ella el portal no deja marcar la
+  casilla, y al quitarla se apaga la protección.
+- La estación anuncia `auth: "token"` en `/api/info` y en mDNS; la web pide entonces el
+  token en el panel de esa estación y lo guarda para mandarlo con cada cambio.
+- La contraseña no sale en ninguna respuesta ni en el puerto serie (el arranque solo
+  dice «Las escrituras piden el token»). Viaja en claro por la red local en cada cambio:
+  evita cambios por descuido o desde otro equipo, no a quien escuche el tráfico.
+- Para quitarla, abre el portal (botón **BOOT** 3 segundos, con acceso físico a la
+  caja) y desmarca la casilla.
+
+```sh
+curl -X PUT http://setops-caja1.local/api/consignas \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $SETOPS_OTA_CLAVE" \
+  -d '{"humedad":{"objetivo_pct":88}}'
+```
 
 ### Subir un firmware
 
@@ -298,7 +325,7 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 | `src/salidas.*` | Pines de los actuadores |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
-| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂; migra la clave antigua `calentador`), nombre, WiFi y la contraseña de actualización |
+| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización y si protege también las escrituras de la API |
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |

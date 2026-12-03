@@ -213,7 +213,7 @@ describe("migración de cultivos", () => {
     vieja.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:FF', 'caja1', 'x', 'manual')").run();
     vieja.prepare("INSERT INTO lecturas (estacion_id, ts, humedad_pct) VALUES (1, 1000, 90)").run();
 
-    expect(aplicarMigraciones(vieja)[0]).toBe(8);
+    expect(aplicarMigraciones(vieja)).toEqual(MIGRACIONES.filter((m) => m.id >= 8).map((m) => m.id));
     expect(vieja.prepare("SELECT humedad_pct FROM lecturas").get()).toEqual({ humedad_pct: 90 });
     const c = crearCultivo(1, { nombre: "A", inicio: 1000 }, vieja);
     anotar(c.id, { tipo: "cosecha", peso_g: 100, ts: 2000 }, vieja);

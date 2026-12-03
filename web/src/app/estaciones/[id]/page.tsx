@@ -4,7 +4,7 @@ import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES, type Ajustes, type IdActuador } from "@/lib/api-estacion/tipos";
 import { cultivoEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
-import { avisoIncompatible, buscarEstacion, clienteDe, tieneCapacidad } from "@/lib/estaciones";
+import { avisoIncompatible, buscarEstacion, clienteDe, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarPerfiles } from "@/lib/perfiles";
@@ -16,6 +16,7 @@ import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioConsignas } from "../../componentes/formulario-consignas";
 import { FormularioFirmware } from "../../componentes/formulario-firmware";
+import { FormularioToken } from "../../componentes/formulario-token";
 import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
@@ -70,6 +71,7 @@ export default async function PanelEstacion({
   const franjas = (...ids: IdActuador[]) =>
     ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a) => ACTUADORES_FRANJA[a]);
   const sinOta = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.ota);
+  const loPide = pideToken(estacion);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
 
   // Los ajustes de la instalación no los guarda el recolector: se leen al cargar la página,
@@ -153,6 +155,19 @@ export default async function PanelEstacion({
           </p>
         )}
       </section>
+
+      {loPide || estacion.tiene_token ? (
+        <section id="token">
+          <h2>Token de la estación</h2>
+          <p>
+            {loPide
+              ? "Esta estación solo acepta cambios de consignas, de ajustes y calibraciones del CO₂ con su token. Verla no lo necesita."
+              : "Esta estación no pide token ahora mismo, pero la web guarda uno suyo: se manda con cada cambio. Quítalo si ya no lo usa."}
+            {loPide && estacion.tiene_token ? " La web tiene uno guardado." : ""}
+          </p>
+          <FormularioToken estacionId={estacion.id} tieneToken={estacion.tiene_token} loPide={loPide} />
+        </section>
+      ) : null}
 
       <section id="consignas">
         <h2>Cambiar consignas</h2>

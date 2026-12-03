@@ -861,7 +861,8 @@ select {
   min-width: 14rem;
 }
 
-.formulario-firmware {
+.formulario-firmware,
+.formulario-token {
   display: grid;
   gap: 0.9rem;
   max-width: 44rem;
