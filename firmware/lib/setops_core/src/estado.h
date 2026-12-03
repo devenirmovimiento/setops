@@ -19,6 +19,7 @@ constexpr const char* CO2_ALTO = "co2_alto";
 constexpr const char* TIEMPO_MAXIMO = "tiempo_maximo";
 constexpr const char* SIN_EFECTO = "sin_efecto";
 constexpr const char* PAUSA = "pausa";  // pausa de mantenimiento (POST /api/pausa)
+constexpr const char* PRUEBA = "prueba";  // prueba de la salida (POST /api/prueba)
 constexpr const char* FALLO_SENSOR = "fallo_sensor";
 constexpr const char* NO_INSTALADO = "no_instalado";
 constexpr const char* SIN_CONTROL = "sin_control";
@@ -34,6 +35,10 @@ struct EstadoActuador {
   // `fallos` de /api/estado desde `sin_efecto_desde_s` hasta que vuelva a tener efecto.
   bool sin_efecto = false;
   uint32_t sin_efecto_desde_s = 0;
+  // Su salida en la placa, para el grupo `salida` de /api/estado: el GPIO y si se activa
+  // a nivel bajo. Lo pone quien conoce los pines (src/main.cpp); con -1 el grupo no sale.
+  int pin = -1;
+  bool activo_bajo = false;
 };
 
 // Lo que /api/info y /api/estado cuentan de la actualización por WiFi (`POST /api/ota`).
@@ -73,6 +78,10 @@ struct Instantanea {
   // Pausa de mantenimiento en curso y lo que le queda (control.h).
   bool pausa_activa = false;
   uint32_t pausa_restante_s = 0;
+
+  // Prueba de una salida en curso (prueba.h): el id del actuador, o nullptr si no hay.
+  const char* prueba_actuador = nullptr;
+  uint32_t prueba_restante_s = 0;
 };
 
 // Actuador apagado sin lazo de control (como en la versión 0.1.0), o porque la caja
@@ -83,6 +92,9 @@ void ota_a_json(const InfoOta& ota, JsonObject destino);
 // `{"activa": ..., "restante_s": ...}`: el grupo `pausa` de /api/estado y la respuesta de
 // POST y DELETE /api/pausa. Sin pausa, `restante_s` es 0.
 void pausa_a_json(bool activa, uint32_t restante_s, JsonObject destino);
+// `{"activa": ..., "actuador": ..., "restante_s": ...}`: el grupo `prueba` de /api/estado y
+// la respuesta de POST /api/prueba. Sin prueba (`actuador` nullptr), `null` y 0.
+void prueba_a_json(const char* actuador, uint32_t restante_s, JsonObject destino);
 void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino);
 void estado_a_json(const Instantanea& estado, JsonObject destino);
 std::string serializar_estado(const Instantanea& estado);

@@ -54,7 +54,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
-| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -80,6 +80,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `POST` | `/api/calibracion/co2` | Recalibrar el SCD40 con una concentración de CO₂ conocida |
 | `POST` | `/api/pausa` | Empezar o alargar la pausa de mantenimiento (todo apagado unos minutos) |
 | `DELETE` | `/api/pausa` | Terminar la pausa de mantenimiento |
+| `POST` | `/api/prueba` | Encender una salida unos segundos para comprobar el cableado (con contraseña) |
 | `POST` | `/api/ota` | Actualizar el firmware por WiFi (con contraseña) |
 
 ### `GET /api/info`
@@ -100,7 +101,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -116,7 +117,7 @@ Host: setops-caja1.local
 | `version` | string | SemVer del firmware |
 | `api` | entero | Versión de este contrato |
 | `hardware` | string | Placa para la que se compiló |
-| `auth` | string | `ninguna` o `token`. Con `token`, `PUT /api/consignas`, `PUT /api/ajustes`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` piden `Authorization: Bearer` (ver «Autenticación»). No habla de `POST /api/ota`, que siempre pide contraseña |
+| `auth` | string | `ninguna` o `token`. Con `token`, `PUT /api/consignas`, `PUT /api/ajustes`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` piden `Authorization: Bearer` (ver «Autenticación»). No habla de `POST /api/ota` ni de `POST /api/prueba`, que siempre piden la contraseña de actualización |
 | `capacidades` | array de string | Lo que sabe hacer este firmware (ver «Capacidades» más abajo). Si falta, la web la trata como vacía |
 | `ota.habilitado` | booleano | `true` si la estación tiene contraseña de actualización y admite `POST /api/ota`. La contraseña no se expone nunca. Desde el firmware `0.3.0`; si falta `ota`, la estación no se puede actualizar por WiFi |
 | `ota.particion` | string \| null | Partición de aplicación en marcha: `app0` o `app1`. Cambia con cada actualización por WiFi |
@@ -135,6 +136,7 @@ para que la web no tenga que deducirlo de `version`:
 | `ajustes` | `GET` y `PUT /api/ajustes`. Sin ella, el calentador solo se cambia en el portal del firmware |
 | `calibracion_co2` | `POST /api/calibracion/co2`, y además el firmware envía al SCD40 `altitud_m` y `co2_autocalibracion` de `/api/ajustes` y lo cuenta en `sensores.scd40.configurado` de `GET /api/estado`. Sin ella esos dos ajustes solo se guardan |
 | `pausa` | `POST` y `DELETE /api/pausa`, el grupo `pausa` de `GET /api/estado` y el motivo `pausa` de los actuadores |
+| `prueba` | `POST /api/prueba`, los grupos `prueba` y `actuadores.<id>.salida` de `GET /api/estado` y el motivo `prueba` de los actuadores. Que el firmware lo sepa hacer no quiere decir que se pueda usar: hace falta que la estación tenga contraseña de actualización (`ota.habilitado`) |
 
 Reglas:
 
@@ -148,7 +150,7 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2` y `pausa`. Reproduce también el
+  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa` y `prueba`. Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`).
 
 ### `GET /api/estado`
@@ -316,6 +318,10 @@ fallo:
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
 | `actuadores.<id>.encendido_s` | entero | Segundos que lleva encendido en este tramo; `0` si está apagado |
 | `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad o, con `motivo: "sin_efecto"`, del bloqueo largo; `0` si no está bloqueado |
+| `actuadores.<id>.salida` | objeto | La salida de ese actuador en la placa, para comprobar el cableado. Solo con la capacidad `prueba`; va detrás de `bloqueo_restante_s` (los ejemplos de arriba no lo muestran). Ejemplo: `{"pin": 27, "activo_bajo": true, "nivel": "alto"}` |
+| `actuadores.<id>.salida.pin` | entero | GPIO del ESP32 (en los atomizadores, el de la alimentación de la placa) |
+| `actuadores.<id>.salida.activo_bajo` | booleano | `true` si la salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L, entorno `esp32dev-reles`). Se fija al compilar |
+| `actuadores.<id>.salida.nivel` | string | `alto` o `bajo`: el nivel que el firmware pone ahora en el pin según `encendido` y `activo_bajo`. No es una medida: es lo que hay que leer con un polímetro entre el pin y masa |
 | `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Y, detrás, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas). Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
 | `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b` o `calentador` |
 | `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`) o `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`) |
@@ -330,6 +336,10 @@ fallo:
 | `pausa` | objeto | Pausa de mantenimiento (`POST /api/pausa`), detrás de `diagnostico` (los ejemplos de arriba no lo muestran). Solo con la capacidad `pausa`. Ejemplo: `{"activa": true, "restante_s": 540}` |
 | `pausa.activa` | booleano | `true` mientras dura: todos los actuadores instalados van apagados con `motivo: "pausa"` |
 | `pausa.restante_s` | entero | Segundos que le quedan; `0` si no hay pausa |
+| `prueba` | objeto | Prueba de una salida (`POST /api/prueba`), detrás de `pausa` (los ejemplos de arriba no lo muestran). Solo con la capacidad `prueba`. Ejemplo: `{"activa": true, "actuador": "ventilador", "restante_s": 4}` |
+| `prueba.activa` | booleano | `true` mientras dura: ese actuador hace lo que diga la prueba, con `motivo: "prueba"` |
+| `prueba.actuador` | string \| null | El id del actuador en prueba; `null` si no hay ninguna |
+| `prueba.restante_s` | entero | Segundos que le quedan, hacia arriba; `0` si no hay prueba |
 
 Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`.
 Si en el futuro se añade el ventilador interior de mezcla, entrará como
@@ -346,6 +356,7 @@ Si en el futuro se añade el ventilador interior de mezcla, entrará como
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
 | `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s` |
 | `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
+| `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto` y `pausa` mandan sobre él |
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído |
 | `no_instalado` | apagado | La caja no tiene esa pieza |
 | `sin_control` | apagado | El firmware no tiene lazo de control (solo la versión `0.1.0`; desde la `0.2.0` no aparece): todos los actuadores instalados van apagados con este motivo |
@@ -399,6 +410,20 @@ desactivar desde la API:
   apagado, como al volver un sensor, y la renovación que la pausa cortó o que tocaba
   mientras tanto se hace entera. Vive en RAM: un reinicio la termina, y dura como mucho
   30 minutos por petición, así que una caja olvidada en pausa vuelve sola a regular.
+- **Prueba de una salida** (`POST /api/prueba`): es la única forma de encender un
+  actuador sin que lo decida el lazo, y lo hace **sin mirar los sensores** (sirve para
+  comprobar el cableado antes de que haya sensores que lean). Por eso va acotada en el
+  firmware, sin nada que se pueda cambiar desde la API: como mucho 10 s encendido el
+  ventilador y 5 s los atomizadores y el calentador, sumando las repeticiones; una sola
+  prueba a la vez; 60 s de espera entre el final de una y la siguiente del mismo
+  actuador; siempre con la contraseña de actualización, y no se admite con el actuador
+  bloqueado (`tiempo_maximo` o `sin_efecto`), no instalado, ni con la caja en pausa de
+  mantenimiento. Las demás salvaguardas siguen mandando: el tiempo de la prueba cuenta
+  para el tiempo máximo acumulado como cualquier otro tramo, y si lo agota la salida se
+  apaga y se bloquea. No dice nada del efecto del actuador (puede ir sin sensor): ni
+  cuenta ciclos sin efecto ni los perdona. Los demás actuadores siguen con el lazo.
+  Empezar una pausa de mantenimiento la corta. Vive en RAM: un reinicio la corta, y al
+  arrancar todo queda apagado.
 - **Firmware colgado**: un perro guardián reinicia la placa a los 30 s y arranca con
   todo apagado. La web lo ve como un `uptime_s` que vuelve a empezar y, con la capacidad
   `diagnostico`, con `diagnostico.motivo_reinicio: "perro_guardian"`.
@@ -804,6 +829,81 @@ rango o hay otros campos (`detalles` dice cuál; la pausa que hubiera sigue como
 }
 ```
 
+### `POST /api/prueba`
+
+Enciende una salida unos segundos, o la hace parpadear, y la apaga sola: para comprobar
+el cableado recién hecho (¿obedece el relé?, ¿llega corriente a la carga?) sin flashear
+programas de prueba. Solo con la capacidad `prueba`.
+
+**Pide siempre la contraseña de actualización** como `Authorization: Bearer <contraseña>`,
+la misma de `POST /api/ota`, anuncie la estación `auth: "token"` o `"ninguna"`. Una
+estación sin contraseña de actualización (`ota.habilitado: false`) responde
+`403 prueba_desactivada`: hay que ponérsela en el portal. La contraseña se comprueba
+antes de mirar el cuerpo.
+
+```http
+POST /api/prueba HTTP/1.1
+Authorization: Bearer <contraseña de actualización>
+Content-Type: application/json
+
+{ "actuador": "ventilador", "duracion_s": 5 }
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `actuador` | string | Obligatorio: `atomizador_a`, `atomizador_b`, `ventilador` o `calentador` |
+| `duracion_s` | entero | Obligatorio. Segundos encendido en cada repetición: de 1 a 10 el ventilador y de 1 a 5 los atomizadores y el calentador |
+| `repeticiones` | entero | Opcional, de 1 a 3; por defecto 1. Veces que se enciende, con 1 s apagado entre dos (parpadeo). `duracion_s × repeticiones` no puede pasar del máximo del actuador (10 o 5) |
+
+Cualquier otro campo es un error. «Encender 5 s» es `{"duracion_s": 5}` y «parpadear 3
+veces», `{"duracion_s": 1, "repeticiones": 3}` (5 s en total: encendido, apagado,
+encendido, apagado, encendido).
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+
+{ "activa": true, "actuador": "ventilador", "restante_s": 5 }
+```
+
+Es el grupo `prueba` de `GET /api/estado`. La salida se enciende en la siguiente vuelta
+del bucle del firmware (milisegundos) y cada tramo dura lo pedido con esa misma
+precisión. Mientras dura la prueba, ese actuador hace lo que diga la prueba —también
+apagarse entre repeticiones aunque el lazo lo quisiera encendido— con
+`motivo: "prueba"`; al terminar vuelve a decidir el lazo. Si el lazo ya lo tenía
+encendido, «encender» no cambia nada a la vista: usa las repeticiones. `actuadores.<id>.salida`
+de `GET /api/estado` dice en qué pin está y a qué nivel lo pone el firmware.
+
+Qué limita la prueba y qué salvaguardas siguen mandando, en «Comportamiento ante fallos
+(salvaguardas)». No se guarda en NVS: un reinicio la corta.
+
+Errores, en este orden: `405` con cualquier otro método (`Allow: POST`), `503 ocupado`
+mientras arranca, `403 prueba_desactivada` sin contraseña de actualización en la
+estación, `401 no_autorizado` (con `WWW-Authenticate: Bearer`) si falta o no vale,
+`400`, `413` y `415` como en las demás escrituras, `422 prueba_invalida` si un campo
+falta, no es del tipo, está fuera de rango o sobra (`detalles` dice cuál), y `409` si la
+petición vale pero ahora no se puede:
+
+| `codigo` (409) | Cuándo |
+|---|---|
+| `prueba_en_curso` | Ya hay una prueba en marcha, de ese actuador o de otro |
+| `espera` | Hace menos de 60 s que terminó la última prueba de ese actuador. El mensaje dice cuánto falta |
+| `no_instalado` | La caja no lleva ese actuador (`calentador_instalado: false`) |
+| `bloqueado` | El actuador está en pausa de seguridad por `tiempo_maximo` o `sin_efecto` (`bloqueo_restante_s` mayor que 0) |
+| `en_pausa` | La caja está en pausa de mantenimiento: hay alguien con ella abierta |
+
+En todos los casos no se ha encendido nada.
+
+```json
+{
+  "error": {
+    "codigo": "prueba_invalida",
+    "mensaje": "La prueba no vale; no se ha encendido nada",
+    "detalles": [{ "campo": "duracion_s", "motivo": "debe estar entre 1 y 5" }]
+  }
+}
+```
+
 ### `POST /api/ota`
 
 Actualiza el firmware sin cable. La estación **recibe** el binario; nunca abre ella una
@@ -904,16 +1004,19 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | HTTP | `codigo` | Cuándo |
 |---|---|---|
 | 400 | `json_invalido` | El cuerpo no es JSON o no es un objeto |
-| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
+| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota` y en `POST /api/prueba` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
 | 404 | `no_encontrado` | Ruta que no existe |
 | 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
+| 403 | `prueba_desactivada` | `POST /api/prueba` en una estación sin contraseña de actualización |
 | 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
+| 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
 | 415 | `tipo_no_soportado` | `PUT` o `POST` sin `Content-Type: application/json` |
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
 | 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |
 | 422 | `calibracion_invalida` | Lo mismo en `POST /api/calibracion/co2` |
 | 422 | `pausa_invalida` | Lo mismo en `POST /api/pausa` |
+| 422 | `prueba_invalida` | Lo mismo en `POST /api/prueba` |
 | 500 | `calibracion_rechazada` | El SCD40 no aceptó la recalibración |
 | 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes) anteriores siguen en uso |
 | 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
@@ -928,9 +1031,9 @@ Un sensor caído **no** es un error HTTP: `/api/estado` responde `200` y lo cuen
 
 De fábrica la API no pide nada para leer ni para cambiar consignas: cualquiera en la LAN
 puede hacerlo. Es aceptable porque los tiempos máximos tienen tope en el firmware y no
-hay forma de saltarse las salvaguardas desde la API. La excepción es `POST /api/ota`,
-que cambia el firmware entero y por eso pide siempre la contraseña de actualización (ver
-su apartado).
+hay forma de saltarse las salvaguardas desde la API. Las excepciones son `POST /api/ota`,
+que cambia el firmware entero, y `POST /api/prueba`, que enciende una salida sin mirar
+los sensores: las dos piden siempre la contraseña de actualización (ver sus apartados).
 
 ### Token opcional de las escrituras
 

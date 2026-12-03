@@ -1242,6 +1242,85 @@ select {
   margin: 0;
 }
 
+/* main es una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
+.seccion-prueba {
+  min-width: 0;
+}
+
+.formulario-prueba {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.formulario-prueba .campo {
+  max-width: 44rem;
+}
+
+.formulario-prueba .resultado {
+  margin: 0;
+  max-width: 44rem;
+}
+
+.aviso-prueba {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  max-width: 44rem;
+}
+
+.tabla-prueba {
+  max-height: none;
+  overflow-x: auto;
+}
+
+.tabla-prueba table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.tabla-prueba caption {
+  text-align: left;
+  color: var(--suave);
+  padding-bottom: 0.3rem;
+}
+
+.tabla-prueba th,
+.tabla-prueba td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.4rem 0.7rem 0.4rem 0;
+  border-bottom: 1px solid var(--borde-campo);
+}
+
+.tabla-prueba tr[data-encendido="si"] th[scope="row"] {
+  color: var(--musgo);
+}
+
+.tabla-prueba .fila {
+  flex-wrap: nowrap;
+}
+
+.tabla-prueba button {
+  white-space: nowrap;
+}
+
+.tabla-prueba .ayuda {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.ayuda-prueba {
+  max-width: 44rem;
+}
+
+.ayuda-prueba summary {
+  cursor: pointer;
+  color: var(--musgo);
+}
+
 .resultado {
   border-radius: 8px;
   padding: 0.5rem 0.75rem;

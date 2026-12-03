@@ -98,7 +98,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 ## Ola 10: firmware y hardware opcional
 
 - [x] Pausa de mantenimiento
-- [ ] Prueba de salidas para la puesta en marcha (pendiente de decisión)
+- [x] Prueba de salidas para la puesta en marcha (pendiente de decisión)
 - [ ] Historial de lecturas en la placa (/api/historial)
 - [ ] Rellenar los huecos del histórico con el historial de la placa
 - [ ] Registro persistente de arranques en la placa

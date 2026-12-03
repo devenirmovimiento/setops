@@ -53,6 +53,11 @@ setops::LazoControl lazo;
 setops::PausaMantenimiento pausa;
 // Si el último ciclo del lazo fue con pausa: cuando cambia, el siguiente ciclo no espera.
 bool lazo_en_pausa = false;
+// Prueba de una salida (POST /api/prueba). En RAM: un reinicio la corta.
+setops::PruebaSalidas prueba;
+// Lo que la prueba mandaba en el último ciclo del lazo: cuando cambia, tampoco espera.
+setops::Actuador lazo_prueba = setops::Actuador::Ninguno;
+bool lazo_prueba_encendida = false;
 uint32_t ultimo_control_ms = 0;
 // Tiempo entre dos ciclos del lazo (lo normal, poco más de CICLO_CONTROL_MS). loop()
 // comparte vuelta con el servidor web: un cliente lento lo alarga.
@@ -64,6 +69,9 @@ bool boton_pulsado = false;
 
 // Segundos desde el arranque. No usa millis(), que se desborda a los 49 días.
 uint32_t uptime_s() { return static_cast<uint32_t>(esp_timer_get_time() / 1000000LL); }
+// Milisegundos desde el arranque, del mismo reloj y en 64 bits: los tramos de una prueba
+// de salida duran un segundo y con segundos enteros saldrían a medias.
+uint64_t uptime_ms() { return static_cast<uint64_t>(esp_timer_get_time() / 1000LL); }
 
 // Un ciclo del lazo con las lecturas del momento. Un sensor que no está bien (lectura
 // fallida o vieja) no se usa.
@@ -87,6 +95,11 @@ void controlar(uint32_t ahora_ms) {
   entradas.calentador_instalado = ajustes.calentador_instalado;
   entradas.en_pausa = pausa.activa(entradas.ahora_s);
   lazo_en_pausa = entradas.en_pausa;
+  uint64_t ahora_prueba_ms = uptime_ms();
+  entradas.prueba = prueba.actuador(ahora_prueba_ms);
+  entradas.prueba_encendida = prueba.encendida(ahora_prueba_ms);
+  lazo_prueba = entradas.prueba;
+  lazo_prueba_encendida = entradas.prueba_encendida;
   lazo.actualizar(entradas, consignas);
 }
 
@@ -114,6 +127,14 @@ setops::Instantanea instantanea() {
   foto.lectura_scd40 = bus_sensores::lectura_scd40();
   foto.scd40_configurado = bus_sensores::scd40_configurado();
   setops::volcar_actuadores(lazo.salidas(), foto);
+  foto.atomizador_a.pin = PIN_ATOMIZADOR_A;
+  foto.atomizador_a.activo_bajo = SETOPS_ATOMIZADOR_A_ACTIVO_BAJO;
+  foto.atomizador_b.pin = PIN_ATOMIZADOR_B;
+  foto.atomizador_b.activo_bajo = SETOPS_ATOMIZADOR_B_ACTIVO_BAJO;
+  foto.ventilador.pin = PIN_VENTILADOR;
+  foto.ventilador.activo_bajo = SETOPS_VENTILADOR_ACTIVO_BAJO;
+  foto.calentador.pin = PIN_CALENTADOR;
+  foto.calentador.activo_bajo = SETOPS_CALENTADOR_ACTIVO_BAJO;
   foto.ota = actualizador::info();
   foto.diagnostico.motivo_reinicio = motivo_reinicio;
   foto.diagnostico.memoria_libre_bytes = ESP.getFreeHeap();
@@ -121,6 +142,9 @@ setops::Instantanea instantanea() {
   foto.diagnostico.hay_ciclo = ciclos_control.maximo(millis(), foto.diagnostico.ciclo_maximo_ms);
   foto.pausa_activa = pausa.activa(foto.uptime_s);
   foto.pausa_restante_s = pausa.restante_s(foto.uptime_s);
+  uint64_t ahora_ms = uptime_ms();
+  foto.prueba_actuador = setops::id_actuador(prueba.actuador(ahora_ms));
+  foto.prueba_restante_s = prueba.restante_s(ahora_ms);
   return foto;
 }
 
@@ -188,6 +212,8 @@ void setup() {
   };
   entorno.pausa = &pausa;
   entorno.reloj_s = uptime_s;
+  entorno.prueba = &prueba;
+  entorno.reloj_ms = uptime_ms;
   entorno.instantanea = instantanea;
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());
@@ -197,6 +223,8 @@ void setup() {
   entorno.token = setops::token_escrituras(almacen::leer_api_protegida(), clave);
   Serial.println(entorno.token.empty() ? "[api] Escrituras sin token"
                                        : "[api] Las escrituras piden el token");
+  // POST /api/prueba la pide siempre, con token o sin él.
+  entorno.clave_actualizacion = clave;
   actualizador::iniciar(clave);
   entorno.ota = actualizador::info();
 
@@ -218,7 +246,11 @@ void loop() {
   // Una pausa que empieza o termina (POST o DELETE /api/pausa en la vuelta anterior) se
   // aplica ya: las salidas y /api/estado no esperan al siguiente ciclo.
   bool cambia_la_pausa = pausa.activa(uptime_s()) != lazo_en_pausa;
-  if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS || cambia_la_pausa) {
+  // Lo mismo una prueba de salida que empieza, termina o cambia de tramo.
+  uint64_t ahora_prueba_ms = uptime_ms();
+  bool cambia_la_prueba = prueba.actuador(ahora_prueba_ms) != lazo_prueba ||
+                          prueba.encendida(ahora_prueba_ms) != lazo_prueba_encendida;
+  if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS || cambia_la_pausa || cambia_la_prueba) {
     if (control_desde_loop) ciclos_control.registrar(ahora_ms, ahora_ms - ultimo_control_ms);
     control_desde_loop = true;
     controlar(ahora_ms);

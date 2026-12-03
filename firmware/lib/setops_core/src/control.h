@@ -7,6 +7,7 @@
 
 #include "consignas.h"
 #include "estado.h"
+#include "prueba.h"
 
 namespace setops {
 
@@ -126,6 +127,14 @@ struct EntradasControl {
   // apagado: los tiempos máximos, sus pausas de seguridad y `sin_efecto` siguen contando
   // como si el control no pidiera nada.
   bool en_pausa = false;
+  // Prueba de una salida en curso (prueba.h): mientras dura, ese actuador hace lo que
+  // diga `prueba_encendida` en vez de lo que pida el control, sin mirar sensores ni
+  // consignas y con el motivo `prueba`. El tiempo máximo y los bloqueos siguen mandando,
+  // y lo que esté encendido cuenta para el máximo como cualquier otro tramo. Los demás
+  // actuadores siguen con el lazo. La pausa de mantenimiento gana: con `en_pausa` no
+  // se mira.
+  Actuador prueba = Actuador::Ninguno;
+  bool prueba_encendida = false;
 };
 
 struct SalidasControl {
@@ -141,7 +150,8 @@ void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto);
 
 // Nada más crearse está en estado seguro: todo apagado. La primera llamada a
 // actualizar() empieza una renovación de aire; atomizadores y calentador no se
-// encienden hasta que el SHT45 da una lectura válida. Con `en_pausa` no enciende nada;
+// encienden hasta que el SHT45 da una lectura válida, salvo por una prueba de salida
+// (`EntradasControl::prueba`), que dura segundos. Con `en_pausa` no enciende nada;
 // al terminar decide de nuevo desde apagado y hace entera la renovación que quedó a medias
 // o que tocaba durante la pausa.
 class LazoControl {

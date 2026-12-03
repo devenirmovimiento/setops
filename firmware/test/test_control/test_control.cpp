@@ -1059,6 +1059,366 @@ void test_el_estado_de_la_api_refleja_la_decision_y_su_motivo() {
   TEST_ASSERT_EQUAL(270, actuadores["atomizador_a"]["bloqueo_restante_s"].as<int>());
 }
 
+// --- Prueba de una salida (POST /api/prueba) ---
+
+// Un actuador instalado, apagado y sin bloqueo: lo que ve la prueba cuando todo va bien.
+EstadoActuador libre() {
+  EstadoActuador estado;
+  estado.motivo = motivo::EN_CONSIGNA;
+  return estado;
+}
+
+void test_la_prueba_se_apaga_sola_al_cumplirse_el_tiempo() {
+  PruebaSalidas prueba;
+  TEST_ASSERT_FALSE(prueba.activa(10000));
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Ventilador, 5, 1, 10000, libre(), false) ==
+                   ResultadoPrueba::Aceptada);
+  TEST_ASSERT_TRUE(prueba.actuador(10000) == Actuador::Ventilador);
+  TEST_ASSERT_TRUE(prueba.encendida(10000));
+  TEST_ASSERT_EQUAL_UINT32(5, prueba.restante_s(10000));
+  TEST_ASSERT_TRUE(prueba.encendida(14999));
+  TEST_ASSERT_EQUAL_UINT32(1, prueba.restante_s(14999));
+  // Cumplido el tiempo, ni activa ni encendida, sin que nadie la termine.
+  TEST_ASSERT_FALSE(prueba.activa(15000));
+  TEST_ASSERT_FALSE(prueba.encendida(15000));
+  TEST_ASSERT_TRUE(prueba.actuador(15000) == Actuador::Ninguno);
+  TEST_ASSERT_EQUAL_UINT32(0, prueba.restante_s(15000));
+  TEST_ASSERT_FALSE(prueba.encendida(UINT64_C(5000000000)));
+}
+
+void test_la_prueba_rechaza_las_duraciones_fuera_de_rango() {
+  // Ventilador, de 1 a 10 s; lo que calienta o moja, de 1 a 5 s.
+  TEST_ASSERT_TRUE(prueba_valida(Actuador::Ventilador, 1, 1));
+  TEST_ASSERT_TRUE(prueba_valida(Actuador::Ventilador, 10, 1));
+  TEST_ASSERT_FALSE(prueba_valida(Actuador::Ventilador, 0, 1));
+  TEST_ASSERT_FALSE(prueba_valida(Actuador::Ventilador, 11, 1));
+  const Actuador cortos[] = {Actuador::AtomizadorA, Actuador::AtomizadorB, Actuador::Calentador};
+  for (Actuador actuador : cortos) {
+    TEST_ASSERT_TRUE(prueba_valida(actuador, 1, 1));
+    TEST_ASSERT_TRUE(prueba_valida(actuador, 5, 1));
+    TEST_ASSERT_FALSE(prueba_valida(actuador, 0, 1));
+    TEST_ASSERT_FALSE(prueba_valida(actuador, 6, 1));
+    TEST_ASSERT_FALSE(prueba_valida(actuador, 10, 1));
+  }
+  // Las repeticiones suman: el total encendido no pasa del máximo.
+  TEST_ASSERT_TRUE(prueba_valida(Actuador::Calentador, 1, 3));
+  TEST_ASSERT_TRUE(prueba_valida(Actuador::Calentador, 2, 2));
+  TEST_ASSERT_FALSE(prueba_valida(Actuador::Calentador, 2, 3));
+  TEST_ASSERT_TRUE(prueba_valida(Actuador::Ventilador, 3, 3));
+  TEST_ASSERT_FALSE(prueba_valida(Actuador::Ventilador, 4, 3));
+  TEST_ASSERT_FALSE(prueba_valida(Actuador::Ventilador, 1, 0));
+  TEST_ASSERT_FALSE(prueba_valida(Actuador::Ventilador, 1, 4));
+  TEST_ASSERT_FALSE(prueba_valida(Actuador::Ninguno, 1, 1));
+
+  PruebaSalidas prueba;
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Ventilador, 11, 1, 1000, libre(), false) ==
+                   ResultadoPrueba::Invalida);
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Calentador, 6, 1, 1000, libre(), false) ==
+                   ResultadoPrueba::Invalida);
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::AtomizadorA, 0, 1, 1000, libre(), false) ==
+                   ResultadoPrueba::Invalida);
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Ninguno, 1, 1, 1000, libre(), false) ==
+                   ResultadoPrueba::Invalida);
+  TEST_ASSERT_FALSE(prueba.activa(1000));
+  // Una rechazada no cuenta para la espera.
+  TEST_ASSERT_EQUAL_UINT32(0, prueba.espera_restante_s(Actuador::Ventilador, 1000));
+}
+
+void test_no_se_admite_una_segunda_prueba_simultanea() {
+  PruebaSalidas prueba;
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Ventilador, 10, 1, 1000, libre(), false) ==
+                   ResultadoPrueba::Aceptada);
+  // Ni del mismo actuador ni de otro, y la que estaba sigue como estaba.
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Ventilador, 10, 1, 4000, libre(), false) ==
+                   ResultadoPrueba::EnCurso);
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Calentador, 5, 1, 4000, libre(), false) ==
+                   ResultadoPrueba::EnCurso);
+  TEST_ASSERT_TRUE(prueba.actuador(4000) == Actuador::Ventilador);
+  TEST_ASSERT_EQUAL_UINT32(7, prueba.restante_s(4000));
+  // En cuanto termina, otro actuador puede.
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Calentador, 5, 1, 11000, libre(), false) ==
+                   ResultadoPrueba::Aceptada);
+}
+
+void test_no_se_repite_la_prueba_de_un_actuador_antes_de_60_s() {
+  PruebaSalidas prueba;
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Calentador, 5, 1, 1000, libre(), false) ==
+                   ResultadoPrueba::Aceptada);
+  // La espera cuenta desde el final (6000 ms): hasta 66000 no se puede.
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Calentador, 5, 1, 6000, libre(), false) ==
+                   ResultadoPrueba::Espera);
+  TEST_ASSERT_EQUAL_UINT32(60, prueba.espera_restante_s(Actuador::Calentador, 6000));
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Calentador, 1, 1, 65999, libre(), false) ==
+                   ResultadoPrueba::Espera);
+  TEST_ASSERT_EQUAL_UINT32(1, prueba.espera_restante_s(Actuador::Calentador, 65999));
+  TEST_ASSERT_FALSE(prueba.activa(65999));
+  // La espera es de cada actuador: otro no tiene que esperar.
+  TEST_ASSERT_EQUAL_UINT32(0, prueba.espera_restante_s(Actuador::Ventilador, 6000));
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Ventilador, 1, 1, 6000, libre(), false) ==
+                   ResultadoPrueba::Aceptada);
+  TEST_ASSERT_EQUAL_UINT32(0, prueba.espera_restante_s(Actuador::Calentador, 66000));
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Calentador, 5, 1, 66000, libre(), false) ==
+                   ResultadoPrueba::Aceptada);
+}
+
+void test_la_prueba_con_repeticiones_parpadea_y_termina_apagada() {
+  PruebaSalidas prueba;
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Ventilador, 1, 3, 20000, libre(), false) ==
+                   ResultadoPrueba::Aceptada);
+  // 1 s encendido, 1 s apagado, tres veces: 5 s en total.
+  TEST_ASSERT_EQUAL_UINT32(5, prueba.restante_s(20000));
+  const bool esperado[] = {true, false, true, false, true};
+  for (int i = 0; i < 5; i++) {
+    TEST_ASSERT_TRUE(prueba.activa(20000 + i * 1000));
+    TEST_ASSERT_EQUAL(esperado[i], prueba.encendida(20000 + i * 1000));
+    TEST_ASSERT_EQUAL(esperado[i], prueba.encendida(20999 + i * 1000));
+  }
+  TEST_ASSERT_FALSE(prueba.activa(25000));
+  TEST_ASSERT_FALSE(prueba.encendida(25000));
+  TEST_ASSERT_EQUAL_UINT32(60, prueba.espera_restante_s(Actuador::Ventilador, 25000));
+}
+
+void test_la_prueba_no_se_admite_bloqueado_no_instalado_ni_en_pausa() {
+  PruebaSalidas prueba;
+  EstadoActuador bloqueado = libre();
+  bloqueado.motivo = motivo::TIEMPO_MAXIMO;
+  bloqueado.bloqueo_restante_s = 120;
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::AtomizadorA, 5, 1, 1000, bloqueado, false) ==
+                   ResultadoPrueba::Bloqueado);
+  EstadoActuador sin_efecto = libre();
+  sin_efecto.motivo = motivo::SIN_EFECTO;
+  sin_efecto.sin_efecto = true;
+  sin_efecto.bloqueo_restante_s = 1500;
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Calentador, 5, 1, 1000, sin_efecto, false) ==
+                   ResultadoPrueba::Bloqueado);
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Calentador, 5, 1, 1000, actuador_sin_control(false),
+                                false) == ResultadoPrueba::NoInstalado);
+  TEST_ASSERT_TRUE(prueba.pedir(Actuador::Ventilador, 5, 1, 1000, libre(), true) ==
+                   ResultadoPrueba::EnPausa);
+  TEST_ASSERT_FALSE(prueba.activa(1000));
+}
+
+void test_cortar_la_prueba_la_termina_y_la_espera_cuenta_desde_el_corte() {
+  PruebaSalidas prueba;
+  prueba.cortar(500);  // sin prueba no hace nada
+  TEST_ASSERT_EQUAL_UINT32(0, prueba.espera_restante_s(Actuador::Ventilador, 500));
+  prueba.pedir(Actuador::Ventilador, 10, 1, 1000, libre(), false);
+  prueba.cortar(3000);
+  TEST_ASSERT_FALSE(prueba.activa(3000));
+  TEST_ASSERT_FALSE(prueba.encendida(3000));
+  TEST_ASSERT_EQUAL_UINT32(60, prueba.espera_restante_s(Actuador::Ventilador, 3000));
+  TEST_ASSERT_EQUAL_UINT32(0, prueba.espera_restante_s(Actuador::Ventilador, 63000));
+}
+
+void test_los_ids_de_los_actuadores_van_y_vuelven() {
+  const Actuador todos[] = {Actuador::AtomizadorA, Actuador::AtomizadorB, Actuador::Ventilador,
+                            Actuador::Calentador};
+  const char* const ids[] = {"atomizador_a", "atomizador_b", "ventilador", "calentador"};
+  for (int i = 0; i < 4; i++) {
+    TEST_ASSERT_EQUAL_STRING(ids[i], id_actuador(todos[i]));
+    TEST_ASSERT_TRUE(actuador_por_id(ids[i]) == todos[i]);
+  }
+  TEST_ASSERT_NULL(id_actuador(Actuador::Ninguno));
+  TEST_ASSERT_TRUE(actuador_por_id("luz") == Actuador::Ninguno);
+  TEST_ASSERT_TRUE(actuador_por_id("") == Actuador::Ninguno);
+  TEST_ASSERT_TRUE(actuador_por_id(nullptr) == Actuador::Ninguno);
+}
+
+// Pone la prueba en las entradas del lazo.
+void probar(Actuador actuador, bool encendida) {
+  entradas.prueba = actuador;
+  entradas.prueba_encendida = encendida;
+}
+
+void test_la_prueba_enciende_sin_mirar_sensores_y_solo_ese_actuador() {
+  avanzar(0, 100);  // pasada la renovación del arranque, todo en consigna y apagado
+  // Sin ningún sensor y con la caja fría y seca: nada debería encenderse.
+  entradas.sht45_ok = false;
+  entradas.scd40_ok = false;
+  entradas.humedad_pct = 40;
+  entradas.temperatura_c = 5;
+  const SalidasControl& antes = ciclo(101);
+  espera(antes.calentador, false, motivo::FALLO_SENSOR);
+
+  probar(Actuador::Calentador, true);
+  const SalidasControl& s = ciclo(102);
+  espera(s.calentador, true, motivo::PRUEBA);
+  espera(s.atomizador_a, false, motivo::FALLO_SENSOR);
+  espera(s.atomizador_b, false, motivo::FALLO_SENSOR);
+  TEST_ASSERT_FALSE(s.ventilador.encendido);
+  TEST_ASSERT_EQUAL_UINT32(3, avanzar(103, 105).calentador.encendido_s);
+
+  // Termina la prueba: vuelve a mandar el lazo, que sin sensor lo quiere apagado.
+  probar(Actuador::Ninguno, false);
+  espera(ciclo(106).calentador, false, motivo::FALLO_SENSOR);
+}
+
+void test_la_prueba_enciende_cada_actuador_con_el_motivo_prueba() {
+  avanzar(0, 100);
+  probar(Actuador::AtomizadorA, true);
+  const SalidasControl& a = ciclo(101);
+  espera(a.atomizador_a, true, motivo::PRUEBA);
+  espera(a.atomizador_b, false, motivo::EN_CONSIGNA);
+  probar(Actuador::AtomizadorB, true);
+  const SalidasControl& b = ciclo(102);
+  espera(b.atomizador_a, false, motivo::EN_CONSIGNA);
+  espera(b.atomizador_b, true, motivo::PRUEBA);
+  probar(Actuador::Ventilador, true);
+  const SalidasControl& v = ciclo(103);
+  espera(v.atomizador_b, false, motivo::EN_CONSIGNA);
+  espera(v.ventilador, true, motivo::PRUEBA);
+  TEST_ASSERT_EQUAL(100, v.ventilador_potencia_pct);
+  probar(Actuador::Ninguno, false);
+  const SalidasControl& fin = ciclo(104);
+  espera(fin.ventilador, false, motivo::EN_CONSIGNA);
+  TEST_ASSERT_EQUAL(0, fin.ventilador_potencia_pct);
+}
+
+void test_en_los_tramos_apagados_la_prueba_manda_sobre_el_lazo() {
+  // El lazo quiere humedad y ventilación por CO2: en el parpadeo se tienen que apagar.
+  entradas.humedad_pct = 70;
+  entradas.co2_ppm = 2000;
+  const SalidasControl& antes = avanzar(0, 100);
+  espera(antes.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(antes.ventilador, true, motivo::CO2_ALTO);
+
+  probar(Actuador::Ventilador, false);
+  const SalidasControl& s = ciclo(101);
+  espera(s.ventilador, false, motivo::PRUEBA);
+  espera(s.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  probar(Actuador::Ventilador, true);
+  espera(ciclo(102).ventilador, true, motivo::PRUEBA);
+  probar(Actuador::AtomizadorA, false);
+  const SalidasControl& t = ciclo(103);
+  espera(t.atomizador_a, false, motivo::PRUEBA);
+  espera(t.atomizador_b, true, motivo::BAJO_CONSIGNA);
+  espera(t.ventilador, true, motivo::CO2_ALTO);
+  // Al terminar, el lazo sigue donde estaba.
+  probar(Actuador::Ninguno, false);
+  espera(ciclo(104).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_el_tiempo_de_la_prueba_cuenta_para_el_tiempo_maximo() {
+  avanzar(0, 100);
+  // 5 s de prueba del atomizador A y, sin pausa entre medias, el lazo pide humedad.
+  probar(Actuador::AtomizadorA, true);
+  avanzar(101, 105);
+  probar(Actuador::Ninguno, false);
+  entradas.humedad_pct = 70;
+  const SalidasControl& s = avanzar(106, 220);
+  // El B lleva 115 s y sigue; el A, con los 5 de la prueba, ha llegado a los 120.
+  espera(s.atomizador_b, true, motivo::BAJO_CONSIGNA);
+  TEST_ASSERT_TRUE(ciclo(220).atomizador_a.encendido);
+  const SalidasControl& t = ciclo(221);
+  espera(t.atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(t.atomizador_b, true, motivo::BAJO_CONSIGNA);
+  espera(avanzar(222, 226).atomizador_b, false, motivo::TIEMPO_MAXIMO);
+}
+
+void test_la_prueba_tambien_cuenta_si_hubo_un_rato_apagado_mas_corto_que_la_pausa() {
+  consignas.max_calentador_s = 60;
+  avanzar(0, 100);
+  probar(Actuador::Calentador, true);
+  avanzar(101, 105);  // encendido de 101 a 106: 5 s
+  probar(Actuador::Ninguno, false);
+  avanzar(106, 150);  // apagado mucho menos que la pausa de 300 s
+  entradas.temperatura_c = 15;
+  // Le quedan 55 s de los 60: se enciende en 151 y agota el máximo en 206.
+  espera(avanzar(151, 205).calentador, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(206).calentador, false, motivo::TIEMPO_MAXIMO);
+}
+
+void test_la_prueba_no_enciende_un_actuador_bloqueado() {
+  entradas.humedad_pct = 70;
+  const SalidasControl& s = avanzar(0, 121);
+  espera(s.atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  // La API no la admitiría; si llegara al lazo, el bloqueo sigue mandando.
+  probar(Actuador::AtomizadorA, true);
+  const SalidasControl& t = avanzar(122, 130);
+  espera(t.atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_TRUE(t.atomizador_a.bloqueo_restante_s > 0);
+}
+
+void test_la_prueba_no_se_salta_el_tiempo_maximo() {
+  // Con un máximo muy corto, la prueba lo agota como cualquier otro tramo.
+  consignas.max_ventilador_s = 3;
+  consignas.renovacion_duracion_s = 1;
+  avanzar(0, 400);
+  probar(Actuador::Ventilador, true);
+  espera(avanzar(401, 403).ventilador, true, motivo::PRUEBA);
+  const SalidasControl& s = ciclo(404);
+  espera(s.ventilador, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL(0, s.ventilador_potencia_pct);
+}
+
+void test_la_pausa_de_mantenimiento_gana_a_la_prueba() {
+  avanzar(0, 100);
+  probar(Actuador::Calentador, true);
+  espera(ciclo(101).calentador, true, motivo::PRUEBA);
+  entradas.en_pausa = true;
+  const SalidasControl& s = ciclo(102);
+  espera(s.calentador, false, motivo::PAUSA);
+  probar(Actuador::Ventilador, true);
+  espera(ciclo(103).ventilador, false, motivo::PAUSA);
+}
+
+void test_la_prueba_no_enciende_un_calentador_no_instalado() {
+  entradas.calentador_instalado = false;
+  avanzar(0, 100);
+  probar(Actuador::Calentador, true);
+  const SalidasControl& s = ciclo(101);
+  espera(s.calentador, false, motivo::NO_INSTALADO);
+  TEST_ASSERT_FALSE(s.calentador.instalado);
+}
+
+void test_la_prueba_del_ventilador_no_cuenta_como_renovacion() {
+  avanzar(0, 890);
+  // La prueba pilla el momento en que tocaba renovar (900 s): la renovación espera.
+  probar(Actuador::Ventilador, true);
+  espera(avanzar(891, 899).ventilador, true, motivo::PRUEBA);
+  probar(Actuador::Ventilador, false);
+  espera(avanzar(900, 902).ventilador, false, motivo::PRUEBA);
+  probar(Actuador::Ninguno, false);
+  // Terminada, se hace entera: 60 s desde ahora.
+  espera(ciclo(903).ventilador, true, motivo::RENOVACION);
+  espera(avanzar(904, 962).ventilador, true, motivo::RENOVACION);
+  espera(ciclo(963).ventilador, false, motivo::EN_CONSIGNA);
+}
+
+void test_la_prueba_no_cuenta_ciclos_sin_efecto() {
+  // Dos ciclos al máximo sin subir la humedad; el tercero bloquearía 30 min.
+  entradas.humedad_pct = 70;
+  avanzar(0, 120 + 300 + 120 + 300);
+  uint32_t t = 840;
+  TEST_ASSERT_FALSE(lazo->salidas().atomizador_a.sin_efecto);
+  // Una prueba con el sensor caído no dice nada del efecto: ni cuenta ni perdona.
+  entradas.sht45_ok = false;
+  probar(Actuador::AtomizadorA, true);
+  espera(avanzar(t + 1, t + 5).atomizador_a, true, motivo::PRUEBA);
+  probar(Actuador::Ninguno, false);
+  const SalidasControl& s = ciclo(t + 6);
+  espera(s.atomizador_a, false, motivo::FALLO_SENSOR);
+  TEST_ASSERT_FALSE(s.atomizador_a.sin_efecto);
+}
+
+void test_el_estado_de_la_api_lleva_el_motivo_prueba() {
+  avanzar(0, 100);
+  probar(Actuador::Ventilador, true);
+  ciclo(101);
+  Instantanea foto;
+  foto.uptime_s = 101;
+  volcar_actuadores(lazo->salidas(), foto);
+  foto.prueba_actuador = id_actuador(Actuador::Ventilador);
+  foto.prueba_restante_s = 4;
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, serializar_estado(foto)) == DeserializationError::Ok);
+  TEST_ASSERT_TRUE(d["actuadores"]["ventilador"]["encendido"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("prueba", d["actuadores"]["ventilador"]["motivo"].as<const char*>());
+  TEST_ASSERT_EQUAL(100, d["actuadores"]["ventilador"]["potencia_pct"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("ventilador", d["prueba"]["actuador"].as<const char*>());
+  TEST_ASSERT_EQUAL(4, d["prueba"]["restante_s"].as<int>());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_recien_creado_esta_todo_apagado);
@@ -1115,5 +1475,25 @@ int main(int, char**) {
   RUN_TEST(test_la_pausa_no_pone_a_cero_la_cuenta_de_ciclos_sin_efecto);
   RUN_TEST(test_el_estado_de_la_api_lleva_la_pausa_y_su_motivo);
   RUN_TEST(test_el_estado_de_la_api_refleja_la_decision_y_su_motivo);
+  RUN_TEST(test_la_prueba_se_apaga_sola_al_cumplirse_el_tiempo);
+  RUN_TEST(test_la_prueba_rechaza_las_duraciones_fuera_de_rango);
+  RUN_TEST(test_no_se_admite_una_segunda_prueba_simultanea);
+  RUN_TEST(test_no_se_repite_la_prueba_de_un_actuador_antes_de_60_s);
+  RUN_TEST(test_la_prueba_con_repeticiones_parpadea_y_termina_apagada);
+  RUN_TEST(test_la_prueba_no_se_admite_bloqueado_no_instalado_ni_en_pausa);
+  RUN_TEST(test_cortar_la_prueba_la_termina_y_la_espera_cuenta_desde_el_corte);
+  RUN_TEST(test_los_ids_de_los_actuadores_van_y_vuelven);
+  RUN_TEST(test_la_prueba_enciende_sin_mirar_sensores_y_solo_ese_actuador);
+  RUN_TEST(test_la_prueba_enciende_cada_actuador_con_el_motivo_prueba);
+  RUN_TEST(test_en_los_tramos_apagados_la_prueba_manda_sobre_el_lazo);
+  RUN_TEST(test_el_tiempo_de_la_prueba_cuenta_para_el_tiempo_maximo);
+  RUN_TEST(test_la_prueba_tambien_cuenta_si_hubo_un_rato_apagado_mas_corto_que_la_pausa);
+  RUN_TEST(test_la_prueba_no_enciende_un_actuador_bloqueado);
+  RUN_TEST(test_la_prueba_no_se_salta_el_tiempo_maximo);
+  RUN_TEST(test_la_pausa_de_mantenimiento_gana_a_la_prueba);
+  RUN_TEST(test_la_prueba_no_enciende_un_calentador_no_instalado);
+  RUN_TEST(test_la_prueba_del_ventilador_no_cuenta_como_renovacion);
+  RUN_TEST(test_la_prueba_no_cuenta_ciclos_sin_efecto);
+  RUN_TEST(test_el_estado_de_la_api_lleva_el_motivo_prueba);
   return UNITY_END();
 }

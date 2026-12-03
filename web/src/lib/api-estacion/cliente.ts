@@ -19,7 +19,9 @@ import {
   type FalloSensor,
   type InfoEstacion,
   type InfoOta,
+  type IdActuador,
   type Pausa,
+  type Prueba,
 } from "./tipos";
 
 /**
@@ -167,7 +169,26 @@ function leerActuador(a: Record<string, unknown>, ruta: string): EstadoActuador 
     bloqueo_restante_s: numero(a, "bloqueo_restante_s", ruta),
   };
   if ("potencia_pct" in a) actuador.potencia_pct = numero(a, "potencia_pct", ruta);
+  // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
+  if ("salida" in a && a.salida !== null) {
+    const s = objeto(a, "salida", ruta);
+    const nivel = texto(s, "nivel", `${ruta}salida.`);
+    if (nivel !== "alto" && nivel !== "bajo") throw new CampoInvalido(`${ruta}salida.nivel no es alto ni bajo`);
+    actuador.salida = {
+      pin: numero(s, "pin", `${ruta}salida.`),
+      activo_bajo: booleano(s, "activo_bajo", `${ruta}salida.`),
+      nivel,
+    };
+  }
   return actuador;
+}
+
+function leerPrueba(p: Record<string, unknown>, ruta: string): Prueba {
+  const actuador = campo(p, "actuador", ruta);
+  if (actuador !== null && typeof actuador !== "string") {
+    throw new CampoInvalido(`${ruta}actuador no es un texto ni null`);
+  }
+  return { activa: booleano(p, "activa", ruta), actuador, restante_s: numero(p, "restante_s", ruta) };
 }
 
 function leerPausa(p: Record<string, unknown>, ruta: string): Pausa {
@@ -235,6 +256,9 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     // Opcional: solo lo mandan los firmwares con la capacidad `pausa`.
     const pausa = "pausa" in v && v.pausa !== null ? leerPausa(objeto(v, "pausa"), "pausa.") : undefined;
 
+    // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
+    const prueba = "prueba" in v && v.prueba !== null ? leerPrueba(objeto(v, "prueba"), "prueba.") : undefined;
+
     return {
       nombre: texto(v, "nombre"),
       ...(mac ? { mac } : {}),
@@ -267,6 +291,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       fallos,
       ...(diagnostico ? { diagnostico } : {}),
       ...(pausa ? { pausa } : {}),
+      ...(prueba ? { prueba } : {}),
     };
   });
 }
@@ -332,6 +357,14 @@ export function comprobarPausa(v: unknown): Pausa {
   });
 }
 
+/** Valida la respuesta de `POST /api/prueba`. */
+export function comprobarPrueba(v: unknown): Prueba {
+  return validar("/api/prueba", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerPrueba(v, "");
+  });
+}
+
 export class ClienteEstacion {
   private readonly base: string;
   private readonly timeoutMs: number;
@@ -350,12 +383,22 @@ export class ClienteEstacion {
     this.token = opciones.token || null;
   }
 
-  private async peticion(metodo: "GET" | "PUT" | "POST" | "DELETE", ruta: string, cuerpo?: unknown): Promise<unknown> {
+  /**
+   * `clave`: la contraseña de actualización, para las rutas que la piden siempre
+   * (`POST /api/prueba`). Va en lugar del token guardado y no se guarda en ningún sitio.
+   */
+  private async peticion(
+    metodo: "GET" | "PUT" | "POST" | "DELETE",
+    ruta: string,
+    cuerpo?: unknown,
+    clave?: string,
+  ): Promise<unknown> {
     let respuesta: Response;
     const cabeceras: Record<string, string> = { Accept: "application/json" };
     if (cuerpo !== undefined) cabeceras["Content-Type"] = "application/json";
     // Los GET están abiertos: el token no viaja si no hace falta.
-    if (metodo !== "GET" && this.token) cabeceras.Authorization = `Bearer ${this.token}`;
+    if (clave !== undefined) cabeceras.Authorization = `Bearer ${clave}`;
+    else if (metodo !== "GET" && this.token) cabeceras.Authorization = `Bearer ${this.token}`;
     try {
       respuesta = await this.fetchImpl(`${this.base}${ruta}`, {
         method: metodo,
@@ -387,6 +430,9 @@ export class ClienteEstacion {
     }
 
     if (!respuesta.ok) {
+      if (respuesta.status === 401 && clave !== undefined) {
+        throw new ErrorEstacion("no_autorizado", "la contraseña de actualización no es correcta", 401);
+      }
       if (respuesta.status === 401) {
         throw new ErrorEstacion(
           "no_autorizado",
@@ -481,5 +527,20 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarPausa(await this.peticion("DELETE", "/api/pausa"));
+  }
+
+  /**
+   * `POST /api/prueba` (capacidad `prueba`): enciende una salida unos segundos, o la hace
+   * parpadear, para comprobar el cableado; se apaga sola. Pide siempre la contraseña de
+   * actualización de la estación (`clave`), tenga o no token.
+   */
+  async probarSalida(
+    prueba: { actuador: IdActuador; duracion_s: number; repeticiones?: number },
+    clave: string,
+  ): Promise<Prueba> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarPrueba(await this.peticion("POST", "/api/prueba", prueba, clave));
   }
 }

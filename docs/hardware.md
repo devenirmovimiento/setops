@@ -273,6 +273,35 @@ Los pines están en
 `firmware/include/config.h`: si cambias uno, cambia los dos sitios (y los datos de los
 esquemas, abajo).
 
+### Comprobar cada salida recién cableada
+
+Con la placa flasheada y en la WiFi no hace falta ningún programa de prueba: el panel de
+la estación en la web tiene la sección **«Probar las salidas»** (`POST /api/prueba` de
+[api.md](api.md)), que enciende una salida 5 s o la hace parpadear tres veces y la apaga
+sola. No necesita los sensores, así que vale antes de conectarlos.
+
+1. La estación tiene que tener **contraseña de actualización** (portal de configuración,
+   botón BOOT 3 s): la prueba la pide en cada envío. Sin ella responde que no se puede.
+2. Conecta **una carga cada vez**, con la caja a la vista. Los atomizadores, con agua: en
+   seco el disco se estropea, aunque sean 5 s. El calentador, sin nada encima.
+3. En la tabla de la sección, mira el **pin** de esa salida, a qué nivel **se activa** y
+   el **nivel ahora**. Con un polímetro entre ese GPIO y masa tienes que leer lo mismo
+   (alto ≈ 3,3 V, bajo ≈ 0 V) antes de pulsar nada.
+4. Pulsa **«Parpadear 3 veces»** y mira el LED del módulo (relé o MOSFET) y la carga.
+   «Encender 5 s» da tiempo a medir la tensión en la carga.
+
+| Lo que ves | Qué revisar |
+|---|---|
+| El LED del módulo cambia y la carga también | Esa salida está bien |
+| El LED no cambia | El módulo no recibe la señal o le falta alimentación: el cable del GPIO a la entrada (IN o puerta), la masa común y la tensión del módulo. Un relé de 5 V alimentado a 3,3 V puede no llegar a conmutar, y uno alimentado a 5 V puede no ver como «alto» los 3,3 V del ESP32 |
+| El LED cambia pero la carga no | El lado de potencia: con relé, la carga entre **COM y NO** (no en NC) y su alimentación; con MOSFET, la carga entre +5 V y el drenador |
+| Va al revés: encendida en reposo y se apaga en la prueba | La polaridad no coincide con el módulo: flashea el entorno que toca (`esp32dev` o `esp32dev-reles`) en vez de pasar la carga a NC |
+| La web dice que no se puede | La salida está en pausa de seguridad, la caja en pausa de mantenimiento, hay otra prueba en marcha o hace menos de 1 min de la anterior de esa salida |
+
+La prueba dura como mucho 5 s (10 s el ventilador) y cuenta para el tiempo máximo del
+actuador, así que no sirve para dejar nada encendido. Queda apuntada en los eventos de
+la estación.
+
 ### Esquemas de conexión
 
 > **Propuesta a confirmar**, igual que la tabla de pines: contrasta el esquema con la

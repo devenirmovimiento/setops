@@ -408,6 +408,21 @@ haya varios navegadores con el panel abierto.
   se apague. Queda un evento al pausar y otro al reanudar; si la pausa se acaba sola, o
   alguien la empieza por otro lado, lo anota el recolector al verlo. Las alertas de
   humedad, temperatura y CO₂ no cuentan el tiempo en pausa (ver «Alertas»).
+- **Probar las salidas** (en el panel, bajo «Ajustes de la instalación»; solo si el
+  firmware anuncia la capacidad `prueba`): para comprobar el cableado recién hecho. Una
+  tabla con cada salida instalada: su GPIO, a qué nivel se activa, el nivel que el
+  firmware pone ahora en el pin y si el relé o el MOSFET debería estar activado (su LED,
+  encendido), para compararlo con el módulo real. Dos botones por salida, **«Encender
+  5 s»** y **«Parpadear 3 veces»** (`POST /api/prueba`), que se desactivan si la caja
+  está en pausa o la salida en pausa de seguridad. Enciende la
+  salida de verdad y sin mirar los sensores, y la sección lo advierte; debajo explica
+  qué significa cada resultado (el LED no cambia, cambia pero la carga no, va al revés).
+  Pide la **contraseña de actualización** de la estación en cada envío, tenga o no token:
+  viaja solo en esa petición, el formulario se vacía al terminar y la web no la guarda
+  ni la anota. Cada prueba aceptada deja un evento; los rechazos de la estación (falta
+  1 min para repetir, contraseña incorrecta, estación sin contraseña) salen con su motivo.
+  Pasos al cablear: «Comprobar cada salida recién cableada» en
+  [docs/hardware.md](../docs/hardware.md).
 - **Perfiles de cultivo**: el desplegable rellena humedad, CO₂, temperatura y renovación
   con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay cuatro
   predefinidos en `src/lib/perfiles.ts` (incubación, fructificación de gírgola —los
@@ -668,6 +683,9 @@ el CO₂ sin lectura hasta la siguiente medida.
 Y la pausa de mantenimiento (`POST` y `DELETE /api/pausa`), como el firmware: todo
 apagado con el motivo `pausa`, los bloqueos siguen contando y al terminar se hace entera
 la renovación que quedó a medias.
+Y la prueba de salidas (`POST /api/prueba`), con los mismos límites y rechazos que el
+firmware y siempre con la contraseña de `--clave-ota`; el estado lleva `prueba` y la
+`salida` de cada actuador (los GPIO del firmware, activas a nivel alto).
 Con `--token` anuncia `auth: "token"` y `PUT /api/consignas`, `PUT /api/ajustes`,
 `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` responden `401` sin `Authorization: Bearer` con la contraseña
 de `--clave-ota` (por defecto `simulador`), como una placa con esa casilla marcada: en el

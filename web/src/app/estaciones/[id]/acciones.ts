@@ -2,7 +2,8 @@
 
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
 // ajustes de instalación (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
-// pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
+// pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), probar sus salidas
+// al cablear (POST /api/prueba), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
 // guardar el token que la estación pide en las escrituras.
 // La llamada a la estación sale del servidor.
 
@@ -11,8 +12,15 @@ import { exigirSesion } from "@/lib/sesion-servidor";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "@/lib/api-estacion/consignas";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
+import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
-import { CAPACIDADES, type Ajustes, type Consignas, type DetalleError } from "@/lib/api-estacion/tipos";
+import {
+  CAPACIDADES,
+  NOMBRES_ACTUADOR,
+  type Ajustes,
+  type Consignas,
+  type DetalleError,
+} from "@/lib/api-estacion/tipos";
 import {
   calibracionIncierta,
   describirCambiosAjustes,
@@ -47,6 +55,7 @@ import {
   anotarCambioConsignas,
   anotarFinPausa,
   anotarPausa,
+  anotarPruebaSalida,
 } from "@/lib/eventos";
 import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware } from "@/lib/ota";
 import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
@@ -445,6 +454,73 @@ export async function pausarCaja(_previo: EstadoAccionPausa | null, datos: FormD
           ? `No se ha podido reanudar: ${e.message}. La pausa termina sola cuando se le acabe el tiempo.`
           : `No se ha podido pausar: ${e.message}. La caja sigue regulando como estaba.`,
       );
+    }
+    console.error(e);
+    return respuesta(false, `${nada} por un error de la web.`);
+  }
+}
+
+export interface EstadoAccionPrueba {
+  ok: boolean;
+  mensaje: string;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Prueba de una salida (`POST /api/prueba`): `prueba` es `<actuador>:<modo>`, con los modos
+ * de `PRUEBAS_DEL_PANEL`. La contraseña de actualización llega en el formulario y solo se
+ * usa para esta petición: no se guarda ni se anota. Deja un evento y sondea la estación
+ * para que el panel enseñe ya la salida encendida.
+ */
+export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: FormData): Promise<EstadoAccionPrueba> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionPrueba => ({ ok, mensaje, marca: Date.now() });
+  const nada = "No se ha encendido nada";
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.prueba)) {
+    return respuesta(false, "El firmware de esta estación no admite la prueba de salidas: actualízalo.");
+  }
+
+  const [actuador, modo] = String(datos.get("prueba") ?? "").split(":");
+  const pedida = Object.hasOwn(PRUEBAS_DEL_PANEL, modo ?? "")
+    ? PRUEBAS_DEL_PANEL[modo as keyof typeof PRUEBAS_DEL_PANEL]
+    : null;
+  const leida = pedida
+    ? validarPrueba({ actuador, duracion_s: pedida.duracion_s, repeticiones: pedida.repeticiones })
+    : null;
+  if (!leida?.ok) return respuesta(false, `${nada}: esa prueba no existe.`);
+  const clave = datos.get("clave");
+  if (typeof clave !== "string" || clave === "") {
+    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+  }
+
+  const nombre = NOMBRES_ACTUADOR[leida.actuador] ?? leida.actuador;
+  const prueba = { actuador: leida.actuador, duracion_s: leida.duracion_s, repeticiones: leida.repeticiones };
+  try {
+    await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).probarSalida(prueba, clave);
+    try {
+      anotarPruebaSalida(estacion.id, prueba);
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar la prueba de salida: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    const total_s = duracionTotal_s(prueba.duracion_s, prueba.repeticiones);
+    return respuesta(
+      true,
+      prueba.repeticiones > 1
+        ? `${nombre} de «${estacion.nombre}»: parpadea ${prueba.repeticiones} veces y se queda apagado en ${total_s} s. Mira el LED de su relé y la carga.`
+        : `${nombre} de «${estacion.nombre}»: encendido ${prueba.duracion_s} s; se apaga solo. Mira el LED de su relé y la carga.`,
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+      return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
     }
     console.error(e);
     return respuesta(false, `${nada} por un error de la web.`);
