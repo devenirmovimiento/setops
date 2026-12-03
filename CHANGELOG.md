@@ -10,6 +10,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Tema oscuro: sigue al sistema por defecto y se puede fijar con el conmutador «Auto /
+  Claro / Oscuro» de la cabecera, que funciona sin JavaScript y se recuerda en la cookie
+  `setops_tema`. Las gráficas cambian de colores con el tema y el contraste de los dos
+  se comprueba en los tests.
 - Histórico de 90 días y 1 año, sacado de una tabla nueva de resúmenes por hora
   (`lecturas_hora`: media, mínimo y máximo) que el recolector rellena al cerrar cada hora
   y la web completa por lotes al arrancar. Retención opcional de las lecturas por minuto

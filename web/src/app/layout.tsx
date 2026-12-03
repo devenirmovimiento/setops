@@ -1,6 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { BotonSalir } from "./componentes/boton-salir";
+import { ConmutadorTema } from "./componentes/conmutador-tema";
+import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,9 +11,19 @@ export const metadata: Metadata = {
   description: "Estaciones automatizadas de cultivo de setas",
 };
 
-export default function Layout({ children }: { children: React.ReactNode }) {
+// Mismos colores que --fondo en globals.css (claro y oscuro): barra del navegador del móvil.
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f1ea" },
+    { media: "(prefers-color-scheme: dark)", color: "#171613" },
+  ],
+};
+
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const tema = leerTema((await cookies()).get(COOKIE_TEMA)?.value);
   return (
-    <html lang="es">
+    <html lang="es" data-tema={atributoTema(tema)}>
       <body>
         <a className="saltar" href="#contenido">
           Saltar al contenido
@@ -24,6 +37,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/">Estaciones</Link>
             <Link href="/cultivos">Cultivos</Link>
           </nav>
+          <ConmutadorTema tema={tema} />
           <BotonSalir />
         </header>
         <main id="contenido" tabIndex={-1}>

@@ -286,13 +286,17 @@ describe("acciones de servidor", () => {
     estacion: () => import("@/app/estaciones/[id]/acciones"),
   };
 
+  // Acciones que no exigen sesión a propósito: solo guardan una preferencia de
+  // presentación en una cookie y tienen que funcionar también en /entrar.
+  const SIN_SESION = new Set(["portada.cambiarTema"]);
+
   it("todas rechazan las llamadas sin sesión, sin tocar la base de datos", async () => {
     process.env.SETOPS_CLAVE = CLAVE;
     const { SinSesion } = await import("@/lib/sesion-servidor");
     let comprobadas = 0;
     for (const [nombre, cargar] of Object.entries(modulos)) {
       for (const [exportada, valor] of Object.entries(await cargar())) {
-        if (typeof valor !== "function") continue;
+        if (typeof valor !== "function" || SIN_SESION.has(`${nombre}.${exportada}`)) continue;
         const datos = new FormData();
         datos.set("id", "1");
         datos.set("estacion_id", "1");

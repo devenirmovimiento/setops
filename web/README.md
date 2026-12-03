@@ -313,6 +313,16 @@ haya varios navegadores con el panel abierto.
   contraste AA de 4,5:1 (comprobados en `tests/accesibilidad.test.ts`) y sin animaciones
   con `prefers-reduced-motion`. Los avisos y las alertas no son regiones vivas: a los
   lectores de pantalla se les anuncia solo el que aparece, no la lista en cada refresco.
+- **Tema claro y oscuro**: por defecto sigue al sistema (`prefers-color-scheme`). El
+  conmutador de la cabecera («Auto», «Claro», «Oscuro») es un formulario con acción de
+  servidor, así que funciona sin JavaScript y también en `/entrar`, sin sesión: guarda la
+  cookie `setops_tema` (`claro` u `oscuro`, un año, `path=/`, `SameSite=Lax`; «Auto» la
+  borra) y el servidor pinta `data-tema` en `<html>` ya en el primer HTML, sin parpadeo.
+  Los colores son variables de `src/app/globals.css`: en `:root` van los valores claros y,
+  dentro de `@supports (color: light-dark(...))`, cada una como
+  `light-dark(<claro>, <oscuro>)`; `color-scheme` decide cuál se usa. Un navegador sin
+  `light-dark()` se queda en claro. Los tests comprueban el contraste de los dos temas y
+  que no haya colores escritos a mano fuera de esas variables.
 - **Cambiar consignas** (en el panel de cada estación): un formulario con las once
   consignas de `PUT /api/consignas`, cada una con su rango al lado. Avisa mientras se
   escribe de lo que está fuera de rango o incumple una regla entre campos (p. ej. HR
