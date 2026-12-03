@@ -93,6 +93,11 @@ void ota_a_json(const InfoOta& ota, JsonObject destino) {
   destino["confirmado"] = ota.confirmado;
 }
 
+void pausa_a_json(bool activa, uint32_t restante_s, JsonObject destino) {
+  destino["activa"] = activa;
+  destino["restante_s"] = activa ? restante_s : 0;
+}
+
 void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino) {
   destino["motivo_reinicio"] = diagnostico.motivo_reinicio;
   destino["memoria_libre_bytes"] = diagnostico.memoria_libre_bytes;
@@ -180,6 +185,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
 
   ota_a_json(estado.ota, destino["ota"].to<JsonObject>());
   diagnostico_a_json(estado.diagnostico, destino["diagnostico"].to<JsonObject>());
+  pausa_a_json(estado.pausa_activa, estado.pausa_restante_s, destino["pausa"].to<JsonObject>());
 }
 
 std::string serializar_estado(const Instantanea& estado) {

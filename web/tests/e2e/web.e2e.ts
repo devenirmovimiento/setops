@@ -120,6 +120,34 @@ describe("web contra el simulador", () => {
     expect(portada).toContain("SHT45: El SHT45 no responde en 0x44");
   });
 
+  it("el panel ofrece pausar la caja y, en pausa, lo dice y ofrece reanudar", async () => {
+    const { id, sim } = e.estaciones.caja1;
+    const seccion = (pagina: string) => /<section id="pausa">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
+    const antes = seccion(await html(`/estaciones/${id}`));
+    expect(antes).toContain("Pausar la caja");
+    expect(antes).toContain('data-pausa="no"');
+    for (const minutos of [10, 20, 30]) expect(antes).toContain(`>Pausar ${minutos} min</button>`);
+    expect(antes).not.toContain("Reanudar");
+
+    sim.estacion.pausar(600);
+    try {
+      // El panel lo enseña en cuanto el recolector vuelve a sondear (cada 10 s).
+      let pagina = "";
+      for (let i = 0; i < 30 && !seccion(pagina).includes('data-pausa="activa"'); i++) {
+        await new Promise((ok) => setTimeout(ok, 1000));
+        pagina = await html(`/estaciones/${id}`);
+      }
+      expect(seccion(pagina)).toContain('data-pausa="activa"');
+      expect(seccion(pagina)).toContain("La caja está en pausa:");
+      expect(seccion(pagina)).toMatch(/<button[^>]*name="reanudar"[^>]*>Reanudar<\/button>/);
+      expect(pagina).toContain("En pausa de mantenimiento: todo apagado");
+      expect(pagina).toContain('<span class="detalle">en pausa');
+      expect(pagina).not.toContain('<span class="estado">encendido</span>');
+    } finally {
+      sim.estacion.reanudar();
+    }
+  }, 60_000);
+
   it("la página de recetas lista las predefinidas y el alta de cultivos las ofrece", async () => {
     const recetas = await html("/recetas");
     expect(recetas).toContain('data-receta="Gírgola"');

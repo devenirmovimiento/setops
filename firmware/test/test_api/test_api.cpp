@@ -23,6 +23,8 @@ Entorno entorno;
 ResultadoCalibracionCo2 resultado_calibracion;
 int calibraciones;
 int ultima_referencia_ppm;
+PausaMantenimiento pausa;
+uint32_t reloj;
 
 Instantanea foto_base() {
   Instantanea f;
@@ -136,6 +138,10 @@ void setUp() {
     ultima_referencia_ppm = referencia_ppm;
     return resultado_calibracion;
   };
+  pausa = PausaMantenimiento();
+  reloj = 1000;
+  entorno.pausa = &pausa;
+  entorno.reloj_s = []() { return reloj; };
 }
 
 void tearDown() {}
@@ -148,7 +154,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -158,15 +164,16 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(5, lista.size());
+  TEST_ASSERT_EQUAL(6, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::AJUSTES, lista[3].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CALIBRACION_CO2, lista[4].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::PAUSA, lista[5].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -193,7 +200,8 @@ void test_estado_con_todo_en_orden() {
       ACTUADORES_SIN_CONTROL + "\"fallos\":[],"
       "\"ota\":{\"habilitado\":false,\"particion\":null,\"confirmado\":true},"
       "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
-      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262}}";
+      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262},"
+      "\"pausa\":{\"activa\":false,\"restante_s\":0}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -231,7 +239,8 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
       "\"mensaje\":\"El SHT45 no responde en 0x44\",\"desde_s\":90047}],"
       "\"ota\":{\"habilitado\":true,\"particion\":\"app0\",\"confirmado\":true},"
       "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
-      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262}}";
+      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262},"
+      "\"pausa\":{\"activa\":false,\"restante_s\":0}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -704,6 +713,121 @@ void test_ruta_que_no_existe() {
   TEST_ASSERT_EQUAL_STRING("", pedir("GET", "/api/nada").allow.c_str());
 }
 
+// --- /api/pausa ---
+
+Respuesta post_pausa(const std::string& cuerpo, const char* tipo = "application/json") {
+  Peticion p;
+  p.metodo = "POST";
+  p.ruta = "/api/pausa";
+  if (tipo != nullptr) {
+    p.tiene_tipo_contenido = true;
+    p.tipo_contenido = tipo;
+  }
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  return atender(p, entorno);
+}
+
+void test_pausa_empieza_se_alarga_y_termina() {
+  Respuesta r = post_pausa("{\"duracion_s\":600}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"activa\":true,\"restante_s\":600}", r.cuerpo.c_str());
+  TEST_ASSERT_TRUE(pausa.activa(reloj));
+
+  // Otra petición la alarga desde ahora; una más corta no la acorta.
+  reloj += 100;
+  r = post_pausa("{\"duracion_s\":1800}");
+  TEST_ASSERT_EQUAL_STRING("{\"activa\":true,\"restante_s\":1800}", r.cuerpo.c_str());
+  reloj += 100;
+  r = post_pausa("{\"duracion_s\":60}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"activa\":true,\"restante_s\":1700}", r.cuerpo.c_str());
+
+  r = pedir("DELETE", "/api/pausa");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"activa\":false,\"restante_s\":0}", r.cuerpo.c_str());
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
+  // Terminar sin pausa en curso no es un error.
+  r = pedir("DELETE", "/api/pausa");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"activa\":false,\"restante_s\":0}", r.cuerpo.c_str());
+}
+
+void test_pausa_acepta_los_limites_y_los_enteros_con_decimales_a_cero() {
+  TEST_ASSERT_EQUAL(200, post_pausa("{\"duracion_s\":60}").codigo);
+  TEST_ASSERT_EQUAL_UINT32(60, pausa.restante_s(reloj));
+  TEST_ASSERT_EQUAL(200, post_pausa("{\"duracion_s\":1800.0}").codigo);
+  TEST_ASSERT_EQUAL_UINT32(1800, pausa.restante_s(reloj));
+}
+
+void test_pausa_fuera_de_rango_da_422() {
+  const char* const malas[] = {"{\"duracion_s\":59}", "{\"duracion_s\":1801}",
+                               "{\"duracion_s\":0}", "{\"duracion_s\":-600}",
+                               "{\"duracion_s\":86400}"};
+  for (const char* mala : malas) {
+    Respuesta r = post_pausa(mala);
+    espera_error(r, 422, "pausa_invalida");
+    JsonDocument d;
+    deserializeJson(d, r.cuerpo);
+    TEST_ASSERT_EQUAL_STRING("duracion_s", d["error"]["detalles"][0]["campo"].as<const char*>());
+    TEST_ASSERT_EQUAL_STRING("debe estar entre 60 y 1800",
+                             d["error"]["detalles"][0]["motivo"].as<const char*>());
+  }
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
+}
+
+void test_pausa_que_no_es_un_entero_falta_o_lleva_otros_campos_da_422() {
+  const char* const malas[] = {"{\"duracion_s\":600.5}", "{\"duracion_s\":\"600\"}",
+                               "{\"duracion_s\":true}",  "{\"duracion_s\":null}",
+                               "{}",                       "{\"minutos\":10}",
+                               "{\"duracion_s\":600,\"otro\":1}"};
+  for (const char* mala : malas) espera_error(post_pausa(mala), 422, "pausa_invalida");
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
+
+  // Una duración que no vale no toca la pausa que hubiera.
+  post_pausa("{\"duracion_s\":600}");
+  espera_error(post_pausa("{\"duracion_s\":5}"), 422, "pausa_invalida");
+  TEST_ASSERT_EQUAL_UINT32(600, pausa.restante_s(reloj));
+}
+
+void test_pausa_errores_de_forma() {
+  espera_error(post_pausa("{no es json"), 400, "json_invalido");
+  espera_error(post_pausa("[600]"), 400, "json_invalido");
+  espera_error(post_pausa("{\"duracion_s\":600}", nullptr), 415, "tipo_no_soportado");
+  espera_error(post_pausa("{\"duracion_s\":600}", "text/plain"), 415, "tipo_no_soportado");
+  espera_error(post_pausa(std::string(CUERPO_MAXIMO + 1, ' ')), 413, "cuerpo_demasiado_grande");
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
+}
+
+void test_pausa_con_otros_metodos_da_405() {
+  const char* const metodos[] = {"GET", "PUT", "PATCH", "HEAD"};
+  for (const char* metodo : metodos) {
+    Respuesta r = pedir(metodo, "/api/pausa");
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("POST, DELETE", r.allow.c_str());
+  }
+  espera_error(pedir("POST", "/api/pausa/"), 404, "no_encontrado");
+}
+
+void test_pausa_mientras_arranca() {
+  entorno.pausa = nullptr;
+  espera_error(post_pausa("{\"duracion_s\":600}"), 503, "ocupado");
+  espera_error(pedir("DELETE", "/api/pausa"), 503, "ocupado");
+  entorno.pausa = &pausa;
+  entorno.reloj_s = nullptr;
+  espera_error(post_pausa("{\"duracion_s\":600}"), 503, "ocupado");
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
+}
+
+void test_estado_lleva_la_pausa() {
+  foto.pausa_activa = true;
+  foto.pausa_restante_s = 432;
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/estado").cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_TRUE(d["pausa"]["activa"].as<bool>());
+  TEST_ASSERT_EQUAL(432, d["pausa"]["restante_s"].as<int>());
+}
+
 // ---- Token de las escrituras -------------------------------------------------------
 
 const char* const TOKEN = "clave-secreta-123";
@@ -734,6 +858,8 @@ const Escritura ESCRITURAS[] = {
     {"PUT", "/api/consignas", "{\"humedad\":{\"objetivo_pct\":85}}"},
     {"PUT", "/api/ajustes", "{\"altitud_m\":650}"},
     {"POST", "/api/calibracion/co2", "{\"referencia_ppm\":420}"},
+    {"POST", "/api/pausa", "{\"duracion_s\":600}"},
+    {"DELETE", "/api/pausa", ""},
 };
 
 void espera_no_autorizado(const Respuesta& r) {
@@ -754,6 +880,10 @@ void test_token_de_las_escrituras_sale_de_la_clave_de_actualizacion() {
   TEST_ASSERT_TRUE(es_escritura("PUT", "/api/consignas"));
   TEST_ASSERT_TRUE(es_escritura("PUT", "/api/ajustes"));
   TEST_ASSERT_TRUE(es_escritura("POST", "/api/calibracion/co2"));
+  TEST_ASSERT_TRUE(es_escritura("POST", "/api/pausa"));
+  TEST_ASSERT_TRUE(es_escritura("DELETE", "/api/pausa"));
+  TEST_ASSERT_FALSE(es_escritura("GET", "/api/pausa"));
+  TEST_ASSERT_FALSE(es_escritura("DELETE", "/api/consignas"));
   TEST_ASSERT_FALSE(es_escritura("GET", "/api/consignas"));
   TEST_ASSERT_FALSE(es_escritura("GET", "/api/ajustes"));
   TEST_ASSERT_FALSE(es_escritura("GET", "/api/estado"));
@@ -782,6 +912,11 @@ void test_con_token_las_escrituras_sin_cabecera_o_con_otro_dan_401() {
   TEST_ASSERT_EQUAL(0, guardados);
   TEST_ASSERT_EQUAL(0, ajustes_guardados);
   TEST_ASSERT_EQUAL(0, calibraciones);
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
+  // Tampoco se termina sin token una pausa en curso.
+  pausa.empezar(reloj, 600);
+  espera_no_autorizado(escribir("DELETE", "/api/pausa", "", nullptr));
+  TEST_ASSERT_TRUE(pausa.activa(reloj));
   TEST_ASSERT_EQUAL_STRING(FABRICA, serializar_consignas(consignas).c_str());
   TEST_ASSERT_EQUAL(ajustes_de_fabrica().altitud_m, ajustes.altitud_m);
 }
@@ -819,6 +954,13 @@ void test_con_token_correcto_las_escrituras_funcionan() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL(1, calibraciones);
   TEST_ASSERT_EQUAL(420, ultima_referencia_ppm);
+
+  r = escribir("POST", "/api/pausa", ESCRITURAS[3].cuerpo, "Bearer clave-secreta-123");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_TRUE(pausa.activa(reloj));
+  r = escribir("DELETE", "/api/pausa", "", "Bearer clave-secreta-123");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
 }
 
 void test_con_token_los_get_siguen_abiertos_y_no_lo_ensenan() {
@@ -852,6 +994,8 @@ void test_con_token_el_metodo_equivocado_y_la_ruta_que_no_existe_no_piden_token(
   espera_error(r, 405, "metodo_no_permitido");
   TEST_ASSERT_EQUAL_STRING("GET, PUT", r.allow.c_str());
   espera_error(pedir("GET", "/api/calibracion/co2"), 405, "metodo_no_permitido");
+  espera_error(pedir("GET", "/api/pausa"), 405, "metodo_no_permitido");
+  espera_error(pedir("PUT", "/api/pausa"), 405, "metodo_no_permitido");
   espera_error(pedir("PUT", "/api/estado"), 405, "metodo_no_permitido");
   espera_error(pedir("PUT", "/api/nada"), 404, "no_encontrado");
 }
@@ -918,6 +1062,14 @@ int main(int, char**) {
   RUN_TEST(test_calibracion_co2_metodo_incorrecto);
   RUN_TEST(test_calibracion_co2_errores_de_forma);
   RUN_TEST(test_calibracion_co2_mientras_arranca);
+  RUN_TEST(test_pausa_empieza_se_alarga_y_termina);
+  RUN_TEST(test_pausa_acepta_los_limites_y_los_enteros_con_decimales_a_cero);
+  RUN_TEST(test_pausa_fuera_de_rango_da_422);
+  RUN_TEST(test_pausa_que_no_es_un_entero_falta_o_lleva_otros_campos_da_422);
+  RUN_TEST(test_pausa_errores_de_forma);
+  RUN_TEST(test_pausa_con_otros_metodos_da_405);
+  RUN_TEST(test_pausa_mientras_arranca);
+  RUN_TEST(test_estado_lleva_la_pausa);
   RUN_TEST(test_ruta_que_no_existe);
   RUN_TEST(test_token_de_las_escrituras_sale_de_la_clave_de_actualizacion);
   RUN_TEST(test_con_token_las_escrituras_sin_cabecera_o_con_otro_dan_401);

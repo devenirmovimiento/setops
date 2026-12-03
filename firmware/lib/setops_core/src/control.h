@@ -89,6 +89,29 @@ class VigilanteEfecto {
   uint32_t sin_efecto_desde_s_ = 0;
 };
 
+// Pausa de mantenimiento (`POST` y `DELETE /api/pausa`): la persona abre la caja para
+// cosechar o limpiar y durante unos minutos no debe nebulizar, ventilar ni calentar.
+// Vive en RAM: un reinicio la termina. Solo dice si está activa; quien apaga es el lazo
+// (`EntradasControl::en_pausa`).
+constexpr uint32_t PAUSA_MINIMA_S = 60;
+constexpr uint32_t PAUSA_MAXIMA_S = 1800;
+
+class PausaMantenimiento {
+ public:
+  // Empieza la pausa o la alarga: queda activa hasta `ahora_s + duracion_s`, salvo que
+  // ya fuera a durar más (pedirla otra vez nunca la acorta; para eso está terminar()).
+  void empezar(uint32_t ahora_s, uint32_t duracion_s);
+  void terminar();
+  bool activa(uint32_t ahora_s) const { return restante_s(ahora_s) > 0; }
+  // Segundos que le quedan; 0 si no hay pausa.
+  uint32_t restante_s(uint32_t ahora_s) const;
+
+ private:
+  bool hay_ = false;
+  uint32_t desde_s_ = 0;
+  uint32_t duracion_s_ = 0;
+};
+
 // Lo que el lazo necesita saber en cada ciclo. Un sensor que no está `ok` no se usa:
 // sus valores se ignoran.
 struct EntradasControl {
@@ -99,6 +122,10 @@ struct EntradasControl {
   bool scd40_ok = false;
   int co2_ppm = 0;
   bool calentador_instalado = true;
+  // Pausa de mantenimiento en curso: todo apagado con el motivo `pausa`. Solo añade
+  // apagado: los tiempos máximos, sus pausas de seguridad y `sin_efecto` siguen contando
+  // como si el control no pidiera nada.
+  bool en_pausa = false;
 };
 
 struct SalidasControl {
@@ -114,7 +141,9 @@ void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto);
 
 // Nada más crearse está en estado seguro: todo apagado. La primera llamada a
 // actualizar() empieza una renovación de aire; atomizadores y calentador no se
-// encienden hasta que el SHT45 da una lectura válida.
+// encienden hasta que el SHT45 da una lectura válida. Con `en_pausa` no enciende nada;
+// al terminar decide de nuevo desde apagado y hace entera la renovación que quedó a medias
+// o que tocaba durante la pausa.
 class LazoControl {
  public:
   LazoControl();

@@ -10,9 +10,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
+import { validarPausa } from "../src/lib/api-estacion/pausa";
 import {
   CAPACIDADES,
   CODIGO_SIN_EFECTO,
+  MOTIVO_PAUSA,
   REFERENCIA_CO2_MAXIMA_PPM,
   REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
@@ -24,6 +26,7 @@ import {
   type FalloSensor,
   type IdActuador,
   type InfoEstacion,
+  type Pausa,
   type SensorId,
 } from "../src/lib/api-estacion/tipos";
 
@@ -56,8 +59,8 @@ export interface OpcionesSimulador {
    */
   claveOta?: string | null;
   /**
-   * Las escrituras (`PUT /api/consignas`, `PUT /api/ajustes`, `POST /api/calibracion/co2`)
-   * piden `claveOta` como token, igual que el firmware con esa casilla marcada en su
+   * Las escrituras (`PUT /api/consignas`, `PUT /api/ajustes`, `POST /api/calibracion/co2`,
+   * `POST` y `DELETE /api/pausa`) piden `claveOta` como token, igual que el firmware con esa casilla marcada en su
    * portal. Sin `claveOta` no tiene efecto. Por defecto, apagado.
    */
   tokenEnEscrituras?: boolean;
@@ -195,6 +198,8 @@ export class EstacionSimulada {
   tokenEnEscrituras: boolean;
   /** Si es `false` imita un firmware anterior al 0.3.0: sin capacidad `ota` ni la ruta. */
   conOta = true;
+  /** Si es `false` imita un firmware sin la pausa de mantenimiento: ni la capacidad ni la ruta ni el grupo. */
+  conPausa = true;
   /** Partición de aplicación en marcha; cambia con cada actualización. */
   particion: "app0" | "app1" = "app0";
   /** El firmware recién llegado por OTA está a prueba hasta llevar 60 s en marcha. */
@@ -226,6 +231,10 @@ export class EstacionSimulada {
   /** Tras recalibrar, el SCD40 no tiene lectura hasta su siguiente medida. */
   private scd40SinLectura = false;
   private renovacionDesde_s = 0;
+  /** `uptime_s` en que termina la pausa de mantenimiento; `null` si no hay. En RAM, como el firmware. */
+  private pausaHasta_s: number | null = null;
+  /** La pausa cortó una renovación o le tocaba otra: al terminar se hace entera. */
+  private renovacionPendiente = false;
   private enRenovacion = false;
   private ventiladorPorCo2 = false;
   private readonly aleatorio: () => number;
@@ -324,6 +333,29 @@ export class EstacionSimulada {
     return { referencia_ppm, correccion_ppm };
   }
 
+  /** `pausa` de `/api/estado` y respuesta de `POST` y `DELETE /api/pausa`. */
+  pausa(): Pausa {
+    const restante_s = this.pausaHasta_s === null ? 0 : Math.max(0, this.pausaHasta_s - this.uptime_s);
+    return { activa: restante_s > 0, restante_s };
+  }
+
+  /**
+   * Empieza la pausa de mantenimiento o la alarga (nunca la acorta), como `POST /api/pausa`.
+   * Apaga todo al momento; en el firmware, en el siguiente ciclo del lazo.
+   */
+  pausar(duracion_s: number): Pausa {
+    if (duracion_s > this.pausa().restante_s) this.pausaHasta_s = this.uptime_s + duracion_s;
+    this.controlar(0);
+    return this.pausa();
+  }
+
+  /** Termina la pausa, como `DELETE /api/pausa`. El lazo vuelve a decidir desde apagado. */
+  reanudar(): Pausa {
+    this.pausaHasta_s = null;
+    this.controlar(0);
+    return this.pausa();
+  }
+
   /** Token que piden las escrituras, o `null` si están abiertas. */
   token(): string | null {
     return this.tokenEnEscrituras ? this.claveOta : null;
@@ -343,6 +375,7 @@ export class EstacionSimulada {
         CAPACIDADES.diagnostico,
         CAPACIDADES.ajustes,
         CAPACIDADES.calibracion_co2,
+        ...(this.conPausa ? [CAPACIDADES.pausa] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -375,6 +408,8 @@ export class EstacionSimulada {
         this.ultimaLectura = { sht45: 0, scd40: 0 };
         this.scd40EstableDesde_s = 0;
         this.renovacionDesde_s = 0;
+        this.pausaHasta_s = null;
+        this.renovacionPendiente = false;
         for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
         this.reiniciando = false;
       });
@@ -458,7 +493,6 @@ export class EstacionSimulada {
     this.uptime_s += dt;
     // Como el firmware: el nuevo se confirma tras 60 s de bucle principal.
     if (this.otaAPrueba && this.uptime_s >= 60) this.otaAPrueba = false;
-    const c = this.consignas;
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
 
     // Física de juguete.
@@ -477,8 +511,38 @@ export class EstacionSimulada {
       this.scd40SinLectura = false;
     }
 
+    this.controlar(dt);
+  }
+
+  /** El lazo de control: decide cada actuador. `dt` son los segundos que cuentan sus tiempos. */
+  private controlar(dt: number): void {
+    const c = this.consignas;
+    const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
     const sht = this.sensorOk("sht45");
     const scd = this.sensorOk("scd40");
+
+    // Pausa de mantenimiento: nada pide encender. Los tiempos máximos, sus pausas de
+    // seguridad y `sin_efecto` siguen contando como si el control no pidiera nada (por eso
+    // no se pasa `efecto`: la caja abierta no demuestra que el actuador sirva).
+    if (this.pausa().activa) {
+      const m = c.tiempos_maximos;
+      this.mandar(atomizador_a, false, "", MOTIVO_PAUSA, m.atomizadores_s, dt);
+      this.mandar(atomizador_b, false, "", MOTIVO_PAUSA, m.atomizadores_s, dt);
+      this.mandar(calentador, false, "", MOTIVO_PAUSA, m.calentador_s, dt);
+      this.mandar(ventilador, false, "", MOTIVO_PAUSA, m.ventilador_s, dt);
+      // Un actuador bloqueado sigue bloqueado, pero lo que se ve es la pausa.
+      for (const a of [atomizador_a, atomizador_b, calentador, ventilador]) {
+        if (a.instalado) a.motivo = MOTIVO_PAUSA;
+      }
+      this.ventiladorPorCo2 = false;
+      // La renovación a medias, o la que toque mientras tanto, se hace entera al terminar.
+      if (this.enRenovacion || this.uptime_s - this.renovacionDesde_s >= c.renovacion.periodo_s) {
+        this.renovacionPendiente = true;
+      }
+      this.enRenovacion = false;
+      return;
+    }
+    this.pausaHasta_s = null;
 
     // Humedad: histéresis sobre el SHT45. Sin SHT45, apagados.
     for (const a of [atomizador_a, atomizador_b]) {
@@ -516,7 +580,8 @@ export class EstacionSimulada {
       this.ventiladorPorCo2 = false;
     }
     const enCiclo = this.uptime_s - this.renovacionDesde_s;
-    if (enCiclo >= c.renovacion.periodo_s) this.renovacionDesde_s = this.uptime_s;
+    if (enCiclo >= c.renovacion.periodo_s || this.renovacionPendiente) this.renovacionDesde_s = this.uptime_s;
+    this.renovacionPendiente = false;
     this.enRenovacion = this.uptime_s - this.renovacionDesde_s < c.renovacion.duracion_s;
     this.mandar(
       ventilador,
@@ -599,6 +664,7 @@ export class EstacionSimulada {
         // Como el firmware: un ciclo cada 250 ms, alguno algo más largo.
         ciclo_maximo_ms: this.uptime_s > 0 ? 250 + (this.uptime_s % 13) : null,
       },
+      ...(this.conPausa ? { pausa: this.pausa() } : {}),
     };
   }
 }
@@ -724,6 +790,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       "/api/consignas": ["GET", "PUT"],
       "/api/ajustes": ["GET", "PUT"],
       "/api/calibracion/co2": ["POST"],
+      ...(estacion.conPausa ? { "/api/pausa": ["POST", "DELETE"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -743,8 +810,8 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       return enviar(res, 200, estacion.consignas);
     }
 
-    // PUT /api/consignas, PUT /api/ajustes y POST /api/calibracion/co2. Con token, antes
-    // de mirar el cuerpo, como el firmware.
+    // PUT /api/consignas, PUT /api/ajustes, POST /api/calibracion/co2 y POST y DELETE
+    // /api/pausa. Con token, antes de mirar el cuerpo, como el firmware.
     const token = estacion.token();
     if (token !== null) {
       const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
@@ -758,6 +825,11 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           { "WWW-Authenticate": "Bearer" },
         );
       }
+    }
+    // Sin cuerpo: terminar la pausa. Sin pausa en curso no es un error.
+    if (metodo === "DELETE") {
+      req.resume();
+      return enviar(res, 200, estacion.reanudar());
     }
     if (!(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
       return error(res, 415, "tipo_no_soportado", "El cuerpo debe ser application/json");
@@ -780,6 +852,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       }
       if (typeof cuerpo !== "object" || cuerpo === null || Array.isArray(cuerpo)) {
         return error(res, 400, "json_invalido", "El cuerpo debe ser un objeto JSON");
+      }
+      if (ruta === "/api/pausa") {
+        const r = validarPausa(cuerpo);
+        if (!r.ok) {
+          return error(res, 422, "pausa_invalida", "La duración no vale; la pausa sigue como estaba", r.detalles);
+        }
+        return enviar(res, 200, estacion.pausar(r.duracion_s));
       }
       if (ruta === "/api/calibracion/co2") {
         const detalles: { campo: string; motivo: string }[] = [];

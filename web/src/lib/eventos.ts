@@ -25,6 +25,8 @@ export type TipoEvento =
   | "consignas"
   | "ajustes"
   | "calibracion_co2"
+  | "pausa"
+  | "pausa_fin"
   | (string & {});
 
 export interface NuevoEvento {
@@ -225,4 +227,76 @@ export function anotarCalibracionCo2(
           datos: { referencia_ppm: resultado.referencia_ppm, codigo: resultado.incierta },
         };
   return anotarEvento(estacionId, evento, ts_s, db);
+}
+
+/** «10 min», «1 min 30 s» o «45 s», para los eventos de la pausa. */
+function minutosYSegundos(segundos: number): string {
+  const s = Math.max(0, Math.round(segundos));
+  const min = Math.floor(s / 60);
+  if (min === 0) return `${s} s`;
+  return s % 60 === 0 ? `${min} min` : `${min} min ${s % 60} s`;
+}
+
+/**
+ * Apunta que la caja queda en pausa de mantenimiento (`POST /api/pausa`): pedida desde la
+ * web, con lo que se pidió, o vista por el recolector (`origen: "estacion"`) cuando alguien
+ * la empezó por otro lado. `restante_s` es lo que le queda según la estación.
+ */
+export function anotarPausa(
+  estacionId: number,
+  pausa: { origen: "web"; duracion_s: number; restante_s: number } | { origen: "estacion"; restante_s: number },
+  ts_s?: number,
+  db?: DatabaseSync,
+): number | null {
+  const queda = minutosYSegundos(pausa.restante_s);
+  const mensaje =
+    pausa.origen === "estacion"
+      ? `Caja en pausa de mantenimiento (no pedida desde la web): atomizadores, ventilador y calentador apagados; quedan ${queda}`
+      : pausa.restante_s > pausa.duracion_s
+        ? `Pausa de ${minutosYSegundos(pausa.duracion_s)} pedida desde la web: la caja ya estaba en una más larga y le quedan ${queda}`
+        : `Caja pausada desde la web durante ${minutosYSegundos(pausa.duracion_s)}: atomizadores, ventilador y calentador apagados`;
+  return anotarEvento(estacionId, { tipo: "pausa", gravedad: "info", mensaje, datos: { ...pausa } }, ts_s, db);
+}
+
+/**
+ * Apunta el final de la pausa de mantenimiento: reanudada desde la web (`DELETE
+ * /api/pausa`) o vista por el recolector, cuando se acaba sola o por un reinicio.
+ */
+export function anotarFinPausa(
+  estacionId: number,
+  origen: "web" | "estacion",
+  ts_s?: number,
+  db?: DatabaseSync,
+): number | null {
+  return anotarEvento(
+    estacionId,
+    {
+      tipo: "pausa_fin",
+      gravedad: "info",
+      mensaje:
+        origen === "web"
+          ? "Caja reanudada desde la web: vuelve a regular"
+          : "Fin de la pausa de mantenimiento: la caja vuelve a regular",
+      datos: { origen },
+    },
+    ts_s,
+    db,
+  );
+}
+
+/**
+ * El último evento de pausa (`pausa` o `pausa_fin`) de una estación, o `null`. Con él el
+ * recolector no repite lo que ya anotó la acción del panel.
+ */
+export function ultimoEventoDePausa(
+  estacionId: number,
+  db: DatabaseSync = dbCompartida(),
+): { tipo: "pausa" | "pausa_fin"; ts: number } | null {
+  const fila = db
+    .prepare(
+      `SELECT tipo, ts FROM eventos WHERE estacion_id = ? AND tipo IN ('pausa', 'pausa_fin')
+        ORDER BY ts DESC, id DESC LIMIT 1`,
+    )
+    .get(estacionId) as { tipo: "pausa" | "pausa_fin"; ts: number } | undefined;
+  return fila ?? null;
 }

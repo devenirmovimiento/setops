@@ -66,6 +66,7 @@ export const CAPACIDADES = {
   diagnostico: "diagnostico",
   ajustes: "ajustes",
   calibracion_co2: "calibracion_co2",
+  pausa: "pausa",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -99,9 +100,13 @@ export type MotivoActuador =
   | "co2_alto"
   | "tiempo_maximo"
   | "sin_efecto"
+  | "pausa"
   | "fallo_sensor"
   | "no_instalado"
   | (string & {});
+
+/** Motivo de un actuador apagado por la pausa de mantenimiento (`POST /api/pausa`). */
+export const MOTIVO_PAUSA = "pausa";
 
 export interface EstadoActuador {
   instalado: boolean;
@@ -167,6 +172,17 @@ export interface Diagnostico {
   ciclo_maximo_ms: number | null;
 }
 
+/**
+ * Pausa de mantenimiento (capacidad `pausa`): el grupo `pausa` de `/api/estado` y la
+ * respuesta de `POST` y `DELETE /api/pausa`. Mientras está activa, todos los actuadores
+ * van apagados con el motivo `pausa`.
+ */
+export interface Pausa {
+  activa: boolean;
+  /** Segundos que le quedan; 0 si no hay pausa. */
+  restante_s: number;
+}
+
 export interface EstadoEstacion {
   nombre: string;
   /** Como en `/api/info`. Falta en firmwares anteriores a este campo. */
@@ -185,6 +201,8 @@ export interface EstadoEstacion {
   fallos: FalloSensor[];
   /** Falta en firmwares anteriores a la capacidad `diagnostico`. */
   diagnostico?: Diagnostico;
+  /** Falta en firmwares anteriores a la capacidad `pausa`. */
+  pausa?: Pausa;
 }
 
 export interface Consignas {

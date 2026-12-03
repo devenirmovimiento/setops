@@ -54,7 +54,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
-| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -78,6 +78,8 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `GET` | `/api/ajustes` | Ajustes de la instalación (calentador, altitud, autocalibración del CO₂) |
 | `PUT` | `/api/ajustes` | Cambiar ajustes de la instalación |
 | `POST` | `/api/calibracion/co2` | Recalibrar el SCD40 con una concentración de CO₂ conocida |
+| `POST` | `/api/pausa` | Empezar o alargar la pausa de mantenimiento (todo apagado unos minutos) |
+| `DELETE` | `/api/pausa` | Terminar la pausa de mantenimiento |
 | `POST` | `/api/ota` | Actualizar el firmware por WiFi (con contraseña) |
 
 ### `GET /api/info`
@@ -98,7 +100,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -114,7 +116,7 @@ Host: setops-caja1.local
 | `version` | string | SemVer del firmware |
 | `api` | entero | Versión de este contrato |
 | `hardware` | string | Placa para la que se compiló |
-| `auth` | string | `ninguna` o `token`. Con `token`, `PUT /api/consignas`, `PUT /api/ajustes` y `POST /api/calibracion/co2` piden `Authorization: Bearer` (ver «Autenticación»). No habla de `POST /api/ota`, que siempre pide contraseña |
+| `auth` | string | `ninguna` o `token`. Con `token`, `PUT /api/consignas`, `PUT /api/ajustes`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` piden `Authorization: Bearer` (ver «Autenticación»). No habla de `POST /api/ota`, que siempre pide contraseña |
 | `capacidades` | array de string | Lo que sabe hacer este firmware (ver «Capacidades» más abajo). Si falta, la web la trata como vacía |
 | `ota.habilitado` | booleano | `true` si la estación tiene contraseña de actualización y admite `POST /api/ota`. La contraseña no se expone nunca. Desde el firmware `0.3.0`; si falta `ota`, la estación no se puede actualizar por WiFi |
 | `ota.particion` | string \| null | Partición de aplicación en marcha: `app0` o `app1`. Cambia con cada actualización por WiFi |
@@ -132,6 +134,7 @@ para que la web no tenga que deducirlo de `version`:
 | `diagnostico` | El grupo `diagnostico` de `GET /api/estado`: motivo del último reinicio, memoria libre y retraso del lazo |
 | `ajustes` | `GET` y `PUT /api/ajustes`. Sin ella, el calentador solo se cambia en el portal del firmware |
 | `calibracion_co2` | `POST /api/calibracion/co2`, y además el firmware envía al SCD40 `altitud_m` y `co2_autocalibracion` de `/api/ajustes` y lo cuenta en `sensores.scd40.configurado` de `GET /api/estado`. Sin ella esos dos ajustes solo se guardan |
+| `pausa` | `POST` y `DELETE /api/pausa`, el grupo `pausa` de `GET /api/estado` y el motivo `pausa` de los actuadores |
 
 Reglas:
 
@@ -145,7 +148,7 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `ota`, `diagnostico`, `ajustes` y `calibracion_co2`. Reproduce también el
+  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2` y `pausa`. Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`).
 
 ### `GET /api/estado`
@@ -324,6 +327,9 @@ fallo:
 | `diagnostico.memoria_libre_bytes` | entero | Memoria dinámica (*heap*) libre ahora |
 | `diagnostico.memoria_minima_bytes` | entero | La menor memoria libre desde el arranque. Si baja día tras día, hay una fuga |
 | `diagnostico.ciclo_maximo_ms` | entero \| null | Mayor tiempo entre dos ciclos del lazo de control en el último minuto (ventana de entre 60 y 65 s). Lo normal es poco más de 250 ms; el lazo comparte `loop()` con el servidor web, así que un cliente lento lo alarga. `null` justo tras arrancar, antes de la primera medida |
+| `pausa` | objeto | Pausa de mantenimiento (`POST /api/pausa`), detrás de `diagnostico` (los ejemplos de arriba no lo muestran). Solo con la capacidad `pausa`. Ejemplo: `{"activa": true, "restante_s": 540}` |
+| `pausa.activa` | booleano | `true` mientras dura: todos los actuadores instalados van apagados con `motivo: "pausa"` |
+| `pausa.restante_s` | entero | Segundos que le quedan; `0` si no hay pausa |
 
 Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`.
 Si en el futuro se añade el ventilador interior de mezcla, entrará como
@@ -339,6 +345,7 @@ Si en el futuro se añade el ventilador interior de mezcla, entrará como
 | `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación, el motivo es este |
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
 | `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s` |
+| `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído |
 | `no_instalado` | apagado | La caja no tiene esa pieza |
 | `sin_control` | apagado | El firmware no tiene lazo de control (solo la versión `0.1.0`; desde la `0.2.0` no aparece): todos los actuadores instalados van apagados con este motivo |
@@ -383,6 +390,15 @@ desactivar desde la API:
   anteriores no lo hacen ni mandan ese motivo.
 - **Ventilador bloqueado**: la renovación que tocaba durante el bloqueo queda pendiente
   y se hace entera en cuanto termina.
+- **Pausa de mantenimiento** (`POST /api/pausa`): solo añade apagado. Mientras dura no se
+  enciende nada, pero los tiempos máximos, sus pausas de seguridad y el bloqueo largo de
+  `sin_efecto` siguen contando como si el control no pidiera nada: un actuador bloqueado
+  no vuelve antes por haber pausado, y una pausa más corta que `pausa_s` no pone a cero
+  el tiempo encendido acumulado. La cuenta de ciclos sin efecto tampoco se toca (la caja
+  abierta no demuestra que el actuador sirva). Al terminar, el lazo decide de nuevo desde
+  apagado, como al volver un sensor, y la renovación que la pausa cortó o que tocaba
+  mientras tanto se hace entera. Vive en RAM: un reinicio la termina, y dura como mucho
+  30 minutos por petición, así que una caja olvidada en pausa vuelve sola a regular.
 - **Firmware colgado**: un perro guardián reinicia la placa a los 30 s y arranca con
   todo apagado. La web lo ve como un `uptime_s` que vuelve a empezar y, con la capacidad
   `diagnostico`, con `diagnostico.motivo_reinicio: "perro_guardian"`.
@@ -725,6 +741,69 @@ Content-Type: application/json; charset=utf-8
 }
 ```
 
+### `POST /api/pausa` y `DELETE /api/pausa`
+
+Pausa de mantenimiento, para abrir la caja al cosechar o limpiar: durante unos minutos
+los atomizadores, el ventilador y el calentador van apagados con `motivo: "pausa"`, y
+después la caja vuelve sola a regular. Solo con la capacidad `pausa`. Con
+`auth: "token"` las dos piden `Authorization: Bearer <token>`, como las otras
+escrituras.
+
+`POST` empieza la pausa o la alarga. El cuerpo lleva solo `duracion_s`, entero de 60 a
+1800 (de 1 a 30 minutos):
+
+```http
+POST /api/pausa HTTP/1.1
+Host: setops-caja1.local
+Content-Type: application/json
+
+{ "duracion_s": 600 }
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+```
+
+```json
+{ "activa": true, "restante_s": 600 }
+```
+
+La pausa queda activa `duracion_s` segundos **desde la petición**. Si ya había una que
+iba a durar más, se queda como estaba (pedirla otra vez nunca la acorta) y `restante_s`
+dice lo que le queda de verdad. Las salidas se apagan en la siguiente vuelta del bucle
+del firmware (milisegundos): el `GET /api/estado` siguiente ya lleva `pausa.activa` y los
+actuadores con `motivo: "pausa"`.
+
+`DELETE` la termina, sin cuerpo. Sin pausa en curso responde lo mismo, no es un error:
+
+```http
+DELETE /api/pausa HTTP/1.1
+Host: setops-caja1.local
+```
+
+```json
+{ "activa": false, "restante_s": 0 }
+```
+
+Qué sigue contando durante la pausa y cómo se retoma el control al terminar, en
+«Comportamiento ante fallos (salvaguardas)». No se guarda en NVS: un reinicio la termina.
+
+Errores: `422 pausa_invalida` si `duracion_s` falta, no es un entero, está fuera de
+rango o hay otros campos (`detalles` dice cuál; la pausa que hubiera sigue como estaba),
+`400`, `413` y `415` como en las demás escrituras, `401` sin el token cuando se exige,
+`405` con cualquier otro método (`Allow: POST, DELETE`) y `503 ocupado` mientras arranca.
+
+```json
+{
+  "error": {
+    "codigo": "pausa_invalida",
+    "mensaje": "La duración no vale; la pausa sigue como estaba",
+    "detalles": [{ "campo": "duracion_s", "motivo": "debe estar entre 60 y 1800" }]
+  }
+}
+```
+
 ### `POST /api/ota`
 
 Actualiza el firmware sin cable. La estación **recibe** el binario; nunca abre ella una
@@ -834,6 +913,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
 | 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |
 | 422 | `calibracion_invalida` | Lo mismo en `POST /api/calibracion/co2` |
+| 422 | `pausa_invalida` | Lo mismo en `POST /api/pausa` |
 | 500 | `calibracion_rechazada` | El SCD40 no aceptó la recalibración |
 | 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes) anteriores siguen en uso |
 | 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
@@ -856,8 +936,8 @@ su apartado).
 
 Quien quiera que tampoco se puedan cambiar las consignas sin permiso lo activa en el
 portal de configuración de la estación (botón **BOOT** 3 s), con la casilla «Pedir esta
-contraseña también para cambiar consignas, ajustes y calibrar el CO₂». Apagado de
-fábrica.
+contraseña también para cambiar consignas, ajustes, calibrar el CO₂ y pausar la caja».
+Apagado de fábrica.
 
 - **El token es la contraseña de actualización**, la misma de `POST /api/ota`: un solo
   secreto por estación, guardado una vez en NVS y comparado con la misma función en
@@ -865,8 +945,9 @@ fábrica.
   contraseña de actualización la casilla no se puede marcar (no habría qué pedir), y al
   quitar la contraseña se apaga la protección. Cambiar la contraseña en el portal cambia
   el token.
-- Con el token activo, `PUT /api/consignas`, `PUT /api/ajustes` y
-  `POST /api/calibracion/co2` piden `Authorization: Bearer <token>`. Sin la cabecera, con
+- Con el token activo, `PUT /api/consignas`, `PUT /api/ajustes`,
+  `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` piden
+  `Authorization: Bearer <token>`. Sin la cabecera, con
   otro esquema o con un token que no vale, la estación responde `401 no_autorizado` con
   `WWW-Authenticate: Bearer` **antes de mirar el cuerpo** y no cambia nada:
 

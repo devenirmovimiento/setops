@@ -364,6 +364,15 @@ haya varios navegadores con el panel abierto.
   midiendo sin fallos), `calibracion_rechazada`, y `error_interno` o tiempo agotado,
   en que no se sabe si se aplicó. Si el firmware no anuncia esas capacidades, la sección
   dice que hay que actualizarlo.
+- **Pausar la caja** (en el panel, bajo la tarjeta de estado; solo si el firmware anuncia
+  la capacidad `pausa`): tres botones, 10, 20 o 30 minutos, que mandan `POST /api/pausa`
+  para cosechar o limpiar sin que la caja nebulice ni ventile abierta. En pausa, la
+  tarjeta (también la de la portada) lo dice con lo que queda, los actuadores salen con
+  el motivo «en pausa» y el bloque ofrece **«Reanudar»** (`DELETE /api/pausa`) y alargarla;
+  pedir menos de lo que queda no la acorta. La caja vuelve sola a regular aunque la web
+  se apague. Queda un evento al pausar y otro al reanudar; si la pausa se acaba sola, o
+  alguien la empieza por otro lado, lo anota el recolector al verlo. Las alertas de
+  humedad, temperatura y CO₂ no cuentan el tiempo en pausa (ver «Alertas»).
 - **Perfiles de cultivo**: el desplegable rellena humedad, CO₂, temperatura y renovación
   con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay cuatro
   predefinidos en `src/lib/perfiles.ts` (incubación, fructificación de gírgola —los
@@ -532,6 +541,7 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | Fallo de sensor | un fallo de `fallos` de `/api/estado` lleva activo más de 5 min (cuenta lo que dice la estación en `desde_s`). También los actuadores sin efecto (`sin_efecto`), con la clave del actuador | el sensor vuelve a leer o el actuador vuelve a tener efecto | `SETOPS_ALERTA_SENSOR_MIN` (5) |
 | Humedad o temperatura fuera de consigna | el valor de control lleva más de 30 min seguidos por debajo de objetivo − banda o por encima de objetivo + banda | vuelve a la banda | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | CO₂ por encima del máximo | lleva más de 30 min seguidos por encima de `co2.maximo_ppm` | baja del máximo | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
+| *(las tres de consigna)* | en pausa de mantenimiento (`pausa.activa`) no se evalúan: los 30 min empiezan de cero al terminar la pausa | una alerta ya activa no se resuelve durante la pausa | |
 | Actuador en tiempo máximo | un mismo actuador llega a `tiempo_maximo` 3 veces en una hora (se cuentan sus eventos `tiempo_maximo` del registro) | hay menos de 3 en la última hora | `SETOPS_ALERTA_TIEMPO_MAXIMO_VECES` (3) y `SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN` (60) |
 | Reinicio por perro guardián o caída de tensión | `diagnostico.motivo_reinicio` es `perro_guardian` o `caida_tension` y la estación lleva menos de 30 min en marcha; sin espera | aguanta 30 min sin volver a reiniciarse | `SETOPS_ALERTA_REINICIO_MIN` (30) |
 
@@ -620,8 +630,11 @@ También atiende `POST /api/calibracion/co2` con las reglas del firmware: respon
 `409 no_preparado` hasta que el SCD40 simulado lleva 3 minutos midiendo sin fallos (el
 primer minuto tras arrancar, porque empieza con dos de historia) y, tras calibrar, deja
 el CO₂ sin lectura hasta la siguiente medida.
-Con `--token` anuncia `auth: "token"` y `PUT /api/consignas`, `PUT /api/ajustes` y
-`POST /api/calibracion/co2` responden `401` sin `Authorization: Bearer` con la contraseña
+Y la pausa de mantenimiento (`POST` y `DELETE /api/pausa`), como el firmware: todo
+apagado con el motivo `pausa`, los bloqueos siguen contando y al terminar se hace entera
+la renovación que quedó a medias.
+Con `--token` anuncia `auth: "token"` y `PUT /api/consignas`, `PUT /api/ajustes`,
+`POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` responden `401` sin `Authorization: Bearer` con la contraseña
 de `--clave-ota` (por defecto `simulador`), como una placa con esa casilla marcada: en el
 panel aparece «Token de la estación» y ahí se escribe.
 Y `POST /api/ota`, con la contraseña `simulador` (otra con `--clave-ota CLAVE`, o

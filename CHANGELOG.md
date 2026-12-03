@@ -11,6 +11,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Bloque «Pausar la caja» en el panel de cada estación, si su firmware anuncia la
+  capacidad `pausa`: 10, 20 o 30 minutos y «Reanudar». La tarjeta dice que está en pausa
+  y lo que queda, los actuadores salen con el motivo «en pausa», queda un evento al
+  pausar y otro al reanudar (también si se acaba sola) y las alertas de humedad,
+  temperatura y CO₂ no cuentan ese tiempo. El simulador implementa la pausa.
 - Las gráficas de 90 días y 1 año promedian por días y tramos de 3 h de la zona de
   `SETOPS_TZ`, de medianoche a medianoche locales, en vez de en UTC. Los días de cambio
   de hora (23 o 25 h) son un solo punto. Con `SETOPS_TZ=UTC` todo sale como antes.
@@ -58,6 +63,14 @@ publica: «Publicar una versión» en [README.md](README.md).
   firmware sin esas capacidades, la sección dice que hay que actualizarlo.
 
 ### Firmware
+
+- 0.5.0. Pausa de mantenimiento para abrir la caja: `POST /api/pausa` con
+  `{"duracion_s": N}` (de 60 a 1800) apaga atomizadores, ventilador y calentador con el
+  motivo nuevo `pausa` y `DELETE /api/pausa` la termina; `/api/estado` lleva
+  `pausa: {"activa", "restante_s"}`. Vive en RAM (un reinicio la termina) y solo añade
+  apagado: tiempos máximos, pausas de seguridad y `sin_efecto` siguen contando. Al acabar
+  se decide desde apagado y la renovación pendiente se hace entera. Con `auth: "token"`
+  pide el token. Capacidad nueva `pausa`.
 
 ## Firmware 0.4.0 — 2026-12-03
 

@@ -757,6 +757,268 @@ void test_el_estado_de_la_api_cuenta_el_sin_efecto_en_fallos() {
   TEST_ASSERT_EQUAL(2, d["fallos"].as<JsonArrayConst>().size());
 }
 
+// --- Pausa de mantenimiento ---
+
+void espera_todo_en_pausa(const SalidasControl& s) {
+  espera(s.atomizador_a, false, motivo::PAUSA);
+  espera(s.atomizador_b, false, motivo::PAUSA);
+  espera(s.ventilador, false, motivo::PAUSA);
+  espera(s.calentador, false, motivo::PAUSA);
+  TEST_ASSERT_EQUAL(0, s.ventilador_potencia_pct);
+}
+
+void test_la_pausa_empieza_se_alarga_y_termina() {
+  PausaMantenimiento pausa;
+  TEST_ASSERT_FALSE(pausa.activa(0));
+  TEST_ASSERT_EQUAL_UINT32(0, pausa.restante_s(0));
+  pausa.empezar(100, 600);
+  TEST_ASSERT_TRUE(pausa.activa(100));
+  TEST_ASSERT_EQUAL_UINT32(600, pausa.restante_s(100));
+  TEST_ASSERT_EQUAL_UINT32(1, pausa.restante_s(699));
+  TEST_ASSERT_TRUE(pausa.activa(699));
+  // Se acaba sola.
+  TEST_ASSERT_FALSE(pausa.activa(700));
+  TEST_ASSERT_EQUAL_UINT32(0, pausa.restante_s(5000));
+
+  // Pedirla otra vez la alarga desde ese momento...
+  pausa.empezar(400, 600);
+  TEST_ASSERT_EQUAL_UINT32(600, pausa.restante_s(400));
+  // ...pero nunca la acorta.
+  pausa.empezar(500, 60);
+  TEST_ASSERT_EQUAL_UINT32(500, pausa.restante_s(500));
+  pausa.terminar();
+  TEST_ASSERT_FALSE(pausa.activa(500));
+  // Terminada o caducada, la siguiente empieza de cero.
+  pausa.empezar(501, 60);
+  TEST_ASSERT_EQUAL_UINT32(60, pausa.restante_s(501));
+  pausa.empezar(2000, 60);
+  TEST_ASSERT_EQUAL_UINT32(60, pausa.restante_s(2000));
+
+  // Aguanta el desbordamiento del reloj.
+  PausaMantenimiento otra;
+  otra.empezar(UINT32_MAX - 10, 100);
+  TEST_ASSERT_EQUAL_UINT32(80, otra.restante_s(9));
+  TEST_ASSERT_FALSE(otra.activa(89));
+}
+
+void test_en_pausa_todo_queda_apagado_con_motivo_pausa() {
+  // Caja seca, fría y cargada de CO2: sin pausa estaría todo encendido.
+  entradas.humedad_pct = 70.0;
+  entradas.temperatura_c = 15.0;
+  entradas.co2_ppm = 2000;
+  const SalidasControl& antes = avanzar(0, 10);
+  TEST_ASSERT_TRUE(antes.atomizador_a.encendido);
+  TEST_ASSERT_TRUE(antes.atomizador_b.encendido);
+  TEST_ASSERT_TRUE(antes.ventilador.encendido);
+  TEST_ASSERT_TRUE(antes.calentador.encendido);
+
+  entradas.en_pausa = true;
+  espera_todo_en_pausa(ciclo(11));
+  // Ni la renovación periódica (900 s) ni nada enciende mientras dure.
+  for (uint32_t t = 12; t <= 2000; t++) {
+    const SalidasControl& s = ciclo(t);
+    TEST_ASSERT_FALSE(s.atomizador_a.encendido || s.atomizador_b.encendido ||
+                      s.ventilador.encendido || s.calentador.encendido);
+  }
+  espera_todo_en_pausa(lazo->salidas());
+  TEST_ASSERT_EQUAL_UINT32(0, lazo->salidas().atomizador_a.encendido_s);
+}
+
+void test_en_pausa_el_calentador_no_instalado_sigue_diciendo_no_instalado() {
+  entradas.calentador_instalado = false;
+  entradas.en_pausa = true;
+  const SalidasControl& s = ciclo(0);
+  espera(s.calentador, false, motivo::NO_INSTALADO);
+  TEST_ASSERT_FALSE(s.calentador.instalado);
+  espera(s.ventilador, false, motivo::PAUSA);
+}
+
+void test_la_pausa_manda_sobre_el_fallo_de_sensor_en_el_motivo() {
+  entradas.sht45_ok = false;
+  entradas.scd40_ok = false;
+  entradas.en_pausa = true;
+  espera_todo_en_pausa(avanzar(0, 5));
+}
+
+void test_al_terminar_la_pausa_se_retoma_desde_apagado() {
+  // Humedad y temperatura dentro de la banda pero con los actuadores pidiendo (venían
+  // de abajo), y el CO2 dentro de su histéresis con el ventilador extrayendo.
+  entradas.humedad_pct = 80.0;
+  entradas.temperatura_c = 15.0;
+  avanzar(0, 61);  // pasa la renovación del arranque
+  entradas.co2_ppm = 900;
+  ciclo(62);
+  entradas.humedad_pct = 88.0;
+  entradas.temperatura_c = 20.5;
+  entradas.co2_ppm = 750;
+  const SalidasControl& antes = ciclo(63);
+  espera(antes.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(antes.calentador, true, motivo::BAJO_CONSIGNA);
+  espera(antes.ventilador, true, motivo::CO2_ALTO);
+
+  entradas.en_pausa = true;
+  espera_todo_en_pausa(avanzar(64, 100));
+
+  // Termina: dentro de la banda, desde apagado no se pide nada.
+  entradas.en_pausa = false;
+  const SalidasControl& despues = ciclo(101);
+  espera(despues.atomizador_a, false, motivo::EN_CONSIGNA);
+  espera(despues.atomizador_b, false, motivo::EN_CONSIGNA);
+  espera(despues.calentador, false, motivo::EN_CONSIGNA);
+  espera(despues.ventilador, false, motivo::EN_CONSIGNA);
+
+  // Y por debajo de la banda vuelve a encender como siempre.
+  entradas.humedad_pct = 80.0;
+  entradas.temperatura_c = 15.0;
+  entradas.co2_ppm = 1200;
+  const SalidasControl& luego = ciclo(102);
+  espera(luego.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(luego.calentador, true, motivo::BAJO_CONSIGNA);
+  espera(luego.ventilador, true, motivo::CO2_ALTO);
+}
+
+void test_la_renovacion_cortada_por_la_pausa_se_hace_entera_al_terminar() {
+  // La del arranque va por el segundo 20 de 60 cuando empieza la pausa.
+  espera(avanzar(0, 20).ventilador, true, motivo::RENOVACION);
+  entradas.en_pausa = true;
+  espera(avanzar(21, 80).ventilador, false, motivo::PAUSA);
+  entradas.en_pausa = false;
+  // Entera: 60 s desde que termina la pausa, no los 40 que faltaban.
+  espera(ciclo(81).ventilador, true, motivo::RENOVACION);
+  espera(avanzar(82, 140).ventilador, true, motivo::RENOVACION);
+  espera(ciclo(141).ventilador, false, motivo::EN_CONSIGNA);
+  // Y el periodo cuenta desde esa renovación.
+  espera(avanzar(142, 980).ventilador, false, motivo::EN_CONSIGNA);
+  espera(ciclo(981).ventilador, true, motivo::RENOVACION);
+}
+
+void test_la_renovacion_que_tocaba_durante_la_pausa_queda_pendiente() {
+  avanzar(0, 61);
+  entradas.en_pausa = true;
+  // Toca en el 900, en plena pausa.
+  espera(avanzar(62, 1000).ventilador, false, motivo::PAUSA);
+  entradas.en_pausa = false;
+  espera(ciclo(1001).ventilador, true, motivo::RENOVACION);
+  espera(avanzar(1002, 1060).ventilador, true, motivo::RENOVACION);
+  espera(ciclo(1061).ventilador, false, motivo::EN_CONSIGNA);
+}
+
+void test_una_pausa_sin_renovacion_por_medio_no_cambia_el_periodo() {
+  avanzar(0, 61);
+  entradas.en_pausa = true;
+  avanzar(62, 300);
+  entradas.en_pausa = false;
+  espera(avanzar(301, 899).ventilador, false, motivo::EN_CONSIGNA);
+  espera(ciclo(900).ventilador, true, motivo::RENOVACION);
+}
+
+void test_la_pausa_no_acorta_el_bloqueo_por_tiempo_maximo() {
+  entradas.humedad_pct = 70.0;
+  avanzar(0, 119);
+  // Agota los 120 s: bloqueado 300 s, hasta el 420.
+  espera(ciclo(120).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL_UINT32(300, lazo->salidas().atomizador_a.bloqueo_restante_s);
+
+  // Pausa de mantenimiento corta en medio del bloqueo: se ve como pausa, pero el
+  // bloqueo sigue contando y se sigue diciendo lo que le queda.
+  entradas.en_pausa = true;
+  const SalidasControl& en_pausa = avanzar(121, 200);
+  espera(en_pausa.atomizador_a, false, motivo::PAUSA);
+  TEST_ASSERT_EQUAL_UINT32(220, en_pausa.atomizador_a.bloqueo_restante_s);
+
+  // Termina la pausa con la caja todavía seca: el bloqueo no se ha acortado.
+  entradas.en_pausa = false;
+  const SalidasControl& despues = ciclo(201);
+  espera(despues.atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(despues.atomizador_b, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL_UINT32(219, despues.atomizador_a.bloqueo_restante_s);
+  espera(avanzar(202, 419).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(ciclo(420).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_una_pausa_breve_no_pone_a_cero_el_tiempo_maximo() {
+  entradas.humedad_pct = 70.0;
+  avanzar(0, 99);
+  // 100 s encendidos de 120 y una pausa de 60 s, menos que los 300 s de la de seguridad.
+  entradas.en_pausa = true;
+  avanzar(100, 160);
+  entradas.en_pausa = false;
+  espera(ciclo(161).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // Solo le quedaban 20 s.
+  espera(avanzar(162, 180).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(181).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+}
+
+void test_la_pausa_no_acorta_el_bloqueo_sin_efecto_ni_quita_su_aviso() {
+  // Depósito vacío: tres ciclos al máximo sin subir la humedad.
+  entradas.humedad_pct = 70.0;
+  uint32_t t = 0;
+  while (!es(ciclo(t).atomizador_a, motivo::SIN_EFECTO)) {
+    t++;
+    TEST_ASSERT_TRUE(t < 2000);
+  }
+  uint32_t bloqueado_en = t;
+  TEST_ASSERT_TRUE(lazo->salidas().atomizador_a.sin_efecto);
+
+  entradas.en_pausa = true;
+  const SalidasControl& en_pausa = avanzar(t + 1, t + 600);
+  espera(en_pausa.atomizador_a, false, motivo::PAUSA);
+  TEST_ASSERT_TRUE(en_pausa.atomizador_a.sin_efecto);
+  TEST_ASSERT_EQUAL_UINT32(BLOQUEO_SIN_EFECTO_S - 600, en_pausa.atomizador_a.bloqueo_restante_s);
+
+  entradas.en_pausa = false;
+  espera(ciclo(t + 601).atomizador_a, false, motivo::SIN_EFECTO);
+  espera(avanzar(t + 602, bloqueado_en + BLOQUEO_SIN_EFECTO_S - 1).atomizador_a, false,
+         motivo::SIN_EFECTO);
+  TEST_ASSERT_TRUE(lazo->salidas().atomizador_a.sin_efecto);
+}
+
+void test_la_pausa_no_pone_a_cero_la_cuenta_de_ciclos_sin_efecto() {
+  // Dos ciclos al máximo sin efecto (120 s encendido, 300 s de pausa de seguridad).
+  entradas.humedad_pct = 70.0;
+  avanzar(0, 120);
+  avanzar(121, 540);
+  espera(lazo->salidas().atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  // Pausa de mantenimiento con la humedad en consigna (la caja abierta no demuestra
+  // que el atomizador funcione).
+  entradas.en_pausa = true;
+  entradas.humedad_pct = 95.0;
+  avanzar(541, 900);
+  entradas.en_pausa = false;
+  entradas.humedad_pct = 70.0;
+  // El tercer ciclo sin efecto sigue siendo el que bloquea.
+  espera(ciclo(901).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  avanzar(902, 1020);
+  espera(ciclo(1021).atomizador_a, false, motivo::SIN_EFECTO);
+}
+
+void test_el_estado_de_la_api_lleva_la_pausa_y_su_motivo() {
+  entradas.humedad_pct = 70.0;
+  entradas.en_pausa = true;
+  avanzar(0, 5);
+  Instantanea foto;
+  foto.uptime_s = 5;
+  foto.pausa_activa = true;
+  foto.pausa_restante_s = 595;
+  volcar_actuadores(lazo->salidas(), foto);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, serializar_estado(foto)) == DeserializationError::Ok);
+  const char* const ids[] = {"atomizador_a", "atomizador_b", "ventilador", "calentador"};
+  for (const char* id : ids) {
+    TEST_ASSERT_FALSE(d["actuadores"][id]["encendido"].as<bool>());
+    TEST_ASSERT_EQUAL_STRING("pausa", d["actuadores"][id]["motivo"].as<const char*>());
+  }
+  TEST_ASSERT_TRUE(d["pausa"]["activa"].as<bool>());
+  TEST_ASSERT_EQUAL(595, d["pausa"]["restante_s"].as<int>());
+
+  // Sin pausa el grupo sigue estando, con restante_s a 0 diga lo que diga quien lo rellenó.
+  foto.pausa_activa = false;
+  d.clear();
+  deserializeJson(d, serializar_estado(foto));
+  TEST_ASSERT_FALSE(d["pausa"]["activa"].as<bool>());
+  TEST_ASSERT_EQUAL(0, d["pausa"]["restante_s"].as<int>());
+}
+
 // --- Lo que ve la web ---
 
 void test_el_estado_de_la_api_refleja_la_decision_y_su_motivo() {
@@ -839,6 +1101,19 @@ int main(int, char**) {
   RUN_TEST(test_sin_efecto_nunca_supera_los_maximos_ni_acorta_las_pausas);
   RUN_TEST(test_el_estado_de_la_api_cuenta_el_sin_efecto_en_fallos);
   RUN_TEST(test_guarda_de_tiempo_aguanta_el_desbordamiento_del_reloj);
+  RUN_TEST(test_la_pausa_empieza_se_alarga_y_termina);
+  RUN_TEST(test_en_pausa_todo_queda_apagado_con_motivo_pausa);
+  RUN_TEST(test_en_pausa_el_calentador_no_instalado_sigue_diciendo_no_instalado);
+  RUN_TEST(test_la_pausa_manda_sobre_el_fallo_de_sensor_en_el_motivo);
+  RUN_TEST(test_al_terminar_la_pausa_se_retoma_desde_apagado);
+  RUN_TEST(test_la_renovacion_cortada_por_la_pausa_se_hace_entera_al_terminar);
+  RUN_TEST(test_la_renovacion_que_tocaba_durante_la_pausa_queda_pendiente);
+  RUN_TEST(test_una_pausa_sin_renovacion_por_medio_no_cambia_el_periodo);
+  RUN_TEST(test_la_pausa_no_acorta_el_bloqueo_por_tiempo_maximo);
+  RUN_TEST(test_una_pausa_breve_no_pone_a_cero_el_tiempo_maximo);
+  RUN_TEST(test_la_pausa_no_acorta_el_bloqueo_sin_efecto_ni_quita_su_aviso);
+  RUN_TEST(test_la_pausa_no_pone_a_cero_la_cuenta_de_ciclos_sin_efecto);
+  RUN_TEST(test_el_estado_de_la_api_lleva_la_pausa_y_su_motivo);
   RUN_TEST(test_el_estado_de_la_api_refleja_la_decision_y_su_motivo);
   return UNITY_END();
 }

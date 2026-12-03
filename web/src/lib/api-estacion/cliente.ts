@@ -19,11 +19,12 @@ import {
   type FalloSensor,
   type InfoEstacion,
   type InfoOta,
+  type Pausa,
 } from "./tipos";
 
 /**
  * Error al hablar con una estación. `codigo` es el de la API (`consigna_invalida`,
- * `ajuste_invalido`, `no_preparado`, `ocupado`…) o uno de la web: `sin_conexion`, `tiempo_agotado`,
+ * `ajuste_invalido`, `pausa_invalida`, `no_preparado`, `ocupado`…) o uno de la web: `sin_conexion`, `tiempo_agotado`,
  * `respuesta_invalida`, `api_incompatible`. `no_autorizado` (401) lleva un mensaje de la web
  * que dice si falta el token de la estación o si el guardado ya no vale.
  */
@@ -169,6 +170,10 @@ function leerActuador(a: Record<string, unknown>, ruta: string): EstadoActuador 
   return actuador;
 }
 
+function leerPausa(p: Record<string, unknown>, ruta: string): Pausa {
+  return { activa: booleano(p, "activa", ruta), restante_s: numero(p, "restante_s", ruta) };
+}
+
 /** Valida `/api/estado` y devuelve solo los campos que conoce la web, con sus tipos. */
 export function comprobarEstado(v: unknown): EstadoEstacion {
   return validar("/api/estado", () => {
@@ -227,6 +232,9 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       };
     }
 
+    // Opcional: solo lo mandan los firmwares con la capacidad `pausa`.
+    const pausa = "pausa" in v && v.pausa !== null ? leerPausa(objeto(v, "pausa"), "pausa.") : undefined;
+
     return {
       nombre: texto(v, "nombre"),
       ...(mac ? { mac } : {}),
@@ -258,6 +266,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       actuadores: actuadores as EstadoEstacion["actuadores"],
       fallos,
       ...(diagnostico ? { diagnostico } : {}),
+      ...(pausa ? { pausa } : {}),
     };
   });
 }
@@ -315,6 +324,14 @@ export function comprobarCalibracionCo2(v: unknown): CalibracionCo2 {
   });
 }
 
+/** Valida la respuesta de `POST` y `DELETE /api/pausa`. */
+export function comprobarPausa(v: unknown): Pausa {
+  return validar("/api/pausa", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerPausa(v, "");
+  });
+}
+
 export class ClienteEstacion {
   private readonly base: string;
   private readonly timeoutMs: number;
@@ -333,7 +350,7 @@ export class ClienteEstacion {
     this.token = opciones.token || null;
   }
 
-  private async peticion(metodo: "GET" | "PUT" | "POST", ruta: string, cuerpo?: unknown): Promise<unknown> {
+  private async peticion(metodo: "GET" | "PUT" | "POST" | "DELETE", ruta: string, cuerpo?: unknown): Promise<unknown> {
     let respuesta: Response;
     const cabeceras: Record<string, string> = { Accept: "application/json" };
     if (cuerpo !== undefined) cabeceras["Content-Type"] = "application/json";
@@ -444,5 +461,25 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarCalibracionCo2(await this.peticion("POST", "/api/calibracion/co2", { referencia_ppm }));
+  }
+
+  /**
+   * `POST /api/pausa` (capacidad `pausa`): empieza la pausa de mantenimiento o la alarga.
+   * `duracion_s`, entero de 60 a 1800. Mientras dura, la caja no nebuliza, ventila ni
+   * calienta; se termina sola. Pedirla otra vez nunca la acorta.
+   */
+  async pausar(duracion_s: number): Promise<Pausa> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarPausa(await this.peticion("POST", "/api/pausa", { duracion_s }));
+  }
+
+  /** `DELETE /api/pausa`: termina la pausa de mantenimiento. Sin pausa en curso no es un error. */
+  async reanudar(): Promise<Pausa> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarPausa(await this.peticion("DELETE", "/api/pausa"));
   }
 }
