@@ -1,0 +1,290 @@
+// Actualizar el firmware desde el panel: POST /api/ota del simulador, el envío con
+// Expect: 100-continue, las comprobaciones previas, la espera a que la estación vuelva,
+// el evento y que la contraseña no se guarda en ningún sitio.
+
+import type { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ClienteEstacion } from "@/lib/api-estacion/cliente";
+import { enviarFirmware, md5Hex, TAMANO_MAXIMO_FIRMWARE } from "@/lib/api-estacion/ota";
+import { abrirBaseDeDatos } from "@/lib/db";
+import { buscarEstacion, guardarEstacion, type Estacion } from "@/lib/estaciones";
+import { listarEventos } from "@/lib/eventos";
+import { actualizarFirmware, comprobarArchivoFirmware, type OpcionesActualizacion } from "@/lib/ota";
+import type { Recolector } from "@/lib/recolector";
+import {
+  arrancarSimulador,
+  siguienteVersion,
+  versionDeImagen,
+  type SimuladorEnMarcha,
+} from "../simulador/estacion-simulada";
+
+const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
+vi.mock("@/lib/db", async (original) => ({
+  ...(await original<typeof import("@/lib/db")>()),
+  db: () => compartida.db!,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+const CLAVE = "clave-de-prueba-9f3a";
+const CLAVE_MALA = "otra-clave-que-no-es";
+
+/** Imagen de ESP32 de juguete: cabecera, primer segmento y `esp_app_desc_t` con su versión. */
+function imagen(version: string | null, tamano = 4096): Uint8Array {
+  const b = new Uint8Array(tamano);
+  b[0] = 0xe9;
+  b[1] = 1;
+  if (version !== null) {
+    new DataView(b.buffer).setUint32(32, 0xabcd5432, true);
+    b.set(new TextEncoder().encode(version), 48);
+  }
+  for (let i = 128; i < tamano; i++) b[i] = (i * 31) & 0xff;
+  return b;
+}
+
+/** Todo lo que hay en la base, como texto, para buscar la contraseña. */
+function volcadoDeLaBase(db: DatabaseSync): string {
+  const tablas = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+    .all() as { name: string }[];
+  return tablas
+    .map(({ name }) => `${name}: ${JSON.stringify(db.prepare(`SELECT * FROM "${name}"`).all())}`)
+    .join("\n");
+}
+
+const RAPIDO: OpcionesActualizacion = { esperaCuerpoMs: 100, intervaloVueltaMs: 25, esperaVueltaMs: 5_000 };
+
+let sim: SimuladorEnMarcha | null = null;
+let db: DatabaseSync;
+let estacion: Estacion;
+
+async function arrancar(opciones: { claveOta?: string | null } = {}) {
+  const s = await arrancarSimulador({
+    nombre: "caja1",
+    host: "127.0.0.1",
+    reloj: false,
+    claveOta: "claveOta" in opciones ? opciones.claveOta : CLAVE,
+    reinicioOtaMs: 20,
+    arranqueOtaMs: 60,
+  });
+  sim = s;
+  db = abrirBaseDeDatos(":memory:");
+  compartida.db = db;
+  estacion = guardarEstacion(s.estacion.info(), `127.0.0.1:${s.puerto}`, "manual", db).estacion;
+}
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  if (!sim) return;
+  await sim.parar();
+  sim = null;
+  db.close();
+});
+
+describe("simulador: POST /api/ota", () => {
+  beforeEach(() => arrancar());
+
+  it("anuncia la capacidad y el estado de la actualización en /api/info", async () => {
+    const info = await new ClienteEstacion(`127.0.0.1:${sim!.puerto}`).info();
+    expect(info.capacidades).toContain("ota");
+    expect(info.ota).toEqual({ habilitado: true, particion: "app0", confirmado: true });
+  });
+
+  it("acepta un firmware, se reinicia con la versión de la imagen en la otra partición y a prueba", async () => {
+    const firmware = imagen("0.9.0");
+    const r = await enviarFirmware(`127.0.0.1:${sim!.puerto}`, firmware, CLAVE, { esperaCuerpoMs: 50 });
+    expect(r).toEqual({ ok: true, bytes: firmware.length, md5: md5Hex(firmware), reinicio_s: 0 });
+    await vi.waitFor(() => expect(sim!.estacion.version).toBe("0.9.0"), { timeout: 2000, interval: 10 });
+    expect(sim!.estacion.info().ota).toEqual({ habilitado: true, particion: "app1", confirmado: false });
+    expect(sim!.estacion.motivoReinicio).toBe("reinicio_pedido");
+    // A prueba no admite otra actualización; a los 60 s se confirma.
+    await expect(enviarFirmware(`127.0.0.1:${sim!.puerto}`, firmware, CLAVE, { esperaCuerpoMs: 50 })).rejects.toMatchObject({
+      codigo: "ocupado",
+      estadoHttp: 503,
+    });
+    sim!.estacion.paso(60);
+    expect(sim!.estacion.info().ota?.confirmado).toBe(true);
+  });
+
+  it("rechaza la contraseña incorrecta sin leer el firmware", async () => {
+    await expect(enviarFirmware(`127.0.0.1:${sim!.puerto}`, imagen("0.9.0"), CLAVE_MALA)).rejects.toMatchObject({
+      codigo: "no_autorizado",
+      estadoHttp: 401,
+    });
+    expect(sim!.estacion.bytesOtaRecibidos).toBe(0);
+  });
+
+  it("422 firmware_invalido si no empieza por 0xE9, y sigue con el de siempre", async () => {
+    const malo = imagen("0.9.0");
+    malo[0] = 0x00;
+    const version = sim!.estacion.version;
+    await expect(enviarFirmware(`127.0.0.1:${sim!.puerto}`, malo, CLAVE, { esperaCuerpoMs: 50 })).rejects.toMatchObject({
+      codigo: "firmware_invalido",
+      estadoHttp: 422,
+    });
+    await new Promise((ok) => setTimeout(ok, 150));
+    expect(sim!.estacion.version).toBe(version);
+    expect(sim!.estacion.reiniciando).toBe(false);
+  });
+
+  it("403 ota_desactivado sin contraseña configurada", async () => {
+    sim!.estacion.claveOta = null;
+    expect(sim!.estacion.info().ota?.habilitado).toBe(false);
+    await expect(enviarFirmware(`127.0.0.1:${sim!.puerto}`, imagen("0.9.0"), CLAVE)).rejects.toMatchObject({
+      codigo: "ota_desactivado",
+      estadoHttp: 403,
+    });
+  });
+
+  it("lee la versión de la imagen, o sube la de parche si no la lleva", () => {
+    expect(versionDeImagen(imagen("1.2.3"))).toBe("1.2.3");
+    expect(versionDeImagen(imagen(null))).toBeNull();
+    expect(siguienteVersion("0.4.0-sim")).toBe("0.4.1-sim");
+  });
+});
+
+describe("comprobar el archivo antes de enviarlo", () => {
+  it("vacío, demasiado grande o sin el byte mágico", () => {
+    expect(comprobarArchivoFirmware({ nombre: "a.bin", bytes: new Uint8Array() })).toMatch(/Elige/);
+    expect(comprobarArchivoFirmware({ nombre: "a.bin", bytes: imagen(null, TAMANO_MAXIMO_FIRMWARE + 1) })).toMatch(
+      /caben como mucho/,
+    );
+    const texto = new TextEncoder().encode("<!doctype html><html>…no es un firmware…</html>");
+    expect(comprobarArchivoFirmware({ nombre: "a.bin", bytes: texto })).toMatch(/0xE9/);
+    expect(comprobarArchivoFirmware({ nombre: "a.bin", bytes: imagen("1.0.0") })).toBeNull();
+  });
+});
+
+describe("actualizar el firmware desde la web", () => {
+  beforeEach(() => arrancar());
+
+  it("sube el firmware, espera a que vuelva, guarda la versión nueva y anota el evento", async () => {
+    const pausas: string[] = [];
+    const recolector = {
+      pausar: (id: number) => pausas.push(`pausar ${id}`),
+      reanudar: (id: number) => pausas.push(`reanudar ${id}`),
+    } as unknown as Recolector;
+    const anterior = sim!.estacion.version;
+    const r = await actualizarFirmware(estacion, { nombre: "setops-firmware-0.9.0.bin", bytes: imagen("0.9.0") }, CLAVE, {
+      ...RAPIDO,
+      db,
+      recolector,
+    });
+    expect(r).toMatchObject({ ok: true, enviado: true, versionAnterior: anterior, versionNueva: "0.9.0" });
+    expect(r.mensaje).toContain("0.9.0");
+    expect(buscarEstacion(estacion.id, db)?.version_firmware).toBe("0.9.0");
+    expect(pausas).toEqual([`pausar ${estacion.id}`, `reanudar ${estacion.id}`]);
+
+    const [evento] = listarEventos(estacion.id, {}, db).eventos.filter((e) => e.tipo === "firmware_web");
+    expect(evento).toMatchObject({ gravedad: "info" });
+    expect(evento.mensaje).toContain(`${anterior} → 0.9.0`);
+    expect(evento.datos).toMatchObject({ resultado: "actualizada", anterior, nuevo: "0.9.0", archivo: "setops-firmware-0.9.0.bin" });
+  });
+
+  it("si vuelve con la misma versión (vuelta atrás o mismo archivo) lo dice y lo anota como aviso", async () => {
+    const actual = sim!.estacion.version;
+    const r = await actualizarFirmware(estacion, { nombre: "mismo.bin", bytes: imagen(actual) }, CLAVE, { ...RAPIDO, db });
+    expect(r).toMatchObject({ ok: false, enviado: true, versionNueva: actual });
+    expect(r.mensaje).toMatch(/sigue con el firmware/);
+    const eventos = listarEventos(estacion.id, {}, db).eventos.filter((e) => e.tipo === "firmware_web");
+    expect(eventos[0]).toMatchObject({ gravedad: "aviso" });
+    expect(eventos[0].datos).toMatchObject({ resultado: "misma_version" });
+  });
+
+  it("contraseña incorrecta: mensaje claro, no se manda el firmware y no cambia nada", async () => {
+    const version = sim!.estacion.version;
+    const r = await actualizarFirmware(estacion, { nombre: "f.bin", bytes: imagen("0.9.0") }, CLAVE_MALA, { ...RAPIDO, db });
+    expect(r.ok).toBe(false);
+    expect(r.mensaje).toMatch(/contraseña de actualización no es correcta/);
+    expect(r.mensaje).toMatch(/No se ha cambiado nada/);
+    expect(sim!.estacion.bytesOtaRecibidos).toBe(0);
+    await new Promise((ok) => setTimeout(ok, 150));
+    expect(sim!.estacion.version).toBe(version);
+    expect(buscarEstacion(estacion.id, db)?.version_firmware).toBe(version);
+    const [evento] = listarEventos(estacion.id, {}, db).eventos.filter((e) => e.tipo === "firmware_web");
+    expect(evento.datos).toMatchObject({ resultado: "rechazada", codigo: "no_autorizado" });
+  });
+
+  it("archivo que no es una imagen: mensaje claro y no pregunta ni manda nada", async () => {
+    const texto = new TextEncoder().encode("esto no es un firmware, es un texto cualquiera de prueba");
+    const r = await actualizarFirmware(estacion, { nombre: "notas.txt", bytes: texto }, CLAVE, { ...RAPIDO, db });
+    expect(r).toMatchObject({ ok: false, enviado: false });
+    expect(r.mensaje).toMatch(/no parece un firmware de ESP32/);
+    expect(sim!.estacion.bytesOtaRecibidos).toBe(0);
+    expect(listarEventos(estacion.id, {}, db).eventos.filter((e) => e.tipo === "firmware_web")).toEqual([]);
+  });
+
+  it("estación sin la capacidad ota (firmware anterior al 0.3.0): mensaje claro y no manda nada", async () => {
+    sim!.estacion.conOta = false;
+    // Con la fila al día (sin `ota`) ni siquiera le pregunta.
+    db.prepare("UPDATE estaciones SET capacidades = ? WHERE id = ?").run(JSON.stringify(["consignas"]), estacion.id);
+    const r1 = await actualizarFirmware(buscarEstacion(estacion.id, db)!, { nombre: "f.bin", bytes: imagen("0.9.0") }, CLAVE, {
+      ...RAPIDO,
+      db,
+    });
+    expect(r1).toMatchObject({ ok: false, enviado: false });
+    expect(r1.mensaje).toMatch(/no admite la actualización por WiFi/);
+    expect(r1.mensaje).toMatch(/USB/);
+
+    // Con la fila desfasada (aún dice `ota`), lo descubre en su /api/info.
+    const r2 = await actualizarFirmware(estacion, { nombre: "f.bin", bytes: imagen("0.9.0") }, CLAVE, { ...RAPIDO, db });
+    expect(r2).toMatchObject({ ok: false, enviado: false });
+    expect(r2.mensaje).toMatch(/no admite la actualización por WiFi/);
+    expect(sim!.estacion.bytesOtaRecibidos).toBe(0);
+  });
+
+  it("estación sin contraseña de actualización: lo dice antes de mandar nada", async () => {
+    sim!.estacion.claveOta = null;
+    const r = await actualizarFirmware(estacion, { nombre: "f.bin", bytes: imagen("0.9.0") }, CLAVE, { ...RAPIDO, db });
+    expect(r).toMatchObject({ ok: false, enviado: false });
+    expect(r.mensaje).toMatch(/no tiene contraseña de actualización/);
+    expect(sim!.estacion.bytesOtaRecibidos).toBe(0);
+  });
+
+  it("contraseña con forma imposible o vacía: no se pregunta a la estación", async () => {
+    for (const clave of ["", "corta", "con espacios dentro"]) {
+      const r = await actualizarFirmware(estacion, { nombre: "f.bin", bytes: imagen("0.9.0") }, clave, { ...RAPIDO, db });
+      expect(r).toMatchObject({ ok: false, enviado: false });
+      expect(r.mensaje).toMatch(/contraseña/);
+    }
+    expect(sim!.estacion.bytesOtaRecibidos).toBe(0);
+  });
+});
+
+describe("la contraseña no se guarda en ningún sitio", () => {
+  beforeEach(() => arrancar());
+
+  it("ni en la base (estaciones, eventos, ninguna tabla) ni en el registro del servidor, desde la acción del panel", async () => {
+    const registro: string[] = [];
+    for (const nivel of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, nivel).mockImplementation((...args: unknown[]) => {
+        registro.push(args.map(String).join(" "));
+      });
+    }
+    const { actualizarFirmwareEstacion } = await import("@/app/estaciones/[id]/acciones");
+
+    const formulario = (clave: string, bytes: Uint8Array) => {
+      const f = new FormData();
+      f.set("estacion_id", String(estacion.id));
+      f.set("clave", clave);
+      f.set("firmware", new File([bytes as Uint8Array<ArrayBuffer>], "setops-firmware-0.9.0.bin"));
+      return f;
+    };
+
+    const mala = await actualizarFirmwareEstacion(null, formulario(CLAVE_MALA, imagen("0.9.0")));
+    expect(mala.ok).toBe(false);
+    const buena = await actualizarFirmwareEstacion(null, formulario(CLAVE, imagen("0.9.0")));
+    expect(buena).toMatchObject({ ok: true });
+    expect(buscarEstacion(estacion.id, db)?.version_firmware).toBe("0.9.0");
+
+    const volcado = volcadoDeLaBase(db);
+    expect(volcado).toContain("firmware_web");
+    expect(volcado).not.toContain(CLAVE);
+    expect(volcado).not.toContain(CLAVE_MALA);
+    for (const linea of registro) {
+      expect(linea).not.toContain(CLAVE);
+      expect(linea).not.toContain(CLAVE_MALA);
+    }
+    expect(mala.mensaje).not.toContain(CLAVE_MALA);
+    expect(buena.mensaje).not.toContain(CLAVE);
+  }, 20_000);
+});

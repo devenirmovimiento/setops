@@ -145,7 +145,7 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `diagnostico`, `ajustes` y `calibracion_co2`. Reproduce también el
+  `consignas`, `ota`, `diagnostico`, `ajustes` y `calibracion_co2`. Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`).
 
 ### `GET /api/estado`

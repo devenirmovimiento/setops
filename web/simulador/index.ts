@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--sin-agua] [--sin-mdns]
-//                      [--datos DIR] [--fabrica] [--sin-persistencia]
+//                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
 //
 // Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
 // por mDNS (`_setops._tcp`) para que la web las descubra sola.
@@ -30,6 +30,11 @@ Uso: npm run simulador -- [opciones]
                       reiniciarlo.
   --fabrica           Borra consignas y ajustes guardados y arranca con los de fábrica.
   --sin-persistencia  No lee ni guarda consignas ni ajustes: cada arranque, los de fábrica.
+  --clave-ota CLAVE   Contraseña de la actualización por WiFi (POST /api/ota) de todas
+                      las estaciones (por defecto «simulador»). Con --clave-ota "" la
+                      actualización queda desactivada, como en una placa sin contraseña.
+                      Al aceptar un firmware la estación deja de responder unos segundos
+                      y vuelve con la versión de la imagen (o la siguiente de parche).
   -h, --ayuda         Esta ayuda.
 
 Mientras corre, escribe en la terminal:
@@ -50,6 +55,7 @@ const { values } = parseArgs({
     datos: { type: "string", default: path.join("datos", "simulador") },
     fabrica: { type: "boolean", default: false },
     "sin-persistencia": { type: "boolean", default: false },
+    "clave-ota": { type: "string", default: "simulador" },
     ayuda: { type: "boolean", short: "h", default: false },
   },
 });
@@ -64,6 +70,10 @@ const puertoBase = Number(values.puerto);
 const fallos = values.fallo as string[];
 if (!Number.isInteger(cuantas) || cuantas < 1 || cuantas > 20) throw new Error("--estaciones debe estar entre 1 y 20");
 if (!Number.isInteger(puertoBase) || puertoBase < 1 || puertoBase > 65535) throw new Error("--puerto no válido");
+const claveOta = values["clave-ota"] === "" ? null : values["clave-ota"];
+if (claveOta !== null && !/^[\x21-\x7e]{8,64}$/.test(claveOta)) {
+  throw new Error("--clave-ota: de 8 a 64 caracteres ASCII sin espacios");
+}
 for (const f of fallos) if (f !== "sht45" && f !== "scd40") throw new Error(`--fallo: sensor desconocido ${f}`);
 
 const base = values.nombre.replace(/\d+$/, "");
@@ -88,6 +98,7 @@ for (const [i, nombre] of nombres.entries()) {
     conCalentador: i === 0 ? !values["sin-calentador"] : false,
     fallos: fallos as SensorId[],
     sinAgua: values["sin-agua"],
+    claveOta,
   });
   enMarcha.push(sim);
   console.log(

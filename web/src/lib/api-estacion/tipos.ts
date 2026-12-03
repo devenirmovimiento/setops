@@ -36,6 +36,27 @@ export interface InfoEstacion {
    * cadenas qué ofrece. Vacía si la estación es anterior a este campo.
    */
   capacidades: string[];
+  /** Estado de la actualización por WiFi. Falta en los firmwares anteriores al 0.3.0. */
+  ota?: InfoOta;
+}
+
+/** `ota` de `/api/info` (docs/api.md). */
+export interface InfoOta {
+  /** Tiene contraseña de actualización y admite `POST /api/ota`. */
+  habilitado: boolean;
+  /** Partición de aplicación en marcha (`app0`, `app1`); cambia con cada actualización. */
+  particion: string | null;
+  /** `false` durante los primeros 60 s de un firmware recién llegado por OTA. */
+  confirmado: boolean;
+}
+
+/** Respuesta `200` de `POST /api/ota`. */
+export interface RespuestaOta {
+  ok: true;
+  bytes: number;
+  md5: string;
+  /** Segundos hasta que la estación se reinicia con el firmware nuevo. */
+  reinicio_s: number;
 }
 
 /** Capacidades conocidas de `/api/info` (docs/api.md, «Capacidades»). */

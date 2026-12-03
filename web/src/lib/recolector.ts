@@ -189,6 +189,8 @@ export class Recolector {
   private readonly infoPedida = new Map<number, { en: number; ok: boolean }>();
   private readonly enCurso = new Map<number, Promise<EstadoVivo>>();
   private readonly seguimientos = new Map<number, Seguimiento>();
+  /** Estaciones que se están actualizando por OTA: no se les pregunta nada. */
+  private readonly enPausa = new Set<number>();
   private temporizador: NodeJS.Timeout | null = null;
   private readonly db: () => DatabaseSync;
   private readonly ahora: () => number;
@@ -235,8 +237,39 @@ export class Recolector {
     return { vivo, conexion: conexionDe(vivo, ahora), avisos: avisosDe(vivo, ahora, estacion), ahora };
   }
 
+  /**
+   * Deja de sondear una estación mientras recibe un firmware: durante la subida no
+   * atiende `/api/estado` y una petición más solo estorba. El primer sondeo al reanudar
+   * ve el reinicio y el cambio de versión y los anota como siempre.
+   */
+  pausar(estacionId: number): void {
+    this.enPausa.add(estacionId);
+  }
+
+  reanudar(estacionId: number): void {
+    this.enPausa.delete(estacionId);
+  }
+
+  enPausaPorActualizacion(estacionId: number): boolean {
+    return this.enPausa.has(estacionId);
+  }
+
   /** Sondea una estación (sin solapar dos sondeos de la misma) y guarda la lectura si toca. */
   sondearEstacion(estacion: Estacion): Promise<EstadoVivo> {
+    if (this.enPausa.has(estacion.id)) {
+      return Promise.resolve(
+        this.vivos.get(estacion.id) ?? {
+          estacionId: estacion.id,
+          estado: null,
+          consignas: null,
+          ultimaRespuesta: null,
+          consignasLeidas: null,
+          ultimoIntento: null,
+          error: null,
+          avisoGrave: null,
+        },
+      );
+    }
     const pendiente = this.enCurso.get(estacion.id);
     if (pendiente) return pendiente;
     const p = this.sondear(estacion).finally(() => this.enCurso.delete(estacion.id));

@@ -5,6 +5,7 @@ import { CAPACIDADES, type IdActuador } from "@/lib/api-estacion/tipos";
 import { cultivoEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
 import { avisoIncompatible, buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
+import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, leerHistorico, type RangoHistorico } from "@/lib/historico";
 import { recolector } from "@/lib/recolector";
@@ -13,6 +14,7 @@ import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
 import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioConsignas } from "../../componentes/formulario-consignas";
+import { FormularioFirmware } from "../../componentes/formulario-firmware";
 import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
@@ -65,6 +67,7 @@ export default async function PanelEstacion({
   // está instalado no se dibuja; si no responde, deciden los datos del periodo.
   const franjas = (...ids: IdActuador[]) =>
     ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a) => ACTUADORES_FRANJA[a]);
+  const sinOta = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.ota);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
 
   return (
@@ -239,6 +242,35 @@ export default async function PanelEstacion({
             <AlertasResueltas alertas={resueltas} zona={zona} />
           </>
         ) : null}
+      </section>
+
+      <section id="firmware">
+        <h2>Firmware</h2>
+        <p>
+          Versión instalada: <strong>{vivo.estado?.version ?? estacion.version_firmware ?? "desconocida"}</strong>
+        </p>
+        {sinOta ? (
+          <p className="vacio">
+            El firmware de esta estación no admite la actualización por WiFi (capacidad <code>ota</code>, desde la
+            versión 0.3.0). Hay que flashearla una vez por USB; las siguientes ya se pueden hacer desde aquí.
+          </p>
+        ) : (
+          <>
+            <div className="nota-firmware">
+              <p>
+                <strong>Mientras se actualiza, la caja no controla:</strong> apaga los atomizadores, el ventilador y el
+                calentador hasta que arranca con el firmware nuevo (unos 15–30 s de subida y unos segundos de
+                reinicio).
+              </p>
+              <p>
+                <strong>No cortes la alimentación de la caja</strong> durante la actualización ni en el minuto
+                siguiente: el firmware nuevo queda a prueba 60 s y, si se reinicia en ese rato, vuelve solo al
+                anterior.
+              </p>
+            </div>
+            <FormularioFirmware estacionId={estacion.id} maximoBytes={TAMANO_MAXIMO_FIRMWARE} />
+          </>
+        )}
       </section>
 
       <section id="eventos">
