@@ -6,5 +6,6 @@ out/
 .env
 .env*.local
 .pio/
+/dist/
 .vscode/
 firmware/include/secrets.h

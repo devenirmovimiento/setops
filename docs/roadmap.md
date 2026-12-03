@@ -53,7 +53,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 - [ ] Decidir la licencia y la visibilidad del repositorio
 - [ ] Licencia, guía para contribuir y política de seguridad
-- [ ] Versión única y publicación automática de firmware e imagen al etiquetar
+- [x] Versión única y publicación automática de firmware e imagen al etiquetar
 - [ ] Instalador del firmware desde el navegador
 
 ## Fuera de las olas

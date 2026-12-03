@@ -1,0 +1,74 @@
+# Cambios
+
+Lo que cambia en cada versión del firmware y de la web, que se versionan por separado
+(etiquetas `firmware-vX.Y.Z` y `web-vX.Y.Z`). Lo más nuevo, arriba. Cada cambio entra
+en «Sin publicar»; al publicar, esa parte pasa a una sección `## Firmware X.Y.Z` o
+`## Web X.Y.Z`, que `scripts/publicar.sh` usa como notas de la versión. Cómo se
+publica: «Publicar una versión» en [README.md](README.md).
+
+## Sin publicar
+
+### Firmware
+
+Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versión
+(0.4.0) antes de publicarlo.
+
+- Un sensor solo se da por caído tras 3 fallos seguidos o cuando su última lectura
+  válida es demasiado vieja; la saturación sigue siendo inmediata.
+- Si los dos sensores fallan seguidos, se libera el bus I²C (9 pulsos de SCL) y se
+  vuelve a arrancar.
+- `/api/estado` lleva la `mac` de la estación, y `/api/info` y el TXT de mDNS anuncian
+  las capacidades del firmware (`consignas`, `ota`). Cambio aditivo: `api` sigue en 1.
+- Versiones fijadas: plataforma `platformio/espressif32` 9.0.0 y ArduinoJson `~7.4.3`.
+
+## Firmware 0.3.0 — 2026-12-03
+
+- Actualización por WiFi: `POST /api/ota` recibe el firmware y lo escribe en la
+  partición libre comprobando tamaño, MD5 e imagen. Con contraseña propia (portal u
+  `OTA_CLAVE` en `secrets.h`); sin ella responde 403.
+- Antes de escribir apaga todos los actuadores; si la subida falla, sigue con el
+  firmware anterior sin reiniciar.
+- Vuelta atrás: el firmware nuevo queda a prueba 60 s y, si se reinicia antes, el
+  cargador vuelve al anterior.
+- Tabla de particiones `min_spiffs.csv` (dos aplicaciones de 1,9 MB). **Las placas con
+  un firmware anterior necesitan un último flasheo por USB**; no pierden la WiFi ni las
+  consignas.
+- `ota.habilitado`, `ota.particion` y `ota.confirmado` en `/api/info` y `/api/estado`.
+- `firmware/tools/ota.sh` compila y sube leyendo la contraseña de `SETOPS_OTA_CLAVE`.
+
+## Web 0.1.0 — sin publicar todavía
+
+- Alta de estaciones por IP o nombre `.local`, identificadas por MAC, y descubrimiento
+  por mDNS.
+- SQLite con migraciones que se aplican solas al arrancar.
+- Recolector en el servidor: sondea cada estación cada 10 s y guarda una lectura por
+  minuto.
+- Panel por estación con lecturas en tiempo real, actuadores con su motivo, avisos de
+  desconexión y de fallo de sensor, y gráficas de HR, CO₂ y temperatura en 24 h, 7 y
+  30 días.
+- Edición de consignas con validación y perfiles de cultivo (predefinidos y propios).
+- Horas de las gráficas en la zona de `SETOPS_TZ`.
+- Imagen Docker (`web/Dockerfile`) con usuario sin privilegios, volumen `/data` y
+  `HEALTHCHECK` contra `/api/salud`.
+- Simulador de estación (`npm run simulador`) que guarda sus consignas como la NVS.
+
+## Firmware 0.2.0 — 2026-12-02
+
+- Lazo de control: atomizadores y calentador por histéresis sobre el SHT45, ventilador
+  por CO₂ con renovación periódica.
+- Salvaguardas: tiempo máximo acumulado por actuador, apagado si falla el sensor,
+  estado seguro al arrancar y perro guardián.
+- La decisión de cada actuador y su motivo salen en `/api/estado`.
+- Opción de compilación para atomizadores que piden pulso de botón.
+- Tests nativos de la lógica de control (`pio test -e native`).
+
+## Firmware 0.1.0 — 2026-12-02
+
+- Proyecto PlatformIO (Arduino, `esp32dev`) con un entorno `native` para tests.
+- Lectura del SHT45 y el SCD40 por I²C con CRC; un sensor caído sale como `ok: false`
+  y valores `null`, nunca como ceros.
+- API HTTP de [docs/api.md](docs/api.md) (`info`, `estado`, `consignas`) con las
+  consignas en NVS.
+- WiFi por portal de configuración (o `secrets.h`), nombre de la estación en NVS y
+  anuncio por mDNS.
+- Actuadores configurados y apagados (`sin_control`): el control llega en la 0.2.0.

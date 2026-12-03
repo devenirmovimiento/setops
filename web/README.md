@@ -142,6 +142,25 @@ que las cajas, puedes probar `network_mode: host` y `SETOPS_MDNS=si`; si el mDNS
 la web lo avisa en el registro y sigue funcionando. El servidor tiene que poder llegar a
 las cajas por HTTP (puerto 80): si está en otra red, enrútala por la VPN.
 
+### Instalar desde lo publicado
+
+Cada versión de la web (etiqueta `web-vX.Y.Z`) se publica como imagen en GHCR con su
+número y con `latest` (cómo se publica: «Publicar una versión» en el
+[README](../README.md)). Así no hace falta compilar en el servidor:
+
+```sh
+docker pull ghcr.io/devenirmovimiento/setops-web:0.1.0
+docker run -d --name setops --restart unless-stopped \
+  -p 192.168.1.10:3000:3000 -v setops-datos:/data ghcr.io/devenirmovimiento/setops-web:0.1.0
+```
+
+Con compose, el `docker-compose.yml` trae comentada la línea `image:` de la imagen
+publicada: quita `build: .`, pon esa línea y `docker compose pull && docker compose up -d`.
+Fija una versión en vez de `latest` para actualizar cuando tú decidas; las migraciones
+de la versión nueva se aplican solas al arrancar. Mientras el repositorio sea privado, la
+imagen también lo es: el servidor necesita `docker login ghcr.io` con un token con
+`read:packages`.
+
 ## Dar de alta estaciones
 
 - **Automático**: mientras la web está en marcha escucha los anuncios mDNS
@@ -244,6 +263,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-version.mjs)
 ```
 
 ## Estructura

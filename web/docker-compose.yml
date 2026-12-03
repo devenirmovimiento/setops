@@ -1,4 +1,7 @@
 # Ejemplo para ejecutar la web en un servidor: docker compose up -d --build
+# Para usar la imagen publicada en GHCR en vez de compilar, borra `build: .`, cambia `image`
+# por la línea comentada y arranca con `docker compose pull && docker compose up -d`
+# (ver «Instalar desde lo publicado» en README.md).
 # La web no tiene usuarios ni contraseña: publica el puerto solo en una red privada
 # (LAN o VPN como Tailscale), nunca a internet. Ver «Ejecutar en un servidor» en README.md.
 
@@ -6,6 +9,8 @@ services:
   web:
     build: .
     image: setops-web
+    # Imagen publicada (fija una versión en vez de `latest` para actualizar a propósito):
+    # image: ghcr.io/devenirmovimiento/setops-web:latest
     restart: unless-stopped
     ports:
       # Solo en la IP privada del servidor (LAN o tailnet), no en 0.0.0.0. Cámbiala por la tuya.
