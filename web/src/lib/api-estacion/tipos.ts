@@ -67,6 +67,7 @@ export const CAPACIDADES = {
   ajustes: "ajustes",
   calibracion_co2: "calibracion_co2",
   pausa: "pausa",
+  prueba: "prueba",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -101,12 +102,29 @@ export type MotivoActuador =
   | "tiempo_maximo"
   | "sin_efecto"
   | "pausa"
+  | "prueba"
   | "fallo_sensor"
   | "no_instalado"
   | (string & {});
 
 /** Motivo de un actuador apagado por la pausa de mantenimiento (`POST /api/pausa`). */
 export const MOTIVO_PAUSA = "pausa";
+
+/** Motivo de un actuador mandado por una prueba de salida (`POST /api/prueba`). */
+export const MOTIVO_PRUEBA = "prueba";
+
+/**
+ * La salida de un actuador en la placa (capacidad `prueba`): para comparar con el LED del
+ * relé o con un polímetro al cablear. `nivel` es el que el firmware pone en el pin, no una
+ * medida.
+ */
+export interface SalidaActuador {
+  /** GPIO del ESP32. */
+  pin: number;
+  /** La salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L). */
+  activo_bajo: boolean;
+  nivel: "alto" | "bajo";
+}
 
 export interface EstadoActuador {
   instalado: boolean;
@@ -116,6 +134,8 @@ export interface EstadoActuador {
   bloqueo_restante_s: number;
   /** Solo el ventilador: ciclo de PWM 0–100. */
   potencia_pct?: number;
+  /** Falta en firmwares anteriores a la capacidad `prueba`. */
+  salida?: SalidaActuador;
 }
 
 export const IDS_ACTUADOR = ["atomizador_a", "atomizador_b", "ventilador", "calentador"] as const;
@@ -183,6 +203,19 @@ export interface Pausa {
   restante_s: number;
 }
 
+/**
+ * Prueba de una salida (capacidad `prueba`): el grupo `prueba` de `/api/estado` y la
+ * respuesta de `POST /api/prueba`. Mientras está activa, ese actuador hace lo que diga la
+ * prueba, con el motivo `prueba`.
+ */
+export interface Prueba {
+  activa: boolean;
+  /** El actuador en prueba; `null` si no hay ninguna. */
+  actuador: string | null;
+  /** Segundos que le quedan; 0 si no hay prueba. */
+  restante_s: number;
+}
+
 export interface EstadoEstacion {
   nombre: string;
   /** Como en `/api/info`. Falta en firmwares anteriores a este campo. */
@@ -203,6 +236,8 @@ export interface EstadoEstacion {
   diagnostico?: Diagnostico;
   /** Falta en firmwares anteriores a la capacidad `pausa`. */
   pausa?: Pausa;
+  /** Falta en firmwares anteriores a la capacidad `prueba`. */
+  prueba?: Prueba;
 }
 
 export interface Consignas {

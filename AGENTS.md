@@ -12,7 +12,11 @@
 - La estación debe funcionar **sin la web**: el control vive en el ESP32. La web solo
   lee, guarda histórico y cambia consignas.
 - Seguridad física: todo actuador que caliente o moje lleva un tiempo máximo encendido
-  y se apaga si fallan los sensores. No quites esas salvaguardas.
+  y se apaga si fallan los sensores. No quites esas salvaguardas. Única excepción,
+  aprobada por el usuario: la prueba de salidas (`POST /api/prueba`) enciende un
+  actuador sin mirar los sensores, pero solo unos segundos (5 como mucho lo que calienta
+  o moja), uno cada vez, con la contraseña de actualización y contando para su tiempo
+  máximo. No amplíes esos límites ni añadas otra forma de encender a mano.
 - La web es local y sin cuenta: nada de servicios en la nube. Base de datos SQLite, y las
   migraciones se aplican solas al arrancar (`prisma migrate deploy` o equivalente), sin
   pasos manuales.

@@ -71,6 +71,14 @@ void actuador_a_json(const EstadoActuador& actuador, const int* potencia_pct,
   destino["motivo"] = actuador.instalado ? actuador.motivo : motivo::NO_INSTALADO;
   destino["encendido_s"] = encendido ? actuador.encendido_s : 0;
   destino["bloqueo_restante_s"] = actuador.instalado ? actuador.bloqueo_restante_s : 0;
+  if (actuador.pin >= 0) {
+    // El nivel que el firmware pone en el pin, no una medida: para compararlo con el LED
+    // del relé o con un polímetro al cablear.
+    JsonObject salida = destino["salida"].to<JsonObject>();
+    salida["pin"] = actuador.pin;
+    salida["activo_bajo"] = actuador.activo_bajo;
+    salida["nivel"] = encendido != actuador.activo_bajo ? "alto" : "bajo";
+  }
 }
 
 }  // namespace
@@ -96,6 +104,16 @@ void ota_a_json(const InfoOta& ota, JsonObject destino) {
 void pausa_a_json(bool activa, uint32_t restante_s, JsonObject destino) {
   destino["activa"] = activa;
   destino["restante_s"] = activa ? restante_s : 0;
+}
+
+void prueba_a_json(const char* actuador, uint32_t restante_s, JsonObject destino) {
+  destino["activa"] = actuador != nullptr;
+  if (actuador != nullptr) {
+    destino["actuador"] = actuador;
+  } else {
+    destino["actuador"] = nullptr;
+  }
+  destino["restante_s"] = actuador != nullptr ? restante_s : 0;
 }
 
 void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino) {
@@ -186,6 +204,8 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   ota_a_json(estado.ota, destino["ota"].to<JsonObject>());
   diagnostico_a_json(estado.diagnostico, destino["diagnostico"].to<JsonObject>());
   pausa_a_json(estado.pausa_activa, estado.pausa_restante_s, destino["pausa"].to<JsonObject>());
+  prueba_a_json(estado.prueba_actuador, estado.prueba_restante_s,
+                destino["prueba"].to<JsonObject>());
 }
 
 std::string serializar_estado(const Instantanea& estado) {

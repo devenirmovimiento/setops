@@ -24,6 +24,7 @@ import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
 import { SeccionPausa } from "../../componentes/seccion-pausa";
+import { SeccionPrueba } from "../../componentes/seccion-prueba";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
 export const dynamic = "force-dynamic";
@@ -210,6 +211,8 @@ export default async function PanelEstacion({
         sensorConfigurado={vivo.estado?.sensores.scd40.configurado}
       />
 
+      <SeccionPrueba estacion={estacion} estado={vivo.estado ?? null} conexion={conexion} />
+
       <section>
         <div className="titulo-seccion">
           <h2>Histórico</h2>
@@ -380,8 +383,8 @@ export default async function PanelEstacion({
         </div>
         {eventos.eventos.length === 0 ? (
           <p className="vacio">
-            Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios, las pausas
-            y los cambios de consignas desde que la web la vigila.
+            Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios, las pausas,
+            las pruebas de salida y los cambios de consignas desde que la web la vigila.
           </p>
         ) : (
           <ListaEventos eventos={eventos.eventos} zona={zona} />

@@ -150,6 +150,22 @@ describe("web contra el simulador", () => {
     }
   }, 60_000);
 
+  it("el panel ofrece probar las salidas, con su advertencia, la contraseña y el nivel de cada pin", async () => {
+    const { id } = e.estaciones.caja1;
+    const seccion = /<section id="prueba"[^>]*>([\s\S]*?)<\/section>/.exec(await html(`/estaciones/${id}`))?.[1] ?? "";
+    expect(seccion).toContain("Probar las salidas");
+    expect(seccion).toContain("Enciende la salida de verdad y sin mirar los sensores.");
+    expect(seccion).toMatch(/<input id="prueba-clave"[^>]*type="password"/);
+    for (const salida of ["atomizador_a", "atomizador_b", "ventilador", "calentador"]) {
+      expect(seccion).toContain(`data-salida="${salida}"`);
+      expect(seccion).toContain(`value="${salida}:encender"`);
+      expect(seccion).toContain(`value="${salida}:parpadear"`);
+    }
+    expect(seccion).toContain("GPIO 27");
+    expect(seccion).toMatch(/data-nivel="(alto|bajo)"/);
+    expect(seccion).toContain("revisa COM y NO");
+  });
+
   it("la página de recetas lista las predefinidas y el alta de cultivos las ofrece", async () => {
     const recetas = await html("/recetas");
     expect(recetas).toContain('data-receta="Gírgola"');

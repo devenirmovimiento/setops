@@ -1,0 +1,67 @@
+// Sección «Probar las salidas» del panel de una estación: solo existe si el firmware
+// anuncia la capacidad `prueba`. Con un firmware anterior no se enseña nada.
+
+import { CAPACIDADES, type EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
+import type { Conexion } from "@/lib/recolector";
+import { FormularioPrueba } from "./formulario-prueba";
+
+export function SeccionPrueba({
+  estacion,
+  estado,
+  conexion,
+}: {
+  estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
+  /** El último estado leído; `null` si aún no hay ninguno. */
+  estado: EstadoEstacion | null;
+  conexion: Conexion;
+}) {
+  if (!tieneCapacidad(estacion, CAPACIDADES.prueba)) return null;
+  const incompatible = avisoIncompatible(estacion);
+  return (
+    <section id="prueba" className="seccion-prueba">
+      <h2>Probar las salidas</h2>
+      <p>
+        Para comprobar el cableado recién hecho: enciende una salida unos segundos, o la hace parpadear tres veces, y
+        la apaga sola. Compara lo que dice la tabla con el LED del relé y con la carga.
+      </p>
+      <p className="aviso-prueba" role="note">
+        <strong>Enciende la salida de verdad y sin mirar los sensores.</strong> El calentador calienta y los
+        atomizadores vibran aunque no haya agua: pruébalos con el depósito lleno y la caja a la vista. Por eso dura
+        como mucho 5 s (10 s el ventilador), solo se prueba una salida cada vez, hay que esperar 1 min para repetir la
+        misma y pide siempre la contraseña de actualización.
+      </p>
+      {incompatible ? (
+        <p className="vacio">No se pueden probar las salidas de esta estación desde la web: {incompatible}.</p>
+      ) : conexion === "desconectada" || !estado ? (
+        <p className="vacio">La estación no responde: no se pueden probar sus salidas desde aquí.</p>
+      ) : (
+        <FormularioPrueba estacionId={estacion.id} estado={estado} />
+      )}
+      <details className="ayuda-prueba">
+        <summary>Qué significa cada resultado</summary>
+        <ul>
+          <li>
+            <strong>El LED del relé cambia y la carga también:</strong> esa salida está bien cableada.
+          </li>
+          <li>
+            <strong>El LED del relé no cambia:</strong> el relé no recibe la señal o necesita otra alimentación. Mira
+            el cable del pin a la entrada IN, la masa común y si el módulo va a 5 V o a 3,3 V.
+          </li>
+          <li>
+            <strong>El LED cambia pero la carga no:</strong> revisa COM y NO (la carga va entre el borne NO y su
+            alimentación, no en NC) y la alimentación de la propia carga.
+          </li>
+          <li>
+            <strong>Va al revés (encendida en reposo y se apaga en la prueba):</strong> la polaridad no coincide con
+            el módulo. La columna «Se activa a nivel» dice con cuál se compiló el firmware.
+          </li>
+        </ul>
+        <p className="ayuda">
+          «Nivel ahora» es el que el firmware pone en el pin, no una medida: con un polímetro entre el pin y masa
+          tienes que leer lo mismo.
+        </p>
+      </details>
+    </section>
+  );
+}

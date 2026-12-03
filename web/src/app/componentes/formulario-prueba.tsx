@@ -1,0 +1,125 @@
+"use client";
+
+import { useActionState } from "react";
+import { PRUEBAS_DEL_PANEL, nivelDe, type PruebaDelPanel } from "@/lib/api-estacion/prueba";
+import { IDS_ACTUADOR, NOMBRES_ACTUADOR, type EstadoEstacion, type IdActuador } from "@/lib/api-estacion/tipos";
+import { probarSalida, type EstadoAccionPrueba } from "../estaciones/[id]/acciones";
+import { duracion } from "./tarjeta-estado";
+
+const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
+
+/**
+ * Por qué no se puede probar ahora esa salida, o `null` si se puede. Solo lo que dura
+ * minutos: una prueba en marcha son segundos y el estado que ve el panel puede tener
+ * hasta 10, así que no desactiva nada (si sigue en marcha, la estación lo dice).
+ */
+function impedimento(estado: Pick<EstadoEstacion, "actuadores" | "pausa">, id: IdActuador): string | null {
+  const a = estado.actuadores[id];
+  if (estado.pausa?.activa) return "caja en pausa";
+  if (a.bloqueo_restante_s > 0) return `en pausa de seguridad ${duracion(a.bloqueo_restante_s)}`;
+  return null;
+}
+
+/**
+ * Tabla de las salidas con sus dos pruebas (`POST /api/prueba`): encender 5 s y parpadear
+ * 3 veces. `estado` es el último leído de la estación. La contraseña de actualización se
+ * escribe en cada envío: el formulario se vacía al terminar y la web no la guarda.
+ */
+export function FormularioPrueba({
+  estacionId,
+  estado,
+}: {
+  estacionId: number;
+  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba">;
+}) {
+  const [resultado, accion, enviando] = useActionState<EstadoAccionPrueba | null, FormData>(probarSalida, null);
+  const instalados = IDS_ACTUADOR.filter((id) => estado.actuadores[id]?.instalado);
+
+  return (
+    <form action={accion} className="formulario-prueba" data-prueba={estado.prueba?.activa ? "activa" : "no"}>
+      <input type="hidden" name="estacion_id" value={estacionId} />
+      <div className="campo">
+        <label htmlFor="prueba-clave">Contraseña de actualización de la estación</label>
+        <input
+          id="prueba-clave"
+          name="clave"
+          type="password"
+          required
+          minLength={8}
+          maxLength={64}
+          autoComplete="off"
+          disabled={enviando}
+          aria-describedby="prueba-clave-ayuda"
+        />
+        <small id="prueba-clave-ayuda" className="ayuda">
+          La que se puso en el portal de configuración de la caja. Hay que escribirla en cada prueba: la web no la
+          guarda.
+        </small>
+      </div>
+      <div className="tabla-desplazable tabla-prueba">
+        <table>
+          <caption>Salidas de la placa y lo que el firmware pone ahora en cada pin</caption>
+          <thead>
+            <tr>
+              <th scope="col">Salida</th>
+              <th scope="col">Pin</th>
+              <th scope="col">Se activa a nivel</th>
+              <th scope="col">Nivel ahora</th>
+              <th scope="col">Relé o MOSFET</th>
+              <th scope="col">Probar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {instalados.map((id) => {
+              const a = estado.actuadores[id];
+              const nombre = NOMBRES_ACTUADOR[id] ?? id;
+              const pega = impedimento(estado, id);
+              return (
+                <tr key={id} data-salida={id} data-encendido={a.encendido ? "si" : "no"}>
+                  <th scope="row">{nombre}</th>
+                  <td>{a.salida ? `GPIO ${a.salida.pin}` : "—"}</td>
+                  <td>{a.salida ? (a.salida.activo_bajo ? "bajo" : "alto") : "—"}</td>
+                  <td data-nivel={a.salida?.nivel}>{a.salida ? TEXTO_NIVEL[a.salida.nivel] : "—"}</td>
+                  <td>{a.encendido ? "activado: su LED, encendido" : "en reposo: su LED, apagado"}</td>
+                  <td>
+                    <div className="fila">
+                      {(Object.keys(PRUEBAS_DEL_PANEL) as PruebaDelPanel[]).map((modo) => (
+                        <button
+                          key={modo}
+                          type="submit"
+                          name="prueba"
+                          value={`${id}:${modo}`}
+                          className={modo === "parpadear" ? "secundario" : undefined}
+                          disabled={enviando || pega !== null}
+                          aria-label={`${PRUEBAS_DEL_PANEL[modo].texto}: ${nombre}`}
+                        >
+                          {PRUEBAS_DEL_PANEL[modo].texto}
+                        </button>
+                      ))}
+                    </div>
+                    {pega ? <small className="ayuda">No ahora: {pega}.</small> : null}
+                    {!pega && estado.prueba?.activa && estado.prueba.actuador === id ? (
+                      <small className="ayuda">En prueba ahora mismo.</small>
+                    ) : a.salida && !pega ? (
+                      <small className="ayuda">
+                        Durante la prueba el pin pasa a nivel {nivelDe(a.salida, true)}.
+                      </small>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {/* Región estable: el resultado se anuncia al llegar. */}
+      <div role="status">
+        {enviando ? (
+          <p className="resultado">Enviando la prueba…</p>
+        ) : resultado ? (
+          <p className={`resultado ${resultado.ok ? "ok" : "mal"}`}>{resultado.mensaje}</p>
+        ) : null}
+      </div>
+    </form>
+  );
+}

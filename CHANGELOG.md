@@ -11,6 +11,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Sección «Probar las salidas» en el panel de cada estación, si su firmware anuncia la
+  capacidad `prueba`: una tabla con el pin de cada salida, a qué nivel se activa, el
+  nivel que el firmware pone ahora y si el relé debería estar activado, con los botones
+  «Encender 5 s» y «Parpadear 3 veces», una advertencia y qué significa cada resultado.
+  Pide la contraseña de actualización en cada envío y no la guarda; cada prueba deja un
+  evento. El simulador implementa `POST /api/prueba`.
 - Bloque «Pausar la caja» en el panel de cada estación, si su firmware anuncia la
   capacidad `pausa`: 10, 20 o 30 minutos y «Reanudar». La tarjeta dice que está en pausa
   y lo que queda, los actuadores salen con el motivo «en pausa», queda un evento al
@@ -71,6 +77,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.6.0. Prueba de salidas para comprobar el cableado: `POST /api/prueba` con
+  `{"actuador": "ventilador", "duracion_s": N}` enciende esa salida N segundos (hasta 10
+  el ventilador y 5 los atomizadores y el calentador) y la apaga sola; con
+  `"repeticiones"` (hasta 3) parpadea. No mira los sensores, así que va acotada: una a
+  la vez, 60 s de espera para repetir la misma, no con el actuador bloqueado, no
+  instalado ni con la caja en pausa, el tiempo cuenta para el tiempo máximo y pide
+  siempre la contraseña de actualización (`403` si la estación no tiene). `/api/estado`
+  lleva `prueba` y, en cada actuador, `salida` (pin, `activo_bajo` y nivel). Motivo y
+  capacidad nuevos `prueba`.
 - 0.5.0. Pausa de mantenimiento para abrir la caja: `POST /api/pausa` con
   `{"duracion_s": N}` (de 60 a 1800) apaga atomizadores, ventilador y calentador con el
   motivo nuevo `pausa` y `DELETE /api/pausa` la termina; `/api/estado` lleva

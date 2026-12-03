@@ -215,7 +215,146 @@ Respuesta pausar(const Peticion& peticion, Entorno& entorno) {
   }
   uint32_t ahora_s = entorno.reloj_s();
   entorno.pausa->empezar(ahora_s, duracion_s);
+  // Quien pausa va a abrir la caja: una prueba de salida a medias se corta ya.
+  if (entorno.prueba != nullptr && entorno.reloj_ms) entorno.prueba->cortar(entorno.reloj_ms());
   return respuesta_pausa(*entorno.pausa, ahora_s);
+}
+
+// Un entero dentro de [minimo, maximo]; si no, apunta el motivo en `errores`.
+bool leer_entero(JsonVariantConst valor, const char* campo, uint32_t minimo, uint32_t maximo,
+                 uint32_t& destino, std::vector<DetalleError>& errores) {
+  double numero = valor.is<double>() && !valor.is<bool>() ? valor.as<double>() : NAN;
+  if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) {
+    errores.push_back({campo, "debe ser un número entero"});
+    return false;
+  }
+  if (numero < minimo || numero > maximo) {
+    errores.push_back(
+        {campo, "debe estar entre " + std::to_string(minimo) + " y " + std::to_string(maximo)});
+    return false;
+  }
+  destino = static_cast<uint32_t>(std::lround(numero));
+  return true;
+}
+
+// Lee el cuerpo de POST /api/prueba: `actuador` y `duracion_s` obligatorios,
+// `repeticiones` opcional (1 si falta) y ningún otro campo.
+bool leer_prueba(JsonObjectConst cuerpo, Actuador& actuador, uint32_t& duracion_s,
+                 uint32_t& repeticiones, std::vector<DetalleError>& errores) {
+  bool hay_actuador = false;
+  bool hay_duracion = false;
+  bool duracion_leida = false;
+  bool repeticiones_leidas = true;
+  JsonVariantConst valor_duracion;
+  actuador = Actuador::Ninguno;
+  repeticiones = 1;
+  for (JsonPairConst par : cuerpo) {
+    const char* campo = par.key().c_str();
+    if (std::strcmp(campo, "actuador") == 0) {
+      hay_actuador = true;
+      if (par.value().is<const char*>()) actuador = actuador_por_id(par.value().as<const char*>());
+      if (actuador == Actuador::Ninguno) {
+        errores.push_back({"actuador", "debe ser atomizador_a, atomizador_b, ventilador o calentador"});
+      }
+    } else if (std::strcmp(campo, "duracion_s") == 0) {
+      hay_duracion = true;
+      valor_duracion = par.value();
+    } else if (std::strcmp(campo, "repeticiones") == 0) {
+      repeticiones_leidas = leer_entero(par.value(), "repeticiones", 1,
+                                        PRUEBA_REPETICIONES_MAXIMAS, repeticiones, errores);
+    } else {
+      errores.push_back({campo, "campo desconocido"});
+    }
+  }
+  if (!hay_actuador) errores.push_back({"actuador", "falta"});
+  if (!hay_duracion) {
+    errores.push_back({"duracion_s", "falta"});
+  } else {
+    // Sin saber el actuador, el rango más ancho: el entero se comprueba igual.
+    uint32_t maximo_s =
+        actuador == Actuador::Ninguno ? PRUEBA_MAXIMA_VENTILADOR_S : prueba_maxima_s(actuador);
+    duracion_leida = leer_entero(valor_duracion, "duracion_s", 1, maximo_s, duracion_s, errores);
+  }
+  if (actuador != Actuador::Ninguno && duracion_leida && repeticiones_leidas &&
+      !prueba_valida(actuador, duracion_s, repeticiones)) {
+    errores.push_back({"repeticiones", "duracion_s por repeticiones no puede pasar de " +
+                                           std::to_string(prueba_maxima_s(actuador))});
+  }
+  return errores.empty();
+}
+
+const EstadoActuador& estado_de(const Instantanea& foto, Actuador actuador) {
+  switch (actuador) {
+    case Actuador::AtomizadorB: return foto.atomizador_b;
+    case Actuador::Ventilador: return foto.ventilador;
+    case Actuador::Calentador: return foto.calentador;
+    default: return foto.atomizador_a;
+  }
+}
+
+// POST /api/prueba. Pide siempre la contraseña de actualización, antes de mirar el
+// cuerpo: es lo único que enciende un actuador sin que lo decida el lazo.
+Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
+  if (entorno.clave_actualizacion.empty()) {
+    return respuesta_error(403, "prueba_desactivada",
+                           "Esta estación no tiene contraseña de actualización: ponle una en "
+                           "el portal para poder probar sus salidas");
+  }
+  std::string clave;
+  bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
+  // Se compara aunque no haya clave, para que los dos rechazos tarden lo mismo.
+  bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
+  if (!hay_clave || !coincide) {
+    Respuesta respuesta = respuesta_error(
+        401, "no_autorizado",
+        "Falta la contraseña de actualización o no es correcta; no se ha encendido nada");
+    respuesta.autenticar = "Bearer";
+    return respuesta;
+  }
+
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  Actuador actuador = Actuador::Ninguno;
+  uint32_t duracion_s = 0;
+  uint32_t repeticiones = 1;
+  std::vector<DetalleError> errores;
+  if (!leer_prueba(documento.as<JsonObjectConst>(), actuador, duracion_s, repeticiones, errores)) {
+    return respuesta_error(422, "prueba_invalida",
+                           "La prueba no vale; no se ha encendido nada", errores);
+  }
+
+  Instantanea foto = entorno.instantanea();
+  uint64_t ahora_ms = entorno.reloj_ms();
+  switch (entorno.prueba->pedir(actuador, duracion_s, repeticiones, ahora_ms,
+                                estado_de(foto, actuador), foto.pausa_activa)) {
+    case ResultadoPrueba::Aceptada: break;
+    case ResultadoPrueba::Invalida:
+      return respuesta_error(422, "prueba_invalida", "La prueba no vale; no se ha encendido nada");
+    case ResultadoPrueba::EnCurso:
+      return respuesta_error(409, "prueba_en_curso",
+                             "Ya hay una prueba en marcha; espera a que termine");
+    case ResultadoPrueba::NoInstalado:
+      return respuesta_error(409, "no_instalado", "Esta caja no lleva ese actuador");
+    case ResultadoPrueba::EnPausa:
+      return respuesta_error(409, "en_pausa",
+                             "La caja está en pausa de mantenimiento; reanúdala antes de probar");
+    case ResultadoPrueba::Bloqueado:
+      return respuesta_error(
+          409, "bloqueado",
+          "Ese actuador está en pausa de seguridad; faltan " +
+              std::to_string(estado_de(foto, actuador).bloqueo_restante_s) + " s");
+    case ResultadoPrueba::Espera:
+      return respuesta_error(
+          409, "espera",
+          "Hay que esperar entre dos pruebas del mismo actuador; faltan " +
+              std::to_string(entorno.prueba->espera_restante_s(actuador, ahora_ms)) + " s");
+  }
+  JsonDocument respuesta;
+  prueba_a_json(id_actuador(actuador), entorno.prueba->restante_s(ahora_ms),
+                respuesta.to<JsonObject>());
+  return {200, serializar(respuesta), ""};
 }
 
 }  // namespace
@@ -322,6 +461,13 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     // Sin pausa en curso no es un error: el resultado es el mismo.
     entorno.pausa->terminar();
     return respuesta_pausa(*entorno.pausa, entorno.reloj_s());
+  }
+  if (ruta == "/api/prueba") {
+    if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");
+    if (entorno.prueba == nullptr || !entorno.reloj_ms || !entorno.instantanea) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    return probar_salida(peticion, entorno);
   }
   return respuesta_error(404, "no_encontrado", "Esa ruta no existe");
 }

@@ -30,11 +30,14 @@ constexpr const char* AJUSTES = "ajustes";          // GET y PUT /api/ajustes
 constexpr const char* CALIBRACION_CO2 = "calibracion_co2";
 // POST y DELETE /api/pausa, `pausa` en GET /api/estado y el motivo `pausa`
 constexpr const char* PAUSA = "pausa";
+// POST /api/prueba, `prueba` y `actuadores.<id>.salida` en GET /api/estado y el motivo `prueba`
+constexpr const char* PRUEBA = "prueba";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
                                              capacidad::DIAGNOSTICO, capacidad::AJUSTES,
-                                             capacidad::CALIBRACION_CO2, capacidad::PAUSA};
+                                             capacidad::CALIBRACION_CO2, capacidad::PAUSA,
+                                             capacidad::PRUEBA};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -88,6 +91,14 @@ struct Entorno {
   // `reloj_s` da los segundos desde el arranque, el mismo reloj que usa el lazo.
   PausaMantenimiento* pausa = nullptr;
   std::function<uint32_t()> reloj_s;
+  // Prueba de una salida (POST /api/prueba); el lazo la mira en cada ciclo. `reloj_ms`
+  // da los milisegundos desde el arranque en 64 bits, del mismo reloj que `reloj_s`.
+  PruebaSalidas* prueba = nullptr;
+  std::function<uint64_t()> reloj_ms;
+  // Contraseña de actualización, la misma de POST /api/ota. POST /api/prueba la pide
+  // siempre, esté o no activado el token de las escrituras; vacía = no se puede probar
+  // ninguna salida. No sale en ninguna respuesta.
+  std::string clave_actualizacion;
   // Fotografía del momento para /api/estado.
   std::function<Instantanea()> instantanea;
   // Estado de la actualización por WiFi, para /api/info.
@@ -100,7 +111,8 @@ struct Entorno {
 };
 
 // true si esa petición cambia algo en la estación y por tanto pide el token cuando lo hay.
-// `POST /api/ota` no pasa por aquí: siempre pide su contraseña (ota.h).
+// `POST /api/ota` y `POST /api/prueba` no pasan por aquí: siempre piden la contraseña de
+// actualización (ota.h y `Entorno::clave_actualizacion`).
 bool es_escritura(const std::string& metodo, const std::string& ruta);
 
 // El token que protege las escrituras: la contraseña de actualización si la protección

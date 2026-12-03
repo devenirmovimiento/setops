@@ -11,10 +11,12 @@ import { fileURLToPath } from "node:url";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
+import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
 import {
   CAPACIDADES,
   CODIGO_SIN_EFECTO,
   MOTIVO_PAUSA,
+  MOTIVO_PRUEBA,
   REFERENCIA_CO2_MAXIMA_PPM,
   REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
@@ -27,6 +29,7 @@ import {
   type IdActuador,
   type InfoEstacion,
   type Pausa,
+  type Prueba,
   type SensorId,
 } from "../src/lib/api-estacion/tipos";
 
@@ -179,6 +182,12 @@ function conEfecto(a: Actuador): void {
   a.sinEfectoDesde_s = null;
 }
 
+/** GPIO de cada salida, los de `firmware/include/config.h`. */
+const PINES: Record<IdActuador, number> = { atomizador_a: 25, atomizador_b: 26, ventilador: 27, calentador: 33 };
+
+/** Por qué no se admite una prueba de salida: el código de error de la API y su mensaje. */
+export type RechazoPrueba = { ok: false; codigo: string; mensaje: string };
+
 export class EstacionSimulada {
   /** Se puede cambiar en marcha, como al renombrar la estación desde su portal. */
   nombre: string;
@@ -200,6 +209,10 @@ export class EstacionSimulada {
   conOta = true;
   /** Si es `false` imita un firmware sin la pausa de mantenimiento: ni la capacidad ni la ruta ni el grupo. */
   conPausa = true;
+  /** Si es `false` imita un firmware sin la prueba de salidas: ni la capacidad ni la ruta ni los grupos. */
+  conPrueba = true;
+  /** Salidas activas a nivel bajo (relés sin puente H/L), como el entorno `esp32dev-reles`. Se cambia en los tests. */
+  activoBajo: Partial<Record<IdActuador, boolean>> = {};
   /** Partición de aplicación en marcha; cambia con cada actualización. */
   particion: "app0" | "app1" = "app0";
   /** El firmware recién llegado por OTA está a prueba hasta llevar 60 s en marcha. */
@@ -235,6 +248,10 @@ export class EstacionSimulada {
   private pausaHasta_s: number | null = null;
   /** La pausa cortó una renovación o le tocaba otra: al terminar se hace entera. */
   private renovacionPendiente = false;
+  /** Prueba de salida en curso; `null` si no hay. En RAM, como el firmware. */
+  private pruebaEnCurso: { actuador: IdActuador; desde_s: number; duracion_s: number; repeticiones: number } | null = null;
+  /** `uptime_s` en que terminó (o terminará) la última prueba de cada actuador. */
+  private finPrueba_s: Partial<Record<IdActuador, number>> = {};
   private enRenovacion = false;
   private ventiladorPorCo2 = false;
   private readonly aleatorio: () => number;
@@ -345,6 +362,11 @@ export class EstacionSimulada {
    */
   pausar(duracion_s: number): Pausa {
     if (duracion_s > this.pausa().restante_s) this.pausaHasta_s = this.uptime_s + duracion_s;
+    // Quien pausa va a abrir la caja: la prueba a medias se corta.
+    if (this.pruebaEnCurso) {
+      this.finPrueba_s[this.pruebaEnCurso.actuador] = this.uptime_s;
+      this.pruebaEnCurso = null;
+    }
     this.controlar(0);
     return this.pausa();
   }
@@ -354,6 +376,50 @@ export class EstacionSimulada {
     this.pausaHasta_s = null;
     this.controlar(0);
     return this.pausa();
+  }
+
+  /** La prueba en curso con lo que dura entera, o `null` si no hay o ya terminó. */
+  private pruebaVigente(): { actuador: IdActuador; pasado_s: number; total_s: number; duracion_s: number } | null {
+    const p = this.pruebaEnCurso;
+    if (!p) return null;
+    const total_s = duracionTotal_s(p.duracion_s, p.repeticiones);
+    const pasado_s = this.uptime_s - p.desde_s;
+    return pasado_s < total_s ? { actuador: p.actuador, pasado_s, total_s, duracion_s: p.duracion_s } : null;
+  }
+
+  /** `prueba` de `/api/estado` y respuesta de `POST /api/prueba`. */
+  prueba(): Prueba {
+    const p = this.pruebaVigente();
+    return p
+      ? { activa: true, actuador: p.actuador, restante_s: p.total_s - p.pasado_s }
+      : { activa: false, actuador: null, restante_s: 0 };
+  }
+
+  /**
+   * Prueba de una salida, como `POST /api/prueba` con la petición ya validada: la enciende
+   * `duracion_s` segundos `repeticiones` veces y la apaga sola. Los mismos rechazos que el
+   * firmware. Enciende al momento; en el firmware, en el siguiente ciclo del lazo.
+   */
+  probar(actuador: IdActuador, duracion_s: number, repeticiones = 1): Prueba | RechazoPrueba {
+    const no = (codigo: string, mensaje: string): RechazoPrueba => ({ ok: false, codigo, mensaje });
+    const a = this.actuadores[actuador];
+    if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
+    if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
+    if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
+    if (a.bloqueo_restante_s > 0) {
+      return no("bloqueado", `Ese actuador está en pausa de seguridad; faltan ${Math.ceil(a.bloqueo_restante_s)} s`);
+    }
+    const fin_s = this.finPrueba_s[actuador];
+    if (fin_s !== undefined && this.uptime_s < fin_s + PRUEBA_ESPERA_S) {
+      return no(
+        "espera",
+        `Hay que esperar entre dos pruebas del mismo actuador; faltan ${fin_s + PRUEBA_ESPERA_S - this.uptime_s} s`,
+      );
+    }
+    this.pruebaEnCurso = { actuador, desde_s: this.uptime_s, duracion_s, repeticiones };
+    this.finPrueba_s[actuador] = this.uptime_s + duracionTotal_s(duracion_s, repeticiones);
+    this.controlar(0);
+    return this.prueba();
   }
 
   /** Token que piden las escrituras, o `null` si están abiertas. */
@@ -376,6 +442,7 @@ export class EstacionSimulada {
         CAPACIDADES.ajustes,
         CAPACIDADES.calibracion_co2,
         ...(this.conPausa ? [CAPACIDADES.pausa] : []),
+        ...(this.conPrueba ? [CAPACIDADES.prueba] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -410,6 +477,8 @@ export class EstacionSimulada {
         this.renovacionDesde_s = 0;
         this.pausaHasta_s = null;
         this.renovacionPendiente = false;
+        this.pruebaEnCurso = null;
+        this.finPrueba_s = {};
         for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
         this.reiniciando = false;
       });
@@ -544,8 +613,21 @@ export class EstacionSimulada {
     }
     this.pausaHasta_s = null;
 
+    // Prueba de una salida: ese actuador hace lo que diga la prueba, sin mirar sensores ni
+    // consignas y sin vigilar su efecto. El tiempo máximo y los bloqueos siguen mandando, y
+    // lo encendido cuenta para el máximo. Los demás siguen con el lazo.
+    const vigente = this.pruebaVigente();
+    if (!vigente) this.pruebaEnCurso = null;
+    const enPrueba = (a: Actuador, maximo_s: number): boolean => {
+      if (!vigente || this.actuadores[vigente.actuador] !== a) return false;
+      const encendida = vigente.pasado_s % (vigente.duracion_s + PRUEBA_APAGADO_S) < vigente.duracion_s;
+      this.mandar(a, encendida, MOTIVO_PRUEBA, MOTIVO_PRUEBA, maximo_s, dt);
+      return true;
+    };
+
     // Humedad: histéresis sobre el SHT45. Sin SHT45, apagados.
     for (const a of [atomizador_a, atomizador_b]) {
+      if (enPrueba(a, c.tiempos_maximos.atomizadores_s)) continue;
       if (!sht) {
         this.mandar(a, false, "", "fallo_sensor", c.tiempos_maximos.atomizadores_s, dt);
         continue;
@@ -560,7 +642,9 @@ export class EstacionSimulada {
     }
 
     // Temperatura: histéresis sobre el SHT45, sin respaldo del SCD40.
-    if (!sht) {
+    if (enPrueba(calentador, c.tiempos_maximos.calentador_s)) {
+      // Lo manda la prueba.
+    } else if (!sht) {
       this.mandar(calentador, false, "", "fallo_sensor", c.tiempos_maximos.calentador_s, dt);
     } else {
       const bajo = this.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
@@ -579,6 +663,8 @@ export class EstacionSimulada {
     } else {
       this.ventiladorPorCo2 = false;
     }
+    // Con el ventilador en prueba, la renovación que tocaba empezar espera a que termine.
+    if (enPrueba(ventilador, c.tiempos_maximos.ventilador_s)) return;
     const enCiclo = this.uptime_s - this.renovacionDesde_s;
     if (enCiclo >= c.renovacion.periodo_s || this.renovacionPendiente) this.renovacionDesde_s = this.uptime_s;
     this.renovacionPendiente = false;
@@ -628,6 +714,15 @@ export class EstacionSimulada {
         motivo: a.motivo,
         encendido_s: a.encendido_s,
         bloqueo_restante_s: a.bloqueo_restante_s,
+        ...(this.conPrueba
+          ? {
+              salida: {
+                pin: PINES[id],
+                activo_bajo: this.activoBajo[id] ?? false,
+                nivel: nivelDe({ activo_bajo: this.activoBajo[id] ?? false }, a.encendido),
+              },
+            }
+          : {}),
       };
     }
 
@@ -665,6 +760,7 @@ export class EstacionSimulada {
         ciclo_maximo_ms: this.uptime_s > 0 ? 250 + (this.uptime_s % 13) : null,
       },
       ...(this.conPausa ? { pausa: this.pausa() } : {}),
+      ...(this.conPrueba ? { prueba: this.prueba() } : {}),
     };
   }
 }
@@ -791,6 +887,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       "/api/ajustes": ["GET", "PUT"],
       "/api/calibracion/co2": ["POST"],
       ...(estacion.conPausa ? { "/api/pausa": ["POST", "DELETE"] } : {}),
+      ...(estacion.conPrueba ? { "/api/prueba": ["POST"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -813,7 +910,28 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
     // PUT /api/consignas, PUT /api/ajustes, POST /api/calibracion/co2 y POST y DELETE
     // /api/pausa. Con token, antes de mirar el cuerpo, como el firmware.
     const token = estacion.token();
-    if (token !== null) {
+    if (ruta === "/api/prueba") {
+      // Siempre la contraseña de actualización, haya o no token, y antes de mirar el cuerpo.
+      if (estacion.claveOta === null) {
+        return error(
+          res,
+          403,
+          "prueba_desactivada",
+          "Esta estación no tiene contraseña de actualización: ponle una en el portal para poder probar sus salidas",
+        );
+      }
+      const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
+      if (!m || !mismaClave(m[1], estacion.claveOta)) {
+        return error(
+          res,
+          401,
+          "no_autorizado",
+          "Falta la contraseña de actualización o no es correcta; no se ha encendido nada",
+          [],
+          { "WWW-Authenticate": "Bearer" },
+        );
+      }
+    } else if (token !== null) {
       const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
       if (!m || !mismaClave(m[1], token)) {
         return error(
@@ -852,6 +970,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       }
       if (typeof cuerpo !== "object" || cuerpo === null || Array.isArray(cuerpo)) {
         return error(res, 400, "json_invalido", "El cuerpo debe ser un objeto JSON");
+      }
+      if (ruta === "/api/prueba") {
+        const r = validarPrueba(cuerpo);
+        if (!r.ok) return error(res, 422, "prueba_invalida", "La prueba no vale; no se ha encendido nada", r.detalles);
+        const hecha = estacion.probar(r.actuador, r.duracion_s, r.repeticiones);
+        if ("ok" in hecha) return error(res, 409, hecha.codigo, hecha.mensaje);
+        return enviar(res, 200, hecha);
       }
       if (ruta === "/api/pausa") {
         const r = validarPausa(cuerpo);

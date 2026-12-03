@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.5.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.6.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, prueba de salidas para comprobar el cableado, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -61,7 +61,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.5.0
+[setops] Firmware 0.6.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -231,6 +231,8 @@ la caja no cambia.
 
 - Hace falta una contraseña de actualización: sin ella el portal no deja marcar la
   casilla, y al quitarla se apaga la protección.
+- `POST /api/prueba` (probar una salida) no depende de esta casilla: pide la contraseña
+  siempre, y sin contraseña de actualización no funciona.
 - La estación anuncia `auth: "token"` en `/api/info` y en mDNS; la web pide entonces el
   token en el panel de esa estación y lo guarda para mandarlo con cada cambio.
 - La contraseña no sale en ninguna respuesta ni en el puerto serie (el arranque solo
@@ -336,6 +338,30 @@ bloqueo `sin_efecto` siguen contando igual, así que un actuador bloqueado no vu
 antes por haber pausado (`PausaMantenimiento` y `EntradasControl::en_pausa` en
 `lib/setops_core/src/control.h`).
 
+**Prueba de una salida**, para comprobar el cableado sin flashear programas de prueba:
+`POST /api/prueba` enciende un actuador unos segundos y lo apaga solo; con
+`repeticiones` lo hace parpadear (1 s apagado entre dos). Pide siempre la contraseña de
+actualización, así que la estación tiene que tener una:
+
+```sh
+curl -X POST -H 'Authorization: Bearer <contraseña>' -H 'Content-Type: application/json' \
+  -d '{"actuador": "ventilador", "duracion_s": 5}' http://setops-caja1.local/api/prueba
+curl -X POST -H 'Authorization: Bearer <contraseña>' -H 'Content-Type: application/json' \
+  -d '{"actuador": "calentador", "duracion_s": 1, "repeticiones": 3}' http://setops-caja1.local/api/prueba
+```
+
+Es lo único que enciende algo sin que lo decida el lazo y **sin mirar los sensores**, y
+por eso va acotado en `lib/setops_core/src/prueba.h`: como mucho 10 s encendido el
+ventilador y 5 s los atomizadores y el calentador (sumando repeticiones), una prueba a
+la vez, 60 s de espera para repetir la del mismo actuador, y no se admite con el
+actuador bloqueado, no instalado o con la caja en pausa de mantenimiento. Quien enciende
+sigue siendo el lazo (`EntradasControl::prueba`), con su tiempo máximo de siempre: el
+tiempo de la prueba cuenta para él. Vive en RAM: un reinicio la corta. `GET /api/estado`
+dice en `actuadores.<id>.salida` el GPIO de cada salida, si se activa a nivel bajo y el
+nivel que el firmware pone ahora en el pin, para compararlo con el LED del relé o con un
+polímetro. Cómo usarla al cablear: «Comprobar cada salida recién cableada» en
+[docs/hardware.md](../docs/hardware.md).
+
 Salvaguardas, que no se pueden desactivar desde la API:
 
 - Al arrancar todas las salidas quedan apagadas y solo se pone en marcha la renovación.
@@ -362,7 +388,7 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), prueba de salidas (`prueba.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
 | `src/salidas.*` | Pines de los actuadores |

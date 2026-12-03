@@ -25,6 +25,8 @@ int calibraciones;
 int ultima_referencia_ppm;
 PausaMantenimiento pausa;
 uint32_t reloj;
+PruebaSalidas prueba;
+uint64_t reloj_ms;
 
 Instantanea foto_base() {
   Instantanea f;
@@ -142,6 +144,11 @@ void setUp() {
   reloj = 1000;
   entorno.pausa = &pausa;
   entorno.reloj_s = []() { return reloj; };
+  prueba = PruebaSalidas();
+  reloj_ms = 1000000;
+  entorno.prueba = &prueba;
+  entorno.reloj_ms = []() { return reloj_ms; };
+  entorno.clave_actualizacion = "clave-de-la-caja";
 }
 
 void tearDown() {}
@@ -154,7 +161,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -164,16 +171,17 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(6, lista.size());
+  TEST_ASSERT_EQUAL(7, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::AJUSTES, lista[3].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CALIBRACION_CO2, lista[4].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PAUSA, lista[5].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::PRUEBA, lista[6].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -201,7 +209,8 @@ void test_estado_con_todo_en_orden() {
       "\"ota\":{\"habilitado\":false,\"particion\":null,\"confirmado\":true},"
       "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
       "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262},"
-      "\"pausa\":{\"activa\":false,\"restante_s\":0}}";
+      "\"pausa\":{\"activa\":false,\"restante_s\":0},"
+      "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -240,7 +249,8 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
       "\"ota\":{\"habilitado\":true,\"particion\":\"app0\",\"confirmado\":true},"
       "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
       "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262},"
-      "\"pausa\":{\"activa\":false,\"restante_s\":0}}";
+      "\"pausa\":{\"activa\":false,\"restante_s\":0},"
+      "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -828,6 +838,249 @@ void test_estado_lleva_la_pausa() {
   TEST_ASSERT_EQUAL(432, d["pausa"]["restante_s"].as<int>());
 }
 
+// --- /api/prueba ---
+
+const char* const CLAVE_PRUEBA = "Bearer clave-de-la-caja";
+
+Respuesta post_prueba(const std::string& cuerpo, const char* autorizacion = CLAVE_PRUEBA,
+                      const char* tipo = "application/json") {
+  Peticion p;
+  p.metodo = "POST";
+  p.ruta = "/api/prueba";
+  if (tipo != nullptr) {
+    p.tiene_tipo_contenido = true;
+    p.tipo_contenido = tipo;
+  }
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+void test_prueba_aceptada_dice_que_actuador_y_cuanto_queda() {
+  Respuesta r = post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":10}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"activa\":true,\"actuador\":\"ventilador\",\"restante_s\":10}",
+                           r.cuerpo.c_str());
+  TEST_ASSERT_TRUE(prueba.actuador(reloj_ms) == Actuador::Ventilador);
+  TEST_ASSERT_TRUE(prueba.encendida(reloj_ms));
+  // Se apaga sola.
+  reloj_ms += 10000;
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+}
+
+void test_prueba_con_repeticiones_parpadea() {
+  Respuesta r = post_prueba("{\"actuador\":\"calentador\",\"duracion_s\":1,\"repeticiones\":3}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  // Tres tramos de 1 s encendido con 1 s apagado entre medias.
+  TEST_ASSERT_EQUAL_STRING("{\"activa\":true,\"actuador\":\"calentador\",\"restante_s\":5}",
+                           r.cuerpo.c_str());
+}
+
+void test_prueba_sin_contrasena_configurada_da_403() {
+  entorno.clave_actualizacion = "";
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 403,
+               "prueba_desactivada");
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}", nullptr), 403,
+               "prueba_desactivada");
+  // Ni con el token de las escrituras puesto a mano: lo que cuenta es la contraseña.
+  entorno.token = "otra-cosa-1234";
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}", "Bearer otra-cosa-1234"),
+               403, "prueba_desactivada");
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+}
+
+void test_prueba_con_contrasena_incorrecta_o_sin_ella_da_401() {
+  const char* const malas[] = {nullptr, "Bearer otra-clave-1234", "Bearer ", "Basic clave-de-la-caja",
+                               "clave-de-la-caja", "Bearer clave-de-la-caj"};
+  for (const char* mala : malas) {
+    Respuesta r = post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}", mala);
+    espera_error(r, 401, "no_autorizado");
+    TEST_ASSERT_EQUAL_STRING("Bearer", r.autenticar.c_str());
+  }
+  // Antes de mirar el cuerpo: sin la contraseña no se dice si la prueba valdría.
+  espera_error(post_prueba("{no es json", "Bearer otra-clave-1234"), 401, "no_autorizado");
+  espera_error(post_prueba("{\"actuador\":\"nada\"}", nullptr), 401, "no_autorizado");
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+}
+
+void test_prueba_pide_la_contrasena_aunque_las_escrituras_vayan_sin_token() {
+  // De fábrica (`auth: "ninguna"`) las demás escrituras van abiertas; esta no.
+  TEST_ASSERT_EQUAL_STRING("", entorno.token.c_str());
+  TEST_ASSERT_EQUAL(200, post_pausa("{\"duracion_s\":60}").codigo);
+  pedir("DELETE", "/api/pausa");
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}", nullptr), 401,
+               "no_autorizado");
+  TEST_ASSERT_FALSE(es_escritura("POST", "/api/prueba"));
+}
+
+void test_prueba_duraciones_fuera_de_rango_dan_422() {
+  const char* const malas[] = {
+      "{\"actuador\":\"ventilador\",\"duracion_s\":0}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":11}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":-5}",
+      "{\"actuador\":\"atomizador_a\",\"duracion_s\":6}",
+      "{\"actuador\":\"atomizador_b\",\"duracion_s\":10}",
+      "{\"actuador\":\"calentador\",\"duracion_s\":6}",
+      "{\"actuador\":\"calentador\",\"duracion_s\":3600}",
+      // Las repeticiones suman: 2 × 3 s pasa de los 5 s del calentador.
+      "{\"actuador\":\"calentador\",\"duracion_s\":3,\"repeticiones\":2}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":4,\"repeticiones\":3}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":1,\"repeticiones\":4}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":1,\"repeticiones\":0}",
+  };
+  for (const char* mala : malas) {
+    espera_error(post_prueba(mala), 422, "prueba_invalida");
+    TEST_ASSERT_FALSE_MESSAGE(prueba.activa(reloj_ms), mala);
+  }
+  JsonDocument d;
+  deserializeJson(d, post_prueba("{\"actuador\":\"calentador\",\"duracion_s\":6}").cuerpo);
+  TEST_ASSERT_EQUAL_STRING("duracion_s", d["error"]["detalles"][0]["campo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("debe estar entre 1 y 5",
+                           d["error"]["detalles"][0]["motivo"].as<const char*>());
+  deserializeJson(d, post_prueba("{\"duracion_s\":11,\"actuador\":\"ventilador\"}").cuerpo);
+  TEST_ASSERT_EQUAL_STRING("debe estar entre 1 y 10",
+                           d["error"]["detalles"][0]["motivo"].as<const char*>());
+}
+
+void test_prueba_acepta_los_limites() {
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":10}").codigo);
+  reloj_ms += 10000;
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"atomizador_a\",\"duracion_s\":5.0}").codigo);
+  reloj_ms += 5000;
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"atomizador_b\",\"duracion_s\":1}").codigo);
+  reloj_ms += 1000;
+  TEST_ASSERT_EQUAL(
+      200, post_prueba("{\"duracion_s\":1,\"repeticiones\":3,\"actuador\":\"calentador\"}").codigo);
+}
+
+void test_prueba_con_campos_que_no_valen_da_422() {
+  const char* const malas[] = {
+      "{}",
+      "{\"actuador\":\"ventilador\"}",
+      "{\"duracion_s\":5}",
+      "{\"actuador\":\"luz\",\"duracion_s\":5}",
+      "{\"actuador\":7,\"duracion_s\":5}",
+      "{\"actuador\":null,\"duracion_s\":5}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":2.5}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":\"5\"}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":true}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":5,\"repeticiones\":1.5}",
+      "{\"actuador\":\"ventilador\",\"duracion_s\":5,\"potencia\":100}",
+  };
+  for (const char* mala : malas) {
+    espera_error(post_prueba(mala), 422, "prueba_invalida");
+    TEST_ASSERT_FALSE_MESSAGE(prueba.activa(reloj_ms), mala);
+  }
+}
+
+void test_prueba_errores_de_forma() {
+  espera_error(post_prueba("{no es json"), 400, "json_invalido");
+  espera_error(post_prueba("[\"ventilador\"]"), 400, "json_invalido");
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}", CLAVE_PRUEBA, nullptr),
+               415, "tipo_no_soportado");
+  espera_error(post_prueba(std::string(CUERPO_MAXIMO + 1, ' ')), 413, "cuerpo_demasiado_grande");
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+}
+
+void test_prueba_una_sola_a_la_vez_y_espera_entre_dos_del_mismo() {
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}").codigo);
+  reloj_ms += 2000;
+  // Ni del mismo actuador ni de otro.
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 409, "prueba_en_curso");
+  espera_error(post_prueba("{\"actuador\":\"calentador\",\"duracion_s\":5}"), 409, "prueba_en_curso");
+  TEST_ASSERT_TRUE(prueba.actuador(reloj_ms) == Actuador::Ventilador);
+
+  // Terminada: el mismo tiene que esperar 60 s; otro puede ya.
+  reloj_ms += 3000;
+  Respuesta r = post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}");
+  espera_error(r, 409, "espera");
+  TEST_ASSERT_NOT_NULL(std::strstr(r.cuerpo.c_str(), "faltan 60 s"));
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"atomizador_a\",\"duracion_s\":1}").codigo);
+  reloj_ms += 59999;
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 409, "espera");
+  reloj_ms += 1;
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}").codigo);
+}
+
+void test_prueba_no_se_admite_bloqueado_no_instalado_ni_en_pausa() {
+  foto.calentador = actuador_sin_control(false);
+  espera_error(post_prueba("{\"actuador\":\"calentador\",\"duracion_s\":5}"), 409, "no_instalado");
+
+  foto.atomizador_a.motivo = motivo::TIEMPO_MAXIMO;
+  foto.atomizador_a.bloqueo_restante_s = 212;
+  Respuesta r = post_prueba("{\"actuador\":\"atomizador_a\",\"duracion_s\":5}");
+  espera_error(r, 409, "bloqueado");
+  TEST_ASSERT_NOT_NULL(std::strstr(r.cuerpo.c_str(), "faltan 212 s"));
+  foto.atomizador_b.motivo = motivo::SIN_EFECTO;
+  foto.atomizador_b.sin_efecto = true;
+  foto.atomizador_b.bloqueo_restante_s = 1700;
+  espera_error(post_prueba("{\"actuador\":\"atomizador_b\",\"duracion_s\":5}"), 409, "bloqueado");
+  // El bloqueo de uno no impide probar otro.
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+
+  foto.pausa_activa = true;
+  foto.pausa_restante_s = 300;
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 409, "en_pausa");
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+  foto.pausa_activa = false;
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}").codigo);
+}
+
+void test_pausar_corta_la_prueba_en_curso() {
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"calentador\",\"duracion_s\":5}").codigo);
+  reloj_ms += 1000;
+  TEST_ASSERT_EQUAL(200, post_pausa("{\"duracion_s\":60}").codigo);
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+  TEST_ASSERT_FALSE(prueba.encendida(reloj_ms));
+}
+
+void test_prueba_con_otros_metodos_da_405_y_mientras_arranca_503() {
+  const char* const metodos[] = {"GET", "PUT", "DELETE", "PATCH"};
+  for (const char* metodo : metodos) {
+    Respuesta r = pedir(metodo, "/api/prueba");
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("POST", r.allow.c_str());
+  }
+  espera_error(pedir("POST", "/api/prueba/"), 404, "no_encontrado");
+  entorno.prueba = nullptr;
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 503, "ocupado");
+  entorno.prueba = &prueba;
+  entorno.reloj_ms = nullptr;
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 503, "ocupado");
+}
+
+void test_estado_lleva_la_prueba_y_la_salida_de_cada_actuador() {
+  foto.prueba_actuador = "ventilador";
+  foto.prueba_restante_s = 4;
+  foto.ventilador.encendido = true;
+  foto.ventilador.motivo = motivo::PRUEBA;
+  foto.ventilador.pin = 27;
+  foto.ventilador.activo_bajo = true;
+  foto.calentador.pin = 33;
+  foto.calentador.activo_bajo = true;
+  foto.atomizador_a.pin = 25;
+  foto.atomizador_a.encendido = true;
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/estado").cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_TRUE(d["prueba"]["activa"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("ventilador", d["prueba"]["actuador"].as<const char*>());
+  TEST_ASSERT_EQUAL(4, d["prueba"]["restante_s"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("prueba", d["actuadores"]["ventilador"]["motivo"].as<const char*>());
+  // Activo a nivel bajo: encendido es el pin a masa, y apagado, a nivel alto.
+  TEST_ASSERT_EQUAL(27, d["actuadores"]["ventilador"]["salida"]["pin"].as<int>());
+  TEST_ASSERT_TRUE(d["actuadores"]["ventilador"]["salida"]["activo_bajo"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("bajo", d["actuadores"]["ventilador"]["salida"]["nivel"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("alto", d["actuadores"]["calentador"]["salida"]["nivel"].as<const char*>());
+  TEST_ASSERT_FALSE(d["actuadores"]["atomizador_a"]["salida"]["activo_bajo"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("alto", d["actuadores"]["atomizador_a"]["salida"]["nivel"].as<const char*>());
+  // Sin pin conocido, el grupo no sale.
+  TEST_ASSERT_TRUE(d["actuadores"]["atomizador_b"]["salida"].isNull());
+}
+
 // ---- Token de las escrituras -------------------------------------------------------
 
 const char* const TOKEN = "clave-secreta-123";
@@ -1070,6 +1323,20 @@ int main(int, char**) {
   RUN_TEST(test_pausa_con_otros_metodos_da_405);
   RUN_TEST(test_pausa_mientras_arranca);
   RUN_TEST(test_estado_lleva_la_pausa);
+  RUN_TEST(test_prueba_aceptada_dice_que_actuador_y_cuanto_queda);
+  RUN_TEST(test_prueba_con_repeticiones_parpadea);
+  RUN_TEST(test_prueba_sin_contrasena_configurada_da_403);
+  RUN_TEST(test_prueba_con_contrasena_incorrecta_o_sin_ella_da_401);
+  RUN_TEST(test_prueba_pide_la_contrasena_aunque_las_escrituras_vayan_sin_token);
+  RUN_TEST(test_prueba_duraciones_fuera_de_rango_dan_422);
+  RUN_TEST(test_prueba_acepta_los_limites);
+  RUN_TEST(test_prueba_con_campos_que_no_valen_da_422);
+  RUN_TEST(test_prueba_errores_de_forma);
+  RUN_TEST(test_prueba_una_sola_a_la_vez_y_espera_entre_dos_del_mismo);
+  RUN_TEST(test_prueba_no_se_admite_bloqueado_no_instalado_ni_en_pausa);
+  RUN_TEST(test_pausar_corta_la_prueba_en_curso);
+  RUN_TEST(test_prueba_con_otros_metodos_da_405_y_mientras_arranca_503);
+  RUN_TEST(test_estado_lleva_la_prueba_y_la_salida_de_cada_actuador);
   RUN_TEST(test_ruta_que_no_existe);
   RUN_TEST(test_token_de_las_escrituras_sale_de_la_clave_de_actualizacion);
   RUN_TEST(test_con_token_las_escrituras_sin_cabecera_o_con_otro_dan_401);

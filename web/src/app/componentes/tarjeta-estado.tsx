@@ -18,6 +18,7 @@ const MOTIVOS: Record<string, string> = {
   tiempo_maximo: "tiempo máximo",
   sin_efecto: "sin efecto",
   pausa: "en pausa",
+  prueba: "prueba de salida",
   fallo_sensor: "fallo de sensor",
   no_instalado: "no instalado",
 };
