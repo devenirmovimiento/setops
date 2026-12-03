@@ -8,7 +8,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { motorAlertas, type MotorAlertas } from "./alertas";
-import { NOMBRES_ACTUADOR, type Consignas, type EstadoEstacion, type InfoEstacion } from "./api-estacion/tipos";
+import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, nombreOrigenFallo, type Consignas, type EstadoEstacion, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
 import { anotarEvento, type NuevoEvento } from "./eventos";
@@ -128,7 +128,7 @@ export function avisosDe(
     conFallo.add(f.sensor);
     avisos.push({
       tipo: "fallo_sensor",
-      mensaje: `${f.sensor.toUpperCase()}: ${f.mensaje} (desde hace ${hace((estado.uptime_s - f.desde_s) * 1000)})`,
+      mensaje: `${nombreOrigenFallo(f.sensor)}: ${f.mensaje} (desde hace ${hace((estado.uptime_s - f.desde_s) * 1000)})`,
     });
   }
   // docs/api.md: en los primeros 30 s un sensor puede ir con ok: false sin fallo.
@@ -431,7 +431,7 @@ export class Recolector {
         this.anotar(estacionId, {
           tipo: "fallo_sensor_inicio",
           gravedad: "aviso",
-          mensaje: `${f.sensor.toUpperCase()}: ${f.mensaje}`,
+          mensaje: `${nombreOrigenFallo(f.sensor)}: ${f.mensaje}`,
           datos: { sensor: f.sensor, codigo: f.codigo, mensaje: f.mensaje },
         });
       }
@@ -443,7 +443,7 @@ export class Recolector {
       this.anotar(estacionId, {
         tipo: "fallo_sensor_fin",
         gravedad: "info",
-        mensaje: `${sensor.toUpperCase()}: vuelve a leer bien${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
+        mensaje: `${nombreOrigenFallo(sensor)}: ${f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
         datos: { sensor, codigo: f.codigo, duracion_s },
       });
     }

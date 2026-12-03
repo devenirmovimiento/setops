@@ -40,6 +40,55 @@ class GuardaTiempo {
   uint32_t pausa_s_ = 0;
 };
 
+// Actuador sin efecto (p. ej. el depósito vacío, con los discos de los atomizadores
+// trabajando en seco): si un atomizador o el calentador agota su tiempo máximo
+// CICLOS_SIN_EFECTO veces seguidas sin que su variable haya subido al menos la subida
+// mínima entre el inicio del primer ciclo y el final del último, descansa
+// BLOQUEO_SIN_EFECTO_S en vez de la pausa normal. Son salvaguardas, no consignas: no
+// se cambian desde la API.
+constexpr int CICLOS_SIN_EFECTO = 3;
+// 30 min: sin agua, los discos trabajan como mucho un ciclo de cada bloqueo.
+constexpr uint32_t BLOQUEO_SIN_EFECTO_S = 1800;
+// Puntos de HR que tienen que subir los atomizadores. Muy por encima del ruido del
+// SHT45 y muy por debajo de lo que sube una caja cerrada en un solo ciclo.
+constexpr double SUBIDA_MINIMA_HUMEDAD_PCT = 2.0;
+// Grados que tiene que subir el calentador.
+constexpr double SUBIDA_MINIMA_TEMPERATURA_C = 0.5;
+
+// Cuenta los ciclos al máximo sin efecto de un actuador y lleva su bloqueo largo.
+// No enciende nada: solo puede negar el permiso. El tiempo máximo y la pausa siguen
+// siendo cosa de GuardaTiempo.
+class VigilanteEfecto {
+ public:
+  // false durante el bloqueo largo. Al terminar deja un solo ciclo de reintento: si
+  // tampoco tiene efecto, vuelve el bloqueo.
+  bool permite(uint32_t ahora_s);
+  // El actuador está encendido: el primer valor de la serie es la referencia.
+  void encendido(double valor);
+  // Acaba de agotar su tiempo máximo con la variable en `valor`.
+  void agotado(double valor, uint32_t ahora_s, double subida_minima);
+  // La variable llegó a consigna: tuvo efecto. No acorta un bloqueo en curso.
+  void en_consigna();
+  // Olvida todo (el actuador ya no está instalado).
+  void reiniciar();
+
+  bool bloqueado() const { return bloqueado_; }
+  uint32_t bloqueo_restante_s(uint32_t ahora_s) const;
+  // Desde el primer bloqueo hasta que se compruebe que vuelve a tener efecto,
+  // reintentos incluidos: es lo que se cuenta en `fallos` de /api/estado.
+  bool sin_efecto() const { return sin_efecto_; }
+  uint32_t sin_efecto_desde_s() const { return sin_efecto_desde_s_; }
+
+ private:
+  int ciclos_ = 0;
+  bool hay_referencia_ = false;
+  double referencia_ = 0;
+  bool bloqueado_ = false;
+  uint32_t bloqueo_desde_s_ = 0;
+  bool sin_efecto_ = false;
+  uint32_t sin_efecto_desde_s_ = 0;
+};
+
 // Lo que el lazo necesita saber en cada ciclo. Un sensor que no está `ok` no se usa:
 // sus valores se ignoran.
 struct EntradasControl {
@@ -81,6 +130,9 @@ class LazoControl {
   GuardaTiempo guarda_atomizador_b_;
   GuardaTiempo guarda_ventilador_;
   GuardaTiempo guarda_calentador_;
+  VigilanteEfecto efecto_atomizador_a_;
+  VigilanteEfecto efecto_atomizador_b_;
+  VigilanteEfecto efecto_calentador_;
   bool pide_humedad_ = false;
   bool pide_calor_ = false;
   bool co2_alto_ = false;

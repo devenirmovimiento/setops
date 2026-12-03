@@ -6,6 +6,7 @@ const MOTIVOS: Record<string, string> = {
   renovacion: "renovación",
   co2_alto: "CO₂ alto",
   tiempo_maximo: "tiempo máximo",
+  sin_efecto: "sin efecto",
   fallo_sensor: "fallo de sensor",
   no_instalado: "no instalado",
 };
@@ -47,7 +48,7 @@ function Actuador({ id, a }: { id: string; a: EstadoActuador }) {
   if (a.encendido && a.encendido_s > 0) detalle += ` · ${duracion(a.encendido_s)}`;
   if (a.encendido && a.potencia_pct !== undefined) detalle += ` · ${a.potencia_pct} %`;
   if (a.bloqueo_restante_s > 0) detalle += ` · bloqueado ${duracion(a.bloqueo_restante_s)}`;
-  const aviso = a.motivo === "tiempo_maximo" || a.motivo === "fallo_sensor";
+  const aviso = a.motivo === "tiempo_maximo" || a.motivo === "sin_efecto" || a.motivo === "fallo_sensor";
   return (
     <li className={a.encendido ? "actuador encendido" : aviso ? "actuador alerta" : "actuador"}>
       <span className="nombre">{NOMBRES_ACTUADOR[id] ?? id}</span>

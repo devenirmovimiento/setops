@@ -77,6 +77,7 @@ export type MotivoActuador =
   | "renovacion"
   | "co2_alto"
   | "tiempo_maximo"
+  | "sin_efecto"
   | "fallo_sensor"
   | "no_instalado"
   | (string & {});
@@ -105,9 +106,22 @@ export const NOMBRES_ACTUADOR: Record<string, string> = {
 
 export type SensorId = "sht45" | "scd40";
 
+/** Nombre para mostrar de quien firma una entrada de `fallos`: un sensor o un actuador. */
+export function nombreOrigenFallo(id: string): string {
+  return NOMBRES_ACTUADOR[id] ?? id.toUpperCase();
+}
+
+/** Código de `fallos[]` de un actuador que agota su tiempo máximo sin mover su variable. */
+export const CODIGO_SIN_EFECTO = "sin_efecto";
+
+/**
+ * Entrada de `fallos`: un sensor caído o, con el código `sin_efecto`, un actuador que no
+ * consigue nada (p. ej. atomizadores con el depósito vacío).
+ */
 export interface FalloSensor {
-  sensor: SensorId | (string & {});
-  codigo: "sin_respuesta" | "crc" | "fuera_de_rango" | "saturado" | (string & {});
+  /** Id del sensor; con `sin_efecto`, id del actuador (`atomizador_a`, `calentador`…). */
+  sensor: SensorId | IdActuador | (string & {});
+  codigo: "sin_respuesta" | "crc" | "fuera_de_rango" | "saturado" | "sin_efecto" | (string & {});
   mensaje: string;
   desde_s: number;
 }

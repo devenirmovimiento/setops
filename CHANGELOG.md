@@ -13,6 +13,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versión
 (0.4.0) antes de publicarlo.
 
+- Salvaguarda de actuador sin efecto: si los atomizadores (o el calentador) agotan su
+  tiempo máximo 3 veces seguidas sin subir la humedad 2 puntos (o la temperatura
+  0,5 °C), quedan bloqueados 30 minutos con el motivo nuevo `sin_efecto` y la estación lo
+  cuenta en `fallos`; después reintentan un ciclo. Evita que los discos trabajen en seco
+  con el depósito vacío. La web lo muestra como aviso con el nombre del actuador y el
+  simulador lo reproduce con `--sin-agua`.
 - El SCD40 recibe la altitud y el estado de la autocalibración de `/api/ajustes` (antes
   medía con los de fábrica del sensor: altitud 0 y autocalibración activa), y
   `POST /api/calibracion/co2` lo recalibra con una concentración conocida. Capacidad

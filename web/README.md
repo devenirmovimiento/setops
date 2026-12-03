@@ -229,7 +229,9 @@ haya varios navegadores con el panel abierto.
 - **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
-  en el panel. Las respuestas de la estación se validan campo a campo
+  en el panel. Igual un actuador sin efecto (código `sin_efecto`, p. ej. atomizadores con
+  el depósito vacío): aviso con su nombre, y en la tarjeta va resaltado con el motivo
+  «sin efecto» y lo que le queda de bloqueo. Las respuestas de la estación se validan campo a campo
   (`src/lib/api-estacion/cliente.ts`): un campo que falta o no es del tipo esperado se
   trata como `respuesta_invalida` y sale en el aviso de la estación en vez de romper la
   página, y lo desconocido se ignora. Si no se puede guardar una lectura en el SQLite, la
@@ -241,7 +243,7 @@ haya varios navegadores con el panel abierto.
   el registro de lo que ha pasado en cada estación, en la tabla `eventos`
   (`src/lib/eventos.ts`). El recolector anota los **cambios**, no el estado de cada
   sondeo: desconexión (con el mismo umbral de 25 s que el aviso) y reconexión, inicio y
-  fin de cada fallo de sensor, reinicio de la estación (`uptime_s` baja), actuador que
+  fin de cada fallo de sensor o de actuador sin efecto, reinicio de la estación (`uptime_s` baja), actuador que
   llega a su `tiempo_maximo`, cambio de versión de firmware y otra estación (otra MAC)
   respondiendo en su dirección. La web anota también el alta y cada cambio de consignas
   con los valores anterior y nuevo. Lo que hace falta para detectar los cambios vive en
@@ -266,7 +268,7 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | Regla | Salta cuando… | Se resuelve cuando… | Variable (por defecto) |
 |---|---|---|---|
 | Sin conexión | la estación lleva sin responder más de 5 min | vuelve a responder | `SETOPS_ALERTA_DESCONEXION_MIN` (5) |
-| Fallo de sensor | un fallo de `fallos` de `/api/estado` lleva activo más de 5 min (cuenta lo que dice la estación en `desde_s`) | el sensor vuelve a leer | `SETOPS_ALERTA_SENSOR_MIN` (5) |
+| Fallo de sensor | un fallo de `fallos` de `/api/estado` lleva activo más de 5 min (cuenta lo que dice la estación en `desde_s`). También los actuadores sin efecto (`sin_efecto`), con la clave del actuador | el sensor vuelve a leer o el actuador vuelve a tener efecto | `SETOPS_ALERTA_SENSOR_MIN` (5) |
 | Humedad o temperatura fuera de consigna | el valor de control lleva más de 30 min seguidos por debajo de objetivo − banda o por encima de objetivo + banda | vuelve a la banda | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | CO₂ por encima del máximo | lleva más de 30 min seguidos por encima de `co2.maximo_ppm` | baja del máximo | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | Actuador en tiempo máximo | un mismo actuador llega a `tiempo_maximo` 3 veces en una hora (se cuentan sus eventos `tiempo_maximo` del registro) | hay menos de 3 en la última hora | `SETOPS_ALERTA_TIEMPO_MAXIMO_VECES` (3) y `SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN` (60) |
@@ -325,6 +327,7 @@ reales, y se anuncian por mDNS:
 npm run simulador                          # caja1 en el puerto 8081
 npm run simulador -- --estaciones 2        # caja1 (8081) y caja2 (8082, sin calentador)
 npm run simulador -- --fallo sht45         # con el SHT45 caído desde el arranque
+npm run simulador -- --sin-agua            # depósito vacío: a los ~16 min, atomizadores en «sin efecto»
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --ayuda

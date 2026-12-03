@@ -46,6 +46,18 @@ void fallo_a_json(const InfoSensor& sensor, const SeguimientoSensor& seguimiento
   fallo["desde_s"] = desde;
 }
 
+// Un actuador sin efecto va en `fallos` con su id en `sensor`, para que la web lo
+// trate como un aviso más.
+void sin_efecto_a_json(const char* id, const char* mensaje, const EstadoActuador& actuador,
+                       JsonArray fallos) {
+  if (!actuador.instalado || !actuador.sin_efecto) return;
+  JsonObject fallo = fallos.add<JsonObject>();
+  fallo["sensor"] = id;
+  fallo["codigo"] = motivo::SIN_EFECTO;
+  fallo["mensaje"] = mensaje;
+  fallo["desde_s"] = actuador.sin_efecto_desde_s;
+}
+
 void actuador_a_json(const EstadoActuador& actuador, const int* potencia_pct,
                      JsonObject destino) {
   // Un actuador no instalado va siempre apagado, diga lo que diga quien lo rellenó.
@@ -159,6 +171,12 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   JsonArray fallos = destino["fallos"].to<JsonArray>();
   fallo_a_json(SHT45, estado.sht45, ahora, fallos);
   fallo_a_json(SCD40, estado.scd40, ahora, fallos);
+  sin_efecto_a_json("atomizador_a", "El atomizador A no sube la humedad: revisa el agua del depósito",
+                    estado.atomizador_a, fallos);
+  sin_efecto_a_json("atomizador_b", "El atomizador B no sube la humedad: revisa el agua del depósito",
+                    estado.atomizador_b, fallos);
+  sin_efecto_a_json("calentador", "El calentador no sube la temperatura", estado.calentador,
+                    fallos);
 
   ota_a_json(estado.ota, destino["ota"].to<JsonObject>());
   diagnostico_a_json(estado.diagnostico, destino["diagnostico"].to<JsonObject>());

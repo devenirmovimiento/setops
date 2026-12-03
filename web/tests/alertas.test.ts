@@ -153,6 +153,27 @@ describe("reglas, cada una con su espera", () => {
     expect(resueltas()).toEqual([]);
   });
 
+  it("actuador sin efecto: es un fallo más, con el nombre del actuador en el aviso", async () => {
+    const motor = motorCon();
+    const e = estadoBueno();
+    e.fallos = [
+      {
+        sensor: "atomizador_a",
+        codigo: "sin_efecto",
+        mensaje: "El atomizador A no sube la humedad: revisa el agua del depósito",
+        desde_s: 86_400 - 300,
+      },
+    ];
+    await vuelta(motor, e);
+    expect(reglas()).toEqual(["fallo_sensor:atomizador_a"]);
+    expect(activas()[0]).toMatchObject({ gravedad: "grave", titulo: "atomizador a sin efecto" });
+    expect(activas()[0].mensaje).toBe(
+      "Atomizador A: El atomizador A no sube la humedad: revisa el agua del depósito (sin_efecto)",
+    );
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+  });
+
   it("fallo de sensor: salta cuando lleva 5 min activo y se resuelve cuando vuelve a leer", async () => {
     const motor = motorCon();
     const conFallo = (desde_s: number) => {
