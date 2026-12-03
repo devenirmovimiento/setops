@@ -169,6 +169,55 @@ Respuesta calibrar_co2(const Peticion& peticion, Entorno& entorno) {
   return {200, serializar(respuesta), ""};
 }
 
+// Lee `duracion_s` del cuerpo: obligatorio, entero y dentro de rango. Cualquier otro campo
+// es un error.
+bool leer_duracion_pausa(JsonObjectConst cuerpo, uint32_t& duracion_s,
+                         std::vector<DetalleError>& errores) {
+  const char* const CAMPO = "duracion_s";
+  bool vista = false;
+  for (JsonPairConst par : cuerpo) {
+    if (std::strcmp(par.key().c_str(), CAMPO) != 0) {
+      errores.push_back({par.key().c_str(), "campo desconocido"});
+      continue;
+    }
+    vista = true;
+    JsonVariantConst valor = par.value();
+    double numero = valor.is<double>() && !valor.is<bool>() ? valor.as<double>() : NAN;
+    if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) {
+      errores.push_back({CAMPO, "debe ser un número entero"});
+    } else if (numero < PAUSA_MINIMA_S || numero > PAUSA_MAXIMA_S) {
+      errores.push_back({CAMPO, "debe estar entre " + std::to_string(PAUSA_MINIMA_S) + " y " +
+                                    std::to_string(PAUSA_MAXIMA_S)});
+    } else {
+      duracion_s = static_cast<uint32_t>(std::lround(numero));
+    }
+  }
+  if (!vista) errores.push_back({CAMPO, "falta"});
+  return errores.empty();
+}
+
+Respuesta respuesta_pausa(const PausaMantenimiento& pausa, uint32_t ahora_s) {
+  JsonDocument documento;
+  pausa_a_json(pausa.activa(ahora_s), pausa.restante_s(ahora_s), documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
+Respuesta pausar(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  uint32_t duracion_s = 0;
+  std::vector<DetalleError> errores;
+  if (!leer_duracion_pausa(documento.as<JsonObjectConst>(), duracion_s, errores)) {
+    return respuesta_error(422, "pausa_invalida",
+                           "La duración no vale; la pausa sigue como estaba", errores);
+  }
+  uint32_t ahora_s = entorno.reloj_s();
+  entorno.pausa->empezar(ahora_s, duracion_s);
+  return respuesta_pausa(*entorno.pausa, ahora_s);
+}
+
 }  // namespace
 
 Respuesta respuesta_error(int codigo_http, const char* codigo, const std::string& mensaje,
@@ -197,7 +246,8 @@ std::string capacidades_txt() {
 
 bool es_escritura(const std::string& metodo, const std::string& ruta) {
   if (metodo == "PUT") return ruta == "/api/consignas" || ruta == "/api/ajustes";
-  if (metodo == "POST") return ruta == "/api/calibracion/co2";
+  if (metodo == "POST") return ruta == "/api/calibracion/co2" || ruta == "/api/pausa";
+  if (metodo == "DELETE") return ruta == "/api/pausa";
   return false;
 }
 
@@ -260,6 +310,18 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
   if (ruta == "/api/calibracion/co2") {
     if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");
     return calibrar_co2(peticion, entorno);
+  }
+  if (ruta == "/api/pausa") {
+    if (metodo != "POST" && metodo != "DELETE") {
+      return metodo_no_permitido("POST, DELETE", "Esta ruta solo admite POST y DELETE");
+    }
+    if (entorno.pausa == nullptr || !entorno.reloj_s) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "POST") return pausar(peticion, entorno);
+    // Sin pausa en curso no es un error: el resultado es el mismo.
+    entorno.pausa->terminar();
+    return respuesta_pausa(*entorno.pausa, entorno.reloj_s());
   }
   return respuesta_error(404, "no_encontrado", "Esa ruta no existe");
 }

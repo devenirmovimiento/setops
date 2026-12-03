@@ -6,9 +6,10 @@
 // activa, como mucho una vez cada 6 h. Sin canales, las alertas se ven igual en la web.
 //
 // Reglas: estación desconectada, fallo de sensor, humedad, temperatura o CO₂ fuera de
-// consigna, actuador que llega a su tiempo máximo varias veces en una hora (lo cuenta en
-// el registro de eventos, src/lib/eventos.ts) y reinicio por perro guardián o caída de
-// tensión. Esperas y umbrales: variables SETOPS_ALERTA_* (web/README.md).
+// consigna (el tiempo en pausa de mantenimiento no cuenta), actuador que llega a su
+// tiempo máximo varias veces en una hora (lo cuenta en el registro de eventos,
+// src/lib/eventos.ts) y reinicio por perro guardián o caída de tensión. Esperas y
+// umbrales: variables SETOPS_ALERTA_* (web/README.md).
 
 import type { DatabaseSync } from "node:sqlite";
 import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, nombreOrigenFallo } from "./api-estacion/tipos";
@@ -385,7 +386,11 @@ export class MotorAlertas {
     const sinConsigna = apagada("humedad");
     apagada("temperatura");
     apagada("co2");
-    if (!sinConsigna && hayDatos && consignas) {
+    // En pausa de mantenimiento la caja está abierta y sin regular a propósito: no hay
+    // veredicto. Lo que iba camino de ser alerta empieza de cero al terminar, y una alerta
+    // que ya estaba activa ni se resuelve ni se repite por lo que pase en la pausa.
+    const enPausa = estado?.pausa?.activa === true;
+    if (!sinConsigna && hayDatos && consignas && !enPausa) {
       const { humedad_pct, temperatura_c, co2_ppm } = estado.control;
       // Sin lectura (sensor caído) no hay veredicto: una alerta activa no se da por resuelta.
       if (humedad_pct !== null) {

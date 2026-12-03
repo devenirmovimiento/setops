@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.4.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.5.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -61,7 +61,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.4.0
+[setops] Firmware 0.5.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -221,9 +221,10 @@ dice si está puesta (`ota.habilitado`), nunca cuál es.
 ### Proteger los cambios con la contraseña
 
 Opcional y apagado de fábrica. En el portal, bajo la contraseña de actualización, la
-casilla «Pedir esta contraseña también para cambiar consignas, ajustes y calibrar el
-CO₂» hace que `PUT /api/consignas`, `PUT /api/ajustes` y `POST /api/calibracion/co2`
-pidan `Authorization: Bearer <contraseña>` y respondan `401` sin ella. Es la misma
+casilla «Pedir esta contraseña también para cambiar consignas, ajustes, calibrar el
+CO₂ y pausar la caja» hace que `PUT /api/consignas`, `PUT /api/ajustes`,
+`POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` pidan
+`Authorization: Bearer <contraseña>` y respondan `401` sin ella. Es la misma
 contraseña de la actualización (el «token» de [docs/api.md](../docs/api.md),
 «Autenticación»): no hay un segundo secreto. Leer (`GET`) sigue abierto y el control de
 la caja no cambia.
@@ -316,6 +317,24 @@ motivos, en [docs/api.md](../docs/api.md)):
 - **Ventilador**: una renovación de aire por periodo (la primera, al arrancar) y extra
   mientras el CO₂ del SCD40 pase del máximo. Todo o nada, sin PWM.
 - **Calentador**: histéresis sobre la temperatura del SHT45, solo si la caja lo lleva.
+
+**Pausa de mantenimiento**, para abrir la caja al cosechar o limpiar sin que nebulice ni
+ventile: `POST /api/pausa` con `{"duracion_s": N}` (entero de 60 a 1800) apaga
+atomizadores, ventilador y calentador con el motivo `pausa` durante ese tiempo, y
+`DELETE /api/pausa` la termina antes. Pedirla otra vez la alarga (nunca la acorta). Se
+aplica en la siguiente vuelta del bucle, sin esperar al ciclo del lazo:
+
+```sh
+curl -X POST -H 'Content-Type: application/json' -d '{"duracion_s": 600}' http://setops-caja1.local/api/pausa
+curl -X DELETE http://setops-caja1.local/api/pausa
+```
+
+Vive en RAM: un reinicio la termina y la caja vuelve a regular. Al acabar, el lazo decide
+de nuevo desde apagado y la renovación de aire que cortó, o que tocaba mientras tanto, se
+hace entera. Solo añade apagado: los tiempos máximos, sus pausas de seguridad y el
+bloqueo `sin_efecto` siguen contando igual, así que un actuador bloqueado no vuelve
+antes por haber pausado (`PausaMantenimiento` y `EntradasControl::en_pausa` en
+`lib/setops_core/src/control.h`).
 
 Salvaguardas, que no se pueden desactivar desde la API:
 

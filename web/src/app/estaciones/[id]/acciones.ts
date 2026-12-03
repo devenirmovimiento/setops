@@ -2,7 +2,7 @@
 
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
 // ajustes de instalación (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
-// gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
+// pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
 // guardar el token que la estación pide en las escrituras.
 // La llamada a la estación sale del servidor.
 
@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "@/lib/api-estacion/consignas";
+import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES, type Ajustes, type Consignas, type DetalleError } from "@/lib/api-estacion/tipos";
 import {
@@ -40,7 +41,13 @@ import {
   pideToken,
   tieneCapacidad,
 } from "@/lib/estaciones";
-import { anotarCalibracionCo2, anotarCambioAjustes, anotarCambioConsignas } from "@/lib/eventos";
+import {
+  anotarCalibracionCo2,
+  anotarCambioAjustes,
+  anotarCambioConsignas,
+  anotarFinPausa,
+  anotarPausa,
+} from "@/lib/eventos";
 import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware } from "@/lib/ota";
 import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
@@ -369,6 +376,78 @@ export async function calibrarCo2(
     }
     console.error(e);
     return falloCalibracion("No se ha podido calibrar por un error de la web.");
+  }
+}
+
+export interface EstadoAccionPausa {
+  ok: boolean;
+  mensaje: string;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Pausa de mantenimiento: con `minutos` la empieza o la alarga (`POST /api/pausa`) y con
+ * `reanudar` la termina (`DELETE /api/pausa`). Anota el evento y sondea la estación para
+ * que el panel enseñe ya los actuadores apagados (o de vuelta).
+ */
+export async function pausarCaja(_previo: EstadoAccionPausa | null, datos: FormData): Promise<EstadoAccionPausa> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionPausa => ({ ok, mensaje, marca: Date.now() });
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const reanudar = datos.get("reanudar") !== null;
+  const nada = reanudar ? "No se ha reanudado nada" : "No se ha pausado nada";
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.pausa)) {
+    return respuesta(false, "El firmware de esta estación no admite la pausa de mantenimiento: actualízalo.");
+  }
+
+  let duracion_s = 0;
+  if (!reanudar) {
+    const minutos = Number(datos.get("minutos"));
+    const leido = validarPausa({ duracion_s: minutos * 60 });
+    if (!leido.ok) {
+      return respuesta(
+        false,
+        `${nada}: la pausa dura de ${PAUSA_MINIMA_S / 60} a ${PAUSA_MAXIMA_S / 60} minutos enteros.`,
+      );
+    }
+    duracion_s = leido.duracion_s;
+  }
+
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const pausa = reanudar ? await cliente.reanudar() : await cliente.pausar(duracion_s);
+    try {
+      if (reanudar) anotarFinPausa(estacion.id, "web");
+      else anotarPausa(estacion.id, { origen: "web", duracion_s, restante_s: pausa.restante_s });
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar la pausa: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    if (reanudar) return respuesta(true, `«${estacion.nombre}» vuelve a regular.`);
+    const queda = Math.ceil(pausa.restante_s / 60);
+    return respuesta(
+      true,
+      pausa.restante_s > duracion_s
+        ? `«${estacion.nombre}» ya estaba en una pausa más larga: le quedan unos ${queda} min. Para acortarla, pulsa «Reanudar».`
+        : `«${estacion.nombre}» en pausa ${queda} min: atomizadores, ventilador y calentador apagados. Vuelve sola a regular.`,
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      return respuesta(
+        false,
+        reanudar
+          ? `No se ha podido reanudar: ${e.message}. La pausa termina sola cuando se le acabe el tiempo.`
+          : `No se ha podido pausar: ${e.message}. La caja sigue regulando como estaba.`,
+      );
+    }
+    console.error(e);
+    return respuesta(false, `${nada} por un error de la web.`);
   }
 }
 

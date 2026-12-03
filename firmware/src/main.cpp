@@ -49,6 +49,10 @@ setops::Entorno entorno;
 // quitar el calentador lo apaga en el siguiente.
 setops::Ajustes ajustes = setops::ajustes_de_fabrica();
 setops::LazoControl lazo;
+// Pausa de mantenimiento (POST y DELETE /api/pausa). En RAM: un reinicio la termina.
+setops::PausaMantenimiento pausa;
+// Si el último ciclo del lazo fue con pausa: cuando cambia, el siguiente ciclo no espera.
+bool lazo_en_pausa = false;
 uint32_t ultimo_control_ms = 0;
 // Tiempo entre dos ciclos del lazo (lo normal, poco más de CICLO_CONTROL_MS). loop()
 // comparte vuelta con el servidor web: un cliente lento lo alarga.
@@ -81,6 +85,8 @@ void controlar(uint32_t ahora_ms) {
   entradas.scd40_ok = bus_sensores::seguimiento_scd40().ok(entradas.ahora_s);
   entradas.co2_ppm = bus_sensores::lectura_scd40().co2_ppm;
   entradas.calentador_instalado = ajustes.calentador_instalado;
+  entradas.en_pausa = pausa.activa(entradas.ahora_s);
+  lazo_en_pausa = entradas.en_pausa;
   lazo.actualizar(entradas, consignas);
 }
 
@@ -113,6 +119,8 @@ setops::Instantanea instantanea() {
   foto.diagnostico.memoria_libre_bytes = ESP.getFreeHeap();
   foto.diagnostico.memoria_minima_bytes = ESP.getMinFreeHeap();
   foto.diagnostico.hay_ciclo = ciclos_control.maximo(millis(), foto.diagnostico.ciclo_maximo_ms);
+  foto.pausa_activa = pausa.activa(foto.uptime_s);
+  foto.pausa_restante_s = pausa.restante_s(foto.uptime_s);
   return foto;
 }
 
@@ -178,6 +186,8 @@ void setup() {
   entorno.calibrar_co2 = [](int referencia_ppm) {
     return bus_sensores::recalibrar_co2(referencia_ppm, uptime_s());
   };
+  entorno.pausa = &pausa;
+  entorno.reloj_s = uptime_s;
   entorno.instantanea = instantanea;
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());
@@ -205,7 +215,10 @@ void loop() {
   // PUT /api/ajustes cambia `ajustes`; si toca al SCD40, el bus lo reconfigura solo.
   bus_sensores::configurar_scd40(config_scd40());
   bus_sensores::atender(ahora_ms, uptime_s());
-  if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS) {
+  // Una pausa que empieza o termina (POST o DELETE /api/pausa en la vuelta anterior) se
+  // aplica ya: las salidas y /api/estado no esperan al siguiente ciclo.
+  bool cambia_la_pausa = pausa.activa(uptime_s()) != lazo_en_pausa;
+  if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS || cambia_la_pausa) {
     if (control_desde_loop) ciclos_control.registrar(ahora_ms, ahora_ms - ultimo_control_ms);
     control_desde_loop = true;
     controlar(ahora_ms);

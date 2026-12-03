@@ -36,8 +36,9 @@ Uso: npm run simulador -- [opciones]
                       actualización queda desactivada, como en una placa sin contraseña.
                       Al aceptar un firmware la estación deja de responder unos segundos
                       y vuelve con la versión de la imagen (o la siguiente de parche).
-  --token             Las escrituras (PUT /api/consignas, PUT /api/ajustes y POST
-                      /api/calibracion/co2) piden como token la contraseña de --clave-ota,
+  --token             Las escrituras (PUT /api/consignas, PUT /api/ajustes, POST
+                      /api/calibracion/co2 y POST y DELETE /api/pausa) piden como token
+                      la contraseña de --clave-ota,
                       igual que una placa con esa casilla marcada en su portal. Las
                       estaciones anuncian auth "token" y la web pide el token en su panel.
   -h, --ayuda         Esta ayuda.

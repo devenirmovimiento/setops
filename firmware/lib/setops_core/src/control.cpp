@@ -26,22 +26,27 @@ EstadoActuador foto(const GuardaTiempo& guarda, uint32_t ahora_s, const char* mo
 
 // Atomizadores y calentador: actúan por histéresis sobre un sensor y se apagan si
 // ese sensor falla. El bloqueo por tiempo máximo manda sobre lo demás, y el vigilante
-// de efecto solo puede añadir apagado: nunca enciende ni acorta una pausa.
+// de efecto solo puede añadir apagado: nunca enciende ni acorta una pausa. Lo mismo la
+// pausa de mantenimiento (`en_pausa`): no se pide nada, y los bloqueos y la cuenta de
+// ciclos sin efecto siguen como estaban (la caja abierta no demuestra que el actuador
+// tenga efecto, así que tampoco pone esa cuenta a cero).
 EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto, bool sensor_ok,
-                                  bool pide, double valor, double subida_minima,
+                                  bool pide, bool en_pausa, double valor, double subida_minima,
                                   uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s) {
   bool permitido = efecto.permite(ahora_s);
   bool estaba_bloqueado = guarda.bloqueado();
-  bool encendido = guarda.actualizar(sensor_ok && pide && permitido, ahora_s, maximo_s, pausa_s);
+  bool encendido = guarda.actualizar(sensor_ok && pide && permitido && !en_pausa, ahora_s,
+                                     maximo_s, pausa_s);
   if (encendido) {
     efecto.encendido(valor);
   } else if (!estaba_bloqueado && guarda.bloqueado()) {
     // Solo se agota el máximo con el actuador pedido, es decir, con el sensor bien.
     efecto.agotado(valor, ahora_s, subida_minima);
-  } else if (sensor_ok && !pide) {
+  } else if (sensor_ok && !pide && !en_pausa) {
     efecto.en_consigna();
   }
   const char* motivo = encendido            ? motivo::BAJO_CONSIGNA
+                       : en_pausa           ? motivo::PAUSA
                        : efecto.bloqueado() ? motivo::SIN_EFECTO
                        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
                        : !sensor_ok         ? motivo::FALLO_SENSOR
@@ -110,6 +115,22 @@ uint32_t GuardaTiempo::bloqueo_restante_s(uint32_t ahora_s) const {
   return pasado < pausa_s_ ? pausa_s_ - pasado : 0;
 }
 
+void PausaMantenimiento::empezar(uint32_t ahora_s, uint32_t duracion_s) {
+  if (duracion_s <= restante_s(ahora_s)) return;
+  hay_ = true;
+  desde_s_ = ahora_s;
+  duracion_s_ = duracion_s;
+}
+
+void PausaMantenimiento::terminar() { hay_ = false; }
+
+uint32_t PausaMantenimiento::restante_s(uint32_t ahora_s) const {
+  if (!hay_) return 0;
+  // Con la resta sin signo aguanta el desbordamiento del reloj, como GuardaTiempo.
+  uint32_t pasado = ahora_s - desde_s_;
+  return pasado < duracion_s_ ? duracion_s_ - pasado : 0;
+}
+
 bool VigilanteEfecto::permite(uint32_t ahora_s) {
   if (bloqueado_ && ahora_s - bloqueo_desde_s_ >= BLOQUEO_SIN_EFECTO_S) {
     // Un ciclo de prueba, con referencia nueva: si no sube, otro bloqueo largo.
@@ -172,10 +193,11 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                                               const Consignas& consignas) {
   const uint32_t ahora = entradas.ahora_s;
   const uint32_t pausa = segundos(consignas.max_pausa_s);
+  const bool en_pausa = entradas.en_pausa;
 
   // Humedad y temperatura salen del SHT45. Sin él no se pide nada, y al volver se
-  // decide de nuevo desde apagado.
-  if (entradas.sht45_ok) {
+  // decide de nuevo desde apagado. Igual durante la pausa de mantenimiento.
+  if (entradas.sht45_ok && !en_pausa) {
     histeresis(pide_humedad_, entradas.humedad_pct, consignas.humedad_objetivo_pct,
                consignas.humedad_banda_pct);
     histeresis(pide_calor_, entradas.temperatura_c, consignas.temperatura_objetivo_c,
@@ -188,15 +210,15 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
   salidas_.atomizador_a = decidir_por_sensor(
       guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_,
-      entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+      en_pausa, entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   salidas_.atomizador_b = decidir_por_sensor(
       guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_,
-      entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+      en_pausa, entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
 
   if (entradas.calentador_instalado) {
     salidas_.calentador = decidir_por_sensor(
         guarda_calentador_, efecto_calentador_, entradas.sht45_ok, pide_calor_,
-        entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
+        en_pausa, entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
   } else {
     efecto_calentador_.reiniciar();
@@ -206,7 +228,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
 
   // Ventilador: extra por CO2 (solo con el SCD40 bien) más la renovación periódica,
   // que no depende de ningún sensor.
-  if (!entradas.scd40_ok) {
+  if (!entradas.scd40_ok || en_pausa) {
     co2_alto_ = false;
   } else if (entradas.co2_ppm > consignas.co2_maximo_ppm) {
     co2_alto_ = true;
@@ -220,14 +242,18 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   // ventilador está bloqueado, se queda pendiente hasta que pueda encenderse.
   bool toca_renovar = !hubo_renovacion_ ||
                       ahora - renovacion_desde_s_ >= segundos(consignas.renovacion_periodo_s);
-  bool ventilando =
-      guarda_ventilador_.actualizar(co2_alto_ || en_renovacion || toca_renovar, ahora,
-                                    segundos(consignas.max_ventilador_s), pausa);
+  // La pausa de mantenimiento corta también la renovación. La que estaba a medias se
+  // da por no hecha, y la que tocaba sigue pendiente: al terminar se hace entera.
+  if (en_pausa && en_renovacion) hubo_renovacion_ = false;
+  bool ventilando = guarda_ventilador_.actualizar(
+      !en_pausa && (co2_alto_ || en_renovacion || toca_renovar), ahora,
+      segundos(consignas.max_ventilador_s), pausa);
   if (ventilando && toca_renovar) {
     hubo_renovacion_ = true;
     renovacion_desde_s_ = ahora;
   }
   const char* motivo_ventilador = ventilando ? (co2_alto_ ? motivo::CO2_ALTO : motivo::RENOVACION)
+                                  : en_pausa ? motivo::PAUSA
                                   : guarda_ventilador_.bloqueado() ? motivo::TIEMPO_MAXIMO
                                   : !entradas.scd40_ok             ? motivo::FALLO_SENSOR
                                                                    : motivo::EN_CONSIGNA;

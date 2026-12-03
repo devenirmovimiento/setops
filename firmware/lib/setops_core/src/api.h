@@ -9,6 +9,7 @@
 
 #include "ajustes.h"
 #include "consignas.h"
+#include "control.h"
 #include "estado.h"
 
 namespace setops {
@@ -27,11 +28,13 @@ constexpr const char* DIAGNOSTICO = "diagnostico";  // `diagnostico` en GET /api
 constexpr const char* AJUSTES = "ajustes";          // GET y PUT /api/ajustes
 // POST /api/calibracion/co2 y `sensores.scd40.configurado` en GET /api/estado
 constexpr const char* CALIBRACION_CO2 = "calibracion_co2";
+// POST y DELETE /api/pausa, `pausa` en GET /api/estado y el motivo `pausa`
+constexpr const char* PAUSA = "pausa";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
                                              capacidad::DIAGNOSTICO, capacidad::AJUSTES,
-                                             capacidad::CALIBRACION_CO2};
+                                             capacidad::CALIBRACION_CO2, capacidad::PAUSA};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -81,12 +84,16 @@ struct Entorno {
   // Recalibra el SCD40 con esa concentración real de CO2 (ya validada). Bloquea cerca
   // de un segundo y deja el sensor sin datos hasta su siguiente medida.
   std::function<ResultadoCalibracionCo2(int referencia_ppm)> calibrar_co2;
+  // Pausa de mantenimiento (POST y DELETE /api/pausa); el lazo la mira en cada ciclo.
+  // `reloj_s` da los segundos desde el arranque, el mismo reloj que usa el lazo.
+  PausaMantenimiento* pausa = nullptr;
+  std::function<uint32_t()> reloj_s;
   // Fotografía del momento para /api/estado.
   std::function<Instantanea()> instantanea;
   // Estado de la actualización por WiFi, para /api/info.
   InfoOta ota;
-  // Token de las escrituras (PUT /api/consignas, PUT /api/ajustes y POST
-  // /api/calibracion/co2). Vacío = sin protección, como de fábrica. Es la contraseña de
+  // Token de las escrituras (PUT /api/consignas, PUT /api/ajustes, POST
+  // /api/calibracion/co2 y POST y DELETE /api/pausa). Vacío = sin protección, como de fábrica. Es la contraseña de
   // actualización cuando la persona marca en el portal que también proteja la API
   // (token_escrituras). No sale en ninguna respuesta.
   std::string token;

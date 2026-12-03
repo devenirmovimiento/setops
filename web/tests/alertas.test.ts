@@ -245,6 +245,29 @@ describe("reglas, cada una con su espera", () => {
     expect(activas()).toEqual([]);
   });
 
+  it("el tiempo en pausa de mantenimiento no cuenta para las alertas de consigna", async () => {
+    const enPausa = (cambios: Partial<EstadoEstacion["control"]>) => ({
+      ...estadoBueno(cambios),
+      pausa: { activa: true, restante_s: 600 },
+    });
+    const motor = motorCon();
+    // 20 min fuera de consigna, 30 min de pausa con la caja abierta y otros 20 min fuera.
+    await durante(motor, 20 * MIN, () => estadoBueno({ humedad_pct: 70 }));
+    await durante(motor, 30 * MIN, () => enPausa({ humedad_pct: 60, temperatura_c: 15, co2_ppm: 1500 }));
+    expect(activas()).toEqual([]);
+    await durante(motor, 20 * MIN, () => estadoBueno({ humedad_pct: 70 }));
+    expect(activas()).toEqual([]);
+    // La espera empieza de cero al terminar la pausa: salta a los 30 min de reanudar.
+    await durante(motor, 10 * MIN + 10_000, () => estadoBueno({ humedad_pct: 70 }));
+    expect(reglas()).toEqual(["humedad"]);
+
+    // Una alerta que ya estaba activa no se resuelve por lo que se lea durante la pausa.
+    await durante(motor, 10 * MIN, () => enPausa({ humedad_pct: 90 }));
+    expect(reglas()).toEqual(["humedad"]);
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+  });
+
   it("actuador en tiempo máximo 3 veces en una hora: salta a la tercera y se resuelve al salir de la hora", async () => {
     const motor = motorCon();
     const maximo = (actuador: string) =>
