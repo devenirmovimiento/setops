@@ -11,11 +11,29 @@
 constexpr uint8_t PIN_I2C_SDA = 21;
 constexpr uint8_t PIN_I2C_SCL = 22;
 
-// Salidas de los actuadores (puerta de los MOSFET; nivel alto = encendido).
+// Salidas de los actuadores (puerta de los MOSFET; nivel alto = encendido, salvo las
+// marcadas como activas a nivel bajo más abajo).
 constexpr uint8_t PIN_ATOMIZADOR_A = 25;
 constexpr uint8_t PIN_ATOMIZADOR_B = 26;
 constexpr uint8_t PIN_VENTILADOR = 27;
 constexpr uint8_t PIN_CALENTADOR = 33;
+
+// Salidas activas a nivel bajo: para módulos de relé que se activan con la entrada a
+// masa y no traen puente H/L. Se fijan al compilar (entorno esp32dev-reles de
+// platformio.ini) y la carga va al borne NO del relé. Al arrancar, y mientras la placa
+// se reinicia, la entrada queda al aire y el relé en reposo: la carga sigue apagada.
+#ifndef SETOPS_ATOMIZADOR_A_ACTIVO_BAJO
+#define SETOPS_ATOMIZADOR_A_ACTIVO_BAJO 0
+#endif
+#ifndef SETOPS_ATOMIZADOR_B_ACTIVO_BAJO
+#define SETOPS_ATOMIZADOR_B_ACTIVO_BAJO 0
+#endif
+#ifndef SETOPS_VENTILADOR_ACTIVO_BAJO
+#define SETOPS_VENTILADOR_ACTIVO_BAJO 0
+#endif
+#ifndef SETOPS_CALENTADOR_ACTIVO_BAJO
+#define SETOPS_CALENTADOR_ACTIVO_BAJO 0
+#endif
 
 // Placas de atomizador que no nebulizan al recibir alimentación y piden pulsar su
 // botón: con `true`, tras alimentar cada placa el firmware le da un pulso por estos

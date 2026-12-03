@@ -257,7 +257,19 @@ y el firmware las pone a nivel bajo nada más arrancar. Mientras el ESP32 se rei
 pines quedan al aire: cada puerta necesita una resistencia a masa (10 kΩ; muchos módulos
 ya la traen) para que la carga siga apagada (cableado completo en «Etapa de potencia y
 alimentación»). El ventilador se conmuta todo o nada, sin
-PWM. Los pines están en
+PWM.
+
+**Relés en vez de MOSFET.** Muchos módulos de relé de un canal se activan con la
+entrada a masa (activos a nivel bajo) y no traen puente H/L para cambiarlo. Con ellos se
+flashea el entorno `esp32dev-reles` (`pio run -e esp32dev-reles -t upload`), que invierte
+las salidas del ventilador y del calentador, y la carga va al borne **NO**. No uses el
+borne NC para corregir la polaridad: si la placa se cuelga o se reinicia, el relé vuelve
+al reposo y la carga quedaría encendida sin control. Con un calentador eso es
+peligroso. El relé se alimenta del 5V de la placa (la bobina gasta 60–80 mA, más de lo
+que da un GPIO), pero la carga, del 5V de su propia fuente con la masa común. Para otras
+salidas, añade su `-DSETOPS_<SALIDA>_ACTIVO_BAJO=1` a ese entorno.
+
+Los pines están en
 `firmware/include/config.h`: si cambias uno, cambia los dos sitios (y los datos de los
 esquemas, abajo).
 
