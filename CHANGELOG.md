@@ -11,6 +11,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Sección «Clima del cultivo» en la página de cada cultivo: una tabla con una fila por
+  fase (los tramos entre cambios de fase del diario) y otra del total, con media, mínimo
+  y máximo de humedad, temperatura y CO₂, tiempo en consigna, VPD medio, cobertura, horas
+  de cada actuador y desconexiones, reinicios y fallos de sensor. Donde la retención ya
+  borró las lecturas por minuto, las medias salen de los resúmenes por hora y el tiempo
+  en consigna se da como no disponible.
 - Déficit de presión de vapor (VPD) y punto de rocío: en la tarjeta del panel, como
   medidas secundarias, y en una cuarta gráfica del histórico. Se calculan al leer, de la
   temperatura y la humedad (sin columnas nuevas). Nuevo aviso «Riesgo de condensación»

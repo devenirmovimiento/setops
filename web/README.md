@@ -406,6 +406,33 @@ haya varios navegadores con el panel abierto.
   estación muestra el cultivo en curso con sus días y un botón «Anotar», y las gráficas
   marcan con una línea vertical cada cambio de fase (▼) y cada cosecha (●), también
   listados en texto bajo cada gráfica. Al quitar una estación se borran sus cultivos.
+  La sección **Clima del cultivo** de esa página es una tabla con una fila por **fase** y
+  otra del total (`src/lib/estadisticas.ts`). Las fases son los tramos entre cambios de
+  fase consecutivos del diario, del inicio al cierre (o a ahora): la primera se llama
+  «Inicio» y las demás, como el texto de la anotación que las abre. Cada cifra sale de
+  consultas agregadas sobre las lecturas por minuto del tramo `[desde, hasta)`:
+  - **Media (mínimo–máximo)** de humedad, temperatura y CO₂: de los minutos con dato.
+  - **En consigna**: porcentaje de los minutos con dato y con consigna guardada en que
+    la humedad o la temperatura estaban dentro de objetivo ± banda (los bordes cuentan)
+    y el CO₂ no pasaba de su máximo. Se compara con la consigna que lleva cada lectura,
+    así que un cambio de consignas a mitad de fase se tiene en cuenta.
+  - **VPD medio**: media del VPD de cada minuto (mismas fórmulas que
+    `src/lib/psicrometria.ts`).
+  - **Cobertura**: minutos con lectura guardada sobre los minutos del tramo (baja si la
+    web estuvo apagada o la estación desconectada).
+  - **Actuadores**: horas encendido (suma de las fracciones por minuto, entre 60) y, entre
+    paréntesis, el porcentaje de los minutos con dato de ese actuador. Solo salen los que
+    tienen algún dato en el cultivo.
+  - **Desconexiones, reinicios y fallos de sensor**: eventos `desconexion`, `reinicio` y
+    `fallo_sensor_inicio` del tramo.
+
+  Si la retención (`SETOPS_RETENCION_DIAS`) ya borró las lecturas por minuto del
+  principio del tramo, esa parte se saca de `lecturas_hora`: medias, extremos, cobertura
+  y horas de actuador siguen saliendo (cada hora resumida cuenta entera en la fase en la
+  que empieza, y el VPD se aproxima con la media de temperatura y humedad de la hora),
+  pero el **tiempo en consigna** de esa fila se da como «no disponible», porque el
+  resumen por hora no guarda si cada minuto estaba dentro. El resultado se guarda en
+  memoria por cultivo y minuto, y se recalcula antes si cambian sus fechas o sus fases.
 - **Cambios de fase programados** (en la página de cada cultivo en curso): se elige un
   perfil y una fecha y hora, que se interpreta en la zona de `SETOPS_TZ` (p. ej. pasar de
   incubación a fructificación a los 14 días). Se guardan en la tabla `programaciones`
@@ -628,6 +655,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha y marcas de las gráficas |
+| `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
