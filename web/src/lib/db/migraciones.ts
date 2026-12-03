@@ -204,17 +204,6 @@ export const MIGRACIONES: Migracion[] = [
   },
   {
     id: 9,
-    nombre: "token de las escrituras de cada estación",
-    sql: `
-      -- auth de /api/info ('ninguna' o 'token'). NULL = aún no leído.
-      ALTER TABLE estaciones ADD COLUMN auth TEXT;
-      -- Token que la web manda en las escrituras (Authorization: Bearer) si la estación lo
-      -- pide. En claro: la web tiene que poder enviarlo. NULL = no hay ninguno guardado.
-      ALTER TABLE estaciones ADD COLUMN token TEXT;
-      `,
-  },
-  {
-    id: 10,
     nombre: "programaciones",
     sql: `
       -- Cambios de fase programados de un cultivo (src/lib/programaciones.ts): aplicar un
@@ -239,6 +228,17 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX programaciones_pendientes ON programaciones (estado, cuando);
       CREATE INDEX programaciones_cultivo ON programaciones (cultivo_id, cuando);
     `,
+  },
+  {
+    id: 10,
+    nombre: "token de las escrituras de cada estación",
+    sql: `
+      -- auth de /api/info ('ninguna' o 'token'). NULL = aún no leído.
+      ALTER TABLE estaciones ADD COLUMN auth TEXT;
+      -- Token que la web manda en las escrituras (Authorization: Bearer) si la estación lo
+      -- pide. En claro: la web tiene que poder enviarlo. NULL = no hay ninguno guardado.
+      ALTER TABLE estaciones ADD COLUMN token TEXT;
+      `,
   },
 ];
 
