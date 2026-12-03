@@ -22,9 +22,11 @@ constexpr const char* TIPO_JSON = "application/json; charset=utf-8";
 namespace capacidad {
 constexpr const char* CONSIGNAS = "consignas";  // GET y PUT /api/consignas
 constexpr const char* OTA = "ota";              // POST /api/ota
+constexpr const char* DIAGNOSTICO = "diagnostico";  // `diagnostico` en GET /api/estado
 }  // namespace capacidad
 
-constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA};
+constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
+                                             capacidad::DIAGNOSTICO};
 
 // Las capacidades unidas por comas, para el registro TXT de mDNS.
 std::string capacidades_txt();

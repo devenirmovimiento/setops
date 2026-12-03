@@ -53,7 +53,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna` en esta versión; `token` cuando la haya (ver más abajo) |
-| `capacidades` | `consignas,ota` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -94,7 +94,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota"],
+  "capacidades": ["consignas", "ota", "diagnostico"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -125,6 +125,7 @@ para que la web no tenga que deducirlo de `version`:
 |---|---|
 | `consignas` | `GET` y `PUT /api/consignas` |
 | `ota` | `POST /api/ota`. Que el firmware lo sepa hacer no quiere decir que esté activo: eso lo dice `ota.habilitado` |
+| `diagnostico` | El grupo `diagnostico` de `GET /api/estado`: motivo del último reinicio, memoria libre y retraso del lazo |
 
 Reglas:
 
@@ -138,7 +139,7 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`.
+  `consignas` y `diagnostico`.
 
 ### `GET /api/estado`
 
@@ -310,6 +311,11 @@ fallo:
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
 | `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar |
 | `ota` | objeto | Igual que en `/api/info`: `habilitado`, `particion` y `confirmado`. Va al final, después de `fallos` (los ejemplos de arriba no lo muestran) |
+| `diagnostico` | objeto | Salud de la placa, detrás de `ota` (los ejemplos de arriba no lo muestran). Solo con la capacidad `diagnostico`: si falta, la web no muestra nada. Ejemplo: `{"motivo_reinicio": "perro_guardian", "memoria_libre_bytes": 182340, "memoria_minima_bytes": 151208, "ciclo_maximo_ms": 262}` |
+| `diagnostico.motivo_reinicio` | string | Por qué arrancó la placa la última vez, de `esp_reset_reason()`: `encendido` (al darle corriente o pulsar EN), `perro_guardian` (el firmware se colgó; también cuando el perro guardián de tareas salta por pánico), `caida_tension` (*brownout* o pico de tensión), `reinicio_pedido` (el propio firmware: tras cambiar la WiFi, el nombre o actualizar por OTA), `panico` (excepción del firmware) u `otro`. Cadenas estables en minúsculas y sin tildes; la web muestra tal cual las que no conozca |
+| `diagnostico.memoria_libre_bytes` | entero | Memoria dinámica (*heap*) libre ahora |
+| `diagnostico.memoria_minima_bytes` | entero | La menor memoria libre desde el arranque. Si baja día tras día, hay una fuga |
+| `diagnostico.ciclo_maximo_ms` | entero \| null | Mayor tiempo entre dos ciclos del lazo de control en el último minuto (ventana de entre 60 y 65 s). Lo normal es poco más de 250 ms; el lazo comparte `loop()` con el servidor web, así que un cliente lento lo alarga. `null` justo tras arrancar, antes de la primera medida |
 
 Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`.
 Si en el futuro se añade el ventilador interior de mezcla, entrará como
@@ -351,7 +357,8 @@ desactivar desde la API:
 - **Ventilador bloqueado**: la renovación que tocaba durante el bloqueo queda pendiente
   y se hace entera en cuanto termina.
 - **Firmware colgado**: un perro guardián reinicia la placa a los 30 s y arranca con
-  todo apagado. La web lo ve como un `uptime_s` que vuelve a empezar.
+  todo apagado. La web lo ve como un `uptime_s` que vuelve a empezar y, con la capacidad
+  `diagnostico`, con `diagnostico.motivo_reinicio: "perro_guardian"`.
 
 ### `GET /api/consignas`
 

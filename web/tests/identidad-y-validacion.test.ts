@@ -18,7 +18,7 @@ import {
   type Estacion,
 } from "@/lib/estaciones";
 import { PERIODO_INFO_MS, Recolector, avisosDe, conexionDe } from "@/lib/recolector";
-import { EstacionSimulada, arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
+import { EstacionSimulada, arrancarSimulador, type SimuladorEnMarcha, versionFirmwareSimulada } from "../simulador/estacion-simulada";
 
 // Respuestas JSON que se rompen a propósito campo a campo: sin tipo a propósito.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -120,7 +120,7 @@ describe("refresco de la info", () => {
     reloj += 60_000;
     sim.estacion.paso(60);
     await recolector.vuelta();
-    expect(buscarEstacion(estacion.id, db)).toMatchObject({ nombre: "caja1", version_firmware: "0.1.0-sim" });
+    expect(buscarEstacion(estacion.id, db)).toMatchObject({ nombre: "caja1", version_firmware: versionFirmwareSimulada() });
 
     reloj += PERIODO_INFO_MS;
     sim.estacion.paso(600);
@@ -133,7 +133,7 @@ describe("refresco de la info", () => {
       nombre: "caja1-fructificacion",
       version_firmware: "0.4.0",
       version_api: 1,
-      capacidades: ["consignas"],
+      capacidades: ["consignas", "diagnostico"],
     });
   });
 
@@ -151,7 +151,7 @@ describe("refresco de la info", () => {
     expect(buscarEstacion(estacion.id, db)?.capacidades).toBeNull();
     await recolector.vuelta();
     const fila = buscarEstacion(estacion.id, db)!;
-    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas"] });
+    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "diagnostico"] });
     expect(tieneCapacidad(fila, "consignas")).toBe(true);
     expect(tieneCapacidad(fila, "ota")).toBe(false);
   });

@@ -38,6 +38,11 @@ Instantanea foto_base() {
   f.atomizador_b = actuador_sin_control(true);
   f.ventilador = actuador_sin_control(true);
   f.calentador = actuador_sin_control(true);
+  f.diagnostico.motivo_reinicio = motivo_reinicio::ENCENDIDO;
+  f.diagnostico.memoria_libre_bytes = 182340;
+  f.diagnostico.memoria_minima_bytes = 151208;
+  f.diagnostico.hay_ciclo = true;
+  f.diagnostico.ciclo_maximo_ms = 262;
   return f;
 }
 
@@ -117,7 +122,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -127,12 +132,13 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(2, lista.size());
+  TEST_ASSERT_EQUAL(3, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -157,7 +163,9 @@ void test_estado_con_todo_en_orden() {
                   "\"humedad_pct\":88.5,\"edad_s\":3}},"
                   "\"control\":{\"temperatura_c\":21.4,\"humedad_pct\":91.2,\"co2_ppm\":734},") +
       ACTUADORES_SIN_CONTROL + "\"fallos\":[],"
-      "\"ota\":{\"habilitado\":false,\"particion\":null,\"confirmado\":true}}";
+      "\"ota\":{\"habilitado\":false,\"particion\":null,\"confirmado\":true},"
+      "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
+      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -193,7 +201,9 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
       ACTUADORES_SIN_CONTROL +
       "\"fallos\":[{\"sensor\":\"sht45\",\"codigo\":\"sin_respuesta\","
       "\"mensaje\":\"El SHT45 no responde en 0x44\",\"desde_s\":90047}],"
-      "\"ota\":{\"habilitado\":true,\"particion\":\"app0\",\"confirmado\":true}}";
+      "\"ota\":{\"habilitado\":true,\"particion\":\"app0\",\"confirmado\":true},"
+      "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
+      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -276,6 +286,37 @@ void test_estado_actuador_no_instalado_y_encendido() {
   TEST_ASSERT_EQUAL(100, ventilador["potencia_pct"].as<int>());
   TEST_ASSERT_EQUAL_STRING("renovacion", ventilador["motivo"].as<const char*>());
   TEST_ASSERT_EQUAL(37, ventilador["encendido_s"].as<int>());
+}
+
+void test_estado_lleva_el_grupo_diagnostico() {
+  // Tras un reinicio del perro guardián y sin ningún ciclo medido todavía.
+  foto.diagnostico = Diagnostico();
+  foto.diagnostico.motivo_reinicio = texto_motivo_reinicio(causa_reinicio::PERRO_TAREA);
+  foto.diagnostico.memoria_libre_bytes = 190000;
+  foto.diagnostico.memoria_minima_bytes = 188500;
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/estado").cuerpo) ==
+                   DeserializationError::Ok);
+  JsonObjectConst diagnostico = d["diagnostico"];
+  TEST_ASSERT_FALSE(diagnostico.isNull());
+  TEST_ASSERT_EQUAL(4, diagnostico.size());
+  TEST_ASSERT_EQUAL_STRING("perro_guardian", diagnostico["motivo_reinicio"].as<const char*>());
+  TEST_ASSERT_EQUAL(190000, diagnostico["memoria_libre_bytes"].as<int>());
+  TEST_ASSERT_EQUAL(188500, diagnostico["memoria_minima_bytes"].as<int>());
+  TEST_ASSERT_TRUE(diagnostico["ciclo_maximo_ms"].isNull());
+
+  // Con un ciclo largo medido por la ventana de 60 s.
+  MaximoVentana ventana;
+  ventana.registrar(1000, 251);
+  ventana.registrar(1250, 2400);
+  foto.diagnostico.hay_ciclo = ventana.maximo(1300, foto.diagnostico.ciclo_maximo_ms);
+  d.clear();
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_EQUAL(2400, d["diagnostico"]["ciclo_maximo_ms"].as<int>());
+  // No sube la versión del contrato: es aditivo.
+  d.clear();
+  deserializeJson(d, pedir("GET", "/api/info").cuerpo);
+  TEST_ASSERT_EQUAL(1, d["api"].as<int>());
 }
 
 void test_get_consignas() {
@@ -417,6 +458,7 @@ int main(int, char**) {
   RUN_TEST(test_estado_sin_ninguna_lectura_todavia);
   RUN_TEST(test_estado_con_lectura_vieja_y_cada_codigo_de_fallo);
   RUN_TEST(test_estado_actuador_no_instalado_y_encendido);
+  RUN_TEST(test_estado_lleva_el_grupo_diagnostico);
   RUN_TEST(test_get_consignas);
   RUN_TEST(test_put_parcial_del_contrato);
   RUN_TEST(test_put_acepta_content_type_con_charset);

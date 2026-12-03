@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "diagnostico.h"
 #include "sensores.h"
 
 namespace setops {
@@ -59,6 +60,7 @@ struct Instantanea {
   EstadoActuador calentador;
 
   InfoOta ota;
+  Diagnostico diagnostico;
 };
 
 // Actuador apagado sin lazo de control (como en la versión 0.1.0), o porque la caja
@@ -66,6 +68,7 @@ struct Instantanea {
 EstadoActuador actuador_sin_control(bool instalado);
 
 void ota_a_json(const InfoOta& ota, JsonObject destino);
+void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino);
 void estado_a_json(const Instantanea& estado, JsonObject destino);
 std::string serializar_estado(const Instantanea& estado);
 

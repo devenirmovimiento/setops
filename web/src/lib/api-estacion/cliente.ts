@@ -10,6 +10,7 @@ import {
   type ConsignasParciales,
   type CuerpoError,
   type DetalleError,
+  type Diagnostico,
   type EstadoActuador,
   type EstadoEstacion,
   type FalloSensor,
@@ -192,6 +193,19 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       if (!mac) throw new CampoInvalido(`mac no es una MAC: ${cruda}`);
     }
 
+    // Opcional: los firmwares sin la capacidad `diagnostico` no lo mandan. Si viene,
+    // tiene que tener su forma.
+    let diagnostico: Diagnostico | undefined;
+    if ("diagnostico" in v && v.diagnostico !== null) {
+      const d = objeto(v, "diagnostico");
+      diagnostico = {
+        motivo_reinicio: texto(d, "motivo_reinicio", "diagnostico."),
+        memoria_libre_bytes: numero(d, "memoria_libre_bytes", "diagnostico."),
+        memoria_minima_bytes: numero(d, "memoria_minima_bytes", "diagnostico."),
+        ciclo_maximo_ms: numeroONulo(d, "ciclo_maximo_ms", "diagnostico."),
+      };
+    }
+
     return {
       nombre: texto(v, "nombre"),
       ...(mac ? { mac } : {}),
@@ -220,6 +234,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       },
       actuadores: actuadores as EstadoEstacion["actuadores"],
       fallos,
+      ...(diagnostico ? { diagnostico } : {}),
     };
   });
 }

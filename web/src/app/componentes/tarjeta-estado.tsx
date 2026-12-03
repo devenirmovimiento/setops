@@ -1,4 +1,4 @@
-import type { EstadoActuador, EstadoEstacion } from "@/lib/api-estacion/tipos";
+import type { Diagnostico, EstadoActuador, EstadoEstacion } from "@/lib/api-estacion/tipos";
 
 const NOMBRES_ACTUADOR: Record<string, string> = {
   atomizador_a: "Atomizador A",
@@ -17,6 +17,25 @@ const MOTIVOS: Record<string, string> = {
   fallo_sensor: "fallo de sensor",
   no_instalado: "no instalado",
 };
+
+const MOTIVOS_REINICIO: Record<string, string> = {
+  perro_guardian: "perro guardián (el firmware se colgó)",
+  caida_tension: "caída de tensión",
+  reinicio_pedido: "pedido (configuración o firmware nuevos)",
+  panico: "fallo del firmware (pánico)",
+  otro: "otro motivo",
+};
+
+/**
+ * Frase del último reinicio para la tarjeta, o `null` si no hay nada que contar: el
+ * firmware no manda `diagnostico` (anterior a esa capacidad) o la placa arrancó al
+ * darle corriente, que es lo normal.
+ */
+export function textoReinicio(diagnostico: Diagnostico | undefined): string | null {
+  if (!diagnostico || diagnostico.motivo_reinicio === "encendido") return null;
+  const motivo = MOTIVOS_REINICIO[diagnostico.motivo_reinicio] ?? diagnostico.motivo_reinicio;
+  return `Último reinicio: ${motivo}`;
+}
 
 function numero(valor: number | null, decimales: number): string {
   return valor === null ? "—" : valor.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
@@ -48,6 +67,7 @@ function Actuador({ id, a }: { id: string; a: EstadoActuador }) {
 
 export function TarjetaEstado({ estado }: { estado: EstadoEstacion }) {
   const { control } = estado;
+  const reinicio = textoReinicio(estado.diagnostico);
   return (
     <>
       <dl className="medidas">
@@ -84,6 +104,7 @@ export function TarjetaEstado({ estado }: { estado: EstadoEstacion }) {
         En marcha desde hace {duracion(estado.uptime_s)}
         {estado.wifi_rssi_dbm !== null ? ` · WiFi ${estado.wifi_rssi_dbm} dBm` : ""}
       </p>
+      {reinicio ? <p className="meta reinicio">{reinicio}</p> : null}
     </>
   );
 }
