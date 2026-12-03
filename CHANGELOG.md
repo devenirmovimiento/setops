@@ -18,6 +18,9 @@ publica: «Publicar una versión» en [README.md](README.md).
   «por debajo» o «por encima», y el cultivo en curso con su día, lo cosechado y el
   enlace a su página. Sale de la caché del histórico y de lo que ya lee el recolector:
   ninguna petición nueva a las placas.
+- Las gráficas de 90 días y 1 año promedian por días y tramos de 3 h de la zona de
+  `SETOPS_TZ`, de medianoche a medianoche locales, en vez de en UTC. Los días de cambio
+  de hora (23 o 25 h) son un solo punto. Con `SETOPS_TZ=UTC` todo sale como antes.
 - La imagen Docker lleva la licencia de setops y los avisos de licencias de sus paquetes
   de npm en `/app/LICENSE` y `/app/AVISOS-DE-TERCEROS.txt`, generados al compilar.
 - Recetas de cultivo (`/recetas`, enlazada desde «Cultivos»): listas ordenadas de fases
