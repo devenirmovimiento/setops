@@ -120,7 +120,7 @@ describe("refresco de la info", () => {
     reloj += 60_000;
     sim.estacion.paso(60);
     await recolector.vuelta();
-    expect(buscarEstacion(estacion.id, db)).toMatchObject({ nombre: "caja1", version_firmware: "0.1.0-sim" });
+    expect(buscarEstacion(estacion.id, db)).toMatchObject({ nombre: "caja1", version_firmware: estacion.version_firmware });
 
     reloj += PERIODO_INFO_MS;
     sim.estacion.paso(600);
