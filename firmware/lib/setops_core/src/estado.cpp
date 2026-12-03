@@ -132,6 +132,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     scd40["humedad_pct"] = nullptr;
   }
   edad_a_json(estado.scd40, ahora, scd40);
+  scd40["configurado"] = estado.scd40_configurado;
 
   // Lo que usa el lazo: T y HR del SHT45, CO2 del SCD40. Sin respaldo entre sensores.
   JsonObject control = destino["control"].to<JsonObject>();

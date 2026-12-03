@@ -13,6 +13,17 @@ void iniciar(uint32_t ahora_s);
 // Se llama en cada vuelta de loop(); lee cuando toca, sin bloquear más de ~10 ms.
 void atender(uint32_t ahora_ms, uint32_t ahora_s);
 
+// Altitud y autocalibración que debe tener el SCD40 (de /api/ajustes). Se puede llamar
+// en cada vuelta: si cambian, atender() para la medida, las envía y vuelve a arrancar.
+void configurar_scd40(const setops::ConfigScd40& config);
+// true si el sensor aceptó la configuración pedida.
+bool scd40_configurado();
+
+// Recalibra el SCD40 diciéndole la concentración real de CO2. Solo lo intenta si lleva
+// 3 minutos midiendo sin fallos. Bloquea cerca de un segundo y deja el sensor sin
+// lectura válida hasta su siguiente medida (unos 6 s).
+setops::ResultadoCalibracionCo2 recalibrar_co2(int referencia_ppm, uint32_t ahora_s);
+
 const setops::SeguimientoSensor& seguimiento_sht45();
 const setops::LecturaSht45& lectura_sht45();
 const setops::SeguimientoSensor& seguimiento_scd40();

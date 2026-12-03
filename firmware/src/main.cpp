@@ -63,6 +63,14 @@ uint32_t uptime_s() { return static_cast<uint32_t>(esp_timer_get_time() / 100000
 
 // Un ciclo del lazo con las lecturas del momento. Un sensor que no está bien (lectura
 // fallida o vieja) no se usa.
+// Lo que el SCD40 debe tener configurado según los ajustes en uso.
+setops::ConfigScd40 config_scd40() {
+  setops::ConfigScd40 config;
+  config.altitud_m = ajustes.altitud_m;
+  config.autocalibracion = ajustes.co2_autocalibracion;
+  return config;
+}
+
 void controlar(uint32_t ahora_ms) {
   ultimo_control_ms = ahora_ms;
   setops::EntradasControl entradas;
@@ -98,6 +106,7 @@ setops::Instantanea instantanea() {
   foto.lectura_sht45 = bus_sensores::lectura_sht45();
   foto.scd40 = bus_sensores::seguimiento_scd40();
   foto.lectura_scd40 = bus_sensores::lectura_scd40();
+  foto.scd40_configurado = bus_sensores::scd40_configurado();
   setops::volcar_actuadores(lazo.salidas(), foto);
   foto.ota = actualizador::info();
   foto.diagnostico.motivo_reinicio = motivo_reinicio;
@@ -166,6 +175,9 @@ void setup() {
   entorno.guardar = almacen::guardar_consignas;
   entorno.ajustes = &ajustes;
   entorno.guardar_ajustes = almacen::guardar_ajustes;
+  entorno.calibrar_co2 = [](int referencia_ppm) {
+    return bus_sensores::recalibrar_co2(referencia_ppm, uptime_s());
+  };
   entorno.instantanea = instantanea;
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());
@@ -174,6 +186,7 @@ void setup() {
   entorno.ota = actualizador::info();
 
   bus_sensores::iniciar(uptime_s());
+  bus_sensores::configurar_scd40(config_scd40());
   // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más.
   controlar(millis());
   salidas::aplicar(lazo.salidas(), millis());
@@ -184,6 +197,8 @@ void setup() {
 
 void loop() {
   uint32_t ahora_ms = millis();
+  // PUT /api/ajustes cambia `ajustes`; si toca al SCD40, el bus lo reconfigura solo.
+  bus_sensores::configurar_scd40(config_scd40());
   bus_sensores::atender(ahora_ms, uptime_s());
   if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS) {
     if (control_desde_loop) ciclos_control.registrar(ahora_ms, ahora_ms - ultimo_control_ms);

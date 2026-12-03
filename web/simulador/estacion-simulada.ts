@@ -12,7 +12,10 @@ import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-esta
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
 import {
   CAPACIDADES,
+  REFERENCIA_CO2_MAXIMA_PPM,
+  REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
+  type CalibracionCo2,
   type Consignas,
   type MotivoReinicio,
   type EstadoActuador,
@@ -61,6 +64,8 @@ export function versionFirmwareSimulada(
 }
 
 const VERSION_FIRMWARE = versionFirmwareSimulada();
+/** Como el firmware: el SCD40 tiene que llevar este tiempo midiendo sin fallos para calibrarlo. */
+export const SCD40_ESTABLE_TRAS_S = 180;
 const AMBIENTE = { temperatura_c: 17, humedad_pct: 55, co2_ppm: 450 };
 
 /** MAC estable derivada del nombre, con el bit de «administrada localmente». */
@@ -110,6 +115,14 @@ export class EstacionSimulada {
   readonly actuadores: Record<IdActuador, Actuador>;
   private readonly fallos = new Map<SensorId, number>();
   private ultimaLectura: Record<SensorId, number> = { sht45: 0, scd40: 0 };
+  /** Error de medida del SCD40 (lo que da de más). La recalibración lo corrige; se cambia en los tests. */
+  desviacionCo2_ppm = 0;
+  /** Para los tests: el sensor contesta que no a la recalibración. */
+  rechazarCalibracion = false;
+  /** `uptime_s` desde el que el SCD40 mide sin fallos ni paradas. */
+  private scd40EstableDesde_s = 0;
+  /** Tras recalibrar, el SCD40 no tiene lectura hasta su siguiente medida. */
+  private scd40SinLectura = false;
   private renovacionDesde_s = 0;
   private enRenovacion = false;
   private ventiladorPorCo2 = false;
@@ -184,6 +197,26 @@ export class EstacionSimulada {
     }
   }
 
+  /** `true` si el SCD40 lleva `SCD40_ESTABLE_TRAS_S` midiendo sin fallos: se puede recalibrar. */
+  scd40Preparado(): boolean {
+    return this.sensorOk("scd40") && this.uptime_s - this.scd40EstableDesde_s >= SCD40_ESTABLE_TRAS_S;
+  }
+
+  /**
+   * Recalibración forzada, como `POST /api/calibracion/co2` en el firmware: la medida pasa a
+   * coincidir con la referencia y el sensor se queda sin lectura hasta la siguiente (el
+   * ventilador, mientras, solo renueva). Devuelve `null` si el sensor la rechaza.
+   */
+  calibrarCo2(referencia_ppm: number): CalibracionCo2 | null {
+    // Aceptada o no, la medida se ha parado: la lectura anterior ya no vale.
+    this.scd40SinLectura = true;
+    this.scd40EstableDesde_s = this.uptime_s;
+    if (this.rechazarCalibracion) return null;
+    const correccion_ppm = Math.round(referencia_ppm - (this.co2_ppm + this.desviacionCo2_ppm));
+    this.desviacionCo2_ppm += correccion_ppm;
+    return { referencia_ppm, correccion_ppm };
+  }
+
   info(): InfoEstacion {
     return {
       nombre: this.nombre,
@@ -193,11 +226,12 @@ export class EstacionSimulada {
       hardware: "simulador",
       auth: "ninguna",
       // El simulador no implementa POST /api/ota, así que no anuncia "ota".
-      capacidades: [CAPACIDADES.consignas, CAPACIDADES.diagnostico, CAPACIDADES.ajustes],
+      capacidades: [CAPACIDADES.consignas, CAPACIDADES.diagnostico, CAPACIDADES.ajustes, CAPACIDADES.calibracion_co2],
     };
   }
 
   sensorOk(s: SensorId): boolean {
+    if (s === "scd40" && this.scd40SinLectura) return false;
     return !this.fallos.has(s) && this.uptime_s - this.ultimaLectura[s] <= 30;
   }
 
@@ -205,6 +239,8 @@ export class EstacionSimulada {
   fallar(s: SensorId, falla: boolean): void {
     if (falla && !this.fallos.has(s)) this.fallos.set(s, this.uptime_s);
     if (!falla) this.fallos.delete(s);
+    // Un fallo vuelve a empezar la cuenta de los 3 minutos estables.
+    if (s === "scd40") this.scd40EstableDesde_s = this.uptime_s;
   }
 
   private ruido(amplitud: number): number {
@@ -254,7 +290,10 @@ export class EstacionSimulada {
     this.co2_ppm = Math.max(AMBIENTE.co2_ppm, this.co2_ppm);
 
     if (!this.fallos.has("sht45")) this.ultimaLectura.sht45 = this.uptime_s;
-    if (!this.fallos.has("scd40") && this.uptime_s % 5 === 0) this.ultimaLectura.scd40 = this.uptime_s;
+    if (!this.fallos.has("scd40") && this.uptime_s % 5 === 0) {
+      this.ultimaLectura.scd40 = this.uptime_s;
+      this.scd40SinLectura = false;
+    }
 
     const sht = this.sensorOk("sht45");
     const scd = this.sensorOk("scd40");
@@ -305,10 +344,12 @@ export class EstacionSimulada {
     const sht = this.sensorOk("sht45");
     const scd = this.sensorOk("scd40");
     const r1 = (n: number) => Math.round(n * 10) / 10;
-    const edad = (s: SensorId) => (this.ultimaLectura[s] === 0 && this.fallos.has(s) ? null : this.uptime_s - this.ultimaLectura[s]);
+    const sinLectura = (s: SensorId) =>
+      (this.ultimaLectura[s] === 0 && this.fallos.has(s)) || (s === "scd40" && this.scd40SinLectura);
+    const edad = (s: SensorId) => (sinLectura(s) ? null : this.uptime_s - this.ultimaLectura[s]);
     const tSht = r1(this.temperatura_c + this.ruido(0.05));
     const hSht = r1(this.humedad_pct + this.ruido(0.2));
-    const co2 = Math.round(this.co2_ppm + this.ruido(5));
+    const co2 = Math.round(this.co2_ppm + this.desviacionCo2_ppm + this.ruido(5));
 
     const fallos: FalloSensor[] = [...this.fallos.entries()].map(([sensor, desde_s]) => ({
       sensor,
@@ -343,6 +384,8 @@ export class EstacionSimulada {
           temperatura_c: scd ? r1(this.temperatura_c + 0.5) : null,
           humedad_pct: scd ? r1(Math.min(this.humedad_pct - 2.5, 90)) : null,
           edad_s: edad("scd40"),
+          // El simulador aplica los ajustes al momento.
+          configurado: true,
         },
       },
       control: {
@@ -406,6 +449,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       "/api/estado": ["GET"],
       "/api/consignas": ["GET", "PUT"],
       "/api/ajustes": ["GET", "PUT"],
+      "/api/calibracion/co2": ["POST"],
     };
     const permitidos = rutas[ruta];
     if (!permitidos) return error(res, 404, "no_encontrado", `No existe ${ruta}`);
@@ -422,7 +466,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       return enviar(res, 200, estacion.consignas);
     }
 
-    // PUT /api/consignas y PUT /api/ajustes
+    // PUT /api/consignas, PUT /api/ajustes y POST /api/calibracion/co2
     if (!(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
       return error(res, 415, "tipo_no_soportado", "El cuerpo debe ser application/json");
     }
@@ -444,6 +488,37 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       }
       if (typeof cuerpo !== "object" || cuerpo === null || Array.isArray(cuerpo)) {
         return error(res, 400, "json_invalido", "El cuerpo debe ser un objeto JSON");
+      }
+      if (ruta === "/api/calibracion/co2") {
+        const detalles: { campo: string; motivo: string }[] = [];
+        const { referencia_ppm, ...resto } = cuerpo as Record<string, unknown>;
+        for (const campo of Object.keys(resto)) detalles.push({ campo, motivo: "campo desconocido" });
+        if (!("referencia_ppm" in cuerpo)) {
+          detalles.push({ campo: "referencia_ppm", motivo: "falta" });
+        } else if (typeof referencia_ppm !== "number" || !Number.isInteger(referencia_ppm)) {
+          detalles.push({ campo: "referencia_ppm", motivo: "debe ser un número entero" });
+        } else if (referencia_ppm < REFERENCIA_CO2_MINIMA_PPM || referencia_ppm > REFERENCIA_CO2_MAXIMA_PPM) {
+          detalles.push({
+            campo: "referencia_ppm",
+            motivo: `debe estar entre ${REFERENCIA_CO2_MINIMA_PPM} y ${REFERENCIA_CO2_MAXIMA_PPM}`,
+          });
+        }
+        if (detalles.length > 0) {
+          return error(res, 422, "calibracion_invalida", "La referencia no vale; no se ha calibrado nada", detalles);
+        }
+        if (!estacion.scd40Preparado()) {
+          return error(
+            res,
+            409,
+            "no_preparado",
+            "El SCD40 tiene que llevar al menos 3 minutos midiendo sin fallos; no se ha calibrado nada",
+          );
+        }
+        const hecha = estacion.calibrarCo2(referencia_ppm as number);
+        if (!hecha) {
+          return error(res, 500, "calibracion_rechazada", "El SCD40 ha rechazado la recalibración; sigue con la que tenía");
+        }
+        return enviar(res, 200, hecha);
       }
       if (ruta === "/api/ajustes") {
         const r = combinarYValidarAjustes(estacion.ajustes, cuerpo);

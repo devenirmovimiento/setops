@@ -272,6 +272,201 @@ void test_detector_de_saturacion() {
   TEST_ASSERT_TRUE(d.actualizar(true, 264));
 }
 
+// Los ejemplos de escritura de la hoja de datos del SCD4x (v1.7): tablas 15, 20 y 19.
+void test_scd40_trama_de_altitud_del_ejemplo() {
+  uint8_t trama[TRAMA_ESCRITURA_SCD40];
+  trama_altitud_scd40(1950, trama);
+  const uint8_t esperada[] = {0x24, 0x27, 0x07, 0x9E, 0x09};
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(esperada, trama, sizeof(esperada));
+}
+
+void test_scd40_trama_de_altitud_se_recorta_al_rango_del_sensor() {
+  uint8_t trama[TRAMA_ESCRITURA_SCD40];
+  uint8_t limite[TRAMA_ESCRITURA_SCD40];
+  trama_altitud_scd40(-5, trama);
+  trama_altitud_scd40(0, limite);
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(limite, trama, sizeof(trama));
+  TEST_ASSERT_EQUAL_HEX8(0x00, trama[2]);
+  TEST_ASSERT_EQUAL_HEX8(0x00, trama[3]);
+  TEST_ASSERT_EQUAL_HEX8(0x81, trama[4]);  // CRC de 0x0000 (tabla 21)
+  trama_altitud_scd40(70000, trama);
+  trama_altitud_scd40(3000, limite);
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(limite, trama, sizeof(trama));
+  TEST_ASSERT_EQUAL_HEX8(0x0B, trama[2]);  // 3000 = 0x0BB8
+  TEST_ASSERT_EQUAL_HEX8(0xB8, trama[3]);
+}
+
+void test_scd40_trama_de_autocalibracion() {
+  uint8_t trama[TRAMA_ESCRITURA_SCD40];
+  trama_autocalibracion_scd40(true, trama);
+  const uint8_t activa[] = {0x24, 0x16, 0x00, 0x01, 0xB0};
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(activa, trama, sizeof(activa));
+  trama_autocalibracion_scd40(false, trama);
+  const uint8_t apagada[] = {0x24, 0x16, 0x00, 0x00, 0x81};
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(apagada, trama, sizeof(apagada));
+}
+
+void test_scd40_trama_de_recalibracion_del_ejemplo() {
+  uint8_t trama[TRAMA_ESCRITURA_SCD40];
+  trama_recalibracion_scd40(480, trama);
+  const uint8_t esperada[] = {0x36, 0x2F, 0x01, 0xE0, 0xB4};
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(esperada, trama, sizeof(esperada));
+}
+
+void test_scd40_escritura_generica_lleva_el_crc_de_la_palabra() {
+  uint8_t trama[TRAMA_ESCRITURA_SCD40];
+  codificar_escritura_scd40(0x1234, 0xBEEF, trama);
+  const uint8_t esperada[] = {0x12, 0x34, 0xBE, 0xEF, 0x92};
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(esperada, trama, sizeof(esperada));
+}
+
+void test_scd40_codigos_y_tiempos_de_la_hoja_de_datos() {
+  TEST_ASSERT_EQUAL_HEX16(0x21B1, scd40::EMPEZAR);
+  TEST_ASSERT_EQUAL_HEX16(0xEC05, scd40::LEER);
+  TEST_ASSERT_EQUAL_HEX16(0x3F86, scd40::PARAR);
+  TEST_ASSERT_EQUAL_HEX16(0x2427, scd40::ALTITUD);
+  TEST_ASSERT_EQUAL_HEX16(0x362F, scd40::RECALIBRAR);
+  TEST_ASSERT_EQUAL_HEX16(0x2416, scd40::AUTOCALIBRACION);
+  TEST_ASSERT_EQUAL_HEX16(0xE4B8, scd40::DATO_LISTO);
+  TEST_ASSERT_EQUAL_UINT32(500, scd40::ESPERA_PARADA_MS);
+  TEST_ASSERT_EQUAL_UINT32(400, scd40::ESPERA_RECALIBRACION_MS);
+  TEST_ASSERT_EQUAL_UINT32(180, scd40::ESTABLE_TRAS_S);
+}
+
+void test_scd40_recalibracion_aceptada() {
+  // Ejemplo de la tabla 19: referencia de 480 ppm con el sensor dando 530 -> -50 ppm.
+  const uint8_t ejemplo[] = {0x7F, 0xCE, 0x7B};
+  int correccion = 999;
+  TEST_ASSERT_TRUE(interpretar_recalibracion_scd40(ejemplo, correccion) ==
+                   RespuestaRecalibracion::Aceptada);
+  TEST_ASSERT_EQUAL(-50, correccion);
+
+  uint8_t trama[3];
+  poner_palabra(trama, 0x8000);
+  TEST_ASSERT_TRUE(interpretar_recalibracion_scd40(trama, correccion) ==
+                   RespuestaRecalibracion::Aceptada);
+  TEST_ASSERT_EQUAL(0, correccion);
+  poner_palabra(trama, 0x8000 + 37);
+  TEST_ASSERT_TRUE(interpretar_recalibracion_scd40(trama, correccion) ==
+                   RespuestaRecalibracion::Aceptada);
+  TEST_ASSERT_EQUAL(37, correccion);
+}
+
+void test_scd40_recalibracion_rechazada_o_corrupta_no_toca_la_correccion() {
+  uint8_t trama[3];
+  int correccion = 123;
+  poner_palabra(trama, 0xFFFF);
+  TEST_ASSERT_TRUE(interpretar_recalibracion_scd40(trama, correccion) ==
+                   RespuestaRecalibracion::Rechazada);
+  TEST_ASSERT_EQUAL(123, correccion);
+
+  poner_palabra(trama, 0x7FCE);
+  trama[2] ^= 0x01;
+  TEST_ASSERT_TRUE(interpretar_recalibracion_scd40(trama, correccion) ==
+                   RespuestaRecalibracion::Crc);
+  TEST_ASSERT_EQUAL(123, correccion);
+}
+
+void test_configuracion_scd40_pendiente_hasta_que_el_sensor_la_acepta() {
+  ConfiguracionScd40 config;
+  // Recién arrancado no se sabe qué tiene el sensor: hay que configurarlo aunque los
+  // ajustes sean los de fábrica (el sensor trae la autocalibración activa).
+  TEST_ASSERT_TRUE(config.pendiente());
+  TEST_ASSERT_FALSE(config.aplicada());
+  config.desear({620, false});
+  TEST_ASSERT_TRUE(config.pendiente());
+  config.aceptada(config.deseada());
+  TEST_ASSERT_FALSE(config.pendiente());
+  TEST_ASSERT_TRUE(config.aplicada());
+  // Volver a pedir lo mismo en cada vuelta no reconfigura.
+  config.desear({620, false});
+  TEST_ASSERT_FALSE(config.pendiente());
+}
+
+void test_configuracion_scd40_un_cambio_de_ajustes_pide_reconfigurar() {
+  ConfiguracionScd40 config;
+  config.desear({620, false});
+  config.aceptada(config.deseada());
+
+  config.desear({621, false});  // cambia la altitud
+  TEST_ASSERT_TRUE(config.pendiente());
+  config.aceptada(config.deseada());
+  TEST_ASSERT_FALSE(config.pendiente());
+
+  config.desear({621, true});  // cambia la autocalibración
+  TEST_ASSERT_TRUE(config.pendiente());
+  // Volver al valor anterior antes de aplicarlo deja de pedirlo.
+  config.desear({621, false});
+  TEST_ASSERT_FALSE(config.pendiente());
+}
+
+void test_configuracion_scd40_lo_aceptado_puede_no_ser_ya_lo_deseado() {
+  ConfiguracionScd40 config;
+  config.desear({100, false});
+  ConfigScd40 enviada = config.deseada();
+  config.desear({200, false});  // los ajustes cambian mientras se configura
+  config.aceptada(enviada);
+  TEST_ASSERT_TRUE(config.pendiente());
+}
+
+void test_configuracion_scd40_se_olvida_al_rearrancar_la_medida() {
+  ConfiguracionScd40 config;
+  config.desear({620, true});
+  config.aceptada(config.deseada());
+  config.olvidar();
+  TEST_ASSERT_TRUE(config.pendiente());
+  TEST_ASSERT_FALSE(config.aplicada());
+  TEST_ASSERT_EQUAL(620, config.deseada().altitud_m);
+}
+
+void test_estabilidad_scd40_tres_minutos_midiendo_sin_fallos() {
+  EstabilidadScd40 estable;
+  TEST_ASSERT_FALSE(estable.midiendo());
+  TEST_ASSERT_FALSE(estable.preparado(10000));
+  TEST_ASSERT_EQUAL_UINT32(0, estable.estable_s(10000));
+
+  estable.arranca(100);
+  TEST_ASSERT_TRUE(estable.midiendo());
+  TEST_ASSERT_FALSE(estable.preparado(100));
+  TEST_ASSERT_FALSE(estable.preparado(279));
+  TEST_ASSERT_TRUE(estable.preparado(280));
+  TEST_ASSERT_EQUAL_UINT32(180, estable.estable_s(280));
+}
+
+void test_estabilidad_scd40_un_fallo_o_una_parada_vuelven_a_empezar() {
+  EstabilidadScd40 estable;
+  estable.arranca(0);
+  estable.fallo(170);
+  TEST_ASSERT_FALSE(estable.preparado(180));
+  TEST_ASSERT_FALSE(estable.preparado(349));
+  TEST_ASSERT_TRUE(estable.preparado(350));
+
+  estable.parada();
+  TEST_ASSERT_FALSE(estable.preparado(1000));
+  estable.arranca(1000);
+  TEST_ASSERT_FALSE(estable.preparado(1179));
+  TEST_ASSERT_TRUE(estable.preparado(1180));
+}
+
+void test_seguimiento_invalidar_deja_el_sensor_como_recien_arrancado() {
+  SeguimientoSensor s(0);
+  s.lectura_valida(1000);
+  TEST_ASSERT_TRUE(s.ok(1001));
+  s.invalidar(1001);
+  uint32_t edad = 0;
+  CodigoFallo codigo = CodigoFallo::Ninguno;
+  uint32_t desde = 0;
+  // Ni vale ni falla: no hay lectura, pero tampoco es un fallo del sensor...
+  TEST_ASSERT_FALSE(s.ok(1001));
+  TEST_ASSERT_FALSE(s.edad_s(1001, edad));
+  TEST_ASSERT_FALSE(s.fallo_activo(1001 + EDAD_MAXIMA_S, codigo, desde));
+  // ...salvo que pase el plazo sin que vuelva a dar una.
+  TEST_ASSERT_TRUE(s.fallo_activo(1002 + EDAD_MAXIMA_S, codigo, desde));
+  TEST_ASSERT_TRUE(codigo == CodigoFallo::SinRespuesta);
+  s.lectura_valida(1007);
+  TEST_ASSERT_TRUE(s.ok(1008));
+}
+
 void test_nombre_valido() {
   TEST_ASSERT_TRUE(nombre_valido("caja1"));
   TEST_ASSERT_TRUE(nombre_valido("a"));
@@ -319,6 +514,21 @@ int main(int, char**) {
   RUN_TEST(test_seguimiento_sin_lectura_valida_en_30_s_no_vale_aunque_no_haya_tres_fallos);
   RUN_TEST(test_seguimiento_la_saturacion_es_inmediata);
   RUN_TEST(test_detector_de_saturacion);
+  RUN_TEST(test_scd40_trama_de_altitud_del_ejemplo);
+  RUN_TEST(test_scd40_trama_de_altitud_se_recorta_al_rango_del_sensor);
+  RUN_TEST(test_scd40_trama_de_autocalibracion);
+  RUN_TEST(test_scd40_trama_de_recalibracion_del_ejemplo);
+  RUN_TEST(test_scd40_escritura_generica_lleva_el_crc_de_la_palabra);
+  RUN_TEST(test_scd40_codigos_y_tiempos_de_la_hoja_de_datos);
+  RUN_TEST(test_scd40_recalibracion_aceptada);
+  RUN_TEST(test_scd40_recalibracion_rechazada_o_corrupta_no_toca_la_correccion);
+  RUN_TEST(test_configuracion_scd40_pendiente_hasta_que_el_sensor_la_acepta);
+  RUN_TEST(test_configuracion_scd40_un_cambio_de_ajustes_pide_reconfigurar);
+  RUN_TEST(test_configuracion_scd40_lo_aceptado_puede_no_ser_ya_lo_deseado);
+  RUN_TEST(test_configuracion_scd40_se_olvida_al_rearrancar_la_medida);
+  RUN_TEST(test_estabilidad_scd40_tres_minutos_midiendo_sin_fallos);
+  RUN_TEST(test_estabilidad_scd40_un_fallo_o_una_parada_vuelven_a_empezar);
+  RUN_TEST(test_seguimiento_invalidar_deja_el_sensor_como_recien_arrancado);
   RUN_TEST(test_nombre_valido);
   RUN_TEST(test_nombre_normalizado_y_de_fabrica);
   RUN_TEST(test_escapar_html);

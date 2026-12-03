@@ -20,6 +20,9 @@ bool ajustes_guardados_ok;
 int ajustes_guardados;
 Ajustes ultimos_ajustes_guardados;
 Entorno entorno;
+ResultadoCalibracionCo2 resultado_calibracion;
+int calibraciones;
+int ultima_referencia_ppm;
 
 Instantanea foto_base() {
   Instantanea f;
@@ -38,6 +41,7 @@ Instantanea foto_base() {
   f.lectura_scd40.co2_ppm = 734;
   f.lectura_scd40.temperatura_c = 21.9;
   f.lectura_scd40.humedad_pct = 88.5;
+  f.scd40_configurado = true;
   f.atomizador_a = actuador_sin_control(true);
   f.atomizador_b = actuador_sin_control(true);
   f.ventilador = actuador_sin_control(true);
@@ -124,6 +128,14 @@ void setUp() {
     ultimos_ajustes_guardados = a;
     return ajustes_guardados_ok;
   };
+  resultado_calibracion = {EstadoCalibracionCo2::Hecha, -50};
+  calibraciones = 0;
+  ultima_referencia_ppm = 0;
+  entorno.calibrar_co2 = [](int referencia_ppm) {
+    calibraciones++;
+    ultima_referencia_ppm = referencia_ppm;
+    return resultado_calibracion;
+  };
 }
 
 void tearDown() {}
@@ -136,7 +148,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -146,14 +158,15 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(4, lista.size());
+  TEST_ASSERT_EQUAL(5, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::AJUSTES, lista[3].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::CALIBRACION_CO2, lista[4].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -175,7 +188,7 @@ void test_estado_con_todo_en_orden() {
                   "\"sht45\":{\"ok\":true,\"temperatura_c\":21.4,\"humedad_pct\":91.2,"
                   "\"edad_s\":2},"
                   "\"scd40\":{\"ok\":true,\"co2_ppm\":734,\"temperatura_c\":21.9,"
-                  "\"humedad_pct\":88.5,\"edad_s\":3}},"
+                  "\"humedad_pct\":88.5,\"edad_s\":3,\"configurado\":true}},"
                   "\"control\":{\"temperatura_c\":21.4,\"humedad_pct\":91.2,\"co2_ppm\":734},") +
       ACTUADORES_SIN_CONTROL + "\"fallos\":[],"
       "\"ota\":{\"habilitado\":false,\"particion\":null,\"confirmado\":true},"
@@ -211,7 +224,7 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
                   "\"sht45\":{\"ok\":false,\"temperatura_c\":null,\"humedad_pct\":null,"
                   "\"edad_s\":74},"
                   "\"scd40\":{\"ok\":true,\"co2_ppm\":812,\"temperatura_c\":19.8,"
-                  "\"humedad_pct\":86.1,\"edad_s\":4}},"
+                  "\"humedad_pct\":86.1,\"edad_s\":4,\"configurado\":true}},"
                   "\"control\":{\"temperatura_c\":null,\"humedad_pct\":null,\"co2_ppm\":812},") +
       ACTUADORES_SIN_CONTROL +
       "\"fallos\":[{\"sensor\":\"sht45\",\"codigo\":\"sin_respuesta\","
@@ -548,12 +561,146 @@ void test_ajustes_mientras_arranca() {
   espera_error(put_ajustes("{}"), 503, "ocupado");
 }
 
+Respuesta post_calibracion(const std::string& cuerpo, const char* tipo = "application/json") {
+  Peticion p;
+  p.metodo = "POST";
+  p.ruta = "/api/calibracion/co2";
+  if (tipo != nullptr) {
+    p.tiene_tipo_contenido = true;
+    p.tipo_contenido = tipo;
+  }
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  return atender(p, entorno);
+}
+
+void test_estado_dice_si_el_scd40_esta_configurado() {
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["scd40"]["configurado"].as<bool>());
+  foto.scd40_configurado = false;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["scd40"]["configurado"].is<bool>());
+  TEST_ASSERT_FALSE(d["sensores"]["scd40"]["configurado"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["sht45"]["configurado"].isNull());
+}
+
+void test_calibracion_co2_hecha() {
+  Respuesta r = post_calibracion("{\"referencia_ppm\":480}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"referencia_ppm\":480,\"correccion_ppm\":-50}", r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(1, calibraciones);
+  TEST_ASSERT_EQUAL(480, ultima_referencia_ppm);
+
+  // Los dos extremos del rango valen, y un entero escrito con decimales también.
+  TEST_ASSERT_EQUAL(200, post_calibracion("{\"referencia_ppm\":400}").codigo);
+  TEST_ASSERT_EQUAL(200, post_calibracion("{\"referencia_ppm\":2000.0}",
+                                          "application/json; charset=utf-8").codigo);
+  TEST_ASSERT_EQUAL(2000, ultima_referencia_ppm);
+}
+
+void test_calibracion_co2_referencia_fuera_de_rango() {
+  const char* cuerpos[] = {"{\"referencia_ppm\":399}", "{\"referencia_ppm\":2001}",
+                           "{\"referencia_ppm\":0}", "{\"referencia_ppm\":-420}",
+                           "{\"referencia_ppm\":40000}"};
+  for (const char* cuerpo : cuerpos) {
+    Respuesta r = post_calibracion(cuerpo);
+    espera_error(r, 422, "calibracion_invalida");
+    JsonDocument d;
+    deserializeJson(d, r.cuerpo);
+    TEST_ASSERT_EQUAL(1, d["error"]["detalles"].size());
+    TEST_ASSERT_EQUAL_STRING("referencia_ppm", d["error"]["detalles"][0]["campo"].as<const char*>());
+    TEST_ASSERT_EQUAL_STRING("debe estar entre 400 y 2000",
+                             d["error"]["detalles"][0]["motivo"].as<const char*>());
+  }
+  TEST_ASSERT_EQUAL(0, calibraciones);
+}
+
+void test_calibracion_co2_referencia_que_no_es_un_entero_o_falta() {
+  const char* no_enteros[] = {"{\"referencia_ppm\":420.5}", "{\"referencia_ppm\":\"420\"}",
+                              "{\"referencia_ppm\":true}", "{\"referencia_ppm\":null}",
+                              "{\"referencia_ppm\":[420]}"};
+  for (const char* cuerpo : no_enteros) {
+    Respuesta r = post_calibracion(cuerpo);
+    espera_error(r, 422, "calibracion_invalida");
+    JsonDocument d;
+    deserializeJson(d, r.cuerpo);
+    TEST_ASSERT_EQUAL_STRING("debe ser un número entero",
+                             d["error"]["detalles"][0]["motivo"].as<const char*>());
+  }
+
+  Respuesta vacio = post_calibracion("{}");
+  espera_error(vacio, 422, "calibracion_invalida");
+  JsonDocument d;
+  deserializeJson(d, vacio.cuerpo);
+  TEST_ASSERT_EQUAL_STRING("referencia_ppm", d["error"]["detalles"][0]["campo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("falta", d["error"]["detalles"][0]["motivo"].as<const char*>());
+
+  // Un campo desconocido invalida la petición aunque la referencia valga.
+  Respuesta errata = post_calibracion("{\"referencia_ppm\":420,\"referencia\":420}");
+  espera_error(errata, 422, "calibracion_invalida");
+  deserializeJson(d, errata.cuerpo);
+  TEST_ASSERT_EQUAL_STRING("referencia", d["error"]["detalles"][0]["campo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("campo desconocido", d["error"]["detalles"][0]["motivo"].as<const char*>());
+  TEST_ASSERT_EQUAL(0, calibraciones);
+}
+
+void test_calibracion_co2_sin_sensor_preparado() {
+  resultado_calibracion = {EstadoCalibracionCo2::NoPreparado, 0};
+  Respuesta r = post_calibracion("{\"referencia_ppm\":420}");
+  espera_error(r, 409, "no_preparado");
+  TEST_ASSERT_EQUAL(1, calibraciones);
+  TEST_ASSERT_EQUAL_STRING("", r.allow.c_str());
+}
+
+void test_calibracion_co2_rechazada_por_el_sensor_o_sin_respuesta() {
+  resultado_calibracion = {EstadoCalibracionCo2::Rechazada, 0};
+  espera_error(post_calibracion("{\"referencia_ppm\":420}"), 500, "calibracion_rechazada");
+  resultado_calibracion = {EstadoCalibracionCo2::FalloBus, 0};
+  espera_error(post_calibracion("{\"referencia_ppm\":420}"), 500, "error_interno");
+}
+
+void test_calibracion_co2_metodo_incorrecto() {
+  const char* metodos[] = {"GET", "PUT", "DELETE", "PATCH"};
+  for (const char* metodo : metodos) {
+    Respuesta r = pedir(metodo, "/api/calibracion/co2");
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("POST", r.allow.c_str());
+  }
+  TEST_ASSERT_EQUAL(0, calibraciones);
+}
+
+void test_calibracion_co2_errores_de_forma() {
+  espera_error(post_calibracion("{\"referencia_ppm\":420}", nullptr), 415, "tipo_no_soportado");
+  espera_error(post_calibracion("{\"referencia_ppm\":420}", "text/plain"), 415, "tipo_no_soportado");
+  espera_error(post_calibracion("{\"referencia_ppm\":"), 400, "json_invalido");
+  espera_error(post_calibracion("[420]"), 400, "json_invalido");
+  espera_error(post_calibracion(""), 400, "json_invalido");
+  Peticion p;
+  p.metodo = "POST";
+  p.ruta = "/api/calibracion/co2";
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.longitud_cuerpo = 1000000;
+  espera_error(atender(p, entorno), 413, "cuerpo_demasiado_grande");
+  TEST_ASSERT_EQUAL(0, calibraciones);
+}
+
+void test_calibracion_co2_mientras_arranca() {
+  entorno.calibrar_co2 = nullptr;
+  espera_error(post_calibracion("{\"referencia_ppm\":420}"), 503, "ocupado");
+  // La referencia se valida antes: una petición mala es mala aunque la estación arranque.
+  espera_error(post_calibracion("{\"referencia_ppm\":1}"), 422, "calibracion_invalida");
+}
+
 void test_ruta_que_no_existe() {
   espera_error(pedir("GET", "/api/nada"), 404, "no_encontrado");
   espera_error(pedir("GET", "/api"), 404, "no_encontrado");
   espera_error(pedir("GET", "/api/estado/"), 404, "no_encontrado");
   espera_error(pedir("PUT", "/api/consignas/humedad"), 404, "no_encontrado");
   espera_error(pedir("GET", "/api/ajustes/altitud_m"), 404, "no_encontrado");
+  espera_error(pedir("POST", "/api/calibracion"), 404, "no_encontrado");
+  espera_error(pedir("POST", "/api/calibracion/co2/"), 404, "no_encontrado");
   TEST_ASSERT_EQUAL_STRING("", pedir("GET", "/api/nada").allow.c_str());
 }
 
@@ -595,6 +742,15 @@ int main(int, char**) {
   RUN_TEST(test_put_ajustes_fallo_al_guardar);
   RUN_TEST(test_ajustes_metodo_no_permitido_lleva_allow);
   RUN_TEST(test_ajustes_mientras_arranca);
+  RUN_TEST(test_estado_dice_si_el_scd40_esta_configurado);
+  RUN_TEST(test_calibracion_co2_hecha);
+  RUN_TEST(test_calibracion_co2_referencia_fuera_de_rango);
+  RUN_TEST(test_calibracion_co2_referencia_que_no_es_un_entero_o_falta);
+  RUN_TEST(test_calibracion_co2_sin_sensor_preparado);
+  RUN_TEST(test_calibracion_co2_rechazada_por_el_sensor_o_sin_respuesta);
+  RUN_TEST(test_calibracion_co2_metodo_incorrecto);
+  RUN_TEST(test_calibracion_co2_errores_de_forma);
+  RUN_TEST(test_calibracion_co2_mientras_arranca);
   RUN_TEST(test_ruta_que_no_existe);
   RUN_TEST(test_es_ruta_api);
   return UNITY_END();

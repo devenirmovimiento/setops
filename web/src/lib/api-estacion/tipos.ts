@@ -44,7 +44,12 @@ export const CAPACIDADES = {
   ota: "ota",
   diagnostico: "diagnostico",
   ajustes: "ajustes",
+  calibracion_co2: "calibracion_co2",
 } as const;
+
+/** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
+export const REFERENCIA_CO2_MINIMA_PPM = 400;
+export const REFERENCIA_CO2_MAXIMA_PPM = 2000;
 
 export interface LecturaSht45 {
   ok: boolean;
@@ -59,6 +64,11 @@ export interface LecturaScd40 {
   temperatura_c: number | null;
   humedad_pct: number | null;
   edad_s: number | null;
+  /**
+   * El sensor aceptó la altitud y la autocalibración de `/api/ajustes`. Falta en los
+   * firmwares sin la capacidad `calibracion_co2`, que no configuran el sensor.
+   */
+  configurado?: boolean;
 }
 
 export type MotivoActuador =
@@ -170,6 +180,14 @@ export interface Ajustes {
 
 /** Cuerpo de `PUT /api/ajustes`: todos o solo algunos campos. */
 export type AjustesParciales = Partial<Ajustes>;
+
+/** Respuesta de `POST /api/calibracion/co2` (capacidad `calibracion_co2`). */
+export interface CalibracionCo2 {
+  /** La concentración real que se le dijo al sensor. */
+  referencia_ppm: number;
+  /** Lo que se ha movido la medida: negativa si el sensor medía de más. */
+  correccion_ppm: number;
+}
 
 export interface DetalleError {
   campo: string;

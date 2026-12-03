@@ -335,6 +335,10 @@ de instalación (`/api/ajustes`) al cambiarlos (en `datos/simulador/<nombre>.jso
 `<nombre>.ajustes.json`, o en la carpeta de `--datos`) y los recupera al reiniciar el
 simulador. Si hay ajustes guardados, mandan sobre `--sin-calentador`. Con
 `--sin-persistencia` arranca siempre con los de fábrica.
+También atiende `POST /api/calibracion/co2` con las reglas del firmware: responde
+`409 no_preparado` hasta que el SCD40 simulado lleva 3 minutos midiendo sin fallos (el
+primer minuto tras arrancar, porque empieza con dos de historia) y, tras calibrar, deja
+el CO₂ sin lectura hasta la siguiente medida.
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar
