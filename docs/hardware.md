@@ -21,7 +21,8 @@ de contraste.
 ## Altitud y calibración del CO₂
 
 El SCD40 necesita dos cosas de quien lo instala; las dos se hacen por la API
-([api.md](api.md)), sin abrir la caja ni reflashear.
+([api.md](api.md)), sin abrir la caja ni reflashear, o desde el panel de la estación en
+la web, sección «Ajustes de la instalación».
 
 **Altitud.** El sensor mide el CO₂ por presión parcial: sin saber a qué altitud está,
 da de menos (del orden de un 1 % menos por cada 100 m). Pon `altitud_m` en

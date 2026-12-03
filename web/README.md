@@ -227,6 +227,20 @@ haya varios navegadores con el panel abierto.
   y no manda nada si algo no vale. Al aplicar envía solo los campos que has tocado, la
   estación vuelve a validarlos y, si los acepta, los guarda en su memoria y el panel los
   muestra al momento. Acepta coma o punto decimal.
+- **Ajustes de la instalación** (en el panel, bajo las consignas; firmware con la
+  capacidad `ajustes`): «Esta caja lleva calentador», altitud en metros (entero de 0 a
+  3000) y autocalibración del CO₂, con la misma mecánica que las consignas: se valida
+  antes de enviar (`src/lib/ajustes-formulario.ts`, con las reglas de
+  `src/lib/api-estacion/ajustes.ts`), se manda solo lo que has tocado con
+  `PUT /api/ajustes` y la estación vuelve a validarlo. Con la capacidad
+  `calibracion_co2`, el bloque **«Calibrar el sensor de CO₂»** explica el procedimiento
+  (caja abierta y ventilada al aire exterior varios minutos; detalle en
+  `docs/hardware.md`, «Altitud y calibración del CO₂»), pide la referencia en ppm (420
+  por defecto, de 400 a 2000) y no envía nada sin marcar la casilla de confirmación. Los
+  errores de la estación salen traducidos: `no_preparado` (el sensor no lleva 3 minutos
+  midiendo sin fallos), `calibracion_rechazada`, y `error_interno` o tiempo agotado,
+  en que no se sabe si se aplicó. Si el firmware no anuncia esas capacidades, la sección
+  dice que hay que actualizarlo.
 - **Perfiles de cultivo**: el desplegable rellena humedad, CO₂, temperatura y renovación
   con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay cuatro
   predefinidos en `src/lib/perfiles.ts` (incubación, fructificación de gírgola —los
@@ -285,7 +299,8 @@ haya varios navegadores con el panel abierto.
   fin de cada fallo de sensor o de actuador sin efecto, reinicio de la estación (`uptime_s` baja), actuador que
   llega a su `tiempo_maximo`, cambio de versión de firmware y otra estación (otra MAC)
   respondiendo en su dirección. La web anota también el alta y cada cambio de consignas
-  con los valores anterior y nuevo. Lo que hace falta para detectar los cambios vive en
+  o de ajustes de la instalación con los valores anterior y nuevo, y cada calibración del
+  CO₂ con su corrección (o como aviso si no se sabe si se aplicó). Lo que hace falta para detectar los cambios vive en
   memoria: tras reiniciar la web, el primer sondeo de cada estación sirve de referencia y
   no anota nada, así que no salen reconexiones ni fallos falsos (si la estación estaba
   caída, sí se anota su reconexión cuando vuelve). Las actualizaciones de firmware desde
@@ -432,10 +447,11 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
+| `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha y marcas de las gráficas |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
-| `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas, la actualización del firmware y los eventos (`eventos/`) |
+| `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |

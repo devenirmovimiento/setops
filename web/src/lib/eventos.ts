@@ -3,7 +3,8 @@
 // web anotan lo que hace la persona (cambio de consignas, alta). Se borran con la estación.
 
 import type { DatabaseSync } from "node:sqlite";
-import type { Consignas } from "./api-estacion/tipos";
+import type { Ajustes, CalibracionCo2, Consignas } from "./api-estacion/tipos";
+import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
 import { CAMPOS, formatearValor } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
 
@@ -22,6 +23,8 @@ export type TipoEvento =
   | "fallo_sensor_fin"
   | "tiempo_maximo"
   | "consignas"
+  | "ajustes"
+  | "calibracion_co2"
   | (string & {});
 
 export interface NuevoEvento {
@@ -164,4 +167,62 @@ export function anotarCambioConsignas(
     ts_s,
     db,
   );
+}
+
+/**
+ * Apunta un cambio de los ajustes de la instalación hecho desde la web, con los valores
+ * anterior y nuevo de cada campo que ha cambiado. Si no cambia ninguno, no apunta nada.
+ */
+export function anotarCambioAjustes(
+  estacionId: number,
+  anteriores: Ajustes,
+  nuevos: Ajustes,
+  ts_s?: number,
+  db?: DatabaseSync,
+): number | null {
+  const { anterior, nuevo } = cambiosDeAjustes(anteriores, nuevos);
+  if (Object.keys(nuevo).length === 0) return null;
+  return anotarEvento(
+    estacionId,
+    {
+      tipo: "ajustes",
+      gravedad: "info",
+      mensaje: `Ajustes de la instalación cambiados desde la web: ${describirCambiosAjustes(anteriores, nuevos).join(", ")}`,
+      datos: { anterior, nuevo },
+    },
+    ts_s,
+    db,
+  );
+}
+
+/**
+ * Apunta una recalibración del CO₂ pedida desde la web: hecha (con su corrección) o
+ * con resultado incierto (la estación no contestó bien y no se sabe si se aplicó).
+ */
+export function anotarCalibracionCo2(
+  estacionId: number,
+  resultado: { hecha: CalibracionCo2 } | { referencia_ppm: number; incierta: string },
+  ts_s?: number,
+  db?: DatabaseSync,
+): number | null {
+  const ppm = (v: number) => `${v > 0 ? "+" : ""}${v.toLocaleString("es-ES")} ppm`;
+  const evento: NuevoEvento =
+    "hecha" in resultado
+      ? {
+          tipo: "calibracion_co2",
+          gravedad: "info",
+          mensaje:
+            `Sensor de CO₂ recalibrado desde la web con una referencia de ${resultado.hecha.referencia_ppm} ppm: ` +
+            `corrección de ${ppm(resultado.hecha.correccion_ppm)}`,
+          datos: { ...resultado.hecha },
+        }
+      : {
+          tipo: "calibracion_co2",
+          gravedad: "aviso",
+          mensaje:
+            `Recalibración del CO₂ pedida desde la web con ${resultado.referencia_ppm} ppm sin respuesta clara ` +
+            `de la estación: no se sabe si se ha aplicado`,
+          datos: { referencia_ppm: resultado.referencia_ppm, codigo: resultado.incierta },
+        };
+  return anotarEvento(estacionId, evento, ts_s, db);
 }
