@@ -1,0 +1,336 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1270" width="1080" height="1270" role="img" aria-labelledby="esquema-atomizador-por-pulso-titulo esquema-atomizador-por-pulso-desc">
+<title id="esquema-atomizador-por-pulso-titulo">Esquema de conexión de una caja de setops: placas de atomizador que piden pulsar su botón</title>
+<desc id="esquema-atomizador-por-pulso-desc">La caja base más un contacto en paralelo con el botón de cada placa de atomizador (GPIO 18 y 19), para las placas que no nebulizan al recibir alimentación (ATOMIZADOR_POR_PULSO en config.h). Si la caja lleva calentador, se añade igual que en la variante «con calentador». Propuesta a confirmar con la placa de expansión y los módulos reales antes de cablear: es el cableado propuesto, no uno probado. Es un esquema de conexión, no de posición: cada borne del ESP32 va por su GPIO; confirma la posición con la serigrafía de tu placa. Conexiones: 3V3-1: de ESP32 DevKit (3V3) a SHT45 (VIN (3,3 V)); GND-1: de ESP32 DevKit (GND) a SHT45 (GND); SDA-1: de ESP32 DevKit (GPIO 21 · SDA) a SHT45 (SDA); SCL-1: de ESP32 DevKit (GPIO 22 · SCL) a SHT45 (SCL); 3V3-2: de ESP32 DevKit (3V3) a SCD40 (VIN (3,3 V)); GND-2: de ESP32 DevKit (GND) a SCD40 (GND); SDA-2: de ESP32 DevKit (GPIO 21 · SDA) a SCD40 (SDA); SCL-2: de ESP32 DevKit (GPIO 22 · SCL) a SCD40 (SCL); P-A: de ESP32 DevKit (GPIO 18) a Contacto del botón A (entrada); GND-PA: de Contacto del botón A (GND) a Borna GND; G-A: de ESP32 DevKit (GPIO 25) a MOSFET atomizador A (G); D-A: de MOSFET atomizador A (D) a Placa atomizador A (−); S-A: de MOSFET atomizador A (S) a Borna GND; 5V-A: de Borna +5 V a Placa atomizador A (+5 V); DA-1: de Placa atomizador A (disco) a Disco A (1); DA-2: de Placa atomizador A (disco) a Disco A (2); BA-1: de Contacto del botón A (contacto) a Placa atomizador A (botón); BA-2: de Contacto del botón A (contacto) a Placa atomizador A (botón); P-B: de ESP32 DevKit (GPIO 19) a Contacto del botón B (entrada); GND-PB: de Contacto del botón B (GND) a Borna GND; G-B: de ESP32 DevKit (GPIO 26) a MOSFET atomizador B (G); D-B: de MOSFET atomizador B (D) a Placa atomizador B (−); S-B: de MOSFET atomizador B (S) a Borna GND; 5V-B: de Borna +5 V a Placa atomizador B (+5 V); DB-1: de Placa atomizador B (disco) a Disco B (1); DB-2: de Placa atomizador B (disco) a Disco B (2); BB-1: de Contacto del botón B (contacto) a Placa atomizador B (botón); BB-2: de Contacto del botón B (contacto) a Placa atomizador B (botón); G-V: de ESP32 DevKit (GPIO 27) a MOSFET ventilador (G); D-V: de MOSFET ventilador (D) a Ventilador (−); S-V: de MOSFET ventilador (S) a Borna GND; 5V-V: de Borna +5 V a Ventilador (+); DI-K: de Diodo (cátodo (raya)) a Ventilador (+); DI-A: de Diodo (ánodo) a Ventilador (−); 5V-F: de Fuente de 5 V (+5 V) a Fusible (entra); 5V-E: de Fusible (sale) a Borna +5 V; C+: de Borna +5 V a Condensador (+); C−: de Borna GND a Condensador (−); GND-F: de Fuente de 5 V (GND) a Borna GND; GND-E: de ESP32 DevKit (GND) a Borna GND.</desc>
+<style>.esq-fondo{fill:var(--papel, #fffdf8)}.esq-caja{fill:var(--fondo, #f4f1ea);stroke:var(--borde-campo, #8a8070);stroke-width:1.2}.esq-borne{fill:var(--papel, #fffdf8);stroke:var(--tinta, #2b2721);stroke-width:1.2}.esq-cable{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.esq-texto{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--tinta, #2b2721)}.esq-titulo{font-size:16px;font-weight:700}.esq-nombre{font-size:12px;font-weight:700}.esq-detalle{font-size:10.5px;fill:var(--suave, #6f675b)}.esq-rotulo{font-size:10.5px}.esq-codigo{font-size:10px;font-weight:600}.esq-placa{fill:var(--papel, #fffdf8);stroke-width:1}.esq-nota{font-size:12px}.esq-rojo{stroke:var(--cable-rojo, #c0392b)}.esq-nudo-rojo{fill:var(--cable-rojo, #c0392b)}.esq-negro{stroke:var(--cable-negro, #2b2721)}.esq-nudo-negro{fill:var(--cable-negro, #2b2721)}.esq-naranja{stroke:var(--cable-naranja, #b85a0b)}.esq-nudo-naranja{fill:var(--cable-naranja, #b85a0b)}.esq-azul{stroke:var(--cable-azul, #2563a8)}.esq-nudo-azul{fill:var(--cable-azul, #2563a8)}.esq-amarillo{stroke:var(--cable-amarillo, #8f7400)}.esq-nudo-amarillo{fill:var(--cable-amarillo, #8f7400)}.esq-verde{stroke:var(--cable-verde, #2e7d4f)}.esq-nudo-verde{fill:var(--cable-verde, #2e7d4f)}.esq-violeta{stroke:var(--cable-violeta, #7a4ea3)}.esq-nudo-violeta{fill:var(--cable-violeta, #7a4ea3)}.esq-gris{stroke:var(--cable-gris, #6f675b)}.esq-nudo-gris{fill:var(--cable-gris, #6f675b)}.esq-marron{stroke:var(--cable-marron, #7a4a2b)}.esq-nudo-marron{fill:var(--cable-marron, #7a4a2b)}</style>
+<rect class="esq-fondo" width="1080" height="1270"/>
+<g class="esq-texto">
+<text class="esq-titulo" x="24" y="34">Esquema de conexión: placas de atomizador que piden pulsar su botón</text>
+<path class="esq-cable esq-naranja" d="M174 150 L330 150"/>
+<path class="esq-cable esq-naranja" d="M290 150 L290 72 L500 72 L500 150 L530 150"/>
+<path class="esq-cable esq-negro" d="M174 174 L330 174"/>
+<path class="esq-cable esq-negro" d="M308 174 L308 90 L482 90 L482 174 L530 174"/>
+<path class="esq-cable esq-azul" d="M174 198 L330 198"/>
+<path class="esq-cable esq-azul" d="M308 198 L308 252 L482 252 L482 198 L530 198"/>
+<path class="esq-cable esq-amarillo" d="M174 222 L330 222"/>
+<path class="esq-cable esq-amarillo" d="M290 222 L290 270 L500 270 L500 222 L530 222"/>
+<path class="esq-cable esq-verde" d="M174 382 L250 382"/>
+<path class="esq-cable esq-negro" d="M330 336 L330 292 L985 292 L985 978"/>
+<path class="esq-cable esq-marron" d="M410 382 L490 382"/>
+<path class="esq-cable esq-marron" d="M410 406 L490 406"/>
+<path class="esq-cable esq-gris" d="M650 430 L730 430"/>
+<path class="esq-cable esq-gris" d="M650 454 L730 454"/>
+<path class="esq-cable esq-verde" d="M174 484 L250 484"/>
+<path class="esq-cable esq-violeta" d="M410 484 L490 484"/>
+<path class="esq-cable esq-negro" d="M330 500 L330 526 L985 526 L985 978"/>
+<path class="esq-cable esq-rojo" d="M890 978 L890 310 L570 310 L570 336"/>
+<path class="esq-cable esq-verde" d="M174 636 L250 636"/>
+<path class="esq-cable esq-negro" d="M330 590 L330 546 L985 546 L985 978"/>
+<path class="esq-cable esq-marron" d="M410 636 L490 636"/>
+<path class="esq-cable esq-marron" d="M410 660 L490 660"/>
+<path class="esq-cable esq-gris" d="M650 684 L730 684"/>
+<path class="esq-cable esq-gris" d="M650 708 L730 708"/>
+<path class="esq-cable esq-verde" d="M174 738 L250 738"/>
+<path class="esq-cable esq-violeta" d="M410 738 L490 738"/>
+<path class="esq-cable esq-negro" d="M330 754 L330 780 L985 780 L985 978"/>
+<path class="esq-cable esq-rojo" d="M890 978 L890 564 L570 564 L570 590"/>
+<path class="esq-cable esq-verde" d="M174 890 L250 890"/>
+<path class="esq-cable esq-violeta" d="M410 890 L490 890"/>
+<path class="esq-cable esq-negro" d="M330 906 L330 932 L985 932 L985 978"/>
+<path class="esq-cable esq-rojo" d="M890 978 L890 818 L570 818 L570 844"/>
+<path class="esq-cable esq-rojo" d="M790 844 L790 832 L570 832"/>
+<path class="esq-cable esq-violeta" d="M790 906 L790 916 L476 916 L476 890"/>
+<path class="esq-cable esq-rojo" d="M360 1024 L440 1024"/>
+<path class="esq-cable esq-rojo" d="M560 1024 L845 1024"/>
+<path class="esq-cable esq-rojo" d="M905 1040 L905 1084"/>
+<path class="esq-cable esq-negro" d="M995 1040 L995 1084"/>
+<path class="esq-cable esq-negro" d="M280 1040 L280 1152 L1034 1152 L1034 1040"/>
+<path class="esq-cable esq-negro" d="M100 906 L100 1170 L1046 1170 L1046 1040"/>
+<circle class="esq-nudo-naranja" cx="290" cy="150" r="4"/>
+<circle class="esq-nudo-negro" cx="308" cy="174" r="4"/>
+<circle class="esq-nudo-azul" cx="308" cy="198" r="4"/>
+<circle class="esq-nudo-amarillo" cx="290" cy="222" r="4"/>
+<circle class="esq-nudo-negro" cx="985" cy="526" r="4"/>
+<circle class="esq-nudo-negro" cx="985" cy="546" r="4"/>
+<circle class="esq-nudo-negro" cx="985" cy="780" r="4"/>
+<circle class="esq-nudo-rojo" cx="890" cy="564" r="4"/>
+<circle class="esq-nudo-negro" cx="985" cy="932" r="4"/>
+<circle class="esq-nudo-rojo" cx="890" cy="818" r="4"/>
+<circle class="esq-nudo-rojo" cx="570" cy="832" r="4"/>
+<circle class="esq-nudo-violeta" cx="476" cy="890" r="4"/>
+<rect class="esq-caja" x="330" y="104" width="130" height="134" rx="6"/>
+<text class="esq-nombre" x="395" y="121" text-anchor="middle">SHT45</text>
+<text class="esq-detalle" x="395" y="135" text-anchor="middle">I²C 0x44</text>
+<circle class="esq-borne" cx="330" cy="150" r="3.5"/>
+<text class="esq-rotulo" x="338" y="154" text-anchor="start">VIN (3,3 V)</text>
+<circle class="esq-borne" cx="330" cy="174" r="3.5"/>
+<text class="esq-rotulo" x="338" y="178" text-anchor="start">GND</text>
+<circle class="esq-borne" cx="330" cy="198" r="3.5"/>
+<text class="esq-rotulo" x="338" y="202" text-anchor="start">SDA</text>
+<circle class="esq-borne" cx="330" cy="222" r="3.5"/>
+<text class="esq-rotulo" x="338" y="226" text-anchor="start">SCL</text>
+<rect class="esq-caja" x="530" y="104" width="130" height="134" rx="6"/>
+<text class="esq-nombre" x="595" y="121" text-anchor="middle">SCD40</text>
+<text class="esq-detalle" x="595" y="135" text-anchor="middle">I²C 0x62</text>
+<circle class="esq-borne" cx="530" cy="150" r="3.5"/>
+<text class="esq-rotulo" x="538" y="154" text-anchor="start">VIN (3,3 V)</text>
+<circle class="esq-borne" cx="530" cy="174" r="3.5"/>
+<text class="esq-rotulo" x="538" y="178" text-anchor="start">GND</text>
+<circle class="esq-borne" cx="530" cy="198" r="3.5"/>
+<text class="esq-rotulo" x="538" y="202" text-anchor="start">SDA</text>
+<circle class="esq-borne" cx="530" cy="222" r="3.5"/>
+<text class="esq-rotulo" x="538" y="226" text-anchor="start">SCL</text>
+<rect class="esq-caja" x="250" y="336" width="160" height="86" rx="6"/>
+<text class="esq-nombre" x="330" y="353" text-anchor="middle">Contacto del botón A</text>
+<text class="esq-detalle" x="330" y="367" text-anchor="middle">optoacoplador o transistor</text>
+<circle class="esq-borne" cx="250" cy="382" r="3.5"/>
+<text class="esq-rotulo" x="258" y="386" text-anchor="start">entrada</text>
+<circle class="esq-borne" cx="330" cy="336" r="3.5"/>
+<text class="esq-rotulo" x="323" y="331" text-anchor="end">GND</text>
+<circle class="esq-borne" cx="410" cy="382" r="3.5"/>
+<text class="esq-rotulo" x="402" y="386" text-anchor="end">contacto</text>
+<circle class="esq-borne" cx="410" cy="406" r="3.5"/>
+<text class="esq-rotulo" x="402" y="410" text-anchor="end">contacto</text>
+<rect class="esq-caja" x="490" y="336" width="160" height="164" rx="6"/>
+<text class="esq-nombre" x="570" y="353" text-anchor="middle">Placa atomizador A</text>
+<text class="esq-detalle" x="570" y="367" text-anchor="middle">excitación del disco</text>
+<circle class="esq-borne" cx="570" cy="336" r="3.5"/>
+<text class="esq-rotulo" x="563" y="331" text-anchor="end">+5 V</text>
+<circle class="esq-borne" cx="490" cy="484" r="3.5"/>
+<text class="esq-rotulo" x="498" y="488" text-anchor="start">−</text>
+<circle class="esq-borne" cx="650" cy="430" r="3.5"/>
+<text class="esq-rotulo" x="642" y="434" text-anchor="end">disco</text>
+<circle class="esq-borne" cx="650" cy="454" r="3.5"/>
+<text class="esq-rotulo" x="642" y="458" text-anchor="end">disco</text>
+<circle class="esq-borne" cx="490" cy="382" r="3.5"/>
+<text class="esq-rotulo" x="498" y="386" text-anchor="start">botón</text>
+<circle class="esq-borne" cx="490" cy="406" r="3.5"/>
+<text class="esq-rotulo" x="498" y="410" text-anchor="start">botón</text>
+<rect class="esq-caja" x="730" y="384" width="120" height="86" rx="6"/>
+<text class="esq-nombre" x="790" y="401" text-anchor="middle">Disco A</text>
+<text class="esq-detalle" x="790" y="415" text-anchor="middle">ultrasónico, 20 mm</text>
+<circle class="esq-borne" cx="730" cy="430" r="3.5"/>
+<text class="esq-rotulo" x="738" y="434" text-anchor="start">1</text>
+<circle class="esq-borne" cx="730" cy="454" r="3.5"/>
+<text class="esq-rotulo" x="738" y="458" text-anchor="start">2</text>
+<rect class="esq-caja" x="250" y="438" width="160" height="62" rx="6"/>
+<text class="esq-nombre" x="330" y="455" text-anchor="middle">MOSFET atomizador A</text>
+<text class="esq-detalle" x="330" y="469" text-anchor="middle">canal N, nivel lógico</text>
+<circle class="esq-borne" cx="250" cy="484" r="3.5"/>
+<text class="esq-rotulo" x="258" y="488" text-anchor="start">G</text>
+<circle class="esq-borne" cx="410" cy="484" r="3.5"/>
+<text class="esq-rotulo" x="402" y="488" text-anchor="end">D</text>
+<circle class="esq-borne" cx="330" cy="500" r="3.5"/>
+<text class="esq-rotulo" x="323" y="514" text-anchor="end">S</text>
+<rect class="esq-caja" x="250" y="590" width="160" height="86" rx="6"/>
+<text class="esq-nombre" x="330" y="607" text-anchor="middle">Contacto del botón B</text>
+<text class="esq-detalle" x="330" y="621" text-anchor="middle">optoacoplador o transistor</text>
+<circle class="esq-borne" cx="250" cy="636" r="3.5"/>
+<text class="esq-rotulo" x="258" y="640" text-anchor="start">entrada</text>
+<circle class="esq-borne" cx="330" cy="590" r="3.5"/>
+<text class="esq-rotulo" x="323" y="585" text-anchor="end">GND</text>
+<circle class="esq-borne" cx="410" cy="636" r="3.5"/>
+<text class="esq-rotulo" x="402" y="640" text-anchor="end">contacto</text>
+<circle class="esq-borne" cx="410" cy="660" r="3.5"/>
+<text class="esq-rotulo" x="402" y="664" text-anchor="end">contacto</text>
+<rect class="esq-caja" x="490" y="590" width="160" height="164" rx="6"/>
+<text class="esq-nombre" x="570" y="607" text-anchor="middle">Placa atomizador B</text>
+<text class="esq-detalle" x="570" y="621" text-anchor="middle">excitación del disco</text>
+<circle class="esq-borne" cx="570" cy="590" r="3.5"/>
+<text class="esq-rotulo" x="563" y="585" text-anchor="end">+5 V</text>
+<circle class="esq-borne" cx="490" cy="738" r="3.5"/>
+<text class="esq-rotulo" x="498" y="742" text-anchor="start">−</text>
+<circle class="esq-borne" cx="650" cy="684" r="3.5"/>
+<text class="esq-rotulo" x="642" y="688" text-anchor="end">disco</text>
+<circle class="esq-borne" cx="650" cy="708" r="3.5"/>
+<text class="esq-rotulo" x="642" y="712" text-anchor="end">disco</text>
+<circle class="esq-borne" cx="490" cy="636" r="3.5"/>
+<text class="esq-rotulo" x="498" y="640" text-anchor="start">botón</text>
+<circle class="esq-borne" cx="490" cy="660" r="3.5"/>
+<text class="esq-rotulo" x="498" y="664" text-anchor="start">botón</text>
+<rect class="esq-caja" x="730" y="638" width="120" height="86" rx="6"/>
+<text class="esq-nombre" x="790" y="655" text-anchor="middle">Disco B</text>
+<text class="esq-detalle" x="790" y="669" text-anchor="middle">ultrasónico, 20 mm</text>
+<circle class="esq-borne" cx="730" cy="684" r="3.5"/>
+<text class="esq-rotulo" x="738" y="688" text-anchor="start">1</text>
+<circle class="esq-borne" cx="730" cy="708" r="3.5"/>
+<text class="esq-rotulo" x="738" y="712" text-anchor="start">2</text>
+<rect class="esq-caja" x="250" y="692" width="160" height="62" rx="6"/>
+<text class="esq-nombre" x="330" y="709" text-anchor="middle">MOSFET atomizador B</text>
+<text class="esq-detalle" x="330" y="723" text-anchor="middle">canal N, nivel lógico</text>
+<circle class="esq-borne" cx="250" cy="738" r="3.5"/>
+<text class="esq-rotulo" x="258" y="742" text-anchor="start">G</text>
+<circle class="esq-borne" cx="410" cy="738" r="3.5"/>
+<text class="esq-rotulo" x="402" y="742" text-anchor="end">D</text>
+<circle class="esq-borne" cx="330" cy="754" r="3.5"/>
+<text class="esq-rotulo" x="323" y="768" text-anchor="end">S</text>
+<rect class="esq-caja" x="490" y="844" width="160" height="62" rx="6"/>
+<text class="esq-nombre" x="570" y="861" text-anchor="middle">Ventilador</text>
+<text class="esq-detalle" x="570" y="875" text-anchor="middle">50 mm, 5 V</text>
+<circle class="esq-borne" cx="570" cy="844" r="3.5"/>
+<text class="esq-rotulo" x="563" y="839" text-anchor="end">+</text>
+<circle class="esq-borne" cx="490" cy="890" r="3.5"/>
+<text class="esq-rotulo" x="498" y="894" text-anchor="start">−</text>
+<rect class="esq-caja" x="730" y="844" width="120" height="62" rx="6"/>
+<text class="esq-nombre" x="790" y="861" text-anchor="middle">Diodo</text>
+<text class="esq-detalle" x="790" y="875" text-anchor="middle">1N5819 o 1N4007</text>
+<circle class="esq-borne" cx="790" cy="844" r="3.5"/>
+<text class="esq-rotulo" x="797" y="839" text-anchor="start">cátodo (raya)</text>
+<circle class="esq-borne" cx="790" cy="906" r="3.5"/>
+<text class="esq-rotulo" x="797" y="920" text-anchor="start">ánodo</text>
+<rect class="esq-caja" x="250" y="844" width="160" height="62" rx="6"/>
+<text class="esq-nombre" x="330" y="861" text-anchor="middle">MOSFET ventilador</text>
+<text class="esq-detalle" x="330" y="875" text-anchor="middle">canal N, nivel lógico</text>
+<circle class="esq-borne" cx="250" cy="890" r="3.5"/>
+<text class="esq-rotulo" x="258" y="894" text-anchor="start">G</text>
+<circle class="esq-borne" cx="410" cy="890" r="3.5"/>
+<text class="esq-rotulo" x="402" y="894" text-anchor="end">D</text>
+<circle class="esq-borne" cx="330" cy="906" r="3.5"/>
+<text class="esq-rotulo" x="323" y="920" text-anchor="end">S</text>
+<rect class="esq-caja" x="200" y="978" width="160" height="62" rx="6"/>
+<text class="esq-nombre" x="280" y="995" text-anchor="middle">Fuente de 5 V</text>
+<text class="esq-detalle" x="280" y="1009" text-anchor="middle">cargas: ≥ 3 A, mejor 4 A</text>
+<circle class="esq-borne" cx="360" cy="1024" r="3.5"/>
+<text class="esq-rotulo" x="352" y="1028" text-anchor="end">+5 V</text>
+<circle class="esq-borne" cx="280" cy="1040" r="3.5"/>
+<text class="esq-rotulo" x="273" y="1054" text-anchor="end">GND</text>
+<rect class="esq-caja" x="440" y="978" width="120" height="62" rx="6"/>
+<text class="esq-nombre" x="500" y="995" text-anchor="middle">Fusible</text>
+<text class="esq-detalle" x="500" y="1009" text-anchor="middle">4 A, o polifusible</text>
+<circle class="esq-borne" cx="440" cy="1024" r="3.5"/>
+<text class="esq-rotulo" x="448" y="1028" text-anchor="start">entra</text>
+<circle class="esq-borne" cx="560" cy="1024" r="3.5"/>
+<text class="esq-rotulo" x="552" y="1028" text-anchor="end">sale</text>
+<rect class="esq-caja" x="845" y="978" width="90" height="62" rx="6"/>
+<text class="esq-nombre" x="890" y="995" text-anchor="middle">Borna +5 V</text>
+<text class="esq-detalle" x="890" y="1009" text-anchor="middle">reparto</text>
+<rect class="esq-caja" x="965" y="978" width="90" height="62" rx="6"/>
+<text class="esq-nombre" x="1010" y="995" text-anchor="middle">Borna GND</text>
+<text class="esq-detalle" x="1010" y="1009" text-anchor="middle">masa común</text>
+<rect class="esq-caja" x="870" y="1084" width="150" height="50" rx="6"/>
+<text class="esq-nombre" x="945" y="1101" text-anchor="middle">Condensador</text>
+<text class="esq-detalle" x="945" y="1115" text-anchor="middle">1000 µF, 10 V o más</text>
+<circle class="esq-borne" cx="905" cy="1084" r="3.5"/>
+<text class="esq-rotulo" x="898" y="1079" text-anchor="end">+</text>
+<circle class="esq-borne" cx="995" cy="1084" r="3.5"/>
+<text class="esq-rotulo" x="988" y="1079" text-anchor="end">−</text>
+<rect class="esq-caja" x="24" y="104" width="150" height="802" rx="6"/>
+<text class="esq-nombre" x="99" y="121" text-anchor="middle">ESP32 DevKit</text>
+<text class="esq-detalle" x="99" y="135" text-anchor="middle">USB y cargador propios</text>
+<circle class="esq-borne" cx="174" cy="150" r="3.5"/>
+<text class="esq-rotulo" x="166" y="154" text-anchor="end">3V3</text>
+<circle class="esq-borne" cx="174" cy="174" r="3.5"/>
+<text class="esq-rotulo" x="166" y="178" text-anchor="end">GND</text>
+<circle class="esq-borne" cx="174" cy="198" r="3.5"/>
+<text class="esq-rotulo" x="166" y="202" text-anchor="end">GPIO 21 · SDA</text>
+<circle class="esq-borne" cx="174" cy="222" r="3.5"/>
+<text class="esq-rotulo" x="166" y="226" text-anchor="end">GPIO 22 · SCL</text>
+<circle class="esq-borne" cx="174" cy="382" r="3.5"/>
+<text class="esq-rotulo" x="166" y="386" text-anchor="end">GPIO 18</text>
+<circle class="esq-borne" cx="174" cy="484" r="3.5"/>
+<text class="esq-rotulo" x="166" y="488" text-anchor="end">GPIO 25</text>
+<circle class="esq-borne" cx="174" cy="636" r="3.5"/>
+<text class="esq-rotulo" x="166" y="640" text-anchor="end">GPIO 19</text>
+<circle class="esq-borne" cx="174" cy="738" r="3.5"/>
+<text class="esq-rotulo" x="166" y="742" text-anchor="end">GPIO 26</text>
+<circle class="esq-borne" cx="174" cy="890" r="3.5"/>
+<text class="esq-rotulo" x="166" y="894" text-anchor="end">GPIO 27</text>
+<circle class="esq-borne" cx="100" cy="906" r="3.5"/>
+<text class="esq-rotulo" x="93" y="920" text-anchor="end">GND</text>
+<circle class="esq-nudo-negro" cx="985" cy="978" r="3.5"/>
+<circle class="esq-nudo-negro" cx="985" cy="978" r="3.5"/>
+<circle class="esq-nudo-rojo" cx="890" cy="978" r="3.5"/>
+<circle class="esq-nudo-negro" cx="985" cy="978" r="3.5"/>
+<circle class="esq-nudo-negro" cx="985" cy="978" r="3.5"/>
+<circle class="esq-nudo-rojo" cx="890" cy="978" r="3.5"/>
+<circle class="esq-nudo-negro" cx="985" cy="978" r="3.5"/>
+<circle class="esq-nudo-rojo" cx="890" cy="978" r="3.5"/>
+<circle class="esq-nudo-rojo" cx="845" cy="1024" r="3.5"/>
+<circle class="esq-nudo-rojo" cx="905" cy="1040" r="3.5"/>
+<circle class="esq-nudo-negro" cx="995" cy="1040" r="3.5"/>
+<circle class="esq-nudo-negro" cx="1034" cy="1040" r="3.5"/>
+<circle class="esq-nudo-negro" cx="1046" cy="1040" r="3.5"/>
+<rect class="esq-placa esq-naranja" x="232" y="143" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="252" y="153.5" text-anchor="middle">3V3-1</text>
+<rect class="esq-placa esq-naranja" x="375" y="65" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="395" y="75.5" text-anchor="middle">3V3-2</text>
+<rect class="esq-placa esq-negro" x="232" y="167" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="252" y="177.5" text-anchor="middle">GND-1</text>
+<rect class="esq-placa esq-negro" x="375" y="83" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="395" y="93.5" text-anchor="middle">GND-2</text>
+<rect class="esq-placa esq-azul" x="232" y="191" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="252" y="201.5" text-anchor="middle">SDA-1</text>
+<rect class="esq-placa esq-azul" x="375" y="245" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="395" y="255.5" text-anchor="middle">SDA-2</text>
+<rect class="esq-placa esq-amarillo" x="232" y="215" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="252" y="225.5" text-anchor="middle">SCL-1</text>
+<rect class="esq-placa esq-amarillo" x="375" y="263" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="395" y="273.5" text-anchor="middle">SCL-2</text>
+<rect class="esq-placa esq-verde" x="198" y="375" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="212" y="385.5" text-anchor="middle">P-A</text>
+<rect class="esq-placa esq-negro" x="635" y="285" width="46" height="14" rx="3"/>
+<text class="esq-codigo" x="658" y="295.5" text-anchor="middle">GND-PA</text>
+<rect class="esq-placa esq-marron" x="433" y="375" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="450" y="385.5" text-anchor="middle">BA-1</text>
+<rect class="esq-placa esq-marron" x="433" y="399" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="450" y="409.5" text-anchor="middle">BA-2</text>
+<rect class="esq-placa esq-gris" x="673" y="423" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="690" y="433.5" text-anchor="middle">DA-1</text>
+<rect class="esq-placa esq-gris" x="673" y="447" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="690" y="457.5" text-anchor="middle">DA-2</text>
+<rect class="esq-placa esq-verde" x="198" y="477" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="212" y="487.5" text-anchor="middle">G-A</text>
+<rect class="esq-placa esq-violeta" x="423" y="477" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="437" y="487.5" text-anchor="middle">D-A</text>
+<rect class="esq-placa esq-negro" x="644" y="519" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="658" y="529.5" text-anchor="middle">S-A</text>
+<rect class="esq-placa esq-rojo" x="713" y="303" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="730" y="313.5" text-anchor="middle">5V-A</text>
+<rect class="esq-placa esq-verde" x="198" y="629" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="212" y="639.5" text-anchor="middle">P-B</text>
+<rect class="esq-placa esq-negro" x="635" y="539" width="46" height="14" rx="3"/>
+<text class="esq-codigo" x="658" y="549.5" text-anchor="middle">GND-PB</text>
+<rect class="esq-placa esq-marron" x="433" y="629" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="450" y="639.5" text-anchor="middle">BB-1</text>
+<rect class="esq-placa esq-marron" x="433" y="653" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="450" y="663.5" text-anchor="middle">BB-2</text>
+<rect class="esq-placa esq-gris" x="673" y="677" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="690" y="687.5" text-anchor="middle">DB-1</text>
+<rect class="esq-placa esq-gris" x="673" y="701" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="690" y="711.5" text-anchor="middle">DB-2</text>
+<rect class="esq-placa esq-verde" x="198" y="731" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="212" y="741.5" text-anchor="middle">G-B</text>
+<rect class="esq-placa esq-violeta" x="423" y="731" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="437" y="741.5" text-anchor="middle">D-B</text>
+<rect class="esq-placa esq-negro" x="644" y="773" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="658" y="783.5" text-anchor="middle">S-B</text>
+<rect class="esq-placa esq-rojo" x="713" y="557" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="730" y="567.5" text-anchor="middle">5V-B</text>
+<rect class="esq-placa esq-verde" x="198" y="883" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="212" y="893.5" text-anchor="middle">G-V</text>
+<rect class="esq-placa esq-violeta" x="423" y="883" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="437" y="893.5" text-anchor="middle">D-V</text>
+<rect class="esq-placa esq-negro" x="644" y="925" width="28" height="14" rx="3"/>
+<text class="esq-codigo" x="658" y="935.5" text-anchor="middle">S-V</text>
+<rect class="esq-placa esq-rojo" x="713" y="811" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="730" y="821.5" text-anchor="middle">5V-V</text>
+<rect class="esq-placa esq-rojo" x="663" y="825" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="680" y="835.5" text-anchor="middle">DI-K</text>
+<rect class="esq-placa esq-violeta" x="616" y="909" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="633" y="919.5" text-anchor="middle">DI-A</text>
+<rect class="esq-placa esq-rojo" x="383" y="1017" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="400" y="1027.5" text-anchor="middle">5V-F</text>
+<rect class="esq-placa esq-rojo" x="686" y="1017" width="34" height="14" rx="3"/>
+<text class="esq-codigo" x="703" y="1027.5" text-anchor="middle">5V-E</text>
+<rect class="esq-placa esq-rojo" x="894.5" y="1055" width="21" height="14" rx="3"/>
+<text class="esq-codigo" x="905" y="1065.5" text-anchor="middle">C+</text>
+<rect class="esq-placa esq-negro" x="984.5" y="1055" width="21" height="14" rx="3"/>
+<text class="esq-codigo" x="995" y="1065.5" text-anchor="middle">C−</text>
+<rect class="esq-placa esq-negro" x="637" y="1145" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="657" y="1155.5" text-anchor="middle">GND-F</text>
+<rect class="esq-placa esq-negro" x="553" y="1163" width="40" height="14" rx="3"/>
+<text class="esq-codigo" x="573" y="1173.5" text-anchor="middle">GND-E</text>
+<text class="esq-nota" x="24" y="1206">Propuesta a confirmar con la placa de expansión y los módulos reales antes de cablear: es el cableado propuesto, no uno probado.</text>
+<text class="esq-nota" x="24" y="1224">Es un esquema de conexión, no de posición: cada borne del ESP32 va por su GPIO; confirma la posición con la serigrafía de tu placa.</text>
+<text class="esq-nota" x="24" y="1242">Dos cables solo están unidos donde hay un punto: si se cruzan sin punto, no se tocan. Cada cable lleva su código, el de la tabla de conexiones.</text>
+</g>
+</svg>

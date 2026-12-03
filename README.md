@@ -22,7 +22,7 @@ ejecuta en local para monitorizarlas y ajustarlas.
   SQLite y permite cambiar las consignas. Incluye un simulador de estación para desarrollar
   sin hardware. La guía de construcción dentro de la web está **pendiente**. Instalación:
   [web/README.md](web/README.md).
-- **`docs/`**: [materiales y pines](docs/hardware.md), la
+- **`docs/`**: [materiales, pines y esquemas de conexión](docs/hardware.md), la
   [API entre firmware y web](docs/api.md) y la [hoja de ruta](docs/roadmap.md). Lo que
   cambia en cada versión, en [CHANGELOG.md](CHANGELOG.md).
 - **CI**: el proyecto no usa GitHub Actions. Un verificador propio, fuera del repo,

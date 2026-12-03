@@ -10,6 +10,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Página «Cableado» (`/cableado`): esquema de conexión de una caja (ESP32, sensores,
+  MOSFET, cargas, fuente con fusible y condensador) con su tabla de cables, en tres
+  variantes: base, con calentador y atomizador por pulso. Se genera de
+  `src/lib/cableado/datos.ts`, igual que `docs/esquemas/` (`npm run esquemas`); los tests
+  comprueban que los GPIO coinciden con `firmware/include/config.h` y que los archivos
+  versionados están al día. Es una propuesta a confirmar con las piezas reales.
 - Tema oscuro: sigue al sistema por defecto y se puede fijar con el conmutador «Auto /
   Claro / Oscuro» de la cabecera, que funciona sin JavaScript y se recuerda en la cookie
   `setops_tema`. Las gráficas cambian de colores con el tema y el contraste de los dos

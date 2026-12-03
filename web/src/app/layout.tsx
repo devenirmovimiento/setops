@@ -36,6 +36,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <nav className="navegacion" aria-label="Secciones">
             <Link href="/">Estaciones</Link>
             <Link href="/cultivos">Cultivos</Link>
+            <Link href="/cableado">Cableado</Link>
           </nav>
           <ConmutadorTema tema={tema} />
           <BotonSalir />

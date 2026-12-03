@@ -258,4 +258,34 @@ pines quedan al aire: cada puerta necesita una resistencia a masa (10 kΩ; mucho
 ya la traen) para que la carga siga apagada (cableado completo en «Etapa de potencia y
 alimentación»). El ventilador se conmuta todo o nada, sin
 PWM. Los pines están en
-`firmware/include/config.h`: si cambias uno, cambia los dos sitios.
+`firmware/include/config.h`: si cambias uno, cambia los dos sitios (y los datos de los
+esquemas, abajo).
+
+### Esquemas de conexión
+
+> **Propuesta a confirmar**, igual que la tabla de pines: contrasta el esquema con la
+> placa de expansión y los módulos reales antes de cablear.
+
+![Esquema de conexión de la caja base, sin calentador](esquemas/base.svg)
+
+Es un esquema de **conexión**, no de posición: cada borne del ESP32 va por su GPIO;
+confirma la posición con la serigrafía de tu placa. Dos cables solo están unidos donde
+hay un punto, y cada uno lleva un código que lo identifica en la tabla de conexiones.
+
+- Caja con calentador: [esquemas/con-calentador.svg](esquemas/con-calentador.svg).
+- Placas de atomizador que piden pulsar su botón (`ATOMIZADOR_POR_PULSO`, GPIO 18 y 19):
+  [esquemas/atomizador-por-pulso.svg](esquemas/atomizador-por-pulso.svg).
+- Tabla de conexiones de las tres variantes (de, a, cable y nota):
+  [esquemas/conexiones.md](esquemas/conexiones.md).
+
+Los archivos de `docs/esquemas/` son **generados**: no los edites a mano. Salen de
+`web/src/lib/cableado/datos.ts` (componentes, bornes, conexiones y los números de GPIO) y
+se regeneran con
+
+```sh
+cd web && npm run esquemas
+```
+
+Un test de la web (`tests/cableado.test.ts`) falla si lo versionado no coincide con lo que
+produce el generador, o si un GPIO de esos datos deja de coincidir con
+`firmware/include/config.h`. La web muestra los mismos esquemas en su página «Cableado».

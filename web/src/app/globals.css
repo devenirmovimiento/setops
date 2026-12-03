@@ -24,6 +24,17 @@
   --serie-hr: #2f6f8f;
   --serie-co2: #6b5a3c;
   --serie-temp: #a3452a;
+  /* Cables de los esquemas de /cableado: 3:1 sobre papel (tests/cableado.test.ts). Los
+     valores claros son también el respaldo de los SVG de docs/esquemas/. */
+  --cable-rojo: #c0392b;
+  --cable-negro: #2b2721;
+  --cable-naranja: #b85a0b;
+  --cable-azul: #2563a8;
+  --cable-amarillo: #8f7400;
+  --cable-verde: #2e7d4f;
+  --cable-violeta: #7a4ea3;
+  --cable-gris: #6f675b;
+  --cable-marron: #7a4a2b;
   --radio: 10px;
   color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -50,6 +61,15 @@
     --serie-hr: light-dark(#2f6f8f, #6fb3d6);
     --serie-co2: light-dark(#6b5a3c, #c9b48a);
     --serie-temp: light-dark(#a3452a, #ef8f6f);
+    --cable-rojo: light-dark(#c0392b, #f0705f);
+    --cable-negro: light-dark(#2b2721, #d8d2c4);
+    --cable-naranja: light-dark(#b85a0b, #f0a04b);
+    --cable-azul: light-dark(#2563a8, #7ab3ee);
+    --cable-amarillo: light-dark(#8f7400, #e6cf4d);
+    --cable-verde: light-dark(#2e7d4f, #7fcf9b);
+    --cable-violeta: light-dark(#7a4ea3, #c3a1e6);
+    --cable-gris: light-dark(#6f675b, #a89f90);
+    --cable-marron: light-dark(#7a4a2b, #c99672);
   }
 
   :root[data-tema="claro"] {
@@ -831,6 +851,64 @@ button.peligro {
 
 .tabla-grafica th[scope="row"] {
   font-weight: 400;
+}
+
+/* Página /cableado: el esquema (SVG generado, en línea) y la tabla de conexiones. */
+/* main es una rejilla: sin esto, el esquema ensancha la página en el móvil en vez de desplazarse. */
+.cableado {
+  min-width: 0;
+}
+
+.esquema {
+  margin: 0;
+  overflow-x: auto;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+}
+
+.esquema svg {
+  display: block;
+  width: 100%;
+  min-width: 46rem;
+  height: auto;
+}
+
+.conexiones {
+  overflow-x: auto;
+}
+
+.conexiones table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  min-width: 100%;
+}
+
+.conexiones caption {
+  text-align: left;
+  color: var(--suave);
+  padding-bottom: 0.4rem;
+}
+
+.conexiones th,
+.conexiones td {
+  padding: 0.3rem 1rem 0.3rem 0;
+  border-bottom: 1px solid var(--borde);
+  text-align: left;
+  vertical-align: top;
+}
+
+.conexiones td.cable {
+  white-space: nowrap;
+}
+
+.conexiones .muestra {
+  display: inline-block;
+  width: 1.4rem;
+  height: 0.3rem;
+  margin-right: 0.4rem;
+  border-radius: 2px;
+  vertical-align: middle;
 }
 
 .resumen-actividad {
