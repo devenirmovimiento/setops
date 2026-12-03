@@ -42,6 +42,7 @@ npm run build
 
 # en la raíz
 node scripts/comprobar-version.mjs
+node scripts/comprobar-version.mjs --base origin/main   # si tocas el firmware
 ```
 
 Si tocas el comportamiento de la web de cara a una estación, pasa también
@@ -57,6 +58,8 @@ Si tocas el comportamiento de la web de cara a una estación, pasa también
   encendido y se apaga si fallan los sensores. No quites esas salvaguardas.
 - **La web es local**: sin servicios en la nube obligatorios. La base de datos es SQLite
   y las migraciones se aplican solas al arrancar.
+- Un cambio en `firmware/src`, `firmware/lib` o `firmware/include` sube la versión del
+  firmware en el mismo PR (parche si no cambia nada más: `0.4.0` → `0.4.1`).
 - Si cambias hardware, pines o materiales, actualiza [docs/hardware.md](docs/hardware.md).
 - Lo que cambie para quien usa el firmware o la web se anota en «Sin publicar» de
   [CHANGELOG.md](CHANGELOG.md), y lo que cierre un punto de la
