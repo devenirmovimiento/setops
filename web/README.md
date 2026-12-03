@@ -262,13 +262,15 @@ npm run simulador                          # caja1 en el puerto 8081
 npm run simulador -- --estaciones 2        # caja1 (8081) y caja2 (8082, sin calentador)
 npm run simulador -- --fallo sht45         # con el SHT45 caído desde el arranque
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
-npm run simulador -- --fabrica             # borra las consignas guardadas y arranca con las de fábrica
+npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --ayuda
 ```
 
-Como el firmware con su NVS, cada estación simulada guarda sus consignas al cambiarlas
-(en `datos/simulador/<nombre>.json`, o en la carpeta de `--datos`) y las recupera al
-reiniciar el simulador. Con `--sin-persistencia` arranca siempre con las de fábrica.
+Como el firmware con su NVS, cada estación simulada guarda sus consignas y sus ajustes
+de instalación (`/api/ajustes`) al cambiarlos (en `datos/simulador/<nombre>.json` y
+`<nombre>.ajustes.json`, o en la carpeta de `--datos`) y los recupera al reiniciar el
+simulador. Si hay ajustes guardados, mandan sobre `--sin-calentador`. Con
+`--sin-persistencia` arranca siempre con los de fábrica.
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar

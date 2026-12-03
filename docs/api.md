@@ -5,7 +5,8 @@ en la LAN; la web la consume para mostrar el estado, guardar el histórico y cam
 consignas. **Si cambias un lado, actualiza este documento y el otro lado en el mismo PR.**
 
 La estación no depende de la API para funcionar: el lazo de control corre en el ESP32 y
-las consignas viven en su NVS. La API solo deja leer y cambiar consignas.
+las consignas viven en su NVS. La API solo deja leer el estado y cambiar consignas y
+ajustes de la instalación.
 
 ## Convenciones
 
@@ -53,7 +54,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna` en esta versión; `token` cuando la haya (ver más abajo) |
-| `capacidades` | `consignas,ota,diagnostico` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -74,6 +75,8 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `GET` | `/api/estado` | Lecturas, actuadores y fallos |
 | `GET` | `/api/consignas` | Consignas en uso |
 | `PUT` | `/api/consignas` | Cambiar consignas |
+| `GET` | `/api/ajustes` | Ajustes de la instalación (calentador, altitud, autocalibración del CO₂) |
+| `PUT` | `/api/ajustes` | Cambiar ajustes de la instalación |
 | `POST` | `/api/ota` | Actualizar el firmware por WiFi (con contraseña) |
 
 ### `GET /api/info`
@@ -94,7 +97,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -126,6 +129,7 @@ para que la web no tenga que deducirlo de `version`:
 | `consignas` | `GET` y `PUT /api/consignas` |
 | `ota` | `POST /api/ota`. Que el firmware lo sepa hacer no quiere decir que esté activo: eso lo dice `ota.habilitado` |
 | `diagnostico` | El grupo `diagnostico` de `GET /api/estado`: motivo del último reinicio, memoria libre y retraso del lazo |
+| `ajustes` | `GET` y `PUT /api/ajustes`. Sin ella, el calentador solo se cambia en el portal del firmware |
 
 Reglas:
 
@@ -139,7 +143,7 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas` y `diagnostico`.
+  `consignas`, `diagnostico` y `ajustes`.
 
 ### `GET /api/estado`
 
@@ -299,7 +303,7 @@ fallo:
 | `sensores.scd40.co2_ppm` | entero \| null | `null` si `ok` es `false` |
 | `sensores.scd40.temperatura_c`, `humedad_pct` | número \| null | Solo de contraste: el SCD40 mide mal la HR por encima del ~90 % |
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45, CO₂ del SCD40. `null` = esa variable no se controla ahora |
-| `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
+| `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja: `calentador_instalado` de `/api/ajustes`). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
 | `actuadores.<id>.encendido` | booleano | Estado real de la salida |
 | `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo el ventilador lo tiene. El firmware `0.2.0` lo conmuta todo o nada: `0` o `100` |
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
@@ -524,6 +528,100 @@ Content-Type: application/json; charset=utf-8
 Un campo desconocido (p. ej. `humedad.objetivo` sin `_pct`) es un error `422` con
 `motivo: "campo desconocido"`: así una errata no pasa como si se hubiera aplicado.
 
+### `GET /api/ajustes`
+
+Lo que describe **la instalación** y no el cultivo: si la caja lleva calentador, a qué
+altitud está y si el SCD40 se autocalibra. Se cambia al montar o mover la caja, no con
+cada cultivo; por eso va aparte de las consignas y los perfiles de la web no lo tocan.
+Solo con la capacidad `ajustes`.
+
+```http
+GET /api/ajustes HTTP/1.1
+Host: setops-caja1.local
+```
+
+```json
+{
+  "calentador_instalado": true,
+  "altitud_m": 0,
+  "co2_autocalibracion": false
+}
+```
+
+| Campo | Tipo | Valores | De fábrica | Notas |
+|---|---|---|---|---|
+| `calentador_instalado` | booleano | `true` / `false` | `true` | Si esta caja lleva calentador. Con `false` el calentador va siempre apagado con `motivo: "no_instalado"`. El portal del firmware también lo cambia |
+| `altitud_m` | entero | 0 a 3000 | `0` | Altitud de la caja sobre el nivel del mar, en metros. Sirve para compensar la presión en la medida del CO₂ |
+| `co2_autocalibracion` | booleano | `true` / `false` | `false` | Autocalibración automática del SCD40. Supone que el sensor ve aire de ~400 ppm al menos una vez por semana, cosa que en una cámara de fructificación cerrada no ocurre: por eso de fábrica va apagada |
+
+En esta versión del firmware `altitud_m` y `co2_autocalibracion` solo se guardan y se
+devuelven; todavía no se aplican al SCD40. `calentador_instalado` sí se aplica.
+
+Un firmware anterior a esta API guardaba el calentador solo desde el portal: al
+actualizar, la estación conserva ese valor como `calentador_instalado`.
+
+### `PUT /api/ajustes`
+
+Misma mecánica que `PUT /api/consignas`: el cuerpo lleva **todos o solo algunos**
+campos, la estación combina, valida el resultado y lo aplica **todo o nada**. Si vale,
+lo guarda en NVS y lo usa sin reiniciar: el lazo de control lee los ajustes en cada
+ciclo.
+
+```http
+PUT /api/ajustes HTTP/1.1
+Host: setops-caja1.local
+Content-Type: application/json
+
+{ "calentador_instalado": false, "altitud_m": 620 }
+```
+
+Respuesta `200`: los ajustes completos que quedan en uso.
+
+```json
+{
+  "calentador_instalado": false,
+  "altitud_m": 620,
+  "co2_autocalibracion": false
+}
+```
+
+**Salvaguarda**: quitar el calentador (`calentador_instalado: false`) mientras está
+encendido lo apaga en el siguiente ciclo del lazo (250 ms), con
+`motivo: "no_instalado"`. Al volver a ponerlo, el lazo decide desde apagado y su tiempo
+máximo cuenta desde cero.
+
+Petición rechazada:
+
+```http
+PUT /api/ajustes HTTP/1.1
+Content-Type: application/json
+
+{ "altitud_m": 4000, "co2_autocalibracion": 1, "altitud": 10 }
+```
+
+```http
+HTTP/1.1 422 Unprocessable Entity
+Content-Type: application/json; charset=utf-8
+```
+
+```json
+{
+  "error": {
+    "codigo": "ajuste_invalido",
+    "mensaje": "Hay ajustes que no valen; no se ha cambiado nada",
+    "detalles": [
+      { "campo": "altitud_m", "motivo": "debe estar entre 0 y 3000" },
+      { "campo": "co2_autocalibracion", "motivo": "debe ser true o false" },
+      { "campo": "altitud", "motivo": "campo desconocido" }
+    ]
+  }
+}
+```
+
+Los booleanos solo admiten `true` o `false` (ni `0`/`1` ni cadenas) y `altitud_m` solo
+enteros: `620.5` es un error, no se redondea. Los errores de forma (`400`, `405` con
+`Allow: GET, PUT`, `413`, `415`, `500`, `503`) son los mismos que en `/api/consignas`.
+
 ### `POST /api/ota`
 
 Actualiza el firmware sin cable. La estación **recibe** el binario; nunca abre ella una
@@ -630,7 +728,8 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
 | 415 | `tipo_no_soportado` | `PUT` sin `Content-Type: application/json` |
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
-| 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas anteriores siguen en uso |
+| 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |
+| 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes) anteriores siguen en uso |
 | 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
 
 `POST /api/ota` añade los suyos (`cabecera_invalida`, `ota_desactivado`,

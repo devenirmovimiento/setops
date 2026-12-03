@@ -45,7 +45,9 @@ const uint32_t CICLO_CONTROL_MS = 250;
 
 setops::Consignas consignas;
 setops::Entorno entorno;
-bool calentador_instalado = true;
+// Ajustes de la instalación. PUT /api/ajustes los cambia y el lazo los lee en cada ciclo:
+// quitar el calentador lo apaga en el siguiente.
+setops::Ajustes ajustes = setops::ajustes_de_fabrica();
 setops::LazoControl lazo;
 uint32_t ultimo_control_ms = 0;
 // Tiempo entre dos ciclos del lazo (lo normal, poco más de CICLO_CONTROL_MS). loop()
@@ -70,7 +72,7 @@ void controlar(uint32_t ahora_ms) {
   entradas.humedad_pct = bus_sensores::lectura_sht45().humedad_pct;
   entradas.scd40_ok = bus_sensores::seguimiento_scd40().ok(entradas.ahora_s);
   entradas.co2_ppm = bus_sensores::lectura_scd40().co2_ppm;
-  entradas.calentador_instalado = calentador_instalado;
+  entradas.calentador_instalado = ajustes.calentador_instalado;
   lazo.actualizar(entradas, consignas);
 }
 
@@ -152,7 +154,7 @@ void setup() {
 
   almacen::iniciar();
   consignas = almacen::leer_consignas();
-  calentador_instalado = almacen::leer_calentador();
+  ajustes = almacen::leer_ajustes();
 
   uint8_t mac[6] = {0};
   esp_read_mac(mac, ESP_MAC_WIFI_STA);
@@ -162,6 +164,8 @@ void setup() {
   entorno.identidad.hardware = SETOPS_HARDWARE;
   entorno.consignas = &consignas;
   entorno.guardar = almacen::guardar_consignas;
+  entorno.ajustes = &ajustes;
+  entorno.guardar_ajustes = almacen::guardar_ajustes;
   entorno.instantanea = instantanea;
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());
