@@ -39,7 +39,7 @@ export interface InfoEstacion {
 }
 
 /** Capacidades conocidas de `/api/info` (docs/api.md, «Capacidades»). */
-export const CAPACIDADES = { consignas: "consignas", ota: "ota" } as const;
+export const CAPACIDADES = { consignas: "consignas", ota: "ota", diagnostico: "diagnostico" } as const;
 
 export interface LecturaSht45 {
   ok: boolean;
@@ -97,6 +97,26 @@ export interface FalloSensor {
   desde_s: number;
 }
 
+/** `diagnostico.motivo_reinicio`: por qué arrancó la placa la última vez. */
+export type MotivoReinicio =
+  | "encendido"
+  | "perro_guardian"
+  | "caida_tension"
+  | "reinicio_pedido"
+  | "panico"
+  | "otro"
+  | (string & {});
+
+/** Grupo `diagnostico` de `/api/estado` (capacidad `diagnostico`). */
+export interface Diagnostico {
+  motivo_reinicio: MotivoReinicio;
+  memoria_libre_bytes: number;
+  /** La menor memoria libre desde el arranque. */
+  memoria_minima_bytes: number;
+  /** Mayor tiempo entre dos ciclos del lazo en el último minuto; `null` sin medida aún. */
+  ciclo_maximo_ms: number | null;
+}
+
 export interface EstadoEstacion {
   nombre: string;
   /** Como en `/api/info`. Falta en firmwares anteriores a este campo. */
@@ -113,6 +133,8 @@ export interface EstadoEstacion {
   /** Los cuatro de IDS_ACTUADOR; puede traer otros (p. ej. `ventilador_interior`). */
   actuadores: Record<IdActuador, EstadoActuador> & Record<string, EstadoActuador>;
   fallos: FalloSensor[];
+  /** Falta en firmwares anteriores a la capacidad `diagnostico`. */
+  diagnostico?: Diagnostico;
 }
 
 export interface Consignas {
