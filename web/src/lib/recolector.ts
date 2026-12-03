@@ -9,10 +9,19 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { motorAlertas, type MotorAlertas } from "./alertas";
-import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, nombreOrigenFallo, type Consignas, type EstadoEstacion, type InfoEstacion } from "./api-estacion/tipos";
+import { PAUSA_MAXIMA_S } from "./api-estacion/pausa";
+import {
+  CODIGO_SIN_EFECTO,
+  MOTIVO_PAUSA,
+  NOMBRES_ACTUADOR,
+  nombreOrigenFallo,
+  type Consignas,
+  type EstadoEstacion,
+  type InfoEstacion,
+} from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
-import { anotarEvento, type NuevoEvento } from "./eventos";
+import { anotarEvento, anotarFinPausa, anotarPausa, ultimoEventoDePausa, type NuevoEvento } from "./eventos";
 import { liderActual, soltarLiderazgo, tomarLiderazgo } from "./lider";
 import { riesgoCondensacion } from "./psicrometria";
 import {
@@ -185,8 +194,10 @@ interface Seguimiento {
   otraMac: string | null;
   /** Fallos de sensor activos y desde cuándo (ms; `null` si ya estaban al empezar). */
   fallos: Map<string, { codigo: string; desde: number | null }> | null;
-  /** Último motivo de cada actuador. */
+  /** Último motivo de cada actuador, sin contar la pausa de mantenimiento. */
   motivos: Map<string, string> | null;
+  /** Si estaba en pausa de mantenimiento en el último sondeo; `null` = aún sin referencia. */
+  pausa: boolean | null;
 }
 
 export interface OpcionesRecolector {
@@ -374,6 +385,15 @@ export class Recolector {
     return p;
   }
 
+  /**
+   * Sondea después del sondeo que hubiera en curso, que pudo salir antes de un cambio
+   * recién hecho en la estación (una pausa): el panel enseña ya su efecto.
+   */
+  async sondearDeNuevo(estacion: Estacion): Promise<EstadoVivo> {
+    await this.enCurso.get(estacion.id)?.catch(() => {});
+    return this.sondearEstacion(estacion);
+  }
+
   private async sondear(estacion: Estacion): Promise<EstadoVivo> {
     const anterior = this.vivos.get(estacion.id);
     const vivo: EstadoVivo = anterior
@@ -468,7 +488,7 @@ export class Recolector {
   private seguimiento(estacionId: number): Seguimiento {
     let s = this.seguimientos.get(estacionId);
     if (!s) {
-      s = { primerIntento: this.ahora(), conexion: null, otraMac: null, fallos: null, motivos: null };
+      s = { primerIntento: this.ahora(), conexion: null, otraMac: null, fallos: null, motivos: null, pausa: null };
       this.seguimientos.set(estacionId, s);
     }
     return s;
@@ -520,8 +540,8 @@ export class Recolector {
 
   /**
    * Compara una respuesta buena con lo anterior y anota lo que ha cambiado: conexión,
-   * vuelta de la estación correcta, reinicio, firmware, fallos de sensor y actuadores
-   * que llegan a su tiempo máximo. Se llama antes de actualizar `vivo`.
+   * vuelta de la estación correcta, reinicio, firmware, fallos de sensor, actuadores que
+   * llegan a su tiempo máximo y pausa de mantenimiento. Se llama antes de actualizar `vivo`.
    */
   private anotarTransiciones(
     estacionId: number,
@@ -598,9 +618,43 @@ export class Recolector {
           datos: { actuador: id, bloqueo_restante_s: a.bloqueo_restante_s },
         });
       }
-      motivos.set(id, a.motivo);
+      // Durante la pausa de mantenimiento se recuerda el motivo de antes: un actuador que
+      // ya estaba bloqueado y lo sigue estando al terminar no llega otra vez a su máximo.
+      motivos.set(id, a.motivo === MOTIVO_PAUSA && previo !== undefined ? previo : a.motivo);
     }
     seg.motivos = motivos;
+
+    this.anotarPausa(estacionId, seg, estado);
+  }
+
+  /**
+   * Principio y fin de la pausa de mantenimiento. Lo que se hace desde el panel lo anota
+   * su acción; aquí se anota lo que la web no ha pedido: la pausa que se acaba sola (o por
+   * un reinicio) y la que alguien empieza por otro lado. Para no repetir, se mira el
+   * último evento de pausa del registro.
+   */
+  private anotarPausa(estacionId: number, seg: Seguimiento, estado: EstadoEstacion): void {
+    const pausa = estado.pausa;
+    if (!pausa) {
+      seg.pausa = null;
+      return;
+    }
+    const previa = seg.pausa;
+    seg.pausa = pausa.activa;
+    if (previa === null || previa === pausa.activa || !this.escribe()) return;
+    const ahora_s = Math.floor(this.ahora() / 1000);
+    try {
+      const ultimo = ultimoEventoDePausa(estacionId, this.db());
+      if (pausa.activa) {
+        // Ya anotada si el último evento es un principio que todavía puede estar en curso.
+        const anotada = ultimo?.tipo === "pausa" && ahora_s - ultimo.ts <= PAUSA_MAXIMA_S;
+        if (!anotada) anotarPausa(estacionId, { origen: "estacion", restante_s: pausa.restante_s }, ahora_s, this.db());
+      } else if (ultimo?.tipo !== "pausa_fin") {
+        anotarFinPausa(estacionId, "estacion", ahora_s, this.db());
+      }
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar la pausa de mantenimiento: ${(e as Error).message}`);
+    }
   }
 
   /** En la dirección de la estación responde otra: no se guarda nada y se avisa. */

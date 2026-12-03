@@ -17,6 +17,7 @@ const MOTIVOS: Record<string, string> = {
   co2_alto: "CO₂ alto",
   tiempo_maximo: "tiempo máximo",
   sin_efecto: "sin efecto",
+  pausa: "en pausa",
   fallo_sensor: "fallo de sensor",
   no_instalado: "no instalado",
 };
@@ -152,6 +153,11 @@ export function TarjetaEstado({
         </div>
       </dl>
 
+      {estado.pausa?.activa ? (
+        <p className="nota-pausa">
+          En pausa de mantenimiento: todo apagado, vuelve a regular en unos {duracion(estado.pausa.restante_s)}.
+        </p>
+      ) : null}
       <ul className="actuadores">
         {Object.entries(estado.actuadores).map(([id, a]) => (
           <Actuador key={id} id={id} a={a} />

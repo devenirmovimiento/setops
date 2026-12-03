@@ -266,8 +266,8 @@ void pagina_portal(const String& error) {
   }
   pagina += "<label><input type=\"checkbox\" name=\"api_protegida\" value=\"1\"";
   if (almacen::leer_api_protegida()) pagina += " checked";
-  pagina += "> Pedir esta contraseña también para cambiar consignas, ajustes y calibrar "
-            "el CO₂</label>"
+  pagina += "> Pedir esta contraseña también para cambiar consignas, ajustes, calibrar "
+            "el CO₂ y pausar la caja</label>"
             "<small>La web la pedirá como «token de la estación». Las lecturas siguen "
             "abiertas. Sin HTTPS viaja en claro por la red local.</small>";
   pagina += ""

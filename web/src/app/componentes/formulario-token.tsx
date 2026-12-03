@@ -58,7 +58,7 @@ export function FormularioToken({
         ) : !resultado && loPide && !tieneToken ? (
           <p className="resultado mal">
             Esta estación pide un token para aceptar cambios y la web no tiene ninguno guardado: hasta que lo
-            escribas aquí no podrá cambiar sus consignas ni sus ajustes, ni calibrar el CO₂.
+            escribas aquí no podrá cambiar sus consignas ni sus ajustes, ni calibrar el CO₂, ni pausarla.
           </p>
         ) : null}
       </div>

@@ -1,0 +1,37 @@
+// Bloque «Pausar la caja» del panel de una estación: solo existe si el firmware anuncia
+// la capacidad `pausa`. Con un firmware anterior no se enseña nada.
+
+import { CAPACIDADES, type Pausa } from "@/lib/api-estacion/tipos";
+import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
+import type { Conexion } from "@/lib/recolector";
+import { FormularioPausa } from "./formulario-pausa";
+
+export function SeccionPausa({
+  estacion,
+  pausa,
+  conexion,
+}: {
+  estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
+  /** `pausa` del último estado leído; `undefined` si aún no hay ninguno. */
+  pausa: Pausa | undefined;
+  conexion: Conexion;
+}) {
+  if (!tieneCapacidad(estacion, CAPACIDADES.pausa)) return null;
+  const incompatible = avisoIncompatible(estacion);
+  return (
+    <section id="pausa">
+      <h2>Pausar la caja</h2>
+      <p>
+        Para cosechar o limpiar sin que nebulice ni ventile con la tapa abierta: apaga los atomizadores, el
+        ventilador y el calentador durante unos minutos y después vuelve a regular sola, aunque cierres esta página.
+      </p>
+      {incompatible ? (
+        <p className="vacio">No se puede pausar esta estación desde la web: {incompatible}.</p>
+      ) : conexion === "desconectada" ? (
+        <p className="vacio">La estación no responde: no se puede pausar ni reanudar desde aquí.</p>
+      ) : (
+        <FormularioPausa estacionId={estacion.id} pausa={pausa ?? { activa: false, restante_s: 0 }} />
+      )}
+    </section>
+  );
+}

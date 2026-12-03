@@ -23,6 +23,7 @@ import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
+import { SeccionPausa } from "../../componentes/seccion-pausa";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
 export const dynamic = "force-dynamic";
@@ -136,6 +137,8 @@ export default async function PanelEstacion({
         ) : null}
       </section>
 
+      <SeccionPausa estacion={estacion} pausa={vivo.estado?.pausa} conexion={conexion} />
+
       <section id="cultivo">
         <div className="titulo-seccion">
           <h2>Cultivo</h2>
@@ -170,7 +173,7 @@ export default async function PanelEstacion({
           <h2>Token de la estación</h2>
           <p>
             {loPide
-              ? "Esta estación solo acepta cambios de consignas, de ajustes y calibraciones del CO₂ con su token. Verla no lo necesita."
+              ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂ y pausas con su token. Verla no lo necesita."
               : "Esta estación no pide token ahora mismo, pero la web guarda uno suyo: se manda con cada cambio. Quítalo si ya no lo usa."}
             {loPide && estacion.tiene_token ? " La web tiene uno guardado." : ""}
           </p>
@@ -377,8 +380,8 @@ export default async function PanelEstacion({
         </div>
         {eventos.eventos.length === 0 ? (
           <p className="vacio">
-            Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios y los cambios
-            de consignas desde que la web la vigila.
+            Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios, las pausas
+            y los cambios de consignas desde que la web la vigila.
           </p>
         ) : (
           <ListaEventos eventos={eventos.eventos} zona={zona} />
