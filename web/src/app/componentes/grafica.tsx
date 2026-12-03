@@ -1,8 +1,19 @@
 // Gráfica de histórico en SVG, generada en el servidor (sin librerías ni JavaScript en
 // el navegador). Dibuja la serie medida y, superpuesta, la consigna: una banda
-// objetivo ± banda (humedad y temperatura) o una línea de máximo (CO₂).
+// objetivo ± banda (humedad y temperatura) o una línea de máximo (CO₂). Debajo, una
+// franja por cada actuador que actúa sobre esa magnitud, con la fracción de cada cubo
+// en que estuvo encendido (altura de la barra), y un resumen en texto.
 
-import { escalaY, etiquetaX, marcasX, tramos, type PuntoSerie } from "@/lib/grafica";
+import {
+  escalaY,
+  etiquetaX,
+  marcasX,
+  porcentajeActividad,
+  resumenActividad,
+  tramos,
+  tramosActividad,
+  type PuntoSerie,
+} from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 
 type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
@@ -10,6 +21,19 @@ type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
 export type Consigna =
   | { tipo: "banda"; objetivo: keyof PuntoHistorico; banda: keyof PuntoHistorico }
   | { tipo: "maximo"; maximo: keyof PuntoHistorico };
+
+type CampoActividad = "atomizador_a_on" | "atomizador_b_on" | "ventilador_on" | "calentador_on";
+
+/** Actuador cuya actividad se dibuja en una franja bajo la gráfica. */
+export interface ActuadorFranja {
+  campo: CampoActividad;
+  /** Nombre completo, para el resumen: «Atomizador A». */
+  nombre: string;
+  /** Etiqueta corta del margen izquierdo: «Atom. A». */
+  corto: string;
+  /** Verbo en pasado: «ha nebulizado». */
+  verbo: string;
+}
 
 interface Props {
   titulo: string;
@@ -27,11 +51,19 @@ interface Props {
   tono: string;
   /** Zona horaria IANA de las horas del eje X (`zonaHoraria()`). */
   zona: string;
+  /**
+   * Actuadores instalados cuya actividad se muestra debajo. Los que no tienen ningún dato
+   * en el periodo (filas antiguas, o no instalado entonces) no tienen franja.
+   */
+  actuadores?: ActuadorFranja[];
 }
 
 const ANCHO = 720;
 const ALTO = 220;
 const M = { izq: 52, der: 12, arr: 10, aba: 26 };
+/** Alto de cada franja de actividad y separación entre franjas. */
+const FRANJA = 16;
+const SEP_FRANJA = 6;
 
 function fmt(v: number, decimales: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
@@ -39,6 +71,7 @@ function fmt(v: number, decimales: number): string {
 
 export function Grafica(props: Props) {
   const { titulo, unidad, decimales, minimoRango, campo, consigna, puntos, desde_s, hasta_s, cubo_s, tono, zona } = props;
+  const actuadores = props.actuadores ?? [];
   const valor = (p: PuntoHistorico, k: keyof PuntoHistorico) => p[k] as number | null;
 
   const serie: PuntoSerie[] = puntos.map((p) => ({ t: p.t, v: valor(p, campo) }));
@@ -76,6 +109,21 @@ export function Grafica(props: Props) {
   const conHora = hasta_s - desde_s <= 2 * 86_400;
   const descripcionConsigna = consigna.tipo === "banda" ? "banda de consigna" : "máximo de consigna";
 
+  // Franjas de actividad: solo de los actuadores con algún dato en el periodo.
+  const franjas = actuadores.flatMap((a) => {
+    const fracciones = puntos.map((p) => ({ t: p.t, f: valor(p, a.campo) }));
+    const resumen = resumenActividad(fracciones, cubo_s);
+    if (resumen.fraccion === null) return [];
+    const texto =
+      `${a.nombre}: ${a.verbo} el ${porcentajeActividad(resumen.fraccion)} del tiempo` +
+      (resumen.ciclos === null ? "" : `; ${resumen.ciclos} ${resumen.ciclos === 1 ? "ciclo" : "ciclos"}`);
+    return [{ ...a, tramos: tramosActividad(fracciones, cubo_s), texto }];
+  });
+  // Las franjas van entre el área de la gráfica y las etiquetas del eje X.
+  const yFranja = (i: number) => ALTO - M.aba + SEP_FRANJA + i * (FRANJA + SEP_FRANJA);
+  const altoTotal = ALTO + franjas.length * (FRANJA + SEP_FRANJA);
+  const etiquetaFranjas = franjas.length ? `. Actividad: ${franjas.map((f) => f.texto).join(". ")}` : "";
+
   return (
     <figure className={`grafica ${tono}`}>
       <figcaption>
@@ -87,12 +135,11 @@ export function Grafica(props: Props) {
         ) : null}
       </figcaption>
       <svg
-        viewBox={`0 0 ${ANCHO} ${ALTO}`}
+        viewBox={`0 0 ${ANCHO} ${altoTotal}`}
         role="img"
         aria-label={
-          conDatos
-            ? `${titulo}: histórico con ${descripcionConsigna}`
-            : `${titulo}: sin datos en este periodo`
+          (conDatos ? `${titulo}: histórico con ${descripcionConsigna}` : `${titulo}: sin datos en este periodo`) +
+          etiquetaFranjas
         }
       >
         {y.marcas.map((v) => (
@@ -106,7 +153,7 @@ export function Grafica(props: Props) {
         {mx.map((t) => (
           <g key={`x${t}`}>
             <line className="rejilla" x1={px(t)} x2={px(t)} y1={M.arr} y2={ALTO - M.aba} />
-            <text className="eje" x={px(t)} y={ALTO - 8} textAnchor="middle">
+            <text className="eje" x={px(t)} y={altoTotal - 8} textAnchor="middle">
               {etiquetaX(t, conHora, zona)}
             </text>
           </g>
@@ -141,12 +188,47 @@ export function Grafica(props: Props) {
           ),
         )}
 
+        {franjas.map((f, i) => {
+          const y0 = yFranja(i);
+          return (
+            <g key={f.campo} className="franja-actividad">
+              <title>{f.texto}</title>
+              <text className="eje" x={M.izq - 6} y={y0 + FRANJA - 4} textAnchor="end">
+                {f.corto}
+              </text>
+              <rect className="fondo-franja" x={M.izq} y={y0} width={ancho} height={FRANJA} />
+              {f.tramos.map((tr) => {
+                const x0 = px(Math.max(desde_s, tr.desde));
+                const x1 = px(Math.min(hasta_s, tr.hasta));
+                const h = FRANJA * tr.fraccion;
+                return (
+                  <rect
+                    key={tr.desde}
+                    className="actividad"
+                    x={x0.toFixed(1)}
+                    y={(y0 + FRANJA - h).toFixed(1)}
+                    width={Math.max(0.8, x1 - x0).toFixed(1)}
+                    height={h.toFixed(1)}
+                  />
+                );
+              })}
+            </g>
+          );
+        })}
+
         {!conDatos ? (
           <text className="sin-datos" x={M.izq + ancho / 2} y={M.arr + alto / 2} textAnchor="middle">
             Sin datos en este periodo
           </text>
         ) : null}
       </svg>
+      {franjas.length ? (
+        <ul className="resumen-actividad">
+          {franjas.map((f) => (
+            <li key={f.campo}>{f.texto}</li>
+          ))}
+        </ul>
+      ) : null}
     </figure>
   );
 }

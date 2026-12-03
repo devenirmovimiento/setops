@@ -466,6 +466,23 @@ button.discreto {
   font-size: 13px;
 }
 
+.grafica .fondo-franja {
+  fill: var(--fondo);
+}
+
+.grafica .actividad {
+  fill: var(--serie);
+  opacity: 0.75;
+}
+
+.resumen-actividad {
+  margin: 0.2rem 0 0.3rem;
+  padding: 0;
+  list-style: none;
+  color: var(--suave);
+  font-size: 0.85rem;
+}
+
 .consignas {
   display: grid;
   gap: 0.75rem;
