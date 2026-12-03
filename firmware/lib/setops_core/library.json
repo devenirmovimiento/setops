@@ -1,6 +1,7 @@
 {
   "name": "setops_core",
   "version": "0.3.0",
+  "license": "MIT",
   "description": "Lógica pura de la estación setops: consignas, tramas de sensores, lazo de control, estado, API y actualización por WiFi",
   "dependencies": {
     "bblanchon/ArduinoJson": "~7.4.3"

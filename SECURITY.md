@@ -1,0 +1,57 @@
+# Seguridad
+
+setops controla aparatos que calientan y mojan, y está pensado para una **red privada**
+(la LAN de las cajas o una VPN como Tailscale). **No expongas a internet ni las
+estaciones ni la web**: nada de puertos abiertos en el router ni dominios públicos.
+
+## Qué protege
+
+- **Salvaguardas físicas en el firmware**, que no dependen de la web ni de la red y no se
+  pueden desactivar desde la API: tiempo máximo encendido de cada actuador (con un tope
+  que la API no deja subir) y pausa posterior, nebulización y calor apagados sin SHT45,
+  bloqueo del actuador sin efecto (p. ej. depósito vacío) y perro guardián. Detalle en
+  [docs/api.md](docs/api.md), «Comportamiento ante fallos».
+- **Actualización por WiFi**: desactivada de fábrica; solo funciona si se pone una
+  contraseña en el portal de la estación.
+- **Token de las escrituras** (opcional, apagado de fábrica): pide esa misma contraseña
+  para cambiar consignas o ajustes y para calibrar el CO₂.
+- **Contraseña de la web** (opcional, `SETOPS_CLAVE`): pide sesión para ver y cambiar
+  cosas, con límite de intentos. Ver [web/README.md](web/README.md).
+
+## Qué no protege
+
+- **No hay TLS.** La web y las estaciones hablan HTTP: contraseñas, token y cookie de
+  sesión viajan en claro y quien escuche el tráfico puede leerlos. Detrás de un proxy con
+  HTTPS se cifra el tramo del navegador a la web, no el de la web a las estaciones.
+- **De fábrica no hay autenticación**: cualquiera en la red puede cambiar las consignas
+  (dentro de sus rangos) y usar la web. Leer una estación (`GET`) sigue abierto aunque se
+  active el token.
+- **El portal de configuración** de la estación es una red WiFi abierta salvo que se
+  compile con `PORTAL_CLAVE`. Se abre al pulsar BOOT, sin WiFi configurada o tras un
+  minuto sin conexión; quien esté cerca entonces puede cambiar la configuración, incluida
+  la contraseña de actualización.
+- **El firmware no va firmado**: quien tenga la contraseña de actualización puede cargar
+  cualquier firmware, también uno sin salvaguardas.
+- **Acceso físico y datos guardados**: la placa no cifra su memoria, y la web guarda en
+  claro en SQLite los tokens de las estaciones. Protege la placa, la base de datos y sus
+  copias como protegerías esas contraseñas.
+- **Las salvaguardas son de software**: no cubren un MOSFET en cortocircuito, un mal
+  cableado ni una fuente defectuosa. No sustituyen a un montaje eléctrico seguro (ver
+  [docs/hardware.md](docs/hardware.md)). Hoy se comprueban con tests nativos; las pruebas
+  con hardware están pendientes ([hoja de ruta](docs/roadmap.md)).
+
+## Cómo avisar de un fallo
+
+**No publiques los detalles en un issue, un PR ni una discusión.**
+
+1. En el repositorio de GitHub, entra en la pestaña **Security** y usa **Report a
+   vulnerability** (aviso privado).
+2. Si no aparece ese botón, abre un issue que solo diga que tienes un aviso de seguridad
+   y pide un canal privado, sin detalles.
+
+Cuenta qué versión del firmware o de la web usas, cómo reproducirlo y qué permite hacer.
+No incluyas contraseñas ni datos de tu red. Es un proyecto personal: no hay plazos de
+respuesta garantizados. Las correcciones se hacen sobre la última versión.
+
+Los fallos que no son de seguridad van en un issue normal (ver
+[CONTRIBUTING.md](CONTRIBUTING.md)).
