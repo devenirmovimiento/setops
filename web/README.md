@@ -265,6 +265,20 @@ haya varios navegadores con el panel abierto.
   estación muestra el cultivo en curso con sus días y un botón «Anotar», y las gráficas
   marcan con una línea vertical cada cambio de fase (▼) y cada cosecha (●), también
   listados en texto bajo cada gráfica. Al quitar una estación se borran sus cultivos.
+- **Cambios de fase programados** (en la página de cada cultivo en curso): se elige un
+  perfil y una fecha y hora, que se interpreta en la zona de `SETOPS_TZ` (p. ej. pasar de
+  incubación a fructificación a los 14 días). Se guardan en la tabla `programaciones`
+  (`src/lib/programaciones.ts`) y los aplica un planificador que arranca con el servidor
+  junto al recolector y revisa cada minuto las vencidas: manda el perfil con
+  `PUT /api/consignas` (humedad, CO₂, temperatura y renovación; nunca los tiempos
+  máximos), apunta un cambio de fase en el diario y un evento en la estación. Si la
+  estación no responde, lo reintenta en cada vuelta durante 24 h desde la hora
+  programada y después la marca como fallida (con evento). Una programación pendiente
+  se puede cancelar; si el cultivo se cierra antes, se cancela sola. **Necesita la web
+  encendida**: si está apagada a la hora programada, la caja sigue sola con las
+  consignas que tenía (el control vive en el ESP32). Al volver a arrancar, lo vencido
+  hace menos de 24 h se aplica y lo más antiguo queda como fallido, sin aplicarse tarde.
+  Para desactivar el planificador: `SETOPS_PLANIFICADOR=no`.
 - **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
@@ -434,9 +448,10 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha y marcas de las gráficas |
+| `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas, la actualización del firmware y los eventos (`eventos/`) |
-| `src/instrumentation.ts` | Arranque: migraciones, recolector y descubrimiento |
+| `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
 | `simulador/` | Estación simulada (`npm run simulador`) |

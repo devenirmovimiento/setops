@@ -202,6 +202,33 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX anotaciones_cultivo_ts ON anotaciones (cultivo_id, ts DESC, id DESC);
     `,
   },
+  {
+    id: 9,
+    nombre: "programaciones",
+    sql: `
+      -- Cambios de fase programados de un cultivo (src/lib/programaciones.ts): aplicar un
+      -- perfil a su estación en una fecha. Se borran con el cultivo.
+      CREATE TABLE programaciones (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cultivo_id INTEGER NOT NULL REFERENCES cultivos(id) ON DELETE CASCADE,
+        -- Id del perfil de src/lib/perfiles.ts: predefinido:<clave> o propio:<id>.
+        perfil TEXT NOT NULL,
+        -- Nombre del perfil al programarlo, por si después se borra o se renombra.
+        perfil_nombre TEXT NOT NULL,
+        -- Segundos Unix en que hay que aplicarlo.
+        cuando INTEGER NOT NULL,
+        estado TEXT NOT NULL DEFAULT 'pendiente'
+          CHECK (estado IN ('pendiente', 'aplicada', 'fallida', 'cancelada')),
+        -- Último error de un intento, o por qué falló o se canceló. '' si no hay nada.
+        detalle TEXT NOT NULL DEFAULT '',
+        -- Segundos Unix del alta y del último cambio de estado o intento.
+        creada_en INTEGER NOT NULL,
+        actualizada_en INTEGER NOT NULL
+      );
+      CREATE INDEX programaciones_pendientes ON programaciones (estado, cuando);
+      CREATE INDEX programaciones_cultivo ON programaciones (cultivo_id, cuando);
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

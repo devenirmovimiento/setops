@@ -1,10 +1,11 @@
 "use client";
 
-// Formularios de los cultivos: alta y edición, cierre y anotación rápida en el diario.
+// Formularios de los cultivos: alta y edición, cierre, anotación rápida en el diario y
+// cambio de fase programado.
 // Las acciones validan en el servidor (src/lib/cultivos.ts) y devuelven el resultado aquí.
 
 import { useActionState, useState } from "react";
-import { anotarEnDiario, cerrar, crear, editar, type EstadoCultivo } from "../cultivos/acciones";
+import { anotarEnDiario, cerrar, crear, editar, programarFase, type EstadoCultivo } from "../cultivos/acciones";
 
 function Resultado({ estado }: { estado: EstadoCultivo | null }) {
   // Región estable: el resultado se anuncia al llegar, no al pintar la página.
@@ -206,6 +207,67 @@ export function FormularioAnotacion({ cultivoId }: { cultivoId: number }) {
       <div className="fila">
         <button type="submit" disabled={enviando}>
           {enviando ? "Anotando…" : "Anotar"}
+        </button>
+      </div>
+      <Resultado estado={estado} />
+    </form>
+  );
+}
+
+/** Programa un perfil para la estación del cultivo en una fecha y hora. */
+export function FormularioProgramacion({
+  cultivoId,
+  perfiles,
+  propuesta,
+  minimo,
+  zona,
+}: {
+  cultivoId: number;
+  perfiles: { id: string; nombre: string }[];
+  /** `AAAA-MM-DDTHH:MM` que sale rellenado. */
+  propuesta: string;
+  /** `AAAA-MM-DDTHH:MM` de ahora. */
+  minimo: string;
+  /** Zona en que se interpretan las horas (SETOPS_TZ). */
+  zona: string;
+}) {
+  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(programarFase, null);
+  return (
+    <form action={accion} className="formulario-cultivo" id="programar">
+      <input type="hidden" name="cultivo" value={cultivoId} />
+      <div className="campos">
+        <div className="campo">
+          <label htmlFor="perfil-programado">Perfil</label>
+          <select id="perfil-programado" name="perfil" defaultValue="" required>
+            <option value="" disabled>
+              Elige uno
+            </option>
+            {perfiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="campo">
+          <label htmlFor="cuando-programado">Cuándo</label>
+          <input
+            id="cuando-programado"
+            name="cuando"
+            type="datetime-local"
+            defaultValue={propuesta}
+            min={minimo}
+            required
+            aria-describedby="ayuda-cuando-programado"
+          />
+          <small className="ayuda" id="ayuda-cuando-programado">
+            Hora de {zona}.
+          </small>
+        </div>
+      </div>
+      <div className="fila">
+        <button type="submit" disabled={enviando}>
+          {enviando ? "Programando…" : "Programar"}
         </button>
       </div>
       <Resultado estado={estado} />
