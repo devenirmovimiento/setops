@@ -25,7 +25,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 ## Ola 2: identidad, histórico y acceso
 
 - [x] Verificar la identidad de cada estación, refrescar nombre y versión y validar sus respuestas
-- [ ] Guardar en el histórico la actividad de los actuadores y los datos secundarios
+- [x] Guardar en el histórico la actividad de los actuadores y los datos secundarios
 - [ ] Mostrar la actividad de los actuadores en las gráficas
 - [ ] Registro de eventos de cada estación
 - [ ] Exportar el histórico a CSV y descargar una copia de la base de datos

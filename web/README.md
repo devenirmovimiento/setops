@@ -64,7 +64,7 @@ Para otro puerto: `npm start -- -p 8080`. Para verla desde otros equipos de la L
 No hay que preparar nada: al arrancar (`npm start` o `npm run dev`) la web crea
 `web/datos/setops.db` si no existe y aplica las migraciones pendientes, antes de atender
 peticiones. El histórico
-ocupa algo más de 100 bytes por estación y minuto: unos 60 MB al año por estación. Para guardarla en
+ocupa unos 165 bytes por estación y minuto: unos 90 MB al año por estación. Para guardarla en
 otro sitio, define `SETOPS_DB` con la ruta del archivo:
 
 ```sh
@@ -195,7 +195,13 @@ desactivar el descubrimiento automático (por ejemplo en un servidor sin mDNS):
 Mientras la web está en marcha, un recolector del servidor (`src/lib/recolector.ts`)
 pregunta a cada estación por `/api/estado` cada 10 s y por sus consignas cada minuto, y
 guarda **una lectura por minuto** de cada una en la tabla `lecturas` del SQLite (HR, CO₂,
-temperatura, las consignas en uso y cuántos fallos de sensor había). Las páginas leen de
+temperatura, las consignas en uso y cuántos fallos de sensor había). Cada lectura lleva
+también la **actividad de los actuadores**: qué fracción de los sondeos de ese minuto
+(de 0 a 1) estaba encendido cada atomizador, el ventilador y el calentador (vacía si no
+está instalado), y los datos secundarios del momento: temperatura y HR del SCD40 (si
+estaba bien), `wifi_rssi_dbm` y `uptime_s`. Las lecturas anteriores a estas columnas
+las tienen vacías. El histórico promedia la actividad en los mismos cubos que las
+lecturas, aunque las gráficas aún no la muestran. Las páginas leen de
 ese recolector y no de las estaciones, así que cada caja recibe la misma carga aunque
 haya varios navegadores con el panel abierto.
 
