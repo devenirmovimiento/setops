@@ -7,6 +7,7 @@
 #include <functional>
 #include <string>
 
+#include "ajustes.h"
 #include "consignas.h"
 #include "estado.h"
 
@@ -23,10 +24,11 @@ namespace capacidad {
 constexpr const char* CONSIGNAS = "consignas";  // GET y PUT /api/consignas
 constexpr const char* OTA = "ota";              // POST /api/ota
 constexpr const char* DIAGNOSTICO = "diagnostico";  // `diagnostico` en GET /api/estado
+constexpr const char* AJUSTES = "ajustes";          // GET y PUT /api/ajustes
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
-                                             capacidad::DIAGNOSTICO};
+                                             capacidad::DIAGNOSTICO, capacidad::AJUSTES};
 
 // Las capacidades unidas por comas, para el registro TXT de mDNS.
 std::string capacidades_txt();
@@ -61,6 +63,11 @@ struct Entorno {
   Consignas* consignas = nullptr;
   // Persiste las consignas (NVS). false = no se pudo guardar.
   std::function<bool(const Consignas&)> guardar;
+  // Ajustes de la instalación en uso. PUT los cambia solo si `guardar_ajustes` devuelve
+  // true; el lazo los lee en cada ciclo, así que se aplican sin reiniciar.
+  Ajustes* ajustes = nullptr;
+  // Persiste los ajustes (NVS). false = no se pudo guardar.
+  std::function<bool(const Ajustes&)> guardar_ajustes;
   // Fotografía del momento para /api/estado.
   std::function<Instantanea()> instantanea;
   // Estado de la actualización por WiFi, para /api/info.

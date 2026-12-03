@@ -16,7 +16,10 @@ const char* const CLAVE_CONSIGNAS = "consignas";
 const char* const CLAVE_NOMBRE = "nombre";
 const char* const CLAVE_WIFI_SSID = "wifi_ssid";
 const char* const CLAVE_WIFI_CLAVE = "wifi_clave";
-const char* const CLAVE_CALENTADOR = "calentador";
+const char* const CLAVE_AJUSTES = "ajustes";
+// Antes de /api/ajustes el portal guardaba aquí si había calentador. Solo se lee para
+// migrarla a CLAVE_AJUSTES.
+const char* const CLAVE_CALENTADOR_ANTIGUA = "calentador";
 const char* const CLAVE_OTA = "ota_clave";
 
 }  // namespace
@@ -72,10 +75,39 @@ bool guardar_wifi(const String& ssid, const String& clave) {
   return preferencias.putString(CLAVE_WIFI_CLAVE, clave) == clave.length();
 }
 
-bool leer_calentador() { return preferencias.getBool(CLAVE_CALENTADOR, true); }
+setops::Ajustes leer_ajustes() {
+  setops::Ajustes ajustes = setops::ajustes_de_fabrica();
+  if (preferencias.isKey(CLAVE_AJUSTES)) {
+    String texto = preferencias.getString(CLAVE_AJUSTES, "");
+    if (!setops::ajustes_desde_texto(texto.c_str(), ajustes, ajustes)) {
+      Serial.println("[nvs] Los ajustes guardados no valen; se usan los de fábrica");
+    }
+    return ajustes;
+  }
+  if (preferencias.isKey(CLAVE_CALENTADOR_ANTIGUA)) {
+    ajustes.calentador_instalado = preferencias.getBool(CLAVE_CALENTADOR_ANTIGUA, true);
+    // Solo se borra la clave antigua si los ajustes quedaron escritos: si no, se migra
+    // otra vez en el siguiente arranque.
+    if (guardar_ajustes(ajustes)) {
+      preferencias.remove(CLAVE_CALENTADOR_ANTIGUA);
+      Serial.println("[nvs] Ajuste del calentador migrado a los ajustes de la instalación");
+    }
+  }
+  return ajustes;
+}
+
+bool guardar_ajustes(const setops::Ajustes& ajustes) {
+  std::string texto = setops::serializar_ajustes(ajustes);
+  if (preferencias.putString(CLAVE_AJUSTES, texto.c_str()) != texto.size()) return false;
+  return preferencias.getString(CLAVE_AJUSTES, "") == texto.c_str();
+}
+
+bool leer_calentador() { return leer_ajustes().calentador_instalado; }
 
 bool guardar_calentador(bool instalado) {
-  return preferencias.putBool(CLAVE_CALENTADOR, instalado) == 1;
+  setops::Ajustes ajustes = leer_ajustes();
+  ajustes.calentador_instalado = instalado;
+  return guardar_ajustes(ajustes);
 }
 
 std::string leer_clave_ota() {

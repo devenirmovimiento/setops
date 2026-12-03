@@ -43,21 +43,31 @@ Respuesta info(const Entorno& entorno) {
   return {200, serializar(documento), ""};
 }
 
-Respuesta cambiar_consignas(const Peticion& peticion, Entorno& entorno) {
+// Comprobaciones comunes de un PUT con cuerpo JSON: tamaño, tipo y que sea un objeto.
+// Devuelve false y rellena `error` si la petición no pasa.
+bool leer_objeto_json(const Peticion& peticion, JsonDocument& documento, Respuesta& error) {
   if (peticion.longitud_cuerpo > CUERPO_MAXIMO || peticion.cuerpo.size() > CUERPO_MAXIMO) {
-    return respuesta_error(413, "cuerpo_demasiado_grande",
-                           "El cuerpo de la petición no puede pasar de 2 KiB");
+    error = respuesta_error(413, "cuerpo_demasiado_grande",
+                            "El cuerpo de la petición no puede pasar de 2 KiB");
+    return false;
   }
   if (!peticion.tiene_tipo_contenido || !es_json(peticion.tipo_contenido)) {
-    return respuesta_error(415, "tipo_no_soportado",
-                           "La petición debe llevar Content-Type: application/json");
+    error = respuesta_error(415, "tipo_no_soportado",
+                            "La petición debe llevar Content-Type: application/json");
+    return false;
   }
+  DeserializationError resultado = deserializeJson(documento, peticion.cuerpo);
+  if (resultado != DeserializationError::Ok || !documento.is<JsonObjectConst>()) {
+    error = respuesta_error(400, "json_invalido", "El cuerpo debe ser un objeto JSON");
+    return false;
+  }
+  return true;
+}
 
+Respuesta cambiar_consignas(const Peticion& peticion, Entorno& entorno) {
   JsonDocument documento;
-  DeserializationError error = deserializeJson(documento, peticion.cuerpo);
-  if (error != DeserializationError::Ok || !documento.is<JsonObjectConst>()) {
-    return respuesta_error(400, "json_invalido", "El cuerpo debe ser un objeto JSON");
-  }
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
 
   Consignas nuevas;
   std::vector<DetalleError> errores;
@@ -72,6 +82,25 @@ Respuesta cambiar_consignas(const Peticion& peticion, Entorno& entorno) {
   }
   *entorno.consignas = nuevas;
   return {200, serializar_consignas(nuevas), ""};
+}
+
+Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  Ajustes nuevos;
+  std::vector<DetalleError> errores;
+  if (!combinar_ajustes(*entorno.ajustes, documento.as<JsonObjectConst>(), nuevos, errores)) {
+    return respuesta_error(422, "ajuste_invalido",
+                           "Hay ajustes que no valen; no se ha cambiado nada", errores);
+  }
+  if (!entorno.guardar_ajustes || !entorno.guardar_ajustes(nuevos)) {
+    return respuesta_error(500, "error_interno",
+                           "No se pudieron guardar los ajustes; siguen en uso los anteriores");
+  }
+  *entorno.ajustes = nuevos;
+  return {200, serializar_ajustes(nuevos), ""};
 }
 
 }  // namespace
@@ -125,6 +154,14 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     }
     if (metodo == "GET") return {200, serializar_consignas(*entorno.consignas), ""};
     if (metodo == "PUT") return cambiar_consignas(peticion, entorno);
+    return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/ajustes") {
+    if (entorno.ajustes == nullptr) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return {200, serializar_ajustes(*entorno.ajustes), ""};
+    if (metodo == "PUT") return cambiar_ajustes(peticion, entorno);
     return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
   }
   return respuesta_error(404, "no_encontrado", "Esa ruta no existe");

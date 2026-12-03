@@ -7,6 +7,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
+import { motorAlertas, type MotorAlertas } from "./alertas";
 import { NOMBRES_ACTUADOR, type Consignas, type EstadoEstacion, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
@@ -165,6 +166,8 @@ export interface OpcionesRecolector {
   /** Reloj en ms, para tests. */
   ahora?: () => number;
   cliente?: OpcionesCliente;
+  /** Motor de alertas al que se pasa el estado en cada vuelta. Sin él no hay alertas. */
+  alertas?: MotorAlertas;
 }
 
 export class Recolector {
@@ -183,11 +186,13 @@ export class Recolector {
   private readonly db: () => DatabaseSync;
   private readonly ahora: () => number;
   private readonly opcionesCliente: OpcionesCliente;
+  private readonly alertas: MotorAlertas | null;
 
   constructor(opciones: OpcionesRecolector = {}) {
     this.db = opciones.db ? () => opciones.db! : dbCompartida;
     this.ahora = opciones.ahora ?? Date.now;
     this.opcionesCliente = { timeoutMs: TIMEOUT_PETICION_MS, ...opciones.cliente };
+    this.alertas = opciones.alertas ?? null;
   }
 
   vivo(estacionId: number): EstadoVivo | undefined {
@@ -522,6 +527,24 @@ export class Recolector {
       }
     }
     await Promise.all(estaciones.map((e) => this.sondearEstacion(e)));
+    this.vigilarAlertas(estaciones);
+  }
+
+  /**
+   * Pasa al motor de alertas lo que se sabe de cada estación y deja saliendo los avisos
+   * pendientes sin esperarlos: un canal lento o caído no retrasa el siguiente sondeo.
+   */
+  private vigilarAlertas(estaciones: Estacion[]): void {
+    if (!this.alertas) return;
+    const ahora = this.ahora();
+    this.alertas.evaluar(
+      estaciones.map((estacion) => {
+        const vivo = this.vivos.get(estacion.id);
+        return { estacion, vivo, conexion: conexionDe(vivo, ahora) };
+      }),
+      ahora,
+    );
+    void this.alertas.despachar(ahora);
   }
 
   iniciar(periodoMs = PERIODO_SONDEO_MS): void {
@@ -543,7 +566,7 @@ const global_ = globalThis as unknown as { __setopsRecolector?: Recolector };
 
 /** Recolector compartido del proceso (sobrevive a la recarga en caliente de `next dev`). */
 export function recolector(): Recolector {
-  global_.__setopsRecolector ??= new Recolector();
+  global_.__setopsRecolector ??= new Recolector({ alertas: motorAlertas() });
   return global_.__setopsRecolector;
 }
 

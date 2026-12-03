@@ -8,9 +8,11 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
 import {
   CAPACIDADES,
+  type Ajustes,
   type Consignas,
   type MotivoReinicio,
   type EstadoActuador,
@@ -23,7 +25,10 @@ import {
 
 export interface OpcionesSimulador {
   nombre: string;
-  /** Sin calentador, como la segunda caja. */
+  /**
+   * Sin calentador, como la segunda caja. Es el valor de fábrica de
+   * `calentador_instalado`: si hay ajustes guardados en `archivoAjustes`, mandan ellos.
+   */
   conCalentador?: boolean;
   /** Sensores que fallan desde el arranque. */
   fallos?: SensorId[];
@@ -34,6 +39,8 @@ export interface OpcionesSimulador {
    * reiniciar el simulador. Sin él, cada arranque empieza con los valores de fábrica.
    */
   archivoConsignas?: string;
+  /** Igual que `archivoConsignas`, para los ajustes de la instalación (`/api/ajustes`). */
+  archivoAjustes?: string;
 }
 
 /**
@@ -90,6 +97,7 @@ export class EstacionSimulada {
   /** Versión del contrato que anuncia en `/api/info`. */
   api = 1;
   consignas: Consignas;
+  ajustes: Ajustes;
   uptime_s = 0;
   /** Motivo del último reinicio que anuncia en `diagnostico`; se cambia en los tests. */
   motivoReinicio: MotivoReinicio = "encendido";
@@ -107,18 +115,24 @@ export class EstacionSimulada {
   private ventiladorPorCo2 = false;
   private readonly aleatorio: () => number;
   private readonly archivoConsignas: string | null;
+  private readonly archivoAjustes: string | null;
 
   constructor(opciones: OpcionesSimulador) {
     this.nombre = opciones.nombre;
     this.mac = macDeNombre(opciones.nombre);
     this.aleatorio = opciones.aleatorio ?? Math.random;
     this.archivoConsignas = opciones.archivoConsignas ?? null;
+    this.archivoAjustes = opciones.archivoAjustes ?? null;
     this.consignas = this.leerConsignasGuardadas();
+    this.ajustes = this.leerAjustesGuardados({
+      ...AJUSTES_DE_FABRICA,
+      calentador_instalado: opciones.conCalentador ?? true,
+    });
     this.actuadores = {
       atomizador_a: actuador(),
       atomizador_b: actuador(),
       ventilador: actuador(),
-      calentador: actuador(opciones.conCalentador ?? true),
+      calentador: actuador(this.ajustes.calentador_instalado),
     };
     for (const s of opciones.fallos ?? []) this.fallos.set(s, 0);
   }
@@ -137,17 +151,37 @@ export class EstacionSimulada {
     return structuredClone(CONSIGNAS_DE_FABRICA);
   }
 
+  /** Los ajustes guardados en el archivo sobre `fabrica`, o `fabrica` si no hay nada válido. */
+  private leerAjustesGuardados(fabrica: Ajustes): Ajustes {
+    const archivo = this.archivoAjustes;
+    if (!archivo || !existsSync(archivo)) return fabrica;
+    try {
+      const r = combinarYValidarAjustes(fabrica, JSON.parse(readFileSync(archivo, "utf8")));
+      if (r.ok) return r.ajustes;
+      console.warn(`[simulador] ${archivo} no tiene ajustes válidos; se usan los de fábrica`);
+    } catch (e) {
+      console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usan los de fábrica`);
+    }
+    return fabrica;
+  }
+
   /** Aplica consignas ya validadas y las guarda (como el firmware en NVS). */
   aplicarConsignas(consignas: Consignas): void {
-    const archivo = this.archivoConsignas;
-    if (archivo) {
-      // Escritura atómica: un corte a medias no deja un archivo roto.
-      mkdirSync(path.dirname(archivo), { recursive: true });
-      const temporal = `${archivo}.tmp`;
-      writeFileSync(temporal, `${JSON.stringify(consignas, null, 2)}\n`);
-      renameSync(temporal, archivo);
-    }
+    if (this.archivoConsignas) guardarJson(this.archivoConsignas, consignas);
     this.consignas = consignas;
+  }
+
+  /**
+   * Aplica ajustes ya validados y los guarda. Como el firmware: quitar el calentador lo
+   * apaga (en el firmware, en el siguiente ciclo del lazo) y ponerlo lo deja decidir.
+   */
+  aplicarAjustes(ajustes: Ajustes): void {
+    if (this.archivoAjustes) guardarJson(this.archivoAjustes, ajustes);
+    this.ajustes = ajustes;
+    const calentador = this.actuadores.calentador;
+    if (calentador.instalado !== ajustes.calentador_instalado) {
+      Object.assign(calentador, actuador(ajustes.calentador_instalado));
+    }
   }
 
   info(): InfoEstacion {
@@ -159,7 +193,7 @@ export class EstacionSimulada {
       hardware: "simulador",
       auth: "ninguna",
       // El simulador no implementa POST /api/ota, así que no anuncia "ota".
-      capacidades: [CAPACIDADES.consignas, CAPACIDADES.diagnostico],
+      capacidades: [CAPACIDADES.consignas, CAPACIDADES.diagnostico, CAPACIDADES.ajustes],
     };
   }
 
@@ -330,6 +364,14 @@ export class EstacionSimulada {
   }
 }
 
+/** Escritura atómica, como la NVS: un corte a medias no deja un archivo roto. */
+function guardarJson(archivo: string, datos: unknown): void {
+  mkdirSync(path.dirname(archivo), { recursive: true });
+  const temporal = `${archivo}.tmp`;
+  writeFileSync(temporal, `${JSON.stringify(datos, null, 2)}\n`);
+  renameSync(temporal, archivo);
+}
+
 // ---------------------------------------------------------------- HTTP
 
 function enviar(res: http.ServerResponse, codigo: number, cuerpo: unknown, cabeceras: Record<string, string> = {}) {
@@ -363,6 +405,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       "/api/info": ["GET"],
       "/api/estado": ["GET"],
       "/api/consignas": ["GET", "PUT"],
+      "/api/ajustes": ["GET", "PUT"],
     };
     const permitidos = rutas[ruta];
     if (!permitidos) return error(res, 404, "no_encontrado", `No existe ${ruta}`);
@@ -375,10 +418,11 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
     if (metodo === "GET") {
       if (ruta === "/api/info") return enviar(res, 200, estacion.info());
       if (ruta === "/api/estado") return enviar(res, 200, estacion.estado());
+      if (ruta === "/api/ajustes") return enviar(res, 200, estacion.ajustes);
       return enviar(res, 200, estacion.consignas);
     }
 
-    // PUT /api/consignas
+    // PUT /api/consignas y PUT /api/ajustes
     if (!(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
       return error(res, 415, "tipo_no_soportado", "El cuerpo debe ser application/json");
     }
@@ -400,6 +444,18 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       }
       if (typeof cuerpo !== "object" || cuerpo === null || Array.isArray(cuerpo)) {
         return error(res, 400, "json_invalido", "El cuerpo debe ser un objeto JSON");
+      }
+      if (ruta === "/api/ajustes") {
+        const r = combinarYValidarAjustes(estacion.ajustes, cuerpo);
+        if (!r.ok) {
+          return error(res, 422, "ajuste_invalido", "Hay ajustes que no valen; no se ha cambiado nada", r.detalles);
+        }
+        try {
+          estacion.aplicarAjustes(r.ajustes);
+        } catch (e) {
+          return error(res, 500, "error_interno", `No se pudieron guardar los ajustes: ${(e as Error).message}`);
+        }
+        return enviar(res, 200, estacion.ajustes);
       }
       const r = combinarYValidar(estacion.consignas, cuerpo);
       if (!r.ok) {

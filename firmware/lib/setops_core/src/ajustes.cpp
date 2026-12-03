@@ -1,0 +1,103 @@
+#include "ajustes.h"
+
+#include <cmath>
+#include <cstring>
+
+namespace setops {
+
+namespace {
+
+const char* const CAMPO_CALENTADOR = "calentador_instalado";
+const char* const CAMPO_ALTITUD = "altitud_m";
+const char* const CAMPO_AUTOCALIBRACION = "co2_autocalibracion";
+
+bool asignar_booleano(const char* campo, JsonVariantConst valor, bool& destino,
+                      std::vector<DetalleError>& errores) {
+  // Solo true o false: ni 0/1, ni "true", ni null.
+  if (!valor.is<bool>()) {
+    errores.push_back({campo, "debe ser true o false"});
+    return false;
+  }
+  destino = valor.as<bool>();
+  return true;
+}
+
+bool asignar_altitud(JsonVariantConst valor, int& destino, std::vector<DetalleError>& errores) {
+  if (!valor.is<double>() || valor.is<bool>()) {
+    errores.push_back({CAMPO_ALTITUD, "debe ser un número entero"});
+    return false;
+  }
+  double numero = valor.as<double>();
+  if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) {
+    errores.push_back({CAMPO_ALTITUD, "debe ser un número entero"});
+    return false;
+  }
+  if (numero < ALTITUD_MINIMA_M || numero > ALTITUD_MAXIMA_M) {
+    errores.push_back({CAMPO_ALTITUD, "debe estar entre " + std::to_string(ALTITUD_MINIMA_M) +
+                                          " y " + std::to_string(ALTITUD_MAXIMA_M)});
+    return false;
+  }
+  destino = static_cast<int>(std::lround(numero));
+  return true;
+}
+
+}  // namespace
+
+Ajustes ajustes_de_fabrica() {
+  Ajustes a;
+  a.calentador_instalado = true;
+  a.altitud_m = 0;
+  a.co2_autocalibracion = false;
+  return a;
+}
+
+bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes& resultado,
+                      std::vector<DetalleError>& errores) {
+  size_t antes = errores.size();
+  Ajustes candidatos = actuales;
+
+  for (JsonPairConst par : cambios) {
+    const char* nombre = par.key().c_str();
+    if (std::strcmp(nombre, CAMPO_CALENTADOR) == 0) {
+      asignar_booleano(CAMPO_CALENTADOR, par.value(), candidatos.calentador_instalado, errores);
+    } else if (std::strcmp(nombre, CAMPO_ALTITUD) == 0) {
+      asignar_altitud(par.value(), candidatos.altitud_m, errores);
+    } else if (std::strcmp(nombre, CAMPO_AUTOCALIBRACION) == 0) {
+      asignar_booleano(CAMPO_AUTOCALIBRACION, par.value(), candidatos.co2_autocalibracion,
+                       errores);
+    } else {
+      errores.push_back({nombre, "campo desconocido"});
+    }
+  }
+
+  if (errores.size() != antes) return false;
+  resultado = candidatos;
+  return true;
+}
+
+void ajustes_a_json(const Ajustes& ajustes, JsonObject destino) {
+  destino[CAMPO_CALENTADOR] = ajustes.calentador_instalado;
+  destino[CAMPO_ALTITUD] = ajustes.altitud_m;
+  destino[CAMPO_AUTOCALIBRACION] = ajustes.co2_autocalibracion;
+}
+
+std::string serializar_ajustes(const Ajustes& ajustes) {
+  JsonDocument documento;
+  ajustes_a_json(ajustes, documento.to<JsonObject>());
+  std::string texto;
+  serializeJson(documento, texto);
+  return texto;
+}
+
+bool ajustes_desde_texto(const std::string& texto, const Ajustes& base, Ajustes& resultado) {
+  JsonDocument documento;
+  if (deserializeJson(documento, texto) != DeserializationError::Ok) return false;
+  if (!documento.is<JsonObjectConst>()) return false;
+  std::vector<DetalleError> errores;
+  Ajustes leidos;
+  if (!combinar_ajustes(base, documento.as<JsonObjectConst>(), leidos, errores)) return false;
+  resultado = leidos;
+  return true;
+}
+
+}  // namespace setops

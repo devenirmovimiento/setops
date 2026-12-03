@@ -1,11 +1,13 @@
-// Lo que la estación guarda en NVS: consignas, nombre, WiFi, si lleva calentador
-// y la contraseña de actualización.
+// Lo que la estación guarda en NVS: consignas, ajustes de la instalación (si lleva
+// calentador, altitud, autocalibración del CO2), nombre, WiFi y la contraseña de
+// actualización.
 #pragma once
 
 #include <Arduino.h>
 
 #include <string>
 
+#include "ajustes.h"
 #include "consignas.h"
 
 namespace almacen {
@@ -25,7 +27,15 @@ bool guardar_nombre(const std::string& nombre);
 bool leer_wifi(String& ssid, String& clave);
 bool guardar_wifi(const String& ssid, const String& clave);
 
-// Si esta caja lleva calentador (solo hay uno para las dos). De fábrica, sí.
+// Ajustes guardados; los de fábrica si no hay o no valen. La primera vez que se leen
+// tras actualizar desde un firmware sin ajustes, se migra el valor de la clave antigua
+// `calentador` (la del portal) y se borra esa clave.
+setops::Ajustes leer_ajustes();
+// Guarda y relee para comprobar. false si no quedaron escritos.
+bool guardar_ajustes(const setops::Ajustes& ajustes);
+
+// Si esta caja lleva calentador (solo hay uno para las dos). Atajos sobre los ajustes,
+// para el portal: cambiarlo conserva los demás ajustes.
 bool leer_calentador();
 bool guardar_calentador(bool instalado);
 

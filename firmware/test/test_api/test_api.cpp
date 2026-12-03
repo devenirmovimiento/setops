@@ -15,6 +15,10 @@ Instantanea foto;
 bool guardado_ok;
 int guardados;
 Consignas ultimas_guardadas;
+Ajustes ajustes;
+bool ajustes_guardados_ok;
+int ajustes_guardados;
+Ajustes ultimos_ajustes_guardados;
 Entorno entorno;
 
 Instantanea foto_base() {
@@ -53,10 +57,11 @@ Respuesta pedir(const char* metodo, const char* ruta) {
   return atender(p, entorno);
 }
 
-Respuesta put(const std::string& cuerpo, const char* tipo = "application/json") {
+Respuesta put(const std::string& cuerpo, const char* tipo = "application/json",
+              const char* ruta = "/api/consignas") {
   Peticion p;
   p.metodo = "PUT";
-  p.ruta = "/api/consignas";
+  p.ruta = ruta;
   if (tipo != nullptr) {
     p.tiene_tipo_contenido = true;
     p.tipo_contenido = tipo;
@@ -110,6 +115,15 @@ void setUp() {
     return guardado_ok;
   };
   entorno.instantanea = []() { return foto; };
+  ajustes = ajustes_de_fabrica();
+  ajustes_guardados_ok = true;
+  ajustes_guardados = 0;
+  entorno.ajustes = &ajustes;
+  entorno.guardar_ajustes = [](const Ajustes& a) {
+    ajustes_guardados++;
+    ultimos_ajustes_guardados = a;
+    return ajustes_guardados_ok;
+  };
 }
 
 void tearDown() {}
@@ -122,7 +136,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -132,13 +146,14 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(3, lista.size());
+  TEST_ASSERT_EQUAL(4, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::AJUSTES, lista[3].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -432,11 +447,113 @@ void test_metodo_no_permitido_lleva_allow() {
   TEST_ASSERT_EQUAL_STRING("GET", r.allow.c_str());
 }
 
+// --- /api/ajustes ---
+
+const char* const AJUSTES_FABRICA =
+    "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false}";
+
+Respuesta put_ajustes(const std::string& cuerpo, const char* tipo = "application/json") {
+  return put(cuerpo, tipo, "/api/ajustes");
+}
+
+void test_get_ajustes() {
+  Respuesta r = pedir("GET", "/api/ajustes");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(AJUSTES_FABRICA, r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL_STRING("", r.allow.c_str());
+}
+
+void test_put_ajustes_parcial() {
+  Respuesta r = put_ajustes("{\"calentador_instalado\": false, \"altitud_m\": 620}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  const char* esperado =
+      "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":false}";
+  TEST_ASSERT_EQUAL_STRING(esperado, r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(1, ajustes_guardados);
+  TEST_ASSERT_FALSE(ultimos_ajustes_guardados.calentador_instalado);
+  TEST_ASSERT_EQUAL(620, ultimos_ajustes_guardados.altitud_m);
+  // En uso desde ya (el lazo los lee en el siguiente ciclo) y en el siguiente GET.
+  TEST_ASSERT_FALSE(ajustes.calentador_instalado);
+  TEST_ASSERT_EQUAL_STRING(esperado, pedir("GET", "/api/ajustes").cuerpo.c_str());
+  // Las consignas no se tocan.
+  TEST_ASSERT_EQUAL(0, guardados);
+  TEST_ASSERT_EQUAL_STRING(FABRICA, pedir("GET", "/api/consignas").cuerpo.c_str());
+}
+
+void test_put_ajustes_rechazado() {
+  Respuesta r = put_ajustes("{\"calentador_instalado\":false,\"altitud_m\":4000,"
+                            "\"co2_autocalibracion\":1,\"altitud\":10}");
+  TEST_ASSERT_EQUAL(422, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"error\":{\"codigo\":\"ajuste_invalido\","
+      "\"mensaje\":\"Hay ajustes que no valen; no se ha cambiado nada\","
+      "\"detalles\":["
+      "{\"campo\":\"altitud_m\",\"motivo\":\"debe estar entre 0 y 3000\"},"
+      "{\"campo\":\"co2_autocalibracion\",\"motivo\":\"debe ser true o false\"},"
+      "{\"campo\":\"altitud\",\"motivo\":\"campo desconocido\"}]}}",
+      r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(0, ajustes_guardados);
+  TEST_ASSERT_TRUE(ajustes.calentador_instalado);
+  TEST_ASSERT_EQUAL_STRING(AJUSTES_FABRICA, pedir("GET", "/api/ajustes").cuerpo.c_str());
+}
+
+void test_put_ajustes_campo_desconocido() {
+  espera_error(put_ajustes("{\"calentador\":false}"), 422, "ajuste_invalido");
+  // Un grupo de consignas no es un ajuste.
+  espera_error(put_ajustes("{\"humedad\":{\"objetivo_pct\":92}}"), 422, "ajuste_invalido");
+  TEST_ASSERT_EQUAL(0, ajustes_guardados);
+}
+
+void test_put_ajustes_json_invalido_y_tipo() {
+  espera_error(put_ajustes("{\"altitud_m\":"), 400, "json_invalido");
+  espera_error(put_ajustes("[true]"), 400, "json_invalido");
+  espera_error(put_ajustes("{}", nullptr), 415, "tipo_no_soportado");
+  espera_error(put_ajustes("{}", "text/plain"), 415, "tipo_no_soportado");
+  TEST_ASSERT_EQUAL(200, put_ajustes("{}", "application/json; charset=utf-8").codigo);
+  TEST_ASSERT_EQUAL(1, ajustes_guardados);
+}
+
+void test_put_ajustes_cuerpo_demasiado_grande() {
+  std::string grande = "{\"altitud_m\":100" + std::string(2048, ' ') + "}";
+  espera_error(put_ajustes(grande), 413, "cuerpo_demasiado_grande");
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/ajustes";
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.longitud_cuerpo = 1000000;
+  espera_error(atender(p, entorno), 413, "cuerpo_demasiado_grande");
+  TEST_ASSERT_EQUAL(0, ajustes_guardados);
+}
+
+void test_put_ajustes_fallo_al_guardar() {
+  ajustes_guardados_ok = false;
+  espera_error(put_ajustes("{\"calentador_instalado\":false}"), 500, "error_interno");
+  TEST_ASSERT_TRUE(ajustes.calentador_instalado);
+  TEST_ASSERT_EQUAL_STRING(AJUSTES_FABRICA, pedir("GET", "/api/ajustes").cuerpo.c_str());
+}
+
+void test_ajustes_metodo_no_permitido_lleva_allow() {
+  const char* metodos[] = {"POST", "DELETE", "PATCH"};
+  for (const char* metodo : metodos) {
+    Respuesta r = pedir(metodo, "/api/ajustes");
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("GET, PUT", r.allow.c_str());
+  }
+}
+
+void test_ajustes_mientras_arranca() {
+  entorno.ajustes = nullptr;
+  espera_error(pedir("GET", "/api/ajustes"), 503, "ocupado");
+  espera_error(put_ajustes("{}"), 503, "ocupado");
+}
+
 void test_ruta_que_no_existe() {
   espera_error(pedir("GET", "/api/nada"), 404, "no_encontrado");
   espera_error(pedir("GET", "/api"), 404, "no_encontrado");
   espera_error(pedir("GET", "/api/estado/"), 404, "no_encontrado");
   espera_error(pedir("PUT", "/api/consignas/humedad"), 404, "no_encontrado");
+  espera_error(pedir("GET", "/api/ajustes/altitud_m"), 404, "no_encontrado");
   TEST_ASSERT_EQUAL_STRING("", pedir("GET", "/api/nada").allow.c_str());
 }
 
@@ -469,6 +586,15 @@ int main(int, char**) {
   RUN_TEST(test_put_cuerpo_demasiado_grande);
   RUN_TEST(test_put_fallo_al_guardar);
   RUN_TEST(test_metodo_no_permitido_lleva_allow);
+  RUN_TEST(test_get_ajustes);
+  RUN_TEST(test_put_ajustes_parcial);
+  RUN_TEST(test_put_ajustes_rechazado);
+  RUN_TEST(test_put_ajustes_campo_desconocido);
+  RUN_TEST(test_put_ajustes_json_invalido_y_tipo);
+  RUN_TEST(test_put_ajustes_cuerpo_demasiado_grande);
+  RUN_TEST(test_put_ajustes_fallo_al_guardar);
+  RUN_TEST(test_ajustes_metodo_no_permitido_lleva_allow);
+  RUN_TEST(test_ajustes_mientras_arranca);
   RUN_TEST(test_ruta_que_no_existe);
   RUN_TEST(test_es_ruta_api);
   return UNITY_END();

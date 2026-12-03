@@ -144,6 +144,25 @@ void test_calentador_no_instalado_nunca_enciende() {
   TEST_ASSERT_EQUAL(0, s.calentador.bloqueo_restante_s);
 }
 
+void test_quitar_el_calentador_encendido_lo_apaga_en_el_siguiente_ciclo() {
+  // PUT /api/ajustes con calentador_instalado: false mientras calienta.
+  entradas.temperatura_c = 10.0;
+  espera(avanzar(0, 50).calentador, true, motivo::BAJO_CONSIGNA);
+  entradas.calentador_instalado = false;
+  const SalidasControl& quitado = ciclo(51);
+  TEST_ASSERT_FALSE(quitado.calentador.instalado);
+  espera(quitado.calentador, false, motivo::NO_INSTALADO);
+  TEST_ASSERT_EQUAL(0, quitado.calentador.encendido_s);
+  TEST_ASSERT_EQUAL(0, quitado.calentador.bloqueo_restante_s);
+  espera(avanzar(52, 100).calentador, false, motivo::NO_INSTALADO);
+
+  // Al volver a ponerlo decide de nuevo y el tiempo máximo cuenta desde cero.
+  entradas.calentador_instalado = true;
+  const SalidasControl& repuesto = ciclo(101);
+  espera(repuesto.calentador, true, motivo::BAJO_CONSIGNA);
+  TEST_ASSERT_EQUAL(0, repuesto.calentador.encendido_s);
+}
+
 // --- CO2 y renovación ---
 
 void test_co2_alto_enciende_el_ventilador_con_histeresis() {
@@ -512,6 +531,7 @@ int main(int, char**) {
   RUN_TEST(test_humedad_usa_las_consignas_nuevas_en_el_siguiente_ciclo);
   RUN_TEST(test_temperatura_histeresis);
   RUN_TEST(test_calentador_no_instalado_nunca_enciende);
+  RUN_TEST(test_quitar_el_calentador_encendido_lo_apaga_en_el_siguiente_ciclo);
   RUN_TEST(test_co2_alto_enciende_el_ventilador_con_histeresis);
   RUN_TEST(test_renovacion_periodica_aunque_el_co2_este_bien);
   RUN_TEST(test_renovacion_sigue_el_periodo_nuevo_sin_esperar_al_viejo);

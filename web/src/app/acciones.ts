@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { motorAlertas } from "@/lib/alertas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { DireccionInvalida } from "@/lib/api-estacion/direccion";
 import { buscarEnLaRed } from "@/lib/descubrimiento";
@@ -45,6 +46,16 @@ export async function buscar(): Promise<EstadoFormulario> {
   } catch (e) {
     return { ok: false, mensaje: (e as Error).message };
   }
+}
+
+/** Manda una notificación de prueba por cada canal de alertas configurado. */
+export async function probarNotificacion(): Promise<EstadoFormulario> {
+  const resultados = await motorAlertas().probar();
+  if (resultados.length === 0) {
+    return { ok: false, mensaje: "No hay ningún canal de notificación configurado." };
+  }
+  const partes = resultados.map((r) => (r.ok ? `${r.canal}: enviada` : `${r.canal}: ha fallado, ${r.error}`));
+  return { ok: resultados.every((r) => r.ok), mensaje: `Notificación de prueba: ${partes.join("; ")}.` };
 }
 
 export async function eliminar(datos: FormData): Promise<void> {

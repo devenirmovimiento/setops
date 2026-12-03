@@ -180,6 +180,31 @@ h2 {
   font-weight: 600;
 }
 
+.alertas {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+
+.alertas li {
+  display: grid;
+  gap: 0.1rem;
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+}
+
+.alertas li.grave {
+  background: #f5ddd7;
+  color: var(--rojo);
+  border-left-color: var(--rojo);
+}
+
 .conexion {
   font-size: 0.85rem;
   color: var(--suave);
@@ -707,5 +732,17 @@ select {
 
   .actuador .detalle {
     grid-column: 1 / -1;
+  }
+}
+
+/* Historial de alertas resueltas: la primera columna lleva dos horas (inicio – fin). */
+.alertas-resueltas .evento {
+  grid-template-columns: 15rem 4.5rem 1fr;
+}
+
+@media (max-width: 40rem) {
+  .alertas-resueltas .evento {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
   }
 }

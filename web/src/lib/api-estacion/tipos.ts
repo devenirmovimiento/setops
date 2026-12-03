@@ -39,7 +39,12 @@ export interface InfoEstacion {
 }
 
 /** Capacidades conocidas de `/api/info` (docs/api.md, «Capacidades»). */
-export const CAPACIDADES = { consignas: "consignas", ota: "ota", diagnostico: "diagnostico" } as const;
+export const CAPACIDADES = {
+  consignas: "consignas",
+  ota: "ota",
+  diagnostico: "diagnostico",
+  ajustes: "ajustes",
+} as const;
 
 export interface LecturaSht45 {
   ok: boolean;
@@ -152,6 +157,19 @@ export interface Consignas {
 
 /** Cuerpo de `PUT /api/consignas`: todos o solo algunos grupos y campos. */
 export type ConsignasParciales = { [G in keyof Consignas]?: Partial<Consignas[G]> };
+
+/** `GET /api/ajustes` (capacidad `ajustes`): lo que describe la instalación, no el cultivo. */
+export interface Ajustes {
+  /** Si esta caja lleva calentador. Quitarlo con él encendido lo apaga en el siguiente ciclo. */
+  calentador_instalado: boolean;
+  /** Altitud de la caja, entero de 0 a 3000. */
+  altitud_m: number;
+  /** Autocalibración del SCD40. De fábrica apagada: en una cámara cerrada no hay aire de ~400 ppm. */
+  co2_autocalibracion: boolean;
+}
+
+/** Cuerpo de `PUT /api/ajustes`: todos o solo algunos campos. */
+export type AjustesParciales = Partial<Ajustes>;
 
 export interface DetalleError {
   campo: string;
