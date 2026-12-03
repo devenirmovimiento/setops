@@ -4,11 +4,15 @@
   --tinta: #2b2721;
   --suave: #6f675b;
   --borde: #ddd5c6;
+  /* Borde de campos y botones: 3:1 sobre papel, fondo y ámbar claro (WCAG 1.4.11). */
+  --borde-campo: #8a8070;
   --musgo: #4d6b3c;
   --musgo-claro: #e3ecd9;
-  --ambar: #a3611b;
+  /* Contraste de texto comprobado en tests/accesibilidad.test.ts (AA, 4,5:1). */
+  --ambar: #8c5316;
   --ambar-claro: #f6e7d2;
   --rojo: #a23b2a;
+  --rojo-claro: #f5ddd7;
   --radio: 10px;
   color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -23,6 +27,58 @@
 body {
   margin: 0;
   line-height: 1.5;
+}
+
+/* Foco visible en todo lo que se puede activar con el teclado. */
+:focus-visible {
+  outline: 3px solid var(--musgo);
+  outline-offset: 2px;
+}
+
+/* El destino del enlace «Saltar al contenido» recibe el foco, pero no hace falta marcarlo. */
+main:focus {
+  outline: none;
+}
+
+/* Oculto a la vista, pero lo leen los lectores de pantalla. */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Primer elemento con foco de cada página: solo se ve al llegar con el tabulador. */
+.saltar {
+  position: absolute;
+  left: 0.75rem;
+  top: -10rem;
+  z-index: 10;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  background: var(--musgo);
+  color: #fff;
+  font-weight: 600;
+}
+
+.saltar:focus {
+  top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 main {
@@ -85,6 +141,18 @@ h2 {
 .ayuda {
   color: var(--suave);
   font-size: 0.85rem;
+}
+
+.refresco {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+button.pequeno {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.8rem;
 }
 
 .vacio {
@@ -154,8 +222,11 @@ h2 {
   text-decoration: underline;
 }
 
+/* Último estado conocido de una estación caída: atenuado sin bajar el contraste del texto. */
 .tarjeta.caducada {
-  opacity: 0.6;
+  background: var(--fondo);
+  border-style: dashed;
+  border-color: var(--borde-campo);
 }
 
 .avisos {
@@ -175,7 +246,7 @@ h2 {
 }
 
 .avisos li.grave {
-  background: #f5ddd7;
+  background: var(--rojo-claro);
   color: var(--rojo);
   font-weight: 600;
 }
@@ -200,7 +271,7 @@ h2 {
 }
 
 .alertas li.grave {
-  background: #f5ddd7;
+  background: var(--rojo-claro);
   color: var(--rojo);
   border-left-color: var(--rojo);
 }
@@ -317,7 +388,7 @@ input {
   min-width: 14rem;
   font: inherit;
   padding: 0.45rem 0.6rem;
-  border: 1px solid var(--borde);
+  border: 1px solid var(--borde-campo);
   border-radius: 8px;
   background: var(--papel);
 }
@@ -557,6 +628,53 @@ button.discreto {
   opacity: 0.75;
 }
 
+.resumen-serie {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+}
+
+.tabla-grafica {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 0.85rem;
+}
+
+.tabla-grafica summary {
+  cursor: pointer;
+  color: var(--musgo);
+}
+
+.tabla-desplazable {
+  max-height: 20rem;
+  overflow-y: auto;
+  margin-top: 0.4rem;
+}
+
+.tabla-grafica table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla-grafica caption {
+  text-align: left;
+  color: var(--suave);
+  padding-bottom: 0.3rem;
+}
+
+.tabla-grafica th,
+.tabla-grafica td {
+  padding: 0.15rem 1rem 0.15rem 0;
+  border-bottom: 1px solid var(--borde);
+  text-align: left;
+}
+
+.tabla-grafica td {
+  text-align: right;
+}
+
+.tabla-grafica th[scope="row"] {
+  font-weight: 400;
+}
+
 .resumen-actividad {
   margin: 0.2rem 0 0.3rem;
   padding: 0;
@@ -640,13 +758,13 @@ button.discreto {
 
 .campo.invalido input {
   border-color: var(--rojo);
-  background: #f5ddd7;
+  background: var(--rojo-claro);
 }
 
 select {
   font: inherit;
   padding: 0.45rem 0.6rem;
-  border: 1px solid var(--borde);
+  border: 1px solid var(--borde-campo);
   border-radius: 8px;
   background: var(--papel);
   flex: 1;
@@ -663,7 +781,7 @@ select {
 }
 
 .resultado.mal {
-  background: #f5ddd7;
+  background: var(--rojo-claro);
 }
 
 .resultado ul {

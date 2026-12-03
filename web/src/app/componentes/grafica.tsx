@@ -2,7 +2,9 @@
 // el navegador). Dibuja la serie medida y, superpuesta, la consigna: una banda
 // objetivo ± banda (humedad y temperatura) o una línea de máximo (CO₂). Debajo, una
 // franja por cada actuador que actúa sobre esa magnitud, con la fracción de cada cubo
-// en que estuvo encendido (altura de la barra), y un resumen en texto.
+// en que estuvo encendido (altura de la barra), y un resumen en texto. Para quien no ve
+// la gráfica: mínimo, máximo, media y último valor del rango en texto, y una tabla
+// desplegable con la media de cada hora.
 
 import {
   escalaY,
@@ -10,8 +12,10 @@ import {
   marcasX,
   porcentajeActividad,
   resumenActividad,
+  resumenSerie,
   tramos,
   tramosActividad,
+  valoresPorHora,
   type PuntoSerie,
 } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
@@ -69,6 +73,18 @@ function fmt(v: number, decimales: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
 }
 
+/** «3 dic, 14:00» en el reloj de `zona`. */
+function fechaHora(t: number, zona: string): string {
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: zona,
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(t * 1000));
+}
+
 export function Grafica(props: Props) {
   const { titulo, unidad, decimales, minimoRango, campo, consigna, puntos, desde_s, hasta_s, cubo_s, tono, zona } = props;
   const actuadores = props.actuadores ?? [];
@@ -105,6 +121,10 @@ export function Grafica(props: Props) {
     ps.map((p, i) => `${i ? "L" : "M"}${xc(p.t).toFixed(1)},${py(p.v as number).toFixed(1)}`).join("");
 
   const ultimo = [...serie].reverse().find((p) => p.v !== null);
+  const resumen = resumenSerie(serie);
+  const porHora = valoresPorHora(serie, zona);
+  const idResumen = `resumen-${campo}`;
+  const conUnidad = (v: number) => `${fmt(v, decimales)} ${unidad}`;
   const mx = marcasX(desde_s, hasta_s, zona);
   const conHora = hasta_s - desde_s <= 2 * 86_400;
   const descripcionConsigna = consigna.tipo === "banda" ? "banda de consigna" : "máximo de consigna";
@@ -137,6 +157,7 @@ export function Grafica(props: Props) {
       <svg
         viewBox={`0 0 ${ANCHO} ${altoTotal}`}
         role="img"
+        aria-describedby={idResumen}
         aria-label={
           (conDatos ? `${titulo}: histórico con ${descripcionConsigna}` : `${titulo}: sin datos en este periodo`) +
           etiquetaFranjas
@@ -222,12 +243,47 @@ export function Grafica(props: Props) {
           </text>
         ) : null}
       </svg>
+      <p className="resumen-serie" id={idResumen}>
+        {resumen
+          ? `En el periodo: mínimo ${conUnidad(resumen.minimo)}, máximo ${conUnidad(resumen.maximo)}, ` +
+            `media ${conUnidad(resumen.media)}, último ${conUnidad(resumen.ultimo)}.`
+          : "Sin datos en este periodo."}
+      </p>
       {franjas.length ? (
         <ul className="resumen-actividad">
           {franjas.map((f) => (
             <li key={f.campo}>{f.texto}</li>
           ))}
         </ul>
+      ) : null}
+      {porHora.length ? (
+        <details className="tabla-grafica">
+          <summary>Ver los datos en una tabla (media de cada hora)</summary>
+          {/* Desplazable con el teclado: recibe el foco. */}
+          <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={`Tabla de ${titulo}`}>
+            <table>
+              <caption>
+                {titulo}: media de cada hora, en {unidad}. Horas en la zona {zona}.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Hora</th>
+                  <th scope="col">
+                    {titulo} ({unidad})
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {porHora.map((f) => (
+                  <tr key={f.t}>
+                    <th scope="row">{fechaHora(f.t, zona)}</th>
+                    <td>{f.media === null ? "sin dato" : fmt(f.media, decimales)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       ) : null}
     </figure>
   );

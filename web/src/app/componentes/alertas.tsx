@@ -1,13 +1,24 @@
 import { haceCuanto, type Alerta } from "@/lib/alertas";
+import { anunciablesDeAlertas } from "@/lib/anuncios";
+import { AnuncioNuevos } from "./anuncio";
 
 /**
  * Alertas activas de una estación (src/lib/alertas.ts): lo que lleva mal más que su
- * espera. Nada si no hay ninguna.
+ * espera; la lista no se pinta si no hay ninguna. Como los avisos, no es región viva
+ * (cambia «desde hace…» en cada refresco): solo se anuncia la alerta que aparece.
  */
 export function AlertasActivas({ alertas, ahora }: { alertas: Alerta[]; ahora: number }) {
-  if (alertas.length === 0) return null;
   return (
-    <ul className="alertas" role="alert" aria-label="Alertas activas">
+    <>
+      <AnuncioNuevos elementos={anunciablesDeAlertas(alertas)} />
+      {alertas.length ? <ListaAlertas alertas={alertas} ahora={ahora} /> : null}
+    </>
+  );
+}
+
+function ListaAlertas({ alertas, ahora }: { alertas: Alerta[]; ahora: number }) {
+  return (
+    <ul className="alertas" aria-label="Alertas activas">
       {alertas.map((a) => (
         <li key={a.id} className={a.gravedad === "grave" ? "grave" : undefined} data-regla={a.regla}>
           <strong>Alerta: {a.titulo}</strong>
