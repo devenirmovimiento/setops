@@ -128,6 +128,27 @@ h2 {
   font-size: 0.9rem;
 }
 
+a.marca {
+  text-decoration: none;
+}
+
+.navegacion {
+  margin-left: auto;
+  display: flex;
+  gap: 1rem;
+}
+
+.navegacion a {
+  color: var(--musgo);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 30rem) {
+  .lema {
+    display: none;
+  }
+}
+
 .titulo-seccion {
   display: flex;
   flex-wrap: wrap;
@@ -628,6 +649,38 @@ button.discreto {
   opacity: 0.75;
 }
 
+/* Marcas del diario de cultivo: cambio de fase (triángulo, musgo) y cosecha (punto, ámbar). */
+.grafica .marca-cultivo line {
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.grafica .marca-fase line {
+  stroke: var(--musgo);
+}
+
+.grafica .marca-fase path {
+  fill: var(--musgo);
+}
+
+.grafica .marca-cosecha line {
+  stroke: var(--ambar);
+}
+
+.grafica .marca-cosecha circle {
+  fill: var(--ambar);
+}
+
+.resumen-marcas li::before {
+  content: "▼ ";
+  color: var(--musgo);
+}
+
+.resumen-marcas li.marca-cosecha::before {
+  content: "● ";
+  color: var(--ambar);
+}
+
 .resumen-serie {
   margin: 0.2rem 0 0;
   font-size: 0.85rem;
@@ -811,6 +864,149 @@ select {
   color: var(--musgo);
 }
 
+/* Cultivos (src/app/cultivos/) y el cultivo en curso del panel. */
+.cultivos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+}
+
+.tarjeta-cabecera h3 {
+  margin: 0;
+  flex: 1;
+  font-size: 1.05rem;
+}
+
+.tarjeta.en-curso {
+  border-left: 4px solid var(--musgo);
+}
+
+.estado-cultivo {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--suave);
+}
+
+.en-curso .estado-cultivo {
+  color: var(--musgo);
+}
+
+#cultivo .titulo-seccion a,
+.cultivos a,
+.panel .meta a,
+.vacio a {
+  color: var(--musgo);
+}
+
+a.boton {
+  padding: 0.3rem 0.9rem;
+  border-radius: 8px;
+  background: var(--musgo);
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.datos-cultivo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0;
+}
+
+.datos-cultivo dt {
+  color: var(--suave);
+  font-size: 0.8rem;
+}
+
+.datos-cultivo dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.notas-cultivo {
+  margin: 0;
+  white-space: pre-line;
+  max-width: 44rem;
+}
+
+.formulario-cultivo {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 44rem;
+}
+
+textarea {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--borde-campo);
+  border-radius: 8px;
+  background: var(--papel);
+  width: 100%;
+  resize: vertical;
+}
+
+.formulario-cultivo input.corto {
+  flex: 0 1 12rem;
+  min-width: 10rem;
+}
+
+.formulario-cultivo .campo input,
+.formulario-cultivo .campo select {
+  min-width: 0;
+  width: 100%;
+}
+
+.tipos-anotacion {
+  margin: 0;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+}
+
+.tipos-anotacion legend {
+  font-size: 0.9rem;
+  padding: 0;
+  margin-bottom: 0.2rem;
+}
+
+.tipos-anotacion input {
+  flex: none;
+  min-width: 0;
+}
+
+.diario .evento {
+  grid-template-columns: 8rem 7.5rem 1fr auto;
+}
+
+.diario .anotacion-fase .gravedad {
+  color: var(--musgo);
+}
+
+.diario .anotacion-cosecha .gravedad {
+  color: var(--ambar);
+}
+
+.diario .anotacion-incidencia .gravedad {
+  color: var(--rojo);
+}
+
+.diario .mensaje {
+  white-space: pre-line;
+}
+
+.editar-cultivo summary {
+  cursor: pointer;
+  color: var(--musgo);
+  margin-bottom: 0.75rem;
+}
+
 @media (max-width: 30rem) {
   .evento {
     grid-template-columns: 1fr auto;
@@ -818,6 +1014,10 @@ select {
 
   .evento .mensaje {
     grid-column: 1 / -1;
+  }
+
+  .diario .evento {
+    grid-template-columns: 1fr auto;
   }
 
   .actuador {

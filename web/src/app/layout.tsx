@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,8 +15,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           Saltar al contenido
         </a>
         <header className="cabecera">
-          <span className="marca">setops</span>
+          <Link href="/" className="marca">
+            setops
+          </Link>
           <span className="lema">estaciones de fructificación</span>
+          <nav className="navegacion" aria-label="Secciones">
+            <Link href="/">Estaciones</Link>
+            <Link href="/cultivos">Cultivos</Link>
+          </nav>
         </header>
         <main id="contenido" tabIndex={-1}>
           {children}

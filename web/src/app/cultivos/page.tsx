@@ -1,0 +1,71 @@
+import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
+import { listarEstaciones } from "@/lib/estaciones";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { FormularioCultivo } from "../componentes/formularios-cultivo";
+import { ListaCultivos } from "../componentes/lista-cultivos";
+
+export const dynamic = "force-dynamic";
+
+/** Cultivos de todas las estaciones y alta de uno nuevo (`?estacion=<id>` la deja elegida). */
+export default async function Cultivos({ searchParams }: { searchParams: Promise<{ estacion?: string | string[] }> }) {
+  const { estacion: pedida } = await searchParams;
+  const zona = zonaHoraria();
+  const ahora_s = ahoraSegundos();
+  const cultivos = listarCultivos();
+  const enCurso = cultivos.filter((c) => c.fin === null);
+  const cerrados = cultivos.filter((c) => c.fin !== null);
+  const estaciones = listarEstaciones().map((e) => ({
+    id: e.id,
+    nombre: e.nombre,
+    ocupada: enCurso.find((c) => c.estacion_id === e.id)?.nombre ?? null,
+  }));
+  const elegida = typeof pedida === "string" && /^\d+$/.test(pedida) ? Number(pedida) : undefined;
+  const libres = estaciones.filter((e) => e.ocupada === null);
+
+  return (
+    <>
+      <section>
+        <h1>Cultivos</h1>
+        <p className="vacio">
+          Cada cultivo es un lote en una estación, de su inicio a su cierre, con un diario de notas, cambios de fase,
+          cosechas e incidencias. Una estación tiene como mucho un cultivo en curso.
+        </p>
+        <h2>En curso</h2>
+        {enCurso.length === 0 ? (
+          <p className="vacio">Ninguna estación tiene un cultivo en curso.</p>
+        ) : (
+          <ListaCultivos cultivos={enCurso} ahora_s={ahora_s} zona={zona} />
+        )}
+      </section>
+
+      <section id="nuevo">
+        <h2>Empezar un cultivo</h2>
+        {estaciones.length === 0 ? (
+          <p className="vacio">Primero da de alta una estación en la portada.</p>
+        ) : libres.length === 0 ? (
+          <p className="vacio">Todas las estaciones tienen un cultivo en curso: cierra uno para empezar otro.</p>
+        ) : (
+          <FormularioCultivo
+            estaciones={estaciones}
+            valores={{
+              estacion: libres.some((e) => e.id === elegida) ? elegida : libres.length === 1 ? libres[0].id : undefined,
+              nombre: "",
+              especie: "",
+              sustrato: "",
+              sustrato_g: null,
+              inicio: fechaFormulario(ahora_s, zona),
+              notas: "",
+            }}
+          />
+        )}
+      </section>
+
+      {cerrados.length > 0 ? (
+        <section>
+          <h2>Cerrados</h2>
+          <ListaCultivos cultivos={cerrados} ahora_s={ahora_s} zona={zona} />
+        </section>
+      ) : null}
+    </>
+  );
+}

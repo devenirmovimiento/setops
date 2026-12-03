@@ -233,6 +233,16 @@ haya varios navegadores con el panel abierto.
   valores de fábrica—, shiitake y melena de león) y puedes guardar los tuyos con
   «Guardar perfil» (tabla `perfiles` del SQLite; un nombre repetido sustituye al
   anterior). Los perfiles no tocan los tiempos máximos: son salvaguardas de cada caja.
+- **Cultivos** (`/cultivos`, enlace en la cabecera): cada cultivo es un lote en una
+  estación (nombre, especie, sustrato y su peso, inicio, cierre y notas) con un
+  **diario** de notas, cambios de fase, cosechas (con su peso) e incidencias, en las
+  tablas `cultivos` y `anotaciones` (`src/lib/cultivos.ts`). Una estación tiene como
+  mucho un cultivo en curso; al cerrarlo queda libre para el siguiente. La página de
+  cada cultivo suma lo cosechado y, si se anotó el peso del sustrato, da la
+  **eficiencia biológica** (gramos cosechados por cada 100 g de sustrato). El panel de la
+  estación muestra el cultivo en curso con sus días y un botón «Anotar», y las gráficas
+  marcan con una línea vertical cada cambio de fase (▼) y cada cosecha (●), también
+  listados en texto bajo cada gráfica. Al quitar una estación se borran sus cultivos.
 - **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
@@ -389,6 +399,8 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
+| `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha y marcas de las gráficas |
+| `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
