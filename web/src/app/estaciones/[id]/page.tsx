@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CAPACIDADES } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, type IdActuador } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { listarPerfiles } from "@/lib/perfiles";
@@ -10,11 +10,18 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioConsignas } from "../../componentes/formulario-consignas";
-import { Grafica } from "../../componentes/grafica";
+import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { ListaEventos } from "../../componentes/lista-eventos";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
 export const dynamic = "force-dynamic";
+
+const ACTUADORES_FRANJA = {
+  atomizador_a: { campo: "atomizador_a_on", nombre: "Atomizador A", corto: "Atom. A", verbo: "ha nebulizado" },
+  atomizador_b: { campo: "atomizador_b_on", nombre: "Atomizador B", corto: "Atom. B", verbo: "ha nebulizado" },
+  ventilador: { campo: "ventilador_on", nombre: "Ventilador", corto: "Vent.", verbo: "ha ventilado" },
+  calentador: { campo: "calentador_on", nombre: "Calentador", corto: "Calor", verbo: "ha calentado" },
+} satisfies Record<IdActuador, ActuadorFranja>;
 
 function n(v: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
@@ -45,6 +52,10 @@ export default async function PanelEstacion({
   const incompatible = avisoIncompatible(estacion);
   // `capacidades` null = aún sin leer (alta anterior): se ofrece como hasta ahora.
   const eventos = listarEventos(estacion.id, { porPagina: 20 });
+  // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
+  // está instalado no se dibuja; si no responde, deciden los datos del periodo.
+  const franjas = (...ids: IdActuador[]) =>
+    ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a) => ACTUADORES_FRANJA[a]);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
 
   return (
@@ -138,6 +149,7 @@ export default async function PanelEstacion({
             campo="humedad_pct"
             consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" }}
             tono="hr"
+            actuadores={franjas("atomizador_a", "atomizador_b")}
             {...comun}
           />
           <Grafica
@@ -148,6 +160,7 @@ export default async function PanelEstacion({
             campo="co2_ppm"
             consigna={{ tipo: "maximo", maximo: "co2_maximo_ppm" }}
             tono="co2"
+            actuadores={franjas("ventilador")}
             {...comun}
           />
           <Grafica
@@ -158,13 +171,15 @@ export default async function PanelEstacion({
             campo="temperatura_c"
             consigna={{ tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" }}
             tono="temp"
+            actuadores={franjas("calentador")}
             {...comun}
           />
         </div>
         <p className="meta">
           Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
           banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
-          la estación o la web estaban apagadas. Horas en la zona {zona}.
+          la estación o la web estaban apagadas. Barras bajo cada gráfica: parte del tiempo en que estuvo encendido
+          cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Horas en la zona {zona}.
         </p>
       </section>
 

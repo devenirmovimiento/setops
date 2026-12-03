@@ -18,7 +18,12 @@ import {
   type Estacion,
 } from "@/lib/estaciones";
 import { PERIODO_INFO_MS, Recolector, avisosDe, conexionDe } from "@/lib/recolector";
-import { EstacionSimulada, arrancarSimulador, type SimuladorEnMarcha, versionFirmwareSimulada } from "../simulador/estacion-simulada";
+import {
+  EstacionSimulada,
+  arrancarSimulador,
+  versionFirmwareSimulada,
+  type SimuladorEnMarcha,
+} from "../simulador/estacion-simulada";
 
 // Respuestas JSON que se rompen a propósito campo a campo: sin tipo a propósito.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
