@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- La portada es un panel general: una línea arriba con cuántas estaciones hay, cuántas
+  conectadas, cuántas alertas activas y cuántos cultivos en curso; en cada tarjeta, una
+  minigráfica de las últimas 24 h junto a la humedad, el CO₂ y la temperatura (con su
+  rango en texto para los lectores de pantalla), si cada medida está «en consigna»,
+  «por debajo» o «por encima», y el cultivo en curso con su día, lo cosechado y el
+  enlace a su página. Sale de la caché del histórico y de lo que ya lee el recolector:
+  ninguna petición nueva a las placas.
 - La imagen Docker lleva la licencia de setops y los avisos de licencias de sus paquetes
   de npm en `/app/LICENSE` y `/app/AVISOS-DE-TERCEROS.txt`, generados al compilar.
 - Recetas de cultivo (`/recetas`, enlazada desde «Cultivos»): listas ordenadas de fases

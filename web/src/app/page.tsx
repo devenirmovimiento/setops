@@ -1,13 +1,14 @@
-import Link from "next/link";
 import { alertasActivas, motorAlertas } from "@/lib/alertas";
 import { listarEstaciones } from "@/lib/estaciones";
+import { cultivoEnCurso } from "@/lib/cultivos";
+import { historicoEnCache } from "@/lib/historico";
+import { resumenPortada } from "@/lib/portada";
 import { recolector } from "@/lib/recolector";
-import { AlertasActivas } from "./componentes/alertas";
+import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "./componentes/auto-refresco";
-import { Avisos, EstadoConexion } from "./componentes/avisos";
 import { FormularioAlta } from "./componentes/formulario-alta";
 import { PruebaAlertas } from "./componentes/prueba-alertas";
-import { TarjetaEstado } from "./componentes/tarjeta-estado";
+import { TarjetaPortada } from "./componentes/tarjeta-portada";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
@@ -17,9 +18,23 @@ export default async function Inicio() {
   const estaciones = listarEstaciones();
   const r = recolector();
   const lecturas = await Promise.all(
-    estaciones.map(async (estacion) => ({ estacion, ...(await r.instantanea(estacion)) })),
+    estaciones.map(async (estacion) => {
+      const instantanea = await r.instantanea(estacion);
+      // Las 24 h salen de la caché del histórico (se recalculan como mucho una vez por
+      // minuto, no en cada refresco de 5 s) y solo si hay algo que dibujar junto.
+      const historico =
+        instantanea.conexion === "conectada" && instantanea.vivo.estado ? historicoEnCache(estacion.id, "24h") : null;
+      return { estacion, ...instantanea, historico, cultivo: cultivoEnCurso(estacion.id) };
+    }),
   );
   const alertas = alertasActivas();
+  const zona = zonaHoraria();
+  const resumen = resumenPortada({
+    estaciones: lecturas.length,
+    conectadas: lecturas.filter((l) => l.conexion === "conectada").length,
+    alertas: alertas.length,
+    cultivos: lecturas.filter((l) => l.cultivo).length,
+  });
   const canales = motorAlertas().canales();
 
   return (
@@ -29,6 +44,11 @@ export default async function Inicio() {
           <h1>Estaciones</h1>
           <AutoRefresco segundos={5} />
         </div>
+        {lecturas.length > 0 ? (
+          <p className="resumen-portada" data-resumen>
+            {resumen}
+          </p>
+        ) : null}
         {lecturas.length === 0 ? (
           <p className="vacio">
             Todavía no hay estaciones. Se dan de alta solas cuando se anuncian por mDNS en la red; si no,
@@ -37,34 +57,18 @@ export default async function Inicio() {
         ) : (
           <ul className="estaciones">
             {lecturas.map((l) => (
-              <li key={l.estacion.id} className="tarjeta" data-estacion={l.estacion.nombre}>
-                <div className="tarjeta-cabecera">
-                  <h2>
-                    <Link href={`/estaciones/${l.estacion.id}`}>{l.estacion.nombre}</Link>
-                  </h2>
-                  <EstadoConexion conexion={l.conexion} />
-                </div>
-                <p className="meta">
-                  {l.estacion.direccion} · {l.estacion.mac} · firmware {l.estacion.version_firmware ?? "?"} ·{" "}
-                  {l.estacion.origen === "mdns" ? "descubierta por mDNS" : "alta manual"}
-                </p>
-                <AlertasActivas alertas={alertas.filter((a) => a.estacion_id === l.estacion.id)} ahora={l.ahora} />
-                <Avisos avisos={l.avisos} />
-                {l.conexion === "conectada" && l.vivo.estado ? <TarjetaEstado estado={l.vivo.estado} /> : null}
-                <div className="pie-tarjeta">
-                  <span className="enlaces-tarjeta">
-                    <Link href={`/estaciones/${l.estacion.id}`} className="enlace-panel">
-                      Panel e histórico →
-                    </Link>
-                    <a href={`/estaciones/${l.estacion.id}/exportar.csv`} className="enlace-panel" download>
-                      CSV de 30 días
-                    </a>
-                  </span>
-                  <Link href={`/estaciones/${l.estacion.id}/quitar`} className="discreto">
-                    Quitar de la lista…
-                  </Link>
-                </div>
-              </li>
+              <TarjetaPortada
+                key={l.estacion.id}
+                estacion={l.estacion}
+                conexion={l.conexion}
+                vivo={l.vivo}
+                avisos={l.avisos}
+                alertas={alertas.filter((a) => a.estacion_id === l.estacion.id)}
+                ahora={l.ahora}
+                historico={l.historico}
+                cultivo={l.cultivo}
+                zona={zona}
+              />
             ))}
           </ul>
         )}
