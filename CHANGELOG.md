@@ -11,6 +11,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Déficit de presión de vapor (VPD) y punto de rocío: en la tarjeta del panel, como
+  medidas secundarias, y en una cuarta gráfica del histórico. Se calculan al leer, de la
+  temperatura y la humedad (sin columnas nuevas). Nuevo aviso «Riesgo de condensación»
+  cuando el punto de rocío queda a menos de 1 °C de la temperatura.
 - Página «Cableado» (`/cableado`): esquema de conexión de una caja (ESP32, sensores,
   MOSFET, cargas, fuente con fusible y condensador) con su tabla de cables, en tres
   variantes: base, con calentador y atomizador por pulso. Se genera de

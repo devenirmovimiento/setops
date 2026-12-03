@@ -280,6 +280,17 @@ haya varios navegadores con el panel abierto.
   Los ratos sin datos (estación o web apagadas) salen como huecos. Bajo cada gráfica,
   en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
   desplegable con la media de cada hora, para quien no ve la gráfica.
+- **VPD y punto de rocío** (`src/lib/psicrometria.ts`): la tarjeta del panel muestra,
+  bajo las tres medidas, el déficit de presión de vapor (kPa, presión de saturación de
+  Tetens) y el punto de rocío (°C, Magnus con 17,625 y 243,04), y el histórico añade una
+  cuarta gráfica, «Déficit de presión de vapor», sin consigna. No se guardan: se calculan
+  al leer a partir de `temperatura_c` y `humedad_pct`, así que valen también para las
+  lecturas antiguas; sin uno de los dos datos salen como «—» o como hueco. En 7 días o
+  más es una aproximación, porque sale de la media de temperatura y de humedad de cada
+  cubo y no de la media de los VPD. Si el punto de rocío queda a menos de 1 °C de la
+  temperatura, el panel y la portada muestran el aviso «Riesgo de condensación: el aire
+  está casi saturado» (un aviso, no una alerta: no se notifica ni va al registro). El
+  CSV no cambia: son las lecturas tal cual.
 - **Exportar a CSV** (`GET /estaciones/<id>/exportar.csv?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`,
   al pie del histórico del panel y en cada tarjeta de la portada): las lecturas tal cual
   se guardaron, una por minuto y sin promediar, de los días pedidos (ambos incluidos, en
@@ -588,7 +599,7 @@ estaciones simuladas en puertos libres de `127.0.0.1` (`caja1` y `caja2`, esta c
 caído), las da de alta en una base SQLite temporal, compila la web si no hay compilación o
 si `src/` es más nueva que ella y la sirve con `next start` (`SETOPS_DB` temporal,
 `SETOPS_MDNS=no`). Comprueba que `GET /api/salud` da 200, que la portada lista las
-estaciones conectadas, que el panel muestra humedad, CO₂ y temperatura y las tres gráficas,
+estaciones conectadas, que el panel muestra humedad, CO₂ y temperatura y las cuatro gráficas,
 que el fallo del SHT45 sale como aviso y que una estación inexistente da 404. No necesita red
 exterior; al terminar cierra los procesos y borra los temporales. `npm test` no la ejecuta.
 
@@ -611,6 +622,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
+| `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
 | `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |

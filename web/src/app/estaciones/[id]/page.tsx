@@ -10,6 +10,7 @@ import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
+import { serieVpd } from "@/lib/psicrometria";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
@@ -260,6 +261,23 @@ export default async function PanelEstacion({
             consigna={{ tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" }}
             tono="temp"
             actuadores={franjas("calentador")}
+            {...comun}
+          />
+          <Grafica
+            titulo="Déficit de presión de vapor"
+            unidad="kPa"
+            decimales={2}
+            minimoRango={0.2}
+            id="vpd"
+            serie={serieVpd(puntos)}
+            consigna={{ tipo: "ninguna" }}
+            tono="vpd"
+            nota={
+              "Lo que le falta al aire para saturarse, calculado con la temperatura y la humedad: cuanto más bajo, menos se seca el cultivo." +
+              (rango === "24h"
+                ? ""
+                : " Con promedios es una aproximación: sale de la media de temperatura y de humedad de cada tramo.")
+            }
             {...comun}
           />
         </div>

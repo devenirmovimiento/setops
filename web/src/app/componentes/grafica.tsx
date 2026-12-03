@@ -4,7 +4,8 @@
 // franja por cada actuador que actúa sobre esa magnitud, con la fracción de cada cubo
 // en que estuvo encendido (altura de la barra), y un resumen en texto. Para quien no ve
 // la gráfica: mínimo, máximo, media y último valor del rango en texto, y una tabla
-// desplegable con la media de cada hora. Los cambios de fase y las cosechas del diario
+// desplegable con la media de cada hora. Además de un campo del histórico, puede dibujar
+// una serie ya calculada (el VPD, src/lib/psicrometria.ts), y la consigna puede faltar. Los cambios de fase y las cosechas del diario
 // de cultivo van como líneas verticales, también listadas en texto.
 
 import {
@@ -27,7 +28,9 @@ type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
 
 export type Consigna =
   | { tipo: "banda"; objetivo: keyof PuntoHistorico; banda: keyof PuntoHistorico }
-  | { tipo: "maximo"; maximo: keyof PuntoHistorico };
+  | { tipo: "maximo"; maximo: keyof PuntoHistorico }
+  /** Magnitud sin consigna propia (el VPD): solo la serie. */
+  | { tipo: "ninguna" };
 
 type CampoActividad = "atomizador_a_on" | "atomizador_b_on" | "ventilador_on" | "calentador_on";
 
@@ -42,13 +45,18 @@ export interface ActuadorFranja {
   verbo: string;
 }
 
-interface Props {
+/**
+ * Qué se dibuja: un campo del histórico, o una serie ya calculada con un `id` propio (para
+ * el id del resumen en texto, que tiene que ser único en la página).
+ */
+type Datos = { campo: CampoValor; serie?: never; id?: never } | { campo?: never; serie: PuntoSerie[]; id: string };
+
+type Props = Datos & {
   titulo: string;
   unidad: string;
   decimales: number;
   /** Rango mínimo del eje Y, para que el ruido no parezca una montaña. */
   minimoRango: number;
-  campo: CampoValor;
   consigna: Consigna;
   puntos: PuntoHistorico[];
   desde_s: number;
@@ -65,7 +73,9 @@ interface Props {
   actuadores?: ActuadorFranja[];
   /** Cambios de fase y cosechas de los cultivos de la estación: líneas verticales. */
   marcas?: MarcaCultivo[];
-}
+  /** Frase que explica la magnitud, bajo el título. */
+  nota?: string;
+};
 
 const ANCHO = 720;
 const ALTO = 220;
@@ -76,6 +86,12 @@ const SEP_FRANJA = 6;
 
 function fmt(v: number, decimales: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
+}
+
+/** Etiqueta del eje Y: sin decimales si es entera, con uno o dos si los tiene. */
+function fmtEje(v: number): string {
+  if (v % 1 === 0) return fmt(v, 0);
+  return fmt(v, Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? 1 : 2);
 }
 
 /** «3 dic, 14:00» en el reloj de `zona`. */
@@ -91,12 +107,14 @@ function fechaHora(t: number, zona: string): string {
 }
 
 export function Grafica(props: Props) {
-  const { titulo, unidad, decimales, minimoRango, campo, consigna, puntos, desde_s, hasta_s, cubo_s, tono, zona } = props;
+  const { titulo, unidad, decimales, minimoRango, consigna, puntos, desde_s, hasta_s, cubo_s, tono, zona } = props;
   const actuadores = props.actuadores ?? [];
   const valor = (p: PuntoHistorico, k: keyof PuntoHistorico) => p[k] as number | null;
 
-  const serie: PuntoSerie[] = puntos.map((p) => ({ t: p.t, v: valor(p, campo) }));
+  const campo = props.campo;
+  const serie: PuntoSerie[] = campo !== undefined ? puntos.map((p) => ({ t: p.t, v: valor(p, campo) })) : props.serie;
   const limites: { t: number; v: number | null; arriba: number; abajo: number }[] = puntos.map((p) => {
+    if (consigna.tipo === "ninguna") return { t: p.t, v: null, arriba: 0, abajo: 0 };
     if (consigna.tipo === "banda") {
       const o = valor(p, consigna.objetivo);
       const b = valor(p, consigna.banda);
@@ -128,11 +146,12 @@ export function Grafica(props: Props) {
   const ultimo = [...serie].reverse().find((p) => p.v !== null);
   const resumen = resumenSerie(serie);
   const porHora = valoresPorHora(serie, zona);
-  const idResumen = `resumen-${campo}`;
+  const idResumen = `resumen-${campo ?? props.id}`;
   const conUnidad = (v: number) => `${fmt(v, decimales)} ${unidad}`;
   const mx = marcasX(desde_s, hasta_s, zona);
   const conHora = hasta_s - desde_s <= 2 * 86_400;
-  const descripcionConsigna = consigna.tipo === "banda" ? "banda de consigna" : "máximo de consigna";
+  const descripcionConsigna =
+    consigna.tipo === "banda" ? " con banda de consigna" : consigna.tipo === "maximo" ? " con máximo de consigna" : "";
 
   // Franjas de actividad: solo de los actuadores con algún dato en el periodo.
   const franjas = actuadores.flatMap((a) => {
@@ -164,12 +183,13 @@ export function Grafica(props: Props) {
           </span>
         ) : null}
       </figcaption>
+      {props.nota ? <p className="meta nota-grafica">{props.nota}</p> : null}
       <svg
         viewBox={`0 0 ${ANCHO} ${altoTotal}`}
         role="img"
         aria-describedby={idResumen}
         aria-label={
-          (conDatos ? `${titulo}: histórico con ${descripcionConsigna}` : `${titulo}: sin datos en este periodo`) +
+          (conDatos ? `${titulo}: histórico${descripcionConsigna}` : `${titulo}: sin datos en este periodo`) +
           etiquetaFranjas +
           etiquetaMarcas
         }
@@ -178,7 +198,7 @@ export function Grafica(props: Props) {
           <g key={`y${v}`}>
             <line className="rejilla" x1={M.izq} x2={ANCHO - M.der} y1={py(v)} y2={py(v)} />
             <text className="eje" x={M.izq - 6} y={py(v) + 4} textAnchor="end">
-              {fmt(v, v % 1 === 0 ? 0 : 1)}
+              {fmtEje(v)}
             </text>
           </g>
         ))}
@@ -207,9 +227,9 @@ export function Grafica(props: Props) {
               />
               <path className="objetivo" d={linea(tr)} />
             </g>
-          ) : (
+          ) : consigna.tipo === "maximo" ? (
             <path key={`c${i}`} className="maximo" d={linea(tr)} />
-          ),
+          ) : null,
         )}
 
         {tramosSerie.map((tr, i) =>

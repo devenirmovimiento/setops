@@ -1,3 +1,4 @@
+import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
 import { NOMBRES_ACTUADOR, type Diagnostico, type EstadoActuador, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 
 const MOTIVOS: Record<string, string> = {
@@ -82,6 +83,23 @@ export function TarjetaEstado({ estado }: { estado: EstadoEstacion }) {
           <dt>Temperatura</dt>
           <dd>
             {numero(control.temperatura_c, 1)}
+            <small> °C</small>
+          </dd>
+        </div>
+      </dl>
+      {/* Derivadas de la temperatura y la humedad: sin una de las dos, la raya de «sin dato». */}
+      <dl className="medidas secundarias">
+        <div>
+          <dt>VPD</dt>
+          <dd>
+            {numero(vpd_kPa(control.temperatura_c, control.humedad_pct), 2)}
+            <small> kPa</small>
+          </dd>
+        </div>
+        <div>
+          <dt>Punto de rocío</dt>
+          <dd>
+            {numero(puntoRocio_c(control.temperatura_c, control.humedad_pct), 1)}
             <small> °C</small>
           </dd>
         </div>

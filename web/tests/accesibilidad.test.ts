@@ -13,6 +13,7 @@ import type { Alerta } from "@/lib/alertas";
 import { anunciablesDeAlertas, anunciablesDeAvisos, nuevosDesde } from "@/lib/anuncios";
 import { resumenSerie, valoresPorHora } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
+import { serieVpd } from "@/lib/psicrometria";
 
 describe("resumenSerie", () => {
   it("da mínimo, máximo, media y último valor sin contar los nulos", () => {
@@ -124,6 +125,124 @@ describe("Grafica accesible", () => {
     const salida = html([]);
     expect(salida).toContain("Sin datos en este periodo.</p>");
     expect(salida).not.toContain("<details");
+  });
+
+  it("una serie calculada sin consigna (VPD) lleva su resumen, su tabla y ninguna banda", () => {
+    const salida = renderToStaticMarkup(
+      createElement(Grafica, {
+        titulo: "Déficit de presión de vapor",
+        unidad: "kPa",
+        decimales: 2,
+        minimoRango: 0.2,
+        id: "vpd",
+        serie: [
+          { t: 0, v: 0.25 },
+          { t: 60, v: null },
+          { t: 3600, v: 0.31 },
+        ],
+        consigna: { tipo: "ninguna" },
+        tono: "vpd",
+        nota: "Qué es el VPD.",
+        puntos: [punto(0, 90), punto(60, null), punto(3600, 88)],
+        desde_s: 0,
+        hasta_s: 7200,
+        cubo_s: 60,
+        zona: "UTC",
+      }),
+    );
+    expect(salida).toContain('aria-label="Déficit de presión de vapor: histórico"');
+    expect(salida).toContain('aria-describedby="resumen-vpd"');
+    expect(salida).toContain(
+      '<p class="resumen-serie" id="resumen-vpd">En el periodo: mínimo 0,25 kPa, máximo 0,31 kPa, media 0,28 kPa, último 0,31 kPa.</p>',
+    );
+    expect(salida).toContain('<p class="meta nota-grafica">Qué es el VPD.</p>');
+    expect(salida).toMatch(/<th scope="row">1 ene, 01:00<\/th><td>0,31<\/td>/);
+    expect(salida).not.toContain('class="banda"');
+    expect(salida).not.toContain('class="maximo"');
+    // Las marcas del eje con decimales finos no se redondean a uno.
+    expect(salida).not.toMatch(/>0,3<\/text>[\s\S]*>0,3<\/text>/);
+  });
+});
+
+describe("las cuatro gráficas del panel", () => {
+  const puntos: PuntoHistorico[] = [0, 60, 3600].map((t, i) => ({
+    t,
+    temperatura_c: 20 + i * 0.3,
+    humedad_pct: 88 + i,
+    co2_ppm: 700 + i * 20,
+    hr_objetivo_pct: 90,
+    hr_banda_pct: 3,
+    co2_maximo_ppm: 800,
+    t_objetivo_c: 20,
+    t_banda_c: 1,
+    atomizador_a_on: null,
+    atomizador_b_on: null,
+    ventilador_on: null,
+    calentador_on: null,
+  }));
+  const comun = { puntos, desde_s: 0, hasta_s: 7200, cubo_s: 60, zona: "UTC" };
+  const graficas = [
+    createElement(Grafica, {
+      titulo: "Humedad relativa",
+      unidad: "%",
+      decimales: 1,
+      minimoRango: 10,
+      campo: "humedad_pct",
+      consigna: { tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" },
+      tono: "hr",
+      ...comun,
+    }),
+    createElement(Grafica, {
+      titulo: "CO₂",
+      unidad: "ppm",
+      decimales: 0,
+      minimoRango: 200,
+      campo: "co2_ppm",
+      consigna: { tipo: "maximo", maximo: "co2_maximo_ppm" },
+      tono: "co2",
+      ...comun,
+    }),
+    createElement(Grafica, {
+      titulo: "Temperatura",
+      unidad: "°C",
+      decimales: 1,
+      minimoRango: 4,
+      campo: "temperatura_c",
+      consigna: { tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" },
+      tono: "temp",
+      ...comun,
+    }),
+    createElement(Grafica, {
+      titulo: "Déficit de presión de vapor",
+      unidad: "kPa",
+      decimales: 2,
+      minimoRango: 0.2,
+      id: "vpd",
+      serie: serieVpd(puntos),
+      consigna: { tipo: "ninguna" },
+      tono: "vpd",
+      ...comun,
+    }),
+  ];
+  const html = renderToStaticMarkup(createElement("div", null, ...graficas));
+
+  it("son cuatro, cada una con su resumen y su tabla, y los id no se repiten", () => {
+    expect(html.match(/<figure class="grafica [^"]*"/g)).toHaveLength(4);
+    const ids = [...html.matchAll(/id="(resumen-[^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toEqual(["resumen-humedad_pct", "resumen-co2_ppm", "resumen-temperatura_c", "resumen-vpd"]);
+    expect(html.match(/<details class="tabla-grafica">/g)).toHaveLength(4);
+  });
+
+  it("las tres antiguas conservan su consigna en la etiqueta y en el dibujo", () => {
+    expect(html).toContain('aria-label="Humedad relativa: histórico con banda de consigna"');
+    expect(html).toContain('aria-label="CO₂: histórico con máximo de consigna"');
+    expect(html).toContain('aria-label="Temperatura: histórico con banda de consigna"');
+    const figuras = html.split("<figure").slice(1);
+    expect(figuras.map((f) => f.includes('class="banda"'))).toEqual([true, false, true, false]);
+    expect(figuras.map((f) => f.includes('class="maximo"'))).toEqual([false, true, false, false]);
+    expect(html).toContain(
+      '<p class="resumen-serie" id="resumen-co2_ppm">En el periodo: mínimo 700 ppm, máximo 740 ppm, media 720 ppm, último 740 ppm.</p>',
+    );
   });
 });
 
@@ -280,6 +399,7 @@ const PARES_GRAFICOS: [color: string, fondo: string, donde: string][] = [
   ["serie-hr", "papel", "serie de humedad"],
   ["serie-co2", "papel", "serie de CO₂"],
   ["serie-temp", "papel", "serie de temperatura"],
+  ["serie-vpd", "papel", "serie de VPD"],
 ];
 
 const COMBINACIONES_TEXTO = TEMAS_CSS.flatMap((tema) => PARES_TEXTO.map((p) => [tema, ...p] as const));
@@ -301,7 +421,7 @@ describe("contraste de globals.css", () => {
 
   it.each(TEMAS_CSS)("tema %s: la actividad de los actuadores (75 %% de opacidad) llega a 3:1 sobre papel", (tema) => {
     const papel = color("papel", tema);
-    for (const serie of ["serie-hr", "serie-co2", "serie-temp"]) {
+    for (const serie of ["serie-hr", "serie-co2", "serie-temp", "serie-vpd"]) {
       expect(contraste(mezcla(color(serie, tema), papel, 0.75), papel)).toBeGreaterThanOrEqual(3);
     }
   });
@@ -316,6 +436,7 @@ describe("contraste de globals.css", () => {
     expect(sinComentarios).toMatch(/\.grafica\.hr\s*\{\s*--serie:\s*var\(--serie-hr\);/);
     expect(sinComentarios).toMatch(/\.grafica\.co2\s*\{\s*--serie:\s*var\(--serie-co2\);/);
     expect(sinComentarios).toMatch(/\.grafica\.temp\s*\{\s*--serie:\s*var\(--serie-temp\);/);
+    expect(sinComentarios).toMatch(/\.grafica\.vpd\s*\{\s*--serie:\s*var\(--serie-vpd\);/);
   });
 
   it("no hay colores fijos fuera de las definiciones de variables de :root", () => {
