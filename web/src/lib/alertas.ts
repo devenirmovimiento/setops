@@ -1,0 +1,679 @@
+// Motor de alertas: lo que lleva un rato mal y merece un aviso fuera de la web. El
+// recolector le pasa en cada vuelta el estado de cada estación; el motor decide qué
+// reglas se cumplen desde hace más que su espera (para no avisar por un parpadeo), guarda
+// cada alerta en la tabla `alertas` (activa o resuelta) y la notifica por los canales
+// configurados (src/lib/canales-alerta.ts) al activarse, al resolverse y, mientras siga
+// activa, como mucho una vez cada 6 h. Sin canales, las alertas se ven igual en la web.
+//
+// Reglas: estación desconectada, fallo de sensor, humedad, temperatura o CO₂ fuera de
+// consigna, actuador que llega a su tiempo máximo varias veces en una hora (lo cuenta en
+// el registro de eventos, src/lib/eventos.ts) y reinicio por perro guardián o caída de
+// tensión. Esperas y umbrales: variables SETOPS_ALERTA_* (web/README.md).
+
+import type { DatabaseSync } from "node:sqlite";
+import { NOMBRES_ACTUADOR } from "./api-estacion/tipos";
+import {
+  canalesDesdeEntorno,
+  describirErrorCanal,
+  type Canal,
+  type Notificacion,
+  type TipoNotificacion,
+} from "./canales-alerta";
+import { db as dbCompartida } from "./db";
+import type { Estacion } from "./estaciones";
+import type { Conexion, EstadoVivo } from "./recolector";
+
+export type ReglaAlerta =
+  | "desconectada"
+  | "fallo_sensor"
+  | "humedad"
+  | "temperatura"
+  | "co2"
+  | "tiempo_maximo"
+  | "reinicio";
+
+export type GravedadAlerta = "aviso" | "grave";
+
+export interface Alerta {
+  id: number;
+  estacion_id: number;
+  regla: ReglaAlerta | (string & {});
+  /** Qué sensor o actuador, en las reglas que tienen varios; vacía en las demás. */
+  clave: string;
+  estado: "activa" | "resuelta";
+  gravedad: GravedadAlerta;
+  titulo: string;
+  mensaje: string;
+  /** Segundos Unix desde los que se cumple la condición. */
+  desde: number;
+  /** Segundos Unix en que pasó la espera y se dio la alerta. */
+  activada_en: number;
+  resuelta_en: number | null;
+  /** Segundos Unix del último aviso entregado (o dado por hecho si no hay canales). */
+  notificada_en: number | null;
+  aviso_pendiente: Exclude<TipoNotificacion, "prueba"> | null;
+  aviso_desde: number | null;
+  canales_hechos: string | null;
+}
+
+// ------------------------------------------------------------ configuración
+
+export interface ConfiguracionAlertas {
+  /** Esperas en ms. `null` = regla apagada. */
+  desconexionMs: number | null;
+  sensorMs: number | null;
+  consignaMs: number | null;
+  /** Veces que un actuador llega a `tiempo_maximo` dentro de la ventana. `null` = regla apagada. */
+  tiempoMaximoVeces: number | null;
+  tiempoMaximoVentanaMs: number;
+  /** Cuánto dura activa la alerta de reinicio si la estación no vuelve a reiniciarse. `null` = regla apagada. */
+  reinicioMs: number | null;
+  /** Cada cuánto se repite el aviso de una alerta que sigue activa. `null` = no se repite. */
+  repetirMs: number | null;
+}
+
+export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
+  desconexionMs: 5 * 60_000,
+  sensorMs: 5 * 60_000,
+  consignaMs: 30 * 60_000,
+  tiempoMaximoVeces: 3,
+  tiempoMaximoVentanaMs: 60 * 60_000,
+  reinicioMs: 30 * 60_000,
+  repetirMs: 6 * 3_600_000,
+};
+
+type Entorno = Record<string, string | undefined>;
+
+/**
+ * Lee un número de una variable. Vacía = valor por defecto; `no` apaga la regla si se
+ * puede apagar. Un valor que no vale deja el de por defecto y un aviso (sin el valor).
+ */
+function numeroDe(
+  env: Entorno,
+  nombre: string,
+  defecto: number,
+  avisos: string[],
+  opciones: { apagable?: boolean; entero?: boolean; minimo?: number } = {},
+): number | null {
+  const texto = env[nombre]?.trim();
+  if (!texto) return defecto;
+  if (opciones.apagable && /^(no|off|false)$/i.test(texto)) return null;
+  const valor = Number(texto.replace(",", "."));
+  const minimo = opciones.minimo ?? 0;
+  if (!Number.isFinite(valor) || valor < minimo || (opciones.entero && !Number.isInteger(valor))) {
+    avisos.push(`${nombre} no es un valor válido: se usa el de por defecto (${defecto}).`);
+    return defecto;
+  }
+  return valor;
+}
+
+/** Esperas y umbrales desde las variables `SETOPS_ALERTA_*`, y los avisos de las que no valen. */
+export function configuracionAlertas(env: Entorno = process.env): { config: ConfiguracionAlertas; avisos: string[] } {
+  const avisos: string[] = [];
+  const d = ALERTAS_POR_DEFECTO;
+  const ms = (valor: number | null, unidad: number) => (valor === null ? null : valor * unidad);
+  const min = (nombre: string, defecto: number | null, apagable = true) =>
+    ms(numeroDe(env, nombre, defecto! / 60_000, avisos, { apagable }), 60_000);
+  const config: ConfiguracionAlertas = {
+    desconexionMs: min("SETOPS_ALERTA_DESCONEXION_MIN", d.desconexionMs),
+    sensorMs: min("SETOPS_ALERTA_SENSOR_MIN", d.sensorMs),
+    consignaMs: min("SETOPS_ALERTA_CONSIGNA_MIN", d.consignaMs),
+    tiempoMaximoVeces: numeroDe(env, "SETOPS_ALERTA_TIEMPO_MAXIMO_VECES", d.tiempoMaximoVeces!, avisos, {
+      apagable: true,
+      entero: true,
+      minimo: 1,
+    }),
+    tiempoMaximoVentanaMs: ms(
+      numeroDe(env, "SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN", d.tiempoMaximoVentanaMs / 60_000, avisos, { minimo: 1 }),
+      60_000,
+    )!,
+    reinicioMs: min("SETOPS_ALERTA_REINICIO_MIN", d.reinicioMs),
+    repetirMs: ms(
+      numeroDe(env, "SETOPS_ALERTA_REPETIR_H", d.repetirMs! / 3_600_000, avisos, { apagable: true, minimo: 0.1 }),
+      3_600_000,
+    ),
+  };
+  return { config, avisos };
+}
+
+// ------------------------------------------------------------ textos
+
+function duracion(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 172_800) {
+    const m = Math.floor((s % 3600) / 60);
+    return m === 0 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 3600)} h ${m} min`;
+  }
+  return `${Math.floor(s / 86_400)} d`;
+}
+
+/** «desde hace 12 min», para la web y los recordatorios. */
+export function haceCuanto(desde_s: number, ahora_ms: number): string {
+  return duracion(ahora_ms - desde_s * 1000);
+}
+
+function n(valor: number, decimales: number): string {
+  return valor.toLocaleString("es-ES", { maximumFractionDigits: decimales });
+}
+
+const REINICIOS_QUE_ALERTAN: Record<string, string> = {
+  perro_guardian: "perro guardián (el firmware se colgó)",
+  caida_tension: "caída de tensión (revisa la fuente y el cableado)",
+};
+
+// ------------------------------------------------------------ reglas
+
+/** Una regla que se cumple ahora mismo en una estación. */
+interface Condicion {
+  regla: ReglaAlerta;
+  clave: string;
+  gravedad: GravedadAlerta;
+  titulo: string;
+  mensaje: string;
+  /** ms Unix desde los que se cumple, si se sabe; si no, desde que el motor la ve. */
+  desde?: number;
+}
+
+export interface EntradaAlertas {
+  estacion: Pick<Estacion, "id" | "nombre">;
+  vivo: EstadoVivo | undefined;
+  conexion: Conexion;
+}
+
+/** Fuera de `objetivo ± banda`: la frase que lo cuenta, o `null` si está dentro. */
+function fueraDeBanda(valor: number, objetivo: number, banda: number, unidad: string): string | null {
+  const consigna = `consigna ${n(objetivo, 1)} ± ${n(banda, 1)} ${unidad}`;
+  if (valor < objetivo - banda) return `${n(valor, 1)} ${unidad}, por debajo de ${n(objetivo - banda, 1)} ${unidad} (${consigna})`;
+  if (valor > objetivo + banda) return `${n(valor, 1)} ${unidad}, por encima de ${n(objetivo + banda, 1)} ${unidad} (${consigna})`;
+  return null;
+}
+
+/** Sin entregar en este tiempo, un aviso se abandona (queda en el registro del servidor). */
+export const CADUCIDAD_AVISO_MS = 24 * 3_600_000;
+/** Tiempo máximo de cada petición a un canal. */
+export const TIMEOUT_CANAL_MS = 5_000;
+/** Tope de la espera entre reintentos a un canal que falla. */
+const REINTENTO_MAXIMO_MS = 10 * 60_000;
+
+export interface OpcionesMotor {
+  db?: DatabaseSync;
+  /** Reloj en ms, para tests. */
+  ahora?: () => number;
+  /** Variables de entorno de las que salen umbrales y canales (por defecto, `process.env`). */
+  env?: Entorno;
+  config?: Partial<ConfiguracionAlertas>;
+  canales?: Canal[];
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+}
+
+export interface ResultadoPrueba {
+  canal: string;
+  ok: boolean;
+  error: string | null;
+}
+
+type FilaPendiente = Alerta & { estacion_nombre: string; estacion_mac: string; estacion_direccion: string };
+
+export class MotorAlertas {
+  readonly config: ConfiguracionAlertas;
+  /** Avisos de configuración (variables que no valen). Nombran la variable, nunca su valor. */
+  readonly avisos: string[];
+  private readonly canales_: Canal[];
+  private readonly db: () => DatabaseSync;
+  private readonly ahora: () => number;
+  private readonly fetch_: typeof fetch;
+  private readonly timeoutMs: number;
+  /** Desde cuándo (ms) se cumple cada condición que aún no ha pasado su espera o ya es alerta. */
+  private readonly pendientes = new Map<string, number>();
+  /** Texto más reciente de cada alerta activa, para los recordatorios. */
+  private readonly mensajes = new Map<number, string>();
+  /** Fallos seguidos de cada canal y cuándo se le vuelve a intentar. */
+  private readonly reintentos = new Map<string, { fallos: number; proximo: number }>();
+  private enCurso: Promise<void> | null = null;
+
+  constructor(opciones: OpcionesMotor = {}) {
+    const env = opciones.env ?? process.env;
+    const leida = configuracionAlertas(env);
+    this.config = { ...leida.config, ...opciones.config };
+    this.avisos = [...leida.avisos];
+    if (opciones.canales) {
+      this.canales_ = opciones.canales;
+    } else {
+      const c = canalesDesdeEntorno(env);
+      this.canales_ = c.canales;
+      this.avisos.push(...c.avisos);
+    }
+    this.db = opciones.db ? () => opciones.db! : dbCompartida;
+    this.ahora = opciones.ahora ?? Date.now;
+    // Se resuelve en cada llamada para que valga un `fetch` global sustituido después.
+    this.fetch_ = opciones.fetch ?? ((...a: Parameters<typeof fetch>) => globalThis.fetch(...a));
+    this.timeoutMs = opciones.timeoutMs ?? TIMEOUT_CANAL_MS;
+  }
+
+  /** Nombres de los canales configurados (`ntfy`, `webhook`, `telegram`). */
+  canales(): string[] {
+    return this.canales_.map((c) => c.nombre);
+  }
+
+  // ---------------------------------------------------------- evaluación
+
+  /**
+   * Evalúa las reglas de todas las estaciones con lo que el recolector sabe de ellas.
+   * No lanza: un fallo de la base de datos se registra y no rompe el sondeo.
+   */
+  evaluar(entradas: EntradaAlertas[], ahora: number = this.ahora()): void {
+    const ids = new Set(entradas.map((e) => e.estacion.id));
+    for (const clave of this.pendientes.keys()) {
+      if (!ids.has(Number(clave.split("|")[0]))) this.pendientes.delete(clave);
+    }
+    for (const entrada of entradas) {
+      try {
+        this.evaluarEstacion(entrada, ahora);
+      } catch (e) {
+        console.error(`[setops] Alertas: no se han podido evaluar las de «${entrada.estacion.nombre}»: ${(e as Error).message}`);
+      }
+    }
+  }
+
+  /** Espera de cada regla en ms; `null` si está apagada. */
+  private espera(regla: ReglaAlerta): number | null {
+    const c = this.config;
+    switch (regla) {
+      case "desconectada":
+        return c.desconexionMs;
+      case "fallo_sensor":
+        return c.sensorMs;
+      case "humedad":
+      case "temperatura":
+      case "co2":
+        return c.consignaMs;
+      case "tiempo_maximo":
+        return c.tiempoMaximoVeces === null ? null : 0;
+      case "reinicio":
+        return c.reinicioMs === null ? null : 0;
+    }
+  }
+
+  private evaluarEstacion({ estacion, vivo, conexion }: EntradaAlertas, ahora: number): void {
+    const db = this.db();
+    const condiciones: Condicion[] = [];
+    /** Reglas de las que hay veredicto en esta vuelta; las demás se quedan como estén. */
+    const evaluadas = new Set<string>();
+    const apagada = (regla: ReglaAlerta) => {
+      if (this.espera(regla) !== null) return false;
+      evaluadas.add(regla); // Una regla apagada resuelve lo que hubiera activo de ella.
+      return true;
+    };
+
+    if (!apagada("desconectada") && vivo && conexion !== "comprobando") {
+      evaluadas.add("desconectada");
+      if (conexion === "desconectada") {
+        condiciones.push({
+          regla: "desconectada",
+          clave: "",
+          gravedad: "grave",
+          titulo: "sin conexión",
+          mensaje: `La estación no responde${vivo.error ? `: ${vivo.error}` : ""}`,
+          desde: vivo.ultimaRespuesta ?? undefined,
+        });
+      }
+    }
+
+    if (!apagada("tiempo_maximo")) {
+      evaluadas.add("tiempo_maximo");
+      const veces = new Map<string, number>();
+      const desde_s = Math.floor((ahora - this.config.tiempoMaximoVentanaMs) / 1000);
+      const filas = db
+        .prepare("SELECT datos FROM eventos WHERE estacion_id = ? AND tipo = 'tiempo_maximo' AND ts > ?")
+        .all(estacion.id, desde_s) as { datos: string | null }[];
+      for (const f of filas) {
+        let actuador: unknown;
+        try {
+          actuador = (JSON.parse(f.datos ?? "null") as { actuador?: unknown } | null)?.actuador;
+        } catch {
+          continue;
+        }
+        if (typeof actuador === "string") veces.set(actuador, (veces.get(actuador) ?? 0) + 1);
+      }
+      for (const [actuador, cuantas] of veces) {
+        if (cuantas < this.config.tiempoMaximoVeces!) continue;
+        const nombre = NOMBRES_ACTUADOR[actuador] ?? actuador;
+        condiciones.push({
+          regla: "tiempo_maximo",
+          clave: actuador,
+          gravedad: "aviso",
+          titulo: `${nombre.toLowerCase()} en tiempo máximo una y otra vez`,
+          mensaje: `${nombre} ha llegado a su tiempo máximo encendido ${cuantas} veces en ${duracion(this.config.tiempoMaximoVentanaMs)}: no consigue llegar a la consigna`,
+        });
+      }
+    }
+
+    // Lo demás sale de la última respuesta: solo vale si es reciente y de esta estación.
+    const estado = vivo?.estado;
+    const hayDatos = conexion === "conectada" && !!estado && vivo?.avisoGrave?.tipo !== "otra_estacion";
+
+    if (!apagada("fallo_sensor") && hayDatos) {
+      evaluadas.add("fallo_sensor");
+      for (const f of estado.fallos) {
+        condiciones.push({
+          regla: "fallo_sensor",
+          clave: f.sensor,
+          gravedad: "grave",
+          titulo: `fallo del sensor ${f.sensor.toUpperCase()}`,
+          mensaje: `${f.sensor.toUpperCase()}: ${f.mensaje} (${f.codigo})`,
+          // La estación dice desde cuándo falla: vale aunque la web acabe de arrancar.
+          desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
+        });
+      }
+    }
+
+    const consignas = vivo?.consignas;
+    const sinConsigna = apagada("humedad");
+    apagada("temperatura");
+    apagada("co2");
+    if (!sinConsigna && hayDatos && consignas) {
+      const { humedad_pct, temperatura_c, co2_ppm } = estado.control;
+      // Sin lectura (sensor caído) no hay veredicto: una alerta activa no se da por resuelta.
+      if (humedad_pct !== null) {
+        evaluadas.add("humedad");
+        const fuera = fueraDeBanda(humedad_pct, consignas.humedad.objetivo_pct, consignas.humedad.banda_pct, "%");
+        if (fuera) {
+          condiciones.push({ regla: "humedad", clave: "", gravedad: "aviso", titulo: "humedad fuera de consigna", mensaje: `Humedad ${fuera}` });
+        }
+      }
+      if (temperatura_c !== null) {
+        evaluadas.add("temperatura");
+        const fuera = fueraDeBanda(temperatura_c, consignas.temperatura.objetivo_c, consignas.temperatura.banda_c, "°C");
+        if (fuera) {
+          condiciones.push({ regla: "temperatura", clave: "", gravedad: "aviso", titulo: "temperatura fuera de consigna", mensaje: `Temperatura ${fuera}` });
+        }
+      }
+      if (co2_ppm !== null) {
+        evaluadas.add("co2");
+        if (co2_ppm > consignas.co2.maximo_ppm) {
+          condiciones.push({
+            regla: "co2",
+            clave: "",
+            gravedad: "aviso",
+            titulo: "CO₂ por encima del máximo",
+            mensaje: `CO₂ ${n(co2_ppm, 0)} ppm, por encima del máximo de ${n(consignas.co2.maximo_ppm, 0)} ppm`,
+          });
+        }
+      }
+    }
+
+    if (!apagada("reinicio") && hayDatos) {
+      evaluadas.add("reinicio");
+      const motivo = estado.diagnostico ? REINICIOS_QUE_ALERTAN[estado.diagnostico.motivo_reinicio] : undefined;
+      // Activa mientras la estación lleve poco en marcha desde ese reinicio; se resuelve
+      // sola cuando aguanta `reinicioMs` sin volver a caer.
+      if (motivo && estado.uptime_s * 1000 < this.config.reinicioMs!) {
+        condiciones.push({
+          regla: "reinicio",
+          clave: "",
+          gravedad: "grave",
+          titulo: `reinicio por ${estado.diagnostico!.motivo_reinicio === "perro_guardian" ? "perro guardián" : "caída de tensión"}`,
+          mensaje: `La estación se ha reiniciado por ${motivo}`,
+          desde: ahora - estado.uptime_s * 1000,
+        });
+      }
+    }
+
+    const activas = db
+      .prepare("SELECT * FROM alertas WHERE estacion_id = ? AND estado = 'activa'")
+      .all(estacion.id) as unknown as Alerta[];
+    const prefijo = `${estacion.id}|`;
+    const cumplidas = new Set<string>();
+    const ahora_s = Math.floor(ahora / 1000);
+
+    for (const c of condiciones) {
+      const clave = `${prefijo}${c.regla}|${c.clave}`;
+      cumplidas.add(clave);
+      const desde = Math.min(ahora, c.desde ?? this.pendientes.get(clave) ?? ahora);
+      this.pendientes.set(clave, desde);
+      const activa = activas.find((a) => a.regla === c.regla && a.clave === c.clave);
+      if (activa) {
+        this.mensajes.set(activa.id, c.mensaje);
+        continue;
+      }
+      if (ahora - desde < this.espera(c.regla)!) continue;
+      db.prepare(
+        `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en,
+                              aviso_pendiente, aviso_desde)
+         SELECT id, ?, ?, 'activa', ?, ?, ?, ?, ?, 'activada', ? FROM estaciones WHERE id = ?`,
+      ).run(c.regla, c.clave, c.gravedad, c.titulo, c.mensaje, Math.floor(desde / 1000), ahora_s, ahora_s, estacion.id);
+    }
+
+    for (const a of activas) {
+      if (!evaluadas.has(a.regla) || cumplidas.has(`${prefijo}${a.regla}|${a.clave}`)) continue;
+      db.prepare(
+        `UPDATE alertas SET estado = 'resuelta', resuelta_en = ?, aviso_pendiente = 'resuelta', aviso_desde = ?,
+                            canales_hechos = NULL
+          WHERE id = ?`,
+      ).run(ahora_s, ahora_s, a.id);
+      this.mensajes.delete(a.id);
+    }
+
+    // Lo que ya no se cumple, o de lo que no hay datos (estación caída), empieza de cero.
+    for (const clave of this.pendientes.keys()) {
+      if (clave.startsWith(prefijo) && !cumplidas.has(clave)) this.pendientes.delete(clave);
+    }
+  }
+
+  // ---------------------------------------------------------- notificación
+
+  /**
+   * Entrega los avisos pendientes (activación, recordatorio, resolución) por cada canal.
+   * Un canal que falla no impide los demás; lo suyo se reintenta en la siguiente vuelta
+   * y, si sigue fallando, cada vez más espaciado. No lanza y no se solapa consigo misma.
+   */
+  despachar(ahora: number = this.ahora()): Promise<void> {
+    this.enCurso ??= this.despacharAhora(ahora)
+      .catch((e: unknown) => console.error(`[setops] Alertas: fallo al notificar: ${(e as Error).message}`))
+      .finally(() => {
+        this.enCurso = null;
+      });
+    return this.enCurso;
+  }
+
+  private async despacharAhora(ahora: number): Promise<void> {
+    const db = this.db();
+    const ahora_s = Math.floor(ahora / 1000);
+
+    if (this.config.repetirMs !== null) {
+      const viejas = db
+        .prepare(
+          `SELECT id FROM alertas
+            WHERE estado = 'activa' AND aviso_pendiente IS NULL AND notificada_en IS NOT NULL AND notificada_en <= ?`,
+        )
+        .all(Math.floor((ahora - this.config.repetirMs) / 1000)) as { id: number }[];
+      for (const { id } of viejas) {
+        db.prepare(
+          `UPDATE alertas SET aviso_pendiente = 'recordatorio', aviso_desde = ?, canales_hechos = NULL,
+                              mensaje = COALESCE(?, mensaje)
+            WHERE id = ?`,
+        ).run(ahora_s, this.mensajes.get(id) ?? null, id);
+      }
+    }
+
+    const filas = db
+      .prepare(
+        `SELECT a.*, e.nombre AS estacion_nombre, e.mac AS estacion_mac, e.direccion AS estacion_direccion
+           FROM alertas a JOIN estaciones e ON e.id = a.estacion_id
+          WHERE a.aviso_pendiente IS NOT NULL ORDER BY a.id`,
+      )
+      .all() as unknown as FilaPendiente[];
+
+    const cerrar = db.prepare(
+      `UPDATE alertas SET aviso_pendiente = NULL, aviso_desde = NULL, canales_hechos = NULL, notificada_en = ?
+        WHERE id = ? AND aviso_pendiente = ?`,
+    );
+    const apuntar = db.prepare("UPDATE alertas SET canales_hechos = ? WHERE id = ? AND aviso_pendiente = ?");
+    const saltar = new Set<string>();
+
+    for (const fila of filas) {
+      const tipo = fila.aviso_pendiente!;
+      // Sin canales no sale ninguna petición: el aviso se da por hecho y la alerta se ve en la web.
+      if (this.canales_.length === 0) {
+        cerrar.run(ahora_s, fila.id, tipo);
+        continue;
+      }
+      if (ahora - (fila.aviso_desde ?? ahora_s) * 1000 > CADUCIDAD_AVISO_MS) {
+        console.error(
+          `[setops] Alertas: se abandona el aviso «${tipo}» de la alerta ${fila.id} tras ${duracion(CADUCIDAD_AVISO_MS)} sin poder entregarlo.`,
+        );
+        cerrar.run(ahora_s, fila.id, tipo);
+        continue;
+      }
+      const hechos = new Set(leerLista(fila.canales_hechos));
+      const notificacion = componer(fila, tipo, ahora);
+      // Todos los canales a la vez: uno lento no retrasa a los demás.
+      await Promise.all(
+        this.canales_.map(async (canal) => {
+          if (hechos.has(canal.nombre) || saltar.has(canal.nombre)) return;
+          const reintento = this.reintentos.get(canal.nombre);
+          if (reintento && ahora < reintento.proximo) {
+            saltar.add(canal.nombre);
+            return;
+          }
+          if (await this.enviar(canal, notificacion)) {
+            hechos.add(canal.nombre);
+            // Si mientras tanto la alerta ha cambiado (se ha resuelto), esto no toca su aviso nuevo.
+            apuntar.run(JSON.stringify(this.canales_.map((c) => c.nombre).filter((c) => hechos.has(c))), fila.id, tipo);
+          } else {
+            saltar.add(canal.nombre);
+          }
+        }),
+      );
+      if (this.canales_.every((c) => hechos.has(c.nombre))) cerrar.run(ahora_s, fila.id, tipo);
+    }
+  }
+
+  /** Envía por un canal. Devuelve si ha ido bien; si no, lo registra y espacia el reintento. */
+  private async enviar(canal: Canal, notificacion: Notificacion): Promise<boolean> {
+    try {
+      await canal.enviar(notificacion, { fetch: this.fetch_, timeoutMs: this.timeoutMs });
+      this.reintentos.delete(canal.nombre);
+      return true;
+    } catch (e) {
+      const fallos = (this.reintentos.get(canal.nombre)?.fallos ?? 0) + 1;
+      // El primer reintento, en la siguiente vuelta; después 30 s, 1 min, 2 min… hasta 10 min.
+      const espera = fallos === 1 ? 0 : Math.min(30_000 * 2 ** (fallos - 2), REINTENTO_MAXIMO_MS);
+      this.reintentos.set(canal.nombre, { fallos, proximo: this.ahora() + espera });
+      console.error(
+        `[setops] Alertas: no se ha podido notificar por ${canal.nombre} (intento ${fallos}): ${describirErrorCanal(e, this.timeoutMs)}. ` +
+          (espera === 0 ? "Se reintenta en la siguiente vuelta." : `Se reintenta en ${duracion(espera)}.`),
+      );
+      return false;
+    }
+  }
+
+  /** «Enviar notificación de prueba»: un mensaje por cada canal configurado, sin reintentos. */
+  async probar(ahora: number = this.ahora()): Promise<ResultadoPrueba[]> {
+    const notificacion: Notificacion = {
+      tipo: "prueba",
+      gravedad: "aviso",
+      titulo: "setops: notificación de prueba",
+      mensaje: "Si lees esto, este canal de alertas de setops funciona.",
+      ts: new Date(ahora).toISOString(),
+      alerta: null,
+      estacion: null,
+    };
+    return Promise.all(
+      this.canales_.map(async (canal) => {
+        try {
+          await canal.enviar(notificacion, { fetch: this.fetch_, timeoutMs: this.timeoutMs });
+          return { canal: canal.nombre, ok: true, error: null };
+        } catch (e) {
+          const error = describirErrorCanal(e, this.timeoutMs);
+          console.error(`[setops] Alertas: la notificación de prueba por ${canal.nombre} ha fallado: ${error}`);
+          return { canal: canal.nombre, ok: false, error };
+        }
+      }),
+    );
+  }
+}
+
+function leerLista(json: string | null): string[] {
+  try {
+    const v: unknown = JSON.parse(json ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Título y texto de un aviso de una alerta. */
+function componer(fila: FilaPendiente, tipo: Exclude<TipoNotificacion, "prueba">, ahora: number): Notificacion {
+  let titulo = `${fila.estacion_nombre}: ${fila.titulo}`;
+  let mensaje = `${fila.mensaje}.`;
+  if (tipo === "recordatorio") {
+    titulo = `${fila.estacion_nombre}: sigue — ${fila.titulo}`;
+    mensaje = `${fila.mensaje}. Sigue así desde hace ${haceCuanto(fila.desde, ahora)}.`;
+  } else if (tipo === "resuelta") {
+    titulo = `${fila.estacion_nombre}: resuelto — ${fila.titulo}`;
+    mensaje = `Vuelve a la normalidad tras ${duracion(((fila.resuelta_en ?? fila.desde) - fila.desde) * 1000)}. Era: ${fila.mensaje}.`;
+  }
+  const iso = (s: number | null) => (s === null ? null : new Date(s * 1000).toISOString());
+  return {
+    tipo,
+    gravedad: fila.gravedad,
+    titulo,
+    mensaje,
+    ts: new Date(ahora).toISOString(),
+    alerta: {
+      id: fila.id,
+      regla: fila.regla,
+      clave: fila.clave,
+      estado: fila.estado,
+      desde: iso(fila.desde)!,
+      activada_en: iso(fila.activada_en)!,
+      resuelta_en: iso(fila.resuelta_en),
+    },
+    estacion: {
+      id: fila.estacion_id,
+      nombre: fila.estacion_nombre,
+      mac: fila.estacion_mac,
+      direccion: fila.estacion_direccion,
+    },
+  };
+}
+
+// ------------------------------------------------------------ lectura
+
+/** Alertas activas, de una estación o de todas, de la más antigua a la más nueva. */
+export function alertasActivas(estacionId?: number, db: DatabaseSync = dbCompartida()): Alerta[] {
+  return (
+    estacionId === undefined
+      ? db.prepare("SELECT * FROM alertas WHERE estado = 'activa' ORDER BY activada_en, id").all()
+      : db.prepare("SELECT * FROM alertas WHERE estado = 'activa' AND estacion_id = ? ORDER BY activada_en, id").all(estacionId)
+  ) as unknown as Alerta[];
+}
+
+/** Las últimas alertas ya resueltas de una estación, de la más nueva a la más vieja. */
+export function alertasResueltas(estacionId: number, limite = 10, db: DatabaseSync = dbCompartida()): Alerta[] {
+  return db
+    .prepare("SELECT * FROM alertas WHERE estado = 'resuelta' AND estacion_id = ? ORDER BY resuelta_en DESC, id DESC LIMIT ?")
+    .all(estacionId, limite) as unknown as Alerta[];
+}
+
+const global_ = globalThis as unknown as { __setopsAlertas?: MotorAlertas };
+
+/** Motor compartido del proceso. Al crearlo dice qué canales hay, sin sus valores. */
+export function motorAlertas(): MotorAlertas {
+  if (!global_.__setopsAlertas) {
+    const motor = new MotorAlertas();
+    global_.__setopsAlertas = motor;
+    for (const aviso of motor.avisos) console.warn(`[setops] Alertas: ${aviso}`);
+    const canales = motor.canales();
+    console.info(
+      canales.length > 0
+        ? `[setops] Alertas: se notifican por ${canales.join(", ")}.`
+        : "[setops] Alertas: ningún canal de notificación configurado; se ven solo en la web.",
+    );
+  }
+  return global_.__setopsAlertas;
+}

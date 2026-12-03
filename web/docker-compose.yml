@@ -23,6 +23,12 @@ services:
       # Zona horaria de las horas de las gráficas (nombre IANA). Sin ella se usa la del
       # contenedor, que es UTC.
       # SETOPS_TZ: Europe/Madrid
+      # Notificación de alertas, opcional (README.md, «Alertas y notificaciones»). Sin
+      # ninguna, las alertas se ven solo en la web y no sale ninguna petición.
+      # SETOPS_NTFY_URL: http://ntfy.lan/setops
+      # SETOPS_WEBHOOK_URL: http://192.168.1.10:1880/setops
+      # SETOPS_TELEGRAM_TOKEN: ""
+      # SETOPS_TELEGRAM_CHAT: ""
     volumes:
       - setops-datos:/data
 

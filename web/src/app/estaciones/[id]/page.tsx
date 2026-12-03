@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { CAPACIDADES, type IdActuador } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
@@ -7,6 +8,7 @@ import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, leerHistorico, type RangoHistorico } from "@/lib/historico";
 import { recolector } from "@/lib/recolector";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
 import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioConsignas } from "../../componentes/formulario-consignas";
@@ -52,6 +54,8 @@ export default async function PanelEstacion({
   const incompatible = avisoIncompatible(estacion);
   // `capacidades` null = aún sin leer (alta anterior): se ofrece como hasta ahora.
   const eventos = listarEventos(estacion.id, { porPagina: 20 });
+  const alertas = alertasActivas(estacion.id);
+  const resueltas = alertasResueltas(estacion.id, 10);
   // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
   // está instalado no se dibuja; si no responde, deciden los datos del periodo.
   const franjas = (...ids: IdActuador[]) =>
@@ -76,6 +80,7 @@ export default async function PanelEstacion({
           {estacion.direccion} · {estacion.mac} · firmware {vivo.estado?.version ?? estacion.version_firmware ?? "?"}
         </p>
 
+        <AlertasActivas alertas={alertas} ahora={ahora} />
         <Avisos avisos={avisos} />
 
         {vivo.estado ? (
@@ -181,6 +186,24 @@ export default async function PanelEstacion({
           la estación o la web estaban apagadas. Barras bajo cada gráfica: parte del tiempo en que estuvo encendido
           cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Horas en la zona {zona}.
         </p>
+      </section>
+
+      <section id="alertas">
+        <h2>Alertas</h2>
+        <p className="vacio">
+          {alertas.length === 0
+            ? "Ahora no hay ninguna alerta activa en esta estación."
+            : "Las alertas activas están arriba, bajo el nombre de la estación."}{" "}
+          Salta una cuando algo lleva mal más que su espera: sin conexión, fallo de sensor, humedad, temperatura o
+          CO₂ fuera de consigna, un actuador que llega a su tiempo máximo una y otra vez o un reinicio por perro
+          guardián o caída de tensión.
+        </p>
+        {resueltas.length > 0 ? (
+          <>
+            <h3>Últimas resueltas</h3>
+            <AlertasResueltas alertas={resueltas} zona={zona} />
+          </>
+        ) : null}
       </section>
 
       <section id="eventos">

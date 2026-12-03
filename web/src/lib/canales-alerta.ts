@@ -1,0 +1,189 @@
+// Canales por los que salen las alertas (src/lib/alertas.ts). Todos son opcionales y
+// están apagados si falta su variable:
+//   SETOPS_NTFY_URL                               POST de texto a un tema de ntfy
+//   SETOPS_WEBHOOK_URL                            POST JSON genérico
+//   SETOPS_TELEGRAM_TOKEN + SETOPS_TELEGRAM_CHAT  mensaje por un bot de Telegram
+// Los valores de esas variables (direcciones, credenciales) no se escriben nunca en el
+// registro ni en los errores: solo el nombre de la variable y el del canal.
+
+export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba";
+
+export interface Notificacion {
+  tipo: TipoNotificacion;
+  gravedad: "aviso" | "grave";
+  titulo: string;
+  mensaje: string;
+  /** Hora del aviso, ISO 8601. */
+  ts: string;
+  /** `null` en la notificación de prueba. */
+  alerta: {
+    id: number;
+    regla: string;
+    clave: string;
+    estado: "activa" | "resuelta";
+    desde: string;
+    activada_en: string;
+    resuelta_en: string | null;
+  } | null;
+  estacion: { id: number; nombre: string; mac: string; direccion: string } | null;
+}
+
+export interface ContextoEnvio {
+  fetch: typeof fetch;
+  timeoutMs: number;
+}
+
+export interface Canal {
+  nombre: "ntfy" | "webhook" | "telegram" | (string & {});
+  /** Envía la notificación. Lanza si no se ha podido entregar. */
+  enviar(notificacion: Notificacion, contexto: ContextoEnvio): Promise<void>;
+}
+
+/** El canal ha respondido, pero no con un 2xx. */
+export class ErrorCanal extends Error {}
+
+/**
+ * Motivo de un fallo de envío, para el registro y para la web. No usa el mensaje del
+ * error de red, que puede traer la dirección: solo el código HTTP o el de la conexión.
+ */
+export function describirErrorCanal(e: unknown, timeoutMs: number): string {
+  if (e instanceof ErrorCanal) return e.message;
+  const error = e as { name?: string; cause?: { code?: unknown } } | null;
+  if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+    return `sin respuesta en ${Math.round(timeoutMs / 1000)} s`;
+  }
+  const codigo = error?.cause?.code;
+  return typeof codigo === "string" && /^[A-Z0-9_]+$/.test(codigo) ? `no se pudo conectar (${codigo})` : "no se pudo conectar";
+}
+
+async function publicar(url: string, cabeceras: Record<string, string>, cuerpo: string, { fetch, timeoutMs }: ContextoEnvio) {
+  const respuesta = await fetch(url, {
+    method: "POST",
+    headers: cabeceras,
+    body: cuerpo,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  await respuesta.body?.cancel().catch(() => {});
+  if (!respuesta.ok) throw new ErrorCanal(`respondió HTTP ${respuesta.status}`);
+}
+
+/**
+ * Las cabeceras HTTP solo admiten ASCII: un título con acentos o «CO₂» va codificado
+ * como RFC 2047, que ntfy entiende.
+ */
+function cabeceraNtfy(texto: string): string {
+  const limpio = texto.replace(/[\r\n]+/g, " ");
+  return /^[\x20-\x7e]*$/.test(limpio) ? limpio : `=?UTF-8?B?${Buffer.from(limpio, "utf8").toString("base64")}?=`;
+}
+
+/** Dirección http(s) válida o `null`. */
+function leerUrl(texto: string): URL | null {
+  try {
+    const url = new URL(texto);
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `fetch` no admite credenciales en la dirección (`https://usuario:clave@host/tema`):
+ * se quitan de ella y se mandan en la cabecera `Authorization`.
+ */
+function separarCredenciales(url: URL): { direccion: string; autorizacion: Record<string, string> } {
+  if (!url.username && !url.password) return { direccion: url.toString(), autorizacion: {} };
+  const credenciales = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
+  const limpia = new URL(url);
+  limpia.username = "";
+  limpia.password = "";
+  return {
+    direccion: limpia.toString(),
+    autorizacion: { Authorization: `Basic ${Buffer.from(credenciales, "utf8").toString("base64")}` },
+  };
+}
+
+/** ntfy (propio o ntfy.sh): el texto en el cuerpo y título, prioridad y etiqueta en cabeceras. */
+export function canalNtfy(url: URL): Canal {
+  const { direccion, autorizacion } = separarCredenciales(url);
+  return {
+    nombre: "ntfy",
+    async enviar(n, contexto) {
+      const alarma = n.tipo === "activada" || n.tipo === "recordatorio";
+      await publicar(
+        direccion,
+        {
+          "Content-Type": "text/plain; charset=utf-8",
+          Title: cabeceraNtfy(n.titulo),
+          Priority: alarma && n.gravedad === "grave" ? "high" : "default",
+          Tags: n.tipo === "resuelta" ? "white_check_mark" : n.tipo === "prueba" ? "test_tube" : n.gravedad === "grave" ? "rotating_light" : "warning",
+          ...autorizacion,
+        },
+        n.mensaje,
+        contexto,
+      );
+    },
+  };
+}
+
+/** Webhook genérico: la notificación entera en JSON, con `origen: "setops"`. */
+export function canalWebhook(url: URL): Canal {
+  const { direccion, autorizacion } = separarCredenciales(url);
+  return {
+    nombre: "webhook",
+    async enviar(n, contexto) {
+      await publicar(
+        direccion,
+        { "Content-Type": "application/json; charset=utf-8", ...autorizacion },
+        JSON.stringify({ origen: "setops", ...n }),
+        contexto,
+      );
+    },
+  };
+}
+
+/** Bot de Telegram: `sendMessage` al chat configurado, en texto sin formato. */
+export function canalTelegram(token: string, chat: string): Canal {
+  const direccion = `https://api.telegram.org/bot${token}/sendMessage`;
+  return {
+    nombre: "telegram",
+    async enviar(n, contexto) {
+      await publicar(
+        direccion,
+        { "Content-Type": "application/json; charset=utf-8" },
+        JSON.stringify({ chat_id: chat, text: `${n.titulo}\n${n.mensaje}`, disable_web_page_preview: true }),
+        contexto,
+      );
+    },
+  };
+}
+
+/** Canales configurados en el entorno y los avisos de lo que está a medias o no vale. */
+export function canalesDesdeEntorno(env: Record<string, string | undefined> = process.env): {
+  canales: Canal[];
+  avisos: string[];
+} {
+  const canales: Canal[] = [];
+  const avisos: string[] = [];
+  const direccion = (nombre: string, crear: (url: URL) => Canal) => {
+    const texto = env[nombre]?.trim();
+    if (!texto) return;
+    const url = leerUrl(texto);
+    if (url) canales.push(crear(url));
+    else avisos.push(`${nombre} no es una dirección http(s) válida: ese canal queda apagado.`);
+  };
+  direccion("SETOPS_NTFY_URL", canalNtfy);
+  direccion("SETOPS_WEBHOOK_URL", canalWebhook);
+
+  const token = env.SETOPS_TELEGRAM_TOKEN?.trim();
+  const chat = env.SETOPS_TELEGRAM_CHAT?.trim();
+  if (token && chat) {
+    // El token va en la ruta de la dirección: uno con caracteres raros no es de Telegram.
+    if (/^[A-Za-z0-9:_-]+$/.test(token)) canales.push(canalTelegram(token, chat));
+    else avisos.push("SETOPS_TELEGRAM_TOKEN no tiene el formato de un token de bot: Telegram queda apagado.");
+  } else if (token || chat) {
+    avisos.push(
+      `Telegram necesita SETOPS_TELEGRAM_TOKEN y SETOPS_TELEGRAM_CHAT: falta ${token ? "SETOPS_TELEGRAM_CHAT" : "SETOPS_TELEGRAM_TOKEN"} y queda apagado.`,
+    );
+  }
+  return { canales, avisos };
+}
