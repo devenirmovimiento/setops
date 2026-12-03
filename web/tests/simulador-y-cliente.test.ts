@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ClienteEstacion, ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { darDeAltaPorDireccion, guardarEstacion, listarEstaciones } from "@/lib/estaciones";
@@ -9,12 +9,13 @@ let sim: SimuladorEnMarcha;
 let cliente: ClienteEstacion;
 let db: DatabaseSync;
 
-beforeAll(async () => {
+// Simulador y base nuevos en cada prueba: no dependen del orden (vitest --sequence.shuffle).
+beforeEach(async () => {
   sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false });
   cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`);
   db = abrirBaseDeDatos(":memory:");
 });
-afterAll(async () => {
+afterEach(async () => {
   await sim.parar();
   db.close();
 });
