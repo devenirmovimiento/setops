@@ -6,6 +6,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { IDS_ACTUADOR, type Consignas, type EstadoEstacion, type IdActuador } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
+import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
 /**
  * Rangos del histórico. `horario`: se lee de `lecturas_hora` (cubos de varias horas) en
@@ -226,17 +227,20 @@ export function leerAgregadosHora(
  * Los rangos de hasta 30 días leen las filas por minuto; los de 90 días y un año, las
  * horas de `lecturas_hora` (ponderadas por sus filas con dato, así que da lo mismo que
  * promediar los minutos) más las horas que aún no se han resumido, calculadas al vuelo.
+ * Sus cubos son días y tramos de 3 h del reloj de `zona` (desde la medianoche local): un
+ * día de cambio de hora, de 23 o 25 h, es un solo punto.
  */
 export function leerHistorico(
   estacionId: number,
   rango: RangoHistorico,
   ahora_s: number = Date.now() / 1000,
   db: DatabaseSync = dbCompartida(),
+  zona: string = zonaHoraria(),
 ): PuntoHistorico[] {
   const { segundos, cubo_s, horario } = RANGOS_HISTORICO[rango];
   const hasta = Math.floor(ahora_s);
   const desde = hasta - segundos;
-  if (horario) return leerHistoricoHorario(estacionId, desde, hasta, cubo_s, db);
+  if (horario) return leerHistoricoHorario(estacionId, desde, hasta, cubo_s, zona, db);
   return db
     .prepare(
       `SELECT (ts / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t,
@@ -249,11 +253,29 @@ export function leerHistorico(
     .all({ cubo: cubo_s, estacion: estacionId, desde, hasta }) as unknown as PuntoHistorico[];
 }
 
+/**
+ * Cubo local de `cubo_s` segundos (un día o un divisor de 24 h) que contiene `t_s` en el
+ * reloj de `zona`: `[inicio, fin)` en segundos Unix. Los cubos empiezan a medianoche
+ * local, así que un día con cambio de hora dura 23 o 25 h.
+ */
+export function cuboLocal(t_s: number, cubo_s: number, zona: string): { inicio: number; fin: number } {
+  const horas = Math.max(1, Math.round(cubo_s / HORA_S));
+  const p = partesLocales(t_s, zona);
+  const hora = Math.floor(p.hora / horas) * horas;
+  const inicio = instanteLocal(p.anio, p.mes, p.dia, hora, zona);
+  let fin = instanteLocal(p.anio, p.mes, p.dia, hora + horas, zona);
+  // Si el inicio cae en una hora que no existe (salto de primavera), `instanteLocal` da la
+  // de después; el cubo sigue siendo el que contiene `t_s`.
+  if (fin <= t_s) fin = t_s + 1;
+  return { inicio: Math.min(inicio, Math.floor(t_s)), fin };
+}
+
 function leerHistoricoHorario(
   estacionId: number,
   desde: number,
   hasta: number,
   cubo_s: number,
+  zona: string,
   db: DatabaseSync,
 ): PuntoHistorico[] {
   // Las horas posteriores a la última resumida (la que está en curso y las que el
@@ -262,30 +284,55 @@ function leerHistoricoHorario(
     .prepare("SELECT MAX(hora) AS ultima FROM lecturas_hora WHERE estacion_id = ?")
     .get(estacionId) as { ultima: number | null };
   const abiertas = Math.max(inicioHora(desde), ultima === null ? -Infinity : ultima + HORA_S);
-  const media = (v: string) =>
-    `CASE WHEN SUM(${v}_n) > 0 THEN SUM(${v}_media * ${v}_n) / SUM(${v}_n) END AS ${v}`;
-  return db
+  const horas = db
     .prepare(
-      `WITH horas AS (
-         SELECT hora, ${COLUMNAS_HORA.join(", ")}
-           FROM lecturas_hora
-          WHERE estacion_id = :estacion AND hora >= :desdeHora AND hora < :abiertas
-         UNION ALL
-         SELECT hora, ${COLUMNAS_HORA.join(", ")} FROM (${SELECT_AGREGADO_HORARIO.replace(":desde", ":abiertas").replace(":hasta", ":hastaMas")})
-       )
-       SELECT (hora / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t,
-              ${VARIABLES.map(media).join(",\n              ")}
-         FROM horas
-        GROUP BY hora / CAST(:cubo AS INTEGER)
-        ORDER BY t`,
+      `SELECT hora, ${COLUMNAS_HORA.join(", ")}
+         FROM lecturas_hora
+        WHERE estacion_id = :estacion AND hora >= :desdeHora AND hora < :abiertas
+       UNION ALL
+       SELECT hora, ${COLUMNAS_HORA.join(", ")} FROM (${SELECT_AGREGADO_HORARIO.replace(":desde", ":abiertas").replace(":hasta", ":hastaMas")})
+       ORDER BY hora`,
     )
     .all({
-      cubo: cubo_s,
       estacion: estacionId,
       desdeHora: inicioHora(desde),
       abiertas,
       hastaMas: hasta + 1,
-    }) as unknown as PuntoHistorico[];
+    }) as unknown as AgregadoHora[];
+
+  // Se agrupan aquí y no en SQL porque los cubos siguen el reloj de la zona. Las horas
+  // vienen ordenadas: la zona solo se consulta al cambiar de cubo.
+  const puntos: PuntoHistorico[] = [];
+  let cubo: { inicio: number; fin: number } | null = null;
+  let suma: Record<string, number> = {};
+  let n: Record<string, number> = {};
+  const cerrar = () => {
+    if (!cubo) return;
+    const p = { t: cubo.inicio } as Record<string, number | null>;
+    for (const v of VARIABLES) p[v] = n[v] > 0 ? suma[v] / n[v] : null;
+    puntos.push(p as unknown as PuntoHistorico);
+  };
+  for (const h of horas) {
+    if (!cubo || h.hora >= cubo.fin || h.hora < cubo.inicio) {
+      cerrar();
+      cubo = cuboLocal(h.hora, cubo_s, zona);
+      suma = {};
+      n = {};
+      for (const v of VARIABLES) {
+        suma[v] = 0;
+        n[v] = 0;
+      }
+    }
+    for (const v of VARIABLES) {
+      const media = h[`${v}_media`];
+      const cuantas = h[`${v}_n`];
+      if (media === null || !cuantas) continue;
+      suma[v] += media * cuantas;
+      n[v] += cuantas;
+    }
+  }
+  cerrar();
+  return puntos;
 }
 
 /** Primera lectura por minuto (s) que queda de una estación, o `null`. */
@@ -352,8 +399,9 @@ export function rangoRecortado(
 
 /**
  * Caché en memoria de `leerHistorico` para la página del panel, que se refresca cada 5 s:
- * cada estación y rango se recalcula como mucho una vez por cubo (un minuto en 24 h, un día
- * en un año). Caduca al empezar el cubo siguiente o al pasar `cubo_s` desde el cálculo.
+ * cada estación, rango y zona se recalcula como mucho una vez por cubo (un minuto en 24 h,
+ * un día en un año). Caduca al empezar el cubo siguiente (en 90 días y 1 año, el del reloj
+ * de la zona) o al pasar `cubo_s` desde el cálculo.
  */
 export class CacheHistorico {
   private readonly entradas = new Map<string, { cubo: number; calculado: number; puntos: PuntoHistorico[] }>();
@@ -365,13 +413,14 @@ export class CacheHistorico {
     rango: RangoHistorico,
     ahora_s: number = Date.now() / 1000,
     db?: DatabaseSync,
+    zona: string = zonaHoraria(),
   ): PuntoHistorico[] {
-    const { cubo_s } = RANGOS_HISTORICO[rango];
-    const clave = `${estacionId}:${rango}`;
-    const cubo = Math.floor(ahora_s / cubo_s);
+    const { cubo_s, horario } = RANGOS_HISTORICO[rango];
+    const clave = `${estacionId}:${rango}:${zona}`;
+    const cubo = horario ? cuboLocal(ahora_s, cubo_s, zona).inicio : Math.floor(ahora_s / cubo_s);
     const e = this.entradas.get(clave);
     if (e && e.cubo === cubo && ahora_s - e.calculado < cubo_s && ahora_s >= e.calculado) return e.puntos;
-    const puntos = this.leer(estacionId, rango, ahora_s, db);
+    const puntos = this.leer(estacionId, rango, ahora_s, db, zona);
     this.entradas.set(clave, { cubo, calculado: ahora_s, puntos });
     // Fuera lo caducado, para que no crezca con estaciones que ya no se miran.
     for (const [k, v] of this.entradas) {
@@ -391,7 +440,12 @@ export class CacheHistorico {
 const global_ = globalThis as unknown as { __setopsCacheHistorico?: CacheHistorico };
 
 /** `leerHistorico` con la caché del proceso; es lo que usa el panel. */
-export function historicoEnCache(estacionId: number, rango: RangoHistorico, ahora_s?: number): PuntoHistorico[] {
+export function historicoEnCache(
+  estacionId: number,
+  rango: RangoHistorico,
+  ahora_s?: number,
+  zona: string = zonaHoraria(),
+): PuntoHistorico[] {
   global_.__setopsCacheHistorico ??= new CacheHistorico();
-  return global_.__setopsCacheHistorico.obtener(estacionId, rango, ahora_s);
+  return global_.__setopsCacheHistorico.obtener(estacionId, rango, ahora_s, undefined, zona);
 }

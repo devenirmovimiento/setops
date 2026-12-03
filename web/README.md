@@ -274,9 +274,13 @@ haya varios navegadores con el panel abierto.
   últimas 24 h, 7 días, 30 días, 90 días o 1 año con la consigna superpuesta (franja
   objetivo ± banda; en CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días,
   promedios de 10 y 30 min sacados de las lecturas por minuto; en 90 días y 1 año,
-  promedios de 3 h y de un día sacados de los resúmenes por hora (ver abajo). La página se
-  refresca cada 5 s, pero cada gráfica se recalcula como mucho una vez por cubo (una
-  vez por minuto en 24 h, una vez al día en 1 año): el resultado se guarda en memoria.
+  promedios de 3 h y de un día sacados de los resúmenes por hora (ver abajo). Esos días y
+  tramos de 3 h son los del reloj de `SETOPS_TZ`: cada día va de medianoche a medianoche
+  locales (no en UTC), y los de cambio de hora, de 23 o 25 h, salen como un solo punto.
+  En zonas con desfase de media hora, cada hora resumida cuenta en el día en que empieza.
+  La página se refresca cada 5 s, pero cada gráfica se recalcula como mucho una vez por
+  cubo (una vez por minuto en 24 h, una vez al día local en 1 año): el resultado se
+  guarda en memoria, por estación, rango y zona.
   Los ratos sin datos (estación o web apagadas) salen como huecos. Bajo cada gráfica,
   en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
   desplegable con la media de cada hora, para quien no ve la gráfica.
