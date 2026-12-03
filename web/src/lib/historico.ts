@@ -296,6 +296,40 @@ export function primeraLecturaGuardada(estacionId: number, db: DatabaseSync = db
   return fila.ts ?? null;
 }
 
+/** Lo que hay guardado del histórico de una estación (lo que se pierde al quitarla). */
+export interface ResumenHistorico {
+  /** Lecturas por minuto que quedan en `lecturas`. */
+  lecturas: number;
+  /** Horas resumidas en `lecturas_hora`. */
+  horas: number;
+  /**
+   * Marca de tiempo (s) del dato más antiguo, por minuto o resumido por hora: con la
+   * retención las filas por minuto antiguas ya no están, pero su resumen sí. `null` si no hay nada.
+   */
+  primera: number | null;
+  /** Marca de tiempo (s) de la última lectura por minuto (o de la última hora resumida), o `null`. */
+  ultima: number | null;
+}
+
+/** Cuántas lecturas tiene guardadas una estación y de cuándo son la primera y la última. */
+export function resumenHistorico(estacionId: number, db: DatabaseSync = dbCompartida()): ResumenHistorico {
+  const minuto = db
+    .prepare("SELECT COUNT(*) AS n, MIN(ts) AS primera, MAX(ts) AS ultima FROM lecturas WHERE estacion_id = ?")
+    .get(estacionId) as { n: number; primera: number | null; ultima: number | null };
+  const hora = db
+    .prepare("SELECT COUNT(*) AS n, MIN(hora) AS primera, MAX(hora) AS ultima FROM lecturas_hora WHERE estacion_id = ?")
+    .get(estacionId) as { n: number; primera: number | null; ultima: number | null };
+  // Una hora resumida empieza en punto: solo cuenta si es anterior a la hora de la primera
+  // fila por minuto (si no, es la misma hora y la fila dice el minuto exacto).
+  const primera =
+    minuto.primera === null || (hora.primera !== null && hora.primera < inicioHora(minuto.primera))
+      ? hora.primera
+      : minuto.primera;
+  const ultima =
+    minuto.ultima === null || (hora.ultima !== null && hora.ultima > minuto.ultima) ? hora.ultima : minuto.ultima;
+  return { lecturas: Number(minuto.n), horas: Number(hora.n), primera, ultima };
+}
+
 /**
  * ¿Faltan filas por minuto en `[desde_s, hasta_s)` porque la retención las ha borrado?
  * Sí si hay horas resumidas en ese tramo anteriores a la primera lectura que queda.

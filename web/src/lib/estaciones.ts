@@ -120,6 +120,13 @@ export function clienteDe(
   });
 }
 
+/**
+ * Valor del campo oculto `confirmar` que exige la acción de quitar una estación: lo pone
+ * solo la página de confirmación `/estaciones/<id>/quitar`.
+ */
+export const CONFIRMACION_QUITAR = "quitar-y-borrar-historico";
+
+/** Borra la estación y, por ON DELETE CASCADE, todo lo suyo: histórico, eventos, alertas y cultivos. */
 export function eliminarEstacion(id: number, db: DatabaseSync = dbCompartida()): boolean {
   return Number(db.prepare("DELETE FROM estaciones WHERE id = ?").run(id).changes) > 0;
 }
