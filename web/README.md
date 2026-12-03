@@ -150,7 +150,24 @@ las cajas por HTTP (puerto 80): si está en otra red, enrútala por la VPN.
 - **A mano**: escribe la IP (`192.168.1.40`) o el nombre (`setops-caja1.local`) y pulsa
   **Dar de alta**. La web lo comprueba con `GET /api/info` antes de guardarla.
 
-Cada estación se identifica por su MAC: darla de alta dos veces no la duplica. Para
+Cada estación se identifica por su MAC: darla de alta dos veces no la duplica. Si en su
+dirección empieza a responder otra estación (la IP ha cambiado de dueño con el DHCP), el
+recolector lo nota por la `mac` de `/api/estado` (o de `/api/info` en firmwares que no la
+mandan), no guarda esas lecturas y lo muestra como aviso grave: «en esta dirección
+responde otra estación (<nombre>, <mac>)».
+
+El nombre, la versión del firmware, la de la API y las capacidades se refrescan solos:
+el recolector vuelve a pedir `/api/info` al primer sondeo, cada 10 minutos y en cuanto
+la estación se reinicia (`uptime_s` baja), y actualiza su fila sin darla de alta otra
+vez. Las capacidades se guardan en la columna `capacidades` (JSON) y el código pregunta
+por ellas con `tieneCapacidad(estacion, nombre)` (`src/lib/estaciones.ts`): el formulario
+de consignas no aparece si el firmware no anuncia `consignas`.
+
+**Compatibilidad.** La web entiende las versiones de la API entre `API_MINIMA` y
+`VERSION_API` (`src/lib/api-estacion/tipos.ts`). Una estación fuera de ese rango se da de
+alta igual, pero queda marcada como **incompatible** con un aviso que dice qué hay que
+actualizar (el firmware de la estación o la web) y no se le envía ningún cambio de
+consignas. Para
 desactivar el descubrimiento automático (por ejemplo en un servidor sin mDNS):
 `SETOPS_MDNS=no`; el botón **Buscar en la red** lo dirá y el alta por IP sigue igual.
 
@@ -187,7 +204,11 @@ haya varios navegadores con el panel abierto.
 - **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
-  en el panel.
+  en el panel. Las respuestas de la estación se validan campo a campo
+  (`src/lib/api-estacion/cliente.ts`): un campo que falta o no es del tipo esperado se
+  trata como `respuesta_invalida` y sale en el aviso de la estación en vez de romper la
+  página, y lo desconocido se ignora. Si no se puede guardar una lectura en el SQLite, la
+  estación sigue apareciendo con su estado y el error sale como aviso grave.
 
 Para desactivar el sondeo periódico: `SETOPS_RECOLECTOR=no` (las páginas siguen
 preguntando a las estaciones al abrirse, pero el histórico solo crece mientras alguien

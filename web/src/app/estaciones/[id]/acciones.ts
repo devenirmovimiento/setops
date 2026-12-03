@@ -5,7 +5,7 @@
 
 import { revalidatePath } from "next/cache";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "@/lib/api-estacion/consignas";
-import { ClienteEstacion, ErrorEstacion } from "@/lib/api-estacion/cliente";
+import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import type { Consignas, DetalleError } from "@/lib/api-estacion/tipos";
 import {
   CAMPOS,
@@ -17,7 +17,7 @@ import {
   mensajeDeDetalle,
   type ValoresFormulario,
 } from "@/lib/consignas-formulario";
-import { buscarEstacion } from "@/lib/estaciones";
+import { avisoIncompatible, buscarEstacion, clienteDe } from "@/lib/estaciones";
 import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 
@@ -68,6 +68,8 @@ export async function cambiarConsignas(
   const id = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
   if (!estacion) return fallo("Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return fallo(`No se ha cambiado nada: ${incompatible}.`);
 
   let original: Consignas;
   try {
@@ -85,7 +87,8 @@ export async function cambiarConsignas(
     return { ok: true, mensaje: "No has cambiado ningún valor.", errores: [], marca: Date.now() };
   }
 
-  const cliente = new ClienteEstacion(estacion.direccion, { timeoutMs: TIMEOUT_PETICION_MS });
+  // clienteDe vuelve a negarse a escribir si la estación es incompatible.
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
   try {
     const actuales = await cliente.consignas();
     const previa = combinarYValidar(actuales, cambio);

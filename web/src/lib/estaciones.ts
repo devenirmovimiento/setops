@@ -3,7 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { normalizarDireccion } from "./api-estacion/direccion";
-import type { InfoEstacion } from "./api-estacion/tipos";
+import { apiCompatible, motivoIncompatible, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 
 export type OrigenEstacion = "manual" | "mdns";
@@ -17,17 +17,63 @@ export interface Estacion {
   version_firmware: string | null;
   version_api: number | null;
   hardware: string | null;
+  /**
+   * `capacidades` de su `/api/info` (docs/api.md). `null` si aún no se han leído (alta
+   * anterior a esta columna); vacía si el firmware no las anuncia.
+   */
+  capacidades: string[] | null;
   creada_en: string;
   actualizada_en: string;
   vista_en: string | null;
 }
 
+type FilaEstacion = Omit<Estacion, "capacidades"> & { capacidades: string | null };
+
+function leerCapacidades(json: string | null): string[] | null {
+  if (json === null) return null;
+  try {
+    const v: unknown = JSON.parse(json);
+    return Array.isArray(v) ? v.filter((c): c is string => typeof c === "string") : null;
+  } catch {
+    return null;
+  }
+}
+
+function deFila(fila: unknown): Estacion | null {
+  if (!fila) return null;
+  const f = fila as FilaEstacion;
+  return { ...f, capacidades: leerCapacidades(f.capacidades) };
+}
+
 export function listarEstaciones(db: DatabaseSync = dbCompartida()): Estacion[] {
-  return db.prepare("SELECT * FROM estaciones ORDER BY nombre, id").all() as unknown as Estacion[];
+  return db
+    .prepare("SELECT * FROM estaciones ORDER BY nombre, id")
+    .all()
+    .map((f) => deFila(f)!);
 }
 
 export function buscarEstacion(id: number, db: DatabaseSync = dbCompartida()): Estacion | null {
-  return (db.prepare("SELECT * FROM estaciones WHERE id = ?").get(id) as unknown as Estacion) ?? null;
+  return deFila(db.prepare("SELECT * FROM estaciones WHERE id = ?").get(id));
+}
+
+/** `true` si el firmware de la estación anuncia esa capacidad (`CAPACIDADES`) en su `/api/info`. */
+export function tieneCapacidad(estacion: Pick<Estacion, "capacidades">, nombre: string): boolean {
+  return estacion.capacidades?.includes(nombre) ?? false;
+}
+
+/** `true` si la web no entiende la versión de la API de la estación (ver `API_MINIMA`). */
+export function esIncompatible(estacion: Pick<Estacion, "version_api">): boolean {
+  return !apiCompatible(estacion.version_api);
+}
+
+/** Qué hay que actualizar para que la web y la estación se entiendan, o `null` si ya se entienden. */
+export function avisoIncompatible(estacion: Pick<Estacion, "version_api">): string | null {
+  return esIncompatible(estacion) ? motivoIncompatible(estacion.version_api!) : null;
+}
+
+/** Cliente para hablar con la estación, que no le envía escrituras si es incompatible. */
+export function clienteDe(estacion: Pick<Estacion, "direccion" | "version_api">, opciones: OpcionesCliente = {}) {
+  return new ClienteEstacion(estacion.direccion, { ...opciones, versionApi: estacion.version_api });
 }
 
 export function eliminarEstacion(id: number, db: DatabaseSync = dbCompartida()): boolean {
@@ -46,21 +92,21 @@ export function guardarEstacion(
   db: DatabaseSync = dbCompartida(),
 ): { estacion: Estacion; nueva: boolean } {
   const ahora = new Date().toISOString();
-  const existente = db.prepare("SELECT * FROM estaciones WHERE mac = ?").get(info.mac) as unknown as
-    | Estacion
-    | undefined;
+  const existente = deFila(db.prepare("SELECT * FROM estaciones WHERE mac = ?").get(info.mac));
+  const capacidades = JSON.stringify(info.capacidades);
 
   if (!existente) {
     db.prepare(
-      `INSERT INTO estaciones (mac, nombre, direccion, origen, version_firmware, version_api, hardware, vista_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(info.mac, info.nombre, direccion, origen, info.version, info.api, info.hardware || null, ahora);
+      `INSERT INTO estaciones
+         (mac, nombre, direccion, origen, version_firmware, version_api, hardware, capacidades, vista_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(info.mac, info.nombre, direccion, origen, info.version, info.api, info.hardware || null, capacidades, ahora);
   } else {
     const conservarNombreLocal =
       origen === "mdns" && existente.origen === "manual" && /\.local(:\d+)?$/.test(existente.direccion);
     db.prepare(
       `UPDATE estaciones
-          SET nombre = ?, direccion = ?, version_firmware = ?, version_api = ?, hardware = ?,
+          SET nombre = ?, direccion = ?, version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?,
               origen = CASE WHEN ? = 'manual' THEN 'manual' ELSE origen END,
               actualizada_en = ?, vista_en = ?
         WHERE mac = ?`,
@@ -70,14 +116,42 @@ export function guardarEstacion(
       info.version,
       info.api,
       info.hardware || null,
+      capacidades,
       origen,
       ahora,
       ahora,
       info.mac,
     );
   }
-  const estacion = db.prepare("SELECT * FROM estaciones WHERE mac = ?").get(info.mac) as unknown as Estacion;
+  const estacion = deFila(db.prepare("SELECT * FROM estaciones WHERE mac = ?").get(info.mac))!;
   return { estacion, nueva: !existente };
+}
+
+/**
+ * Refresca nombre, versiones, hardware y capacidades de una estación ya dada de alta con
+ * lo que dice ahora su `/api/info` (la persona puede haberla renombrado o actualizado el
+ * firmware). No toca la dirección ni el origen. Quien llama ya ha comprobado la MAC.
+ * Devuelve la fila actualizada, o `null` si la estación ya no está.
+ */
+export function actualizarIdentidad(
+  id: number,
+  info: InfoEstacion,
+  db: DatabaseSync = dbCompartida(),
+): Estacion | null {
+  db.prepare(
+    `UPDATE estaciones
+        SET nombre = ?, version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?, actualizada_en = ?
+      WHERE id = ?`,
+  ).run(
+    info.nombre,
+    info.version,
+    info.api,
+    info.hardware || null,
+    JSON.stringify(info.capacidades),
+    new Date().toISOString(),
+    id,
+  );
+  return buscarEstacion(id, db);
 }
 
 /** Comprueba con `GET /api/info` que en esa dirección hay una estación y la guarda. */

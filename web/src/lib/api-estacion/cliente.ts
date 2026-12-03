@@ -3,12 +3,16 @@
 
 import { normalizarMac, urlBase } from "./direccion";
 import {
-  VERSION_API,
+  IDS_ACTUADOR,
+  apiCompatible,
+  motivoIncompatible,
   type Consignas,
   type ConsignasParciales,
   type CuerpoError,
   type DetalleError,
+  type EstadoActuador,
   type EstadoEstacion,
+  type FalloSensor,
   type InfoEstacion,
 } from "./tipos";
 
@@ -34,6 +38,12 @@ export interface OpcionesCliente {
   timeoutMs?: number;
   /** Para tests. */
   fetch?: typeof fetch;
+  /**
+   * Versión de la API que se conoce de la estación (`estaciones.version_api`). Si está
+   * fuera de `API_MINIMA`..`VERSION_API`, las escrituras fallan con `api_incompatible`
+   * sin llegar a enviarse.
+   */
+  versionApi?: number | null;
 }
 
 function esObjeto(v: unknown): v is Record<string, unknown> {
@@ -70,32 +80,185 @@ function comprobarInfo(v: unknown): InfoEstacion {
   };
 }
 
-function comprobarEstado(v: unknown): EstadoEstacion {
-  if (
-    !esObjeto(v) ||
-    typeof v.uptime_s !== "number" ||
-    !esObjeto(v.sensores) ||
-    !esObjeto(v.control) ||
-    !esObjeto(v.actuadores) ||
-    !Array.isArray(v.fallos)
-  ) {
-    throw new ErrorEstacion("respuesta_invalida", "La respuesta de /api/estado no tiene la forma esperada");
-  }
-  return v as unknown as EstadoEstacion;
+/**
+ * Falla al validar una respuesta: se convierte en `respuesta_invalida` con la ruta del
+ * campo que no vale. Lo desconocido se ignora; lo que falta o no es del tipo esperado no.
+ */
+class CampoInvalido extends Error {}
+
+function campo(o: Record<string, unknown>, nombre: string, ruta: string): unknown {
+  if (!(nombre in o)) throw new CampoInvalido(`falta ${ruta}${nombre}`);
+  return o[nombre];
 }
 
-function comprobarConsignas(v: unknown): Consignas {
-  const grupos = ["humedad", "co2", "temperatura", "renovacion", "tiempos_maximos"];
-  if (!esObjeto(v) || !grupos.every((g) => esObjeto(v[g]))) {
-    throw new ErrorEstacion("respuesta_invalida", "La respuesta de /api/consignas no tiene la forma esperada");
+function objeto(o: Record<string, unknown>, nombre: string, ruta = ""): Record<string, unknown> {
+  const v = campo(o, nombre, ruta);
+  if (!esObjeto(v)) throw new CampoInvalido(`${ruta}${nombre} no es un objeto`);
+  return v;
+}
+
+function numero(o: Record<string, unknown>, nombre: string, ruta = ""): number {
+  const v = campo(o, nombre, ruta);
+  if (typeof v !== "number" || !Number.isFinite(v)) throw new CampoInvalido(`${ruta}${nombre} no es un número`);
+  return v;
+}
+
+function numeroONulo(o: Record<string, unknown>, nombre: string, ruta = ""): number | null {
+  const v = campo(o, nombre, ruta);
+  if (v === null) return null;
+  if (typeof v !== "number" || !Number.isFinite(v)) {
+    throw new CampoInvalido(`${ruta}${nombre} no es un número ni null`);
   }
-  return v as unknown as Consignas;
+  return v;
+}
+
+function texto(o: Record<string, unknown>, nombre: string, ruta = ""): string {
+  const v = campo(o, nombre, ruta);
+  if (typeof v !== "string") throw new CampoInvalido(`${ruta}${nombre} no es un texto`);
+  return v;
+}
+
+function booleano(o: Record<string, unknown>, nombre: string, ruta = ""): boolean {
+  const v = campo(o, nombre, ruta);
+  if (typeof v !== "boolean") throw new CampoInvalido(`${ruta}${nombre} no es true ni false`);
+  return v;
+}
+
+function validar<T>(ruta: string, fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof CampoInvalido) {
+      throw new ErrorEstacion("respuesta_invalida", `La respuesta de ${ruta} no tiene la forma esperada: ${e.message}`);
+    }
+    throw e;
+  }
+}
+
+function leerActuador(a: Record<string, unknown>, ruta: string): EstadoActuador {
+  const actuador: EstadoActuador = {
+    instalado: booleano(a, "instalado", ruta),
+    encendido: booleano(a, "encendido", ruta),
+    motivo: texto(a, "motivo", ruta),
+    encendido_s: numero(a, "encendido_s", ruta),
+    bloqueo_restante_s: numero(a, "bloqueo_restante_s", ruta),
+  };
+  if ("potencia_pct" in a) actuador.potencia_pct = numero(a, "potencia_pct", ruta);
+  return actuador;
+}
+
+/** Valida `/api/estado` y devuelve solo los campos que conoce la web, con sus tipos. */
+export function comprobarEstado(v: unknown): EstadoEstacion {
+  return validar("/api/estado", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const sensores = objeto(v, "sensores");
+    const sht = objeto(sensores, "sht45", "sensores.");
+    const scd = objeto(sensores, "scd40", "sensores.");
+    const control = objeto(v, "control");
+    const actuadoresCrudos = objeto(v, "actuadores");
+
+    const actuadores: Record<string, EstadoActuador> = {};
+    for (const id of IDS_ACTUADOR) {
+      actuadores[id] = leerActuador(objeto(actuadoresCrudos, id, "actuadores."), `actuadores.${id}.`);
+    }
+    // Actuadores que la web aún no conoce (p. ej. `ventilador_interior`): se muestran si
+    // tienen la forma de un actuador y se ignoran si no.
+    for (const [id, a] of Object.entries(actuadoresCrudos)) {
+      if (id in actuadores || !esObjeto(a)) continue;
+      try {
+        actuadores[id] = leerActuador(a, `actuadores.${id}.`);
+      } catch (e) {
+        if (!(e instanceof CampoInvalido)) throw e;
+      }
+    }
+
+    const fallosCrudos = campo(v, "fallos", "");
+    if (!Array.isArray(fallosCrudos)) throw new CampoInvalido("fallos no es una lista");
+    const fallos: FalloSensor[] = fallosCrudos.map((f, i) => {
+      const ruta = `fallos[${i}].`;
+      if (!esObjeto(f)) throw new CampoInvalido(`${ruta.slice(0, -1)} no es un objeto`);
+      return {
+        sensor: texto(f, "sensor", ruta),
+        codigo: texto(f, "codigo", ruta),
+        mensaje: texto(f, "mensaje", ruta),
+        desde_s: numero(f, "desde_s", ruta),
+      };
+    });
+
+    let mac: string | undefined;
+    if ("mac" in v && v.mac !== null) {
+      const cruda = texto(v, "mac");
+      mac = normalizarMac(cruda) ?? undefined;
+      if (!mac) throw new CampoInvalido(`mac no es una MAC: ${cruda}`);
+    }
+
+    return {
+      nombre: texto(v, "nombre"),
+      ...(mac ? { mac } : {}),
+      version: texto(v, "version"),
+      uptime_s: numero(v, "uptime_s"),
+      wifi_rssi_dbm: numeroONulo(v, "wifi_rssi_dbm"),
+      sensores: {
+        sht45: {
+          ok: booleano(sht, "ok", "sensores.sht45."),
+          temperatura_c: numeroONulo(sht, "temperatura_c", "sensores.sht45."),
+          humedad_pct: numeroONulo(sht, "humedad_pct", "sensores.sht45."),
+          edad_s: numeroONulo(sht, "edad_s", "sensores.sht45."),
+        },
+        scd40: {
+          ok: booleano(scd, "ok", "sensores.scd40."),
+          co2_ppm: numeroONulo(scd, "co2_ppm", "sensores.scd40."),
+          temperatura_c: numeroONulo(scd, "temperatura_c", "sensores.scd40."),
+          humedad_pct: numeroONulo(scd, "humedad_pct", "sensores.scd40."),
+          edad_s: numeroONulo(scd, "edad_s", "sensores.scd40."),
+        },
+      },
+      control: {
+        temperatura_c: numeroONulo(control, "temperatura_c", "control."),
+        humedad_pct: numeroONulo(control, "humedad_pct", "control."),
+        co2_ppm: numeroONulo(control, "co2_ppm", "control."),
+      },
+      actuadores: actuadores as EstadoEstacion["actuadores"],
+      fallos,
+    };
+  });
+}
+
+/** Valida `/api/consignas` (GET o respuesta del PUT) y devuelve solo los campos conocidos. */
+export function comprobarConsignas(v: unknown): Consignas {
+  return validar("/api/consignas", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const h = objeto(v, "humedad");
+    const c = objeto(v, "co2");
+    const t = objeto(v, "temperatura");
+    const r = objeto(v, "renovacion");
+    const m = objeto(v, "tiempos_maximos");
+    return {
+      humedad: { objetivo_pct: numero(h, "objetivo_pct", "humedad."), banda_pct: numero(h, "banda_pct", "humedad.") },
+      co2: { maximo_ppm: numero(c, "maximo_ppm", "co2.") },
+      temperatura: {
+        objetivo_c: numero(t, "objetivo_c", "temperatura."),
+        banda_c: numero(t, "banda_c", "temperatura."),
+      },
+      renovacion: {
+        periodo_s: numero(r, "periodo_s", "renovacion."),
+        duracion_s: numero(r, "duracion_s", "renovacion."),
+      },
+      tiempos_maximos: {
+        atomizadores_s: numero(m, "atomizadores_s", "tiempos_maximos."),
+        ventilador_s: numero(m, "ventilador_s", "tiempos_maximos."),
+        calentador_s: numero(m, "calentador_s", "tiempos_maximos."),
+        pausa_s: numero(m, "pausa_s", "tiempos_maximos."),
+      },
+    };
+  });
 }
 
 export class ClienteEstacion {
   private readonly base: string;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
+  private readonly versionApi: number | null;
 
   constructor(
     public readonly direccion: string,
@@ -104,6 +267,7 @@ export class ClienteEstacion {
     this.base = urlBase(direccion);
     this.timeoutMs = opciones.timeoutMs ?? 4000;
     this.fetchImpl = opciones.fetch ?? fetch;
+    this.versionApi = opciones.versionApi ?? null;
   }
 
   private async peticion(metodo: "GET" | "PUT", ruta: string, cuerpo?: unknown): Promise<unknown> {
@@ -155,16 +319,13 @@ export class ClienteEstacion {
     return datos;
   }
 
-  /** `GET /api/info`. Comprueba además que la versión del contrato es la que entendemos. */
+  /**
+   * `GET /api/info`. No rechaza una versión de la API que la web no entiende: la
+   * estación se puede dar de alta igual y queda marcada como incompatible
+   * (`apiCompatible`).
+   */
   async info(): Promise<InfoEstacion> {
-    const info = comprobarInfo(await this.peticion("GET", "/api/info"));
-    if (info.api !== VERSION_API) {
-      throw new ErrorEstacion(
-        "api_incompatible",
-        `La estación usa la versión ${info.api} de la API y esta web entiende la ${VERSION_API}`,
-      );
-    }
-    return info;
+    return comprobarInfo(await this.peticion("GET", "/api/info"));
   }
 
   /** `GET /api/estado`. */
@@ -179,6 +340,9 @@ export class ClienteEstacion {
 
   /** `PUT /api/consignas`. Devuelve las consignas completas que quedan en uso. */
   async cambiarConsignas(cambio: ConsignasParciales): Promise<Consignas> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
     return comprobarConsignas(await this.peticion("PUT", "/api/consignas", cambio));
   }
 }

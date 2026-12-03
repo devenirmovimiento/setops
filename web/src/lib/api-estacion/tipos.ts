@@ -1,8 +1,27 @@
 // Tipos de la API HTTP de la estación (contrato en docs/api.md, versión 1).
 // Si cambias algo aquí, actualiza docs/api.md y el firmware en el mismo PR.
 
-/** Versión del contrato que entiende esta web. */
+/** Versión más nueva del contrato que entiende esta web. */
 export const VERSION_API = 1;
+/**
+ * Versión más vieja del contrato que entiende esta web. Una estación fuera de
+ * `API_MINIMA`..`VERSION_API` se puede dar de alta, pero queda marcada como
+ * incompatible y no se le envían escrituras.
+ */
+export const API_MINIMA = 1;
+
+/** `true` si la web entiende esa versión de la API. Sin versión conocida (`null`), no se marca. */
+export function apiCompatible(api: number | null | undefined): boolean {
+  if (api === null || api === undefined) return true;
+  return Number.isInteger(api) && api >= API_MINIMA && api <= VERSION_API;
+}
+
+/** Qué hay que actualizar para que la web y una estación con esa versión de la API se entiendan. */
+export function motivoIncompatible(api: number): string {
+  return api < API_MINIMA
+    ? `la estación usa la versión ${api} de la API y esta web necesita al menos la ${API_MINIMA}: actualiza el firmware de la estación`
+    : `la estación usa la versión ${api} de la API y esta web solo entiende hasta la ${VERSION_API}: actualiza la web`;
+}
 
 export interface InfoEstacion {
   nombre: string;
