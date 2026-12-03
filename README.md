@@ -23,16 +23,58 @@ ejecuta en local para monitorizarlas y ajustarlas.
   sin hardware. La guía de construcción dentro de la web está **pendiente**. Instalación:
   [web/README.md](web/README.md).
 - **`docs/`**: [materiales y pines](docs/hardware.md), la
-  [API entre firmware y web](docs/api.md) y la [hoja de ruta](docs/roadmap.md).
+  [API entre firmware y web](docs/api.md) y la [hoja de ruta](docs/roadmap.md). Lo que
+  cambia en cada versión, en [CHANGELOG.md](CHANGELOG.md).
 - **CI**: el proyecto no usa GitHub Actions. Un verificador propio, fuera del repo,
   comprueba cada PR y cada push a `main` y publica el resultado como estado de commit
   `ci/propio`: compila el firmware (`pio run -e esp32dev`) y pasa sus tests nativos
   (`pio test -e native`), y en la web pasa `npm run typecheck`, `lint`, `test` y `build`.
+  `node scripts/comprobar-version.mjs` comprueba que las versiones están alineadas (ver
+  «Publicar una versión»).
   Son los mismos comandos de [AGENTS.md](AGENTS.md): ejecútalos en local antes de abrir
   un PR.
 
 **Red**: la web tiene que poder llegar a las estaciones (HTTP, puerto 80); las estaciones
 no necesitan llegar a la web, porque la conexión nunca la inician ellas.
+
+## Publicar una versión
+
+El firmware y la web se versionan por separado y se publican a mano, sin GitHub Actions,
+con `scripts/publicar.sh` desde un PC con [`gh`](https://cli.github.com/) y Docker con
+sesión iniciada. Cada versión vive en varios archivos, que tienen que coincidir:
+
+| Pieza | Archivos con la versión | Etiqueta | Se publica como |
+|---|---|---|---|
+| Firmware | `firmware/include/config.h` (`SETOPS_VERSION`) y `firmware/lib/setops_core/library.json` | `firmware-vX.Y.Z` | GitHub Release con la aplicación, la imagen completa y `SHA256SUMS` |
+| Web | `web/package.json` y `web/package-lock.json` | `web-vX.Y.Z` | Imagen `ghcr.io/devenirmovimiento/setops-web:X.Y.Z` y `:latest` |
+
+El simulador de la web anuncia la versión del firmware que lee de `config.h`, con el
+sufijo `-sim`. `node scripts/comprobar-version.mjs` (o `npm run comprobar-version` en
+`web/`) falla si alguna no coincide, y también si HEAD tiene una etiqueta
+`firmware-v*` o `web-v*` que no es la versión de los archivos.
+
+Pasos, p. ej. para el firmware 0.4.0:
+
+1. En un PR: sube la versión en sus archivos (en la web, `npm version 0.4.0
+   --no-git-tag-version` dentro de `web/` cambia los dos) y pasa lo de «Sin publicar»
+   de [CHANGELOG.md](CHANGELOG.md) a una sección `## Firmware 0.4.0 — <fecha>`, que
+   serán las notas de la release. Fusiónalo.
+2. Etiqueta `main` y sube la etiqueta:
+   `git checkout main && git pull && git tag firmware-v0.4.0 && git push origin firmware-v0.4.0`.
+3. Prueba sin publicar nada: `scripts/publicar.sh --en-seco firmware-v0.4.0`. Comprueba
+   versiones y CHANGELOG, compila y deja los archivos en `dist/firmware-v0.4.0/` (o, en la
+   web, construye la imagen) y dice qué publicaría.
+4. Publica: `scripts/publicar.sh firmware-v0.4.0`. Exige que la etiqueta apunte a HEAD,
+   esté en `origin` y no haya cambios sin commit.
+
+Credenciales: el script no guarda ni pide ninguna. Para el firmware basta `gh auth
+login`; para la web, `gh auth refresh -s write:packages` y después
+`gh auth token | docker login ghcr.io -u <tu-usuario> --password-stdin`. Si falta `gh`,
+Docker o la sesión, el script lo dice y para.
+
+Instalar desde lo publicado: el firmware, en «Desde una versión publicada» de
+[firmware/README.md](firmware/README.md); la web, en «Instalar desde lo publicado» de
+[web/README.md](web/README.md).
 
 ## Estado y hoja de ruta
 

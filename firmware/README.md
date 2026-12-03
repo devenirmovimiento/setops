@@ -65,6 +65,61 @@ conecta, su IP:
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
 
+### Desde una versión publicada
+
+Cada versión del firmware (etiqueta `firmware-vX.Y.Z`) tiene una GitHub Release con tres
+archivos; cómo se publica, en «Publicar una versión» del [README](../README.md):
+
+| Archivo | Para qué | Se escribe en |
+|---|---|---|
+| `setops-firmware-X.Y.Z.bin` | Actualizar una placa que ya lleva setops 0.3.0 o posterior: por WiFi con `tools/ota.sh`, o por USB | `0x10000` |
+| `setops-firmware-X.Y.Z-completo.bin` | Flashear una placa nueva o recuperar una que no arranca | `0x0` |
+| `SHA256SUMS` | Comprobar que la descarga está entera | — |
+
+```sh
+gh release download firmware-v0.3.0 -R devenirmovimiento/setops   # o desde la web de GitHub
+sha256sum -c SHA256SUMS                                              # shasum -a 256 -c en macOS
+```
+
+**Placa nueva**, con la imagen completa (borra lo que haya en la flash, también la WiFi y
+las consignas guardadas):
+
+```sh
+pio pkg exec -p platformio/tool-esptool -- esptool --chip esp32 --port /dev/ttyUSB0 \
+  write-flash 0x0 setops-firmware-0.3.0-completo.bin
+```
+
+Sin PlatformIO vale el `esptool` de pip (`pipx install esptool`) o el
+[flasheador web de Espressif](https://espressif.github.io/esptool-js/), con desplazamiento
+`0x0`. Después, configura la WiFi con el portal.
+
+**Placa que ya lleva setops 0.3.0 o posterior**: sube solo la aplicación, que conserva la
+WiFi, el nombre y las consignas: por WiFi con `tools/ota.sh <estación>
+setops-firmware-X.Y.Z.bin`, o por USB con `esptool --chip esp32 write-flash 0x10000
+setops-firmware-X.Y.Z.bin`. Una placa con un firmware anterior al 0.3.0 necesita la
+imagen completa o `pio run -t upload` (ver «Una vez: el último flasheo por USB»).
+
+### Imagen completa
+
+`tools/imagen-completa.sh [salida.bin]` compila y junta en un archivo lo que
+`pio run -t upload` escribe por separado. Toma los desplazamientos y las rutas de
+`pio project metadata` y los combina con el `esptool merge-bin` de PlatformIO, con los
+parámetros de flash de la subida (`dio`, 40 MHz, 4 MB). `scripts/publicar.sh` usa este
+mismo script. Con el firmware 0.3.0 queda así:
+
+| Desplazamiento | Pieza | Tamaño |
+|---|---|---|
+| `0x0000` | Relleno (`0xFF`) | 4 KiB |
+| `0x1000` | Cargador (`bootloader.bin`) | 23 584 bytes |
+| `0x8000` | Tabla de particiones (`partitions.bin`, `min_spiffs.csv`) | 3 072 bytes |
+| `0x9000` | Relleno (`0xFF`) donde va la **NVS**: por eso borra la WiFi y las consignas | 20 KiB |
+| `0xe000` | `boot_app0.bin` (otadata: arranca en `app0`) | 8 192 bytes |
+| `0x10000` | Aplicación (`firmware.bin`) | 1 136 128 bytes |
+| | **Total** (`firmware-completo.bin`) | **1 201 664 bytes** |
+
+El tamaño de la aplicación, y por tanto el total, cambia con cada versión; los
+desplazamientos solo si cambia la tabla de particiones.
+
 ## Configurar la WiFi
 
 Hay dos formas. Lo que se guarda en el portal tiene prioridad sobre `secrets.h`.
@@ -230,5 +285,6 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 | `src/almacen.*` | NVS: consignas, nombre, WiFi, si hay calentador y la contraseña de actualización |
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
-| `include/config.h` | Versión y pines |
+| `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
+| `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
 | `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota` |
