@@ -206,13 +206,20 @@ ese recolector y no de las estaciones, así que cada caja recibe la misma carga 
 haya varios navegadores con el panel abierto.
 
 - **Portada** (`/`): una tarjeta por estación con las lecturas y los actuadores. Se
-  actualiza sola cada 5 s.
+  actualiza sola cada 5 s; el botón «Pausar la actualización», junto a la hora, la para
+  (y la reanuda) en todas las páginas hasta que se vuelva a pulsar.
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada actuador con su estado y su motivo (`en consigna`, `bajo consigna`,
   `tiempo máximo`…), las consignas en uso y las gráficas de HR, CO₂ y temperatura de las
   últimas 24 h, 7 días o 30 días con la consigna superpuesta (franja objetivo ± banda; en
   CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días, promedios de 10 y 30 min.
-  Los ratos sin datos (estación o web apagadas) salen como huecos.
+  Los ratos sin datos (estación o web apagadas) salen como huecos. Bajo cada gráfica,
+  en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
+  desplegable con la media de cada hora, para quien no ve la gráfica.
+- **Accesibilidad**: enlace «Saltar al contenido», foco visible, colores de texto con
+  contraste AA de 4,5:1 (comprobados en `tests/accesibilidad.test.ts`) y sin animaciones
+  con `prefers-reduced-motion`. Los avisos y las alertas no son regiones vivas: a los
+  lectores de pantalla se les anuncia solo el que aparece, no la lista en cada refresco.
 - **Cambiar consignas** (en el panel de cada estación): un formulario con las once
   consignas de `PUT /api/consignas`, cada una con su rango al lado. Avisa mientras se
   escribe de lo que está fuera de rango o incumple una regla entre campos (p. ej. HR
