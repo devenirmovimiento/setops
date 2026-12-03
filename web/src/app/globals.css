@@ -430,6 +430,62 @@ button.pequeno {
   color: var(--suave);
 }
 
+/* Portada: junto a cada medida, si está en consigna (en texto, no solo con color) y la
+   minigráfica de las últimas 24 h. */
+.medidas dd.frente-consigna {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--suave);
+}
+
+.medidas dd.frente-consigna.fuera {
+  color: var(--ambar);
+  font-weight: 600;
+}
+
+.medidas dd.mini {
+  font-size: 0;
+  margin-top: 0.3rem;
+}
+
+.minigrafica {
+  display: block;
+  --serie: var(--tinta);
+}
+
+.minigrafica.hr {
+  --serie: var(--serie-hr);
+}
+
+.minigrafica.co2 {
+  --serie: var(--serie-co2);
+}
+
+.minigrafica.temp {
+  --serie: var(--serie-temp);
+}
+
+.minigrafica svg {
+  display: block;
+  width: 100%;
+  height: 1.6rem;
+  overflow: visible;
+}
+
+.minigrafica path {
+  fill: none;
+  stroke: var(--serie);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.resumen-portada {
+  margin: 0.5rem 0 0.75rem;
+  color: var(--suave);
+}
+
 .actuadores,
 .fallos {
   list-style: none;
@@ -1233,6 +1289,7 @@ select {
 #cultivo .titulo-seccion a,
 .cultivos a,
 .panel .meta a,
+.cultivo-portada a,
 .vacio a {
   color: var(--musgo);
 }

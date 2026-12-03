@@ -1,5 +1,14 @@
 import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
-import { NOMBRES_ACTUADOR, type Diagnostico, type EstadoActuador, type EstadoEstacion } from "@/lib/api-estacion/tipos";
+import {
+  NOMBRES_ACTUADOR,
+  type Consignas,
+  type Diagnostico,
+  type EstadoActuador,
+  type EstadoEstacion,
+} from "@/lib/api-estacion/tipos";
+import type { PuntoHistorico } from "@/lib/historico";
+import { frenteConsigna, type Magnitud } from "@/lib/portada";
+import { Minigrafica } from "./minigrafica";
 
 const MOTIVOS: Record<string, string> = {
   en_consigna: "en consigna",
@@ -59,33 +68,71 @@ function Actuador({ id, a }: { id: string; a: EstadoActuador }) {
   );
 }
 
-export function TarjetaEstado({ estado }: { estado: EstadoEstacion }) {
+/** Las tres medidas principales, con lo que necesita su minigráfica. */
+const MEDIDAS = [
+  { magnitud: "humedad", titulo: "Humedad", campo: "humedad_pct", unidad: "%", decimales: 1, decimalesMini: 0, minimoRango: 4, tono: "hr" },
+  { magnitud: "co2", titulo: "CO₂", campo: "co2_ppm", unidad: "ppm", decimales: 0, decimalesMini: 0, minimoRango: 200, tono: "co2" },
+  { magnitud: "temperatura", titulo: "Temperatura", campo: "temperatura_c", unidad: "°C", decimales: 1, decimalesMini: 1, minimoRango: 2, tono: "temp" },
+] as const satisfies readonly {
+  magnitud: Magnitud;
+  titulo: string;
+  unidad: string;
+  decimales: number;
+  decimalesMini: number;
+  minimoRango: number;
+  campo: "humedad_pct" | "co2_ppm" | "temperatura_c";
+  tono: "hr" | "co2" | "temp";
+}[];
+
+/**
+ * Tarjeta con el estado del momento. Opcionales, para la portada: `consignas` añade junto
+ * a cada medida si está en consigna, por debajo o por encima (en texto), e `historico`
+ * (las últimas 24 h de la caché) una minigráfica por medida. Sin valores en el
+ * histórico no se dibuja ninguna.
+ */
+export function TarjetaEstado({
+  estado,
+  consignas,
+  historico,
+}: {
+  estado: EstadoEstacion;
+  consignas?: Consignas | null;
+  historico?: { puntos: PuntoHistorico[]; desde_s: number; hasta_s: number };
+}) {
   const { control } = estado;
   const reinicio = textoReinicio(estado.diagnostico);
   return (
     <>
       <dl className="medidas">
-        <div>
-          <dt>Humedad</dt>
-          <dd>
-            {numero(control.humedad_pct, 1)}
-            <small> %</small>
-          </dd>
-        </div>
-        <div>
-          <dt>CO₂</dt>
-          <dd>
-            {numero(control.co2_ppm, 0)}
-            <small> ppm</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Temperatura</dt>
-          <dd>
-            {numero(control.temperatura_c, 1)}
-            <small> °C</small>
-          </dd>
-        </div>
+        {MEDIDAS.map((m) => {
+          const v = control[m.campo];
+          const frente = frenteConsigna(m.magnitud, v, consignas);
+          return (
+            <div key={m.magnitud}>
+              <dt>{m.titulo}</dt>
+              <dd>
+                {numero(v, m.decimales)}
+                <small> {m.unidad}</small>
+              </dd>
+              {frente ? (
+                <dd className={frente === "en consigna" ? "frente-consigna" : "frente-consigna fuera"}>{frente}</dd>
+              ) : null}
+              {historico ? (
+                <dd className="mini">
+                  <Minigrafica
+                    serie={historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] }))}
+                    desde_s={historico.desde_s}
+                    hasta_s={historico.hasta_s}
+                    unidad={m.unidad}
+                    decimales={m.decimalesMini}
+                    minimoRango={m.minimoRango}
+                    tono={m.tono}
+                  />
+                </dd>
+              ) : null}
+            </div>
+          );
+        })}
       </dl>
       {/* Derivadas de la temperatura y la humedad: sin una de las dos, la raya de «sin dato». */}
       <dl className="medidas secundarias">

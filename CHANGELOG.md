@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- La portada es un panel general: una línea arriba con cuántas estaciones hay, cuántas
+  conectadas, cuántas alertas activas y cuántos cultivos en curso; en cada tarjeta, una
+  minigráfica de las últimas 24 h junto a la humedad, el CO₂ y la temperatura (con su
+  rango en texto para los lectores de pantalla), si cada medida está «en consigna»,
+  «por debajo» o «por encima», y el cultivo en curso con su día, lo cosechado y el
+  enlace a su página. Sale de la caché del histórico y de lo que ya lee el recolector:
+  ninguna petición nueva a las placas.
 - Las gráficas de 90 días y 1 año promedian por días y tramos de 3 h de la zona de
   `SETOPS_TZ`, de medianoche a medianoche locales, en vez de en UTC. Los días de cambio
   de hora (23 o 25 h) son un solo punto. Con `SETOPS_TZ=UTC` todo sale como antes.
