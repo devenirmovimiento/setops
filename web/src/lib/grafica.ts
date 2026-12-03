@@ -218,3 +218,22 @@ export function valoresPorHora(serie: PuntoSerie[], zona: string): FilaHora[] {
   }
   return [...horas].map(([t, h]) => ({ t, media: h.n ? h.suma / h.n : null }));
 }
+
+/**
+ * Posición horizontal de las marcas verticales (cambios de fase, cosechas) en una gráfica
+ * que va de `desde_s` (en `x0`) a `hasta_s` (en `x0 + ancho`). Descarta las que caen
+ * fuera del rango y las devuelve ordenadas por tiempo.
+ */
+export function posicionarMarcas<M extends { t: number }>(
+  marcas: M[],
+  desde_s: number,
+  hasta_s: number,
+  x0: number,
+  ancho: number,
+): (M & { x: number })[] {
+  if (!(hasta_s > desde_s)) return [];
+  return marcas
+    .filter((m) => m.t >= desde_s && m.t <= hasta_s)
+    .sort((a, b) => a.t - b.t)
+    .map((m) => ({ ...m, x: x0 + ((m.t - desde_s) / (hasta_s - desde_s)) * ancho }));
+}

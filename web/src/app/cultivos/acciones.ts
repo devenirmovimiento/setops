@@ -1,0 +1,136 @@
+"use server";
+
+// Acciones de los cultivos: alta, edición, cierre y diario. Los errores de validación
+// vuelven al formulario; el alta lleva a la página del cultivo nuevo.
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import {
+  CultivoInvalido,
+  anotar,
+  buscarCultivo,
+  cerrarCultivo,
+  crearCultivo,
+  editarCultivo,
+  eliminarAnotacion,
+  esTipoAnotacion,
+  leerFecha,
+  leerFechaHora,
+  leerGramos,
+  type DatosCultivo,
+} from "@/lib/cultivos";
+import { zonaHoraria } from "@/lib/zona-horaria";
+
+export interface EstadoCultivo {
+  ok: boolean;
+  mensaje: string;
+  /** Cambia en cada respuesta, para que el formulario sepa que hay una nueva. */
+  marca: number;
+}
+
+const bien = (mensaje: string): EstadoCultivo => ({ ok: true, mensaje, marca: Date.now() });
+const mal = (mensaje: string): EstadoCultivo => ({ ok: false, mensaje, marca: Date.now() });
+
+function texto(datos: FormData, campo: string): string {
+  const v = datos.get(campo);
+  return typeof v === "string" ? v : "";
+}
+
+function entero(datos: FormData, campo: string): number {
+  const v = texto(datos, campo);
+  return /^\d+$/.test(v) ? Number(v) : NaN;
+}
+
+function datosCultivo(datos: FormData): DatosCultivo {
+  const sustrato_g = leerGramos(datos.get("sustrato_g"));
+  if (Number.isNaN(sustrato_g)) throw new CultivoInvalido("El peso del sustrato tiene que ser un número de gramos.");
+  return {
+    nombre: texto(datos, "nombre"),
+    especie: texto(datos, "especie"),
+    sustrato: texto(datos, "sustrato"),
+    sustrato_g,
+    inicio: leerFecha(datos.get("inicio"), zonaHoraria()),
+    notas: texto(datos, "notas"),
+  };
+}
+
+function revalidar(cultivoId?: number, estacionId?: number) {
+  revalidatePath("/cultivos");
+  if (cultivoId !== undefined) revalidatePath(`/cultivos/${cultivoId}`);
+  if (estacionId !== undefined) revalidatePath(`/estaciones/${estacionId}`);
+}
+
+function error(e: unknown, generico: string): EstadoCultivo {
+  if (e instanceof CultivoInvalido) return mal(e.message);
+  console.error(e);
+  return mal(generico);
+}
+
+export async function crear(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  let id: number;
+  try {
+    const estacionId = entero(datos, "estacion");
+    if (!Number.isInteger(estacionId)) return mal("Elige la estación.");
+    const cultivo = crearCultivo(estacionId, datosCultivo(datos));
+    id = cultivo.id;
+    revalidar(cultivo.id, cultivo.estacion_id);
+  } catch (e) {
+    return error(e, "No se pudo dar de alta el cultivo.");
+  }
+  redirect(`/cultivos/${id}`);
+}
+
+export async function editar(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  try {
+    const cultivo = editarCultivo(entero(datos, "id"), datosCultivo(datos));
+    revalidar(cultivo.id, cultivo.estacion_id);
+    return bien("Cambios guardados.");
+  } catch (e) {
+    return error(e, "No se pudieron guardar los cambios.");
+  }
+}
+
+export async function cerrar(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  try {
+    const zona = zonaHoraria();
+    const ahora = Math.floor(Date.now() / 1000);
+    const dia = leerFecha(datos.get("fin"), zona);
+    if (Number.isNaN(dia)) return mal("Pon la fecha de cierre.");
+    // Cerrado hoy: ahora mismo. Otro día: al final de ese día, sin pasar de ahora.
+    const finDelDia = leerFecha(siguienteDia(texto(datos, "fin")), zona) - 1;
+    const cultivo = cerrarCultivo(entero(datos, "id"), Math.min(ahora, finDelDia));
+    revalidar(cultivo.id, cultivo.estacion_id);
+    return bien("Cultivo cerrado.");
+  } catch (e) {
+    return error(e, "No se pudo cerrar el cultivo.");
+  }
+}
+
+/** `AAAA-MM-DD` del día siguiente (sin zona: es aritmética de calendario). */
+function siguienteDia(fecha: string): string {
+  const [a, m, d] = fecha.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
+export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  try {
+    const cultivoId = entero(datos, "cultivo");
+    const tipo = texto(datos, "tipo");
+    if (!esTipoAnotacion(tipo)) return mal("Elige el tipo de anotación.");
+    const peso_g = leerGramos(datos.get("peso_g"));
+    if (Number.isNaN(peso_g)) return mal("El peso tiene que ser un número de gramos.");
+    const cuando = texto(datos, "ts").trim();
+    const ts = cuando ? leerFechaHora(cuando, zonaHoraria()) : undefined;
+    if (Number.isNaN(ts)) return mal("La fecha y hora no es válida.");
+    anotar(cultivoId, { tipo, texto: texto(datos, "texto"), peso_g, ts });
+    revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
+    return bien("Anotado en el diario.");
+  } catch (e) {
+    return error(e, "No se pudo guardar la anotación.");
+  }
+}
+
+export async function borrarAnotacion(datos: FormData): Promise<void> {
+  const cultivoId = eliminarAnotacion(entero(datos, "id"));
+  if (cultivoId !== null) revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
+}

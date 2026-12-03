@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { diasTranscurridos, gramos, type CultivoConTotales } from "@/lib/cultivos";
+
+/** «12 días» / «1 día». */
+export function dias(n: number): string {
+  return `${n} ${n === 1 ? "día" : "días"}`;
+}
+
+/** «38 %» de eficiencia biológica, o `null`. */
+export function porcentaje(v: number | null): string | null {
+  return v === null ? null : `${v.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
+}
+
+/** Resumen de la cosecha: «3 cosechas, 1,2 kg · eficiencia 40 %». */
+export function resumenCosecha(c: CultivoConTotales): string {
+  if (c.cosechas === 0) return "sin cosechas todavía";
+  const partes = [`${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}, ${gramos(c.cosechado_g)}`];
+  const ef = porcentaje(c.eficiencia_pct);
+  if (ef) partes.push(`eficiencia ${ef}`);
+  return partes.join(" · ");
+}
+
+/** Lista de cultivos con su estación, sus fechas y lo cosechado. */
+export function ListaCultivos({ cultivos, ahora_s, zona }: { cultivos: CultivoConTotales[]; ahora_s: number; zona: string }) {
+  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  return (
+    <ul className="cultivos">
+      {cultivos.map((c) => (
+        <li key={c.id} className={c.fin === null ? "tarjeta en-curso" : "tarjeta"} data-cultivo={c.nombre}>
+          <div className="tarjeta-cabecera">
+            <h3>
+              <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link>
+            </h3>
+            <span className="estado-cultivo">{c.fin === null ? "en curso" : "cerrado"}</span>
+          </div>
+          <p className="meta">
+            {[c.especie, c.sustrato].filter(Boolean).join(" · ") || "Sin especie ni sustrato"} · en{" "}
+            <Link href={`/estaciones/${c.estacion_id}`}>{c.estacion_nombre}</Link>
+          </p>
+          <p className="meta">
+            {c.fin === null
+              ? `Desde el ${fecha.format(new Date(c.inicio * 1000))}: día ${diasTranscurridos(c.inicio, ahora_s, zona)}`
+              : `Del ${fecha.format(new Date(c.inicio * 1000))} al ${fecha.format(new Date(c.fin * 1000))} (${dias(
+                  diasTranscurridos(c.inicio, c.fin, zona),
+                )})`}{" "}
+            · {resumenCosecha(c)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
