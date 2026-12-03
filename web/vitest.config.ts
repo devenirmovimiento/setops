@@ -1,7 +1,8 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  test: { include: ["tests/**/*.test.ts"], environment: "node" },
+  // Solo los tests rápidos: los de extremo a extremo van con `npm run test:e2e`.
+  test: { include: ["tests/**/*.test.ts"], exclude: [...configDefaults.exclude, "tests/e2e/**"], environment: "node" },
 });

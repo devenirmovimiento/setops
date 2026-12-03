@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "simulador": "tsx simulador/index.ts",
     "comprobar-version": "node ../scripts/comprobar-version.mjs"
   },
