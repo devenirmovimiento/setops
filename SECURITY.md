@@ -28,8 +28,9 @@ estaciones ni la web**: nada de puertos abiertos en el router ni dominios públi
   active el token.
 - **El portal de configuración** de la estación es una red WiFi abierta salvo que se
   compile con `PORTAL_CLAVE`. Se abre al pulsar BOOT, sin WiFi configurada o tras un
-  minuto sin conexión; quien esté cerca entonces puede cambiar la configuración, incluida
-  la contraseña de actualización.
+  minuto sin conexión; quien esté cerca entonces puede cambiar la WiFi y el nombre, y
+  poner una contraseña de actualización si aún no hay ninguna guardada. Con una guardada,
+  cambiarla, quitarla o tocar la casilla del token pide la actual.
 - **El firmware no va firmado**: quien tenga la contraseña de actualización puede cargar
   cualquier firmware, también uno sin salvaguardas.
 - **Acceso físico y datos guardados**: la placa no cifra su memoria, y la web guarda en
