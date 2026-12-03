@@ -15,7 +15,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 ## Ola 1: errores que cuestan datos y cimientos
 
-- [ ] Pedir confirmación antes de quitar una estación y avisar de que se borra su histórico
+- [x] Pedir confirmación antes de quitar una estación y avisar de que se borra su histórico
 - [ ] Fijar las versiones de la plataforma y de las bibliotecas en PlatformIO
 - [x] Comprobar firmware y web en cada PR (verificador propio `ci/propio`; GitHub Actions retirado el 2026-12-03)
 - [x] Contrato: `mac` en `/api/estado` y capacidades en `/api/info`

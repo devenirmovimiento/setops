@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { motorAlertas } from "@/lib/alertas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { DireccionInvalida } from "@/lib/api-estacion/direccion";
 import { buscarEnLaRed } from "@/lib/descubrimiento";
-import { buscarEstacion, darDeAltaPorDireccion, eliminarEstacion } from "@/lib/estaciones";
+import { CONFIRMACION_QUITAR, buscarEstacion, darDeAltaPorDireccion, eliminarEstacion } from "@/lib/estaciones";
 
 export interface EstadoFormulario {
   ok: boolean;
@@ -62,8 +63,15 @@ export async function probarNotificacion(): Promise<EstadoFormulario> {
   return { ok: resultados.every((r) => r.ok), mensaje: `Notificación de prueba: ${partes.join("; ")}.` };
 }
 
+/**
+ * Quita una estación con todo su histórico (lecturas, horas, eventos, alertas y cultivos
+ * caen con ella por ON DELETE CASCADE). Solo actúa si el formulario trae el campo
+ * `confirmar`, que pone la página `/estaciones/<id>/quitar` tras explicar lo que se borra:
+ * sin él no hace nada. Tras borrar vuelve a la portada.
+ */
 export async function eliminar(datos: FormData): Promise<void> {
   await exigirSesion();
+  if (datos.get("confirmar") !== CONFIRMACION_QUITAR) return;
   const id = Number(datos.get("id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
   if (estacion && eliminarEstacion(id)) {
@@ -71,4 +79,5 @@ export async function eliminar(datos: FormData): Promise<void> {
     console.info(`[setops] Estación «${estacion.nombre}» (${estacion.mac}) quitada, con su histórico y sus eventos.`);
   }
   revalidatePath("/");
+  redirect("/");
 }

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { alertasActivas, motorAlertas } from "@/lib/alertas";
 import { listarEstaciones } from "@/lib/estaciones";
 import { recolector } from "@/lib/recolector";
-import { eliminar } from "./acciones";
 import { AlertasActivas } from "./componentes/alertas";
 import { AutoRefresco } from "./componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "./componentes/avisos";
@@ -52,7 +51,7 @@ export default async function Inicio() {
                 <AlertasActivas alertas={alertas.filter((a) => a.estacion_id === l.estacion.id)} ahora={l.ahora} />
                 <Avisos avisos={l.avisos} />
                 {l.conexion === "conectada" && l.vivo.estado ? <TarjetaEstado estado={l.vivo.estado} /> : null}
-                <form action={eliminar} className="pie-tarjeta">
+                <div className="pie-tarjeta">
                   <span className="enlaces-tarjeta">
                     <Link href={`/estaciones/${l.estacion.id}`} className="enlace-panel">
                       Panel e histórico →
@@ -61,11 +60,10 @@ export default async function Inicio() {
                       CSV de 30 días
                     </a>
                   </span>
-                  <input type="hidden" name="id" value={l.estacion.id} />
-                  <button type="submit" className="discreto">
-                    Quitar de la lista
-                  </button>
-                </form>
+                  <Link href={`/estaciones/${l.estacion.id}/quitar`} className="discreto">
+                    Quitar de la lista…
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>

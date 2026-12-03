@@ -444,13 +444,30 @@ button.secundario {
   color: var(--musgo);
 }
 
-button.discreto {
+button.discreto,
+a.discreto {
   background: transparent;
   border: none;
   padding: 0;
   color: var(--suave);
   font-size: 0.8rem;
   text-decoration: underline;
+}
+
+button.peligro {
+  background: var(--rojo);
+  border-color: var(--rojo);
+}
+
+.confirmar-quitar a {
+  color: var(--musgo);
+}
+
+.botones-confirmar {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin-top: 1rem;
 }
 
 .pie-tarjeta {

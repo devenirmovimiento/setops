@@ -224,6 +224,16 @@ recolector lo nota por la `mac` de `/api/estado` (o de `/api/info` en firmwares 
 mandan), no guarda esas lecturas y lo muestra como aviso grave: «en esta dirección
 responde otra estación (<nombre>, <mac>)».
 
+**Quitar una estación.** El enlace **Quitar de la lista…** de su tarjeta no borra nada:
+lleva a `/estaciones/<id>/quitar`, que muestra su nombre, su MAC, cuántas lecturas tiene
+guardadas y desde qué fecha (`resumenHistorico` en `src/lib/historico.ts`) y avisa de que
+se borrarán. Solo **Quitar y borrar el histórico** la quita, y con ella todo lo suyo
+(lecturas por minuto y por hora, eventos, alertas, cultivos y su diario: `ON DELETE
+CASCADE`); luego vuelve a la portada. La acción `eliminar` exige el campo oculto
+`confirmar` de ese formulario y sin él no hace nada. Funciona sin JavaScript. Si quieres
+conservar el histórico, descarga antes el CSV o una copia de la base de datos. Una
+estación que siga anunciándose por mDNS vuelve a darse de alta sola, pero sin histórico.
+
 El nombre, la versión del firmware, la de la API y las capacidades se refrescan solos:
 el recolector vuelve a pedir `/api/info` al primer sondeo, cada 10 minutos y en cuanto
 la estación se reinicia (`uptime_s` baja), y actualiza su fila sin darla de alta otra
