@@ -29,7 +29,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [ ] Mostrar la actividad de los actuadores en las gráficas
 - [ ] Registro de eventos de cada estación
 - [ ] Exportar el histórico a CSV y descargar una copia de la base de datos
-- [ ] Pruebas de humo de extremo a extremo con el simulador
+- [x] Pruebas de humo de extremo a extremo con el simulador
 - [ ] Contraseña opcional de acceso a la web
 
 ## Ola 3: alertas, ajustes y salvaguardas
