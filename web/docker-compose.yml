@@ -2,8 +2,8 @@
 # Para usar la imagen publicada en GHCR en vez de compilar, borra `build: .`, cambia `image`
 # por la línea comentada y arranca con `docker compose pull && docker compose up -d`
 # (ver «Instalar desde lo publicado» en README.md).
-# La web no tiene usuarios ni contraseña: publica el puerto solo en una red privada
-# (LAN o VPN como Tailscale), nunca a internet. Ver «Ejecutar en un servidor» en README.md.
+# Publica el puerto solo en una red privada (LAN o VPN como Tailscale), nunca a internet,
+# también con contraseña. Ver «Ejecutar en un servidor» en README.md.
 
 services:
   web:
@@ -26,6 +26,10 @@ services:
       # Días que se guardan las lecturas por minuto (README.md, «Panel e histórico»). Sin
       # ella no se borra nada; los resúmenes por hora se guardan siempre.
       # SETOPS_RETENCION_DIAS: "365"
+      # Contraseña de acceso, opcional (README.md, «Contraseña de acceso»). Sin ella, quien
+      # llegue al puerto entra sin más. Mejor en un archivo .env junto a este que aquí.
+      # Sin TLS viaja en claro por la red.
+      # SETOPS_CLAVE: ${SETOPS_CLAVE}
       # Notificación de alertas, opcional (README.md, «Alertas y notificaciones»). Sin
       # ninguna, las alertas se ven solo en la web y no sale ninguna petición.
       # SETOPS_NTFY_URL: http://ntfy.lan/setops

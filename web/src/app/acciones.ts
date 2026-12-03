@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { exigirSesion } from "@/lib/sesion-servidor";
 import { motorAlertas } from "@/lib/alertas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { DireccionInvalida } from "@/lib/api-estacion/direccion";
@@ -13,6 +14,7 @@ export interface EstadoFormulario {
 }
 
 export async function darDeAlta(_previo: EstadoFormulario | null, datos: FormData): Promise<EstadoFormulario> {
+  await exigirSesion();
   const direccion = String(datos.get("direccion") ?? "");
   try {
     const { estacion, nueva } = await darDeAltaPorDireccion(direccion, "manual");
@@ -31,6 +33,7 @@ export async function darDeAlta(_previo: EstadoFormulario | null, datos: FormDat
 }
 
 export async function buscar(): Promise<EstadoFormulario> {
+  await exigirSesion();
   try {
     const resultados = await buscarEnLaRed(3000);
     revalidatePath("/");
@@ -50,6 +53,7 @@ export async function buscar(): Promise<EstadoFormulario> {
 
 /** Manda una notificación de prueba por cada canal de alertas configurado. */
 export async function probarNotificacion(): Promise<EstadoFormulario> {
+  await exigirSesion();
   const resultados = await motorAlertas().probar();
   if (resultados.length === 0) {
     return { ok: false, mensaje: "No hay ningún canal de notificación configurado." };
@@ -59,6 +63,7 @@ export async function probarNotificacion(): Promise<EstadoFormulario> {
 }
 
 export async function eliminar(datos: FormData): Promise<void> {
+  await exigirSesion();
   const id = Number(datos.get("id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
   if (estacion && eliminarEstacion(id)) {

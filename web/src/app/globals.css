@@ -143,6 +143,16 @@ a.marca {
   font-size: 0.95rem;
 }
 
+.salir {
+  align-self: center;
+}
+
+.formulario-entrar {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 24rem;
+}
+
 @media (max-width: 30rem) {
   .lema {
     display: none;

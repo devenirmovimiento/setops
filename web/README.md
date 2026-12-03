@@ -103,10 +103,41 @@ como contenedor en un servidor siempre encendido (por ejemplo con Coolify o
 `docker compose`). El recolector va dentro del proceso del servidor: el histórico se
 sigue guardando aunque nadie tenga la web abierta.
 
-> **Aviso: la web no tiene usuarios ni contraseña.** Quien llegue al puerto puede ver las
-> estaciones, darlas de baja y cambiar sus consignas. Publícala **solo en una red privada**
-> (la LAN de las cajas o una VPN como Tailscale), **nunca a internet**: ni puerto abierto
-> en el router ni dominio público en el proxy.
+> **Aviso: publica la web solo en una red privada** (la LAN de las cajas o una VPN como
+> Tailscale), **nunca a internet**: ni puerto abierto en el router ni dominio público en
+> el proxy. La contraseña de acceso opcional (abajo) no sustituye a esa red privada.
+
+### Contraseña de acceso
+
+La web no tiene usuarios. Funciona de dos modos, según la variable `SETOPS_CLAVE`:
+
+- **Sin `SETOPS_CLAVE`** (o vacía), como siempre: quien llegue al puerto puede ver las
+  estaciones, darlas de baja, cambiar sus consignas, actualizar su firmware y descargar el
+  histórico y la copia de la base de datos.
+- **Con `SETOPS_CLAVE`**, todo pide una sesión: las páginas llevan a `/entrar`, donde se
+  escribe esa contraseña, y la exportación CSV, `GET /api/copia` y las acciones del panel
+  responden `401` sin ella. Solo `GET /api/salud` (el `HEALTHCHECK`) y la página de entrada
+  quedan libres. La sesión es una cookie `HttpOnly` y `SameSite=Lax` firmada con una clave
+  derivada de la contraseña, dura 30 días y se cierra con «Salir» en la cabecera; cambiar
+  `SETOPS_CLAVE` y reiniciar cierra todas las sesiones. Tras 5 contraseñas incorrectas
+  desde una IP, esa IP espera 15 minutos (y si hay 50 fallos en 15 minutos, todas), con el
+  contador en memoria. La contraseña no se guarda en la base de datos ni sale en el
+  registro, que solo anota la IP de cada intento fallido.
+
+```sh
+SETOPS_CLAVE='una frase larga que no uses en otro sitio' npm start   # Linux y macOS
+$env:SETOPS_CLAVE="una frase larga…"; npm start                       # Windows (PowerShell)
+```
+
+En Docker, descomenta `SETOPS_CLAVE` en `docker-compose.yml` (mejor desde un archivo
+`.env` junto a él que escrita en el compose) o pásala con `-e SETOPS_CLAVE=…`.
+
+**Sin TLS la contraseña y la cookie viajan en claro** por la red: cualquiera que pueda
+escuchar el tráfico de la LAN puede leerlas. Sirve para que no entre cualquiera que pase
+por la red, no como protección frente a quien ya está dentro de ella. Detrás de un proxy
+inverso con HTTPS (que mande `X-Forwarded-Proto: https`) la cookie se marca además como
+`Secure`; el límite de intentos usa la IP de `X-Forwarded-For`, así que ese proxy debe
+ponerla.
 
 ```sh
 cd web
@@ -541,6 +572,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
+| `src/lib/sesion.ts`, `src/proxy.ts`, `src/app/entrar/` | Contraseña de acceso opcional (`SETOPS_CLAVE`): cookie de sesión, límite de intentos, comprobación de cada petición y página de entrada |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
 | `simulador/` | Estación simulada (`npm run simulador`) |
 | `tests/` | Tests con Vitest |
