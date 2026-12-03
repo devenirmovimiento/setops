@@ -23,6 +23,9 @@ services:
       # Zona horaria de las horas de las gráficas (nombre IANA). Sin ella se usa la del
       # contenedor, que es UTC.
       # SETOPS_TZ: Europe/Madrid
+      # Días que se guardan las lecturas por minuto (README.md, «Panel e histórico»). Sin
+      # ella no se borra nada; los resúmenes por hora se guardan siempre.
+      # SETOPS_RETENCION_DIAS: "365"
       # Contraseña de acceso, opcional (README.md, «Contraseña de acceso»). Sin ella, quien
       # llegue al puerto entra sin más. Mejor en un archivo .env junto a este que aquí.
       # Sin TLS viaja en claro por la red.

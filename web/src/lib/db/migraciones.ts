@@ -240,6 +240,38 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE estaciones ADD COLUMN token TEXT;
       `,
   },
+  {
+    id: 11,
+    nombre: "agregados horarios del histórico",
+    sql: `
+      -- Una fila por estación y hora (UTC) cerrada con lecturas (src/lib/historico.ts). La
+      -- rellenan el recolector al cerrar cada hora y un relleno por lotes al arrancar; la
+      -- leen los rangos largos del histórico y sobrevive a la retención de SETOPS_RETENCION_DIAS.
+      -- Cada media lleva su _n (filas con dato) para combinar horas sin sesgo.
+      CREATE TABLE lecturas_hora (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        -- Segundos Unix del inicio de la hora (múltiplo de 3600).
+        hora INTEGER NOT NULL,
+        -- Lecturas por minuto que había en la hora y el máximo de fallos de sensor.
+        minutos INTEGER NOT NULL,
+        fallos_max INTEGER,
+        temperatura_c_media REAL, temperatura_c_min REAL, temperatura_c_max REAL, temperatura_c_n INTEGER NOT NULL,
+        humedad_pct_media REAL, humedad_pct_min REAL, humedad_pct_max REAL, humedad_pct_n INTEGER NOT NULL,
+        co2_ppm_media REAL, co2_ppm_min REAL, co2_ppm_max REAL, co2_ppm_n INTEGER NOT NULL,
+        hr_objetivo_pct_media REAL, hr_objetivo_pct_n INTEGER NOT NULL,
+        hr_banda_pct_media REAL, hr_banda_pct_n INTEGER NOT NULL,
+        co2_maximo_ppm_media REAL, co2_maximo_ppm_n INTEGER NOT NULL,
+        t_objetivo_c_media REAL, t_objetivo_c_n INTEGER NOT NULL,
+        t_banda_c_media REAL, t_banda_c_n INTEGER NOT NULL,
+        -- Fracciones de actividad de los actuadores (media de las del minuto).
+        atomizador_a_on_media REAL, atomizador_a_on_n INTEGER NOT NULL,
+        atomizador_b_on_media REAL, atomizador_b_on_n INTEGER NOT NULL,
+        ventilador_on_media REAL, ventilador_on_n INTEGER NOT NULL,
+        calentador_on_media REAL, calentador_on_n INTEGER NOT NULL,
+        PRIMARY KEY (estacion_id, hora)
+      );
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

@@ -46,7 +46,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Cambio de fase programado (aplicar un perfil en una fecha)
 - [x] Actualizar el firmware de una estación desde el panel
 - [x] Token opcional para las escrituras de la API
-- [ ] Agregados horarios y retención configurable del histórico
+- [x] Agregados horarios y retención configurable del histórico
 - [ ] Nebulización por ráfagas con reposo
 
 ## Ola 5: publicación

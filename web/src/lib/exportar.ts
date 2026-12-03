@@ -5,6 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion } from "./estaciones";
+import { primeraLecturaGuardada, rangoRecortado } from "./historico";
 import { desfase, instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
 /** Días que se exportan si no se piden fechas. */
@@ -233,12 +234,23 @@ export function respuestaExportacion(
     return error(400, (e as Error).message);
   }
 
-  const archivo = `setops-${nombreParaArchivo(estacion.nombre, estacion.id)}-${rango.desde}-${rango.hasta}.csv`;
+  // Con la retención (SETOPS_RETENCION_DIAS) las filas por minuto antiguas ya no están:
+  // se avisa en el nombre del archivo y en una cabecera con la primera lectura que queda.
+  const incompleto = rangoRecortado(estacion.id, rango.desde_s, rango.hasta_s, db);
+  const archivo = `setops-${nombreParaArchivo(estacion.nombre, estacion.id)}-${rango.desde}-${rango.hasta}${incompleto ? "-incompleto" : ""}.csv`;
+  const cabeceras: Record<string, string> = {
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": `attachment; filename="${archivo}"`,
+    "Cache-Control": "no-store",
+  };
+  if (incompleto) {
+    const primera = primeraLecturaGuardada(estacion.id, db);
+    cabeceras["X-Setops-Incompleto"] =
+      primera === null
+        ? "no quedan lecturas por minuto"
+        : `lecturas por minuto borradas por la retencion; la primera que queda es ${isoConZona(primera, zona)}`;
+  }
   return new Response(flujoCsv(db, estacion.id, rango.desde_s, rango.hasta_s, zona, opciones.porPagina), {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${archivo}"`,
-      "Cache-Control": "no-store",
-    },
+    headers: cabeceras,
   });
 }
