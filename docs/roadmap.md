@@ -20,7 +20,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Comprobar firmware y web en cada PR (verificador propio `ci/propio`; GitHub Actions retirado el 2026-12-03)
 - [x] Contrato: `mac` en `/api/estado` y capacidades en `/api/info`
 - [x] Tolerar fallos sueltos de sensor y recuperar el bus I²C
-- [ ] Diagnóstico en `/api/estado`: motivo del reinicio, memoria y retraso del lazo
+- [x] Diagnóstico en `/api/estado`: motivo del reinicio, memoria y retraso del lazo
 
 ## Ola 2: identidad, histórico y acceso
 

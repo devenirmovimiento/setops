@@ -4,6 +4,7 @@
 #include <Arduino.h>
 
 #include <esp_mac.h>
+#include <esp_system.h>
 #include <esp_task_wdt.h>
 #include <esp_timer.h>
 
@@ -13,6 +14,7 @@
 #include "bus_sensores.h"
 #include "config.h"
 #include "control.h"
+#include "diagnostico.h"
 #include "nombre.h"
 #include "red.h"
 #include "salidas.h"
@@ -21,6 +23,18 @@
 #if __has_include("secrets.h")
 #include "secrets.h"
 #endif
+
+// La traducción de setops_core usa los números de esp_reset_reason_t: si una versión del
+// ESP-IDF los cambia, que no compile en vez de dar motivos equivocados.
+static_assert(ESP_RST_POWERON == setops::causa_reinicio::ENCENDIDO, "esp_reset_reason_t");
+static_assert(ESP_RST_SW == setops::causa_reinicio::SOFTWARE, "esp_reset_reason_t");
+static_assert(ESP_RST_PANIC == setops::causa_reinicio::PANICO, "esp_reset_reason_t");
+static_assert(ESP_RST_INT_WDT == setops::causa_reinicio::PERRO_INT, "esp_reset_reason_t");
+static_assert(ESP_RST_TASK_WDT == setops::causa_reinicio::PERRO_TAREA, "esp_reset_reason_t");
+static_assert(ESP_RST_WDT == setops::causa_reinicio::PERRO_OTRO, "esp_reset_reason_t");
+static_assert(ESP_RST_BROWNOUT == setops::causa_reinicio::CAIDA_TENSION, "esp_reset_reason_t");
+static_assert(ESP_RST_PWR_GLITCH == setops::causa_reinicio::PICO_TENSION, "esp_reset_reason_t");
+static_assert(ESP_RST_CPU_LOCKUP == setops::causa_reinicio::CPU_BLOQUEADA, "esp_reset_reason_t");
 
 namespace {
 
@@ -34,6 +48,11 @@ setops::Entorno entorno;
 bool calentador_instalado = true;
 setops::LazoControl lazo;
 uint32_t ultimo_control_ms = 0;
+// Tiempo entre dos ciclos del lazo (lo normal, poco más de CICLO_CONTROL_MS). loop()
+// comparte vuelta con el servidor web: un cliente lento lo alarga.
+setops::MaximoVentana ciclos_control;
+bool control_desde_loop = false;  // el primer ciclo de loop() no se mide: viene de setup()
+const char* motivo_reinicio = setops::motivo_reinicio::OTRO;
 uint32_t boton_desde_ms = 0;
 bool boton_pulsado = false;
 
@@ -79,6 +98,10 @@ setops::Instantanea instantanea() {
   foto.lectura_scd40 = bus_sensores::lectura_scd40();
   setops::volcar_actuadores(lazo.salidas(), foto);
   foto.ota = actualizador::info();
+  foto.diagnostico.motivo_reinicio = motivo_reinicio;
+  foto.diagnostico.memoria_libre_bytes = ESP.getFreeHeap();
+  foto.diagnostico.memoria_minima_bytes = ESP.getMinFreeHeap();
+  foto.diagnostico.hay_ciclo = ciclos_control.maximo(millis(), foto.diagnostico.ciclo_maximo_ms);
   return foto;
 }
 
@@ -124,6 +147,8 @@ void setup() {
   Serial.begin(115200);
   Serial.println();
   Serial.println("[setops] Firmware " SETOPS_VERSION);
+  motivo_reinicio = setops::texto_motivo_reinicio(static_cast<int>(esp_reset_reason()));
+  Serial.printf("[setops] Motivo del reinicio: %s\n", motivo_reinicio);
 
   almacen::iniciar();
   consignas = almacen::leer_consignas();
@@ -156,7 +181,11 @@ void setup() {
 void loop() {
   uint32_t ahora_ms = millis();
   bus_sensores::atender(ahora_ms, uptime_s());
-  if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS) controlar(ahora_ms);
+  if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS) {
+    if (control_desde_loop) ciclos_control.registrar(ahora_ms, ahora_ms - ultimo_control_ms);
+    control_desde_loop = true;
+    controlar(ahora_ms);
+  }
   salidas::aplicar(lazo.salidas(), ahora_ms);
   red::atender(ahora_ms);
   servidor::atender();

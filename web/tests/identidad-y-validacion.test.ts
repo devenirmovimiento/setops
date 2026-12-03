@@ -138,7 +138,7 @@ describe("refresco de la info", () => {
       nombre: "caja1-fructificacion",
       version_firmware: "0.4.0",
       version_api: 1,
-      capacidades: ["consignas"],
+      capacidades: ["consignas", "diagnostico"],
     });
   });
 
@@ -156,7 +156,7 @@ describe("refresco de la info", () => {
     expect(buscarEstacion(estacion.id, db)?.capacidades).toBeNull();
     await recolector.vuelta();
     const fila = buscarEstacion(estacion.id, db)!;
-    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas"] });
+    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "diagnostico"] });
     expect(tieneCapacidad(fila, "consignas")).toBe(true);
     expect(tieneCapacidad(fila, "ota")).toBe(false);
   });
