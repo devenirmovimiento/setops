@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
 import {
   CAPACIDADES,
@@ -35,7 +36,24 @@ export interface OpcionesSimulador {
   archivoConsignas?: string;
 }
 
-const VERSION_FIRMWARE = "0.1.0-sim";
+/**
+ * Versión que anuncia el simulador: la del firmware que imita, leída de
+ * firmware/include/config.h (SETOPS_VERSION) con el sufijo «-sim». Si el simulador corre
+ * fuera del repositorio y no encuentra ese archivo, «desconocida-sim».
+ */
+export function versionFirmwareSimulada(
+  configH = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../firmware/include/config.h"),
+): string {
+  try {
+    const m = readFileSync(configH, "utf8").match(/^\s*#define\s+SETOPS_VERSION\s+"([^"]+)"/m);
+    if (m) return `${m[1]}-sim`;
+  } catch {
+    // sin el firmware al lado: no se inventa una versión
+  }
+  return "desconocida-sim";
+}
+
+const VERSION_FIRMWARE = versionFirmwareSimulada();
 const AMBIENTE = { temperatura_c: 17, humedad_pct: 55, co2_ppm: 450 };
 
 /** MAC estable derivada del nombre, con el bit de «administrada localmente». */

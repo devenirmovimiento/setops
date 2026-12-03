@@ -92,6 +92,23 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE estaciones ADD COLUMN capacidades TEXT;
     `,
   },
+  {
+    id: 5,
+    nombre: "actividad de los actuadores y datos secundarios",
+    sql: `
+      -- Fracción (0–1) de los sondeos del minuto en que cada actuador estaba encendido.
+      -- NULL en las filas anteriores a esta migración y si el actuador no está instalado.
+      ALTER TABLE lecturas ADD COLUMN atomizador_a_on REAL;
+      ALTER TABLE lecturas ADD COLUMN atomizador_b_on REAL;
+      ALTER TABLE lecturas ADD COLUMN ventilador_on REAL;
+      ALTER TABLE lecturas ADD COLUMN calentador_on REAL;
+      -- Datos secundarios de /api/estado en el momento de guardar (NULL si no los hay).
+      ALTER TABLE lecturas ADD COLUMN scd40_temperatura_c REAL;
+      ALTER TABLE lecturas ADD COLUMN scd40_humedad_pct REAL;
+      ALTER TABLE lecturas ADD COLUMN wifi_rssi_dbm INTEGER;
+      ALTER TABLE lecturas ADD COLUMN uptime_s INTEGER;
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

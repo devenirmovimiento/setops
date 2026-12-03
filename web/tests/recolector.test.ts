@@ -54,6 +54,50 @@ describe("recolector", () => {
     expect(conexionDe(recolector.vivo(estacion.id), reloj)).toBe("conectada");
   });
 
+  it("guarda la fracción del minuto encendido de cada actuador y los datos secundarios", async () => {
+    // El calentador se fuerza encendido en 3 de los 6 sondeos del segundo minuto.
+    const estadoReal = sim.estacion.estado.bind(sim.estacion);
+    let calentador = false;
+    sim.estacion.estado = () => {
+      const e = estadoReal();
+      e.actuadores.calentador = { ...e.actuadores.calentador, instalado: true, encendido: calentador };
+      e.actuadores.atomizador_b = { ...e.actuadores.atomizador_b, instalado: false, encendido: false };
+      return e;
+    };
+    await recolector.vuelta(); // t = 0: primera lectura, con una sola muestra.
+    for (const encendido of [true, false, true, false, true, false]) {
+      sim.estacion.paso(10);
+      reloj += 10_000;
+      calentador = encendido;
+      await recolector.vuelta(); // t = 10…60: la de t = 60 guarda.
+    }
+    const guardadas = filas();
+    expect(guardadas).toHaveLength(2);
+    expect(guardadas[0].calentador_on).toBe(0);
+    expect(guardadas[1]).toMatchObject({ ts: INICIO / 1000 + 60, calentador_on: 0.5, atomizador_b_on: null });
+    for (const c of ["atomizador_a_on", "ventilador_on"]) {
+      expect(guardadas[1][c]).toBeGreaterThanOrEqual(0);
+      expect(guardadas[1][c]).toBeLessThanOrEqual(1);
+    }
+    const estado = recolector.vivo(estacion.id)!.estado!;
+    expect(guardadas[1]).toMatchObject({
+      scd40_temperatura_c: estado.sensores.scd40.temperatura_c,
+      scd40_humedad_pct: estado.sensores.scd40.humedad_pct,
+      wifi_rssi_dbm: estado.wifi_rssi_dbm,
+      uptime_s: Math.floor(estado.uptime_s),
+    });
+    expect(typeof guardadas[1].scd40_temperatura_c).toBe("number");
+    expect(typeof guardadas[1].uptime_s).toBe("number");
+    // El minuto siguiente empieza de cero: no arrastra las muestras ya guardadas.
+    calentador = true;
+    for (let i = 0; i < 6; i++) {
+      sim.estacion.paso(10);
+      reloj += 10_000;
+      await recolector.vuelta();
+    }
+    expect(filas()[2].calentador_on).toBe(1);
+  });
+
   it("no repite el minuto tras reiniciar la web", async () => {
     await recolector.vuelta();
     const otro = new Recolector({ db, ahora: () => reloj + 20_000 });
@@ -142,6 +186,28 @@ describe("histórico", () => {
     expect(puntos).toHaveLength(1440);
     expect(puntos[0].t).toBeGreaterThan(INICIO / 1000 - 86_400 - 60);
     expect(puntos.at(-1)).toMatchObject({ humedad_pct: 90, hr_objetivo_pct: 90, hr_banda_pct: 5, co2_maximo_ppm: null });
+  });
+
+  it("7 días: promedia la actividad de los actuadores en cada cubo", () => {
+    const fin = INICIO / 1000;
+    const insertar = db.prepare(
+      "INSERT INTO lecturas (estacion_id, ts, calentador_on, ventilador_on, atomizador_a_on) VALUES (?, ?, ?, ?, ?)",
+    );
+    // Cuatro minutos del mismo cubo de 10 min; la fila sin dato (anterior a la migración) no cuenta.
+    const cubo = fin - 600;
+    [
+      [0, 1, 0.25],
+      [0.5, 1, 0.25],
+      [1, 0, null],
+      [null, null, null],
+    ].forEach(([c, v, a], i) => insertar.run(estacion.id, cubo + 60 * (i + 1), c, v, a));
+    const puntos = leerHistorico(estacion.id, "7d", fin, db);
+    expect(puntos).toHaveLength(1);
+    expect(puntos[0].t).toBe(cubo);
+    expect(puntos[0].calentador_on).toBeCloseTo(0.5);
+    expect(puntos[0].ventilador_on).toBeCloseTo(2 / 3);
+    expect(puntos[0].atomizador_a_on).toBeCloseTo(0.25);
+    expect(puntos[0].atomizador_b_on).toBeNull();
   });
 
   it("7 y 30 días: promedia en cubos de 10 y 30 min", () => {
