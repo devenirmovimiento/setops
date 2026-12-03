@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { contarCultivos } from "@/lib/cultivos";
 import { CONFIRMACION_QUITAR, buscarEstacion } from "@/lib/estaciones";
 import { resumenHistorico } from "@/lib/historico";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -19,6 +20,8 @@ export default async function QuitarEstacion({ params }: { params: Promise<{ id:
   const resumen = resumenHistorico(estacion.id);
   const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zonaHoraria(), dateStyle: "long", timeStyle: "short" });
   const lecturas = resumen.lecturas.toLocaleString("es-ES");
+  // En curso y cerrados: todos se borran en cascada con la estación, con su diario.
+  const cultivos = contarCultivos(estacion.id);
 
   return (
     <>
@@ -45,8 +48,18 @@ export default async function QuitarEstacion({ params }: { params: Promise<{ id:
         )}
 
         <p className="aviso-borrado">
-          Al quitarla se <strong>borra todo su histórico</strong> (lecturas, eventos y alertas) y también sus
-          cultivos con su diario. No se puede deshacer: si quieres conservarlo, descarga antes el{" "}
+          Al quitarla se <strong>borra todo su histórico</strong> (lecturas, eventos y alertas)
+          {cultivos > 0 ? (
+            <>
+              {" "}
+              y{" "}
+              <strong data-cultivos-borrados={cultivos}>
+                {cultivos === 1 ? "su cultivo" : `sus ${cultivos.toLocaleString("es-ES")} cultivos`}
+              </strong>{" "}
+              con su diario
+            </>
+          ) : null}
+          . No se puede deshacer: si quieres conservarlo, descarga antes el{" "}
           <a href={`/estaciones/${estacion.id}/exportar.csv`} download>
             CSV de 30 días
           </a>{" "}
