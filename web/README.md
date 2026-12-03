@@ -226,8 +226,9 @@ responde otra estación (<nombre>, <mac>)».
 
 **Quitar una estación.** El enlace **Quitar de la lista…** de su tarjeta no borra nada:
 lleva a `/estaciones/<id>/quitar`, que muestra su nombre, su MAC, cuántas lecturas tiene
-guardadas y desde qué fecha (`resumenHistorico` en `src/lib/historico.ts`) y avisa de que
-se borrarán. Solo **Quitar y borrar el histórico** la quita, y con ella todo lo suyo
+guardadas y desde qué fecha (`resumenHistorico` en `src/lib/historico.ts`), cuántos
+cultivos tiene, en curso y cerrados (`contarCultivos` en `src/lib/cultivos.ts`), y avisa de
+que se borrarán. Solo **Quitar y borrar el histórico** la quita, y con ella todo lo suyo
 (lecturas por minuto y por hora, eventos, alertas, cultivos y su diario: `ON DELETE
 CASCADE`); luego vuelve a la portada. La acción `eliminar` exige el campo oculto
 `confirmar` de ese formulario y sin él no hace nada. Funciona sin JavaScript. Si quieres

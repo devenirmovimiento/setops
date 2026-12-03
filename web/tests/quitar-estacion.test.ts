@@ -1,6 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import { abrirBaseDeDatos } from "@/lib/db";
+import { anotar, cerrarCultivo, contarCultivos, crearCultivo } from "@/lib/cultivos";
 import { agregarHoras, resumenHistorico } from "@/lib/historico";
 
 // La acción de servidor usa la base compartida y las cabeceras de Next: se sustituyen por
@@ -61,6 +63,47 @@ describe("resumenHistorico", () => {
   });
 });
 
+describe("página de confirmación", () => {
+  // Texto visible de la página, sin etiquetas y con los espacios normalizados.
+  async function pagina(id: number) {
+    const { default: QuitarEstacion } = await import("@/app/estaciones/[id]/quitar/page");
+    const html = renderToStaticMarkup(await QuitarEstacion({ params: Promise.resolve({ id: String(id) }) }));
+    return { html, texto: html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ") };
+  }
+  const DIA = 1_700_000_000;
+
+  it("sin cultivos no los menciona", async () => {
+    const { texto } = await pagina(caja1);
+    expect(texto).toContain("Al quitarla se borra todo su histórico (lecturas, eventos y alertas). No se puede deshacer");
+    expect(texto).not.toMatch(/cultivo/);
+  });
+
+  it("concuerda en singular la lectura y la hora resumida", async () => {
+    lectura(caja1, 720_060);
+    expect(agregarHoras(caja1, 720_000, 723_600, 1_000_000, db)).toBe(1);
+    const { texto } = await pagina(caja1);
+    expect(texto).toContain("Tiene guardadas 1 lectura por minuto y 1 hora resumida, desde el");
+  });
+
+  it("con uno dice «su cultivo con su diario»", async () => {
+    crearCultivo(caja1, { nombre: "A", inicio: DIA }, db);
+    const { texto } = await pagina(caja1);
+    expect(texto).toContain("(lecturas, eventos y alertas) y su cultivo con su diario. No se puede deshacer");
+  });
+
+  it("cuenta los cultivos en curso y cerrados de esa estación, no los de otras", async () => {
+    const a = crearCultivo(caja1, { nombre: "A", inicio: DIA }, db);
+    anotar(a.id, { tipo: "nota", texto: "primera oleada", ts: DIA + 86_400 }, db);
+    cerrarCultivo(a.id, DIA + 30 * 86_400, db);
+    crearCultivo(caja1, { nombre: "B", inicio: DIA + 31 * 86_400 }, db);
+    crearCultivo(caja2, { nombre: "C", inicio: DIA }, db);
+    const { html, texto } = await pagina(caja1);
+    expect(texto).toContain("(lecturas, eventos y alertas) y sus 2 cultivos con su diario. No se puede deshacer");
+    expect(html).toContain('data-cultivos-borrados="2"');
+    expect((await pagina(caja2)).texto).toContain("y su cultivo con su diario");
+  });
+});
+
 describe("acción eliminar", () => {
   const formulario = (campos: Record<string, string>) => {
     const datos = new FormData();
@@ -92,5 +135,17 @@ describe("acción eliminar", () => {
     expect(resumenHistorico(caja1, db).lecturas).toBe(0);
     expect(existe(caja2)).toBe(true);
     expect(resumenHistorico(caja2, db).lecturas).toBe(1);
+  });
+
+  it("borra con la estación sus cultivos y su diario, y deja los de las demás", async () => {
+    const c = crearCultivo(caja1, { nombre: "A", inicio: 1_700_000_000 }, db);
+    anotar(c.id, { tipo: "nota", texto: "x", ts: 1_700_000_100 }, db);
+    crearCultivo(caja2, { nombre: "B", inicio: 1_700_000_000 }, db);
+    const { eliminar } = await import("@/app/acciones");
+    const { CONFIRMACION_QUITAR } = await import("@/lib/estaciones");
+    await eliminar(formulario({ id: String(caja1), confirmar: CONFIRMACION_QUITAR })).catch(() => {});
+    expect(contarCultivos(caja1, db)).toBe(0);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM anotaciones").get()).toEqual({ n: 0 });
+    expect(contarCultivos(caja2, db)).toBe(1);
   });
 });
