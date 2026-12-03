@@ -57,14 +57,14 @@ export default async function PanelEstacion({
   const { segundos, cubo_s } = RANGOS_HISTORICO[rango];
   const desde_s = hasta_s - segundos;
   // Con caché por cubo: el refresco de cada 5 s no recalcula el histórico.
-  const puntos = historicoEnCache(estacion.id, rango, hasta_s);
+  const zona = zonaHoraria();
+  const puntos = historicoEnCache(estacion.id, rango, hasta_s, zona);
   let retencion: number | null = null;
   try {
     retencion = leerRetencion();
   } catch {
     // Un valor que no vale no borra nada (se avisa en el registro al arrancar).
   }
-  const zona = zonaHoraria();
   // Cambios de fase y cosechas de sus cultivos, como marcas verticales en las gráficas.
   const marcas = marcasCultivo(estacion.id, desde_s, hasta_s);
   const comun = { puntos, desde_s, hasta_s, cubo_s, zona, marcas };
@@ -288,7 +288,7 @@ export default async function PanelEstacion({
           cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
           de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
           {RANGOS_HISTORICO[rango].horario
-            ? " En 90 días y 1 año los puntos son medias de 3 h y de un día hechas con el resumen de cada hora."
+            ? " En 90 días y 1 año los puntos son medias de 3 h y de un día (de medianoche a medianoche en esa zona) hechas con el resumen de cada hora."
             : ""}
           {retencion !== null && !RANGOS_HISTORICO[rango].horario && segundos > retencion * 86_400
             ? ` Las lecturas por minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}: para ver más atrás, usa 90 días o 1 año.`

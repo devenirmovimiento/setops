@@ -12,12 +12,14 @@ import {
   rangoRecortado,
   type PuntoHistorico,
 } from "@/lib/historico";
+import { instanteLocal } from "@/lib/zona-horaria";
 import { aplicarRetencion, leerRetencion, mantenerHistorico, rellenarAgregados } from "@/lib/mantenimiento-historico";
 
 // 2026-12-03 12:00 UTC: un instante en punto, para que las horas cuadren.
 const AHORA = Date.UTC(2026, 11, 3, 12, 0, 0) / 1000;
 const DIA = 86_400;
 const sinPausa = () => Promise.resolve();
+const MADRID = "Europe/Madrid";
 
 let db: DatabaseSync;
 beforeEach(() => {
@@ -141,14 +143,14 @@ describe("agregados horarios", () => {
 });
 
 describe("rangos largos", () => {
-  it("90 días y 1 año salen de los agregados y dan lo mismo que promediar los minutos", async () => {
+  it("con zona UTC, 90 días y 1 año salen de los agregados y dan lo mismo que promediar los minutos", async () => {
     sembrar(1, AHORA - 2 * DIA, AHORA - 600);
     // Hora en curso sin resumir: se calcula al vuelo.
     await rellenarAgregados({ db, ahora: () => (AHORA - 600) * 1000, pausa: sinPausa });
     expect(contar("lecturas_hora")).toBe(47);
     for (const rango of ["90d", "1a"] as const) {
       const cubo = rango === "90d" ? 3 * HORA_S : 24 * HORA_S;
-      const puntos = leerHistorico(1, rango, AHORA, db);
+      const puntos = leerHistorico(1, rango, AHORA, db, "UTC");
       // Lo mismo agrupando las filas por minuto directamente.
       const esperado = db
         .prepare(
@@ -170,9 +172,77 @@ describe("rangos largos", () => {
 
   it("sin agregados todavía, el rango largo se calcula de las filas por minuto", () => {
     sembrar(1, AHORA - 6 * HORA_S, AHORA);
-    const puntos = leerHistorico(1, "90d", AHORA, db);
+    const puntos = leerHistorico(1, "90d", AHORA, db, "UTC");
     expect(puntos).toHaveLength(2);
     expect(puntos.every((p) => p.temperatura_c !== null)).toBe(true);
+  });
+
+  it("con Europe/Madrid, el punto diario de 1 año va de medianoche a medianoche locales", async () => {
+    // Medianoche del 20 de noviembre en Madrid: 2026-11-19 23:00 UTC. A un lado, 10 °C; al otro, 30 °C.
+    const medianoche = instanteLocal(2026, 11, 20, 0, MADRID);
+    expect(medianoche).toBe(Date.UTC(2026, 10, 19, 23) / 1000);
+    db.exec("BEGIN");
+    for (let t = medianoche - 3 * HORA_S; t < medianoche + 2 * HORA_S; t += 60) {
+      insertar(1, t, { temperatura_c: t < medianoche ? 10 : 30, humedad_pct: 90 });
+    }
+    db.exec("COMMIT");
+    await rellenarAgregados({ db, ahora: () => AHORA * 1000, pausa: sinPausa });
+
+    const local = leerHistorico(1, "1a", AHORA, db, MADRID);
+    expect(local.map((p) => p.t)).toEqual([instanteLocal(2026, 11, 19, 0, MADRID), medianoche]);
+    expect(local.map((p) => p.temperatura_c)).toEqual([10, 30]);
+
+    // En UTC la medianoche cae una hora después: el primer día mezcla las dos temperaturas.
+    const utc = leerHistorico(1, "1a", AHORA, db, "UTC");
+    expect(utc.map((p) => p.t)).toEqual([Date.UTC(2026, 10, 19) / 1000, Date.UTC(2026, 10, 20) / 1000]);
+    expect(utc[0].temperatura_c).toBe((3 * 10 + 30) / 4);
+    expect(utc[1].temperatura_c).toBe(30);
+
+    // En 90 días, tramos de 3 h desde la medianoche local.
+    const tramos = leerHistorico(1, "90d", AHORA, db, MADRID);
+    expect(tramos.map((p) => p.t)).toEqual([instanteLocal(2026, 11, 19, 21, MADRID), medianoche]);
+  });
+
+  it("los días de cambio de hora (23 y 25 h) dan un punto cada uno, con todas sus horas", async () => {
+    for (const [mes, dia] of [
+      [3, 29],
+      [10, 25],
+    ] as const) {
+      const inicio = instanteLocal(2026, mes, dia - 1, 0, MADRID);
+      const fin = instanteLocal(2026, mes, dia + 2, 0, MADRID);
+      // Una lectura por hora con el número de hora UTC como temperatura, para comprobar la media.
+      db.exec("BEGIN");
+      for (let t = inicio; t < fin; t += HORA_S) insertar(1, t, { temperatura_c: t / HORA_S, humedad_pct: 90 });
+      db.exec("COMMIT");
+    }
+    await rellenarAgregados({ db, ahora: () => AHORA * 1000, pausa: sinPausa });
+
+    const puntos = leerHistorico(1, "1a", AHORA, db, MADRID);
+    const dias = (mes: number, dia: number) => [dia - 1, dia, dia + 1].map((d) => instanteLocal(2026, mes, d, 0, MADRID));
+    expect(puntos.map((p) => p.t)).toEqual([...dias(3, 29), ...dias(10, 25)]);
+    for (const [mes, dia, horas] of [
+      [3, 29, 23],
+      [10, 25, 25],
+    ] as const) {
+      const desde = instanteLocal(2026, mes, dia, 0, MADRID);
+      const hasta = instanteLocal(2026, mes, dia + 1, 0, MADRID);
+      expect((hasta - desde) / HORA_S).toBe(horas);
+      const p = puntos.find((x) => x.t === desde)!;
+      // Media de las horas UTC del día local: (primera + última) / 2.
+      expect(p.temperatura_c).toBeCloseTo((desde / HORA_S + hasta / HORA_S - 1) / 2, 9);
+    }
+
+    // En 90 días el día de cambio sigue partido en 8 tramos desde la medianoche local.
+    for (const [mes, dia] of [
+      [3, 29],
+      [10, 25],
+    ] as const) {
+      const tramos = leerHistorico(1, "90d", Date.UTC(2026, mes, 15) / 1000, db, MADRID);
+      const desde = instanteLocal(2026, mes, dia, 0, MADRID);
+      const hasta = instanteLocal(2026, mes, dia + 1, 0, MADRID);
+      const delDia = tramos.filter((p) => p.t >= desde && p.t < hasta).map((p) => p.t);
+      expect(delDia).toEqual([0, 3, 6, 9, 12, 15, 18, 21].map((h) => instanteLocal(2026, mes, dia, h, MADRID)));
+    }
   });
 
   it("marcas del eje: días 1 y 15 en 90 días, día 1 en un año", () => {
@@ -199,8 +269,8 @@ describe("retención", () => {
     sembrar(2, AHORA - 5 * DIA, AHORA);
     const o = { db, ahora: () => AHORA * 1000, pausa: sinPausa, filasPorTanda: 1000 };
     // Lo que se ve antes de borrar nada.
-    const antes90 = leerHistorico(1, "90d", AHORA, db);
-    const antes1a = leerHistorico(1, "1a", AHORA, db);
+    const antes90 = leerHistorico(1, "90d", AHORA, db, "UTC");
+    const antes1a = leerHistorico(1, "1a", AHORA, db, "UTC");
     const caja2 = contar("lecturas") - 40 * 1440;
 
     const borradas = await aplicarRetencion(10, o);
@@ -213,11 +283,11 @@ describe("retención", () => {
     // Las horas borradas quedan resumidas (las recientes las resume el relleno, no la retención).
     expect(contar("lecturas_hora")).toBe(30 * 24);
 
-    const despues90 = leerHistorico(1, "90d", AHORA, db);
+    const despues90 = leerHistorico(1, "90d", AHORA, db, "UTC");
     expect(despues90.map((p) => p.t)).toEqual(antes90.map((p) => p.t));
     despues90.forEach((p, i) => expect(p.humedad_pct).toBeCloseTo(antes90[i].humedad_pct!, 9));
-    expect(leerHistorico(1, "1a", AHORA, db)).toHaveLength(antes1a.length);
-    expect(leerHistorico(1, "90d", AHORA, db)[0].t).toBeLessThan(corte - 20 * DIA);
+    expect(leerHistorico(1, "1a", AHORA, db, "UTC")).toHaveLength(antes1a.length);
+    expect(leerHistorico(1, "90d", AHORA, db, "UTC")[0].t).toBeLessThan(corte - 20 * DIA);
 
     // Una segunda pasada el mismo día no borra más ni rehace los agregados.
     expect(await aplicarRetencion(10, o)).toBe(0);
@@ -297,5 +367,24 @@ describe("caché del histórico", () => {
     cache.olvidar(1);
     cache.obtener(1, "7d", t0 + 300, db);
     expect(llamadas).toBe(5);
+  });
+
+  it("distingue la zona y en 1 año caduca en la medianoche local", () => {
+    let llamadas = 0;
+    const cache = new CacheHistorico((...args) => {
+      llamadas++;
+      return leerHistorico(...args);
+    });
+    // 22:30 UTC del 3 de diciembre: en Madrid ya es día 3 a las 23:30.
+    const t = Date.UTC(2026, 11, 3, 22, 30) / 1000;
+    cache.obtener(1, "1a", t, db, "UTC");
+    cache.obtener(1, "1a", t, db, MADRID);
+    expect(llamadas).toBe(2);
+    cache.obtener(1, "1a", t + 10 * 60, db, MADRID);
+    expect(llamadas).toBe(2);
+    // 23:00 UTC = medianoche en Madrid: nuevo día local, pero no en UTC.
+    cache.obtener(1, "1a", t + 30 * 60, db, MADRID);
+    cache.obtener(1, "1a", t + 30 * 60, db, "UTC");
+    expect(llamadas).toBe(3);
   });
 });
