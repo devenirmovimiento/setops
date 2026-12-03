@@ -11,6 +11,7 @@ import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/
 import {
   CAPACIDADES,
   type Consignas,
+  type MotivoReinicio,
   type EstadoActuador,
   type EstadoEstacion,
   type FalloSensor,
@@ -72,6 +73,8 @@ export class EstacionSimulada {
   api = 1;
   consignas: Consignas;
   uptime_s = 0;
+  /** Motivo del último reinicio que anuncia en `diagnostico`; se cambia en los tests. */
+  motivoReinicio: MotivoReinicio = "encendido";
 
   // Estado físico de la caja.
   temperatura_c = 19;
@@ -138,7 +141,7 @@ export class EstacionSimulada {
       hardware: "simulador",
       auth: "ninguna",
       // El simulador no implementa POST /api/ota, así que no anuncia "ota".
-      capacidades: [CAPACIDADES.consignas],
+      capacidades: [CAPACIDADES.consignas, CAPACIDADES.diagnostico],
     };
   }
 
@@ -297,6 +300,14 @@ export class EstacionSimulada {
       },
       actuadores,
       fallos,
+      diagnostico: {
+        motivo_reinicio: this.motivoReinicio,
+        // Sin tirar de this.aleatorio, para no mover la secuencia de los tests.
+        memoria_libre_bytes: 182_000 - (this.uptime_s % 60) * 16,
+        memoria_minima_bytes: 151_208,
+        // Como el firmware: un ciclo cada 250 ms, alguno algo más largo.
+        ciclo_maximo_ms: this.uptime_s > 0 ? 250 + (this.uptime_s % 13) : null,
+      },
     };
   }
 }

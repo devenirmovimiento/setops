@@ -221,8 +221,8 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado, la API y las reglas de la actualización por WiFi (`ota.*`). Es lo que cubren los tests nativos |
-| `src/main.cpp` | Arranque y bucle principal |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, tramas de los sensores, lazo de control (`control.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API y las reglas de la actualización por WiFi (`ota.*`). Es lo que cubren los tests nativos |
+| `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo |
 | `src/bus_sensores.*` | Lectura por I²C |
 | `src/salidas.*` | Pines de los actuadores |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
@@ -231,4 +231,4 @@ firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../do
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `include/config.h` | Versión y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico` |
