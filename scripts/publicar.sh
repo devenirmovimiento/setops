@@ -6,10 +6,12 @@
 #   scripts/publicar.sh [--en-seco] web-vX.Y.Z
 #
 # firmware-v*: compila, genera el binario de aplicación (para actualizar por WiFi), la
-#   imagen completa para flashear desde cero (firmware/tools/imagen-completa.sh) y
-#   SHA256SUMS, y crea la GitHub Release con `gh release create` y las notas de esa
+#   imagen completa para flashear desde cero (firmware/tools/imagen-completa.sh), los
+#   avisos de licencias de terceros con la fuente del núcleo Arduino (LGPL,
+#   firmware/tools/avisos-terceros.mjs), LICENSE y SHA256SUMS, y crea la GitHub Release con `gh release create` y las notas de esa
 #   versión en CHANGELOG.md.
-# web-v*: construye la imagen Docker de web/ y la sube a GHCR con la versión y `latest`
+# web-v*: construye la imagen Docker de web/ (lleva LICENSE y los avisos de terceros en
+#   /app) y la sube a GHCR con la versión y `latest`
 #   (ghcr.io/<dueño>/setops-web; otra con SETOPS_IMAGEN=registro/nombre).
 #
 # --en-seco hace todo menos publicar: comprueba versiones y CHANGELOG, compila, genera
@@ -116,8 +118,15 @@ if [ "$pieza" = firmware ]; then
   firmware/tools/imagen-completa.sh "$dist/$completa"
   cp firmware/.pio/build/esp32dev/firmware.bin "$dist/$aplicacion"
 
+  paso "Licencias y avisos de terceros"
+  cp LICENSE "$dist/LICENSE"
+  node firmware/tools/avisos-terceros.mjs "$dist"
+  avisos=AVISOS-DE-TERCEROS.txt
+  fuente_nucleo="$(cd "$dist" && ls fuente-arduino-esp32-*.tar.gz)"
+  archivos=("$aplicacion" "$completa" LICENSE "$avisos" "$fuente_nucleo")
+
   paso "Sumas SHA-256"
-  (cd "$dist" && sumar "$aplicacion" "$completa" >SHA256SUMS && cat SHA256SUMS)
+  (cd "$dist" && sumar "${archivos[@]}" >SHA256SUMS && cat SHA256SUMS)
   printf '%s\n' "$notas" >"$dist/NOTAS.md"
   cat >>"$dist/NOTAS.md" <<EOF
 
@@ -125,6 +134,9 @@ if [ "$pieza" = firmware ]; then
 
 - \`$aplicacion\`: la aplicación, para actualizar por WiFi (\`firmware/tools/ota.sh <estación> $aplicacion\`) o por USB en 0x10000.
 - \`$completa\`: imagen completa para una placa nueva, se escribe en 0x0 (\`esptool --chip esp32 write-flash 0x0 $completa\`). **Borra la WiFi y las consignas guardadas.**
+- \`LICENSE\`: la licencia de setops (MIT).
+- \`$avisos\`: el software de terceros que lleva el binario (núcleo Arduino-ESP32 con LGPL-2.1, ESP-IDF, ArduinoJson…), sus licencias y cómo volver a enlazarlo.
+- \`$fuente_nucleo\`: la fuente del núcleo Arduino-ESP32 con la que se compiló, que pide su licencia LGPL-2.1.
 - \`SHA256SUMS\`: compruébalo con \`sha256sum -c SHA256SUMS\`.
 EOF
 
@@ -132,13 +144,13 @@ EOF
     paso "En seco: no se publica nada"
     echo "Se crearía la release $etiqueta («Firmware $version») con:"
     ls -l "$dist"
-    echo "Comando: gh release create $etiqueta --verify-tag --title \"Firmware $version\" --notes-file $dist/NOTAS.md $dist/$aplicacion $dist/$completa $dist/SHA256SUMS"
+    echo "Comando: gh release create $etiqueta --verify-tag --title \"Firmware $version\" --notes-file $dist/NOTAS.md$(printf ' %s' "${archivos[@]/#/$dist/}") $dist/SHA256SUMS"
     exit 0
   fi
 
   paso "Crear la GitHub Release"
   gh release create "$etiqueta" --verify-tag --title "Firmware $version" --notes-file "$dist/NOTAS.md" \
-    "$dist/$aplicacion" "$dist/$completa" "$dist/SHA256SUMS"
+    "${archivos[@]/#/$dist/}" "$dist/SHA256SUMS"
   echo "Publicada: $(gh release view "$etiqueta" --json url --jq .url)"
 else
   # dueño/repo de origin: da el nombre de la imagen y la enlaza con el repositorio.

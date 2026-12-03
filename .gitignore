@@ -9,3 +9,4 @@ out/
 /dist/
 .vscode/
 firmware/include/secrets.h
+/web/AVISOS-DE-TERCEROS.txt

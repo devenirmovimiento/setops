@@ -45,8 +45,8 @@ sesión iniciada. Cada versión vive en varios archivos, que tienen que coincidi
 
 | Pieza | Archivos con la versión | Etiqueta | Se publica como |
 |---|---|---|---|
-| Firmware | `firmware/include/config.h` (`SETOPS_VERSION`) y `firmware/lib/setops_core/library.json` | `firmware-vX.Y.Z` | GitHub Release con la aplicación, la imagen completa y `SHA256SUMS` |
-| Web | `web/package.json` y `web/package-lock.json` | `web-vX.Y.Z` | Imagen `ghcr.io/devenirmovimiento/setops-web:X.Y.Z` y `:latest` |
+| Firmware | `firmware/include/config.h` (`SETOPS_VERSION`) y `firmware/lib/setops_core/library.json` | `firmware-vX.Y.Z` | GitHub Release con la aplicación, la imagen completa, `LICENSE`, los avisos de terceros, la fuente del núcleo Arduino (LGPL) y `SHA256SUMS` |
+| Web | `web/package.json` y `web/package-lock.json` | `web-vX.Y.Z` | Imagen `ghcr.io/devenirmovimiento/setops-web:X.Y.Z` y `:latest`, con `LICENSE` y los avisos de terceros en `/app` |
 
 El simulador de la web anuncia la versión del firmware que lee de `config.h`, con el
 sufijo `-sim`. `node scripts/comprobar-version.mjs` (o `npm run comprobar-version` en
@@ -99,7 +99,13 @@ Qué protege el sistema, qué no y cómo avisar de un fallo: [SECURITY.md](SECUR
 - **Documentación** (`docs/`, los README, la guía de construcción, esquemas e imágenes):
   [CC BY-SA 4.0](docs/LICENSE).
 
-Las dependencias de terceros conservan sus propias licencias.
+Las dependencias de terceros conservan sus propias licencias. Lo que se publica las lleva
+consigo: cada Release del firmware incluye `LICENSE`, `AVISOS-DE-TERCEROS.txt` (lo genera
+`firmware/tools/avisos-terceros.mjs`) y la fuente del núcleo Arduino-ESP32, que es
+LGPL-2.1 y va enlazado de forma estática; la imagen de la web lleva en `/app` el
+`LICENSE` y los avisos de sus paquetes de npm (`web/scripts/avisos-terceros.mjs`). Como
+la imagen se construye con `web/` de contexto, `web/LICENSE` es una copia de la de la
+raíz; un test comprueba que no se separan.
 
 ## Control
 
