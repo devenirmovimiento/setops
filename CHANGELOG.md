@@ -8,6 +8,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+### Web
+
+- Sección «Ajustes de la instalación» en el panel de cada estación: si lleva calentador,
+  altitud y autocalibración del CO₂ (`PUT /api/ajustes`), y «Calibrar el sensor de CO₂»
+  (`POST /api/calibracion/co2`) con confirmación y los errores de la estación
+  traducidos. Cada cambio y cada calibración quedan en el registro de eventos; con un
+  firmware sin esas capacidades, la sección dice que hay que actualizarlo.
+
 ### Firmware
 
 Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versión
