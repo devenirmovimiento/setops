@@ -234,6 +234,18 @@ haya varios navegadores con el panel abierto.
   trata como `respuesta_invalida` y sale en el aviso de la estación en vez de romper la
   página, y lo desconocido se ignora. Si no se puede guardar una lectura en el SQLite, la
   estación sigue apareciendo con su estado y el error sale como aviso grave.
+- **Eventos** (al final del panel, y todos en `/estaciones/<id>/eventos`, de 50 en 50):
+  el registro de lo que ha pasado en cada estación, en la tabla `eventos`
+  (`src/lib/eventos.ts`). El recolector anota los **cambios**, no el estado de cada
+  sondeo: desconexión (con el mismo umbral de 25 s que el aviso) y reconexión, inicio y
+  fin de cada fallo de sensor, reinicio de la estación (`uptime_s` baja), actuador que
+  llega a su `tiempo_maximo`, cambio de versión de firmware y otra estación (otra MAC)
+  respondiendo en su dirección. La web anota también el alta y cada cambio de consignas
+  con los valores anterior y nuevo. Lo que hace falta para detectar los cambios vive en
+  memoria: tras reiniciar la web, el primer sondeo de cada estación sirve de referencia y
+  no anota nada, así que no salen reconexiones ni fallos falsos (si la estación estaba
+  caída, sí se anota su reconexión cuando vuelve). Al quitar una estación se borran sus
+  eventos con ella; la baja queda solo en el registro del servidor.
 
 Para desactivar el sondeo periódico: `SETOPS_RECOLECTOR=no` (las páginas siguen
 preguntando a las estaciones al abrirse, pero el histórico solo crece mientras alguien
@@ -294,10 +306,11 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/historico.ts` | Lecturas por minuto: guardarlas y leerlas agregadas por rango |
+| `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
-| `src/app/estaciones/[id]/` | Panel de una estación con el histórico y el cambio de consignas |
+| `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |

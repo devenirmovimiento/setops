@@ -109,6 +109,27 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE lecturas ADD COLUMN uptime_s INTEGER;
     `,
   },
+  {
+    id: 6,
+    nombre: "eventos",
+    sql: `
+      -- Registro de eventos de cada estación (src/lib/eventos.ts): transiciones que ve el
+      -- recolector (desconexión, fallo de sensor, reinicio…) y acciones hechas desde la web.
+      CREATE TABLE eventos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        -- Segundos Unix en que la web vio el evento.
+        ts INTEGER NOT NULL,
+        -- Clave estable del tipo de evento (desconexion, fallo_sensor_inicio, consignas…).
+        tipo TEXT NOT NULL,
+        gravedad TEXT NOT NULL CHECK (gravedad IN ('info', 'aviso', 'grave')),
+        mensaje TEXT NOT NULL,
+        -- Detalle en JSON (valores anterior y nuevo, código del fallo…). NULL si no hay.
+        datos TEXT
+      );
+      CREATE INDEX eventos_estacion_ts ON eventos (estacion_id, ts DESC, id DESC);
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

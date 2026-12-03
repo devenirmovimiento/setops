@@ -5,6 +5,7 @@ import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { normalizarDireccion } from "./api-estacion/direccion";
 import { apiCompatible, motivoIncompatible, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
+import { anotarEvento } from "./eventos";
 
 export type OrigenEstacion = "manual" | "mdns";
 
@@ -124,6 +125,19 @@ export function guardarEstacion(
     );
   }
   const estacion = deFila(db.prepare("SELECT * FROM estaciones WHERE mac = ?").get(info.mac))!;
+  if (!existente) {
+    anotarEvento(
+      estacion.id,
+      {
+        tipo: "alta",
+        gravedad: "info",
+        mensaje: `Dada de alta ${origen === "mdns" ? "al descubrirla en la red" : "a mano"} en ${direccion} (firmware ${info.version})`,
+        datos: { origen, direccion, version: info.version, api: info.api },
+      },
+      undefined,
+      db,
+    );
+  }
   return { estacion, nueva: !existente };
 }
 
