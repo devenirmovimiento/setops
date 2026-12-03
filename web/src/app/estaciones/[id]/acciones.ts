@@ -1,12 +1,23 @@
 "use server";
 
-// Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas) y
-// gestionar los perfiles de cultivo propios. La llamada a la estación sale del servidor.
+// Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
+// ajustes de instalación (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2)
+// y gestionar los perfiles de cultivo propios. La llamada a la estación sale del servidor.
 
 import { revalidatePath } from "next/cache";
+import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "@/lib/api-estacion/consignas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
-import type { Consignas, DetalleError } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, type Ajustes, type Consignas, type DetalleError } from "@/lib/api-estacion/tipos";
+import {
+  calibracionIncierta,
+  describirCambiosAjustes,
+  mensajeDeDetalleAjustes,
+  mensajeDeDetalleCalibracion,
+  mensajeErrorCalibracion,
+  validarCalibracion,
+  validarFormularioAjustes,
+} from "@/lib/ajustes-formulario";
 import {
   CAMPOS,
   GRUPOS_PERFIL,
@@ -17,8 +28,8 @@ import {
   mensajeDeDetalle,
   type ValoresFormulario,
 } from "@/lib/consignas-formulario";
-import { avisoIncompatible, buscarEstacion, clienteDe } from "@/lib/estaciones";
-import { anotarCambioConsignas } from "@/lib/eventos";
+import { avisoIncompatible, buscarEstacion, clienteDe, tieneCapacidad } from "@/lib/estaciones";
+import { anotarCalibracionCo2, anotarCambioAjustes, anotarCambioConsignas } from "@/lib/eventos";
 import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 
@@ -164,4 +175,182 @@ export async function borrarPerfilPropio(datos: FormData): Promise<void> {
   const id = Number(datos.get("perfil_id"));
   if (Number.isInteger(id)) eliminarPerfil(id);
   revalidarPaneles();
+}
+
+export interface EstadoAccionAjustes {
+  ok: boolean;
+  mensaje: string;
+  errores: ErrorCampo[];
+  /** Ajustes que quedan en uso tras un cambio aplicado. */
+  ajustes?: Ajustes;
+  marca: number;
+}
+
+function falloAjustes(mensaje: string, detalles: DetalleError[] = []): EstadoAccionAjustes {
+  return {
+    ok: false,
+    mensaje,
+    errores: detalles.map((d) => ({ campo: d.campo, mensaje: mensajeDeDetalleAjustes(d) })),
+    marca: Date.now(),
+  };
+}
+
+/**
+ * Cambia los ajustes de la instalación (calentador, altitud y autocalibración del CO₂).
+ * Misma mecánica que las consignas: solo manda lo que la persona ha tocado respecto a lo
+ * que vio (`original`), valida antes con las reglas de docs/api.md y la estación vuelve a
+ * validar todo o nada.
+ */
+export async function cambiarAjustes(
+  _previo: EstadoAccionAjustes | null,
+  datos: FormData,
+): Promise<EstadoAccionAjustes> {
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return falloAjustes("Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return falloAjustes(`No se ha cambiado nada: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.ajustes)) {
+    return falloAjustes("El firmware de esta estación no admite cambiar los ajustes por la API: actualízalo.");
+  }
+
+  let original: Ajustes;
+  try {
+    const r = combinarYValidarAjustes(AJUSTES_DE_FABRICA, JSON.parse(String(datos.get("original") ?? "")));
+    if (!r.ok) throw new Error("original no válido");
+    original = r.ajustes;
+  } catch {
+    return falloAjustes("El formulario está incompleto; recarga la página.");
+  }
+
+  const leido = validarFormularioAjustes(original, {
+    calentador_instalado: datos.get("calentador_instalado") !== null,
+    altitud_m: String(datos.get("altitud_m") ?? ""),
+    co2_autocalibracion: datos.get("co2_autocalibracion") !== null,
+  });
+  if (!leido.ok) return falloAjustes("Revisa los campos marcados; no se ha cambiado nada.", leido.detalles);
+  if (Object.keys(leido.cambio).length === 0) {
+    return { ok: true, mensaje: "No has cambiado ningún ajuste.", errores: [], marca: Date.now() };
+  }
+
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const actuales = await cliente.ajustes();
+    const previa = combinarYValidarAjustes(actuales, leido.cambio);
+    if (!previa.ok) return falloAjustes("Hay ajustes que no valen; no se ha cambiado nada.", previa.detalles);
+    const nuevos = await cliente.cambiarAjustes(leido.cambio);
+    try {
+      anotarCambioAjustes(estacion.id, actuales, nuevos);
+    } catch (e) {
+      // El cambio ya está aplicado en la estación: no se informa como fallo.
+      console.error(`[setops] No se ha podido anotar el cambio de ajustes: ${(e as Error).message}`);
+    }
+    revalidarPaneles();
+    const resumen = describirCambiosAjustes(actuales, nuevos);
+    return {
+      ok: true,
+      mensaje:
+        resumen.length > 0
+          ? `Ajustes guardados en «${estacion.nombre}»: ${resumen.join(", ")}.`
+          : `«${estacion.nombre}» ya tenía esos ajustes.`,
+      errores: [],
+      ajustes: nuevos,
+      marca: Date.now(),
+    };
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      if (e.codigo === "ajuste_invalido") {
+        return falloAjustes(`La estación ha rechazado el cambio: ${e.message}`, e.detalles);
+      }
+      return falloAjustes(`No se han podido cambiar los ajustes: ${e.message}. La estación sigue con los que tenía.`);
+    }
+    console.error(e);
+    return falloAjustes("No se han podido cambiar los ajustes por un error de la web.");
+  }
+}
+
+export interface EstadoAccionCalibracion {
+  ok: boolean;
+  mensaje: string;
+  errores: ErrorCampo[];
+  /** Código del error de la estación (`no_preparado`…), si lo hubo. */
+  codigo?: string;
+  correccion_ppm?: number;
+  marca: number;
+}
+
+function falloCalibracion(mensaje: string, detalles: DetalleError[] = [], codigo?: string): EstadoAccionCalibracion {
+  return {
+    ok: false,
+    mensaje,
+    errores: detalles.map((d) => ({ campo: d.campo, mensaje: mensajeDeDetalleCalibracion(d) })),
+    codigo,
+    marca: Date.now(),
+  };
+}
+
+/** La estación tarda cerca de un segundo en calibrar; se le da margen de sobra. */
+const TIMEOUT_CALIBRACION_MS = 8_000;
+
+/**
+ * Recalibración forzada del SCD40 con una concentración conocida. No se envía sin la
+ * casilla de confirmación marcada ni con una referencia fuera de 400–2000 ppm.
+ */
+export async function calibrarCo2(
+  _previo: EstadoAccionCalibracion | null,
+  datos: FormData,
+): Promise<EstadoAccionCalibracion> {
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return falloCalibracion("Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return falloCalibracion(`No se ha calibrado nada: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.calibracion_co2)) {
+    return falloCalibracion("El firmware de esta estación no admite calibrar el CO₂ por la API: actualízalo.");
+  }
+
+  const leido = validarCalibracion(String(datos.get("referencia_ppm") ?? ""), datos.get("confirmar") !== null);
+  if (!leido.ok) return falloCalibracion("No se ha calibrado nada.", leido.detalles);
+
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_CALIBRACION_MS });
+  try {
+    const hecha = await cliente.calibrarCo2(leido.referencia_ppm);
+    try {
+      anotarCalibracionCo2(estacion.id, { hecha });
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar la calibración del CO₂: ${(e as Error).message}`);
+    }
+    revalidarPaneles();
+    const c = hecha.correccion_ppm;
+    const explicacion =
+      c === 0
+        ? "el sensor ya medía bien y no ha hecho falta corregir nada"
+        : `el sensor medía ${Math.abs(c).toLocaleString("es-ES")} ppm de ${c < 0 ? "más" : "menos"} y ya está corregido`;
+    return {
+      ok: true,
+      mensaje:
+        `Sensor de CO₂ de «${estacion.nombre}» calibrado a ${hecha.referencia_ppm} ppm: ${explicacion}. ` +
+        "Vuelve a dar lecturas de CO₂ en unos segundos; ya puedes cerrar la caja.",
+      errores: [],
+      correccion_ppm: c,
+      marca: Date.now(),
+    };
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      if (calibracionIncierta(e.codigo)) {
+        try {
+          anotarCalibracionCo2(estacion.id, { referencia_ppm: leido.referencia_ppm, incierta: e.codigo });
+        } catch (err) {
+          console.error(`[setops] No se ha podido anotar la calibración del CO₂: ${(err as Error).message}`);
+        }
+      }
+      return falloCalibracion(
+        mensajeErrorCalibracion(e.codigo, e.message),
+        e.codigo === "calibracion_invalida" ? e.detalles : [],
+        e.codigo,
+      );
+    }
+    console.error(e);
+    return falloCalibracion("No se ha podido calibrar por un error de la web.");
+  }
 }

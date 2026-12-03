@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
-import { CAPACIDADES, type IdActuador } from "@/lib/api-estacion/tipos";
+import { ErrorEstacion } from "@/lib/api-estacion/cliente";
+import { CAPACIDADES, type Ajustes, type IdActuador } from "@/lib/api-estacion/tipos";
 import { cultivoEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
-import { avisoIncompatible, buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
+import { avisoIncompatible, buscarEstacion, clienteDe, tieneCapacidad } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, leerHistorico, type RangoHistorico } from "@/lib/historico";
-import { recolector } from "@/lib/recolector";
+import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
 import { AutoRefresco } from "../../componentes/auto-refresco";
@@ -16,6 +17,7 @@ import { FormularioConsignas } from "../../componentes/formulario-consignas";
 import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
+import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
 export const dynamic = "force-dynamic";
@@ -66,6 +68,20 @@ export default async function PanelEstacion({
   const franjas = (...ids: IdActuador[]) =>
     ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a) => ACTUADORES_FRANJA[a]);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
+
+  // Los ajustes de la instalación no los guarda el recolector: se leen al cargar la página,
+  // solo si el firmware los admite y la estación responde.
+  let ajustes: Ajustes | null = null;
+  let errorAjustes: string | null = null;
+  if (!incompatible && tieneCapacidad(estacion, CAPACIDADES.ajustes) && conexion !== "desconectada") {
+    try {
+      ajustes = await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).ajustes();
+    } catch (e) {
+      errorAjustes = e instanceof ErrorEstacion ? e.message : "error inesperado";
+    }
+  } else if (conexion === "desconectada") {
+    errorAjustes = "no responde";
+  }
 
   return (
     <>
@@ -156,6 +172,13 @@ export default async function PanelEstacion({
           </p>
         )}
       </section>
+
+      <SeccionInstalacion
+        estacion={estacion}
+        ajustes={ajustes}
+        errorAjustes={errorAjustes}
+        sensorConfigurado={vivo.estado?.sensores.scd40.configurado}
+      />
 
       <section>
         <div className="titulo-seccion">

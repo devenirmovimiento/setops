@@ -68,6 +68,19 @@ describe("web contra el simulador", () => {
     expect(pagina).not.toContain('class="avisos"');
   });
 
+  it("el panel ofrece los ajustes de la instalación leídos de la estación y la calibración del CO₂", async () => {
+    const pagina = await html(`/estaciones/${e.estaciones.caja2.id}`);
+    const seccion = /<section id="instalacion">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
+    expect(seccion).toContain("Ajustes de la instalación");
+    // caja2 no lleva calentador: la casilla sale sin marcar.
+    const casilla = /<input[^>]*id="ajuste-calentador"[^>]*>/.exec(seccion)?.[0] ?? "";
+    expect(casilla).toContain('type="checkbox"');
+    expect(casilla).not.toContain("checked");
+    expect(/<input[^>]*id="ajuste-altitud"[^>]*>/.exec(seccion)?.[0]).toContain('value="0"');
+    expect(seccion).toContain("Calibrar el sensor de CO₂");
+    expect(seccion).not.toContain("data-sin-capacidad");
+  });
+
   it("con el SHT45 en fallo, el panel y la portada avisan", async () => {
     const { id } = e.estaciones.caja2;
     const panel = await html(`/estaciones/${id}`);
