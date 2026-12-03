@@ -18,6 +18,7 @@ import {
   type EstadoEstacion,
   type FalloSensor,
   type InfoEstacion,
+  type InfoOta,
 } from "./tipos";
 
 /**
@@ -70,6 +71,16 @@ function comprobarInfo(v: unknown): InfoEstacion {
   }
   const mac = normalizarMac(v.mac);
   if (!mac) throw new ErrorEstacion("respuesta_invalida", `MAC no válida en /api/info: ${v.mac}`);
+  // Desde el firmware 0.3.0. Sin `ota`, la estación no se puede actualizar por WiFi.
+  let ota: InfoOta | undefined;
+  if (esObjeto(v.ota) && typeof v.ota.habilitado === "boolean") {
+    ota = {
+      habilitado: v.ota.habilitado,
+      particion: typeof v.ota.particion === "string" ? v.ota.particion : null,
+      // Si no lo dice, se da por confirmado: es lo que pasa casi siempre.
+      confirmado: typeof v.ota.confirmado === "boolean" ? v.ota.confirmado : true,
+    };
+  }
   return {
     nombre: v.nombre,
     mac,
@@ -81,6 +92,7 @@ function comprobarInfo(v: unknown): InfoEstacion {
     capacidades: Array.isArray(v.capacidades)
       ? v.capacidades.filter((c): c is string => typeof c === "string")
       : [],
+    ...(ota ? { ota } : {}),
   };
 }
 

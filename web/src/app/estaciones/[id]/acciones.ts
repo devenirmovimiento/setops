@@ -1,8 +1,9 @@
 "use server";
 
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
-// ajustes de instalación (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2)
-// y gestionar los perfiles de cultivo propios. La llamada a la estación sale del servidor.
+// ajustes de instalación (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
+// gestionar los perfiles de cultivo propios y actualizar su firmware (POST /api/ota).
+// La llamada a la estación sale del servidor.
 
 import { revalidatePath } from "next/cache";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
@@ -30,6 +31,7 @@ import {
 } from "@/lib/consignas-formulario";
 import { avisoIncompatible, buscarEstacion, clienteDe, tieneCapacidad } from "@/lib/estaciones";
 import { anotarCalibracionCo2, anotarCambioAjustes, anotarCambioConsignas } from "@/lib/eventos";
+import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware } from "@/lib/ota";
 import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 
@@ -352,5 +354,57 @@ export async function calibrarCo2(
     }
     console.error(e);
     return falloCalibracion("No se ha podido calibrar por un error de la web.");
+  }
+}
+
+export interface EstadoAccionFirmware {
+  ok: boolean;
+  mensaje: string;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Sube un firmware a la estación desde el servidor de la web (`POST /api/ota`), espera a
+ * que vuelva y comprueba la versión. La contraseña llega en el formulario y solo se usa
+ * para esta petición: no se guarda ni se anota.
+ */
+export async function actualizarFirmwareEstacion(
+  _previo: EstadoAccionFirmware | null,
+  datos: FormData,
+): Promise<EstadoAccionFirmware> {
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return { ok: false, mensaje: "Esa estación ya no está dada de alta.", marca: Date.now() };
+  const archivo = datos.get("firmware");
+  const clave = datos.get("clave");
+  if (!(archivo instanceof File) || archivo.size === 0) {
+    return { ok: false, mensaje: "Elige el archivo .bin del firmware.", marca: Date.now() };
+  }
+  if (archivo.size > TAMANO_MAXIMO_FIRMWARE) {
+    return {
+      ok: false,
+      mensaje: `El archivo es demasiado grande para la estación (como mucho ${TAMANO_MAXIMO_FIRMWARE.toLocaleString("es-ES")} bytes). No se ha enviado nada.`,
+      marca: Date.now(),
+    };
+  }
+  try {
+    const resultado = await actualizarFirmware(
+      estacion,
+      { nombre: archivo.name || "firmware.bin", bytes: new Uint8Array(await archivo.arrayBuffer()) },
+      typeof clave === "string" ? clave : "",
+      { recolector: recolector() },
+    );
+    if (resultado.enviado) {
+      // Sondeo inmediato: el panel enseña ya la versión nueva, sin esperar al siguiente.
+      const alDia = buscarEstacion(estacion.id);
+      if (alDia) await recolector().sondearEstacion(alDia).catch(() => {});
+    }
+    revalidarPaneles();
+    return { ok: resultado.ok, mensaje: resultado.mensaje, marca: Date.now() };
+  } catch (e) {
+    // Sin el FormData en el registro: lleva la contraseña.
+    console.error(`[setops] Fallo al actualizar el firmware de ${estacion.nombre}: ${(e as Error).message}`);
+    return { ok: false, mensaje: "No se ha podido actualizar el firmware por un error de la web.", marca: Date.now() };
   }
 }

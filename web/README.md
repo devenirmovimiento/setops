@@ -247,6 +247,28 @@ haya varios navegadores con el panel abierto.
   valores de fábrica—, shiitake y melena de león) y puedes guardar los tuyos con
   «Guardar perfil» (tabla `perfiles` del SQLite; un nombre repetido sustituye al
   anterior). Los perfiles no tocan los tiempos máximos: son salvaguardas de cada caja.
+- **Actualizar el firmware** (sección «Firmware» del panel): muestra la versión instalada
+  y permite subir un `.bin` (`setops-firmware-X.Y.Z.bin` o `.pio/build/esp32dev/firmware.bin`,
+  no el `firmware-completo.bin`) con la contraseña de actualización de la caja. El
+  navegador sube el archivo a la web y es **el servidor de la web** quien lo manda a la
+  estación con `POST /api/ota` (`src/lib/ota.ts` y `src/lib/api-estacion/ota.ts`): la
+  estación nunca descarga nada. Antes de mandar nada comprueba que el archivo pesa como
+  mucho 1 966 080 bytes y empieza por el byte mágico `0xE9` de las imágenes de ESP32, y
+  pregunta a la estación por `/api/info` que es ella (misma MAC), que anuncia la
+  capacidad `ota`, que tiene contraseña (`ota.habilitado`) y que no está probando un
+  firmware recién llegado (`ota.confirmado`). Envía con `Expect: 100-continue`: si la
+  contraseña no vale, la estación lo rechaza antes de recibir el firmware. Mientras dura,
+  el recolector deja de preguntarle (la subida y el reinicio tardan menos de un minuto);
+  después espera hasta 2 min a que vuelva, comprueba la versión nueva con `/api/info`, la
+  guarda en la tabla `estaciones` y anota el resultado en los eventos (tipo
+  `firmware_web`: actualizada, rechazada, misma versión —vuelta atrás o el mismo
+  archivo— o sin respuesta). **La contraseña se pide en cada actualización y no se
+  guarda**: no va a la base, ni a los eventos, ni al registro del servidor. El panel
+  avisa de que durante la actualización la caja no controla (todo apagado) y de que no
+  se debe cortar la alimentación. Si el firmware de la estación es anterior al 0.3.0
+  (sin capacidad `ota`), hay que flashearla una vez por USB (`firmware/README.md`). Las
+  acciones de servidor admiten cuerpos de hasta 3 MB (`next.config.ts`) para que quepa el
+  firmware.
 - **Cultivos** (`/cultivos`, enlace en la cabecera): cada cultivo es un lote en una
   estación (nombre, especie, sustrato y su peso, inicio, cierre y notas) con un
   **diario** de notas, cambios de fase, cosechas (con su peso) e incidencias, en las
@@ -281,7 +303,8 @@ haya varios navegadores con el panel abierto.
   CO₂ con su corrección (o como aviso si no se sabe si se aplicó). Lo que hace falta para detectar los cambios vive en
   memoria: tras reiniciar la web, el primer sondeo de cada estación sirve de referencia y
   no anota nada, así que no salen reconexiones ni fallos falsos (si la estación estaba
-  caída, sí se anota su reconexión cuando vuelve). Al quitar una estación se borran sus
+  caída, sí se anota su reconexión cuando vuelve). Las actualizaciones de firmware desde
+  el panel se anotan con su resultado (ver «Actualizar el firmware»). Al quitar una estación se borran sus
   eventos con ella; la baja queda solo en el registro del servidor.
 
 Para desactivar el sondeo periódico: `SETOPS_RECOLECTOR=no` (las páginas siguen
@@ -362,6 +385,7 @@ npm run simulador -- --fallo sht45         # con el SHT45 caído desde el arranq
 npm run simulador -- --sin-agua            # depósito vacío: a los ~16 min, atomizadores en «sin efecto»
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
+npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)
 npm run simulador -- --ayuda
 ```
 
@@ -374,6 +398,12 @@ También atiende `POST /api/calibracion/co2` con las reglas del firmware: respon
 `409 no_preparado` hasta que el SCD40 simulado lleva 3 minutos midiendo sin fallos (el
 primer minuto tras arrancar, porque empieza con dos de historia) y, tras calibrar, deja
 el CO₂ sin lectura hasta la siguiente medida.
+Y `POST /api/ota`, con la contraseña `simulador` (otra con `--clave-ota CLAVE`, o
+desactivada con `--clave-ota ""`): comprueba las cabeceras antes de leer el cuerpo como
+el firmware, luego el MD5 y el byte `0xE9`, responde `200`, deja de responder unos
+segundos y vuelve recién arrancado con la versión que lleva la imagen (la de
+`esp_app_desc_t`; si no la lleva, la siguiente de parche), en la otra partición y a
+prueba durante 60 s.
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar
@@ -412,6 +442,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/historico.ts` | Lecturas por minuto: guardarlas y leerlas agregadas por rango |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
+| `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
@@ -420,7 +451,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha y marcas de las gráficas |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
-| `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂ y los eventos (`eventos/`) |
+| `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
