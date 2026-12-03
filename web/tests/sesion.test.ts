@@ -1,5 +1,6 @@
 // Contraseña opcional de acceso (README.md, «Contraseña de acceso»): sin SETOPS_CLAVE todo
-// sigue abierto; con ella, el proxy pide sesión a todo salvo /api/salud y /entrar, la
+// sigue abierto; con ella, el proxy pide sesión a todo salvo /api/salud, /entrar, el
+// manifiesto y los iconos, la
 // cookie va firmada y caduca, las acciones de servidor la comprueban por su cuenta y los
 // fallos de contraseña tienen límite por IP.
 
@@ -20,6 +21,7 @@ import {
   opcionesCookie,
   sesionValida,
 } from "@/lib/sesion";
+import { ICONOS_MANIFIESTO } from "@/lib/icono";
 import { proxy } from "@/proxy";
 
 // Cookies y cabeceras de la petición que ven las acciones y las rutas.
@@ -239,6 +241,24 @@ describe("proxy con SETOPS_CLAVE", () => {
     const r = GET();
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ ok: true });
+  });
+
+  it("el manifiesto y los iconos quedan libres, y nada más", () => {
+    for (const ruta of [
+      "/manifest.webmanifest",
+      "/icon.svg",
+      "/icon.svg?1a2b3c4d",
+      "/apple-icon.png",
+      "/apple-icon.png?1a2b3c4d",
+      ...ICONOS_MANIFIESTO.map((i) => i.src),
+    ]) {
+      expect(sigue(proxy(pedir(ruta))), ruta).toBe(true);
+    }
+    // Lo que se les parece sigue protegido.
+    for (const ruta of ["/icono-1024.png", "/manifest.json", "/estaciones/1/icon.svg", "/icon.svg/../estaciones/1"]) {
+      expect(proxy(pedir(ruta)).status, ruta).toBe(307);
+    }
+    expect(proxy(pedir("/api/manifest.webmanifest")).status).toBe(401);
   });
 
   it("con una cookie válida pasa todo", () => {

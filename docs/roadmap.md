@@ -66,7 +66,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] El portal pide la contraseña de actualización actual antes de cambiarla
 - [x] Medias de 90 días y 1 año por días de la zona horaria
 - [x] Portada como panel general con minigráficas y cultivo en curso
-- [ ] Vista móvil, icono y manifiesto (sin service worker ni push)
+- [x] Vista móvil, icono y manifiesto (sin service worker ni push)
 - [x] Preparar el firmware 0.4.0
 
 ## Ola 7: entender el clima de la caja
