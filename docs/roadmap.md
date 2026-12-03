@@ -1,7 +1,7 @@
 # Hoja de ruta
 
 Lo que falta en setops, ordenado por olas, y lo que se ha descartado. Aprobada el
-2026-12-03; olas 6 a 10 añadidas el 2026-12-03. Una casilla sin marcar es algo que
+2026-12-03; olas 6 a 11 añadidas el 2026-12-03. Una casilla sin marcar es algo que
 **todavía no existe** o no está comprobado.
 
 **Cada tarea que cierre una parte de esta hoja de ruta la pone al día** en el mismo PR:
@@ -60,7 +60,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 ## Ola 6: lo que se ve y lo que se cablea
 
-- [ ] Tema oscuro automático con conmutador manual
+- [x] Tema oscuro automático con conmutador manual
 - [x] Etapa de potencia, protecciones y presupuesto de corriente en hardware.md
 - [x] Esquemas de conexión de las placas, generados y visibles en la web
 - [x] El portal pide la contraseña de actualización actual antes de cambiarla
@@ -105,6 +105,25 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [ ] Sensor opcional de nivel del depósito
 - [ ] Sonda opcional de temperatura del sustrato
 - [ ] Potencia del ventilador por PWM
+
+## Ola 11: UX, UI y navegación
+
+Añadida el 2026-12-03. La web se navega en dos modos: «Día a día», con lo necesario para
+el uso diario, y «En profundidad», que añade a la vista el resto.
+
+- [ ] Refresco fiable del panel: ajustes en caché y hora real de los datos
+- [ ] Confirmar antes de borrar anotaciones, recetas y perfiles
+- [ ] Cabecera con sección actual, página «Sistema», migas y títulos
+- [ ] Cada salida dice qué hace y por qué; cada medida, cómo va frente a su objetivo
+- [ ] Modo diario y modo profundidad: preferencia, conmutador y portada
+- [ ] Página de la estación en los dos modos, por grupos y con índice
+- [ ] Sistema visual: escalas de tipografía, espaciado y radios
+- [ ] Componentes compartidos: mensajes, secciones, insignias y ayudas
+- [ ] Cultivos y página de un cultivo en los dos modos
+- [ ] Formularios de consignas y de ajustes más claros
+- [ ] Estados de carga y de espera
+- [ ] Leer el valor de un instante en las gráficas
+- [ ] Cierre: e2e de los dos modos, textos y documentación por pantalla
 
 ## Fuera de las olas
 
