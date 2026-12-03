@@ -52,7 +52,7 @@ describe("web contra el simulador", () => {
     }
   });
 
-  it("el panel muestra humedad, CO₂ y temperatura con valores y las tres gráficas", async () => {
+  it("el panel muestra humedad, CO₂ y temperatura con valores y las cuatro gráficas", async () => {
     const { id } = e.estaciones.caja1;
     const pagina = await html(`/estaciones/${id}`);
     expect(pagina).toContain("<h1>caja1</h1>");
@@ -67,12 +67,15 @@ describe("web contra el simulador", () => {
     }
 
     const graficas = pagina.match(/<figure class="grafica [^"]*"/g) ?? [];
-    expect(graficas).toHaveLength(3);
-    for (const titulo of ["Humedad relativa", "CO₂", "Temperatura"]) {
+    expect(graficas).toHaveLength(4);
+    for (const titulo of ["Humedad relativa", "CO₂", "Temperatura", "Déficit de presión de vapor"]) {
       expect(pagina).toContain(`<span class="titulo-grafica">${titulo}</span>`);
     }
-    // La estación sana no tiene avisos.
-    expect(pagina).not.toContain('class="avisos"');
+    // La estación sana no tiene avisos. El de condensación sí puede salir: el simulador
+    // pasa ratos por encima del 94 % de humedad, con el rocío a menos de 1 °C.
+    const avisos = /<ul class="avisos"[^>]*>([\s\S]*?)<\/ul>/.exec(pagina)?.[1] ?? "";
+    const textos = [...avisos.matchAll(/<li[^>]*>([^<]*)<\/li>/g)].map((m) => m[1]);
+    expect(textos.filter((t) => !t.startsWith("Riesgo de condensación"))).toEqual([]);
   });
 
   it("el panel ofrece los ajustes de la instalación leídos de la estación y la calibración del CO₂", async () => {

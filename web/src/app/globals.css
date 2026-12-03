@@ -24,6 +24,7 @@
   --serie-hr: #2f6f8f;
   --serie-co2: #6b5a3c;
   --serie-temp: #a3452a;
+  --serie-vpd: #6a4c93;
   /* Cables de los esquemas de /cableado: 3:1 sobre papel (tests/cableado.test.ts). Los
      valores claros son también el respaldo de los SVG de docs/esquemas/. */
   --cable-rojo: #c0392b;
@@ -61,6 +62,7 @@
     --serie-hr: light-dark(#2f6f8f, #6fb3d6);
     --serie-co2: light-dark(#6b5a3c, #c9b48a);
     --serie-temp: light-dark(#a3452a, #ef8f6f);
+    --serie-vpd: light-dark(#6a4c93, #b9a0e0);
     --cable-rojo: light-dark(#c0392b, #f0705f);
     --cable-negro: light-dark(#2b2721, #d8d2c4);
     --cable-naranja: light-dark(#b85a0b, #f0a04b);
@@ -412,6 +414,16 @@ button.pequeno {
   white-space: nowrap;
 }
 
+/* VPD y punto de rocío: debajo de las tres medidas principales, más pequeñas. */
+.medidas.secundarias {
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: 0.5rem;
+}
+
+.medidas.secundarias dd {
+  font-size: 1.05rem;
+}
+
 .medidas small {
   font-size: 0.8rem;
   font-weight: 400;
@@ -645,6 +657,14 @@ button.peligro {
 
 .grafica.temp {
   --serie: var(--serie-temp);
+}
+
+.grafica.vpd {
+  --serie: var(--serie-vpd);
+}
+
+.grafica .nota-grafica {
+  margin: 0.15rem 0 0;
 }
 
 .grafica figcaption {
