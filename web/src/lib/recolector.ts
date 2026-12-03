@@ -12,6 +12,7 @@ import { motorAlertas, type MotorAlertas } from "./alertas";
 import { PAUSA_MAXIMA_S } from "./api-estacion/pausa";
 import {
   CODIGO_SIN_EFECTO,
+  MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   NOMBRES_ACTUADOR,
   nombreOrigenFallo,
@@ -21,7 +22,15 @@ import {
 } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
-import { anotarEvento, anotarFinPausa, anotarPausa, ultimoEventoDePausa, type NuevoEvento } from "./eventos";
+import {
+  anotarEvento,
+  anotarFinPausa,
+  anotarPausa,
+  anotarServicio,
+  ultimoEventoDePausa,
+  ultimoEventoDeServicio,
+  type NuevoEvento,
+} from "./eventos";
 import { liderActual, soltarLiderazgo, tomarLiderazgo } from "./lider";
 import { riesgoCondensacion } from "./psicrometria";
 import {
@@ -194,10 +203,12 @@ interface Seguimiento {
   otraMac: string | null;
   /** Fallos de sensor activos y desde cuándo (ms; `null` si ya estaban al empezar). */
   fallos: Map<string, { codigo: string; desde: number | null }> | null;
-  /** Último motivo de cada actuador, sin contar la pausa de mantenimiento. */
+  /** Último motivo de cada actuador, sin contar la pausa de mantenimiento ni el fuera de servicio. */
   motivos: Map<string, string> | null;
   /** Si estaba en pausa de mantenimiento en el último sondeo; `null` = aún sin referencia. */
   pausa: boolean | null;
+  /** Si estaba fuera de servicio en el último sondeo; `null` = aún sin referencia. */
+  fueraDeServicio: boolean | null;
 }
 
 export interface OpcionesRecolector {
@@ -488,7 +499,7 @@ export class Recolector {
   private seguimiento(estacionId: number): Seguimiento {
     let s = this.seguimientos.get(estacionId);
     if (!s) {
-      s = { primerIntento: this.ahora(), conexion: null, otraMac: null, fallos: null, motivos: null, pausa: null };
+      s = { primerIntento: this.ahora(), conexion: null, otraMac: null, fallos: null, motivos: null, pausa: null, fueraDeServicio: null };
       this.seguimientos.set(estacionId, s);
     }
     return s;
@@ -618,13 +629,39 @@ export class Recolector {
           datos: { actuador: id, bloqueo_restante_s: a.bloqueo_restante_s },
         });
       }
-      // Durante la pausa de mantenimiento se recuerda el motivo de antes: un actuador que
-      // ya estaba bloqueado y lo sigue estando al terminar no llega otra vez a su máximo.
-      motivos.set(id, a.motivo === MOTIVO_PAUSA && previo !== undefined ? previo : a.motivo);
+      // Durante la pausa de mantenimiento (y fuera de servicio) se recuerda el motivo de
+      // antes: un actuador que ya estaba bloqueado y lo sigue estando al terminar no llega
+      // otra vez a su máximo.
+      const parado = a.motivo === MOTIVO_PAUSA || a.motivo === MOTIVO_FUERA_DE_SERVICIO;
+      motivos.set(id, parado && previo !== undefined ? previo : a.motivo);
     }
     seg.motivos = motivos;
 
     this.anotarPausa(estacionId, seg, estado);
+    this.anotarServicio(estacionId, seg, estado);
+  }
+
+  /**
+   * La caja pasa a fuera de servicio o vuelve a estar en servicio. Lo que se hace desde
+   * el panel lo anota su acción; aquí, lo que la web no ha pedido (el portal de la placa).
+   * Para no repetir, se mira el último evento de servicio del registro.
+   */
+  private anotarServicio(estacionId: number, seg: Seguimiento, estado: EstadoEstacion): void {
+    if (estado.fuera_de_servicio === undefined) {
+      seg.fueraDeServicio = null;
+      return;
+    }
+    const fuera = estado.fuera_de_servicio;
+    const previo = seg.fueraDeServicio;
+    seg.fueraDeServicio = fuera;
+    if (previo === null || previo === fuera || !this.escribe()) return;
+    try {
+      const ultimo = ultimoEventoDeServicio(estacionId, this.db());
+      if (ultimo?.tipo === (fuera ? "fuera_de_servicio" : "en_servicio")) return;
+      anotarServicio(estacionId, fuera, "estacion", Math.floor(this.ahora() / 1000), this.db());
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el cambio de servicio: ${(e as Error).message}`);
+    }
   }
 
   /**
@@ -650,7 +687,7 @@ export class Recolector {
         const anotada = ultimo?.tipo === "pausa" && ahora_s - ultimo.ts <= PAUSA_MAXIMA_S;
         if (!anotada) anotarPausa(estacionId, { origen: "estacion", restante_s: pausa.restante_s }, ahora_s, this.db());
       } else if (ultimo?.tipo !== "pausa_fin") {
-        anotarFinPausa(estacionId, "estacion", ahora_s, this.db());
+        anotarFinPausa(estacionId, "estacion", ahora_s, this.db(), estado.fuera_de_servicio === true);
       }
     } catch (e) {
       console.error(`[setops] No se ha podido anotar la pausa de mantenimiento: ${(e as Error).message}`);
