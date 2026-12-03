@@ -57,6 +57,9 @@ Ya está en `main` pero el firmware sigue diciendo 0.3.0: hay que subir la versi
   desconexión y de fallo de sensor, y gráficas de HR, CO₂ y temperatura en 24 h, 7 y
   30 días.
 - Edición de consignas con validación y perfiles de cultivo (predefinidos y propios).
+- Actualización del firmware desde el panel: la web sube el `.bin` a la estación con
+  `POST /api/ota`, espera a que vuelva, comprueba la versión y lo anota en los eventos.
+  La contraseña se pide en cada envío y no se guarda.
 - Horas de las gráficas en la zona de `SETOPS_TZ`.
 - Imagen Docker (`web/Dockerfile`) con usuario sin privilegios, volumen `/data` y
   `HEALTHCHECK` contra `/api/salud`.

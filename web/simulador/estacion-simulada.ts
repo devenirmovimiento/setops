@@ -2,7 +2,7 @@
 // de juguete y sirve la API de docs/api.md. Sirve para desarrollar la web sin hardware.
 // No es el firmware: si el comportamiento real cambia, el contrato manda (docs/api.md).
 
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -50,6 +50,42 @@ export interface OpcionesSimulador {
   archivoConsignas?: string;
   /** Igual que `archivoConsignas`, para los ajustes de la instalación (`/api/ajustes`). */
   archivoAjustes?: string;
+  /**
+   * Contraseña de `POST /api/ota`. Sin ella (por defecto) la ruta está desactivada y
+   * responde `403`, como el firmware sin contraseña.
+   */
+  claveOta?: string | null;
+  /** Milisegundos entre aceptar un firmware y «reiniciarse». Por defecto 2000, como el firmware. */
+  reinicioOtaMs?: number;
+  /** Milisegundos que no responde mientras «arranca» el firmware nuevo. Por defecto 3000. */
+  arranqueOtaMs?: number;
+}
+
+/** Tamaño de la partición de aplicación libre, como en el firmware (`min_spiffs.csv`). */
+export const TAMANO_MAXIMO_OTA = 1_966_080;
+/** Primer byte de una imagen de aplicación de ESP32. */
+const BYTE_MAGICO_ESP32 = 0xe9;
+/** Firma de `esp_app_desc_t`, que va justo después de la cabecera de la imagen y del primer segmento. */
+const MAGIA_APP_DESC = 0xabcd5432;
+
+/**
+ * Versión que lleva dentro una imagen de ESP32 (`esp_app_desc_t.version`, en el byte 48),
+ * o `null` si no la lleva. El simulador la usa para «arrancar» con la versión del archivo.
+ */
+export function versionDeImagen(imagen: Uint8Array): string | null {
+  if (imagen.byteLength < 80 || imagen[0] !== BYTE_MAGICO_ESP32) return null;
+  const vista = new DataView(imagen.buffer, imagen.byteOffset, imagen.byteLength);
+  if (vista.getUint32(32, true) !== MAGIA_APP_DESC) return null;
+  const crudo = imagen.subarray(48, 80);
+  const fin = crudo.indexOf(0);
+  const version = Buffer.from(crudo.subarray(0, fin === -1 ? crudo.length : fin)).toString("latin1").trim();
+  return version || null;
+}
+
+/** La siguiente versión de parche (`0.4.0-sim` → `0.4.1-sim`), para imágenes sin versión. */
+export function siguienteVersion(version: string): string {
+  const m = /^(\d+)\.(\d+)\.(\d+)(.*)$/.exec(version);
+  return m ? `${m[1]}.${m[2]}.${Number(m[3]) + 1}${m[4]}` : `${version}+1`;
 }
 
 /**
@@ -147,6 +183,21 @@ export class EstacionSimulada {
   uptime_s = 0;
   /** Motivo del último reinicio que anuncia en `diagnostico`; se cambia en los tests. */
   motivoReinicio: MotivoReinicio = "encendido";
+  /** Contraseña de `POST /api/ota`; `null` = actualización por WiFi desactivada. */
+  claveOta: string | null;
+  /** Si es `false` imita un firmware anterior al 0.3.0: sin capacidad `ota` ni la ruta. */
+  conOta = true;
+  /** Partición de aplicación en marcha; cambia con cada actualización. */
+  particion: "app0" | "app1" = "app0";
+  /** El firmware recién llegado por OTA está a prueba hasta llevar 60 s en marcha. */
+  otaAPrueba = false;
+  /** Entre aceptar un firmware y terminar de arrancar: no responde a nada. */
+  reiniciando = false;
+  /** Bytes de firmware leídos por `POST /api/ota` desde el arranque (para los tests). */
+  bytesOtaRecibidos = 0;
+  readonly reinicioOtaMs: number;
+  readonly arranqueOtaMs: number;
+  private readonly temporizadores = new Set<NodeJS.Timeout>();
 
   // Estado físico de la caja.
   temperatura_c = 19;
@@ -180,6 +231,9 @@ export class EstacionSimulada {
     this.sinAgua = opciones.sinAgua ?? false;
     this.archivoConsignas = opciones.archivoConsignas ?? null;
     this.archivoAjustes = opciones.archivoAjustes ?? null;
+    this.claveOta = opciones.claveOta ?? null;
+    this.reinicioOtaMs = opciones.reinicioOtaMs ?? 2000;
+    this.arranqueOtaMs = opciones.arranqueOtaMs ?? 3000;
     this.consignas = this.leerConsignasGuardadas();
     this.ajustes = this.leerAjustesGuardados({
       ...AJUSTES_DE_FABRICA,
@@ -269,9 +323,54 @@ export class EstacionSimulada {
       api: this.api,
       hardware: "simulador",
       auth: "ninguna",
-      // El simulador no implementa POST /api/ota, así que no anuncia "ota".
-      capacidades: [CAPACIDADES.consignas, CAPACIDADES.diagnostico, CAPACIDADES.ajustes, CAPACIDADES.calibracion_co2],
+      capacidades: [
+        CAPACIDADES.consignas,
+        ...(this.conOta ? [CAPACIDADES.ota] : []),
+        CAPACIDADES.diagnostico,
+        CAPACIDADES.ajustes,
+        CAPACIDADES.calibracion_co2,
+      ],
+      ...(this.conOta
+        ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
+        : {}),
     };
+  }
+
+  /**
+   * Firmware aceptado por OTA: a los `reinicioOtaMs` deja de responder y a los
+   * `arranqueOtaMs` más vuelve con la versión nueva, recién arrancado, en la otra
+   * partición y a prueba, como el firmware.
+   */
+  programarReinicioOta(versionNueva: string): void {
+    const tras = (ms: number, fn: () => void) => {
+      const t = setTimeout(() => {
+        this.temporizadores.delete(t);
+        fn();
+      }, ms);
+      t.unref();
+      this.temporizadores.add(t);
+    };
+    tras(this.reinicioOtaMs, () => {
+      this.reiniciando = true;
+      tras(this.arranqueOtaMs, () => {
+        this.version = versionNueva;
+        this.particion = this.particion === "app0" ? "app1" : "app0";
+        this.otaAPrueba = true;
+        this.motivoReinicio = "reinicio_pedido";
+        this.uptime_s = 0;
+        this.ultimaLectura = { sht45: 0, scd40: 0 };
+        this.scd40EstableDesde_s = 0;
+        this.renovacionDesde_s = 0;
+        for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
+        this.reiniciando = false;
+      });
+    });
+  }
+
+  /** Cancela un reinicio pendiente (al parar el simulador). */
+  cancelarTemporizadores(): void {
+    for (const t of this.temporizadores) clearTimeout(t);
+    this.temporizadores.clear();
   }
 
   sensorOk(s: SensorId): boolean {
@@ -343,6 +442,8 @@ export class EstacionSimulada {
   /** Avanza `dt` segundos: física y lazo de control. */
   paso(dt = 1): void {
     this.uptime_s += dt;
+    // Como el firmware: el nuevo se confirma tras 60 s de bucle principal.
+    if (this.otaAPrueba && this.uptime_s >= 60) this.otaAPrueba = false;
     const c = this.consignas;
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
 
@@ -521,8 +622,86 @@ function error(
 
 const LIMITE_CUERPO = 2048;
 
+function mismaClave(a: string, b: string): boolean {
+  const x = createHash("sha256").update(a).digest();
+  const y = createHash("sha256").update(b).digest();
+  return timingSafeEqual(x, y);
+}
+
+/**
+ * `POST /api/ota` como el firmware: comprueba las cabeceras antes de leer el cuerpo (y si
+ * algo no vale contesta y cierra sin leerlo), luego tamaño, MD5 y que sea una imagen de
+ * ESP32. Si todo vale responde `200` y se «reinicia» con la versión de la imagen.
+ */
+function manejarOta(estacion: EstacionSimulada, req: http.IncomingMessage, res: http.ServerResponse) {
+  const cerrar = { Connection: "close" };
+  const rechazar = (http_: number, codigo: string, mensaje: string, detalles: { campo: string; motivo: string }[] = [], extra = {}) =>
+    error(res, http_, codigo, mensaje, detalles, { ...cerrar, ...extra });
+
+  if (estacion.claveOta === null) {
+    return rechazar(403, "ota_desactivado", "Esta estación no tiene contraseña de actualización");
+  }
+  const auth = req.headers.authorization ?? "";
+  const m = /^Bearer (.+)$/.exec(auth);
+  if (!m || !mismaClave(m[1], estacion.claveOta)) {
+    return rechazar(401, "no_autorizado", "Falta la contraseña o no es correcta", [], { "WWW-Authenticate": "Bearer" });
+  }
+  if ((req.headers["content-type"] ?? "").toLowerCase().split(";")[0].trim() !== "application/octet-stream") {
+    return rechazar(415, "tipo_no_soportado", "El firmware se envía como application/octet-stream");
+  }
+  const longitudCruda = req.headers["content-length"];
+  const longitud = longitudCruda !== undefined && /^\d+$/.test(longitudCruda) ? Number(longitudCruda) : NaN;
+  if (!Number.isFinite(longitud) || longitud === 0) {
+    return rechazar(400, "cabecera_invalida", "Falta Content-Length o no vale", [
+      { campo: "Content-Length", motivo: "obligatoria" },
+    ]);
+  }
+  if (longitud > TAMANO_MAXIMO_OTA) {
+    return rechazar(413, "cuerpo_demasiado_grande", `El firmware no cabe: como mucho ${TAMANO_MAXIMO_OTA} bytes`);
+  }
+  const md5 = String(req.headers["x-md5"] ?? "").toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(md5)) {
+    return rechazar(400, "cabecera_invalida", "Falta X-MD5 o no vale", [
+      { campo: "X-MD5", motivo: "32 dígitos hexadecimales" },
+    ]);
+  }
+  if (estacion.otaAPrueba || estacion.reiniciando) {
+    return rechazar(503, "ocupado", "El firmware en marcha aún está a prueba");
+  }
+
+  const trozos: Buffer[] = [];
+  let recibidos = 0;
+  req.on("data", (t: Buffer) => {
+    recibidos += t.length;
+    estacion.bytesOtaRecibidos += t.length;
+    if (recibidos <= longitud) trozos.push(t);
+  });
+  req.on("end", () => {
+    const imagen = Buffer.concat(trozos);
+    if (recibidos !== longitud) {
+      return rechazar(400, "cabecera_invalida", "El cuerpo no mide lo que dice Content-Length", [
+        { campo: "Content-Length", motivo: "no coincide con el cuerpo" },
+      ]);
+    }
+    if (createHash("md5").update(imagen).digest("hex") !== md5) {
+      return rechazar(422, "firmware_invalido", "El MD5 no coincide; sigue el firmware anterior");
+    }
+    if (imagen[0] !== BYTE_MAGICO_ESP32) {
+      return rechazar(422, "firmware_invalido", "No es un firmware de ESP32; sigue el firmware anterior");
+    }
+    const nueva = versionDeImagen(imagen) ?? siguienteVersion(estacion.version);
+    enviar(res, 200, { ok: true, bytes: imagen.length, md5, reinicio_s: Math.round(estacion.reinicioOtaMs / 1000) });
+    estacion.programarReinicioOta(nueva);
+  });
+}
+
 export function manejador(estacion: EstacionSimulada): http.RequestListener {
   return (req, res) => {
+    // «Reiniciándose»: no hay nadie al otro lado.
+    if (estacion.reiniciando) {
+      req.socket.destroy();
+      return;
+    }
     const ruta = (req.url ?? "/").split("?")[0];
     const metodo = req.method ?? "GET";
     const rutas: Record<string, string[]> = {
@@ -531,6 +710,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       "/api/consignas": ["GET", "PUT"],
       "/api/ajustes": ["GET", "PUT"],
       "/api/calibracion/co2": ["POST"],
+      ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
     if (!permitidos) return error(res, 404, "no_encontrado", `No existe ${ruta}`);
@@ -539,6 +719,8 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         Allow: permitidos.join(", "),
       });
     }
+
+    if (ruta === "/api/ota") return manejarOta(estacion, req, res);
 
     if (metodo === "GET") {
       if (ruta === "/api/info") return enviar(res, 200, estacion.info());
@@ -642,6 +824,9 @@ export async function arrancarSimulador(
   // Arranca con un rato de historia para que haya lecturas y actuadores en marcha.
   for (let i = 0; i < 120; i++) estacion.paso(1);
   const servidor = http.createServer(manejador(estacion));
+  // El firmware no contesta «100 Continue»: el cliente espera un momento y manda el
+  // cuerpo, o recibe antes el rechazo. Sin este oyente Node lo contestaría solo.
+  servidor.on("checkContinue", manejador(estacion));
   await new Promise<void>((ok, ko) => {
     servidor.once("error", ko);
     servidor.listen(opciones.puerto ?? 0, opciones.host ?? "0.0.0.0", () => ok());
@@ -654,6 +839,7 @@ export async function arrancarSimulador(
     parar: () =>
       new Promise((ok) => {
         if (reloj) clearInterval(reloj);
+        estacion.cancelarTemporizadores();
         servidor.close(() => ok());
         servidor.closeAllConnections();
       }),

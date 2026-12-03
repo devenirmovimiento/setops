@@ -771,6 +771,29 @@ select {
   min-width: 14rem;
 }
 
+.formulario-firmware {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 44rem;
+}
+
+.formulario-firmware input[type="file"] {
+  border-style: dashed;
+}
+
+.nota-firmware {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.9rem;
+  max-width: 44rem;
+}
+
+.nota-firmware p {
+  margin: 0.25rem 0;
+}
+
 .resultado {
   border-radius: 8px;
   padding: 0.5rem 0.75rem;

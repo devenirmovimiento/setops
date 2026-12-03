@@ -138,7 +138,7 @@ describe("refresco de la info", () => {
       nombre: "caja1-fructificacion",
       version_firmware: "0.4.0",
       version_api: 1,
-      capacidades: ["consignas", "diagnostico", "ajustes", "calibracion_co2"],
+      capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2"],
     });
   });
 
@@ -156,9 +156,10 @@ describe("refresco de la info", () => {
     expect(buscarEstacion(estacion.id, db)?.capacidades).toBeNull();
     await recolector.vuelta();
     const fila = buscarEstacion(estacion.id, db)!;
-    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "diagnostico", "ajustes", "calibracion_co2"] });
+    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2"] });
     expect(tieneCapacidad(fila, "consignas")).toBe(true);
-    expect(tieneCapacidad(fila, "ota")).toBe(false);
+    expect(tieneCapacidad(fila, "ota")).toBe(true);
+    expect(tieneCapacidad(fila, "inexistente")).toBe(false);
   });
 });
 
