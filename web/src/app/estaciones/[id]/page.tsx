@@ -262,6 +262,26 @@ export default async function PanelEstacion({
           cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
           de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
         </p>
+        <div className="exportar">
+          <p>
+            Descargar las lecturas de cada minuto, sin promediar, en CSV:{" "}
+            <a href={`/estaciones/${estacion.id}/exportar.csv`} download>
+              últimos 30 días
+            </a>{" "}
+            o entre dos fechas.
+          </p>
+          <form className="fila" action={`/estaciones/${estacion.id}/exportar.csv`} method="get">
+            <label>
+              Desde <input type="date" name="desde" required />
+            </label>
+            <label>
+              hasta <input type="date" name="hasta" required />
+            </label>
+            <button type="submit" className="secundario">
+              Descargar CSV
+            </button>
+          </form>
+        </div>
       </section>
 
       <section id="alertas">

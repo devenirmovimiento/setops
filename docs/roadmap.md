@@ -28,7 +28,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Guardar en el histórico la actividad de los actuadores y los datos secundarios
 - [x] Mostrar la actividad de los actuadores en las gráficas
 - [x] Registro de eventos de cada estación
-- [ ] Exportar el histórico a CSV y descargar una copia de la base de datos
+- [x] Exportar el histórico a CSV y descargar una copia de la base de datos
 - [x] Pruebas de humo de extremo a extremo con el simulador
 - [ ] Contraseña opcional de acceso a la web
 
