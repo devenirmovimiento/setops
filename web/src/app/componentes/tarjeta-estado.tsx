@@ -1,12 +1,4 @@
-import type { Diagnostico, EstadoActuador, EstadoEstacion } from "@/lib/api-estacion/tipos";
-
-const NOMBRES_ACTUADOR: Record<string, string> = {
-  atomizador_a: "Atomizador A",
-  atomizador_b: "Atomizador B",
-  ventilador: "Ventilador",
-  ventilador_interior: "Ventilador interior",
-  calentador: "Calentador",
-};
+import { NOMBRES_ACTUADOR, type Diagnostico, type EstadoActuador, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 
 const MOTIVOS: Record<string, string> = {
   en_consigna: "en consigna",

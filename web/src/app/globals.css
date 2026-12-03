@@ -334,7 +334,9 @@ button.discreto {
 }
 
 .enlace-panel,
-.migas a {
+.migas a,
+.paginacion a,
+#eventos .titulo-seccion a {
   color: var(--musgo);
   font-size: 0.9rem;
 }
@@ -490,6 +492,61 @@ button.discreto {
   font-size: 13px;
 }
 
+.eventos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  font-size: 0.9rem;
+}
+
+.evento {
+  display: grid;
+  grid-template-columns: 9.5rem 3.5rem 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.4rem 0.9rem;
+  border-top: 1px solid var(--borde);
+}
+
+.evento:first-child {
+  border-top: none;
+}
+
+.evento time {
+  color: var(--suave);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+}
+
+.evento .gravedad {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--suave);
+}
+
+.evento-aviso .gravedad {
+  color: var(--ambar);
+}
+
+.evento-grave .gravedad,
+.evento-grave .mensaje {
+  color: var(--rojo);
+  font-weight: 600;
+}
+
+.paginacion {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+
 .grafica .fondo-franja {
   fill: var(--fondo);
 }
@@ -636,6 +693,14 @@ select {
 }
 
 @media (max-width: 30rem) {
+  .evento {
+    grid-template-columns: 1fr auto;
+  }
+
+  .evento .mensaje {
+    grid-column: 1 / -1;
+  }
+
   .actuador {
     grid-template-columns: 1fr auto;
   }

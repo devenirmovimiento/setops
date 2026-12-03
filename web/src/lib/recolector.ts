@@ -7,9 +7,10 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
-import type { Consignas, EstadoEstacion, InfoEstacion } from "./api-estacion/tipos";
+import { NOMBRES_ACTUADOR, type Consignas, type EstadoEstacion, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
+import { anotarEvento, type NuevoEvento } from "./eventos";
 import {
   actividadDe,
   anotarMuestra,
@@ -140,6 +141,25 @@ export function avisosDe(
   return avisos;
 }
 
+/**
+ * Lo que el recolector recuerda de cada estación para anotar en el registro de eventos
+ * solo los cambios (src/lib/eventos.ts). Vive en memoria: tras reiniciar la web, el
+ * primer sondeo fija la referencia sin anotar nada, así que no salen reconexiones,
+ * fallos ni reinicios falsos.
+ */
+interface Seguimiento {
+  /** ms Unix del primer sondeo de este proceso. */
+  primerIntento: number;
+  /** `null` = aún sin referencia (no ha respondido ni lleva 25 s sin responder). */
+  conexion: "conectada" | "desconectada" | null;
+  /** MAC de la otra estación que responde en su dirección, o `null`. */
+  otraMac: string | null;
+  /** Fallos de sensor activos y desde cuándo (ms; `null` si ya estaban al empezar). */
+  fallos: Map<string, { codigo: string; desde: number | null }> | null;
+  /** Último motivo de cada actuador. */
+  motivos: Map<string, string> | null;
+}
+
 export interface OpcionesRecolector {
   db?: DatabaseSync;
   /** Reloj en ms, para tests. */
@@ -158,6 +178,7 @@ export class Recolector {
   /** Cuándo se pidió `/api/info` por última vez a cada estación y si respondió bien. */
   private readonly infoPedida = new Map<number, { en: number; ok: boolean }>();
   private readonly enCurso = new Map<number, Promise<EstadoVivo>>();
+  private readonly seguimientos = new Map<number, Seguimiento>();
   private temporizador: NodeJS.Timeout | null = null;
   private readonly db: () => DatabaseSync;
   private readonly ahora: () => number;
@@ -233,6 +254,7 @@ export class Recolector {
       estado = await cliente.estado();
     } catch (e) {
       vivo.error = (e as Error).message;
+      this.evaluarConexion(estacion.id, vivo, false);
       this.vivos.set(estacion.id, vivo);
       return vivo;
     }
@@ -245,6 +267,7 @@ export class Recolector {
     const info = await this.refrescarInfo(estacion.id, cliente, reiniciada);
     if (info && info.mac !== estacion.mac) return this.otraEstacion(vivo, estacion, info.nombre, info.mac);
 
+    this.anotarTransiciones(estacion.id, vivo, anterior?.estado ?? null, estado);
     vivo.estado = estado;
     vivo.ultimaRespuesta = this.ahora();
     vivo.error = null;
@@ -300,9 +323,156 @@ export class Recolector {
     }
   }
 
+  private seguimiento(estacionId: number): Seguimiento {
+    let s = this.seguimientos.get(estacionId);
+    if (!s) {
+      s = { primerIntento: this.ahora(), conexion: null, otraMac: null, fallos: null, motivos: null };
+      this.seguimientos.set(estacionId, s);
+    }
+    return s;
+  }
+
+  /** Apunta un evento sin dejar que un fallo de la base de datos rompa el sondeo. */
+  private anotar(estacionId: number, evento: NuevoEvento): void {
+    try {
+      anotarEvento(estacionId, evento, Math.floor(this.ahora() / 1000), this.db());
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el evento «${evento.tipo}»: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * Desconexión y reconexión, con el mismo umbral que el panel: un sondeo fallido suelto
+   * no cuenta. `ok` = respuesta buena de la estación correcta en este sondeo; hay que
+   * llamarla antes de poner `vivo.ultimaRespuesta` al momento actual.
+   */
+  private evaluarConexion(estacionId: number, vivo: EstadoVivo, ok: boolean): void {
+    const seg = this.seguimiento(estacionId);
+    const ahora = this.ahora();
+    const sinRespuestaDesde = vivo.ultimaRespuesta ?? seg.primerIntento;
+    const nueva = ok ? "conectada" : ahora - sinRespuestaDesde > UMBRAL_DESCONEXION_MS ? "desconectada" : seg.conexion;
+    const previa = seg.conexion;
+    seg.conexion = nueva;
+    if (previa === null || nueva === null || nueva === previa) return;
+    if (nueva === "desconectada") {
+      this.anotar(estacionId, {
+        tipo: "desconexion",
+        gravedad: "grave",
+        mensaje: `Deja de responder${vivo.error ? `: ${vivo.error}` : ""}`,
+        datos: {
+          error: vivo.error,
+          ultima_respuesta_s: vivo.ultimaRespuesta === null ? null : Math.floor(vivo.ultimaRespuesta / 1000),
+        },
+      });
+    } else {
+      const sin_respuesta_s = Math.round((ahora - sinRespuestaDesde) / 1000);
+      this.anotar(estacionId, {
+        tipo: "reconexion",
+        gravedad: "info",
+        mensaje: `Vuelve a responder tras ${hace(ahora - sinRespuestaDesde)} sin respuesta`,
+        datos: { sin_respuesta_s },
+      });
+    }
+  }
+
+  /**
+   * Compara una respuesta buena con lo anterior y anota lo que ha cambiado: conexión,
+   * vuelta de la estación correcta, reinicio, firmware, fallos de sensor y actuadores
+   * que llegan a su tiempo máximo. Se llama antes de actualizar `vivo`.
+   */
+  private anotarTransiciones(
+    estacionId: number,
+    vivo: EstadoVivo,
+    anterior: EstadoEstacion | null,
+    estado: EstadoEstacion,
+  ): void {
+    const seg = this.seguimiento(estacionId);
+    const ahora = this.ahora();
+    this.evaluarConexion(estacionId, vivo, true);
+
+    if (seg.otraMac !== null) {
+      this.anotar(estacionId, {
+        tipo: "otra_estacion_fin",
+        gravedad: "info",
+        mensaje: "En su dirección vuelve a responder esta estación",
+        datos: { otra_mac: seg.otraMac },
+      });
+      seg.otraMac = null;
+    }
+
+    if (anterior) {
+      if (estado.uptime_s < anterior.uptime_s) {
+        this.anotar(estacionId, {
+          tipo: "reinicio",
+          gravedad: "aviso",
+          mensaje: `Se ha reiniciado (llevaba ${hace(anterior.uptime_s * 1000)} encendida)`,
+          datos: { uptime_anterior_s: Math.floor(anterior.uptime_s), uptime_s: Math.floor(estado.uptime_s) },
+        });
+      }
+      if (estado.version !== anterior.version) {
+        this.anotar(estacionId, {
+          tipo: "firmware",
+          gravedad: "info",
+          mensaje: `Firmware ${anterior.version} → ${estado.version}`,
+          datos: { anterior: anterior.version, nuevo: estado.version },
+        });
+      }
+    }
+
+    const fallos = new Map<string, { codigo: string; desde: number | null }>();
+    for (const f of estado.fallos) {
+      const previo = seg.fallos?.get(f.sensor);
+      if (seg.fallos && !previo) {
+        this.anotar(estacionId, {
+          tipo: "fallo_sensor_inicio",
+          gravedad: "aviso",
+          mensaje: `${f.sensor.toUpperCase()}: ${f.mensaje}`,
+          datos: { sensor: f.sensor, codigo: f.codigo, mensaje: f.mensaje },
+        });
+      }
+      fallos.set(f.sensor, previo ?? { codigo: f.codigo, desde: seg.fallos ? ahora : null });
+    }
+    for (const [sensor, f] of seg.fallos ?? []) {
+      if (fallos.has(sensor)) continue;
+      const duracion_s = f.desde === null ? null : Math.round((ahora - f.desde) / 1000);
+      this.anotar(estacionId, {
+        tipo: "fallo_sensor_fin",
+        gravedad: "info",
+        mensaje: `${sensor.toUpperCase()}: vuelve a leer bien${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
+        datos: { sensor, codigo: f.codigo, duracion_s },
+      });
+    }
+    seg.fallos = fallos;
+
+    const motivos = new Map<string, string>();
+    for (const [id, a] of Object.entries(estado.actuadores)) {
+      const previo = seg.motivos?.get(id);
+      if (a.motivo === "tiempo_maximo" && previo !== undefined && previo !== "tiempo_maximo") {
+        this.anotar(estacionId, {
+          tipo: "tiempo_maximo",
+          gravedad: "aviso",
+          mensaje: `${NOMBRES_ACTUADOR[id] ?? id}: llega a su tiempo máximo encendido; pausa de seguridad de ${a.bloqueo_restante_s} s`,
+          datos: { actuador: id, bloqueo_restante_s: a.bloqueo_restante_s },
+        });
+      }
+      motivos.set(id, a.motivo);
+    }
+    seg.motivos = motivos;
+  }
+
   /** En la dirección de la estación responde otra: no se guarda nada y se avisa. */
   private otraEstacion(vivo: EstadoVivo, estacion: Estacion, nombre: string, mac: string): EstadoVivo {
     const mensaje = `En esta dirección responde otra estación (${nombre}, ${mac})`;
+    const seg = this.seguimiento(estacion.id);
+    if (seg.otraMac !== mac) {
+      this.anotar(estacion.id, {
+        tipo: "otra_estacion",
+        gravedad: "grave",
+        mensaje: `En su dirección responde otra estación (${nombre}, ${mac})`,
+        datos: { nombre, mac, direccion: estacion.direccion },
+      });
+      seg.otraMac = mac;
+    }
     vivo.error = mensaje;
     vivo.avisoGrave = {
       tipo: "otra_estacion",
@@ -348,6 +518,7 @@ export class Recolector {
         this.ultimaGuardada.delete(id);
         this.muestras.delete(id);
         this.infoPedida.delete(id);
+        this.seguimientos.delete(id);
       }
     }
     await Promise.all(estaciones.map((e) => this.sondearEstacion(e)));
