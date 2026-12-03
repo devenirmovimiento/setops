@@ -58,6 +58,10 @@ export interface Programacion {
   detalle: string;
   creada_en: number;
   actualizada_en: number;
+  /** Fase de la receta del cultivo a la que corresponde, o `null` si se programó a mano. */
+  fase: string | null;
+  /** Días que dura esa fase según la receta; `null` sin receta o en una última fase sin fin. */
+  fase_dias: number | null;
 }
 
 export class ProgramacionInvalida extends Error {
@@ -80,7 +84,7 @@ export function buscarProgramacion(id: number, db: DatabaseSync = dbCompartida()
 /** Programa un perfil para la estación de un cultivo en curso. */
 export function programar(
   cultivoId: number,
-  datos: { perfil: string; cuando: number },
+  datos: { perfil: string; cuando: number; fase?: { nombre: string; dias: number | null } },
   ahora_s: number = ahoraReal(),
   db: DatabaseSync = dbCompartida(),
 ): Programacion {
@@ -94,10 +98,19 @@ export function programar(
   if (cuando < ahora_s - HOLGURA_PASADO_S) throw new ProgramacionInvalida("La fecha y hora ya ha pasado.");
   const r = db
     .prepare(
-      `INSERT INTO programaciones (cultivo_id, perfil, perfil_nombre, cuando, creada_en, actualizada_en)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO programaciones (cultivo_id, perfil, perfil_nombre, cuando, creada_en, actualizada_en, fase, fase_dias)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(cultivoId, perfil.id, perfil.nombre, cuando, ahora_s, ahora_s);
+    .run(
+      cultivoId,
+      perfil.id,
+      perfil.nombre,
+      cuando,
+      ahora_s,
+      ahora_s,
+      datos.fase?.nombre ?? null,
+      datos.fase?.dias ?? null,
+    );
   return buscarProgramacion(Number(r.lastInsertRowid), db)!;
 }
 
@@ -268,7 +281,7 @@ export class Planificador {
       if (!cambiarEstado(p.id, "aplicada", "", momento, db)) return "canceladas";
       this.opciones.alAplicar?.(estacion.id, nuevas);
       const retraso = momento - p.cuando >= 120 ? ` (con ${Math.round((momento - p.cuando) / 60)} min de retraso)` : "";
-      anotar(cultivo.id, { tipo: "fase", texto: `${perfil.nombre} (programado)`, ts: momento }, db);
+      anotar(cultivo.id, { tipo: "fase", texto: `${p.fase ? `${p.fase}: ` : ""}${perfil.nombre} (programado)`, ts: momento }, db);
       anotarEvento(
         estacion.id,
         {

@@ -11,6 +11,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Recetas de cultivo (`/recetas`, enlazada desde «Cultivos»): listas ordenadas de fases
+  con un perfil y una duración de 1 a 120 días. Tres predefinidas (gírgola, melena de
+  león y shiitake) y las propias, con alta, edición y borrado. Al empezar un cultivo con
+  una receta quedan programados los cambios de perfil de cada fase (el primero al
+  momento y los siguientes a las 09:00 de su día), que aplica el planificador de
+  siempre; la página del cultivo dice en qué fase y día va y cuándo es la siguiente.
 - Página «Cableado» (`/cableado`): esquema de conexión de una caja (ESP32, sensores,
   MOSFET, cargas, fuente con fusible y condensador) con su tabla de cables, en tres
   variantes: base, con calentador y atomizador por pulso. Se genera de

@@ -21,6 +21,7 @@ import {
   type DatosCultivo,
 } from "@/lib/cultivos";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
+import { RecetaInvalida, crearCultivoConReceta } from "@/lib/recetas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
 export interface EstadoCultivo {
@@ -63,7 +64,9 @@ function revalidar(cultivoId?: number, estacionId?: number) {
 }
 
 function error(e: unknown, generico: string): EstadoCultivo {
-  if (e instanceof CultivoInvalido || e instanceof ProgramacionInvalida) return mal(e.message);
+  if (e instanceof CultivoInvalido || e instanceof ProgramacionInvalida || e instanceof RecetaInvalida) {
+    return mal(e.message);
+  }
   console.error(e);
   return mal(generico);
 }
@@ -74,7 +77,11 @@ export async function crear(_previo: EstadoCultivo | null, datos: FormData): Pro
   try {
     const estacionId = entero(datos, "estacion");
     if (!Number.isInteger(estacionId)) return mal("Elige la estación.");
-    const cultivo = crearCultivo(estacionId, datosCultivo(datos));
+    // Con receta, el alta deja además una programación por fase; las aplica el planificador.
+    const receta = texto(datos, "receta").trim();
+    const cultivo = receta
+      ? crearCultivoConReceta(estacionId, datosCultivo(datos), receta, zonaHoraria()).cultivo
+      : crearCultivo(estacionId, datosCultivo(datos));
     id = cultivo.id;
     revalidar(cultivo.id, cultivo.estacion_id);
   } catch (e) {

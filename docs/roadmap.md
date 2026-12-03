@@ -79,7 +79,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 ## Ola 8: cultivo guiado
 
-- [ ] Recetas de cultivo con fases
+- [x] Recetas de cultivo con fases
 - [ ] Catálogo de especies
 - [ ] Cosechas por oleada y rendimiento
 - [ ] Fotos en el diario
