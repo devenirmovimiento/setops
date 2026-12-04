@@ -127,7 +127,7 @@ export function isoConZona(t_s: number, zona: string): string {
 }
 
 /** Valor de una celda: vacío si es nulo, número con punto decimal. */
-function celda(v: unknown): string {
+export function celda(v: unknown): string {
   if (v === null || v === undefined) return "";
   if (typeof v === "number" || typeof v === "bigint") return String(v);
   const s = String(v);

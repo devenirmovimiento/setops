@@ -345,6 +345,19 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   borrado parte de los días pedidos, el archivo sale con lo que queda, su nombre termina
   en `-incompleto.csv` y la cabecera `X-Setops-Incompleto` dice cuál es la primera
   lectura que queda; el pie del panel lo advierte cuando hay retención.
+- **Exportar los cultivos a CSV** (al pie de `/cultivos`): dos archivos aparte de las
+  lecturas, con el mismo formato (coma, punto decimal, vacío lo que no hay y fechas ISO
+  8601 con el desfase de `SETOPS_TZ`). `GET /cultivos/cultivos.csv` da un cultivo por
+  línea, del que empezó antes al último: `cultivo_id`, `estacion`, `nombre`, `especie`,
+  `sustrato`, `sustrato_g`, `receta`, `inicio`, `fin` (vacío si sigue en curso), `notas`,
+  `cosechas` (cuántas anotaciones de cosecha), `cosechado_g` y `eficiencia_pct` (vacía
+  sin peso de sustrato). `GET /cultivos/anotaciones.csv` da el diario, cultivo a cultivo
+  y por fecha: `cultivo_id`, `cultivo`, `estacion`, `fecha_hora`, `tipo` (`nota`, `fase`,
+  `cosecha` o `incidencia`), `texto` y `peso_g`; `cultivo_id` lo une al otro archivo.
+  Los textos con comas, comillas o saltos de línea van entre comillas, como manda el
+  CSV. Con `?estacion=<id>` salen solo los de esa estación (`setops-<nombre>-cultivos.csv`;
+  si no, `setops-cultivos.csv`); un id que no es un número responde 400 y una estación
+  que no existe, 404 (`src/lib/exportar-cultivos.ts`).
 - **Resúmenes por hora** (tabla `lecturas_hora`): al cerrar cada hora, el recolector la
   resume por estación con la media, el mínimo y el máximo de HR, CO₂ y temperatura, la
   media de las consignas y de las fracciones de actividad, y cuántas lecturas con dato
@@ -783,6 +796,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día, en pausa o sin respuesta, con la hora de los datos |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar y retención (`SETOPS_RETENCION_DIAS`) |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
+| `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
