@@ -336,6 +336,26 @@ export const MIGRACIONES: Migracion[] = [
   },
   {
     id: 15,
+    nombre: "mantenimiento de cada caja",
+    sql: `
+      -- Mantenimientos hechos en cada caja (src/lib/mantenimiento.ts): rellenar el depósito,
+      -- cambiar el filtro HEPA o los discos de los atomizadores, calibrar el CO₂ y limpiar.
+      -- Se borran con la estación.
+      CREATE TABLE mantenimientos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        tipo TEXT NOT NULL CHECK (tipo IN ('deposito', 'filtro', 'discos', 'calibracion_co2', 'limpieza')),
+        -- Segundos Unix en que se hizo.
+        fecha INTEGER NOT NULL,
+        nota TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX mantenimientos_estacion ON mantenimientos (estacion_id, tipo, fecha DESC);
+      -- Horas de atomizador que aguanta el depósito lleno de esta caja. NULL = sin recordatorio.
+      ALTER TABLE estaciones ADD COLUMN deposito_horas REAL CHECK (deposito_horas IS NULL OR deposito_horas > 0);
+    `,
+  },
+  {
+    id: 16,
     nombre: "ajustes de la web",
     sql: `
       -- Valores sueltos que la web tiene que recordar entre arranques, por clave. P. ej.

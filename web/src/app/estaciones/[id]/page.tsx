@@ -15,6 +15,7 @@ import { listarPerfiles } from "@/lib/perfiles";
 import { listarProgramaciones } from "@/lib/programaciones";
 import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
+import { duracionDeposito, estadoMantenimientoEnCache } from "@/lib/mantenimiento";
 import { serieVpd } from "@/lib/psicrometria";
 import { lineaDeTiempo } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
@@ -33,6 +34,7 @@ import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
 import { Migas } from "../../componentes/migas";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
+import { AvisosMantenimiento, SeccionMantenimiento } from "../../componentes/seccion-mantenimiento";
 import { SeccionNombre } from "../../componentes/seccion-nombre";
 import { SeccionPausa } from "../../componentes/seccion-pausa";
 import { SeccionPrueba } from "../../componentes/seccion-prueba";
@@ -102,6 +104,10 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
   const c = vivo.consignas;
   const eventos = listarEventos(estacion.id, { porPagina: EVENTOS_EN_PANEL[vista.vista] });
   const alertas = alertasActivas(estacion.id);
+  // Lo que toca de mantenimiento sale arriba como aviso en los dos modos (con caché de un
+  // minuto: suma horas de actividad). Sus alertas no se repiten encima: dicen lo mismo.
+  const mantenimiento = estadoMantenimientoEnCache(estacion.id);
+  const alertasArriba = alertas.filter((a) => a.regla !== "mantenimiento");
   // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
   // está instalado no se dibuja; si no responde, deciden los datos del periodo.
   const franjas = (...ids: IdActuador[]) =>
@@ -155,8 +161,9 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
           </>
         ) : null}
 
-        <AlertasActivas alertas={alertas} ahora={ahora} />
+        <AlertasActivas alertas={alertasArriba} ahora={ahora} />
         <Avisos avisos={avisos} />
+        <AvisosMantenimiento estado={mantenimiento} enlace={enlaceVista(ruta, conservar, "profundo", "mantenimiento")} />
 
         {vivo.estado ? (
           <div className={conexion === "desconectada" ? "tarjeta caducada" : "tarjeta"}>
@@ -474,6 +481,15 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
       );
     },
 
+    mantenimiento: () => (
+      <SeccionMantenimiento
+        estacionId={estacion.id}
+        estado={mantenimiento}
+        deposito_h={duracionDeposito(estacion.id)}
+        zona={zona}
+      />
+    ),
+
     prueba: () => <SeccionPrueba estacion={estacion} estado={vivo.estado ?? null} conexion={conexion} />,
 
     firmware: () => {
@@ -554,6 +570,11 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
             3 h, más del doble de lo habitual a esa hora en los 7 días anteriores con la misma consigna: depósito bajo
             o fuga de humedad).
           </p>
+          <p className="vacio">
+            Y recuerda el mantenimiento: rellenar el depósito, cambiar el filtro o los discos, calibrar el CO₂ o limpiar la
+            caja cuando pasa su recordatorio. Esas salen arriba como aviso y se resuelven al pulsar «Hecho hoy» en{" "}
+            <a href="#mantenimiento">Mantenimiento</a>.
+          </p>
           {resueltas.length > 0 ? (
             <>
               <h3>Últimas resueltas</h3>
@@ -579,7 +600,7 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
       <section id="quitar">
         <h2>Quitar esta estación</h2>
         <p className="vacio">
-          La web deja de vigilarla y borra su histórico, sus eventos, sus alertas y sus cultivos. La estación sigue
+          La web deja de vigilarla y borra su histórico, sus eventos, sus alertas, su mantenimiento y sus cultivos. La estación sigue
           funcionando sola. Antes de borrar nada se enseña lo que se pierde y se pide confirmación.
         </p>
         <p>

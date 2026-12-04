@@ -75,6 +75,13 @@ export const SECCIONES_ESTACION = [
     nivel: "profundo",
     enProfundidad: "los ajustes de la instalación y la calibración del CO₂",
   },
+  {
+    id: "mantenimiento",
+    titulo: "Mantenimiento",
+    grupo: "mantenimiento",
+    nivel: "profundo",
+    enProfundidad: "el mantenimiento de la caja (depósito, filtro, discos, calibración y limpieza)",
+  },
   { id: "prueba", titulo: "Probar salidas", grupo: "mantenimiento", nivel: "profundo", enProfundidad: "la prueba de salidas" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento", nivel: "profundo", enProfundidad: "la actualización del firmware" },
   { id: "eventos", titulo: "Eventos", grupo: "registro", nivel: "diario", enProfundidad: "el resto de los eventos" },

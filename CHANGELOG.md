@@ -11,6 +11,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Mantenimiento de cada caja: sección «Mantenimiento» en el panel (en profundidad) con el
+  depósito, el filtro HEPA, los discos de los atomizadores, la calibración del CO₂ y la
+  limpieza, cada uno con la última vez, el uso desde entonces (horas de atomizador o de
+  ventilador sacadas del histórico, o días) y un botón «Hecho hoy» con nota opcional que
+  deja un evento. Al pasar un recordatorio (filtro 500 h, discos 3 000 h, calibración
+  180 días y limpieza 30 días, cada uno con su variable `SETOPS_MANTENIMIENTO_*`; el
+  depósito, con lo que aguanta el de cada caja) sale un aviso arriba en los dos modos y una
+  alerta `mantenimiento` que se notifica por los canales y se resuelve al apuntarlo.
 - Informe semanal de cada estación (`/informes?semana=AAAA-Www`, por defecto la última
   semana completa, de lunes a domingo en la zona de `SETOPS_TZ`): tiempo en consigna,
   medias y extremos, VPD, horas de cada actuador, alertas, reinicios, desconexiones y del

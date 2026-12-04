@@ -718,6 +718,32 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   poder enviarlo, y viaja sin cifrar por la red local: quien pueda leer `setops.db`
   tiene la contraseña de actualización de esa caja. No llega al navegador, ni a los
   eventos, ni al registro del servidor, y «Quitar el token guardado» lo borra.
+- **Mantenimiento** (sección «Mantenimiento» del panel, en profundidad;
+  `src/lib/mantenimiento.ts`, tabla `mantenimientos`): una tarjeta por tarea con la última
+  vez que se hizo, el uso desde entonces, lo que falta para el recordatorio y un botón
+  **Hecho hoy** con nota opcional, que apunta la fecha, deja un evento `mantenimiento` y
+  resuelve su alerta si la había. Lo que nunca se ha apuntado cuenta desde el alta de la
+  estación.
+
+  | Tarea (`tipo`) | Uso que cuenta | Recordatorio (variable) |
+  |---|---|---|
+  | Depósito de agua (`deposito`) | horas de atomizador desde el último relleno | el de cada caja: «Horas de atomizador que aguanta el depósito», en la misma sección (columna `deposito_horas` de `estaciones`); vacío = sin recordatorio |
+  | Filtro HEPA (`filtro`) | horas de ventilador desde el último cambio | 500 h (`SETOPS_MANTENIMIENTO_FILTRO_H`) |
+  | Discos de los atomizadores (`discos`) | horas de atomizador desde el último cambio | 3 000 h (`SETOPS_MANTENIMIENTO_DISCOS_H`) |
+  | Calibración del CO₂ (`calibracion_co2`) | días desde la última; cuenta también cada recalibración hecha desde «Instalación» (evento `calibracion_co2` de gravedad «info») | 180 días (`SETOPS_MANTENIMIENTO_CALIBRACION_DIAS`) |
+  | Limpieza de la caja (`limpieza`) | días desde la última | 30 días (`SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS`) |
+
+  Las horas salen de la actividad guardada de cada minuto (`lecturas`, suma de las
+  fracciones encendidas) y, de lo que la retención ya ha borrado, de los resúmenes de
+  `lecturas_hora`. «Horas de atomizador» son las de cualquiera de los dos encendido (el
+  más usado de cada minuto): los dos van a la vez y gastan el mismo depósito. Lo que la web
+  no vio (apagada sin historial en la placa) no cuenta, así que el uso puede quedarse algo
+  corto. En las variables, `no` quita ese recordatorio y un valor que no vale deja el de
+  por defecto con un aviso en el registro. Al pasar un recordatorio, arriba en el panel
+  sale un aviso **en los dos modos** («Toca cambiar el filtro HEPA…», con enlace a la
+  sección) y el motor de alertas da una alerta `mantenimiento` (ver «Alertas y
+  notificaciones»). El panel guarda el cálculo un minuto por estación; apuntar un
+  mantenimiento, cambiar el depósito o recalibrar el CO₂ lo rehace al momento.
 - **Actualizar el firmware** (sección «Firmware» del panel): muestra la versión instalada
   y permite subir un `.bin` (`setops-firmware-X.Y.Z.bin` o `.pio/build/esp32dev/firmware.bin`,
   no el `firmware-completo.bin`) con la contraseña de actualización de la caja. El
@@ -914,6 +940,7 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | El CO₂ no baja (`co2_no_baja`) | el ventilador ha estado encendido más del 80 % de los últimos 30 min y el CO₂ no ha bajado 50 ppm entre la primera lectura de ese tiempo y la última (filtro saturado o ventilador parado). Por debajo de 600 ppm no salta: cerca del aire de fuera no puede bajar más | el CO₂ baja 50 ppm o el ventilador descansa | `SETOPS_ALERTA_CO2_NO_BAJA_MIN` (30; mínimo 5) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
+| Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
 | *(las cinco anomalías)* | son de gravedad «aviso». Sensor congelado, CO₂ que no baja y atomizadores forzados leen las lecturas por minuto guardadas (tabla `lecturas`) y se evalúan como mucho **una vez por minuto** y estación, no en cada vuelta; sin lecturas en al menos el 90 % de los minutos de su ventana no hay veredicto (ni saltan ni se resuelven) | con la caja fuera de servicio esas tres se resuelven (dependen de un actuador); las de sensores que discrepan y WiFi débil siguen | |
 
 Las esperas van en minutos y admiten decimales (`0` = sin espera); `no` apaga la regla. Un
@@ -1184,6 +1211,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
+| `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
@@ -1204,7 +1232,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx`, `subnavegacion-cultivos.tsx` | Secciones de la cabecera y cuál es la actual, la página «Sistema», las migas y la subnavegación de Cultivos |
 | `src/lib/secciones-estacion.ts` | Lista única de las secciones del panel de una estación: grupo y nivel de cada una, orden, índice y pie del día a día |
-| `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
+| `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, el mantenimiento (`acciones-mantenimiento.ts`), la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
 | `src/lib/api-v1.ts`, `src/lib/api-v1-acceso.ts`, `src/app/api/v1/` | API de lectura para integraciones ([`docs/api-web.md`](../docs/api-web.md)): respuestas sacadas del recolector y de SQLite, y su acceso con `SETOPS_API_TOKEN` o la sesión |

@@ -72,7 +72,7 @@ export default async function QuitarEstacion({ params }: Parametros) {
         )}
 
         <p className="aviso-borrado">
-          Al quitarla se <strong>borra todo su histórico</strong> (lecturas, eventos y alertas)
+          Al quitarla se <strong>borra todo su histórico</strong> (lecturas, eventos, alertas y mantenimientos)
           {cultivos > 0 ? (
             <>
               {" "}

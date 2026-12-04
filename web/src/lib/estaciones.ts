@@ -126,7 +126,7 @@ export function clienteDe(
  */
 export const CONFIRMACION_QUITAR = "quitar-y-borrar-historico";
 
-/** Borra la estación y, por ON DELETE CASCADE, todo lo suyo: histórico, eventos, alertas y cultivos. */
+/** Borra la estación y, por ON DELETE CASCADE, todo lo suyo: histórico, eventos, alertas, mantenimientos y cultivos. */
 export function eliminarEstacion(id: number, db: DatabaseSync = dbCompartida()): boolean {
   return Number(db.prepare("DELETE FROM estaciones WHERE id = ?").run(id).changes) > 0;
 }

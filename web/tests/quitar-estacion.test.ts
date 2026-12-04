@@ -82,7 +82,7 @@ describe("página de confirmación", () => {
 
   it("sin cultivos no los menciona", async () => {
     const { texto } = await pagina(caja1);
-    expect(texto).toContain("Al quitarla se borra todo su histórico (lecturas, eventos y alertas). No se puede deshacer");
+    expect(texto).toContain("Al quitarla se borra todo su histórico (lecturas, eventos, alertas y mantenimientos). No se puede deshacer");
     expect(texto).not.toMatch(/cultivo/);
   });
 
@@ -96,7 +96,7 @@ describe("página de confirmación", () => {
   it("con uno dice «su cultivo con su diario»", async () => {
     crearCultivo(caja1, { nombre: "A", inicio: DIA }, db);
     const { texto } = await pagina(caja1);
-    expect(texto).toContain("(lecturas, eventos y alertas) y su cultivo con su diario. No se puede deshacer");
+    expect(texto).toContain("(lecturas, eventos, alertas y mantenimientos) y su cultivo con su diario. No se puede deshacer");
   });
 
   it("cuenta los cultivos en curso y cerrados de esa estación, no los de otras", async () => {
@@ -106,7 +106,7 @@ describe("página de confirmación", () => {
     crearCultivo(caja1, { nombre: "B", inicio: DIA + 31 * 86_400 }, db);
     crearCultivo(caja2, { nombre: "C", inicio: DIA }, db);
     const { html, texto } = await pagina(caja1);
-    expect(texto).toContain("(lecturas, eventos y alertas) y sus 2 cultivos con su diario. No se puede deshacer");
+    expect(texto).toContain("(lecturas, eventos, alertas y mantenimientos) y sus 2 cultivos con su diario. No se puede deshacer");
     expect(html).toContain('data-cultivos-borrados="2"');
     expect((await pagina(caja2)).texto).toContain("y su cultivo con su diario");
   });
