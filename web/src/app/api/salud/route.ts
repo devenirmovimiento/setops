@@ -2,6 +2,7 @@
 // responde y tiene todas las migraciones aplicadas; 503 si no. No pregunta a las
 // estaciones: una caja apagada no hace que la web esté enferma.
 
+import { estadoCopias } from "@/lib/copias-programadas";
 import { db } from "@/lib/db";
 import { MIGRACIONES } from "@/lib/db/migraciones";
 import { liderActual } from "@/lib/lider";
@@ -21,6 +22,8 @@ export function GET() {
     const ok = aplicadas >= MIGRACIONES.length;
     // Con dos procesos sobre la misma base (despliegue rodante), solo uno sondea.
     const lider = ok ? liderActual(conexion, RECURSO_RECOLECTOR, Date.now()) : null;
+    // Copias programadas: informativo, un fallo no cambia el código de respuesta.
+    const copias = estadoCopias();
     return Response.json(
       {
         ok,
@@ -33,6 +36,7 @@ export function GET() {
             : lider?.instancia === recolector().instancia
               ? "activo"
               : "en espera",
+        copia: { configuradas: copias.configuradas, ultima: copias.ultima, ok: copias.ok, error: copias.error },
       },
       { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
     );

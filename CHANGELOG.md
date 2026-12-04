@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Copias de seguridad automáticas de la base de datos, apagadas por defecto: con
+  `SETOPS_COPIAS_DIR` la web hace una al día (`SETOPS_COPIAS_HORA`, por defecto 03:30 en
+  `SETOPS_TZ`) con `VACUUM INTO`, comprueba su integridad, la guarda como
+  `setops-copia-AAAA-MM-DD-HHMM.db` y deja las `SETOPS_COPIAS_GUARDAR` más recientes (14 por
+  defecto), sin tocar otros archivos de la carpeta. Si la web estaba apagada a la hora, copia
+  al arrancar si la última tiene más de 24 h; con dos procesos, copia solo uno. «Sistema» y
+  `GET /api/salud` (`copia`) dicen cuándo fue la última y si falló.
 - Cinco alertas nuevas por anomalías, todas de gravedad «aviso» y cada una con su variable
   (`no` la apaga): **sensor congelado** (la humedad o la temperatura repiten el mismo
   valor 45 min con un actuador de esa magnitud encendido, `SETOPS_ALERTA_CONGELADO_MIN`),
