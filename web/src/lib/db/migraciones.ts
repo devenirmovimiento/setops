@@ -323,6 +323,17 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE programaciones ADD COLUMN fase_dias INTEGER;
     `,
   },
+  {
+    id: 14,
+    nombre: "origen de las lecturas",
+    sql: `
+      -- De dónde sale la fila: NULL = la guardó el recolector al sondear (lo normal);
+      -- 'placa' = recuperada después del historial que guarda la estación
+      -- (GET /api/historial, src/lib/relleno-historial.ts), para un rato en que la web no
+      -- la vio. Esas filas no llevan consignas ni datos secundarios.
+      ALTER TABLE lecturas ADD COLUMN origen TEXT;
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

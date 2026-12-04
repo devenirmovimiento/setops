@@ -330,7 +330,8 @@ describe("migración de las recetas", () => {
       )
       .run(GIRGOLA, AHORA + 3600, AHORA, AHORA);
 
-    expect(aplicarMigraciones(vieja)).toEqual([13]);
+    // La 13 y las que hayan venido después.
+    expect(aplicarMigraciones(vieja)[0]).toBe(13);
     expect(buscarCultivo(1, vieja)).toMatchObject({ nombre: "Viejo", inicio: INICIO, receta: null });
     expect(listarProgramaciones(1, vieja)[0]).toMatchObject({ perfil: GIRGOLA, estado: "pendiente", fase: null, fase_dias: null });
     expect(lineaDeTiempo(listarProgramaciones(1, vieja), AHORA, ZONA)).toBeNull();

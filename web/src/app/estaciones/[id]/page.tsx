@@ -302,7 +302,7 @@ export default async function PanelEstacion({
         <p className="meta">
           Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
           banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
-          la estación o la web estaban apagadas. Barras bajo cada gráfica: parte del tiempo en que estuvo encendido
+          la estación estaba apagada, o la web sin que la estación guardara esas lecturas. Barras bajo cada gráfica: parte del tiempo en que estuvo encendido
           cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
           de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
           {RANGOS_HISTORICO[rango].horario
