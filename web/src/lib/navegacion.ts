@@ -16,7 +16,7 @@ function bajo(ruta: string, base: string): boolean {
 
 /**
  * Sección de la cabecera que se marca como actual para una ruta: la portada y
- * `/estaciones/*` son Estaciones; `/cultivos/*` y `/recetas/*`, Cultivos; `/sistema` y
+ * `/estaciones/*` son Estaciones; `/cultivos/*`, `/recetas/*` y `/especies/*`, Cultivos; `/sistema` y
  * `/cableado`, Sistema. Cualquier otra (`/entrar`, una que no existe) no marca ninguna.
  */
 export function seccionActiva(ruta: string | null | undefined): Seccion | null {
@@ -24,7 +24,7 @@ export function seccionActiva(ruta: string | null | undefined): Seccion | null {
   // Sin consulta ni ancla, y sin la barra final que puede traer.
   const limpia = ruta.replace(/[?#].*$/, "").replace(/(.)\/+$/, "$1");
   if (limpia === "/" || bajo(limpia, "/estaciones")) return "estaciones";
-  if (bajo(limpia, "/cultivos") || bajo(limpia, "/recetas")) return "cultivos";
+  if (bajo(limpia, "/cultivos") || bajo(limpia, "/recetas") || bajo(limpia, "/especies")) return "cultivos";
   if (bajo(limpia, "/sistema") || bajo(limpia, "/cableado")) return "sistema";
   return null;
 }

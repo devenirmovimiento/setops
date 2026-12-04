@@ -80,6 +80,83 @@ export const PERFILES_PREDEFINIDOS: Perfil[] = [
       renovacion: { periodo_s: 600, duracion_s: 60 },
     },
   },
+  // Los que siguen salen del catálogo de especies (src/lib/especies.ts), que explica de
+  // dónde viene cada valor. Las cajas calientan pero no enfrían: la temperatura objetivo
+  // solo se cumple si la habitación está por debajo.
+  {
+    id: "predefinido:girgola-verano",
+    nombre: "Fructificación de gírgola de verano (P. pulmonarius)",
+    descripcion: "Como la gírgola, pero más templado: fructifica bien entre 18 y 27 °C. Mucho aire fresco.",
+    propio: false,
+    consignas: {
+      humedad: { objetivo_pct: 90, banda_pct: 4 },
+      co2: { maximo_ppm: 900 },
+      temperatura: { objetivo_c: 22, banda_c: 1.5 },
+      renovacion: { periodo_s: 900, duracion_s: 60 },
+    },
+  },
+  {
+    id: "predefinido:cardo",
+    nombre: "Fructificación de seta de cardo (P. eryngii)",
+    descripcion:
+      "Fresco y algo menos húmedo que otras gírgolas; tolera más CO₂, que alarga el pie carnoso por el que se cultiva.",
+    propio: false,
+    consignas: {
+      humedad: { objetivo_pct: 88, banda_pct: 4 },
+      co2: { maximo_ppm: 1500 },
+      temperatura: { objetivo_c: 16, banda_c: 1.5 },
+      renovacion: { periodo_s: 1200, duracion_s: 60 },
+    },
+  },
+  {
+    id: "predefinido:girgola-rosa",
+    nombre: "Fructificación de gírgola rosa (P. djamor)",
+    descripcion: "Tropical: calor (de 20 a 30 °C), mucha humedad y aire fresco. El frío la daña.",
+    propio: false,
+    consignas: {
+      humedad: { objetivo_pct: 90, banda_pct: 4 },
+      co2: { maximo_ppm: 900 },
+      temperatura: { objetivo_c: 25, banda_c: 2 },
+      renovacion: { periodo_s: 900, duracion_s: 60 },
+    },
+  },
+  {
+    id: "predefinido:girgola-amarilla",
+    nombre: "Fructificación de gírgola amarilla (P. citrinopileatus)",
+    descripcion: "Templada a cálida (de 21 a 29 °C), mucha humedad y aire fresco.",
+    propio: false,
+    consignas: {
+      humedad: { objetivo_pct: 90, banda_pct: 4 },
+      co2: { maximo_ppm: 900 },
+      temperatura: { objetivo_c: 24, banda_c: 2 },
+      renovacion: { periodo_s: 900, duracion_s: 60 },
+    },
+  },
+  {
+    id: "predefinido:reishi",
+    nombre: "Fructificación de reishi (Ganoderma)",
+    descripcion:
+      "Cálido y muy húmedo. Con CO₂ bajo forma el sombrero en abanico; con CO₂ alto, cuernos (antlers) sin sombrero.",
+    propio: false,
+    consignas: {
+      humedad: { objetivo_pct: 92, banda_pct: 3 },
+      co2: { maximo_ppm: 1500 },
+      temperatura: { objetivo_c: 25, banda_c: 2 },
+      renovacion: { periodo_s: 1800, duracion_s: 60 },
+    },
+  },
+  {
+    id: "predefinido:chopo",
+    nombre: "Fructificación de seta de chopo (Cyclocybe aegerita)",
+    descripcion: "Fresco (de 13 a 18 °C) y húmedo; con CO₂ alto los pies se alargan.",
+    propio: false,
+    consignas: {
+      humedad: { objetivo_pct: 90, banda_pct: 4 },
+      co2: { maximo_ppm: 1000 },
+      temperatura: { objetivo_c: 16, banda_c: 1.5 },
+      renovacion: { periodo_s: 1200, duracion_s: 60 },
+    },
+  },
 ];
 
 export const LONGITUD_MAXIMA_NOMBRE = 60;
