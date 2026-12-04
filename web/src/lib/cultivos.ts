@@ -6,7 +6,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
-import { instanteLocal, partesLocales } from "./zona-horaria";
+import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
 export type TipoAnotacion = "nota" | "fase" | "cosecha" | "incidencia";
 
@@ -58,6 +58,8 @@ export interface Anotacion {
   texto: string;
   /** Gramos cosechados (solo en cosechas), o `null`. */
   peso_g: number | null;
+  /** Número de oleada (solo en cosechas), o `null`: las cosechas antiguas son «sin oleada». */
+  oleada: number | null;
 }
 
 export interface DatosCultivo {
@@ -74,6 +76,8 @@ export interface NuevaAnotacion {
   tipo: TipoAnotacion;
   texto?: string;
   peso_g?: number | null;
+  /** Solo en cosechas: número de oleada. Sin él, la última apuntada (1 si es la primera). */
+  oleada?: number | null;
   /** Segundos Unix; por defecto, ahora. */
   ts?: number;
 }
@@ -211,6 +215,31 @@ export function listarCultivos(
   return filas.map(conEficiencia);
 }
 
+/** Orden de la lista de cultivos cerrados de `/cultivos` (`?orden=`). */
+export type OrdenCerrados = "reciente" | "eficiencia";
+
+/** `?orden=eficiencia` ordena por eficiencia; cualquier otra cosa, del más reciente al más antiguo. */
+export function leerOrdenCerrados(v: unknown): OrdenCerrados {
+  return v === "eficiencia" ? "eficiencia" : "reciente";
+}
+
+/**
+ * Cultivos en el orden pedido. `reciente` deja el de `listarCultivos`; `eficiencia` va de
+ * la mayor a la menor, con los que no la tienen (sin peso de sustrato) al final y, a
+ * igualdad, el más reciente antes.
+ */
+export function ordenarCultivos(cultivos: CultivoConTotales[], orden: OrdenCerrados): CultivoConTotales[] {
+  if (orden === "reciente") return cultivos;
+  return [...cultivos].sort((a, b) => {
+    if (a.eficiencia_pct === null || b.eficiencia_pct === null) {
+      if (a.eficiencia_pct !== b.eficiencia_pct) return a.eficiencia_pct === null ? 1 : -1;
+    } else if (a.eficiencia_pct !== b.eficiencia_pct) {
+      return b.eficiencia_pct - a.eficiencia_pct;
+    }
+    return b.inicio - a.inicio || b.id - a.id;
+  });
+}
+
 /** Cultivo en curso de una estación, con sus totales, o `null`. */
 export function cultivoEnCurso(estacionId: number, db: DatabaseSync = dbCompartida()): CultivoConTotales | null {
   const f = db.prepare(`${SELECT_CON_TOTALES} WHERE c.estacion_id = ? AND c.fin IS NULL`).get(estacionId);
@@ -237,10 +266,153 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   if (a.tipo === "fase" && !texto) throw new CultivoInvalido("Escribe a qué fase pasa.");
   const ts = a.ts === undefined ? Math.floor(Date.now() / 1000) : instante(a.ts, "la fecha");
   if (!buscarCultivo(cultivoId, db)) throw new CultivoInvalido("Ese cultivo no existe.");
+  const oleada = oleadaDeAnotacion(cultivoId, a, db);
   const r = db
-    .prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto, peso_g) VALUES (?, ?, ?, ?, ?)")
-    .run(cultivoId, ts, a.tipo, texto, peso_g);
+    .prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto, peso_g, oleada) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(cultivoId, ts, a.tipo, texto, peso_g, oleada);
   return db.prepare("SELECT * FROM anotaciones WHERE id = ?").get(Number(r.lastInsertRowid)) as unknown as Anotacion;
+}
+
+/** Número de la última oleada con alguna cosecha en el cultivo, o `null` si no hay ninguna con oleada. */
+export function ultimaOleada(cultivoId: number, db: DatabaseSync = dbCompartida()): number | null {
+  const f = db
+    .prepare("SELECT MAX(oleada) AS n FROM anotaciones WHERE cultivo_id = ? AND tipo = 'cosecha'")
+    .get(cultivoId) as { n: number | null };
+  return f.n === null ? null : Number(f.n);
+}
+
+/**
+ * Oleada que se guarda con una anotación: `null` si no es una cosecha; en una cosecha, la
+ * pedida (de 1 a la siguiente de la última, sin saltarse números) o, sin pedir, la última.
+ */
+function oleadaDeAnotacion(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync): number | null {
+  const pedida = a.oleada ?? null;
+  if (a.tipo !== "cosecha") {
+    if (pedida !== null) throw new CultivoInvalido("La oleada solo se apunta en las cosechas.");
+    return null;
+  }
+  const ultima = ultimaOleada(cultivoId, db);
+  if (pedida === null) return ultima ?? 1;
+  if (!Number.isInteger(pedida) || pedida < 1) throw new CultivoInvalido("La oleada tiene que ser un número entero desde 1.");
+  const siguiente = (ultima ?? 0) + 1;
+  if (pedida > siguiente) {
+    throw new CultivoInvalido(`La oleada no puede saltarse números: la siguiente es la ${siguiente}.`);
+  }
+  return pedida;
+}
+
+/** Lo cosechado en una oleada (o en las cosechas «sin oleada», con `oleada: null`). */
+export interface OleadaRendimiento {
+  /** Número de oleada, o `null` para las cosechas antiguas sin oleada. */
+  oleada: number | null;
+  /** Anotaciones de cosecha, pesadas o no. */
+  cosechas: number;
+  /** Suma de las cosechas pesadas. */
+  gramos: number;
+  /** Eficiencia biológica de esta oleada en %, o `null` sin peso de sustrato. */
+  eficiencia_pct: number | null;
+  /** Segundos Unix de su primera y su última cosecha. */
+  primera: number;
+  ultima: number;
+  /** Días de calendario desde la primera cosecha de la oleada anterior a la de esta; `null` en la primera y en «sin oleada». */
+  dias_desde_anterior: number | null;
+}
+
+export interface Rendimiento {
+  /** Por número de oleada; las cosechas «sin oleada», si las hay, al final. */
+  oleadas: OleadaRendimiento[];
+  cosechas: number;
+  total_g: number;
+  eficiencia_pct: number | null;
+  /** La oleada más alta apuntada, o `null`. */
+  ultima_oleada: number | null;
+  /** Segundos Unix de la primera cosecha, o `null` sin cosechas. */
+  primera_cosecha: number | null;
+  /** Días de calendario del inicio a la primera cosecha (0 el mismo día). */
+  dias_hasta_primera: number | null;
+  /** El último cambio de fase anotado antes de la primera cosecha (su texto), o `null`. */
+  fase_previa: string | null;
+  /** Días de ese cambio de fase a la primera cosecha. */
+  dias_desde_fase: number | null;
+  /** Media de `dias_desde_anterior` de las oleadas numeradas, o `null` con menos de dos. */
+  dias_entre_oleadas: number | null;
+  /** Días de cultivo: del inicio al cierre (o a ahora), como mínimo 1. */
+  dias_cultivo: number;
+  /** Gramos cosechados por día de cultivo, o `null` sin cosechas pesadas. */
+  gramos_por_dia: number | null;
+}
+
+/**
+ * Rendimiento de un cultivo: gramos y eficiencia por oleada, días hasta la primera cosecha
+ * (desde el inicio y desde el último cambio de fase), días entre oleadas y gramos por día
+ * de cultivo. Los días son de calendario en `zona`. `null` si el cultivo no existe.
+ */
+export function rendimiento(
+  cultivoId: number,
+  zona: string = zonaHoraria(),
+  db: DatabaseSync = dbCompartida(),
+  ahora_s: number = Math.floor(Date.now() / 1000),
+): Rendimiento | null {
+  const cultivo = buscarCultivo(cultivoId, db);
+  if (!cultivo) return null;
+  const filas = db
+    .prepare(
+      `SELECT ts, tipo, texto, peso_g, oleada FROM anotaciones
+        WHERE cultivo_id = ? AND tipo IN ('fase', 'cosecha') ORDER BY ts, id`,
+    )
+    .all(cultivoId) as unknown as Pick<Anotacion, "ts" | "tipo" | "texto" | "peso_g" | "oleada">[];
+  const cosechas = filas.filter((f) => f.tipo === "cosecha");
+  const grupos = new Map<number | null, OleadaRendimiento>();
+  for (const c of cosechas) {
+    const clave = c.oleada === null ? null : Number(c.oleada);
+    const g = grupos.get(clave) ?? {
+      oleada: clave,
+      cosechas: 0,
+      gramos: 0,
+      eficiencia_pct: null,
+      primera: c.ts,
+      ultima: c.ts,
+      dias_desde_anterior: null,
+    };
+    g.cosechas += 1;
+    g.gramos += c.peso_g ?? 0;
+    g.ultima = c.ts;
+    grupos.set(clave, g);
+  }
+  const oleadas = [...grupos.values()].sort((a, b) =>
+    a.oleada === null ? 1 : b.oleada === null ? -1 : a.oleada - b.oleada,
+  );
+  const intervalos: number[] = [];
+  let anterior: OleadaRendimiento | null = null;
+  for (const o of oleadas) {
+    o.gramos = Math.round(o.gramos * 10) / 10;
+    o.eficiencia_pct = eficiencia(o.gramos, cultivo.sustrato_g);
+    if (o.oleada === null) continue;
+    if (anterior) {
+      o.dias_desde_anterior = diasTranscurridos(anterior.primera, o.primera, zona);
+      intervalos.push(o.dias_desde_anterior);
+    }
+    anterior = o;
+  }
+  const total_g = Math.round(cosechas.reduce((s, c) => s + (c.peso_g ?? 0), 0) * 10) / 10;
+  const primera = cosechas[0]?.ts ?? null;
+  const fase = primera === null ? undefined : filas.filter((f) => f.tipo === "fase" && f.ts <= primera).at(-1);
+  const dias_cultivo = Math.max(1, diasTranscurridos(cultivo.inicio, cultivo.fin ?? ahora_s, zona));
+  const numeradas = oleadas.filter((o) => o.oleada !== null);
+  return {
+    oleadas,
+    cosechas: cosechas.length,
+    total_g,
+    eficiencia_pct: eficiencia(total_g, cultivo.sustrato_g),
+    ultima_oleada: numeradas.length ? numeradas[numeradas.length - 1].oleada : null,
+    primera_cosecha: primera,
+    dias_hasta_primera: primera === null ? null : diasTranscurridos(cultivo.inicio, primera, zona),
+    fase_previa: fase ? fase.texto : null,
+    dias_desde_fase: fase && primera !== null ? diasTranscurridos(fase.ts, primera, zona) : null,
+    dias_entre_oleadas: intervalos.length ? intervalos.reduce((s, d) => s + d, 0) / intervalos.length : null,
+    dias_cultivo,
+    gramos_por_dia: total_g > 0 ? total_g / dias_cultivo : null,
+  };
 }
 
 /** Borra una anotación. Devuelve el cultivo al que pertenecía, o `null` si no existía. */

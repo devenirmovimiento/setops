@@ -83,12 +83,12 @@ describe("exportar los cultivos a CSV", () => {
   it("el diario de cada cultivo por fecha, con el id que lo une a cultivos.csv", () => {
     expect(lineas(csvAnotaciones(ZONA, undefined, db))).toEqual([
       CABECERA_ANOTACIONES_CSV,
-      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-08T10:00:00+01:00,fase,Fructificación,`,
-      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-15T09:00:00+01:00,cosecha,,300`,
-      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-17T00:00:00+01:00,cosecha,segunda oleada,150`,
-      `${melena},Melena,caja2,2026-12-02T01:00:00+01:00,nota,"Primordios, ya",`,
+      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-08T10:00:00+01:00,fase,Fructificación,,`,
+      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-15T09:00:00+01:00,cosecha,,300,1`,
+      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-17T00:00:00+01:00,cosecha,segunda oleada,150,1`,
+      `${melena},Melena,caja2,2026-12-02T01:00:00+01:00,nota,"Primordios, ya",,`,
     ]);
-    expect(CABECERA_ANOTACIONES_CSV).toBe("cultivo_id,cultivo,estacion,fecha_hora,tipo,texto,peso_g");
+    expect(CABECERA_ANOTACIONES_CSV).toBe("cultivo_id,cultivo,estacion,fecha_hora,tipo,texto,peso_g,oleada");
   });
 
   it("sin cultivos solo va la cabecera", () => {

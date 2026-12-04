@@ -10,6 +10,7 @@ import {
   fechaHoraFormulario,
   gramos,
   listarAnotaciones,
+  rendimiento,
 } from "@/lib/cultivos";
 import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { listarPerfiles } from "@/lib/perfiles";
@@ -25,6 +26,7 @@ import { enlaceVista } from "@/lib/vista";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { TablaClima } from "../../componentes/clima-cultivo";
+import { BarrasOleadas, TablaRendimiento, nombreOleada } from "../../componentes/rendimiento-cultivo";
 import { borrarAnotacion, cancelarFase } from "../acciones";
 import {
   FormularioAnotacion,
@@ -66,8 +68,8 @@ export async function generateMetadata({ params }: Pick<Parametros, "params">): 
  * Un cultivo: sus datos, lo cosechado, el diario y la anotación rápida. Qué secciones hay
  * y en qué modo sale cada una lo dice `src/lib/secciones-cultivo.ts`. Día a día: cabecera,
  * línea de tiempo, datos, «Anotar», los cambios de fase pendientes y las últimas
- * anotaciones; en profundidad, además, todas las programaciones con su formulario, el
- * clima del cultivo, el diario completo, cerrar y editar.
+ * anotaciones, y si hay cosechas, el total y la última oleada; en profundidad, además,
+ * todas las programaciones con su formulario, el rendimiento por oleada, el clima del cultivo, el diario completo, cerrar y editar.
  */
 export default async function DetalleCultivo({ params, searchParams }: Parametros) {
   const cultivo = cultivoPedido((await params).id);
@@ -78,6 +80,8 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
   const anotaciones = listarAnotaciones(cultivo.id);
+  const cosecha = rendimiento(cultivo.id, zona, undefined, ahora_s)!;
+  const ultima = cosecha.oleadas.find((o) => o.oleada !== null && o.oleada === cosecha.ultima_oleada) ?? null;
   const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
   const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
   const enCurso = cultivo.fin === null;
@@ -89,6 +93,7 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
   const presentes: Partial<Record<IdSeccionCultivo, boolean>> = {
     programadas: enCurso || programaciones.length > 0,
     cerrar: enCurso,
+    rendimiento: cosecha.cosechas > 0,
   };
   const pintadas = new Set(seccionesCultivo(vista.vista, presentes).map((s) => s.id));
   const omitido = omitidoCultivo(presentes, {
@@ -187,7 +192,7 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
 
       <section id="anotar">
         <h2>Anotar</h2>
-        <FormularioAnotacion cultivoId={cultivo.id} />
+        <FormularioAnotacion cultivoId={cultivo.id} ultimaOleada={cosecha.ultima_oleada} />
       </section>
 
       {pintadas.has("programadas") ? (
@@ -250,6 +255,37 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
         </section>
       ) : null}
 
+      {pintadas.has("rendimiento") ? (
+        <section id="rendimiento" className="rendimiento-cultivo">
+          <h2>Rendimiento</h2>
+          <p data-rendimiento-resumen>
+            Cosechado: <strong>{gramos(cosecha.total_g)}</strong> en {cosecha.cosechas}{" "}
+            {cosecha.cosechas === 1 ? "cosecha" : "cosechas"}
+            {ultima ? (
+              <>
+                {" "}
+                · última oleada: <strong>la {ultima.oleada}</strong>, {gramos(ultima.gramos)} en {ultima.cosechas}{" "}
+                {ultima.cosechas === 1 ? "cosecha" : "cosechas"}
+              </>
+            ) : (
+              " · sin oleada apuntada"
+            )}
+            .
+          </p>
+          {profundo ? (
+            <>
+              <Ayuda larga vista={vista.vista}>
+                Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar. Los días
+                son de calendario. Las cosechas apuntadas antes de que hubiera oleadas salen como «sin oleada» y no
+                cuentan para los días entre oleadas.
+              </Ayuda>
+              <TablaRendimiento rendimiento={cosecha} nombre={cultivo.nombre} fecha={fecha} />
+              <BarrasOleadas oleadas={cosecha.oleadas} id={`barras-oleadas-${cultivo.id}`} />
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
       {clima ? (
         <section id="clima" className="clima-cultivo">
           <h2>Clima del cultivo</h2>
@@ -277,6 +313,12 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
                 <time dateTime={new Date(a.ts * 1000).toISOString()}>{fechaHora.format(new Date(a.ts * 1000))}</time>
                 <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
                 <span className="mensaje">
+                  {a.tipo === "cosecha" ? (
+                    <span className="oleada" data-oleada={a.oleada ?? "sin"}>
+                      {nombreOleada(a.oleada)}
+                      {a.peso_g !== null || a.texto ? " · " : null}
+                    </span>
+                  ) : null}
                   {a.peso_g !== null ? <strong>{gramos(a.peso_g)}</strong> : null}
                   {a.peso_g !== null && a.texto ? " · " : null}
                   {a.texto}

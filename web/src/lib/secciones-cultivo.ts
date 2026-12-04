@@ -30,6 +30,12 @@ export const SECCIONES_CULTIVO = [
     nivel: "diario",
     enProfundidad: "los cambios de fase ya aplicados o cancelados y programar otro",
   },
+  {
+    id: "rendimiento",
+    titulo: "Rendimiento",
+    nivel: "diario",
+    enProfundidad: "la tabla y el gráfico del rendimiento por oleada",
+  },
   { id: "clima", titulo: "Clima del cultivo", nivel: "profundo", enProfundidad: "la tabla «Clima del cultivo»" },
   { id: "diario", titulo: "Diario", nivel: "diario", enProfundidad: "el diario completo" },
   { id: "cerrar", titulo: "Cerrar", nivel: "profundo", enProfundidad: "cerrar el cultivo" },

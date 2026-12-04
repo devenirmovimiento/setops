@@ -1,7 +1,7 @@
 // Exportación de los cultivos y de su diario a CSV, en dos archivos aparte de las
 // lecturas: `cultivos.csv` (un cultivo por línea, con lo cosechado y la eficiencia) y
 // `anotaciones.csv` (una anotación del diario por línea, con el `cultivo_id` que la une
-// a la otra tabla). Mismo formato que el CSV del histórico (src/lib/exportar.ts): coma,
+// a la otra tabla y la oleada de cada cosecha). Mismo formato que el CSV del histórico (src/lib/exportar.ts): coma,
 // punto decimal, vacío lo que no hay y fechas ISO 8601 con el desfase de la zona.
 
 import type { DatabaseSync } from "node:sqlite";
@@ -27,9 +27,16 @@ export const CABECERA_CULTIVOS_CSV = [
   "eficiencia_pct",
 ].join(",");
 
-export const CABECERA_ANOTACIONES_CSV = ["cultivo_id", "cultivo", "estacion", "fecha_hora", "tipo", "texto", "peso_g"].join(
-  ",",
-);
+export const CABECERA_ANOTACIONES_CSV = [
+  "cultivo_id",
+  "cultivo",
+  "estacion",
+  "fecha_hora",
+  "tipo",
+  "texto",
+  "peso_g",
+  "oleada",
+].join(",");
 
 export type ArchivoCultivos = "cultivos" | "anotaciones";
 
@@ -71,6 +78,7 @@ interface FilaAnotacion {
   tipo: string;
   texto: string;
   peso_g: number | null;
+  oleada: number | null;
 }
 
 /** Diario de todos los cultivos (de una estación o de todas), cultivo a cultivo y por fecha. */
@@ -78,7 +86,7 @@ export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSy
   const donde = estacionId === undefined ? "" : "WHERE c.estacion_id = ?";
   const filas = db
     .prepare(
-      `SELECT a.cultivo_id, c.nombre AS cultivo, e.nombre AS estacion, a.ts, a.tipo, a.texto, a.peso_g
+      `SELECT a.cultivo_id, c.nombre AS cultivo, e.nombre AS estacion, a.ts, a.tipo, a.texto, a.peso_g, a.oleada
          FROM anotaciones a
          JOIN cultivos c ON c.id = a.cultivo_id
          JOIN estaciones e ON e.id = c.estacion_id
@@ -87,7 +95,7 @@ export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSy
     )
     .all(...(estacionId === undefined ? [] : [estacionId])) as unknown as FilaAnotacion[];
   const lineas = filas.map((f) =>
-    linea([f.cultivo_id, f.cultivo, f.estacion, isoConZona(f.ts, zona), f.tipo, f.texto, f.peso_g]),
+    linea([f.cultivo_id, f.cultivo, f.estacion, isoConZona(f.ts, zona), f.tipo, f.texto, f.peso_g, f.oleada]),
   );
   return [CABECERA_ANOTACIONES_CSV, ...lineas].join("\n") + "\n";
 }

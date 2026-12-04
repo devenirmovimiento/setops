@@ -321,10 +321,10 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     const diarioCerrado = [
       { tipo: "nota" as const, ts: enCaja1(0.02), texto: "Bloques colocados en la caja." },
       { tipo: "fase" as const, ts: enCaja1(0.3), texto: "Primordios: se sube la humedad." },
-      { tipo: "cosecha" as const, ts: enCaja1(0.5), texto: "Primera oleada", peso_g: 820 },
+      { tipo: "cosecha" as const, ts: enCaja1(0.5), texto: "Primera oleada", peso_g: 820, oleada: 1 },
       { tipo: "incidencia" as const, ts: enCaja1(0.6), texto: "Algo de moho verde en un bloque: retirado." },
-      { tipo: "cosecha" as const, ts: enCaja1(0.75), texto: "Segunda oleada", peso_g: 540 },
-      { tipo: "cosecha" as const, ts: enCaja1(0.95), texto: "Tercera oleada", peso_g: 210 },
+      { tipo: "cosecha" as const, ts: enCaja1(0.75), texto: "Segunda oleada", peso_g: 540, oleada: 2 },
+      { tipo: "cosecha" as const, ts: enCaja1(0.95), texto: "Tercera oleada", peso_g: 210, oleada: 3 },
     ];
     for (const a of diarioCerrado) anotar(cerrado.id, a, db);
     cerrarCultivo(cerrado.id, inicio + mitad * DIA_S, db);
