@@ -12,7 +12,7 @@ import { revalidatePath } from "next/cache";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "@/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
@@ -90,7 +90,11 @@ function fallo(mensaje: string, detalles: DetalleError[] = []): EstadoAccionCons
 
 function valoresDe(datos: FormData): ValoresFormulario {
   const valores: ValoresFormulario = {};
-  for (const c of CAMPOS) valores[c.ruta] = String(datos.get(c.ruta) ?? "");
+  for (const c of CAMPOS) {
+    // Un campo de la caja que el formulario no traía (la estación no lo tiene) no se lee.
+    if (c.deLaCaja && !datos.has(c.ruta)) continue;
+    valores[c.ruta] = String(datos.get(c.ruta) ?? "");
+  }
   return valores;
 }
 
@@ -117,7 +121,10 @@ export async function cambiarConsignas(
 
   let original: Consignas;
   try {
-    const r = combinarYValidar(CONSIGNAS_DE_FABRICA, JSON.parse(String(datos.get("original") ?? "")));
+    const crudo: unknown = JSON.parse(String(datos.get("original") ?? ""));
+    // Lo que vio la persona, con o sin ráfagas según el firmware de la estación.
+    const fabrica = tieneRafagas(crudo) ? CONSIGNAS_DE_FABRICA : sinRafagas(CONSIGNAS_DE_FABRICA);
+    const r = combinarYValidar(fabrica, crudo);
     if (!r.ok) throw new Error("original no válido");
     original = r.consignas;
   } catch {
@@ -186,7 +193,7 @@ export async function guardarPerfilPropio(
 ): Promise<EstadoAccionConsignas> {
   await exigirSesion();
   const nombre = String(datos.get("nombre_perfil") ?? "");
-  const leido = leerValores(valoresDe(datos), GRUPOS_PERFIL);
+  const leido = leerValores(valoresDe(datos), GRUPOS_PERFIL, { soloPerfil: true });
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
   try {
     const { perfil, nuevo } = guardarPerfil(nombre, leido.cambio);

@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-estacion/ajustes";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas } from "../src/lib/api-estacion/consignas";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
 import { validarServicio } from "../src/lib/api-estacion/servicio";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
@@ -19,6 +19,7 @@ import {
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   MOTIVO_PRUEBA,
+  MOTIVO_REPOSO,
   REFERENCIA_CO2_MAXIMA_PPM,
   REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
@@ -66,6 +67,12 @@ export interface OpcionesSimulador {
    * `sin_efecto`, como en el firmware.
    */
   sinAgua?: boolean;
+  /**
+   * Imita un firmware anterior a la nebulización por ráfagas: sin la capacidad `rafagas`,
+   * sus consignas no traen `humedad.rafaga_s` ni `humedad.reposo_s` y un `PUT` con ellos
+   * se rechaza como campo desconocido.
+   */
+  sinRafagas?: boolean;
   /** Generador aleatorio, para tests deterministas. Manda sobre `semilla`. */
   aleatorio?: () => number;
   /** Semilla del ruido de las medidas: con la misma, la misma serie. Sin ella, `Math.random`. */
@@ -191,6 +198,8 @@ interface Actuador {
   encendido: boolean;
   motivo: string;
   encendido_s: number;
+  /** Segundos de niebla de las ráfagas anteriores que cuentan para el tiempo máximo. */
+  acumulado_s: number;
   bloqueo_restante_s: number;
   /** Ciclos seguidos al máximo sin que su variable suba lo mínimo. */
   ciclosSinEfecto: number;
@@ -214,6 +223,7 @@ function actuador(instalado = true): Actuador {
     encendido: false,
     motivo: instalado ? "en_consigna" : "no_instalado",
     encendido_s: 0,
+    acumulado_s: 0,
     bloqueo_restante_s: 0,
     ciclosSinEfecto: 0,
     referencia: null,
@@ -272,6 +282,8 @@ export class EstacionSimulada {
   fueraDeServicio = false;
   /** Para los tests: la «NVS» no deja guardar el cambio de servicio. */
   falloAlGuardarServicio = false;
+  /** `false` imita un firmware anterior a las ráfagas (opción `sinRafagas`): sus consignas no las traen. */
+  readonly conRafagas: boolean;
   /** Salidas activas a nivel bajo (relés sin puente H/L), como el entorno `esp32dev-reles`. Se cambia en los tests. */
   activoBajo: Partial<Record<IdActuador, boolean>> = {};
   /** Partición de aplicación en marcha; cambia con cada actualización. */
@@ -332,6 +344,12 @@ export class EstacionSimulada {
   private pruebaEnCurso: { actuador: IdActuador; desde_s: number; duracion_s: number; repeticiones: number } | null = null;
   /** `uptime_s` en que terminó (o terminará) la última prueba de cada actuador. */
   private finPrueba_s: Partial<Record<IdActuador, number>> = {};
+  // Nebulización por ráfagas (`humedad.reposo_s` mayor que 0), como `Rafagas` en el firmware.
+  private pideNiebla = false;
+  private enRafaga = false;
+  private enReposo = false;
+  /** `uptime_s` en que empezó la ráfaga o el reposo en curso. */
+  private rafagaDesde_s = 0;
   private enRenovacion = false;
   private ventiladorPorCo2 = false;
   private readonly aleatorio: () => number;
@@ -345,6 +363,7 @@ export class EstacionSimulada {
     this.aleatorio =
       opciones.aleatorio ?? (opciones.semilla === undefined ? Math.random : aleatorioConSemilla(opciones.semilla));
     this.sinAgua = opciones.sinAgua ?? false;
+    this.conRafagas = !(opciones.sinRafagas ?? false);
     this.ambiente = opciones.ambiente ?? "constante";
     this.fisica = opciones.fisica ?? "juguete";
     this.micelio = opciones.micelio ?? "medio";
@@ -383,15 +402,23 @@ export class EstacionSimulada {
   /** Lo guardado en el archivo, o los valores de fábrica si no hay nada válido. */
   private leerConsignasGuardadas(): Consignas {
     const archivo = this.archivoConsignas;
-    if (!archivo || !existsSync(archivo)) return structuredClone(CONSIGNAS_DE_FABRICA);
+    // Lo que falte en el archivo se toma de fábrica, como el firmware con lo que dejó en
+    // NVS una versión anterior a las ráfagas.
+    const fabrica = this.conRafagas ? structuredClone(CONSIGNAS_DE_FABRICA) : sinRafagas(CONSIGNAS_DE_FABRICA);
+    if (!archivo || !existsSync(archivo)) return fabrica;
     try {
-      const r = combinarYValidar(CONSIGNAS_DE_FABRICA, JSON.parse(readFileSync(archivo, "utf8")));
+      const guardado = JSON.parse(readFileSync(archivo, "utf8"));
+      if (!this.conRafagas && typeof guardado?.humedad === "object" && guardado.humedad !== null) {
+        delete guardado.humedad.rafaga_s;
+        delete guardado.humedad.reposo_s;
+      }
+      const r = combinarYValidar(fabrica, guardado);
       if (r.ok) return r.consignas;
       console.warn(`[simulador] ${archivo} no tiene consignas válidas; se usan las de fábrica`);
     } catch (e) {
       console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usan las de fábrica`);
     }
-    return structuredClone(CONSIGNAS_DE_FABRICA);
+    return fabrica;
   }
 
   /** Los ajustes guardados en el archivo sobre `fabrica`, o `fabrica` si no hay nada válido. */
@@ -585,6 +612,7 @@ export class EstacionSimulada {
         ...(this.conPausa ? [CAPACIDADES.pausa] : []),
         ...(this.conPrueba ? [CAPACIDADES.prueba] : []),
         ...(this.conServicio ? [CAPACIDADES.fuera_de_servicio] : []),
+        ...(this.conRafagas ? [CAPACIDADES.rafagas] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -679,8 +707,20 @@ export class EstacionSimulada {
    * (atomizadores y calentador con el sensor bien) vigila además que el actuador sirva
    * de algo: tras `CICLOS_SIN_EFECTO` ciclos al máximo sin la subida mínima, bloqueo
    * largo con motivo `sin_efecto` y luego un ciclo de reintento.
+   * Con `enReposo` (un atomizador entre dos ráfagas) el apagado no pone a cero el tiempo
+   * encendido: las ráfagas suman para el tiempo máximo, como en el firmware, donde el
+   * reposo es siempre más corto que la pausa de seguridad.
    */
-  private mandar(a: Actuador, quiere: boolean, motivoOn: string, motivoOff: string, maximo_s: number, dt: number, efecto?: Efecto) {
+  private mandar(
+    a: Actuador,
+    quiere: boolean,
+    motivoOn: string,
+    motivoOff: string,
+    maximo_s: number,
+    dt: number,
+    efecto?: Efecto,
+    enReposo = false,
+  ) {
     if (!a.instalado) return;
     if (a.bloqueo_restante_s > 0) {
       a.bloqueo_restante_s = Math.max(0, a.bloqueo_restante_s - dt);
@@ -699,9 +739,10 @@ export class EstacionSimulada {
       a.encendido = true;
       a.motivo = motivoOn;
       if (efecto && a.referencia === null) a.referencia = efecto.valor;
-      if (a.encendido_s >= maximo_s) {
+      if (a.acumulado_s + a.encendido_s >= maximo_s) {
         a.encendido = false;
         a.encendido_s = 0;
+        a.acumulado_s = 0;
         a.motivo = "tiempo_maximo";
         a.bloqueo_restante_s = this.consignas.tiempos_maximos.pausa_s;
         if (!efecto) return;
@@ -715,6 +756,9 @@ export class EstacionSimulada {
         }
       }
     } else {
+      // Entre ráfagas se guarda lo nebulizado; cualquier otro apagado empieza de cero.
+      if (!enReposo) a.acumulado_s = 0;
+      else if (a.encendido) a.acumulado_s += a.encendido_s + dt;
       a.encendido = false;
       a.encendido_s = 0;
       a.motivo = motivoOff;
@@ -808,6 +852,7 @@ export class EstacionSimulada {
         if (a.instalado) a.motivo = parada;
       }
       this.ventiladorPorCo2 = false;
+      this.pideNiebla = this.enRafaga = this.enReposo = false;
       // La renovación a medias, o la que toque mientras tanto, se hace entera al terminar.
       if (this.enRenovacion || this.uptime_s - this.renovacionDesde_s >= c.renovacion.periodo_s) {
         this.renovacionPendiente = true;
@@ -829,6 +874,31 @@ export class EstacionSimulada {
       return true;
     };
 
+    // Ráfagas con reposo (`humedad.reposo_s` mayor que 0; un firmware anterior no lo
+    // trae): una ráfaga de niebla, el reposo sin mirar la humedad y vuelta a decidir.
+    const hrBaja = this.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
+    const hrAlta = this.humedad_pct >= c.humedad.objetivo_pct + c.humedad.banda_pct;
+    const reposo_s = c.humedad.reposo_s ?? 0;
+    const conRafagas = sht && reposo_s > 0;
+    if (!conRafagas) {
+      this.pideNiebla = this.enRafaga = this.enReposo = false;
+    } else {
+      if (this.enReposo && this.uptime_s - this.rafagaDesde_s >= reposo_s) this.enReposo = false;
+      if (!this.enReposo) {
+        this.pideNiebla = hrBaja || (this.pideNiebla && !hrAlta);
+        if (!this.pideNiebla) {
+          this.enRafaga = false;
+        } else if (!this.enRafaga) {
+          this.enRafaga = true;
+          this.rafagaDesde_s = this.uptime_s;
+        } else if (this.uptime_s - this.rafagaDesde_s >= (c.humedad.rafaga_s ?? 0)) {
+          this.enRafaga = false;
+          this.enReposo = true;
+          this.rafagaDesde_s = this.uptime_s;
+        }
+      }
+    }
+
     // Humedad: histéresis sobre el SHT45. Sin SHT45, apagados.
     for (const a of [atomizador_a, atomizador_b]) {
       if (enPrueba(a, c.tiempos_maximos.atomizadores_s)) continue;
@@ -836,14 +906,27 @@ export class EstacionSimulada {
         this.mandar(a, false, "", "fallo_sensor", c.tiempos_maximos.atomizadores_s, dt);
         continue;
       }
-      const bajo = this.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
-      const alto = this.humedad_pct >= c.humedad.objetivo_pct + c.humedad.banda_pct;
+      if (conRafagas) {
+        const efecto = { valor: this.humedad_pct, subidaMinima: SUBIDA_MINIMA_HUMEDAD_PCT };
+        if (this.enReposo) {
+          // Sigue faltando humedad: ni es «en consigna» ni dice nada del efecto.
+          this.mandar(a, false, "", MOTIVO_REPOSO, c.tiempos_maximos.atomizadores_s, dt, undefined, true);
+        } else {
+          this.mandar(a, this.pideNiebla, "bajo_consigna", "en_consigna", c.tiempos_maximos.atomizadores_s, dt, efecto);
+        }
+        continue;
+      }
+      const bajo = hrBaja;
+      const alto = hrAlta;
       const quiere = bajo || (a.encendido && !alto);
       this.mandar(a, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.atomizadores_s, dt, {
         valor: this.humedad_pct,
         subidaMinima: SUBIDA_MINIMA_HUMEDAD_PCT,
       });
     }
+
+    // Una ráfaga con todo apagado (bloqueo) no cuenta: empezará entera cuando puedan encender.
+    if (this.enRafaga && !atomizador_a.encendido && !atomizador_b.encendido) this.enRafaga = false;
 
     // Temperatura: histéresis sobre el SHT45, sin respaldo del SCD40.
     if (enPrueba(calentador, c.tiempos_maximos.calentador_s)) {

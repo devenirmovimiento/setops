@@ -112,7 +112,7 @@ describe("planificador", () => {
 
     expect(buscarProgramacion(p.id, db)).toMatchObject({ estado: "aplicada", actualizada_en: INICIO + 14 * DIA + 30 });
     const consignas = await cliente().consignas();
-    expect(consignas.humedad).toEqual(SHIITAKE.consignas.humedad);
+    expect(consignas.humedad).toMatchObject(SHIITAKE.consignas.humedad);
     expect(consignas.co2).toEqual(SHIITAKE.consignas.co2);
     expect(consignas.temperatura).toEqual(SHIITAKE.consignas.temperatura);
     expect(consignas.renovacion).toEqual(SHIITAKE.consignas.renovacion);
@@ -158,7 +158,7 @@ describe("planificador", () => {
     ahora = INICIO + DIA + 5 * 3600;
     expect((await planificador.vuelta()).aplicadas).toEqual([p.id]);
     expect(buscarProgramacion(p.id, db)).toMatchObject({ estado: "aplicada", detalle: "" });
-    expect((await cliente().consignas()).humedad).toEqual(SHIITAKE.consignas.humedad);
+    expect((await cliente().consignas()).humedad).toMatchObject(SHIITAKE.consignas.humedad);
     const evento = listarEventos(estacion.id, {}, db).eventos.find((e) => e.tipo === "fase_programada")!;
     expect(evento.mensaje).toContain("300 min de retraso");
   });
@@ -195,7 +195,7 @@ describe("planificador", () => {
     expect(r.fallidas).toEqual([antigua.id]);
     expect(r.aplicadas).toEqual([reciente.id]);
     expect(buscarProgramacion(antigua.id, db)!.detalle).toMatch(/no se aplica tarde/);
-    expect((await cliente().consignas()).humedad).toEqual(SHIITAKE.consignas.humedad);
+    expect((await cliente().consignas()).humedad).toMatchObject(SHIITAKE.consignas.humedad);
   });
 
   it("una programación cancelada no se aplica", async () => {
@@ -221,7 +221,7 @@ describe("planificador", () => {
     expect((await planificador.vuelta()).aplicadas).toEqual([p.id]);
     const despues = await cliente().consignas();
     expect(despues.tiempos_maximos).toEqual(propios.tiempos_maximos);
-    expect(despues.humedad).toEqual(SHIITAKE.consignas.humedad);
+    expect(despues.humedad).toMatchObject(SHIITAKE.consignas.humedad);
   });
 
   it("si el cultivo se cierra antes, se cancela; si el perfil propio se borra, falla", async () => {

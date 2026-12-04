@@ -309,7 +309,13 @@ export function comprobarConsignas(v: unknown): Consignas {
     const r = objeto(v, "renovacion");
     const m = objeto(v, "tiempos_maximos");
     return {
-      humedad: { objetivo_pct: numero(h, "objetivo_pct", "humedad."), banda_pct: numero(h, "banda_pct", "humedad.") },
+      humedad: {
+        objetivo_pct: numero(h, "objetivo_pct", "humedad."),
+        banda_pct: numero(h, "banda_pct", "humedad."),
+        // Opcionales: solo los mandan los firmwares con la capacidad `rafagas`.
+        ...("rafaga_s" in h ? { rafaga_s: numero(h, "rafaga_s", "humedad.") } : {}),
+        ...("reposo_s" in h ? { reposo_s: numero(h, "reposo_s", "humedad.") } : {}),
+      },
       co2: { maximo_ppm: numero(c, "maximo_ppm", "co2.") },
       temperatura: {
         objetivo_c: numero(t, "objetivo_c", "temperatura."),

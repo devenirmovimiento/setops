@@ -14,16 +14,39 @@ export interface CampoConsigna {
   campo: string;
   etiqueta: string;
   unidad: string;
+  /**
+   * Ajuste de la caja dentro de un grupo que rellenan los perfiles: los perfiles no lo
+   * guardan ni lo cambian, y puede faltar en un firmware anterior. Si la estación no lo
+   * trae, el formulario no lo muestra y no se envía.
+   */
+  deLaCaja?: boolean;
+  /** Explicación que acompaña al rango, debajo del campo. */
+  ayuda?: string;
 }
 
-function campo(grupo: GrupoConsignas, nombre: string, etiqueta: string, unidad: string): CampoConsigna {
-  return { ruta: `${grupo}.${nombre}`, grupo, campo: nombre, etiqueta, unidad };
+function campo(
+  grupo: GrupoConsignas,
+  nombre: string,
+  etiqueta: string,
+  unidad: string,
+  extra: Pick<CampoConsigna, "deLaCaja" | "ayuda"> = {},
+): CampoConsigna {
+  return { ruta: `${grupo}.${nombre}`, grupo, campo: nombre, etiqueta, unidad, ...extra };
 }
 
 /** Campos del formulario, en el orden en que se muestran. */
 export const CAMPOS: CampoConsigna[] = [
   campo("humedad", "objetivo_pct", "HR objetivo", "%"),
   campo("humedad", "banda_pct", "Banda de HR", "%"),
+  campo("humedad", "rafaga_s", "Ráfaga de niebla", "s", {
+    deLaCaja: true,
+    ayuda: "Lo que nebuliza cada vez. Solo cuenta si hay reposo. No lo cambian los perfiles.",
+  }),
+  campo("humedad", "reposo_s", "Reposo tras la ráfaga", "s", {
+    deLaCaja: true,
+    ayuda:
+      "Espera para que la niebla se reparta antes de volver a medir; 0 es niebla seguida. Menor que la pausa de seguridad. No lo cambian los perfiles.",
+  }),
   campo("co2", "maximo_ppm", "CO₂ máximo", "ppm"),
   campo("temperatura", "objetivo_c", "Temperatura objetivo", "°C"),
   campo("temperatura", "banda_c", "Banda de temperatura", "°C"),
@@ -35,11 +58,19 @@ export const CAMPOS: CampoConsigna[] = [
   campo("tiempos_maximos", "pausa_s", "Pausa de seguridad", "s"),
 ];
 
-export const GRUPOS: { grupo: GrupoConsignas; titulo: string; ayuda: string }[] = [
+export const GRUPOS: {
+  grupo: GrupoConsignas;
+  titulo: string;
+  ayuda: string;
+  /** Se añade a `ayuda` si la estación tiene las ráfagas (campos `deLaCaja` del grupo). */
+  ayudaRafagas?: string;
+}[] = [
   {
     grupo: "humedad",
     titulo: "Humedad relativa",
     ayuda: "Los atomizadores encienden por debajo de objetivo − banda y apagan al llegar a objetivo + banda.",
+    ayudaRafagas:
+      "Con reposo, nebulizan por ráfagas: una ráfaga, el reposo sin mirar la humedad y vuelta a decidir. Sirve si la niebla seguida satura el sensor o se pasa del objetivo. Si el reposo es largo para lo que nebuliza la ráfaga, la humedad no llegará al objetivo.",
   },
   {
     grupo: "co2",
@@ -64,11 +95,31 @@ export const GRUPOS: { grupo: GrupoConsignas; titulo: string; ayuda: string }[] 
   },
 ];
 
-/** Grupos que rellena un perfil de cultivo. Los tiempos máximos son de la caja, no del cultivo. */
+/**
+ * Grupos que rellena un perfil de cultivo. Los tiempos máximos son de la caja, no del
+ * cultivo, y tampoco entran los campos `deLaCaja` de estos grupos (ráfaga y reposo).
+ */
 export const GRUPOS_PERFIL = ["humedad", "co2", "temperatura", "renovacion"] as const;
 export type ConsignasPerfil = Pick<Consignas, (typeof GRUPOS_PERFIL)[number]>;
 
 const POR_RUTA = new Map(CAMPOS.map((c) => [c.ruta, c]));
+
+/** Campos que guarda y rellena un perfil. */
+export function esDePerfil(c: CampoConsigna): boolean {
+  return (GRUPOS_PERFIL as readonly string[]).includes(c.grupo) && !c.deLaCaja;
+}
+
+/**
+ * Campos que tiene el formulario de una estación con esas consignas: todos menos los
+ * `deLaCaja` que su firmware no trae.
+ */
+export function camposDe(consignas: Partial<Consignas>): CampoConsigna[] {
+  return CAMPOS.filter((c) => {
+    if (!c.deLaCaja) return true;
+    const grupo = consignas[c.grupo] as Record<string, unknown> | undefined;
+    return typeof grupo?.[c.campo] === "number";
+  });
+}
 
 /** Valores del formulario: texto tal cual lo escribe la persona, por ruta. */
 export type ValoresFormulario = Record<string, string>;
@@ -105,15 +156,21 @@ export function textoRango(ruta: string): string {
 /**
  * Lee del formulario los campos de `grupos`. Acepta coma o punto decimal. Lo que no es
  * un número va a `errores` con la ruta del campo, igual que un detalle de la API.
+ * Un campo `deLaCaja` que no está en `valores` (el formulario no lo mostraba porque la
+ * estación no lo tiene) se salta: no es un error y no se envía. Con `soloPerfil` se leen
+ * solo los campos que guarda un perfil.
  */
 export function leerValores(
   valores: ValoresFormulario,
   grupos: readonly GrupoConsignas[] = GRUPOS.map((g) => g.grupo),
+  { soloPerfil = false }: { soloPerfil?: boolean } = {},
 ): { cambio: ConsignasParciales; errores: DetalleError[] } {
   const cambio: Record<string, Record<string, number>> = {};
   const errores: DetalleError[] = [];
   for (const c of CAMPOS) {
     if (!grupos.includes(c.grupo)) continue;
+    if (soloPerfil && !esDePerfil(c)) continue;
+    if (c.deLaCaja && valores[c.ruta] === undefined) continue;
     const texto = (valores[c.ruta] ?? "").trim().replace(",", ".");
     if (texto === "") {
       errores.push({ campo: c.ruta, motivo: "falta el valor" });
@@ -170,6 +227,7 @@ export function etiquetaDe(ruta: string): string {
 
 const NOMBRES_EN_MOTIVO: Record<string, string> = {
   "tiempos_maximos.ventilador_s": "el máximo del ventilador",
+  "tiempos_maximos.pausa_s": "la pausa de seguridad",
   objetivo_pct: "la HR objetivo",
   banda_pct: "la banda",
   objetivo_c: "la temperatura objetivo",

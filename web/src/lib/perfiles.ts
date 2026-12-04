@@ -1,10 +1,12 @@
 // Perfiles de cultivo: juegos de consignas (humedad, CO₂, temperatura y renovación) que
 // rellenan el formulario de una estación. Los predefinidos están aquí; los propios se
 // guardan en la tabla `perfiles` del SQLite. Un perfil no toca los tiempos máximos: son
-// salvaguardas de cada caja, no del cultivo.
+// salvaguardas de cada caja, no del cultivo. Tampoco la ráfaga y el reposo de la niebla
+// (`humedad.rafaga_s` y `humedad.reposo_s`): dependen de cómo reparte la niebla cada caja
+// y de dónde está su sensor, y no todos los firmwares los tienen.
 
 import type { DatabaseSync } from "node:sqlite";
-import { CONSIGNAS_DE_FABRICA, RANGOS, combinarYValidar } from "./api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, RANGOS, combinarYValidar, sinRafagas } from "./api-estacion/consignas";
 import type { DetalleError } from "./api-estacion/tipos";
 import { GRUPOS_PERFIL, type ConsignasPerfil } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
@@ -44,7 +46,10 @@ export const PERFILES_PREDEFINIDOS: Perfil[] = [
       "Los valores de fábrica de la estación. Mucho aire fresco: con CO₂ alto salen pies largos y sombreros pequeños.",
     propio: false,
     consignas: {
-      humedad: structuredClone(CONSIGNAS_DE_FABRICA.humedad),
+      humedad: {
+        objetivo_pct: CONSIGNAS_DE_FABRICA.humedad.objetivo_pct,
+        banda_pct: CONSIGNAS_DE_FABRICA.humedad.banda_pct,
+      },
       co2: structuredClone(CONSIGNAS_DE_FABRICA.co2),
       temperatura: structuredClone(CONSIGNAS_DE_FABRICA.temperatura),
       renovacion: structuredClone(CONSIGNAS_DE_FABRICA.renovacion),
@@ -87,7 +92,18 @@ export const LONGITUD_MAXIMA_NOMBRE = 60;
 export function validarPerfil(
   consignas: unknown,
 ): { ok: true; consignas: ConsignasPerfil } | { ok: false; detalles: DetalleError[] } {
-  const base = structuredClone(CONSIGNAS_DE_FABRICA);
+  // Un perfil no guarda la ráfaga ni el reposo de la niebla: si vienen (el formulario de
+  // una estación que los tiene), se dejan fuera sin más.
+  if (typeof consignas === "object" && consignas !== null && "humedad" in consignas) {
+    const humedad = (consignas as { humedad: unknown }).humedad;
+    if (typeof humedad === "object" && humedad !== null && !Array.isArray(humedad)) {
+      const resto: Record<string, unknown> = { ...humedad };
+      delete resto.rafaga_s;
+      delete resto.reposo_s;
+      consignas = { ...consignas, humedad: resto };
+    }
+  }
+  const base = sinRafagas(CONSIGNAS_DE_FABRICA);
   base.tiempos_maximos.ventilador_s = RANGOS.tiempos_maximos.ventilador_s.max;
   const detalles: DetalleError[] = [];
   if (typeof consignas === "object" && consignas !== null) {

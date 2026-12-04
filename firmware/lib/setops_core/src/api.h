@@ -35,13 +35,16 @@ constexpr const char* PRUEBA = "prueba";
 // GET y PUT /api/servicio, `fuera_de_servicio` en GET /api/estado y el motivo
 // `fuera_de_servicio`
 constexpr const char* FUERA_DE_SERVICIO = "fuera_de_servicio";
+// `humedad.rafaga_s` y `humedad.reposo_s` en /api/consignas y el motivo `reposo`
+constexpr const char* RAFAGAS = "rafagas";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
                                              capacidad::DIAGNOSTICO, capacidad::AJUSTES,
                                              capacidad::CALIBRACION_CO2, capacidad::PAUSA,
                                              capacidad::PRUEBA,
-                                             capacidad::FUERA_DE_SERVICIO};
+                                             capacidad::FUERA_DE_SERVICIO,
+                                             capacidad::RAFAGAS};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
