@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./enlace";
 import { alertasActivas } from "@/lib/alertas";
 import { textoContadorAlertas } from "@/lib/navegacion";
 import { claveConfigurada } from "@/lib/sesion";

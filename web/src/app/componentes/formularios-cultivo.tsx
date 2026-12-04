@@ -4,7 +4,7 @@
 // cambio de fase programado.
 // Las acciones validan en el servidor (src/lib/cultivos.ts) y devuelven el resultado aquí.
 
-import Link from "next/link";
+import Link from "./enlace";
 import { useActionState, useState } from "react";
 import { ESPECIES, buscarEspecie } from "@/lib/especies";
 import { anotarEnDiario, cerrar, crear, editar, programarFase, type EstadoCultivo } from "../cultivos/acciones";

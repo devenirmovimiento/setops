@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./enlace";
 
 export interface Miga {
   texto: string;

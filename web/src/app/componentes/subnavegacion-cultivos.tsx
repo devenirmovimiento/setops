@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./enlace";
 
 // Páginas de la sección Cultivos.
 const PAGINAS = [

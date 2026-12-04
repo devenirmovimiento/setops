@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/app/componentes/enlace";
 import { alertasActivas, haceCuanto, motorAlertas } from "@/lib/alertas";
 import { estadoCopias } from "@/lib/copias-programadas";
 import { fechaHoraFormulario } from "@/lib/cultivos";

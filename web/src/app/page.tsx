@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/componentes/enlace";
 import { alertasActivas } from "@/lib/alertas";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { listarEstaciones } from "@/lib/estaciones";

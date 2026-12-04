@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/app/componentes/enlace";
 import { VARIANTES, datosVariante, esVariante, type Variante } from "@/lib/cableado/datos";
 import { COLORES_CABLE, NOTA_SERIGRAFIA, esquemaSvg } from "@/lib/cableado/svg";
 import { AVISO_PROPUESTA, tablaConexiones } from "@/lib/cableado/tabla";

@@ -1,5 +1,6 @@
 import { cambiarVista } from "../acciones";
 import { NOMBRES_VISTA, VISTAS, type Vista } from "@/lib/vista";
+import { BotonConmutador } from "./boton-conmutador";
 
 /**
  * Conmutador «Día a día / En profundidad» de la cabecera: dos botones de envío en un
@@ -12,9 +13,9 @@ export function ConmutadorVista({ vista }: { vista: Vista }) {
   return (
     <form action={cambiarVista} className="conmutador-vista" aria-label="Modo de vista">
       {VISTAS.map((v) => (
-        <button key={v} type="submit" name="vista" value={v} aria-pressed={vista === v} className="secundario pequeno">
+        <BotonConmutador key={v} name="vista" value={v} aria-pressed={vista === v} className="secundario pequeno">
           {NOMBRES_VISTA[v]}
-        </button>
+        </BotonConmutador>
       ))}
     </form>
   );

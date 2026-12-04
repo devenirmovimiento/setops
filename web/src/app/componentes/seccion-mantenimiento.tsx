@@ -2,7 +2,7 @@
 // tarea con la última vez, el uso desde entonces, lo que falta y «Hecho hoy». Y los avisos
 // de lo vencido, que salen arriba en los dos modos.
 
-import Link from "next/link";
+import Link from "./enlace";
 import { textoUmbral, textoUso, textosVencido, type EstadoMantenimiento } from "@/lib/mantenimiento";
 import { FormularioDeposito, FormularioHechoHoy } from "./formularios-mantenimiento";
 import { Ayuda, Seccion } from "./compartidos";

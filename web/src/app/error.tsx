@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/componentes/enlace";
 
 /**
  * Error inesperado al dibujar una página. Se muestra dentro de la cabecera de siempre, sin
