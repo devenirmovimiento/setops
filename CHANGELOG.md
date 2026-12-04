@@ -11,6 +11,58 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Navegación: la cabecera marca la sección actual entre «Estaciones · Cultivos · Sistema»
+  y muestra cuántas alertas hay activas; el lema y el conmutador de tema pasan a un pie
+  de página. Nueva página «Sistema» (`/sistema`) con el alta y la búsqueda de
+  estaciones, los canales de alerta y su prueba, la copia de seguridad y el enlace a
+  Cableado, que salen de la portada (allí el alta solo aparece mientras no hay ninguna
+  estación). Migas con todos los niveles, subnavegación «Cultivos | Recetas» y un título
+  propio en la pestaña de cada página.
+- Refresco fiable del panel: los ajustes de la instalación ya no se piden a la placa en
+  cada refresco de 5 s, sino que se guardan un minuto por estación (se releen al
+  cambiarlos desde la web; desde el portal de la placa tardan hasta un minuto en verse).
+  La hora del indicador de refresco es la de los datos del servidor y, si la web deja de
+  responder tres intervalos, lo dice en ámbar; con la pestaña oculta no se refresca.
+- Interruptor «En servicio / Fuera de servicio» en el panel de cada estación (sección
+  «Servicio»), si su firmware anuncia la capacidad `fuera_de_servicio`: en dos pasos, con
+  confirmación. La cabecera del panel y la tarjeta de la portada llevan la etiqueta
+  «Fuera de servicio», el resumen de la portada las cuenta, los actuadores salen con el
+  motivo «fuera de servicio» y queda un evento al cambiarlo (también si se cambia en el
+  portal de la placa). Mientras dura no saltan las alertas de humedad, temperatura, CO₂
+  ni de actuadores, y las que hubiera activas se resuelven; las de conexión, fallo de
+  sensor y reinicio siguen. El simulador implementa `/api/servicio` y lo guarda entre
+  arranques (`--fuera-de-servicio` para empezar así).
+- Documentación: guía de [solución de problemas y mantenimiento](docs/problemas.md) de
+  una caja, enlazada desde el README, `docs/hardware.md` y `web/README.md`.
+- Nebulización por ráfagas en el formulario de consignas: con un firmware que las trae
+  (0.8.0, capacidad `rafagas`), el grupo de humedad lleva «Ráfaga de niebla» y «Reposo
+  tras la ráfaga», con sus rangos, la regla «el reposo, menor que la pausa de seguridad»
+  y el motivo «reposo entre ráfagas» en la tarjeta. Con un firmware anterior esos campos
+  ni se muestran ni se envían. Los perfiles, las recetas y los cambios de fase no los
+  guardan ni los cambian: son de cada caja. El simulador hace las ráfagas y, con
+  `--sin-rafagas`, imita un firmware que no las tiene.
+- Simulador más realista, sin cambiar lo que hace por defecto: `--ambiente ciclo` (el aire
+  de fuera va de 15 °C y 65 % de madrugada a 22 °C y 45 % por la tarde), `--fisica
+  realista` (el aire guarda humedad absoluta: calentar baja la humedad relativa y
+  ventilar acerca temperatura, humedad y CO₂ a los de fuera), `--micelio bajo|medio|alto`
+  (cuánto CO₂ produce), `--deposito-ml` (el depósito se gasta al atomizar), `--velocidad N`
+  (N segundos simulados por segundo real), `--semilla N` (ruido reproducible) y
+  `--escenario` con cinco guiones de fallo deterministas: `deposito-que-se-vacia`,
+  `wifi-inestable`, `reinicios`, `sensor-intermitente` y `puerta-abierta`. La API que
+  sirve no cambia.
+- Cabeceras de seguridad en todas las respuestas (`X-Content-Type-Options`,
+  `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` y una
+  `Content-Security-Policy` que solo permite lo de la propia web; sin HSTS, porque se sirve
+  por HTTP), páginas propias en español de «no encontrado» (404) y de error, con
+  «Reintentar» y un enlace a la portada y sin mensajes internos, y metadatos para que los
+  buscadores no la indexen.
+- API de lectura para integraciones como Home Assistant: `GET /api/v1/estaciones`,
+  `/api/v1/estaciones/<id>` (valores de control, VPD, punto de rocío, actuadores con su
+  motivo, consignas, avisos, alertas activas, cultivo en curso y antigüedad del dato) y
+  `/api/v1/estaciones/<id>/historico?rango=…`. Salen de la memoria del recolector y de
+  SQLite, sin preguntar a las estaciones; solo `GET` y sin caché. Con `SETOPS_CLAVE` piden
+  la sesión o el token de la variable nueva `SETOPS_API_TOKEN` (`Authorization: Bearer`),
+  que no abre nada más. Documentada en `docs/api-web.md`.
 - El cliente de la API de la estación sabe leer `GET /api/historial` (capacidad
   `historial`): tipos, validación campo a campo de cada página y `historial()` en
   `ClienteEstacion`. El simulador guarda y sirve su historial como el firmware. Todavía
@@ -86,7 +138,7 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
-- 0.7.0. Historial de lecturas en la placa: una muestra por minuto de las últimas 24 h
+- 0.9.0. Historial de lecturas en la placa: una muestra por minuto de las últimas 24 h
   (1 440) en un búfer circular en RAM —22,5 KiB de memoria estática, nada en la flash—,
   con la media de temperatura, humedad y CO₂ del minuto (nulo lo que no se pudo medir)
   y la fracción del minuto que estuvo encendido cada actuador. `GET
@@ -94,6 +146,27 @@ publica: «Publicar una versión» en [README.md](README.md).
   240 por respuesta, con `siguiente_s` para la página siguiente; `422
   historial_invalido` si un parámetro no vale. Un reinicio lo vacía. Capacidad nueva
   `historial`. Las respuestas de la API se envían sin copiarlas antes en memoria.
+- 0.8.0. Nebulización por ráfagas con reposo: dos consignas nuevas en `humedad`,
+  `rafaga_s` (de 5 a 600, de fábrica 120) y `reposo_s` (de 0 a 600, de fábrica 0). Con
+  `reposo_s` mayor que 0 los atomizadores nebulizan `rafaga_s`, se apagan `reposo_s` con
+  el motivo nuevo `reposo` y solo entonces se vuelve a mirar la humedad, para que la
+  niebla se reparta antes de decidir. Con los valores de fábrica no cambia nada. El
+  reposo tiene que ser menor que `tiempos_maximos.pausa_s`: así las ráfagas suman hasta
+  el tiempo máximo, después va la pausa de seguridad entera y `sin_efecto` cuenta igual
+  que antes. Unas consignas guardadas por un firmware anterior toman los dos valores de
+  fábrica. Capacidad nueva `rafagas`.
+- 0.7.0. Modo fuera de servicio para una caja montada pero sin usar: `PUT /api/servicio`
+  con `{"fuera_de_servicio": true}` apaga atomizadores, ventilador y calentador con el
+  motivo nuevo `fuera_de_servicio` y el lazo no regula nada hasta reactivarla con
+  `false`; `GET /api/servicio` lo lee y `/api/estado` lleva `fuera_de_servicio`. Se
+  guarda en NVS y se lee antes del primer ciclo del lazo: sobrevive a reinicios y a
+  actualizaciones por WiFi sin encender nada, ni la renovación del arranque. Los sensores
+  siguen midiendo. Solo añade apagado (tiempos máximos, pausas de seguridad y
+  `sin_efecto` siguen contando) y al reactivarla se decide desde apagado con las
+  consignas vigentes. Termina la pausa y corta la prueba, que mientras dure responden
+  `409 fuera_de_servicio`. También en el portal (casilla «Dejar la caja fuera de
+  servicio»). Con `auth: "token"`, `PUT` pide el token. Capacidad nueva
+  `fuera_de_servicio`.
 - 0.6.0. Prueba de salidas para comprobar el cableado: `POST /api/prueba` con
   `{"actuador": "ventilador", "duracion_s": N}` enciende esa salida N segundos (hasta 10
   el ventilador y 5 los atomizadores y el calentador) y la apaga sola; con

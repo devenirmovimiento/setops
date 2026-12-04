@@ -1,0 +1,69 @@
+// Lógica del refresco automático de las páginas (src/app/componentes/auto-refresco.tsx),
+// aparte para poder probarla sin navegador.
+
+/** Intervalos seguidos sin datos nuevos a partir de los cuales se avisa. */
+export const INTERVALOS_SIN_RESPUESTA = 3;
+
+export type EstadoRefresco = "activo" | "pausado" | "sin-respuesta";
+
+export interface EntradaEspera {
+  /** Cada cuántos segundos se pide la página. */
+  segundos: number;
+  /**
+   * Hora del navegador (ms) desde la que se esperan datos nuevos: cuando llegaron los
+   * últimos, o cuando se reanudó o se volvió a la pestaña. Se mide con el reloj del
+   * navegador para no depender de que el del servidor vaya en hora con él.
+   */
+  esperandoDesde_ms: number;
+  /** Hora actual del navegador (ms). */
+  ahora_ms: number;
+}
+
+/** Si han pasado más de `INTERVALOS_SIN_RESPUESTA` intervalos sin datos nuevos. */
+export function sinRespuesta(e: EntradaEspera): boolean {
+  return e.ahora_ms - e.esperandoDesde_ms > INTERVALOS_SIN_RESPUESTA * intervaloMs(e.segundos);
+}
+
+/** El intervalo real entre peticiones: docs/api.md pide no bajar de 5 s. */
+export function intervaloMs(segundos: number): number {
+  return Math.max(5, segundos) * 1000;
+}
+
+export interface EntradaRefresco {
+  segundos: number;
+  pausado: boolean;
+  /** Resultado de `sinRespuesta` para los datos que se ven. */
+  sinRespuesta: boolean;
+  /** Hora (ms) de los datos que se ven: la de la instantánea del servidor. */
+  datos_ms: number;
+  /** Zona en la que se escribe la hora (la de SETOPS_TZ, la misma que el resto de la página). */
+  zona: string;
+}
+
+export interface SalidaRefresco {
+  estado: EstadoRefresco;
+  texto: string;
+}
+
+/** «14:05:09» en la zona dada. */
+export function horaDe(ms: number, zona: string): string {
+  return new Date(ms).toLocaleTimeString("es-ES", {
+    timeZone: zona,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+}
+
+/**
+ * Qué dice el indicador de refresco, siempre con la hora de los datos del servidor y no
+ * la del navegador: en pausa, de qué hora son los datos que se ven; sin respuesta, desde
+ * cuándo no llegan; y si no, que está al día.
+ */
+export function estadoRefresco(e: EntradaRefresco): SalidaRefresco {
+  const hora = horaDe(e.datos_ms, e.zona);
+  if (e.pausado) return { estado: "pausado", texto: `Actualización en pausa · datos de las ${hora}` };
+  if (e.sinRespuesta) return { estado: "sin-respuesta", texto: `Sin respuesta de la web desde las ${hora}` };
+  return { estado: "activo", texto: `Se actualiza cada ${e.segundos} s · datos de las ${hora}` };
+}

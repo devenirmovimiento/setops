@@ -6,7 +6,7 @@ describe("combinarYValidar", () => {
     const r = combinarYValidar(CONSIGNAS_DE_FABRICA, { humedad: { objetivo_pct: 92 }, renovacion: { periodo_s: 600 } });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.consignas.humedad).toEqual({ objetivo_pct: 92, banda_pct: 5 });
+    expect(r.consignas.humedad).toEqual({ objetivo_pct: 92, banda_pct: 5, rafaga_s: 120, reposo_s: 0 });
     expect(r.consignas.renovacion).toEqual({ periodo_s: 600, duracion_s: 60 });
     expect(r.consignas.co2).toEqual(CONSIGNAS_DE_FABRICA.co2);
   });

@@ -10,11 +10,14 @@ export function SeccionPausa({
   estacion,
   pausa,
   conexion,
+  fuera = false,
 }: {
   estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
   /** `pausa` del último estado leído; `undefined` si aún no hay ninguno. */
   pausa: Pausa | undefined;
   conexion: Conexion;
+  /** La caja está fuera de servicio: ya está todo apagado y no hay nada que pausar. */
+  fuera?: boolean;
 }) {
   if (!tieneCapacidad(estacion, CAPACIDADES.pausa)) return null;
   const incompatible = avisoIncompatible(estacion);
@@ -27,6 +30,11 @@ export function SeccionPausa({
       </p>
       {incompatible ? (
         <p className="vacio">No se puede pausar esta estación desde la web: {incompatible}.</p>
+      ) : fuera ? (
+        <p className="vacio">
+          La caja está fuera de servicio: ya está todo apagado, sin límite de tiempo. Para que vuelva a regular,
+          ponla en servicio en <a href="#servicio">«Servicio»</a>.
+        </p>
       ) : conexion === "desconectada" ? (
         <p className="vacio">La estación no responde: no se puede pausar ni reanudar desde aquí.</p>
       ) : (

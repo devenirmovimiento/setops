@@ -34,13 +34,21 @@ constexpr const char* CALIBRACION_CO2 = "calibracion_co2";
 constexpr const char* PAUSA = "pausa";
 // POST /api/prueba, `prueba` y `actuadores.<id>.salida` en GET /api/estado y el motivo `prueba`
 constexpr const char* PRUEBA = "prueba";
+// GET y PUT /api/servicio, `fuera_de_servicio` en GET /api/estado y el motivo
+// `fuera_de_servicio`
+constexpr const char* FUERA_DE_SERVICIO = "fuera_de_servicio";
+// `humedad.rafaga_s` y `humedad.reposo_s` en /api/consignas y el motivo `reposo`
+constexpr const char* RAFAGAS = "rafagas";
 constexpr const char* HISTORIAL = "historial";  // GET /api/historial
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
                                              capacidad::DIAGNOSTICO, capacidad::AJUSTES,
                                              capacidad::CALIBRACION_CO2, capacidad::PAUSA,
-                                             capacidad::PRUEBA, capacidad::HISTORIAL};
+                                             capacidad::PRUEBA,
+                                             capacidad::FUERA_DE_SERVICIO,
+                                             capacidad::RAFAGAS,
+                                             capacidad::HISTORIAL};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -109,15 +117,20 @@ struct Entorno {
   // siempre, esté o no activado el token de las escrituras; vacía = no se puede probar
   // ninguna salida. No sale en ninguna respuesta.
   std::string clave_actualizacion;
+  // Caja fuera de servicio (GET y PUT /api/servicio); el lazo lo mira en cada ciclo. PUT
+  // lo cambia solo si `guardar_fuera_de_servicio` (NVS) devuelve true: lo que se aplica y
+  // lo que queda guardado para el siguiente arranque nunca difieren.
+  bool* fuera_de_servicio = nullptr;
+  std::function<bool(bool)> guardar_fuera_de_servicio;
   // Las muestras por minuto de las últimas 24 h (GET /api/historial); las añade el lazo.
   const Historial* historial = nullptr;
   // Fotografía del momento para /api/estado.
   std::function<Instantanea()> instantanea;
   // Estado de la actualización por WiFi, para /api/info.
   InfoOta ota;
-  // Token de las escrituras (PUT /api/consignas, PUT /api/ajustes, POST
-  // /api/calibracion/co2 y POST y DELETE /api/pausa). Vacío = sin protección, como de fábrica. Es la contraseña de
-  // actualización cuando la persona marca en el portal que también proteja la API
+  // Token de las escrituras (PUT /api/consignas, PUT /api/ajustes, PUT /api/servicio,
+  // POST /api/calibracion/co2 y POST y DELETE /api/pausa). Vacío = sin protección, como
+  // de fábrica. Es la contraseña de actualización cuando la persona marca en el portal que también proteja la API
   // (token_escrituras). No sale en ninguna respuesta.
   std::string token;
 };

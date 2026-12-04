@@ -1019,6 +1019,300 @@ void test_el_estado_de_la_api_lleva_la_pausa_y_su_motivo() {
   TEST_ASSERT_EQUAL(0, d["pausa"]["restante_s"].as<int>());
 }
 
+// --- Fuera de servicio ---
+
+bool algo_encendido(const SalidasControl& s) {
+  return s.atomizador_a.encendido || s.atomizador_b.encendido || s.ventilador.encendido ||
+         s.calentador.encendido || s.ventilador_potencia_pct != 0;
+}
+
+void espera_todo_fuera_de_servicio(const SalidasControl& s) {
+  espera(s.atomizador_a, false, motivo::FUERA_DE_SERVICIO);
+  espera(s.atomizador_b, false, motivo::FUERA_DE_SERVICIO);
+  espera(s.ventilador, false, motivo::FUERA_DE_SERVICIO);
+  espera(s.calentador, false, motivo::FUERA_DE_SERVICIO);
+  TEST_ASSERT_EQUAL(0, s.ventilador_potencia_pct);
+  TEST_ASSERT_EQUAL_UINT32(0, s.atomizador_a.encendido_s);
+  TEST_ASSERT_EQUAL_UINT32(0, s.ventilador.encendido_s);
+  TEST_ASSERT_EQUAL_UINT32(0, s.calentador.encendido_s);
+}
+
+// Caja seca, fría y cargada de CO2: en servicio estaría todo encendido.
+void caja_que_lo_pide_todo() {
+  entradas.humedad_pct = 70.0;
+  entradas.temperatura_c = 15.0;
+  entradas.co2_ppm = 2000;
+}
+
+void test_fuera_de_servicio_todo_queda_apagado_en_el_mismo_ciclo() {
+  caja_que_lo_pide_todo();
+  const SalidasControl& antes = avanzar(0, 10);
+  TEST_ASSERT_TRUE(antes.atomizador_a.encendido && antes.atomizador_b.encendido &&
+                   antes.ventilador.encendido && antes.calentador.encendido);
+
+  entradas.fuera_de_servicio = true;
+  espera_todo_fuera_de_servicio(ciclo(11));
+}
+
+void test_fuera_de_servicio_no_enciende_nada_en_dias() {
+  caja_que_lo_pide_todo();
+  entradas.fuera_de_servicio = true;
+  // Tres días, con sus renovaciones periódicas (cada 900 s), sus bloqueos y sus pausas
+  // de seguridad cumplidos de sobra: nada. De minuto en minuto para no eternizar el test,
+  // y con un tramo segundo a segundo.
+  for (uint32_t t = 0; t <= 4000; t++) TEST_ASSERT_FALSE(algo_encendido(ciclo(t)));
+  for (uint32_t t = 4060; t <= 3 * 86400; t += 60) TEST_ASSERT_FALSE(algo_encendido(ciclo(t)));
+  espera_todo_fuera_de_servicio(lazo->salidas());
+}
+
+void test_tras_un_reinicio_fuera_de_servicio_no_enciende_ni_la_renovacion_del_arranque() {
+  // Un lazo recién creado es lo que hay tras un reinicio o una actualización: en servicio
+  // empezaría la renovación de aire en el primer ciclo.
+  caja_que_lo_pide_todo();
+  entradas.fuera_de_servicio = true;
+  TEST_ASSERT_FALSE(algo_encendido(lazo->salidas()));
+  espera_todo_fuera_de_servicio(ciclo(0));
+  for (uint32_t t = 1; t <= 2000; t++) TEST_ASSERT_FALSE(algo_encendido(ciclo(t)));
+
+  // Reinicios repetidos en cualquier momento, con el uptime que sea y con los sensores
+  // todavía sin lecturas o ya con ellas.
+  const uint32_t arranques[] = {0, 1, 7, 59, 60, 61, 900, 4000000000u};
+  for (uint32_t desde : arranques) {
+    for (int con_sensores = 0; con_sensores < 2; con_sensores++) {
+      delete lazo;
+      lazo = new LazoControl();
+      entradas.sht45_ok = con_sensores == 1;
+      entradas.scd40_ok = con_sensores == 1;
+      for (uint32_t t = 0; t <= 1000; t++) TEST_ASSERT_FALSE(algo_encendido(ciclo(desde + t)));
+      espera_todo_fuera_de_servicio(lazo->salidas());
+    }
+  }
+}
+
+void test_fuera_de_servicio_gana_a_la_prueba_a_la_pausa_y_al_fallo_de_sensor() {
+  entradas.fuera_de_servicio = true;
+  // Ni una prueba de salida (que no debería llegar: la API la rechaza) enciende nada.
+  const Actuador actuadores[] = {Actuador::AtomizadorA, Actuador::AtomizadorB,
+                                 Actuador::Ventilador, Actuador::Calentador};
+  uint32_t t = 0;
+  for (Actuador actuador : actuadores) {
+    entradas.prueba = actuador;
+    entradas.prueba_encendida = true;
+    espera_todo_fuera_de_servicio(ciclo(t++));
+    entradas.prueba_encendida = false;
+    espera_todo_fuera_de_servicio(ciclo(t++));
+  }
+  entradas.prueba = Actuador::Ninguno;
+  // Con pausa de mantenimiento a la vez, el motivo es el de fuera de servicio.
+  entradas.en_pausa = true;
+  espera_todo_fuera_de_servicio(ciclo(t++));
+  entradas.en_pausa = false;
+  // Y con los sensores caídos también.
+  entradas.sht45_ok = false;
+  entradas.scd40_ok = false;
+  espera_todo_fuera_de_servicio(avanzar(t, t + 100));
+}
+
+void test_fuera_de_servicio_el_calentador_no_instalado_sigue_diciendo_no_instalado() {
+  entradas.calentador_instalado = false;
+  entradas.fuera_de_servicio = true;
+  const SalidasControl& s = ciclo(0);
+  espera(s.calentador, false, motivo::NO_INSTALADO);
+  TEST_ASSERT_FALSE(s.calentador.instalado);
+  espera(s.atomizador_a, false, motivo::FUERA_DE_SERVICIO);
+  espera(s.ventilador, false, motivo::FUERA_DE_SERVICIO);
+}
+
+void test_al_volver_a_servicio_regula_con_las_consignas_del_momento() {
+  entradas.fuera_de_servicio = true;
+  avanzar(0, 5000);
+  // Mientras tanto alguien cambió las consignas: valen las nuevas, no las de antes.
+  consignas.humedad_objetivo_pct = 80.0;
+  consignas.temperatura_objetivo_c = 18.0;
+  consignas.co2_maximo_ppm = 1500;
+  entradas.humedad_pct = 78.0;    // dentro de la banda nueva (80 ± 5)
+  entradas.temperatura_c = 17.5;  // dentro de la banda nueva (18 ± 1,5)
+  entradas.co2_ppm = 1200;        // por debajo del máximo nuevo
+  avanzar(5001, 5100);
+
+  entradas.fuera_de_servicio = false;
+  // Desde apagado y dentro de banda no se pide humedad ni calor; lo único que arranca es
+  // la renovación de aire que no se hizo, entera.
+  const SalidasControl& s = ciclo(5101);
+  espera(s.atomizador_a, false, motivo::EN_CONSIGNA);
+  espera(s.atomizador_b, false, motivo::EN_CONSIGNA);
+  espera(s.calentador, false, motivo::EN_CONSIGNA);
+  espera(s.ventilador, true, motivo::RENOVACION);
+  espera(avanzar(5102, 5160).ventilador, true, motivo::RENOVACION);
+  espera(ciclo(5161).ventilador, false, motivo::EN_CONSIGNA);
+
+  // Por debajo de la banda nueva enciende como siempre.
+  entradas.humedad_pct = 70.0;
+  entradas.temperatura_c = 15.0;
+  entradas.co2_ppm = 1600;
+  const SalidasControl& luego = ciclo(5162);
+  espera(luego.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(luego.atomizador_b, true, motivo::BAJO_CONSIGNA);
+  espera(luego.calentador, true, motivo::BAJO_CONSIGNA);
+  espera(luego.ventilador, true, motivo::CO2_ALTO);
+}
+
+void test_al_volver_a_servicio_no_arrastra_lo_que_pedia_antes() {
+  // Venía de abajo: dentro de la banda pero con los actuadores pidiendo.
+  entradas.humedad_pct = 80.0;
+  entradas.temperatura_c = 15.0;
+  avanzar(0, 61);
+  entradas.co2_ppm = 900;
+  ciclo(62);
+  entradas.humedad_pct = 88.0;
+  entradas.temperatura_c = 20.5;
+  entradas.co2_ppm = 750;
+  const SalidasControl& antes = ciclo(63);
+  espera(antes.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(antes.calentador, true, motivo::BAJO_CONSIGNA);
+  espera(antes.ventilador, true, motivo::CO2_ALTO);
+
+  entradas.fuera_de_servicio = true;
+  espera_todo_fuera_de_servicio(avanzar(64, 100));
+  entradas.fuera_de_servicio = false;
+  const SalidasControl& despues = ciclo(101);
+  espera(despues.atomizador_a, false, motivo::EN_CONSIGNA);
+  espera(despues.atomizador_b, false, motivo::EN_CONSIGNA);
+  espera(despues.calentador, false, motivo::EN_CONSIGNA);
+  espera(despues.ventilador, false, motivo::EN_CONSIGNA);
+}
+
+void test_fuera_de_servicio_no_acorta_el_bloqueo_por_tiempo_maximo() {
+  entradas.humedad_pct = 70.0;
+  avanzar(0, 119);
+  // Agota los 120 s: bloqueado 300 s, hasta el 420.
+  espera(ciclo(120).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+
+  entradas.fuera_de_servicio = true;
+  const SalidasControl& fuera = avanzar(121, 200);
+  espera(fuera.atomizador_a, false, motivo::FUERA_DE_SERVICIO);
+  TEST_ASSERT_EQUAL_UINT32(220, fuera.atomizador_a.bloqueo_restante_s);
+
+  // Apagar y encender el modo no sirve para saltarse la pausa de seguridad.
+  entradas.fuera_de_servicio = false;
+  const SalidasControl& despues = ciclo(201);
+  espera(despues.atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(despues.atomizador_b, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL_UINT32(219, despues.atomizador_a.bloqueo_restante_s);
+  espera(avanzar(202, 419).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(ciclo(420).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_un_rato_breve_fuera_de_servicio_no_pone_a_cero_el_tiempo_maximo() {
+  entradas.humedad_pct = 70.0;
+  entradas.temperatura_c = 15.0;
+  avanzar(0, 99);
+  // 100 s encendidos y 60 s fuera de servicio, menos que los 300 s de la pausa de seguridad.
+  entradas.fuera_de_servicio = true;
+  avanzar(100, 160);
+  entradas.fuera_de_servicio = false;
+  espera(ciclo(161).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // A los atomizadores solo les quedaban 20 s de sus 120.
+  espera(avanzar(162, 180).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(181).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  // Y el calentador sigue con su cuenta: 100 s de antes más lo de ahora, de 600.
+  espera(avanzar(182, 660).calentador, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(661).calentador, false, motivo::TIEMPO_MAXIMO);
+}
+
+void test_fuera_de_servicio_no_acorta_el_bloqueo_sin_efecto_ni_quita_su_aviso() {
+  // Depósito vacío: tres ciclos al máximo sin subir la humedad.
+  entradas.humedad_pct = 70.0;
+  uint32_t t = 0;
+  while (!es(ciclo(t).atomizador_a, motivo::SIN_EFECTO)) {
+    t++;
+    TEST_ASSERT_TRUE(t < 2000);
+  }
+  uint32_t bloqueado_en = t;
+
+  entradas.fuera_de_servicio = true;
+  const SalidasControl& fuera = avanzar(t + 1, t + 600);
+  espera(fuera.atomizador_a, false, motivo::FUERA_DE_SERVICIO);
+  TEST_ASSERT_TRUE(fuera.atomizador_a.sin_efecto);
+  TEST_ASSERT_EQUAL_UINT32(BLOQUEO_SIN_EFECTO_S - 600, fuera.atomizador_a.bloqueo_restante_s);
+
+  entradas.fuera_de_servicio = false;
+  espera(ciclo(t + 601).atomizador_a, false, motivo::SIN_EFECTO);
+  espera(avanzar(t + 602, bloqueado_en + BLOQUEO_SIN_EFECTO_S - 1).atomizador_a, false,
+         motivo::SIN_EFECTO);
+  TEST_ASSERT_TRUE(lazo->salidas().atomizador_a.sin_efecto);
+}
+
+void test_entrar_y_salir_de_servicio_nunca_supera_los_tiempos_maximos() {
+  // Caja que lo pide todo y alguien que entra y sale del modo cada pocos segundos, con
+  // varios ritmos: en ninguna ventana de (máximo + pausa) segundos un actuador pasa
+  // encendido más de su máximo, igual que sin tocar el modo.
+  caja_que_lo_pide_todo();
+  consignas.co2_maximo_ppm = 800;
+  const uint32_t ritmos[] = {2, 7, 45, 130, 301};
+  for (uint32_t ritmo : ritmos) {
+    delete lazo;
+    lazo = new LazoControl();
+    entradas.fuera_de_servicio = false;
+    const uint32_t ventana_atomizadores = 120 + 300;
+    const uint32_t ventana_calentador = 600 + 300;
+    const uint32_t total = 6000;
+    static bool atomizador[6001];
+    static bool calentador[6001];
+    for (uint32_t t = 0; t <= total; t++) {
+      entradas.fuera_de_servicio = (t / ritmo) % 2 == 1;
+      const SalidasControl& s = ciclo(t);
+      if (entradas.fuera_de_servicio) TEST_ASSERT_FALSE(algo_encendido(s));
+      atomizador[t] = s.atomizador_a.encendido || s.atomizador_b.encendido;
+      calentador[t] = s.calentador.encendido;
+    }
+    uint32_t suma_atomizador = 0;
+    uint32_t suma_calentador = 0;
+    for (uint32_t t = 0; t <= total; t++) {
+      suma_atomizador += atomizador[t] ? 1 : 0;
+      suma_calentador += calentador[t] ? 1 : 0;
+      if (t >= ventana_atomizadores) suma_atomizador -= atomizador[t - ventana_atomizadores] ? 1 : 0;
+      if (t >= ventana_calentador) suma_calentador -= calentador[t - ventana_calentador] ? 1 : 0;
+      TEST_ASSERT_TRUE(suma_atomizador <= 120);
+      TEST_ASSERT_TRUE(suma_calentador <= 600);
+    }
+  }
+}
+
+void test_el_estado_de_la_api_lleva_el_fuera_de_servicio_y_su_motivo() {
+  caja_que_lo_pide_todo();
+  entradas.fuera_de_servicio = true;
+  avanzar(0, 5);
+  Instantanea foto;
+  foto.uptime_s = 5;
+  foto.fuera_de_servicio = true;
+  volcar_actuadores(lazo->salidas(), foto);
+  // Relés activos a nivel bajo y MOSFET a nivel alto: apagado es el nivel que toca a
+  // cada uno.
+  foto.atomizador_a.pin = 25;
+  foto.atomizador_a.activo_bajo = true;
+  foto.ventilador.pin = 27;
+  foto.ventilador.activo_bajo = false;
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, serializar_estado(foto)) == DeserializationError::Ok);
+  const char* const ids[] = {"atomizador_a", "atomizador_b", "ventilador", "calentador"};
+  for (const char* id : ids) {
+    TEST_ASSERT_FALSE(d["actuadores"][id]["encendido"].as<bool>());
+    TEST_ASSERT_EQUAL_STRING("fuera_de_servicio", d["actuadores"][id]["motivo"].as<const char*>());
+    TEST_ASSERT_EQUAL(0, d["actuadores"][id]["encendido_s"].as<int>());
+  }
+  TEST_ASSERT_EQUAL(0, d["actuadores"]["ventilador"]["potencia_pct"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("alto", d["actuadores"]["atomizador_a"]["salida"]["nivel"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("bajo", d["actuadores"]["ventilador"]["salida"]["nivel"].as<const char*>());
+  TEST_ASSERT_TRUE(d["fuera_de_servicio"].as<bool>());
+  TEST_ASSERT_FALSE(d["pausa"]["activa"].as<bool>());
+
+  foto.fuera_de_servicio = false;
+  d.clear();
+  deserializeJson(d, serializar_estado(foto));
+  TEST_ASSERT_FALSE(d["fuera_de_servicio"].as<bool>());
+}
+
 // --- Lo que ve la web ---
 
 void test_el_estado_de_la_api_refleja_la_decision_y_su_motivo() {
@@ -1419,6 +1713,274 @@ void test_el_estado_de_la_api_lleva_el_motivo_prueba() {
   TEST_ASSERT_EQUAL(4, d["prueba"]["restante_s"].as<int>());
 }
 
+// --- Nebulización por ráfagas con reposo ---
+
+void test_con_rafaga_y_reposo_el_atomizador_alterna() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  // 10 s de niebla...
+  const SalidasControl& empieza = ciclo(0);
+  espera(empieza.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(empieza.atomizador_b, true, motivo::BAJO_CONSIGNA);
+  const SalidasControl& casi = avanzar(1, 9);
+  espera(casi.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  TEST_ASSERT_EQUAL(9, casi.atomizador_a.encendido_s);
+  // ...30 s de reposo, apagados los dos y sin bloqueo...
+  const SalidasControl& reposa = ciclo(10);
+  espera(reposa.atomizador_a, false, motivo::REPOSO);
+  espera(reposa.atomizador_b, false, motivo::REPOSO);
+  TEST_ASSERT_EQUAL(0, reposa.atomizador_a.bloqueo_restante_s);
+  for (uint32_t t = 11; t < 40; t++) espera(ciclo(t).atomizador_a, false, motivo::REPOSO);
+  // ...y, como sigue faltando humedad, otra ráfaga.
+  espera(ciclo(40).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(49).atomizador_b, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(50).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(79).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(80).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // El calentador y el ventilador no saben nada de ráfagas.
+  espera(lazo->salidas().calentador, false, motivo::EN_CONSIGNA);
+}
+
+void test_durante_el_reposo_no_se_decide_con_la_humedad() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  avanzar(0, 10);
+  // La niebla pasa por delante del sensor: un pico por encima de objetivo + banda en
+  // pleno reposo no cuenta como «en consigna».
+  entradas.humedad_pct = 99.0;
+  espera(avanzar(11, 30).atomizador_a, false, motivo::REPOSO);
+  // Repartida, la humedad queda dentro de la banda: al acabar el reposo sigue nebulizando
+  // hasta objetivo + banda, como sin ráfagas.
+  entradas.humedad_pct = 88.0;
+  espera(avanzar(31, 39).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(40).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_si_tras_el_reposo_hay_humedad_no_hay_otra_rafaga() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  avanzar(0, 10);
+  entradas.humedad_pct = 95.0;  // objetivo + banda
+  espera(avanzar(11, 39).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(40).atomizador_a, false, motivo::EN_CONSIGNA);
+  espera(avanzar(41, 200).atomizador_a, false, motivo::EN_CONSIGNA);
+  // Cuando vuelve a faltar, la ráfaga empieza entera.
+  entradas.humedad_pct = 84.0;
+  espera(ciclo(201).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(210).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(211).atomizador_a, false, motivo::REPOSO);
+}
+
+void test_la_rafaga_se_corta_al_llegar_a_consigna() {
+  consignas.humedad_rafaga_s = 60;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  espera(avanzar(0, 20).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  entradas.humedad_pct = 95.0;
+  // En consigna, no en reposo: no queda nada que esperar.
+  espera(ciclo(21).atomizador_a, false, motivo::EN_CONSIGNA);
+  entradas.humedad_pct = 84.0;
+  espera(ciclo(22).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_con_rafagas_nunca_se_supera_el_tiempo_maximo_acumulado() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 60.0;  // no sube: pide niebla todo el rato
+  uint32_t niebla_s = 0;        // segundos encendido desde el último bloqueo
+  int rafagas = 0;
+  int bloqueos = 0;
+  bool antes_encendido = false;
+  bool antes_bloqueado = false;
+  uint32_t primer_bloqueo_s = 0;
+  for (uint32_t t = 0; t < 2000; t++) {
+    const EstadoActuador a = ciclo(t).atomizador_a;
+    const EstadoActuador b = lazo->salidas().atomizador_b;
+    TEST_ASSERT_EQUAL(a.encendido, b.encendido);
+    bool bloqueado = es(a, motivo::TIEMPO_MAXIMO) || es(a, motivo::SIN_EFECTO);
+    if (bloqueado && !antes_bloqueado) {
+      // Ni un segundo más de niebla que `atomizadores_s`, sumando todas las ráfagas.
+      TEST_ASSERT_EQUAL(120, niebla_s);
+      if (bloqueos++ == 0) primer_bloqueo_s = t;
+      niebla_s = 0;
+    }
+    if (a.encendido) {
+      niebla_s++;
+      if (!antes_encendido) rafagas++;
+    } else if (!bloqueado) {
+      TEST_ASSERT_EQUAL_STRING(motivo::REPOSO, a.motivo);
+    }
+    TEST_ASSERT_TRUE(niebla_s <= 120);
+    antes_encendido = a.encendido;
+    antes_bloqueado = bloqueado;
+  }
+  // Doce ráfagas de 10 s hacen los 120 s: la que haría trece ya no enciende, y toca la
+  // pausa de seguridad entera (300 s) antes de la siguiente.
+  TEST_ASSERT_EQUAL(480, primer_bloqueo_s);
+  TEST_ASSERT_TRUE(bloqueos >= 2);
+  TEST_ASSERT_TRUE(rafagas >= 24);
+}
+
+void test_tras_la_pausa_de_seguridad_las_rafagas_empiezan_de_nuevo() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 60.0;
+  const SalidasControl& tope = avanzar(0, 480);
+  espera(tope.atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL(300, tope.atomizador_a.bloqueo_restante_s);
+  espera(avanzar(481, 779).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  // Sin reposo pendiente: enciende en cuanto acaba el bloqueo, y con la ráfaga entera.
+  espera(ciclo(780).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(789).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(790).atomizador_a, false, motivo::REPOSO);
+}
+
+void test_sin_efecto_cuenta_rafagas_equivalentes_a_un_ciclo() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 60.0;  // depósito vacío
+  // Cada 120 s de niebla (12 ráfagas) cuentan como un ciclo al máximo: 480, 1260 y 2040.
+  espera(avanzar(0, 480).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(avanzar(481, 1260).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_FALSE(lazo->salidas().atomizador_a.sin_efecto);
+  for (uint32_t t = 1261; t < 2040; t++) {
+    TEST_ASSERT_FALSE(ciclo(t).atomizador_a.sin_efecto);
+  }
+  const SalidasControl& tope = ciclo(2040);
+  espera(tope.atomizador_a, false, motivo::SIN_EFECTO);
+  espera(tope.atomizador_b, false, motivo::SIN_EFECTO);
+  TEST_ASSERT_TRUE(tope.atomizador_a.sin_efecto);
+  TEST_ASSERT_EQUAL(1800, tope.atomizador_a.bloqueo_restante_s);
+  // Media hora sin una sola ráfaga.
+  for (uint32_t t = 2041; t < 3840; t++) {
+    TEST_ASSERT_FALSE(ciclo(t).atomizador_a.encendido);
+  }
+}
+
+void test_con_rafagas_y_subida_suficiente_no_hay_sin_efecto() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 60.0;
+  for (uint32_t t = 0; t < 4000; t++) {
+    // Sube poco a poco, sin llegar a consigna: 2 puntos o más por cada ciclo de niebla.
+    if (t % 400 == 399 && entradas.humedad_pct < 80.0) entradas.humedad_pct += 2.0;
+    const SalidasControl& s = ciclo(t);
+    TEST_ASSERT_FALSE(s.atomizador_a.sin_efecto);
+    TEST_ASSERT_FALSE(es(s.atomizador_a, motivo::SIN_EFECTO));
+  }
+}
+
+void test_el_reposo_no_cuenta_como_llegar_a_consigna_para_sin_efecto() {
+  // Si el reposo borrara la cuenta de ciclos sin efecto, con ráfagas nunca se detectaría
+  // el depósito vacío: tiene que saltar igual con una ráfaga larga y pocos reposos.
+  consignas.humedad_rafaga_s = 60;
+  consignas.humedad_reposo_s = 60;
+  entradas.humedad_pct = 60.0;
+  bool sin_efecto = false;
+  for (uint32_t t = 0; t < 2000 && !sin_efecto; t++) sin_efecto = ciclo(t).atomizador_a.sin_efecto;
+  TEST_ASSERT_TRUE(sin_efecto);
+}
+
+void test_sin_sht45_el_reposo_se_olvida_y_manda_el_fallo() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  espera(avanzar(0, 15).atomizador_a, false, motivo::REPOSO);
+  entradas.sht45_ok = false;
+  espera(ciclo(16).atomizador_a, false, motivo::FALLO_SENSOR);
+  espera(ciclo(20).atomizador_a, false, motivo::FALLO_SENSOR);
+  // Vuelve el sensor: se decide de nuevo desde apagado, con una ráfaga entera.
+  entradas.sht45_ok = true;
+  espera(ciclo(21).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(30).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(31).atomizador_a, false, motivo::REPOSO);
+  // Y en plena ráfaga, el fallo apaga igual.
+  espera(ciclo(61).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  entradas.sht45_ok = false;
+  espera(ciclo(62).atomizador_a, false, motivo::FALLO_SENSOR);
+}
+
+void test_la_pausa_de_mantenimiento_gana_al_reposo() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  espera(avanzar(0, 15).atomizador_a, false, motivo::REPOSO);
+  entradas.en_pausa = true;
+  espera(ciclo(16).atomizador_a, false, motivo::PAUSA);
+  espera(ciclo(100).atomizador_a, false, motivo::PAUSA);
+  entradas.en_pausa = false;
+  espera(ciclo(101).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_quitar_el_reposo_a_medias_vuelve_a_la_niebla_seguida() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  espera(avanzar(0, 15).atomizador_a, false, motivo::REPOSO);
+  consignas.humedad_reposo_s = 0;
+  espera(ciclo(16).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // Sin reposo, `rafaga_s` no hace nada: sigue hasta el tiempo máximo (lleva 10 s).
+  espera(avanzar(17, 125).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(126).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+}
+
+void test_sin_reposo_la_rafaga_no_cambia_nada() {
+  // Reposo 0 (de fábrica) con una ráfaga corta: niebla seguida hasta el tiempo máximo,
+  // pausa de seguridad y vuelta a empezar, sin pasar nunca por `reposo`.
+  consignas.humedad_rafaga_s = 5;
+  entradas.humedad_pct = 60.0;
+  LazoControl de_fabrica;
+  const Consignas fabrica = consignas_de_fabrica();
+  for (uint32_t t = 0; t < 1500; t++) {
+    const EstadoActuador a = ciclo(t).atomizador_a;
+    const EstadoActuador f = de_fabrica.actualizar(entradas, fabrica).atomizador_a;
+    TEST_ASSERT_EQUAL(f.encendido, a.encendido);
+    TEST_ASSERT_EQUAL_STRING(f.motivo, a.motivo);
+    TEST_ASSERT_EQUAL(f.encendido_s, a.encendido_s);
+    TEST_ASSERT_EQUAL(f.bloqueo_restante_s, a.bloqueo_restante_s);
+    TEST_ASSERT_FALSE(es(a, motivo::REPOSO));
+  }
+}
+
+void test_una_rafaga_mas_larga_que_el_tiempo_maximo_la_corta_el_tiempo_maximo() {
+  consignas.humedad_rafaga_s = 600;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 60.0;
+  espera(avanzar(0, 119).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  const SalidasControl& tope = ciclo(120);
+  espera(tope.atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL(300, tope.atomizador_a.bloqueo_restante_s);
+  espera(avanzar(121, 419).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  espera(ciclo(420).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_la_prueba_de_una_salida_manda_sobre_el_reposo() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  espera(avanzar(0, 15).atomizador_a, false, motivo::REPOSO);
+  entradas.prueba = Actuador::AtomizadorA;
+  entradas.prueba_encendida = true;
+  const SalidasControl& s = ciclo(16);
+  espera(s.atomizador_a, true, motivo::PRUEBA);
+  espera(s.atomizador_b, false, motivo::REPOSO);
+}
+
+void test_las_rafagas_aguantan_el_desbordamiento_del_reloj() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  uint32_t inicio = 0xFFFFFFF0u;
+  espera(ciclo(inicio).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(inicio + 9).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(inicio + 10).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(inicio + 39).atomizador_a, false, motivo::REPOSO);  // ya desbordó
+  espera(ciclo(inicio + 40).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_recien_creado_esta_todo_apagado);
@@ -1474,6 +2036,18 @@ int main(int, char**) {
   RUN_TEST(test_la_pausa_no_acorta_el_bloqueo_sin_efecto_ni_quita_su_aviso);
   RUN_TEST(test_la_pausa_no_pone_a_cero_la_cuenta_de_ciclos_sin_efecto);
   RUN_TEST(test_el_estado_de_la_api_lleva_la_pausa_y_su_motivo);
+  RUN_TEST(test_fuera_de_servicio_todo_queda_apagado_en_el_mismo_ciclo);
+  RUN_TEST(test_fuera_de_servicio_no_enciende_nada_en_dias);
+  RUN_TEST(test_tras_un_reinicio_fuera_de_servicio_no_enciende_ni_la_renovacion_del_arranque);
+  RUN_TEST(test_fuera_de_servicio_gana_a_la_prueba_a_la_pausa_y_al_fallo_de_sensor);
+  RUN_TEST(test_fuera_de_servicio_el_calentador_no_instalado_sigue_diciendo_no_instalado);
+  RUN_TEST(test_al_volver_a_servicio_regula_con_las_consignas_del_momento);
+  RUN_TEST(test_al_volver_a_servicio_no_arrastra_lo_que_pedia_antes);
+  RUN_TEST(test_fuera_de_servicio_no_acorta_el_bloqueo_por_tiempo_maximo);
+  RUN_TEST(test_un_rato_breve_fuera_de_servicio_no_pone_a_cero_el_tiempo_maximo);
+  RUN_TEST(test_fuera_de_servicio_no_acorta_el_bloqueo_sin_efecto_ni_quita_su_aviso);
+  RUN_TEST(test_entrar_y_salir_de_servicio_nunca_supera_los_tiempos_maximos);
+  RUN_TEST(test_el_estado_de_la_api_lleva_el_fuera_de_servicio_y_su_motivo);
   RUN_TEST(test_el_estado_de_la_api_refleja_la_decision_y_su_motivo);
   RUN_TEST(test_la_prueba_se_apaga_sola_al_cumplirse_el_tiempo);
   RUN_TEST(test_la_prueba_rechaza_las_duraciones_fuera_de_rango);
@@ -1495,5 +2069,21 @@ int main(int, char**) {
   RUN_TEST(test_la_prueba_del_ventilador_no_cuenta_como_renovacion);
   RUN_TEST(test_la_prueba_no_cuenta_ciclos_sin_efecto);
   RUN_TEST(test_el_estado_de_la_api_lleva_el_motivo_prueba);
+  RUN_TEST(test_con_rafaga_y_reposo_el_atomizador_alterna);
+  RUN_TEST(test_durante_el_reposo_no_se_decide_con_la_humedad);
+  RUN_TEST(test_si_tras_el_reposo_hay_humedad_no_hay_otra_rafaga);
+  RUN_TEST(test_la_rafaga_se_corta_al_llegar_a_consigna);
+  RUN_TEST(test_con_rafagas_nunca_se_supera_el_tiempo_maximo_acumulado);
+  RUN_TEST(test_tras_la_pausa_de_seguridad_las_rafagas_empiezan_de_nuevo);
+  RUN_TEST(test_sin_efecto_cuenta_rafagas_equivalentes_a_un_ciclo);
+  RUN_TEST(test_con_rafagas_y_subida_suficiente_no_hay_sin_efecto);
+  RUN_TEST(test_el_reposo_no_cuenta_como_llegar_a_consigna_para_sin_efecto);
+  RUN_TEST(test_sin_sht45_el_reposo_se_olvida_y_manda_el_fallo);
+  RUN_TEST(test_la_pausa_de_mantenimiento_gana_al_reposo);
+  RUN_TEST(test_quitar_el_reposo_a_medias_vuelve_a_la_niebla_seguida);
+  RUN_TEST(test_sin_reposo_la_rafaga_no_cambia_nada);
+  RUN_TEST(test_una_rafaga_mas_larga_que_el_tiempo_maximo_la_corta_el_tiempo_maximo);
+  RUN_TEST(test_la_prueba_de_una_salida_manda_sobre_el_reposo);
+  RUN_TEST(test_las_rafagas_aguantan_el_desbordamiento_del_reloj);
   return UNITY_END();
 }

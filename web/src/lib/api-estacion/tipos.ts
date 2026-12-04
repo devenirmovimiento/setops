@@ -68,6 +68,8 @@ export const CAPACIDADES = {
   calibracion_co2: "calibracion_co2",
   pausa: "pausa",
   prueba: "prueba",
+  fuera_de_servicio: "fuera_de_servicio",
+  rafagas: "rafagas",
   historial: "historial",
 } as const;
 
@@ -98,21 +100,29 @@ export interface LecturaScd40 {
 export type MotivoActuador =
   | "en_consigna"
   | "bajo_consigna"
+  | "reposo"
   | "renovacion"
   | "co2_alto"
   | "tiempo_maximo"
   | "sin_efecto"
   | "pausa"
   | "prueba"
+  | "fuera_de_servicio"
   | "fallo_sensor"
   | "no_instalado"
   | (string & {});
+
+/** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas`). */
+export const MOTIVO_REPOSO = "reposo";
 
 /** Motivo de un actuador apagado por la pausa de mantenimiento (`POST /api/pausa`). */
 export const MOTIVO_PAUSA = "pausa";
 
 /** Motivo de un actuador mandado por una prueba de salida (`POST /api/prueba`). */
 export const MOTIVO_PRUEBA = "prueba";
+
+/** Motivo de un actuador apagado porque la caja está fuera de servicio (`PUT /api/servicio`). */
+export const MOTIVO_FUERA_DE_SERVICIO = "fuera_de_servicio";
 
 /**
  * La salida de un actuador en la placa (capacidad `prueba`): para comparar con el LED del
@@ -217,6 +227,16 @@ export interface Prueba {
   restante_s: number;
 }
 
+/**
+ * Caja fuera de servicio (capacidad `fuera_de_servicio`): la respuesta de `GET` y `PUT
+ * /api/servicio`. Mientras lo está no regula nada: todos los actuadores van apagados con
+ * el motivo `fuera_de_servicio`, los sensores siguen midiendo y sobrevive a reinicios y a
+ * actualizaciones hasta que alguien la reactive.
+ */
+export interface Servicio {
+  fuera_de_servicio: boolean;
+}
+
 export interface EstadoEstacion {
   nombre: string;
   /** Como en `/api/info`. Falta en firmwares anteriores a este campo. */
@@ -239,6 +259,13 @@ export interface EstadoEstacion {
   pausa?: Pausa;
   /** Falta en firmwares anteriores a la capacidad `prueba`. */
   prueba?: Prueba;
+  /** La caja no regula nada hasta reactivarla. Falta en firmwares sin la capacidad `fuera_de_servicio`. */
+  fuera_de_servicio?: boolean;
+}
+
+/** `true` si la estación dice que está fuera de servicio. Sin estado o sin el campo, no. */
+export function fueraDeServicio(estado: Pick<EstadoEstacion, "fuera_de_servicio"> | null | undefined): boolean {
+  return estado?.fuera_de_servicio === true;
 }
 
 /**
@@ -269,7 +296,17 @@ export interface HistorialEstacion {
 }
 
 export interface Consignas {
-  humedad: { objetivo_pct: number; banda_pct: number };
+  humedad: {
+    objetivo_pct: number;
+    banda_pct: number;
+    /**
+     * Nebulización por ráfagas: segundos de niebla y segundos de reposo antes de volver a
+     * medir. Con `reposo_s` a 0 la niebla es seguida. Faltan los dos en los firmwares sin
+     * la capacidad `rafagas`: la web entonces ni los muestra ni los envía.
+     */
+    rafaga_s?: number;
+    reposo_s?: number;
+  };
   co2: { maximo_ppm: number };
   temperatura: { objetivo_c: number; banda_c: number };
   renovacion: { periodo_s: number; duracion_s: number };

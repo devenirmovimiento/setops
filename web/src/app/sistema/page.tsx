@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { alertasActivas, motorAlertas } from "@/lib/alertas";
+import { listarEstaciones } from "@/lib/estaciones";
+import { FormularioAlta } from "../componentes/formulario-alta";
+import { PruebaAlertas } from "../componentes/prueba-alertas";
+
+// Cuenta estaciones y alertas en cada visita.
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Sistema" };
+
+/**
+ * Administración de la web, lo que no hace falta en el uso diario: alta de estaciones,
+ * canales de alerta, copia de seguridad y montaje de una caja.
+ */
+export default function Sistema() {
+  const estaciones = listarEstaciones().length;
+  const alertas = alertasActivas().length;
+  const canales = motorAlertas().canales();
+
+  return (
+    <>
+      <section>
+        <h1>Sistema</h1>
+        <p className="vacio">Lo que no hace falta en el día a día: altas, avisos fuera de la web, copias y montaje.</p>
+      </section>
+
+      <section id="estaciones" data-seccion-sistema="estaciones">
+        <h2>Estaciones</h2>
+        <p className="vacio">
+          {estaciones === 0
+            ? "Todavía no hay estaciones."
+            : estaciones === 1
+              ? "Hay 1 estación dada de alta."
+              : `Hay ${estaciones} estaciones dadas de alta.`}{" "}
+          Se dan de alta solas cuando se anuncian por mDNS en la red; si no, escribe su IP o su nombre{" "}
+          <code>setops-&lt;nombre&gt;.local</code>. Para quitar una, usa «Quitar de la lista…» en su tarjeta de la{" "}
+          <Link href="/">portada</Link>.
+        </p>
+        <FormularioAlta />
+      </section>
+
+      <section id="alertas" data-seccion-sistema="alertas">
+        <h2>Alertas</h2>
+        <p className="vacio">
+          {alertas === 0
+            ? "Ahora no hay ninguna alerta activa."
+            : alertas === 1
+              ? "Hay 1 alerta activa, en la tarjeta de su estación en la portada."
+              : `Hay ${alertas} alertas activas, en las tarjetas de sus estaciones en la portada.`}{" "}
+          {canales.length > 0 ? (
+            <>
+              Se notifican por <strong>{canales.join(", ")}</strong> al activarse, al resolverse y, mientras sigan
+              activas, cada cierto tiempo.
+            </>
+          ) : (
+            <>
+              No hay ningún canal de notificación configurado: las alertas solo se ven en la web. Para recibirlas fuera,
+              define <code>SETOPS_NTFY_URL</code>, <code>SETOPS_WEBHOOK_URL</code> o{" "}
+              <code>SETOPS_TELEGRAM_TOKEN</code> y <code>SETOPS_TELEGRAM_CHAT</code> (web/README.md).
+            </>
+          )}
+        </p>
+        <PruebaAlertas hayCanales={canales.length > 0} />
+      </section>
+
+      <section id="copia" data-seccion-sistema="copia">
+        <h2>Copia de seguridad</h2>
+        <p className="meta">
+          <a href="/api/copia" className="enlace-panel" download>
+            Descargar una copia de la base de datos
+          </a>{" "}
+          (estaciones, histórico y perfiles en un archivo SQLite). Se hace en caliente: la web sigue guardando
+          lecturas mientras tanto.
+        </p>
+      </section>
+
+      <section id="montaje" data-seccion-sistema="montaje">
+        <h2>Montaje</h2>
+        <p className="vacio">
+          Para montar o revisar una caja: el esquema de conexión y la tabla de cables están en{" "}
+          <Link href="/cableado">Cableado</Link>.
+        </p>
+      </section>
+    </>
+  );
+}

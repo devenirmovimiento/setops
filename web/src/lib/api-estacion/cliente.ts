@@ -25,6 +25,7 @@ import {
   type MuestraHistorial,
   type Pausa,
   type Prueba,
+  type Servicio,
 } from "./tipos";
 
 /**
@@ -295,6 +296,8 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(diagnostico ? { diagnostico } : {}),
       ...(pausa ? { pausa } : {}),
       ...(prueba ? { prueba } : {}),
+      // Opcional: solo lo mandan los firmwares con la capacidad `fuera_de_servicio`.
+      ...("fuera_de_servicio" in v ? { fuera_de_servicio: booleano(v, "fuera_de_servicio") } : {}),
     };
   });
 }
@@ -309,7 +312,13 @@ export function comprobarConsignas(v: unknown): Consignas {
     const r = objeto(v, "renovacion");
     const m = objeto(v, "tiempos_maximos");
     return {
-      humedad: { objetivo_pct: numero(h, "objetivo_pct", "humedad."), banda_pct: numero(h, "banda_pct", "humedad.") },
+      humedad: {
+        objetivo_pct: numero(h, "objetivo_pct", "humedad."),
+        banda_pct: numero(h, "banda_pct", "humedad."),
+        // Opcionales: solo los mandan los firmwares con la capacidad `rafagas`.
+        ...("rafaga_s" in h ? { rafaga_s: numero(h, "rafaga_s", "humedad.") } : {}),
+        ...("reposo_s" in h ? { reposo_s: numero(h, "reposo_s", "humedad.") } : {}),
+      },
       co2: { maximo_ppm: numero(c, "maximo_ppm", "co2.") },
       temperatura: {
         objetivo_c: numero(t, "objetivo_c", "temperatura."),
@@ -357,6 +366,14 @@ export function comprobarPausa(v: unknown): Pausa {
   return validar("/api/pausa", () => {
     if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
     return leerPausa(v, "");
+  });
+}
+
+/** Valida la respuesta de `GET` y `PUT /api/servicio`. */
+export function comprobarServicio(v: unknown): Servicio {
+  return validar("/api/servicio", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return { fuera_de_servicio: booleano(v, "fuera_de_servicio") };
   });
 }
 
@@ -622,6 +639,19 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarPausa(await this.peticion("DELETE", "/api/pausa"));
+  }
+
+  /**
+   * `PUT /api/servicio` (capacidad `fuera_de_servicio`): pone la caja fuera de servicio
+   * (`true`: todo apagado y sin regular hasta nuevo aviso, también tras un reinicio o una
+   * actualización) o la reactiva (`false`: vuelve a regular con sus consignas). Pedir lo
+   * que ya hay no es un error.
+   */
+  async cambiarServicio(fuera_de_servicio: boolean): Promise<Servicio> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarServicio(await this.peticion("PUT", "/api/servicio", { fuera_de_servicio }));
   }
 
   /**

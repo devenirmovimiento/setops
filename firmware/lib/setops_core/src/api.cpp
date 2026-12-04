@@ -213,11 +213,74 @@ Respuesta pausar(const Peticion& peticion, Entorno& entorno) {
     return respuesta_error(422, "pausa_invalida",
                            "La duración no vale; la pausa sigue como estaba", errores);
   }
+  if (entorno.fuera_de_servicio != nullptr && *entorno.fuera_de_servicio) {
+    return respuesta_error(409, "fuera_de_servicio",
+                           "La caja está fuera de servicio: ya está todo apagado, sin límite "
+                           "de tiempo");
+  }
   uint32_t ahora_s = entorno.reloj_s();
   entorno.pausa->empezar(ahora_s, duracion_s);
   // Quien pausa va a abrir la caja: una prueba de salida a medias se corta ya.
   if (entorno.prueba != nullptr && entorno.reloj_ms) entorno.prueba->cortar(entorno.reloj_ms());
   return respuesta_pausa(*entorno.pausa, ahora_s);
+}
+
+// Lee `fuera_de_servicio` del cuerpo: obligatorio y booleano de verdad (ni 0 ni "true").
+// Cualquier otro campo es un error.
+bool leer_fuera_de_servicio(JsonObjectConst cuerpo, bool& fuera,
+                            std::vector<DetalleError>& errores) {
+  const char* const CAMPO = "fuera_de_servicio";
+  bool visto = false;
+  for (JsonPairConst par : cuerpo) {
+    if (std::strcmp(par.key().c_str(), CAMPO) != 0) {
+      errores.push_back({par.key().c_str(), "campo desconocido"});
+      continue;
+    }
+    visto = true;
+    if (par.value().is<bool>()) {
+      fuera = par.value().as<bool>();
+    } else {
+      errores.push_back({CAMPO, "debe ser true o false"});
+    }
+  }
+  if (!visto) errores.push_back({CAMPO, "falta"});
+  return errores.empty();
+}
+
+Respuesta respuesta_servicio(bool fuera) {
+  JsonDocument documento;
+  servicio_a_json(fuera, documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
+// PUT /api/servicio. Primero se guarda y solo después se aplica: si la NVS falla, la caja
+// sigue como estaba y lo dice, en vez de quedar apagada hasta el siguiente reinicio (o
+// regulando hasta el siguiente reinicio) sin que nadie lo sepa.
+Respuesta cambiar_servicio(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  bool fuera = false;
+  std::vector<DetalleError> errores;
+  if (!leer_fuera_de_servicio(documento.as<JsonObjectConst>(), fuera, errores)) {
+    return respuesta_error(422, "servicio_invalido",
+                           "La petición no vale; la caja sigue como estaba", errores);
+  }
+  // Pedir lo que ya hay no es un error ni gasta una escritura en la NVS.
+  if (fuera == *entorno.fuera_de_servicio) return respuesta_servicio(fuera);
+  if (!entorno.guardar_fuera_de_servicio || !entorno.guardar_fuera_de_servicio(fuera)) {
+    return respuesta_error(500, "error_interno",
+                           "No se pudo guardar el cambio; la caja sigue como estaba");
+  }
+  *entorno.fuera_de_servicio = fuera;
+  if (fuera) {
+    // Lo que hubiera a medias se acaba: al reactivarla no vuelve una pausa vieja ni
+    // sigue una prueba.
+    if (entorno.pausa != nullptr) entorno.pausa->terminar();
+    if (entorno.prueba != nullptr && entorno.reloj_ms) entorno.prueba->cortar(entorno.reloj_ms());
+  }
+  return respuesta_servicio(fuera);
 }
 
 // Un entero dentro de [minimo, maximo]; si no, apunta el motivo en `errores`.
@@ -325,6 +388,10 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
                            "La prueba no vale; no se ha encendido nada", errores);
   }
 
+  if (entorno.fuera_de_servicio != nullptr && *entorno.fuera_de_servicio) {
+    return respuesta_error(409, "fuera_de_servicio",
+                           "La caja está fuera de servicio; ponla en servicio antes de probar");
+  }
   Instantanea foto = entorno.instantanea();
   uint64_t ahora_ms = entorno.reloj_ms();
   switch (entorno.prueba->pedir(actuador, duracion_s, repeticiones, ahora_ms,
@@ -430,7 +497,9 @@ std::string capacidades_txt() {
 }
 
 bool es_escritura(const std::string& metodo, const std::string& ruta) {
-  if (metodo == "PUT") return ruta == "/api/consignas" || ruta == "/api/ajustes";
+  if (metodo == "PUT") {
+    return ruta == "/api/consignas" || ruta == "/api/ajustes" || ruta == "/api/servicio";
+  }
   if (metodo == "POST") return ruta == "/api/calibracion/co2" || ruta == "/api/pausa";
   if (metodo == "DELETE") return ruta == "/api/pausa";
   return false;
@@ -507,6 +576,14 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     // Sin pausa en curso no es un error: el resultado es el mismo.
     entorno.pausa->terminar();
     return respuesta_pausa(*entorno.pausa, entorno.reloj_s());
+  }
+  if (ruta == "/api/servicio") {
+    if (entorno.fuera_de_servicio == nullptr) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return respuesta_servicio(*entorno.fuera_de_servicio);
+    if (metodo == "PUT") return cambiar_servicio(peticion, entorno);
+    return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
   }
   if (ruta == "/api/prueba") {
     if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");

@@ -1,0 +1,215 @@
+// API de lectura de la web para integraciones (docs/api-web.md): `GET /api/v1/estaciones`,
+// `GET /api/v1/estaciones/<id>` y `GET /api/v1/estaciones/<id>/historico`. Solo lee: el
+// estado en vivo sale de la memoria del recolector (src/lib/recolector.ts) y lo demás de
+// SQLite, así que una integración que pregunte cada pocos segundos no añade ni una
+// petición a las estaciones. El acceso (token y sesión) está en api-v1-acceso.ts.
+
+import type { DatabaseSync } from "node:sqlite";
+import { alertasActivas, type Alerta } from "./alertas";
+import type { Consignas, EstadoActuador, EstadoEstacion } from "./api-estacion/tipos";
+import { cultivoEnCurso, diasTranscurridos } from "./cultivos";
+import { db as dbCompartida } from "./db";
+import { buscarEstacion, listarEstaciones, type Estacion } from "./estaciones";
+import { esRangoHistorico, leerHistorico, RANGOS_HISTORICO, type PuntoHistorico, type RangoHistorico } from "./historico";
+import { puntoRocio_c, vpd_kPa } from "./psicrometria";
+import { avisosDe, conexionDe, type Conexion, type EstadoVivo } from "./recolector";
+import { respuestaJson } from "./api-v1-acceso";
+import { zonaHoraria } from "./zona-horaria";
+
+/** De dónde sale el estado en vivo: el recolector (`recolector().vivo`). Nunca sondea. */
+export interface FuenteVivo {
+  vivo(estacionId: number): EstadoVivo | undefined;
+}
+
+/** El id de la ruta, o `null` si no es un entero positivo. */
+export function idDeRuta(id: string): number | null {
+  return /^[1-9]\d{0,9}$/.test(id) ? Number(id) : null;
+}
+
+function iso(ms: number | null | undefined): string | null {
+  return ms === null || ms === undefined ? null : new Date(ms).toISOString();
+}
+
+function redondear(v: number | null, decimales: number): number | null {
+  if (v === null) return null;
+  const f = 10 ** decimales;
+  return Math.round(v * f) / f;
+}
+
+/** Lo que se sabe de cuándo llegó el dato y si la estación responde. */
+function frescura(vivo: EstadoVivo | undefined, ahora: number) {
+  const ultima = vivo?.ultimaRespuesta ?? null;
+  return {
+    conexion: conexionDe(vivo, ahora) as Conexion,
+    ultimo_dato: iso(ultima),
+    edad_dato_s: ultima === null ? null : Math.max(0, Math.round((ahora - ultima) / 1000)),
+  };
+}
+
+function controlDe(estado: EstadoEstacion | null) {
+  const t = estado?.control.temperatura_c ?? null;
+  const hr = estado?.control.humedad_pct ?? null;
+  return {
+    temperatura_c: t,
+    humedad_pct: hr,
+    co2_ppm: estado?.control.co2_ppm ?? null,
+    vpd_kpa: redondear(vpd_kPa(t, hr), 3),
+    punto_rocio_c: redondear(puntoRocio_c(t, hr), 2),
+  };
+}
+
+function actuadorDe(a: EstadoActuador) {
+  return {
+    instalado: a.instalado,
+    encendido: a.encendido,
+    motivo: a.motivo,
+    encendido_s: a.encendido_s,
+    bloqueo_restante_s: a.bloqueo_restante_s,
+    ...(a.potencia_pct === undefined ? {} : { potencia_pct: a.potencia_pct }),
+  };
+}
+
+function alertaDe(a: Alerta) {
+  return {
+    id: a.id,
+    regla: a.regla,
+    clave: a.clave,
+    gravedad: a.gravedad,
+    titulo: a.titulo,
+    mensaje: a.mensaje,
+    desde: iso(a.desde * 1000),
+    activada_en: iso(a.activada_en * 1000),
+  };
+}
+
+function cultivoDe(estacionId: number, ahora: number, db: DatabaseSync, zona: string) {
+  const c = cultivoEnCurso(estacionId, db);
+  if (!c) return null;
+  return {
+    id: c.id,
+    nombre: c.nombre,
+    especie: c.especie,
+    receta: c.receta,
+    inicio: iso(c.inicio * 1000),
+    dia: diasTranscurridos(c.inicio, Math.floor(ahora / 1000), zona),
+    cosechado_g: c.cosechado_g,
+  };
+}
+
+function identidad(e: Estacion) {
+  return { id: e.id, nombre: e.nombre, mac: e.mac };
+}
+
+/** `GET /api/v1/estaciones`. */
+export function listaEstaciones(
+  fuente: FuenteVivo,
+  ahora = Date.now(),
+  db: DatabaseSync = dbCompartida(),
+  zona: string = zonaHoraria(),
+) {
+  const alertas = alertasActivas(undefined, db);
+  return {
+    generado_en: iso(ahora),
+    estaciones: listarEstaciones(db).map((e) => {
+      const vivo = fuente.vivo(e.id);
+      const estado = vivo?.estado ?? null;
+      const cultivo = cultivoDe(e.id, ahora, db, zona);
+      const { vpd_kpa, temperatura_c, humedad_pct, co2_ppm } = controlDe(estado);
+      return {
+        ...identidad(e),
+        ...frescura(vivo, ahora),
+        resumen: {
+          temperatura_c,
+          humedad_pct,
+          co2_ppm,
+          vpd_kpa,
+          en_pausa: estado?.pausa?.activa ?? false,
+          alertas_activas: alertas.filter((a) => a.estacion_id === e.id).length,
+          cultivo: cultivo ? { nombre: cultivo.nombre, dia: cultivo.dia } : null,
+        },
+      };
+    }),
+  };
+}
+
+/** `GET /api/v1/estaciones/<id>`, o `null` si no existe. */
+export function detalleEstacion(
+  id: number,
+  fuente: FuenteVivo,
+  ahora = Date.now(),
+  db: DatabaseSync = dbCompartida(),
+  zona: string = zonaHoraria(),
+) {
+  const e = buscarEstacion(id, db);
+  if (!e) return null;
+  const vivo = fuente.vivo(e.id);
+  const estado = vivo?.estado ?? null;
+  const consignas: Consignas | null = vivo?.consignas ?? null;
+  return {
+    ...identidad(e),
+    version_firmware: estado?.version ?? e.version_firmware,
+    generado_en: iso(ahora),
+    ...frescura(vivo, ahora),
+    uptime_s: estado?.uptime_s ?? null,
+    wifi_rssi_dbm: estado?.wifi_rssi_dbm ?? null,
+    control: controlDe(estado),
+    actuadores: estado ? Object.fromEntries(Object.entries(estado.actuadores).map(([k, a]) => [k, actuadorDe(a)])) : {},
+    pausa: estado?.pausa ? { activa: estado.pausa.activa, restante_s: estado.pausa.restante_s } : null,
+    fallos: estado?.fallos.map((f) => ({ sensor: f.sensor, codigo: f.codigo, mensaje: f.mensaje })) ?? [],
+    consignas,
+    consignas_leidas_en: iso(vivo?.consignasLeidas),
+    avisos: avisosDe(vivo, ahora, e).map((a) => ({ tipo: a.tipo, mensaje: a.mensaje, grave: a.grave ?? false })),
+    alertas_activas: alertasActivas(e.id, db).map(alertaDe),
+    cultivo: cultivoDe(e.id, ahora, db, zona),
+  };
+}
+
+export const RANGO_POR_DEFECTO: RangoHistorico = "24h";
+
+/** El rango de `?rango=`; el de por defecto si falta y `null` si no es uno de los conocidos. */
+export function rangoDeConsulta(valor: string | null): RangoHistorico | null {
+  if (valor === null || valor === "") return RANGO_POR_DEFECTO;
+  return esRangoHistorico(valor) ? valor : null;
+}
+
+export function respuestaRangoInvalido(): Response {
+  return respuestaJson(
+    {
+      error: "rango_invalido",
+      mensaje: `El rango tiene que ser uno de: ${Object.keys(RANGOS_HISTORICO).join(", ")}.`,
+      rangos: Object.keys(RANGOS_HISTORICO),
+    },
+    400,
+  );
+}
+
+/** `GET /api/v1/estaciones/<id>/historico`, o `null` si la estación no existe. */
+export function historicoEstacion(
+  id: number,
+  rango: RangoHistorico,
+  ahora = Date.now(),
+  db: DatabaseSync = dbCompartida(),
+  zona: string = zonaHoraria(),
+): {
+  id: number;
+  nombre: string;
+  rango: RangoHistorico;
+  cubo_s: number;
+  desde_s: number;
+  hasta_s: number;
+  puntos: PuntoHistorico[];
+} | null {
+  const e = buscarEstacion(id, db);
+  if (!e) return null;
+  const hasta_s = Math.floor(ahora / 1000);
+  const { segundos, cubo_s } = RANGOS_HISTORICO[rango];
+  return {
+    id: e.id,
+    nombre: e.nombre,
+    rango,
+    cubo_s,
+    desde_s: hasta_s - segundos,
+    hasta_s,
+    puntos: leerHistorico(e.id, rango, ahora / 1000, db, zona),
+  };
+}

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -5,8 +6,11 @@ import { listarRecetas, resumenReceta } from "@/lib/recetas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { FormularioCultivo } from "../componentes/formularios-cultivo";
 import { ListaCultivos } from "../componentes/lista-cultivos";
+import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Cultivos" };
 
 /** Cultivos de todas las estaciones y alta de uno nuevo (`?estacion=<id>` la deja elegida). */
 export default async function Cultivos({ searchParams }: { searchParams: Promise<{ estacion?: string | string[] }> }) {
@@ -26,6 +30,8 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
 
   return (
     <>
+      <SubnavegacionCultivos actual="cultivos" />
+
       <section>
         <h1>Cultivos</h1>
         <p className="vacio">
@@ -47,7 +53,7 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
           alta.
         </p>
         {estaciones.length === 0 ? (
-          <p className="vacio">Primero da de alta una estación en la portada.</p>
+          <p className="vacio">Primero da de alta una estación en <Link href="/sistema">Sistema</Link>.</p>
         ) : libres.length === 0 ? (
           <p className="vacio">Todas las estaciones tienen un cultivo en curso: cierra uno para empezar otro.</p>
         ) : (
@@ -71,6 +77,22 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
         <section>
           <h2>Cerrados</h2>
           <ListaCultivos cultivos={cerrados} ahora_s={ahora_s} zona={zona} />
+        </section>
+      ) : null}
+
+      {cultivos.length > 0 ? (
+        <section className="exportar">
+          <p>
+            Descargar en CSV los cultivos de todas las estaciones, con lo cosechado y la eficiencia:{" "}
+            <a href="/cultivos/cultivos.csv" download>
+              cultivos
+            </a>{" "}
+            y su diario,{" "}
+            <a href="/cultivos/anotaciones.csv" download>
+              anotaciones
+            </a>
+            . Los une la columna <code>cultivo_id</code>.
+          </p>
         </section>
       ) : null}
     </>

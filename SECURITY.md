@@ -17,6 +17,9 @@ estaciones ni la web**: nada de puertos abiertos en el router ni dominios públi
   para cambiar consignas o ajustes y para calibrar el CO₂.
 - **Contraseña de la web** (opcional, `SETOPS_CLAVE`): pide sesión para ver y cambiar
   cosas, con límite de intentos. Ver [web/README.md](web/README.md).
+- **Token de la API de lectura** (opcional, `SETOPS_API_TOKEN`): con la contraseña puesta,
+  deja leer `/api/v1` a una integración sin sesión; no abre nada más. Ver
+  [docs/api-web.md](docs/api-web.md).
 
 ## Qué no protege
 

@@ -138,7 +138,7 @@ describe("refresco de la info", () => {
       nombre: "caja1-fructificacion",
       version_firmware: "9.0.0",
       version_api: 1,
-      capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "historial"],
+      capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial"],
     });
   });
 
@@ -156,7 +156,7 @@ describe("refresco de la info", () => {
     expect(buscarEstacion(estacion.id, db)?.capacidades).toBeNull();
     await recolector.vuelta();
     const fila = buscarEstacion(estacion.id, db)!;
-    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "historial"] });
+    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial"] });
     expect(tieneCapacidad(fila, "consignas")).toBe(true);
     expect(tieneCapacidad(fila, "ota")).toBe(true);
     expect(tieneCapacidad(fila, "inexistente")).toBe(false);
@@ -229,7 +229,7 @@ describe("validación de /api/estado", () => {
     const bien = fetchFalso({ "/api/consignas": consignas });
     const leidas = await new ClienteEstacion("10.0.0.9", { fetch: bien.f }).consignas();
     expect(leidas).not.toHaveProperty("nuevo_grupo");
-    expect(leidas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5 });
+    expect(leidas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, rafaga_s: 120, reposo_s: 0 });
 
     delete consignas.co2.maximo_ppm;
     const mal = fetchFalso({ "/api/consignas": consignas });

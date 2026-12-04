@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.7.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.9.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -61,7 +61,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.7.0
+[setops] Firmware 0.9.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -222,7 +222,8 @@ dice si está puesta (`ota.habilitado`), nunca cuál es.
 
 Opcional y apagado de fábrica. En el portal, bajo la contraseña de actualización, la
 casilla «Pedir esta contraseña también para cambiar consignas, ajustes, calibrar el
-CO₂ y pausar la caja» hace que `PUT /api/consignas`, `PUT /api/ajustes`,
+CO₂, pausar la caja y ponerla fuera de servicio desde la web» hace que
+`PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`,
 `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` pidan
 `Authorization: Bearer <contraseña>` y respondan `401` sin ella. Es la misma
 contraseña de la actualización (el «token» de [docs/api.md](../docs/api.md),
@@ -338,6 +339,30 @@ hace entera. Solo añade apagado: los tiempos máximos, sus pausas de seguridad 
 bloqueo `sin_efecto` siguen contando igual, así que un actuador bloqueado no vuelve
 antes por haber pausado (`PausaMantenimiento` y `EntradasControl::en_pausa` en
 `lib/setops_core/src/control.h`).
+
+**Fuera de servicio**, para una caja montada pero sin usar: `PUT /api/servicio` con
+`{"fuera_de_servicio": true}` apaga atomizadores, ventilador y calentador con el motivo
+`fuera_de_servicio` y la caja deja de regular hasta que se reactive con `false`. Los
+sensores siguen midiendo y `/api/estado` los sigue dando, con `fuera_de_servicio: true`.
+También se cambia en el portal de configuración, con la casilla «Dejar la caja fuera de
+servicio» (allí se aplica en el reinicio que sigue a guardar):
+
+```sh
+curl -X PUT -H 'Content-Type: application/json' -d '{"fuera_de_servicio": true}' http://setops-caja1.local/api/servicio
+curl http://setops-caja1.local/api/servicio
+```
+
+A diferencia de la pausa, no tiene final y **se guarda en NVS** (clave `fuera_serv`):
+sobrevive a reinicios, cortes de luz y actualizaciones por WiFi, que no tocan la NVS.
+`setup()` la lee antes del primer ciclo del lazo y antes de aplicar ninguna salida, así
+que una caja fuera de servicio arranca con todo apagado, sin la renovación de aire del
+arranque. El cambio se guarda primero y se aplica después: si la NVS falla, responde
+`500` y la caja sigue como estaba. Como la pausa, solo añade apagado (tiempos máximos,
+pausas de seguridad y `sin_efecto` siguen contando) y al reactivarla el lazo decide
+desde apagado con las consignas del momento, empezando por la renovación pendiente.
+Ponerla fuera de servicio termina la pausa y corta la prueba que hubiera, y mientras
+dure no se admite ninguna de las dos (`409 fuera_de_servicio`).
+`EntradasControl::fuera_de_servicio` en `lib/setops_core/src/control.h`.
 
 **Prueba de una salida**, para comprobar el cableado sin flashear programas de prueba:
 `POST /api/prueba` enciende un actuador unos segundos y lo apaga solo; con

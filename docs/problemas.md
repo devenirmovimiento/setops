@@ -1,0 +1,362 @@
+# Solución de problemas y mantenimiento
+
+Cada entrada va como **síntoma → causa probable → qué mirar → qué hacer** y acaba con el
+documento del que sale, donde está el detalle: la [API](api.md), el
+[hardware](hardware.md), el [firmware](../firmware/README.md) o la
+[web](../web/README.md).
+
+El control vive en el ESP32: que la web falle no para las cajas
+([web](../web/README.md)). Para ver qué dice una estación sin pasar por la web (cambia
+`caja1` por su nombre, o usa su IP):
+
+```sh
+curl http://setops-caja1.local/api/info
+curl http://setops-caja1.local/api/estado
+```
+
+## Índice
+
+- [La estación no aparece o sale desconectada](#la-estación-no-aparece-o-sale-desconectada)
+- [En esta dirección responde otra estación](#en-esta-dirección-responde-otra-estación)
+- [No aparece la red del portal](#no-aparece-la-red-del-portal)
+- [Un sensor sale en fallo](#un-sensor-sale-en-fallo)
+- [El SHT45 sale como saturado](#el-sht45-sale-como-saturado)
+- [Los atomizadores llegan a tiempo máximo una y otra vez](#los-atomizadores-llegan-a-tiempo-máximo-una-y-otra-vez)
+- [Un actuador sale como sin efecto](#un-actuador-sale-como-sin-efecto)
+- [El sensor de dióxido de carbono marca valores raros](#el-sensor-de-dióxido-de-carbono-marca-valores-raros)
+- [La estación se reinicia sola](#la-estación-se-reinicia-sola)
+- [La actualización por WiFi falla](#la-actualización-por-wifi-falla)
+- [La web pide un token o una contraseña](#la-web-pide-un-token-o-una-contraseña)
+- [Huecos en las gráficas](#huecos-en-las-gráficas)
+- [Mantenimiento periódico](#mantenimiento-periódico)
+
+## La estación no aparece o sale desconectada
+
+**Síntoma.** La estación no sale en la lista de la web, o sale como **desconectada** (no
+ha respondido en los últimos 25 s), con el último error.
+
+**Causa probable.**
+
+- La estación no tiene corriente o no está en la WiFi.
+- La web no recibe los anuncios mDNS: corre en Docker (donde el descubrimiento viene
+  apagado, `SETOPS_MDNS=no`), en otra subred o VPN, o un cortafuegos los filtra.
+- La IP de la caja ha cambiado y la web sigue llamando a la anterior.
+- El servidor de la web no llega a la caja por HTTP (puerto 80).
+
+**Qué mirar.**
+
+- Desde el equipo donde corre la web: `curl http://<ip>/api/info`.
+- La IP que escribe el puerto serie al conectarse (`pio device monitor`, 115200 baudios).
+- El descubrimiento desde Linux: `avahi-browse -rt _setops._tcp`.
+- El registro de la web: avisa si el mDNS falla.
+
+**Qué hacer.**
+
+- Si la caja no está en la WiFi, ver [No aparece la red del portal](#no-aparece-la-red-del-portal).
+- Da de alta la estación a mano con su IP. Se identifica por la MAC, así que no se
+  duplica.
+- Fija la IP de cada caja con una reserva DHCP en el router.
+- Con Docker en la misma LAN que las cajas puedes probar `network_mode: host` y
+  `SETOPS_MDNS=si`. Si la web está en otra red, enrútala por la VPN.
+- Sin Docker: en Linux hace falta Avahi con `nss-mdns` y el cortafuegos abierto para
+  mDNS; en Windows y macOS, permitir a Node la red privada o las conexiones entrantes
+  (los comandos, en [web/README.md](../web/README.md#requisitos)).
+
+Origen: [web/README.md](../web/README.md) («Requisitos», «Ejecutar en un servidor», «Dar
+de alta estaciones», «Panel e histórico»), [api.md](api.md) («Descubrimiento por mDNS») y
+[firmware/README.md](../firmware/README.md) («Compilar, flashear y probar»).
+
+## En esta dirección responde otra estación
+
+**Síntoma.** Aviso grave «En esta dirección responde otra estación (nombre, MAC)».
+
+**Causa probable.** La IP ha cambiado de dueño con el DHCP: donde estaba una caja ahora
+responde otra.
+
+**Qué mirar.** La MAC del aviso frente a la de la estación que esperabas, y la IP actual
+de cada caja (puerto serie o router).
+
+**Qué hacer.** Da de alta de nuevo la estación con su IP actual y fija las IP con una
+reserva DHCP. Mientras dure el aviso la web **no guarda** esas lecturas.
+
+Origen: [web/README.md](../web/README.md) («Dar de alta estaciones»).
+
+## No aparece la red del portal
+
+**Síntoma.** No se ve la red WiFi `setops-<nombre>` (de fábrica, `setops-` y los 4
+últimos dígitos de la MAC).
+
+**Causa probable.**
+
+- El portal solo se abre si la estación no tiene WiFi configurada o lleva **un minuto**
+  sin conseguir conectarse. Si está conectada, no se abre solo.
+- Se ha cerrado porque la WiFi ha vuelto.
+- La red tiene otro nombre porque se cambió el de la estación.
+
+**Qué mirar.** El puerto serie (115200 baudios): al arrancar dice el nombre de la
+estación y su MAC y, cuando se conecta, su IP.
+
+**Qué hacer.**
+
+1. Mantén pulsado el botón **BOOT** 3 segundos: el portal se abre 5 minutos aunque la
+   estación esté conectada.
+2. Conéctate a la red `setops-<nombre>`. Si no se abre sola la página, entra en
+   `http://192.168.4.1/`.
+3. Si pide contraseña y la pusiste en `secrets.h`, es `PORTAL_CLAVE`.
+
+Origen: [firmware/README.md](../firmware/README.md) («Configurar la WiFi»).
+
+## Un sensor sale en fallo
+
+**Síntoma.** Aviso de fallo de sensor; en `/api/estado`, `ok: false`, valores en `null` y
+una entrada en `fallos` con el código `sin_respuesta`, `crc` o `fuera_de_rango`.
+
+**Qué hace la caja mientras tanto.** Sin SHT45, atomizadores y calentador apagados
+(`fallo_sensor`). Sin SCD40, el ventilador sigue solo con la renovación mínima.
+
+**Causa probable.** El sensor lleva 3 lecturas fallidas seguidas o más de 30 s sin una
+válida. Los documentos no detallan una causa distinta para cada código; lo que hay que
+revisar es el sensor y su bus I²C.
+
+**Qué mirar.**
+
+- El campo `mensaje` y qué sensor es: SHT45 (0x44) o SCD40 (0x62).
+- Alimentación a **3,3 V** desde el pin `3V3` (nunca 5 V ni un GPIO).
+- SDA en el GPIO 21 y SCL en el 22.
+- Resistencias de polarización a 3,3 V en SDA y SCL (si ninguna placa de sensor las trae,
+  4,7 kΩ en cada línea).
+- Cable corto (orientativamente menos de 50 cm) y lejos de los cables de las cargas.
+
+**Qué hacer.** Corrige el cableado. Un fallo suelto no tumba el sensor, y si los dos
+fallan 3 veces seguidas el firmware intenta liberar el bus I²C por su cuenta. En los
+primeros 30 s tras arrancar es normal `ok: false` sin entrada en `fallos`, igual que en
+el SCD40 justo después de calibrarlo.
+
+Origen: [api.md](api.md) («`GET /api/estado`»), [hardware.md](hardware.md) («Sensores») y
+[firmware/README.md](../firmware/README.md) («Qué hace con los sensores»).
+
+## El SHT45 sale como saturado
+
+**Síntoma.** Fallo `saturado` en el SHT45; sin niebla ni calor.
+
+**Causa probable.** El sensor se ha condensado: 60 s seguidos al 100 % de humedad.
+
+**Qué mirar.** Dónde está el sensor respecto a la niebla, y el aviso «Riesgo de
+condensación» de la web.
+
+**Qué hacer.** El firmware enciende solo el calentador interno del sensor 1 s por minuto
+hasta que se recupera. Si se repite, coloca el SHT45 lejos de la niebla y protegido.
+
+Origen: [firmware/README.md](../firmware/README.md) («Qué hace con los sensores»),
+[hardware.md](hardware.md) («Lo que falta o hay que comprobar») y
+[web/README.md](../web/README.md) («Panel e histórico»).
+
+## Los atomizadores llegan a tiempo máximo una y otra vez
+
+**Síntoma.** Motivo `tiempo_maximo` repetido, o la alerta «Actuador en tiempo máximo» (3
+veces en una hora).
+
+**Causa probable.** Los atomizadores agotan `tiempos_maximos.atomizadores_s` antes de que
+la humedad llegue a objetivo + banda, que es cuando se apagan.
+
+**Qué mirar.**
+
+- La gráfica de humedad y las franjas de actividad: ¿sube la humedad mientras nebulizan?
+- El agua del depósito.
+- Las consignas: objetivo y banda de humedad, tiempo máximo y pausa.
+- Cuánto ventila la caja (renovación y CO₂ máximo): el ventilador extrae aire y mete aire
+  fresco.
+
+**Qué hacer.** Rellena el depósito si falta agua y revisa que los dos atomizadores
+nebulizan. El tiempo máximo es una salvaguarda: tras agotarlo, el actuador descansa
+`pausa_s` y no se puede saltar. Si cambias las consignas, hazlo dentro de los
+[rangos válidos](api.md#rangos-válidos). Si además no sube la humedad, acabará en
+[sin efecto](#un-actuador-sale-como-sin-efecto).
+
+Origen: [api.md](api.md) («`GET /api/consignas`», «Comportamiento ante fallos») y
+[web/README.md](../web/README.md) («Alertas y notificaciones»).
+
+## Un actuador sale como sin efecto
+
+**Síntoma.** Motivo y fallo `sin_efecto`, con bloqueo de 30 minutos. En los atomizadores:
+«El atomizador A no sube la humedad: revisa el agua del depósito».
+
+**Causa probable.** Agotó su tiempo máximo 3 veces seguidas sin subir su variable al
+menos 2 puntos de humedad (atomizadores) o 0,5 °C (calentador). Lo típico en los
+atomizadores es el **depósito vacío**, con los discos trabajando en seco, que los daña.
+
+**Qué mirar.**
+
+- Agua en el depósito y estado de los discos.
+- La placa del atomizador: si pide pulsar un botón para arrancar, hace falta
+  `ATOMIZADOR_POR_PULSO`.
+- El cableado de la salida (MOSFET o relé, carga y fuente de 5 V).
+
+**Qué hacer.**
+
+- Rellena el depósito. Al acabar el bloqueo la caja prueba un solo ciclo; si tampoco
+  sube, otros 30 minutos. El aviso desaparece cuando un ciclo logra la subida mínima o la
+  variable llega a consigna.
+- Para comprobar el cableado, usa «Probar las salidas» (pasos y tabla de diagnóstico en
+  [Comprobar cada salida recién cableada](hardware.md#comprobar-cada-salida-recién-cableada)).
+  No se puede probar una salida mientras está bloqueada, y los atomizadores se prueban
+  siempre con agua.
+
+Origen: [api.md](api.md) («Comportamiento ante fallos»), [hardware.md](hardware.md) y
+[firmware/README.md](../firmware/README.md) («Qué hace con los actuadores»).
+
+## El sensor de dióxido de carbono marca valores raros
+
+**Síntoma.** Al aire libre marca claramente otra cosa que 400–450 ppm, las dos cajas
+abiertas y juntas se llevan más de 100 ppm, o las lecturas bajan semana a semana.
+
+**Causa probable.**
+
+- `altitud_m` sin poner o mal: sin ella el sensor da de menos (del orden de un 1 % por
+  cada 100 m).
+- Autocalibración activada en una cámara que no se ventila a fondo cada semana: el sensor
+  va bajando sus lecturas.
+- Deriva normal sin recalibrar.
+
+**Qué mirar.** `altitud_m` y `co2_autocalibracion` (panel, «Ajustes de la instalación», o
+`GET /api/ajustes`) y que `sensores.scd40.configurado` de `/api/estado` sea `true`.
+
+**Qué hacer.**
+
+1. Pon la altitud correcta.
+2. Deja la autocalibración apagada, salvo que la caja se abra y ventile varios minutos al
+   menos una vez por semana.
+3. Calibra **al aire libre**, siguiendo
+   «Altitud y calibración del CO₂» de [hardware.md](hardware.md). Nunca
+   dentro de la cámara en marcha ni en una habitación cerrada con gente.
+
+Si la calibración falla: `no_preparado` quiere decir que el sensor no lleva 3 minutos
+midiendo sin fallos (espera y repite); `calibracion_rechazada`, que sigue con la que
+tenía; `error_interno`, que no se sabe si se aplicó (mira `fallos` y repite).
+
+Origen: [hardware.md](hardware.md) («Altitud y calibración del CO₂») y [api.md](api.md)
+(«`POST /api/calibracion/co2`»).
+
+## La estación se reinicia sola
+
+**Síntoma.** Eventos de reinicio (`uptime_s` vuelve a empezar), o alerta de reinicio con
+`diagnostico.motivo_reinicio` en `perro_guardian` o `caida_tension`.
+
+**Causa probable.**
+
+- `caida_tension`: caída o pico de tensión. Lo primero que hay que sospechar es una
+  fuente insuficiente o que los arranques de las cargas hunden la tensión de la placa.
+- `perro_guardian`: el firmware se colgó (o entró en pánico el perro guardián de tareas).
+  La placa arranca con todo apagado.
+
+**Qué mirar.**
+
+- `diagnostico` en `/api/estado`: `motivo_reinicio`, `memoria_minima_bytes` (si baja día
+  tras día, hay una fuga) y `ciclo_maximo_ms` (lo normal, poco más de 250).
+- Fuente de las cargas: **al menos 3 A por caja**, mejor 4 A.
+- ESP32 por su USB, con su propio cargador, y masa común con la fuente de las cargas.
+- El condensador de 470–1000 µF junto a las borneras de 5 V.
+
+**Qué hacer.** Para `caida_tension`, separa las dos alimentaciones o usa una fuente de
+4 A, añade el condensador y mide el consumo
+([Presupuesto de corriente](hardware.md#presupuesto-de-corriente)). No conectes a la vez
+el USB y el pin `5V`/`VIN` sin comprobar que la placa lleva un diodo entre los dos. Para
+`perro_guardian`, mira qué versión de firmware lleva y el puerto serie.
+La etapa de potencia de [hardware.md](hardware.md#etapa-de-potencia-y-alimentación) es
+una propuesta sin probar: confírmala con tus piezas.
+
+Origen: [api.md](api.md) («`GET /api/estado`»), [hardware.md](hardware.md) («Etapa de
+potencia y alimentación») y [web/README.md](../web/README.md) («Alertas y
+notificaciones»).
+
+## La actualización por WiFi falla
+
+**Síntoma.** El panel o `tools/ota.sh` no actualizan la estación.
+
+| Error | Causa probable | Qué hacer |
+|---|---|---|
+| `403 ota_desactivado` | La estación no tiene contraseña de actualización | Ponla en el portal (botón **BOOT** 3 s) o con `OTA_CLAVE` en `secrets.h` |
+| `401 no_autorizado` | La contraseña falta o no es correcta | Escríbela bien. Si se ha olvidado, solo queda flashear por USB la **imagen completa**, que borra WiFi, consignas y contraseña ([Poner la contraseña](../firmware/README.md#poner-la-contraseña)) |
+| `503 ocupado` | El firmware en marcha aún está a prueba (60 s) o la estación se está reiniciando | Espera a que pase el minuto de prueba y repite |
+| `413` o `422 firmware_invalido` | El archivo no cabe, no es un firmware de ESP32 o no coincide el MD5 | Sube la aplicación (`firmware.bin`), no la imagen `-completo.bin`. Sigue en uso el anterior |
+
+**Qué mirar.** `curl http://<estación>/api/info`: `ota.habilitado`, `ota.confirmado` y
+`version`. En la web, los eventos de la estación guardan el resultado.
+
+**Otros casos.**
+
+- Un firmware anterior al 0.3.0 no se puede actualizar por WiFi: flashéalo una vez por
+  USB con `pio run -e esp32dev -t upload`.
+- La subida se corta: la estación sigue con el firmware anterior sin reiniciar.
+- Vuelve con la versión de antes: puede ser una vuelta atrás (el nuevo se reinició durante
+  la prueba) o el mismo archivo. No la desenchufes ni guardes en el portal en ese minuto.
+
+Origen: [api.md](api.md) («`POST /api/ota`»), [firmware/README.md](../firmware/README.md)
+(«Actualizar por WiFi») y [web/README.md](../web/README.md) («Actualizar el firmware»).
+
+## La web pide un token o una contraseña
+
+**Síntoma.** El panel muestra «Token de la estación», cambiar consignas o ajustes falla
+diciendo que la estación pide un token, o la API responde `401 no_autorizado`.
+
+**Causa probable.** En el portal de esa estación está marcada la casilla que protege los
+cambios (anuncia `auth: "token"`). Si antes funcionaba, la contraseña ha cambiado.
+
+**Qué mirar.** `auth` en `/api/info`.
+
+**Qué hacer.** Escribe en el panel la **contraseña de actualización** de la caja: ese es
+el token. Para dejar de pedirlo, abre el portal (botón **BOOT** 3 s), desmarca la casilla
+y escribe la contraseña actual.
+
+Es otra cosa distinta:
+
+- La página `/entrar` pide `SETOPS_CLAVE`, la contraseña de acceso a la web.
+- «Probar las salidas» y «Actualizar el firmware» piden la contraseña de actualización en
+  cada envío, haya token o no.
+
+Origen: [api.md](api.md) («Autenticación»), [firmware/README.md](../firmware/README.md)
+(«Proteger los cambios con la contraseña») y [web/README.md](../web/README.md)
+(«Contraseña de acceso», «Panel e histórico»).
+
+## Huecos en las gráficas
+
+**Síntoma.** Tramos sin línea en el histórico.
+
+**Causa probable.**
+
+- La estación o la web estaban apagadas, o la estación desconectada (también durante una
+  actualización del firmware).
+- En su dirección respondía otra estación: esas lecturas no se guardan.
+- La web no pudo escribir en el SQLite (sale como aviso grave).
+- `SETOPS_RECOLECTOR=no`: el histórico solo crece con alguna página abierta.
+- Retención (`SETOPS_RETENCION_DIAS`) menor que el rango: las gráficas de 24 h, 7 y 30
+  días empiezan donde empieza lo que queda.
+- Justo tras actualizar la web, 90 días y 1 año pueden salir incompletos mientras se
+  calculan los resúmenes por hora.
+
+**Qué mirar.** Los eventos de la estación (desconexión, reconexión, reinicio, otra
+estación), los avisos del panel, `GET /api/salud` de la web (`ultimaLectura` y
+`recolector`) y su registro.
+
+**Qué hacer.** Arregla la causa. Para no perder datos, deja la web en un equipo o servidor
+siempre encendido. Los huecos ya producidos se quedan; la caja siguió controlando sola si
+tenía corriente.
+
+Origen: [web/README.md](../web/README.md) («Ejecutar en un servidor», «Panel e
+histórico»).
+
+## Mantenimiento periódico
+
+| Tarea | Cuándo | Cómo |
+|---|---|---|
+| Rellenar el depósito de agua | Sin plazo fijado en los documentos; siempre que salga `sin_efecto` | Con la caja en pausa (**«Pausar la caja»**) |
+| Limpiar los discos de los atomizadores | Sin plazo fijado en los documentos | Con la caja en pausa. No los hagas funcionar en seco: se dañan |
+| Cambiar el filtro HEPA | Sin plazo fijado en los documentos | Hay un filtro de repuesto en la [lista de materiales](hardware.md#lista-de-materiales-para-dos-cajas) |
+| Calibrar el CO₂ | Unas **dos veces al año** o entre cultivos; además, al estrenar el sensor o la caja, al cambiar la altitud y si marca raro | Al aire libre (pasos en [hardware.md](hardware.md), «Calibrar») |
+
+La pausa apaga atomizadores, ventilador y calentador de 1 a 30 minutos y la caja vuelve
+sola a regular ([api.md](api.md), «`POST /api/pausa`»; en la web, 10, 20 o 30 minutos).
+
+Origen: [hardware.md](hardware.md), [api.md](api.md),
+[firmware/README.md](../firmware/README.md) («Qué hace con los actuadores») y
+[web/README.md](../web/README.md) («Pausar la caja»).

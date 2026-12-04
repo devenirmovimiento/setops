@@ -2,15 +2,17 @@
 
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
 // ajustes de instalación (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
-// pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), probar sus salidas
+// pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), ponerla fuera de
+// servicio y reactivarla (PUT /api/servicio), probar sus salidas
 // al cablear (POST /api/prueba), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
 // guardar el token que la estación pide en las escrituras.
 // La llamada a la estación sale del servidor.
 
 import { revalidatePath } from "next/cache";
 import { exigirSesion } from "@/lib/sesion-servidor";
+import { cacheAjustes } from "@/lib/ajustes-en-cache";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "@/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
@@ -56,6 +58,7 @@ import {
   anotarFinPausa,
   anotarPausa,
   anotarPruebaSalida,
+  anotarServicio,
 } from "@/lib/eventos";
 import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware } from "@/lib/ota";
 import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
@@ -87,7 +90,11 @@ function fallo(mensaje: string, detalles: DetalleError[] = []): EstadoAccionCons
 
 function valoresDe(datos: FormData): ValoresFormulario {
   const valores: ValoresFormulario = {};
-  for (const c of CAMPOS) valores[c.ruta] = String(datos.get(c.ruta) ?? "");
+  for (const c of CAMPOS) {
+    // Un campo de la caja que el formulario no traía (la estación no lo tiene) no se lee.
+    if (c.deLaCaja && !datos.has(c.ruta)) continue;
+    valores[c.ruta] = String(datos.get(c.ruta) ?? "");
+  }
   return valores;
 }
 
@@ -114,7 +121,10 @@ export async function cambiarConsignas(
 
   let original: Consignas;
   try {
-    const r = combinarYValidar(CONSIGNAS_DE_FABRICA, JSON.parse(String(datos.get("original") ?? "")));
+    const crudo: unknown = JSON.parse(String(datos.get("original") ?? ""));
+    // Lo que vio la persona, con o sin ráfagas según el firmware de la estación.
+    const fabrica = tieneRafagas(crudo) ? CONSIGNAS_DE_FABRICA : sinRafagas(CONSIGNAS_DE_FABRICA);
+    const r = combinarYValidar(fabrica, crudo);
     if (!r.ok) throw new Error("original no válido");
     original = r.consignas;
   } catch {
@@ -183,7 +193,7 @@ export async function guardarPerfilPropio(
 ): Promise<EstadoAccionConsignas> {
   await exigirSesion();
   const nombre = String(datos.get("nombre_perfil") ?? "");
-  const leido = leerValores(valoresDe(datos), GRUPOS_PERFIL);
+  const leido = leerValores(valoresDe(datos), GRUPOS_PERFIL, { soloPerfil: true });
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
   try {
     const { perfil, nuevo } = guardarPerfil(nombre, leido.cambio);
@@ -271,6 +281,8 @@ export async function cambiarAjustes(
     const previa = combinarYValidarAjustes(actuales, leido.cambio);
     if (!previa.ok) return falloAjustes("Hay ajustes que no valen; no se ha cambiado nada.", previa.detalles);
     const nuevos = await cliente.cambiarAjustes(leido.cambio);
+    // El panel los guarda un minuto: el siguiente render los vuelve a pedir ya.
+    cacheAjustes().olvidar(estacion.id);
     try {
       anotarCambioAjustes(estacion.id, actuales, nuevos);
     } catch (e) {
@@ -460,6 +472,63 @@ export async function pausarCaja(_previo: EstadoAccionPausa | null, datos: FormD
   }
 }
 
+export interface EstadoAccionServicio {
+  ok: boolean;
+  mensaje: string;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Pone la caja fuera de servicio (`fuera=1`) o la reactiva (`fuera=0`) con `PUT
+ * /api/servicio`. Anota el evento y sondea la estación para que el panel y la portada
+ * enseñen ya el estado nuevo.
+ */
+export async function cambiarServicio(
+  _previo: EstadoAccionServicio | null,
+  datos: FormData,
+): Promise<EstadoAccionServicio> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionServicio => ({ ok, mensaje, marca: Date.now() });
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const pedido = datos.get("fuera");
+  if (pedido !== "1" && pedido !== "0") return respuesta(false, "No se ha cambiado nada: la petición no vale.");
+  const fuera = pedido === "1";
+  const sigue = fuera ? "La caja sigue regulando como estaba" : "La caja sigue fuera de servicio";
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `No se ha cambiado nada: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.fuera_de_servicio)) {
+    return respuesta(false, "El firmware de esta estación no admite ponerla fuera de servicio: actualízalo.");
+  }
+
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const servicio = await cliente.cambiarServicio(fuera);
+    try {
+      anotarServicio(estacion.id, servicio.fuera_de_servicio, "web");
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el cambio de servicio: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    revalidatePath("/");
+    return respuesta(
+      true,
+      servicio.fuera_de_servicio
+        ? `«${estacion.nombre}» queda fuera de servicio: atomizadores, ventilador y calentador apagados hasta que la reactives. Los sensores siguen midiendo.`
+        : `«${estacion.nombre}» vuelve a estar en servicio: regula con sus consignas.`,
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      return respuesta(false, `No se ha podido cambiar: ${e.message}. ${sigue}.`);
+    }
+    console.error(e);
+    return respuesta(false, `No se ha cambiado nada por un error de la web. ${sigue}.`);
+  }
+}
+
 export interface EstadoAccionPrueba {
   ok: boolean;
   mensaje: string;
@@ -567,6 +636,8 @@ export async function actualizarFirmwareEstacion(
       { recolector: recolector() },
     );
     if (resultado.enviado) {
+      // Un firmware nuevo puede traer otros ajustes: el panel los vuelve a leer.
+      cacheAjustes().olvidar(estacion.id);
       // Sondeo inmediato: el panel enseña ya la versión nueva, sin esperar al siguiente.
       const alDia = buscarEstacion(estacion.id);
       if (alDia) await recolector().sondearEstacion(alDia).catch(() => {});

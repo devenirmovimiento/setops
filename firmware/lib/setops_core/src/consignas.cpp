@@ -22,6 +22,8 @@ struct Campo {
 const Campo CAMPOS[] = {
     {"humedad", "objetivo_pct", &Consignas::humedad_objetivo_pct, nullptr, 60, 98, 0.5},
     {"humedad", "banda_pct", &Consignas::humedad_banda_pct, nullptr, 1, 10, 0.5},
+    {"humedad", "rafaga_s", nullptr, &Consignas::humedad_rafaga_s, 5, 600, 1},
+    {"humedad", "reposo_s", nullptr, &Consignas::humedad_reposo_s, 0, 600, 1},
     {"co2", "maximo_ppm", nullptr, &Consignas::co2_maximo_ppm, 400, 5000, 1},
     {"temperatura", "objetivo_c", &Consignas::temperatura_objetivo_c, nullptr, 10, 30, 0.1},
     {"temperatura", "banda_c", &Consignas::temperatura_banda_c, nullptr, 0.5, 5, 0.1},
@@ -137,6 +139,13 @@ void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores) {
       errores.push_back({"humedad", "objetivo_pct − banda_pct debe ser como mínimo 50 (es " +
                                         formatear_numero(bajo) + ")"});
     }
+    // El reposo tiene que ser más corto que la pausa de seguridad: así nunca pone a cero
+    // la cuenta del tiempo máximo, las ráfagas suman hasta agotarlo y `sin_efecto` sigue
+    // contando ciclos de `atomizadores_s` de niebla.
+    if (!tiempos_mal && c.humedad_reposo_s >= c.max_pausa_s) {
+      errores.push_back({"humedad.reposo_s", "debe ser menor que tiempos_maximos.pausa_s (" +
+                                                 std::to_string(c.max_pausa_s) + ")"});
+    }
   }
   if (!temperatura_mal) {
     double alto = c.temperatura_objetivo_c + c.temperatura_banda_c;
@@ -174,6 +183,8 @@ Consignas consignas_de_fabrica() {
   Consignas c;
   c.humedad_objetivo_pct = 90;
   c.humedad_banda_pct = 5;
+  c.humedad_rafaga_s = 120;
+  c.humedad_reposo_s = 0;
   c.co2_maximo_ppm = 800;
   c.temperatura_objetivo_c = 21;
   c.temperatura_banda_c = 1.5;

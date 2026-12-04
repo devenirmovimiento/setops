@@ -28,6 +28,8 @@ export type TipoEvento =
   | "pausa"
   | "pausa_fin"
   | "prueba_salida"
+  | "fuera_de_servicio"
+  | "en_servicio"
   | (string & {});
 
 export interface NuevoEvento {
@@ -268,6 +270,8 @@ export function anotarFinPausa(
   origen: "web" | "estacion",
   ts_s?: number,
   db?: DatabaseSync,
+  /** La pausa se acabó porque la caja pasó a fuera de servicio: no vuelve a regular. */
+  fueraDeServicio = false,
 ): number | null {
   return anotarEvento(
     estacionId,
@@ -277,7 +281,9 @@ export function anotarFinPausa(
       mensaje:
         origen === "web"
           ? "Caja reanudada desde la web: vuelve a regular"
-          : "Fin de la pausa de mantenimiento: la caja vuelve a regular",
+          : fueraDeServicio
+            ? "Fin de la pausa de mantenimiento: la caja queda fuera de servicio"
+            : "Fin de la pausa de mantenimiento: la caja vuelve a regular",
       datos: { origen },
     },
     ts_s,
@@ -323,4 +329,49 @@ export function anotarPruebaSalida(
     ts_s,
     db,
   );
+}
+
+/**
+ * Apunta que la caja queda fuera de servicio o vuelve a estar en servicio (`PUT
+ * /api/servicio`): pedido desde la web o visto por el recolector (`origen: "estacion"`)
+ * cuando alguien lo cambió por otro lado (el portal de la placa, otra web).
+ */
+export function anotarServicio(
+  estacionId: number,
+  fuera: boolean,
+  origen: "web" | "estacion",
+  ts_s?: number,
+  db?: DatabaseSync,
+): number | null {
+  const como = origen === "web" ? "desde la web" : "(no pedido desde la web)";
+  return anotarEvento(
+    estacionId,
+    {
+      tipo: fuera ? "fuera_de_servicio" : "en_servicio",
+      gravedad: "info",
+      mensaje: fuera
+        ? `Caja fuera de servicio ${como}: no regula nada hasta que se reactive; los sensores siguen midiendo`
+        : `Caja en servicio otra vez ${como}: vuelve a regular con sus consignas`,
+      datos: { origen },
+    },
+    ts_s,
+    db,
+  );
+}
+
+/**
+ * El último evento de servicio (`fuera_de_servicio` o `en_servicio`) de una estación, o
+ * `null`. Con él el recolector no repite lo que ya anotó la acción del panel.
+ */
+export function ultimoEventoDeServicio(
+  estacionId: number,
+  db: DatabaseSync = dbCompartida(),
+): { tipo: "fuera_de_servicio" | "en_servicio"; ts: number } | null {
+  const fila = db
+    .prepare(
+      `SELECT tipo, ts FROM eventos WHERE estacion_id = ? AND tipo IN ('fuera_de_servicio', 'en_servicio')
+        ORDER BY ts DESC, id DESC LIMIT 1`,
+    )
+    .get(estacionId) as { tipo: "fuera_de_servicio" | "en_servicio"; ts: number } | undefined;
+  return fila ?? null;
 }
