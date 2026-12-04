@@ -1,11 +1,23 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buscarEstacion } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { ListaEventos } from "../../../componentes/lista-eventos";
+import { Migas } from "../../../componentes/migas";
 
 export const dynamic = "force-dynamic";
+
+function estacionPedida(id: string) {
+  return /^\d+$/.test(id) ? buscarEstacion(Number(id)) : null;
+}
+
+/** Título de la pestaña: «Eventos · caja1 · Estaciones · setops». */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const estacion = estacionPedida((await params).id);
+  return { title: estacion ? `Eventos · ${estacion.nombre} · Estaciones` : "Estación no encontrada" };
+}
 
 /** Registro completo de eventos de una estación, por páginas (`?pagina=2`). */
 export default async function EventosEstacion({
@@ -17,7 +29,7 @@ export default async function EventosEstacion({
 }) {
   const { id } = await params;
   const { pagina: paginaPedida } = await searchParams;
-  const estacion = /^\d+$/.test(id) ? buscarEstacion(Number(id)) : null;
+  const estacion = estacionPedida(id);
   if (!estacion) notFound();
   const pedida = typeof paginaPedida === "string" && /^\d+$/.test(paginaPedida) ? Number(paginaPedida) : 1;
   const { eventos, total, pagina, paginas, porPagina } = listarEventos(estacion.id, { pagina: pedida });
@@ -26,9 +38,13 @@ export default async function EventosEstacion({
 
   return (
     <>
-      <p className="migas">
-        <Link href={`/estaciones/${estacion.id}`}>← {estacion.nombre}</Link>
-      </p>
+      <Migas
+        niveles={[
+          { texto: "Estaciones", href: "/" },
+          { texto: estacion.nombre, href: `/estaciones/${estacion.id}` },
+          { texto: "Eventos" },
+        ]}
+      />
 
       <section>
         <h1>Eventos de {estacion.nombre}</h1>

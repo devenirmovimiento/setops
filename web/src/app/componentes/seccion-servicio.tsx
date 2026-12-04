@@ -5,6 +5,7 @@
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import type { Conexion } from "@/lib/recolector";
+import { enlaceVista, type Vista } from "@/lib/vista";
 import { FormularioServicio } from "./formulario-servicio";
 
 /** Etiqueta «Fuera de servicio» para cabeceras y tarjetas: texto además de color. */
@@ -20,28 +21,39 @@ export function SeccionServicio({
   estacion,
   fuera,
   conexion,
+  vista = "profundo",
 }: {
   estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
   /** `fuera_de_servicio` del último estado leído; `undefined` si aún no hay ninguno o no lo trae. */
   fuera: boolean | undefined;
   conexion: Conexion;
+  /**
+   * En día a día no lleva el párrafo que explica para qué sirve (lo que va a pasar ya lo
+   * dice la confirmación del interruptor); sin ella, va todo.
+   */
+  vista?: Vista;
 }) {
   // `capacidades` null = aún sin leer (alta anterior): no se sabe, no se enseña nada.
   if (estacion.capacidades === null) return null;
   const incompatible = avisoIncompatible(estacion);
+  // «Firmware» solo está en profundidad: desde el día a día el enlace lleva allí.
+  const firmware =
+    vista === "profundo" ? "#firmware" : enlaceVista(`/estaciones/${estacion.id}`, {}, "profundo", "firmware");
   return (
     <section id="servicio">
       <h2>Servicio</h2>
-      <p>
-        Si la caja está montada pero no la usas, ponla fuera de servicio: deja de nebulizar, ventilar y calentar
-        hasta que la reactives, también después de un reinicio o de actualizar el firmware. Los sensores siguen
-        midiendo y el histórico se sigue guardando. Mientras tanto no saltan alertas de humedad, temperatura, CO₂ ni
-        de actuadores; las de conexión, de fallo de sensor y de reinicio sí.
-      </p>
+      {vista === "profundo" ? (
+        <p>
+          Si la caja está montada pero no la usas, ponla fuera de servicio: deja de nebulizar, ventilar y calentar
+          hasta que la reactives, también después de un reinicio o de actualizar el firmware. Los sensores siguen
+          midiendo y el histórico se sigue guardando. Mientras tanto no saltan alertas de humedad, temperatura, CO₂ ni
+          de actuadores; las de conexión, de fallo de sensor y de reinicio sí.
+        </p>
+      ) : null}
       {!tieneCapacidad(estacion, CAPACIDADES.fuera_de_servicio) ? (
         <p className="vacio">
           El firmware de esta estación no admite ponerla fuera de servicio (capacidad <code>fuera_de_servicio</code>,
-          desde la versión 0.7.0). Actualízalo en «Firmware» para tener el interruptor aquí.
+          desde la versión 0.7.0). Actualízalo en <a href={firmware}>«Firmware»</a> para tener el interruptor aquí.
         </p>
       ) : incompatible ? (
         <p className="vacio">No se puede cambiar el servicio de esta estación desde la web: {incompatible}.</p>
