@@ -7,24 +7,11 @@ import {
   type EstadoActuador,
   type EstadoEstacion,
 } from "@/lib/api-estacion/tipos";
+import { duracion } from "@/lib/duracion";
+import { explicarActuador, type ContextoExplicacion, type TonoExplicacion } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
-import { frenteConsigna, type Magnitud } from "@/lib/portada";
+import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
 import { Minigrafica } from "./minigrafica";
-
-const MOTIVOS: Record<string, string> = {
-  en_consigna: "en consigna",
-  bajo_consigna: "bajo consigna",
-  reposo: "reposo entre ráfagas",
-  renovacion: "renovación",
-  co2_alto: "CO₂ alto",
-  tiempo_maximo: "tiempo máximo",
-  sin_efecto: "sin efecto",
-  pausa: "en pausa",
-  prueba: "prueba de salida",
-  fuera_de_servicio: "fuera de servicio",
-  fallo_sensor: "fallo de sensor",
-  no_instalado: "no instalado",
-};
 
 const MOTIVOS_REINICIO: Record<string, string> = {
   perro_guardian: "perro guardián (el firmware se colgó)",
@@ -49,29 +36,29 @@ function numero(valor: number | null, decimales: number): string {
   return valor === null ? "—" : valor.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
 }
 
-export function duracion(segundos: number): string {
-  if (segundos < 60) return `${segundos} s`;
-  if (segundos < 3600) return `${Math.floor(segundos / 60)} min ${segundos % 60} s`;
-  const h = Math.floor(segundos / 3600);
-  if (h < 48) return `${h} h ${Math.floor((segundos % 3600) / 60)} min`;
-  return `${Math.floor(h / 24)} d ${h % 24} h`;
-}
-
-function Actuador({ id, a }: { id: string; a: EstadoActuador }) {
+/** Una salida instalada: nombre, encendida o apagada, y la frase de qué hace y por qué. */
+function Salida({ id, a, contexto }: { id: string; a: EstadoActuador; contexto: ContextoExplicacion }) {
   if (!a.instalado) return null;
-  let detalle = MOTIVOS[a.motivo] ?? a.motivo;
-  if (a.encendido && a.encendido_s > 0) detalle += ` · ${duracion(a.encendido_s)}`;
-  if (a.encendido && a.potencia_pct !== undefined) detalle += ` · ${a.potencia_pct} %`;
-  if (a.bloqueo_restante_s > 0) detalle += ` · bloqueado ${duracion(a.bloqueo_restante_s)}`;
-  const aviso = a.motivo === "tiempo_maximo" || a.motivo === "sin_efecto" || a.motivo === "fallo_sensor";
+  const { frase, tono } = explicarActuador(id, a, contexto);
+  const potencia = a.encendido && a.potencia_pct !== undefined ? ` · al ${a.potencia_pct} %` : "";
   return (
-    <li className={a.encendido ? "actuador encendido" : aviso ? "actuador alerta" : "actuador"}>
+    <li className={CLASE_TONO[tono]} data-salida={id} data-motivo={a.motivo}>
       <span className="nombre">{NOMBRES_ACTUADOR[id] ?? id}</span>
       <span className="estado">{a.encendido ? "encendido" : "apagado"}</span>
-      <span className="detalle">{detalle}</span>
+      <span className="detalle">
+        {frase}
+        {potencia}
+      </span>
     </li>
   );
 }
+
+const CLASE_TONO: Record<TonoExplicacion, string> = {
+  activo: "actuador encendido",
+  normal: "actuador",
+  alerta: "actuador alerta",
+  detenido: "actuador detenido",
+};
 
 /** Las tres medidas principales, con lo que necesita su minigráfica. */
 const MEDIDAS = [
@@ -89,77 +76,102 @@ const MEDIDAS = [
   tono: "hr" | "co2" | "temp";
 }[];
 
+type Historico24h = { puntos: PuntoHistorico[]; desde_s: number; hasta_s: number };
+
 /**
- * Tarjeta con el estado del momento. Opcionales, para la portada: `consignas` añade junto
- * a cada medida si está en consigna, por debajo o por encima (en texto), e `historico`
- * (las últimas 24 h de la caché) una minigráfica por medida. Sin valores en el
- * histórico no se dibuja ninguna.
+ * Las tres medidas principales. Con `consignas`, junto a cada una su objetivo y si está en
+ * consigna, por debajo o por encima (en texto, no solo con color); con `historico` (las
+ * últimas 24 h de la caché), su minigráfica. Fuera de servicio no se compara con nada:
+ * decir «por debajo» de una consigna que nadie persigue confunde.
  */
-export function TarjetaEstado({
+export function MedidasPrincipales({
   estado,
   consignas,
   historico,
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
-  historico?: { puntos: PuntoHistorico[]; desde_s: number; hasta_s: number };
+  historico?: Historico24h;
 }) {
   const { control } = estado;
-  const reinicio = textoReinicio(estado.diagnostico);
-  // Fuera de servicio no regula: decir «por debajo» de una consigna que nadie persigue confunde.
-  const fuera = fueraDeServicio(estado);
+  const frente = fueraDeServicio(estado) ? null : consignas;
+  return (
+    <dl className="medidas">
+      {MEDIDAS.map((m) => {
+        const v = control[m.campo];
+        const estadoMedida = frenteConsigna(m.magnitud, v, frente);
+        const objetivo = objetivoMedida(m.magnitud, frente);
+        return (
+          <div key={m.magnitud} data-medida={m.magnitud}>
+            <dt>{m.titulo}</dt>
+            <dd>
+              {numero(v, m.decimales)}
+              <small> {m.unidad}</small>
+            </dd>
+            {estadoMedida ? (
+              <dd className={estadoMedida === "en consigna" ? "frente-consigna" : "frente-consigna fuera"}>
+                {estadoMedida}
+              </dd>
+            ) : null}
+            {objetivo ? <dd className="objetivo-medida">{objetivo}</dd> : null}
+            {historico ? (
+              <dd className="mini">
+                <Minigrafica
+                  serie={historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] }))}
+                  desde_s={historico.desde_s}
+                  hasta_s={historico.hasta_s}
+                  unidad={m.unidad}
+                  decimales={m.decimalesMini}
+                  minimoRango={m.minimoRango}
+                  tono={m.tono}
+                />
+              </dd>
+            ) : null}
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/** VPD y punto de rocío, derivadas de la temperatura y la humedad: sin una de las dos, la raya de «sin dato». */
+export function MedidasDerivadas({ control }: { control: EstadoEstacion["control"] }) {
+  return (
+    <dl className="medidas secundarias">
+      <div>
+        <dt>VPD</dt>
+        <dd>
+          {numero(vpd_kPa(control.temperatura_c, control.humedad_pct), 2)}
+          <small> kPa</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Punto de rocío</dt>
+        <dd>
+          {numero(puntoRocio_c(control.temperatura_c, control.humedad_pct), 1)}
+          <small> °C</small>
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+/**
+ * Las salidas instaladas, cada una con la frase de qué hace y por qué
+ * (`explicarActuador`), y delante el aviso de fuera de servicio o de pausa si lo hay.
+ * Sin `consignas`, las frases no citan umbrales.
+ */
+export function ListaSalidas({ estado, consignas }: { estado: EstadoEstacion; consignas?: Consignas | null }) {
+  const contexto: ContextoExplicacion = {
+    control: estado.control,
+    consignas,
+    pausa: estado.pausa,
+    prueba: estado.prueba,
+    fallos: estado.fallos,
+  };
   return (
     <>
-      <dl className="medidas">
-        {MEDIDAS.map((m) => {
-          const v = control[m.campo];
-          const frente = frenteConsigna(m.magnitud, v, fuera ? null : consignas);
-          return (
-            <div key={m.magnitud}>
-              <dt>{m.titulo}</dt>
-              <dd>
-                {numero(v, m.decimales)}
-                <small> {m.unidad}</small>
-              </dd>
-              {frente ? (
-                <dd className={frente === "en consigna" ? "frente-consigna" : "frente-consigna fuera"}>{frente}</dd>
-              ) : null}
-              {historico ? (
-                <dd className="mini">
-                  <Minigrafica
-                    serie={historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] }))}
-                    desde_s={historico.desde_s}
-                    hasta_s={historico.hasta_s}
-                    unidad={m.unidad}
-                    decimales={m.decimalesMini}
-                    minimoRango={m.minimoRango}
-                    tono={m.tono}
-                  />
-                </dd>
-              ) : null}
-            </div>
-          );
-        })}
-      </dl>
-      {/* Derivadas de la temperatura y la humedad: sin una de las dos, la raya de «sin dato». */}
-      <dl className="medidas secundarias">
-        <div>
-          <dt>VPD</dt>
-          <dd>
-            {numero(vpd_kPa(control.temperatura_c, control.humedad_pct), 2)}
-            <small> kPa</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Punto de rocío</dt>
-          <dd>
-            {numero(puntoRocio_c(control.temperatura_c, control.humedad_pct), 1)}
-            <small> °C</small>
-          </dd>
-        </div>
-      </dl>
-
-      {fuera ? (
+      {fueraDeServicio(estado) ? (
         <p className="nota-pausa nota-servicio" data-servicio="fuera">
           <strong>Fuera de servicio:</strong> la caja no regula nada (atomizadores, ventilador y calentador apagados)
           hasta que la reactives. Los sensores siguen midiendo.
@@ -172,15 +184,47 @@ export function TarjetaEstado({
       ) : null}
       <ul className="actuadores">
         {Object.entries(estado.actuadores).map(([id, a]) => (
-          <Actuador key={id} id={id} a={a} />
+          <Salida key={id} id={id} a={a} contexto={contexto} />
         ))}
       </ul>
+    </>
+  );
+}
 
+/** Tiempo en marcha, cobertura WiFi y, si no fue al darle corriente, el último reinicio. */
+export function PieDiagnostico({ estado }: { estado: EstadoEstacion }) {
+  const reinicio = textoReinicio(estado.diagnostico);
+  return (
+    <>
       <p className="meta">
         En marcha desde hace {duracion(estado.uptime_s)}
         {estado.wifi_rssi_dbm !== null ? ` · WiFi ${estado.wifi_rssi_dbm} dBm` : ""}
       </p>
       {reinicio ? <p className="meta reinicio">{reinicio}</p> : null}
+    </>
+  );
+}
+
+/**
+ * Tarjeta con el estado del momento: todas las piezas de arriba, en orden. `consignas`
+ * añade a cada medida su objetivo y su estado frente a él, y a cada salida los umbrales en
+ * su frase; `historico`, las minigráficas de la portada.
+ */
+export function TarjetaEstado({
+  estado,
+  consignas,
+  historico,
+}: {
+  estado: EstadoEstacion;
+  consignas?: Consignas | null;
+  historico?: Historico24h;
+}) {
+  return (
+    <>
+      <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} />
+      <MedidasDerivadas control={estado.control} />
+      <ListaSalidas estado={estado} consignas={consignas} />
+      <PieDiagnostico estado={estado} />
     </>
   );
 }

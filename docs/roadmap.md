@@ -114,7 +114,7 @@ el uso diario, y «En profundidad», que añade a la vista el resto.
 - [x] Refresco fiable del panel: ajustes en caché y hora real de los datos
 - [x] Confirmar antes de borrar anotaciones, recetas y perfiles
 - [x] Cabecera con sección actual, página «Sistema», migas y títulos
-- [ ] Cada salida dice qué hace y por qué; cada medida, cómo va frente a su objetivo
+- [x] Cada salida dice qué hace y por qué; cada medida, cómo va frente a su objetivo
 - [ ] Modo diario y modo profundidad: preferencia, conmutador y portada
 - [ ] Página de la estación en los dos modos, por grupos y con índice
 - [ ] Sistema visual: escalas de tipografía, espaciado y radios

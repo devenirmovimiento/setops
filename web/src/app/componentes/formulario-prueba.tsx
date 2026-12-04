@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { PRUEBAS_DEL_PANEL, nivelDe, type PruebaDelPanel } from "@/lib/api-estacion/prueba";
 import { IDS_ACTUADOR, NOMBRES_ACTUADOR, type EstadoEstacion, type IdActuador } from "@/lib/api-estacion/tipos";
 import { probarSalida, type EstadoAccionPrueba } from "../estaciones/[id]/acciones";
-import { duracion } from "./tarjeta-estado";
+import { duracion } from "@/lib/duracion";
 
 const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
 

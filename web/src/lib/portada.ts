@@ -31,6 +31,21 @@ export function frenteConsigna(
   return "en consigna";
 }
 
+function num(v: number): string {
+  return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+}
+
+/**
+ * El objetivo de una medida para ponerlo junto a ella: «objetivo 90 ± 5 %», «máx. 800 ppm»,
+ * «objetivo 22 ± 2 °C». `null` si las consignas aún no se han leído.
+ */
+export function objetivoMedida(magnitud: Magnitud, consignas: Consignas | null | undefined): string | null {
+  if (!consignas) return null;
+  if (magnitud === "co2") return `máx. ${num(consignas.co2.maximo_ppm)} ppm`;
+  if (magnitud === "humedad") return `objetivo ${num(consignas.humedad.objetivo_pct)} ± ${num(consignas.humedad.banda_pct)} %`;
+  return `objetivo ${num(consignas.temperatura.objetivo_c)} ± ${num(consignas.temperatura.banda_c)} °C`;
+}
+
 function cuenta(n: number, singular: string, plural: string): string {
   return `${n} ${n === 1 ? singular : plural}`;
 }

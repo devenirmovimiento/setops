@@ -70,6 +70,8 @@ describe("web contra el simulador", () => {
       expect(trozo).toContain('data-conexion="conectada"');
       expect(trozo).toContain(">conectada<");
     }
+    // Cada tarjeta lleva sus salidas, cada una con su frase.
+    expect(pagina.match(/data-salida="ventilador"[^>]*>[\s\S]*?<span class="detalle">[A-Z][^<]{15,}</g)).toHaveLength(2);
     // Resumen de todas las estaciones encima de las tarjetas.
     expect(pagina).toMatch(/<p class="resumen-portada"[^>]*>2 estaciones, 2 conectadas · \d+ alertas? activas? · \d+ cultivos? en curso<\/p>/);
   });
@@ -87,6 +89,17 @@ describe("web contra el simulador", () => {
       // Un número (con coma decimal en es-ES), no la raya de «sin dato».
       expect(dd).toMatch(/^\d[\d.]*(,\d+)?$/);
     }
+    // Junto a cada medida, su estado frente a la consigna en texto y su objetivo.
+    const bloques = [...medidas.matchAll(/<div data-medida="([^"]+)">([\s\S]*?)<\/div>/g)];
+    expect(bloques.map((b) => b[1])).toEqual(["humedad", "co2", "temperatura"]);
+    for (const [, magnitud, bloque] of bloques) {
+      expect(bloque, `estado de ${magnitud}`).toMatch(/class="frente-consigna[^"]*">(en consigna|por debajo|por encima)</);
+      expect(bloque, `objetivo de ${magnitud}`).toMatch(/class="objetivo-medida">(objetivo \d[\d,]* ± \d[\d,]* (%|°C)|máx\. \d+ ppm)</);
+    }
+    // Cada salida dice qué hace y por qué con una frase, no con el motivo de dos palabras.
+    const salidas = [...pagina.matchAll(/data-salida="([^"]+)"[^>]*>[\s\S]*?<span class="detalle">([^<]+)</g)];
+    expect(salidas.map((s) => s[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
+    for (const [, id, frase] of salidas) expect(frase, `frase de ${id}`).toMatch(/^[A-ZÁÉÍÓÚ].{15,}/);
 
     const graficas = pagina.match(/<figure class="grafica [^"]*"/g) ?? [];
     expect(graficas).toHaveLength(4);
@@ -177,7 +190,7 @@ describe("web contra el simulador", () => {
       expect(seccion(pagina)).toContain("La caja está en pausa:");
       expect(seccion(pagina)).toMatch(/<button[^>]*name="reanudar"[^>]*>Reanudar<\/button>/);
       expect(pagina).toContain("En pausa de mantenimiento: todo apagado");
-      expect(pagina).toContain('<span class="detalle">en pausa');
+      expect(pagina).toContain('<span class="detalle">Parado por la pausa de mantenimiento');
       expect(pagina).not.toContain('<span class="estado">encendido</span>');
     } finally {
       sim.estacion.reanudar();
@@ -206,7 +219,7 @@ describe("web contra el simulador", () => {
       expect(seccion(pagina)).toContain(">Poner en servicio…</button>");
       // En la cabecera, con texto; todo apagado con su motivo; y las medidas siguen.
       expect(pagina).toMatch(/<h1>caja1<\/h1><span class="insignia-servicio"[^>]*>Fuera de servicio<\/span>/);
-      expect(pagina.match(/<span class="detalle">fuera de servicio/g)).toHaveLength(4);
+      expect(pagina.match(/<span class="detalle">Fuera de servicio: la caja no regula nada/g)).toHaveLength(4);
       expect(pagina).not.toContain('<span class="estado">encendido</span>');
       expect(pagina).toMatch(/<dt>Humedad<\/dt><dd>\d/);
       // Ni pausa ni prueba mientras dure.
