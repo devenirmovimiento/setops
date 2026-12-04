@@ -89,6 +89,31 @@ describe("datos del cableado", () => {
     expect(e.conexiones.some((c) => c.red === "5v" && (c.de.startsWith("flotador.") || c.a.startsWith("flotador.")))).toBe(false);
   });
 
+  it("la sonda del sustrato va a 3,3 V, con datos en el GPIO 4 y la resistencia entre datos y 3,3 V", () => {
+    const e = esquema("sonda-sustrato");
+    const esp = e.componentes.find((c) => c.id === "esp32")!;
+    const datos = esp.bornes.find((b) => b.pin === "PIN_SONDA_SUSTRATO")!;
+    expect(datos.rotulo).toBe("GPIO 4");
+    // Solo informa: no gobierna ningún actuador.
+    expect(datos.salida).toBeUndefined();
+    const cables = e.conexiones.filter((c) => c.a.startsWith("sonda.") || c.a.startsWith("resistencia."));
+    expect(cables.map((c) => [c.de, c.a, c.red])).toEqual([
+      ["esp32.v3_sustrato", "sonda.vdd", "3v3"],
+      ["esp32.sustrato", "sonda.dq", "dato"],
+      ["esp32.gnd_sustrato", "sonda.gnd", "gnd"],
+      ["esp32.v3_sustrato", "resistencia.r1", "3v3"],
+      ["esp32.sustrato", "resistencia.r2", "dato"],
+    ]);
+    expect(e.componentes.find((c) => c.id === "resistencia")!.detalle).toContain("4,7 kΩ");
+    // Nada de la sonda toca los 5 V de las cargas.
+    const deLaSonda = (extremo: string) => extremo.startsWith("sonda.") || extremo.startsWith("resistencia.");
+    expect(e.conexiones.some((c) => c.red === "5v" && (deLaSonda(c.de) || deLaSonda(c.a)))).toBe(false);
+    // En el dibujo, la resistencia se une con un nudo al cable de 3,3 V y otro al de datos:
+    // dos nudos más de esos colores que en la caja base (que tiene los del 3V3 y el SCL del bus).
+    const nudos = (id: Variante) => esquemaSvg(id).match(/<circle class="esq-nudo-(naranja|amarillo)" [^>]*r="4"\/>/g)!.length;
+    expect(nudos("sonda-sustrato")).toBe(nudos("base") + 2);
+  });
+
   it("las direcciones I²C son 0x44 (SHT45) y 0x62 (SCD40)", () => {
     expect(I2C).toEqual({ sht45: 0x44, scd40: 0x62 });
     for (const id of IDS) {
@@ -131,12 +156,14 @@ describe("datos del cableado", () => {
     expect(pines("con-calentador")).toEqual([21, 22, 25, 26, 27, 33]);
     expect(pines("atomizador-por-pulso")).toEqual([18, 19, 21, 22, 25, 26, 27]);
     expect(pines("sensor-deposito")).toEqual([21, 22, 25, 26, 27, 32]);
+    expect(pines("sonda-sustrato")).toEqual([4, 21, 22, 25, 26, 27]);
     expect(esquema("base").componentes.some((c) => c.tipo === "calentador")).toBe(false);
     expect(esquema("con-calentador").componentes.some((c) => c.tipo === "calentador")).toBe(true);
     expect(esquema("atomizador-por-pulso").componentes.filter((c) => c.tipo === "contacto")).toHaveLength(2);
     // El flotador solo está en su variante: es opcional.
     for (const id of IDS) {
       expect(esquema(id).componentes.filter((c) => c.tipo === "flotador")).toHaveLength(id === "sensor-deposito" ? 1 : 0);
+      expect(esquema(id).componentes.filter((c) => c.tipo === "sonda")).toHaveLength(id === "sonda-sustrato" ? 1 : 0);
     }
     // En todas: un MOSFET por salida, fusible, condensador y el diodo del ventilador.
     for (const id of IDS) {
@@ -146,6 +173,7 @@ describe("datos del cableado", () => {
       for (const t of ["fuente", "fusible", "condensador", "diodo", "ventilador"]) expect(tipos).toContain(t);
       // Los sensores van a 3V3, nunca a la borna de 5 V.
       for (const c of e.conexiones.filter((x) => x.a.endsWith(".vin"))) expect(c.de).toBe("esp32.v3");
+      for (const c of e.conexiones.filter((x) => x.a.endsWith(".vdd"))) expect(c.de).toBe("esp32.v3_sustrato");
     }
     expect(esVariante("base")).toBe(true);
     expect(esVariante("otra")).toBe(false);
@@ -270,7 +298,7 @@ describe("docs/esquemas/", () => {
     const carpeta = path.join(RAIZ, CARPETA_ESQUEMAS);
     const archivos = archivosEsquemas();
     expect(archivos.map((a) => a.nombre).sort()).toEqual(
-      ["atomizador-por-pulso.svg", "base.svg", "con-calentador.svg", "conexiones.md", "sensor-deposito.svg"].sort(),
+      ["atomizador-por-pulso.svg", "base.svg", "con-calentador.svg", "conexiones.md", "sensor-deposito.svg", "sonda-sustrato.svg"].sort(),
     );
     for (const { nombre, contenido } of archivos) {
       const ruta = path.join(carpeta, nombre);
@@ -287,6 +315,7 @@ describe("docs/esquemas/", () => {
     expect(hardware).toContain("(esquemas/con-calentador.svg)");
     expect(hardware).toContain("(esquemas/atomizador-por-pulso.svg)");
     expect(hardware).toContain("(esquemas/sensor-deposito.svg)");
+    expect(hardware).toContain("(esquemas/sonda-sustrato.svg)");
     expect(hardware).toContain("(esquemas/conexiones.md)");
     expect(hardware).toContain("npm run esquemas");
   });

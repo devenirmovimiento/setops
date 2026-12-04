@@ -11,6 +11,18 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Sonda de temperatura del sustrato (firmware 0.14.0, capacidad `sustrato`): casilla «Hay
+  una sonda de temperatura en el sustrato (DS18B20)» en los ajustes de la instalación,
+  que no sale con un firmware anterior. La tarjeta de estado enseña «Sustrato» y
+  «Sustrato frente al aire» en los dos modos, y la gráfica de temperatura la dibuja como
+  segunda serie (raya y punto, con leyenda en texto, resumen y columna en la tabla por
+  horas). Se guarda en `lecturas.sustrato_c` y se resume por horas en
+  `lecturas_hora.sustrato_c_*` (migración 18), y sale en el CSV como última columna.
+  Alerta nueva `sustrato_caliente`: más de 30 °C durante 30 min
+  (`SETOPS_ALERTA_SUSTRATO_C`, `SETOPS_ALERTA_SUSTRATO_MIN`); el fallo de la sonda es un
+  aviso, no una alerta grave. El simulador la reproduce con `--sonda-sustrato`
+  (`f sustrato`, `f calor`). La página Cableado y `docs/esquemas/` traen la variante «Con
+  sonda del sustrato».
 - Métricas para Prometheus en `GET /api/v1/metricas` (texto 0.0.4): humedad, temperatura,
   CO₂, VPD, conexión, actuadores, alertas, WiFi, tiempo en marcha y antigüedad del dato de
   cada estación, con el mismo acceso que el resto de `/api/v1`. Un valor desconocido no se
@@ -231,6 +243,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.14.0. Sonda opcional de temperatura del sustrato, **solo informativa**: una DS18B20
+  con el hilo de datos en el GPIO 4 (`PIN_SONDA_SUSTRATO`) y una resistencia de 4,7 kΩ a
+  3,3 V. Con el ajuste nuevo `sonda_sustrato` de `/api/ajustes` (de fábrica `false`),
+  `/api/estado` añade `sensores.sustrato: { "ok", "temperatura_c", "edad_s" }` y, si la
+  sonda falla, un fallo `sustrato` que no toca ningún actuador; con el ajuste apagado el
+  estado es el de antes. Capacidad nueva `sustrato`. La conversión (750 ms) se pide y se
+  recoge en otra vuelta del bucle, sin bloquearlo, y las lecturas imposibles (−127 °C y
+  los 85 °C de arranque) se descartan en `lib/setops_core` (`sustrato.h`, tests nativos
+  `test_sustrato`). Bibliotecas nuevas, fijadas: OneWire 2.3.8 y DallasTemperature 4.0.6.
+  Cableado en `docs/hardware.md`, «Sonda de temperatura del sustrato».
 - 0.13.0. Sensor opcional de nivel del depósito: un interruptor de flotador entre el
   GPIO 32 (`PIN_NIVEL_DEPOSITO`, entrada con la resistencia interna a positivo) y masa,
   que cierra cuando hay agua. Con el ajuste nuevo `deposito_sensor` de `/api/ajustes` (de

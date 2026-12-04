@@ -16,6 +16,7 @@ Si algo no funciona, o para el mantenimiento periódico de la caja:
 | Calentador de tela USB de 5 V, de 5 almohadillas | 1 | Calefacción | 2 almohadillas (la quinta, de repuesto) |
 | Filtro HEPA | 3 | Filtrar el aire que entra | 1 (+1 repuesto) |
 | Interruptor de flotador (opcional; contacto libre de tensión, cuerpo de plástico) | 2 | Sensor de nivel del depósito: apaga los atomizadores sin agua | 1 |
+| Sonda DS18B20 sumergible con cable (opcional) + resistencia de 4,7 kΩ | 2 | Temperatura del sustrato: solo informa | 1 |
 | Tubo de PVC de 10/13 mm, 5 m | 1 | Entrada y salida de aire | — |
 
 El SHT45 y el SCD40 comparten el bus I²C (direcciones distintas). El SCD40 mide mal la
@@ -232,6 +233,41 @@ de flotador** en el depósito, se apagan a los 5 s de quedarse sin agua.
   (`firmware/lib/setops_core/src/deposito.h`); `sin_efecto` sigue funcionando igual por
   si el flotador se queda pegado arriba.
 
+### Sonda de temperatura del sustrato (opcional)
+
+El micelio genera calor al colonizar: el centro de un bloque puede ir varios grados por
+encima del aire de la caja, y el SHT45 no lo ve. Una **sonda DS18B20** clavada en el
+sustrato lo enseña en el panel, lo guarda en el histórico y avisa si se pasa de
+temperatura. **Solo informa**: el calentador y el resto de salidas siguen gobernándose
+con la temperatura del aire, y si la sonda falla no se apaga ni se bloquea nada.
+
+- **Qué sonda**: una DS18B20 «sumergible», encapsulada en una vaina de acero con su cable
+  (1 m suele bastar). Tres cables. La DS18B20 suelta, en TO-92, vale igual pero hay que
+  protegerla de la humedad.
+- **Cableado**: alimentación a **3V3** (nunca a 5 V: el hilo de datos entra directo en el
+  ESP32), masa a un **GND** del ESP32 y datos al **GPIO 4**. Y una **resistencia de
+  4,7 kΩ entre datos y 3,3 V**, cerca del ESP32: sin ella la sonda no contesta. Algunos
+  módulos adaptadores con bornera ya la traen; entonces no pongas otra. En las sondas
+  sumergibles lo habitual es rojo = alimentación, negro = masa y amarillo (a veces blanco
+  o azul) = datos, pero confírmalo con la hoja de la tuya. Con solo dos cables («modo
+  parásito») no funciona. Una sola sonda por caja: si hay varias en el bus, se lee la
+  primera que contesta.
+- **Dónde clavarla**: en el centro del bloque o de la bolsa, que es donde más calor se
+  acumula, con la vaina entera dentro del sustrato. Límpiala con alcohol antes de
+  clavarla y sella el agujero de la bolsa con cinta microporosa: es una vía de entrada
+  para contaminaciones.
+- **Activarla**: en el panel de la estación, «Ajustes de la instalación», casilla «Hay
+  una sonda de temperatura en el sustrato (DS18B20)» (`sonda_sustrato` en
+  `/api/ajustes`). De fábrica va apagada: una caja sin sonda daría siempre fallo.
+- **Lo que hace el firmware**: pide una medida cada 5 s sin parar el lazo de control (la
+  conversión tarda unos 750 ms y se recoge en una vuelta posterior) y descarta las
+  lecturas imposibles: −127 °C (no contesta) y los 85 °C con los que la sonda arranca sin
+  haber medido, que suelen delatar un cable flojo o una alimentación justa
+  (`firmware/lib/setops_core/src/sustrato.h`). Precisión de la sonda: ±0,5 °C entre −10 y
+  85 °C según su hoja de datos; compárala con un termómetro al montarla.
+- **La alerta**: la web avisa («sustrato demasiado caliente») si pasa de 30 °C durante
+  30 min (`SETOPS_ALERTA_SUSTRATO_C` y `SETOPS_ALERTA_SUSTRATO_MIN`, en `web/README.md`).
+
 ### Los sensores no aparecen
 
 Si en el panel salen los dos sensores como «no responde» (`sin_respuesta` en 0x44 y en
@@ -312,6 +348,8 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Fuente de 5 V para las cargas, ≥ 3 A (mejor 4 A) | 1 |
 | Cargador USB para el ESP32 | 1 |
 | Interruptor de flotador con dos cables (opcional, sensor de nivel del depósito) | 1 |
+| Sonda DS18B20 sumergible con cable (opcional, temperatura del sustrato) | 1 |
+| Resistencia de 4,7 kΩ (con la sonda DS18B20, si su módulo no la trae) | 1 |
 
 ## Asignación de pines (propuesta, a confirmar con la placa de expansión)
 
@@ -326,6 +364,7 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Botón del atomizador A (solo con `ATOMIZADOR_POR_PULSO`) | 18 |
 | Botón del atomizador B (solo con `ATOMIZADOR_POR_PULSO`) | 19 |
 | Sensor de nivel del depósito (opcional, entrada; solo con el ajuste `deposito_sensor`) | 32 |
+| Sonda de temperatura del sustrato (opcional, bus de un hilo con 4,7 kΩ a 3,3 V; solo con el ajuste `sonda_sustrato`) | 4 |
 | Botón BOOT de la placa (abre el portal de configuración) | 0 |
 
 Las salidas de los actuadores son activas a nivel alto (puerta de un MOSFET de canal N)
@@ -394,6 +433,8 @@ hay un punto, y cada uno lleva un código que lo identifica en la tabla de conex
   [esquemas/atomizador-por-pulso.svg](esquemas/atomizador-por-pulso.svg).
 - Depósito con sensor de nivel (interruptor de flotador en el GPIO 32):
   [esquemas/sensor-deposito.svg](esquemas/sensor-deposito.svg).
+- Sonda de temperatura del sustrato (DS18B20 en el GPIO 4, con su resistencia de 4,7 kΩ):
+  [esquemas/sonda-sustrato.svg](esquemas/sonda-sustrato.svg).
 - Tabla de conexiones de todas las variantes (de, a, cable y nota):
   [esquemas/conexiones.md](esquemas/conexiones.md).
 

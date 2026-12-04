@@ -22,6 +22,8 @@ export const GPIO = {
   PIN_BOTON_ATOMIZADOR_B: 19,
   /** Entrada del sensor opcional de nivel del depósito (interruptor de flotador). */
   PIN_NIVEL_DEPOSITO: 32,
+  /** Hilo de datos de la sonda opcional de temperatura del sustrato (DS18B20). */
+  PIN_SONDA_SUSTRATO: 4,
   /** Botón BOOT de la propia placa: no se cablea, pero su GPIO queda ocupado. */
   PIN_BOTON_PORTAL: 0,
 } as const;
@@ -62,6 +64,15 @@ export const VARIANTES = [
       "hay agua: sin agua los atomizadores se apagan (ajuste «deposito_sensor»). Es opcional y se añade igual " +
       "a las otras variantes.",
   },
+  {
+    id: "sonda-sustrato",
+    nombre: "Con sonda del sustrato",
+    titulo: "sonda de temperatura del sustrato (DS18B20)",
+    descripcion:
+      "La caja base más una sonda DS18B20 clavada en el sustrato: datos en el GPIO 4, alimentada a 3,3 V y con " +
+      "una resistencia de 4,7 kΩ entre datos y 3,3 V. Solo informa, no interviene en el control (ajuste " +
+      "«sonda_sustrato»). Es opcional y se añade igual a las otras variantes.",
+  },
 ] as const;
 
 export type Variante = (typeof VARIANTES)[number]["id"];
@@ -90,7 +101,7 @@ export const CABLES = {
 export type ColorCable = keyof typeof CABLES;
 
 /** Qué lleva el cable: sirve para dibujarlo y para saber qué cables forman un mismo nudo. */
-export type Red = "5v" | "gnd" | "3v3" | "sda" | "scl" | "puerta" | "carga" | "disco" | "boton" | "nivel";
+export type Red = "5v" | "gnd" | "3v3" | "sda" | "scl" | "puerta" | "carga" | "disco" | "boton" | "nivel" | "dato";
 
 export interface Borne {
   id: string;
@@ -113,6 +124,8 @@ export type TipoComponente =
   | "calentador"
   | "contacto"
   | "flotador"
+  | "sonda"
+  | "resistencia"
   | "fuente"
   | "fusible"
   | "borna"
@@ -191,6 +204,7 @@ export function esquema(variante: Variante): Esquema {
   const conCalentador = variante === "con-calentador";
   const porPulso = variante === "atomizador-por-pulso";
   const conFlotador = variante === "sensor-deposito";
+  const conSonda = variante === "sonda-sustrato";
   const componentes: Componente[] = [];
   const conexiones: Conexion[] = [];
   const bornesEsp: Borne[] = [
@@ -420,6 +434,85 @@ export function esquema(variante: Variante): Esquema {
         cable: "negro",
         etiqueta: "GND-N",
         nota: "A un GND del ESP32. Los dos cables del flotador son iguales: no tiene polaridad.",
+      },
+    );
+  }
+
+  // Sonda opcional de temperatura del sustrato: una DS18B20 a 3,3 V en un bus de un hilo,
+  // con su resistencia de 4,7 kΩ entre el hilo de datos y 3,3 V.
+  if (conSonda) {
+    bornesEsp.push(
+      { id: "v3_sustrato", rotulo: "3V3" },
+      borneGpio("sustrato", "PIN_SONDA_SUSTRATO"),
+      { id: "gnd_sustrato", rotulo: "GND" },
+    );
+    componentes.push(
+      {
+        id: "resistencia",
+        tipo: "resistencia",
+        nombre: "Resistencia",
+        detalle: "4,7 kΩ, entre datos y 3,3 V",
+        bornes: [
+          { id: "r1", rotulo: "1" },
+          { id: "r2", rotulo: "2" },
+        ],
+      },
+      {
+        id: "sonda",
+        tipo: "sonda",
+        nombre: "Sonda DS18B20",
+        detalle: "en el sustrato, sumergible",
+        bornes: [
+          { id: "vdd", rotulo: "VDD (3,3 V)" },
+          { id: "dq", rotulo: "DQ (datos)" },
+          { id: "gnd", rotulo: "GND" },
+        ],
+      },
+    );
+    conexiones.push(
+      {
+        de: "esp32.v3_sustrato",
+        a: "sonda.vdd",
+        red: "3v3",
+        cable: "naranja",
+        etiqueta: "3V3-S",
+        nota:
+          "A 3,3 V, nunca a 5 V: el hilo de datos entra directo en el ESP32. En las sondas sumergibles suele ser " +
+          "el cable rojo; confírmalo con la hoja de la tuya.",
+      },
+      {
+        de: "esp32.sustrato",
+        a: "sonda.dq",
+        red: "dato",
+        cable: "amarillo",
+        etiqueta: "DQ",
+        nota:
+          "Bus de un hilo. En las sondas sumergibles suele ser el cable amarillo (a veces blanco o azul). Sin la " +
+          "resistencia de 4,7 kΩ la sonda no contesta.",
+      },
+      {
+        de: "esp32.gnd_sustrato",
+        a: "sonda.gnd",
+        red: "gnd",
+        cable: "negro",
+        etiqueta: "GND-S",
+        nota: "A un GND del ESP32. Con solo dos cables («modo parásito») no funciona: hacen falta los tres.",
+      },
+      {
+        de: "esp32.v3_sustrato",
+        a: "resistencia.r1",
+        red: "3v3",
+        cable: "naranja",
+        etiqueta: "R-3V3",
+        nota: "Una pata de la resistencia de 4,7 kΩ a 3,3 V. No tiene polaridad.",
+      },
+      {
+        de: "esp32.sustrato",
+        a: "resistencia.r2",
+        red: "dato",
+        cable: "amarillo",
+        etiqueta: "R-DQ",
+        nota: "La otra pata, al hilo de datos, cerca del ESP32. Algunos módulos con bornera ya la traen: entonces sobra.",
       },
     );
   }
