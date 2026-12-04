@@ -6,10 +6,12 @@ import { cultivoEnCurso } from "@/lib/cultivos";
 import { historicoEnCache } from "@/lib/historico";
 import { resumenPortada } from "@/lib/portada";
 import { recolector } from "@/lib/recolector";
+import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "./componentes/auto-refresco";
 import { FormularioAlta } from "./componentes/formulario-alta";
-import { TarjetaPortada } from "./componentes/tarjeta-portada";
+import { OMITIDO_PORTADA, TarjetaPortada } from "./componentes/tarjeta-portada";
+import { FranjaVista, PieProfundidad } from "./componentes/vista";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
@@ -20,7 +22,13 @@ function horaDeLosDatos(lecturas: { ahora: number }[]): number {
   return lecturas.reduce((max, l) => Math.max(max, l.ahora), 0) || Date.now();
 }
 
-export default async function Inicio() {
+export default async function Inicio({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // Modo día a día o en profundidad (src/lib/vista.ts): la URL manda sobre la cookie.
+  const vista = await vistaDePagina(await searchParams);
   const estaciones = listarEstaciones();
   const r = recolector();
   const lecturas = await Promise.all(
@@ -46,6 +54,7 @@ export default async function Inicio() {
 
   return (
     <>
+      <FranjaVista vista={vista} ruta="/" />
       <section>
         <div className="titulo-seccion">
           <h1>Estaciones</h1>
@@ -76,10 +85,12 @@ export default async function Inicio() {
                 historico={l.historico}
                 cultivo={l.cultivo}
                 zona={zona}
+                vista={vista.vista}
               />
             ))}
           </ul>
         )}
+        {lecturas.length > 0 ? <PieProfundidad vista={vista.vista} omitido={OMITIDO_PORTADA} ruta="/" /> : null}
       </section>
 
       {lecturas.length === 0 ? (

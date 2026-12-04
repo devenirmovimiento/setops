@@ -3,9 +3,11 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { BotonSalir } from "./componentes/boton-salir";
 import { ConmutadorTema } from "./componentes/conmutador-tema";
+import { ConmutadorVista } from "./componentes/conmutador-vista";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { Navegacion } from "./componentes/navegacion";
 import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
+import { COOKIE_VISTA, leerVista } from "@/lib/vista";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,9 +28,13 @@ export const viewport: Viewport = {
 };
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const tema = leerTema((await cookies()).get(COOKIE_TEMA)?.value);
+  const almacen = await cookies();
+  const tema = leerTema(almacen.get(COOKIE_TEMA)?.value);
+  // La preferencia del dispositivo (src/lib/vista.ts). El layout no ve el `?vista=` de la
+  // página: si lo contradice, la propia página lo dice con su franja.
+  const vista = leerVista(undefined, almacen.get(COOKIE_VISTA)?.value);
   return (
-    <html lang="es" data-tema={atributoTema(tema)}>
+    <html lang="es" data-tema={atributoTema(tema)} data-vista={vista}>
       <body>
         <a className="saltar" href="#contenido">
           Saltar al contenido
@@ -38,6 +44,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
             setops
           </Link>
           <Navegacion />
+          <ConmutadorVista vista={vista} />
           <div className="acciones-cabecera">
             <ContadorAlertas />
             <BotonSalir />

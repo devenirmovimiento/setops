@@ -76,6 +76,35 @@ describe("web contra el simulador", () => {
     expect(pagina).toMatch(/<p class="resumen-portada"[^>]*>2 estaciones, 2 conectadas · \d+ alertas? activas? · \d+ cultivos? en curso<\/p>/);
   });
 
+  it("la portada sin cookie va en día a día y con ?vista=profundo añade el resto, con la franja", async () => {
+    const macs = [e.estaciones.caja1.sim.estacion.info().mac, e.estaciones.caja2.sim.estacion.info().mac];
+    const diario = await html("/");
+    expect(diario).toContain('data-vista="diario"');
+    for (const mac of macs) expect(diario).not.toContain(mac);
+    expect(diario).not.toContain("VPD");
+    expect(diario).not.toContain("/exportar.csv");
+    expect(diario).not.toContain("franja-vista");
+    expect(diario).toContain('class="pie-profundidad"');
+    // El conmutador de la cabecera, sin JavaScript: dos botones de envío.
+    const conmutador = /<form[^>]*class="conmutador-vista"[\s\S]*?<\/form>/.exec(diario)?.[0] ?? "";
+    expect([...conmutador.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]*)</g)].map((m) => [m[2], m[1]])).toEqual([
+      ["Día a día", "true"],
+      ["En profundidad", "false"],
+    ]);
+
+    const profundo = await html("/?vista=profundo");
+    for (const mac of macs) expect(profundo).toContain(mac);
+    expect(profundo).toContain("<dt>VPD</dt>");
+    expect(profundo).toContain("/exportar.csv");
+    expect(profundo).toContain("Quitar de la lista");
+    // React separa los trozos de texto con <!-- --> en el HTML.
+    const franja = /<p class="franja-vista"[^>]*>([\s\S]*?)<\/p>/.exec(profundo)?.[1].replace(/<!-- -->/g, "");
+    expect(franja).toBe('Viendo esta página en profundidad · <a href="/">Volver a la vista día a día</a>');
+    expect(profundo).not.toContain('class="pie-profundidad"');
+    // La URL no cambia la cookie: la siguiente petición sin parámetro vuelve a día a día.
+    expect(await html("/")).not.toContain(macs[0]);
+  });
+
   it("el panel muestra humedad, CO₂ y temperatura con valores y las cuatro gráficas", async () => {
     const { id } = e.estaciones.caja1;
     const pagina = await html(`/estaciones/${id}`);

@@ -159,7 +159,7 @@ describe("portada y Sistema", () => {
   const VARIABLES = /SETOPS_[A-Z_]+/;
 
   it("sin estaciones, la portada ofrece el alta", async () => {
-    const html = pintar(await Inicio());
+    const html = pintar(await Inicio({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("Añadir una estación");
     expect(html).toContain('id="direccion"');
     expect(html).toContain("Buscar en la red");
@@ -167,7 +167,7 @@ describe("portada y Sistema", () => {
 
   it("con estaciones, la portada no lleva alta, copia de seguridad ni variables de entorno", async () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
-    const html = pintar(await Inicio());
+    const html = pintar(await Inicio({ searchParams: Promise.resolve({}) }));
     expect(html).toContain('data-estacion="caja1"');
     expect(html).not.toContain("Añadir una estación");
     expect(html).not.toContain('id="direccion"');
