@@ -4,7 +4,7 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.9.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.10.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
 > pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
@@ -61,7 +61,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.9.0
+[setops] Firmware 0.10.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -311,6 +311,15 @@ Con un sensor desenchufado, `/api/estado` sigue respondiendo `200`: ese sensor s
   firmware libera el I²C: suelta Wire, da 9 pulsos de reloj en SCL con SDA suelta para
   que un sensor colgado a medio byte la libere, genera una parada y vuelve a arrancar
   Wire con los mismos pines y velocidad.
+- Justo antes de volver a arrancar Wire mide SDA y SCL en reposo, con el pull-up y con
+  el pull-down internos (2 ms): una línea que no sube ni con el pull-up está sujeta a
+  masa, y una que baja con el pull-down no tiene resistencia de subida (cable suelto,
+  sensor sin alimentar). Si alguna está mal, `fallos` de `/api/estado` lleva delante una
+  entrada `bus` que nombra la línea y su GPIO, y el puerto serie la misma frase. Se
+  repite cada medio minuto mientras no conteste nadie y se borra en cuanto un sensor
+  contesta. La clasificación y los mensajes están en `lib/setops_core/src/bus.h`, con
+  tests nativos (`test_bus`); qué revisar, en `docs/hardware.md` («Los sensores no
+  aparecen»).
 
 ## Qué hace con los actuadores
 
@@ -446,4 +455,4 @@ estuvo encendido cada actuador.
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal`, `test_bus` |

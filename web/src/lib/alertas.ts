@@ -19,7 +19,7 @@
 // conviene saberlo antes de volver a usar la caja.
 
 import type { DatabaseSync } from "node:sqlite";
-import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, fueraDeServicio, nombreOrigenFallo } from "./api-estacion/tipos";
+import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, esFalloDeBus, fueraDeServicio, nombreOrigenFallo } from "./api-estacion/tipos";
 import {
   canalesDesdeEntorno,
   describirErrorCanal,
@@ -388,7 +388,9 @@ export class MotorAlertas {
           titulo:
             f.codigo === CODIGO_SIN_EFECTO
               ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
-              : `fallo del sensor ${f.sensor.toUpperCase()}`,
+              : esFalloDeBus(f)
+                ? "fallo del bus I²C de los sensores"
+                : `fallo del sensor ${f.sensor.toUpperCase()}`,
           mensaje: `${nombreOrigenFallo(f.sensor)}: ${f.mensaje} (${f.codigo})`,
           // La estación dice desde cuándo falla: vale aunque la web acabe de arrancar.
           desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,

@@ -10,6 +10,7 @@ export const ESCENARIOS = {
   reinicios: "cada 10 min se reinicia por «perro_guardian» y tarda 5 s en volver",
   "sensor-intermitente": "lecturas fallidas sueltas, nunca tres seguidas: no hay sensor caído",
   "puerta-abierta": "cada 20 min, puerta abierta 3 min: el clima se va al de fuera",
+  "cable-scl-suelto": "cada 10 min, el cable SCL se suelta 2 min: no contesta ningún sensor y sale «bus_scl_sin_subida»",
 } as const;
 
 export type NombreEscenario = keyof typeof ESCENARIOS;
@@ -41,6 +42,9 @@ export const LECTURAS_PERDIDAS_SHT45: Guion = { periodo_s: 60, tramos: [[20, 22]
 export const LECTURAS_PERDIDAS_SCD40: Guion = { periodo_s: 120, tramos: [[61, 71]] };
 /** `puerta-abierta`: cuándo está abierta. */
 export const PUERTA_ABIERTA: Guion = { periodo_s: 1200, tramos: [[600, 780]] };
+
+/** `cable-scl-suelto`: cuándo está suelto el cable. */
+export const CABLE_SCL_SUELTO: Guion = { periodo_s: 600, tramos: [[60, 180]] };
 
 function enTramo(guion: Guion, reloj_s: number): boolean {
   const fase = reloj_s % guion.periodo_s;
@@ -78,6 +82,12 @@ export function aplicarEscenario(e: EstacionSimulada, dt: number): void {
       const abierta = enTramo(PUERTA_ABIERTA, reloj_s);
       if (abierta !== e.puertaAbierta) e.anotar(abierta ? "puerta abierta" : "puerta cerrada");
       e.puertaAbierta = abierta;
+      break;
+    }
+    case "cable-scl-suelto": {
+      const suelto = enTramo(CABLE_SCL_SUELTO, reloj_s);
+      if (suelto !== (e.codigoBus !== null)) e.anotar(suelto ? "cable SCL suelto" : "cable SCL conectado de nuevo");
+      e.fallarBus(suelto ? "bus_scl_sin_subida" : null);
       break;
     }
     // `deposito-que-se-vacia` no necesita guion: es un depósito pequeño desde el arranque.

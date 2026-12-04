@@ -127,12 +127,21 @@ revisar es el sensor y su bus I²C.
   4,7 kΩ en cada línea).
 - Cable corto (orientativamente menos de 50 cm) y lejos de los cables de las cargas.
 
-**Qué hacer.** Corrige el cableado. Un fallo suelto no tumba el sensor, y si los dos
+**Si fallan los dos a la vez.** Medio minuto después aparece delante un aviso «Bus I²C»
+(códigos `bus_…`) que dice qué línea está mal y en qué GPIO: «no tiene nada conectado»
+es un cable suelto o la masa en un pin equivocado, y «sujeto a masa», un corto o un
+sensor sin 3V3. Qué revisar en cada caso, y los tres errores típicos con la placa de 38
+pines, en [hardware.md](hardware.md) («Los sensores no aparecen»). Si no aparece, las
+líneas están bien y lo que falla es el sensor.
+
+**Qué hacer.** Corrige el cableado: el aviso se va solo, sin reiniciar. Un fallo suelto
+no tumba el sensor, y si los dos
 fallan 3 veces seguidas el firmware intenta liberar el bus I²C por su cuenta. En los
 primeros 30 s tras arrancar es normal `ok: false` sin entrada en `fallos`, igual que en
 el SCD40 justo después de calibrarlo.
 
-Origen: [api.md](api.md) («`GET /api/estado`»), [hardware.md](hardware.md) («Sensores») y
+Origen: [api.md](api.md) («`GET /api/estado`» y «Diagnóstico del bus I²C»),
+[hardware.md](hardware.md) («Sensores» y «Los sensores no aparecen») y
 [firmware/README.md](../firmware/README.md) («Qué hace con los sensores»).
 
 ## El SHT45 sale como saturado

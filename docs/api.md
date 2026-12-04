@@ -331,11 +331,11 @@ fallo:
 | `actuadores.<id>.salida.pin` | entero | GPIO del ESP32 (en los atomizadores, el de la alimentación de la placa) |
 | `actuadores.<id>.salida.activo_bajo` | booleano | `true` si la salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L, entorno `esp32dev-reles`). Se fija al compilar |
 | `actuadores.<id>.salida.nivel` | string | `alto` o `bajo`: el nivel que el firmware pone ahora en el pin según `encendido` y `activo_bajo`. No es una medida: es lo que hay que leer con un polímetro entre el pin y masa |
-| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Y, detrás, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas). Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
-| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b` o `calentador` |
-| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`) o `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`) |
+| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Y, detrás, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas). Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
+| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b` o `calentador`. Con los códigos `bus_…`, `bus` |
+| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`), `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`) o uno de los seis del bus I²C: `bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`, `bus_sda_sin_subida`, `bus_scl_sin_subida` o `bus_sin_subida` |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
-| `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo |
+| `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo. Con los códigos `bus_…`, la primera medida mala de las líneas |
 | `ota` | objeto | Igual que en `/api/info`: `habilitado`, `particion` y `confirmado`. Va al final, después de `fallos` (los ejemplos de arriba no lo muestran) |
 | `diagnostico` | objeto | Salud de la placa, detrás de `ota` (los ejemplos de arriba no lo muestran). Solo con la capacidad `diagnostico`: si falta, la web no muestra nada. Ejemplo: `{"motivo_reinicio": "perro_guardian", "memoria_libre_bytes": 182340, "memoria_minima_bytes": 151208, "ciclo_maximo_ms": 262}` |
 | `diagnostico.motivo_reinicio` | string | Por qué arrancó la placa la última vez, de `esp_reset_reason()`: `encendido` (al darle corriente o pulsar EN), `perro_guardian` (el firmware se colgó; también cuando el perro guardián de tareas salta por pánico), `caida_tension` (*brownout* o pico de tensión), `reinicio_pedido` (el propio firmware: tras cambiar la WiFi, el nombre o actualizar por OTA), `panico` (excepción del firmware) u `otro`. Cadenas estables en minúsculas y sin tildes; la web muestra tal cual las que no conozca |
@@ -372,6 +372,52 @@ Si en el futuro se añade el ventilador interior de mezcla, entrará como
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído |
 | `no_instalado` | apagado | La caja no tiene esa pieza |
 | `sin_control` | apagado | El firmware no tiene lazo de control (solo la versión `0.1.0`; desde la `0.2.0` no aparece): todos los actuadores instalados van apagados con este motivo |
+
+#### Diagnóstico del bus I²C
+
+Un `sin_respuesta` en los dos sensores no distingue un cable suelto de un sensor roto.
+Por eso, cuando los dos llevan 3 fallos de bus seguidos (sin respuesta o CRC: el mismo
+momento en que el firmware intenta liberar el bus), la estación para el I²C 2 ms y mide
+SDA y SCL en reposo, dos veces: con el pull-up interno del ESP32 y con el pull-down
+interno (unos 45 kΩ los dos). Una línea que lee 0 incluso con el pull-up está **sujeta a
+masa**; una que sube con el pull-up y baja con el pull-down **no tiene resistencia de
+subida**, es decir, no le llega ningún sensor. Si alguna de las dos está mal, `fallos`
+lleva delante una entrada con `sensor: "bus"`:
+
+| `codigo` | Qué se midió | Qué suele ser |
+|---|---|---|
+| `bus_sda_bajo` | SDA lee 0 con el pull-up | SDA en corto con GND, un sensor que la retiene o un módulo sin 3V3 (sus resistencias tiran de la línea hacia abajo) |
+| `bus_scl_bajo` | SCL lee 0 con el pull-up | Lo mismo, en SCL |
+| `bus_bajo` | Las dos leen 0 con el pull-up | Sensores conectados pero sin 3V3, o las dos líneas en corto con GND |
+| `bus_sda_sin_subida` | SDA sigue al pull-down; SCL está bien | Cable SDA suelto o en otro pin |
+| `bus_scl_sin_subida` | SCL sigue al pull-down; SDA está bien | Cable SCL suelto o en otro pin |
+| `bus_sin_subida` | Ninguna de las dos tiene subida | Sensores sin conectar o sin GND común, o módulos sin resistencias de subida |
+
+```json
+{
+  "sensor": "bus",
+  "codigo": "bus_scl_sin_subida",
+  "mensaje": "El SCL (GPIO22) no tiene nada conectado (sin resistencia de subida): revisa el cable SCL y la masa común",
+  "desde_s": 20
+}
+```
+
+- **Va junto a los `sin_respuesta`, no en su lugar**: las entradas de `sht45` y `scd40`
+  siguen detrás, porque son las que explican `sensores.<sensor>.ok` y las que ya entiende
+  una web anterior. La del bus es la causa y va la primera.
+- Una sola entrada para el bus. Si cada línea falla de una manera, el código es el de la
+  que está sujeta a masa (es lo primero que hay que arreglar) y el `mensaje` cuenta las
+  dos. El `mensaje` nombra siempre la línea y su GPIO.
+- Aparece a los 20–30 s de dejar de contestar los dos sensores (lo que tardan en sumar
+  3 fallos cada uno) y se vuelve a medir cada vez que suman otros 3, cada medio minuto
+  más o menos: el código puede cambiar, `desde_s` no.
+- **Desaparece sola, sin reiniciar**: en cuanto cualquiera de los dos sensores contesta
+  con una trama íntegra (unos segundos después de volver a conectar el cable), o si una
+  medida posterior encuentra bien las dos líneas. En ese segundo caso quedan solo los
+  `sin_respuesta`: el cableado del bus está bien y el que no contesta es el sensor.
+- No cambia nada del control: sin sensores todo lo que calienta o moja ya está apagado.
+- No lleva capacidad propia: son códigos nuevos de `fallos`, y la web ya mostraba el
+  `mensaje` de un código que no conociera.
 
 #### Comportamiento ante fallos (salvaguardas)
 

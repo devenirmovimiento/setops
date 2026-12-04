@@ -41,12 +41,16 @@ const uint8_t SCD40_FALLOS_PARA_REINICIAR = 3;
 
 // Si los dos sensores fallan en el bus tantas veces seguidas, lo más probable es que un
 // esclavo se haya quedado a medio byte sujetando SDA a 0: se libera el bus (ver
-// recuperar_bus). Mismo umbral que el que da un sensor por caído.
+// recuperar_bus) y se mide cómo quedan las líneas (ver medir_lineas). Mismo umbral que
+// el que da un sensor por caído.
 const uint8_t FALLOS_DE_BUS_PARA_RECUPERAR = setops::FALLOS_SEGUIDOS_PARA_CAIDO;
 const uint32_t I2C_FRECUENCIA_HZ = 100000;
 const uint16_t I2C_TIEMPO_MAXIMO_MS = 50;
 // Medio periodo de los pulsos manuales de SCL: 5 us, unos 100 kHz.
 const uint32_t MEDIO_PULSO_US = 5;
+// Lo que se espera a que una línea se asiente tras cambiarle el pull-up o el pull-down
+// interno (unos 45 kΩ) antes de leerla: de sobra para el cable más largo.
+const uint32_t ASIENTO_LINEA_MS = 1;
 
 setops::SeguimientoSensor sht45;
 setops::LecturaSht45 ultima_sht45;
@@ -71,17 +75,57 @@ setops::EstabilidadScd40 scd40_estable;
 // Fallos de bus (sin respuesta o CRC) seguidos de cada sensor, para recuperar el bus.
 uint8_t sht45_fallos_de_bus = 0;
 uint8_t scd40_fallos_de_bus = 0;
+// Cómo estaban SDA y SCL la última vez que no contestó ninguno (bus.h).
+setops::DiagnosticoBus bus;
 
 void arrancar_wire() {
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, I2C_FRECUENCIA_HZ);
   Wire.setTimeOut(I2C_TIEMPO_MAXIMO_MS);
 }
 
+// Mide SDA y SCL en reposo, con Wire parado: primero con el pull-up interno (si aun así
+// lee 0, la línea está sujeta a masa) y después con el pull-down interno (si lee 0, no
+// tiene resistencia de subida externa: cable suelto o sensor sin alimentar). Las deja
+// como entradas con pull-up. Bloquea 2 ms.
+setops::LineasBus medir_lineas() {
+  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
+  pinMode(PIN_I2C_SCL, INPUT_PULLUP);
+  delay(ASIENTO_LINEA_MS);
+  const bool sda_con_subida = digitalRead(PIN_I2C_SDA) == HIGH;
+  const bool scl_con_subida = digitalRead(PIN_I2C_SCL) == HIGH;
+  pinMode(PIN_I2C_SDA, INPUT_PULLDOWN);
+  pinMode(PIN_I2C_SCL, INPUT_PULLDOWN);
+  delay(ASIENTO_LINEA_MS);
+  const bool sda_con_bajada = digitalRead(PIN_I2C_SDA) == HIGH;
+  const bool scl_con_bajada = digitalRead(PIN_I2C_SCL) == HIGH;
+  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
+  pinMode(PIN_I2C_SCL, INPUT_PULLUP);
+  setops::LineasBus lineas;
+  lineas.sda = setops::clasificar_linea(sda_con_subida, sda_con_bajada);
+  lineas.scl = setops::clasificar_linea(scl_con_subida, scl_con_bajada);
+  return lineas;
+}
+
+// Anota el diagnóstico de las líneas; por el puerto serie solo cuando cambia.
+void diagnosticar_bus(uint32_t ahora_s) {
+  const setops::LineasBus antes = bus.lineas();
+  const setops::LineasBus lineas = medir_lineas();
+  bus.medido(lineas, ahora_s);
+  if (lineas == antes) return;
+  if (lineas.bien()) {
+    Serial.println("[sensores] bus I2C: SDA y SCL en reposo están bien");
+  } else {
+    Serial.printf("[sensores] bus I2C: %s\n",
+                  setops::mensaje_bus(lineas, PIN_I2C_SDA, PIN_I2C_SCL).c_str());
+  }
+}
+
 // Recuperación del bus de la especificación I2C (UM10204, 3.1.16): con SDA suelta, 9
 // pulsos de SCL hacen que el esclavo que la sujeta termine su byte y la suelte; después
-// una condición de parada deja el bus libre. Luego se vuelve a arrancar Wire igual
-// que al principio.
-void recuperar_bus() {
+// una condición de parada deja el bus libre. Antes de volver a arrancar Wire igual que
+// al principio se mide cómo han quedado las líneas: si el esclavo soltó SDA, están bien
+// y no hay nada que contar; si no, el diagnóstico dice cuál falla y cómo.
+void recuperar_bus(uint32_t ahora_s) {
   Serial.println("[sensores] los dos sensores fallan en el bus: se libera el I2C");
   Wire.end();
   pinMode(PIN_I2C_SDA, INPUT_PULLUP);
@@ -102,17 +146,18 @@ void recuperar_bus() {
   delayMicroseconds(MEDIO_PULSO_US);
   pinMode(PIN_I2C_SDA, INPUT_PULLUP);
   pinMode(PIN_I2C_SCL, INPUT_PULLUP);
+  diagnosticar_bus(ahora_s);
   arrancar_wire();
   sht45_fallos_de_bus = 0;
   scd40_fallos_de_bus = 0;
 }
 
 // Cuenta un fallo de bus del sensor y, si los dos llevan el umbral, recupera el bus.
-void fallo_de_bus(uint8_t& contador) {
+void fallo_de_bus(uint8_t& contador, uint32_t ahora_s) {
   if (contador < 255) contador++;
   if (sht45_fallos_de_bus >= FALLOS_DE_BUS_PARA_RECUPERAR &&
       scd40_fallos_de_bus >= FALLOS_DE_BUS_PARA_RECUPERAR) {
-    recuperar_bus();
+    recuperar_bus(ahora_s);
   }
 }
 
@@ -167,7 +212,7 @@ void anotar_fallo(setops::SeguimientoSensor& sensor, const char* nombre, CodigoF
 void anotar_fallo_de_bus(setops::SeguimientoSensor& sensor, const char* nombre,
                          CodigoFallo codigo, uint32_t ahora_s, uint8_t& contador) {
   anotar_fallo(sensor, nombre, codigo, ahora_s);
-  fallo_de_bus(contador);
+  fallo_de_bus(contador, ahora_s);
 }
 
 void atender_sht45(uint32_t ahora_ms, uint32_t ahora_s) {
@@ -196,6 +241,7 @@ void atender_sht45(uint32_t ahora_ms, uint32_t ahora_s) {
   }
   // Ha contestado con una trama íntegra: el bus funciona.
   sht45_fallos_de_bus = 0;
+  bus.responde();
   if (codigo != CodigoFallo::Ninguno) {
     anotar_fallo(sht45, "SHT45", codigo, ahora_s);
     return;
@@ -315,6 +361,7 @@ void atender_scd40(uint32_t ahora_ms, uint32_t ahora_s) {
   if (!setops::interpretar_dato_listo_scd40(estado, listo)) return scd40_fallo_crc(ahora_s);
   scd40_fallos_seguidos = 0;
   scd40_fallos_de_bus = 0;
+  bus.responde();
   if (!listo) {
     if (ahora_ms - scd40_ultimo_dato_ms >= SCD40_SIN_DATO_MS) {
       Serial.println("[sensores] SCD40: sin datos, se vuelve a arrancar la medida");
@@ -403,6 +450,7 @@ setops::ResultadoCalibracionCo2 recalibrar_co2(int referencia_ppm, uint32_t ahor
   return resultado;
 }
 
+const setops::DiagnosticoBus& diagnostico_bus() { return bus; }
 const setops::SeguimientoSensor& seguimiento_sht45() { return sht45; }
 const setops::LecturaSht45& lectura_sht45() { return ultima_sht45; }
 const setops::SeguimientoSensor& seguimiento_scd40() { return scd40; }

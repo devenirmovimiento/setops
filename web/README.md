@@ -834,11 +834,13 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 | `reinicios` | Cada 10 minutos la placa se reinicia: `uptime_s` a cero, `motivo_reinicio: "perro_guardian"`, pausa y prueba perdidas y 5 s sin responder | El motivo del reinicio en el diagnóstico y un evento «reinicio» cada vez |
 | `sensor-intermitente` | Fallan lecturas sueltas: dos seguidas del SHT45 cada minuto y dos del SCD40 cada dos. Nunca tres, que es lo que da un sensor por caído | Nada: `ok` sigue en `true` y `fallos` vacío; solo crece `edad_s` (hasta 2 s y 14 s) |
 | `puerta-abierta` | Cada 20 minutos (la primera vez a los 10) la puerta queda abierta 3 minutos y el clima se va al de fuera. A mano: `f puerta` y `r puerta` en la terminal | Humedad y CO₂ caen de golpe y, con la puerta cerrada, vuelven a consigna |
+| `cable-scl-suelto` | Cada 10 minutos (la primera vez al minuto 1) el cable SCL queda suelto 2 minutos: no contesta ningún sensor y la estación diagnostica el bus. A mano: `f bus` y `r bus` en la terminal, o `--bus CODIGO` para arrancar con cualquiera de los seis códigos | El aviso «Bus I²C: El SCL (GPIO22) no tiene nada conectado…» delante de los dos «no responde», y desaparece solo al volver el cable |
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar
 un sensor y `r sht45` / `r scd40` para recuperarlo; `f agua` / `r agua` vacían y rellenan
-el depósito y `f puerta` / `r puerta` abren y cierran la puerta de la caja.
+el depósito, `f puerta` / `r puerta` abren y cierran la puerta de la caja y `f bus` /
+`r bus` sueltan y conectan el cable SCL de los sensores.
 
 ## Comprobaciones
 

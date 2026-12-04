@@ -16,6 +16,7 @@ import {
   MOTIVO_PAUSA,
   NOMBRES_ACTUADOR,
   nombreOrigenFallo,
+  ORIGEN_BUS,
   type Consignas,
   type EstadoEstacion,
   type InfoEstacion,
@@ -612,7 +613,7 @@ export class Recolector {
       this.anotar(estacionId, {
         tipo: "fallo_sensor_fin",
         gravedad: "info",
-        mensaje: `${nombreOrigenFallo(sensor)}: ${f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
+        mensaje: `${nombreOrigenFallo(sensor)}: ${f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
         datos: { sensor, codigo: f.codigo, duracion_s },
       });
     }
