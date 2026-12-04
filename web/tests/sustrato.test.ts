@@ -19,6 +19,7 @@ import {
   combinarYValidarAjustes,
   conSondaSustrato,
   sinSensorDeposito,
+  sinPotenciaVentilador,
   sinSondaSustrato,
 } from "@/lib/api-estacion/ajustes";
 import { ErrorEstacion, comprobarAjustes, comprobarEstado } from "@/lib/api-estacion/cliente";
@@ -125,7 +126,8 @@ describe("simulador: sonda del sustrato", () => {
     const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, sinSustrato: true, sondaSustrato: true });
     expect(e.info().capacidades).not.toContain(CAPACIDADES.sustrato);
     expect(e.info().capacidades).toContain(CAPACIDADES.deposito);
-    expect(e.ajustes).toEqual(sinSondaSustrato(AJUSTES_DE_FABRICA));
+    // Un firmware sin la sonda tampoco regula el ventilador, que llegó después.
+    expect(e.ajustes).toEqual(sinPotenciaVentilador(sinSondaSustrato(AJUSTES_DE_FABRICA)));
     expect(e.estado().sensores).not.toHaveProperty("sustrato");
     expect(combinarYValidarAjustes(e.ajustes, { sonda_sustrato: true })).toEqual({
       ok: false,
@@ -156,7 +158,7 @@ describe("validación de sonda_sustrato y de sensores.sustrato", () => {
     const antiguo = { calentador_instalado: true, altitud_m: 0, co2_autocalibracion: false };
     expect(ajustesDeFabricaComo(antiguo)).toEqual(antiguo);
     expect(ajustesDeFabricaComo(null)).toEqual(antiguo);
-    expect(sinSondaSustrato(sinSensorDeposito(AJUSTES_DE_FABRICA))).toEqual(antiguo);
+    expect(sinPotenciaVentilador(sinSondaSustrato(sinSensorDeposito(AJUSTES_DE_FABRICA)))).toEqual(antiguo);
   });
 
   it("comprobarAjustes acepta el ajuste y también su falta", () => {

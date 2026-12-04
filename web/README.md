@@ -774,7 +774,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   3000), autocalibración del CO₂ y, si el firmware trae el ajuste `deposito_sensor`
   (capacidad `deposito`), «El depósito lleva sensor de nivel (flotador)», y si trae
   `sonda_sustrato` (capacidad `sustrato`), «Hay una sonda de temperatura en el sustrato
-  (DS18B20)», con la misma mecánica que las consignas: se valida
+  (DS18B20)», y si trae `ventilador_potencia_pct` (capacidad `ventilador_pwm`), el
+  desplegable «Potencia del ventilador» (de 30 a 100 % en pasos de 5), que avisa de que
+  por debajo de cierta potencia el ventilador puede no girar y de que se compruebe con la
+  prueba de salidas, con la misma mecánica que las consignas: se valida
   antes de enviar (`src/lib/ajustes-formulario.ts`, con las reglas de
   `src/lib/api-estacion/ajustes.ts`), se manda solo lo que has tocado con
   `PUT /api/ajustes` (botón «Aplicar a la estación») y la estación vuelve a validarlo. Los que se ven salen de la caché
@@ -1242,6 +1245,7 @@ npm run simulador -- --fallo sht45         # con el SHT45 caído desde el arranq
 npm run simulador -- --sin-agua            # depósito vacío: a los ~16 min, atomizadores en «sin efecto»
 npm run simulador -- --sensor-deposito     # con flotador en el depósito: «f agua» lo vacía y a los 5 s salta «sin_agua»
 npm run simulador -- --sin-deposito        # firmware sin sensor de nivel: sin el ajuste deposito_sensor
+npm run simulador -- --sin-ventilador-pwm  # firmware sin potencia regulable del ventilador: sin el ajuste ventilador_potencia_pct
 npm run simulador -- --sonda-sustrato      # con sonda en el sustrato, unos 2,5 °C por encima del aire: «f calor» la sube 12 °C y «f sustrato» la suelta
 npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: sin humedad.rafaga_s ni reposo_s
 npm run simulador -- --sin-nombre          # firmware anterior al 0.11.0: el nombre solo se cambia en el portal
@@ -1299,7 +1303,10 @@ segundos y vuelve recién arrancado con la versión que lleva la imagen (la de
 prueba durante 60 s.
 
 Sin más opciones, el clima de la caja sale de una física de juguete con el aire de fuera
-fijo (17 °C, 55 %, 450 ppm). Estas opciones la cambian; la API que sirve es la misma:
+fijo (17 °C, 55 %, 450 ppm). En las dos físicas el aire que mueve el ventilador escala con
+el ajuste `ventilador_potencia_pct` (al 50 % renueva la mitad de deprisa), y
+`potencia_pct` del estado dice esa potencia. Estas opciones la cambian; la API que sirve
+es la misma:
 
 | Opción | Qué hace |
 | --- | --- |

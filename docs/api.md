@@ -151,6 +151,7 @@ para que la web no tenga que deducirlo de `version`:
 | `registro` | `GET /api/registro` y `diagnostico.arranques` de `GET /api/estado`: los últimos arranques de la placa, guardados en la NVS |
 | `deposito` | Sensor opcional de nivel del depósito: el ajuste `deposito_sensor` de `/api/ajustes`, el grupo `sensores.deposito` de `GET /api/estado`, el motivo `sin_agua` de los atomizadores y el fallo `{"sensor": "deposito", "codigo": "sin_agua"}`. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 | `sustrato` | Sonda opcional de temperatura del sustrato (DS18B20), solo informativa: el ajuste `sonda_sustrato` de `/api/ajustes`, el grupo `sensores.sustrato` de `GET /api/estado` y el fallo `{"sensor": "sustrato", …}`. No cambia la decisión de ningún actuador. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
+| `ventilador_pwm` | Potencia del ventilador regulable por PWM: el ajuste `ventilador_potencia_pct` de `/api/ajustes`, y `actuadores.ventilador.potencia_pct` de `GET /api/estado` dice la potencia real en vez de solo `0` o `100`. Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y el ventilador es todo o nada |
 
 Reglas:
 
@@ -331,7 +332,7 @@ fallo:
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45, CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja: `calentador_instalado` de `/api/ajustes`). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
 | `actuadores.<id>.encendido` | booleano | Estado real de la salida |
-| `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo el ventilador lo tiene. El firmware `0.2.0` lo conmuta todo o nada: `0` o `100` |
+| `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo el ventilador lo tiene. Con la capacidad `ventilador_pwm`, encendido vale la potencia a la que gira: el ajuste `ventilador_potencia_pct` de `/api/ajustes` (de 30 a 100), sea cual sea el motivo (también en la prueba de salidas), o `100` si la salida va en un relé y no se puede regular. No cuenta el medio segundo al 100 % con el que arranca el motor en cada encendido. Sin esa capacidad es todo o nada: `0` o `100` |
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
 | `actuadores.<id>.encendido_s` | entero | Segundos que lleva encendido en este tramo; `0` si está apagado |
 | `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad o, con `motivo: "sin_efecto"`, del bloqueo largo; `0` si no está bloqueado |
@@ -864,7 +865,8 @@ Host: setops-caja1.local
   "altitud_m": 0,
   "co2_autocalibracion": false,
   "deposito_sensor": false,
-  "sonda_sustrato": false
+  "sonda_sustrato": false,
+  "ventilador_potencia_pct": 100
 }
 ```
 
@@ -875,6 +877,7 @@ Host: setops-caja1.local
 | `co2_autocalibracion` | booleano | `true` / `false` | `false` | Autocalibración automática del SCD40. Supone que el sensor ve aire de ~400 ppm al menos una vez por semana, cosa que en una cámara de fructificación cerrada no ocurre: por eso de fábrica va apagada |
 | `deposito_sensor` | booleano | `true` / `false` | `false` | El depósito lleva un interruptor de flotador en el GPIO 32 (cierra a masa cuando hay agua): con `true`, sin agua los atomizadores no encienden (motivo `sin_agua`, ver las salvaguardas de `/api/estado`). De fábrica apagado: en una caja sin flotador el pin se lee siempre «sin agua». Tiene efecto en el siguiente ciclo del lazo. Solo con la capacidad `deposito` |
 | `sonda_sustrato` | booleano | `true` / `false` | `false` | Hay una sonda DS18B20 en el sustrato, con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V: con `true`, `/api/estado` añade `sensores.sustrato` y, si la sonda falla, un fallo `sustrato`. Solo informa: no cambia lo que hace ningún actuador. De fábrica apagado: una caja sin sonda daría siempre fallo, y con `false` el pin ni se usa. La primera lectura llega unos segundos después de activarlo. Solo con la capacidad `sustrato` |
+| `ventilador_potencia_pct` | entero | 30 a 100, múltiplo de 5 | `100` | Potencia a la que gira el ventilador cuando el lazo lo enciende (PWM de 25 kHz en el GPIO 27). **No cambia cuándo se enciende ni cuánto**: la histéresis del CO₂, la renovación y el tiempo máximo son los mismos; solo cambia el ciclo de trabajo. En cada encendido va medio segundo al 100 % para arrancar el motor y después a este valor. Con `100` la salida no conmuta: es todo o nada, como antes. Por debajo de cierta potencia un ventilador puede no girar (se comprueba con la prueba de salidas, que usa esta potencia). Tiene efecto en el siguiente ciclo del lazo, también con el ventilador en marcha. Con el ventilador en un relé (entorno `esp32dev-reles`) se guarda pero no se aplica: gira al 100 %. Fuera del rango o con otro paso, `422` (`debe estar entre 30 y 100`, `debe ser múltiplo de 5`). Solo con la capacidad `ventilador_pwm` |
 
 Con la capacidad `calibracion_co2` el firmware envía `altitud_m` y
 `co2_autocalibracion` al SCD40 cada vez que arranca la medida (al encender, tras un
@@ -882,13 +885,14 @@ cambio de ajustes y cuando el sensor se recupera de un fallo), y
 `sensores.scd40.configurado` de `/api/estado` dice si los aceptó. El sensor solo se deja
 configurar en reposo: al cambiar uno de los dos, la estación para la medida medio
 segundo, lo aplica y vuelve a arrancar; el CO₂ sigue con su última lectura y hay dato
-nuevo en unos 6 s. Cambiar solo `calentador_instalado`, `deposito_sensor` o `sonda_sustrato` no toca el sensor. Un firmware
+nuevo en unos 6 s. Cambiar solo `calentador_instalado`, `deposito_sensor`, `sonda_sustrato` o `ventilador_potencia_pct` no toca el sensor. Un firmware
 con `ajustes` pero sin `calibracion_co2` solo guarda y devuelve esos dos campos.
 
 Un firmware anterior a esta API guardaba el calentador solo desde el portal: al
 actualizar, la estación conserva ese valor como `calentador_instalado`. Y al actualizar
-desde un firmware sin la capacidad `deposito` o sin `sustrato`, los ajustes guardados se
-conservan y `deposito_sensor` y `sonda_sustrato` quedan en `false`.
+desde un firmware sin la capacidad `deposito`, sin `sustrato` o sin `ventilador_pwm`, los
+ajustes guardados se conservan, `deposito_sensor` y `sonda_sustrato` quedan en `false` y
+`ventilador_potencia_pct` en `100`.
 
 ### `PUT /api/ajustes`
 
@@ -913,7 +917,8 @@ Respuesta `200`: los ajustes completos que quedan en uso.
   "altitud_m": 620,
   "co2_autocalibracion": false,
   "deposito_sensor": false,
-  "sonda_sustrato": false
+  "sonda_sustrato": false,
+  "ventilador_potencia_pct": 100
 }
 ```
 

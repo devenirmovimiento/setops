@@ -86,6 +86,11 @@ export interface Entradas {
   /** Atomizadores nebulizando de verdad (encendidos y con agua): 0, 1 o 2. */
   atomizando: number;
   ventilador: boolean;
+  /**
+   * Potencia a la que gira el ventilador encendido, de 0 a 1 (ajuste
+   * `ventilador_potencia_pct`). El aire que mueve escala con ella. Sin decir nada, 1.
+   */
+  potenciaVentilador?: number;
   calentador: boolean;
   puertaAbierta: boolean;
   produccionCo2_ppm_s: number;
@@ -115,13 +120,24 @@ function saturacion_g_m3(temperatura_c: number): number {
 }
 
 /**
+ * Fracción del caudal máximo que mueve el ventilador: 0 apagado y, encendido, su potencia
+ * (de 0 a 1; 1 si no se dice). Es una aproximación lineal: vale para ver el efecto del
+ * ajuste, no para dimensionar una caja.
+ */
+export function caudalVentilador(encendido: boolean, potencia = 1): number {
+  if (!encendido) return 0;
+  return Math.min(1, Math.max(0, potencia));
+}
+
+/**
  * Un paso de `dt` segundos de la física realista. El aire guarda gramos de agua, no un
  * porcentaje: calentar no añade ni quita agua, así que baja la humedad relativa; ventilar
  * (o abrir la puerta) mezcla el aire con el de fuera y acerca a él la temperatura, el agua
  * y el CO₂; lo que pasa de la saturación, condensa.
  */
 export function pasoRealista(aire: Aire, e: Entradas, dt: number): Aire {
-  const renovaciones = FUGA_POR_S + (e.ventilador ? VENTILADOR_POR_S : 0) + (e.puertaAbierta ? PUERTA_POR_S : 0);
+  const caudal = caudalVentilador(e.ventilador, e.potenciaVentilador);
+  const renovaciones = FUGA_POR_S + caudal * VENTILADOR_POR_S + (e.puertaAbierta ? PUERTA_POR_S : 0);
   const mezcla = 1 - Math.exp(-renovaciones * dt);
   const vaporFuera = (saturacion_g_m3(e.ambiente.temperatura_c) * e.ambiente.humedad_pct) / 100;
   let vapor = (saturacion_g_m3(aire.temperatura_c) * aire.humedad_pct) / 100;
@@ -130,7 +146,7 @@ export function pasoRealista(aire: Aire, e: Entradas, dt: number): Aire {
   const co2 = aire.co2_ppm + (e.ambiente.co2_ppm - aire.co2_ppm) * mezcla + e.produccionCo2_ppm_s * dt;
 
   const calor =
-    PAREDES_POR_S + (e.ventilador ? VENTILADOR_CALOR_POR_S : 0) + (e.puertaAbierta ? PUERTA_CALOR_POR_S : 0);
+    PAREDES_POR_S + caudal * VENTILADOR_CALOR_POR_S + (e.puertaAbierta ? PUERTA_CALOR_POR_S : 0);
   const temperatura =
     aire.temperatura_c +
     (e.ambiente.temperatura_c - aire.temperatura_c) * (1 - Math.exp(-calor * dt)) +
