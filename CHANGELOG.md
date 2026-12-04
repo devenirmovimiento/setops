@@ -16,6 +16,15 @@ publica: «Publicar una versión» en [README.md](README.md).
   cambiarlos desde la web; desde el portal de la placa tardan hasta un minuto en verse).
   La hora del indicador de refresco es la de los datos del servidor y, si la web deja de
   responder tres intervalos, lo dice en ámbar; con la pestaña oculta no se refresca.
+- Interruptor «En servicio / Fuera de servicio» en el panel de cada estación (sección
+  «Servicio»), si su firmware anuncia la capacidad `fuera_de_servicio`: en dos pasos, con
+  confirmación. La cabecera del panel y la tarjeta de la portada llevan la etiqueta
+  «Fuera de servicio», el resumen de la portada las cuenta, los actuadores salen con el
+  motivo «fuera de servicio» y queda un evento al cambiarlo (también si se cambia en el
+  portal de la placa). Mientras dura no saltan las alertas de humedad, temperatura, CO₂
+  ni de actuadores, y las que hubiera activas se resuelven; las de conexión, fallo de
+  sensor y reinicio siguen. El simulador implementa `/api/servicio` y lo guarda entre
+  arranques (`--fuera-de-servicio` para empezar así).
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
@@ -87,6 +96,18 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.7.0. Modo fuera de servicio para una caja montada pero sin usar: `PUT /api/servicio`
+  con `{"fuera_de_servicio": true}` apaga atomizadores, ventilador y calentador con el
+  motivo nuevo `fuera_de_servicio` y el lazo no regula nada hasta reactivarla con
+  `false`; `GET /api/servicio` lo lee y `/api/estado` lleva `fuera_de_servicio`. Se
+  guarda en NVS y se lee antes del primer ciclo del lazo: sobrevive a reinicios y a
+  actualizaciones por WiFi sin encender nada, ni la renovación del arranque. Los sensores
+  siguen midiendo. Solo añade apagado (tiempos máximos, pausas de seguridad y
+  `sin_efecto` siguen contando) y al reactivarla se decide desde apagado con las
+  consignas vigentes. Termina la pausa y corta la prueba, que mientras dure responden
+  `409 fuera_de_servicio`. También en el portal (casilla «Dejar la caja fuera de
+  servicio»). Con `auth: "token"`, `PUT` pide el token. Capacidad nueva
+  `fuera_de_servicio`.
 - 0.6.0. Prueba de salidas para comprobar el cableado: `POST /api/prueba` con
   `{"actuador": "ventilador", "duracion_s": N}` enciende esa salida N segundos (hasta 10
   el ventilador y 5 los atomizadores y el calentador) y la apaga sola; con

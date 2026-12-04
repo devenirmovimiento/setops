@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
-import { CAPACIDADES, type IdActuador } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
 import { cultivoEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
 import { avisoIncompatible, buscarEstacion, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
@@ -25,6 +25,7 @@ import { ListaEventos } from "../../componentes/lista-eventos";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
 import { SeccionPausa } from "../../componentes/seccion-pausa";
 import { SeccionPrueba } from "../../componentes/seccion-prueba";
+import { InsigniaFueraDeServicio, SeccionServicio } from "../../componentes/seccion-servicio";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
 export const dynamic = "force-dynamic";
@@ -83,6 +84,7 @@ export default async function PanelEstacion({
     ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a) => ACTUADORES_FRANJA[a]);
   const sinOta = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.ota);
   const loPide = pideToken(estacion);
+  const fuera = fueraDeServicio(vivo.estado);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
 
   // Los ajustes de la instalación no los guarda el recolector: salen de una caché de un
@@ -99,6 +101,7 @@ export default async function PanelEstacion({
         <div className="titulo-seccion">
           <div className="tarjeta-cabecera">
             <h1>{estacion.nombre}</h1>
+            {fuera ? <InsigniaFueraDeServicio /> : null}
             <EstadoConexion conexion={conexion} />
           </div>
           <AutoRefresco segundos={5} datos={ahora} zona={zona} />
@@ -128,7 +131,9 @@ export default async function PanelEstacion({
         ) : null}
       </section>
 
-      <SeccionPausa estacion={estacion} pausa={vivo.estado?.pausa} conexion={conexion} />
+      <SeccionServicio estacion={estacion} fuera={vivo.estado?.fuera_de_servicio} conexion={conexion} />
+
+      <SeccionPausa estacion={estacion} pausa={vivo.estado?.pausa} conexion={conexion} fuera={fuera} />
 
       <section id="cultivo">
         <div className="titulo-seccion">
@@ -164,7 +169,7 @@ export default async function PanelEstacion({
           <h2>Token de la estación</h2>
           <p>
             {loPide
-              ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂ y pausas con su token. Verla no lo necesita."
+              ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂, pausas y cambios de servicio con su token. Verla no lo necesita."
               : "Esta estación no pide token ahora mismo, pero la web guarda uno suyo: se manda con cada cambio. Quítalo si ya no lo usa."}
             {loPide && estacion.tiene_token ? " La web tiene uno guardado." : ""}
           </p>
@@ -323,7 +328,8 @@ export default async function PanelEstacion({
             : "Las alertas activas están arriba, bajo el nombre de la estación."}{" "}
           Salta una cuando algo lleva mal más que su espera: sin conexión, fallo de sensor, humedad, temperatura o
           CO₂ fuera de consigna, un actuador que llega a su tiempo máximo una y otra vez o un reinicio por perro
-          guardián o caída de tensión.
+          guardián o caída de tensión. Con la caja fuera de servicio solo saltan las de conexión, fallo de sensor y
+          reinicio.
         </p>
         {resueltas.length > 0 ? (
           <>
@@ -374,7 +380,7 @@ export default async function PanelEstacion({
         {eventos.eventos.length === 0 ? (
           <p className="vacio">
             Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios, las pausas,
-            las pruebas de salida y los cambios de consignas desde que la web la vigila.
+            las pruebas de salida, los cambios de servicio y los cambios de consignas desde que la web la vigila.
           </p>
         ) : (
           <ListaEventos eventos={eventos.eventos} zona={zona} />

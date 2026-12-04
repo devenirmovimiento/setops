@@ -425,6 +425,21 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   se apague. Queda un evento al pausar y otro al reanudar; si la pausa se acaba sola, o
   alguien la empieza por otro lado, lo anota el recolector al verlo. Las alertas de
   humedad, temperatura y CO₂ no cuentan el tiempo en pausa (ver «Alertas»).
+- **Servicio** (en el panel, bajo la tarjeta de estado y antes de «Pausar la caja»,
+  sección `#servicio`; solo si el firmware anuncia la capacidad `fuera_de_servicio`): el
+  interruptor **«En servicio / Fuera de servicio»** para una caja montada pero sin usar.
+  Dice el estado con texto y cambia en dos pasos: el botón «Poner fuera de servicio…» (o
+  «Poner en servicio…») enseña lo que va a pasar y pide confirmación, y solo «Sí, …»
+  manda `PUT /api/servicio`. Fuera de servicio, la caja no nebuliza, no ventila y no
+  calienta hasta que se reactive, también tras un reinicio o una actualización; los
+  sensores siguen midiendo y el histórico se sigue guardando. La cabecera del panel y la
+  tarjeta de la portada llevan la etiqueta «Fuera de servicio» (la de la portada, con un
+  enlace para reactivarla), el resumen de la portada cuenta cuántas hay, los actuadores
+  salen con el motivo «fuera de servicio» y ni la pausa ni la prueba de salidas se
+  ofrecen. Queda un evento al ponerla fuera de servicio y otro al reactivarla; si
+  alguien lo cambia por otro lado (el portal de la placa), lo anota el recolector al
+  verlo. Con la estación desconectada no se puede cambiar desde la web. Qué alertas
+  siguen, en «Alertas».
 - **Probar las salidas** (en el panel, bajo «Ajustes de la instalación»; solo si el
   firmware anuncia la capacidad `prueba`): para comprobar el cableado recién hecho. Una
   tabla con cada salida instalada: su GPIO, a qué nivel se activa, el nivel que el
@@ -609,6 +624,7 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | Humedad o temperatura fuera de consigna | el valor de control lleva más de 30 min seguidos por debajo de objetivo − banda o por encima de objetivo + banda | vuelve a la banda | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | CO₂ por encima del máximo | lleva más de 30 min seguidos por encima de `co2.maximo_ppm` | baja del máximo | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | *(las tres de consigna)* | en pausa de mantenimiento (`pausa.activa`) no se evalúan: los 30 min empiezan de cero al terminar la pausa | una alerta ya activa no se resuelve durante la pausa | |
+| *(caja fuera de servicio)* | con `fuera_de_servicio: true` en `/api/estado` no saltan las de humedad, temperatura y CO₂, ni la de actuador en tiempo máximo, ni la de actuador sin efecto: la caja no regula a propósito. Las de **sin conexión**, **fallo de sensor** y **reinicio** siguen: la placa sigue encendida y midiendo, y conviene saberlo antes de volver a usarla | las de clima y de actuadores que estuvieran activas se resuelven al ponerla fuera de servicio (no se repiten durante semanas); al reactivarla las esperas empiezan de cero | |
 | Actuador en tiempo máximo | un mismo actuador llega a `tiempo_maximo` 3 veces en una hora (se cuentan sus eventos `tiempo_maximo` del registro) | hay menos de 3 en la última hora | `SETOPS_ALERTA_TIEMPO_MAXIMO_VECES` (3) y `SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN` (60) |
 | Reinicio por perro guardián o caída de tensión | `diagnostico.motivo_reinicio` es `perro_guardian` o `caida_tension` y la estación lleva menos de 30 min en marcha; sin espera | aguanta 30 min sin volver a reiniciarse | `SETOPS_ALERTA_REINICIO_MIN` (30) |
 
@@ -685,6 +701,7 @@ npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)
 npm run simulador -- --token               # las escrituras piden esa contraseña como token
+npm run simulador -- --fuera-de-servicio   # la última estación arranca fuera de servicio
 npm run simulador -- --ayuda
 ```
 
@@ -700,11 +717,15 @@ el CO₂ sin lectura hasta la siguiente medida.
 Y la pausa de mantenimiento (`POST` y `DELETE /api/pausa`), como el firmware: todo
 apagado con el motivo `pausa`, los bloqueos siguen contando y al terminar se hace entera
 la renovación que quedó a medias.
+Y el fuera de servicio (`GET` y `PUT /api/servicio`), como el firmware: todo apagado con
+el motivo `fuera_de_servicio` hasta reactivarla, sin pausa ni prueba mientras dure, y
+guardado como en la NVS (`<nombre>.servicio.json`, junto a consignas y ajustes), así que
+sobrevive a reiniciar el simulador y a su `POST /api/ota`.
 Y la prueba de salidas (`POST /api/prueba`), con los mismos límites y rechazos que el
 firmware y siempre con la contraseña de `--clave-ota`; el estado lleva `prueba` y la
 `salida` de cada actuador (los GPIO del firmware, activas a nivel alto).
 Con `--token` anuncia `auth: "token"` y `PUT /api/consignas`, `PUT /api/ajustes`,
-`POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` responden `401` sin `Authorization: Bearer` con la contraseña
+`PUT /api/servicio`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` responden `401` sin `Authorization: Bearer` con la contraseña
 de `--clave-ota` (por defecto `simulador`), como una placa con esa casilla marcada: en el
 panel aparece «Token de la estación» y ahí se escribe.
 Y `POST /api/ota`, con la contraseña `simulador` (otra con `--clave-ota CLAVE`, o
