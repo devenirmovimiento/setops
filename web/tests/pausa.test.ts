@@ -541,14 +541,16 @@ describe("lo que se ve en el panel", () => {
     expect(caida).toMatch(/no responde/);
   });
 
-  it("la tarjeta muestra el motivo «en pausa» y lo que queda", () => {
+  it("la tarjeta dice que cada salida está parada por la pausa y lo que queda", () => {
     const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 });
     for (let i = 0; i < 120; i++) e.paso(1);
     expect(renderToStaticMarkup(createElement(TarjetaEstado, { estado: e.estado() }))).not.toContain("pausa");
     e.pausar(600);
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado: e.estado() }));
-    expect(html).toMatch(/En pausa de mantenimiento: todo apagado, vuelve a regular en unos 10 min 0 s/);
-    expect(html.match(/<span class="detalle">en pausa/g)).toHaveLength(4);
+    expect(html).toMatch(/En pausa de mantenimiento: todo apagado, vuelve a regular en unos 10 min\./);
+    expect(
+      html.match(/<span class="detalle">Parado por la pausa de mantenimiento; vuelve en unos 10 min</g),
+    ).toHaveLength(4);
     expect(html).not.toContain(">encendido<");
   });
 });

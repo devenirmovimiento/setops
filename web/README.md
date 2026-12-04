@@ -335,7 +335,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     («últimas 24 h: de 86 a 93 %»). Sin valores en esas 24 h no se dibuja;
   - el **estado frente a la consigna**, en texto: «en consigna», «por debajo» o «por
     encima» de la franja objetivo ± banda (en CO₂, del máximo), con las consignas que el
-    recolector leyó de la estación. Sin consignas leídas no se dice nada.
+    recolector leyó de la estación, y debajo el **objetivo** («objetivo 90 ± 5 %»,
+    «máx. 800 ppm»). Sin consignas leídas, o con la caja fuera de servicio, no se dice
+    nada.
+
+  Cada actuador lleva una **frase de qué hace y por qué**, la misma que en el panel (ver
+  «Qué hace cada salida»).
 
   Si la estación no está conectada, la tarjeta no muestra ni lecturas ni minigráficas.
   Si tiene un **cultivo en curso**, la tarjeta da su nombre (enlazado a su página), el
@@ -354,8 +359,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   contesta no refresca, porque un refresco que falla por la red hace que Next cargue la
   página entera y el navegador se quede en su pantalla de error en vez de avisar.
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
-  tiempo real, cada actuador con su estado y su motivo (`en consigna`, `bajo consigna`,
-  `tiempo máximo`…), las consignas en uso y las gráficas de HR, CO₂ y temperatura de las
+  tiempo real, cada una con su objetivo y su estado frente a él (como en la portada), cada
+  actuador con su frase de qué hace y por qué (ver «Qué hace cada salida») y las gráficas de HR, CO₂ y temperatura de las
   últimas 24 h, 7 días, 30 días, 90 días o 1 año con la consigna superpuesta (franja
   objetivo ± banda; en CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días,
   promedios de 10 y 30 min sacados de las lecturas por minuto; en 90 días y 1 año,
@@ -369,6 +374,24 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Los ratos sin datos (estación o web apagadas) salen como huecos. Bajo cada gráfica,
   en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
   desplegable con la media de cada hora, para quien no ve la gráfica.
+- **Qué hace cada salida** (`src/lib/explicacion.ts`, función pura `explicarActuador`): a
+  partir del motivo que manda el firmware (docs/api.md, «Motivos»), las lecturas y las
+  consignas, una frase con su valor y su umbral: «Nebulizando desde hace 40 s: la humedad
+  (82 %) está por debajo de 85 %; para al llegar a 95 %», «Parado: la humedad está en su
+  franja (85–95 %)», «Renovando el aire 1 min; lo hace cada 15 min», «Bloqueado 29 min:
+  llegó a su tiempo máximo sin subir la humedad (¿depósito vacío?)», «Parado por la pausa
+  de mantenimiento; vuelve en unos 10 min», «Fuera de servicio: la caja no regula nada».
+  Cubre todos los motivos, también las ráfagas (`reposo`), la prueba de salidas y el
+  sensor caído (si el diagnóstico del bus I²C da la causa, lo dice). Con la histéresis no
+  miente: si los atomizadores siguen encendidos con la humedad ya por encima del umbral de
+  abajo, dice «hasta que la humedad (88 %) llegue a 95 %». Sin consignas leídas no cita
+  umbrales, y un motivo que la web no conoce sale tal cual («Apagado (motivo «…»)»). La
+  línea gris de consignas del panel ya solo sale con la renovación del aire cuando la
+  frase del ventilador no la dice (p. ej. mientras ventila por CO₂). La tarjeta de estado
+  (`src/app/componentes/tarjeta-estado.tsx`) se compone de piezas exportadas que se
+  pueden usar sueltas: `MedidasPrincipales`, `MedidasDerivadas`, `ListaSalidas` y
+  `PieDiagnostico`. Todas las duraciones de la web salen de `src/lib/duracion.ts`
+  («12 min 5 s», «29 min», «2 d 4 h»).
 - **VPD y punto de rocío** (`src/lib/psicrometria.ts`): la tarjeta del panel muestra,
   bajo las tres medidas, el déficit de presión de vapor (kPa, presión de saturación de
   Tetens) y el punto de rocío (°C, Magnus con 17,625 y 243,04), y el histórico añade una
@@ -499,8 +522,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Pausar la caja** (en el panel, bajo la tarjeta de estado; solo si el firmware anuncia
   la capacidad `pausa`): tres botones, 10, 20 o 30 minutos, que mandan `POST /api/pausa`
   para cosechar o limpiar sin que la caja nebulice ni ventile abierta. En pausa, la
-  tarjeta (también la de la portada) lo dice con lo que queda, los actuadores salen con
-  el motivo «en pausa» y el bloque ofrece **«Reanudar»** (`DELETE /api/pausa`) y alargarla;
+  tarjeta (también la de la portada) lo dice con lo que queda, cada actuador dice «Parado
+  por la pausa de mantenimiento; vuelve en unos …» y el bloque ofrece **«Reanudar»** (`DELETE /api/pausa`) y alargarla;
   pedir menos de lo que queda no la acorta. La caja vuelve sola a regular aunque la web
   se apague. Queda un evento al pausar y otro al reanudar; si la pausa se acaba sola, o
   alguien la empieza por otro lado, lo anota el recolector al verlo. Las alertas de
@@ -515,7 +538,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   sensores siguen midiendo y el histórico se sigue guardando. La cabecera del panel y la
   tarjeta de la portada llevan la etiqueta «Fuera de servicio» (la de la portada, con un
   enlace para reactivarla), el resumen de la portada cuenta cuántas hay, los actuadores
-  salen con el motivo «fuera de servicio» y ni la pausa ni la prueba de salidas se
+  dicen «Fuera de servicio: la caja no regula nada», las medidas no se comparan con su
+  objetivo y ni la pausa ni la prueba de salidas se
   ofrecen. Queda un evento al ponerla fuera de servicio y otro al reactivarla; si
   alguien lo cambia por otro lado (el portal de la placa), lo anota el recolector al
   verlo. Con la estación desconectada no se puede cambiar desde la web. Qué alertas
@@ -650,8 +674,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
   en el panel. Igual un actuador sin efecto (código `sin_efecto`, p. ej. atomizadores con
-  el depósito vacío): aviso con su nombre, y en la tarjeta va resaltado con el motivo
-  «sin efecto» y lo que le queda de bloqueo. Las respuestas de la estación se validan campo a campo
+  el depósito vacío): aviso con su nombre, y en la tarjeta va resaltado y dice
+  lo que le queda de bloqueo y por qué («Bloqueado 29 min: llegó a su tiempo máximo sin
+  subir la humedad (¿depósito vacío?)»). Las respuestas de la estación se validan campo a campo
   (`src/lib/api-estacion/cliente.ts`): un campo que falta o no es del tipo esperado se
   trata como `respuesta_invalida` y sale en el aviso de la estación en vez de romper la
   página, y lo desconocido se ignora. Si no se puede guardar una lectura en el SQLite, la

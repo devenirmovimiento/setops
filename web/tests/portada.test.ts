@@ -177,8 +177,21 @@ describe("tarjeta de la portada", () => {
     expect(html).toContain('<dd class="frente-consigna fuera">por debajo</dd>');
     expect(html).toContain('<dd class="frente-consigna fuera">por encima</dd>');
     expect(html).toContain('<dd class="frente-consigna">en consigna</dd>');
+    // Y junto a cada una, su objetivo.
+    expect(html).toContain('<dd class="objetivo-medida">objetivo 90 ± 3 %</dd>');
+    expect(html).toContain('<dd class="objetivo-medida">máx. 1000 ppm</dd>');
+    expect(html).toContain('<dd class="objetivo-medida">objetivo 22 ± 1 °C</dd>');
     // El valor sigue solo en su <dd>, como lo leen las pruebas de extremo a extremo.
     expect(html).toMatch(/<dt>Humedad<\/dt><dd>85,0<small>/);
+  });
+
+  it("cada salida dice qué hace y por qué, con los umbrales de sus consignas", () => {
+    const html = tarjeta({});
+    const salidas = [...html.matchAll(/<li class="actuador[^"]*" data-salida="([^"]+)"[^>]*>.*?<span class="detalle">([^<]+)</g)];
+    expect(salidas.map((s) => s[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
+    for (const [, , frase] of salidas) expect(frase.length).toBeGreaterThan(15);
+    // Ninguna se queda en el motivo de dos palabras de antes.
+    expect(html).not.toMatch(/<span class="detalle">(bajo consigna|en consigna|renovación)/);
   });
 
   it("sin histórico (vacío o sin valores) no dibuja minigráfica ni falla", () => {
@@ -204,8 +217,11 @@ describe("tarjeta de la portada", () => {
     expect(tarjeta({ conexion: "comprobando", vivo: vivo(null, null), historico: null })).toContain('data-estacion="caja1"');
   });
 
-  it("sin consignas leídas no dice nada frente a la consigna", () => {
-    expect(tarjeta({ vivo: vivo(estado(85, 1200, 22), null) })).not.toContain("frente-consigna");
+  it("sin consignas leídas no dice nada frente a la consigna ni cita umbrales", () => {
+    const html = tarjeta({ vivo: vivo(estado(85, 1200, 22), null) });
+    expect(html).not.toContain("frente-consigna");
+    expect(html).not.toContain("objetivo-medida");
+    expect(html).toMatch(/<span class="detalle">[^<]+/);
   });
 
   it("muestra el cultivo en curso con su día, lo cosechado y el enlace", () => {

@@ -513,10 +513,10 @@ describe("panel: sección, acción y evento", () => {
     expect(seccion(estacion)).not.toContain('data-salida="calentador"');
   });
 
-  it("la tarjeta de estado dice «prueba de salida»", () => {
+  it("la tarjeta de estado dice que la salida está en prueba y lo que le queda", () => {
     sim.estacion.probar("ventilador", 5);
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado: sim.estacion.estado() }));
-    expect(html).toContain('<span class="detalle">prueba de salida');
+    expect(html).toContain('<span class="detalle">Encendido por la prueba de salida (quedan 5 s)');
   });
 
   it("la prueba se lanza, el panel la enseña ya y queda en los eventos", async () => {

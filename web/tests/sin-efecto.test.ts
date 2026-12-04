@@ -147,13 +147,13 @@ describe("la web ante un actuador sin efecto", () => {
     ]);
   });
 
-  it("la tarjeta lo marca como alerta, con el motivo y lo que queda de bloqueo", async () => {
+  it("la tarjeta lo marca como alerta y explica el bloqueo, con lo que queda y la pista del depósito", async () => {
     avanzarHasta(sim.estacion, () => sim.estacion.actuadores.atomizador_a.motivo === "sin_efecto");
     sim.estacion.paso(60);
     const estado = await new ClienteEstacion(`127.0.0.1:${sim.puerto}`).estado();
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado }));
-    expect(html).toMatch(/<li class="actuador alerta"><span class="nombre">Atomizador A<\/span>/);
-    expect(html).toContain("sin efecto · bloqueado 29 min 0 s");
+    expect(html).toMatch(/<li class="actuador alerta"[^>]*><span class="nombre">Atomizador A<\/span>/);
+    expect(html).toContain("Bloqueado 29 min: llegó a su tiempo máximo sin subir la humedad (¿depósito vacío?)");
   });
 
   it("avisa con el nombre del actuador y sin dar los sensores por caídos", async () => {

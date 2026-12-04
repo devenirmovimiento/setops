@@ -12,7 +12,7 @@ import {
   serieVpd,
   vpd_kPa,
 } from "@/lib/psicrometria";
-import { TarjetaEstado } from "@/app/componentes/tarjeta-estado";
+import { MedidasDerivadas, TarjetaEstado } from "@/app/componentes/tarjeta-estado";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { avisosDe, type EstadoVivo } from "@/lib/recolector";
 
@@ -103,6 +103,10 @@ describe("tarjeta de estado", () => {
     expect(medida(html, "Punto de rocío")).toEqual(["9,3", "°C"]);
     const principales = /<dl class="medidas">([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
     expect(principales).not.toContain("VPD");
+    // La pieza suelta de las derivadas da lo mismo y nada más.
+    const derivadas = renderToStaticMarkup(createElement(MedidasDerivadas, { control: estado(20, 50).control }));
+    expect(medida(derivadas, "VPD")).toEqual(["1,17", "kPa"]);
+    expect(derivadas).not.toContain("Humedad");
   });
 
   it("con la temperatura o la humedad a null pone la raya y no rompe", () => {
