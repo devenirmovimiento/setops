@@ -240,7 +240,8 @@ imagen también lo es: el servidor necesita `docker login ghcr.io` con un token 
 
 ## Navegación
 
-La cabecera lleva la marca, tres secciones y, a la derecha, el contador de alertas
+La cabecera lleva la marca, tres secciones y, a la derecha, el conmutador de modo de vista
+(«Día a día / En profundidad», ver abajo), el contador de alertas
 activas (enlaza a la portada, donde cada alerta sale en la tarjeta de su estación; no
 aparece si no hay ninguna, ni en `/entrar`) y **Salir** si la web tiene contraseña. La
 sección de la página actual va marcada (`aria-current="page"`); qué ruta es de qué
@@ -257,8 +258,53 @@ páginas de más de un nivel llevan migas con todos ellos («Cultivos › Gírgo
 «Sistema › Cableado»; componente `Migas`). Cada pestaña tiene su título con la plantilla
 «<página> · setops» del layout; la de un cultivo lleva su nombre. En el pie de todas las
 páginas, también en `/entrar`, están el lema y el conmutador de tema. En pantallas de
-hasta 40rem la cabecera ocupa dos filas: la marca y las acciones arriba, las secciones
-debajo.
+hasta 40rem la cabecera ocupa tres filas: la marca y las acciones (alertas, Salir) arriba,
+las secciones en medio y el conmutador de vista debajo (`order: 2`, sin `margin-left:
+auto`; sus dos botones pueden partirse en dos líneas), así que a 360 px no desborda.
+
+### Modo día a día y modo en profundidad
+
+Las pantallas de consulta se ven en dos modos: **Día a día** (interno `diario`, el modo por
+defecto), con lo necesario para el uso diario, y **En profundidad** (`profundo`), que añade
+el resto. La etiqueta no es «Diario» porque esa palabra ya nombra el diario de cultivo.
+Todo vive en `src/lib/vista.ts`:
+
+- **Preferencia:** cookie `setops_vista` (`diario` o `profundo`), por dispositivo, un año,
+  `path=/`, `SameSite=Lax`, `HttpOnly`, igual que la del tema. La guarda la acción
+  `cambiarVista` (`src/app/acciones.ts`), que no exige sesión e ignora cualquier otro
+  valor. El conmutador de la cabecera (`ConmutadorVista`) son dos botones de envío con
+  `aria-pressed` y funciona sin JavaScript; `<html>` lleva `data-vista` con la preferencia.
+- **Parámetro `?vista=diario|profundo`:** manda solo en esa petición y no cambia la cookie.
+  Precedencia: URL > cookie > `diario` (`leerVista`; un valor desconocido no cuenta). Sirve
+  para enlazar a lo que solo hay en profundidad (`?vista=profundo#consignas`) y para el
+  e2e, que pide sin cookies. Si la URL contradice la preferencia, la página lo dice arriba
+  con `FranjaVista` («Viendo esta página en profundidad · Volver a la vista día a día»). Al
+  cambiar el modo desde una página con `?vista=`, la acción vuelve a ella sin el parámetro.
+  Los enlaces que conservan o fuerzan el modo junto a otros parámetros (`?rango=`…) se
+  construyen con `enlaceVista`.
+- **El profundo añade, nunca sustituye:** lo del día a día es un subconjunto estricto y
+  conserva su orden.
+- **Se omite en el servidor, no se oculta con CSS:** lo que no toca en el modo no se
+  calcula ni se envía.
+- **Solo en las pantallas de consulta:** portada, estación, lista de cultivos y cultivo.
+  Sistema, Recetas, Cableado, Eventos, Quitar y Entrar se ven igual en los dos modos.
+- **El estado vacío manda:** si en día a día no hay nada, se enseña la acción principal
+  aunque sea de profundidad (la portada sin estaciones ofrece el alta en los dos modos).
+
+En la portada, día a día enseña de cada estación el nombre, la conexión, alertas y
+avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada salida con
+su frase, el cultivo en curso y el enlace al panel. En profundidad, además: la línea
+dirección · MAC · firmware · origen, VPD y punto de rocío, tiempo en marcha, WiFi y último
+reinicio, «CSV de 30 días» y «Quitar de la lista…».
+
+**Cómo declara su nivel una sección nueva:** la página lee el modo con
+`vistaDePagina(await searchParams)` (`src/lib/vista-servidor.ts`), pinta `FranjaVista`
+arriba y decide en el servidor qué entra: lo de profundidad va dentro de
+`vista.vista === "profundo" ? … : null` (y lo que solo usa eso no se calcula en día a día).
+Cada cosa omitida se añade a la lista que recibe `PieProfundidad` («En profundidad hay
+además: …»), con el `id` de su sección como ancla si lo tiene; en la portada es
+`OMITIDO_PORTADA`, en `tarjeta-portada.tsx`. Los componentes compartidos con una página
+que aún no distingue modos reciben `vista` opcional, y sin ella lo enseñan todo.
 
 ## Dar de alta estaciones
 

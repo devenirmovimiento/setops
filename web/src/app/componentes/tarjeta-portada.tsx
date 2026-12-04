@@ -2,6 +2,11 @@
 // estado del momento con su minigráfica de 24 h y el estado frente a la consigna, y el
 // cultivo en curso. Todo sale del recolector, de la caché del histórico y de la base de
 // datos: ninguna petición a la placa.
+//
+// En día a día (src/lib/vista.ts) se omiten, sin llegar a pintarse: la línea dirección ·
+// MAC · firmware · origen, el VPD y el punto de rocío, el pie de diagnóstico (uptime, WiFi
+// y último reinicio), «CSV de 30 días» y «Quitar de la lista…». Si se añade o se quita algo
+// de esa lista, hay que cambiar también `OMITIDO_PORTADA` (el pie de la portada).
 
 import Link from "next/link";
 import type { Alerta } from "@/lib/alertas";
@@ -10,11 +15,22 @@ import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import type { Estacion } from "@/lib/estaciones";
 import type { PuntoHistorico } from "@/lib/historico";
 import type { Aviso, Conexion, EstadoVivo } from "@/lib/recolector";
+import type { Vista } from "@/lib/vista";
 import { AlertasActivas } from "./alertas";
 import { Avisos, EstadoConexion } from "./avisos";
 import { resumenCosecha } from "./lista-cultivos";
 import { InsigniaFueraDeServicio } from "./seccion-servicio";
 import { TarjetaEstado } from "./tarjeta-estado";
+import type { Omitido } from "./vista";
+
+/** Lo que la tarjeta solo enseña en profundidad, para el pie «En profundidad hay además». */
+export const OMITIDO_PORTADA: readonly Omitido[] = [
+  { texto: "la dirección, la MAC y el firmware de cada caja" },
+  { texto: "el punto de rocío y el déficit de presión de vapor" },
+  { texto: "el tiempo en marcha, el WiFi y el último reinicio" },
+  { texto: "el CSV de 30 días" },
+  { texto: "quitar una estación de la lista" },
+];
 
 export function TarjetaPortada(props: {
   estacion: Estacion;
@@ -28,8 +44,11 @@ export function TarjetaPortada(props: {
   historico: PuntoHistorico[] | null;
   cultivo: CultivoConTotales | null;
   zona: string;
+  /** Sin ella, en profundidad (todo). */
+  vista?: Vista;
 }) {
-  const { estacion, conexion, vivo, avisos, alertas, ahora, historico, cultivo, zona } = props;
+  const { estacion, conexion, vivo, avisos, alertas, ahora, historico, cultivo, zona, vista = "profundo" } = props;
+  const profundo = vista === "profundo";
   const ahora_s = Math.floor(ahora / 1000);
   // Lo último que dijo: fuera de servicio no cambia sola, así que vale aunque ya no responda.
   const fuera = fueraDeServicio(vivo.estado);
@@ -42,10 +61,12 @@ export function TarjetaPortada(props: {
         {fuera ? <InsigniaFueraDeServicio /> : null}
         <EstadoConexion conexion={conexion} />
       </div>
-      <p className="meta">
-        {estacion.direccion} · {estacion.mac} · firmware {estacion.version_firmware ?? "?"} ·{" "}
-        {estacion.origen === "mdns" ? "descubierta por mDNS" : "alta manual"}
-      </p>
+      {profundo ? (
+        <p className="meta" data-identidad>
+          {estacion.direccion} · {estacion.mac} · firmware {estacion.version_firmware ?? "?"} ·{" "}
+          {estacion.origen === "mdns" ? "descubierta por mDNS" : "alta manual"}
+        </p>
+      ) : null}
       <AlertasActivas alertas={alertas} ahora={ahora} />
       <Avisos avisos={avisos} />
       {conexion === "conectada" && vivo.estado ? (
@@ -53,6 +74,7 @@ export function TarjetaPortada(props: {
           estado={vivo.estado}
           consignas={vivo.consignas}
           historico={historico ? { puntos: historico, desde_s: ahora_s - 86_400, hasta_s: ahora_s } : undefined}
+          vista={vista}
         />
       ) : null}
       {fuera ? (
@@ -73,13 +95,17 @@ export function TarjetaPortada(props: {
           <Link href={`/estaciones/${estacion.id}`} className="enlace-panel">
             Panel e histórico →
           </Link>
-          <a href={`/estaciones/${estacion.id}/exportar.csv`} className="enlace-panel" download>
-            CSV de 30 días
-          </a>
+          {profundo ? (
+            <a href={`/estaciones/${estacion.id}/exportar.csv`} className="enlace-panel" download>
+              CSV de 30 días
+            </a>
+          ) : null}
         </span>
-        <Link href={`/estaciones/${estacion.id}/quitar`} className="discreto">
-          Quitar de la lista…
-        </Link>
+        {profundo ? (
+          <Link href={`/estaciones/${estacion.id}/quitar`} className="discreto">
+            Quitar de la lista…
+          </Link>
+        ) : null}
       </div>
     </li>
   );

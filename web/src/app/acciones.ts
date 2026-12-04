@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { motorAlertas } from "@/lib/alertas";
@@ -9,6 +9,7 @@ import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { DireccionInvalida } from "@/lib/api-estacion/direccion";
 import { buscarEnLaRed } from "@/lib/descubrimiento";
 import { COOKIE_TEMA, DURACION_TEMA_S, TEMAS, type Tema } from "@/lib/tema";
+import { COOKIE_VISTA, DURACION_VISTA_S, comoVista, rutaSinVista } from "@/lib/vista";
 import { CONFIRMACION_QUITAR, buscarEstacion, darDeAltaPorDireccion, eliminarEstacion } from "@/lib/estaciones";
 
 export interface EstadoFormulario {
@@ -106,4 +107,21 @@ export async function cambiarTema(datos: FormData): Promise<void> {
     almacen.set(COOKIE_TEMA, valor, { path: "/", sameSite: "lax", maxAge: DURACION_TEMA_S, httpOnly: true });
   }
   revalidatePath("/", "layout");
+}
+
+/**
+ * Guarda el modo de vista elegido en la cabecera (src/lib/vista.ts), con las mismas
+ * opciones que la cookie del tema. No exige sesión: es solo una preferencia de
+ * presentación. Un valor que no sea `diario` ni `profundo` no cambia nada. Si la página
+ * desde la que se cambió llevaba `?vista=`, vuelve a ella sin el parámetro: si no, la URL
+ * seguiría mandando sobre la preferencia recién guardada.
+ */
+export async function cambiarVista(datos: FormData): Promise<void> {
+  const vista = comoVista(datos.get("vista"));
+  if (!vista) return;
+  (await cookies()).set(COOKIE_VISTA, vista, { path: "/", sameSite: "lax", maxAge: DURACION_VISTA_S, httpOnly: true });
+  revalidatePath("/", "layout");
+  const cabeceras = await headers();
+  const volver = rutaSinVista(cabeceras.get("referer"), cabeceras.get("x-forwarded-host") ?? cabeceras.get("host"));
+  if (volver) redirect(volver);
 }

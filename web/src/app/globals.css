@@ -242,6 +242,41 @@ a.marca {
   gap: 0.75rem;
 }
 
+/* Conmutador «Día a día / En profundidad» (src/lib/vista.ts): a la derecha, delante de
+   las alertas y de «Salir»; el activo, relleno como en el del tema. */
+.conmutador-vista {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.conmutador-vista + .acciones-cabecera {
+  margin-left: 0;
+}
+
+.conmutador-vista button[aria-pressed="true"] {
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+}
+
+/* La URL (?vista=) manda sobre la preferencia: se dice arriba, con el enlace para volver. */
+.franja-vista {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: var(--papel);
+  font-size: 0.9rem;
+}
+
+/* «En profundidad hay además: …», al pie de una página en modo día a día. */
+.pie-profundidad {
+  margin-top: 1.5rem;
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
 .contador-alertas {
   color: var(--rojo);
   background: var(--rojo-claro);
@@ -1708,6 +1743,8 @@ select {
 .cultivos a,
 .panel .meta a,
 .cultivo-portada a,
+.franja-vista a,
+.pie-profundidad a,
 .formulario-cultivo .ayuda a,
 .vacio a {
   color: var(--musgo);
@@ -1975,6 +2012,18 @@ section > .aviso-valores {
   .cabecera {
     gap: 0 0.75rem;
     padding: 0.5rem 1rem;
+  }
+
+  /* Tres filas a 360 px: marca y acciones; secciones; y el conmutador de vista, que no
+     cabe junto a ninguna de las dos (sus botones también pueden partirse en dos líneas). */
+  .conmutador-vista {
+    order: 2;
+    margin-left: 0;
+    padding-bottom: 0.4rem;
+  }
+
+  .conmutador-vista + .acciones-cabecera {
+    margin-left: auto;
   }
 
   .navegacion {

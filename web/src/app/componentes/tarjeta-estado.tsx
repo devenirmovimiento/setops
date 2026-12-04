@@ -11,6 +11,7 @@ import { duracion } from "@/lib/duracion";
 import { explicarActuador, type ContextoExplicacion, type TonoExplicacion } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
+import type { Vista } from "@/lib/vista";
 import { Minigrafica } from "./minigrafica";
 
 const MOTIVOS_REINICIO: Record<string, string> = {
@@ -208,23 +209,28 @@ export function PieDiagnostico({ estado }: { estado: EstadoEstacion }) {
 /**
  * Tarjeta con el estado del momento: todas las piezas de arriba, en orden. `consignas`
  * añade a cada medida su objetivo y su estado frente a él, y a cada salida los umbrales en
- * su frase; `historico`, las minigráficas de la portada.
+ * su frase; `historico`, las minigráficas de la portada. En `vista` día a día se omiten
+ * las medidas derivadas (VPD y rocío) y el pie de diagnóstico (uptime, WiFi, reinicio); sin
+ * `vista`, va todo.
  */
 export function TarjetaEstado({
   estado,
   consignas,
   historico,
+  vista = "profundo",
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
   historico?: Historico24h;
+  vista?: Vista;
 }) {
+  const profundo = vista === "profundo";
   return (
     <>
       <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} />
-      <MedidasDerivadas control={estado.control} />
+      {profundo ? <MedidasDerivadas control={estado.control} /> : null}
       <ListaSalidas estado={estado} consignas={consignas} />
-      <PieDiagnostico estado={estado} />
+      {profundo ? <PieDiagnostico estado={estado} /> : null}
     </>
   );
 }
