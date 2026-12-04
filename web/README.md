@@ -293,7 +293,14 @@ estaba bien), `wifi_rssi_dbm` y `uptime_s`. Las lecturas anteriores a estas colu
 las tienen vacías. El histórico promedia la actividad en los mismos cubos que las
 lecturas y la dibuja en franjas bajo cada gráfica. Las páginas leen de
 ese recolector y no de las estaciones, así que cada caja recibe la misma carga aunque
-haya varios navegadores con el panel abierto.
+haya varios navegadores con el panel abierto. Lo único que el panel de una estación pide
+a la placa es `GET /api/ajustes` (los ajustes de la instalación, que el recolector no
+sondea), y no en cada refresco: lo guarda en memoria un minuto por estación
+(`src/lib/ajustes-en-cache.ts`), compartido entre pestañas, y dos peticiones a la vez
+esperan a la misma lectura. Un error (tiempo agotado, no responde) se guarda solo unos
+segundos, así que el siguiente refresco vuelve a preguntar. Cambiar los ajustes desde la
+web (o subirle un firmware) borra lo guardado y el panel los lee al momento; **un ajuste
+cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 
 - **Portada** (`/`): el panel general. Arriba, en una línea, cuántas estaciones hay,
   cuántas conectadas, cuántas alertas activas y cuántos cultivos en curso. Debajo, una
@@ -314,6 +321,15 @@ haya varios navegadores con el panel abierto.
   demás del recolector y de la base de datos: la portada no hace ninguna petición a las
   placas. Se actualiza sola cada 5 s; el botón «Pausar la actualización», junto a la
   hora, la para (y la reanuda) en todas las páginas hasta que se vuelva a pulsar.
+  La hora que se ve junto al botón es la de los datos que manda el servidor (en la zona
+  de `SETOPS_TZ`), no la del navegador: si la web deja de responder, se queda quieta y,
+  pasados tres intervalos sin datos nuevos, el indicador lo dice en ámbar («Sin
+  respuesta de la web desde las 14:05:09») hasta que vuelvan a llegar
+  (`src/app/componentes/auto-refresco.tsx`, con la lógica en `src/lib/refresco.ts`).
+  Con la pestaña oculta no se pide nada, y al volver a ella se pide ya. Antes de cada
+  refresco pregunta al servidor con un `HEAD` al manifiesto, que no cuesta nada: si no
+  contesta no refresca, porque un refresco que falla por la red hace que Next cargue la
+  página entera y el navegador se quede en su pantalla de error en vez de avisar.
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada actuador con su estado y su motivo (`en consigna`, `bajo consigna`,
   `tiempo máximo`…), las consignas en uso y las gráficas de HR, CO₂ y temperatura de las
@@ -415,7 +431,8 @@ haya varios navegadores con el panel abierto.
   3000) y autocalibración del CO₂, con la misma mecánica que las consignas: se valida
   antes de enviar (`src/lib/ajustes-formulario.ts`, con las reglas de
   `src/lib/api-estacion/ajustes.ts`), se manda solo lo que has tocado con
-  `PUT /api/ajustes` y la estación vuelve a validarlo. Con la capacidad
+  `PUT /api/ajustes` y la estación vuelve a validarlo. Los que se ven salen de la caché
+  de un minuto descrita arriba («Panel e histórico»). Con la capacidad
   `calibracion_co2`, el bloque **«Calibrar el sensor de CO₂»** explica el procedimiento
   (caja abierta y ventilada al aire exterior varios minutos; detalle en
   `docs/hardware.md`, «Altitud y calibración del CO₂»), pide la referencia en ppm (420
@@ -787,6 +804,8 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/historico.ts` | Lecturas por minuto y resúmenes por hora: guardarlos y leerlos agregados por rango, y la caché del panel |
+| `src/lib/ajustes-en-cache.ts` | Ajustes de la instalación del panel, guardados un minuto por estación para no pedirlos a la placa en cada refresco |
+| `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día, en pausa o sin respuesta, con la hora de los datos |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar y retención (`SETOPS_RETENCION_DIAS`) |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |

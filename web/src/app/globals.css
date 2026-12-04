@@ -297,6 +297,15 @@ a.marca {
   gap: 0.5rem;
 }
 
+/* La web ha dejado de traer datos nuevos: como los avisos de una estación. */
+.refresco-aviso {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: 6px;
+  padding: 0.15rem 0.5rem;
+  font-weight: 600;
+}
+
 button.pequeno {
   padding: 0.15rem 0.6rem;
   font-size: 0.8rem;

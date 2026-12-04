@@ -18,6 +18,11 @@ publica: «Publicar una versión» en [README.md](README.md).
   Cableado, que salen de la portada (allí el alta solo aparece mientras no hay ninguna
   estación). Migas con todos los niveles, subnavegación «Cultivos | Recetas» y un título
   propio en la pestaña de cada página.
+- Refresco fiable del panel: los ajustes de la instalación ya no se piden a la placa en
+  cada refresco de 5 s, sino que se guardan un minuto por estación (se releen al
+  cambiarlos desde la web; desde el portal de la placa tardan hasta un minuto en verse).
+  La hora del indicador de refresco es la de los datos del servidor y, si la web deja de
+  responder tres intervalos, lo dice en ámbar; con la pestaña oculta no se refresca.
 - Interruptor «En servicio / Fuera de servicio» en el panel de cada estación (sección
   «Servicio»), si su firmware anuncia la capacidad `fuera_de_servicio`: en dos pasos, con
   confirmación. La cabecera del panel y la tarjeta de la portada llevan la etiqueta
