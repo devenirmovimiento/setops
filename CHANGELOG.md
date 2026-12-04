@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Fotos en el diario de cultivo: una anotación puede llevar hasta cuatro (JPEG, PNG o WebP).
+  El navegador las reduce a 1600 px y JPEG de calidad 0,8 antes de enviarlas (sin
+  JavaScript va el original); el servidor reconoce el tipo por el contenido del archivo y
+  rechaza lo que no sea imagen, más de 1,5 MB por foto y la quinta. Se guardan dentro de
+  SQLite (tabla `fotos`, migración 20), así que van en la copia de `GET /api/copia` y
+  engordan `setops.db`, y se borran con su anotación, su cultivo o su estación. Salen como
+  miniaturas en el diario, en los dos modos, con enlace a la foto entera
+  (`GET /cultivos/fotos/<id>`, con sesión, `nosniff` y caché privada) y «Borrar…» en dos
+  pasos por foto. La página de quitar una estación cuenta las fotos que se borrarán.
 - Cosechas por oleada y rendimiento del cultivo: al anotar una cosecha se elige la oleada
   (por defecto la última, o empezar la siguiente), guardada en `anotaciones.oleada`
   (migración 19; las cosechas anteriores quedan «sin oleada»). La sección «Rendimiento» de

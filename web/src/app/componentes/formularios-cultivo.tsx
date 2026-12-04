@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ESPECIES, buscarEspecie } from "@/lib/especies";
 import { anotarEnDiario, cerrar, crear, editar, programarFase, type EstadoCultivo } from "../cultivos/acciones";
+import { CampoFotos } from "./campo-fotos";
 import { MensajeResultado } from "./compartidos";
 
 export interface ValoresCultivo {
@@ -226,6 +227,8 @@ const TIPOS: { valor: string; texto: string }[] = [
 export function FormularioAnotacion({ cultivoId, ultimaOleada }: { cultivoId: number; ultimaOleada: number | null }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(anotarEnDiario, null);
   const [tipo, setTipo] = useState("nota");
+  // Mientras el navegador reduce las fotos elegidas no se puede enviar (campo-fotos.tsx).
+  const [reduciendo, setReduciendo] = useState(false);
   return (
     <form action={accion} className="formulario-cultivo">
       <input type="hidden" name="cultivo" value={cultivoId} />
@@ -276,8 +279,10 @@ export function FormularioAnotacion({ cultivoId, ultimaOleada }: { cultivoId: nu
           </small>
         </div>
       </div>
+      {/* key: tras cada respuesta el formulario se vacía, y el estado del campo con él. */}
+      <CampoFotos key={estado?.marca ?? 0} alOcupado={setReduciendo} />
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <button type="submit" disabled={enviando || reduciendo}>
           {enviando ? "Anotando…" : "Anotar"}
         </button>
       </div>

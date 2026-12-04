@@ -1,0 +1,158 @@
+// Fotos de las anotaciones del diario de cultivo. Se guardan dentro de SQLite (tabla
+// `fotos`, los bytes en un BLOB) para que la copia de `GET /api/copia` siga siendo un solo
+// archivo con todo. Se borran con su anotación y, por ella, con el cultivo y la estación
+// (claves foráneas con ON DELETE CASCADE).
+//
+// Solo se aceptan JPEG, PNG y WebP, reconocidos por su contenido (fotos-formato.ts), de
+// 1,5 MB como mucho y cuatro por anotación.
+
+import type { DatabaseSync } from "node:sqlite";
+import { CultivoInvalido, anotar, type Anotacion, type NuevaAnotacion } from "./cultivos";
+import { db as dbCompartida } from "./db";
+import {
+  MAX_BYTES_FOTO,
+  MAX_FOTOS_POR_ANOTACION,
+  reconocerImagen,
+  tamanoLegible,
+  type ImagenReconocida,
+  type TipoFoto,
+} from "./fotos-formato";
+
+/** Una foto que no se puede guardar. Vuelve al formulario como cualquier otro error del cultivo. */
+export class FotoInvalida extends CultivoInvalido {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = "FotoInvalida";
+  }
+}
+
+/** Un archivo tal como llega del formulario. El nombre solo se usa en los mensajes. */
+export interface ArchivoFoto {
+  nombre: string;
+  bytes: Uint8Array;
+}
+
+export interface FotoValidada extends ImagenReconocida {
+  bytes: Uint8Array;
+}
+
+/** Lo que se sabe de una foto guardada, sin sus bytes. */
+export interface Foto {
+  id: number;
+  anotacion_id: number;
+  mime: TipoFoto;
+  ancho: number;
+  alto: number;
+  /** Tamaño del archivo en bytes. */
+  tamano: number;
+  /** Segundos Unix en que se subió. */
+  creada_en: number;
+}
+
+function nombreCorto(nombre: string): string {
+  const limpio = nombre.trim() || "la foto";
+  return limpio.length > 60 ? `${limpio.slice(0, 57)}…` : limpio;
+}
+
+/**
+ * Comprueba las fotos de un envío: cuántas son (contando las `yaHay` que tiene la
+ * anotación), lo que pesa cada una y que de verdad sean un JPEG, un PNG o un WebP.
+ * Lanza `FotoInvalida` con un mensaje para la persona.
+ */
+export function validarFotos(archivos: ArchivoFoto[], yaHay = 0): FotoValidada[] {
+  if (yaHay + archivos.length > MAX_FOTOS_POR_ANOTACION) {
+    throw new FotoInvalida(
+      yaHay > 0
+        ? `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos y esta ya tiene ${yaHay}.`
+        : `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos: has elegido ${archivos.length}.`,
+    );
+  }
+  return archivos.map((a) => {
+    const nombre = nombreCorto(a.nombre);
+    if (a.bytes.length > MAX_BYTES_FOTO) {
+      throw new FotoInvalida(
+        `«${nombre}» pesa ${tamanoLegible(a.bytes.length)} y el máximo por foto es ${tamanoLegible(MAX_BYTES_FOTO)}. Redúcela antes de subirla.`,
+      );
+    }
+    const imagen = reconocerImagen(a.bytes);
+    if (!imagen) throw new FotoInvalida(`«${nombre}» no es una imagen JPEG, PNG o WebP válida.`);
+    return { ...imagen, bytes: a.bytes };
+  });
+}
+
+const COLUMNAS = "id, anotacion_id, mime, ancho, alto, length(datos) AS tamano, creada_en";
+
+/** Guarda fotos ya validadas en una anotación. Vuelve a comprobar el máximo por anotación. */
+export function guardarFotos(anotacionId: number, fotos: FotoValidada[], db: DatabaseSync = dbCompartida()): void {
+  if (fotos.length === 0) return;
+  const hay = Number(
+    (db.prepare("SELECT COUNT(*) AS n FROM fotos WHERE anotacion_id = ?").get(anotacionId) as { n: number }).n,
+  );
+  if (hay + fotos.length > MAX_FOTOS_POR_ANOTACION) {
+    throw new FotoInvalida(`Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos y esta ya tiene ${hay}.`);
+  }
+  const alta = db.prepare(
+    "INSERT INTO fotos (anotacion_id, mime, datos, ancho, alto, creada_en) VALUES (?, ?, ?, ?, ?, ?)",
+  );
+  const ahora = Math.floor(Date.now() / 1000);
+  for (const f of fotos) alta.run(anotacionId, f.mime, f.bytes, f.ancho, f.alto, ahora);
+}
+
+/**
+ * Apunta una anotación con sus fotos, todo o nada: si una foto no vale, no queda la
+ * anotación a medias.
+ */
+export function anotarConFotos(
+  cultivoId: number,
+  a: NuevaAnotacion,
+  archivos: ArchivoFoto[],
+  db: DatabaseSync = dbCompartida(),
+): Anotacion {
+  const fotos = validarFotos(archivos);
+  if (fotos.length === 0) return anotar(cultivoId, a, db);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const anotacion = anotar(cultivoId, a, db);
+    guardarFotos(anotacion.id, fotos, db);
+    db.exec("COMMIT");
+    return anotacion;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/** Fotos de las anotaciones de un cultivo, por anotación y en el orden en que se subieron. */
+export function fotosDeCultivo(cultivoId: number, db: DatabaseSync = dbCompartida()): Map<number, Foto[]> {
+  const filas = db
+    .prepare(
+      `SELECT ${COLUMNAS} FROM fotos
+        WHERE anotacion_id IN (SELECT id FROM anotaciones WHERE cultivo_id = ?) ORDER BY id`,
+    )
+    .all(cultivoId) as unknown as Foto[];
+  const porAnotacion = new Map<number, Foto[]>();
+  for (const f of filas) {
+    const lista = porAnotacion.get(f.anotacion_id);
+    if (lista) lista.push(f);
+    else porAnotacion.set(f.anotacion_id, [f]);
+  }
+  return porAnotacion;
+}
+
+/** Una foto con sus bytes, para servirla. `null` si no existe. */
+export function leerFoto(id: number, db: DatabaseSync = dbCompartida()): (Foto & { datos: Uint8Array }) | null {
+  const f = db.prepare(`SELECT ${COLUMNAS}, datos FROM fotos WHERE id = ?`).get(id) as unknown as
+    | (Foto & { datos: Uint8Array })
+    | undefined;
+  return f ?? null;
+}
+
+/** Borra una foto. Devuelve el cultivo de su anotación, o `null` si no existía. */
+export function eliminarFoto(id: number, db: DatabaseSync = dbCompartida()): number | null {
+  const f = db
+    .prepare("SELECT a.cultivo_id FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id WHERE f.id = ?")
+    .get(id) as { cultivo_id: number } | undefined;
+  if (!f) return null;
+  db.prepare("DELETE FROM fotos WHERE id = ?").run(id);
+  return f.cultivo_id;
+}

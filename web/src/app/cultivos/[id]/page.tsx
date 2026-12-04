@@ -13,6 +13,8 @@ import {
   rendimiento,
 } from "@/lib/cultivos";
 import { climaCultivoEnCache } from "@/lib/estadisticas";
+import { fotosDeCultivo } from "@/lib/fotos";
+import { medidasMiniatura } from "@/lib/fotos-formato";
 import { listarPerfiles } from "@/lib/perfiles";
 import { ESTADOS_PROGRAMACION, listarProgramaciones, type EstadoProgramacion } from "@/lib/programaciones";
 import { lineaDeTiempo } from "@/lib/recetas";
@@ -27,7 +29,7 @@ import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { TablaClima } from "../../componentes/clima-cultivo";
 import { BarrasOleadas, TablaRendimiento, nombreOleada } from "../../componentes/rendimiento-cultivo";
-import { borrarAnotacion, cancelarFase } from "../acciones";
+import { borrarAnotacion, borrarFoto, cancelarFase } from "../acciones";
 import {
   FormularioAnotacion,
   FormularioCierre,
@@ -68,7 +70,7 @@ export async function generateMetadata({ params }: Pick<Parametros, "params">): 
  * Un cultivo: sus datos, lo cosechado, el diario y la anotación rápida. Qué secciones hay
  * y en qué modo sale cada una lo dice `src/lib/secciones-cultivo.ts`. Día a día: cabecera,
  * línea de tiempo, datos, «Anotar», los cambios de fase pendientes y las últimas
- * anotaciones, y si hay cosechas, el total y la última oleada; en profundidad, además,
+ * anotaciones con las miniaturas de sus fotos, y si hay cosechas, el total y la última oleada; en profundidad, además,
  * todas las programaciones con su formulario, el rendimiento por oleada, el clima del cultivo, el diario completo, cerrar y editar.
  */
 export default async function DetalleCultivo({ params, searchParams }: Parametros) {
@@ -80,6 +82,7 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
   const anotaciones = listarAnotaciones(cultivo.id);
+  const fotos = fotosDeCultivo(cultivo.id);
   const cosecha = rendimiento(cultivo.id, zona, undefined, ahora_s)!;
   const ultima = cosecha.oleadas.find((o) => o.oleada !== null && o.oleada === cosecha.ultima_oleada) ?? null;
   const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
@@ -308,33 +311,74 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
           </p>
         ) : (
           <ol className="eventos diario">
-            {anotacionesVistas.map((a) => (
-              <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo}>
-                <time dateTime={new Date(a.ts * 1000).toISOString()}>{fechaHora.format(new Date(a.ts * 1000))}</time>
-                <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
-                <span className="mensaje">
-                  {a.tipo === "cosecha" ? (
-                    <span className="oleada" data-oleada={a.oleada ?? "sin"}>
-                      {nombreOleada(a.oleada)}
-                      {a.peso_g !== null || a.texto ? " · " : null}
-                    </span>
+            {anotacionesVistas.map((a) => {
+              const suyas = fotos.get(a.id) ?? [];
+              const cuando = fechaHora.format(new Date(a.ts * 1000));
+              return (
+                <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo}>
+                  <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
+                  <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
+                  <span className="mensaje">
+                    {a.tipo === "cosecha" ? (
+                      <span className="oleada" data-oleada={a.oleada ?? "sin"}>
+                        {nombreOleada(a.oleada)}
+                        {a.peso_g !== null || a.texto ? " · " : null}
+                      </span>
+                    ) : null}
+                    {a.peso_g !== null ? <strong>{gramos(a.peso_g)}</strong> : null}
+                    {a.peso_g !== null && a.texto ? " · " : null}
+                    {a.texto}
+                  </span>
+                  <BotonConfirmar
+                    accion={borrarAnotacion}
+                    campos={{ id: a.id }}
+                    objeto={`la anotación del ${cuando}`}
+                    aviso={`${
+                      a.peso_g !== null
+                        ? `Se borra la anotación y sus ${gramos(a.peso_g)} salen del total cosechado.`
+                        : "Se borra la anotación del diario."
+                    }${
+                      suyas.length === 1
+                        ? " También se borra su foto."
+                        : suyas.length > 1
+                          ? ` También se borran sus ${suyas.length} fotos.`
+                          : ""
+                    } No se puede deshacer.`}
+                  />
+                  {suyas.length > 0 ? (
+                    <ul className="fotos-anotacion" data-fotos={suyas.length}>
+                      {suyas.map((f, i) => {
+                        const mini = medidasMiniatura(f.ancho, f.alto);
+                        const cual = suyas.length > 1 ? `Foto ${i + 1} de ${suyas.length}` : "Foto";
+                        const de = `de la anotación del ${cuando} (${TIPOS_ANOTACION[a.tipo].toLowerCase()})`;
+                        return (
+                          <li key={f.id}>
+                            <a href={`/cultivos/fotos/${f.id}`}>
+                              {/* La foto sale de la base y pide sesión: no pasa por el optimizador de Next. */}
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={`/cultivos/fotos/${f.id}`}
+                                width={mini.ancho}
+                                height={mini.alto}
+                                loading="lazy"
+                                decoding="async"
+                                alt={`${cual} ${de}`}
+                              />
+                            </a>
+                            <BotonConfirmar
+                              accion={borrarFoto}
+                              campos={{ id: f.id }}
+                              objeto={`la ${cual.toLowerCase()} ${de}`}
+                              aviso="Se borra solo esta foto; la anotación se queda. No se puede deshacer."
+                            />
+                          </li>
+                        );
+                      })}
+                    </ul>
                   ) : null}
-                  {a.peso_g !== null ? <strong>{gramos(a.peso_g)}</strong> : null}
-                  {a.peso_g !== null && a.texto ? " · " : null}
-                  {a.texto}
-                </span>
-                <BotonConfirmar
-                  accion={borrarAnotacion}
-                  campos={{ id: a.id }}
-                  objeto={`la anotación del ${fechaHora.format(new Date(a.ts * 1000))}`}
-                  aviso={
-                    a.peso_g !== null
-                      ? `Se borra la anotación y sus ${gramos(a.peso_g)} salen del total cosechado. No se puede deshacer.`
-                      : "Se borra la anotación del diario. No se puede deshacer."
-                  }
-                />
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
         )}
         {anotacionesVistas.length < anotaciones.length ? (

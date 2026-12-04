@@ -82,7 +82,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Recetas de cultivo con fases
 - [x] Catálogo de especies
 - [x] Cosechas por oleada y rendimiento
-- [ ] Fotos en el diario
+- [x] Fotos en el diario
 - [x] Mantenimiento y recordatorios
 
 ## Ola 9: datos, integraciones y calidad

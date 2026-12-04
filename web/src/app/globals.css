@@ -2083,6 +2083,52 @@ a.boton {
   white-space: pre-line;
 }
 
+/* Fotos de una anotación (src/lib/fotos.ts): miniaturas en una fila propia bajo el texto,
+   cada una con su «Borrar…». El campo del formulario es componentes/campo-fotos.tsx. */
+.evento > .fotos-anotacion {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--espacio-4);
+}
+
+.fotos-anotacion li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  max-width: 100%;
+}
+
+.fotos-anotacion a {
+  display: block;
+  line-height: 0;
+}
+
+.fotos-anotacion img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+}
+
+.fotos-anotacion .boton-confirmar[open] {
+  max-width: 18rem;
+}
+
+.campo-fotos input[type="file"] {
+  max-width: 100%;
+}
+
+.campo-fotos .error-campo {
+  color: var(--rojo);
+}
+
 .programaciones {
   margin-bottom: var(--espacio-5);
 }

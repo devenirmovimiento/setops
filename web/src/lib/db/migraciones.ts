@@ -401,6 +401,29 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE anotaciones ADD COLUMN oleada INTEGER CHECK (oleada IS NULL OR oleada >= 1);
     `,
   },
+  {
+    id: 20,
+    nombre: "fotos del diario",
+    sql: `
+      -- Fotos de las anotaciones del diario (src/lib/fotos.ts), con los bytes dentro de la
+      -- base para que la copia siga siendo un solo archivo. Se borran con su anotación (y,
+      -- por ella, con el cultivo y la estación). AUTOINCREMENT: un id no se reutiliza nunca,
+      -- así que /cultivos/fotos/<id> se puede guardar en la caché del navegador sin caducar.
+      CREATE TABLE fotos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        anotacion_id INTEGER NOT NULL REFERENCES anotaciones(id) ON DELETE CASCADE,
+        -- Tipo reconocido por el contenido del archivo, no el que dijo el navegador.
+        mime TEXT NOT NULL CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp')),
+        datos BLOB NOT NULL,
+        -- Píxeles tal como se ve (con la orientación EXIF aplicada).
+        ancho INTEGER NOT NULL CHECK (ancho > 0),
+        alto INTEGER NOT NULL CHECK (alto > 0),
+        -- Segundos Unix en que se subió.
+        creada_en INTEGER NOT NULL
+      );
+      CREATE INDEX fotos_anotacion ON fotos (anotacion_id, id);
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

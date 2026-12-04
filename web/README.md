@@ -87,7 +87,9 @@ de todo el SQLite (estaciones, histórico y perfiles), hecha en caliente con
 la web sigue guardando lecturas mientras tanto. No copies `setops.db` a mano con la web
 en marcha: con el modo WAL lo reciente está en `setops.db-wal` y la copia saldría a
 medias. El temporal ocupa lo mismo que la base durante la descarga; va en la carpeta
-temporal del sistema (`TMPDIR`, `/tmp` en la imagen Docker). Desde un script:
+temporal del sistema (`TMPDIR`, `/tmp` en la imagen Docker). Las fotos del diario de cultivo
+van dentro de la base (ver «Cultivos»), así que la copia las lleva y tanto `setops.db` como
+ese temporal crecen con ellas: cuenta con sitio libre para otro tanto. Desde un script:
 
 ```sh
 curl -fOJ http://127.0.0.1:3000/api/copia     # guarda setops-copia-AAAA-MM-DD-HHMM.db
@@ -140,8 +142,8 @@ La web no tiene usuarios. Funciona de dos modos, según la variable `SETOPS_CLAV
   estaciones, darlas de baja, cambiar sus consignas, actualizar su firmware y descargar el
   histórico y la copia de la base de datos.
 - **Con `SETOPS_CLAVE`**, todo pide una sesión: las páginas llevan a `/entrar`, donde se
-  escribe esa contraseña, y la exportación CSV, `GET /api/copia` y las acciones del panel
-  responden `401` sin ella. Solo `GET /api/salud` (el `HEALTHCHECK`), la página de entrada,
+  escribe esa contraseña, y la exportación CSV, `GET /api/copia`, las fotos del diario
+  (`/cultivos/fotos/<id>`) y las acciones del panel responden `401` sin ella. Solo `GET /api/salud` (el `HEALTHCHECK`), la página de entrada,
   el manifiesto y los iconos (ver «En el móvil») quedan libres. La sesión es una cookie `HttpOnly` y `SameSite=Lax` firmada con una clave
   derivada de la contraseña, dura 30 días y se cierra con «Salir» en la cabecera; cambiar
   `SETOPS_CLAVE` y reiniciar cierra todas las sesiones. Tras 5 contraseñas incorrectas
@@ -409,7 +411,7 @@ además».
 | Cambios de fase (`#programadas`) | Los pendientes, con «Cancelar…» | Los aplicados, fallidos y cancelados, la explicación y el formulario para programar otro |
 | Rendimiento (`#rendimiento`), solo con alguna cosecha | El total cosechado y la última oleada | La explicación, los días hasta la primera cosecha, entre oleadas y los gramos por día, la tabla por oleada y el gráfico de barras |
 | Clima del cultivo (`#clima`) | | La tabla entera (no se calcula en día a día) |
-| Diario (`#diario`) | Las 10 últimas anotaciones (`ANOTACIONES_EN_DIARIO`) y «Ver todas las anotaciones» | El diario completo |
+| Diario (`#diario`) | Las 10 últimas anotaciones (`ANOTACIONES_EN_DIARIO`), con las miniaturas de sus fotos, y «Ver todas las anotaciones» | El diario completo |
 | Cerrar (`#cerrar`) | | Cerrar el cultivo, si está en curso |
 | Editar (`#editar`) | | Editar sus datos |
 
@@ -446,11 +448,12 @@ responde otra estación (<nombre>, <mac>)».
 **Quitar una estación.** El enlace **Quitar de la lista…** está en el panel de la estación,
 en profundidad, al final («Zona de peligro», `/estaciones/<id>?vista=profundo#quitar`), y no
 en la portada. No borra nada: lleva a `/estaciones/<id>/quitar`, que muestra su nombre, su MAC, cuántas lecturas tiene
-guardadas y desde qué fecha (`resumenHistorico` en `src/lib/historico.ts`), cuántos
+guardadas y desde qué fecha (`resumenHistorico` en `src/lib/historico.ts`, que cuenta
+también las fotos de sus diarios), cuántos
 cultivos tiene, en curso y cerrados (`contarCultivos` en `src/lib/cultivos.ts`), y avisa de
 que se borrarán. Solo **Quitar y borrar el histórico** la quita, y con ella todo lo suyo
-(lecturas por minuto y por hora, eventos, alertas, cultivos y su diario: `ON DELETE
-CASCADE`); luego vuelve a la portada. La acción `eliminar` exige el campo oculto
+(lecturas por minuto y por hora, eventos, alertas, cultivos y su diario con sus fotos:
+`ON DELETE CASCADE`); luego vuelve a la portada. La acción `eliminar` exige el campo oculto
 `confirmar` de ese formulario y sin él no hace nada. «Cancelar» vuelve al panel. Funciona
 sin JavaScript. Si quieres
 conservar el histórico, descarga antes el CSV o una copia de la base de datos. Una
@@ -912,6 +915,29 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   apuntada (1 si es la primera) y la siguiente para empezar otra; no se puede saltar
   números. Sin JavaScript el campo no sale y la cosecha va a la última oleada. Las cosechas
   apuntadas antes de la migración se quedan **sin oleada** y no se reasignan solas.
+  Una anotación puede llevar hasta **cuatro fotos** (campo «Fotos» del formulario; JPEG, PNG
+  o WebP). El navegador reduce cada una con un `<canvas>` a 1600 px de lado mayor y JPEG de
+  calidad 0,8 antes de enviarla (`src/app/componentes/campo-fotos.tsx`), ya derecha según
+  su EXIF y sin sus metadatos; sin JavaScript se envía el original tal cual. El servidor
+  (`src/lib/fotos.ts`, desde la acción `anotarEnDiario`) reconoce el tipo por los primeros
+  bytes del archivo, no por su nombre ni por el `Content-Type`
+  (`src/lib/fotos-formato.ts`), y rechaza con un mensaje lo que no sea una de esas tres
+  imágenes, una foto de más de **1,5 MB** y la quinta; si una no vale, tampoco se guarda la
+  anotación. Todo el envío tiene que caber en los 3 MB del cuerpo de una acción de servidor
+  (`next.config.ts`): el campo avisa y no deja enviar si las fotos ya reducidas suman más de
+  2,75 MB, pero sin JavaScript un envío mayor (un original de móvil suele serlo) acaba en
+  un error 500 sin explicación, así que para subir fotos conviene tenerlo activado. Se
+  guardan **dentro de SQLite** (tabla `fotos`, migración 20: tipo, bytes en un BLOB, ancho,
+  alto y fecha) para que `GET /api/copia` siga siendo una copia completa en un solo archivo;
+  a cambio **engordan `setops.db`** (hasta 1,5 MB cada una, unos 200 a 500 kB lo habitual
+  tras reducirlas) y la copia temporal de `/api/copia`, que ocupa lo mismo que la base. Se
+  borran con su anotación, y por ella con el cultivo y la estación (`ON DELETE CASCADE`).
+  `GET /cultivos/fotos/<id>` sirve cada una con el tipo guardado, `X-Content-Type-Options:
+  nosniff` y `Cache-Control: private, max-age=31536000, immutable` (un id no se reutiliza),
+  y pide sesión como el resto (401 sin ella); nunca sale un SVG ni un HTML. En el diario,
+  en los dos modos, salen como miniaturas (la misma imagen, con `width` y `height` fijados,
+  120 px de lado mayor y `loading="lazy"`) que enlazan a la foto entera, cada una con su
+  «Borrar…» en dos pasos. No van en `anotaciones.csv`.
   `rendimiento(cultivoId)` (`src/lib/cultivos.ts`) da, por oleada, las cosechas, los gramos,
   la eficiencia, la fecha de la primera y los días desde la primera de la anterior; y del
   cultivo, los días de calendario del inicio a la primera cosecha y desde el último cambio
@@ -1407,6 +1433,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/recetas.ts`, `src/app/recetas/` | Recetas de cultivo (fases con perfil y duración): predefinidas, propias, el alta de un cultivo con receta y su línea de tiempo; y la página que las lista y edita |
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
+| `src/lib/fotos.ts`, `src/lib/fotos-formato.ts`, `src/app/componentes/campo-fotos.tsx`, `src/app/cultivos/fotos/[id]/` | Fotos de las anotaciones del diario: validación y guardado en la tabla `fotos`, reconocimiento del formato por el contenido, reducción en el navegador y la ruta que las sirve |
 | `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx`, `subnavegacion-cultivos.tsx` | Secciones de la cabecera y cuál es la actual, la página «Sistema», las migas y la subnavegación de Cultivos |
 | `src/lib/secciones-estacion.ts` | Lista única de las secciones del panel de una estación: grupo y nivel de cada una, orden, índice y pie del día a día |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, el mantenimiento (`acciones-mantenimiento.ts`), la actualización del firmware y los eventos (`eventos/`) |
