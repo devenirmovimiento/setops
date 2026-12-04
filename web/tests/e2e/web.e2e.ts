@@ -216,8 +216,79 @@ describe("web contra el simulador", () => {
     expect(cultivos).toMatch(/<select[^>]*name="receta"[\s\S]*?predefinida:girgola/);
   });
 
+  it("la cabecera marca la sección actual y la portada no lleva administración", async () => {
+    const actual = (pagina: string) =>
+      /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
+    const portada = await html("/");
+    expect(actual(portada)).toBe("Estaciones");
+    expect(portada).not.toContain("Copia de seguridad");
+    expect(portada).not.toContain("Añadir una estación");
+    expect(portada).not.toMatch(/SETOPS_[A-Z_]+/);
+    // Lema y conmutador de tema, en el pie.
+    expect(portada).toMatch(/<footer class="pie">[\s\S]*class="conmutador-tema"[\s\S]*<\/footer>/);
+    expect(actual(await html("/recetas"))).toBe("Cultivos");
+    expect(actual(await html("/cableado"))).toBe("Sistema");
+  });
+
+  it("/sistema tiene sus cuatro secciones", async () => {
+    const pagina = await html("/sistema");
+    const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Copia de seguridad", "Montaje"]);
+    expect(pagina).toContain("Hay 2 estaciones dadas de alta.");
+    expect(pagina).toContain('href="/api/copia"');
+    expect(pagina).toContain('href="/cableado"');
+  });
+
+  it("/cultivos y /recetas llevan la subnavegación con la actual marcada, y cada página su título", async () => {
+    const subnav = (pagina: string) =>
+      /<nav class="subnavegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
+    const titulo = (pagina: string) => /<title>([^<]*)<\/title>/.exec(pagina)?.[1];
+    const cultivos = await html("/cultivos");
+    const recetas = await html("/recetas");
+    const sistema = await html("/sistema");
+    expect(subnav(cultivos)).toBe("Cultivos");
+    expect(subnav(recetas)).toBe("Recetas");
+    expect([titulo(cultivos), titulo(recetas), titulo(sistema)]).toEqual([
+      "Cultivos · setops",
+      "Recetas de cultivo · setops",
+      "Sistema · setops",
+    ]);
+  });
+
   it("una estación inexistente da 404", async () => {
     expect((await e.pedir("/estaciones/999999")).status).toBe(404);
     expect((await e.pedir("/estaciones/no-es-un-id")).status).toBe(404);
+  });
+
+  it("una ruta inexistente da 404 con la página propia en español y un enlace a la portada", async () => {
+    const r = await e.pedir("/no-existe");
+    expect(r.status).toBe(404);
+    const pagina = await r.text();
+    expect(pagina).toContain('data-pagina-error="404"');
+    expect(pagina).toContain("<h1>Página no encontrada</h1>");
+    expect(pagina).toContain('href="/"');
+    expect(pagina).toContain("<title>Página no encontrada · setops</title>");
+    // Con notFound() en una página dinámica, Next manda la misma página en la carga de los
+    // componentes de servidor y la dibuja el navegador.
+    const estacion = await e.pedir("/estaciones/999999");
+    expect(estacion.status).toBe(404);
+    expect(await estacion.text()).toContain("Página no encontrada");
+  });
+
+  it("las respuestas llevan las cabeceras de seguridad, sin HSTS, y la web no se indexa", async () => {
+    for (const ruta of ["/", `/estaciones/${e.estaciones.caja1.id}`, "/api/salud", "/no-existe"]) {
+      const r = await e.pedir(ruta);
+      expect(r.headers.get("x-content-type-options"), ruta).toBe("nosniff");
+      expect(r.headers.get("referrer-policy"), ruta).toBe("same-origin");
+      expect(r.headers.get("x-frame-options"), ruta).toBe("DENY");
+      expect(r.headers.get("permissions-policy"), ruta).toBe("camera=(), microphone=(), geolocation=()");
+      const politica = r.headers.get("content-security-policy") ?? "";
+      expect(politica, ruta).toContain("default-src 'self'");
+      expect(politica, ruta).toContain("frame-ancestors 'none'");
+      // `next start` es producción: la política estricta, sin 'unsafe-eval'.
+      expect(politica, ruta).not.toContain("unsafe-eval");
+      expect(r.headers.has("strict-transport-security"), ruta).toBe(false);
+    }
+    expect(await html("/")).toContain('<meta name="robots" content="noindex, nofollow"/>');
   });
 });

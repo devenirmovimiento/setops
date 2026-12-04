@@ -88,11 +88,11 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 ## Ola 9: datos, integraciones y calidad
 
 - [ ] Copias de seguridad automáticas
-- [ ] API de lectura de la web (/api/v1) para integraciones
+- [x] API de lectura de la web (/api/v1) para integraciones
 - [ ] Métricas en formato Prometheus
-- [ ] Simulador más realista y con escenarios
+- [x] Simulador más realista y con escenarios
 - [ ] Datos de demostración y pruebas de extremo a extremo de los flujos
-- [ ] Cabeceras de seguridad y páginas de error
+- [x] Cabeceras de seguridad y páginas de error
 - [x] Guía de solución de problemas
 
 ## Ola 10: firmware y hardware opcional
@@ -113,7 +113,7 @@ el uso diario, y «En profundidad», que añade a la vista el resto.
 
 - [x] Refresco fiable del panel: ajustes en caché y hora real de los datos
 - [ ] Confirmar antes de borrar anotaciones, recetas y perfiles
-- [ ] Cabecera con sección actual, página «Sistema», migas y títulos
+- [x] Cabecera con sección actual, página «Sistema», migas y títulos
 - [ ] Cada salida dice qué hace y por qué; cada medida, cómo va frente a su objetivo
 - [ ] Modo diario y modo profundidad: preferencia, conmutador y portada
 - [ ] Página de la estación en los dos modos, por grupos y con índice

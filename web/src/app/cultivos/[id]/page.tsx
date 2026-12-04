@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -24,13 +25,25 @@ import {
   FormularioProgramacion,
 } from "../../componentes/formularios-cultivo";
 import { dias, porcentaje } from "../../componentes/lista-cultivos";
+import { Migas } from "../../componentes/migas";
 
 export const dynamic = "force-dynamic";
 
+type Parametros = { params: Promise<{ id: string }> };
+
+function cultivoPedido(id: string) {
+  return /^\d+$/.test(id) ? cultivoConTotales(Number(id)) : null;
+}
+
+/** Título de la pestaña: el nombre del cultivo («Gírgola otoño · Cultivos · setops»). */
+export async function generateMetadata({ params }: Parametros): Promise<Metadata> {
+  const cultivo = cultivoPedido((await params).id);
+  return { title: cultivo ? `${cultivo.nombre} · Cultivos` : "Cultivo no encontrado" };
+}
+
 /** Un cultivo: sus datos, lo cosechado, el diario y la anotación rápida. */
-export default async function DetalleCultivo({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const cultivo = /^\d+$/.test(id) ? cultivoConTotales(Number(id)) : null;
+export default async function DetalleCultivo({ params }: Parametros) {
+  const cultivo = cultivoPedido((await params).id);
   if (!cultivo) notFound();
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
@@ -48,9 +61,7 @@ export default async function DetalleCultivo({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <p className="migas">
-        <Link href="/cultivos">← Cultivos</Link>
-      </p>
+      <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: cultivo.nombre }]} />
 
       <section className="panel" data-cultivo={cultivo.nombre}>
         <div className="tarjeta-cabecera">

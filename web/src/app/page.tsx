@@ -1,4 +1,5 @@
-import { alertasActivas, motorAlertas } from "@/lib/alertas";
+import Link from "next/link";
+import { alertasActivas } from "@/lib/alertas";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { cultivoEnCurso } from "@/lib/cultivos";
@@ -8,7 +9,6 @@ import { recolector } from "@/lib/recolector";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "./componentes/auto-refresco";
 import { FormularioAlta } from "./componentes/formulario-alta";
-import { PruebaAlertas } from "./componentes/prueba-alertas";
 import { TarjetaPortada } from "./componentes/tarjeta-portada";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
@@ -43,7 +43,6 @@ export default async function Inicio() {
     cultivos: lecturas.filter((l) => l.cultivo).length,
     fueraDeServicio: lecturas.filter((l) => fueraDeServicio(l.vivo.estado)).length,
   });
-  const canales = motorAlertas().canales();
 
   return (
     <>
@@ -60,7 +59,8 @@ export default async function Inicio() {
         {lecturas.length === 0 ? (
           <p className="vacio">
             Todavía no hay estaciones. Se dan de alta solas cuando se anuncian por mDNS en la red; si no,
-            escribe abajo su IP o su nombre <code>setops-&lt;nombre&gt;.local</code>.
+            escribe abajo su IP o su nombre <code>setops-&lt;nombre&gt;.local</code>. Luego, las altas, las alertas y
+            la copia de seguridad están en <Link href="/sistema">Sistema</Link>.
           </p>
         ) : (
           <ul className="estaciones">
@@ -82,45 +82,12 @@ export default async function Inicio() {
         )}
       </section>
 
-      <section>
-        <h2>Añadir una estación</h2>
-        <FormularioAlta />
-      </section>
-
-      <section>
-        <h2>Copia de seguridad</h2>
-        <p className="meta">
-          <a href="/api/copia" className="enlace-panel" download>
-            Descargar una copia de la base de datos
-          </a>{" "}
-          (estaciones, histórico y perfiles en un archivo SQLite). Se hace en caliente: la web sigue guardando
-          lecturas mientras tanto.
-        </p>
-      </section>
-
-      <section id="alertas">
-        <h2>Alertas</h2>
-        <p className="vacio">
-          {alertas.length === 0
-            ? "Ahora no hay ninguna alerta activa."
-            : alertas.length === 1
-              ? "Hay 1 alerta activa, en la tarjeta de su estación."
-              : `Hay ${alertas.length} alertas activas, en las tarjetas de sus estaciones.`}{" "}
-          {canales.length > 0 ? (
-            <>
-              Se notifican por <strong>{canales.join(", ")}</strong> al activarse, al resolverse y, mientras sigan
-              activas, cada cierto tiempo.
-            </>
-          ) : (
-            <>
-              No hay ningún canal de notificación configurado: las alertas solo se ven aquí. Para recibirlas fuera,
-              define <code>SETOPS_NTFY_URL</code>, <code>SETOPS_WEBHOOK_URL</code> o{" "}
-              <code>SETOPS_TELEGRAM_TOKEN</code> y <code>SETOPS_TELEGRAM_CHAT</code> (web/README.md).
-            </>
-          )}
-        </p>
-        <PruebaAlertas hayCanales={canales.length > 0} />
-      </section>
+      {lecturas.length === 0 ? (
+        <section>
+          <h2>Añadir una estación</h2>
+          <FormularioAlta />
+        </section>
+      ) : null}
     </>
   );
 }

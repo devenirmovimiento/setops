@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = { title: "Página no encontrada · setops" };
+
+/**
+ * Página de «no encontrado»: una ruta que no existe, o una estación o un cultivo que ya no
+ * están (`notFound()`). Responde 404 dentro de la cabecera de siempre.
+ */
+export default function NoEncontrado() {
+  return (
+    <>
+      <p className="migas">
+        <Link href="/">← Portada</Link>
+      </p>
+      <section className="panel pagina-error" data-pagina-error="404">
+        <h1>Página no encontrada</h1>
+        <p>
+          Esta dirección no lleva a ninguna página de la web. Puede que la estación o el cultivo que buscabas se haya
+          quitado, o que el enlace esté mal escrito.
+        </p>
+        <p className="botones-confirmar">
+          <Link href="/" className="boton">
+            Ir a la portada
+          </Link>
+        </p>
+      </section>
+    </>
+  );
+}

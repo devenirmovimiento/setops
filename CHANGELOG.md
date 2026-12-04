@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Navegación: la cabecera marca la sección actual entre «Estaciones · Cultivos · Sistema»
+  y muestra cuántas alertas hay activas; el lema y el conmutador de tema pasan a un pie
+  de página. Nueva página «Sistema» (`/sistema`) con el alta y la búsqueda de
+  estaciones, los canales de alerta y su prueba, la copia de seguridad y el enlace a
+  Cableado, que salen de la portada (allí el alta solo aparece mientras no hay ninguna
+  estación). Migas con todos los niveles, subnavegación «Cultivos | Recetas» y un título
+  propio en la pestaña de cada página.
 - Refresco fiable del panel: los ajustes de la instalación ya no se piden a la placa en
   cada refresco de 5 s, sino que se guardan un minuto por estación (se releen al
   cambiarlos desde la web; desde el portal de la placa tardan hasta un minuto en verse).
@@ -34,6 +41,28 @@ publica: «Publicar una versión» en [README.md](README.md).
   ni se muestran ni se envían. Los perfiles, las recetas y los cambios de fase no los
   guardan ni los cambian: son de cada caja. El simulador hace las ráfagas y, con
   `--sin-rafagas`, imita un firmware que no las tiene.
+- Simulador más realista, sin cambiar lo que hace por defecto: `--ambiente ciclo` (el aire
+  de fuera va de 15 °C y 65 % de madrugada a 22 °C y 45 % por la tarde), `--fisica
+  realista` (el aire guarda humedad absoluta: calentar baja la humedad relativa y
+  ventilar acerca temperatura, humedad y CO₂ a los de fuera), `--micelio bajo|medio|alto`
+  (cuánto CO₂ produce), `--deposito-ml` (el depósito se gasta al atomizar), `--velocidad N`
+  (N segundos simulados por segundo real), `--semilla N` (ruido reproducible) y
+  `--escenario` con cinco guiones de fallo deterministas: `deposito-que-se-vacia`,
+  `wifi-inestable`, `reinicios`, `sensor-intermitente` y `puerta-abierta`. La API que
+  sirve no cambia.
+- Cabeceras de seguridad en todas las respuestas (`X-Content-Type-Options`,
+  `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` y una
+  `Content-Security-Policy` que solo permite lo de la propia web; sin HSTS, porque se sirve
+  por HTTP), páginas propias en español de «no encontrado» (404) y de error, con
+  «Reintentar» y un enlace a la portada y sin mensajes internos, y metadatos para que los
+  buscadores no la indexen.
+- API de lectura para integraciones como Home Assistant: `GET /api/v1/estaciones`,
+  `/api/v1/estaciones/<id>` (valores de control, VPD, punto de rocío, actuadores con su
+  motivo, consignas, avisos, alertas activas, cultivo en curso y antigüedad del dato) y
+  `/api/v1/estaciones/<id>/historico?rango=…`. Salen de la memoria del recolector y de
+  SQLite, sin preguntar a las estaciones; solo `GET` y sin caché. Con `SETOPS_CLAVE` piden
+  la sesión o el token de la variable nueva `SETOPS_API_TOKEN` (`Authorization: Bearer`),
+  que no abre nada más. Documentada en `docs/api-web.md`.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
