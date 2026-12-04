@@ -1299,6 +1299,16 @@ button.peligro {
   min-width: 9rem;
 }
 
+/* Arranques de la placa: el motivo es texto, no una cifra. */
+.tabla-arranques th[scope="row"] {
+  min-width: 3rem;
+}
+
+.tabla-arranques td:first-of-type {
+  text-align: left;
+  white-space: normal;
+}
+
 .tabla-clima th .desde {
   display: block;
   font-weight: 400;

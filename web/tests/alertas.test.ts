@@ -317,6 +317,46 @@ describe("reglas, cada una con su espera", () => {
     expect(resueltas()).toMatchObject([{ regla: "tiempo_maximo", clave: "atomizador_a" }]);
   });
 
+  it("reinicios repetidos: más de 3 arranques en 24 h; salta al cuarto, se resuelve al salir de la ventana", async () => {
+    const motor = motorCon();
+    const arranque = (hace_ms = 0) =>
+      anotarEvento(estacion.id, { tipo: "reinicio", gravedad: "aviso", mensaje: "x" }, Math.floor((reloj - hace_ms) / 1000), db);
+    await vuelta(motor, estadoBueno());
+    // Uno de hace 25 h no cuenta.
+    arranque(25 * HORA);
+    arranque(20 * HORA);
+    arranque(10 * HORA);
+    arranque();
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+    arranque();
+    // Aunque la estación no responda: se mira en los eventos.
+    await vuelta(motor, null);
+    expect(activas()).toMatchObject([
+      { regla: "reinicios_repetidos", gravedad: "aviso", titulo: "se reinicia una y otra vez" },
+    ]);
+    expect(activas()[0].mensaje).toMatch(/^La estación ha arrancado 4 veces en 24 h/);
+    // El de hace 20 h sale de la ventana a las 4 h: quedan 3.
+    await vuelta(motor, estadoBueno(), 4 * HORA + MIN);
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toMatchObject([{ regla: "reinicios_repetidos" }]);
+  });
+
+  it("SETOPS_ALERTA_REINICIOS_VECES cambia el umbral y con «no» apaga la regla", async () => {
+    expect(configuracionAlertas({ SETOPS_ALERTA_REINICIOS_VECES: "1" }).config.reiniciosVeces).toBe(1);
+    expect(configuracionAlertas({ SETOPS_ALERTA_REINICIOS_VECES: "no" }).config.reiniciosVeces).toBeNull();
+    const malo = configuracionAlertas({ SETOPS_ALERTA_REINICIOS_VECES: "2,5" });
+    expect(malo.config.reiniciosVeces).toBe(3);
+    expect(malo.avisos).toHaveLength(1);
+    for (let i = 0; i < 2; i++) {
+      anotarEvento(estacion.id, { tipo: "reinicio", gravedad: "aviso", mensaje: "x" }, Math.floor(reloj / 1000), db);
+    }
+    await vuelta(motorCon({ env: { SETOPS_ALERTA_REINICIOS_VECES: "1" } }), estadoBueno());
+    expect(reglas()).toEqual(["reinicios_repetidos"]);
+    await vuelta(motorCon({ env: { SETOPS_ALERTA_REINICIOS_VECES: "no" } }), estadoBueno());
+    expect(activas()).toEqual([]);
+  });
+
   it.each([
     ["perro_guardian", "reinicio por perro guardián"],
     ["caida_tension", "reinicio por caída de tensión"],
@@ -400,6 +440,7 @@ describe("configuración", () => {
       tiempoMaximoVeces: 5,
       tiempoMaximoVentanaMs: 2 * HORA,
       reinicioMs: null,
+      reiniciosVeces: 3,
       repetirMs: 12 * HORA,
       congeladoMs: 45 * MIN,
       discrepanciaMs: 30 * MIN,

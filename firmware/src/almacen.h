@@ -1,7 +1,8 @@
 // Lo que la estación guarda en NVS: consignas, ajustes de la instalación (si lleva
 // calentador, altitud, autocalibración del CO2), si la caja está fuera de servicio,
-// nombre, WiFi, la contraseña de actualización y si esa contraseña protege también las
-// escrituras de la API.
+// nombre, WiFi, la contraseña de actualización, si esa contraseña protege también las
+// escrituras de la API y el registro de los últimos arranques con el último uptime_s
+// guardado (una vez por hora en marcha normal).
 #pragma once
 
 #include <Arduino.h>
@@ -9,6 +10,7 @@
 #include <string>
 
 #include "ajustes.h"
+#include "arranques.h"
 #include "consignas.h"
 
 namespace almacen {
@@ -57,5 +59,17 @@ bool borrar_clave_ota();
 // de docs/api.md). Apagado de fábrica; sin contraseña no tiene efecto.
 bool leer_api_protegida();
 bool guardar_api_protegida(bool protegida);
+
+// Registro de arranques (GET /api/registro). Vacío y con el contador a cero si no hay o
+// el texto guardado no vale.
+setops::RegistroArranques leer_registro();
+// Guarda y relee para comprobar. false si no quedó escrito.
+bool guardar_registro(const setops::RegistroArranques& registro);
+
+// Último uptime_s guardado del arranque en curso: con él se cierra en el siguiente. Se
+// escribe al arrancar (0), una vez por hora y antes de un reinicio pedido; nada más, para
+// no gastar la flash. false si no hay ninguno.
+bool leer_uptime(uint32_t& uptime_s);
+bool guardar_uptime(uint32_t uptime_s);
 
 }  // namespace almacen

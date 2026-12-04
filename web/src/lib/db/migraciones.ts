@@ -368,6 +368,15 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 17,
+    nombre: "último arranque visto",
+    sql: `
+      -- Número del último arranque de la placa ya anotado como evento (GET /api/registro,
+      -- src/lib/arranques.ts). NULL = aún no se ha leído su registro.
+      ALTER TABLE estaciones ADD COLUMN ultimo_arranque INTEGER;
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

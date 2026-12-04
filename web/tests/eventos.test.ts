@@ -163,6 +163,9 @@ describe("transiciones que anota el recolector", () => {
   });
 
   it("anota el reinicio de la estación y el cambio de firmware", async () => {
+    // Sin el registro de arranques, el reinicio se ve por la bajada del uptime; con él, lo
+    // anota el registro (arranques.test.ts).
+    sim.estacion.conRegistro = false;
     await sondeos(2);
     sim.estacion.uptime_s = 3;
     const estadoReal = sim.estacion.estado.bind(sim.estacion);

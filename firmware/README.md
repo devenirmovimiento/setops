@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.11.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.12.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -283,6 +283,7 @@ avahi-browse -rt _setops._tcp                 # descubrimiento por mDNS (Linux)
 curl http://setops-caja1.local/api/info
 curl http://setops-caja1.local/api/estado
 curl 'http://setops-caja1.local/api/historial?limite=5'   # las primeras muestras por minuto que guarda
+curl http://setops-caja1.local/api/registro              # los últimos arranques y su motivo
 curl -X PUT -H 'Content-Type: application/json' \
      -d '{"humedad":{"objetivo_pct":92}}' http://setops-caja1.local/api/consignas
 ```
@@ -443,20 +444,43 @@ estuvo encendido cada actuador.
 - Pendiente de comprobar en una placa: la memoria libre con el búfer en uso
   (`diagnostico.memoria_minima_bytes` de `/api/estado`).
 
+## Registro de arranques
+
+A diferencia del historial, **el registro de los últimos arranques sí vive en la NVS** y
+sobrevive a reinicios, cortes de luz y actualizaciones por WiFi. Lo sirve `GET
+/api/registro` ([docs/api.md](../docs/api.md)) y `/api/estado` dice cuántos arranques
+lleva en `diagnostico.arranques`.
+
+- Clave `arranques`: el contador de arranques y un anillo con **los últimos 16**, cada uno
+  con su número, el motivo (`encendido`, `perro_guardian`, `caida_tension`,
+  `reinicio_pedido`, `panico` u `otro`) y cuánto estuvo encendida la placa. Es texto
+  (`1;<contador>;<n>,<motivo>,<duración o ->;…`, menos de 1 KiB). Si no se puede leer
+  —corrupto o de otro formato— el registro empieza vacío y el contador desde cero.
+- Clave `uptime_s`: el último `uptime_s` guardado del arranque en curso. **Se escribe al
+  arrancar (0), una vez por hora en marcha normal y antes de un reinicio pedido**
+  (actualización por WiFi, cambio de configuración en el portal); nada más, para no gastar
+  la flash: unas 8 800 escrituras de 4 bytes al año, repartidas por la NVS.
+- Al arrancar, la placa cierra el arranque anterior con ese último `uptime_s` y escribe el
+  registro una vez. Por eso la duración es **un mínimo**: un corte de luz o un perro
+  guardián la dejan corta hasta en una hora (un arranque que cae antes de su primera hora
+  sale con 0 s); un reinicio pedido la deja exacta.
+- La lógica (anillo, texto de la NVS y JSON) es la clase `RegistroArranques` de
+  `lib/setops_core/src/arranques.h`, con tests nativos (`test_arranques`).
+
 ## Organización del código
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
-| `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo y alimenta el historial |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
 | `src/salidas.*` | Pines de los actuadores |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
-| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización y si protege también las escrituras de la API |
+| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal`, `test_bus` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal`, `test_bus`, `test_historial`, `test_arranques` |

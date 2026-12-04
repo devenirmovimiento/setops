@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "ajustes.h"
+#include "arranques.h"
 #include "consignas.h"
 #include "control.h"
 #include "estado.h"
@@ -41,6 +42,8 @@ constexpr const char* FUERA_DE_SERVICIO = "fuera_de_servicio";
 constexpr const char* RAFAGAS = "rafagas";
 constexpr const char* HISTORIAL = "historial";  // GET /api/historial
 constexpr const char* NOMBRE = "nombre";        // PUT /api/nombre
+// GET /api/registro y `diagnostico.arranques` en GET /api/estado
+constexpr const char* REGISTRO = "registro";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -50,7 +53,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::FUERA_DE_SERVICIO,
                                              capacidad::RAFAGAS,
                                              capacidad::HISTORIAL,
-                                             capacidad::NOMBRE};
+                                             capacidad::NOMBRE,
+                                             capacidad::REGISTRO};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -126,6 +130,9 @@ struct Entorno {
   std::function<bool(bool)> guardar_fuera_de_servicio;
   // Las muestras por minuto de las últimas 24 h (GET /api/historial); las añade el lazo.
   const Historial* historial = nullptr;
+  // Los últimos arranques de la placa (GET /api/registro); src/main.cpp lo carga de la
+  // NVS y lo cierra al arrancar.
+  const RegistroArranques* registro = nullptr;
   // Cambiar el nombre (PUT /api/nombre). `guardar_nombre` lo persiste en la NVS (false =
   // no se pudo y no se cambia nada); `anunciar_nombre` lo vuelve a anunciar por mDNS sin
   // tocar la WiFi y devuelve false si no ha podido, en cuyo caso es quien lo implementa

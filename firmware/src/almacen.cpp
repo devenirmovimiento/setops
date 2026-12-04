@@ -23,6 +23,8 @@ const char* const CLAVE_CALENTADOR_ANTIGUA = "calentador";
 const char* const CLAVE_FUERA_DE_SERVICIO = "fuera_serv";
 const char* const CLAVE_OTA = "ota_clave";
 const char* const CLAVE_API_PROTEGIDA = "api_token";
+const char* const CLAVE_REGISTRO = "arranques";
+const char* const CLAVE_UPTIME = "uptime_s";
 
 }  // namespace
 
@@ -144,6 +146,32 @@ bool guardar_api_protegida(bool protegida) {
     return !preferencias.isKey(CLAVE_API_PROTEGIDA) || preferencias.remove(CLAVE_API_PROTEGIDA);
   }
   return preferencias.putBool(CLAVE_API_PROTEGIDA, true) == 1;
+}
+
+setops::RegistroArranques leer_registro() {
+  setops::RegistroArranques registro;
+  if (!preferencias.isKey(CLAVE_REGISTRO)) return registro;
+  String texto = preferencias.getString(CLAVE_REGISTRO, "");
+  if (!registro.cargar(texto.c_str())) {
+    Serial.println("[nvs] El registro de arranques guardado no vale; empieza vacío");
+  }
+  return registro;
+}
+
+bool guardar_registro(const setops::RegistroArranques& registro) {
+  std::string texto = registro.serializar();
+  if (preferencias.putString(CLAVE_REGISTRO, texto.c_str()) != texto.size()) return false;
+  return preferencias.getString(CLAVE_REGISTRO, "") == texto.c_str();
+}
+
+bool leer_uptime(uint32_t& uptime_s) {
+  if (!preferencias.isKey(CLAVE_UPTIME)) return false;
+  uptime_s = preferencias.getUInt(CLAVE_UPTIME, 0);
+  return true;
+}
+
+bool guardar_uptime(uint32_t uptime_s) {
+  return preferencias.putUInt(CLAVE_UPTIME, uptime_s) == sizeof(uint32_t);
 }
 
 }  // namespace almacen
