@@ -288,7 +288,7 @@ describe("portada en los dos modos", () => {
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
 
-  it("sin cookie (día a día): ni MAC, ni VPD, ni CSV, ni «Quitar»; sí medidas, salidas, enlace al panel y el pie", async () => {
+  it("sin cookie (día a día): ni MAC, ni VPD, ni CSV; sí medidas, salidas, enlace al panel y el pie", async () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = await portada();
     expect(html).toContain('data-estacion="caja1"');
@@ -297,8 +297,6 @@ describe("portada en los dos modos", () => {
     expect(html).not.toContain("Punto de rocío");
     expect(html).not.toContain("En marcha desde hace");
     expect(html).not.toContain("exportar.csv");
-    expect(html).not.toContain("/quitar");
-    expect(html).not.toContain("Quitar de la lista");
     expect(html).not.toContain("franja-vista");
     // Lo del día a día sigue, en su orden: medidas, salidas y enlace al panel.
     const medidas = html.indexOf('<dl class="medidas">');
@@ -321,7 +319,9 @@ describe("portada en los dos modos", () => {
     expect(html).toContain("<dt>Punto de rocío</dt>");
     expect(html).toContain("En marcha desde hace");
     expect(html).toContain('/exportar.csv" class="enlace-panel" download="">CSV de 30 días</a>');
-    expect(html).toContain("Quitar de la lista");
+    // Quitar la estación ya no está en la portada en ningún modo: está en su panel.
+    expect(html).not.toContain("/quitar");
+    expect(html).not.toContain("Quitar de la lista");
     expect(html).toContain(
       '<p class="franja-vista" data-vista-forzada="profundo">Viendo esta página en profundidad · <a href="/">Volver a la vista día a día</a></p>',
     );

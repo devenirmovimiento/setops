@@ -295,7 +295,8 @@ En la portada, día a día enseña de cada estación el nombre, la conexión, al
 avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada salida con
 su frase, el cultivo en curso y el enlace al panel. En profundidad, además: la línea
 dirección · MAC · firmware · origen, VPD y punto de rocío, tiempo en marcha, WiFi y último
-reinicio, «CSV de 30 días» y «Quitar de la lista…».
+reinicio y «CSV de 30 días». Quitar una estación no está en la portada: está en su panel,
+en profundidad.
 
 **Cómo declara su nivel una sección nueva:** la página lee el modo con
 `vistaDePagina(await searchParams)` (`src/lib/vista-servidor.ts`), pinta `FranjaVista`
@@ -303,7 +304,8 @@ arriba y decide en el servidor qué entra: lo de profundidad va dentro de
 `vista.vista === "profundo" ? … : null` (y lo que solo usa eso no se calcula en día a día).
 Cada cosa omitida se añade a la lista que recibe `PieProfundidad` («En profundidad hay
 además: …»), con el `id` de su sección como ancla si lo tiene; en la portada es
-`OMITIDO_PORTADA`, en `tarjeta-portada.tsx`. Los componentes compartidos con una página
+`OMITIDO_PORTADA`, en `tarjeta-portada.tsx`, y en el panel de una estación sale de la lista
+de secciones (`src/lib/secciones-estacion.ts`, ver «Panel de una estación»). Los componentes compartidos con una página
 que aún no distingue modos reciben `vista` opcional, y sin ella lo enseñan todo.
 
 ## Dar de alta estaciones
@@ -323,14 +325,16 @@ recolector lo nota por la `mac` de `/api/estado` (o de `/api/info` en firmwares 
 mandan), no guarda esas lecturas y lo muestra como aviso grave: «en esta dirección
 responde otra estación (<nombre>, <mac>)».
 
-**Quitar una estación.** El enlace **Quitar de la lista…** de su tarjeta no borra nada:
-lleva a `/estaciones/<id>/quitar`, que muestra su nombre, su MAC, cuántas lecturas tiene
+**Quitar una estación.** El enlace **Quitar de la lista…** está en el panel de la estación,
+en profundidad, al final («Zona de peligro», `/estaciones/<id>?vista=profundo#quitar`), y no
+en la portada. No borra nada: lleva a `/estaciones/<id>/quitar`, que muestra su nombre, su MAC, cuántas lecturas tiene
 guardadas y desde qué fecha (`resumenHistorico` en `src/lib/historico.ts`), cuántos
 cultivos tiene, en curso y cerrados (`contarCultivos` en `src/lib/cultivos.ts`), y avisa de
 que se borrarán. Solo **Quitar y borrar el histórico** la quita, y con ella todo lo suyo
 (lecturas por minuto y por hora, eventos, alertas, cultivos y su diario: `ON DELETE
 CASCADE`); luego vuelve a la portada. La acción `eliminar` exige el campo oculto
-`confirmar` de ese formulario y sin él no hace nada. Funciona sin JavaScript. Si quieres
+`confirmar` de ese formulario y sin él no hace nada. «Cancelar» vuelve al panel. Funciona
+sin JavaScript. Si quieres
 conservar el histórico, descarga antes el CSV o una copia de la base de datos. Una
 estación que siga anunciándose por mDNS vuelve a darse de alta sola, pero sin histórico.
 
@@ -404,6 +408,34 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   refresco pregunta al servidor con un `HEAD` al manifiesto, que no cuesta nada: si no
   contesta no refresca, porque un refresco que falla por la red hace que Next cargue la
   página entera y el navegador se quede en su pantalla de error en vez de avisar.
+- **Secciones del panel, por grupos y por modo** (`src/lib/secciones-estacion.ts`): una
+  lista única dice qué secciones tiene `/estaciones/<id>`, en qué grupo va cada una y su
+  nivel mínimo (`diario` o `profundo`). De ella salen el orden en que se pintan, el índice
+  de anclas y el pie «En profundidad hay además»; la página
+  (`src/app/estaciones/[id]/page.tsx`) solo le da contenido a cada `id`. Una sección nueva
+  se añade a la lista y a la página con el mismo `id`: `tests/panel-estacion.test.ts`
+  falla si hay un `<section id>` fuera de la lista o una entrada sin su sección.
+
+  | Grupo | Día a día | En profundidad, además |
+  |---|---|---|
+  | Ahora (`#ahora`) | Las tres medidas con objetivo y estado, cada salida con su frase, alertas activas, avisos y la nota de pausa | El índice, la línea dirección · MAC · firmware, VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
+  | Acciones | Pausar o reanudar (`#pausa`), poner o quitar fuera de servicio (`#servicio`) y «Anotar» si hay cultivo (`#anotar`) | El párrafo que explica la pausa y el servicio |
+  | Cultivo (`#cultivo`) | Nombre, día, fase actual y siguiente (`lineaDeTiempo`) y cosecha | |
+  | Histórico (`#historico`) | Últimas 24 h, tres gráficas (humedad, CO₂ y temperatura), sin selector: `?rango=` no cuenta | Selector de periodo, gráfica de VPD, leyenda y CSV |
+  | Configuración | | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`) |
+  | Mantenimiento | | Prueba de salidas (`#prueba`) y firmware (`#firmware`) |
+  | Registro | Los 5 últimos eventos (`#eventos`) | 20 eventos con el enlace a todos, y la explicación de las alertas con las resueltas (`#alertas`) |
+  | Zona de peligro | | «Quitar de la lista…» (`#quitar`) |
+
+  **En día a día el panel no pregunta nada a la placa:** todo sale del recolector, de la
+  caché del histórico y de la base de datos. La lectura de los ajustes de la instalación
+  (`GET /api/ajustes`, con su caché de un minuto) y la consulta de alertas resueltas solo
+  se hacen en profundidad. En profundidad, el índice va bajo el nombre de la estación, con
+  un ancla por sección pintada; en el móvil es una línea que se desplaza en horizontal. Los
+  enlaces de periodo conservan `?vista=` (`?rango=7d&vista=profundo`), y desde el día a día
+  lo que lleva a algo de profundidad enlaza con `?vista=profundo#<id>`. Las migas son
+  «Estaciones › caja1», y «… › Eventos» y «… › Quitar» en sus páginas; el título de la
+  pestaña lleva el nombre de la estación en las tres («caja1 · Estaciones · setops»).
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada una con su objetivo y su estado frente a él (como en la portada), cada
   actuador con su frase de qué hace y por qué (ver «Qué hace cada salida») y las gráficas de HR, CO₂ y temperatura de las
@@ -1106,6 +1138,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx`, `subnavegacion-cultivos.tsx` | Secciones de la cabecera y cuál es la actual, la página «Sistema», las migas y la subnavegación de Cultivos |
+| `src/lib/secciones-estacion.ts` | Lista única de las secciones del panel de una estación: grupo y nivel de cada una, orden, índice y pie del día a día |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |

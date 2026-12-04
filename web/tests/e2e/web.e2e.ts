@@ -96,7 +96,9 @@ describe("web contra el simulador", () => {
     for (const mac of macs) expect(profundo).toContain(mac);
     expect(profundo).toContain("<dt>VPD</dt>");
     expect(profundo).toContain("/exportar.csv");
-    expect(profundo).toContain("Quitar de la lista");
+    // Quitar una estación ya no está en la portada: está en su panel, en profundidad.
+    expect(profundo).not.toContain("Quitar de la lista");
+    expect(profundo).not.toContain("/quitar");
     // React separa los trozos de texto con <!-- --> en el HTML.
     const franja = /<p class="franja-vista"[^>]*>([\s\S]*?)<\/p>/.exec(profundo)?.[1].replace(/<!-- -->/g, "");
     expect(franja).toBe('Viendo esta página en profundidad · <a href="/">Volver a la vista día a día</a>');
@@ -105,10 +107,53 @@ describe("web contra el simulador", () => {
     expect(await html("/")).not.toContain(macs[0]);
   });
 
-  it("el panel muestra humedad, CO₂ y temperatura con valores y las cuatro gráficas", async () => {
+  it("el panel sin cookie va en día a día: pausa, cultivo, tres gráficas y pocos eventos, sin configuración", async () => {
     const { id } = e.estaciones.caja1;
     const pagina = await html(`/estaciones/${id}`);
     expect(pagina).toContain("<h1>caja1</h1>");
+    expect(pagina).toContain("<title>caja1 · Estaciones · setops</title>");
+    expect(pagina).toContain('<dl class="medidas">');
+    expect(pagina).toContain('<section id="pausa">');
+    expect(pagina).toContain(">Pausar 10 min</button>");
+    expect(pagina).toContain('<section id="servicio">');
+    expect(pagina).toContain('<section id="cultivo">');
+    expect(pagina).toContain('data-cultivo="Gírgola de prueba"');
+    expect(pagina).toContain(`href="/cultivos/${cultivoId}#anotar"`);
+
+    expect(pagina.match(/<figure class="grafica [^"]*"/g) ?? []).toHaveLength(3);
+    expect(pagina).not.toContain("Déficit de presión de vapor");
+    expect((pagina.match(/<li class="evento /g) ?? []).length).toBeLessThanOrEqual(5);
+    for (const id of ["consignas", "instalacion", "firmware", "nombre", "prueba", "alertas", "quitar"]) {
+      expect(pagina, id).not.toContain(`id="${id}"`);
+    }
+    expect(pagina).not.toContain('class="rangos"');
+    expect(pagina).not.toContain('class="indice-estacion"');
+    expect(pagina).not.toContain("exportar.csv");
+    // `?rango=` no cuenta en día a día: siguen las 24 h, sin selector.
+    const conRango = await html(`/estaciones/${id}?rango=7d`);
+    expect(conRango).not.toContain('class="rangos"');
+    expect(conRango.match(/<figure class="grafica [^"]*"/g) ?? []).toHaveLength(3);
+    // El pie lleva a lo de profundidad con `?vista=profundo#<id>`.
+    const pie = /<p class="pie-profundidad"[^>]*>([\s\S]*?)<\/p>/.exec(pagina)?.[1] ?? "";
+    for (const ancla of ["consignas", "instalacion", "firmware", "historico", "quitar"]) {
+      expect(pie).toContain(`href="/estaciones/${id}?vista=profundo#${ancla}"`);
+    }
+  });
+
+  it("el panel en profundidad muestra humedad, CO₂ y temperatura con valores, las cuatro gráficas y el índice", async () => {
+    const { id } = e.estaciones.caja1;
+    const pagina = await html(`/estaciones/${id}?vista=profundo`);
+    expect(pagina).toContain("<h1>caja1</h1>");
+    // Todo lo del día a día sigue, y además el resto, agrupado y con su índice de anclas.
+    for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "consignas", "nombre", "instalacion", "prueba", "firmware", "eventos", "alertas", "quitar"]) {
+      expect(pagina, seccion).toMatch(new RegExp(`<section id="${seccion}"`));
+    }
+    const indice = /<nav class="indice-estacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
+    const anclas = [...indice.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+    expect(anclas).toEqual(expect.arrayContaining(["ahora", "historico", "consignas", "instalacion", "firmware", "eventos", "quitar"]));
+    for (const ancla of anclas) expect(pagina, ancla).toMatch(new RegExp(`<section id="${ancla}"`));
+    expect(pagina).toContain(`href="/estaciones/${id}/quitar"`);
+    expect(pagina).toContain('data-vista-forzada="profundo"');
     expect(pagina).toContain('data-conexion="conectada"');
 
     const medidas = /<dl class="medidas">([\s\S]*?)<\/dl>/.exec(pagina)?.[1] ?? "";
@@ -143,7 +188,7 @@ describe("web contra el simulador", () => {
   });
 
   it("el panel ofrece los ajustes de la instalación leídos de la estación y la calibración del CO₂", async () => {
-    const pagina = await html(`/estaciones/${e.estaciones.caja2.id}`);
+    const pagina = await html(`/estaciones/${e.estaciones.caja2.id}?vista=profundo`);
     const seccion = /<section id="instalacion">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
     expect(seccion).toContain("Ajustes de la instalación");
     // caja2 no lleva calentador: la casilla sale sin marcar.
@@ -156,13 +201,13 @@ describe("web contra el simulador", () => {
   });
 
   it("el panel ofrece cambiar el nombre y, con un firmware sin la capacidad, explica el portal", async () => {
-    const conCapacidad = await html(`/estaciones/${e.estaciones.caja1.id}`);
+    const conCapacidad = await html(`/estaciones/${e.estaciones.caja1.id}?vista=profundo`);
     const seccion = /<section id="nombre">([\s\S]*?)<\/section>/.exec(conCapacidad)?.[1] ?? "";
     expect(seccion).toContain("Nombre de la estación");
     expect(/<input[^>]*id="nombre-estacion"[^>]*>/.exec(seccion)?.[0]).toContain('value="caja1"');
     expect(seccion).toContain("setops-caja1.local");
 
-    const sinCapacidad = await html(`/estaciones/${e.estaciones.caja2.id}`);
+    const sinCapacidad = await html(`/estaciones/${e.estaciones.caja2.id}?vista=profundo`);
     const otra = /<section id="nombre">([\s\S]*?)<\/section>/.exec(sinCapacidad)?.[1] ?? "";
     expect(otra).toContain('data-sin-capacidad="nombre"');
     expect(otra).toContain("BOOT");
@@ -170,7 +215,7 @@ describe("web contra el simulador", () => {
   });
 
   it("el panel pide el token solo en la estación que lo exige, y no lo enseña", async () => {
-    const conToken = await html(`/estaciones/${e.estaciones.caja2.id}`);
+    const conToken = await html(`/estaciones/${e.estaciones.caja2.id}?vista=profundo`);
     const seccion = /<section id="token">([\s\S]*?)<\/section>/.exec(conToken)?.[1] ?? "";
     expect(seccion).toContain("Token de la estación");
     expect(seccion).toContain('data-tiene-token="no"');
@@ -181,8 +226,10 @@ describe("web contra el simulador", () => {
     expect(conToken).toContain('<section id="consignas">');
     expect(conToken).toContain('id="ajuste-altitud"');
 
-    const sinToken = await html(`/estaciones/${e.estaciones.caja1.id}`);
+    const sinToken = await html(`/estaciones/${e.estaciones.caja1.id}?vista=profundo`);
     expect(sinToken).not.toContain('<section id="token">');
+    expect(sinToken).not.toContain('href="#token"');
+    expect(conToken).toContain('href="#token"');
   });
 
   it("con el SHT45 en fallo, el panel y la portada avisan", async () => {
@@ -253,7 +300,8 @@ describe("web contra el simulador", () => {
       expect(pagina).toMatch(/<dt>Humedad<\/dt><dd>\d/);
       // Ni pausa ni prueba mientras dure.
       expect(/<section id="pausa">([\s\S]*?)<\/section>/.exec(pagina)?.[1]).not.toContain("<form");
-      expect(pagina).toContain("caja fuera de servicio");
+      // La prueba de salidas está en profundidad.
+      expect(await html(`/estaciones/${id}?vista=profundo`)).toContain("caja fuera de servicio");
 
       const portada = await html("/");
       const tarjeta = /<li[^>]*data-estacion="caja1"[\s\S]*?<\/li>\s*(?=<li[^>]*data-estacion|<\/ul>)/.exec(portada)?.[0] ?? "";
@@ -269,7 +317,7 @@ describe("web contra el simulador", () => {
 
   it("el panel ofrece probar las salidas, con su advertencia, la contraseña y el nivel de cada pin", async () => {
     const { id } = e.estaciones.caja1;
-    const seccion = /<section id="prueba"[^>]*>([\s\S]*?)<\/section>/.exec(await html(`/estaciones/${id}`))?.[1] ?? "";
+    const seccion = /<section id="prueba"[^>]*>([\s\S]*?)<\/section>/.exec(await html(`/estaciones/${id}?vista=profundo`))?.[1] ?? "";
     expect(seccion).toContain("Probar las salidas");
     expect(seccion).toContain("Enciende la salida de verdad y sin mirar los sensores.");
     expect(seccion).toMatch(/<input id="prueba-clave"[^>]*type="password"/);
@@ -281,6 +329,35 @@ describe("web contra el simulador", () => {
     expect(seccion).toContain("GPIO 27");
     expect(seccion).toMatch(/data-nivel="(alto|bajo)"/);
     expect(seccion).toContain("revisa COM y NO");
+  });
+
+  it("en el panel, los enlaces de rango conservan ?vista= y el histórico lleva su ancla", async () => {
+    const { id } = e.estaciones.caja1;
+    const pagina = await html(`/estaciones/${id}?rango=7d&vista=profundo`);
+    const historico = /<section id="historico">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
+    const rangos = /<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(historico)?.[1] ?? "";
+    const enlaces = [...rangos.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+    expect(enlaces).toEqual(
+      ["24h", "7d", "30d", "90d", "1a"].map((r) => `/estaciones/${id}?rango=${r}&vista=profundo`),
+    );
+    expect(rangos).toMatch(/<a[^>]*aria-current="page"[^>]*>7 días</);
+    // La franja para volver al día a día conserva el periodo.
+    expect(pagina).toContain(`<a href="/estaciones/${id}?rango=7d">Volver a la vista día a día</a>`);
+  });
+
+  it("eventos y quitar llevan las migas hasta el panel y el nombre de la estación en el título", async () => {
+    const { id } = e.estaciones.caja1;
+    const migas = (pagina: string) =>
+      (/<nav class="migas"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "").replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
+    const eventos = await html(`/estaciones/${id}/eventos`);
+    expect(migas(eventos)).toEqual(["Estaciones", "caja1", "Eventos"]);
+    expect(eventos).toContain("<title>Eventos · caja1 · Estaciones · setops</title>");
+    const quitar = await html(`/estaciones/${id}/quitar`);
+    expect(migas(quitar)).toEqual(["Estaciones", "caja1", "Quitar"]);
+    expect(quitar).toContain("<title>Quitar · caja1 · Estaciones · setops</title>");
+    // «Cancelar» vuelve al panel, a la zona de peligro de la que se viene.
+    expect(quitar).toMatch(new RegExp(`<a[^>]*href="/estaciones/${id}\\?vista=profundo#quitar"[^>]*>Cancelar</a>`));
+    expect(migas(await html(`/estaciones/${id}`))).toEqual(["Estaciones", "caja1"]);
   });
 
   it("la página de recetas lista las predefinidas y el alta de cultivos las ofrece", async () => {
@@ -352,7 +429,7 @@ describe("web contra el simulador", () => {
     const recetas = await html("/recetas");
     expect(dentroDeConfirmacion(recetas, "id").some((b) => b.includes("Borrar la receta «Receta propia»"))).toBe(true);
 
-    const panel = await html(`/estaciones/${e.estaciones.caja1.id}`);
+    const panel = await html(`/estaciones/${e.estaciones.caja1.id}?vista=profundo`);
     expect(dentroDeConfirmacion(panel, "perfil_id").some((b) => b.includes("Borrar el perfil «Perfil propio»"))).toBe(true);
 
     for (const pagina of [cultivo, recetas, panel]) {

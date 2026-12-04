@@ -4,6 +4,7 @@
 import { CAPACIDADES, type Pausa } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import type { Conexion } from "@/lib/recolector";
+import type { Vista } from "@/lib/vista";
 import { FormularioPausa } from "./formulario-pausa";
 
 export function SeccionPausa({
@@ -11,6 +12,7 @@ export function SeccionPausa({
   pausa,
   conexion,
   fuera = false,
+  vista = "profundo",
 }: {
   estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
   /** `pausa` del último estado leído; `undefined` si aún no hay ninguno. */
@@ -18,16 +20,20 @@ export function SeccionPausa({
   conexion: Conexion;
   /** La caja está fuera de servicio: ya está todo apagado y no hay nada que pausar. */
   fuera?: boolean;
+  /** En día a día no lleva el párrafo que explica para qué sirve; sin ella, va todo. */
+  vista?: Vista;
 }) {
   if (!tieneCapacidad(estacion, CAPACIDADES.pausa)) return null;
   const incompatible = avisoIncompatible(estacion);
   return (
     <section id="pausa">
       <h2>Pausar la caja</h2>
-      <p>
-        Para cosechar o limpiar sin que nebulice ni ventile con la tapa abierta: apaga los atomizadores, el
-        ventilador y el calentador durante unos minutos y después vuelve a regular sola, aunque cierres esta página.
-      </p>
+      {vista === "profundo" ? (
+        <p>
+          Para cosechar o limpiar sin que nebulice ni ventile con la tapa abierta: apaga los atomizadores, el
+          ventilador y el calentador durante unos minutos y después vuelve a regular sola, aunque cierres esta página.
+        </p>
+      ) : null}
       {incompatible ? (
         <p className="vacio">No se puede pausar esta estación desde la web: {incompatible}.</p>
       ) : fuera ? (

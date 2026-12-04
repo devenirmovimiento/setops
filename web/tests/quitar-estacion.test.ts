@@ -72,6 +72,14 @@ describe("página de confirmación", () => {
   }
   const DIA = 1_700_000_000;
 
+  it("lleva las migas hasta el panel y «Cancelar» vuelve a él, a la zona de peligro", async () => {
+    const { html } = await pagina(caja1);
+    expect(html).toContain(
+      `<ol><li><a href="/">Estaciones</a></li><li><a href="/estaciones/${caja1}">caja1</a></li><li><span aria-current="page">Quitar</span></li></ol>`,
+    );
+    expect(html).toContain(`<a class="enlace-panel" href="/estaciones/${caja1}?vista=profundo#quitar">Cancelar</a>`);
+  });
+
   it("sin cultivos no los menciona", async () => {
     const { texto } = await pagina(caja1);
     expect(texto).toContain("Al quitarla se borra todo su histórico (lecturas, eventos y alertas). No se puede deshacer");
