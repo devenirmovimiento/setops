@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Cinco alertas nuevas por anomalías, todas de gravedad «aviso» y cada una con su variable
+  (`no` la apaga): **sensor congelado** (la humedad o la temperatura repiten el mismo
+  valor 45 min con un actuador de esa magnitud encendido, `SETOPS_ALERTA_CONGELADO_MIN`),
+  **sensores que discrepan** (más de 3 °C entre el SHT45 y el SCD40 durante 30 min,
+  `SETOPS_ALERTA_DISCREPANCIA_MIN`), **CO₂ que no baja** (ventilador encendido más del
+  80 % de 30 min sin que baje 50 ppm, `SETOPS_ALERTA_CO2_NO_BAJA_MIN`), **WiFi débil**
+  (menos de −80 dBm durante 30 min, `SETOPS_ALERTA_WIFI_MIN`) y **atomizadores forzados**
+  (en 3 h, más del doble que la mediana de esas 3 h en los 7 días anteriores con la misma
+  consigna, `SETOPS_ALERTA_ATOMIZADORES_VECES`). Las que leen el histórico se evalúan
+  como mucho una vez por minuto y estación, y sin lecturas suficientes no saltan.
 - La web rellena los huecos de su histórico con el historial que guarda la estación
   (`GET /api/historial`, firmware con la capacidad `historial`): al arrancar y tras cada
   reconexión pide las muestras por minuto de las últimas 24 h y guarda en `lecturas` los

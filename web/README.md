@@ -882,14 +882,25 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | *(caja fuera de servicio)* | con `fuera_de_servicio: true` en `/api/estado` no saltan las de humedad, temperatura y CO₂, ni la de actuador en tiempo máximo, ni la de actuador sin efecto: la caja no regula a propósito. Las de **sin conexión**, **fallo de sensor** y **reinicio** siguen: la placa sigue encendida y midiendo, y conviene saberlo antes de volver a usarla | las de clima y de actuadores que estuvieran activas se resuelven al ponerla fuera de servicio (no se repiten durante semanas); al reactivarla las esperas empiezan de cero | |
 | Actuador en tiempo máximo | un mismo actuador llega a `tiempo_maximo` 3 veces en una hora (se cuentan sus eventos `tiempo_maximo` del registro) | hay menos de 3 en la última hora | `SETOPS_ALERTA_TIEMPO_MAXIMO_VECES` (3) y `SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN` (60) |
 | Reinicio por perro guardián o caída de tensión | `diagnostico.motivo_reinicio` es `perro_guardian` o `caida_tension` y la estación lleva menos de 30 min en marcha; sin espera | aguanta 30 min sin volver a reiniciarse | `SETOPS_ALERTA_REINICIO_MIN` (30) |
+| Sensor congelado (`sensor_congelado`, clave `humedad` o `temperatura`) | la humedad o la temperatura de control repiten exactamente el mismo valor en todas las lecturas por minuto de los últimos 45 min y en ese tiempo ha estado encendido algún actuador de esa magnitud (un atomizador para la humedad, el calentador para la temperatura) | una lectura distinta, o sin valor (eso ya es un fallo de sensor) | `SETOPS_ALERTA_CONGELADO_MIN` (45; mínimo 5) |
+| Los sensores discrepan (`sensores_discrepan`) | la temperatura del SHT45 y la del SCD40 se llevan más de 3 °C durante 30 min seguidos. La humedad no se compara: el SCD40 mide mal por encima del 90 % | vuelven a estar a 3 °C o menos | `SETOPS_ALERTA_DISCREPANCIA_MIN` (30) |
+| El CO₂ no baja (`co2_no_baja`) | el ventilador ha estado encendido más del 80 % de los últimos 30 min y el CO₂ no ha bajado 50 ppm entre la primera lectura de ese tiempo y la última (filtro saturado o ventilador parado). Por debajo de 600 ppm no salta: cerca del aire de fuera no puede bajar más | el CO₂ baja 50 ppm o el ventilador descansa | `SETOPS_ALERTA_CO2_NO_BAJA_MIN` (30; mínimo 5) |
+| WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
+| Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
+| *(las cinco anomalías)* | son de gravedad «aviso». Sensor congelado, CO₂ que no baja y atomizadores forzados leen las lecturas por minuto guardadas (tabla `lecturas`) y se evalúan como mucho **una vez por minuto** y estación, no en cada vuelta; sin lecturas en al menos el 90 % de los minutos de su ventana no hay veredicto (ni saltan ni se resuelven) | con la caja fuera de servicio esas tres se resuelven (dependen de un actuador); las de sensores que discrepan y WiFi débil siguen | |
 
 Las esperas van en minutos y admiten decimales (`0` = sin espera); `no` apaga la regla. Un
 valor que no vale deja el de por defecto y un aviso en el registro del servidor. Detalles
 que conviene saber:
 
-- Con la estación caída no hay datos nuevos: las alertas de sensor, consigna y reinicio
-  que estuvieran activas siguen activas (no se dan por resueltas) y lo que estaba
-  esperando empieza de cero cuando vuelve. Lo mismo si falta la lectura de ese valor.
+- Con la estación caída no hay datos nuevos: las alertas de sensor, consigna, reinicio y
+  anomalías que estuvieran activas siguen activas (no se dan por resueltas) y lo que
+  estaba esperando empieza de cero cuando vuelve. Lo mismo si falta la lectura de ese valor.
+- Los umbrales de las anomalías (3 °C, 80 % y 50 ppm, −80 dBm, 3 h y 7 días) son
+  constantes de `src/lib/alertas.ts`: solo la ventana, la espera o el factor de cada una
+  van por variable. Las tres que leen `lecturas` llevan su ventana en los datos y no
+  vuelven a contar al reiniciar la web; una retención de menos de 8 días
+  (`SETOPS_RETENCION_DIAS`) deja sin días con los que comparar a la de los atomizadores.
 - Una alerta de consigna usa las consignas que el recolector lee de la estación cada
   minuto; un firmware sin `diagnostico` nunca da la de reinicio.
 - Lo que aún está esperando vive en memoria: al reiniciar la web, las esperas de consigna
