@@ -88,7 +88,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 ## Ola 9: datos, integraciones y calidad
 
 - [ ] Copias de seguridad automáticas
-- [ ] API de lectura de la web (/api/v1) para integraciones
+- [x] API de lectura de la web (/api/v1) para integraciones
 - [ ] Métricas en formato Prometheus
 - [ ] Simulador más realista y con escenarios
 - [ ] Datos de demostración y pruebas de extremo a extremo de los flujos

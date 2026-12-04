@@ -23,7 +23,8 @@ ejecuta en local para monitorizarlas y ajustarlas.
   sin hardware. La guía de construcción dentro de la web está **pendiente**. Instalación:
   [web/README.md](web/README.md).
 - **`docs/`**: [materiales, pines y esquemas de conexión](docs/hardware.md), la
-  [API entre firmware y web](docs/api.md) y la [hoja de ruta](docs/roadmap.md). Lo que
+  [API entre firmware y web](docs/api.md), la [API de lectura de la web](docs/api-web.md)
+  para integraciones como Home Assistant y la [hoja de ruta](docs/roadmap.md). Lo que
   cambia en cada versión, en [CHANGELOG.md](CHANGELOG.md).
 - **CI**: el proyecto no usa GitHub Actions. Un verificador propio, fuera del repo,
   comprueba cada PR y cada push a `main` y publica el resultado como estado de commit
