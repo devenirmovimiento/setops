@@ -476,6 +476,8 @@ describe("configuración", () => {
       co2NoBajaMs: 30 * MIN,
       wifiMs: 30 * MIN,
       atomizadoresVeces: 2,
+      sustratoMs: 30 * MIN,
+      sustratoC: 30,
     });
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatch(/^SETOPS_ALERTA_CONSIGNA_MIN /);

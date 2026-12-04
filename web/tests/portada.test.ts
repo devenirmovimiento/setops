@@ -70,6 +70,7 @@ function historico24h(): PuntoHistorico[] {
       t: AHORA_S - 86_400 + i * 60,
       humedad_pct: 86 + (7 * i) / 1439,
       co2_ppm: 800 + (i % 60),
+      sustrato_c: null,
       temperatura_c: 21.5,
       hr_objetivo_pct: 90,
       hr_banda_pct: 3,

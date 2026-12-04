@@ -2,6 +2,7 @@ import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
 import {
   NOMBRES_ACTUADOR,
   fueraDeServicio,
+  temperaturaSustrato,
   type Consignas,
   type Diagnostico,
   type EstadoActuador,
@@ -151,6 +152,38 @@ export function MedidasDerivadas({ control }: { control: EstadoEstacion["control
 }
 
 /**
+ * Temperatura del sustrato y cuánto se separa de la del aire, si la caja lleva sonda
+ * (`sensores.sustrato`). Solo informa: el control no la usa. Con la sonda caída, la raya de
+ * «sin dato» y una nota; sin sonda, nada.
+ */
+export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
+  const sonda = estado.sensores.sustrato;
+  if (!sonda) return null;
+  const sustrato = temperaturaSustrato(estado);
+  const aire = estado.control.temperatura_c;
+  const diferencia = sustrato === null || aire === null ? null : sustrato - aire;
+  return (
+    <dl className="medidas secundarias" data-medida="sustrato">
+      <div>
+        <dt>Sustrato</dt>
+        <dd>
+          {numero(sustrato, 1)}
+          <small> °C</small>
+        </dd>
+        {sustrato === null ? <dd className="frente-consigna fuera">sonda sin lectura</dd> : null}
+      </div>
+      <div>
+        <dt>Sustrato frente al aire</dt>
+        <dd>
+          {diferencia === null ? "—" : `${diferencia > 0 ? "+" : diferencia < 0 ? "−" : ""}${numero(Math.abs(diferencia), 1)}`}
+          <small> °C</small>
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+/**
  * Las salidas instaladas, cada una con la frase de qué hace y por qué
  * (`explicarActuador`), y delante el aviso de fuera de servicio o de pausa si lo hay.
  * Sin `consignas`, las frases no citan umbrales.
@@ -202,7 +235,8 @@ export function PieDiagnostico({ estado }: { estado: EstadoEstacion }) {
 /**
  * Tarjeta con el estado del momento: todas las piezas de arriba, en orden. `consignas`
  * añade a cada medida su objetivo y su estado frente a él, y a cada salida los umbrales en
- * su frase; `historico`, las minigráficas de la portada. En `vista` día a día se omiten
+ * su frase; `historico`, las minigráficas de la portada. Si la caja lleva sonda en el
+ * sustrato, su temperatura va en los dos modos. En `vista` día a día se omiten
  * las medidas derivadas (VPD y rocío) y el pie de diagnóstico (uptime, WiFi, reinicio); sin
  * `vista`, va todo.
  */
@@ -221,6 +255,7 @@ export function TarjetaEstado({
   return (
     <>
       <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} />
+      <MedidaSustrato estado={estado} />
       {profundo ? <MedidasDerivadas control={estado.control} /> : null}
       <ListaSalidas estado={estado} consignas={consignas} />
       {profundo ? <PieDiagnostico estado={estado} /> : null}

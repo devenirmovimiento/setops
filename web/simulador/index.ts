@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre]
-//                      [--sensor-deposito] [--sin-deposito]
+//                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato]
 //                      [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
 //                      [--token] [--ambiente constante|ciclo] [--fisica juguete|realista]
@@ -49,6 +49,11 @@ Uso: npm run simulador -- [opciones]
                       apagado y se activa desde el panel.
   --sin-deposito      Imita un firmware sin sensor de nivel: sin la capacidad «deposito», sin
                       «deposito_sensor» en los ajustes ni «sensores.deposito» en el estado.
+  --sonda-sustrato    Hay una sonda de temperatura en el sustrato (DS18B20): arranca con el
+                      ajuste «sonda_sustrato» activado (si no hay otro guardado) y da una
+                      temperatura unos 2,5 °C por encima de la del aire, que es el calor del
+                      micelio. Solo informa. Sin esta opción el ajuste arranca apagado y se
+                      activa desde el panel. «f sustrato» la suelta y «f calor» la sube 12 °C.
   --sin-rafagas       Imita un firmware anterior a la nebulización por ráfagas: sin la
                       capacidad «rafagas» ni las consignas humedad.rafaga_s y reposo_s.
   --sin-nombre        Imita un firmware anterior al 0.11.0: sin la capacidad «nombre» ni
@@ -101,6 +106,8 @@ Mientras corre, escribe en la terminal:
   f agua / r agua     vacía o rellena el depósito de los atomizadores
   f bus / r bus       suelta el cable SCL (bus_scl_sin_subida, sin ningún sensor) o lo conecta
   f puerta / r puerta abre o cierra la puerta de la caja: el clima se va al de fuera
+  f sustrato / r sustrato  suelta o conecta la sonda del sustrato (con --sonda-sustrato)
+  f calor / r calor   el sustrato se calienta 12 °C por encima del aire, o vuelve a 2,5 °C
 `;
 
 const { values } = parseArgs({
@@ -114,6 +121,7 @@ const { values } = parseArgs({
     "sin-agua": { type: "boolean", default: false },
     "sensor-deposito": { type: "boolean", default: false },
     "sin-deposito": { type: "boolean", default: false },
+    "sonda-sustrato": { type: "boolean", default: false },
     "sin-rafagas": { type: "boolean", default: false },
     "sin-nombre": { type: "boolean", default: false },
     "fuera-de-servicio": { type: "boolean", default: false },
@@ -214,6 +222,7 @@ for (const [i, nombre] of nombres.entries()) {
     sinAgua: values["sin-agua"],
     sensorDeposito: values["sensor-deposito"],
     sinDeposito: values["sin-deposito"],
+    sondaSustrato: values["sonda-sustrato"],
     sinRafagas: values["sin-rafagas"],
     sinNombre: values["sin-nombre"],
     claveOta,
@@ -292,10 +301,10 @@ process.stdin.on("data", (linea: string) => {
     for (const sim of enMarcha) sim.estacion.reiniciar(motivo);
     return console.log(`reiniciadas por ${motivo}`);
   }
-  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus)\s*$/.exec(linea);
+  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor)\s*$/.exec(linea);
   if (!m) {
     return console.log(
-      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | r sht45 | r scd40 | r agua | r puerta | r bus | reinicio [motivo]",
+      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | reinicio [motivo]",
     );
   }
   if (m[2] === "agua") {
@@ -308,6 +317,14 @@ process.stdin.on("data", (linea: string) => {
   if (m[2] === "bus") {
     for (const sim of enMarcha) sim.estacion.fallarBus(m[1] === "f" ? "bus_scl_sin_subida" : null);
     return console.log(m[1] === "f" ? "cable SCL suelto: no contesta ningún sensor" : "bus I²C conectado de nuevo");
+  }
+  if (m[2] === "sustrato") {
+    for (const sim of enMarcha) sim.estacion.fallarSustrato(m[1] === "f");
+    return console.log(m[1] === "f" ? "sonda del sustrato suelta" : "sonda del sustrato conectada");
+  }
+  if (m[2] === "calor") {
+    for (const sim of enMarcha) sim.estacion.sustratoExceso_c = m[1] === "f" ? 12 : 2.5;
+    return console.log(m[1] === "f" ? "sustrato 12 °C por encima del aire" : "sustrato 2,5 °C por encima del aire");
   }
   if (m[2] === "puerta") {
     for (const sim of enMarcha) sim.estacion.puertaAbierta = m[1] === "f";

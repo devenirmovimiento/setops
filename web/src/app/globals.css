@@ -1071,6 +1071,20 @@ a.boton {
   stroke-linejoin: round;
 }
 
+/* Segunda serie de una gráfica (la temperatura del sustrato): el mismo color con otro
+   trazo, y una leyenda en texto que lo dice. */
+.grafica .serie-segunda {
+  stroke-dasharray: 9 3 1.5 3;
+}
+
+.grafica .leyenda-series {
+  margin: var(--espacio-2) 0 0;
+}
+
+.grafica .muestra-trazo .serie {
+  stroke-width: 2;
+}
+
 .grafica .punto-serie {
   fill: var(--serie);
 }

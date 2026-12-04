@@ -348,6 +348,7 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
               minimoRango={4}
               campo="temperatura_c"
               consigna={{ tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" }}
+              segunda={{ campo: "sustrato_c", nombre: "Sustrato", nombrePrincipal: "Aire" }}
               tono="temp"
               actuadores={franjas("calentador")}
               {...comun}

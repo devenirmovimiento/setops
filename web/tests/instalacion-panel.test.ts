@@ -84,7 +84,7 @@ describe("acción de ajustes de la instalación", () => {
       formularioAjustes(original, { calentador_instalado: false, altitud_m: "620" }),
     );
     expect(r.ok).toBe(true);
-    expect(r.ajustes).toEqual({ calentador_instalado: false, altitud_m: 620, co2_autocalibracion: false, deposito_sensor: false });
+    expect(r.ajustes).toEqual({ calentador_instalado: false, altitud_m: 620, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false });
     expect(sim.estacion.ajustes).toEqual(r.ajustes);
     expect(sim.estacion.estado().actuadores.calentador.instalado).toBe(false);
     // Solo se manda lo que cambia.
@@ -144,7 +144,7 @@ describe("acción de ajustes de la instalación", () => {
     expect(r).toEqual({
       ok: true,
       cambio: { altitud_m: 1200, co2_autocalibracion: true },
-      ajustes: { calentador_instalado: true, altitud_m: 1200, co2_autocalibracion: true, deposito_sensor: false },
+      ajustes: { calentador_instalado: true, altitud_m: 1200, co2_autocalibracion: true, deposito_sensor: false, sonda_sustrato: false },
     });
   });
 });

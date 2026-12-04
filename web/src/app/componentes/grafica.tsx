@@ -5,7 +5,9 @@
 // en que estuvo encendido (altura de la barra), y un resumen en texto. Para quien no ve
 // la gráfica: mínimo, máximo, media y último valor del rango en texto, y una tabla
 // desplegable con la media de cada hora. Además de un campo del histórico, puede dibujar
-// una serie ya calculada (el VPD, src/lib/psicrometria.ts), y la consigna puede faltar. Los cambios de fase y las cosechas del diario
+// una serie ya calculada (el VPD, src/lib/psicrometria.ts), y la consigna puede faltar.
+// Puede llevar una segunda serie (la temperatura del sustrato junto a la del aire), con
+// otro trazo y una leyenda en texto: solo se dibuja si tiene algún dato en el periodo. Los cambios de fase y las cosechas del diario
 // de cultivo van como líneas verticales, también listadas en texto.
 
 import {
@@ -75,6 +77,12 @@ type Props = Datos & {
   marcas?: MarcaCultivo[];
   /** Frase que explica la magnitud, bajo el título. */
   nota?: string;
+  /**
+   * Segunda serie, en la misma escala: `campo` del histórico, su nombre para la leyenda
+   * («Sustrato») y el de la serie principal («Aire»). Sin ningún dato en el periodo (la
+   * caja no lleva esa sonda) no sale ni la línea ni la leyenda.
+   */
+  segunda?: { campo: "sustrato_c"; nombre: string; nombrePrincipal: string };
 };
 
 const ANCHO = 720;
@@ -124,13 +132,21 @@ export function Grafica(props: Props) {
     return { t: p.t, v: m, arriba: m ?? 0, abajo: m ?? 0 };
   });
 
+  const serieSegunda: PuntoSerie[] = props.segunda
+    ? puntos.map((p) => ({ t: p.t, v: valor(p, props.segunda!.campo) }))
+    : [];
+  const resumenSegunda = resumenSerie(serieSegunda);
+  const segunda = props.segunda && resumenSegunda ? props.segunda : null;
+
   const huecoMax = cubo_s * 3;
+  const tramosSegunda = segunda ? tramos(serieSegunda, huecoMax) : [];
   const tramosSerie = tramos(serie, huecoMax);
   const tramosConsigna = tramos(limites, huecoMax);
   const conDatos = tramosSerie.length > 0;
 
   const valores = [
     ...serie.flatMap((p) => (p.v === null ? [] : [p.v])),
+    ...(segunda ? serieSegunda.flatMap((p) => (p.v === null ? [] : [p.v])) : []),
     ...limites.flatMap((l) => (l.v === null ? [] : [l.arriba, l.abajo])),
   ];
   const y = escalaY(valores, minimoRango);
@@ -146,8 +162,21 @@ export function Grafica(props: Props) {
   const ultimo = [...serie].reverse().find((p) => p.v !== null);
   const resumen = resumenSerie(serie);
   const porHora = valoresPorHora(serie, zona);
+  const porHoraSegunda = new Map(segunda ? valoresPorHora(serieSegunda, zona).map((f) => [f.t, f.media]) : []);
+  const descripcionSegunda = segunda
+    ? `, con ${segunda.nombrePrincipal.toLowerCase()} en línea continua y ${segunda.nombre.toLowerCase()} en línea de raya y punto`
+    : "";
   const idResumen = `resumen-${campo ?? props.id}`;
   const conUnidad = (v: number) => `${fmt(v, decimales)} ${unidad}`;
+  const frase = (r: typeof resumen) =>
+    r
+      ? `En el periodo: mínimo ${conUnidad(r.minimo)}, máximo ${conUnidad(r.maximo)}, ` +
+        `media ${conUnidad(r.media)}, último ${conUnidad(r.ultimo)}.`
+      : "Sin datos en este periodo.";
+  // Un solo texto: con dos series, cada frase dice de cuál habla.
+  const textoResumen = segunda
+    ? `${segunda.nombrePrincipal}. ${frase(resumen)} ${segunda.nombre}. ${frase(resumenSegunda)}`
+    : frase(resumen);
   const mx = marcasX(desde_s, hasta_s, zona);
   const conHora = hasta_s - desde_s <= 2 * 86_400;
   const descripcionConsigna =
@@ -189,7 +218,9 @@ export function Grafica(props: Props) {
         role="img"
         aria-describedby={idResumen}
         aria-label={
-          (conDatos ? `${titulo}: histórico${descripcionConsigna}` : `${titulo}: sin datos en este periodo`) +
+          (conDatos || segunda
+            ? `${titulo}: histórico${descripcionConsigna}${descripcionSegunda}`
+            : `${titulo}: sin datos en este periodo`) +
           etiquetaFranjas +
           etiquetaMarcas
         }
@@ -240,6 +271,14 @@ export function Grafica(props: Props) {
           ),
         )}
 
+        {tramosSegunda.map((tr, i) =>
+          tr.length === 1 ? (
+            <circle key={`g${i}`} className="punto-serie" cx={xc(tr[0].t)} cy={py(tr[0].v as number)} r={2} />
+          ) : (
+            <path key={`g${i}`} className="serie serie-segunda" d={linea(tr)} />
+          ),
+        )}
+
         {marcas.map((m, i) => (
           <g key={`m${i}`} className={`marca-cultivo marca-${m.tipo}`} data-t={m.t}>
             <title>{m.texto}</title>
@@ -280,17 +319,30 @@ export function Grafica(props: Props) {
           );
         })}
 
-        {!conDatos ? (
+        {!conDatos && !segunda ? (
           <text className="sin-datos" x={M.izq + ancho / 2} y={M.arr + alto / 2} textAnchor="middle">
             Sin datos en este periodo
           </text>
         ) : null}
       </svg>
+      {segunda ? (
+        <ul className="leyenda-comparar leyenda-series">
+          <li>
+            <svg className="muestra-trazo" viewBox="0 0 36 10" width="36" height="10" aria-hidden="true">
+              <path className="serie" d="M0,5H36" />
+            </svg>
+            {segunda.nombrePrincipal} (línea continua)
+          </li>
+          <li>
+            <svg className="muestra-trazo" viewBox="0 0 36 10" width="36" height="10" aria-hidden="true">
+              <path className="serie serie-segunda" d="M0,5H36" />
+            </svg>
+            {segunda.nombre} (raya y punto)
+          </li>
+        </ul>
+      ) : null}
       <p className="resumen-serie" id={idResumen}>
-        {resumen
-          ? `En el periodo: mínimo ${conUnidad(resumen.minimo)}, máximo ${conUnidad(resumen.maximo)}, ` +
-            `media ${conUnidad(resumen.media)}, último ${conUnidad(resumen.ultimo)}.`
-          : "Sin datos en este periodo."}
+        {textoResumen}
       </p>
       {franjas.length ? (
         <ul className="resumen-actividad">
@@ -321,8 +373,13 @@ export function Grafica(props: Props) {
                 <tr>
                   <th scope="col">Hora</th>
                   <th scope="col">
-                    {titulo} ({unidad})
+                    {segunda ? segunda.nombrePrincipal : titulo} ({unidad})
                   </th>
+                  {segunda ? (
+                    <th scope="col">
+                      {segunda.nombre} ({unidad})
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
@@ -330,6 +387,11 @@ export function Grafica(props: Props) {
                   <tr key={f.t}>
                     <th scope="row">{fechaHora(f.t, zona)}</th>
                     <td>{f.media === null ? "sin dato" : fmt(f.media, decimales)}</td>
+                    {segunda ? (
+                      <td>
+                        {(porHoraSegunda.get(f.t) ?? null) === null ? "sin dato" : fmt(porHoraSegunda.get(f.t)!, decimales)}
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>

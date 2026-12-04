@@ -8,7 +8,12 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AJUSTES_DE_FABRICA, combinarYValidarAjustes, sinSensorDeposito } from "../src/lib/api-estacion/ajustes";
+import {
+  AJUSTES_DE_FABRICA,
+  combinarYValidarAjustes,
+  sinSensorDeposito,
+  sinSondaSustrato,
+} from "../src/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas } from "../src/lib/api-estacion/consignas";
 import {
   CAMPOS_HISTORIAL,
@@ -33,6 +38,7 @@ import {
   MOTIVO_REPOSO,
   MOTIVO_SIN_AGUA,
   ORIGEN_DEPOSITO,
+  ORIGEN_SUSTRATO,
   REFERENCIA_CO2_MAXIMA_PPM,
   REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
@@ -102,6 +108,18 @@ export interface OpcionesSimulador {
    * y sin `sensores.deposito` en `/api/estado`.
    */
   sinDeposito?: boolean;
+  /**
+   * Hay una sonda de temperatura en el sustrato (DS18B20): es el valor de fábrica de
+   * `sonda_sustrato`, y si hay ajustes guardados en `archivoAjustes`, mandan ellos. La
+   * sonda da la temperatura del aire más `sustratoExceso_c` (el calor del micelio).
+   */
+  sondaSustrato?: boolean;
+  /**
+   * Imita un firmware sin sonda del sustrato: sin la capacidad `sustrato`, sin
+   * `sonda_sustrato` en `/api/ajustes` y sin `sensores.sustrato` en `/api/estado`. También
+   * lo hace `sinDeposito`, que imita un firmware todavía anterior.
+   */
+  sinSustrato?: boolean;
   /**
    * Imita un firmware anterior a la nebulización por ráfagas: sin la capacidad `rafagas`,
    * sus consignas no traen `humedad.rafaga_s` ni `humedad.reposo_s` y un `PUT` con ellos
@@ -363,6 +381,12 @@ export class EstacionSimulada {
   falloAlGuardarServicio = false;
   /** `false` imita un firmware sin sensor de nivel del depósito (opción `sinDeposito`). */
   readonly conDeposito: boolean;
+  /** `false` imita un firmware sin sonda del sustrato (opción `sinSustrato`). */
+  readonly conSustrato: boolean;
+  /** Grados que el sustrato está por encima del aire. Se cambia en los tests y con «f calor». */
+  sustratoExceso_c = 2.5;
+  /** Desde cuándo (uptime_s) no contesta la sonda del sustrato, o `null` si va bien. */
+  private sustratoCaidoDesde_s: number | null = null;
   /** `false` imita un firmware anterior a las ráfagas (opción `sinRafagas`): sus consignas no las traen. */
   readonly conRafagas: boolean;
   /** Si es `false` imita un firmware sin el historial de lecturas: ni la capacidad ni la ruta. */
@@ -473,6 +497,8 @@ export class EstacionSimulada {
     this.sinAgua = opciones.sinAgua ?? false;
     this.conRafagas = !(opciones.sinRafagas ?? false);
     this.conDeposito = !(opciones.sinDeposito ?? false);
+    // La sonda llegó después del sensor de nivel: un firmware sin él tampoco la trae.
+    this.conSustrato = this.conDeposito && !(opciones.sinSustrato ?? false);
     this.conNombre = !(opciones.sinNombre ?? false);
     this.ambiente = opciones.ambiente ?? "constante";
     this.fisica = opciones.fisica ?? "juguete";
@@ -500,8 +526,10 @@ export class EstacionSimulada {
       ...AJUSTES_DE_FABRICA,
       calentador_instalado: opciones.conCalentador ?? true,
       deposito_sensor: opciones.sensorDeposito ?? false,
+      sonda_sustrato: opciones.sondaSustrato ?? false,
     };
-    this.ajustes = this.leerAjustesGuardados(this.conDeposito ? fabrica : sinSensorDeposito(fabrica));
+    const conocidos = this.conSustrato ? fabrica : sinSondaSustrato(fabrica);
+    this.ajustes = this.leerAjustesGuardados(this.conDeposito ? conocidos : sinSensorDeposito(conocidos));
     this.actuadores = {
       atomizador_a: actuador(),
       atomizador_b: actuador(),
@@ -544,6 +572,9 @@ export class EstacionSimulada {
       const guardado: unknown = JSON.parse(readFileSync(archivo, "utf8"));
       if (!this.conDeposito && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).deposito_sensor;
+      }
+      if (!this.conSustrato && typeof guardado === "object" && guardado !== null) {
+        delete (guardado as Record<string, unknown>).sonda_sustrato;
       }
       const r = combinarYValidarAjustes(fabrica, guardado);
       if (r.ok) return r.ajustes;
@@ -754,6 +785,7 @@ export class EstacionSimulada {
         ...(this.conNombre ? [CAPACIDADES.nombre] : []),
         ...(this.conRegistro ? [CAPACIDADES.registro] : []),
         ...(this.conDeposito ? [CAPACIDADES.deposito] : []),
+        ...(this.conSustrato ? [CAPACIDADES.sustrato] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -892,6 +924,15 @@ export class EstacionSimulada {
   sensorOk(s: SensorId): boolean {
     if (s === "scd40" && this.scd40SinLectura) return false;
     return !this.fallos.has(s) && this.uptime_s - this.ultimaLectura[s] <= 30;
+  }
+
+  /**
+   * Suelta (o vuelve a conectar) la sonda del sustrato. Como en el firmware, solo sale en
+   * `fallos` y en `sensores.sustrato`: los actuadores ni se enteran.
+   */
+  fallarSustrato(falla: boolean): void {
+    if (falla && this.sustratoCaidoDesde_s === null) this.sustratoCaidoDesde_s = this.uptime_s;
+    if (!falla) this.sustratoCaidoDesde_s = null;
   }
 
   /** Hace fallar (o recuperarse) un sensor. */
@@ -1293,6 +1334,20 @@ export class EstacionSimulada {
       });
     }
 
+    // Sonda del sustrato: la temperatura real del aire (sin el ruido del SHT45) más el calor
+    // del micelio, en los escalones de 1/16 °C de una DS18B20. Sin tirar de this.aleatorio,
+    // para no mover la secuencia de los tests.
+    const conSonda = this.conSustrato && this.ajustes.sonda_sustrato === true;
+    const sustratoOk = conSonda && this.sustratoCaidoDesde_s === null;
+    if (conSonda && this.sustratoCaidoDesde_s !== null) {
+      fallos.push({
+        sensor: ORIGEN_SUSTRATO,
+        codigo: "sin_respuesta",
+        mensaje: "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ",
+        desde_s: this.sustratoCaidoDesde_s,
+      });
+    }
+
     if (this.nivel?.sinAgua) {
       fallos.push({ sensor: ORIGEN_DEPOSITO, codigo: CODIGO_SIN_AGUA, mensaje: MENSAJE_SIN_AGUA, desde_s: this.nivel.desde_s });
     }
@@ -1349,6 +1404,17 @@ export class EstacionSimulada {
                 ? // Recién activado y aún sin leer, se da lo que lee el flotador.
                   { instalado: true, ok: !(this.nivel?.sinAgua ?? this.sinAgua) }
                 : { instalado: false, ok: null },
+            }
+          : {}),
+        // Como el firmware: el grupo solo sale con el ajuste activado.
+        ...(conSonda
+          ? {
+              sustrato: {
+                ok: sustratoOk,
+                temperatura_c: sustratoOk ? Math.round((this.temperatura_c + this.sustratoExceso_c) * 16) / 16 : null,
+                // La sonda se lee cada 5 s; caída, lo que lleva sin contestar.
+                edad_s: sustratoOk ? this.uptime_s % 5 : this.uptime_s - this.sustratoCaidoDesde_s!,
+              },
             }
           : {}),
       },

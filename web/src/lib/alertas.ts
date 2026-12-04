@@ -13,9 +13,10 @@
 // umbrales: variables SETOPS_ALERTA_* (web/README.md).
 //
 // Anomalías (todas de gravedad «aviso»): lo que no es un fallo declarado pero huele a
-// avería. Dos salen del estado en vivo, con su espera como las de consigna: los dos
-// sensores discrepan en temperatura y la WiFi llega débil. Tres salen de las lecturas por
-// minuto guardadas (tabla `lecturas`) y por eso se evalúan como mucho una vez por minuto
+// avería. Tres salen del estado en vivo, con su espera como las de consigna: los dos
+// sensores discrepan en temperatura, la WiFi llega débil y, si la caja lleva sonda en el
+// sustrato, este pasa de su temperatura máxima (`sustrato_caliente`). Otras tres salen de
+// las lecturas por minuto guardadas (tabla `lecturas`) y por eso se evalúan como mucho una vez por minuto
 // y estación, no en cada vuelta: sensor congelado, CO₂ que no baja con el ventilador
 // puesto y atomizadores que trabajan mucho más que los días anteriores. Su ventana está
 // en los datos, así que sobreviven a un reinicio de la web. Sin lecturas suficientes no
@@ -34,7 +35,16 @@
 // conviene saberlo antes de volver a usar la caja.
 
 import type { DatabaseSync } from "node:sqlite";
-import { CODIGO_SIN_AGUA, CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, esFalloDeBus, fueraDeServicio, nombreOrigenFallo } from "./api-estacion/tipos";
+import {
+  CODIGO_SIN_AGUA,
+  CODIGO_SIN_EFECTO,
+  NOMBRES_ACTUADOR,
+  ORIGEN_SUSTRATO,
+  esFalloDeBus,
+  fueraDeServicio,
+  nombreOrigenFallo,
+  temperaturaSustrato,
+} from "./api-estacion/tipos";
 import {
   canalesDesdeEntorno,
   describirErrorCanal,
@@ -66,6 +76,7 @@ export type ReglaAlerta =
   | "sensores_discrepan"
   | "co2_no_baja"
   | "wifi_debil"
+  | "sustrato_caliente"
   | "atomizadores_forzados"
   | "mantenimiento";
 
@@ -119,6 +130,10 @@ export interface ConfiguracionAlertas {
   wifiMs: number | null;
   /** Cuántas veces la mediana de los días anteriores han de trabajar los atomizadores. `null` = regla apagada. */
   atomizadoresVeces: number | null;
+  /** Espera del sustrato caliente. `null` = regla apagada. */
+  sustratoMs: number | null;
+  /** Temperatura del sustrato (°C) por encima de la que se avisa. */
+  sustratoC: number;
 }
 
 export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
@@ -135,6 +150,8 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   co2NoBajaMs: 30 * 60_000,
   wifiMs: 30 * 60_000,
   atomizadoresVeces: 2,
+  sustratoMs: 30 * 60_000,
+  sustratoC: 30,
 };
 
 /** Ventana de la regla `reinicios_repetidos`. */
@@ -233,6 +250,9 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
       apagable: true,
       minimo: 1.1,
     }),
+    sustratoMs: min("SETOPS_ALERTA_SUSTRATO_MIN", d.sustratoMs),
+    // Sin mínimo en cero: en una sala fría el umbral puede ser cualquier temperatura razonable.
+    sustratoC: numeroDe(env, "SETOPS_ALERTA_SUSTRATO_C", d.sustratoC, avisos, { minimo: 1 })!,
   };
   return { config, avisos };
 }
@@ -469,6 +489,8 @@ export class MotorAlertas {
         return c.discrepanciaMs;
       case "wifi_debil":
         return c.wifiMs;
+      case "sustrato_caliente":
+        return c.sustratoMs;
       // Sin espera: el umbral ya es de horas o días. Cada tipo sin umbral no da condición.
       case "mantenimiento":
         return 0;
@@ -707,12 +729,16 @@ export class MotorAlertas {
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
         // el depósito sin agua de una caja que no se está usando.
         if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA)) continue;
+        // La sonda del sustrato solo informa: que falle no deja la caja sin control.
+        const deSustrato = f.sensor === ORIGEN_SUSTRATO;
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
-          gravedad: "grave",
+          gravedad: deSustrato ? "aviso" : "grave",
           titulo:
-            f.codigo === CODIGO_SIN_EFECTO
+            deSustrato
+              ? "fallo de la sonda del sustrato"
+              : f.codigo === CODIGO_SIN_EFECTO
               ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
               : f.codigo === CODIGO_SIN_AGUA
                 ? "depósito sin agua"
@@ -838,6 +864,31 @@ export class MotorAlertas {
           titulo: "señal WiFi débil",
           mensaje: `La señal WiFi es de ${n(estado.wifi_rssi_dbm, 0)} dBm, por debajo de ${n(WIFI_DEBIL_DBM, 0)} dBm: la estación puede perder la conexión`,
         });
+      }
+    }
+
+    // El micelio genera calor al colonizar: el sustrato puede pasarse de temperatura con el
+    // aire de la caja en consigna. Fuera de servicio no hay cultivo que vigilar. Sin sonda,
+    // o con la sonda caída (eso es un fallo de sensor), no hay veredicto.
+    if (!apagada("sustrato_caliente") && fuera) {
+      evaluadas.add("sustrato_caliente");
+    } else if (!apagada("sustrato_caliente") && hayDatos) {
+      const sustrato_c = temperaturaSustrato(estado);
+      if (sustrato_c !== null) {
+        evaluadas.add("sustrato_caliente");
+        if (sustrato_c > this.config.sustratoC) {
+          const aire_c = estado.control.temperatura_c;
+          condiciones.push({
+            regla: "sustrato_caliente",
+            clave: "",
+            gravedad: "aviso",
+            titulo: "sustrato demasiado caliente",
+            mensaje:
+              `El sustrato está a ${n(sustrato_c, 1)} °C, por encima de ${n(this.config.sustratoC, 1)} °C` +
+              (aire_c === null ? "" : ` (el aire de la caja, a ${n(aire_c, 1)} °C)`) +
+              ": el micelio se está calentando al colonizar; baja la temperatura de la caja o separa los bloques",
+          });
+        }
       }
     }
 

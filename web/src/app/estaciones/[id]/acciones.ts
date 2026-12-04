@@ -11,7 +11,7 @@
 import { revalidatePath } from "next/cache";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
-import { AJUSTES_DE_FABRICA, combinarYValidarAjustes, sinSensorDeposito } from "@/lib/api-estacion/ajustes";
+import { ajustesDeFabricaComo, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
@@ -263,10 +263,9 @@ export async function cambiarAjustes(
 
   let original: Ajustes;
   try {
-    // Lo que vio la persona: con `deposito_sensor` solo si el firmware lo trae.
+    // Lo que vio la persona: con `deposito_sensor` y `sonda_sustrato` solo si el firmware los trae.
     const visto: unknown = JSON.parse(String(datos.get("original") ?? ""));
-    const conDeposito = typeof visto === "object" && visto !== null && "deposito_sensor" in visto;
-    const r = combinarYValidarAjustes(conDeposito ? AJUSTES_DE_FABRICA : sinSensorDeposito(AJUSTES_DE_FABRICA), visto);
+    const r = combinarYValidarAjustes(ajustesDeFabricaComo(visto), visto);
     if (!r.ok) throw new Error("original no válido");
     original = r.ajustes;
   } catch {
@@ -278,6 +277,7 @@ export async function cambiarAjustes(
     altitud_m: String(datos.get("altitud_m") ?? ""),
     co2_autocalibracion: datos.get("co2_autocalibracion") !== null,
     deposito_sensor: datos.get("deposito_sensor") !== null,
+    sonda_sustrato: datos.get("sonda_sustrato") !== null,
   });
   if (!leido.ok) return falloAjustes("Revisa los campos marcados; no se ha cambiado nada.", leido.detalles);
   if (Object.keys(leido.cambio).length === 0) {

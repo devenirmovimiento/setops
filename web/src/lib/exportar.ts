@@ -35,6 +35,9 @@ export const COLUMNAS_CSV = [
   "uptime_s",
   // Vacío en las lecturas normales; `placa` en las recuperadas del historial de la estación.
   "origen",
+  // Sonda del sustrato; vacío si la caja no la lleva o no estaba bien. Al final, para no
+  // mover las columnas de quien ya lee el CSV por posición.
+  "sustrato_c",
 ] as const;
 
 export const CABECERA_CSV = ["fecha_hora", ...COLUMNAS_CSV].join(",");

@@ -22,6 +22,8 @@ export interface ValoresAjustes {
   co2_autocalibracion: boolean;
   /** Solo si el firmware lo trae (capacidad `deposito`): sin él no hay casilla. */
   deposito_sensor?: boolean;
+  /** Solo si el firmware lo trae (capacidad `sustrato`). */
+  sonda_sustrato?: boolean;
 }
 
 export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
@@ -29,6 +31,7 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   altitud_m: "Altitud",
   co2_autocalibracion: "Autocalibración del CO₂",
   deposito_sensor: "Sensor de nivel del depósito",
+  sonda_sustrato: "Sonda de temperatura del sustrato",
 };
 
 const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = { altitud_m: "m" };
@@ -42,6 +45,7 @@ export function valoresAjustesDesde(a: Ajustes): ValoresAjustes {
     altitud_m: String(a.altitud_m),
     co2_autocalibracion: a.co2_autocalibracion,
     ...(a.deposito_sensor !== undefined ? { deposito_sensor: a.deposito_sensor } : {}),
+    ...(a.sonda_sustrato !== undefined ? { sonda_sustrato: a.sonda_sustrato } : {}),
   };
 }
 
@@ -89,6 +93,7 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
     co2_autocalibracion: valores.co2_autocalibracion,
     // Con un firmware que no lo trae, ni se compara ni se envía.
     ...(base.deposito_sensor !== undefined ? { deposito_sensor: valores.deposito_sensor ?? false } : {}),
+    ...(base.sonda_sustrato !== undefined ? { sonda_sustrato: valores.sonda_sustrato ?? false } : {}),
   };
   const cambio: AjustesParciales = {};
   for (const k of Object.keys(leidos) as (keyof Ajustes)[]) {
@@ -102,6 +107,7 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
 function textoValor(campo: keyof Ajustes, v: boolean | number): string {
   if (typeof v === "boolean") {
     if (campo === "calentador_instalado" || campo === "deposito_sensor") return v ? "instalado" : "no instalado";
+    if (campo === "sonda_sustrato") return v ? "instalada" : "no instalada";
     return v ? "activada" : "desactivada";
   }
   return `${v.toLocaleString("es-ES")} ${UNIDADES_AJUSTES[campo] ?? ""}`.trim();

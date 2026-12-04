@@ -25,6 +25,7 @@ import {
   type InfoOta,
   type IdActuador,
   type MuestraHistorial,
+  type LecturaSustrato,
   type NivelDeposito,
   type Pausa,
   type Prueba,
@@ -276,6 +277,17 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       deposito = { instalado: booleano(d, "instalado", "sensores.deposito."), ok };
     }
 
+    // Opcional: solo viene con la capacidad `sustrato` y el ajuste `sonda_sustrato` activado.
+    let sustrato: LecturaSustrato | undefined;
+    if ("sustrato" in sensores && sensores.sustrato !== null) {
+      const s = objeto(sensores, "sustrato", "sensores.");
+      sustrato = {
+        ok: booleano(s, "ok", "sensores.sustrato."),
+        temperatura_c: numeroONulo(s, "temperatura_c", "sensores.sustrato."),
+        edad_s: numeroONulo(s, "edad_s", "sensores.sustrato."),
+      };
+    }
+
     // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
     const prueba = "prueba" in v && v.prueba !== null ? leerPrueba(objeto(v, "prueba"), "prueba.") : undefined;
 
@@ -302,6 +314,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
           ...("configurado" in scd ? { configurado: booleano(scd, "configurado", "sensores.scd40.") } : {}),
         },
         ...(deposito ? { deposito } : {}),
+        ...(sustrato ? { sustrato } : {}),
       },
       control: {
         temperatura_c: numeroONulo(control, "temperatura_c", "control."),
@@ -365,6 +378,8 @@ export function comprobarAjustes(v: unknown): Ajustes {
       co2_autocalibracion: booleano(v, "co2_autocalibracion"),
       // Opcional: solo lo mandan los firmwares con la capacidad `deposito`.
       ...("deposito_sensor" in v ? { deposito_sensor: booleano(v, "deposito_sensor") } : {}),
+      // Opcional: solo lo mandan los firmwares con la capacidad `sustrato`.
+      ...("sonda_sustrato" in v ? { sonda_sustrato: booleano(v, "sonda_sustrato") } : {}),
     };
   });
 }
