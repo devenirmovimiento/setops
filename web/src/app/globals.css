@@ -1,3 +1,7 @@
+/* ==========================================================================
+   1. Variables. Colores de los dos temas y escalas de letra, espaciado y radio.
+   ========================================================================== */
+
 /* Tema: los valores de :root son los del tema claro y el respaldo de los navegadores sin
    light-dark(). Dentro de @supports cada color lleva su par claro/oscuro, y manda
    color-scheme: el del sistema (prefers-color-scheme) o el que fija data-tema en <html>
@@ -36,7 +40,23 @@
   --cable-violeta: #7a4ea3;
   --cable-gris: #6f675b;
   --cable-marron: #7a4a2b;
+  /* Escalas de letra, espaciado y radio (web/README.md, «Estilos»). Fuera de :root no se
+     escriben medidas sueltas de esas tres cosas: lo comprueba tests/escalas.test.ts. */
+  --letra-minima: 0.75rem;
+  --letra-pequena: 0.875rem;
+  --letra-base: 1rem;
+  --letra-titulo: 1.15rem;
+  --letra-grande: 1.5rem;
+  --espacio-1: 0.125rem;
+  --espacio-2: 0.25rem;
+  --espacio-3: 0.5rem;
+  --espacio-4: 0.75rem;
+  --espacio-5: 1rem;
+  --espacio-6: 1.5rem;
+  --espacio-7: 2rem;
+  --radio-pequeno: 6px;
   --radio: 10px;
+  --radio-pildora: 999px;
   color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--tinta);
@@ -83,6 +103,10 @@
   }
 }
 
+/* ==========================================================================
+   2. Base. Elementos HTML sin clase: lo que vale en toda la web si nadie dice otra cosa.
+   ========================================================================== */
+
 * {
   box-sizing: border-box;
 }
@@ -122,8 +146,8 @@ main:focus {
   left: 0.75rem;
   top: -10rem;
   z-index: 10;
-  padding: 0.5rem 0.9rem;
-  border-radius: 8px;
+  padding: var(--espacio-3) var(--espacio-5);
+  border-radius: var(--radio-pequeno);
   background: var(--musgo);
   color: var(--sobre-musgo);
   font-weight: 600;
@@ -144,55 +168,155 @@ main:focus {
   }
 }
 
+code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 90%;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 0 0 var(--espacio-4);
+}
+
+h1 {
+  font-size: var(--letra-grande);
+}
+
+h2 {
+  font-size: var(--letra-titulo);
+}
+
+h3 {
+  font-size: var(--letra-base);
+}
+
+a {
+  color: var(--musgo);
+}
+
+/* Tablas: sin bordes verticales, cifras alineadas y el título encima, a la izquierda. */
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  caption-side: top;
+  text-align: left;
+  color: var(--suave);
+  padding-bottom: var(--espacio-2);
+}
+
+th,
+td {
+  padding: var(--espacio-2) var(--espacio-5) var(--espacio-2) 0;
+  border-bottom: 1px solid var(--borde);
+  text-align: left;
+  vertical-align: top;
+}
+
+label {
+  font-size: var(--letra-pequena);
+}
+
+/* Un grupo de campos es una caja de papel con su leyenda en el borde. */
+fieldset {
+  margin: 0;
+  min-width: 0;
+  padding: var(--espacio-3) var(--espacio-5) var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+}
+
+legend {
+  font-weight: 600;
+  padding: 0 var(--espacio-2);
+}
+
+/* Lo que se despliega («Ver los datos en una tabla», «Editar…») se lee como un enlace. */
+summary {
+  cursor: pointer;
+  color: var(--musgo);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  padding: var(--espacio-3) var(--espacio-3);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+}
+
+/* Un texto de opción largo no ensancha la página: el desplegable se queda en su caja. */
+select {
+  max-width: 100%;
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+button {
+  font: inherit;
+  padding: var(--espacio-3) var(--espacio-5);
+  border-radius: var(--radio-pequeno);
+  border: 1px solid var(--musgo);
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Inactivo no es «ocupado» (arriba, «no disponible»): el cursor de espera solo cuando el
+   botón dice que está trabajando, con aria-busy. */
+button[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* ==========================================================================
+   3. Estructura. Página, cabecera, pie, navegación y lo que ordena el panel de una estación.
+   ========================================================================== */
+
 /* Una sola columna que puede encoger: sin minmax(0, …), una sección con algo ancho (un
    desplegable con un texto largo, una tabla) ensancha toda la página en el móvil. */
 main {
   max-width: 64rem;
   margin: 0 auto;
-  padding: 1.5rem 1rem 4rem;
+  padding: var(--espacio-6) var(--espacio-5) var(--espacio-7);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2.5rem;
-}
-
-code {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 0.9em;
-}
-
-h1,
-h2 {
-  line-height: 1.2;
-  margin: 0 0 0.75rem;
-}
-
-h1 {
-  font-size: 1.6rem;
-}
-
-h2 {
-  font-size: 1.15rem;
+  gap: var(--espacio-7);
 }
 
 .cabecera {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.25rem;
-  padding: 0.9rem 1.25rem;
+  gap: var(--espacio-4) var(--espacio-5);
+  padding: var(--espacio-5) var(--espacio-5);
   border-bottom: 1px solid var(--borde);
   background: var(--papel);
 }
 
 .marca {
   font-weight: 700;
-  font-size: 1.2rem;
+  font-size: var(--letra-titulo);
   color: var(--musgo);
 }
 
 .lema {
   color: var(--suave);
-  font-size: 0.9rem;
+  font-size: var(--letra-pequena);
 }
 
 /* Pie de página: el lema y el conmutador de tema, en todas las páginas (también /entrar). */
@@ -201,10 +325,10 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: var(--espacio-3) var(--espacio-5);
   max-width: 64rem;
   margin: 0 auto;
-  padding: 1rem 1rem 2rem;
+  padding: var(--espacio-5) var(--espacio-5) var(--espacio-7);
   border-top: 1px solid var(--borde);
 }
 
@@ -214,15 +338,15 @@ a.marca {
 
 .navegacion {
   display: flex;
-  gap: 1rem;
+  gap: var(--espacio-5);
 }
 
 .navegacion a {
   color: var(--musgo);
-  font-size: 0.95rem;
+  font-size: var(--letra-pequena);
   text-decoration: none;
   border-bottom: 2px solid transparent;
-  padding: 0.15rem 0;
+  padding: var(--espacio-1) 0;
 }
 
 .navegacion a:hover {
@@ -239,7 +363,7 @@ a.marca {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--espacio-4);
 }
 
 /* Conmutador «Día a día / En profundidad» (src/lib/vista.ts): a la derecha, delante de
@@ -248,7 +372,7 @@ a.marca {
   margin-left: auto;
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--espacio-2);
 }
 
 .conmutador-vista + .acciones-cabecera {
@@ -262,12 +386,12 @@ a.marca {
 
 /* La URL (?vista=) manda sobre la preferencia: se dice arriba, con el enlace para volver. */
 .franja-vista {
-  margin: 0 0 1rem;
-  padding: 0.5rem 0.8rem;
+  margin: 0 0 var(--espacio-5);
+  padding: var(--espacio-3) var(--espacio-4);
   border: 1px solid var(--borde);
-  border-radius: 6px;
+  border-radius: var(--radio-pequeno);
   background: var(--papel);
-  font-size: 0.9rem;
+  font-size: var(--letra-pequena);
 }
 
 /* Panel de una estación (src/lib/secciones-estacion.ts): cada grupo de secciones, con su
@@ -275,22 +399,22 @@ a.marca {
 .grupo-estacion {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
+  gap: var(--espacio-7);
 }
 
 .grupo-estacion[data-grupo="acciones"] {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  gap: 1.5rem 2rem;
+  gap: var(--espacio-6) var(--espacio-7);
   align-items: start;
 }
 
 .titulo-grupo {
   grid-column: 1 / -1;
-  margin: 0 0 -1rem;
-  padding-top: 0.6rem;
+  margin: 0 0 calc(-1 * var(--espacio-5));
+  padding-top: var(--espacio-3);
   border-top: 1px solid var(--borde);
   color: var(--suave);
-  font-size: 0.8rem;
+  font-size: var(--letra-pequena);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -310,35 +434,31 @@ a.marca {
 .indice-estacion ul {
   list-style: none;
   margin: 0;
-  padding: 0 0 0.25rem;
+  padding: 0 0 var(--espacio-2);
   display: flex;
-  gap: 0.25rem 1rem;
+  gap: var(--espacio-2) var(--espacio-5);
   white-space: nowrap;
-  font-size: 0.9rem;
-}
-
-.indice-estacion a {
-  color: var(--musgo);
+  font-size: var(--letra-pequena);
 }
 
 /* Al saltar a un ancla, la sección no queda pegada al borde de la ventana. */
 .grupo-estacion section[id] {
-  scroll-margin-top: 1rem;
+  scroll-margin-top: var(--espacio-5);
 }
 
 /* «En profundidad hay además: …», al pie de una página en modo día a día. */
 .pie-profundidad {
-  margin-top: 1.5rem;
+  margin-top: var(--espacio-6);
   color: var(--suave);
-  font-size: 0.9rem;
+  font-size: var(--letra-pequena);
 }
 
 .contador-alertas {
   color: var(--rojo);
   background: var(--rojo-claro);
-  border-radius: 999px;
-  padding: 0.15rem 0.7rem;
-  font-size: 0.85rem;
+  border-radius: var(--radio-pildora);
+  padding: var(--espacio-1) var(--espacio-4);
+  font-size: var(--letra-pequena);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -352,7 +472,7 @@ a.marca {
 .conmutador-tema {
   align-self: center;
   display: inline-flex;
-  gap: 0.25rem;
+  gap: var(--espacio-2);
 }
 
 .conmutador-tema button[aria-pressed="true"] {
@@ -360,46 +480,75 @@ a.marca {
   color: var(--sobre-musgo);
 }
 
-.formulario-entrar {
-  display: grid;
-  gap: 0.9rem;
-  max-width: 24rem;
-}
-
 .titulo-seccion {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--espacio-3);
 }
+
+/* Migas de pan: «Cultivos › Gírgola otoño», todos los niveles en una línea que puede partirse. */
+.migas ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.migas li + li::before {
+  content: "›";
+  margin-right: var(--espacio-2);
+}
+
+/* Subnavegación de una sección (Cultivos | Recetas): la página actual, en negrita y sin enlace. */
+.subnavegacion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-5);
+}
+
+.subnavegacion a[aria-current="page"] {
+  color: var(--tinta);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* ==========================================================================
+   4. Componentes. Piezas que se repiten entre páginas: tarjetas, avisos, medidas, botones,
+   gráficas, tablas y formularios.
+   ========================================================================== */
 
 .refresco,
 .meta,
 .ayuda {
   color: var(--suave);
-  font-size: 0.85rem;
+  font-size: var(--letra-pequena);
 }
 
 .refresco {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--espacio-3);
 }
 
 /* La web ha dejado de traer datos nuevos: como los avisos de una estación. */
 .refresco-aviso {
   background: var(--ambar-claro);
   color: var(--ambar);
-  border-radius: 6px;
-  padding: 0.15rem 0.5rem;
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-1) var(--espacio-3);
   font-weight: 600;
 }
 
 button.pequeno {
-  padding: 0.15rem 0.6rem;
-  font-size: 0.8rem;
+  padding: var(--espacio-1) var(--espacio-3);
+  font-size: var(--letra-pequena);
 }
 
 .vacio {
@@ -407,22 +556,13 @@ button.pequeno {
   max-width: 40rem;
 }
 
-.estaciones {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
-  gap: 1rem;
-}
-
 .tarjeta {
   background: var(--papel);
   border: 1px solid var(--borde);
   border-radius: var(--radio);
-  padding: 1rem 1.1rem;
+  padding: var(--espacio-5) var(--espacio-5);
   display: grid;
-  gap: 0.6rem;
+  gap: var(--espacio-3);
   align-content: start;
   min-width: 0;
 }
@@ -430,7 +570,7 @@ button.pequeno {
 .tarjeta-cabecera {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--espacio-3);
 }
 
 .tarjeta-cabecera h2 {
@@ -481,15 +621,15 @@ button.pequeno {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.25rem;
-  font-size: 0.9rem;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
 }
 
 .avisos li {
   background: var(--ambar-claro);
   color: var(--ambar);
-  border-radius: 6px;
-  padding: 0.35rem 0.5rem;
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-2) var(--espacio-3);
 }
 
 .avisos li a {
@@ -507,18 +647,18 @@ button.pequeno {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.3rem;
-  font-size: 0.9rem;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
 }
 
 .alertas li {
   display: grid;
-  gap: 0.1rem;
+  gap: var(--espacio-1);
   background: var(--ambar-claro);
   color: var(--ambar);
   border-left: 4px solid var(--ambar);
-  border-radius: 6px;
-  padding: 0.4rem 0.6rem;
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-3);
 }
 
 .alertas li.grave {
@@ -528,31 +668,31 @@ button.pequeno {
 }
 
 .conexion {
-  font-size: 0.85rem;
+  font-size: var(--letra-pequena);
   color: var(--suave);
 }
 
 .medidas {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
+  gap: var(--espacio-3);
   margin: 0;
 }
 
 .medidas div {
   background: var(--fondo);
-  border-radius: 8px;
-  padding: 0.5rem 0.6rem;
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-3);
 }
 
 .medidas dt {
-  font-size: 0.75rem;
+  font-size: var(--letra-minima);
   color: var(--suave);
 }
 
 .medidas dd {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: var(--letra-grande);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -561,15 +701,15 @@ button.pequeno {
 /* VPD y punto de rocío: debajo de las tres medidas principales, más pequeñas. */
 .medidas.secundarias {
   grid-template-columns: repeat(2, 1fr);
-  margin-top: 0.5rem;
+  margin-top: var(--espacio-3);
 }
 
 .medidas.secundarias dd {
-  font-size: 1.05rem;
+  font-size: var(--letra-base);
 }
 
 .medidas small {
-  font-size: 0.8rem;
+  font-size: var(--letra-pequena);
   font-weight: 400;
   color: var(--suave);
 }
@@ -577,7 +717,7 @@ button.pequeno {
 /* Junto a cada medida, si está en consigna (en texto, no solo con color) y su objetivo; en
    la portada, además, la minigráfica de las últimas 24 h. */
 .medidas dd.frente-consigna {
-  font-size: 0.75rem;
+  font-size: var(--letra-minima);
   font-weight: 400;
   color: var(--suave);
 }
@@ -588,7 +728,7 @@ button.pequeno {
 }
 
 .medidas dd.objetivo-medida {
-  font-size: 0.75rem;
+  font-size: var(--letra-minima);
   font-weight: 400;
   color: var(--suave);
   white-space: normal;
@@ -596,7 +736,7 @@ button.pequeno {
 
 .medidas dd.mini {
   font-size: 0;
-  margin-top: 0.3rem;
+  margin-top: var(--espacio-2);
 }
 
 .minigrafica {
@@ -632,27 +772,22 @@ button.pequeno {
   vector-effect: non-scaling-stroke;
 }
 
-.resumen-portada {
-  margin: 0.5rem 0 0.75rem;
-  color: var(--suave);
-}
-
 .actuadores,
 .fallos {
   list-style: none;
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.25rem;
-  font-size: 0.9rem;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
 }
 
 .actuador {
   display: grid;
   grid-template-columns: 8.5rem 5.5rem minmax(0, 1fr);
-  gap: 0.5rem;
-  padding: 0.2rem 0.4rem;
-  border-radius: 6px;
+  gap: var(--espacio-3);
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--radio-pequeno);
 }
 
 .actuador .estado {
@@ -661,7 +796,7 @@ button.pequeno {
 
 .actuador .detalle {
   color: var(--suave);
-  font-size: 0.85rem;
+  font-size: var(--letra-pequena);
 }
 
 .actuador.encendido {
@@ -685,8 +820,8 @@ button.pequeno {
 .fallos li {
   background: var(--ambar-claro);
   color: var(--ambar);
-  border-radius: 6px;
-  padding: 0.35rem 0.5rem;
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-2) var(--espacio-3);
 }
 
 .error {
@@ -701,7 +836,7 @@ button.pequeno {
 
 .alta {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--espacio-4);
   max-width: 44rem;
 }
 
@@ -709,32 +844,14 @@ button.pequeno {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--espacio-3);
 }
 
-input {
+/* En una fila (etiqueta, campo y botón), el campo se lleva el sitio que sobra. */
+.fila > input,
+.fila > select {
   flex: 1;
   min-width: 14rem;
-  font: inherit;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--borde-campo);
-  border-radius: 8px;
-  background: var(--papel);
-}
-
-button {
-  font: inherit;
-  padding: 0.45rem 0.9rem;
-  border-radius: 8px;
-  border: 1px solid var(--musgo);
-  background: var(--musgo);
-  color: var(--sobre-musgo);
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: progress;
 }
 
 button.secundario {
@@ -748,7 +865,7 @@ a.discreto {
   border: none;
   padding: 0;
   color: var(--suave);
-  font-size: 0.8rem;
+  font-size: var(--letra-pequena);
   text-decoration: underline;
 }
 
@@ -757,8 +874,13 @@ button.peligro {
   border-color: var(--rojo);
 }
 
-.confirmar-quitar a {
-  color: var(--musgo);
+a.boton {
+  padding: var(--espacio-2) var(--espacio-5);
+  border-radius: var(--radio-pequeno);
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+  text-decoration: none;
+  font-size: var(--letra-pequena);
 }
 
 /* Confirmación en dos pasos para borrar (componentes/boton-confirmar.tsx): el summary
@@ -766,7 +888,7 @@ button.peligro {
 .boton-confirmar summary {
   cursor: pointer;
   color: var(--suave);
-  font-size: 0.8rem;
+  font-size: var(--letra-pequena);
   text-decoration: underline;
   list-style: none;
 }
@@ -783,12 +905,12 @@ button.peligro {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.75rem;
-  margin-top: 0.4rem;
-  padding: 0.5rem 0.75rem;
+  gap: var(--espacio-3) var(--espacio-4);
+  margin-top: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-4);
   border: 1px solid var(--rojo);
   border-radius: var(--radio);
-  font-size: 0.85rem;
+  font-size: var(--letra-pequena);
 }
 
 .boton-confirmar .confirmacion p {
@@ -812,35 +934,15 @@ button.peligro {
   text-align: left;
 }
 
-.perfiles-propios li {
-  flex-wrap: wrap;
-}
-
 .perfiles-propios .boton-confirmar[open] {
   flex-basis: 100%;
-}
-
-/* Páginas de «no encontrado» y de error (not-found.tsx, error.tsx y global-error.tsx). */
-.pagina-error {
-  max-width: 40rem;
-}
-
-.pagina-error p {
-  margin: 0;
-}
-
-.botones-confirmar {
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
-  margin-top: 1rem;
 }
 
 .pie-tarjeta {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--espacio-5);
 }
 
 .enlace-panel,
@@ -848,67 +950,27 @@ button.peligro {
 .subnavegacion a,
 .paginacion a,
 #eventos .titulo-seccion a {
-  color: var(--musgo);
-  font-size: 0.9rem;
+  font-size: var(--letra-pequena);
 }
 
 .enlaces-tarjeta {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--espacio-5);
 }
 
 .exportar {
-  font-size: 0.9rem;
+  font-size: var(--letra-pequena);
   color: var(--suave);
 }
 
 .exportar p {
-  margin: 1rem 0 0.5rem;
-}
-
-.exportar a {
-  color: var(--musgo);
-}
-
-.exportar input {
-  flex: none;
-  min-width: 0;
-}
-
-/* Migas de pan: «Cultivos › Gírgola otoño», todos los niveles en una línea que puede partirse. */
-.migas ol {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  font-size: 0.9rem;
-  color: var(--suave);
-}
-
-.migas li + li::before {
-  content: "›";
-  margin-right: 0.25rem;
-}
-
-/* Subnavegación de una sección (Cultivos | Recetas): la página actual, en negrita y sin enlace. */
-.subnavegacion {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-}
-
-.subnavegacion a[aria-current="page"] {
-  color: var(--tinta);
-  font-weight: 700;
-  text-decoration: none;
+  margin: var(--espacio-5) 0 var(--espacio-3);
 }
 
 .panel {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--espacio-4);
 }
 
 .panel h1 {
@@ -921,16 +983,16 @@ button.peligro {
 
 .rangos {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--espacio-2);
 }
 
 .rangos a {
-  padding: 0.25rem 0.7rem;
+  padding: var(--espacio-2) var(--espacio-4);
   border: 1px solid var(--borde);
-  border-radius: 999px;
+  border-radius: var(--radio-pildora);
   color: var(--tinta);
   text-decoration: none;
-  font-size: 0.85rem;
+  font-size: var(--letra-pequena);
   background: var(--papel);
 }
 
@@ -942,7 +1004,7 @@ button.peligro {
 
 .graficas {
   display: grid;
-  gap: 1rem;
+  gap: var(--espacio-5);
 }
 
 .grafica {
@@ -950,7 +1012,7 @@ button.peligro {
   background: var(--papel);
   border: 1px solid var(--borde);
   border-radius: var(--radio);
-  padding: 0.75rem 0.9rem 0.4rem;
+  padding: var(--espacio-4) var(--espacio-5) var(--espacio-3);
   --serie: var(--tinta);
 }
 
@@ -971,14 +1033,14 @@ button.peligro {
 }
 
 .grafica .nota-grafica {
-  margin: 0.15rem 0 0;
+  margin: var(--espacio-1) 0 0;
 }
 
 .grafica figcaption {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.5rem;
+  gap: var(--espacio-3);
 }
 
 .titulo-grafica {
@@ -1044,15 +1106,15 @@ button.peligro {
   background: var(--papel);
   border: 1px solid var(--borde);
   border-radius: var(--radio);
-  font-size: 0.9rem;
+  font-size: var(--letra-pequena);
 }
 
 .evento {
   display: grid;
   grid-template-columns: 9.5rem 3.5rem 1fr;
-  gap: 0.75rem;
+  gap: var(--espacio-4);
   align-items: baseline;
-  padding: 0.4rem 0.9rem;
+  padding: var(--espacio-3) var(--espacio-5);
   border-top: 1px solid var(--borde);
 }
 
@@ -1063,11 +1125,11 @@ button.peligro {
 .evento time {
   color: var(--suave);
   font-variant-numeric: tabular-nums;
-  font-size: 0.85rem;
+  font-size: var(--letra-pequena);
 }
 
 .evento .gravedad {
-  font-size: 0.75rem;
+  font-size: var(--letra-minima);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--suave);
@@ -1087,9 +1149,9 @@ button.peligro {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
-  margin-top: 0.75rem;
-  font-size: 0.9rem;
+  gap: var(--espacio-5);
+  margin-top: var(--espacio-4);
+  font-size: var(--letra-pequena);
 }
 
 .grafica .fondo-franja {
@@ -1134,8 +1196,499 @@ button.peligro {
 }
 
 .resumen-serie {
-  margin: 0.2rem 0 0;
-  font-size: 0.85rem;
+  margin: var(--espacio-2) 0 0;
+  font-size: var(--letra-pequena);
+}
+
+.tabla-grafica {
+  margin: var(--espacio-2) 0 var(--espacio-3);
+  font-size: var(--letra-pequena);
+}
+
+.tabla-desplazable {
+  max-height: 20rem;
+  overflow-y: auto;
+  margin-top: var(--espacio-3);
+}
+
+/* Tabla «Clima del cultivo»: ancha, se desplaza en horizontal dentro de su caja. */
+/* main es una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
+.clima-cultivo {
+  min-width: 0;
+}
+
+.tabla-clima {
+  max-height: none;
+  overflow-x: auto;
+}
+
+.tabla-clima table {
+  font-size: var(--letra-pequena);
+}
+
+.tabla-clima td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabla-clima thead th {
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+  font-weight: 600;
+  vertical-align: bottom;
+  min-width: 5.5rem;
+}
+
+.tabla-clima th[scope="row"] {
+  min-width: 9rem;
+}
+
+/* Arranques de la placa: el motivo es texto, no una cifra. */
+.tabla-arranques th[scope="row"] {
+  min-width: 3rem;
+}
+
+.tabla-arranques td:first-of-type {
+  text-align: left;
+  white-space: normal;
+}
+
+.tabla-clima th .desde {
+  display: block;
+  font-weight: 400;
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.tabla-clima .extremos,
+.tabla-clima .no-disponible {
+  color: var(--suave);
+}
+
+.tabla-clima tfoot th,
+.tabla-clima tfoot td {
+  font-weight: 600;
+  border-bottom: 0;
+}
+
+.nota-clima {
+  margin-top: var(--espacio-3);
+}
+
+/* La tabla de una gráfica tiene muchas filas: más apretada que las demás. */
+.tabla-grafica th,
+.tabla-grafica td {
+  padding: var(--espacio-1) var(--espacio-5) var(--espacio-1) 0;
+}
+
+.tabla-grafica td {
+  text-align: right;
+}
+
+.tabla-grafica th[scope="row"] {
+  font-weight: 400;
+}
+
+.resumen-actividad {
+  margin: var(--espacio-2) 0 var(--espacio-2);
+  padding: 0;
+  list-style: none;
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+/* minmax(0, 1fr): el desplegable de perfiles, con su texto largo, no ensancha el panel. */
+.consignas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-4);
+}
+
+.formulario-consignas {
+  display: grid;
+  gap: var(--espacio-5);
+}
+
+.formulario-consignas fieldset {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.formulario-consignas fieldset > .ayuda {
+  margin: 0;
+}
+
+.campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: var(--espacio-4) var(--espacio-5);
+}
+
+.campo {
+  display: grid;
+  gap: var(--espacio-2);
+  align-content: start;
+}
+
+/* El campo ocupa su columna y encoge con ella: en una rejilla estrecha no la ensancha. */
+.campo > input,
+.campo > select,
+.campo > textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+.con-unidad {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.con-unidad input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.unidad {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+  min-width: 2rem;
+}
+
+.campo small {
+  font-size: var(--letra-pequena);
+}
+
+.campo.cambiado input {
+  border-color: var(--ambar);
+  background: var(--ambar-claro);
+}
+
+.campo.invalido input {
+  border-color: var(--rojo);
+  background: var(--rojo-claro);
+}
+
+/* Casillas de los ajustes de la instalación y de la calibración: la casilla a la izquierda
+   y el texto con su ayuda al lado, sin el ancho mínimo de los campos de texto. */
+.casilla {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-3);
+}
+
+.casilla input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: var(--espacio-1) 0 0;
+  accent-color: var(--musgo);
+}
+
+.casilla > div {
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.casilla small {
+  font-size: var(--letra-pequena);
+}
+
+.casilla.cambiado label {
+  background: var(--ambar-claro);
+}
+
+.pasos-calibracion {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.formulario-firmware,
+.formulario-token {
+  display: grid;
+  gap: var(--espacio-5);
+  max-width: 44rem;
+}
+
+.formulario-firmware input[type="file"] {
+  border-style: dashed;
+}
+
+.nota-firmware {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  margin-bottom: var(--espacio-5);
+  max-width: 44rem;
+}
+
+.nota-firmware p {
+  margin: var(--espacio-2) 0;
+}
+
+.nota-pausa {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  margin: 0 0 var(--espacio-3);
+  max-width: 44rem;
+}
+
+/* Fuera de servicio: texto además de color, en la cabecera del panel y en la portada. */
+.insignia-servicio {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border: 1px solid var(--ambar);
+  border-radius: var(--radio-pildora);
+  padding: var(--espacio-1) var(--espacio-3);
+  font-size: var(--letra-pequena);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.formulario-servicio {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 44rem;
+}
+
+.formulario-servicio p {
+  margin: 0;
+}
+
+.estado-servicio.fuera {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+.formulario-servicio .confirmacion {
+  display: grid;
+  gap: var(--espacio-3);
+  border: 1px solid var(--borde-campo);
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+.formulario-pausa {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 44rem;
+}
+
+.formulario-pausa .nota-pausa,
+.formulario-pausa .resultado {
+  margin: 0;
+}
+
+.formulario-nombre {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 28rem;
+}
+
+.formulario-nombre .resultado {
+  margin: 0;
+}
+
+.formulario-nombre .campo input {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+/* Sección «Mantenimiento» del panel: una tarjeta por tarea. */
+.mantenimientos {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--espacio-5);
+  display: grid;
+  gap: var(--espacio-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+
+.mantenimientos h3,
+.mantenimientos p {
+  margin: 0;
+}
+
+.mantenimientos .vencido {
+  border-color: var(--ambar);
+  border-left-width: 4px;
+}
+
+.mantenimientos .vencido strong {
+  color: var(--ambar);
+}
+
+.formulario-mantenimiento {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 32rem;
+}
+
+.formulario-mantenimiento .resultado {
+  margin: 0;
+}
+
+/* La nota y «Hecho hoy» caben juntas en la tarjeta: la nota no pide su ancho de fila. */
+.formulario-mantenimiento .fila > input {
+  min-width: 0;
+}
+
+.aviso-nombre {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  margin: 0;
+}
+
+/* main es una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
+.seccion-prueba {
+  min-width: 0;
+}
+
+.formulario-prueba {
+  display: grid;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.formulario-prueba .campo {
+  max-width: 44rem;
+}
+
+.formulario-prueba .resultado {
+  margin: 0;
+  max-width: 44rem;
+}
+
+.aviso-prueba {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  max-width: 44rem;
+}
+
+.tabla-prueba {
+  max-height: none;
+  overflow-x: auto;
+}
+
+.tabla-prueba table {
+  font-size: var(--letra-pequena);
+}
+
+/* Cada fila lleva botones: más aire y una raya que se ve entre ellos. */
+.tabla-prueba th,
+.tabla-prueba td {
+  padding: var(--espacio-3) var(--espacio-4) var(--espacio-3) 0;
+  border-bottom: 1px solid var(--borde-campo);
+}
+
+.tabla-prueba tr[data-encendido="si"] th[scope="row"] {
+  color: var(--musgo);
+}
+
+.tabla-prueba .fila {
+  flex-wrap: nowrap;
+}
+
+.tabla-prueba button {
+  white-space: nowrap;
+}
+
+.tabla-prueba .ayuda {
+  display: block;
+  margin-top: var(--espacio-2);
+}
+
+.ayuda-prueba {
+  max-width: 44rem;
+}
+
+.resultado {
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+.resultado.ok {
+  background: var(--musgo-claro);
+}
+
+.resultado.mal {
+  background: var(--rojo-claro);
+}
+
+.resultado ul {
+  margin: var(--espacio-2) 0 0;
+  padding-left: var(--espacio-6);
+  color: var(--rojo);
+}
+
+.perfiles-propios ul {
+  list-style: none;
+  padding: 0;
+  margin: var(--espacio-3) 0 0;
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.perfiles-propios li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--espacio-5);
+}
+
+/* ==========================================================================
+   5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,
+   cultivos, recetas y especies.
+   ========================================================================== */
+
+.formulario-entrar {
+  display: grid;
+  gap: var(--espacio-5);
+  max-width: 24rem;
+}
+
+.estaciones {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: var(--espacio-5);
+}
+
+.resumen-portada {
+  margin: var(--espacio-3) 0 var(--espacio-4);
+  color: var(--suave);
+}
+
+/* Páginas de «no encontrado» y de error (not-found.tsx, error.tsx y global-error.tsx). */
+.pagina-error {
+  max-width: 40rem;
+}
+
+.pagina-error p {
+  margin: 0;
+}
+
+.botones-confirmar {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-5);
+  margin-top: var(--espacio-5);
 }
 
 /* Comparar cultivos (/cultivos/comparar): una línea por cultivo, distinta por el trazo y
@@ -1183,24 +1736,20 @@ button.peligro {
   fill: var(--serie-vpd);
 }
 
-.tabla-comparar thead a {
-  color: var(--musgo);
-}
-
 .leyenda-comparar {
   list-style: none;
-  margin: 0.3rem 0;
+  margin: var(--espacio-2) 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.2rem 1.2rem;
-  font-size: 0.85rem;
+  gap: var(--espacio-2) var(--espacio-5);
+  font-size: var(--letra-pequena);
 }
 
 .leyenda-comparar li {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--espacio-3);
 }
 
 .grafica .muestra-trazo {
@@ -1212,14 +1761,12 @@ button.peligro {
 .casilla-comparar {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.4rem 0 0;
-  font-size: 0.9rem;
+  gap: var(--espacio-3);
+  margin: var(--espacio-3) 0 0;
+  font-size: var(--letra-pequena);
 }
 
 .casilla-comparar input {
-  flex: none;
-  min-width: 0;
   width: 1.1rem;
   height: 1.1rem;
   margin: 0;
@@ -1227,120 +1774,19 @@ button.peligro {
 }
 
 .formulario-comparar {
-  margin-top: 1rem;
+  margin-top: var(--espacio-5);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-}
-
-.tabla-grafica {
-  margin: 0.2rem 0 0.4rem;
-  font-size: 0.85rem;
-}
-
-.tabla-grafica summary {
-  cursor: pointer;
-  color: var(--musgo);
-}
-
-.tabla-desplazable {
-  max-height: 20rem;
-  overflow-y: auto;
-  margin-top: 0.4rem;
-}
-
-/* Tabla «Clima del cultivo»: ancha, se desplaza en horizontal dentro de su caja. */
-/* main es una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
-.clima-cultivo {
-  min-width: 0;
-}
-
-.tabla-clima {
-  max-height: none;
-  overflow-x: auto;
-}
-
-.tabla-clima table {
-  border-collapse: collapse;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.tabla-clima caption {
-  text-align: left;
-  color: var(--suave);
-  padding-bottom: 0.4rem;
-  caption-side: top;
-}
-
-.tabla-clima th,
-.tabla-clima td {
-  padding: 0.3rem 1rem 0.3rem 0;
-  border-bottom: 1px solid var(--borde);
-  text-align: left;
-  vertical-align: top;
-}
-
-.tabla-clima td {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.tabla-clima thead th {
-  font-size: 0.8rem;
-  color: var(--suave);
-  font-weight: 600;
-  vertical-align: bottom;
-  min-width: 5.5rem;
-}
-
-.tabla-clima th[scope="row"] {
-  min-width: 9rem;
-}
-
-/* Arranques de la placa: el motivo es texto, no una cifra. */
-.tabla-arranques th[scope="row"] {
-  min-width: 3rem;
-}
-
-.tabla-arranques td:first-of-type {
-  text-align: left;
-  white-space: normal;
-}
-
-.tabla-clima th .desde {
-  display: block;
-  font-weight: 400;
-  font-size: 0.8rem;
-  color: var(--suave);
-}
-
-.tabla-clima .extremos,
-.tabla-clima .no-disponible {
-  color: var(--suave);
-}
-
-.tabla-clima tfoot th,
-.tabla-clima tfoot td {
-  font-weight: 600;
-  border-bottom: 0;
-}
-
-.nota-clima {
-  margin-top: 0.5rem;
+  gap: var(--espacio-3) var(--espacio-5);
 }
 
 /* Informe semanal (/informes): una lista de términos por estación. */
-.informe a {
-  color: var(--musgo);
-}
-
 .datos-informe {
   display: grid;
   grid-template-columns: minmax(7rem, max-content) 1fr;
-  gap: 0.3rem 1rem;
-  margin: 0.5rem 0 0;
+  gap: var(--espacio-2) var(--espacio-5);
+  margin: var(--espacio-3) 0 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1360,33 +1806,7 @@ button.peligro {
 
 .alertas-informe {
   margin: 0;
-  padding-left: 1.1rem;
-}
-
-.tabla-grafica table {
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.tabla-grafica caption {
-  text-align: left;
-  color: var(--suave);
-  padding-bottom: 0.3rem;
-}
-
-.tabla-grafica th,
-.tabla-grafica td {
-  padding: 0.15rem 1rem 0.15rem 0;
-  border-bottom: 1px solid var(--borde);
-  text-align: left;
-}
-
-.tabla-grafica td {
-  text-align: right;
-}
-
-.tabla-grafica th[scope="row"] {
-  font-weight: 400;
+  padding-left: var(--espacio-6);
 }
 
 /* Página /cableado: el esquema (SVG generado, en línea) y la tabla de conexiones. */
@@ -1415,23 +1835,8 @@ button.peligro {
 }
 
 .conexiones table {
-  border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--letra-pequena);
   min-width: 100%;
-}
-
-.conexiones caption {
-  text-align: left;
-  color: var(--suave);
-  padding-bottom: 0.4rem;
-}
-
-.conexiones th,
-.conexiones td {
-  padding: 0.3rem 1rem 0.3rem 0;
-  border-bottom: 1px solid var(--borde);
-  text-align: left;
-  vertical-align: top;
 }
 
 .conexiones td.cable {
@@ -1442,410 +1847,9 @@ button.peligro {
   display: inline-block;
   width: 1.4rem;
   height: 0.3rem;
-  margin-right: 0.4rem;
-  border-radius: 2px;
+  margin-right: var(--espacio-3);
+  border-radius: var(--radio-pequeno);
   vertical-align: middle;
-}
-
-.resumen-actividad {
-  margin: 0.2rem 0 0.3rem;
-  padding: 0;
-  list-style: none;
-  color: var(--suave);
-  font-size: 0.85rem;
-}
-
-/* minmax(0, 1fr): el desplegable de perfiles, con su texto largo, no ensancha el panel. */
-.consignas {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-}
-
-.formulario-consignas {
-  display: grid;
-  gap: 0.9rem;
-}
-
-.formulario-consignas fieldset {
-  margin: 0;
-  background: var(--papel);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
-  padding: 0.6rem 1rem 0.9rem;
-  display: grid;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.formulario-consignas legend {
-  font-weight: 600;
-  padding: 0 0.3rem;
-}
-
-.formulario-consignas fieldset > .ayuda {
-  margin: 0;
-}
-
-.campos {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-  gap: 0.75rem 1rem;
-}
-
-.campo {
-  display: grid;
-  gap: 0.2rem;
-  align-content: start;
-}
-
-.campo label {
-  font-size: 0.9rem;
-}
-
-.con-unidad {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.con-unidad input {
-  min-width: 0;
-  width: 100%;
-  font-variant-numeric: tabular-nums;
-}
-
-.unidad {
-  color: var(--suave);
-  font-size: 0.85rem;
-  min-width: 2rem;
-}
-
-.campo small {
-  font-size: 0.8rem;
-}
-
-.campo.cambiado input {
-  border-color: var(--ambar);
-  background: var(--ambar-claro);
-}
-
-.campo.invalido input {
-  border-color: var(--rojo);
-  background: var(--rojo-claro);
-}
-
-/* Casillas de los ajustes de la instalación y de la calibración: la casilla a la izquierda
-   y el texto con su ayuda al lado, sin el ancho mínimo de los campos de texto. */
-.casilla {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-}
-
-.casilla input {
-  flex: none;
-  min-width: 0;
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0.15rem 0 0;
-  accent-color: var(--musgo);
-}
-
-.casilla > div {
-  display: grid;
-  gap: 0.15rem;
-}
-
-.casilla small {
-  font-size: 0.8rem;
-}
-
-.casilla.cambiado label {
-  background: var(--ambar-claro);
-}
-
-.pasos-calibracion {
-  margin: 0;
-  padding-left: 1.3rem;
-  display: grid;
-  gap: 0.2rem;
-}
-
-select {
-  font: inherit;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--borde-campo);
-  border-radius: 8px;
-  background: var(--papel);
-  flex: 1;
-  min-width: 14rem;
-  /* Un texto de opción largo no ensancha la página: el desplegable se queda en su caja. */
-  max-width: 100%;
-}
-
-.formulario-firmware,
-.formulario-token {
-  display: grid;
-  gap: 0.9rem;
-  max-width: 44rem;
-}
-
-.formulario-firmware input[type="file"] {
-  border-style: dashed;
-}
-
-.nota-firmware {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 0.9rem;
-  max-width: 44rem;
-}
-
-.nota-firmware p {
-  margin: 0.25rem 0;
-}
-
-.nota-pausa {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-  margin: 0 0 0.6rem;
-  max-width: 44rem;
-}
-
-/* Fuera de servicio: texto además de color, en la cabecera del panel y en la portada. */
-.insignia-servicio {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border: 1px solid var(--ambar);
-  border-radius: 999px;
-  padding: 0.05rem 0.6rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.formulario-servicio {
-  display: grid;
-  gap: 0.6rem;
-  max-width: 44rem;
-}
-
-.formulario-servicio p {
-  margin: 0;
-}
-
-.estado-servicio.fuera {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-}
-
-.formulario-servicio .confirmacion {
-  display: grid;
-  gap: 0.6rem;
-  border: 1px solid var(--borde-campo);
-  border-left: 4px solid var(--ambar);
-  border-radius: 8px;
-  padding: 0.6rem 0.75rem;
-}
-
-.formulario-pausa {
-  display: grid;
-  gap: 0.6rem;
-  max-width: 44rem;
-}
-
-.formulario-pausa .nota-pausa,
-.formulario-pausa .resultado {
-  margin: 0;
-}
-
-.formulario-nombre {
-  display: grid;
-  gap: 0.6rem;
-  max-width: 28rem;
-}
-
-.formulario-nombre .resultado {
-  margin: 0;
-}
-
-.formulario-nombre .campo input {
-  min-width: 0;
-  width: 100%;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-}
-
-/* Sección «Mantenimiento» del panel: una tarjeta por tarea. */
-.mantenimientos {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 1rem;
-  display: grid;
-  gap: 0.75rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-}
-
-.mantenimientos h3,
-.mantenimientos p {
-  margin: 0;
-}
-
-.mantenimientos .vencido {
-  border-color: var(--ambar);
-  border-left-width: 4px;
-}
-
-.mantenimientos .vencido strong {
-  color: var(--ambar);
-}
-
-.formulario-mantenimiento {
-  display: grid;
-  gap: 0.4rem;
-  max-width: 32rem;
-}
-
-.formulario-mantenimiento .resultado {
-  margin: 0;
-}
-
-.formulario-mantenimiento input {
-  min-width: 0;
-}
-
-.aviso-nombre {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-left: 4px solid var(--ambar);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-  margin: 0;
-}
-
-/* main es una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
-.seccion-prueba {
-  min-width: 0;
-}
-
-.formulario-prueba {
-  display: grid;
-  gap: 0.6rem;
-  min-width: 0;
-}
-
-.formulario-prueba .campo {
-  max-width: 44rem;
-}
-
-.formulario-prueba .resultado {
-  margin: 0;
-  max-width: 44rem;
-}
-
-.aviso-prueba {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-left: 4px solid var(--ambar);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-  max-width: 44rem;
-}
-
-.tabla-prueba {
-  max-height: none;
-  overflow-x: auto;
-}
-
-.tabla-prueba table {
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.tabla-prueba caption {
-  text-align: left;
-  color: var(--suave);
-  padding-bottom: 0.3rem;
-}
-
-.tabla-prueba th,
-.tabla-prueba td {
-  text-align: left;
-  vertical-align: top;
-  padding: 0.4rem 0.7rem 0.4rem 0;
-  border-bottom: 1px solid var(--borde-campo);
-}
-
-.tabla-prueba tr[data-encendido="si"] th[scope="row"] {
-  color: var(--musgo);
-}
-
-.tabla-prueba .fila {
-  flex-wrap: nowrap;
-}
-
-.tabla-prueba button {
-  white-space: nowrap;
-}
-
-.tabla-prueba .ayuda {
-  display: block;
-  margin-top: 0.25rem;
-}
-
-.ayuda-prueba {
-  max-width: 44rem;
-}
-
-.ayuda-prueba summary {
-  cursor: pointer;
-  color: var(--musgo);
-}
-
-.resultado {
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-}
-
-.resultado.ok {
-  background: var(--musgo-claro);
-}
-
-.resultado.mal {
-  background: var(--rojo-claro);
-}
-
-.resultado ul {
-  margin: 0.3rem 0 0;
-  padding-left: 1.2rem;
-  color: var(--rojo);
-}
-
-.perfiles-propios ul {
-  list-style: none;
-  padding: 0;
-  margin: 0.5rem 0 0;
-  display: grid;
-  gap: 0.3rem;
-  font-size: 0.9rem;
-}
-
-.perfiles-propios li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-}
-
-.perfiles-propios summary {
-  cursor: pointer;
-  color: var(--musgo);
 }
 
 /* Cultivos (src/app/cultivos/) y el cultivo en curso del panel. */
@@ -1855,13 +1859,12 @@ select {
   margin: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
-  gap: 1rem;
+  gap: var(--espacio-5);
 }
 
 .tarjeta-cabecera h3 {
   margin: 0;
   flex: 1;
-  font-size: 1.05rem;
 }
 
 .tarjeta.en-curso {
@@ -1869,7 +1872,7 @@ select {
 }
 
 .estado-cultivo {
-  font-size: 0.75rem;
+  font-size: var(--letra-minima);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--suave);
@@ -1879,36 +1882,16 @@ select {
   color: var(--musgo);
 }
 
-#cultivo .titulo-seccion a,
-.cultivos a,
-.panel .meta a,
-.cultivo-portada a,
-.franja-vista a,
-.pie-profundidad a,
-.formulario-cultivo .ayuda a,
-.vacio a {
-  color: var(--musgo);
-}
-
-a.boton {
-  padding: 0.3rem 0.9rem;
-  border-radius: 8px;
-  background: var(--musgo);
-  color: var(--sobre-musgo);
-  text-decoration: none;
-  font-size: 0.9rem;
-}
-
 .datos-cultivo {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 2rem;
+  gap: var(--espacio-3) var(--espacio-7);
   margin: 0;
 }
 
 .datos-cultivo dt {
   color: var(--suave);
-  font-size: 0.8rem;
+  font-size: var(--letra-pequena);
 }
 
 .datos-cultivo dd {
@@ -1924,18 +1907,8 @@ a.boton {
 
 .formulario-cultivo {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--espacio-4);
   max-width: 44rem;
-}
-
-textarea {
-  font: inherit;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--borde-campo);
-  border-radius: 8px;
-  background: var(--papel);
-  width: 100%;
-  resize: vertical;
 }
 
 .formulario-cultivo input.corto {
@@ -1943,30 +1916,19 @@ textarea {
   min-width: 10rem;
 }
 
-.formulario-cultivo .campo input,
-.formulario-cultivo .campo select {
-  min-width: 0;
-  width: 100%;
-}
-
 .tipos-anotacion {
-  margin: 0;
   border: none;
   padding: 0;
+  background: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1.2rem;
+  gap: var(--espacio-3) var(--espacio-5);
 }
 
 .tipos-anotacion legend {
-  font-size: 0.9rem;
+  font-size: var(--letra-pequena);
   padding: 0;
-  margin-bottom: 0.2rem;
-}
-
-.tipos-anotacion input {
-  flex: none;
-  min-width: 0;
+  margin-bottom: var(--espacio-2);
 }
 
 .diario .evento {
@@ -1990,7 +1952,7 @@ textarea {
 }
 
 .programaciones {
-  margin-bottom: 1rem;
+  margin-bottom: var(--espacio-5);
 }
 
 .programaciones .programacion-aplicada .gravedad {
@@ -2002,9 +1964,7 @@ textarea {
 }
 
 .editar-cultivo summary {
-  cursor: pointer;
-  color: var(--musgo);
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--espacio-4);
 }
 
 /* Recetas (src/app/recetas/) y la línea de tiempo de la página de un cultivo. */
@@ -2014,30 +1974,29 @@ textarea {
 }
 
 .fases-receta {
-  margin: 0.4rem 0 0.6rem;
-  padding-left: 1.4rem;
+  margin: var(--espacio-3) 0 var(--espacio-3);
+  padding-left: var(--espacio-6);
   display: grid;
-  gap: 0.2rem;
+  gap: var(--espacio-2);
 }
 
 .recetas .tarjeta h3 {
   margin: 0;
-  font-size: 1.05rem;
 }
 
 /* Catálogo de especies (src/app/especies/). */
 .especies .tarjeta h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--letra-titulo);
 }
 
 .aviso-valores,
 .aviso-fresca {
   margin: 0;
   max-width: 44rem;
-  border-radius: 6px;
-  padding: 0.4rem 0.7rem;
-  font-size: 0.9rem;
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  font-size: var(--letra-pequena);
 }
 
 .aviso-valores {
@@ -2050,45 +2009,26 @@ textarea {
 }
 
 section > .aviso-valores {
-  margin: 0.75rem 0;
+  margin: var(--espacio-4) 0;
 }
 
 .indice-especies ul {
   list-style: none;
   padding: 0;
-  margin: 0 0 1rem;
+  margin: 0 0 var(--espacio-5);
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem 1rem;
-}
-
-.indice-especies a {
-  color: var(--musgo);
+  gap: var(--espacio-2) var(--espacio-5);
 }
 
 .tabla-especie {
-  border-collapse: collapse;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.tabla-especie caption {
-  text-align: left;
-  color: var(--suave);
-  padding-bottom: 0.3rem;
-}
-
-.tabla-especie th,
-.tabla-especie td {
-  padding: 0.25rem 1rem 0.25rem 0;
-  border-bottom: 1px solid var(--borde);
-  text-align: left;
+  font-size: var(--letra-pequena);
 }
 
 .ficha-especie {
   margin: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--espacio-3);
 }
 
 .ficha-especie dt {
@@ -2099,19 +2039,14 @@ section > .aviso-valores {
   margin: 0;
 }
 
-.formulario-receta .fase-receta {
-  margin: 0;
-  background: var(--papel);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
-  padding: 0.5rem 1rem 0.8rem;
-  min-width: 0;
+/* Historial de alertas resueltas: la primera columna lleva dos horas (inicio – fin). */
+.alertas-resueltas .evento {
+  grid-template-columns: 15rem 4.5rem 1fr;
 }
 
-.formulario-receta .fase-receta legend {
-  font-weight: 600;
-  padding: 0 0.3rem;
-}
+/* ==========================================================================
+   6. Móvil. Pantallas estrechas. Siempre al final, para que manden sobre lo anterior.
+   ========================================================================== */
 
 @media (max-width: 30rem) {
   .evento {
@@ -2135,23 +2070,18 @@ section > .aviso-valores {
   }
 }
 
-/* Historial de alertas resueltas: la primera columna lleva dos horas (inicio – fin). */
-.alertas-resueltas .evento {
-  grid-template-columns: 15rem 4.5rem 1fr;
-}
-
 /* Hasta 40rem (el móvil, 360 px incluidos), además: todo lo que se toca mide al menos
    44 px de alto (WCAG 2.5.5 y la guía de Apple), sin cambiar cómo se ve en el escritorio. */
 @media (max-width: 40rem) {
   .alertas-resueltas .evento {
     grid-template-columns: 1fr;
-    gap: 0.1rem;
+    gap: var(--espacio-1);
   }
 
   /* Dos filas: la marca y las acciones (alertas, Salir) arriba; las secciones debajo. */
   .cabecera {
-    gap: 0 0.75rem;
-    padding: 0.5rem 1rem;
+    gap: 0 var(--espacio-4);
+    padding: var(--espacio-3) var(--espacio-5);
   }
 
   /* Tres filas a 360 px: marca y acciones; secciones; y el conmutador de vista, que no
@@ -2159,7 +2089,7 @@ section > .aviso-valores {
   .conmutador-vista {
     order: 2;
     margin-left: 0;
-    padding-bottom: 0.4rem;
+    padding-bottom: var(--espacio-3);
   }
 
   .conmutador-vista + .acciones-cabecera {
@@ -2170,7 +2100,7 @@ section > .aviso-valores {
     order: 1;
     flex-basis: 100%;
     flex-wrap: wrap;
-    gap: 0 0.25rem;
+    gap: 0 var(--espacio-2);
   }
 
   .navegacion a,
@@ -2186,7 +2116,7 @@ section > .aviso-valores {
   }
 
   .navegacion a {
-    padding: 0 0.45rem;
+    padding: 0 var(--espacio-3);
   }
 
   .rangos {
@@ -2200,8 +2130,7 @@ section > .aviso-valores {
   }
 
   button.pequeno {
-    padding: 0.3rem 0.8rem;
-    font-size: 0.85rem;
+    padding: var(--espacio-2) var(--espacio-4);
   }
 
   /* Los botones con aspecto de enlace («Borrar», «Quitar») y los enlaces que los imitan. */
@@ -2214,7 +2143,7 @@ section > .aviso-valores {
   }
 
   summary {
-    padding: 0.65rem 0;
+    padding: var(--espacio-4) 0;
   }
 
   /* El «Borrar…» de la confirmación, tan fácil de tocar como un botón discreto. */
@@ -2243,7 +2172,7 @@ section > .aviso-valores {
   .tipos-anotacion label {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--espacio-3);
     min-height: 44px;
   }
 }

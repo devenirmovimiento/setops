@@ -265,6 +265,40 @@ de la versión nueva se aplican solas al arrancar. Mientras el repositorio sea p
 imagen también lo es: el servidor necesita `docker login ghcr.io` con un token con
 `read:packages`.
 
+## Estilos
+
+Todo el aspecto está en un solo archivo, `src/app/globals.css` (los tests lo leen por esa
+ruta: no se parte en varios), ordenado en bloques con su cabecera de comentario:
+**1. Variables** (colores de los dos temas y escalas), **2. Base** (elementos HTML sin
+clase: títulos, enlaces, tablas, `label`, `fieldset`/`legend`, `summary`, campos y
+botones), **3. Estructura** (página, cabecera, pie, navegación y grupos del panel),
+**4. Componentes** (tarjetas, avisos, medidas, botones, gráficas, tablas y formularios),
+**5. Páginas** (lo que solo usa una) y **6. Móvil** (las `@media` de pantallas estrechas,
+siempre al final). Lo nuevo va en su bloque; si algo vale para todos los elementos de un
+tipo, va en la base y no en una regla por contexto.
+
+Los tamaños de letra, los espaciados (`gap`, `padding`, `margin`) y los radios salen de
+estas escalas de `:root`:
+
+| Escala | Variables |
+|---|---|
+| Letra | `--letra-minima` 0.75rem (mayúsculas pequeñas, `dt` de las medidas) · `--letra-pequena` 0.875rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1rem (`h3`) · `--letra-titulo` 1.15rem (`h2`, marca) · `--letra-grande` 1.5rem (`h1`, cifras de las medidas) |
+| Espaciado | `--espacio-1` 0.125rem · `--espacio-2` 0.25rem · `--espacio-3` 0.5rem · `--espacio-4` 0.75rem · `--espacio-5` 1rem · `--espacio-6` 1.5rem · `--espacio-7` 2rem |
+| Radio | `--radio-pequeno` 6px (campos, botones, avisos) · `--radio` 10px (tarjetas, gráficas, grupos de campos) · `--radio-pildora` 999px (insignias, rangos) |
+
+**No se escriben medidas sueltas** de esas tres cosas: solo una variable de su escala, `0`,
+`auto`, un porcentaje o un `calc()` sin unidades sobre variables de la escala
+(`calc(-1 * var(--espacio-5))`). `tests/escalas.test.ts` lo comprueba en todas las reglas,
+también las de `@media`; las pocas excepciones (el texto de dentro de los SVG de las
+gráficas, en unidades del `viewBox`, el `-1px` de `.solo-lector` y el centrado de la casilla
+en su zona táctil de 44 px) están listadas en el propio test con su porqué. Anchos máximos,
+alturas y columnas de rejilla no entran en la regla.
+
+Los campos (`input`, `select`, `textarea`) no estiran solos: en una `.fila` el campo se
+lleva el sitio que sobra (`flex: 1`, como mínimo 14rem) y dentro de un `.campo` ocupa su
+columna y encoge con ella. Un botón desactivado lleva el cursor de «no disponible»; el de
+«ocupado» es solo para los que dicen que están trabajando con `aria-busy="true"`.
+
 ## Navegación
 
 La cabecera lleva la marca, tres secciones y, a la derecha, el conmutador de modo de vista
