@@ -120,6 +120,9 @@ describe("panel contra el simulador", () => {
 
   beforeEach(async () => {
     sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5 });
+    // Sin historial en la placa: el relleno de huecos pide /api/historial en segundo plano
+    // (tiene sus tests en relleno-historial.test.ts) y aquí solo se cuentan las peticiones del panel.
+    sim.estacion.conHistorial = false;
     db = abrirBaseDeDatos(":memory:");
     compartida.db = db;
     compartida.cookies.clear();
