@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/app/componentes/enlace";
 import { Fragment } from "react";
 import { motorAlertas } from "@/lib/alertas";
 import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";

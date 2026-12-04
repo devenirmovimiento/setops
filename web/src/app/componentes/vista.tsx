@@ -1,7 +1,7 @@
 // Piezas compartidas de los dos modos de vista (src/lib/vista.ts): la franja que avisa de
 // que la URL manda sobre la preferencia, y el pie que dice qué más hay en profundidad.
 
-import Link from "next/link";
+import Link from "./enlace";
 import { enlaceVista, type Vista, type VistaPeticion } from "@/lib/vista";
 
 type Parametros = Parameters<typeof enlaceVista>[1];

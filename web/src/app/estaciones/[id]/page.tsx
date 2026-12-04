@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/app/componentes/enlace";
 import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";

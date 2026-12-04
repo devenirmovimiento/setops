@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./enlace";
 import { diasTranscurridos, gramos, type CultivoConTotales } from "@/lib/cultivos";
 import type { FaseCultivo } from "@/lib/recetas";
 import { Insignia } from "./compartidos";

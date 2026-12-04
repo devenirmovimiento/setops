@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
+import Link from "@/app/componentes/enlace";
 import { BotonSalir } from "./componentes/boton-salir";
 import { ConmutadorTema } from "./componentes/conmutador-tema";
 import { ConmutadorVista } from "./componentes/conmutador-vista";
 import { ContadorAlertas } from "./componentes/contador-alertas";
+import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
 import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
 import { COOKIE_VISTA, leerVista } from "@/lib/vista";
@@ -51,6 +52,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           </div>
         </header>
         <main id="contenido" tabIndex={-1}>
+          <EsperaNavegacion />
           {children}
         </main>
         <footer className="pie">

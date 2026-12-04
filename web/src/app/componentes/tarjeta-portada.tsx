@@ -9,7 +9,7 @@
 // cambiar también `OMITIDO_PORTADA` (el pie de la portada). Quitar la estación no está
 // aquí: está en su panel, en profundidad («Zona de peligro»).
 
-import Link from "next/link";
+import Link from "./enlace";
 import type { Alerta } from "@/lib/alertas";
 import { diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";

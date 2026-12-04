@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/app/componentes/enlace";
 import { compararCultivos, leerIdsComparar } from "@/lib/comparar";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";

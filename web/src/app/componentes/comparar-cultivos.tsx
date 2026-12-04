@@ -4,7 +4,7 @@
 // (continua, discontinua, punteada, de raya y punto) y una leyenda en texto, no solo por
 // el color; debajo, una tabla con la media de cada día.
 
-import Link from "next/link";
+import Link from "./enlace";
 import type { ReactNode } from "react";
 import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
 import { marcasDias, type CultivoComparado, type MediaDiaria } from "@/lib/comparar";

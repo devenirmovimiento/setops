@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/app/componentes/enlace";
 import { ahoraSegundos, fechaFormulario, leerOrdenCerrados, listarCultivos, ordenarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { faseDelCultivo, listarRecetas, resumenReceta } from "@/lib/recetas";

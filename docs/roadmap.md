@@ -121,7 +121,7 @@ el uso diario, y «En profundidad», que añade a la vista el resto.
 - [x] Componentes compartidos: mensajes, secciones, insignias y ayudas
 - [x] Cultivos y página de un cultivo en los dos modos
 - [x] Formularios de consignas y de ajustes más claros
-- [ ] Estados de carga y de espera
+- [x] Estados de carga y de espera
 - [ ] Leer el valor de un instante en las gráficas
 - [ ] Cierre: e2e de los dos modos, textos y documentación por pantalla
 

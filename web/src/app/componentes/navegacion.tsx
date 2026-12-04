@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./enlace";
 import { usePathname } from "next/navigation";
 import { SECCIONES, seccionActiva } from "@/lib/navegacion";
 

@@ -348,6 +348,15 @@ hasta 40rem la cabecera ocupa tres filas: la marca y las acciones (alertas, Sali
 las secciones en medio y el conmutador de vista debajo (`order: 2`, sin `margin-left:
 auto`; sus dos botones pueden partirse en dos líneas), así que a 360 px no desborda.
 
+**Esperas.** Los enlaces internos usan el `Link` de `src/app/componentes/enlace.tsx`, no el de
+`next/link` (lo comprueba `tests/espera.test.ts`). Si la página tarda más de 150 ms, en su
+sitio sale un esqueleto quieto (título y bloques) y los lectores de pantalla oyen «Cargando
+la página…». No hay `loading.tsx` a propósito: con él Next manda la primera carga por
+partes, así que una estación inexistente respondería 200, `/entrar` no redirigiría desde el
+servidor y sin JavaScript se vería solo el esqueleto. La señal es de los enlaces: no sale al
+ir atrás o adelante en el historial ni al enviar formularios. Los conmutadores de tema y de
+modo marcan con `aria-busy` (y borde discontinuo) el botón que se está enviando.
+
 ### Modo día a día y modo en profundidad
 
 Las pantallas de consulta se ven en dos modos: **Día a día** (interno `diario`, el modo por
@@ -1408,6 +1417,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx`, `subnavegacion-cultivos.tsx` | Secciones de la cabecera y cuál es la actual, la página «Sistema», las migas y la subnavegación de Cultivos |
+| `src/app/componentes/enlace.tsx`, `espera-navegacion.tsx`, `esqueleto.tsx`, `boton-conmutador.tsx` | Señales de espera: el `Link` propio, el esqueleto al navegar y el botón de los conmutadores |
 | `src/lib/secciones-estacion.ts` | Lista única de las secciones del panel de una estación: grupo y nivel de cada una, orden, índice y pie del día a día |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, el mantenimiento (`acciones-mantenimiento.ts`), la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
