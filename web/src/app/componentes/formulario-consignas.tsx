@@ -20,6 +20,7 @@ import {
   guardarPerfilPropio,
   type EstadoAccionConsignas,
 } from "../estaciones/[id]/acciones";
+import { BotonConfirmar } from "./boton-confirmar";
 
 /** Lo que necesita el navegador de un perfil (sin nada del servidor). */
 export interface PerfilFormulario {
@@ -256,12 +257,12 @@ export function FormularioConsignas({
                   ppm · {String(p.consignas.temperatura.objetivo_c).replace(".", ",")} ±{" "}
                   {String(p.consignas.temperatura.banda_c).replace(".", ",")} °C
                 </span>
-                <form action={borrarPerfilPropio}>
-                  <input type="hidden" name="perfil_id" value={p.id.replace("propio:", "")} />
-                  <button type="submit" className="discreto">
-                    Borrar
-                  </button>
-                </form>
+                <BotonConfirmar
+                  accion={borrarPerfilPropio}
+                  campos={{ perfil_id: p.id.replace("propio:", "") }}
+                  objeto={`el perfil «${p.nombre}»`}
+                  aviso="Se borra el perfil de la lista. Las estaciones siguen con las consignas que tienen puestas. No se puede deshacer."
+                />
               </li>
             ))}
           </ul>

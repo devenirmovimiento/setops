@@ -654,6 +654,65 @@ button.peligro {
   color: var(--musgo);
 }
 
+/* Confirmación en dos pasos para borrar (componentes/boton-confirmar.tsx): el summary
+   parece un botón discreto y, al abrirse, enseña lo que se pierde y «Sí, borrar». */
+.boton-confirmar summary {
+  cursor: pointer;
+  color: var(--suave);
+  font-size: 0.8rem;
+  text-decoration: underline;
+  list-style: none;
+}
+
+.boton-confirmar summary::-webkit-details-marker {
+  display: none;
+}
+
+.boton-confirmar[open] summary {
+  color: var(--tinta);
+}
+
+.boton-confirmar .confirmacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--rojo);
+  border-radius: var(--radio);
+  font-size: 0.85rem;
+}
+
+.boton-confirmar .confirmacion p {
+  margin: 0;
+  flex: 1 1 14rem;
+}
+
+.boton-confirmar form {
+  margin: 0;
+}
+
+/* En una fila del diario o de los perfiles propios, la confirmación abierta ocupa todo el ancho. */
+.evento > .boton-confirmar {
+  justify-self: end;
+  text-align: right;
+}
+
+.evento > .boton-confirmar[open] {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  text-align: left;
+}
+
+.perfiles-propios li {
+  flex-wrap: wrap;
+}
+
+.perfiles-propios .boton-confirmar[open] {
+  flex-basis: 100%;
+}
+
 /* Páginas de «no encontrado» y de error (not-found.tsx, error.tsx y global-error.tsx). */
 .pagina-error {
   max-width: 40rem;
@@ -1758,6 +1817,16 @@ textarea {
 
   summary {
     padding: 0.65rem 0;
+  }
+
+  /* El «Borrar…» de la confirmación, tan fácil de tocar como un botón discreto. */
+  .boton-confirmar summary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0;
   }
 
   /* Casillas y opciones: la etiqueta entera es la zona táctil. */
