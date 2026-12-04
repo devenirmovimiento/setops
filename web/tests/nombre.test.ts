@@ -115,7 +115,7 @@ describe("base de datos", () => {
   const info = (nombre: string, mac: string) => ({
     nombre,
     mac,
-    version: "0.10.0",
+    version: "0.11.0",
     api: 1,
     hardware: "esp32-devkit-38",
     auth: "ninguna" as const,

@@ -12,11 +12,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 ### Web
 
 - Cambiar el nombre de una estación desde su panel (sección «Nombre de la estación»), con
-  un firmware que anuncie la capacidad `nombre` (0.10.0): valida con el mismo criterio
+  un firmware que anuncie la capacidad `nombre` (0.11.0): valida con el mismo criterio
   que la placa, avisa si otra estación dada de alta ya se llama así, apunta el nombre en
   la base al momento (y la dirección, si estaba dada de alta por su `.local`) y anota un
   evento. Con un firmware anterior explica cómo cambiarlo en el portal de la placa. El
   simulador implementa `PUT /api/nombre` (`--sin-nombre` imita un firmware sin él).
+- Diagnóstico del bus I²C: los códigos `bus_…` de `fallos` salen en los avisos del panel
+  y de la portada como «Bus I²C: …», delante de los «no responde» de los sensores, con
+  su alerta («fallo del bus I²C de los sensores») y sus eventos de inicio y de vuelta. El
+  simulador lo reproduce con `--bus CODIGO`, con `f bus` / `r bus` en la terminal y con
+  el escenario `cable-scl-suelto`.
 - Navegación: la cabecera marca la sección actual entre «Estaciones · Cultivos · Sistema»
   y muestra cuántas alertas hay activas; el lema y el conmutador de tema pasan a un pie
   de página. Nueva página «Sistema» (`/sistema`) con el alta y la búsqueda de
@@ -144,13 +149,23 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
-- 0.10.0. Cambiar el nombre de la estación sin el portal: `PUT /api/nombre` con
+- 0.11.0. Cambiar el nombre de la estación sin el portal: `PUT /api/nombre` con
   `{"nombre": "caja-norte"}`, con las mismas reglas que el portal (se recortan espacios y
   se pasan a minúsculas A-Z; de 1 a 24 caracteres `[a-z0-9-]` sin guion en los extremos;
   si no, `422 nombre_invalido`). Lo guarda en la NVS, lo relee y vuelve a anunciar mDNS
   como `setops-<nombre>.local` sin reiniciarse ni perder la WiFi; si mDNS no arranca, se
   reinicia sola y la respuesta lo dice con `reinicio: true`. Con `auth: "token"` pide el
   token. Capacidad nueva `nombre`.
+- 0.10.0. Diagnóstico del bus I²C cuando no contesta ningún sensor: al sumar los dos 3
+  fallos de bus seguidos, además de intentar liberarlo, la estación mide SDA y SCL en
+  reposo con el pull-up y con el pull-down internos (2 ms) y distingue una línea sujeta
+  a masa de una sin resistencia de subida (cable suelto, sensor sin alimentar). Lo
+  publica en `fallos` de `/api/estado` con `sensor: "bus"`, delante de los dos
+  `sin_respuesta`, con uno de seis códigos (`bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`,
+  `bus_sda_sin_subida`, `bus_scl_sin_subida`, `bus_sin_subida`) y un mensaje que nombra
+  la línea y su GPIO («El SCL (GPIO22) no tiene nada conectado…»). Se vuelve a medir
+  cada medio minuto y desaparece solo cuando un sensor contesta, sin reiniciar. También
+  por el puerto serie. `docs/hardware.md` gana la sección «Los sensores no aparecen».
 - 0.9.0. Historial de lecturas en la placa: una muestra por minuto de las últimas 24 h
   (1 440) en un búfer circular en RAM —22,5 KiB de memoria estática, nada en la flash—,
   con la media de temperatura, humedad y CO₂ del minuto (nulo lo que no se pudo medir)

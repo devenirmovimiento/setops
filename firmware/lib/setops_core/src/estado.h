@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "bus.h"
 #include "diagnostico.h"
 #include "sensores.h"
 
@@ -68,6 +69,11 @@ struct Instantanea {
   LecturaScd40 lectura_scd40;
   // El SCD40 aceptó la altitud y la autocalibración de los ajustes en uso.
   bool scd40_configurado = false;
+  // Último diagnóstico de las líneas del bus I2C (bus.h) y los GPIO de cada una, para el
+  // mensaje. Los pone quien conoce los pines (src/main.cpp).
+  DiagnosticoBus bus;
+  int bus_pin_sda = -1;
+  int bus_pin_scl = -1;
 
   EstadoActuador atomizador_a;
   EstadoActuador atomizador_b;

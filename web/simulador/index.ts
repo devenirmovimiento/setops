@@ -1,5 +1,5 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
-//                      [--sin-calentador] [--fallo sht45|scd40] [--sin-agua] [--sin-rafagas] [--sin-nombre]
+//                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre]
 //                      [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
 //                      [--token] [--ambiente constante|ciclo] [--fisica juguete|realista]
@@ -13,7 +13,7 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { Bonjour } from "bonjour-service";
-import type { SensorId } from "../src/lib/api-estacion/tipos";
+import { CODIGOS_BUS, type CodigoBus, type SensorId } from "../src/lib/api-estacion/tipos";
 import { ESCENARIOS, NOMBRES_ESCENARIO, esEscenario } from "./escenarios";
 import { VELOCIDAD_MAXIMA, arrancarSimulador, type SimuladorEnMarcha } from "./estacion-simulada";
 import {
@@ -35,11 +35,14 @@ Uso: npm run simulador -- [opciones]
   --puerto P          Puerto de la primera (por defecto 8081); las demás, los siguientes.
   --sin-calentador    La primera estación tampoco tiene calentador.
   --fallo SENSOR      sht45 o scd40: ese sensor falla desde el arranque (se puede repetir).
+  --bus CODIGO        Bus I²C averiado desde el arranque: no contesta ningún sensor y la
+                      estación lo diagnostica con ese código (bus_sda_bajo, bus_scl_bajo,
+                      bus_bajo, bus_sda_sin_subida, bus_scl_sin_subida o bus_sin_subida).
   --sin-agua          Depósito vacío desde el arranque: los atomizadores no suben la humedad
                       y a los tres ciclos quedan bloqueados 30 min con «sin_efecto».
   --sin-rafagas       Imita un firmware anterior a la nebulización por ráfagas: sin la
                       capacidad «rafagas» ni las consignas humedad.rafaga_s y reposo_s.
-  --sin-nombre        Imita un firmware anterior al 0.10.0: sin la capacidad «nombre» ni
+  --sin-nombre        Imita un firmware anterior al 0.11.0: sin la capacidad «nombre» ni
                       PUT /api/nombre (el panel explica cómo cambiarlo en el portal). Con
                       ella, el nombre se cambia en marcha y se vuelve a anunciar por mDNS,
                       pero no se guarda entre arranques del simulador.
@@ -87,6 +90,7 @@ Mientras corre, escribe en la terminal:
   f sht45 / f scd40   hace fallar ese sensor en todas las estaciones
   r sht45 / r scd40   lo recupera
   f agua / r agua     vacía o rellena el depósito de los atomizadores
+  f bus / r bus       suelta el cable SCL (bus_scl_sin_subida, sin ningún sensor) o lo conecta
   f puerta / r puerta abre o cierra la puerta de la caja: el clima se va al de fuera
 `;
 
@@ -97,6 +101,7 @@ const { values } = parseArgs({
     puerto: { type: "string", default: "8081" },
     "sin-calentador": { type: "boolean", default: false },
     fallo: { type: "string", multiple: true, default: [] },
+    bus: { type: "string" },
     "sin-agua": { type: "boolean", default: false },
     "sin-rafagas": { type: "boolean", default: false },
     "sin-nombre": { type: "boolean", default: false },
@@ -137,6 +142,8 @@ if (values.token && claveOta === null) {
 }
 for (const f of fallos) if (f !== "sht45" && f !== "scd40") throw new Error(`--fallo: sensor desconocido ${f}`);
 const incluye = <T extends string>(lista: readonly T[], valor: string): valor is T => lista.includes(valor as T);
+const bus = values.bus;
+if (bus !== undefined && !incluye<CodigoBus>(CODIGOS_BUS, bus)) throw new Error(`--bus: ${CODIGOS_BUS.join(", ")}`);
 const { ambiente, fisica, micelio, escenario } = values;
 if (!incluye<TipoAmbiente>(TIPOS_AMBIENTE, ambiente)) throw new Error(`--ambiente: ${TIPOS_AMBIENTE.join(" o ")}`);
 if (!incluye<TipoFisica>(TIPOS_FISICA, fisica)) throw new Error(`--fisica: ${TIPOS_FISICA.join(" o ")}`);
@@ -192,6 +199,7 @@ for (const [i, nombre] of nombres.entries()) {
     puerto: puertoBase + i,
     conCalentador: i === 0 ? !values["sin-calentador"] : false,
     fallos: fallos as SensorId[],
+    bus: bus ?? null,
     sinAgua: values["sin-agua"],
     sinRafagas: values["sin-rafagas"],
     sinNombre: values["sin-nombre"],
@@ -261,9 +269,9 @@ if (!values["sin-mdns"]) {
 
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (linea: string) => {
-  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta)\s*$/.exec(linea);
+  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus)\s*$/.exec(linea);
   if (!m) {
-    return console.log("Órdenes: f sht45 | f scd40 | f agua | f puerta | r sht45 | r scd40 | r agua | r puerta");
+    return console.log("Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | r sht45 | r scd40 | r agua | r puerta | r bus");
   }
   if (m[2] === "agua") {
     for (const sim of enMarcha) {
@@ -271,6 +279,10 @@ process.stdin.on("data", (linea: string) => {
       else sim.estacion.rellenar();
     }
     return console.log(m[1] === "f" ? "depósito vacío" : "depósito lleno");
+  }
+  if (m[2] === "bus") {
+    for (const sim of enMarcha) sim.estacion.fallarBus(m[1] === "f" ? "bus_scl_sin_subida" : null);
+    return console.log(m[1] === "f" ? "cable SCL suelto: no contesta ningún sensor" : "bus I²C conectado de nuevo");
   }
   if (m[2] === "puerta") {
     for (const sim of enMarcha) sim.estacion.puertaAbierta = m[1] === "f";

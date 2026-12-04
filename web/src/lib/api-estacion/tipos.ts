@@ -164,8 +164,32 @@ export const NOMBRES_ACTUADOR: Record<string, string> = {
 
 export type SensorId = "sht45" | "scd40";
 
-/** Nombre para mostrar de quien firma una entrada de `fallos`: un sensor o un actuador. */
+/** `fallos[].sensor` del diagnóstico del bus I²C: no es un sensor, es el cableado de los dos. */
+export const ORIGEN_BUS = "bus";
+
+/**
+ * Códigos de `fallos[]` del bus I²C (`sensor: "bus"`), cuando no contesta ningún sensor y
+ * la estación mide las líneas: `…_bajo` es una línea sujeta a masa y `…_sin_subida`, una
+ * sin resistencia de subida (cable suelto o sensor sin alimentar). Sin `sda`/`scl`, las dos.
+ */
+export const CODIGOS_BUS = [
+  "bus_sda_bajo",
+  "bus_scl_bajo",
+  "bus_bajo",
+  "bus_sda_sin_subida",
+  "bus_scl_sin_subida",
+  "bus_sin_subida",
+] as const;
+export type CodigoBus = (typeof CODIGOS_BUS)[number];
+
+/** `true` si la entrada de `fallos` es del bus I²C y no de un sensor ni de un actuador. */
+export function esFalloDeBus(fallo: { sensor: string }): boolean {
+  return fallo.sensor === ORIGEN_BUS;
+}
+
+/** Nombre para mostrar de quien firma una entrada de `fallos`: un sensor, un actuador o el bus. */
 export function nombreOrigenFallo(id: string): string {
+  if (id === ORIGEN_BUS) return "Bus I²C";
   return NOMBRES_ACTUADOR[id] ?? id.toUpperCase();
 }
 
@@ -173,13 +197,14 @@ export function nombreOrigenFallo(id: string): string {
 export const CODIGO_SIN_EFECTO = "sin_efecto";
 
 /**
- * Entrada de `fallos`: un sensor caído o, con el código `sin_efecto`, un actuador que no
- * consigue nada (p. ej. atomizadores con el depósito vacío).
+ * Entrada de `fallos`: un sensor caído; con el código `sin_efecto`, un actuador que no
+ * consigue nada (p. ej. atomizadores con el depósito vacío); o, con `sensor: "bus"`, el
+ * diagnóstico de las líneas del bus I²C, que acompaña a los `sin_respuesta` de los sensores.
  */
 export interface FalloSensor {
-  /** Id del sensor; con `sin_efecto`, id del actuador (`atomizador_a`, `calentador`…). */
-  sensor: SensorId | IdActuador | (string & {});
-  codigo: "sin_respuesta" | "crc" | "fuera_de_rango" | "saturado" | "sin_efecto" | (string & {});
+  /** Id del sensor; con `sin_efecto`, id del actuador (`atomizador_a`, `calentador`…); `bus` con los códigos `bus_…`. */
+  sensor: SensorId | IdActuador | typeof ORIGEN_BUS | (string & {});
+  codigo: "sin_respuesta" | "crc" | "fuera_de_rango" | "saturado" | "sin_efecto" | CodigoBus | (string & {});
   mensaje: string;
   desde_s: number;
 }

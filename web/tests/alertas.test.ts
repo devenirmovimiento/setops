@@ -192,6 +192,27 @@ describe("reglas, cada una con su espera", () => {
     expect(resueltas()).toHaveLength(1);
   });
 
+  it("fallo del bus I²C: una alerta propia, con la línea y el GPIO, que se resuelve sola", async () => {
+    const motor = motorCon();
+    const mensaje = "El SCL (GPIO22) no tiene nada conectado (sin resistencia de subida): revisa el cable SCL y la masa común";
+    const e = estadoBueno({ humedad_pct: null, temperatura_c: null, co2_ppm: null });
+    e.fallos = [
+      { sensor: "bus", codigo: "bus_scl_sin_subida", mensaje, desde_s: 86_400 - 300 },
+      { sensor: "sht45", codigo: "sin_respuesta", mensaje: "El SHT45 no responde en 0x44", desde_s: 86_400 - 320 },
+      { sensor: "scd40", codigo: "sin_respuesta", mensaje: "El SCD40 no responde en 0x62", desde_s: 86_400 - 320 },
+    ];
+    await vuelta(motor, e);
+    expect(reglas()).toEqual(expect.arrayContaining(["fallo_sensor:bus", "fallo_sensor:sht45", "fallo_sensor:scd40"]));
+    const delBus = activas().find((a) => a.clave === "bus");
+    expect(delBus).toMatchObject({
+      gravedad: "grave",
+      titulo: "fallo del bus I²C de los sensores",
+      mensaje: `Bus I²C: ${mensaje} (bus_scl_sin_subida)`,
+    });
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+  });
+
   it.each([
     ["humedad", { humedad_pct: 84.9 }, /Humedad 84,9 %, por debajo de 85 %/],
     ["humedad", { humedad_pct: 95.1 }, /Humedad 95,1 %, por encima de 95 %/],

@@ -41,7 +41,7 @@ export function SeccionNombre({
       {!tieneCapacidad(estacion, CAPACIDADES.nombre) ? (
         <p className="vacio" data-sin-capacidad="nombre">
           El firmware de esta estación no admite cambiar el nombre desde la web (capacidad <code>nombre</code>, desde la
-          versión 0.10.0). Se cambia en el portal de la placa: <ComoCambiarEnElPortal nombre={estacion.nombre} /> O
+          versión 0.11.0). Se cambia en el portal de la placa: <ComoCambiarEnElPortal nombre={estacion.nombre} /> O
           actualiza el firmware en «Firmware» para cambiarlo aquí.
         </p>
       ) : incompatible ? (

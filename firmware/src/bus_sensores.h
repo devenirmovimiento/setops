@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+#include "bus.h"
 #include "sensores.h"
 
 namespace bus_sensores {
@@ -23,6 +24,10 @@ bool scd40_configurado();
 // 3 minutos midiendo sin fallos. Bloquea cerca de un segundo y deja el sensor sin
 // lectura válida hasta su siguiente medida (unos 6 s).
 setops::ResultadoCalibracionCo2 recalibrar_co2(int referencia_ppm, uint32_t ahora_s);
+
+// Último diagnóstico de las líneas del bus: se mide cada vez que los dos sensores dejan
+// de contestar y se borra en cuanto uno contesta.
+const setops::DiagnosticoBus& diagnostico_bus();
 
 const setops::SeguimientoSensor& seguimiento_sht45();
 const setops::LecturaSht45& lectura_sht45();

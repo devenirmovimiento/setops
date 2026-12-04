@@ -152,6 +152,9 @@ setops::Instantanea instantanea() {
   foto.scd40 = bus_sensores::seguimiento_scd40();
   foto.lectura_scd40 = bus_sensores::lectura_scd40();
   foto.scd40_configurado = bus_sensores::scd40_configurado();
+  foto.bus = bus_sensores::diagnostico_bus();
+  foto.bus_pin_sda = PIN_I2C_SDA;
+  foto.bus_pin_scl = PIN_I2C_SCL;
   setops::volcar_actuadores(lazo.salidas(), foto);
   foto.atomizador_a.pin = PIN_ATOMIZADOR_A;
   foto.atomizador_a.activo_bajo = SETOPS_ATOMIZADOR_A_ACTIVO_BAJO;

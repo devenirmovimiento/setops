@@ -46,6 +46,19 @@ void fallo_a_json(const InfoSensor& sensor, const SeguimientoSensor& seguimiento
   fallo["desde_s"] = desde;
 }
 
+// El bus I2C con una línea sujeta a masa o sin resistencia de subida va en `fallos` con
+// `sensor: "bus"`, delante de los `sin_respuesta` de los sensores: es su causa.
+void bus_a_json(const Instantanea& estado, JsonArray fallos) {
+  LineasBus lineas;
+  uint32_t desde = 0;
+  if (!estado.bus.fallo(lineas, desde)) return;
+  JsonObject fallo = fallos.add<JsonObject>();
+  fallo["sensor"] = "bus";
+  fallo["codigo"] = codigo_bus_de(lineas);
+  fallo["mensaje"] = mensaje_bus(lineas, estado.bus_pin_sda, estado.bus_pin_scl);
+  fallo["desde_s"] = desde;
+}
+
 // Un actuador sin efecto va en `fallos` con su id en `sensor`, para que la web lo
 // trate como un aviso más.
 void sin_efecto_a_json(const char* id, const char* mensaje, const EstadoActuador& actuador,
@@ -196,6 +209,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   actuador_a_json(estado.calentador, nullptr, actuadores["calentador"].to<JsonObject>());
 
   JsonArray fallos = destino["fallos"].to<JsonArray>();
+  bus_a_json(estado, fallos);
   fallo_a_json(SHT45, estado.sht45, ahora, fallos);
   fallo_a_json(SCD40, estado.scd40, ahora, fallos);
   sin_efecto_a_json("atomizador_a", "El atomizador A no sube la humedad: revisa el agua del depósito",
