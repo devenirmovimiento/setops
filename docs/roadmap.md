@@ -116,7 +116,7 @@ el uso diario, y «En profundidad», que añade a la vista el resto.
 - [x] Cabecera con sección actual, página «Sistema», migas y títulos
 - [x] Cada salida dice qué hace y por qué; cada medida, cómo va frente a su objetivo
 - [x] Modo diario y modo profundidad: preferencia, conmutador y portada
-- [ ] Página de la estación en los dos modos, por grupos y con índice
+- [x] Página de la estación en los dos modos, por grupos y con índice
 - [ ] Sistema visual: escalas de tipografía, espaciado y radios
 - [ ] Componentes compartidos: mensajes, secciones, insignias y ayudas
 - [ ] Cultivos y página de un cultivo en los dos modos

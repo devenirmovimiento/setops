@@ -21,6 +21,8 @@ vi.mock("@/lib/db", async (original) => ({
   db: () => compartida.db!,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// Sin cookie de modo: el panel se pide con `?vista=profundo`, que es donde están los ajustes.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 
 function estacionFalsa(id: number, direccion = "10.0.0.2"): Estacion {
   return { id, direccion } as Estacion;
@@ -121,7 +123,8 @@ describe("panel contra el simulador: GET /api/ajustes", () => {
     const { default: PanelEstacion } = await import("@/app/estaciones/[id]/page");
     return PanelEstacion({
       params: Promise.resolve({ id: String(estacion.id) }),
-      searchParams: Promise.resolve({}),
+      // Los ajustes de la instalación solo se leen en profundidad (tests/panel-estacion.test.ts).
+      searchParams: Promise.resolve({ vista: "profundo" }),
     });
   }
 
