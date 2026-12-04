@@ -2,7 +2,14 @@
 // estaciones simuladas, comprobadas por HTTP. Se ejecutan con `npm run test:e2e`.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { anotar, crearCultivo } from "../../src/lib/cultivos";
+import { PERFILES_PREDEFINIDOS, guardarPerfil } from "../../src/lib/perfiles";
+import { programar } from "../../src/lib/programaciones";
+import { guardarReceta } from "../../src/lib/recetas";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
+
+/** Cultivo sembrado en caja1, con una cosecha anotada y un cambio de fase pendiente. */
+let cultivoId = 0;
 
 let e: EntornoE2E;
 
@@ -19,7 +26,19 @@ beforeAll(async () => {
       claveOta: "clave-de-la-caja2",
       tokenEnEscrituras: true,
     },
-  ]);
+  ], (db, estaciones) => {
+    const ahora = Math.floor(Date.now() / 1000);
+    const cultivo = crearCultivo(estaciones.caja1.id, { nombre: "Gírgola de prueba", inicio: ahora - 86_400 }, db);
+    cultivoId = cultivo.id;
+    anotar(cultivo.id, { tipo: "cosecha", peso_g: 120, texto: "Primera oleada", ts: ahora - 3600 }, db);
+    programar(cultivo.id, { perfil: "predefinido:girgola", cuando: ahora + 86_400 }, ahora, db);
+    guardarReceta(
+      { nombre: "Receta propia", fases: [{ nombre: "Fructificación", perfil: "predefinido:girgola", dias: null }] },
+      null,
+      db,
+    );
+    guardarPerfil("Perfil propio", PERFILES_PREDEFINIDOS[1].consignas, db);
+  });
 });
 
 afterAll(async () => {
@@ -268,6 +287,29 @@ describe("web contra el simulador", () => {
       "Recetas de cultivo · setops",
       "Sistema · setops",
     ]);
+  });
+
+  it("borrar o cancelar pide confirmar: el envío va dentro de un <details> cerrado", async () => {
+    // Cada formulario de esas acciones, dentro de su <details class="boton-confirmar"> sin abrir.
+    const dentroDeConfirmacion = (pagina: string, campo: string) => {
+      const bloques = pagina.match(/<details class="boton-confirmar">[\s\S]*?<\/details>/g) ?? [];
+      return bloques.filter((b) => b.includes(`name="${campo}"`) && b.includes('type="submit"'));
+    };
+    const cultivo = await html(`/cultivos/${cultivoId}`);
+    const enCultivo = dentroDeConfirmacion(cultivo, "id");
+    expect(enCultivo.some((b) => b.includes("Borrar la anotación del"))).toBe(true);
+    expect(enCultivo.some((b) => b.includes(">Cancelar…</summary>") && b.includes("Sí, cancelar"))).toBe(true);
+    expect(cultivo).toContain("120 g");
+
+    const recetas = await html("/recetas");
+    expect(dentroDeConfirmacion(recetas, "id").some((b) => b.includes("Borrar la receta «Receta propia»"))).toBe(true);
+
+    const panel = await html(`/estaciones/${e.estaciones.caja1.id}`);
+    expect(dentroDeConfirmacion(panel, "perfil_id").some((b) => b.includes("Borrar el perfil «Perfil propio»"))).toBe(true);
+
+    for (const pagina of [cultivo, recetas, panel]) {
+      expect(pagina).not.toMatch(/<details class="boton-confirmar" open/);
+    }
   });
 
   it("una estación inexistente da 404", async () => {

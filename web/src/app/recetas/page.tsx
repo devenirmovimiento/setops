@@ -9,6 +9,7 @@ import {
   listarRecetasPropias,
   type Receta,
 } from "@/lib/recetas";
+import { BotonConfirmar } from "../componentes/boton-confirmar";
 import { FormularioReceta } from "../componentes/formulario-receta";
 import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
 import { borrar } from "./acciones";
@@ -91,12 +92,12 @@ export default function Recetas() {
                       {...comunes}
                     />
                   </details>
-                  <form action={borrar}>
-                    <input type="hidden" name="id" value={id} />
-                    <button type="submit" className="discreto" aria-label={`Borrar la receta «${r.nombre}»`}>
-                      Borrar
-                    </button>
-                  </form>
+                  <BotonConfirmar
+                    accion={borrar}
+                    campos={{ id }}
+                    objeto={`la receta «${r.nombre}»`}
+                    aviso="Se borra la receta con sus fases. Los cultivos que ya se empezaron con ella no cambian. No se puede deshacer."
+                  />
                 </li>
               );
             })}

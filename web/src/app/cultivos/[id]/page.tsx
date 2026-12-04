@@ -26,6 +26,7 @@ import {
 } from "../../componentes/formularios-cultivo";
 import { dias, porcentaje } from "../../componentes/lista-cultivos";
 import { Migas } from "../../componentes/migas";
+import { BotonConfirmar } from "../../componentes/boton-confirmar";
 
 export const dynamic = "force-dynamic";
 
@@ -158,16 +159,14 @@ export default async function DetalleCultivo({ params }: Parametros) {
                   ) : null}
                 </span>
                 {p.estado === "pendiente" ? (
-                  <form action={cancelarFase}>
-                    <input type="hidden" name="id" value={p.id} />
-                    <button
-                      type="submit"
-                      className="discreto"
-                      aria-label={`Cancelar «${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
-                    >
-                      Cancelar
-                    </button>
-                  </form>
+                  <BotonConfirmar
+                    accion={cancelarFase}
+                    campos={{ id: p.id }}
+                    etiqueta="Cancelar"
+                    confirmar="Sí, cancelar"
+                    objeto={`«${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
+                    aviso={`La estación no cambiará a «${p.perfil_nombre}» a esa hora. El cambio queda en la lista como cancelado; para recuperarlo hay que programarlo de nuevo.`}
+                  />
                 ) : null}
               </li>
             ))}
@@ -212,12 +211,16 @@ export default async function DetalleCultivo({ params }: Parametros) {
                   {a.peso_g !== null && a.texto ? " · " : null}
                   {a.texto}
                 </span>
-                <form action={borrarAnotacion}>
-                  <input type="hidden" name="id" value={a.id} />
-                  <button type="submit" className="discreto" aria-label={`Borrar la anotación del ${fechaHora.format(new Date(a.ts * 1000))}`}>
-                    Borrar
-                  </button>
-                </form>
+                <BotonConfirmar
+                  accion={borrarAnotacion}
+                  campos={{ id: a.id }}
+                  objeto={`la anotación del ${fechaHora.format(new Date(a.ts * 1000))}`}
+                  aviso={
+                    a.peso_g !== null
+                      ? `Se borra la anotación y sus ${gramos(a.peso_g)} salen del total cosechado. No se puede deshacer.`
+                      : "Se borra la anotación del diario. No se puede deshacer."
+                  }
+                />
               </li>
             ))}
           </ol>

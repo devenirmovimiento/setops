@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { arrancarSimulador, type OpcionesSimulador, type SimuladorEnMarcha } from "../../simulador/estacion-simulada";
+import type { DatabaseSync } from "node:sqlite";
 import { abrirBaseDeDatos } from "../../src/lib/db";
 import { guardarEstacion } from "../../src/lib/estaciones";
 
@@ -122,8 +123,12 @@ async function esperarSalud(url: string, hijo: ChildProcess, salida: string[], l
 /**
  * Arranca un simulador por estación, las da de alta en una base temporal (como haría el
  * formulario con su `/api/info`), compila la web si hace falta y la sirve con `next start`.
+ * `sembrar`, si se da, escribe datos de partida (cultivos, recetas…) en la base antes de arrancar.
  */
-export async function arrancarEntorno(estaciones: OpcionesSimulador[]): Promise<EntornoE2E> {
+export async function arrancarEntorno(
+  estaciones: OpcionesSimulador[],
+  sembrar?: (db: DatabaseSync, estaciones: Record<string, EstacionDeAlta>) => void,
+): Promise<EntornoE2E> {
   const temporal = mkdtempSync(path.join(os.tmpdir(), "setops-e2e-"));
   const sims: SimuladorEnMarcha[] = [];
   let web: ChildProcess | null = null;
@@ -151,6 +156,7 @@ export async function arrancarEntorno(estaciones: OpcionesSimulador[]): Promise<
         const { estacion } = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db);
         deAlta[opciones.nombre] = { id: estacion.id, nombre: estacion.nombre, sim };
       }
+      sembrar?.(db, deAlta);
     } finally {
       db.close();
     }
