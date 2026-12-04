@@ -73,7 +73,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 - [x] Déficit de presión de vapor (VPD) y punto de rocío
 - [x] Estadísticas del clima por cultivo y por fase
-- [ ] Comparar cultivos lado a lado
+- [x] Comparar cultivos lado a lado
 - [ ] Alertas por anomalías
 - [ ] Informe semanal
 

@@ -249,7 +249,7 @@ sección lo decide `seccionActiva` en `src/lib/navegacion.ts`:
 | Sección | Rutas | Qué hay |
 |---|---|---|
 | **Estaciones** | `/`, `/estaciones/*` | La portada con las tarjetas y el panel de cada estación |
-| **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/recetas` | Cultivos y recetas, con la subnavegación «Cultivos \| Recetas» |
+| **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/cultivos/comparar`, `/recetas` | Cultivos, recetas y la comparación de cultivos, con la subnavegación «Cultivos \| Recetas \| Comparar» |
 | **Sistema** | `/sistema`, `/cableado` | Lo que no hace falta en el día a día: alta y búsqueda de estaciones, canales de alerta y su prueba, copia de seguridad y, en «Montaje», el enlace a **Cableado** |
 
 La portada solo lleva las tarjetas; si aún no hay ninguna estación, también el alta. Las
@@ -614,6 +614,28 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   pero el **tiempo en consigna** de esa fila se da como «no disponible», porque el
   resumen por hora no guarda si cada minuto estaba dentro. El resultado se guarda en
   memoria por cultivo y minuto, y se recalcula antes si cambian sus fechas o sus fases.
+- **Comparar cultivos** (`/cultivos/comparar?ids=1,2,3`, pestaña «Comparar» de la
+  subnavegación de Cultivos; `src/lib/comparar.ts`): de dos a cuatro cultivos, en curso o
+  cerrados, lado a lado. En `/cultivos` cada cultivo lleva una casilla y debajo hay un
+  botón **Comparar**: es un formulario `GET` corriente (las casillas se unen a él con el
+  atributo `form`), así que funciona sin JavaScript y manda `ids` repetido
+  (`?ids=1&ids=2`), que la página acepta igual que la lista separada por comas. Sin
+  `ids`, la pestaña enseña todos los cultivos con su casilla para elegir; con un solo id,
+  más de cuatro, algo que no es un número o un cultivo que no existe, dice el problema y
+  vuelve a dejar elegir, con lo pedido ya marcado. La página tiene:
+  - Una **tabla lado a lado**, una columna por cultivo: estación, especie, sustrato,
+    duración en días, días hasta la primera cosecha, gramos cosechados, número de
+    cosechas, eficiencia biológica y el total de **Clima del cultivo** (medias y extremos,
+    tiempo en consigna, VPD, cobertura, horas de cada actuador e incidencias).
+  - Una **gráfica por magnitud** (humedad, temperatura y CO₂) con una línea por cultivo y
+    el eje X en **días desde el inicio de cada cultivo** (el día del inicio es el 0, en
+    días de calendario de `SETOPS_TZ`), para comparar cultivos de fechas distintas. Cada
+    punto es la media del día, sacada de las horas cerradas de `lecturas_hora` (ponderadas
+    por sus minutos con dato; la hora en curso aún no cuenta), así que sirve también para
+    cultivos cuya lectura por minuto ya borró la retención. Un día sin datos corta la
+    línea. Las líneas se distinguen por el trazo (continua, discontinua, punteada, de
+    raya y punto) además del color, con una leyenda en texto; debajo, un resumen por
+    cultivo y una tabla desplegable con la media de cada día.
 - **Cambios de fase programados** (en la página de cada cultivo en curso): se elige un
   perfil y una fecha y hora, que se interpreta en la zona de `SETOPS_TZ` (p. ej. pasar de
   incubación a fructificación a los 14 días). Se guardan en la tabla `programaciones`
@@ -909,6 +931,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
+| `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
 | `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |
