@@ -33,6 +33,7 @@ import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
 import { Migas } from "../../componentes/migas";
+import { SeccionArranques } from "../../componentes/seccion-arranques";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
 import { AvisosMantenimiento, SeccionMantenimiento } from "../../componentes/seccion-mantenimiento";
 import { SeccionNombre } from "../../componentes/seccion-nombre";
@@ -124,6 +125,7 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
     anotar: cultivo !== null,
     nombre: estacion.capacidades !== null,
     token: loPide || estacion.tiene_token,
+    arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
   };
   const grupos = gruposDe(vista.vista, presentes);
 
@@ -547,6 +549,8 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
       </section>
     ),
 
+    arranques: () => <SeccionArranques registro={recolector().registroArranques(estacion.id)} />,
+
     alertas: () => {
       const resueltas = alertasResueltas(estacion.id, 10);
       return (
@@ -557,9 +561,9 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
               ? "Ahora no hay ninguna alerta activa en esta estación."
               : "Las alertas activas están arriba, bajo el nombre de la estación."}{" "}
             Salta una cuando algo lleva mal más que su espera: sin conexión, fallo de sensor, humedad, temperatura o
-            CO₂ fuera de consigna, un actuador que llega a su tiempo máximo una y otra vez o un reinicio por perro
-            guardián o caída de tensión. Con la caja fuera de servicio solo saltan las de conexión, fallo de sensor y
-            reinicio.
+            CO₂ fuera de consigna, un actuador que llega a su tiempo máximo una y otra vez, un reinicio por perro
+            guardián o caída de tensión o más de 3 arranques en 24 h. Con la caja fuera de servicio solo saltan las de
+            conexión, fallo de sensor y reinicio.
           </p>
           <p className="vacio">
             También avisa de lo que no es un fallo declarado pero huele a avería: un sensor congelado (la humedad o la

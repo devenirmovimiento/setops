@@ -7,20 +7,13 @@ import {
   type EstadoActuador,
   type EstadoEstacion,
 } from "@/lib/api-estacion/tipos";
+import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import { explicarActuador, type ContextoExplicacion, type TonoExplicacion } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica } from "./minigrafica";
-
-const MOTIVOS_REINICIO: Record<string, string> = {
-  perro_guardian: "perro guardián (el firmware se colgó)",
-  caida_tension: "caída de tensión",
-  reinicio_pedido: "pedido (configuración o firmware nuevos)",
-  panico: "fallo del firmware (pánico)",
-  otro: "otro motivo",
-};
 
 /**
  * Frase del último reinicio para la tarjeta, o `null` si no hay nada que contar: el
@@ -29,7 +22,7 @@ const MOTIVOS_REINICIO: Record<string, string> = {
  */
 export function textoReinicio(diagnostico: Diagnostico | undefined): string | null {
   if (!diagnostico || diagnostico.motivo_reinicio === "encendido") return null;
-  const motivo = MOTIVOS_REINICIO[diagnostico.motivo_reinicio] ?? diagnostico.motivo_reinicio;
+  const motivo = textoMotivo(diagnostico.motivo_reinicio);
   return `Último reinicio: ${motivo}`;
 }
 

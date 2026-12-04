@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Registro de arranques de la placa: con un firmware con la capacidad `registro`, el
+  recolector lee `GET /api/registro` en el primer sondeo y cada vez que cambia
+  `diagnostico.arranques`, y anota un evento `reinicio` por cada arranque que no hubiera
+  visto, con su número, su motivo y lo que duró el anterior; los que pasaron con la web
+  apagada se anotan al volver (columna nueva `ultimo_arranque` en `estaciones`, migración
+  17). Sección «Arranques» en el panel en profundidad, en el grupo Registro, y alerta
+  nueva `reinicios_repetidos` con más de 3 arranques en 24 h
+  (`SETOPS_ALERTA_REINICIOS_VECES`). El simulador guarda y sirve el registro, y acepta
+  `reinicio [motivo]` en su terminal.
 - Mantenimiento de cada caja: sección «Mantenimiento» en el panel (en profundidad) con el
   depósito, el filtro HEPA, los discos de los atomizadores, la calibración del CO₂ y la
   limpieza, cada uno con la última vez, el uso desde entonces (horas de atomizador o de
@@ -209,6 +218,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.12.0. Registro persistente de los últimos arranques: la placa guarda en la NVS un
+  contador de arranques y los últimos 16, cada uno con su motivo y cuánto estuvo
+  encendida, y los sirve en `GET /api/registro` (sin autenticación); `/api/estado` añade
+  `diagnostico.arranques`. La duración sale del `uptime_s` que guarda una vez por hora (y
+  justo antes de un reinicio pedido): en marcha normal no escribe en la flash más de una
+  vez por hora. Un registro corrupto empieza vacío. Capacidad nueva `registro`.
 - 0.11.0. Cambiar el nombre de la estación sin el portal: `PUT /api/nombre` con
   `{"nombre": "caja-norte"}`, con las mismas reglas que el portal (se recortan espacios y
   se pasan a minúsculas A-Z; de 1 a 24 caracteres `[a-z0-9-]` sin guion en los extremos;

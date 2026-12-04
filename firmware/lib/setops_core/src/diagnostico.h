@@ -1,5 +1,6 @@
 // Diagnóstico de la estación para `diagnostico` en /api/estado (docs/api.md): por qué se
-// reinició la placa, cuánta memoria queda y cuánto se retrasa el lazo de control.
+// reinició la placa, cuánta memoria queda, cuánto se retrasa el lazo de control y cuántas
+// veces ha arrancado.
 // Lógica pura, con tests nativos; src/main.cpp le pasa los datos del ESP32.
 #pragma once
 
@@ -68,6 +69,7 @@ struct Diagnostico {
   uint32_t memoria_minima_bytes = 0;  // la menor desde el arranque
   bool hay_ciclo = false;             // false: aún no hay medida (null en el JSON)
   uint32_t ciclo_maximo_ms = 0;
+  uint32_t arranques = 0;  // arranques contados en la NVS, este incluido (arranques.h)
 };
 
 }  // namespace setops

@@ -142,6 +142,7 @@ void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino) {
   } else {
     destino["ciclo_maximo_ms"] = nullptr;
   }
+  destino["arranques"] = diagnostico.arranques;
 }
 
 void estado_a_json(const Instantanea& estado, JsonObject destino) {

@@ -12,6 +12,7 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, guardarToken, type Estacion } from "@/lib/estaciones";
 import { anotarEvento } from "@/lib/eventos";
 import { programar } from "@/lib/programaciones";
+import { recolector } from "@/lib/recolector";
 import {
   EVENTOS_EN_PANEL,
   GRUPOS_ESTACION,
@@ -213,9 +214,27 @@ describe("panel contra el simulador", () => {
     expect(secciones(html)).not.toContain("anotar");
   });
 
+  it("en profundidad, los últimos arranques de la placa, del más nuevo al más viejo", async () => {
+    sim.estacion.paso(7200);
+    sim.estacion.reiniciar("perro_guardian");
+    let html = await panel({ vista: "profundo" });
+    expect(secciones(html)).toContain("arranques");
+    await recolector().registrosLeidos();
+    html = await panel({ vista: "profundo" });
+    const tabla = /<table data-arranques[^>]*>([\s\S]*?)<\/table>/.exec(html)?.[1] ?? "";
+    expect([...tabla.matchAll(/data-arranque="(\d+)"/g)].map((m) => m[1])).toEqual(["2", "1"]);
+    expect(tabla).toContain("perro guardián (el firmware se colgó)");
+    expect(tabla).toContain("en marcha");
+    expect(tabla).toContain("2 h o más");
+    // En día a día no sale.
+    expect(secciones(await panel())).not.toContain("arranques");
+  });
+
   it("día a día no hace ninguna petición a la placa; en profundidad, solo la lectura de ajustes", async () => {
     // El primer sondeo es del recolector (aquí no hay sondeo periódico en marcha), no del panel.
     await panel();
+    // Ese primer sondeo lee además el registro de arranques, en segundo plano.
+    await recolector().registrosLeidos();
     expect(peticiones.filter((p) => p.includes("/api/ajustes"))).toEqual([]);
     peticiones.length = 0;
 
