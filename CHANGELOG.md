@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- `npm run sembrar -- --dias 60` (`scripts/sembrar.ts`) llena la base de `SETOPS_DB` con
+  datos de demostración: dos estaciones con la MAC del simulador, sus lecturas por minuto y
+  por hora generadas con la estación simulada, un cultivo cerrado con cosechas, otro en curso,
+  anotaciones y eventos. Se niega si la base ya tiene estaciones, salvo con `--forzar`. Las
+  pruebas de extremo a extremo cubren ahora, sobre una base sembrada, los cultivos y su
+  diario, el panel en 90 días y 1 año, la exportación CSV, la copia de seguridad, la cookie
+  de tema, `/cableado`, `/api/v1/estaciones` y la contraseña de acceso (`SETOPS_CLAVE`).
 - Catálogo de especies (`/especies`, pestaña «Especies» de la subnavegación de
   Cultivos): fichas de gírgola, gírgola de verano, seta de cardo, gírgola rosa, gírgola
   amarilla, shiitake, melena de león, reishi y seta de chopo con sus perfiles, su receta

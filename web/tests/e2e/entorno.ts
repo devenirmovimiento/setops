@@ -29,8 +29,8 @@ export interface EstacionDeAlta {
 export interface EntornoE2E {
   url: string;
   estaciones: Record<string, EstacionDeAlta>;
-  /** `fetch` a la web con la ruta relativa. */
-  pedir: (ruta: string) => Promise<Response>;
+  /** `fetch` a la web con la ruta relativa (y, si se dan, las opciones de `fetch`). */
+  pedir: (ruta: string, opciones?: RequestInit) => Promise<Response>;
   parar: () => Promise<void>;
 }
 
@@ -124,10 +124,12 @@ async function esperarSalud(url: string, hijo: ChildProcess, salida: string[], l
  * Arranca un simulador por estación, las da de alta en una base temporal (como haría el
  * formulario con su `/api/info`), compila la web si hace falta y la sirve con `next start`.
  * `sembrar`, si se da, escribe datos de partida (cultivos, recetas…) en la base antes de arrancar.
+ * `variables` se añaden al entorno de `next start` (p. ej. `SETOPS_CLAVE`), no al de la compilación.
  */
 export async function arrancarEntorno(
   estaciones: OpcionesSimulador[],
   sembrar?: (db: DatabaseSync, estaciones: Record<string, EstacionDeAlta>) => void,
+  variables: Record<string, string> = {},
 ): Promise<EntornoE2E> {
   const temporal = mkdtempSync(path.join(os.tmpdir(), "setops-e2e-"));
   const sims: SimuladorEnMarcha[] = [];
@@ -167,13 +169,13 @@ export async function arrancarEntorno(
     const puerto = await puertoLibre();
     const url = `http://127.0.0.1:${puerto}`;
     const salida: string[] = [];
-    web = ejecutarNext(["start", "-p", String(puerto), "-H", "127.0.0.1"], env, salida);
+    web = ejecutarNext(["start", "-p", String(puerto), "-H", "127.0.0.1"], { ...env, ...variables }, salida);
     await esperarSalud(url, web, salida);
 
     return {
       url,
       estaciones: deAlta,
-      pedir: (ruta) => fetch(`${url}${ruta}`, { signal: AbortSignal.timeout(15_000) }),
+      pedir: (ruta, opciones = {}) => fetch(`${url}${ruta}`, { signal: AbortSignal.timeout(15_000), ...opciones }),
       parar,
     };
   } catch (e) {
