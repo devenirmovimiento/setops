@@ -231,7 +231,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -241,7 +241,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(15, lista.size());
+  TEST_ASSERT_EQUAL(16, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -257,9 +257,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::DEPOSITO, lista[12].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::SUSTRATO, lista[13].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::VENTILADOR_PWM, lista[14].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::POLARIDAD, lista[15].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -567,7 +568,7 @@ void test_metodo_no_permitido_lleva_allow() {
 const char* const AJUSTES_FABRICA =
     "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
     "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100}";
+    "\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}";
 
 Respuesta put_ajustes(const std::string& cuerpo, const char* tipo = "application/json") {
   return put(cuerpo, tipo, "/api/ajustes");
@@ -586,7 +587,7 @@ void test_put_ajustes_parcial() {
   const char* esperado =
       "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100}";
+    "\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}";
   TEST_ASSERT_EQUAL_STRING(esperado, r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(1, ajustes_guardados);
   TEST_ASSERT_FALSE(ultimos_ajustes_guardados.calentador_instalado);
@@ -650,6 +651,100 @@ void test_put_ajustes_fallo_al_guardar() {
   espera_error(put_ajustes("{\"calentador_instalado\":false}"), 500, "error_interno");
   TEST_ASSERT_TRUE(ajustes.calentador_instalado);
   TEST_ASSERT_EQUAL_STRING(AJUSTES_FABRICA, pedir("GET", "/api/ajustes").cuerpo.c_str());
+}
+
+// --- Polaridad de las salidas en /api/ajustes ---
+
+const char* const POLARIDAD_RELES = "{\"salidas_activas_bajo\":[\"ventilador\",\"calentador\"]}";
+
+Respuesta put_polaridad(const std::string& cuerpo, const char* autorizacion) {
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/ajustes";
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+void test_cambiar_la_polaridad_pide_la_contrasena_de_actualizacion() {
+  // Sin token de escrituras: el resto de ajustes se cambia sin cabecera, la polaridad no.
+  const char* malas[] = {nullptr, "Bearer otra-clave-mas", "clave-de-la-caja", "Bearer ", ""};
+  for (const char* mala : malas) {
+    Respuesta r = put_polaridad(POLARIDAD_RELES, mala);
+    espera_error(r, 401, "no_autorizado");
+    TEST_ASSERT_EQUAL_STRING("Bearer", r.autenticar.c_str());
+  }
+  TEST_ASSERT_EQUAL(0, ajustes_guardados);
+  TEST_ASSERT_EQUAL(0, ajustes.salidas_activas_bajo);
+  // Con ella a medias tampoco se aplica el resto del cuerpo: todo o nada.
+  espera_error(put_polaridad("{\"altitud_m\":700,\"salidas_activas_bajo\":[\"calentador\"]}",
+                             nullptr),
+               401, "no_autorizado");
+  TEST_ASSERT_EQUAL(0, ajustes.altitud_m);
+  TEST_ASSERT_EQUAL(0, ajustes_guardados);
+
+  Respuesta r = put_polaridad(POLARIDAD_RELES, "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(),
+                              "\"salidas_activas_bajo\":[\"ventilador\",\"calentador\"]"));
+  TEST_ASSERT_EQUAL(1, ajustes_guardados);
+  TEST_ASSERT_EQUAL(SALIDA_VENTILADOR | SALIDA_CALENTADOR,
+                    ultimos_ajustes_guardados.salidas_activas_bajo);
+  TEST_ASSERT_EQUAL(SALIDA_VENTILADOR | SALIDA_CALENTADOR, ajustes.salidas_activas_bajo);
+  TEST_ASSERT_EQUAL_STRING(r.cuerpo.c_str(), pedir("GET", "/api/ajustes").cuerpo.c_str());
+}
+
+void test_sin_contrasena_de_actualizacion_la_polaridad_no_se_cambia_por_la_api() {
+  entorno.clave_actualizacion = "";
+  espera_error(put_polaridad(POLARIDAD_RELES, nullptr), 403, "polaridad_protegida");
+  espera_error(put_polaridad(POLARIDAD_RELES, "Bearer "), 403, "polaridad_protegida");
+  espera_error(put_polaridad(POLARIDAD_RELES, "Bearer loquesea1"), 403, "polaridad_protegida");
+  TEST_ASSERT_EQUAL(0, ajustes_guardados);
+  TEST_ASSERT_EQUAL(0, ajustes.salidas_activas_bajo);
+  // El resto de ajustes sigue como siempre.
+  TEST_ASSERT_EQUAL(200, put_ajustes("{\"altitud_m\":300}").codigo);
+}
+
+void test_repetir_la_polaridad_que_hay_no_pide_contrasena() {
+  // Quien reenvía los ajustes enteros tal como los leyó no cambia la polaridad.
+  ajustes.salidas_activas_bajo = SALIDA_CALENTADOR;
+  Respuesta r = put_polaridad("{\"altitud_m\":450,\"salidas_activas_bajo\":[\"calentador\"]}",
+                              nullptr);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(450, ajustes.altitud_m);
+  TEST_ASSERT_EQUAL(SALIDA_CALENTADOR, ajustes.salidas_activas_bajo);
+  // Y cambiar otro ajuste no la toca.
+  TEST_ASSERT_EQUAL(200, put_ajustes("{\"calentador_instalado\":false}").codigo);
+  TEST_ASSERT_EQUAL(SALIDA_CALENTADOR, ajustes.salidas_activas_bajo);
+  TEST_ASSERT_EQUAL(SALIDA_CALENTADOR, ultimos_ajustes_guardados.salidas_activas_bajo);
+}
+
+void test_una_polaridad_que_no_vale_da_422_antes_de_pedir_nada() {
+  Respuesta r = put_polaridad("{\"salidas_activas_bajo\":[\"horno\"]}", nullptr);
+  espera_error(r, 422, "ajuste_invalido");
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "salidas_activas_bajo"));
+  TEST_ASSERT_EQUAL(0, ajustes_guardados);
+}
+
+void test_si_la_polaridad_no_se_guarda_no_cambia() {
+  ajustes_guardados_ok = false;
+  espera_error(put_polaridad(POLARIDAD_RELES, "Bearer clave-de-la-caja"), 500, "error_interno");
+  TEST_ASSERT_EQUAL(0, ajustes.salidas_activas_bajo);
+}
+
+void test_con_token_la_polaridad_se_cambia_con_la_misma_contrasena() {
+  // El token de las escrituras es la contraseña de actualización: una cabecera vale para
+  // las dos comprobaciones.
+  entorno.token = "clave-de-la-caja";
+  espera_error(put_polaridad(POLARIDAD_RELES, nullptr), 401, "no_autorizado");
+  TEST_ASSERT_EQUAL(200, put_polaridad(POLARIDAD_RELES, "Bearer clave-de-la-caja").codigo);
+  TEST_ASSERT_EQUAL(SALIDA_VENTILADOR | SALIDA_CALENTADOR, ajustes.salidas_activas_bajo);
 }
 
 void test_ajustes_metodo_no_permitido_lleva_allow() {
@@ -1305,7 +1400,7 @@ void test_put_ajustes_activa_el_sensor_de_nivel() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":true,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100}",
+    "\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.deposito_sensor);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.deposito_sensor);
@@ -1318,7 +1413,7 @@ void test_put_ajustes_cambia_la_potencia_del_ventilador() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(60, ajustes.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL(60, ultimos_ajustes_guardados.ventilador_potencia_pct);
@@ -1397,7 +1492,7 @@ void test_put_ajustes_activa_la_sonda_del_sustrato() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":true,"
-    "\"ventilador_potencia_pct\":100}",
+    "\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.sonda_sustrato);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.sonda_sustrato);
@@ -2048,6 +2143,12 @@ int main(int, char**) {
   RUN_TEST(test_put_ajustes_json_invalido_y_tipo);
   RUN_TEST(test_put_ajustes_cuerpo_demasiado_grande);
   RUN_TEST(test_put_ajustes_fallo_al_guardar);
+  RUN_TEST(test_cambiar_la_polaridad_pide_la_contrasena_de_actualizacion);
+  RUN_TEST(test_sin_contrasena_de_actualizacion_la_polaridad_no_se_cambia_por_la_api);
+  RUN_TEST(test_repetir_la_polaridad_que_hay_no_pide_contrasena);
+  RUN_TEST(test_una_polaridad_que_no_vale_da_422_antes_de_pedir_nada);
+  RUN_TEST(test_si_la_polaridad_no_se_guarda_no_cambia);
+  RUN_TEST(test_con_token_la_polaridad_se_cambia_con_la_misma_contrasena);
   RUN_TEST(test_ajustes_metodo_no_permitido_lleva_allow);
   RUN_TEST(test_ajustes_mientras_arranca);
   RUN_TEST(test_estado_dice_si_el_scd40_esta_configurado);

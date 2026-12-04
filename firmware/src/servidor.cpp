@@ -7,6 +7,7 @@
 #include "almacen.h"
 #include "nombre.h"
 #include "ota.h"
+#include "polaridad.h"
 #include "portal.h"
 #include "red.h"
 
@@ -232,6 +233,19 @@ const char* const CABECERA_HTML =
     "font-size:1rem}.error{color:#a00;font-weight:600}"
     "</style></head><body>";
 
+// Casillas de la polaridad de las salidas en el portal.
+struct SalidaPortal {
+  const char* campo;
+  const char* etiqueta;
+  uint8_t bit;
+};
+const SalidaPortal SALIDAS_PORTAL[] = {
+    {"bajo_atomizador_a", "Atomizador A (GPIO 25)", setops::SALIDA_ATOMIZADOR_A},
+    {"bajo_atomizador_b", "Atomizador B (GPIO 26)", setops::SALIDA_ATOMIZADOR_B},
+    {"bajo_ventilador", "Ventilador (GPIO 27)", setops::SALIDA_VENTILADOR},
+    {"bajo_calentador", "Calentador (GPIO 33)", setops::SALIDA_CALENTADOR},
+};
+
 String html(const String& texto) { return setops::escapar_html(texto.c_str()).c_str(); }
 
 void pagina_portal(const String& error) {
@@ -260,7 +274,27 @@ void pagina_portal(const String& error) {
             "<label><input type=\"checkbox\" name=\"calentador\" value=\"1\"";
   if (almacen::leer_calentador()) pagina += " checked";
   bool hay_clave_ota = !almacen::leer_clave_ota().empty();
-  pagina += "> Esta caja lleva calentador</label>"
+  pagina += "> Esta caja lleva calentador</label>";
+  uint8_t polaridad = almacen::leer_polaridad();
+  pagina += "<input type=\"hidden\" name=\"polaridad\" value=\"1\">"
+            "<label>Salidas que se activan a nivel bajo</label>";
+  for (const SalidaPortal& salida : SALIDAS_PORTAL) {
+    pagina += "<label style=\"font-weight:400;margin-top:.3rem\"><input type=\"checkbox\" "
+              "name=\"";
+    pagina += salida.campo;
+    pagina += "\" value=\"1\"";
+    if ((polaridad & salida.bit) != 0) pagina += " checked";
+    pagina += "> ";
+    pagina += salida.etiqueta;
+    pagina += "</label>";
+  }
+  pagina += "<small>Solo para módulos de relé que cierran con la entrada a masa y no traen "
+            "puente H/L; con MOSFET o relés normales, sin marcar. La carga va al borne "
+            "<strong>NO</strong> del relé, nunca al NC. Si no coincide con lo montado, la "
+            "carga queda encendida cuando debería estar apagada: compruébalo con la prueba "
+            "de salidas antes de conectar el calentador.";
+  if (hay_clave_ota) pagina += " Cambiarlo pide la contraseña de actualización actual.";
+  pagina += "</small>"
             "<label><input type=\"checkbox\" name=\"fuera_de_servicio\" value=\"1\"";
   if (almacen::leer_fuera_de_servicio()) pagina += " checked";
   pagina += "> Dejar la caja fuera de servicio</label>"
@@ -278,9 +312,9 @@ void pagina_portal(const String& error) {
     pagina += "<label for=\"ota_actual\">Contraseña de actualización actual</label>"
               "<input type=\"password\" id=\"ota_actual\" name=\"ota_actual\" "
               "maxlength=\"64\" autocomplete=\"current-password\">"
-              "<small>Solo hace falta para cambiar o quitar la contraseña, o para cambiar "
-              "la casilla de abajo. La WiFi, el nombre, el calentador y el fuera de "
-              "servicio se cambian sin ella.</small>";
+              "<small>Solo hace falta para cambiar o quitar la contraseña, para cambiar "
+              "la casilla de abajo o para cambiar la polaridad de una salida. La WiFi, el "
+              "nombre, el calentador y el fuera de servicio se cambian sin ella.</small>";
     pagina += "<label><input type=\"checkbox\" name=\"ota_quitar\" value=\"1\"> Quitar la "
               "contraseña y desactivar la actualización por WiFi</label>";
   }
@@ -307,6 +341,15 @@ void guardar_portal() {
   formulario.quitar_ota = web.hasArg("ota_quitar");
   formulario.api_protegida = web.hasArg("api_protegida");
   formulario.clave_ota_actual = web.arg("ota_actual").c_str();
+  // Sin el campo oculto que acompaña a las casillas (un formulario que no es el de esta
+  // página), la polaridad no se toca: unas casillas que faltan no son «todas a nivel alto».
+  if (web.hasArg("polaridad")) {
+    for (const SalidaPortal& salida : SALIDAS_PORTAL) {
+      if (web.hasArg(salida.campo)) formulario.salidas_activas_bajo |= salida.bit;
+    }
+  } else {
+    formulario.salidas_activas_bajo = almacen::leer_polaridad();
+  }
 
   setops::EstadoPortal estado;
   estado.ssid = red::ssid_configurado().c_str();
@@ -314,6 +357,7 @@ void guardar_portal() {
   // Contraseña de secrets.h: OTA habilitado sin ninguna en la NVS.
   estado.clave_ota_fija = entorno_api != nullptr && entorno_api->ota.habilitado;
   estado.api_protegida = almacen::leer_api_protegida();
+  estado.salidas_activas_bajo = almacen::leer_polaridad();
 
   // Todo o nada: si algo no vale (o falta la contraseña actual), no se guarda nada.
   setops::CambiosPortal cambios = setops::validar_portal(formulario, estado);
@@ -321,7 +365,8 @@ void guardar_portal() {
 
   String ssid = cambios.ssid.c_str();
   bool guardado =
-      almacen::guardar_nombre(cambios.nombre) && almacen::guardar_calentador(cambios.calentador);
+      almacen::guardar_nombre(cambios.nombre) &&
+      almacen::guardar_instalacion(cambios.calentador, cambios.salidas_activas_bajo);
   // Solo si cambia, para no gastar una escritura en cada paso por el portal. Se aplica
   // en el reinicio que viene ahora.
   if (guardado && cambios.fuera_de_servicio != almacen::leer_fuera_de_servicio()) {

@@ -2,6 +2,7 @@
 // desconocidos, tipos incorrectos e ida y vuelta por texto (NVS).
 #include <unity.h>
 
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -58,7 +59,7 @@ void test_fabrica() {
   TEST_ASSERT_EQUAL(100, a.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}",
       serializar_ajustes(a).c_str());
 }
 
@@ -191,8 +192,10 @@ void test_ida_y_vuelta_por_texto() {
   a.deposito_sensor = true;
   a.sonda_sustrato = true;
   a.ventilador_potencia_pct = 45;
+  a.salidas_activas_bajo = SALIDA_VENTILADOR | SALIDA_CALENTADOR;
   Ajustes leidos = ajustes_de_fabrica();
   TEST_ASSERT_TRUE(ajustes_desde_texto(serializar_ajustes(a), ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_EQUAL(SALIDA_VENTILADOR | SALIDA_CALENTADOR, leidos.salidas_activas_bajo);
   TEST_ASSERT_FALSE(leidos.calentador_instalado);
   TEST_ASSERT_EQUAL(2750, leidos.altitud_m);
   TEST_ASSERT_TRUE(leidos.co2_autocalibracion);
@@ -238,6 +241,61 @@ void test_texto_que_no_vale_no_toca_el_resultado() {
   }
 }
 
+// --- Polaridad de las salidas ---
+
+void test_la_polaridad_se_lee_como_lista_de_salidas() {
+  Ajustes r = ajustes_de_fabrica();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_EQUAL(0, r.salidas_activas_bajo);
+  TEST_ASSERT_TRUE(aplicar_sobre(ajustes_de_fabrica(),
+                                 "{\"salidas_activas_bajo\":[\"calentador\",\"ventilador\"]}", r,
+                                 errores));
+  TEST_ASSERT_EQUAL(SALIDA_VENTILADOR | SALIDA_CALENTADOR, r.salidas_activas_bajo);
+  // Sale siempre en el orden de la API, no en el que llegó.
+  TEST_ASSERT_NOT_NULL(strstr(serializar_ajustes(r).c_str(),
+                              "\"salidas_activas_bajo\":[\"ventilador\",\"calentador\"]"));
+  // La lista sustituye a la anterior entera: vacía = todas a nivel alto.
+  Ajustes vacia = r;
+  TEST_ASSERT_TRUE(aplicar_sobre(r, "{\"salidas_activas_bajo\":[]}", vacia, errores));
+  TEST_ASSERT_EQUAL(0, vacia.salidas_activas_bajo);
+  // Y un cambio de otro campo no la toca.
+  Ajustes otra = r;
+  TEST_ASSERT_TRUE(aplicar_sobre(r, "{\"altitud_m\":300}", otra, errores));
+  TEST_ASSERT_EQUAL(SALIDA_VENTILADOR | SALIDA_CALENTADOR, otra.salidas_activas_bajo);
+}
+
+void test_una_polaridad_que_no_vale_se_rechaza() {
+  const char* malas[] = {"true",
+                         "\"calentador\"",
+                         "null",
+                         "12",
+                         "{\"calentador\":true}",
+                         "[\"horno\"]",
+                         "[\"calentador\",\"calentador\"]",
+                         "[\"calentador\",1]",
+                         "[true]",
+                         "[\"Calentador\"]",
+                         "[\"\"]"};
+  for (const char* mala : malas) {
+    std::string json = std::string("{\"salidas_activas_bajo\":") + mala + "}";
+    espera_error(json.c_str(), "salidas_activas_bajo", MOTIVO_POLARIDAD_INVALIDA);
+  }
+}
+
+void test_el_texto_de_la_nvs_no_lleva_la_polaridad() {
+  // La polaridad se guarda en su propia clave: el texto de los ajustes sigue siendo el
+  // que entiende un firmware anterior, y leerlo no cambia la polaridad de la base.
+  Ajustes a = ajustes_de_fabrica();
+  a.salidas_activas_bajo = SALIDA_CALENTADOR;
+  std::string texto = serializar_ajustes(a, false);
+  TEST_ASSERT_NULL(strstr(texto.c_str(), "salidas_activas_bajo"));
+  Ajustes base = ajustes_de_fabrica();
+  base.salidas_activas_bajo = SALIDA_VENTILADOR;
+  Ajustes leidos = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(ajustes_desde_texto(texto, base, leidos));
+  TEST_ASSERT_EQUAL(SALIDA_VENTILADOR, leidos.salidas_activas_bajo);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fabrica);
@@ -252,5 +310,8 @@ int main(int, char**) {
   RUN_TEST(test_los_ajustes_guardados_por_un_firmware_anterior_quedan_sin_sensor_de_nivel);
   RUN_TEST(test_texto_incompleto_toma_lo_que_falta_de_la_base);
   RUN_TEST(test_texto_que_no_vale_no_toca_el_resultado);
+  RUN_TEST(test_la_polaridad_se_lee_como_lista_de_salidas);
+  RUN_TEST(test_una_polaridad_que_no_vale_se_rechaza);
+  RUN_TEST(test_el_texto_de_la_nvs_no_lleva_la_polaridad);
   return UNITY_END();
 }

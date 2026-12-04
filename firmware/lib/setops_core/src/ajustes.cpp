@@ -13,6 +13,7 @@ const char* const CAMPO_AUTOCALIBRACION = "co2_autocalibracion";
 const char* const CAMPO_DEPOSITO = "deposito_sensor";
 const char* const CAMPO_SUSTRATO = "sonda_sustrato";
 const char* const CAMPO_POTENCIA = "ventilador_potencia_pct";
+const char* const CAMPO_POLARIDAD = "salidas_activas_bajo";
 
 bool asignar_booleano(const char* campo, JsonVariantConst valor, bool& destino,
                       std::vector<DetalleError>& errores) {
@@ -80,6 +81,7 @@ Ajustes ajustes_de_fabrica() {
   a.deposito_sensor = false;
   a.sonda_sustrato = false;
   a.ventilador_potencia_pct = VENTILADOR_POTENCIA_MAXIMA_PCT;
+  a.salidas_activas_bajo = 0;
   return a;
 }
 
@@ -103,6 +105,10 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
       asignar_booleano(CAMPO_SUSTRATO, par.value(), candidatos.sonda_sustrato, errores);
     } else if (std::strcmp(nombre, CAMPO_POTENCIA) == 0) {
       asignar_potencia(par.value(), candidatos.ventilador_potencia_pct, errores);
+    } else if (std::strcmp(nombre, CAMPO_POLARIDAD) == 0) {
+      if (!polaridad_desde_json(par.value(), candidatos.salidas_activas_bajo)) {
+        errores.push_back({CAMPO_POLARIDAD, MOTIVO_POLARIDAD_INVALIDA});
+      }
     } else {
       errores.push_back({nombre, "campo desconocido"});
     }
@@ -113,18 +119,21 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
   return true;
 }
 
-void ajustes_a_json(const Ajustes& ajustes, JsonObject destino) {
+void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polaridad) {
   destino[CAMPO_CALENTADOR] = ajustes.calentador_instalado;
   destino[CAMPO_ALTITUD] = ajustes.altitud_m;
   destino[CAMPO_AUTOCALIBRACION] = ajustes.co2_autocalibracion;
   destino[CAMPO_DEPOSITO] = ajustes.deposito_sensor;
   destino[CAMPO_SUSTRATO] = ajustes.sonda_sustrato;
   destino[CAMPO_POTENCIA] = ajustes.ventilador_potencia_pct;
+  if (con_polaridad) {
+    polaridad_a_json(ajustes.salidas_activas_bajo, destino[CAMPO_POLARIDAD].to<JsonArray>());
+  }
 }
 
-std::string serializar_ajustes(const Ajustes& ajustes) {
+std::string serializar_ajustes(const Ajustes& ajustes, bool con_polaridad) {
   JsonDocument documento;
-  ajustes_a_json(ajustes, documento.to<JsonObject>());
+  ajustes_a_json(ajustes, documento.to<JsonObject>(), con_polaridad);
   std::string texto;
   serializeJson(documento, texto);
   return texto;

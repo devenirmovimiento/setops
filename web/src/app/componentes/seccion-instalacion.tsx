@@ -1,10 +1,11 @@
 // Sección «Ajustes de la instalación» del panel de una estación: los formularios si el
-// firmware anuncia las capacidades `ajustes` y `calibracion_co2`, y si no, qué hace falta.
+// firmware anuncia las capacidades `ajustes`, `polaridad` y `calibracion_co2`, y si no, qué
+// hace falta.
 
 import type { ReactNode } from "react";
 import { CAPACIDADES, type Ajustes } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
-import { FormularioAjustes, FormularioCalibracion } from "./formularios-instalacion";
+import { FormularioAjustes, FormularioCalibracion, FormularioPolaridad } from "./formularios-instalacion";
 import { NoDisponible, Seccion } from "./compartidos";
 
 export function SeccionInstalacion({
@@ -68,6 +69,21 @@ export function SeccionInstalacion({
     );
   }
 
+  // La polaridad de las salidas, si el firmware la guarda como ajuste (capacidad `polaridad`).
+  let contenidoPolaridad: ReactNode = null;
+  if (!incompatible && conAjustes && ajustes) {
+    contenidoPolaridad =
+      ajustes.salidas_activas_bajo !== undefined ? (
+        <FormularioPolaridad estacionId={estacion.id} salidas={ajustes.salidas_activas_bajo} />
+      ) : (
+        <NoDisponible data-sin-capacidad="polaridad">
+          El firmware de esta estación fija al compilar si cada salida se activa a nivel alto o bajo (capacidad{" "}
+          <code>polaridad</code>). Actualízalo para cambiarlo desde aquí; si la placa lleva relés activos a nivel
+          bajo, actualízala con el binario del entorno <code>esp32dev-reles</code> para que conserve su polaridad.
+        </NoDisponible>
+      );
+  }
+
   let contenidoCalibracion: ReactNode = null;
   if (!incompatible && estacion.capacidades !== null) {
     contenidoCalibracion = conCalibracion ? (
@@ -84,6 +100,7 @@ export function SeccionInstalacion({
     <Seccion id="instalacion" titulo="Ajustes de la instalación">
       <div className="consignas">
         {contenidoAjustes}
+        {contenidoPolaridad}
         {contenidoCalibracion}
       </div>
     </Seccion>

@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { POTENCIAS_VENTILADOR } from "@/lib/api-estacion/ajustes";
-import type { Ajustes } from "@/lib/api-estacion/tipos";
+import { POTENCIAS_VENTILADOR, mismasSalidas } from "@/lib/api-estacion/ajustes";
+import { IDS_ACTUADOR, NOMBRES_ACTUADOR, type Ajustes, type IdActuador } from "@/lib/api-estacion/tipos";
 import {
   REFERENCIA_CO2_POR_DEFECTO_PPM,
   TEXTO_RANGO_ALTITUD,
@@ -19,8 +19,10 @@ import { useBaseEditable } from "./usar-base-editable";
 import {
   calibrarCo2,
   cambiarAjustes,
+  cambiarPolaridad,
   type EstadoAccionAjustes,
   type EstadoAccionCalibracion,
+  type EstadoAccionPolaridad,
 } from "../estaciones/[id]/acciones";
 
 function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
@@ -238,6 +240,125 @@ export function FormularioAjustes({
         </button>
         <span className="ayuda">
           {modificado ? "Hay cambios sin aplicar." : "El formulario muestra los ajustes en uso."}
+        </span>
+      </div>
+
+      <MensajeResultado resultado={resultado} />
+    </form>
+  );
+}
+
+const PINES_SALIDA: Record<IdActuador, number> = { atomizador_a: 25, atomizador_b: 26, ventilador: 27, calentador: 33 };
+
+/**
+ * Qué salidas se activan con el pin a nivel bajo (`salidas_activas_bajo` en
+ * `PUT /api/ajustes`). Va aparte de los demás ajustes: pide confirmar y la contraseña de
+ * actualización, que se escribe en cada envío (la web no la guarda), y reinicia la estación.
+ */
+export function FormularioPolaridad({ estacionId, salidas }: { estacionId: number; salidas: IdActuador[] }) {
+  const [resultado, accion, enviando] = useActionState<EstadoAccionPolaridad | null, FormData>(
+    cambiarPolaridad,
+    null,
+  );
+  const [confirmado, setConfirmado] = useState(false);
+  const { valores, setValores, valoresBase, modificado } = useBaseEditable<IdActuador[], IdActuador[]>(
+    salidas,
+    resultado
+      ? { marca: resultado.marca, ok: resultado.ok, valor: resultado.ajustes?.salidas_activas_bajo ?? null }
+      : null,
+    // Otra polaridad pide confirmar otra vez.
+    { valoresDe: (v) => v, iguales: mismasSalidas, alConfirmar: () => setConfirmado(false) },
+  );
+  const marcar = (id: IdActuador, marcada: boolean) =>
+    setValores((v) => IDS_ACTUADOR.filter((otra) => (otra === id ? marcada : v.includes(otra))));
+
+  return (
+    <form action={accion} className="formulario-consignas formulario-polaridad" data-polaridad>
+      <input type="hidden" name="estacion_id" value={estacionId} />
+      <fieldset>
+        <legend>Polaridad de las salidas</legend>
+        <p className="ayuda">
+          Cómo se activa lo que hay conectado a cada salida de la placa. Un MOSFET y la mayoría de los módulos de
+          relé se activan con el pin a <strong>nivel alto</strong>: es lo normal y va sin marcar. Marca solo las
+          salidas que lleven un módulo de relé que cierra con la entrada a masa (activo a nivel bajo) y no tenga
+          puente H/L.
+        </p>
+        <p className="aviso-prueba" role="note">
+          Con un relé activo a nivel bajo la carga va al borne <strong>NO</strong> (normalmente abierto), nunca al
+          NC: así sigue apagada mientras la placa arranca, se reinicia o se queda sin alimentación. Si lo marcado
+          aquí no coincide con lo montado, esa salida queda <strong>encendida cuando el control la quiere
+          apagada</strong>, sin tiempo máximo que la corte: desconecta el calentador y los atomizadores antes de
+          cambiarlo y comprueba cada salida con la prueba de salidas.
+        </p>
+        {IDS_ACTUADOR.map((id) => (
+          <div key={id} className={`casilla${valores.includes(id) !== valoresBase.includes(id) ? " cambiado" : ""}`}>
+            <input
+              id={`polaridad-${id}`}
+              type="checkbox"
+              name={`bajo_${id}`}
+              checked={valores.includes(id)}
+              onChange={(e) => marcar(id, e.target.checked)}
+            />
+            <label htmlFor={`polaridad-${id}`}>
+              {NOMBRES_ACTUADOR[id]} (GPIO {PINES_SALIDA[id]}) se activa a nivel bajo
+            </label>
+          </div>
+        ))}
+        {valores.includes("ventilador") ? (
+          <p className="ayuda">
+            Con el ventilador activo a nivel bajo (un relé) no hay regulación de potencia: gira siempre al 100 %.
+          </p>
+        ) : null}
+        {modificado ? (
+          <>
+            <div className="casilla">
+              <input
+                id="polaridad-confirmar"
+                type="checkbox"
+                name="confirmar"
+                checked={confirmado}
+                onChange={(e) => setConfirmado(e.target.checked)}
+              />
+              <label htmlFor="polaridad-confirmar">
+                He comprobado cómo se activa cada módulo y las cargas con relé van al borne NO
+              </label>
+            </div>
+            <div className="campos">
+              <div className="campo">
+                <label htmlFor="polaridad-clave">Contraseña de actualización de la estación</label>
+                <input
+                  id="polaridad-clave"
+                  name="clave"
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={64}
+                  autoComplete="off"
+                  disabled={enviando}
+                  aria-describedby="polaridad-clave-ayuda"
+                />
+                <small id="polaridad-clave-ayuda" className="ayuda">
+                  La que se puso en el portal de configuración de la caja. La web no la guarda.
+                </small>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </fieldset>
+
+      <div className="fila acciones-consignas">
+        <button type="submit" disabled={enviando || !modificado || !confirmado}>
+          {enviando ? "Guardando…" : "Guardar y reiniciar la estación"}
+        </button>
+        <button type="button" className="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
+          Deshacer cambios
+        </button>
+        <span className="ayuda">
+          {modificado
+            ? confirmado
+              ? "Al guardar, la estación se reinicia y deja de responder unos segundos."
+              : "Marca la casilla de confirmación para poder guardar."
+            : "El formulario muestra la polaridad guardada en la estación."}
         </span>
       </div>
 

@@ -19,6 +19,7 @@
 #include "diagnostico.h"
 #include "historial.h"
 #include "nombre.h"
+#include "polaridad.h"
 #include "red.h"
 #include "salidas.h"
 #include "servidor.h"
@@ -183,14 +184,16 @@ setops::Instantanea instantanea() {
   foto.sustrato = sonda_sustrato::sonda().seguimiento();
   foto.sustrato_c = sonda_sustrato::sonda().temperatura_c();
   setops::volcar_actuadores(lazo.salidas(), foto);
+  // La polaridad que usan los pines (la del arranque), no la que haya pendiente de reinicio.
+  uint8_t polaridad = salidas::polaridad();
   foto.atomizador_a.pin = PIN_ATOMIZADOR_A;
-  foto.atomizador_a.activo_bajo = SETOPS_ATOMIZADOR_A_ACTIVO_BAJO;
+  foto.atomizador_a.activo_bajo = (polaridad & setops::SALIDA_ATOMIZADOR_A) != 0;
   foto.atomizador_b.pin = PIN_ATOMIZADOR_B;
-  foto.atomizador_b.activo_bajo = SETOPS_ATOMIZADOR_B_ACTIVO_BAJO;
+  foto.atomizador_b.activo_bajo = (polaridad & setops::SALIDA_ATOMIZADOR_B) != 0;
   foto.ventilador.pin = PIN_VENTILADOR;
-  foto.ventilador.activo_bajo = SETOPS_VENTILADOR_ACTIVO_BAJO;
+  foto.ventilador.activo_bajo = (polaridad & setops::SALIDA_VENTILADOR) != 0;
   foto.calentador.pin = PIN_CALENTADOR;
-  foto.calentador.activo_bajo = SETOPS_CALENTADOR_ACTIVO_BAJO;
+  foto.calentador.activo_bajo = (polaridad & setops::SALIDA_CALENTADOR) != 0;
   foto.ota = actualizador::info();
   foto.diagnostico.motivo_reinicio = motivo_reinicio;
   foto.diagnostico.memoria_libre_bytes = ESP.getFreeHeap();
@@ -242,7 +245,11 @@ void atender_boton(uint32_t ahora_ms) {
 }  // namespace
 
 void setup() {
-  salidas::iniciar();
+  // Lo primero, la polaridad de las salidas (NVS) y los pines apagados con ella: nada más
+  // se hace antes, ni abrir el puerto serie. Hasta aquí los pines siguen como los deja el
+  // reset, en alta impedancia, y la etapa de potencia en reposo (docs/hardware.md).
+  bool nvs_abierta = almacen::iniciar();
+  salidas::iniciar(almacen::leer_polaridad());
   pinMode(PIN_BOTON_PORTAL, INPUT_PULLUP);
   // Se configura siempre, lleve o no flotador la caja: solo se lee con el ajuste activado.
   pinMode(PIN_NIVEL_DEPOSITO, INPUT_PULLUP);
@@ -253,7 +260,11 @@ void setup() {
   motivo_reinicio = setops::texto_motivo_reinicio(static_cast<int>(esp_reset_reason()));
   Serial.printf("[setops] Motivo del reinicio: %s\n", motivo_reinicio);
 
-  almacen::iniciar();
+  if (!nvs_abierta) {
+    Serial.println("[nvs] No se pudo abrir el almacenamiento; se usan valores de fábrica");
+  }
+  Serial.printf("[salidas] Activas a nivel bajo: %s\n",
+                setops::texto_polaridad(salidas::polaridad()).c_str());
   // Cierra el arranque anterior con el último uptime que guardó y apunta este. Luego el
   // uptime vuelve a 0: si este arranque cae antes de una hora, duró menos de una hora.
   registro = almacen::leer_registro();
@@ -279,7 +290,13 @@ void setup() {
   entorno.consignas = &consignas;
   entorno.guardar = almacen::guardar_consignas;
   entorno.ajustes = &ajustes;
-  entorno.guardar_ajustes = almacen::guardar_ajustes;
+  // Una polaridad nueva no se lleva a los pines en marcha: se guarda y la placa se
+  // reinicia, con todo apagado antes (loop()) y la nueva puesta desde el primer momento.
+  entorno.guardar_ajustes = [](const setops::Ajustes& nuevos) {
+    if (!almacen::guardar_ajustes(nuevos)) return false;
+    if (nuevos.salidas_activas_bajo != salidas::polaridad()) servidor::programar_reinicio();
+    return true;
+  };
   entorno.calibrar_co2 = [](int referencia_ppm) {
     return bus_sensores::recalibrar_co2(referencia_ppm, uptime_s());
   };

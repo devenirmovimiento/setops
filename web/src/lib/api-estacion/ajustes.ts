@@ -3,7 +3,7 @@
 // copia la usan el simulador y la web para avisar antes de enviar. Si cambian los
 // rangos, cambian en los tres sitios a la vez.
 
-import type { Ajustes, DetalleError } from "./tipos";
+import { IDS_ACTUADOR, type Ajustes, type DetalleError, type IdActuador } from "./tipos";
 
 export const ALTITUD_MINIMA_M = 0;
 export const ALTITUD_MAXIMA_M = 3000;
@@ -16,10 +16,37 @@ export const POTENCIAS_VENTILADOR: readonly number[] = Array.from(
   (_, i) => VENTILADOR_POTENCIA_MINIMA_PCT + i * VENTILADOR_POTENCIA_PASO_PCT,
 );
 
+export const MOTIVO_POLARIDAD_INVALIDA =
+  "debe ser una lista con atomizador_a, atomizador_b, ventilador o calentador, sin repetir";
+
 /**
- * Valores de fábrica de un firmware con las capacidades `deposito`, `sustrato` y
- * `ventilador_pwm`: con calentador, a nivel del mar, sin autocalibración del CO₂, sin sensor
- * de nivel en el depósito, sin sonda en el sustrato y con el ventilador al 100 %.
+ * Lee `salidas_activas_bajo`: una lista de ids de actuador sin repetir. La devuelve en el
+ * orden de la API (atomizador_a… calentador), o `null` si no vale.
+ */
+export function leerSalidasActivasBajo(v: unknown): IdActuador[] | null {
+  if (!Array.isArray(v)) return null;
+  const ids: readonly string[] = IDS_ACTUADOR;
+  if (v.some((x) => typeof x !== "string" || !ids.includes(x))) return null;
+  if (new Set(v).size !== v.length) return null;
+  return IDS_ACTUADOR.filter((id) => v.includes(id));
+}
+
+/** `true` si las dos listas marcan las mismas salidas, en el orden que sea. */
+export function mismasSalidas(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
+/** `true` si un valor de los ajustes (escalar o la lista de salidas) es igual a otro. */
+export function mismoValorDeAjuste(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) return mismasSalidas(a, b);
+  return a === b;
+}
+
+/**
+ * Valores de fábrica de un firmware con las capacidades `deposito`, `sustrato`,
+ * `ventilador_pwm` y `polaridad`: con calentador, a nivel del mar, sin autocalibración del
+ * CO₂, sin sensor de nivel en el depósito, sin sonda en el sustrato, con el ventilador al
+ * 100 % y todas las salidas activas a nivel alto.
  */
 export const AJUSTES_DE_FABRICA: Ajustes = {
   calentador_instalado: true,
@@ -28,6 +55,7 @@ export const AJUSTES_DE_FABRICA: Ajustes = {
   deposito_sensor: false,
   sonda_sustrato: false,
   ventilador_potencia_pct: VENTILADOR_POTENCIA_MAXIMA_PCT,
+  salidas_activas_bajo: [],
 };
 
 /** `true` si esos ajustes traen `deposito_sensor` (firmware con la capacidad `deposito`). */
@@ -66,16 +94,29 @@ export function sinPotenciaVentilador(a: Ajustes): Ajustes {
   return resto;
 }
 
+/** `true` si esos ajustes traen `salidas_activas_bajo` (firmware con la capacidad `polaridad`). */
+export function conPolaridad(a: Ajustes): a is Ajustes & { salidas_activas_bajo: IdActuador[] } {
+  return a.salidas_activas_bajo !== undefined;
+}
+
+/** Los mismos ajustes sin `salidas_activas_bajo`, como los da un firmware sin la capacidad `polaridad`. */
+export function sinPolaridad(a: Ajustes): Ajustes {
+  const { salidas_activas_bajo: _sin, ...resto } = a;
+  void _sin;
+  return resto;
+}
+
 /**
  * Los valores de fábrica con los mismos campos opcionales que trae `visto` (lo que un
- * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor`, sin `sonda_sustrato` o sin
- * `ventilador_potencia_pct` si ese firmware no los conoce.
+ * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor`, sin `sonda_sustrato`, sin
+ * `ventilador_potencia_pct` o sin `salidas_activas_bajo` si ese firmware no los conoce.
  */
 export function ajustesDeFabricaComo(visto: unknown): Ajustes {
   let base = AJUSTES_DE_FABRICA;
   if (!esObjeto(visto) || !("deposito_sensor" in visto)) base = sinSensorDeposito(base);
   if (!esObjeto(visto) || !("sonda_sustrato" in visto)) base = sinSondaSustrato(base);
   if (!esObjeto(visto) || !("ventilador_potencia_pct" in visto)) base = sinPotenciaVentilador(base);
+  if (!esObjeto(visto) || !("salidas_activas_bajo" in visto)) base = sinPolaridad(base);
   return base;
 }
 
@@ -132,6 +173,14 @@ export function combinarYValidarAjustes(actuales: Ajustes, cambio: unknown): Res
           resultado.ventilador_potencia_pct = valor;
         }
         break;
+      case "salidas_activas_bajo": {
+        // Y con la capacidad `polaridad`.
+        const salidas = leerSalidasActivasBajo(valor);
+        if (!conPolaridad(actuales)) detalles.push({ campo, motivo: "campo desconocido" });
+        else if (salidas === null) detalles.push({ campo, motivo: MOTIVO_POLARIDAD_INVALIDA });
+        else resultado.salidas_activas_bajo = salidas;
+        break;
+      }
       case "altitud_m":
         if (typeof valor !== "number" || !Number.isInteger(valor)) {
           detalles.push({ campo, motivo: "debe ser un número entero" });

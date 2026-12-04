@@ -3,6 +3,8 @@
 // campos, llama a validar_portal() y escribe en la NVS lo que esta decide.
 #pragma once
 
+#include <stdint.h>
+
 #include <string>
 
 namespace setops {
@@ -18,6 +20,8 @@ struct FormularioPortal {
   bool quitar_ota = false;
   bool api_protegida = false;
   std::string clave_ota_actual;  // «Contraseña de actualización actual»
+  // Casillas «se activa a nivel bajo» de cada salida: máscara de SALIDA_* (polaridad.h).
+  uint8_t salidas_activas_bajo = 0;
 };
 
 // Lo que la estación tiene guardado cuando llega el formulario.
@@ -27,6 +31,7 @@ struct EstadoPortal {
   // Hay contraseña de actualización de secrets.h (y ninguna en la NVS que la tape).
   bool clave_ota_fija = false;
   bool api_protegida = false;  // la casilla del token, tal como está guardada
+  uint8_t salidas_activas_bajo = 0;  // la polaridad guardada
 };
 
 enum class CambioClaveOta { conservar, guardar, borrar };
@@ -44,17 +49,21 @@ struct CambiosPortal {
   CambioClaveOta clave_ota = CambioClaveOta::conservar;
   std::string clave_ota_nueva;  // solo con CambioClaveOta::guardar
   bool api_protegida = false;
+  uint8_t salidas_activas_bajo = 0;
 };
 
 // true si el formulario cambia la contraseña de actualización, la quita o cambia la
 // casilla del token respecto a lo guardado.
 bool portal_toca_la_clave_ota(const FormularioPortal& formulario, const EstadoPortal& estado);
 
+// true si el formulario cambia la polaridad de alguna salida respecto a lo guardado.
+bool portal_cambia_la_polaridad(const FormularioPortal& formulario, const EstadoPortal& estado);
+
 // Valida el formulario entero. Con una contraseña de actualización guardada en la NVS,
-// todo lo que la cambie, la quite o cambie la casilla del token exige la actual (se
-// compara en tiempo constante, como en `POST /api/ota`); sin ella, ni siquiera la WiFi
-// o el nombre de esa petición se guardan. Cambiar solo la WiFi, el nombre, el
-// calentador o si la caja está fuera de servicio no la pide.
+// todo lo que la cambie, la quite, cambie la casilla del token o cambie la polaridad de
+// una salida exige la actual (se compara en tiempo constante, como en `POST /api/ota`);
+// sin ella, ni siquiera la WiFi o el nombre de esa petición se guardan. Cambiar solo la
+// WiFi, el nombre, el calentador o si la caja está fuera de servicio no la pide.
 CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPortal& estado);
 
 }  // namespace setops

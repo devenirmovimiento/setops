@@ -11,6 +11,9 @@ import { fileURLToPath } from "node:url";
 import {
   AJUSTES_DE_FABRICA,
   combinarYValidarAjustes,
+  leerSalidasActivasBajo,
+  mismasSalidas,
+  sinPolaridad,
   sinPotenciaVentilador,
   sinSensorDeposito,
   sinSondaSustrato,
@@ -129,6 +132,18 @@ export interface OpcionesSimulador {
    * imitan firmwares todavía anteriores.
    */
   sinVentiladorPwm?: boolean;
+  /**
+   * Salidas que se activan a nivel bajo de fábrica (como compilar el firmware con el
+   * entorno `esp32dev-reles`): es el valor de `salidas_activas_bajo` si no hay otro
+   * guardado en `archivoAjustes`.
+   */
+  salidasActivasBajo?: IdActuador[];
+  /**
+   * Imita un firmware que fija la polaridad al compilar: sin la capacidad `polaridad` ni
+   * `salidas_activas_bajo` en `/api/ajustes`. También lo hacen `sinVentiladorPwm`,
+   * `sinSustrato` y `sinDeposito`, que imitan firmwares todavía anteriores.
+   */
+  sinPolaridad?: boolean;
   /**
    * Imita un firmware anterior a la nebulización por ráfagas: sin la capacidad `rafagas`,
    * sus consignas no traen `humedad.rafaga_s` ni `humedad.reposo_s` y un `PUT` con ellos
@@ -394,6 +409,8 @@ export class EstacionSimulada {
   readonly conSustrato: boolean;
   /** `false` imita un firmware sin potencia regulable del ventilador (opción `sinVentiladorPwm`). */
   readonly conVentiladorPwm: boolean;
+  /** La polaridad es un ajuste (capacidad `polaridad`); si no, se fija «al compilar». */
+  readonly conPolaridad: boolean;
   /** Grados que el sustrato está por encima del aire. Se cambia en los tests y con «f calor». */
   sustratoExceso_c = 2.5;
   /** Desde cuándo (uptime_s) no contesta la sonda del sustrato, o `null` si va bien. */
@@ -512,6 +529,8 @@ export class EstacionSimulada {
     this.conSustrato = this.conDeposito && !(opciones.sinSustrato ?? false);
     // Y la potencia del ventilador, después de la sonda.
     this.conVentiladorPwm = this.conSustrato && !(opciones.sinVentiladorPwm ?? false);
+    // Y la polaridad como ajuste, después de la potencia.
+    this.conPolaridad = this.conVentiladorPwm && !(opciones.sinPolaridad ?? false);
     this.conNombre = !(opciones.sinNombre ?? false);
     this.ambiente = opciones.ambiente ?? "constante";
     this.fisica = opciones.fisica ?? "juguete";
@@ -542,8 +561,15 @@ export class EstacionSimulada {
       sonda_sustrato: opciones.sondaSustrato ?? false,
     };
     const conSonda = this.conSustrato ? fabrica : sinSondaSustrato(fabrica);
-    const conocidos = this.conVentiladorPwm ? conSonda : sinPotenciaVentilador(conSonda);
+    const conPotencia = this.conVentiladorPwm ? conSonda : sinPotenciaVentilador(conSonda);
+    const conocidos = this.conPolaridad
+      ? { ...conPotencia, salidas_activas_bajo: leerSalidasActivasBajo(opciones.salidasActivasBajo ?? []) ?? [] }
+      : sinPolaridad(conPotencia);
     this.ajustes = this.leerAjustesGuardados(this.conDeposito ? conocidos : sinSensorDeposito(conocidos));
+    // Como el firmware al arrancar: los pines usan la polaridad guardada.
+    this.activoBajo = Object.fromEntries(
+      (this.ajustes.salidas_activas_bajo ?? opciones.salidasActivasBajo ?? []).map((id) => [id, true]),
+    );
     this.actuadores = {
       atomizador_a: actuador(),
       atomizador_b: actuador(),
@@ -592,6 +618,9 @@ export class EstacionSimulada {
       }
       if (!this.conVentiladorPwm && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).ventilador_potencia_pct;
+      }
+      if (!this.conPolaridad && typeof guardado === "object" && guardado !== null) {
+        delete (guardado as Record<string, unknown>).salidas_activas_bajo;
       }
       const r = combinarYValidarAjustes(fabrica, guardado);
       if (r.ok) return r.ajustes;
@@ -804,6 +833,7 @@ export class EstacionSimulada {
         ...(this.conDeposito ? [CAPACIDADES.deposito] : []),
         ...(this.conSustrato ? [CAPACIDADES.sustrato] : []),
         ...(this.conVentiladorPwm ? [CAPACIDADES.ventilador_pwm] : []),
+        ...(this.conPolaridad ? [CAPACIDADES.polaridad] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -835,6 +865,15 @@ export class EstacionSimulada {
         this.reiniciando = false;
       });
     });
+  }
+
+  /**
+   * La polaridad guardada ha cambiado (`PUT /api/ajustes`): la placa se reinicia y arranca
+   * con ella en los pines. El firmware tarda un par de segundos; aquí es inmediato.
+   */
+  reiniciarPorPolaridad(): void {
+    this.activoBajo = Object.fromEntries((this.ajustes.salidas_activas_bajo ?? []).map((id) => [id, true]));
+    this.reiniciar("reinicio_pedido");
   }
 
   /**
@@ -1786,12 +1825,41 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         if (!r.ok) {
           return error(res, 422, "ajuste_invalido", "Hay ajustes que no valen; no se ha cambiado nada", r.detalles);
         }
+        // Cambiar la polaridad pide siempre la contraseña de actualización, como el firmware.
+        const cambiaPolaridad = !mismasSalidas(
+          r.ajustes.salidas_activas_bajo ?? [],
+          estacion.ajustes.salidas_activas_bajo ?? [],
+        );
+        if (cambiaPolaridad) {
+          if (estacion.claveOta === null) {
+            return error(
+              res,
+              403,
+              "polaridad_protegida",
+              "Esta estación no tiene contraseña de actualización: ponle una en el portal para poder cambiar la polaridad de sus salidas (o cámbiala en el propio portal). No se ha cambiado nada",
+            );
+          }
+          const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
+          if (!m || !mismaClave(m[1], estacion.claveOta)) {
+            return error(
+              res,
+              401,
+              "no_autorizado",
+              "Cambiar la polaridad de las salidas pide la contraseña de actualización: falta o no es correcta; no se ha cambiado nada",
+              [],
+              { "WWW-Authenticate": "Bearer" },
+            );
+          }
+        }
         try {
           estacion.aplicarAjustes(r.ajustes);
         } catch (e) {
           return error(res, 500, "error_interno", `No se pudieron guardar los ajustes: ${(e as Error).message}`);
         }
-        return enviar(res, 200, estacion.ajustes);
+        enviar(res, 200, estacion.ajustes);
+        // Y la aplica reiniciándose, como el firmware: los pines no cambian en marcha.
+        if (cambiaPolaridad) estacion.reiniciarPorPolaridad();
+        return;
       }
       const r = combinarYValidar(estacion.consignas, cuerpo);
       if (!r.ok) {

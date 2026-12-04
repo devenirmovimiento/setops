@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-#define SETOPS_VERSION "0.15.0"
+#define SETOPS_VERSION "0.16.0"
 #define SETOPS_HARDWARE "esp32-devkit-38"
 
 // Bus I2C compartido por el SHT45 (0x44) y el SCD40 (0x62).
@@ -12,7 +12,7 @@ constexpr uint8_t PIN_I2C_SDA = 21;
 constexpr uint8_t PIN_I2C_SCL = 22;
 
 // Salidas de los actuadores (puerta de los MOSFET; nivel alto = encendido, salvo las
-// marcadas como activas a nivel bajo más abajo).
+// que el ajuste `salidas_activas_bajo` marque como activas a nivel bajo).
 constexpr uint8_t PIN_ATOMIZADOR_A = 25;
 constexpr uint8_t PIN_ATOMIZADOR_B = 26;
 constexpr uint8_t PIN_VENTILADOR = 27;
@@ -20,15 +20,18 @@ constexpr uint8_t PIN_CALENTADOR = 33;
 
 // PWM del ventilador (periférico LEDC): 25 kHz, por encima de lo que se oye, y 10 bits
 // (a 25 kHz el reloj de 80 MHz da para 11 como mucho). La potencia es el ajuste
-// `ventilador_potencia_pct`. Con la salida en relé (SETOPS_VENTILADOR_ACTIVO_BAJO) no hay
+// `ventilador_potencia_pct`. Con la salida activa a nivel bajo (un relé) no hay
 // PWM: un relé no conmuta a esa frecuencia y el ventilador va siempre al 100 %.
 constexpr uint32_t VENTILADOR_PWM_HZ = 25000;
 constexpr uint8_t VENTILADOR_PWM_BITS = 10;
 
-// Salidas activas a nivel bajo: para módulos de relé que se activan con la entrada a
-// masa y no traen puente H/L. Se fijan al compilar (entorno esp32dev-reles de
-// platformio.ini) y la carga va al borne NO del relé. Al arrancar, y mientras la placa
-// se reinicia, la entrada queda al aire y el relé en reposo: la carga sigue apagada.
+// Polaridad de fábrica de cada salida: 1 = se activa con el pin a nivel bajo (módulos de
+// relé que cierran con la entrada a masa y no traen puente H/L; la carga va al borne NO).
+// Solo cuenta la primera vez que la placa arranca con un firmware que guarda la polaridad
+// (0.16.0 o posterior): ese arranque la escribe en la NVS y desde entonces manda lo
+// guardado (ajuste `salidas_activas_bajo`, portal o PUT /api/ajustes), con cualquier
+// binario. El entorno esp32dev-reles de platformio.ini las pone a 1 para el ventilador y
+// el calentador.
 #ifndef SETOPS_ATOMIZADOR_A_ACTIVO_BAJO
 #define SETOPS_ATOMIZADOR_A_ACTIVO_BAJO 0
 #endif
