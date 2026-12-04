@@ -10,6 +10,7 @@ namespace {
 const char* const CAMPO_CALENTADOR = "calentador_instalado";
 const char* const CAMPO_ALTITUD = "altitud_m";
 const char* const CAMPO_AUTOCALIBRACION = "co2_autocalibracion";
+const char* const CAMPO_DEPOSITO = "deposito_sensor";
 
 bool asignar_booleano(const char* campo, JsonVariantConst valor, bool& destino,
                       std::vector<DetalleError>& errores) {
@@ -48,6 +49,7 @@ Ajustes ajustes_de_fabrica() {
   a.calentador_instalado = true;
   a.altitud_m = 0;
   a.co2_autocalibracion = false;
+  a.deposito_sensor = false;
   return a;
 }
 
@@ -65,6 +67,8 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
     } else if (std::strcmp(nombre, CAMPO_AUTOCALIBRACION) == 0) {
       asignar_booleano(CAMPO_AUTOCALIBRACION, par.value(), candidatos.co2_autocalibracion,
                        errores);
+    } else if (std::strcmp(nombre, CAMPO_DEPOSITO) == 0) {
+      asignar_booleano(CAMPO_DEPOSITO, par.value(), candidatos.deposito_sensor, errores);
     } else {
       errores.push_back({nombre, "campo desconocido"});
     }
@@ -79,6 +83,7 @@ void ajustes_a_json(const Ajustes& ajustes, JsonObject destino) {
   destino[CAMPO_CALENTADOR] = ajustes.calentador_instalado;
   destino[CAMPO_ALTITUD] = ajustes.altitud_m;
   destino[CAMPO_AUTOCALIBRACION] = ajustes.co2_autocalibracion;
+  destino[CAMPO_DEPOSITO] = ajustes.deposito_sensor;
 }
 
 std::string serializar_ajustes(const Ajustes& ajustes) {

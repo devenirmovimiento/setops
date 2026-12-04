@@ -97,6 +97,7 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   const cajas: Caja[] = [];
   const cables: Cable[] = [];
   const porPulso = e.variante === "atomizador-por-pulso";
+  const conFlotador = e.variante === "sensor-deposito";
 
   const caja = (id: string, x: number, y: number, w: number, h: number, bornes: Record<string, DondeBorne>) => {
     const componente = e.componentes.find((c) => c.id === id);
@@ -298,7 +299,24 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   const yCondensador = yBornas + H_SIMPLE + 44;
   const yPistaFuente = yCondensador + 50 + 18;
   const yPistaEsp = yPistaFuente + 18;
-  bornesEsp.gnd = ["aba", 76];
+  // El flotador del depósito, bajo el ESP32: sus dos cables bajan rectos y la masa de las
+  // cargas sale más a la derecha para no pasar por encima.
+  const xGndEsp = conFlotador ? 130 : 76;
+  bornesEsp.gnd = conFlotador ? ["aba", xGndEsp, "der"] : ["aba", xGndEsp];
+  if (conFlotador) {
+    const W_FLOTADOR = 120;
+    bornesEsp.deposito = ["aba", 30];
+    bornesEsp.gnd_deposito = ["aba", 80, "der"];
+    caja("flotador", X_ESP, yBornas, W_FLOTADOR, H_SIMPLE, { c1: ["arr", 30], c2: ["arr", 80, "der"] });
+    cable("esp32.deposito", "flotador.c1", [
+      [X_ESP + 30, finFilas],
+      [X_ESP + 30, yBornas],
+    ]);
+    cable("esp32.gnd_deposito", "flotador.c2", [
+      [X_ESP + 80, finFilas],
+      [X_ESP + 80, yBornas],
+    ]);
+  }
   caja("fuente", 200, yBornas, W_CAJA, H_SIMPLE, { mas: ["der", Y_BORNE], gnd: ["aba", W_CAJA / 2] });
   caja("fusible", 440, yBornas, 120, H_SIMPLE, { entrada: ["izq", Y_BORNE], salida: ["der", Y_BORNE] });
   caja("borna_5v", 845, yBornas, 90, H_SIMPLE, {});
@@ -327,8 +345,8 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
     [1034, yBornas + H_SIMPLE],
   ]);
   cable("esp32.gnd", "borna_gnd.gnd", [
-    [X_ESP + 76, finFilas],
-    [X_ESP + 76, yPistaEsp],
+    [X_ESP + xGndEsp, finFilas],
+    [X_ESP + xGndEsp, yPistaEsp],
     [1046, yPistaEsp],
     [1046, yBornas + H_SIMPLE],
   ]);

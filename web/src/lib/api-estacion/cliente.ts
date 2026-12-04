@@ -25,6 +25,7 @@ import {
   type InfoOta,
   type IdActuador,
   type MuestraHistorial,
+  type NivelDeposito,
   type Pausa,
   type Prueba,
   type RegistroArranques,
@@ -265,6 +266,16 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     // Opcional: solo lo mandan los firmwares con la capacidad `pausa`.
     const pausa = "pausa" in v && v.pausa !== null ? leerPausa(objeto(v, "pausa"), "pausa.") : undefined;
 
+    // Opcional: solo lo mandan los firmwares con la capacidad `deposito`. Sin flotador,
+    // `ok` va a null: no se sabe si hay agua.
+    let deposito: NivelDeposito | undefined;
+    if ("deposito" in sensores && sensores.deposito !== null) {
+      const d = objeto(sensores, "deposito", "sensores.");
+      const ok = campo(d, "ok", "sensores.deposito.");
+      if (ok !== null && typeof ok !== "boolean") throw new CampoInvalido("sensores.deposito.ok no es true, false ni null");
+      deposito = { instalado: booleano(d, "instalado", "sensores.deposito."), ok };
+    }
+
     // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
     const prueba = "prueba" in v && v.prueba !== null ? leerPrueba(objeto(v, "prueba"), "prueba.") : undefined;
 
@@ -290,6 +301,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
           // Opcional: solo lo mandan los firmwares con la capacidad `calibracion_co2`.
           ...("configurado" in scd ? { configurado: booleano(scd, "configurado", "sensores.scd40.") } : {}),
         },
+        ...(deposito ? { deposito } : {}),
       },
       control: {
         temperatura_c: numeroONulo(control, "temperatura_c", "control."),
@@ -351,6 +363,8 @@ export function comprobarAjustes(v: unknown): Ajustes {
       calentador_instalado: booleano(v, "calentador_instalado"),
       altitud_m: numero(v, "altitud_m"),
       co2_autocalibracion: booleano(v, "co2_autocalibracion"),
+      // Opcional: solo lo mandan los firmwares con la capacidad `deposito`.
+      ...("deposito_sensor" in v ? { deposito_sensor: booleano(v, "deposito_sensor") } : {}),
     };
   });
 }

@@ -15,6 +15,7 @@
 #include "bus_sensores.h"
 #include "config.h"
 #include "control.h"
+#include "deposito.h"
 #include "diagnostico.h"
 #include "historial.h"
 #include "nombre.h"
@@ -54,6 +55,9 @@ setops::Entorno entorno;
 // quitar el calentador lo apaga en el siguiente.
 setops::Ajustes ajustes = setops::ajustes_de_fabrica();
 setops::LazoControl lazo;
+// Sensor de nivel del depósito (ajuste `deposito_sensor`): antirrebote del flotador. En
+// RAM: tras un reinicio vale la primera lectura.
+setops::NivelDeposito deposito;
 // Pausa de mantenimiento (POST y DELETE /api/pausa). En RAM: un reinicio la termina.
 setops::PausaMantenimiento pausa;
 // Si el último ciclo del lazo fue con pausa: cuando cambia, el siguiente ciclo no espera.
@@ -121,6 +125,10 @@ void controlar(uint32_t ahora_ms) {
   lazo_prueba_encendida = entradas.prueba_encendida;
   entradas.fuera_de_servicio = fuera_de_servicio;
   lazo_fuera_de_servicio = fuera_de_servicio;
+  // El flotador cierra a masa con agua: nivel bajo = hay agua. Cable roto = sin agua.
+  deposito.actualizar(ajustes.deposito_sensor, digitalRead(PIN_NIVEL_DEPOSITO) == LOW,
+                      entradas.ahora_s);
+  entradas.sin_agua = deposito.sin_agua();
   const setops::SalidasControl& salidas_lazo = lazo.actualizar(entradas, consignas);
 
   // Lo mismo que ha visto y decidido el lazo va haciendo la muestra del minuto.
@@ -164,6 +172,9 @@ setops::Instantanea instantanea() {
   foto.bus = bus_sensores::diagnostico_bus();
   foto.bus_pin_sda = PIN_I2C_SDA;
   foto.bus_pin_scl = PIN_I2C_SCL;
+  foto.deposito_instalado = deposito.instalado();
+  foto.deposito_sin_agua = deposito.sin_agua();
+  foto.deposito_sin_agua_desde_s = deposito.sin_agua_desde_s();
   setops::volcar_actuadores(lazo.salidas(), foto);
   foto.atomizador_a.pin = PIN_ATOMIZADOR_A;
   foto.atomizador_a.activo_bajo = SETOPS_ATOMIZADOR_A_ACTIVO_BAJO;
@@ -226,6 +237,8 @@ void atender_boton(uint32_t ahora_ms) {
 void setup() {
   salidas::iniciar();
   pinMode(PIN_BOTON_PORTAL, INPUT_PULLUP);
+  // Se configura siempre, lleve o no flotador la caja: solo se lee con el ajuste activado.
+  pinMode(PIN_NIVEL_DEPOSITO, INPUT_PULLUP);
 
   Serial.begin(115200);
   Serial.println();

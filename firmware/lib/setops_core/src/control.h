@@ -171,6 +171,11 @@ struct EntradasControl {
   // apagado (máximos, pausas de seguridad y `sin_efecto` siguen contando), gana a la
   // pausa en el motivo y con ella tampoco se mira la prueba de salidas.
   bool fuera_de_servicio = false;
+  // Depósito vacío según el sensor de nivel, ya filtrado (deposito.h); siempre false si la
+  // caja no lo lleva. Los atomizadores no encienden y su motivo es `sin_agua`. Solo añade
+  // apagado: el tiempo máximo, su pausa y `sin_efecto` siguen como estaban, las pausas
+  // pedidas por la persona ganan en el motivo y la prueba de salidas tampoco los enciende.
+  bool sin_agua = false;
 };
 
 struct SalidasControl {

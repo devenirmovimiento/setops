@@ -1,5 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre]
+//                      [--sensor-deposito] [--sin-deposito]
 //                      [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
 //                      [--token] [--ambiente constante|ciclo] [--fisica juguete|realista]
@@ -40,6 +41,14 @@ Uso: npm run simulador -- [opciones]
                       bus_bajo, bus_sda_sin_subida, bus_scl_sin_subida o bus_sin_subida).
   --sin-agua          Depósito vacío desde el arranque: los atomizadores no suben la humedad
                       y a los tres ciclos quedan bloqueados 30 min con «sin_efecto».
+  --sensor-deposito   El depósito lleva sensor de nivel (flotador): arranca con el ajuste
+                      «deposito_sensor» activado (si no hay otro guardado). El flotador lee
+                      el agua del depósito simulado (--sin-agua, --deposito-ml, «f agua» y
+                      «r agua»): tras 5 s sin agua los atomizadores se apagan con «sin_agua»
+                      y vuelven tras 30 s con agua. Sin esta opción el ajuste arranca
+                      apagado y se activa desde el panel.
+  --sin-deposito      Imita un firmware sin sensor de nivel: sin la capacidad «deposito», sin
+                      «deposito_sensor» en los ajustes ni «sensores.deposito» en el estado.
   --sin-rafagas       Imita un firmware anterior a la nebulización por ráfagas: sin la
                       capacidad «rafagas» ni las consignas humedad.rafaga_s y reposo_s.
   --sin-nombre        Imita un firmware anterior al 0.11.0: sin la capacidad «nombre» ni
@@ -103,6 +112,8 @@ const { values } = parseArgs({
     fallo: { type: "string", multiple: true, default: [] },
     bus: { type: "string" },
     "sin-agua": { type: "boolean", default: false },
+    "sensor-deposito": { type: "boolean", default: false },
+    "sin-deposito": { type: "boolean", default: false },
     "sin-rafagas": { type: "boolean", default: false },
     "sin-nombre": { type: "boolean", default: false },
     "fuera-de-servicio": { type: "boolean", default: false },
@@ -201,6 +212,8 @@ for (const [i, nombre] of nombres.entries()) {
     fallos: fallos as SensorId[],
     bus: bus ?? null,
     sinAgua: values["sin-agua"],
+    sensorDeposito: values["sensor-deposito"],
+    sinDeposito: values["sin-deposito"],
     sinRafagas: values["sin-rafagas"],
     sinNombre: values["sin-nombre"],
     claveOta,

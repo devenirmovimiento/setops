@@ -196,7 +196,11 @@ atomizadores es el **depósito vacío**, con los discos trabajando en seco, que 
 
 **Qué mirar.**
 
-- Agua en el depósito y estado de los discos.
+- Agua en el depósito y estado de los discos. Con el sensor de nivel activado
+  (`deposito_sensor`) el depósito vacío sale antes y con otro motivo: `sin_agua`, con el
+  aviso «Depósito: El flotador no detecta agua…». Si sale con agua en el depósito, mira
+  el flotador: cable suelto (se lee «sin agua»), boya atascada o montada al revés
+  ([hardware.md](hardware.md), «Sensor de nivel del depósito»).
 - La placa del atomizador: si pide pulsar un botón para arrancar, hace falta
   `ATOMIZADOR_POR_PULSO`.
 - El cableado de la salida (MOSFET o relé, carga y fuente de 5 V).

@@ -38,7 +38,7 @@ export const AVISO_PROPUESTA =
 
 const celda = (texto: string) => texto.replaceAll("|", "\\|");
 
-/** `docs/esquemas/conexiones.md`: las tablas de las tres variantes. */
+/** `docs/esquemas/conexiones.md`: las tablas de todas las variantes. */
 export function conexionesMarkdown(): string {
   const lineas = [
     "# Conexiones de una caja",

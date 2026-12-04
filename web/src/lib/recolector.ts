@@ -13,7 +13,9 @@ import { anotarArranques } from "./arranques";
 import { PAUSA_MAXIMA_S } from "./api-estacion/pausa";
 import {
   CAPACIDADES,
+  CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
+  ORIGEN_DEPOSITO,
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   NOMBRES_ACTUADOR,
@@ -178,6 +180,8 @@ export function avisosDe(
   // docs/api.md: en los primeros 30 s un sensor puede ir con ok: false sin fallo.
   if (estado.uptime_s > 30) {
     for (const [id, s] of Object.entries(estado.sensores)) {
+      // El sensor de nivel del depósito no da lecturas (y sin flotador su `ok` es null).
+      if (id === ORIGEN_DEPOSITO) continue;
       if (!s.ok && !conFallo.has(id)) {
         avisos.push({ tipo: "sin_lectura", mensaje: `${id.toUpperCase()}: sin lectura válida` });
       }
@@ -739,7 +743,7 @@ export class Recolector {
       this.anotar(estacionId, {
         tipo: "fallo_sensor_fin",
         gravedad: "info",
-        mensaje: `${nombreOrigenFallo(sensor)}: ${f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
+        mensaje: `${nombreOrigenFallo(sensor)}: ${f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : f.codigo === CODIGO_SIN_AGUA ? "vuelve a tener agua" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
         datos: { sensor, codigo: f.codigo, duracion_s },
       });
     }

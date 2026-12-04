@@ -15,6 +15,7 @@ Si algo no funciona, o para el mantenimiento periódico de la caja:
 | Ventilador USB sin escobillas de 50 mm, 5 V | 2 | Extracción / renovación | 1 |
 | Calentador de tela USB de 5 V, de 5 almohadillas | 1 | Calefacción | 2 almohadillas (la quinta, de repuesto) |
 | Filtro HEPA | 3 | Filtrar el aire que entra | 1 (+1 repuesto) |
+| Interruptor de flotador (opcional; contacto libre de tensión, cuerpo de plástico) | 2 | Sensor de nivel del depósito: apaga los atomizadores sin agua | 1 |
 | Tubo de PVC de 10/13 mm, 5 m | 1 | Entrada y salida de aire | — |
 
 El SHT45 y el SCD40 comparten el bus I²C (direcciones distintas). El SCD40 mide mal la
@@ -103,7 +104,9 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
       directas al MOSFET. Falta medir el consumo de cada almohadilla (cómo, en
       «Presupuesto de corriente»).
 - [ ] **Depósito de agua** para los atomizadores (bandeja con flotador o recipiente
-      dentro de la caja).
+      dentro de la caja). Opcional: un interruptor de flotador en el GPIO 32 para que los
+      atomizadores no trabajen en seco (ver «Sensor de nivel del depósito»). Falta montarlo
+      y comprobar en la caja el sentido del contacto y los tiempos.
 - [ ] **Condensación**: el SHT45 cerca del 100 % se satura. Colocarlo lejos de la niebla
       y protegido; el firmware puede usar su calentador interno para recuperarlo. Si aun
       así la niebla seguida lo satura, probar la nebulización por ráfagas con reposo
@@ -203,6 +206,32 @@ alimenta a la otra y se puede dañar el puerto USB del ordenador.
 - El SCD40 tiene picos de consumo de hasta unos 175 mA a 3,3 V durante la medida, según
   su hoja de datos: alimenta los sensores desde el pin `3V3`, no desde un GPIO.
 
+### Sensor de nivel del depósito (opcional)
+
+Sin él, el depósito vacío se nota tarde: los atomizadores trabajan en seco tres ciclos
+enteros hasta que salta `sin_efecto`, y los discos se estropean así. Con un **interruptor
+de flotador** en el depósito, se apagan a los 5 s de quedarse sin agua.
+
+- **Qué flotador**: uno de contacto libre de tensión (un reed y un imán en la boya), de
+  plástico, de los que se montan en vertical en la pared o el fondo del depósito. Son dos
+  cables sin polaridad.
+- **Cableado**: un cable al **GPIO 32** y el otro a un **GND** del ESP32. Nada más: la
+  entrada usa la resistencia interna a positivo del ESP32 (por eso no vale un GPIO del 34
+  al 39, que no la tienen). No lo conectes a los 5 V de las cargas.
+- **Sentido**: el contacto tiene que estar **cerrado cuando hay agua** (pin a masa) y
+  abierto cuando falta. Casi todos se invierten dando la vuelta a la boya en su vástago.
+  Así un cable roto o suelto se lee como «sin agua» y los atomizadores se quedan
+  apagados: falla hacia lo seguro. Con un polímetro en continuidad entre los dos cables:
+  pita con la boya arriba y deja de pitar al bajarla.
+- **Altura**: que abra cuando todavía quedan unos milímetros de agua sobre los discos.
+- **Activarlo**: en el panel de la estación, «Ajustes de la instalación», casilla «El
+  depósito lleva sensor de nivel» (`deposito_sensor` en `/api/ajustes`). De fábrica va
+  apagado: una caja sin flotador se leería siempre «sin agua».
+- **Tiempos**: 5 s seguidos sin agua para apagar y 30 s seguidos con agua para volver
+  (el agua se mueve al rellenar). Están fijos en el firmware
+  (`firmware/lib/setops_core/src/deposito.h`); `sin_efecto` sigue funcionando igual por
+  si el flotador se queda pegado arriba.
+
 ### Los sensores no aparecen
 
 Si en el panel salen los dos sensores como «no responde» (`sin_respuesta` en 0x44 y en
@@ -282,6 +311,7 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Bornas de tornillo para +5 V y GND | 2–3 |
 | Fuente de 5 V para las cargas, ≥ 3 A (mejor 4 A) | 1 |
 | Cargador USB para el ESP32 | 1 |
+| Interruptor de flotador con dos cables (opcional, sensor de nivel del depósito) | 1 |
 
 ## Asignación de pines (propuesta, a confirmar con la placa de expansión)
 
@@ -295,6 +325,7 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Calentador | 33 |
 | Botón del atomizador A (solo con `ATOMIZADOR_POR_PULSO`) | 18 |
 | Botón del atomizador B (solo con `ATOMIZADOR_POR_PULSO`) | 19 |
+| Sensor de nivel del depósito (opcional, entrada; solo con el ajuste `deposito_sensor`) | 32 |
 | Botón BOOT de la placa (abre el portal de configuración) | 0 |
 
 Las salidas de los actuadores son activas a nivel alto (puerta de un MOSFET de canal N)
@@ -361,7 +392,9 @@ hay un punto, y cada uno lleva un código que lo identifica en la tabla de conex
 - Caja con calentador: [esquemas/con-calentador.svg](esquemas/con-calentador.svg).
 - Placas de atomizador que piden pulsar su botón (`ATOMIZADOR_POR_PULSO`, GPIO 18 y 19):
   [esquemas/atomizador-por-pulso.svg](esquemas/atomizador-por-pulso.svg).
-- Tabla de conexiones de las tres variantes (de, a, cable y nota):
+- Depósito con sensor de nivel (interruptor de flotador en el GPIO 32):
+  [esquemas/sensor-deposito.svg](esquemas/sensor-deposito.svg).
+- Tabla de conexiones de todas las variantes (de, a, cable y nota):
   [esquemas/conexiones.md](esquemas/conexiones.md).
 
 Los archivos de `docs/esquemas/` son **generados**: no los edites a mano. Salen de

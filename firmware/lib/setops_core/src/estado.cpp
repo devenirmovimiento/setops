@@ -71,6 +71,18 @@ void sin_efecto_a_json(const char* id, const char* mensaje, const EstadoActuador
   fallo["desde_s"] = actuador.sin_efecto_desde_s;
 }
 
+// El depósito sin agua va en `fallos` con `sensor: "deposito"`. Un flotador desconectado
+// se lee igual: por eso el mensaje habla de lo que ve el flotador.
+void deposito_a_json(const Instantanea& estado, JsonArray fallos) {
+  if (!estado.deposito_instalado || !estado.deposito_sin_agua) return;
+  JsonObject fallo = fallos.add<JsonObject>();
+  fallo["sensor"] = "deposito";
+  fallo["codigo"] = motivo::SIN_AGUA;
+  fallo["mensaje"] =
+      "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo";
+  fallo["desde_s"] = estado.deposito_sin_agua_desde_s;
+}
+
 void actuador_a_json(const EstadoActuador& actuador, const int* potencia_pct,
                      JsonObject destino) {
   // Un actuador no instalado va siempre apagado, diga lo que diga quien lo rellenó.
@@ -187,6 +199,15 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   edad_a_json(estado.scd40, ahora, scd40);
   scd40["configurado"] = estado.scd40_configurado;
 
+  // Sensor de nivel del depósito: `ok` es «hay agua»; sin sensor no se sabe y va null.
+  JsonObject deposito = sensores["deposito"].to<JsonObject>();
+  deposito["instalado"] = estado.deposito_instalado;
+  if (estado.deposito_instalado) {
+    deposito["ok"] = !estado.deposito_sin_agua;
+  } else {
+    deposito["ok"] = nullptr;
+  }
+
   // Lo que usa el lazo: T y HR del SHT45, CO2 del SCD40. Sin respaldo entre sensores.
   JsonObject control = destino["control"].to<JsonObject>();
   if (sht45_ok) {
@@ -213,6 +234,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   bus_a_json(estado, fallos);
   fallo_a_json(SHT45, estado.sht45, ahora, fallos);
   fallo_a_json(SCD40, estado.scd40, ahora, fallos);
+  deposito_a_json(estado, fallos);
   sin_efecto_a_json("atomizador_a", "El atomizador A no sube la humedad: revisa el agua del depósito",
                     estado.atomizador_a, fallos);
   sin_efecto_a_json("atomizador_b", "El atomizador B no sube la humedad: revisa el agua del depósito",

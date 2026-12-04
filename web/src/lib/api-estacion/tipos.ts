@@ -73,6 +73,7 @@ export const CAPACIDADES = {
   historial: "historial",
   nombre: "nombre",
   registro: "registro",
+  deposito: "deposito",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -107,6 +108,7 @@ export type MotivoActuador =
   | "co2_alto"
   | "tiempo_maximo"
   | "sin_efecto"
+  | "sin_agua"
   | "pausa"
   | "prueba"
   | "fuera_de_servicio"
@@ -116,6 +118,9 @@ export type MotivoActuador =
 
 /** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas`). */
 export const MOTIVO_REPOSO = "reposo";
+
+/** Motivo de un atomizador apagado porque el sensor de nivel no detecta agua (capacidad `deposito`). */
+export const MOTIVO_SIN_AGUA = "sin_agua";
 
 /** Motivo de un actuador apagado por la pausa de mantenimiento (`POST /api/pausa`). */
 export const MOTIVO_PAUSA = "pausa";
@@ -165,6 +170,28 @@ export const NOMBRES_ACTUADOR: Record<string, string> = {
 
 export type SensorId = "sht45" | "scd40";
 
+/**
+ * `sensores.deposito` de `/api/estado` (capacidad `deposito`): el sensor opcional de nivel
+ * del depósito, un interruptor de flotador. `ok` es «hay agua», ya filtrado (5 s seguidos
+ * sin agua para darlo por vacío y 30 s con agua para volver); `null` si la caja no lo lleva.
+ */
+export interface NivelDeposito {
+  /** El ajuste `deposito_sensor` de `/api/ajustes`. */
+  instalado: boolean;
+  ok: boolean | null;
+}
+
+/** `fallos[].sensor` del sensor de nivel del depósito. */
+export const ORIGEN_DEPOSITO = "deposito";
+/** Código de `fallos[]` del depósito sin agua; también el motivo de los atomizadores. */
+export const CODIGO_SIN_AGUA = "sin_agua";
+
+/** `true` si el estado dice que el flotador no detecta agua. Sin sensor o sin el grupo, no. */
+export function depositoSinAgua(estado: Pick<EstadoEstacion, "sensores"> | null | undefined): boolean {
+  const d = estado?.sensores.deposito;
+  return d !== undefined && d.instalado && d.ok === false;
+}
+
 /** `fallos[].sensor` del diagnóstico del bus I²C: no es un sensor, es el cableado de los dos. */
 export const ORIGEN_BUS = "bus";
 
@@ -191,6 +218,7 @@ export function esFalloDeBus(fallo: { sensor: string }): boolean {
 /** Nombre para mostrar de quien firma una entrada de `fallos`: un sensor, un actuador o el bus. */
 export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_BUS) return "Bus I²C";
+  if (id === ORIGEN_DEPOSITO) return "Depósito";
   return NOMBRES_ACTUADOR[id] ?? id.toUpperCase();
 }
 
@@ -199,13 +227,14 @@ export const CODIGO_SIN_EFECTO = "sin_efecto";
 
 /**
  * Entrada de `fallos`: un sensor caído; con el código `sin_efecto`, un actuador que no
- * consigue nada (p. ej. atomizadores con el depósito vacío); o, con `sensor: "bus"`, el
- * diagnóstico de las líneas del bus I²C, que acompaña a los `sin_respuesta` de los sensores.
+ * consigue nada (p. ej. atomizadores con el depósito vacío); con `sensor: "bus"`, el
+ * diagnóstico de las líneas del bus I²C, que acompaña a los `sin_respuesta` de los sensores;
+ * o, con `sensor: "deposito"` y el código `sin_agua`, el flotador que no detecta agua.
  */
 export interface FalloSensor {
   /** Id del sensor; con `sin_efecto`, id del actuador (`atomizador_a`, `calentador`…); `bus` con los códigos `bus_…`. */
-  sensor: SensorId | IdActuador | typeof ORIGEN_BUS | (string & {});
-  codigo: "sin_respuesta" | "crc" | "fuera_de_rango" | "saturado" | "sin_efecto" | CodigoBus | (string & {});
+  sensor: SensorId | IdActuador | typeof ORIGEN_BUS | typeof ORIGEN_DEPOSITO | (string & {});
+  codigo: "sin_respuesta" | "crc" | "fuera_de_rango" | "saturado" | "sin_efecto" | "sin_agua" | CodigoBus | (string & {});
   mensaje: string;
   desde_s: number;
 }
@@ -287,7 +316,12 @@ export interface EstadoEstacion {
   version: string;
   uptime_s: number;
   wifi_rssi_dbm: number | null;
-  sensores: { sht45: LecturaSht45; scd40: LecturaScd40 };
+  sensores: {
+    sht45: LecturaSht45;
+    scd40: LecturaScd40;
+    /** Falta en firmwares anteriores a la capacidad `deposito`. */
+    deposito?: NivelDeposito;
+  };
   control: {
     temperatura_c: number | null;
     humedad_pct: number | null;
@@ -396,6 +430,12 @@ export interface Ajustes {
   altitud_m: number;
   /** Autocalibración del SCD40. De fábrica apagada: en una cámara cerrada no hay aire de ~400 ppm. */
   co2_autocalibracion: boolean;
+  /**
+   * El depósito lleva un interruptor de flotador en el GPIO 32: sin agua, los atomizadores
+   * no encienden (motivo `sin_agua`). De fábrica `false`. Falta en los firmwares sin la
+   * capacidad `deposito`: la web entonces ni lo muestra ni lo envía.
+   */
+  deposito_sensor?: boolean;
 }
 
 /** Cuerpo de `PUT /api/ajustes`: todos o solo algunos campos. */

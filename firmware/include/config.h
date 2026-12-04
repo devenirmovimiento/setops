@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-#define SETOPS_VERSION "0.12.0"
+#define SETOPS_VERSION "0.13.0"
 #define SETOPS_HARDWARE "esp32-devkit-38"
 
 // Bus I2C compartido por el SHT45 (0x44) y el SCD40 (0x62).
@@ -34,6 +34,12 @@ constexpr uint8_t PIN_CALENTADOR = 33;
 #ifndef SETOPS_CALENTADOR_ACTIVO_BAJO
 #define SETOPS_CALENTADOR_ACTIVO_BAJO 0
 #endif
+
+// Sensor opcional de nivel del depósito (ajuste `deposito_sensor`): interruptor de
+// flotador entre este pin y masa, que cierra cuando hay agua. Entrada con la resistencia
+// interna a positivo: el cable roto o el flotador sin conectar se leen a nivel alto, que
+// es «sin agua». Con el ajuste apagado el pin no se mira.
+constexpr uint8_t PIN_NIVEL_DEPOSITO = 32;
 
 // Placas de atomizador que no nebulizan al recibir alimentación y piden pulsar su
 // botón: con `true`, tras alimentar cada placa el firmware le da un pulso por estos

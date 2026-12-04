@@ -20,6 +20,8 @@ export const GPIO = {
   PIN_CALENTADOR: 33,
   PIN_BOTON_ATOMIZADOR_A: 18,
   PIN_BOTON_ATOMIZADOR_B: 19,
+  /** Entrada del sensor opcional de nivel del depósito (interruptor de flotador). */
+  PIN_NIVEL_DEPOSITO: 32,
   /** Botón BOOT de la propia placa: no se cablea, pero su GPIO queda ocupado. */
   PIN_BOTON_PORTAL: 0,
 } as const;
@@ -51,6 +53,15 @@ export const VARIANTES = [
       "para las placas que no nebulizan al recibir alimentación (ATOMIZADOR_POR_PULSO en config.h). " +
       "Si la caja lleva calentador, se añade igual que en la variante «con calentador».",
   },
+  {
+    id: "sensor-deposito",
+    nombre: "Con sensor de nivel",
+    titulo: "depósito con sensor de nivel (flotador)",
+    descripcion:
+      "La caja base más un interruptor de flotador en el depósito, entre el GPIO 32 y masa, que cierra cuando " +
+      "hay agua: sin agua los atomizadores se apagan (ajuste «deposito_sensor»). Es opcional y se añade igual " +
+      "a las otras variantes.",
+  },
 ] as const;
 
 export type Variante = (typeof VARIANTES)[number]["id"];
@@ -79,7 +90,7 @@ export const CABLES = {
 export type ColorCable = keyof typeof CABLES;
 
 /** Qué lleva el cable: sirve para dibujarlo y para saber qué cables forman un mismo nudo. */
-export type Red = "5v" | "gnd" | "3v3" | "sda" | "scl" | "puerta" | "carga" | "disco" | "boton";
+export type Red = "5v" | "gnd" | "3v3" | "sda" | "scl" | "puerta" | "carga" | "disco" | "boton" | "nivel";
 
 export interface Borne {
   id: string;
@@ -101,6 +112,7 @@ export type TipoComponente =
   | "diodo"
   | "calentador"
   | "contacto"
+  | "flotador"
   | "fuente"
   | "fusible"
   | "borna"
@@ -178,6 +190,7 @@ const NOTA_FUENTE_MOSFET = "Fuente (S) del MOSFET a la masa común.";
 export function esquema(variante: Variante): Esquema {
   const conCalentador = variante === "con-calentador";
   const porPulso = variante === "atomizador-por-pulso";
+  const conFlotador = variante === "sensor-deposito";
   const componentes: Componente[] = [];
   const conexiones: Conexion[] = [];
   const bornesEsp: Borne[] = [
@@ -371,6 +384,42 @@ export function esquema(variante: Variante): Esquema {
         cable: "rojo",
         etiqueta: "5V-C",
         nota: "Sin el mando de niveles, si lo trae. Es la carga que más consume: cable grueso y corto.",
+      },
+    );
+  }
+
+  // Sensor opcional de nivel del depósito: un interruptor de flotador, sin polaridad, entre
+  // una entrada con la resistencia interna a positivo y masa.
+  if (conFlotador) {
+    bornesEsp.push(borneGpio("deposito", "PIN_NIVEL_DEPOSITO"), { id: "gnd_deposito", rotulo: "GND" });
+    componentes.push({
+      id: "flotador",
+      tipo: "flotador",
+      nombre: "Flotador",
+      detalle: "nivel del depósito",
+      bornes: [
+        { id: "c1", rotulo: "1" },
+        { id: "c2", rotulo: "2" },
+      ],
+    });
+    conexiones.push(
+      {
+        de: "esp32.deposito",
+        a: "flotador.c1",
+        red: "nivel",
+        cable: "marron",
+        etiqueta: "NIV",
+        nota:
+          "Entrada con la resistencia interna a positivo: sin resistencias externas. El flotador tiene que cerrar " +
+          "CON agua; si cierra al bajar, dale la vuelta en su vástago. Un cable suelto se lee como «sin agua».",
+      },
+      {
+        de: "esp32.gnd_deposito",
+        a: "flotador.c2",
+        red: "gnd",
+        cable: "negro",
+        etiqueta: "GND-N",
+        nota: "A un GND del ESP32. Los dos cables del flotador son iguales: no tiene polaridad.",
       },
     );
   }

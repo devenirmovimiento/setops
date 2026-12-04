@@ -174,6 +174,35 @@ describe("reglas, cada una con su espera", () => {
     expect(activas()).toEqual([]);
   });
 
+  it("depósito sin agua: un fallo más, con título propio, que no avisa con la caja fuera de servicio", async () => {
+    const motor = motorCon();
+    const sinAgua = () => {
+      const e = estadoBueno();
+      e.fallos = [
+        {
+          sensor: "deposito",
+          codigo: "sin_agua",
+          mensaje: "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo",
+          desde_s: 86_400 - 300,
+        },
+      ];
+      return e;
+    };
+    await vuelta(motor, sinAgua());
+    expect(reglas()).toEqual(["fallo_sensor:deposito"]);
+    expect(activas()[0]).toMatchObject({ gravedad: "grave", titulo: "depósito sin agua" });
+    expect(activas()[0].mensaje).toBe(
+      "Depósito: El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo (sin_agua)",
+    );
+    // Una caja que no se usa tiene el depósito vacío: no es para avisar.
+    await vuelta(motor, { ...sinAgua(), fuera_de_servicio: true });
+    expect(activas()).toEqual([]);
+    await vuelta(motor, sinAgua());
+    expect(reglas()).toEqual(["fallo_sensor:deposito"]);
+    await vuelta(motor, estadoBueno());
+    expect(activas()).toEqual([]);
+  });
+
   it("fallo de sensor: salta cuando lleva 5 min activo y se resuelve cuando vuelve a leer", async () => {
     const motor = motorCon();
     const conFallo = (desde_s: number) => {

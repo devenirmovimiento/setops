@@ -39,11 +39,15 @@ function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
   return (
     a.calentador_instalado === b.calentador_instalado &&
     a.co2_autocalibracion === b.co2_autocalibracion &&
+    a.deposito_sensor === b.deposito_sensor &&
     a.altitud_m.trim() === b.altitud_m.trim()
   );
 }
 
-/** Casilla del calentador, altitud y autocalibración del CO₂ (`PUT /api/ajustes`). */
+/**
+ * Casilla del calentador, altitud, autocalibración del CO₂ y, si el firmware lo trae, sensor
+ * de nivel del depósito (`PUT /api/ajustes`).
+ */
 export function FormularioAjustes({
   estacionId,
   ajustes,
@@ -154,6 +158,26 @@ export function FormularioAjustes({
             </small>
           </div>
         </div>
+        {valores.deposito_sensor === undefined ? null : (
+          <div className={`casilla${cambiado("deposito_sensor") ? " cambiado" : ""}`}>
+            <input
+              id="ajuste-deposito"
+              type="checkbox"
+              name="deposito_sensor"
+              checked={valores.deposito_sensor}
+              onChange={(e) => setValores((v) => ({ ...v, deposito_sensor: e.target.checked }))}
+              aria-describedby="ajuste-deposito-ayuda"
+            />
+            <div>
+              <label htmlFor="ajuste-deposito">El depósito lleva sensor de nivel (flotador)</label>
+              <small id="ajuste-deposito-ayuda" className="ayuda">
+                Un interruptor de flotador entre el GPIO 32 y masa, que cierra cuando hay agua. Marcado, los
+                atomizadores se apagan si pasa 5 s sin detectarla y vuelven cuando la detecta 30 s seguidos. Sin
+                flotador conectado déjalo sin marcar: se leería siempre «sin agua».
+              </small>
+            </div>
+          </div>
+        )}
         {sensorConfigurable ? null : (
           <p className="ayuda">
             Este firmware solo guarda la altitud y la autocalibración; no las envía al sensor. Actualízalo para que

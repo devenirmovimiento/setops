@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.12.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.13.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -61,7 +61,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.11.0
+[setops] Firmware 0.13.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -417,6 +417,17 @@ Salvaguardas, que no se pueden desactivar desde la API:
   `lib/setops_core/src/control.h` (`CICLOS_SIN_EFECTO`, `BLOQUEO_SIN_EFECTO_S`,
   `SUBIDA_MINIMA_HUMEDAD_PCT`, `SUBIDA_MINIMA_TEMPERATURA_C`), no consignas. La cuenta no
   sobrevive a un reinicio: tras reiniciar hacen falta otros 3 ciclos.
+- Con el sensor opcional de nivel del depósito (un interruptor de flotador entre
+  `PIN_NIVEL_DEPOSITO`, el GPIO 32, y masa, que cierra cuando hay agua; ajuste
+  `deposito_sensor` de `/api/ajustes`, de fábrica apagado) el depósito vacío no espera a
+  esos tres ciclos: a los 5 s seguidos sin agua los atomizadores se apagan con el motivo
+  `sin_agua` y `fallos` lleva `deposito`/`sin_agua`; vuelven a los 30 s seguidos con
+  agua. La entrada usa la resistencia interna a positivo, así que un cable roto se lee
+  «sin agua». Solo añade apagado (también a la prueba de salidas, que responde
+  `409 sin_agua`): máximos, pausas y `sin_efecto` siguen igual. El antirrebote es
+  `NivelDeposito` (`lib/setops_core/src/deposito.h`, con `DEPOSITO_SIN_AGUA_S` y
+  `DEPOSITO_CON_AGUA_S`) y tiene sus tests nativos (`test_deposito`). Cableado y sentido
+  del contacto: `docs/hardware.md`, «Sensor de nivel del depósito».
 - Si el bucle principal se cuelga, el perro guardián reinicia la placa a los 30 s
   (`PERRO_GUARDIAN_MS`).
 
@@ -471,16 +482,16 @@ lleva en `diagnostico.arranques`.
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
 | `src/salidas.*` | Pines de los actuadores |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
-| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
+| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor de nivel del depósito; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal`, `test_bus`, `test_historial`, `test_arranques` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito` |

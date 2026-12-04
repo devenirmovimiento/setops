@@ -49,16 +49,19 @@ Mando mando_de(const EntradasControl& entradas, Actuador actuador) {
 // `fuera_de_servicio`), o nullptr si no hay ninguna.
 // `en_reposo` (solo los atomizadores, entre dos ráfagas) también añade solo apagado: sigue
 // haciendo falta (`pide`), así que ni es «en consigna» ni toca la cuenta del vigilante.
+// `sin_agua` (solo los atomizadores, con el sensor de nivel del depósito) es otro apagado
+// más, también para la prueba de salidas: no se pide nada y el vigilante se queda como
+// estaba, porque un depósito vacío no dice nada del efecto del atomizador.
 EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto, bool sensor_ok,
                                   bool pide, const char* motivo_parada, bool en_reposo,
-                                  Mando mando, double valor, double subida_minima,
+                                  bool sin_agua, Mando mando, double valor, double subida_minima,
                                   uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s) {
   const bool en_pausa = motivo_parada != nullptr;
   bool permitido = efecto.permite(ahora_s);
   bool estaba_bloqueado = guarda.bloqueado();
   bool en_prueba = mando != Mando::Lazo;
-  bool pedido = en_prueba ? mando == Mando::PruebaEncendida
-                          : sensor_ok && pide && !en_pausa && !en_reposo;
+  bool pedido = !sin_agua && (en_prueba ? mando == Mando::PruebaEncendida
+                                        : sensor_ok && pide && !en_pausa && !en_reposo);
   bool encendido = guarda.actualizar(pedido && permitido, ahora_s, maximo_s, pausa_s);
   if (en_prueba) {
     // Nada que apuntar en el vigilante.
@@ -72,6 +75,7 @@ EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto,
   }
   const char* motivo = encendido ? (en_prueba ? motivo::PRUEBA : motivo::BAJO_CONSIGNA)
                        : en_pausa           ? motivo_parada
+                       : sin_agua           ? motivo::SIN_AGUA
                        : efecto.bloqueado() ? motivo::SIN_EFECTO
                        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
                        : en_prueba          ? motivo::PRUEBA
@@ -284,18 +288,21 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
   salidas_.atomizador_a = decidir_por_sensor(
       guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_, motivo_parada,
-      en_reposo, mando_de(entradas, Actuador::AtomizadorA), entradas.humedad_pct,
+      en_reposo, entradas.sin_agua, mando_de(entradas, Actuador::AtomizadorA),
+      entradas.humedad_pct,
       SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   salidas_.atomizador_b = decidir_por_sensor(
       guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_, motivo_parada,
-      en_reposo, mando_de(entradas, Actuador::AtomizadorB), entradas.humedad_pct,
+      en_reposo, entradas.sin_agua, mando_de(entradas, Actuador::AtomizadorB),
+      entradas.humedad_pct,
       SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   rafagas_.atomizando(salidas_.atomizador_a.encendido || salidas_.atomizador_b.encendido);
 
   if (entradas.calentador_instalado) {
     salidas_.calentador = decidir_por_sensor(
         guarda_calentador_, efecto_calentador_, entradas.sht45_ok, pide_calor_, motivo_parada,
-        false, mando_de(entradas, Actuador::Calentador), entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
+        false, false, mando_de(entradas, Actuador::Calentador), entradas.temperatura_c,
+        SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
   } else {
     efecto_calentador_.reiniciar();

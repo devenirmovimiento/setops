@@ -34,7 +34,7 @@
 // conviene saberlo antes de volver a usar la caja.
 
 import type { DatabaseSync } from "node:sqlite";
-import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, esFalloDeBus, fueraDeServicio, nombreOrigenFallo } from "./api-estacion/tipos";
+import { CODIGO_SIN_AGUA, CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, esFalloDeBus, fueraDeServicio, nombreOrigenFallo } from "./api-estacion/tipos";
 import {
   canalesDesdeEntorno,
   describirErrorCanal,
@@ -704,8 +704,9 @@ export class MotorAlertas {
     if (!apagada("fallo_sensor") && hayDatos) {
       evaluadas.add("fallo_sensor");
       for (const f of estado.fallos) {
-        // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa.
-        if (fuera && f.codigo === CODIGO_SIN_EFECTO) continue;
+        // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
+        // el depósito sin agua de una caja que no se está usando.
+        if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA)) continue;
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
@@ -713,6 +714,8 @@ export class MotorAlertas {
           titulo:
             f.codigo === CODIGO_SIN_EFECTO
               ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
+              : f.codigo === CODIGO_SIN_AGUA
+                ? "depósito sin agua"
               : esFalloDeBus(f)
                 ? "fallo del bus I²C de los sensores"
                 : `fallo del sensor ${f.sensor.toUpperCase()}`,

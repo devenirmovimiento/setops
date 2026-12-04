@@ -6,6 +6,7 @@
 #include <unity.h>
 
 #include "control.h"
+#include "deposito.h"
 #include "sensores.h"
 
 using namespace setops;
@@ -1981,6 +1982,269 @@ void test_las_rafagas_aguantan_el_desbordamiento_del_reloj() {
   espera(ciclo(inicio + 40).atomizador_a, true, motivo::BAJO_CONSIGNA);
 }
 
+// --- Sensor de nivel del depósito (`sin_agua`) ---
+
+void test_sin_agua_los_atomizadores_no_encienden_y_el_motivo_es_sin_agua() {
+  entradas.humedad_pct = 70.0;
+  entradas.temperatura_c = 10.0;
+  entradas.sin_agua = true;
+  for (uint32_t t = 0; t <= 2000; t++) {
+    const SalidasControl& s = ciclo(t);
+    espera(s.atomizador_a, false, motivo::SIN_AGUA);
+    espera(s.atomizador_b, false, motivo::SIN_AGUA);
+    TEST_ASSERT_EQUAL(0, s.atomizador_a.bloqueo_restante_s);
+    TEST_ASSERT_FALSE(s.atomizador_a.sin_efecto);
+  }
+  // Lo demás sigue con el lazo: el calentador no depende del agua.
+  TEST_ASSERT_TRUE(es(lazo->salidas().calentador, motivo::BAJO_CONSIGNA) ||
+                   es(lazo->salidas().calentador, motivo::TIEMPO_MAXIMO) ||
+                   es(lazo->salidas().calentador, motivo::SIN_EFECTO));
+}
+
+void test_sin_agua_no_toca_el_calentador_ni_el_ventilador() {
+  LazoControl otro;
+  entradas.humedad_pct = 90.0;
+  entradas.temperatura_c = 10.0;
+  entradas.co2_ppm = 1500;
+  for (uint32_t t = 0; t <= 3000; t++) {
+    entradas.ahora_s = t;
+    entradas.sin_agua = false;
+    SalidasControl con_agua = otro.actualizar(entradas, consignas);
+    entradas.sin_agua = true;
+    const SalidasControl& sin_agua = lazo->actualizar(entradas, consignas);
+    TEST_ASSERT_EQUAL(con_agua.calentador.encendido, sin_agua.calentador.encendido);
+    TEST_ASSERT_EQUAL_STRING(con_agua.calentador.motivo, sin_agua.calentador.motivo);
+    TEST_ASSERT_EQUAL(con_agua.ventilador.encendido, sin_agua.ventilador.encendido);
+    TEST_ASSERT_EQUAL_STRING(con_agua.ventilador.motivo, sin_agua.ventilador.motivo);
+  }
+}
+
+void test_quedarse_sin_agua_apaga_los_atomizadores_en_ese_ciclo_y_al_volver_siguen() {
+  entradas.humedad_pct = 70.0;
+  espera(avanzar(0, 30).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  entradas.sin_agua = true;
+  const SalidasControl& s = ciclo(31);
+  espera(s.atomizador_a, false, motivo::SIN_AGUA);
+  espera(s.atomizador_b, false, motivo::SIN_AGUA);
+  avanzar(32, 60);
+  entradas.sin_agua = false;
+  espera(ciclo(61).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_sin_agua_y_con_la_humedad_en_consigna_el_motivo_sigue_siendo_sin_agua() {
+  entradas.sin_agua = true;
+  const SalidasControl& s = ciclo(0);
+  // No hace falta niebla, pero la caja dice por qué no la habría: es lo que hay que arreglar.
+  espera(s.atomizador_a, false, motivo::SIN_AGUA);
+}
+
+void test_sin_agua_no_alarga_ni_acorta_el_tiempo_maximo() {
+  entradas.humedad_pct = 70.0;
+  // 100 s de niebla, 20 s sin agua (menos que la pausa de 300 s) y otra vez agua: los
+  // tramos se suman, y a los 120 s de niebla toca la pausa de seguridad entera.
+  espera(avanzar(0, 100).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  entradas.sin_agua = true;
+  avanzar(101, 120);
+  entradas.sin_agua = false;
+  espera(avanzar(121, 139).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  const SalidasControl& s = ciclo(141);
+  espera(s.atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_TRUE(s.atomizador_a.bloqueo_restante_s > 290);
+}
+
+void test_sin_agua_tapa_el_motivo_del_bloqueo_pero_el_bloqueo_sigue() {
+  entradas.humedad_pct = 70.0;
+  espera(avanzar(0, 121).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  entradas.sin_agua = true;
+  const SalidasControl& s = ciclo(122);
+  espera(s.atomizador_a, false, motivo::SIN_AGUA);
+  TEST_ASSERT_TRUE(s.atomizador_a.bloqueo_restante_s > 0);
+  // Vuelve el agua antes de acabar la pausa de seguridad: sigue bloqueado.
+  entradas.sin_agua = false;
+  espera(ciclo(123).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+}
+
+void test_sin_agua_no_quita_el_aviso_sin_efecto_ni_acorta_su_bloqueo() {
+  entradas.humedad_pct = 60.0;
+  const SalidasControl& tope = avanzar(0, 960);
+  espera(tope.atomizador_a, false, motivo::SIN_EFECTO);
+  entradas.sin_agua = true;
+  const SalidasControl& s = avanzar(961, 1000);
+  espera(s.atomizador_a, false, motivo::SIN_AGUA);
+  TEST_ASSERT_TRUE(s.atomizador_a.sin_efecto);
+  TEST_ASSERT_EQUAL(1760, s.atomizador_a.bloqueo_restante_s);
+  entradas.sin_agua = false;
+  const SalidasControl& r = ciclo(1001);
+  espera(r.atomizador_a, false, motivo::SIN_EFECTO);
+  TEST_ASSERT_EQUAL(1759, r.atomizador_a.bloqueo_restante_s);
+}
+
+void test_sin_agua_no_cuenta_ciclos_sin_efecto() {
+  entradas.humedad_pct = 60.0;
+  entradas.sin_agua = true;
+  const SalidasControl& s = avanzar(0, 5000);
+  TEST_ASSERT_FALSE(s.atomizador_a.sin_efecto);
+  // Al volver el agua, la cuenta empieza de cero: hacen falta los tres ciclos enteros.
+  entradas.sin_agua = false;
+  espera(ciclo(5001).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  TEST_ASSERT_FALSE(avanzar(5002, 5001 + 800).atomizador_a.sin_efecto);
+}
+
+void test_la_pausa_y_el_fuera_de_servicio_ganan_a_sin_agua_en_el_motivo() {
+  entradas.humedad_pct = 70.0;
+  entradas.sin_agua = true;
+  entradas.en_pausa = true;
+  espera(ciclo(0).atomizador_a, false, motivo::PAUSA);
+  entradas.fuera_de_servicio = true;
+  espera(ciclo(1).atomizador_a, false, motivo::FUERA_DE_SERVICIO);
+  entradas.en_pausa = false;
+  entradas.fuera_de_servicio = false;
+  espera(ciclo(2).atomizador_a, false, motivo::SIN_AGUA);
+}
+
+void test_sin_agua_gana_al_fallo_del_sensor_y_al_reposo_en_el_motivo() {
+  entradas.sin_agua = true;
+  entradas.sht45_ok = false;
+  espera(ciclo(0).atomizador_a, false, motivo::SIN_AGUA);
+  // El calentador sí dice que falla el sensor.
+  espera(lazo->salidas().calentador, false, motivo::FALLO_SENSOR);
+}
+
+void test_la_prueba_de_una_salida_no_enciende_un_atomizador_sin_agua() {
+  entradas.sin_agua = true;
+  probar(Actuador::AtomizadorA, true);
+  for (uint32_t t = 0; t <= 5; t++) espera(ciclo(t).atomizador_a, false, motivo::SIN_AGUA);
+  // El ventilador y el calentador sí se pueden probar sin agua.
+  probar(Actuador::Ventilador, true);
+  espera(ciclo(6).ventilador, true, motivo::PRUEBA);
+}
+
+void test_sin_agua_en_mitad_de_una_rafaga_la_rafaga_empieza_entera_al_volver() {
+  consignas.humedad_rafaga_s = 10;
+  consignas.humedad_reposo_s = 30;
+  entradas.humedad_pct = 80.0;
+  espera(avanzar(0, 5).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  entradas.sin_agua = true;
+  espera(avanzar(6, 20).atomizador_a, false, motivo::SIN_AGUA);
+  entradas.sin_agua = false;
+  espera(ciclo(21).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(30).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(31).atomizador_a, false, motivo::REPOSO);
+}
+
+// El guion que más toca el lazo: humedad, temperatura y CO2 fuera de consigna, fallos del
+// SHT45, pausa, prueba y ráfagas. Devuelve la decisión de cada ciclo.
+void guion(uint32_t t, EntradasControl& e, Consignas& c) {
+  e.ahora_s = t;
+  e.humedad_pct = t % 1700 < 1200 ? 70.0 : 96.0;
+  e.temperatura_c = t % 900 < 500 ? 10.0 : 25.0;
+  e.co2_ppm = t % 1300 < 400 ? 1500 : 600;
+  e.sht45_ok = t % 2100 >= 40;
+  e.en_pausa = t >= 3000 && t < 3200;
+  e.prueba = t >= 4000 && t < 4005 ? Actuador::AtomizadorB : Actuador::Ninguno;
+  e.prueba_encendida = e.prueba != Actuador::Ninguno;
+  c.humedad_rafaga_s = t >= 5000 ? 10 : c.humedad_rafaga_s;
+  c.humedad_reposo_s = t >= 5000 ? 30 : 0;
+}
+
+void test_con_el_sensor_desactivado_el_lazo_decide_exactamente_lo_mismo() {
+  // Un lazo no sabe nada del depósito (como hasta ahora). El otro recibe lo que da
+  // NivelDeposito con el ajuste apagado y el pin leyendo «sin agua», que es lo que lee
+  // una caja sin flotador.
+  LazoControl de_siempre;
+  NivelDeposito deposito;
+  EntradasControl e = entradas_en_consigna();
+  for (uint32_t t = 0; t <= 8000; t++) {
+    guion(t, e, consignas);
+    e.sin_agua = false;
+    SalidasControl antes = de_siempre.actualizar(e, consignas);
+    deposito.actualizar(false, false, t);
+    e.sin_agua = deposito.sin_agua();
+    TEST_ASSERT_FALSE(e.sin_agua);
+    const SalidasControl& ahora = lazo->actualizar(e, consignas);
+    const EstadoActuador* a[] = {&antes.atomizador_a, &antes.atomizador_b, &antes.ventilador,
+                                 &antes.calentador};
+    const EstadoActuador* b[] = {&ahora.atomizador_a, &ahora.atomizador_b, &ahora.ventilador,
+                                 &ahora.calentador};
+    for (int i = 0; i < 4; i++) {
+      TEST_ASSERT_EQUAL(a[i]->encendido, b[i]->encendido);
+      TEST_ASSERT_EQUAL_STRING(a[i]->motivo, b[i]->motivo);
+      TEST_ASSERT_EQUAL(a[i]->encendido_s, b[i]->encendido_s);
+      TEST_ASSERT_EQUAL(a[i]->bloqueo_restante_s, b[i]->bloqueo_restante_s);
+      TEST_ASSERT_EQUAL(a[i]->sin_efecto, b[i]->sin_efecto);
+      TEST_ASSERT_FALSE(es(*b[i], motivo::SIN_AGUA));
+    }
+  }
+}
+
+void test_con_el_sensor_activado_y_agua_el_lazo_decide_lo_mismo_que_sin_sensor() {
+  LazoControl de_siempre;
+  NivelDeposito deposito;
+  EntradasControl e = entradas_en_consigna();
+  for (uint32_t t = 0; t <= 8000; t++) {
+    guion(t, e, consignas);
+    e.sin_agua = false;
+    SalidasControl antes = de_siempre.actualizar(e, consignas);
+    // Con agua, y un parpadeo de 2 s cada 10 min que el antirrebote se come.
+    deposito.actualizar(true, t % 600 != 300 && t % 600 != 301, t);
+    e.sin_agua = deposito.sin_agua();
+    const SalidasControl& ahora = lazo->actualizar(e, consignas);
+    TEST_ASSERT_EQUAL(antes.atomizador_a.encendido, ahora.atomizador_a.encendido);
+    TEST_ASSERT_EQUAL_STRING(antes.atomizador_a.motivo, ahora.atomizador_a.motivo);
+    TEST_ASSERT_EQUAL(antes.atomizador_b.encendido, ahora.atomizador_b.encendido);
+    TEST_ASSERT_EQUAL_STRING(antes.atomizador_b.motivo, ahora.atomizador_b.motivo);
+  }
+}
+
+void test_del_flotador_al_lazo_5_s_para_apagar_y_30_s_para_volver() {
+  NivelDeposito deposito;
+  entradas.humedad_pct = 70.0;
+  auto paso = [&](uint32_t t, bool contacto_agua) -> const SalidasControl& {
+    deposito.actualizar(true, contacto_agua, t);
+    entradas.sin_agua = deposito.sin_agua();
+    return ciclo(t);
+  };
+  for (uint32_t t = 0; t <= 20; t++) espera(paso(t, true).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // Un parpadeo de 2 s no apaga nada.
+  for (uint32_t t = 21; t <= 23; t++) espera(paso(t, false).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  for (uint32_t t = 24; t <= 30; t++) espera(paso(t, true).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // Se acaba el agua en 31: a los 5 s seguidos, apagados.
+  for (uint32_t t = 31; t <= 35; t++) espera(paso(t, false).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(paso(36, false).atomizador_a, false, motivo::SIN_AGUA);
+  for (uint32_t t = 37; t <= 400; t++) espera(paso(t, false).atomizador_b, false, motivo::SIN_AGUA);
+  // Se rellena en 401: hasta 30 s seguidos con agua no vuelven.
+  for (uint32_t t = 401; t <= 430; t++) espera(paso(t, true).atomizador_a, false, motivo::SIN_AGUA);
+  espera(paso(431, true).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_el_estado_de_la_api_cuenta_el_deposito_sin_agua() {
+  entradas.humedad_pct = 70.0;
+  entradas.sin_agua = true;
+  avanzar(0, 50);
+
+  Instantanea foto;
+  foto.uptime_s = 50;
+  foto.sht45.lectura_valida(50);
+  foto.scd40.lectura_valida(50);
+  foto.deposito_instalado = true;
+  foto.deposito_sin_agua = true;
+  foto.deposito_sin_agua_desde_s = 12;
+  volcar_actuadores(lazo->salidas(), foto);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, serializar_estado(foto)) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL_STRING("sin_agua", d["actuadores"]["atomizador_a"]["motivo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_agua", d["actuadores"]["atomizador_b"]["motivo"].as<const char*>());
+  TEST_ASSERT_FALSE(d["actuadores"]["atomizador_a"]["encendido"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["deposito"]["instalado"].as<bool>());
+  TEST_ASSERT_FALSE(d["sensores"]["deposito"]["ok"].as<bool>());
+  JsonArrayConst fallos = d["fallos"];
+  TEST_ASSERT_EQUAL(1, fallos.size());
+  TEST_ASSERT_EQUAL_STRING("deposito", fallos[0]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_agua", fallos[0]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL(12, fallos[0]["desde_s"].as<int>());
+  TEST_ASSERT_TRUE(fallos[0]["mensaje"].as<std::string>().find("agua") != std::string::npos);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_recien_creado_esta_todo_apagado);
@@ -2085,5 +2349,21 @@ int main(int, char**) {
   RUN_TEST(test_una_rafaga_mas_larga_que_el_tiempo_maximo_la_corta_el_tiempo_maximo);
   RUN_TEST(test_la_prueba_de_una_salida_manda_sobre_el_reposo);
   RUN_TEST(test_las_rafagas_aguantan_el_desbordamiento_del_reloj);
+  RUN_TEST(test_sin_agua_los_atomizadores_no_encienden_y_el_motivo_es_sin_agua);
+  RUN_TEST(test_sin_agua_no_toca_el_calentador_ni_el_ventilador);
+  RUN_TEST(test_quedarse_sin_agua_apaga_los_atomizadores_en_ese_ciclo_y_al_volver_siguen);
+  RUN_TEST(test_sin_agua_y_con_la_humedad_en_consigna_el_motivo_sigue_siendo_sin_agua);
+  RUN_TEST(test_sin_agua_no_alarga_ni_acorta_el_tiempo_maximo);
+  RUN_TEST(test_sin_agua_tapa_el_motivo_del_bloqueo_pero_el_bloqueo_sigue);
+  RUN_TEST(test_sin_agua_no_quita_el_aviso_sin_efecto_ni_acorta_su_bloqueo);
+  RUN_TEST(test_sin_agua_no_cuenta_ciclos_sin_efecto);
+  RUN_TEST(test_la_pausa_y_el_fuera_de_servicio_ganan_a_sin_agua_en_el_motivo);
+  RUN_TEST(test_sin_agua_gana_al_fallo_del_sensor_y_al_reposo_en_el_motivo);
+  RUN_TEST(test_la_prueba_de_una_salida_no_enciende_un_atomizador_sin_agua);
+  RUN_TEST(test_sin_agua_en_mitad_de_una_rafaga_la_rafaga_empieza_entera_al_volver);
+  RUN_TEST(test_con_el_sensor_desactivado_el_lazo_decide_exactamente_lo_mismo);
+  RUN_TEST(test_con_el_sensor_activado_y_agua_el_lazo_decide_lo_mismo_que_sin_sensor);
+  RUN_TEST(test_del_flotador_al_lazo_5_s_para_apagar_y_30_s_para_volver);
+  RUN_TEST(test_el_estado_de_la_api_cuenta_el_deposito_sin_agua);
   return UNITY_END();
 }
