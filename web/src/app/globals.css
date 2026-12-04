@@ -1321,6 +1321,38 @@ button.peligro {
   margin-top: 0.5rem;
 }
 
+/* Informe semanal (/informes): una lista de términos por estación. */
+.informe a {
+  color: var(--musgo);
+}
+
+.datos-informe {
+  display: grid;
+  grid-template-columns: minmax(7rem, max-content) 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0.5rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.datos-informe dt {
+  color: var(--suave);
+}
+
+.datos-informe dd {
+  margin: 0;
+}
+
+.datos-informe .extremos,
+.datos-informe .no-disponible,
+.alertas-informe time {
+  color: var(--suave);
+}
+
+.alertas-informe {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
 .tabla-grafica table {
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;

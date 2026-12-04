@@ -585,6 +585,17 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
       );
     },
 
+    informe: () => (
+      <section id="informe">
+        <h2>Informe semanal</h2>
+        <p className="vacio">
+          Lo que pasó cada semana, de lunes a domingo: tiempo en consigna, medias y extremos, horas de cada actuador,
+          alertas, reinicios y el cultivo.{" "}
+          <Link href={`/informes#estacion-${estacion.id}`}>Ver el informe de la última semana</Link>.
+        </p>
+      </section>
+    ),
+
     quitar: () => (
       <section id="quitar">
         <h2>Quitar esta estación</h2>

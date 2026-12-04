@@ -1,4 +1,5 @@
-// Canales por los que salen las alertas (src/lib/alertas.ts). Todos son opcionales y
+// Canales por los que salen las alertas (src/lib/alertas.ts) y el informe semanal
+// (src/lib/informes.ts). Todos son opcionales y
 // están apagados si falta su variable:
 //   SETOPS_NTFY_URL                               POST de texto a un tema de ntfy
 //   SETOPS_WEBHOOK_URL                            POST JSON genérico
@@ -6,7 +7,7 @@
 // Los valores de esas variables (direcciones, credenciales) no se escriben nunca en el
 // registro ni en los errores: solo el nombre de la variable y el del canal.
 
-export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba";
+export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe";
 
 export interface Notificacion {
   tipo: TipoNotificacion;
@@ -15,7 +16,7 @@ export interface Notificacion {
   mensaje: string;
   /** Hora del aviso, ISO 8601. */
   ts: string;
-  /** `null` en la notificación de prueba. */
+  /** `null` en la notificación de prueba y en el informe semanal. */
   alerta: {
     id: number;
     regla: string;
@@ -26,6 +27,8 @@ export interface Notificacion {
     resuelta_en: string | null;
   } | null;
   estacion: { id: number; nombre: string; mac: string; direccion: string } | null;
+  /** Solo en `tipo: "informe"`: la semana ISO, sus límites (ISO 8601) y la ruta de su página en la web. */
+  informe?: { semana: string; desde: string; hasta: string; ruta: string };
 }
 
 export interface ContextoEnvio {
@@ -102,6 +105,14 @@ function separarCredenciales(url: URL): { direccion: string; autorizacion: Recor
   };
 }
 
+/** Emoji de ntfy (`Tags`) de cada tipo de notificación. */
+function etiquetaNtfy(n: Notificacion): string {
+  if (n.tipo === "resuelta") return "white_check_mark";
+  if (n.tipo === "prueba") return "test_tube";
+  if (n.tipo === "informe") return "bar_chart";
+  return n.gravedad === "grave" ? "rotating_light" : "warning";
+}
+
 /** ntfy (propio o ntfy.sh): el texto en el cuerpo y título, prioridad y etiqueta en cabeceras. */
 export function canalNtfy(url: URL): Canal {
   const { direccion, autorizacion } = separarCredenciales(url);
@@ -114,8 +125,8 @@ export function canalNtfy(url: URL): Canal {
         {
           "Content-Type": "text/plain; charset=utf-8",
           Title: cabeceraNtfy(n.titulo),
-          Priority: alarma && n.gravedad === "grave" ? "high" : "default",
-          Tags: n.tipo === "resuelta" ? "white_check_mark" : n.tipo === "prueba" ? "test_tube" : n.gravedad === "grave" ? "rotating_light" : "warning",
+          Priority: alarma && n.gravedad === "grave" ? "high" : n.tipo === "informe" ? "low" : "default",
+          Tags: etiquetaNtfy(n),
           ...autorizacion,
         },
         n.mensaje,

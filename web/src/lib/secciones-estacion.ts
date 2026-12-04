@@ -86,6 +86,7 @@ export const SECCIONES_ESTACION = [
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento", nivel: "profundo", enProfundidad: "la actualización del firmware" },
   { id: "eventos", titulo: "Eventos", grupo: "registro", nivel: "diario", enProfundidad: "el resto de los eventos" },
   { id: "alertas", titulo: "Alertas", grupo: "registro", nivel: "profundo", enProfundidad: "las alertas resueltas" },
+  { id: "informe", titulo: "Informe semanal", grupo: "registro", nivel: "profundo", enProfundidad: "el informe semanal" },
   { id: "quitar", titulo: "Quitar", grupo: "peligro", nivel: "profundo", enProfundidad: "quitar la estación" },
 ] as const satisfies readonly SeccionEstacion[];
 
