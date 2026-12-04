@@ -668,6 +668,8 @@ npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)
 npm run simulador -- --token               # las escrituras piden esa contraseña como token
+npm run simulador -- --fisica realista --ambiente ciclo --velocidad 60   # un día de clima en 24 minutos
+npm run simulador -- --escenario wifi-inestable --semilla 7             # un fallo con guion, siempre igual
 npm run simulador -- --ayuda
 ```
 
@@ -697,9 +699,35 @@ segundos y vuelve recién arrancado con la versión que lleva la imagen (la de
 `esp_app_desc_t`; si no la lleva, la siguiente de parche), en la otra partición y a
 prueba durante 60 s.
 
+Sin más opciones, el clima de la caja sale de una física de juguete con el aire de fuera
+fijo (17 °C, 55 %, 450 ppm). Estas opciones la cambian; la API que sirve es la misma:
+
+| Opción | Qué hace |
+| --- | --- |
+| `--ambiente ciclo` | El aire de fuera sigue un ciclo diario: 15 °C y 65 % a las 3:00, 22 °C y 45 % a las 15:00. La hora es la del reloj de la simulación, que empieza a medianoche y no depende de la hora real |
+| `--fisica realista` | El aire guarda humedad absoluta (gramos de agua), no un porcentaje: calentar baja la humedad relativa, ventilar acerca temperatura, humedad y CO₂ a los de fuera y lo que no cabe condensa (99,5 % como mucho). El depósito tiene 2000 ml si no se dice otro volumen |
+| `--micelio bajo\|medio\|alto` | CO₂ que produce el micelio: 0,4, 1,2 (por defecto, lo de siempre) o 3 ppm por segundo |
+| `--deposito-ml ML` | Agua del depósito. Cada atomizador encendido gasta unos 250 ml por hora; al acabarse es como `--sin-agua`, y `r agua` en la terminal lo rellena. Sin esta opción el depósito no se acaba (salvo con `--fisica realista` y con el escenario `deposito-que-se-vacia`) |
+| `--velocidad N` | N segundos simulados por cada segundo real (de 1 a 3600): con `--velocidad 30`, una salvaguarda de 30 minutos se ve en uno. Corren igual de deprisa el `uptime_s` y los tiempos de los actuadores; la web sigue fechando sus lecturas con la hora real, y los segundos sin responder tras una OTA son reales |
+| `--semilla N` | Semilla del ruido de las medidas: con la misma, dos ejecuciones dan la misma serie (la estación número *k* usa N + *k* − 1). Sin ella, el ruido cambia cada vez |
+| `--escenario NOMBRE` | Un guion de fallos (tabla siguiente) |
+
+Los escenarios son deterministas: pasan en momentos fijos del reloj de la simulación, sin
+azar, así que cada ejecución es igual. Lo que va pasando sale en la terminal con la hora
+simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al fallo).
+
+| Escenario | Qué pasa | Qué se ve en la web |
+| --- | --- | --- |
+| `deposito-que-se-vacia` | El depósito arranca con 60 ml (u otro volumen con `--deposito-ml`) y se vacía a los pocos minutos | La humedad cae y, tras tres ciclos al máximo, los atomizadores quedan en «sin efecto» |
+| `wifi-inestable` | Señal de unos −84 dBm y, cada 10 minutos, tres ratos sin responder: 15, 45 y 90 s (en los minutos 2, 5 y 8). El control sigue | La estación deja de contestar a ratos y vuelve sola |
+| `reinicios` | Cada 10 minutos la placa se reinicia: `uptime_s` a cero, `motivo_reinicio: "perro_guardian"`, pausa y prueba perdidas y 5 s sin responder | El motivo del reinicio en el diagnóstico y un evento «reinicio» cada vez |
+| `sensor-intermitente` | Fallan lecturas sueltas: dos seguidas del SHT45 cada minuto y dos del SCD40 cada dos. Nunca tres, que es lo que da un sensor por caído | Nada: `ok` sigue en `true` y `fallos` vacío; solo crece `edad_s` (hasta 2 s y 14 s) |
+| `puerta-abierta` | Cada 20 minutos (la primera vez a los 10) la puerta queda abierta 3 minutos y el clima se va al de fuera. A mano: `f puerta` y `r puerta` en la terminal | Humedad y CO₂ caen de golpe y, con la puerta cerrada, vuelven a consigna |
+
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar
-un sensor y `r sht45` / `r scd40` para recuperarlo.
+un sensor y `r sht45` / `r scd40` para recuperarlo; `f agua` / `r agua` vacían y rellenan
+el depósito y `f puerta` / `r puerta` abren y cierran la puerta de la caja.
 
 ## Comprobaciones
 

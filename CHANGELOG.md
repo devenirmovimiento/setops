@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Simulador más realista, sin cambiar lo que hace por defecto: `--ambiente ciclo` (el aire
+  de fuera va de 15 °C y 65 % de madrugada a 22 °C y 45 % por la tarde), `--fisica
+  realista` (el aire guarda humedad absoluta: calentar baja la humedad relativa y
+  ventilar acerca temperatura, humedad y CO₂ a los de fuera), `--micelio bajo|medio|alto`
+  (cuánto CO₂ produce), `--deposito-ml` (el depósito se gasta al atomizar), `--velocidad N`
+  (N segundos simulados por segundo real), `--semilla N` (ruido reproducible) y
+  `--escenario` con cinco guiones de fallo deterministas: `deposito-que-se-vacia`,
+  `wifi-inestable`, `reinicios`, `sensor-intermitente` y `puerta-abierta`. La API que
+  sirve no cambia.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en

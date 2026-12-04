@@ -90,7 +90,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [ ] Copias de seguridad automáticas
 - [ ] API de lectura de la web (/api/v1) para integraciones
 - [ ] Métricas en formato Prometheus
-- [ ] Simulador más realista y con escenarios
+- [x] Simulador más realista y con escenarios
 - [ ] Datos de demostración y pruebas de extremo a extremo de los flujos
 - [ ] Cabeceras de seguridad y páginas de error
 - [ ] Guía de solución de problemas

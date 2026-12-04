@@ -1,7 +1,9 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--sin-agua] [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
-//                      [--token]
+//                      [--token] [--ambiente constante|ciclo] [--fisica juguete|realista]
+//                      [--micelio bajo|medio|alto] [--deposito-ml ML] [--escenario NOMBRE]
+//                      [--velocidad N] [--semilla N]
 //
 // Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
 // por mDNS (`_setops._tcp`) para que la web las descubra sola.
@@ -11,7 +13,16 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { Bonjour } from "bonjour-service";
 import type { SensorId } from "../src/lib/api-estacion/tipos";
-import { arrancarSimulador, type SimuladorEnMarcha } from "./estacion-simulada";
+import { ESCENARIOS, NOMBRES_ESCENARIO, esEscenario } from "./escenarios";
+import { VELOCIDAD_MAXIMA, arrancarSimulador, type SimuladorEnMarcha } from "./estacion-simulada";
+import {
+  NIVELES_MICELIO,
+  TIPOS_AMBIENTE,
+  TIPOS_FISICA,
+  type NivelMicelio,
+  type TipoAmbiente,
+  type TipoFisica,
+} from "./fisica";
 
 const AYUDA = `Simulador de estaciones setops
 
@@ -41,12 +52,32 @@ Uso: npm run simulador -- [opciones]
                       la contraseña de --clave-ota,
                       igual que una placa con esa casilla marcada en su portal. Las
                       estaciones anuncian auth "token" y la web pide el token en su panel.
+  --ambiente TIPO     El aire de fuera: constante (por defecto, 17 °C y 55 %) o ciclo, que
+                      va de 15 °C y 65 % a las 3:00 a 22 °C y 45 % a las 15:00 del reloj de
+                      la simulación, que empieza a medianoche.
+  --fisica TIPO       juguete (por defecto, la de siempre) o realista: el aire guarda
+                      humedad absoluta, así que calentar baja la humedad relativa y ventilar
+                      acerca temperatura, humedad y CO₂ a los de fuera; y el depósito se
+                      gasta (2000 ml si no se dice otro volumen).
+  --micelio NIVEL     Cuánto CO₂ produce el micelio: bajo, medio (por defecto) o alto.
+  --deposito-ml ML    Agua del depósito. Cada atomizador encendido gasta unos 250 ml por
+                      hora; vacío, es como --sin-agua. Sin esta opción no se acaba, salvo
+                      con --fisica realista y con el escenario deposito-que-se-vacia.
+  --escenario NOMBRE  Guion de fallos, siempre igual en cada ejecución:
+${NOMBRES_ESCENARIO.map((n) => `                        ${n}\n                          ${ESCENARIOS[n]}.`).join("\n")}
+  --velocidad N       Segundos simulados por cada segundo real (por defecto 1, hasta
+                      ${VELOCIDAD_MAXIMA}): con 30, una salvaguarda de 30 minutos se ve en uno. El
+                      uptime_s de la estación corre igual de deprisa; la web sigue fechando
+                      sus lecturas con la hora real.
+  --semilla N         Semilla del ruido de las medidas: con la misma, la misma serie. La
+                      estación número k usa N + k - 1.
   -h, --ayuda         Esta ayuda.
 
 Mientras corre, escribe en la terminal:
   f sht45 / f scd40   hace fallar ese sensor en todas las estaciones
   r sht45 / r scd40   lo recupera
   f agua / r agua     vacía o rellena el depósito de los atomizadores
+  f puerta / r puerta abre o cierra la puerta de la caja: el clima se va al de fuera
 `;
 
 const { values } = parseArgs({
@@ -63,6 +94,13 @@ const { values } = parseArgs({
     "sin-persistencia": { type: "boolean", default: false },
     "clave-ota": { type: "string", default: "simulador" },
     token: { type: "boolean", default: false },
+    ambiente: { type: "string", default: "constante" },
+    fisica: { type: "string", default: "juguete" },
+    micelio: { type: "string", default: "medio" },
+    "deposito-ml": { type: "string" },
+    escenario: { type: "string" },
+    velocidad: { type: "string", default: "1" },
+    semilla: { type: "string" },
     ayuda: { type: "boolean", short: "h", default: false },
   },
 });
@@ -85,6 +123,34 @@ if (values.token && claveOta === null) {
   throw new Error("--token necesita una contraseña: el token es la de --clave-ota");
 }
 for (const f of fallos) if (f !== "sht45" && f !== "scd40") throw new Error(`--fallo: sensor desconocido ${f}`);
+const incluye = <T extends string>(lista: readonly T[], valor: string): valor is T => lista.includes(valor as T);
+const { ambiente, fisica, micelio, escenario } = values;
+if (!incluye<TipoAmbiente>(TIPOS_AMBIENTE, ambiente)) throw new Error(`--ambiente: ${TIPOS_AMBIENTE.join(" o ")}`);
+if (!incluye<TipoFisica>(TIPOS_FISICA, fisica)) throw new Error(`--fisica: ${TIPOS_FISICA.join(" o ")}`);
+if (!incluye<NivelMicelio>(NIVELES_MICELIO, micelio)) throw new Error(`--micelio: ${NIVELES_MICELIO.join(", ")}`);
+if (escenario !== undefined && !esEscenario(escenario)) {
+  throw new Error(`--escenario: no existe «${escenario}». Hay: ${NOMBRES_ESCENARIO.join(", ")}`);
+}
+const depositoMl = values["deposito-ml"] === undefined ? undefined : Number(values["deposito-ml"]);
+if (depositoMl !== undefined && !(Number.isFinite(depositoMl) && depositoMl > 0 && depositoMl <= 100_000)) {
+  throw new Error("--deposito-ml: mililitros, más de 0 y hasta 100000");
+}
+const velocidad = Number(values.velocidad);
+if (!Number.isInteger(velocidad) || velocidad < 1 || velocidad > VELOCIDAD_MAXIMA) {
+  throw new Error(`--velocidad: un entero entre 1 y ${VELOCIDAD_MAXIMA}`);
+}
+const semilla = values.semilla === undefined ? undefined : Number(values.semilla);
+if (semilla !== undefined && !(Number.isInteger(semilla) && semilla >= 0 && semilla <= 0xffff_ffff)) {
+  throw new Error("--semilla: un entero entre 0 y 4294967295");
+}
+
+/** `1d 02:03:04` del reloj de la simulación. */
+function horaSimulada(reloj_s: number): string {
+  const dos = (n: number) => String(Math.floor(n)).padStart(2, "0");
+  const dias = Math.floor(reloj_s / 86_400);
+  const resto = reloj_s % 86_400;
+  return `${dias > 0 ? `${dias}d ` : ""}${dos(resto / 3600)}:${dos((resto % 3600) / 60)}:${dos(resto % 60)}`;
+}
 
 const base = values.nombre.replace(/\d+$/, "");
 const primerNumero = Number(/\d+$/.exec(values.nombre)?.[0] ?? 1);
@@ -110,6 +176,17 @@ for (const [i, nombre] of nombres.entries()) {
     sinAgua: values["sin-agua"],
     claveOta,
     tokenEnEscrituras: values.token,
+    ambiente,
+    fisica,
+    micelio,
+    depositoMl,
+    escenario: escenario ?? null,
+    velocidad,
+    semilla: semilla === undefined ? undefined : (semilla + i) % 0x1_0000_0000,
+    registro: (mensaje) => {
+      const reloj_s = enMarcha[i]?.estacion.reloj_s;
+      console.log(`[${nombre}${reloj_s === undefined ? "" : ` ${horaSimulada(reloj_s)}`}] ${mensaje}`);
+    },
   });
   enMarcha.push(sim);
   console.log(
@@ -119,6 +196,15 @@ for (const [i, nombre] of nombres.entries()) {
       (archivoConsignas ? ` · consignas en ${path.relative(process.cwd(), archivoConsignas)}` : ""),
   );
 }
+const modo = [
+  ambiente !== "constante" ? `ambiente ${ambiente}` : "",
+  fisica !== "juguete" ? `física ${fisica}` : "",
+  micelio !== "medio" ? `micelio ${micelio}` : "",
+  velocidad !== 1 ? `${velocidad} s simulados por segundo` : "",
+  semilla !== undefined ? `semilla ${semilla}` : "",
+].filter(Boolean);
+if (modo.length > 0) console.log(`Simulación: ${modo.join(" · ")}.`);
+if (escenario) console.log(`Escenario «${escenario}»: ${ESCENARIOS[escenario]}.`);
 
 let bonjour: Bonjour | null = null;
 if (!values["sin-mdns"]) {
@@ -142,11 +228,20 @@ if (!values["sin-mdns"]) {
 
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (linea: string) => {
-  const m = /^\s*([fr])\s+(sht45|scd40|agua)\s*$/.exec(linea);
-  if (!m) return console.log("Órdenes: f sht45 | f scd40 | f agua | r sht45 | r scd40 | r agua");
+  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta)\s*$/.exec(linea);
+  if (!m) {
+    return console.log("Órdenes: f sht45 | f scd40 | f agua | f puerta | r sht45 | r scd40 | r agua | r puerta");
+  }
   if (m[2] === "agua") {
-    for (const sim of enMarcha) sim.estacion.sinAgua = m[1] === "f";
+    for (const sim of enMarcha) {
+      if (m[1] === "f") sim.estacion.sinAgua = true;
+      else sim.estacion.rellenar();
+    }
     return console.log(m[1] === "f" ? "depósito vacío" : "depósito lleno");
+  }
+  if (m[2] === "puerta") {
+    for (const sim of enMarcha) sim.estacion.puertaAbierta = m[1] === "f";
+    return console.log(m[1] === "f" ? "puerta abierta" : "puerta cerrada");
   }
   for (const sim of enMarcha) sim.estacion.fallar(m[2] as SensorId, m[1] === "f");
   console.log(`${m[2]} ${m[1] === "f" ? "fallando" : "recuperado"}`);
