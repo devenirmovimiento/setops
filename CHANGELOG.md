@@ -11,6 +11,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- El cliente de la API de la estación sabe leer `GET /api/historial` (capacidad
+  `historial`): tipos, validación campo a campo de cada página y `historial()` en
+  `ClienteEstacion`. El simulador guarda y sirve su historial como el firmware. Todavía
+  no se usa para rellenar los huecos del histórico.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
@@ -82,6 +86,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.7.0. Historial de lecturas en la placa: una muestra por minuto de las últimas 24 h
+  (1 440) en un búfer circular en RAM —22,5 KiB de memoria estática, nada en la flash—,
+  con la media de temperatura, humedad y CO₂ del minuto (nulo lo que no se pudo medir)
+  y la fracción del minuto que estuvo encendido cada actuador. `GET
+  /api/historial?desde_s=<uptime>&limite=<n>` lo sirve en filas compactas, como mucho
+  240 por respuesta, con `siguiente_s` para la página siguiente; `422
+  historial_invalido` si un parámetro no vale. Un reinicio lo vacía. Capacidad nueva
+  `historial`. Las respuestas de la API se envían sin copiarlas antes en memoria.
 - 0.6.0. Prueba de salidas para comprobar el cableado: `POST /api/prueba` con
   `{"actuador": "ventilador", "duracion_s": N}` enciende esa salida N segundos (hasta 10
   el ventilador y 5 los atomizadores y el calentador) y la apaga sola; con

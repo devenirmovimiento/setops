@@ -686,6 +686,12 @@ la renovación que quedó a medias.
 Y la prueba de salidas (`POST /api/prueba`), con los mismos límites y rechazos que el
 firmware y siempre con la contraseña de `--clave-ota`; el estado lleva `prueba` y la
 `salida` de cada actuador (los GPIO del firmware, activas a nivel alto).
+Y el historial de lecturas (`GET /api/historial`, capacidad `historial`): una muestra por
+minuto de las últimas 24 h, en memoria y con la misma paginación (`desde_s`, `limite` de
+240 como mucho, `siguiente_s`) que el firmware; al «reiniciarse» tras una actualización
+se vacía, como en la placa. La web todavía no usa esos datos: el cliente
+(`ClienteEstacion.historial()`) los pide y los valida, y rellenar con ellos los huecos
+del histórico es un paso posterior.
 Con `--token` anuncia `auth: "token"` y `PUT /api/consignas`, `PUT /api/ajustes`,
 `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` responden `401` sin `Authorization: Bearer` con la contraseña
 de `--clave-ota` (por defecto `simulador`), como una placa con esa casilla marcada: en el
@@ -735,7 +741,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | Ruta | Qué hay |
 |---|---|
 | `src/app/` | Páginas y acciones de servidor |
-| `src/lib/api-estacion/` | Cliente tipado de la API de la estación, tipos del contrato y validación de consignas |
+| `src/lib/api-estacion/` | Cliente tipado de la API de la estación, tipos del contrato, validación de consignas y lectura del historial que guarda la estación (`historial.ts`) |
 | `src/lib/db/` | Conexión SQLite y migraciones |
 | `src/lib/estaciones.ts` | Alta, listado y baja de estaciones |
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |

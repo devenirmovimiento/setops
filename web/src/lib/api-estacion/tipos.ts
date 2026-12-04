@@ -68,6 +68,7 @@ export const CAPACIDADES = {
   calibracion_co2: "calibracion_co2",
   pausa: "pausa",
   prueba: "prueba",
+  historial: "historial",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -238,6 +239,33 @@ export interface EstadoEstacion {
   pausa?: Pausa;
   /** Falta en firmwares anteriores a la capacidad `prueba`. */
   prueba?: Prueba;
+}
+
+/**
+ * Una muestra de `GET /api/historial` (capacidad `historial`): lo que pasó en el minuto
+ * que termina en `uptime_s`. Las medidas son la media de las lecturas válidas de ese
+ * minuto, o `null` si no hubo ninguna.
+ */
+export interface MuestraHistorial {
+  /** Segundos desde el arranque de la estación al acabar el minuto. */
+  uptime_s: number;
+  temperatura_c: number | null;
+  humedad_pct: number | null;
+  co2_ppm: number | null;
+  /** Fracción del minuto que estuvo encendido cada actuador, de 0 a 1. */
+  actuadores: Record<IdActuador, number>;
+}
+
+/** Una página de `GET /api/historial`. Un reinicio de la estación vacía su historial. */
+export interface HistorialEstacion {
+  /** Segundos desde el arranque en el momento de responder: sitúa las muestras en el tiempo. */
+  uptime_s: number;
+  /** Segundos entre dos muestras. */
+  periodo_s: number;
+  /** En orden, de la más vieja a la más nueva. */
+  muestras: MuestraHistorial[];
+  /** `desde_s` de la página siguiente; `null` si no quedan más. */
+  siguiente_s: number | null;
 }
 
 export interface Consignas {

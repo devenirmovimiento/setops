@@ -27,6 +27,7 @@ PausaMantenimiento pausa;
 uint32_t reloj;
 PruebaSalidas prueba;
 uint64_t reloj_ms;
+Historial historial;  // estático, como en el firmware
 
 Instantanea foto_base() {
   Instantanea f;
@@ -86,6 +87,32 @@ void espera_error(const Respuesta& r, int http, const char* codigo) {
   TEST_ASSERT_EQUAL_STRING(codigo, d["error"]["codigo"].as<const char*>());
   TEST_ASSERT_TRUE(d["error"]["mensaje"].is<const char*>());
   TEST_ASSERT_TRUE(d["error"]["detalles"].is<JsonArrayConst>());
+}
+
+// GET /api/historial con esa cadena de consulta, ya troceada como la entrega el servidor.
+Respuesta pedir_historial(std::vector<Parametro> consulta = {}) {
+  Peticion p;
+  p.metodo = "GET";
+  p.ruta = "/api/historial";
+  p.consulta = std::move(consulta);
+  return atender(p, entorno);
+}
+
+// Una muestra por minuto, de los minutos 1 a `cuantas`.
+void llenar_historial(uint32_t cuantas) {
+  for (uint32_t minuto = 1; minuto <= cuantas; minuto++) {
+    MuestraHistorial m;
+    m.uptime_s = minuto * 60;
+    m.hay_temperatura = true;
+    m.temperatura_c = 21.5;
+    m.hay_humedad = true;
+    m.humedad_pct = 91.2;
+    m.hay_co2 = minuto != 2;
+    m.co2_ppm = 800;
+    m.atomizador_a = 0.25;
+    m.ventilador = 1;
+    historial.anadir(m);
+  }
 }
 
 const char* const FABRICA =
@@ -149,6 +176,8 @@ void setUp() {
   entorno.prueba = &prueba;
   entorno.reloj_ms = []() { return reloj_ms; };
   entorno.clave_actualizacion = "clave-de-la-caja";
+  historial = Historial();
+  entorno.historial = &historial;
 }
 
 void tearDown() {}
@@ -161,7 +190,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"historial\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -171,7 +200,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(7, lista.size());
+  TEST_ASSERT_EQUAL(8, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -179,9 +208,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::CALIBRACION_CO2, lista[4].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PAUSA, lista[5].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PRUEBA, lista[6].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::HISTORIAL, lista[7].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,historial", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -710,6 +740,131 @@ void test_calibracion_co2_mientras_arranca() {
   espera_error(post_calibracion("{\"referencia_ppm\":420}"), 503, "ocupado");
   // La referencia se valida antes: una petición mala es mala aunque la estación arranque.
   espera_error(post_calibracion("{\"referencia_ppm\":1}"), 422, "calibracion_invalida");
+}
+
+void test_historial_vacio_y_con_muestras() {
+  reloj = 200;
+  const std::string cabecera =
+      "{\"uptime_s\":200,\"periodo_s\":60,\"campos\":[\"uptime_s\",\"temperatura_c\","
+      "\"humedad_pct\",\"co2_ppm\",\"atomizador_a\",\"atomizador_b\",\"ventilador\","
+      "\"calentador\"],\"muestras\":[";
+  Respuesta r = pedir_historial();
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING((cabecera + "],\"siguiente_s\":null}").c_str(), r.cuerpo.c_str());
+
+  llenar_historial(3);
+  r = pedir_historial();
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      (cabecera +
+       "[60,21.5,91.2,800,0.25,0,1,0],[120,21.5,91.2,null,0.25,0,1,0],"
+       "[180,21.5,91.2,800,0.25,0,1,0]],\"siguiente_s\":null}")
+          .c_str(),
+      r.cuerpo.c_str());
+}
+
+void test_historial_pagina_con_desde_s_y_limite() {
+  llenar_historial(10);
+  JsonDocument d;
+  Respuesta r = pedir_historial({{"limite", "4"}});
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL(4, d["muestras"].size());
+  TEST_ASSERT_EQUAL_UINT32(60, d["muestras"][0][0].as<uint32_t>());
+  TEST_ASSERT_EQUAL_UINT32(300, d["siguiente_s"].as<uint32_t>());
+
+  r = pedir_historial({{"desde_s", "300"}, {"limite", "4"}});
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL(4, d["muestras"].size());
+  TEST_ASSERT_EQUAL_UINT32(300, d["muestras"][0][0].as<uint32_t>());
+  TEST_ASSERT_EQUAL_UINT32(540, d["siguiente_s"].as<uint32_t>());
+
+  // El orden de los parámetros da igual, y los que no se conocen se ignoran.
+  r = pedir_historial({{"limite", "4"}, {"otro", "x"}, {"desde_s", "540"}});
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL(2, d["muestras"].size());
+  TEST_ASSERT_EQUAL_UINT32(600, d["muestras"][1][0].as<uint32_t>());
+  TEST_ASSERT_TRUE(d["siguiente_s"].isNull());
+
+  // Más allá de la última, o el mayor valor que cabe: ninguna muestra, sin error.
+  for (const char* desde : {"601", "4294967295"}) {
+    r = pedir_historial({{"desde_s", desde}});
+    TEST_ASSERT_EQUAL(200, r.codigo);
+    TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+    TEST_ASSERT_EQUAL(0, d["muestras"].size());
+    TEST_ASSERT_TRUE(d["siguiente_s"].isNull());
+  }
+}
+
+void test_historial_limite_por_encima_de_240_se_recorta() {
+  llenar_historial(1500);
+  JsonDocument d;
+  for (const char* limite : {"241", "1440", "100000", "4294967295"}) {
+    Respuesta r = pedir_historial({{"limite", limite}});
+    TEST_ASSERT_EQUAL(200, r.codigo);
+    TEST_ASSERT_TRUE(r.cuerpo.size() <= RESPUESTA_HISTORIAL_MAXIMA);
+    TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+    TEST_ASSERT_EQUAL(240, d["muestras"].size());
+    // Quedan las últimas 1 440: de la 61 a la 1 500.
+    TEST_ASSERT_EQUAL_UINT32(61 * 60, d["muestras"][0][0].as<uint32_t>());
+    TEST_ASSERT_EQUAL_UINT32(301 * 60, d["siguiente_s"].as<uint32_t>());
+  }
+  // Sin `limite`, lo mismo: 240.
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir_historial().cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL(240, d["muestras"].size());
+  // Y justo 240 no se toca.
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir_historial({{"limite", "240"}}).cuerpo) ==
+                   DeserializationError::Ok);
+  TEST_ASSERT_EQUAL(240, d["muestras"].size());
+}
+
+void test_historial_desde_s_que_no_vale_da_422() {
+  llenar_historial(3);
+  for (const char* desde : {"", "abc", "-1", "+5", "1.5", "1e3", " 60", "60s", "4294967296",
+                            "99999999999999999999"}) {
+    Respuesta r = pedir_historial({{"desde_s", desde}});
+    espera_error(r, 422, "historial_invalido");
+    JsonDocument d;
+    deserializeJson(d, r.cuerpo);
+    TEST_ASSERT_EQUAL(1, d["error"]["detalles"].size());
+    TEST_ASSERT_EQUAL_STRING("desde_s", d["error"]["detalles"][0]["campo"].as<const char*>());
+  }
+}
+
+void test_historial_limite_que_no_vale_da_422() {
+  llenar_historial(3);
+  for (const char* limite : {"", "0", "-3", "diez", "2.5", "4294967296"}) {
+    Respuesta r = pedir_historial({{"limite", limite}});
+    espera_error(r, 422, "historial_invalido");
+    JsonDocument d;
+    deserializeJson(d, r.cuerpo);
+    TEST_ASSERT_EQUAL_STRING("limite", d["error"]["detalles"][0]["campo"].as<const char*>());
+  }
+  // Los dos mal: los dos en los detalles.
+  Respuesta r = pedir_historial({{"desde_s", "x"}, {"limite", "0"}});
+  espera_error(r, 422, "historial_invalido");
+  JsonDocument d;
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL(2, d["error"]["detalles"].size());
+}
+
+void test_historial_con_otros_metodos_da_405_y_mientras_arranca_503() {
+  for (const char* metodo : {"POST", "PUT", "DELETE"}) {
+    Respuesta r = pedir(metodo, "/api/historial");
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("GET", r.allow.c_str());
+  }
+  entorno.historial = nullptr;
+  espera_error(pedir("GET", "/api/historial"), 503, "ocupado");
+}
+
+void test_historial_sigue_abierto_con_token() {
+  entorno.token = "clave-secreta-123";
+  llenar_historial(2);
+  Respuesta r = pedir_historial();
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("", r.autenticar.c_str());
 }
 
 void test_ruta_que_no_existe() {
@@ -1337,6 +1492,13 @@ int main(int, char**) {
   RUN_TEST(test_pausar_corta_la_prueba_en_curso);
   RUN_TEST(test_prueba_con_otros_metodos_da_405_y_mientras_arranca_503);
   RUN_TEST(test_estado_lleva_la_prueba_y_la_salida_de_cada_actuador);
+  RUN_TEST(test_historial_vacio_y_con_muestras);
+  RUN_TEST(test_historial_pagina_con_desde_s_y_limite);
+  RUN_TEST(test_historial_limite_por_encima_de_240_se_recorta);
+  RUN_TEST(test_historial_desde_s_que_no_vale_da_422);
+  RUN_TEST(test_historial_limite_que_no_vale_da_422);
+  RUN_TEST(test_historial_con_otros_metodos_da_405_y_mientras_arranca_503);
+  RUN_TEST(test_historial_sigue_abierto_con_token);
   RUN_TEST(test_ruta_que_no_existe);
   RUN_TEST(test_token_de_las_escrituras_sale_de_la_clave_de_actualizacion);
   RUN_TEST(test_con_token_las_escrituras_sin_cabecera_o_con_otro_dan_401);

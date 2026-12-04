@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.6.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.7.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, prueba de salidas para comprobar el cableado, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -61,7 +61,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.6.0
+[setops] Firmware 0.7.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -277,6 +277,7 @@ Qué pasa en la estación:
 avahi-browse -rt _setops._tcp                 # descubrimiento por mDNS (Linux)
 curl http://setops-caja1.local/api/info
 curl http://setops-caja1.local/api/estado
+curl 'http://setops-caja1.local/api/historial?limite=5'   # las primeras muestras por minuto que guarda
 curl -X PUT -H 'Content-Type: application/json' \
      -d '{"humedad":{"objetivo_pct":92}}' http://setops-caja1.local/api/consignas
 ```
@@ -384,12 +385,32 @@ Si la placa de los atomizadores no nebuliza al recibir alimentación y pide puls
 botón, pon `ATOMIZADOR_POR_PULSO = true` en `include/config.h`: tras alimentarla, el
 firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../docs/hardware.md).
 
+## Historial de las últimas 24 h
+
+Para que el histórico no dependa de que la web esté encendida, la estación guarda **una
+muestra por minuto de las últimas 24 h** y la sirve en `GET /api/historial` (formato y
+paginación en [docs/api.md](../docs/api.md)). Cada muestra lleva el `uptime_s` del final
+de su minuto, la media de las lecturas válidas de temperatura, humedad (SHT45) y CO₂
+(SCD40) —nulo lo que no se pudo medir en todo el minuto— y la fracción del minuto que
+estuvo encendido cada actuador.
+
+- Vive **en RAM, no en la flash**: un búfer circular de 1 440 muestras de 16 bytes
+  (22,5 KiB) en memoria estática, sin reservas dinámicas. **Un reinicio lo vacía**; no
+  gasta ciclos de escritura de la flash.
+- `src/main.cpp` le pasa en cada ciclo del lazo lo que el lazo ha visto y decidido
+  (`MinutoHistorial`) y guarda la muestra al acabar cada minuto (`Historial`); las dos
+  clases están en `lib/setops_core/src/historial.h`, con tests nativos.
+- La respuesta lleva como mucho 240 muestras (menos de 14 KiB) y se escribe a mano, sin
+  `JsonDocument`; el servidor la envía sin copiarla.
+- Pendiente de comprobar en una placa: la memoria libre con el búfer en uso
+  (`diagnostico.memoria_minima_bytes` de `/api/estado`).
+
 ## Organización del código
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), prueba de salidas (`prueba.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
-| `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo y alimenta el historial |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
 | `src/salidas.*` | Pines de los actuadores |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |

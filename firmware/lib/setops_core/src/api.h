@@ -6,11 +6,13 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "ajustes.h"
 #include "consignas.h"
 #include "control.h"
 #include "estado.h"
+#include "historial.h"
 
 namespace setops {
 
@@ -32,12 +34,13 @@ constexpr const char* CALIBRACION_CO2 = "calibracion_co2";
 constexpr const char* PAUSA = "pausa";
 // POST /api/prueba, `prueba` y `actuadores.<id>.salida` en GET /api/estado y el motivo `prueba`
 constexpr const char* PRUEBA = "prueba";
+constexpr const char* HISTORIAL = "historial";  // GET /api/historial
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
                                              capacidad::DIAGNOSTICO, capacidad::AJUSTES,
                                              capacidad::CALIBRACION_CO2, capacidad::PAUSA,
-                                             capacidad::PRUEBA};
+                                             capacidad::PRUEBA, capacidad::HISTORIAL};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -47,9 +50,16 @@ constexpr int REFERENCIA_CO2_MAXIMA_PPM = 2000;
 // Las capacidades unidas por comas, para el registro TXT de mDNS.
 std::string capacidades_txt();
 
+// Un parámetro de la cadena de consulta (`?desde_s=3600`), ya descodificado.
+struct Parametro {
+  std::string nombre;
+  std::string valor;
+};
+
 struct Peticion {
   std::string metodo;  // en mayúsculas: "GET", "PUT"...
   std::string ruta;    // sin la cadena de consulta
+  std::vector<Parametro> consulta;  // la cadena de consulta, en el orden en que llega
   bool tiene_tipo_contenido = false;
   std::string tipo_contenido;
   size_t longitud_cuerpo = 0;  // la declarada en Content-Length
@@ -99,6 +109,8 @@ struct Entorno {
   // siempre, esté o no activado el token de las escrituras; vacía = no se puede probar
   // ninguna salida. No sale en ninguna respuesta.
   std::string clave_actualizacion;
+  // Las muestras por minuto de las últimas 24 h (GET /api/historial); las añade el lazo.
+  const Historial* historial = nullptr;
   // Fotografía del momento para /api/estado.
   std::function<Instantanea()> instantanea;
   // Estado de la actualización por WiFi, para /api/info.

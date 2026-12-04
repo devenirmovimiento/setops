@@ -15,6 +15,7 @@
 #include "config.h"
 #include "control.h"
 #include "diagnostico.h"
+#include "historial.h"
 #include "nombre.h"
 #include "red.h"
 #include "salidas.h"
@@ -58,6 +59,10 @@ setops::PruebaSalidas prueba;
 // Lo que la prueba mandaba en el último ciclo del lazo: cuando cambia, tampoco espera.
 setops::Actuador lazo_prueba = setops::Actuador::Ninguno;
 bool lazo_prueba_encendida = false;
+// Una muestra por minuto de las últimas 24 h (GET /api/historial). En RAM y en memoria
+// estática (22,5 KiB): un reinicio lo vacía.
+setops::Historial historial;
+setops::MinutoHistorial minuto_historial;
 uint32_t ultimo_control_ms = 0;
 // Tiempo entre dos ciclos del lazo (lo normal, poco más de CICLO_CONTROL_MS). loop()
 // comparte vuelta con el servidor web: un cliente lento lo alarga.
@@ -100,7 +105,21 @@ void controlar(uint32_t ahora_ms) {
   entradas.prueba_encendida = prueba.encendida(ahora_prueba_ms);
   lazo_prueba = entradas.prueba;
   lazo_prueba_encendida = entradas.prueba_encendida;
-  lazo.actualizar(entradas, consignas);
+  const setops::SalidasControl& salidas_lazo = lazo.actualizar(entradas, consignas);
+
+  // Lo mismo que ha visto y decidido el lazo va haciendo la muestra del minuto.
+  setops::ObservacionHistorial observacion;
+  observacion.sht45_ok = entradas.sht45_ok;
+  observacion.temperatura_c = entradas.temperatura_c;
+  observacion.humedad_pct = entradas.humedad_pct;
+  observacion.scd40_ok = entradas.scd40_ok;
+  observacion.co2_ppm = entradas.co2_ppm;
+  observacion.atomizador_a = salidas_lazo.atomizador_a.encendido;
+  observacion.atomizador_b = salidas_lazo.atomizador_b.encendido;
+  observacion.ventilador = salidas_lazo.ventilador.encendido;
+  observacion.calentador = salidas_lazo.calentador.encendido;
+  setops::MuestraHistorial muestra;
+  if (minuto_historial.observar(ahora_prueba_ms, observacion, muestra)) historial.anadir(muestra);
 }
 
 // Reinicia la placa si loop() deja de dar vueltas: un firmware colgado no puede dejar
@@ -214,6 +233,7 @@ void setup() {
   entorno.reloj_s = uptime_s;
   entorno.prueba = &prueba;
   entorno.reloj_ms = uptime_ms;
+  entorno.historial = &historial;
   entorno.instantanea = instantanea;
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());

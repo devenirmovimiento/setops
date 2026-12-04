@@ -20,7 +20,9 @@ ajustes de la instalación.
 - **Valores desconocidos**: un dato que no se puede medir va como `null`, nunca como
   `0`, `-1` ni `NaN`.
 - **Tiempo**: el ESP32 puede no tener hora real. Toda referencia temporal es relativa al
-  arranque (`uptime_s`, `desde_s`). La web pone la marca de tiempo al recibir la lectura.
+  arranque (`uptime_s`, `desde_s`). La web pone la marca de tiempo al recibir la lectura;
+  las muestras de `GET /api/historial` las sitúa restando su `uptime_s` del `uptime_s` de
+  la respuesta.
 - **Versión del contrato**: `GET /api/info` devuelve `api` (entero, ahora `1`). Se sube
   solo con cambios incompatibles (quitar o renombrar campos, cambiar unidades). Añadir
   campos no sube la versión: la web debe ignorar los que no conozca. La web declara el
@@ -54,7 +56,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
-| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,historial` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -73,6 +75,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 |---|---|---|
 | `GET` | `/api/info` | Identidad de la estación |
 | `GET` | `/api/estado` | Lecturas, actuadores y fallos |
+| `GET` | `/api/historial` | Una muestra por minuto de las últimas 24 h, guardadas en la memoria de la estación |
 | `GET` | `/api/consignas` | Consignas en uso |
 | `PUT` | `/api/consignas` | Cambiar consignas |
 | `GET` | `/api/ajustes` | Ajustes de la instalación (calentador, altitud, autocalibración del CO₂) |
@@ -101,7 +104,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "historial"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -137,6 +140,7 @@ para que la web no tenga que deducirlo de `version`:
 | `calibracion_co2` | `POST /api/calibracion/co2`, y además el firmware envía al SCD40 `altitud_m` y `co2_autocalibracion` de `/api/ajustes` y lo cuenta en `sensores.scd40.configurado` de `GET /api/estado`. Sin ella esos dos ajustes solo se guardan |
 | `pausa` | `POST` y `DELETE /api/pausa`, el grupo `pausa` de `GET /api/estado` y el motivo `pausa` de los actuadores |
 | `prueba` | `POST /api/prueba`, los grupos `prueba` y `actuadores.<id>.salida` de `GET /api/estado` y el motivo `prueba` de los actuadores. Que el firmware lo sepa hacer no quiere decir que se pueda usar: hace falta que la estación tenga contraseña de actualización (`ota.habilitado`) |
+| `historial` | `GET /api/historial`: las muestras por minuto de las últimas 24 h que la estación guarda en memoria |
 
 Reglas:
 
@@ -150,7 +154,7 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa` y `prueba`. Reproduce también el
+  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba` e `historial`. Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`).
 
 ### `GET /api/estado`
@@ -427,6 +431,81 @@ desactivar desde la API:
 - **Firmware colgado**: un perro guardián reinicia la placa a los 30 s y arranca con
   todo apagado. La web lo ve como un `uptime_s` que vuelve a empezar y, con la capacidad
   `diagnostico`, con `diagnostico.motivo_reinicio: "perro_guardian"`.
+
+### `GET /api/historial`
+
+Las lecturas que la estación guarda por su cuenta, para que el histórico no dependa de
+que la web esté encendida: **una muestra por minuto de las últimas 24 h** (1 440
+muestras) en un búfer circular **en la memoria RAM** del ESP32. Lleno, cada muestra nueva
+pisa la más vieja. No se escribe en la flash: **un reinicio de la estación lo vacía**
+(un corte de luz, una actualización, el perro guardián), y las muestras vuelven a
+empezar con `uptime_s` desde cero. Solo con la capacidad `historial`. Sin autenticación,
+como los demás `GET`.
+
+```http
+GET /api/historial?desde_s=86400&limite=3 HTTP/1.1
+```
+
+| Parámetro | Tipo | Por defecto | Qué hace |
+|---|---|---|---|
+| `desde_s` | entero de 0 a 4294967295 | `0` | Devuelve las muestras con `uptime_s` mayor o igual. Si es anterior a la más vieja que queda, empieza por esa; si es posterior a la última, no devuelve ninguna (no es un error) |
+| `limite` | entero desde 1 | `240` | Cuántas muestras como mucho. **Por encima de 240 se recorta a 240**, sin error |
+
+Los dos son opcionales y van escritos solo con cifras: ni signo, ni decimales, ni
+vacíos. Si alguno no vale, `422 historial_invalido` con el parámetro en `detalles`. Los
+parámetros que la estación no conoce se ignoran.
+
+Respuesta `200`:
+
+```json
+{
+  "uptime_s": 86652,
+  "periodo_s": 60,
+  "campos": ["uptime_s", "temperatura_c", "humedad_pct", "co2_ppm", "atomizador_a", "atomizador_b", "ventilador", "calentador"],
+  "muestras": [
+    [86400, 21.4, 91.2, 734, 0.25, 0.25, 0, 0],
+    [86460, 21.4, 90.8, 741, 0, 0, 1, 0.07],
+    [86520, null, null, 748, 0, 0, 0.5, 0]
+  ],
+  "siguiente_s": 86580
+}
+```
+
+| Campo | Tipo | Significado |
+|---|---|---|
+| `uptime_s` | entero | Segundos desde el arranque en el momento de responder. Con él se pone hora a las muestras: una muestra es de hace `uptime_s - muestra.uptime_s` segundos |
+| `periodo_s` | entero | Segundos entre dos muestras: `60` |
+| `campos` | lista de strings | El nombre de cada columna de las filas de `muestras`, en su orden. Hoy son siempre estas ocho y en este orden; si un firmware futuro añade columnas, irán al final y aquí. Quien lee busca cada columna por su nombre e ignora las que no conozca |
+| `muestras` | lista de filas | Como mucho `limite` filas, de la más vieja a la más nueva, con `uptime_s` estrictamente creciente. Cada fila es una lista con un valor por columna. Vacía si no hay ninguna |
+| `siguiente_s` | entero \| null | Si quedan muestras más nuevas que no han cabido, el `uptime_s` de la primera: es el `desde_s` de la página siguiente. `null` si no quedan |
+
+Columnas de cada fila:
+
+| Columna | Tipo | Significado |
+|---|---|---|
+| `uptime_s` | entero | Segundos desde el arranque al **acabar** el minuto de la muestra: `60`, `120`, `180`… La muestra `120` resume de los 60 a los 120 s |
+| `temperatura_c` | número \| null | Media de las lecturas válidas del SHT45 en ese minuto (lo que usa el lazo: `control.temperatura_c`), con un decimal. `null` si no hubo ninguna en todo el minuto |
+| `humedad_pct` | número \| null | Lo mismo con la humedad (`control.humedad_pct`), con un decimal |
+| `co2_ppm` | entero \| null | Media de las lecturas válidas del SCD40 en ese minuto (`control.co2_ppm`). `null` si no hubo ninguna |
+| `atomizador_a`, `atomizador_b`, `ventilador`, `calentador` | número de 0 a 1 | Fracción del minuto que ese actuador estuvo encendido, con dos decimales: `0` nada, `1` todo el minuto, `0.25` quince segundos. Nunca `null`; un actuador no instalado va a `0` |
+
+Para leerlo entero se pide sin `desde_s` y se repite con `desde_s=<siguiente_s>` hasta
+que `siguiente_s` sea `null`: no se repite ni se salta ninguna muestra, aunque entre dos
+páginas entren muestras nuevas o se pisen las más viejas. Las 24 h completas son seis
+páginas de 240.
+
+Detalles:
+
+- **Tamaño**: cada muestra ocupa 16 bytes en la estación (22,5 KiB las 1 440, en memoria
+  estática) y la respuesta más grande, con 240 filas, no pasa de 14 KiB.
+- **Resolución**: la estación guarda la temperatura y la humedad en décimas, el CO₂ en
+  ppm (hasta 65 534) y las fracciones en centésimas.
+- **Minutos sin muestra**: si el lazo de control se queda parado más de un minuto (una
+  subida de firmware que se corta, por ejemplo), esos minutos no tienen fila: entre dos
+  filas seguidas puede haber más de `periodo_s`.
+- **Primer minuto**: la primera muestra tras arrancar es la de `uptime_s: 60`. Hasta
+  entonces `muestras` va vacía.
+- Otros métodos: `405` con `Allow: GET`. Mientras arranca, `503 ocupado`.
 
 ### `GET /api/consignas`
 
@@ -1017,6 +1096,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 422 | `calibracion_invalida` | Lo mismo en `POST /api/calibracion/co2` |
 | 422 | `pausa_invalida` | Lo mismo en `POST /api/pausa` |
 | 422 | `prueba_invalida` | Lo mismo en `POST /api/prueba` |
+| 422 | `historial_invalido` | `GET /api/historial` con `desde_s` o `limite` que no son enteros válidos |
 | 500 | `calibracion_rechazada` | El SCD40 no aceptó la recalibración |
 | 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes) anteriores siguen en uso |
 | 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
