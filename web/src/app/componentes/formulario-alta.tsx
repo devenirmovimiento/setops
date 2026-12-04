@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { buscar, darDeAlta, type EstadoFormulario } from "../acciones";
+import { MensajeResultado } from "./compartidos";
 
 export function FormularioAlta() {
   const [alta, accionAlta, dandoDeAlta] = useActionState<EstadoFormulario | null, FormData>(darDeAlta, null);
@@ -23,8 +24,7 @@ export function FormularioAlta() {
           {dandoDeAlta ? "Comprobando…" : "Dar de alta"}
         </button>
       </form>
-      {/* Región estable: el resultado se anuncia al llegar, no al pintar la página. */}
-      <div role="status">{alta ? <p className={alta.ok ? "aviso" : "error"}>{alta.mensaje}</p> : null}</div>
+      <MensajeResultado resultado={alta} />
 
       <form action={accionBuscar} className="fila">
         <span className="ayuda">O busca las que se anuncian en la red local (<code>_setops._tcp</code>):</span>
@@ -32,9 +32,7 @@ export function FormularioAlta() {
           {buscando ? "Buscando…" : "Buscar en la red"}
         </button>
       </form>
-      <div role="status">
-        {busqueda ? <p className={busqueda.ok ? "aviso" : "error"}>{busqueda.mensaje}</p> : null}
-      </div>
+      <MensajeResultado resultado={busqueda} />
     </div>
   );
 }

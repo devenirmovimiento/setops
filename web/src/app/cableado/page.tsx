@@ -26,7 +26,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
 
       <section>
         <h1>Cableado de una caja</h1>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           Cómo se conectan el ESP32, los sensores, los MOSFET y las cargas de una estación. {NOTA_SERIGRAFIA}
         </p>
         <ul className="avisos">
@@ -47,7 +47,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
             </Link>
           ))}
         </nav>
-        <p className="vacio">{datos.descripcion}</p>
+        <p className="ayuda-seccion">{datos.descripcion}</p>
         {/* SVG generado por nuestro propio código a partir de datos fijos: no lleva nada de fuera. */}
         <figure className="esquema" dangerouslySetInnerHTML={{ __html: esquemaSvg(variante) }} />
       </section>
@@ -86,7 +86,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
 
       <section>
         <h2>Antes de cablear</h2>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           Qué MOSFET sirve, las protecciones (diodo, fusible, condensador), cómo alimentar el ESP32 y el presupuesto de
           corriente están en <a href={URL_HARDWARE}>docs/hardware.md</a>, «Etapa de potencia y alimentación». Los mismos
           esquemas, como archivos SVG, están en <code>docs/esquemas/</code> del repositorio.

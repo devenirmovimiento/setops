@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { avisoNombreRepetido, normalizarNombre, validarNombre } from "@/lib/api-estacion/nombre";
 import { cambiarNombre, type EstadoAccionNombre } from "../estaciones/[id]/acciones";
+import { MensajeResultado } from "./compartidos";
 
 /**
  * Campo para cambiar el nombre de la estación (`PUT /api/nombre`). Valida mientras se
@@ -95,15 +96,9 @@ export function FormularioNombre({
           Deshacer
         </button>
       </div>
-      {/* Región estable: el resultado se anuncia al llegar. */}
-      <div role="status">
-        {resultado && !enviando ? (
-          <>
-            <p className={`resultado ${resultado.ok ? "ok" : "mal"}`}>{resultado.mensaje}</p>
-            {resultado.aviso ? <p className="aviso-nombre">{resultado.aviso}</p> : null}
-          </>
-        ) : null}
-      </div>
+      <MensajeResultado resultado={resultado} enviando={enviando}>
+        {resultado?.aviso ? <p className="aviso-nombre">{resultado.aviso}</p> : null}
+      </MensajeResultado>
     </form>
   );
 }

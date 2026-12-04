@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { CAPACIDADES, type Ajustes } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { FormularioAjustes, FormularioCalibracion } from "./formularios-instalacion";
+import { NoDisponible, Seccion } from "./compartidos";
 
 export function SeccionInstalacion({
   estacion,
@@ -27,24 +28,24 @@ export function SeccionInstalacion({
   let contenidoAjustes: ReactNode;
   if (incompatible) {
     contenidoAjustes = (
-      <p className="vacio">
+      <NoDisponible>
         No se pueden cambiar los ajustes de esta estación desde la web: {incompatible}.
-      </p>
+      </NoDisponible>
     );
   } else if (estacion.capacidades === null) {
     contenidoAjustes = (
-      <p className="vacio">
+      <NoDisponible>
         Todavía no se sabe qué admite el firmware de esta estación. Cuando responda, aquí podrás decir si lleva
         calentador, a qué altitud está y calibrar su sensor de CO₂.
-      </p>
+      </NoDisponible>
     );
   } else if (!conAjustes) {
     contenidoAjustes = (
-      <p className="vacio" data-sin-capacidad="ajustes">
+      <NoDisponible data-sin-capacidad="ajustes">
         El firmware de esta estación no admite cambiar los ajustes de la instalación por la API (capacidad{" "}
         <code>ajustes</code>). Actualiza su firmware para decir desde aquí si lleva calentador, a qué altitud está
         y si el sensor de CO₂ se autocalibra; mientras tanto, el calentador se cambia en el portal de la estación.
-      </p>
+      </NoDisponible>
     );
   } else if (ajustes) {
     contenidoAjustes = (
@@ -60,10 +61,10 @@ export function SeccionInstalacion({
     );
   } else {
     contenidoAjustes = (
-      <p className="vacio">
+      <NoDisponible>
         No se han podido leer los ajustes de esta estación{errorAjustes ? `: ${errorAjustes}` : ""}. Cuando
         responda podrás cambiarlos aquí.
-      </p>
+      </NoDisponible>
     );
   }
 
@@ -72,20 +73,19 @@ export function SeccionInstalacion({
     contenidoCalibracion = conCalibracion ? (
       <FormularioCalibracion estacionId={estacion.id} />
     ) : (
-      <p className="vacio" data-sin-capacidad="calibracion_co2">
+      <NoDisponible data-sin-capacidad="calibracion_co2">
         Para calibrar el sensor de CO₂ desde aquí hace falta un firmware con la capacidad{" "}
         <code>calibracion_co2</code>: actualiza el de esta estación.
-      </p>
+      </NoDisponible>
     );
   }
 
   return (
-    <section id="instalacion">
-      <h2>Ajustes de la instalación</h2>
+    <Seccion id="instalacion" titulo="Ajustes de la instalación">
       <div className="consignas">
         {contenidoAjustes}
         {contenidoCalibracion}
       </div>
-    </section>
+    </Seccion>
   );
 }

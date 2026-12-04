@@ -1,6 +1,7 @@
 import { haceCuanto, type Alerta } from "@/lib/alertas";
 import { anunciablesDeAlertas } from "@/lib/anuncios";
 import { AnuncioNuevos } from "./anuncio";
+import { Insignia } from "./compartidos";
 
 /**
  * Alertas activas de una estación (src/lib/alertas.ts): lo que lleva mal más que su
@@ -42,7 +43,9 @@ export function AlertasResueltas({ alertas, zona }: { alertas: Alerta[]; zona: s
           <time dateTime={new Date(a.activada_en * 1000).toISOString()}>
             {hora(a.activada_en)} – {a.resuelta_en === null ? "?" : hora(a.resuelta_en)}
           </time>
-          <span className="gravedad">resuelta</span>
+          <Insignia tono="neutro" className="gravedad">
+            resuelta
+          </Insignia>
           <span className="mensaje">
             {a.titulo}: {a.mensaje}
           </span>

@@ -6,14 +6,16 @@ import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import type { Conexion } from "@/lib/recolector";
 import { enlaceVista, type Vista } from "@/lib/vista";
+import { Insignia } from "./compartidos";
 import { FormularioServicio } from "./formulario-servicio";
+import { Ayuda, NoDisponible, Seccion } from "./compartidos";
 
 /** Etiqueta «Fuera de servicio» para cabeceras y tarjetas: texto además de color. */
 export function InsigniaFueraDeServicio() {
   return (
-    <span className="insignia-servicio" data-servicio="fuera">
+    <Insignia tono="aviso" className="insignia-servicio" data-servicio="fuera">
       Fuera de servicio
-    </span>
+    </Insignia>
   );
 }
 
@@ -40,34 +42,36 @@ export function SeccionServicio({
   const firmware =
     vista === "profundo" ? "#firmware" : enlaceVista(`/estaciones/${estacion.id}`, {}, "profundo", "firmware");
   return (
-    <section id="servicio">
-      <h2>Servicio</h2>
-      {vista === "profundo" ? (
-        <p>
+    <Seccion
+      id="servicio"
+      titulo="Servicio"
+      ayuda={
+        <Ayuda larga vista={vista}>
           Si la caja está montada pero no la usas, ponla fuera de servicio: deja de nebulizar, ventilar y calentar
           hasta que la reactives, también después de un reinicio o de actualizar el firmware. Los sensores siguen
           midiendo y el histórico se sigue guardando. Mientras tanto no saltan alertas de humedad, temperatura, CO₂ ni
           de actuadores; las de conexión, de fallo de sensor y de reinicio sí.
-        </p>
-      ) : null}
+        </Ayuda>
+      }
+    >
       {!tieneCapacidad(estacion, CAPACIDADES.fuera_de_servicio) ? (
-        <p className="vacio">
+        <NoDisponible>
           El firmware de esta estación no admite ponerla fuera de servicio (capacidad <code>fuera_de_servicio</code>,
           desde la versión 0.7.0). Actualízalo en <a href={firmware}>«Firmware»</a> para tener el interruptor aquí.
-        </p>
+        </NoDisponible>
       ) : incompatible ? (
-        <p className="vacio">No se puede cambiar el servicio de esta estación desde la web: {incompatible}.</p>
+        <NoDisponible>No se puede cambiar el servicio de esta estación desde la web: {incompatible}.</NoDisponible>
       ) : conexion === "desconectada" || fuera === undefined ? (
-        <p className="vacio">
+        <NoDisponible>
           {fuera === true
             ? "La estación no responde. Lo último que dijo es que estaba fuera de servicio, y eso no cambia sola: "
             : "La estación no responde: "}
           no se puede cambiar su servicio desde aquí hasta que vuelva. También se puede cambiar en el portal de la
           placa (botón BOOT 3 s).
-        </p>
+        </NoDisponible>
       ) : (
         <FormularioServicio estacionId={estacion.id} fuera={fuera} />
       )}
-    </section>
+    </Seccion>
   );
 }

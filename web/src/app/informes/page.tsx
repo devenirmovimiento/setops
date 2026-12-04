@@ -150,7 +150,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
           {enCurso ? " Aún no ha terminado: cuenta lo que va de ella." : ""}
         </p>
         {invalida ? (
-          <p className="aviso" role="status">
+          <p className="advertencia" role="status">
             «{pedida}» no es una semana (se escribe AAAA-Www, p. ej. {actual.clave}): se muestra la última completa.
           </p>
         ) : null}
@@ -185,7 +185,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
 
       <section>
         <h2>Envío</h2>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           {!informeActivado() ? (
             <>
               El envío está apagado con <code>SETOPS_INFORME_SEMANAL=no</code>.

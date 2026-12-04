@@ -5,6 +5,7 @@ import { PRUEBAS_DEL_PANEL, nivelDe, type PruebaDelPanel } from "@/lib/api-estac
 import { IDS_ACTUADOR, NOMBRES_ACTUADOR, type EstadoEstacion, type IdActuador } from "@/lib/api-estacion/tipos";
 import { probarSalida, type EstadoAccionPrueba } from "../estaciones/[id]/acciones";
 import { duracion } from "@/lib/duracion";
+import { MensajeResultado } from "./compartidos";
 
 const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
 
@@ -116,14 +117,7 @@ export function FormularioPrueba({
           </tbody>
         </table>
       </div>
-      {/* Región estable: el resultado se anuncia al llegar. */}
-      <div role="status">
-        {enviando ? (
-          <p className="resultado">Enviando la prueba…</p>
-        ) : resultado ? (
-          <p className={`resultado ${resultado.ok ? "ok" : "mal"}`}>{resultado.mensaje}</p>
-        ) : null}
-      </div>
+      <MensajeResultado resultado={resultado} enviando={enviando} esperando={<p>Enviando la prueba…</p>} />
     </form>
   );
 }

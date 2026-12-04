@@ -1,5 +1,15 @@
 import Link from "next/link";
 import { diasTranscurridos, gramos, type CultivoConTotales } from "@/lib/cultivos";
+import { Insignia } from "./compartidos";
+
+/** Insignia «en curso» o «cerrado» de un cultivo. */
+export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
+  return (
+    <Insignia tono={enCurso ? "bien" : "neutro"} className="estado-cultivo">
+      {enCurso ? "en curso" : "cerrado"}
+    </Insignia>
+  );
+}
 
 /** «12 días» / «1 día». */
 export function dias(n: number): string {
@@ -51,7 +61,7 @@ export function ListaCultivos({
             <h3>
               <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link>
             </h3>
-            <span className="estado-cultivo">{c.fin === null ? "en curso" : "cerrado"}</span>
+            <InsigniaCultivo enCurso={c.fin === null} />
           </div>
           <p className="meta">
             {[c.especie, c.sustrato].filter(Boolean).join(" · ") || "Sin especie ni sustrato"} · en{" "}

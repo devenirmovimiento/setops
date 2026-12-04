@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { actualizarFirmwareEstacion, type EstadoAccionFirmware } from "../estaciones/[id]/acciones";
+import { MensajeResultado } from "./compartidos";
 
 /** Comprobación en el navegador, para no subir a la web algo que la estación no aceptará. */
 async function problemaDelArchivo(archivo: File, maximo: number): Promise<string | null> {
@@ -23,7 +24,7 @@ function Esperando() {
     return () => clearInterval(t);
   }, []);
   return (
-    <p className="aviso">
+    <p>
       Enviando el firmware y esperando a que la estación se reinicie y vuelva a responder ({segundos} s; suele
       tardar menos de un minuto). No cierres esta página ni cortes la alimentación de la caja.
     </p>
@@ -84,14 +85,7 @@ export function FormularioFirmware({ estacionId, maximoBytes }: { estacionId: nu
           {enviando ? "Actualizando…" : "Actualizar el firmware"}
         </button>
       </div>
-      {/* Región estable: el progreso y el resultado se anuncian al llegar. */}
-      <div role="status">
-        {enviando ? (
-          <Esperando />
-        ) : resultado ? (
-          <p className={`resultado ${resultado.ok ? "ok" : "mal"}`}>{resultado.mensaje}</p>
-        ) : null}
-      </div>
+      <MensajeResultado resultado={resultado} enviando={enviando} esperando={<Esperando />} />
     </form>
   );
 }
