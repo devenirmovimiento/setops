@@ -81,7 +81,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 - [x] Recetas de cultivo con fases
 - [x] Catálogo de especies
-- [ ] Cosechas por oleada y rendimiento
+- [x] Cosechas por oleada y rendimiento
 - [ ] Fotos en el diario
 - [x] Mantenimiento y recordatorios
 

@@ -11,6 +11,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Cosechas por oleada y rendimiento del cultivo: al anotar una cosecha se elige la oleada
+  (por defecto la última, o empezar la siguiente), guardada en `anotaciones.oleada`
+  (migración 19; las cosechas anteriores quedan «sin oleada»). La sección «Rendimiento» de
+  la página del cultivo da en día a día el total y la última oleada, y en profundidad los
+  días hasta la primera cosecha (desde el inicio y desde el último cambio de fase), entre
+  oleadas y los gramos por día, con una tabla y un gráfico de barras por oleada. Los
+  cultivos cerrados de `/cultivos` se pueden ordenar por eficiencia (`?orden=eficiencia`) y
+  `anotaciones.csv` trae la columna `oleada`.
 - Sonda de temperatura del sustrato (firmware 0.14.0, capacidad `sustrato`): casilla «Hay
   una sonda de temperatura en el sustrato (DS18B20)» en los ajustes de la instalación,
   que no sale con un firmware anterior. La tarjeta de estado enseña «Sustrato» y

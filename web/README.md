@@ -389,7 +389,9 @@ fase y su día (`faseDelCultivo` en `src/lib/recetas.ts`: la fase de su receta; 
 último cambio de fase anotado; y si tampoco, «Inicio», como en «Clima del cultivo»), y un
 botón «Empezar un cultivo» que lleva al formulario en profundidad. Si no hay ningún cultivo
 en curso, el formulario de alta (`#nuevo`) sale también en día a día. En profundidad,
-además: el formulario, los cerrados (`#cerrados`), las casillas y el botón de comparar
+además: el formulario, los cerrados (`#cerrados`, de los más recientes a los más antiguos
+o, con el enlace `?orden=eficiencia`, por eficiencia biológica de mayor a menor y los que
+no la tienen al final; `ordenarCultivos` en `src/lib/cultivos.ts`), las casillas y el botón de comparar
 (`#comparar`), el CSV (`#exportar`) y el texto que lo explica. Los enlaces al alta desde
 otras páginas se construyen con `enlaceNuevoCultivo` (`src/lib/secciones-cultivo.ts`), que
 pone `?vista=profundo` salvo que se sepa que el formulario también está en día a día (el
@@ -405,6 +407,7 @@ además».
 | Resumen (`#resumen`) | Cabecera, línea de tiempo de la receta, día, cosechado y eficiencia | El índice |
 | Anotar (`#anotar`) | El formulario del diario (adonde lleva «Anotar» del panel de la estación) | |
 | Cambios de fase (`#programadas`) | Los pendientes, con «Cancelar…» | Los aplicados, fallidos y cancelados, la explicación y el formulario para programar otro |
+| Rendimiento (`#rendimiento`), solo con alguna cosecha | El total cosechado y la última oleada | La explicación, los días hasta la primera cosecha, entre oleadas y los gramos por día, la tabla por oleada y el gráfico de barras |
 | Clima del cultivo (`#clima`) | | La tabla entera (no se calcula en día a día) |
 | Diario (`#diario`) | Las 10 últimas anotaciones (`ANOTACIONES_EN_DIARIO`) y «Ver todas las anotaciones» | El diario completo |
 | Cerrar (`#cerrar`) | | Cerrar el cultivo, si está en curso |
@@ -680,7 +683,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `cosechas` (cuántas anotaciones de cosecha), `cosechado_g` y `eficiencia_pct` (vacía
   sin peso de sustrato). `GET /cultivos/anotaciones.csv` da el diario, cultivo a cultivo
   y por fecha: `cultivo_id`, `cultivo`, `estacion`, `fecha_hora`, `tipo` (`nota`, `fase`,
-  `cosecha` o `incidencia`), `texto` y `peso_g`; `cultivo_id` lo une al otro archivo.
+  `cosecha` o `incidencia`), `texto`, `peso_g` y `oleada` (vacía salvo en las cosechas con
+  oleada); `cultivo_id` lo une al otro archivo.
   Los textos con comas, comillas o saltos de línea van entre comillas, como manda el
   CSV. Con `?estacion=<id>` salen solo los de esa estación (`setops-<nombre>-cultivos.csv`;
   si no, `setops-cultivos.csv`); un id que no es un número responde 400 y una estación
@@ -893,7 +897,20 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   tablas `cultivos` y `anotaciones` (`src/lib/cultivos.ts`). Una estación tiene como
   mucho un cultivo en curso; al cerrarlo queda libre para el siguiente. La página de
   cada cultivo suma lo cosechado y, si se anotó el peso del sustrato, da la
-  **eficiencia biológica** (gramos cosechados por cada 100 g de sustrato). El panel de la
+  **eficiencia biológica** (gramos cosechados por cada 100 g de sustrato).
+  Cada cosecha lleva su **oleada** (`anotaciones.oleada`, migración 19; nula en las demás
+  anotaciones). En el formulario, al elegir «Cosecha» sale el campo «Oleada» con la última
+  apuntada (1 si es la primera) y la siguiente para empezar otra; no se puede saltar
+  números. Sin JavaScript el campo no sale y la cosecha va a la última oleada. Las cosechas
+  apuntadas antes de la migración se quedan **sin oleada** y no se reasignan solas.
+  `rendimiento(cultivoId)` (`src/lib/cultivos.ts`) da, por oleada, las cosechas, los gramos,
+  la eficiencia, la fecha de la primera y los días desde la primera de la anterior; y del
+  cultivo, los días de calendario del inicio a la primera cosecha y desde el último cambio
+  de fase anterior a ella, la media de días entre oleadas (sin contar «sin oleada») y los
+  gramos por día de cultivo (del inicio al cierre o a hoy, como mínimo un día). La sección
+  **Rendimiento** de la página del cultivo lo enseña como tabla y como un gráfico de barras
+  SVG pequeño (`src/app/componentes/rendimiento-cultivo.tsx`), con su resumen en texto en
+  el pie de la figura. El panel de la
   estación muestra el cultivo en curso con sus días y un botón «Anotar», y las gráficas
   marcan con una línea vertical cada cambio de fase (▼) y cada cosecha (●), también
   listados en texto bajo cada gráfica. Al quitar una estación se borran sus cultivos.
@@ -1375,7 +1392,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
 | `src/lib/especies.ts`, `src/app/especies/` | Catálogo de especies (perfiles, receta de partida, días y notas de cada una) y la página con sus fichas |
-| `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha y marcas de las gráficas |
+| `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |
 | `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
 | `src/lib/recetas.ts`, `src/app/recetas/` | Recetas de cultivo (fases con perfil y duración): predefinidas, propias, el alta de un cultivo con receta y su línea de tiempo; y la página que las lista y edita |

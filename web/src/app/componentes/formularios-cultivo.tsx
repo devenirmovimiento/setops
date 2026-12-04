@@ -219,8 +219,11 @@ const TIPOS: { valor: string; texto: string }[] = [
   { valor: "incidencia", texto: "Incidencia" },
 ];
 
-/** Anotación rápida en el diario. La fecha, vacía, es ahora. */
-export function FormularioAnotacion({ cultivoId }: { cultivoId: number }) {
+/**
+ * Anotación rápida en el diario. La fecha, vacía, es ahora. En una cosecha se elige la
+ * oleada: la última apuntada (`ultimaOleada`, 1 si no hay ninguna) o empezar la siguiente.
+ */
+export function FormularioAnotacion({ cultivoId, ultimaOleada }: { cultivoId: number; ultimaOleada: number | null }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(anotarEnDiario, null);
   const [tipo, setTipo] = useState("nota");
   return (
@@ -264,6 +267,7 @@ export function FormularioAnotacion({ cultivoId }: { cultivoId: number }) {
             </span>
           </div>
         ) : null}
+        {tipo === "cosecha" ? <CampoOleada ultima={ultimaOleada} /> : null}
         <div className="campo">
           <label htmlFor="ts-anotacion">Cuándo</label>
           <input id="ts-anotacion" name="ts" type="datetime-local" aria-describedby="ayuda-ts-anotacion" />
@@ -279,6 +283,35 @@ export function FormularioAnotacion({ cultivoId }: { cultivoId: number }) {
       </div>
       <MensajeResultado resultado={estado} />
     </form>
+  );
+}
+
+/** Selector de la oleada de una cosecha: de la 1 a la siguiente de la última, con la última elegida. */
+export function CampoOleada({ ultima }: { ultima: number | null }) {
+  const actual = ultima ?? 1;
+  const siguiente = ultima === null ? null : ultima + 1;
+  const numeros = Array.from({ length: siguiente ?? actual }, (_, i) => i + 1);
+  return (
+    <div className="campo">
+      <label htmlFor="oleada-anotacion">Oleada</label>
+      {/* key: al apuntar una oleada nueva, el selector vuelve a proponer la última. */}
+      <select
+        key={actual}
+        id="oleada-anotacion"
+        name="oleada"
+        defaultValue={String(actual)} aria-describedby="ayuda-oleada-anotacion">
+        {numeros.map((n) => (
+          <option key={n} value={n}>
+            {n === siguiente ? `${n} (nueva)` : n === actual ? `${n} (actual)` : String(n)}
+          </option>
+        ))}
+      </select>
+      <small className="ayuda" id="ayuda-oleada-anotacion">
+        {ultima === null
+          ? "Es la primera cosecha con oleada: la 1."
+          : `La última apuntada es la ${ultima}. Elige la ${siguiente} cuando empiece otra tanda.`}
+      </small>
+    </div>
   );
 }
 

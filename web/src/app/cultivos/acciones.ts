@@ -135,7 +135,11 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
     const cuando = texto(datos, "ts").trim();
     const ts = cuando ? leerFechaHora(cuando, zonaHoraria()) : undefined;
     if (Number.isNaN(ts)) return mal("La fecha y hora no es válida.");
-    anotar(cultivoId, { tipo, texto: texto(datos, "texto"), peso_g, ts });
+    // La oleada solo cuenta en las cosechas; vacía o sin el campo (p. ej. sin JavaScript), la última.
+    const pedida = tipo === "cosecha" ? texto(datos, "oleada").trim() : "";
+    if (pedida && !/^\d+$/.test(pedida)) return mal("La oleada tiene que ser un número entero.");
+    const oleada = pedida ? Number(pedida) : undefined;
+    anotar(cultivoId, { tipo, texto: texto(datos, "texto"), peso_g, oleada, ts });
     revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
     return bien("Anotado en el diario.");
   } catch (e) {

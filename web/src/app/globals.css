@@ -1934,6 +1934,60 @@ a.boton {
   max-width: 44rem;
 }
 
+/* Rendimiento de un cultivo: gráfico de barras por oleada (componentes/rendimiento-cultivo.tsx). */
+.rendimiento-cultivo {
+  min-width: 0;
+}
+
+.barras-oleadas {
+  margin: var(--espacio-4) 0 0;
+  max-width: 24rem;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+.barras-oleadas figcaption {
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.barras-oleadas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.barras-oleadas .base {
+  stroke: var(--borde-campo);
+  stroke-width: 1;
+}
+
+.barras-oleadas .barra rect {
+  fill: var(--musgo);
+}
+
+.barras-oleadas .barra.sin-oleada rect {
+  fill: var(--suave);
+}
+
+/* El tamaño de letra va en el atributo font-size del SVG: unidades del viewBox, que se escala con la figura. */
+.barras-oleadas text {
+  fill: var(--tinta);
+  font-variant-numeric: tabular-nums;
+}
+
+.barras-oleadas .eje {
+  fill: var(--suave);
+}
+
+/* Orden de la lista de cultivos cerrados. */
+.orden-cerrados {
+  margin: 0 0 var(--espacio-3);
+  font-size: var(--letra-pequena);
+}
+
 .formulario-cultivo {
   display: grid;
   gap: var(--espacio-4);

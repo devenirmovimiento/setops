@@ -391,6 +391,16 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE lecturas_hora ADD COLUMN sustrato_c_n INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: 19,
+    nombre: "oleada de cada cosecha",
+    sql: `
+      -- Número de oleada de una cosecha (src/lib/cultivos.ts, rendimiento). NULL en las
+      -- anotaciones que no son cosechas y en las cosechas anteriores a esta migración, que
+      -- se enseñan como «sin oleada» y no se reasignan solas.
+      ALTER TABLE anotaciones ADD COLUMN oleada INTEGER CHECK (oleada IS NULL OR oleada >= 1);
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

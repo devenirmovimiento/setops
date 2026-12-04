@@ -315,7 +315,7 @@ describe("secciones de un cultivo por modo", () => {
   const ids = (secciones: readonly { id: string }[]) => secciones.map((s) => s.id);
 
   it("día a día: resumen, anotar, cambios de fase y diario; en profundidad, todas y en el mismo orden", () => {
-    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "anotar", "programadas", "diario"]);
+    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "anotar", "programadas", "rendimiento", "diario"]);
     expect(ids(seccionesCultivo("profundo"))).toEqual(ids(SECCIONES_CULTIVO));
     const profundo = ids(seccionesCultivo("profundo"));
     expect(profundo.filter((id) => ids(seccionesCultivo("diario")).includes(id))).toEqual(ids(seccionesCultivo("diario")));
@@ -323,8 +323,12 @@ describe("secciones de un cultivo por modo", () => {
   });
 
   it("el pie nombra lo de profundidad y no lo que este cultivo ya enseña entero", () => {
-    expect(omitidoCultivo().map((o) => o.ancla)).toEqual(["programadas", "clima", "diario", "cerrar", "editar"]);
-    expect(omitidoCultivo({ cerrar: false }, { diario: true }).map((o) => o.ancla)).toEqual(["programadas", "clima", "editar"]);
+    expect(omitidoCultivo().map((o) => o.ancla)).toEqual(["programadas", "rendimiento", "clima", "diario", "cerrar", "editar"]);
+    expect(omitidoCultivo({ cerrar: false, rendimiento: false }, { diario: true }).map((o) => o.ancla)).toEqual([
+      "programadas",
+      "clima",
+      "editar",
+    ]);
   });
 
   it("el alta sale en día a día solo sin cultivos en curso, y su enlace fuerza el modo si hace falta", () => {
@@ -395,7 +399,13 @@ describe("páginas de cultivos en los dos modos", () => {
   it("un cultivo sin cookie va en día a día: anotar, pendientes y las 10 últimas; ni clima, ni cerrar, ni editar", async () => {
     const c = sembrar();
     const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "anotar", "programadas", "diario"]);
+    expect(secciones(html)).toEqual(["resumen", "anotar", "programadas", "rendimiento", "diario"]);
+    // Rendimiento en día a día: el total y la última oleada, sin la tabla ni el gráfico.
+    expect(html).toMatch(/data-rendimiento-resumen="true">Cosechado: <strong>120 g<\/strong> en 1 cosecha · última oleada: <strong>la 1<\/strong>/);
+    expect(html).not.toContain("data-tabla-oleadas");
+    expect(html).not.toContain("data-barras-oleadas");
+    expect(html).toContain(`href="/cultivos/${c.id}?vista=profundo#rendimiento"`);
+    expect(html).toContain('data-oleada="1"');
     expect(html).toContain("<h1>Gírgola de prueba</h1>");
     expect(html).toContain("<dt>Día</dt>");
     expect(html).toContain("<dt>Cosechado</dt>");
@@ -428,6 +438,8 @@ describe("páginas de cultivos en los dos modos", () => {
     expect(html.match(/data-estado="/g)).toHaveLength(2);
     expect(html).toContain('name="perfil"');
     expect(html).toContain("Clima del cultivo</h2>");
+    expect(html).toContain("data-tabla-oleadas");
+    expect(html).toMatch(/<figure class="barras-oleadas"[^>]*><figcaption id="barras-oleadas-\d+">Gramos por oleada\. Oleada 1: 120 g\.<\/figcaption><svg[^>]*role="img"/);
     expect(anotacionesPintadas(html)).toBe(16);
     expect(html).not.toContain("data-diario-recortado");
     expect(html).toContain("Cerrar el cultivo");
