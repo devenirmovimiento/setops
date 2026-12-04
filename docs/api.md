@@ -54,7 +54,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
-| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,rafagas` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -101,7 +101,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "rafagas"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -136,6 +136,7 @@ para que la web no tenga que deducirlo de `version`:
 | `ajustes` | `GET` y `PUT /api/ajustes`. Sin ella, el calentador solo se cambia en el portal del firmware |
 | `calibracion_co2` | `POST /api/calibracion/co2`, y además el firmware envía al SCD40 `altitud_m` y `co2_autocalibracion` de `/api/ajustes` y lo cuenta en `sensores.scd40.configurado` de `GET /api/estado`. Sin ella esos dos ajustes solo se guardan |
 | `pausa` | `POST` y `DELETE /api/pausa`, el grupo `pausa` de `GET /api/estado` y el motivo `pausa` de los actuadores |
+| `rafagas` | Las consignas `humedad.rafaga_s` y `humedad.reposo_s` (nebulización por ráfagas con reposo) y el motivo `reposo` de los atomizadores. Sin ella `GET /api/consignas` no trae esos dos campos y `PUT` los rechaza como desconocidos |
 | `prueba` | `POST /api/prueba`, los grupos `prueba` y `actuadores.<id>.salida` de `GET /api/estado` y el motivo `prueba` de los actuadores. Que el firmware lo sepa hacer no quiere decir que se pueda usar: hace falta que la estación tenga contraseña de actualización (`ota.habilitado`) |
 
 Reglas:
@@ -150,8 +151,9 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa` y `prueba`. Reproduce también el
-  actuador sin efecto (`npm run simulador -- --sin-agua`).
+  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba` y `rafagas`. Reproduce también el
+  actuador sin efecto (`npm run simulador -- --sin-agua`) y un firmware anterior a las
+  ráfagas (`--sin-rafagas`).
 
 ### `GET /api/estado`
 
@@ -351,6 +353,7 @@ Si en el futuro se añade el ventilador interior de mezcla, entrará como
 |---|---|---|
 | `en_consigna` | apagado | La variable está dentro de banda (el ventilador: CO₂ bien y fuera de la renovación) |
 | `bajo_consigna` | encendido | Atomizadores o calentador actuando por debajo de objetivo − banda |
+| `reposo` | apagado | Atomizadores entre dos ráfagas de niebla (`humedad.reposo_s` mayor que 0): sigue faltando humedad, pero se espera a que la niebla se reparta antes de volver a medir. No es un bloqueo: `bloqueo_restante_s` va a 0. Solo con la capacidad `rafagas` |
 | `renovacion` | encendido | Ventilador en su ciclo mínimo de renovación |
 | `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación, el motivo es este |
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
@@ -399,6 +402,14 @@ desactivar desde la API:
   umbrales son constantes del firmware (`firmware/lib/setops_core/src/control.h`), no
   consignas, y la cuenta vive en RAM: un reinicio la pone a cero. Los firmwares
   anteriores no lo hacen ni mandan ese motivo.
+- **Ráfagas con reposo** (`humedad.reposo_s` mayor que 0): solo añaden apagado. El
+  tiempo de niebla de todas las ráfagas suma para `tiempos_maximos.atomizadores_s`,
+  porque el reposo es siempre más corto que `pausa_s` y no pone la cuenta a cero: al
+  agotarlo, la pausa de seguridad entera, y después las ráfagas empiezan de nuevo. Por
+  eso «sin efecto» cuenta igual que con la niebla seguida: cada vez que las ráfagas
+  agotan el tiempo máximo es un ciclo. El reposo no cuenta como haber llegado a
+  consigna. Sin SHT45 o en pausa de mantenimiento el reposo se olvida y mandan esos
+  motivos; al volver se decide desde apagado, con una ráfaga entera.
 - **Ventilador bloqueado**: la renovación que tocaba durante el bloqueo queda pendiente
   y se hace entera en cuanto termina.
 - **Pausa de mantenimiento** (`POST /api/pausa`): solo añade apagado. Mientras dura no se
@@ -441,7 +452,9 @@ Host: setops-caja1.local
 {
   "humedad": {
     "objetivo_pct": 90,
-    "banda_pct": 5
+    "banda_pct": 5,
+    "rafaga_s": 120,
+    "reposo_s": 0
   },
   "co2": {
     "maximo_ppm": 800
@@ -465,6 +478,19 @@ Host: setops-caja1.local
 
 - **Humedad**: los atomizadores (los dos a la vez) encienden por debajo de
   `objetivo_pct − banda_pct` y apagan al llegar a `objetivo_pct + banda_pct`.
+- **Ráfagas** (capacidad `rafagas`): con `reposo_s` a 0, el valor de fábrica, la niebla
+  es seguida y `rafaga_s` no hace nada. Con `reposo_s` mayor que 0, mientras falte
+  humedad los atomizadores nebulizan `rafaga_s`, se apagan `reposo_s` (motivo `reposo`)
+  y al acabar el reposo se vuelve a mirar la histéresis: otra ráfaga si la humedad sigue
+  por debajo de `objetivo_pct + banda_pct`, o `en_consigna` si ya llegó. Durante el
+  reposo no se decide nada con la humedad (un pico de niebla delante del sensor no
+  cuenta); durante la ráfaga sí, y se corta al llegar a `objetivo_pct + banda_pct`.
+  Sirve para que la niebla se reparta antes de medir, si la niebla seguida satura el
+  SHT45 o se pasa de la consigna. Una ráfaga más larga que `atomizadores_s` no llega a
+  terminar: la corta el tiempo máximo. Con un reposo largo para lo que nebuliza la
+  ráfaga la caja puede no llegar al objetivo, y entonces acaba en `sin_efecto` como si
+  faltara agua. Son de la caja, no del cultivo: los perfiles de
+  la web no las tocan.
 - **CO₂**: el ventilador se enciende si el CO₂ pasa de `maximo_ppm` y apaga cuando baja
   de `maximo_ppm − 100` (histéresis fija del firmware).
 - **Temperatura**: el calentador enciende por debajo de `objetivo_c − banda_c` y apaga
@@ -484,6 +510,8 @@ Valores de fábrica: los del ejemplo, pensados para fructificación de gírgola
 |---|---|---|---|---|
 | `humedad.objetivo_pct` | número | 60 | 98 | 0,5 |
 | `humedad.banda_pct` | número | 1 | 10 | 0,5 |
+| `humedad.rafaga_s` | entero | 5 | 600 | 1 |
+| `humedad.reposo_s` | entero | 0 | 600 | 1 |
 | `co2.maximo_ppm` | entero | 400 | 5000 | 1 |
 | `temperatura.objetivo_c` | número | 10 | 30 | 0,1 |
 | `temperatura.banda_c` | número | 0,5 | 5 | 0,1 |
@@ -498,6 +526,9 @@ Reglas entre campos:
 
 - `humedad.objetivo_pct + humedad.banda_pct ≤ 99` y
   `humedad.objetivo_pct − humedad.banda_pct ≥ 50`.
+- `humedad.reposo_s < tiempos_maximos.pausa_s` (si no, cada reposo pondría a cero la
+  cuenta del tiempo máximo y las ráfagas nunca lo agotarían). El error va en
+  `humedad.reposo_s`, también si lo que se cambia es `pausa_s`.
 - `temperatura.objetivo_c + temperatura.banda_c ≤ 32`.
 - `renovacion.duracion_s < renovacion.periodo_s`.
 - `renovacion.duracion_s ≤ tiempos_maximos.ventilador_s` (si no, la renovación nunca
@@ -533,7 +564,9 @@ Respuesta `200`: las consignas completas que quedan en uso.
 {
   "humedad": {
     "objetivo_pct": 92,
-    "banda_pct": 5
+    "banda_pct": 5,
+    "rafaga_s": 120,
+    "reposo_s": 0
   },
   "co2": {
     "maximo_ppm": 800

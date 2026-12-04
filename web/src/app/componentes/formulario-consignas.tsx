@@ -6,6 +6,7 @@ import {
   CAMPOS,
   GRUPOS,
   GRUPOS_PERFIL,
+  camposDe,
   mensajeDeDetalle,
   textoRango,
   validarFormulario,
@@ -57,6 +58,9 @@ export function FormularioConsignas({
   );
 
   const valoresBase = valoresDesde(base);
+  // Los campos de la caja que el firmware de esta estación no trae (ráfaga y reposo en
+  // uno anterior) no se muestran, y así tampoco se envían.
+  const campos = camposDe(base);
   const modificado = !iguales(valores, valoresBase);
 
   // Ajustes de estado al cambiar lo que llega del servidor (patrón de React para derivar
@@ -159,9 +163,14 @@ export function FormularioConsignas({
                   <span className="ayuda"> · no lo cambian los perfiles</span>
                 )}
               </legend>
-              <p className="ayuda">{g.ayuda}</p>
+              <p className="ayuda">
+                {g.ayuda}
+                {g.ayudaRafagas && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? ` ${g.ayudaRafagas}` : null}
+              </p>
               <div className="campos">
-                {CAMPOS.filter((c) => c.grupo === g.grupo).map((c) => {
+                {campos
+                  .filter((c) => c.grupo === g.grupo)
+                  .map((c) => {
                   const errs = erroresPorCampo.get(c.ruta) ?? [];
                   const idInput = `consigna-${c.ruta.replace(".", "-")}`;
                   const cambiado = (valores[c.ruta] ?? "").trim() !== (valoresBase[c.ruta] ?? "").trim();
@@ -182,7 +191,7 @@ export function FormularioConsignas({
                         <span className="unidad">{c.unidad}</span>
                       </div>
                       <small id={`${idInput}-ayuda`} className={errs.length ? "error" : "ayuda"}>
-                        {errs.length ? errs.join(" · ") : textoRango(c.ruta)}
+                        {errs.length ? errs.join(" · ") : c.ayuda ? `${textoRango(c.ruta)}. ${c.ayuda}` : textoRango(c.ruta)}
                       </small>
                     </div>
                   );
@@ -218,7 +227,7 @@ export function FormularioConsignas({
         </div>
         <p className="ayuda">
           El perfil guarda humedad, CO₂, temperatura y renovación tal como están en el formulario; los tiempos
-          máximos son de cada caja y no entran.
+          máximos y la ráfaga y el reposo de la niebla son de cada caja y no entran.
         </p>
 
         {resultado ? (

@@ -68,6 +68,7 @@ export const CAPACIDADES = {
   calibracion_co2: "calibracion_co2",
   pausa: "pausa",
   prueba: "prueba",
+  rafagas: "rafagas",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -97,6 +98,7 @@ export interface LecturaScd40 {
 export type MotivoActuador =
   | "en_consigna"
   | "bajo_consigna"
+  | "reposo"
   | "renovacion"
   | "co2_alto"
   | "tiempo_maximo"
@@ -106,6 +108,9 @@ export type MotivoActuador =
   | "fallo_sensor"
   | "no_instalado"
   | (string & {});
+
+/** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas`). */
+export const MOTIVO_REPOSO = "reposo";
 
 /** Motivo de un actuador apagado por la pausa de mantenimiento (`POST /api/pausa`). */
 export const MOTIVO_PAUSA = "pausa";
@@ -241,7 +246,17 @@ export interface EstadoEstacion {
 }
 
 export interface Consignas {
-  humedad: { objetivo_pct: number; banda_pct: number };
+  humedad: {
+    objetivo_pct: number;
+    banda_pct: number;
+    /**
+     * Nebulización por ráfagas: segundos de niebla y segundos de reposo antes de volver a
+     * medir. Con `reposo_s` a 0 la niebla es seguida. Faltan los dos en los firmwares sin
+     * la capacidad `rafagas`: la web entonces ni los muestra ni los envía.
+     */
+    rafaga_s?: number;
+    reposo_s?: number;
+  };
   co2: { maximo_ppm: number };
   temperatura: { objetivo_c: number; banda_c: number };
   renovacion: { periodo_s: number; duracion_s: number };

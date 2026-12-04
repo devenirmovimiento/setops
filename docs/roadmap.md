@@ -49,7 +49,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Actualizar el firmware de una estación desde el panel
 - [x] Token opcional para las escrituras de la API
 - [x] Agregados horarios y retención configurable del histórico
-- [ ] Nebulización por ráfagas con reposo
+- [x] Nebulización por ráfagas con reposo
 
 ## Ola 5: publicación
 

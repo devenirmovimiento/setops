@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Nebulización por ráfagas en el formulario de consignas: con un firmware que las trae
+  (0.7.0, capacidad `rafagas`), el grupo de humedad lleva «Ráfaga de niebla» y «Reposo
+  tras la ráfaga», con sus rangos, la regla «el reposo, menor que la pausa de seguridad»
+  y el motivo «reposo entre ráfagas» en la tarjeta. Con un firmware anterior esos campos
+  ni se muestran ni se envían. Los perfiles, las recetas y los cambios de fase no los
+  guardan ni los cambian: son de cada caja. El simulador hace las ráfagas y, con
+  `--sin-rafagas`, imita un firmware que no las tiene.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
@@ -82,6 +89,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.7.0. Nebulización por ráfagas con reposo: dos consignas nuevas en `humedad`,
+  `rafaga_s` (de 5 a 600, de fábrica 120) y `reposo_s` (de 0 a 600, de fábrica 0). Con
+  `reposo_s` mayor que 0 los atomizadores nebulizan `rafaga_s`, se apagan `reposo_s` con
+  el motivo nuevo `reposo` y solo entonces se vuelve a mirar la humedad, para que la
+  niebla se reparta antes de decidir. Con los valores de fábrica no cambia nada. El
+  reposo tiene que ser menor que `tiempos_maximos.pausa_s`: así las ráfagas suman hasta
+  el tiempo máximo, después va la pausa de seguridad entera y `sin_efecto` cuenta igual
+  que antes. Unas consignas guardadas por un firmware anterior toman los dos valores de
+  fábrica. Capacidad nueva `rafagas`.
 - 0.6.0. Prueba de salidas para comprobar el cableado: `POST /api/prueba` con
   `{"actuador": "ventilador", "duracion_s": N}` enciende esa salida N segundos (hasta 10
   el ventilador y 5 los atomizadores y el calentador) y la apaga sola; con

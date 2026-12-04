@@ -42,14 +42,18 @@ Mando mando_de(const EntradasControl& entradas, Actuador actuador) {
 // Con una prueba de salida (`mando`) no se miran ni el sensor ni la consigna, pero los dos
 // bloqueos siguen mandando y el tiempo encendido cuenta para el máximo. La prueba no dice
 // nada del efecto (puede ir sin sensor): el vigilante ni toma referencia ni cuenta ciclos.
+// `en_reposo` (solo los atomizadores, entre dos ráfagas) también añade solo apagado: sigue
+// haciendo falta (`pide`), así que ni es «en consigna» ni toca la cuenta del vigilante.
 EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto, bool sensor_ok,
-                                  bool pide, bool en_pausa, Mando mando, double valor,
+                                  bool pide, bool en_pausa, bool en_reposo, Mando mando,
+                                  double valor,
                                   double subida_minima, uint32_t ahora_s, uint32_t maximo_s,
                                   uint32_t pausa_s) {
   bool permitido = efecto.permite(ahora_s);
   bool estaba_bloqueado = guarda.bloqueado();
   bool en_prueba = mando != Mando::Lazo;
-  bool pedido = en_prueba ? mando == Mando::PruebaEncendida : sensor_ok && pide && !en_pausa;
+  bool pedido = en_prueba ? mando == Mando::PruebaEncendida
+                          : sensor_ok && pide && !en_pausa && !en_reposo;
   bool encendido = guarda.actualizar(pedido && permitido, ahora_s, maximo_s, pausa_s);
   if (en_prueba) {
     // Nada que apuntar en el vigilante.
@@ -67,6 +71,7 @@ EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto,
                        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
                        : en_prueba          ? motivo::PRUEBA
                        : !sensor_ok         ? motivo::FALLO_SENSOR
+                       : pide && en_reposo  ? motivo::REPOSO
                                             : motivo::EN_CONSIGNA;
   EstadoActuador estado = foto(guarda, ahora_s, motivo);
   // Lo que falta para poder encender: el mayor de los dos bloqueos.
@@ -148,6 +153,39 @@ uint32_t PausaMantenimiento::restante_s(uint32_t ahora_s) const {
   return pasado < duracion_s_ ? duracion_s_ - pasado : 0;
 }
 
+void Rafagas::preparar(bool activas, uint32_t ahora_s, uint32_t reposo_s) {
+  if (!activas) {
+    en_rafaga_ = false;
+    en_reposo_ = false;
+    return;
+  }
+  // Resta sin signo, como GuardaTiempo: aguanta el desbordamiento del reloj. Si bajan
+  // `reposo_s` a mitad de un reposo, vale el valor nuevo.
+  if (en_reposo_ && ahora_s - desde_s_ >= reposo_s) en_reposo_ = false;
+}
+
+void Rafagas::decidir(bool pide, uint32_t ahora_s, uint32_t rafaga_s, uint32_t reposo_s) {
+  if (reposo_s == 0 || !pide) {
+    // Sin ráfagas, o la humedad ya llegó: no hay nada que esperar.
+    en_rafaga_ = false;
+    en_reposo_ = false;
+    return;
+  }
+  if (en_reposo_) return;
+  if (!en_rafaga_) {
+    en_rafaga_ = true;
+    desde_s_ = ahora_s;
+  } else if (ahora_s - desde_s_ >= rafaga_s) {
+    en_rafaga_ = false;
+    en_reposo_ = true;
+    desde_s_ = ahora_s;
+  }
+}
+
+void Rafagas::atomizando(bool alguno_encendido) {
+  if (!alguno_encendido) en_rafaga_ = false;
+}
+
 bool VigilanteEfecto::permite(uint32_t ahora_s) {
   if (bloqueado_ && ahora_s - bloqueo_desde_s_ >= BLOQUEO_SIN_EFECTO_S) {
     // Un ciclo de prueba, con referencia nueva: si no sube, otro bloqueo largo.
@@ -214,9 +252,16 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
 
   // Humedad y temperatura salen del SHT45. Sin él no se pide nada, y al volver se
   // decide de nuevo desde apagado. Igual durante la pausa de mantenimiento.
+  // Entre dos ráfagas de niebla la humedad no se mira: se espera a que la niebla se
+  // reparta y se decide al acabar el reposo. Con `reposo_s` a 0 nunca hay reposo.
+  const uint32_t rafaga = segundos(consignas.humedad_rafaga_s);
+  const uint32_t reposo = segundos(consignas.humedad_reposo_s);
+  rafagas_.preparar(entradas.sht45_ok && !en_pausa && reposo > 0, ahora, reposo);
   if (entradas.sht45_ok && !en_pausa) {
-    histeresis(pide_humedad_, entradas.humedad_pct, consignas.humedad_objetivo_pct,
-               consignas.humedad_banda_pct);
+    if (!rafagas_.en_reposo()) {
+      histeresis(pide_humedad_, entradas.humedad_pct, consignas.humedad_objetivo_pct,
+                 consignas.humedad_banda_pct);
+    }
     histeresis(pide_calor_, entradas.temperatura_c, consignas.temperatura_objetivo_c,
                consignas.temperatura_banda_c);
   } else {
@@ -224,18 +269,24 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     pide_calor_ = false;
   }
 
+  rafagas_.decidir(pide_humedad_, ahora, rafaga, reposo);
+  const bool en_reposo = rafagas_.en_reposo();
+
   const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
   salidas_.atomizador_a = decidir_por_sensor(
       guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_, en_pausa,
-      mando_de(entradas, Actuador::AtomizadorA), entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+      en_reposo, mando_de(entradas, Actuador::AtomizadorA), entradas.humedad_pct,
+      SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   salidas_.atomizador_b = decidir_por_sensor(
       guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_, en_pausa,
-      mando_de(entradas, Actuador::AtomizadorB), entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+      en_reposo, mando_de(entradas, Actuador::AtomizadorB), entradas.humedad_pct,
+      SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+  rafagas_.atomizando(salidas_.atomizador_a.encendido || salidas_.atomizador_b.encendido);
 
   if (entradas.calentador_instalado) {
     salidas_.calentador = decidir_por_sensor(
         guarda_calentador_, efecto_calentador_, entradas.sht45_ok, pide_calor_, en_pausa,
-        mando_de(entradas, Actuador::Calentador), entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
+        false, mando_de(entradas, Actuador::Calentador), entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
   } else {
     efecto_calentador_.reiniciar();

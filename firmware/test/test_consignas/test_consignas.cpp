@@ -44,7 +44,7 @@ void espera_error(const char* json, const char* campo, const char* motivo) {
 
 void test_fabrica_serializa_como_el_contrato() {
   TEST_ASSERT_EQUAL_STRING(
-      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5},"
+      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"rafaga_s\":120,\"reposo_s\":0},"
       "\"co2\":{\"maximo_ppm\":800},"
       "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
@@ -211,7 +211,7 @@ void test_redondeo_al_paso() {
   TEST_ASSERT_EQUAL_DOUBLE(21.4, c.temperatura_objetivo_c);
   TEST_ASSERT_EQUAL_DOUBLE(1.3, c.temperatura_banda_c);
   TEST_ASSERT_EQUAL_STRING(
-      "{\"humedad\":{\"objetivo_pct\":91.5,\"banda_pct\":2.5},"
+      "{\"humedad\":{\"objetivo_pct\":91.5,\"banda_pct\":2.5,\"rafaga_s\":120,\"reposo_s\":0},"
       "\"co2\":{\"maximo_ppm\":800},"
       "\"temperatura\":{\"objetivo_c\":21.4,\"banda_c\":1.3},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
@@ -242,6 +242,108 @@ void test_texto_guardado_corrupto_no_se_acepta() {
   TEST_ASSERT_EQUAL(1234, c.co2_maximo_ppm);
 }
 
+// --- Nebulización por ráfagas (`humedad.rafaga_s` y `humedad.reposo_s`) ---
+
+void test_las_rafagas_de_fabrica_no_cambian_nada() {
+  // Ráfaga igual al tiempo máximo de fábrica y sin reposo: niebla seguida, como siempre.
+  Consignas c = consignas_de_fabrica();
+  TEST_ASSERT_EQUAL(c.max_atomizadores_s, c.humedad_rafaga_s);
+  TEST_ASSERT_EQUAL(0, c.humedad_reposo_s);
+}
+
+void test_rangos_de_rafaga_y_reposo() {
+  espera_error("{\"humedad\":{\"rafaga_s\":4}}", "humedad.rafaga_s", "debe estar entre 5 y 600");
+  espera_error("{\"humedad\":{\"rafaga_s\":601}}", "humedad.rafaga_s",
+               "debe estar entre 5 y 600");
+  espera_error("{\"humedad\":{\"rafaga_s\":10.5}}", "humedad.rafaga_s",
+               "debe ser un número entero");
+  espera_error("{\"humedad\":{\"reposo_s\":-1}}", "humedad.reposo_s",
+               "debe estar entre 0 y 600");
+  espera_error("{\"humedad\":{\"reposo_s\":601}}", "humedad.reposo_s",
+               "debe estar entre 0 y 600");
+  espera_error("{\"humedad\":{\"reposo_s\":\"30\"}}", "humedad.reposo_s",
+               "debe ser un número entero");
+
+  Consignas c;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(aplicar("{\"humedad\":{\"rafaga_s\":5,\"reposo_s\":0}}", c, errores));
+  TEST_ASSERT_EQUAL(5, c.humedad_rafaga_s);
+  TEST_ASSERT_EQUAL(0, c.humedad_reposo_s);
+  // Una ráfaga más larga que el tiempo máximo vale: manda el tiempo máximo.
+  TEST_ASSERT_TRUE(aplicar("{\"humedad\":{\"rafaga_s\":600,\"reposo_s\":299}}", c, errores));
+  TEST_ASSERT_EQUAL(600, c.humedad_rafaga_s);
+  TEST_ASSERT_EQUAL(299, c.humedad_reposo_s);
+  // El tope del reposo, con una pausa de seguridad que lo admite.
+  TEST_ASSERT_TRUE(aplicar("{\"humedad\":{\"reposo_s\":600},"
+                           "\"tiempos_maximos\":{\"pausa_s\":601}}",
+                           c, errores));
+  TEST_ASSERT_EQUAL(600, c.humedad_reposo_s);
+  TEST_ASSERT_EQUAL(0, errores.size());
+}
+
+void test_el_reposo_tiene_que_ser_menor_que_la_pausa_de_seguridad() {
+  // La pausa de fábrica es de 300 s.
+  espera_error("{\"humedad\":{\"reposo_s\":300}}", "humedad.reposo_s",
+               "debe ser menor que tiempos_maximos.pausa_s (300)");
+  // También si lo que cambia es la pausa.
+  espera_error("{\"humedad\":{\"reposo_s\":100},\"tiempos_maximos\":{\"pausa_s\":100}}",
+               "humedad.reposo_s", "debe ser menor que tiempos_maximos.pausa_s (100)");
+  Consignas con_reposo;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(aplicar("{\"humedad\":{\"reposo_s\":100}}", con_reposo, errores));
+  JsonDocument documento;
+  deserializeJson(documento, "{\"tiempos_maximos\":{\"pausa_s\":60}}");
+  Consignas resultado = con_reposo;
+  TEST_ASSERT_FALSE(combinar_consignas(con_reposo, documento.as<JsonObjectConst>(), resultado,
+                                       errores));
+  TEST_ASSERT_TRUE(tiene_error(errores, "humedad.reposo_s",
+                               "debe ser menor que tiempos_maximos.pausa_s (60)"));
+  TEST_ASSERT_EQUAL(300, resultado.max_pausa_s);
+
+  // Un reposo fuera de rango da solo su error de rango, no además el de la regla.
+  errores.clear();
+  Consignas c;
+  TEST_ASSERT_FALSE(aplicar("{\"humedad\":{\"reposo_s\":700}}", c, errores));
+  TEST_ASSERT_EQUAL(1, errores.size());
+
+  // Sin reposo (de fábrica), la pausa más corta sigue valiendo.
+  errores.clear();
+  TEST_ASSERT_TRUE(aplicar("{\"tiempos_maximos\":{\"pausa_s\":30}}", c, errores));
+}
+
+void test_consignas_guardadas_sin_rafagas_las_toman_de_fabrica() {
+  // Lo que dejó en NVS un firmware anterior: sin `rafaga_s` ni `reposo_s`.
+  Consignas c = consignas_de_fabrica();
+  c.humedad_rafaga_s = 7;
+  c.humedad_reposo_s = 7;
+  TEST_ASSERT_TRUE(consignas_desde_texto(
+      "{\"humedad\":{\"objetivo_pct\":87.5,\"banda_pct\":4},"
+      "\"co2\":{\"maximo_ppm\":1200},"
+      "\"temperatura\":{\"objetivo_c\":18,\"banda_c\":2},"
+      "\"renovacion\":{\"periodo_s\":1200,\"duracion_s\":90},"
+      "\"tiempos_maximos\":{\"atomizadores_s\":240,\"ventilador_s\":600,"
+      "\"calentador_s\":900,\"pausa_s\":30}}",
+      c));
+  TEST_ASSERT_EQUAL(120, c.humedad_rafaga_s);
+  TEST_ASSERT_EQUAL(0, c.humedad_reposo_s);
+  // Lo guardado se conserva tal cual.
+  TEST_ASSERT_EQUAL_DOUBLE(87.5, c.humedad_objetivo_pct);
+  TEST_ASSERT_EQUAL(240, c.max_atomizadores_s);
+  TEST_ASSERT_EQUAL(30, c.max_pausa_s);
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(validar_consignas(c, errores));
+}
+
+void test_las_rafagas_van_y_vuelven_por_texto() {
+  Consignas original;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(aplicar("{\"humedad\":{\"rafaga_s\":15,\"reposo_s\":45}}", original, errores));
+  Consignas leidas = consignas_de_fabrica();
+  TEST_ASSERT_TRUE(consignas_desde_texto(serializar_consignas(original), leidas));
+  TEST_ASSERT_EQUAL(15, leidas.humedad_rafaga_s);
+  TEST_ASSERT_EQUAL(45, leidas.humedad_reposo_s);
+}
+
 void test_validar_detecta_valores_imposibles() {
   Consignas c = consignas_de_fabrica();
   c.max_calentador_s = 5000;
@@ -268,6 +370,11 @@ int main(int, char**) {
   RUN_TEST(test_redondeo_al_paso);
   RUN_TEST(test_ida_y_vuelta_por_texto);
   RUN_TEST(test_texto_guardado_corrupto_no_se_acepta);
+  RUN_TEST(test_las_rafagas_de_fabrica_no_cambian_nada);
+  RUN_TEST(test_rangos_de_rafaga_y_reposo);
+  RUN_TEST(test_el_reposo_tiene_que_ser_menor_que_la_pausa_de_seguridad);
+  RUN_TEST(test_consignas_guardadas_sin_rafagas_las_toman_de_fabrica);
+  RUN_TEST(test_las_rafagas_van_y_vuelven_por_texto);
   RUN_TEST(test_validar_detecta_valores_imposibles);
   return UNITY_END();
 }

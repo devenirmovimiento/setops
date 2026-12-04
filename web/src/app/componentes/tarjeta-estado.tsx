@@ -13,6 +13,7 @@ import { Minigrafica } from "./minigrafica";
 const MOTIVOS: Record<string, string> = {
   en_consigna: "en consigna",
   bajo_consigna: "bajo consigna",
+  reposo: "reposo entre ráfagas",
   renovacion: "renovación",
   co2_alto: "CO₂ alto",
   tiempo_maximo: "tiempo máximo",

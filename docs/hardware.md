@@ -102,7 +102,10 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
 - [ ] **Depósito de agua** para los atomizadores (bandeja con flotador o recipiente
       dentro de la caja).
 - [ ] **Condensación**: el SHT45 cerca del 100 % se satura. Colocarlo lejos de la niebla
-      y protegido; el firmware puede usar su calentador interno para recuperarlo.
+      y protegido; el firmware puede usar su calentador interno para recuperarlo. Si aun
+      así la niebla seguida lo satura, probar la nebulización por ráfagas con reposo
+      (`humedad.rafaga_s` y `humedad.reposo_s`, en `docs/api.md`): falta probarla en una
+      caja real y anotar con qué valores mejora.
 
 ## Etapa de potencia y alimentación
 

@@ -89,7 +89,7 @@ void espera_error(const Respuesta& r, int http, const char* codigo) {
 }
 
 const char* const FABRICA =
-    "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5},"
+    "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"rafaga_s\":120,\"reposo_s\":0},"
     "\"co2\":{\"maximo_ppm\":800},"
     "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
     "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
@@ -161,7 +161,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"rafagas\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -171,7 +171,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(7, lista.size());
+  TEST_ASSERT_EQUAL(8, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -179,9 +179,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::CALIBRACION_CO2, lista[4].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PAUSA, lista[5].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PRUEBA, lista[6].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::RAFAGAS, lista[7].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,rafagas", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -376,7 +377,7 @@ void test_put_parcial_del_contrato() {
   Respuesta r = put("{\"humedad\": { \"objetivo_pct\": 92 },\"renovacion\": { \"periodo_s\": 600 }}");
   TEST_ASSERT_EQUAL(200, r.codigo);
   const char* esperado =
-      "{\"humedad\":{\"objetivo_pct\":92,\"banda_pct\":5},"
+      "{\"humedad\":{\"objetivo_pct\":92,\"banda_pct\":5,\"rafaga_s\":120,\"reposo_s\":0},"
       "\"co2\":{\"maximo_ppm\":800},"
       "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
       "\"renovacion\":{\"periodo_s\":600,\"duracion_s\":60},"

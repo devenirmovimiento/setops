@@ -14,6 +14,7 @@ namespace setops {
 namespace motivo {
 constexpr const char* EN_CONSIGNA = "en_consigna";
 constexpr const char* BAJO_CONSIGNA = "bajo_consigna";
+constexpr const char* REPOSO = "reposo";  // atomizador esperando entre dos ráfagas
 constexpr const char* RENOVACION = "renovacion";
 constexpr const char* CO2_ALTO = "co2_alto";
 constexpr const char* TIEMPO_MAXIMO = "tiempo_maximo";

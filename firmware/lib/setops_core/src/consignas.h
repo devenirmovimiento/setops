@@ -12,6 +12,10 @@ namespace setops {
 struct Consignas {
   double humedad_objetivo_pct;
   double humedad_banda_pct;
+  // Nebulización por ráfagas: segundos de niebla y segundos de reposo antes de volver
+  // a medir y decidir. Con reposo 0 (de fábrica) no hay ráfagas: niebla seguida.
+  int humedad_rafaga_s;
+  int humedad_reposo_s;
   int co2_maximo_ppm;
   double temperatura_objetivo_c;
   double temperatura_banda_c;

@@ -378,8 +378,12 @@ haya varios navegadores con el panel abierto.
   segura de los iconos «maskable») los dibuja `src/lib/icono.ts` sin dependencias:
   tras cambiarlo, `npm run iconos` y sube el resultado; `tests/icono.test.ts` falla si
   los archivos no coinciden.
-- **Cambiar consignas** (en el panel de cada estación): un formulario con las once
-  consignas de `PUT /api/consignas`, cada una con su rango al lado. Avisa mientras se
+- **Cambiar consignas** (en el panel de cada estación): un formulario con las
+  consignas de `PUT /api/consignas`, cada una con su rango al lado. Si el firmware las
+  trae (capacidad `rafagas`), el grupo de humedad lleva además «Ráfaga de niebla» y
+  «Reposo tras la ráfaga» (nebulizar a ráfagas y esperar a que la niebla se reparta antes
+  de volver a medir; con reposo 0, niebla seguida); con un firmware anterior esos dos
+  campos ni se muestran ni se envían. Avisa mientras se
   escribe de lo que está fuera de rango o incumple una regla entre campos (p. ej. HR
   objetivo + banda ≤ 99), con el mismo criterio que la estación (`src/lib/api-estacion/consignas.ts`),
   y no manda nada si algo no vale. Al aplicar envía solo los campos que has tocado, la
@@ -428,7 +432,8 @@ haya varios navegadores con el panel abierto.
   predefinidos en `src/lib/perfiles.ts` (incubación, fructificación de gírgola —los
   valores de fábrica—, shiitake y melena de león) y puedes guardar los tuyos con
   «Guardar perfil» (tabla `perfiles` del SQLite; un nombre repetido sustituye al
-  anterior). Los perfiles no tocan los tiempos máximos: son salvaguardas de cada caja.
+  anterior). Los perfiles no tocan los tiempos máximos (son salvaguardas de cada caja)
+  ni la ráfaga y el reposo de la niebla, que dependen de cada caja y no del cultivo.
 - **Token de la estación**: si la estación anuncia `auth: "token"` (la casilla «Pedir
   esta contraseña también para cambiar consignas…» de su portal, ver
   `firmware/README.md`), el panel muestra la sección «Token de la estación» y, hasta que
@@ -664,6 +669,7 @@ npm run simulador                          # caja1 en el puerto 8081
 npm run simulador -- --estaciones 2        # caja1 (8081) y caja2 (8082, sin calentador)
 npm run simulador -- --fallo sht45         # con el SHT45 caído desde el arranque
 npm run simulador -- --sin-agua            # depósito vacío: a los ~16 min, atomizadores en «sin efecto»
+npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: sin humedad.rafaga_s ni reposo_s
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)

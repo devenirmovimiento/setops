@@ -11,10 +11,12 @@ interface Rango {
   entero: boolean;
 }
 
-export const RANGOS: { [G in keyof Consignas]: { [C in keyof Consignas[G]]: Rango } } = {
+export const RANGOS: { [G in keyof Consignas]: { [C in keyof Consignas[G]]-?: Rango } } = {
   humedad: {
     objetivo_pct: { min: 60, max: 98, paso: 0.5, entero: false },
     banda_pct: { min: 1, max: 10, paso: 0.5, entero: false },
+    rafaga_s: { min: 5, max: 600, paso: 1, entero: true },
+    reposo_s: { min: 0, max: 600, paso: 1, entero: true },
   },
   co2: {
     maximo_ppm: { min: 400, max: 5000, paso: 1, entero: true },
@@ -35,14 +37,31 @@ export const RANGOS: { [G in keyof Consignas]: { [C in keyof Consignas[G]]: Rang
   },
 };
 
-/** Valores de fábrica (gírgola, *Pleurotus*). */
+/**
+ * Valores de fábrica (gírgola, *Pleurotus*) de un firmware con la capacidad `rafagas`.
+ * Ráfaga igual al tiempo máximo y reposo 0: niebla seguida, como antes de las ráfagas.
+ */
 export const CONSIGNAS_DE_FABRICA: Consignas = {
-  humedad: { objetivo_pct: 90, banda_pct: 5 },
+  humedad: { objetivo_pct: 90, banda_pct: 5, rafaga_s: 120, reposo_s: 0 },
   co2: { maximo_ppm: 800 },
   temperatura: { objetivo_c: 21, banda_c: 1.5 },
   renovacion: { periodo_s: 900, duracion_s: 60 },
   tiempos_maximos: { atomizadores_s: 120, ventilador_s: 900, calentador_s: 600, pausa_s: 300 },
 };
+
+/** `true` si esas consignas traen los campos de las ráfagas (firmware con la capacidad `rafagas`). */
+export function tieneRafagas(consignas: unknown): boolean {
+  if (!esObjeto(consignas) || !esObjeto(consignas.humedad)) return false;
+  return "rafaga_s" in consignas.humedad && "reposo_s" in consignas.humedad;
+}
+
+/** Copia de `consignas` sin los campos de las ráfagas, como las da un firmware anterior. */
+export function sinRafagas(consignas: Consignas): Consignas {
+  const copia = structuredClone(consignas);
+  delete copia.humedad.rafaga_s;
+  delete copia.humedad.reposo_s;
+  return copia;
+}
 
 export type ResultadoValidacion =
   | { ok: true; consignas: Consignas }
@@ -60,6 +79,9 @@ function esObjeto(v: unknown): v is Record<string, unknown> {
 /**
  * Combina un cambio (todo o parte) con las consignas actuales y valida el resultado
  * completo. Todo o nada: si hay algún error no devuelve consignas.
+ *
+ * Los campos opcionales (`humedad.rafaga_s` y `humedad.reposo_s`) solo se admiten si
+ * `actuales` los trae: para un firmware que no los tiene son campos desconocidos.
  */
 export function combinarYValidar(actuales: Consignas, cambio: unknown): ResultadoValidacion {
   const detalles: DetalleError[] = [];
@@ -82,7 +104,7 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
     for (const [campo, valor] of Object.entries(valorGrupo)) {
       const ruta = `${grupo}.${campo}`;
       const rango = rangosGrupo[campo];
-      if (!rango) {
+      if (!rango || resultado[grupo][campo] === undefined) {
         detalles.push({ campo: ruta, motivo: "campo desconocido" });
         continue;
       }
@@ -112,6 +134,13 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
   const restaHr = fmt(c.humedad.objetivo_pct - c.humedad.banda_pct);
   if (restaHr < 50) {
     detalles.push({ campo: "humedad", motivo: `objetivo_pct - banda_pct debe ser como mínimo 50 (es ${restaHr})` });
+  }
+  const reposo = c.humedad.reposo_s;
+  if (reposo !== undefined && reposo >= c.tiempos_maximos.pausa_s) {
+    detalles.push({
+      campo: "humedad.reposo_s",
+      motivo: `debe ser menor que tiempos_maximos.pausa_s (${c.tiempos_maximos.pausa_s})`,
+    });
   }
   const sumaT = fmt(c.temperatura.objetivo_c + c.temperatura.banda_c);
   if (sumaT > 32) {

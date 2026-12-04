@@ -113,6 +113,36 @@ class PausaMantenimiento {
   uint32_t duracion_s_ = 0;
 };
 
+// Nebulización por ráfagas (`humedad.rafaga_s` y `humedad.reposo_s`): con la niebla
+// seguida, el SHT45 puede saturarse o la humedad pasarse de la consigna antes de que la
+// niebla se reparta por la caja. Con `reposo_s` mayor que 0 los atomizadores nebulizan
+// `rafaga_s`, se apagan `reposo_s` (motivo `reposo`) y solo entonces se vuelve a mirar la
+// histéresis: durante el reposo no se decide nada con la humedad. Con `reposo_s` a 0 (de
+// fábrica) no hay ráfagas y nada cambia.
+// Solo añade apagado. El tiempo máximo sigue por encima: como el reposo es más corto que
+// la pausa de seguridad (regla de las consignas), las ráfagas suman en GuardaTiempo hasta
+// agotar `atomizadores_s` de niebla, y entonces toca la pausa entera. Por eso
+// `sin_efecto` cuenta lo mismo que sin ráfagas: cada agotamiento son las ráfagas
+// equivalentes a un ciclo de `atomizadores_s`.
+class Rafagas {
+ public:
+  // Antes de la histéresis: termina el reposo que ya haya cumplido. Con `activas` a
+  // false (sin SHT45, en pausa de mantenimiento o con `reposo_s` a 0) lo olvida todo.
+  void preparar(bool activas, uint32_t ahora_s, uint32_t reposo_s);
+  // Tras la histéresis: empieza o termina la ráfaga según `pide` (hace falta humedad).
+  void decidir(bool pide, uint32_t ahora_s, uint32_t rafaga_s, uint32_t reposo_s);
+  // Tras decidir los atomizadores: una ráfaga con todo apagado (bloqueo por tiempo
+  // máximo o `sin_efecto`) no cuenta; empezará entera cuando puedan encender.
+  void atomizando(bool alguno_encendido);
+
+  bool en_reposo() const { return en_reposo_; }
+
+ private:
+  bool en_rafaga_ = false;
+  bool en_reposo_ = false;
+  uint32_t desde_s_ = 0;  // inicio de la ráfaga o del reposo en curso
+};
+
 // Lo que el lazo necesita saber en cada ciclo. Un sensor que no está `ok` no se usa:
 // sus valores se ignoran.
 struct EntradasControl {
@@ -172,6 +202,7 @@ class LazoControl {
   VigilanteEfecto efecto_atomizador_a_;
   VigilanteEfecto efecto_atomizador_b_;
   VigilanteEfecto efecto_calentador_;
+  Rafagas rafagas_;
   bool pide_humedad_ = false;
   bool pide_calor_ = false;
   bool co2_alto_ = false;

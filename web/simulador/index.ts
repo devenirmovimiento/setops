@@ -1,5 +1,5 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
-//                      [--sin-calentador] [--fallo sht45|scd40] [--sin-agua] [--sin-mdns]
+//                      [--sin-calentador] [--fallo sht45|scd40] [--sin-agua] [--sin-rafagas] [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
 //                      [--token]
 //
@@ -25,6 +25,8 @@ Uso: npm run simulador -- [opciones]
   --fallo SENSOR      sht45 o scd40: ese sensor falla desde el arranque (se puede repetir).
   --sin-agua          Depósito vacío desde el arranque: los atomizadores no suben la humedad
                       y a los tres ciclos quedan bloqueados 30 min con «sin_efecto».
+  --sin-rafagas       Imita un firmware anterior a la nebulización por ráfagas: sin la
+                      capacidad «rafagas» ni las consignas humedad.rafaga_s y reposo_s.
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
   --datos DIR         Carpeta donde cada estación guarda sus consignas y sus ajustes, como
                       la NVS del ESP32 (por defecto datos/simulador): sobreviven a
@@ -57,6 +59,7 @@ const { values } = parseArgs({
     "sin-calentador": { type: "boolean", default: false },
     fallo: { type: "string", multiple: true, default: [] },
     "sin-agua": { type: "boolean", default: false },
+    "sin-rafagas": { type: "boolean", default: false },
     "sin-mdns": { type: "boolean", default: false },
     datos: { type: "string", default: path.join("datos", "simulador") },
     fabrica: { type: "boolean", default: false },
@@ -108,6 +111,7 @@ for (const [i, nombre] of nombres.entries()) {
     conCalentador: i === 0 ? !values["sin-calentador"] : false,
     fallos: fallos as SensorId[],
     sinAgua: values["sin-agua"],
+    sinRafagas: values["sin-rafagas"],
     claveOta,
     tokenEnEscrituras: values.token,
   });
