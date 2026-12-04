@@ -218,8 +218,8 @@ describe("validación de deposito_sensor (copia de la del firmware)", () => {
   it("sinSensorDeposito y conSensorDeposito distinguen los dos firmwares", () => {
     expect(conSensorDeposito(AJUSTES_DE_FABRICA)).toBe(true);
     const viejo = sinSensorDeposito(AJUSTES_DE_FABRICA);
-    // Solo quita su campo: la sonda del sustrato es otra capacidad.
-    expect(viejo).toEqual({ calentador_instalado: true, altitud_m: 0, co2_autocalibracion: false, sonda_sustrato: false });
+    // Solo quita su campo: la sonda del sustrato y la potencia del ventilador son otras capacidades.
+    expect(viejo).toEqual({ calentador_instalado: true, altitud_m: 0, co2_autocalibracion: false, sonda_sustrato: false, ventilador_potencia_pct: 100 });
     expect(conSensorDeposito(viejo)).toBe(false);
   });
 

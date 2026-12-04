@@ -345,7 +345,7 @@ export function esquema(variante: Variante): Esquema {
       id: "diodo",
       tipo: "diodo",
       nombre: "Diodo",
-      detalle: "1N5819 o 1N4007",
+      detalle: "1N5819 (Schottky)",
       bornes: [
         { id: "catodo", rotulo: "cátodo (raya)" },
         { id: "anodo", rotulo: "ánodo" },

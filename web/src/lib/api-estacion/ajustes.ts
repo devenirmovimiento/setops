@@ -7,11 +7,19 @@ import type { Ajustes, DetalleError } from "./tipos";
 
 export const ALTITUD_MINIMA_M = 0;
 export const ALTITUD_MAXIMA_M = 3000;
+export const VENTILADOR_POTENCIA_MINIMA_PCT = 30;
+export const VENTILADOR_POTENCIA_MAXIMA_PCT = 100;
+export const VENTILADOR_POTENCIA_PASO_PCT = 5;
+/** Las potencias que admite `ventilador_potencia_pct`: 30, 35… 100. */
+export const POTENCIAS_VENTILADOR: readonly number[] = Array.from(
+  { length: (VENTILADOR_POTENCIA_MAXIMA_PCT - VENTILADOR_POTENCIA_MINIMA_PCT) / VENTILADOR_POTENCIA_PASO_PCT + 1 },
+  (_, i) => VENTILADOR_POTENCIA_MINIMA_PCT + i * VENTILADOR_POTENCIA_PASO_PCT,
+);
 
 /**
- * Valores de fábrica de un firmware con las capacidades `deposito` y `sustrato`: con
- * calentador, a nivel del mar, sin autocalibración del CO₂, sin sensor de nivel en el
- * depósito y sin sonda en el sustrato.
+ * Valores de fábrica de un firmware con las capacidades `deposito`, `sustrato` y
+ * `ventilador_pwm`: con calentador, a nivel del mar, sin autocalibración del CO₂, sin sensor
+ * de nivel en el depósito, sin sonda en el sustrato y con el ventilador al 100 %.
  */
 export const AJUSTES_DE_FABRICA: Ajustes = {
   calentador_instalado: true,
@@ -19,6 +27,7 @@ export const AJUSTES_DE_FABRICA: Ajustes = {
   co2_autocalibracion: false,
   deposito_sensor: false,
   sonda_sustrato: false,
+  ventilador_potencia_pct: VENTILADOR_POTENCIA_MAXIMA_PCT,
 };
 
 /** `true` si esos ajustes traen `deposito_sensor` (firmware con la capacidad `deposito`). */
@@ -45,15 +54,28 @@ export function sinSondaSustrato(a: Ajustes): Ajustes {
   return resto;
 }
 
+/** `true` si esos ajustes traen `ventilador_potencia_pct` (firmware con la capacidad `ventilador_pwm`). */
+export function conPotenciaVentilador(a: Ajustes): a is Ajustes & { ventilador_potencia_pct: number } {
+  return a.ventilador_potencia_pct !== undefined;
+}
+
+/** Los mismos ajustes sin `ventilador_potencia_pct`, como los da un firmware sin la capacidad `ventilador_pwm`. */
+export function sinPotenciaVentilador(a: Ajustes): Ajustes {
+  const { ventilador_potencia_pct: _sin, ...resto } = a;
+  void _sin;
+  return resto;
+}
+
 /**
  * Los valores de fábrica con los mismos campos opcionales que trae `visto` (lo que un
- * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor` o sin `sonda_sustrato` si
- * ese firmware no los conoce.
+ * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor`, sin `sonda_sustrato` o sin
+ * `ventilador_potencia_pct` si ese firmware no los conoce.
  */
 export function ajustesDeFabricaComo(visto: unknown): Ajustes {
   let base = AJUSTES_DE_FABRICA;
   if (!esObjeto(visto) || !("deposito_sensor" in visto)) base = sinSensorDeposito(base);
   if (!esObjeto(visto) || !("sonda_sustrato" in visto)) base = sinSondaSustrato(base);
+  if (!esObjeto(visto) || !("ventilador_potencia_pct" in visto)) base = sinPotenciaVentilador(base);
   return base;
 }
 
@@ -92,6 +114,23 @@ export function combinarYValidarAjustes(actuales: Ajustes, cambio: unknown): Res
         if (!conSondaSustrato(actuales)) detalles.push({ campo, motivo: "campo desconocido" });
         else if (typeof valor !== "boolean") detalles.push({ campo, motivo: "debe ser true o false" });
         else resultado.sonda_sustrato = valor;
+        break;
+      case "ventilador_potencia_pct":
+        // Y con la capacidad `ventilador_pwm`.
+        if (!conPotenciaVentilador(actuales)) {
+          detalles.push({ campo, motivo: "campo desconocido" });
+        } else if (typeof valor !== "number" || !Number.isInteger(valor)) {
+          detalles.push({ campo, motivo: "debe ser un número entero" });
+        } else if (valor < VENTILADOR_POTENCIA_MINIMA_PCT || valor > VENTILADOR_POTENCIA_MAXIMA_PCT) {
+          detalles.push({
+            campo,
+            motivo: `debe estar entre ${VENTILADOR_POTENCIA_MINIMA_PCT} y ${VENTILADOR_POTENCIA_MAXIMA_PCT}`,
+          });
+        } else if (valor % VENTILADOR_POTENCIA_PASO_PCT !== 0) {
+          detalles.push({ campo, motivo: `debe ser múltiplo de ${VENTILADOR_POTENCIA_PASO_PCT}` });
+        } else {
+          resultado.ventilador_potencia_pct = valor;
+        }
         break;
       case "altitud_m":
         if (typeof valor !== "number" || !Number.isInteger(valor)) {

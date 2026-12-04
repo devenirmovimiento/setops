@@ -263,7 +263,8 @@ export async function cambiarAjustes(
 
   let original: Ajustes;
   try {
-    // Lo que vio la persona: con `deposito_sensor` y `sonda_sustrato` solo si el firmware los trae.
+    // Lo que vio la persona: con `deposito_sensor`, `sonda_sustrato` y `ventilador_potencia_pct`
+    // solo si el firmware los trae.
     const visto: unknown = JSON.parse(String(datos.get("original") ?? ""));
     const r = combinarYValidarAjustes(ajustesDeFabricaComo(visto), visto);
     if (!r.ok) throw new Error("original no válido");
@@ -278,6 +279,9 @@ export async function cambiarAjustes(
     co2_autocalibracion: datos.get("co2_autocalibracion") !== null,
     deposito_sensor: datos.get("deposito_sensor") !== null,
     sonda_sustrato: datos.get("sonda_sustrato") !== null,
+    ...(datos.get("ventilador_potencia_pct") !== null
+      ? { ventilador_potencia_pct: String(datos.get("ventilador_potencia_pct")) }
+      : {}),
   });
   if (!leido.ok) return falloAjustes("Revisa los campos marcados; no se ha cambiado nada.", leido.detalles);
   if (Object.keys(leido.cambio).length === 0) {

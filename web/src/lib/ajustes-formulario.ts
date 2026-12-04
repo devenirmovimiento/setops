@@ -24,6 +24,8 @@ export interface ValoresAjustes {
   deposito_sensor?: boolean;
   /** Solo si el firmware lo trae (capacidad `sustrato`). */
   sonda_sustrato?: boolean;
+  /** Solo si el firmware lo trae (capacidad `ventilador_pwm`). */
+  ventilador_potencia_pct?: string;
 }
 
 export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
@@ -32,9 +34,10 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   co2_autocalibracion: "Autocalibración del CO₂",
   deposito_sensor: "Sensor de nivel del depósito",
   sonda_sustrato: "Sonda de temperatura del sustrato",
+  ventilador_potencia_pct: "Potencia del ventilador",
 };
 
-const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = { altitud_m: "m" };
+const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = { altitud_m: "m", ventilador_potencia_pct: "%" };
 
 export const TEXTO_RANGO_ALTITUD = `Entero de ${ALTITUD_MINIMA_M} a ${ALTITUD_MAXIMA_M.toLocaleString("es-ES")} m`;
 export const TEXTO_RANGO_REFERENCIA = `Entero de ${REFERENCIA_CO2_MINIMA_PPM} a ${REFERENCIA_CO2_MAXIMA_PPM.toLocaleString("es-ES")} ppm`;
@@ -46,6 +49,9 @@ export function valoresAjustesDesde(a: Ajustes): ValoresAjustes {
     co2_autocalibracion: a.co2_autocalibracion,
     ...(a.deposito_sensor !== undefined ? { deposito_sensor: a.deposito_sensor } : {}),
     ...(a.sonda_sustrato !== undefined ? { sonda_sustrato: a.sonda_sustrato } : {}),
+    ...(a.ventilador_potencia_pct !== undefined
+      ? { ventilador_potencia_pct: String(a.ventilador_potencia_pct) }
+      : {}),
   };
 }
 
@@ -87,6 +93,15 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
   if (typeof altitud !== "number") {
     return { ok: false, detalles: [{ campo: "altitud_m", motivo: motivoDeLectura(altitud) }] };
   }
+  // Con un firmware que no trae la potencia del ventilador, ni se lee ni se envía.
+  let potencia: number | undefined;
+  if (base.ventilador_potencia_pct !== undefined) {
+    const leida = leerEntero(valores.ventilador_potencia_pct ?? String(base.ventilador_potencia_pct));
+    if (typeof leida !== "number") {
+      return { ok: false, detalles: [{ campo: "ventilador_potencia_pct", motivo: motivoDeLectura(leida) }] };
+    }
+    potencia = leida;
+  }
   const leidos: Ajustes = {
     calentador_instalado: valores.calentador_instalado,
     altitud_m: altitud,
@@ -94,6 +109,7 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
     // Con un firmware que no lo trae, ni se compara ni se envía.
     ...(base.deposito_sensor !== undefined ? { deposito_sensor: valores.deposito_sensor ?? false } : {}),
     ...(base.sonda_sustrato !== undefined ? { sonda_sustrato: valores.sonda_sustrato ?? false } : {}),
+    ...(potencia !== undefined ? { ventilador_potencia_pct: potencia } : {}),
   };
   const cambio: AjustesParciales = {};
   for (const k of Object.keys(leidos) as (keyof Ajustes)[]) {

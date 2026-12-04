@@ -20,7 +20,7 @@ afterEach(() => {
 
 describe("validación de ajustes (copia de la del firmware)", () => {
   it("de fábrica: con calentador, altitud 0, sin autocalibración y sin sensor de nivel", () => {
-    expect(AJUSTES_DE_FABRICA).toEqual({ calentador_instalado: true, altitud_m: 0, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false });
+    expect(AJUSTES_DE_FABRICA).toEqual({ calentador_instalado: true, altitud_m: 0, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100 });
   });
 
   it("combina un cambio parcial", () => {
@@ -81,7 +81,7 @@ describe("cliente contra el simulador: /api/ajustes", () => {
 
   it("cambia parcialmente y devuelve los completos", async () => {
     const nuevos = await cliente.cambiarAjustes({ altitud_m: 620, co2_autocalibracion: true });
-    expect(nuevos).toEqual({ calentador_instalado: true, altitud_m: 620, co2_autocalibracion: true, deposito_sensor: false, sonda_sustrato: false });
+    expect(nuevos).toEqual({ calentador_instalado: true, altitud_m: 620, co2_autocalibracion: true, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100 });
     expect(await cliente.ajustes()).toEqual(nuevos);
   });
 
@@ -147,7 +147,7 @@ describe("simulador: los ajustes persisten como en la NVS", () => {
     await cliente.cambiarAjustes({ calentador_instalado: true, altitud_m: 850 });
     await cliente.cambiarAjustes({ altitud_m: -3 }).catch(() => null); // rechazado: no toca lo guardado
     await sim.parar();
-    expect(JSON.parse(readFileSync(archivo, "utf8"))).toEqual({ calentador_instalado: true, altitud_m: 850, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false });
+    expect(JSON.parse(readFileSync(archivo, "utf8"))).toEqual({ calentador_instalado: true, altitud_m: 850, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100 });
 
     const otra = await arrancarSimulador(opciones);
     expect(await new ClienteEstacion(`127.0.0.1:${otra.puerto}`).ajustes()).toMatchObject({ calentador_instalado: true, altitud_m: 850 });

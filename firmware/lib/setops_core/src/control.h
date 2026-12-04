@@ -8,6 +8,7 @@
 #include "consignas.h"
 #include "estado.h"
 #include "prueba.h"
+#include "ventilador.h"
 
 namespace setops {
 
@@ -176,6 +177,11 @@ struct EntradasControl {
   // apagado: el tiempo máximo, su pausa y `sin_efecto` siguen como estaban, las pausas
   // pedidas por la persona ganan en el motivo y la prueba de salidas tampoco los enciende.
   bool sin_agua = false;
+  // Potencia a la que gira el ventilador cuando se enciende (ajuste de la instalación,
+  // ventilador.h). No cambia cuándo se enciende ni sus tiempos: solo lo que dice
+  // `SalidasControl::ventilador_potencia_pct`. Un valor de fuera del rango se lleva al
+  // extremo. 100 si la salida no se puede regular (relé).
+  int ventilador_potencia_pct = 100;
 };
 
 struct SalidasControl {

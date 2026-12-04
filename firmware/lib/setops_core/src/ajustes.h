@@ -1,6 +1,7 @@
 // Ajustes de la instalación: lo que describe la caja y no el cultivo (si lleva
 // calentador, a qué altitud está, si el SCD40 se autocalibra, si el depósito lleva
-// sensor de nivel y si hay sonda de temperatura en el sustrato). Valores de fábrica,
+// sensor de nivel, si hay sonda de temperatura en el sustrato y a qué potencia gira el
+// ventilador). Valores de fábrica,
 // validación y JSON. Lógica pura (sin Arduino). Contrato: docs/api.md, «/api/ajustes».
 #pragma once
 
@@ -10,6 +11,7 @@
 #include <vector>
 
 #include "consignas.h"  // DetalleError
+#include "ventilador.h"  // rango de la potencia
 
 namespace setops {
 
@@ -28,10 +30,14 @@ struct Ajustes {
   // Hay una sonda DS18B20 clavada en el sustrato (sustrato.h). Solo informa: no cambia
   // ningún actuador. De fábrica, sin ella: una caja sin sonda daría siempre fallo.
   bool sonda_sustrato;
+  // Potencia a la que gira el ventilador cuando el lazo lo enciende (ventilador.h): de
+  // VENTILADOR_POTENCIA_MINIMA_PCT a 100 en pasos de 5. De fábrica 100, todo o nada.
+  int ventilador_potencia_pct;
 };
 
 // De fábrica: con calentador (como el portal hasta ahora), a nivel del mar, sin
-// autocalibración del CO2, sin sensor de nivel en el depósito y sin sonda en el sustrato.
+// autocalibración del CO2, sin sensor de nivel en el depósito, sin sonda en el sustrato
+// y con el ventilador al 100 %.
 Ajustes ajustes_de_fabrica();
 
 // Combina `cambios` (parcial) con `actuales` y valida el resultado. Todo o nada:

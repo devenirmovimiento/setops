@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import {
   AJUSTES_DE_FABRICA,
   combinarYValidarAjustes,
+  sinPotenciaVentilador,
   sinSensorDeposito,
   sinSondaSustrato,
 } from "../src/lib/api-estacion/ajustes";
@@ -69,6 +70,7 @@ import {
   PUERTA_POR_S,
   aleatorioConSemilla,
   ambienteEn,
+  caudalVentilador,
   pasoRealista,
   type Ambiente,
   type NivelMicelio,
@@ -120,6 +122,13 @@ export interface OpcionesSimulador {
    * lo hace `sinDeposito`, que imita un firmware todavía anterior.
    */
   sinSustrato?: boolean;
+  /**
+   * Imita un firmware sin potencia regulable del ventilador: sin la capacidad
+   * `ventilador_pwm`, sin `ventilador_potencia_pct` en `/api/ajustes` y con
+   * `potencia_pct` siempre a 0 o 100. También lo hacen `sinSustrato` y `sinDeposito`, que
+   * imitan firmwares todavía anteriores.
+   */
+  sinVentiladorPwm?: boolean;
   /**
    * Imita un firmware anterior a la nebulización por ráfagas: sin la capacidad `rafagas`,
    * sus consignas no traen `humedad.rafaga_s` ni `humedad.reposo_s` y un `PUT` con ellos
@@ -383,6 +392,8 @@ export class EstacionSimulada {
   readonly conDeposito: boolean;
   /** `false` imita un firmware sin sonda del sustrato (opción `sinSustrato`). */
   readonly conSustrato: boolean;
+  /** `false` imita un firmware sin potencia regulable del ventilador (opción `sinVentiladorPwm`). */
+  readonly conVentiladorPwm: boolean;
   /** Grados que el sustrato está por encima del aire. Se cambia en los tests y con «f calor». */
   sustratoExceso_c = 2.5;
   /** Desde cuándo (uptime_s) no contesta la sonda del sustrato, o `null` si va bien. */
@@ -499,6 +510,8 @@ export class EstacionSimulada {
     this.conDeposito = !(opciones.sinDeposito ?? false);
     // La sonda llegó después del sensor de nivel: un firmware sin él tampoco la trae.
     this.conSustrato = this.conDeposito && !(opciones.sinSustrato ?? false);
+    // Y la potencia del ventilador, después de la sonda.
+    this.conVentiladorPwm = this.conSustrato && !(opciones.sinVentiladorPwm ?? false);
     this.conNombre = !(opciones.sinNombre ?? false);
     this.ambiente = opciones.ambiente ?? "constante";
     this.fisica = opciones.fisica ?? "juguete";
@@ -528,7 +541,8 @@ export class EstacionSimulada {
       deposito_sensor: opciones.sensorDeposito ?? false,
       sonda_sustrato: opciones.sondaSustrato ?? false,
     };
-    const conocidos = this.conSustrato ? fabrica : sinSondaSustrato(fabrica);
+    const conSonda = this.conSustrato ? fabrica : sinSondaSustrato(fabrica);
+    const conocidos = this.conVentiladorPwm ? conSonda : sinPotenciaVentilador(conSonda);
     this.ajustes = this.leerAjustesGuardados(this.conDeposito ? conocidos : sinSensorDeposito(conocidos));
     this.actuadores = {
       atomizador_a: actuador(),
@@ -575,6 +589,9 @@ export class EstacionSimulada {
       }
       if (!this.conSustrato && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).sonda_sustrato;
+      }
+      if (!this.conVentiladorPwm && typeof guardado === "object" && guardado !== null) {
+        delete (guardado as Record<string, unknown>).ventilador_potencia_pct;
       }
       const r = combinarYValidarAjustes(fabrica, guardado);
       if (r.ok) return r.ajustes;
@@ -786,6 +803,7 @@ export class EstacionSimulada {
         ...(this.conRegistro ? [CAPACIDADES.registro] : []),
         ...(this.conDeposito ? [CAPACIDADES.deposito] : []),
         ...(this.conSustrato ? [CAPACIDADES.sustrato] : []),
+        ...(this.conVentiladorPwm ? [CAPACIDADES.ventilador_pwm] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -927,6 +945,16 @@ export class EstacionSimulada {
   }
 
   /**
+   * Potencia a la que gira el ventilador cuando está encendido: la del ajuste
+   * `ventilador_potencia_pct`, o 100 si el firmware imitado no la regula o la salida va en
+   * un relé activo a nivel bajo (`activoBajo.ventilador`), que no admite PWM.
+   */
+  potenciaVentilador_pct(): number {
+    if (!this.conVentiladorPwm || this.activoBajo.ventilador) return 100;
+    return this.ajustes.ventilador_potencia_pct ?? 100;
+  }
+
+  /**
    * Suelta (o vuelve a conectar) la sonda del sustrato. Como en el firmware, solo sale en
    * `fallos` y en `sensores.sustrato`: los actuadores ni se enteran.
    */
@@ -1053,6 +1081,7 @@ export class EstacionSimulada {
         {
           atomizando,
           ventilador: ventilador.encendido,
+          potenciaVentilador: this.potenciaVentilador_pct() / 100,
           calentador: calentador.encendido,
           puertaAbierta: this.puertaAbierta,
           produccionCo2_ppm_s: produccionCo2,
@@ -1065,7 +1094,7 @@ export class EstacionSimulada {
       this.co2_ppm = aire.co2_ppm;
     } else {
       // Física de juguete.
-      const aire = ventilador.encendido ? 1 : 0;
+      const aire = caudalVentilador(ventilador.encendido, this.potenciaVentilador_pct() / 100);
       this.humedad_pct += dt * (0.35 * atomizando - 0.25 * aire - 0.01 * (this.humedad_pct - exterior.humedad_pct));
       this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) - 0.002 * (this.temperatura_c - exterior.temperatura_c));
       this.co2_ppm += dt * (produccionCo2 - aire * 0.03 * (this.co2_ppm - exterior.co2_ppm));
@@ -1365,7 +1394,7 @@ export class EstacionSimulada {
       actuadores[id] = {
         instalado: a.instalado,
         encendido: a.encendido,
-        ...(id === "ventilador" ? { potencia_pct: a.encendido ? 100 : 0 } : {}),
+        ...(id === "ventilador" ? { potencia_pct: a.encendido ? this.potenciaVentilador_pct() : 0 } : {}),
         motivo: a.motivo,
         encendido_s: a.encendido_s,
         bloqueo_restante_s: a.bloqueo_restante_s,

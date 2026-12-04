@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { POTENCIAS_VENTILADOR } from "@/lib/api-estacion/ajustes";
 import type { Ajustes } from "@/lib/api-estacion/tipos";
 import {
   REFERENCIA_CO2_POR_DEFECTO_PPM,
@@ -28,13 +29,14 @@ function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
     a.co2_autocalibracion === b.co2_autocalibracion &&
     a.deposito_sensor === b.deposito_sensor &&
     a.sonda_sustrato === b.sonda_sustrato &&
+    a.ventilador_potencia_pct === b.ventilador_potencia_pct &&
     a.altitud_m.trim() === b.altitud_m.trim()
   );
 }
 
 /**
  * Casilla del calentador, altitud, autocalibración del CO₂ y, si el firmware los trae, sensor
- * de nivel del depósito y sonda del sustrato (`PUT /api/ajustes`).
+ * de nivel del depósito, sonda del sustrato y potencia del ventilador (`PUT /api/ajustes`).
  */
 export function FormularioAjustes({
   estacionId,
@@ -54,6 +56,16 @@ export function FormularioAjustes({
     resultado ? { marca: resultado.marca, ok: resultado.ok, valor: resultado.ajustes } : null,
     { valoresDe: valoresAjustesDesde, iguales },
   );
+
+  // Al terminar una acción React restablece el formulario, y un <select> controlado se queda
+  // enseñando la opción con la que se cargó la página aunque su valor sea otro: tras cada
+  // respuesta de la estación se vuelve a poner el que toca.
+  const selectorPotencia = useRef<HTMLSelectElement>(null);
+  const potencia = valores.ventilador_potencia_pct;
+  const marca = resultado?.marca;
+  useEffect(() => {
+    if (selectorPotencia.current && potencia !== undefined) selectorPotencia.current.value = potencia;
+  }, [marca, potencia]);
 
   const validacion = validarFormularioAjustes(base, valores);
   const erroresAltitud = validacion.ok
@@ -167,6 +179,42 @@ export function FormularioAjustes({
               </small>
             </div>
           </div>
+        )}
+        {valores.ventilador_potencia_pct === undefined ? null : (
+          <>
+            <div className="campos">
+              <div className={`campo${cambiado("ventilador_potencia_pct") ? " cambiado" : ""}`}>
+                <label htmlFor="ajuste-potencia-ventilador">Potencia del ventilador</label>
+                <div className="con-unidad">
+                  <select
+                    ref={selectorPotencia}
+                    id="ajuste-potencia-ventilador"
+                    name="ventilador_potencia_pct"
+                    value={valores.ventilador_potencia_pct}
+                    onChange={(e) => setValores((v) => ({ ...v, ventilador_potencia_pct: e.target.value }))}
+                    aria-describedby="ajuste-potencia-ventilador-rango ajuste-potencia-ventilador-ayuda"
+                  >
+                    {POTENCIAS_VENTILADOR.map((p) => (
+                      <option key={p} value={String(p)}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="unidad">%</span>
+                </div>
+                <small id="ajuste-potencia-ventilador-rango" className="ayuda">
+                  De 30 a 100 %, de 5 en 5.
+                </small>
+              </div>
+            </div>
+            <p id="ajuste-potencia-ventilador-ayuda" className="ayuda">
+              A qué potencia gira el ventilador cuando el control lo enciende; no cambia cuándo se enciende ni
+              cuánto tiempo. Con menos potencia hace menos ruido y renueva el aire más despacio. Al encender va
+              medio segundo al 100 % para arrancar, pero{" "}
+              <strong>por debajo de cierta potencia el ventilador puede no girar</strong>: compruébalo con la prueba
+              de salidas después de cambiarla. Con el ventilador en un relé no se regula: gira siempre al 100 %.
+            </p>
+          </>
         )}
         {sensorConfigurable ? null : (
           <p className="ayuda">

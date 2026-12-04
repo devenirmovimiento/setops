@@ -172,7 +172,7 @@
 <text class="esq-rotulo" x="498" y="894" text-anchor="start">−</text>
 <rect class="esq-caja" x="730" y="844" width="120" height="62" rx="6"/>
 <text class="esq-nombre" x="790" y="861" text-anchor="middle">Diodo</text>
-<text class="esq-detalle" x="790" y="875" text-anchor="middle">1N5819 o 1N4007</text>
+<text class="esq-detalle" x="790" y="875" text-anchor="middle">1N5819 (Schottky)</text>
 <circle class="esq-borne" cx="790" cy="844" r="3.5"/>
 <text class="esq-rotulo" x="797" y="839" text-anchor="start">cátodo (raya)</text>
 <circle class="esq-borne" cx="790" cy="906" r="3.5"/>

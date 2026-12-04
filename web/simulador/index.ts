@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre]
-//                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato]
+//                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
 //                      [--token] [--ambiente constante|ciclo] [--fisica juguete|realista]
@@ -54,6 +54,10 @@ Uso: npm run simulador -- [opciones]
                       temperatura unos 2,5 °C por encima de la del aire, que es el calor del
                       micelio. Solo informa. Sin esta opción el ajuste arranca apagado y se
                       activa desde el panel. «f sustrato» la suelta y «f calor» la sube 12 °C.
+  --sin-ventilador-pwm  Imita un firmware sin potencia regulable del ventilador: sin la
+                      capacidad «ventilador_pwm» ni «ventilador_potencia_pct» en los ajustes.
+                      Sin esta opción la potencia se cambia desde el panel y el aire que
+                      mueve el ventilador escala con ella.
   --sin-rafagas       Imita un firmware anterior a la nebulización por ráfagas: sin la
                       capacidad «rafagas» ni las consignas humedad.rafaga_s y reposo_s.
   --sin-nombre        Imita un firmware anterior al 0.11.0: sin la capacidad «nombre» ni
@@ -122,6 +126,7 @@ const { values } = parseArgs({
     "sensor-deposito": { type: "boolean", default: false },
     "sin-deposito": { type: "boolean", default: false },
     "sonda-sustrato": { type: "boolean", default: false },
+    "sin-ventilador-pwm": { type: "boolean", default: false },
     "sin-rafagas": { type: "boolean", default: false },
     "sin-nombre": { type: "boolean", default: false },
     "fuera-de-servicio": { type: "boolean", default: false },
@@ -223,6 +228,7 @@ for (const [i, nombre] of nombres.entries()) {
     sensorDeposito: values["sensor-deposito"],
     sinDeposito: values["sin-deposito"],
     sondaSustrato: values["sonda-sustrato"],
+    sinVentiladorPwm: values["sin-ventilador-pwm"],
     sinRafagas: values["sin-rafagas"],
     sinNombre: values["sin-nombre"],
     claveOta,

@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-#define SETOPS_VERSION "0.14.0"
+#define SETOPS_VERSION "0.15.0"
 #define SETOPS_HARDWARE "esp32-devkit-38"
 
 // Bus I2C compartido por el SHT45 (0x44) y el SCD40 (0x62).
@@ -17,6 +17,13 @@ constexpr uint8_t PIN_ATOMIZADOR_A = 25;
 constexpr uint8_t PIN_ATOMIZADOR_B = 26;
 constexpr uint8_t PIN_VENTILADOR = 27;
 constexpr uint8_t PIN_CALENTADOR = 33;
+
+// PWM del ventilador (periférico LEDC): 25 kHz, por encima de lo que se oye, y 10 bits
+// (a 25 kHz el reloj de 80 MHz da para 11 como mucho). La potencia es el ajuste
+// `ventilador_potencia_pct`. Con la salida en relé (SETOPS_VENTILADOR_ACTIVO_BAJO) no hay
+// PWM: un relé no conmuta a esa frecuencia y el ventilador va siempre al 100 %.
+constexpr uint32_t VENTILADOR_PWM_HZ = 25000;
+constexpr uint8_t VENTILADOR_PWM_BITS = 10;
 
 // Salidas activas a nivel bajo: para módulos de relé que se activan con la entrada a
 // masa y no traen puente H/L. Se fijan al compilar (entorno esp32dev-reles de
