@@ -10,6 +10,7 @@
 
 import { revalidatePath } from "next/cache";
 import { exigirSesion } from "@/lib/sesion-servidor";
+import { cacheAjustes } from "@/lib/ajustes-en-cache";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "@/lib/api-estacion/consignas";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
@@ -273,6 +274,8 @@ export async function cambiarAjustes(
     const previa = combinarYValidarAjustes(actuales, leido.cambio);
     if (!previa.ok) return falloAjustes("Hay ajustes que no valen; no se ha cambiado nada.", previa.detalles);
     const nuevos = await cliente.cambiarAjustes(leido.cambio);
+    // El panel los guarda un minuto: el siguiente render los vuelve a pedir ya.
+    cacheAjustes().olvidar(estacion.id);
     try {
       anotarCambioAjustes(estacion.id, actuales, nuevos);
     } catch (e) {
@@ -626,6 +629,8 @@ export async function actualizarFirmwareEstacion(
       { recolector: recolector() },
     );
     if (resultado.enviado) {
+      // Un firmware nuevo puede traer otros ajustes: el panel los vuelve a leer.
+      cacheAjustes().olvidar(estacion.id);
       // Sondeo inmediato: el panel enseña ya la versión nueva, sin esperar al siguiente.
       const alDia = buscarEstacion(estacion.id);
       if (alDia) await recolector().sondearEstacion(alDia).catch(() => {});

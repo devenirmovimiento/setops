@@ -15,6 +15,11 @@ import { TarjetaPortada } from "./componentes/tarjeta-portada";
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
 export const dynamic = "force-dynamic";
 
+/** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
+function horaDeLosDatos(lecturas: { ahora: number }[]): number {
+  return lecturas.reduce((max, l) => Math.max(max, l.ahora), 0) || Date.now();
+}
+
 export default async function Inicio() {
   const estaciones = listarEstaciones();
   const r = recolector();
@@ -30,6 +35,7 @@ export default async function Inicio() {
   );
   const alertas = alertasActivas();
   const zona = zonaHoraria();
+  const datos = horaDeLosDatos(lecturas);
   const resumen = resumenPortada({
     estaciones: lecturas.length,
     conectadas: lecturas.filter((l) => l.conexion === "conectada").length,
@@ -44,7 +50,7 @@ export default async function Inicio() {
       <section>
         <div className="titulo-seccion">
           <h1>Estaciones</h1>
-          <AutoRefresco segundos={5} />
+          <AutoRefresco segundos={5} datos={datos} zona={zona} />
         </div>
         {lecturas.length > 0 ? (
           <p className="resumen-portada" data-resumen>
