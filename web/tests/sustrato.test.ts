@@ -224,7 +224,7 @@ describe("formulario de ajustes con la sonda del sustrato", () => {
 });
 
 describe("tarjeta de estado", () => {
-  const tarjeta = (estado: EstadoEstacion, vista: "dia" | "profundo" = "dia") =>
+  const tarjeta = (estado: EstadoEstacion, vista: "diario" | "profundo" = "diario") =>
     renderToStaticMarkup(createElement(TarjetaEstado, { estado, consignas: CONSIGNAS_DE_FABRICA, vista }));
 
   it("con sonda, la temperatura del sustrato y cuánto se separa del aire, en los dos modos", () => {
@@ -233,7 +233,7 @@ describe("tarjeta de estado", () => {
     const estado = e.estado();
     estado.control.temperatura_c = 21;
     estado.sensores.sustrato = { ok: true, temperatura_c: 24.5625, edad_s: 2 };
-    for (const vista of ["dia", "profundo"] as const) {
+    for (const vista of ["diario", "profundo"] as const) {
       const html = tarjeta(estado, vista);
       expect(html).toContain('data-medida="sustrato"');
       expect(html).toMatch(/<dt>Sustrato<\/dt><dd>24,6<small> °C<\/small><\/dd>/);
