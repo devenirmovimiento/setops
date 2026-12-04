@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { compararCultivos, leerIdsComparar } from "@/lib/comparar";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
+import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
@@ -104,7 +105,9 @@ function FormularioElegir({ elegidos, ahora_s, zona }: { elegidos: number[]; aho
       <section>
         <p className="vacio">
           Para comparar hacen falta al menos dos cultivos, y {cultivos.length === 0 ? "no hay ninguno" : "solo hay uno"}.{" "}
-          <Link href="/cultivos#nuevo">Empezar un cultivo</Link>.
+          <Link href={enlaceNuevoCultivo(undefined, altaEnDiario(cultivos.filter((c) => c.fin === null).length))}>
+            Empezar un cultivo
+          </Link>.
         </p>
       </section>
     );

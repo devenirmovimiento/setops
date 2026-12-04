@@ -15,6 +15,14 @@ import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { listarPerfiles } from "@/lib/perfiles";
 import { ESTADOS_PROGRAMACION, listarProgramaciones, type EstadoProgramacion } from "@/lib/programaciones";
 import { lineaDeTiempo } from "@/lib/recetas";
+import {
+  ANOTACIONES_EN_DIARIO,
+  omitidoCultivo,
+  seccionesCultivo,
+  type IdSeccionCultivo,
+} from "@/lib/secciones-cultivo";
+import { enlaceVista } from "@/lib/vista";
+import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { TablaClima } from "../../componentes/clima-cultivo";
 import { borrarAnotacion, cancelarFase } from "../acciones";
@@ -26,8 +34,9 @@ import {
 } from "../../componentes/formularios-cultivo";
 import { InsigniaCultivo, dias, porcentaje } from "../../componentes/lista-cultivos";
 import { Migas } from "../../componentes/migas";
-import { Insignia, type TonoInsignia } from "../../componentes/compartidos";
+import { Ayuda, Insignia, Vacio, type TonoInsignia } from "../../componentes/compartidos";
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
+import { FranjaVista, PieProfundidad } from "../../componentes/vista";
 
 const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
   pendiente: "aviso",
@@ -38,22 +47,34 @@ const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
 
 export const dynamic = "force-dynamic";
 
-type Parametros = { params: Promise<{ id: string }> };
+type Parametros = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 function cultivoPedido(id: string) {
   return /^\d+$/.test(id) ? cultivoConTotales(Number(id)) : null;
 }
 
 /** Título de la pestaña: el nombre del cultivo («Gírgola otoño · Cultivos · setops»). */
-export async function generateMetadata({ params }: Parametros): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<Parametros, "params">): Promise<Metadata> {
   const cultivo = cultivoPedido((await params).id);
   return { title: cultivo ? `${cultivo.nombre} · Cultivos` : "Cultivo no encontrado" };
 }
 
-/** Un cultivo: sus datos, lo cosechado, el diario y la anotación rápida. */
-export default async function DetalleCultivo({ params }: Parametros) {
+/**
+ * Un cultivo: sus datos, lo cosechado, el diario y la anotación rápida. Qué secciones hay
+ * y en qué modo sale cada una lo dice `src/lib/secciones-cultivo.ts`. Día a día: cabecera,
+ * línea de tiempo, datos, «Anotar», los cambios de fase pendientes y las últimas
+ * anotaciones; en profundidad, además, todas las programaciones con su formulario, el
+ * clima del cultivo, el diario completo, cerrar y editar.
+ */
+export default async function DetalleCultivo({ params, searchParams }: Parametros) {
   const cultivo = cultivoPedido((await params).id);
   if (!cultivo) notFound();
+  const vista = await vistaDePagina(await searchParams);
+  const profundo = vista.vista === "profundo";
+  const ruta = `/cultivos/${cultivo.id}`;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
   const anotaciones = listarAnotaciones(cultivo.id);
@@ -62,7 +83,20 @@ export default async function DetalleCultivo({ params }: Parametros) {
   const enCurso = cultivo.fin === null;
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
   const programaciones = listarProgramaciones(cultivo.id);
-  const clima = climaCultivoEnCache(cultivo, anotaciones, ahora_s);
+  // En día a día, solo los cambios de fase que aún no se han aplicado.
+  const programacionesVistas = profundo ? programaciones : programaciones.filter((p) => p.estado === "pendiente");
+  const anotacionesVistas = profundo ? anotaciones : anotaciones.slice(0, ANOTACIONES_EN_DIARIO);
+  const presentes: Partial<Record<IdSeccionCultivo, boolean>> = {
+    programadas: enCurso || programaciones.length > 0,
+    cerrar: enCurso,
+  };
+  const pintadas = new Set(seccionesCultivo(vista.vista, presentes).map((s) => s.id));
+  const omitido = omitidoCultivo(presentes, {
+    diario: anotaciones.length <= ANOTACIONES_EN_DIARIO,
+    programadas: !enCurso && programacionesVistas.length === programaciones.length,
+  });
+  // El clima del cultivo (consultas agregadas sobre sus lecturas) solo se calcula en profundidad.
+  const clima = pintadas.has("clima") ? climaCultivoEnCache(cultivo, anotaciones, ahora_s) : null;
   const linea = enCurso ? lineaDeTiempo(programaciones, ahora_s, zona) : null;
   // Propuesta: la fecha de la siguiente fase de la receta; sin ella, a los 14 días del inicio
   // (incubación → fructificación) o, si ya pasaron, en una hora.
@@ -71,12 +105,26 @@ export default async function DetalleCultivo({ params }: Parametros) {
   return (
     <>
       <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: cultivo.nombre }]} />
+      <FranjaVista vista={vista} ruta={ruta} />
 
-      <section className="panel" data-cultivo={cultivo.nombre}>
+      <section id="resumen" className="panel" data-cultivo={cultivo.nombre}>
         <div className="tarjeta-cabecera">
           <h1>{cultivo.nombre}</h1>
           <InsigniaCultivo enCurso={enCurso} />
         </div>
+        {profundo ? (
+          <nav className="indice-estacion" aria-label="Secciones del cultivo" data-indice>
+            <ul>
+              {seccionesCultivo("profundo", presentes)
+                .filter((s) => s.id !== "resumen")
+                .map((s) => (
+                  <li key={s.id}>
+                    <a href={`#${s.id}`}>{s.titulo}</a>
+                  </li>
+                ))}
+            </ul>
+          </nav>
+        ) : null}
         <p className="meta">
           En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
           {cultivo.especie ? ` · ${cultivo.especie}` : ""}
@@ -137,82 +185,94 @@ export default async function DetalleCultivo({ params }: Parametros) {
         {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
       </section>
 
-      <section>
+      <section id="anotar">
         <h2>Anotar</h2>
         <FormularioAnotacion cultivoId={cultivo.id} />
       </section>
 
-      <section id="programadas">
-        <h2>Cambios de fase programados</h2>
-        <p className="ayuda-seccion">
-          A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos máximos) a
-          la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto durante 24 h. Necesita
-          la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas que tenía, y al volver se
-          aplica si no han pasado más de 24 h.
-        </p>
-        {programaciones.length > 0 ? (
-          <ol className="eventos diario programaciones">
-            {programaciones.map((p) => (
-              <li key={p.id} className={`evento programacion-${p.estado}`} data-estado={p.estado}>
-                <time dateTime={new Date(p.cuando * 1000).toISOString()}>{fechaHora.format(new Date(p.cuando * 1000))}</time>
-                <Insignia tono={TONO_PROGRAMACION[p.estado]} className="gravedad">
-                  {ESTADOS_PROGRAMACION[p.estado]}
-                </Insignia>
-                <span className="mensaje">
-                  {p.fase ? `${p.fase}: ` : ""}
-                  {p.perfil_nombre}
-                  {p.detalle && p.estado !== "cancelada" ? (
-                    <>
-                      {" · "}
-                      {p.estado === "pendiente" ? `Reintentando: ${p.detalle}` : p.detalle}
-                    </>
+      {pintadas.has("programadas") ? (
+        <section id="programadas">
+          <h2>{profundo ? "Cambios de fase programados" : "Cambios de fase pendientes"}</h2>
+          <Ayuda larga vista={vista.vista}>
+            A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos
+            máximos) a la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto
+            durante 24 h. Necesita la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas
+            que tenía, y al volver se aplica si no han pasado más de 24 h.
+          </Ayuda>
+          {programacionesVistas.length > 0 ? (
+            <ol className="eventos diario programaciones">
+              {programacionesVistas.map((p) => (
+                <li key={p.id} className={`evento programacion-${p.estado}`} data-estado={p.estado}>
+                  <time dateTime={new Date(p.cuando * 1000).toISOString()}>
+                    {fechaHora.format(new Date(p.cuando * 1000))}
+                  </time>
+                  <Insignia tono={TONO_PROGRAMACION[p.estado]} className="gravedad">
+                    {ESTADOS_PROGRAMACION[p.estado]}
+                  </Insignia>
+                  <span className="mensaje">
+                    {p.fase ? `${p.fase}: ` : ""}
+                    {p.perfil_nombre}
+                    {p.detalle && p.estado !== "cancelada" ? (
+                      <>
+                        {" · "}
+                        {p.estado === "pendiente" ? `Reintentando: ${p.detalle}` : p.detalle}
+                      </>
+                    ) : null}
+                  </span>
+                  {p.estado === "pendiente" ? (
+                    <BotonConfirmar
+                      accion={cancelarFase}
+                      campos={{ id: p.id }}
+                      etiqueta="Cancelar"
+                      confirmar="Sí, cancelar"
+                      objeto={`«${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
+                      aviso={`La estación no cambiará a «${p.perfil_nombre}» a esa hora. El cambio queda en la lista como cancelado; para recuperarlo hay que programarlo de nuevo.`}
+                    />
                   ) : null}
-                </span>
-                {p.estado === "pendiente" ? (
-                  <BotonConfirmar
-                    accion={cancelarFase}
-                    campos={{ id: p.id }}
-                    etiqueta="Cancelar"
-                    confirmar="Sí, cancelar"
-                    objeto={`«${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
-                    aviso={`La estación no cambiará a «${p.perfil_nombre}» a esa hora. El cambio queda en la lista como cancelado; para recuperarlo hay que programarlo de nuevo.`}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ol>
-        ) : null}
-        {enCurso ? (
-          <FormularioProgramacion
-            cultivoId={cultivo.id}
-            perfiles={listarPerfiles().map((p) => ({ id: p.id, nombre: p.nombre }))}
-            propuesta={fechaHoraFormulario(propuesta, zona)}
-            minimo={fechaHoraFormulario(ahora_s, zona)}
-            zona={zona}
-          />
-        ) : null}
-      </section>
+                </li>
+              ))}
+            </ol>
+          ) : profundo ? null : (
+            <Vacio>
+              Ningún cambio de fase pendiente.{" "}
+              {enCurso ? <Link href={enlaceVista(ruta, {}, "profundo", "programadas")}>Programar uno</Link> : null}
+            </Vacio>
+          )}
+          {profundo && enCurso ? (
+            <FormularioProgramacion
+              cultivoId={cultivo.id}
+              perfiles={listarPerfiles().map((p) => ({ id: p.id, nombre: p.nombre }))}
+              propuesta={fechaHoraFormulario(propuesta, zona)}
+              minimo={fechaHoraFormulario(ahora_s, zona)}
+              zona={zona}
+            />
+          ) : null}
+        </section>
+      ) : null}
 
-      <section id="clima" className="clima-cultivo">
-        <h2>Clima del cultivo</h2>
-        <p className="ayuda-seccion">
-          Lo que ha medido la estación en cada fase (los tramos entre cambios de fase del diario) y en todo el cultivo.
-          «En consigna» es el tiempo con la humedad y la temperatura dentro de la banda que había puesta en cada momento,
-          y con el CO₂ sin pasar de su máximo; «cobertura», los minutos con lectura guardada sobre los del tramo.
-        </p>
-        <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={fechaHora} />
-      </section>
+      {clima ? (
+        <section id="clima" className="clima-cultivo">
+          <h2>Clima del cultivo</h2>
+          <p className="ayuda-seccion">
+            Lo que ha medido la estación en cada fase (los tramos entre cambios de fase del diario) y en todo el
+            cultivo. «En consigna» es el tiempo con la humedad y la temperatura dentro de la banda que había puesta en
+            cada momento, y con el CO₂ sin pasar de su máximo; «cobertura», los minutos con lectura guardada sobre los
+            del tramo.
+          </p>
+          <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={fechaHora} />
+        </section>
+      ) : null}
 
       <section id="diario">
         <h2>Diario</h2>
         {anotaciones.length === 0 ? (
           <p className="vacio">
-            Todavía no hay anotaciones. Los cambios de fase y las cosechas salen también como marcas en las gráficas
-            de la estación.
+            Todavía no hay anotaciones. Los cambios de fase y las cosechas salen también como marcas en las gráficas de
+            la estación.
           </p>
         ) : (
           <ol className="eventos diario">
-            {anotaciones.map((a) => (
+            {anotacionesVistas.map((a) => (
               <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo}>
                 <time dateTime={new Date(a.ts * 1000).toISOString()}>{fechaHora.format(new Date(a.ts * 1000))}</time>
                 <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
@@ -235,10 +295,16 @@ export default async function DetalleCultivo({ params }: Parametros) {
             ))}
           </ol>
         )}
+        {anotacionesVistas.length < anotaciones.length ? (
+          <p className="meta" data-diario-recortado>
+            Las {anotacionesVistas.length} últimas de {anotaciones.length}.{" "}
+            <Link href={enlaceVista(ruta, {}, "profundo", "diario")}>Ver todas las anotaciones</Link>
+          </p>
+        ) : null}
       </section>
 
-      {enCurso ? (
-        <section>
+      {pintadas.has("cerrar") ? (
+        <section id="cerrar">
           <h2>Cerrar el cultivo</h2>
           <p className="ayuda-seccion">
             Al cerrarlo, la estación queda libre para empezar otro. El diario se conserva y se puede seguir anotando.
@@ -247,22 +313,26 @@ export default async function DetalleCultivo({ params }: Parametros) {
         </section>
       ) : null}
 
-      <section>
-        <details className="editar-cultivo">
-          <summary>Editar los datos del cultivo</summary>
-          <FormularioCultivo
-            valores={{
-              id: cultivo.id,
-              nombre: cultivo.nombre,
-              especie: cultivo.especie,
-              sustrato: cultivo.sustrato,
-              sustrato_g: cultivo.sustrato_g,
-              inicio: fechaFormulario(cultivo.inicio, zona),
-              notas: cultivo.notas,
-            }}
-          />
-        </details>
-      </section>
+      {pintadas.has("editar") ? (
+        <section id="editar">
+          <details className="editar-cultivo">
+            <summary>Editar los datos del cultivo</summary>
+            <FormularioCultivo
+              valores={{
+                id: cultivo.id,
+                nombre: cultivo.nombre,
+                especie: cultivo.especie,
+                sustrato: cultivo.sustrato,
+                sustrato_g: cultivo.sustrato_g,
+                inicio: fechaFormulario(cultivo.inicio, zona),
+                notas: cultivo.notas,
+              }}
+            />
+          </details>
+        </section>
+      ) : null}
+
+      <PieProfundidad vista={vista.vista} omitido={omitido} ruta={ruta} />
     </>
   );
 }

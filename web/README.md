@@ -384,6 +384,35 @@ dirección · MAC · firmware · origen, VPD y punto de rocío, tiempo en marcha
 reinicio y «CSV de 30 días». Quitar una estación no está en la portada: está en su panel,
 en profundidad.
 
+En **Cultivos** (`/cultivos`), día a día enseña los cultivos en curso, cada tarjeta con su
+fase y su día (`faseDelCultivo` en `src/lib/recetas.ts`: la fase de su receta; sin ella, el
+último cambio de fase anotado; y si tampoco, «Inicio», como en «Clima del cultivo»), y un
+botón «Empezar un cultivo» que lleva al formulario en profundidad. Si no hay ningún cultivo
+en curso, el formulario de alta (`#nuevo`) sale también en día a día. En profundidad,
+además: el formulario, los cerrados (`#cerrados`), las casillas y el botón de comparar
+(`#comparar`), el CSV (`#exportar`) y el texto que lo explica. Los enlaces al alta desde
+otras páginas se construyen con `enlaceNuevoCultivo` (`src/lib/secciones-cultivo.ts`), que
+pone `?vista=profundo` salvo que se sepa que el formulario también está en día a día (el
+panel de una estación sin cultivo lo sabe: no hay ninguno en curso en ninguna estación).
+
+La **página de un cultivo** (`/cultivos/<id>`) sigue el patrón del panel de una estación:
+una lista única de secciones con su nivel (`SECCIONES_CULTIVO` en
+`src/lib/secciones-cultivo.ts`), con índice en profundidad y pie «En profundidad hay
+además».
+
+| Sección | Día a día | En profundidad, además |
+|---|---|---|
+| Resumen (`#resumen`) | Cabecera, línea de tiempo de la receta, día, cosechado y eficiencia | El índice |
+| Anotar (`#anotar`) | El formulario del diario (adonde lleva «Anotar» del panel de la estación) | |
+| Cambios de fase (`#programadas`) | Los pendientes, con «Cancelar…» | Los aplicados, fallidos y cancelados, la explicación y el formulario para programar otro |
+| Clima del cultivo (`#clima`) | | La tabla entera (no se calcula en día a día) |
+| Diario (`#diario`) | Las 10 últimas anotaciones (`ANOTACIONES_EN_DIARIO`) y «Ver todas las anotaciones» | El diario completo |
+| Cerrar (`#cerrar`) | | Cerrar el cultivo, si está en curso |
+| Editar (`#editar`) | | Editar sus datos |
+
+El pie no anuncia lo que ese cultivo ya enseña entero en día a día (un diario de pocas
+anotaciones).
+
 **Cómo declara su nivel una sección nueva:** la página lee el modo con
 `vistaDePagina(await searchParams)` (`src/lib/vista-servidor.ts`), pinta `FranjaVista`
 arriba y decide en el servidor qué entra: lo de profundidad va dentro de
