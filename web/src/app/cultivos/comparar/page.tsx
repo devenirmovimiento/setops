@@ -1,0 +1,122 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { compararCultivos, leerIdsComparar } from "@/lib/comparar";
+import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
+import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
+import { Migas } from "../../componentes/migas";
+import { SubnavegacionCultivos } from "../../componentes/subnavegacion-cultivos";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Comparar cultivos" };
+
+/**
+ * Comparar de dos a cuatro cultivos (`?ids=1,2,3`, o `ids` repetido como lo manda el
+ * formulario de casillas): tabla lado a lado y una gráfica por magnitud en días de cultivo.
+ * Sin ids, o con ids que no valen, enseña el formulario para elegirlos.
+ */
+export default async function CompararCultivos({
+  searchParams,
+}: {
+  searchParams: Promise<{ ids?: string | string[] }>;
+}) {
+  const peticion = leerIdsComparar((await searchParams).ids);
+  const zona = zonaHoraria();
+  const ahora_s = ahoraSegundos();
+  const comparacion = peticion.tipo === "valida" ? compararCultivos(peticion.ids, ahora_s, zona) : null;
+  const problema =
+    peticion.tipo === "invalida" ? peticion.mensaje : comparacion?.tipo === "invalida" ? comparacion.mensaje : null;
+  const elegidos = peticion.tipo === "vacia" ? [] : peticion.ids;
+
+  return (
+    <>
+      <SubnavegacionCultivos actual="comparar" />
+      <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Comparar" }]} />
+
+      <section>
+        <h1>Comparar cultivos</h1>
+        <p className="vacio">
+          De dos a cuatro cultivos lado a lado: lo cosechado, cuánto duraron y el clima que tuvieron. Las
+          gráficas ponen a todos en el mismo punto de partida: el eje horizontal son los días desde el inicio de cada
+          cultivo.
+        </p>
+        {problema ? (
+          <p className="error" role="alert">
+            {problema}
+          </p>
+        ) : null}
+      </section>
+
+      {comparacion?.tipo === "valida" ? (
+        <>
+          <section className="clima-cultivo">
+            <h2>Lado a lado</h2>
+            <TablaComparar cultivos={comparacion.cultivos} />
+          </section>
+          <section>
+            <h2>Clima por día de cultivo</h2>
+            <p className="vacio">
+              Media de cada día, sacada de los resúmenes por hora del histórico (la hora en curso aún no cuenta). Un día
+              sin datos corta la línea.
+            </p>
+            <div className="graficas">
+              <GraficaComparar
+                cultivos={comparacion.cultivos}
+                variable="humedad"
+                titulo="Humedad relativa"
+                unidad="%"
+                decimales={1}
+                minimoRango={4}
+              />
+              <GraficaComparar
+                cultivos={comparacion.cultivos}
+                variable="temperatura"
+                titulo="Temperatura"
+                unidad="°C"
+                decimales={1}
+                minimoRango={2}
+              />
+              <GraficaComparar
+                cultivos={comparacion.cultivos}
+                variable="co2"
+                titulo="CO₂"
+                unidad="ppm"
+                decimales={0}
+                minimoRango={200}
+              />
+            </div>
+          </section>
+        </>
+      ) : (
+        <FormularioElegir elegidos={elegidos} ahora_s={ahora_s} zona={zona} />
+      )}
+    </>
+  );
+}
+
+/** Todos los cultivos con su casilla, para elegir cuáles comparar. */
+function FormularioElegir({ elegidos, ahora_s, zona }: { elegidos: number[]; ahora_s: number; zona: string }) {
+  const cultivos = listarCultivos();
+  if (cultivos.length < 2) {
+    return (
+      <section>
+        <p className="vacio">
+          Para comparar hacen falta al menos dos cultivos, y {cultivos.length === 0 ? "no hay ninguno" : "solo hay uno"}.{" "}
+          <Link href="/cultivos#nuevo">Empezar un cultivo</Link>.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section>
+      <h2>Elegir los cultivos</h2>
+      <ListaCultivos cultivos={cultivos} ahora_s={ahora_s} zona={zona} comparar elegidos={elegidos} />
+      <form id={FORMULARIO_COMPARAR} method="get" action="/cultivos/comparar" className="formulario-comparar">
+        <button type="submit">Comparar</button>
+        <span className="meta">Marca de dos a cuatro cultivos.</span>
+      </form>
+    </section>
+  );
+}

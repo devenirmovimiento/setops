@@ -5,7 +5,7 @@ import { listarEstaciones } from "@/lib/estaciones";
 import { listarRecetas, resumenReceta } from "@/lib/recetas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { FormularioCultivo } from "../componentes/formularios-cultivo";
-import { ListaCultivos } from "../componentes/lista-cultivos";
+import { FORMULARIO_COMPARAR, ListaCultivos } from "../componentes/lista-cultivos";
 import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +27,8 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
   }));
   const elegida = typeof pedida === "string" && /^\d+$/.test(pedida) ? Number(pedida) : undefined;
   const libres = estaciones.filter((e) => e.ocupada === null);
+  // Casillas para comparar: solo si hay al menos dos cultivos.
+  const comparar = cultivos.length >= 2;
 
   return (
     <>
@@ -42,7 +44,7 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
         {enCurso.length === 0 ? (
           <p className="vacio">Ninguna estación tiene un cultivo en curso.</p>
         ) : (
-          <ListaCultivos cultivos={enCurso} ahora_s={ahora_s} zona={zona} />
+          <ListaCultivos cultivos={enCurso} ahora_s={ahora_s} zona={zona} comparar={comparar} />
         )}
       </section>
 
@@ -76,7 +78,19 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
       {cerrados.length > 0 ? (
         <section>
           <h2>Cerrados</h2>
-          <ListaCultivos cultivos={cerrados} ahora_s={ahora_s} zona={zona} />
+          <ListaCultivos cultivos={cerrados} ahora_s={ahora_s} zona={zona} comparar={comparar} />
+        </section>
+      ) : null}
+
+      {comparar ? (
+        <section>
+          {/* Las casillas de las dos listas apuntan a este formulario con su atributo form. */}
+          <form id={FORMULARIO_COMPARAR} method="get" action="/cultivos/comparar" className="formulario-comparar">
+            <button type="submit">Comparar</button>
+            <span className="meta">
+              Marca de dos a cuatro cultivos, en curso o cerrados, para verlos lado a lado.
+            </span>
+          </form>
         </section>
       ) : null}
 

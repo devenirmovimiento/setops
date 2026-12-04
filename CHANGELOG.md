@@ -11,6 +11,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Comparar de dos a cuatro cultivos lado a lado en `/cultivos/comparar` (pestaña
+  «Comparar» de Cultivos): tabla con duración, días hasta la primera cosecha, lo
+  cosechado, la eficiencia y el clima de todo el cultivo, y una gráfica por magnitud con
+  una línea por cultivo en días desde su inicio (medias diarias de `lecturas_hora`),
+  distinguidas por el trazo y con su tabla. En `/cultivos`, casillas y un botón
+  «Comparar» que funcionan sin JavaScript.
 - Cambiar el nombre de una estación desde su panel (sección «Nombre de la estación»), con
   un firmware que anuncie la capacidad `nombre` (0.11.0): valida con el mismo criterio
   que la placa, avisa si otra estación dada de alta ya se llama así, apunta el nombre en

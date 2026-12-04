@@ -133,16 +133,18 @@ describe("Migas", () => {
 });
 
 describe("subnavegación de Cultivos", () => {
-  it("Cultivos | Recetas, con la actual marcada", () => {
+  it("Cultivos | Recetas | Comparar, con la actual marcada", () => {
     for (const [actual, texto] of [
       ["cultivos", "Cultivos"],
       ["recetas", "Recetas"],
+      ["comparar", "Comparar"],
     ] as const) {
       const html = renderToStaticMarkup(createElement(SubnavegacionCultivos, { actual }));
       expect(html).toMatch(/^<nav class="subnavegacion" aria-label="Páginas de Cultivos">/);
       expect([...html.matchAll(/<a[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], m[2]])).toEqual([
         ["/cultivos", "Cultivos"],
         ["/recetas", "Recetas"],
+        ["/cultivos/comparar", "Comparar"],
       ]);
       expect([...html.matchAll(/<a[^>]*aria-current="page"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1])).toEqual([texto]);
     }
