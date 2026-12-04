@@ -1,5 +1,8 @@
 # Hardware
 
+Si algo no funciona, o para el mantenimiento periódico de la caja:
+[solución de problemas](problemas.md).
+
 ## Lista de materiales (para dos cajas)
 
 | Pieza | Cantidad | Uso | Por caja |

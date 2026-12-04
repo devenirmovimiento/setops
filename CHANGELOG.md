@@ -25,6 +25,8 @@ publica: «Publicar una versión» en [README.md](README.md).
   ni de actuadores, y las que hubiera activas se resuelven; las de conexión, fallo de
   sensor y reinicio siguen. El simulador implementa `/api/servicio` y lo guarda entre
   arranques (`--fuera-de-servicio` para empezar así).
+- Documentación: guía de [solución de problemas y mantenimiento](docs/problemas.md) de
+  una caja, enlazada desde el README, `docs/hardware.md` y `web/README.md`.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
