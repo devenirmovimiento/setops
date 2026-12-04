@@ -9,6 +9,7 @@ import {
 } from "@/lib/especies";
 import { PERFILES_PREDEFINIDOS, type Perfil } from "@/lib/perfiles";
 import { RECETAS_PREDEFINIDAS, resumenReceta } from "@/lib/recetas";
+import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
 
 export const metadata: Metadata = { title: "Especies" };
@@ -131,7 +132,7 @@ export default function Especies() {
         <p className="ayuda-seccion">
           Ficha de cada especie con sus perfiles de incubación y de fructificación, su{" "}
           <Link href="/recetas">receta</Link> de partida, los días y temperaturas orientativos de cada fase y cómo se
-          nota que algo no va. Al <Link href="/cultivos#nuevo">empezar un cultivo</Link>, el campo «Especie» las
+          nota que algo no va. Al <Link href={enlaceNuevoCultivo()}>empezar un cultivo</Link>, el campo «Especie» las
           sugiere y propone su receta, pero admite cualquier otra.
         </p>
         <p className="aviso-valores">

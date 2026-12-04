@@ -224,7 +224,7 @@ export function FormularioAnotacion({ cultivoId }: { cultivoId: number }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(anotarEnDiario, null);
   const [tipo, setTipo] = useState("nota");
   return (
-    <form action={accion} className="formulario-cultivo" id="anotar">
+    <form action={accion} className="formulario-cultivo">
       <input type="hidden" name="cultivo" value={cultivoId} />
       <fieldset className="tipos-anotacion">
         <legend>Tipo</legend>

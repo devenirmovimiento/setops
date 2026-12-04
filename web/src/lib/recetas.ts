@@ -16,7 +16,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { crearCultivo, diasTranscurridos, type Cultivo, type DatosCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { listarPerfiles } from "./perfiles";
-import { programar, type Programacion } from "./programaciones";
+import { listarProgramaciones, programar, type Programacion } from "./programaciones";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 
 export interface FaseReceta {
@@ -405,4 +405,43 @@ export function lineaDeTiempo(programaciones: Programacion[], ahora_s: number, z
     actual: actual ? { nombre: actual.fase!, dia: Math.max(dia, 1), de: actual.fase_dias, estado: actual.estado } : null,
     siguiente: siguiente ? { nombre: siguiente.fase!, cuando: siguiente.cuando } : null,
   };
+}
+
+/** Fase de un cultivo en curso, para su tarjeta: nombre, día de la fase y cuántos dura. */
+export interface FaseCultivo {
+  nombre: string;
+  /** Día de la fase, desde 1; `null` en «Inicio» (sería el mismo que el del cultivo). */
+  dia: number | null;
+  /** Días que dura, si se sabe (fase de receta con duración). */
+  de: number | null;
+}
+
+/** Largo máximo del nombre de una fase sacado de una anotación libre. */
+const LARGO_FASE = 60;
+
+/**
+ * Fase en la que está un cultivo: la de su receta si ya ha empezado alguna
+ * (`lineaDeTiempo`); si no, el último cambio de fase anotado en el diario; y si tampoco
+ * hay, «Inicio», como llama «Clima del cultivo» al tramo anterior al primer cambio.
+ */
+export function faseDelCultivo(
+  cultivo: Pick<Cultivo, "id" | "inicio">,
+  ahora_s: number,
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): FaseCultivo {
+  const actual = lineaDeTiempo(listarProgramaciones(cultivo.id, db), ahora_s, zona)?.actual;
+  if (actual) return { nombre: actual.nombre, dia: actual.dia, de: actual.de };
+  const anotada = db
+    .prepare(
+      "SELECT ts, texto FROM anotaciones WHERE cultivo_id = ? AND tipo = 'fase' AND ts <= ? ORDER BY ts DESC, id DESC LIMIT 1",
+    )
+    .get(cultivo.id, ahora_s) as { ts: number; texto: string } | undefined;
+  if (anotada) {
+    // Sin la puntuación final: detrás va «, día N.».
+    const texto = anotada.texto.trim().replace(/\s+/g, " ").replace(/[.,;:]+$/, "");
+    const nombre = texto.length > LARGO_FASE ? `${texto.slice(0, LARGO_FASE - 1).trimEnd()}…` : texto;
+    return { nombre, dia: diasTranscurridos(anotada.ts, ahora_s, zona) + 1, de: null };
+  }
+  return { nombre: "Inicio", dia: null, de: null };
 }

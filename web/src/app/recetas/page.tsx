@@ -9,6 +9,7 @@ import {
   listarRecetasPropias,
   type Receta,
 } from "@/lib/recetas";
+import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { BotonConfirmar } from "../componentes/boton-confirmar";
 import { FormularioReceta } from "../componentes/formulario-receta";
 import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
@@ -47,7 +48,7 @@ export default function Recetas() {
         <h1>Recetas de cultivo</h1>
         <p className="ayuda-seccion">
           Una receta es una lista ordenada de fases, cada una con un perfil de consignas y una duración. Al{" "}
-          <Link href="/cultivos#nuevo">empezar un cultivo</Link> con una receta, la web deja programado el cambio de
+          <Link href={enlaceNuevoCultivo()}>empezar un cultivo</Link> con una receta, la web deja programado el cambio de
           perfil de cada fase: la primera se aplica al momento y las siguientes a las 09:00 del día que les toca. Los
           perfiles no tocan los tiempos máximos de la caja, y cerrar el cultivo cancela lo que quede pendiente.
         </p>

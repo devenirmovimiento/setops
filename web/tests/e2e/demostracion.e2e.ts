@@ -43,8 +43,13 @@ describe("web con una base sembrada", () => {
     expect(cuerpo).toMatchObject({ ok: true, estaciones: 2 });
   });
 
-  it("/cultivos lista el cultivo en curso y el cerrado, con su estación y lo cosechado", async () => {
-    for (const vista of ["diario", "profundo"]) {
+  it("/cultivos lista el cultivo en curso y, en profundidad, el cerrado, con su estación y lo cosechado", async () => {
+    // En día a día solo los en curso, con su fase.
+    const diario = await html("/cultivos?vista=diario");
+    expect(diario).toContain('data-cultivo="Shiitake de demostración"');
+    expect(diario).toContain('data-fase="true"');
+    expect(diario).not.toContain('data-cultivo="Gírgola de demostración"');
+    for (const vista of ["profundo"]) {
       const pagina = await html(`/cultivos?vista=${vista}`);
       const tarjeta = (nombre: string) =>
         new RegExp(`<li[^>]*data-cultivo="${nombre}"[\\s\\S]*?</li>`).exec(pagina)?.[0] ?? "";
@@ -83,12 +88,13 @@ describe("web con una base sembrada", () => {
     expect(pagina).not.toContain("<h2>Cerrar el cultivo</h2>");
   });
 
-  it("la página del cultivo en curso dice el día y ofrece cerrarlo", async () => {
+  it("la página del cultivo en curso dice el día y, en profundidad, ofrece cerrarlo", async () => {
     const pagina = await html(`/cultivos/${siembra.cultivos.enCurso}?vista=diario`);
     expect(pagina).toMatch(/<span class="insignia insignia-bien estado-cultivo">en curso<\/span>/);
     expect(pagina.replaceAll("<!-- -->", "")).toMatch(/<dt>Día<\/dt><dd>\d+, desde el /);
     expect(pagina).toContain("Primeras setas");
-    expect(pagina).toContain("<h2>Cerrar el cultivo</h2>");
+    expect(pagina).not.toContain("<h2>Cerrar el cultivo</h2>");
+    expect(await html(`/cultivos/${siembra.cultivos.enCurso}?vista=profundo`)).toContain("<h2>Cerrar el cultivo</h2>");
   });
 
   for (const [rango, etiqueta] of [

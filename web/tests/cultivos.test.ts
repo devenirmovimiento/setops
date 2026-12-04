@@ -1,10 +1,11 @@
 // Cultivos y diario: altas, edición, cierre, anotaciones, totales, un solo cultivo en
-// curso por estación, la migración sobre una base existente y las marcas de las gráficas.
+// curso por estación, la migración sobre una base existente, las marcas de las gráficas y
+// las páginas `/cultivos` y `/cultivos/<id>` en los dos modos de vista.
 
 import { DatabaseSync } from "node:sqlite";
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Grafica } from "@/app/componentes/grafica";
 import {
   CultivoInvalido,
@@ -30,6 +31,36 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import { MIGRACIONES, aplicarMigraciones } from "@/lib/db/migraciones";
 import { eliminarEstacion } from "@/lib/estaciones";
 import { posicionarMarcas } from "@/lib/grafica";
+import { programar } from "@/lib/programaciones";
+import { faseDelCultivo } from "@/lib/recetas";
+import {
+  ANOTACIONES_EN_DIARIO,
+  SECCIONES_CULTIVO,
+  altaEnDiario,
+  enlaceNuevoCultivo,
+  omitidoCultivo,
+  seccionesCultivo,
+} from "@/lib/secciones-cultivo";
+import { COOKIE_VISTA } from "@/lib/vista";
+
+// Las páginas leen la base compartida y la cookie del modo: aquí, la del test y un mapa.
+const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, cookies: new Map<string, string>() }));
+vi.mock("@/lib/db", async (original) => ({
+  ...(await original<typeof import("@/lib/db")>()),
+  db: () => compartida.db!,
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (nombre: string) =>
+      compartida.cookies.has(nombre) ? { name: nombre, value: compartida.cookies.get(nombre)! } : undefined,
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => "/cultivos",
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
 
 const ZONA = "Europe/Madrid";
 // 2026-12-01 00:00 en Madrid.
@@ -49,6 +80,8 @@ function estacion(mac: string, nombre: string): number {
 
 beforeEach(() => {
   db = abrirBaseDeDatos(":memory:");
+  compartida.db = db;
+  compartida.cookies.clear();
   caja1 = estacion("AA:AA:AA:AA:AA:01", "caja1");
   caja2 = estacion("AA:AA:AA:AA:AA:02", "caja2");
 });
@@ -275,5 +308,192 @@ describe("marcas de fase y cosecha en las gráficas", () => {
     expect(html).toMatch(/<g class="marca-cultivo marca-fase"[^>]*><title>Fase: Fructificación, 1 dic, 12:00<\/title><line x1="380.0" x2="380.0"/);
     expect(html).not.toContain("fuera de rango");
     expect(html).toContain("Diario: Fase: Fructificación, 1 dic, 12:00");
+  });
+});
+
+describe("secciones de un cultivo por modo", () => {
+  const ids = (secciones: readonly { id: string }[]) => secciones.map((s) => s.id);
+
+  it("día a día: resumen, anotar, cambios de fase y diario; en profundidad, todas y en el mismo orden", () => {
+    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "anotar", "programadas", "diario"]);
+    expect(ids(seccionesCultivo("profundo"))).toEqual(ids(SECCIONES_CULTIVO));
+    const profundo = ids(seccionesCultivo("profundo"));
+    expect(profundo.filter((id) => ids(seccionesCultivo("diario")).includes(id))).toEqual(ids(seccionesCultivo("diario")));
+    expect(ids(seccionesCultivo("profundo", { cerrar: false, programadas: false }))).not.toContain("cerrar");
+  });
+
+  it("el pie nombra lo de profundidad y no lo que este cultivo ya enseña entero", () => {
+    expect(omitidoCultivo().map((o) => o.ancla)).toEqual(["programadas", "clima", "diario", "cerrar", "editar"]);
+    expect(omitidoCultivo({ cerrar: false }, { diario: true }).map((o) => o.ancla)).toEqual(["programadas", "clima", "editar"]);
+  });
+
+  it("el alta sale en día a día solo sin cultivos en curso, y su enlace fuerza el modo si hace falta", () => {
+    expect(altaEnDiario(0)).toBe(true);
+    expect(altaEnDiario(1)).toBe(false);
+    expect(enlaceNuevoCultivo()).toBe("/cultivos?vista=profundo#nuevo");
+    expect(enlaceNuevoCultivo(3)).toBe("/cultivos?estacion=3&vista=profundo#nuevo");
+    expect(enlaceNuevoCultivo(3, true)).toBe("/cultivos?estacion=3#nuevo");
+  });
+});
+
+describe("fase de un cultivo en curso", () => {
+  it("la de su receta; si no, el último cambio de fase anotado; y si tampoco, «Inicio»", () => {
+    const ahora = DIA1 + 10 * 86_400;
+    const c = crearCultivo(caja1, { nombre: "A", inicio: DIA1 }, db);
+    expect(faseDelCultivo(c, ahora, ZONA, db)).toEqual({ nombre: "Inicio", dia: null, de: null });
+    anotar(c.id, { tipo: "fase", texto: "Fructificación.", ts: DIA1 + 7 * 86_400 }, db);
+    // Una anotada en el futuro no cuenta todavía.
+    anotar(c.id, { tipo: "fase", texto: "Reposo", ts: ahora + 86_400 }, db);
+    expect(faseDelCultivo(c, ahora, ZONA, db)).toEqual({ nombre: "Fructificación", dia: 4, de: null });
+    programar(c.id, { perfil: "predefinido:girgola", cuando: ahora - 86_400, fase: { nombre: "Incubación", dias: 5 } }, ahora - 90_000, db);
+    expect(faseDelCultivo(c, ahora, ZONA, db)).toMatchObject({ nombre: "Incubación", de: 5 });
+  });
+
+  it("recorta una fase anotada con un texto largo", () => {
+    const c = crearCultivo(caja1, { nombre: "A", inicio: DIA1 }, db);
+    anotar(c.id, { tipo: "fase", texto: "x".repeat(200), ts: DIA1 }, db);
+    const { nombre } = faseDelCultivo(c, DIA1 + 3600, ZONA, db);
+    expect(nombre).toHaveLength(60);
+    expect(nombre.endsWith("…")).toBe(true);
+  });
+});
+
+describe("páginas de cultivos en los dos modos", () => {
+  type Busqueda = Record<string, string | string[] | undefined>;
+
+  async function paginaCultivo(id: number, busqueda: Busqueda = {}): Promise<string> {
+    const { default: Detalle } = await import("@/app/cultivos/[id]/page");
+    const nodo = (await Detalle({
+      params: Promise.resolve({ id: String(id) }),
+      searchParams: Promise.resolve(busqueda),
+    })) as ReactNode;
+    return renderToStaticMarkup(createElement("div", null, nodo));
+  }
+
+  async function listaCultivos(busqueda: Busqueda = {}): Promise<string> {
+    const { default: Lista } = await import("@/app/cultivos/page");
+    const nodo = (await Lista({ searchParams: Promise.resolve(busqueda) })) as ReactNode;
+    return renderToStaticMarkup(createElement("div", null, nodo));
+  }
+
+  const secciones = (html: string) => [...html.matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
+  const anotacionesPintadas = (html: string) =>
+    (/<section id="diario">([\s\S]*?)<\/section>/.exec(html)?.[1].match(/<li class="evento anotacion-/g) ?? []).length;
+
+  /** Un cultivo en curso con 15 anotaciones, un cambio de fase ya aplicado y otro pendiente. */
+  function sembrar() {
+    const ahora = Math.floor(Date.now() / 1000);
+    const c = crearCultivo(caja1, { nombre: "Gírgola de prueba", inicio: ahora - 5 * 86_400 }, db);
+    for (let i = 0; i < 15; i++) anotar(c.id, { tipo: "nota", texto: `nota ${i}`, ts: ahora - 3600 - i * 60 }, db);
+    anotar(c.id, { tipo: "cosecha", peso_g: 120, texto: "Primera oleada", ts: ahora - 60 }, db);
+    const aplicada = programar(c.id, { perfil: "predefinido:girgola", cuando: ahora + 3600 }, ahora, db);
+    db.prepare("UPDATE programaciones SET estado = 'aplicada', cuando = ? WHERE id = ?").run(ahora - 86_400, aplicada.id);
+    programar(c.id, { perfil: "predefinido:shiitake", cuando: ahora + 86_400 }, ahora, db);
+    return c;
+  }
+
+  it("un cultivo sin cookie va en día a día: anotar, pendientes y las 10 últimas; ni clima, ni cerrar, ni editar", async () => {
+    const c = sembrar();
+    const html = await paginaCultivo(c.id);
+    expect(secciones(html)).toEqual(["resumen", "anotar", "programadas", "diario"]);
+    expect(html).toContain("<h1>Gírgola de prueba</h1>");
+    expect(html).toContain("<dt>Día</dt>");
+    expect(html).toContain("<dt>Cosechado</dt>");
+    expect(html).toContain("<dt>Eficiencia biológica</dt>");
+    // El formulario de anotar, sin el id de su sección (un solo id="anotar").
+    expect(html.match(/id="anotar"/g)).toHaveLength(1);
+    expect(html).toContain('name="tipo"');
+    // Solo el cambio de fase pendiente, sin el formulario de programar.
+    expect(html).toContain("Cambios de fase pendientes");
+    expect(html.match(/data-estado="/g)).toHaveLength(1);
+    expect(html).toContain('data-estado="pendiente"');
+    expect(html).not.toContain('name="perfil"');
+    expect(anotacionesPintadas(html)).toBe(ANOTACIONES_EN_DIARIO);
+    expect(html).toContain(`href="/cultivos/${c.id}?vista=profundo#diario"`);
+    expect(html).not.toContain("Clima del cultivo</h2>");
+    expect(html).not.toContain("Cerrar el cultivo");
+    expect(html).not.toContain("Editar los datos del cultivo");
+    expect(html).not.toContain("data-indice");
+    // El pie enlaza a lo que falta, en profundidad.
+    expect(html).toMatch(/<p class="pie-profundidad"[^>]*>En profundidad hay además:/);
+    expect(html).toContain(`href="/cultivos/${c.id}?vista=profundo#clima"`);
+    expect(html).toContain(`href="/cultivos/${c.id}?vista=profundo#cerrar"`);
+  });
+
+  it("con ?vista=profundo tiene todo: programaciones con su formulario, clima, diario entero, cerrar y editar", async () => {
+    const c = sembrar();
+    const html = await paginaCultivo(c.id, { vista: "profundo" });
+    expect(secciones(html)).toEqual(SECCIONES_CULTIVO.map((s) => s.id));
+    expect(html).toContain("Cambios de fase programados");
+    expect(html.match(/data-estado="/g)).toHaveLength(2);
+    expect(html).toContain('name="perfil"');
+    expect(html).toContain("Clima del cultivo</h2>");
+    expect(anotacionesPintadas(html)).toBe(16);
+    expect(html).not.toContain("data-diario-recortado");
+    expect(html).toContain("Cerrar el cultivo");
+    expect(html).toContain("Editar los datos del cultivo");
+    expect(html).toContain("data-indice");
+    expect(html).not.toContain("pie-profundidad");
+    // La URL manda sobre la preferencia: la franja ofrece volver al día a día.
+    expect(html).toContain('data-vista-forzada="profundo"');
+    // Con la cookie, lo mismo sin franja.
+    compartida.cookies.set(COOKIE_VISTA, "profundo");
+    const conCookie = await paginaCultivo(c.id);
+    expect(secciones(conCookie)).toEqual(SECCIONES_CULTIVO.map((s) => s.id));
+    expect(conCookie).not.toContain("data-vista-forzada");
+  });
+
+  it("un cultivo cerrado y con poco diario no anuncia en el pie lo que ya se ve", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    const c = crearCultivo(caja1, { nombre: "Viejo", inicio: ahora - 30 * 86_400 }, db);
+    anotar(c.id, { tipo: "nota", texto: "única", ts: ahora - 20 * 86_400 }, db);
+    cerrarCultivo(c.id, ahora - 10 * 86_400, db);
+    const html = await paginaCultivo(c.id);
+    expect(secciones(html)).toEqual(["resumen", "anotar", "diario"]);
+    expect(html).not.toContain("?vista=profundo#diario");
+    expect(html).not.toContain("?vista=profundo#cerrar");
+    expect(html).toContain("?vista=profundo#clima");
+    expect(secciones(await paginaCultivo(c.id, { vista: "profundo" }))).toEqual(["resumen", "anotar", "clima", "diario", "editar"]);
+  });
+
+  it("/cultivos sin cultivos en curso tiene el formulario de alta en los dos modos", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    const viejo = crearCultivo(caja1, { nombre: "Viejo", inicio: ahora - 30 * 86_400 }, db);
+    cerrarCultivo(viejo.id, ahora - 10 * 86_400, db);
+    for (const busqueda of [{}, { vista: "profundo" }]) {
+      const html = await listaCultivos(busqueda);
+      expect(html, JSON.stringify(busqueda)).toContain('<section id="nuevo">');
+      expect(html).toMatch(/<select[^>]*name="estacion"/);
+      expect(html).not.toContain("data-empezar-cultivo");
+    }
+    // Los cerrados, solo en profundidad.
+    expect(await listaCultivos()).not.toContain('data-cultivo="Viejo"');
+    expect(await listaCultivos({ vista: "profundo" })).toContain('data-cultivo="Viejo"');
+  });
+
+  it("/cultivos con uno en curso: en día a día la tarjeta con su fase y un botón al alta en profundidad", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    const c = crearCultivo(caja1, { nombre: "Gírgola", inicio: ahora - 3 * 86_400 }, db);
+    anotar(c.id, { tipo: "fase", texto: "Fructificación", ts: ahora - 86_400 }, db);
+    const viejo = crearCultivo(caja2, { nombre: "Viejo", inicio: ahora - 30 * 86_400 }, db);
+    cerrarCultivo(viejo.id, ahora - 10 * 86_400, db);
+
+    const diario = await listaCultivos({ estacion: String(caja2) });
+    expect(secciones(diario)).not.toContain("nuevo");
+    expect(diario).toMatch(/<p class="meta" data-fase="true">Fase: <strong>Fructificación<\/strong>, día 2\.<\/p>/);
+    expect(diario).toContain(`href="/cultivos?estacion=${caja2}&amp;vista=profundo#nuevo"`);
+    expect(diario).not.toContain('data-cultivo="Viejo"');
+    expect(diario).not.toContain('name="ids"');
+    expect(diario).not.toContain("cultivos.csv");
+    expect(diario).not.toContain("Cada cultivo es un lote");
+    expect(diario).toContain("pie-profundidad");
+
+    const profundo = await listaCultivos({ vista: "profundo" });
+    expect(secciones(profundo)).toEqual(expect.arrayContaining(["nuevo", "cerrados", "comparar", "exportar"]));
+    expect(profundo).toContain("data-fase");
+    expect(profundo).toContain('data-cultivo="Viejo"');
+    expect(profundo).toContain('name="ids"');
+    expect(profundo).toContain("Cada cultivo es un lote");
+    expect(profundo).not.toContain("data-empezar-cultivo");
   });
 });
