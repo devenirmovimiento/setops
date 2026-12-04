@@ -2,6 +2,7 @@
 
 #include "nombre.h"
 #include "ota.h"
+#include "polaridad.h"
 
 namespace setops {
 
@@ -33,6 +34,10 @@ bool portal_toca_la_clave_ota(const FormularioPortal& formulario, const EstadoPo
          formulario.api_protegida != estado.api_protegida;
 }
 
+bool portal_cambia_la_polaridad(const FormularioPortal& formulario, const EstadoPortal& estado) {
+  return formulario.salidas_activas_bajo != estado.salidas_activas_bajo;
+}
+
 CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPortal& estado) {
   std::string nombre = normalizar_nombre(formulario.nombre);
   std::string ssid = recortar(formulario.ssid);
@@ -51,12 +56,17 @@ CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPor
 
   // Con una contraseña guardada, quien esté cerca del portal (que se abre solo y puede
   // ser una red abierta) no puede cambiarla, quitarla ni tocar el token sin saberla.
+  // Lo mismo con la polaridad de las salidas: invertida, deja una carga encendida.
   bool clave_guardada = !estado.clave_ota.empty();
-  if (clave_guardada && portal_toca_la_clave_ota(formulario, estado)) {
+  if (!polaridad_valida(formulario.salidas_activas_bajo)) {
+    return error("La polaridad de las salidas no vale. No se ha guardado nada.");
+  }
+  if (clave_guardada && (portal_toca_la_clave_ota(formulario, estado) ||
+                         portal_cambia_la_polaridad(formulario, estado))) {
     if (formulario.clave_ota_actual.empty()) {
-      return error("Para cambiar o quitar la contraseña de actualización, o la casilla del "
-                   "token, escribe la contraseña de actualización actual. No se ha "
-                   "guardado nada.");
+      return error("Para cambiar o quitar la contraseña de actualización, la casilla del "
+                   "token o la polaridad de una salida, escribe la contraseña de "
+                   "actualización actual. No se ha guardado nada.");
     }
     if (!iguales_tiempo_constante(estado.clave_ota, formulario.clave_ota_actual)) {
       return error("La contraseña de actualización actual no es correcta. No se ha "
@@ -98,6 +108,7 @@ CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPor
     cambios.clave_ota_nueva = formulario.clave_ota;
   }
   cambios.api_protegida = formulario.api_protegida;
+  cambios.salidas_activas_bajo = formulario.salidas_activas_bajo;
   return cambios;
 }
 

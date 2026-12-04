@@ -53,6 +53,9 @@ constexpr const char* SUSTRATO = "sustrato";
 // `ventilador_potencia_pct` en /api/ajustes y `actuadores.ventilador.potencia_pct` con la
 // potencia real en GET /api/estado
 constexpr const char* VENTILADOR_PWM = "ventilador_pwm";
+// `salidas_activas_bajo` en /api/ajustes: la polaridad de cada salida se guarda en la
+// placa y no depende del binario
+constexpr const char* POLARIDAD = "polaridad";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -66,7 +69,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::REGISTRO,
                                              capacidad::DEPOSITO,
                                              capacidad::SUSTRATO,
-                                             capacidad::VENTILADOR_PWM};
+                                             capacidad::VENTILADOR_PWM,
+                                             capacidad::POLARIDAD};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -118,7 +122,9 @@ struct Entorno {
   // Ajustes de la instalación en uso. PUT los cambia solo si `guardar_ajustes` devuelve
   // true; el lazo los lee en cada ciclo, así que se aplican sin reiniciar.
   Ajustes* ajustes = nullptr;
-  // Persiste los ajustes (NVS). false = no se pudo guardar.
+  // Persiste los ajustes (NVS). false = no se pudo guardar. Si cambia
+  // `salidas_activas_bajo`, quien lo implementa programa además el reinicio que la
+  // aplica: los pines siguen con la polaridad del arranque hasta entonces.
   std::function<bool(const Ajustes&)> guardar_ajustes;
   // Recalibra el SCD40 con esa concentración real de CO2 (ya validada). Bloquea cerca
   // de un segundo y deja el sensor sin datos hasta su siguiente medida.
@@ -131,9 +137,10 @@ struct Entorno {
   // da los milisegundos desde el arranque en 64 bits, del mismo reloj que `reloj_s`.
   PruebaSalidas* prueba = nullptr;
   std::function<uint64_t()> reloj_ms;
-  // Contraseña de actualización, la misma de POST /api/ota. POST /api/prueba la pide
-  // siempre, esté o no activado el token de las escrituras; vacía = no se puede probar
-  // ninguna salida. No sale en ninguna respuesta.
+  // Contraseña de actualización, la misma de POST /api/ota. POST /api/prueba y cambiar
+  // `salidas_activas_bajo` en PUT /api/ajustes la piden siempre, esté o no activado el
+  // token de las escrituras; vacía = no se puede probar ninguna salida ni cambiar la
+  // polaridad por la API. No sale en ninguna respuesta.
   std::string clave_actualizacion;
   // Caja fuera de servicio (GET y PUT /api/servicio); el lazo lo mira en cada ciclo. PUT
   // lo cambia solo si `guardar_fuera_de_servicio` (NVS) devuelve true: lo que se aplica y

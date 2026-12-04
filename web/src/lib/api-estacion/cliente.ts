@@ -2,6 +2,7 @@
 // Solo se usa desde el servidor: la estación no envía cabeceras CORS.
 
 import { normalizarMac, urlBase } from "./direccion";
+import { leerSalidasActivasBajo } from "./ajustes";
 import { CAMPOS_HISTORIAL } from "./historial";
 import {
   CAPACIDAD_REGISTRO,
@@ -368,6 +369,12 @@ export function comprobarConsignas(v: unknown): Consignas {
   });
 }
 
+function salidasActivasBajo(v: unknown): IdActuador[] {
+  const salidas = leerSalidasActivasBajo(v);
+  if (salidas === null) throw new CampoInvalido("salidas_activas_bajo no es una lista de salidas");
+  return salidas;
+}
+
 /** Valida `/api/ajustes` (GET o respuesta del PUT) y devuelve solo los campos conocidos. */
 export function comprobarAjustes(v: unknown): Ajustes {
   return validar("/api/ajustes", () => {
@@ -384,6 +391,8 @@ export function comprobarAjustes(v: unknown): Ajustes {
       ...("ventilador_potencia_pct" in v
         ? { ventilador_potencia_pct: numero(v, "ventilador_potencia_pct") }
         : {}),
+      // Opcional: solo lo mandan los firmwares con la capacidad `polaridad`.
+      ...("salidas_activas_bajo" in v ? { salidas_activas_bajo: salidasActivasBajo(v.salidas_activas_bajo) } : {}),
     };
   });
 }
@@ -572,8 +581,8 @@ export class ClienteEstacion {
   }
 
   /**
-   * `clave`: la contraseña de actualización, para las rutas que la piden siempre
-   * (`POST /api/prueba`). Va en lugar del token guardado y no se guarda en ningún sitio.
+   * `clave`: la contraseña de actualización, para lo que la pide siempre
+   * (`POST /api/prueba` y cambiar la polaridad de las salidas). Va en lugar del token guardado y no se guarda en ningún sitio.
    */
   private async peticion(
     metodo: "GET" | "PUT" | "POST" | "DELETE",
@@ -703,6 +712,20 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarAjustes(await this.peticion("PUT", "/api/ajustes", cambio));
+  }
+
+  /**
+   * `PUT /api/ajustes` con `salidas_activas_bajo` (capacidad `polaridad`): qué salidas se
+   * activan con el pin a nivel bajo. La estación pide siempre su contraseña de
+   * actualización (`clave`), tenga o no token; falla con `polaridad_protegida` (403) si no
+   * tiene ninguna. Devuelve los ajustes que quedan guardados; la estación se reinicia
+   * enseguida para aplicarlos y deja de responder unos segundos.
+   */
+  async cambiarPolaridad(salidas: IdActuador[], clave: string): Promise<Ajustes> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarAjustes(await this.peticion("PUT", "/api/ajustes", { salidas_activas_bajo: salidas }, clave));
   }
 
   /**

@@ -152,6 +152,7 @@ para que la web no tenga que deducirlo de `version`:
 | `deposito` | Sensor opcional de nivel del depósito: el ajuste `deposito_sensor` de `/api/ajustes`, el grupo `sensores.deposito` de `GET /api/estado`, el motivo `sin_agua` de los atomizadores y el fallo `{"sensor": "deposito", "codigo": "sin_agua"}`. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 | `sustrato` | Sonda opcional de temperatura del sustrato (DS18B20), solo informativa: el ajuste `sonda_sustrato` de `/api/ajustes`, el grupo `sensores.sustrato` de `GET /api/estado` y el fallo `{"sensor": "sustrato", …}`. No cambia la decisión de ningún actuador. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 | `ventilador_pwm` | Potencia del ventilador regulable por PWM: el ajuste `ventilador_potencia_pct` de `/api/ajustes`, y `actuadores.ventilador.potencia_pct` de `GET /api/estado` dice la potencia real en vez de solo `0` o `100`. Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y el ventilador es todo o nada |
+| `polaridad` | La polaridad de cada salida es un ajuste guardado en la placa: `salidas_activas_bajo` de `/api/ajustes`. Sin ella se fija al compilar (entornos `esp32dev` y `esp32dev-reles`) y solo se ve en `actuadores.<id>.salida.activo_bajo` |
 
 Reglas:
 
@@ -338,7 +339,7 @@ fallo:
 | `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad o, con `motivo: "sin_efecto"`, del bloqueo largo; `0` si no está bloqueado |
 | `actuadores.<id>.salida` | objeto | La salida de ese actuador en la placa, para comprobar el cableado. Solo con la capacidad `prueba`; va detrás de `bloqueo_restante_s` (los ejemplos de arriba no lo muestran). Ejemplo: `{"pin": 27, "activo_bajo": true, "nivel": "alto"}` |
 | `actuadores.<id>.salida.pin` | entero | GPIO del ESP32 (en los atomizadores, el de la alimentación de la placa) |
-| `actuadores.<id>.salida.activo_bajo` | booleano | `true` si la salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L, entorno `esp32dev-reles`). Se fija al compilar |
+| `actuadores.<id>.salida.activo_bajo` | booleano | `true` si la salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L). Es la polaridad que usan los pines desde el último arranque: con la capacidad `polaridad`, el ajuste `salidas_activas_bajo` de `/api/ajustes` que había guardado entonces; sin ella, la del binario |
 | `actuadores.<id>.salida.nivel` | string | `alto` o `bajo`: el nivel que el firmware pone ahora en el pin según `encendido` y `activo_bajo`. No es una medida: es lo que hay que leer con un polímetro entre el pin y masa |
 | `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Detrás, el depósito sin agua (`sensor: "deposito"`, solo con el sensor de nivel) y la sonda del sustrato que falla (`sensor: "sustrato"`, solo con el ajuste `sonda_sustrato`; es un aviso: no apaga ni bloquea nada). Y, al final, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas). Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
 | `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b` o `calentador`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito`. Con la sonda del sustrato caída, `sustrato` (códigos `sin_respuesta` o `fuera_de_rango`; p. ej. `{"sensor": "sustrato", "codigo": "sin_respuesta", "mensaje": "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ", "desde_s": 912}`) |
@@ -849,8 +850,9 @@ Un campo desconocido (p. ej. `humedad.objetivo` sin `_pct`) es un error `422` co
 ### `GET /api/ajustes`
 
 Lo que describe **la instalación** y no el cultivo: si la caja lleva calentador, a qué
-altitud está, si el SCD40 se autocalibra, si el depósito lleva sensor de nivel y si hay una
-sonda de temperatura en el sustrato. Se cambia al montar o mover la caja, no con
+altitud está, si el SCD40 se autocalibra, si el depósito lleva sensor de nivel, si hay una
+sonda de temperatura en el sustrato, a qué potencia gira el ventilador y qué salidas se
+activan a nivel bajo. Se cambia al montar o mover la caja, no con
 cada cultivo; por eso va aparte de las consignas y los perfiles de la web no lo tocan.
 Solo con la capacidad `ajustes`.
 
@@ -866,7 +868,8 @@ Host: setops-caja1.local
   "co2_autocalibracion": false,
   "deposito_sensor": false,
   "sonda_sustrato": false,
-  "ventilador_potencia_pct": 100
+  "ventilador_potencia_pct": 100,
+  "salidas_activas_bajo": []
 }
 ```
 
@@ -877,7 +880,8 @@ Host: setops-caja1.local
 | `co2_autocalibracion` | booleano | `true` / `false` | `false` | Autocalibración automática del SCD40. Supone que el sensor ve aire de ~400 ppm al menos una vez por semana, cosa que en una cámara de fructificación cerrada no ocurre: por eso de fábrica va apagada |
 | `deposito_sensor` | booleano | `true` / `false` | `false` | El depósito lleva un interruptor de flotador en el GPIO 32 (cierra a masa cuando hay agua): con `true`, sin agua los atomizadores no encienden (motivo `sin_agua`, ver las salvaguardas de `/api/estado`). De fábrica apagado: en una caja sin flotador el pin se lee siempre «sin agua». Tiene efecto en el siguiente ciclo del lazo. Solo con la capacidad `deposito` |
 | `sonda_sustrato` | booleano | `true` / `false` | `false` | Hay una sonda DS18B20 en el sustrato, con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V: con `true`, `/api/estado` añade `sensores.sustrato` y, si la sonda falla, un fallo `sustrato`. Solo informa: no cambia lo que hace ningún actuador. De fábrica apagado: una caja sin sonda daría siempre fallo, y con `false` el pin ni se usa. La primera lectura llega unos segundos después de activarlo. Solo con la capacidad `sustrato` |
-| `ventilador_potencia_pct` | entero | 30 a 100, múltiplo de 5 | `100` | Potencia a la que gira el ventilador cuando el lazo lo enciende (PWM de 25 kHz en el GPIO 27). **No cambia cuándo se enciende ni cuánto**: la histéresis del CO₂, la renovación y el tiempo máximo son los mismos; solo cambia el ciclo de trabajo. En cada encendido va medio segundo al 100 % para arrancar el motor y después a este valor. Con `100` la salida no conmuta: es todo o nada, como antes. Por debajo de cierta potencia un ventilador puede no girar (se comprueba con la prueba de salidas, que usa esta potencia). Tiene efecto en el siguiente ciclo del lazo, también con el ventilador en marcha. Con el ventilador en un relé (entorno `esp32dev-reles`) se guarda pero no se aplica: gira al 100 %. Fuera del rango o con otro paso, `422` (`debe estar entre 30 y 100`, `debe ser múltiplo de 5`). Solo con la capacidad `ventilador_pwm` |
+| `ventilador_potencia_pct` | entero | 30 a 100, múltiplo de 5 | `100` | Potencia a la que gira el ventilador cuando el lazo lo enciende (PWM de 25 kHz en el GPIO 27). **No cambia cuándo se enciende ni cuánto**: la histéresis del CO₂, la renovación y el tiempo máximo son los mismos; solo cambia el ciclo de trabajo. En cada encendido va medio segundo al 100 % para arrancar el motor y después a este valor. Con `100` la salida no conmuta: es todo o nada, como antes. Por debajo de cierta potencia un ventilador puede no girar (se comprueba con la prueba de salidas, que usa esta potencia). Tiene efecto en el siguiente ciclo del lazo, también con el ventilador en marcha. Con el ventilador activo a nivel bajo (`salidas_activas_bajo`, un relé) se guarda pero no se aplica: gira al 100 %. Fuera del rango o con otro paso, `422` (`debe estar entre 30 y 100`, `debe ser múltiplo de 5`). Solo con la capacidad `ventilador_pwm` |
+| `salidas_activas_bajo` | lista de strings | `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`, sin repetir | `[]` | Las salidas que se activan con el pin a **nivel bajo**: módulos de relé que cierran con la entrada a masa y no traen puente H/L, con la carga en el borne **NO**. Las que no están en la lista se activan a nivel alto (MOSFET y relés normales). La lista sustituye entera a la anterior y se devuelve siempre en ese orden. Se guarda en la placa, aparte del binario: una actualización no la cambia. **Cambiarla pide la contraseña de actualización y reinicia la estación** (ver «Polaridad de las salidas», abajo). Otra cosa que no sea una lista de esos ids, `422` (`debe ser una lista con atomizador_a, atomizador_b, ventilador o calentador, sin repetir`). Solo con la capacidad `polaridad` |
 
 Con la capacidad `calibracion_co2` el firmware envía `altitud_m` y
 `co2_autocalibracion` al SCD40 cada vez que arranca la medida (al encender, tras un
@@ -892,14 +896,17 @@ Un firmware anterior a esta API guardaba el calentador solo desde el portal: al
 actualizar, la estación conserva ese valor como `calentador_instalado`. Y al actualizar
 desde un firmware sin la capacidad `deposito`, sin `sustrato` o sin `ventilador_pwm`, los
 ajustes guardados se conservan, `deposito_sensor` y `sonda_sustrato` quedan en `false` y
-`ventilador_potencia_pct` en `100`.
+`ventilador_potencia_pct` en `100`. Al actualizar desde uno sin `polaridad`,
+`salidas_activas_bajo` queda con la polaridad de fábrica del binario que arranca primero
+(ver «Polaridad de las salidas»).
 
 ### `PUT /api/ajustes`
 
 Misma mecánica que `PUT /api/consignas`: el cuerpo lleva **todos o solo algunos**
 campos, la estación combina, valida el resultado y lo aplica **todo o nada**. Si vale,
 lo guarda en NVS y lo usa sin reiniciar: el lazo de control lee los ajustes en cada
-ciclo.
+ciclo. La excepción es `salidas_activas_bajo`, que pide la contraseña de actualización y
+reinicia la estación (ver «Polaridad de las salidas», más abajo).
 
 ```http
 PUT /api/ajustes HTTP/1.1
@@ -918,7 +925,8 @@ Respuesta `200`: los ajustes completos que quedan en uso.
   "co2_autocalibracion": false,
   "deposito_sensor": false,
   "sonda_sustrato": false,
-  "ventilador_potencia_pct": 100
+  "ventilador_potencia_pct": 100,
+  "salidas_activas_bajo": []
 }
 ```
 
@@ -926,6 +934,55 @@ Respuesta `200`: los ajustes completos que quedan en uso.
 encendido lo apaga en el siguiente ciclo del lazo (250 ms), con
 `motivo: "no_instalado"`. Al volver a ponerlo, el lazo decide desde apagado y su tiempo
 máximo cuenta desde cero.
+
+#### Polaridad de las salidas
+
+`salidas_activas_bajo` es el único ajuste que no se aplica en marcha y el único que pide
+algo más que el token, porque una polaridad que no coincide con lo montado deja la carga
+**encendida cuando el lazo la quiere apagada**, y ahí no llega ningún tiempo máximo.
+
+- **Pide siempre la contraseña de actualización**, la misma de `POST /api/ota` y
+  `POST /api/prueba`, en `Authorization: Bearer <contraseña>`, anuncie o no la estación
+  `auth: "token"` (si lo anuncia, es la misma cabecera). Sin ella o con otra, `401
+  no_autorizado` con `WWW-Authenticate: Bearer`. Una estación sin contraseña de
+  actualización responde `403 polaridad_protegida`: la polaridad solo se cambia entonces
+  en su portal de configuración. En los dos casos no se guarda nada de esa petición,
+  tampoco los demás campos. La validación del cuerpo va antes: una lista que no vale es
+  un `422` con o sin contraseña.
+- Mandar la lista que ya está guardada no es un cambio: no pide contraseña ni reinicia.
+  Quien reenvía los ajustes tal como los leyó puede seguir haciéndolo.
+- **La estación se reinicia** un segundo y medio después de responder `200`: apaga todas
+  las salidas con la polaridad en uso, reinicia y arranca ya con la nueva. La respuesta
+  lleva los ajustes guardados; `actuadores.<id>.salida.activo_bajo` de `GET /api/estado`
+  sigue diciendo la anterior hasta ese reinicio. La pausa, una prueba en marcha y el
+  historial se pierden, como en cualquier reinicio.
+- También se cambia en el portal de configuración (botón **BOOT** 3 s), que la pide con
+  la contraseña de actualización actual si hay una guardada.
+
+```http
+PUT /api/ajustes HTTP/1.1
+Host: setops-caja1.local
+Content-Type: application/json
+Authorization: Bearer <contraseña de actualización>
+
+{ "salidas_activas_bajo": ["ventilador", "calentador"] }
+```
+
+Cómo se garantiza que la polaridad no cambia sola (firmware 0.16.0):
+
+- Vive en su propia clave de la NVS, no en el binario ni junto a los demás ajustes. Es lo
+  primero que lee `setup()`, antes de configurar ningún pin; hasta entonces los pines
+  están en alta impedancia, como los deja el reset, y la etapa de potencia en reposo.
+  Cada pin se escribe con su nivel de apagado antes de pasar a salida.
+- Las macros `SETOPS_*_ACTIVO_BAJO` con las que se compiló el binario (entorno
+  `esp32dev-reles`) solo se usan si la placa no tiene ninguna polaridad guardada: ese
+  primer arranque la escribe. Desde entonces actualizar por WiFi o por USB con cualquier
+  binario la conserva. Una placa que ya llevaba `esp32dev-reles` con un firmware anterior
+  tiene que recibir **su primera actualización a 0.16.0 o posterior con el binario de
+  ese mismo entorno**; las siguientes, con cualquiera (`docs/hardware.md`).
+- Unos ajustes guardados que no valgan, o un firmware anterior que reescriba los suyos,
+  no la tocan. Si la clave no se puede leer o guarda un valor imposible, se toma la del
+  binario y se vuelve a escribir.
 
 Petición rechazada:
 
@@ -1416,11 +1473,12 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | HTTP | `codigo` | Cuándo |
 |---|---|---|
 | 400 | `json_invalido` | El cuerpo no es JSON o no es un objeto |
-| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota` y en `POST /api/prueba` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
+| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota`, en `POST /api/prueba` y al cambiar `salidas_activas_bajo` en `PUT /api/ajustes` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
 | 404 | `no_encontrado` | Ruta que no existe |
 | 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
 | 403 | `prueba_desactivada` | `POST /api/prueba` en una estación sin contraseña de actualización |
+| 403 | `polaridad_protegida` | `PUT /api/ajustes` que cambia `salidas_activas_bajo` en una estación sin contraseña de actualización |
 | 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
 | 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
 | 409 | `fuera_de_servicio` | `POST /api/pausa` o `POST /api/prueba` con la caja fuera de servicio |

@@ -1,7 +1,7 @@
 // Ajustes de la instalación: lo que describe la caja y no el cultivo (si lleva
 // calentador, a qué altitud está, si el SCD40 se autocalibra, si el depósito lleva
-// sensor de nivel, si hay sonda de temperatura en el sustrato y a qué potencia gira el
-// ventilador). Valores de fábrica,
+// sensor de nivel, si hay sonda de temperatura en el sustrato, a qué potencia gira el
+// ventilador y qué salidas se activan a nivel bajo). Valores de fábrica,
 // validación y JSON. Lógica pura (sin Arduino). Contrato: docs/api.md, «/api/ajustes».
 #pragma once
 
@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "consignas.h"  // DetalleError
+#include "polaridad.h"
 #include "ventilador.h"  // rango de la potencia
 
 namespace setops {
@@ -33,11 +34,15 @@ struct Ajustes {
   // Potencia a la que gira el ventilador cuando el lazo lo enciende (ventilador.h): de
   // VENTILADOR_POTENCIA_MINIMA_PCT a 100 en pasos de 5. De fábrica 100, todo o nada.
   int ventilador_potencia_pct;
+  // Salidas que se activan con el pin a nivel bajo (polaridad.h): máscara de SALIDA_*.
+  // Aquí, ninguna; la de fábrica de cada binario la pone src/almacen.cpp. Es lo guardado:
+  // lo que los pines usan es lo que había al arrancar, y cambiarla reinicia la placa.
+  uint8_t salidas_activas_bajo;
 };
 
 // De fábrica: con calentador (como el portal hasta ahora), a nivel del mar, sin
 // autocalibración del CO2, sin sensor de nivel en el depósito, sin sonda en el sustrato
-// y con el ventilador al 100 %.
+// con el ventilador al 100 % y todas las salidas activas a nivel alto.
 Ajustes ajustes_de_fabrica();
 
 // Combina `cambios` (parcial) con `actuales` y valida el resultado. Todo o nada:
@@ -45,8 +50,10 @@ Ajustes ajustes_de_fabrica();
 bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes& resultado,
                       std::vector<DetalleError>& errores);
 
-void ajustes_a_json(const Ajustes& ajustes, JsonObject destino);
-std::string serializar_ajustes(const Ajustes& ajustes);
+// `con_polaridad` = false deja fuera `salidas_activas_bajo`: así se guardan en la NVS,
+// donde la polaridad tiene su propia clave (src/almacen.cpp).
+void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polaridad = true);
+std::string serializar_ajustes(const Ajustes& ajustes, bool con_polaridad = true);
 
 // Lee unos ajustes guardados como JSON (NVS). Lo que falte se toma de `base`. Devuelve
 // false, sin tocar `resultado`, si el texto no vale.

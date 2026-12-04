@@ -392,18 +392,63 @@ para arrancar el motor y después baja a la potencia del ajuste. Qué mirar en e
   entrada (un PC817 o similar) no pasan de unos pocos kHz: con ellos deja el ajuste al
   100 %. Un MOSFET directo con su resistencia de puerta de 100–220 Ω va de sobra.
 - El diodo en antiparalelo, Schottky (ver «Protecciones»).
-- Con el ventilador en un relé (entorno `esp32dev-reles`) no hay PWM: el ajuste se
-  guarda, pero gira siempre al 100 % y así lo dice `/api/estado`.
+- Con el ventilador en un relé activo a nivel bajo (ajuste `salidas_activas_bajo`) no hay
+  PWM: la potencia se guarda, pero gira siempre al 100 % y así lo dice `/api/estado`.
 
-**Relés en vez de MOSFET.** Muchos módulos de relé de un canal se activan con la
-entrada a masa (activos a nivel bajo) y no traen puente H/L para cambiarlo. Con ellos se
-flashea el entorno `esp32dev-reles` (`pio run -e esp32dev-reles -t upload`), que invierte
-las salidas del ventilador y del calentador, y la carga va al borne **NO**. No uses el
-borne NC para corregir la polaridad: si la placa se cuelga o se reinicia, el relé vuelve
-al reposo y la carga quedaría encendida sin control. Con un calentador eso es
-peligroso. El relé se alimenta del 5V de la placa (la bobina gasta 60–80 mA, más de lo
-que da un GPIO), pero la carga, del 5V de su propia fuente con la masa común. Para otras
-salidas, añade su `-DSETOPS_<SALIDA>_ACTIVO_BAJO=1` a ese entorno.
+**Relés en vez de MOSFET, y su polaridad.** Cómo se activa cada salida es un ajuste de
+la instalación guardado en la placa, `salidas_activas_bajo` (firmware 0.16.0, capacidad
+`polaridad`), no algo que se decida al compilar:
+
+- **Lo normal, sin tocar nada**: un MOSFET y la mayoría de los módulos de relé se activan
+  con la entrada a **nivel alto**. Es el valor de fábrica (ninguna salida marcada). Los
+  relés de las dos cajas de este proyecto son así.
+- **Relés activos a nivel bajo**: muchos módulos de un canal cierran con la entrada a
+  masa y no traen puente H/L para cambiarlo. Con ellos se marca esa salida como activa a
+  nivel bajo, y la carga va al borne **NO** (normalmente abierto), entre COM y NO.
+
+No uses el borne NC para corregir la polaridad: mientras la placa arranca, se reinicia,
+se cuelga o se queda sin alimentación, la entrada del módulo queda al aire, el relé
+vuelve al reposo y una carga en NC quedaría encendida sin control. Con un calentador eso
+es peligroso. El relé se alimenta del 5V de la placa (la bobina gasta 60–80 mA, más de lo
+que da un GPIO), pero la carga, del 5V de su propia fuente con la masa común.
+
+Dónde se cambia:
+
+- En la web, panel de la estación → «Ajustes de la instalación» → **«Polaridad de las
+  salidas»**: una casilla por salida, la casilla de confirmación y la contraseña de
+  actualización.
+- En el portal de configuración (botón **BOOT** 3 s), «Salidas que se activan a nivel
+  bajo». Si la estación ya tiene contraseña de actualización, pide la actual.
+- Con `PUT /api/ajustes` ([api.md](api.md), «Polaridad de las salidas»).
+
+En los tres casos la estación **se reinicia** para aplicarla: apaga todo, reinicia y
+arranca con la polaridad nueva puesta en los pines antes que cualquier otra cosa. Cámbiala
+con el calentador y los atomizadores **desconectados**: si lo marcado no coincide con lo
+montado, esa salida queda encendida cuando el control la quiere apagada, y el tiempo
+máximo no la corta porque el firmware la da por apagada. Después comprueba cada salida
+con la prueba de salidas (abajo) antes de conectar lo que calienta o moja.
+
+La polaridad vive en la memoria de la placa (NVS) y **no depende del binario**: una
+actualización por WiFi o por USB la conserva, sea cual sea el entorno con el que se
+compiló. El entorno `esp32dev-reles` (`pio run -e esp32dev-reles -t upload`) se mantiene,
+pero ya solo cambia el **valor de fábrica** (ventilador y calentador activos a nivel
+bajo), que cuenta únicamente la primera vez que la placa arranca con un firmware que
+guarda la polaridad; para otras salidas, añade su `-DSETOPS_<SALIDA>_ACTIVO_BAJO=1` a ese
+entorno. Sirve para dos cosas:
+
+- Flashear por USB una placa nueva que lleva relés activos a nivel bajo sin tener que
+  pasar por el portal (una placa que ya arrancó alguna vez con 0.16.0 o posterior no
+  cambia de polaridad por flashearlo: se cambia con el ajuste, o borrando la flash).
+- **Actualizar una placa que ya llevaba `esp32dev-reles` con un firmware anterior al
+  0.16.0**: su primera actualización tiene que ser con el binario de `esp32dev-reles`
+  (`tools/ota.sh` con ese entorno, o por USB). Ese arranque guarda la polaridad y desde
+  entonces vale el binario normal, también el de las versiones publicadas. Con el binario
+  normal en ese primer salto, la placa guardaría «todas a nivel alto» y las cargas en
+  relés activos a nivel bajo quedarían encendidas: si ha pasado, corrígelo en el portal
+  con las cargas desconectadas. Hoy no hay ninguna placa de este proyecto en ese caso.
+
+Con el ventilador activo a nivel bajo no hay PWM (un relé no conmuta a 25 kHz): gira
+siempre al 100 %.
 
 Los pines están en
 `firmware/include/config.h`: si cambias uno, cambia los dos sitios (y los datos de los
@@ -431,7 +476,7 @@ sola. No necesita los sensores, así que vale antes de conectarlos.
 | El LED del módulo cambia y la carga también | Esa salida está bien |
 | El LED no cambia | El módulo no recibe la señal o le falta alimentación: el cable del GPIO a la entrada (IN o puerta), la masa común y la tensión del módulo. Un relé de 5 V alimentado a 3,3 V puede no llegar a conmutar, y uno alimentado a 5 V puede no ver como «alto» los 3,3 V del ESP32 |
 | El LED cambia pero la carga no | El lado de potencia: con relé, la carga entre **COM y NO** (no en NC) y su alimentación; con MOSFET, la carga entre +5 V y el drenador |
-| Va al revés: encendida en reposo y se apaga en la prueba | La polaridad no coincide con el módulo: flashea el entorno que toca (`esp32dev` o `esp32dev-reles`) en vez de pasar la carga a NC |
+| Va al revés: encendida en reposo y se apaga en la prueba | La polaridad no coincide con el módulo: desconecta la carga y cambia esa salida en «Polaridad de las salidas» (ajustes de la instalación o portal) en vez de pasar la carga a NC |
 | La web dice que no se puede | La salida está en pausa de seguridad, la caja en pausa de mantenimiento o fuera de servicio, hay otra prueba en marcha o hace menos de 1 min de la anterior de esa salida |
 
 La prueba dura como mucho 5 s (10 s el ventilador) y cuenta para el tiempo máximo del

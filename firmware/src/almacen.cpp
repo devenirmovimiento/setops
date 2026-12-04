@@ -2,8 +2,10 @@
 
 #include <Preferences.h>
 
+#include "config.h"
 #include "nombre.h"
 #include "ota.h"
+#include "polaridad.h"
 
 namespace almacen {
 
@@ -25,13 +27,39 @@ const char* const CLAVE_OTA = "ota_clave";
 const char* const CLAVE_API_PROTEGIDA = "api_token";
 const char* const CLAVE_REGISTRO = "arranques";
 const char* const CLAVE_UPTIME = "uptime_s";
+const char* const CLAVE_POLARIDAD = "sal_bajo";
+
+// La polaridad con la que se compiló este binario (config.h y el entorno
+// esp32dev-reles): solo vale mientras la placa no tenga ninguna guardada.
+constexpr uint8_t POLARIDAD_DE_FABRICA =
+    (SETOPS_ATOMIZADOR_A_ACTIVO_BAJO ? setops::SALIDA_ATOMIZADOR_A : 0) |
+    (SETOPS_ATOMIZADOR_B_ACTIVO_BAJO ? setops::SALIDA_ATOMIZADOR_B : 0) |
+    (SETOPS_VENTILADOR_ACTIVO_BAJO ? setops::SALIDA_VENTILADOR : 0) |
+    (SETOPS_CALENTADOR_ACTIVO_BAJO ? setops::SALIDA_CALENTADOR : 0);
 
 }  // namespace
 
-void iniciar() {
-  if (!preferencias.begin(ESPACIO, false)) {
-    Serial.println("[nvs] No se pudo abrir el almacenamiento; se usan valores de fábrica");
+bool iniciar() { return preferencias.begin(ESPACIO, false); }
+
+uint8_t leer_polaridad() {
+  bool hay = preferencias.isKey(CLAVE_POLARIDAD);
+  // 0xFF no vale como máscara: si la lectura falla, se trata como «no hay».
+  unsigned guardada = hay ? preferencias.getUChar(CLAVE_POLARIDAD, 0xFF) : 0xFF;
+  setops::PolaridadArranque arranque =
+      setops::polaridad_de_arranque(hay, guardada, POLARIDAD_DE_FABRICA);
+  // Si no queda escrita se intenta otra vez en la siguiente lectura.
+  if (arranque.guardar) preferencias.putUChar(CLAVE_POLARIDAD, arranque.activas_bajo);
+  return arranque.activas_bajo;
+}
+
+bool guardar_polaridad(uint8_t activas_bajo) {
+  if (!setops::polaridad_valida(activas_bajo)) return false;
+  if (preferencias.isKey(CLAVE_POLARIDAD) &&
+      preferencias.getUChar(CLAVE_POLARIDAD, 0xFF) == activas_bajo) {
+    return true;
   }
+  if (preferencias.putUChar(CLAVE_POLARIDAD, activas_bajo) != 1) return false;
+  return preferencias.getUChar(CLAVE_POLARIDAD, 0xFF) == activas_bajo;
 }
 
 setops::Consignas leer_consignas() {
@@ -87,8 +115,11 @@ setops::Ajustes leer_ajustes() {
     if (!setops::ajustes_desde_texto(texto.c_str(), ajustes, ajustes)) {
       Serial.println("[nvs] Los ajustes guardados no valen; se usan los de fábrica");
     }
+    // La polaridad no sale de ese texto: unos ajustes que no valen no la cambian.
+    ajustes.salidas_activas_bajo = leer_polaridad();
     return ajustes;
   }
+  ajustes.salidas_activas_bajo = leer_polaridad();
   if (preferencias.isKey(CLAVE_CALENTADOR_ANTIGUA)) {
     ajustes.calentador_instalado = preferencias.getBool(CLAVE_CALENTADOR_ANTIGUA, true);
     // Solo se borra la clave antigua si los ajustes quedaron escritos: si no, se migra
@@ -102,16 +133,25 @@ setops::Ajustes leer_ajustes() {
 }
 
 bool guardar_ajustes(const setops::Ajustes& ajustes) {
-  std::string texto = setops::serializar_ajustes(ajustes);
-  if (preferencias.putString(CLAVE_AJUSTES, texto.c_str()) != texto.size()) return false;
-  return preferencias.getString(CLAVE_AJUSTES, "") == texto.c_str();
+  uint8_t polaridad_anterior = leer_polaridad();
+  if (!guardar_polaridad(ajustes.salidas_activas_bajo)) return false;
+  // Sin la polaridad, que tiene su clave: un firmware anterior sigue entendiendo el texto.
+  std::string texto = setops::serializar_ajustes(ajustes, false);
+  if (preferencias.putString(CLAVE_AJUSTES, texto.c_str()) == texto.size() &&
+      preferencias.getString(CLAVE_AJUSTES, "") == texto.c_str()) {
+    return true;
+  }
+  // Todo o nada: quien pidió el cambio va a leer que no se guardó.
+  guardar_polaridad(polaridad_anterior);
+  return false;
 }
 
 bool leer_calentador() { return leer_ajustes().calentador_instalado; }
 
-bool guardar_calentador(bool instalado) {
+bool guardar_instalacion(bool calentador_instalado, uint8_t salidas_activas_bajo) {
   setops::Ajustes ajustes = leer_ajustes();
-  ajustes.calentador_instalado = instalado;
+  ajustes.calentador_instalado = calentador_instalado;
+  ajustes.salidas_activas_bajo = salidas_activas_bajo;
   return guardar_ajustes(ajustes);
 }
 

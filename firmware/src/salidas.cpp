@@ -4,6 +4,7 @@
 
 #include "atomizador.h"
 #include "config.h"
+#include "polaridad.h"
 #include "ventilador.h"
 
 namespace salidas {
@@ -15,17 +16,21 @@ setops::SecuenciaAtomizador atomizador_a(ATOMIZADOR_POR_PULSO, ATOMIZADOR_ESPERA
 setops::SecuenciaAtomizador atomizador_b(ATOMIZADOR_POR_PULSO, ATOMIZADOR_ESPERA_MS,
                                          ATOMIZADOR_PULSO_MS);
 
-// Salidas que se activan con el pin a nivel bajo (relés sin puente H/L, ver config.h).
+// Salidas que se activan con el pin a nivel bajo (ajuste `salidas_activas_bajo`). Se fija
+// en iniciar() y no cambia hasta el siguiente arranque.
+uint8_t activas_bajo = 0;
+
 bool activo_bajo(uint8_t pin) {
-  if (pin == PIN_ATOMIZADOR_A) return SETOPS_ATOMIZADOR_A_ACTIVO_BAJO;
-  if (pin == PIN_ATOMIZADOR_B) return SETOPS_ATOMIZADOR_B_ACTIVO_BAJO;
-  if (pin == PIN_VENTILADOR) return SETOPS_VENTILADOR_ACTIVO_BAJO;
-  if (pin == PIN_CALENTADOR) return SETOPS_CALENTADOR_ACTIVO_BAJO;
+  if (pin == PIN_ATOMIZADOR_A) return (activas_bajo & setops::SALIDA_ATOMIZADOR_A) != 0;
+  if (pin == PIN_ATOMIZADOR_B) return (activas_bajo & setops::SALIDA_ATOMIZADOR_B) != 0;
+  if (pin == PIN_VENTILADOR) return (activas_bajo & setops::SALIDA_VENTILADOR) != 0;
+  if (pin == PIN_CALENTADOR) return (activas_bajo & setops::SALIDA_CALENTADOR) != 0;
+  // Los pines del botón de los atomizadores (ATOMIZADOR_POR_PULSO) son siempre a nivel alto.
   return false;
 }
 
 void escribir(uint8_t pin, bool encendido) {
-  digitalWrite(pin, encendido != activo_bajo(pin) ? HIGH : LOW);
+  digitalWrite(pin, setops::nivel_alto(encendido, activo_bajo(pin)) ? HIGH : LOW);
 }
 
 // El nivel se fija antes de pasar el pin a salida para que no haya un pico al arrancar.
@@ -63,7 +68,8 @@ void escribir_ventilador(bool encendido, int potencia_pct, uint32_t ahora_ms) {
 
 }  // namespace
 
-void iniciar() {
+void iniciar(uint8_t polaridad_guardada) {
+  activas_bajo = polaridad_guardada & setops::SALIDAS_TODAS;
   const uint8_t pines[] = {PIN_ATOMIZADOR_A, PIN_ATOMIZADOR_B, PIN_VENTILADOR, PIN_CALENTADOR};
   for (uint8_t pin : pines) salida_apagada(pin);
   if (ATOMIZADOR_POR_PULSO) {
@@ -72,7 +78,7 @@ void iniciar() {
   }
   // El pin ya está a nivel bajo; el PWM lo toma con el ciclo de trabajo a 0. Con relé
   // activo a nivel bajo se queda en digital (el nivel de reposo sería el alto).
-  if (!SETOPS_VENTILADOR_ACTIVO_BAJO) {
+  if (!activo_bajo(PIN_VENTILADOR)) {
     ventilador_pwm = ledcAttach(PIN_VENTILADOR, VENTILADOR_PWM_HZ, VENTILADOR_PWM_BITS);
     if (ventilador_pwm) {
       ledcWrite(PIN_VENTILADOR, 0);
@@ -82,6 +88,8 @@ void iniciar() {
     }
   }
 }
+
+uint8_t polaridad() { return activas_bajo; }
 
 bool ventilador_regulable() { return ventilador_pwm; }
 
