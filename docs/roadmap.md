@@ -99,7 +99,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 - [x] Pausa de mantenimiento
 - [x] Prueba de salidas para la puesta en marcha (pendiente de decisión)
-- [ ] Historial de lecturas en la placa (/api/historial)
+- [x] Historial de lecturas en la placa (/api/historial)
 - [ ] Rellenar los huecos del histórico con el historial de la placa
 - [ ] Registro persistente de arranques en la placa
 - [ ] Sensor opcional de nivel del depósito

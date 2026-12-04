@@ -10,6 +10,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas } from "../src/lib/api-estacion/consignas";
+import {
+  CAMPOS_HISTORIAL,
+  CAPACIDAD_HISTORIAL,
+  PERIODO_HISTORIAL_S,
+  validarConsultaHistorial,
+} from "../src/lib/api-estacion/historial";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
 import { validarServicio } from "../src/lib/api-estacion/servicio";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
@@ -29,8 +35,10 @@ import {
   type EstadoActuador,
   type EstadoEstacion,
   type FalloSensor,
+  type HistorialEstacion,
   type IdActuador,
   type InfoEstacion,
+  type MuestraHistorial,
   type Pausa,
   type Prueba,
   type Servicio,
@@ -232,6 +240,21 @@ function actuador(instalado = true): Actuador {
   };
 }
 
+/** Lo que se va sumando durante un minuto para su muestra del historial. */
+function minutoVacio(minuto = 0) {
+  return {
+    /** `uptime_s / 60` del minuto en curso. */
+    minuto,
+    observado_s: 0,
+    encendido_s: { atomizador_a: 0, atomizador_b: 0, ventilador: 0, calentador: 0 } as Record<IdActuador, number>,
+    temperatura_c: 0,
+    humedad_pct: 0,
+    lecturasSht45: 0,
+    co2_ppm: 0,
+    lecturasScd40: 0,
+  };
+}
+
 function conEfecto(a: Actuador): void {
   a.ciclosSinEfecto = 0;
   a.referencia = null;
@@ -284,6 +307,8 @@ export class EstacionSimulada {
   falloAlGuardarServicio = false;
   /** `false` imita un firmware anterior a las ráfagas (opción `sinRafagas`): sus consignas no las traen. */
   readonly conRafagas: boolean;
+  /** Si es `false` imita un firmware sin el historial de lecturas: ni la capacidad ni la ruta. */
+  conHistorial = true;
   /** Salidas activas a nivel bajo (relés sin puente H/L), como el entorno `esp32dev-reles`. Se cambia en los tests. */
   activoBajo: Partial<Record<IdActuador, boolean>> = {};
   /** Partición de aplicación en marcha; cambia con cada actualización. */
@@ -350,6 +375,10 @@ export class EstacionSimulada {
   private enReposo = false;
   /** `uptime_s` en que empezó la ráfaga o el reposo en curso. */
   private rafagaDesde_s = 0;
+  /** Muestras por minuto de las últimas 24 h (`GET /api/historial`). En RAM, como el firmware. */
+  private muestrasHistorial: MuestraHistorial[] = [];
+  /** Lo acumulado del minuto en curso para su muestra. */
+  private minutoHistorial = minutoVacio();
   private enRenovacion = false;
   private ventiladorPorCo2 = false;
   private readonly aleatorio: () => number;
@@ -613,6 +642,7 @@ export class EstacionSimulada {
         ...(this.conPrueba ? [CAPACIDADES.prueba] : []),
         ...(this.conServicio ? [CAPACIDADES.fuera_de_servicio] : []),
         ...(this.conRafagas ? [CAPACIDADES.rafagas] : []),
+        ...(this.conHistorial ? [CAPACIDADES.historial] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -660,6 +690,9 @@ export class EstacionSimulada {
     this.renovacionPendiente = false;
     this.pruebaEnCurso = null;
     this.finPrueba_s = {};
+    // El historial vive en RAM, como en el firmware: un reinicio lo vacía.
+    this.muestrasHistorial = [];
+    this.minutoHistorial = minutoVacio();
     for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
   }
 
@@ -827,6 +860,67 @@ export class EstacionSimulada {
     }
 
     this.controlar(dt);
+    this.anotarEnHistorial(dt);
+  }
+
+  /**
+   * Va haciendo la muestra del minuto, como el firmware: media de las lecturas válidas y
+   * fracción del tiempo que estuvo encendido cada actuador. Al acabar el minuto la guarda
+   * con `uptime_s` en su final; pasadas 1 440, cada una pisa la más vieja. Un paso de más
+   * de un minuto deja una sola muestra: los minutos de en medio se quedan sin ella.
+   */
+  private anotarEnHistorial(dt: number): void {
+    const m = this.minutoHistorial;
+    m.observado_s += dt;
+    for (const id of Object.keys(m.encendido_s) as IdActuador[]) {
+      if (this.actuadores[id].encendido) m.encendido_s[id] += dt;
+    }
+    // Sin ruido y sin tirar de this.aleatorio, para no mover la secuencia de los tests.
+    if (this.sensorOk("sht45")) {
+      m.temperatura_c += this.temperatura_c;
+      m.humedad_pct += this.humedad_pct;
+      m.lecturasSht45++;
+    }
+    if (this.sensorOk("scd40")) {
+      m.co2_ppm += this.co2_ppm + this.desviacionCo2_ppm;
+      m.lecturasScd40++;
+    }
+    const minuto = Math.floor(this.uptime_s / PERIODO_HISTORIAL_S);
+    if (minuto === m.minuto) return;
+    const r1 = (n: number) => Math.round(n * 10) / 10;
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const fraccion = (id: IdActuador) => r2(Math.min(1, m.encendido_s[id] / m.observado_s));
+    this.muestrasHistorial.push({
+      uptime_s: minuto * PERIODO_HISTORIAL_S,
+      temperatura_c: m.lecturasSht45 > 0 ? r1(m.temperatura_c / m.lecturasSht45) : null,
+      humedad_pct: m.lecturasSht45 > 0 ? r1(m.humedad_pct / m.lecturasSht45) : null,
+      co2_ppm: m.lecturasScd40 > 0 ? Math.round(m.co2_ppm / m.lecturasScd40) : null,
+      actuadores: {
+        atomizador_a: fraccion("atomizador_a"),
+        atomizador_b: fraccion("atomizador_b"),
+        ventilador: fraccion("ventilador"),
+        calentador: fraccion("calentador"),
+      },
+    });
+    if (this.muestrasHistorial.length > CAPACIDAD_HISTORIAL) this.muestrasHistorial.shift();
+    this.minutoHistorial = minutoVacio(minuto);
+  }
+
+  /**
+   * `GET /api/historial` con la consulta ya validada: hasta `limite` muestras desde la
+   * primera con `uptime_s >= desde_s`, y `siguiente_s` si quedan más.
+   */
+  historial(desde_s = 0, limite = CAPACIDAD_HISTORIAL): HistorialEstacion {
+    const primera = this.muestrasHistorial.findIndex((m) => m.uptime_s >= desde_s);
+    const desde = primera === -1 ? this.muestrasHistorial.length : primera;
+    const muestras = this.muestrasHistorial.slice(desde, desde + limite);
+    const siguiente = this.muestrasHistorial[desde + limite];
+    return {
+      uptime_s: this.uptime_s,
+      periodo_s: PERIODO_HISTORIAL_S,
+      muestras: structuredClone(muestras),
+      siguiente_s: siguiente ? siguiente.uptime_s : null,
+    };
   }
 
   /** El lazo de control: decide cada actuador. `dt` son los segundos que cuentan sus tiempos. */
@@ -1177,6 +1271,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       ...(estacion.conPausa ? { "/api/pausa": ["POST", "DELETE"] } : {}),
       ...(estacion.conPrueba ? { "/api/prueba": ["POST"] } : {}),
       ...(estacion.conServicio ? { "/api/servicio": ["GET", "PUT"] } : {}),
+      ...(estacion.conHistorial ? { "/api/historial": ["GET"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -1194,6 +1289,30 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/estado") return enviar(res, 200, estacion.estado());
       if (ruta === "/api/ajustes") return enviar(res, 200, estacion.ajustes);
       if (ruta === "/api/servicio") return enviar(res, 200, estacion.servicio());
+      if (ruta === "/api/historial") {
+        const consulta = validarConsultaHistorial(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
+        if (!consulta.ok) {
+          return error(res, 422, "historial_invalido", "Hay parámetros de la consulta que no valen", consulta.detalles);
+        }
+        // En filas compactas, con sus columnas en `campos`, como el firmware.
+        const pagina = estacion.historial(consulta.desde_s, consulta.limite);
+        return enviar(res, 200, {
+          uptime_s: pagina.uptime_s,
+          periodo_s: pagina.periodo_s,
+          campos: CAMPOS_HISTORIAL,
+          muestras: pagina.muestras.map((m) => [
+            m.uptime_s,
+            m.temperatura_c,
+            m.humedad_pct,
+            m.co2_ppm,
+            m.actuadores.atomizador_a,
+            m.actuadores.atomizador_b,
+            m.actuadores.ventilador,
+            m.actuadores.calentador,
+          ]),
+          siguiente_s: pagina.siguiente_s,
+        });
+      }
       return enviar(res, 200, estacion.consignas);
     }
 

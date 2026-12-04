@@ -24,7 +24,13 @@ void enviar(const setops::Respuesta& respuesta) {
   if (!respuesta.autenticar.empty()) {
     web.sendHeader("WWW-Authenticate", respuesta.autenticar.c_str());
   }
-  web.send(respuesta.codigo, setops::TIPO_JSON, respuesta.cuerpo.c_str());
+  // El cuerpo sale tal cual, sin copiarlo antes a un String: una página de
+  // /api/historial son varios KiB y no hace falta tenerla dos veces en memoria.
+  web.setContentLength(respuesta.cuerpo.size());
+  web.send(respuesta.codigo, setops::TIPO_JSON, String());
+  if (!respuesta.cuerpo.empty()) {
+    web.sendContent(respuesta.cuerpo.data(), respuesta.cuerpo.size());
+  }
 }
 
 // Atiende todo lo que cuelga de /api con la lógica de lib/setops_core. Lee el cuerpo
@@ -55,6 +61,13 @@ class ManejadorApi : public RequestHandler {
     setops::Peticion peticion;
     peticion.metodo = http_method_str(metodo);
     peticion.ruta = uri.c_str();
+    // La cadena de consulta solo la usan las lecturas (GET /api/historial).
+    if (metodo == HTTP_GET) {
+      for (int i = 0; i < servidor_web.args(); i++) {
+        peticion.consulta.push_back(
+            {servidor_web.argName(i).c_str(), servidor_web.arg(i).c_str()});
+      }
+    }
     peticion.tiene_tipo_contenido = servidor_web.hasHeader("Content-Type");
     peticion.tipo_contenido = servidor_web.header("Content-Type").c_str();
     int declarada = servidor_web.clientContentLength();

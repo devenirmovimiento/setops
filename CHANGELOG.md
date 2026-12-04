@@ -63,6 +63,10 @@ publica: «Publicar una versión» en [README.md](README.md).
   SQLite, sin preguntar a las estaciones; solo `GET` y sin caché. Con `SETOPS_CLAVE` piden
   la sesión o el token de la variable nueva `SETOPS_API_TOKEN` (`Authorization: Bearer`),
   que no abre nada más. Documentada en `docs/api-web.md`.
+- El cliente de la API de la estación sabe leer `GET /api/historial` (capacidad
+  `historial`): tipos, validación campo a campo de cada página y `historial()` en
+  `ClienteEstacion`. El simulador guarda y sirve su historial como el firmware. Todavía
+  no se usa para rellenar los huecos del histórico.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
@@ -134,6 +138,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.9.0. Historial de lecturas en la placa: una muestra por minuto de las últimas 24 h
+  (1 440) en un búfer circular en RAM —22,5 KiB de memoria estática, nada en la flash—,
+  con la media de temperatura, humedad y CO₂ del minuto (nulo lo que no se pudo medir)
+  y la fracción del minuto que estuvo encendido cada actuador. `GET
+  /api/historial?desde_s=<uptime>&limite=<n>` lo sirve en filas compactas, como mucho
+  240 por respuesta, con `siguiente_s` para la página siguiente; `422
+  historial_invalido` si un parámetro no vale. Un reinicio lo vacía. Capacidad nueva
+  `historial`. Las respuestas de la API se envían sin copiarlas antes en memoria.
 - 0.8.0. Nebulización por ráfagas con reposo: dos consignas nuevas en `humedad`,
   `rafaga_s` (de 5 a 600, de fábrica 120) y `reposo_s` (de 0 a 600, de fábrica 0). Con
   `reposo_s` mayor que 0 los atomizadores nebulizan `rafaga_s`, se apagan `reposo_s` con

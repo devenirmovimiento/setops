@@ -2,6 +2,7 @@
 // Solo se usa desde el servidor: la estación no envía cabeceras CORS.
 
 import { normalizarMac, urlBase } from "./direccion";
+import { CAMPOS_HISTORIAL } from "./historial";
 import {
   IDS_ACTUADOR,
   apiCompatible,
@@ -17,9 +18,11 @@ import {
   type EstadoActuador,
   type EstadoEstacion,
   type FalloSensor,
+  type HistorialEstacion,
   type InfoEstacion,
   type InfoOta,
   type IdActuador,
+  type MuestraHistorial,
   type Pausa,
   type Prueba,
   type Servicio,
@@ -382,6 +385,84 @@ export function comprobarPrueba(v: unknown): Prueba {
   });
 }
 
+/**
+ * Valida una página de `GET /api/historial`. Las columnas se buscan por su nombre en
+ * `campos`: tienen que estar todas las de `CAMPOS_HISTORIAL` y las que la web no conoce
+ * se ignoran. Cada fila se comprueba valor a valor, y que vayan en orden de `uptime_s`.
+ */
+export function comprobarHistorial(v: unknown): HistorialEstacion {
+  return validar("/api/historial", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const enteroNoNegativo = (n: unknown, ruta: string): number => {
+      if (typeof n !== "number" || !Number.isInteger(n) || n < 0) {
+        throw new CampoInvalido(`${ruta} no es un entero mayor o igual que 0`);
+      }
+      return n;
+    };
+    const uptime_s = enteroNoNegativo(campo(v, "uptime_s", ""), "uptime_s");
+    const periodo_s = enteroNoNegativo(campo(v, "periodo_s", ""), "periodo_s");
+    if (periodo_s === 0) throw new CampoInvalido("periodo_s no puede ser 0");
+
+    const campos = campo(v, "campos", "");
+    if (!Array.isArray(campos)) throw new CampoInvalido("campos no es una lista");
+    const columna = {} as Record<(typeof CAMPOS_HISTORIAL)[number], number>;
+    for (const nombre of CAMPOS_HISTORIAL) {
+      const i = campos.indexOf(nombre);
+      if (i === -1) throw new CampoInvalido(`falta ${nombre} en campos`);
+      columna[nombre] = i;
+    }
+
+    const filas = campo(v, "muestras", "");
+    if (!Array.isArray(filas)) throw new CampoInvalido("muestras no es una lista");
+    let anterior_s = -1;
+    const muestras: MuestraHistorial[] = filas.map((fila: unknown, i) => {
+      const ruta = `muestras[${i}]`;
+      if (!Array.isArray(fila)) throw new CampoInvalido(`${ruta} no es una lista`);
+      if (fila.length !== campos.length) {
+        throw new CampoInvalido(`${ruta} tiene ${fila.length} valores y campos, ${campos.length}`);
+      }
+      const medida = (nombre: "temperatura_c" | "humedad_pct" | "co2_ppm"): number | null => {
+        const valor: unknown = fila[columna[nombre]];
+        if (valor === null) return null;
+        if (typeof valor !== "number" || !Number.isFinite(valor)) {
+          throw new CampoInvalido(`${ruta}.${nombre} no es un número ni null`);
+        }
+        return valor;
+      };
+      const fraccion = (nombre: IdActuador): number => {
+        const valor: unknown = fila[columna[nombre]];
+        if (typeof valor !== "number" || !(valor >= 0 && valor <= 1)) {
+          throw new CampoInvalido(`${ruta}.${nombre} no es un número entre 0 y 1`);
+        }
+        return valor;
+      };
+      const muestra: MuestraHistorial = {
+        uptime_s: enteroNoNegativo(fila[columna.uptime_s], `${ruta}.uptime_s`),
+        temperatura_c: medida("temperatura_c"),
+        humedad_pct: medida("humedad_pct"),
+        co2_ppm: medida("co2_ppm"),
+        actuadores: {
+          atomizador_a: fraccion("atomizador_a"),
+          atomizador_b: fraccion("atomizador_b"),
+          ventilador: fraccion("ventilador"),
+          calentador: fraccion("calentador"),
+        },
+      };
+      if (muestra.uptime_s <= anterior_s) throw new CampoInvalido(`${ruta}.uptime_s no es posterior al de la fila anterior`);
+      anterior_s = muestra.uptime_s;
+      return muestra;
+    });
+
+    const siguiente = campo(v, "siguiente_s", "");
+    const siguiente_s = siguiente === null ? null : enteroNoNegativo(siguiente, "siguiente_s");
+    // Si no, pedir la página siguiente repetiría muestras o no acabaría nunca.
+    if (siguiente_s !== null && siguiente_s <= anterior_s) {
+      throw new CampoInvalido("siguiente_s no es posterior a la última muestra");
+    }
+    return { uptime_s, periodo_s, muestras, siguiente_s };
+  });
+}
+
 export class ClienteEstacion {
   private readonly base: string;
   private readonly timeoutMs: number;
@@ -484,6 +565,20 @@ export class ClienteEstacion {
   /** `GET /api/estado`. */
   async estado(): Promise<EstadoEstacion> {
     return comprobarEstado(await this.peticion("GET", "/api/estado"));
+  }
+
+  /**
+   * `GET /api/historial` (capacidad `historial`): una página de las muestras por minuto
+   * que la estación guarda en memoria de sus últimas 24 h, desde la primera con
+   * `uptime_s >= desde_s` y como mucho `limite` (240 si falta o si es mayor). Para
+   * recorrerlo entero, se vuelve a pedir con `desde_s: siguiente_s` hasta que sea `null`.
+   */
+  async historial(opciones: { desde_s?: number; limite?: number } = {}): Promise<HistorialEstacion> {
+    const consulta = new URLSearchParams();
+    if (opciones.desde_s !== undefined) consulta.set("desde_s", String(opciones.desde_s));
+    if (opciones.limite !== undefined) consulta.set("limite", String(opciones.limite));
+    const cadena = consulta.toString();
+    return comprobarHistorial(await this.peticion("GET", `/api/historial${cadena ? `?${cadena}` : ""}`));
   }
 
   /** `GET /api/consignas`. */

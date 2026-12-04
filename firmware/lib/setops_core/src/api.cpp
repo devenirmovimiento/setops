@@ -424,6 +424,52 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
   return {200, serializar(respuesta), ""};
 }
 
+// Un parámetro de la consulta que tiene que ser un entero sin signo de 32 bits escrito
+// solo con cifras (ni signo, ni decimales, ni vacío). Si no, apunta el motivo.
+bool leer_parametro_entero(const Parametro& parametro, uint32_t& destino,
+                           std::vector<DetalleError>& errores) {
+  const std::string& valor = parametro.valor;
+  bool vale = !valor.empty() && valor.size() <= 10;
+  uint64_t numero = 0;
+  for (size_t i = 0; vale && i < valor.size(); i++) {
+    if (valor[i] < '0' || valor[i] > '9') {
+      vale = false;
+    } else {
+      numero = numero * 10 + static_cast<uint64_t>(valor[i] - '0');
+    }
+  }
+  if (!vale || numero > UINT32_MAX) {
+    errores.push_back({parametro.nombre, "debe ser un número entero entre 0 y 4294967295"});
+    return false;
+  }
+  destino = static_cast<uint32_t>(numero);
+  return true;
+}
+
+// GET /api/historial?desde_s=<uptime>&limite=<n>. Los dos parámetros son opcionales: sin
+// `desde_s`, desde la muestra más vieja; sin `limite`, LIMITE_HISTORIAL. Un `limite` mayor
+// se recorta; los parámetros que no se conocen se ignoran.
+Respuesta historial(const Peticion& peticion, const Entorno& entorno) {
+  uint32_t desde_s = 0;
+  uint32_t limite = LIMITE_HISTORIAL;
+  std::vector<DetalleError> errores;
+  for (const Parametro& parametro : peticion.consulta) {
+    if (parametro.nombre == "desde_s") {
+      leer_parametro_entero(parametro, desde_s, errores);
+    } else if (parametro.nombre == "limite") {
+      if (leer_parametro_entero(parametro, limite, errores) && limite == 0) {
+        errores.push_back({"limite", "debe ser al menos 1"});
+      }
+    }
+  }
+  if (!errores.empty()) {
+    return respuesta_error(422, "historial_invalido",
+                           "Hay parámetros de la consulta que no valen", errores);
+  }
+  if (limite > LIMITE_HISTORIAL) limite = LIMITE_HISTORIAL;
+  return {200, serializar_historial(*entorno.historial, entorno.reloj_s(), desde_s, limite), ""};
+}
+
 }  // namespace
 
 Respuesta respuesta_error(int codigo_http, const char* codigo, const std::string& mensaje,
@@ -545,6 +591,13 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
       return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
     }
     return probar_salida(peticion, entorno);
+  }
+  if (ruta == "/api/historial") {
+    if (metodo != "GET") return metodo_no_permitido("GET", "Esta ruta solo admite GET");
+    if (entorno.historial == nullptr || !entorno.reloj_s) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    return historial(peticion, entorno);
   }
   return respuesta_error(404, "no_encontrado", "Esa ruta no existe");
 }
