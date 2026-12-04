@@ -29,6 +29,8 @@ let estacion: Estacion;
 
 beforeEach(async () => {
   sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false });
+  // Sin historial en la placa: el relleno de huecos tiene sus tests (relleno-historial.test.ts).
+  sim.estacion.conHistorial = false;
   db = abrirBaseDeDatos(":memory:");
   compartida.db = db;
   estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
