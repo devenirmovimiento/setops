@@ -75,7 +75,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Estadísticas del clima por cultivo y por fase
 - [x] Comparar cultivos lado a lado
 - [ ] Alertas por anomalías
-- [ ] Informe semanal
+- [x] Informe semanal
 
 ## Ola 8: cultivo guiado
 

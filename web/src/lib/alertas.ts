@@ -59,7 +59,7 @@ export interface Alerta {
   resuelta_en: number | null;
   /** Segundos Unix del último aviso entregado (o dado por hecho si no hay canales). */
   notificada_en: number | null;
-  aviso_pendiente: Exclude<TipoNotificacion, "prueba"> | null;
+  aviso_pendiente: Exclude<TipoNotificacion, "prueba" | "informe"> | null;
   aviso_desde: number | null;
   canales_hechos: string | null;
 }
@@ -644,7 +644,7 @@ function leerLista(json: string | null): string[] {
 }
 
 /** Título y texto de un aviso de una alerta. */
-function componer(fila: FilaPendiente, tipo: Exclude<TipoNotificacion, "prueba">, ahora: number): Notificacion {
+function componer(fila: FilaPendiente, tipo: Exclude<TipoNotificacion, "prueba" | "informe">, ahora: number): Notificacion {
   let titulo = `${fila.estacion_nombre}: ${fila.titulo}`;
   let mensaje = `${fila.mensaje}.`;
   if (tipo === "recordatorio") {

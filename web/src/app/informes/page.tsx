@@ -1,0 +1,209 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Fragment } from "react";
+import { motorAlertas } from "@/lib/alertas";
+import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
+import { ahoraSegundos, gramos } from "@/lib/cultivos";
+import {
+  HORA_ENVIO,
+  informeActivado,
+  informesSemana,
+  leerSemana,
+  rangoSemana,
+  rutaInforme,
+  semanaDe,
+  semanaRelativa,
+  ultimaSemanaCompleta,
+  type InformeEstacion,
+} from "@/lib/informes";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "../componentes/clima-cultivo";
+import { Migas } from "../componentes/migas";
+
+// Calcula el informe en cada visita: la semana en curso cambia cada minuto.
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Informe semanal · Sistema" };
+
+function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: Intl.DateTimeFormat }) {
+  const { estacion, estadisticas: e, alertas, cultivo } = informe;
+  const actuadores = IDS_ACTUADOR.filter((id) => e.actuadores[id].minutos > 0);
+  return (
+    <section id={`estacion-${estacion.id}`} className="informe" data-informe-estacion={estacion.id}>
+      <h2>
+        <Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link>
+      </h2>
+      {e.minutos_con_dato === 0 ? (
+        <p className="vacio">Sin lecturas guardadas esa semana: la web no recogió datos de esta estación.</p>
+      ) : (
+        <dl className="datos-informe">
+          <dt>Datos</dt>
+          <dd>{e.cobertura_pct === null ? SIN_DATO : `${numero(e.cobertura_pct, 0)} % del tiempo`}</dd>
+          <dt>Humedad</dt>
+          <dd>
+            <Medida e={e.humedad} decimales={1} unidad="%" /> · en consigna{" "}
+            <EnConsigna e={e.humedad} recortado={e.recortado} />
+          </dd>
+          <dt>Temperatura</dt>
+          <dd>
+            <Medida e={e.temperatura} decimales={1} unidad="°C" /> · en consigna{" "}
+            <EnConsigna e={e.temperatura} recortado={e.recortado} />
+          </dd>
+          <dt>CO₂</dt>
+          <dd>
+            <Medida e={e.co2} decimales={0} unidad="ppm" /> · bajo el máximo{" "}
+            <EnConsigna e={e.co2} recortado={e.recortado} />
+          </dd>
+          <dt>VPD medio</dt>
+          <dd>{e.vpd_medio_kPa === null ? SIN_DATO : `${numero(e.vpd_medio_kPa, 2)} kPa`}</dd>
+          {actuadores.map((id) => (
+            <Fragment key={id}>
+              <dt>{NOMBRES_ACTUADOR[id]}</dt>
+              <dd>
+                <Actuador a={e.actuadores[id]} />
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      <dl className="datos-informe">
+        <dt>Alertas</dt>
+        <dd>
+          {alertas.length === 0 ? (
+            "ninguna"
+          ) : (
+            <ul className="alertas-informe">
+              {alertas.map((a, i) => (
+                <li key={i}>
+                  <time dateTime={new Date(a.activada_en * 1000).toISOString()}>
+                    {fechaHora.format(new Date(a.activada_en * 1000))}
+                  </time>{" "}
+                  {a.titulo}
+                  {a.gravedad === "grave" ? " (grave)" : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+        </dd>
+        <dt>Incidencias</dt>
+        <dd>
+          {e.reinicios} {e.reinicios === 1 ? "reinicio" : "reinicios"}, {e.desconexiones}{" "}
+          {e.desconexiones === 1 ? "desconexión" : "desconexiones"}, {e.fallos_sensor}{" "}
+          {e.fallos_sensor === 1 ? "fallo de sensor" : "fallos de sensor"}
+        </dd>
+        <dt>Cultivo</dt>
+        <dd>
+          {cultivo ? (
+            <>
+              <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>:{" "}
+              {cultivo.cerrado ? `cerrado el día ${cultivo.dia}` : `día ${cultivo.dia}`},{" "}
+              {cultivo.cosechas === 0
+                ? "sin cosechas esa semana"
+                : `${cultivo.cosechas} ${cultivo.cosechas === 1 ? "cosecha" : "cosechas"} esa semana${
+                    cultivo.cosechado_g > 0 ? ` (${gramos(cultivo.cosechado_g)})` : ""
+                  }`}
+            </>
+          ) : (
+            "sin cultivo en curso"
+          )}
+        </dd>
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * Informe semanal de todas las estaciones (`/informes?semana=AAAA-Www`), por defecto el de
+ * la última semana completa. No está en la cabecera: se llega desde «Sistema» y desde el
+ * grupo Registro del panel de cada estación. Es igual en los dos modos.
+ */
+export default async function Informes({ searchParams }: { searchParams: Promise<{ semana?: string | string[] }> }) {
+  const { semana: pedida } = await searchParams;
+  const zona = zonaHoraria();
+  const ahora_s = ahoraSegundos();
+  const leida = typeof pedida === "string" ? leerSemana(pedida, zona) : null;
+  const invalida = typeof pedida === "string" && pedida !== "" && leida === null;
+  const semana = leida ?? ultimaSemanaCompleta(ahora_s, zona);
+  const actual = semanaDe(ahora_s, zona);
+  const anterior = semanaRelativa(semana, -1, zona);
+  const siguiente = semanaRelativa(semana, 1, zona);
+  const futura = semana.clave > actual.clave;
+  const informes = futura ? [] : informesSemana(semana, { zona, ahora_s });
+  const enCurso = semana.clave === actual.clave;
+  const fechaHora = new Intl.DateTimeFormat("es-ES", {
+    timeZone: zona,
+    weekday: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const canales = motorAlertas().canales();
+
+  return (
+    <>
+      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Informe semanal" }]} />
+
+      <section>
+        <h1>Informe semanal</h1>
+        <p className="meta" data-semana={semana.clave}>
+          Semana {semana.numero} de {semana.anio}, {rangoSemana(semana)}.
+          {enCurso ? " Aún no ha terminado: cuenta lo que va de ella." : ""}
+        </p>
+        {invalida ? (
+          <p className="aviso" role="status">
+            «{pedida}» no es una semana (se escribe AAAA-Www, p. ej. {actual.clave}): se muestra la última completa.
+          </p>
+        ) : null}
+        <nav className="paginacion" aria-label="Semanas">
+          <Link href={rutaInforme(anterior.clave)} rel="prev">
+            ← Semana anterior
+          </Link>
+          <span className="meta">{semana.clave}</span>
+          {siguiente.clave <= actual.clave ? (
+            <Link href={rutaInforme(siguiente.clave)} rel="next">
+              Semana siguiente →
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      </section>
+
+      {futura ? (
+        <section>
+          <p className="vacio">Esa semana todavía no ha empezado.</p>
+        </section>
+      ) : informes.length === 0 ? (
+        <section>
+          <p className="vacio">
+            Todavía no hay estaciones. Se dan de alta en <Link href="/sistema#estaciones">Sistema</Link>.
+          </p>
+        </section>
+      ) : (
+        informes.map((i) => <Informe key={i.estacion.id} informe={i} fechaHora={fechaHora} />)
+      )}
+
+      <section>
+        <h2>Envío</h2>
+        <p className="vacio">
+          {!informeActivado() ? (
+            <>
+              El envío está apagado con <code>SETOPS_INFORME_SEMANAL=no</code>.
+            </>
+          ) : canales.length === 0 ? (
+            <>
+              No hay canales de notificación configurados: el informe solo se ve aquí. Con un canal (
+              <Link href="/sistema#alertas">Sistema</Link>), sale cada lunes a las {String(HORA_ENVIO).padStart(2, "0")}
+              :00.
+            </>
+          ) : (
+            <>
+              Sale cada lunes a las {String(HORA_ENVIO).padStart(2, "0")}:00 por <strong>{canales.join(", ")}</strong>,
+              un mensaje por estación con el resumen de la semana anterior.
+            </>
+          )}
+        </p>
+      </section>
+    </>
+  );
+}

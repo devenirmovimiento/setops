@@ -25,7 +25,7 @@ export function seccionActiva(ruta: string | null | undefined): Seccion | null {
   const limpia = ruta.replace(/[?#].*$/, "").replace(/(.)\/+$/, "$1");
   if (limpia === "/" || bajo(limpia, "/estaciones")) return "estaciones";
   if (bajo(limpia, "/cultivos") || bajo(limpia, "/recetas") || bajo(limpia, "/especies")) return "cultivos";
-  if (bajo(limpia, "/sistema") || bajo(limpia, "/cableado")) return "sistema";
+  if (bajo(limpia, "/sistema") || bajo(limpia, "/cableado") || bajo(limpia, "/informes")) return "sistema";
   return null;
 }
 
