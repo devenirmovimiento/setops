@@ -79,6 +79,67 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
       { nombre: "Fructificación", perfil: "predefinido:shiitake", dias: null },
     ],
   },
+  // Una por cada especie del catálogo (src/lib/especies.ts) que no tenía la suya.
+  {
+    id: "predefinida:girgola-verano",
+    nombre: "Gírgola de verano",
+    descripcion: "Pleurotus pulmonarius en paja o serrín: coloniza deprisa con calor, unas dos semanas.",
+    propia: false,
+    fases: [
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 12 },
+      { nombre: "Fructificación", perfil: "predefinido:girgola-verano", dias: null },
+    ],
+  },
+  {
+    id: "predefinida:cardo",
+    nombre: "Seta de cardo",
+    descripcion: "Pleurotus eryngii en serrín enriquecido: unas dos semanas y media de colonización.",
+    propia: false,
+    fases: [
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 16 },
+      { nombre: "Fructificación", perfil: "predefinido:cardo", dias: null },
+    ],
+  },
+  {
+    id: "predefinida:girgola-rosa",
+    nombre: "Gírgola rosa",
+    descripcion: "Pleurotus djamor en paja: colonización rápida con calor, unas dos semanas.",
+    propia: false,
+    fases: [
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 12 },
+      { nombre: "Fructificación", perfil: "predefinido:girgola-rosa", dias: null },
+    ],
+  },
+  {
+    id: "predefinida:girgola-amarilla",
+    nombre: "Gírgola amarilla",
+    descripcion: "Pleurotus citrinopileatus en paja o serrín: unas dos semanas de colonización.",
+    propia: false,
+    fases: [
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 12 },
+      { nombre: "Fructificación", perfil: "predefinido:girgola-amarilla", dias: null },
+    ],
+  },
+  {
+    id: "predefinida:reishi",
+    nombre: "Reishi",
+    descripcion: "Ganoderma en serrín enriquecido: unas tres semanas de colonización y una fructificación lenta.",
+    propia: false,
+    fases: [
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 21 },
+      { nombre: "Fructificación", perfil: "predefinido:reishi", dias: null },
+    ],
+  },
+  {
+    id: "predefinida:chopo",
+    nombre: "Seta de chopo",
+    descripcion: "Cyclocybe aegerita en serrín enriquecido: colonización algo lenta, unas cuatro semanas.",
+    propia: false,
+    fases: [
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 28 },
+      { nombre: "Fructificación", perfil: "predefinido:chopo", dias: null },
+    ],
+  },
 ];
 
 export class RecetaInvalida extends Error {

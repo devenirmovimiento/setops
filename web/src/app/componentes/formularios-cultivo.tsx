@@ -4,7 +4,9 @@
 // cambio de fase programado.
 // Las acciones validan en el servidor (src/lib/cultivos.ts) y devuelven el resultado aquí.
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
+import { ESPECIES, buscarEspecie } from "@/lib/especies";
 import { anotarEnDiario, cerrar, crear, editar, programarFase, type EstadoCultivo } from "../cultivos/acciones";
 
 function Resultado({ estado }: { estado: EstadoCultivo | null }) {
@@ -40,6 +42,28 @@ export function FormularioCultivo({
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(alta ? crear : editar, null);
   const sufijo = alta ? "alta" : `edicion-${valores.id}`;
   const id = (campo: string) => `${campo}-${sufijo}`;
+  // Receta elegida en el alta. Al escribir una especie del catálogo se propone la suya,
+  // salvo que la persona ya haya elegido otra a mano.
+  const [receta, setReceta] = useState("");
+  const [recetaAMano, setRecetaAMano] = useState(false);
+  const [propuesta, setPropuesta] = useState<string | null>(null);
+  const alCambiarEspecie = (texto: string) => {
+    if (!alta || !recetas) return;
+    const especie = buscarEspecie(texto);
+    const suya = especie ? recetas.find((r) => r.id === especie.receta) : undefined;
+    if (!especie || !suya) {
+      // Lo propuesto se retira; lo elegido a mano se queda.
+      if (!recetaAMano) setReceta("");
+      setPropuesta(null);
+      return;
+    }
+    if (!recetaAMano) setReceta(suya.id);
+    setPropuesta(
+      recetaAMano && receta !== suya.id
+        ? `Para ${especie.nombre.toLowerCase()} hay una receta de partida: «${suya.nombre}».`
+        : `Receta propuesta para ${especie.nombre.toLowerCase()}: «${suya.nombre}». Puedes cambiarla.`,
+    );
+  };
   return (
     <form action={accion} className="formulario-cultivo">
       {alta ? null : <input type="hidden" name="id" value={valores.id} />}
@@ -80,7 +104,22 @@ export function FormularioCultivo({
             maxLength={80}
             placeholder="Pleurotus ostreatus"
             autoComplete="off"
+            list={id("especies")}
+            aria-describedby={id("ayuda-especie")}
+            onChange={(e) => alCambiarEspecie(e.target.value)}
           />
+          {/* Sugerencias del catálogo (src/lib/especies.ts); se puede escribir cualquier otra. */}
+          <datalist id={id("especies")}>
+            {ESPECIES.map((e) => (
+              <option key={e.clave} value={e.cientifico}>
+                {e.nombre}
+              </option>
+            ))}
+          </datalist>
+          <small className="ayuda" id={id("ayuda-especie")}>
+            Texto libre. Las del catálogo tienen <Link href="/especies">ficha</Link>
+            {alta && recetas ? " y proponen su receta" : ""}.
+          </small>
         </div>
         <div className="campo">
           <label htmlFor={id("sustrato")}>Sustrato</label>
@@ -117,7 +156,17 @@ export function FormularioCultivo({
         {alta && recetas && recetas.length > 0 ? (
           <div className="campo">
             <label htmlFor={id("receta")}>Receta</label>
-            <select id={id("receta")} name="receta" defaultValue="" aria-describedby={id("ayuda-receta")}>
+            <select
+              id={id("receta")}
+              name="receta"
+              value={receta}
+              onChange={(e) => {
+                setReceta(e.target.value);
+                setRecetaAMano(true);
+                setPropuesta(null);
+              }}
+              aria-describedby={`${id("propuesta-receta")} ${id("ayuda-receta")}`}
+            >
               <option value="">Sin receta</option>
               {recetas.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -125,6 +174,9 @@ export function FormularioCultivo({
                 </option>
               ))}
             </select>
+            <small className="ayuda" id={id("propuesta-receta")} aria-live="polite">
+              {propuesta ?? ""}
+            </small>
             <small className="ayuda" id={id("ayuda-receta")}>
               Opcional. Programa sola el perfil de cada fase: la primera se aplica al momento y las siguientes a las
               09:00 del día que les toca, contando desde el inicio.

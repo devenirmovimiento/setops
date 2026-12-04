@@ -101,6 +101,12 @@ describe("perfiles de cultivo", () => {
       "Fructificación de gírgola (Pleurotus)",
       "Fructificación de shiitake (Lentinula)",
       "Fructificación de melena de león (Hericium)",
+      "Fructificación de gírgola de verano (P. pulmonarius)",
+      "Fructificación de seta de cardo (P. eryngii)",
+      "Fructificación de gírgola rosa (P. djamor)",
+      "Fructificación de gírgola amarilla (P. citrinopileatus)",
+      "Fructificación de reishi (Ganoderma)",
+      "Fructificación de seta de chopo (Cyclocybe aegerita)",
     ]);
     for (const p of PERFILES_PREDEFINIDOS) {
       expect(validarPerfil(p.consignas)).toEqual({ ok: true, consignas: p.consignas });

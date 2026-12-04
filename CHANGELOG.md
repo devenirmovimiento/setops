@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Catálogo de especies (`/especies`, pestaña «Especies» de la subnavegación de
+  Cultivos): fichas de gírgola, gírgola de verano, seta de cardo, gírgola rosa, gírgola
+  amarilla, shiitake, melena de león, reishi y seta de chopo con sus perfiles, su receta
+  de partida, días y temperaturas orientativos de cada fase y notas de cultivo; todas
+  avisan de que son valores de partida a ajustar, y las que piden menos de 15 °C, de que
+  solo van en una habitación fresca. Seis perfiles y seis recetas predefinidos nuevos.
+  El campo «Especie» del alta de un cultivo sugiere el catálogo y propone su receta.
 - Comparar de dos a cuatro cultivos lado a lado en `/cultivos/comparar` (pestaña
   «Comparar» de Cultivos): tabla con duración, días hasta la primera cosecha, lo
   cosechado, la eficiencia y el clima de todo el cultivo, y una gráfica por magnitud con

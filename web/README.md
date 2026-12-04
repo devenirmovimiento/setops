@@ -250,7 +250,7 @@ sección lo decide `seccionActiva` en `src/lib/navegacion.ts`:
 | Sección | Rutas | Qué hay |
 |---|---|---|
 | **Estaciones** | `/`, `/estaciones/*` | La portada con las tarjetas y el panel de cada estación |
-| **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/cultivos/comparar`, `/recetas` | Cultivos, recetas y la comparación de cultivos, con la subnavegación «Cultivos \| Recetas \| Comparar» |
+| **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/cultivos/comparar`, `/recetas`, `/especies` | Cultivos, recetas, especies y la comparación de cultivos, con la subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Sistema** | `/sistema`, `/cableado` | Lo que no hace falta en el día a día: alta y búsqueda de estaciones, canales de alerta y su prueba, copia de seguridad y, en «Montaje», el enlace a **Cableado** |
 
 La portada solo lleva las tarjetas; si aún no hay ninguna estación, también el alta. Las
@@ -606,9 +606,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Pasos al cablear: «Comprobar cada salida recién cableada» en
   [docs/hardware.md](../docs/hardware.md).
 - **Perfiles de cultivo**: el desplegable rellena humedad, CO₂, temperatura y renovación
-  con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay cuatro
+  con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay diez
   predefinidos en `src/lib/perfiles.ts` (incubación, fructificación de gírgola —los
-  valores de fábrica—, shiitake y melena de león) y puedes guardar los tuyos con
+  valores de fábrica— y uno de fructificación por cada especie del catálogo) y puedes guardar los tuyos con
   «Guardar perfil» (tabla `perfiles` del SQLite; un nombre repetido sustituye al
   anterior). Los perfiles no tocan los tiempos máximos (son salvaguardas de cada caja)
   ni la ráfaga y el reposo de la niebla, que dependen de cada caja y no del cultivo.
@@ -722,8 +722,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Para desactivar el planificador: `SETOPS_PLANIFICADOR=no`.
 - **Recetas de cultivo** (`/recetas`, enlazada desde «Cultivos»): una receta es una
   lista ordenada de fases, cada una con un nombre, un perfil y una duración de 1 a 120
-  días (la última puede no tenerla: dura hasta el cierre). Hay tres predefinidas
-  (gírgola, melena de león y shiitake, en `src/lib/recetas.ts`) y las propias se crean,
+  días (la última puede no tenerla: dura hasta el cierre). Hay una predefinida por
+  especie del catálogo (en `src/lib/recetas.ts`) y las propias se crean,
   editan y borran en esa página (tablas `recetas` y `receta_fases`, hasta 6 fases); una
   receta con un perfil que no existe o una duración fuera de rango se rechaza con un
   mensaje. Al empezar un cultivo se puede elegir una: el alta deja una programación por
@@ -738,6 +738,20 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   formulario de programar. La receta se copia al cultivo al empezarlo (el nombre en
   `cultivos.receta` y cada fase en su programación): editarla o borrarla después no
   cambia los cultivos en marcha.
+- **Catálogo de especies** (`/especies`, pestaña «Especies» de la subnavegación de
+  Cultivos): una ficha por especie —gírgola, gírgola de verano, seta de cardo, gírgola
+  rosa, gírgola amarilla, shiitake, melena de león, reishi y seta de chopo— con su
+  nombre científico, sus perfiles de incubación y de fructificación, su receta de
+  partida, los días y temperaturas orientativos de incubación, primordios y
+  fructificación, y notas (cómo se nota el CO₂ alto, la luz que pide y la dificultad).
+  Los datos están en código, en `src/lib/especies.ts`, sacados de la bibliografía que
+  citan los perfiles (Stamets, *Growing Gourmet and Medicinal Mushrooms*): son
+  **valores de partida a ajustar**, y cada ficha lo dice. Las cajas calientan pero no
+  enfrían, así que una especie que pide menos de 15 °C en alguna fase lleva el aviso
+  «Solo en una habitación fresca». No hay cifras de rendimiento. En el alta de un
+  cultivo, el campo «Especie» sigue siendo texto libre, pero sugiere las del catálogo
+  (`<datalist>`) y, al escribir una (por nombre común o científico, sin importar
+  mayúsculas ni tildes), propone su receta, salvo que ya hayas elegido otra a mano.
 - **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
@@ -1010,6 +1024,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
+| `src/lib/especies.ts`, `src/app/especies/` | Catálogo de especies (perfiles, receta de partida, días y notas de cada una) y la página con sus fichas |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha y marcas de las gráficas |
 | `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
