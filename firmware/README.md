@@ -4,7 +4,7 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.15.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.16.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
 > pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
@@ -67,7 +67,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.15.0
+[setops] Firmware 0.16.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -144,7 +144,10 @@ Hay dos formas. Lo que se guarda en el portal tiene prioridad sobre `secrets.h`.
 3. Rellena la red WiFi y su contraseña, el **nombre de la estación** (de 1 a 24
    caracteres `a-z`, `0-9` o guion; p. ej. `caja1`) y marca si esa caja lleva el
    calentador (también se cambia sin reiniciar con `PUT /api/ajustes`, ver
-   [docs/api.md](../docs/api.md)). Si quieres poder actualizar el firmware sin cable, escribe también la
+   [docs/api.md](../docs/api.md)). Las casillas «Salidas que se activan a nivel bajo»
+   van sin marcar salvo que esa salida lleve un módulo de relé que cierra con la entrada
+   a masa (ver [docs/hardware.md](../docs/hardware.md), «Relés en vez de MOSFET, y su
+   polaridad»). Si quieres poder actualizar el firmware sin cable, escribe también la
    **contraseña de actualización** (ver «Actualizar por WiFi»), y marca la casilla de
    debajo si quieres que esa contraseña se pida también para cambiar consignas y ajustes
    (ver «Proteger los cambios con la contraseña»). Pulsa «Guardar y reiniciar».
@@ -212,7 +215,8 @@ Con una contraseña ya guardada en el portal, el formulario muestra el campo
 quitarla o marcar o desmarcar la casilla del token («Proteger los cambios con la
 contraseña»); se compara igual que en `POST /api/ota`. Si falta o no coincide, el
 portal lo dice y **no guarda nada** de esa petición, tampoco la WiFi ni el nombre.
-Cambiar solo la WiFi, el nombre o el calentador no la pide. La de `secrets.h` no cuenta
+También para cambiar la polaridad de una salida. Cambiar solo la WiFi, el nombre o el
+calentador no la pide. La de `secrets.h` no cuenta
 como guardada: mientras sea la única, el portal no pide nada (como antes).
 
 **Si se olvida la contraseña**, no hay forma de recuperarla desde la red ni desde el
@@ -349,8 +353,17 @@ motivos, en [docs/api.md](../docs/api.md)):
   de `lib/setops_core/src/ventilador.h` (`ciclo_ventilador_pct`, `ArranqueVentilador` y
   `cuentas_pwm`, con tests nativos en `test_ventilador`). Los tiempos máximos y la
   renovación no cambian, y `actuadores.ventilador.potencia_pct` de `/api/estado` dice
-  la potencia real. Con el ventilador en relé (`esp32dev-reles`) no hay PWM: es una
+  la potencia real. Con el ventilador activo a nivel bajo (un relé) no hay PWM: es una
   salida digital y gira al 100 %.
+- **Polaridad de las salidas**: qué salidas se activan con el pin a nivel bajo es el
+  ajuste `salidas_activas_bajo`, guardado en su propia clave de la NVS (`sal_bajo`).
+  `setup()` lo lee antes que nada y configura cada pin ya apagado con su nivel
+  (`almacen::leer_polaridad()` y `salidas::iniciar()`); las macros
+  `SETOPS_*_ACTIVO_BAJO` de `include/config.h` (entorno `esp32dev-reles`) son solo el
+  valor de fábrica, que se guarda la primera vez que arranca un firmware con el ajuste.
+  Cambiarlo (portal o `PUT /api/ajustes`, con la contraseña de actualización) reinicia la
+  placa: los pines no cambian de polaridad en marcha. La lógica está en
+  `lib/setops_core/src/polaridad.h`, con tests nativos en `test_polaridad`.
 - **Calentador**: histéresis sobre la temperatura del SHT45, solo si la caja lo lleva.
 
 **Pausa de mantenimiento**, para abrir la caja al cosechar o limpiar sin que nebulice ni
@@ -513,14 +526,14 @@ lleva en `diagnostico.arranques`.
 | `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
-| `src/salidas.*` | Pines de los actuadores y PWM del ventilador (LEDC) |
+| `src/salidas.*` | Pines de los actuadores, con la polaridad de cada salida, y PWM del ventilador (LEDC) |
 | `src/sonda_sustrato.*` | Bus de un hilo de la sonda del sustrato (OneWire y DallasTemperature): pide la conversión y la recoge sin bloquear |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
-| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor de nivel del depósito, sonda del sustrato, potencia del ventilador; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
+| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor de nivel del depósito, sonda del sustrato, potencia del ventilador; migra la clave antigua `calentador`), la polaridad de las salidas en su propia clave, nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato` |

@@ -1,5 +1,7 @@
 #include "estado.h"
 
+#include "polaridad.h"
+
 namespace setops {
 
 namespace {
@@ -119,7 +121,7 @@ void actuador_a_json(const EstadoActuador& actuador, const int* potencia_pct,
     JsonObject salida = destino["salida"].to<JsonObject>();
     salida["pin"] = actuador.pin;
     salida["activo_bajo"] = actuador.activo_bajo;
-    salida["nivel"] = encendido != actuador.activo_bajo ? "alto" : "bajo";
+    salida["nivel"] = nivel_alto(encendido, actuador.activo_bajo) ? "alto" : "bajo";
   }
 }
 

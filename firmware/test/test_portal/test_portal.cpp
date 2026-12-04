@@ -4,6 +4,7 @@
 
 #include <string>
 
+#include "polaridad.h"
 #include "portal.h"
 
 using namespace setops;
@@ -341,6 +342,56 @@ void test_toca_la_clave() {
   TEST_ASSERT_TRUE(portal_toca_la_clave_ota(f, e));
 }
 
+// --- Polaridad de las salidas ---
+
+void test_la_polaridad_se_guarda_sin_contrasena_si_no_hay_ninguna() {
+  FormularioPortal f = formulario_base();
+  f.salidas_activas_bajo = SALIDA_VENTILADOR | SALIDA_CALENTADOR;
+  TEST_ASSERT_TRUE(portal_cambia_la_polaridad(f, estado_sin_clave()));
+  CambiosPortal c = validar_portal(f, estado_sin_clave());
+  aceptado(c);
+  TEST_ASSERT_EQUAL(SALIDA_VENTILADOR | SALIDA_CALENTADOR, c.salidas_activas_bajo);
+}
+
+void test_cambiar_la_polaridad_pide_la_actual() {
+  FormularioPortal f = formulario_base();
+  f.salidas_activas_bajo = SALIDA_CALENTADOR;
+  rechazado(validar_portal(f, estado_con_clave()));
+  f.clave_ota_actual = "otra-clave-distinta";
+  rechazado(validar_portal(f, estado_con_clave()));
+  f.clave_ota_actual = GUARDADA;
+  CambiosPortal c = validar_portal(f, estado_con_clave());
+  aceptado(c);
+  TEST_ASSERT_EQUAL(SALIDA_CALENTADOR, c.salidas_activas_bajo);
+
+  // También para volver a nivel alto: es el mismo riesgo al revés.
+  EstadoPortal con_reles = estado_con_clave();
+  con_reles.salidas_activas_bajo = SALIDA_CALENTADOR;
+  FormularioPortal quitar = formulario_base();
+  rechazado(validar_portal(quitar, con_reles));
+  quitar.clave_ota_actual = GUARDADA;
+  aceptado(validar_portal(quitar, con_reles));
+}
+
+void test_dejar_la_polaridad_como_esta_no_pide_la_actual() {
+  EstadoPortal con_reles = estado_con_clave();
+  con_reles.salidas_activas_bajo = SALIDA_VENTILADOR | SALIDA_CALENTADOR;
+  FormularioPortal f = formulario_base();
+  f.salidas_activas_bajo = SALIDA_VENTILADOR | SALIDA_CALENTADOR;
+  f.calentador = true;
+  TEST_ASSERT_FALSE(portal_cambia_la_polaridad(f, con_reles));
+  CambiosPortal c = validar_portal(f, con_reles);
+  aceptado(c);
+  // Y se conserva tal cual en lo que se guarda.
+  TEST_ASSERT_EQUAL(SALIDA_VENTILADOR | SALIDA_CALENTADOR, c.salidas_activas_bajo);
+}
+
+void test_una_polaridad_con_bits_de_mas_no_se_guarda() {
+  FormularioPortal f = formulario_base();
+  f.salidas_activas_bajo = 0x10;
+  rechazado(validar_portal(f, estado_sin_clave()));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_nombre_se_normaliza_y_se_valida);
@@ -363,5 +414,9 @@ int main(int, char**) {
   RUN_TEST(test_la_actual_de_mas_no_estorba);
   RUN_TEST(test_clave_de_secrets_no_pide_la_actual);
   RUN_TEST(test_toca_la_clave);
+  RUN_TEST(test_la_polaridad_se_guarda_sin_contrasena_si_no_hay_ninguna);
+  RUN_TEST(test_cambiar_la_polaridad_pide_la_actual);
+  RUN_TEST(test_dejar_la_polaridad_como_esta_no_pide_la_actual);
+  RUN_TEST(test_una_polaridad_con_bits_de_mas_no_se_guarda);
   return UNITY_END();
 }

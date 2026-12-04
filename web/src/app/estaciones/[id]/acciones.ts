@@ -1,7 +1,7 @@
 "use server";
 
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
-// ajustes de instalación (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
+// ajustes de instalación y la polaridad de sus salidas (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
 // pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), ponerla fuera de
 // servicio y reactivarla (PUT /api/servicio), renombrarla (PUT /api/nombre), probar sus salidas
 // al cablear (POST /api/prueba), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
@@ -11,7 +11,7 @@
 import { revalidatePath } from "next/cache";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
-import { ajustesDeFabricaComo, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
+import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
@@ -19,6 +19,7 @@ import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-est
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import {
   CAPACIDADES,
+  IDS_ACTUADOR,
   NOMBRES_ACTUADOR,
   type Ajustes,
   type Consignas,
@@ -30,6 +31,7 @@ import {
   mensajeDeDetalleAjustes,
   mensajeDeDetalleCalibracion,
   mensajeErrorCalibracion,
+  mensajeErrorPolaridad,
   validarCalibracion,
   validarFormularioAjustes,
 } from "@/lib/ajustes-formulario";
@@ -323,6 +325,93 @@ export async function cambiarAjustes(
     }
     console.error(e);
     return falloAjustes("No se han podido cambiar los ajustes por un error de la web.");
+  }
+}
+
+export interface EstadoAccionPolaridad {
+  ok: boolean;
+  mensaje: string;
+  /** Ajustes que quedan guardados en la estación tras un cambio aplicado. */
+  ajustes?: Ajustes;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Cambia qué salidas se activan a nivel bajo (`salidas_activas_bajo` en `PUT /api/ajustes`).
+ * Va aparte de los demás ajustes: una polaridad que no coincide con lo montado deja una
+ * carga encendida cuando el control la quiere apagada, así que pide la casilla de
+ * confirmación y la contraseña de actualización, que llega en el formulario y solo se usa
+ * para esta petición (no se guarda ni se anota). La estación se reinicia para aplicarla.
+ */
+export async function cambiarPolaridad(
+  _previo: EstadoAccionPolaridad | null,
+  datos: FormData,
+): Promise<EstadoAccionPolaridad> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string, ajustes?: Ajustes): EstadoAccionPolaridad => ({
+    ok,
+    mensaje,
+    ...(ajustes ? { ajustes } : {}),
+    marca: Date.now(),
+  });
+  const nada = "No se ha cambiado nada";
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.polaridad)) {
+    return respuesta(
+      false,
+      "El firmware de esta estación fija la polaridad de las salidas al compilar: actualízalo para cambiarla desde aquí.",
+    );
+  }
+
+  const salidas = IDS_ACTUADOR.filter((salida) => datos.get(`bajo_${salida}`) !== null);
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const actuales = await cliente.ajustes();
+    if (actuales.salidas_activas_bajo === undefined) {
+      return respuesta(false, `${nada}: la estación no dice qué polaridad tiene guardada.`);
+    }
+    if (mismasSalidas(actuales.salidas_activas_bajo, salidas)) {
+      return respuesta(true, `«${estacion.nombre}» ya tenía esa polaridad.`, actuales);
+    }
+    if (datos.get("confirmar") === null) {
+      return respuesta(
+        false,
+        `${nada}: marca la casilla para confirmar que has comprobado cómo se activa cada módulo y que las cargas van al borne NO.`,
+      );
+    }
+    const clave = datos.get("clave");
+    if (typeof clave !== "string" || clave === "") {
+      return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+    }
+    const nuevos = await cliente.cambiarPolaridad(salidas, clave);
+    cacheAjustes().olvidar(estacion.id);
+    try {
+      anotarCambioAjustes(estacion.id, actuales, nuevos);
+    } catch (e) {
+      // El cambio ya está guardado en la estación: no se informa como fallo.
+      console.error(`[setops] No se ha podido anotar el cambio de polaridad: ${(e as Error).message}`);
+    }
+    revalidarPaneles();
+    return respuesta(
+      true,
+      `Polaridad guardada en «${estacion.nombre}»: ${describirCambiosAjustes(actuales, nuevos).join(", ")}. ` +
+        "La estación se reinicia para aplicarla y tarda unos segundos en volver a responder. Comprueba cada " +
+        "salida con la prueba de salidas antes de dejar conectado lo que calienta o moja.",
+      nuevos,
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+      return respuesta(false, mensajeErrorPolaridad(e.codigo, e.message.replace(/\.$/, "")));
+    }
+    // Sin el FormData en el registro: lleva la contraseña.
+    console.error(`[setops] Fallo al cambiar la polaridad de ${estacion.nombre}: ${(e as Error).message}`);
+    return respuesta(false, `${nada} por un error de la web.`);
   }
 }
 

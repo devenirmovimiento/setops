@@ -76,6 +76,7 @@ export const CAPACIDADES = {
   deposito: "deposito",
   sustrato: "sustrato",
   ventilador_pwm: "ventilador_pwm",
+  polaridad: "polaridad",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -477,6 +478,13 @@ export interface Ajustes {
    * firmwares sin la capacidad `ventilador_pwm`: la web entonces ni lo muestra ni lo envía.
    */
   ventilador_potencia_pct?: number;
+  /**
+   * Salidas que se activan con el pin a nivel bajo (módulos de relé que cierran con la
+   * entrada a masa; la carga va al borne NO). De fábrica, ninguna. Es lo guardado en la
+   * placa: cambiarlo pide la contraseña de actualización y reinicia la estación. Falta en
+   * los firmwares sin la capacidad `polaridad`, que la fijan al compilar.
+   */
+  salidas_activas_bajo?: IdActuador[];
 }
 
 /** Cuerpo de `PUT /api/ajustes`: todos o solo algunos campos. */

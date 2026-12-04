@@ -822,6 +822,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Cómo calibrar, paso a paso» hasta que se va a calibrar; detalle en
   `docs/hardware.md`, «Altitud y calibración del CO₂»), pide la referencia en ppm (420
   por defecto, de 400 a 2000) y no envía nada sin marcar la casilla de confirmación. Los
+  El bloque **«Polaridad de las salidas»** (firmware con la capacidad `polaridad`, que
+  trae `salidas_activas_bajo` en sus ajustes) va en su propio formulario: una casilla por
+  salida para marcar las que se activan a nivel bajo, el aviso de que con un relé así la
+  carga va al borne **NO** y de que una polaridad que no coincide con lo montado deja la
+  salida encendida, una casilla de confirmación y la contraseña de actualización, que se
+  escribe en cada envío y la web no guarda ni anota. Al guardar («Guardar y reiniciar la
+  estación») la estación se reinicia para aplicarla; el cambio queda en los eventos. El
+  formulario general de ajustes nunca manda ese campo. Con un firmware que fija la
+  polaridad al compilar, en su lugar se dice que hay que actualizarlo. Los
   errores de la estación salen traducidos: `no_preparado` (el sensor no lleva 3 minutos
   midiendo sin fallos), `calibracion_rechazada`, y `error_interno` o tiempo agotado,
   en que no se sabe si se aplicó. Si el firmware no anuncia esas capacidades, la sección
@@ -1281,6 +1290,8 @@ npm run simulador -- --sin-agua            # depósito vacío: a los ~16 min, at
 npm run simulador -- --sensor-deposito     # con flotador en el depósito: «f agua» lo vacía y a los 5 s salta «sin_agua»
 npm run simulador -- --sin-deposito        # firmware sin sensor de nivel: sin el ajuste deposito_sensor
 npm run simulador -- --sin-ventilador-pwm  # firmware sin potencia regulable del ventilador: sin el ajuste ventilador_potencia_pct
+npm run simulador -- --reles --clave-ota clave-de-prueba  # ventilador y calentador activos a nivel bajo de fábrica; la polaridad se cambia en el panel con esa contraseña
+npm run simulador -- --sin-polaridad       # firmware que fija la polaridad al compilar: sin el ajuste salidas_activas_bajo
 npm run simulador -- --sonda-sustrato      # con sonda en el sustrato, unos 2,5 °C por encima del aire: «f calor» la sube 12 °C y «f sustrato» la suelta
 npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: sin humedad.rafaga_s ni reposo_s
 npm run simulador -- --sin-nombre          # firmware anterior al 0.11.0: el nombre solo se cambia en el portal

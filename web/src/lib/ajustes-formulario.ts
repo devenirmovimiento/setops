@@ -3,10 +3,16 @@
 // enviar y traducir a texto claro lo que contesta la estación. Sin nada del servidor:
 // lo usan el navegador (validación al escribir) y las acciones (validación de verdad).
 
-import { ALTITUD_MAXIMA_M, ALTITUD_MINIMA_M, combinarYValidarAjustes } from "./api-estacion/ajustes";
+import {
+  ALTITUD_MAXIMA_M,
+  ALTITUD_MINIMA_M,
+  combinarYValidarAjustes,
+  mismoValorDeAjuste,
+} from "./api-estacion/ajustes";
 import {
   REFERENCIA_CO2_MAXIMA_PPM,
   REFERENCIA_CO2_MINIMA_PPM,
+  NOMBRES_ACTUADOR,
   type Ajustes,
   type AjustesParciales,
   type DetalleError,
@@ -35,6 +41,7 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   deposito_sensor: "Sensor de nivel del depósito",
   sonda_sustrato: "Sonda de temperatura del sustrato",
   ventilador_potencia_pct: "Potencia del ventilador",
+  salidas_activas_bajo: "Salidas activas a nivel bajo",
 };
 
 const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = { altitud_m: "m", ventilador_potencia_pct: "%" };
@@ -68,6 +75,34 @@ function leerEntero(texto: string): number | "vacio" | "no_numero" | "no_entero"
 
 function motivoDeLectura(r: "vacio" | "no_numero" | "no_entero"): string {
   return r === "vacio" ? "falta el valor" : r === "no_numero" ? "no es un número" : "debe ser un número entero";
+}
+
+/**
+ * Texto para la persona de un error al cambiar la polaridad de las salidas, por su `codigo`
+ * (docs/api.md). `mensajeEstacion` es el `mensaje` que manda la estación, de respaldo.
+ */
+export function mensajeErrorPolaridad(codigo: string, mensajeEstacion: string): string {
+  switch (codigo) {
+    case "polaridad_protegida":
+      return (
+        "Esta estación no tiene contraseña de actualización, así que no deja cambiar la polaridad de sus " +
+        "salidas por la red. Ponle una en su portal de configuración (o cambia allí la polaridad). No se ha " +
+        "cambiado nada."
+      );
+    case "no_autorizado":
+      return `No se ha cambiado nada: ${mensajeEstacion}.`;
+    case "tiempo_agotado":
+      return (
+        "La estación no ha respondido a tiempo y no se sabe si ha guardado el cambio. Si lo guardó, se está " +
+        "reiniciando: espera unos segundos y mira aquí qué polaridad tiene."
+      );
+    case "sin_conexion":
+      return "No se puede conectar con la estación; no se ha cambiado nada.";
+    case "ocupado":
+      return "La estación está ocupada (arrancando o atendiendo otra petición). No se ha cambiado nada; reinténtalo en unos segundos.";
+    default:
+      return `No se ha podido cambiar la polaridad: ${mensajeEstacion}. La estación sigue con la que tenía.`;
+  }
 }
 
 /** Mensaje para mostrar de un detalle de error de ajustes (de la web o de la estación). */
@@ -113,14 +148,17 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
   };
   const cambio: AjustesParciales = {};
   for (const k of Object.keys(leidos) as (keyof Ajustes)[]) {
-    if (leidos[k] !== base[k]) (cambio as Record<string, unknown>)[k] = leidos[k];
+    if (!mismoValorDeAjuste(leidos[k], base[k])) (cambio as Record<string, unknown>)[k] = leidos[k];
   }
   const r = combinarYValidarAjustes(base, cambio);
   if (!r.ok) return r;
   return { ok: true, cambio, ajustes: r.ajustes };
 }
 
-function textoValor(campo: keyof Ajustes, v: boolean | number): string {
+function textoValor(campo: keyof Ajustes, v: boolean | number | readonly string[]): string {
+  if (typeof v === "object") {
+    return v.length === 0 ? "ninguna" : v.map((id) => (NOMBRES_ACTUADOR[id] ?? id).toLowerCase()).join(" y ");
+  }
   if (typeof v === "boolean") {
     if (campo === "calentador_instalado" || campo === "deposito_sensor") return v ? "instalado" : "no instalado";
     if (campo === "sonda_sustrato") return v ? "instalada" : "no instalada";
@@ -137,7 +175,7 @@ export function cambiosDeAjustes(
   const anterior: Record<string, unknown> = {};
   const nuevo: Record<string, unknown> = {};
   for (const k of Object.keys(ETIQUETAS_AJUSTES) as (keyof Ajustes)[]) {
-    if (anteriores[k] !== nuevos[k]) {
+    if (!mismoValorDeAjuste(anteriores[k], nuevos[k])) {
       anterior[k] = anteriores[k];
       nuevo[k] = nuevos[k];
     }

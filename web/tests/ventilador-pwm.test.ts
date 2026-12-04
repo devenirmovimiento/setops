@@ -21,6 +21,7 @@ import {
   ajustesDeFabricaComo,
   combinarYValidarAjustes,
   conPotenciaVentilador,
+  sinPolaridad,
   sinPotenciaVentilador,
 } from "@/lib/api-estacion/ajustes";
 import { ClienteEstacion, ErrorEstacion, comprobarAjustes } from "@/lib/api-estacion/cliente";
@@ -219,7 +220,7 @@ describe("simulador: potencia del ventilador", () => {
     const e = nueva({ nombre: "x", sinVentiladorPwm: true });
     expect(e.info().capacidades).not.toContain(CAPACIDADES.ventilador_pwm);
     expect(e.info().capacidades).toContain(CAPACIDADES.sustrato);
-    expect(e.ajustes).toEqual(sinPotenciaVentilador(AJUSTES_DE_FABRICA));
+    expect(e.ajustes).toEqual(sinPolaridad(sinPotenciaVentilador(AJUSTES_DE_FABRICA)));
     e.paso(1);
     expect(e.estado().actuadores.ventilador).toMatchObject({ encendido: true, potencia_pct: 100 });
   });

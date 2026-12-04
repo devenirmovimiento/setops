@@ -100,6 +100,30 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
     return respuesta_error(422, "ajuste_invalido",
                            "Hay ajustes que no valen; no se ha cambiado nada", errores);
   }
+  // Cambiar la polaridad de una salida la deja encendida cuando el lazo la quiere apagada
+  // si no coincide con lo que hay montado, y ahí no llega ningún tiempo máximo: pide
+  // siempre la contraseña de actualización, como la prueba de salidas y la actualización
+  // por WiFi, esté o no activado el token. Repetir la que ya hay no la pide.
+  if (nuevos.salidas_activas_bajo != entorno.ajustes->salidas_activas_bajo) {
+    if (entorno.clave_actualizacion.empty()) {
+      return respuesta_error(403, "polaridad_protegida",
+                             "Esta estación no tiene contraseña de actualización: ponle una en "
+                             "el portal para poder cambiar la polaridad de sus salidas (o "
+                             "cámbiala en el propio portal). No se ha cambiado nada");
+    }
+    std::string clave;
+    bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
+    // Se compara aunque no haya clave, para que los dos rechazos tarden lo mismo.
+    bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
+    if (!hay_clave || !coincide) {
+      Respuesta respuesta = respuesta_error(
+          401, "no_autorizado",
+          "Cambiar la polaridad de las salidas pide la contraseña de actualización: falta o "
+          "no es correcta; no se ha cambiado nada");
+      respuesta.autenticar = "Bearer";
+      return respuesta;
+    }
+  }
   if (!entorno.guardar_ajustes || !entorno.guardar_ajustes(nuevos)) {
     return respuesta_error(500, "error_interno",
                            "No se pudieron guardar los ajustes; siguen en uso los anteriores");

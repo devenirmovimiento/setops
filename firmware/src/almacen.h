@@ -15,7 +15,18 @@
 
 namespace almacen {
 
-void iniciar();
+// Abre la NVS. false si no se pudo: todo se lee entonces con sus valores de fábrica. No
+// escribe por el puerto serie: se llama antes de abrirlo, para leer la polaridad.
+bool iniciar();
+
+// Polaridad de las salidas (máscara de SALIDA_*, polaridad.h), en su propia clave: ni un
+// firmware anterior ni unos ajustes guardados que no valgan la tocan. La primera vez que
+// arranca un firmware con este ajuste, guarda la de fábrica del binario (las macros
+// SETOPS_*_ACTIVO_BAJO de config.h); desde entonces manda lo guardado, con cualquier
+// binario. Es lo primero que se lee en setup(), antes de configurar los pines.
+uint8_t leer_polaridad();
+// Guarda y relee para comprobar. No escribe si ya es la guardada.
+bool guardar_polaridad(uint8_t activas_bajo);
 
 // Consignas guardadas; las de fábrica si no hay ninguna o no valen.
 setops::Consignas leer_consignas();
@@ -35,13 +46,16 @@ bool guardar_wifi(const String& ssid, const String& clave);
 // tras actualizar desde un firmware sin ajustes, se migra el valor de la clave antigua
 // `calentador` (la del portal) y se borra esa clave.
 setops::Ajustes leer_ajustes();
-// Guarda y relee para comprobar. false si no quedaron escritos.
+// `salidas_activas_bajo` sale siempre de leer_polaridad(), no del texto de los ajustes.
+// Guarda y relee para comprobar. false si no quedaron escritos. La polaridad va a su
+// clave, y primero: si no queda escrita, los demás ajustes tampoco se tocan.
 bool guardar_ajustes(const setops::Ajustes& ajustes);
 
-// Si esta caja lleva calentador (solo hay uno para las dos). Atajos sobre los ajustes,
-// para el portal: cambiarlo conserva los demás ajustes.
+// Si esta caja lleva calentador (solo hay uno para las dos). Atajo sobre los ajustes,
+// para el portal.
 bool leer_calentador();
-bool guardar_calentador(bool instalado);
+// Lo que cambia el portal: guarda las dos cosas y conserva los demás ajustes.
+bool guardar_instalacion(bool calentador_instalado, uint8_t salidas_activas_bajo);
 
 // Si la caja está fuera de servicio (PUT /api/servicio y el portal): no regula nada hasta
 // que se reactive. En servicio de fábrica. Vive en la NVS, que ni un reinicio ni una

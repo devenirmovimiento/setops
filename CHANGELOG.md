@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Polaridad de las salidas (firmware 0.16.0, capacidad `polaridad`): bloque «Polaridad de
+  las salidas» en los ajustes de la instalación, con una casilla por salida, el aviso de
+  que con un relé activo a nivel bajo la carga va al borne NO, una casilla de confirmación
+  y la contraseña de actualización (no se guarda). Al guardar, la estación se reinicia. No
+  sale con un firmware que la fija al compilar. El simulador guarda el ajuste, pide la
+  contraseña y se «reinicia» al cambiarlo; `--reles` arranca con ventilador y calentador
+  activos a nivel bajo y `--sin-polaridad` imita un firmware sin el ajuste.
 - Textos: los nombres de variables de entorno solo salen en Sistema, que ahora dice también
   la retención de las lecturas y las variables de los recordatorios de mantenimiento; el
   panel y el informe remiten a ella. Sistema ya no manda a quitar una estación desde la
@@ -271,6 +278,22 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.16.0. La polaridad de cada salida (MOSFET o relé activo a nivel bajo) pasa a ser un
+  ajuste de la instalación guardado en la placa, y deja de depender del binario:
+  `salidas_activas_bajo` en `/api/ajustes` (lista de `atomizador_a`, `atomizador_b`,
+  `ventilador` y `calentador`; de fábrica vacía) y capacidad `polaridad`. Vive en su
+  propia clave de la NVS y es lo primero que lee `setup()`, antes de configurar los pines,
+  que arrancan ya apagados con su nivel. Las macros `SETOPS_*_ACTIVO_BAJO` quedan como
+  valor de fábrica: el primer arranque de un firmware con el ajuste las guarda y desde
+  entonces una actualización con cualquier binario conserva la polaridad. El entorno
+  `esp32dev-reles` se mantiene solo como ese valor de fábrica: **una placa que ya lo
+  llevaba tiene que dar su primer salto a 0.16.0 con el binario de ese entorno**; después
+  vale el normal. Se cambia en el portal («Salidas que se activan a nivel bajo») y con
+  `PUT /api/ajustes`; en los dos casos pide la contraseña de actualización (`401`, o
+  `403 polaridad_protegida` por la API si la estación no tiene ninguna; el portal sin
+  contraseña guardada no pide nada) y la placa se reinicia para aplicarla, sin cambiar
+  los pines en marcha. `actuadores.<id>.salida.activo_bajo` de `/api/estado` dice la que
+  usan los pines. Con el ventilador activo a nivel bajo sigue sin haber PWM.
 - 0.15.0. Potencia del ventilador regulable por PWM, como ajuste de la instalación:
   `ventilador_potencia_pct` en `/api/ajustes` (entero de 30 a 100 en pasos de 5; de
   fábrica 100, que es el todo o nada de siempre; `422` fuera del rango o con otro paso).
