@@ -1,0 +1,134 @@
+// Exportación de los cultivos y de su diario a CSV, en dos archivos aparte de las
+// lecturas: `cultivos.csv` (un cultivo por línea, con lo cosechado y la eficiencia) y
+// `anotaciones.csv` (una anotación del diario por línea, con el `cultivo_id` que la une
+// a la otra tabla). Mismo formato que el CSV del histórico (src/lib/exportar.ts): coma,
+// punto decimal, vacío lo que no hay y fechas ISO 8601 con el desfase de la zona.
+
+import type { DatabaseSync } from "node:sqlite";
+import { listarCultivos } from "./cultivos";
+import { db as dbCompartida } from "./db";
+import { buscarEstacion } from "./estaciones";
+import { celda, isoConZona, nombreParaArchivo } from "./exportar";
+import { zonaHoraria } from "./zona-horaria";
+
+export const CABECERA_CULTIVOS_CSV = [
+  "cultivo_id",
+  "estacion",
+  "nombre",
+  "especie",
+  "sustrato",
+  "sustrato_g",
+  "receta",
+  "inicio",
+  "fin",
+  "notas",
+  "cosechas",
+  "cosechado_g",
+  "eficiencia_pct",
+].join(",");
+
+export const CABECERA_ANOTACIONES_CSV = ["cultivo_id", "cultivo", "estacion", "fecha_hora", "tipo", "texto", "peso_g"].join(
+  ",",
+);
+
+export type ArchivoCultivos = "cultivos" | "anotaciones";
+
+/** Redondeo a dos decimales para las sumas de gramos y la eficiencia. */
+const dosDecimales = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100);
+
+const linea = (valores: unknown[]) => valores.map(celda).join(",");
+
+/** Cultivos del más antiguo al más reciente (por inicio), de una estación o de todas. */
+export function csvCultivos(zona: string, estacionId?: number, db: DatabaseSync = dbCompartida()): string {
+  const cultivos = listarCultivos(estacionId === undefined ? {} : { estacionId }, db).sort(
+    (a, b) => a.inicio - b.inicio || a.id - b.id,
+  );
+  const lineas = cultivos.map((c) =>
+    linea([
+      c.id,
+      c.estacion_nombre,
+      c.nombre,
+      c.especie,
+      c.sustrato,
+      c.sustrato_g,
+      c.receta,
+      isoConZona(c.inicio, zona),
+      c.fin === null ? null : isoConZona(c.fin, zona),
+      c.notas,
+      c.cosechas,
+      dosDecimales(c.cosechado_g),
+      dosDecimales(c.eficiencia_pct),
+    ]),
+  );
+  return [CABECERA_CULTIVOS_CSV, ...lineas].join("\n") + "\n";
+}
+
+interface FilaAnotacion {
+  cultivo_id: number;
+  cultivo: string;
+  estacion: string;
+  ts: number;
+  tipo: string;
+  texto: string;
+  peso_g: number | null;
+}
+
+/** Diario de todos los cultivos (de una estación o de todas), cultivo a cultivo y por fecha. */
+export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSync = dbCompartida()): string {
+  const donde = estacionId === undefined ? "" : "WHERE c.estacion_id = ?";
+  const filas = db
+    .prepare(
+      `SELECT a.cultivo_id, c.nombre AS cultivo, e.nombre AS estacion, a.ts, a.tipo, a.texto, a.peso_g
+         FROM anotaciones a
+         JOIN cultivos c ON c.id = a.cultivo_id
+         JOIN estaciones e ON e.id = c.estacion_id
+         ${donde}
+        ORDER BY c.inicio, c.id, a.ts, a.id`,
+    )
+    .all(...(estacionId === undefined ? [] : [estacionId])) as unknown as FilaAnotacion[];
+  const lineas = filas.map((f) =>
+    linea([f.cultivo_id, f.cultivo, f.estacion, isoConZona(f.ts, zona), f.tipo, f.texto, f.peso_g]),
+  );
+  return [CABECERA_ANOTACIONES_CSV, ...lineas].join("\n") + "\n";
+}
+
+export interface OpcionesExportacionCultivos {
+  db?: DatabaseSync;
+  zona?: string;
+}
+
+function error(status: number, mensaje: string): Response {
+  return Response.json({ error: mensaje }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+/**
+ * Respuesta de `GET /cultivos/cultivos.csv` y `GET /cultivos/anotaciones.csv`, con
+ * `?estacion=<id>` opcional para quedarse con los de una estación: 400 si el id no es un
+ * número y 404 si esa estación no existe.
+ */
+export function respuestaExportacionCultivos(
+  archivo: ArchivoCultivos,
+  parametros: URLSearchParams,
+  opciones: OpcionesExportacionCultivos = {},
+): Response {
+  const db = opciones.db ?? dbCompartida();
+  const zona = opciones.zona ?? zonaHoraria();
+  const pedida = parametros.get("estacion")?.trim() || null;
+  let estacionId: number | undefined;
+  let sufijo = "";
+  if (pedida !== null) {
+    if (!/^\d+$/.test(pedida)) return error(400, `Estación no válida: «${pedida}».`);
+    const estacion = buscarEstacion(Number(pedida), db);
+    if (!estacion) return error(404, "No existe esa estación.");
+    estacionId = estacion.id;
+    sufijo = `-${nombreParaArchivo(estacion.nombre, estacion.id)}`;
+  }
+  const cuerpo = archivo === "cultivos" ? csvCultivos(zona, estacionId, db) : csvAnotaciones(zona, estacionId, db);
+  return new Response(cuerpo, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="setops${sufijo}-${archivo}.csv"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

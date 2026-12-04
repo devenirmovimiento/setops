@@ -1,5 +1,8 @@
 # Hardware
 
+Si algo no funciona, o para el mantenimiento periódico de la caja:
+[solución de problemas](problemas.md).
+
 ## Lista de materiales (para dos cajas)
 
 | Pieza | Cantidad | Uso | Por caja |
@@ -296,7 +299,7 @@ sola. No necesita los sensores, así que vale antes de conectarlos.
 | El LED no cambia | El módulo no recibe la señal o le falta alimentación: el cable del GPIO a la entrada (IN o puerta), la masa común y la tensión del módulo. Un relé de 5 V alimentado a 3,3 V puede no llegar a conmutar, y uno alimentado a 5 V puede no ver como «alto» los 3,3 V del ESP32 |
 | El LED cambia pero la carga no | El lado de potencia: con relé, la carga entre **COM y NO** (no en NC) y su alimentación; con MOSFET, la carga entre +5 V y el drenador |
 | Va al revés: encendida en reposo y se apaga en la prueba | La polaridad no coincide con el módulo: flashea el entorno que toca (`esp32dev` o `esp32dev-reles`) en vez de pasar la carga a NC |
-| La web dice que no se puede | La salida está en pausa de seguridad, la caja en pausa de mantenimiento, hay otra prueba en marcha o hace menos de 1 min de la anterior de esa salida |
+| La web dice que no se puede | La salida está en pausa de seguridad, la caja en pausa de mantenimiento o fuera de servicio, hay otra prueba en marcha o hace menos de 1 min de la anterior de esa salida |
 
 La prueba dura como mucho 5 s (10 s el ventilador) y cuenta para el tiempo máximo del
 actuador, así que no sirve para dejar nada encendido. Queda apuntada en los eventos de

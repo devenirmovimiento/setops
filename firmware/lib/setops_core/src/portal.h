@@ -13,6 +13,7 @@ struct FormularioPortal {
   std::string clave;  // contraseña de la WiFi; vacía = conservar la guardada o red abierta
   std::string nombre;
   bool calentador = false;
+  bool fuera_de_servicio = false;  // casilla «Dejar la caja fuera de servicio»
   std::string clave_ota;  // contraseña de actualización nueva; vacía = conservar
   bool quitar_ota = false;
   bool api_protegida = false;
@@ -36,6 +37,7 @@ struct CambiosPortal {
   std::string error;
   std::string nombre;  // normalizado
   bool calentador = false;
+  bool fuera_de_servicio = false;
   bool guardar_wifi = false;  // false = misma red y sin contraseña nueva: se conserva
   std::string ssid;           // recortado
   std::string clave;
@@ -51,8 +53,8 @@ bool portal_toca_la_clave_ota(const FormularioPortal& formulario, const EstadoPo
 // Valida el formulario entero. Con una contraseña de actualización guardada en la NVS,
 // todo lo que la cambie, la quite o cambie la casilla del token exige la actual (se
 // compara en tiempo constante, como en `POST /api/ota`); sin ella, ni siquiera la WiFi
-// o el nombre de esa petición se guardan. Cambiar solo la WiFi, el nombre o el
-// calentador no la pide.
+// o el nombre de esa petición se guardan. Cambiar solo la WiFi, el nombre, el
+// calentador o si la caja está fuera de servicio no la pide.
 CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPortal& estado);
 
 }  // namespace setops

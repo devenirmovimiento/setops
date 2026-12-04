@@ -3,8 +3,9 @@ import Link from "next/link";
 import { VARIANTES, datosVariante, esVariante, type Variante } from "@/lib/cableado/datos";
 import { COLORES_CABLE, NOTA_SERIGRAFIA, esquemaSvg } from "@/lib/cableado/svg";
 import { AVISO_PROPUESTA, tablaConexiones } from "@/lib/cableado/tabla";
+import { Migas } from "../componentes/migas";
 
-export const metadata: Metadata = { title: "Cableado · setops" };
+export const metadata: Metadata = { title: "Cableado" };
 
 /** Dónde se lee `docs/hardware.md`: la web no lleva dentro la documentación del repositorio. */
 const URL_HARDWARE = "https://github.com/devenirmovimiento/setops/blob/main/docs/hardware.md";
@@ -21,6 +22,8 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
 
   return (
     <>
+      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Cableado" }]} />
+
       <section>
         <h1>Cableado de una caja</h1>
         <p className="vacio">

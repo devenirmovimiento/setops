@@ -20,6 +20,8 @@ constexpr const char* TIEMPO_MAXIMO = "tiempo_maximo";
 constexpr const char* SIN_EFECTO = "sin_efecto";
 constexpr const char* PAUSA = "pausa";  // pausa de mantenimiento (POST /api/pausa)
 constexpr const char* PRUEBA = "prueba";  // prueba de la salida (POST /api/prueba)
+// caja fuera de servicio (PUT /api/servicio)
+constexpr const char* FUERA_DE_SERVICIO = "fuera_de_servicio";
 constexpr const char* FALLO_SENSOR = "fallo_sensor";
 constexpr const char* NO_INSTALADO = "no_instalado";
 constexpr const char* SIN_CONTROL = "sin_control";
@@ -82,6 +84,9 @@ struct Instantanea {
   // Prueba de una salida en curso (prueba.h): el id del actuador, o nullptr si no hay.
   const char* prueba_actuador = nullptr;
   uint32_t prueba_restante_s = 0;
+
+  // Caja fuera de servicio (`PUT /api/servicio`): no regula nada hasta que se reactive.
+  bool fuera_de_servicio = false;
 };
 
 // Actuador apagado sin lazo de control (como en la versión 0.1.0), o porque la caja
@@ -95,6 +100,8 @@ void pausa_a_json(bool activa, uint32_t restante_s, JsonObject destino);
 // `{"activa": ..., "actuador": ..., "restante_s": ...}`: el grupo `prueba` de /api/estado y
 // la respuesta de POST /api/prueba. Sin prueba (`actuador` nullptr), `null` y 0.
 void prueba_a_json(const char* actuador, uint32_t restante_s, JsonObject destino);
+// `{"fuera_de_servicio": ...}`: la respuesta de GET y PUT /api/servicio.
+void servicio_a_json(bool fuera_de_servicio, JsonObject destino);
 void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino);
 void estado_a_json(const Instantanea& estado, JsonObject destino);
 std::string serializar_estado(const Instantanea& estado);
