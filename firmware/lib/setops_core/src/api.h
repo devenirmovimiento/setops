@@ -40,6 +40,7 @@ constexpr const char* FUERA_DE_SERVICIO = "fuera_de_servicio";
 // `humedad.rafaga_s` y `humedad.reposo_s` en /api/consignas y el motivo `reposo`
 constexpr const char* RAFAGAS = "rafagas";
 constexpr const char* HISTORIAL = "historial";  // GET /api/historial
+constexpr const char* NOMBRE = "nombre";        // PUT /api/nombre
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -48,7 +49,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::PRUEBA,
                                              capacidad::FUERA_DE_SERVICIO,
                                              capacidad::RAFAGAS,
-                                             capacidad::HISTORIAL};
+                                             capacidad::HISTORIAL,
+                                             capacidad::NOMBRE};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -124,12 +126,18 @@ struct Entorno {
   std::function<bool(bool)> guardar_fuera_de_servicio;
   // Las muestras por minuto de las últimas 24 h (GET /api/historial); las añade el lazo.
   const Historial* historial = nullptr;
+  // Cambiar el nombre (PUT /api/nombre). `guardar_nombre` lo persiste en la NVS (false =
+  // no se pudo y no se cambia nada); `anunciar_nombre` lo vuelve a anunciar por mDNS sin
+  // tocar la WiFi y devuelve false si no ha podido, en cuyo caso es quien lo implementa
+  // quien programa el reinicio que lo anuncia (la respuesta lo dice con `reinicio`).
+  std::function<bool(const std::string&)> guardar_nombre;
+  std::function<bool(const std::string&)> anunciar_nombre;
   // Fotografía del momento para /api/estado.
   std::function<Instantanea()> instantanea;
   // Estado de la actualización por WiFi, para /api/info.
   InfoOta ota;
   // Token de las escrituras (PUT /api/consignas, PUT /api/ajustes, PUT /api/servicio,
-  // POST /api/calibracion/co2 y POST y DELETE /api/pausa). Vacío = sin protección, como
+  // PUT /api/nombre, POST /api/calibracion/co2 y POST y DELETE /api/pausa). Vacío = sin protección, como
   // de fábrica. Es la contraseña de actualización cuando la persona marca en el portal que también proteja la API
   // (token_escrituras). No sale en ninguna respuesta.
   std::string token;

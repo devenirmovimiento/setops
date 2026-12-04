@@ -10,6 +10,7 @@ import {
   type Ajustes,
   type AjustesParciales,
   type CalibracionCo2,
+  type CambioNombre,
   type Consignas,
   type ConsignasParciales,
   type CuerpoError,
@@ -377,6 +378,14 @@ export function comprobarServicio(v: unknown): Servicio {
   });
 }
 
+/** Valida la respuesta de `PUT /api/nombre`. */
+export function comprobarCambioNombre(v: unknown): CambioNombre {
+  return validar("/api/nombre", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return { nombre: texto(v, "nombre"), host: texto(v, "host"), reinicio: booleano(v, "reinicio") };
+  });
+}
+
 /** Valida la respuesta de `POST /api/prueba`. */
 export function comprobarPrueba(v: unknown): Prueba {
   return validar("/api/prueba", () => {
@@ -652,6 +661,18 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarServicio(await this.peticion("PUT", "/api/servicio", { fuera_de_servicio }));
+  }
+
+  /**
+   * `PUT /api/nombre` (capacidad `nombre`): cambia el nombre de la estación. La estación
+   * lo normaliza y valida como su portal, lo guarda y se anuncia por mDNS como
+   * `setops-<nombre>.local` sin perder la WiFi. Pedir el que ya tiene no es un error.
+   */
+  async cambiarNombre(nombre: string): Promise<CambioNombre> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarCambioNombre(await this.peticion("PUT", "/api/nombre", { nombre }));
   }
 
   /**

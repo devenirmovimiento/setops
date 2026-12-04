@@ -11,6 +11,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Cambiar el nombre de una estación desde su panel (sección «Nombre de la estación»), con
+  un firmware que anuncie la capacidad `nombre` (0.11.0): valida con el mismo criterio
+  que la placa, avisa si otra estación dada de alta ya se llama así, apunta el nombre en
+  la base al momento (y la dirección, si estaba dada de alta por su `.local`) y anota un
+  evento. Con un firmware anterior explica cómo cambiarlo en el portal de la placa. El
+  simulador implementa `PUT /api/nombre` (`--sin-nombre` imita un firmware sin él).
 - Diagnóstico del bus I²C: los códigos `bus_…` de `fallos` salen en los avisos del panel
   y de la portada como «Bus I²C: …», delante de los «no responde» de los sensores, con
   su alerta («fallo del bus I²C de los sensores») y sus eventos de inicio y de vuelta. El
@@ -143,6 +149,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.11.0. Cambiar el nombre de la estación sin el portal: `PUT /api/nombre` con
+  `{"nombre": "caja-norte"}`, con las mismas reglas que el portal (se recortan espacios y
+  se pasan a minúsculas A-Z; de 1 a 24 caracteres `[a-z0-9-]` sin guion en los extremos;
+  si no, `422 nombre_invalido`). Lo guarda en la NVS, lo relee y vuelve a anunciar mDNS
+  como `setops-<nombre>.local` sin reiniciarse ni perder la WiFi; si mDNS no arranca, se
+  reinicia sola y la respuesta lo dice con `reinicio: true`. Con `auth: "token"` pide el
+  token. Capacidad nueva `nombre`.
 - 0.10.0. Diagnóstico del bus I²C cuando no contesta ningún sensor: al sumar los dos 3
   fallos de bus seguidos, además de intentar liberarlo, la estación mide SDA y SCL en
   reposo con el pull-up y con el pull-down internos (2 ms) y distingue una línea sujeta

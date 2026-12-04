@@ -17,6 +17,7 @@ import {
   validarConsultaHistorial,
 } from "../src/lib/api-estacion/historial";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
+import { validarCuerpoNombre } from "../src/lib/api-estacion/nombre";
 import { validarServicio } from "../src/lib/api-estacion/servicio";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
 import {
@@ -43,6 +44,7 @@ import {
   type MuestraHistorial,
   type Pausa,
   type Prueba,
+  type CambioNombre,
   type Servicio,
   type SensorId,
 } from "../src/lib/api-estacion/tipos";
@@ -88,6 +90,8 @@ export interface OpcionesSimulador {
    * se rechaza como campo desconocido.
    */
   sinRafagas?: boolean;
+  /** Imita un firmware sin `PUT /api/nombre`: ni la capacidad `nombre` ni la ruta. */
+  sinNombre?: boolean;
   /** Generador aleatorio, para tests deterministas. Manda sobre `semilla`. */
   aleatorio?: () => number;
   /** Semilla del ruido de las medidas: con la misma, la misma serie. Sin ella, `Math.random`. */
@@ -131,7 +135,7 @@ export interface OpcionesSimulador {
    */
   claveOta?: string | null;
   /**
-   * Las escrituras (`PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`, `POST
+   * Las escrituras (`PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`, `PUT /api/nombre`, `POST
    * /api/calibracion/co2`, `POST` y `DELETE /api/pausa`) piden `claveOta` como token, igual que el firmware con esa casilla marcada en su
    * portal. Sin `claveOta` no tiene efecto. Por defecto, apagado.
    */
@@ -317,6 +321,15 @@ export class EstacionSimulada {
   conPrueba = true;
   /** Si es `false` imita un firmware sin el fuera de servicio: ni la capacidad ni la ruta ni el campo. */
   conServicio = true;
+  /** Si es `false` imita un firmware sin `PUT /api/nombre` (anterior al 0.11.0): ni la capacidad ni la ruta. */
+  conNombre = true;
+  /** Para los tests: la «NVS» no deja guardar el nombre. */
+  falloAlGuardarNombre = false;
+  /**
+   * Se llama tras un `PUT /api/nombre` que cambia el nombre, como el firmware vuelve a
+   * anunciar mDNS: `simulador/index.ts` publica el servicio con el nombre nuevo.
+   */
+  alRenombrar: ((anterior: string, nuevo: string) => void) | null = null;
   /**
    * Caja fuera de servicio: no regula nada hasta que se reactive. Como en la NVS del
    * firmware, sobrevive al reinicio de una actualización (y, con `archivoServicio`, a
@@ -415,6 +428,7 @@ export class EstacionSimulada {
       opciones.aleatorio ?? (opciones.semilla === undefined ? Math.random : aleatorioConSemilla(opciones.semilla));
     this.sinAgua = opciones.sinAgua ?? false;
     this.conRafagas = !(opciones.sinRafagas ?? false);
+    this.conNombre = !(opciones.sinNombre ?? false);
     this.ambiente = opciones.ambiente ?? "constante";
     this.fisica = opciones.fisica ?? "juguete";
     this.micelio = opciones.micelio ?? "medio";
@@ -499,6 +513,21 @@ export class EstacionSimulada {
       console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usa ${fabrica}`);
     }
     return fabrica;
+  }
+
+  /**
+   * Cambia el nombre, como `PUT /api/nombre` con un nombre ya validado: si es el mismo no
+   * hace nada; si no, lo «guarda» (lanza si la NVS falla, sin cambiar nada) y lo vuelve a
+   * anunciar. La MAC no cambia. No se guarda entre arranques del simulador.
+   */
+  cambiarNombre(nombre: string): CambioNombre {
+    const anterior = this.nombre;
+    if (nombre !== anterior) {
+      if (this.falloAlGuardarNombre) throw new Error("la NVS no responde");
+      this.nombre = nombre;
+      this.alRenombrar?.(anterior, nombre);
+    }
+    return { nombre, host: `setops-${nombre}.local`, reinicio: false };
   }
 
   /** Respuesta de `GET` y `PUT /api/servicio`. */
@@ -666,6 +695,7 @@ export class EstacionSimulada {
         ...(this.conServicio ? [CAPACIDADES.fuera_de_servicio] : []),
         ...(this.conRafagas ? [CAPACIDADES.rafagas] : []),
         ...(this.conHistorial ? [CAPACIDADES.historial] : []),
+        ...(this.conNombre ? [CAPACIDADES.nombre] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1331,6 +1361,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       ...(estacion.conPausa ? { "/api/pausa": ["POST", "DELETE"] } : {}),
       ...(estacion.conPrueba ? { "/api/prueba": ["POST"] } : {}),
       ...(estacion.conServicio ? { "/api/servicio": ["GET", "PUT"] } : {}),
+      ...(estacion.conNombre ? { "/api/nombre": ["PUT"] } : {}),
       ...(estacion.conHistorial ? { "/api/historial": ["GET"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
@@ -1376,8 +1407,8 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       return enviar(res, 200, estacion.consignas);
     }
 
-    // PUT /api/consignas, PUT /api/ajustes, PUT /api/servicio, POST /api/calibracion/co2 y
-    // POST y DELETE /api/pausa. Con token, antes de mirar el cuerpo, como el firmware.
+    // PUT /api/consignas, PUT /api/ajustes, PUT /api/servicio, PUT /api/nombre, POST
+    // /api/calibracion/co2 y POST y DELETE /api/pausa. Con token, antes de mirar el cuerpo, como el firmware.
     const token = estacion.token();
     if (ruta === "/api/prueba") {
       // Siempre la contraseña de actualización, haya o no token, y antes de mirar el cuerpo.
@@ -1446,6 +1477,17 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         const hecha = estacion.probar(r.actuador, r.duracion_s, r.repeticiones);
         if ("ok" in hecha) return error(res, 409, hecha.codigo, hecha.mensaje);
         return enviar(res, 200, hecha);
+      }
+      if (ruta === "/api/nombre") {
+        const r = validarCuerpoNombre(cuerpo);
+        if (!r.ok) {
+          return error(res, 422, "nombre_invalido", "El nombre no vale; la estación sigue con el que tenía", r.detalles);
+        }
+        try {
+          return enviar(res, 200, estacion.cambiarNombre(r.nombre));
+        } catch {
+          return error(res, 500, "error_interno", "No se pudo guardar el nombre; la estación sigue con el que tenía");
+        }
       }
       if (ruta === "/api/servicio") {
         const r = validarServicio(cuerpo);

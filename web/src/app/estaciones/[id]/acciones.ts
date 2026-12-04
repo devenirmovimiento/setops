@@ -3,7 +3,7 @@
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
 // ajustes de instalación (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
 // pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), ponerla fuera de
-// servicio y reactivarla (PUT /api/servicio), probar sus salidas
+// servicio y reactivarla (PUT /api/servicio), renombrarla (PUT /api/nombre), probar sus salidas
 // al cablear (POST /api/prueba), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
 // guardar el token que la estación pide en las escrituras.
 // La llamada a la estación sale del servidor.
@@ -13,6 +13,7 @@ import { exigirSesion } from "@/lib/sesion-servidor";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
+import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
@@ -48,7 +49,9 @@ import {
   buscarEstacion,
   clienteDe,
   guardarToken,
+  otrasConNombre,
   pideToken,
+  renombrarEstacion,
   tieneCapacidad,
 } from "@/lib/estaciones";
 import {
@@ -56,6 +59,7 @@ import {
   anotarCambioAjustes,
   anotarCambioConsignas,
   anotarFinPausa,
+  anotarNombre,
   anotarPausa,
   anotarPruebaSalida,
   anotarServicio,
@@ -526,6 +530,82 @@ export async function cambiarServicio(
     }
     console.error(e);
     return respuesta(false, `No se ha cambiado nada por un error de la web. ${sigue}.`);
+  }
+}
+
+export interface EstadoAccionNombre {
+  ok: boolean;
+  mensaje: string;
+  /** Aviso aparte del resultado: otra estación dada de alta ya se llama así. */
+  aviso?: string;
+  /** El nombre que queda, para que el campo lo muestre. */
+  nombre?: string;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Cambia el nombre de la estación con `PUT /api/nombre`. Valida antes con el mismo
+ * criterio que la estación y que su portal; si la estación lo acepta, apunta el nombre
+ * nuevo en la base al momento (y la dirección, si era su nombre mDNS) sin esperar al
+ * refresco de `/api/info`, y anota el evento. Repetir el nombre de otra estación se
+ * permite, pero se avisa.
+ */
+export async function cambiarNombre(
+  _previo: EstadoAccionNombre | null,
+  datos: FormData,
+): Promise<EstadoAccionNombre> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string, extra: Partial<EstadoAccionNombre> = {}): EstadoAccionNombre => ({
+    ok,
+    mensaje,
+    ...extra,
+    marca: Date.now(),
+  });
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `No se ha cambiado nada: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.nombre)) {
+    return respuesta(
+      false,
+      "El firmware de esta estación no admite cambiar el nombre desde la web: cámbialo en el portal de la placa (botón BOOT 3 s) o actualiza el firmware.",
+    );
+  }
+  const validado = validarNombre(String(datos.get("nombre") ?? ""));
+  if (!validado.ok) return respuesta(false, `No se ha cambiado nada: ${validado.mensaje}`);
+  const anterior = estacion.nombre;
+  if (validado.nombre === anterior) {
+    return respuesta(true, `La estación ya se llama «${anterior}»: no hay nada que cambiar.`, { nombre: anterior });
+  }
+
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const cambio = await cliente.cambiarNombre(validado.nombre);
+    try {
+      renombrarEstacion(estacion.id, cambio.nombre);
+      if (cambio.nombre !== anterior) anotarNombre(estacion.id, anterior, cambio.nombre);
+    } catch (e) {
+      console.error(`[setops] No se ha podido apuntar el nombre nuevo: ${(e as Error).message}`);
+    }
+    revalidarPaneles();
+    revalidatePath("/");
+    revalidatePath("/sistema");
+    const aviso = avisoNombreRepetido(cambio.nombre, otrasConNombre(cambio.nombre, estacion.id).length);
+    return respuesta(
+      true,
+      cambio.reinicio
+        ? `La estación se llama ahora «${cambio.nombre}». Se está reiniciando para anunciarse como ${cambio.host}; vuelve en unos segundos.`
+        : `La estación se llama ahora «${cambio.nombre}» y se anuncia en la red como ${cambio.host}.`,
+      { nombre: cambio.nombre, aviso },
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      return respuesta(false, `No se ha podido cambiar el nombre: ${e.message}. Sigue llamándose «${anterior}».`);
+    }
+    console.error(e);
+    return respuesta(false, `No se ha cambiado nada por un error de la web. Sigue llamándose «${anterior}».`);
   }
 }
 

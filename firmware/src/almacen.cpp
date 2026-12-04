@@ -56,7 +56,8 @@ std::string leer_nombre(const std::string& por_defecto) {
 
 bool guardar_nombre(const std::string& nombre) {
   if (!setops::nombre_valido(nombre)) return false;
-  return preferencias.putString(CLAVE_NOMBRE, nombre.c_str()) == nombre.size();
+  if (preferencias.putString(CLAVE_NOMBRE, nombre.c_str()) != nombre.size()) return false;
+  return preferencias.getString(CLAVE_NOMBRE, "") == nombre.c_str();
 }
 
 bool leer_wifi(String& ssid, String& clave) {

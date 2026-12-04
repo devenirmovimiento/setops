@@ -22,6 +22,7 @@ bool guardar_consignas(const setops::Consignas& consignas);
 
 // Nombre guardado, o `por_defecto` si no hay o no es válido.
 std::string leer_nombre(const std::string& por_defecto);
+// Guarda y relee para comprobar. false si no vale o no quedó escrito.
 bool guardar_nombre(const std::string& nombre);
 
 // Credenciales guardadas en el portal. false si no hay.

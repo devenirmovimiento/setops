@@ -1,5 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
-//                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-mdns]
+//                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre]
+//                      [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
 //                      [--token] [--ambiente constante|ciclo] [--fisica juguete|realista]
 //                      [--micelio bajo|medio|alto] [--deposito-ml ML] [--escenario NOMBRE]
@@ -41,6 +42,10 @@ Uso: npm run simulador -- [opciones]
                       y a los tres ciclos quedan bloqueados 30 min con «sin_efecto».
   --sin-rafagas       Imita un firmware anterior a la nebulización por ráfagas: sin la
                       capacidad «rafagas» ni las consignas humedad.rafaga_s y reposo_s.
+  --sin-nombre        Imita un firmware anterior al 0.11.0: sin la capacidad «nombre» ni
+                      PUT /api/nombre (el panel explica cómo cambiarlo en el portal). Con
+                      ella, el nombre se cambia en marcha y se vuelve a anunciar por mDNS,
+                      pero no se guarda entre arranques del simulador.
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
   --fuera-de-servicio La última estación arranca fuera de servicio (montada pero sin usar:
                       no regula nada), si no tiene otra cosa guardada.
@@ -99,6 +104,7 @@ const { values } = parseArgs({
     bus: { type: "string" },
     "sin-agua": { type: "boolean", default: false },
     "sin-rafagas": { type: "boolean", default: false },
+    "sin-nombre": { type: "boolean", default: false },
     "fuera-de-servicio": { type: "boolean", default: false },
     "sin-mdns": { type: "boolean", default: false },
     datos: { type: "string", default: path.join("datos", "simulador") },
@@ -196,6 +202,7 @@ for (const [i, nombre] of nombres.entries()) {
     bus: bus ?? null,
     sinAgua: values["sin-agua"],
     sinRafagas: values["sin-rafagas"],
+    sinNombre: values["sin-nombre"],
     claveOta,
     tokenEnEscrituras: values.token,
     ambiente,
@@ -235,9 +242,9 @@ if (!values["sin-mdns"]) {
   const mdns = (bonjour as unknown as { server?: { mdns?: NodeJS.EventEmitter } }).server?.mdns;
   mdns?.on("error", (e: Error) => console.warn(`No se puede anunciar por mDNS (${e.message}); da de alta a mano.`));
   mdns?.on("warning", () => {});
-  for (const sim of enMarcha) {
+  const anunciar = (sim: SimuladorEnMarcha) => {
     const info = sim.estacion.info();
-    bonjour.publish({
+    return bonjour!.publish({
       name: info.nombre,
       type: "setops",
       protocol: "tcp",
@@ -245,6 +252,17 @@ if (!values["sin-mdns"]) {
       host: `setops-${info.nombre}.local`,
       txt: { nombre: info.nombre, mac: info.mac, version: info.version, api: String(info.api), ruta: "/api", auth: info.auth },
     });
+  };
+  for (const sim of enMarcha) {
+    let servicio = anunciar(sim);
+    // PUT /api/nombre: como el firmware, deja de anunciarse con el nombre viejo y se
+    // anuncia con el nuevo.
+    sim.estacion.alRenombrar = (anterior, nuevo) => {
+      console.log(`[${anterior}] Renombrada: ahora «${nuevo}» (setops-${nuevo}.local)`);
+      const viejo = servicio;
+      viejo.stop?.(() => {});
+      servicio = anunciar(sim);
+    };
   }
   console.log("Anunciadas por mDNS como _setops._tcp. Para no anunciarlas: --sin-mdns.");
 }

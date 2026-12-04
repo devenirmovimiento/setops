@@ -481,6 +481,21 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   midiendo sin fallos), `calibracion_rechazada`, y `error_interno` o tiempo agotado,
   en que no se sabe si se aplicó. Si el firmware no anuncia esas capacidades, la sección
   dice que hay que actualizarlo.
+- **Nombre de la estación** (en el panel, entre las consignas y «Ajustes de la
+  instalación», sección `#nombre`; solo si el firmware anuncia la capacidad `nombre`,
+  desde el 0.11.0): un campo con el nombre actual y «Cambiar nombre», que manda
+  `PUT /api/nombre`. Valida mientras se escribe con el mismo criterio que la placa y su
+  portal (`src/lib/api-estacion/nombre.ts`): se quitan los espacios de los extremos, las
+  mayúsculas A-Z pasan a minúsculas y quedan de 1 a 24 letras, números o guiones, sin
+  guion al principio ni al final; si no vale, dice por qué y no envía nada. Si otra
+  estación dada de alta ya se llama así lo avisa antes y después de cambiarlo: se
+  permite, porque la web identifica cada estación por su MAC, pero confunde. Cuando la
+  estación lo acepta, la web apunta el nombre en su base al momento (sin esperar al
+  refresco de `/api/info`), cambia también la dirección si la estación estaba dada de
+  alta por su `setops-<nombre>.local` y anota un evento «nombre». El histórico, los
+  cultivos y las alertas siguen siendo suyos. Con un firmware sin la capacidad, la
+  sección explica cómo cambiarlo en el portal de la placa (botón BOOT 3 s, red
+  `setops-<nombre>`); con la estación desconectada no se ofrece el campo.
 - **Pausar la caja** (en el panel, bajo la tarjeta de estado; solo si el firmware anuncia
   la capacidad `pausa`): tres botones, 10, 20 o 30 minutos, que mandan `POST /api/pausa`
   para cosechar o limpiar sin que la caja nebulice ni ventile abierta. En pausa, la
@@ -764,6 +779,7 @@ npm run simulador -- --estaciones 2        # caja1 (8081) y caja2 (8082, sin cal
 npm run simulador -- --fallo sht45         # con el SHT45 caído desde el arranque
 npm run simulador -- --sin-agua            # depósito vacío: a los ~16 min, atomizadores en «sin efecto»
 npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: sin humedad.rafaga_s ni reposo_s
+npm run simulador -- --sin-nombre          # firmware anterior al 0.11.0: el nombre solo se cambia en el portal
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)

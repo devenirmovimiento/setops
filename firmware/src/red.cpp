@@ -26,6 +26,9 @@ const uint32_t PORTAL_MANUAL_MS = 5UL * 60UL * 1000UL;
 
 DNSServer dns;
 std::string nombre_estacion;
+// Lo que anuncia el TXT de mDNS además del nombre, para volver a anunciarlo al renombrar.
+std::string mac_estacion;
+std::string auth_estacion;
 String ssid;
 String clave;
 bool hay_credenciales = false;
@@ -59,11 +62,11 @@ void conectar(uint32_t ahora_ms) {
   }
 }
 
-void anunciar_mdns(const std::string& mac, const std::string& auth) {
+bool anunciar_mdns(const std::string& mac, const std::string& auth) {
   std::string host = "setops-" + nombre_estacion;
   if (!MDNS.begin(host.c_str())) {
     Serial.println("[red] No se pudo arrancar mDNS");
-    return;
+    return false;
   }
   MDNS.setInstanceName(nombre_estacion.c_str());
   MDNS.addService("_setops", "_tcp", 80);
@@ -75,6 +78,7 @@ void anunciar_mdns(const std::string& mac, const std::string& auth) {
   MDNS.addServiceTxt("_setops", "_tcp", "auth", auth.c_str());
   MDNS.addServiceTxt("_setops", "_tcp", "capacidades", setops::capacidades_txt().c_str());
   mdns_listo = true;
+  return true;
 }
 
 void cerrar_portal() {
@@ -92,6 +96,8 @@ void cerrar_portal() {
 
 void iniciar(const std::string& nombre, const std::string& mac, const std::string& auth) {
   nombre_estacion = nombre;
+  mac_estacion = mac;
+  auth_estacion = auth;
   cargar_credenciales();
 
   WiFi.persistent(false);  // las credenciales viven en nuestro NVS, no en el del SDK
@@ -174,6 +180,19 @@ void atender(uint32_t ahora_ms) {
       (!portal || WiFi.softAPgetStationNum() == 0)) {
     conectar(ahora_ms);
   }
+}
+
+bool cambiar_nombre(const std::string& nombre) {
+  nombre_estacion = nombre;
+  // Para el DHCP del router: solo cuenta la próxima vez que arranque la interfaz.
+  WiFi.setHostname(("setops-" + nombre_estacion).c_str());
+  // mDNS se para y vuelve a arrancar con el nombre nuevo; la WiFi no se toca.
+  if (mdns_listo) MDNS.end();
+  mdns_listo = false;
+  bool anunciado = anunciar_mdns(mac_estacion, auth_estacion);
+  Serial.printf("[red] Nombre nuevo: setops-%s.local%s\n", nombre_estacion.c_str(),
+                anunciado ? "" : " (mDNS no ha arrancado; se reinicia para anunciarlo)");
+  return anunciado;
 }
 
 bool conectada() { return WiFi.status() == WL_CONNECTED; }

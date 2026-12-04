@@ -249,6 +249,13 @@ void setup() {
   entorno.fuera_de_servicio = &fuera_de_servicio;
   entorno.guardar_fuera_de_servicio = almacen::guardar_fuera_de_servicio;
   entorno.historial = &historial;
+  entorno.guardar_nombre = almacen::guardar_nombre;
+  // PUT /api/nombre: mDNS se anuncia otra vez en marcha; si no arranca, se reinicia.
+  entorno.anunciar_nombre = [](const std::string& nombre) {
+    if (red::cambiar_nombre(nombre)) return true;
+    servidor::programar_reinicio();
+    return false;
+  };
   entorno.instantanea = instantanea;
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());

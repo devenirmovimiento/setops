@@ -56,12 +56,12 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
-| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
-Se cambia en el portal de configuración del firmware (ver `firmware/README.md`); esta
-versión de la API no lo cambia.
+Se cambia en el portal de configuración del firmware (ver `firmware/README.md`) y, con la
+capacidad `nombre`, con `PUT /api/nombre`, que vuelve a anunciar mDNS en marcha.
 
 La web identifica cada estación por su **MAC**, no por la IP ni por el nombre: la IP
 puede cambiar con DHCP y el nombre puede repetirse por error. Si mDNS no funciona en la
@@ -85,6 +85,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `DELETE` | `/api/pausa` | Terminar la pausa de mantenimiento |
 | `GET` | `/api/servicio` | Si la caja está en servicio o fuera de servicio |
 | `PUT` | `/api/servicio` | Poner la caja fuera de servicio (todo apagado hasta reactivarla) o reactivarla |
+| `PUT` | `/api/nombre` | Cambiar el nombre de la estación (y su `setops-<nombre>.local`) |
 | `POST` | `/api/prueba` | Encender una salida unos segundos para comprobar el cableado (con contraseña) |
 | `POST` | `/api/ota` | Actualizar el firmware por WiFi (con contraseña) |
 
@@ -106,7 +107,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -122,7 +123,7 @@ Host: setops-caja1.local
 | `version` | string | SemVer del firmware |
 | `api` | entero | Versión de este contrato |
 | `hardware` | string | Placa para la que se compiló |
-| `auth` | string | `ninguna` o `token`. Con `token`, `PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` piden `Authorization: Bearer` (ver «Autenticación»). No habla de `POST /api/ota` ni de `POST /api/prueba`, que siempre piden la contraseña de actualización |
+| `auth` | string | `ninguna` o `token`. Con `token`, `PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`, `PUT /api/nombre`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` piden `Authorization: Bearer` (ver «Autenticación»). No habla de `POST /api/ota` ni de `POST /api/prueba`, que siempre piden la contraseña de actualización |
 | `capacidades` | array de string | Lo que sabe hacer este firmware (ver «Capacidades» más abajo). Si falta, la web la trata como vacía |
 | `ota.habilitado` | booleano | `true` si la estación tiene contraseña de actualización y admite `POST /api/ota`. La contraseña no se expone nunca. Desde el firmware `0.3.0`; si falta `ota`, la estación no se puede actualizar por WiFi |
 | `ota.particion` | string \| null | Partición de aplicación en marcha: `app0` o `app1`. Cambia con cada actualización por WiFi |
@@ -145,6 +146,7 @@ para que la web no tenga que deducirlo de `version`:
 | `rafagas` | Las consignas `humedad.rafaga_s` y `humedad.reposo_s` (nebulización por ráfagas con reposo) y el motivo `reposo` de los atomizadores. Sin ella `GET /api/consignas` no trae esos dos campos y `PUT` los rechaza como desconocidos |
 | `prueba` | `POST /api/prueba`, los grupos `prueba` y `actuadores.<id>.salida` de `GET /api/estado` y el motivo `prueba` de los actuadores. Que el firmware lo sepa hacer no quiere decir que se pueda usar: hace falta que la estación tenga contraseña de actualización (`ota.habilitado`) |
 | `historial` | `GET /api/historial`: las muestras por minuto de las últimas 24 h que la estación guarda en memoria |
+| `nombre` | `PUT /api/nombre`: cambiar el nombre de la estación sin pasar por el portal. Sin ella, el nombre solo se cambia en el portal de configuración (botón BOOT 3 s) |
 
 Reglas:
 
@@ -158,9 +160,9 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba`, `fuera_de_servicio`, `rafagas` e `historial`. Reproduce también el
-  actuador sin efecto (`npm run simulador -- --sin-agua`) y un firmware anterior a las
-  ráfagas (`--sin-rafagas`).
+  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba`, `fuera_de_servicio`, `rafagas`, `historial` y `nombre`. Reproduce también el
+  actuador sin efecto (`npm run simulador -- --sin-agua`), un firmware anterior a las
+  ráfagas (`--sin-rafagas`) y uno que no sabe cambiar el nombre (`--sin-nombre`).
 
 ### `GET /api/estado`
 
@@ -1078,6 +1080,77 @@ todos los casos la caja sigue como estaba.
 }
 ```
 
+### `PUT /api/nombre`
+
+Cambia el **nombre de la estación**, el mismo que se pone en el portal de configuración:
+el de `/api/info`, `/api/estado` y mDNS (`setops-<nombre>.local`, instancia y TXT
+`nombre`). Solo con la capacidad `nombre`. Con `auth: "token"` pide
+`Authorization: Bearer <token>`, como las otras escrituras. No hay `GET`: el nombre se lee
+en `/api/info`.
+
+Va en su propia ruta y no en `PUT /api/ajustes` porque no es un ajuste de la
+instalación: vive en otra clave de la NVS, no lo usa el lazo de control sino la red, y
+cambiarlo obliga a volver a anunciar mDNS, cosa que un cambio de altitud no hace. Así
+`/api/ajustes` sigue con la misma forma para quien ya lo usa.
+
+```http
+PUT /api/nombre HTTP/1.1
+Host: setops-estacion1.local
+Content-Type: application/json
+
+{ "nombre": "caja-norte" }
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+```
+
+```json
+{ "nombre": "caja-norte", "host": "setops-caja-norte.local", "reinicio": false }
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `nombre` | string | El nombre que queda guardado y anunciado, ya normalizado |
+| `host` | string | `setops-<nombre>.local`, el nombre mDNS por el que responde desde ahora |
+| `reinicio` | booleano | `true` si mDNS no ha vuelto a arrancar en marcha y la estación se reinicia en 1,5 s para anunciarse con el nombre nuevo (el nombre ya está guardado). Lo normal es `false` |
+
+Reglas, las mismas que el portal: al valor se le quitan los espacios, tabuladores y
+saltos de línea de los extremos y se pasan a minúsculas las letras `A`-`Z`; lo que
+queda tiene que tener de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al
+final. `" Caja-Norte "` vale y queda `caja-norte`; `caja_1`, `caja 1`, `caña`, `-caja` o
+25 caracteres no valen.
+
+Primero se guarda en NVS (y se relee para comprobarlo) y solo después se usa: el nombre
+anunciado y el que vuelve tras un reinicio nunca difieren. Luego la estación para mDNS y
+lo arranca otra vez con el nombre nuevo, **sin tocar la WiFi** ni reiniciarse: responde
+en `setops-<nombre>.local` en un par de segundos y el nombre viejo deja de existir. El
+nombre de host que la placa da al DHCP del router solo cambia en el siguiente arranque.
+Pedir el nombre que ya tiene responde lo mismo, no es un error y no escribe en la NVS.
+La MAC no cambia: la web sigue reconociendo la estación y su histórico.
+
+Errores: `422 nombre_invalido` si `nombre` falta, no es un texto, no cumple las reglas
+o hay otros campos (`detalles` dice cuál), `500 error_interno` si no se pudo guardar en
+NVS, `400`, `413` y `415` como en las demás escrituras, `401` sin el token cuando se
+exige y `405` con cualquier otro método (`Allow: PUT`). En todos los casos la estación
+sigue con el nombre que tenía.
+
+```json
+{
+  "error": {
+    "codigo": "nombre_invalido",
+    "mensaje": "El nombre no vale; la estación sigue con el que tenía",
+    "detalles": [
+      {
+        "campo": "nombre",
+        "motivo": "de 1 a 24 letras minúsculas, números o guiones, sin guion al principio ni al final"
+      }
+    ]
+  }
+}
+```
+
 ### `POST /api/prueba`
 
 Enciende una salida unos segundos, o la hace parpadear, y la apaga sola: para comprobar
@@ -1268,10 +1341,11 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 422 | `calibracion_invalida` | Lo mismo en `POST /api/calibracion/co2` |
 | 422 | `pausa_invalida` | Lo mismo en `POST /api/pausa` |
 | 422 | `servicio_invalido` | Lo mismo en `PUT /api/servicio` |
+| 422 | `nombre_invalido` | Lo mismo en `PUT /api/nombre` |
 | 422 | `prueba_invalida` | Lo mismo en `POST /api/prueba` |
 | 422 | `historial_invalido` | `GET /api/historial` con `desde_s` o `limite` que no son enteros válidos |
 | 500 | `calibracion_rechazada` | El SCD40 no aceptó la recalibración |
-| 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes, o el servicio) anteriores siguen en uso |
+| 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes, el servicio o el nombre) anteriores siguen en uso |
 | 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
 
 `POST /api/ota` añade los suyos (`cabecera_invalida`, `ota_desactivado`,
@@ -1292,8 +1366,8 @@ los sensores: las dos piden siempre la contraseña de actualización (ver sus ap
 
 Quien quiera que tampoco se puedan cambiar las consignas sin permiso lo activa en el
 portal de configuración de la estación (botón **BOOT** 3 s), con la casilla «Pedir esta
-contraseña también para cambiar consignas, ajustes, calibrar el CO₂, pausar la caja y
-ponerla fuera de servicio desde la web».
+contraseña también para cambiar consignas, ajustes, calibrar el CO₂, pausar la caja,
+ponerla fuera de servicio y renombrarla desde la web».
 Apagado de fábrica.
 
 - **El token es la contraseña de actualización**, la misma de `POST /api/ota`: un solo
@@ -1303,7 +1377,7 @@ Apagado de fábrica.
   quitar la contraseña se apaga la protección. Cambiar la contraseña en el portal cambia
   el token.
 - Con el token activo, `PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`,
-  `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` piden
+  `PUT /api/nombre`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` piden
   `Authorization: Bearer <token>`. Sin la cabecera, con
   otro esquema o con un token que no vale, la estación responde `401 no_autorizado` con
   `WWW-Authenticate: Bearer` **antes de mirar el cuerpo** y no cambia nada:

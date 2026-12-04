@@ -233,6 +233,41 @@ export function actualizarIdentidad(
   return buscarEstacion(id, db);
 }
 
+/**
+ * Apunta el nombre nuevo de una estación recién renombrada (`PUT /api/nombre`) sin
+ * esperar al siguiente `/api/info`. Si estaba dada de alta por su nombre mDNS
+ * (`setops-<nombre>.local`, con o sin puerto), la dirección pasa al nombre nuevo: el
+ * viejo deja de existir en la red. Una IP u otro nombre de host no se tocan. Devuelve la
+ * fila actualizada, o `null` si la estación ya no está.
+ */
+export function renombrarEstacion(id: number, nombre: string, db: DatabaseSync = dbCompartida()): Estacion | null {
+  const actual = buscarEstacion(id, db);
+  if (!actual) return null;
+  const m = /^setops-([a-z0-9-]+)\.local(:\d+)?$/i.exec(actual.direccion);
+  const direccion = m ? `setops-${nombre}.local${m[2] ?? ""}` : actual.direccion;
+  db.prepare("UPDATE estaciones SET nombre = ?, direccion = ?, actualizada_en = ? WHERE id = ?").run(
+    nombre,
+    direccion,
+    new Date().toISOString(),
+    id,
+  );
+  return buscarEstacion(id, db);
+}
+
+/**
+ * Las otras estaciones dadas de alta que se llaman así. Se permite repetir nombre (la
+ * identidad es la MAC), pero confunde en la lista y en mDNS: el panel avisa.
+ */
+export function otrasConNombre(
+  nombre: string,
+  exceptoId: number,
+  db: DatabaseSync = dbCompartida(),
+): Pick<Estacion, "id" | "nombre" | "direccion">[] {
+  return db
+    .prepare("SELECT id, nombre, direccion FROM estaciones WHERE nombre = ? AND id <> ? ORDER BY id")
+    .all(nombre, exceptoId) as Pick<Estacion, "id" | "nombre" | "direccion">[];
+}
+
 /** Comprueba con `GET /api/info` que en esa dirección hay una estación y la guarda. */
 export async function darDeAltaPorDireccion(
   entrada: string,

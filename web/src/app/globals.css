@@ -1362,6 +1362,31 @@ select {
   margin: 0;
 }
 
+.formulario-nombre {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 28rem;
+}
+
+.formulario-nombre .resultado {
+  margin: 0;
+}
+
+.formulario-nombre .campo input {
+  min-width: 0;
+  width: 100%;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+.aviso-nombre {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  margin: 0;
+}
+
 /* main es una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
 .seccion-prueba {
   min-width: 0;
