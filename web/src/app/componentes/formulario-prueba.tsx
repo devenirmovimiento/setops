@@ -13,8 +13,12 @@ const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
  * minutos: una prueba en marcha son segundos y el estado que ve el panel puede tener
  * hasta 10, así que no desactiva nada (si sigue en marcha, la estación lo dice).
  */
-function impedimento(estado: Pick<EstadoEstacion, "actuadores" | "pausa">, id: IdActuador): string | null {
+function impedimento(
+  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "fuera_de_servicio">,
+  id: IdActuador,
+): string | null {
   const a = estado.actuadores[id];
+  if (estado.fuera_de_servicio) return "caja fuera de servicio";
   if (estado.pausa?.activa) return "caja en pausa";
   if (a.bloqueo_restante_s > 0) return `en pausa de seguridad ${duracion(a.bloqueo_restante_s)}`;
   return null;
@@ -30,7 +34,7 @@ export function FormularioPrueba({
   estado,
 }: {
   estacionId: number;
-  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba">;
+  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio">;
 }) {
   const [resultado, accion, enviando] = useActionState<EstadoAccionPrueba | null, FormData>(probarSalida, null);
   const instalados = IDS_ACTUADOR.filter((id) => estado.actuadores[id]?.instalado);

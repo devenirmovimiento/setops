@@ -58,6 +58,11 @@ setops::PruebaSalidas prueba;
 // Lo que la prueba mandaba en el último ciclo del lazo: cuando cambia, tampoco espera.
 setops::Actuador lazo_prueba = setops::Actuador::Ninguno;
 bool lazo_prueba_encendida = false;
+// Caja fuera de servicio (PUT /api/servicio y el portal). Se lee de la NVS en setup(),
+// antes del primer ciclo del lazo: un reinicio o una actualización no la reactivan.
+bool fuera_de_servicio = false;
+// Lo que valía en el último ciclo del lazo: cuando cambia, tampoco espera.
+bool lazo_fuera_de_servicio = false;
 uint32_t ultimo_control_ms = 0;
 // Tiempo entre dos ciclos del lazo (lo normal, poco más de CICLO_CONTROL_MS). loop()
 // comparte vuelta con el servidor web: un cliente lento lo alarga.
@@ -100,6 +105,8 @@ void controlar(uint32_t ahora_ms) {
   entradas.prueba_encendida = prueba.encendida(ahora_prueba_ms);
   lazo_prueba = entradas.prueba;
   lazo_prueba_encendida = entradas.prueba_encendida;
+  entradas.fuera_de_servicio = fuera_de_servicio;
+  lazo_fuera_de_servicio = fuera_de_servicio;
   lazo.actualizar(entradas, consignas);
 }
 
@@ -145,6 +152,7 @@ setops::Instantanea instantanea() {
   uint64_t ahora_ms = uptime_ms();
   foto.prueba_actuador = setops::id_actuador(prueba.actuador(ahora_ms));
   foto.prueba_restante_s = prueba.restante_s(ahora_ms);
+  foto.fuera_de_servicio = fuera_de_servicio;
   return foto;
 }
 
@@ -196,6 +204,8 @@ void setup() {
   almacen::iniciar();
   consignas = almacen::leer_consignas();
   ajustes = almacen::leer_ajustes();
+  fuera_de_servicio = almacen::leer_fuera_de_servicio();
+  if (fuera_de_servicio) Serial.println("[setops] Caja fuera de servicio: no se regula nada");
 
   uint8_t mac[6] = {0};
   esp_read_mac(mac, ESP_MAC_WIFI_STA);
@@ -214,6 +224,8 @@ void setup() {
   entorno.reloj_s = uptime_s;
   entorno.prueba = &prueba;
   entorno.reloj_ms = uptime_ms;
+  entorno.fuera_de_servicio = &fuera_de_servicio;
+  entorno.guardar_fuera_de_servicio = almacen::guardar_fuera_de_servicio;
   entorno.instantanea = instantanea;
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());
@@ -230,7 +242,8 @@ void setup() {
 
   bus_sensores::iniciar(uptime_s());
   bus_sensores::configurar_scd40(config_scd40());
-  // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más.
+  // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más (fuera
+  // de servicio, ni eso).
   controlar(millis());
   salidas::aplicar(lazo.salidas(), millis());
   red::iniciar(entorno.identidad.nombre, entorno.identidad.mac, setops::texto_auth(entorno.token));
@@ -250,7 +263,10 @@ void loop() {
   uint64_t ahora_prueba_ms = uptime_ms();
   bool cambia_la_prueba = prueba.actuador(ahora_prueba_ms) != lazo_prueba ||
                           prueba.encendida(ahora_prueba_ms) != lazo_prueba_encendida;
-  if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS || cambia_la_pausa || cambia_la_prueba) {
+  // Y poner la caja fuera de servicio o reactivarla (PUT /api/servicio).
+  bool cambia_el_servicio = fuera_de_servicio != lazo_fuera_de_servicio;
+  if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS || cambia_la_pausa || cambia_la_prueba ||
+      cambia_el_servicio) {
     if (control_desde_loop) ciclos_control.registrar(ahora_ms, ahora_ms - ultimo_control_ms);
     control_desde_loop = true;
     controlar(ahora_ms);

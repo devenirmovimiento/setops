@@ -269,7 +269,14 @@ estaba bien), `wifi_rssi_dbm` y `uptime_s`. Las lecturas anteriores a estas colu
 las tienen vacías. El histórico promedia la actividad en los mismos cubos que las
 lecturas y la dibuja en franjas bajo cada gráfica. Las páginas leen de
 ese recolector y no de las estaciones, así que cada caja recibe la misma carga aunque
-haya varios navegadores con el panel abierto.
+haya varios navegadores con el panel abierto. Lo único que el panel de una estación pide
+a la placa es `GET /api/ajustes` (los ajustes de la instalación, que el recolector no
+sondea), y no en cada refresco: lo guarda en memoria un minuto por estación
+(`src/lib/ajustes-en-cache.ts`), compartido entre pestañas, y dos peticiones a la vez
+esperan a la misma lectura. Un error (tiempo agotado, no responde) se guarda solo unos
+segundos, así que el siguiente refresco vuelve a preguntar. Cambiar los ajustes desde la
+web (o subirle un firmware) borra lo guardado y el panel los lee al momento; **un ajuste
+cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 
 - **Portada** (`/`): el panel general. Arriba, en una línea, cuántas estaciones hay,
   cuántas conectadas, cuántas alertas activas y cuántos cultivos en curso. Debajo, una
@@ -290,6 +297,15 @@ haya varios navegadores con el panel abierto.
   demás del recolector y de la base de datos: la portada no hace ninguna petición a las
   placas. Se actualiza sola cada 5 s; el botón «Pausar la actualización», junto a la
   hora, la para (y la reanuda) en todas las páginas hasta que se vuelva a pulsar.
+  La hora que se ve junto al botón es la de los datos que manda el servidor (en la zona
+  de `SETOPS_TZ`), no la del navegador: si la web deja de responder, se queda quieta y,
+  pasados tres intervalos sin datos nuevos, el indicador lo dice en ámbar («Sin
+  respuesta de la web desde las 14:05:09») hasta que vuelvan a llegar
+  (`src/app/componentes/auto-refresco.tsx`, con la lógica en `src/lib/refresco.ts`).
+  Con la pestaña oculta no se pide nada, y al volver a ella se pide ya. Antes de cada
+  refresco pregunta al servidor con un `HEAD` al manifiesto, que no cuesta nada: si no
+  contesta no refresca, porque un refresco que falla por la red hace que Next cargue la
+  página entera y el navegador se quede en su pantalla de error en vez de avisar.
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada actuador con su estado y su motivo (`en consigna`, `bajo consigna`,
   `tiempo máximo`…), las consignas en uso y las gráficas de HR, CO₂ y temperatura de las
@@ -330,6 +346,19 @@ haya varios navegadores con el panel abierto.
   borrado parte de los días pedidos, el archivo sale con lo que queda, su nombre termina
   en `-incompleto.csv` y la cabecera `X-Setops-Incompleto` dice cuál es la primera
   lectura que queda; el pie del panel lo advierte cuando hay retención.
+- **Exportar los cultivos a CSV** (al pie de `/cultivos`): dos archivos aparte de las
+  lecturas, con el mismo formato (coma, punto decimal, vacío lo que no hay y fechas ISO
+  8601 con el desfase de `SETOPS_TZ`). `GET /cultivos/cultivos.csv` da un cultivo por
+  línea, del que empezó antes al último: `cultivo_id`, `estacion`, `nombre`, `especie`,
+  `sustrato`, `sustrato_g`, `receta`, `inicio`, `fin` (vacío si sigue en curso), `notas`,
+  `cosechas` (cuántas anotaciones de cosecha), `cosechado_g` y `eficiencia_pct` (vacía
+  sin peso de sustrato). `GET /cultivos/anotaciones.csv` da el diario, cultivo a cultivo
+  y por fecha: `cultivo_id`, `cultivo`, `estacion`, `fecha_hora`, `tipo` (`nota`, `fase`,
+  `cosecha` o `incidencia`), `texto` y `peso_g`; `cultivo_id` lo une al otro archivo.
+  Los textos con comas, comillas o saltos de línea van entre comillas, como manda el
+  CSV. Con `?estacion=<id>` salen solo los de esa estación (`setops-<nombre>-cultivos.csv`;
+  si no, `setops-cultivos.csv`); un id que no es un número responde 400 y una estación
+  que no existe, 404 (`src/lib/exportar-cultivos.ts`).
 - **Resúmenes por hora** (tabla `lecturas_hora`): al cerrar cada hora, el recolector la
   resume por estación con la media, el mínimo y el máximo de HR, CO₂ y temperatura, la
   media de las consignas y de las fracciones de actividad, y cuántas lecturas con dato
@@ -391,7 +420,8 @@ haya varios navegadores con el panel abierto.
   3000) y autocalibración del CO₂, con la misma mecánica que las consignas: se valida
   antes de enviar (`src/lib/ajustes-formulario.ts`, con las reglas de
   `src/lib/api-estacion/ajustes.ts`), se manda solo lo que has tocado con
-  `PUT /api/ajustes` y la estación vuelve a validarlo. Con la capacidad
+  `PUT /api/ajustes` y la estación vuelve a validarlo. Los que se ven salen de la caché
+  de un minuto descrita arriba («Panel e histórico»). Con la capacidad
   `calibracion_co2`, el bloque **«Calibrar el sensor de CO₂»** explica el procedimiento
   (caja abierta y ventilada al aire exterior varios minutos; detalle en
   `docs/hardware.md`, «Altitud y calibración del CO₂»), pide la referencia en ppm (420
@@ -409,6 +439,21 @@ haya varios navegadores con el panel abierto.
   se apague. Queda un evento al pausar y otro al reanudar; si la pausa se acaba sola, o
   alguien la empieza por otro lado, lo anota el recolector al verlo. Las alertas de
   humedad, temperatura y CO₂ no cuentan el tiempo en pausa (ver «Alertas»).
+- **Servicio** (en el panel, bajo la tarjeta de estado y antes de «Pausar la caja»,
+  sección `#servicio`; solo si el firmware anuncia la capacidad `fuera_de_servicio`): el
+  interruptor **«En servicio / Fuera de servicio»** para una caja montada pero sin usar.
+  Dice el estado con texto y cambia en dos pasos: el botón «Poner fuera de servicio…» (o
+  «Poner en servicio…») enseña lo que va a pasar y pide confirmación, y solo «Sí, …»
+  manda `PUT /api/servicio`. Fuera de servicio, la caja no nebuliza, no ventila y no
+  calienta hasta que se reactive, también tras un reinicio o una actualización; los
+  sensores siguen midiendo y el histórico se sigue guardando. La cabecera del panel y la
+  tarjeta de la portada llevan la etiqueta «Fuera de servicio» (la de la portada, con un
+  enlace para reactivarla), el resumen de la portada cuenta cuántas hay, los actuadores
+  salen con el motivo «fuera de servicio» y ni la pausa ni la prueba de salidas se
+  ofrecen. Queda un evento al ponerla fuera de servicio y otro al reactivarla; si
+  alguien lo cambia por otro lado (el portal de la placa), lo anota el recolector al
+  verlo. Con la estación desconectada no se puede cambiar desde la web. Qué alertas
+  siguen, en «Alertas».
 - **Probar las salidas** (en el panel, bajo «Ajustes de la instalación»; solo si el
   firmware anuncia la capacidad `prueba`): para comprobar el cableado recién hecho. Una
   tabla con cada salida instalada: su GPIO, a qué nivel se activa, el nivel que el
@@ -593,6 +638,7 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | Humedad o temperatura fuera de consigna | el valor de control lleva más de 30 min seguidos por debajo de objetivo − banda o por encima de objetivo + banda | vuelve a la banda | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | CO₂ por encima del máximo | lleva más de 30 min seguidos por encima de `co2.maximo_ppm` | baja del máximo | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | *(las tres de consigna)* | en pausa de mantenimiento (`pausa.activa`) no se evalúan: los 30 min empiezan de cero al terminar la pausa | una alerta ya activa no se resuelve durante la pausa | |
+| *(caja fuera de servicio)* | con `fuera_de_servicio: true` en `/api/estado` no saltan las de humedad, temperatura y CO₂, ni la de actuador en tiempo máximo, ni la de actuador sin efecto: la caja no regula a propósito. Las de **sin conexión**, **fallo de sensor** y **reinicio** siguen: la placa sigue encendida y midiendo, y conviene saberlo antes de volver a usarla | las de clima y de actuadores que estuvieran activas se resuelven al ponerla fuera de servicio (no se repiten durante semanas); al reactivarla las esperas empiezan de cero | |
 | Actuador en tiempo máximo | un mismo actuador llega a `tiempo_maximo` 3 veces en una hora (se cuentan sus eventos `tiempo_maximo` del registro) | hay menos de 3 en la última hora | `SETOPS_ALERTA_TIEMPO_MAXIMO_VECES` (3) y `SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN` (60) |
 | Reinicio por perro guardián o caída de tensión | `diagnostico.motivo_reinicio` es `perro_guardian` o `caida_tension` y la estación lleva menos de 30 min en marcha; sin espera | aguanta 30 min sin volver a reiniciarse | `SETOPS_ALERTA_REINICIO_MIN` (30) |
 
@@ -669,6 +715,7 @@ npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)
 npm run simulador -- --token               # las escrituras piden esa contraseña como token
+npm run simulador -- --fuera-de-servicio   # la última estación arranca fuera de servicio
 npm run simulador -- --ayuda
 ```
 
@@ -684,11 +731,15 @@ el CO₂ sin lectura hasta la siguiente medida.
 Y la pausa de mantenimiento (`POST` y `DELETE /api/pausa`), como el firmware: todo
 apagado con el motivo `pausa`, los bloqueos siguen contando y al terminar se hace entera
 la renovación que quedó a medias.
+Y el fuera de servicio (`GET` y `PUT /api/servicio`), como el firmware: todo apagado con
+el motivo `fuera_de_servicio` hasta reactivarla, sin pausa ni prueba mientras dure, y
+guardado como en la NVS (`<nombre>.servicio.json`, junto a consignas y ajustes), así que
+sobrevive a reiniciar el simulador y a su `POST /api/ota`.
 Y la prueba de salidas (`POST /api/prueba`), con los mismos límites y rechazos que el
 firmware y siempre con la contraseña de `--clave-ota`; el estado lleva `prueba` y la
 `salida` de cada actuador (los GPIO del firmware, activas a nivel alto).
 Con `--token` anuncia `auth: "token"` y `PUT /api/consignas`, `PUT /api/ajustes`,
-`POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` responden `401` sin `Authorization: Bearer` con la contraseña
+`PUT /api/servicio`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` responden `401` sin `Authorization: Bearer` con la contraseña
 de `--clave-ota` (por defecto `simulador`), como una placa con esa casilla marcada: en el
 panel aparece «Token de la estación» y ahí se escribe.
 Y `POST /api/ota`, con la contraseña `simulador` (otra con `--clave-ota CLAVE`, o
@@ -742,8 +793,11 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/historico.ts` | Lecturas por minuto y resúmenes por hora: guardarlos y leerlos agregados por rango, y la caché del panel |
+| `src/lib/ajustes-en-cache.ts` | Ajustes de la instalación del panel, guardados un minuto por estación para no pedirlos a la placa en cada refresco |
+| `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día, en pausa o sin respuesta, con la hora de los datos |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar y retención (`SETOPS_RETENCION_DIAS`) |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
+| `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |

@@ -116,6 +116,10 @@ void prueba_a_json(const char* actuador, uint32_t restante_s, JsonObject destino
   destino["restante_s"] = actuador != nullptr ? restante_s : 0;
 }
 
+void servicio_a_json(bool fuera_de_servicio, JsonObject destino) {
+  destino["fuera_de_servicio"] = fuera_de_servicio;
+}
+
 void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino) {
   destino["motivo_reinicio"] = diagnostico.motivo_reinicio;
   destino["memoria_libre_bytes"] = diagnostico.memoria_libre_bytes;
@@ -206,6 +210,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   pausa_a_json(estado.pausa_activa, estado.pausa_restante_s, destino["pausa"].to<JsonObject>());
   prueba_a_json(estado.prueba_actuador, estado.prueba_restante_s,
                 destino["prueba"].to<JsonObject>());
+  destino["fuera_de_servicio"] = estado.fuera_de_servicio;
 }
 
 std::string serializar_estado(const Instantanea& estado) {
