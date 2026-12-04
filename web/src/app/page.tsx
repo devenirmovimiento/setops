@@ -1,4 +1,5 @@
 import { alertasActivas, motorAlertas } from "@/lib/alertas";
+import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { cultivoEnCurso } from "@/lib/cultivos";
 import { historicoEnCache } from "@/lib/historico";
@@ -13,6 +14,11 @@ import { TarjetaPortada } from "./componentes/tarjeta-portada";
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
 export const dynamic = "force-dynamic";
+
+/** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
+function horaDeLosDatos(lecturas: { ahora: number }[]): number {
+  return lecturas.reduce((max, l) => Math.max(max, l.ahora), 0) || Date.now();
+}
 
 export default async function Inicio() {
   const estaciones = listarEstaciones();
@@ -29,11 +35,13 @@ export default async function Inicio() {
   );
   const alertas = alertasActivas();
   const zona = zonaHoraria();
+  const datos = horaDeLosDatos(lecturas);
   const resumen = resumenPortada({
     estaciones: lecturas.length,
     conectadas: lecturas.filter((l) => l.conexion === "conectada").length,
     alertas: alertas.length,
     cultivos: lecturas.filter((l) => l.cultivo).length,
+    fueraDeServicio: lecturas.filter((l) => fueraDeServicio(l.vivo.estado)).length,
   });
   const canales = motorAlertas().canales();
 
@@ -42,7 +50,7 @@ export default async function Inicio() {
       <section>
         <div className="titulo-seccion">
           <h1>Estaciones</h1>
-          <AutoRefresco segundos={5} />
+          <AutoRefresco segundos={5} datos={datos} zona={zona} />
         </div>
         {lecturas.length > 0 ? (
           <p className="resumen-portada" data-resumen>

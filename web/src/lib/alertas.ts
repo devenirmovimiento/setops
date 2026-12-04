@@ -10,9 +10,16 @@
 // tiempo máximo varias veces en una hora (lo cuenta en el registro de eventos,
 // src/lib/eventos.ts) y reinicio por perro guardián o caída de tensión. Esperas y
 // umbrales: variables SETOPS_ALERTA_* (web/README.md).
+//
+// Con la caja fuera de servicio (`fuera_de_servicio` en /api/estado) no hay alertas de
+// clima (humedad, temperatura, CO₂) ni de actuadores (tiempo máximo, sin efecto): no
+// regula a propósito, y las que estuvieran activas se dan por resueltas para que no se
+// repitan cada 6 h durante semanas. Las de conexión, fallo de sensor y reinicio siguen:
+// la placa sigue encendida y midiendo, y un sensor caído o una placa que se reinicia sola
+// conviene saberlo antes de volver a usar la caja.
 
 import type { DatabaseSync } from "node:sqlite";
-import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, nombreOrigenFallo } from "./api-estacion/tipos";
+import { CODIGO_SIN_EFECTO, NOMBRES_ACTUADOR, fueraDeServicio, nombreOrigenFallo } from "./api-estacion/tipos";
 import {
   canalesDesdeEntorno,
   describirErrorCanal,
@@ -331,7 +338,16 @@ export class MotorAlertas {
       }
     }
 
-    if (!apagada("tiempo_maximo")) {
+    // Lo demás sale de la última respuesta: solo vale si es reciente y de esta estación.
+    const estado = vivo?.estado;
+    const hayDatos = conexion === "conectada" && !!estado && vivo?.avisoGrave?.tipo !== "otra_estacion";
+    // Fuera de servicio no regula a propósito: ni clima ni actuadores (cabecera del archivo).
+    const fuera = hayDatos && fueraDeServicio(estado);
+
+    if (!apagada("tiempo_maximo") && fuera) {
+      // Sin condiciones: lo que hubiera activo se resuelve.
+      evaluadas.add("tiempo_maximo");
+    } else if (!apagada("tiempo_maximo")) {
       evaluadas.add("tiempo_maximo");
       const veces = new Map<string, number>();
       const desde_s = Math.floor((ahora - this.config.tiempoMaximoVentanaMs) / 1000);
@@ -360,13 +376,11 @@ export class MotorAlertas {
       }
     }
 
-    // Lo demás sale de la última respuesta: solo vale si es reciente y de esta estación.
-    const estado = vivo?.estado;
-    const hayDatos = conexion === "conectada" && !!estado && vivo?.avisoGrave?.tipo !== "otra_estacion";
-
     if (!apagada("fallo_sensor") && hayDatos) {
       evaluadas.add("fallo_sensor");
       for (const f of estado.fallos) {
+        // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa.
+        if (fuera && f.codigo === CODIGO_SIN_EFECTO) continue;
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
@@ -390,7 +404,12 @@ export class MotorAlertas {
     // veredicto. Lo que iba camino de ser alerta empieza de cero al terminar, y una alerta
     // que ya estaba activa ni se resuelve ni se repite por lo que pase en la pausa.
     const enPausa = estado?.pausa?.activa === true;
-    if (!sinConsigna && hayDatos && consignas && !enPausa) {
+    if (!sinConsigna && fuera) {
+      // Veredicto sin condiciones: nada va camino de ser alerta y lo activo se resuelve.
+      evaluadas.add("humedad");
+      evaluadas.add("temperatura");
+      evaluadas.add("co2");
+    } else if (!sinConsigna && hayDatos && consignas && !enPausa) {
       const { humedad_pct, temperatura_c, co2_ppm } = estado.control;
       // Sin lectura (sensor caído) no hay veredicto: una alerta activa no se da por resuelta.
       if (humedad_pct !== null) {

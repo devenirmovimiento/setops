@@ -27,6 +27,10 @@ PausaMantenimiento pausa;
 uint32_t reloj;
 PruebaSalidas prueba;
 uint64_t reloj_ms;
+bool fuera_de_servicio;
+bool servicio_guardado_ok;
+int servicios_guardados;
+bool ultimo_servicio_guardado;
 
 Instantanea foto_base() {
   Instantanea f;
@@ -149,6 +153,16 @@ void setUp() {
   entorno.prueba = &prueba;
   entorno.reloj_ms = []() { return reloj_ms; };
   entorno.clave_actualizacion = "clave-de-la-caja";
+  fuera_de_servicio = false;
+  servicio_guardado_ok = true;
+  servicios_guardados = 0;
+  ultimo_servicio_guardado = false;
+  entorno.fuera_de_servicio = &fuera_de_servicio;
+  entorno.guardar_fuera_de_servicio = [](bool fuera) {
+    servicios_guardados++;
+    ultimo_servicio_guardado = fuera;
+    return servicio_guardado_ok;
+  };
 }
 
 void tearDown() {}
@@ -161,7 +175,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"rafagas\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -171,7 +185,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(8, lista.size());
+  TEST_ASSERT_EQUAL(9, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -179,10 +193,11 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::CALIBRACION_CO2, lista[4].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PAUSA, lista[5].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PRUEBA, lista[6].as<const char*>());
-  TEST_ASSERT_EQUAL_STRING(capacidad::RAFAGAS, lista[7].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::FUERA_DE_SERVICIO, lista[7].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::RAFAGAS, lista[8].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,rafagas", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -211,7 +226,8 @@ void test_estado_con_todo_en_orden() {
       "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
       "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262},"
       "\"pausa\":{\"activa\":false,\"restante_s\":0},"
-      "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0}}";
+      "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
+      "\"fuera_de_servicio\":false}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -251,7 +267,8 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
       "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
       "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262},"
       "\"pausa\":{\"activa\":false,\"restante_s\":0},"
-      "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0}}";
+      "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
+      "\"fuera_de_servicio\":false}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -1084,6 +1101,161 @@ void test_estado_lleva_la_prueba_y_la_salida_de_cada_actuador() {
 
 // ---- Token de las escrituras -------------------------------------------------------
 
+// --- /api/servicio ---
+
+const char* const RUTA_SERVICIO = "/api/servicio";
+const char* const FUERA = "{\"fuera_de_servicio\":true}";
+const char* const EN_SERVICIO = "{\"fuera_de_servicio\":false}";
+
+void test_servicio_se_lee_se_pone_fuera_y_se_reactiva() {
+  Respuesta r = pedir("GET", RUTA_SERVICIO);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(EN_SERVICIO, r.cuerpo.c_str());
+
+  r = put(FUERA, "application/json", RUTA_SERVICIO);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(FUERA, r.cuerpo.c_str());
+  TEST_ASSERT_TRUE(fuera_de_servicio);
+  TEST_ASSERT_EQUAL(1, servicios_guardados);
+  TEST_ASSERT_TRUE(ultimo_servicio_guardado);
+  TEST_ASSERT_EQUAL_STRING(FUERA, pedir("GET", RUTA_SERVICIO).cuerpo.c_str());
+
+  r = put(EN_SERVICIO, "application/json; charset=utf-8", RUTA_SERVICIO);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(EN_SERVICIO, r.cuerpo.c_str());
+  TEST_ASSERT_FALSE(fuera_de_servicio);
+  TEST_ASSERT_EQUAL(2, servicios_guardados);
+  TEST_ASSERT_FALSE(ultimo_servicio_guardado);
+}
+
+void test_servicio_pedir_lo_que_ya_hay_no_escribe_en_la_nvs() {
+  TEST_ASSERT_EQUAL(200, put(EN_SERVICIO, "application/json", RUTA_SERVICIO).codigo);
+  TEST_ASSERT_EQUAL(0, servicios_guardados);
+  TEST_ASSERT_EQUAL(200, put(FUERA, "application/json", RUTA_SERVICIO).codigo);
+  Respuesta r = put(FUERA, "application/json", RUTA_SERVICIO);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(FUERA, r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(1, servicios_guardados);
+}
+
+void test_servicio_si_no_se_puede_guardar_no_cambia_nada() {
+  // Si no queda en la NVS no se aplica: lo que hace la caja ahora y lo que hará tras un
+  // reinicio no pueden diferir.
+  servicio_guardado_ok = false;
+  espera_error(put(FUERA, "application/json", RUTA_SERVICIO), 500, "error_interno");
+  TEST_ASSERT_FALSE(fuera_de_servicio);
+  // Tampoco al revés: una caja fuera de servicio no vuelve a regular «solo en memoria».
+  fuera_de_servicio = true;
+  espera_error(put(EN_SERVICIO, "application/json", RUTA_SERVICIO), 500, "error_interno");
+  TEST_ASSERT_TRUE(fuera_de_servicio);
+  entorno.guardar_fuera_de_servicio = nullptr;
+  espera_error(put(EN_SERVICIO, "application/json", RUTA_SERVICIO), 500, "error_interno");
+  TEST_ASSERT_TRUE(fuera_de_servicio);
+}
+
+void test_servicio_con_cuerpos_que_no_valen_da_422() {
+  const char* const malos[] = {
+      "{}",                                            // falta
+      "{\"fuera_de_servicio\":1}",                     // un número no es un booleano
+      "{\"fuera_de_servicio\":0}",
+      "{\"fuera_de_servicio\":\"true\"}",
+      "{\"fuera_de_servicio\":null}",
+      "{\"fuera_de_servicio\":true,\"otro\":1}",       // campo desconocido
+      "{\"fuera_servicio\":true}",                     // errata
+  };
+  for (const char* malo : malos) {
+    espera_error(put(malo, "application/json", RUTA_SERVICIO), 422, "servicio_invalido");
+  }
+  TEST_ASSERT_FALSE(fuera_de_servicio);
+  TEST_ASSERT_EQUAL(0, servicios_guardados);
+  // Y fuera de servicio, una petición que no vale no la reactiva.
+  fuera_de_servicio = true;
+  for (const char* malo : malos) {
+    espera_error(put(malo, "application/json", RUTA_SERVICIO), 422, "servicio_invalido");
+  }
+  TEST_ASSERT_TRUE(fuera_de_servicio);
+  TEST_ASSERT_EQUAL(0, servicios_guardados);
+
+  JsonDocument d;
+  deserializeJson(d, put("{\"fuera_de_servicio\":\"si\"}", "application/json", RUTA_SERVICIO).cuerpo);
+  TEST_ASSERT_EQUAL_STRING("fuera_de_servicio", d["error"]["detalles"][0]["campo"].as<const char*>());
+}
+
+void test_servicio_errores_de_forma_metodos_y_arranque() {
+  espera_error(put("{no es json", "application/json", RUTA_SERVICIO), 400, "json_invalido");
+  espera_error(put("[true]", "application/json", RUTA_SERVICIO), 400, "json_invalido");
+  espera_error(put(FUERA, "text/plain", RUTA_SERVICIO), 415, "tipo_no_soportado");
+  espera_error(put(FUERA, nullptr, RUTA_SERVICIO), 415, "tipo_no_soportado");
+  espera_error(put(std::string(CUERPO_MAXIMO + 1, ' '), "application/json", RUTA_SERVICIO), 413,
+               "cuerpo_demasiado_grande");
+  TEST_ASSERT_FALSE(fuera_de_servicio);
+  const char* const metodos[] = {"POST", "DELETE", "PATCH"};
+  for (const char* metodo : metodos) {
+    Respuesta r = pedir(metodo, RUTA_SERVICIO);
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("GET, PUT", r.allow.c_str());
+  }
+  entorno.fuera_de_servicio = nullptr;
+  espera_error(pedir("GET", RUTA_SERVICIO), 503, "ocupado");
+  espera_error(put(FUERA, "application/json", RUTA_SERVICIO), 503, "ocupado");
+  TEST_ASSERT_EQUAL(0, servicios_guardados);
+}
+
+void test_poner_fuera_de_servicio_corta_la_prueba_y_termina_la_pausa() {
+  // Una prueba recién pedida y, además, una pausa en curso.
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}").codigo);
+  TEST_ASSERT_TRUE(prueba.encendida(reloj_ms));
+  pausa.empezar(reloj, 1800);
+
+  TEST_ASSERT_EQUAL(200, put(FUERA, "application/json", RUTA_SERVICIO).codigo);
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+  TEST_ASSERT_FALSE(prueba.encendida(reloj_ms));
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
+  // Al reactivarla no vuelve la pausa vieja.
+  TEST_ASSERT_EQUAL(200, put(EN_SERVICIO, "application/json", RUTA_SERVICIO).codigo);
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
+}
+
+void test_fuera_de_servicio_no_se_admite_ninguna_prueba_ni_pausa() {
+  fuera_de_servicio = true;
+  const char* const ids[] = {"atomizador_a", "atomizador_b", "ventilador", "calentador"};
+  for (const char* id : ids) {
+    std::string cuerpo = std::string("{\"actuador\":\"") + id + "\",\"duracion_s\":1}";
+    espera_error(post_prueba(cuerpo), 409, "fuera_de_servicio");
+    TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+  }
+  // Sin la contraseña sigue siendo un 401: no se dice nada más a quien no la tiene.
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":1}", nullptr), 401,
+               "no_autorizado");
+  espera_error(post_pausa("{\"duracion_s\":600}"), 409, "fuera_de_servicio");
+  TEST_ASSERT_FALSE(pausa.activa(reloj));
+  // Terminar una pausa (que no hay) sigue sin ser un error.
+  TEST_ASSERT_EQUAL(200, pedir("DELETE", "/api/pausa").codigo);
+
+  // En servicio otra vez, las dos vuelven a valer.
+  fuera_de_servicio = false;
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":1}").codigo);
+  TEST_ASSERT_EQUAL(200, post_pausa("{\"duracion_s\":600}").codigo);
+}
+
+void test_estado_lleva_el_fuera_de_servicio() {
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/estado").cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_TRUE(d["fuera_de_servicio"].is<bool>());
+  TEST_ASSERT_FALSE(d["fuera_de_servicio"].as<bool>());
+  foto.fuera_de_servicio = true;
+  foto.ventilador.motivo = motivo::FUERA_DE_SERVICIO;
+  d.clear();
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["fuera_de_servicio"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("fuera_de_servicio",
+                           d["actuadores"]["ventilador"]["motivo"].as<const char*>());
+  // Los sensores siguen midiendo y saliendo.
+  TEST_ASSERT_TRUE(d["sensores"]["sht45"]["ok"].as<bool>());
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 91.2, d["sensores"]["sht45"]["humedad_pct"].as<double>());
+  TEST_ASSERT_EQUAL(734, d["control"]["co2_ppm"].as<int>());
+}
+
 const char* const TOKEN = "clave-secreta-123";
 
 Respuesta escribir(const char* metodo, const char* ruta, const std::string& cuerpo,
@@ -1134,6 +1306,8 @@ void test_token_de_las_escrituras_sale_de_la_clave_de_actualizacion() {
   TEST_ASSERT_TRUE(es_escritura("PUT", "/api/consignas"));
   TEST_ASSERT_TRUE(es_escritura("PUT", "/api/ajustes"));
   TEST_ASSERT_TRUE(es_escritura("POST", "/api/calibracion/co2"));
+  TEST_ASSERT_TRUE(es_escritura("PUT", "/api/servicio"));
+  TEST_ASSERT_FALSE(es_escritura("GET", "/api/servicio"));
   TEST_ASSERT_TRUE(es_escritura("POST", "/api/pausa"));
   TEST_ASSERT_TRUE(es_escritura("DELETE", "/api/pausa"));
   TEST_ASSERT_FALSE(es_escritura("GET", "/api/pausa"));
@@ -1167,6 +1341,16 @@ void test_con_token_las_escrituras_sin_cabecera_o_con_otro_dan_401() {
   TEST_ASSERT_EQUAL(0, ajustes_guardados);
   TEST_ASSERT_EQUAL(0, calibraciones);
   TEST_ASSERT_FALSE(pausa.activa(reloj));
+  // Ni se pone fuera de servicio ni, sobre todo, se reactiva una caja que lo está.
+  espera_no_autorizado(escribir("PUT", "/api/servicio", FUERA, nullptr));
+  espera_no_autorizado(escribir("PUT", "/api/servicio", FUERA, "Bearer otra-clave-distinta"));
+  TEST_ASSERT_FALSE(fuera_de_servicio);
+  fuera_de_servicio = true;
+  espera_no_autorizado(escribir("PUT", "/api/servicio", EN_SERVICIO, nullptr));
+  espera_no_autorizado(escribir("PUT", "/api/servicio", "{no es json", nullptr));
+  TEST_ASSERT_TRUE(fuera_de_servicio);
+  TEST_ASSERT_EQUAL(0, servicios_guardados);
+  fuera_de_servicio = false;
   // Tampoco se termina sin token una pausa en curso.
   pausa.empezar(reloj, 600);
   espera_no_autorizado(escribir("DELETE", "/api/pausa", "", nullptr));
@@ -1215,6 +1399,12 @@ void test_con_token_correcto_las_escrituras_funcionan() {
   r = escribir("DELETE", "/api/pausa", "", "Bearer clave-secreta-123");
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_FALSE(pausa.activa(reloj));
+
+  r = escribir("PUT", "/api/servicio", FUERA, "Bearer clave-secreta-123");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_TRUE(fuera_de_servicio);
+  // Leerlo sigue abierto, como los demás GET.
+  TEST_ASSERT_EQUAL(200, pedir("GET", "/api/servicio").codigo);
 }
 
 void test_con_token_los_get_siguen_abiertos_y_no_lo_ensenan() {
@@ -1338,6 +1528,14 @@ int main(int, char**) {
   RUN_TEST(test_pausar_corta_la_prueba_en_curso);
   RUN_TEST(test_prueba_con_otros_metodos_da_405_y_mientras_arranca_503);
   RUN_TEST(test_estado_lleva_la_prueba_y_la_salida_de_cada_actuador);
+  RUN_TEST(test_servicio_se_lee_se_pone_fuera_y_se_reactiva);
+  RUN_TEST(test_servicio_pedir_lo_que_ya_hay_no_escribe_en_la_nvs);
+  RUN_TEST(test_servicio_si_no_se_puede_guardar_no_cambia_nada);
+  RUN_TEST(test_servicio_con_cuerpos_que_no_valen_da_422);
+  RUN_TEST(test_servicio_errores_de_forma_metodos_y_arranque);
+  RUN_TEST(test_poner_fuera_de_servicio_corta_la_prueba_y_termina_la_pausa);
+  RUN_TEST(test_fuera_de_servicio_no_se_admite_ninguna_prueba_ni_pausa);
+  RUN_TEST(test_estado_lleva_el_fuera_de_servicio);
   RUN_TEST(test_ruta_que_no_existe);
   RUN_TEST(test_token_de_las_escrituras_sale_de_la_clave_de_actualizacion);
   RUN_TEST(test_con_token_las_escrituras_sin_cabecera_o_con_otro_dan_401);

@@ -73,6 +73,22 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
           <ListaCultivos cultivos={cerrados} ahora_s={ahora_s} zona={zona} />
         </section>
       ) : null}
+
+      {cultivos.length > 0 ? (
+        <section className="exportar">
+          <p>
+            Descargar en CSV los cultivos de todas las estaciones, con lo cosechado y la eficiencia:{" "}
+            <a href="/cultivos/cultivos.csv" download>
+              cultivos
+            </a>{" "}
+            y su diario,{" "}
+            <a href="/cultivos/anotaciones.csv" download>
+              anotaciones
+            </a>
+            . Los une la columna <code>cultivo_id</code>.
+          </p>
+        </section>
+      ) : null}
     </>
   );
 }

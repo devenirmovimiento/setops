@@ -28,8 +28,11 @@ EstadoActuador foto(const GuardaTiempo& guarda, uint32_t ahora_s, const char* mo
 enum class Mando { Lazo, PruebaEncendida, PruebaApagada };
 
 Mando mando_de(const EntradasControl& entradas, Actuador actuador) {
-  // La pausa de mantenimiento gana a la prueba: hay alguien con la caja abierta.
-  if (entradas.en_pausa || entradas.prueba != actuador) return Mando::Lazo;
+  // La pausa de mantenimiento gana a la prueba: hay alguien con la caja abierta. Y fuera
+  // de servicio no se enciende nada.
+  if (entradas.en_pausa || entradas.fuera_de_servicio || entradas.prueba != actuador) {
+    return Mando::Lazo;
+  }
   return entradas.prueba_encendida ? Mando::PruebaEncendida : Mando::PruebaApagada;
 }
 
@@ -42,13 +45,15 @@ Mando mando_de(const EntradasControl& entradas, Actuador actuador) {
 // Con una prueba de salida (`mando`) no se miran ni el sensor ni la consigna, pero los dos
 // bloqueos siguen mandando y el tiempo encendido cuenta para el máximo. La prueba no dice
 // nada del efecto (puede ir sin sensor): el vigilante ni toma referencia ni cuenta ciclos.
+// `motivo_parada` es el motivo de esa parada pedida por la persona (`pausa` o
+// `fuera_de_servicio`), o nullptr si no hay ninguna.
 // `en_reposo` (solo los atomizadores, entre dos ráfagas) también añade solo apagado: sigue
 // haciendo falta (`pide`), así que ni es «en consigna» ni toca la cuenta del vigilante.
 EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto, bool sensor_ok,
-                                  bool pide, bool en_pausa, bool en_reposo, Mando mando,
-                                  double valor,
-                                  double subida_minima, uint32_t ahora_s, uint32_t maximo_s,
-                                  uint32_t pausa_s) {
+                                  bool pide, const char* motivo_parada, bool en_reposo,
+                                  Mando mando, double valor, double subida_minima,
+                                  uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s) {
+  const bool en_pausa = motivo_parada != nullptr;
   bool permitido = efecto.permite(ahora_s);
   bool estaba_bloqueado = guarda.bloqueado();
   bool en_prueba = mando != Mando::Lazo;
@@ -66,7 +71,7 @@ EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto,
     efecto.en_consigna();
   }
   const char* motivo = encendido ? (en_prueba ? motivo::PRUEBA : motivo::BAJO_CONSIGNA)
-                       : en_pausa           ? motivo::PAUSA
+                       : en_pausa           ? motivo_parada
                        : efecto.bloqueado() ? motivo::SIN_EFECTO
                        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
                        : en_prueba          ? motivo::PRUEBA
@@ -248,7 +253,11 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                                               const Consignas& consignas) {
   const uint32_t ahora = entradas.ahora_s;
   const uint32_t pausa = segundos(consignas.max_pausa_s);
-  const bool en_pausa = entradas.en_pausa;
+  // Fuera de servicio es, para el lazo, una pausa sin final y con otro motivo.
+  const bool en_pausa = entradas.en_pausa || entradas.fuera_de_servicio;
+  const char* motivo_parada = entradas.fuera_de_servicio ? motivo::FUERA_DE_SERVICIO
+                              : entradas.en_pausa        ? motivo::PAUSA
+                                                         : nullptr;
 
   // Humedad y temperatura salen del SHT45. Sin él no se pide nada, y al volver se
   // decide de nuevo desde apagado. Igual durante la pausa de mantenimiento.
@@ -274,18 +283,18 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
 
   const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
   salidas_.atomizador_a = decidir_por_sensor(
-      guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_, en_pausa,
+      guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_, motivo_parada,
       en_reposo, mando_de(entradas, Actuador::AtomizadorA), entradas.humedad_pct,
       SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   salidas_.atomizador_b = decidir_por_sensor(
-      guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_, en_pausa,
+      guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_, motivo_parada,
       en_reposo, mando_de(entradas, Actuador::AtomizadorB), entradas.humedad_pct,
       SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   rafagas_.atomizando(salidas_.atomizador_a.encendido || salidas_.atomizador_b.encendido);
 
   if (entradas.calentador_instalado) {
     salidas_.calentador = decidir_por_sensor(
-        guarda_calentador_, efecto_calentador_, entradas.sht45_ok, pide_calor_, en_pausa,
+        guarda_calentador_, efecto_calentador_, entradas.sht45_ok, pide_calor_, motivo_parada,
         false, mando_de(entradas, Actuador::Calentador), entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
   } else {
@@ -328,7 +337,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   }
   const char* motivo_ventilador =
       ventilando ? (en_prueba ? motivo::PRUEBA : co2_alto_ ? motivo::CO2_ALTO : motivo::RENOVACION)
-      : en_pausa                       ? motivo::PAUSA
+      : en_pausa                       ? motivo_parada
       : guarda_ventilador_.bloqueado() ? motivo::TIEMPO_MAXIMO
       : en_prueba                      ? motivo::PRUEBA
       : !entradas.scd40_ok             ? motivo::FALLO_SENSOR

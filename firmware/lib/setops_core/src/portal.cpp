@@ -86,6 +86,7 @@ CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPor
   cambios.valido = true;
   cambios.nombre = nombre;
   cambios.calentador = formulario.calentador;
+  cambios.fuera_de_servicio = formulario.fuera_de_servicio;
   // Misma red y sin contraseña nueva: se conserva la guardada.
   cambios.guardar_wifi = !(ssid == estado.ssid && clave.empty());
   cambios.ssid = ssid;
