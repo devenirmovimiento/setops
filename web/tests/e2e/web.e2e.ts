@@ -150,6 +150,47 @@ describe("web contra el simulador", () => {
     }
   }, 60_000);
 
+  it("una caja fuera de servicio se ve en el panel y en la portada, sigue midiendo y se puede reactivar", async () => {
+    const { id, sim } = e.estaciones.caja1;
+    const seccion = (pagina: string) => /<section id="servicio">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
+    const antes = await html(`/estaciones/${id}`);
+    expect(seccion(antes)).toContain('data-servicio="en-servicio"');
+    expect(seccion(antes)).toMatch(/Estado: <strong>En servicio<\/strong>/);
+    expect(seccion(antes)).toContain(">Poner fuera de servicio…</button>");
+    expect(antes).not.toContain("insignia-servicio");
+
+    sim.estacion.cambiarServicio(true);
+    try {
+      // El panel lo enseña en cuanto el recolector vuelve a sondear (cada 10 s).
+      let pagina = "";
+      for (let i = 0; i < 30 && !seccion(pagina).includes('data-servicio="fuera"'); i++) {
+        await new Promise((ok) => setTimeout(ok, 1000));
+        pagina = await html(`/estaciones/${id}`);
+      }
+      expect(seccion(pagina)).toContain('data-servicio="fuera"');
+      expect(seccion(pagina)).toMatch(/Estado: <strong>Fuera de servicio<\/strong>/);
+      expect(seccion(pagina)).toContain(">Poner en servicio…</button>");
+      // En la cabecera, con texto; todo apagado con su motivo; y las medidas siguen.
+      expect(pagina).toMatch(/<h1>caja1<\/h1><span class="insignia-servicio"[^>]*>Fuera de servicio<\/span>/);
+      expect(pagina.match(/<span class="detalle">fuera de servicio/g)).toHaveLength(4);
+      expect(pagina).not.toContain('<span class="estado">encendido</span>');
+      expect(pagina).toMatch(/<dt>Humedad<\/dt><dd>\d/);
+      // Ni pausa ni prueba mientras dure.
+      expect(/<section id="pausa">([\s\S]*?)<\/section>/.exec(pagina)?.[1]).not.toContain("<form");
+      expect(pagina).toContain("caja fuera de servicio");
+
+      const portada = await html("/");
+      const tarjeta = /<li[^>]*data-estacion="caja1"[\s\S]*?<\/li>\s*(?=<li[^>]*data-estacion|<\/ul>)/.exec(portada)?.[0] ?? "";
+      expect(tarjeta).toContain('<span class="insignia-servicio" data-servicio="fuera">Fuera de servicio</span>');
+      expect(portada).toContain(`href="/estaciones/${id}#servicio"`);
+      expect(portada).toMatch(/<p class="resumen-portada"[^>]*>2 estaciones, 2 conectadas, 1 fuera de servicio · /);
+      // La otra caja no lleva la etiqueta.
+      expect(portada.match(/<span class="insignia-servicio"/g)).toHaveLength(1);
+    } finally {
+      sim.estacion.cambiarServicio(false);
+    }
+  }, 60_000);
+
   it("el panel ofrece probar las salidas, con su advertencia, la contraseña y el nivel de cada pin", async () => {
     const { id } = e.estaciones.caja1;
     const seccion = /<section id="prueba"[^>]*>([\s\S]*?)<\/section>/.exec(await html(`/estaciones/${id}`))?.[1] ?? "";

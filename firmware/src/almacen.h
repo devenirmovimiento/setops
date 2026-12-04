@@ -1,6 +1,7 @@
 // Lo que la estación guarda en NVS: consignas, ajustes de la instalación (si lleva
-// calentador, altitud, autocalibración del CO2), nombre, WiFi, la contraseña de
-// actualización y si esa contraseña protege también las escrituras de la API.
+// calentador, altitud, autocalibración del CO2), si la caja está fuera de servicio,
+// nombre, WiFi, la contraseña de actualización y si esa contraseña protege también las
+// escrituras de la API.
 #pragma once
 
 #include <Arduino.h>
@@ -38,6 +39,13 @@ bool guardar_ajustes(const setops::Ajustes& ajustes);
 // para el portal: cambiarlo conserva los demás ajustes.
 bool leer_calentador();
 bool guardar_calentador(bool instalado);
+
+// Si la caja está fuera de servicio (PUT /api/servicio y el portal): no regula nada hasta
+// que se reactive. En servicio de fábrica. Vive en la NVS, que ni un reinicio ni una
+// actualización por WiFi tocan.
+bool leer_fuera_de_servicio();
+// Guarda y relee para comprobar. false si no quedó escrito.
+bool guardar_fuera_de_servicio(bool fuera);
 
 // Contraseña de la actualización por WiFi (POST /api/ota). Vacía si no hay o no vale.
 std::string leer_clave_ota();

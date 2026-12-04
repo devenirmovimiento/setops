@@ -135,6 +135,12 @@ struct EntradasControl {
   // se mira.
   Actuador prueba = Actuador::Ninguno;
   bool prueba_encendida = false;
+  // Caja fuera de servicio (`PUT /api/servicio`, guardado en NVS): montada pero sin usar.
+  // Todo apagado con el motivo `fuera_de_servicio` hasta que la persona la reactive, pasen
+  // los días que pasen y se reinicie las veces que se reinicie. Como la pausa, solo añade
+  // apagado (máximos, pausas de seguridad y `sin_efecto` siguen contando), gana a la
+  // pausa en el motivo y con ella tampoco se mira la prueba de salidas.
+  bool fuera_de_servicio = false;
 };
 
 struct SalidasControl {
@@ -153,7 +159,9 @@ void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto);
 // encienden hasta que el SHT45 da una lectura válida, salvo por una prueba de salida
 // (`EntradasControl::prueba`), que dura segundos. Con `en_pausa` no enciende nada;
 // al terminar decide de nuevo desde apagado y hace entera la renovación que quedó a medias
-// o que tocaba durante la pausa.
+// o que tocaba durante la pausa. Con `fuera_de_servicio` tampoco, ni siquiera la
+// renovación del arranque; al reactivarla decide desde apagado con las consignas del
+// momento y esa renovación se hace entonces.
 class LazoControl {
  public:
   LazoControl();

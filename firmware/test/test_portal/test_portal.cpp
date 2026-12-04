@@ -127,6 +127,17 @@ void test_calentador_pasa_tal_cual() {
   TEST_ASSERT_TRUE(c.calentador);
 }
 
+void test_fuera_de_servicio_pasa_tal_cual_y_no_pide_la_actual() {
+  FormularioPortal f = formulario_base();
+  CambiosPortal c = validar_portal(f, estado_con_clave());
+  aceptado(c);
+  TEST_ASSERT_FALSE(c.fuera_de_servicio);
+  f.fuera_de_servicio = true;
+  c = validar_portal(f, estado_con_clave());
+  aceptado(c);
+  TEST_ASSERT_TRUE(c.fuera_de_servicio);
+}
+
 void test_formato_de_la_clave_ota_nueva() {
   FormularioPortal f = formulario_base();
   const char* malas[] = {"corta", "con espacio", "con\ttab", "tíldes-aquí"};
@@ -337,6 +348,7 @@ int main(int, char**) {
   RUN_TEST(test_clave_wifi_vacia_o_de_8_a_63);
   RUN_TEST(test_misma_red_sin_clave_conserva_la_wifi);
   RUN_TEST(test_calentador_pasa_tal_cual);
+  RUN_TEST(test_fuera_de_servicio_pasa_tal_cual_y_no_pide_la_actual);
   RUN_TEST(test_formato_de_la_clave_ota_nueva);
   RUN_TEST(test_sin_clave_guardada_todo_como_antes);
   RUN_TEST(test_token_sin_clave_no_se_puede_marcar);
