@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   // Cada página pone el suyo («Cultivos», el nombre de un cultivo…) y sale «Cultivos · setops».
   title: { default: "setops", template: "%s · setops" },
   description: "Estaciones automatizadas de cultivo de setas",
+  // Web de una red privada: que ningún buscador la indexe si alguna vez queda a la vista.
+  robots: { index: false, follow: false },
 };
 
 // Mismos colores que --fondo en globals.css (claro y oscuro): barra del navegador del móvil.

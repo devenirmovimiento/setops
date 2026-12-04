@@ -43,6 +43,12 @@ publica: «Publicar una versión» en [README.md](README.md).
   `--escenario` con cinco guiones de fallo deterministas: `deposito-que-se-vacia`,
   `wifi-inestable`, `reinicios`, `sensor-intermitente` y `puerta-abierta`. La API que
   sirve no cambia.
+- Cabeceras de seguridad en todas las respuestas (`X-Content-Type-Options`,
+  `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` y una
+  `Content-Security-Policy` que solo permite lo de la propia web; sin HSTS, porque se sirve
+  por HTTP), páginas propias en español de «no encontrado» (404) y de error, con
+  «Reintentar» y un enlace a la portada y sin mensajes internos, y metadatos para que los
+  buscadores no la indexen.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en

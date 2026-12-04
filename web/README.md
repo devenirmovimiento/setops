@@ -140,6 +140,20 @@ inverso con HTTPS (que mande `X-Forwarded-Proto: https`) la cookie se marca adem
 `Secure`; el límite de intentos usa la IP de `X-Forwarded-For`, así que ese proxy debe
 ponerla.
 
+**Cabeceras de seguridad.** Todas las respuestas llevan `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, una `Permissions-Policy` que
+niega cámara, micrófono y geolocalización y una `Content-Security-Policy` que solo admite
+lo que sirve la propia web (scripts y estilos en línea incluidos, porque Next los usa) y
+prohíbe meterla en un marco. Se definen en `src/lib/cabeceras-seguridad.ts` y las pone
+`next.config.ts`; con `next dev` la política añade `'unsafe-eval'` y WebSocket para la
+recarga en caliente. No hay `Strict-Transport-Security`, porque la web se sirve por HTTP:
+si la pones detrás de un proxy con HTTPS, esa cabecera la añade el proxy. Si un proxy
+inverso añade cabeceras propias, que no ponga otra `Content-Security-Policy` ni
+`X-Frame-Options`: el navegador aplicaría las dos. Las páginas no se indexan (`<meta
+name="robots" content="noindex, nofollow">`) y una dirección que no existe responde 404
+con una página propia; un error inesperado muestra una página con «Reintentar» sin el
+mensaje interno, que queda en el registro del servidor.
+
 ```sh
 cd web
 docker compose up -d --build        # usa docker-compose.yml
