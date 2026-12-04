@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { guardarTokenEstacion, type EstadoAccionToken } from "../estaciones/[id]/acciones";
+import { MensajeResultado } from "./compartidos";
 
 /**
  * Token que la estación pide en las escrituras (`auth: "token"`). El guardado no llega
@@ -51,17 +52,20 @@ export function FormularioToken({
           </button>
         ) : null}
       </div>
-      {/* Región estable: el resultado se anuncia al llegar. */}
-      <div role="status">
-        {resultado && !enviando ? (
-          <p className={`resultado ${resultado.ok ? "ok" : "mal"}`}>{resultado.mensaje}</p>
-        ) : !resultado && loPide && !tieneToken ? (
-          <p className="resultado mal">
-            Esta estación pide un token para aceptar cambios y la web no tiene ninguno guardado: hasta que lo
-            escribas aquí no podrá cambiar sus consignas ni sus ajustes, ni calibrar el CO₂, ni pausarla.
-          </p>
-        ) : null}
-      </div>
+      {/* Sin token guardado en una estación que lo pide, se dice en el mismo sitio que el resultado. */}
+      <MensajeResultado
+        resultado={
+          resultado ??
+          (loPide && !tieneToken
+            ? {
+                ok: false,
+                mensaje:
+                  "Esta estación pide un token para aceptar cambios y la web no tiene ninguno guardado: hasta que lo escribas aquí no podrá cambiar sus consignas ni sus ajustes, ni calibrar el CO₂, ni pausarla.",
+              }
+            : null)
+        }
+        enviando={enviando}
+      />
     </form>
   );
 }

@@ -89,7 +89,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 - [x] Copias de seguridad automáticas
 - [x] API de lectura de la web (/api/v1) para integraciones
-- [ ] Métricas en formato Prometheus
+- [x] Métricas en formato Prometheus
 - [x] Simulador más realista y con escenarios
 - [x] Datos de demostración y pruebas de extremo a extremo de los flujos
 - [x] Cabeceras de seguridad y páginas de error
@@ -118,7 +118,7 @@ el uso diario, y «En profundidad», que añade a la vista el resto.
 - [x] Modo diario y modo profundidad: preferencia, conmutador y portada
 - [x] Página de la estación en los dos modos, por grupos y con índice
 - [x] Sistema visual: escalas de tipografía, espaciado y radios
-- [ ] Componentes compartidos: mensajes, secciones, insignias y ayudas
+- [x] Componentes compartidos: mensajes, secciones, insignias y ayudas
 - [ ] Cultivos y página de un cultivo en los dos modos
 - [ ] Formularios de consignas y de ajustes más claros
 - [ ] Estados de carga y de espera

@@ -1,5 +1,5 @@
 // API de lectura de la web para integraciones (docs/api-web.md): `GET /api/v1/estaciones`,
-// `GET /api/v1/estaciones/<id>` y `GET /api/v1/estaciones/<id>/historico`. Solo lee: el
+// `GET /api/v1/estaciones/<id>` y `GET /api/v1/estaciones/<id>/historico` (las métricas de Prometheus, en metricas.ts). Solo lee: el
 // estado en vivo sale de la memoria del recolector (src/lib/recolector.ts) y lo demás de
 // SQLite, así que una integración que pregunte cada pocos segundos no añade ni una
 // petición a las estaciones. El acceso (token y sesión) está en api-v1-acceso.ts.
@@ -37,7 +37,7 @@ function redondear(v: number | null, decimales: number): number | null {
 }
 
 /** Lo que se sabe de cuándo llegó el dato y si la estación responde. */
-function frescura(vivo: EstadoVivo | undefined, ahora: number) {
+export function frescura(vivo: EstadoVivo | undefined, ahora: number) {
   const ultima = vivo?.ultimaRespuesta ?? null;
   return {
     conexion: conexionDe(vivo, ahora) as Conexion,
@@ -46,7 +46,7 @@ function frescura(vivo: EstadoVivo | undefined, ahora: number) {
   };
 }
 
-function controlDe(estado: EstadoEstacion | null) {
+export function controlDe(estado: EstadoEstacion | null) {
   const t = estado?.control.temperatura_c ?? null;
   const hr = estado?.control.humedad_pct ?? null;
   return {

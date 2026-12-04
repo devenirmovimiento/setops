@@ -11,6 +11,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Métricas para Prometheus en `GET /api/v1/metricas` (texto 0.0.4): humedad, temperatura,
+  CO₂, VPD, conexión, actuadores, alertas, WiFi, tiempo en marcha y antigüedad del dato de
+  cada estación, con el mismo acceso que el resto de `/api/v1`. Un valor desconocido no se
+  emite. Ejemplo de `scrape_config` en [docs/api-web.md](docs/api-web.md).
 - Sensor de nivel del depósito (firmware 0.13.0, capacidad `deposito`): casilla «El
   depósito lleva sensor de nivel (flotador)» en los ajustes de la instalación (en
   profundidad), que no sale con un firmware anterior. Con el depósito sin agua, aviso

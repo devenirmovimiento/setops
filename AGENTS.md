@@ -20,6 +20,10 @@
 - La web es local y sin cuenta: nada de servicios en la nube. Base de datos SQLite, y las
   migraciones se aplican solas al arrancar (`prisma migrate deploy` o equivalente), sin
   pasos manuales.
+- Una migración que ya está en `main` no cambia nunca de número ni de contenido: la web
+  desplegada la habrá aplicado. Si al juntar `main` en tu rama los números chocan, la tuya
+  pasa al siguiente libre, detrás de las de `main`; jamás muevas una de `main`. (El
+  2026-12-04 se renumeró una ya aplicada y los despliegues fallaron hasta el #88.)
 - Sin hardware en el sandbox: el firmware tiene que compilar (`pio run`) y su lógica de
   control tiene tests nativos (`pio test -e native`). La web, `npm run build` y tests.
 - Hardware, cableado y materiales: `docs/hardware.md`. Mantenlo al día.

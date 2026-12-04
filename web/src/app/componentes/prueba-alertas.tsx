@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { probarNotificacion, type EstadoFormulario } from "../acciones";
+import { MensajeResultado } from "./compartidos";
 
 /** Botón «Enviar notificación de prueba» y su resultado, canal por canal. */
 export function PruebaAlertas({ hayCanales }: { hayCanales: boolean }) {
@@ -13,11 +14,7 @@ export function PruebaAlertas({ hayCanales }: { hayCanales: boolean }) {
           {enviando ? "Enviando…" : "Enviar notificación de prueba"}
         </button>
       </form>
-      {resultado ? (
-        <p className={resultado.ok ? "aviso" : "error"} role="status">
-          {resultado.mensaje}
-        </p>
-      ) : null}
+      <MensajeResultado resultado={resultado} enviando={enviando} />
     </div>
   );
 }

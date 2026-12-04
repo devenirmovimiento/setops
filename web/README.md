@@ -159,11 +159,12 @@ En Docker, descomenta `SETOPS_CLAVE` en `docker-compose.yml` (mejor desde un arc
 
 **API de lectura para integraciones.** `GET /api/v1/estaciones`, `/api/v1/estaciones/<id>`
 y `/api/v1/estaciones/<id>/historico` dan en JSON la lista de estaciones, el estado en vivo
-de cada una y su histórico, para Home Assistant o un script. Salen de la memoria del
+de cada una y su histórico, para Home Assistant o un script, y `GET /api/v1/metricas` da lo
+que hay en vivo en el formato de texto de Prometheus. Salen de la memoria del
 recolector y de SQLite: nunca preguntan a una estación. Con `SETOPS_CLAVE`, piden la sesión
 o, si defines también `SETOPS_API_TOKEN`, la cabecera `Authorization: Bearer <token>`; ese
 token no abre nada más (ni páginas, ni `/api/copia`, ni acciones). Rutas, acceso, ejemplos
-de respuesta y un sensor `rest` de Home Assistant: [`docs/api-web.md`](../docs/api-web.md).
+de respuesta, un sensor `rest` de Home Assistant y un `scrape_config` de Prometheus: [`docs/api-web.md`](../docs/api-web.md).
 
 **Sin TLS la contraseña y la cookie viajan en claro** por la red: cualquiera que pueda
 escuchar el tráfico de la LAN puede leerlas. Sirve para que no entre cualquiera que pase
@@ -298,6 +299,30 @@ Los campos (`input`, `select`, `textarea`) no estiran solos: en una `.fila` el c
 lleva el sitio que sobra (`flex: 1`, como mínimo 14rem) y dentro de un `.campo` ocupa su
 columna y encoge con ella. Un botón desactivado lleva el cursor de «no disponible»; el de
 «ocupado» es solo para los que dicen que están trabajando con `aria-busy="true"`.
+
+### Componentes compartidos
+
+Lo que se repite en todas las pantallas sale de `src/app/componentes/compartidos.tsx`, con
+sus clases en el bloque 4 de `globals.css`. No se vuelve a escribir a mano:
+
+| Componente | Clase | Para qué |
+|---|---|---|
+| `MensajeResultado` | `.region-resultado`, `.resultado-bien` / `.resultado-mal` | El resultado de una acción (lo que devuelve un `useActionState`). Es una región `role="status"` que está siempre en la página, vacía hasta que llega algo, así que el lector de pantalla lo anuncia al llegar. Lleva la lista de errores si la hay, no enseña el resultado anterior mientras se envía y, con `esperando`, dice lo que pasa mientras tanto. |
+| `Ayuda` | `.ayuda-seccion` | Qué es una sección y para qué sirve. Con `larga` y la `vista` de la pantalla, solo sale en profundidad. La ayuda de un campo sigue siendo `<small className="ayuda">`. |
+| `Vacio` | `.vacio` (recuadro discontinuo) | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… |
+| `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
+| `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título y la ayuda debajo. En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
+| `Insignia` | `.insignia`, `.insignia-bien` / `-aviso` / `-grave` / `-neutro` | Un estado en una píldora, siempre con texto además del color: la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». |
+
+Los formularios que editan algo guardado en la estación (consignas y ajustes de la
+instalación) comparten `useBaseEditable` (`src/app/componentes/usar-base-editable.ts`): lo
+que confirma la estación pasa a ser la base, y si cambia por otro lado sin nada a medio
+editar, el formulario se pone al día. Su lógica, sin React, está en `ponerAlDia`, con tests
+en `tests/componentes-compartidos.test.ts`.
+
+Las clases de estado no se mezclan: `.avisos` (ámbar) son los avisos de una estación,
+`.advertencia` una advertencia suelta de una página y `.error` el texto de un campo inválido;
+ya no hay una clase `.aviso` de éxito.
 
 ## Navegación
 
@@ -1313,7 +1338,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, el mantenimiento (`acciones-mantenimiento.ts`), la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
-| `src/lib/api-v1.ts`, `src/lib/api-v1-acceso.ts`, `src/app/api/v1/` | API de lectura para integraciones ([`docs/api-web.md`](../docs/api-web.md)): respuestas sacadas del recolector y de SQLite, y su acceso con `SETOPS_API_TOKEN` o la sesión |
+| `src/lib/api-v1.ts`, `src/lib/api-v1-acceso.ts`, `src/lib/metricas.ts`, `src/app/api/v1/` | API de lectura para integraciones y métricas de Prometheus ([`docs/api-web.md`](../docs/api-web.md)): respuestas sacadas del recolector y de SQLite, y su acceso con `SETOPS_API_TOKEN` o la sesión |
 | `src/lib/sesion.ts`, `src/proxy.ts`, `src/app/entrar/` | Contraseña de acceso opcional (`SETOPS_CLAVE`): cookie de sesión, límite de intentos, comprobación de cada petición y página de entrada |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
 | `scripts/avisos-terceros.mjs`, `licencias/`, `LICENSE` | Avisos de licencias de terceros que lleva la imagen y copia de la licencia de la raíz |

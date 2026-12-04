@@ -25,6 +25,7 @@ import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
 import { AutoRefresco } from "../../componentes/auto-refresco";
+import { Ayuda, NoDisponible, Seccion, Vacio } from "../../componentes/compartidos";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioConsignas } from "../../componentes/formulario-consignas";
 import { FormularioFirmware } from "../../componentes/formulario-firmware";
@@ -213,23 +214,22 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
 
     anotar: () =>
       cultivo ? (
-        <section id="anotar">
-          <h2>Diario de cultivo</h2>
+        <Seccion id="anotar" titulo="Diario de cultivo">
           <p>
             <Link href={`/cultivos/${cultivo.id}#anotar`} className="boton">
               Anotar
             </Link>
           </p>
           <p className="meta">Una cosecha, una observación o un cambio de fase de «{cultivo.nombre}».</p>
-        </section>
+        </Seccion>
       ) : null,
 
     cultivo: () => (
-      <section id="cultivo">
-        <div className="titulo-seccion">
-          <h2>Cultivo</h2>
-          <Link href={`/cultivos?estacion=${estacion.id}`}>Todos los cultivos</Link>
-        </div>
+      <Seccion
+        id="cultivo"
+        titulo="Cultivo"
+        acciones={<Link href={`/cultivos?estacion=${estacion.id}`}>Todos los cultivos</Link>}
+      >
         {cultivo ? (
           <div className="tarjeta en-curso" data-cultivo={cultivo.nombre}>
             <div className="tarjeta-cabecera">
@@ -274,12 +274,12 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
             ) : null}
           </div>
         ) : (
-          <p className="vacio">
+          <Vacio>
             No hay ningún cultivo en curso en esta estación.{" "}
             <Link href={`/cultivos?estacion=${estacion.id}#nuevo`}>Empezar uno</Link>
-          </p>
+          </Vacio>
         )}
-      </section>
+      </Seccion>
     ),
 
     historico: () => {
@@ -292,10 +292,11 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
         }
       }
       return (
-        <section id="historico">
-          <div className="titulo-seccion">
-            <h2>{profundo ? "Histórico" : "Últimas 24 horas"}</h2>
-            {profundo ? (
+        <Seccion
+          id="historico"
+          titulo={profundo ? "Histórico" : "Últimas 24 horas"}
+          acciones={
+            profundo ? (
               <nav className="rangos" aria-label="Periodo">
                 {(Object.keys(RANGOS_HISTORICO) as RangoHistorico[]).map((r) => (
                   <Link
@@ -310,13 +311,14 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
                   </Link>
                 ))}
               </nav>
-            ) : null}
-          </div>
+            ) : null
+          }
+        >
           {puntos.length === 0 ? (
-            <p className="vacio">
+            <Vacio>
               Todavía no hay histórico en este periodo. Mientras la web está en marcha guarda una lectura por minuto
               de cada estación que responde.
-            </p>
+            </Vacio>
           ) : null}
           <div className="graficas">
             <Grafica
@@ -413,7 +415,7 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
               </div>
             </>
           ) : null}
-        </section>
+        </Seccion>
       );
     },
 
@@ -421,27 +423,26 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
       const incompatible = avisoIncompatible(estacion);
       const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
       return (
-        <section id="consignas">
-          <h2>Cambiar consignas</h2>
+        <Seccion id="consignas" titulo="Cambiar consignas">
           {incompatible ? (
-            <p className="vacio">
+            <NoDisponible>
               No se pueden cambiar las consignas de esta estación desde la web: {incompatible}. Sigue con las que tiene
               guardadas.
-            </p>
+            </NoDisponible>
           ) : sinConsignas ? (
-            <p className="vacio">
+            <NoDisponible>
               El firmware de esta estación no anuncia que admita cambiar las consignas por la API (capacidad{" "}
               <code>consignas</code>). Actualiza su firmware para cambiarlas desde aquí.
-            </p>
+            </NoDisponible>
           ) : c ? (
             <FormularioConsignas estacionId={estacion.id} consignas={c} perfiles={listarPerfiles()} />
           ) : (
-            <p className="vacio">
+            <NoDisponible>
               Todavía no se han podido leer las consignas de esta estación. Cuando responda podrás cambiarlas aquí;
               mientras tanto sigue con las que tiene guardadas.
-            </p>
+            </NoDisponible>
           )}
-        </section>
+        </Seccion>
       );
     },
 
@@ -456,17 +457,15 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
     ),
 
     token: () => (
-      <section id="token">
-        <h2>Token de la estación</h2>
-        <p>
+      <Seccion id="token" titulo="Token de la estación">
+        <Ayuda>
           {loPide
             ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂, pausas, cambios de servicio y de nombre con su token. Verla no lo necesita."
             : "Esta estación no pide token ahora mismo, pero la web guarda uno suyo: se manda con cada cambio. Quítalo si ya no lo usa."}
           {loPide && estacion.tiene_token ? " La web tiene uno guardado." : ""}
-        </p>
+        </Ayuda>
         <FormularioToken estacionId={estacion.id} tieneToken={estacion.tiene_token} loPide={loPide} />
-      </section>
-
+      </Seccion>
     ),
 
     // Los ajustes de la instalación no los guarda el recolector: salen de una caché de un
@@ -498,16 +497,15 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
     firmware: () => {
       const sinOta = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.ota);
       return (
-        <section id="firmware">
-          <h2>Firmware</h2>
+        <Seccion id="firmware" titulo="Firmware">
           <p>
             Versión instalada: <strong>{vivo.estado?.version ?? estacion.version_firmware ?? "desconocida"}</strong>
           </p>
           {sinOta ? (
-            <p className="vacio">
+            <NoDisponible>
               El firmware de esta estación no admite la actualización por WiFi (capacidad <code>ota</code>, desde la
               versión 0.3.0). Hay que flashearla una vez por USB; las siguientes ya se pueden hacer desde aquí.
-            </p>
+            </NoDisponible>
           ) : (
             <>
               <div className="nota-firmware">
@@ -525,29 +523,31 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
               <FormularioFirmware estacionId={estacion.id} maximoBytes={TAMANO_MAXIMO_FIRMWARE} />
             </>
           )}
-        </section>
+        </Seccion>
       );
     },
 
     eventos: () => (
-      <section id="eventos">
-        <div className="titulo-seccion">
-          <h2>{profundo ? "Eventos" : "Últimos eventos"}</h2>
-          {profundo && eventos.total > 0 ? (
+      <Seccion
+        id="eventos"
+        titulo={profundo ? "Eventos" : "Últimos eventos"}
+        acciones={
+          profundo && eventos.total > 0 ? (
             <Link href={`${ruta}/eventos`}>
               {eventos.total > eventos.eventos.length ? `Ver los ${eventos.total} eventos` : "Ver en su página"}
             </Link>
-          ) : null}
-        </div>
+          ) : null
+        }
+      >
         {eventos.eventos.length === 0 ? (
-          <p className="vacio">
+          <Vacio>
             Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios, las pausas,
             las pruebas de salida, los cambios de servicio y los cambios de consignas desde que la web la vigila.
-          </p>
+          </Vacio>
         ) : (
           <ListaEventos eventos={eventos.eventos} zona={zona} />
         )}
-      </section>
+      </Seccion>
     ),
 
     arranques: () => <SeccionArranques registro={recolector().registroArranques(estacion.id)} />,
@@ -555,9 +555,8 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
     alertas: () => {
       const resueltas = alertasResueltas(estacion.id, 10);
       return (
-        <section id="alertas">
-          <h2>Alertas</h2>
-          <p className="vacio">
+        <Seccion id="alertas" titulo="Alertas">
+          <Ayuda>
             {alertas.length === 0
               ? "Ahora no hay ninguna alerta activa en esta estación."
               : "Las alertas activas están arriba, bajo el nombre de la estación."}{" "}
@@ -565,8 +564,8 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
             CO₂ fuera de consigna, un actuador que llega a su tiempo máximo una y otra vez, un reinicio por perro
             guardián o caída de tensión o más de 3 arranques en 24 h. Con la caja fuera de servicio solo saltan las de
             conexión, fallo de sensor y reinicio.
-          </p>
-          <p className="vacio">
+          </Ayuda>
+          <Ayuda larga vista={vista.vista}>
             También avisa de lo que no es un fallo declarado pero huele a avería: un sensor congelado (la humedad o la
             temperatura repiten el mismo valor 45 min con los atomizadores o el calentador encendidos), los dos
             sensores que discrepan (más de 3 °C entre el SHT45 y el SCD40 durante 30 min), el CO₂ que no baja (el
@@ -574,46 +573,44 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
             parado), la WiFi débil (por debajo de −80 dBm durante 30 min) y los atomizadores forzados (en las últimas
             3 h, más del doble de lo habitual a esa hora en los 7 días anteriores con la misma consigna: depósito bajo
             o fuga de humedad).
-          </p>
-          <p className="vacio">
+          </Ayuda>
+          <Ayuda>
             Y recuerda el mantenimiento: rellenar el depósito, cambiar el filtro o los discos, calibrar el CO₂ o limpiar la
             caja cuando pasa su recordatorio. Esas salen arriba como aviso y se resuelven al pulsar «Hecho hoy» en{" "}
             <a href="#mantenimiento">Mantenimiento</a>.
-          </p>
+          </Ayuda>
           {resueltas.length > 0 ? (
             <>
               <h3>Últimas resueltas</h3>
               <AlertasResueltas alertas={resueltas} zona={zona} />
             </>
           ) : null}
-        </section>
+        </Seccion>
       );
     },
 
     informe: () => (
-      <section id="informe">
-        <h2>Informe semanal</h2>
-        <p className="vacio">
+      <Seccion id="informe" titulo="Informe semanal">
+        <Ayuda>
           Lo que pasó cada semana, de lunes a domingo: tiempo en consigna, medias y extremos, horas de cada actuador,
           alertas, reinicios y el cultivo.{" "}
           <Link href={`/informes#estacion-${estacion.id}`}>Ver el informe de la última semana</Link>.
-        </p>
-      </section>
+        </Ayuda>
+      </Seccion>
     ),
 
     quitar: () => (
-      <section id="quitar">
-        <h2>Quitar esta estación</h2>
-        <p className="vacio">
+      <Seccion id="quitar" titulo="Quitar esta estación">
+        <Ayuda>
           La web deja de vigilarla y borra su histórico, sus eventos, sus alertas, su mantenimiento y sus cultivos. La estación sigue
           funcionando sola. Antes de borrar nada se enseña lo que se pierde y se pide confirmación.
-        </p>
+        </Ayuda>
         <p>
           <Link href={`${ruta}/quitar`} className="discreto">
             Quitar de la lista…
           </Link>
         </p>
-      </section>
+      </Seccion>
     ),
   };
 

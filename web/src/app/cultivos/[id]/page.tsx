@@ -13,7 +13,7 @@ import {
 } from "@/lib/cultivos";
 import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { listarPerfiles } from "@/lib/perfiles";
-import { ESTADOS_PROGRAMACION, listarProgramaciones } from "@/lib/programaciones";
+import { ESTADOS_PROGRAMACION, listarProgramaciones, type EstadoProgramacion } from "@/lib/programaciones";
 import { lineaDeTiempo } from "@/lib/recetas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { TablaClima } from "../../componentes/clima-cultivo";
@@ -24,9 +24,17 @@ import {
   FormularioCultivo,
   FormularioProgramacion,
 } from "../../componentes/formularios-cultivo";
-import { dias, porcentaje } from "../../componentes/lista-cultivos";
+import { InsigniaCultivo, dias, porcentaje } from "../../componentes/lista-cultivos";
 import { Migas } from "../../componentes/migas";
+import { Insignia, type TonoInsignia } from "../../componentes/compartidos";
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
+
+const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
+  pendiente: "aviso",
+  aplicada: "bien",
+  fallida: "grave",
+  cancelada: "neutro",
+};
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +75,7 @@ export default async function DetalleCultivo({ params }: Parametros) {
       <section className="panel" data-cultivo={cultivo.nombre}>
         <div className="tarjeta-cabecera">
           <h1>{cultivo.nombre}</h1>
-          <span className="estado-cultivo">{enCurso ? "en curso" : "cerrado"}</span>
+          <InsigniaCultivo enCurso={enCurso} />
         </div>
         <p className="meta">
           En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
@@ -136,7 +144,7 @@ export default async function DetalleCultivo({ params }: Parametros) {
 
       <section id="programadas">
         <h2>Cambios de fase programados</h2>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos máximos) a
           la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto durante 24 h. Necesita
           la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas que tenía, y al volver se
@@ -147,7 +155,9 @@ export default async function DetalleCultivo({ params }: Parametros) {
             {programaciones.map((p) => (
               <li key={p.id} className={`evento programacion-${p.estado}`} data-estado={p.estado}>
                 <time dateTime={new Date(p.cuando * 1000).toISOString()}>{fechaHora.format(new Date(p.cuando * 1000))}</time>
-                <span className="gravedad">{ESTADOS_PROGRAMACION[p.estado]}</span>
+                <Insignia tono={TONO_PROGRAMACION[p.estado]} className="gravedad">
+                  {ESTADOS_PROGRAMACION[p.estado]}
+                </Insignia>
                 <span className="mensaje">
                   {p.fase ? `${p.fase}: ` : ""}
                   {p.perfil_nombre}
@@ -185,7 +195,7 @@ export default async function DetalleCultivo({ params }: Parametros) {
 
       <section id="clima" className="clima-cultivo">
         <h2>Clima del cultivo</h2>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           Lo que ha medido la estación en cada fase (los tramos entre cambios de fase del diario) y en todo el cultivo.
           «En consigna» es el tiempo con la humedad y la temperatura dentro de la banda que había puesta en cada momento,
           y con el CO₂ sin pasar de su máximo; «cobertura», los minutos con lectura guardada sobre los del tramo.
@@ -230,7 +240,7 @@ export default async function DetalleCultivo({ params }: Parametros) {
       {enCurso ? (
         <section>
           <h2>Cerrar el cultivo</h2>
-          <p className="vacio">
+          <p className="ayuda-seccion">
             Al cerrarlo, la estación queda libre para empezar otro. El diario se conserva y se puede seguir anotando.
           </p>
           <FormularioCierre id={cultivo.id} hoy={fechaFormulario(ahora_s, zona)} />

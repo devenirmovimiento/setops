@@ -45,7 +45,7 @@ export default function Recetas() {
 
       <section>
         <h1>Recetas de cultivo</h1>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           Una receta es una lista ordenada de fases, cada una con un perfil de consignas y una duración. Al{" "}
           <Link href="/cultivos#nuevo">empezar un cultivo</Link> con una receta, la web deja programado el cambio de
           perfil de cada fase: la primera se aplica al momento y las siguientes a las 09:00 del día que les toca. Los
@@ -103,7 +103,7 @@ export default function Recetas() {
             })}
           </ul>
         )}
-        <p className="vacio">
+        <p className="ayuda-seccion">
           Editar o borrar una receta no cambia los cultivos que ya se empezaron con ella: sus cambios de fase están en
           la página de cada cultivo.
         </p>

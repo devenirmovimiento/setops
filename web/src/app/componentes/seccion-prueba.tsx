@@ -5,6 +5,7 @@ import { CAPACIDADES, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import type { Conexion } from "@/lib/recolector";
 import { FormularioPrueba } from "./formulario-prueba";
+import { Ayuda, NoDisponible, Seccion } from "./compartidos";
 
 export function SeccionPrueba({
   estacion,
@@ -19,12 +20,17 @@ export function SeccionPrueba({
   if (!tieneCapacidad(estacion, CAPACIDADES.prueba)) return null;
   const incompatible = avisoIncompatible(estacion);
   return (
-    <section id="prueba" className="seccion-prueba">
-      <h2>Probar las salidas</h2>
-      <p>
-        Para comprobar el cableado recién hecho: enciende una salida unos segundos, o la hace parpadear tres veces, y
+    <Seccion
+      id="prueba"
+      className="seccion-prueba"
+      titulo="Probar las salidas"
+      ayuda={
+        <Ayuda>
+          Para comprobar el cableado recién hecho: enciende una salida unos segundos, o la hace parpadear tres veces, y
         la apaga sola. Compara lo que dice la tabla con el LED del relé y con la carga.
-      </p>
+        </Ayuda>
+      }
+    >
       <p className="aviso-prueba" role="note">
         <strong>Enciende la salida de verdad y sin mirar los sensores.</strong> El calentador calienta y los
         atomizadores vibran aunque no haya agua: pruébalos con el depósito lleno y la caja a la vista. Por eso dura
@@ -32,9 +38,9 @@ export function SeccionPrueba({
         misma y pide siempre la contraseña de actualización.
       </p>
       {incompatible ? (
-        <p className="vacio">No se pueden probar las salidas de esta estación desde la web: {incompatible}.</p>
+        <NoDisponible>No se pueden probar las salidas de esta estación desde la web: {incompatible}.</NoDisponible>
       ) : conexion === "desconectada" || !estado ? (
-        <p className="vacio">La estación no responde: no se pueden probar sus salidas desde aquí.</p>
+        <NoDisponible>La estación no responde: no se pueden probar sus salidas desde aquí.</NoDisponible>
       ) : (
         <FormularioPrueba estacionId={estacion.id} estado={estado} />
       )}
@@ -62,6 +68,6 @@ export function SeccionPrueba({
           tienes que leer lo mismo.
         </p>
       </details>
-    </section>
+    </Seccion>
   );
 }

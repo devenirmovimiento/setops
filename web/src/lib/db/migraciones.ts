@@ -336,6 +336,20 @@ export const MIGRACIONES: Migracion[] = [
   },
   {
     id: 15,
+    nombre: "ajustes de la web",
+    sql: `
+      -- Valores sueltos que la web tiene que recordar entre arranques, por clave. P. ej.
+      -- 'informe_semanal_ultima' = última semana ISO cuyo informe ya salió (src/lib/informes.ts).
+      CREATE TABLE ajustes_web (
+        clave TEXT PRIMARY KEY,
+        valor TEXT NOT NULL,
+        -- Segundos Unix del último cambio.
+        actualizado_en INTEGER NOT NULL
+      );
+    `,
+  },
+  {
+    id: 16,
     nombre: "mantenimiento de cada caja",
     sql: `
       -- Mantenimientos hechos en cada caja (src/lib/mantenimiento.ts): rellenar el depósito,
@@ -352,20 +366,6 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX mantenimientos_estacion ON mantenimientos (estacion_id, tipo, fecha DESC);
       -- Horas de atomizador que aguanta el depósito lleno de esta caja. NULL = sin recordatorio.
       ALTER TABLE estaciones ADD COLUMN deposito_horas REAL CHECK (deposito_horas IS NULL OR deposito_horas > 0);
-    `,
-  },
-  {
-    id: 16,
-    nombre: "ajustes de la web",
-    sql: `
-      -- Valores sueltos que la web tiene que recordar entre arranques, por clave. P. ej.
-      -- 'informe_semanal_ultima' = última semana ISO cuyo informe ya salió (src/lib/informes.ts).
-      CREATE TABLE ajustes_web (
-        clave TEXT PRIMARY KEY,
-        valor TEXT NOT NULL,
-        -- Segundos Unix del último cambio.
-        actualizado_en INTEGER NOT NULL
-      );
     `,
   },
   {

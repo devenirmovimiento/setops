@@ -13,27 +13,14 @@ import {
   valoresAjustesDesde,
   type ValoresAjustes,
 } from "@/lib/ajustes-formulario";
+import { MensajeResultado } from "./compartidos";
+import { useBaseEditable } from "./usar-base-editable";
 import {
   calibrarCo2,
   cambiarAjustes,
   type EstadoAccionAjustes,
   type EstadoAccionCalibracion,
 } from "../estaciones/[id]/acciones";
-
-function Resultado({ r }: { r: { ok: boolean; mensaje: string; errores: { campo: string; mensaje: string }[] } }) {
-  return (
-    <div className={r.ok ? "resultado ok" : "resultado mal"} role={r.ok ? "status" : "alert"}>
-      <p className={r.ok ? "aviso" : "error"}>{r.mensaje}</p>
-      {r.errores.length ? (
-        <ul>
-          {r.errores.map((e) => (
-            <li key={`${e.campo}-${e.mensaje}`}>{e.mensaje}</li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
 
 function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
   return (
@@ -59,32 +46,14 @@ export function FormularioAjustes({
   /** El firmware envía altitud y autocalibración al SCD40 (capacidad `calibracion_co2`). */
   sensorConfigurable: boolean;
 }) {
-  const [base, setBase] = useState<Ajustes>(ajustes);
-  const [valores, setValores] = useState<ValoresAjustes>(() => valoresAjustesDesde(ajustes));
   const [resultado, accion, enviando] = useActionState<EstadoAccionAjustes | null, FormData>(cambiarAjustes, null);
-
-  const valoresBase = valoresAjustesDesde(base);
-  const modificado = !iguales(valores, valoresBase);
-
   // Igual que el formulario de consignas: lo confirmado por la estación pasa a ser la
   // base, y si los ajustes cambian por otro lado sin nada a medio editar, se pone al día.
-  const [marcaVista, setMarcaVista] = useState<number | null>(null);
-  const [ajustesVistos, setAjustesVistos] = useState(JSON.stringify(ajustes));
-  if (resultado && resultado.marca !== marcaVista) {
-    setMarcaVista(resultado.marca);
-    if (resultado.ok && resultado.ajustes) {
-      setBase(resultado.ajustes);
-      setValores(valoresAjustesDesde(resultado.ajustes));
-    }
-  }
-  const jsonAjustes = JSON.stringify(ajustes);
-  if (jsonAjustes !== ajustesVistos) {
-    setAjustesVistos(jsonAjustes);
-    if (!modificado && jsonAjustes !== JSON.stringify(base)) {
-      setBase(ajustes);
-      setValores(valoresAjustesDesde(ajustes));
-    }
-  }
+  const { base, valores, setValores, valoresBase, modificado } = useBaseEditable(
+    ajustes,
+    resultado ? { marca: resultado.marca, ok: resultado.ok, valor: resultado.ajustes } : null,
+    { valoresDe: valoresAjustesDesde, iguales },
+  );
 
   const validacion = validarFormularioAjustes(base, valores);
   const erroresAltitud = validacion.ok
@@ -224,7 +193,7 @@ export function FormularioAjustes({
         </span>
       </div>
 
-      {resultado ? <Resultado r={resultado} /> : null}
+      <MensajeResultado resultado={resultado} />
     </form>
   );
 }
@@ -313,7 +282,7 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
         {confirmado ? null : <span className="ayuda">Marca la casilla para poder calibrar.</span>}
       </div>
 
-      {resultado ? <Resultado r={resultado} /> : null}
+      <MensajeResultado resultado={resultado} />
     </form>
   );
 }

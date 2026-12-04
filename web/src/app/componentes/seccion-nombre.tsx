@@ -5,6 +5,7 @@ import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import type { Conexion } from "@/lib/recolector";
 import { FormularioNombre } from "./formulario-nombre";
+import { Ayuda, NoDisponible, Seccion } from "./compartidos";
 
 /** Cómo se cambia el nombre en el portal de configuración de la placa. */
 export function ComoCambiarEnElPortal({ nombre }: { nombre: string }) {
@@ -31,29 +32,33 @@ export function SeccionNombre({
   if (estacion.capacidades === null) return null;
   const incompatible = avisoIncompatible(estacion);
   return (
-    <section id="nombre">
-      <h2>Nombre de la estación</h2>
-      <p>
-        Es como aparece en la web y en la red: <code>{`setops-${estacion.nombre}.local`}</code>. Cambiarlo no toca la WiFi,
+    <Seccion
+      id="nombre"
+      titulo="Nombre de la estación"
+      ayuda={
+        <Ayuda>
+          Es como aparece en la web y en la red: <code>{`setops-${estacion.nombre}.local`}</code>. Cambiarlo no toca la WiFi,
         las consignas ni el histórico, que la web guarda por la MAC de la placa. Si la diste de alta por su nombre{" "}
         <code>.local</code>, la web apunta también la dirección nueva.
-      </p>
+        </Ayuda>
+      }
+    >
       {!tieneCapacidad(estacion, CAPACIDADES.nombre) ? (
-        <p className="vacio" data-sin-capacidad="nombre">
+        <NoDisponible data-sin-capacidad="nombre">
           El firmware de esta estación no admite cambiar el nombre desde la web (capacidad <code>nombre</code>, desde la
           versión 0.11.0). Se cambia en el portal de la placa: <ComoCambiarEnElPortal nombre={estacion.nombre} /> O
           actualiza el firmware en «Firmware» para cambiarlo aquí.
-        </p>
+        </NoDisponible>
       ) : incompatible ? (
-        <p className="vacio">No se puede cambiar el nombre de esta estación desde la web: {incompatible}.</p>
+        <NoDisponible>No se puede cambiar el nombre de esta estación desde la web: {incompatible}.</NoDisponible>
       ) : conexion === "desconectada" ? (
-        <p className="vacio">
+        <NoDisponible>
           La estación no responde: no se le puede cambiar el nombre desde aquí hasta que vuelva. También se puede
           cambiar en el portal de la placa: <ComoCambiarEnElPortal nombre={estacion.nombre} />
-        </p>
+        </NoDisponible>
       ) : (
         <FormularioNombre estacionId={estacion.id} nombre={estacion.nombre} otrosNombres={otrosNombres} />
       )}
-    </section>
+    </Seccion>
   );
 }

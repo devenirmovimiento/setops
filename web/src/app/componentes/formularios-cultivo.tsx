@@ -8,11 +8,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ESPECIES, buscarEspecie } from "@/lib/especies";
 import { anotarEnDiario, cerrar, crear, editar, programarFase, type EstadoCultivo } from "../cultivos/acciones";
-
-function Resultado({ estado }: { estado: EstadoCultivo | null }) {
-  // Región estable: el resultado se anuncia al llegar, no al pintar la página.
-  return <div role="status">{estado ? <p className={estado.ok ? "aviso" : "error"}>{estado.mensaje}</p> : null}</div>;
-}
+import { MensajeResultado } from "./compartidos";
 
 export interface ValoresCultivo {
   id?: number;
@@ -193,7 +189,7 @@ export function FormularioCultivo({
           {enviando ? "Guardando…" : alta ? "Empezar el cultivo" : "Guardar cambios"}
         </button>
       </div>
-      <Resultado estado={estado} />
+      <MensajeResultado resultado={estado} />
     </form>
   );
 }
@@ -211,7 +207,7 @@ export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
           {enviando ? "Cerrando…" : "Cerrar el cultivo"}
         </button>
       </div>
-      <Resultado estado={estado} />
+      <MensajeResultado resultado={estado} />
     </form>
   );
 }
@@ -281,7 +277,7 @@ export function FormularioAnotacion({ cultivoId }: { cultivoId: number }) {
           {enviando ? "Anotando…" : "Anotar"}
         </button>
       </div>
-      <Resultado estado={estado} />
+      <MensajeResultado resultado={estado} />
     </form>
   );
 }
@@ -342,7 +338,7 @@ export function FormularioProgramacion({
           {enviando ? "Programando…" : "Programar"}
         </button>
       </div>
-      <Resultado estado={estado} />
+      <MensajeResultado resultado={estado} />
     </form>
   );
 }

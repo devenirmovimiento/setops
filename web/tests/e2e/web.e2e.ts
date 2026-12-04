@@ -296,7 +296,7 @@ describe("web contra el simulador", () => {
       expect(seccion(pagina)).toMatch(/Estado: <strong>Fuera de servicio<\/strong>/);
       expect(seccion(pagina)).toContain(">Poner en servicio…</button>");
       // En la cabecera, con texto; todo apagado con su motivo; y las medidas siguen.
-      expect(pagina).toMatch(/<h1>caja1<\/h1><span class="insignia-servicio"[^>]*>Fuera de servicio<\/span>/);
+      expect(pagina).toMatch(/<h1>caja1<\/h1><span class="insignia insignia-aviso insignia-servicio"[^>]*>Fuera de servicio<\/span>/);
       expect(pagina.match(/<span class="detalle">Fuera de servicio: la caja no regula nada/g)).toHaveLength(4);
       expect(pagina).not.toContain('<span class="estado">encendido</span>');
       expect(pagina).toMatch(/<dt>Humedad<\/dt><dd>\d/);
@@ -307,11 +307,11 @@ describe("web contra el simulador", () => {
 
       const portada = await html("/");
       const tarjeta = /<li[^>]*data-estacion="caja1"[\s\S]*?<\/li>\s*(?=<li[^>]*data-estacion|<\/ul>)/.exec(portada)?.[0] ?? "";
-      expect(tarjeta).toContain('<span class="insignia-servicio" data-servicio="fuera">Fuera de servicio</span>');
+      expect(tarjeta).toContain('<span class="insignia insignia-aviso insignia-servicio" data-servicio="fuera">Fuera de servicio</span>');
       expect(portada).toContain(`href="/estaciones/${id}#servicio"`);
       expect(portada).toMatch(/<p class="resumen-portada"[^>]*>2 estaciones, 2 conectadas, 1 fuera de servicio · /);
       // La otra caja no lleva la etiqueta.
-      expect(portada.match(/<span class="insignia-servicio"/g)).toHaveLength(1);
+      expect(portada.match(/<span class="insignia insignia-aviso insignia-servicio"/g)).toHaveLength(1);
     } finally {
       sim.estacion.cambiarServicio(false);
     }

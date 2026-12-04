@@ -65,7 +65,7 @@ describe("web con una base sembrada", () => {
   it("la página de un cultivo cerrado muestra sus datos y el diario completo", async () => {
     const pagina = await html(`/cultivos/${siembra.cultivos.cerrado}?vista=profundo`);
     expect(pagina).toContain("<title>Gírgola de demostración · Cultivos · setops</title>");
-    expect(pagina).toMatch(/<span class="estado-cultivo">cerrado<\/span>/);
+    expect(pagina).toMatch(/<span class="insignia insignia-neutro estado-cultivo">cerrado<\/span>/);
     // React separa los trozos de texto con comentarios <!-- -->: se quitan para comparar.
     const texto = pagina.replaceAll("<!-- -->", "");
     expect(texto).toMatch(/<dt>Cosechado<\/dt><dd>1,57 kg en 3 cosechas<\/dd>/);
@@ -85,7 +85,7 @@ describe("web con una base sembrada", () => {
 
   it("la página del cultivo en curso dice el día y ofrece cerrarlo", async () => {
     const pagina = await html(`/cultivos/${siembra.cultivos.enCurso}?vista=diario`);
-    expect(pagina).toMatch(/<span class="estado-cultivo">en curso<\/span>/);
+    expect(pagina).toMatch(/<span class="insignia insignia-bien estado-cultivo">en curso<\/span>/);
     expect(pagina.replaceAll("<!-- -->", "")).toMatch(/<dt>Día<\/dt><dd>\d+, desde el /);
     expect(pagina).toContain("Primeras setas");
     expect(pagina).toContain("<h2>Cerrar el cultivo</h2>");
