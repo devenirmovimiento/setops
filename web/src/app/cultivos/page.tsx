@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -5,8 +6,11 @@ import { listarRecetas, resumenReceta } from "@/lib/recetas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { FormularioCultivo } from "../componentes/formularios-cultivo";
 import { ListaCultivos } from "../componentes/lista-cultivos";
+import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Cultivos" };
 
 /** Cultivos de todas las estaciones y alta de uno nuevo (`?estacion=<id>` la deja elegida). */
 export default async function Cultivos({ searchParams }: { searchParams: Promise<{ estacion?: string | string[] }> }) {
@@ -26,6 +30,8 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
 
   return (
     <>
+      <SubnavegacionCultivos actual="cultivos" />
+
       <section>
         <h1>Cultivos</h1>
         <p className="vacio">
@@ -47,7 +53,7 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
           alta.
         </p>
         {estaciones.length === 0 ? (
-          <p className="vacio">Primero da de alta una estación en la portada.</p>
+          <p className="vacio">Primero da de alta una estación en <Link href="/sistema">Sistema</Link>.</p>
         ) : libres.length === 0 ? (
           <p className="vacio">Todas las estaciones tienen un cultivo en curso: cierra uno para empezar otro.</p>
         ) : (

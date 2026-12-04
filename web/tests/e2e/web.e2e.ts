@@ -175,6 +175,45 @@ describe("web contra el simulador", () => {
     expect(cultivos).toMatch(/<select[^>]*name="receta"[\s\S]*?predefinida:girgola/);
   });
 
+  it("la cabecera marca la sección actual y la portada no lleva administración", async () => {
+    const actual = (pagina: string) =>
+      /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
+    const portada = await html("/");
+    expect(actual(portada)).toBe("Estaciones");
+    expect(portada).not.toContain("Copia de seguridad");
+    expect(portada).not.toContain("Añadir una estación");
+    expect(portada).not.toMatch(/SETOPS_[A-Z_]+/);
+    // Lema y conmutador de tema, en el pie.
+    expect(portada).toMatch(/<footer class="pie">[\s\S]*class="conmutador-tema"[\s\S]*<\/footer>/);
+    expect(actual(await html("/recetas"))).toBe("Cultivos");
+    expect(actual(await html("/cableado"))).toBe("Sistema");
+  });
+
+  it("/sistema tiene sus cuatro secciones", async () => {
+    const pagina = await html("/sistema");
+    const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Copia de seguridad", "Montaje"]);
+    expect(pagina).toContain("Hay 2 estaciones dadas de alta.");
+    expect(pagina).toContain('href="/api/copia"');
+    expect(pagina).toContain('href="/cableado"');
+  });
+
+  it("/cultivos y /recetas llevan la subnavegación con la actual marcada, y cada página su título", async () => {
+    const subnav = (pagina: string) =>
+      /<nav class="subnavegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
+    const titulo = (pagina: string) => /<title>([^<]*)<\/title>/.exec(pagina)?.[1];
+    const cultivos = await html("/cultivos");
+    const recetas = await html("/recetas");
+    const sistema = await html("/sistema");
+    expect(subnav(cultivos)).toBe("Cultivos");
+    expect(subnav(recetas)).toBe("Recetas");
+    expect([titulo(cultivos), titulo(recetas), titulo(sistema)]).toEqual([
+      "Cultivos · setops",
+      "Recetas de cultivo · setops",
+      "Sistema · setops",
+    ]);
+  });
+
   it("una estación inexistente da 404", async () => {
     expect((await e.pedir("/estaciones/999999")).status).toBe(404);
     expect((await e.pedir("/estaciones/no-es-un-id")).status).toBe(404);

@@ -16,12 +16,19 @@ export interface EstadoFormulario {
   mensaje: string;
 }
 
+/** Tras un alta o una búsqueda: la portada (tarjetas), Sistema (recuento) y Cultivos (estaciones libres). */
+function revalidarAltas(): void {
+  revalidatePath("/");
+  revalidatePath("/sistema");
+  revalidatePath("/cultivos");
+}
+
 export async function darDeAlta(_previo: EstadoFormulario | null, datos: FormData): Promise<EstadoFormulario> {
   await exigirSesion();
   const direccion = String(datos.get("direccion") ?? "");
   try {
     const { estacion, nueva } = await darDeAltaPorDireccion(direccion, "manual");
-    revalidatePath("/");
+    revalidarAltas();
     return {
       ok: true,
       mensaje: nueva
@@ -39,7 +46,7 @@ export async function buscar(): Promise<EstadoFormulario> {
   await exigirSesion();
   try {
     const resultados = await buscarEnLaRed(3000);
-    revalidatePath("/");
+    revalidarAltas();
     if (resultados.length === 0) {
       return { ok: true, mensaje: "No se ha encontrado ninguna estación que se anuncie por mDNS." };
     }
@@ -80,7 +87,7 @@ export async function eliminar(datos: FormData): Promise<void> {
     // Sus eventos se borran con ella (ON DELETE CASCADE): la baja queda en el registro del servidor.
     console.info(`[setops] Estación «${estacion.nombre}» (${estacion.mac}) quitada, con su histórico y sus eventos.`);
   }
-  revalidatePath("/");
+  revalidarAltas();
   redirect("/");
 }
 

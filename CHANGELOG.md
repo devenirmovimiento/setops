@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Navegación: la cabecera marca la sección actual entre «Estaciones · Cultivos · Sistema»
+  y muestra cuántas alertas hay activas; el lema y el conmutador de tema pasan a un pie
+  de página. Nueva página «Sistema» (`/sistema`) con el alta y la búsqueda de
+  estaciones, los canales de alerta y su prueba, la copia de seguridad y el enlace a
+  Cableado, que salen de la portada (allí el alta solo aparece mientras no hay ninguna
+  estación). Migas con todos los niveles, subnavegación «Cultivos | Recetas» y un título
+  propio en la pestaña de cada página.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
