@@ -19,6 +19,15 @@ export function nombreCopia(ahora_s: number, zona: string): string {
   return `setops-copia-${p.anio}-${dos(p.mes)}-${dos(p.dia)}-${dos(p.hora)}${dos(p.minuto)}.db`;
 }
 
+/**
+ * Escribe en `ruta` una copia coherente de la base con `VACUUM INTO`. `ruta` no puede
+ * existir (SQLite se niega a sobrescribir). Lo usan la descarga y las copias programadas
+ * (src/lib/copias-programadas.ts).
+ */
+export function volcarBase(db: DatabaseSync, ruta: string): void {
+  db.prepare("VACUUM INTO ?").run(ruta);
+}
+
 export interface OpcionesCopia {
   db?: DatabaseSync;
   zona?: string;
@@ -64,7 +73,7 @@ export async function respuestaCopia(opciones: OpcionesCopia = {}): Promise<Resp
   let tamano: number;
   try {
     const ruta = path.join(carpeta, "setops.db");
-    db.prepare("VACUUM INTO ?").run(ruta);
+    volcarBase(db, ruta);
     archivo = await open(ruta, "r");
     tamano = (await archivo.stat()).size;
   } catch (e) {

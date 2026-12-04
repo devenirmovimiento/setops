@@ -26,6 +26,11 @@ services:
       # Días que se guardan las lecturas por minuto (README.md, «Panel e histórico»). Sin
       # ella no se borra nada; los resúmenes por hora se guardan siempre.
       # SETOPS_RETENCION_DIAS: "365"
+      # Copias automáticas de la base, una al día (README.md, «Base de datos y migraciones»).
+      # Sin SETOPS_COPIAS_DIR no se hacen. Mejor en otro disco: ver el volumen de abajo.
+      # SETOPS_COPIAS_DIR: /copias
+      # SETOPS_COPIAS_HORA: "03:30"
+      # SETOPS_COPIAS_GUARDAR: "14"
       # Contraseña de acceso, opcional (README.md, «Contraseña de acceso»). Sin ella, quien
       # llegue al puerto entra sin más. Mejor en un archivo .env junto a este que aquí.
       # Sin TLS viaja en claro por la red.
@@ -41,6 +46,10 @@ services:
       # SETOPS_TELEGRAM_CHAT: ""
     volumes:
       - setops-datos:/data
+      # Segundo volumen para las copias automáticas (SETOPS_COPIAS_DIR: /copias). Una
+      # carpeta del host en otro disco protege también de perder el de la base; tiene que
+      # poder escribirla el usuario del contenedor.
+      # - /mnt/otro-disco/setops-copias:/copias
 
 volumes:
   setops-datos:
