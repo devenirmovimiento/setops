@@ -248,6 +248,12 @@ void pagina_portal(const String& error) {
   if (almacen::leer_calentador()) pagina += " checked";
   bool hay_clave_ota = !almacen::leer_clave_ota().empty();
   pagina += "> Esta caja lleva calentador</label>"
+            "<label><input type=\"checkbox\" name=\"fuera_de_servicio\" value=\"1\"";
+  if (almacen::leer_fuera_de_servicio()) pagina += " checked";
+  pagina += "> Dejar la caja fuera de servicio</label>"
+            "<small>Montada pero sin usar: no nebuliza, no ventila y no calienta hasta que "
+            "quites esta casilla o la reactives desde la web. Los sensores siguen "
+            "midiendo.</small>"
             "<label for=\"ota\">Contraseña para actualizar el firmware por WiFi</label>"
             "<input type=\"password\" id=\"ota\" name=\"ota\" maxlength=\"64\" "
             "autocomplete=\"new-password\">"
@@ -260,15 +266,15 @@ void pagina_portal(const String& error) {
               "<input type=\"password\" id=\"ota_actual\" name=\"ota_actual\" "
               "maxlength=\"64\" autocomplete=\"current-password\">"
               "<small>Solo hace falta para cambiar o quitar la contraseña, o para cambiar "
-              "la casilla de abajo. La WiFi, el nombre y el calentador se cambian sin "
-              "ella.</small>";
+              "la casilla de abajo. La WiFi, el nombre, el calentador y el fuera de "
+              "servicio se cambian sin ella.</small>";
     pagina += "<label><input type=\"checkbox\" name=\"ota_quitar\" value=\"1\"> Quitar la "
               "contraseña y desactivar la actualización por WiFi</label>";
   }
   pagina += "<label><input type=\"checkbox\" name=\"api_protegida\" value=\"1\"";
   if (almacen::leer_api_protegida()) pagina += " checked";
   pagina += "> Pedir esta contraseña también para cambiar consignas, ajustes, calibrar "
-            "el CO₂ y pausar la caja</label>"
+            "el CO₂, pausar la caja y ponerla fuera de servicio desde la web</label>"
             "<small>La web la pedirá como «token de la estación». Las lecturas siguen "
             "abiertas. Sin HTTPS viaja en claro por la red local.</small>";
   pagina += ""
@@ -282,6 +288,7 @@ void guardar_portal() {
   formulario.clave = web.arg("clave").c_str();
   formulario.nombre = web.arg("nombre").c_str();
   formulario.calentador = web.hasArg("calentador");
+  formulario.fuera_de_servicio = web.hasArg("fuera_de_servicio");
   formulario.clave_ota = web.arg("ota").c_str();
   formulario.quitar_ota = web.hasArg("ota_quitar");
   formulario.api_protegida = web.hasArg("api_protegida");
@@ -301,6 +308,11 @@ void guardar_portal() {
   String ssid = cambios.ssid.c_str();
   bool guardado =
       almacen::guardar_nombre(cambios.nombre) && almacen::guardar_calentador(cambios.calentador);
+  // Solo si cambia, para no gastar una escritura en cada paso por el portal. Se aplica
+  // en el reinicio que viene ahora.
+  if (guardado && cambios.fuera_de_servicio != almacen::leer_fuera_de_servicio()) {
+    guardado = almacen::guardar_fuera_de_servicio(cambios.fuera_de_servicio);
+  }
   if (guardado && cambios.guardar_wifi) {
     guardado = almacen::guardar_wifi(ssid, cambios.clave.c_str());
   }

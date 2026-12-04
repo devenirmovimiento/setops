@@ -35,10 +35,20 @@ function cuenta(n: number, singular: string, plural: string): string {
   return `${n} ${n === 1 ? singular : plural}`;
 }
 
-/** «2 estaciones, 1 conectada · 1 alerta activa · 2 cultivos en curso». */
-export function resumenPortada(r: { estaciones: number; conectadas: number; alertas: number; cultivos: number }): string {
+/**
+ * «2 estaciones, 1 conectada · 1 alerta activa · 2 cultivos en curso». Si alguna está
+ * fuera de servicio se dice tras las conectadas: «…, 2 conectadas, 1 fuera de servicio».
+ */
+export function resumenPortada(r: {
+  estaciones: number;
+  conectadas: number;
+  alertas: number;
+  cultivos: number;
+  fueraDeServicio?: number;
+}): string {
+  const fuera = r.fueraDeServicio ? `, ${r.fueraDeServicio} fuera de servicio` : "";
   return [
-    `${cuenta(r.estaciones, "estación", "estaciones")}, ${cuenta(r.conectadas, "conectada", "conectadas")}`,
+    `${cuenta(r.estaciones, "estación", "estaciones")}, ${cuenta(r.conectadas, "conectada", "conectadas")}${fuera}`,
     cuenta(r.alertas, "alerta activa", "alertas activas"),
     cuenta(r.cultivos, "cultivo en curso", "cultivos en curso"),
   ].join(" · ");

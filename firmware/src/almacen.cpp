@@ -20,6 +20,7 @@ const char* const CLAVE_AJUSTES = "ajustes";
 // Antes de /api/ajustes el portal guardaba aquí si había calentador. Solo se lee para
 // migrarla a CLAVE_AJUSTES.
 const char* const CLAVE_CALENTADOR_ANTIGUA = "calentador";
+const char* const CLAVE_FUERA_DE_SERVICIO = "fuera_serv";
 const char* const CLAVE_OTA = "ota_clave";
 const char* const CLAVE_API_PROTEGIDA = "api_token";
 
@@ -109,6 +110,15 @@ bool guardar_calentador(bool instalado) {
   setops::Ajustes ajustes = leer_ajustes();
   ajustes.calentador_instalado = instalado;
   return guardar_ajustes(ajustes);
+}
+
+bool leer_fuera_de_servicio() { return preferencias.getBool(CLAVE_FUERA_DE_SERVICIO, false); }
+
+bool guardar_fuera_de_servicio(bool fuera) {
+  // Se escribe siempre el valor (no se borra la clave al volver a servicio): así releerlo
+  // distingue «guardado» de «no se pudo escribir».
+  if (preferencias.putBool(CLAVE_FUERA_DE_SERVICIO, fuera) != 1) return false;
+  return preferencias.getBool(CLAVE_FUERA_DE_SERVICIO, !fuera) == fuera;
 }
 
 std::string leer_clave_ota() {

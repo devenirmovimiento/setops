@@ -1231,6 +1231,44 @@ select {
   max-width: 44rem;
 }
 
+/* Fuera de servicio: texto además de color, en la cabecera del panel y en la portada. */
+.insignia-servicio {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border: 1px solid var(--ambar);
+  border-radius: 999px;
+  padding: 0.05rem 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.formulario-servicio {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 44rem;
+}
+
+.formulario-servicio p {
+  margin: 0;
+}
+
+.estado-servicio.fuera {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+
+.formulario-servicio .confirmacion {
+  display: grid;
+  gap: 0.6rem;
+  border: 1px solid var(--borde-campo);
+  border-left: 4px solid var(--ambar);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+}
+
 .formulario-pausa {
   display: grid;
   gap: 0.6rem;

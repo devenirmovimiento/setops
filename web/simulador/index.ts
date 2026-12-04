@@ -26,18 +26,21 @@ Uso: npm run simulador -- [opciones]
   --sin-agua          Depósito vacío desde el arranque: los atomizadores no suben la humedad
                       y a los tres ciclos quedan bloqueados 30 min con «sin_efecto».
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
-  --datos DIR         Carpeta donde cada estación guarda sus consignas y sus ajustes, como
-                      la NVS del ESP32 (por defecto datos/simulador): sobreviven a
-                      reiniciarlo.
-  --fabrica           Borra consignas y ajustes guardados y arranca con los de fábrica.
-  --sin-persistencia  No lee ni guarda consignas ni ajustes: cada arranque, los de fábrica.
+  --fuera-de-servicio La última estación arranca fuera de servicio (montada pero sin usar:
+                      no regula nada), si no tiene otra cosa guardada.
+  --datos DIR         Carpeta donde cada estación guarda sus consignas, sus ajustes y si
+                      está fuera de servicio, como la NVS del ESP32 (por defecto
+                      datos/simulador): sobreviven a reiniciarlo.
+  --fabrica           Borra lo guardado y arranca con los valores de fábrica.
+  --sin-persistencia  No lee ni guarda nada: cada arranque, los valores de fábrica.
   --clave-ota CLAVE   Contraseña de la actualización por WiFi (POST /api/ota) de todas
                       las estaciones (por defecto «simulador»). Con --clave-ota "" la
                       actualización queda desactivada, como en una placa sin contraseña.
                       Al aceptar un firmware la estación deja de responder unos segundos
                       y vuelve con la versión de la imagen (o la siguiente de parche).
-  --token             Las escrituras (PUT /api/consignas, PUT /api/ajustes, POST
-                      /api/calibracion/co2 y POST y DELETE /api/pausa) piden como token
+  --token             Las escrituras (PUT /api/consignas, PUT /api/ajustes, PUT
+                      /api/servicio, POST /api/calibracion/co2 y POST y DELETE
+                      /api/pausa) piden como token
                       la contraseña de --clave-ota,
                       igual que una placa con esa casilla marcada en su portal. Las
                       estaciones anuncian auth "token" y la web pide el token en su panel.
@@ -57,6 +60,7 @@ const { values } = parseArgs({
     "sin-calentador": { type: "boolean", default: false },
     fallo: { type: "string", multiple: true, default: [] },
     "sin-agua": { type: "boolean", default: false },
+    "fuera-de-servicio": { type: "boolean", default: false },
     "sin-mdns": { type: "boolean", default: false },
     datos: { type: "string", default: path.join("datos", "simulador") },
     fabrica: { type: "boolean", default: false },
@@ -99,10 +103,16 @@ for (const [i, nombre] of nombres.entries()) {
     ? undefined
     : path.resolve(values.datos, `${nombre}.ajustes.json`);
   if (archivoConsignas && values.fabrica) rmSync(archivoConsignas, { force: true });
+  const archivoServicio = values["sin-persistencia"]
+    ? undefined
+    : path.resolve(values.datos, `${nombre}.servicio.json`);
   if (archivoAjustes && values.fabrica) rmSync(archivoAjustes, { force: true });
+  if (archivoServicio && values.fabrica) rmSync(archivoServicio, { force: true });
   const sim = await arrancarSimulador({
     archivoConsignas,
     archivoAjustes,
+    archivoServicio,
+    fueraDeServicio: values["fuera-de-servicio"] && i === nombres.length - 1,
     nombre,
     puerto: puertoBase + i,
     conCalentador: i === 0 ? !values["sin-calentador"] : false,
@@ -115,6 +125,7 @@ for (const [i, nombre] of nombres.entries()) {
   console.log(
     `Estación «${nombre}» (${sim.estacion.mac}) en http://127.0.0.1:${sim.puerto}/api/estado` +
       (sim.estacion.actuadores.calentador.instalado ? "" : " · sin calentador") +
+      (sim.estacion.fueraDeServicio ? " · fuera de servicio" : "") +
       (sim.estacion.token() !== null ? " · las escrituras piden token" : "") +
       (archivoConsignas ? ` · consignas en ${path.relative(process.cwd(), archivoConsignas)}` : ""),
   );

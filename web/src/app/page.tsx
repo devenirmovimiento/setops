@@ -1,4 +1,5 @@
 import { alertasActivas, motorAlertas } from "@/lib/alertas";
+import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { cultivoEnCurso } from "@/lib/cultivos";
 import { historicoEnCache } from "@/lib/historico";
@@ -34,6 +35,7 @@ export default async function Inicio() {
     conectadas: lecturas.filter((l) => l.conexion === "conectada").length,
     alertas: alertas.length,
     cultivos: lecturas.filter((l) => l.cultivo).length,
+    fueraDeServicio: lecturas.filter((l) => fueraDeServicio(l.vivo.estado)).length,
   });
   const canales = motorAlertas().canales();
 

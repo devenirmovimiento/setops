@@ -11,10 +11,12 @@ import { fileURLToPath } from "node:url";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
+import { validarServicio } from "../src/lib/api-estacion/servicio";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
 import {
   CAPACIDADES,
   CODIGO_SIN_EFECTO,
+  MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   MOTIVO_PRUEBA,
   REFERENCIA_CO2_MAXIMA_PPM,
@@ -30,6 +32,7 @@ import {
   type InfoEstacion,
   type Pausa,
   type Prueba,
+  type Servicio,
   type SensorId,
 } from "../src/lib/api-estacion/tipos";
 
@@ -56,14 +59,18 @@ export interface OpcionesSimulador {
   archivoConsignas?: string;
   /** Igual que `archivoConsignas`, para los ajustes de la instalación (`/api/ajustes`). */
   archivoAjustes?: string;
+  /** Igual, para si la caja está fuera de servicio (`/api/servicio`). */
+  archivoServicio?: string;
+  /** Arranca fuera de servicio (si no hay nada guardado en `archivoServicio`). */
+  fueraDeServicio?: boolean;
   /**
    * Contraseña de `POST /api/ota`. Sin ella (por defecto) la ruta está desactivada y
    * responde `403`, como el firmware sin contraseña.
    */
   claveOta?: string | null;
   /**
-   * Las escrituras (`PUT /api/consignas`, `PUT /api/ajustes`, `POST /api/calibracion/co2`,
-   * `POST` y `DELETE /api/pausa`) piden `claveOta` como token, igual que el firmware con esa casilla marcada en su
+   * Las escrituras (`PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`, `POST
+   * /api/calibracion/co2`, `POST` y `DELETE /api/pausa`) piden `claveOta` como token, igual que el firmware con esa casilla marcada en su
    * portal. Sin `claveOta` no tiene efecto. Por defecto, apagado.
    */
   tokenEnEscrituras?: boolean;
@@ -211,6 +218,16 @@ export class EstacionSimulada {
   conPausa = true;
   /** Si es `false` imita un firmware sin la prueba de salidas: ni la capacidad ni la ruta ni los grupos. */
   conPrueba = true;
+  /** Si es `false` imita un firmware sin el fuera de servicio: ni la capacidad ni la ruta ni el campo. */
+  conServicio = true;
+  /**
+   * Caja fuera de servicio: no regula nada hasta que se reactive. Como en la NVS del
+   * firmware, sobrevive al reinicio de una actualización (y, con `archivoServicio`, a
+   * reiniciar el simulador). Se cambia con `cambiarServicio()`.
+   */
+  fueraDeServicio = false;
+  /** Para los tests: la «NVS» no deja guardar el cambio de servicio. */
+  falloAlGuardarServicio = false;
   /** Salidas activas a nivel bajo (relés sin puente H/L), como el entorno `esp32dev-reles`. Se cambia en los tests. */
   activoBajo: Partial<Record<IdActuador, boolean>> = {};
   /** Partición de aplicación en marcha; cambia con cada actualización. */
@@ -257,6 +274,7 @@ export class EstacionSimulada {
   private readonly aleatorio: () => number;
   private readonly archivoConsignas: string | null;
   private readonly archivoAjustes: string | null;
+  private readonly archivoServicio: string | null;
 
   constructor(opciones: OpcionesSimulador) {
     this.nombre = opciones.nombre;
@@ -265,6 +283,8 @@ export class EstacionSimulada {
     this.sinAgua = opciones.sinAgua ?? false;
     this.archivoConsignas = opciones.archivoConsignas ?? null;
     this.archivoAjustes = opciones.archivoAjustes ?? null;
+    this.archivoServicio = opciones.archivoServicio ?? null;
+    this.fueraDeServicio = this.leerServicioGuardado(opciones.fueraDeServicio ?? false);
     this.claveOta = opciones.claveOta ?? null;
     this.tokenEnEscrituras = opciones.tokenEnEscrituras ?? false;
     this.reinicioOtaMs = opciones.reinicioOtaMs ?? 2000;
@@ -309,6 +329,47 @@ export class EstacionSimulada {
       console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usan los de fábrica`);
     }
     return fabrica;
+  }
+
+  /** Lo guardado en el archivo, o `fabrica` si no hay nada válido. */
+  private leerServicioGuardado(fabrica: boolean): boolean {
+    const archivo = this.archivoServicio;
+    if (!archivo || !existsSync(archivo)) return fabrica;
+    try {
+      const guardado = JSON.parse(readFileSync(archivo, "utf8")) as { fuera_de_servicio?: unknown };
+      if (typeof guardado?.fuera_de_servicio === "boolean") return guardado.fuera_de_servicio;
+      console.warn(`[simulador] ${archivo} no dice si la caja está fuera de servicio; se usa ${fabrica}`);
+    } catch (e) {
+      console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usa ${fabrica}`);
+    }
+    return fabrica;
+  }
+
+  /** Respuesta de `GET` y `PUT /api/servicio`. */
+  servicio(): Servicio {
+    return { fuera_de_servicio: this.fueraDeServicio };
+  }
+
+  /**
+   * Pone la caja fuera de servicio o la reactiva, como `PUT /api/servicio`: primero se
+   * guarda y solo después se aplica (si no se puede guardar, lanza y no cambia nada). Al
+   * salir de servicio se acaban la pausa y la prueba que hubiera. Apaga al momento; en el
+   * firmware, en el siguiente ciclo del lazo.
+   */
+  cambiarServicio(fuera: boolean): Servicio {
+    if (fuera === this.fueraDeServicio) return this.servicio();
+    if (this.falloAlGuardarServicio) throw new Error("la NVS no responde");
+    if (this.archivoServicio) guardarJson(this.archivoServicio, { fuera_de_servicio: fuera });
+    this.fueraDeServicio = fuera;
+    if (fuera) {
+      this.pausaHasta_s = null;
+      if (this.pruebaEnCurso) {
+        this.finPrueba_s[this.pruebaEnCurso.actuador] = this.uptime_s;
+        this.pruebaEnCurso = null;
+      }
+    }
+    this.controlar(0);
+    return this.servicio();
   }
 
   /** Aplica consignas ya validadas y las guarda (como el firmware en NVS). */
@@ -404,6 +465,9 @@ export class EstacionSimulada {
     const no = (codigo: string, mensaje: string): RechazoPrueba => ({ ok: false, codigo, mensaje });
     const a = this.actuadores[actuador];
     if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
+    if (this.fueraDeServicio) {
+      return no("fuera_de_servicio", "La caja está fuera de servicio; ponla en servicio antes de probar");
+    }
     if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
     if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
     if (a.bloqueo_restante_s > 0) {
@@ -443,6 +507,7 @@ export class EstacionSimulada {
         CAPACIDADES.calibracion_co2,
         ...(this.conPausa ? [CAPACIDADES.pausa] : []),
         ...(this.conPrueba ? [CAPACIDADES.prueba] : []),
+        ...(this.conServicio ? [CAPACIDADES.fuera_de_servicio] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -592,16 +657,18 @@ export class EstacionSimulada {
 
     // Pausa de mantenimiento: nada pide encender. Los tiempos máximos, sus pausas de
     // seguridad y `sin_efecto` siguen contando como si el control no pidiera nada (por eso
-    // no se pasa `efecto`: la caja abierta no demuestra que el actuador sirva).
-    if (this.pausa().activa) {
+    // no se pasa `efecto`: la caja abierta no demuestra que el actuador sirva). Fuera de
+    // servicio es lo mismo sin final y con su motivo, que gana al de la pausa.
+    const parada = this.conServicio && this.fueraDeServicio ? MOTIVO_FUERA_DE_SERVICIO : this.pausa().activa ? MOTIVO_PAUSA : null;
+    if (parada !== null) {
       const m = c.tiempos_maximos;
-      this.mandar(atomizador_a, false, "", MOTIVO_PAUSA, m.atomizadores_s, dt);
-      this.mandar(atomizador_b, false, "", MOTIVO_PAUSA, m.atomizadores_s, dt);
-      this.mandar(calentador, false, "", MOTIVO_PAUSA, m.calentador_s, dt);
-      this.mandar(ventilador, false, "", MOTIVO_PAUSA, m.ventilador_s, dt);
-      // Un actuador bloqueado sigue bloqueado, pero lo que se ve es la pausa.
+      this.mandar(atomizador_a, false, "", parada, m.atomizadores_s, dt);
+      this.mandar(atomizador_b, false, "", parada, m.atomizadores_s, dt);
+      this.mandar(calentador, false, "", parada, m.calentador_s, dt);
+      this.mandar(ventilador, false, "", parada, m.ventilador_s, dt);
+      // Un actuador bloqueado sigue bloqueado, pero lo que se ve es la parada.
       for (const a of [atomizador_a, atomizador_b, calentador, ventilador]) {
-        if (a.instalado) a.motivo = MOTIVO_PAUSA;
+        if (a.instalado) a.motivo = parada;
       }
       this.ventiladorPorCo2 = false;
       // La renovación a medias, o la que toque mientras tanto, se hace entera al terminar.
@@ -761,6 +828,7 @@ export class EstacionSimulada {
       },
       ...(this.conPausa ? { pausa: this.pausa() } : {}),
       ...(this.conPrueba ? { prueba: this.prueba() } : {}),
+      ...(this.conServicio ? { fuera_de_servicio: this.fueraDeServicio } : {}),
     };
   }
 }
@@ -888,6 +956,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       "/api/calibracion/co2": ["POST"],
       ...(estacion.conPausa ? { "/api/pausa": ["POST", "DELETE"] } : {}),
       ...(estacion.conPrueba ? { "/api/prueba": ["POST"] } : {}),
+      ...(estacion.conServicio ? { "/api/servicio": ["GET", "PUT"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -904,11 +973,12 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/info") return enviar(res, 200, estacion.info());
       if (ruta === "/api/estado") return enviar(res, 200, estacion.estado());
       if (ruta === "/api/ajustes") return enviar(res, 200, estacion.ajustes);
+      if (ruta === "/api/servicio") return enviar(res, 200, estacion.servicio());
       return enviar(res, 200, estacion.consignas);
     }
 
-    // PUT /api/consignas, PUT /api/ajustes, POST /api/calibracion/co2 y POST y DELETE
-    // /api/pausa. Con token, antes de mirar el cuerpo, como el firmware.
+    // PUT /api/consignas, PUT /api/ajustes, PUT /api/servicio, POST /api/calibracion/co2 y
+    // POST y DELETE /api/pausa. Con token, antes de mirar el cuerpo, como el firmware.
     const token = estacion.token();
     if (ruta === "/api/prueba") {
       // Siempre la contraseña de actualización, haya o no token, y antes de mirar el cuerpo.
@@ -978,10 +1048,29 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         if ("ok" in hecha) return error(res, 409, hecha.codigo, hecha.mensaje);
         return enviar(res, 200, hecha);
       }
+      if (ruta === "/api/servicio") {
+        const r = validarServicio(cuerpo);
+        if (!r.ok) {
+          return error(res, 422, "servicio_invalido", "La petición no vale; la caja sigue como estaba", r.detalles);
+        }
+        try {
+          return enviar(res, 200, estacion.cambiarServicio(r.fuera_de_servicio));
+        } catch {
+          return error(res, 500, "error_interno", "No se pudo guardar el cambio; la caja sigue como estaba");
+        }
+      }
       if (ruta === "/api/pausa") {
         const r = validarPausa(cuerpo);
         if (!r.ok) {
           return error(res, 422, "pausa_invalida", "La duración no vale; la pausa sigue como estaba", r.detalles);
+        }
+        if (estacion.conServicio && estacion.fueraDeServicio) {
+          return error(
+            res,
+            409,
+            "fuera_de_servicio",
+            "La caja está fuera de servicio: ya está todo apagado, sin límite de tiempo",
+          );
         }
         return enviar(res, 200, estacion.pausar(r.duracion_s));
       }
