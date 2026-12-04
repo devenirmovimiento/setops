@@ -203,6 +203,45 @@ alimenta a la otra y se puede dañar el puerto USB del ordenador.
 - El SCD40 tiene picos de consumo de hasta unos 175 mA a 3,3 V durante la medida, según
   su hoja de datos: alimenta los sensores desde el pin `3V3`, no desde un GPIO.
 
+### Los sensores no aparecen
+
+Si en el panel salen los dos sensores como «no responde» (`sin_respuesta` en 0x44 y en
+0x62), casi nunca están rotos los dos: es el cableado. Desde el firmware 0.10.0 la
+estación mide las dos líneas del bus y lo dice en el mismo panel, medio minuto después,
+con un aviso «Bus I²C» delante de los otros dos (códigos y detalle en `docs/api.md`,
+«Diagnóstico del bus I²C»). Al corregir el cable el aviso se va solo, sin reiniciar.
+
+| El aviso dice | Qué pasa | Qué revisar |
+|---|---|---|
+| «El SCL (GPIO22) no tiene nada conectado» (o el SDA, GPIO21) | Esa línea no llega a ningún sensor | Ese cable: suelto, roto o pinchado en el pin de al lado |
+| «Ni el SDA ni el SCL tienen nada conectado» | No hay ningún sensor al otro lado | Los cuatro cables, y sobre todo el **GND**: con la masa en un pin que no es GND tampoco hay bus |
+| «… está sujeto a masa» | La línea está a 0 V | Un corto con GND, o un sensor al que no le llega **3V3**: sin alimentar, sus resistencias tiran de SDA y SCL hacia abajo |
+| Solo los dos «no responde», sin aviso del bus | Las líneas están bien | La dirección (0x44 y 0x62), el sensor en sí o un cable demasiado largo |
+
+Tres errores de cableado en la placa de 38 pines, los tres vistos al montar la primera
+caja:
+
+- **El GND, en un pin GND de verdad.** La placa tiene tres: uno en la esquina, junto al
+  GPIO23; otro entre el GPIO21 y el GPIO19; y otro entre el GPIO12 y el GPIO13. Usa uno
+  de esos. Hay clones cuya serigrafía pone «GND» en el pin que está junto al `5V`, que en
+  la placa original es `CMD` (uno de los de la flash, abajo): no lo uses. Si dudas, mide
+  continuidad con el multímetro entre el pin y la carcasa metálica del conector USB.
+- **Nada en `CMD`, `CLK`, `SD0`, `SD1`, `SD2` ni `SD3` (GPIO 6 a 11).** Son los seis
+  pines del extremo de la placa donde está el USB, tres a cada lado, y van a la memoria
+  flash de la que arranca el ESP32. Con cualquier cosa conectada ahí la placa no lee su
+  propio programa y se queda en bucle de arranque: por el puerto serie repite
+  `csum err` y `ets_main.c` sin llegar nunca a `[setops] Firmware`. No se ha roto nada:
+  quita el cable y vuelve a arrancar.
+- **`TX0` y `RX0` están entre el 22 y el 21.** En la tira, de la esquina hacia el USB,
+  el orden es `GND`, `23`, `22`, `TX0`, `RX0`, `21`: el SCL y el SDA no son vecinos, y
+  contar «el pin de al lado» lleva el SDA a `TX0` o a `RX0`, que son el puerto serie del
+  USB. Lee la serigrafía de cada pin antes de pinchar.
+
+Para comprobarlo sin la web: `curl http://<ip>/api/estado` y mira `fallos`, o el puerto
+serie, donde sale la misma frase tras `[sensores] bus I2C:`. La medida reconoce
+resistencias de subida de los valores habituales (de 2,2 a 10 kΩ); con unas mucho más
+débiles una línea sana podría salir como «sin resistencia de subida».
+
 ### Presupuesto de corriente
 
 Valores típicos por caja, **a medir** con las piezas compradas:

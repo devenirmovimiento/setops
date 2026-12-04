@@ -11,6 +11,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Diagnóstico del bus I²C: los códigos `bus_…` de `fallos` salen en los avisos del panel
+  y de la portada como «Bus I²C: …», delante de los «no responde» de los sensores, con
+  su alerta («fallo del bus I²C de los sensores») y sus eventos de inicio y de vuelta. El
+  simulador lo reproduce con `--bus CODIGO`, con `f bus` / `r bus` en la terminal y con
+  el escenario `cable-scl-suelto`.
 - Navegación: la cabecera marca la sección actual entre «Estaciones · Cultivos · Sistema»
   y muestra cuántas alertas hay activas; el lema y el conmutador de tema pasan a un pie
   de página. Nueva página «Sistema» (`/sistema`) con el alta y la búsqueda de
@@ -138,6 +143,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.10.0. Diagnóstico del bus I²C cuando no contesta ningún sensor: al sumar los dos 3
+  fallos de bus seguidos, además de intentar liberarlo, la estación mide SDA y SCL en
+  reposo con el pull-up y con el pull-down internos (2 ms) y distingue una línea sujeta
+  a masa de una sin resistencia de subida (cable suelto, sensor sin alimentar). Lo
+  publica en `fallos` de `/api/estado` con `sensor: "bus"`, delante de los dos
+  `sin_respuesta`, con uno de seis códigos (`bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`,
+  `bus_sda_sin_subida`, `bus_scl_sin_subida`, `bus_sin_subida`) y un mensaje que nombra
+  la línea y su GPIO («El SCL (GPIO22) no tiene nada conectado…»). Se vuelve a medir
+  cada medio minuto y desaparece solo cuando un sensor contesta, sin reiniciar. También
+  por el puerto serie. `docs/hardware.md` gana la sección «Los sensores no aparecen».
 - 0.9.0. Historial de lecturas en la placa: una muestra por minuto de las últimas 24 h
   (1 440) en un búfer circular en RAM —22,5 KiB de memoria estática, nada en la flash—,
   con la media de temperatura, humedad y CO₂ del minuto (nulo lo que no se pudo medir)

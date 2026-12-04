@@ -22,6 +22,8 @@ import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPru
 import {
   CAPACIDADES,
   CODIGO_SIN_EFECTO,
+  ORIGEN_BUS,
+  type CodigoBus,
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   MOTIVO_PRUEBA,
@@ -70,6 +72,11 @@ export interface OpcionesSimulador {
   conCalentador?: boolean;
   /** Sensores que fallan desde el arranque. */
   fallos?: SensorId[];
+  /**
+   * Bus I²C averiado desde el arranque: no contesta ningún sensor y `fallos` lleva delante
+   * el diagnóstico de las líneas con ese código, como en el firmware.
+   */
+  bus?: CodigoBus | null;
   /**
    * Depósito vacío desde el arranque: los atomizadores no suben la humedad y acaban en
    * `sin_efecto`, como en el firmware.
@@ -192,6 +199,19 @@ const MENSAJES_SIN_EFECTO: Partial<Record<IdActuador, string>> = {
   atomizador_a: "El atomizador A no sube la humedad: revisa el agua del depósito",
   atomizador_b: "El atomizador B no sube la humedad: revisa el agua del depósito",
   calentador: "El calentador no sube la temperatura",
+};
+/** Los mensajes del firmware (`mensaje_bus` de `lib/setops_core/src/bus.cpp`) con sus pines de fábrica. */
+export const MENSAJES_BUS: Record<CodigoBus, string> = {
+  bus_sda_bajo: "El SDA (GPIO21) está sujeto a masa: busca un corto con GND o un sensor sin 3V3 que lo retiene",
+  bus_scl_bajo: "El SCL (GPIO22) está sujeto a masa: busca un corto con GND o un sensor sin 3V3 que lo retiene",
+  bus_bajo:
+    "El SDA (GPIO21) y el SCL (GPIO22) están sujetos a masa: busca un corto con GND o un sensor al que no le llega 3V3",
+  bus_sda_sin_subida:
+    "El SDA (GPIO21) no tiene nada conectado (sin resistencia de subida): revisa el cable SDA y la masa común",
+  bus_scl_sin_subida:
+    "El SCL (GPIO22) no tiene nada conectado (sin resistencia de subida): revisa el cable SCL y la masa común",
+  bus_sin_subida:
+    "Ni el SDA (GPIO21) ni el SCL (GPIO22) tienen nada conectado (sin resistencias de subida): revisa los cuatro cables de los sensores (3V3, GND, SDA y SCL)",
 };
 
 /** MAC estable derivada del nombre, con el bit de «administrada localmente». */
@@ -330,6 +350,8 @@ export class EstacionSimulada {
 
   readonly actuadores: Record<IdActuador, Actuador>;
   private readonly fallos = new Map<SensorId, number>();
+  /** Diagnóstico del bus I²C en curso: su código y desde cuándo. */
+  private falloBus: { codigo: CodigoBus; desde_s: number } | null = null;
   private ultimaLectura: Record<SensorId, number> = { sht45: 0, scd40: 0 };
   /** Error de medida del SCD40 (lo que da de más). La recalibración lo corrige; se cambia en los tests. */
   desviacionCo2_ppm = 0;
@@ -426,6 +448,7 @@ export class EstacionSimulada {
       calentador: actuador(this.ajustes.calentador_instalado),
     };
     for (const s of opciones.fallos ?? []) this.fallos.set(s, 0);
+    if (opciones.bus) this.fallarBus(opciones.bus);
   }
 
   /** Lo guardado en el archivo, o los valores de fábrica si no hay nada válido. */
@@ -693,6 +716,8 @@ export class EstacionSimulada {
     // El historial vive en RAM, como en el firmware: un reinicio lo vacía.
     this.muestrasHistorial = [];
     this.minutoHistorial = minutoVacio();
+    // Un bus averiado lo sigue estando al arrancar, y `desde_s` cuenta desde el arranque.
+    if (this.falloBus) this.falloBus.desde_s = 0;
     for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
   }
 
@@ -729,6 +754,29 @@ export class EstacionSimulada {
     if (!falla) this.fallos.delete(s);
     // Un fallo vuelve a empezar la cuenta de los 3 minutos estables.
     if (s === "scd40") this.scd40EstableDesde_s = this.uptime_s;
+  }
+
+  /**
+   * Avería (con un código) o arregla (con `null`) el bus I²C. Averiado, dejan de contestar
+   * los dos sensores y `fallos` lleva delante la entrada del bus; al arreglarlo vuelven a
+   * leer y la entrada desaparece sola, sin reiniciar, como en el firmware.
+   */
+  fallarBus(codigo: CodigoBus | null): void {
+    if (codigo === null) {
+      if (!this.falloBus) return;
+      this.falloBus = null;
+      this.fallar("sht45", false);
+      this.fallar("scd40", false);
+      return;
+    }
+    this.falloBus = { codigo, desde_s: this.falloBus?.desde_s ?? this.uptime_s };
+    this.fallar("sht45", true);
+    this.fallar("scd40", true);
+  }
+
+  /** Código del diagnóstico del bus en curso, o `null` si el bus va bien. */
+  get codigoBus(): CodigoBus | null {
+    return this.falloBus?.codigo ?? null;
   }
 
   private ruido(amplitud: number): number {
@@ -1071,12 +1119,24 @@ export class EstacionSimulada {
     const hSht = r1(this.humedad_pct + this.ruido(0.2));
     const co2 = Math.round(this.co2_ppm + this.desviacionCo2_ppm + this.ruido(5));
 
-    const fallos: FalloSensor[] = [...this.fallos.entries()].map(([sensor, desde_s]) => ({
-      sensor,
-      codigo: "sin_respuesta",
-      mensaje: sensor === "sht45" ? "El SHT45 no responde en 0x44" : "El SCD40 no responde en 0x62",
-      desde_s,
-    }));
+    // Como el firmware: el bus delante (es la causa) y detrás el `sin_respuesta` de cada sensor.
+    const fallos: FalloSensor[] = [];
+    if (this.falloBus) {
+      fallos.push({
+        sensor: ORIGEN_BUS,
+        codigo: this.falloBus.codigo,
+        mensaje: MENSAJES_BUS[this.falloBus.codigo],
+        desde_s: this.falloBus.desde_s,
+      });
+    }
+    for (const [sensor, desde_s] of this.fallos) {
+      fallos.push({
+        sensor,
+        codigo: "sin_respuesta",
+        mensaje: sensor === "sht45" ? "El SHT45 no responde en 0x44" : "El SCD40 no responde en 0x62",
+        desde_s,
+      });
+    }
 
     const actuadores = {} as Record<IdActuador, EstadoActuador>;
     for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
