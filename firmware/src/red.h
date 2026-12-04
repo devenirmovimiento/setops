@@ -12,6 +12,10 @@ namespace red {
 // `auth` es lo que anuncia el TXT de mDNS: "ninguna" o "token" (setops::texto_auth).
 void iniciar(const std::string& nombre, const std::string& mac, const std::string& auth);
 
+// Cambia el nombre en marcha (PUT /api/nombre): vuelve a anunciar mDNS como
+// setops-<nombre>.local sin tocar la WiFi. false si mDNS no ha vuelto a arrancar.
+bool cambiar_nombre(const std::string& nombre);
+
 // Se llama en cada vuelta de loop().
 void atender(uint32_t ahora_ms);
 

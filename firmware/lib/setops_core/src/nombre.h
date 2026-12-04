@@ -8,7 +8,12 @@
 namespace setops {
 
 // De 1 a 24 caracteres [a-z0-9-], sin guion al principio ni al final (docs/api.md).
+// La misma regla en el portal y en PUT /api/nombre, siempre tras normalizar_nombre().
 bool nombre_valido(const std::string& nombre);
+
+// Motivo de `detalles` cuando un nombre no vale (PUT /api/nombre). La web lo repite.
+constexpr const char* MOTIVO_NOMBRE_INVALIDO =
+    "de 1 a 24 letras minúsculas, números o guiones, sin guion al principio ni al final";
 
 // Quita espacios de los extremos y pasa a minúsculas lo que escriba la persona.
 std::string normalizar_nombre(const std::string& nombre);

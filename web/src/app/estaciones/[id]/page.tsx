@@ -4,7 +4,7 @@ import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
 import { cultivoEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
-import { avisoIncompatible, buscarEstacion, pideToken, tieneCapacidad } from "@/lib/estaciones";
+import { avisoIncompatible, buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarPerfiles } from "@/lib/perfiles";
@@ -23,6 +23,7 @@ import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
+import { SeccionNombre } from "../../componentes/seccion-nombre";
 import { SeccionPausa } from "../../componentes/seccion-pausa";
 import { SeccionPrueba } from "../../componentes/seccion-prueba";
 import { InsigniaFueraDeServicio, SeccionServicio } from "../../componentes/seccion-servicio";
@@ -169,7 +170,7 @@ export default async function PanelEstacion({
           <h2>Token de la estación</h2>
           <p>
             {loPide
-              ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂, pausas y cambios de servicio con su token. Verla no lo necesita."
+              ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂, pausas, cambios de servicio y de nombre con su token. Verla no lo necesita."
               : "Esta estación no pide token ahora mismo, pero la web guarda uno suyo: se manda con cada cambio. Quítalo si ya no lo usa."}
             {loPide && estacion.tiene_token ? " La web tiene uno guardado." : ""}
           </p>
@@ -198,6 +199,14 @@ export default async function PanelEstacion({
           </p>
         )}
       </section>
+
+      <SeccionNombre
+        estacion={estacion}
+        otrosNombres={listarEstaciones()
+          .filter((e) => e.id !== estacion.id)
+          .map((e) => e.nombre)}
+        conexion={conexion}
+      />
 
       <SeccionInstalacion
         estacion={estacion}

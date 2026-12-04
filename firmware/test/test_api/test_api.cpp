@@ -5,6 +5,7 @@
 #include <string>
 
 #include "api.h"
+#include "nombre.h"
 
 using namespace setops;
 
@@ -32,6 +33,12 @@ bool servicio_guardado_ok;
 int servicios_guardados;
 bool ultimo_servicio_guardado;
 Historial historial;  // estático, como en el firmware
+bool nombre_guardado_ok;
+int nombres_guardados;
+std::string ultimo_nombre_guardado;
+bool nombre_anunciado_ok;
+int nombres_anunciados;
+std::string ultimo_nombre_anunciado;
 
 Instantanea foto_base() {
   Instantanea f;
@@ -192,6 +199,22 @@ void setUp() {
   };
   historial = Historial();
   entorno.historial = &historial;
+  nombre_guardado_ok = true;
+  nombres_guardados = 0;
+  ultimo_nombre_guardado.clear();
+  nombre_anunciado_ok = true;
+  nombres_anunciados = 0;
+  ultimo_nombre_anunciado.clear();
+  entorno.guardar_nombre = [](const std::string& nombre) {
+    nombres_guardados++;
+    ultimo_nombre_guardado = nombre;
+    return nombre_guardado_ok;
+  };
+  entorno.anunciar_nombre = [](const std::string& nombre) {
+    nombres_anunciados++;
+    ultimo_nombre_anunciado = nombre;
+    return nombre_anunciado_ok;
+  };
 }
 
 void tearDown() {}
@@ -204,7 +227,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -214,7 +237,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(10, lista.size());
+  TEST_ASSERT_EQUAL(11, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -225,9 +248,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::FUERA_DE_SERVICIO, lista[7].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::RAFAGAS, lista[8].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::HISTORIAL, lista[9].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::NOMBRE, lista[10].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -1258,6 +1282,107 @@ void test_estado_lleva_la_prueba_y_la_salida_de_cada_actuador() {
 
 // --- /api/servicio ---
 
+const char* const RUTA_NOMBRE = "/api/nombre";
+
+void test_nombre_se_guarda_se_anuncia_y_sale_en_info() {
+  Respuesta r = put("{\"nombre\":\"caja2\"}", "application/json", RUTA_NOMBRE);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"nombre\":\"caja2\",\"host\":\"setops-caja2.local\",\"reinicio\":false}",
+                           r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(1, nombres_guardados);
+  TEST_ASSERT_EQUAL_STRING("caja2", ultimo_nombre_guardado.c_str());
+  TEST_ASSERT_EQUAL(1, nombres_anunciados);
+  TEST_ASSERT_EQUAL_STRING("caja2", ultimo_nombre_anunciado.c_str());
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/info").cuerpo);
+  TEST_ASSERT_EQUAL_STRING("caja2", d["nombre"].as<const char*>());
+}
+
+void test_nombre_se_normaliza_como_en_el_portal() {
+  // Espacios en los extremos y mayúsculas, como lo que escribe la persona en el portal.
+  Respuesta r = put("{\"nombre\":\"  Caja-Norte\\t\"}", "application/json", RUTA_NOMBRE);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("caja-norte", ultimo_nombre_guardado.c_str());
+  TEST_ASSERT_EQUAL_STRING("caja-norte", entorno.identidad.nombre.c_str());
+}
+
+void test_nombre_igual_no_escribe_en_la_nvs() {
+  Respuesta r = put("{\"nombre\":\"CAJA1\"}", "application/json", RUTA_NOMBRE);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"nombre\":\"caja1\",\"host\":\"setops-caja1.local\",\"reinicio\":false}",
+                           r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(0, nombres_guardados);
+  TEST_ASSERT_EQUAL(0, nombres_anunciados);
+}
+
+void test_nombre_sin_mdns_pide_reinicio() {
+  nombre_anunciado_ok = false;
+  Respuesta r = put("{\"nombre\":\"caja2\"}", "application/json", RUTA_NOMBRE);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"nombre\":\"caja2\",\"host\":\"setops-caja2.local\",\"reinicio\":true}",
+                           r.cuerpo.c_str());
+  // Guardado igual: tras el reinicio se anuncia con él.
+  TEST_ASSERT_EQUAL(1, nombres_guardados);
+}
+
+void test_nombre_si_no_se_puede_guardar_no_cambia_nada() {
+  nombre_guardado_ok = false;
+  espera_error(put("{\"nombre\":\"caja2\"}", "application/json", RUTA_NOMBRE), 500, "error_interno");
+  TEST_ASSERT_EQUAL_STRING("caja1", entorno.identidad.nombre.c_str());
+  TEST_ASSERT_EQUAL(0, nombres_anunciados);
+  entorno.guardar_nombre = nullptr;
+  espera_error(put("{\"nombre\":\"caja2\"}", "application/json", RUTA_NOMBRE), 500, "error_interno");
+  TEST_ASSERT_EQUAL_STRING("caja1", entorno.identidad.nombre.c_str());
+}
+
+void test_nombre_que_no_vale_da_422_con_el_criterio_del_portal() {
+  const char* const malos[] = {
+      "{}",                                               // falta
+      "{\"nombre\":\"\"}",                               // vacío
+      "{\"nombre\":\"   \"}",                            // solo espacios
+      "{\"nombre\":\"-caja\"}",                          // guion al principio
+      "{\"nombre\":\"caja-\"}",                          // guion al final
+      "{\"nombre\":\"caja_1\"}",                         // guion bajo
+      "{\"nombre\":\"caja 1\"}",                         // espacio en medio
+      "{\"nombre\":\"caja.1\"}",                         // punto
+      "{\"nombre\":\"ca\u00f1a\"}",                     // fuera de [a-z0-9-]
+      "{\"nombre\":\"abcdefghijklmnopqrstuvwxy\"}",       // 25 caracteres
+      "{\"nombre\":1}",                                  // no es un texto
+      "{\"nombre\":null}",
+      "{\"nombre\":true}",
+      "{\"nombre\":\"caja2\",\"otro\":1}",               // campo desconocido
+      "{\"nombe\":\"caja2\"}",                           // errata
+  };
+  for (const char* malo : malos) {
+    espera_error(put(malo, "application/json", RUTA_NOMBRE), 422, "nombre_invalido");
+  }
+  TEST_ASSERT_EQUAL_STRING("caja1", entorno.identidad.nombre.c_str());
+  TEST_ASSERT_EQUAL(0, nombres_guardados);
+  TEST_ASSERT_EQUAL(0, nombres_anunciados);
+
+  JsonDocument d;
+  deserializeJson(d, put("{\"nombre\":\"-caja\"}", "application/json", RUTA_NOMBRE).cuerpo);
+  TEST_ASSERT_EQUAL_STRING("nombre", d["error"]["detalles"][0]["campo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(MOTIVO_NOMBRE_INVALIDO, d["error"]["detalles"][0]["motivo"].as<const char*>());
+  // 24 caracteres sí valen.
+  TEST_ASSERT_EQUAL(200, put("{\"nombre\":\"abcdefghijklmnopqrstuvwx\"}", "application/json", RUTA_NOMBRE).codigo);
+}
+
+void test_nombre_errores_de_forma_y_metodos() {
+  espera_error(put("{no es json", "application/json", RUTA_NOMBRE), 400, "json_invalido");
+  espera_error(put("[\"caja2\"]", "application/json", RUTA_NOMBRE), 400, "json_invalido");
+  espera_error(put("{\"nombre\":\"caja2\"}", "text/plain", RUTA_NOMBRE), 415, "tipo_no_soportado");
+  espera_error(put(std::string(CUERPO_MAXIMO + 1, ' '), "application/json", RUTA_NOMBRE), 413,
+               "cuerpo_demasiado_grande");
+  const char* const metodos[] = {"GET", "POST", "DELETE"};
+  for (const char* metodo : metodos) {
+    Respuesta r = pedir(metodo, RUTA_NOMBRE);
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("PUT", r.allow.c_str());
+  }
+  TEST_ASSERT_EQUAL(0, nombres_guardados);
+}
+
 const char* const RUTA_SERVICIO = "/api/servicio";
 const char* const FUERA = "{\"fuera_de_servicio\":true}";
 const char* const EN_SERVICIO = "{\"fuera_de_servicio\":false}";
@@ -1441,6 +1566,7 @@ const Escritura ESCRITURAS[] = {
     {"POST", "/api/calibracion/co2", "{\"referencia_ppm\":420}"},
     {"POST", "/api/pausa", "{\"duracion_s\":600}"},
     {"DELETE", "/api/pausa", ""},
+    {"PUT", "/api/nombre", "{\"nombre\":\"caja2\"}"},
 };
 
 void espera_no_autorizado(const Respuesta& r) {
@@ -1462,6 +1588,8 @@ void test_token_de_las_escrituras_sale_de_la_clave_de_actualizacion() {
   TEST_ASSERT_TRUE(es_escritura("PUT", "/api/ajustes"));
   TEST_ASSERT_TRUE(es_escritura("POST", "/api/calibracion/co2"));
   TEST_ASSERT_TRUE(es_escritura("PUT", "/api/servicio"));
+  TEST_ASSERT_TRUE(es_escritura("PUT", "/api/nombre"));
+  TEST_ASSERT_FALSE(es_escritura("GET", "/api/nombre"));
   TEST_ASSERT_FALSE(es_escritura("GET", "/api/servicio"));
   TEST_ASSERT_TRUE(es_escritura("POST", "/api/pausa"));
   TEST_ASSERT_TRUE(es_escritura("DELETE", "/api/pausa"));
@@ -1496,6 +1624,9 @@ void test_con_token_las_escrituras_sin_cabecera_o_con_otro_dan_401() {
   TEST_ASSERT_EQUAL(0, ajustes_guardados);
   TEST_ASSERT_EQUAL(0, calibraciones);
   TEST_ASSERT_FALSE(pausa.activa(reloj));
+  // Ni se renombra la estación.
+  TEST_ASSERT_EQUAL(0, nombres_guardados);
+  TEST_ASSERT_EQUAL_STRING("caja1", entorno.identidad.nombre.c_str());
   // Ni se pone fuera de servicio ni, sobre todo, se reactiva una caja que lo está.
   espera_no_autorizado(escribir("PUT", "/api/servicio", FUERA, nullptr));
   espera_no_autorizado(escribir("PUT", "/api/servicio", FUERA, "Bearer otra-clave-distinta"));
@@ -1560,6 +1691,10 @@ void test_con_token_correcto_las_escrituras_funcionan() {
   TEST_ASSERT_TRUE(fuera_de_servicio);
   // Leerlo sigue abierto, como los demás GET.
   TEST_ASSERT_EQUAL(200, pedir("GET", "/api/servicio").codigo);
+
+  r = escribir("PUT", "/api/nombre", ESCRITURAS[5].cuerpo, "Bearer clave-secreta-123");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("caja2", entorno.identidad.nombre.c_str());
 }
 
 void test_con_token_los_get_siguen_abiertos_y_no_lo_ensenan() {
@@ -1609,6 +1744,8 @@ void test_sin_token_todo_funciona_como_antes() {
   TEST_ASSERT_EQUAL(2, guardados);
   TEST_ASSERT_EQUAL(2, ajustes_guardados);
   TEST_ASSERT_EQUAL(2, calibraciones);
+  // La segunda vez el nombre ya es el pedido: no se vuelve a escribir.
+  TEST_ASSERT_EQUAL(1, nombres_guardados);
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   TEST_ASSERT_EQUAL_STRING("ninguna", d["auth"].as<const char*>());
@@ -1683,6 +1820,13 @@ int main(int, char**) {
   RUN_TEST(test_pausar_corta_la_prueba_en_curso);
   RUN_TEST(test_prueba_con_otros_metodos_da_405_y_mientras_arranca_503);
   RUN_TEST(test_estado_lleva_la_prueba_y_la_salida_de_cada_actuador);
+  RUN_TEST(test_nombre_se_guarda_se_anuncia_y_sale_en_info);
+  RUN_TEST(test_nombre_se_normaliza_como_en_el_portal);
+  RUN_TEST(test_nombre_igual_no_escribe_en_la_nvs);
+  RUN_TEST(test_nombre_sin_mdns_pide_reinicio);
+  RUN_TEST(test_nombre_si_no_se_puede_guardar_no_cambia_nada);
+  RUN_TEST(test_nombre_que_no_vale_da_422_con_el_criterio_del_portal);
+  RUN_TEST(test_nombre_errores_de_forma_y_metodos);
   RUN_TEST(test_servicio_se_lee_se_pone_fuera_y_se_reactiva);
   RUN_TEST(test_servicio_pedir_lo_que_ya_hay_no_escribe_en_la_nvs);
   RUN_TEST(test_servicio_si_no_se_puede_guardar_no_cambia_nada);

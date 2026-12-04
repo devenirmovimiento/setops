@@ -287,7 +287,8 @@ void pagina_portal(const String& error) {
   pagina += "<label><input type=\"checkbox\" name=\"api_protegida\" value=\"1\"";
   if (almacen::leer_api_protegida()) pagina += " checked";
   pagina += "> Pedir esta contraseña también para cambiar consignas, ajustes, calibrar "
-            "el CO₂, pausar la caja y ponerla fuera de servicio desde la web</label>"
+            "el CO₂, pausar la caja, ponerla fuera de servicio y renombrarla desde la "
+            "web</label>"
             "<small>La web la pedirá como «token de la estación». Las lecturas siguen "
             "abiertas. Sin HTTPS viaja en claro por la red local.</small>";
   pagina += ""
@@ -379,6 +380,11 @@ void iniciar(setops::Entorno* entorno) {
 }
 
 void atender() { web.handleClient(); }
+
+void programar_reinicio() {
+  reiniciar = true;
+  reiniciar_en_ms = millis() + 1500;
+}
 
 bool reinicio_pendiente(uint32_t ahora_ms) {
   return reiniciar && static_cast<int32_t>(ahora_ms - reiniciar_en_ms) >= 0;

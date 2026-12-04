@@ -71,6 +71,7 @@ export const CAPACIDADES = {
   fuera_de_servicio: "fuera_de_servicio",
   rafagas: "rafagas",
   historial: "historial",
+  nombre: "nombre",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -235,6 +236,17 @@ export interface Prueba {
  */
 export interface Servicio {
   fuera_de_servicio: boolean;
+}
+
+/**
+ * Respuesta de `PUT /api/nombre` (capacidad `nombre`): el nombre que queda guardado y
+ * anunciado, el host mDNS que le corresponde y si la estación se va a reiniciar para
+ * anunciarlo (`reinicio`, solo si mDNS no ha vuelto a arrancar en marcha).
+ */
+export interface CambioNombre {
+  nombre: string;
+  host: string;
+  reinicio: boolean;
 }
 
 export interface EstadoEstacion {

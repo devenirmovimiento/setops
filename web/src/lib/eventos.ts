@@ -30,6 +30,7 @@ export type TipoEvento =
   | "prueba_salida"
   | "fuera_de_servicio"
   | "en_servicio"
+  | "nombre"
   | (string & {});
 
 export interface NuevoEvento {
@@ -353,6 +354,27 @@ export function anotarServicio(
         ? `Caja fuera de servicio ${como}: no regula nada hasta que se reactive; los sensores siguen midiendo`
         : `Caja en servicio otra vez ${como}: vuelve a regular con sus consignas`,
       datos: { origen },
+    },
+    ts_s,
+    db,
+  );
+}
+
+/** Apunta que la estación se ha renombrado desde la web (`PUT /api/nombre`). */
+export function anotarNombre(
+  estacionId: number,
+  anterior: string,
+  nuevo: string,
+  ts_s?: number,
+  db?: DatabaseSync,
+): number | null {
+  return anotarEvento(
+    estacionId,
+    {
+      tipo: "nombre",
+      gravedad: "info",
+      mensaje: `Renombrada desde la web: «${anterior}» pasa a llamarse «${nuevo}» (setops-${nuevo}.local)`,
+      datos: { anterior, nuevo },
     },
     ts_s,
     db,

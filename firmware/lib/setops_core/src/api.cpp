@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "nombre.h"
 #include "ota.h"
 
 namespace setops {
@@ -283,6 +284,65 @@ Respuesta cambiar_servicio(const Peticion& peticion, Entorno& entorno) {
   return respuesta_servicio(fuera);
 }
 
+// Lee `nombre` del cuerpo de PUT /api/nombre: obligatorio, texto y, tras quitarle los
+// espacios de los extremos y pasarlo a minúsculas como hace el portal, válido según
+// nombre_valido(). Cualquier otro campo es un error.
+bool leer_nombre(JsonObjectConst cuerpo, std::string& nombre, std::vector<DetalleError>& errores) {
+  const char* const CAMPO = "nombre";
+  bool visto = false;
+  for (JsonPairConst par : cuerpo) {
+    if (std::strcmp(par.key().c_str(), CAMPO) != 0) {
+      errores.push_back({par.key().c_str(), "campo desconocido"});
+      continue;
+    }
+    visto = true;
+    if (!par.value().is<const char*>()) {
+      errores.push_back({CAMPO, "debe ser un texto"});
+      continue;
+    }
+    std::string normalizado = normalizar_nombre(par.value().as<const char*>());
+    if (!nombre_valido(normalizado)) {
+      errores.push_back({CAMPO, MOTIVO_NOMBRE_INVALIDO});
+    } else {
+      nombre = normalizado;
+    }
+  }
+  if (!visto) errores.push_back({CAMPO, "falta"});
+  return errores.empty();
+}
+
+Respuesta respuesta_nombre(const std::string& nombre, bool reinicio) {
+  JsonDocument documento;
+  documento["nombre"] = nombre;
+  documento["host"] = "setops-" + nombre + ".local";
+  documento["reinicio"] = reinicio;
+  return {200, serializar(documento), ""};
+}
+
+// PUT /api/nombre. Como el fuera de servicio: primero se guarda y solo después se usa,
+// para que el nombre que se anuncia y el que vuelve tras un reinicio no difieran.
+Respuesta cambiar_nombre(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  std::string nombre;
+  std::vector<DetalleError> errores;
+  if (!leer_nombre(documento.as<JsonObjectConst>(), nombre, errores)) {
+    return respuesta_error(422, "nombre_invalido",
+                           "El nombre no vale; la estación sigue con el que tenía", errores);
+  }
+  // Pedir el que ya tiene no es un error ni gasta una escritura en la NVS.
+  if (nombre == entorno.identidad.nombre) return respuesta_nombre(nombre, false);
+  if (!entorno.guardar_nombre || !entorno.guardar_nombre(nombre)) {
+    return respuesta_error(500, "error_interno",
+                           "No se pudo guardar el nombre; la estación sigue con el que tenía");
+  }
+  entorno.identidad.nombre = nombre;
+  bool anunciado = !entorno.anunciar_nombre || entorno.anunciar_nombre(nombre);
+  return respuesta_nombre(nombre, !anunciado);
+}
+
 // Un entero dentro de [minimo, maximo]; si no, apunta el motivo en `errores`.
 bool leer_entero(JsonVariantConst valor, const char* campo, uint32_t minimo, uint32_t maximo,
                  uint32_t& destino, std::vector<DetalleError>& errores) {
@@ -498,7 +558,8 @@ std::string capacidades_txt() {
 
 bool es_escritura(const std::string& metodo, const std::string& ruta) {
   if (metodo == "PUT") {
-    return ruta == "/api/consignas" || ruta == "/api/ajustes" || ruta == "/api/servicio";
+    return ruta == "/api/consignas" || ruta == "/api/ajustes" || ruta == "/api/servicio" ||
+           ruta == "/api/nombre";
   }
   if (metodo == "POST") return ruta == "/api/calibracion/co2" || ruta == "/api/pausa";
   if (metodo == "DELETE") return ruta == "/api/pausa";
@@ -584,6 +645,10 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     if (metodo == "GET") return respuesta_servicio(*entorno.fuera_de_servicio);
     if (metodo == "PUT") return cambiar_servicio(peticion, entorno);
     return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/nombre") {
+    if (metodo != "PUT") return metodo_no_permitido("PUT", "Esta ruta solo admite PUT");
+    return cambiar_nombre(peticion, entorno);
   }
   if (ruta == "/api/prueba") {
     if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");

@@ -11,6 +11,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Cambiar el nombre de una estación desde su panel (sección «Nombre de la estación»), con
+  un firmware que anuncie la capacidad `nombre` (0.10.0): valida con el mismo criterio
+  que la placa, avisa si otra estación dada de alta ya se llama así, apunta el nombre en
+  la base al momento (y la dirección, si estaba dada de alta por su `.local`) y anota un
+  evento. Con un firmware anterior explica cómo cambiarlo en el portal de la placa. El
+  simulador implementa `PUT /api/nombre` (`--sin-nombre` imita un firmware sin él).
 - Navegación: la cabecera marca la sección actual entre «Estaciones · Cultivos · Sistema»
   y muestra cuántas alertas hay activas; el lema y el conmutador de tema pasan a un pie
   de página. Nueva página «Sistema» (`/sistema`) con el alta y la búsqueda de
@@ -138,6 +144,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.10.0. Cambiar el nombre de la estación sin el portal: `PUT /api/nombre` con
+  `{"nombre": "caja-norte"}`, con las mismas reglas que el portal (se recortan espacios y
+  se pasan a minúsculas A-Z; de 1 a 24 caracteres `[a-z0-9-]` sin guion en los extremos;
+  si no, `422 nombre_invalido`). Lo guarda en la NVS, lo relee y vuelve a anunciar mDNS
+  como `setops-<nombre>.local` sin reiniciarse ni perder la WiFi; si mDNS no arranca, se
+  reinicia sola y la respuesta lo dice con `reinicio: true`. Con `auth: "token"` pide el
+  token. Capacidad nueva `nombre`.
 - 0.9.0. Historial de lecturas en la placa: una muestra por minuto de las últimas 24 h
   (1 440) en un búfer circular en RAM —22,5 KiB de memoria estática, nada en la flash—,
   con la media de temperatura, humedad y CO₂ del minuto (nulo lo que no se pudo medir)

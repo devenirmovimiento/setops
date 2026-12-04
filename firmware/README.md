@@ -146,6 +146,10 @@ Hay dos formas. Lo que se guarda en el portal tiene prioridad sobre `secrets.h`.
 
 Para **cambiar** la WiFi o el nombre más adelante, mantén pulsado el botón **BOOT**
 3 segundos: el portal se abre durante 5 minutos aunque la estación esté conectada.
+Desde el firmware 0.10.0 el nombre también se cambia desde la web, en el panel de la
+estación (`PUT /api/nombre` en [docs/api.md](../docs/api.md)): se guarda en la NVS con
+las mismas reglas que el portal y la estación vuelve a anunciarse por mDNS con el nombre
+nuevo sin reiniciarse ni perder la WiFi.
 
 Mientras el portal está abierto la estación sigue midiendo y reintenta la red guardada
 cada 30 s (si nadie está conectado al portal); en cuanto vuelve la WiFi, el portal se
@@ -222,8 +226,8 @@ dice si está puesta (`ota.habilitado`), nunca cuál es.
 
 Opcional y apagado de fábrica. En el portal, bajo la contraseña de actualización, la
 casilla «Pedir esta contraseña también para cambiar consignas, ajustes, calibrar el
-CO₂, pausar la caja y ponerla fuera de servicio desde la web» hace que
-`PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`,
+CO₂, pausar la caja, ponerla fuera de servicio y renombrarla desde la web» hace que
+`PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`, `PUT /api/nombre`,
 `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` pidan
 `Authorization: Bearer <contraseña>` y respondan `401` sin ella. Es la misma
 contraseña de la actualización (el «token» de [docs/api.md](../docs/api.md),

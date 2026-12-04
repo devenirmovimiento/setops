@@ -9,11 +9,12 @@ let e: EntornoE2E;
 beforeAll(async () => {
   e = await arrancarEntorno([
     { nombre: "caja1" },
-    // La segunda caja, sin calentador, con el SHT45 caído desde el arranque y con las
-    // escrituras protegidas por token.
+    // La segunda caja, sin calentador, con el SHT45 caído desde el arranque, con las
+    // escrituras protegidas por token y con un firmware que no sabe cambiar el nombre.
     {
       nombre: "caja2",
       conCalentador: false,
+      sinNombre: true,
       fallos: ["sht45"],
       claveOta: "clave-de-la-caja2",
       tokenEnEscrituras: true,
@@ -91,6 +92,20 @@ describe("web contra el simulador", () => {
     expect(/<input[^>]*id="ajuste-altitud"[^>]*>/.exec(seccion)?.[0]).toContain('value="0"');
     expect(seccion).toContain("Calibrar el sensor de CO₂");
     expect(seccion).not.toContain("data-sin-capacidad");
+  });
+
+  it("el panel ofrece cambiar el nombre y, con un firmware sin la capacidad, explica el portal", async () => {
+    const conCapacidad = await html(`/estaciones/${e.estaciones.caja1.id}`);
+    const seccion = /<section id="nombre">([\s\S]*?)<\/section>/.exec(conCapacidad)?.[1] ?? "";
+    expect(seccion).toContain("Nombre de la estación");
+    expect(/<input[^>]*id="nombre-estacion"[^>]*>/.exec(seccion)?.[0]).toContain('value="caja1"');
+    expect(seccion).toContain("setops-caja1.local");
+
+    const sinCapacidad = await html(`/estaciones/${e.estaciones.caja2.id}`);
+    const otra = /<section id="nombre">([\s\S]*?)<\/section>/.exec(sinCapacidad)?.[1] ?? "";
+    expect(otra).toContain('data-sin-capacidad="nombre"');
+    expect(otra).toContain("BOOT");
+    expect(otra).not.toContain('id="nombre-estacion"');
   });
 
   it("el panel pide el token solo en la estación que lo exige, y no lo enseña", async () => {
