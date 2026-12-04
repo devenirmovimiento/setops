@@ -83,6 +83,25 @@ describe("migraciones", () => {
     db.close();
   });
 
+  it("los números ya aplicados en producción no cambian de migración", () => {
+    // El 2026-12-04 la web desplegada aplicó la 15 como «ajustes de la web»; un PR posterior
+    // la renumeró a 16 y el despliegue falló con «table ajustes_web already exists». Un id
+    // publicado no se reutiliza: lo nuevo va siempre detrás.
+    const nombres = new Map(MIGRACIONES.map((m) => [m.id, m.nombre]));
+    expect(nombres.get(14)).toBe("origen de las lecturas");
+    expect(nombres.get(15)).toBe("ajustes de la web");
+
+    const db = new DatabaseSync(":memory:");
+    aplicarMigraciones(
+      db,
+      MIGRACIONES.filter((m) => m.id <= 15),
+    );
+    expect(() => aplicarMigraciones(db)).not.toThrow();
+    const ids = (db.prepare("SELECT id FROM migraciones ORDER BY id").all() as { id: number }[]).map((f) => f.id);
+    expect(ids).toEqual(MIGRACIONES.map((m) => m.id).sort((a, b) => a - b));
+    db.close();
+  });
+
   it("no repite una migración que otra conexión ha aplicado justo antes de tomar el candado", () => {
     const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "setops-"));
     carpetas.push(dir);
