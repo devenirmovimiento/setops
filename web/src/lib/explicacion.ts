@@ -1,0 +1,272 @@
+// Qué está haciendo cada salida de la caja y por qué, en una frase: «Nebulizando desde
+// hace 40 s: la humedad (82 %) está por debajo de 85 %». Sale del motivo que manda el
+// firmware (docs/api.md, «Motivos»), de las lecturas de control y de las consignas.
+// Función pura: no lee nada ni pide nada a la placa. Sin consignas leídas no cita umbrales.
+
+import { duracion } from "./duracion";
+import {
+  esFalloDeBus,
+  type Consignas,
+  type EstadoActuador,
+  type EstadoEstacion,
+  type FalloSensor,
+  type Pausa,
+  type Prueba,
+} from "./api-estacion/tipos";
+
+/**
+ * Cómo pintar la frase: `activo`, la salida trabaja; `normal`, parada porque no hace
+ * falta; `alerta`, parada por una salvaguarda (tiempo máximo, sin efecto, sensor caído);
+ * `detenido`, parada a propósito (pausa, fuera de servicio, prueba, sin lazo, no instalada).
+ */
+export type TonoExplicacion = "activo" | "normal" | "alerta" | "detenido";
+
+export interface Explicacion {
+  frase: string;
+  tono: TonoExplicacion;
+}
+
+/** Lo que hace falta del estado de la caja, aparte del propio actuador. */
+export interface ContextoExplicacion {
+  control: EstadoEstacion["control"];
+  /** `null` o ausentes si aún no se han leído: entonces la frase no cita umbrales. */
+  consignas?: Consignas | null;
+  pausa?: Pausa;
+  prueba?: Prueba;
+  fallos?: FalloSensor[];
+}
+
+type Clase = "atomizador" | "calentador" | "ventilador" | "otro";
+
+function clase(id: string): Clase {
+  if (id.startsWith("atomizador")) return "atomizador";
+  if (id.startsWith("ventilador")) return "ventilador";
+  if (id === "calentador") return "calentador";
+  return "otro";
+}
+
+function n(v: number): string {
+  return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+}
+
+/** «la humedad (82 %)» o «la humedad» si no hay lectura. */
+function conValor(nombre: string, valor: number | null, unidad: string): string {
+  return valor === null ? nombre : `${nombre} (${n(valor)} ${unidad})`;
+}
+
+/** Magnitud que gobierna un atomizador o el calentador, con su franja si hay consignas. */
+function variable(c: "atomizador" | "calentador", ctx: ContextoExplicacion) {
+  if (c === "atomizador") {
+    const h = ctx.consignas?.humedad;
+    return {
+      nombre: "la humedad",
+      valor: ctx.control.humedad_pct,
+      unidad: "%",
+      franja: h ? { bajo: h.objetivo_pct - h.banda_pct, alto: h.objetivo_pct + h.banda_pct } : null,
+      sensor: "el SHT45, que mide la humedad",
+      pista: "¿depósito vacío?",
+    };
+  }
+  const t = ctx.consignas?.temperatura;
+  return {
+    nombre: "la temperatura",
+    valor: ctx.control.temperatura_c,
+    unidad: "°C",
+    franja: t ? { bajo: t.objetivo_c - t.banda_c, alto: t.objetivo_c + t.banda_c } : null,
+    sensor: "el SHT45, que mide la temperatura",
+    pista: "¿calentador sin corriente o caja abierta?",
+  };
+}
+
+/** «; renueva el aire 60 s cada 15 min», o nada sin consignas. */
+function renovacion(ctx: ContextoExplicacion): string {
+  const r = ctx.consignas?.renovacion;
+  return r ? `; renueva el aire ${duracion(r.duracion_s)} cada ${duracion(r.periodo_s)}` : "";
+}
+
+/** «desde hace 40 s» si lleva algo encendida; nada al primer segundo. */
+function desde(a: EstadoActuador): string {
+  return a.encendido_s > 0 ? ` desde hace ${duracion(a.encendido_s)}` : "";
+}
+
+/** «; después sigue bloqueado 3 min…» si una pausa o un fuera de servicio tapan un bloqueo. */
+function bloqueoTapado(a: EstadoActuador): string {
+  return a.bloqueo_restante_s > 0 ? `; después sigue bloqueado ${duracion(a.bloqueo_restante_s)} por seguridad` : "";
+}
+
+function maximoDe(c: Clase, consignas: Consignas | null | undefined): number | null {
+  if (!consignas) return null;
+  const t = consignas.tiempos_maximos;
+  if (c === "atomizador") return t.atomizadores_s;
+  if (c === "calentador") return t.calentador_s;
+  if (c === "ventilador") return t.ventilador_s;
+  return null;
+}
+
+/** El que se pide del atomizador o el calentador que trabaja (`bajo_consigna`). */
+function trabajando(c: "atomizador" | "calentador", a: EstadoActuador, ctx: ContextoExplicacion): string {
+  const v = variable(c, ctx);
+  const h = ctx.consignas?.humedad;
+  // Ráfagas con reposo: la niebla va a tramos de `rafaga_s`.
+  const rafagas = c === "atomizador" && h?.reposo_s !== undefined && h.reposo_s > 0 && h.rafaga_s !== undefined;
+  const verbo = c === "atomizador" ? (rafagas ? `Nebulizando una ráfaga de ${duracion(h!.rafaga_s!)}` : "Nebulizando") : "Calentando";
+  const lleva = rafagas ? (a.encendido_s > 0 ? ` (lleva ${duracion(a.encendido_s)})` : "") : desde(a);
+  if (!v.franja) return `${verbo}${lleva}: ${conValor(v.nombre, v.valor, v.unidad)} está por debajo de su consigna`;
+  const hasta = `${n(v.franja.alto)} ${v.unidad}`;
+  // Con la histéresis sigue encendido aunque ya haya pasado del umbral de abajo: decir
+  // «por debajo de 85 %» con la humedad a 88 % sería falso.
+  if (v.valor !== null && v.valor >= v.franja.bajo) {
+    return `${verbo}${lleva} hasta que ${conValor(v.nombre, v.valor, v.unidad)} llegue a ${hasta}`;
+  }
+  return `${verbo}${lleva}: ${conValor(v.nombre, v.valor, v.unidad)} está por debajo de ${n(v.franja.bajo)} ${v.unidad}; para al llegar a ${hasta}`;
+}
+
+/** Un atomizador o el calentador parados porque no hace falta (`en_consigna`). */
+function enFranja(c: "atomizador" | "calentador", ctx: ContextoExplicacion): string {
+  const v = variable(c, ctx);
+  if (!v.franja) return `Parado: ${v.nombre} está en consigna`;
+  const franja = `${n(v.franja.bajo)}–${n(v.franja.alto)} ${v.unidad}`;
+  if (v.valor !== null && v.valor > v.franja.alto) {
+    return `Parado: ${conValor(v.nombre, v.valor, v.unidad)} está por encima de su franja (${franja})`;
+  }
+  return `Parado: ${v.nombre} está en su franja (${franja})`;
+}
+
+function co2(ctx: ContextoExplicacion): string {
+  return conValor("el CO₂", ctx.control.co2_ppm, "ppm");
+}
+
+function falloSensor(c: Clase, ctx: ContextoExplicacion): string {
+  // Diagnóstico del bus I²C: no contesta ningún sensor y la causa es el cableado.
+  const bus = ctx.fallos?.find(esFalloDeBus);
+  const causa = bus
+    ? "no contesta ningún sensor y falla el bus I²C (mira su aviso)"
+    : c === "ventilador"
+      ? "no hay lectura de CO₂ del SCD40"
+      : c === "atomizador" || c === "calentador"
+        ? `falla ${variable(c, ctx).sensor}`
+        : "falla el sensor del que depende";
+  if (c === "ventilador") {
+    const r = ctx.consignas?.renovacion;
+    const ciclo = r ? `: solo renueva el aire ${duracion(r.duracion_s)} cada ${duracion(r.periodo_s)}` : ": solo hace la renovación periódica";
+    return `Parado entre renovaciones porque ${causa}${ciclo}`;
+  }
+  return `Apagado por seguridad: ${causa}`;
+}
+
+/**
+ * La frase y el tono de una salida. Cubre todos los motivos del contrato (docs/api.md,
+ * «Motivos»); uno que no conozca la web da una frase neutra con el motivo tal cual.
+ */
+export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExplicacion): Explicacion {
+  const c = clase(id);
+  if (!a.instalado || a.motivo === "no_instalado") return { frase: "No está instalado en esta caja", tono: "detenido" };
+
+  switch (a.motivo) {
+    case "bajo_consigna":
+      if (a.encendido && (c === "atomizador" || c === "calentador")) return { frase: trabajando(c, a, ctx), tono: "activo" };
+      break;
+
+    case "en_consigna":
+      if (c === "atomizador" || c === "calentador") return { frase: enFranja(c, ctx), tono: "normal" };
+      if (c === "ventilador") {
+        const maximo = ctx.consignas?.co2.maximo_ppm;
+        const frase = maximo
+          ? `Parado: el CO₂ está por debajo de su máximo (${n(maximo)} ppm)${renovacion(ctx)}`
+          : "Parado: el CO₂ está en consigna";
+        return { frase, tono: "normal" };
+      }
+      return { frase: "Parado: no hace falta", tono: "normal" };
+
+    case "reposo": {
+      const h = ctx.consignas?.humedad;
+      const espera = h?.reposo_s ? ` ${duracion(h.reposo_s)}` : "";
+      return {
+        frase: `En reposo entre ráfagas: espera${espera} a que la niebla se reparta antes de volver a medir la humedad`,
+        tono: "normal",
+      };
+    }
+
+    case "renovacion": {
+      const r = ctx.consignas?.renovacion;
+      if (!r) return { frase: `Renovando el aire${desde(a)}: es la renovación periódica`, tono: "activo" };
+      const lleva = a.encendido_s > 0 ? ` (lleva ${duracion(a.encendido_s)})` : "";
+      return { frase: `Renovando el aire ${duracion(r.duracion_s)}${lleva}; lo hace cada ${duracion(r.periodo_s)}`, tono: "activo" };
+    }
+
+    case "co2_alto": {
+      const maximo = ctx.consignas?.co2.maximo_ppm;
+      if (!maximo) return { frase: `Ventilando${desde(a)}: ${co2(ctx)} está por encima de su máximo`, tono: "activo" };
+      // Histéresis fija del firmware: apaga cuando baja de máximo − 100.
+      const apaga = maximo - 100;
+      const v = ctx.control.co2_ppm;
+      if (v !== null && v <= maximo) {
+        return { frase: `Ventilando${desde(a)} hasta que ${co2(ctx)} baje de ${n(apaga)} ppm`, tono: "activo" };
+      }
+      return {
+        frase: `Ventilando${desde(a)}: ${co2(ctx)} pasa del máximo de ${n(maximo)} ppm; para por debajo de ${n(apaga)} ppm`,
+        tono: "activo",
+      };
+    }
+
+    case "tiempo_maximo": {
+      const maximo = maximoDe(c, ctx.consignas);
+      const cuanto = maximo !== null ? ` (${duracion(maximo)})` : "";
+      const frase =
+        a.bloqueo_restante_s > 0
+          ? `Bloqueado ${duracion(a.bloqueo_restante_s)}: llegó a su tiempo máximo encendido${cuanto} y descansa por seguridad`
+          : `Parado: llegó a su tiempo máximo encendido${cuanto}`;
+      return { frase, tono: "alerta" };
+    }
+
+    case "sin_efecto": {
+      const v = c === "atomizador" || c === "calentador" ? variable(c, ctx) : null;
+      const que = v ? `sin subir ${v.nombre} (${v.pista})` : "sin efecto";
+      const frase =
+        a.bloqueo_restante_s > 0
+          ? `Bloqueado ${duracion(a.bloqueo_restante_s)}: llegó a su tiempo máximo ${que}`
+          : `Parado: llegó a su tiempo máximo ${que}`;
+      return { frase, tono: "alerta" };
+    }
+
+    case "pausa": {
+      const vuelve = ctx.pausa?.activa && ctx.pausa.restante_s > 0 ? `; vuelve en unos ${duracion(ctx.pausa.restante_s)}` : "";
+      return { frase: `Parado por la pausa de mantenimiento${vuelve}${bloqueoTapado(a)}`, tono: "detenido" };
+    }
+
+    case "fuera_de_servicio":
+      return { frase: `Fuera de servicio: la caja no regula nada${bloqueoTapado(a)}`, tono: "detenido" };
+
+    case "prueba": {
+      const queda =
+        ctx.prueba?.activa && ctx.prueba.actuador === id && ctx.prueba.restante_s > 0
+          ? ` (quedan ${duracion(ctx.prueba.restante_s)})`
+          : "";
+      return a.encendido
+        ? { frase: `Encendido por la prueba de salida${queda}`, tono: "activo" }
+        : { frase: `Apagado entre repeticiones de la prueba de salida${queda}`, tono: "detenido" };
+    }
+
+    case "fallo_sensor":
+      return { frase: falloSensor(c, ctx), tono: "alerta" };
+
+    case "sin_control":
+      return { frase: "Apagado: este firmware no tiene lazo de control", tono: "detenido" };
+  }
+
+  // Motivo que esta web no conoce (o una combinación que el contrato no prevé): se dice
+  // tal cual, sin inventar el porqué.
+  return {
+    frase: `${a.encendido ? "Encendido" : "Apagado"}${a.encendido ? desde(a) : ""} (motivo «${a.motivo}»)`,
+    tono: a.encendido ? "activo" : "normal",
+  };
+}
+
+/**
+ * `true` si la frase del ventilador ya dice cada cuánto renueva el aire: entonces el panel
+ * no lo repite en su línea de consignas.
+ */
+export function ventiladorCitaRenovacion(a: EstadoActuador | undefined, consignas: Consignas | null | undefined): boolean {
+  if (!a || !a.instalado || !consignas) return false;
+  return a.motivo === "en_consigna" || a.motivo === "renovacion" || a.motivo === "fallo_sensor";
+}

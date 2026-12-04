@@ -1,3 +1,4 @@
+import { duracion } from "@/lib/duracion";
 import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
 import type { ClimaCultivo, EstadisticaActuador, EstadisticaVariable, EstadisticasIntervalo } from "@/lib/estadisticas";
 
@@ -7,13 +8,6 @@ export function numero(v: number | null, decimales: number): string {
   return v === null
     ? SIN_DATO
     : v.toLocaleString("es-ES", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
-}
-
-/** «45 h» hasta dos días; después, «12,5 días». */
-export function duracion(segundos: number): string {
-  const horas = segundos / 3600;
-  if (horas < 48) return `${numero(horas, horas < 10 ? 1 : 0)} h`;
-  return `${numero(horas / 24, 1)} días`;
 }
 
 export function Medida({ e, decimales, unidad }: { e: EstadisticaVariable; decimales: number; unidad: string }) {

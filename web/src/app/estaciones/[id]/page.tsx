@@ -5,7 +5,9 @@ import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
 import { cultivoEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
 import { avisoIncompatible, buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
+import { duracion } from "@/lib/duracion";
 import { listarEventos } from "@/lib/eventos";
+import { ventiladorCitaRenovacion } from "@/lib/explicacion";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
@@ -119,15 +121,21 @@ export default async function PanelEstacion({
             {conexion === "desconectada" ? (
               <p className="meta">Último estado conocido, ya no es actual:</p>
             ) : null}
-            <TarjetaEstado estado={vivo.estado} />
+            <TarjetaEstado estado={vivo.estado} consignas={c} />
           </div>
         ) : null}
 
-        {c ? (
+        {/* Cada medida ya lleva su objetivo y la frase del ventilador dice cada cuánto renueva
+            el aire; aquí solo queda lo que no diga ninguna de las dos. */}
+        {c && !vivo.estado ? (
           <p className="meta consignas-resumen">
             Consignas: HR {n(c.humedad.objetivo_pct)} ± {n(c.humedad.banda_pct)} % · CO₂ máx.{" "}
             {n(c.co2.maximo_ppm)} ppm · {n(c.temperatura.objetivo_c)} ± {n(c.temperatura.banda_c)} °C · renovación{" "}
-            {c.renovacion.duracion_s} s cada {Math.round(c.renovacion.periodo_s / 60)} min
+            {duracion(c.renovacion.duracion_s)} cada {duracion(c.renovacion.periodo_s)}
+          </p>
+        ) : c && !fuera && !ventiladorCitaRenovacion(vivo.estado?.actuadores.ventilador, c) ? (
+          <p className="meta consignas-resumen">
+            Renovación del aire: {duracion(c.renovacion.duracion_s)} cada {duracion(c.renovacion.periodo_s)}
           </p>
         ) : null}
       </section>

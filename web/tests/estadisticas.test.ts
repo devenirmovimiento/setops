@@ -6,7 +6,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TablaClima, duracion } from "@/app/componentes/clima-cultivo";
+import { TablaClima } from "@/app/componentes/clima-cultivo";
+import { duracion } from "@/lib/duracion";
 import { anotar, crearCultivo, listarAnotaciones } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import {
@@ -366,10 +367,10 @@ describe("climaCultivo", () => {
     );
   });
 
-  it("duracion: horas hasta dos días y días después", () => {
-    expect(duracion(1800)).toBe("0,5 h");
+  it("la duración de cada fase usa la misma función que el resto de la web", () => {
+    expect(duracion(1800)).toBe("30 min");
     expect(duracion(30 * HORA)).toBe("30 h");
-    expect(duracion(12.5 * DIA)).toBe("12,5 días");
+    expect(duracion(12.5 * DIA)).toBe("12 d 12 h");
   });
 });
 

@@ -479,8 +479,8 @@ button.pequeno {
   color: var(--suave);
 }
 
-/* Portada: junto a cada medida, si está en consigna (en texto, no solo con color) y la
-   minigráfica de las últimas 24 h. */
+/* Junto a cada medida, si está en consigna (en texto, no solo con color) y su objetivo; en
+   la portada, además, la minigráfica de las últimas 24 h. */
 .medidas dd.frente-consigna {
   font-size: 0.75rem;
   font-weight: 400;
@@ -490,6 +490,13 @@ button.pequeno {
 .medidas dd.frente-consigna.fuera {
   color: var(--ambar);
   font-weight: 600;
+}
+
+.medidas dd.objetivo-medida {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--suave);
+  white-space: normal;
 }
 
 .medidas dd.mini {
@@ -573,6 +580,11 @@ button.pequeno {
 
 .actuador.alerta {
   background: var(--ambar-claro);
+}
+
+/* Parada a propósito (pausa, fuera de servicio, entre repeticiones de una prueba). */
+.actuador.detenido .detalle {
+  font-style: italic;
 }
 
 .fallos li {

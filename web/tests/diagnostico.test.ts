@@ -4,7 +4,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { TarjetaEstado, textoReinicio } from "@/app/componentes/tarjeta-estado";
+import { PieDiagnostico, TarjetaEstado, textoReinicio } from "@/app/componentes/tarjeta-estado";
 import { ClienteEstacion, ErrorEstacion, comprobarEstado } from "@/lib/api-estacion/cliente";
 import { EstacionSimulada } from "../simulador/estacion-simulada";
 
@@ -82,6 +82,11 @@ describe("diagnostico en /api/estado", () => {
     const salida = html(comprobarEstado(e));
     expect(salida).toContain("Último reinicio:");
     expect(salida).toContain(texto);
+    // El pie de diagnóstico, suelto, dice lo mismo.
+    const pie = renderToStaticMarkup(createElement(PieDiagnostico, { estado: comprobarEstado(e) }));
+    expect(pie).toContain(`<p class="meta reinicio">Último reinicio: `);
+    expect(pie).toContain(texto);
+    expect(pie).not.toContain("<dl");
   });
 
   it("el cliente lo lee del simulador por HTTP", async () => {
