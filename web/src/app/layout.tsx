@@ -9,6 +9,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "setops",
   description: "Estaciones automatizadas de cultivo de setas",
+  // Web de una red privada: que ningún buscador la indexe si alguna vez queda a la vista.
+  robots: { index: false, follow: false },
 };
 
 // Mismos colores que --fondo en globals.css (claro y oscuro): barra del navegador del móvil.

@@ -608,6 +608,15 @@ button.peligro {
   color: var(--musgo);
 }
 
+/* Páginas de «no encontrado» y de error (not-found.tsx, error.tsx y global-error.tsx). */
+.pagina-error {
+  max-width: 40rem;
+}
+
+.pagina-error p {
+  margin: 0;
+}
+
 .botones-confirmar {
   display: flex;
   align-items: baseline;

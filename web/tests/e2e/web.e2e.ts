@@ -179,4 +179,36 @@ describe("web contra el simulador", () => {
     expect((await e.pedir("/estaciones/999999")).status).toBe(404);
     expect((await e.pedir("/estaciones/no-es-un-id")).status).toBe(404);
   });
+
+  it("una ruta inexistente da 404 con la página propia en español y un enlace a la portada", async () => {
+    const r = await e.pedir("/no-existe");
+    expect(r.status).toBe(404);
+    const pagina = await r.text();
+    expect(pagina).toContain('data-pagina-error="404"');
+    expect(pagina).toContain("<h1>Página no encontrada</h1>");
+    expect(pagina).toContain('href="/"');
+    expect(pagina).toContain("<title>Página no encontrada · setops</title>");
+    // Con notFound() en una página dinámica, Next manda la misma página en la carga de los
+    // componentes de servidor y la dibuja el navegador.
+    const estacion = await e.pedir("/estaciones/999999");
+    expect(estacion.status).toBe(404);
+    expect(await estacion.text()).toContain("Página no encontrada");
+  });
+
+  it("las respuestas llevan las cabeceras de seguridad, sin HSTS, y la web no se indexa", async () => {
+    for (const ruta of ["/", `/estaciones/${e.estaciones.caja1.id}`, "/api/salud", "/no-existe"]) {
+      const r = await e.pedir(ruta);
+      expect(r.headers.get("x-content-type-options"), ruta).toBe("nosniff");
+      expect(r.headers.get("referrer-policy"), ruta).toBe("same-origin");
+      expect(r.headers.get("x-frame-options"), ruta).toBe("DENY");
+      expect(r.headers.get("permissions-policy"), ruta).toBe("camera=(), microphone=(), geolocation=()");
+      const politica = r.headers.get("content-security-policy") ?? "";
+      expect(politica, ruta).toContain("default-src 'self'");
+      expect(politica, ruta).toContain("frame-ancestors 'none'");
+      // `next start` es producción: la política estricta, sin 'unsafe-eval'.
+      expect(politica, ruta).not.toContain("unsafe-eval");
+      expect(r.headers.has("strict-transport-security"), ruta).toBe(false);
+    }
+    expect(await html("/")).toContain('<meta name="robots" content="noindex, nofollow"/>');
+  });
 });
