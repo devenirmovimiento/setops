@@ -165,10 +165,15 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   // Filas de las salidas: GPIO → MOSFET → carga, de izquierda a derecha. El +5 V de cada
   // carga sube a una pista sobre su fila y va al tronco de +5 V; la fuente (S) de cada
   // MOSFET baja a una pista bajo su fila y va al tronco de GND.
-  type Fila = { tipo: "atomizador"; letra: "a" | "b" } | { tipo: "ventilador" } | { tipo: "calentador" };
+  // La sonda del sustrato va en una fila propia, la última: no lleva MOSFET ni toca los 5 V.
+  type Fila = { tipo: "atomizador"; letra: "a" | "b" } | { tipo: "ventilador" } | { tipo: "calentador" } | { tipo: "sonda" };
   const filas: Fila[] = [{ tipo: "atomizador", letra: "a" }, { tipo: "atomizador", letra: "b" }, { tipo: "ventilador" }];
   if (e.variante === "con-calentador") filas.push({ tipo: "calentador" });
-  const altoFila = (f: Fila) => (f.tipo === "atomizador" ? (porPulso ? 164 : H_DOBLE) : H_SIMPLE);
+  if (e.variante === "sonda-sustrato") filas.push({ tipo: "sonda" });
+  const H_SONDA = Y_BORNE + 2 * PASO_BORNE + 18;
+  const Y_SONDA = 64; // la sonda, más abajo que la resistencia: sus cables pasan por debajo de ella
+  const altoFila = (f: Fila) =>
+    f.tipo === "atomizador" ? (porPulso ? 164 : H_DOBLE) : f.tipo === "sonda" ? Y_SONDA + H_SONDA : H_SIMPLE;
   const pistaContacto = PISTA + 18; // GND del contacto del botón, por encima de la pista de +5 V
   const hueco = PISTA + 20 + (porPulso ? pistaContacto : PISTA);
 
@@ -287,6 +292,53 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
         [X_CARGA - 14, fin + 10],
         [X_CARGA - 14, yMenos],
       ]);
+    } else if (f.tipo === "sonda") {
+      // Tres cables rectos del ESP32 a la sonda; la resistencia, encima, cuelga con un nudo
+      // del de 3,3 V y otro del de datos (este cruza el de 3,3 V sin tocarlo).
+      const yHilo = (k: number) => top + Y_SONDA + Y_BORNE + PASO_BORNE * k;
+      const [xR1, xR2] = [X_MOSFET + 50, X_MOSFET + 110];
+      caja("resistencia", X_MOSFET, top, W_CAJA, H_SIMPLE, { r1: ["aba", 50], r2: ["aba", 110, "der"] });
+      caja("sonda", X_CARGA, top + Y_SONDA, W_CAJA, H_SONDA, {
+        vdd: ["izq", Y_BORNE],
+        dq: ["izq", Y_BORNE + PASO_BORNE],
+        gnd: ["izq", Y_BORNE + 2 * PASO_BORNE],
+      });
+      (
+        [
+          ["v3_sustrato", "vdd"],
+          ["sustrato", "dq"],
+          ["gnd_sustrato", "gnd"],
+        ] as const
+      ).forEach(([borneEsp, borneSonda], k) => {
+        bornesEsp[borneEsp] = ["der", yHilo(k) - Y_SENSORES];
+        cable(
+          `esp32.${borneEsp}`,
+          `sonda.${borneSonda}`,
+          [
+            [X_SALIDA_ESP, yHilo(k)],
+            [X_CARGA, yHilo(k)],
+          ],
+          [0, 0.75],
+        );
+      });
+      cable(
+        "esp32.v3_sustrato",
+        "resistencia.r1",
+        [
+          [xR1, yHilo(0)],
+          [xR1, top + H_SIMPLE],
+        ],
+        [0, 0.31],
+      );
+      cable(
+        "esp32.sustrato",
+        "resistencia.r2",
+        [
+          [xR2, yHilo(1)],
+          [xR2, top + H_SIMPLE],
+        ],
+        [0, 0.54],
+      );
     } else {
       caja("calentador", X_CARGA, top, W_CAJA, H_SIMPLE, { mas: ["arr", W_CAJA / 2], menos: ["izq", Y_BORNE] });
       salida("calentador", "mosfet_c", "calentador", top, top, fin, top + Y_BORNE);

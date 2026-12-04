@@ -83,6 +83,23 @@ void deposito_a_json(const Instantanea& estado, JsonArray fallos) {
   fallo["desde_s"] = estado.deposito_sin_agua_desde_s;
 }
 
+// La sonda del sustrato que falla va en `fallos` con `sensor: "sustrato"`. Es solo un
+// aviso: ningún actuador la mira.
+void sustrato_a_json(const Instantanea& estado, uint32_t ahora_s, JsonArray fallos) {
+  if (!estado.sustrato_instalada) return;
+  CodigoFallo codigo = CodigoFallo::Ninguno;
+  uint32_t desde = 0;
+  if (!estado.sustrato.fallo_activo(ahora_s, codigo, desde)) return;
+  JsonObject fallo = fallos.add<JsonObject>();
+  fallo["sensor"] = "sustrato";
+  fallo["codigo"] = texto_codigo(codigo);
+  fallo["mensaje"] = codigo == CodigoFallo::FueraDeRango
+                         ? "La sonda del sustrato da valores imposibles: revisa su alimentación"
+                         : "La sonda del sustrato no responde: revisa el cable y la resistencia "
+                           "de 4,7 kΩ";
+  fallo["desde_s"] = desde;
+}
+
 void actuador_a_json(const EstadoActuador& actuador, const int* potencia_pct,
                      JsonObject destino) {
   // Un actuador no instalado va siempre apagado, diga lo que diga quien lo rellenó.
@@ -208,6 +225,19 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     deposito["ok"] = nullptr;
   }
 
+  // Sonda del sustrato: el grupo solo sale si la caja la lleva (ajuste `sonda_sustrato`).
+  if (estado.sustrato_instalada) {
+    JsonObject sustrato = sensores["sustrato"].to<JsonObject>();
+    bool sustrato_ok = estado.sustrato.ok(ahora);
+    sustrato["ok"] = sustrato_ok;
+    if (sustrato_ok) {
+      sustrato["temperatura_c"] = estado.sustrato_c;
+    } else {
+      sustrato["temperatura_c"] = nullptr;
+    }
+    edad_a_json(estado.sustrato, ahora, sustrato);
+  }
+
   // Lo que usa el lazo: T y HR del SHT45, CO2 del SCD40. Sin respaldo entre sensores.
   JsonObject control = destino["control"].to<JsonObject>();
   if (sht45_ok) {
@@ -235,6 +265,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   fallo_a_json(SHT45, estado.sht45, ahora, fallos);
   fallo_a_json(SCD40, estado.scd40, ahora, fallos);
   deposito_a_json(estado, fallos);
+  sustrato_a_json(estado, ahora, fallos);
   sin_efecto_a_json("atomizador_a", "El atomizador A no sube la humedad: revisa el agua del depósito",
                     estado.atomizador_a, fallos);
   sin_efecto_a_json("atomizador_b", "El atomizador B no sube la humedad: revisa el agua del depósito",

@@ -4,7 +4,13 @@
 // rangos largos y lo que queda cuando la retención borra las filas por minuto antiguas.
 
 import type { DatabaseSync } from "node:sqlite";
-import { IDS_ACTUADOR, type Consignas, type EstadoEstacion, type IdActuador } from "./api-estacion/tipos";
+import {
+  IDS_ACTUADOR,
+  temperaturaSustrato,
+  type Consignas,
+  type EstadoEstacion,
+  type IdActuador,
+} from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
@@ -35,6 +41,8 @@ export interface PuntoHistorico {
   temperatura_c: number | null;
   humedad_pct: number | null;
   co2_ppm: number | null;
+  /** Sonda del sustrato; `null` si la caja no la lleva o no estaba bien. */
+  sustrato_c: number | null;
   hr_objetivo_pct: number | null;
   hr_banda_pct: number | null;
   co2_maximo_ppm: number | null;
@@ -95,8 +103,8 @@ export function guardarLectura(
     `INSERT INTO lecturas (estacion_id, ts, temperatura_c, humedad_pct, co2_ppm,
                            hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c, fallos,
                            atomizador_a_on, atomizador_b_on, ventilador_on, calentador_on,
-                           scd40_temperatura_c, scd40_humedad_pct, wifi_rssi_dbm, uptime_s)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           scd40_temperatura_c, scd40_humedad_pct, wifi_rssi_dbm, uptime_s, sustrato_c)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     estacionId,
     Math.floor(ts_s),
@@ -118,6 +126,8 @@ export function guardarLectura(
     scd40.ok ? scd40.humedad_pct : null,
     estado.wifi_rssi_dbm,
     Math.floor(estado.uptime_s),
+    // Solo si la sonda está bien: nunca su último valor.
+    temperaturaSustrato(estado),
   );
 }
 
@@ -130,7 +140,7 @@ export function ultimaLecturaGuardada(estacionId: number, db: DatabaseSync = dbC
 }
 
 /** Variables con media, mínimo y máximo en `lecturas_hora`. */
-const VARIABLES_EXTREMOS = ["temperatura_c", "humedad_pct", "co2_ppm"] as const;
+const VARIABLES_EXTREMOS = ["temperatura_c", "humedad_pct", "co2_ppm", "sustrato_c"] as const;
 /** Variables con solo la media: consignas en uso y fracciones de actividad. */
 const VARIABLES_MEDIA = [
   "hr_objetivo_pct",

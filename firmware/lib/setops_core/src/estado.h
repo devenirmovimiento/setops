@@ -83,6 +83,12 @@ struct Instantanea {
   bool deposito_sin_agua = false;
   uint32_t deposito_sin_agua_desde_s = 0;
 
+  // Sonda de temperatura del sustrato (sustrato.h): si la caja la lleva (ajuste
+  // `sonda_sustrato`), su seguimiento y su última lectura válida. Solo informa.
+  bool sustrato_instalada = false;
+  SeguimientoSensor sustrato;
+  double sustrato_c = 0;
+
   EstadoActuador atomizador_a;
   EstadoActuador atomizador_b;
   EstadoActuador ventilador;

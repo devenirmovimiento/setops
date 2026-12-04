@@ -52,9 +52,11 @@ void test_fabrica() {
   TEST_ASSERT_FALSE(a.co2_autocalibracion);
   // Sin sensor de nivel: una caja sin flotador se leería siempre «sin agua».
   TEST_ASSERT_FALSE(a.deposito_sensor);
+  // Sin sonda en el sustrato: una caja sin ella daría siempre fallo.
+  TEST_ASSERT_FALSE(a.sonda_sustrato);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false}",
       serializar_ajustes(a).c_str());
 }
 
@@ -124,6 +126,9 @@ void test_tipos_incorrectos() {
   espera_error("{\"deposito_sensor\":1}", "deposito_sensor", "debe ser true o false");
   espera_error("{\"deposito_sensor\":\"si\"}", "deposito_sensor", "debe ser true o false");
   espera_error("{\"deposito_sensor\":null}", "deposito_sensor", "debe ser true o false");
+  espera_error("{\"sonda_sustrato\":1}", "sonda_sustrato", "debe ser true o false");
+  espera_error("{\"sonda_sustrato\":\"si\"}", "sonda_sustrato", "debe ser true o false");
+  espera_error("{\"sonda_sustrato\":null}", "sonda_sustrato", "debe ser true o false");
   espera_error("{\"altitud_m\":\"300\"}", "altitud_m", "debe ser un número entero");
   espera_error("{\"altitud_m\":true}", "altitud_m", "debe ser un número entero");
   espera_error("{\"altitud_m\":null}", "altitud_m", "debe ser un número entero");
@@ -151,12 +156,14 @@ void test_ida_y_vuelta_por_texto() {
   a.altitud_m = 2750;
   a.co2_autocalibracion = true;
   a.deposito_sensor = true;
+  a.sonda_sustrato = true;
   Ajustes leidos = ajustes_de_fabrica();
   TEST_ASSERT_TRUE(ajustes_desde_texto(serializar_ajustes(a), ajustes_de_fabrica(), leidos));
   TEST_ASSERT_FALSE(leidos.calentador_instalado);
   TEST_ASSERT_EQUAL(2750, leidos.altitud_m);
   TEST_ASSERT_TRUE(leidos.co2_autocalibracion);
   TEST_ASSERT_TRUE(leidos.deposito_sensor);
+  TEST_ASSERT_TRUE(leidos.sonda_sustrato);
 }
 
 void test_los_ajustes_guardados_por_un_firmware_anterior_quedan_sin_sensor_de_nivel() {
@@ -169,6 +176,8 @@ void test_los_ajustes_guardados_por_un_firmware_anterior_quedan_sin_sensor_de_ni
   TEST_ASSERT_EQUAL(620, leidos.altitud_m);
   TEST_ASSERT_TRUE(leidos.co2_autocalibracion);
   TEST_ASSERT_FALSE(leidos.deposito_sensor);
+  // Y sin `sonda_sustrato`: tampoco aparece una sonda que no hay.
+  TEST_ASSERT_FALSE(leidos.sonda_sustrato);
 }
 
 void test_texto_incompleto_toma_lo_que_falta_de_la_base() {

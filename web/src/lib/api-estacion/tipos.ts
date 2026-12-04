@@ -74,6 +74,7 @@ export const CAPACIDADES = {
   nombre: "nombre",
   registro: "registro",
   deposito: "deposito",
+  sustrato: "sustrato",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -192,6 +193,29 @@ export function depositoSinAgua(estado: Pick<EstadoEstacion, "sensores"> | null 
   return d !== undefined && d.instalado && d.ok === false;
 }
 
+/**
+ * `sensores.sustrato` de `/api/estado` (capacidad `sustrato`): la sonda opcional DS18B20
+ * clavada en el sustrato. Solo informa: ningún actuador la mira. El grupo solo viene con el
+ * ajuste `sonda_sustrato` activado. Con la sonda caída, `temperatura_c` es `null`.
+ */
+export interface LecturaSustrato {
+  ok: boolean;
+  temperatura_c: number | null;
+  edad_s: number | null;
+}
+
+/** `fallos[].sensor` de la sonda del sustrato. */
+export const ORIGEN_SUSTRATO = "sustrato";
+
+/**
+ * Temperatura del sustrato que vale ahora: `null` si la caja no lleva sonda, si el firmware
+ * no la conoce o si la sonda no está bien (nunca su último valor).
+ */
+export function temperaturaSustrato(estado: Pick<EstadoEstacion, "sensores"> | null | undefined): number | null {
+  const s = estado?.sensores.sustrato;
+  return s?.ok ? s.temperatura_c : null;
+}
+
 /** `fallos[].sensor` del diagnóstico del bus I²C: no es un sensor, es el cableado de los dos. */
 export const ORIGEN_BUS = "bus";
 
@@ -219,6 +243,7 @@ export function esFalloDeBus(fallo: { sensor: string }): boolean {
 export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_BUS) return "Bus I²C";
   if (id === ORIGEN_DEPOSITO) return "Depósito";
+  if (id === ORIGEN_SUSTRATO) return "Sonda del sustrato";
   return NOMBRES_ACTUADOR[id] ?? id.toUpperCase();
 }
 
@@ -229,7 +254,8 @@ export const CODIGO_SIN_EFECTO = "sin_efecto";
  * Entrada de `fallos`: un sensor caído; con el código `sin_efecto`, un actuador que no
  * consigue nada (p. ej. atomizadores con el depósito vacío); con `sensor: "bus"`, el
  * diagnóstico de las líneas del bus I²C, que acompaña a los `sin_respuesta` de los sensores;
- * o, con `sensor: "deposito"` y el código `sin_agua`, el flotador que no detecta agua.
+ * con `sensor: "deposito"` y el código `sin_agua`, el flotador que no detecta agua; o, con
+ * `sensor: "sustrato"`, la sonda del sustrato, que solo informa.
  */
 export interface FalloSensor {
   /** Id del sensor; con `sin_efecto`, id del actuador (`atomizador_a`, `calentador`…); `bus` con los códigos `bus_…`. */
@@ -321,6 +347,8 @@ export interface EstadoEstacion {
     scd40: LecturaScd40;
     /** Falta en firmwares anteriores a la capacidad `deposito`. */
     deposito?: NivelDeposito;
+    /** Solo con la capacidad `sustrato` y el ajuste `sonda_sustrato` activado. */
+    sustrato?: LecturaSustrato;
   };
   control: {
     temperatura_c: number | null;
@@ -436,6 +464,12 @@ export interface Ajustes {
    * capacidad `deposito`: la web entonces ni lo muestra ni lo envía.
    */
   deposito_sensor?: boolean;
+  /**
+   * Hay una sonda DS18B20 en el sustrato (GPIO 4). Solo informa: no cambia ningún actuador.
+   * De fábrica `false`. Falta en los firmwares sin la capacidad `sustrato`: la web entonces
+   * ni lo muestra ni lo envía.
+   */
+  sonda_sustrato?: boolean;
 }
 
 /** Cuerpo de `PUT /api/ajustes`: todos o solo algunos campos. */

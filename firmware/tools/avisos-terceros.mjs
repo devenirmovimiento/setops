@@ -12,7 +12,8 @@
 // Las versiones salen de los paquetes que tiene instalados PlatformIO (`pio system info`
 // da su carpeta, o PLATFORMIO_CORE_DIR), no de una lista escrita aquí: si se sube la
 // plataforma, los avisos cambian solos. Necesita haber compilado antes (`pio run -e
-// esp32dev`) para que ArduinoJson esté en .pio/libdeps. Lo usa scripts/publicar.sh.
+// esp32dev`) para que ArduinoJson, OneWire y DallasTemperature estén en .pio/libdeps. Lo
+// usa scripts/publicar.sh.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -88,6 +89,16 @@ if (!existsSync(path.join(arduinoJson, "library.json")))
   falla(`no está ArduinoJson en ${arduinoJson}: compila antes con «pio run -e ${ENTORNO}»`);
 const arduinoJsonVersion = JSON.parse(readFileSync(path.join(arduinoJson, "library.json"), "utf8")).version;
 
+// Bibliotecas de la sonda del sustrato (DS18B20), fijadas en platformio.ini.
+function biblioteca(nombre) {
+  const carpeta = path.join(FIRMWARE, ".pio/libdeps", ENTORNO, nombre);
+  if (!existsSync(path.join(carpeta, "library.json")))
+    falla(`no está ${nombre} en ${carpeta}: compila antes con «pio run -e ${ENTORNO}»`);
+  return { carpeta, version: JSON.parse(readFileSync(path.join(carpeta, "library.json"), "utf8")).version };
+}
+const oneWire = biblioteca("OneWire");
+const dallas = biblioteca("DallasTemperature");
+
 const setopsVersion = leer(path.join(FIRMWARE, "include/config.h")).match(/SETOPS_VERSION\s+"([^"]+)"/)?.[1];
 if (!setopsVersion) falla("firmware/include/config.h no define SETOPS_VERSION");
 
@@ -136,6 +147,13 @@ que se compiló.
 - ArduinoJson ${arduinoJsonVersion}, de Benoît Blanchon. Licencia: MIT.
   Fuente: https://github.com/bblanchon/ArduinoJson/tree/v${arduinoJsonVersion}
 
+- OneWire ${oneWire.version}, de Jim Studt, Paul Stoffregen y otros (bus de un hilo de la sonda
+  del sustrato). Licencia: MIT. Aviso en la sección 3.
+  Fuente: https://github.com/PaulStoffregen/OneWire/tree/v${oneWire.version}
+
+- DallasTemperature ${dallas.version}, de Miles Burton y otros (sonda DS18B20). Licencia: MIT.
+  Fuente: https://github.com/milesburton/Arduino-Temperature-Control-Library/tree/v${dallas.version}
+
 - Bibliotecas de ejecución de la cadena de compilación (toolchain-xtensa-esp-elf
   ${cadena.version}): libgcc y libstdc++ (GPL-3.0 con la GCC Runtime Library Exception,
   que no impone condiciones al programa compilado) y la biblioteca C de newlib (varias
@@ -176,6 +194,7 @@ Los pasos de compilación detallados están en firmware/README.md.
     [
       ["FreeRTOS", path.join(incluye, "freertos/FreeRTOS-Kernel/include/freertos/FreeRTOS.h")],
       ["lwIP", path.join(incluye, "lwip/lwip/src/include/lwip/opt.h")],
+      [`OneWire ${oneWire.version}`, path.join(oneWire.carpeta, "OneWire.cpp")],
     ]
       .map(([nombre, ruta]) => `--- ${nombre} ---\n\n${avisoDeCabecera(ruta)}\n`)
       .concat([
@@ -199,6 +218,7 @@ Distribuido con la licencia BSD-3-Clause (texto en la sección 5).
     [
       ["setops (LICENSE)", path.join(RAIZ, "LICENSE")],
       [`ArduinoJson ${arduinoJsonVersion} (MIT)`, path.join(arduinoJson, "LICENSE.txt")],
+      [`DallasTemperature ${dallas.version} (MIT)`, path.join(dallas.carpeta, "LICENSE")],
       ["GNU Lesser General Public License 2.1 (arduino-esp32)", path.join(LICENCIAS, "LGPL-2.1.txt")],
       ["Apache License 2.0 (ESP-IDF, Mbed TLS, mDNS)", path.join(LICENCIAS, "Apache-2.0.txt")],
       ["BSD-3-Clause (lwIP, wpa_supplicant, TLSF)", path.join(LICENCIAS, "BSD-3-Clause.txt")],

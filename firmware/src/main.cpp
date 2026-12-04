@@ -22,6 +22,7 @@
 #include "red.h"
 #include "salidas.h"
 #include "servidor.h"
+#include "sonda_sustrato.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -175,6 +176,9 @@ setops::Instantanea instantanea() {
   foto.deposito_instalado = deposito.instalado();
   foto.deposito_sin_agua = deposito.sin_agua();
   foto.deposito_sin_agua_desde_s = deposito.sin_agua_desde_s();
+  foto.sustrato_instalada = sonda_sustrato::sonda().instalada();
+  foto.sustrato = sonda_sustrato::sonda().seguimiento();
+  foto.sustrato_c = sonda_sustrato::sonda().temperatura_c();
   setops::volcar_actuadores(lazo.salidas(), foto);
   foto.atomizador_a.pin = PIN_ATOMIZADOR_A;
   foto.atomizador_a.activo_bajo = SETOPS_ATOMIZADOR_A_ACTIVO_BAJO;
@@ -321,6 +325,8 @@ void loop() {
   // PUT /api/ajustes cambia `ajustes`; si toca al SCD40, el bus lo reconfigura solo.
   bus_sensores::configurar_scd40(config_scd40());
   bus_sensores::atender(ahora_ms, uptime_s());
+  // La sonda del sustrato va aparte y después: solo informa, el lazo no la ve.
+  sonda_sustrato::atender(ajustes.sonda_sustrato, ahora_ms, uptime_s());
   // Una pausa que empieza o termina (POST o DELETE /api/pausa en la vuelta anterior) se
   // aplica ya: las salidas y /api/estado no esperan al siguiente ciclo.
   bool cambia_la_pausa = pausa.activa(uptime_s()) != lazo_en_pausa;

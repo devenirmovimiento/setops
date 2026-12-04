@@ -27,13 +27,14 @@ function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
     a.calentador_instalado === b.calentador_instalado &&
     a.co2_autocalibracion === b.co2_autocalibracion &&
     a.deposito_sensor === b.deposito_sensor &&
+    a.sonda_sustrato === b.sonda_sustrato &&
     a.altitud_m.trim() === b.altitud_m.trim()
   );
 }
 
 /**
- * Casilla del calentador, altitud, autocalibración del CO₂ y, si el firmware lo trae, sensor
- * de nivel del depósito (`PUT /api/ajustes`).
+ * Casilla del calentador, altitud, autocalibración del CO₂ y, si el firmware los trae, sensor
+ * de nivel del depósito y sonda del sustrato (`PUT /api/ajustes`).
  */
 export function FormularioAjustes({
   estacionId,
@@ -143,6 +144,26 @@ export function FormularioAjustes({
                 Un interruptor de flotador entre el GPIO 32 y masa, que cierra cuando hay agua. Marcado, los
                 atomizadores se apagan si pasa 5 s sin detectarla y vuelven cuando la detecta 30 s seguidos. Sin
                 flotador conectado déjalo sin marcar: se leería siempre «sin agua».
+              </small>
+            </div>
+          </div>
+        )}
+        {valores.sonda_sustrato === undefined ? null : (
+          <div className={`casilla${cambiado("sonda_sustrato") ? " cambiado" : ""}`}>
+            <input
+              id="ajuste-sustrato"
+              type="checkbox"
+              name="sonda_sustrato"
+              checked={valores.sonda_sustrato}
+              onChange={(e) => setValores((v) => ({ ...v, sonda_sustrato: e.target.checked }))}
+              aria-describedby="ajuste-sustrato-ayuda"
+            />
+            <div>
+              <label htmlFor="ajuste-sustrato">Hay una sonda de temperatura en el sustrato (DS18B20)</label>
+              <small id="ajuste-sustrato-ayuda" className="ayuda">
+                Una sonda DS18B20 con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V. Solo
+                informa: el micelio genera calor al colonizar y el aire no lo muestra. No cambia lo que hacen el
+                calentador ni el resto de salidas. Sin sonda conectada déjalo sin marcar: daría siempre fallo.
               </small>
             </div>
           </div>

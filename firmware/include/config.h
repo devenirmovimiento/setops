@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-#define SETOPS_VERSION "0.13.0"
+#define SETOPS_VERSION "0.14.0"
 #define SETOPS_HARDWARE "esp32-devkit-38"
 
 // Bus I2C compartido por el SHT45 (0x44) y el SCD40 (0x62).
@@ -40,6 +40,11 @@ constexpr uint8_t PIN_CALENTADOR = 33;
 // interna a positivo: el cable roto o el flotador sin conectar se leen a nivel alto, que
 // es «sin agua». Con el ajuste apagado el pin no se mira.
 constexpr uint8_t PIN_NIVEL_DEPOSITO = 32;
+
+// Sonda opcional de temperatura del sustrato (ajuste `sonda_sustrato`): el hilo de datos
+// de una DS18B20, con una resistencia de 4,7 kΩ entre este pin y 3,3 V. Solo informa: no
+// interviene en el control. Con el ajuste apagado el pin no se usa.
+constexpr uint8_t PIN_SONDA_SUSTRATO = 4;
 
 // Placas de atomizador que no nebulizan al recibir alimentación y piden pulsar su
 // botón: con `true`, tras alimentar cada placa el firmware le da un pulso por estos

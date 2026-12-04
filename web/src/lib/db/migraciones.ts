@@ -377,6 +377,20 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE estaciones ADD COLUMN ultimo_arranque INTEGER;
     `,
   },
+  {
+    id: 18,
+    nombre: "temperatura del sustrato",
+    sql: `
+      -- Sonda opcional del sustrato (sensores.sustrato de /api/estado, capacidad sustrato).
+      -- NULL = la caja no la lleva, el firmware no la conoce o la sonda no estaba bien.
+      ALTER TABLE lecturas ADD COLUMN sustrato_c REAL;
+      -- Y su resumen por hora, como las otras medidas (src/lib/historico.ts).
+      ALTER TABLE lecturas_hora ADD COLUMN sustrato_c_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN sustrato_c_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN sustrato_c_max REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN sustrato_c_n INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

@@ -1,6 +1,6 @@
 // Ajustes de la instalación: lo que describe la caja y no el cultivo (si lleva
-// calentador, a qué altitud está, si el SCD40 se autocalibra y si el depósito lleva
-// sensor de nivel). Valores de fábrica,
+// calentador, a qué altitud está, si el SCD40 se autocalibra, si el depósito lleva
+// sensor de nivel y si hay sonda de temperatura en el sustrato). Valores de fábrica,
 // validación y JSON. Lógica pura (sin Arduino). Contrato: docs/api.md, «/api/ajustes».
 #pragma once
 
@@ -25,10 +25,13 @@ struct Ajustes {
   // El depósito lleva un interruptor de flotador (deposito.h): sin agua, los atomizadores
   // no encienden. De fábrica, sin él: una caja sin flotador se leería siempre «sin agua».
   bool deposito_sensor;
+  // Hay una sonda DS18B20 clavada en el sustrato (sustrato.h). Solo informa: no cambia
+  // ningún actuador. De fábrica, sin ella: una caja sin sonda daría siempre fallo.
+  bool sonda_sustrato;
 };
 
 // De fábrica: con calentador (como el portal hasta ahora), a nivel del mar, sin
-// autocalibración del CO2 y sin sensor de nivel en el depósito.
+// autocalibración del CO2, sin sensor de nivel en el depósito y sin sonda en el sustrato.
 Ajustes ajustes_de_fabrica();
 
 // Combina `cambios` (parcial) con `actuales` y valida el resultado. Todo o nada:

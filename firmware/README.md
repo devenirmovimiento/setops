@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.13.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.14.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -29,6 +29,12 @@ consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../do
 | Plataforma `platformio/espressif32` | **9.0.0** (exacta) | `platformio.ini`, `[env:esp32dev]` |
 | Núcleo Arduino para ESP32 | **4.0.0**, sobre ESP-IDF 6.1.1 | Lo trae la plataforma |
 | ArduinoJson | **7.4.x** (`~7.4.3`) | `platformio.ini` y `lib/setops_core/library.json` |
+| OneWire (`paulstoffregen/OneWire`) | **2.3.8** (exacta) | `platformio.ini`, `[env:esp32dev]` |
+| DallasTemperature (`milesburton/DallasTemperature`) | **4.0.6** (exacta) | `platformio.ini`, `[env:esp32dev]` |
+
+OneWire y DallasTemperature son para la sonda del sustrato (DS18B20) y solo se enlazan en
+la placa: los tests nativos no las usan. La primera compilación las descarga del registro
+de PlatformIO.
 
 La plataforma no flota porque el firmware depende de la API de ESP-IDF (p. ej. la del
 perro guardián en `src/main.cpp`), que cambia entre versiones mayores. Para actualizar:
@@ -61,7 +67,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.13.0
+[setops] Firmware 0.14.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -428,6 +434,17 @@ Salvaguardas, que no se pueden desactivar desde la API:
   `NivelDeposito` (`lib/setops_core/src/deposito.h`, con `DEPOSITO_SIN_AGUA_S` y
   `DEPOSITO_CON_AGUA_S`) y tiene sus tests nativos (`test_deposito`). Cableado y sentido
   del contacto: `docs/hardware.md`, «Sensor de nivel del depósito».
+- La sonda opcional de temperatura del sustrato (una DS18B20 en `PIN_SONDA_SUSTRATO`, el
+  GPIO 4, con 4,7 kΩ a 3,3 V; ajuste `sonda_sustrato` de `/api/ajustes`, de fábrica
+  apagado) **solo informa**: no entra en las entradas del lazo, así que ni su valor ni su
+  fallo cambian la decisión de ningún actuador (lo comprueba `test_sustrato`). Se pide
+  una medida cada 5 s y se recoge 800 ms después, en otra vuelta de `loop()`, sin
+  esperar la conversión. `interpretar_sustrato` (`lib/setops_core/src/sustrato.h`)
+  descarta −127 °C (no contesta), los 85 °C de arranque y lo que quede fuera de −55 a
+  125 °C; con tres lecturas malas seguidas, o 30 s sin una válida, `sensores.sustrato.ok`
+  pasa a `false` y `fallos` lleva `sustrato`. Con el ajuste apagado el pin no se toca y
+  `/api/estado` es el de antes. Cableado: `docs/hardware.md`, «Sonda de temperatura del
+  sustrato».
 - Si el bucle principal se cuelga, el perro guardián reinicia la placa a los 30 s
   (`PERRO_GUARDIAN_MS`).
 
@@ -482,16 +499,17 @@ lleva en `diagnostico.arranques`.
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
 | `src/salidas.*` | Pines de los actuadores |
+| `src/sonda_sustrato.*` | Bus de un hilo de la sonda del sustrato (OneWire y DallasTemperature): pide la conversión y la recoge sin bloquear |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
-| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor de nivel del depósito; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
+| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor de nivel del depósito, sonda del sustrato; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato` |

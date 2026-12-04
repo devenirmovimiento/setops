@@ -448,7 +448,9 @@ temperatura, las consignas en uso y cuántos fallos de sensor había). Cada lect
 también la **actividad de los actuadores**: qué fracción de los sondeos de ese minuto
 (de 0 a 1) estaba encendido cada atomizador, el ventilador y el calentador (vacía si no
 está instalado), y los datos secundarios del momento: temperatura y HR del SCD40 (si
-estaba bien), `wifi_rssi_dbm` y `uptime_s`. Las lecturas anteriores a estas columnas
+estaba bien), `wifi_rssi_dbm`, `uptime_s` y, si la caja lleva sonda en el sustrato
+(`sensores.sustrato`, capacidad `sustrato`), su temperatura en `sustrato_c` (vacía sin
+sonda o con la sonda caída: nunca su último valor). Las lecturas anteriores a estas columnas
 las tienen vacías. El histórico promedia la actividad en los mismos cubos que las
 lecturas y la dibuja en franjas bajo cada gráfica. Las páginas leen de
 ese recolector y no de las estaciones, así que cada caja recibe la misma carga aunque
@@ -630,8 +632,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   la zona de `SETOPS_TZ`); sin fechas, de hace 30 días a hoy. Separador coma y punto
   decimal; la primera columna, `fecha_hora`, es ISO 8601 con el desfase de la zona
   (`2026-12-03T10:15:00+01:00`) y el resto se llaman como las columnas de `lecturas`.
-  La última, `origen`, va vacía en las lecturas normales y dice `placa` en las recuperadas
-  del historial de la estación (arriba).
+  `origen` va vacía en las lecturas normales y dice `placa` en las recuperadas
+  del historial de la estación (arriba). La última, `sustrato_c`, es la temperatura de la
+  sonda del sustrato (vacía si la caja no la lleva); va al final para no mover las
+  columnas de quien ya lee el CSV por posición.
   Lo que no hay (sensor caído, filas anteriores a una columna, actuador no instalado)
   va vacío. El archivo se llama `setops-<nombre>-<desde>-<hasta>.csv` y se genera por
   trozos mientras se descarga, así que un año entero no carga la memoria. Una fecha que
@@ -653,7 +657,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   si no, `setops-cultivos.csv`); un id que no es un número responde 400 y una estación
   que no existe, 404 (`src/lib/exportar-cultivos.ts`).
 - **Resúmenes por hora** (tabla `lecturas_hora`): al cerrar cada hora, el recolector la
-  resume por estación con la media, el mínimo y el máximo de HR, CO₂ y temperatura, la
+  resume por estación con la media, el mínimo y el máximo de HR, CO₂, temperatura y
+  temperatura del sustrato (columnas `sustrato_c_*`, migración 18), la
   media de las consignas y de las fracciones de actividad, y cuántas lecturas con dato
   entraron en cada media (para combinar horas sin sesgo). Al arrancar, la web resume en
   segundo plano, por lotes de un día y cediendo el turno entre lote y lote, las horas
@@ -715,8 +720,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Ajustes de la instalación** (en el panel, bajo las consignas; firmware con la
   capacidad `ajustes`): «Esta caja lleva calentador», altitud en metros (entero de 0 a
   3000), autocalibración del CO₂ y, si el firmware trae el ajuste `deposito_sensor`
-  (capacidad `deposito`), «El depósito lleva sensor de nivel (flotador)», con la misma
-  mecánica que las consignas: se valida
+  (capacidad `deposito`), «El depósito lleva sensor de nivel (flotador)», y si trae
+  `sonda_sustrato` (capacidad `sustrato`), «Hay una sonda de temperatura en el sustrato
+  (DS18B20)», con la misma mecánica que las consignas: se valida
   antes de enviar (`src/lib/ajustes-formulario.ts`, con las reglas de
   `src/lib/api-estacion/ajustes.ts`), se manda solo lo que has tocado con
   `PUT /api/ajustes` y la estación vuelve a validarlo. Los que se ven salen de la caché
@@ -967,7 +973,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   nivel (`fallos` con `deposito`/`sin_agua`): aviso «Depósito: El flotador no detecta
   agua…» arriba en los dos modos, los atomizadores resaltados con «Apagado: el flotador no
   detecta agua en el depósito; al rellenarlo vuelve solo en medio minuto», y desaparece
-  solo cuando la estación vuelve a ver agua. Las respuestas de la estación se validan campo a campo
+  solo cuando la estación vuelve a ver agua. Con sonda en el sustrato
+  (`sensores.sustrato`), la tarjeta de estado añade en los dos modos «Sustrato» y
+  «Sustrato frente al aire» (cuánto se separa de la temperatura de control); con la sonda
+  caída, una raya y «sonda sin lectura», nunca su último valor. La gráfica de temperatura
+  la dibuja como segunda serie, en raya y punto, con una leyenda en texto («Aire (línea
+  continua)», «Sustrato (raya y punto)»), su resumen y su columna en la tabla por horas;
+  sin ningún dato de la sonda en el periodo la gráfica es la de siempre. Solo informa: la
+  banda de consigna sigue siendo la del aire. Las respuestas de la estación se validan campo a campo
   (`src/lib/api-estacion/cliente.ts`): un campo que falta o no es del tipo esperado se
   trata como `respuesta_invalida` y sale en el aviso de la estación en vez de romper la
   página, y lo desconocido se ignora. Si no se puede guardar una lectura en el SQLite, la
@@ -1019,7 +1032,7 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | Regla | Salta cuando… | Se resuelve cuando… | Variable (por defecto) |
 |---|---|---|---|
 | Sin conexión | la estación lleva sin responder más de 5 min | vuelve a responder | `SETOPS_ALERTA_DESCONEXION_MIN` (5) |
-| Fallo de sensor | un fallo de `fallos` de `/api/estado` lleva activo más de 5 min (cuenta lo que dice la estación en `desde_s`). También los actuadores sin efecto (`sin_efecto`), con la clave del actuador, y el depósito sin agua (`sin_agua`, clave `deposito`, título «depósito sin agua»; no salta con la caja fuera de servicio) | el sensor vuelve a leer, el actuador vuelve a tener efecto o el depósito vuelve a tener agua | `SETOPS_ALERTA_SENSOR_MIN` (5) |
+| Fallo de sensor | un fallo de `fallos` de `/api/estado` lleva activo más de 5 min (cuenta lo que dice la estación en `desde_s`). También los actuadores sin efecto (`sin_efecto`), con la clave del actuador, y el depósito sin agua (`sin_agua`, clave `deposito`, título «depósito sin agua»; no salta con la caja fuera de servicio) | el sensor vuelve a leer, el actuador vuelve a tener efecto o el depósito vuelve a tener agua. El fallo de la sonda del sustrato (`sensor: "sustrato"`) entra aquí con gravedad «aviso» y el título «fallo de la sonda del sustrato»: solo informa, la caja no se queda sin control | `SETOPS_ALERTA_SENSOR_MIN` (5) |
 | Humedad o temperatura fuera de consigna | el valor de control lleva más de 30 min seguidos por debajo de objetivo − banda o por encima de objetivo + banda | vuelve a la banda | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | CO₂ por encima del máximo | lleva más de 30 min seguidos por encima de `co2.maximo_ppm` | baja del máximo | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | *(las tres de consigna)* | en pausa de mantenimiento (`pausa.activa`) no se evalúan: los 30 min empiezan de cero al terminar la pausa | una alerta ya activa no se resuelve durante la pausa | |
@@ -1030,6 +1043,7 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | Sensor congelado (`sensor_congelado`, clave `humedad` o `temperatura`) | la humedad o la temperatura de control repiten exactamente el mismo valor en todas las lecturas por minuto de los últimos 45 min y en ese tiempo ha estado encendido algún actuador de esa magnitud (un atomizador para la humedad, el calentador para la temperatura) | una lectura distinta, o sin valor (eso ya es un fallo de sensor) | `SETOPS_ALERTA_CONGELADO_MIN` (45; mínimo 5) |
 | Los sensores discrepan (`sensores_discrepan`) | la temperatura del SHT45 y la del SCD40 se llevan más de 3 °C durante 30 min seguidos. La humedad no se compara: el SCD40 mide mal por encima del 90 % | vuelven a estar a 3 °C o menos | `SETOPS_ALERTA_DISCREPANCIA_MIN` (30) |
 | El CO₂ no baja (`co2_no_baja`) | el ventilador ha estado encendido más del 80 % de los últimos 30 min y el CO₂ no ha bajado 50 ppm entre la primera lectura de ese tiempo y la última (filtro saturado o ventilador parado). Por debajo de 600 ppm no salta: cerca del aire de fuera no puede bajar más | el CO₂ baja 50 ppm o el ventilador descansa | `SETOPS_ALERTA_CO2_NO_BAJA_MIN` (30; mínimo 5) |
+| Sustrato caliente (`sustrato_caliente`) | la sonda del sustrato (`sensores.sustrato`, solo en las cajas que la llevan) pasa de 30 °C durante 30 min seguidos: el micelio se calienta al colonizar aunque el aire esté en consigna. Gravedad «aviso». Sin sonda o con la sonda caída no hay veredicto (ni salta ni se resuelve); con la caja fuera de servicio no salta y se resuelve lo activo | baja a 30 °C o menos | `SETOPS_ALERTA_SUSTRATO_C` (30) y `SETOPS_ALERTA_SUSTRATO_MIN` (30) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
 | Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
@@ -1112,9 +1126,10 @@ nombre de cada estación, sus medias y lo que se ha cosechado.
 
 La página **Cableado** (`/cableado`) muestra el esquema de conexión de una caja —ESP32,
 sensores, un MOSFET por salida, cargas y la fuente de 5 V con su fusible y su
-condensador— y la tabla de cables, en cuatro variantes que se eligen con `?variante=`:
-`base` (sin calentador), `con-calentador`, `atomizador-por-pulso` y `sensor-deposito`
-(la base más el flotador opcional del depósito en el GPIO 32). Es una propuesta a
+condensador— y la tabla de cables, en cinco variantes que se eligen con `?variante=`:
+`base` (sin calentador), `con-calentador`, `atomizador-por-pulso`, `sensor-deposito`
+(la base más el flotador opcional del depósito en el GPIO 32) y `sonda-sustrato` (la base
+más la sonda DS18B20 opcional del sustrato en el GPIO 4, con su resistencia de 4,7 kΩ). Es una propuesta a
 confirmar con las piezas reales, como el resto de `docs/hardware.md`.
 
 Todo sale de `src/lib/cableado/datos.ts`, donde los GPIO se escriben una sola vez:
@@ -1137,6 +1152,7 @@ npm run simulador -- --fallo sht45         # con el SHT45 caído desde el arranq
 npm run simulador -- --sin-agua            # depósito vacío: a los ~16 min, atomizadores en «sin efecto»
 npm run simulador -- --sensor-deposito     # con flotador en el depósito: «f agua» lo vacía y a los 5 s salta «sin_agua»
 npm run simulador -- --sin-deposito        # firmware sin sensor de nivel: sin el ajuste deposito_sensor
+npm run simulador -- --sonda-sustrato      # con sonda en el sustrato, unos 2,5 °C por encima del aire: «f calor» la sube 12 °C y «f sustrato» la suelta
 npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: sin humedad.rafaga_s ni reposo_s
 npm run simulador -- --sin-nombre          # firmware anterior al 0.11.0: el nombre solo se cambia en el portal
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
@@ -1221,8 +1237,11 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar
 un sensor y `r sht45` / `r scd40` para recuperarlo; `f agua` / `r agua` vacían y rellenan
-el depósito, `f puerta` / `r puerta` abren y cierran la puerta de la caja y `f bus` /
-`r bus` sueltan y conectan el cable SCL de los sensores.
+el depósito, `f puerta` / `r puerta` abren y cierran la puerta de la caja, `f bus` /
+`r bus` sueltan y conectan el cable SCL de los sensores y, con `--sonda-sustrato`,
+`f sustrato` / `r sustrato` sueltan y conectan la sonda y `f calor` / `r calor` ponen el
+sustrato 12 °C por encima del aire (para ver la alerta `sustrato_caliente`) o lo
+devuelven a 2,5 °C.
 
 ## Comprobaciones
 

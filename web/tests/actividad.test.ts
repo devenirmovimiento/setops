@@ -80,6 +80,7 @@ describe("Grafica con franjas de actividad", () => {
     temperatura_c: 20,
     humedad_pct: 90,
     co2_ppm: 700,
+    sustrato_c: null,
     hr_objetivo_pct: 90,
     hr_banda_pct: 3,
     co2_maximo_ppm: 800,
