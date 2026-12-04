@@ -1403,6 +1403,51 @@ a.boton {
   margin: 0;
 }
 
+/* Los tiempos máximos, plegados: casi nunca se tocan. Se abren solos con un error o un
+   cambio sin aplicar (formulario-consignas.tsx). */
+.salvaguardas {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.salvaguardas[open] > summary {
+  margin-bottom: var(--espacio-4);
+}
+
+/* Lo que se va a mandar al pulsar «Aplicar a la estación», con el mismo dato que marca
+   cada campo en ámbar. */
+.pendientes-consignas p {
+  margin: 0;
+}
+
+.pendientes-consignas ul {
+  margin: var(--espacio-2) 0 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-1);
+  color: var(--ambar);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Guardar como perfil y la lista de perfiles propios: aparte, debajo del de aplicar. */
+.bloque-perfiles-propios {
+  display: grid;
+  gap: var(--espacio-3);
+  padding-top: var(--espacio-4);
+  border-top: 1px solid var(--borde);
+}
+
+.bloque-perfiles-propios h3,
+.bloque-perfiles-propios .ayuda,
+.guardar-perfil .ayuda {
+  margin: 0;
+}
+
+.guardar-perfil {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
 .campos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
@@ -1480,6 +1525,10 @@ a.boton {
 
 .casilla.cambiado label {
   background: var(--ambar-claro);
+}
+
+.pasos-calibracion-plegados[open] > summary {
+  margin-bottom: var(--espacio-3);
 }
 
 .pasos-calibracion {

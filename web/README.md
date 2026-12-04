@@ -745,7 +745,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   objetivo + banda ≤ 99), con el mismo criterio que la estación (`src/lib/api-estacion/consignas.ts`),
   y no manda nada si algo no vale. Al aplicar envía solo los campos que has tocado, la
   estación vuelve a validarlos y, si los acepta, los guarda en su memoria y el panel los
-  muestra al momento. Acepta coma o punto decimal.
+  muestra al momento. Acepta coma o punto decimal. El orden es perfil → humedad, CO₂,
+  temperatura y renovación → «Aplicar a la estación». Los tiempos máximos van en un
+  bloque plegado **«Salvaguardas»**, que se abre solo cuando alguno tiene un error o un
+  cambio sin aplicar (plegado a mano, su título lo sigue diciendo). Junto al botón, un
+  resumen de lo que se va a mandar, campo por campo («HR objetivo: 90 → 88 %»), con el
+  mismo criterio que la marca ámbar de cada campo (`cambiosPendientes` en
+  `src/lib/consignas-formulario.ts`). Los botones que mandan algo a la placa dicen
+  «Aplicar a la estación»; los que solo guardan en la web, «Guardar».
 - **Ajustes de la instalación** (en el panel, bajo las consignas; firmware con la
   capacidad `ajustes`): «Esta caja lleva calentador», altitud en metros (entero de 0 a
   3000), autocalibración del CO₂ y, si el firmware trae el ajuste `deposito_sensor`
@@ -754,10 +761,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (DS18B20)», con la misma mecánica que las consignas: se valida
   antes de enviar (`src/lib/ajustes-formulario.ts`, con las reglas de
   `src/lib/api-estacion/ajustes.ts`), se manda solo lo que has tocado con
-  `PUT /api/ajustes` y la estación vuelve a validarlo. Los que se ven salen de la caché
+  `PUT /api/ajustes` (botón «Aplicar a la estación») y la estación vuelve a validarlo. Los que se ven salen de la caché
   de un minuto descrita arriba («Panel e histórico»). Con la capacidad
   `calibracion_co2`, el bloque **«Calibrar el sensor de CO₂»** explica el procedimiento
-  (caja abierta y ventilada al aire exterior varios minutos; detalle en
+  (caja abierta y ventilada al aire exterior varios minutos; los pasos, plegados en
+  «Cómo calibrar, paso a paso» hasta que se va a calibrar; detalle en
   `docs/hardware.md`, «Altitud y calibración del CO₂»), pide la referencia en ppm (420
   por defecto, de 400 a 2000) y no envía nada sin marcar la casilla de confirmación. Los
   errores de la estación salen traducidos: `no_preparado` (el sensor no lleva 3 minutos
@@ -823,8 +831,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay diez
   predefinidos en `src/lib/perfiles.ts` (incubación, fructificación de gírgola —los
   valores de fábrica— y uno de fructificación por cada especie del catálogo) y puedes guardar los tuyos con
-  «Guardar perfil» (tabla `perfiles` del SQLite; un nombre repetido sustituye al
-  anterior). Los perfiles no tocan los tiempos máximos (son salvaguardas de cada caja)
+  «Guardar como perfil propio», un formulario aparte debajo del de aplicar, con la lista
+  de los tuyos (tabla `perfiles` del SQLite; guarda lo que hay en el formulario de arriba,
+  aplicado o no; un nombre repetido sustituye al anterior). Los perfiles no tocan los tiempos máximos (son salvaguardas de cada caja)
   ni la ráfaga y el reposo de la niebla, que dependen de cada caja y no del cultivo.
 - **Token de la estación**: si la estación anuncia `auth: "token"` (la casilla «Pedir
   esta contraseña también para cambiar consignas…» de su portal, ver

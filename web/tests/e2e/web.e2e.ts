@@ -200,6 +200,24 @@ describe("web contra el simulador", () => {
     expect(/<input[^>]*id="ajuste-altitud"[^>]*>/.exec(seccion)?.[0]).toContain('value="0"');
     expect(seccion).toContain("Calibrar el sensor de CO₂");
     expect(seccion).not.toContain("data-sin-capacidad");
+    // Los ajustes se mandan a la placa; los pasos de la calibración van plegados.
+    expect(seccion).toMatch(/<button type="submit"[^>]*>Aplicar a la estación<\/button>/);
+    expect(seccion).toMatch(/<details class="pasos-calibracion-plegados" data-pasos-calibracion="true">/);
+  });
+
+  it("el formulario de consignas pliega las salvaguardas y separa los perfiles propios", async () => {
+    const pagina = await html(`/estaciones/${e.estaciones.caja1.id}?vista=profundo`);
+    const seccion = /<section id="consignas">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
+    const salvaguardas = /<details class="salvaguardas"[^>]*>[\s\S]*?<\/details>/.exec(seccion)?.[0] ?? "";
+    expect(salvaguardas).toContain('name="tiempos_maximos.pausa_s"');
+    expect(salvaguardas).not.toMatch(/^<details[^>]* open/);
+    const aplicar = /<form[^>]*data-formulario="aplicar"[\s\S]*?<\/form>/.exec(seccion)?.[0] ?? "";
+    const perfil = /<form[^>]*data-formulario="perfil"[\s\S]*?<\/form>/.exec(seccion)?.[0] ?? "";
+    expect(aplicar).toContain("Aplicar a la estación");
+    expect(aplicar).toContain("El formulario muestra las consignas en uso.");
+    expect(aplicar).not.toContain('name="nombre_perfil"');
+    expect(perfil).toContain('name="nombre_perfil"');
+    expect(perfil).not.toContain('name="tiempos_maximos.');
   });
 
   it("el panel ofrece cambiar el nombre y, con un firmware sin la capacidad, explica el portal", async () => {
