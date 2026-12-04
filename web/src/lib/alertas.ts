@@ -20,6 +20,11 @@
 // en los datos, así que sobreviven a un reinicio de la web. Sin lecturas suficientes no
 // hay veredicto: ni saltan ni se resuelven.
 //
+// Mantenimiento (gravedad «aviso», clave el tipo): toca rellenar el depósito, cambiar el
+// filtro o los discos, calibrar el CO₂ o limpiar la caja (src/lib/mantenimiento.ts). Sale
+// del uso guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no
+// responda, como mucho una vez por minuto, y se resuelve al apuntar el mantenimiento.
+//
 // Con la caja fuera de servicio (`fuera_de_servicio` en /api/estado) no hay alertas de
 // clima (humedad, temperatura, CO₂) ni de actuadores (tiempo máximo, sin efecto): no
 // regula a propósito, y las que estuvieran activas se dan por resueltas para que no se
@@ -38,6 +43,13 @@ import {
 } from "./canales-alerta";
 import { db as dbCompartida } from "./db";
 import type { Estacion } from "./estaciones";
+import {
+  estadoMantenimiento,
+  textosVencido,
+  ultimoIdMantenimiento,
+  umbralesMantenimiento,
+  type UmbralesMantenimiento,
+} from "./mantenimiento";
 import type { Conexion, EstadoVivo } from "./recolector";
 
 export type ReglaAlerta =
@@ -52,7 +64,8 @@ export type ReglaAlerta =
   | "sensores_discrepan"
   | "co2_no_baja"
   | "wifi_debil"
-  | "atomizadores_forzados";
+  | "atomizadores_forzados"
+  | "mantenimiento";
 
 export type GravedadAlerta = "aviso" | "grave";
 
@@ -280,6 +293,8 @@ export interface OpcionesMotor {
   /** Variables de entorno de las que salen umbrales y canales (por defecto, `process.env`). */
   env?: Entorno;
   config?: Partial<ConfiguracionAlertas>;
+  /** Umbrales de mantenimiento (por defecto, de las variables `SETOPS_MANTENIMIENTO_*`). */
+  mantenimiento?: UmbralesMantenimiento;
   canales?: Canal[];
   fetch?: typeof fetch;
   timeoutMs?: number;
@@ -302,6 +317,15 @@ interface VeredictoLecturas {
   evaluadas: ReglaAlerta[];
 }
 
+/** Veredicto guardado de la regla de mantenimiento de una estación. */
+interface VeredictoMantenimiento {
+  /** ms Unix en que se calculó. */
+  en: number;
+  /** Último mantenimiento apuntado cuando se calculó: uno nuevo lo invalida. */
+  ultimoId: number;
+  condiciones: Condicion[];
+}
+
 /** Lecturas por minuto que hacen falta en una ventana para dar un veredicto. */
 function lecturasNecesarias(ventanaMs: number): number {
   return Math.ceil((ventanaMs / 60_000) * COBERTURA_MINIMA);
@@ -317,6 +341,7 @@ type FilaPendiente = Alerta & { estacion_nombre: string; estacion_mac: string; e
 
 export class MotorAlertas {
   readonly config: ConfiguracionAlertas;
+  readonly umbralesMantenimiento: UmbralesMantenimiento;
   /** Avisos de configuración (variables que no valen). Nombran la variable, nunca su valor. */
   readonly avisos: string[];
   private readonly canales_: Canal[];
@@ -332,6 +357,8 @@ export class MotorAlertas {
   private readonly reintentos = new Map<string, { fallos: number; proximo: number }>();
   /** Último veredicto de las reglas que leen `lecturas`, por estación. */
   private readonly deLecturas = new Map<number, VeredictoLecturas>();
+  /** Último veredicto de la regla de mantenimiento, por estación. */
+  private readonly deMantenimiento = new Map<number, VeredictoMantenimiento>();
   private enCurso: Promise<void> | null = null;
 
   constructor(opciones: OpcionesMotor = {}) {
@@ -339,6 +366,13 @@ export class MotorAlertas {
     const leida = configuracionAlertas(env);
     this.config = { ...leida.config, ...opciones.config };
     this.avisos = [...leida.avisos];
+    if (opciones.mantenimiento) {
+      this.umbralesMantenimiento = opciones.mantenimiento;
+    } else {
+      const m = umbralesMantenimiento(env);
+      this.umbralesMantenimiento = m.umbrales;
+      this.avisos.push(...m.avisos);
+    }
     if (opciones.canales) {
       this.canales_ = opciones.canales;
     } else {
@@ -372,6 +406,9 @@ export class MotorAlertas {
     for (const id of this.deLecturas.keys()) {
       if (!ids.has(id)) this.deLecturas.delete(id);
     }
+    for (const id of this.deMantenimiento.keys()) {
+      if (!ids.has(id)) this.deMantenimiento.delete(id);
+    }
     for (const entrada of entradas) {
       try {
         this.evaluarEstacion(entrada, ahora);
@@ -388,6 +425,7 @@ export class MotorAlertas {
   olvidarPendientes(): void {
     this.pendientes.clear();
     this.deLecturas.clear();
+    this.deMantenimiento.clear();
   }
 
   /** Espera de cada regla en ms; `null` si está apagada. */
@@ -417,6 +455,9 @@ export class MotorAlertas {
         return c.discrepanciaMs;
       case "wifi_debil":
         return c.wifiMs;
+      // Sin espera: el umbral ya es de horas o días. Cada tipo sin umbral no da condición.
+      case "mantenimiento":
+        return 0;
     }
   }
 
@@ -564,6 +605,23 @@ export class MotorAlertas {
     if (fuera) this.deLecturas.delete(estacionId);
     else this.deLecturas.set(estacionId, veredicto);
     return veredicto;
+  }
+
+  /**
+   * Mantenimientos vencidos, como mucho una vez cada `PERIODO_ANOMALIAS_MS` por estación:
+   * entre medias vale el último veredicto, salvo que se haya apuntado uno nuevo.
+   */
+  private mantenimientoVencido(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] {
+    const ultimoId = ultimoIdMantenimiento(estacionId, db);
+    const guardado = this.deMantenimiento.get(estacionId);
+    if (guardado && guardado.ultimoId === ultimoId && ahora >= guardado.en && ahora - guardado.en < PERIODO_ANOMALIAS_MS) {
+      return guardado.condiciones;
+    }
+    const condiciones: Condicion[] = estadoMantenimiento(estacionId, { db, ahora, umbrales: this.umbralesMantenimiento })
+      .filter((e) => e.vencido)
+      .map((e) => ({ regla: "mantenimiento", clave: e.tipo, gravedad: "aviso", ...textosVencido(e) }));
+    this.deMantenimiento.set(estacionId, { en: ahora, ultimoId, condiciones });
+    return condiciones;
   }
 
   private evaluarEstacion({ estacion, vivo, conexion }: EntradaAlertas, ahora: number): void {
@@ -754,6 +812,10 @@ export class MotorAlertas {
       // Desconectada: ni se evalúan ni se resuelven, y al volver se miran de nuevo.
       this.deLecturas.delete(estacion.id);
     }
+
+    // Mantenimiento: del uso guardado y de la fecha, con o sin conexión.
+    evaluadas.add("mantenimiento");
+    condiciones.push(...this.mantenimientoVencido(db, estacion.id, ahora));
 
     const activas = db
       .prepare("SELECT * FROM alertas WHERE estacion_id = ? AND estado = 'activa'")

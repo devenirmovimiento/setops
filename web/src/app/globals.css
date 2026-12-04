@@ -492,6 +492,10 @@ button.pequeno {
   padding: 0.35rem 0.5rem;
 }
 
+.avisos li a {
+  color: inherit;
+}
+
 .avisos li.grave {
   background: var(--rojo-claro);
   color: var(--rojo);
@@ -1634,6 +1638,44 @@ select {
   min-width: 0;
   width: 100%;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+/* Sección «Mantenimiento» del panel: una tarjeta por tarea. */
+.mantenimientos {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+
+.mantenimientos h3,
+.mantenimientos p {
+  margin: 0;
+}
+
+.mantenimientos .vencido {
+  border-color: var(--ambar);
+  border-left-width: 4px;
+}
+
+.mantenimientos .vencido strong {
+  color: var(--ambar);
+}
+
+.formulario-mantenimiento {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 32rem;
+}
+
+.formulario-mantenimiento .resultado {
+  margin: 0;
+}
+
+.formulario-mantenimiento input {
+  min-width: 0;
 }
 
 .aviso-nombre {
