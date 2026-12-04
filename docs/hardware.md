@@ -167,10 +167,12 @@ tensión:
 
 ### Protecciones
 
-- **Diodo en antiparalelo con el ventilador** (1N5819 o 1N4007), con el cátodo (la
-  raya) a +5 V y el ánodo al drenador: el motor es una carga inductiva y, al cortarlo,
-  el pico de tensión puede romper el MOSFET. El calentador es resistivo y no lo
-  necesita.
+- **Diodo en antiparalelo con el ventilador**, con el cátodo (la raya) a +5 V y el ánodo
+  al drenador: el motor es una carga inductiva y, al cortarlo, el pico de tensión puede
+  romper el MOSFET. Que sea un **Schottky 1N5819**: con el ventilador regulado por PWM
+  (ver «Potencia del ventilador» más abajo) el diodo conduce en cada ciclo, 25 000 veces
+  por segundo, y un 1N4007 es demasiado lento para eso (solo vale con el ajuste al
+  100 %, que no conmuta). El calentador es resistivo y no lo necesita.
 - **Fusible de 4 A** (o polifusible equivalente) en la entrada de 5 V de las cargas,
   justo después de la fuente.
 - **Condensador electrolítico de 470–1000 µF** (1000 µF recomendado, de 10 V o más)
@@ -340,7 +342,7 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | MOSFET de nivel lógico (AO3400, D4184) o módulo equivalente | 4 |
 | Resistencia de 100–220 Ω (si el módulo no la trae) | 4 |
 | Resistencia de 10 kΩ (si el módulo no la trae) | 4 |
-| Diodo 1N5819 o 1N4007 | 1 |
+| Diodo Schottky 1N5819 (un 1N4007 solo vale con el ventilador al 100 %) | 1 |
 | Fusible de 4 A con portafusibles, o polifusible | 1 |
 | Condensador electrolítico de 1000 µF, 10 V o más | 1 |
 | Conector USB-A hembra con bornera | 4 |
@@ -371,8 +373,27 @@ Las salidas de los actuadores son activas a nivel alto (puerta de un MOSFET de c
 y el firmware las pone a nivel bajo nada más arrancar. Mientras el ESP32 se reinicia los
 pines quedan al aire: cada puerta necesita una resistencia a masa (10 kΩ; muchos módulos
 ya la traen) para que la carga siga apagada (cableado completo en «Etapa de potencia y
-alimentación»). El ventilador se conmuta todo o nada, sin
-PWM.
+alimentación»).
+
+**Potencia del ventilador.** La salida del ventilador (GPIO 27) es un PWM de 25 kHz y 10
+bits (periférico LEDC; `VENTILADOR_PWM_HZ` y `VENTILADOR_PWM_BITS` en
+`firmware/include/config.h`), por encima de lo que se oye. A qué potencia gira lo dice el
+ajuste `ventilador_potencia_pct` de la instalación (de 30 a 100 % en pasos de 5; en el
+panel, «Potencia del ventilador»). De fábrica va al 100 %, que no conmuta: la salida
+queda fija a nivel alto, como una digital. Al encender va siempre medio segundo al 100 %
+para arrancar el motor y después baja a la potencia del ajuste. Qué mirar en el montaje:
+
+- El ventilador USB de dos hilos se regula troceando su alimentación, y no todos lo
+  llevan bien: por debajo de cierta potencia puede no girar, girar a tirones o zumbar.
+  **Falta comprobar con el ventilador real a qué potencia mínima arranca y si hace
+  ruido**; se prueba cambiando el ajuste y lanzando la prueba de salidas, que gira a esa
+  potencia.
+- El módulo MOSFET tiene que seguir los 25 kHz. Los que llevan **optoacoplador** en la
+  entrada (un PC817 o similar) no pasan de unos pocos kHz: con ellos deja el ajuste al
+  100 %. Un MOSFET directo con su resistencia de puerta de 100–220 Ω va de sobra.
+- El diodo en antiparalelo, Schottky (ver «Protecciones»).
+- Con el ventilador en un relé (entorno `esp32dev-reles`) no hay PWM: el ajuste se
+  guarda, pero gira siempre al 100 % y así lo dice `/api/estado`.
 
 **Relés en vez de MOSFET.** Muchos módulos de relé de un canal se activan con la
 entrada a masa (activos a nivel bajo) y no traen puente H/L para cambiarlo. Con ellos se

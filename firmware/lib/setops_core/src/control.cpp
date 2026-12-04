@@ -350,7 +350,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
       : !entradas.scd40_ok             ? motivo::FALLO_SENSOR
                                        : motivo::EN_CONSIGNA;
   salidas_.ventilador = foto(guarda_ventilador_, ahora, motivo_ventilador);
-  salidas_.ventilador_potencia_pct = ventilando ? 100 : 0;
+  salidas_.ventilador_potencia_pct =
+      ventilando ? potencia_ventilador_valida(entradas.ventilador_potencia_pct) : 0;
 
   return salidas_;
 }

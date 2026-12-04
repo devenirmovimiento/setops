@@ -50,6 +50,9 @@ constexpr const char* DEPOSITO = "deposito";
 // `sonda_sustrato` en /api/ajustes, `sensores.sustrato` en GET /api/estado y el fallo
 // `sustrato`
 constexpr const char* SUSTRATO = "sustrato";
+// `ventilador_potencia_pct` en /api/ajustes y `actuadores.ventilador.potencia_pct` con la
+// potencia real en GET /api/estado
+constexpr const char* VENTILADOR_PWM = "ventilador_pwm";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -62,7 +65,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::NOMBRE,
                                              capacidad::REGISTRO,
                                              capacidad::DEPOSITO,
-                                             capacidad::SUSTRATO};
+                                             capacidad::SUSTRATO,
+                                             capacidad::VENTILADOR_PWM};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

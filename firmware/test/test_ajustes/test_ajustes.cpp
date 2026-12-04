@@ -54,9 +54,11 @@ void test_fabrica() {
   TEST_ASSERT_FALSE(a.deposito_sensor);
   // Sin sonda en el sustrato: una caja sin ella daría siempre fallo.
   TEST_ASSERT_FALSE(a.sonda_sustrato);
+  // El ventilador, al 100 %: todo o nada, como antes de poder regularlo.
+  TEST_ASSERT_EQUAL(100, a.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100}",
       serializar_ajustes(a).c_str());
 }
 
@@ -109,6 +111,37 @@ void test_rango_de_la_altitud() {
   espera_error("{\"altitud_m\":120.5}", "altitud_m", "debe ser un número entero");
 }
 
+void test_rango_y_paso_de_la_potencia_del_ventilador() {
+  Ajustes r;
+  std::vector<DetalleError> errores;
+  for (int potencia = 30; potencia <= 100; potencia += 5) {
+    std::string json = "{\"ventilador_potencia_pct\":" + std::to_string(potencia) + "}";
+    TEST_ASSERT_TRUE_MESSAGE(aplicar_sobre(ajustes_de_fabrica(), json.c_str(), r, errores),
+                             json.c_str());
+    TEST_ASSERT_EQUAL(potencia, r.ventilador_potencia_pct);
+  }
+  // Un entero escrito con decimal cero vale.
+  TEST_ASSERT_TRUE(
+      aplicar_sobre(ajustes_de_fabrica(), "{\"ventilador_potencia_pct\":65.0}", r, errores));
+  TEST_ASSERT_EQUAL(65, r.ventilador_potencia_pct);
+  // Lo demás no se toca.
+  TEST_ASSERT_TRUE(r.calentador_instalado);
+  TEST_ASSERT_EQUAL(0, errores.size());
+
+  const char* campo = "ventilador_potencia_pct";
+  espera_error("{\"ventilador_potencia_pct\":25}", campo, "debe estar entre 30 y 100");
+  espera_error("{\"ventilador_potencia_pct\":0}", campo, "debe estar entre 30 y 100");
+  espera_error("{\"ventilador_potencia_pct\":-50}", campo, "debe estar entre 30 y 100");
+  espera_error("{\"ventilador_potencia_pct\":105}", campo, "debe estar entre 30 y 100");
+  espera_error("{\"ventilador_potencia_pct\":1e9}", campo, "debe estar entre 30 y 100");
+  espera_error("{\"ventilador_potencia_pct\":31}", campo, "debe ser múltiplo de 5");
+  espera_error("{\"ventilador_potencia_pct\":99}", campo, "debe ser múltiplo de 5");
+  espera_error("{\"ventilador_potencia_pct\":52.5}", campo, "debe ser un número entero");
+  espera_error("{\"ventilador_potencia_pct\":\"50\"}", campo, "debe ser un número entero");
+  espera_error("{\"ventilador_potencia_pct\":true}", campo, "debe ser un número entero");
+  espera_error("{\"ventilador_potencia_pct\":null}", campo, "debe ser un número entero");
+}
+
 void test_campos_desconocidos() {
   espera_error("{\"calentador\":false}", "calentador", "campo desconocido");
   espera_error("{\"altitud\":300}", "altitud", "campo desconocido");
@@ -157,6 +190,7 @@ void test_ida_y_vuelta_por_texto() {
   a.co2_autocalibracion = true;
   a.deposito_sensor = true;
   a.sonda_sustrato = true;
+  a.ventilador_potencia_pct = 45;
   Ajustes leidos = ajustes_de_fabrica();
   TEST_ASSERT_TRUE(ajustes_desde_texto(serializar_ajustes(a), ajustes_de_fabrica(), leidos));
   TEST_ASSERT_FALSE(leidos.calentador_instalado);
@@ -164,6 +198,7 @@ void test_ida_y_vuelta_por_texto() {
   TEST_ASSERT_TRUE(leidos.co2_autocalibracion);
   TEST_ASSERT_TRUE(leidos.deposito_sensor);
   TEST_ASSERT_TRUE(leidos.sonda_sustrato);
+  TEST_ASSERT_EQUAL(45, leidos.ventilador_potencia_pct);
 }
 
 void test_los_ajustes_guardados_por_un_firmware_anterior_quedan_sin_sensor_de_nivel() {
@@ -178,6 +213,8 @@ void test_los_ajustes_guardados_por_un_firmware_anterior_quedan_sin_sensor_de_ni
   TEST_ASSERT_FALSE(leidos.deposito_sensor);
   // Y sin `sonda_sustrato`: tampoco aparece una sonda que no hay.
   TEST_ASSERT_FALSE(leidos.sonda_sustrato);
+  // Y sin `ventilador_potencia_pct`: el ventilador sigue al 100 %, como estaba.
+  TEST_ASSERT_EQUAL(100, leidos.ventilador_potencia_pct);
 }
 
 void test_texto_incompleto_toma_lo_que_falta_de_la_base() {
@@ -207,6 +244,7 @@ int main(int, char**) {
   RUN_TEST(test_cambio_parcial_conserva_lo_demas);
   RUN_TEST(test_objeto_vacio_no_cambia_nada);
   RUN_TEST(test_rango_de_la_altitud);
+  RUN_TEST(test_rango_y_paso_de_la_potencia_del_ventilador);
   RUN_TEST(test_campos_desconocidos);
   RUN_TEST(test_tipos_incorrectos);
   RUN_TEST(test_todo_o_nada_y_todos_los_errores);

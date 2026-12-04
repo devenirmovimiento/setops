@@ -104,7 +104,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Registro persistente de arranques en la placa
 - [x] Sensor opcional de nivel del depósito
 - [x] Sonda opcional de temperatura del sustrato
-- [ ] Potencia del ventilador por PWM
+- [x] Potencia del ventilador por PWM
 
 ## Ola 11: UX, UI y navegación
 

@@ -12,6 +12,7 @@ const char* const CAMPO_ALTITUD = "altitud_m";
 const char* const CAMPO_AUTOCALIBRACION = "co2_autocalibracion";
 const char* const CAMPO_DEPOSITO = "deposito_sensor";
 const char* const CAMPO_SUSTRATO = "sonda_sustrato";
+const char* const CAMPO_POTENCIA = "ventilador_potencia_pct";
 
 bool asignar_booleano(const char* campo, JsonVariantConst valor, bool& destino,
                       std::vector<DetalleError>& errores) {
@@ -43,6 +44,32 @@ bool asignar_altitud(JsonVariantConst valor, int& destino, std::vector<DetalleEr
   return true;
 }
 
+bool asignar_potencia(JsonVariantConst valor, int& destino, std::vector<DetalleError>& errores) {
+  if (!valor.is<double>() || valor.is<bool>()) {
+    errores.push_back({CAMPO_POTENCIA, "debe ser un número entero"});
+    return false;
+  }
+  double numero = valor.as<double>();
+  if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) {
+    errores.push_back({CAMPO_POTENCIA, "debe ser un número entero"});
+    return false;
+  }
+  if (numero < VENTILADOR_POTENCIA_MINIMA_PCT || numero > VENTILADOR_POTENCIA_MAXIMA_PCT) {
+    errores.push_back(
+        {CAMPO_POTENCIA, "debe estar entre " + std::to_string(VENTILADOR_POTENCIA_MINIMA_PCT) +
+                             " y " + std::to_string(VENTILADOR_POTENCIA_MAXIMA_PCT)});
+    return false;
+  }
+  int entero = static_cast<int>(std::lround(numero));
+  if (entero % VENTILADOR_POTENCIA_PASO_PCT != 0) {
+    errores.push_back({CAMPO_POTENCIA, "debe ser múltiplo de " +
+                                           std::to_string(VENTILADOR_POTENCIA_PASO_PCT)});
+    return false;
+  }
+  destino = entero;
+  return true;
+}
+
 }  // namespace
 
 Ajustes ajustes_de_fabrica() {
@@ -52,6 +79,7 @@ Ajustes ajustes_de_fabrica() {
   a.co2_autocalibracion = false;
   a.deposito_sensor = false;
   a.sonda_sustrato = false;
+  a.ventilador_potencia_pct = VENTILADOR_POTENCIA_MAXIMA_PCT;
   return a;
 }
 
@@ -73,6 +101,8 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
       asignar_booleano(CAMPO_DEPOSITO, par.value(), candidatos.deposito_sensor, errores);
     } else if (std::strcmp(nombre, CAMPO_SUSTRATO) == 0) {
       asignar_booleano(CAMPO_SUSTRATO, par.value(), candidatos.sonda_sustrato, errores);
+    } else if (std::strcmp(nombre, CAMPO_POTENCIA) == 0) {
+      asignar_potencia(par.value(), candidatos.ventilador_potencia_pct, errores);
     } else {
       errores.push_back({nombre, "campo desconocido"});
     }
@@ -89,6 +119,7 @@ void ajustes_a_json(const Ajustes& ajustes, JsonObject destino) {
   destino[CAMPO_AUTOCALIBRACION] = ajustes.co2_autocalibracion;
   destino[CAMPO_DEPOSITO] = ajustes.deposito_sensor;
   destino[CAMPO_SUSTRATO] = ajustes.sonda_sustrato;
+  destino[CAMPO_POTENCIA] = ajustes.ventilador_potencia_pct;
 }
 
 std::string serializar_ajustes(const Ajustes& ajustes) {

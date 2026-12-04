@@ -380,6 +380,10 @@ export function comprobarAjustes(v: unknown): Ajustes {
       ...("deposito_sensor" in v ? { deposito_sensor: booleano(v, "deposito_sensor") } : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `sustrato`.
       ...("sonda_sustrato" in v ? { sonda_sustrato: booleano(v, "sonda_sustrato") } : {}),
+      // Opcional: solo lo mandan los firmwares con la capacidad `ventilador_pwm`.
+      ...("ventilador_potencia_pct" in v
+        ? { ventilador_potencia_pct: numero(v, "ventilador_potencia_pct") }
+        : {}),
     };
   });
 }

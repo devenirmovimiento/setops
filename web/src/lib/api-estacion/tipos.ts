@@ -75,6 +75,7 @@ export const CAPACIDADES = {
   registro: "registro",
   deposito: "deposito",
   sustrato: "sustrato",
+  ventilador_pwm: "ventilador_pwm",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -470,6 +471,12 @@ export interface Ajustes {
    * ni lo muestra ni lo envía.
    */
   sonda_sustrato?: boolean;
+  /**
+   * Potencia a la que gira el ventilador cuando el control lo enciende: entero de 30 a 100
+   * en pasos de 5. De fábrica 100 (todo o nada). No cambia cuándo se enciende. Falta en los
+   * firmwares sin la capacidad `ventilador_pwm`: la web entonces ni lo muestra ni lo envía.
+   */
+  ventilador_potencia_pct?: number;
 }
 
 /** Cuerpo de `PUT /api/ajustes`: todos o solo algunos campos. */

@@ -231,7 +231,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -241,7 +241,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(14, lista.size());
+  TEST_ASSERT_EQUAL(15, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -256,9 +256,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::REGISTRO, lista[11].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DEPOSITO, lista[12].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::SUSTRATO, lista[13].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::VENTILADOR_PWM, lista[14].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -565,7 +566,8 @@ void test_metodo_no_permitido_lleva_allow() {
 
 const char* const AJUSTES_FABRICA =
     "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-    "\"deposito_sensor\":false,\"sonda_sustrato\":false}";
+    "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
+    "\"ventilador_potencia_pct\":100}";
 
 Respuesta put_ajustes(const std::string& cuerpo, const char* tipo = "application/json") {
   return put(cuerpo, tipo, "/api/ajustes");
@@ -583,7 +585,8 @@ void test_put_ajustes_parcial() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   const char* esperado =
       "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false}";
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
+    "\"ventilador_potencia_pct\":100}";
   TEST_ASSERT_EQUAL_STRING(esperado, r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(1, ajustes_guardados);
   TEST_ASSERT_FALSE(ultimos_ajustes_guardados.calentador_instalado);
@@ -1301,12 +1304,62 @@ void test_put_ajustes_activa_el_sensor_de_nivel() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":true,\"sonda_sustrato\":false}",
+      "\"deposito_sensor\":true,\"sonda_sustrato\":false,"
+    "\"ventilador_potencia_pct\":100}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.deposito_sensor);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.deposito_sensor);
   espera_error(put_ajustes("{\"deposito_sensor\": \"si\"}"), 422, "ajuste_invalido");
   TEST_ASSERT_TRUE(ajustes.deposito_sensor);
+}
+
+void test_put_ajustes_cambia_la_potencia_del_ventilador() {
+  Respuesta r = put_ajustes("{\"ventilador_potencia_pct\": 60}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60}",
+      r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(60, ajustes.ventilador_potencia_pct);
+  TEST_ASSERT_EQUAL(60, ultimos_ajustes_guardados.ventilador_potencia_pct);
+  TEST_ASSERT_EQUAL(1, ajustes_guardados);
+  // Los dos extremos valen.
+  TEST_ASSERT_EQUAL(200, put_ajustes("{\"ventilador_potencia_pct\": 30}").codigo);
+  TEST_ASSERT_EQUAL(200, put_ajustes("{\"ventilador_potencia_pct\": 100}").codigo);
+  TEST_ASSERT_EQUAL(200, put_ajustes("{\"ventilador_potencia_pct\": 60}").codigo);
+  TEST_ASSERT_EQUAL(4, ajustes_guardados);
+}
+
+void test_put_ajustes_rechaza_una_potencia_del_ventilador_que_no_vale() {
+  TEST_ASSERT_EQUAL(200, put_ajustes("{\"ventilador_potencia_pct\": 60}").codigo);
+  // Fuera de 30–100, con un paso que no vale o con otro tipo: 422 y no cambia nada.
+  const char* malos[] = {"25", "29", "0", "-30", "101", "105", "1000", "31", "62", "99",
+                         "47.5", "\"60\"", "true", "null", "[60]"};
+  for (const char* valor : malos) {
+    std::string cuerpo = std::string("{\"ventilador_potencia_pct\": ") + valor + "}";
+    Respuesta r = put_ajustes(cuerpo);
+    TEST_ASSERT_EQUAL_MESSAGE(422, r.codigo, cuerpo.c_str());
+    JsonDocument d;
+    TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+    TEST_ASSERT_EQUAL_STRING("ajuste_invalido", d["error"]["codigo"].as<const char*>());
+    TEST_ASSERT_EQUAL_STRING("ventilador_potencia_pct",
+                             d["error"]["detalles"][0]["campo"].as<const char*>());
+    TEST_ASSERT_EQUAL(60, ajustes.ventilador_potencia_pct);
+  }
+  TEST_ASSERT_EQUAL(1, ajustes_guardados);
+  JsonDocument d;
+  Respuesta r = put_ajustes("{\"ventilador_potencia_pct\": 25}");
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL_STRING("debe estar entre 30 y 100",
+                           d["error"]["detalles"][0]["motivo"].as<const char*>());
+  r = put_ajustes("{\"ventilador_potencia_pct\": 62}");
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL_STRING("debe ser múltiplo de 5",
+                           d["error"]["detalles"][0]["motivo"].as<const char*>());
+  // Un cambio que mezcla un campo bueno con la potencia mala tampoco se aplica.
+  espera_error(put_ajustes("{\"altitud_m\":500,\"ventilador_potencia_pct\":20}"), 422,
+               "ajuste_invalido");
+  TEST_ASSERT_EQUAL(0, ajustes.altitud_m);
 }
 
 void test_estado_con_el_deposito_con_agua_y_sin_agua() {
@@ -1343,7 +1396,8 @@ void test_put_ajustes_activa_la_sonda_del_sustrato() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":true}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":true,"
+    "\"ventilador_potencia_pct\":100}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.sonda_sustrato);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.sonda_sustrato);
@@ -2027,6 +2081,8 @@ int main(int, char**) {
   RUN_TEST(test_prueba_de_un_atomizador_sin_agua_da_409_y_las_demas_siguen);
   RUN_TEST(test_prueba_de_un_atomizador_con_agua_o_sin_sensor_se_admite);
   RUN_TEST(test_put_ajustes_activa_el_sensor_de_nivel);
+  RUN_TEST(test_put_ajustes_cambia_la_potencia_del_ventilador);
+  RUN_TEST(test_put_ajustes_rechaza_una_potencia_del_ventilador_que_no_vale);
   RUN_TEST(test_estado_con_el_deposito_con_agua_y_sin_agua);
   RUN_TEST(test_put_ajustes_activa_la_sonda_del_sustrato);
   RUN_TEST(test_estado_sin_sonda_del_sustrato_no_trae_el_grupo);

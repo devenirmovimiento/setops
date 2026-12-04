@@ -4,7 +4,7 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.14.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.15.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
 > pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
@@ -67,7 +67,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.14.0
+[setops] Firmware 0.15.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -339,7 +339,18 @@ motivos, en [docs/api.md](../docs/api.md)):
 
 - **Atomizadores**: histéresis sobre la HR del SHT45. Los dos a la vez.
 - **Ventilador**: una renovación de aire por periodo (la primera, al arrancar) y extra
-  mientras el CO₂ del SCD40 pase del máximo. Todo o nada, sin PWM.
+  mientras el CO₂ del SCD40 pase del máximo. Cuándo se enciende sigue siendo todo o nada
+  (histéresis, sin PID); a qué potencia gira lo dice el ajuste `ventilador_potencia_pct`
+  de `/api/ajustes` (de 30 a 100 % en pasos de 5; de fábrica 100). La salida es un PWM
+  de 25 kHz y 10 bits con el periférico LEDC (`ledcAttach` y `ledcWrite` del núcleo 3.x
+  de Arduino; `VENTILADOR_PWM_HZ` y `VENTILADOR_PWM_BITS` en `include/config.h`): al
+  encender va medio segundo al 100 % para arrancar el motor y después a la potencia del
+  ajuste, y con 0 o 100 % queda fija, como una salida digital. El ciclo de trabajo sale
+  de `lib/setops_core/src/ventilador.h` (`ciclo_ventilador_pct`, `ArranqueVentilador` y
+  `cuentas_pwm`, con tests nativos en `test_ventilador`). Los tiempos máximos y la
+  renovación no cambian, y `actuadores.ventilador.potencia_pct` de `/api/estado` dice
+  la potencia real. Con el ventilador en relé (`esp32dev-reles`) no hay PWM: es una
+  salida digital y gira al 100 %.
 - **Calentador**: histéresis sobre la temperatura del SHT45, solo si la caja lo lleva.
 
 **Pausa de mantenimiento**, para abrir la caja al cosechar o limpiar sin que nebulice ni
@@ -499,14 +510,14 @@ lleva en `diagnostico.arranques`.
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
-| `src/salidas.*` | Pines de los actuadores |
+| `src/salidas.*` | Pines de los actuadores y PWM del ventilador (LEDC) |
 | `src/sonda_sustrato.*` | Bus de un hilo de la sonda del sustrato (OneWire y DallasTemperature): pide la conversión y la recoge sin bloquear |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
-| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor de nivel del depósito, sonda del sustrato; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
+| `src/almacen.*` | NVS: consignas, ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor de nivel del depósito, sonda del sustrato, potencia del ventilador; migra la clave antigua `calentador`), nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |

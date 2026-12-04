@@ -4,6 +4,7 @@
 
 #include "atomizador.h"
 #include "config.h"
+#include "ventilador.h"
 
 namespace salidas {
 
@@ -41,6 +42,25 @@ void escribir_atomizador(setops::SecuenciaAtomizador& secuencia, bool encendido,
   if (ATOMIZADOR_POR_PULSO) escribir(pin_boton, senales.boton);
 }
 
+setops::ArranqueVentilador arranque_ventilador;
+// El PWM del ventilador está configurado. Si no, la salida es digital.
+bool ventilador_pwm = false;
+// Lo último escrito en el PWM.
+uint32_t ventilador_cuentas = 0;
+
+void escribir_ventilador(bool encendido, int potencia_pct, uint32_t ahora_ms) {
+  if (!ventilador_pwm) {
+    escribir(PIN_VENTILADOR, encendido);
+    return;
+  }
+  int ciclo = arranque_ventilador.actualizar(encendido, ahora_ms, potencia_pct);
+  // Con 0 y con 100 % no hay pulsos: la salida queda fija, como una digital.
+  uint32_t cuentas = setops::cuentas_pwm(ciclo, VENTILADOR_PWM_BITS);
+  // Solo se toca el periférico cuando cambia: esto corre en cada vuelta de loop().
+  if (cuentas == ventilador_cuentas) return;
+  if (ledcWrite(PIN_VENTILADOR, cuentas)) ventilador_cuentas = cuentas;
+}
+
 }  // namespace
 
 void iniciar() {
@@ -50,7 +70,20 @@ void iniciar() {
     salida_apagada(PIN_BOTON_ATOMIZADOR_A);
     salida_apagada(PIN_BOTON_ATOMIZADOR_B);
   }
+  // El pin ya está a nivel bajo; el PWM lo toma con el ciclo de trabajo a 0. Con relé
+  // activo a nivel bajo se queda en digital (el nivel de reposo sería el alto).
+  if (!SETOPS_VENTILADOR_ACTIVO_BAJO) {
+    ventilador_pwm = ledcAttach(PIN_VENTILADOR, VENTILADOR_PWM_HZ, VENTILADOR_PWM_BITS);
+    if (ventilador_pwm) {
+      ledcWrite(PIN_VENTILADOR, 0);
+    } else {
+      // Sin PWM sigue siendo una salida digital apagada.
+      salida_apagada(PIN_VENTILADOR);
+    }
+  }
 }
+
+bool ventilador_regulable() { return ventilador_pwm; }
 
 void apagar_todo() { aplicar(setops::SalidasControl(), 0); }
 
@@ -59,8 +92,7 @@ void aplicar(const setops::SalidasControl& decision, uint32_t ahora_ms) {
                       PIN_BOTON_ATOMIZADOR_A);
   escribir_atomizador(atomizador_b, decision.atomizador_b.encendido, ahora_ms, PIN_ATOMIZADOR_B,
                       PIN_BOTON_ATOMIZADOR_B);
-  // Todo o nada: el ventilador USB no lleva entrada de PWM (potencia 0 o 100 %).
-  escribir(PIN_VENTILADOR, decision.ventilador.encendido);
+  escribir_ventilador(decision.ventilador.encendido, decision.ventilador_potencia_pct, ahora_ms);
   escribir(PIN_CALENTADOR, decision.calentador.instalado && decision.calentador.encendido);
 }
 

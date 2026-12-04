@@ -117,6 +117,9 @@ void controlar(uint32_t ahora_ms) {
   entradas.scd40_ok = bus_sensores::seguimiento_scd40().ok(entradas.ahora_s);
   entradas.co2_ppm = bus_sensores::lectura_scd40().co2_ppm;
   entradas.calentador_instalado = ajustes.calentador_instalado;
+  // Con la salida en relé no hay PWM: el estado dice el 100 % que gira de verdad.
+  entradas.ventilador_potencia_pct =
+      salidas::ventilador_regulable() ? ajustes.ventilador_potencia_pct : 100;
   entradas.en_pausa = pausa.activa(entradas.ahora_s);
   lazo_en_pausa = entradas.en_pausa;
   uint64_t ahora_prueba_ms = uptime_ms();

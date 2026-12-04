@@ -16,6 +16,12 @@ publica: «Publicar una versión» en [README.md](README.md).
   panel y el informe remiten a ella. Sistema ya no manda a quitar una estación desde la
   portada (está en su panel, en profundidad) y la portada dice «el firmware de cada
   estación».
+- Potencia del ventilador (firmware 0.15.0, capacidad `ventilador_pwm`): desplegable
+  «Potencia del ventilador» en los ajustes de la instalación, de 30 a 100 % en pasos de 5,
+  que no sale con un firmware anterior y avisa de que por debajo de cierta potencia el
+  ventilador puede no girar. El simulador guarda el ajuste, dice la potencia real en
+  `potencia_pct` y el aire que mueve el ventilador escala con ella, en las dos físicas;
+  `--sin-ventilador-pwm` imita un firmware sin él.
 - Fotos en el diario de cultivo: una anotación puede llevar hasta cuatro (JPEG, PNG o WebP).
   El navegador las reduce a 1600 px y JPEG de calidad 0,8 antes de enviarlas (sin
   JavaScript va el original); el servidor reconoce el tipo por el contenido del archivo y
@@ -265,6 +271,19 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.15.0. Potencia del ventilador regulable por PWM, como ajuste de la instalación:
+  `ventilador_potencia_pct` en `/api/ajustes` (entero de 30 a 100 en pasos de 5; de
+  fábrica 100, que es el todo o nada de siempre; `422` fuera del rango o con otro paso).
+  El control no cambia (histéresis, renovación y tiempos máximos son los mismos, sin PID):
+  solo a qué potencia gira cuando el lazo lo enciende, también en la prueba de salidas.
+  La salida del GPIO 27 pasa a PWM de 25 kHz y 10 bits con el periférico LEDC; en cada
+  encendido va medio segundo al 100 % para arrancar el motor y luego a la potencia del
+  ajuste, y arranca y queda a 0 en `apagar_todo()`. El ciclo de trabajo vive en
+  `lib/setops_core` (`ventilador.h`, tests nativos `test_ventilador`).
+  `actuadores.ventilador.potencia_pct` de `/api/estado` dice la potencia real. Capacidad
+  nueva `ventilador_pwm`. Con el ventilador en relé (`esp32dev-reles`) no hay PWM: gira
+  al 100 %. `docs/hardware.md`: el diodo del ventilador pasa a ser un Schottky 1N5819 y
+  los módulos MOSFET con optoacoplador no siguen los 25 kHz.
 - 0.14.0. Sonda opcional de temperatura del sustrato, **solo informativa**: una DS18B20
   con el hilo de datos en el GPIO 4 (`PIN_SONDA_SUSTRATO`) y una resistencia de 4,7 kΩ a
   3,3 V. Con el ajuste nuevo `sonda_sustrato` de `/api/ajustes` (de fábrica `false`),
