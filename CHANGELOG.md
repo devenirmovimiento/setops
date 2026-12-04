@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Navegación: la cabecera marca la sección actual entre «Estaciones · Cultivos · Sistema»
+  y muestra cuántas alertas hay activas; el lema y el conmutador de tema pasan a un pie
+  de página. Nueva página «Sistema» (`/sistema`) con el alta y la búsqueda de
+  estaciones, los canales de alerta y su prueba, la copia de seguridad y el enlace a
+  Cableado, que salen de la portada (allí el alta solo aparece mientras no hay ninguna
+  estación). Migas con todos los niveles, subnavegación «Cultivos | Recetas» y un título
+  propio en la pestaña de cada página.
 - Refresco fiable del panel: los ajustes de la instalación ya no se piden a la placa en
   cada refresco de 5 s, sino que se guardan un minuto por estación (se releen al
   cambiarlos desde la web; desde el portal de la placa tardan hasta un minuto en verse).

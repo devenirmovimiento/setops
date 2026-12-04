@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { listarPerfiles } from "@/lib/perfiles";
 import {
@@ -9,9 +10,12 @@ import {
   type Receta,
 } from "@/lib/recetas";
 import { FormularioReceta } from "../componentes/formulario-receta";
+import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
 import { borrar } from "./acciones";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Recetas de cultivo" };
 
 function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, string> }) {
   return (
@@ -36,9 +40,7 @@ export default function Recetas() {
 
   return (
     <>
-      <p className="migas">
-        <Link href="/cultivos">← Cultivos</Link>
-      </p>
+      <SubnavegacionCultivos actual="recetas" />
 
       <section>
         <h1>Recetas de cultivo</h1>

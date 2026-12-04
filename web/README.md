@@ -81,7 +81,7 @@ Las migraciones están en `src/lib/db/migraciones.ts`. Para cambiar el esquema s
 una al final con el siguiente número; las ya publicadas no se tocan.
 
 **Copia de seguridad.** Con la web en marcha, descarga `GET /api/copia` (enlace
-«Descargar una copia de la base de datos» al pie de la portada): es una copia coherente
+«Descargar una copia de la base de datos» en **Sistema**, `/sistema`): es una copia coherente
 de todo el SQLite (estaciones, histórico y perfiles), hecha en caliente con
 `VACUUM INTO` en un archivo temporal que se envía y se borra. No hace falta parar nada:
 la web sigue guardando lecturas mientras tanto. No copies `setops.db` a mano con la web
@@ -216,7 +216,32 @@ de la versión nueva se aplican solas al arrancar. Mientras el repositorio sea p
 imagen también lo es: el servidor necesita `docker login ghcr.io` con un token con
 `read:packages`.
 
+## Navegación
+
+La cabecera lleva la marca, tres secciones y, a la derecha, el contador de alertas
+activas (enlaza a la portada, donde cada alerta sale en la tarjeta de su estación; no
+aparece si no hay ninguna, ni en `/entrar`) y **Salir** si la web tiene contraseña. La
+sección de la página actual va marcada (`aria-current="page"`); qué ruta es de qué
+sección lo decide `seccionActiva` en `src/lib/navegacion.ts`:
+
+| Sección | Rutas | Qué hay |
+|---|---|---|
+| **Estaciones** | `/`, `/estaciones/*` | La portada con las tarjetas y el panel de cada estación |
+| **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/recetas` | Cultivos y recetas, con la subnavegación «Cultivos \| Recetas» |
+| **Sistema** | `/sistema`, `/cableado` | Lo que no hace falta en el día a día: alta y búsqueda de estaciones, canales de alerta y su prueba, copia de seguridad y, en «Montaje», el enlace a **Cableado** |
+
+La portada solo lleva las tarjetas; si aún no hay ninguna estación, también el alta. Las
+páginas de más de un nivel llevan migas con todos ellos («Cultivos › Gírgola otoño»,
+«Sistema › Cableado»; componente `Migas`). Cada pestaña tiene su título con la plantilla
+«<página> · setops» del layout; la de un cultivo lleva su nombre. En el pie de todas las
+páginas, también en `/entrar`, están el lema y el conmutador de tema. En pantallas de
+hasta 40rem la cabecera ocupa dos filas: la marca y las acciones arriba, las secciones
+debajo.
+
 ## Dar de alta estaciones
+
+Se dan de alta en **Sistema** (`/sistema`), apartado «Estaciones»; mientras no hay
+ninguna, el mismo formulario sale también en la portada.
 
 - **Automático**: mientras la web está en marcha escucha los anuncios mDNS
   `_setops._tcp` de la red y da de alta sola cada estación que aparece (o le actualiza la
@@ -681,7 +706,7 @@ afecta a los demás canales ni al sondeo y se reintenta en la siguiente vuelta; 
 fallando, cada vez más espaciado (hasta cada 10 min), y a las 24 h ese aviso se abandona.
 Los valores de estas variables (direcciones, token, chat) no se escriben nunca en el
 registro: solo el nombre del canal y el código del error. El botón **Enviar notificación
-de prueba** del apartado «Alertas» de la portada manda un mensaje por cada canal
+de prueba** del apartado «Alertas» de **Sistema** (`/sistema`) manda un mensaje por cada canal
 configurado y dice cuál ha ido bien. Las variables se leen al arrancar: tras cambiarlas,
 reinicia la web.
 
@@ -817,6 +842,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/recetas.ts`, `src/app/recetas/` | Recetas de cultivo (fases con perfil y duración): predefinidas, propias, el alta de un cultivo con receta y su línea de tiempo; y la página que las lista y edita |
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
+| `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx`, `subnavegacion-cultivos.tsx` | Secciones de la cabecera y cuál es la actual, la página «Sistema», las migas y la subnavegación de Cultivos |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
