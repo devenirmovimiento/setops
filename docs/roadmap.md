@@ -119,7 +119,7 @@ el uso diario, y «En profundidad», que añade a la vista el resto.
 - [x] Página de la estación en los dos modos, por grupos y con índice
 - [x] Sistema visual: escalas de tipografía, espaciado y radios
 - [x] Componentes compartidos: mensajes, secciones, insignias y ayudas
-- [ ] Cultivos y página de un cultivo en los dos modos
+- [x] Cultivos y página de un cultivo en los dos modos
 - [x] Formularios de consignas y de ajustes más claros
 - [ ] Estados de carga y de espera
 - [ ] Leer el valor de un instante en las gráficas

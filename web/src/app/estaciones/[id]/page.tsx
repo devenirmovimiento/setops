@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
-import { cultivoEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
+import { cultivoEnCurso, diasTranscurridos, hayCultivosEnCurso, marcasCultivo } from "@/lib/cultivos";
 import { avisoIncompatible, buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { duracion } from "@/lib/duracion";
 import { listarEventos } from "@/lib/eventos";
@@ -19,6 +19,7 @@ import { duracionDeposito, estadoMantenimientoEnCache } from "@/lib/mantenimient
 import { serieVpd } from "@/lib/psicrometria";
 import { lineaDeTiempo } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
+import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { EVENTOS_EN_PANEL, gruposDe, omitidoEnDiario, type IdSeccionEstacion } from "@/lib/secciones-estacion";
 import { comoVista, enlaceVista } from "@/lib/vista";
 import { vistaDePagina } from "@/lib/vista-servidor";
@@ -276,7 +277,8 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
         ) : (
           <Vacio>
             No hay ningún cultivo en curso en esta estación.{" "}
-            <Link href={`/cultivos?estacion=${estacion.id}#nuevo`}>Empezar uno</Link>
+            {/* El alta solo sale en día a día en /cultivos si no hay ningún cultivo en curso. */}
+            <Link href={enlaceNuevoCultivo(estacion.id, altaEnDiario(hayCultivosEnCurso() ? 1 : 0))}>Empezar uno</Link>
           </Vacio>
         )}
       </Seccion>

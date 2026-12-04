@@ -384,9 +384,45 @@ describe("web contra el simulador", () => {
     const recetas = await html("/recetas");
     expect(recetas).toContain('data-receta="Gírgola"');
     expect(recetas).toContain('name="fase_nombre_0"');
-    const cultivos = await html("/cultivos");
+    // Con un cultivo en curso, el alta está en profundidad, y es allí adonde lleva la receta.
+    expect(recetas).toContain('href="/cultivos?vista=profundo#nuevo"');
+    const cultivos = await html("/cultivos?vista=profundo");
     expect(cultivos).toContain('href="/recetas"');
     expect(cultivos).toMatch(/<select[^>]*name="receta"[\s\S]*?predefinida:girgola/);
+  });
+
+  it("/cultivos en día a día: los en curso con su fase y un botón al alta en profundidad", async () => {
+    const diario = await html("/cultivos");
+    expect(diario).toMatch(/<li[^>]*data-cultivo="Gírgola de prueba"[\s\S]*?<p class="meta" data-fase="true">Fase: <strong>Inicio<\/strong>\.<\/p>/);
+    expect(diario).not.toContain('<section id="nuevo">');
+    expect(diario).toMatch(/<a class="boton" data-empezar-cultivo="true" href="\/cultivos\?vista=profundo#nuevo">Empezar un cultivo<\/a>/);
+    expect(diario).toContain('class="pie-profundidad"');
+    const profundo = await html("/cultivos?vista=profundo");
+    expect(profundo).toContain('<section id="nuevo">');
+    expect(profundo).toContain("data-fase");
+    expect(profundo).toContain("cultivos.csv");
+    // El panel de caja2, sin cultivo, lleva al alta en profundidad con la estación elegida.
+    const panel = await html(`/estaciones/${e.estaciones.caja2.id}`);
+    expect(panel).toContain(`href="/cultivos?estacion=${e.estaciones.caja2.id}&amp;vista=profundo#nuevo"`);
+  });
+
+  it("un cultivo sin cookie va en día a día y con ?vista=profundo tiene todo", async () => {
+    const diario = await html(`/cultivos/${cultivoId}`);
+    expect(diario).toContain('<section id="anotar">');
+    expect(diario).toContain('name="tipo"');
+    expect(diario).toContain('<section id="programadas">');
+    expect(diario).toContain('data-estado="pendiente"');
+    expect(diario).not.toContain('id="clima"');
+    expect(diario).not.toContain("Cerrar el cultivo");
+    expect(diario).not.toContain("Editar los datos del cultivo");
+    expect(diario).toContain(`href="/cultivos/${cultivoId}?vista=profundo#clima"`);
+    const profundo = await html(`/cultivos/${cultivoId}?vista=profundo`);
+    for (const id of ["resumen", "anotar", "programadas", "clima", "diario", "cerrar", "editar"]) {
+      expect(profundo, id).toContain(`<section id="${id}"`);
+    }
+    expect(profundo).toContain("Cerrar el cultivo");
+    expect(profundo).toContain("Clima del cultivo");
+    expect(profundo).toContain('data-vista-forzada="profundo"');
   });
 
   it("la cabecera marca la sección actual y la portada no lleva administración", async () => {
@@ -417,7 +453,8 @@ describe("web contra el simulador", () => {
     const subnav = (pagina: string) =>
       /<nav class="subnavegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
     const titulo = (pagina: string) => /<title>([^<]*)<\/title>/.exec(pagina)?.[1];
-    const cultivos = await html("/cultivos");
+    // El formulario de alta (con su lista de especies) está en profundidad: hay un cultivo en curso.
+    const cultivos = await html("/cultivos?vista=profundo");
     const recetas = await html("/recetas");
     const especies = await html("/especies");
     const sistema = await html("/sistema");
