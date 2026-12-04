@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
-import { ErrorEstacion } from "@/lib/api-estacion/cliente";
-import { CAPACIDADES, type Ajustes, type IdActuador } from "@/lib/api-estacion/tipos";
+import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
+import { CAPACIDADES, type IdActuador } from "@/lib/api-estacion/tipos";
 import { cultivoEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
-import { avisoIncompatible, buscarEstacion, clienteDe, pideToken, tieneCapacidad } from "@/lib/estaciones";
+import { avisoIncompatible, buscarEstacion, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarPerfiles } from "@/lib/perfiles";
 import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { serieVpd } from "@/lib/psicrometria";
-import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
+import { recolector } from "@/lib/recolector";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
 import { AutoRefresco } from "../../componentes/auto-refresco";
@@ -85,19 +85,9 @@ export default async function PanelEstacion({
   const loPide = pideToken(estacion);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
 
-  // Los ajustes de la instalación no los guarda el recolector: se leen al cargar la página,
-  // solo si el firmware los admite y la estación responde.
-  let ajustes: Ajustes | null = null;
-  let errorAjustes: string | null = null;
-  if (!incompatible && tieneCapacidad(estacion, CAPACIDADES.ajustes) && conexion !== "desconectada") {
-    try {
-      ajustes = await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).ajustes();
-    } catch (e) {
-      errorAjustes = e instanceof ErrorEstacion ? e.message : "error inesperado";
-    }
-  } else if (conexion === "desconectada") {
-    errorAjustes = "no responde";
-  }
+  // Los ajustes de la instalación no los guarda el recolector: salen de una caché de un
+  // minuto por estación, no de una petición a la placa en cada refresco de 5 s.
+  const { ajustes, error: errorAjustes } = await ajustesDelPanel(estacion, conexion);
 
   return (
     <>
@@ -111,7 +101,7 @@ export default async function PanelEstacion({
             <h1>{estacion.nombre}</h1>
             <EstadoConexion conexion={conexion} />
           </div>
-          <AutoRefresco segundos={5} />
+          <AutoRefresco segundos={5} datos={ahora} zona={zona} />
         </div>
         <p className="meta">
           {estacion.direccion} · {estacion.mac} · firmware {vivo.estado?.version ?? estacion.version_firmware ?? "?"}

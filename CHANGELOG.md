@@ -11,6 +11,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Refresco fiable del panel: los ajustes de la instalación ya no se piden a la placa en
+  cada refresco de 5 s, sino que se guardan un minuto por estación (se releen al
+  cambiarlos desde la web; desde el portal de la placa tardan hasta un minuto en verse).
+  La hora del indicador de refresco es la de los datos del servidor y, si la web deja de
+  responder tres intervalos, lo dice en ámbar; con la pestaña oculta no se refresca.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
