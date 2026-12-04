@@ -55,9 +55,11 @@ describe("web contra el simulador", () => {
   it("GET /api/salud responde 200 con las migraciones aplicadas y las dos estaciones", async () => {
     const r = await e.pedir("/api/salud");
     expect(r.status).toBe(200);
-    const cuerpo = (await r.json()) as { ok: boolean; estaciones: number };
+    const cuerpo = (await r.json()) as { ok: boolean; estaciones: number; copia: { configuradas: boolean } };
     expect(cuerpo.ok).toBe(true);
     expect(cuerpo.estaciones).toBe(2);
+    // Sin SETOPS_COPIAS_DIR no hay copias programadas.
+    expect(cuerpo.copia).toEqual({ configuradas: false, ultima: null, ok: null, error: null });
   });
 
   it("la portada lista las estaciones con su nombre y conectadas", async () => {

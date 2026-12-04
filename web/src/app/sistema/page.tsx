@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { alertasActivas, motorAlertas } from "@/lib/alertas";
+import { alertasActivas, haceCuanto, motorAlertas } from "@/lib/alertas";
+import { estadoCopias } from "@/lib/copias-programadas";
+import { fechaHoraFormulario } from "@/lib/cultivos";
+import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
 import { FormularioAlta } from "../componentes/formulario-alta";
 import { PruebaAlertas } from "../componentes/prueba-alertas";
@@ -10,6 +13,11 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Sistema" };
 
+/** «12 h» desde `t_s` (segundos Unix) hasta ahora. */
+function haceDesdeAhora(t_s: number): string {
+  return haceCuanto(t_s, Date.now());
+}
+
 /**
  * Administración de la web, lo que no hace falta en el uso diario: alta de estaciones,
  * canales de alerta, copia de seguridad y montaje de una caja.
@@ -18,6 +26,7 @@ export default function Sistema() {
   const estaciones = listarEstaciones().length;
   const alertas = alertasActivas().length;
   const canales = motorAlertas().canales();
+  const copias = estadoCopias();
 
   return (
     <>
@@ -74,6 +83,28 @@ export default function Sistema() {
           (estaciones, histórico y perfiles en un archivo SQLite). Se hace en caliente: la web sigue guardando
           lecturas mientras tanto.
         </p>
+        <p className="vacio" data-copias={copias.configuradas ? (copias.ok === false ? "fallo" : "ok") : "sin-configurar"}>
+          {!copias.configuradas ? (
+            <>
+              Las copias automáticas no están configuradas. Para tener una cada día en una carpeta, define{" "}
+              <code>SETOPS_COPIAS_DIR</code> (web/README.md, «Base de datos y migraciones»).
+            </>
+          ) : copias.ultima !== null ? (
+            <>
+              Última copia automática: <strong>{fechaHoraFormulario(copias.ultima, zonaHoraria()).replace("T", " ")}</strong>{" "}
+              (hace {haceDesdeAhora(copias.ultima)}), en <code>{copias.dir}</code>.
+            </>
+          ) : (
+            <>
+              Copias automáticas en <code>{copias.dir}</code>: todavía no se ha hecho ninguna.
+            </>
+          )}
+        </p>
+        {copias.error ? (
+          <p className="error" role="alert">
+            La última copia automática falló: {copias.error}
+          </p>
+        ) : null}
       </section>
 
       <section id="montaje" data-seccion-sistema="montaje">

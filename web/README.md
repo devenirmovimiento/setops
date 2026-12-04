@@ -97,6 +97,30 @@ Para restaurarla, para la web, pon el archivo en lugar de `setops.db` (y borra
 `setops.db-wal` y `setops.db-shm` si quedaron) y vuelve a arrancarla: aplica sola las
 migraciones que le falten.
 
+**Copias automáticas** (opcionales, apagadas por defecto). Con `SETOPS_COPIAS_DIR` la
+web hace sola una copia al día en esa carpeta:
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `SETOPS_COPIAS_DIR` | (sin definir: no se hace nada) | Carpeta de destino; se crea si no existe |
+| `SETOPS_COPIAS_HORA` | `03:30` | Hora de la copia diaria (`HH:MM`), en la zona de `SETOPS_TZ` |
+| `SETOPS_COPIAS_GUARDAR` | `14` | Cuántas copias se guardan; las más antiguas se borran |
+
+Cada copia se hace con `VACUUM INTO` a un temporal oculto de esa carpeta, se abre aparte
+para pasarle `PRAGMA integrity_check` y solo si sale bien se renombra a
+`setops-copia-AAAA-MM-DD-HHMM.db`. Al rotar solo se borran archivos con ese patrón de
+nombre: lo demás que haya en la carpeta no se toca. Si la web estaba apagada a la hora,
+la copia se hace al arrancar si la última tiene más de 24 h. Con dos procesos sobre la
+misma base (despliegue rodante) solo copia el que tiene el cerrojo `copias` de la tabla
+`lider`. Un fallo (carpeta sin permisos, disco lleno) se escribe en el registro, se ve en
+**Sistema** y en `GET /api/salud` (`copia.ok` y `copia.error`) y no afecta al sondeo de
+las estaciones. Una hora o un número de copias que no valen también son un fallo: no se
+copia ni se borra nada.
+
+> Una copia en el mismo disco que la base no protege de perder el disco. Pon
+> `SETOPS_COPIAS_DIR` en otro disco o en una carpeta que se copie fuera de la máquina
+> (en Docker, un segundo volumen: hay un ejemplo comentado en `docker-compose.yml`).
+
 ## Ejecutar en un servidor
 
 Para que el histórico se guarde las 24 h sin dejar un ordenador encendido, la web corre
@@ -205,9 +229,12 @@ Cómo es la imagen (`Dockerfile`):
   el contexto de la imagen es `web/`.
 - `HEALTHCHECK` contra `GET /api/salud`, que responde 200 con las migraciones aplicadas,
   el número de estaciones, la hora de la última lectura guardada (`ultimaLectura`, Unix
-  en segundos) y si ese proceso es el que sondea (`recolector`), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
+  en segundos), si ese proceso es el que sondea (`recolector`) y el estado de las copias
+  automáticas (`copia`: `configuradas`, `ultima` en segundos Unix, `ok` y `error`; un fallo
+  de copia no cambia el código), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
   apagada no pone el contenedor como enfermo.
-- Copia de seguridad: descarga `GET /api/copia` con el contenedor en marcha (ver
+- Copia de seguridad: descarga `GET /api/copia` con el contenedor en marcha, o activa las
+  copias automáticas con `SETOPS_COPIAS_DIR` en un segundo volumen (ver
   [Base de datos y migraciones](#base-de-datos-y-migraciones)); para restaurarla, para el
   contenedor y pon el archivo como `setops.db` en el volumen.
 
@@ -1049,6 +1076,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
+| `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`) |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
