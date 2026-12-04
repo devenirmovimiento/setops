@@ -11,6 +11,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Informe semanal de cada estación (`/informes?semana=AAAA-Www`, por defecto la última
+  semana completa, de lunes a domingo en la zona de `SETOPS_TZ`): tiempo en consigna,
+  medias y extremos, VPD, horas de cada actuador, alertas, reinicios, desconexiones y del
+  cultivo en curso el día y lo cosechado esa semana. Se enlaza desde Sistema y desde el grupo
+  Registro del panel en profundidad. Los lunes a las 08:00 sale además por los canales de
+  notificación configurados, un mensaje por estación con `tipo: "informe"`, una sola vez
+  (tabla nueva `ajustes_web` y cerrojo de `lider`), y si la web estaba apagada, al arrancar
+  dentro de los dos días siguientes. `SETOPS_INFORME_SEMANAL=no` lo apaga.
 - Copias de seguridad automáticas de la base de datos, apagadas por defecto: con
   `SETOPS_COPIAS_DIR` la web hace una al día (`SETOPS_COPIAS_HORA`, por defecto 03:30 en
   `SETOPS_TZ`) con `VACUUM INTO`, comprueba su integridad, la guarda como

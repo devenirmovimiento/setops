@@ -74,6 +74,17 @@ export default function Sistema() {
         <PruebaAlertas hayCanales={canales.length > 0} />
       </section>
 
+      <section id="informe" data-seccion-sistema="informe">
+        <h2>Informe semanal</h2>
+        <p className="vacio">
+          <Link href="/informes">Informe de la última semana</Link> de cada estación: tiempo en consigna, medias,
+          horas de cada actuador, alertas, reinicios y el cultivo.{" "}
+          {canales.length > 0
+            ? `Sale también cada lunes a las 08:00 por ${canales.join(", ")}, salvo con SETOPS_INFORME_SEMANAL=no.`
+            : "Con un canal de notificación configurado, sale también cada lunes a las 08:00."}
+        </p>
+      </section>
+
       <section id="copia" data-seccion-sistema="copia">
         <h2>Copia de seguridad</h2>
         <p className="meta">

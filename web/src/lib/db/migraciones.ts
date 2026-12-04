@@ -334,6 +334,20 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE lecturas ADD COLUMN origen TEXT;
     `,
   },
+  {
+    id: 15,
+    nombre: "ajustes de la web",
+    sql: `
+      -- Valores sueltos que la web tiene que recordar entre arranques, por clave. P. ej.
+      -- 'informe_semanal_ultima' = última semana ISO cuyo informe ya salió (src/lib/informes.ts).
+      CREATE TABLE ajustes_web (
+        clave TEXT PRIMARY KEY,
+        valor TEXT NOT NULL,
+        -- Segundos Unix del último cambio.
+        actualizado_en INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

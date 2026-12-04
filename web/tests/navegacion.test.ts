@@ -66,6 +66,7 @@ describe("seccionActiva", () => {
     ["/sistema", "sistema"],
     ["/sistema#alertas", "sistema"],
     ["/cableado", "sistema"],
+    ["/informes?semana=2026-W48", "sistema"],
     ["/cableado?variante=con-calentador", "sistema"],
   ])("%s es %s", (ruta, seccion) => {
     expect(seccionActiva(ruta)).toBe(seccion);
@@ -180,15 +181,16 @@ describe("portada y Sistema", () => {
     expect(html).not.toMatch(VARIABLES);
   });
 
-  it("Sistema tiene sus cuatro secciones, con el alta, los canales, la copia y el enlace a Cableado", () => {
+  it("Sistema tiene sus cinco secciones, con el alta, los canales, el informe, la copia y el enlace a Cableado", () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = pintar(Sistema());
     const titulos = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Copia de seguridad", "Montaje"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Copia de seguridad", "Montaje"]);
     expect(html).toContain("Hay 1 estación dada de alta.");
     expect(html).toContain('id="direccion"');
     expect(html).toContain("Enviar notificación de prueba");
     expect(html).toContain("SETOPS_NTFY_URL");
+    expect(html).toContain('href="/informes"');
     expect(html).toContain('href="/api/copia"');
     expect(html).toContain('href="/cableado"');
   });

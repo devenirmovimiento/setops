@@ -278,7 +278,7 @@ sección lo decide `seccionActiva` en `src/lib/navegacion.ts`:
 |---|---|---|
 | **Estaciones** | `/`, `/estaciones/*` | La portada con las tarjetas y el panel de cada estación |
 | **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/cultivos/comparar`, `/recetas`, `/especies` | Cultivos, recetas, especies y la comparación de cultivos, con la subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
-| **Sistema** | `/sistema`, `/cableado` | Lo que no hace falta en el día a día: alta y búsqueda de estaciones, canales de alerta y su prueba, copia de seguridad y, en «Montaje», el enlace a **Cableado** |
+| **Sistema** | `/sistema`, `/cableado`, `/informes` | Lo que no hace falta en el día a día: alta y búsqueda de estaciones, canales de alerta y su prueba, el enlace al **informe semanal**, copia de seguridad y, en «Montaje», el enlace a **Cableado** |
 
 La portada solo lleva las tarjetas; si aún no hay ninguna estación, también el alta. Las
 páginas de más de un nivel llevan migas con todos ellos («Cultivos › Gírgola otoño»,
@@ -942,8 +942,8 @@ ninguno la web no hace ninguna petición saliente** y las alertas se siguen vien
 
 | Variable | Canal | Qué se envía |
 |---|---|---|
-| `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave) y `Tags` |
-| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta` o `prueba`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601 y `alerta` y `estacion` a `null` en la de prueba |
+| `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave, `low` en el informe semanal) y `Tags` |
+| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba` o `informe`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web) |
 | `SETOPS_TELEGRAM_TOKEN` y `SETOPS_TELEGRAM_CHAT` | Bot de Telegram (hacen falta las dos) | `sendMessage` al chat, con título y texto |
 
 La web es local y no necesita ningún servicio en la nube: **ntfy.sh y Telegram son
@@ -963,6 +963,31 @@ registro: solo el nombre del canal y el código del error. El botón **Enviar no
 de prueba** del apartado «Alertas» de **Sistema** (`/sistema`) manda un mensaje por cada canal
 configurado y dice cuál ha ido bien. Las variables se leen al arrancar: tras cambiarlas,
 reinicia la web.
+
+### Informe semanal
+
+`/informes` resume cada estación de lunes a domingo (en la zona de `SETOPS_TZ`): cobertura
+de datos, media y extremos de humedad, temperatura y CO₂ con su tiempo en consigna, VPD
+medio, horas de cada actuador, las alertas que saltaron, reinicios, desconexiones y fallos
+de sensor, y del cultivo que estaba en marcha, en qué día iba (o si se cerró) y lo
+cosechado esa semana. Sale de las mismas cuentas que el clima de un cultivo
+(`estadisticasIntervalo`, `src/lib/estadisticas.ts`). Por defecto enseña la última semana
+completa; `?semana=AAAA-Www` (semana ISO, `2026-W48`) pide otra, con enlaces a la anterior y
+a la siguiente. No está en la cabecera: se llega desde **Sistema** y desde el grupo
+«Registro» del panel de cada estación en profundidad, y es igual en los dos modos.
+
+**Envío.** Si hay algún canal de notificación configurado, los **lunes a las 08:00** de
+`SETOPS_TZ` la web manda por todos un mensaje de texto por estación con el resumen de la
+semana anterior (`tipo: "informe"` en el webhook). Sale **una sola vez**: la última semana
+enviada se guarda en la tabla `ajustes_web` (clave `informe_semanal_ultima`) y se apunta
+antes de enviar con una sentencia condicional, bajo el cerrojo de la tabla `lider`, así que
+ni un reinicio ni dos procesos de un despliegue rodante lo repiten. Si la web estaba
+apagada el lunes, lo manda al arrancar mientras no hayan pasado dos días (hasta el
+miércoles a las 08:00); después, esa semana se queda sin enviar y sigue en `/informes`.
+Un canal que falla se reintenta dos veces (a los 30 s y al minuto) y luego se da por
+perdido para esa semana, con el error en el registro. `SETOPS_INFORME_SEMANAL=no` lo apaga;
+sin canales no envía nada. Como con las alertas, **ntfy.sh y Telegram sacan de tu red** el
+nombre de cada estación, sus medias y lo que se ha cosechado.
 
 ## Cableado
 
@@ -1160,6 +1185,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
+| `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
 | `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |

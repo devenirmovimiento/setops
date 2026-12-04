@@ -386,10 +386,10 @@ describe("web contra el simulador", () => {
     expect(actual(await html("/cableado"))).toBe("Sistema");
   });
 
-  it("/sistema tiene sus cuatro secciones", async () => {
+  it("/sistema tiene sus cinco secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Copia de seguridad", "Montaje"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Copia de seguridad", "Montaje"]);
     expect(pagina).toContain("Hay 2 estaciones dadas de alta.");
     expect(pagina).toContain('href="/api/copia"');
     expect(pagina).toContain('href="/cableado"');

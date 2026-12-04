@@ -246,6 +246,7 @@ describe("panel contra el simulador", () => {
     expect(graficas(html)).toHaveLength(4);
     expect(html).toContain('<nav class="rangos" aria-label="Periodo">');
     expect(html).toContain("exportar.csv");
+    expect(html).toContain(`href="/informes#estacion-${estacion.id}"`);
     expect(html).toContain(`${estacion.direccion} · ${estacion.mac} · firmware`);
     expect(html).toContain("<dt>VPD</dt>");
     expect(html).toContain("En marcha desde hace");
