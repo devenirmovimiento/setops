@@ -24,7 +24,8 @@ ejecuta en local para monitorizarlas y ajustarlas.
   [web/README.md](web/README.md).
 - **`docs/`**: [materiales, pines y esquemas de conexión](docs/hardware.md), la
   [API entre firmware y web](docs/api.md), la [API de lectura de la web](docs/api-web.md)
-  para integraciones como Home Assistant y la [hoja de ruta](docs/roadmap.md). Lo que
+  para integraciones como Home Assistant, la [solución de problemas y el
+  mantenimiento](docs/problemas.md) y la [hoja de ruta](docs/roadmap.md). Lo que
   cambia en cada versión, en [CHANGELOG.md](CHANGELOG.md).
 - **CI**: el proyecto no usa GitHub Actions. Un verificador propio, fuera del repo,
   comprueba cada PR y cada push a `main` y publica el resultado como estado de commit
@@ -84,7 +85,7 @@ Instalar desde lo publicado: el firmware, en «Desde una versión publicada» de
 
 ## Estado y hoja de ruta
 
-El firmware (0.6.0, pendiente de publicar) y la web tienen tests, y la web se prueba con
+El firmware (0.7.0, pendiente de publicar) y la web tienen tests, y la web se prueba con
 un simulador de estación. El firmware se ha flasheado en una placa real, todavía sin sensores ni actuadores cableados: el control no está probado
 con hardware. Lo que falta y lo que se ha descartado está en
 [docs/roadmap.md](docs/roadmap.md).

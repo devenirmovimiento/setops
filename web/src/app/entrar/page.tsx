@@ -6,7 +6,7 @@ import { FormularioEntrar } from "./formulario";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Entrar · setops" };
+export const metadata: Metadata = { title: "Entrar" };
 
 /** Página de entrada cuando la web tiene contraseña (`SETOPS_CLAVE`). */
 export default async function Entrar({ searchParams }: { searchParams: Promise<{ desde?: string | string[] }> }) {

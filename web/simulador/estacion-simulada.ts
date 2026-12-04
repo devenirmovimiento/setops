@@ -11,10 +11,12 @@ import { fileURLToPath } from "node:url";
 import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "../src/lib/api-estacion/consignas";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
+import { validarServicio } from "../src/lib/api-estacion/servicio";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
 import {
   CAPACIDADES,
   CODIGO_SIN_EFECTO,
+  MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   MOTIVO_PRUEBA,
   REFERENCIA_CO2_MAXIMA_PPM,
@@ -30,8 +32,25 @@ import {
   type InfoEstacion,
   type Pausa,
   type Prueba,
+  type Servicio,
   type SensorId,
 } from "../src/lib/api-estacion/tipos";
+import { DEPOSITO_ESCENARIO_ML, aplicarEscenario, type NombreEscenario } from "./escenarios";
+import {
+  AMBIENTE_CONSTANTE,
+  CONSUMO_ATOMIZADOR_ML_S,
+  DEPOSITO_REALISTA_ML,
+  PRODUCCION_CO2_PPM_S,
+  PUERTA_CALOR_POR_S,
+  PUERTA_POR_S,
+  aleatorioConSemilla,
+  ambienteEn,
+  pasoRealista,
+  type Ambiente,
+  type NivelMicelio,
+  type TipoAmbiente,
+  type TipoFisica,
+} from "./fisica";
 
 export interface OpcionesSimulador {
   nombre: string;
@@ -47,8 +66,32 @@ export interface OpcionesSimulador {
    * `sin_efecto`, como en el firmware.
    */
   sinAgua?: boolean;
-  /** Generador aleatorio, para tests deterministas. */
+  /** Generador aleatorio, para tests deterministas. Manda sobre `semilla`. */
   aleatorio?: () => number;
+  /** Semilla del ruido de las medidas: con la misma, la misma serie. Sin ella, `Math.random`. */
+  semilla?: number;
+  /**
+   * El aire de fuera: `constante` (por defecto, 17 °C y 55 %) o `ciclo`, con temperatura y
+   * humedad que cambian a lo largo del día según el reloj de la simulación.
+   */
+  ambiente?: TipoAmbiente;
+  /**
+   * `juguete` (por defecto, la de siempre) o `realista`: el aire guarda humedad absoluta,
+   * así que calentar baja la humedad relativa y ventilar lo acerca todo al exterior.
+   */
+  fisica?: TipoFisica;
+  /** Cuánto CO₂ produce el micelio. Por defecto `medio`, lo de siempre. */
+  micelio?: NivelMicelio;
+  /**
+   * Mililitros de agua del depósito, que se gastan al atomizar; al acabarse, como `sinAgua`.
+   * Por defecto no se acaba nunca, salvo con la física realista (2000 ml) y con el
+   * escenario `deposito-que-se-vacia` (60 ml).
+   */
+  depositoMl?: number;
+  /** Guion de fallos determinista (ver `escenarios.ts`). Por defecto, ninguno. */
+  escenario?: NombreEscenario | null;
+  /** Recibe lo que va pasando en el escenario (para la terminal). */
+  registro?: (mensaje: string) => void;
   /**
    * Archivo JSON donde se guardan las consignas, como la NVS del ESP32: sobreviven a
    * reiniciar el simulador. Sin él, cada arranque empieza con los valores de fábrica.
@@ -56,14 +99,18 @@ export interface OpcionesSimulador {
   archivoConsignas?: string;
   /** Igual que `archivoConsignas`, para los ajustes de la instalación (`/api/ajustes`). */
   archivoAjustes?: string;
+  /** Igual, para si la caja está fuera de servicio (`/api/servicio`). */
+  archivoServicio?: string;
+  /** Arranca fuera de servicio (si no hay nada guardado en `archivoServicio`). */
+  fueraDeServicio?: boolean;
   /**
    * Contraseña de `POST /api/ota`. Sin ella (por defecto) la ruta está desactivada y
    * responde `403`, como el firmware sin contraseña.
    */
   claveOta?: string | null;
   /**
-   * Las escrituras (`PUT /api/consignas`, `PUT /api/ajustes`, `POST /api/calibracion/co2`,
-   * `POST` y `DELETE /api/pausa`) piden `claveOta` como token, igual que el firmware con esa casilla marcada en su
+   * Las escrituras (`PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`, `POST
+   * /api/calibracion/co2`, `POST` y `DELETE /api/pausa`) piden `claveOta` como token, igual que el firmware con esa casilla marcada en su
    * portal. Sin `claveOta` no tiene efecto. Por defecto, apagado.
    */
   tokenEnEscrituras?: boolean;
@@ -131,7 +178,6 @@ const MENSAJES_SIN_EFECTO: Partial<Record<IdActuador, string>> = {
   atomizador_b: "El atomizador B no sube la humedad: revisa el agua del depósito",
   calentador: "El calentador no sube la temperatura",
 };
-const AMBIENTE = { temperatura_c: 17, humedad_pct: 55, co2_ppm: 450 };
 
 /** MAC estable derivada del nombre, con el bit de «administrada localmente». */
 export function macDeNombre(nombre: string): string {
@@ -199,6 +245,11 @@ export class EstacionSimulada {
   consignas: Consignas;
   ajustes: Ajustes;
   uptime_s = 0;
+  /**
+   * Reloj de la simulación: segundos simulados desde que empezó, a medianoche. No vuelve a
+   * cero con los reinicios, como `uptime_s`; de él salen el clima de fuera y los escenarios.
+   */
+  reloj_s = 0;
   /** Motivo del último reinicio que anuncia en `diagnostico`; se cambia en los tests. */
   motivoReinicio: MotivoReinicio = "encendido";
   /** Contraseña de `POST /api/ota`; `null` = actualización por WiFi desactivada. */
@@ -211,6 +262,16 @@ export class EstacionSimulada {
   conPausa = true;
   /** Si es `false` imita un firmware sin la prueba de salidas: ni la capacidad ni la ruta ni los grupos. */
   conPrueba = true;
+  /** Si es `false` imita un firmware sin el fuera de servicio: ni la capacidad ni la ruta ni el campo. */
+  conServicio = true;
+  /**
+   * Caja fuera de servicio: no regula nada hasta que se reactive. Como en la NVS del
+   * firmware, sobrevive al reinicio de una actualización (y, con `archivoServicio`, a
+   * reiniciar el simulador). Se cambia con `cambiarServicio()`.
+   */
+  fueraDeServicio = false;
+  /** Para los tests: la «NVS» no deja guardar el cambio de servicio. */
+  falloAlGuardarServicio = false;
   /** Salidas activas a nivel bajo (relés sin puente H/L), como el entorno `esp32dev-reles`. Se cambia en los tests. */
   activoBajo: Partial<Record<IdActuador, boolean>> = {};
   /** Partición de aplicación en marcha; cambia con cada actualización. */
@@ -237,6 +298,25 @@ export class EstacionSimulada {
   desviacionCo2_ppm = 0;
   /** Depósito vacío: los atomizadores se encienden pero no nebulizan. Se cambia en marcha. */
   sinAgua: boolean;
+  /** Agua que queda en el depósito, en ml; `null` si no se acaba nunca. */
+  deposito_ml: number | null;
+  private readonly capacidadDeposito_ml: number | null;
+  readonly ambiente: TipoAmbiente;
+  readonly fisica: TipoFisica;
+  readonly micelio: NivelMicelio;
+  readonly escenario: NombreEscenario | null;
+  /** Sin red: el control sigue pero no responde a nadie. Lo mueven los escenarios. */
+  sinRed = false;
+  /** Señal WiFi que anuncia, sin el ruido. */
+  rssiBase_dbm = -60;
+  /** Puerta abierta: el clima de la caja se va al de fuera. */
+  puertaAbierta = false;
+  /**
+   * La lectura de este ciclo falla. Un fallo suelto no da el sensor por caído (hacen falta
+   * tres seguidos, o 30 s sin lectura): solo envejece la última lectura válida.
+   */
+  lecturaFallida: Record<SensorId, boolean> = { sht45: false, scd40: false };
+  private readonly registro: ((mensaje: string) => void) | null;
   /** Para los tests: el sensor contesta que no a la recalibración. */
   rechazarCalibracion = false;
   /** `uptime_s` desde el que el SCD40 mide sin fallos ni paradas. */
@@ -257,14 +337,31 @@ export class EstacionSimulada {
   private readonly aleatorio: () => number;
   private readonly archivoConsignas: string | null;
   private readonly archivoAjustes: string | null;
+  private readonly archivoServicio: string | null;
 
   constructor(opciones: OpcionesSimulador) {
     this.nombre = opciones.nombre;
     this.mac = macDeNombre(opciones.nombre);
-    this.aleatorio = opciones.aleatorio ?? Math.random;
+    this.aleatorio =
+      opciones.aleatorio ?? (opciones.semilla === undefined ? Math.random : aleatorioConSemilla(opciones.semilla));
     this.sinAgua = opciones.sinAgua ?? false;
+    this.ambiente = opciones.ambiente ?? "constante";
+    this.fisica = opciones.fisica ?? "juguete";
+    this.micelio = opciones.micelio ?? "medio";
+    this.escenario = opciones.escenario ?? null;
+    this.registro = opciones.registro ?? null;
+    this.capacidadDeposito_ml =
+      opciones.depositoMl ??
+      (this.escenario === "deposito-que-se-vacia"
+        ? DEPOSITO_ESCENARIO_ML
+        : this.fisica === "realista"
+          ? DEPOSITO_REALISTA_ML
+          : null);
+    this.deposito_ml = this.capacidadDeposito_ml;
     this.archivoConsignas = opciones.archivoConsignas ?? null;
     this.archivoAjustes = opciones.archivoAjustes ?? null;
+    this.archivoServicio = opciones.archivoServicio ?? null;
+    this.fueraDeServicio = this.leerServicioGuardado(opciones.fueraDeServicio ?? false);
     this.claveOta = opciones.claveOta ?? null;
     this.tokenEnEscrituras = opciones.tokenEnEscrituras ?? false;
     this.reinicioOtaMs = opciones.reinicioOtaMs ?? 2000;
@@ -309,6 +406,47 @@ export class EstacionSimulada {
       console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usan los de fábrica`);
     }
     return fabrica;
+  }
+
+  /** Lo guardado en el archivo, o `fabrica` si no hay nada válido. */
+  private leerServicioGuardado(fabrica: boolean): boolean {
+    const archivo = this.archivoServicio;
+    if (!archivo || !existsSync(archivo)) return fabrica;
+    try {
+      const guardado = JSON.parse(readFileSync(archivo, "utf8")) as { fuera_de_servicio?: unknown };
+      if (typeof guardado?.fuera_de_servicio === "boolean") return guardado.fuera_de_servicio;
+      console.warn(`[simulador] ${archivo} no dice si la caja está fuera de servicio; se usa ${fabrica}`);
+    } catch (e) {
+      console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usa ${fabrica}`);
+    }
+    return fabrica;
+  }
+
+  /** Respuesta de `GET` y `PUT /api/servicio`. */
+  servicio(): Servicio {
+    return { fuera_de_servicio: this.fueraDeServicio };
+  }
+
+  /**
+   * Pone la caja fuera de servicio o la reactiva, como `PUT /api/servicio`: primero se
+   * guarda y solo después se aplica (si no se puede guardar, lanza y no cambia nada). Al
+   * salir de servicio se acaban la pausa y la prueba que hubiera. Apaga al momento; en el
+   * firmware, en el siguiente ciclo del lazo.
+   */
+  cambiarServicio(fuera: boolean): Servicio {
+    if (fuera === this.fueraDeServicio) return this.servicio();
+    if (this.falloAlGuardarServicio) throw new Error("la NVS no responde");
+    if (this.archivoServicio) guardarJson(this.archivoServicio, { fuera_de_servicio: fuera });
+    this.fueraDeServicio = fuera;
+    if (fuera) {
+      this.pausaHasta_s = null;
+      if (this.pruebaEnCurso) {
+        this.finPrueba_s[this.pruebaEnCurso.actuador] = this.uptime_s;
+        this.pruebaEnCurso = null;
+      }
+    }
+    this.controlar(0);
+    return this.servicio();
   }
 
   /** Aplica consignas ya validadas y las guarda (como el firmware en NVS). */
@@ -404,6 +542,9 @@ export class EstacionSimulada {
     const no = (codigo: string, mensaje: string): RechazoPrueba => ({ ok: false, codigo, mensaje });
     const a = this.actuadores[actuador];
     if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
+    if (this.fueraDeServicio) {
+      return no("fuera_de_servicio", "La caja está fuera de servicio; ponla en servicio antes de probar");
+    }
     if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
     if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
     if (a.bloqueo_restante_s > 0) {
@@ -443,6 +584,7 @@ export class EstacionSimulada {
         CAPACIDADES.calibracion_co2,
         ...(this.conPausa ? [CAPACIDADES.pausa] : []),
         ...(this.conPrueba ? [CAPACIDADES.prueba] : []),
+        ...(this.conServicio ? [CAPACIDADES.fuera_de_servicio] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -470,19 +612,43 @@ export class EstacionSimulada {
         this.version = versionNueva;
         this.particion = this.particion === "app0" ? "app1" : "app0";
         this.otaAPrueba = true;
-        this.motivoReinicio = "reinicio_pedido";
-        this.uptime_s = 0;
-        this.ultimaLectura = { sht45: 0, scd40: 0 };
-        this.scd40EstableDesde_s = 0;
-        this.renovacionDesde_s = 0;
-        this.pausaHasta_s = null;
-        this.renovacionPendiente = false;
-        this.pruebaEnCurso = null;
-        this.finPrueba_s = {};
-        for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
+        this.reiniciar("reinicio_pedido");
         this.reiniciando = false;
       });
     });
+  }
+
+  /**
+   * La placa arranca de nuevo: `uptime_s` a cero, todo apagado y lo que vivía en RAM
+   * (pausa, prueba, bloqueos) perdido. El clima de la caja y lo guardado siguen como estaban.
+   */
+  reiniciar(motivo: MotivoReinicio): void {
+    this.motivoReinicio = motivo;
+    this.uptime_s = 0;
+    this.ultimaLectura = { sht45: 0, scd40: 0 };
+    this.scd40EstableDesde_s = 0;
+    this.renovacionDesde_s = 0;
+    this.pausaHasta_s = null;
+    this.renovacionPendiente = false;
+    this.pruebaEnCurso = null;
+    this.finPrueba_s = {};
+    for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
+  }
+
+  /** Llena el depósito (y deshace `sinAgua`). */
+  rellenar(): void {
+    this.sinAgua = false;
+    this.deposito_ml = this.capacidadDeposito_ml;
+  }
+
+  /** El aire de fuera de la caja en este momento de la simulación. */
+  ambienteAhora(): Ambiente {
+    return this.ambiente === "constante" ? AMBIENTE_CONSTANTE : ambienteEn(this.ambiente, this.reloj_s);
+  }
+
+  /** Cuenta algo que ha pasado en el escenario, con la hora de la simulación. */
+  anotar(mensaje: string): void {
+    this.registro?.(mensaje);
   }
 
   /** Cancela un reinicio pendiente (al parar el simulador). */
@@ -560,22 +726,58 @@ export class EstacionSimulada {
   /** Avanza `dt` segundos: física y lazo de control. */
   paso(dt = 1): void {
     this.uptime_s += dt;
+    this.reloj_s += dt;
     // Como el firmware: el nuevo se confirma tras 60 s de bucle principal.
     if (this.otaAPrueba && this.uptime_s >= 60) this.otaAPrueba = false;
+    if (this.escenario) aplicarEscenario(this, dt);
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
 
-    // Física de juguete.
     const atomizando = this.sinAgua ? 0 : Number(atomizador_a.encendido) + Number(atomizador_b.encendido);
-    const aire = ventilador.encendido ? 1 : 0;
-    this.humedad_pct += dt * (0.35 * atomizando - 0.25 * aire - 0.01 * (this.humedad_pct - AMBIENTE.humedad_pct));
-    // El ventilador mete aire de fuera: no puede secar la caja por debajo del ambiente.
-    this.humedad_pct = Math.min(99.5, Math.max(AMBIENTE.humedad_pct, this.humedad_pct));
-    this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) - 0.002 * (this.temperatura_c - AMBIENTE.temperatura_c));
-    this.co2_ppm += dt * (1.2 - aire * 0.03 * (this.co2_ppm - AMBIENTE.co2_ppm));
-    this.co2_ppm = Math.max(AMBIENTE.co2_ppm, this.co2_ppm);
+    const exterior = this.ambienteAhora();
+    const produccionCo2 = PRODUCCION_CO2_PPM_S[this.micelio];
+    if (this.fisica === "realista") {
+      const aire = pasoRealista(
+        this,
+        {
+          atomizando,
+          ventilador: ventilador.encendido,
+          calentador: calentador.encendido,
+          puertaAbierta: this.puertaAbierta,
+          produccionCo2_ppm_s: produccionCo2,
+          ambiente: exterior,
+        },
+        dt,
+      );
+      this.temperatura_c = aire.temperatura_c;
+      this.humedad_pct = aire.humedad_pct;
+      this.co2_ppm = aire.co2_ppm;
+    } else {
+      // Física de juguete.
+      const aire = ventilador.encendido ? 1 : 0;
+      this.humedad_pct += dt * (0.35 * atomizando - 0.25 * aire - 0.01 * (this.humedad_pct - exterior.humedad_pct));
+      this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) - 0.002 * (this.temperatura_c - exterior.temperatura_c));
+      this.co2_ppm += dt * (produccionCo2 - aire * 0.03 * (this.co2_ppm - exterior.co2_ppm));
+      if (this.puertaAbierta) {
+        this.humedad_pct -= dt * PUERTA_POR_S * (this.humedad_pct - exterior.humedad_pct);
+        this.temperatura_c -= dt * PUERTA_CALOR_POR_S * (this.temperatura_c - exterior.temperatura_c);
+        this.co2_ppm -= dt * PUERTA_POR_S * (this.co2_ppm - exterior.co2_ppm);
+      }
+      // El ventilador mete aire de fuera: no puede secar la caja por debajo del ambiente.
+      this.humedad_pct = Math.min(99.5, Math.max(exterior.humedad_pct, this.humedad_pct));
+      this.co2_ppm = Math.max(exterior.co2_ppm, this.co2_ppm);
+    }
 
-    if (!this.fallos.has("sht45")) this.ultimaLectura.sht45 = this.uptime_s;
-    if (!this.fallos.has("scd40") && this.uptime_s % 5 === 0) {
+    // El depósito se gasta mientras nebulizan; vacío, los atomizadores ya no hacen nada.
+    if (this.deposito_ml !== null && atomizando > 0) {
+      this.deposito_ml = Math.max(0, this.deposito_ml - atomizando * CONSUMO_ATOMIZADOR_ML_S * dt);
+      if (this.deposito_ml === 0) {
+        this.sinAgua = true;
+        this.anotar("depósito vacío");
+      }
+    }
+
+    if (!this.fallos.has("sht45") && !this.lecturaFallida.sht45) this.ultimaLectura.sht45 = this.uptime_s;
+    if (!this.fallos.has("scd40") && !this.lecturaFallida.scd40 && this.uptime_s % 5 === 0) {
       this.ultimaLectura.scd40 = this.uptime_s;
       this.scd40SinLectura = false;
     }
@@ -592,16 +794,18 @@ export class EstacionSimulada {
 
     // Pausa de mantenimiento: nada pide encender. Los tiempos máximos, sus pausas de
     // seguridad y `sin_efecto` siguen contando como si el control no pidiera nada (por eso
-    // no se pasa `efecto`: la caja abierta no demuestra que el actuador sirva).
-    if (this.pausa().activa) {
+    // no se pasa `efecto`: la caja abierta no demuestra que el actuador sirva). Fuera de
+    // servicio es lo mismo sin final y con su motivo, que gana al de la pausa.
+    const parada = this.conServicio && this.fueraDeServicio ? MOTIVO_FUERA_DE_SERVICIO : this.pausa().activa ? MOTIVO_PAUSA : null;
+    if (parada !== null) {
       const m = c.tiempos_maximos;
-      this.mandar(atomizador_a, false, "", MOTIVO_PAUSA, m.atomizadores_s, dt);
-      this.mandar(atomizador_b, false, "", MOTIVO_PAUSA, m.atomizadores_s, dt);
-      this.mandar(calentador, false, "", MOTIVO_PAUSA, m.calentador_s, dt);
-      this.mandar(ventilador, false, "", MOTIVO_PAUSA, m.ventilador_s, dt);
-      // Un actuador bloqueado sigue bloqueado, pero lo que se ve es la pausa.
+      this.mandar(atomizador_a, false, "", parada, m.atomizadores_s, dt);
+      this.mandar(atomizador_b, false, "", parada, m.atomizadores_s, dt);
+      this.mandar(calentador, false, "", parada, m.calentador_s, dt);
+      this.mandar(ventilador, false, "", parada, m.ventilador_s, dt);
+      // Un actuador bloqueado sigue bloqueado, pero lo que se ve es la parada.
       for (const a of [atomizador_a, atomizador_b, calentador, ventilador]) {
-        if (a.instalado) a.motivo = MOTIVO_PAUSA;
+        if (a.instalado) a.motivo = parada;
       }
       this.ventiladorPorCo2 = false;
       // La renovación a medias, o la que toque mientras tanto, se hace entera al terminar.
@@ -731,7 +935,7 @@ export class EstacionSimulada {
       mac: this.mac,
       version: this.version,
       uptime_s: this.uptime_s,
-      wifi_rssi_dbm: Math.round(-60 + this.ruido(4)),
+      wifi_rssi_dbm: Math.round(this.rssiBase_dbm + this.ruido(4)),
       sensores: {
         sht45: { ok: sht, temperatura_c: sht ? tSht : null, humedad_pct: sht ? hSht : null, edad_s: edad("sht45") },
         scd40: {
@@ -761,6 +965,7 @@ export class EstacionSimulada {
       },
       ...(this.conPausa ? { pausa: this.pausa() } : {}),
       ...(this.conPrueba ? { prueba: this.prueba() } : {}),
+      ...(this.conServicio ? { fuera_de_servicio: this.fueraDeServicio } : {}),
     };
   }
 }
@@ -873,8 +1078,8 @@ function manejarOta(estacion: EstacionSimulada, req: http.IncomingMessage, res: 
 
 export function manejador(estacion: EstacionSimulada): http.RequestListener {
   return (req, res) => {
-    // «Reiniciándose»: no hay nadie al otro lado.
-    if (estacion.reiniciando) {
+    // «Reiniciándose» o sin red: no hay nadie al otro lado.
+    if (estacion.reiniciando || estacion.sinRed) {
       req.socket.destroy();
       return;
     }
@@ -888,6 +1093,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       "/api/calibracion/co2": ["POST"],
       ...(estacion.conPausa ? { "/api/pausa": ["POST", "DELETE"] } : {}),
       ...(estacion.conPrueba ? { "/api/prueba": ["POST"] } : {}),
+      ...(estacion.conServicio ? { "/api/servicio": ["GET", "PUT"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -904,11 +1110,12 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/info") return enviar(res, 200, estacion.info());
       if (ruta === "/api/estado") return enviar(res, 200, estacion.estado());
       if (ruta === "/api/ajustes") return enviar(res, 200, estacion.ajustes);
+      if (ruta === "/api/servicio") return enviar(res, 200, estacion.servicio());
       return enviar(res, 200, estacion.consignas);
     }
 
-    // PUT /api/consignas, PUT /api/ajustes, POST /api/calibracion/co2 y POST y DELETE
-    // /api/pausa. Con token, antes de mirar el cuerpo, como el firmware.
+    // PUT /api/consignas, PUT /api/ajustes, PUT /api/servicio, POST /api/calibracion/co2 y
+    // POST y DELETE /api/pausa. Con token, antes de mirar el cuerpo, como el firmware.
     const token = estacion.token();
     if (ruta === "/api/prueba") {
       // Siempre la contraseña de actualización, haya o no token, y antes de mirar el cuerpo.
@@ -978,10 +1185,29 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         if ("ok" in hecha) return error(res, 409, hecha.codigo, hecha.mensaje);
         return enviar(res, 200, hecha);
       }
+      if (ruta === "/api/servicio") {
+        const r = validarServicio(cuerpo);
+        if (!r.ok) {
+          return error(res, 422, "servicio_invalido", "La petición no vale; la caja sigue como estaba", r.detalles);
+        }
+        try {
+          return enviar(res, 200, estacion.cambiarServicio(r.fuera_de_servicio));
+        } catch {
+          return error(res, 500, "error_interno", "No se pudo guardar el cambio; la caja sigue como estaba");
+        }
+      }
       if (ruta === "/api/pausa") {
         const r = validarPausa(cuerpo);
         if (!r.ok) {
           return error(res, 422, "pausa_invalida", "La duración no vale; la pausa sigue como estaba", r.detalles);
+        }
+        if (estacion.conServicio && estacion.fueraDeServicio) {
+          return error(
+            res,
+            409,
+            "fuera_de_servicio",
+            "La caja está fuera de servicio: ya está todo apagado, sin límite de tiempo",
+          );
         }
         return enviar(res, 200, estacion.pausar(r.duracion_s));
       }
@@ -1042,6 +1268,9 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
   };
 }
 
+/** Lo más rápido que corre el reloj: una hora simulada por segundo real. */
+export const VELOCIDAD_MAXIMA = 3600;
+
 export interface SimuladorEnMarcha {
   estacion: EstacionSimulada;
   servidor: http.Server;
@@ -1049,10 +1278,20 @@ export interface SimuladorEnMarcha {
   parar: () => Promise<void>;
 }
 
-/** Arranca una estación simulada en `puerto` (0 = uno libre). El reloj avanza cada segundo. */
+/** Con `velocidad` alta el reloj no se mueve más de una vez cada tantos milisegundos reales. */
+const TIC_MINIMO_MS = 50;
+
+/**
+ * Arranca una estación simulada en `puerto` (0 = uno libre). El reloj avanza cada segundo,
+ * o `velocidad` segundos simulados por cada segundo real.
+ */
 export async function arrancarSimulador(
-  opciones: OpcionesSimulador & { puerto?: number; host?: string; reloj?: boolean },
+  opciones: OpcionesSimulador & { puerto?: number; host?: string; reloj?: boolean; velocidad?: number },
 ): Promise<SimuladorEnMarcha> {
+  const velocidad = opciones.velocidad ?? 1;
+  if (!Number.isInteger(velocidad) || velocidad < 1 || velocidad > VELOCIDAD_MAXIMA) {
+    throw new Error(`velocidad: un entero entre 1 y ${VELOCIDAD_MAXIMA}`);
+  }
   const estacion = new EstacionSimulada(opciones);
   // Arranca con un rato de historia para que haya lecturas y actuadores en marcha.
   for (let i = 0; i < 120; i++) estacion.paso(1);
@@ -1064,7 +1303,17 @@ export async function arrancarSimulador(
     servidor.once("error", ko);
     servidor.listen(opciones.puerto ?? 0, opciones.host ?? "0.0.0.0", () => ok());
   });
-  const reloj = opciones.reloj === false ? null : setInterval(() => estacion.paso(1), 1000);
+  // Siempre pasos de un segundo simulado, como el lazo del firmware: con más velocidad
+  // se dan más pasos, no pasos más largos.
+  const tic_ms = Math.max(TIC_MINIMO_MS, 1000 / velocidad);
+  let debidos = 0;
+  const reloj =
+    opciones.reloj === false
+      ? null
+      : setInterval(() => {
+          debidos += (velocidad * tic_ms) / 1000;
+          for (; debidos >= 1; debidos--) estacion.paso(1);
+        }, tic_ms);
   return {
     estacion,
     servidor,
