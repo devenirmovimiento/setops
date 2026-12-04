@@ -97,11 +97,16 @@ export function rutaLibre(ruta: string): boolean {
 
 /**
  * Las peticiones que no son una página que se abre en el navegador (la API, la exportación
- * CSV, las acciones de servidor, que van por POST) reciben un 401 en vez de la redirección
- * a la página de entrada.
+ * CSV, las fotos del diario, las acciones de servidor, que van por POST) reciben un 401 en
+ * vez de la redirección a la página de entrada.
  */
 export function respondeCon401(ruta: string, metodo: string): boolean {
-  return ruta.startsWith("/api/") || ruta.endsWith(".csv") || (metodo !== "GET" && metodo !== "HEAD");
+  return (
+    ruta.startsWith("/api/") ||
+    ruta.endsWith(".csv") ||
+    ruta.startsWith("/cultivos/fotos/") ||
+    (metodo !== "GET" && metodo !== "HEAD")
+  );
 }
 
 /** Destino tras entrar: solo rutas de esta misma web (nada de `//otro-sitio` ni URLs absolutas). */

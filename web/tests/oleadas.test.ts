@@ -87,7 +87,8 @@ describe("oleada de cada cosecha", () => {
     vieja.prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto, peso_g) VALUES (1, ?, 'cosecha', 'antigua', 300)").run(DIA1 + 10 * DIA);
     vieja.prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto) VALUES (1, ?, 'nota', 'hola')").run(DIA1);
 
-    expect(aplicarMigraciones(vieja)).toEqual([19]);
+    // La 19 y las que hayan venido detrás.
+    expect(aplicarMigraciones(vieja)).toContain(19);
     expect(listarAnotaciones(1, vieja).map((a) => [a.texto, a.peso_g, a.oleada])).toEqual([
       ["antigua", 300, null],
       ["hola", null, null],

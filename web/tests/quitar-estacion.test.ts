@@ -34,7 +34,7 @@ function lectura(estacion: number, ts: number) {
 
 describe("resumenHistorico", () => {
   it("sin lecturas da cero y sin fechas", () => {
-    expect(resumenHistorico(caja1, db)).toEqual({ lecturas: 0, horas: 0, primera: null, ultima: null });
+    expect(resumenHistorico(caja1, db)).toEqual({ lecturas: 0, horas: 0, primera: null, ultima: null, fotos: 0 });
   });
 
   it("cuenta las lecturas de la estación y da la primera y la última", () => {
@@ -42,7 +42,7 @@ describe("resumenHistorico", () => {
     lectura(caja1, 1_000_080);
     lectura(caja1, 1_000_140);
     lectura(caja2, 900_000);
-    expect(resumenHistorico(caja1, db)).toEqual({ lecturas: 3, horas: 0, primera: 1_000_080, ultima: 1_000_200 });
+    expect(resumenHistorico(caja1, db)).toEqual({ lecturas: 3, horas: 0, primera: 1_000_080, ultima: 1_000_200, fotos: 0 });
     expect(resumenHistorico(caja2, db)).toMatchObject({ lecturas: 1, primera: 900_000, ultima: 900_000 });
   });
 
@@ -52,14 +52,14 @@ describe("resumenHistorico", () => {
     expect(agregarHoras(caja1, 720_000, 723_600, 1_000_000, db)).toBe(1);
     db.prepare("DELETE FROM lecturas WHERE ts = 720060").run();
     lectura(caja1, 1_000_080);
-    expect(resumenHistorico(caja1, db)).toEqual({ lecturas: 1, horas: 1, primera: 720_000, ultima: 1_000_080 });
+    expect(resumenHistorico(caja1, db)).toEqual({ lecturas: 1, horas: 1, primera: 720_000, ultima: 1_000_080, fotos: 0 });
   });
 
   it("si la hora resumida es la de la primera lectura, manda el minuto exacto", () => {
     lectura(caja1, 720_060 + 2_400);
     lectura(caja1, 720_060 + 4_000);
     expect(agregarHoras(caja1, 720_000, 723_600, 1_000_000, db)).toBe(1);
-    expect(resumenHistorico(caja1, db)).toEqual({ lecturas: 2, horas: 1, primera: 722_460, ultima: 724_060 });
+    expect(resumenHistorico(caja1, db)).toEqual({ lecturas: 2, horas: 1, primera: 722_460, ultima: 724_060, fotos: 0 });
   });
 });
 

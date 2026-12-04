@@ -81,13 +81,23 @@ export default async function QuitarEstacion({ params }: Parametros) {
                 {cultivos === 1 ? "su cultivo" : `sus ${cultivos.toLocaleString("es-ES")} cultivos`}
               </strong>{" "}
               con su diario
+              {resumen.fotos > 0 ? (
+                <>
+                  {" "}
+                  y{" "}
+                  <strong data-fotos-borradas={resumen.fotos}>
+                    {resumen.fotos === 1 ? "su foto" : `sus ${resumen.fotos.toLocaleString("es-ES")} fotos`}
+                  </strong>
+                </>
+              ) : null}
             </>
           ) : null}
           . No se puede deshacer: si quieres conservarlo, descarga antes el{" "}
           <a href={`/estaciones/${estacion.id}/exportar.csv`} download>
             CSV de 30 días
           </a>{" "}
-          o una <a href="/api/copia" download>copia de la base de datos</a>.
+          o una <a href="/api/copia" download>copia de la base de datos</a>
+          {resumen.fotos > 0 ? " (las fotos solo van en la copia)" : ""}.
         </p>
         <p className="meta">
           La estación sigue funcionando sola. Si sigue anunciándose por mDNS en la red, la web la volverá a dar de

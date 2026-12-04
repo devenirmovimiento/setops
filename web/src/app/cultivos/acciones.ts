@@ -8,7 +8,6 @@ import { exigirSesion } from "@/lib/sesion-servidor";
 import { redirect } from "next/navigation";
 import {
   CultivoInvalido,
-  anotar,
   buscarCultivo,
   cerrarCultivo,
   crearCultivo,
@@ -20,6 +19,8 @@ import {
   leerGramos,
   type DatosCultivo,
 } from "@/lib/cultivos";
+import { anotarConFotos, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
+import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
 import { RecetaInvalida, crearCultivoConReceta } from "@/lib/recetas";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -139,12 +140,41 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
     const pedida = tipo === "cosecha" ? texto(datos, "oleada").trim() : "";
     if (pedida && !/^\d+$/.test(pedida)) return mal("La oleada tiene que ser un número entero.");
     const oleada = pedida ? Number(pedida) : undefined;
-    anotar(cultivoId, { tipo, texto: texto(datos, "texto"), peso_g, oleada, ts });
+    const fotos = await fotosDelFormulario(datos);
+    anotarConFotos(cultivoId, { tipo, texto: texto(datos, "texto"), peso_g, oleada, ts }, fotos);
     revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
-    return bien("Anotado en el diario.");
+    return bien(
+      fotos.length === 0
+        ? "Anotado en el diario."
+        : `Anotado en el diario con ${fotos.length === 1 ? "1 foto" : `${fotos.length} fotos`}.`,
+    );
   } catch (e) {
     return error(e, "No se pudo guardar la anotación.");
   }
+}
+
+/**
+ * Las fotos del campo `fotos` (un `<input type="file" multiple>` vacío manda un archivo sin
+ * nombre y de cero bytes, que no cuenta). Qué son de verdad lo decide `validarFotos` por su
+ * contenido: aquí no se mira ni el nombre ni el tipo que dice el navegador.
+ */
+async function fotosDelFormulario(datos: FormData): Promise<ArchivoFoto[]> {
+  const archivos = datos.getAll("fotos").filter((v): v is File => typeof v !== "string" && v.size > 0);
+  // Antes de leer ninguna: con más de la cuenta no hace falta cargarlas en memoria.
+  if (archivos.length > MAX_FOTOS_POR_ANOTACION) {
+    throw new CultivoInvalido(
+      `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos: has elegido ${archivos.length}.`,
+    );
+  }
+  return Promise.all(
+    archivos.map(async (a) => ({ nombre: a.name, bytes: new Uint8Array(await a.arrayBuffer()) })),
+  );
+}
+
+export async function borrarFoto(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const cultivoId = eliminarFoto(entero(datos, "id"));
+  if (cultivoId !== null) revalidar(cultivoId);
 }
 
 export async function borrarAnotacion(datos: FormData): Promise<void> {

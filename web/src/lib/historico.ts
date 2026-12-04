@@ -399,6 +399,8 @@ export interface ResumenHistorico {
   primera: number | null;
   /** Marca de tiempo (s) de la última lectura por minuto (o de la última hora resumida), o `null`. */
   ultima: number | null;
+  /** Fotos de los diarios de sus cultivos (tabla `fotos`), que se borran con ella. */
+  fotos: number;
 }
 
 /** Cuántas lecturas tiene guardadas una estación y de cuándo son la primera y la última. */
@@ -417,7 +419,15 @@ export function resumenHistorico(estacionId: number, db: DatabaseSync = dbCompar
       : minuto.primera;
   const ultima =
     minuto.ultima === null || (hora.ultima !== null && hora.ultima > minuto.ultima) ? hora.ultima : minuto.ultima;
-  return { lecturas: Number(minuto.n), horas: Number(hora.n), primera, ultima };
+  const fotos = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM fotos f
+         JOIN anotaciones a ON a.id = f.anotacion_id
+         JOIN cultivos c ON c.id = a.cultivo_id
+        WHERE c.estacion_id = ?`,
+    )
+    .get(estacionId) as { n: number };
+  return { lecturas: Number(minuto.n), horas: Number(hora.n), primera, ultima, fotos: Number(fotos.n) };
 }
 
 /**
