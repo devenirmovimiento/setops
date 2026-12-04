@@ -299,6 +299,30 @@ lleva el sitio que sobra (`flex: 1`, como mínimo 14rem) y dentro de un `.campo`
 columna y encoge con ella. Un botón desactivado lleva el cursor de «no disponible»; el de
 «ocupado» es solo para los que dicen que están trabajando con `aria-busy="true"`.
 
+### Componentes compartidos
+
+Lo que se repite en todas las pantallas sale de `src/app/componentes/compartidos.tsx`, con
+sus clases en el bloque 4 de `globals.css`. No se vuelve a escribir a mano:
+
+| Componente | Clase | Para qué |
+|---|---|---|
+| `MensajeResultado` | `.region-resultado`, `.resultado-bien` / `.resultado-mal` | El resultado de una acción (lo que devuelve un `useActionState`). Es una región `role="status"` que está siempre en la página, vacía hasta que llega algo, así que el lector de pantalla lo anuncia al llegar. Lleva la lista de errores si la hay, no enseña el resultado anterior mientras se envía y, con `esperando`, dice lo que pasa mientras tanto. |
+| `Ayuda` | `.ayuda-seccion` | Qué es una sección y para qué sirve. Con `larga` y la `vista` de la pantalla, solo sale en profundidad. La ayuda de un campo sigue siendo `<small className="ayuda">`. |
+| `Vacio` | `.vacio` (recuadro discontinuo) | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… |
+| `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
+| `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título y la ayuda debajo. En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
+| `Insignia` | `.insignia`, `.insignia-bien` / `-aviso` / `-grave` / `-neutro` | Un estado en una píldora, siempre con texto además del color: la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». |
+
+Los formularios que editan algo guardado en la estación (consignas y ajustes de la
+instalación) comparten `useBaseEditable` (`src/app/componentes/usar-base-editable.ts`): lo
+que confirma la estación pasa a ser la base, y si cambia por otro lado sin nada a medio
+editar, el formulario se pone al día. Su lógica, sin React, está en `ponerAlDia`, con tests
+en `tests/componentes-compartidos.test.ts`.
+
+Las clases de estado no se mezclan: `.avisos` (ámbar) son los avisos de una estación,
+`.advertencia` una advertencia suelta de una página y `.error` el texto de un campo inválido;
+ya no hay una clase `.aviso` de éxito.
+
 ## Navegación
 
 La cabecera lleva la marca, tres secciones y, a la derecha, el conmutador de modo de vista

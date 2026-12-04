@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { cambiarServicio, type EstadoAccionServicio } from "../estaciones/[id]/acciones";
+import { MensajeResultado } from "./compartidos";
 
 /**
  * Interruptor «En servicio / Fuera de servicio» (`PUT /api/servicio`). En dos pasos: el
@@ -68,12 +69,7 @@ export function FormularioServicio({ estacionId, fuera }: { estacionId: number; 
           </button>
         </div>
       )}
-      {/* Región estable: el resultado se anuncia al llegar. */}
-      <div role="status">
-        {resultado && !enviando && !confirmando ? (
-          <p className={`resultado ${resultado.ok ? "ok" : "mal"}`}>{resultado.mensaje}</p>
-        ) : null}
-      </div>
+      <MensajeResultado resultado={confirmando ? null : resultado} enviando={enviando} />
     </form>
   );
 }

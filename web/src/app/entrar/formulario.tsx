@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { entrar, type EstadoEntrar } from "./acciones";
+import { MensajeResultado } from "../componentes/compartidos";
 
 export function FormularioEntrar({ desde }: { desde: string }) {
   const [resultado, accion, enviando] = useActionState<EstadoEntrar | null, FormData>(entrar, null);
@@ -28,13 +29,7 @@ export function FormularioEntrar({ desde }: { desde: string }) {
           {enviando ? "Comprobando…" : "Entrar"}
         </button>
       </div>
-      <div role="status">
-        {resultado && !enviando ? (
-          <p id="clave-acceso-error" className="resultado mal">
-            {resultado.mensaje}
-          </p>
-        ) : null}
-      </div>
+      <MensajeResultado resultado={resultado ? { ok: false, mensaje: resultado.mensaje } : null} enviando={enviando} id="clave-acceso-error" />
     </form>
   );
 }

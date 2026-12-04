@@ -1,6 +1,7 @@
 import { anunciablesDeAvisos } from "@/lib/anuncios";
 import type { Aviso, Conexion } from "@/lib/recolector";
 import { AnuncioNuevos } from "./anuncio";
+import { Insignia, type TonoInsignia } from "./compartidos";
 
 const TEXTO_CONEXION: Record<Conexion, string> = {
   conectada: "conectada",
@@ -8,16 +9,18 @@ const TEXTO_CONEXION: Record<Conexion, string> = {
   comprobando: "comprobando…",
 };
 
-/** Punto de color y texto con el estado de la conexión. */
+const TONO_CONEXION: Record<Conexion, TonoInsignia> = {
+  conectada: "bien",
+  desconectada: "grave",
+  comprobando: "neutro",
+};
+
+/** Insignia con el estado de la conexión: color y texto. */
 export function EstadoConexion({ conexion }: { conexion: Conexion }) {
-  const clase = conexion === "conectada" ? "ok" : conexion === "desconectada" ? "caido" : "pendiente";
   return (
-    <>
-      <span className={`punto ${clase}`} aria-hidden />
-      <span className="conexion" data-conexion={conexion}>
-        {TEXTO_CONEXION[conexion]}
-      </span>
-    </>
+    <Insignia tono={TONO_CONEXION[conexion]} className="conexion" data-conexion={conexion}>
+      {TEXTO_CONEXION[conexion]}
+    </Insignia>
   );
 }
 

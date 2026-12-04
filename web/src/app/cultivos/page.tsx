@@ -36,7 +36,7 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
 
       <section>
         <h1>Cultivos</h1>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           Cada cultivo es un lote en una estación, de su inicio a su cierre, con un diario de notas, cambios de fase,
           cosechas e incidencias. Una estación tiene como mucho un cultivo en curso.
         </p>
@@ -50,14 +50,14 @@ export default async function Cultivos({ searchParams }: { searchParams: Promise
 
       <section id="nuevo">
         <h2>Empezar un cultivo</h2>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           Con una <Link href="/recetas">receta</Link>, los cambios de perfil de cada fase quedan programados desde el
           alta.
         </p>
         {estaciones.length === 0 ? (
-          <p className="vacio">Primero da de alta una estación en <Link href="/sistema">Sistema</Link>.</p>
+          <p className="no-disponible">Primero da de alta una estación en <Link href="/sistema">Sistema</Link>.</p>
         ) : libres.length === 0 ? (
-          <p className="vacio">Todas las estaciones tienen un cultivo en curso: cierra uno para empezar otro.</p>
+          <p className="no-disponible">Todas las estaciones tienen un cultivo en curso: cierra uno para empezar otro.</p>
         ) : (
           <FormularioCultivo
             estaciones={estaciones}

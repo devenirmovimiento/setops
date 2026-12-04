@@ -6,6 +6,7 @@ import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estacion
 import type { Conexion } from "@/lib/recolector";
 import type { Vista } from "@/lib/vista";
 import { FormularioPausa } from "./formulario-pausa";
+import { Ayuda, NoDisponible, Seccion } from "./compartidos";
 
 export function SeccionPausa({
   estacion,
@@ -26,26 +27,28 @@ export function SeccionPausa({
   if (!tieneCapacidad(estacion, CAPACIDADES.pausa)) return null;
   const incompatible = avisoIncompatible(estacion);
   return (
-    <section id="pausa">
-      <h2>Pausar la caja</h2>
-      {vista === "profundo" ? (
-        <p>
+    <Seccion
+      id="pausa"
+      titulo="Pausar la caja"
+      ayuda={
+        <Ayuda larga vista={vista}>
           Para cosechar o limpiar sin que nebulice ni ventile con la tapa abierta: apaga los atomizadores, el
           ventilador y el calentador durante unos minutos y después vuelve a regular sola, aunque cierres esta página.
-        </p>
-      ) : null}
+        </Ayuda>
+      }
+    >
       {incompatible ? (
-        <p className="vacio">No se puede pausar esta estación desde la web: {incompatible}.</p>
+        <NoDisponible>No se puede pausar esta estación desde la web: {incompatible}.</NoDisponible>
       ) : fuera ? (
-        <p className="vacio">
+        <NoDisponible>
           La caja está fuera de servicio: ya está todo apagado, sin límite de tiempo. Para que vuelva a regular,
           ponla en servicio en <a href="#servicio">«Servicio»</a>.
-        </p>
+        </NoDisponible>
       ) : conexion === "desconectada" ? (
-        <p className="vacio">La estación no responde: no se puede pausar ni reanudar desde aquí.</p>
+        <NoDisponible>La estación no responde: no se puede pausar ni reanudar desde aquí.</NoDisponible>
       ) : (
         <FormularioPausa estacionId={estacion.id} pausa={pausa ?? { activa: false, restante_s: 0 }} />
       )}
-    </section>
+    </Seccion>
   );
 }

@@ -37,7 +37,7 @@ export default async function CompararCultivos({
 
       <section>
         <h1>Comparar cultivos</h1>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           De dos a cuatro cultivos lado a lado: lo cosechado, cuánto duraron y el clima que tuvieron. Las
           gráficas ponen a todos en el mismo punto de partida: el eje horizontal son los días desde el inicio de cada
           cultivo.
@@ -57,7 +57,7 @@ export default async function CompararCultivos({
           </section>
           <section>
             <h2>Clima por día de cultivo</h2>
-            <p className="vacio">
+            <p className="ayuda-seccion">
               Media de cada día, sacada de los resúmenes por hora del histórico (la hora en curso aún no cuenta). Un día
               sin datos corta la línea.
             </p>

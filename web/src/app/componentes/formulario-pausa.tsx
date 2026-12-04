@@ -5,6 +5,7 @@ import { MINUTOS_DE_PAUSA } from "@/lib/api-estacion/pausa";
 import type { Pausa } from "@/lib/api-estacion/tipos";
 import { pausarCaja, type EstadoAccionPausa } from "../estaciones/[id]/acciones";
 import { duracion } from "@/lib/duracion";
+import { MensajeResultado } from "./compartidos";
 
 /**
  * Botones de la pausa de mantenimiento (`POST` y `DELETE /api/pausa`): 10, 20 o 30
@@ -42,12 +43,7 @@ export function FormularioPausa({ estacionId, pausa }: { estacionId: number; pau
           </button>
         ))}
       </div>
-      {/* Región estable: el resultado se anuncia al llegar. */}
-      <div role="status">
-        {resultado && !enviando ? (
-          <p className={`resultado ${resultado.ok ? "ok" : "mal"}`}>{resultado.mensaje}</p>
-        ) : null}
-      </div>
+      <MensajeResultado resultado={resultado} enviando={enviando} />
     </form>
   );
 }

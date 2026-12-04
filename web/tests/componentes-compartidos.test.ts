@@ -1,0 +1,218 @@
+// Piezas compartidas de la interfaz (src/app/componentes/compartidos.tsx), las insignias
+// que se construyen con ellas y la lógica de base / valores / marca vista de los
+// formularios de la estación (src/app/componentes/usar-base-editable.ts).
+import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  Ayuda,
+  Insignia,
+  MensajeResultado,
+  NoDisponible,
+  Seccion,
+  Vacio,
+} from "@/app/componentes/compartidos";
+import { EstadoConexion } from "@/app/componentes/avisos";
+import { InsigniaGravedad } from "@/app/componentes/lista-eventos";
+import { InsigniaCultivo } from "@/app/componentes/lista-cultivos";
+import { InsigniaFueraDeServicio } from "@/app/componentes/seccion-servicio";
+import { estadoInicial, ponerAlDia } from "@/app/componentes/usar-base-editable";
+
+const pintar = (nodo: ReactNode) => renderToStaticMarkup(nodo);
+
+describe("MensajeResultado", () => {
+  it("deja la región status en la página aunque no haya resultado", () => {
+    expect(pintar(createElement(MensajeResultado, { resultado: null }))).toBe(
+      '<div role="status" class="region-resultado"></div>',
+    );
+  });
+
+  it("pinta la variante bien con su mensaje", () => {
+    const html = pintar(createElement(MensajeResultado, { resultado: { ok: true, mensaje: "Consignas aplicadas." } }));
+    expect(html).toBe(
+      '<div role="status" class="region-resultado"><div class="resultado resultado-bien" data-resultado="bien"><p>Consignas aplicadas.</p></div></div>',
+    );
+  });
+
+  it("pinta la variante mal con la lista de errores", () => {
+    const html = pintar(
+      createElement(MensajeResultado, {
+        resultado: {
+          ok: false,
+          mensaje: "Revisa los campos marcados.",
+          errores: [
+            { campo: "humedad", mensaje: "La humedad va de 50 a 100 %." },
+            { campo: "co2", mensaje: "El CO₂ va de 400 a 5000 ppm." },
+          ],
+        },
+        id: "error-x",
+      }),
+    );
+    expect(html).toContain('class="resultado resultado-mal" data-resultado="mal"');
+    expect(html).toContain('<p id="error-x">Revisa los campos marcados.</p>');
+    expect(html).toContain("<ul><li>La humedad va de 50 a 100 %.</li><li>El CO₂ va de 400 a 5000 ppm.</li></ul>");
+  });
+
+  it("mientras se envía no enseña el resultado anterior, y sí lo que se espera", () => {
+    const anterior = { ok: true, mensaje: "Hecho." };
+    expect(pintar(createElement(MensajeResultado, { resultado: anterior, enviando: true }))).not.toContain("Hecho.");
+    const html = pintar(
+      createElement(MensajeResultado, { resultado: anterior, enviando: true, esperando: createElement("p", null, "Enviando…") }),
+    );
+    expect(html).toContain('data-resultado="esperando"');
+    expect(html).toContain("<p>Enviando…</p>");
+    expect(html).not.toContain("Hecho.");
+  });
+
+  it("lo que acompaña al resultado va dentro de la región, detrás del mensaje", () => {
+    const html = pintar(
+      createElement(MensajeResultado, { resultado: { ok: true, mensaje: "Renombrada." } }, createElement("p", null, "Ojo")),
+    );
+    expect(html).toMatch(/Renombrada\.<\/p><\/div><p>Ojo<\/p><\/div>$/);
+  });
+});
+
+describe("Ayuda, Vacio y NoDisponible", () => {
+  it("cada una tiene su clase, distinta de las otras", () => {
+    expect(pintar(createElement(Ayuda, null, "Para qué sirve"))).toBe('<p class="ayuda-seccion">Para qué sirve</p>');
+    expect(pintar(createElement(Vacio, null, "No hay nada"))).toBe('<p class="vacio">No hay nada</p>');
+    expect(pintar(createElement(NoDisponible, { "data-sin-capacidad": "nombre" }, "No se puede"))).toBe(
+      '<p class="no-disponible" data-sin-capacidad="nombre">No se puede</p>',
+    );
+  });
+
+  it("la ayuda larga solo sale en profundidad, y sin modo sale siempre", () => {
+    expect(pintar(createElement(Ayuda, { larga: true, vista: "diario" }, "x"))).toBe("");
+    expect(pintar(createElement(Ayuda, { larga: true, vista: "profundo" }, "x"))).toContain("x");
+    expect(pintar(createElement(Ayuda, { larga: true }, "x"))).toContain("x");
+    expect(pintar(createElement(Ayuda, { vista: "diario" }, "corta"))).toContain("corta");
+  });
+});
+
+describe("Seccion", () => {
+  it("lleva id, título y ayuda; sin acciones el título va solo", () => {
+    const html = pintar(
+      createElement(Seccion, { id: "token", titulo: "Token", ayuda: createElement(Ayuda, null, "Qué es") }, "contenido"),
+    );
+    expect(html).toBe('<section id="token"><h2>Token</h2><p class="ayuda-seccion">Qué es</p>contenido</section>');
+  });
+
+  it("con acciones, el título y las acciones van juntos en .titulo-seccion", () => {
+    const html = pintar(
+      createElement(Seccion, {
+        id: "eventos",
+        titulo: "Eventos",
+        acciones: createElement("a", { href: "/x" }, "Ver todos"),
+        className: "seccion-x",
+        "data-seccion": "eventos",
+      }),
+    );
+    expect(html).toBe(
+      '<section id="eventos" class="seccion-x" data-seccion="eventos"><div class="titulo-seccion"><h2>Eventos</h2><a href="/x">Ver todos</a></div></section>',
+    );
+  });
+
+  it("admite otro nivel de título", () => {
+    expect(pintar(createElement(Seccion, { titulo: "Panel", nivel: 1 }))).toBe("<section><h1>Panel</h1></section>");
+  });
+});
+
+describe("insignias", () => {
+  it("Insignia lleva tono, texto y los data-* que se le pasen", () => {
+    expect(pintar(createElement(Insignia, { tono: "grave", "data-x": "1" }, "grave"))).toBe(
+      '<span class="insignia insignia-grave" data-x="1">grave</span>',
+    );
+  });
+
+  it("conexión: data-conexion igual que antes y texto además del color", () => {
+    expect(pintar(createElement(EstadoConexion, { conexion: "conectada" }))).toBe(
+      '<span class="insignia insignia-bien conexion" data-conexion="conectada">conectada</span>',
+    );
+    expect(pintar(createElement(EstadoConexion, { conexion: "desconectada" }))).toContain(
+      'class="insignia insignia-grave conexion" data-conexion="desconectada">desconectada<',
+    );
+    expect(pintar(createElement(EstadoConexion, { conexion: "comprobando" }))).toContain("insignia-neutro");
+  });
+
+  it("gravedad de un evento, estado del cultivo y fuera de servicio", () => {
+    expect(pintar(createElement(InsigniaGravedad, { gravedad: "aviso" }))).toBe(
+      '<span class="insignia insignia-aviso gravedad">aviso</span>',
+    );
+    expect(pintar(createElement(InsigniaGravedad, { gravedad: "info" }))).toContain("insignia-neutro");
+    expect(pintar(createElement(InsigniaCultivo, { enCurso: true }))).toBe(
+      '<span class="insignia insignia-bien estado-cultivo">en curso</span>',
+    );
+    expect(pintar(createElement(InsigniaCultivo, { enCurso: false }))).toContain(">cerrado<");
+    expect(pintar(createElement(InsigniaFueraDeServicio))).toBe(
+      '<span class="insignia insignia-aviso insignia-servicio" data-servicio="fuera">Fuera de servicio</span>',
+    );
+  });
+});
+
+describe("sin formas viejas de dar un resultado", () => {
+  const raiz = new URL("../src/app/", import.meta.url);
+  const archivos = (dir: URL): URL[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? archivos(new URL(`${e.name}/`, dir)) : /\.tsx$/.test(e.name) ? [new URL(e.name, dir)] : [],
+    );
+  const fuentes = archivos(raiz).map((u) => ({ ruta: u.pathname, codigo: readFileSync(u, "utf8") }));
+
+  it("ningún className «aviso» / «error» según ok, ni «resultado ok|mal»", () => {
+    for (const { ruta, codigo } of fuentes) {
+      expect(codigo, ruta).not.toMatch(/\?\s*"aviso"\s*:\s*"error"/);
+      expect(codigo, ruta).not.toMatch(/resultado (ok|mal)|"ok" : "mal"/);
+      expect(codigo, ruta).not.toMatch(/className="aviso"/);
+    }
+  });
+
+  it("ningún componente Resultado local en los formularios", () => {
+    for (const { ruta, codigo } of fuentes) {
+      expect(codigo, ruta).not.toMatch(/function Resultado\b/);
+    }
+  });
+});
+
+describe("base editable (consignas y ajustes)", () => {
+  type T = { a: number };
+  type V = { a: string };
+  const opciones = { valoresDe: (t: T): V => ({ a: String(t.a) }), iguales: (x: V, y: V) => x.a.trim() === y.a.trim() };
+
+  it("empieza con la base y sus valores", () => {
+    expect(estadoInicial({ a: 1 }, opciones)).toEqual({ base: { a: 1 }, valores: { a: "1" }, marcaVista: null, actualVisto: '{"a":1}' });
+  });
+
+  it("sin nada nuevo devuelve el mismo objeto", () => {
+    const e = estadoInicial({ a: 1 }, opciones);
+    expect(ponerAlDia(e, { a: 1 }, null, opciones)).toEqual({ estado: e, confirmado: false });
+    expect(ponerAlDia(e, { a: 1 }, null, opciones).estado).toBe(e);
+  });
+
+  it("lo confirmado por la estación pasa a ser la base, una sola vez por marca", () => {
+    const e = { ...estadoInicial({ a: 1 }, opciones), valores: { a: "5" } };
+    const r = ponerAlDia(e, { a: 1 }, { marca: 10, ok: true, valor: { a: 5 } }, opciones);
+    expect(r.confirmado).toBe(true);
+    expect(r.estado).toMatchObject({ base: { a: 5 }, valores: { a: "5" }, marcaVista: 10 });
+    const otra = ponerAlDia(r.estado, { a: 1 }, { marca: 10, ok: true, valor: { a: 5 } }, opciones);
+    expect(otra.estado).toBe(r.estado);
+    expect(otra.confirmado).toBe(false);
+  });
+
+  it("un fallo no cambia la base ni lo que se está editando", () => {
+    const e = { ...estadoInicial({ a: 1 }, opciones), valores: { a: "7" } };
+    const r = ponerAlDia(e, { a: 1 }, { marca: 3, ok: false }, opciones);
+    expect(r.confirmado).toBe(false);
+    expect(r.estado).toMatchObject({ base: { a: 1 }, valores: { a: "7" }, marcaVista: 3 });
+  });
+
+  it("si la estación cambia por otro lado, se pone al día solo si no hay nada a medio editar", () => {
+    const limpio = estadoInicial({ a: 1 }, opciones);
+    expect(ponerAlDia(limpio, { a: 2 }, null, opciones).estado).toMatchObject({ base: { a: 2 }, valores: { a: "2" } });
+    const editando = { ...limpio, valores: { a: "9" } };
+    expect(ponerAlDia(editando, { a: 2 }, null, opciones).estado).toMatchObject({
+      base: { a: 1 },
+      valores: { a: "9" },
+      actualVisto: '{"a":2}',
+    });
+  });
+});

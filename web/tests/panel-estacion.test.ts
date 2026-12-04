@@ -92,7 +92,7 @@ describe("lista de secciones", () => {
     expect(conTitulo("diario")).toEqual(["acciones", "registro"]);
   });
 
-  it("todo <section id> del panel y de sus bloques está en la lista, y toda la lista tiene su <section>", () => {
+  it("todo <section id> (o <Seccion id>) del panel y de sus bloques está en la lista, y toda la lista tiene su sección", () => {
     const raiz = new URL("../src/app/", import.meta.url);
     const archivos = [
       new URL("estaciones/[id]/page.tsx", raiz),
@@ -100,11 +100,11 @@ describe("lista de secciones", () => {
         .filter((f) => /^seccion-.*\.tsx$/.test(f))
         .map((f) => new URL(`componentes/${f}`, raiz)),
     ];
-    const enCodigo = archivos.flatMap((a) => [...readFileSync(a, "utf8").matchAll(/<section\s+id="([^"]+)"/g)].map((m) => m[1]));
+    const enCodigo = archivos.flatMap((a) => [...readFileSync(a, "utf8").matchAll(/<(?:section|Seccion)\s+id="([^"]+)"/g)].map((m) => m[1]));
     expect(enCodigo.length).toBeGreaterThan(10);
     expect([...new Set(enCodigo)].sort()).toEqual(ids(SECCIONES_ESTACION).sort());
     // Ninguna sección sin id en la página: quedaría fuera del índice.
-    expect(readFileSync(archivos[0], "utf8")).not.toMatch(/<section(?!\s+id=)/);
+    expect(readFileSync(archivos[0], "utf8")).not.toMatch(/<(?:section|Seccion)\b(?![^>]*\bid=)/);
   });
 });
 

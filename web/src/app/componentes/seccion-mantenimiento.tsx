@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { textoUmbral, textoUso, textosVencido, type EstadoMantenimiento } from "@/lib/mantenimiento";
 import { FormularioDeposito, FormularioHechoHoy } from "./formularios-mantenimiento";
+import { Ayuda, Seccion } from "./compartidos";
 
 function fecha(ts_s: number, zona: string): string {
   return new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" }).format(new Date(ts_s * 1000));
@@ -55,13 +56,17 @@ export function SeccionMantenimiento({
   zona: string;
 }) {
   return (
-    <section id="mantenimiento">
-      <h2>Mantenimiento</h2>
-      <p className="meta">
-        Cuánto se ha usado la caja desde la última vez que se hizo cada tarea. Las horas salen de la actividad guardada
+    <Seccion
+      id="mantenimiento"
+      titulo="Mantenimiento"
+      ayuda={
+        <Ayuda>
+          Cuánto se ha usado la caja desde la última vez que se hizo cada tarea. Las horas salen de la actividad guardada
         de los atomizadores y del ventilador; lo que nunca se ha apuntado cuenta desde el alta de la estación. Al pasar
         un recordatorio salta una alerta, que se resuelve al pulsar «Hecho hoy».
-      </p>
+        </Ayuda>
+      }
+    >
       <ul className="mantenimientos">
         {estado.map((e) => (
           <li key={e.tipo} className={`tarjeta${e.vencido ? " vencido" : ""}`} data-tipo={e.tipo} data-vencido={e.vencido || undefined}>
@@ -89,6 +94,6 @@ export function SeccionMantenimiento({
         Los recordatorios del filtro, los discos, la calibración y la limpieza son comunes a todas las cajas y se cambian
         con las variables <code>SETOPS_MANTENIMIENTO_*</code> (ver el README de la web).
       </p>
-    </section>
+    </Seccion>
   );
 }

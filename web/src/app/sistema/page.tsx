@@ -32,12 +32,12 @@ export default function Sistema() {
     <>
       <section>
         <h1>Sistema</h1>
-        <p className="vacio">Lo que no hace falta en el día a día: altas, avisos fuera de la web, copias y montaje.</p>
+        <p className="ayuda-seccion">Lo que no hace falta en el día a día: altas, avisos fuera de la web, copias y montaje.</p>
       </section>
 
       <section id="estaciones" data-seccion-sistema="estaciones">
         <h2>Estaciones</h2>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           {estaciones === 0
             ? "Todavía no hay estaciones."
             : estaciones === 1
@@ -52,7 +52,7 @@ export default function Sistema() {
 
       <section id="alertas" data-seccion-sistema="alertas">
         <h2>Alertas</h2>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           {alertas === 0
             ? "Ahora no hay ninguna alerta activa."
             : alertas === 1
@@ -76,7 +76,7 @@ export default function Sistema() {
 
       <section id="informe" data-seccion-sistema="informe">
         <h2>Informe semanal</h2>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           <Link href="/informes">Informe de la última semana</Link> de cada estación: tiempo en consigna, medias,
           horas de cada actuador, alertas, reinicios y el cultivo.{" "}
           {canales.length > 0
@@ -94,7 +94,7 @@ export default function Sistema() {
           (estaciones, histórico y perfiles en un archivo SQLite). Se hace en caliente: la web sigue guardando
           lecturas mientras tanto.
         </p>
-        <p className="vacio" data-copias={copias.configuradas ? (copias.ok === false ? "fallo" : "ok") : "sin-configurar"}>
+        <p className="ayuda-seccion" data-copias={copias.configuradas ? (copias.ok === false ? "fallo" : "ok") : "sin-configurar"}>
           {!copias.configuradas ? (
             <>
               Las copias automáticas no están configuradas. Para tener una cada día en una carpeta, define{" "}
@@ -120,7 +120,7 @@ export default function Sistema() {
 
       <section id="montaje" data-seccion-sistema="montaje">
         <h2>Montaje</h2>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           Para montar o revisar una caja: el esquema de conexión y la tabla de cables están en{" "}
           <Link href="/cableado">Cableado</Link>.
         </p>

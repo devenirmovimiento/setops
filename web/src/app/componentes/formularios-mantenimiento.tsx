@@ -4,14 +4,7 @@ import { useActionState } from "react";
 // Solo el tipo: src/lib/mantenimiento.ts abre la base y no puede llegar al navegador.
 import type { TipoMantenimiento } from "@/lib/mantenimiento";
 import { guardarDeposito, marcarMantenimiento, type EstadoAccionMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
-
-function Resultado({ resultado, enviando }: { resultado: EstadoAccionMantenimiento | null; enviando: boolean }) {
-  return (
-    <div role="status">
-      {resultado && !enviando ? <p className={`resultado ${resultado.ok ? "ok" : "mal"}`}>{resultado.mensaje}</p> : null}
-    </div>
-  );
-}
+import { MensajeResultado } from "./compartidos";
 
 /** La acción recorta la nota a `NOTA_MAXIMA` de src/lib/mantenimiento.ts: el mismo valor. */
 const NOTA_MAXIMA = 200;
@@ -37,7 +30,7 @@ export function FormularioHechoHoy({ estacionId, tipo, nombre }: { estacionId: n
           {enviando ? "Apuntando…" : "Hecho hoy"}
         </button>
       </div>
-      <Resultado resultado={resultado} enviando={enviando} />
+      <MensajeResultado resultado={resultado} enviando={enviando} />
     </form>
   );
 }
@@ -69,7 +62,7 @@ export function FormularioDeposito({ estacionId, horas }: { estacionId: number; 
           recordatorio del depósito.
         </small>
       </div>
-      <Resultado resultado={resultado} enviando={enviando} />
+      <MensajeResultado resultado={resultado} enviando={enviando} />
     </form>
   );
 }

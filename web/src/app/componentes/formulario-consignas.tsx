@@ -21,6 +21,8 @@ import {
   type EstadoAccionConsignas,
 } from "../estaciones/[id]/acciones";
 import { BotonConfirmar } from "./boton-confirmar";
+import { MensajeResultado } from "./compartidos";
+import { useBaseEditable } from "./usar-base-editable";
 
 /** Lo que necesita el navegador de un perfil (sin nada del servidor). */
 export interface PerfilFormulario {
@@ -44,8 +46,6 @@ export function FormularioConsignas({
   consignas: Consignas;
   perfiles: PerfilFormulario[];
 }) {
-  const [base, setBase] = useState<Consignas>(consignas);
-  const [valores, setValores] = useState<ValoresFormulario>(() => valoresDesde(consignas));
   const [perfilElegido, setPerfilElegido] = useState("");
   const [nota, setNota] = useState<string | null>(null);
 
@@ -58,35 +58,16 @@ export function FormularioConsignas({
     null,
   );
 
-  const valoresBase = valoresDesde(base);
+  // Lo confirmado por la estación pasa a ser la base; si sus consignas cambian por otro
+  // lado y no hay nada a medio editar, el formulario se pone al día (usar-base-editable.ts).
+  const { base, valores, setValores, valoresBase, modificado } = useBaseEditable(
+    consignas,
+    cambio ? { marca: cambio.marca, ok: cambio.ok, valor: cambio.consignas } : null,
+    { valoresDe: valoresDesde, iguales, alConfirmar: () => setNota(null) },
+  );
   // Los campos de la caja que el firmware de esta estación no trae (ráfaga y reposo en
   // uno anterior) no se muestran, y así tampoco se envían.
   const campos = camposDe(base);
-  const modificado = !iguales(valores, valoresBase);
-
-  // Ajustes de estado al cambiar lo que llega del servidor (patrón de React para derivar
-  // estado de props sin efectos):
-  // - tras aplicar un cambio, lo confirmado por la estación pasa a ser la base;
-  // - si las consignas de la estación cambian por otro lado y no hay nada a medio
-  //   editar, el formulario se pone al día.
-  const [marcaVista, setMarcaVista] = useState<number | null>(null);
-  const [consignasVistas, setConsignasVistas] = useState(JSON.stringify(consignas));
-  if (cambio && cambio.marca !== marcaVista) {
-    setMarcaVista(cambio.marca);
-    if (cambio.ok && cambio.consignas) {
-      setBase(cambio.consignas);
-      setValores(valoresDesde(cambio.consignas));
-      setNota(null);
-    }
-  }
-  const jsonConsignas = JSON.stringify(consignas);
-  if (jsonConsignas !== consignasVistas) {
-    setConsignasVistas(jsonConsignas);
-    if (!modificado && jsonConsignas !== JSON.stringify(base)) {
-      setBase(consignas);
-      setValores(valoresDesde(consignas));
-    }
-  }
 
   const validacion = validarFormulario(base, valores);
   const erroresPorCampo = new Map<string, string[]>();
@@ -148,7 +129,7 @@ export function FormularioConsignas({
         </select>
       </div>
       {perfilActual ? <p className="ayuda">{perfilActual.descripcion}</p> : null}
-      {nota ? <p className="aviso">{nota}</p> : null}
+      {nota ? <p className="nota-perfil">{nota}</p> : null}
 
       <form action={accionCambiar} className="formulario-consignas" noValidate>
         <input type="hidden" name="estacion_id" value={estacionId} />
@@ -231,18 +212,7 @@ export function FormularioConsignas({
           máximos y la ráfaga y el reposo de la niebla son de cada caja y no entran.
         </p>
 
-        {resultado ? (
-          <div className={resultado.ok ? "resultado ok" : "resultado mal"} role={resultado.ok ? "status" : "alert"}>
-            <p className={resultado.ok ? "aviso" : "error"}>{resultado.mensaje}</p>
-            {resultado.errores.length ? (
-              <ul>
-                {resultado.errores.map((e) => (
-                  <li key={`${e.campo}-${e.mensaje}`}>{e.mensaje}</li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
+        <MensajeResultado resultado={resultado} />
       </form>
 
       {propios.length > 0 ? (

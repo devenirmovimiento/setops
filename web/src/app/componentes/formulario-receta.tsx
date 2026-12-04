@@ -6,6 +6,7 @@
 
 import { useActionState } from "react";
 import { guardar, type EstadoReceta, type ValoresReceta } from "../recetas/acciones";
+import { MensajeResultado } from "./compartidos";
 
 export function FormularioReceta({
   id,
@@ -121,7 +122,7 @@ export function FormularioReceta({
           {enviando ? "Guardando…" : id === undefined ? "Guardar la receta" : "Guardar cambios"}
         </button>
       </div>
-      <div role="status">{estado ? <p className={estado.ok ? "aviso" : "error"}>{estado.mensaje}</p> : null}</div>
+      <MensajeResultado resultado={estado} />
     </form>
   );
 }

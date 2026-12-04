@@ -128,7 +128,7 @@ export default function Especies() {
 
       <section>
         <h1>Especies</h1>
-        <p className="vacio">
+        <p className="ayuda-seccion">
           Ficha de cada especie con sus perfiles de incubación y de fructificación, su{" "}
           <Link href="/recetas">receta</Link> de partida, los días y temperaturas orientativos de cada fase y cómo se
           nota que algo no va. Al <Link href="/cultivos#nuevo">empezar un cultivo</Link>, el campo «Especie» las
