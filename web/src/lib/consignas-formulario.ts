@@ -186,6 +186,42 @@ export function leerValores(
   return { cambio: cambio as ConsignasParciales, errores };
 }
 
+/** Un campo del formulario con un valor distinto del que tiene la estación. */
+export interface CambioPendiente {
+  ruta: string;
+  grupo: GrupoConsignas;
+  /** «HR objetivo: 90 → 88 %». */
+  texto: string;
+}
+
+/** Valor tal como se enseña en el resumen: número con coma, o el texto escrito si no lo es. */
+function textoDeValor(texto: string | undefined): string {
+  const limpio = (texto ?? "").trim();
+  if (limpio === "") return "vacío";
+  const normal = limpio.replace(",", ".");
+  return /^-?\d+(\.\d+)?$/.test(normal) ? formatearValor(Number(normal)) : limpio;
+}
+
+/**
+ * Campos con un cambio sin aplicar, en el orden del formulario: los que tienen un texto
+ * distinto (sin contar espacios de los extremos) del de la estación. Es el mismo criterio
+ * con el que se marca cada campo, así que el resumen y las marcas dicen lo mismo.
+ */
+export function cambiosPendientes(
+  valoresBase: ValoresFormulario,
+  valores: ValoresFormulario,
+  campos: readonly CampoConsigna[] = CAMPOS,
+): CambioPendiente[] {
+  return campos
+    .filter((c) => (valores[c.ruta] ?? "").trim() !== (valoresBase[c.ruta] ?? "").trim())
+    .map((c) => {
+      const despues = textoDeValor(valores[c.ruta]);
+      // La unidad va con el valor nuevo; si se ha borrado, «→ vacío» sin unidad.
+      const unidad = despues === "vacío" ? "" : ` ${c.unidad}`;
+      return { ruta: c.ruta, grupo: c.grupo, texto: `${c.etiqueta}: ${textoDeValor(valoresBase[c.ruta])} → ${despues}${unidad}` };
+    });
+}
+
 /** Solo lo que cambia respecto a `base`, para que el PUT toque lo mínimo. */
 export function diferencias(base: Consignas, cambio: ConsignasParciales): ConsignasParciales {
   const resultado: Record<string, Record<string, number>> = {};

@@ -7,6 +7,8 @@ import {
   GRUPOS,
   GRUPOS_PERFIL,
   camposDe,
+  cambiosPendientes,
+  esDePerfil,
   mensajeDeDetalle,
   textoRango,
   validarFormulario,
@@ -32,6 +34,9 @@ export interface PerfilFormulario {
   propio: boolean;
   consignas: ConsignasPerfil;
 }
+
+/** Grupo de los tiempos máximos: salvaguardas de la caja, plegadas. */
+const GRUPO_SALVAGUARDAS = "tiempos_maximos";
 
 function iguales(a: ValoresFormulario, b: ValoresFormulario): boolean {
   return CAMPOS.every((c) => (a[c.ruta] ?? "").trim() === (b[c.ruta] ?? "").trim());
@@ -69,6 +74,7 @@ export function FormularioConsignas({
   // uno anterior) no se muestran, y así tampoco se envían.
   const campos = camposDe(base);
 
+  const [salvaguardasAbiertas, setSalvaguardasAbiertas] = useState<boolean | null>(null);
   const validacion = validarFormulario(base, valores);
   const erroresPorCampo = new Map<string, string[]>();
   if (!validacion.ok) {
@@ -77,6 +83,27 @@ export function FormularioConsignas({
       lista.push(mensajeDeDetalle(d));
       erroresPorCampo.set(d.campo, lista);
     }
+  }
+  // Lo mismo que marca cada campo en ámbar, en una lista junto al botón de aplicar.
+  const pendientes = cambiosPendientes(valoresBase, valores, campos);
+  const rutasCambiadas = new Set(pendientes.map((p) => p.ruta));
+
+  // Las salvaguardas casi nunca se tocan: van plegadas, y se abren solas si alguna tiene un
+  // error (de la web o de la estación) o un cambio sin aplicar, para que no quede oculto.
+  const camposSalvaguarda = campos.filter((c) => c.grupo === GRUPO_SALVAGUARDAS);
+  const salvaguardasConAlgo =
+    erroresPorCampo.has(GRUPO_SALVAGUARDAS) ||
+    camposSalvaguarda.some((c) => erroresPorCampo.has(c.ruta) || rutasCambiadas.has(c.ruta)) ||
+    (cambio?.errores ?? []).some((e) => e.campo.startsWith(GRUPO_SALVAGUARDAS));
+  const salvaguardasConError =
+    erroresPorCampo.has(GRUPO_SALVAGUARDAS) || camposSalvaguarda.some((c) => erroresPorCampo.has(c.ruta));
+  const salvaguardasCambiadas = camposSalvaguarda.filter((c) => rutasCambiadas.has(c.ruta)).length;
+  // Se abre al aparecer el error o el cambio; luego se puede plegar a mano, y el resumen
+  // plegado sigue diciendo que hay algo.
+  const [conAlgoAntes, setConAlgoAntes] = useState(salvaguardasConAlgo);
+  if (salvaguardasConAlgo !== conAlgoAntes) {
+    setConAlgoAntes(salvaguardasConAlgo);
+    if (salvaguardasConAlgo) setSalvaguardasAbiertas(true);
   }
 
   function cambiarValor(ruta: string, texto: string) {
@@ -100,93 +127,133 @@ export function FormularioConsignas({
   const predefinidos = perfiles.filter((p) => !p.propio);
   const propios = perfiles.filter((p) => p.propio);
   const perfilActual = perfiles.find((p) => p.id === perfilElegido);
-  const resultado = [cambio, guardado]
-    .filter((r): r is EstadoAccionConsignas => r !== null)
-    .sort((a, b) => b.marca - a.marca)[0];
+
+  function grupo(g: (typeof GRUPOS)[number]) {
+    const erroresGrupo = erroresPorCampo.get(g.grupo) ?? [];
+    return (
+      <fieldset key={g.grupo} data-grupo={g.grupo}>
+        <legend>
+          {g.titulo}
+          {(GRUPOS_PERFIL as readonly string[]).includes(g.grupo) ? null : (
+            <span className="ayuda"> · no lo cambian los perfiles</span>
+          )}
+        </legend>
+        <p className="ayuda">
+          {g.ayuda}
+          {g.ayudaRafagas && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? ` ${g.ayudaRafagas}` : null}
+        </p>
+        <div className="campos">
+          {campos
+            .filter((c) => c.grupo === g.grupo)
+            .map((c) => {
+              const errs = erroresPorCampo.get(c.ruta) ?? [];
+              const idInput = `consigna-${c.ruta.replace(".", "-")}`;
+              const cambiado = rutasCambiadas.has(c.ruta);
+              return (
+                <div key={c.ruta} className={`campo${cambiado ? " cambiado" : ""}${errs.length ? " invalido" : ""}`}>
+                  <label htmlFor={idInput}>{c.etiqueta}</label>
+                  <div className="con-unidad">
+                    <input
+                      id={idInput}
+                      name={c.ruta}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={valores[c.ruta] ?? ""}
+                      onChange={(e) => cambiarValor(c.ruta, e.target.value)}
+                      aria-invalid={errs.length > 0 || undefined}
+                      aria-describedby={`${idInput}-ayuda`}
+                    />
+                    <span className="unidad">{c.unidad}</span>
+                  </div>
+                  <small id={`${idInput}-ayuda`} className={errs.length ? "error" : "ayuda"}>
+                    {errs.length ? errs.join(" · ") : c.ayuda ? `${textoRango(c.ruta)}. ${c.ayuda}` : textoRango(c.ruta)}
+                  </small>
+                </div>
+              );
+            })}
+        </div>
+        {erroresGrupo.length ? (
+          <p className="error" role="alert">
+            {erroresGrupo.join(" · ")}
+          </p>
+        ) : null}
+      </fieldset>
+    );
+  }
+
+  const gruposCultivo = GRUPOS.filter((g) => g.grupo !== GRUPO_SALVAGUARDAS);
+  const grupoSalvaguardas = GRUPOS.find((g) => g.grupo === GRUPO_SALVAGUARDAS)!;
 
   return (
     <div className="consignas">
-      <div className="fila perfiles">
-        <label htmlFor="perfil">Perfil de cultivo</label>
-        <select id="perfil" value={perfilElegido} onChange={(e) => cargarPerfil(e.target.value)}>
-          <option value="">Elige un perfil para rellenar las consignas…</option>
-          <optgroup label="Predefinidos">
-            {predefinidos.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nombre}
-              </option>
-            ))}
-          </optgroup>
-          {propios.length > 0 ? (
-            <optgroup label="Propios">
-              {propios.map((p) => (
+      <form action={accionCambiar} className="formulario-consignas" data-formulario="aplicar" noValidate>
+        <input type="hidden" name="estacion_id" value={estacionId} />
+        <input type="hidden" name="original" value={JSON.stringify(base)} />
+
+        <div className="fila perfiles">
+          <label htmlFor="perfil">Perfil de cultivo</label>
+          <select id="perfil" value={perfilElegido} onChange={(e) => cargarPerfil(e.target.value)}>
+            <option value="">Elige un perfil para rellenar las consignas…</option>
+            <optgroup label="Predefinidos">
+              {predefinidos.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nombre}
                 </option>
               ))}
             </optgroup>
-          ) : null}
-        </select>
-      </div>
-      {perfilActual ? <p className="ayuda">{perfilActual.descripcion}</p> : null}
-      {nota ? <p className="nota-perfil">{nota}</p> : null}
+            {propios.length > 0 ? (
+              <optgroup label="Propios">
+                {propios.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </select>
+        </div>
+        {perfilActual ? <p className="ayuda">{perfilActual.descripcion}</p> : null}
+        {nota ? <p className="nota-perfil">{nota}</p> : null}
 
-      <form action={accionCambiar} className="formulario-consignas" noValidate>
-        <input type="hidden" name="estacion_id" value={estacionId} />
-        <input type="hidden" name="original" value={JSON.stringify(base)} />
+        {gruposCultivo.map(grupo)}
 
-        {GRUPOS.map((g) => {
-          const erroresGrupo = erroresPorCampo.get(g.grupo) ?? [];
-          return (
-            <fieldset key={g.grupo} data-grupo={g.grupo}>
-              <legend>
-                {g.titulo}
-                {(GRUPOS_PERFIL as readonly string[]).includes(g.grupo) ? null : (
-                  <span className="ayuda"> · no lo cambian los perfiles</span>
-                )}
-              </legend>
+        <details
+          className="salvaguardas"
+          data-salvaguardas
+          open={salvaguardasAbiertas ?? salvaguardasConAlgo}
+          onToggle={(e) => setSalvaguardasAbiertas(e.currentTarget.open)}
+        >
+          <summary>
+            Salvaguardas: tiempos máximos
+            <span className="ayuda">
+              {salvaguardasConError
+                ? " · revisa los errores"
+                : salvaguardasCambiadas === 1
+                  ? " · un cambio sin aplicar"
+                  : salvaguardasCambiadas > 1
+                    ? ` · ${salvaguardasCambiadas} cambios sin aplicar`
+                    : " · casi nunca hace falta tocarlas"}
+            </span>
+          </summary>
+          {grupo(grupoSalvaguardas)}
+        </details>
+
+        <div className="pendientes-consignas" data-pendientes={pendientes.length}>
+          {pendientes.length ? (
+            <>
               <p className="ayuda">
-                {g.ayuda}
-                {g.ayudaRafagas && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? ` ${g.ayudaRafagas}` : null}
+                {pendientes.length === 1 ? "Un cambio sin aplicar:" : `${pendientes.length} cambios sin aplicar:`}
               </p>
-              <div className="campos">
-                {campos
-                  .filter((c) => c.grupo === g.grupo)
-                  .map((c) => {
-                  const errs = erroresPorCampo.get(c.ruta) ?? [];
-                  const idInput = `consigna-${c.ruta.replace(".", "-")}`;
-                  const cambiado = (valores[c.ruta] ?? "").trim() !== (valoresBase[c.ruta] ?? "").trim();
-                  return (
-                    <div key={c.ruta} className={`campo${cambiado ? " cambiado" : ""}${errs.length ? " invalido" : ""}`}>
-                      <label htmlFor={idInput}>{c.etiqueta}</label>
-                      <div className="con-unidad">
-                        <input
-                          id={idInput}
-                          name={c.ruta}
-                          inputMode="decimal"
-                          autoComplete="off"
-                          value={valores[c.ruta] ?? ""}
-                          onChange={(e) => cambiarValor(c.ruta, e.target.value)}
-                          aria-invalid={errs.length > 0 || undefined}
-                          aria-describedby={`${idInput}-ayuda`}
-                        />
-                        <span className="unidad">{c.unidad}</span>
-                      </div>
-                      <small id={`${idInput}-ayuda`} className={errs.length ? "error" : "ayuda"}>
-                        {errs.length ? errs.join(" · ") : c.ayuda ? `${textoRango(c.ruta)}. ${c.ayuda}` : textoRango(c.ruta)}
-                      </small>
-                    </div>
-                  );
-                })}
-              </div>
-              {erroresGrupo.length ? (
-                <p className="error" role="alert">
-                  {erroresGrupo.join(" · ")}
-                </p>
-              ) : null}
-            </fieldset>
-          );
-        })}
+              <ul>
+                {pendientes.map((p) => (
+                  <li key={p.ruta}>{p.texto}</li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="ayuda">El formulario muestra las consignas en uso.</p>
+          )}
+        </div>
 
         <div className="fila acciones-consignas">
           <button type="submit" disabled={cambiando || guardando}>
@@ -195,49 +262,64 @@ export function FormularioConsignas({
           <button type="button" className="secundario" onClick={deshacer} disabled={!modificado}>
             Deshacer cambios
           </button>
-          <span className="ayuda">
-            {modificado ? "Hay cambios sin aplicar." : "El formulario muestra las consignas en uso."}
-          </span>
         </div>
 
-        <div className="fila guardar-perfil">
-          <label htmlFor="nombre_perfil">Guardar como perfil propio</label>
-          <input id="nombre_perfil" name="nombre_perfil" placeholder="Nombre, p. ej. Gírgola rosa invierno" maxLength={60} />
-          <button type="submit" className="secundario" formAction={accionGuardar} disabled={cambiando || guardando}>
-            {guardando ? "Guardando…" : "Guardar perfil"}
-          </button>
-        </div>
-        <p className="ayuda">
-          El perfil guarda humedad, CO₂, temperatura y renovación tal como están en el formulario; los tiempos
-          máximos y la ráfaga y el reposo de la niebla son de cada caja y no entran.
-        </p>
-
-        <MensajeResultado resultado={resultado} />
+        <MensajeResultado resultado={cambio} />
       </form>
 
-      {propios.length > 0 ? (
-        <details className="perfiles-propios">
-          <summary>Perfiles propios ({propios.length})</summary>
-          <ul>
-            {propios.map((p) => (
-              <li key={p.id}>
-                <span>
-                  {p.nombre}: HR {String(p.consignas.humedad.objetivo_pct).replace(".", ",")} ±{" "}
-                  {String(p.consignas.humedad.banda_pct).replace(".", ",")} % · CO₂ máx. {p.consignas.co2.maximo_ppm}{" "}
-                  ppm · {String(p.consignas.temperatura.objetivo_c).replace(".", ",")} ±{" "}
-                  {String(p.consignas.temperatura.banda_c).replace(".", ",")} °C
-                </span>
-                <BotonConfirmar
-                  accion={borrarPerfilPropio}
-                  campos={{ perfil_id: p.id.replace("propio:", "") }}
-                  objeto={`el perfil «${p.nombre}»`}
-                  aviso="Se borra el perfil de la lista. Las estaciones siguen con las consignas que tienen puestas. No se puede deshacer."
-                />
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
+      <div className="bloque-perfiles-propios">
+        <h3>Perfiles propios</h3>
+        <form action={accionGuardar} className="guardar-perfil" data-formulario="perfil" noValidate>
+          {/* El perfil se guarda con lo que hay ahora en el formulario de arriba, aplicado o no. */}
+          {campos.filter(esDePerfil).map((c) => (
+            <input key={c.ruta} type="hidden" name={c.ruta} value={valores[c.ruta] ?? ""} />
+          ))}
+          <div className="fila">
+            <label htmlFor="nombre_perfil">Guardar como perfil propio</label>
+            <input
+              id="nombre_perfil"
+              name="nombre_perfil"
+              placeholder="Nombre, p. ej. Gírgola rosa invierno"
+              maxLength={60}
+            />
+            <button type="submit" className="secundario" disabled={cambiando || guardando}>
+              {guardando ? "Guardando…" : "Guardar"}
+            </button>
+          </div>
+          <p className="ayuda">
+            Se queda en la web, no se manda a la estación. Guarda humedad, CO₂, temperatura y renovación tal como
+            están en el formulario de arriba; las salvaguardas y la ráfaga y el reposo de la niebla son de cada caja
+            y no entran.
+          </p>
+          <MensajeResultado resultado={guardado} />
+        </form>
+
+        {propios.length > 0 ? (
+          <details className="perfiles-propios">
+            <summary>Tus perfiles ({propios.length})</summary>
+            <ul>
+              {propios.map((p) => (
+                <li key={p.id}>
+                  <span>
+                    {p.nombre}: HR {String(p.consignas.humedad.objetivo_pct).replace(".", ",")} ±{" "}
+                    {String(p.consignas.humedad.banda_pct).replace(".", ",")} % · CO₂ máx. {p.consignas.co2.maximo_ppm}{" "}
+                    ppm · {String(p.consignas.temperatura.objetivo_c).replace(".", ",")} ±{" "}
+                    {String(p.consignas.temperatura.banda_c).replace(".", ",")} °C
+                  </span>
+                  <BotonConfirmar
+                    accion={borrarPerfilPropio}
+                    campos={{ perfil_id: p.id.replace("propio:", "") }}
+                    objeto={`el perfil «${p.nombre}»`}
+                    aviso="Se borra el perfil de la lista. Las estaciones siguen con las consignas que tienen puestas. No se puede deshacer."
+                  />
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : (
+          <p className="ayuda">Todavía no hay perfiles propios.</p>
+        )}
+      </div>
     </div>
   );
 }

@@ -178,7 +178,7 @@ export function FormularioAjustes({
 
       <div className="fila acciones-consignas">
         <button type="submit" disabled={enviando}>
-          {enviando ? "Aplicando…" : "Guardar ajustes"}
+          {enviando ? "Aplicando…" : "Aplicar a la estación"}
         </button>
         <button
           type="button"
@@ -189,7 +189,7 @@ export function FormularioAjustes({
           Deshacer cambios
         </button>
         <span className="ayuda">
-          {modificado ? "Hay cambios sin guardar." : "El formulario muestra los ajustes en uso."}
+          {modificado ? "Hay cambios sin aplicar." : "El formulario muestra los ajustes en uso."}
         </span>
       </div>
 
@@ -225,21 +225,24 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
         <p className="ayuda">
           Le dice al sensor qué concentración de CO₂ hay de verdad y corrige su medida para siempre. Hazlo con la
           caja <strong>abierta y ventilada al aire exterior durante varios minutos</strong> (lejos de personas,
-          ventanas de cocina o tubos de escape), o al lado de un medidor de referencia:
+          ventanas de cocina o tubos de escape), o al lado de un medidor de referencia.
         </p>
-        <ol className="ayuda pasos-calibracion">
-          <li>Pon antes la altitud correcta en «Instalación»: la calibración se hace con ella.</li>
-          <li>
-            Lleva la caja al aire libre o abre la tapa junto a una ventana abierta de par en par, y no respires
-            hacia el sensor.
-          </li>
-          <li>
-            Espera al menos 5 minutos con la estación encendida: el sensor exige 3 minutos seguidos midiendo sin
-            fallos, y la cuenta vuelve a empezar si cambias la altitud o la autocalibración.
-          </li>
-          <li>Escribe la referencia: al aire libre, entre 420 y 430 ppm; si tienes un medidor al lado, lo que marque.</li>
-          <li>Marca la casilla y pulsa «Calibrar». La medida del CO₂ vuelve en unos segundos.</li>
-        </ol>
+        <details className="pasos-calibracion-plegados" data-pasos-calibracion>
+          <summary>Cómo calibrar, paso a paso</summary>
+          <ol className="ayuda pasos-calibracion">
+            <li>Pon antes la altitud correcta en «Instalación»: la calibración se hace con ella.</li>
+            <li>
+              Lleva la caja al aire libre o abre la tapa junto a una ventana abierta de par en par, y no respires
+              hacia el sensor.
+            </li>
+            <li>
+              Espera al menos 5 minutos con la estación encendida: el sensor exige 3 minutos seguidos midiendo sin
+              fallos, y la cuenta vuelve a empezar si cambias la altitud o la autocalibración.
+            </li>
+            <li>Escribe la referencia: al aire libre, entre 420 y 430 ppm; si tienes un medidor al lado, lo que marque.</li>
+            <li>Marca la casilla y pulsa «Calibrar». La medida del CO₂ vuelve en unos segundos.</li>
+          </ol>
+        </details>
         <div className="campos">
           <div className={`campo${erroresReferencia.length ? " invalido" : ""}`}>
             <label htmlFor="calibracion-referencia">Referencia</label>
