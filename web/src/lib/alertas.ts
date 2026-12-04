@@ -8,7 +8,8 @@
 // Reglas: estación desconectada, fallo de sensor, humedad, temperatura o CO₂ fuera de
 // consigna (el tiempo en pausa de mantenimiento no cuenta), actuador que llega a su
 // tiempo máximo varias veces en una hora (lo cuenta en el registro de eventos,
-// src/lib/eventos.ts) y reinicio por perro guardián o caída de tensión. Esperas y
+// src/lib/eventos.ts), reinicio por perro guardián o caída de tensión y reinicios
+// repetidos (más de unos cuantos eventos `reinicio` en 24 h, también del registro). Esperas y
 // umbrales: variables SETOPS_ALERTA_* (web/README.md).
 //
 // Anomalías (todas de gravedad «aviso»): lo que no es un fallo declarado pero huele a
@@ -60,6 +61,7 @@ export type ReglaAlerta =
   | "co2"
   | "tiempo_maximo"
   | "reinicio"
+  | "reinicios_repetidos"
   | "sensor_congelado"
   | "sensores_discrepan"
   | "co2_no_baja"
@@ -103,6 +105,8 @@ export interface ConfiguracionAlertas {
   tiempoMaximoVentanaMs: number;
   /** Cuánto dura activa la alerta de reinicio si la estación no vuelve a reiniciarse. `null` = regla apagada. */
   reinicioMs: number | null;
+  /** Arranques en `VENTANA_REINICIOS_MS` por encima de los que se avisa. `null` = regla apagada. */
+  reiniciosVeces: number | null;
   /** Cada cuánto se repite el aviso de una alerta que sigue activa. `null` = no se repite. */
   repetirMs: number | null;
   /** Ventana en la que humedad o temperatura repiten el mismo valor. `null` = regla apagada. */
@@ -124,6 +128,7 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   tiempoMaximoVeces: 3,
   tiempoMaximoVentanaMs: 60 * 60_000,
   reinicioMs: 30 * 60_000,
+  reiniciosVeces: 3,
   repetirMs: 6 * 3_600_000,
   congeladoMs: 45 * 60_000,
   discrepanciaMs: 30 * 60_000,
@@ -132,6 +137,8 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   atomizadoresVeces: 2,
 };
 
+/** Ventana de la regla `reinicios_repetidos`. */
+export const VENTANA_REINICIOS_MS = 24 * 3_600_000;
 /** Las reglas que leen `lecturas` se evalúan como mucho cada tanto por estación. */
 export const PERIODO_ANOMALIAS_MS = 60_000;
 /** Ventana mínima (min) de las reglas que cuentan lecturas por minuto: con menos, cualquier dato suelto las dispara. */
@@ -202,6 +209,11 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
       60_000,
     )!,
     reinicioMs: min("SETOPS_ALERTA_REINICIO_MIN", d.reinicioMs),
+    reiniciosVeces: numeroDe(env, "SETOPS_ALERTA_REINICIOS_VECES", d.reiniciosVeces!, avisos, {
+      apagable: true,
+      entero: true,
+      minimo: 1,
+    }),
     repetirMs: ms(
       numeroDe(env, "SETOPS_ALERTA_REPETIR_H", d.repetirMs! / 3_600_000, avisos, { apagable: true, minimo: 0.1 }),
       3_600_000,
@@ -444,6 +456,8 @@ export class MotorAlertas {
         return c.tiempoMaximoVeces === null ? null : 0;
       case "reinicio":
         return c.reinicioMs === null ? null : 0;
+      case "reinicios_repetidos":
+        return c.reiniciosVeces === null ? null : 0;
       // Las que leen `lecturas` llevan la ventana en los datos: sin espera en memoria.
       case "sensor_congelado":
         return c.congeladoMs === null ? null : 0;
@@ -769,6 +783,27 @@ export class MotorAlertas {
           titulo: `reinicio por ${estado.diagnostico!.motivo_reinicio === "perro_guardian" ? "perro guardián" : "caída de tensión"}`,
           mensaje: `La estación se ha reiniciado por ${motivo}`,
           desde: ahora - estado.uptime_s * 1000,
+        });
+      }
+    }
+
+    // Sale del registro de eventos, como tiempo_maximo: se evalúa aunque no responda (una
+    // placa que se reinicia sin parar puede no llegar a contestar) y fuera de servicio.
+    if (!apagada("reinicios_repetidos")) {
+      evaluadas.add("reinicios_repetidos");
+      const desde_s = Math.floor((ahora - VENTANA_REINICIOS_MS) / 1000);
+      const fila = db
+        .prepare("SELECT COUNT(*) AS n, MIN(ts) AS desde FROM eventos WHERE estacion_id = ? AND tipo = 'reinicio' AND ts > ?")
+        .get(estacion.id, desde_s) as { n: number; desde: number | null };
+      const veces = Number(fila.n);
+      if (veces > this.config.reiniciosVeces!) {
+        condiciones.push({
+          regla: "reinicios_repetidos",
+          clave: "",
+          gravedad: "aviso",
+          titulo: "se reinicia una y otra vez",
+          mensaje: `La estación ha arrancado ${veces} veces en ${duracion(VENTANA_REINICIOS_MS)}: revisa la fuente, el cableado y los eventos de reinicio`,
+          desde: fila.desde === null ? undefined : fila.desde * 1000,
         });
       }
     }

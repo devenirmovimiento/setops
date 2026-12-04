@@ -281,10 +281,22 @@ if (!values["sin-mdns"]) {
 }
 
 process.stdin.setEncoding("utf8");
+const MOTIVOS_REINICIO = ["encendido", "perro_guardian", "caida_tension", "reinicio_pedido", "panico", "otro"];
+
 process.stdin.on("data", (linea: string) => {
+  // «reinicio [motivo]»: la placa arranca de nuevo y lo apunta en su registro de arranques.
+  const reinicio = /^\s*reinicio(?:\s+([a-z_]+))?\s*$/.exec(linea);
+  if (reinicio) {
+    const motivo = reinicio[1] ?? "perro_guardian";
+    if (!MOTIVOS_REINICIO.includes(motivo)) return console.log(`Motivos: ${MOTIVOS_REINICIO.join(", ")}`);
+    for (const sim of enMarcha) sim.estacion.reiniciar(motivo);
+    return console.log(`reiniciadas por ${motivo}`);
+  }
   const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus)\s*$/.exec(linea);
   if (!m) {
-    return console.log("Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | r sht45 | r scd40 | r agua | r puerta | r bus");
+    return console.log(
+      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | r sht45 | r scd40 | r agua | r puerta | r bus | reinicio [motivo]",
+    );
   }
   if (m[2] === "agua") {
     for (const sim of enMarcha) {

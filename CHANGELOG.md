@@ -11,7 +11,7 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
-- Sensor de nivel del depósito (firmware 0.12.0, capacidad `deposito`): casilla «El
+- Sensor de nivel del depósito (firmware 0.13.0, capacidad `deposito`): casilla «El
   depósito lleva sensor de nivel (flotador)» en los ajustes de la instalación (en
   profundidad), que no sale con un firmware anterior. Con el depósito sin agua, aviso
   arriba en el panel y en la portada («Depósito: El flotador no detecta agua…»), los
@@ -20,6 +20,15 @@ publica: «Publicar una versión» en [README.md](README.md).
   simulador lo reproduce con `--sensor-deposito` sobre el agua que ya simulaba
   (`--sin-agua`, `f agua` / `r agua`) y `--sin-deposito` imita un firmware sin él. La
   página Cableado y `docs/esquemas/` traen la variante «Con sensor de nivel».
+- Registro de arranques de la placa: con un firmware con la capacidad `registro`, el
+  recolector lee `GET /api/registro` en el primer sondeo y cada vez que cambia
+  `diagnostico.arranques`, y anota un evento `reinicio` por cada arranque que no hubiera
+  visto, con su número, su motivo y lo que duró el anterior; los que pasaron con la web
+  apagada se anotan al volver (columna nueva `ultimo_arranque` en `estaciones`, migración
+  17). Sección «Arranques» en el panel en profundidad, en el grupo Registro, y alerta
+  nueva `reinicios_repetidos` con más de 3 arranques en 24 h
+  (`SETOPS_ALERTA_REINICIOS_VECES`). El simulador guarda y sirve el registro, y acepta
+  `reinicio [motivo]` en su terminal.
 - Mantenimiento de cada caja: sección «Mantenimiento» en el panel (en profundidad) con el
   depósito, el filtro HEPA, los discos de los atomizadores, la calibración del CO₂ y la
   limpieza, cada uno con la última vez, el uso desde entonces (horas de atomizador o de
@@ -218,7 +227,7 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
-- 0.12.0. Sensor opcional de nivel del depósito: un interruptor de flotador entre el
+- 0.13.0. Sensor opcional de nivel del depósito: un interruptor de flotador entre el
   GPIO 32 (`PIN_NIVEL_DEPOSITO`, entrada con la resistencia interna a positivo) y masa,
   que cierra cuando hay agua. Con el ajuste nuevo `deposito_sensor` de `/api/ajustes` (de
   fábrica `false`), a los 5 s seguidos sin agua los atomizadores se apagan con el motivo
@@ -228,6 +237,12 @@ publica: «Publicar una versión» en [README.md](README.md).
   atomizador sin agua (`409 sin_agua`). Solo añade apagado: tiempos máximos, pausas y
   `sin_efecto` siguen igual, y con el ajuste apagado nada cambia. Capacidad nueva
   `deposito`.
+- 0.12.0. Registro persistente de los últimos arranques: la placa guarda en la NVS un
+  contador de arranques y los últimos 16, cada uno con su motivo y cuánto estuvo
+  encendida, y los sirve en `GET /api/registro` (sin autenticación); `/api/estado` añade
+  `diagnostico.arranques`. La duración sale del `uptime_s` que guarda una vez por hora (y
+  justo antes de un reinicio pedido): en marcha normal no escribe en la flash más de una
+  vez por hora. Un registro corrupto empieza vacío. Capacidad nueva `registro`.
 - 0.11.0. Cambiar el nombre de la estación sin el portal: `PUT /api/nombre` con
   `{"nombre": "caja-norte"}`, con las mismas reglas que el portal (se recortan espacios y
   se pasan a minúsculas A-Z; de 1 a 24 caracteres `[a-z0-9-]` sin guion en los extremos;

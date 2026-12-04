@@ -11,6 +11,7 @@
 #include "actualizador.h"
 #include "almacen.h"
 #include "api.h"
+#include "arranques.h"
 #include "bus_sensores.h"
 #include "config.h"
 #include "control.h"
@@ -44,6 +45,9 @@ namespace {
 const uint32_t PULSACION_PORTAL_MS = 3000;
 // Cada cuánto decide el lazo. Los tiempos del control van en segundos.
 const uint32_t CICLO_CONTROL_MS = 250;
+// Cada cuánto se guarda uptime_s en la NVS para saber, en el siguiente arranque, cuánto
+// duró este. Una escritura por hora: la flash no se gasta en marcha normal.
+const uint32_t PERIODO_UPTIME_S = 3600;
 
 setops::Consignas consignas;
 setops::Entorno entorno;
@@ -72,6 +76,11 @@ bool lazo_fuera_de_servicio = false;
 // estática (22,5 KiB): un reinicio lo vacía.
 setops::Historial historial;
 setops::MinutoHistorial minuto_historial;
+// Los últimos 16 arranques y el contador (GET /api/registro). Vive en la NVS; se carga y
+// se cierra el arranque anterior en setup().
+setops::RegistroArranques registro;
+// Hora de marcha (uptime_s / PERIODO_UPTIME_S) del último uptime guardado.
+uint32_t hora_uptime_guardada = 0;
 uint32_t ultimo_control_ms = 0;
 // Tiempo entre dos ciclos del lazo (lo normal, poco más de CICLO_CONTROL_MS). loop()
 // comparte vuelta con el servidor web: un cliente lento lo alarga.
@@ -180,6 +189,7 @@ setops::Instantanea instantanea() {
   foto.diagnostico.memoria_libre_bytes = ESP.getFreeHeap();
   foto.diagnostico.memoria_minima_bytes = ESP.getMinFreeHeap();
   foto.diagnostico.hay_ciclo = ciclos_control.maximo(millis(), foto.diagnostico.ciclo_maximo_ms);
+  foto.diagnostico.arranques = registro.arranques();
   foto.pausa_activa = pausa.activa(foto.uptime_s);
   foto.pausa_restante_s = pausa.restante_s(foto.uptime_s);
   uint64_t ahora_ms = uptime_ms();
@@ -237,6 +247,17 @@ void setup() {
   Serial.printf("[setops] Motivo del reinicio: %s\n", motivo_reinicio);
 
   almacen::iniciar();
+  // Cierra el arranque anterior con el último uptime que guardó y apunta este. Luego el
+  // uptime vuelve a 0: si este arranque cae antes de una hora, duró menos de una hora.
+  registro = almacen::leer_registro();
+  uint32_t uptime_anterior_s = 0;
+  bool hay_uptime_anterior = almacen::leer_uptime(uptime_anterior_s);
+  registro.arrancar(motivo_reinicio, hay_uptime_anterior, uptime_anterior_s);
+  if (!almacen::guardar_registro(registro)) {
+    Serial.println("[nvs] No se pudo guardar el registro de arranques");
+  }
+  almacen::guardar_uptime(0);
+  Serial.printf("[setops] Arranque n.º %lu\n", static_cast<unsigned long>(registro.arranques()));
   consignas = almacen::leer_consignas();
   ajustes = almacen::leer_ajustes();
   fuera_de_servicio = almacen::leer_fuera_de_servicio();
@@ -262,6 +283,7 @@ void setup() {
   entorno.fuera_de_servicio = &fuera_de_servicio;
   entorno.guardar_fuera_de_servicio = almacen::guardar_fuera_de_servicio;
   entorno.historial = &historial;
+  entorno.registro = &registro;
   entorno.guardar_nombre = almacen::guardar_nombre;
   // PUT /api/nombre: mDNS se anuncia otra vez en marcha; si no arranca, se reinicia.
   entorno.anunciar_nombre = [](const std::string& nombre) {
@@ -323,9 +345,18 @@ void loop() {
   actualizador::atender(uptime_s());
   entorno.ota = actualizador::info();
 
+  // Una vez por hora, el uptime a la NVS: con él se cierra este arranque en el siguiente.
+  uint32_t hora_de_marcha = uptime_s() / PERIODO_UPTIME_S;
+  if (hora_de_marcha > hora_uptime_guardada) {
+    hora_uptime_guardada = hora_de_marcha;
+    almacen::guardar_uptime(uptime_s());
+  }
+
   if (servidor::reinicio_pendiente(ahora_ms)) {
     Serial.println("[setops] Configuración o firmware nuevos: reiniciando");
     salidas::apagar_todo();
+    // Un reinicio pedido sabe exactamente cuánto ha durado este arranque.
+    almacen::guardar_uptime(uptime_s());
     delay(100);
     ESP.restart();
   }

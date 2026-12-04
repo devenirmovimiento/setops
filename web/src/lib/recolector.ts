@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { motorAlertas, type MotorAlertas } from "./alertas";
+import { anotarArranques } from "./arranques";
 import { PAUSA_MAXIMA_S } from "./api-estacion/pausa";
 import {
   CAPACIDADES,
@@ -23,6 +24,7 @@ import {
   type Consignas,
   type EstadoEstacion,
   type InfoEstacion,
+  type RegistroArranques,
 } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
@@ -260,6 +262,17 @@ export class Recolector {
   private readonly rellenoIntentado = new Set<number>();
   /** Rellenos en marcha, en segundo plano: uno por estación como mucho. */
   private readonly rellenos = new Map<number, Promise<ResultadoRelleno | null>>();
+  /**
+   * `diagnostico.arranques` del último registro de arranques leído y anotado de cada
+   * estación (src/lib/arranques.ts): mientras no cambie, no se vuelve a pedir.
+   */
+  private readonly arranquesLeidos = new Map<number, number>();
+  /** El último registro de arranques leído de cada estación, para el panel en profundidad. */
+  private readonly registros = new Map<number, RegistroArranques>();
+  /** Lecturas del registro en marcha, en segundo plano: una por estación como mucho. */
+  private readonly lecturasRegistro = new Map<number, Promise<void>>();
+  /** Cuándo falló la última lectura del registro de cada estación: no se repite antes de un minuto. */
+  private readonly registroFallido = new Map<number, number>();
   private temporizador: NodeJS.Timeout | null = null;
   private readonly db: () => DatabaseSync;
   private readonly ahora: () => number;
@@ -320,6 +333,8 @@ export class Recolector {
       this.seguimientos.clear();
       // El otro proceso pudo caerse dejando un hueco: se vuelve a mirar el historial.
       this.rellenoIntentado.clear();
+      // El otro proceso pudo anotar arranques: se vuelve a mirar el registro.
+      this.arranquesLeidos.clear();
       this.alertas?.olvidarPendientes();
       console.info(`[setops] Este proceso (${this.instancia}) pasa a sondear las estaciones.`);
     } else if (!ahora && this.lider) {
@@ -489,7 +504,53 @@ export class Recolector {
     }
     this.vivos.set(estacion.id, vivo);
     this.rellenarSiToca(estacion, info?.capacidades ?? estacion.capacidades, cliente, estado);
+    this.leerRegistroSiToca(estacion, cliente, estado);
     return vivo;
+  }
+
+  /**
+   * Con la capacidad `registro`, lee `GET /api/registro` en el primer sondeo y cada vez que
+   * `diagnostico.arranques` cambia (la placa se ha reiniciado), y anota un evento por cada
+   * arranque que no se hubiera anotado (src/lib/arranques.ts). Va en segundo plano, como el
+   * relleno del histórico; si falla, se reintenta en el sondeo de al cabo de un minuto.
+   */
+  private leerRegistroSiToca(estacion: Estacion, cliente: ClienteEstacion, estado: EstadoEstacion): void {
+    const id = estacion.id;
+    const arranques = estado.diagnostico?.arranques;
+    if (arranques === undefined || !this.escribe() || this.lecturasRegistro.has(id)) return;
+    if (this.arranquesLeidos.get(id) === arranques) return;
+    const fallo = this.registroFallido.get(id);
+    if (fallo !== undefined && this.ahora() - fallo < REINTENTO_INFO_MS) return;
+    const lectura = cliente
+      .registro()
+      .then((registro) => {
+        if (this.enPausa.has(id) || !this.escribe()) return;
+        // El uptime de ahora: el registro se ha leído un instante después del estado.
+        const uptime_s = this.vivos.get(id)?.estado?.uptime_s ?? estado.uptime_s;
+        const r = anotarArranques(id, registro, { uptime_s, ahora_ms: this.ahora(), db: this.db() });
+        this.registros.set(id, registro);
+        this.arranquesLeidos.set(id, registro.arranques);
+        this.registroFallido.delete(id);
+        if (r.anotados > 0) console.info(`[setops] ${estacion.nombre}: ${r.anotados} arranques nuevos en su registro.`);
+      })
+      .catch((e: unknown) => {
+        this.registroFallido.set(id, this.ahora());
+        console.warn(`[setops] ${estacion.nombre}: no se ha podido leer su registro de arranques: ${(e as Error).message}`);
+      })
+      .finally(() => {
+        if (this.lecturasRegistro.get(id) === lectura) this.lecturasRegistro.delete(id);
+      });
+    this.lecturasRegistro.set(id, lectura);
+  }
+
+  /** El último registro de arranques leído de la estación, o `undefined` si aún no hay. */
+  registroArranques(estacionId: number): RegistroArranques | undefined {
+    return this.registros.get(estacionId);
+  }
+
+  /** Espera a que acaben las lecturas del registro de arranques en marcha (para tests y scripts). */
+  async registrosLeidos(): Promise<void> {
+    await Promise.all([...this.lecturasRegistro.values()]);
   }
 
   /**
@@ -644,7 +705,8 @@ export class Recolector {
     }
 
     if (anterior) {
-      if (estado.uptime_s < anterior.uptime_s) {
+      // Con la capacidad `registro` cada arranque lo anota leerRegistroSiToca, con su motivo.
+      if (estado.uptime_s < anterior.uptime_s && estado.diagnostico?.arranques === undefined) {
         this.anotar(estacionId, {
           tipo: "reinicio",
           gravedad: "aviso",

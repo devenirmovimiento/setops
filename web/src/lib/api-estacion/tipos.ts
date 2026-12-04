@@ -72,6 +72,7 @@ export const CAPACIDADES = {
   rafagas: "rafagas",
   historial: "historial",
   nombre: "nombre",
+  registro: "registro",
   deposito: "deposito",
 } as const;
 
@@ -256,6 +257,11 @@ export interface Diagnostico {
   memoria_minima_bytes: number;
   /** Mayor tiempo entre dos ciclos del lazo en el último minuto; `null` sin medida aún. */
   ciclo_maximo_ms: number | null;
+  /**
+   * Cuántas veces ha arrancado la placa, este arranque incluido (capacidad `registro`).
+   * Falta en los firmwares sin esa capacidad.
+   */
+  arranques?: number;
 }
 
 /**
@@ -365,6 +371,30 @@ export interface HistorialEstacion {
   /** `desde_s` de la página siguiente; `null` si no quedan más. */
   siguiente_s: number | null;
 }
+
+/** Un arranque de `GET /api/registro` (capacidad `registro`). */
+export interface ArranquePlaca {
+  /** Número de arranque, desde 1. */
+  n: number;
+  /** Por qué arrancó esa vez: las cadenas de `diagnostico.motivo_reinicio`. */
+  motivo: MotivoReinicio;
+  /**
+   * Cuánto estuvo encendida en ese arranque, un mínimo (la placa guarda su uptime una vez
+   * por hora). `null` en el arranque en curso.
+   */
+  duracion_s: number | null;
+}
+
+/** `GET /api/registro`: los últimos 16 arranques que la placa guarda en su NVS. */
+export interface RegistroArranques {
+  /** Arranques contados, este incluido: el `n` del último de `reinicios`. */
+  arranques: number;
+  /** Del más viejo al más nuevo; el último es el arranque en curso. */
+  reinicios: ArranquePlaca[];
+}
+
+/** Arranques que guarda la placa en su registro. */
+export const CAPACIDAD_REGISTRO = 16;
 
 export interface Consignas {
   humedad: {

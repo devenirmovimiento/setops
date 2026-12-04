@@ -451,7 +451,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Histórico (`#historico`) | Últimas 24 h, tres gráficas (humedad, CO₂ y temperatura), sin selector: `?rango=` no cuenta | Selector de periodo, gráfica de VPD, leyenda y CSV |
   | Configuración | | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`) |
   | Mantenimiento | | Prueba de salidas (`#prueba`) y firmware (`#firmware`) |
-  | Registro | Los 5 últimos eventos (`#eventos`) | 20 eventos con el enlace a todos, y la explicación de las alertas con las resueltas (`#alertas`) |
+  | Registro | Los 5 últimos eventos (`#eventos`) | 20 eventos con el enlace a todos, los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa), y la explicación de las alertas con las resueltas (`#alertas`) |
   | Zona de peligro | | «Quitar de la lista…» (`#quitar`) |
 
   **En día a día el panel no pregunta nada a la placa:** todo sale del recolector, de la
@@ -540,6 +540,31 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     30 min de lecturas del historial de la estación…»).
   - Una estación recién dada de alta que ya llevaba horas encendida entra así con hasta
     24 h de histórico anteriores al alta.
+- **Registro de arranques** (`src/lib/arranques.ts`): un firmware con la capacidad
+  `registro` guarda en su NVS sus últimos 16 arranques, con el motivo y cuánto estuvo
+  encendido en cada uno (`GET /api/registro`), y dice cuántos lleva en
+  `diagnostico.arranques` de `/api/estado`. El recolector lee ese registro en segundo plano
+  en el primer sondeo bueno (tras arrancar la web o tomar el relevo) y cada vez que
+  `diagnostico.arranques` cambia, y anota un evento `reinicio` por cada arranque que no
+  hubiera anotado: «Arranque n.º 7: perro guardián (el firmware se colgó) (el arranque
+  anterior duró al menos 3 h)», de gravedad «info» si fue un reinicio pedido o un
+  encendido y «aviso» si no. Detalles:
+  - La columna **`estaciones.ultimo_arranque`** guarda el número del último arranque
+    anotado: un reinicio de la web o dos procesos no repiten ninguno, y los que pasaron con
+    la web apagada se anotan al volver a verla. **La primera vez** que lee el registro de
+    una estación (columna vacía) solo toma nota del número: los arranques de antes de
+    vigilarla no se anotan, porque no se sabe cuándo fueron.
+  - Hora del evento: el arranque en curso empezó hace `uptime_s`; los anteriores se sitúan
+    hacia atrás restando lo que duró cada uno, que es un mínimo (la placa guarda su uptime
+    una vez por hora), así que esas horas son aproximadas (`datos.hora_aproximada`).
+  - Si la placa ha olvidado arranques (más de 16 desde la última vez), el primero que se
+    anota dice cuántos faltan (`datos.perdidos`). Si su contador es menor que el anotado
+    (NVS borrada), todo lo que trae se toma por nuevo.
+  - Si la lectura falla, se reintenta en el sondeo de al cabo de un minuto. Un firmware sin
+    la capacidad sigue como antes: el reinicio se anota al ver que `uptime_s` baja, sin
+    motivo.
+  - Más de 3 arranques en 24 h dan la alerta `reinicios_repetidos` («Alertas y
+    notificaciones»).
 - **Exportar a CSV** (`GET /estaciones/<id>/exportar.csv?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`,
   al pie del histórico del panel y en cada tarjeta de la portada): las lecturas tal cual
   se guardaron, una por minuto y sin promediar, de los días pedidos (ambos incluidos, en
@@ -895,7 +920,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   el registro de lo que ha pasado en cada estación, en la tabla `eventos`
   (`src/lib/eventos.ts`). El recolector anota los **cambios**, no el estado de cada
   sondeo: desconexión (con el mismo umbral de 25 s que el aviso) y reconexión, inicio y
-  fin de cada fallo de sensor o de actuador sin efecto, reinicio de la estación (`uptime_s` baja), actuador que
+  fin de cada fallo de sensor o de actuador sin efecto, reinicio de la estación (ver
+  «Registro de arranques» justo debajo), actuador que
   llega a su `tiempo_maximo`, cambio de versión de firmware, otra estación (otra MAC)
   respondiendo en su dirección y los minutos recuperados del historial de la placa
   (`historial_recuperado`). La web anota también el alta y cada cambio de consignas
@@ -941,6 +967,7 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | *(caja fuera de servicio)* | con `fuera_de_servicio: true` en `/api/estado` no saltan las de humedad, temperatura y CO₂, ni la de actuador en tiempo máximo, ni la de actuador sin efecto: la caja no regula a propósito. Las de **sin conexión**, **fallo de sensor** y **reinicio** siguen: la placa sigue encendida y midiendo, y conviene saberlo antes de volver a usarla | las de clima y de actuadores que estuvieran activas se resuelven al ponerla fuera de servicio (no se repiten durante semanas); al reactivarla las esperas empiezan de cero | |
 | Actuador en tiempo máximo | un mismo actuador llega a `tiempo_maximo` 3 veces en una hora (se cuentan sus eventos `tiempo_maximo` del registro) | hay menos de 3 en la última hora | `SETOPS_ALERTA_TIEMPO_MAXIMO_VECES` (3) y `SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN` (60) |
 | Reinicio por perro guardián o caída de tensión | `diagnostico.motivo_reinicio` es `perro_guardian` o `caida_tension` y la estación lleva menos de 30 min en marcha; sin espera | aguanta 30 min sin volver a reiniciarse | `SETOPS_ALERTA_REINICIO_MIN` (30) |
+| Reinicios repetidos (`reinicios_repetidos`) | hay más de 3 eventos `reinicio` en las últimas 24 h (del registro de arranques de la placa o, con un firmware sin él, de la bajada de `uptime_s`); gravedad «aviso», sin espera. Sale de los eventos: se evalúa aunque la estación no responda o esté fuera de servicio | quedan 3 o menos en las últimas 24 h | `SETOPS_ALERTA_REINICIOS_VECES` (3; entero, desde 1) |
 | Sensor congelado (`sensor_congelado`, clave `humedad` o `temperatura`) | la humedad o la temperatura de control repiten exactamente el mismo valor en todas las lecturas por minuto de los últimos 45 min y en ese tiempo ha estado encendido algún actuador de esa magnitud (un atomizador para la humedad, el calentador para la temperatura) | una lectura distinta, o sin valor (eso ya es un fallo de sensor) | `SETOPS_ALERTA_CONGELADO_MIN` (45; mínimo 5) |
 | Los sensores discrepan (`sensores_discrepan`) | la temperatura del SHT45 y la del SCD40 se llevan más de 3 °C durante 30 min seguidos. La humedad no se compara: el SCD40 mide mal por encima del 90 % | vuelven a estar a 3 °C o menos | `SETOPS_ALERTA_DISCREPANCIA_MIN` (30) |
 | El CO₂ no baja (`co2_no_baja`) | el ventilador ha estado encendido más del 80 % de los últimos 30 min y el CO₂ no ha bajado 50 ppm entre la primera lectura de ese tiempo y la última (filtro saturado o ventilador parado). Por debajo de 600 ppm no salta: cerca del aire de fuera no puede bajar más | el CO₂ baja 50 ppm o el ventilador descansa | `SETOPS_ALERTA_CO2_NO_BAJA_MIN` (30; mínimo 5) |
@@ -1088,6 +1115,13 @@ minuto de las últimas 24 h, en memoria y con la misma paginación (`desde_s`, `
 se vacía, como en la placa. La web rellena con esos datos los huecos de su histórico
 («Panel e histórico», «Huecos rellenados con el historial de la placa»): para probarlo,
 para la web unos minutos con el simulador en marcha y vuelve a arrancarla.
+Y el registro de arranques (`GET /api/registro`, capacidad `registro`, y
+`diagnostico.arranques` en el estado): cada `reiniciar()` cierra el arranque en curso con
+la duración que habría guardado la placa (en horas enteras, o la exacta si es un reinicio
+pedido) y apunta uno nuevo, hasta 16; sobrevive a los reinicios simulados pero no a
+reiniciar el simulador, que empieza en el arranque 1 por encendido. Escribe
+`reinicio [motivo]` (y Enter) en su terminal para reiniciar las estaciones simuladas
+(`perro_guardian` si no se dice).
 Con `--token` anuncia `auth: "token"` y `PUT /api/consignas`, `PUT /api/ajustes`,
 `PUT /api/servicio`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` responden `401` sin `Authorization: Bearer` con la contraseña
 de `--clave-ota` (por defecto `simulador`), como una placa con esa casilla marcada: en el
@@ -1120,7 +1154,7 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 | --- | --- | --- |
 | `deposito-que-se-vacia` | El depósito arranca con 60 ml (u otro volumen con `--deposito-ml`) y se vacía a los pocos minutos | La humedad cae y, tras tres ciclos al máximo, los atomizadores quedan en «sin efecto» |
 | `wifi-inestable` | Señal de unos −84 dBm y, cada 10 minutos, tres ratos sin responder: 15, 45 y 90 s (en los minutos 2, 5 y 8). El control sigue | La estación deja de contestar a ratos y vuelve sola |
-| `reinicios` | Cada 10 minutos la placa se reinicia: `uptime_s` a cero, `motivo_reinicio: "perro_guardian"`, pausa y prueba perdidas y 5 s sin responder | El motivo del reinicio en el diagnóstico y un evento «reinicio» cada vez |
+| `reinicios` | Cada 10 minutos la placa se reinicia: `uptime_s` a cero, `motivo_reinicio: "perro_guardian"`, pausa y prueba perdidas y 5 s sin responder. Cada reinicio entra en su registro de arranques (`GET /api/registro`); a mano, `reinicio [motivo]` en la terminal | El motivo del reinicio en el diagnóstico, un evento «reinicio» cada vez con su número de arranque y, al cuarto en 24 h, la alerta de reinicios repetidos |
 | `sensor-intermitente` | Fallan lecturas sueltas: dos seguidas del SHT45 cada minuto y dos del SCD40 cada dos. Nunca tres, que es lo que da un sensor por caído | Nada: `ok` sigue en `true` y `fallos` vacío; solo crece `edad_s` (hasta 2 s y 14 s) |
 | `puerta-abierta` | Cada 20 minutos (la primera vez a los 10) la puerta queda abierta 3 minutos y el clima se va al de fuera. A mano: `f puerta` y `r puerta` en la terminal | Humedad y CO₂ caen de golpe y, con la puerta cerrada, vuelven a consigna |
 | `cable-scl-suelto` | Cada 10 minutos (la primera vez al minuto 1) el cable SCL queda suelto 2 minutos: no contesta ningún sensor y la estación diagnostica el bus. A mano: `f bus` y `r bus` en la terminal, o `--bus CODIGO` para arrancar con cualquiera de los seis códigos | El aviso «Bus I²C: El SCL (GPIO22) no tiene nada conectado…» delante de los dos «no responde», y desaparece solo al volver el cable |
@@ -1212,6 +1246,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/ajustes-en-cache.ts` | Ajustes de la instalación del panel, guardados un minuto por estación para no pedirlos a la placa en cada refresco |
 | `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día, en pausa o sin respuesta, con la hora de los datos |
 | `src/lib/relleno-historial.ts` | Relleno de los huecos del histórico con el historial que guarda la estación (`/api/historial`) |
+| `src/lib/arranques.ts` | Eventos de los arranques de la placa que la web no había anotado (`/api/registro`) |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar y retención (`SETOPS_RETENCION_DIAS`) |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |

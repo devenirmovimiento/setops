@@ -22,6 +22,7 @@ import { validarServicio } from "../src/lib/api-estacion/servicio";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
 import {
   CAPACIDADES,
+  CAPACIDAD_REGISTRO,
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
   ORIGEN_BUS,
@@ -38,6 +39,7 @@ import {
   type CalibracionCo2,
   type Consignas,
   type MotivoReinicio,
+  type RegistroArranques,
   type EstadoActuador,
   type EstadoEstacion,
   type FalloSensor,
@@ -365,6 +367,19 @@ export class EstacionSimulada {
   readonly conRafagas: boolean;
   /** Si es `false` imita un firmware sin el historial de lecturas: ni la capacidad ni la ruta. */
   conHistorial = true;
+  /**
+   * Si es `false` imita un firmware sin el registro de arranques: ni la capacidad, ni la
+   * ruta, ni `diagnostico.arranques`.
+   */
+  conRegistro = true;
+  /**
+   * Registro de arranques (`GET /api/registro`), como el de la NVS del firmware: sobrevive
+   * a `reiniciar()` pero no a reiniciar el simulador. Empieza con el arranque 1 en curso.
+   */
+  private readonly arranques: RegistroArranques = {
+    arranques: 1,
+    reinicios: [{ n: 1, motivo: "encendido", duracion_s: null }],
+  };
   /** Salidas activas a nivel bajo (relés sin puente H/L), como el entorno `esp32dev-reles`. Se cambia en los tests. */
   activoBajo: Partial<Record<IdActuador, boolean>> = {};
   /** Partición de aplicación en marcha; cambia con cada actualización. */
@@ -737,6 +752,7 @@ export class EstacionSimulada {
         ...(this.conRafagas ? [CAPACIDADES.rafagas] : []),
         ...(this.conHistorial ? [CAPACIDADES.historial] : []),
         ...(this.conNombre ? [CAPACIDADES.nombre] : []),
+        ...(this.conRegistro ? [CAPACIDADES.registro] : []),
         ...(this.conDeposito ? [CAPACIDADES.deposito] : []),
       ],
       ...(this.conOta
@@ -776,6 +792,7 @@ export class EstacionSimulada {
    * (pausa, prueba, bloqueos) perdido. El clima de la caja y lo guardado siguen como estaban.
    */
   reiniciar(motivo: MotivoReinicio): void {
+    this.apuntarArranque(motivo);
     this.motivoReinicio = motivo;
     this.uptime_s = 0;
     this.ultimaLectura = { sht45: 0, scd40: 0 };
@@ -792,6 +809,27 @@ export class EstacionSimulada {
     // Un bus averiado lo sigue estando al arrancar, y `desde_s` cuenta desde el arranque.
     if (this.falloBus) this.falloBus.desde_s = 0;
     for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
+  }
+
+  /**
+   * Cierra el arranque en curso y apunta uno nuevo, como el firmware: la duración es el
+   * último uptime que habría guardado (una vez por hora), salvo en un reinicio pedido, que
+   * la guarda justo antes.
+   */
+  private apuntarArranque(motivo: MotivoReinicio): void {
+    const r = this.arranques;
+    const ultimo = r.reinicios.at(-1);
+    if (ultimo && ultimo.duracion_s === null) {
+      ultimo.duracion_s = motivo === "reinicio_pedido" ? Math.floor(this.uptime_s) : Math.floor(this.uptime_s / 3600) * 3600;
+    }
+    r.arranques += 1;
+    r.reinicios.push({ n: r.arranques, motivo, duracion_s: null });
+    if (r.reinicios.length > CAPACIDAD_REGISTRO) r.reinicios.shift();
+  }
+
+  /** `GET /api/registro`: los últimos arranques, del más viejo al más nuevo. */
+  registroArranques(): RegistroArranques {
+    return structuredClone(this.arranques);
   }
 
   /**
@@ -1328,6 +1366,7 @@ export class EstacionSimulada {
         memoria_minima_bytes: 151_208,
         // Como el firmware: un ciclo cada 250 ms, alguno algo más largo.
         ciclo_maximo_ms: this.uptime_s > 0 ? 250 + (this.uptime_s % 13) : null,
+        ...(this.conRegistro ? { arranques: this.arranques.arranques } : {}),
       },
       ...(this.conPausa ? { pausa: this.pausa() } : {}),
       ...(this.conPrueba ? { prueba: this.prueba() } : {}),
@@ -1462,6 +1501,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       ...(estacion.conServicio ? { "/api/servicio": ["GET", "PUT"] } : {}),
       ...(estacion.conNombre ? { "/api/nombre": ["PUT"] } : {}),
       ...(estacion.conHistorial ? { "/api/historial": ["GET"] } : {}),
+      ...(estacion.conRegistro ? { "/api/registro": ["GET"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -1479,6 +1519,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/estado") return enviar(res, 200, estacion.estado());
       if (ruta === "/api/ajustes") return enviar(res, 200, estacion.ajustes);
       if (ruta === "/api/servicio") return enviar(res, 200, estacion.servicio());
+      if (ruta === "/api/registro") return enviar(res, 200, estacion.registroArranques());
       if (ruta === "/api/historial") {
         const consulta = validarConsultaHistorial(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
         if (!consulta.ok) {

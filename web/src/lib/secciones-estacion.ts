@@ -85,6 +85,13 @@ export const SECCIONES_ESTACION = [
   { id: "prueba", titulo: "Probar salidas", grupo: "mantenimiento", nivel: "profundo", enProfundidad: "la prueba de salidas" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento", nivel: "profundo", enProfundidad: "la actualización del firmware" },
   { id: "eventos", titulo: "Eventos", grupo: "registro", nivel: "diario", enProfundidad: "el resto de los eventos" },
+  {
+    id: "arranques",
+    titulo: "Arranques",
+    grupo: "registro",
+    nivel: "profundo",
+    enProfundidad: "los últimos arranques de la placa, con su motivo",
+  },
   { id: "alertas", titulo: "Alertas", grupo: "registro", nivel: "profundo", enProfundidad: "las alertas resueltas" },
   { id: "informe", titulo: "Informe semanal", grupo: "registro", nivel: "profundo", enProfundidad: "el informe semanal" },
   { id: "quitar", titulo: "Quitar", grupo: "peligro", nivel: "profundo", enProfundidad: "quitar la estación" },

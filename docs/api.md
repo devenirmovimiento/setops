@@ -56,7 +56,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
-| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,deposito` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -76,6 +76,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `GET` | `/api/info` | Identidad de la estación |
 | `GET` | `/api/estado` | Lecturas, actuadores y fallos |
 | `GET` | `/api/historial` | Una muestra por minuto de las últimas 24 h, guardadas en la memoria de la estación |
+| `GET` | `/api/registro` | Los últimos 16 arranques de la placa: motivo y cuánto estuvo encendida |
 | `GET` | `/api/consignas` | Consignas en uso |
 | `PUT` | `/api/consignas` | Cambiar consignas |
 | `GET` | `/api/ajustes` | Ajustes de la instalación (calentador, altitud, autocalibración del CO₂) |
@@ -107,7 +108,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "deposito"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -147,6 +148,7 @@ para que la web no tenga que deducirlo de `version`:
 | `prueba` | `POST /api/prueba`, los grupos `prueba` y `actuadores.<id>.salida` de `GET /api/estado` y el motivo `prueba` de los actuadores. Que el firmware lo sepa hacer no quiere decir que se pueda usar: hace falta que la estación tenga contraseña de actualización (`ota.habilitado`) |
 | `historial` | `GET /api/historial`: las muestras por minuto de las últimas 24 h que la estación guarda en memoria |
 | `nombre` | `PUT /api/nombre`: cambiar el nombre de la estación sin pasar por el portal. Sin ella, el nombre solo se cambia en el portal de configuración (botón BOOT 3 s) |
+| `registro` | `GET /api/registro` y `diagnostico.arranques` de `GET /api/estado`: los últimos arranques de la placa, guardados en la NVS |
 | `deposito` | Sensor opcional de nivel del depósito: el ajuste `deposito_sensor` de `/api/ajustes`, el grupo `sensores.deposito` de `GET /api/estado`, el motivo `sin_agua` de los atomizadores y el fallo `{"sensor": "deposito", "codigo": "sin_agua"}`. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 
 Reglas:
@@ -161,7 +163,7 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba`, `fuera_de_servicio`, `rafagas`, `historial` y `nombre`. Reproduce también el
+  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba`, `fuera_de_servicio`, `rafagas`, `historial`, `nombre` y `registro`. Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`), un firmware anterior a las
   ráfagas (`--sin-rafagas`) y uno que no sabe cambiar el nombre (`--sin-nombre`).
 
@@ -341,11 +343,12 @@ fallo:
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
 | `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo. Con los códigos `bus_…`, la primera medida mala de las líneas. Con `sin_agua`, la primera lectura sin agua de la racha (5 s antes de que se apaguen los atomizadores) |
 | `ota` | objeto | Igual que en `/api/info`: `habilitado`, `particion` y `confirmado`. Va al final, después de `fallos` (los ejemplos de arriba no lo muestran) |
-| `diagnostico` | objeto | Salud de la placa, detrás de `ota` (los ejemplos de arriba no lo muestran). Solo con la capacidad `diagnostico`: si falta, la web no muestra nada. Ejemplo: `{"motivo_reinicio": "perro_guardian", "memoria_libre_bytes": 182340, "memoria_minima_bytes": 151208, "ciclo_maximo_ms": 262}` |
+| `diagnostico` | objeto | Salud de la placa, detrás de `ota` (los ejemplos de arriba no lo muestran). Solo con la capacidad `diagnostico`: si falta, la web no muestra nada. Ejemplo: `{"motivo_reinicio": "perro_guardian", "memoria_libre_bytes": 182340, "memoria_minima_bytes": 151208, "ciclo_maximo_ms": 262, "arranques": 12}` |
 | `diagnostico.motivo_reinicio` | string | Por qué arrancó la placa la última vez, de `esp_reset_reason()`: `encendido` (al darle corriente o pulsar EN), `perro_guardian` (el firmware se colgó; también cuando el perro guardián de tareas salta por pánico), `caida_tension` (*brownout* o pico de tensión), `reinicio_pedido` (el propio firmware: tras cambiar la WiFi, el nombre o actualizar por OTA), `panico` (excepción del firmware) u `otro`. Cadenas estables en minúsculas y sin tildes; la web muestra tal cual las que no conozca |
 | `diagnostico.memoria_libre_bytes` | entero | Memoria dinámica (*heap*) libre ahora |
 | `diagnostico.memoria_minima_bytes` | entero | La menor memoria libre desde el arranque. Si baja día tras día, hay una fuga |
 | `diagnostico.ciclo_maximo_ms` | entero \| null | Mayor tiempo entre dos ciclos del lazo de control en el último minuto (ventana de entre 60 y 65 s). Lo normal es poco más de 250 ms; el lazo comparte `loop()` con el servidor web, así que un cliente lento lo alarga. `null` justo tras arrancar, antes de la primera medida |
+| `diagnostico.arranques` | entero | Cuántas veces ha arrancado la placa, este arranque incluido: el `n` del último de `GET /api/registro`. Solo con la capacidad `registro` (si falta, el campo no viene). Si sube entre dos sondeos, la placa se ha reiniciado aunque la web no viera bajar `uptime_s` |
 | `pausa` | objeto | Pausa de mantenimiento (`POST /api/pausa`), detrás de `diagnostico` (los ejemplos de arriba no lo muestran). Solo con la capacidad `pausa`. Ejemplo: `{"activa": true, "restante_s": 540}` |
 | `pausa.activa` | booleano | `true` mientras dura: todos los actuadores instalados van apagados con `motivo: "pausa"` |
 | `pausa.restante_s` | entero | Segundos que le quedan; `0` si no hay pausa |
@@ -526,7 +529,8 @@ desactivar desde la API:
   arrancar todo queda apagado.
 - **Firmware colgado**: un perro guardián reinicia la placa a los 30 s y arranca con
   todo apagado. La web lo ve como un `uptime_s` que vuelve a empezar y, con la capacidad
-  `diagnostico`, con `diagnostico.motivo_reinicio: "perro_guardian"`.
+  `diagnostico`, con `diagnostico.motivo_reinicio: "perro_guardian"`. Con la capacidad
+  `registro`, queda además en `GET /api/registro`.
 
 ### `GET /api/historial`
 
@@ -601,6 +605,54 @@ Detalles:
   filas seguidas puede haber más de `periodo_s`.
 - **Primer minuto**: la primera muestra tras arrancar es la de `uptime_s: 60`. Hasta
   entonces `muestras` va vacía.
+- Otros métodos: `405` con `Allow: GET`. Mientras arranca, `503 ocupado`.
+
+### `GET /api/registro`
+
+Los **últimos 16 arranques** de la placa, con el motivo de cada uno y cuánto estuvo
+encendida. A diferencia del historial, vive **en la NVS**: sobrevive a reinicios, cortes de
+luz y actualizaciones por WiFi. Solo con la capacidad `registro`. Sin autenticación, como
+los demás `GET`; no tiene parámetros.
+
+```http
+GET /api/registro HTTP/1.1
+```
+
+Respuesta `200`:
+
+```json
+{
+  "arranques": 12,
+  "reinicios": [
+    { "n": 10, "motivo": "encendido", "duracion_s": 907200 },
+    { "n": 11, "motivo": "caida_tension", "duracion_s": 3600 },
+    { "n": 12, "motivo": "perro_guardian", "duracion_s": null }
+  ]
+}
+```
+
+| Campo | Tipo | Significado |
+|---|---|---|
+| `arranques` | entero | Cuántas veces ha arrancado la placa desde que tiene registro, este arranque incluido. Es el `n` del último de `reinicios` y lo mismo que `diagnostico.arranques` de `GET /api/estado`. `0` solo si la lista está vacía |
+| `reinicios` | lista | Como mucho 16, **del más viejo al más nuevo**, con `n` estrictamente creciente. El último es siempre el arranque en curso |
+| `reinicios[].n` | entero | Número de arranque, desde 1. Puede haber huecos al principio: los más viejos se olvidan |
+| `reinicios[].motivo` | string | Por qué arrancó esa vez: las mismas cadenas que `diagnostico.motivo_reinicio` (`encendido`, `perro_guardian`, `caida_tension`, `reinicio_pedido`, `panico`, `otro`) |
+| `reinicios[].duracion_s` | entero \| null | Cuánto estuvo encendida la placa en ese arranque. `null` en el arranque en curso (su tiempo es `uptime_s` de `/api/estado`) y en uno que no se pudo cerrar |
+
+Detalles:
+
+- **La duración es un mínimo**: la placa guarda su `uptime_s` en la NVS al arrancar (0),
+  **una vez por hora** y antes de un reinicio pedido (actualización, cambio de WiFi o de
+  nombre). Al arrancar, cierra el arranque anterior con el último valor guardado. Tras un
+  corte de luz o un perro guardián se queda corta hasta en una hora (un arranque que
+  cayó antes de su primera hora sale con `0`); tras un reinicio pedido es exacta.
+- **Flash**: en marcha normal la placa escribe en la NVS una vez por hora (4 bytes) y el
+  registro entero una vez por arranque.
+- **Registro ilegible**: si lo guardado en la NVS no se puede leer (corrupto, de otro
+  formato), el registro empieza vacío y `arranques` vuelve a contar desde 1. Quien lo lea
+  ha de aceptar que `arranques` baje (por eso, o porque la placa sea otra).
+- **Sin hora**: la placa no tiene reloj de pared. Quien quiera fechar los arranques ha
+  de hacerlo al verlos: el en curso empezó hace `uptime_s`.
 - Otros métodos: `405` con `Allow: GET`. Mientras arranca, `503 ocupado`.
 
 ### `GET /api/consignas`

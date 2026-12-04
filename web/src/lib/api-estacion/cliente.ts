@@ -4,6 +4,7 @@
 import { normalizarMac, urlBase } from "./direccion";
 import { CAMPOS_HISTORIAL } from "./historial";
 import {
+  CAPACIDAD_REGISTRO,
   IDS_ACTUADOR,
   apiCompatible,
   motivoIncompatible,
@@ -27,6 +28,7 @@ import {
   type NivelDeposito,
   type Pausa,
   type Prueba,
+  type RegistroArranques,
   type Servicio,
 } from "./tipos";
 
@@ -257,6 +259,8 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
         memoria_minima_bytes: numero(d, "memoria_minima_bytes", "diagnostico."),
         ciclo_maximo_ms: numeroONulo(d, "ciclo_maximo_ms", "diagnostico."),
       };
+      // Solo con la capacidad `registro`.
+      if ("arranques" in d) diagnostico.arranques = enteroNoNegativo(d.arranques, "diagnostico.arranques");
     }
 
     // Opcional: solo lo mandan los firmwares con la capacidad `pausa`.
@@ -486,6 +490,50 @@ export function comprobarHistorial(v: unknown): HistorialEstacion {
   });
 }
 
+function enteroNoNegativo(n: unknown, ruta: string): number {
+  if (typeof n !== "number" || !Number.isInteger(n) || n < 0) {
+    throw new CampoInvalido(`${ruta} no es un entero mayor o igual que 0`);
+  }
+  return n;
+}
+
+/**
+ * Valida `GET /api/registro`: como mucho 16 arranques, con `n` desde 1 y estrictamente
+ * creciente, el último igual a `arranques`, y `duracion_s` entero o `null`. Los campos que
+ * la web no conoce se ignoran.
+ */
+export function comprobarRegistro(v: unknown): RegistroArranques {
+  return validar("/api/registro", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const arranques = enteroNoNegativo(campo(v, "arranques", ""), "arranques");
+    const lista = campo(v, "reinicios", "");
+    if (!Array.isArray(lista)) throw new CampoInvalido("reinicios no es una lista");
+    if (lista.length > CAPACIDAD_REGISTRO) {
+      throw new CampoInvalido(`reinicios tiene ${lista.length} arranques; como mucho son ${CAPACIDAD_REGISTRO}`);
+    }
+    let anterior = 0;
+    const reinicios = lista.map((r: unknown, i) => {
+      const ruta = `reinicios[${i}].`;
+      if (!esObjeto(r)) throw new CampoInvalido(`reinicios[${i}] no es un objeto`);
+      const n = enteroNoNegativo(campo(r, "n", ruta), `${ruta}n`);
+      if (n <= anterior) throw new CampoInvalido(`${ruta}n no es posterior al del arranque anterior`);
+      anterior = n;
+      const duracion = campo(r, "duracion_s", ruta);
+      return {
+        n,
+        motivo: texto(r, "motivo", ruta),
+        duracion_s: duracion === null ? null : enteroNoNegativo(duracion, `${ruta}duracion_s`),
+      };
+    });
+    if (anterior !== arranques) {
+      throw new CampoInvalido(
+        reinicios.length === 0 ? "arranques no es 0 y reinicios va vacía" : "el último de reinicios no es el arranque en curso",
+      );
+    }
+    return { arranques, reinicios };
+  });
+}
+
 export class ClienteEstacion {
   private readonly base: string;
   private readonly timeoutMs: number;
@@ -602,6 +650,14 @@ export class ClienteEstacion {
     if (opciones.limite !== undefined) consulta.set("limite", String(opciones.limite));
     const cadena = consulta.toString();
     return comprobarHistorial(await this.peticion("GET", `/api/historial${cadena ? `?${cadena}` : ""}`));
+  }
+
+  /**
+   * `GET /api/registro` (capacidad `registro`): los últimos 16 arranques de la placa, con
+   * su motivo y cuánto estuvo encendida en cada uno.
+   */
+  async registro(): Promise<RegistroArranques> {
+    return comprobarRegistro(await this.peticion("GET", "/api/registro"));
   }
 
   /** `GET /api/consignas`. */

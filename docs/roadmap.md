@@ -101,7 +101,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Prueba de salidas para la puesta en marcha (pendiente de decisión)
 - [x] Historial de lecturas en la placa (/api/historial)
 - [x] Rellenar los huecos del histórico con el historial de la placa
-- [ ] Registro persistente de arranques en la placa
+- [x] Registro persistente de arranques en la placa
 - [x] Sensor opcional de nivel del depósito
 - [ ] Sonda opcional de temperatura del sustrato
 - [ ] Potencia del ventilador por PWM

@@ -33,6 +33,7 @@ bool servicio_guardado_ok;
 int servicios_guardados;
 bool ultimo_servicio_guardado;
 Historial historial;  // estático, como en el firmware
+RegistroArranques registro;
 bool nombre_guardado_ok;
 int nombres_guardados;
 std::string ultimo_nombre_guardado;
@@ -67,6 +68,7 @@ Instantanea foto_base() {
   f.diagnostico.memoria_minima_bytes = 151208;
   f.diagnostico.hay_ciclo = true;
   f.diagnostico.ciclo_maximo_ms = 262;
+  f.diagnostico.arranques = 7;
   return f;
 }
 
@@ -199,6 +201,8 @@ void setUp() {
   };
   historial = Historial();
   entorno.historial = &historial;
+  registro = RegistroArranques();
+  entorno.registro = &registro;
   nombre_guardado_ok = true;
   nombres_guardados = 0;
   ultimo_nombre_guardado.clear();
@@ -227,7 +231,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"deposito\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -237,7 +241,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(12, lista.size());
+  TEST_ASSERT_EQUAL(13, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -249,10 +253,11 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::RAFAGAS, lista[8].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::HISTORIAL, lista[9].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::NOMBRE, lista[10].as<const char*>());
-  TEST_ASSERT_EQUAL_STRING(capacidad::DEPOSITO, lista[11].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::REGISTRO, lista[11].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::DEPOSITO, lista[12].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,deposito", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -280,7 +285,7 @@ void test_estado_con_todo_en_orden() {
       ACTUADORES_SIN_CONTROL + "\"fallos\":[],"
       "\"ota\":{\"habilitado\":false,\"particion\":null,\"confirmado\":true},"
       "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
-      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262},"
+      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262,\"arranques\":7},"
       "\"pausa\":{\"activa\":false,\"restante_s\":0},"
       "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
       "\"fuera_de_servicio\":false}";
@@ -322,7 +327,7 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
       "\"mensaje\":\"El SHT45 no responde en 0x44\",\"desde_s\":90047}],"
       "\"ota\":{\"habilitado\":true,\"particion\":\"app0\",\"confirmado\":true},"
       "\"diagnostico\":{\"motivo_reinicio\":\"encendido\",\"memoria_libre_bytes\":182340,"
-      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262},"
+      "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262,\"arranques\":7},"
       "\"pausa\":{\"activa\":false,\"restante_s\":0},"
       "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
       "\"fuera_de_servicio\":false}";
@@ -421,11 +426,12 @@ void test_estado_lleva_el_grupo_diagnostico() {
                    DeserializationError::Ok);
   JsonObjectConst diagnostico = d["diagnostico"];
   TEST_ASSERT_FALSE(diagnostico.isNull());
-  TEST_ASSERT_EQUAL(4, diagnostico.size());
+  TEST_ASSERT_EQUAL(5, diagnostico.size());
   TEST_ASSERT_EQUAL_STRING("perro_guardian", diagnostico["motivo_reinicio"].as<const char*>());
   TEST_ASSERT_EQUAL(190000, diagnostico["memoria_libre_bytes"].as<int>());
   TEST_ASSERT_EQUAL(188500, diagnostico["memoria_minima_bytes"].as<int>());
   TEST_ASSERT_TRUE(diagnostico["ciclo_maximo_ms"].isNull());
+  TEST_ASSERT_EQUAL(0, diagnostico["arranques"].as<int>());
 
   // Con un ciclo largo medido por la ventana de 60 s.
   MaximoVentana ventana;
@@ -912,6 +918,42 @@ void test_historial_sigue_abierto_con_token() {
   Respuesta r = pedir_historial();
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING("", r.autenticar.c_str());
+}
+
+void test_registro_de_arranques() {
+  Respuesta r = pedir("GET", "/api/registro");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"arranques\":0,\"reinicios\":[]}", r.cuerpo.c_str());
+
+  registro.arrancar(motivo_reinicio::ENCENDIDO, false, 0);
+  registro.arrancar(motivo_reinicio::PERRO_GUARDIAN, true, 10800);
+  r = pedir("GET", "/api/registro");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"arranques\":2,\"reinicios\":[{\"n\":1,\"motivo\":\"encendido\",\"duracion_s\":10800},"
+      "{\"n\":2,\"motivo\":\"perro_guardian\",\"duracion_s\":null}]}",
+      r.cuerpo.c_str());
+
+  // /api/estado lleva el mismo contador.
+  foto.diagnostico.arranques = registro.arranques();
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_EQUAL(2, d["diagnostico"]["arranques"].as<int>());
+}
+
+void test_registro_con_otros_metodos_da_405_mientras_arranca_503_y_sin_token() {
+  for (const char* metodo : {"POST", "PUT", "DELETE"}) {
+    Respuesta r = pedir(metodo, "/api/registro");
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("GET", r.allow.c_str());
+  }
+  // Una lectura: con token sigue abierta.
+  entorno.token = "clave-secreta-123";
+  Respuesta r = pedir("GET", "/api/registro");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("", r.autenticar.c_str());
+  entorno.registro = nullptr;
+  espera_error(pedir("GET", "/api/registro"), 503, "ocupado");
 }
 
 void test_ruta_que_no_existe() {
@@ -1838,6 +1880,8 @@ int main(int, char**) {
   RUN_TEST(test_estado_con_lectura_vieja_y_cada_codigo_de_fallo);
   RUN_TEST(test_estado_actuador_no_instalado_y_encendido);
   RUN_TEST(test_estado_lleva_el_grupo_diagnostico);
+  RUN_TEST(test_registro_de_arranques);
+  RUN_TEST(test_registro_con_otros_metodos_da_405_mientras_arranca_503_y_sin_token);
   RUN_TEST(test_get_consignas);
   RUN_TEST(test_put_parcial_del_contrato);
   RUN_TEST(test_put_acepta_content_type_con_charset);
