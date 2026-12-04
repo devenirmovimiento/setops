@@ -11,6 +11,7 @@ import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { motorAlertas, type MotorAlertas } from "./alertas";
 import { PAUSA_MAXIMA_S } from "./api-estacion/pausa";
 import {
+  CAPACIDADES,
   CODIGO_SIN_EFECTO,
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
@@ -34,6 +35,7 @@ import {
 } from "./eventos";
 import { liderActual, soltarLiderazgo, tomarLiderazgo } from "./lider";
 import { riesgoCondensacion } from "./psicrometria";
+import { instaladosDe, rellenarConHistorial, type ResultadoRelleno } from "./relleno-historial";
 import {
   actividadDe,
   agregarHoras,
@@ -246,6 +248,14 @@ export class Recolector {
   private readonly seguimientos = new Map<number, Seguimiento>();
   /** Estaciones que se están actualizando por OTA: no se les pregunta nada. */
   private readonly enPausa = new Set<number>();
+  /**
+   * Estaciones a las que ya se les ha pedido el historial para rellenar huecos desde la
+   * última vez que la web las perdió de vista. Se vacía al arrancar (está vacío) y al
+   * anotar una reconexión: un relleno que falla no se repite hasta la siguiente.
+   */
+  private readonly rellenoIntentado = new Set<number>();
+  /** Rellenos en marcha, en segundo plano: uno por estación como mucho. */
+  private readonly rellenos = new Map<number, Promise<ResultadoRelleno | null>>();
   private temporizador: NodeJS.Timeout | null = null;
   private readonly db: () => DatabaseSync;
   private readonly ahora: () => number;
@@ -304,6 +314,8 @@ export class Recolector {
       this.ultimaGuardada.clear();
       this.muestras.clear();
       this.seguimientos.clear();
+      // El otro proceso pudo caerse dejando un hueco: se vuelve a mirar el historial.
+      this.rellenoIntentado.clear();
       this.alertas?.olvidarPendientes();
       console.info(`[setops] Este proceso (${this.instancia}) pasa a sondear las estaciones.`);
     } else if (!ahora && this.lider) {
@@ -472,7 +484,57 @@ export class Recolector {
       vivo.avisoGrave = { tipo: "error_guardado", grave: true, mensaje };
     }
     this.vivos.set(estacion.id, vivo);
+    this.rellenarSiToca(estacion, info?.capacidades ?? estacion.capacidades, cliente, estado);
     return vivo;
+  }
+
+  /**
+   * Tras la primera respuesta buena de una estación (la web acaba de arrancar o de tomar
+   * el relevo) y tras cada reconexión, le pide su historial y rellena los minutos que
+   * falten en `lecturas` (src/lib/relleno-historial.ts). Va en segundo plano: el sondeo
+   * no lo espera. Si falla, se queda así hasta la siguiente reconexión.
+   */
+  private rellenarSiToca(
+    estacion: Estacion,
+    capacidades: string[] | null,
+    cliente: ClienteEstacion,
+    estado: EstadoEstacion,
+  ): void {
+    const id = estacion.id;
+    // Sin capacidades leídas aún no se sabe si tiene historial: se decide en otro sondeo.
+    if (this.rellenoIntentado.has(id) || capacidades === null || !this.escribe()) return;
+    if (this.rellenos.has(id)) return;
+    this.rellenoIntentado.add(id);
+    if (!capacidades.includes(CAPACIDADES.historial)) return;
+    const relleno = rellenarConHistorial(id, cliente, {
+      uptime_s: estado.uptime_s,
+      visto_s: this.ahora() / 1000,
+      instalados: instaladosDe(estado.actuadores),
+      db: this.db(),
+      ahora: this.ahora,
+      seguir: () => !this.enPausa.has(id) && this.escribe(),
+    })
+      .then((r) => {
+        if (r.minutos > 0) {
+          console.info(`[setops] ${estacion.nombre}: ${r.minutos} min recuperados del historial de la estación.`);
+        }
+        return r;
+      })
+      .catch((e: unknown) => {
+        console.warn(
+          `[setops] ${estacion.nombre}: no se ha podido rellenar el histórico con el historial de la estación: ${(e as Error).message}`,
+        );
+        return null;
+      })
+      .finally(() => {
+        if (this.rellenos.get(id) === relleno) this.rellenos.delete(id);
+      });
+    this.rellenos.set(id, relleno);
+  }
+
+  /** Espera a que acaben los rellenos del histórico que haya en marcha (para tests y scripts). */
+  async rellenosTerminados(): Promise<void> {
+    await Promise.all([...this.rellenos.values()]);
   }
 
   /** Pide `/api/info` si toca (primer sondeo, cada 10 min o tras un reinicio). */
@@ -541,6 +603,8 @@ export class Recolector {
       });
     } else {
       const sin_respuesta_s = Math.round((ahora - sinRespuestaDesde) / 1000);
+      // Lo que pasó mientras no respondía quizá lo tenga la estación en su historial.
+      this.rellenoIntentado.delete(estacionId);
       this.anotar(estacionId, {
         tipo: "reconexion",
         gravedad: "info",
@@ -763,6 +827,7 @@ export class Recolector {
         this.muestras.delete(id);
         this.infoPedida.delete(id);
         this.seguimientos.delete(id);
+        this.rellenoIntentado.delete(id);
       }
     }
     await Promise.all(estaciones.map((e) => this.sondearEstacion(e)));

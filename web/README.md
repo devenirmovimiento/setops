@@ -322,7 +322,8 @@ En la portada, día a día enseña de cada estación el nombre, la conexión, al
 avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada salida con
 su frase, el cultivo en curso y el enlace al panel. En profundidad, además: la línea
 dirección · MAC · firmware · origen, VPD y punto de rocío, tiempo en marcha, WiFi y último
-reinicio, «CSV de 30 días» y «Quitar de la lista…».
+reinicio y «CSV de 30 días». Quitar una estación no está en la portada: está en su panel,
+en profundidad.
 
 **Cómo declara su nivel una sección nueva:** la página lee el modo con
 `vistaDePagina(await searchParams)` (`src/lib/vista-servidor.ts`), pinta `FranjaVista`
@@ -330,7 +331,8 @@ arriba y decide en el servidor qué entra: lo de profundidad va dentro de
 `vista.vista === "profundo" ? … : null` (y lo que solo usa eso no se calcula en día a día).
 Cada cosa omitida se añade a la lista que recibe `PieProfundidad` («En profundidad hay
 además: …»), con el `id` de su sección como ancla si lo tiene; en la portada es
-`OMITIDO_PORTADA`, en `tarjeta-portada.tsx`. Los componentes compartidos con una página
+`OMITIDO_PORTADA`, en `tarjeta-portada.tsx`, y en el panel de una estación sale de la lista
+de secciones (`src/lib/secciones-estacion.ts`, ver «Panel de una estación»). Los componentes compartidos con una página
 que aún no distingue modos reciben `vista` opcional, y sin ella lo enseñan todo.
 
 ## Dar de alta estaciones
@@ -350,14 +352,16 @@ recolector lo nota por la `mac` de `/api/estado` (o de `/api/info` en firmwares 
 mandan), no guarda esas lecturas y lo muestra como aviso grave: «en esta dirección
 responde otra estación (<nombre>, <mac>)».
 
-**Quitar una estación.** El enlace **Quitar de la lista…** de su tarjeta no borra nada:
-lleva a `/estaciones/<id>/quitar`, que muestra su nombre, su MAC, cuántas lecturas tiene
+**Quitar una estación.** El enlace **Quitar de la lista…** está en el panel de la estación,
+en profundidad, al final («Zona de peligro», `/estaciones/<id>?vista=profundo#quitar`), y no
+en la portada. No borra nada: lleva a `/estaciones/<id>/quitar`, que muestra su nombre, su MAC, cuántas lecturas tiene
 guardadas y desde qué fecha (`resumenHistorico` en `src/lib/historico.ts`), cuántos
 cultivos tiene, en curso y cerrados (`contarCultivos` en `src/lib/cultivos.ts`), y avisa de
 que se borrarán. Solo **Quitar y borrar el histórico** la quita, y con ella todo lo suyo
 (lecturas por minuto y por hora, eventos, alertas, cultivos y su diario: `ON DELETE
 CASCADE`); luego vuelve a la portada. La acción `eliminar` exige el campo oculto
-`confirmar` de ese formulario y sin él no hace nada. Funciona sin JavaScript. Si quieres
+`confirmar` de ese formulario y sin él no hace nada. «Cancelar» vuelve al panel. Funciona
+sin JavaScript. Si quieres
 conservar el histórico, descarga antes el CSV o una copia de la base de datos. Una
 estación que siga anunciándose por mDNS vuelve a darse de alta sola, pero sin histórico.
 
@@ -431,6 +435,34 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   refresco pregunta al servidor con un `HEAD` al manifiesto, que no cuesta nada: si no
   contesta no refresca, porque un refresco que falla por la red hace que Next cargue la
   página entera y el navegador se quede en su pantalla de error en vez de avisar.
+- **Secciones del panel, por grupos y por modo** (`src/lib/secciones-estacion.ts`): una
+  lista única dice qué secciones tiene `/estaciones/<id>`, en qué grupo va cada una y su
+  nivel mínimo (`diario` o `profundo`). De ella salen el orden en que se pintan, el índice
+  de anclas y el pie «En profundidad hay además»; la página
+  (`src/app/estaciones/[id]/page.tsx`) solo le da contenido a cada `id`. Una sección nueva
+  se añade a la lista y a la página con el mismo `id`: `tests/panel-estacion.test.ts`
+  falla si hay un `<section id>` fuera de la lista o una entrada sin su sección.
+
+  | Grupo | Día a día | En profundidad, además |
+  |---|---|---|
+  | Ahora (`#ahora`) | Las tres medidas con objetivo y estado, cada salida con su frase, alertas activas, avisos y la nota de pausa | El índice, la línea dirección · MAC · firmware, VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
+  | Acciones | Pausar o reanudar (`#pausa`), poner o quitar fuera de servicio (`#servicio`) y «Anotar» si hay cultivo (`#anotar`) | El párrafo que explica la pausa y el servicio |
+  | Cultivo (`#cultivo`) | Nombre, día, fase actual y siguiente (`lineaDeTiempo`) y cosecha | |
+  | Histórico (`#historico`) | Últimas 24 h, tres gráficas (humedad, CO₂ y temperatura), sin selector: `?rango=` no cuenta | Selector de periodo, gráfica de VPD, leyenda y CSV |
+  | Configuración | | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`) |
+  | Mantenimiento | | Prueba de salidas (`#prueba`) y firmware (`#firmware`) |
+  | Registro | Los 5 últimos eventos (`#eventos`) | 20 eventos con el enlace a todos, y la explicación de las alertas con las resueltas (`#alertas`) |
+  | Zona de peligro | | «Quitar de la lista…» (`#quitar`) |
+
+  **En día a día el panel no pregunta nada a la placa:** todo sale del recolector, de la
+  caché del histórico y de la base de datos. La lectura de los ajustes de la instalación
+  (`GET /api/ajustes`, con su caché de un minuto) y la consulta de alertas resueltas solo
+  se hacen en profundidad. En profundidad, el índice va bajo el nombre de la estación, con
+  un ancla por sección pintada; en el móvil es una línea que se desplaza en horizontal. Los
+  enlaces de periodo conservan `?vista=` (`?rango=7d&vista=profundo`), y desde el día a día
+  lo que lleva a algo de profundidad enlaza con `?vista=profundo#<id>`. Las migas son
+  «Estaciones › caja1», y «… › Eventos» y «… › Quitar» en sus páginas; el título de la
+  pestaña lleva el nombre de la estación en las tres («caja1 · Estaciones · setops»).
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada una con su objetivo y su estado frente a él (como en la portada), cada
   actuador con su frase de qué hace y por qué (ver «Qué hace cada salida») y las gráficas de HR, CO₂ y temperatura de las
@@ -444,7 +476,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   La página se refresca cada 5 s, pero cada gráfica se recalcula como mucho una vez por
   cubo (una vez por minuto en 24 h, una vez al día local en 1 año): el resultado se
   guarda en memoria, por estación, rango y zona.
-  Los ratos sin datos (estación o web apagadas) salen como huecos. Bajo cada gráfica,
+  Los ratos sin datos (estación apagada, o web apagada sin que la placa los guardara:
+  ver «Huecos rellenados con el historial de la placa») salen como huecos. Bajo cada gráfica,
   en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
   desplegable con la media de cada hora, para quien no ve la gráfica.
 - **Qué hace cada salida** (`src/lib/explicacion.ts`, función pura `explicarActuador`): a
@@ -476,12 +509,45 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   temperatura, el panel y la portada muestran el aviso «Riesgo de condensación: el aire
   está casi saturado» (un aviso, no una alerta: no se notifica ni va al registro). El
   CSV no cambia: son las lecturas tal cual.
+- **Huecos rellenados con el historial de la placa** (`src/lib/relleno-historial.ts`): un
+  firmware con la capacidad `historial` guarda por su cuenta una muestra por minuto de sus
+  últimas 24 h (`GET /api/historial`, docs/api.md). Cuando la web **vuelve a ver** una
+  estación —el primer sondeo bueno tras arrancar la web (o tras tomar el relevo de otro
+  proceso) y cada vez que anota una reconexión— mira si le falta algún minuto ya cerrado
+  de las últimas 24 h y, si falta, pide ese historial y lo guarda en `lecturas`:
+  - **Solo vale dentro del mismo arranque de la placa.** La estación no tiene hora: una
+    muestra con `uptime_s = u` ocurrió en `ahora − (uptime_s de la respuesta − u)`. Un
+    reinicio vacía su historial, así que de antes del reinicio no se recupera nada y ese
+    rato sigue siendo un hueco. La hora queda con un minuto de tolerancia.
+  - **Nunca sobrescribe ni duplica**: solo entra un minuto que no tenga ya fila de esa
+    estación, sea del recolector o de un relleno anterior; repetirlo no cambia nada, y si
+    no falta ningún minuto ni siquiera se le pregunta a la placa. El minuto en curso lo
+    guarda el recolector, no el relleno.
+  - Las filas recuperadas llevan la columna **`origen = 'placa'`** (vacía en las
+    normales) y el `uptime_s` de su muestra. Traen temperatura, humedad, CO₂ (la media
+    del minuto, no un instante) y la fracción del minuto encendido de cada actuador
+    (vacía en los que no están instalados ahora). **Las consignas quedan vacías** —no se
+    sabe cuáles había: en ese tramo la gráfica no pinta la franja del objetivo—, igual
+    que la temperatura y la HR del SCD40 y `wifi_rssi_dbm`, y `fallos` va a 0.
+  - Va **en segundo plano**, sin que el sondeo lo espere, en páginas de 240 muestras
+    (seis para las 24 h), cada una en su transacción. Si falla (la placa deja de
+    responder, o empieza una actualización de firmware), lo ya guardado se queda y **se
+    reintenta en la siguiente reconexión** o al reiniciar la web, no antes.
+  - Al acabar **recalcula `lecturas_hora`** de las horas cerradas que ha tocado
+    (`rehacerHoras` en `src/lib/historico.ts`, que solo se usa aquí: el resto del código
+    nunca toca una hora ya resumida), vacía la caché de las gráficas de esa estación y
+    anota el evento `historial_recuperado` con los minutos recuperados («Recuperados
+    30 min de lecturas del historial de la estación…»).
+  - Una estación recién dada de alta que ya llevaba horas encendida entra así con hasta
+    24 h de histórico anteriores al alta.
 - **Exportar a CSV** (`GET /estaciones/<id>/exportar.csv?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`,
   al pie del histórico del panel y en cada tarjeta de la portada): las lecturas tal cual
   se guardaron, una por minuto y sin promediar, de los días pedidos (ambos incluidos, en
   la zona de `SETOPS_TZ`); sin fechas, de hace 30 días a hoy. Separador coma y punto
   decimal; la primera columna, `fecha_hora`, es ISO 8601 con el desfase de la zona
   (`2026-12-03T10:15:00+01:00`) y el resto se llaman como las columnas de `lecturas`.
+  La última, `origen`, va vacía en las lecturas normales y dice `placa` en las recuperadas
+  del historial de la estación (arriba).
   Lo que no hay (sensor caído, filas anteriores a una columna, actuador no instalado)
   va vacío. El archivo se llama `setops-<nombre>-<desde>-<hasta>.csv` y se genera por
   trozos mientras se descarga, así que un año entero no carga la memoria. Una fecha que
@@ -798,8 +864,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (`src/lib/eventos.ts`). El recolector anota los **cambios**, no el estado de cada
   sondeo: desconexión (con el mismo umbral de 25 s que el aviso) y reconexión, inicio y
   fin de cada fallo de sensor o de actuador sin efecto, reinicio de la estación (`uptime_s` baja), actuador que
-  llega a su `tiempo_maximo`, cambio de versión de firmware y otra estación (otra MAC)
-  respondiendo en su dirección. La web anota también el alta y cada cambio de consignas
+  llega a su `tiempo_maximo`, cambio de versión de firmware, otra estación (otra MAC)
+  respondiendo en su dirección y los minutos recuperados del historial de la placa
+  (`historial_recuperado`). La web anota también el alta y cada cambio de consignas
   o de ajustes de la instalación con los valores anterior y nuevo, y cada calibración del
   CO₂ con su corrección (o como aviso si no se sabe si se aplicó). Lo que hace falta para detectar los cambios vive en
   memoria: tras reiniciar la web, el primer sondeo de cada estación sirve de referencia y
@@ -946,9 +1013,9 @@ firmware y siempre con la contraseña de `--clave-ota`; el estado lleva `prueba`
 Y el historial de lecturas (`GET /api/historial`, capacidad `historial`): una muestra por
 minuto de las últimas 24 h, en memoria y con la misma paginación (`desde_s`, `limite` de
 240 como mucho, `siguiente_s`) que el firmware; al «reiniciarse» tras una actualización
-se vacía, como en la placa. La web todavía no usa esos datos: el cliente
-(`ClienteEstacion.historial()`) los pide y los valida, y rellenar con ellos los huecos
-del histórico es un paso posterior.
+se vacía, como en la placa. La web rellena con esos datos los huecos de su histórico
+(«Panel e histórico», «Huecos rellenados con el historial de la placa»): para probarlo,
+para la web unos minutos con el simulador en marcha y vuelve a arrancarla.
 Con `--token` anuncia `auth: "token"` y `PUT /api/consignas`, `PUT /api/ajustes`,
 `PUT /api/servicio`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` responden `401` sin `Authorization: Bearer` con la contraseña
 de `--clave-ota` (por defecto `simulador`), como una placa con esa casilla marcada: en el
@@ -1072,6 +1139,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/historico.ts` | Lecturas por minuto y resúmenes por hora: guardarlos y leerlos agregados por rango, y la caché del panel |
 | `src/lib/ajustes-en-cache.ts` | Ajustes de la instalación del panel, guardados un minuto por estación para no pedirlos a la placa en cada refresco |
 | `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día, en pausa o sin respuesta, con la hora de los datos |
+| `src/lib/relleno-historial.ts` | Relleno de los huecos del histórico con el historial que guarda la estación (`/api/historial`) |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar y retención (`SETOPS_RETENCION_DIAS`) |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
@@ -1098,6 +1166,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx`, `subnavegacion-cultivos.tsx` | Secciones de la cabecera y cuál es la actual, la página «Sistema», las migas y la subnavegación de Cultivos |
+| `src/lib/secciones-estacion.ts` | Lista única de las secciones del panel de una estación: grupo y nivel de cada una, orden, índice y pie del día a día |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |

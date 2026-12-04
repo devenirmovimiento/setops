@@ -31,6 +31,7 @@ export type TipoEvento =
   | "fuera_de_servicio"
   | "en_servicio"
   | "nombre"
+  | "historial_recuperado"
   | (string & {});
 
 export interface NuevoEvento {

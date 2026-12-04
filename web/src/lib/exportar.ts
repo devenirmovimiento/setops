@@ -33,6 +33,8 @@ export const COLUMNAS_CSV = [
   "scd40_humedad_pct",
   "wifi_rssi_dbm",
   "uptime_s",
+  // Vacío en las lecturas normales; `placa` en las recuperadas del historial de la estación.
+  "origen",
 ] as const;
 
 export const CABECERA_CSV = ["fecha_hora", ...COLUMNAS_CSV].join(",");

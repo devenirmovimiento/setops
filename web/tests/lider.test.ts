@@ -86,6 +86,8 @@ beforeEach(async () => {
   dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "setops-lider-"));
   ruta = path.join(dir, "setops.db");
   sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false });
+  // Sin historial en la placa: el relleno de huecos tiene sus tests (relleno-historial.test.ts).
+  sim.estacion.conHistorial = false;
   estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", conexion()).estacion;
   reloj = INICIO;
   vi.spyOn(console, "info").mockImplementation(() => {});

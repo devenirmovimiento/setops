@@ -18,6 +18,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   defecto), sin tocar otros archivos de la carpeta. Si la web estaba apagada a la hora, copia
   al arrancar si la última tiene más de 24 h; con dos procesos, copia solo uno. «Sistema» y
   `GET /api/salud` (`copia`) dicen cuándo fue la última y si falló.
+- La web rellena los huecos de su histórico con el historial que guarda la estación
+  (`GET /api/historial`, firmware con la capacidad `historial`): al arrancar y tras cada
+  reconexión pide las muestras por minuto de las últimas 24 h y guarda en `lecturas` los
+  minutos que le falten, con la columna nueva `origen = 'placa'` y sin consignas. Solo
+  recupera lo posterior al último reinicio de la placa, nunca pisa ni duplica una
+  lectura, recalcula los resúmenes por hora afectados y anota el evento
+  `historial_recuperado`. El CSV exporta la columna `origen`.
 - `npm run sembrar -- --dias 60` (`scripts/sembrar.ts`) llena la base de `SETOPS_DB` con
   datos de demostración: dos estaciones con la MAC del simulador, sus lecturas por minuto y
   por hora generadas con la estación simulada, un cultivo cerrado con cosechas, otro en curso,

@@ -5,8 +5,9 @@
 //
 // En día a día (src/lib/vista.ts) se omiten, sin llegar a pintarse: la línea dirección ·
 // MAC · firmware · origen, el VPD y el punto de rocío, el pie de diagnóstico (uptime, WiFi
-// y último reinicio), «CSV de 30 días» y «Quitar de la lista…». Si se añade o se quita algo
-// de esa lista, hay que cambiar también `OMITIDO_PORTADA` (el pie de la portada).
+// y último reinicio) y «CSV de 30 días». Si se añade o se quita algo de esa lista, hay que
+// cambiar también `OMITIDO_PORTADA` (el pie de la portada). Quitar la estación no está
+// aquí: está en su panel, en profundidad («Zona de peligro»).
 
 import Link from "next/link";
 import type { Alerta } from "@/lib/alertas";
@@ -29,7 +30,6 @@ export const OMITIDO_PORTADA: readonly Omitido[] = [
   { texto: "el punto de rocío y el déficit de presión de vapor" },
   { texto: "el tiempo en marcha, el WiFi y el último reinicio" },
   { texto: "el CSV de 30 días" },
-  { texto: "quitar una estación de la lista" },
 ];
 
 export function TarjetaPortada(props: {
@@ -101,11 +101,6 @@ export function TarjetaPortada(props: {
             </a>
           ) : null}
         </span>
-        {profundo ? (
-          <Link href={`/estaciones/${estacion.id}/quitar`} className="discreto">
-            Quitar de la lista…
-          </Link>
-        ) : null}
       </div>
     </li>
   );

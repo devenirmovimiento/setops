@@ -1,22 +1,38 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { contarCultivos } from "@/lib/cultivos";
 import { CONFIRMACION_QUITAR, buscarEstacion } from "@/lib/estaciones";
 import { resumenHistorico } from "@/lib/historico";
+import { enlaceVista } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { eliminar } from "../../../acciones";
+import { Migas } from "../../../componentes/migas";
 
 export const dynamic = "force-dynamic";
+
+type Parametros = { params: Promise<{ id: string }> };
+
+function estacionPedida(id: string) {
+  return /^\d+$/.test(id) ? buscarEstacion(Number(id)) : null;
+}
+
+/** Título de la pestaña: «Quitar · caja1 · Estaciones · setops». */
+export async function generateMetadata({ params }: Parametros): Promise<Metadata> {
+  const estacion = estacionPedida((await params).id);
+  return { title: estacion ? `Quitar · ${estacion.nombre} · Estaciones` : "Estación no encontrada" };
+}
 
 /**
  * Confirmación para quitar una estación. Es una página aparte (y no un diálogo) para que
  * funcione sin JavaScript: el formulario lleva el campo oculto `confirmar`, sin el cual la
  * acción `eliminar` no borra nada.
  */
-export default async function QuitarEstacion({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const estacion = /^\d+$/.test(id) ? buscarEstacion(Number(id)) : null;
+export default async function QuitarEstacion({ params }: Parametros) {
+  const estacion = estacionPedida((await params).id);
   if (!estacion) notFound();
+  // Se llega desde «Quitar esta estación», que solo está en el panel en profundidad: allí se vuelve.
+  const panel = enlaceVista(`/estaciones/${estacion.id}`, {}, "profundo", "quitar");
   const resumen = resumenHistorico(estacion.id);
   const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zonaHoraria(), dateStyle: "long", timeStyle: "short" });
   const lecturas = resumen.lecturas.toLocaleString("es-ES");
@@ -25,9 +41,13 @@ export default async function QuitarEstacion({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <p className="migas">
-        <Link href={`/estaciones/${estacion.id}`}>← {estacion.nombre}</Link>
-      </p>
+      <Migas
+        niveles={[
+          { texto: "Estaciones", href: "/" },
+          { texto: estacion.nombre, href: `/estaciones/${estacion.id}` },
+          { texto: "Quitar" },
+        ]}
+      />
 
       <section className="panel confirmar-quitar" data-estacion={estacion.nombre}>
         <h1>Quitar «{estacion.nombre}»</h1>
@@ -80,7 +100,7 @@ export default async function QuitarEstacion({ params }: { params: Promise<{ id:
           <button type="submit" className="peligro">
             Quitar y borrar el histórico
           </button>
-          <Link href="/" className="enlace-panel">
+          <Link href={panel} className="enlace-panel">
             Cancelar
           </Link>
         </form>

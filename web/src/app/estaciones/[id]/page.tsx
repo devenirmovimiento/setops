@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fragment, type ReactNode } from "react";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
@@ -10,10 +12,15 @@ import { listarEventos } from "@/lib/eventos";
 import { ventiladorCitaRenovacion } from "@/lib/explicacion";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarPerfiles } from "@/lib/perfiles";
+import { listarProgramaciones } from "@/lib/programaciones";
 import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { serieVpd } from "@/lib/psicrometria";
+import { lineaDeTiempo } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
+import { EVENTOS_EN_PANEL, gruposDe, omitidoEnDiario, type IdSeccionEstacion } from "@/lib/secciones-estacion";
+import { comoVista, enlaceVista } from "@/lib/vista";
+import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
 import { AutoRefresco } from "../../componentes/auto-refresco";
@@ -24,12 +31,14 @@ import { FormularioToken } from "../../componentes/formulario-token";
 import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
+import { Migas } from "../../componentes/migas";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
 import { SeccionNombre } from "../../componentes/seccion-nombre";
 import { SeccionPausa } from "../../componentes/seccion-pausa";
 import { SeccionPrueba } from "../../componentes/seccion-prueba";
 import { InsigniaFueraDeServicio, SeccionServicio } from "../../componentes/seccion-servicio";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
+import { FranjaVista, PieProfundidad } from "../../componentes/vista";
 
 export const dynamic = "force-dynamic";
 
@@ -44,18 +53,38 @@ function n(v: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 }
 
-export default async function PanelEstacion({
-  params,
-  searchParams,
-}: {
+type Parametros = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ rango?: string | string[] }>;
-}) {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function estacionPedida(id: string) {
+  return /^\d+$/.test(id) ? buscarEstacion(Number(id)) : null;
+}
+
+/** Título de la pestaña: el nombre de la estación («caja1 · Estaciones · setops»). */
+export async function generateMetadata({ params }: Pick<Parametros, "params">): Promise<Metadata> {
+  const estacion = estacionPedida((await params).id);
+  return { title: estacion ? `${estacion.nombre} · Estaciones` : "Estación no encontrada" };
+}
+
+/**
+ * Panel de una estación. Qué secciones hay, en qué orden y en qué modo sale cada una lo
+ * dice `src/lib/secciones-estacion.ts`; aquí cada una recibe su contenido con el mismo
+ * `id`. En día a día no se pregunta nada a la placa: todo sale del recolector y de la base.
+ */
+export default async function PanelEstacion({ params, searchParams }: Parametros) {
   const { id } = await params;
-  const { rango: rangoPedido } = await searchParams;
-  const estacion = /^\d+$/.test(id) ? buscarEstacion(Number(id)) : null;
+  const parametros = await searchParams;
+  const estacion = estacionPedida(id);
   if (!estacion) notFound();
-  const rango: RangoHistorico = esRangoHistorico(rangoPedido) ? rangoPedido : "24h";
+  const vista = await vistaDePagina(parametros);
+  const profundo = vista.vista === "profundo";
+  // En día a día el histórico son siempre las últimas 24 h: no hay selector y `?rango=` no cuenta.
+  const rango: RangoHistorico = profundo && esRangoHistorico(parametros.rango) ? parametros.rango : "24h";
+  const ruta = `/estaciones/${estacion.id}`;
+  // Lo que conservan los enlaces a esta misma página (la franja y el pie).
+  const conservar = { rango: rango === "24h" ? undefined : rango };
 
   const { vivo, conexion, avisos, ahora } = await recolector().instantanea(estacion);
 
@@ -65,42 +94,39 @@ export default async function PanelEstacion({
   // Con caché por cubo: el refresco de cada 5 s no recalcula el histórico.
   const zona = zonaHoraria();
   const puntos = historicoEnCache(estacion.id, rango, hasta_s, zona);
-  let retencion: number | null = null;
-  try {
-    retencion = leerRetencion();
-  } catch {
-    // Un valor que no vale no borra nada (se avisa en el registro al arrancar).
-  }
   // Cambios de fase y cosechas de sus cultivos, como marcas verticales en las gráficas.
   const marcas = marcasCultivo(estacion.id, desde_s, hasta_s);
   const comun = { puntos, desde_s, hasta_s, cubo_s, zona, marcas };
   const cultivo = cultivoEnCurso(estacion.id);
+  const linea = cultivo ? lineaDeTiempo(listarProgramaciones(cultivo.id), hasta_s, zona) : null;
   const c = vivo.consignas;
-  const incompatible = avisoIncompatible(estacion);
-  // `capacidades` null = aún sin leer (alta anterior): se ofrece como hasta ahora.
-  const eventos = listarEventos(estacion.id, { porPagina: 20 });
+  const eventos = listarEventos(estacion.id, { porPagina: EVENTOS_EN_PANEL[vista.vista] });
   const alertas = alertasActivas(estacion.id);
-  const resueltas = alertasResueltas(estacion.id, 10);
   // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
   // está instalado no se dibuja; si no responde, deciden los datos del periodo.
   const franjas = (...ids: IdActuador[]) =>
     ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a) => ACTUADORES_FRANJA[a]);
-  const sinOta = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.ota);
   const loPide = pideToken(estacion);
   const fuera = fueraDeServicio(vivo.estado);
-  const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
+  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
 
-  // Los ajustes de la instalación no los guarda el recolector: salen de una caché de un
-  // minuto por estación, no de una petición a la placa en cada refresco de 5 s.
-  const { ajustes, error: errorAjustes } = await ajustesDelPanel(estacion, conexion);
+  // Las secciones que esta estación no tiene: las mismas condiciones con las que su
+  // componente no pinta nada. `capacidades` null = aún sin leer (alta anterior).
+  const presentes: Partial<Record<IdSeccionEstacion, boolean>> = {
+    pausa: tieneCapacidad(estacion, CAPACIDADES.pausa),
+    servicio: estacion.capacidades !== null,
+    anotar: cultivo !== null,
+    nombre: estacion.capacidades !== null,
+    token: loPide || estacion.tiene_token,
+  };
+  const grupos = gruposDe(vista.vista, presentes);
 
-  return (
-    <>
-      <p className="migas">
-        <Link href="/">← Estaciones</Link>
-      </p>
-
-      <section className="panel" data-estacion={estacion.nombre}>
+  // El contenido de cada sección, que solo se calcula si la sección se pinta: lo de
+  // profundidad (ajustes de la placa, alertas resueltas, perfiles, retención) no se lee en
+  // día a día.
+  const contenido: Record<IdSeccionEstacion, () => ReactNode | Promise<ReactNode>> = {
+    ahora: () => (
+      <section id="ahora" className="panel" data-estacion={estacion.nombre}>
         <div className="titulo-seccion">
           <div className="tarjeta-cabecera">
             <h1>{estacion.nombre}</h1>
@@ -109,9 +135,25 @@ export default async function PanelEstacion({
           </div>
           <AutoRefresco segundos={5} datos={ahora} zona={zona} />
         </div>
-        <p className="meta">
-          {estacion.direccion} · {estacion.mac} · firmware {vivo.estado?.version ?? estacion.version_firmware ?? "?"}
-        </p>
+        {profundo ? (
+          <>
+            <nav className="indice-estacion" aria-label="Secciones de la estación" data-indice>
+              <ul>
+                {grupos.flatMap((g) =>
+                  g.secciones.map((s) => (
+                    <li key={s.id} data-grupo={g.id}>
+                      <a href={`#${s.id}`}>{s.titulo}</a>
+                    </li>
+                  )),
+                )}
+              </ul>
+            </nav>
+            <p className="meta" data-identidad>
+              {estacion.direccion} · {estacion.mac} · firmware{" "}
+              {vivo.estado?.version ?? estacion.version_firmware ?? "?"}
+            </p>
+          </>
+        ) : null}
 
         <AlertasActivas alertas={alertas} ahora={ahora} />
         <Avisos avisos={avisos} />
@@ -121,7 +163,7 @@ export default async function PanelEstacion({
             {conexion === "desconectada" ? (
               <p className="meta">Último estado conocido, ya no es actual:</p>
             ) : null}
-            <TarjetaEstado estado={vivo.estado} consignas={c} />
+            <TarjetaEstado estado={vivo.estado} consignas={c} vista={vista.vista} />
           </div>
         ) : null}
 
@@ -139,11 +181,41 @@ export default async function PanelEstacion({
           </p>
         ) : null}
       </section>
+    ),
 
-      <SeccionServicio estacion={estacion} fuera={vivo.estado?.fuera_de_servicio} conexion={conexion} />
+    pausa: () => (
+      <SeccionPausa
+        estacion={estacion}
+        pausa={vivo.estado?.pausa}
+        conexion={conexion}
+        fuera={fuera}
+        vista={vista.vista}
+      />
+    ),
 
-      <SeccionPausa estacion={estacion} pausa={vivo.estado?.pausa} conexion={conexion} fuera={fuera} />
+    servicio: () => (
+      <SeccionServicio
+        estacion={estacion}
+        fuera={vivo.estado?.fuera_de_servicio}
+        conexion={conexion}
+        vista={vista.vista}
+      />
+    ),
 
+    anotar: () =>
+      cultivo ? (
+        <section id="anotar">
+          <h2>Diario de cultivo</h2>
+          <p>
+            <Link href={`/cultivos/${cultivo.id}#anotar`} className="boton">
+              Anotar
+            </Link>
+          </p>
+          <p className="meta">Una cosecha, una observación o un cambio de fase de «{cultivo.nombre}».</p>
+        </section>
+      ) : null,
+
+    cultivo: () => (
       <section id="cultivo">
         <div className="titulo-seccion">
           <h2>Cultivo</h2>
@@ -155,15 +227,42 @@ export default async function PanelEstacion({
               <h3>
                 <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>
               </h3>
-              <Link href={`/cultivos/${cultivo.id}#anotar`} className="boton">
-                Anotar
-              </Link>
             </div>
             <p className="meta">
               Día {diasTranscurridos(cultivo.inicio, hasta_s, zona)}
               {cultivo.especie ? ` · ${cultivo.especie}` : ""}
               {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""} · {resumenCosecha(cultivo)}
             </p>
+            {linea ? (
+              <p className="meta" data-linea-de-tiempo>
+                {linea.actual ? (
+                  <>
+                    Fase: <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
+                    {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+                    {linea.actual.estado === "pendiente"
+                      ? " (el perfil aún no se ha aplicado)"
+                      : linea.actual.estado === "fallida"
+                        ? " (el perfil no se pudo aplicar)"
+                        : ""}
+                    .
+                  </>
+                ) : (
+                  "Todavía no ha empezado ninguna fase."
+                )}
+                {linea.siguiente ? (
+                  <>
+                    {" "}
+                    Siguiente: <strong>{linea.siguiente.nombre}</strong>, el{" "}
+                    <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
+                      {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
+                    </time>
+                    .
+                  </>
+                ) : (
+                  " Es la última fase de la receta."
+                )}
+              </p>
+            ) : null}
           </div>
         ) : (
           <p className="vacio">
@@ -172,42 +271,171 @@ export default async function PanelEstacion({
           </p>
         )}
       </section>
+    ),
 
-      {loPide || estacion.tiene_token ? (
-        <section id="token">
-          <h2>Token de la estación</h2>
-          <p>
-            {loPide
-              ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂, pausas, cambios de servicio y de nombre con su token. Verla no lo necesita."
-              : "Esta estación no pide token ahora mismo, pero la web guarda uno suyo: se manda con cada cambio. Quítalo si ya no lo usa."}
-            {loPide && estacion.tiene_token ? " La web tiene uno guardado." : ""}
-          </p>
-          <FormularioToken estacionId={estacion.id} tieneToken={estacion.tiene_token} loPide={loPide} />
+    historico: () => {
+      let retencion: number | null = null;
+      if (profundo) {
+        try {
+          retencion = leerRetencion();
+        } catch {
+          // Un valor que no vale no borra nada (se avisa en el registro al arrancar).
+        }
+      }
+      return (
+        <section id="historico">
+          <div className="titulo-seccion">
+            <h2>{profundo ? "Histórico" : "Últimas 24 horas"}</h2>
+            {profundo ? (
+              <nav className="rangos" aria-label="Periodo">
+                {(Object.keys(RANGOS_HISTORICO) as RangoHistorico[]).map((r) => (
+                  <Link
+                    key={r}
+                    // Conserva el `?vista=` con el que se llegó: sin él, cambiar de periodo
+                    // devolvería al día a día a quien entró por un enlace a profundidad.
+                    href={enlaceVista(ruta, { rango: r, vista: comoVista(parametros.vista) })}
+                    aria-current={r === rango ? "page" : undefined}
+                    scroll={false}
+                  >
+                    {RANGOS_HISTORICO[r].etiqueta}
+                  </Link>
+                ))}
+              </nav>
+            ) : null}
+          </div>
+          {puntos.length === 0 ? (
+            <p className="vacio">
+              Todavía no hay histórico en este periodo. Mientras la web está en marcha guarda una lectura por minuto
+              de cada estación que responde.
+            </p>
+          ) : null}
+          <div className="graficas">
+            <Grafica
+              titulo="Humedad relativa"
+              unidad="%"
+              decimales={1}
+              minimoRango={10}
+              campo="humedad_pct"
+              consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" }}
+              tono="hr"
+              actuadores={franjas("atomizador_a", "atomizador_b")}
+              {...comun}
+            />
+            <Grafica
+              titulo="CO₂"
+              unidad="ppm"
+              decimales={0}
+              minimoRango={200}
+              campo="co2_ppm"
+              consigna={{ tipo: "maximo", maximo: "co2_maximo_ppm" }}
+              tono="co2"
+              actuadores={franjas("ventilador")}
+              {...comun}
+            />
+            <Grafica
+              titulo="Temperatura"
+              unidad="°C"
+              decimales={1}
+              minimoRango={4}
+              campo="temperatura_c"
+              consigna={{ tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" }}
+              tono="temp"
+              actuadores={franjas("calentador")}
+              {...comun}
+            />
+            {profundo ? (
+                <Grafica
+                  titulo="Déficit de presión de vapor"
+                  unidad="kPa"
+                  decimales={2}
+                  minimoRango={0.2}
+                  id="vpd"
+                  serie={serieVpd(puntos)}
+                  consigna={{ tipo: "ninguna" }}
+                  tono="vpd"
+                  nota={
+                    "Lo que le falta al aire para saturarse, calculado con la temperatura y la humedad: cuanto más bajo, menos se seca el cultivo." +
+                    (rango === "24h"
+                      ? ""
+                      : " Con promedios es una aproximación: sale de la media de temperatura y de humedad de cada tramo.")
+                  }
+                  {...comun}
+                />
+            ) : null}
+          </div>
+          {profundo ? (
+            <>
+              <p className="meta">
+                Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
+                banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
+                la estación estaba apagada, o la web sin que la estación guardara esas lecturas. Barras bajo cada
+                gráfica: parte del tiempo en que estuvo encendido cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
+                de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
+                {RANGOS_HISTORICO[rango].horario
+                  ? " En 90 días y 1 año los puntos son medias de 3 h y de un día (de medianoche a medianoche en esa zona) hechas con el resumen de cada hora."
+                  : ""}
+                {retencion !== null && !RANGOS_HISTORICO[rango].horario && segundos > retencion * 86_400
+                  ? ` Las lecturas por minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}: para ver más atrás, usa 90 días o 1 año.`
+                  : ""}
+              </p>
+              <div className="exportar">
+                <p>
+                  Descargar las lecturas de cada minuto, sin promediar, en CSV:{" "}
+                  <a href={`/estaciones/${estacion.id}/exportar.csv`} download>
+                    últimos 30 días
+                  </a>{" "}
+                  o entre dos fechas.
+                  {retencion !== null
+                    ? ` Solo quedan las de los últimos ${retencion} ${retencion === 1 ? "día" : "días"} (SETOPS_RETENCION_DIAS): si pides fechas anteriores, el archivo sale incompleto y su nombre termina en «-incompleto».`
+                    : ""}
+                </p>
+                <form className="fila" action={`/estaciones/${estacion.id}/exportar.csv`} method="get">
+                  <label>
+                    Desde <input type="date" name="desde" required />
+                  </label>
+                  <label>
+                    hasta <input type="date" name="hasta" required />
+                  </label>
+                  <button type="submit" className="secundario">
+                    Descargar CSV
+                  </button>
+                </form>
+              </div>
+            </>
+          ) : null}
         </section>
-      ) : null}
+      );
+    },
 
-      <section id="consignas">
-        <h2>Cambiar consignas</h2>
-        {incompatible ? (
-          <p className="vacio">
-            No se pueden cambiar las consignas de esta estación desde la web: {incompatible}. Sigue con las que tiene
-            guardadas.
-          </p>
-        ) : sinConsignas ? (
-          <p className="vacio">
-            El firmware de esta estación no anuncia que admita cambiar las consignas por la API (capacidad{" "}
-            <code>consignas</code>). Actualiza su firmware para cambiarlas desde aquí.
-          </p>
-        ) : c ? (
-          <FormularioConsignas estacionId={estacion.id} consignas={c} perfiles={listarPerfiles()} />
-        ) : (
-          <p className="vacio">
-            Todavía no se han podido leer las consignas de esta estación. Cuando responda podrás cambiarlas aquí;
-            mientras tanto sigue con las que tiene guardadas.
-          </p>
-        )}
-      </section>
+    consignas: () => {
+      const incompatible = avisoIncompatible(estacion);
+      const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
+      return (
+        <section id="consignas">
+          <h2>Cambiar consignas</h2>
+          {incompatible ? (
+            <p className="vacio">
+              No se pueden cambiar las consignas de esta estación desde la web: {incompatible}. Sigue con las que tiene
+              guardadas.
+            </p>
+          ) : sinConsignas ? (
+            <p className="vacio">
+              El firmware de esta estación no anuncia que admita cambiar las consignas por la API (capacidad{" "}
+              <code>consignas</code>). Actualiza su firmware para cambiarlas desde aquí.
+            </p>
+          ) : c ? (
+            <FormularioConsignas estacionId={estacion.id} consignas={c} perfiles={listarPerfiles()} />
+          ) : (
+            <p className="vacio">
+              Todavía no se han podido leer las consignas de esta estación. Cuando responda podrás cambiarlas aquí;
+              mientras tanto sigue con las que tiene guardadas.
+            </p>
+          )}
+        </section>
+      );
+    },
 
+    nombre: () => (
       <SeccionNombre
         estacion={estacion}
         otrosNombres={listarEstaciones()
@@ -215,181 +443,79 @@ export default async function PanelEstacion({
           .map((e) => e.nombre)}
         conexion={conexion}
       />
+    ),
 
-      <SeccionInstalacion
-        estacion={estacion}
-        ajustes={ajustes}
-        errorAjustes={errorAjustes}
-        sensorConfigurado={vivo.estado?.sensores.scd40.configurado}
-      />
-
-      <SeccionPrueba estacion={estacion} estado={vivo.estado ?? null} conexion={conexion} />
-
-      <section>
-        <div className="titulo-seccion">
-          <h2>Histórico</h2>
-          <nav className="rangos" aria-label="Periodo">
-            {(Object.keys(RANGOS_HISTORICO) as RangoHistorico[]).map((r) => (
-              <Link
-                key={r}
-                href={`/estaciones/${estacion.id}?rango=${r}`}
-                aria-current={r === rango ? "page" : undefined}
-                scroll={false}
-              >
-                {RANGOS_HISTORICO[r].etiqueta}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        {puntos.length === 0 ? (
-          <p className="vacio">
-            Todavía no hay histórico en este periodo. Mientras la web está en marcha guarda una lectura por minuto
-            de cada estación que responde.
-          </p>
-        ) : null}
-        <div className="graficas">
-          <Grafica
-            titulo="Humedad relativa"
-            unidad="%"
-            decimales={1}
-            minimoRango={10}
-            campo="humedad_pct"
-            consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" }}
-            tono="hr"
-            actuadores={franjas("atomizador_a", "atomizador_b")}
-            {...comun}
-          />
-          <Grafica
-            titulo="CO₂"
-            unidad="ppm"
-            decimales={0}
-            minimoRango={200}
-            campo="co2_ppm"
-            consigna={{ tipo: "maximo", maximo: "co2_maximo_ppm" }}
-            tono="co2"
-            actuadores={franjas("ventilador")}
-            {...comun}
-          />
-          <Grafica
-            titulo="Temperatura"
-            unidad="°C"
-            decimales={1}
-            minimoRango={4}
-            campo="temperatura_c"
-            consigna={{ tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" }}
-            tono="temp"
-            actuadores={franjas("calentador")}
-            {...comun}
-          />
-          <Grafica
-            titulo="Déficit de presión de vapor"
-            unidad="kPa"
-            decimales={2}
-            minimoRango={0.2}
-            id="vpd"
-            serie={serieVpd(puntos)}
-            consigna={{ tipo: "ninguna" }}
-            tono="vpd"
-            nota={
-              "Lo que le falta al aire para saturarse, calculado con la temperatura y la humedad: cuanto más bajo, menos se seca el cultivo." +
-              (rango === "24h"
-                ? ""
-                : " Con promedios es una aproximación: sale de la media de temperatura y de humedad de cada tramo.")
-            }
-            {...comun}
-          />
-        </div>
-        <p className="meta">
-          Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
-          banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
-          la estación o la web estaban apagadas. Barras bajo cada gráfica: parte del tiempo en que estuvo encendido
-          cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
-          de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
-          {RANGOS_HISTORICO[rango].horario
-            ? " En 90 días y 1 año los puntos son medias de 3 h y de un día (de medianoche a medianoche en esa zona) hechas con el resumen de cada hora."
-            : ""}
-          {retencion !== null && !RANGOS_HISTORICO[rango].horario && segundos > retencion * 86_400
-            ? ` Las lecturas por minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}: para ver más atrás, usa 90 días o 1 año.`
-            : ""}
-        </p>
-        <div className="exportar">
-          <p>
-            Descargar las lecturas de cada minuto, sin promediar, en CSV:{" "}
-            <a href={`/estaciones/${estacion.id}/exportar.csv`} download>
-              últimos 30 días
-            </a>{" "}
-            o entre dos fechas.
-            {retencion !== null
-              ? ` Solo quedan las de los últimos ${retencion} ${retencion === 1 ? "día" : "días"} (SETOPS_RETENCION_DIAS): si pides fechas anteriores, el archivo sale incompleto y su nombre termina en «-incompleto».`
-              : ""}
-          </p>
-          <form className="fila" action={`/estaciones/${estacion.id}/exportar.csv`} method="get">
-            <label>
-              Desde <input type="date" name="desde" required />
-            </label>
-            <label>
-              hasta <input type="date" name="hasta" required />
-            </label>
-            <button type="submit" className="secundario">
-              Descargar CSV
-            </button>
-          </form>
-        </div>
-      </section>
-
-      <section id="alertas">
-        <h2>Alertas</h2>
-        <p className="vacio">
-          {alertas.length === 0
-            ? "Ahora no hay ninguna alerta activa en esta estación."
-            : "Las alertas activas están arriba, bajo el nombre de la estación."}{" "}
-          Salta una cuando algo lleva mal más que su espera: sin conexión, fallo de sensor, humedad, temperatura o
-          CO₂ fuera de consigna, un actuador que llega a su tiempo máximo una y otra vez o un reinicio por perro
-          guardián o caída de tensión. Con la caja fuera de servicio solo saltan las de conexión, fallo de sensor y
-          reinicio.
-        </p>
-        {resueltas.length > 0 ? (
-          <>
-            <h3>Últimas resueltas</h3>
-            <AlertasResueltas alertas={resueltas} zona={zona} />
-          </>
-        ) : null}
-      </section>
-
-      <section id="firmware">
-        <h2>Firmware</h2>
+    token: () => (
+      <section id="token">
+        <h2>Token de la estación</h2>
         <p>
-          Versión instalada: <strong>{vivo.estado?.version ?? estacion.version_firmware ?? "desconocida"}</strong>
+          {loPide
+            ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂, pausas, cambios de servicio y de nombre con su token. Verla no lo necesita."
+            : "Esta estación no pide token ahora mismo, pero la web guarda uno suyo: se manda con cada cambio. Quítalo si ya no lo usa."}
+          {loPide && estacion.tiene_token ? " La web tiene uno guardado." : ""}
         </p>
-        {sinOta ? (
-          <p className="vacio">
-            El firmware de esta estación no admite la actualización por WiFi (capacidad <code>ota</code>, desde la
-            versión 0.3.0). Hay que flashearla una vez por USB; las siguientes ya se pueden hacer desde aquí.
-          </p>
-        ) : (
-          <>
-            <div className="nota-firmware">
-              <p>
-                <strong>Mientras se actualiza, la caja no controla:</strong> apaga los atomizadores, el ventilador y el
-                calentador hasta que arranca con el firmware nuevo (unos 15–30 s de subida y unos segundos de
-                reinicio).
-              </p>
-              <p>
-                <strong>No cortes la alimentación de la caja</strong> durante la actualización ni en el minuto
-                siguiente: el firmware nuevo queda a prueba 60 s y, si se reinicia en ese rato, vuelve solo al
-                anterior.
-              </p>
-            </div>
-            <FormularioFirmware estacionId={estacion.id} maximoBytes={TAMANO_MAXIMO_FIRMWARE} />
-          </>
-        )}
+        <FormularioToken estacionId={estacion.id} tieneToken={estacion.tiene_token} loPide={loPide} />
       </section>
 
+    ),
+
+    // Los ajustes de la instalación no los guarda el recolector: salen de una caché de un
+    // minuto por estación, no de una petición a la placa en cada refresco de 5 s. Es lo
+    // único del panel que pregunta a la placa, y solo en profundidad.
+    instalacion: async () => {
+      const { ajustes, error: errorAjustes } = await ajustesDelPanel(estacion, conexion);
+      return (
+        <SeccionInstalacion
+          estacion={estacion}
+          ajustes={ajustes}
+          errorAjustes={errorAjustes}
+          sensorConfigurado={vivo.estado?.sensores.scd40.configurado}
+        />
+      );
+    },
+
+    prueba: () => <SeccionPrueba estacion={estacion} estado={vivo.estado ?? null} conexion={conexion} />,
+
+    firmware: () => {
+      const sinOta = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.ota);
+      return (
+        <section id="firmware">
+          <h2>Firmware</h2>
+          <p>
+            Versión instalada: <strong>{vivo.estado?.version ?? estacion.version_firmware ?? "desconocida"}</strong>
+          </p>
+          {sinOta ? (
+            <p className="vacio">
+              El firmware de esta estación no admite la actualización por WiFi (capacidad <code>ota</code>, desde la
+              versión 0.3.0). Hay que flashearla una vez por USB; las siguientes ya se pueden hacer desde aquí.
+            </p>
+          ) : (
+            <>
+              <div className="nota-firmware">
+                <p>
+                  <strong>Mientras se actualiza, la caja no controla:</strong> apaga los atomizadores, el ventilador y el
+                  calentador hasta que arranca con el firmware nuevo (unos 15–30 s de subida y unos segundos de
+                  reinicio).
+                </p>
+                <p>
+                  <strong>No cortes la alimentación de la caja</strong> durante la actualización ni en el minuto
+                  siguiente: el firmware nuevo queda a prueba 60 s y, si se reinicia en ese rato, vuelve solo al
+                  anterior.
+                </p>
+              </div>
+              <FormularioFirmware estacionId={estacion.id} maximoBytes={TAMANO_MAXIMO_FIRMWARE} />
+            </>
+          )}
+        </section>
+      );
+    },
+
+    eventos: () => (
       <section id="eventos">
         <div className="titulo-seccion">
-          <h2>Eventos</h2>
-          {eventos.total > 0 ? (
-            <Link href={`/estaciones/${estacion.id}/eventos`}>
+          <h2>{profundo ? "Eventos" : "Últimos eventos"}</h2>
+          {profundo && eventos.total > 0 ? (
+            <Link href={`${ruta}/eventos`}>
               {eventos.total > eventos.eventos.length ? `Ver los ${eventos.total} eventos` : "Ver en su página"}
             </Link>
           ) : null}
@@ -403,6 +529,81 @@ export default async function PanelEstacion({
           <ListaEventos eventos={eventos.eventos} zona={zona} />
         )}
       </section>
+    ),
+
+    alertas: () => {
+      const resueltas = alertasResueltas(estacion.id, 10);
+      return (
+        <section id="alertas">
+          <h2>Alertas</h2>
+          <p className="vacio">
+            {alertas.length === 0
+              ? "Ahora no hay ninguna alerta activa en esta estación."
+              : "Las alertas activas están arriba, bajo el nombre de la estación."}{" "}
+            Salta una cuando algo lleva mal más que su espera: sin conexión, fallo de sensor, humedad, temperatura o
+            CO₂ fuera de consigna, un actuador que llega a su tiempo máximo una y otra vez o un reinicio por perro
+            guardián o caída de tensión. Con la caja fuera de servicio solo saltan las de conexión, fallo de sensor y
+            reinicio.
+          </p>
+          {resueltas.length > 0 ? (
+            <>
+              <h3>Últimas resueltas</h3>
+              <AlertasResueltas alertas={resueltas} zona={zona} />
+            </>
+          ) : null}
+        </section>
+      );
+    },
+
+    quitar: () => (
+      <section id="quitar">
+        <h2>Quitar esta estación</h2>
+        <p className="vacio">
+          La web deja de vigilarla y borra su histórico, sus eventos, sus alertas y sus cultivos. La estación sigue
+          funcionando sola. Antes de borrar nada se enseña lo que se pierde y se pide confirmación.
+        </p>
+        <p>
+          <Link href={`${ruta}/quitar`} className="discreto">
+            Quitar de la lista…
+          </Link>
+        </p>
+      </section>
+    ),
+  };
+
+  const pintados = await Promise.all(
+    grupos.map(async (g) => ({
+      ...g,
+      nodos: await Promise.all(g.secciones.map((s) => contenido[s.id as IdSeccionEstacion]())),
+    })),
+  );
+
+  return (
+    <>
+      <Migas niveles={[{ texto: "Estaciones", href: "/" }, { texto: estacion.nombre }]} />
+      <FranjaVista vista={vista} ruta={ruta} parametros={conservar} />
+
+      {pintados.map((g) => (
+        <div
+          key={g.id}
+          className="grupo-estacion"
+          data-grupo={g.id}
+          role="group"
+          aria-label={g.conTitulo ? undefined : g.titulo}
+          aria-labelledby={g.conTitulo ? `grupo-${g.id}` : undefined}
+        >
+          {g.conTitulo ? (
+            <p className="titulo-grupo" id={`grupo-${g.id}`}>
+              {g.titulo}
+            </p>
+          ) : null}
+          {g.secciones.map((s, i) => (
+            <Fragment key={s.id}>{g.nodos[i]}</Fragment>
+          ))}
+        </div>
+      ))}
+
+      <PieProfundidad vista={vista.vista} omitido={omitidoEnDiario(presentes)} ruta={ruta} />
     </>
   );
 }

@@ -205,6 +205,39 @@ export function agregarHoras(
   return Number(r.changes);
 }
 
+/**
+ * Vuelve a calcular en `lecturas_hora` las horas dadas (cualquier instante de cada una
+ * vale) a partir de las filas por minuto que hay ahora, pisando el resumen anterior o
+ * creándolo si no existía. Es lo contrario de `agregarHoras`, que nunca toca una hora ya
+ * resumida: solo lo usa el relleno con el historial de la placa
+ * (src/lib/relleno-historial.ts), que añade minutos a horas que ya estaban cerradas.
+ * Las horas sin cerrar se dejan para `agregarHoras`, y una hora cuyo resumen cuenta más
+ * minutos que los que quedan (la retención ya borró sus filas) no se toca.
+ * Devuelve cuántas horas ha escrito.
+ */
+export function rehacerHoras(
+  estacionId: number,
+  horas_s: Iterable<number>,
+  ahora_s: number = Date.now() / 1000,
+  db: DatabaseSync = dbCompartida(),
+): number {
+  const abierta = inicioHora(ahora_s);
+  const horas = [...new Set([...horas_s].map(inicioHora))].filter((h) => h < abierta).sort((a, b) => a - b);
+  if (horas.length === 0) return 0;
+  const rehacer = db.prepare(
+    `INSERT INTO lecturas_hora (estacion_id, hora, ${COLUMNAS_HORA.join(", ")})
+     ${SELECT_AGREGADO_HORARIO}
+     ON CONFLICT (estacion_id, hora) DO UPDATE SET
+       ${COLUMNAS_HORA.map((c) => `${c} = excluded.${c}`).join(",\n       ")}
+     WHERE excluded.minutos >= lecturas_hora.minutos`,
+  );
+  let escritas = 0;
+  for (const hora of horas) {
+    escritas += Number(rehacer.run({ estacion: estacionId, desde: hora, hasta: hora + HORA_S }).changes);
+  }
+  return escritas;
+}
+
 /** Las horas de `lecturas_hora` de una estación en `[desde_s, hasta_s)`, por orden. */
 export function leerAgregadosHora(
   estacionId: number,
@@ -438,6 +471,15 @@ export class CacheHistorico {
 }
 
 const global_ = globalThis as unknown as { __setopsCacheHistorico?: CacheHistorico };
+
+/**
+ * Olvida lo que la caché del proceso tenía de una estación: sus gráficas se recalculan
+ * en la siguiente lectura. Para cuando cambian lecturas del pasado (el relleno con el
+ * historial de la placa), que la caducidad por cubo no ve.
+ */
+export function olvidarHistoricoEnCache(estacionId?: number): void {
+  global_.__setopsCacheHistorico?.olvidar(estacionId);
+}
 
 /** `leerHistorico` con la caché del proceso; es lo que usa el panel. */
 export function historicoEnCache(
