@@ -6,7 +6,8 @@ usa servicios en la nube ni cuentas. Next.js (App Router) y TypeScript.
 
 Las estaciones funcionan sin la web: si la apagas, las cajas siguen controlando la
 humedad, el CO₂ y la temperatura. La web habla con ellas por la API de
-[`docs/api.md`](../docs/api.md).
+[`docs/api.md`](../docs/api.md). Si algo no funciona, y para el mantenimiento periódico de
+las cajas: [solución de problemas](../docs/problemas.md).
 
 ## Requisitos
 

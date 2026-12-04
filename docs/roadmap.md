@@ -93,7 +93,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [ ] Simulador más realista y con escenarios
 - [ ] Datos de demostración y pruebas de extremo a extremo de los flujos
 - [ ] Cabeceras de seguridad y páginas de error
-- [ ] Guía de solución de problemas
+- [x] Guía de solución de problemas
 
 ## Ola 10: firmware y hardware opcional
 
