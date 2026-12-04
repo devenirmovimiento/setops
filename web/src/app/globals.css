@@ -1600,6 +1600,7 @@ select {
 .cultivos a,
 .panel .meta a,
 .cultivo-portada a,
+.formulario-cultivo .ayuda a,
 .vacio a {
   color: var(--musgo);
 }
@@ -1737,6 +1738,80 @@ textarea {
 .recetas .tarjeta h3 {
   margin: 0;
   font-size: 1.05rem;
+}
+
+/* Catálogo de especies (src/app/especies/). */
+.especies .tarjeta h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.aviso-valores,
+.aviso-fresca {
+  margin: 0;
+  max-width: 44rem;
+  border-radius: 6px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+.aviso-valores {
+  background: var(--musgo-claro);
+}
+
+.aviso-fresca {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+}
+
+section > .aviso-valores {
+  margin: 0.75rem 0;
+}
+
+.indice-especies ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+}
+
+.indice-especies a {
+  color: var(--musgo);
+}
+
+.tabla-especie {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla-especie caption {
+  text-align: left;
+  color: var(--suave);
+  padding-bottom: 0.3rem;
+}
+
+.tabla-especie th,
+.tabla-especie td {
+  padding: 0.25rem 1rem 0.25rem 0;
+  border-bottom: 1px solid var(--borde);
+  text-align: left;
+}
+
+.ficha-especie {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ficha-especie dt {
+  font-weight: 600;
+}
+
+.ficha-especie dd {
+  margin: 0;
 }
 
 .formulario-receta .fase-receta {

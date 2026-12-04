@@ -61,6 +61,8 @@ describe("seccionActiva", () => {
     ["/cultivos/12", "cultivos"],
     ["/cultivos#nuevo", "cultivos"],
     ["/recetas", "cultivos"],
+    ["/especies", "cultivos"],
+    ["/especies#shiitake", "cultivos"],
     ["/sistema", "sistema"],
     ["/sistema#alertas", "sistema"],
     ["/cableado", "sistema"],
@@ -70,7 +72,7 @@ describe("seccionActiva", () => {
   });
 
   it("las que no son de ninguna sección no marcan nada", () => {
-    for (const ruta of ["/entrar", "/cultivosx", "/recetario", "/sistemas", "/no-existe", "", null, undefined]) {
+    for (const ruta of ["/entrar", "/cultivosx", "/recetario", "/especiesx", "/sistemas", "/no-existe", "", null, undefined]) {
       expect(seccionActiva(ruta), String(ruta)).toBeNull();
     }
   });
@@ -133,16 +135,18 @@ describe("Migas", () => {
 });
 
 describe("subnavegación de Cultivos", () => {
-  it("Cultivos | Recetas, con la actual marcada", () => {
+  it("Cultivos | Recetas | Especies, con la actual marcada", () => {
     for (const [actual, texto] of [
       ["cultivos", "Cultivos"],
       ["recetas", "Recetas"],
+      ["especies", "Especies"],
     ] as const) {
       const html = renderToStaticMarkup(createElement(SubnavegacionCultivos, { actual }));
       expect(html).toMatch(/^<nav class="subnavegacion" aria-label="Páginas de Cultivos">/);
       expect([...html.matchAll(/<a[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], m[2]])).toEqual([
         ["/cultivos", "Cultivos"],
         ["/recetas", "Recetas"],
+        ["/especies", "Especies"],
       ]);
       expect([...html.matchAll(/<a[^>]*aria-current="page"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1])).toEqual([texto]);
     }

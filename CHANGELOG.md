@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Catálogo de especies (`/especies`, pestaña «Especies» de la subnavegación de
+  Cultivos): fichas de gírgola, gírgola de verano, seta de cardo, gírgola rosa, gírgola
+  amarilla, shiitake, melena de león, reishi y seta de chopo con sus perfiles, su receta
+  de partida, días y temperaturas orientativos de cada fase y notas de cultivo; todas
+  avisan de que son valores de partida a ajustar, y las que piden menos de 15 °C, de que
+  solo van en una habitación fresca. Seis perfiles y seis recetas predefinidos nuevos.
+  El campo «Especie» del alta de un cultivo sugiere el catálogo y propone su receta.
 - Cambiar el nombre de una estación desde su panel (sección «Nombre de la estación»), con
   un firmware que anuncie la capacidad `nombre` (0.11.0): valida con el mismo criterio
   que la placa, avisa si otra estación dada de alta ya se llama así, apunta el nombre en

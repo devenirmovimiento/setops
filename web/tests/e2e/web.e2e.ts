@@ -261,6 +261,7 @@ describe("web contra el simulador", () => {
     // Lema y conmutador de tema, en el pie.
     expect(portada).toMatch(/<footer class="pie">[\s\S]*class="conmutador-tema"[\s\S]*<\/footer>/);
     expect(actual(await html("/recetas"))).toBe("Cultivos");
+    expect(actual(await html("/especies"))).toBe("Cultivos");
     expect(actual(await html("/cableado"))).toBe("Sistema");
   });
 
@@ -273,18 +274,23 @@ describe("web contra el simulador", () => {
     expect(pagina).toContain('href="/cableado"');
   });
 
-  it("/cultivos y /recetas llevan la subnavegación con la actual marcada, y cada página su título", async () => {
+  it("/cultivos, /recetas y /especies llevan la subnavegación con la actual marcada, y cada página su título", async () => {
     const subnav = (pagina: string) =>
       /<nav class="subnavegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
     const titulo = (pagina: string) => /<title>([^<]*)<\/title>/.exec(pagina)?.[1];
     const cultivos = await html("/cultivos");
     const recetas = await html("/recetas");
+    const especies = await html("/especies");
     const sistema = await html("/sistema");
     expect(subnav(cultivos)).toBe("Cultivos");
     expect(subnav(recetas)).toBe("Recetas");
-    expect([titulo(cultivos), titulo(recetas), titulo(sistema)]).toEqual([
+    expect(subnav(especies)).toBe("Especies");
+    expect(especies.match(/data-especie="/g)).toHaveLength(9);
+    expect(cultivos).toContain('<datalist id="especies-alta">');
+    expect([titulo(cultivos), titulo(recetas), titulo(especies), titulo(sistema)]).toEqual([
       "Cultivos · setops",
       "Recetas de cultivo · setops",
+      "Especies · setops",
       "Sistema · setops",
     ]);
   });
