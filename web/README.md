@@ -249,7 +249,7 @@ sección lo decide `seccionActiva` en `src/lib/navegacion.ts`:
 | Sección | Rutas | Qué hay |
 |---|---|---|
 | **Estaciones** | `/`, `/estaciones/*` | La portada con las tarjetas y el panel de cada estación |
-| **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/recetas`, `/especies` | Cultivos, recetas y especies, con la subnavegación «Cultivos \| Recetas \| Especies» |
+| **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/cultivos/comparar`, `/recetas`, `/especies` | Cultivos, recetas, especies y la comparación de cultivos, con la subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Sistema** | `/sistema`, `/cableado` | Lo que no hace falta en el día a día: alta y búsqueda de estaciones, canales de alerta y su prueba, copia de seguridad y, en «Montaje», el enlace a **Cableado** |
 
 La portada solo lleva las tarjetas; si aún no hay ninguna estación, también el alta. Las
@@ -335,7 +335,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     («últimas 24 h: de 86 a 93 %»). Sin valores en esas 24 h no se dibuja;
   - el **estado frente a la consigna**, en texto: «en consigna», «por debajo» o «por
     encima» de la franja objetivo ± banda (en CO₂, del máximo), con las consignas que el
-    recolector leyó de la estación. Sin consignas leídas no se dice nada.
+    recolector leyó de la estación, y debajo el **objetivo** («objetivo 90 ± 5 %»,
+    «máx. 800 ppm»). Sin consignas leídas, o con la caja fuera de servicio, no se dice
+    nada.
+
+  Cada actuador lleva una **frase de qué hace y por qué**, la misma que en el panel (ver
+  «Qué hace cada salida»).
 
   Si la estación no está conectada, la tarjeta no muestra ni lecturas ni minigráficas.
   Si tiene un **cultivo en curso**, la tarjeta da su nombre (enlazado a su página), el
@@ -354,8 +359,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   contesta no refresca, porque un refresco que falla por la red hace que Next cargue la
   página entera y el navegador se quede en su pantalla de error en vez de avisar.
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
-  tiempo real, cada actuador con su estado y su motivo (`en consigna`, `bajo consigna`,
-  `tiempo máximo`…), las consignas en uso y las gráficas de HR, CO₂ y temperatura de las
+  tiempo real, cada una con su objetivo y su estado frente a él (como en la portada), cada
+  actuador con su frase de qué hace y por qué (ver «Qué hace cada salida») y las gráficas de HR, CO₂ y temperatura de las
   últimas 24 h, 7 días, 30 días, 90 días o 1 año con la consigna superpuesta (franja
   objetivo ± banda; en CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días,
   promedios de 10 y 30 min sacados de las lecturas por minuto; en 90 días y 1 año,
@@ -369,6 +374,24 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Los ratos sin datos (estación o web apagadas) salen como huecos. Bajo cada gráfica,
   en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
   desplegable con la media de cada hora, para quien no ve la gráfica.
+- **Qué hace cada salida** (`src/lib/explicacion.ts`, función pura `explicarActuador`): a
+  partir del motivo que manda el firmware (docs/api.md, «Motivos»), las lecturas y las
+  consignas, una frase con su valor y su umbral: «Nebulizando desde hace 40 s: la humedad
+  (82 %) está por debajo de 85 %; para al llegar a 95 %», «Parado: la humedad está en su
+  franja (85–95 %)», «Renovando el aire 1 min; lo hace cada 15 min», «Bloqueado 29 min:
+  llegó a su tiempo máximo sin subir la humedad (¿depósito vacío?)», «Parado por la pausa
+  de mantenimiento; vuelve en unos 10 min», «Fuera de servicio: la caja no regula nada».
+  Cubre todos los motivos, también las ráfagas (`reposo`), la prueba de salidas y el
+  sensor caído (si el diagnóstico del bus I²C da la causa, lo dice). Con la histéresis no
+  miente: si los atomizadores siguen encendidos con la humedad ya por encima del umbral de
+  abajo, dice «hasta que la humedad (88 %) llegue a 95 %». Sin consignas leídas no cita
+  umbrales, y un motivo que la web no conoce sale tal cual («Apagado (motivo «…»)»). La
+  línea gris de consignas del panel ya solo sale con la renovación del aire cuando la
+  frase del ventilador no la dice (p. ej. mientras ventila por CO₂). La tarjeta de estado
+  (`src/app/componentes/tarjeta-estado.tsx`) se compone de piezas exportadas que se
+  pueden usar sueltas: `MedidasPrincipales`, `MedidasDerivadas`, `ListaSalidas` y
+  `PieDiagnostico`. Todas las duraciones de la web salen de `src/lib/duracion.ts`
+  («12 min 5 s», «29 min», «2 d 4 h»).
 - **VPD y punto de rocío** (`src/lib/psicrometria.ts`): la tarjeta del panel muestra,
   bajo las tres medidas, el déficit de presión de vapor (kPa, presión de saturación de
   Tetens) y el punto de rocío (°C, Magnus con 17,625 y 243,04), y el histórico añade una
@@ -499,8 +522,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Pausar la caja** (en el panel, bajo la tarjeta de estado; solo si el firmware anuncia
   la capacidad `pausa`): tres botones, 10, 20 o 30 minutos, que mandan `POST /api/pausa`
   para cosechar o limpiar sin que la caja nebulice ni ventile abierta. En pausa, la
-  tarjeta (también la de la portada) lo dice con lo que queda, los actuadores salen con
-  el motivo «en pausa» y el bloque ofrece **«Reanudar»** (`DELETE /api/pausa`) y alargarla;
+  tarjeta (también la de la portada) lo dice con lo que queda, cada actuador dice «Parado
+  por la pausa de mantenimiento; vuelve en unos …» y el bloque ofrece **«Reanudar»** (`DELETE /api/pausa`) y alargarla;
   pedir menos de lo que queda no la acorta. La caja vuelve sola a regular aunque la web
   se apague. Queda un evento al pausar y otro al reanudar; si la pausa se acaba sola, o
   alguien la empieza por otro lado, lo anota el recolector al verlo. Las alertas de
@@ -515,7 +538,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   sensores siguen midiendo y el histórico se sigue guardando. La cabecera del panel y la
   tarjeta de la portada llevan la etiqueta «Fuera de servicio» (la de la portada, con un
   enlace para reactivarla), el resumen de la portada cuenta cuántas hay, los actuadores
-  salen con el motivo «fuera de servicio» y ni la pausa ni la prueba de salidas se
+  dicen «Fuera de servicio: la caja no regula nada», las medidas no se comparan con su
+  objetivo y ni la pausa ni la prueba de salidas se
   ofrecen. Queda un evento al ponerla fuera de servicio y otro al reactivarla; si
   alguien lo cambia por otro lado (el portal de la placa), lo anota el recolector al
   verlo. Con la estación desconectada no se puede cambiar desde la web. Qué alertas
@@ -614,6 +638,28 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   pero el **tiempo en consigna** de esa fila se da como «no disponible», porque el
   resumen por hora no guarda si cada minuto estaba dentro. El resultado se guarda en
   memoria por cultivo y minuto, y se recalcula antes si cambian sus fechas o sus fases.
+- **Comparar cultivos** (`/cultivos/comparar?ids=1,2,3`, pestaña «Comparar» de la
+  subnavegación de Cultivos; `src/lib/comparar.ts`): de dos a cuatro cultivos, en curso o
+  cerrados, lado a lado. En `/cultivos` cada cultivo lleva una casilla y debajo hay un
+  botón **Comparar**: es un formulario `GET` corriente (las casillas se unen a él con el
+  atributo `form`), así que funciona sin JavaScript y manda `ids` repetido
+  (`?ids=1&ids=2`), que la página acepta igual que la lista separada por comas. Sin
+  `ids`, la pestaña enseña todos los cultivos con su casilla para elegir; con un solo id,
+  más de cuatro, algo que no es un número o un cultivo que no existe, dice el problema y
+  vuelve a dejar elegir, con lo pedido ya marcado. La página tiene:
+  - Una **tabla lado a lado**, una columna por cultivo: estación, especie, sustrato,
+    duración en días, días hasta la primera cosecha, gramos cosechados, número de
+    cosechas, eficiencia biológica y el total de **Clima del cultivo** (medias y extremos,
+    tiempo en consigna, VPD, cobertura, horas de cada actuador e incidencias).
+  - Una **gráfica por magnitud** (humedad, temperatura y CO₂) con una línea por cultivo y
+    el eje X en **días desde el inicio de cada cultivo** (el día del inicio es el 0, en
+    días de calendario de `SETOPS_TZ`), para comparar cultivos de fechas distintas. Cada
+    punto es la media del día, sacada de las horas cerradas de `lecturas_hora` (ponderadas
+    por sus minutos con dato; la hora en curso aún no cuenta), así que sirve también para
+    cultivos cuya lectura por minuto ya borró la retención. Un día sin datos corta la
+    línea. Las líneas se distinguen por el trazo (continua, discontinua, punteada, de
+    raya y punto) además del color, con una leyenda en texto; debajo, un resumen por
+    cultivo y una tabla desplegable con la media de cada día.
 - **Cambios de fase programados** (en la página de cada cultivo en curso): se elige un
   perfil y una fecha y hora, que se interpreta en la zona de `SETOPS_TZ` (p. ej. pasar de
   incubación a fructificación a los 14 días). Se guardan en la tabla `programaciones`
@@ -664,8 +710,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
   en el panel. Igual un actuador sin efecto (código `sin_efecto`, p. ej. atomizadores con
-  el depósito vacío): aviso con su nombre, y en la tarjeta va resaltado con el motivo
-  «sin efecto» y lo que le queda de bloqueo. Las respuestas de la estación se validan campo a campo
+  el depósito vacío): aviso con su nombre, y en la tarjeta va resaltado y dice
+  lo que le queda de bloqueo y por qué («Bloqueado 29 min: llegó a su tiempo máximo sin
+  subir la humedad (¿depósito vacío?)»). Las respuestas de la estación se validan campo a campo
   (`src/lib/api-estacion/cliente.ts`): un campo que falta o no es del tipo esperado se
   trata como `respuesta_invalida` y sale en el aviso de la estación en vez de romper la
   página, y lo desconocido se ignora. Si no se puede guardar una lectura en el SQLite, la
@@ -923,6 +970,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
+| `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
 | `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |

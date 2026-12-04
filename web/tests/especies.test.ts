@@ -135,7 +135,7 @@ describe("página /especies", () => {
   });
 
   it("lleva la subnavegación de Cultivos con Especies marcada y un índice de las fichas", () => {
-    expect(html).toMatch(/<nav class="subnavegacion"[^>]*>[\s\S]*<a aria-current="page" href="\/especies">Especies<\/a><\/nav>/);
+    expect(html).toMatch(/<nav class="subnavegacion"[^>]*>[\s\S]*<a aria-current="page" href="\/especies">Especies<\/a>[\s\S]*?<\/nav>/);
     for (const e of ESPECIES) expect(html).toContain(`href="#${e.clave}"`);
   });
 });

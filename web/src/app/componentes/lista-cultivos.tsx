@@ -20,8 +20,28 @@ export function resumenCosecha(c: CultivoConTotales): string {
   return partes.join(" · ");
 }
 
-/** Lista de cultivos con su estación, sus fechas y lo cosechado. */
-export function ListaCultivos({ cultivos, ahora_s, zona }: { cultivos: CultivoConTotales[]; ahora_s: number; zona: string }) {
+/** Id del formulario `GET` de /cultivos que lleva las casillas a /cultivos/comparar. */
+export const FORMULARIO_COMPARAR = "comparar-cultivos";
+
+/**
+ * Lista de cultivos con su estación, sus fechas y lo cosechado. Con `comparar`, cada uno
+ * lleva una casilla `ids` del formulario `FORMULARIO_COMPARAR` (atributo `form`: el
+ * formulario puede estar en otra parte de la página y funciona sin JavaScript).
+ */
+export function ListaCultivos({
+  cultivos,
+  ahora_s,
+  zona,
+  comparar = false,
+  elegidos = [],
+}: {
+  cultivos: CultivoConTotales[];
+  ahora_s: number;
+  zona: string;
+  comparar?: boolean;
+  /** Ids que salen ya marcados. */
+  elegidos?: number[];
+}) {
   const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
   return (
     <ul className="cultivos">
@@ -45,6 +65,18 @@ export function ListaCultivos({ cultivos, ahora_s, zona }: { cultivos: CultivoCo
                 )})`}{" "}
             · {resumenCosecha(c)}
           </p>
+          {comparar ? (
+            <p className="casilla-comparar">
+              <input
+                type="checkbox"
+                id={`comparar-${c.id}`}
+                name="ids"
+                value={c.id} form={FORMULARIO_COMPARAR}
+                defaultChecked={elegidos.includes(c.id)}
+              />
+              <label htmlFor={`comparar-${c.id}`}>Comparar «{c.nombre}»</label>
+            </p>
+          ) : null}
         </li>
       ))}
     </ul>

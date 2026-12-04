@@ -1,22 +1,16 @@
+import { duracion } from "@/lib/duracion";
 import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
 import type { ClimaCultivo, EstadisticaActuador, EstadisticaVariable, EstadisticasIntervalo } from "@/lib/estadisticas";
 
-const SIN_DATO = "—";
+export const SIN_DATO = "—";
 
-function numero(v: number | null, decimales: number): string {
+export function numero(v: number | null, decimales: number): string {
   return v === null
     ? SIN_DATO
     : v.toLocaleString("es-ES", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 }
 
-/** «45 h» hasta dos días; después, «12,5 días». */
-export function duracion(segundos: number): string {
-  const horas = segundos / 3600;
-  if (horas < 48) return `${numero(horas, horas < 10 ? 1 : 0)} h`;
-  return `${numero(horas / 24, 1)} días`;
-}
-
-function Medida({ e, decimales, unidad }: { e: EstadisticaVariable; decimales: number; unidad: string }) {
+export function Medida({ e, decimales, unidad }: { e: EstadisticaVariable; decimales: number; unidad: string }) {
   if (e.media === null) return <>{SIN_DATO}</>;
   return (
     <>
@@ -28,12 +22,12 @@ function Medida({ e, decimales, unidad }: { e: EstadisticaVariable; decimales: n
   );
 }
 
-function EnConsigna({ e, recortado }: { e: EstadisticaVariable; recortado: boolean }) {
+export function EnConsigna({ e, recortado }: { e: EstadisticaVariable; recortado: boolean }) {
   if (recortado) return <span className="no-disponible">no disponible</span>;
   return <>{e.en_consigna_pct === null ? SIN_DATO : `${numero(e.en_consigna_pct, 0)} %`}</>;
 }
 
-function Actuador({ a }: { a: EstadisticaActuador }) {
+export function Actuador({ a }: { a: EstadisticaActuador }) {
   if (a.horas === null) return <>{SIN_DATO}</>;
   return (
     <>

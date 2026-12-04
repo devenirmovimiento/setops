@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { MINUTOS_DE_PAUSA } from "@/lib/api-estacion/pausa";
 import type { Pausa } from "@/lib/api-estacion/tipos";
 import { pausarCaja, type EstadoAccionPausa } from "../estaciones/[id]/acciones";
-import { duracion } from "./tarjeta-estado";
+import { duracion } from "@/lib/duracion";
 
 /**
  * Botones de la pausa de mantenimiento (`POST` y `DELETE /api/pausa`): 10, 20 o 30

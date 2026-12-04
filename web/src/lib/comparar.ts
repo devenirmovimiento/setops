@@ -1,0 +1,185 @@
+// Comparar de dos a cuatro cultivos lado a lado (/cultivos/comparar): qué ids se piden,
+// las cifras de cada uno (duración, días hasta la primera cosecha, lo cosechado, la
+// eficiencia y las estadísticas del clima de todo el cultivo) y las medias diarias del
+// clima por día de cultivo, sacadas de `lecturas_hora`, para dibujar una línea por
+// cultivo con el eje X en días desde el inicio.
+
+import type { DatabaseSync } from "node:sqlite";
+import { cultivoConTotales, diasTranscurridos, type CultivoConTotales } from "./cultivos";
+import { db as dbCompartida } from "./db";
+import { estadisticasIntervalo, type EstadisticasIntervalo, type VariableClima } from "./estadisticas";
+import { inicioHora } from "./historico";
+
+export const MINIMO_COMPARAR = 2;
+export const MAXIMO_COMPARAR = 4;
+
+export type PeticionComparar =
+  /** Sin ids: la página enseña solo el formulario para elegir. */
+  | { tipo: "vacia" }
+  | { tipo: "valida"; ids: number[] }
+  /** `ids`: los que sí se han leído (para dejarlos marcados al volver a elegir). */
+  | { tipo: "invalida"; mensaje: string; ids: number[] };
+
+/**
+ * Lee `ids` de la dirección: `?ids=1,2,3` o repetido (`?ids=1&ids=2`, que es lo que manda
+ * el formulario de casillas), o las dos cosas a la vez. Quita los repetidos y conserva el
+ * orden. Tienen que quedar de dos a cuatro números de cultivo.
+ */
+export function leerIdsComparar(v: string | string[] | undefined): PeticionComparar {
+  const trozos = (Array.isArray(v) ? v : v === undefined ? [] : [v])
+    .flatMap((s) => s.split(","))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (trozos.length === 0) return { tipo: "vacia" };
+  const malo = trozos.find((s) => !/^\d{1,9}$/.test(s) || Number(s) === 0);
+  if (malo !== undefined) {
+    return { tipo: "invalida", mensaje: `«${malo.slice(0, 20)}» no es un número de cultivo.`, ids: [] };
+  }
+  const ids = [...new Set(trozos.map(Number))];
+  if (ids.length < MINIMO_COMPARAR) {
+    return { tipo: "invalida", mensaje: "Para comparar hacen falta al menos dos cultivos distintos.", ids };
+  }
+  if (ids.length > MAXIMO_COMPARAR) {
+    return {
+      tipo: "invalida",
+      mensaje: `Se pueden comparar como mucho ${MAXIMO_COMPARAR} cultivos a la vez, y has elegido ${ids.length}.`,
+      ids,
+    };
+  }
+  return { tipo: "valida", ids };
+}
+
+/** Medias de un día de cultivo. */
+export interface MediaDiaria {
+  /** Días de calendario desde el inicio del cultivo: 0 el día en que empieza. */
+  dia: number;
+  humedad: number | null;
+  temperatura: number | null;
+  co2: number | null;
+}
+
+const COLUMNA_HORA: Record<VariableClima, string> = {
+  humedad: "humedad_pct",
+  temperatura: "temperatura_c",
+  co2: "co2_ppm",
+};
+
+/**
+ * Medias diarias del clima de un cultivo, de su inicio a `hasta_s`, a partir de las horas
+ * cerradas de `lecturas_hora` (la hora en curso aún no está resumida). Cada hora cuenta
+ * en el día de calendario de `zona` en que empieza (la del inicio, en el día 0), y pesa
+ * por sus minutos con dato. Solo salen los días con algún dato, en orden.
+ */
+export function mediasDiarias(
+  cultivo: { estacion_id: number; inicio: number },
+  hasta_s: number,
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): MediaDiaria[] {
+  const filas = db
+    .prepare(
+      `SELECT hora, ${Object.values(COLUMNA_HORA)
+        .map((c) => `${c}_media AS ${c}_media, ${c}_n AS ${c}_n`)
+        .join(", ")}
+         FROM lecturas_hora
+        WHERE estacion_id = ? AND hora >= ? AND hora < ?
+        ORDER BY hora`,
+    )
+    .all(cultivo.estacion_id, inicioHora(cultivo.inicio), hasta_s) as Record<string, number | null>[];
+
+  const dias = new Map<number, Record<VariableClima, { suma: number; n: number }>>();
+  for (const f of filas) {
+    const dia = diasTranscurridos(cultivo.inicio, Math.max(cultivo.inicio, Number(f.hora)), zona);
+    let d = dias.get(dia);
+    if (!d) {
+      d = { humedad: { suma: 0, n: 0 }, temperatura: { suma: 0, n: 0 }, co2: { suma: 0, n: 0 } };
+      dias.set(dia, d);
+    }
+    for (const [v, c] of Object.entries(COLUMNA_HORA) as [VariableClima, string][]) {
+      const media = f[`${c}_media`];
+      const n = Number(f[`${c}_n`] ?? 0);
+      if (media !== null && n > 0) {
+        d[v].suma += media * n;
+        d[v].n += n;
+      }
+    }
+  }
+  const media = (a: { suma: number; n: number }) => (a.n > 0 ? a.suma / a.n : null);
+  return [...dias]
+    .sort(([a], [b]) => a - b)
+    .map(([dia, d]) => ({ dia, humedad: media(d.humedad), temperatura: media(d.temperatura), co2: media(d.co2) }))
+    .filter((d) => d.humedad !== null || d.temperatura !== null || d.co2 !== null);
+}
+
+/** Días desde el inicio hasta la primera cosecha anotada (0 si fue el mismo día), o `null`. */
+export function diasHastaPrimeraCosecha(
+  cultivo: { id: number; inicio: number },
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): number | null {
+  const f = db
+    .prepare("SELECT MIN(ts) AS primera FROM anotaciones WHERE cultivo_id = ? AND tipo = 'cosecha'")
+    .get(cultivo.id) as { primera: number | null };
+  return f.primera === null ? null : diasTranscurridos(cultivo.inicio, Math.max(cultivo.inicio, f.primera), zona);
+}
+
+export interface CultivoComparado {
+  cultivo: CultivoConTotales;
+  /** Días de calendario del inicio al cierre, o a hoy si sigue en curso. */
+  duracion_dias: number;
+  primera_cosecha_dias: number | null;
+  /** Estadísticas del clima de todo el cultivo (del inicio al cierre o a ahora). */
+  clima: EstadisticasIntervalo;
+  medias: MediaDiaria[];
+}
+
+export type Comparacion =
+  | { tipo: "valida"; cultivos: CultivoComparado[] }
+  | { tipo: "invalida"; mensaje: string };
+
+/** Cifras de cada cultivo pedido, en el orden pedido. Si alguno no existe, lo dice. */
+export function compararCultivos(
+  ids: number[],
+  ahora_s: number,
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): Comparacion {
+  const cultivos = ids.map((id) => ({ id, c: cultivoConTotales(id, db) }));
+  const faltan = cultivos.filter((x) => x.c === null).map((x) => x.id);
+  if (faltan.length > 0) {
+    return {
+      tipo: "invalida",
+      mensaje:
+        faltan.length === 1
+          ? `No existe el cultivo n.º ${faltan[0]}: puede que se haya borrado.`
+          : `No existen los cultivos n.º ${faltan.join(", ")}: puede que se hayan borrado.`,
+    };
+  }
+  return {
+    tipo: "valida",
+    cultivos: cultivos.map(({ c }) => {
+      const cultivo = c!;
+      const hasta = Math.max(cultivo.inicio, cultivo.fin ?? Math.floor(ahora_s));
+      return {
+        cultivo,
+        duracion_dias: diasTranscurridos(cultivo.inicio, hasta, zona),
+        primera_cosecha_dias: diasHastaPrimeraCosecha(cultivo, zona, db),
+        clima: estadisticasIntervalo(cultivo.estacion_id, cultivo.inicio, hasta, db),
+        // La hora en la que cae el cierre cuenta entera, como en las estadísticas.
+        medias: mediasDiarias(cultivo, hasta, zona, db),
+      };
+    }),
+  };
+}
+
+/**
+ * Marcas del eje X de una gráfica de 0 a `maxDia` días: un paso de 1, 2, 5, 7, 10, 14, 30
+ * o 60 días, el menor que deja como mucho `maxMarcas` marcas.
+ */
+export function marcasDias(maxDia: number, maxMarcas = 10): number[] {
+  const tope = Math.max(1, Math.ceil(maxDia));
+  const paso = [1, 2, 5, 7, 10, 14, 30, 60].find((p) => Math.floor(tope / p) + 1 <= maxMarcas) ?? Math.ceil(tope / maxMarcas);
+  const marcas: number[] = [];
+  for (let d = 0; d <= tope; d += paso) marcas.push(d);
+  return marcas;
+}
