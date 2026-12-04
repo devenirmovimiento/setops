@@ -973,6 +973,7 @@ npm run lint
 npm test           # tests rápidos (tests/*.test.ts), sin red ni servidores
 npm run build
 npm run test:e2e   # pruebas de humo de extremo a extremo (más lentas)
+npm run sembrar -- --dias 60   # base con datos de demostración (ver «Probar la web con datos de ejemplo»)
 npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-version.mjs)
 npm run esquemas   # regenera docs/esquemas/ desde src/lib/cableado/datos.ts
 npm run iconos     # regenera el icono (src/app/icon.svg, apple-icon.png, public/icono-*.png)
@@ -993,6 +994,43 @@ si `src/` es más nueva que ella y la sirve con `next start` (`SETOPS_DB` tempor
 estaciones conectadas, que el panel muestra humedad, CO₂ y temperatura y las cuatro gráficas,
 que el fallo del SHT45 sale como aviso y que una estación inexistente da 404. No necesita red
 exterior; al terminar cierra los procesos y borra los temporales. `npm test` no la ejecuta.
+
+Además hay dos archivos que no usan el simulador en marcha, cada uno con su propia web:
+`tests/e2e/demostracion.e2e.ts` siembra la base temporal con `sembrar()` (20 días, el mismo
+código que `npm run sembrar`, con las estaciones en puertos cerrados) y comprueba `/cultivos`
+y la página de un cultivo con su diario, el panel en 90 días y en 1 año (las cuatro gráficas
+con datos de `lecturas_hora`), la exportación CSV (cabecera, columnas y una fila por minuto),
+`GET /api/copia` (empieza por la firma `SQLite format 3`), la cookie de tema (`data-tema` en
+`<html>`), `/cableado`, `GET /api/v1/estaciones` y los eventos sembrados.
+`tests/e2e/clave.e2e.ts` arranca la web con `SETOPS_CLAVE` y comprueba la página de entrada,
+la redirección a `/entrar`, los 401 de la API, la copia y el CSV sin sesión, y que con una
+cookie de sesión firmada (`crearValorSesion`) todo se abre. Las páginas se piden con el modo
+explícito (`?vista=diario` o `?vista=profundo`).
+
+### Probar la web con datos de ejemplo
+
+Para ver gráficas de meses, cultivos con su diario o la exportación sin esperar a que se
+llene el histórico, `npm run sembrar` llena la base con datos de demostración:
+
+```sh
+SETOPS_DB=datos/demo.db npm run sembrar -- --dias 60   # unos 12 s
+SETOPS_DB=datos/demo.db npm run dev
+```
+
+Deja dos estaciones, `caja1` y `caja2` (sin calentador), con la MAC del simulador y sus
+direcciones (`127.0.0.1:8081` y `:8082`); sus lecturas por minuto de los últimos `--dias`
+días (por defecto 60, como mucho 400), generadas avanzando la estación simulada segundo a
+segundo dentro del propio script, sin HTTP; los resúmenes por hora de `lecturas_hora`; un
+cultivo cerrado en caja1 con tres cosechas y otro en curso en caja2, con anotaciones de los
+cuatro tipos; y eventos: el alta, un cambio de consignas, un corte de WiFi de 3 h (con su
+hueco en el histórico) y un fallo pasajero del SCD40. Las estaciones salen desconectadas;
+con `npm run simulador -- --estaciones 2` en otra terminal pasan a conectadas.
+
+Si la base ya tiene alguna estación, se niega y no escribe nada (sale con código 1), para no
+mezclar datos de demostración con los reales. Con `--forzar` siembra igualmente: quita solo
+`caja1` y `caja2` de demostración (las de la MAC del simulador, con todo su histórico) y las
+vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base aparte en
+`SETOPS_DB`, como arriba.
 
 ## Estructura
 
@@ -1040,6 +1078,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
 | `scripts/avisos-terceros.mjs`, `licencias/`, `LICENSE` | Avisos de licencias de terceros que lleva la imagen y copia de la licencia de la raíz |
 | `simulador/` | Estación simulada (`npm run simulador`) |
+| `scripts/sembrar.ts` | Datos de demostración en la base (`npm run sembrar`) |
 | `tests/` | Tests con Vitest |
 
 Las llamadas a las estaciones salen siempre del servidor de Next, nunca del navegador:
