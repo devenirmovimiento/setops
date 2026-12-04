@@ -1,7 +1,8 @@
 # API de lectura de la web (`/api/v1`)
 
 La web ofrece una API JSON de **solo lectura** para integraciones (Home Assistant, Node-RED,
-un script): la lista de estaciones, el estado en vivo de cada una y su histórico. No es el
+un script): la lista de estaciones, el estado en vivo de cada una y su histórico, y las métricas para
+Prometheus (en texto, no en JSON). No es el
 contrato entre el firmware y la web, que está en [api.md](api.md); esta API la sirve la web
 y solo la web.
 
@@ -222,6 +223,60 @@ una estación que no existe, `404`.
   si no estaba instalado.
 - Es lo mismo que exporta el panel, sin agregar, en `exportar.csv`; para las lecturas por
   minuto de un periodo concreto, usa esa exportación desde la web.
+
+## `GET /api/v1/metricas`
+
+Todas las estaciones en el [formato de exposición de texto de
+Prometheus](https://prometheus.io/docs/instrumenting/exposition_formats/)
+(`Content-Type: text/plain; version=0.0.4; charset=utf-8`), con el mismo acceso que las
+demás rutas (los errores `401` y `405` son el mismo JSON).
+
+```text
+# HELP setops_humedad_pct Humedad relativa de control, en %.
+# TYPE setops_humedad_pct gauge
+setops_humedad_pct{estacion="caja1"} 88.1
+# HELP setops_actuador_encendido El actuador está encendido (1) o apagado (0).
+# TYPE setops_actuador_encendido gauge
+setops_actuador_encendido{estacion="caja1",actuador="atomizador_a"} 1
+setops_actuador_encendido{estacion="caja1",actuador="ventilador"} 0
+```
+
+Todas las métricas son `gauge` y llevan la etiqueta `estacion` con el nombre. Si dos
+estaciones se llaman igual, las dos llevan además `id`, para no repetir series.
+
+| Métrica | Qué es |
+|---|---|
+| `setops_humedad_pct`, `setops_temperatura_c`, `setops_co2_ppm` | Valores de control. |
+| `setops_vpd_kpa` | Déficit de presión de vapor, calculado por la web. |
+| `setops_conectada` | `1` si respondió hace menos de 25 s, `0` si no. |
+| `setops_actuador_encendido{actuador="…"}` | `1` encendido, `0` apagado; uno por actuador instalado. |
+| `setops_alertas_activas` | Número de alertas activas. |
+| `setops_wifi_rssi_dbm` | Señal WiFi. |
+| `setops_uptime_segundos` | Tiempo en marcha de la placa. |
+| `setops_edad_dato_segundos` | Segundos desde la última respuesta. |
+
+Un valor desconocido **no se emite** (nunca `0` ni `NaN`); sus líneas `# HELP` y `# TYPE`
+salen siempre. A diferencia del JSON, que conserva el último dato, con la estación
+desconectada solo salen `setops_conectada` (0), `setops_alertas_activas` y
+`setops_edad_dato_segundos`: así la gráfica muestra un hueco en vez de una línea plana. Si
+la web aún no la ha sondeado desde que arrancó, solo sale `setops_alertas_activas`.
+
+En `prometheus.yml`, con el token (sin `Bearer`) en un archivo que solo lea Prometheus:
+
+```yaml
+scrape_configs:
+  - job_name: setops
+    scrape_interval: 30s
+    metrics_path: /api/v1/metricas
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/setops_token
+    static_configs:
+      - targets: ["setops.lan:3000"]
+```
+
+Si la web va sin `SETOPS_CLAVE` ni `SETOPS_API_TOKEN`, quita `authorization`. Con
+`SETOPS_CLAVE` hace falta `SETOPS_API_TOKEN`: Prometheus no puede iniciar sesión.
 
 ## Ejemplo: sensores `rest` de Home Assistant
 
