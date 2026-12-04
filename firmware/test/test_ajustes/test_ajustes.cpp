@@ -50,8 +50,11 @@ void test_fabrica() {
   TEST_ASSERT_TRUE(a.calentador_instalado);
   TEST_ASSERT_EQUAL(0, a.altitud_m);
   TEST_ASSERT_FALSE(a.co2_autocalibracion);
+  // Sin sensor de nivel: una caja sin flotador se leería siempre «sin agua».
+  TEST_ASSERT_FALSE(a.deposito_sensor);
   TEST_ASSERT_EQUAL_STRING(
-      "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false}",
+      "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
+      "\"deposito_sensor\":false}",
       serializar_ajustes(a).c_str());
 }
 
@@ -70,6 +73,13 @@ void test_cambio_parcial_conserva_lo_demas() {
   TEST_ASSERT_FALSE(r.calentador_instalado);
   TEST_ASSERT_EQUAL(620, r.altitud_m);
   TEST_ASSERT_TRUE(r.co2_autocalibracion);
+  TEST_ASSERT_FALSE(r.deposito_sensor);
+
+  TEST_ASSERT_TRUE(aplicar_sobre(r, "{\"deposito_sensor\":true}", r, errores));
+  TEST_ASSERT_TRUE(r.deposito_sensor);
+  TEST_ASSERT_EQUAL(620, r.altitud_m);
+  TEST_ASSERT_TRUE(aplicar_sobre(r, "{\"deposito_sensor\":false}", r, errores));
+  TEST_ASSERT_FALSE(r.deposito_sensor);
 }
 
 void test_objeto_vacio_no_cambia_nada() {
@@ -111,6 +121,9 @@ void test_tipos_incorrectos() {
   espera_error("{\"calentador_instalado\":null}", "calentador_instalado",
                "debe ser true o false");
   espera_error("{\"co2_autocalibracion\":0}", "co2_autocalibracion", "debe ser true o false");
+  espera_error("{\"deposito_sensor\":1}", "deposito_sensor", "debe ser true o false");
+  espera_error("{\"deposito_sensor\":\"si\"}", "deposito_sensor", "debe ser true o false");
+  espera_error("{\"deposito_sensor\":null}", "deposito_sensor", "debe ser true o false");
   espera_error("{\"altitud_m\":\"300\"}", "altitud_m", "debe ser un número entero");
   espera_error("{\"altitud_m\":true}", "altitud_m", "debe ser un número entero");
   espera_error("{\"altitud_m\":null}", "altitud_m", "debe ser un número entero");
@@ -137,11 +150,25 @@ void test_ida_y_vuelta_por_texto() {
   a.calentador_instalado = false;
   a.altitud_m = 2750;
   a.co2_autocalibracion = true;
+  a.deposito_sensor = true;
   Ajustes leidos = ajustes_de_fabrica();
   TEST_ASSERT_TRUE(ajustes_desde_texto(serializar_ajustes(a), ajustes_de_fabrica(), leidos));
   TEST_ASSERT_FALSE(leidos.calentador_instalado);
   TEST_ASSERT_EQUAL(2750, leidos.altitud_m);
   TEST_ASSERT_TRUE(leidos.co2_autocalibracion);
+  TEST_ASSERT_TRUE(leidos.deposito_sensor);
+}
+
+void test_los_ajustes_guardados_por_un_firmware_anterior_quedan_sin_sensor_de_nivel() {
+  // Lo que hay en la NVS de una caja que se actualiza: sin `deposito_sensor`.
+  Ajustes leidos = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(ajustes_desde_texto(
+      "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":true}",
+      ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_FALSE(leidos.calentador_instalado);
+  TEST_ASSERT_EQUAL(620, leidos.altitud_m);
+  TEST_ASSERT_TRUE(leidos.co2_autocalibracion);
+  TEST_ASSERT_FALSE(leidos.deposito_sensor);
 }
 
 void test_texto_incompleto_toma_lo_que_falta_de_la_base() {
@@ -175,6 +202,7 @@ int main(int, char**) {
   RUN_TEST(test_tipos_incorrectos);
   RUN_TEST(test_todo_o_nada_y_todos_los_errores);
   RUN_TEST(test_ida_y_vuelta_por_texto);
+  RUN_TEST(test_los_ajustes_guardados_por_un_firmware_anterior_quedan_sin_sensor_de_nivel);
   RUN_TEST(test_texto_incompleto_toma_lo_que_falta_de_la_base);
   RUN_TEST(test_texto_que_no_vale_no_toca_el_resultado);
   return UNITY_END();

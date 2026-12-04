@@ -227,7 +227,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"deposito\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -237,7 +237,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(11, lista.size());
+  TEST_ASSERT_EQUAL(12, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -249,9 +249,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::RAFAGAS, lista[8].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::HISTORIAL, lista[9].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::NOMBRE, lista[10].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::DEPOSITO, lista[11].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,deposito", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -273,7 +274,8 @@ void test_estado_con_todo_en_orden() {
                   "\"sht45\":{\"ok\":true,\"temperatura_c\":21.4,\"humedad_pct\":91.2,"
                   "\"edad_s\":2},"
                   "\"scd40\":{\"ok\":true,\"co2_ppm\":734,\"temperatura_c\":21.9,"
-                  "\"humedad_pct\":88.5,\"edad_s\":3,\"configurado\":true}},"
+                  "\"humedad_pct\":88.5,\"edad_s\":3,\"configurado\":true},"
+                  "\"deposito\":{\"instalado\":false,\"ok\":null}},"
                   "\"control\":{\"temperatura_c\":21.4,\"humedad_pct\":91.2,\"co2_ppm\":734},") +
       ACTUADORES_SIN_CONTROL + "\"fallos\":[],"
       "\"ota\":{\"habilitado\":false,\"particion\":null,\"confirmado\":true},"
@@ -312,7 +314,8 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
                   "\"sht45\":{\"ok\":false,\"temperatura_c\":null,\"humedad_pct\":null,"
                   "\"edad_s\":74},"
                   "\"scd40\":{\"ok\":true,\"co2_ppm\":812,\"temperatura_c\":19.8,"
-                  "\"humedad_pct\":86.1,\"edad_s\":4,\"configurado\":true}},"
+                  "\"humedad_pct\":86.1,\"edad_s\":4,\"configurado\":true},"
+                  "\"deposito\":{\"instalado\":false,\"ok\":null}},"
                   "\"control\":{\"temperatura_c\":null,\"humedad_pct\":null,\"co2_ppm\":812},") +
       ACTUADORES_SIN_CONTROL +
       "\"fallos\":[{\"sensor\":\"sht45\",\"codigo\":\"sin_respuesta\","
@@ -554,7 +557,8 @@ void test_metodo_no_permitido_lleva_allow() {
 // --- /api/ajustes ---
 
 const char* const AJUSTES_FABRICA =
-    "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false}";
+    "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
+    "\"deposito_sensor\":false}";
 
 Respuesta put_ajustes(const std::string& cuerpo, const char* tipo = "application/json") {
   return put(cuerpo, tipo, "/api/ajustes");
@@ -571,7 +575,8 @@ void test_put_ajustes_parcial() {
   Respuesta r = put_ajustes("{\"calentador_instalado\": false, \"altitud_m\": 620}");
   TEST_ASSERT_EQUAL(200, r.codigo);
   const char* esperado =
-      "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":false}";
+      "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":false,"
+      "\"deposito_sensor\":false}";
   TEST_ASSERT_EQUAL_STRING(esperado, r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(1, ajustes_guardados);
   TEST_ASSERT_FALSE(ultimos_ajustes_guardados.calentador_instalado);
@@ -1227,6 +1232,69 @@ void test_prueba_no_se_admite_bloqueado_no_instalado_ni_en_pausa() {
   TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}").codigo);
 }
 
+void test_prueba_de_un_atomizador_sin_agua_da_409_y_las_demas_siguen() {
+  foto.deposito_instalado = true;
+  foto.deposito_sin_agua = true;
+  espera_error(post_prueba("{\"actuador\":\"atomizador_a\",\"duracion_s\":5}"), 409, "sin_agua");
+  espera_error(post_prueba("{\"actuador\":\"atomizador_b\",\"duracion_s\":5}"), 409, "sin_agua");
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+  // El ventilador no moja: se prueba igual.
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}").codigo);
+}
+
+void test_prueba_de_un_atomizador_con_agua_o_sin_sensor_se_admite() {
+  foto.deposito_instalado = true;
+  foto.deposito_sin_agua = false;
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"atomizador_a\",\"duracion_s\":5}").codigo);
+  // Sin sensor no hay nada que mirar, diga lo que diga el resto de la foto.
+  reloj_ms += 6000;  // la primera ya terminó
+  foto.deposito_instalado = false;
+  foto.deposito_sin_agua = true;
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"atomizador_b\",\"duracion_s\":5}").codigo);
+}
+
+void test_put_ajustes_activa_el_sensor_de_nivel() {
+  Respuesta r = put_ajustes("{\"deposito_sensor\": true}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
+      "\"deposito_sensor\":true}",
+      r.cuerpo.c_str());
+  TEST_ASSERT_TRUE(ajustes.deposito_sensor);
+  TEST_ASSERT_TRUE(ultimos_ajustes_guardados.deposito_sensor);
+  espera_error(put_ajustes("{\"deposito_sensor\": \"si\"}"), 422, "ajuste_invalido");
+  TEST_ASSERT_TRUE(ajustes.deposito_sensor);
+}
+
+void test_estado_con_el_deposito_con_agua_y_sin_agua() {
+  foto.deposito_instalado = true;
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["deposito"]["instalado"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["deposito"]["ok"].as<bool>());
+  TEST_ASSERT_EQUAL(0, d["fallos"].size());
+
+  foto.deposito_sin_agua = true;
+  foto.deposito_sin_agua_desde_s = 86000;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["deposito"]["ok"].is<bool>());
+  TEST_ASSERT_FALSE(d["sensores"]["deposito"]["ok"].as<bool>());
+  TEST_ASSERT_EQUAL(1, d["fallos"].size());
+  TEST_ASSERT_EQUAL_STRING("deposito", d["fallos"][0]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_agua", d["fallos"][0]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(
+      "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo",
+      d["fallos"][0]["mensaje"].as<const char*>());
+  TEST_ASSERT_EQUAL(86000, d["fallos"][0]["desde_s"].as<int>());
+
+  // Sin sensor, ni fallo ni nada que decir del agua.
+  foto.deposito_instalado = false;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_FALSE(d["sensores"]["deposito"]["instalado"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["deposito"]["ok"].isNull());
+  TEST_ASSERT_EQUAL(0, d["fallos"].size());
+}
+
 void test_pausar_corta_la_prueba_en_curso() {
   TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"calentador\",\"duracion_s\":5}").codigo);
   reloj_ms += 1000;
@@ -1817,6 +1885,10 @@ int main(int, char**) {
   RUN_TEST(test_prueba_errores_de_forma);
   RUN_TEST(test_prueba_una_sola_a_la_vez_y_espera_entre_dos_del_mismo);
   RUN_TEST(test_prueba_no_se_admite_bloqueado_no_instalado_ni_en_pausa);
+  RUN_TEST(test_prueba_de_un_atomizador_sin_agua_da_409_y_las_demas_siguen);
+  RUN_TEST(test_prueba_de_un_atomizador_con_agua_o_sin_sensor_se_admite);
+  RUN_TEST(test_put_ajustes_activa_el_sensor_de_nivel);
+  RUN_TEST(test_estado_con_el_deposito_con_agua_y_sin_agua);
   RUN_TEST(test_pausar_corta_la_prueba_en_curso);
   RUN_TEST(test_prueba_con_otros_metodos_da_405_y_mientras_arranca_503);
   RUN_TEST(test_estado_lleva_la_prueba_y_la_salida_de_cada_actuador);

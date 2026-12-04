@@ -72,6 +72,23 @@ describe("datos del cableado", () => {
     expect([...salidas].filter((g) => prohibidos.has(g))).toEqual([]);
   });
 
+  it("el flotador del depósito va entre una entrada con resistencia interna a positivo y masa", () => {
+    const e = esquema("sensor-deposito");
+    const esp = e.componentes.find((c) => c.id === "esp32")!;
+    const entrada = esp.bornes.find((b) => b.pin === "PIN_NIVEL_DEPOSITO")!;
+    expect(entrada.rotulo).toBe("GPIO 32");
+    // Es una entrada, no gobierna nada; y los GPIO 34–39 no tienen resistencia interna.
+    expect(entrada.salida).toBeUndefined();
+    expect(GPIO.PIN_NIVEL_DEPOSITO).toBeLessThan(34);
+    const cables = e.conexiones.filter((c) => c.a.startsWith("flotador."));
+    expect(cables.map((c) => [c.de, c.a, c.red])).toEqual([
+      ["esp32.deposito", "flotador.c1", "nivel"],
+      ["esp32.gnd_deposito", "flotador.c2", "gnd"],
+    ]);
+    // Nada del flotador toca los 5 V de las cargas.
+    expect(e.conexiones.some((c) => c.red === "5v" && (c.de.startsWith("flotador.") || c.a.startsWith("flotador.")))).toBe(false);
+  });
+
   it("las direcciones I²C son 0x44 (SHT45) y 0x62 (SCD40)", () => {
     expect(I2C).toEqual({ sht45: 0x44, scd40: 0x62 });
     for (const id of IDS) {
@@ -113,9 +130,14 @@ describe("datos del cableado", () => {
     expect(pines("base")).toEqual([21, 22, 25, 26, 27]);
     expect(pines("con-calentador")).toEqual([21, 22, 25, 26, 27, 33]);
     expect(pines("atomizador-por-pulso")).toEqual([18, 19, 21, 22, 25, 26, 27]);
+    expect(pines("sensor-deposito")).toEqual([21, 22, 25, 26, 27, 32]);
     expect(esquema("base").componentes.some((c) => c.tipo === "calentador")).toBe(false);
     expect(esquema("con-calentador").componentes.some((c) => c.tipo === "calentador")).toBe(true);
     expect(esquema("atomizador-por-pulso").componentes.filter((c) => c.tipo === "contacto")).toHaveLength(2);
+    // El flotador solo está en su variante: es opcional.
+    for (const id of IDS) {
+      expect(esquema(id).componentes.filter((c) => c.tipo === "flotador")).toHaveLength(id === "sensor-deposito" ? 1 : 0);
+    }
     // En todas: un MOSFET por salida, fusible, condensador y el diodo del ventilador.
     for (const id of IDS) {
       const e = esquema(id);
@@ -231,7 +253,7 @@ describe("tabla de conexiones", () => {
     expect(filas.find((f) => f.etiqueta === "SDA-1")).toMatchObject({ de: "ESP32 DevKit · GPIO 21 · SDA", a: "SHT45 · SDA" });
   });
 
-  it("el markdown trae las tres variantes y avisa de que es generado", () => {
+  it("el markdown trae todas las variantes y avisa de que es generado", () => {
     const md = conexionesMarkdown();
     for (const v of VARIANTES) {
       expect(md).toContain(`## ${v.nombre}`);
@@ -248,7 +270,7 @@ describe("docs/esquemas/", () => {
     const carpeta = path.join(RAIZ, CARPETA_ESQUEMAS);
     const archivos = archivosEsquemas();
     expect(archivos.map((a) => a.nombre).sort()).toEqual(
-      ["atomizador-por-pulso.svg", "base.svg", "con-calentador.svg", "conexiones.md"].sort(),
+      ["atomizador-por-pulso.svg", "base.svg", "con-calentador.svg", "conexiones.md", "sensor-deposito.svg"].sort(),
     );
     for (const { nombre, contenido } of archivos) {
       const ruta = path.join(carpeta, nombre);
@@ -264,6 +286,7 @@ describe("docs/esquemas/", () => {
     expect(hardware).toContain("](esquemas/base.svg)");
     expect(hardware).toContain("(esquemas/con-calentador.svg)");
     expect(hardware).toContain("(esquemas/atomizador-por-pulso.svg)");
+    expect(hardware).toContain("(esquemas/sensor-deposito.svg)");
     expect(hardware).toContain("(esquemas/conexiones.md)");
     expect(hardware).toContain("npm run esquemas");
   });

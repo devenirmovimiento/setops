@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Sensor de nivel del depósito (firmware 0.12.0, capacidad `deposito`): casilla «El
+  depósito lleva sensor de nivel (flotador)» en los ajustes de la instalación (en
+  profundidad), que no sale con un firmware anterior. Con el depósito sin agua, aviso
+  arriba en el panel y en la portada («Depósito: El flotador no detecta agua…»), los
+  atomizadores resaltados con su explicación, alerta «depósito sin agua» (que no salta
+  con la caja fuera de servicio) y eventos de inicio y de «vuelve a tener agua». El
+  simulador lo reproduce con `--sensor-deposito` sobre el agua que ya simulaba
+  (`--sin-agua`, `f agua` / `r agua`) y `--sin-deposito` imita un firmware sin él. La
+  página Cableado y `docs/esquemas/` traen la variante «Con sensor de nivel».
 - Mantenimiento de cada caja: sección «Mantenimiento» en el panel (en profundidad) con el
   depósito, el filtro HEPA, los discos de los atomizadores, la calibración del CO₂ y la
   limpieza, cada uno con la última vez, el uso desde entonces (horas de atomizador o de
@@ -209,6 +218,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.12.0. Sensor opcional de nivel del depósito: un interruptor de flotador entre el
+  GPIO 32 (`PIN_NIVEL_DEPOSITO`, entrada con la resistencia interna a positivo) y masa,
+  que cierra cuando hay agua. Con el ajuste nuevo `deposito_sensor` de `/api/ajustes` (de
+  fábrica `false`), a los 5 s seguidos sin agua los atomizadores se apagan con el motivo
+  nuevo `sin_agua` y `fallos` lleva `{"sensor": "deposito", "codigo": "sin_agua"}`;
+  vuelven a los 30 s seguidos con agua. Un cable roto se lee «sin agua». `/api/estado`
+  añade `sensores.deposito: {"instalado", "ok"}` y `POST /api/prueba` no enciende un
+  atomizador sin agua (`409 sin_agua`). Solo añade apagado: tiempos máximos, pausas y
+  `sin_efecto` siguen igual, y con el ajuste apagado nada cambia. Capacidad nueva
+  `deposito`.
 - 0.11.0. Cambiar el nombre de la estación sin el portal: `PUT /api/nombre` con
   `{"nombre": "caja-norte"}`, con las mismas reglas que el portal (se recortan espacios y
   se pasan a minúsculas A-Z; de 1 a 24 caracteres `[a-z0-9-]` sin guion en los extremos;

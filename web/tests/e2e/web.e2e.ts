@@ -459,6 +459,42 @@ describe("web contra el simulador", () => {
     expect(await estacion.text()).toContain("Página no encontrada");
   });
 
+  it("con sensor de nivel, el aviso de depósito sin agua aparece en día a día y desaparece al rellenar", async () => {
+    const { id, sim } = e.estaciones.caja1;
+    const AVISO = "Depósito: El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo";
+    const avisos = (pagina: string) => /<ul class="avisos" aria-label="Avisos">([\s\S]*?)<\/ul>/.exec(pagina)?.[1] ?? "";
+    /** Recarga el panel (sin cookie: día a día) hasta que se cumpla `listo`, 30 s como mucho. */
+    const panelHasta = async (listo: (pagina: string) => boolean) => {
+      let pagina = await html(`/estaciones/${id}`);
+      for (let i = 0; i < 30 && !listo(pagina); i++) {
+        await new Promise((ok) => setTimeout(ok, 1000));
+        pagina = await html(`/estaciones/${id}`);
+      }
+      return pagina;
+    };
+    expect(avisos(await html(`/estaciones/${id}`))).not.toContain("Depósito");
+
+    const ajustes = sim.estacion.ajustes;
+    sim.estacion.aplicarAjustes({ ...ajustes, deposito_sensor: true });
+    sim.estacion.sinAgua = true;
+    try {
+      const sinAgua = await panelHasta((p) => avisos(p).includes(AVISO));
+      expect(avisos(sinAgua)).toContain(AVISO);
+      expect(sinAgua.match(/<span class="detalle">Apagado: el flotador no detecta agua en el depósito/g)).toHaveLength(2);
+      expect(await html("/")).toContain(AVISO);
+
+      // Al rellenar, la estación espera 30 s seguidos con agua: se adelantan aquí.
+      sim.estacion.rellenar();
+      for (let s = 0; s < 35; s++) sim.estacion.paso(1);
+      const conAgua = await panelHasta((p) => !avisos(p).includes("Depósito"));
+      expect(avisos(conAgua)).not.toContain("Depósito");
+      expect(conAgua).not.toContain("el flotador no detecta agua");
+    } finally {
+      sim.estacion.rellenar();
+      sim.estacion.aplicarAjustes(ajustes);
+    }
+  });
+
   it("las respuestas llevan las cabeceras de seguridad, sin HSTS, y la web no se indexa", async () => {
     for (const ruta of ["/", `/estaciones/${e.estaciones.caja1.id}`, "/api/salud", "/no-existe"]) {
       const r = await e.pedir(ruta);

@@ -630,7 +630,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   muestra al momento. Acepta coma o punto decimal.
 - **Ajustes de la instalación** (en el panel, bajo las consignas; firmware con la
   capacidad `ajustes`): «Esta caja lleva calentador», altitud en metros (entero de 0 a
-  3000) y autocalibración del CO₂, con la misma mecánica que las consignas: se valida
+  3000), autocalibración del CO₂ y, si el firmware trae el ajuste `deposito_sensor`
+  (capacidad `deposito`), «El depósito lleva sensor de nivel (flotador)», con la misma
+  mecánica que las consignas: se valida
   antes de enviar (`src/lib/ajustes-formulario.ts`, con las reglas de
   `src/lib/api-estacion/ajustes.ts`), se manda solo lo que has tocado con
   `PUT /api/ajustes` y la estación vuelve a validarlo. Los que se ven salen de la caché
@@ -877,7 +879,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   en el panel. Igual un actuador sin efecto (código `sin_efecto`, p. ej. atomizadores con
   el depósito vacío): aviso con su nombre, y en la tarjeta va resaltado y dice
   lo que le queda de bloqueo y por qué («Bloqueado 29 min: llegó a su tiempo máximo sin
-  subir la humedad (¿depósito vacío?)»). Las respuestas de la estación se validan campo a campo
+  subir la humedad (¿depósito vacío?)»). Y el depósito sin agua de una caja con sensor de
+  nivel (`fallos` con `deposito`/`sin_agua`): aviso «Depósito: El flotador no detecta
+  agua…» arriba en los dos modos, los atomizadores resaltados con «Apagado: el flotador no
+  detecta agua en el depósito; al rellenarlo vuelve solo en medio minuto», y desaparece
+  solo cuando la estación vuelve a ver agua. Las respuestas de la estación se validan campo a campo
   (`src/lib/api-estacion/cliente.ts`): un campo que falta o no es del tipo esperado se
   trata como `respuesta_invalida` y sale en el aviso de la estación en vez de romper la
   página, y lo desconocido se ignora. Si no se puede guardar una lectura en el SQLite, la
@@ -928,7 +934,7 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | Regla | Salta cuando… | Se resuelve cuando… | Variable (por defecto) |
 |---|---|---|---|
 | Sin conexión | la estación lleva sin responder más de 5 min | vuelve a responder | `SETOPS_ALERTA_DESCONEXION_MIN` (5) |
-| Fallo de sensor | un fallo de `fallos` de `/api/estado` lleva activo más de 5 min (cuenta lo que dice la estación en `desde_s`). También los actuadores sin efecto (`sin_efecto`), con la clave del actuador | el sensor vuelve a leer o el actuador vuelve a tener efecto | `SETOPS_ALERTA_SENSOR_MIN` (5) |
+| Fallo de sensor | un fallo de `fallos` de `/api/estado` lleva activo más de 5 min (cuenta lo que dice la estación en `desde_s`). También los actuadores sin efecto (`sin_efecto`), con la clave del actuador, y el depósito sin agua (`sin_agua`, clave `deposito`, título «depósito sin agua»; no salta con la caja fuera de servicio) | el sensor vuelve a leer, el actuador vuelve a tener efecto o el depósito vuelve a tener agua | `SETOPS_ALERTA_SENSOR_MIN` (5) |
 | Humedad o temperatura fuera de consigna | el valor de control lleva más de 30 min seguidos por debajo de objetivo − banda o por encima de objetivo + banda | vuelve a la banda | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | CO₂ por encima del máximo | lleva más de 30 min seguidos por encima de `co2.maximo_ppm` | baja del máximo | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | *(las tres de consigna)* | en pausa de mantenimiento (`pausa.activa`) no se evalúan: los 30 min empiezan de cero al terminar la pausa | una alerta ya activa no se resuelve durante la pausa | |
@@ -1020,8 +1026,9 @@ nombre de cada estación, sus medias y lo que se ha cosechado.
 
 La página **Cableado** (`/cableado`) muestra el esquema de conexión de una caja —ESP32,
 sensores, un MOSFET por salida, cargas y la fuente de 5 V con su fusible y su
-condensador— y la tabla de cables, en tres variantes que se eligen con `?variante=`:
-`base` (sin calentador), `con-calentador` y `atomizador-por-pulso`. Es una propuesta a
+condensador— y la tabla de cables, en cuatro variantes que se eligen con `?variante=`:
+`base` (sin calentador), `con-calentador`, `atomizador-por-pulso` y `sensor-deposito`
+(la base más el flotador opcional del depósito en el GPIO 32). Es una propuesta a
 confirmar con las piezas reales, como el resto de `docs/hardware.md`.
 
 Todo sale de `src/lib/cableado/datos.ts`, donde los GPIO se escriben una sola vez:
@@ -1042,6 +1049,8 @@ npm run simulador                          # caja1 en el puerto 8081
 npm run simulador -- --estaciones 2        # caja1 (8081) y caja2 (8082, sin calentador)
 npm run simulador -- --fallo sht45         # con el SHT45 caído desde el arranque
 npm run simulador -- --sin-agua            # depósito vacío: a los ~16 min, atomizadores en «sin efecto»
+npm run simulador -- --sensor-deposito     # con flotador en el depósito: «f agua» lo vacía y a los 5 s salta «sin_agua»
+npm run simulador -- --sin-deposito        # firmware sin sensor de nivel: sin el ajuste deposito_sensor
 npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: sin humedad.rafaga_s ni reposo_s
 npm run simulador -- --sin-nombre          # firmware anterior al 0.11.0: el nombre solo se cambia en el portal
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081

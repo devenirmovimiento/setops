@@ -56,7 +56,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
-| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,deposito` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -107,7 +107,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "deposito"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -147,6 +147,7 @@ para que la web no tenga que deducirlo de `version`:
 | `prueba` | `POST /api/prueba`, los grupos `prueba` y `actuadores.<id>.salida` de `GET /api/estado` y el motivo `prueba` de los actuadores. Que el firmware lo sepa hacer no quiere decir que se pueda usar: hace falta que la estación tenga contraseña de actualización (`ota.habilitado`) |
 | `historial` | `GET /api/historial`: las muestras por minuto de las últimas 24 h que la estación guarda en memoria |
 | `nombre` | `PUT /api/nombre`: cambiar el nombre de la estación sin pasar por el portal. Sin ella, el nombre solo se cambia en el portal de configuración (botón BOOT 3 s) |
+| `deposito` | Sensor opcional de nivel del depósito: el ajuste `deposito_sensor` de `/api/ajustes`, el grupo `sensores.deposito` de `GET /api/estado`, el motivo `sin_agua` de los atomizadores y el fallo `{"sensor": "deposito", "codigo": "sin_agua"}`. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 
 Reglas:
 
@@ -321,6 +322,7 @@ fallo:
 | `sensores.sht45.temperatura_c`, `humedad_pct` | número \| null | `null` si `ok` es `false` |
 | `sensores.scd40.co2_ppm` | entero \| null | `null` si `ok` es `false` |
 | `sensores.scd40.temperatura_c`, `humedad_pct` | número \| null | Solo de contraste: el SCD40 mide mal la HR por encima del ~90 % |
+| `sensores.deposito` | objeto | Sensor opcional de nivel del depósito (interruptor de flotador), detrás de `scd40` (los ejemplos de arriba no lo muestran). Solo con la capacidad `deposito`. `instalado` es el ajuste `deposito_sensor`; `ok` es «hay agua», ya filtrado (ver «Depósito sin agua» en las salvaguardas), y `null` si la caja no lo lleva. No tiene `edad_s` ni medidas. Ejemplos: `{"instalado": true, "ok": false}`, `{"instalado": false, "ok": null}` |
 | `sensores.scd40.configurado` | booleano | `true` si el sensor aceptó `altitud_m` y `co2_autocalibracion` de `/api/ajustes` tal como están ahora. `false` al arrancar, durante los segundos que tarda en aplicarse un cambio y mientras el sensor no contesta: hasta entonces mide con lo que tuviera (de fábrica, altitud 0 y autocalibración activa). Solo con la capacidad `calibracion_co2`; va detrás de `edad_s` (los ejemplos de arriba no lo muestran) |
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45, CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja: `calentador_instalado` de `/api/ajustes`). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
@@ -333,11 +335,11 @@ fallo:
 | `actuadores.<id>.salida.pin` | entero | GPIO del ESP32 (en los atomizadores, el de la alimentación de la placa) |
 | `actuadores.<id>.salida.activo_bajo` | booleano | `true` si la salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L, entorno `esp32dev-reles`). Se fija al compilar |
 | `actuadores.<id>.salida.nivel` | string | `alto` o `bajo`: el nivel que el firmware pone ahora en el pin según `encendido` y `activo_bajo`. No es una medida: es lo que hay que leer con un polímetro entre el pin y masa |
-| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Y, detrás, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas). Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
-| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b` o `calentador`. Con los códigos `bus_…`, `bus` |
-| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`), `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`) o uno de los seis del bus I²C: `bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`, `bus_sda_sin_subida`, `bus_scl_sin_subida` o `bus_sin_subida` |
+| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Detrás, el depósito sin agua (`sensor: "deposito"`, solo con el sensor de nivel). Y, al final, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas). Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
+| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b` o `calentador`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito` |
+| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`), `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`), `sin_agua` (el flotador del depósito no detecta agua: `{"sensor": "deposito", "codigo": "sin_agua", "mensaje": "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo", "desde_s": 7340}`) o uno de los seis del bus I²C: `bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`, `bus_sda_sin_subida`, `bus_scl_sin_subida` o `bus_sin_subida` |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
-| `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo. Con los códigos `bus_…`, la primera medida mala de las líneas |
+| `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo. Con los códigos `bus_…`, la primera medida mala de las líneas. Con `sin_agua`, la primera lectura sin agua de la racha (5 s antes de que se apaguen los atomizadores) |
 | `ota` | objeto | Igual que en `/api/info`: `habilitado`, `particion` y `confirmado`. Va al final, después de `fallos` (los ejemplos de arriba no lo muestran) |
 | `diagnostico` | objeto | Salud de la placa, detrás de `ota` (los ejemplos de arriba no lo muestran). Solo con la capacidad `diagnostico`: si falta, la web no muestra nada. Ejemplo: `{"motivo_reinicio": "perro_guardian", "memoria_libre_bytes": 182340, "memoria_minima_bytes": 151208, "ciclo_maximo_ms": 262}` |
 | `diagnostico.motivo_reinicio` | string | Por qué arrancó la placa la última vez, de `esp_reset_reason()`: `encendido` (al darle corriente o pulsar EN), `perro_guardian` (el firmware se colgó; también cuando el perro guardián de tareas salta por pánico), `caida_tension` (*brownout* o pico de tensión), `reinicio_pedido` (el propio firmware: tras cambiar la WiFi, el nombre o actualizar por OTA), `panico` (excepción del firmware) u `otro`. Cadenas estables en minúsculas y sin tildes; la web muestra tal cual las que no conozca |
@@ -368,6 +370,7 @@ Si en el futuro se añade el ventilador interior de mezcla, entrará como
 | `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación, el motivo es este |
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
 | `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s` |
+| `sin_agua` | apagado | Atomizadores: el sensor de nivel del depósito no detecta agua (ver «Depósito sin agua» en las salvaguardas). Manda sobre `tiempo_maximo`, `sin_efecto`, `prueba`, `fallo_sensor`, `reposo` y `en_consigna`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s`. `pausa` y `fuera_de_servicio` mandan sobre él. Solo con la capacidad `deposito` y el ajuste `deposito_sensor` activado |
 | `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `fuera_de_servicio` | apagado | Caja fuera de servicio (`PUT /api/servicio`): todos los actuadores instalados, mientras `fuera_de_servicio` sea `true`. Manda sobre todos los demás motivos salvo `no_instalado`, también sobre `pausa` y `fallo_sensor`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto` y `pausa` mandan sobre él |
@@ -459,6 +462,22 @@ desactivar desde la API:
   umbrales son constantes del firmware (`firmware/lib/setops_core/src/control.h`), no
   consignas, y la cuenta vive en RAM: un reinicio la pone a cero. Los firmwares
   anteriores no lo hacen ni mandan ese motivo.
+- **Depósito sin agua** (solo con la capacidad `deposito` y el ajuste `deposito_sensor`
+  activado): un interruptor de flotador entre el GPIO 32 y masa, que cierra cuando hay
+  agua (`docs/hardware.md`). Si pasa **5 s seguidos** sin detectarla, los dos
+  atomizadores se apagan con `motivo: "sin_agua"`, `sensores.deposito.ok` pasa a `false`
+  y `fallos` lleva `{"sensor": "deposito", "codigo": "sin_agua"}`; vuelven cuando la
+  detecta **30 s seguidos**. Un parpadeo más corto no cuenta y la cuenta empieza de cero.
+  La primera lectura tras arrancar o tras activar el ajuste vale tal cual: sin agua no
+  nebuliza ni un segundo. Un cable roto o un flotador sin conectar se leen como «sin
+  agua»: falla hacia lo seguro. Solo añade apagado: nada de lo anterior se relaja. El
+  tiempo máximo, su pausa y `sin_efecto` siguen igual (este último sigue detectando el
+  depósito vacío en una caja sin flotador, o con el flotador pegado arriba); sin agua no
+  se cuentan ciclos sin efecto, y un bloqueo en curso no se acorta. Tampoco la prueba de
+  salidas enciende un atomizador sin agua (`409 sin_agua`). El ventilador y el
+  calentador no dependen del agua. Los dos tiempos son constantes del firmware
+  (`firmware/lib/setops_core/src/deposito.h`) y el filtro vive en RAM. Con el ajuste
+  apagado (de fábrica) el pin no se mira y todo funciona como en un firmware anterior.
 - **Ráfagas con reposo** (`humedad.reposo_s` mayor que 0): solo añaden apagado. El
   tiempo de niebla de todas las ráfagas suma para `tiempos_maximos.atomizadores_s`,
   porque el reposo es siempre más corto que `pausa_s` y no pone la cuenta a cero: al
@@ -498,7 +517,8 @@ desactivar desde la API:
   prueba a la vez; 60 s de espera entre el final de una y la siguiente del mismo
   actuador; siempre con la contraseña de actualización, y no se admite con el actuador
   bloqueado (`tiempo_maximo` o `sin_efecto`), no instalado, ni con la caja en pausa de
-  mantenimiento o fuera de servicio. Las demás salvaguardas siguen mandando: el tiempo de la prueba cuenta
+  mantenimiento o fuera de servicio, ni un atomizador con el depósito sin agua según su
+  sensor de nivel. Las demás salvaguardas siguen mandando: el tiempo de la prueba cuenta
   para el tiempo máximo acumulado como cualquier otro tramo, y si lo agota la salida se
   apaga y se bloquea. No dice nada del efecto del actuador (puede ir sin sensor): ni
   cuenta ciclos sin efecto ni los perdona. Los demás actuadores siguen con el lazo.
@@ -774,7 +794,7 @@ Un campo desconocido (p. ej. `humedad.objetivo` sin `_pct`) es un error `422` co
 ### `GET /api/ajustes`
 
 Lo que describe **la instalación** y no el cultivo: si la caja lleva calentador, a qué
-altitud está y si el SCD40 se autocalibra. Se cambia al montar o mover la caja, no con
+altitud está, si el SCD40 se autocalibra y si el depósito lleva sensor de nivel. Se cambia al montar o mover la caja, no con
 cada cultivo; por eso va aparte de las consignas y los perfiles de la web no lo tocan.
 Solo con la capacidad `ajustes`.
 
@@ -787,7 +807,8 @@ Host: setops-caja1.local
 {
   "calentador_instalado": true,
   "altitud_m": 0,
-  "co2_autocalibracion": false
+  "co2_autocalibracion": false,
+  "deposito_sensor": false
 }
 ```
 
@@ -796,6 +817,7 @@ Host: setops-caja1.local
 | `calentador_instalado` | booleano | `true` / `false` | `true` | Si esta caja lleva calentador. Con `false` el calentador va siempre apagado con `motivo: "no_instalado"`. El portal del firmware también lo cambia |
 | `altitud_m` | entero | 0 a 3000 | `0` | Altitud de la caja sobre el nivel del mar, en metros. Sirve para compensar la presión en la medida del CO₂ |
 | `co2_autocalibracion` | booleano | `true` / `false` | `false` | Autocalibración automática del SCD40. Supone que el sensor ve aire de ~400 ppm al menos una vez por semana, cosa que en una cámara de fructificación cerrada no ocurre: por eso de fábrica va apagada |
+| `deposito_sensor` | booleano | `true` / `false` | `false` | El depósito lleva un interruptor de flotador en el GPIO 32 (cierra a masa cuando hay agua): con `true`, sin agua los atomizadores no encienden (motivo `sin_agua`, ver las salvaguardas de `/api/estado`). De fábrica apagado: en una caja sin flotador el pin se lee siempre «sin agua». Tiene efecto en el siguiente ciclo del lazo. Solo con la capacidad `deposito` |
 
 Con la capacidad `calibracion_co2` el firmware envía `altitud_m` y
 `co2_autocalibracion` al SCD40 cada vez que arranca la medida (al encender, tras un
@@ -803,11 +825,13 @@ cambio de ajustes y cuando el sensor se recupera de un fallo), y
 `sensores.scd40.configurado` de `/api/estado` dice si los aceptó. El sensor solo se deja
 configurar en reposo: al cambiar uno de los dos, la estación para la medida medio
 segundo, lo aplica y vuelve a arrancar; el CO₂ sigue con su última lectura y hay dato
-nuevo en unos 6 s. Cambiar solo `calentador_instalado` no toca el sensor. Un firmware
+nuevo en unos 6 s. Cambiar solo `calentador_instalado` o `deposito_sensor` no toca el sensor. Un firmware
 con `ajustes` pero sin `calibracion_co2` solo guarda y devuelve esos dos campos.
 
 Un firmware anterior a esta API guardaba el calentador solo desde el portal: al
-actualizar, la estación conserva ese valor como `calentador_instalado`.
+actualizar, la estación conserva ese valor como `calentador_instalado`. Y al actualizar
+desde un firmware sin la capacidad `deposito`, los ajustes guardados se conservan y
+`deposito_sensor` queda en `false`.
 
 ### `PUT /api/ajustes`
 
@@ -830,7 +854,8 @@ Respuesta `200`: los ajustes completos que quedan en uso.
 {
   "calentador_instalado": false,
   "altitud_m": 620,
-  "co2_autocalibracion": false
+  "co2_autocalibracion": false,
+  "deposito_sensor": false
 }
 ```
 
@@ -1214,6 +1239,7 @@ petición vale pero ahora no se puede:
 | `bloqueado` | El actuador está en pausa de seguridad por `tiempo_maximo` o `sin_efecto` (`bloqueo_restante_s` mayor que 0) |
 | `en_pausa` | La caja está en pausa de mantenimiento: hay alguien con ella abierta |
 | `fuera_de_servicio` | La caja está fuera de servicio (`PUT /api/servicio`): hay que ponerla en servicio antes |
+| `sin_agua` | Un atomizador con el sensor de nivel del depósito sin detectar agua (`sensores.deposito.ok: false`). Para probar su cableado sin agua, desactiva antes `deposito_sensor` en `/api/ajustes` |
 
 En todos los casos no se ha encendido nada.
 
@@ -1333,7 +1359,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
 | 403 | `prueba_desactivada` | `POST /api/prueba` en una estación sin contraseña de actualización |
 | 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
-| 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
+| 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
 | 409 | `fuera_de_servicio` | `POST /api/pausa` o `POST /api/prueba` con la caja fuera de servicio |
 | 415 | `tipo_no_soportado` | `PUT` o `POST` sin `Content-Type: application/json` |
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |

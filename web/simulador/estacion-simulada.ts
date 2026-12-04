@@ -8,7 +8,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "../src/lib/api-estacion/ajustes";
+import { AJUSTES_DE_FABRICA, combinarYValidarAjustes, sinSensorDeposito } from "../src/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas } from "../src/lib/api-estacion/consignas";
 import {
   CAMPOS_HISTORIAL,
@@ -22,6 +22,7 @@ import { validarServicio } from "../src/lib/api-estacion/servicio";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
 import {
   CAPACIDADES,
+  CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
   ORIGEN_BUS,
   type CodigoBus,
@@ -29,6 +30,8 @@ import {
   MOTIVO_PAUSA,
   MOTIVO_PRUEBA,
   MOTIVO_REPOSO,
+  MOTIVO_SIN_AGUA,
+  ORIGEN_DEPOSITO,
   REFERENCIA_CO2_MAXIMA_PPM,
   REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
@@ -84,6 +87,19 @@ export interface OpcionesSimulador {
    * `sin_efecto`, como en el firmware.
    */
   sinAgua?: boolean;
+  /**
+   * El depósito lleva sensor de nivel (flotador): es el valor de fábrica de
+   * `deposito_sensor`, y si hay ajustes guardados en `archivoAjustes`, mandan ellos. El
+   * flotador lee el agua que ya simula el depósito (`sinAgua`, `rellenar()` y `depositoMl`):
+   * sin agua 5 s, los atomizadores se apagan con el motivo `sin_agua`, como en el firmware.
+   */
+  sensorDeposito?: boolean;
+  /**
+   * Imita un firmware sin sensor de nivel del depósito: sin la capacidad `deposito`, sin
+   * `deposito_sensor` en `/api/ajustes` (un `PUT` con él se rechaza como campo desconocido)
+   * y sin `sensores.deposito` en `/api/estado`.
+   */
+  sinDeposito?: boolean;
   /**
    * Imita un firmware anterior a la nebulización por ráfagas: sin la capacidad `rafagas`,
    * sus consignas no traen `humedad.rafaga_s` ni `humedad.reposo_s` y un `PUT` con ellos
@@ -285,6 +301,11 @@ function conEfecto(a: Actuador): void {
   a.sinEfectoDesde_s = null;
 }
 
+/** Como el firmware (`deposito.h`): segundos seguidos sin agua para apagar y con agua para volver. */
+export const DEPOSITO_SIN_AGUA_S = 5;
+export const DEPOSITO_CON_AGUA_S = 30;
+const MENSAJE_SIN_AGUA = "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo";
+
 /** GPIO de cada salida, los de `firmware/include/config.h`. */
 const PINES: Record<IdActuador, number> = { atomizador_a: 25, atomizador_b: 26, ventilador: 27, calentador: 33 };
 
@@ -338,6 +359,8 @@ export class EstacionSimulada {
   fueraDeServicio = false;
   /** Para los tests: la «NVS» no deja guardar el cambio de servicio. */
   falloAlGuardarServicio = false;
+  /** `false` imita un firmware sin sensor de nivel del depósito (opción `sinDeposito`). */
+  readonly conDeposito: boolean;
   /** `false` imita un firmware anterior a las ráfagas (opción `sinRafagas`): sus consignas no las traen. */
   readonly conRafagas: boolean;
   /** Si es `false` imita un firmware sin el historial de lecturas: ni la capacidad ni la ruta. */
@@ -404,6 +427,12 @@ export class EstacionSimulada {
   private pruebaEnCurso: { actuador: IdActuador; desde_s: number; duracion_s: number; repeticiones: number } | null = null;
   /** `uptime_s` en que terminó (o terminará) la última prueba de cada actuador. */
   private finPrueba_s: Partial<Record<IdActuador, number>> = {};
+  /**
+   * Antirrebote del flotador, como `NivelDeposito` en el firmware: lo que da por bueno, desde
+   * cuándo le lleva la contraria la lectura y desde cuándo falta el agua. `null` sin sensor
+   * (ajuste `deposito_sensor`) o antes de la primera lectura. En RAM.
+   */
+  private nivel: { sinAgua: boolean; cambioDesde_s: number | null; desde_s: number } | null = null;
   // Nebulización por ráfagas (`humedad.reposo_s` mayor que 0), como `Rafagas` en el firmware.
   private pideNiebla = false;
   private enRafaga = false;
@@ -428,6 +457,7 @@ export class EstacionSimulada {
       opciones.aleatorio ?? (opciones.semilla === undefined ? Math.random : aleatorioConSemilla(opciones.semilla));
     this.sinAgua = opciones.sinAgua ?? false;
     this.conRafagas = !(opciones.sinRafagas ?? false);
+    this.conDeposito = !(opciones.sinDeposito ?? false);
     this.conNombre = !(opciones.sinNombre ?? false);
     this.ambiente = opciones.ambiente ?? "constante";
     this.fisica = opciones.fisica ?? "juguete";
@@ -451,10 +481,12 @@ export class EstacionSimulada {
     this.reinicioOtaMs = opciones.reinicioOtaMs ?? 2000;
     this.arranqueOtaMs = opciones.arranqueOtaMs ?? 3000;
     this.consignas = this.leerConsignasGuardadas();
-    this.ajustes = this.leerAjustesGuardados({
+    const fabrica = {
       ...AJUSTES_DE_FABRICA,
       calentador_instalado: opciones.conCalentador ?? true,
-    });
+      deposito_sensor: opciones.sensorDeposito ?? false,
+    };
+    this.ajustes = this.leerAjustesGuardados(this.conDeposito ? fabrica : sinSensorDeposito(fabrica));
     this.actuadores = {
       atomizador_a: actuador(),
       atomizador_b: actuador(),
@@ -492,7 +524,13 @@ export class EstacionSimulada {
     const archivo = this.archivoAjustes;
     if (!archivo || !existsSync(archivo)) return fabrica;
     try {
-      const r = combinarYValidarAjustes(fabrica, JSON.parse(readFileSync(archivo, "utf8")));
+      // Como la NVS tras cambiar de firmware: lo que falte sale de fábrica, y lo que un
+      // firmware sin sensor de nivel no conoce (guardado por uno que sí), no se lee.
+      const guardado: unknown = JSON.parse(readFileSync(archivo, "utf8"));
+      if (!this.conDeposito && typeof guardado === "object" && guardado !== null) {
+        delete (guardado as Record<string, unknown>).deposito_sensor;
+      }
+      const r = combinarYValidarAjustes(fabrica, guardado);
       if (r.ok) return r.ajustes;
       console.warn(`[simulador] ${archivo} no tiene ajustes válidos; se usan los de fábrica`);
     } catch (e) {
@@ -655,6 +693,9 @@ export class EstacionSimulada {
     }
     if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
     if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
+    if (this.depositoSinAgua() && actuador.startsWith("atomizador")) {
+      return no("sin_agua", "El flotador no detecta agua en el depósito; no se ha encendido nada");
+    }
     if (a.bloqueo_restante_s > 0) {
       return no("bloqueado", `Ese actuador está en pausa de seguridad; faltan ${Math.ceil(a.bloqueo_restante_s)} s`);
     }
@@ -696,6 +737,7 @@ export class EstacionSimulada {
         ...(this.conRafagas ? [CAPACIDADES.rafagas] : []),
         ...(this.conHistorial ? [CAPACIDADES.historial] : []),
         ...(this.conNombre ? [CAPACIDADES.nombre] : []),
+        ...(this.conDeposito ? [CAPACIDADES.deposito] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -743,12 +785,48 @@ export class EstacionSimulada {
     this.renovacionPendiente = false;
     this.pruebaEnCurso = null;
     this.finPrueba_s = {};
+    this.nivel = null;
     // El historial vive en RAM, como en el firmware: un reinicio lo vacía.
     this.muestrasHistorial = [];
     this.minutoHistorial = minutoVacio();
     // Un bus averiado lo sigue estando al arrancar, y `desde_s` cuenta desde el arranque.
     if (this.falloBus) this.falloBus.desde_s = 0;
     for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
+  }
+
+  /**
+   * El sensor de nivel da el depósito por vacío (ya filtrado). Siempre `false` sin sensor:
+   * entonces la falta de agua solo se nota, tarde, por `sin_efecto`.
+   */
+  depositoSinAgua(): boolean {
+    return this.nivel?.sinAgua ?? false;
+  }
+
+  /** Un ciclo del antirrebote del flotador, que lee `sinAgua`. Como `NivelDeposito::actualizar`. */
+  private leerFlotador(): void {
+    if (!this.ajustes.deposito_sensor) {
+      this.nivel = null;
+      return;
+    }
+    const lectura = this.sinAgua;
+    const n = this.nivel;
+    if (!n) {
+      // La primera lectura vale tal cual: sin agua no se espera a nada para apagar.
+      this.nivel = { sinAgua: lectura, cambioDesde_s: null, desde_s: this.uptime_s };
+      return;
+    }
+    if (lectura === n.sinAgua) {
+      n.cambioDesde_s = null;
+      return;
+    }
+    n.cambioDesde_s ??= this.uptime_s;
+    if (this.uptime_s - n.cambioDesde_s < (n.sinAgua ? DEPOSITO_CON_AGUA_S : DEPOSITO_SIN_AGUA_S)) return;
+    n.sinAgua = lectura;
+    if (lectura) {
+      n.desde_s = n.cambioDesde_s;
+      this.anotar("el flotador no detecta agua: atomizadores apagados");
+    }
+    n.cambioDesde_s = null;
   }
 
   /** Llena el depósito (y deshace `sinAgua`). */
@@ -1007,6 +1085,8 @@ export class EstacionSimulada {
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
     const sht = this.sensorOk("sht45");
     const scd = this.sensorOk("scd40");
+    this.leerFlotador();
+    const sinAgua = this.depositoSinAgua();
 
     // Pausa de mantenimiento: nada pide encender. Los tiempos máximos, sus pausas de
     // seguridad y `sin_efecto` siguen contando como si el control no pidiera nada (por eso
@@ -1073,6 +1153,13 @@ export class EstacionSimulada {
 
     // Humedad: histéresis sobre el SHT45. Sin SHT45, apagados.
     for (const a of [atomizador_a, atomizador_b]) {
+      if (sinAgua) {
+        // Solo añade apagado, también para la prueba de salidas. Un bloqueo sigue contando
+        // por debajo, pero lo que se ve es que falta el agua.
+        this.mandar(a, false, "", MOTIVO_SIN_AGUA, c.tiempos_maximos.atomizadores_s, dt);
+        a.motivo = MOTIVO_SIN_AGUA;
+        continue;
+      }
       if (enPrueba(a, c.tiempos_maximos.atomizadores_s)) continue;
       if (!sht) {
         this.mandar(a, false, "", "fallo_sensor", c.tiempos_maximos.atomizadores_s, dt);
@@ -1168,6 +1255,10 @@ export class EstacionSimulada {
       });
     }
 
+    if (this.nivel?.sinAgua) {
+      fallos.push({ sensor: ORIGEN_DEPOSITO, codigo: CODIGO_SIN_AGUA, mensaje: MENSAJE_SIN_AGUA, desde_s: this.nivel.desde_s });
+    }
+
     const actuadores = {} as Record<IdActuador, EstadoActuador>;
     for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
       if (a.instalado && a.sinEfectoDesde_s !== null) {
@@ -1214,6 +1305,14 @@ export class EstacionSimulada {
           // El simulador aplica los ajustes al momento.
           configurado: true,
         },
+        ...(this.conDeposito
+          ? {
+              deposito: this.ajustes.deposito_sensor
+                ? // Recién activado y aún sin leer, se da lo que lee el flotador.
+                  { instalado: true, ok: !(this.nivel?.sinAgua ?? this.sinAgua) }
+                : { instalado: false, ok: null },
+            }
+          : {}),
       },
       control: {
         temperatura_c: sht ? tSht : null,

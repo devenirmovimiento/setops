@@ -16,7 +16,7 @@ import {
 
 /**
  * Cómo pintar la frase: `activo`, la salida trabaja; `normal`, parada porque no hace
- * falta; `alerta`, parada por una salvaguarda (tiempo máximo, sin efecto, sensor caído);
+ * falta; `alerta`, parada por una salvaguarda (tiempo máximo, sin efecto, sin agua, sensor caído);
  * `detenido`, parada a propósito (pausa, fuera de servicio, prueba, sin lazo, no instalada).
  */
 export type TonoExplicacion = "activo" | "normal" | "alerta" | "detenido";
@@ -228,6 +228,12 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
           : `Parado: llegó a su tiempo máximo ${que}`;
       return { frase, tono: "alerta" };
     }
+
+    case "sin_agua":
+      return {
+        frase: `Apagado: el flotador no detecta agua en el depósito; al rellenarlo vuelve solo en medio minuto${bloqueoTapado(a)}`,
+        tono: "alerta",
+      };
 
     case "pausa": {
       const vuelve = ctx.pausa?.activa && ctx.pausa.restante_s > 0 ? `; vuelve en unos ${duracion(ctx.pausa.restante_s)}` : "";

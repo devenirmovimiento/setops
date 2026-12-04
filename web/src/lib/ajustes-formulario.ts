@@ -20,12 +20,15 @@ export interface ValoresAjustes {
   calentador_instalado: boolean;
   altitud_m: string;
   co2_autocalibracion: boolean;
+  /** Solo si el firmware lo trae (capacidad `deposito`): sin él no hay casilla. */
+  deposito_sensor?: boolean;
 }
 
 export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   calentador_instalado: "Calentador",
   altitud_m: "Altitud",
   co2_autocalibracion: "Autocalibración del CO₂",
+  deposito_sensor: "Sensor de nivel del depósito",
 };
 
 const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = { altitud_m: "m" };
@@ -38,6 +41,7 @@ export function valoresAjustesDesde(a: Ajustes): ValoresAjustes {
     calentador_instalado: a.calentador_instalado,
     altitud_m: String(a.altitud_m),
     co2_autocalibracion: a.co2_autocalibracion,
+    ...(a.deposito_sensor !== undefined ? { deposito_sensor: a.deposito_sensor } : {}),
   };
 }
 
@@ -83,6 +87,8 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
     calentador_instalado: valores.calentador_instalado,
     altitud_m: altitud,
     co2_autocalibracion: valores.co2_autocalibracion,
+    // Con un firmware que no lo trae, ni se compara ni se envía.
+    ...(base.deposito_sensor !== undefined ? { deposito_sensor: valores.deposito_sensor ?? false } : {}),
   };
   const cambio: AjustesParciales = {};
   for (const k of Object.keys(leidos) as (keyof Ajustes)[]) {
@@ -95,7 +101,7 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
 
 function textoValor(campo: keyof Ajustes, v: boolean | number): string {
   if (typeof v === "boolean") {
-    if (campo === "calentador_instalado") return v ? "instalado" : "no instalado";
+    if (campo === "calentador_instalado" || campo === "deposito_sensor") return v ? "instalado" : "no instalado";
     return v ? "activada" : "desactivada";
   }
   return `${v.toLocaleString("es-ES")} ${UNIDADES_AJUSTES[campo] ?? ""}`.trim();

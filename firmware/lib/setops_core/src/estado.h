@@ -20,6 +20,8 @@ constexpr const char* RENOVACION = "renovacion";
 constexpr const char* CO2_ALTO = "co2_alto";
 constexpr const char* TIEMPO_MAXIMO = "tiempo_maximo";
 constexpr const char* SIN_EFECTO = "sin_efecto";
+// atomizador con el depósito vacío según el sensor de nivel (deposito.h)
+constexpr const char* SIN_AGUA = "sin_agua";
 constexpr const char* PAUSA = "pausa";  // pausa de mantenimiento (POST /api/pausa)
 constexpr const char* PRUEBA = "prueba";  // prueba de la salida (POST /api/prueba)
 // caja fuera de servicio (PUT /api/servicio)
@@ -74,6 +76,12 @@ struct Instantanea {
   DiagnosticoBus bus;
   int bus_pin_sda = -1;
   int bus_pin_scl = -1;
+
+  // Sensor de nivel del depósito (deposito.h): si la caja lo lleva (ajuste
+  // `deposito_sensor`) y, ya filtrado, si falta el agua y desde cuándo.
+  bool deposito_instalado = false;
+  bool deposito_sin_agua = false;
+  uint32_t deposito_sin_agua_desde_s = 0;
 
   EstadoActuador atomizador_a;
   EstadoActuador atomizador_b;

@@ -213,6 +213,25 @@ describe("explicarActuador", () => {
     });
   });
 
+  describe("sin_agua", () => {
+    it("dice qué falta y que vuelve solo, con consignas o sin ellas", () => {
+      for (const c of [ctx(), sin()]) {
+        const e = explicarActuador("atomizador_a", act("sin_agua"), c);
+        expect(e).toEqual({
+          frase: "Apagado: el flotador no detecta agua en el depósito; al rellenarlo vuelve solo en medio minuto",
+          tono: "alerta",
+        });
+        sinUmbrales(e.frase);
+      }
+    });
+
+    it("si tapa una pausa de seguridad, lo dice", () => {
+      expect(explicarActuador("atomizador_b", act("sin_agua", { bloqueo_restante_s: 180 }), ctx()).frase).toBe(
+        "Apagado: el flotador no detecta agua en el depósito; al rellenarlo vuelve solo en medio minuto; después sigue bloqueado 3 min por seguridad",
+      );
+    });
+  });
+
   describe("pausa", () => {
     it("con lo que queda de pausa y un bloqueo tapado", () => {
       const pausa = { activa: true, restante_s: 600 };
@@ -321,6 +340,7 @@ describe("explicarActuador", () => {
       "co2_alto",
       "tiempo_maximo",
       "sin_efecto",
+      "sin_agua",
       "pausa",
       "prueba",
       "fuera_de_servicio",

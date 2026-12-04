@@ -11,7 +11,7 @@
 import { revalidatePath } from "next/cache";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
-import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
+import { AJUSTES_DE_FABRICA, combinarYValidarAjustes, sinSensorDeposito } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
@@ -241,7 +241,8 @@ function falloAjustes(mensaje: string, detalles: DetalleError[] = []): EstadoAcc
 }
 
 /**
- * Cambia los ajustes de la instalación (calentador, altitud y autocalibración del CO₂).
+ * Cambia los ajustes de la instalación (calentador, altitud, autocalibración del CO₂ y sensor
+ * de nivel del depósito).
  * Misma mecánica que las consignas: solo manda lo que la persona ha tocado respecto a lo
  * que vio (`original`), valida antes con las reglas de docs/api.md y la estación vuelve a
  * validar todo o nada.
@@ -262,7 +263,10 @@ export async function cambiarAjustes(
 
   let original: Ajustes;
   try {
-    const r = combinarYValidarAjustes(AJUSTES_DE_FABRICA, JSON.parse(String(datos.get("original") ?? "")));
+    // Lo que vio la persona: con `deposito_sensor` solo si el firmware lo trae.
+    const visto: unknown = JSON.parse(String(datos.get("original") ?? ""));
+    const conDeposito = typeof visto === "object" && visto !== null && "deposito_sensor" in visto;
+    const r = combinarYValidarAjustes(conDeposito ? AJUSTES_DE_FABRICA : sinSensorDeposito(AJUSTES_DE_FABRICA), visto);
     if (!r.ok) throw new Error("original no válido");
     original = r.ajustes;
   } catch {
@@ -273,6 +277,7 @@ export async function cambiarAjustes(
     calentador_instalado: datos.get("calentador_instalado") !== null,
     altitud_m: String(datos.get("altitud_m") ?? ""),
     co2_autocalibracion: datos.get("co2_autocalibracion") !== null,
+    deposito_sensor: datos.get("deposito_sensor") !== null,
   });
   if (!leido.ok) return falloAjustes("Revisa los campos marcados; no se ha cambiado nada.", leido.detalles);
   if (Object.keys(leido.cambio).length === 0) {

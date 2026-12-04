@@ -453,6 +453,14 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
                            "La caja está fuera de servicio; ponla en servicio antes de probar");
   }
   Instantanea foto = entorno.instantanea();
+  // El sensor de nivel manda también sobre la prueba: un atomizador no se enciende en seco
+  // ni unos segundos. Sin sensor (o para probar el cableado sin agua), se desactiva el
+  // ajuste `deposito_sensor`.
+  if (foto.deposito_instalado && foto.deposito_sin_agua &&
+      (actuador == Actuador::AtomizadorA || actuador == Actuador::AtomizadorB)) {
+    return respuesta_error(409, "sin_agua",
+                           "El flotador no detecta agua en el depósito; no se ha encendido nada");
+  }
   uint64_t ahora_ms = entorno.reloj_ms();
   switch (entorno.prueba->pedir(actuador, duracion_s, repeticiones, ahora_ms,
                                 estado_de(foto, actuador), foto.pausa_activa)) {
