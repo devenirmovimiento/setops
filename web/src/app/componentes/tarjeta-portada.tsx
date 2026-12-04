@@ -26,7 +26,7 @@ import type { Omitido } from "./vista";
 
 /** Lo que la tarjeta solo enseña en profundidad, para el pie «En profundidad hay además». */
 export const OMITIDO_PORTADA: readonly Omitido[] = [
-  { texto: "la dirección, la MAC y el firmware de cada caja" },
+  { texto: "la dirección, la MAC y el firmware de cada estación" },
   { texto: "el punto de rocío y el déficit de presión de vapor" },
   { texto: "el tiempo en marcha, el WiFi y el último reinicio" },
   { texto: "el CSV de 30 días" },

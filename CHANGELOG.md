@@ -11,6 +11,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Textos: los nombres de variables de entorno solo salen en Sistema, que ahora dice también
+  la retención de las lecturas y las variables de los recordatorios de mantenimiento; el
+  panel y el informe remiten a ella. Sistema ya no manda a quitar una estación desde la
+  portada (está en su panel, en profundidad) y la portada dice «el firmware de cada
+  estación».
 - Fotos en el diario de cultivo: una anotación puede llevar hasta cuatro (JPEG, PNG o WebP).
   El navegador las reduce a 1600 px y JPEG de calidad 0,8 antes de enviarlas (sin
   JavaScript va el original); el servidor reconoce el tipo por el contenido del archivo y

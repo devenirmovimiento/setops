@@ -26,11 +26,18 @@ export interface EstacionDeAlta {
   sim: SimuladorEnMarcha;
 }
 
+/** Opciones de `fetch` y, aparte, la cabecera `Cookie` que mandar. */
+export type OpcionesPedir = RequestInit & { cookie?: string };
+
 export interface EntornoE2E {
   url: string;
   estaciones: Record<string, EstacionDeAlta>;
-  /** `fetch` a la web con la ruta relativa (y, si se dan, las opciones de `fetch`). */
-  pedir: (ruta: string, opciones?: RequestInit) => Promise<Response>;
+  /**
+   * `fetch` a la web con la ruta relativa (y, si se dan, las opciones de `fetch`). Sin
+   * `cookie` va sin cookies, como un navegador nuevo; con ella (`"setops_vista=profundo"`),
+   * la manda en la cabecera `Cookie`.
+   */
+  pedir: (ruta: string, opciones?: OpcionesPedir) => Promise<Response>;
   parar: () => Promise<void>;
 }
 
@@ -175,7 +182,11 @@ export async function arrancarEntorno(
     return {
       url,
       estaciones: deAlta,
-      pedir: (ruta, opciones = {}) => fetch(`${url}${ruta}`, { signal: AbortSignal.timeout(15_000), ...opciones }),
+      pedir: (ruta, { cookie, ...opciones } = {}) => {
+        const cabeceras = new Headers(opciones.headers);
+        if (cookie) cabeceras.set("cookie", cookie);
+        return fetch(`${url}${ruta}`, { signal: AbortSignal.timeout(15_000), ...opciones, headers: cabeceras });
+      },
       parar,
     };
   } catch (e) {

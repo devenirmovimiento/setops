@@ -123,7 +123,7 @@ el uso diario, y «En profundidad», que añade a la vista el resto.
 - [x] Formularios de consignas y de ajustes más claros
 - [x] Estados de carga y de espera
 - [ ] Leer el valor de un instante en las gráficas
-- [ ] Cierre: e2e de los dos modos, textos y documentación por pantalla
+- [x] Cierre: e2e de los dos modos, textos y documentación por pantalla
 
 ## Fuera de las olas
 

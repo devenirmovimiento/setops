@@ -45,9 +45,9 @@ afterAll(async () => {
   await e?.parar();
 });
 
-async function html(ruta: string): Promise<string> {
-  const r = await e.pedir(ruta);
-  expect(r.status, `GET ${ruta}`).toBe(200);
+async function html(ruta: string, cookie?: string): Promise<string> {
+  const r = await e.pedir(ruta, { cookie });
+  expect(r.status, `GET ${ruta}${cookie ? ` (${cookie})` : ""}`).toBe(200);
   return r.text();
 }
 
@@ -423,6 +423,87 @@ describe("web contra el simulador", () => {
     expect(profundo).toContain("Cerrar el cultivo");
     expect(profundo).toContain("Clima del cultivo");
     expect(profundo).toContain('data-vista-forzada="profundo"');
+  });
+
+  describe("las pantallas con modo, en día a día y en profundidad, por cookie y por ?vista=", () => {
+    /** Las cuatro pantallas de consulta (el panel, de las dos estaciones). */
+    const pantallas = () => [
+      { nombre: "portada", ruta: "/" },
+      { nombre: "panel de caja1", ruta: `/estaciones/${e.estaciones.caja1.id}` },
+      { nombre: "panel de caja2", ruta: `/estaciones/${e.estaciones.caja2.id}` },
+      { nombre: "cultivos", ruta: "/cultivos" },
+      { nombre: "un cultivo", ruta: `/cultivos/${cultivoId}` },
+    ];
+    const cookie = (vista: "diario" | "profundo") => `setops_vista=${vista}`;
+    const conVista = (ruta: string, vista: "diario" | "profundo") => `${ruta}${ruta.includes("?") ? "&" : "?"}vista=${vista}`;
+
+    /**
+     * Lo que se compara entre modos: los `id` de las secciones, los cultivos que se listan
+     * («cultivo:Gírgola de prueba») y, en la portada, los atributos `data-*` de cada tarjeta
+     * («caja1:data-identidad»): ni la portada ni /cultivos tienen secciones con `id` en día a día.
+     */
+    function marcas(pagina: string): string[] {
+      const secciones = [...pagina.matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => `#${m[1]}`);
+      const tarjetas = [...pagina.matchAll(/<li[^>]*data-estacion="([^"]+)"[^>]*>([\s\S]*?)<\/li>\s*(?=<li[^>]*data-estacion|<\/ul>)/g)].flatMap(
+        (m) => [...new Set([...m[2].matchAll(/\s(data-[a-z-]+)=/g)].map((d) => `${m[1]}:${d[1]}`))],
+      );
+      const cultivos = [...pagina.matchAll(/<li[^>]*\sdata-cultivo="([^"]+)"/g)].map((m) => `cultivo:${m[1]}`);
+      return [...new Set([...secciones, ...cultivos, ...tarjetas])].sort();
+    }
+    const vistaDelHtml = (pagina: string) => /<html[^>]*\sdata-vista="([^"]+)"/.exec(pagina)?.[1];
+
+    it("la cookie y el parámetro dan el mismo modo, y la franja sale solo si la URL contradice la cookie", async () => {
+      for (const { nombre, ruta } of pantallas()) {
+        const diarioCookie = await html(ruta, cookie("diario"));
+        const profundoCookie = await html(ruta, cookie("profundo"));
+        const diarioUrl = await html(conVista(ruta, "diario"));
+        const profundoUrl = await html(conVista(ruta, "profundo"));
+        // `?vista=` manda sobre la cookie, solo en esa petición.
+        const cruzada = await html(conVista(ruta, "diario"), cookie("profundo"));
+
+        expect(marcas(diarioCookie), `${nombre}: diario por cookie y por URL`).toEqual(marcas(diarioUrl));
+        expect(marcas(profundoCookie), `${nombre}: profundo por cookie y por URL`).toEqual(marcas(profundoUrl));
+        expect(marcas(cruzada), `${nombre}: la URL manda sobre la cookie`).toEqual(marcas(diarioUrl));
+
+        // `data-vista` de <html> es la preferencia guardada, no el modo de la URL.
+        expect(vistaDelHtml(diarioCookie), nombre).toBe("diario");
+        expect(vistaDelHtml(profundoCookie), nombre).toBe("profundo");
+        expect(vistaDelHtml(profundoUrl), nombre).toBe("diario");
+        expect(vistaDelHtml(cruzada), nombre).toBe("profundo");
+
+        for (const sinFranja of [diarioCookie, profundoCookie, diarioUrl]) expect(sinFranja, nombre).not.toContain("franja-vista");
+        expect(profundoUrl, nombre).toContain('data-vista-forzada="profundo"');
+        expect(cruzada, nombre).toContain('data-vista-forzada="diario"');
+      }
+    });
+
+    it("el modo en profundidad contiene todo lo del día a día, más lo añadido", async () => {
+      for (const { nombre, ruta } of pantallas()) {
+        const diario = marcas(await html(ruta, cookie("diario")));
+        const profundo = marcas(await html(ruta, cookie("profundo")));
+        expect(diario.length, `${nombre}: el día a día no está vacío`).toBeGreaterThan(0);
+        expect(profundo, `${nombre}: lo del día a día sigue en profundidad`).toEqual(expect.arrayContaining(diario));
+        expect(profundo.length, `${nombre}: profundidad añade algo`).toBeGreaterThan(diario.length);
+      }
+    });
+
+    it("en día a día, ninguna ayuda larga; y en ningún modo, nombres de variables de entorno", async () => {
+      for (const { nombre, ruta } of pantallas()) {
+        const diario = await html(ruta, cookie("diario"));
+        const ayudas = [...diario.matchAll(/<p class="ayuda-seccion"[^>]*>([\s\S]*?)<\/p>/g)].map((m) =>
+          m[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
+        );
+        for (const a of ayudas) expect(a.length, `${nombre}: «${a.slice(0, 60)}…»`).toBeLessThanOrEqual(200);
+        for (const vista of ["diario", "profundo"] as const) {
+          expect(await html(ruta, cookie(vista)), `${nombre} en ${vista}`).not.toMatch(/SETOPS_[A-Z_]+/);
+        }
+      }
+      // Fuera de las pantallas con modo, tampoco; solo en /sistema.
+      for (const ruta of ["/recetas", "/especies", "/cableado", "/informes", `/estaciones/${e.estaciones.caja1.id}/eventos`]) {
+        expect(await html(ruta), ruta).not.toMatch(/SETOPS_[A-Z_]+/);
+      }
+      expect(await html("/sistema")).toMatch(/SETOPS_RETENCION_DIAS/);
+    });
   });
 
   it("la cabecera marca la sección actual y la portada no lleva administración", async () => {

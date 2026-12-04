@@ -400,7 +400,7 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
                   </a>{" "}
                   o entre dos fechas.
                   {retencion !== null
-                    ? ` Solo quedan las de los últimos ${retencion} ${retencion === 1 ? "día" : "días"} (SETOPS_RETENCION_DIAS): si pides fechas anteriores, el archivo sale incompleto y su nombre termina en «-incompleto».`
+                    ? ` Solo quedan las de los últimos ${retencion} ${retencion === 1 ? "día" : "días"}: si pides fechas anteriores, el archivo sale incompleto y su nombre termina en «-incompleto».`
                     : ""}
                 </p>
                 <form className="fila" action={`/estaciones/${estacion.id}/exportar.csv`} method="get">

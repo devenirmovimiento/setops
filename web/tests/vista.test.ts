@@ -306,7 +306,7 @@ describe("portada en los dos modos", () => {
     expect(salidas).toBeGreaterThan(medidas);
     expect(panel).toBeGreaterThan(salidas);
     expect(html).toMatch(
-      /<p class="pie-profundidad"[^>]*>En profundidad hay además: la dirección, la MAC y el firmware de cada caja, [^<]*\. <a href="\/\?vista=profundo">Ver esta página en profundidad<\/a><\/p>/,
+      /<p class="pie-profundidad"[^>]*>En profundidad hay además: la dirección, la MAC y el firmware de cada estación, [^<]*\. <a href="\/\?vista=profundo">Ver esta página en profundidad<\/a><\/p>/,
     );
   });
 
