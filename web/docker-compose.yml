@@ -30,6 +30,9 @@ services:
       # llegue al puerto entra sin más. Mejor en un archivo .env junto a este que aquí.
       # Sin TLS viaja en claro por la red.
       # SETOPS_CLAVE: ${SETOPS_CLAVE}
+      # Token de la API de lectura /api/v1 para integraciones (docs/api-web.md), opcional:
+      # con SETOPS_CLAVE, `Authorization: Bearer <token>` abre esas rutas y nada más.
+      # SETOPS_API_TOKEN: ${SETOPS_API_TOKEN}
       # Notificación de alertas, opcional (README.md, «Alertas y notificaciones»). Sin
       # ninguna, las alertas se ven solo en la web y no sale ninguna petición.
       # SETOPS_NTFY_URL: http://ntfy.lan/setops

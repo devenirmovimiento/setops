@@ -133,6 +133,14 @@ $env:SETOPS_CLAVE="una frase larga…"; npm start                       # Window
 En Docker, descomenta `SETOPS_CLAVE` en `docker-compose.yml` (mejor desde un archivo
 `.env` junto a él que escrita en el compose) o pásala con `-e SETOPS_CLAVE=…`.
 
+**API de lectura para integraciones.** `GET /api/v1/estaciones`, `/api/v1/estaciones/<id>`
+y `/api/v1/estaciones/<id>/historico` dan en JSON la lista de estaciones, el estado en vivo
+de cada una y su histórico, para Home Assistant o un script. Salen de la memoria del
+recolector y de SQLite: nunca preguntan a una estación. Con `SETOPS_CLAVE`, piden la sesión
+o, si defines también `SETOPS_API_TOKEN`, la cabecera `Authorization: Bearer <token>`; ese
+token no abre nada más (ni páginas, ni `/api/copia`, ni acciones). Rutas, acceso, ejemplos
+de respuesta y un sensor `rest` de Home Assistant: [`docs/api-web.md`](../docs/api-web.md).
+
 **Sin TLS la contraseña y la cookie viajan en claro** por la red: cualquiera que pueda
 escuchar el tráfico de la LAN puede leerlas. Sirve para que no entre cualquiera que pase
 por la red, no como protección frente a quien ya está dentro de ella. Detrás de un proxy
@@ -888,6 +896,7 @@ exterior; al terminar cierra los procesos y borra los temporales. `npm test` no 
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
+| `src/lib/api-v1.ts`, `src/lib/api-v1-acceso.ts`, `src/app/api/v1/` | API de lectura para integraciones ([`docs/api-web.md`](../docs/api-web.md)): respuestas sacadas del recolector y de SQLite, y su acceso con `SETOPS_API_TOKEN` o la sesión |
 | `src/lib/sesion.ts`, `src/proxy.ts`, `src/app/entrar/` | Contraseña de acceso opcional (`SETOPS_CLAVE`): cookie de sesión, límite de intentos, comprobación de cada petición y página de entrada |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
 | `scripts/avisos-terceros.mjs`, `licencias/`, `LICENSE` | Avisos de licencias de terceros que lleva la imagen y copia de la licencia de la raíz |

@@ -49,6 +49,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   por HTTP), páginas propias en español de «no encontrado» (404) y de error, con
   «Reintentar» y un enlace a la portada y sin mensajes internos, y metadatos para que los
   buscadores no la indexen.
+- API de lectura para integraciones como Home Assistant: `GET /api/v1/estaciones`,
+  `/api/v1/estaciones/<id>` (valores de control, VPD, punto de rocío, actuadores con su
+  motivo, consignas, avisos, alertas activas, cultivo en curso y antigüedad del dato) y
+  `/api/v1/estaciones/<id>/historico?rango=…`. Salen de la memoria del recolector y de
+  SQLite, sin preguntar a las estaciones; solo `GET` y sin caché. Con `SETOPS_CLAVE` piden
+  la sesión o el token de la variable nueva `SETOPS_API_TOKEN` (`Authorization: Bearer`),
+  que no abre nada más. Documentada en `docs/api-web.md`.
 - Icono (una seta) y manifiesto para añadir la web a la pantalla de inicio del móvil,
   libres de sesión con `SETOPS_CLAVE`; sin service worker ni push. Vista móvil repasada a
   360 px: el panel de una estación ya no se ensancha con el desplegable de perfiles y, en
