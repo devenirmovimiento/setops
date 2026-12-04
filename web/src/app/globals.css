@@ -1157,6 +1157,61 @@ a.boton {
   height: auto;
 }
 
+/* Capa de lectura (lectura-grafica.tsx): línea vertical, punto y etiqueta con la hora y
+   el valor bajo el puntero. pan-y deja desplazar la página en vertical con el dedo. */
+.lienzo-grafica {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.capa-lectura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.capa-lectura svg {
+  height: 100%;
+}
+
+.grafica .linea-lectura {
+  stroke: var(--suave);
+  stroke-width: 1;
+}
+
+.grafica .punto-lectura {
+  fill: var(--serie);
+  stroke: var(--papel);
+  stroke-width: 1.5;
+}
+
+.grafica .punto-lectura-segunda {
+  fill: var(--papel);
+  stroke: var(--serie);
+}
+
+.etiqueta-lectura {
+  position: absolute;
+  top: 0;
+  margin: 0 0 0 var(--espacio-2);
+  padding: var(--espacio-1) var(--espacio-2);
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  font-size: var(--letra-pequena);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.etiqueta-lectura.a-la-izquierda {
+  margin: 0 var(--espacio-2) 0 0;
+  transform: translateX(-100%);
+}
+
+.hora-lectura {
+  color: var(--suave);
+}
+
 .grafica .rejilla {
   stroke: var(--borde);
   stroke-width: 1;

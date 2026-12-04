@@ -11,6 +11,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Gráficas del histórico: al pasar el ratón o tocarlas, una línea vertical y una etiqueta
+  con la hora y el valor del punto más cercano (y el de la segunda serie, si la hay). Es
+  una capa cliente sobre el SVG del servidor: sin JavaScript la gráfica no cambia, y el
+  resumen en texto y la tabla por horas siguen siendo la alternativa accesible.
 - Textos: los nombres de variables de entorno solo salen en Sistema, que ahora dice también
   la retención de las lecturas y las variables de los recordatorios de mantenimiento; el
   panel y el informe remiten a ella. Sistema ya no manda a quitar una estación desde la

@@ -1,5 +1,6 @@
-// Gráfica de histórico en SVG, generada en el servidor (sin librerías ni JavaScript en
-// el navegador). Dibuja la serie medida y, superpuesta, la consigna: una banda
+// Gráfica de histórico en SVG, generada en el servidor (sin librerías). Encima, una capa
+// cliente opcional (lectura-grafica.tsx) da la hora y el valor del punto bajo el puntero;
+// sin JavaScript la gráfica es la misma. Dibuja la serie medida y, superpuesta, la consigna: una banda
 // objetivo ± banda (humedad y temperatura) o una línea de máximo (CO₂). Debajo, una
 // franja por cada actuador que actúa sobre esa magnitud, con la fracción de cada cubo
 // en que estuvo encendido (altura de la barra), y un resumen en texto. Para quien no ve
@@ -13,6 +14,7 @@
 import {
   escalaY,
   etiquetaX,
+  fechaHora,
   marcasX,
   porcentajeActividad,
   posicionarMarcas,
@@ -25,6 +27,7 @@ import {
 } from "@/lib/grafica";
 import type { MarcaCultivo } from "@/lib/cultivos";
 import type { PuntoHistorico } from "@/lib/historico";
+import { LecturaGrafica } from "./lectura-grafica";
 
 type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
 
@@ -102,16 +105,9 @@ function fmtEje(v: number): string {
   return fmt(v, Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? 1 : 2);
 }
 
-/** «3 dic, 14:00» en el reloj de `zona`. */
-function fechaHora(t: number, zona: string): string {
-  return new Intl.DateTimeFormat("es-ES", {
-    timeZone: zona,
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(t * 1000));
+/** Solo los puntos con dato: lo que viaja al navegador para la capa de lectura. */
+function conValor(serie: PuntoSerie[]): PuntoSerie[] {
+  return serie.filter((p) => p.v !== null && Number.isFinite(p.v));
 }
 
 export function Grafica(props: Props) {
@@ -213,118 +209,143 @@ export function Grafica(props: Props) {
         ) : null}
       </figcaption>
       {props.nota ? <p className="meta nota-grafica">{props.nota}</p> : null}
-      <svg
-        viewBox={`0 0 ${ANCHO} ${altoTotal}`}
-        role="img"
-        aria-describedby={idResumen}
-        aria-label={
-          (conDatos || segunda
-            ? `${titulo}: histórico${descripcionConsigna}${descripcionSegunda}`
-            : `${titulo}: sin datos en este periodo`) +
-          etiquetaFranjas +
-          etiquetaMarcas
+      <LecturaGrafica
+        geometria={{
+          ancho: ANCHO,
+          alto: altoTotal,
+          x0: M.izq,
+          x1: ANCHO - M.der,
+          y0: M.arr,
+          y1: ALTO - M.aba,
+          desde_s,
+          hasta_s,
+          cubo_s,
+          min: y.min,
+          max: y.max,
+        }}
+        serie={conValor(serie)}
+        segunda={
+          segunda
+            ? { serie: conValor(serieSegunda), nombre: segunda.nombre, nombrePrincipal: segunda.nombrePrincipal }
+            : undefined
         }
+        unidad={unidad}
+        decimales={decimales}
+        zona={zona}
       >
-        {y.marcas.map((v) => (
-          <g key={`y${v}`}>
-            <line className="rejilla" x1={M.izq} x2={ANCHO - M.der} y1={py(v)} y2={py(v)} />
-            <text className="eje" x={M.izq - 6} y={py(v) + 4} textAnchor="end">
-              {fmtEje(v)}
-            </text>
-          </g>
-        ))}
-        {mx.map((t) => (
-          <g key={`x${t}`}>
-            <line className="rejilla" x1={px(t)} x2={px(t)} y1={M.arr} y2={ALTO - M.aba} />
-            <text className="eje" x={px(t)} y={altoTotal - 8} textAnchor="middle">
-              {etiquetaX(t, conHora, zona)}
-            </text>
-          </g>
-        ))}
-
-        {tramosConsigna.map((tr, i) =>
-          consigna.tipo === "banda" ? (
-            <g key={`c${i}`}>
-              <path
-                className="banda"
-                d={
-                  tr.map((p, j) => `${j ? "L" : "M"}${xc(p.t).toFixed(1)},${py(p.arriba).toFixed(1)}`).join("") +
-                  [...tr]
-                    .reverse()
-                    .map((p) => `L${xc(p.t).toFixed(1)},${py(p.abajo).toFixed(1)}`)
-                    .join("") +
-                  "Z"
-                }
-              />
-              <path className="objetivo" d={linea(tr)} />
-            </g>
-          ) : consigna.tipo === "maximo" ? (
-            <path key={`c${i}`} className="maximo" d={linea(tr)} />
-          ) : null,
-        )}
-
-        {tramosSerie.map((tr, i) =>
-          tr.length === 1 ? (
-            <circle key={`s${i}`} className="punto-serie" cx={xc(tr[0].t)} cy={py(tr[0].v as number)} r={2} />
-          ) : (
-            <path key={`s${i}`} className="serie" d={linea(tr)} />
-          ),
-        )}
-
-        {tramosSegunda.map((tr, i) =>
-          tr.length === 1 ? (
-            <circle key={`g${i}`} className="punto-serie" cx={xc(tr[0].t)} cy={py(tr[0].v as number)} r={2} />
-          ) : (
-            <path key={`g${i}`} className="serie serie-segunda" d={linea(tr)} />
-          ),
-        )}
-
-        {marcas.map((m, i) => (
-          <g key={`m${i}`} className={`marca-cultivo marca-${m.tipo}`} data-t={m.t}>
-            <title>{m.texto}</title>
-            <line x1={m.x.toFixed(1)} x2={m.x.toFixed(1)} y1={M.arr} y2={ALTO - M.aba} />
-            {m.tipo === "cosecha" ? (
-              <circle cx={m.x.toFixed(1)} cy={M.arr + 3} r={3} />
-            ) : (
-              <path d={`M${(m.x - 3.5).toFixed(1)},${M.arr}h7l-3.5,6z`} />
-            )}
-          </g>
-        ))}
-
-        {franjas.map((f, i) => {
-          const y0 = yFranja(i);
-          return (
-            <g key={f.campo} className="franja-actividad">
-              <title>{f.texto}</title>
-              <text className="eje" x={M.izq - 6} y={y0 + FRANJA - 4} textAnchor="end">
-                {f.corto}
+        <svg
+          viewBox={`0 0 ${ANCHO} ${altoTotal}`}
+          role="img"
+          aria-describedby={idResumen}
+          aria-label={
+            (conDatos || segunda
+              ? `${titulo}: histórico${descripcionConsigna}${descripcionSegunda}`
+              : `${titulo}: sin datos en este periodo`) +
+            etiquetaFranjas +
+            etiquetaMarcas
+          }
+        >
+          {y.marcas.map((v) => (
+            <g key={`y${v}`}>
+              <line className="rejilla" x1={M.izq} x2={ANCHO - M.der} y1={py(v)} y2={py(v)} />
+              <text className="eje" x={M.izq - 6} y={py(v) + 4} textAnchor="end">
+                {fmtEje(v)}
               </text>
-              <rect className="fondo-franja" x={M.izq} y={y0} width={ancho} height={FRANJA} />
-              {f.tramos.map((tr) => {
-                const x0 = px(Math.max(desde_s, tr.desde));
-                const x1 = px(Math.min(hasta_s, tr.hasta));
-                const h = FRANJA * tr.fraccion;
-                return (
-                  <rect
-                    key={tr.desde}
-                    className="actividad"
-                    x={x0.toFixed(1)}
-                    y={(y0 + FRANJA - h).toFixed(1)}
-                    width={Math.max(0.8, x1 - x0).toFixed(1)}
-                    height={h.toFixed(1)}
-                  />
-                );
-              })}
             </g>
-          );
-        })}
+          ))}
+          {mx.map((t) => (
+            <g key={`x${t}`}>
+              <line className="rejilla" x1={px(t)} x2={px(t)} y1={M.arr} y2={ALTO - M.aba} />
+              <text className="eje" x={px(t)} y={altoTotal - 8} textAnchor="middle">
+                {etiquetaX(t, conHora, zona)}
+              </text>
+            </g>
+          ))}
 
-        {!conDatos && !segunda ? (
-          <text className="sin-datos" x={M.izq + ancho / 2} y={M.arr + alto / 2} textAnchor="middle">
-            Sin datos en este periodo
-          </text>
-        ) : null}
-      </svg>
+          {tramosConsigna.map((tr, i) =>
+            consigna.tipo === "banda" ? (
+              <g key={`c${i}`}>
+                <path
+                  className="banda"
+                  d={
+                    tr.map((p, j) => `${j ? "L" : "M"}${xc(p.t).toFixed(1)},${py(p.arriba).toFixed(1)}`).join("") +
+                    [...tr]
+                      .reverse()
+                      .map((p) => `L${xc(p.t).toFixed(1)},${py(p.abajo).toFixed(1)}`)
+                      .join("") +
+                    "Z"
+                  }
+                />
+                <path className="objetivo" d={linea(tr)} />
+              </g>
+            ) : consigna.tipo === "maximo" ? (
+              <path key={`c${i}`} className="maximo" d={linea(tr)} />
+            ) : null,
+          )}
+
+          {tramosSerie.map((tr, i) =>
+            tr.length === 1 ? (
+              <circle key={`s${i}`} className="punto-serie" cx={xc(tr[0].t)} cy={py(tr[0].v as number)} r={2} />
+            ) : (
+              <path key={`s${i}`} className="serie" d={linea(tr)} />
+            ),
+          )}
+
+          {tramosSegunda.map((tr, i) =>
+            tr.length === 1 ? (
+              <circle key={`g${i}`} className="punto-serie" cx={xc(tr[0].t)} cy={py(tr[0].v as number)} r={2} />
+            ) : (
+              <path key={`g${i}`} className="serie serie-segunda" d={linea(tr)} />
+            ),
+          )}
+
+          {marcas.map((m, i) => (
+            <g key={`m${i}`} className={`marca-cultivo marca-${m.tipo}`} data-t={m.t}>
+              <title>{m.texto}</title>
+              <line x1={m.x.toFixed(1)} x2={m.x.toFixed(1)} y1={M.arr} y2={ALTO - M.aba} />
+              {m.tipo === "cosecha" ? (
+                <circle cx={m.x.toFixed(1)} cy={M.arr + 3} r={3} />
+              ) : (
+                <path d={`M${(m.x - 3.5).toFixed(1)},${M.arr}h7l-3.5,6z`} />
+              )}
+            </g>
+          ))}
+
+          {franjas.map((f, i) => {
+            const y0 = yFranja(i);
+            return (
+              <g key={f.campo} className="franja-actividad">
+                <title>{f.texto}</title>
+                <text className="eje" x={M.izq - 6} y={y0 + FRANJA - 4} textAnchor="end">
+                  {f.corto}
+                </text>
+                <rect className="fondo-franja" x={M.izq} y={y0} width={ancho} height={FRANJA} />
+                {f.tramos.map((tr) => {
+                  const x0 = px(Math.max(desde_s, tr.desde));
+                  const x1 = px(Math.min(hasta_s, tr.hasta));
+                  const h = FRANJA * tr.fraccion;
+                  return (
+                    <rect
+                      key={tr.desde}
+                      className="actividad"
+                      x={x0.toFixed(1)}
+                      y={(y0 + FRANJA - h).toFixed(1)}
+                      width={Math.max(0.8, x1 - x0).toFixed(1)}
+                      height={h.toFixed(1)}
+                    />
+                  );
+                })}
+              </g>
+            );
+          })}
+
+          {!conDatos && !segunda ? (
+            <text className="sin-datos" x={M.izq + ancho / 2} y={M.arr + alto / 2} textAnchor="middle">
+              Sin datos en este periodo
+            </text>
+          ) : null}
+        </svg>
+      </LecturaGrafica>
       {segunda ? (
         <ul className="leyenda-comparar leyenda-series">
           <li>

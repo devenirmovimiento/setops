@@ -122,7 +122,7 @@ el uso diario, y «En profundidad», que añade a la vista el resto.
 - [x] Cultivos y página de un cultivo en los dos modos
 - [x] Formularios de consignas y de ajustes más claros
 - [x] Estados de carga y de espera
-- [ ] Leer el valor de un instante en las gráficas
+- [x] Leer el valor de un instante en las gráficas
 - [x] Cierre: e2e de los dos modos, textos y documentación por pantalla
 
 ## Fuera de las olas
