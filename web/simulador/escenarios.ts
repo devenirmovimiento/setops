@@ -1,0 +1,87 @@
+// Escenarios de fallo del simulador: guiones deterministas que hacen pasar algo a la
+// estación en momentos fijos del reloj de la simulación, siempre los mismos, para poder
+// ver cómo responde la web (y repetirlo). Ninguno usa el azar ni la hora real.
+
+import type { EstacionSimulada } from "./estacion-simulada";
+
+export const ESCENARIOS = {
+  "deposito-que-se-vacia": "depósito de 60 ml que se vacía en minutos: atomizadores en «sin_efecto»",
+  "wifi-inestable": "señal floja y, cada 10 min, tres ratos sin responder (15, 45 y 90 s)",
+  reinicios: "cada 10 min se reinicia por «perro_guardian» y tarda 5 s en volver",
+  "sensor-intermitente": "lecturas fallidas sueltas, nunca tres seguidas: no hay sensor caído",
+  "puerta-abierta": "cada 20 min, puerta abierta 3 min: el clima se va al de fuera",
+} as const;
+
+export type NombreEscenario = keyof typeof ESCENARIOS;
+
+export const NOMBRES_ESCENARIO = Object.keys(ESCENARIOS) as NombreEscenario[];
+
+export function esEscenario(nombre: string): nombre is NombreEscenario {
+  return Object.hasOwn(ESCENARIOS, nombre);
+}
+
+/** Depósito con el que arranca `deposito-que-se-vacia` si no se dice otro volumen. */
+export const DEPOSITO_ESCENARIO_ML = 60;
+
+/** Tramos `[desde, hasta)` en segundos dentro de un ciclo que se repite cada `periodo_s`. */
+interface Guion {
+  periodo_s: number;
+  tramos: readonly (readonly [number, number])[];
+}
+
+/** `wifi-inestable`: cuándo no responde. */
+export const WIFI_SIN_RESPUESTA: Guion = { periodo_s: 600, tramos: [[120, 135], [300, 345], [480, 570]] };
+/** `wifi-inestable`: señal que anuncia, en vez de los -60 dBm de siempre. */
+export const WIFI_RSSI_DEBIL_DBM = -84;
+/** `reinicios`: cada cuánto se reinicia y cuánto tarda en volver a responder. */
+export const REINICIO_CADA_S = 600;
+export const REINICIO_ARRANQUE_S = 5;
+/** `sensor-intermitente`: cuándo falla cada lectura. El SHT45 lee cada segundo y el SCD40 cada 5. */
+export const LECTURAS_PERDIDAS_SHT45: Guion = { periodo_s: 60, tramos: [[20, 22]] };
+export const LECTURAS_PERDIDAS_SCD40: Guion = { periodo_s: 120, tramos: [[61, 71]] };
+/** `puerta-abierta`: cuándo está abierta. */
+export const PUERTA_ABIERTA: Guion = { periodo_s: 1200, tramos: [[600, 780]] };
+
+function enTramo(guion: Guion, reloj_s: number): boolean {
+  const fase = reloj_s % guion.periodo_s;
+  return guion.tramos.some(([desde, hasta]) => fase >= desde && fase < hasta);
+}
+
+/**
+ * Aplica el guion del escenario de la estación al segundo `reloj_s` al que acaba de
+ * llegar tras avanzar `dt`. Lo llama `paso()` antes de la física y del lazo de control.
+ */
+export function aplicarEscenario(e: EstacionSimulada, dt: number): void {
+  const reloj_s = e.reloj_s;
+  switch (e.escenario) {
+    case "wifi-inestable": {
+      const sinRed = enTramo(WIFI_SIN_RESPUESTA, reloj_s);
+      if (sinRed !== e.sinRed) e.anotar(sinRed ? "WiFi: deja de responder" : "WiFi: vuelve a responder");
+      e.sinRed = sinRed;
+      e.rssiBase_dbm = WIFI_RSSI_DEBIL_DBM;
+      break;
+    }
+    case "reinicios": {
+      // Se reinicia al cruzar cada múltiplo del periodo, aunque el paso sea de varios segundos.
+      if (Math.floor(reloj_s / REINICIO_CADA_S) > Math.floor((reloj_s - dt) / REINICIO_CADA_S)) {
+        e.reiniciar("perro_guardian");
+        e.anotar("reinicio por el perro guardián");
+      }
+      e.sinRed = reloj_s >= REINICIO_CADA_S && reloj_s % REINICIO_CADA_S < REINICIO_ARRANQUE_S;
+      break;
+    }
+    case "sensor-intermitente":
+      e.lecturaFallida.sht45 = enTramo(LECTURAS_PERDIDAS_SHT45, reloj_s);
+      e.lecturaFallida.scd40 = enTramo(LECTURAS_PERDIDAS_SCD40, reloj_s);
+      break;
+    case "puerta-abierta": {
+      const abierta = enTramo(PUERTA_ABIERTA, reloj_s);
+      if (abierta !== e.puertaAbierta) e.anotar(abierta ? "puerta abierta" : "puerta cerrada");
+      e.puertaAbierta = abierta;
+      break;
+    }
+    // `deposito-que-se-vacia` no necesita guion: es un depósito pequeño desde el arranque.
+    default:
+      break;
+  }
+}

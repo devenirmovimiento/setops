@@ -1,0 +1,61 @@
+// Bloque «Servicio» del panel de una estación: el interruptor «En servicio / Fuera de
+// servicio» para una caja montada pero sin usar. Solo con un firmware que anuncie la
+// capacidad `fuera_de_servicio`; con uno anterior conocido, dice que hay que actualizarlo.
+
+import { CAPACIDADES } from "@/lib/api-estacion/tipos";
+import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
+import type { Conexion } from "@/lib/recolector";
+import { FormularioServicio } from "./formulario-servicio";
+
+/** Etiqueta «Fuera de servicio» para cabeceras y tarjetas: texto además de color. */
+export function InsigniaFueraDeServicio() {
+  return (
+    <span className="insignia-servicio" data-servicio="fuera">
+      Fuera de servicio
+    </span>
+  );
+}
+
+export function SeccionServicio({
+  estacion,
+  fuera,
+  conexion,
+}: {
+  estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
+  /** `fuera_de_servicio` del último estado leído; `undefined` si aún no hay ninguno o no lo trae. */
+  fuera: boolean | undefined;
+  conexion: Conexion;
+}) {
+  // `capacidades` null = aún sin leer (alta anterior): no se sabe, no se enseña nada.
+  if (estacion.capacidades === null) return null;
+  const incompatible = avisoIncompatible(estacion);
+  return (
+    <section id="servicio">
+      <h2>Servicio</h2>
+      <p>
+        Si la caja está montada pero no la usas, ponla fuera de servicio: deja de nebulizar, ventilar y calentar
+        hasta que la reactives, también después de un reinicio o de actualizar el firmware. Los sensores siguen
+        midiendo y el histórico se sigue guardando. Mientras tanto no saltan alertas de humedad, temperatura, CO₂ ni
+        de actuadores; las de conexión, de fallo de sensor y de reinicio sí.
+      </p>
+      {!tieneCapacidad(estacion, CAPACIDADES.fuera_de_servicio) ? (
+        <p className="vacio">
+          El firmware de esta estación no admite ponerla fuera de servicio (capacidad <code>fuera_de_servicio</code>,
+          desde la versión 0.7.0). Actualízalo en «Firmware» para tener el interruptor aquí.
+        </p>
+      ) : incompatible ? (
+        <p className="vacio">No se puede cambiar el servicio de esta estación desde la web: {incompatible}.</p>
+      ) : conexion === "desconectada" || fuera === undefined ? (
+        <p className="vacio">
+          {fuera === true
+            ? "La estación no responde. Lo último que dijo es que estaba fuera de servicio, y eso no cambia sola: "
+            : "La estación no responde: "}
+          no se puede cambiar su servicio desde aquí hasta que vuelva. También se puede cambiar en el portal de la
+          placa (botón BOOT 3 s).
+        </p>
+      ) : (
+        <FormularioServicio estacionId={estacion.id} fuera={fuera} />
+      )}
+    </section>
+  );
+}

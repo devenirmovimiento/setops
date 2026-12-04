@@ -90,10 +90,10 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [ ] Copias de seguridad automáticas
 - [ ] API de lectura de la web (/api/v1) para integraciones
 - [ ] Métricas en formato Prometheus
-- [ ] Simulador más realista y con escenarios
+- [x] Simulador más realista y con escenarios
 - [ ] Datos de demostración y pruebas de extremo a extremo de los flujos
 - [x] Cabeceras de seguridad y páginas de error
-- [ ] Guía de solución de problemas
+- [x] Guía de solución de problemas
 
 ## Ola 10: firmware y hardware opcional
 
@@ -111,9 +111,9 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 Añadida el 2026-12-03. La web se navega en dos modos: «Día a día», con lo necesario para
 el uso diario, y «En profundidad», que añade a la vista el resto.
 
-- [ ] Refresco fiable del panel: ajustes en caché y hora real de los datos
+- [x] Refresco fiable del panel: ajustes en caché y hora real de los datos
 - [ ] Confirmar antes de borrar anotaciones, recetas y perfiles
-- [ ] Cabecera con sección actual, página «Sistema», migas y títulos
+- [x] Cabecera con sección actual, página «Sistema», migas y títulos
 - [ ] Cada salida dice qué hace y por qué; cada medida, cómo va frente a su objetivo
 - [ ] Modo diario y modo profundidad: preferencia, conmutador y portada
 - [ ] Página de la estación en los dos modos, por grupos y con índice
