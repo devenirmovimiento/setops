@@ -545,6 +545,15 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
             guardián o caída de tensión. Con la caja fuera de servicio solo saltan las de conexión, fallo de sensor y
             reinicio.
           </p>
+          <p className="vacio">
+            También avisa de lo que no es un fallo declarado pero huele a avería: un sensor congelado (la humedad o la
+            temperatura repiten el mismo valor 45 min con los atomizadores o el calentador encendidos), los dos
+            sensores que discrepan (más de 3 °C entre el SHT45 y el SCD40 durante 30 min), el CO₂ que no baja (el
+            ventilador encendido casi toda la última media hora sin que baje 50 ppm: filtro saturado o ventilador
+            parado), la WiFi débil (por debajo de −80 dBm durante 30 min) y los atomizadores forzados (en las últimas
+            3 h, más del doble de lo habitual a esa hora en los 7 días anteriores con la misma consigna: depósito bajo
+            o fuga de humedad).
+          </p>
           {resueltas.length > 0 ? (
             <>
               <h3>Últimas resueltas</h3>

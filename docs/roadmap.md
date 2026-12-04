@@ -74,7 +74,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [x] Déficit de presión de vapor (VPD) y punto de rocío
 - [x] Estadísticas del clima por cultivo y por fase
 - [x] Comparar cultivos lado a lado
-- [ ] Alertas por anomalías
+- [x] Alertas por anomalías
 - [x] Informe semanal
 
 ## Ola 8: cultivo guiado
@@ -87,7 +87,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 ## Ola 9: datos, integraciones y calidad
 
-- [ ] Copias de seguridad automáticas
+- [x] Copias de seguridad automáticas
 - [x] API de lectura de la web (/api/v1) para integraciones
 - [ ] Métricas en formato Prometheus
 - [x] Simulador más realista y con escenarios

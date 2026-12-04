@@ -11,6 +11,15 @@
 // src/lib/eventos.ts) y reinicio por perro guardián o caída de tensión. Esperas y
 // umbrales: variables SETOPS_ALERTA_* (web/README.md).
 //
+// Anomalías (todas de gravedad «aviso»): lo que no es un fallo declarado pero huele a
+// avería. Dos salen del estado en vivo, con su espera como las de consigna: los dos
+// sensores discrepan en temperatura y la WiFi llega débil. Tres salen de las lecturas por
+// minuto guardadas (tabla `lecturas`) y por eso se evalúan como mucho una vez por minuto
+// y estación, no en cada vuelta: sensor congelado, CO₂ que no baja con el ventilador
+// puesto y atomizadores que trabajan mucho más que los días anteriores. Su ventana está
+// en los datos, así que sobreviven a un reinicio de la web. Sin lecturas suficientes no
+// hay veredicto: ni saltan ni se resuelven.
+//
 // Con la caja fuera de servicio (`fuera_de_servicio` en /api/estado) no hay alertas de
 // clima (humedad, temperatura, CO₂) ni de actuadores (tiempo máximo, sin efecto): no
 // regula a propósito, y las que estuvieran activas se dan por resueltas para que no se
@@ -38,7 +47,12 @@ export type ReglaAlerta =
   | "temperatura"
   | "co2"
   | "tiempo_maximo"
-  | "reinicio";
+  | "reinicio"
+  | "sensor_congelado"
+  | "sensores_discrepan"
+  | "co2_no_baja"
+  | "wifi_debil"
+  | "atomizadores_forzados";
 
 export type GravedadAlerta = "aviso" | "grave";
 
@@ -78,6 +92,16 @@ export interface ConfiguracionAlertas {
   reinicioMs: number | null;
   /** Cada cuánto se repite el aviso de una alerta que sigue activa. `null` = no se repite. */
   repetirMs: number | null;
+  /** Ventana en la que humedad o temperatura repiten el mismo valor. `null` = regla apagada. */
+  congeladoMs: number | null;
+  /** Espera de la discrepancia de temperatura entre el SHT45 y el SCD40. `null` = regla apagada. */
+  discrepanciaMs: number | null;
+  /** Ventana en la que el ventilador no consigue bajar el CO₂. `null` = regla apagada. */
+  co2NoBajaMs: number | null;
+  /** Espera de la WiFi débil. `null` = regla apagada. */
+  wifiMs: number | null;
+  /** Cuántas veces la mediana de los días anteriores han de trabajar los atomizadores. `null` = regla apagada. */
+  atomizadoresVeces: number | null;
 }
 
 export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
@@ -88,7 +112,36 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   tiempoMaximoVentanaMs: 60 * 60_000,
   reinicioMs: 30 * 60_000,
   repetirMs: 6 * 3_600_000,
+  congeladoMs: 45 * 60_000,
+  discrepanciaMs: 30 * 60_000,
+  co2NoBajaMs: 30 * 60_000,
+  wifiMs: 30 * 60_000,
+  atomizadoresVeces: 2,
 };
+
+/** Las reglas que leen `lecturas` se evalúan como mucho cada tanto por estación. */
+export const PERIODO_ANOMALIAS_MS = 60_000;
+/** Ventana mínima (min) de las reglas que cuentan lecturas por minuto: con menos, cualquier dato suelto las dispara. */
+const VENTANA_MINIMA_MIN = 5;
+/** Parte de los minutos de una ventana que ha de tener lectura para dar un veredicto. */
+const COBERTURA_MINIMA = 0.9;
+/** Los dos sensores discrepan si sus temperaturas se llevan más que esto. */
+export const DISCREPANCIA_MAXIMA_C = 3;
+/** El ventilador «lleva encendido» si lo ha estado más que esta parte de la ventana. */
+export const VENTILADOR_ENCENDIDO_MINIMO = 0.8;
+/** Lo que tiene que bajar el CO₂ en la ventana con el ventilador puesto. */
+export const BAJADA_CO2_MINIMA_PPM = 50;
+/** Por debajo de esto el CO₂ ya está cerca del aire de fuera y no puede bajar más: no cuenta. */
+export const CO2_CERCA_DEL_AMBIENTE_PPM = 600;
+/** La WiFi es débil por debajo de esto. */
+export const WIFI_DEBIL_DBM = -80;
+/** Ventana de los atomizadores y días anteriores con los que se compara. */
+export const VENTANA_ATOMIZADORES_MS = 3 * 3_600_000;
+export const DIAS_ATOMIZADORES = 7;
+/** Días anteriores comparables (misma consigna, con lecturas) que hacen falta para tener mediana. */
+export const DIAS_ATOMIZADORES_MINIMOS = 3;
+/** Minutos de atomizador encendido en la ventana por debajo de los que no se avisa (mediana casi nula). */
+export const ATOMIZADORES_MINIMO_MIN = 10;
 
 type Entorno = Record<string, string | undefined>;
 
@@ -140,6 +193,21 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
       numeroDe(env, "SETOPS_ALERTA_REPETIR_H", d.repetirMs! / 3_600_000, avisos, { apagable: true, minimo: 0.1 }),
       3_600_000,
     ),
+    congeladoMs: ms(
+      numeroDe(env, "SETOPS_ALERTA_CONGELADO_MIN", d.congeladoMs! / 60_000, avisos, { apagable: true, minimo: VENTANA_MINIMA_MIN }),
+      60_000,
+    ),
+    discrepanciaMs: min("SETOPS_ALERTA_DISCREPANCIA_MIN", d.discrepanciaMs),
+    co2NoBajaMs: ms(
+      numeroDe(env, "SETOPS_ALERTA_CO2_NO_BAJA_MIN", d.co2NoBajaMs! / 60_000, avisos, { apagable: true, minimo: VENTANA_MINIMA_MIN }),
+      60_000,
+    ),
+    wifiMs: min("SETOPS_ALERTA_WIFI_MIN", d.wifiMs),
+    // Con 1 o menos saltaría en un día cualquiera: tiene que ser más que la mediana.
+    atomizadoresVeces: numeroDe(env, "SETOPS_ALERTA_ATOMIZADORES_VECES", d.atomizadoresVeces!, avisos, {
+      apagable: true,
+      minimo: 1.1,
+    }),
   };
   return { config, avisos };
 }
@@ -223,6 +291,28 @@ export interface ResultadoPrueba {
   error: string | null;
 }
 
+/** Reglas que leen `lecturas`: se evalúan juntas, como mucho cada `PERIODO_ANOMALIAS_MS`. */
+const REGLAS_DE_LECTURAS = ["sensor_congelado", "co2_no_baja", "atomizadores_forzados"] as const;
+
+/** Veredicto guardado de las reglas de `lecturas` de una estación. */
+interface VeredictoLecturas {
+  /** ms Unix en que se calculó. */
+  en: number;
+  condiciones: Condicion[];
+  evaluadas: ReglaAlerta[];
+}
+
+/** Lecturas por minuto que hacen falta en una ventana para dar un veredicto. */
+function lecturasNecesarias(ventanaMs: number): number {
+  return Math.ceil((ventanaMs / 60_000) * COBERTURA_MINIMA);
+}
+
+function mediana(valores: number[]): number {
+  const v = [...valores].sort((a, b) => a - b);
+  const mitad = Math.floor(v.length / 2);
+  return v.length % 2 === 1 ? v[mitad] : (v[mitad - 1] + v[mitad]) / 2;
+}
+
 type FilaPendiente = Alerta & { estacion_nombre: string; estacion_mac: string; estacion_direccion: string };
 
 export class MotorAlertas {
@@ -240,6 +330,8 @@ export class MotorAlertas {
   private readonly mensajes = new Map<number, string>();
   /** Fallos seguidos de cada canal y cuándo se le vuelve a intentar. */
   private readonly reintentos = new Map<string, { fallos: number; proximo: number }>();
+  /** Último veredicto de las reglas que leen `lecturas`, por estación. */
+  private readonly deLecturas = new Map<number, VeredictoLecturas>();
   private enCurso: Promise<void> | null = null;
 
   constructor(opciones: OpcionesMotor = {}) {
@@ -277,6 +369,9 @@ export class MotorAlertas {
     for (const clave of this.pendientes.keys()) {
       if (!ids.has(Number(clave.split("|")[0]))) this.pendientes.delete(clave);
     }
+    for (const id of this.deLecturas.keys()) {
+      if (!ids.has(id)) this.deLecturas.delete(id);
+    }
     for (const entrada of entradas) {
       try {
         this.evaluarEstacion(entrada, ahora);
@@ -292,6 +387,7 @@ export class MotorAlertas {
    */
   olvidarPendientes(): void {
     this.pendientes.clear();
+    this.deLecturas.clear();
   }
 
   /** Espera de cada regla en ms; `null` si está apagada. */
@@ -310,7 +406,164 @@ export class MotorAlertas {
         return c.tiempoMaximoVeces === null ? null : 0;
       case "reinicio":
         return c.reinicioMs === null ? null : 0;
+      // Las que leen `lecturas` llevan la ventana en los datos: sin espera en memoria.
+      case "sensor_congelado":
+        return c.congeladoMs === null ? null : 0;
+      case "co2_no_baja":
+        return c.co2NoBajaMs === null ? null : 0;
+      case "atomizadores_forzados":
+        return c.atomizadoresVeces === null ? null : 0;
+      case "sensores_discrepan":
+        return c.discrepanciaMs;
+      case "wifi_debil":
+        return c.wifiMs;
     }
+  }
+
+  /**
+   * Sensor congelado: la humedad o la temperatura de control repiten exactamente el mismo
+   * valor en todas las lecturas de la ventana mientras algún actuador de esa magnitud
+   * (atomizadores o calentador) ha estado encendido. `null` = sin lecturas suficientes.
+   */
+  private sensorCongelado(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
+    const ventana = this.config.congeladoMs!;
+    const f = db
+      .prepare(
+        `SELECT COUNT(*) AS n,
+                COUNT(humedad_pct) AS h_n, MIN(humedad_pct) AS h_min, MAX(humedad_pct) AS h_max,
+                MAX(MAX(COALESCE(atomizador_a_on, 0), COALESCE(atomizador_b_on, 0))) AS h_actuador,
+                COUNT(temperatura_c) AS t_n, MIN(temperatura_c) AS t_min, MAX(temperatura_c) AS t_max,
+                MAX(COALESCE(calentador_on, 0)) AS t_actuador
+           FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ?`,
+      )
+      .get(estacionId, Math.floor((ahora - ventana) / 1000), Math.floor(ahora / 1000)) as Record<string, number | null>;
+    if ((f.n ?? 0) < lecturasNecesarias(ventana)) return null;
+    const condiciones: Condicion[] = [];
+    const mirar = (clave: "humedad" | "temperatura", p: "h" | "t", unidad: string, actuador: string) => {
+      // Una lectura sin valor es un sensor caído (otra regla), no uno congelado.
+      if (f[`${p}_n`] !== f.n || f[`${p}_min`] !== f[`${p}_max`] || !(f[`${p}_actuador`]! > 0)) return;
+      condiciones.push({
+        regla: "sensor_congelado",
+        clave,
+        gravedad: "aviso",
+        titulo: `${clave} congelada: el sensor repite el mismo valor`,
+        mensaje: `La ${clave} lleva ${duracion(ventana)} en ${n(f[`${p}_min`]!, 2)} ${unidad} exactos con ${actuador} en ese tiempo: el sensor puede estar colgado o mojado`,
+        desde: ahora - ventana,
+      });
+    };
+    mirar("humedad", "h", "%", "los atomizadores encendidos");
+    mirar("temperatura", "t", "°C", "el calentador encendido");
+    return condiciones;
+  }
+
+  /**
+   * CO₂ que no baja: el ventilador ha estado encendido casi toda la ventana y el CO₂ no ha
+   * bajado lo mínimo desde que empezó. `null` = sin lecturas suficientes.
+   */
+  private co2NoBaja(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
+    const ventana = this.config.co2NoBajaMs!;
+    const filas = db
+      .prepare(
+        `SELECT co2_ppm, ventilador_on FROM lecturas
+          WHERE estacion_id = ? AND ts > ? AND ts <= ? AND co2_ppm IS NOT NULL AND ventilador_on IS NOT NULL
+          ORDER BY ts`,
+      )
+      .all(estacionId, Math.floor((ahora - ventana) / 1000), Math.floor(ahora / 1000)) as { co2_ppm: number; ventilador_on: number }[];
+    if (filas.length < lecturasNecesarias(ventana)) return null;
+    const encendido = filas.reduce((suma, fila) => suma + fila.ventilador_on, 0) / filas.length;
+    const primero = filas[0].co2_ppm;
+    const ultimo = filas[filas.length - 1].co2_ppm;
+    if (encendido <= VENTILADOR_ENCENDIDO_MINIMO || primero - ultimo >= BAJADA_CO2_MINIMA_PPM || ultimo < CO2_CERCA_DEL_AMBIENTE_PPM) {
+      return [];
+    }
+    const cambio =
+      ultimo > primero ? `ha subido de ${n(primero, 0)} a ${n(ultimo, 0)} ppm` : `solo ha pasado de ${n(primero, 0)} a ${n(ultimo, 0)} ppm`;
+    return [
+      {
+        regla: "co2_no_baja",
+        clave: "",
+        gravedad: "aviso",
+        titulo: "el CO₂ no baja con el ventilador encendido",
+        mensaje: `El ventilador ha estado encendido el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que el ventilador gire`,
+        desde: ahora - ventana,
+      },
+    ];
+  }
+
+  /**
+   * Atomizadores forzados: en las últimas 3 h han estado encendidos más de `atomizadoresVeces`
+   * veces la mediana de esas mismas 3 h de los 7 días anteriores con la misma consigna de
+   * humedad. `null` = sin lecturas suficientes de las últimas 3 h; sin días comparables
+   * bastantes (o con la consigna cambiada dentro de la ventana) no hay con qué comparar y
+   * el veredicto es que no se cumple.
+   */
+  private atomizadoresForzados(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
+    const ventana_s = VENTANA_ATOMIZADORES_MS / 1000;
+    const ahora_s = Math.floor(ahora / 1000);
+    const consulta = db.prepare(
+      `SELECT COUNT(*) AS n, SUM(COALESCE(atomizador_a_on, 0) + COALESCE(atomizador_b_on, 0)) AS minutos,
+              COUNT(hr_objetivo_pct) AS consigna_n, MIN(hr_objetivo_pct) AS consigna_min, MAX(hr_objetivo_pct) AS consigna_max
+         FROM lecturas
+        WHERE estacion_id = ? AND ts > ? AND ts <= ? AND (atomizador_a_on IS NOT NULL OR atomizador_b_on IS NOT NULL)`,
+    );
+    type Tramo = { n: number; minutos: number | null; consigna_n: number; consigna_min: number | null; consigna_max: number | null };
+    const tramo = (dias: number) => {
+      const fin = ahora_s - dias * 86_400;
+      return consulta.get(estacionId, fin - ventana_s, fin) as unknown as Tramo;
+    };
+    const necesarias = lecturasNecesarias(VENTANA_ATOMIZADORES_MS);
+    // Misma consigna: todas las lecturas del tramo la traen y es una sola.
+    const consignaDe = (t: Tramo) => (t.consigna_n === t.n && t.consigna_min === t.consigna_max ? t.consigna_min : null);
+
+    const hoy = tramo(0);
+    if (hoy.n < necesarias) return null;
+    const consigna = consignaDe(hoy);
+    if (consigna === null) return [];
+    const anteriores: number[] = [];
+    for (let dia = 1; dia <= DIAS_ATOMIZADORES; dia++) {
+      const t = tramo(dia);
+      if (t.n >= necesarias && consignaDe(t) === consigna) anteriores.push(t.minutos ?? 0);
+    }
+    if (anteriores.length < DIAS_ATOMIZADORES_MINIMOS) return [];
+    const minutos = hoy.minutos ?? 0;
+    const habitual = mediana(anteriores);
+    if (minutos < ATOMIZADORES_MINIMO_MIN || minutos <= habitual * this.config.atomizadoresVeces!) return [];
+    return [
+      {
+        regla: "atomizadores_forzados",
+        clave: "",
+        gravedad: "aviso",
+        titulo: "los atomizadores trabajan mucho más de lo habitual",
+        mensaje: `En las últimas ${duracion(VENTANA_ATOMIZADORES_MS)} los atomizadores han estado encendidos ${n(minutos, 0)} min, frente a ${n(habitual, 0)} min de mediana a esta hora en los ${anteriores.length} días anteriores con la misma consigna de humedad (${n(consigna, 1)} %): mira el nivel del depósito y si la caja pierde humedad`,
+        desde: ahora - VENTANA_ATOMIZADORES_MS,
+      },
+    ];
+  }
+
+  /**
+   * Las tres reglas que leen `lecturas`, como mucho una vez cada `PERIODO_ANOMALIAS_MS`
+   * por estación: entre medias vale el último veredicto. Fuera de servicio la caja no
+   * regula a propósito y las tres dependen de un actuador: veredicto sin condiciones.
+   */
+  private anomaliasDeLecturas(db: DatabaseSync, estacionId: number, fuera: boolean, ahora: number): VeredictoLecturas {
+    const guardado = this.deLecturas.get(estacionId);
+    if (!fuera && guardado && ahora >= guardado.en && ahora - guardado.en < PERIODO_ANOMALIAS_MS) return guardado;
+    const veredicto: VeredictoLecturas = { en: ahora, condiciones: [], evaluadas: [] };
+    const calcular = {
+      sensor_congelado: () => this.sensorCongelado(db, estacionId, ahora),
+      co2_no_baja: () => this.co2NoBaja(db, estacionId, ahora),
+      atomizadores_forzados: () => this.atomizadoresForzados(db, estacionId, ahora),
+    };
+    for (const regla of REGLAS_DE_LECTURAS) {
+      if (this.espera(regla) === null) continue; // Apagada: ya la da por evaluada quien llama.
+      const condiciones = fuera ? [] : calcular[regla]();
+      if (condiciones === null) continue;
+      veredicto.evaluadas.push(regla);
+      veredicto.condiciones.push(...condiciones);
+    }
+    if (fuera) this.deLecturas.delete(estacionId);
+    else this.deLecturas.set(estacionId, veredicto);
+    return veredicto;
   }
 
   private evaluarEstacion({ estacion, vivo, conexion }: EntradaAlertas, ahora: number): void {
@@ -457,6 +710,49 @@ export class MotorAlertas {
           desde: ahora - estado.uptime_s * 1000,
         });
       }
+    }
+
+    // Anomalías. Los dos sensores miden la misma caja: si sus temperaturas se separan, uno
+    // de los dos miente. La humedad no se compara: el SCD40 mide mal por encima del 90 %.
+    if (!apagada("sensores_discrepan") && hayDatos) {
+      const { sht45, scd40 } = estado.sensores;
+      // Con uno de los dos caído no hay con qué comparar: sin veredicto.
+      if (sht45.ok && scd40.ok && sht45.temperatura_c !== null && scd40.temperatura_c !== null) {
+        evaluadas.add("sensores_discrepan");
+        const diferencia = Math.abs(sht45.temperatura_c - scd40.temperatura_c);
+        if (diferencia > DISCREPANCIA_MAXIMA_C) {
+          condiciones.push({
+            regla: "sensores_discrepan",
+            clave: "",
+            gravedad: "aviso",
+            titulo: "los dos sensores discrepan en la temperatura",
+            mensaje: `El SHT45 da ${n(sht45.temperatura_c, 1)} °C y el SCD40 ${n(scd40.temperatura_c, 1)} °C: se llevan ${n(diferencia, 1)} °C, más de ${n(DISCREPANCIA_MAXIMA_C, 0)} °C`,
+          });
+        }
+      }
+    }
+
+    if (!apagada("wifi_debil") && hayDatos && estado.wifi_rssi_dbm !== null) {
+      evaluadas.add("wifi_debil");
+      if (estado.wifi_rssi_dbm < WIFI_DEBIL_DBM) {
+        condiciones.push({
+          regla: "wifi_debil",
+          clave: "",
+          gravedad: "aviso",
+          titulo: "señal WiFi débil",
+          mensaje: `La señal WiFi es de ${n(estado.wifi_rssi_dbm, 0)} dBm, por debajo de ${n(WIFI_DEBIL_DBM, 0)} dBm: la estación puede perder la conexión`,
+        });
+      }
+    }
+
+    for (const regla of REGLAS_DE_LECTURAS) apagada(regla);
+    if (hayDatos) {
+      const veredicto = this.anomaliasDeLecturas(db, estacion.id, fuera, ahora);
+      for (const regla of veredicto.evaluadas) evaluadas.add(regla);
+      condiciones.push(...veredicto.condiciones);
+    } else {
+      // Desconectada: ni se evalúan ni se resuelven, y al volver se miran de nuevo.
+      this.deLecturas.delete(estacion.id);
     }
 
     const activas = db

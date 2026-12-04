@@ -401,6 +401,11 @@ describe("configuración", () => {
       tiempoMaximoVentanaMs: 2 * HORA,
       reinicioMs: null,
       repetirMs: 12 * HORA,
+      congeladoMs: 45 * MIN,
+      discrepanciaMs: 30 * MIN,
+      co2NoBajaMs: 30 * MIN,
+      wifiMs: 30 * MIN,
+      atomizadoresVeces: 2,
     });
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatch(/^SETOPS_ALERTA_CONSIGNA_MIN /);
@@ -417,6 +422,362 @@ describe("configuración", () => {
     expect(avisos).toHaveLength(2);
     expect(avisos.join(" ")).not.toMatch(/secreto/);
     expect(canalesDesdeEntorno(ENTORNO_CANALES).canales.map((c) => c.nombre)).toEqual(["ntfy", "webhook", "telegram"]);
+  });
+});
+
+describe("anomalías", () => {
+  type Lectura = {
+    humedad_pct?: number | null;
+    temperatura_c?: number | null;
+    co2_ppm?: number | null;
+    atomizador_a_on?: number | null;
+    atomizador_b_on?: number | null;
+    ventilador_on?: number | null;
+    calentador_on?: number | null;
+    hr_objetivo_pct?: number | null;
+  };
+
+  /** Guarda una lectura por minuto, como las del recolector, con valores normales salvo lo que se pida. */
+  function lectura(ts_ms: number, l: Lectura = {}) {
+    const v = {
+      humedad_pct: 90,
+      temperatura_c: 21,
+      co2_ppm: 700,
+      atomizador_a_on: 0,
+      atomizador_b_on: 0,
+      ventilador_on: 0,
+      calentador_on: 0,
+      hr_objetivo_pct: 90,
+      ...l,
+    };
+    db.prepare(
+      `INSERT INTO lecturas (estacion_id, ts, humedad_pct, temperatura_c, co2_ppm, atomizador_a_on, atomizador_b_on,
+                             ventilador_on, calentador_on, hr_objetivo_pct)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      estacion.id,
+      Math.floor(ts_ms / 1000),
+      v.humedad_pct,
+      v.temperatura_c,
+      v.co2_ppm,
+      v.atomizador_a_on,
+      v.atomizador_b_on,
+      v.ventilador_on,
+      v.calentador_on,
+      v.hr_objetivo_pct,
+    );
+  }
+
+  /** Pasan `minutos`: una lectura guardada y una vuelta del motor en cada uno. `de(i)` da la del minuto i. */
+  async function minutos(motor: MotorAlertas, cuantos: number, de: (i: number) => Lectura, estado = estadoBueno) {
+    for (let i = 0; i < cuantos; i++) {
+      lectura(reloj + MIN, de(i));
+      await vuelta(motor, estado(), MIN);
+    }
+  }
+
+  /** Lecturas ya guardadas de los `cuantos` minutos anteriores a `hasta` (sin mover el reloj). */
+  function historia(hasta: number, cuantos: number, de: (i: number) => Lectura) {
+    for (let i = 0; i < cuantos; i++) lectura(hasta - (cuantos - 1 - i) * MIN, de(i));
+  }
+
+  /** Valores que se mueven, como los de un sensor vivo. */
+  const viva = (i: number): Lectura => ({ humedad_pct: 90 + (i % 3) * 0.1, temperatura_c: 21 + (i % 2) * 0.1 });
+
+  it("sensor congelado: la humedad repite el mismo valor 45 min con los atomizadores encendidos", async () => {
+    const motor = motorCon();
+    // Caso normal: atomizadores a ratos y una humedad que se mueve.
+    await minutos(motor, 60, (i) => ({ ...viva(i), atomizador_a_on: i % 5 === 0 ? 0.5 : 0 }));
+    expect(activas()).toEqual([]);
+    // El mismo valor exacto sin ningún actuador de humedad encendido tampoco es alerta (aire quieto).
+    await minutos(motor, 60, (i) => ({ humedad_pct: 88.4, temperatura_c: 21 + (i % 2) * 0.1 }));
+    expect(activas()).toEqual([]);
+    // Congelada con el atomizador trabajando: salta cuando toda la ventana es el mismo valor.
+    await minutos(motor, 44, () => ({ humedad_pct: 88.4, atomizador_b_on: 0.3 }));
+    expect(reglas()).toEqual(["sensor_congelado:humedad"]);
+    expect(activas()[0]).toMatchObject({ gravedad: "aviso", titulo: "humedad congelada: el sensor repite el mismo valor" });
+    expect(activas()[0].mensaje).toMatch(/lleva 45 min en 88,4 % exactos/);
+    // Vuelve a moverse: resuelta.
+    await minutos(motor, 1, () => ({ humedad_pct: 88.6, atomizador_b_on: 0.3 }));
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toMatchObject([{ regla: "sensor_congelado", clave: "humedad", estado: "resuelta" }]);
+  });
+
+  it("sensor congelado: la temperatura, con el calentador; una lectura sin valor no cuenta como congelada", async () => {
+    const motor = motorCon();
+    await minutos(motor, 45, (i) => ({ ...viva(i), temperatura_c: 19.8, calentador_on: 1 }));
+    expect(reglas()).toEqual(["sensor_congelado:temperatura"]);
+    // Sensor caído (sin valor): eso es de la regla de fallo de sensor, no de esta.
+    await minutos(motor, 1, (i) => ({ ...viva(i), temperatura_c: null, calentador_on: 1 }));
+    expect(activas()).toEqual([]);
+  });
+
+  it("sensor congelado: con menos lecturas que la ventana no salta, y la ventana se cambia con su variable", async () => {
+    const motor = motorCon();
+    await minutos(motor, 30, () => ({ humedad_pct: 88.4, atomizador_a_on: 1 }));
+    expect(activas()).toEqual([]);
+    const corto = motorCon({ env: { SETOPS_ALERTA_CONGELADO_MIN: "20" } });
+    await vuelta(corto, estadoBueno());
+    expect(reglas()).toEqual(["sensor_congelado:humedad"]);
+  });
+
+  it("los sensores discrepan: más de 3 °C entre el SHT45 y el SCD40 durante 30 min; la humedad no se compara", async () => {
+    const con = (tSht: number, tScd: number, hScd = 90) => () => {
+      const e = estadoBueno();
+      e.sensores.sht45 = { ...e.sensores.sht45, ok: true, temperatura_c: tSht, humedad_pct: 95 };
+      e.sensores.scd40 = { ...e.sensores.scd40, ok: true, temperatura_c: tScd, humedad_pct: hScd };
+      return e;
+    };
+    const motor = motorCon();
+    // Normal: 3 °C justos o una humedad muy distinta no son discrepancia.
+    await durante(motor, 40 * MIN, con(21, 24, 60));
+    expect(activas()).toEqual([]);
+    await durante(motor, 30 * MIN, con(21, 24.5));
+    expect(activas()).toEqual([]);
+    await vuelta(motor, con(21, 24.5)());
+    expect(reglas()).toEqual(["sensores_discrepan"]);
+    expect(activas()[0]).toMatchObject({ gravedad: "aviso" });
+    expect(activas()[0].mensaje).toMatch(/SHT45 da 21 °C y el SCD40 24,5 °C: se llevan 3,5 °C/);
+    // Con un sensor caído no hay con qué comparar: ni se resuelve ni se repite la cuenta.
+    const caido = con(21, 24.5)();
+    caido.sensores.scd40.ok = false;
+    await vuelta(motor, caido);
+    expect(reglas()).toEqual(["sensores_discrepan"]);
+    await vuelta(motor, con(21, 22)());
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toMatchObject([{ regla: "sensores_discrepan", estado: "resuelta" }]);
+  });
+
+  it("los sensores discrepan: volver a coincidir un momento reinicia la espera", async () => {
+    const con = (tScd: number) => () => {
+      const e = estadoBueno();
+      e.sensores.sht45 = { ...e.sensores.sht45, ok: true, temperatura_c: 21 };
+      e.sensores.scd40 = { ...e.sensores.scd40, ok: true, temperatura_c: tScd };
+      return e;
+    };
+    const motor = motorCon();
+    await durante(motor, 29 * MIN, con(17));
+    await vuelta(motor, con(21)());
+    await durante(motor, 29 * MIN, con(17));
+    expect(activas()).toEqual([]);
+  });
+
+  it("CO₂ que no baja: ventilador encendido más del 80 % de 30 min sin que el CO₂ baje 50 ppm", async () => {
+    const motor = motorCon();
+    // Normal: el ventilador casi siempre encendido y el CO₂ bajando.
+    await minutos(motor, 40, (i) => ({ ...viva(i), co2_ppm: 1500 - i * 10, ventilador_on: 1 }));
+    expect(activas()).toEqual([]);
+    // Normal: el CO₂ no baja, pero el ventilador solo ha estado encendido la mitad del tiempo.
+    await minutos(motor, 40, (i) => ({ ...viva(i), co2_ppm: 1100, ventilador_on: 0.5 }));
+    expect(activas()).toEqual([]);
+    // Ventilador al 90 % y el CO₂ clavado: salta cuando la media de los 30 min pasa del 80 %
+    // (con 22 min al 90 % y 8 al 50 % es el 79 %; con 23, el 81 %).
+    await minutos(motor, 22, (i) => ({ ...viva(i), co2_ppm: 1100 + (i % 2) * 5, ventilador_on: 0.9 }));
+    expect(activas()).toEqual([]);
+    await minutos(motor, 1, (i) => ({ ...viva(i), co2_ppm: 1100 + (i % 2) * 5, ventilador_on: 0.9 }));
+    expect(reglas()).toEqual(["co2_no_baja"]);
+    expect(activas()[0]).toMatchObject({ gravedad: "aviso", titulo: "el CO₂ no baja con el ventilador encendido" });
+    expect(activas()[0].mensaje).toMatch(/encendido el 81 % de los últimos 30 min/);
+    // Empieza a bajar: resuelta.
+    await minutos(motor, 6, (i) => ({ ...viva(i), co2_ppm: 1090 - i * 12, ventilador_on: 0.9 }));
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toMatchObject([{ regla: "co2_no_baja", estado: "resuelta" }]);
+  });
+
+  it("CO₂ que no baja: cerca del aire de fuera no puede bajar más y no es alerta; con pocas lecturas, tampoco", async () => {
+    const motor = motorCon();
+    await minutos(motor, 40, (i) => ({ ...viva(i), co2_ppm: 480, ventilador_on: 1 }));
+    expect(activas()).toEqual([]);
+    const otro = motorCon();
+    db.exec("DELETE FROM lecturas");
+    await minutos(otro, 20, (i) => ({ ...viva(i), co2_ppm: 1100, ventilador_on: 1 }));
+    expect(activas()).toEqual([]);
+  });
+
+  it("WiFi débil: por debajo de −80 dBm durante 30 min", async () => {
+    const con = (rssi: number | null) => () => ({ ...estadoBueno(), wifi_rssi_dbm: rssi });
+    const motor = motorCon();
+    await durante(motor, 40 * MIN, con(-80));
+    expect(activas()).toEqual([]);
+    await durante(motor, 30 * MIN, con(-86));
+    expect(activas()).toEqual([]);
+    await vuelta(motor, con(-86)());
+    expect(reglas()).toEqual(["wifi_debil"]);
+    expect(activas()[0]).toMatchObject({ gravedad: "aviso", titulo: "señal WiFi débil" });
+    expect(activas()[0].mensaje).toMatch(/-86 dBm, por debajo de -80 dBm/);
+    // Sin dato de señal no hay veredicto; con buena señal, resuelta.
+    await vuelta(motor, con(null)());
+    expect(reglas()).toEqual(["wifi_debil"]);
+    await vuelta(motor, con(-65)());
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toMatchObject([{ regla: "wifi_debil", estado: "resuelta" }]);
+  });
+
+  /**
+   * Siete días anteriores con los atomizadores encendidos `fraccion` del tiempo, de 4 h antes
+   * a 8 h después de la hora de ahora: cubre las mismas 3 h aunque el test avance el reloj.
+   */
+  function semanaDeAtomizadores(fraccion: (dia: number) => number, consigna: (dia: number) => number = () => 90) {
+    for (let dia = 1; dia <= 7; dia++) {
+      historia(reloj + 8 * HORA - dia * 24 * HORA, 12 * 60, (i) => ({
+        ...viva(i),
+        atomizador_a_on: fraccion(dia),
+        hr_objetivo_pct: consigna(dia),
+      }));
+    }
+  }
+
+  it("atomizadores forzados: más del doble que la mediana de las mismas 3 h de los 7 días anteriores", async () => {
+    // Mediana de 0,1 × 180 = 18 min por tramo (un día raro no la mueve).
+    semanaDeAtomizadores((dia) => (dia === 3 ? 0.9 : 0.1));
+    const motor = motorCon();
+    // Normal: hoy trabajan algo más, sin llegar al doble.
+    historia(reloj, 120, (i) => ({ ...viva(i), atomizador_a_on: 0.15 }));
+    await minutos(motor, 60, (i) => ({ ...viva(i), atomizador_a_on: 0.15 }));
+    expect(activas()).toEqual([]);
+    // Ahora no paran: en cuanto las últimas 3 h suman más de 36 min, salta.
+    await minutos(motor, 60, (i) => ({ ...viva(i), atomizador_a_on: 0.6 }));
+    expect(reglas()).toEqual(["atomizadores_forzados"]);
+    expect(activas()[0]).toMatchObject({ gravedad: "aviso", titulo: "los atomizadores trabajan mucho más de lo habitual" });
+    expect(activas()[0].mensaje).toMatch(/frente a 18 min de mediana a esta hora en los 7 días anteriores con la misma consigna de humedad \(90 %\)/);
+    // Vuelven a lo de siempre: resuelta cuando la ventana deja de pasar del doble.
+    await minutos(motor, 180, (i) => ({ ...viva(i), atomizador_a_on: 0.1 }));
+    expect(activas()).toEqual([]);
+    expect(resueltas()).toMatchObject([{ regla: "atomizadores_forzados", estado: "resuelta" }]);
+  });
+
+  it("atomizadores forzados: no compara con días de otra consigna ni salta sin días bastantes", async () => {
+    // Solo dos días con la consigna de hoy (90 %): no hay mediana que valga.
+    semanaDeAtomizadores(() => 0.1, (dia) => (dia <= 2 ? 90 : 85));
+    const motor = motorCon();
+    historia(reloj, 179, (i) => ({ ...viva(i), atomizador_a_on: 0.8 }));
+    await minutos(motor, 1, (i) => ({ ...viva(i), atomizador_a_on: 0.8 }));
+    expect(activas()).toEqual([]);
+    // Sin ningún día anterior (estación recién dada de alta), tampoco.
+    db.exec("DELETE FROM lecturas");
+    historia(reloj, 179, (i) => ({ ...viva(i), atomizador_a_on: 0.8 }));
+    await minutos(motor, 1, (i) => ({ ...viva(i), atomizador_a_on: 0.8 }));
+    expect(activas()).toEqual([]);
+  });
+
+  it("atomizadores forzados: el factor se cambia con su variable", async () => {
+    semanaDeAtomizadores(() => 0.1);
+    historia(reloj, 179, (i) => ({ ...viva(i), atomizador_a_on: 0.25 }));
+    lectura(reloj + MIN, { atomizador_a_on: 0.25 });
+    await vuelta(motorCon({ env: { SETOPS_ALERTA_ATOMIZADORES_VECES: "3" } }), estadoBueno(), MIN);
+    expect(activas()).toEqual([]);
+    await vuelta(motorCon(), estadoBueno(), MIN);
+    expect(reglas()).toEqual(["atomizadores_forzados"]);
+  });
+
+  it("las reglas que leen lecturas se evalúan como mucho una vez por minuto y estación", async () => {
+    const motor = motorCon();
+    historia(reloj, 45, () => ({ humedad_pct: 88.4, atomizador_a_on: 1 }));
+    const preparar = vi.spyOn(db, "prepare");
+    const consultas = () => preparar.mock.calls.filter(([sql]) => /FROM lecturas/.test(String(sql))).length;
+    await vuelta(motor, estadoBueno());
+    expect(reglas()).toEqual(["sensor_congelado:humedad"]);
+    const primera = consultas();
+    expect(primera).toBeGreaterThan(0);
+    // Cinco vueltas más de 10 s: ninguna consulta nueva y la alerta sigue activa.
+    for (let i = 0; i < 5; i++) await vuelta(motor, estadoBueno());
+    expect(consultas()).toBe(primera);
+    expect(reglas()).toEqual(["sensor_congelado:humedad"]);
+    // Al cumplirse el minuto se vuelven a leer.
+    await vuelta(motor, estadoBueno());
+    expect(consultas()).toBe(primera * 2);
+  });
+
+  it("con la estación desconectada no se evalúan ni se resuelven", async () => {
+    const motor = motorCon({ config: { desconexionMs: null } });
+    await minutos(motor, 45, () => ({ humedad_pct: 88.4, atomizador_a_on: 1 }));
+    expect(reglas()).toEqual(["sensor_congelado:humedad"]);
+    // Sin respuesta y sin lecturas nuevas: la ventana se vacía, pero la alerta sigue.
+    await durante(motor, 60 * MIN, () => null);
+    expect(reglas()).toEqual(["sensor_congelado:humedad"]);
+    // Tampoco salta nada nuevo mientras no responde, aunque las lecturas guardadas lo cumplan.
+    historia(reloj, 45, () => ({ humedad_pct: 88.4, temperatura_c: 19.8, calentador_on: 1, atomizador_a_on: 1 }));
+    await vuelta(motor, null);
+    expect(reglas()).toEqual(["sensor_congelado:humedad"]);
+    await vuelta(motor, estadoBueno());
+    expect(reglas().sort()).toEqual(["sensor_congelado:humedad", "sensor_congelado:temperatura"]);
+  });
+
+  it("con la caja fuera de servicio se resuelven las que dependen de un actuador; las otras dos siguen", async () => {
+    const debil = () => ({ ...estadoBueno(), wifi_rssi_dbm: -90 });
+    const motor = motorCon({ config: { wifiMs: 0 } });
+    await minutos(motor, 45, () => ({ humedad_pct: 88.4, atomizador_a_on: 1 }), debil);
+    expect(reglas().sort()).toEqual(["sensor_congelado:humedad", "wifi_debil"]);
+    await vuelta(motor, { ...debil(), fuera_de_servicio: true });
+    expect(reglas()).toEqual(["wifi_debil"]);
+  });
+
+  it.each([
+    ["SETOPS_ALERTA_CONGELADO_MIN", "sensor_congelado:humedad"],
+    ["SETOPS_ALERTA_DISCREPANCIA_MIN", "sensores_discrepan"],
+    ["SETOPS_ALERTA_CO2_NO_BAJA_MIN", "co2_no_baja"],
+    ["SETOPS_ALERTA_WIFI_MIN", "wifi_debil"],
+    ["SETOPS_ALERTA_ATOMIZADORES_VECES", "atomizadores_forzados"],
+  ])("con %s=no la regla no salta, y lo que tuviera activo se resuelve", async (variable, regla) => {
+    // Un estado y unas lecturas que cumplen las cinco a la vez.
+    const malo = () => {
+      const e = { ...estadoBueno(), wifi_rssi_dbm: -90 };
+      e.sensores.sht45 = { ...e.sensores.sht45, ok: true, temperatura_c: 21 };
+      e.sensores.scd40 = { ...e.sensores.scd40, ok: true, temperatura_c: 26 };
+      return e;
+    };
+    semanaDeAtomizadores(() => 0.1);
+    historia(reloj, 180, () => ({ humedad_pct: 88.4, co2_ppm: 1100, ventilador_on: 1, atomizador_a_on: 0.9 }));
+    const todas = motorCon({ config: { discrepanciaMs: 0, wifiMs: 0 } });
+    await vuelta(todas, malo(), 0);
+    expect(reglas().sort()).toEqual(
+      ["atomizadores_forzados", "co2_no_baja", "sensor_congelado:humedad", "sensores_discrepan", "wifi_debil"].sort(),
+    );
+    // Las esperas de las otras siguen a cero, pero por variable: `config` pisaría el «no».
+    const sinEsa = motorCon({
+      env: { SETOPS_ALERTA_DISCREPANCIA_MIN: "0", SETOPS_ALERTA_WIFI_MIN: "0", [variable]: "no" },
+    });
+    expect(sinEsa.avisos).toEqual([]);
+    await vuelta(sinEsa, malo(), 0);
+    expect(reglas()).not.toContain(regla);
+    expect(reglas()).toHaveLength(4);
+    expect(resueltas().map((a) => (a.clave ? `${a.regla}:${a.clave}` : a.regla))).toEqual([regla]);
+  });
+
+  it("un valor que no vale en su variable deja el de por defecto y avisa, sin repetir el valor", () => {
+    const { config, avisos } = configuracionAlertas({
+      SETOPS_ALERTA_CONGELADO_MIN: "2",
+      SETOPS_ALERTA_DISCREPANCIA_MIN: "media-hora",
+      SETOPS_ALERTA_CO2_NO_BAJA_MIN: "-5",
+      SETOPS_ALERTA_WIFI_MIN: "x9",
+      SETOPS_ALERTA_ATOMIZADORES_VECES: "1",
+    });
+    expect(config).toMatchObject({
+      congeladoMs: 45 * MIN,
+      discrepanciaMs: 30 * MIN,
+      co2NoBajaMs: 30 * MIN,
+      wifiMs: 30 * MIN,
+      atomizadoresVeces: 2,
+    });
+    expect(avisos.map((a) => a.split(" ")[0])).toEqual([
+      "SETOPS_ALERTA_CONGELADO_MIN",
+      "SETOPS_ALERTA_DISCREPANCIA_MIN",
+      "SETOPS_ALERTA_CO2_NO_BAJA_MIN",
+      "SETOPS_ALERTA_WIFI_MIN",
+      "SETOPS_ALERTA_ATOMIZADORES_VECES",
+    ]);
+    for (const aviso of avisos) expect(aviso).toMatch(/no es un valor válido: se usa el de por defecto/);
+    expect(avisos.join(" ")).not.toMatch(/media-hora|x9/);
+    // Y los que valen se leen: minutos con decimales y un factor con coma.
+    expect(
+      configuracionAlertas({
+        SETOPS_ALERTA_CONGELADO_MIN: "60",
+        SETOPS_ALERTA_DISCREPANCIA_MIN: "0",
+        SETOPS_ALERTA_CO2_NO_BAJA_MIN: "20",
+        SETOPS_ALERTA_WIFI_MIN: "12,5",
+        SETOPS_ALERTA_ATOMIZADORES_VECES: "2,5",
+      }).config,
+    ).toMatchObject({ congeladoMs: HORA, discrepanciaMs: 0, co2NoBajaMs: 20 * MIN, wifiMs: 12.5 * MIN, atomizadoresVeces: 2.5 });
   });
 });
 

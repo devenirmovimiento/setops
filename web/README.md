@@ -97,6 +97,30 @@ Para restaurarla, para la web, pon el archivo en lugar de `setops.db` (y borra
 `setops.db-wal` y `setops.db-shm` si quedaron) y vuelve a arrancarla: aplica sola las
 migraciones que le falten.
 
+**Copias automáticas** (opcionales, apagadas por defecto). Con `SETOPS_COPIAS_DIR` la
+web hace sola una copia al día en esa carpeta:
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `SETOPS_COPIAS_DIR` | (sin definir: no se hace nada) | Carpeta de destino; se crea si no existe |
+| `SETOPS_COPIAS_HORA` | `03:30` | Hora de la copia diaria (`HH:MM`), en la zona de `SETOPS_TZ` |
+| `SETOPS_COPIAS_GUARDAR` | `14` | Cuántas copias se guardan; las más antiguas se borran |
+
+Cada copia se hace con `VACUUM INTO` a un temporal oculto de esa carpeta, se abre aparte
+para pasarle `PRAGMA integrity_check` y solo si sale bien se renombra a
+`setops-copia-AAAA-MM-DD-HHMM.db`. Al rotar solo se borran archivos con ese patrón de
+nombre: lo demás que haya en la carpeta no se toca. Si la web estaba apagada a la hora,
+la copia se hace al arrancar si la última tiene más de 24 h. Con dos procesos sobre la
+misma base (despliegue rodante) solo copia el que tiene el cerrojo `copias` de la tabla
+`lider`. Un fallo (carpeta sin permisos, disco lleno) se escribe en el registro, se ve en
+**Sistema** y en `GET /api/salud` (`copia.ok` y `copia.error`) y no afecta al sondeo de
+las estaciones. Una hora o un número de copias que no valen también son un fallo: no se
+copia ni se borra nada.
+
+> Una copia en el mismo disco que la base no protege de perder el disco. Pon
+> `SETOPS_COPIAS_DIR` en otro disco o en una carpeta que se copie fuera de la máquina
+> (en Docker, un segundo volumen: hay un ejemplo comentado en `docker-compose.yml`).
+
 ## Ejecutar en un servidor
 
 Para que el histórico se guarde las 24 h sin dejar un ordenador encendido, la web corre
@@ -205,9 +229,12 @@ Cómo es la imagen (`Dockerfile`):
   el contexto de la imagen es `web/`.
 - `HEALTHCHECK` contra `GET /api/salud`, que responde 200 con las migraciones aplicadas,
   el número de estaciones, la hora de la última lectura guardada (`ultimaLectura`, Unix
-  en segundos) y si ese proceso es el que sondea (`recolector`), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
+  en segundos), si ese proceso es el que sondea (`recolector`) y el estado de las copias
+  automáticas (`copia`: `configuradas`, `ultima` en segundos Unix, `ok` y `error`; un fallo
+  de copia no cambia el código), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
   apagada no pone el contenedor como enfermo.
-- Copia de seguridad: descarga `GET /api/copia` con el contenedor en marcha (ver
+- Copia de seguridad: descarga `GET /api/copia` con el contenedor en marcha, o activa las
+  copias automáticas con `SETOPS_COPIAS_DIR` en un segundo volumen (ver
   [Base de datos y migraciones](#base-de-datos-y-migraciones)); para restaurarla, para el
   contenedor y pon el archivo como `setops.db` en el volumen.
 
@@ -882,14 +909,25 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | *(caja fuera de servicio)* | con `fuera_de_servicio: true` en `/api/estado` no saltan las de humedad, temperatura y CO₂, ni la de actuador en tiempo máximo, ni la de actuador sin efecto: la caja no regula a propósito. Las de **sin conexión**, **fallo de sensor** y **reinicio** siguen: la placa sigue encendida y midiendo, y conviene saberlo antes de volver a usarla | las de clima y de actuadores que estuvieran activas se resuelven al ponerla fuera de servicio (no se repiten durante semanas); al reactivarla las esperas empiezan de cero | |
 | Actuador en tiempo máximo | un mismo actuador llega a `tiempo_maximo` 3 veces en una hora (se cuentan sus eventos `tiempo_maximo` del registro) | hay menos de 3 en la última hora | `SETOPS_ALERTA_TIEMPO_MAXIMO_VECES` (3) y `SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN` (60) |
 | Reinicio por perro guardián o caída de tensión | `diagnostico.motivo_reinicio` es `perro_guardian` o `caida_tension` y la estación lleva menos de 30 min en marcha; sin espera | aguanta 30 min sin volver a reiniciarse | `SETOPS_ALERTA_REINICIO_MIN` (30) |
+| Sensor congelado (`sensor_congelado`, clave `humedad` o `temperatura`) | la humedad o la temperatura de control repiten exactamente el mismo valor en todas las lecturas por minuto de los últimos 45 min y en ese tiempo ha estado encendido algún actuador de esa magnitud (un atomizador para la humedad, el calentador para la temperatura) | una lectura distinta, o sin valor (eso ya es un fallo de sensor) | `SETOPS_ALERTA_CONGELADO_MIN` (45; mínimo 5) |
+| Los sensores discrepan (`sensores_discrepan`) | la temperatura del SHT45 y la del SCD40 se llevan más de 3 °C durante 30 min seguidos. La humedad no se compara: el SCD40 mide mal por encima del 90 % | vuelven a estar a 3 °C o menos | `SETOPS_ALERTA_DISCREPANCIA_MIN` (30) |
+| El CO₂ no baja (`co2_no_baja`) | el ventilador ha estado encendido más del 80 % de los últimos 30 min y el CO₂ no ha bajado 50 ppm entre la primera lectura de ese tiempo y la última (filtro saturado o ventilador parado). Por debajo de 600 ppm no salta: cerca del aire de fuera no puede bajar más | el CO₂ baja 50 ppm o el ventilador descansa | `SETOPS_ALERTA_CO2_NO_BAJA_MIN` (30; mínimo 5) |
+| WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
+| Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
+| *(las cinco anomalías)* | son de gravedad «aviso». Sensor congelado, CO₂ que no baja y atomizadores forzados leen las lecturas por minuto guardadas (tabla `lecturas`) y se evalúan como mucho **una vez por minuto** y estación, no en cada vuelta; sin lecturas en al menos el 90 % de los minutos de su ventana no hay veredicto (ni saltan ni se resuelven) | con la caja fuera de servicio esas tres se resuelven (dependen de un actuador); las de sensores que discrepan y WiFi débil siguen | |
 
 Las esperas van en minutos y admiten decimales (`0` = sin espera); `no` apaga la regla. Un
 valor que no vale deja el de por defecto y un aviso en el registro del servidor. Detalles
 que conviene saber:
 
-- Con la estación caída no hay datos nuevos: las alertas de sensor, consigna y reinicio
-  que estuvieran activas siguen activas (no se dan por resueltas) y lo que estaba
-  esperando empieza de cero cuando vuelve. Lo mismo si falta la lectura de ese valor.
+- Con la estación caída no hay datos nuevos: las alertas de sensor, consigna, reinicio y
+  anomalías que estuvieran activas siguen activas (no se dan por resueltas) y lo que
+  estaba esperando empieza de cero cuando vuelve. Lo mismo si falta la lectura de ese valor.
+- Los umbrales de las anomalías (3 °C, 80 % y 50 ppm, −80 dBm, 3 h y 7 días) son
+  constantes de `src/lib/alertas.ts`: solo la ventana, la espera o el factor de cada una
+  van por variable. Las tres que leen `lecturas` llevan su ventana en los datos y no
+  vuelven a contar al reiniciar la web; una retención de menos de 8 días
+  (`SETOPS_RETENCION_DIAS`) deja sin días con los que comparar a la de los atomizadores.
 - Una alerta de consigna usa las consignas que el recolector lee de la estación cada
   minuto; un firmware sin `diagnostico` nunca da la de reinicio.
 - Lo que aún está esperando vive en memoria: al reiniciar la web, las esperas de consigna
@@ -1142,6 +1180,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
+| `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`) |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
