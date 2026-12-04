@@ -1,4 +1,4 @@
-// API de lectura para integraciones (docs/api-web.md): las tres rutas de /api/v1, su acceso
+// API de lectura para integraciones (docs/api-web.md): las rutas de /api/v1, su acceso
 // con SETOPS_API_TOKEN o con la sesión de la web, que solo admiten GET y que nunca
 // preguntan a una estación (todo sale de la memoria del recolector y de SQLite).
 
@@ -11,6 +11,7 @@ import { crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { guardarLectura } from "@/lib/historico";
+import { formatearMetricas, METRICAS, muestrasDeEstaciones } from "@/lib/metricas";
 import type { EstadoVivo } from "@/lib/recolector";
 import { COOKIE_SESION, crearValorSesion } from "@/lib/sesion";
 import { proxy } from "@/proxy";
@@ -120,6 +121,7 @@ const rutas = {
   lista: () => import("@/app/api/v1/estaciones/route"),
   detalle: () => import("@/app/api/v1/estaciones/[id]/route"),
   historico: () => import("@/app/api/v1/estaciones/[id]/historico/route"),
+  metricas: () => import("@/app/api/v1/metricas/route"),
 };
 
 function pedir(ruta: string, opciones: { metodo?: string; token?: string; autorizacion?: string } = {}) {
@@ -141,6 +143,7 @@ async function llamar(ruta: string, opciones: Parameters<typeof pedir>[1] = {}):
   const partes = url.pathname.split("/");
   const metodo = (opciones.metodo ?? "GET") as "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   if (url.pathname === "/api/v1/estaciones") return (await rutas.lista())[metodo](peticion);
+  if (url.pathname === "/api/v1/metricas") return (await rutas.metricas())[metodo](peticion);
   const params = Promise.resolve({ id: partes[4] });
   if (partes[5] === "historico") return (await rutas.historico())[metodo](peticion, { params });
   if (url.pathname === "/api/copia") {
@@ -154,6 +157,7 @@ const RUTAS_V1 = () => [
   "/api/v1/estaciones",
   `/api/v1/estaciones/${estacion.id}`,
   `/api/v1/estaciones/${estacion.id}/historico?rango=24h`,
+  "/api/v1/metricas",
 ];
 
 describe("acceso con SETOPS_CLAVE y SETOPS_API_TOKEN", () => {
@@ -162,7 +166,7 @@ describe("acceso con SETOPS_CLAVE y SETOPS_API_TOKEN", () => {
     process.env.SETOPS_API_TOKEN = TOKEN;
   });
 
-  it("las tres rutas responden 200 con el token correcto y sin caché", async () => {
+  it("las cuatro rutas responden 200 con el token correcto y sin caché", async () => {
     for (const ruta of RUTAS_V1()) {
       const r = await llamar(ruta, { token: TOKEN });
       expect(r.status, ruta).toBe(200);
@@ -252,7 +256,7 @@ describe("acceso sin SETOPS_CLAVE", () => {
 });
 
 describe("solo GET", () => {
-  it("POST, PUT, PATCH y DELETE responden 405 en las tres rutas", async () => {
+  it("POST, PUT, PATCH y DELETE responden 405 en las cuatro rutas", async () => {
     process.env.SETOPS_CLAVE = CLAVE;
     process.env.SETOPS_API_TOKEN = TOKEN;
     for (const ruta of RUTAS_V1()) {
@@ -270,7 +274,7 @@ describe("solo GET", () => {
 });
 
 describe("no se pregunta a ninguna estación", () => {
-  it("las tres rutas responden con el cliente de la estación y la red rotos", async () => {
+  it("las cuatro rutas responden con el cliente de la estación y la red rotos", async () => {
     process.env.SETOPS_API_TOKEN = TOKEN;
     process.env.SETOPS_CLAVE = CLAVE;
     for (const ruta of RUTAS_V1()) expect((await llamar(ruta, { token: TOKEN })).status, ruta).toBe(200);
@@ -365,6 +369,86 @@ describe("contenido de las respuestas", () => {
       resumen: { temperatura_c: null, vpd_kpa: null },
     });
     expect(detalleEstacion(estacion.id, vacio, AHORA, prueba.db!, "UTC")).toMatchObject({ control: { vpd_kpa: null } });
+  });
+});
+
+describe("métricas de Prometheus", () => {
+  /** Las líneas de muestra (sin comentarios) que da la memoria del recolector. */
+  const muestras = (fuente = recolectorFalso()) =>
+    formatearMetricas(muestrasDeEstaciones(fuente, AHORA, prueba.db!))
+      .split("\n")
+      .filter((l) => l && !l.startsWith("#"));
+
+  it("responde en texto 0.0.4, con HELP y TYPE una vez por métrica", async () => {
+    const r = await llamar("/api/v1/metricas");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("text/plain; version=0.0.4; charset=utf-8");
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    const texto = await r.text();
+    expect(texto.endsWith("\n")).toBe(true);
+    const lineas = texto.slice(0, -1).split("\n");
+    for (const nombre of Object.keys(METRICAS)) {
+      expect(lineas.filter((l) => l.startsWith(`# HELP ${nombre} `))).toHaveLength(1);
+      expect(lineas.filter((l) => l === `# TYPE ${nombre} gauge`)).toHaveLength(1);
+    }
+    for (const l of lineas.filter((l) => !l.startsWith("#"))) {
+      expect(l).toMatch(/^setops_[a-z0-9_]+\{estacion="caja1"(,actuador="[a-z_]+")?\} -?\d+(\.\d+)?$/);
+    }
+    expect(lineas).toEqual(
+      expect.arrayContaining([
+        'setops_humedad_pct{estacion="caja1"} 50',
+        'setops_temperatura_c{estacion="caja1"} 20',
+        'setops_co2_ppm{estacion="caja1"} 650',
+        'setops_vpd_kpa{estacion="caja1"} 1.169',
+        'setops_conectada{estacion="caja1"} 1',
+        'setops_alertas_activas{estacion="caja1"} 1',
+        'setops_edad_dato_segundos{estacion="caja1"} 4',
+      ]),
+    );
+    expect(lineas.some((l) => l.startsWith('setops_actuador_encendido{estacion="caja1",actuador="calentador"} '))).toBe(true);
+  });
+
+  it("omite los valores nulos o no finitos y los actuadores sin instalar", () => {
+    vivo.estado!.control = { temperatura_c: null, humedad_pct: null, co2_ppm: Number.NaN };
+    vivo.estado!.wifi_rssi_dbm = null;
+    vivo.estado!.actuadores.calentador.instalado = false;
+    const texto = muestras().join("\n");
+    for (const nombre of ["humedad_pct", "temperatura_c", "co2_ppm", "vpd_kpa", "wifi_rssi_dbm"]) {
+      expect(texto).not.toContain(`setops_${nombre}`);
+    }
+    expect(texto).not.toContain("calentador");
+    expect(texto).not.toMatch(/NaN|null|undefined/);
+    expect(texto).toContain("setops_uptime_segundos");
+  });
+
+  it("desconectada no repite las últimas medidas", () => {
+    vivo.ultimaRespuesta = AHORA - 60_000;
+    expect(muestras()).toEqual([
+      'setops_conectada{estacion="caja1"} 0',
+      'setops_alertas_activas{estacion="caja1"} 1',
+      'setops_edad_dato_segundos{estacion="caja1"} 60',
+    ]);
+  });
+
+  it("sin sondear todavía, solo las alertas", () => {
+    expect(muestras({ ...recolectorFalso(), vivo: () => undefined })).toEqual(['setops_alertas_activas{estacion="caja1"} 1']);
+  });
+
+  it("escapa las etiquetas", () => {
+    const texto = formatearMetricas([{ metrica: "setops_conectada", etiquetas: { estacion: 'a"b\\c\nd' }, valor: 1 }]);
+    expect(texto).toContain('setops_conectada{estacion="a\\"b\\\\c\\nd"} 1\n');
+  });
+
+  it("con dos estaciones del mismo nombre, añade el id para no repetir series", () => {
+    const otra = guardarEstacion(
+      { ...new EstacionSimulada({ nombre: "caja1" }).info(), mac: "24:6F:28:AA:BB:99" },
+      "192.168.1.41",
+      "manual",
+      prueba.db!,
+    ).estacion;
+    const lineas = muestras();
+    expect(lineas).toContain(`setops_alertas_activas{estacion="caja1",id="${estacion.id}"} 1`);
+    expect(lineas).toContain(`setops_alertas_activas{estacion="caja1",id="${otra.id}"} 0`);
   });
 });
 
