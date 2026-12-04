@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Página no encontrada · setops" };
+export const metadata: Metadata = { title: "Página no encontrada" };
 
 /**
  * Página de «no encontrado»: una ruta que no existe, o una estación o un cultivo que ya no
