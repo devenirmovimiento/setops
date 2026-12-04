@@ -339,7 +339,7 @@ sección lo decide `seccionActiva` en `src/lib/navegacion.ts`:
 |---|---|---|
 | **Estaciones** | `/`, `/estaciones/*` | La portada con las tarjetas y el panel de cada estación |
 | **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/cultivos/comparar`, `/recetas`, `/especies` | Cultivos, recetas, especies y la comparación de cultivos, con la subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
-| **Sistema** | `/sistema`, `/cableado`, `/informes` | Lo que no hace falta en el día a día: alta y búsqueda de estaciones, canales de alerta y su prueba, el enlace al **informe semanal**, copia de seguridad y, en «Montaje», el enlace a **Cableado** |
+| **Sistema** | `/sistema`, `/cableado`, `/informes` | Lo que no hace falta en el día a día: alta y búsqueda de estaciones, canales de alerta y su prueba, las variables de los recordatorios de mantenimiento, el enlace al **informe semanal**, copia de seguridad con la retención de las lecturas y, en «Montaje», el enlace a **Cableado**. Es la única página que nombra variables de entorno |
 
 La portada solo lleva las tarjetas; si aún no hay ninguna estación, también el alta. Las
 páginas de más de un nivel llevan migas con todos ellos («Cultivos › Gírgola otoño»,
@@ -387,6 +387,41 @@ Todo vive en `src/lib/vista.ts`:
   Sistema, Recetas, Cableado, Eventos, Quitar y Entrar se ven igual en los dos modos.
 - **El estado vacío manda:** si en día a día no hay nada, se enseña la acción principal
   aunque sea de profundidad (la portada sin estaciones ofrece el alta en los dos modos).
+
+**Qué muestra cada pantalla en cada modo.** Las secciones de la estación y del cultivo
+salen de sus listas (`SECCIONES_ESTACION` y `SECCIONES_CULTIVO`); el detalle de cada una,
+en las tablas de abajo y en «Panel e histórico».
+
+| Pantalla | Día a día | En profundidad, además |
+|---|---|---|
+| Portada (`/`) | Por estación: nombre, conexión, alertas y avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada actuador con su frase y el cultivo en curso | Dirección · MAC · firmware · origen, punto de rocío y VPD, tiempo en marcha, WiFi y último reinicio, y «CSV de 30 días» |
+| Estación (`/estaciones/<id>`) | `#ahora`, `#pausa`, `#servicio`, `#anotar` (con cultivo en curso), `#cultivo`, `#historico` (24 h) y `#eventos` (los 5 últimos) | El índice; `#consignas`, `#nombre`, `#token` (si lo pide o hay uno guardado), `#instalacion`, `#mantenimiento`, `#prueba`, `#firmware`, `#arranques`, `#alertas`, `#informe` y `#quitar`; y en `#ahora`, `#historico` y `#eventos`, lo que dice su fila de la tabla del panel |
+| Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
+| Un cultivo (`/cultivos/<id>`) | `#resumen`, `#anotar`, `#programadas` (los pendientes), `#rendimiento` (con alguna cosecha: total y última oleada) y `#diario` (las 10 últimas) | El índice; `#clima`, `#cerrar` (si está en curso) y `#editar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
+| Sistema, Recetas, Especies, Comparar, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
+
+`npm run test:e2e` pide cada pantalla con modo en los dos, por cookie y por `?vista=`, y
+comprueba que el profundo contiene todos los `id` de sección del día a día (en la portada,
+lo que lleva cada tarjeta, y en `/cultivos`, los cultivos listados) más alguno.
+`tests/secciones.test.ts` recorre las dos listas: cada sección declara su nivel, las de
+profundidad se anuncian en el pie, y pinta el panel y un cultivo con los cargadores de
+profundidad vigilados (`ajustesDelPanel`, `listarPerfiles`, `climaCultivoEnCache`…) para
+comprobar que en día a día no se llama a ninguno.
+
+**Textos.** Cada cosa se nombra de una sola forma:
+
+- **Estación** es lo que la web vigila, con su nombre, conexión, consignas, firmware y
+  token; **caja**, solo el recinto físico (montarla, abrirla, limpiarla, si lleva
+  calentador, su depósito) y lo que pasa dentro («la caja no regula nada»).
+- **Actuador** es cada atomizador, el ventilador y el calentador; **salida**, solo el pin
+  de la placa que lo manda (la prueba de salidas, la polaridad).
+- **Consigna** es lo que se le pide a la estación (objetivo ± banda, máximo de CO₂,
+  renovación); **objetivo** es solo el centro de una consigna con banda («objetivo 90 ±
+  5 %»), nunca la consigna entera.
+- Las ayudas largas (`Ayuda larga`) salen solo en profundidad; en día a día ninguna ayuda
+  pasa de 200 caracteres (lo comprueba el e2e).
+- Los nombres de variables de entorno (`SETOPS_…`) solo salen en `/sistema`; las demás
+  pantallas remiten a ella (lo comprueba el e2e).
 
 En la portada, día a día enseña de cada estación el nombre, la conexión, alertas y
 avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada salida con
@@ -522,7 +557,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     nada.
 
   Cada actuador lleva una **frase de qué hace y por qué**, la misma que en el panel (ver
-  «Qué hace cada salida»).
+  «Qué hace cada actuador»).
 
   Si la estación no está conectada, la tarjeta no muestra ni lecturas ni minigráficas.
   Si tiene un **cultivo en curso**, la tarjeta da su nombre (enlazado a su página), el
@@ -555,8 +590,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Cultivo (`#cultivo`) | Nombre, día, fase actual y siguiente (`lineaDeTiempo`) y cosecha | |
   | Histórico (`#historico`) | Últimas 24 h, tres gráficas (humedad, CO₂ y temperatura), sin selector: `?rango=` no cuenta | Selector de periodo, gráfica de VPD, leyenda y CSV |
   | Configuración | | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`) |
-  | Mantenimiento | | Prueba de salidas (`#prueba`) y firmware (`#firmware`) |
-  | Registro | Los 5 últimos eventos (`#eventos`) | 20 eventos con el enlace a todos, los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa), y la explicación de las alertas con las resueltas (`#alertas`) |
+  | Mantenimiento | | Mantenimiento de la caja (`#mantenimiento`), prueba de salidas (`#prueba`) y firmware (`#firmware`) |
+  | Registro | Los 5 últimos eventos (`#eventos`) | 20 eventos con el enlace a todos, los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa), la explicación de las alertas con las resueltas (`#alertas`) y el enlace al informe semanal (`#informe`) |
   | Zona de peligro | | «Quitar de la lista…» (`#quitar`) |
 
   **En día a día el panel no pregunta nada a la placa:** todo sale del recolector, de la
@@ -570,7 +605,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   pestaña lleva el nombre de la estación en las tres («caja1 · Estaciones · setops»).
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada una con su objetivo y su estado frente a él (como en la portada), cada
-  actuador con su frase de qué hace y por qué (ver «Qué hace cada salida») y las gráficas de HR, CO₂ y temperatura de las
+  actuador con su frase de qué hace y por qué (ver «Qué hace cada actuador») y las gráficas de HR, CO₂ y temperatura de las
   últimas 24 h, 7 días, 30 días, 90 días o 1 año con la consigna superpuesta (franja
   objetivo ± banda; en CO₂, el máximo). En 24 h se ve cada minuto; en 7 y 30 días,
   promedios de 10 y 30 min sacados de las lecturas por minuto; en 90 días y 1 año,
@@ -585,7 +620,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   ver «Huecos rellenados con el historial de la placa») salen como huecos. Bajo cada gráfica,
   en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
   desplegable con la media de cada hora, para quien no ve la gráfica.
-- **Qué hace cada salida** (`src/lib/explicacion.ts`, función pura `explicarActuador`): a
+- **Qué hace cada actuador** (`src/lib/explicacion.ts`, función pura `explicarActuador`): a
   partir del motivo que manda el firmware (docs/api.md, «Motivos»), las lecturas y las
   consignas, una frase con su valor y su umbral: «Nebulizando desde hace 40 s: la humedad
   (82 %) está por debajo de 85 %; para al llegar a 95 %», «Parado: la humedad está en su

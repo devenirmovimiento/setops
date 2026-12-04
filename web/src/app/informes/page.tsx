@@ -188,7 +188,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
         <p className="ayuda-seccion">
           {!informeActivado() ? (
             <>
-              El envío está apagado con <code>SETOPS_INFORME_SEMANAL=no</code>.
+              El envío está apagado en la configuración del servidor (ver <Link href="/sistema#informe">Sistema</Link>).
             </>
           ) : canales.length === 0 ? (
             <>
