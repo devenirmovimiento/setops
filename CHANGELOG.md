@@ -18,6 +18,11 @@ publica: «Publicar una versión» en [README.md](README.md).
   sale con un firmware que la fija al compilar. El simulador guarda el ajuste, pide la
   contraseña y se «reinicia» al cambiarlo; `--reles` arranca con ventilador y calentador
   activos a nivel bajo y `--sin-polaridad` imita un firmware sin el ajuste.
+- Textos: los nombres de variables de entorno solo salen en Sistema, que ahora dice también
+  la retención de las lecturas y las variables de los recordatorios de mantenimiento; el
+  panel y el informe remiten a ella. Sistema ya no manda a quitar una estación desde la
+  portada (está en su panel, en profundidad) y la portada dice «el firmware de cada
+  estación».
 - Potencia del ventilador (firmware 0.15.0, capacidad `ventilador_pwm`): desplegable
   «Potencia del ventilador» en los ajustes de la instalación, de 30 a 100 % en pasos de 5,
   que no sale con un firmware anterior y avisa de que por debajo de cierta potencia el

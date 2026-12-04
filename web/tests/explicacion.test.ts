@@ -1,4 +1,4 @@
-// Qué hace cada salida y por qué (src/lib/explicacion.ts): una frase por cada motivo del
+// Qué hace cada actuador y por qué (src/lib/explicacion.ts): una frase por cada motivo del
 // contrato, con consignas (cita umbrales) y sin ellas (no los cita), y una neutra para un
 // motivo que la web no conoce. También la duración compartida que usan esas frases.
 

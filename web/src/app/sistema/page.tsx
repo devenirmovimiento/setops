@@ -3,6 +3,8 @@ import Link from "@/app/componentes/enlace";
 import { alertasActivas, haceCuanto, motorAlertas } from "@/lib/alertas";
 import { estadoCopias } from "@/lib/copias-programadas";
 import { fechaHoraFormulario } from "@/lib/cultivos";
+import { informeActivado } from "@/lib/informes";
+import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
 import { FormularioAlta } from "../componentes/formulario-alta";
@@ -27,6 +29,12 @@ export default function Sistema() {
   const alertas = alertasActivas().length;
   const canales = motorAlertas().canales();
   const copias = estadoCopias();
+  let retencion: number | null = null;
+  try {
+    retencion = leerRetencion();
+  } catch {
+    // Un valor que no vale no borra nada (se avisa en el registro al arrancar).
+  }
 
   return (
     <>
@@ -44,8 +52,8 @@ export default function Sistema() {
               ? "Hay 1 estación dada de alta."
               : `Hay ${estaciones} estaciones dadas de alta.`}{" "}
           Se dan de alta solas cuando se anuncian por mDNS en la red; si no, escribe su IP o su nombre{" "}
-          <code>setops-&lt;nombre&gt;.local</code>. Para quitar una, usa «Quitar de la lista…» en su tarjeta de la{" "}
-          <Link href="/">portada</Link>.
+          <code>setops-&lt;nombre&gt;.local</code>. Para quitar una, usa «Quitar de la lista…» al final de su panel,
+          en la vista en profundidad.
         </p>
         <FormularioAlta />
       </section>
@@ -71,6 +79,12 @@ export default function Sistema() {
             </>
           )}
         </p>
+        <p className="meta" data-variables-mantenimiento>
+          Los recordatorios de mantenimiento comunes a todas las cajas se cambian con{" "}
+          <code>SETOPS_MANTENIMIENTO_FILTRO_H</code>, <code>SETOPS_MANTENIMIENTO_DISCOS_H</code>,{" "}
+          <code>SETOPS_MANTENIMIENTO_CALIBRACION_DIAS</code> y <code>SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS</code>; el del
+          depósito, en el panel de cada estación.
+        </p>
         <PruebaAlertas hayCanales={canales.length > 0} />
       </section>
 
@@ -79,9 +93,18 @@ export default function Sistema() {
         <p className="ayuda-seccion">
           <Link href="/informes">Informe de la última semana</Link> de cada estación: tiempo en consigna, medias,
           horas de cada actuador, alertas, reinicios y el cultivo.{" "}
-          {canales.length > 0
-            ? `Sale también cada lunes a las 08:00 por ${canales.join(", ")}, salvo con SETOPS_INFORME_SEMANAL=no.`
-            : "Con un canal de notificación configurado, sale también cada lunes a las 08:00."}
+          {!informeActivado() ? (
+            <>
+              El envío de cada lunes está apagado con <code>SETOPS_INFORME_SEMANAL=no</code>.
+            </>
+          ) : canales.length > 0 ? (
+            <>
+              Sale también cada lunes a las 08:00 por {canales.join(", ")}; se apaga con{" "}
+              <code>SETOPS_INFORME_SEMANAL=no</code>.
+            </>
+          ) : (
+            "Con un canal de notificación configurado, sale también cada lunes a las 08:00."
+          )}
         </p>
       </section>
 
@@ -110,6 +133,13 @@ export default function Sistema() {
               Copias automáticas en <code>{copias.dir}</code>: todavía no se ha hecho ninguna.
             </>
           )}
+        </p>
+        <p className="meta" data-retencion>
+          {retencion === null
+            ? "Las lecturas de cada minuto se guardan sin límite"
+            : `Las lecturas de cada minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}`}{" "}
+          (<code>SETOPS_RETENCION_DIAS</code>); los resúmenes por hora, que usan los rangos de 90 días y 1 año, se
+          guardan siempre.
         </p>
         {copias.error ? (
           <p className="error" role="alert">

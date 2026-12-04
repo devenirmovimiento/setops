@@ -92,7 +92,7 @@ export function SeccionMantenimiento({
       <FormularioDeposito estacionId={estacionId} horas={deposito_h} />
       <p className="meta">
         Los recordatorios del filtro, los discos, la calibración y la limpieza son comunes a todas las cajas y se cambian
-        con las variables <code>SETOPS_MANTENIMIENTO_*</code> (ver el README de la web).
+        en la configuración del servidor (ver <Link href="/sistema#alertas">Sistema</Link>).
       </p>
     </Seccion>
   );
