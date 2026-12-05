@@ -477,7 +477,7 @@ describe("páginas contra el simulador", () => {
   it("/placas/<id>: los tres bloques con la placa, los sensores y las salidas en su estado actual", async () => {
     await arrancar();
     const html = await ficha();
-    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas"]);
+    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas", "esquema"]);
     expect(html).toContain("<h1>Placa de caja1</h1>");
     expect(html).toContain('href="/placas"');
     expect(html).not.toContain("data-sin-ficha");

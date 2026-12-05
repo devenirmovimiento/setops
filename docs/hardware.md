@@ -510,6 +510,15 @@ hay un punto, y cada uno lleva un código que lo identifica en la tabla de conex
 - Tabla de conexiones de todas las variantes (de, a, cable y nota):
   [esquemas/conexiones.md](esquemas/conexiones.md).
 
+Esos esquemas son la referencia genérica, por variantes. El de **cada caja tal como está
+montada** lo dibuja la web en la ficha de su placa (**Placas** → la estación → «Esquema de
+conexión»), con el mismo generador y a partir de lo que la placa dice de sí misma: solo
+las salidas y los sensores que tiene, cada salida en su pin y con un MOSFET o, si está
+marcada como activa a nivel bajo, un módulo de relé (entrada en IN, la carga entre COM y
+NO, y el módulo alimentado del 5V de la placa). Encima enseña qué responde y qué está
+encendido, avisa si lo configurado y lo detectado no cuadran, y se puede descargar o
+imprimir para tenerlo junto a la caja.
+
 Los archivos de `docs/esquemas/` son **generados**: no los edites a mano. Salen de
 `web/src/lib/cableado/datos.ts` (componentes, bornes, conexiones y los números de GPIO) y
 se regeneran con

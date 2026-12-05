@@ -1,6 +1,8 @@
 // Esquema de conexión de una caja en SVG, generado de los datos de datos.ts. Función pura
 // y sin dependencias: el mismo texto va a docs/esquemas/<variante>.svg y en línea a la
-// página /cableado.
+// página /cableado. `esquemaSvgDe` dibuja cualquier configuración (la de una estación, en
+// /placas/<id>), con el estado en vivo de cada componente y las marcas que enlazan el dibujo
+// con la tabla de conexiones; `esquemaSvg` es el caso de una variante, sin nada de eso.
 //
 // Es un esquema de CONEXIÓN: no dibuja la posición física de los pines. Cada cable lleva su
 // código (el de la tabla de conexiones) además del color. Los colores son variables CSS
@@ -8,7 +10,7 @@
 // sigue el tema (las variables están en src/app/globals.css y un test comprueba que los
 // respaldos son sus valores claros).
 
-import { buscarBorne, datosVariante, esquema, type ColorCable, type Conexion, type Esquema, type Variante } from "./datos";
+import { buscarBorne, datosVariante, esquema, type ColorCable, type Conexion, type Esquema, type IdSalida, type Variante } from "./datos";
 import { AVISO_PROPUESTA } from "./tabla";
 
 /** Variable de globals.css y su valor de respaldo (el del tema claro). */
@@ -33,9 +35,56 @@ export const COLORES_CABLE: Record<ColorCable, readonly [variable: string, respa
   marron: ["--cable-marron", "#7a4a2b"],
 };
 
+/** Tono del estado de un componente: cada uno lleva además su símbolo en el texto. */
+export type TonoEstado = "bien" | "aviso" | "grave" | "neutro";
+
+/** Color del borde de la píldora de estado: variable de globals.css y su valor de respaldo. */
+export const COLORES_ESTADO: Record<TonoEstado, readonly [variable: string, respaldo: string]> = {
+  bien: ["--musgo", "#4d6b3c"],
+  aviso: ["--ambar", "#8c5316"],
+  grave: ["--rojo", "#a23b2a"],
+  neutro: ["--suave", "#6f675b"],
+};
+
+/** Lo que el dibujo dice de un componente en este momento. */
+export interface EstadoComponente {
+  /** Corto y con su símbolo («✓ responde», «● encendido»): ocupa el sitio del detalle. */
+  texto: string;
+  tono: TonoEstado;
+  /** La frase entera (por qué está así): va en el `<title>` del componente. */
+  explicacion?: string;
+}
+
+export interface OpcionesEsquema {
+  /** Prefijo de los `id` del SVG: único en la página. */
+  id: string;
+  /** `<title>`: qué es el dibujo. Texto de fuera (el nombre de la estación): se escapa. */
+  titulo: string;
+  /** El rótulo que se ve arriba del dibujo. */
+  rotulo: string;
+  /** `<desc>`: la alternativa en texto, o dónde está. */
+  descripcion: string;
+  /** Las notas del pie; por defecto, las de una propuesta genérica. */
+  notas?: string[];
+  /** Estado en vivo, por `id` de componente. */
+  estados?: Record<string, EstadoComponente>;
+  /** Recuadro del bus I²C, a la derecha de los sensores: lo que responde en él. */
+  bus?: { lineas: string[]; tono: TonoEstado };
+  /**
+   * Marca cada cable y cada componente (`id`, `data-cable`, `data-componente`…) para
+   * enlazarlos con la tabla de conexiones y resaltarlos.
+   */
+  marcas?: boolean;
+}
+
+/** `id` del trazado de un cable en un SVG con marcas: el destino de su enlace en la tabla. */
+export function idCable(idSvg: string, indice: number): string {
+  return `${idSvg}-c${indice}`;
+}
+
 export const NOTA_SERIGRAFIA =
   "Es un esquema de conexión, no de posición: cada borne del ESP32 va por su GPIO; confirma la posición con la serigrafía de tu placa.";
-const NOTA_CRUCES =
+export const NOTA_CRUCES =
   "Dos cables solo están unidos donde hay un punto: si se cruzan sin punto, no se tocan. Cada cable lleva su código, el de la tabla de conexiones.";
 
 type Lado = "izq" | "der" | "arr" | "aba";
@@ -57,6 +106,7 @@ interface Caja {
   w: number;
   h: number;
   esBorna: boolean;
+  tipo: string;
   bornes: { rotulo: string; lado: Lado; x: number; y: number; alLado: "izq" | "der" }[];
 }
 
@@ -92,16 +142,20 @@ const PASO_BORNE = 24;
 const H_SIMPLE = 62;
 const H_DOBLE = 86;
 const PISTA = 26; // del borde de una fila a su pista de cables
+const H_RELE = Y_BORNE + 2 * PASO_BORNE + 18; // un módulo de relé: IN, VCC y GND a la izquierda
+const X_BUS = 700; // recuadro del bus I²C, a la derecha de los sensores
 
 function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; yNotas: number } {
   const cajas: Caja[] = [];
   const cables: Cable[] = [];
-  const porPulso = e.variante === "atomizador-por-pulso";
-  const conFlotador = e.variante === "sensor-deposito";
+  const { porPulso, flotador: conFlotador, salidas } = e.configuracion;
+  const nombre = e.variante ?? "de esta configuración";
+  /** Alto de lo que conmuta una salida: un MOSFET o, si es activa a nivel bajo, un relé. */
+  const altoConmutador = (id: IdSalida) => (salidas[id].activoBajo ? H_RELE : H_SIMPLE);
 
   const caja = (id: string, x: number, y: number, w: number, h: number, bornes: Record<string, DondeBorne>) => {
     const componente = e.componentes.find((c) => c.id === id);
-    if (!componente) throw new Error(`El esquema ${e.variante} no tiene el componente ${id}`);
+    if (!componente) throw new Error(`El esquema ${nombre} no tiene el componente ${id}`);
     const esBorna = componente.tipo === "borna";
     const colocados = componente.bornes.map((b) => {
       const donde = bornes[b.id];
@@ -114,12 +168,23 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
       const py = lado === "arr" ? y : lado === "aba" ? y + h : y + d;
       return { rotulo: b.rotulo, lado, x: px, y: py, alLado };
     });
-    cajas.push({ id, nombre: componente.nombre, detalle: componente.detalle, x, y, w, h, esBorna, bornes: colocados.filter((b) => b !== null) });
+    cajas.push({
+      id,
+      nombre: componente.nombre,
+      detalle: componente.detalle,
+      x,
+      y,
+      w,
+      h,
+      esBorna,
+      tipo: componente.tipo,
+      bornes: colocados.filter((b) => b !== null),
+    });
   };
 
   const cable = (de: string, a: string, puntos: [number, number][], rotulo?: Cable["rotulo"]) => {
     const conexion = e.conexiones.find((c) => c.de === de && c.a === a);
-    if (!conexion) throw new Error(`El esquema ${e.variante} no tiene la conexión ${de} → ${a}`);
+    if (!conexion) throw new Error(`El esquema ${nombre} no tiene la conexión ${de} → ${a}`);
     cables.push({ conexion, puntos: puntos.map(([x, y]) => ({ x, y })), rotulo });
   };
 
@@ -167,13 +232,21 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   // MOSFET baja a una pista bajo su fila y va al tronco de GND.
   // La sonda del sustrato va en una fila propia, la última: no lleva MOSFET ni toca los 5 V.
   type Fila = { tipo: "atomizador"; letra: "a" | "b" } | { tipo: "ventilador" } | { tipo: "calentador" } | { tipo: "sonda" };
-  const filas: Fila[] = [{ tipo: "atomizador", letra: "a" }, { tipo: "atomizador", letra: "b" }, { tipo: "ventilador" }];
-  if (e.variante === "con-calentador") filas.push({ tipo: "calentador" });
-  if (e.variante === "sonda-sustrato") filas.push({ tipo: "sonda" });
+  const filas: Fila[] = [];
+  if (salidas.atomizador_a.instalada) filas.push({ tipo: "atomizador", letra: "a" });
+  if (salidas.atomizador_b.instalada) filas.push({ tipo: "atomizador", letra: "b" });
+  if (salidas.ventilador.instalada) filas.push({ tipo: "ventilador" });
+  if (salidas.calentador.instalada) filas.push({ tipo: "calentador" });
+  if (e.configuracion.sonda) filas.push({ tipo: "sonda" });
   const H_SONDA = Y_BORNE + 2 * PASO_BORNE + 18;
   const Y_SONDA = 64; // la sonda, más abajo que la resistencia: sus cables pasan por debajo de ella
-  const altoFila = (f: Fila) =>
-    f.tipo === "atomizador" ? (porPulso ? 164 : H_DOBLE) : f.tipo === "sonda" ? Y_SONDA + H_SONDA : H_SIMPLE;
+  const Y_MOSFET_PULSO = 102; // con el contacto del botón encima, el MOSFET del atomizador baja
+  const altoFila = (f: Fila) => {
+    if (f.tipo === "sonda") return Y_SONDA + H_SONDA;
+    if (f.tipo !== "atomizador") return altoConmutador(f.tipo);
+    const conmutador = altoConmutador(`atomizador_${f.letra}`);
+    return porPulso ? Y_MOSFET_PULSO + conmutador : Math.max(H_DOBLE, conmutador);
+  };
   const pistaContacto = PISTA + 18; // GND del contacto del botón, por encima de la pista de +5 V
   const hueco = PISTA + 20 + (porPulso ? pistaContacto : PISTA);
 
@@ -190,10 +263,36 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   const xMas = X_CARGA + W_CAJA / 2;
   const bornesMosfet: Record<string, DondeBorne> = { g: ["izq", Y_BORNE], d: ["der", Y_BORNE], s: ["aba", W_CAJA / 2] };
 
-  /** MOSFET de una fila con su puerta, su drenador a la carga, su fuente a GND y el +5 V de la carga. */
-  const salida = (borneEsp: string, idMosfet: string, carga: string, top: number, yMosfet: number, fin: number, yMenos: number) => {
+  /**
+   * MOSFET de una fila con su puerta, su drenador a la carga, su fuente a GND y el +5 V de la
+   * carga. Si la salida es activa a nivel bajo, en su sitio va el módulo de relé (IN, NO y
+   * COM donde G, D y S), con su VCC y su GND al ESP32.
+   */
+  const salida = (borneEsp: IdSalida, idMosfet: string, carga: string, top: number, yMosfet: number, fin: number, yMenos: number) => {
     const yPuerta = yMosfet + Y_BORNE;
-    caja(idMosfet, X_MOSFET, yMosfet, W_CAJA, H_SIMPLE, bornesMosfet);
+    const alto = altoConmutador(borneEsp);
+    if (salidas[borneEsp].activoBajo) {
+      caja(idMosfet, X_MOSFET, yMosfet, W_CAJA, alto, {
+        ...bornesMosfet,
+        vcc: ["izq", Y_BORNE + PASO_BORNE],
+        gnd: ["izq", Y_BORNE + 2 * PASO_BORNE],
+      });
+      (
+        [
+          [`v5_${borneEsp}`, "vcc"],
+          [`gnd_${borneEsp}`, "gnd"],
+        ] as const
+      ).forEach(([deEsp, aRele], k) => {
+        const yHilo = yPuerta + PASO_BORNE * (k + 1);
+        bornesEsp[deEsp] = ["der", yHilo - Y_SENSORES];
+        cable(`esp32.${deEsp}`, `${idMosfet}.${aRele}`, [
+          [X_SALIDA_ESP, yHilo],
+          [X_MOSFET, yHilo],
+        ]);
+      });
+    } else {
+      caja(idMosfet, X_MOSFET, yMosfet, W_CAJA, alto, bornesMosfet);
+    }
     bornesEsp[borneEsp] = ["der", yPuerta - Y_SENSORES];
     cable(`esp32.${borneEsp}`, `${idMosfet}.g`, [
       [X_SALIDA_ESP, yPuerta],
@@ -209,7 +308,7 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
       [0, 0.34],
     );
     cable(`${idMosfet}.s`, "borna_gnd.gnd", [
-      [xS, yMosfet + H_SIMPLE],
+      [xS, yMosfet + alto],
       [xS, fin + PISTA],
       [X_TRONCO_GND, fin + PISTA],
       [X_TRONCO_GND, yBornas],
@@ -227,7 +326,7 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
     const fin = top + altoFila(f);
     if (f.tipo === "atomizador") {
       const l = f.letra;
-      const yMosfet = porPulso ? top + 102 : top;
+      const yMosfet = porPulso ? top + Y_MOSFET_PULSO : top;
       const yMenos = yMosfet + Y_BORNE;
       const yDisco = porPulso ? top + 48 : top;
       if (porPulso) {
@@ -275,6 +374,7 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
       salida(`atomizador_${l}`, `mosfet_${l}`, `placa_${l}`, top, yMosfet, fin, yMenos);
     } else if (f.tipo === "ventilador") {
       const yMenos = top + Y_BORNE;
+      const finCarga = top + H_SIMPLE; // el ventilador y su diodo; un relé hace la fila más alta
       const xDiodo = X_FINAL + W_FINAL / 2;
       caja("ventilador", X_CARGA, top, W_CAJA, H_SIMPLE, { mas: ["arr", W_CAJA / 2], menos: ["izq", Y_BORNE] });
       caja("diodo", X_FINAL, top, W_FINAL, H_SIMPLE, { catodo: ["arr", W_FINAL / 2, "der"], anodo: ["aba", W_FINAL / 2, "der"] });
@@ -287,9 +387,9 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
         [xMas, top - 12],
       ]);
       cable("diodo.anodo", "ventilador.menos", [
-        [xDiodo, fin],
-        [xDiodo, fin + 10],
-        [X_CARGA - 14, fin + 10],
+        [xDiodo, finCarga],
+        [xDiodo, finCarga + 10],
+        [X_CARGA - 14, finCarga + 10],
         [X_CARGA - 14, yMenos],
       ]);
     } else if (f.tipo === "sonda") {
@@ -414,7 +514,9 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   return { cajas, cables, alto: yNotas + 2 * 18 + 28, yNotas };
 }
 
-const escapar = (texto: string) => texto.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+/** Escapa un texto para meterlo en el SVG, como contenido o dentro de un atributo. */
+export const escapar = (texto: string) =>
+  texto.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 const variable = ([nombre, respaldo]: readonly [string, string]) => `var(${nombre}, ${respaldo})`;
 
@@ -458,13 +560,24 @@ function centroRotulo(c: Cable): Punto {
   return { x: Math.round(a.x + (b.x - a.x) * posicion), y: Math.round(a.y + (b.y - a.y) * posicion) };
 }
 
-function dibujarCaja(k: Caja): string[] {
+/** Ancho de una píldora de estado para su texto (letra de 10 px en negrita). */
+const anchoEstado = (texto: string) => Math.round(texto.length * 5.9 + 14);
+
+function dibujarCaja(k: Caja, estado?: EstadoComponente): string[] {
   const centro = k.x + k.w / 2;
   const lineas = [
     `<rect class="esq-caja" x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}" rx="6"/>`,
     `<text class="esq-nombre" x="${centro}" y="${k.y + 17}" text-anchor="middle">${escapar(k.nombre)}</text>`,
   ];
-  if (k.detalle) {
+  if (estado) {
+    // El estado ocupa el sitio del detalle: una píldora con borde del tono y el texto, que
+    // lleva su símbolo, en tinta.
+    const ancho = Math.min(anchoEstado(estado.texto), k.w - 6);
+    lineas.push(
+      `<rect class="esq-estado esq-estado-${estado.tono}" x="${centro - ancho / 2}" y="${k.y + 22}" width="${ancho}" height="14" rx="7"/>`,
+      `<text class="esq-estado-texto" x="${centro}" y="${k.y + 32.5}" text-anchor="middle">${escapar(estado.texto)}</text>`,
+    );
+  } else if (k.detalle) {
     lineas.push(`<text class="esq-detalle" x="${centro}" y="${k.y + 31}" text-anchor="middle">${escapar(k.detalle)}</text>`);
   }
   for (const b of k.bornes) {
@@ -484,24 +597,42 @@ function dibujarCaja(k: Caja): string[] {
   return lineas;
 }
 
+/** Nombre de un extremo `componente.borne`, como se lee en la descripción y en la tabla. */
+function nombreExtremo(e: Esquema, extremo: string, separador: string): string {
+  const { componente, borne } = buscarBorne(e, extremo)!;
+  if (componente.tipo === "borna") return componente.nombre;
+  return separador === "(" ? `${componente.nombre} (${borne.rotulo})` : `${componente.nombre}${separador}${borne.rotulo}`;
+}
+
 /** Texto alternativo largo: todas las conexiones, en palabras. */
-function descripcion(e: Esquema): string {
-  const nombre = (extremo: string) => {
-    const { componente, borne } = buscarBorne(e, extremo)!;
-    return componente.tipo === "borna" ? componente.nombre : `${componente.nombre} (${borne.rotulo})`;
-  };
-  const conexiones = e.conexiones.map((c) => `${c.etiqueta}: de ${nombre(c.de)} a ${nombre(c.a)}`).join("; ");
+function descripcion(e: Esquema & { variante: Variante }): string {
+  const conexiones = e.conexiones.map((c) => `${c.etiqueta}: de ${nombreExtremo(e, c.de, "(")} a ${nombreExtremo(e, c.a, "(")}`).join("; ");
   return `${datosVariante(e.variante).descripcion} ${AVISO_PROPUESTA} ${NOTA_SERIGRAFIA} Conexiones: ${conexiones}.`;
 }
 
 /** SVG autocontenido del esquema de conexión de una variante. */
 export function esquemaSvg(variante: Variante): string {
-  const e = esquema(variante);
+  const e = { ...esquema(variante), variante };
+  return esquemaSvgDe(e, {
+    id: `esquema-${variante}`,
+    titulo: `Esquema de conexión de una caja de setops: ${datosVariante(variante).titulo}`,
+    rotulo: `Esquema de conexión: ${datosVariante(variante).titulo}`,
+    descripcion: descripcion(e),
+  });
+}
+
+/**
+ * SVG autocontenido del esquema de una configuración cualquiera. Todo texto que llega en
+ * `opciones` (el nombre de la estación, lo que responde en el bus) se escapa aquí.
+ */
+export function esquemaSvgDe(e: Esquema, opciones: OpcionesEsquema): string {
   const { cajas, cables, alto, yNotas } = disponer(e);
-  const titulo = `Esquema de conexión de una caja de setops: ${datosVariante(variante).titulo}`;
-  const id = `esquema-${variante}`;
+  const { id, estados = {}, bus, marcas = false } = opciones;
+  const notas = opciones.notas ?? [AVISO_PROPUESTA, NOTA_SERIGRAFIA, NOTA_CRUCES];
+  const altoTotal = alto + 18 * (notas.length - 3);
   const bornas = new Set(cajas.filter((k) => k.esBorna).map((k) => k.id));
   const enBorna = (extremo: string) => bornas.has(extremo.split(".")[0]);
+  const conEstado = Object.keys(estados).length > 0 || bus !== undefined;
 
   const estilo = [
     `.esq-fondo{fill:${variable(COLORES.papel)}}`,
@@ -517,26 +648,84 @@ export function esquemaSvg(variante: Variante): string {
     `.esq-placa{fill:${variable(COLORES.papel)};stroke-width:1}`,
     `.esq-nota{font-size:12px}`,
     ...Object.entries(COLORES_CABLE).map(([nombre, par]) => `.esq-${nombre}{stroke:${variable(par)}}.esq-nudo-${nombre}{fill:${variable(par)}}`),
+    ...(conEstado
+      ? [
+          `.esq-estado{fill:${variable(COLORES.papel)};stroke-width:1.6}`,
+          `.esq-estado-texto{font-size:10px;font-weight:700}`,
+          ...Object.entries(COLORES_ESTADO).map(([tono, par]) => `.esq-estado-${tono}{stroke:${variable(par)}}`),
+          // Lo grave, además de su símbolo, con el borde a trazos.
+          `.esq-estado-grave{stroke-dasharray:4 2;stroke-width:2}`,
+        ]
+      : []),
+    ...(marcas
+      ? [
+          // Resaltado (lo pone src/app/placas/esquema-enlazado.tsx) y destino de un enlace de
+          // la tabla (:target, sin JavaScript): más grosor, no solo otro color.
+          `.esq-cable[data-resaltado],.esq-cable:target{stroke-width:5.5}`,
+          `[data-resaltado] .esq-caja{stroke:${variable(COLORES.tinta)};stroke-width:3}`,
+          `[data-resaltado] .esq-placa{stroke-width:2.6}`,
+          `[data-resaltado] .esq-codigo{font-weight:800}`,
+        ]
+      : []),
   ].join("");
 
   const lineas: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${alto}" width="${ANCHO}" height="${alto}" role="img" aria-labelledby="${id}-titulo ${id}-desc">`,
-    `<title id="${id}-titulo">${escapar(titulo)}</title>`,
-    `<desc id="${id}-desc">${escapar(descripcion(e))}</desc>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${altoTotal}" width="${ANCHO}" height="${altoTotal}" role="img" aria-labelledby="${id}-titulo ${id}-desc">`,
+    `<title id="${id}-titulo">${escapar(opciones.titulo)}</title>`,
+    `<desc id="${id}-desc">${escapar(opciones.descripcion)}</desc>`,
     `<style>${estilo}</style>`,
-    `<rect class="esq-fondo" width="${ANCHO}" height="${alto}"/>`,
+    `<rect class="esq-fondo" width="${ANCHO}" height="${altoTotal}"/>`,
     `<g class="esq-texto">`,
-    `<text class="esq-titulo" x="${MARGEN}" y="34">${escapar(`Esquema de conexión: ${datosVariante(variante).titulo}`)}</text>`,
+    `<text class="esq-titulo" x="${MARGEN}" y="34">${escapar(opciones.rotulo)}</text>`,
   ];
+
+  /** Atributos de un cable con marcas: a qué fila de la tabla corresponde y qué une. */
+  const marcaCable = (c: Conexion) =>
+    `data-cable="${escapar(c.etiqueta)}" data-de="${escapar(c.de.split(".")[0])}" data-a="${escapar(c.a.split(".")[0])}"`;
+  const textoCable = (c: Conexion) =>
+    `Cable ${c.etiqueta}: de ${nombreExtremo(e, c.de, " · ")} a ${nombreExtremo(e, c.a, " · ")}`;
 
   for (const c of cables) {
     const trazado = c.puntos.map((p, i) => `${i === 0 ? "M" : "L"}${p.x} ${p.y}`).join(" ");
-    lineas.push(`<path class="esq-cable esq-${c.conexion.cable}" d="${trazado}"/>`);
+    const marca = marcas
+      ? ` id="${idCable(id, e.conexiones.indexOf(c.conexion))}" ${marcaCable(c.conexion)} data-texto="${escapar(textoCable(c.conexion))}"`
+      : "";
+    lineas.push(`<path class="esq-cable esq-${c.conexion.cable}"${marca} d="${trazado}"/>`);
   }
   for (const { punto, cable } of nudos(cables)) {
     lineas.push(`<circle class="esq-nudo-${cable.conexion.cable}" cx="${punto.x}" cy="${punto.y}" r="4"/>`);
   }
-  for (const k of cajas) lineas.push(...dibujarCaja(k));
+  for (const k of cajas) {
+    const estado = estados[k.id];
+    if (!marcas) {
+      lineas.push(...dibujarCaja(k, estado));
+      continue;
+    }
+    const texto = `${k.nombre}${estado ? `: ${estado.texto}${estado.explicacion ? `. ${estado.explicacion}` : ""}` : k.detalle ? ` (${k.detalle})` : ""}`;
+    lineas.push(
+      `<g data-componente="${escapar(k.id)}" data-tipo="${escapar(k.tipo)}" data-texto="${escapar(texto)}">`,
+      `<title>${escapar(texto)}</title>`,
+      ...dibujarCaja(k, estado),
+      `</g>`,
+    );
+  }
+  if (bus) {
+    const ancho = ANCHO - MARGEN - X_BUS;
+    const centro = X_BUS + ancho / 2;
+    lineas.push(
+      `<rect class="esq-caja" x="${X_BUS}" y="${Y_SENSORES}" width="${ancho}" height="${42 + 16 * bus.lineas.length}" rx="6"/>`,
+      `<text class="esq-nombre" x="${centro}" y="${Y_SENSORES + 17}" text-anchor="middle">Bus I²C</text>`,
+      ...bus.lineas.map((linea, i) => {
+        const y = Y_SENSORES + 22 + 18 * i;
+        if (i > 0) return `<text class="esq-rotulo" x="${centro}" y="${y + 12}" text-anchor="middle">${escapar(linea)}</text>`;
+        const anchoLinea = Math.min(anchoEstado(linea), ancho - 6);
+        return [
+          `<rect class="esq-estado esq-estado-${bus.tono}" x="${centro - anchoLinea / 2}" y="${y}" width="${anchoLinea}" height="14" rx="7"/>`,
+          `<text class="esq-estado-texto" x="${centro}" y="${y + 10.5}" text-anchor="middle">${escapar(linea)}</text>`,
+        ].join("\n");
+      }),
+    );
+  }
   // Dónde entra cada cable en una borna de reparto (no tienen bornes rotulados).
   for (const c of cables) {
     const extremos: [string, Punto][] = [
@@ -550,12 +739,14 @@ export function esquemaSvg(variante: Variante): string {
   for (const c of cables) {
     const { x, y } = centroRotulo(c);
     const ancho = Math.round(c.conexion.etiqueta.length * 6.2 + 9);
+    if (marcas) lineas.push(`<g ${marcaCable(c.conexion)}>`);
     lineas.push(
       `<rect class="esq-placa esq-${c.conexion.cable}" x="${x - ancho / 2}" y="${y - 7}" width="${ancho}" height="14" rx="3"/>`,
       `<text class="esq-codigo" x="${x}" y="${y + 3.5}" text-anchor="middle">${escapar(c.conexion.etiqueta)}</text>`,
     );
+    if (marcas) lineas.push(`</g>`);
   }
-  [AVISO_PROPUESTA, NOTA_SERIGRAFIA, NOTA_CRUCES].forEach((nota, i) => {
+  notas.forEach((nota, i) => {
     lineas.push(`<text class="esq-nota" x="${MARGEN}" y="${yNotas + 18 * i}">${escapar(nota)}</text>`);
   });
   lineas.push(`</g>`, `</svg>`);
