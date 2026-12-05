@@ -1565,8 +1565,10 @@ Apagado de fábrica.
   poder mandarlo), lo pide en el panel de la estación que anuncia `auth: "token"` y lo
   manda solo en las escrituras. Como es la contraseña de actualización, quien pueda leer
   la base de datos de la web puede también actualizar el firmware de esa estación:
-  protege el archivo como protegerías la contraseña. La subida de firmware desde el
-  panel sigue pidiéndola en cada envío.
+  protege el archivo como protegerías la contraseña. La prueba de salidas
+  (`POST /api/prueba`) y la actualización al firmware disponible usan la contraseña de
+  actualización que la web guarda aparte (columna `clave_ota`), si la tiene, sin pedirla;
+  la subida de un archivo de firmware desde el panel la pide en cada envío.
 
 **Sin TLS el token viaja en claro por la LAN** en cada escritura (y por la red del portal
 al fijarlo): protege de cambios accidentales o de otro equipo de la red, no de alguien

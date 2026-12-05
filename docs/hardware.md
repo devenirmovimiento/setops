@@ -462,7 +462,8 @@ la estación en la web tiene la sección **«Probar las salidas»** (`POST /api/
 sola. No necesita los sensores, así que vale antes de conectarlos.
 
 1. La estación tiene que tener **contraseña de actualización** (portal de configuración,
-   botón BOOT 3 s): la prueba la pide en cada envío. Sin ella responde que no se puede.
+   botón BOOT 3 s): la estación la exige en cada prueba. La web pone la que tiene guardada;
+   si no la tiene, la pide una vez. Sin contraseña en la estación, responde que no se puede.
 2. Conecta **una carga cada vez**, con la caja a la vista. Los atomizadores, con agua: en
    seco el disco se estropea, aunque sean 5 s. El calentador, sin nada encima.
 3. En la tabla de la sección, mira el **pin** de esa salida, a qué nivel **se activa** y
