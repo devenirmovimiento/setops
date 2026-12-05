@@ -81,7 +81,9 @@ describe("programar", () => {
     vieja.exec("PRAGMA foreign_keys = ON");
     aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 9));
     vieja.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:FF', 'c', 'x', 'manual')").run();
-    const c = crearCultivo(1, { nombre: "A", inicio: INICIO }, vieja);
+    // Con SQL y no con crearCultivo, que ya cuenta con el esquema de hoy (plazas, estancias).
+    vieja.prepare("INSERT INTO cultivos (estacion_id, nombre, inicio) VALUES (1, 'A', ?)").run(INICIO);
+    const c = { id: 1 };
     expect(aplicarMigraciones(vieja)[0]).toBe(9);
     expect(programar(c.id, { perfil: SHIITAKE.id, cuando: INICIO + DIA }, INICIO, vieja).cultivo_id).toBe(c.id);
     vieja.close();
@@ -125,6 +127,29 @@ describe("planificador", () => {
     expect(eventos).toHaveLength(1);
     expect(eventos[0].mensaje).toContain(SHIITAKE.nombre);
     expect(eventos[0].datos).toMatchObject({ programacion: p.id, nuevo: { "humedad.objetivo_pct": 87 } });
+  });
+
+  it("la de un cultivo que comparte caja y no manda solo se anota: las consignas no se tocan", async () => {
+    const antes = await cliente().consignas();
+    const otro = crearCultivo(estacion.id, { nombre: "Segundo bloque", inicio: INICIO }, db);
+    expect(otro.manda).toBe(0);
+    const p = programar(otro.id, { perfil: SHIITAKE.id, cuando: INICIO + DIA }, ahora, db);
+    ahora = INICIO + DIA;
+    expect((await planificador.vuelta()).aplicadas).toEqual([p.id]);
+
+    expect(await cliente().consignas()).toEqual(antes);
+    expect(buscarProgramacion(p.id, db)).toMatchObject({ estado: "aplicada" });
+    expect(buscarProgramacion(p.id, db)!.detalle).toMatch(/Solo anotada: en la caja manda «.+»/);
+    const fases = listarAnotaciones(otro.id, db).filter((x) => x.tipo === "fase");
+    expect(fases).toHaveLength(1);
+    expect(fases[0].texto).toContain("sin cambiar las consignas");
+    const evento = listarEventos(estacion.id, {}, db).eventos.find((e) => e.tipo === "fase_programada")!;
+    expect(evento.datos).toMatchObject({ programacion: p.id, cultivo: otro.id, solo_anotada: true });
+    // El que manda sigue aplicando las suyas.
+    const q = programar(cultivoId, { perfil: SHIITAKE.id, cuando: INICIO + 2 * DIA }, ahora, db);
+    ahora = INICIO + 2 * DIA;
+    expect((await planificador.vuelta()).aplicadas).toEqual([q.id]);
+    expect((await cliente().consignas()).humedad).toMatchObject(SHIITAKE.consignas.humedad);
   });
 
   it("habla con la estación usando su propia base, sin abrir la compartida", async () => {

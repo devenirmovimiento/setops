@@ -424,6 +424,43 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX fotos_anotacion ON fotos (anotacion_id, id);
     `,
   },
+  {
+    id: 21,
+    nombre: "varios cultivos por caja y traslados",
+    sql: `
+      -- Una caja admite varios cultivos a la vez (dos bloques de micelio, p. ej.) y un
+      -- cultivo se puede trasladar a otra caja conservando su historia (src/lib/cultivos.ts).
+      --
+      -- estancias: en qué caja ha estado cada cultivo y cuándo. Cada cultivo tiene al menos
+      -- una; la última, con hasta NULL mientras siga en curso. cultivos.estacion_id sigue
+      -- siendo la caja en la que está (o estaba al cerrarse). El clima de un cultivo sale
+      -- de las lecturas de cada caja durante su estancia en ella.
+      CREATE TABLE estancias (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cultivo_id INTEGER NOT NULL REFERENCES cultivos(id) ON DELETE CASCADE,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        -- Segundos Unix. hasta NULL = sigue en esa caja.
+        desde INTEGER NOT NULL,
+        hasta INTEGER,
+        CHECK (hasta IS NULL OR hasta >= desde)
+      );
+      CREATE INDEX estancias_cultivo ON estancias (cultivo_id, desde);
+      CREATE INDEX estancias_estacion ON estancias (estacion_id, desde);
+      INSERT INTO estancias (cultivo_id, estacion_id, desde, hasta)
+        SELECT id, estacion_id, inicio, fin FROM cultivos;
+
+      -- Ya no hay un solo cultivo en curso por caja: el límite son sus plazas.
+      DROP INDEX cultivos_en_curso;
+      ALTER TABLE estaciones ADD COLUMN plazas INTEGER NOT NULL DEFAULT 2 CHECK (plazas BETWEEN 1 AND 8);
+
+      -- Los cultivos de una caja comparten el aire, así que solo uno manda en las consignas:
+      -- sus cambios de fase programados aplican su perfil a la caja; los de los demás solo
+      -- se anotan en su diario. Como mucho uno por caja.
+      ALTER TABLE cultivos ADD COLUMN manda INTEGER NOT NULL DEFAULT 0 CHECK (manda IN (0, 1));
+      UPDATE cultivos SET manda = 1 WHERE fin IS NULL;
+      CREATE UNIQUE INDEX cultivos_manda ON cultivos (estacion_id) WHERE fin IS NULL AND manda = 1;
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

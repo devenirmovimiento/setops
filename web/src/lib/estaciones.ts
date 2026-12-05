@@ -33,6 +33,8 @@ export interface Estacion {
    * las páginas: quien lo necesita lo lee con `tokenDe`.
    */
   tiene_token: boolean;
+  /** Cuántos cultivos en curso caben a la vez en la caja (src/lib/cultivos.ts). */
+  plazas: number;
   creada_en: string;
   actualizada_en: string;
   vista_en: string | null;

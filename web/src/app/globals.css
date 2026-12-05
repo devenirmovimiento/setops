@@ -699,6 +699,12 @@ main:has(> .esqueleto) > :not(.esqueleto, .anuncio-navegacion) {
   min-width: 0;
 }
 
+.acciones-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
 .tarjeta-cabecera {
   display: flex;
   align-items: center;

@@ -1,6 +1,7 @@
 "use server";
 
-// Acciones de los cultivos: alta, edición, cierre, diario y cambios de fase programados. Los errores de validación
+// Acciones de los cultivos: alta, edición, cierre, traslado a otra caja, cuál manda en la
+// caja, plazas de cada caja, diario y cambios de fase programados. Los errores de validación
 // vuelven al formulario; el alta lleva a la página del cultivo nuevo.
 
 import { revalidatePath } from "next/cache";
@@ -9,9 +10,12 @@ import { redirect } from "next/navigation";
 import {
   CultivoInvalido,
   buscarCultivo,
+  cambiarPlazas,
   cerrarCultivo,
   crearCultivo,
   editarCultivo,
+  hacerMandar,
+  moverCultivo,
   eliminarAnotacion,
   esTipoAnotacion,
   leerFecha,
@@ -19,10 +23,14 @@ import {
   leerGramos,
   type DatosCultivo,
 } from "@/lib/cultivos";
+import { buscarEstacion } from "@/lib/estaciones";
+import { anotarCambioConsignas, anotarEvento } from "@/lib/eventos";
 import { anotarConFotos, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
 import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
 import { RecetaInvalida, crearCultivoConReceta } from "@/lib/recetas";
+import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
+import { llevarConsignas } from "@/lib/traslado-consignas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
 export interface EstadoCultivo {
@@ -116,6 +124,114 @@ export async function cerrar(_previo: EstadoCultivo | null, datos: FormData): Pr
     return bien("Cultivo cerrado.");
   } catch (e) {
     return error(e, "No se pudo cerrar el cultivo.");
+  }
+}
+
+/** Traslada un cultivo en curso a otra caja; la fecha, vacía, es ahora. */
+export async function mover(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
+  try {
+    const destino = entero(datos, "destino");
+    if (!Number.isInteger(destino)) return mal("Elige la caja a la que se traslada.");
+    const escrita = texto(datos, "cuando").trim();
+    const cuando = escrita ? leerFechaHora(escrita, zonaHoraria()) : Math.floor(Date.now() / 1000);
+    if (Number.isNaN(cuando)) return mal("La fecha del traslado no es válida.");
+    const t = moverCultivo(entero(datos, "id"), destino, cuando);
+    const datosEvento = { cultivo: t.cultivo.id, origen: t.origen.id, destino: t.destino.id };
+    anotarEvento(
+      t.origen.id,
+      {
+        tipo: "cultivo_trasladado",
+        gravedad: "info",
+        mensaje: `El cultivo «${t.cultivo.nombre}» se ha trasladado a «${t.destino.nombre}»${
+          t.heredero ? `; en esta caja pasa a mandar «${t.heredero.nombre}»` : ""
+        }`,
+        datos: datosEvento,
+      },
+      t.cuando,
+    );
+    anotarEvento(
+      t.destino.id,
+      {
+        tipo: "cultivo_trasladado",
+        gravedad: "info",
+        mensaje: `Llega el cultivo «${t.cultivo.nombre}», trasladado desde «${t.origen.nombre}»`,
+        datos: datosEvento,
+      },
+      t.cuando,
+    );
+    revalidar(t.cultivo.id, t.origen.id);
+    revalidatePath(`/estaciones/${t.destino.id}`);
+    revalidatePath("/");
+    const hecho = `Trasladado a «${t.destino.nombre}».`;
+    if (t.cultivo.manda !== 1) {
+      return bien(`${hecho} Allí comparte caja y no manda: las consignas siguen siendo las del cultivo que ya estaba.`);
+    }
+    const manda = " Allí manda en las consignas: sus cambios de fase programados se aplicarán a esa caja.";
+    if (datos.get("consignas") !== "si") {
+      return bien(`${hecho}${manda} Las consignas de «${t.destino.nombre}» no se han tocado.`);
+    }
+    // Se lleva el clima que tenía: las consignas de la caja de origen pasan a la nueva.
+    const cajaOrigen = buscarEstacion(t.origen.id);
+    const cajaDestino = buscarEstacion(t.destino.id);
+    const llevadas =
+      cajaOrigen && cajaDestino
+        ? await llevarConsignas(cajaOrigen, cajaDestino, recolector().vivo(cajaOrigen.id)?.consignas, {
+            timeoutMs: TIMEOUT_PETICION_MS,
+          })
+        : ({ ok: false, motivo: "una de las dos cajas ya no está dada de alta" } as const);
+    if (!llevadas.ok) {
+      // El traslado ya está hecho: se dice como aviso, no como fallo.
+      return bien(
+        `${hecho}${manda} Pero no se han podido llevar las consignas: ${llevadas.motivo}. Ponlas a mano en el panel de «${t.destino.nombre}».`,
+      );
+    }
+    recolector().anotarConsignas(t.destino.id, llevadas.nuevas);
+    try {
+      anotarCambioConsignas(t.destino.id, llevadas.anteriores, llevadas.nuevas);
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el cambio de consignas: ${(e as Error).message}`);
+    }
+    return bien(
+      `${hecho}${manda} «${t.destino.nombre}» tiene ya las consignas de «${t.origen.nombre}»${
+        llevadas.deMemoria ? " (las últimas que leyó la web: la caja no responde)" : ""
+      }.`,
+    );
+  } catch (e) {
+    return error(e, "No se pudo trasladar el cultivo.");
+  }
+}
+
+/** Hace que un cultivo sea el que manda en las consignas de su caja. */
+export async function mandar(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
+  try {
+    const cultivo = hacerMandar(entero(datos, "id"));
+    anotarEvento(cultivo.estacion_id, {
+      tipo: "cultivo_manda",
+      gravedad: "info",
+      mensaje: `El cultivo «${cultivo.nombre}» pasa a mandar en las consignas de la caja`,
+      datos: { cultivo: cultivo.id },
+    });
+    // Los demás cultivos de la caja también cambian (dejan de mandar).
+    revalidatePath("/cultivos", "layout");
+    revalidatePath(`/estaciones/${cultivo.estacion_id}`);
+    return bien("Ahora manda este cultivo: sus cambios de fase programados se aplicarán a la caja.");
+  } catch (e) {
+    return error(e, "No se pudo cambiar el cultivo que manda.");
+  }
+}
+
+/** Cambia cuántos cultivos caben a la vez en una caja. */
+export async function plazas(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
+  try {
+    const estacionId = entero(datos, "estacion");
+    const n = cambiarPlazas(estacionId, entero(datos, "plazas"));
+    revalidar(undefined, estacionId);
+    return bien(`La caja tiene ahora ${n} ${n === 1 ? "plaza" : "plazas"}.`);
+  } catch (e) {
+    return error(e, "No se pudieron cambiar las plazas.");
   }
 }
 

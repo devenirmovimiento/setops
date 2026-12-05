@@ -75,7 +75,8 @@ curl -H "Authorization: Bearer $SETOPS_API_TOKEN" http://setops.lan:3000/api/v1/
         "vpd_kpa": 0.284,
         "en_pausa": false,
         "alertas_activas": 1,
-        "cultivo": { "nombre": "Ostra gris", "dia": 3 }
+        "cultivo": { "nombre": "Ostra gris", "dia": 3 },
+        "cultivos_en_curso": 1
       }
     }
   ]
@@ -91,7 +92,8 @@ curl -H "Authorization: Bearer $SETOPS_API_TOKEN" http://setops.lan:3000/api/v1/
 | `resumen.vpd_kpa` | Déficit de presión de vapor, calculado por la web de la temperatura y la humedad. |
 | `resumen.en_pausa` | La caja está en pausa de mantenimiento. |
 | `resumen.alertas_activas` | Número de alertas activas de la estación. |
-| `resumen.cultivo` | Cultivo en curso (`nombre` y `dia`, contando desde 0 el día que empezó, en la zona de `SETOPS_TZ`) o `null`. |
+| `resumen.cultivo` | Cultivo en curso (`nombre` y `dia`, contando desde 0 el día que empezó, en la zona de `SETOPS_TZ`) o `null`. Si la caja tiene varios, el que manda en sus consignas. |
+| `resumen.cultivos_en_curso` | Cuántos cultivos en curso hay en la caja (una caja admite varios). |
 
 Con la estación desconectada, los valores son los del último dato que dio: mira
 `conexion` y `edad_dato_s` antes de fiarte de ellos.
@@ -156,7 +158,19 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
     "inicio": "2026-12-01T12:00:00.000Z",
     "dia": 3,
     "cosechado_g": 0
-  }
+  },
+  "cultivos": [
+    {
+      "id": 3,
+      "nombre": "Ostra gris",
+      "especie": "Pleurotus ostreatus",
+      "receta": null,
+      "inicio": "2026-12-01T12:00:00.000Z",
+      "dia": 3,
+      "cosechado_g": 0,
+      "manda": true
+    }
+  ]
 }
 ```
 
@@ -172,7 +186,8 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 | `consignas` | Las de la estación, con la misma forma que `GET /api/consignas` de [api.md](api.md); se releen cada minuto. `null` si aún no se han leído. |
 | `avisos` | Lo que el panel muestra como aviso (desconexión, sensor sin lectura, riesgo de condensación…): `tipo`, `mensaje` y `grave`. No son alertas: no se notifican. |
 | `alertas_activas` | Alertas activas de la estación (las que se notifican por los canales configurados). |
-| `cultivo` | Cultivo en curso o `null`. `dia` cuenta desde 0. |
+| `cultivo` | Cultivo en curso o `null`. `dia` cuenta desde 0. Si la caja tiene varios, el que manda en sus consignas. |
+| `cultivos` | Todos los cultivos en curso de la caja, primero el que manda (`manda: true`): sus cambios de fase programados son los que cambian las consignas. Vacío sin cultivos. |
 
 ## `GET /api/v1/estaciones/<id>/historico?rango=24h|7d|30d|90d|1a`
 

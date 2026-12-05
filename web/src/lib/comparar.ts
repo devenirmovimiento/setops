@@ -7,7 +7,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { cultivoConTotales, diasTranscurridos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
-import { estadisticasIntervalo, type EstadisticasIntervalo, type VariableClima } from "./estadisticas";
+import { estadisticasCultivo, tramosCultivo, type EstadisticasIntervalo, type VariableClima } from "./estadisticas";
 import { inicioHora } from "./historico";
 
 export const MINIMO_COMPARAR = 2;
@@ -71,21 +71,29 @@ const COLUMNA_HORA: Record<VariableClima, string> = {
  * por sus minutos con dato. Solo salen los días con algún dato, en orden.
  */
 export function mediasDiarias(
-  cultivo: { estacion_id: number; inicio: number },
+  cultivo: { estacion_id: number; inicio: number; id?: number },
   hasta_s: number,
   zona: string,
   db: DatabaseSync = dbCompartida(),
 ): MediaDiaria[] {
-  const filas = db
-    .prepare(
-      `SELECT hora, ${Object.values(COLUMNA_HORA)
-        .map((c) => `${c}_media AS ${c}_media, ${c}_n AS ${c}_n`)
-        .join(", ")}
-         FROM lecturas_hora
-        WHERE estacion_id = ? AND hora >= ? AND hora < ?
-        ORDER BY hora`,
-    )
-    .all(cultivo.estacion_id, inicioHora(cultivo.inicio), hasta_s) as Record<string, number | null>[];
+  const consulta = db.prepare(
+    `SELECT hora, ${Object.values(COLUMNA_HORA)
+      .map((c) => `${c}_media AS ${c}_media, ${c}_n AS ${c}_n`)
+      .join(", ")}
+       FROM lecturas_hora
+      WHERE estacion_id = ? AND hora >= ? AND hora < ?
+      ORDER BY hora`,
+  );
+  // Un cultivo trasladado: cada caja, durante su estancia. La hora en la que cae un
+  // traslado cuenta entera en la caja de la que sale, y no en la de llegada.
+  const filas = tramosCultivo(cultivo, cultivo.inicio, hasta_s, db).flatMap(
+    (t, i) =>
+      consulta.all(
+        t.estacion_id,
+        i === 0 ? inicioHora(t.desde_s) : inicioHora(t.desde_s + 3599),
+        t.hasta_s,
+      ) as Record<string, number | null>[],
+  );
 
   const dias = new Map<number, Record<VariableClima, { suma: number; n: number }>>();
   for (const f of filas) {
@@ -164,7 +172,7 @@ export function compararCultivos(
         cultivo,
         duracion_dias: diasTranscurridos(cultivo.inicio, hasta, zona),
         primera_cosecha_dias: diasHastaPrimeraCosecha(cultivo, zona, db),
-        clima: estadisticasIntervalo(cultivo.estacion_id, cultivo.inicio, hasta, db),
+        clima: estadisticasCultivo(cultivo, cultivo.inicio, hasta, db),
         // La hora en la que cae el cierre cuenta entera, como en las estadísticas.
         medias: mediasDiarias(cultivo, hasta, zona, db),
       };

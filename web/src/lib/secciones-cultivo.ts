@@ -38,6 +38,12 @@ export const SECCIONES_CULTIVO = [
   },
   { id: "clima", titulo: "Clima del cultivo", nivel: "profundo", enProfundidad: "la tabla «Clima del cultivo»" },
   { id: "diario", titulo: "Diario", nivel: "diario", enProfundidad: "el diario completo" },
+  {
+    id: "caja",
+    titulo: "Caja",
+    nivel: "diario",
+    enProfundidad: "trasladarlo a otra caja y elegir qué cultivo manda en las consignas",
+  },
   { id: "cerrar", titulo: "Cerrar", nivel: "profundo", enProfundidad: "cerrar el cultivo" },
   { id: "editar", titulo: "Editar", nivel: "profundo", enProfundidad: "editar sus datos" },
 ] as const satisfies readonly SeccionCultivo[];

@@ -26,6 +26,8 @@ import {
   listarAnotaciones,
   listarCultivos,
   marcasCultivo,
+  cambiarPlazas,
+  moverCultivo,
 } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { MIGRACIONES, aplicarMigraciones } from "@/lib/db/migraciones";
@@ -116,14 +118,15 @@ describe("cultivos", () => {
     expect(() => crearCultivo(caja1, { nombre: "x".repeat(81), inicio: DIA1 }, db)).toThrow(/80/);
   });
 
-  it("una estación solo puede tener un cultivo en curso; al cerrarlo puede empezar otro", () => {
+  it("una estación con una sola plaza solo puede tener un cultivo en curso; al cerrarlo puede empezar otro", () => {
+    cambiarPlazas(caja1, 1, db);
     const a = crearCultivo(caja1, { nombre: "A", inicio: DIA1 }, db);
     expect(() => crearCultivo(caja1, { nombre: "B", inicio: DIA1 }, db)).toThrow(/ya tiene un cultivo en curso/);
     // Otra estación sí puede.
     crearCultivo(caja2, { nombre: "C", inicio: DIA1 }, db);
-    // La base lo impide también, aunque alguien se salte el módulo.
+    // La base impide que manden dos a la vez, aunque alguien se salte el módulo.
     expect(() =>
-      db.prepare("INSERT INTO cultivos (estacion_id, nombre, inicio) VALUES (?, 'D', ?)").run(caja1, DIA1),
+      db.prepare("INSERT INTO cultivos (estacion_id, nombre, inicio, manda) VALUES (?, 'D', ?, 1)").run(caja1, DIA1),
     ).toThrow(/UNIQUE/);
 
     cerrarCultivo(a.id, DIA1 + 30 * 86_400, db);
@@ -315,7 +318,7 @@ describe("secciones de un cultivo por modo", () => {
   const ids = (secciones: readonly { id: string }[]) => secciones.map((s) => s.id);
 
   it("día a día: resumen, anotar, cambios de fase y diario; en profundidad, todas y en el mismo orden", () => {
-    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "anotar", "programadas", "rendimiento", "diario"]);
+    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "anotar", "programadas", "rendimiento", "diario", "caja"]);
     expect(ids(seccionesCultivo("profundo"))).toEqual(ids(SECCIONES_CULTIVO));
     const profundo = ids(seccionesCultivo("profundo"));
     expect(profundo.filter((id) => ids(seccionesCultivo("diario")).includes(id))).toEqual(ids(seccionesCultivo("diario")));
@@ -323,10 +326,11 @@ describe("secciones de un cultivo por modo", () => {
   });
 
   it("el pie nombra lo de profundidad y no lo que este cultivo ya enseña entero", () => {
-    expect(omitidoCultivo().map((o) => o.ancla)).toEqual(["programadas", "rendimiento", "clima", "diario", "cerrar", "editar"]);
+    expect(omitidoCultivo().map((o) => o.ancla)).toEqual(["programadas", "rendimiento", "clima", "diario", "caja", "cerrar", "editar"]);
     expect(omitidoCultivo({ cerrar: false, rendimiento: false }, { diario: true }).map((o) => o.ancla)).toEqual([
       "programadas",
       "clima",
+      "caja",
       "editar",
     ]);
   });
@@ -396,10 +400,45 @@ describe("páginas de cultivos en los dos modos", () => {
     return c;
   }
 
+  it("la sección Caja dice con quién comparte la caja y quién manda; en profundidad ofrece mandar y trasladar", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    const a = crearCultivo(caja1, { nombre: "Bloque A", inicio: ahora - 5 * 86_400 }, db);
+    const b = crearCultivo(caja1, { nombre: "Bloque B", inicio: ahora - 4 * 86_400 }, db);
+    const caja = (html: string) => /<section id="caja"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+
+    const delQueManda = caja(await paginaCultivo(a.id));
+    expect(delQueManda).toContain(`href="/cultivos/${b.id}"`);
+    expect(delQueManda).toContain('data-manda="si"');
+    expect(delQueManda).not.toContain('data-formulario="traslado"');
+
+    const delOtro = caja(await paginaCultivo(b.id, { vista: "profundo" }));
+    expect(delOtro).toContain('data-manda="no"');
+    expect(delOtro).toContain("En las consignas manda «Bloque A»");
+    expect(delOtro).toContain('data-formulario="mandar"');
+    expect(delOtro).toContain('data-formulario="traslado"');
+    // caja2 tiene plazas libres: se puede elegir como destino.
+    expect(delOtro).toMatch(/<option value="\d+">caja2<\/option>/);
+    // El que manda no tiene el botón de mandar.
+    expect(caja(await paginaCultivo(a.id, { vista: "profundo" }))).not.toContain('data-formulario="mandar"');
+
+    // Trasladado: lista las cajas por las que ha pasado, también ya cerrado.
+    moverCultivo(b.id, caja2, ahora - 86_400, db);
+    const trasladado = caja(await paginaCultivo(b.id));
+    expect(trasladado).toContain("sin compartirla");
+    expect((/<ol class="estancias"[^>]*>([\s\S]*?)<\/ol>/.exec(trasladado)?.[1].match(/<li>/g) ?? []).length).toBe(2);
+    cerrarCultivo(b.id, ahora, db);
+    const cerrado = await paginaCultivo(b.id, { vista: "profundo" });
+    expect(caja(cerrado)).toContain("data-estancias");
+    expect(caja(cerrado)).not.toContain('data-formulario="traslado"');
+    // Uno cerrado que no se movió nunca no tiene la sección.
+    cerrarCultivo(a.id, ahora, db);
+    expect(secciones(await paginaCultivo(a.id, { vista: "profundo" }))).not.toContain("caja");
+  });
+
   it("un cultivo sin cookie va en día a día: anotar, pendientes y las 10 últimas; ni clima, ni cerrar, ni editar", async () => {
     const c = sembrar();
     const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "anotar", "programadas", "rendimiento", "diario"]);
+    expect(secciones(html)).toEqual(["resumen", "anotar", "programadas", "rendimiento", "diario", "caja"]);
     // Rendimiento en día a día: el total y la última oleada, sin la tabla ni el gráfico.
     expect(html).toMatch(/data-rendimiento-resumen="true">Cosechado: <strong>120 g<\/strong> en 1 cosecha · última oleada: <strong>la 1<\/strong>/);
     expect(html).not.toContain("data-tabla-oleadas");

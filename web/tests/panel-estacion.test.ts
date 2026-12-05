@@ -230,6 +230,25 @@ describe("panel contra el simulador", () => {
     expect(secciones(await panel())).not.toContain("arranques");
   });
 
+  it("con dos cultivos en la caja los lista los dos, dice cuál manda y, en profundidad, deja cambiar las plazas", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    crearCultivo(estacion.id, { nombre: "Bloque A", inicio: ahora - 3 * 86_400 }, db);
+    const uno = await panel();
+    const cultivo = (html: string) => /<section[^>]*\sid="cultivo"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    expect(cultivo(uno)).toContain('data-cultivo="Bloque A"');
+    expect(cultivo(uno)).not.toContain("data-manda");
+    expect(cultivo(uno)).toContain("Queda una plaza libre");
+    expect(cultivo(uno)).not.toContain('data-formulario="plazas"');
+
+    crearCultivo(estacion.id, { nombre: "Bloque B", inicio: ahora - 86_400 }, db);
+    const dos = cultivo(await panel({ vista: "profundo" }));
+    expect(dos).toContain("data-comparten-caja");
+    expect([...dos.matchAll(/data-cultivo="([^"]+)"/g)].map((m) => m[1])).toEqual(["Bloque A", "Bloque B"]);
+    expect((dos.match(/data-manda/g) ?? []).length).toBe(1);
+    expect(dos).toContain("sus 2 plazas ocupadas");
+    expect(dos).toContain('data-formulario="plazas"');
+  });
+
   it("día a día no hace ninguna petición a la placa; en profundidad, solo la lectura de ajustes", async () => {
     // El primer sondeo es del recolector (aquí no hay sondeo periódico en marcha), no del panel.
     await panel();

@@ -42,12 +42,15 @@ export function TarjetaPortada(props: {
   ahora: number;
   /** Últimas 24 h de la caché del histórico; `null` si no se ha leído (estación sin conexión). */
   historico: PuntoHistorico[] | null;
+  /** El cultivo en curso que manda en la caja (el único, si solo hay uno). */
   cultivo: CultivoConTotales | null;
+  /** Los demás cultivos en curso de la caja, si la comparten. */
+  otrosCultivos?: CultivoConTotales[];
   zona: string;
   /** Sin ella, en profundidad (todo). */
   vista?: Vista;
 }) {
-  const { estacion, conexion, vivo, avisos, alertas, ahora, historico, cultivo, zona, vista = "profundo" } = props;
+  const { estacion, conexion, vivo, avisos, alertas, ahora, historico, cultivo, otrosCultivos = [], zona, vista = "profundo" } = props;
   const profundo = vista === "profundo";
   const ahora_s = Math.floor(ahora / 1000);
   // Lo último que dijo: fuera de servicio no cambia sola, así que vale aunque ya no responda.
@@ -90,6 +93,12 @@ export function TarjetaPortada(props: {
           {diasTranscurridos(cultivo.inicio, ahora_s, zona)} · {resumenCosecha(cultivo)}
         </p>
       ) : null}
+      {otrosCultivos.map((c) => (
+        <p className="meta cultivo-portada" data-cultivo={c.nombre} key={c.id}>
+          Comparte la caja: <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link> · día{" "}
+          {diasTranscurridos(c.inicio, ahora_s, zona)} · {resumenCosecha(c)}
+        </p>
+      ))}
       <div className="pie-tarjeta">
         <span className="enlaces-tarjeta">
           <Link href={`/estaciones/${estacion.id}`} className="enlace-panel">

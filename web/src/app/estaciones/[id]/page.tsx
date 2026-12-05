@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
-import { cultivoEnCurso, diasTranscurridos, hayCultivosEnCurso, marcasCultivo } from "@/lib/cultivos";
+import { PLAZAS, cultivosEnCurso, diasTranscurridos, hayCultivosEnCurso, marcasCultivo } from "@/lib/cultivos";
 import { avisoIncompatible, buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { duracion } from "@/lib/duracion";
 import { listarEventos } from "@/lib/eventos";
@@ -26,7 +26,8 @@ import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
 import { AutoRefresco } from "../../componentes/auto-refresco";
-import { Ayuda, NoDisponible, Seccion, Vacio } from "../../componentes/compartidos";
+import { Ayuda, Insignia, NoDisponible, Seccion, Vacio } from "../../componentes/compartidos";
+import { FormularioPlazas } from "../../componentes/formularios-cultivo";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioConsignas } from "../../componentes/formulario-consignas";
 import { FormularioFirmware } from "../../componentes/formulario-firmware";
@@ -102,8 +103,11 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
   // Cambios de fase y cosechas de sus cultivos, como marcas verticales en las gráficas.
   const marcas = marcasCultivo(estacion.id, desde_s, hasta_s);
   const comun = { puntos, desde_s, hasta_s, cubo_s, zona, marcas };
-  const cultivo = cultivoEnCurso(estacion.id);
-  const linea = cultivo ? lineaDeTiempo(listarProgramaciones(cultivo.id), hasta_s, zona) : null;
+  // Los cultivos en curso de la caja: primero el que manda en sus consignas.
+  const cultivos = cultivosEnCurso(estacion.id);
+  const cultivo = cultivos[0] ?? null;
+  const lineas = new Map(cultivos.map((c) => [c.id, lineaDeTiempo(listarProgramaciones(c.id), hasta_s, zona)]));
+  const plazasLibres = estacion.plazas - cultivos.length;
   const c = vivo.consignas;
   const eventos = listarEventos(estacion.id, { porPagina: EVENTOS_EN_PANEL[vista.vista] });
   const alertas = alertasActivas(estacion.id);
@@ -216,12 +220,17 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
     anotar: () =>
       cultivo ? (
         <Seccion id="anotar" titulo="Diario de cultivo">
-          <p>
-            <Link href={`/cultivos/${cultivo.id}#anotar`} className="boton">
-              Anotar
-            </Link>
+          <p className="acciones-fila">
+            {cultivos.map((c) => (
+              <Link key={c.id} href={`/cultivos/${c.id}#anotar`} className="boton">
+                {cultivos.length === 1 ? "Anotar" : `Anotar en «${c.nombre}»`}
+              </Link>
+            ))}
           </p>
-          <p className="meta">Una cosecha, una observación o un cambio de fase de «{cultivo.nombre}».</p>
+          <p className="meta">
+            Una cosecha, una observación o un cambio de fase
+            {cultivos.length === 1 ? ` de «${cultivo.nombre}»` : ": cada cultivo lleva su propio diario"}.
+          </p>
         </Seccion>
       ) : null,
 
@@ -231,49 +240,77 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
         titulo="Cultivo"
         acciones={<Link href={`/cultivos?estacion=${estacion.id}`}>Todos los cultivos</Link>}
       >
-        {cultivo ? (
-          <div className="tarjeta en-curso" data-cultivo={cultivo.nombre}>
-            <div className="tarjeta-cabecera">
-              <h3>
-                <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>
-              </h3>
-            </div>
-            <p className="meta">
-              Día {diasTranscurridos(cultivo.inicio, hasta_s, zona)}
-              {cultivo.especie ? ` · ${cultivo.especie}` : ""}
-              {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""} · {resumenCosecha(cultivo)}
-            </p>
-            {linea ? (
-              <p className="meta" data-linea-de-tiempo>
-                {linea.actual ? (
-                  <>
-                    Fase: <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
-                    {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
-                    {linea.actual.estado === "pendiente"
-                      ? " (el perfil aún no se ha aplicado)"
-                      : linea.actual.estado === "fallida"
-                        ? " (el perfil no se pudo aplicar)"
-                        : ""}
-                    .
-                  </>
-                ) : (
-                  "Todavía no ha empezado ninguna fase."
-                )}
-                {linea.siguiente ? (
-                  <>
-                    {" "}
-                    Siguiente: <strong>{linea.siguiente.nombre}</strong>, el{" "}
-                    <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
-                      {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
-                    </time>
-                    .
-                  </>
-                ) : (
-                  " Es la última fase de la receta."
-                )}
+        {cultivos.length > 0 ? (
+          <>
+            {cultivos.length > 1 ? (
+              <p className="ayuda-seccion" data-comparten-caja>
+                {cultivos.length} cultivos comparten esta caja y su clima. Las consignas las lleva el que manda: sus
+                cambios de fase programados aplican su perfil; los de los demás solo se anotan en su diario.
               </p>
             ) : null}
-          </div>
+            {cultivos.map((cultivo) => {
+              const linea = lineas.get(cultivo.id) ?? null;
+              return (
+                <div className="tarjeta en-curso" data-cultivo={cultivo.nombre} key={cultivo.id}>
+                  <div className="tarjeta-cabecera">
+                    <h3>
+                      <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>
+                    </h3>
+                    {cultivos.length > 1 && cultivo.manda === 1 ? (
+                      <Insignia tono="bien" data-manda>
+                        Manda en las consignas
+                      </Insignia>
+                    ) : null}
+                  </div>
+                  <p className="meta">
+                    Día {diasTranscurridos(cultivo.inicio, hasta_s, zona)}
+                    {cultivo.especie ? ` · ${cultivo.especie}` : ""}
+                    {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""} · {resumenCosecha(cultivo)}
+                  </p>
+                  {linea ? (
+                    <p className="meta" data-linea-de-tiempo>
+                      {linea.actual ? (
+                        <>
+                          Fase: <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
+                          {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+                          {linea.actual.estado === "pendiente"
+                            ? " (el perfil aún no se ha aplicado)"
+                            : linea.actual.estado === "fallida"
+                              ? " (el perfil no se pudo aplicar)"
+                              : ""}
+                          .
+                        </>
+                      ) : (
+                        "Todavía no ha empezado ninguna fase."
+                      )}
+                      {linea.siguiente ? (
+                        <>
+                          {" "}
+                          Siguiente: <strong>{linea.siguiente.nombre}</strong>, el{" "}
+                          <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
+                            {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
+                          </time>
+                          .
+                        </>
+                      ) : (
+                        " Es la última fase de la receta."
+                      )}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+            <p className="meta" data-plazas>
+              {plazasLibres > 0 ? (
+                <>
+                  {plazasLibres === 1 ? "Queda una plaza libre" : `Quedan ${plazasLibres} plazas libres`} en la caja.{" "}
+                  <Link href={enlaceNuevoCultivo(estacion.id)}>Empezar otro cultivo aquí</Link>
+                </>
+              ) : (
+                `La caja tiene ${estacion.plazas === 1 ? "su plaza ocupada" : `sus ${estacion.plazas} plazas ocupadas`}.`
+              )}
+            </p>
+          </>
         ) : (
           <Vacio>
             No hay ningún cultivo en curso en esta estación.{" "}
@@ -281,6 +318,7 @@ export default async function PanelEstacion({ params, searchParams }: Parametros
             <Link href={enlaceNuevoCultivo(estacion.id, altaEnDiario(hayCultivosEnCurso() ? 1 : 0))}>Empezar uno</Link>
           </Vacio>
         )}
+        {profundo ? <FormularioPlazas estacionId={estacion.id} plazas={estacion.plazas} maximo={PLAZAS.maximo} /> : null}
       </Seccion>
     ),
 

@@ -46,7 +46,14 @@ export default async function Cultivos({
   const estaciones = listarEstaciones().map((e) => ({
     id: e.id,
     nombre: e.nombre,
-    ocupada: enCurso.find((c) => c.estacion_id === e.id)?.nombre ?? null,
+    // Sin plazas libres no se puede elegir: dice quién las ocupa.
+    ocupada:
+      enCurso.filter((c) => c.estacion_id === e.id).length >= e.plazas
+        ? enCurso
+            .filter((c) => c.estacion_id === e.id)
+            .map((c) => c.nombre)
+            .join(", ")
+        : null,
   }));
   const elegida = typeof pedida === "string" && /^\d+$/.test(pedida) ? Number(pedida) : undefined;
   const libres = estaciones.filter((e) => e.ocupada === null);
@@ -116,7 +123,10 @@ export default async function Cultivos({
               Primero da de alta una estación en <Link href="/sistema">Sistema</Link>.
             </NoDisponible>
           ) : libres.length === 0 ? (
-            <NoDisponible>Todas las estaciones tienen un cultivo en curso: cierra uno para empezar otro.</NoDisponible>
+            <NoDisponible>
+              Todas las estaciones tienen sus plazas ocupadas: cierra o traslada un cultivo, o dale más plazas a una caja
+              en su panel (Cultivo, en profundidad).
+            </NoDisponible>
           ) : (
             <FormularioCultivo
               estaciones={estaciones}

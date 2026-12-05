@@ -1,0 +1,78 @@
+// Al trasladar un cultivo a una caja en la que va a mandar, llevarse las consignas de la
+// caja de origen: humedad, CO₂, temperatura y renovación. Nunca los tiempos máximos, que
+// son salvaguardas de cada caja (como en src/lib/programaciones.ts).
+//
+// Las consignas de origen se leen de la propia caja; si no responde (el caso de un traslado
+// por avería), valen las últimas que leyó la web. De cada grupo solo se mandan los campos
+// que el firmware de la caja de destino conoce (p. ej. sin ráfagas en un firmware anterior).
+
+import type { DatabaseSync } from "node:sqlite";
+import type { OpcionesCliente } from "./api-estacion/cliente";
+import { combinarYValidar } from "./api-estacion/consignas";
+import type { Consignas, ConsignasParciales } from "./api-estacion/tipos";
+import { mensajeDeDetalle } from "./consignas-formulario";
+import { clienteDe, type Estacion } from "./estaciones";
+
+const GRUPOS = ["humedad", "co2", "temperatura", "renovacion"] as const;
+
+export type ConsignasLlevadas =
+  | {
+      ok: true;
+      /** Las que tenía la caja de destino justo antes. */
+      anteriores: Consignas;
+      /** Las que confirma tras el cambio. */
+      nuevas: Consignas;
+      /** Las de origen eran las últimas que leyó la web, no las de ahora: la caja no respondía. */
+      deMemoria: boolean;
+    }
+  | { ok: false; motivo: string };
+
+/** Lo que hay que cambiar en `destino` para que quede como `origen`, sin campos que no conozca. */
+export function consignasQueViajan(origen: Consignas, destino: Consignas): ConsignasParciales {
+  const cambio: Record<string, Record<string, number>> = {};
+  for (const grupo of GRUPOS) {
+    const de = origen[grupo] as unknown as Record<string, number> | undefined;
+    const a = destino[grupo] as unknown as Record<string, number> | undefined;
+    if (!de || !a) continue;
+    for (const [campo, valor] of Object.entries(de)) {
+      if (campo in a) (cambio[grupo] ??= {})[campo] = valor;
+    }
+  }
+  return cambio as ConsignasParciales;
+}
+
+/**
+ * Pone en `destino` las consignas de `origen`. `enMemoria` son las últimas de origen que
+ * leyó la web, por si la caja no responde. No toca nada si el destino no responde o no
+ * admite los valores.
+ */
+export async function llevarConsignas(
+  origen: Estacion,
+  destino: Estacion,
+  enMemoria: Consignas | null | undefined,
+  opciones: OpcionesCliente = {},
+  db?: DatabaseSync,
+): Promise<ConsignasLlevadas> {
+  let deOrigen: Consignas;
+  let deMemoria = false;
+  try {
+    deOrigen = await clienteDe(origen, opciones, db).consignas();
+  } catch {
+    if (!enMemoria) return { ok: false, motivo: `«${origen.nombre}» no responde y la web no tiene guardadas sus consignas` };
+    deOrigen = enMemoria;
+    deMemoria = true;
+  }
+  try {
+    const cliente = clienteDe(destino, opciones, db);
+    const anteriores = await cliente.consignas();
+    const cambio = consignasQueViajan(deOrigen, anteriores);
+    const previa = combinarYValidar(anteriores, cambio);
+    if (!previa.ok) {
+      return { ok: false, motivo: `«${destino.nombre}» no admite esas consignas (${previa.detalles.map(mensajeDeDetalle).join("; ")})` };
+    }
+    const nuevas = await cliente.cambiarConsignas(cambio);
+    return { ok: true, anteriores, nuevas, deMemoria };
+  } catch (e) {
+    return { ok: false, motivo: `«${destino.nombre}» no ha aceptado el cambio: ${(e as Error).message}` };
+  }
+}

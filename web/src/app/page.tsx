@@ -2,7 +2,7 @@ import Link from "@/app/componentes/enlace";
 import { alertasActivas } from "@/lib/alertas";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { listarEstaciones } from "@/lib/estaciones";
-import { cultivoEnCurso } from "@/lib/cultivos";
+import { cultivosEnCurso } from "@/lib/cultivos";
 import { historicoEnCache } from "@/lib/historico";
 import { resumenPortada } from "@/lib/portada";
 import { recolector } from "@/lib/recolector";
@@ -38,7 +38,9 @@ export default async function Inicio({
       // minuto, no en cada refresco de 5 s) y solo si hay algo que dibujar junto.
       const historico =
         instantanea.conexion === "conectada" && instantanea.vivo.estado ? historicoEnCache(estacion.id, "24h") : null;
-      return { estacion, ...instantanea, historico, cultivo: cultivoEnCurso(estacion.id) };
+      // Primero el que manda en la caja; los demás la comparten.
+      const [cultivo = null, ...otrosCultivos] = cultivosEnCurso(estacion.id);
+      return { estacion, ...instantanea, historico, cultivo, otrosCultivos };
     }),
   );
   const alertas = alertasActivas();
@@ -48,7 +50,7 @@ export default async function Inicio({
     estaciones: lecturas.length,
     conectadas: lecturas.filter((l) => l.conexion === "conectada").length,
     alertas: alertas.length,
-    cultivos: lecturas.filter((l) => l.cultivo).length,
+    cultivos: lecturas.reduce((n, l) => n + (l.cultivo ? 1 + l.otrosCultivos.length : 0), 0),
     fueraDeServicio: lecturas.filter((l) => fueraDeServicio(l.vivo.estado)).length,
   });
 
@@ -84,6 +86,7 @@ export default async function Inicio({
                 ahora={l.ahora}
                 historico={l.historico}
                 cultivo={l.cultivo}
+                otrosCultivos={l.otrosCultivos}
                 zona={zona}
                 vista={vista.vista}
               />
