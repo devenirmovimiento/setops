@@ -1,6 +1,8 @@
 // Tramas del SHT45 y del SCD40, seguimiento de fallos, saturación y nombre.
 #include <unity.h>
 
+#include <string>
+
 #include "nombre.h"
 #include "sensores.h"
 
@@ -121,6 +123,63 @@ void test_scd40_dato_listo() {
   TEST_ASSERT_TRUE(listo);
   trama[2] ^= 0x10;
   TEST_ASSERT_FALSE(interpretar_dato_listo_scd40(trama, listo));
+}
+
+void test_serie_del_sht45() {
+  uint8_t trama[6];
+  poner_palabra(trama, 0x0F3A);
+  poner_palabra(trama + 3, 0x9C21);
+  std::string serie = "antes";
+  TEST_ASSERT_TRUE(interpretar_serie_sht45(trama, serie));
+  TEST_ASSERT_EQUAL_STRING("0F3A9C21", serie.c_str());
+  // Con un CRC que no cuadra no se toca lo que había.
+  trama[5] ^= 0x01;
+  serie = "antes";
+  TEST_ASSERT_FALSE(interpretar_serie_sht45(trama, serie));
+  TEST_ASSERT_EQUAL_STRING("antes", serie.c_str());
+}
+
+void test_serie_del_scd40() {
+  // El ejemplo de la hoja de datos del SCD4x (get_serial_number): las palabras 0xf896,
+  // 0x9f07 y 0x3bbe con sus CRC, que dan la serie 0xf8969f073bbe.
+  const uint8_t ejemplo[9] = {0xF8, 0x96, 0x31, 0x9F, 0x07, 0xC2, 0x3B, 0xBE, 0x89};
+  std::string serie;
+  TEST_ASSERT_TRUE(interpretar_serie_scd40(ejemplo, serie));
+  TEST_ASSERT_EQUAL_STRING("F8969F073BBE", serie.c_str());
+
+  uint8_t trama[9];
+  poner_palabra(trama, 0x0001);
+  poner_palabra(trama + 3, 0xABCD);
+  poner_palabra(trama + 6, 0x00FF);
+  TEST_ASSERT_TRUE(interpretar_serie_scd40(trama, serie));
+  TEST_ASSERT_EQUAL_STRING("0001ABCD00FF", serie.c_str());
+  trama[2] ^= 0x80;
+  TEST_ASSERT_FALSE(interpretar_serie_scd40(trama, serie));
+  TEST_ASSERT_EQUAL_STRING("0001ABCD00FF", serie.c_str());
+}
+
+void test_seguimiento_cuenta_todos_los_fallos_desde_el_arranque() {
+  SeguimientoSensor s(0);
+  TEST_ASSERT_EQUAL_UINT32(0, s.fallos_totales());
+  s.fallo(1, CodigoFallo::Crc);
+  s.fallo(2, CodigoFallo::Ninguno);  // no es un fallo
+  TEST_ASSERT_EQUAL_UINT32(1, s.fallos_totales());
+  // Una lectura válida borra la racha, no la cuenta total.
+  s.lectura_valida(3);
+  TEST_ASSERT_EQUAL_UINT8(0, s.fallos_seguidos());
+  TEST_ASSERT_EQUAL_UINT32(1, s.fallos_totales());
+  // La cuenta total no se queda en 255 como la de fallos seguidos.
+  for (int i = 0; i < 300; i++) s.fallo(10, CodigoFallo::SinRespuesta);
+  TEST_ASSERT_EQUAL_UINT8(255, s.fallos_seguidos());
+  TEST_ASSERT_EQUAL_UINT32(301, s.fallos_totales());
+  // Recalibrar descarta la lectura, pero los fallos ya contados siguen contados.
+  s.invalidar(20);
+  TEST_ASSERT_EQUAL_UINT8(0, s.fallos_seguidos());
+  TEST_ASSERT_EQUAL_UINT32(301, s.fallos_totales());
+  // Y contar no cambia cuándo se da el sensor por caído.
+  TEST_ASSERT_FALSE(s.ok(20));
+  s.lectura_valida(21);
+  TEST_ASSERT_TRUE(s.ok(21));
 }
 
 void test_seguimiento_recien_arrancado() {
@@ -530,6 +589,9 @@ int main(int, char**) {
   RUN_TEST(test_estabilidad_scd40_un_fallo_o_una_parada_vuelven_a_empezar);
   RUN_TEST(test_seguimiento_invalidar_deja_el_sensor_como_recien_arrancado);
   RUN_TEST(test_nombre_valido);
+  RUN_TEST(test_serie_del_sht45);
+  RUN_TEST(test_serie_del_scd40);
+  RUN_TEST(test_seguimiento_cuenta_todos_los_fallos_desde_el_arranque);
   RUN_TEST(test_nombre_normalizado_y_de_fabrica);
   RUN_TEST(test_escapar_html);
   return UNITY_END();

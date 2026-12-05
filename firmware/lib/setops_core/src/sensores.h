@@ -5,7 +5,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <string>
+
 namespace setops {
+
+// Direcciones I2C de los dos sensores. Son fijas: ninguno deja cambiarla.
+constexpr uint8_t DIRECCION_I2C_SHT45 = 0x44;
+constexpr uint8_t DIRECCION_I2C_SCD40 = 0x62;
 
 // CRC-8 de Sensirion (polinomio 0x31, inicio 0xFF), el de los dos sensores.
 uint8_t crc8_sensirion(const uint8_t* datos, size_t longitud);
@@ -38,6 +44,16 @@ CodigoFallo interpretar_scd40(const uint8_t trama[9], LecturaScd40& lectura);
 // Respuesta de 3 bytes a get_data_ready_status. Devuelve false si el CRC no cuadra.
 bool interpretar_dato_listo_scd40(const uint8_t trama[3], bool& listo);
 
+// Número de serie del SHT45 (hoja de datos del SHT4x, comando 0x89): 6 bytes, dos palabras
+// con su CRC. Lo deja en `serie` como 8 cifras hexadecimales en mayúsculas. Devuelve false
+// si un CRC no cuadra, y entonces no toca `serie`. Es para `GET /api/placa`.
+constexpr uint8_t SHT45_LEER_SERIE = 0x89;
+bool interpretar_serie_sht45(const uint8_t trama[6], std::string& serie);
+
+// Número de serie del SCD40 (get_serial_number, sección 3.10.2 de su hoja de datos): 9
+// bytes, tres palabras con su CRC. Lo deja como 12 cifras hexadecimales en mayúsculas.
+bool interpretar_serie_scd40(const uint8_t trama[9], std::string& serie);
+
 // --- Configuración y recalibración del SCD40 ---------------------------------------
 //
 // Códigos y tiempos de la hoja de datos del SCD4x de Sensirion (versión 1.7, abril de
@@ -52,6 +68,7 @@ constexpr uint16_t ALTITUD = 0x2427;     // 3.7.3 set_sensor_altitude (1 ms)
 constexpr uint16_t RECALIBRAR = 0x362F;  // 3.8.1 perform_forced_recalibration (400 ms)
 constexpr uint16_t AUTOCALIBRACION = 0x2416;  // 3.8.2 set_automatic_self_calibration_enabled (1 ms)
 constexpr uint16_t DATO_LISTO = 0xE4B8;  // 3.9.2 get_data_ready_status (1 ms)
+constexpr uint16_t SERIE = 0x3682;       // 3.10.2 get_serial_number (1 ms; solo en reposo)
 
 // Tiempo de ejecución de cada comando: hasta que pasa, el sensor no atiende otro.
 constexpr uint32_t ESPERA_PARADA_MS = 500;         // 3.6.3
@@ -197,6 +214,10 @@ class SeguimientoSensor {
   bool fallo_activo(uint32_t ahora_s, CodigoFallo& codigo, uint32_t& desde_s) const;
   // Fallos desde la última lectura válida.
   uint8_t fallos_seguidos() const { return fallos_seguidos_; }
+  // Lecturas fallidas desde que existe este seguimiento (el arranque de la placa, o el
+  // momento en que se activó un sensor opcional), tengan o no fallo activo. Solo informa
+  // (`GET /api/placa`): nada decide con ella. invalidar() no la borra.
+  uint32_t fallos_totales() const { return fallos_totales_; }
 
  private:
   bool caido() const;
@@ -208,6 +229,7 @@ class SeguimientoSensor {
   uint32_t fallo_desde_s_ = 0;
   uint8_t fallos_seguidos_ = 0;
   bool saturado_ = false;
+  uint32_t fallos_totales_ = 0;
 };
 
 // El SHT45 se da por saturado (condensación) si pasa este tiempo seguido al 100 %.

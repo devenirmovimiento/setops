@@ -7,6 +7,8 @@ import { CAMPOS_HISTORIAL } from "./historial";
 import {
   CAPACIDAD_REGISTRO,
   IDS_ACTUADOR,
+  IDS_SENSOR_PLACA,
+  PIN_MAXIMO,
   apiCompatible,
   motivoIncompatible,
   type Ajustes,
@@ -21,6 +23,7 @@ import {
   type EstadoActuador,
   type EstadoEstacion,
   type FalloSensor,
+  type FichaPlaca,
   type HistorialEstacion,
   type InfoEstacion,
   type InfoOta,
@@ -31,6 +34,8 @@ import {
   type Pausa,
   type Prueba,
   type RegistroArranques,
+  type SalidaPlaca,
+  type SensorPlaca,
   type Servicio,
 } from "./tipos";
 
@@ -562,6 +567,124 @@ export function comprobarRegistro(v: unknown): RegistroArranques {
   });
 }
 
+function textoONulo(o: Record<string, unknown>, nombre: string, ruta = ""): string | null {
+  const v = campo(o, nombre, ruta);
+  if (v === null) return null;
+  if (typeof v !== "string") throw new CampoInvalido(`${ruta}${nombre} no es un texto ni null`);
+  return v;
+}
+
+function pin(o: Record<string, unknown>, nombre: string, ruta: string): number {
+  const v = campo(o, nombre, ruta);
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > PIN_MAXIMO) {
+    throw new CampoInvalido(`${ruta}${nombre} no es un GPIO (entero de 0 a ${PIN_MAXIMO})`);
+  }
+  return v;
+}
+
+const DIRECCION_I2C = /^0x[0-9A-Fa-f]{2}$/;
+
+function direccionI2c(v: unknown, ruta: string): string {
+  if (typeof v !== "string" || !DIRECCION_I2C.test(v)) {
+    throw new CampoInvalido(`${ruta} no es una dirección I2C como 0x44`);
+  }
+  return v;
+}
+
+function leerSensorPlaca(s: Record<string, unknown>, ruta: string): SensorPlaca {
+  const detectado = campo(s, "detectado", ruta);
+  if (detectado !== null && typeof detectado !== "boolean") {
+    throw new CampoInvalido(`${ruta}detectado no es true, false ni null`);
+  }
+  const sensor: SensorPlaca = {
+    instalado: booleano(s, "instalado", ruta),
+    detectado,
+    conexion: texto(s, "conexion", ruta),
+    serie: textoONulo(s, "serie", ruta),
+    fallos: enteroNoNegativo(campo(s, "fallos", ruta), `${ruta}fallos`),
+  };
+  // Un sensor I²C se localiza por su dirección; cualquier otro, por su pin.
+  if (sensor.conexion === "i2c") {
+    sensor.direccion = direccionI2c(campo(s, "direccion", ruta), `${ruta}direccion`);
+  } else {
+    sensor.pin = pin(s, "pin", ruta);
+  }
+  return sensor;
+}
+
+function leerSalidaPlaca(s: Record<string, unknown>, ruta: string): SalidaPlaca {
+  const canal = campo(s, "canal", ruta);
+  return {
+    pin: pin(s, "pin", ruta),
+    instalado: booleano(s, "instalado", ruta),
+    activo_bajo: booleano(s, "activo_bajo", ruta),
+    pwm: booleano(s, "pwm", ruta),
+    canal: canal === null ? null : enteroNoNegativo(canal, `${ruta}canal`),
+  };
+}
+
+/**
+ * Valida `GET /api/placa`: los seis grupos, los cuatro sensores y las cuatro salidas, con
+ * pines que son GPIO y direcciones I²C bien escritas. Los campos, sensores y usos de pin
+ * que la web no conoce se ignoran o se pasan tal cual.
+ */
+export function comprobarPlaca(v: unknown): FichaPlaca {
+  return validar("/api/placa", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const chip = objeto(v, "chip");
+    const red = objeto(v, "red");
+    const i2c = objeto(v, "i2c");
+    const escaneo = objeto(i2c, "escaneo", "i2c.");
+    const direcciones = campo(escaneo, "direcciones", "i2c.escaneo.");
+    if (!Array.isArray(direcciones)) throw new CampoInvalido("i2c.escaneo.direcciones no es una lista");
+    const edad = campo(escaneo, "edad_s", "i2c.escaneo.");
+    const sensores = objeto(v, "sensores");
+    const salidas = objeto(v, "salidas");
+    const reservados = campo(v, "pines_reservados", "");
+    if (!Array.isArray(reservados)) throw new CampoInvalido("pines_reservados no es una lista");
+    return {
+      chip: {
+        modelo: texto(chip, "modelo", "chip."),
+        revision: enteroNoNegativo(campo(chip, "revision", "chip."), "chip.revision"),
+        nucleos: enteroNoNegativo(campo(chip, "nucleos", "chip."), "chip.nucleos"),
+        frecuencia_mhz: enteroNoNegativo(campo(chip, "frecuencia_mhz", "chip."), "chip.frecuencia_mhz"),
+        flash_bytes: enteroNoNegativo(campo(chip, "flash_bytes", "chip."), "chip.flash_bytes"),
+        particion: textoONulo(chip, "particion", "chip."),
+        sdk: texto(chip, "sdk", "chip."),
+      },
+      red: {
+        conectada: booleano(red, "conectada", "red."),
+        ip: textoONulo(red, "ip", "red."),
+        mdns: textoONulo(red, "mdns", "red."),
+        ssid: textoONulo(red, "ssid", "red."),
+        canal: numeroONulo(red, "canal", "red."),
+        rssi_dbm: numeroONulo(red, "rssi_dbm", "red."),
+      },
+      i2c: {
+        sda: pin(i2c, "sda", "i2c."),
+        scl: pin(i2c, "scl", "i2c."),
+        frecuencia_hz: enteroNoNegativo(campo(i2c, "frecuencia_hz", "i2c."), "i2c.frecuencia_hz"),
+        escaneo: {
+          edad_s: edad === null ? null : enteroNoNegativo(edad, "i2c.escaneo.edad_s"),
+          completo: booleano(escaneo, "completo", "i2c.escaneo."),
+          direcciones: direcciones.map((d: unknown, i) => direccionI2c(d, `i2c.escaneo.direcciones[${i}]`)),
+        },
+      },
+      sensores: Object.fromEntries(
+        IDS_SENSOR_PLACA.map((id) => [id, leerSensorPlaca(objeto(sensores, id, "sensores."), `sensores.${id}.`)]),
+      ) as FichaPlaca["sensores"],
+      salidas: Object.fromEntries(
+        IDS_ACTUADOR.map((id) => [id, leerSalidaPlaca(objeto(salidas, id, "salidas."), `salidas.${id}.`)]),
+      ) as FichaPlaca["salidas"],
+      pines_reservados: reservados.map((r: unknown, i) => {
+        if (!esObjeto(r)) throw new CampoInvalido(`pines_reservados[${i}] no es un objeto`);
+        const ruta = `pines_reservados[${i}].`;
+        return { pin: pin(r, "pin", ruta), uso: texto(r, "uso", ruta) };
+      }),
+    };
+  });
+}
+
 export class ClienteEstacion {
   private readonly base: string;
   private readonly timeoutMs: number;
@@ -686,6 +809,15 @@ export class ClienteEstacion {
    */
   async registro(): Promise<RegistroArranques> {
     return comprobarRegistro(await this.peticion("GET", "/api/registro"));
+  }
+
+  /**
+   * `GET /api/placa` (capacidad `placa`): la ficha de la placa, con su chip, su red, el bus
+   * I²C y lo que contesta en él, cada sensor, cada salida y los pines que no están libres.
+   * La placa puede tardar unos 25 ms más de lo normal: una vez por minuto escanea el bus.
+   */
+  async placa(): Promise<FichaPlaca> {
+    return comprobarPlaca(await this.peticion("GET", "/api/placa"));
   }
 
   /** `GET /api/consignas`. */

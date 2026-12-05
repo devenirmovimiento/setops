@@ -1,0 +1,147 @@
+#include "placa.h"
+
+#include <algorithm>
+
+#include "prueba.h"
+#include "sensores.h"
+
+namespace setops {
+
+namespace {
+
+void texto_o_null(JsonObject destino, const char* campo, const std::string& texto) {
+  if (texto.empty()) {
+    destino[campo] = nullptr;
+  } else {
+    destino[campo] = texto;
+  }
+}
+
+void deteccion_a_json(JsonObject destino, Deteccion deteccion) {
+  if (deteccion == Deteccion::NoSeSabe) {
+    destino["detectado"] = nullptr;
+  } else {
+    destino["detectado"] = deteccion == Deteccion::Si;
+  }
+}
+
+// Un sensor de I2C está detectado si contestó en el último escaneo o si está dando
+// lecturas válidas; si no, solo se puede decir que no está cuando el escaneo recorrió el
+// bus entero.
+Deteccion deteccion_i2c(const FichaPlaca& ficha, const SensorPlaca& sensor, uint8_t direccion) {
+  if (sensor.responde || ficha.escaneo.respondio(direccion)) return Deteccion::Si;
+  return ficha.escaneo.completo() ? Deteccion::No : Deteccion::NoSeSabe;
+}
+
+void sensor_i2c_a_json(const FichaPlaca& ficha, const SensorPlaca& sensor, uint8_t direccion,
+                       JsonObject destino) {
+  destino["instalado"] = sensor.instalado;
+  deteccion_a_json(destino, deteccion_i2c(ficha, sensor, direccion));
+  destino["conexion"] = conexion_sensor::I2C;
+  destino["direccion"] = texto_direccion_i2c(direccion);
+  texto_o_null(destino, "serie", sensor.serie);
+  destino["fallos"] = sensor.fallos;
+}
+
+void sensor_en_pin_a_json(const SensorPlaca& sensor, const char* conexion, int pin,
+                          JsonObject destino) {
+  destino["instalado"] = sensor.instalado;
+  // Sin el ajuste activado el pin ni se mira: no se sabe qué hay conectado.
+  deteccion_a_json(destino, sensor.instalado ? sensor.detectado : Deteccion::NoSeSabe);
+  destino["conexion"] = conexion;
+  destino["pin"] = pin;
+  texto_o_null(destino, "serie", sensor.instalado ? sensor.serie : std::string());
+  destino["fallos"] = sensor.instalado ? sensor.fallos : 0;
+}
+
+void salida_a_json(const SalidaPlaca& salida, JsonObject destino) {
+  destino["pin"] = salida.pin;
+  destino["instalado"] = salida.instalado;
+  destino["activo_bajo"] = salida.activo_bajo;
+  destino["pwm"] = salida.pwm;
+  if (salida.pwm && salida.canal >= 0) {
+    destino["canal"] = salida.canal;
+  } else {
+    destino["canal"] = nullptr;
+  }
+}
+
+}  // namespace
+
+void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
+  JsonObject chip = destino["chip"].to<JsonObject>();
+  chip["modelo"] = ficha.chip.modelo;
+  chip["revision"] = ficha.chip.revision;
+  chip["nucleos"] = ficha.chip.nucleos;
+  chip["frecuencia_mhz"] = ficha.chip.frecuencia_mhz;
+  chip["flash_bytes"] = ficha.chip.flash_bytes;
+  texto_o_null(chip, "particion", ficha.chip.particion);
+  chip["sdk"] = ficha.chip.sdk;
+
+  JsonObject red = destino["red"].to<JsonObject>();
+  red["conectada"] = ficha.red.conectada;
+  texto_o_null(red, "ip", ficha.red.conectada ? ficha.red.ip : std::string());
+  texto_o_null(red, "mdns", ficha.red.mdns);
+  texto_o_null(red, "ssid", ficha.red.conectada ? ficha.red.ssid : std::string());
+  if (ficha.red.conectada) {
+    red["canal"] = ficha.red.canal;
+    red["rssi_dbm"] = ficha.red.rssi_dbm;
+  } else {
+    red["canal"] = nullptr;
+    red["rssi_dbm"] = nullptr;
+  }
+
+  JsonObject i2c = destino["i2c"].to<JsonObject>();
+  i2c["sda"] = ficha.i2c_pin_sda;
+  i2c["scl"] = ficha.i2c_pin_scl;
+  i2c["frecuencia_hz"] = ficha.i2c_frecuencia_hz;
+  JsonObject escaneo = i2c["escaneo"].to<JsonObject>();
+  if (ficha.escaneo.hecho()) {
+    escaneo["edad_s"] = ficha.escaneo.edad_s(ficha.ahora_s);
+  } else {
+    escaneo["edad_s"] = nullptr;
+  }
+  escaneo["completo"] = ficha.escaneo.completo();
+  JsonArray direcciones = escaneo["direcciones"].to<JsonArray>();
+  for (uint8_t direccion : ficha.escaneo.direcciones()) {
+    direcciones.add(texto_direccion_i2c(direccion));
+  }
+
+  JsonObject sensores = destino["sensores"].to<JsonObject>();
+  sensor_i2c_a_json(ficha, ficha.sht45, DIRECCION_I2C_SHT45, sensores["sht45"].to<JsonObject>());
+  sensor_i2c_a_json(ficha, ficha.scd40, DIRECCION_I2C_SCD40, sensores["scd40"].to<JsonObject>());
+  // Un flotador es un contacto: no hay forma de saber si está conectado.
+  SensorPlaca deposito = ficha.deposito;
+  deposito.detectado = Deteccion::NoSeSabe;
+  deposito.serie.clear();
+  sensor_en_pin_a_json(deposito, conexion_sensor::DIGITAL, ficha.deposito_pin,
+                       sensores["deposito"].to<JsonObject>());
+  sensor_en_pin_a_json(ficha.sustrato, conexion_sensor::UN_HILO, ficha.sustrato_pin,
+                       sensores["sustrato"].to<JsonObject>());
+
+  JsonObject salidas = destino["salidas"].to<JsonObject>();
+  salida_a_json(ficha.atomizador_a, salidas[id_actuador(Actuador::AtomizadorA)].to<JsonObject>());
+  salida_a_json(ficha.atomizador_b, salidas[id_actuador(Actuador::AtomizadorB)].to<JsonObject>());
+  salida_a_json(ficha.ventilador, salidas[id_actuador(Actuador::Ventilador)].to<JsonObject>());
+  salida_a_json(ficha.calentador, salidas[id_actuador(Actuador::Calentador)].to<JsonObject>());
+
+  std::vector<PinReservado> reservados = ficha.reservados;
+  std::stable_sort(reservados.begin(), reservados.end(),
+                   [](const PinReservado& a, const PinReservado& b) { return a.pin < b.pin; });
+  JsonArray lista = destino["pines_reservados"].to<JsonArray>();
+  for (const PinReservado& reservado : reservados) {
+    JsonObject objeto = lista.add<JsonObject>();
+    objeto["pin"] = reservado.pin;
+    objeto["uso"] = reservado.uso;
+  }
+}
+
+std::string serializar_placa(const FichaPlaca& ficha) {
+  JsonDocument documento;
+  placa_a_json(ficha, documento.to<JsonObject>());
+  std::string texto;
+  serializeJson(documento, texto);
+  return texto;
+}
+
+}  // namespace setops

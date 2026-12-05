@@ -694,6 +694,13 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     }
     return historial(peticion, entorno);
   }
+  if (ruta == "/api/placa") {
+    if (metodo != "GET") return metodo_no_permitido("GET", "Esta ruta solo admite GET");
+    if (!entorno.placa) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    return {200, serializar_placa(entorno.placa()), ""};
+  }
   if (ruta == "/api/registro") {
     if (metodo != "GET") return metodo_no_permitido("GET", "Esta ruta solo admite GET");
     if (entorno.registro == nullptr) {

@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include <string>
+#include <vector>
 
 namespace setops {
 
@@ -69,6 +70,46 @@ class DiagnosticoBus {
   bool hay_fallo_ = false;
   LineasBus lineas_;
   uint32_t desde_s_ = 0;
+};
+
+// --- Escaneo del bus para `GET /api/placa` ------------------------------------------
+//
+// Qué direcciones contestan. Lo hace src/bus_sensores.cpp al pedirse la ficha de la placa,
+// fuera del lazo de control, y como mucho una vez cada PERIODO_ESCANEO_I2C_S: entre medias
+// se sirve el último. Aquí solo se guarda el resultado y se decide cuándo toca.
+constexpr uint32_t PERIODO_ESCANEO_I2C_S = 60;
+// Direcciones de 7 bits que no están reservadas por la especificación I2C.
+constexpr uint8_t I2C_PRIMERA_DIRECCION = 0x08;
+constexpr uint8_t I2C_ULTIMA_DIRECCION = 0x77;
+
+// "0x44": una dirección I2C de 7 bits como la escribe la API.
+std::string texto_direccion_i2c(uint8_t direccion);
+
+class EscaneoI2c {
+ public:
+  // true si no se ha escaneado nunca o el último tiene ya PERIODO_ESCANEO_I2C_S.
+  bool toca(uint32_t ahora_s) const;
+  // Empieza un escaneo: olvida el anterior. Hasta terminar() cuenta como incompleto.
+  void empezar(uint32_t ahora_s);
+  // Esa dirección ha contestado. Las que están fuera del rango se ignoran.
+  void responde(uint8_t direccion);
+  // `completo` es false si no se pudo recorrer el bus entero (bus con una línea mal, o
+  // cortado por un error o por tardar demasiado): que falte una dirección no dice nada.
+  void terminar(bool completo) { completo_ = completo; }
+
+  bool hecho() const { return hecho_; }
+  bool completo() const { return hecho_ && completo_; }
+  // Segundos desde el último escaneo. Solo vale con hecho().
+  uint32_t edad_s(uint32_t ahora_s) const { return ahora_s - hecho_s_; }
+  bool respondio(uint8_t direccion) const;
+  // Las que contestaron, de menor a mayor.
+  std::vector<uint8_t> direcciones() const;
+
+ private:
+  bool hecho_ = false;
+  bool completo_ = false;
+  uint32_t hecho_s_ = 0;
+  uint8_t mapa_[16] = {0};  // un bit por dirección de 7 bits
 };
 
 }  // namespace setops

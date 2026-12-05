@@ -21,6 +21,12 @@ void atender(uint32_t ahora_ms);
 
 bool conectada();
 int rssi_dbm();
+// Para GET /api/placa; solo valen con conectada(). Nunca la contraseña.
+std::string ip();
+std::string ssid_conectada();
+int canal();
+// "setops-<nombre>.local", o vacío si mDNS no ha arrancado.
+std::string nombre_mdns();
 
 // El portal se abre solo si no hay red configurada o no se consigue conectar, y a
 // mano con el botón BOOT (`manual`), que lo deja abierto aunque haya conexión.

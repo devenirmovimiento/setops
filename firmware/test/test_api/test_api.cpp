@@ -40,6 +40,8 @@ std::string ultimo_nombre_guardado;
 bool nombre_anunciado_ok;
 int nombres_anunciados;
 std::string ultimo_nombre_anunciado;
+FichaPlaca ficha;
+int fichas_pedidas;
 
 Instantanea foto_base() {
   Instantanea f;
@@ -163,6 +165,19 @@ void setUp() {
     return guardado_ok;
   };
   entorno.instantanea = []() { return foto; };
+  ficha = FichaPlaca();
+  ficha.ahora_s = 1000;
+  ficha.chip.modelo = "ESP32-D0WD-V3";
+  ficha.escaneo.empezar(990);
+  ficha.escaneo.responde(DIRECCION_I2C_SHT45);
+  ficha.escaneo.terminar(true);
+  ficha.ventilador.pin = 27;
+  ficha.reservados = {{0, uso_pin::BOTON_BOOT}};
+  fichas_pedidas = 0;
+  entorno.placa = []() {
+    fichas_pedidas++;
+    return ficha;
+  };
   ajustes = ajustes_de_fabrica();
   ajustes_guardados_ok = true;
   ajustes_guardados = 0;
@@ -231,7 +246,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -241,7 +256,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(17, lista.size());
+  TEST_ASSERT_EQUAL(18, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -259,9 +274,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::VENTILADOR_PWM, lista[14].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::POLARIDAD, lista[15].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PRUEBA_FUERA_DE_SERVICIO, lista[16].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::PLACA, lista[17].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -1054,6 +1070,42 @@ void test_registro_con_otros_metodos_da_405_mientras_arranca_503_y_sin_token() {
   TEST_ASSERT_EQUAL_STRING("", r.autenticar.c_str());
   entorno.registro = nullptr;
   espera_error(pedir("GET", "/api/registro"), 503, "ocupado");
+}
+
+void test_placa_devuelve_la_ficha_que_da_el_entorno() {
+  Respuesta r = pedir("GET", "/api/placa");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, fichas_pedidas);
+  TEST_ASSERT_EQUAL_STRING(serializar_placa(ficha).c_str(), r.cuerpo.c_str());
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  for (const char* grupo : {"chip", "red", "i2c", "sensores", "salidas"}) {
+    TEST_ASSERT_TRUE(d[grupo].is<JsonObjectConst>());
+  }
+  TEST_ASSERT_TRUE(d["pines_reservados"].is<JsonArrayConst>());
+  TEST_ASSERT_EQUAL_STRING("ESP32-D0WD-V3", d["chip"]["modelo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("0x44", d["i2c"]["escaneo"]["direcciones"][0].as<const char*>());
+  TEST_ASSERT_EQUAL(27, d["salidas"]["ventilador"]["pin"].as<int>());
+}
+
+void test_placa_con_otros_metodos_da_405_mientras_arranca_503_y_sin_token() {
+  for (const char* metodo : {"POST", "PUT", "DELETE"}) {
+    Respuesta r = pedir(metodo, "/api/placa");
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("GET", r.allow.c_str());
+  }
+  // Un método equivocado no llega a pedir la ficha (que puede escanear el bus).
+  TEST_ASSERT_EQUAL(0, fichas_pedidas);
+  // Una lectura: con token sigue abierta.
+  entorno.token = "clave-secreta-123";
+  Respuesta r = pedir("GET", "/api/placa");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("", r.autenticar.c_str());
+  // La ficha no lleva ni el token ni la contraseña de actualización.
+  TEST_ASSERT_TRUE(r.cuerpo.find("clave-secreta-123") == std::string::npos);
+  TEST_ASSERT_TRUE(r.cuerpo.find(entorno.clave_actualizacion) == std::string::npos);
+  entorno.placa = nullptr;
+  espera_error(pedir("GET", "/api/placa"), 503, "ocupado");
 }
 
 void test_ruta_que_no_existe() {
@@ -2130,6 +2182,8 @@ int main(int, char**) {
   RUN_TEST(test_estado_lleva_el_grupo_diagnostico);
   RUN_TEST(test_registro_de_arranques);
   RUN_TEST(test_registro_con_otros_metodos_da_405_mientras_arranca_503_y_sin_token);
+  RUN_TEST(test_placa_devuelve_la_ficha_que_da_el_entorno);
+  RUN_TEST(test_placa_con_otros_metodos_da_405_mientras_arranca_503_y_sin_token);
   RUN_TEST(test_get_consignas);
   RUN_TEST(test_put_parcial_del_contrato);
   RUN_TEST(test_put_acepta_content_type_con_charset);

@@ -199,6 +199,16 @@ bool conectada() { return WiFi.status() == WL_CONNECTED; }
 
 int rssi_dbm() { return WiFi.RSSI(); }
 
+std::string ip() { return WiFi.localIP().toString().c_str(); }
+
+std::string ssid_conectada() { return WiFi.SSID().c_str(); }
+
+int canal() { return WiFi.channel(); }
+
+std::string nombre_mdns() {
+  return mdns_listo ? "setops-" + nombre_estacion + ".local" : std::string();
+}
+
 bool portal_activo() { return portal; }
 
 IPAddress ip_portal() { return WiFi.softAPIP(); }

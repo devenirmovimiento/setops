@@ -13,6 +13,7 @@ void NivelDeposito::actualizar(bool instalado, bool contacto_agua, uint32_t ahor
     sin_agua_ = lectura_sin_agua;
     sin_agua_desde_s_ = ahora_s;
     cambiando_ = false;
+    veces_sin_agua_ = sin_agua_ ? 1 : 0;
     return;
   }
   if (lectura_sin_agua == sin_agua_) {
@@ -29,7 +30,10 @@ void NivelDeposito::actualizar(bool instalado, bool contacto_agua, uint32_t ahor
   if (ahora_s - cambio_desde_s_ < espera) return;
   sin_agua_ = lectura_sin_agua;
   cambiando_ = false;
-  if (sin_agua_) sin_agua_desde_s_ = cambio_desde_s_;
+  if (sin_agua_) {
+    sin_agua_desde_s_ = cambio_desde_s_;
+    if (veces_sin_agua_ < UINT32_MAX) veces_sin_agua_++;
+  }
 }
 
 }  // namespace setops

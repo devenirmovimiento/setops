@@ -17,6 +17,16 @@ CodigoFallo interpretar_sustrato(double bruta_c, double& temperatura_c) {
   return CodigoFallo::Ninguno;
 }
 
+std::string serie_un_hilo(const uint8_t rom[8]) {
+  static const char CIFRAS[] = "0123456789ABCDEF";
+  std::string texto;
+  for (int i = 0; i < 8; i++) {
+    texto += CIFRAS[rom[i] >> 4];
+    texto += CIFRAS[rom[i] & 0x0F];
+  }
+  return texto;
+}
+
 AccionSustrato SondaSustrato::atender(bool instalada, uint32_t ahora_ms, uint32_t ahora_s) {
   if (!instalada) {
     if (instalada_) *this = SondaSustrato();

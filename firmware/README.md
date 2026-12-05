@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.18.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.19.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`), token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -67,7 +67,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.18.0
+[setops] Firmware 0.19.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -522,13 +522,34 @@ lleva en `diagnostico.arranques`.
 - La lógica (anillo, texto de la NVS y JSON) es la clase `RegistroArranques` de
   `lib/setops_core/src/arranques.h`, con tests nativos (`test_arranques`).
 
+## Ficha de la placa
+
+`GET /api/placa` ([docs/api.md](../docs/api.md)) es la placa descrita por ella misma: el
+chip, la red, el bus I²C con las direcciones que contestan, cada sensor (si se detecta, su
+número de serie y sus fallos desde el arranque), cada salida y los pines que no están
+libres. Solo informa: nada del lazo de control la mira.
+
+- **El escaneo del bus** se hace al pedir la ficha y como mucho una vez por minuto (clase
+  `EscaneoI2c` de `lib/setops_core/src/bus.h`). Lo lanza el servidor web desde `loop()`,
+  después del ciclo del lazo, nunca dentro; son unos 25 ms y se corta a los 250 ms o al
+  primer error del bus. Con el bus diagnosticado como averiado no se intenta.
+- **Números de serie**: el del SHT45 se pide tras su primera lectura válida (comando
+  `0x89`) y el del SCD40 al arrancar su medida, en reposo (`get_serial_number`, `0x3682`:
+  midiendo no lo da). Si no se pueden leer no pasa nada: no cuentan como fallo del sensor.
+  El de la DS18B20 es su código ROM.
+- **Fallos**: `SeguimientoSensor::fallos_totales()` cuenta las lecturas fallidas desde el
+  arranque; es aparte de la cuenta de fallos seguidos que da un sensor por caído, que no
+  cambia.
+- El JSON es `lib/setops_core/src/placa.*`, con tests nativos (`test_placa`); `src/main.cpp`
+  lo rellena con los datos del ESP32 y los pines de `include/config.h`.
+
 ## Organización del código
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
-| `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración |
+| `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración, números de serie de los sensores y escaneo del bus para la ficha de la placa |
 | `src/salidas.*` | Pines de los actuadores, con la polaridad de cada salida, y PWM del ventilador (LEDC) |
 | `src/sonda_sustrato.*` | Bus de un hilo de la sonda del sustrato (OneWire y DallasTemperature): pide la conversión y la recoge sin bloquear |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
@@ -539,4 +560,4 @@ lleva en `diagnostico.arranques`.
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_placa` |
