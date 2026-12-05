@@ -126,6 +126,7 @@ describe("barra lateral", () => {
     expect(GRUPOS_NAV.map((g) => g.titulo)).toEqual(["Cultivo", "Estaciones", "Mantenimiento y configuración"]);
     expect(grupo(html, "cultivo")).toEqual([
       ["Panel", "/"],
+      ["Flujo de fases", "/flujo"],
       ["Cultivos", "/cultivos"],
       ["Recetas", "/recetas"],
       ["Especies", "/especies"],
@@ -166,6 +167,7 @@ describe("barra lateral", () => {
     );
     expect(iconos).toEqual([
       ["panel", "panel"],
+      ["flujo", "flujo"],
       ["cultivos", "cultivos"],
       ["recetas", "recetas"],
       ["especies", "especies"],
@@ -186,6 +188,39 @@ describe("barra lateral", () => {
       "sistema",
       "estacion",
     ]);
+  });
+
+  it("con menos de cinco cultivos en curso, cada uno tiene su entrada bajo «Cultivos» y se marca en sus páginas", () => {
+    const cuatro = [1, 2, 3, 4].map((id) => ({ id, nombre: `Lote ${id}` }));
+    const entradas = entradasNav(CAJAS, cuatro);
+    expect(entradas.filter((e) => e.grupo === "cultivo").map((e) => e.id)).toEqual([
+      "panel",
+      "flujo",
+      "cultivos",
+      "cultivo-1",
+      "cultivo-2",
+      "cultivo-3",
+      "cultivo-4",
+      "recetas",
+      "especies",
+    ]);
+    expect(entradas.find((e) => e.id === "cultivo-3")).toMatchObject({ texto: "Lote 3", href: "/cultivos/3" });
+    // Su página y sus subpáginas marcan su entrada; la de uno que no está en la barra, «Cultivos».
+    expect(entradaActiva("/cultivos/3", entradas)).toBe("cultivo-3");
+    expect(entradaActiva("/cultivos/3/diario?vista=profundo", entradas)).toBe("cultivo-3");
+    expect(entradaActiva("/cultivos/9/fases", entradas)).toBe("cultivos");
+    expect(entradaActiva("/cultivos/comparar", entradas)).toBe("cultivos");
+    expect(entradaActiva("/cultivos", entradas)).toBe("cultivos");
+    expect(entradaActiva("/flujo", entradas)).toBe("flujo");
+    // Con cinco o más no salen: la barra no se llena.
+    const cinco = [...cuatro, { id: 5, nombre: "Lote 5" }];
+    expect(entradasNav(CAJAS, cinco).some((e) => e.id.startsWith("cultivo-"))).toBe(false);
+    expect(entradaActiva("/cultivos/3", entradasNav(CAJAS, cinco))).toBe("cultivos");
+    // En la barra llevan sus siglas, como las estaciones.
+    navegacion.ruta = "/cultivos/2/diario";
+    const html = renderToStaticMarkup(createElement(Navegacion, { entradas }));
+    expect(html).toMatch(/aria-current="page"[^>]*data-entrada="cultivo-2"|data-entrada="cultivo-2"[^>]*aria-current="page"/);
+    expect(html).toMatch(/data-entrada="cultivo-2"[^>]*>\s*<span[^>]*data-siglas="true">L2</);
   });
 
   it("las siglas salen de las dos primeras palabras, o de las dos primeras letras", () => {

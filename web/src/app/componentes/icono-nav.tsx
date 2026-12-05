@@ -14,6 +14,15 @@ const TRAZOS: Record<string, ReactNode> = {
       <rect x="11" y="10" width="6" height="7" rx="1" />
     </>
   ),
+  // Flujo de fases: tres pasos unidos.
+  flujo: (
+    <>
+      <circle cx="4" cy="10" r="2" />
+      <circle cx="10" cy="10" r="2" />
+      <circle cx="16" cy="10" r="2" />
+      <path d="M6 10h2M12 10h2" />
+    </>
+  ),
   // Cultivos: una seta.
   cultivos: (
     <>

@@ -2,7 +2,8 @@
 // dependencias de React ni de Next: la usan la barra (componente cliente) y los tests.
 //
 // Los grupos separan lo que se hace a diario de lo que se toca de vez en cuando:
-// - «Cultivo»: el panel de los cultivos en marcha, los cultivos, las recetas y las especies.
+// - «Cultivo»: el panel de los cultivos en marcha, el flujo de fases, los cultivos (y, si son
+//   pocos, cada uno de los que están en curso), las recetas y las especies.
 // - «Estaciones»: cómo está cada caja ahora y su histórico (lo que se mira para controlar).
 // - «Mantenimiento y configuración»: el mantenimiento, la configuración y el registro de
 //   cada caja, los informes y lo del sistema.
@@ -25,22 +26,30 @@ export interface EntradaNav {
   grupo: GrupoNav;
 }
 
-const FIJAS_CULTIVO: readonly EntradaNav[] = [
-  { id: "panel", texto: "Panel", href: "/", grupo: "cultivo" },
-  { id: "cultivos", texto: "Cultivos", href: "/cultivos", grupo: "cultivo" },
-  { id: "recetas", texto: "Recetas", href: "/recetas", grupo: "cultivo" },
-  { id: "especies", texto: "Especies", href: "/especies", grupo: "cultivo" },
-];
+/** Con menos cultivos en curso que estos, cada uno tiene su entrada en la barra. */
+export const CULTIVOS_EN_LA_BARRA = 5;
 
 const FIJAS_MANTENIMIENTO: readonly EntradaNav[] = [
   { id: "informes", texto: "Informes", href: "/informes", grupo: "mantenimiento" },
   { id: "sistema", texto: "Sistema", href: "/sistema", grupo: "mantenimiento" },
 ];
 
-/** Las entradas de la barra, en su orden, con las estaciones dadas de alta. */
-export function entradasNav(estaciones: readonly { id: number; nombre: string }[] = []): EntradaNav[] {
+/**
+ * Las entradas de la barra, en su orden, con las estaciones dadas de alta y los cultivos en
+ * curso. Los cultivos salen, bajo «Cultivos», solo si son menos de `CULTIVOS_EN_LA_BARRA`.
+ */
+export function entradasNav(
+  estaciones: readonly { id: number; nombre: string }[] = [],
+  cultivos: readonly { id: number; nombre: string }[] = [],
+): EntradaNav[] {
+  const enLaBarra = cultivos.length < CULTIVOS_EN_LA_BARRA ? cultivos : [];
   return [
-    ...FIJAS_CULTIVO,
+    { id: "panel", texto: "Panel", href: "/", grupo: "cultivo" },
+    { id: "flujo", texto: "Flujo de fases", href: "/flujo", grupo: "cultivo" },
+    { id: "cultivos", texto: "Cultivos", href: "/cultivos", grupo: "cultivo" },
+    ...enLaBarra.map((c): EntradaNav => ({ id: `cultivo-${c.id}`, texto: c.nombre, href: `/cultivos/${c.id}`, grupo: "cultivo" })),
+    { id: "recetas", texto: "Recetas", href: "/recetas", grupo: "cultivo" },
+    { id: "especies", texto: "Especies", href: "/especies", grupo: "cultivo" },
     { id: "todas", texto: "Todas", href: "/estaciones", grupo: "estaciones" },
     ...estaciones.map((e): EntradaNav => ({ id: `estacion-${e.id}`, texto: e.nombre, href: `/estaciones/${e.id}`, grupo: "estaciones" })),
     ...estaciones.map(
@@ -66,11 +75,15 @@ function bajo(ruta: string, base: string): boolean {
  * «Estaciones»; lo demás que cuelga de ella (mantenimiento, configuración, registro, eventos
  * y quitar), de «Mantenimiento y configuración».
  */
-export function entradaActiva(ruta: string | null | undefined): string | null {
+export function entradaActiva(ruta: string | null | undefined, entradas: readonly Pick<EntradaNav, "id">[] = []): string | null {
   if (!ruta) return null;
   // Sin consulta ni ancla, y sin la barra final que puede traer.
   const limpia = ruta.replace(/[?#].*$/, "").replace(/(.)\/+$/, "$1");
   if (limpia === "/") return "panel";
+  if (bajo(limpia, "/flujo")) return "flujo";
+  // La página de un cultivo marca su propia entrada, si la tiene en la barra (`entradas`).
+  const cultivo = /^\/cultivos\/(\d+)(?:\/|$)/.exec(limpia);
+  if (cultivo && entradas.some((e) => e.id === `cultivo-${cultivo[1]}`)) return `cultivo-${cultivo[1]}`;
   if (bajo(limpia, "/cultivos")) return "cultivos";
   if (bajo(limpia, "/recetas")) return "recetas";
   if (bajo(limpia, "/especies")) return "especies";

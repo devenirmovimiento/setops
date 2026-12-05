@@ -7,7 +7,18 @@
 import Link from "./enlace";
 import { useActionState, useState } from "react";
 import { ESPECIES, buscarEspecie } from "@/lib/especies";
-import { anotarEnDiario, cerrar, crear, editar, mandar, mover, plazas, programarFase, type EstadoCultivo } from "../cultivos/acciones";
+import {
+  anotarEnDiario,
+  cambiarDeFase,
+  cerrar,
+  crear,
+  editar,
+  mandar,
+  mover,
+  plazas,
+  programarFase,
+  type EstadoCultivo,
+} from "../cultivos/acciones";
 import { CampoFotos } from "./campo-fotos";
 import { MensajeResultado } from "./compartidos";
 
@@ -242,6 +253,50 @@ export function FormularioTraslado({
       <p className="meta" id={`cuando-ayuda-${id}`}>
         Sin fecha, el traslado es ahora. Pon la hora real si lo moviste antes: hasta ese momento su clima es el de la
         caja de origen.
+      </p>
+      <MensajeResultado resultado={estado} />
+    </form>
+  );
+}
+
+/** «Pasar a la fase…»: lo mismo que arrastrar el cultivo a otro paso de su flujo, sin ratón. */
+export function FormularioCambioFase({
+  cultivoId,
+  recetaId,
+  fases,
+  actual,
+}: {
+  cultivoId: number;
+  recetaId: string;
+  fases: { indice: number; nombre: string }[];
+  /** La fase en la que está, o `null`. */
+  actual: number | null;
+}) {
+  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(cambiarDeFase, null);
+  return (
+    <form action={accion} className="formulario-cultivo" data-formulario="cambio-fase">
+      <input type="hidden" name="cultivo" value={cultivoId} />
+      <input type="hidden" name="receta" value={recetaId} />
+      <div className="fila">
+        <label htmlFor={`fase-${cultivoId}`}>Pasar a la fase</label>
+        <select id={`fase-${cultivoId}`} name="fase" required defaultValue="">
+          <option value="" disabled>
+            Elige la fase…
+          </option>
+          {fases.map((f) => (
+            <option key={f.indice} value={f.indice} disabled={f.indice === actual}>
+              {f.indice + 1}. {f.nombre}
+              {f.indice === actual ? " (en la que está)" : ""}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="secundario" disabled={enviando}>
+          {enviando ? "Cambiando…" : "Cambiar de fase"}
+        </button>
+      </div>
+      <p className="meta">
+        La fase elegida empieza ahora: se cancelan los cambios de fase pendientes y se reprograman los siguientes. Con
+        ratón, también se puede arrastrar el cultivo a otro paso.
       </p>
       <MensajeResultado resultado={estado} />
     </form>

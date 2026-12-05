@@ -344,7 +344,7 @@ de lo que se toca de vez en cuando:
 
 | Grupo | Entradas | Qué hay |
 |---|---|---|
-| **Cultivo** | Panel (`/`), Cultivos (`/cultivos/*`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
+| **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha, el flujo de fases y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar |
 | **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`) | El mantenimiento, la configuración y el registro de cada caja, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
@@ -381,7 +381,10 @@ portada está en `/estaciones`; allí sale también el alta mientras no hay ning
 encima del contenido, para hacer algo sin salir de la pantalla en la que se está. Lo abre
 un parámetro de la URL (`?panel=<id>`), así que lo pinta el servidor como cualquier página
 y funciona sin JavaScript: el botón que lo abre (`EnlacePanel`) y «Cerrar» son enlaces que
-conservan los demás parámetros; pulsar fuera lo cierra, y con JavaScript también Escape. Es
+conservan los demás parámetros; pulsar fuera lo cierra, y con JavaScript también Escape. Su
+**ancho se cambia** arrastrando el borde izquierdo (o con las flechas, con el foco en él) y
+se recuerda en el navegador (`localStorage`, clave `setops_panel_ancho`) para todos los
+paneles, entre 320 px y el 95 % de la ventana. Es
 reutilizable: una página lee `panelPedido(parametros)` y, si hay uno, pinta `<PanelDerecho>`
 con el contenido que quiera. Hoy lo usan:
 
@@ -1061,6 +1064,26 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   hay disponible. La placa necesita tener una contraseña de actualización: en su portal, o
   con `OTA_CLAVE` en `secrets.h` al flashearla por USB (desde el firmware 0.18.0 se guarda
   en la placa en el primer arranque).
+- **Las fases como un flujo** (`src/lib/flujo.ts`, `flujo-receta.tsx`). Una receta es un
+  flujo: sus fases son los pasos, en orden, cada uno con lo que dura y su perfil. **`/flujo`**
+  («Flujo de fases» en la barra) dibuja un carril por receta con sus pasos unidos por
+  flechas y coloca cada cultivo en curso en el paso en el que está (la última fase de su
+  receta cuya hora ya llegó, según sus programaciones); los que no siguen ninguna receta
+  van aparte, y las recetas sin cultivos, plegadas en «Otras recetas». **Cambiar de fase es
+  mover el cultivo a otro paso**: arrastrándolo (pide confirmación) o, sin ratón, con
+  «Pasar a la fase…» en la pestaña Fases de su página, que dibuja también su receta con el
+  paso actual resaltado. `cambiarFase` cancela sus cambios de fase pendientes y programa los
+  de la receta desde ese paso: el primero para ya (el planificador aplica su perfil en la
+  siguiente vuelta si el cultivo manda en su caja; si no, solo se anota) y los siguientes a
+  las 9:00 del día que toque contando desde hoy. Vale hacia delante y hacia atrás, y a un
+  paso de otra receta: entonces el cultivo pasa a seguir esa receta.
+- **«Cómo va»** (`#estado`, lo primero del Resumen de un cultivo): lo inmediato para
+  evaluarlo. A un lado, el clima de su caja ahora (las tres medidas frente a su consigna con
+  la minigráfica de 24 h y cada salida con su frase), con sus alertas y avisos; al otro, su
+  fase con el avance y la siguiente, cuánto de las últimas 24 h ha estado cada medida en
+  consigna (en las cajas por las que pasó) y las tres últimas anotaciones.
+- **Cultivos en la barra lateral.** Con menos de cinco cultivos en curso, cada uno tiene su
+  entrada bajo «Cultivos», con sus siglas, y sus páginas la marcan (`CULTIVOS_EN_LA_BARRA`).
 - **Un cultivo, en cinco subpáginas con pestañas** (`src/lib/secciones-cultivo.ts` y
   `src/app/cultivos/[id]/cultivo.tsx`, con el mismo patrón que la estación): Resumen
   (`/cultivos/<id>`: sus datos, la anotación rápida y su caja), Diario (`/diario`), Fases

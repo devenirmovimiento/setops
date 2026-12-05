@@ -38,6 +38,9 @@ export interface SeccionCultivo {
 /** Las secciones de `/cultivos/<id>`, en el orden en que se pintan. */
 export const SECCIONES_CULTIVO = [
   { id: "resumen", pagina: "resumen", titulo: "Resumen", nivel: "diario" },
+  // Lo inmediato para evaluar el cultivo: el clima de su caja ahora, cómo le ha ido el
+  // último día y lo último anotado.
+  { id: "estado", pagina: "resumen", titulo: "Cómo va", nivel: "diario" },
   { id: "anotar", pagina: "resumen", titulo: "Anotar", nivel: "diario" },
   {
     id: "caja",

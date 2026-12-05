@@ -33,6 +33,7 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import { MIGRACIONES, aplicarMigraciones } from "@/lib/db/migraciones";
 import { eliminarEstacion } from "@/lib/estaciones";
 import { posicionarMarcas } from "@/lib/grafica";
+import { crearCultivoConReceta } from "@/lib/recetas";
 import { programar } from "@/lib/programaciones";
 import { faseDelCultivo } from "@/lib/recetas";
 import {
@@ -323,7 +324,7 @@ describe("secciones de un cultivo por modo", () => {
   const ids = (secciones: readonly { id: string }[]) => secciones.map((s) => s.id);
 
   it("día a día: resumen, anotar, cambios de fase y diario; en profundidad, todas y en el mismo orden", () => {
-    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "anotar", "caja", "diario", "programadas", "rendimiento"]);
+    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "estado", "anotar", "caja", "diario", "programadas", "rendimiento"]);
     expect(ids(seccionesCultivo("profundo"))).toEqual(ids(SECCIONES_CULTIVO));
     const profundo = ids(seccionesCultivo("profundo"));
     expect(profundo.filter((id) => ids(seccionesCultivo("diario")).includes(id))).toEqual(ids(seccionesCultivo("diario")));
@@ -435,6 +436,49 @@ describe("páginas de cultivos en los dos modos", () => {
     return c;
   }
 
+  it("el resumen lleva «Cómo va»: su fase con el avance, lo último anotado y el estado de su caja; y Fases, su receta como flujo", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    const { cultivo: c } = crearCultivoConReceta(caja1, { nombre: "Con receta", inicio: ahora - 3 * 86_400 }, "predefinida:girgola", ZONA, ahora, db);
+    anotar(c.id, { tipo: "nota", texto: "primordios a la vista", ts: ahora - 3600 }, db);
+    anotar(c.id, { tipo: "cosecha", peso_g: 80, texto: "primera", ts: ahora - 600 }, db);
+
+    const resumen = await paginaCultivo(c.id, {}, "resumen");
+    const comoVa = /<section id="estado"[^>]*>([\s\S]*?)<\/section>/.exec(resumen)?.[1] ?? "";
+    expect(comoVa).toContain("<h2>Cómo va</h2>");
+    // Su fase, con el avance (día 4 de 14).
+    expect(comoVa).toMatch(/data-fase="Incubación"[\s\S]*<strong>Incubación<\/strong>, día 4 de 14/);
+    expect(comoVa).toMatch(/<progress[^>]*value="29"/);
+    expect(comoVa).toContain("Siguiente: <strong>Fructificación</strong>");
+    // Lo último anotado, lo más nuevo primero, con el peso de la cosecha.
+    const ultimas = /<ul class="ultimas-anotaciones"[^>]*>([\s\S]*?)<\/ul>/.exec(comoVa)?.[1] ?? "";
+    expect((ultimas.match(/<li>/g) ?? []).length).toBe(2);
+    expect(ultimas.indexOf("80 g")).toBeGreaterThan(-1);
+    expect(ultimas.indexOf("80 g")).toBeLessThan(ultimas.indexOf("primordios a la vista"));
+    // El bloque de su caja (aquí no hay sondeo: sin datos de ahora) y el del último día.
+    expect(comoVa).toContain('data-bloque="caja"');
+    expect(comoVa).toContain(`href="/estaciones/${caja1}"`);
+    expect(comoVa).toContain("Últimas 24 horas");
+
+    // En Fases, la receta como flujo, con su paso resaltado, el cultivo arrastrable y el desplegable.
+    const fases = await paginaCultivo(c.id, {}, "fases");
+    const flujo = /<ol class="flujo"[^>]*>([\s\S]*?)<\/ol>/.exec(fases)?.[1] ?? "";
+    expect([...flujo.matchAll(/<li class="nodo-flujo" data-fase="([^"]+)"([^>]*)>/g)].map((m) => [m[1], m[2].includes('aria-current="step"')])).toEqual([
+      ["Incubación", true],
+      ["Fructificación", false],
+    ]);
+    expect(flujo).toContain(`data-cultivo-fase-id="${c.id}"`);
+    expect(fases).toContain('data-formulario="cambio-fase"');
+    expect(fases).toMatch(/<option value="0" disabled="">1\. Incubación \(en la que está\)<\/option>/);
+    // Uno sin receta no tiene flujo: se le dice dónde dársela.
+    const suelto = crearCultivo(caja2, { nombre: "Suelto", inicio: ahora - 86_400 }, db);
+    const sinFlujo = await paginaCultivo(suelto.id, {}, "fases");
+    expect(sinFlujo).toContain("data-sin-flujo");
+    expect(sinFlujo).not.toContain('class="flujo"');
+    // Cerrado, «Cómo va» remite al rendimiento y al clima.
+    cerrarCultivo(c.id, ahora, db);
+    expect(await paginaCultivo(c.id, {}, "resumen")).toContain("Cultivo cerrado.");
+  });
+
   it("la sección Caja dice con quién comparte la caja y quién manda; en profundidad ofrece mandar y trasladar", async () => {
     const ahora = Math.floor(Date.now() / 1000);
     const a = crearCultivo(caja1, { nombre: "Bloque A", inicio: ahora - 5 * 86_400 }, db);
@@ -473,9 +517,9 @@ describe("páginas de cultivos en los dos modos", () => {
   it("un cultivo sin cookie va en día a día: anotar, pendientes y las 10 últimas; ni clima, ni cerrar, ni editar", async () => {
     const c = sembrar();
     const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "anotar", "caja", "diario", "programadas", "rendimiento"]);
+    expect(secciones(html)).toEqual(["resumen", "estado", "anotar", "caja", "diario", "programadas", "rendimiento"]);
     // Cada cosa en su subpágina, con sus pestañas.
-    expect(secciones(await paginaCultivo(c.id, {}, "resumen"))).toEqual(["resumen", "anotar", "caja"]);
+    expect(secciones(await paginaCultivo(c.id, {}, "resumen"))).toEqual(["resumen", "estado", "anotar", "caja"]);
     expect(secciones(await paginaCultivo(c.id, {}, "diario"))).toEqual(["diario"]);
     expect(secciones(await paginaCultivo(c.id, {}, "fases"))).toEqual(["programadas"]);
     const ajustes = await paginaCultivo(c.id, {}, "ajustes");
@@ -552,12 +596,12 @@ describe("páginas de cultivos en los dos modos", () => {
     anotar(c.id, { tipo: "nota", texto: "única", ts: ahora - 20 * 86_400 }, db);
     cerrarCultivo(c.id, ahora - 10 * 86_400, db);
     const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "anotar", "diario"]);
+    expect(secciones(html)).toEqual(["resumen", "estado", "anotar", "diario"]);
     expect(html).toContain("Todavía no hay ninguna cosecha anotada");
     expect(html).not.toContain("?vista=profundo#diario");
     expect(html).not.toContain("?vista=profundo#cerrar");
     expect(html).toContain("?vista=profundo#clima");
-    expect(secciones(await paginaCultivo(c.id, { vista: "profundo" }))).toEqual(["resumen", "anotar", "diario", "clima", "editar", "borrar"]);
+    expect(secciones(await paginaCultivo(c.id, { vista: "profundo" }))).toEqual(["resumen", "estado", "anotar", "diario", "clima", "editar", "borrar"]);
   });
 
   it("/cultivos sin cultivos en curso tiene el formulario de alta en los dos modos", async () => {
