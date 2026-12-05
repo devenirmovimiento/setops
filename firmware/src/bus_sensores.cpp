@@ -11,8 +11,8 @@ namespace {
 
 using setops::CodigoFallo;
 
-const uint8_t DIR_SHT45 = 0x44;
-const uint8_t DIR_SCD40 = 0x62;
+const uint8_t DIR_SHT45 = setops::DIRECCION_I2C_SHT45;
+const uint8_t DIR_SCD40 = setops::DIRECCION_I2C_SCD40;
 
 // SHT4x: medida de alta repetibilidad (8,3 ms) y pulso del calentador interno
 // (110 mW durante 1 s) para secar el sensor cuando se condensa.
@@ -44,7 +44,6 @@ const uint8_t SCD40_FALLOS_PARA_REINICIAR = 3;
 // recuperar_bus) y se mide cómo quedan las líneas (ver medir_lineas). Mismo umbral que
 // el que da un sensor por caído.
 const uint8_t FALLOS_DE_BUS_PARA_RECUPERAR = setops::FALLOS_SEGUIDOS_PARA_CAIDO;
-const uint32_t I2C_FRECUENCIA_HZ = 100000;
 const uint16_t I2C_TIEMPO_MAXIMO_MS = 50;
 // Medio periodo de los pulsos manuales de SCL: 5 us, unos 100 kHz.
 const uint32_t MEDIO_PULSO_US = 5;
@@ -77,6 +76,23 @@ uint8_t sht45_fallos_de_bus = 0;
 uint8_t scd40_fallos_de_bus = 0;
 // Cómo estaban SDA y SCL la última vez que no contestó ninguno (bus.h).
 setops::DiagnosticoBus bus;
+
+// --- Lo que solo cuenta GET /api/placa: nada de esto decide sobre los actuadores -----
+// Direcciones que contestaron en el último escaneo del bus (escanear()).
+setops::EscaneoI2c escaneo_i2c;
+// Un escaneo normal son unos 25 ms (112 direcciones que no contestan). Si se alarga es
+// que el bus está mal: se corta para no retrasar el lazo de control.
+const uint32_t ESCANEO_MAXIMO_MS = 250;
+// Códigos de Wire.endTransmission(): 0 = contesta, 2 = nadie en esa dirección.
+const uint8_t WIRE_CONTESTA = 0;
+const uint8_t WIRE_NADIE = 2;
+// Números de serie; vacíos mientras no se han leído. El del SHT45 se pide tras una
+// lectura válida y el del SCD40 al configurarlo, en reposo (midiendo no lo da). Si el
+// sensor deja de contestar se olvidan: puede que al volver sea otro.
+std::string sht45_serie;
+uint8_t sht45_intentos_serie = 0;
+std::string scd40_serie;
+const uint8_t INTENTOS_SERIE = 3;
 
 void arrancar_wire() {
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, I2C_FRECUENCIA_HZ);
@@ -215,6 +231,33 @@ void anotar_fallo_de_bus(setops::SeguimientoSensor& sensor, const char* nombre,
   fallo_de_bus(contador, ahora_s);
 }
 
+// Pide al SHT45 su número de serie, como mucho INTENTOS_SERIE veces. No es una medida:
+// si falla no cuenta como fallo del sensor ni del bus. Bloquea unos 10 ms, una vez.
+void leer_serie_sht45() {
+  if (!sht45_serie.empty() || sht45_intentos_serie >= INTENTOS_SERIE) return;
+  sht45_intentos_serie++;
+  uint8_t trama[6];
+  if (!escribir_byte(DIR_SHT45, setops::SHT45_LEER_SERIE)) return;
+  delay(10);
+  if (!leer(DIR_SHT45, trama, sizeof(trama))) return;
+  setops::interpretar_serie_sht45(trama, sht45_serie);
+}
+
+void olvidar_serie_sht45() {
+  sht45_serie.clear();
+  sht45_intentos_serie = 0;
+}
+
+// Pide al SCD40 su número de serie. Solo en reposo: lo llama scd40_configurar(). Si falla
+// no pasa nada: la serie queda vacía hasta la próxima vez que se arranque la medida.
+void leer_serie_scd40() {
+  uint8_t trama[9];
+  if (!escribir_comando(DIR_SCD40, scd4x::SERIE)) return;
+  delay(scd4x::ESPERA_AJUSTE_MS + 1);
+  if (!leer(DIR_SCD40, trama, sizeof(trama))) return;
+  setops::interpretar_serie_scd40(trama, scd40_serie);
+}
+
 void atender_sht45(uint32_t ahora_ms, uint32_t ahora_s) {
   if (sht45_enfriando) {
     if (ahora_ms - sht45_pulso_ms < ENFRIAMIENTO_MS) return;
@@ -225,11 +268,13 @@ void atender_sht45(uint32_t ahora_ms, uint32_t ahora_s) {
 
   uint8_t trama[6];
   if (!escribir_byte(DIR_SHT45, SHT45_MEDIR)) {
+    olvidar_serie_sht45();
     anotar_fallo_de_bus(sht45, "SHT45", CodigoFallo::SinRespuesta, ahora_s, sht45_fallos_de_bus);
     return;
   }
   delay(10);
   if (!leer(DIR_SHT45, trama, sizeof(trama))) {
+    olvidar_serie_sht45();
     anotar_fallo_de_bus(sht45, "SHT45", CodigoFallo::SinRespuesta, ahora_s, sht45_fallos_de_bus);
     return;
   }
@@ -250,6 +295,7 @@ void atender_sht45(uint32_t ahora_ms, uint32_t ahora_s) {
   if (!saturacion.actualizar(lectura.al_limite, ahora_s)) {
     ultima_sht45 = lectura;
     sht45.lectura_valida(ahora_s);
+    leer_serie_sht45();
     return;
   }
 
@@ -272,6 +318,7 @@ void scd40_reiniciar(uint32_t ahora_ms, uint32_t espera_ms) {
   scd40_fallos_seguidos = 0;
   scd40_config.olvidar();
   scd40_estable.parada();
+  scd40_serie.clear();
 }
 
 // Envía al sensor, en reposo, la altitud y la autocalibración que piden los ajustes.
@@ -287,6 +334,8 @@ bool scd40_configurar() {
   scd40_config.aceptada(config);
   Serial.printf("[sensores] SCD40 configurado: altitud %d m, autocalibración %s\n",
                 config.altitud_m, config.autocalibracion ? "activa" : "apagada");
+  // Ya configurado y todavía en reposo: el único momento en que da su número de serie.
+  leer_serie_scd40();
   return true;
 }
 
@@ -449,6 +498,41 @@ setops::ResultadoCalibracionCo2 recalibrar_co2(int referencia_ppm, uint32_t ahor
   scd40_reiniciar(millis(), 0);
   return resultado;
 }
+
+// Pregunta a cada dirección del bus si hay alguien (una escritura vacía: dirección y
+// parada, que no cambia nada en ningún sensor). Con el bus diagnosticado como mal no se
+// toca: cada dirección agotaría su tiempo de espera, y ya se sabe que no contesta nadie.
+const setops::EscaneoI2c& escanear(uint32_t ahora_s) {
+  if (!escaneo_i2c.toca(ahora_s)) return escaneo_i2c;
+  escaneo_i2c.empezar(ahora_s);
+  if (bus.hay_fallo()) {
+    escaneo_i2c.terminar(false);
+    return escaneo_i2c;
+  }
+  const uint32_t inicio_ms = millis();
+  bool completo = true;
+  for (uint8_t direccion = setops::I2C_PRIMERA_DIRECCION;
+       direccion <= setops::I2C_ULTIMA_DIRECCION; direccion++) {
+    Wire.beginTransmission(direccion);
+    const uint8_t resultado = Wire.endTransmission();
+    if (resultado == WIRE_CONTESTA) {
+      escaneo_i2c.responde(direccion);
+    } else if (resultado != WIRE_NADIE) {
+      // Error del bus o tiempo agotado: seguir sería repetirlo en cada dirección.
+      completo = false;
+      break;
+    }
+    if (millis() - inicio_ms > ESCANEO_MAXIMO_MS) {
+      completo = direccion == setops::I2C_ULTIMA_DIRECCION;
+      break;
+    }
+  }
+  escaneo_i2c.terminar(completo);
+  return escaneo_i2c;
+}
+
+const std::string& serie_sht45() { return sht45_serie; }
+const std::string& serie_scd40() { return scd40_serie; }
 
 const setops::DiagnosticoBus& diagnostico_bus() { return bus; }
 const setops::SeguimientoSensor& seguimiento_sht45() { return sht45; }

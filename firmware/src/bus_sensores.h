@@ -4,6 +4,8 @@
 
 #include <stdint.h>
 
+#include <string>
+
 #include "bus.h"
 #include "sensores.h"
 
@@ -28,6 +30,13 @@ setops::ResultadoCalibracionCo2 recalibrar_co2(int referencia_ppm, uint32_t ahor
 // Último diagnóstico de las líneas del bus: se mide cada vez que los dos sensores dejan
 // de contestar y se borra en cuanto uno contesta.
 const setops::DiagnosticoBus& diagnostico_bus();
+
+// Para GET /api/placa. Escanea el bus si el último escaneo tiene ya un minuto (unos 25 ms,
+// 250 como mucho) y devuelve el último. Hay que llamarlo fuera del lazo de control.
+const setops::EscaneoI2c& escanear(uint32_t ahora_s);
+// Números de serie que dan los sensores; vacíos si aún no se han podido leer.
+const std::string& serie_sht45();
+const std::string& serie_scd40();
 
 const setops::SeguimientoSensor& seguimiento_sht45();
 const setops::LecturaSht45& lectura_sht45();

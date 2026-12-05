@@ -79,7 +79,8 @@ void iniciar(uint8_t polaridad_guardada) {
   // El pin ya está a nivel bajo; el PWM lo toma con el ciclo de trabajo a 0. Con relé
   // activo a nivel bajo se queda en digital (el nivel de reposo sería el alto).
   if (!activo_bajo(PIN_VENTILADOR)) {
-    ventilador_pwm = ledcAttach(PIN_VENTILADOR, VENTILADOR_PWM_HZ, VENTILADOR_PWM_BITS);
+    ventilador_pwm = ledcAttachChannel(PIN_VENTILADOR, VENTILADOR_PWM_HZ, VENTILADOR_PWM_BITS,
+                                       VENTILADOR_PWM_CANAL);
     if (ventilador_pwm) {
       ledcWrite(PIN_VENTILADOR, 0);
     } else {

@@ -1,5 +1,5 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
-//                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre]
+//                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
@@ -72,6 +72,8 @@ Uso: npm run simulador -- [opciones]
                       PUT /api/nombre (el panel explica cómo cambiarlo en el portal). Con
                       ella, el nombre se cambia en marcha y se vuelve a anunciar por mDNS,
                       pero no se guarda entre arranques del simulador.
+  --sin-placa         Imita un firmware anterior al 0.19.0: sin la capacidad «placa» ni
+                      GET /api/placa (la ficha de la placa).
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
   --fuera-de-servicio La última estación arranca fuera de servicio (montada pero sin usar:
                       no regula nada), si no tiene otra cosa guardada.
@@ -140,6 +142,7 @@ const { values } = parseArgs({
     "sin-prueba-fuera": { type: "boolean", default: false },
     "sin-rafagas": { type: "boolean", default: false },
     "sin-nombre": { type: "boolean", default: false },
+    "sin-placa": { type: "boolean", default: false },
     "fuera-de-servicio": { type: "boolean", default: false },
     "sin-mdns": { type: "boolean", default: false },
     datos: { type: "string", default: path.join("datos", "simulador") },
@@ -245,6 +248,7 @@ for (const [i, nombre] of nombres.entries()) {
     sinPruebaFuera: values["sin-prueba-fuera"],
     sinRafagas: values["sin-rafagas"],
     sinNombre: values["sin-nombre"],
+    sinPlaca: values["sin-placa"],
     claveOta,
     tokenEnEscrituras: values.token,
     ambiente,

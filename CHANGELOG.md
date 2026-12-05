@@ -11,6 +11,9 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Cliente de la ficha de la placa (`ClienteEstacion.placa()`, `GET /api/placa`), con su
+  validación, y el simulador la responde igual que el firmware (`--sin-placa` imita uno
+  anterior al 0.19.0). Todavía sin pantalla: es la base de la sección «Placas».
 - «Probar las salidas» ya no pide la contraseña de actualización si la web la tiene
   guardada; si no, se escribe una vez y la web la recuerda.
 - Modal de confirmación reutilizable (`dialogo-confirmar.tsx`: `DialogoConfirmar`,
@@ -360,6 +363,17 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.19.0. Ficha de la placa: `GET /api/placa` (solo lectura, sin token) y capacidad
+  `placa`. La placa se describe a sí misma: chip (modelo, revisión, núcleos, frecuencia,
+  flash, partición en marcha y versión del SDK), red (IP, nombre mDNS, SSID, canal y RSSI;
+  nunca la contraseña), bus I²C (pines, frecuencia y las direcciones que contestan en un
+  escaneo), cada sensor (si la caja lo lleva, si se detecta, su dirección o su pin, su
+  número de serie y sus fallos desde el arranque), cada salida (pin, instalada, polaridad,
+  PWM y canal) y los pines reservados (botón BOOT, LED, puerto serie y flash). El escaneo
+  del bus se hace al pedir la ficha, como mucho una vez por minuto y fuera del lazo de
+  control; con el bus averiado no se intenta. El firmware lee ahora el número de serie del
+  SHT45 y del SCD40 (este, en reposo, al arrancar su medida). El lazo de control y las
+  salvaguardas no cambian.
 - 0.18.0. La contraseña de actualización de `secrets.h` (`OTA_CLAVE`) se guarda en la
   memoria de la placa en el primer arranque, si no tiene ninguna: una placa flasheada por
   USB con ella queda lista para actualizarse por WiFi con cualquier binario posterior,

@@ -34,6 +34,7 @@ import {
   CAPACIDAD_REGISTRO,
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
+  CONEXIONES_SENSOR,
   ORIGEN_BUS,
   type CodigoBus,
   MOTIVO_FUERA_DE_SERVICIO,
@@ -53,6 +54,10 @@ import {
   type EstadoActuador,
   type EstadoEstacion,
   type FalloSensor,
+  type FichaPlaca,
+  type PinReservado,
+  type SalidaPlaca,
+  type SensorPlaca,
   type HistorialEstacion,
   type IdActuador,
   type InfoEstacion,
@@ -157,6 +162,8 @@ export interface OpcionesSimulador {
   sinRafagas?: boolean;
   /** Imita un firmware sin `PUT /api/nombre`: ni la capacidad `nombre` ni la ruta. */
   sinNombre?: boolean;
+  /** Imita un firmware anterior al 0.19.0: sin la capacidad `placa` ni `GET /api/placa`. */
+  sinPlaca?: boolean;
   /** Generador aleatorio, para tests deterministas. Manda sobre `semilla`. */
   aleatorio?: () => number;
   /** Semilla del ruido de las medidas: con la misma, la misma serie. Sin ella, `Math.random`. */
@@ -358,6 +365,25 @@ const MENSAJE_SIN_AGUA = "El flotador no detecta agua; los atomizadores quedan a
 /** GPIO de cada salida, los de `firmware/include/config.h`. */
 const PINES: Record<IdActuador, number> = { atomizador_a: 25, atomizador_b: 26, ventilador: 27, calentador: 33 };
 
+/** Lo que `GET /api/placa` cuenta de los pines, igual que `firmware/include/config.h`. */
+const PIN_I2C_SDA = 21;
+const PIN_I2C_SCL = 22;
+const I2C_FRECUENCIA_HZ = 100_000;
+const PIN_NIVEL_DEPOSITO = 32;
+const PIN_SONDA_SUSTRATO = 4;
+const DIRECCION_I2C: Record<SensorId, string> = { sht45: "0x44", scd40: "0x62" };
+/** Como el firmware: el bus se escanea como mucho una vez por minuto. */
+const PERIODO_ESCANEO_I2C_S = 60;
+/** Cada cuánto lee el firmware cada sensor: un sensor caído suma un fallo por lectura. */
+const PERIODO_LECTURA_S: Record<SensorId | "sustrato", number> = { sht45: 2, scd40: 1, sustrato: 5 };
+const PINES_RESERVADOS: PinReservado[] = [
+  { pin: 0, uso: "boton_boot" },
+  { pin: 1, uso: "serie_tx" },
+  { pin: 2, uso: "led" },
+  { pin: 3, uso: "serie_rx" },
+  ...[6, 7, 8, 9, 10, 11].map((pin) => ({ pin, uso: "flash" })),
+];
+
 /** Por qué no se admite una prueba de salida: el código de error de la API y su mensaje. */
 export type RechazoPrueba = { ok: false; codigo: string; mensaje: string };
 
@@ -393,6 +419,14 @@ export class EstacionSimulada {
   conServicio = true;
   /** Si es `false` imita un firmware sin `PUT /api/nombre` (anterior al 0.11.0): ni la capacidad ni la ruta. */
   conNombre = true;
+  /** Si es `false` imita un firmware anterior al 0.19.0: ni la capacidad `placa` ni la ruta. */
+  conPlaca = true;
+  /** El último escaneo del bus I²C (`GET /api/placa`); un reinicio lo olvida. */
+  private escaneoI2c: { hecho_s: number; completo: boolean; direcciones: string[] } | null = null;
+  /** Lecturas fallidas de cada sensor en rachas ya terminadas; las de la racha en curso se suman al contarlas. */
+  private fallosAcumulados: Record<SensorId | "sustrato", number> = { sht45: 0, scd40: 0, sustrato: 0 };
+  /** Veces que el flotador ha dado el depósito por vacío desde el arranque. */
+  private vecesSinAgua = 0;
   /** Para los tests: la «NVS» no deja guardar el nombre. */
   falloAlGuardarNombre = false;
   /**
@@ -540,6 +574,7 @@ export class EstacionSimulada {
     this.conPolaridad = this.conVentiladorPwm && !(opciones.sinPolaridad ?? false);
     this.conPruebaFuera = !(opciones.sinPruebaFuera ?? false);
     this.conNombre = !(opciones.sinNombre ?? false);
+    this.conPlaca = !(opciones.sinPlaca ?? false);
     this.ambiente = opciones.ambiente ?? "constante";
     this.fisica = opciones.fisica ?? "juguete";
     this.micelio = opciones.micelio ?? "medio";
@@ -843,6 +878,7 @@ export class EstacionSimulada {
         ...(this.conVentiladorPwm ? [CAPACIDADES.ventilador_pwm] : []),
         ...(this.conPolaridad ? [CAPACIDADES.polaridad] : []),
         ...(this.conServicio && this.conPruebaFuera ? [CAPACIDADES.prueba_fuera_de_servicio] : []),
+        ...(this.conPlaca ? [CAPACIDADES.placa] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -901,6 +937,10 @@ export class EstacionSimulada {
     this.pruebaEnCurso = null;
     this.finPrueba_s = {};
     this.nivel = null;
+    // Lo que cuenta la ficha de la placa también empieza de cero.
+    this.escaneoI2c = null;
+    this.fallosAcumulados = { sht45: 0, scd40: 0, sustrato: 0 };
+    this.vecesSinAgua = 0;
     // El historial vive en RAM, como en el firmware: un reinicio lo vacía.
     this.muestrasHistorial = [];
     this.minutoHistorial = minutoVacio();
@@ -942,6 +982,7 @@ export class EstacionSimulada {
   private leerFlotador(): void {
     if (!this.ajustes.deposito_sensor) {
       this.nivel = null;
+      this.vecesSinAgua = 0;
       return;
     }
     const lectura = this.sinAgua;
@@ -949,6 +990,7 @@ export class EstacionSimulada {
     if (!n) {
       // La primera lectura vale tal cual: sin agua no se espera a nada para apagar.
       this.nivel = { sinAgua: lectura, cambioDesde_s: null, desde_s: this.uptime_s };
+      this.vecesSinAgua = lectura ? 1 : 0;
       return;
     }
     if (lectura === n.sinAgua) {
@@ -959,6 +1001,7 @@ export class EstacionSimulada {
     if (this.uptime_s - n.cambioDesde_s < (n.sinAgua ? DEPOSITO_CON_AGUA_S : DEPOSITO_SIN_AGUA_S)) return;
     n.sinAgua = lectura;
     if (lectura) {
+      this.vecesSinAgua += 1;
       n.desde_s = n.cambioDesde_s;
       this.anotar("el flotador no detecta agua: atomizadores apagados");
     }
@@ -1008,13 +1051,136 @@ export class EstacionSimulada {
    */
   fallarSustrato(falla: boolean): void {
     if (falla && this.sustratoCaidoDesde_s === null) this.sustratoCaidoDesde_s = this.uptime_s;
-    if (!falla) this.sustratoCaidoDesde_s = null;
+    if (!falla && this.sustratoCaidoDesde_s !== null) {
+      this.fallosAcumulados.sustrato += this.fallosDeLaRacha("sustrato", this.sustratoCaidoDesde_s);
+      this.sustratoCaidoDesde_s = null;
+    }
+  }
+
+  /** Lecturas fallidas de una racha que empezó en `desde_s`: una por cada lectura que tocaba. */
+  private fallosDeLaRacha(s: SensorId | "sustrato", desde_s: number): number {
+    // Tras un reinicio el reloj vuelve a 0 y un sensor que ya fallaba conserva su `desde_s`.
+    return Math.floor(Math.max(0, this.uptime_s - desde_s) / PERIODO_LECTURA_S[s]) + 1;
+  }
+
+  /** Lecturas fallidas de un sensor desde el arranque, como `fallos` de `GET /api/placa`. */
+  private fallosDe(s: SensorId | "sustrato"): number {
+    const desde_s = s === "sustrato" ? this.sustratoCaidoDesde_s : (this.fallos.get(s) ?? null);
+    return this.fallosAcumulados[s] + (desde_s === null ? 0 : this.fallosDeLaRacha(s, desde_s));
+  }
+
+  /**
+   * Número de serie inventado pero estable: sale de la MAC, así que cada estación simulada
+   * tiene los suyos y no cambian entre arranques.
+   */
+  private serie(prefijo: string, cifras: number, desde = 0): string {
+    const hex = this.mac.replaceAll(":", "");
+    return (prefijo + (hex + hex + hex).slice(desde)).slice(0, cifras).toUpperCase();
+  }
+
+  /**
+   * `GET /api/placa`: la ficha de la placa. Como el firmware, escanea el bus I²C al pedirla
+   * si el último escaneo tiene ya un minuto; con el bus averiado no llega a recorrerlo.
+   */
+  placa(): FichaPlaca {
+    if (!this.escaneoI2c || this.uptime_s - this.escaneoI2c.hecho_s >= PERIODO_ESCANEO_I2C_S) {
+      this.escaneoI2c = {
+        hecho_s: this.uptime_s,
+        completo: this.falloBus === null,
+        direcciones: this.falloBus
+          ? []
+          : (["sht45", "scd40"] as const).filter((s) => !this.fallos.has(s)).map((s) => DIRECCION_I2C[s]),
+      };
+    }
+    const escaneo = this.escaneoI2c;
+    const sensorI2c = (s: SensorId, cifras: number, desde: number): SensorPlaca => {
+      const contesta = escaneo.direcciones.includes(DIRECCION_I2C[s]) || this.sensorOk(s);
+      return {
+        instalado: true,
+        detectado: contesta ? true : escaneo.completo ? false : null,
+        conexion: CONEXIONES_SENSOR.i2c,
+        direccion: DIRECCION_I2C[s],
+        // Como el firmware: la serie se olvida cuando el sensor deja de contestar.
+        serie: this.fallos.has(s) ? null : this.serie("", cifras, desde),
+        fallos: this.fallosDe(s),
+      };
+    };
+    const conFlotador = this.conDeposito && this.ajustes.deposito_sensor === true;
+    const conSonda = this.conSustrato && this.ajustes.sonda_sustrato === true;
+    const sondaDetectada = conSonda && this.sustratoCaidoDesde_s === null;
+    const salidas = {} as Record<IdActuador, SalidaPlaca>;
+    for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
+      // Solo el ventilador va por PWM, y no en un relé activo a nivel bajo.
+      const pwm = id === "ventilador" && this.conVentiladorPwm && !this.activoBajo.ventilador;
+      salidas[id] = {
+        pin: PINES[id],
+        instalado: a.instalado,
+        activo_bajo: this.activoBajo[id] ?? false,
+        pwm,
+        canal: pwm ? 0 : null,
+      };
+    }
+    return {
+      chip: {
+        modelo: "ESP32-D0WD-V3",
+        revision: 301,
+        nucleos: 2,
+        frecuencia_mhz: 240,
+        flash_bytes: 4 * 1024 * 1024,
+        particion: this.particion,
+        sdk: "simulador",
+      },
+      red: {
+        conectada: true,
+        ip: "127.0.0.1",
+        mdns: `setops-${this.nombre}.local`,
+        ssid: "simulador",
+        canal: 6,
+        // Sin tirar de this.aleatorio, para no mover la secuencia de los tests.
+        rssi_dbm: this.rssiBase_dbm,
+      },
+      i2c: {
+        sda: PIN_I2C_SDA,
+        scl: PIN_I2C_SCL,
+        frecuencia_hz: I2C_FRECUENCIA_HZ,
+        escaneo: {
+          edad_s: this.uptime_s - escaneo.hecho_s,
+          completo: escaneo.completo,
+          direcciones: [...escaneo.direcciones],
+        },
+      },
+      sensores: {
+        sht45: sensorI2c("sht45", 8, 4),
+        scd40: sensorI2c("scd40", 12, 7),
+        deposito: {
+          instalado: conFlotador,
+          detectado: null,
+          conexion: CONEXIONES_SENSOR.digital,
+          pin: PIN_NIVEL_DEPOSITO,
+          serie: null,
+          fallos: conFlotador ? this.vecesSinAgua : 0,
+        },
+        sustrato: {
+          instalado: conSonda,
+          detectado: conSonda ? sondaDetectada : null,
+          conexion: CONEXIONES_SENSOR.un_hilo,
+          pin: PIN_SONDA_SUSTRATO,
+          serie: sondaDetectada ? this.serie("28", 16) : null,
+          fallos: conSonda ? this.fallosDe("sustrato") : 0,
+        },
+      },
+      salidas,
+      pines_reservados: structuredClone(PINES_RESERVADOS),
+    };
   }
 
   /** Hace fallar (o recuperarse) un sensor. */
   fallar(s: SensorId, falla: boolean): void {
     if (falla && !this.fallos.has(s)) this.fallos.set(s, this.uptime_s);
-    if (!falla) this.fallos.delete(s);
+    if (!falla && this.fallos.has(s)) {
+      this.fallosAcumulados[s] += this.fallosDeLaRacha(s, this.fallos.get(s)!);
+      this.fallos.delete(s);
+    }
     // Un fallo vuelve a empezar la cuenta de los 3 minutos estables.
     if (s === "scd40") this.scd40EstableDesde_s = this.uptime_s;
   }
@@ -1659,6 +1825,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       ...(estacion.conNombre ? { "/api/nombre": ["PUT"] } : {}),
       ...(estacion.conHistorial ? { "/api/historial": ["GET"] } : {}),
       ...(estacion.conRegistro ? { "/api/registro": ["GET"] } : {}),
+      ...(estacion.conPlaca ? { "/api/placa": ["GET"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -1677,6 +1844,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/ajustes") return enviar(res, 200, estacion.ajustes);
       if (ruta === "/api/servicio") return enviar(res, 200, estacion.servicio());
       if (ruta === "/api/registro") return enviar(res, 200, estacion.registroArranques());
+      if (ruta === "/api/placa") return enviar(res, 200, estacion.placa());
       if (ruta === "/api/historial") {
         const consulta = validarConsultaHistorial(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
         if (!consulta.ok) {

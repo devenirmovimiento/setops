@@ -4,12 +4,13 @@
 
 #include <stdint.h>
 
-#define SETOPS_VERSION "0.18.0"
+#define SETOPS_VERSION "0.19.0"
 #define SETOPS_HARDWARE "esp32-devkit-38"
 
 // Bus I2C compartido por el SHT45 (0x44) y el SCD40 (0x62).
 constexpr uint8_t PIN_I2C_SDA = 21;
 constexpr uint8_t PIN_I2C_SCL = 22;
+constexpr uint32_t I2C_FRECUENCIA_HZ = 100000;
 
 // Salidas de los actuadores (puerta de los MOSFET; nivel alto = encendido, salvo las
 // que el ajuste `salidas_activas_bajo` marque como activas a nivel bajo).
@@ -24,6 +25,8 @@ constexpr uint8_t PIN_CALENTADOR = 33;
 // PWM: un relé no conmuta a esa frecuencia y el ventilador va siempre al 100 %.
 constexpr uint32_t VENTILADOR_PWM_HZ = 25000;
 constexpr uint8_t VENTILADOR_PWM_BITS = 10;
+// Canal del periférico LEDC. Es el único PWM de la placa; `GET /api/placa` lo cuenta.
+constexpr uint8_t VENTILADOR_PWM_CANAL = 0;
 
 // Polaridad de fábrica de cada salida: 1 = se activa con el pin a nivel bajo (módulos de
 // relé que cierran con la entrada a masa y no traen puente H/L; la carga va al borne NO).
@@ -72,3 +75,14 @@ constexpr uint32_t PERRO_GUARDIAN_MS = 30000;
 
 // Botón BOOT de la placa: mantenerlo pulsado abre el portal de configuración.
 constexpr uint8_t PIN_BOTON_PORTAL = 0;
+
+// Pines que el firmware no usa pero tampoco están libres; `GET /api/placa` los da en
+// `pines_reservados` junto con el botón BOOT para que nadie cablee nada en ellos.
+// LED de la placa en las DevKit que lo traen; además es un pin de arranque (strapping).
+constexpr uint8_t PIN_LED_PLACA = 2;
+// Puerto serie del USB (registro por el monitor serie y flasheo).
+constexpr uint8_t PIN_SERIE_TX = 1;
+constexpr uint8_t PIN_SERIE_RX = 3;
+// CLK, SD0, SD1, SD2, SD3 y CMD: van a la memoria flash (docs/hardware.md).
+constexpr uint8_t PIN_FLASH_PRIMERO = 6;
+constexpr uint8_t PIN_FLASH_ULTIMO = 11;

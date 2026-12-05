@@ -137,6 +137,32 @@ void test_lecturas_espaciadas_tambien_cuentan_el_tiempo() {
   TEST_ASSERT_TRUE(deposito.sin_agua());
 }
 
+void test_cuenta_las_veces_que_se_queda_sin_agua() {
+  leer(true, 0, 10);
+  TEST_ASSERT_EQUAL_UINT32(0, deposito.veces_sin_agua());
+  // Un parpadeo que no llega a durar no cuenta.
+  leer(false, 11, 13);
+  leer(true, 14, 20);
+  TEST_ASSERT_EQUAL_UINT32(0, deposito.veces_sin_agua());
+  leer(false, 21, 21 + DEPOSITO_SIN_AGUA_S);
+  TEST_ASSERT_TRUE(deposito.sin_agua());
+  TEST_ASSERT_EQUAL_UINT32(1, deposito.veces_sin_agua());
+  // Mientras sigue vacío no vuelve a contar.
+  leer(false, 30, 100);
+  TEST_ASSERT_EQUAL_UINT32(1, deposito.veces_sin_agua());
+  leer(true, 101, 101 + DEPOSITO_CON_AGUA_S);
+  TEST_ASSERT_FALSE(deposito.sin_agua());
+  leer(false, 200, 200 + DEPOSITO_SIN_AGUA_S);
+  TEST_ASSERT_EQUAL_UINT32(2, deposito.veces_sin_agua());
+  // Quitar el sensor lo olvida todo.
+  deposito.actualizar(false, false, 300);
+  TEST_ASSERT_EQUAL_UINT32(0, deposito.veces_sin_agua());
+  // Y arrancar (o activarlo) ya sin agua cuenta como una.
+  deposito.actualizar(true, false, 301);
+  TEST_ASSERT_TRUE(deposito.sin_agua());
+  TEST_ASSERT_EQUAL_UINT32(1, deposito.veces_sin_agua());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_sin_sensor_nunca_falta_el_agua);
@@ -150,5 +176,6 @@ int main(int, char**) {
   RUN_TEST(test_desactivar_el_sensor_lo_olvida_y_activarlo_empieza_de_cero);
   RUN_TEST(test_aguanta_el_desbordamiento_del_reloj);
   RUN_TEST(test_lecturas_espaciadas_tambien_cuentan_el_tiempo);
+  RUN_TEST(test_cuenta_las_veces_que_se_queda_sin_agua);
   return UNITY_END();
 }
