@@ -11,6 +11,19 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Salud de cada placa a lo largo del tiempo: la ficha de `/placas/<id>` gana el bloque
+  «Salud», con los últimos 30 días. Por sensor (SHT45, SCD40 y la sonda del sustrato si la
+  hay), el porcentaje de lecturas válidas, los fallos y las recuperaciones que vio el
+  recolector, cuántos huecos de más de 5 minutos hubo y el más largo (en profundidad, los
+  tres más largos con su causa: el sensor no daba dato, o la web no recibió lecturas de la
+  caja); aparte, los fallos y recuperaciones del bus I²C. La señal WiFi va en una gráfica
+  (media de cada hora, con su tabla), con los reinicios de la placa marcados y listados con
+  su motivo, y las veces que la estación dejó de responder. Con dos o más cajas, compara
+  sus lecturas en las horas en que las dos estaban en consigna con el mismo objetivo y
+  señala, como indicio y no como diagnóstico, una diferencia sostenida de humedad,
+  temperatura o CO₂. La señal por minuto ya se guardaba; la migración 25 la añade a los
+  resúmenes por hora (y completa los que ya había con las lecturas que queden), para que
+  la gráfica no dependa de la retención.
 - Paleta de comandos y búsqueda global: Ctrl+K (⌘K en Mac) o «Buscar», arriba de la barra
   lateral, abren un buscador que encuentra cultivos (en curso y cerrados), estaciones,
   tareas, recetas, especies, anotaciones del diario (por su texto) y las páginas de la web

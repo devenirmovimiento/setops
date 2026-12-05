@@ -9,7 +9,8 @@
 // una serie ya calculada (el VPD, src/lib/psicrometria.ts), y la consigna puede faltar.
 // Puede llevar una segunda serie (la temperatura del sustrato junto a la del aire), con
 // otro trazo y una leyenda en texto: solo se dibuja si tiene algún dato en el periodo. Los cambios de fase y las cosechas del diario
-// de cultivo van como líneas verticales, también listadas en texto.
+// de cultivo van como líneas verticales, también listadas en texto; igual los reinicios de
+// la placa en la gráfica de su señal WiFi (bloque «Salud» de /placas/<id>).
 
 import {
   escalaY,
@@ -23,9 +24,9 @@ import {
   tramos,
   tramosActividad,
   valoresPorHora,
+  type MarcaGrafica,
   type PuntoSerie,
 } from "@/lib/grafica";
-import type { MarcaCultivo } from "@/lib/cultivos";
 import type { PuntoHistorico } from "@/lib/historico";
 import { LecturaGrafica } from "./lectura-grafica";
 
@@ -77,7 +78,9 @@ type Props = Datos & {
    */
   actuadores?: ActuadorFranja[];
   /** Cambios de fase y cosechas de los cultivos de la estación: líneas verticales. */
-  marcas?: MarcaCultivo[];
+  marcas?: MarcaGrafica[];
+  /** De dónde salen las marcas, para el texto alternativo. Por defecto, «Diario». */
+  tituloMarcas?: string;
   /** Frase que explica la magnitud, bajo el título. */
   nota?: string;
   /**
@@ -196,7 +199,7 @@ export function Grafica(props: Props) {
     ...m,
     texto: `${m.etiqueta}, ${fechaHora(m.t, zona)}`,
   }));
-  const etiquetaMarcas = marcas.length ? `. Diario: ${marcas.map((m) => m.texto).join(". ")}` : "";
+  const etiquetaMarcas = marcas.length ? `. ${props.tituloMarcas ?? "Diario"}: ${marcas.map((m) => m.texto).join(". ")}` : "";
 
   return (
     <figure className={`grafica ${tono}`}>
@@ -305,6 +308,8 @@ export function Grafica(props: Props) {
               <line x1={m.x.toFixed(1)} x2={m.x.toFixed(1)} y1={M.arr} y2={ALTO - M.aba} />
               {m.tipo === "cosecha" ? (
                 <circle cx={m.x.toFixed(1)} cy={M.arr + 3} r={3} />
+              ) : m.tipo === "reinicio" ? (
+                <path d={`M${m.x.toFixed(1)},${M.arr}l3.5,3.5l-3.5,3.5l-3.5,-3.5z`} />
               ) : (
                 <path d={`M${(m.x - 3.5).toFixed(1)},${M.arr}h7l-3.5,6z`} />
               )}

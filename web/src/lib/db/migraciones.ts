@@ -515,6 +515,27 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX tareas_estacion ON tareas (estacion_id);
     `,
   },
+  {
+    id: 25,
+    nombre: "señal WiFi en los agregados horarios",
+    sql: `
+      -- Salud de la placa (src/lib/salud.ts): la señal WiFi de cada hora, para que su
+      -- gráfica no dependa de las filas por minuto, que la retención borra. La señal por
+      -- minuto ya se guardaba (lecturas.wifi_rssi_dbm, migración 5); _n dice cuántas filas
+      -- de la hora la traían (0 = sin dato: filas antiguas o recuperadas de la placa).
+      ALTER TABLE lecturas_hora ADD COLUMN wifi_rssi_dbm_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN wifi_rssi_dbm_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN wifi_rssi_dbm_max REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN wifi_rssi_dbm_n INTEGER NOT NULL DEFAULT 0;
+      -- Las horas ya resumidas se completan con las filas por minuto que queden.
+      UPDATE lecturas_hora
+         SET (wifi_rssi_dbm_media, wifi_rssi_dbm_min, wifi_rssi_dbm_max, wifi_rssi_dbm_n) = (
+               SELECT AVG(l.wifi_rssi_dbm), MIN(l.wifi_rssi_dbm), MAX(l.wifi_rssi_dbm), COUNT(l.wifi_rssi_dbm)
+                 FROM lecturas l
+                WHERE l.estacion_id = lecturas_hora.estacion_id
+                  AND l.ts >= lecturas_hora.hora AND l.ts < lecturas_hora.hora + 3600);
+    `,
+  },
 ];
 
 /**
