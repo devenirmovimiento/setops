@@ -29,15 +29,19 @@ function impedimento(
 
 /**
  * Tabla de las salidas con sus dos pruebas (`POST /api/prueba`): encender 5 s y parpadear
- * 3 veces. `estado` es el último leído de la estación. La contraseña de actualización se
- * escribe en cada envío: el formulario se vacía al terminar y la web no la guarda.
+ * 3 veces. `estado` es el último leído de la estación. La estación pide su contraseña de
+ * actualización en cada prueba: si la web la tiene guardada la pone ella y aquí no se pide;
+ * si no, se escribe una vez y, salvo que se desmarque, la web la recuerda.
  */
 export function FormularioPrueba({
   estacionId,
   estado,
   fueraPermitida = false,
+  tieneClave = false,
 }: {
   estacionId: number;
+  /** La web tiene guardada la contraseña de actualización de la estación: no se pide. */
+  tieneClave?: boolean;
   estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio">;
   /** El firmware admite la prueba con la caja fuera de servicio (capacidad `prueba_fuera_de_servicio`). */
   fueraPermitida?: boolean;
@@ -48,24 +52,53 @@ export function FormularioPrueba({
   return (
     <form action={accion} className="formulario-prueba" data-prueba={estado.prueba?.activa ? "activa" : "no"}>
       <input type="hidden" name="estacion_id" value={estacionId} />
-      <div className="campo">
-        <label htmlFor="prueba-clave">Contraseña de actualización de la estación</label>
-        <input
-          id="prueba-clave"
-          name="clave"
-          type="password"
-          required
-          minLength={8}
-          maxLength={64}
-          autoComplete="off"
-          disabled={enviando}
-          aria-describedby="prueba-clave-ayuda"
-        />
-        <small id="prueba-clave-ayuda" className="ayuda">
-          La que se puso en el portal de configuración de la caja. Hay que escribirla en cada prueba: la web no la
-          guarda.
-        </small>
-      </div>
+      {tieneClave ? (
+        <details className="otra-clave" data-clave="guardada">
+          <summary>La web usa la contraseña de la estación que tiene guardada</summary>
+          <div className="campo">
+          <label htmlFor="prueba-clave">Contraseña de actualización de la estación</label>
+          <input
+            id="prueba-clave"
+            name="clave"
+            type="password"
+            
+            minLength={8}
+            maxLength={64}
+            autoComplete="off"
+            disabled={enviando}
+            aria-describedby="prueba-clave-ayuda"
+          />
+          <small id="prueba-clave-ayuda" className="ayuda">
+            Solo si la guardada ya no vale (la estación responde que no es correcta): escribe la nueva y la web la
+            usará en esta prueba.
+          </small>
+          </div>
+        </details>
+      ) : (
+        <div className="aparece" data-clave="pedida">
+          <div className="campo">
+          <label htmlFor="prueba-clave">Contraseña de actualización de la estación</label>
+          <input
+            id="prueba-clave"
+            name="clave"
+            type="password"
+            required
+            minLength={8}
+            maxLength={64}
+            autoComplete="off"
+            disabled={enviando}
+            aria-describedby="prueba-clave-ayuda"
+          />
+          <small id="prueba-clave-ayuda" className="ayuda">
+            La que se puso en el portal de configuración de la caja: la estación la pide en cada prueba.
+          </small>
+          </div>
+          <label className="casilla">
+            <input type="checkbox" name="recordar" value="si" defaultChecked /> Recordarla en la web, para no volver a
+            escribirla (ni aquí ni al actualizar el firmware)
+          </label>
+        </div>
+      )}
       <div className="tabla-desplazable tabla-prueba">
         <table>
           <caption>Salidas de la placa y lo que el firmware pone ahora en cada pin</caption>

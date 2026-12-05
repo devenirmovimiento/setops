@@ -966,9 +966,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   está en pausa o la salida en pausa de seguridad. Enciende la
   salida de verdad y sin mirar los sensores, y la sección lo advierte; debajo explica
   qué significa cada resultado (el LED no cambia, cambia pero la carga no, va al revés).
-  Pide la **contraseña de actualización** de la estación en cada envío, tenga o no token:
-  viaja solo en esa petición, el formulario se vacía al terminar y la web no la guarda
-  ni la anota. Cada prueba aceptada deja un evento; los rechazos de la estación (falta
+  La estación exige su **contraseña de actualización** en cada prueba, tenga o no token. Si
+  la web la tiene guardada (la misma que usa para actualizar el firmware), la pone ella y
+  no se pide; si no, se escribe una vez y, salvo que se desmarque «Recordarla», la web la
+  guarda cuando la estación la acepta. Nunca se anota. Cada prueba aceptada deja un evento; los rechazos de la estación (falta
   1 min para repetir, contraseña incorrecta, estación sin contraseña) salen con su motivo.
   Pasos al cablear: «Comprobar cada salida recién cableada» en
   [docs/hardware.md](../docs/hardware.md).

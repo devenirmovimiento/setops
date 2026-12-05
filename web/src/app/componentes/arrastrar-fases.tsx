@@ -8,6 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cambiarDeFase } from "../cultivos/acciones";
+import { useConfirmacion } from "./dialogo-confirmar";
 
 interface Arrastrado {
   id: string;
@@ -27,6 +28,7 @@ function destinoDe(e: DragEvent, arrastrado: Arrastrado | null): HTMLElement | n
 export function ArrastrarFases() {
   const router = useRouter();
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
+  const { confirmar, dialogo } = useConfirmacion();
 
   useEffect(() => {
     let arrastrado: Arrastrado | null = null;
@@ -64,7 +66,7 @@ export function ArrastrarFases() {
         if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
       }
     };
-    const alSoltar = (e: DragEvent) => {
+    const alSoltar = async (e: DragEvent) => {
       const paso = destinoDe(e, arrastrado);
       const cultivo = arrastrado;
       terminar();
@@ -73,10 +75,20 @@ export function ArrastrarFases() {
       const fase = paso.dataset.fase ?? "esa fase";
       const receta = paso.dataset.recetaNombre ?? "";
       const otraReceta = paso.dataset.recetaId !== cultivo.receta;
-      const pregunta = otraReceta
-        ? `¿Pasar «${cultivo.nombre}» a la receta «${receta}», en la fase «${fase}»? Se cancelan sus cambios de fase pendientes y se programan los de esa receta desde ahí.`
-        : `¿Pasar «${cultivo.nombre}» a la fase «${fase}»? La fase empieza ahora; se cancelan sus cambios de fase pendientes y se reprograman los siguientes.`;
-      if (!window.confirm(pregunta)) return;
+      const aceptado = await confirmar(
+        otraReceta
+          ? {
+              titulo: `¿Pasar «${cultivo.nombre}» a la receta «${receta}», en la fase «${fase}»?`,
+              texto: "Se cancelan sus cambios de fase pendientes y se programan los de esa receta desde ahí.",
+              confirmar: "Cambiar de receta",
+            }
+          : {
+              titulo: `¿Pasar «${cultivo.nombre}» a la fase «${fase}»?`,
+              texto: "La fase empieza ahora; se cancelan sus cambios de fase pendientes y se reprograman los siguientes.",
+              confirmar: "Cambiar de fase",
+            },
+      );
+      if (!aceptado) return;
       const datos = new FormData();
       datos.set("cultivo", cultivo.id);
       datos.set("receta", paso.dataset.recetaId!);
@@ -101,11 +113,14 @@ export function ArrastrarFases() {
       document.removeEventListener("dragend", terminar);
       terminar();
     };
-  }, [router]);
+  }, [router, confirmar]);
 
   return (
-    <p className={mensaje ? (mensaje.ok ? "resultado-arrastre" : "resultado-arrastre error") : "solo-lector"} role="status" data-resultado-arrastre>
+    <>
+      {dialogo}
+      <p className={mensaje ? (mensaje.ok ? "resultado-arrastre" : "resultado-arrastre error") : "solo-lector"} role="status" data-resultado-arrastre>
       {mensaje?.texto ?? ""}
     </p>
+    </>
   );
 }

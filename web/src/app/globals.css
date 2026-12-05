@@ -1350,6 +1350,64 @@ label.boton.secundario {
 
 /* Confirmación en dos pasos para borrar (componentes/boton-confirmar.tsx): el summary
    parece un botón discreto y, al abrirse, enseña lo que se pierde y «Sí, borrar». */
+/* Modal de confirmación (dialogo-confirmar.tsx): centrado, sobre un fondo que oscurece la
+   página. Lo usan los botones que preguntan antes de borrar y los arrastres. */
+.dialogo {
+  width: min(calc(100vw - var(--espacio-7)), 30rem);
+  padding: 0;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+  color: var(--tinta);
+  animation: entrar var(--mov) var(--curva);
+}
+
+.dialogo::backdrop {
+  background: color-mix(in srgb, var(--tinta) 45%, transparent);
+  animation: aclarar var(--mov) var(--curva);
+}
+
+.dialogo-cuerpo {
+  display: grid;
+  gap: var(--espacio-4);
+  padding: var(--espacio-6);
+}
+
+.dialogo-cuerpo h2,
+.dialogo-cuerpo p,
+.dialogo-cuerpo form {
+  margin: 0;
+}
+
+.dialogo-cuerpo h2 {
+  font-size: var(--letra-titulo);
+  overflow-wrap: anywhere;
+}
+
+.dialogo-texto {
+  display: grid;
+  gap: var(--espacio-3);
+  color: var(--suave);
+}
+
+.dialogo-botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-3);
+  margin-top: var(--espacio-3);
+}
+
+.otra-clave summary {
+  cursor: pointer;
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.otra-clave[open] summary {
+  margin-bottom: var(--espacio-4);
+}
+
 .boton-confirmar summary {
   cursor: pointer;
   color: var(--suave);
