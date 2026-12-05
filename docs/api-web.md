@@ -64,6 +64,7 @@ curl -H "Authorization: Bearer $SETOPS_API_TOKEN" http://setops.lan:3000/api/v1/
     {
       "id": 1,
       "nombre": "caja1",
+      "nombre_red": "caja1",
       "mac": "24:6F:28:AA:BB:01",
       "conexion": "conectada",
       "ultimo_dato": "2026-12-04T11:59:56.000Z",
@@ -85,6 +86,7 @@ curl -H "Authorization: Bearer $SETOPS_API_TOKEN" http://setops.lan:3000/api/v1/
 
 | Campo | Qué es |
 |---|---|
+| `nombre`, `nombre_red` | `nombre` es el que se ve en la web, que puede ser uno puesto a mano («Caja 1 · Gírgola»); `nombre_red`, el de la placa, con el que se anuncia (`setops-<nombre_red>.local`). Sin nombre puesto a mano son iguales. |
 | `conexion` | `conectada` (respondió hace menos de 25 s), `desconectada` o `comprobando` (la web aún no la ha sondeado desde que arrancó). |
 | `ultimo_dato` | Hora de la última respuesta buena de la estación; `null` si no ha respondido nunca desde que arrancó la web. |
 | `edad_dato_s` | Segundos desde `ultimo_dato`; `null` sin dato. |
@@ -106,6 +108,7 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 {
   "id": 1,
   "nombre": "caja1",
+  "nombre_red": "caja1",
   "mac": "24:6F:28:AA:BB:01",
   "version_firmware": "0.4.0",
   "generado_en": "2026-12-04T12:00:00.000Z",

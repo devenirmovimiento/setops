@@ -1,0 +1,99 @@
+// Iconos de la barra lateral: uno por entrada (src/lib/navegacion.ts), dibujados a mano en
+// SVG para no depender de una librería. Toman el color del texto (`currentColor`) y son
+// decorativos: el nombre de la entrada está al lado, o en su `title` con la barra plegada.
+
+import type { ReactNode } from "react";
+
+const TRAZOS: Record<string, ReactNode> = {
+  // Panel: cuatro bloques.
+  panel: (
+    <>
+      <rect x="3" y="3" width="6" height="8" rx="1" />
+      <rect x="11" y="3" width="6" height="5" rx="1" />
+      <rect x="3" y="13" width="6" height="4" rx="1" />
+      <rect x="11" y="10" width="6" height="7" rx="1" />
+    </>
+  ),
+  // Cultivos: una seta.
+  cultivos: (
+    <>
+      <path d="M3 10a7 6 0 0 1 14 0z" />
+      <path d="M8 10v5a2 2 0 0 0 4 0v-5" />
+    </>
+  ),
+  // Recetas: una lista con pasos.
+  recetas: (
+    <>
+      <path d="M7 5h10M7 10h10M7 15h10" />
+      <circle cx="3.5" cy="5" r="0.75" />
+      <circle cx="3.5" cy="10" r="0.75" />
+      <circle cx="3.5" cy="15" r="0.75" />
+    </>
+  ),
+  // Especies: un libro abierto.
+  especies: (
+    <>
+      <path d="M10 5c-2-1.5-4.5-1.5-7-1v11c2.5-.5 5-.5 7 1 2-1.5 4.5-1.5 7-1V4c-2.5-.5-5-.5-7 1z" />
+      <path d="M10 5v11" />
+    </>
+  ),
+  // Todas las estaciones: dos cajas apiladas.
+  todas: (
+    <>
+      <rect x="3" y="3" width="14" height="6" rx="1" />
+      <rect x="3" y="11" width="14" height="6" rx="1" />
+      <path d="M6 6h2M6 14h2" />
+    </>
+  ),
+  // Una estación: una caja con su tapa.
+  estacion: (
+    <>
+      <path d="M3 7l7-4 7 4v7l-7 4-7-4z" />
+      <path d="M3 7l7 4 7-4M10 11v7" />
+    </>
+  ),
+  // Mantenimiento de una estación: una llave inglesa.
+  mantenimiento: <path d="M12.5 3a4.5 4.5 0 0 0-4.200 6.100L3 14.400V17h2.600l5.300-5.300A4.5 4.5 0 0 0 17 7.5l-2.800 2.800-2.5-2.5L14.5 5a4.5 4.5 0 0 0-2-2z" />,
+  // Informes: unas barras.
+  informes: (
+    <>
+      <path d="M3 17h14" />
+      <path d="M5.5 17v-6M10 17V5M14.5 17v-9" />
+    </>
+  ),
+  // Sistema: unos ajustes (tres mandos).
+  sistema: (
+    <>
+      <path d="M3 6h7M14 6h3M3 14h3M10 14h7" />
+      <circle cx="12" cy="6" r="2" />
+      <circle cx="8" cy="14" r="2" />
+    </>
+  ),
+};
+
+/** La clave del icono de una entrada: su `id`, sin el número de la estación. */
+export function iconoDe(idEntrada: string): keyof typeof TRAZOS {
+  const clave = idEntrada.replace(/-\d+$/, "");
+  return clave in TRAZOS ? clave : "estacion";
+}
+
+export function IconoNav({ entrada }: { entrada: string }) {
+  return (
+    <svg
+      className="icono-nav"
+      data-icono={iconoDe(entrada)}
+      viewBox="0 0 20 20"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {TRAZOS[iconoDe(entrada)]}
+    </svg>
+  );
+}

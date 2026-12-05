@@ -531,8 +531,13 @@ describe("web contra el simulador", () => {
 
   it("la cabecera marca la sección actual y la portada no lleva administración", async () => {
     const actual = (pagina: string) =>
-      /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
+      /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/
+        .exec(pagina)?.[1]
+        .match(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)</)?.[1];
     const portada = await html("/estaciones");
+    // Cada entrada lleva su icono, y el botón de plegar la barra está junto a la marca.
+    expect(portada).toMatch(/<svg class="icono-nav" data-icono="panel"/);
+    expect(portada).toMatch(/<form[^>]*class="plegar-barra"/);
     expect(actual(portada)).toBe("Todas");
     expect(actual(await html("/"))).toBe("Panel");
     expect(portada).not.toContain("Copia de seguridad");

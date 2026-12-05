@@ -104,7 +104,7 @@ function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
 }
 
 function identidad(e: Estacion) {
-  return { id: e.id, nombre: e.nombre, mac: e.mac };
+  return { id: e.id, nombre: e.nombre, nombre_red: e.nombre_red, mac: e.mac };
 }
 
 /** `GET /api/v1/estaciones`. */

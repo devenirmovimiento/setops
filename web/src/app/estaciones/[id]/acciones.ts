@@ -51,7 +51,9 @@ import {
   buscarEstacion,
   clienteDe,
   guardarToken,
+  NombreWebInvalido,
   otrasConNombre,
+  ponerNombreWeb,
   pideToken,
   renombrarEstacion,
   tieneCapacidad,
@@ -643,6 +645,36 @@ export interface EstadoAccionNombre {
 }
 
 /**
+ * Pone (o quita, con el campo vacío) el nombre con el que la estación se ve en la web. No
+ * habla con la placa: su nombre de red no cambia.
+ */
+export async function cambiarNombreWeb(
+  _previo: EstadoAccionNombre | null,
+  datos: FormData,
+): Promise<EstadoAccionNombre> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  try {
+    const estacion = Number.isInteger(id) ? ponerNombreWeb(id, String(datos.get("nombre") ?? "")) : null;
+    if (!estacion) return { ok: false, mensaje: "Esa estación ya no está dada de alta.", marca: Date.now() };
+    // El nombre sale en la barra lateral y en casi todas las páginas.
+    revalidatePath("/", "layout");
+    return {
+      ok: true,
+      mensaje: estacion.nombre_propio
+        ? `En la web se llama ahora «${estacion.nombre}». En la red sigue siendo setops-${estacion.nombre_red}.local.`
+        : `Vuelve a verse con el nombre de la placa: «${estacion.nombre}».`,
+      nombre: estacion.nombre,
+      marca: Date.now(),
+    };
+  } catch (e) {
+    if (e instanceof NombreWebInvalido) return { ok: false, mensaje: `No se ha cambiado nada: ${e.message}`, marca: Date.now() };
+    console.error(e);
+    return { ok: false, mensaje: "No se ha podido guardar el nombre por un error de la web.", marca: Date.now() };
+  }
+}
+
+/**
  * Cambia el nombre de la estación con `PUT /api/nombre`. Valida antes con el mismo
  * criterio que la estación y que su portal; si la estación lo acepta, apunta el nombre
  * nuevo en la base al momento (y la dirección, si era su nombre mDNS) sin esperar al
@@ -673,7 +705,8 @@ export async function cambiarNombre(
   }
   const validado = validarNombre(String(datos.get("nombre") ?? ""));
   if (!validado.ok) return respuesta(false, `No se ha cambiado nada: ${validado.mensaje}`);
-  const anterior = estacion.nombre;
+  // El de la placa: el que se ve en la web puede ser otro, puesto a mano.
+  const anterior = estacion.nombre_red;
   if (validado.nombre === anterior) {
     return respuesta(true, `La estación ya se llama «${anterior}»: no hay nada que cambiar.`, { nombre: anterior });
   }

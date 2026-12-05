@@ -14,6 +14,7 @@ import { rutaSeccion } from "@/lib/secciones-estacion";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas } from "./componentes/alertas";
+import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
 import { AutoRefresco } from "./componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "./componentes/avisos";
 import { Insignia, Vacio } from "./componentes/compartidos";
@@ -108,11 +109,28 @@ export default async function Panel({
         </Vacio>
       ) : null}
 
+      {conCultivo.length > 0 && cajas.length > 1 ? (
+        <>
+          <p className="meta" data-ayuda-arrastre>
+            Para trasladar un cultivo, arrástralo a otra caja con sitio (o usa «Trasladar a otra caja» en su página).
+          </p>
+          <ArrastrarCultivos />
+        </>
+      ) : null}
+
       <div className="panel-cultivos">
         {conCultivo.map((c) => {
           const fuera = fueraDeServicio(c.vivo.estado);
           return (
-            <section className="bloque-caja tarjeta" key={c.estacion.id} data-caja={c.estacion.nombre}>
+            <section
+              className="bloque-caja tarjeta"
+              key={c.estacion.id}
+              data-caja={c.estacion.nombre}
+              // Destino del arrastre de un cultivo (arrastrar-cultivos.tsx).
+              data-soltar-caja={c.estacion.id}
+              data-caja-nombre={c.estacion.nombre}
+              data-plazas-libres={c.estacion.plazas - c.cultivos.length}
+            >
               <div className="tarjeta-cabecera">
                 <h2>
                   <Link href={`/estaciones/${c.estacion.id}`}>{c.estacion.nombre}</Link>
@@ -158,7 +176,15 @@ export default async function Panel({
                     const ultima = listarAnotaciones(cultivo.id)[0];
                     const eficiencia = porcentaje(cultivo.eficiencia_pct);
                     return (
-                      <li className="cultivo-en-marcha" key={cultivo.id} data-cultivo={cultivo.nombre}>
+                      <li
+                        className="cultivo-en-marcha"
+                        key={cultivo.id}
+                        data-cultivo={cultivo.nombre}
+                        // Se arrastra a otra caja para trasladarlo.
+                        draggable={cajas.length > 1}
+                        data-cultivo-id={cultivo.id}
+                        data-caja-id={c.estacion.id}
+                      >
                         <div className="tarjeta-cabecera">
                           <h3>
                             <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>
@@ -279,7 +305,12 @@ export default async function Panel({
                 {conSitio.map((c) => {
                   const libres = c.estacion.plazas - c.cultivos.length;
                   return (
-                    <li key={c.estacion.id}>
+                    <li
+                      key={c.estacion.id}
+                      data-soltar-caja={c.estacion.id}
+                      data-caja-nombre={c.estacion.nombre}
+                      data-plazas-libres={libres}
+                    >
                       <span>
                         <Link href={`/estaciones/${c.estacion.id}`}>{c.estacion.nombre}</Link>:{" "}
                         {libres === 1 ? "una plaza libre" : `${libres} plazas libres`}

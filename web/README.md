@@ -348,6 +348,14 @@ de lo que se toca de vez en cuando:
 | **Estaciones** | Todas (`/estaciones`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar |
 | **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`) | El mantenimiento, la configuración y el registro de cada caja, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
+Cada entrada lleva delante su **icono** (`icono-nav.tsx`, SVG propios, sin librería); las de
+una estación, sus **siglas** («Caja 1 · Gírgola» → «C1», «primula» → «PR»). La barra se
+puede **plegar** con el botón ««» que hay junto a la marca: se queda en 4,5rem con solo los
+iconos y las siglas (el nombre sale al pasar el ratón), para dejar más sitio al contenido.
+La preferencia va en la cookie `setops_barra`, como el tema, así que el servidor la pinta
+ya plegada, sin parpadeo; plegada, los conmutadores del pie se guardan. En el móvil no
+aplica: allí ya se pliega tras «Menú».
+
 Cada estación sale dos veces, una en cada uno de los dos últimos grupos: son sus dos
 mitades (`AREAS_ESTACION` en `src/lib/secciones-estacion.ts`). Dentro de una estación, las
 pestañas son solo las de su mitad («Ahora | Histórico», o «Mantenimiento | Configuración |
@@ -360,7 +368,11 @@ cultivo: a un lado el clima que comparten sus cultivos (las tres medidas frente 
 consigna con la minigráfica de 24 h y cada salida con su frase, más las alertas, los avisos
 y el mantenimiento pendiente de la caja) y al otro cada cultivo, con su día, la fase de la
 receta y su avance, la fase siguiente, lo cosechado, la última anotación y los botones
-«Anotar» y «Abrir el cultivo». Debajo, los próximos cambios de fase programados de todos
+«Anotar» y «Abrir el cultivo». Un cultivo se **traslada arrastrándolo** a otra caja con
+plazas libres (a su bloque o a su línea de «Cajas con sitio»): pide confirmación y hace lo
+mismo que el formulario de traslado de su página, llevándose las consignas si va a mandar
+allí (`arrastrar-cultivos.tsx`). El arrastre necesita ratón y JavaScript; con el teclado o
+en una pantalla táctil se usa ese formulario. Debajo, los próximos cambios de fase programados de todos
 los cultivos (dice si solo se anotará porque en la caja manda otro) y las cajas con plazas
 libres, con su enlace para empezar un cultivo. La lista de estaciones que antes era la
 portada está en `/estaciones`; allí sale también el alta mientras no hay ninguna.
@@ -1026,6 +1038,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (sin capacidad `ota`), hay que flashearla una vez por USB (`firmware/README.md`). Las
   acciones de servidor admiten cuerpos de hasta 3 MB (`next.config.ts`) para que quepa el
   firmware.
+- **Nombre de la estación: el de la web y el de la red.** Una estación tiene dos nombres
+  (`estaciones.nombre` y `nombre_red`, migración 22). El **de la red** es el de la placa: el
+  de su `/api/info`, con el que se anuncia (`setops-<nombre>.local`), solo letras minúsculas,
+  cifras y guiones; se cambia con `PUT /api/nombre` si el firmware lo admite. El **de la
+  web** es el que se ve en todas las páginas y es libre: hasta 60 caracteres con mayúsculas,
+  espacios, acentos o símbolos («Caja 1 · Gírgola»). Se pone en «Nombre», en la configuración
+  de la estación, sin tocar la placa (`ponerNombreWeb`); mientras no se ponga, es el de la
+  placa y lo sigue si cambia, y una vez puesto ya no lo pisa (`nombre_propio`). Vacío, vuelve
+  al de la placa. La API de lectura da los dos (`nombre` y `nombre_red`).
 - **Cultivos** (`/cultivos`, enlace en la cabecera): cada cultivo es un lote en una
   estación (nombre, especie, sustrato y su peso, inicio, cierre y notas) con un
   **diario** de notas, cambios de fase, cosechas (con su peso) e incidencias, en las

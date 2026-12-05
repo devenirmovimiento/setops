@@ -29,6 +29,8 @@ const ESTACION: Estacion = {
   id: 7,
   mac: "AA:BB:CC:DD:EE:07",
   nombre: "caja1",
+  nombre_red: "caja1",
+  nombre_propio: false,
   direccion: "192.168.1.50",
   origen: "manual",
   version_firmware: "0.4.0",

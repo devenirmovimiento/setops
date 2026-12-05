@@ -165,7 +165,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     pausa: tieneCapacidad(estacion, CAPACIDADES.pausa),
     servicio: estacion.capacidades !== null,
     anotar: cultivo !== null,
-    nombre: estacion.capacidades !== null,
     token: loPide || estacion.tiene_token,
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
   };
@@ -492,7 +491,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         estacion={estacion}
         otrosNombres={listarEstaciones()
           .filter((e) => e.id !== estacion.id)
-          .map((e) => e.nombre)}
+          .map((e) => e.nombre_red)}
         conexion={conexion}
       />
     ),

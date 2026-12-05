@@ -19,10 +19,14 @@ import {
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import {
+  LONGITUD_NOMBRE_WEB,
+  NombreWebInvalido,
+  actualizarIdentidad,
   buscarEstacion,
   guardarEstacion,
   guardarToken,
   otrasConNombre,
+  ponerNombreWeb,
   renombrarEstacion,
   type Estacion,
 } from "@/lib/estaciones";
@@ -335,7 +339,7 @@ describe("acción del panel", () => {
 });
 
 describe("sección del panel", () => {
-  const base = { id: 1, nombre: "estacion1", version_api: 1 };
+  const base = { id: 1, nombre: "estacion1", nombre_red: "estacion1", nombre_propio: false, version_api: 1 };
   const html = (capacidades: string[] | null, conexion: "conectada" | "desconectada" = "conectada") =>
     renderToStaticMarkup(createElement(SeccionNombre, { estacion: { ...base, capacidades }, otrosNombres: [], conexion }));
 
@@ -355,8 +359,55 @@ describe("sección del panel", () => {
     expect(h).not.toContain('id="nombre-estacion"');
   });
 
-  it("desconectada no ofrece el campo, y sin capacidades leídas no enseña nada", () => {
+  it("desconectada no ofrece el campo de la red, y sin capacidades leídas tampoco; el de la web, siempre", () => {
     expect(html([CAPACIDADES.nombre], "desconectada")).not.toContain('id="nombre-estacion"');
-    expect(html(null)).toBe("");
+    const sinLeer = html(null);
+    expect(sinLeer).not.toContain('id="nombre-estacion"');
+    expect(sinLeer).not.toContain("data-sin-capacidad");
+    for (const h of [sinLeer, html([CAPACIDADES.nombre], "desconectada"), html([])]) {
+      expect(h).toContain('data-formulario="nombre-web"');
+      expect(h).toContain("setops-estacion1.local");
+    }
+  });
+
+  it("el nombre de la web es libre y no cambia el de la red; la placa no lo pisa al decir el suyo", () => {
+    const db = abrirBaseDeDatos(":memory:");
+    const info = {
+      nombre: "caja7",
+      mac: "AA:BB:CC:00:00:07",
+      version: "0.11.0",
+      api: 1,
+      hardware: "esp32-devkit-38",
+      auth: "ninguna" as const,
+      capacidades: [CAPACIDADES.nombre],
+    };
+    const e = guardarEstacion(info, "10.0.0.7", "manual", db).estacion;
+    expect(e).toMatchObject({ nombre: "caja7", nombre_red: "caja7", nombre_propio: false });
+
+    const puesto = ponerNombreWeb(e.id, "  Caja 7 ·  Gírgola (Ñandú) ", db)!;
+    expect(puesto).toMatchObject({ nombre: "Caja 7 · Gírgola (Ñandú)", nombre_red: "caja7", nombre_propio: true });
+    // La placa vuelve a decir su nombre, o se renombra en la red: el de la web se queda.
+    expect(guardarEstacion(info, "10.0.0.7", "mdns", db).estacion.nombre).toBe("Caja 7 · Gírgola (Ñandú)");
+    expect(actualizarIdentidad(e.id, { ...info, nombre: "caja8" }, db)).toMatchObject({ nombre: "Caja 7 · Gírgola (Ñandú)", nombre_red: "caja8" });
+    expect(renombrarEstacion(e.id, "caja9", db)).toMatchObject({ nombre: "Caja 7 · Gírgola (Ñandú)", nombre_red: "caja9" });
+    // El aviso de nombre repetido mira el de la red.
+    expect(otrasConNombre("caja9", 0, db).map((o) => o.id)).toContain(e.id);
+    expect(otrasConNombre("Caja 7 · Gírgola (Ñandú)", 0, db)).toEqual([]);
+    // En el panel, cada formulario con su nombre.
+    const h = renderToStaticMarkup(
+      createElement(SeccionNombre, { estacion: buscarEstacion(e.id, db)!, otrosNombres: [], conexion: "conectada" }),
+    );
+    expect(h).toContain('value="Caja 7 · Gírgola (Ñandú)"');
+    expect(h).toContain("setops-caja9.local");
+
+    // Vacío vuelve al de la placa, que desde entonces lo sigue otra vez.
+    expect(ponerNombreWeb(e.id, "   ", db)).toMatchObject({ nombre: "caja9", nombre_propio: false });
+    expect(renombrarEstacion(e.id, "caja10", db)).toMatchObject({ nombre: "caja10", nombre_red: "caja10" });
+    // Ni demasiado largo ni con saltos de línea; y una estación que no existe, null.
+    expect(() => ponerNombreWeb(e.id, "x".repeat(LONGITUD_NOMBRE_WEB + 1), db)).toThrow(NombreWebInvalido);
+    expect(ponerNombreWeb(e.id, "Dos\nlíneas\ty tabulador", db)!.nombre).toBe("Dos líneas y tabulador");
+    expect(ponerNombreWeb(e.id, "ñ".repeat(LONGITUD_NOMBRE_WEB), db)!.nombre).toHaveLength(LONGITUD_NOMBRE_WEB);
+    expect(ponerNombreWeb(9999, "Nada", db)).toBeNull();
+    db.close();
   });
 });

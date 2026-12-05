@@ -12,7 +12,12 @@ export type OrigenEstacion = "manual" | "mdns";
 export interface Estacion {
   id: number;
   mac: string;
+  /** El nombre que se ve en la web: el de la placa, o uno puesto a mano (`nombre_propio`). */
   nombre: string;
+  /** El nombre de la placa: el de su `/api/info`, con el que se anuncia en la red (`setops-<nombre>.local`). */
+  nombre_red: string;
+  /** `nombre` se ha puesto a mano en la web y ya no sigue al de la placa. */
+  nombre_propio: boolean;
   direccion: string;
   origen: OrigenEstacion;
   version_firmware: string | null;
@@ -40,9 +45,11 @@ export interface Estacion {
   vista_en: string | null;
 }
 
-type FilaEstacion = Omit<Estacion, "capacidades" | "tiene_token"> & {
+type FilaEstacion = Omit<Estacion, "capacidades" | "tiene_token" | "nombre_red" | "nombre_propio"> & {
   capacidades: string | null;
   token: string | null;
+  nombre_red: string | null;
+  nombre_propio: number;
 };
 
 function leerCapacidades(json: string | null): string[] | null {
@@ -58,7 +65,13 @@ function leerCapacidades(json: string | null): string[] | null {
 function deFila(fila: unknown): Estacion | null {
   if (!fila) return null;
   const { token, ...f } = fila as FilaEstacion;
-  return { ...f, capacidades: leerCapacidades(f.capacidades), tiene_token: Boolean(token) };
+  return {
+    ...f,
+    nombre_red: f.nombre_red ?? f.nombre,
+    nombre_propio: Number(f.nombre_propio) === 1,
+    capacidades: leerCapacidades(f.capacidades),
+    tiene_token: Boolean(token),
+  };
 }
 
 export function listarEstaciones(db: DatabaseSync = dbCompartida()): Estacion[] {
@@ -151,10 +164,11 @@ export function guardarEstacion(
   if (!existente) {
     db.prepare(
       `INSERT INTO estaciones
-         (mac, nombre, direccion, origen, version_firmware, version_api, hardware, capacidades, auth, vista_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (mac, nombre, nombre_red, direccion, origen, version_firmware, version_api, hardware, capacidades, auth, vista_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       info.mac,
+      info.nombre,
       info.nombre,
       direccion,
       origen,
@@ -170,12 +184,14 @@ export function guardarEstacion(
       origen === "mdns" && existente.origen === "manual" && /\.local(:\d+)?$/.test(existente.direccion);
     db.prepare(
       `UPDATE estaciones
-          SET nombre = ?, direccion = ?, version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?,
+          SET nombre = CASE WHEN nombre_propio = 1 THEN nombre ELSE ? END, nombre_red = ?,
+              direccion = ?, version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?,
               auth = ?,
               origen = CASE WHEN ? = 'manual' THEN 'manual' ELSE origen END,
               actualizada_en = ?, vista_en = ?
         WHERE mac = ?`,
     ).run(
+      info.nombre,
       info.nombre,
       conservarNombreLocal ? existente.direccion : direccion,
       info.version,
@@ -219,10 +235,12 @@ export function actualizarIdentidad(
 ): Estacion | null {
   db.prepare(
     `UPDATE estaciones
-        SET nombre = ?, version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?, auth = ?,
+        SET nombre = CASE WHEN nombre_propio = 1 THEN nombre ELSE ? END, nombre_red = ?,
+            version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?, auth = ?,
             actualizada_en = ?
       WHERE id = ?`,
   ).run(
+    info.nombre,
     info.nombre,
     info.version,
     info.api,
@@ -247,7 +265,12 @@ export function renombrarEstacion(id: number, nombre: string, db: DatabaseSync =
   if (!actual) return null;
   const m = /^setops-([a-z0-9-]+)\.local(:\d+)?$/i.exec(actual.direccion);
   const direccion = m ? `setops-${nombre}.local${m[2] ?? ""}` : actual.direccion;
-  db.prepare("UPDATE estaciones SET nombre = ?, direccion = ?, actualizada_en = ? WHERE id = ?").run(
+  db.prepare(
+    `UPDATE estaciones
+        SET nombre = CASE WHEN nombre_propio = 1 THEN nombre ELSE ? END, nombre_red = ?, direccion = ?, actualizada_en = ?
+      WHERE id = ?`,
+  ).run(
+    nombre,
     nombre,
     direccion,
     new Date().toISOString(),
@@ -256,9 +279,44 @@ export function renombrarEstacion(id: number, nombre: string, db: DatabaseSync =
   return buscarEstacion(id, db);
 }
 
+/** Longitud máxima del nombre que se pone a mano en la web. */
+export const LONGITUD_NOMBRE_WEB = 60;
+
+export class NombreWebInvalido extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = "NombreWebInvalido";
+  }
+}
+
 /**
- * Las otras estaciones dadas de alta que se llaman así. Se permite repetir nombre (la
- * identidad es la MAC), pero confunde en la lista y en mDNS: el panel avisa.
+ * Pone a mano el nombre con el que la estación se ve en la web: cualquier texto de hasta
+ * 60 caracteres (mayúsculas, espacios, acentos, símbolos). No toca la placa ni su nombre de
+ * red. Vacío (o `null`) lo quita: vuelve a verse con el nombre de la placa. Devuelve la fila
+ * actualizada, o `null` si la estación ya no está.
+ */
+export function ponerNombreWeb(id: number, nombre: string | null, db: DatabaseSync = dbCompartida()): Estacion | null {
+  // Sin caracteres de control y con los espacios seguidos en uno.
+  const limpio = (nombre ?? "")
+    .normalize("NFC")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if ([...limpio].length > LONGITUD_NOMBRE_WEB) {
+    throw new NombreWebInvalido(`El nombre no puede pasar de ${LONGITUD_NOMBRE_WEB} caracteres.`);
+  }
+  const ahora = new Date().toISOString();
+  const r = limpio
+    ? db.prepare("UPDATE estaciones SET nombre = ?, nombre_propio = 1, actualizada_en = ? WHERE id = ?").run(limpio, ahora, id)
+    : db
+        .prepare("UPDATE estaciones SET nombre = COALESCE(nombre_red, nombre), nombre_propio = 0, actualizada_en = ? WHERE id = ?")
+        .run(ahora, id);
+  return Number(r.changes) > 0 ? buscarEstacion(id, db) : null;
+}
+
+/**
+ * Las otras estaciones dadas de alta cuya placa se llama así. Se permite repetir nombre (la
+ * identidad es la MAC), pero confunde en mDNS: el panel avisa.
  */
 export function otrasConNombre(
   nombre: string,
@@ -266,7 +324,7 @@ export function otrasConNombre(
   db: DatabaseSync = dbCompartida(),
 ): Pick<Estacion, "id" | "nombre" | "direccion">[] {
   return db
-    .prepare("SELECT id, nombre, direccion FROM estaciones WHERE nombre = ? AND id <> ? ORDER BY id")
+    .prepare("SELECT id, nombre, direccion FROM estaciones WHERE COALESCE(nombre_red, nombre) = ? AND id <> ? ORDER BY id")
     .all(nombre, exceptoId) as Pick<Estacion, "id" | "nombre" | "direccion">[];
 }
 
