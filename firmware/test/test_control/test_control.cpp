@@ -1090,20 +1090,51 @@ void test_tras_un_reinicio_fuera_de_servicio_no_enciende_ni_la_renovacion_del_ar
   }
 }
 
-void test_fuera_de_servicio_gana_a_la_prueba_a_la_pausa_y_al_fallo_de_sensor() {
+void test_fuera_de_servicio_la_prueba_enciende_solo_su_salida() {
   entradas.fuera_de_servicio = true;
-  // Ni una prueba de salida (que no debería llegar: la API la rechaza) enciende nada.
-  const Actuador actuadores[] = {Actuador::AtomizadorA, Actuador::AtomizadorB,
-                                 Actuador::Ventilador, Actuador::Calentador};
+  // Fuera de servicio se puede probar el cableado: la prueba enciende su salida y nada
+  // más; en su tramo apagado, y al acabar, vuelve a estar todo fuera de servicio.
   uint32_t t = 0;
-  for (Actuador actuador : actuadores) {
-    entradas.prueba = actuador;
-    entradas.prueba_encendida = true;
-    espera_todo_fuera_de_servicio(ciclo(t++));
-    entradas.prueba_encendida = false;
-    espera_todo_fuera_de_servicio(ciclo(t++));
+  entradas.prueba = Actuador::Ventilador;
+  entradas.prueba_encendida = true;
+  {
+    const SalidasControl& s = ciclo(t++);
+    espera(s.ventilador, true, motivo::PRUEBA);
+    espera(s.atomizador_a, false, motivo::FUERA_DE_SERVICIO);
+    espera(s.atomizador_b, false, motivo::FUERA_DE_SERVICIO);
+    espera(s.calentador, false, motivo::FUERA_DE_SERVICIO);
   }
+  entradas.prueba_encendida = false;
+  espera_todo_fuera_de_servicio(ciclo(t++));
+  entradas.prueba = Actuador::AtomizadorA;
+  entradas.prueba_encendida = true;
+  {
+    const SalidasControl& s = ciclo(t++);
+    espera(s.atomizador_a, true, motivo::PRUEBA);
+    espera(s.atomizador_b, false, motivo::FUERA_DE_SERVICIO);
+    espera(s.ventilador, false, motivo::FUERA_DE_SERVICIO);
+    espera(s.calentador, false, motivo::FUERA_DE_SERVICIO);
+  }
+  entradas.prueba = Actuador::Calentador;
+  {
+    const SalidasControl& s = ciclo(t++);
+    espera(s.calentador, true, motivo::PRUEBA);
+    espera(s.atomizador_a, false, motivo::FUERA_DE_SERVICIO);
+  }
+  // Sin prueba, nada: ni con los sensores pidiendo.
   entradas.prueba = Actuador::Ninguno;
+  entradas.prueba_encendida = false;
+  espera_todo_fuera_de_servicio(ciclo(t++));
+  // La pausa de mantenimiento sí gana a la prueba, también fuera de servicio.
+  entradas.en_pausa = true;
+  entradas.prueba = Actuador::Ventilador;
+  entradas.prueba_encendida = true;
+  espera_todo_fuera_de_servicio(ciclo(t++));
+}
+
+void test_fuera_de_servicio_gana_a_la_pausa_y_al_fallo_de_sensor() {
+  entradas.fuera_de_servicio = true;
+  uint32_t t = 0;
   // Con pausa de mantenimiento a la vez, el motivo es el de fuera de servicio.
   entradas.en_pausa = true;
   espera_todo_fuera_de_servicio(ciclo(t++));
@@ -2303,7 +2334,8 @@ int main(int, char**) {
   RUN_TEST(test_fuera_de_servicio_todo_queda_apagado_en_el_mismo_ciclo);
   RUN_TEST(test_fuera_de_servicio_no_enciende_nada_en_dias);
   RUN_TEST(test_tras_un_reinicio_fuera_de_servicio_no_enciende_ni_la_renovacion_del_arranque);
-  RUN_TEST(test_fuera_de_servicio_gana_a_la_prueba_a_la_pausa_y_al_fallo_de_sensor);
+  RUN_TEST(test_fuera_de_servicio_la_prueba_enciende_solo_su_salida);
+  RUN_TEST(test_fuera_de_servicio_gana_a_la_pausa_y_al_fallo_de_sensor);
   RUN_TEST(test_fuera_de_servicio_el_calentador_no_instalado_sigue_diciendo_no_instalado);
   RUN_TEST(test_al_volver_a_servicio_regula_con_las_consignas_del_momento);
   RUN_TEST(test_al_volver_a_servicio_no_arrastra_lo_que_pedia_antes);

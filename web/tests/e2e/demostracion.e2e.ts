@@ -7,6 +7,7 @@
 // pide la ola 11 de UX; hoy la web aún no lo lee y lo ignora.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { sembrar, type ResultadoSembrado } from "../../scripts/sembrar";
 import { CABECERA_CSV, COLUMNAS_CSV } from "../../src/lib/exportar";
 import { COOKIE_TEMA } from "../../src/lib/tema";
@@ -31,6 +32,13 @@ async function html(ruta: string, opciones?: RequestInit): Promise<string> {
   const r = await e.pedir(ruta, opciones);
   expect(r.status, `GET ${ruta}`).toBe(200);
   return r.text();
+}
+
+/** Un cultivo entero: sus subpáginas, una detrás de otra (`consulta` con su `?`). */
+async function cultivoEntero(id: number, consulta = ""): Promise<string> {
+  let todo = "";
+  for (const p of PAGINAS_CULTIVO) todo += await html(`${rutaPaginaCultivo(id, p.id)}${consulta}`);
+  return todo;
 }
 
 function estacion(nombre: string) {
@@ -68,7 +76,7 @@ describe("web con una base sembrada", () => {
   });
 
   it("la página de un cultivo cerrado muestra sus datos y el diario completo", async () => {
-    const pagina = await html(`/cultivos/${siembra.cultivos.cerrado}?vista=profundo`);
+    const pagina = await cultivoEntero(siembra.cultivos.cerrado, "?vista=profundo");
     expect(pagina).toContain("<title>Gírgola de demostración · Cultivos · setops</title>");
     expect(pagina).toMatch(/<span class="insignia insignia-neutro estado-cultivo">cerrado<\/span>/);
     // React separa los trozos de texto con comentarios <!-- -->: se quitan para comparar.
@@ -89,12 +97,12 @@ describe("web con una base sembrada", () => {
   });
 
   it("la página del cultivo en curso dice el día y, en profundidad, ofrece cerrarlo", async () => {
-    const pagina = await html(`/cultivos/${siembra.cultivos.enCurso}?vista=diario`);
+    const pagina = await cultivoEntero(siembra.cultivos.enCurso, "?vista=diario");
     expect(pagina).toMatch(/<span class="insignia insignia-bien estado-cultivo">en curso<\/span>/);
     expect(pagina.replaceAll("<!-- -->", "")).toMatch(/<dt>Día<\/dt><dd>\d+, desde el /);
     expect(pagina).toContain("Primeras setas");
     expect(pagina).not.toContain("<h2>Cerrar el cultivo</h2>");
-    expect(await html(`/cultivos/${siembra.cultivos.enCurso}?vista=profundo`)).toContain("<h2>Cerrar el cultivo</h2>");
+    expect(await cultivoEntero(siembra.cultivos.enCurso, "?vista=profundo")).toContain("<h2>Cerrar el cultivo</h2>");
   });
 
   for (const [rango, etiqueta] of [

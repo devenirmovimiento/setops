@@ -42,7 +42,26 @@ export function SeccionPrueba({
       ) : conexion === "desconectada" || !estado ? (
         <NoDisponible>La estación no responde: no se pueden probar sus salidas desde aquí.</NoDisponible>
       ) : (
-        <FormularioPrueba estacionId={estacion.id} estado={estado} />
+        <>
+          {estado.fuera_de_servicio ? (
+            tieneCapacidad(estacion, CAPACIDADES.prueba_fuera_de_servicio) ? (
+              <p className="ayuda-seccion" data-prueba-fuera="si">
+                La caja está fuera de servicio: es buen momento para probar el cableado. La prueba enciende solo esa
+                salida esos segundos; la caja sigue fuera de servicio y no regula nada.
+              </p>
+            ) : (
+              <NoDisponible data-prueba-fuera="no">
+                La caja está fuera de servicio y su firmware no deja probar las salidas así (hace falta el 0.17.0 o
+                posterior). Ponla en servicio para probarlas, o actualiza el firmware.
+              </NoDisponible>
+            )
+          ) : null}
+          <FormularioPrueba
+            estacionId={estacion.id}
+            estado={estado}
+            fueraPermitida={tieneCapacidad(estacion, CAPACIDADES.prueba_fuera_de_servicio)}
+          />
+        </>
       )}
       <details className="ayuda-prueba">
         <summary>Qué significa cada resultado</summary>

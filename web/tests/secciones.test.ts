@@ -13,7 +13,7 @@ import { anotar, crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { programar } from "@/lib/programaciones";
-import { SECCIONES_CULTIVO } from "@/lib/secciones-cultivo";
+import { SECCIONES_CULTIVO, PAGINAS_CULTIVO } from "@/lib/secciones-cultivo";
 import { SECCIONES_ESTACION, PAGINAS_ESTACION } from "@/lib/secciones-estacion";
 import { VISTAS, type Vista } from "@/lib/vista";
 import { arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
@@ -186,12 +186,19 @@ describe("pintado en los dos modos", () => {
       }
       html = nodos.map((n) => renderToStaticMarkup(createElement("div", null, n))).join("");
     } else {
-      const { default: Pagina } = await import("@/app/cultivos/[id]/page");
-      const nodo = (await Pagina({
-        params: Promise.resolve({ id: String(cultivoId) }),
-        searchParams: Promise.resolve({ vista }),
-      })) as ReactNode;
-      html = renderToStaticMarkup(createElement("div", null, nodo));
+      // Un cultivo también son varias subpáginas.
+      const { DetalleCultivo } = await import("@/app/cultivos/[id]/cultivo");
+      const nodos: ReactNode[] = [];
+      for (const p of PAGINAS_CULTIVO) {
+        nodos.push(
+          (await DetalleCultivo({
+            params: Promise.resolve({ id: String(cultivoId) }),
+            searchParams: Promise.resolve({ vista }),
+            pagina: p.id,
+          })) as ReactNode,
+        );
+      }
+      html = nodos.map((n) => renderToStaticMarkup(createElement("div", null, n))).join("");
     }
     return { html, llamadas: [...new Set(compartida.llamadas)] };
   }

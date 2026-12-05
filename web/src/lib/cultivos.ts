@@ -284,6 +284,22 @@ export function cerrarCultivo(
   });
 }
 
+/**
+ * Borra un cultivo con todo lo suyo (diario, fotos, cambios de fase programados y
+ * estancias, por ON DELETE CASCADE). Las lecturas son de la caja y no se tocan. Si mandaba
+ * en su caja, hereda el más antiguo de los que quedan. Devuelve el cultivo borrado, o
+ * `null` si no existía.
+ */
+export function eliminarCultivo(id: number, db: DatabaseSync = dbCompartida()): Cultivo | null {
+  const actual = buscarCultivo(id, db);
+  if (!actual) return null;
+  return atomico(db, () => {
+    db.prepare("DELETE FROM cultivos WHERE id = ?").run(id);
+    heredarMando(actual.estacion_id, db);
+    return actual;
+  });
+}
+
 /** Estancias de un cultivo, de la primera a la última. */
 export function estanciasDe(cultivoId: number, db: DatabaseSync = dbCompartida()): EstanciaConNombre[] {
   return db

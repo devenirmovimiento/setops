@@ -231,7 +231,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -241,7 +241,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(16, lista.size());
+  TEST_ASSERT_EQUAL(17, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -258,9 +258,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::SUSTRATO, lista[13].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::VENTILADOR_PWM, lista[14].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::POLARIDAD, lista[15].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::PRUEBA_FUERA_DE_SERVICIO, lista[16].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -1850,14 +1851,15 @@ void test_poner_fuera_de_servicio_corta_la_prueba_y_termina_la_pausa() {
   TEST_ASSERT_FALSE(pausa.activa(reloj));
 }
 
-void test_fuera_de_servicio_no_se_admite_ninguna_prueba_ni_pausa() {
+void test_fuera_de_servicio_se_admite_la_prueba_pero_no_la_pausa() {
   fuera_de_servicio = true;
-  const char* const ids[] = {"atomizador_a", "atomizador_b", "ventilador", "calentador"};
-  for (const char* id : ids) {
-    std::string cuerpo = std::string("{\"actuador\":\"") + id + "\",\"duracion_s\":1}";
-    espera_error(post_prueba(cuerpo), 409, "fuera_de_servicio");
-    TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
-  }
+  // Fuera de servicio es cuando se comprueba el cableado: la prueba se admite.
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":1}").codigo);
+  TEST_ASSERT_TRUE(prueba.activa(reloj_ms));
+  TEST_ASSERT_TRUE(prueba.encendida(reloj_ms));
+  // Y la caja sigue fuera de servicio.
+  TEST_ASSERT_TRUE(fuera_de_servicio);
+  prueba.cortar(reloj_ms);
   // Sin la contraseña sigue siendo un 401: no se dice nada más a quien no la tiene.
   espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":1}", nullptr), 401,
                "no_autorizado");
@@ -1866,8 +1868,10 @@ void test_fuera_de_servicio_no_se_admite_ninguna_prueba_ni_pausa() {
   // Terminar una pausa (que no hay) sigue sin ser un error.
   TEST_ASSERT_EQUAL(200, pedir("DELETE", "/api/pausa").codigo);
 
-  // En servicio otra vez, las dos vuelven a valer.
+  // En servicio otra vez, las dos vuelven a valer (pasado el minuto entre dos pruebas).
   fuera_de_servicio = false;
+  reloj_ms += 61000;
+  reloj += 61;
   TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":1}").codigo);
   TEST_ASSERT_EQUAL(200, post_pausa("{\"duracion_s\":600}").codigo);
 }
@@ -2205,7 +2209,7 @@ int main(int, char**) {
   RUN_TEST(test_servicio_con_cuerpos_que_no_valen_da_422);
   RUN_TEST(test_servicio_errores_de_forma_metodos_y_arranque);
   RUN_TEST(test_poner_fuera_de_servicio_corta_la_prueba_y_termina_la_pausa);
-  RUN_TEST(test_fuera_de_servicio_no_se_admite_ninguna_prueba_ni_pausa);
+  RUN_TEST(test_fuera_de_servicio_se_admite_la_prueba_pero_no_la_pausa);
   RUN_TEST(test_estado_lleva_el_fuera_de_servicio);
   RUN_TEST(test_historial_vacio_y_con_muestras);
   RUN_TEST(test_historial_pagina_con_desde_s_y_limite);

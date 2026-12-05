@@ -56,6 +56,8 @@ constexpr const char* VENTILADOR_PWM = "ventilador_pwm";
 // `salidas_activas_bajo` en /api/ajustes: la polaridad de cada salida se guarda en la
 // placa y no depende del binario
 constexpr const char* POLARIDAD = "polaridad";
+// POST /api/prueba se admite también con la caja fuera de servicio
+constexpr const char* PRUEBA_FUERA_DE_SERVICIO = "prueba_fuera_de_servicio";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -70,7 +72,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::DEPOSITO,
                                              capacidad::SUSTRATO,
                                              capacidad::VENTILADOR_PWM,
-                                             capacidad::POLARIDAD};
+                                             capacidad::POLARIDAD,
+                                             capacidad::PRUEBA_FUERA_DE_SERVICIO};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
