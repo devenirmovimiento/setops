@@ -1,4 +1,4 @@
-/* 4. Componentes · Tablas: la desplazable, «Clima del cultivo», arranques y la de una gráfica. */
+/* 4. Componentes · Tablas: la desplazable, la de datos (`Tabla`: ordenar, filtrar y paginar), «Clima del cultivo», arranques y la de una gráfica. */
 
 .tabla-desplazable {
   max-height: 20rem;
@@ -90,4 +90,173 @@
   list-style: none;
   color: var(--suave);
   font-size: var(--letra-pequena);
+}
+
+/* Tabla de datos (componentes/tabla.tsx): el filtro encima, la tabla en su caja de papel y
+   debajo la cuenta, las páginas y el tamaño de página. */
+.tabla-datos {
+  display: grid;
+  gap: var(--espacio-4);
+  min-width: 0;
+}
+
+.tabla-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--espacio-3) var(--espacio-5);
+  font-size: var(--letra-pequena);
+}
+
+.tabla-filtros .campo {
+  flex: 0 1 14rem;
+}
+
+.tabla-filtros .campo:first-of-type {
+  flex-grow: 1;
+  max-width: 22rem;
+}
+
+/* A la altura de los campos, no de sus etiquetas. */
+.tabla-filtros > a {
+  padding: var(--espacio-3) 0;
+}
+
+/* Si no cabe, se desplaza la tabla dentro de su caja y no la página. */
+.tabla-caja {
+  min-width: 0;
+  overflow-x: auto;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.tabla-caja table {
+  width: 100%;
+  font-size: var(--letra-pequena);
+}
+
+.tabla-caja th,
+.tabla-caja td {
+  padding: var(--espacio-3) var(--espacio-4);
+  overflow-wrap: break-word;
+}
+
+.tabla-caja tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.tabla-caja thead th {
+  color: var(--suave);
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.tabla-caja tbody th {
+  font-weight: 600;
+}
+
+.tabla-caja .numerica {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabla-caja time {
+  white-space: nowrap;
+}
+
+/* La cabecera por la que se ordena es un enlace: la flecha dice hacia dónde. */
+.orden-columna {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--espacio-2);
+  color: inherit;
+  text-decoration: none;
+}
+
+.orden-columna:hover,
+[aria-sort] > .orden-columna {
+  color: var(--musgo);
+}
+
+.orden-columna .flecha {
+  font-size: var(--letra-minima);
+}
+
+.columna-acciones {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.acciones-de-fila {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--espacio-3);
+}
+
+.acciones-de-fila > * {
+  flex: none;
+}
+
+/* Con `estrecho="desplaza"`, al desplazarse la primera columna se queda a la vista. */
+.tabla-desplaza .tabla-caja tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--papel);
+}
+
+.tabla-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3) var(--espacio-6);
+  font-size: var(--letra-pequena);
+}
+
+.tabla-pie p {
+  margin: 0;
+}
+
+.tabla-paginas,
+.tabla-tamanos {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-4);
+}
+
+.tabla-pie .inactivo {
+  color: var(--suave);
+}
+
+/* Listas que ya usan la tabla: cultivos, eventos y tareas hechas. */
+.tabla-cultivos tr.en-curso > th {
+  box-shadow: inset 4px 0 0 var(--musgo);
+}
+
+.tabla-cultivos th .insignia {
+  margin-left: var(--espacio-2);
+}
+
+.tabla-cultivos .especie-cultivo {
+  display: block;
+  font-weight: 400;
+}
+
+.eventos-tabla time {
+  color: var(--suave);
+}
+
+.tabla-tareas-hechas .tarea-titulo {
+  display: block;
+  text-decoration: line-through;
+  color: var(--suave);
+}
+
+.tabla-tareas-hechas .tarea-detalle,
+.tabla-tareas-hechas .tarea-datos {
+  display: block;
+  font-weight: 400;
 }

@@ -212,7 +212,7 @@ describe("panel contra el simulador", () => {
 
   const secciones = (html: string) => [...html.matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
   const graficas = (html: string) => html.match(/<figure class="grafica [^"]*"/g) ?? [];
-  const eventosPintados = (html: string) => html.match(/<li class="evento /g) ?? [];
+  const eventosPintados = (html: string) => html.match(/<tr[^>]*data-evento="/g) ?? [];
 
   function sembrar() {
     const ahora = Math.floor(Date.now() / 1000);

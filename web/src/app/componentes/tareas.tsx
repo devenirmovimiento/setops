@@ -12,6 +12,7 @@ import {
 import { borrar, completar, posponer, reabrir } from "../tareas/acciones";
 import { Vacio } from "./compartidos";
 import { BotonHecha, FormularioTarea } from "./formulario-tarea";
+import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 
 const fechaHecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
 
@@ -98,6 +99,86 @@ export function ListaTareas({
         );
       })}
     </ul>
+  );
+}
+
+/** Prefijo de los parámetros de la tabla de tareas hechas (`?hechas-orden=…`). */
+export const PREFIJO_HECHAS = "hechas";
+
+const fechaHechaLarga = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric" });
+
+/**
+ * Las tareas hechas, en una tabla que se ordena, se filtra por texto y se pagina desde la
+ * URL. Cada una se puede volver a dejar pendiente o borrar.
+ */
+export function TablaTareasHechas({ tareas, url }: { tareas: TareaConNombres[]; url?: UrlTabla }) {
+  const columnas: ColumnaTabla<TareaConNombres>[] = [
+    {
+      id: "tarea",
+      titulo: "Tarea",
+      cabeceraDeFila: true,
+      orden: (t) => t.titulo,
+      texto: (t) => `${t.titulo} ${t.detalle} ${TIPOS_TAREA[t.tipo]} ${t.cultivo_nombre ?? t.estacion_nombre ?? ""}`,
+      celda: (t) => (
+        <>
+          <span className="tarea-titulo">{t.titulo}</span>
+          {t.detalle ? <span className="meta tarea-detalle">{t.detalle}</span> : null}
+          <span className="meta tarea-datos">
+            <span className="tarea-tipo">{TIPOS_TAREA[t.tipo]}</span>
+            {t.repetir_dias !== null ? ` · cada ${t.repetir_dias === 1 ? "día" : `${t.repetir_dias} días`}` : null}
+            {t.cultivo_id !== null ? (
+              <>
+                {" · "}
+                <Link href={`/cultivos/${t.cultivo_id}`}>{t.cultivo_nombre}</Link>
+              </>
+            ) : t.estacion_id !== null ? (
+              <>
+                {" · "}
+                <Link href={`/estaciones/${t.estacion_id}/mantenimiento`}>{t.estacion_nombre}</Link>
+              </>
+            ) : null}
+          </span>
+        </>
+      ),
+    },
+    {
+      id: "hecha",
+      titulo: "Hecha el",
+      primero: "desc",
+      orden: (t) => t.hecha_en,
+      celda: (t) =>
+        t.hecha_en === null ? null : (
+          <time dateTime={new Date(t.hecha_en * 1000).toISOString()}>{fechaHechaLarga.format(new Date(t.hecha_en * 1000))}</time>
+        ),
+    },
+  ];
+  return (
+    <TablaDatos
+      titulo="Tareas hechas"
+      className="tabla-tareas-hechas"
+      columnas={columnas}
+      filas={tareas}
+      clave={(t) => t.id}
+      fila={(t) => ({ "data-tarea": t.id, "data-urgencia": "hecha", "data-tipo": t.tipo })}
+      acciones={(t) => (
+        <>
+          <form action={reabrir}>
+            <input type="hidden" name="id" value={t.id} />
+            <BotonHecha titulo={t.titulo} hecha />
+          </form>
+          <form action={borrar}>
+            <input type="hidden" name="id" value={t.id} />
+            <button type="submit" className="discreto pequeno" aria-label={`Borrar la tarea: ${t.titulo}`}>
+              Borrar
+            </button>
+          </form>
+        </>
+      )}
+      url={url}
+      opciones={{ prefijo: PREFIJO_HECHAS, ordenInicial: { columna: "hecha", sentido: "desc" }, porPagina: 20, tamanos: [10, 20, 50] }}
+      buscar="Buscar una tarea hecha"
+      vacio="No hay tareas hechas."
+    />
   );
 }
 

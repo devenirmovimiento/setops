@@ -628,7 +628,7 @@ describe("páginas de cultivos en los dos modos", () => {
 
     const diario = await listaCultivos({ estacion: String(caja2) });
     expect(secciones(diario)).not.toContain("nuevo");
-    expect(diario).toMatch(/<p class="meta" data-fase="true">Fase: <strong>Fructificación<\/strong>, día 2\.<\/p>/);
+    expect(diario).toMatch(/<tr[^>]*data-cultivo="Gírgola"[\s\S]*?<span data-fase="true">Fase: <strong>Fructificación<\/strong>, día 2\.<\/span>/);
     expect(diario).toContain(`href="/cultivos?estacion=${caja2}&amp;vista=profundo#nuevo"`);
     expect(diario).not.toContain('data-cultivo="Viejo"');
     expect(diario).not.toContain('name="ids"');

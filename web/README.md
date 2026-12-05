@@ -347,13 +347,47 @@ en `tests/componentes-compartidos.test.ts`.
 **Catálogo de componentes** (`/sistema/componentes`, enlazado desde «Sistema»): una página
 que enseña cada pieza compartida con sus variantes y con datos de ejemplo fijos: botones,
 insignias, `MensajeResultado`, `Ayuda`, `Vacio`, `NoDisponible`, avisos, `Seccion`,
-tarjetas, tabla, campos de formulario, pestañas, panel derecho, modal de confirmación,
+tarjetas, tabla, tabla de datos, campos de formulario, pestañas, panel derecho, modal de confirmación,
 lista de tareas, flujo de fases, minigráfica y gráfica. Es la referencia antes de hacer una
 pantalla, y **lo nuevo que sea reutilizable se añade ahí**: una entrada en
 `src/app/sistema/componentes/secciones.ts` y su sección en `page.tsx`
 (`tests/catalogo.test.ts` falla si un componente de `compartidos.tsx` no sale). Nada de lo
 que se pulsa en el catálogo cambia datos: los ejemplos que actuarían sobre tareas o cultivos
 de verdad van dentro de un `inert`.
+
+**Tabla de datos** (`src/app/componentes/tabla.tsx`, con su estado en `src/lib/tabla.ts`):
+la tabla de cualquier lista que haya que ordenar, filtrar o paginar. No se arma a mano.
+
+- **Qué hace.** Ordena al pulsar la cabecera de una columna (un enlace; la que manda lleva
+  `aria-sort` y una flecha), filtra por texto y, si una columna declara `filtro`, por su
+  valor (un desplegable), pagina con tamaño de página elegible, lleva una columna de
+  «Acciones» si se le da `acciones` y, sin filas, el estado vacío (`Vacio`; con un filtro
+  puesto, «Nada coincide» y el enlace para quitarlo).
+- **El estado va en la URL y lo resuelve el servidor**, así que funciona sin JavaScript y
+  el enlace se puede compartir: `orden=<columna>` (en el sentido propio de la columna, o
+  `<columna>.asc` / `.desc`), `buscar=`, `filtro-<columna>=`, `pagina=` y `por=`. Lo que
+  vale lo de por defecto no se escribe. Con `prefijo`, los parámetros son
+  `<prefijo>-orden`…, para que dos tablas convivan en una página. Los enlaces y el
+  formulario del filtro (un `GET`) conservan los demás parámetros de la página (`vista`,
+  `panel`, los de otra tabla), como `enlaceVista` y el panel derecho; quien tenga que
+  conservar los de una tabla en sus propios enlaces usa `parametrosDeTabla`. Con
+  JavaScript, Next navega sin recargar la página ni mover el desplazamiento.
+- **Dos formas de usarla.** `TablaDatos` recibe todas las filas y los `searchParams` y
+  filtra, ordena y pagina en memoria (`aplicarTabla`): para las listas que caben enteras.
+  `Tabla` recibe la página ya resuelta, para lo que resuelve una consulta (el registro de
+  eventos, con `listarEventos`): las columnas declaran `orden: true` y el estado sale de
+  `leerEstadoTabla`. Sin `url`, cualquiera de las dos es una tabla quieta, sin controles.
+- **En pantallas estrechas** (`estrecho`): por defecto cada fila es una ficha, con el
+  título de su columna delante de cada celda y los enlaces de orden en una línea
+  («Ordenar: …»); con `"desplaza"`, la tabla se desplaza en horizontal con la primera
+  columna fija.
+- **Quién la usa ya:** los cultivos (`ListaCultivos`: en `/cultivos` la de en curso, con
+  el prefijo `curso`, y la de cerrados, con búsqueda, filtro por estación y paginación;
+  `?orden=eficiencia` sigue valiendo), los eventos de una estación (`ListaEventos`: en
+  `/estaciones/<id>/eventos` con orden por fecha o gravedad, filtro por gravedad y texto,
+  y 25, 50 o 100 por página; en el panel, los últimos sin controles) y las tareas hechas de
+  `/tareas` (`TablaTareasHechas`, prefijo `hechas`). El resto de tablas siguen como
+  estaban. Tests en `tests/tabla.test.ts`.
 
 Las clases de estado no se mezclan: `.avisos` (ámbar) son los avisos de una estación,
 `.advertencia` una advertencia suelta de una página y `.error` el texto de un campo inválido;
@@ -521,9 +555,10 @@ fase y su día (`faseDelCultivo` en `src/lib/recetas.ts`: la fase de su receta; 
 último cambio de fase anotado; y si tampoco, «Inicio», como en «Clima del cultivo»), y un
 botón «Empezar un cultivo» que lleva al formulario en profundidad. Si no hay ningún cultivo
 en curso, el formulario de alta (`#nuevo`) sale también en día a día. En profundidad,
-además: el formulario, los cerrados (`#cerrados`, de los más recientes a los más antiguos
-o, con el enlace `?orden=eficiencia`, por eficiencia biológica de mayor a menor y los que
-no la tienen al final; `ordenarCultivos` en `src/lib/cultivos.ts`), las casillas y el botón de comparar
+además: el formulario, los cerrados (`#cerrados`, de los más recientes a los más antiguos;
+es una tabla de datos —«Componentes compartidos»— que se ordena por sus columnas, p. ej.
+con `?orden=eficiencia` por eficiencia biológica de mayor a menor y los que no la tienen
+al final, se busca, se filtra por estación y se pagina), las casillas y el botón de comparar
 (`#comparar`), el CSV (`#exportar`) y el texto que lo explica. Los enlaces al alta desde
 otras páginas se construyen con `enlaceNuevoCultivo` (`src/lib/secciones-cultivo.ts`), que
 pone `?vista=profundo` salvo que se sepa que el formulario también está en día a día (el
@@ -1108,7 +1143,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   caja), tener fecha (un día, en `SETOPS_TZ`) y **repetirse** cada N días: al marcarla hecha
   se crea la siguiente, contando desde hoy. Se puede posponer un día o una semana, reabrir
   y borrar. Se ven en `/tareas` (agrupadas en vencidas, hoy, próximas y sin fecha, con
-  filtro por tipo y las últimas hechas plegadas), en el panel de inicio (las vencidas y las
+  filtro por tipo y las hechas plegadas, en una tabla de datos), en el panel de inicio (las vencidas y las
   de los próximos tres días), en el Resumen de su cultivo y en el Mantenimiento de su
   estación. No son alertas: no notifican.
 - **Anotar**: se elige el tipo (cuatro botones) y el formulario enseña solo sus campos, con
@@ -1363,7 +1398,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Alertas**: lo que lleva un rato mal (sin conexión, sensor caído, fuera de consigna…)
   sale destacado en la tarjeta y en el panel y, si hay un canal configurado, se notifica
   por ntfy, webhook o Telegram. Ver «Alertas y notificaciones» más abajo.
-- **Eventos** (al final del panel, y todos en `/estaciones/<id>/eventos`, de 50 en 50):
+- **Eventos** (al final del panel, y todos en `/estaciones/<id>/eventos`, de 50 en 50, en
+  una tabla que se ordena por fecha o gravedad y se filtra por texto o gravedad):
   el registro de lo que ha pasado en cada estación, en la tabla `eventos`
   (`src/lib/eventos.ts`). El recolector anota los **cambios**, no el estado de cada
   sondeo: desconexión (con el mismo umbral de 25 s que el aviso) y reconexión, inicio y
@@ -1752,7 +1788,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`) |
-| `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas |
+| `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas, con orden y filtro |
+| `src/lib/tabla.ts` | Estado de una tabla de datos en la URL: orden, filtro y página, y aplicarlos en memoria |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |

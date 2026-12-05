@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Tabla de datos reutilizable (`Tabla` y `TablaDatos`): ordena por columna (con
+  `aria-sort`), filtra por texto y por el valor de una columna, pagina con tamaño de página
+  elegible y lleva columna de acciones y estado vacío. El orden, el filtro y la página van
+  en la URL y los resuelve el servidor, así que funciona sin JavaScript y el enlace se
+  puede compartir; en el móvil cada fila es una ficha. La usan ya la lista de cultivos (los
+  cerrados se buscan, se filtran por estación y se paginan; `?orden=eficiencia` sigue
+  valiendo), los eventos de una estación (orden por fecha o gravedad, filtro por gravedad y
+  texto, 25, 50 o 100 por página) y las tareas hechas de `/tareas`, que ya no son solo las
+  20 últimas. Está en el catálogo de componentes.
 - Sección «Placas» (`/placas` y `/placas/<id>`, en la barra lateral bajo «Mantenimiento y
   configuración»): el hardware de cada estación en un solo sitio. La lista da de cada placa
   el chip, la IP, el firmware, el tiempo encendida, la señal WiFi con palabras, cuántos
