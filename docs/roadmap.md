@@ -1,7 +1,7 @@
 # Hoja de ruta
 
 Lo que falta en setops, ordenado por olas, y lo que se ha descartado. Aprobada el
-2026-12-03; olas 6 a 11 añadidas el 2026-12-03. Una casilla sin marcar es algo que
+2026-12-03; olas 6 a 11 añadidas el 2026-12-03 y olas 12 a 17 el 2026-12-05. Una casilla sin marcar es algo que
 **todavía no existe** o no está comprobado.
 
 **Cada tarea que cierre una parte de esta hoja de ruta la pone al día** en el mismo PR:
@@ -125,6 +125,62 @@ el uso diario, y «En profundidad», que añade a la vista el resto.
 - [x] Leer el valor de un instante en las gráficas
 - [x] Cierre: e2e de los dos modos, textos y documentación por pantalla
 
+## Ola 12: placas, sensores y conexión
+
+Añadidas las olas 12 a 17 el 2026-12-05. Entre la ola 11 y estas se hicieron, fuera de la
+hoja de ruta: la barra lateral, el panel de cultivos en marcha, varios cultivos por caja con
+traslado, el panel derecho, el flujo de fases, las tareas, la actualización automática del
+firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
+
+- [ ] Ficha de la placa en la API (`GET /api/placa`): chip, pines, bus I²C y sensores detectados
+- [ ] Sección «Placas»: cada placa con sus sensores y sus salidas
+- [ ] Diagrama de conexión de cada estación, generado de su configuración y con el estado en vivo
+- [ ] Salud de los sensores y de la señal WiFi a lo largo del tiempo
+- [ ] Corrección de calibración por sensor (humedad y temperatura)
+
+## Ola 13: cimientos de la interfaz
+
+- [ ] Estilos partidos en hojas por bloque y catálogo de componentes
+- [ ] Tabla reutilizable: ordenar, filtrar y paginar
+- [ ] Paleta de comandos y búsqueda global
+- [ ] Deshacer para lo reversible, y papelera
+
+## Ola 14: gráficos y análisis
+
+- [ ] Explorador de gráficas: varias cajas, rango libre, zoom y marcas
+- [ ] Línea de vida de un cultivo
+- [ ] Mapa de calor por día y hora, y distribuciones
+- [ ] Actividad de los actuadores, agua y energía
+- [ ] Actividad del micelio estimada por el CO₂
+- [ ] Tablero de rendimiento y cosechas
+
+## Ola 15: cultivo y operación
+
+- [ ] Tareas: plantillas por fase, avisos y API
+- [ ] Inventario de insumos y lista de la compra
+- [ ] Calendario, con exportación iCal
+- [ ] Recetas con ramas, bucles y condiciones de paso
+- [ ] Editor visual de recetas y flujo con ramas
+- [ ] Trazabilidad: genealogía de lotes y etiquetas con QR
+- [ ] Diario: galería, comparación de fotos y búsqueda
+- [ ] Asistente para empezar un cultivo e informe de cierre
+
+## Ola 16: control e integraciones
+
+- [ ] Ciclo día y noche de consignas
+- [ ] Reglas: cuando pasa algo, crear una tarea, avisar o anotar
+- [ ] Actualización en vivo sin recargar (SSE)
+- [ ] API de lectura ampliada y generador de configuración para Home Assistant
+
+## Ola 17: experiencia
+
+- [ ] Centro de actividad
+- [ ] Vista de pared para una pantalla fija
+- [ ] Acciones rápidas en el móvil
+- [ ] Ayuda contextual, primer uso y estados vacíos
+- [ ] Accesibilidad: auditoría automática y atajos de teclado
+- [ ] Cierre: pruebas de extremo a extremo de lo nuevo y documentación por pantalla
+
 ## Fuera de las olas
 
 - [ ] Guía de construcción de una estación dentro de la web
@@ -160,3 +216,6 @@ Depende del servidor donde corra la web, no del código.
 | Control de luz | No hay hardware para ello |
 | Notificaciones push del navegador | Exigen HTTPS y la web se sirve por HTTP en la red privada |
 | Internacionalización (i18n) | El proyecto es en español |
+| Cámara y fotos automáticas (timelapse con ESP32-CAM) | No hay hardware para ello; las fotos se suben a mano al diario |
+| Cuentas de usuario y permisos | La web es local y de una sola persona: basta la contraseña de acceso |
+| Encender actuadores a mano o por reglas de la web | El control vive en la placa; la única excepción es la prueba de salidas |
