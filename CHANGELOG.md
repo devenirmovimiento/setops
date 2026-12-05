@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- El panel de una estación se reparte en cinco subpáginas con una lista lateral para pasar
+  de una a otra: Ahora (`/estaciones/<id>`), Histórico (`/historico`), Configuración
+  (`/configuracion`), Mantenimiento (`/mantenimiento`) y Registro (`/registro`). Antes era
+  una sola página con todas las secciones seguidas. La lista es una columna en pantallas
+  anchas y botones sobre el contenido en el móvil; marca la subpágina abierta y lista sus
+  secciones. Cada subpágina solo carga lo suyo, las migas y el título dicen cuál es, y los
+  enlaces antiguos con ancla (`/estaciones/<id>#consignas`) llevan a la subpágina nueva.
 - Varios cultivos por caja y traslados. Una estación admite varios cultivos en curso a la
   vez, hasta sus plazas (2 por defecto, de 1 a 8, en «Cultivo» de su panel en profundidad).
   Solo uno manda en las consignas: sus cambios de fase programados aplican su perfil; los

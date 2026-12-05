@@ -103,7 +103,7 @@ describe("web con una base sembrada", () => {
   ] as const) {
     it(`el panel en ${etiqueta} dibuja las cuatro gráficas con datos de lecturas_hora`, async () => {
       const { id } = estacion("caja1");
-      const pagina = await html(`/estaciones/${id}?rango=${rango}&vista=profundo`);
+      const pagina = await html(`/estaciones/${id}/historico?rango=${rango}&vista=profundo`);
       const periodo = /<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
       expect(periodo).toMatch(new RegExp(`<a[^>]*aria-current="page"[^>]*>${etiqueta}</a>`));
       const graficas = pagina.match(/<figure class="grafica [^"]*"/g) ?? [];

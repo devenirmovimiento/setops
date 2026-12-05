@@ -120,11 +120,12 @@ describe("panel contra el simulador: GET /api/ajustes", () => {
   });
 
   async function renderizarPanel() {
-    const { default: PanelEstacion } = await import("@/app/estaciones/[id]/page");
+    const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
     return PanelEstacion({
       params: Promise.resolve({ id: String(estacion.id) }),
-      // Los ajustes de la instalación solo se leen en profundidad (tests/panel-estacion.test.ts).
+      // Los ajustes de la instalación solo se leen en profundidad y en su subpágina (tests/panel-estacion.test.ts).
       searchParams: Promise.resolve({ vista: "profundo" }),
+      pagina: "configuracion",
     });
   }
 

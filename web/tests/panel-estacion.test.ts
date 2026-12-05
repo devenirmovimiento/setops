@@ -1,6 +1,6 @@
 // Panel de una estación en los dos modos (src/lib/secciones-estacion.ts): la lista única de
-// secciones, lo que entra en día a día y en profundidad, el índice, los enlaces que
-// conservan el modo y que en día a día no se pregunta nada a la placa.
+// secciones, sus subpáginas y la lista lateral, lo que entra en día a día y en profundidad,
+// los enlaces que conservan el modo y que en día a día no se pregunta nada a la placa.
 
 import { readFileSync, readdirSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
@@ -16,10 +16,16 @@ import { recolector } from "@/lib/recolector";
 import {
   EVENTOS_EN_PANEL,
   GRUPOS_ESTACION,
+  PAGINAS_ESTACION,
   SECCIONES_ESTACION,
   gruposDe,
   omitidoEnDiario,
+  paginaDeSeccion,
+  paginasDe,
+  rutaPagina,
+  rutaSeccion,
   seccionesDe,
+  type PaginaEstacion,
 } from "@/lib/secciones-estacion";
 import { COOKIE_VISTA } from "@/lib/vista";
 import { arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
@@ -92,10 +98,42 @@ describe("lista de secciones", () => {
     expect(conTitulo("diario")).toEqual(["acciones", "registro"]);
   });
 
+  it("cada grupo va en una subpágina y solo en una; las subpáginas reparten todas las secciones", () => {
+    const repartidos = PAGINAS_ESTACION.flatMap((p) => p.grupos);
+    expect([...repartidos].sort()).toEqual(GRUPOS_ESTACION.map((g) => g.id).sort());
+    expect(new Set(repartidos).size).toBe(repartidos.length);
+    expect(PAGINAS_ESTACION.map((p) => p.id)).toEqual(["ahora", "historico", "configuracion", "mantenimiento", "registro"]);
+    // Entre todas pintan lo mismo que la lista entera, cada una lo suyo y en su orden.
+    for (const vista of ["diario", "profundo"] as const) {
+      const porPaginas = PAGINAS_ESTACION.flatMap((p) => gruposDe(vista, {}, p.id).flatMap((g) => ids(g.secciones)));
+      expect([...porPaginas].sort()).toEqual(ids(seccionesDe(vista)).sort());
+    }
+    expect(paginaDeSeccion("consignas")).toBe("configuracion");
+    expect(paginaDeSeccion("quitar")).toBe("configuracion");
+    expect(paginaDeSeccion("firmware")).toBe("mantenimiento");
+    expect(rutaPagina(7, "ahora")).toBe("/estaciones/7");
+    expect(rutaSeccion(7, "eventos")).toBe("/estaciones/7/registro");
+  });
+
+  it("la lista lateral tiene siempre las cinco; en día a día, configuración y mantenimiento solo existen en profundidad", () => {
+    expect(paginasDe("profundo").map((p) => [p.id, p.soloProfundo])).toEqual(PAGINAS_ESTACION.map((p) => [p.id, false]));
+    expect(paginasDe("diario").map((p) => [p.id, p.soloProfundo])).toEqual([
+      ["ahora", false],
+      ["historico", false],
+      ["configuracion", true],
+      ["mantenimiento", true],
+      ["registro", false],
+    ]);
+    expect(ids(paginasDe("diario", { anotar: false })[0].secciones)).toEqual(["ahora", "pausa", "servicio", "cultivo"]);
+    // El pie de cada subpágina solo nombra lo suyo.
+    expect(omitidoEnDiario({}, "mantenimiento").map((o) => o.ancla)).toEqual(["mantenimiento", "prueba", "firmware"]);
+    expect(omitidoEnDiario().every((o) => o.pagina === paginaDeSeccion(o.ancla as never))).toBe(true);
+  });
+
   it("todo <section id> (o <Seccion id>) del panel y de sus bloques está en la lista, y toda la lista tiene su sección", () => {
     const raiz = new URL("../src/app/", import.meta.url);
     const archivos = [
-      new URL("estaciones/[id]/page.tsx", raiz),
+      new URL("estaciones/[id]/panel.tsx", raiz),
       ...readdirSync(new URL("componentes/", raiz))
         .filter((f) => /^seccion-.*\.tsx$/.test(f))
         .map((f) => new URL(`componentes/${f}`, raiz)),
@@ -139,14 +177,27 @@ describe("panel contra el simulador", () => {
     limpiarGlobales();
   });
 
-  async function panel(parametros: Record<string, string | string[]> = {}): Promise<string> {
-    const { default: PanelEstacion } = await import("@/app/estaciones/[id]/page");
+  /** Una subpágina del panel (la primera, si no se dice otra). */
+  async function panel(parametros: Record<string, string | string[]> = {}, pagina: PaginaEstacion = "ahora"): Promise<string> {
+    const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
     const nodo = (await PanelEstacion({
       params: Promise.resolve({ id: String(estacion.id) }),
       searchParams: Promise.resolve(parametros),
+      pagina,
     })) as ReactNode;
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
+
+  /** Todas las subpáginas, una detrás de otra: lo que antes era la página entera. */
+  async function entero(parametros: Record<string, string | string[]> = {}): Promise<string> {
+    let html = "";
+    for (const p of PAGINAS_ESTACION) html += await panel(parametros, p.id);
+    return html;
+  }
+
+  /** Las secciones de cada subpágina en un modo, para comparar con lo pintado. */
+  const esperadas = (vista: "diario" | "profundo", presentes: Parameters<typeof gruposDe>[1], pagina: PaginaEstacion) =>
+    gruposDe(vista, presentes, pagina).flatMap((g) => ids(g.secciones));
 
   const secciones = (html: string) => [...html.matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
   const graficas = (html: string) => html.match(/<figure class="grafica [^"]*"/g) ?? [];
@@ -167,8 +218,12 @@ describe("panel contra el simulador", () => {
 
   it("día a día (sin cookie): pausa, cultivo, tres gráficas y 5 eventos; nada de configuración ni selector", async () => {
     const cultivo = sembrar();
-    const html = await panel();
+    const html = await entero();
     expect(secciones(html)).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo", "historico", "eventos"]);
+    // Cada cosa en su subpágina.
+    expect(secciones(await panel())).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo"]);
+    expect(secciones(await panel({}, "historico"))).toEqual(["historico"]);
+    expect(secciones(await panel({}, "registro"))).toEqual(["eventos"]);
     expect(html).toContain("<h1>caja1</h1>");
     expect(html).toContain('<dl class="medidas">');
     expect(html).toContain('<ul class="actuadores">');
@@ -197,37 +252,107 @@ describe("panel contra el simulador", () => {
     expect(html).not.toContain(estacion.mac);
     expect(html).not.toContain("<dt>VPD</dt>");
     expect(html).not.toContain("En marcha desde hace");
-    expect(html).not.toContain("indice-estacion");
     expect(html).not.toContain("franja-vista");
+    // Configuración y mantenimiento, en día a día, solo dicen que están en profundidad.
+    for (const p of ["configuracion", "mantenimiento"] as const) {
+      const vacia = await panel({}, p);
+      expect(secciones(vacia)).toEqual([]);
+      expect(vacia).toContain("data-solo-profundo");
+      expect(vacia).toContain(`href="${rutaPagina(estacion.id, p)}?vista=profundo"`);
+    }
   });
 
-  it("día a día: el pie enlaza a cada cosa de profundidad con ?vista=profundo#<id>", async () => {
-    const html = await panel();
-    const pie = /<p class="pie-profundidad"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "";
-    const enlaces = [...pie.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-    // Sin cultivo ni token, esas dos no cuentan.
-    expect(enlaces).toEqual(
-      omitidoEnDiario({ token: false }).map((o) => `/estaciones/${estacion.id}?vista=profundo#${o.ancla}`),
+  it("la lista lateral lleva a las cinco subpáginas, marca la actual y lista sus secciones", async () => {
+    const lateral = (html: string) => /<nav class="nav-lateral"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+    const enlaces = (html: string) =>
+      [...lateral(html).matchAll(/<li data-pagina="([^"]+)"><a([^>]*)>([^<]+)<\/a>/g)].map((m) => ({
+        id: m[1],
+        href: /href="([^"]+)"/.exec(m[2])?.[1],
+        actual: m[2].includes('aria-current="page"'),
+        titulo: m[3],
+      }));
+    const base = `/estaciones/${estacion.id}`;
+
+    // Día a día: las que no tienen nada en este modo se abren en profundidad.
+    const diario = enlaces(await panel());
+    expect(diario.map((e) => e.titulo)).toEqual(["Ahora", "Histórico", "Configuración", "Mantenimiento", "Registro"]);
+    expect(diario.map((e) => e.href)).toEqual([
+      base,
+      `${base}/historico`,
+      `${base}/configuracion?vista=profundo`,
+      `${base}/mantenimiento?vista=profundo`,
+      `${base}/registro`,
+    ]);
+    expect(diario.filter((e) => e.actual).map((e) => e.id)).toEqual(["ahora"]);
+    // Bajo la actual, sus secciones (sin cultivo no hay «Anotar»).
+    const anclas = (html: string) => [...lateral(html).matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+    expect(anclas(await panel())).toEqual(["ahora", "pausa", "servicio", "cultivo"]);
+    // Una subpágina de una sola sección no la repite.
+    expect(anclas(await panel({}, "historico"))).toEqual([]);
+
+    // Con ?vista=profundo en la URL, todos los enlaces lo conservan.
+    const profundo = await panel({ vista: "profundo" }, "mantenimiento");
+    expect(enlaces(profundo).map((e) => e.href)).toEqual(
+      ["", "/historico", "/configuracion", "/mantenimiento", "/registro"].map((s) => `${base}${s}?vista=profundo`),
     );
-    expect(enlaces).toContain(`/estaciones/${estacion.id}?vista=profundo#consignas`);
-    expect(enlaces).not.toContain(`/estaciones/${estacion.id}?vista=profundo#token`);
-    expect(secciones(html)).not.toContain("anotar");
+    expect(enlaces(profundo).filter((e) => e.actual).map((e) => e.id)).toEqual(["mantenimiento"]);
+    expect(anclas(profundo)).toEqual(["mantenimiento", "prueba", "firmware"]);
+    // Y con el modo en la cookie, ninguno lo necesita.
+    compartida.cookies.set(COOKIE_VISTA, "profundo");
+    expect(enlaces(await panel({}, "registro")).map((e) => e.href)).toEqual(
+      ["", "/historico", "/configuracion", "/mantenimiento", "/registro"].map((s) => `${base}${s}`),
+    );
+  });
+
+  it("las anclas de cuando el panel era una sola página llevan a su subpágina", async () => {
+    // El ancla no llega al servidor: la primera subpágina lleva la tabla y un componente cliente redirige.
+    const { RedirigirAncla } = await import("@/app/componentes/redirigir-ancla");
+    expect(typeof RedirigirAncla).toBe("function");
+    const destinos = Object.fromEntries(
+      SECCIONES_ESTACION.map((s) => [s.id, rutaSeccion(estacion.id, s.id)] as const).filter(([, r]) => r !== rutaPagina(estacion.id, "ahora")),
+    );
+    expect(destinos).toMatchObject({
+      consignas: `/estaciones/${estacion.id}/configuracion`,
+      firmware: `/estaciones/${estacion.id}/mantenimiento`,
+      historico: `/estaciones/${estacion.id}/historico`,
+      eventos: `/estaciones/${estacion.id}/registro`,
+    });
+    expect(destinos).not.toHaveProperty("cultivo");
+    expect(destinos).not.toHaveProperty("pausa");
+  });
+
+  it("día a día: el pie de cada subpágina enlaza a lo suyo de profundidad con ?vista=profundo#<id>", async () => {
+    const todos: string[] = [];
+    for (const p of PAGINAS_ESTACION) {
+      const html = await panel({}, p.id);
+      const pie = /<p class="pie-profundidad"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "";
+      const enlaces = [...pie.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+      // Sin cultivo ni token, esas dos no cuentan.
+      expect(enlaces, p.id).toEqual(
+        omitidoEnDiario({ token: false }, p.id).map((o) => `${rutaPagina(estacion.id, p.id)}?vista=profundo#${o.ancla}`),
+      );
+      todos.push(...enlaces);
+    }
+    expect(todos).toContain(`/estaciones/${estacion.id}/configuracion?vista=profundo#consignas`);
+    expect(todos).not.toContain(`/estaciones/${estacion.id}/configuracion?vista=profundo#token`);
+    expect(todos).toHaveLength(omitidoEnDiario({ token: false }).length);
+    expect(secciones(await panel())).not.toContain("anotar");
   });
 
   it("en profundidad, los últimos arranques de la placa, del más nuevo al más viejo", async () => {
     sim.estacion.paso(7200);
     sim.estacion.reiniciar("perro_guardian");
-    let html = await panel({ vista: "profundo" });
+    let html = await panel({ vista: "profundo" }, "registro");
     expect(secciones(html)).toContain("arranques");
     await recolector().registrosLeidos();
-    html = await panel({ vista: "profundo" });
+    html = await panel({ vista: "profundo" }, "registro");
     const tabla = /<table data-arranques[^>]*>([\s\S]*?)<\/table>/.exec(html)?.[1] ?? "";
     expect([...tabla.matchAll(/data-arranque="(\d+)"/g)].map((m) => m[1])).toEqual(["2", "1"]);
     expect(tabla).toContain("perro guardián (el firmware se colgó)");
     expect(tabla).toContain("en marcha");
     expect(tabla).toContain("2 h o más");
     // En día a día no sale.
-    expect(secciones(await panel())).not.toContain("arranques");
+    expect(secciones(await panel({}, "registro"))).not.toContain("arranques");
   });
 
   it("con dos cultivos en la caja los lista los dos, dice cuál manda y, en profundidad, deja cambiar las plazas", async () => {
@@ -257,11 +382,14 @@ describe("panel contra el simulador", () => {
     expect(peticiones.filter((p) => p.includes("/api/ajustes"))).toEqual([]);
     peticiones.length = 0;
 
-    await panel();
-    await panel({ rango: "7d" });
+    await entero();
+    await panel({ rango: "7d" }, "historico");
     expect(peticiones).toEqual([]);
 
-    await panel({ vista: "profundo" });
+    // En profundidad, solo la subpágina de configuración y solo los ajustes.
+    for (const p of PAGINAS_ESTACION) if (p.id !== "configuracion") await panel({ vista: "profundo" }, p.id);
+    expect(peticiones).toEqual([]);
+    await panel({ vista: "profundo" }, "configuracion");
     expect(peticiones).toEqual(["GET /api/ajustes"]);
   });
 
@@ -269,7 +397,7 @@ describe("panel contra el simulador", () => {
     const alertas = await import("@/lib/alertas");
     const espia = vi.spyOn(alertas, "alertasResueltas");
     try {
-      await panel();
+      await entero();
       expect(espia).not.toHaveBeenCalled();
     } finally {
       espia.mockRestore();
@@ -279,8 +407,12 @@ describe("panel contra el simulador", () => {
   it("en profundidad: todas las secciones en el orden de la lista, cuatro gráficas, 20 eventos y el índice", async () => {
     sembrar();
     guardarToken(estacion.id, "un-token-cualquiera", db);
-    const html = await panel({ vista: "profundo" });
-    expect(secciones(html)).toEqual(ids(SECCIONES_ESTACION));
+    const html = await entero({ vista: "profundo" });
+    expect([...secciones(html)].sort()).toEqual(ids(SECCIONES_ESTACION).sort());
+    // Cada subpágina, las suyas y en el orden de la lista.
+    for (const p of PAGINAS_ESTACION) {
+      expect(secciones(await panel({ vista: "profundo" }, p.id)), p.id).toEqual(esperadas("profundo", {}, p.id));
+    }
     expect(graficas(html)).toHaveLength(4);
     expect(html).toContain('<nav class="rangos" aria-label="Periodo">');
     expect(html).toContain("exportar.csv");
@@ -295,19 +427,16 @@ describe("panel contra el simulador", () => {
     expect(html).not.toContain("pie-profundidad");
     expect(html).not.toContain("un-token-cualquiera");
 
-    // El índice: un ancla por sección pintada, en su orden.
-    const indice = /<nav class="indice-estacion"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
-    expect([...indice.matchAll(/href="#([^"]+)"/g)].map((m) => m[1])).toEqual(ids(SECCIONES_ESTACION));
-    // Los grupos, con su título donde lo llevan.
+    // Los grupos, cada uno en su subpágina, con su título donde lo llevan.
     expect([...html.matchAll(/<div class="grupo-estacion" data-grupo="([^"]+)"/g)].map((m) => m[1])).toEqual(
-      GRUPOS_ESTACION.map((g) => g.id),
+      PAGINAS_ESTACION.flatMap((p) => GRUPOS_ESTACION.filter((g) => p.grupos.includes(g.id)).map((g) => g.id)),
     );
     expect([...html.matchAll(/<p class="titulo-grupo"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual([
       "Acciones",
       "Configuración",
+      "Zona de peligro",
       "Mantenimiento",
       "Registro",
-      "Zona de peligro",
     ]);
     // «Quitar» está aquí, en la zona de peligro.
     const quitar = /<section id="quitar">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
@@ -315,37 +444,42 @@ describe("panel contra el simulador", () => {
   });
 
   it("sin token que pedir ni guardado, ni la sección ni su entrada en el índice", async () => {
-    const html = await panel({ vista: "profundo" });
-    expect(secciones(html)).toEqual(ids(seccionesDe("profundo", { token: false, anotar: false })));
+    const html = await entero({ vista: "profundo" });
+    expect([...secciones(html)].sort()).toEqual(ids(seccionesDe("profundo", { token: false, anotar: false })).sort());
+    expect(secciones(await panel({ vista: "profundo" }, "configuracion"))).toEqual(
+      esperadas("profundo", { token: false }, "configuracion"),
+    );
     expect(html).not.toContain('href="#token"');
     expect(html).not.toContain('href="#anotar"');
   });
 
   it("los enlaces de rango conservan ?vista= y la franja conserva el rango", async () => {
-    const html = await panel({ rango: "7d", vista: "profundo" });
+    const html = await panel({ rango: "7d", vista: "profundo" }, "historico");
     const rangos = /<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
     const enlaces = [...rangos.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
     expect(enlaces).toHaveLength(5);
-    for (const e of enlaces) expect(e).toMatch(new RegExp(`^/estaciones/${estacion.id}\\?rango=\\w+&vista=profundo$`));
+    for (const e of enlaces) expect(e).toMatch(new RegExp(`^/estaciones/${estacion.id}/historico\\?rango=\\w+&vista=profundo$`));
     expect(rangos).toMatch(/<a[^>]*aria-current="page"[^>]*href="[^"]*rango=7d[^"]*"|<a[^>]*href="[^"]*rango=7d[^"]*"[^>]*aria-current="page"/);
-    expect(html).toContain(`<a href="/estaciones/${estacion.id}?rango=7d">Volver a la vista día a día</a>`);
+    expect(html).toContain(`<a href="/estaciones/${estacion.id}/historico?rango=7d">Volver a la vista día a día</a>`);
 
     // Con el modo guardado en la cookie no hay `?vista=` que conservar.
     compartida.cookies.set(COOKIE_VISTA, "profundo");
-    const conCookie = await panel({ rango: "7d" });
-    expect(conCookie).toContain(`href="/estaciones/${estacion.id}?rango=30d"`);
+    const conCookie = await panel({ rango: "7d" }, "historico");
+    expect(conCookie).toContain(`href="/estaciones/${estacion.id}/historico?rango=30d"`);
     expect(conCookie).not.toContain("franja-vista");
     // Y el día a día de la URL manda sobre la cookie: 24 h fijas, sin selector.
-    const diario = await panel({ rango: "7d", vista: "diario" });
+    const diario = await panel({ rango: "7d", vista: "diario" }, "historico");
     expect(diario).not.toContain('class="rangos"');
     expect(graficas(diario)).toHaveLength(3);
   });
 
   it("el profundo añade sin quitar: las secciones del día a día siguen, en el mismo orden", async () => {
     sembrar();
-    const diario = secciones(await panel());
-    const profundo = secciones(await panel({ vista: "profundo" }));
-    expect(profundo.filter((id) => diario.includes(id))).toEqual(diario);
+    for (const p of PAGINAS_ESTACION) {
+      const diario = secciones(await panel({}, p.id));
+      const profundo = secciones(await panel({ vista: "profundo" }, p.id));
+      expect(profundo.filter((id) => diario.includes(id)), p.id).toEqual(diario);
+    }
   });
 
   it("migas «Estaciones › caja1» y título de pestaña con el nombre, también en eventos y quitar", async () => {
@@ -353,9 +487,15 @@ describe("panel contra el simulador", () => {
     expect(html).toMatch(
       /<nav class="migas"[^>]*><ol><li><a href="\/">Estaciones<\/a><\/li><li><span aria-current="page">caja1<\/span><\/li><\/ol><\/nav>/,
     );
+    // En las demás subpáginas, la estación es un enlace y detrás va la subpágina.
+    expect(await panel({}, "historico")).toMatch(
+      /<nav class="migas"[^>]*><ol><li><a href="\/">Estaciones<\/a><\/li><li><a href="\/estaciones\/\d+">caja1<\/a><\/li><li><span aria-current="page">Histórico<\/span><\/li><\/ol><\/nav>/,
+    );
     const params = Promise.resolve({ id: String(estacion.id) });
     const { generateMetadata } = await import("@/app/estaciones/[id]/page");
     expect(await generateMetadata({ params })).toEqual({ title: "caja1 · Estaciones" });
+    const registro = await import("@/app/estaciones/[id]/registro/page");
+    expect(await registro.generateMetadata({ params })).toEqual({ title: "Registro · caja1 · Estaciones" });
     expect(await generateMetadata({ params: Promise.resolve({ id: "999" }) })).toEqual({ title: "Estación no encontrada" });
 
     const eventos = await import("@/app/estaciones/[id]/eventos/page");

@@ -2,6 +2,7 @@
 // estaciones simuladas, comprobadas por HTTP. Se ejecutan con `npm run test:e2e`.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PAGINAS_ESTACION, rutaPagina, rutaSeccion } from "@/lib/secciones-estacion";
 import { anotar, crearCultivo } from "../../src/lib/cultivos";
 import { PERFILES_PREDEFINIDOS, guardarPerfil } from "../../src/lib/perfiles";
 import { programar } from "../../src/lib/programaciones";
@@ -49,6 +50,16 @@ async function html(ruta: string, cookie?: string): Promise<string> {
   const r = await e.pedir(ruta, { cookie });
   expect(r.status, `GET ${ruta}${cookie ? ` (${cookie})` : ""}`).toBe(200);
   return r.text();
+}
+
+/**
+ * El panel de una estación entero: sus cinco subpáginas, una detrás de otra (`consulta`
+ * con su `?`). Para lo que no importa en cuál de ellas esté.
+ */
+async function panelEntero(id: number, consulta = "", cookie?: string): Promise<string> {
+  let todo = "";
+  for (const p of PAGINAS_ESTACION) todo += await html(`${rutaPagina(id, p.id)}${consulta}`, cookie);
+  return todo;
 }
 
 describe("web contra el simulador", () => {
@@ -111,9 +122,10 @@ describe("web contra el simulador", () => {
 
   it("el panel sin cookie va en día a día: pausa, cultivo, tres gráficas y pocos eventos, sin configuración", async () => {
     const { id } = e.estaciones.caja1;
-    const pagina = await html(`/estaciones/${id}`);
+    const pagina = await panelEntero(id);
     expect(pagina).toContain("<h1>caja1</h1>");
     expect(pagina).toContain("<title>caja1 · Estaciones · setops</title>");
+    expect(pagina).toContain("<title>Histórico · caja1 · Estaciones · setops</title>");
     expect(pagina).toContain('<dl class="medidas">');
     expect(pagina).toContain('<section id="pausa">');
     expect(pagina).toContain(">Pausar 10 min</button>");
@@ -129,30 +141,39 @@ describe("web contra el simulador", () => {
       expect(pagina, id).not.toContain(`id="${id}"`);
     }
     expect(pagina).not.toContain('class="rangos"');
-    expect(pagina).not.toContain('class="indice-estacion"');
     expect(pagina).not.toContain("exportar.csv");
+    // La lista lateral, con las cinco subpáginas; las dos que no tienen nada en día a día, en profundidad.
+    const lateral = /<nav class="nav-lateral"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
+    expect([...lateral.matchAll(/<li data-pagina="[^"]+"><a[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      `/estaciones/${id}`,
+      `/estaciones/${id}/historico`,
+      `/estaciones/${id}/configuracion?vista=profundo`,
+      `/estaciones/${id}/mantenimiento?vista=profundo`,
+      `/estaciones/${id}/registro`,
+    ]);
     // `?rango=` no cuenta en día a día: siguen las 24 h, sin selector.
-    const conRango = await html(`/estaciones/${id}?rango=7d`);
+    const conRango = await html(`/estaciones/${id}/historico?rango=7d`);
     expect(conRango).not.toContain('class="rangos"');
     expect(conRango.match(/<figure class="grafica [^"]*"/g) ?? []).toHaveLength(3);
-    // El pie lleva a lo de profundidad con `?vista=profundo#<id>`.
-    const pie = /<p class="pie-profundidad"[^>]*>([\s\S]*?)<\/p>/.exec(pagina)?.[1] ?? "";
-    for (const ancla of ["consignas", "instalacion", "firmware", "historico", "quitar"]) {
-      expect(pie).toContain(`href="/estaciones/${id}?vista=profundo#${ancla}"`);
+    // El pie de cada subpágina lleva a lo suyo de profundidad con `?vista=profundo#<id>`.
+    const pies = [...pagina.matchAll(/<p class="pie-profundidad"[^>]*>([\s\S]*?)<\/p>/g)].map((m) => m[1]).join("");
+    for (const ancla of ["consignas", "instalacion", "firmware", "historico", "quitar"] as const) {
+      expect(pies).toContain(`href="${rutaSeccion(id, ancla)}?vista=profundo#${ancla}"`);
     }
   });
 
   it("el panel en profundidad muestra humedad, CO₂ y temperatura con valores, las cuatro gráficas y el índice", async () => {
     const { id } = e.estaciones.caja1;
-    const pagina = await html(`/estaciones/${id}?vista=profundo`);
+    const pagina = await panelEntero(id, "?vista=profundo");
     expect(pagina).toContain("<h1>caja1</h1>");
     // Todo lo del día a día sigue, y además el resto, agrupado y con su índice de anclas.
     for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "consignas", "nombre", "instalacion", "prueba", "firmware", "eventos", "alertas", "quitar"]) {
       expect(pagina, seccion).toMatch(new RegExp(`<section id="${seccion}"`));
     }
-    const indice = /<nav class="indice-estacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
-    const anclas = [...indice.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
-    expect(anclas).toEqual(expect.arrayContaining(["ahora", "historico", "consignas", "instalacion", "firmware", "eventos", "quitar"]));
+    // Bajo la subpágina abierta, la lista lateral lleva sus secciones como anclas (si tiene más de una).
+    const indices = [...pagina.matchAll(/<ul class="nav-lateral-secciones"[^>]*>([\s\S]*?)<\/ul>/g)].map((m) => m[1]).join("");
+    const anclas = [...indices.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+    expect(anclas).toEqual(expect.arrayContaining(["ahora", "consignas", "instalacion", "firmware", "eventos", "quitar"]));
     for (const ancla of anclas) expect(pagina, ancla).toMatch(new RegExp(`<section id="${ancla}"`));
     expect(pagina).toContain(`href="/estaciones/${id}/quitar"`);
     expect(pagina).toContain('data-vista-forzada="profundo"');
@@ -190,7 +211,7 @@ describe("web contra el simulador", () => {
   });
 
   it("el panel ofrece los ajustes de la instalación leídos de la estación y la calibración del CO₂", async () => {
-    const pagina = await html(`/estaciones/${e.estaciones.caja2.id}?vista=profundo`);
+    const pagina = await panelEntero(e.estaciones.caja2.id, "?vista=profundo");
     const seccion = /<section id="instalacion">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
     expect(seccion).toContain("Ajustes de la instalación");
     // caja2 no lleva calentador: la casilla sale sin marcar.
@@ -206,7 +227,7 @@ describe("web contra el simulador", () => {
   });
 
   it("el formulario de consignas pliega las salvaguardas y separa los perfiles propios", async () => {
-    const pagina = await html(`/estaciones/${e.estaciones.caja1.id}?vista=profundo`);
+    const pagina = await panelEntero(e.estaciones.caja1.id, "?vista=profundo");
     const seccion = /<section id="consignas">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
     const salvaguardas = /<details class="salvaguardas"[^>]*>[\s\S]*?<\/details>/.exec(seccion)?.[0] ?? "";
     expect(salvaguardas).toContain('name="tiempos_maximos.pausa_s"');
@@ -221,13 +242,13 @@ describe("web contra el simulador", () => {
   });
 
   it("el panel ofrece cambiar el nombre y, con un firmware sin la capacidad, explica el portal", async () => {
-    const conCapacidad = await html(`/estaciones/${e.estaciones.caja1.id}?vista=profundo`);
+    const conCapacidad = await panelEntero(e.estaciones.caja1.id, "?vista=profundo");
     const seccion = /<section id="nombre">([\s\S]*?)<\/section>/.exec(conCapacidad)?.[1] ?? "";
     expect(seccion).toContain("Nombre de la estación");
     expect(/<input[^>]*id="nombre-estacion"[^>]*>/.exec(seccion)?.[0]).toContain('value="caja1"');
     expect(seccion).toContain("setops-caja1.local");
 
-    const sinCapacidad = await html(`/estaciones/${e.estaciones.caja2.id}?vista=profundo`);
+    const sinCapacidad = await panelEntero(e.estaciones.caja2.id, "?vista=profundo");
     const otra = /<section id="nombre">([\s\S]*?)<\/section>/.exec(sinCapacidad)?.[1] ?? "";
     expect(otra).toContain('data-sin-capacidad="nombre"');
     expect(otra).toContain("BOOT");
@@ -235,7 +256,7 @@ describe("web contra el simulador", () => {
   });
 
   it("el panel pide el token solo en la estación que lo exige, y no lo enseña", async () => {
-    const conToken = await html(`/estaciones/${e.estaciones.caja2.id}?vista=profundo`);
+    const conToken = await panelEntero(e.estaciones.caja2.id, "?vista=profundo");
     const seccion = /<section id="token">([\s\S]*?)<\/section>/.exec(conToken)?.[1] ?? "";
     expect(seccion).toContain("Token de la estación");
     expect(seccion).toContain('data-tiene-token="no"');
@@ -246,7 +267,7 @@ describe("web contra el simulador", () => {
     expect(conToken).toContain('<section id="consignas">');
     expect(conToken).toContain('id="ajuste-altitud"');
 
-    const sinToken = await html(`/estaciones/${e.estaciones.caja1.id}?vista=profundo`);
+    const sinToken = await panelEntero(e.estaciones.caja1.id, "?vista=profundo");
     expect(sinToken).not.toContain('<section id="token">');
     expect(sinToken).not.toContain('href="#token"');
     expect(conToken).toContain('href="#token"');
@@ -321,7 +342,7 @@ describe("web contra el simulador", () => {
       // Ni pausa ni prueba mientras dure.
       expect(/<section id="pausa">([\s\S]*?)<\/section>/.exec(pagina)?.[1]).not.toContain("<form");
       // La prueba de salidas está en profundidad.
-      expect(await html(`/estaciones/${id}?vista=profundo`)).toContain("caja fuera de servicio");
+      expect(await panelEntero(id, "?vista=profundo")).toContain("caja fuera de servicio");
 
       const portada = await html("/");
       const tarjeta = /<li[^>]*data-estacion="caja1"[\s\S]*?<\/li>\s*(?=<li[^>]*data-estacion|<\/ul>)/.exec(portada)?.[0] ?? "";
@@ -337,7 +358,7 @@ describe("web contra el simulador", () => {
 
   it("el panel ofrece probar las salidas, con su advertencia, la contraseña y el nivel de cada pin", async () => {
     const { id } = e.estaciones.caja1;
-    const seccion = /<section id="prueba"[^>]*>([\s\S]*?)<\/section>/.exec(await html(`/estaciones/${id}?vista=profundo`))?.[1] ?? "";
+    const seccion = /<section id="prueba"[^>]*>([\s\S]*?)<\/section>/.exec(await panelEntero(id, "?vista=profundo"))?.[1] ?? "";
     expect(seccion).toContain("Probar las salidas");
     expect(seccion).toContain("Enciende la salida de verdad y sin mirar los sensores.");
     expect(seccion).toMatch(/<input id="prueba-clave"[^>]*type="password"/);
@@ -353,16 +374,16 @@ describe("web contra el simulador", () => {
 
   it("en el panel, los enlaces de rango conservan ?vista= y el histórico lleva su ancla", async () => {
     const { id } = e.estaciones.caja1;
-    const pagina = await html(`/estaciones/${id}?rango=7d&vista=profundo`);
+    const pagina = await html(`/estaciones/${id}/historico?rango=7d&vista=profundo`);
     const historico = /<section id="historico">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
     const rangos = /<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(historico)?.[1] ?? "";
     const enlaces = [...rangos.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
     expect(enlaces).toEqual(
-      ["24h", "7d", "30d", "90d", "1a"].map((r) => `/estaciones/${id}?rango=${r}&vista=profundo`),
+      ["24h", "7d", "30d", "90d", "1a"].map((r) => `/estaciones/${id}/historico?rango=${r}&vista=profundo`),
     );
     expect(rangos).toMatch(/<a[^>]*aria-current="page"[^>]*>7 días</);
     // La franja para volver al día a día conserva el periodo.
-    expect(pagina).toContain(`<a href="/estaciones/${id}?rango=7d">Volver a la vista día a día</a>`);
+    expect(pagina).toContain(`<a href="/estaciones/${id}/historico?rango=7d">Volver a la vista día a día</a>`);
   });
 
   it("eventos y quitar llevan las migas hasta el panel y el nombre de la estación en el título", async () => {
@@ -376,7 +397,7 @@ describe("web contra el simulador", () => {
     expect(migas(quitar)).toEqual(["Estaciones", "caja1", "Quitar"]);
     expect(quitar).toContain("<title>Quitar · caja1 · Estaciones · setops</title>");
     // «Cancelar» vuelve al panel, a la zona de peligro de la que se viene.
-    expect(quitar).toMatch(new RegExp(`<a[^>]*href="/estaciones/${id}\\?vista=profundo#quitar"[^>]*>Cancelar</a>`));
+    expect(quitar).toMatch(new RegExp(`<a[^>]*href="/estaciones/${id}/configuracion\\?vista=profundo#quitar"[^>]*>Cancelar</a>`));
     expect(migas(await html(`/estaciones/${id}`))).toEqual(["Estaciones", "caja1"]);
   });
 
@@ -429,8 +450,9 @@ describe("web contra el simulador", () => {
     /** Las cuatro pantallas de consulta (el panel, de las dos estaciones). */
     const pantallas = () => [
       { nombre: "portada", ruta: "/" },
-      { nombre: "panel de caja1", ruta: `/estaciones/${e.estaciones.caja1.id}` },
-      { nombre: "panel de caja2", ruta: `/estaciones/${e.estaciones.caja2.id}` },
+      // Del panel, la subpágina que más cambia entre modos: el registro.
+      { nombre: "registro de caja1", ruta: `/estaciones/${e.estaciones.caja1.id}/registro` },
+      { nombre: "registro de caja2", ruta: `/estaciones/${e.estaciones.caja2.id}/registro` },
       { nombre: "cultivos", ruta: "/cultivos" },
       { nombre: "un cultivo", ruta: `/cultivos/${cultivoId}` },
     ];
@@ -567,7 +589,7 @@ describe("web contra el simulador", () => {
     const recetas = await html("/recetas");
     expect(dentroDeConfirmacion(recetas, "id").some((b) => b.includes("Borrar la receta «Receta propia»"))).toBe(true);
 
-    const panel = await html(`/estaciones/${e.estaciones.caja1.id}?vista=profundo`);
+    const panel = await panelEntero(e.estaciones.caja1.id, "?vista=profundo");
     expect(dentroDeConfirmacion(panel, "perfil_id").some((b) => b.includes("Borrar el perfil «Perfil propio»"))).toBe(true);
 
     for (const pagina of [cultivo, recetas, panel]) {
