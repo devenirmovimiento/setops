@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Paleta de comandos y búsqueda global: Ctrl+K (⌘K en Mac) o «Buscar», arriba de la barra
+  lateral, abren un buscador que encuentra cultivos (en curso y cerrados), estaciones,
+  tareas, recetas, especies, anotaciones del diario (por su texto) y las páginas de la web
+  por su nombre, y ofrece las acciones frecuentes: empezar un cultivo, apuntar una tarea,
+  anotar en un cultivo en curso y abrir las consignas de una caja. No distingue mayúsculas
+  ni acentos, agrupa los resultados por tipo con lo buscado resaltado y se maneja entero
+  con el teclado (flechas, Intro y Escape; combobox con lista para los lectores de
+  pantalla). La búsqueda se resuelve en el servidor y solo con sesión; `/buscar?q=…` da lo
+  mismo como página, sin JavaScript. Las tareas pendientes, las recetas y las anotaciones
+  tienen ahora su ancla, y la fila a la que se llega queda marcada.
 - Tabla de datos reutilizable (`Tabla` y `TablaDatos`): ordena por columna (con
   `aria-sort`), filtra por texto y por el valor de una columna, pagina con tamaño de página
   elegible y lleva columna de acciones y estado vacío. El orden, el filtro y la página van

@@ -38,6 +38,7 @@
 @import "./estilos/componentes/actuadores.css";
 @import "./estilos/componentes/botones.css";
 @import "./estilos/componentes/confirmacion.css";
+@import "./estilos/componentes/paleta.css";
 @import "./estilos/componentes/enlaces-y-rangos.css";
 @import "./estilos/componentes/graficas.css";
 @import "./estilos/componentes/eventos.css";
@@ -71,6 +72,7 @@
 @import "./estilos/paginas/flujo.css";
 @import "./estilos/paginas/como-va.css";
 @import "./estilos/paginas/tareas.css";
+@import "./estilos/paginas/buscar.css";
 @import "./estilos/paginas/arrastres.css";
 @import "./estilos/paginas/catalogo.css";
 

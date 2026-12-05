@@ -56,7 +56,7 @@ describe("web con SETOPS_CLAVE", () => {
   });
 
   it("sin sesión, la API, la copia y el CSV responden 401; la salud sigue libre", async () => {
-    for (const ruta of ["/api/copia", "/api/v1/estaciones", `/estaciones/${estacionId}/exportar.csv`]) {
+    for (const ruta of ["/api/copia", "/api/v1/estaciones", "/api/buscar?q=caja", `/estaciones/${estacionId}/exportar.csv`]) {
       const r = await e.pedir(ruta, sinSeguir);
       expect(r.status, ruta).toBe(401);
       expect(((await r.json()) as { error: string }).error, ruta).toBe("no_autorizado");
@@ -76,6 +76,14 @@ describe("web con SETOPS_CLAVE", () => {
     const portada = await e.pedir("/estaciones?vista=diario", conSesion());
     expect(portada.status).toBe(200);
     expect(await portada.text()).toContain('data-estacion="caja1"');
+
+    // La búsqueda global, solo con sesión: la página y la ruta de la paleta.
+    const buscar = await e.pedir("/buscar?q=caja1", sinSeguir);
+    expect([303, 307, 308]).toContain(buscar.status);
+    expect(await (await e.pedir("/buscar?q=caja1", conSesion())).text()).toContain('data-grupo="estacion"');
+    const paleta = await e.pedir("/api/buscar?q=caja1", conSesion());
+    expect(paleta.status).toBe(200);
+    expect(await paleta.text()).toContain('"tipo":"estacion"');
 
     const copia = await e.pedir("/api/copia", conSesion());
     expect(copia.status).toBe(200);

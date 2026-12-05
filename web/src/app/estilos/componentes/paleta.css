@@ -1,0 +1,127 @@
+/* 4. Componentes · Paleta de comandos (`paleta.tsx`): «Buscar» en la barra, el modal con el campo y la lista, y lo resaltado. */
+
+/* «Buscar» en la barra lateral: una entrada más, con su atajo a la derecha. */
+.buscar-nav .atajo {
+  margin-left: auto;
+}
+
+/* Una tecla o un atajo de teclado (`<kbd class="atajo">`). */
+.atajo {
+  padding: 0 var(--espacio-2);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pequeno);
+  color: var(--suave);
+  font-family: inherit;
+  font-size: var(--letra-minima);
+  white-space: nowrap;
+}
+
+/* Lo buscado dentro de un resultado (`resaltado.tsx`): en negrita y subrayado, sin depender del color. */
+.resaltado {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+/* El modal (un `.dialogo`): arriba, más ancho que el de confirmación, y con la lista
+   desplazándose dentro para que el campo no se mueva al cambiar los resultados. */
+.paleta {
+  width: min(calc(100vw - var(--espacio-7)), 38rem);
+  max-height: min(34rem, calc(100vh - 4rem));
+  margin-top: var(--espacio-7);
+  overflow: hidden;
+}
+
+.paleta[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.paleta-campo {
+  margin: 0;
+  padding: var(--espacio-4);
+  border-bottom: 1px solid var(--borde);
+}
+
+.paleta-campo input {
+  width: 100%;
+}
+
+.paleta-lista {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--espacio-3);
+}
+
+.paleta-grupo + .paleta-grupo {
+  margin-top: var(--espacio-4);
+}
+
+.paleta-titulo {
+  padding: var(--espacio-2) var(--espacio-4);
+  color: var(--suave);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.paleta-cuenta {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.paleta-opcion {
+  display: grid;
+  gap: var(--espacio-1);
+  padding: var(--espacio-3) var(--espacio-4);
+  border-left: 3px solid transparent;
+  border-radius: var(--radio-pequeno);
+  color: var(--tinta);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  scroll-margin: var(--espacio-6);
+}
+
+/* La opción activa (la que abre Intro): fondo y una marca a la izquierda, no solo el color. */
+.paleta-opcion[aria-selected="true"] {
+  background: var(--musgo-claro);
+  border-left-color: var(--musgo);
+}
+
+.paleta-opcion-detalle {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.paleta-opcion[aria-selected="true"] .paleta-opcion-detalle {
+  color: var(--tinta);
+}
+
+.paleta-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2) var(--espacio-5);
+  padding: var(--espacio-3) var(--espacio-5);
+  border-top: 1px solid var(--borde);
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.paleta-pie p {
+  margin: 0;
+}
+
+.paleta-ayuda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-5);
+}

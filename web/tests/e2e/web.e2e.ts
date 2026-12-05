@@ -603,8 +603,8 @@ describe("web contra el simulador", () => {
     const pagina = await html("/sistema/componentes");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
-    expect(secciones).toHaveLength(17);
-    expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "grafica"]));
+    expect(secciones).toHaveLength(18);
+    expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica"]));
     // La tabla de datos se ordena, se filtra y se pagina desde la URL, sin JavaScript.
     const lotes = (h: string) => [...h.matchAll(/<tr[^>]*data-lote="(\d+)"/g)].map((m) => Number(m[1]));
     expect(lotes(pagina)).toEqual([1, 2, 3, 4, 5]);
@@ -618,6 +618,29 @@ describe("web contra el simulador", () => {
     expect(await html("/sistema/componentes?pestana=fases")).toContain('data-pestana-actual="fases"');
     expect(pagina).not.toContain('class="panel-derecho"');
     expect(await html("/sistema/componentes?panel=ejemplo")).toMatch(/<aside class="panel-derecho"[^>]*data-panel="ejemplo"/);
+  });
+
+  it("la búsqueda global encuentra por nombre sin mirar acentos, en /buscar (sin JavaScript) y en la ruta de la paleta", async () => {
+    // «Buscar» está en la barra de todas las páginas, como enlace a /buscar.
+    expect(await html("/")).toMatch(/<a[^>]*data-buscar="true"[^>]*href="\/buscar"/);
+    const pagina = await html("/buscar?q=HISTORICO%20caja1");
+    expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Buscar · setops");
+    expect(pagina).toMatch(/<section class="buscar-grupo" data-grupo="pagina"><h2>Páginas<\/h2>/);
+    expect(pagina).toContain(`href="/estaciones/${e.estaciones.caja1.id}/historico"`);
+    expect(pagina).toContain('<mark class="resaltado">Histórico</mark>');
+    expect(await html("/buscar?q=zzzz")).toContain("Sin resultados para «zzzz».");
+    // Sin consulta, los atajos.
+    expect(await html("/buscar")).toContain('data-resultado="accion-cultivo"');
+
+    const r = await e.pedir("/api/buscar?q=girgola");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    const { consulta, grupos } = (await r.json()) as { consulta: string; grupos: { tipo: string; resultados: { titulo: string; href: string }[] }[] };
+    expect(consulta).toBe("girgola");
+    expect(grupos.find((g) => g.tipo === "especie")?.resultados[0]).toMatchObject({ titulo: "Gírgola", href: "/especies#girgola" });
+    // El ancla a la que lleva una receta existe en /recetas.
+    const receta = grupos.find((g) => g.tipo === "receta")!.resultados[0];
+    expect(await html("/recetas")).toContain(`id="${receta.href.split("#")[1]}"`);
   });
 
   it("/cultivos, /recetas y /especies llevan la subnavegación con la actual marcada, y cada página su título", async () => {

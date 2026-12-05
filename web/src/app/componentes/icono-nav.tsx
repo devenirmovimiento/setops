@@ -14,6 +14,13 @@ const TRAZOS: Record<string, ReactNode> = {
       <rect x="11" y="10" width="6" height="7" rx="1" />
     </>
   ),
+  // Buscar (la paleta, paleta.tsx): una lupa.
+  buscar: (
+    <>
+      <circle cx="8.5" cy="8.5" r="5" />
+      <path d="M12.5 12.5L17 17" />
+    </>
+  ),
   // Tareas: una lista con sus casillas marcadas.
   tareas: (
     <>

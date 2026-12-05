@@ -16,6 +16,7 @@ export const SECCIONES_CATALOGO = [
   { id: "pestanas", titulo: "Pestañas" },
   { id: "panel-derecho", titulo: "Panel derecho" },
   { id: "confirmacion", titulo: "Modal de confirmación" },
+  { id: "paleta", titulo: "Paleta de búsqueda" },
   { id: "tareas", titulo: "Lista de tareas" },
   { id: "flujo", titulo: "Flujo de fases" },
   { id: "minigrafica", titulo: "Minigráfica" },

@@ -23,6 +23,7 @@ export function ListaTareas({
   zona,
   conVinculo = true,
   compacta = false,
+  conAncla = false,
 }: {
   tareas: TareaConNombres[];
   ahora_s: number;
@@ -30,6 +31,8 @@ export function ListaTareas({
   conVinculo?: boolean;
   /** Sin posponer ni borrar: solo marcar hecha (para el panel de inicio). */
   compacta?: boolean;
+  /** Cada pendiente lleva su ancla (`#tarea-<id>`): solo donde la lista no se repite en la página (`/tareas`). */
+  conAncla?: boolean;
 }) {
   return (
     <ul className="lista-tareas" data-tareas={tareas.length}>
@@ -37,7 +40,7 @@ export function ListaTareas({
         const hecha = t.hecha_en !== null;
         const cuando = hecha ? "hecha" : urgencia(t, ahora_s, zona);
         return (
-          <li key={t.id} className="tarea" data-tarea={t.id} data-urgencia={cuando} data-tipo={t.tipo}>
+          <li key={t.id} id={conAncla && !hecha ? `tarea-${t.id}` : undefined} className="tarea" data-tarea={t.id} data-urgencia={cuando} data-tipo={t.tipo}>
             <form action={hecha ? reabrir : completar}>
               <input type="hidden" name="id" value={t.id} />
               <BotonHecha titulo={t.titulo} hecha={hecha} />

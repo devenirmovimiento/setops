@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { LIMITE_PAGINA, LONGITUD_CONSULTA, buscar, terminosDe, textoTotal } from "@/lib/busqueda";
+import { RUTA_ENTRAR } from "@/lib/sesion";
+import { haySesion } from "@/lib/sesion-servidor";
+import { Vacio } from "../componentes/compartidos";
+import { EnlaceResultado, Resaltado } from "../componentes/resaltado";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Buscar" };
+
+/**
+ * La búsqueda global como página: lo mismo que la paleta (Ctrl+K), con un formulario normal
+ * (funciona sin JavaScript) y más resultados por grupo. Sin consulta, enseña los atajos.
+ */
+export default async function Buscar({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // El proxy ya lo filtra; como la ruta de la paleta, la página no busca nada sin sesión.
+  if (!(await haySesion())) redirect(RUTA_ENTRAR);
+  const pedido = (await searchParams).q;
+  const { consulta, grupos } = buscar(typeof pedido === "string" ? pedido : pedido?.[0], { limite: LIMITE_PAGINA });
+  const terminos = terminosDe(consulta);
+  return (
+    <>
+      <header className="cabecera-panel">
+        <h1>Buscar</h1>
+        <p className="resumen-portada">
+          Cultivos, estaciones, tareas, recetas, especies, anotaciones del diario y las páginas de la web. No distingue
+          mayúsculas ni acentos. Desde cualquier página, con <kbd className="atajo">Ctrl</kbd> <kbd className="atajo">K</kbd>.
+        </p>
+      </header>
+      <form className="fila buscar-formulario" action="/buscar" method="get" role="search">
+        <label htmlFor="buscar-q" className="solo-lector">
+          Qué buscar
+        </label>
+        <input id="buscar-q" type="search" name="q" defaultValue={consulta} maxLength={LONGITUD_CONSULTA} autoComplete="off" />
+        <button type="submit">Buscar</button>
+      </form>
+      {consulta ? (
+        <p className="meta" role="status" data-buscar-total>
+          {grupos.length === 0 ? `Sin resultados para «${consulta}».` : `${textoTotal(grupos)} para «${consulta}».`}
+        </p>
+      ) : null}
+      {grupos.length === 0 && consulta ? (
+        <Vacio>Prueba con otra palabra o con menos letras: se busca cada palabra por separado, en cualquier parte del texto.</Vacio>
+      ) : null}
+      {grupos.map((g) => (
+        <section key={g.tipo} className="buscar-grupo" data-grupo={g.tipo}>
+          <h2>{g.titulo}</h2>
+          <ul className="buscar-resultados">
+            {g.resultados.map((r) => (
+              <li key={r.id} data-resultado={r.id}>
+                <EnlaceResultado href={r.href}>
+                  <Resaltado texto={r.titulo} terminos={terminos} />
+                </EnlaceResultado>
+                {r.detalle ? (
+                  <span className="meta">
+                    <Resaltado texto={r.detalle} terminos={terminos} />
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {g.total > g.resultados.length ? (
+            <p className="meta">{`Se ven ${g.resultados.length} de ${g.total}: afina la búsqueda para ver el resto.`}</p>
+          ) : null}
+        </section>
+      ))}
+    </>
+  );
+}
