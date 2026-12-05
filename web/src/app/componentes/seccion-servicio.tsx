@@ -5,6 +5,7 @@
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import type { Conexion } from "@/lib/recolector";
+import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceVista, type Vista } from "@/lib/vista";
 import { Insignia } from "./compartidos";
 import { FormularioServicio } from "./formulario-servicio";
@@ -38,9 +39,8 @@ export function SeccionServicio({
   // `capacidades` null = aún sin leer (alta anterior): no se sabe, no se enseña nada.
   if (estacion.capacidades === null) return null;
   const incompatible = avisoIncompatible(estacion);
-  // «Firmware» solo está en profundidad: desde el día a día el enlace lleva allí.
-  const firmware =
-    vista === "profundo" ? "#firmware" : enlaceVista(`/estaciones/${estacion.id}`, {}, "profundo", "firmware");
+  // «Firmware» está en la subpágina de mantenimiento y solo en profundidad: el enlace lleva allí.
+  const firmware = enlaceVista(rutaSeccion(estacion.id, "firmware"), {}, "profundo", "firmware");
   return (
     <Seccion
       id="servicio"

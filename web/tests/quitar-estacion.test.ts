@@ -77,7 +77,7 @@ describe("página de confirmación", () => {
     expect(html).toContain(
       `<ol><li><a href="/">Estaciones</a></li><li><a href="/estaciones/${caja1}">caja1</a></li><li><span aria-current="page">Quitar</span></li></ol>`,
     );
-    expect(html).toContain(`<a class="enlace-panel" href="/estaciones/${caja1}?vista=profundo#quitar">Cancelar</a>`);
+    expect(html).toContain(`<a class="enlace-panel" href="/estaciones/${caja1}/configuracion?vista=profundo#quitar">Cancelar</a>`);
   });
 
   it("sin cultivos no los menciona", async () => {

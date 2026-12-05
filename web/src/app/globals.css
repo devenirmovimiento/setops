@@ -424,6 +424,110 @@ a.marca {
   color: var(--rojo);
 }
 
+/* Panel de una estación en subpáginas: la cabecera con el nombre, y debajo la lista lateral
+   (.nav-lateral) junto al contenido de la subpágina abierta. En pantallas estrechas la
+   lista pasa arriba, en botones que saltan de línea: así la subpágina abierta se ve siempre,
+   sin tener que desplazar la fila para encontrarla. */
+.cabecera-estacion h1 {
+  margin: 0;
+}
+
+.con-nav-lateral {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-5);
+  align-items: start;
+}
+
+.contenido-pagina {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-7);
+  min-width: 0;
+}
+
+
+.nav-lateral ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-lateral > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
+.nav-lateral > ul > li > a {
+  display: block;
+  min-height: 2.75rem;
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pequeno);
+  color: var(--tinta);
+  text-decoration: none;
+  line-height: 1.25;
+}
+
+.nav-lateral > ul > li > a:hover {
+  border-color: var(--musgo);
+}
+
+.nav-lateral > ul > li > a[aria-current="page"] {
+  background: var(--musgo);
+  border-color: var(--musgo);
+  color: var(--sobre-musgo);
+  font-weight: 700;
+}
+
+/* Las secciones de la subpágina abierta solo caben en la columna. */
+.nav-lateral-secciones {
+  display: none;
+}
+
+@media (min-width: 56rem) {
+  .con-nav-lateral {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: var(--espacio-6);
+  }
+
+  .nav-lateral {
+    position: sticky;
+    top: var(--espacio-5);
+  }
+
+  .nav-lateral > ul {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: var(--espacio-2);
+  }
+
+  .nav-lateral > ul > li > a {
+    min-height: 0;
+    border-color: transparent;
+  }
+
+  .nav-lateral > ul > li > .nav-lateral-secciones {
+    display: grid;
+    gap: var(--espacio-2);
+    margin: var(--espacio-3) 0 var(--espacio-4) var(--espacio-5);
+    padding: var(--espacio-1) 0 var(--espacio-1) var(--espacio-4);
+    border-left: 2px solid var(--borde);
+    font-size: var(--letra-pequena);
+  }
+
+  .nav-lateral-secciones a {
+    color: var(--suave);
+    text-decoration: none;
+  }
+
+  .nav-lateral-secciones a:hover {
+    color: var(--tinta);
+    text-decoration: underline;
+  }
+}
+
 /* Índice de anclas del panel en profundidad: en una línea que se desplaza en horizontal
    cuando no cabe (el móvil), sin ensanchar la página. */
 .indice-estacion {
@@ -501,6 +605,8 @@ a.marca {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
+  /* En el móvil los enlaces miden 44 px de alto: el último nivel, que es texto, se centra con ellos. */
+  align-items: center;
   gap: var(--espacio-2);
   font-size: var(--letra-pequena);
   color: var(--suave);

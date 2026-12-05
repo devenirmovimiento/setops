@@ -395,7 +395,7 @@ en las tablas de abajo y en «Panel e histórico».
 | Pantalla | Día a día | En profundidad, además |
 |---|---|---|
 | Portada (`/`) | Por estación: nombre, conexión, alertas y avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada actuador con su frase y el cultivo en curso | Dirección · MAC · firmware · origen, punto de rocío y VPD, tiempo en marcha, WiFi y último reinicio, y «CSV de 30 días» |
-| Estación (`/estaciones/<id>`) | `#ahora`, `#pausa`, `#servicio`, `#anotar` (con cultivo en curso), `#cultivo`, `#historico` (24 h) y `#eventos` (los 5 últimos) | El índice; `#consignas`, `#nombre`, `#token` (si lo pide o hay uno guardado), `#instalacion`, `#mantenimiento`, `#prueba`, `#firmware`, `#arranques`, `#alertas`, `#informe` y `#quitar`; y en `#ahora`, `#historico` y `#eventos`, lo que dice su fila de la tabla del panel |
+| Estación (`/estaciones/<id>` y sus subpáginas `/historico`, `/configuracion`, `/mantenimiento` y `/registro`) | `#ahora`, `#pausa`, `#servicio`, `#anotar` (con cultivo en curso), `#cultivo`, `#historico` (24 h) y `#eventos` (los 5 últimos) | `#consignas`, `#nombre`, `#token` (si lo pide o hay uno guardado), `#instalacion`, `#mantenimiento`, `#prueba`, `#firmware`, `#arranques`, `#alertas`, `#informe` y `#quitar`; y en `#ahora`, `#historico` y `#eventos`, lo que dice su fila de la tabla del panel |
 | Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
 | Un cultivo (`/cultivos/<id>`) | `#resumen`, `#anotar`, `#programadas` (los pendientes), `#rendimiento` (con alguna cosecha: total y última oleada) y `#diario` (las 10 últimas) | El índice; `#clima`, `#cerrar` (si está en curso) y `#editar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
 | Sistema, Recetas, Especies, Comparar, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
@@ -490,7 +490,7 @@ mandan), no guarda esas lecturas y lo muestra como aviso grave: «en esta direcc
 responde otra estación (<nombre>, <mac>)».
 
 **Quitar una estación.** El enlace **Quitar de la lista…** está en el panel de la estación,
-en profundidad, al final («Zona de peligro», `/estaciones/<id>?vista=profundo#quitar`), y no
+en profundidad, al final («Zona de peligro», `/estaciones/<id>/configuracion?vista=profundo#quitar`), y no
 en la portada. No borra nada: lleva a `/estaciones/<id>/quitar`, que muestra su nombre, su MAC, cuántas lecturas tiene
 guardadas y desde qué fecha (`resumenHistorico` en `src/lib/historico.ts`, que cuenta
 también las fotos de sus diarios), cuántos
@@ -575,17 +575,42 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   refresco pregunta al servidor con un `HEAD` al manifiesto, que no cuesta nada: si no
   contesta no refresca, porque un refresco que falla por la red hace que Next cargue la
   página entera y el navegador se quede en su pantalla de error en vez de avisar.
+- **El panel, en cinco subpáginas con una lista lateral.** El panel de una estación ya no
+  es una sola página larga. Cada subpágina lleva unos grupos de secciones:
+
+  | Subpágina | Ruta | Grupos |
+  |---|---|---|
+  | Ahora | `/estaciones/<id>` | Ahora, Acciones y Cultivo |
+  | Histórico | `/estaciones/<id>/historico` | Histórico (`?rango=` solo cuenta aquí) |
+  | Configuración | `/estaciones/<id>/configuracion` | Configuración y Zona de peligro |
+  | Mantenimiento | `/estaciones/<id>/mantenimiento` | Mantenimiento |
+  | Registro | `/estaciones/<id>/registro` | Registro |
+
+  Todas llevan la misma cabecera (nombre, conexión y el indicador de refresco) y la misma
+  **lista lateral** (`src/app/componentes/nav-lateral.tsx`): una columna a la izquierda en
+  pantallas de 56rem o más y, por debajo, botones encima del contenido. Marca la subpágina
+  abierta y, bajo ella, lista sus secciones como anclas si tiene más de una. Siempre salen
+  las cinco: en día a día, Configuración y Mantenimiento no tienen nada, así que su enlace
+  lleva `?vista=profundo` (y si se abren sin él, dicen que solo tienen contenido en
+  profundidad). El `?vista=` con el que se llegó se conserva al pasar de una a otra. Cada
+  subpágina solo calcula lo suyo: el histórico solo se lee en la suya, los eventos en
+  Registro y los ajustes de la placa en Configuración. Las migas añaden la subpágina
+  («Estaciones › caja1 › Histórico») y el título de la pestaña también. Un enlace antiguo
+  con ancla a la primera página (`/estaciones/<id>#consignas`) se redirige en el navegador
+  a su subpágina (`redirigir-ancla.tsx`); para enlazar a una sección, `rutaSeccion`.
 - **Secciones del panel, por grupos y por modo** (`src/lib/secciones-estacion.ts`): una
-  lista única dice qué secciones tiene `/estaciones/<id>`, en qué grupo va cada una y su
-  nivel mínimo (`diario` o `profundo`). De ella salen el orden en que se pintan, el índice
-  de anclas y el pie «En profundidad hay además»; la página
-  (`src/app/estaciones/[id]/page.tsx`) solo le da contenido a cada `id`. Una sección nueva
-  se añade a la lista y a la página con el mismo `id`: `tests/panel-estacion.test.ts`
-  falla si hay un `<section id>` fuera de la lista o una entrada sin su sección.
+  lista única dice qué secciones tiene el panel, en qué grupo va cada una, en qué subpágina
+  va cada grupo (`PAGINAS_ESTACION`) y su nivel mínimo (`diario` o `profundo`). De ella
+  salen las subpáginas y su lista lateral, el orden en que se pintan y el pie «En
+  profundidad hay además», que en cada subpágina nombra solo lo suyo. El módulo compartido
+  `src/app/estaciones/[id]/panel.tsx` le da contenido a cada `id`, y cada ruta
+  (`page.tsx`, `historico/page.tsx`…) lo llama con su subpágina. Una sección nueva se añade
+  a la lista y a `panel.tsx` con el mismo `id`: `tests/panel-estacion.test.ts` falla si hay
+  un `<section id>` fuera de la lista o una entrada sin su sección.
 
   | Grupo | Día a día | En profundidad, además |
   |---|---|---|
-  | Ahora (`#ahora`) | Las tres medidas con objetivo y estado, cada salida con su frase, alertas activas, avisos y la nota de pausa | El índice, la línea dirección · MAC · firmware, VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
+  | Ahora (`#ahora`) | Las tres medidas con objetivo y estado, cada salida con su frase, alertas activas, avisos y la nota de pausa | La línea dirección · MAC · firmware, VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
   | Acciones | Pausar o reanudar (`#pausa`), poner o quitar fuera de servicio (`#servicio`) y «Anotar» si hay cultivo (`#anotar`) | El párrafo que explica la pausa y el servicio |
   | Cultivo (`#cultivo`) | Nombre, día, fase actual y siguiente (`lineaDeTiempo`) y cosecha | |
   | Histórico (`#historico`) | Últimas 24 h, tres gráficas (humedad, CO₂ y temperatura), sin selector: `?rango=` no cuenta | Selector de periodo, gráfica de VPD, leyenda y CSV |

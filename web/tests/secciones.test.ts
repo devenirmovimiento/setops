@@ -14,7 +14,7 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { programar } from "@/lib/programaciones";
 import { SECCIONES_CULTIVO } from "@/lib/secciones-cultivo";
-import { SECCIONES_ESTACION } from "@/lib/secciones-estacion";
+import { SECCIONES_ESTACION, PAGINAS_ESTACION } from "@/lib/secciones-estacion";
 import { VISTAS, type Vista } from "@/lib/vista";
 import { arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
 
@@ -174,14 +174,30 @@ describe("pintado en los dos modos", () => {
   });
 
   async function pintar(pagina: Pagina, vista: Vista): Promise<{ html: string; llamadas: string[] }> {
-    const { default: Pagina } =
-      pagina === "estacion" ? await import("@/app/estaciones/[id]/page") : await import("@/app/cultivos/[id]/page");
     compartida.llamadas = [];
-    const nodo = (await Pagina({
-      params: Promise.resolve({ id: String(pagina === "estacion" ? estacion.id : cultivoId) }),
-      searchParams: Promise.resolve({ vista }),
-    })) as ReactNode;
-    const html = renderToStaticMarkup(createElement("div", null, nodo));
+    let html: string;
+    if (pagina === "estacion") {
+      // El panel de una estación son varias subpáginas: se pintan todas, una detrás de otra.
+      const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
+      const nodos: ReactNode[] = [];
+      for (const p of PAGINAS_ESTACION) {
+        nodos.push(
+          (await PanelEstacion({
+            params: Promise.resolve({ id: String(estacion.id) }),
+            searchParams: Promise.resolve({ vista }),
+            pagina: p.id,
+          })) as ReactNode,
+        );
+      }
+      html = nodos.map((n) => renderToStaticMarkup(createElement("div", null, n))).join("");
+    } else {
+      const { default: Pagina } = await import("@/app/cultivos/[id]/page");
+      const nodo = (await Pagina({
+        params: Promise.resolve({ id: String(cultivoId) }),
+        searchParams: Promise.resolve({ vista }),
+      })) as ReactNode;
+      html = renderToStaticMarkup(createElement("div", null, nodo));
+    }
     return { html, llamadas: [...new Set(compartida.llamadas)] };
   }
 
