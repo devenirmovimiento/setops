@@ -1,0 +1,18 @@
+/* 4. Componentes · La lista de perfiles propios. */
+
+.perfiles-propios ul {
+  list-style: none;
+  padding: 0;
+  margin: var(--espacio-3) 0 0;
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.perfiles-propios li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--espacio-5);
+}

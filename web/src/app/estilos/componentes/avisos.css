@@ -1,0 +1,52 @@
+/* 4. Componentes · Avisos de una estación (`.avisos`) y alertas (`.alertas`). */
+
+.avisos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.avisos li {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-2) var(--espacio-3);
+}
+
+.avisos li a {
+  color: inherit;
+}
+
+.avisos li.grave {
+  background: var(--rojo-claro);
+  color: var(--rojo);
+  font-weight: 600;
+}
+
+.alertas {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.alertas li {
+  display: grid;
+  gap: var(--espacio-1);
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-3);
+}
+
+.alertas li.grave {
+  background: var(--rojo-claro);
+  color: var(--rojo);
+  border-left-color: var(--rojo);
+}

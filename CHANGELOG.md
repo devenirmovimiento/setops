@@ -14,6 +14,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 - Cliente de la ficha de la placa (`ClienteEstacion.placa()`, `GET /api/placa`), con su
   validación, y el simulador la responde igual que el firmware (`--sin-placa` imita uno
   anterior al 0.19.0). Todavía sin pantalla: es la base de la sección «Placas».
+- Los estilos, partidos en hojas: `globals.css` es ahora el índice que importa las de
+  `src/app/estilos/` (variables, base, estructura, una por familia de componentes, una por
+  página y la de móvil, al final) en el mismo orden de antes; ningún estilo cambia. Página
+  nueva «Catálogo de componentes» (`/sistema/componentes`, enlazada desde «Sistema»): cada
+  pieza compartida de la interfaz con sus variantes y datos de ejemplo.
 - «Probar las salidas» ya no pide la contraseña de actualización si la web la tiene
   guardada; si no, se escribe una vez y la web la recuerda.
 - Modal de confirmación reutilizable (`dialogo-confirmar.tsx`: `DialogoConfirmar`,

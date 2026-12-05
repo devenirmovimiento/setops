@@ -1,0 +1,184 @@
+/* 6. Móvil · Pantallas estrechas: todas las `@media (max-width: …)` de la web. Siempre la última hoja. */
+
+@media (max-width: 30rem) {
+  .evento {
+    grid-template-columns: 1fr auto;
+  }
+
+  .evento .mensaje {
+    grid-column: 1 / -1;
+  }
+
+  .diario .evento {
+    grid-template-columns: 1fr auto;
+  }
+
+  .actuador {
+    grid-template-columns: 1fr auto;
+  }
+
+  .actuador .detalle {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Hasta 40rem (el móvil, 360 px incluidos), además: todo lo que se toca mide al menos
+   44 px de alto (WCAG 2.5.5 y la guía de Apple), sin cambiar cómo se ve en el escritorio. */
+@media (max-width: 40rem) {
+  .alertas-resueltas .evento {
+    grid-template-columns: 1fr;
+    gap: var(--espacio-1);
+  }
+
+  .subnavegacion a,
+  .indice-estacion a,
+  .migas a,
+  .contador-alertas,
+  .rangos a,
+  a.boton {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .navegacion a,
+  .nav-lateral a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .rangos {
+    flex-wrap: wrap;
+  }
+
+  button,
+  select,
+  input:not([type="checkbox"], [type="radio"]) {
+    min-height: 44px;
+  }
+
+  button.pequeno {
+    padding: var(--espacio-2) var(--espacio-4);
+  }
+
+  /* Los botones con aspecto de enlace («Borrar», «Quitar») y los enlaces que los imitan. */
+  button.discreto,
+  a.discreto {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  summary {
+    padding: var(--espacio-4) 0;
+  }
+
+  /* El «Borrar…» de la confirmación, tan fácil de tocar como un botón discreto. */
+  .boton-confirmar summary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  /* Casillas y opciones: la etiqueta entera es la zona táctil. */
+  .casilla input,
+  .tipos-anotacion input {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  /* La casilla, a la altura de la primera línea de su etiqueta (que ya mide 44 px). */
+  .casilla input {
+    margin-top: calc((44px - 1.35rem) / 2);
+  }
+
+  .casilla label,
+  .tipos-anotacion label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espacio-3);
+    min-height: 44px;
+  }
+}
+
+/* En pantallas estrechas, posponer y borrar van debajo del texto de la tarea. */
+@media (max-width: 40rem) {
+  .tarea {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .tarea-acciones {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  button.marcar-tarea {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+/* Hasta 56rem no hay sitio para la barra lateral: pasa arriba, con la marca y el botón
+   «Menú» a la vista y lo demás plegado hasta que se pulsa (una casilla: sin JavaScript). */
+@media (max-width: 55.99rem) {
+  body.con-barra {
+    display: block;
+  }
+
+  body.con-barra .cabecera {
+    position: static;
+    height: auto;
+    overflow: visible;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espacio-3) var(--espacio-4);
+    padding: var(--espacio-3) var(--espacio-5);
+    border-right: 0;
+    border-bottom: 1px solid var(--borde);
+  }
+
+  .cabecera-marca {
+    flex: 1;
+    justify-content: flex-start;
+  }
+
+  .plegar-barra {
+    display: none;
+  }
+
+  body.con-barra .menu-boton {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  body.con-barra .navegacion,
+  body.con-barra .cabecera-pie {
+    display: none;
+    flex-basis: 100%;
+  }
+
+  body.con-barra .menu-casilla:checked ~ .navegacion,
+  body.con-barra .menu-casilla:checked ~ .cabecera-pie {
+    display: flex;
+  }
+
+  body.con-barra .cabecera-pie {
+    margin-top: 0;
+    padding: var(--espacio-3) 0;
+  }
+
+  body.con-barra main {
+    padding: var(--espacio-5) var(--espacio-5) var(--espacio-7);
+  }
+
+  .botones-panel {
+    margin-left: 0;
+  }
+}

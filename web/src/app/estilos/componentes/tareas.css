@@ -1,0 +1,130 @@
+/* 4. Componentes · Lista de tareas (`tareas.tsx`): la tarea, marcarla hecha y lo que se despliega para apuntar una. */
+
+/* Tareas (tareas.tsx): cada una con su círculo para marcarla hecha, lo que es y, a la
+   derecha, posponer y borrar. El borde izquierdo dice cuándo toca. */
+.lista-tareas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.tarea {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--espacio-4);
+  align-items: start;
+  max-width: none;
+  padding: var(--espacio-4) var(--espacio-5);
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--borde-campo);
+  border-radius: var(--radio-pequeno);
+  animation: entrar var(--mov) var(--curva);
+  transition: border-color var(--mov) var(--curva);
+}
+
+.tarea[data-urgencia="vencida"] {
+  border-left-color: var(--rojo);
+}
+
+.tarea[data-urgencia="vencida"] .tarea-vence {
+  color: var(--rojo);
+  font-weight: 700;
+}
+
+.tarea[data-urgencia="hoy"] {
+  border-left-color: var(--ambar);
+}
+
+.tarea[data-urgencia="hoy"] .tarea-vence {
+  color: var(--ambar);
+  font-weight: 700;
+}
+
+.tarea[data-urgencia="proxima"] {
+  border-left-color: var(--musgo);
+}
+
+.tarea[data-urgencia="hecha"] .tarea-titulo {
+  text-decoration: line-through;
+  color: var(--suave);
+}
+
+/* Mientras se envía «hecha», la tarea se tacha: se ve que se va. */
+.tarea:has(.marcar-tarea[aria-busy="true"]) .tarea-titulo {
+  text-decoration: line-through;
+}
+
+.tarea-cuerpo {
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 0;
+}
+
+.tarea-cuerpo p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tarea-titulo {
+  font-weight: 600;
+}
+
+.tarea-detalle {
+  white-space: pre-line;
+}
+
+.tarea-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-2);
+}
+
+button.marcar-tarea {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 2px solid var(--borde-campo);
+  border-radius: var(--radio-pildora);
+  background: var(--papel);
+  color: transparent;
+}
+
+button.marcar-tarea:hover,
+button.marcar-tarea:focus-visible,
+button.marcar-tarea[aria-busy="true"],
+button.marcar-tarea[data-hecha="si"] {
+  border-color: var(--musgo);
+  background: var(--musgo-claro);
+  color: var(--musgo);
+}
+
+.nueva-tarea,
+.tareas-hechas,
+.mas-campos {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.nueva-tarea summary,
+.tareas-hechas summary,
+.mas-campos summary {
+  cursor: pointer;
+  color: var(--musgo);
+}
+
+.tareas-hechas[open] summary,
+.nueva-tarea[open] summary,
+.mas-campos[open] summary {
+  margin-bottom: var(--espacio-4);
+}
+
+.formulario-tarea .campo-ancho {
+  flex: 3 1 18rem;
+}

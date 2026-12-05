@@ -26,6 +26,11 @@
   desplegada la habrá aplicado. Si al juntar `main` en tu rama los números chocan, la tuya
   pasa al siguiente libre, detrás de las de `main`; jamás muevas una de `main`. (El
   2026-12-04 se renumeró una ya aplicada y los despliegues fallaron hasta el #88.)
+- Estilos de la web: `web/src/app/globals.css` es solo el índice; las reglas van en las hojas
+  de `web/src/app/estilos/` (una por familia de componentes en `componentes/`, una por
+  página en `paginas/`), y lo de pantallas estrechas siempre en `movil.css`, la última. Un
+  componente reutilizable nuevo se enseña en el catálogo (`/sistema/componentes`). Detalle
+  en `web/README.md`, «Estilos».
 - Sin hardware en el sandbox: el firmware tiene que compilar (`pio run`) y su lógica de
   control tiene tests nativos (`pio test -e native`). La web, `npm run build` y tests.
 - Hardware, cableado y materiales: `docs/hardware.md`. Mantenlo al día.

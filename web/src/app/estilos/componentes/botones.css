@@ -1,0 +1,67 @@
+/* 4. Componentes · Variantes de botón (secundario, discreto, peligro, enlace con aspecto de botón), `.fila`, `.error` y `.alta`. */
+
+.error {
+  color: var(--rojo);
+  margin: 0;
+}
+
+.alta {
+  display: grid;
+  gap: var(--espacio-4);
+  max-width: 44rem;
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+/* En una fila (etiqueta, campo y botón), el campo se lleva el sitio que sobra. */
+.fila > input,
+.fila > select {
+  flex: 1;
+  min-width: 14rem;
+}
+
+button.secundario {
+  background: transparent;
+  color: var(--musgo);
+}
+
+button.discreto,
+a.discreto {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+  text-decoration: underline;
+}
+
+button.peligro {
+  background: var(--rojo);
+  border-color: var(--rojo);
+}
+
+a.boton {
+  padding: var(--espacio-2) var(--espacio-5);
+  border-radius: var(--radio-pequeno);
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+  text-decoration: none;
+  font-size: var(--letra-pequena);
+}
+
+/* Un enlace con aspecto de botón secundario: el que abre un panel derecho, «Menú»… */
+a.boton.secundario,
+label.boton.secundario {
+  padding: var(--espacio-2) var(--espacio-4);
+  border: 1px solid var(--musgo);
+  border-radius: var(--radio-pequeno);
+  background: transparent;
+  color: var(--musgo);
+  font-size: var(--letra-pequena);
+  cursor: pointer;
+}

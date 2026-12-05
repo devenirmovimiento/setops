@@ -1,0 +1,6 @@
+/* 5. Páginas · Historial de alertas resueltas. */
+
+/* Historial de alertas resueltas: la primera columna lleva dos horas (inicio – fin). */
+.alertas-resueltas .evento {
+  grid-template-columns: 15rem 6rem 1fr;
+}

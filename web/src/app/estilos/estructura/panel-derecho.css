@@ -1,0 +1,79 @@
+/* 3. Estructura · El panel derecho (`panel-derecho.tsx`): lo que se hace sin salir de la pantalla. */
+
+/* Panel derecho (panel-derecho.tsx): algo que se hace sin salir de la pantalla. Encima del
+   contenido, pegado a la derecha y a toda la altura; el resto de la pantalla lo cierra. */
+.panel-derecho-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--tinta) 35%, transparent);
+  animation: aclarar var(--mov) var(--curva);
+}
+
+.panel-derecho {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  width: min(100vw, 38rem);
+  max-width: 100vw;
+  display: flex;
+  flex-direction: column;
+  background: var(--papel);
+  border-left: 1px solid var(--borde);
+  /* Entra desde su borde: se ve de dónde sale y que tapa, no sustituye, la pantalla. */
+  animation: entrar-por-la-derecha var(--mov) var(--curva);
+}
+
+/* El asa del borde izquierdo: se arrastra para cambiar el ancho del panel. */
+.panel-derecho-asa {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0.5rem;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.panel-derecho-asa:hover,
+.panel-derecho-asa:focus-visible,
+body.cambiando-ancho .panel-derecho-asa {
+  background: var(--musgo);
+}
+
+body.cambiando-ancho {
+  cursor: ew-resize;
+  user-select: none;
+}
+
+.panel-derecho-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espacio-4);
+  padding: var(--espacio-5) var(--espacio-6);
+  border-bottom: 1px solid var(--borde);
+}
+
+.panel-derecho-cabecera h2,
+.panel-derecho-cabecera p {
+  margin: 0;
+}
+
+.panel-derecho-cuerpo {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--espacio-5) var(--espacio-6) var(--espacio-7);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-5);
+  align-content: start;
+}
+
+/* Dentro del panel el título ya lo dice su cabecera. */
+.panel-derecho-cuerpo > section > .titulo-seccion,
+.panel-derecho-cuerpo > section > h2 {
+  display: none;
+}

@@ -1,0 +1,101 @@
+/* 4. Componentes · Medidas (`.medidas`) y minigráficas (`.minigrafica`). */
+
+.medidas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--espacio-3);
+  margin: 0;
+}
+
+.medidas div {
+  background: var(--fondo);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-3);
+}
+
+.medidas dt {
+  font-size: var(--letra-minima);
+  color: var(--suave);
+}
+
+.medidas dd {
+  margin: 0;
+  font-size: var(--letra-grande);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* VPD y punto de rocío: debajo de las tres medidas principales, más pequeñas. */
+.medidas.secundarias {
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: var(--espacio-3);
+}
+
+.medidas.secundarias dd {
+  font-size: var(--letra-base);
+}
+
+.medidas small {
+  font-size: var(--letra-pequena);
+  font-weight: 400;
+  color: var(--suave);
+}
+
+/* Junto a cada medida, si está en consigna (en texto, no solo con color) y su objetivo; en
+   la portada, además, la minigráfica de las últimas 24 h. */
+.medidas dd.frente-consigna {
+  font-size: var(--letra-minima);
+  font-weight: 400;
+  color: var(--suave);
+}
+
+.medidas dd.frente-consigna.fuera {
+  color: var(--ambar);
+  font-weight: 600;
+}
+
+.medidas dd.objetivo-medida {
+  font-size: var(--letra-minima);
+  font-weight: 400;
+  color: var(--suave);
+  white-space: normal;
+}
+
+.medidas dd.mini {
+  font-size: 0;
+  margin-top: var(--espacio-2);
+}
+
+.minigrafica {
+  display: block;
+  --serie: var(--tinta);
+}
+
+.minigrafica.hr {
+  --serie: var(--serie-hr);
+}
+
+.minigrafica.co2 {
+  --serie: var(--serie-co2);
+}
+
+.minigrafica.temp {
+  --serie: var(--serie-temp);
+}
+
+.minigrafica svg {
+  display: block;
+  width: 100%;
+  height: 1.6rem;
+  overflow: visible;
+}
+
+.minigrafica path {
+  fill: none;
+  stroke: var(--serie);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}

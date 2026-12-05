@@ -140,7 +140,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 ## Ola 13: cimientos de la interfaz
 
-- [ ] Estilos partidos en hojas por bloque y catálogo de componentes
+- [x] Estilos partidos en hojas por bloque y catálogo de componentes
 - [ ] Tabla reutilizable: ordenar, filtrar y paginar
 - [ ] Paleta de comandos y búsqueda global
 - [ ] Deshacer para lo reversible, y papelera

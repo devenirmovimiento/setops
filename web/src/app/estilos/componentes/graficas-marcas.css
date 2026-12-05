@@ -1,0 +1,52 @@
+/* 4. Componentes · Gráficas, segunda parte: franjas de actividad, marcas del diario, resumen y tabla desplegable. */
+
+.grafica .fondo-franja {
+  fill: var(--fondo);
+}
+
+.grafica .actividad {
+  fill: var(--serie);
+  opacity: 0.75;
+}
+
+/* Marcas del diario de cultivo: cambio de fase (triángulo, musgo) y cosecha (punto, ámbar). */
+.grafica .marca-cultivo line {
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.grafica .marca-fase line {
+  stroke: var(--musgo);
+}
+
+.grafica .marca-fase path {
+  fill: var(--musgo);
+}
+
+.grafica .marca-cosecha line {
+  stroke: var(--ambar);
+}
+
+.grafica .marca-cosecha circle {
+  fill: var(--ambar);
+}
+
+.resumen-marcas li::before {
+  content: "▼ ";
+  color: var(--musgo);
+}
+
+.resumen-marcas li.marca-cosecha::before {
+  content: "● ";
+  color: var(--ambar);
+}
+
+.resumen-serie {
+  margin: var(--espacio-2) 0 0;
+  font-size: var(--letra-pequena);
+}
+
+.tabla-grafica {
+  margin: var(--espacio-2) 0 var(--espacio-3);
+  font-size: var(--letra-pequena);
+}

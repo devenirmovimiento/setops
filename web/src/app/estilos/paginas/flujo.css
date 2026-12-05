@@ -1,0 +1,105 @@
+/* 5. Páginas · Flujo de fases (/flujo y `flujo-receta.tsx`). */
+
+/* Flujo de fases (flujo-receta.tsx): los pasos de una receta en fila, unidos por flechas, y
+   en cada paso sus cultivos. En pantallas estrechas, uno debajo de otro. */
+.flujo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--espacio-6);
+  counter-reset: paso;
+}
+
+.nodo-flujo {
+  position: relative;
+  display: grid;
+  gap: var(--espacio-2);
+  align-content: start;
+  max-width: none;
+  padding: var(--espacio-4) var(--espacio-5);
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  min-width: 0;
+}
+
+/* La flecha hacia el paso siguiente, en el hueco entre los dos. */
+.nodo-flujo + .nodo-flujo::before {
+  content: "→";
+  position: absolute;
+  left: calc(-1 * var(--espacio-6));
+  top: var(--espacio-4);
+  width: var(--espacio-6);
+  text-align: center;
+  color: var(--suave);
+}
+
+.nodo-flujo[data-fase-actual="si"] {
+  border-color: var(--musgo);
+  outline: 2px solid var(--musgo);
+}
+
+.nodo-flujo-cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.nodo-flujo-paso {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radio-pildora);
+  background: var(--fondo);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+}
+
+.cultivos-flujo {
+  list-style: none;
+  margin: var(--espacio-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.cultivo-flujo {
+  display: grid;
+  gap: var(--espacio-1);
+  max-width: none;
+  padding: var(--espacio-3) var(--espacio-4);
+  background: var(--fondo);
+  border-radius: var(--radio-pequeno);
+}
+
+.cultivo-flujo[draggable="true"] {
+  cursor: grab;
+}
+
+.carril-flujo,
+.flujo-del-cultivo,
+.otras-recetas {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.carril-flujo h2,
+.carril-flujo h3,
+.carril-flujo p,
+.flujo-del-cultivo h2 {
+  margin: 0;
+}
+
+body.arrastrando-fase [data-soltar-fase] {
+  outline: 2px dashed var(--borde-campo);
+  outline-offset: 2px;
+}
+
+[data-soltar-fase].soltar-aqui {
+  outline: 3px solid var(--musgo);
+  background: var(--fondo);
+}

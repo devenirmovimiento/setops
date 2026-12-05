@@ -1,0 +1,7 @@
+/* 5. Páginas · Página /entrar. */
+
+.formulario-entrar {
+  display: grid;
+  gap: var(--espacio-5);
+  max-width: 24rem;
+}

@@ -1,0 +1,87 @@
+/* 4. Componentes · Formularios de una estación: calibración, firmware, token, servicio, pausa y nombre. */
+
+.pasos-calibracion {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.formulario-firmware,
+.formulario-token {
+  display: grid;
+  gap: var(--espacio-5);
+  max-width: 44rem;
+}
+
+.formulario-firmware input[type="file"] {
+  border-style: dashed;
+}
+
+.nota-firmware {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  margin-bottom: var(--espacio-5);
+  max-width: 44rem;
+}
+
+.nota-firmware p {
+  margin: var(--espacio-2) 0;
+}
+
+.nota-pausa {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  margin: 0 0 var(--espacio-3);
+  max-width: 44rem;
+}
+
+.formulario-servicio {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 44rem;
+}
+
+.formulario-servicio p {
+  margin: 0;
+}
+
+.estado-servicio.fuera {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+.formulario-servicio .confirmacion {
+  display: grid;
+  gap: var(--espacio-3);
+  border: 1px solid var(--borde-campo);
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+.formulario-pausa {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 44rem;
+}
+
+.formulario-pausa .nota-pausa {
+  margin: 0;
+}
+
+.formulario-nombre {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 28rem;
+}
+
+.formulario-nombre .campo input {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}

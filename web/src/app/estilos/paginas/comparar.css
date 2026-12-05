@@ -1,0 +1,91 @@
+/* 5. Páginas · Comparar cultivos (/cultivos/comparar). */
+
+/* Comparar cultivos (/cultivos/comparar): una línea por cultivo, distinta por el trazo y
+   por el color; la leyenda repite el mismo trazo en pequeño. */
+.linea-comparar {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.linea-comparar.linea-0 {
+  stroke: var(--serie-hr);
+}
+
+.linea-comparar.linea-1 {
+  stroke: var(--serie-temp);
+  stroke-dasharray: 7 4;
+}
+
+.linea-comparar.linea-2 {
+  stroke: var(--serie-co2);
+  stroke-dasharray: 0.5 4;
+  stroke-width: 2.6;
+}
+
+.linea-comparar.linea-3 {
+  stroke: var(--serie-vpd);
+  stroke-dasharray: 9 3 0.5 3;
+}
+
+.punto-comparar.linea-0 {
+  fill: var(--serie-hr);
+}
+
+.punto-comparar.linea-1 {
+  fill: var(--serie-temp);
+}
+
+.punto-comparar.linea-2 {
+  fill: var(--serie-co2);
+}
+
+.punto-comparar.linea-3 {
+  fill: var(--serie-vpd);
+}
+
+.leyenda-comparar {
+  list-style: none;
+  margin: var(--espacio-2) 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-5);
+  font-size: var(--letra-pequena);
+}
+
+.leyenda-comparar li {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.grafica .muestra-trazo {
+  display: inline-block;
+  width: 36px;
+  flex: none;
+}
+
+.casilla-comparar {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  margin: var(--espacio-3) 0 0;
+  font-size: var(--letra-pequena);
+}
+
+.casilla-comparar input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--musgo);
+}
+
+.formulario-comparar {
+  margin-top: var(--espacio-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3) var(--espacio-5);
+}

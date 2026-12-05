@@ -1,0 +1,44 @@
+/* 5. Páginas · Página /cableado: el esquema y la tabla de conexiones. */
+
+/* Página /cableado: el esquema (SVG generado, en línea) y la tabla de conexiones. */
+/* main es una rejilla: sin esto, el esquema ensancha la página en el móvil en vez de desplazarse. */
+.cableado {
+  min-width: 0;
+}
+
+.esquema {
+  margin: 0;
+  overflow-x: auto;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+}
+
+.esquema svg {
+  display: block;
+  width: 100%;
+  min-width: 46rem;
+  height: auto;
+}
+
+.conexiones {
+  overflow-x: auto;
+}
+
+.conexiones table {
+  font-size: var(--letra-pequena);
+  min-width: 100%;
+}
+
+.conexiones td.cable {
+  white-space: nowrap;
+}
+
+.conexiones .muestra {
+  display: inline-block;
+  width: 1.4rem;
+  height: 0.3rem;
+  margin-right: var(--espacio-3);
+  border-radius: var(--radio-pequeno);
+  vertical-align: middle;
+}

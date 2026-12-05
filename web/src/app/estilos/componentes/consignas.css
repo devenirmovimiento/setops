@@ -1,0 +1,67 @@
+/* 4. Componentes · Formulario de consignas, salvaguardas, lo pendiente de aplicar y guardar como perfil. */
+
+/* minmax(0, 1fr): el desplegable de perfiles, con su texto largo, no ensancha el panel. */
+.consignas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-4);
+}
+
+.formulario-consignas {
+  display: grid;
+  gap: var(--espacio-5);
+}
+
+.formulario-consignas fieldset {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.formulario-consignas fieldset > .ayuda {
+  margin: 0;
+}
+
+/* Los tiempos máximos, plegados: casi nunca se tocan. Se abren solos con un error o un
+   cambio sin aplicar (formulario-consignas.tsx). */
+.salvaguardas {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.salvaguardas[open] > summary {
+  margin-bottom: var(--espacio-4);
+}
+
+/* Lo que se va a mandar al pulsar «Aplicar a la estación», con el mismo dato que marca
+   cada campo en ámbar. */
+.pendientes-consignas p {
+  margin: 0;
+}
+
+.pendientes-consignas ul {
+  margin: var(--espacio-2) 0 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-1);
+  color: var(--ambar);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Guardar como perfil y la lista de perfiles propios: aparte, debajo del de aplicar. */
+.bloque-perfiles-propios {
+  display: grid;
+  gap: var(--espacio-3);
+  padding-top: var(--espacio-4);
+  border-top: 1px solid var(--borde);
+}
+
+.bloque-perfiles-propios h3,
+.bloque-perfiles-propios .ayuda,
+.guardar-perfil .ayuda {
+  margin: 0;
+}
+
+.guardar-perfil {
+  display: grid;
+  gap: var(--espacio-3);
+}

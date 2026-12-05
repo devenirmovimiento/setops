@@ -1,0 +1,31 @@
+/* 5. Páginas · Catálogo de componentes (/sistema/componentes): el índice y la rejilla de ejemplos. */
+
+.indice-catalogo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-5);
+  font-size: var(--letra-pequena);
+}
+
+/* Las variantes de un componente, una al lado de otra cuando caben. */
+.ejemplos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--espacio-6);
+  align-items: start;
+}
+
+/* minmax(0, 1fr): un ejemplo ancho (una tabla, un flujo) no ensancha la página. */
+.ejemplo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.ejemplo-nombre {
+  margin: 0;
+}

@@ -1,0 +1,65 @@
+/* 4. Componentes · Pie y enlaces de tarjeta, exportar, `.panel` y el selector de rango (`.rangos`). */
+
+.pie-tarjeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-5);
+}
+
+.enlace-panel,
+.migas a,
+.subnavegacion a,
+.paginacion a,
+#eventos .titulo-seccion a {
+  font-size: var(--letra-pequena);
+}
+
+.enlaces-tarjeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-5);
+}
+
+.exportar {
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.exportar p {
+  margin: var(--espacio-5) 0 var(--espacio-3);
+}
+
+.panel {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.panel h1 {
+  margin: 0;
+}
+
+.panel > .meta {
+  margin: 0;
+}
+
+.rangos {
+  display: flex;
+  gap: var(--espacio-2);
+}
+
+.rangos a {
+  padding: var(--espacio-2) var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pildora);
+  color: var(--tinta);
+  text-decoration: none;
+  font-size: var(--letra-pequena);
+  background: var(--papel);
+}
+
+.rangos a[aria-current="page"] {
+  border-color: var(--musgo);
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+}

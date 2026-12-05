@@ -1,0 +1,221 @@
+/* 2. Base · Elementos HTML sin clase: foco, animaciones, títulos, enlaces, tablas, campos y botones. */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Foco visible en todo lo que se puede activar con el teclado. */
+:focus-visible {
+  outline: 3px solid var(--musgo);
+  outline-offset: 2px;
+}
+
+/* El destino del enlace «Saltar al contenido» recibe el foco, pero no hace falta marcarlo. */
+main:focus {
+  outline: none;
+}
+
+/* Oculto a la vista, pero lo leen los lectores de pantalla. */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Primer elemento con foco de cada página: solo se ve al llegar con el tabulador. */
+.saltar {
+  position: absolute;
+  left: 0.75rem;
+  top: -10rem;
+  z-index: 10;
+  padding: var(--espacio-3) var(--espacio-5);
+  border-radius: var(--radio-pequeno);
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+  font-weight: 600;
+}
+
+.saltar:focus {
+  top: 0.75rem;
+}
+
+/* Lo que se pulsa cambia de color sin saltos, y los botones ceden un poco al pulsarlos. */
+a,
+button,
+summary,
+input,
+select,
+textarea {
+  transition:
+    background-color var(--mov-rapido) var(--curva),
+    border-color var(--mov-rapido) var(--curva),
+    color var(--mov-rapido) var(--curva),
+    outline-color var(--mov-rapido) var(--curva),
+    opacity var(--mov-rapido) var(--curva);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Entradas: lo que aparece en pantalla por algo que se acaba de hacer. */
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+@keyframes entrar-por-la-derecha {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes aclarar {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Lo que se despliega (un <details>) entra en vez de aparecer de golpe. */
+details[open] > :not(summary) {
+  animation: entrar var(--mov) var(--curva);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 90%;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 0 0 var(--espacio-4);
+}
+
+h1 {
+  font-size: var(--letra-grande);
+}
+
+h2 {
+  font-size: var(--letra-titulo);
+}
+
+h3 {
+  font-size: var(--letra-base);
+}
+
+a {
+  color: var(--musgo);
+}
+
+/* Tablas: sin bordes verticales, cifras alineadas y el título encima, a la izquierda. */
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  caption-side: top;
+  text-align: left;
+  color: var(--suave);
+  padding-bottom: var(--espacio-2);
+}
+
+th,
+td {
+  padding: var(--espacio-2) var(--espacio-5) var(--espacio-2) 0;
+  border-bottom: 1px solid var(--borde);
+  text-align: left;
+  vertical-align: top;
+}
+
+label {
+  font-size: var(--letra-pequena);
+}
+
+/* Un grupo de campos es una caja de papel con su leyenda en el borde. */
+fieldset {
+  margin: 0;
+  min-width: 0;
+  padding: var(--espacio-3) var(--espacio-5) var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+}
+
+legend {
+  font-weight: 600;
+  padding: 0 var(--espacio-2);
+}
+
+/* Lo que se despliega («Ver los datos en una tabla», «Editar…») se lee como un enlace. */
+summary {
+  cursor: pointer;
+  color: var(--musgo);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  padding: var(--espacio-3) var(--espacio-3);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+}
+
+/* Un texto de opción largo no ensancha la página: el desplegable se queda en su caja. */
+select {
+  max-width: 100%;
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+button {
+  font: inherit;
+  padding: var(--espacio-3) var(--espacio-5);
+  border-radius: var(--radio-pequeno);
+  border: 1px solid var(--musgo);
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Inactivo no es «ocupado» (arriba, «no disponible»): el cursor de espera solo cuando el
+   botón dice que está trabajando, con aria-busy. */
+button[aria-busy="true"] {
+  cursor: progress;
+}

@@ -566,13 +566,28 @@ describe("web contra el simulador", () => {
     expect(panel).not.toContain("Añadir una estación");
   });
 
-  it("/sistema tiene sus cinco secciones", async () => {
+  it("/sistema tiene sus seis secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Copia de seguridad", "Montaje"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Copia de seguridad", "Montaje", "Para tocar el código"]);
+    expect(pagina).toContain('href="/sistema/componentes"');
     expect(pagina).toContain("Hay 2 estaciones dadas de alta.");
     expect(pagina).toContain('href="/api/copia"');
     expect(pagina).toContain('href="/cableado"');
+  });
+
+  it("/sistema/componentes enseña el catálogo, con una sección por componente y sus ejemplos", async () => {
+    const pagina = await html("/sistema/componentes");
+    expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
+    const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
+    expect(secciones).toHaveLength(16);
+    expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "campos", "confirmacion", "grafica"]));
+    expect(pagina.match(/<figure class="grafica [^"]*"/g)).toHaveLength(3);
+    expect(pagina).toContain('<details class="boton-confirmar">');
+    // Las pestañas y el panel derecho van por la URL: funcionan sin JavaScript.
+    expect(await html("/sistema/componentes?pestana=fases")).toContain('data-pestana-actual="fases"');
+    expect(pagina).not.toContain('class="panel-derecho"');
+    expect(await html("/sistema/componentes?panel=ejemplo")).toMatch(/<aside class="panel-derecho"[^>]*data-panel="ejemplo"/);
   });
 
   it("/cultivos, /recetas y /especies llevan la subnavegación con la actual marcada, y cada página su título", async () => {

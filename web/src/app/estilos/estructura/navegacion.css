@@ -1,0 +1,103 @@
+/* 3. Estructura · Índice de anclas, «en profundidad hay además», conmutador de tema, migas y subnavegación. */
+
+/* Índice de anclas del panel en profundidad: en una línea que se desplaza en horizontal
+   cuando no cabe (el móvil), sin ensanchar la página. */
+.indice-estacion {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.indice-estacion ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--espacio-2);
+  display: flex;
+  gap: var(--espacio-2) var(--espacio-5);
+  white-space: nowrap;
+  font-size: var(--letra-pequena);
+}
+
+/* Al saltar a un ancla, la sección no queda pegada al borde de la ventana. */
+.grupo-estacion section[id] {
+  scroll-margin-top: var(--espacio-5);
+}
+
+/* «En profundidad hay además: …», al pie de una página en modo día a día. */
+.pie-profundidad {
+  margin-top: var(--espacio-6);
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.contador-alertas {
+  color: var(--rojo);
+  background: var(--rojo-claro);
+  border-radius: var(--radio-pildora);
+  padding: var(--espacio-1) var(--espacio-4);
+  font-size: var(--letra-pequena);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.salir {
+  align-self: center;
+}
+
+/* Conmutador de tema (Auto / Claro / Oscuro): el activo, relleno como el botón principal. */
+.conmutador-tema {
+  align-self: center;
+  display: inline-flex;
+  gap: var(--espacio-2);
+}
+
+.conmutador-tema button[aria-pressed="true"] {
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+}
+
+/* El botón de un conmutador que se está enviando, también a la vista. */
+.conmutador-vista button[aria-busy="true"],
+.conmutador-tema button[aria-busy="true"] {
+  border-style: dashed;
+}
+
+.titulo-seccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+/* Migas de pan: «Cultivos › Gírgola otoño», todos los niveles en una línea que puede partirse. */
+.migas ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  /* En el móvil los enlaces miden 44 px de alto: el último nivel, que es texto, se centra con ellos. */
+  align-items: center;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.migas li + li::before {
+  content: "›";
+  margin-right: var(--espacio-2);
+}
+
+/* Subnavegación de una sección (Cultivos | Recetas): la página actual, en negrita y sin enlace. */
+.subnavegacion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-5);
+}
+
+.subnavegacion a[aria-current="page"] {
+  color: var(--tinta);
+  font-weight: 700;
+  text-decoration: none;
+}

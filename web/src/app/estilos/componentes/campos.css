@@ -1,0 +1,84 @@
+/* 4. Componentes · Campos de formulario: `.campos`, `.campo`, la unidad, lo cambiado, lo inválido y las casillas. */
+
+.campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: var(--espacio-4) var(--espacio-5);
+}
+
+.campo {
+  display: grid;
+  gap: var(--espacio-2);
+  align-content: start;
+}
+
+/* El campo ocupa su columna y encoge con ella: en una rejilla estrecha no la ensancha. */
+.campo > input,
+.campo > select,
+.campo > textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+.con-unidad {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.con-unidad input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.unidad {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+  min-width: 2rem;
+}
+
+.campo small {
+  font-size: var(--letra-pequena);
+}
+
+.campo.cambiado input {
+  border-color: var(--ambar);
+  background: var(--ambar-claro);
+}
+
+.campo.invalido input {
+  border-color: var(--rojo);
+  background: var(--rojo-claro);
+}
+
+/* Casillas de los ajustes de la instalación y de la calibración: la casilla a la izquierda
+   y el texto con su ayuda al lado, sin el ancho mínimo de los campos de texto. */
+.casilla {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-3);
+}
+
+.casilla input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: var(--espacio-1) 0 0;
+  accent-color: var(--musgo);
+}
+
+.casilla > div {
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.casilla small {
+  font-size: var(--letra-pequena);
+}
+
+.casilla.cambiado label {
+  background: var(--ambar-claro);
+}
+
+.pasos-calibracion-plegados[open] > summary {
+  margin-bottom: var(--espacio-3);
+}

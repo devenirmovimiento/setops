@@ -1,0 +1,164 @@
+// Catálogo de componentes (/sistema/componentes): enseña cada componente compartido con sus
+// variantes, con datos fijos, y está enlazado desde /sistema.
+
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { leerEstilos } from "./hojas";
+
+// El panel derecho usa el router de Next para cerrarse con Escape: aquí no hay router.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
+}));
+
+const compartidos = await import("@/app/componentes/compartidos");
+const { default: Catalogo, metadata } = await import("@/app/sistema/componentes/page");
+const { SECCIONES_CATALOGO } = await import("@/app/sistema/componentes/secciones");
+
+const pintar = async (parametros: Record<string, string> = {}) =>
+  renderToStaticMarkup(await Catalogo({ searchParams: Promise.resolve(parametros) }));
+
+const fuente = (ruta: string) => readFileSync(new URL(`../src/app/${ruta}`, import.meta.url), "utf8");
+
+describe("catálogo de componentes", () => {
+  it("tiene una sección por componente, en el orden del índice, cada una con su ancla", async () => {
+    const html = await pintar();
+    expect(metadata.title).toBe("Catálogo de componentes");
+    const secciones = [...html.matchAll(/<section id="([^"]+)" data-catalogo="([^"]+)"><h2>([^<]*)<\/h2>/g)];
+    expect(secciones.map((m) => m[1])).toEqual(SECCIONES_CATALOGO.map((s) => s.id));
+    expect(secciones.map((m) => m[3])).toEqual(SECCIONES_CATALOGO.map((s) => s.titulo));
+    for (const m of secciones) expect(m[2]).toBe(m[1]);
+    const indice = /<ul class="indice-catalogo">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "";
+    expect([...indice.matchAll(/<a href="#([^"]+)">/g)].map((m) => m[1])).toEqual(SECCIONES_CATALOGO.map((s) => s.id));
+    expect(new Set(SECCIONES_CATALOGO.map((s) => s.id)).size).toBe(SECCIONES_CATALOGO.length);
+  });
+
+  it("cubre lo que pide la hoja de ruta", () => {
+    expect(SECCIONES_CATALOGO.map((s) => s.id)).toEqual(
+      expect.arrayContaining([
+        "botones",
+        "insignias",
+        "resultado",
+        "ayuda-y-estados",
+        "seccion",
+        "tarjetas",
+        "tabla",
+        "campos",
+        "pestanas",
+        "panel-derecho",
+        "confirmacion",
+        "tareas",
+        "flujo",
+        "minigrafica",
+        "grafica",
+      ]),
+    );
+  });
+
+  it("enseña todos los componentes de compartidos.tsx: uno nuevo tiene que añadirse al catálogo", () => {
+    const pagina = fuente("sistema/componentes/page.tsx");
+    const componentes = Object.entries(compartidos)
+      .filter(([nombre, valor]) => typeof valor === "function" && /^[A-Z]/.test(nombre))
+      .map(([nombre]) => nombre);
+    expect(componentes).toEqual(expect.arrayContaining(["MensajeResultado", "Ayuda", "Vacio", "NoDisponible", "Seccion", "Insignia"]));
+    for (const nombre of componentes) expect(pagina, nombre).toContain(`<${nombre}`);
+  });
+
+  it("enseña las variantes de cada pieza", async () => {
+    const html = await pintar();
+    // Botones: el principal, las tres variantes, el pequeño, inactivo, ocupado y el enlace.
+    for (const clase of ["secundario", "discreto", "peligro", "pequeno", "secundario pequeno"]) {
+      expect(html).toContain(`<button type="button" class="${clase}">`);
+    }
+    expect(html).toContain('<button type="button">Aplicar a la estación</button>');
+    expect(html).toMatch(/<button type="button" disabled="">/);
+    expect(html).toMatch(/<button type="button" disabled="" aria-busy="true">/);
+    expect(html).toContain('class="boton secundario"');
+    // Insignias: los cuatro tonos.
+    for (const tono of ["bien", "aviso", "grave", "neutro"]) expect(html).toContain(`class="insignia insignia-${tono}"`);
+    // MensajeResultado: bien, mal, con errores y esperando.
+    expect(html.match(/data-resultado="bien"/g)).toHaveLength(1);
+    expect(html.match(/data-resultado="mal"/g)).toHaveLength(2);
+    expect(html.match(/data-resultado="esperando"/g)).toHaveLength(1);
+    expect(html).toContain("<li>Humedad objetivo: entre 40 y 99 %.</li>");
+    // Ayuda, Vacio, NoDisponible.
+    for (const clase of ["ayuda-seccion", "vacio", "no-disponible", "advertencia", "avisos", "alertas"]) {
+      expect(html).toContain(`class="${clase}"`);
+    }
+    // Seccion con acciones.
+    expect(html).toContain('<div class="titulo-seccion"><h3>Eventos</h3>');
+    // Tarjetas, tabla y campos.
+    expect(html).toContain('<li class="tarjeta">');
+    expect(html).toContain('<li class="tarjeta caducada">');
+    expect(html).toContain("<caption>Cosechas del cultivo, por oleada</caption>");
+    for (const clase of ["campo", "campo cambiado", "campo invalido", "con-unidad", "casilla"]) {
+      expect(html).toContain(`class="${clase}"`);
+    }
+    // Lista de tareas: una de cada urgencia, completa y compacta.
+    const urgencias = [...html.matchAll(/data-urgencia="([^"]+)"/g)].map((m) => m[1]);
+    expect(urgencias).toEqual(["vencida", "hoy", "proxima", "sin_fecha", "hecha", "vencida", "hoy", "proxima"]);
+    // Flujo: tres fases, la segunda resaltada y con sus dos cultivos.
+    expect(html.match(/class="nodo-flujo"/g)).toHaveLength(3);
+    expect(html).toMatch(/data-fase="Inducción" data-fase-actual="si" aria-current="step"/);
+    expect(html.match(/class="cultivo-flujo"/g)).toHaveLength(2);
+    // Minigráficas: los tres tonos. Gráficas: banda, máximo y sin datos.
+    expect([...html.matchAll(/data-minigrafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["hr", "co2", "temp"]);
+    expect(html.match(/<figure class="grafica [^"]*"/g)).toHaveLength(3);
+    expect(html).toContain('class="banda"');
+    expect(html).toContain('class="maximo"');
+    expect(html).toContain("Sin datos en este periodo.");
+    // Modal de confirmación: sin JavaScript, el desplegable de BotonConfirmar.
+    expect(html).toContain('<details class="boton-confirmar">');
+    expect(html.match(/data-ejemplo-confirmar=/g)).toHaveLength(2);
+  });
+
+  it("los datos son fijos: dos pintadas dan lo mismo", async () => {
+    expect(await pintar()).toBe(await pintar());
+  });
+
+  it("lo que actuaría sobre datos reales no se puede pulsar", async () => {
+    const html = await pintar();
+    const inertes = html.split(/<div inert="">/).slice(1);
+    expect(inertes).toHaveLength(3);
+    expect(inertes.filter((t) => t.startsWith('<ul class="lista-tareas"'))).toHaveLength(2);
+    expect(inertes.filter((t) => t.startsWith('<ol class="flujo"'))).toHaveLength(1);
+    // Fuera de esos bloques no hay tareas ni cultivos de ejemplo.
+    expect(html.split(/<div inert="">/)[0]).not.toMatch(/data-tarea=|data-cultivo-fase-id=/);
+  });
+
+  it("las pestañas marcan la actual según la URL, sin JavaScript", async () => {
+    const actual = (html: string) =>
+      /<nav class="nav-lateral" aria-label="Pestañas de ejemplo"[^>]*>([\s\S]*?)<\/nav>/
+        .exec(html)?.[1]
+        .match(/aria-current="page"[^>]*>([^<]*)</)?.[1];
+    expect(actual(await pintar())).toBe("Resumen");
+    expect(actual(await pintar({ pestana: "fases" }))).toBe("Fases");
+    expect(actual(await pintar({ pestana: "otra" }))).toBe("Resumen");
+  });
+
+  it("el panel derecho se abre con ?panel=ejemplo y se cierra con un enlace", async () => {
+    const cerrado = await pintar();
+    expect(cerrado).toContain('href="/sistema/componentes?panel=ejemplo"');
+    expect(cerrado).not.toContain('class="panel-derecho"');
+    const abierto = await pintar({ panel: "ejemplo" });
+    expect(abierto).toMatch(/<aside class="panel-derecho"[^>]*data-panel="ejemplo"/);
+    const cerrar = /<a[^>]*data-cierra-panel[^>]*>/.exec(abierto)?.[0] ?? "";
+    expect(cerrar).toContain('href="/sistema/componentes"');
+    expect(await pintar({ panel: "otro" })).not.toContain('class="panel-derecho"');
+  });
+
+  it("no lleva estilos en línea ni colores escritos a mano, y sus clases propias están en su hoja", async () => {
+    const html = await pintar({ panel: "ejemplo" });
+    expect(html.replace(/<svg[\s\S]*?<\/svg>/g, "")).not.toMatch(/ style="/);
+    const css = leerEstilos();
+    for (const clase of ["indice-catalogo", "ejemplos", "ejemplo", "ejemplo-nombre"]) {
+      expect(html).toContain(clase);
+      expect(css, clase).toMatch(new RegExp(`\\n\\.${clase} \\{`));
+    }
+  });
+
+  it("está enlazado desde /sistema", () => {
+    expect(fuente("sistema/page.tsx")).toContain('<Link href="/sistema/componentes">catálogo de componentes</Link>');
+  });
+});
