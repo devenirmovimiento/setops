@@ -1,7 +1,8 @@
 // Panel lateral derecho: algo que se hace sin salir de la pantalla en la que se está (p. ej.
 // cambiar las consignas de una caja mientras se mira su cultivo). Lo abre un parámetro de la
 // URL (`?panel=<id>`), así que el contenido lo pinta el servidor como el de cualquier página
-// y funciona sin JavaScript: el botón que lo abre y el que lo cierra son enlaces.
+// y funciona sin JavaScript: el botón que lo abre y el que lo cierra son enlaces. Con
+// JavaScript, además, su ancho se cambia arrastrando el borde izquierdo y se recuerda.
 //
 // Para usarlo en una página: leer `panelPedido(parametros)`, poner `EnlacePanel` donde se
 // abre y, si hay uno pedido, `<PanelDerecho>` con su contenido al final de la página.
@@ -9,7 +10,7 @@
 import type { ReactNode } from "react";
 import Link from "./enlace";
 import { enlaceVista } from "@/lib/vista";
-import { CerrarConEscape } from "./panel-derecho-cliente";
+import { AsaAncho, CerrarConEscape } from "./panel-derecho-cliente";
 
 export const PARAMETRO_PANEL = "panel";
 
@@ -74,6 +75,8 @@ export function PanelDerecho({
       <Link href={cerrar} className="panel-derecho-fondo" scroll={false} aria-label="Cerrar el panel" tabIndex={-1} />
       <aside className="panel-derecho" aria-labelledby="panel-derecho-titulo" data-panel={id}>
         <CerrarConEscape href={cerrar} />
+        {/* Su ancho se cambia arrastrando el borde y se recuerda en el navegador. */}
+        <AsaAncho />
         <header className="panel-derecho-cabecera">
           <div>
             <h2 id="panel-derecho-titulo">{titulo}</h2>

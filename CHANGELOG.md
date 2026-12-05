@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Las fases como un flujo. Página nueva «Flujo de fases» (`/flujo`): cada receta dibujada
+  como sus pasos, con los cultivos en curso colocados en el paso en el que están. Un cultivo
+  cambia de fase arrastrándolo a otro paso (o con «Pasar a la fase…» en su pestaña Fases, que
+  dibuja también su receta): se cancelan sus cambios de fase pendientes y se reprograman
+  desde ese paso, hacia delante o hacia atrás, también a otra receta.
+- El Resumen de un cultivo empieza por «Cómo va»: el clima de su caja ahora, su fase con el
+  avance, cuánto de las últimas 24 h ha estado en consigna y lo último anotado.
+- Con menos de cinco cultivos en curso, cada uno tiene su entrada en la barra lateral.
+- El panel derecho cambia de ancho arrastrando su borde y lo recuerda en el navegador.
 - Actualizar el firmware de una estación con un clic o sola. Con `SETOPS_FIRMWARE_DIR`, la
   web ofrece el `setops-firmware-X.Y.Z.bin` más nuevo de esa carpeta a las estaciones que
   tienen una versión anterior: aviso arriba en sus páginas y botón «Actualizar a la X.Y.Z»

@@ -26,6 +26,7 @@ import {
 } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
 import { anotarCambioConsignas, anotarEvento } from "@/lib/eventos";
+import { cambiarFase } from "@/lib/flujo";
 import { anotarConFotos, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
 import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
@@ -125,6 +126,30 @@ export async function cerrar(_previo: EstadoCultivo | null, datos: FormData): Pr
     return bien("Cultivo cerrado.");
   } catch (e) {
     return error(e, "No se pudo cerrar el cultivo.");
+  }
+}
+
+/**
+ * Pasa un cultivo a otra fase de una receta (src/lib/flujo.ts): desde el tablero de `/flujo`,
+ * arrastrándolo, o desde el desplegable de su página.
+ */
+export async function cambiarDeFase(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
+  try {
+    const receta = texto(datos, "receta").trim();
+    if (!receta) return mal("Elige la fase.");
+    const cambio = cambiarFase(entero(datos, "cultivo"), receta, entero(datos, "fase"), zonaHoraria());
+    const cultivo = buscarCultivo(cambio.cultivo_id);
+    revalidatePath("/", "layout");
+    return bien(
+      `${cambio.cambiaDeReceta ? `Sigue ahora la receta «${cambio.receta.nombre}». ` : ""}Pasa a «${cambio.fase}»${
+        cultivo?.manda === 1
+          ? ": su perfil se aplica a la caja en menos de un minuto."
+          : " (comparte caja y no manda: la fase se anota en su diario, sin cambiar las consignas)."
+      }`,
+    );
+  } catch (e) {
+    return error(e, "No se pudo cambiar la fase.");
   }
 }
 

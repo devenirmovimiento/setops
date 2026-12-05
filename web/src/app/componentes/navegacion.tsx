@@ -13,7 +13,7 @@ import { IconoNav } from "./icono-nav";
  */
 export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
   const ruta = usePathname();
-  const actual = entradaActiva(ruta);
+  const actual = entradaActiva(ruta, entradas);
   const casilla = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (casilla.current) casilla.current.checked = false;
@@ -38,7 +38,7 @@ export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
                   <li key={e.id}>
                     {/* `title`: con la barra plegada solo se ve el icono (o las siglas de la estación). */}
                     <Link href={e.href} aria-current={e.id === actual ? "page" : undefined} data-entrada={e.id} title={e.texto}>
-                      {/^(estacion|mantenimiento)-\d+$/.test(e.id) ? (
+                      {/^(estacion|mantenimiento|cultivo)-\d+$/.test(e.id) ? (
                         <span className="icono-nav siglas-nav" aria-hidden="true" data-siglas>
                           {siglas(e.texto)}
                         </span>

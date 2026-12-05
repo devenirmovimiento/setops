@@ -7,6 +7,7 @@ import { ConmutadorVista } from "./componentes/conmutador-vista";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
+import { listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { COOKIE_BARRA, entradasNav, leerBarra } from "@/lib/navegacion";
 import { cambiarBarra } from "./acciones";
@@ -43,7 +44,15 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const barra = leerBarra(almacen.get(COOKIE_BARRA)?.value);
   // Sin sesión en una web con contraseña (/entrar) no hay barra: no se dice ni qué cajas hay.
   const dentro = !claveConfigurada() || (await haySesion());
-  const entradas = dentro ? entradasNav(listarEstaciones().map((e) => ({ id: e.id, nombre: e.nombre }))) : [];
+  const entradas = dentro
+    ? entradasNav(
+        listarEstaciones().map((e) => ({ id: e.id, nombre: e.nombre })),
+        // Los cultivos en curso: si son pocos, cada uno tiene su entrada en la barra.
+        listarCultivos()
+          .filter((c) => c.fin === null)
+          .map((c) => ({ id: c.id, nombre: c.nombre })),
+      )
+    : [];
   return (
     <html lang="es" data-tema={atributoTema(tema)} data-vista={vista}>
       <body className={dentro ? (barra === "plegada" ? "con-barra barra-plegada" : "con-barra") : undefined}>

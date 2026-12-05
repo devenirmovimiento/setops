@@ -15,7 +15,11 @@ import {
 } from "@/lib/cultivos";
 import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
 import { recolector } from "@/lib/recolector";
-import { climaCultivoEnCache } from "@/lib/estadisticas";
+import { alertasActivas } from "@/lib/alertas";
+import { climaCultivoEnCache, estadisticasCultivo } from "@/lib/estadisticas";
+import { flujoDelCultivo } from "@/lib/flujo";
+import { historicoEnCache } from "@/lib/historico";
+import { progresoFase } from "@/lib/panel-cultivos";
 import { fotosDeCultivo } from "@/lib/fotos";
 import { medidasMiniatura } from "@/lib/fotos-formato";
 import { listarPerfiles } from "@/lib/perfiles";
@@ -41,6 +45,7 @@ import { BarrasOleadas, TablaRendimiento, nombreOleada } from "../../componentes
 import { borrar, borrarAnotacion, borrarFoto, cancelarFase } from "../acciones";
 import {
   BotonMandar,
+  FormularioCambioFase,
   FormularioAnotacion,
   FormularioCierre,
   FormularioTraslado,
@@ -56,6 +61,11 @@ import { BotonConfirmar } from "../../componentes/boton-confirmar";
 import { FranjaVista, PieProfundidad } from "../../componentes/vista";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
+import { AlertasActivas } from "../../componentes/alertas";
+import { ArrastrarFases } from "../../componentes/arrastrar-fases";
+import { Avisos, EstadoConexion } from "../../componentes/avisos";
+import { FlujoReceta } from "../../componentes/flujo-receta";
+import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
 const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
   pendiente: "aviso",
@@ -159,6 +169,16 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   // Propuesta: la fecha de la siguiente fase de la receta; sin ella, a los 14 días del inicio
   // (incubación → fructificación) o, si ya pasaron, en una hora.
   const propuesta = linea?.siguiente?.cuando ?? Math.max(cultivo.inicio + 14 * 86_400, ahora_s + 3600);
+  // «Cómo va» (Resumen): el clima de su caja ahora, con las 24 h de las minigráficas, sus
+  // alertas, y cuánto del último día ha estado en consigna (en las cajas por las que pasó).
+  const caja = pintadas.has("estado") && enCurso ? buscarEstacion(cultivo.estacion_id) : null;
+  const vivoCaja = caja ? await recolector().instantanea(caja) : null;
+  const historicoCaja = caja && vivoCaja?.conexion === "conectada" && vivoCaja.vivo.estado ? historicoEnCache(caja.id, "24h") : null;
+  const alertasCaja = caja ? alertasActivas(caja.id).filter((a) => a.regla !== "mantenimiento") : [];
+  const ultimoDia = pintadas.has("estado") && enCurso ? estadisticasCultivo(cultivo, Math.max(cultivo.inicio, ahora_s - 86_400), ahora_s) : null;
+  const progreso = linea?.actual ? progresoFase(linea.actual.dia, linea.actual.de) : null;
+  // Su receta como flujo, con la fase en la que está (pestaña Fases).
+  const flujo = pintadas.has("programadas") && enCurso ? flujoDelCultivo(cultivo, ahora_s, zona) : null;
 
   return (
     <>
@@ -274,6 +294,108 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       </section>
       ) : null}
 
+      {pintadas.has("estado") ? (
+        <section id="estado" className="como-va" data-como-va>
+          <h2>Cómo va</h2>
+          {!enCurso ? (
+            <p className="meta">
+              Cultivo cerrado. Su clima por fases y lo cosechado por oleada están en{" "}
+              <Link href={enlaceVista(rutaPaginaCultivo(cultivo.id, "rendimiento"), {}, "profundo")}>Rendimiento y clima</Link>.
+            </p>
+          ) : (
+            <div className="como-va-rejilla">
+              <div className="como-va-bloque" data-bloque="caja">
+                <div className="tarjeta-cabecera">
+                  <h3>
+                    Ahora en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+                  </h3>
+                  {vivoCaja ? <EstadoConexion conexion={vivoCaja.conexion} /> : null}
+                </div>
+                <AlertasActivas alertas={alertasCaja} ahora={vivoCaja?.ahora ?? ahora_s * 1000} />
+                {vivoCaja ? <Avisos avisos={vivoCaja.avisos} /> : null}
+                {vivoCaja?.conexion === "conectada" && vivoCaja.vivo.estado ? (
+                  <TarjetaEstado
+                    estado={vivoCaja.vivo.estado}
+                    consignas={vivoCaja.vivo.consignas}
+                    historico={historicoCaja ? { puntos: historicoCaja, desde_s: ahora_s - 86_400, hasta_s: ahora_s } : undefined}
+                    vista="diario"
+                  />
+                ) : (
+                  <Vacio>La caja no responde: no hay datos de ahora.</Vacio>
+                )}
+              </div>
+              <div className="como-va-bloque" data-bloque="evaluacion">
+                <h3>Fase</h3>
+                {linea?.actual ? (
+                  <div className="fase-en-marcha" data-fase={linea.actual.nombre}>
+                    <p>
+                      <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
+                      {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+                    </p>
+                    {progreso !== null ? (
+                      <progress max={100} value={progreso} aria-label={`Avance de la fase: ${progreso} %`} />
+                    ) : null}
+                    {linea.siguiente ? (
+                      <p className="meta">
+                        Siguiente: <strong>{linea.siguiente.nombre}</strong>, el {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
+                      </p>
+                    ) : (
+                      <p className="meta">Es la última fase de la receta.</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="meta">
+                    Sin receta en marcha. <Link href={rutaPaginaCultivo(cultivo.id, "fases")}>Ver sus fases</Link>
+                  </p>
+                )}
+                <h3>Últimas 24 horas</h3>
+                {ultimoDia && ultimoDia.minutos_con_dato > 0 ? (
+                  <dl className="datos-cultivo" data-ultimo-dia>
+                    {(
+                      [
+                        ["Humedad en consigna", ultimoDia.humedad],
+                        ["Temperatura en consigna", ultimoDia.temperatura],
+                        ["CO₂ en consigna", ultimoDia.co2],
+                      ] as const
+                    ).map(([etiqueta, e]) => (
+                      <div key={etiqueta}>
+                        <dt>{etiqueta}</dt>
+                        <dd>{e.en_consigna_pct === null ? "sin datos" : (porcentaje(e.en_consigna_pct) ?? "sin datos")}</dd>
+                      </div>
+                    ))}
+                    <div>
+                      <dt>Lecturas guardadas</dt>
+                      <dd>{ultimoDia.cobertura_pct === null ? "sin datos" : (porcentaje(ultimoDia.cobertura_pct) ?? "sin datos")}</dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <p className="meta">Todavía no hay lecturas de las últimas 24 horas.</p>
+                )}
+                <h3>Lo último anotado</h3>
+                {anotaciones.length === 0 ? (
+                  <p className="meta">Nada todavía.</p>
+                ) : (
+                  <ul className="ultimas-anotaciones" data-ultimas-anotaciones>
+                    {anotaciones.slice(0, 3).map((a) => (
+                      <li key={a.id}>
+                        <span className="meta">
+                          {fechaHora.format(new Date(a.ts * 1000))} · {TIPOS_ANOTACION[a.tipo]}
+                          {a.peso_g !== null ? ` · ${gramos(a.peso_g)}` : ""}
+                        </span>{" "}
+                        {a.texto.length > 140 ? `${a.texto.slice(0, 139)}…` : a.texto}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="meta">
+                  <Link href={rutaPaginaCultivo(cultivo.id, "diario")}>Ver el diario</Link>
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      ) : null}
+
       {pintadas.has("anotar") ? (
         <section id="anotar">
           <h2>Anotar</h2>
@@ -283,6 +405,50 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
 
       {pintadas.has("programadas") ? (
         <section id="programadas">
+          {flujo ? (
+            <div className="flujo-del-cultivo" data-flujo-del-cultivo>
+              <h2>Receta «{flujo.receta.nombre}»</h2>
+              <ArrastrarFases />
+              <FlujoReceta
+                recetaId={flujo.receta.id}
+                nombre={flujo.receta.nombre}
+                actual={flujo.actual}
+                arrastrable
+                nodos={flujo.receta.fases.map((f, indice) => ({
+                  indice,
+                  nombre: f.nombre,
+                  dias: f.dias,
+                  perfil: f.perfil,
+                  perfil_nombre: flujo.perfiles.get(f.perfil) ?? "perfil que ya no existe",
+                  cultivos:
+                    indice === flujo.actual
+                      ? [
+                          {
+                            id: cultivo.id,
+                            nombre: cultivo.nombre,
+                            estacion_id: cultivo.estacion_id,
+                            estacion_nombre: cultivo.estacion_nombre,
+                            dia: diasTranscurridos(cultivo.inicio, ahora_s, zona),
+                            manda: cultivo.manda === 1,
+                            fase: linea?.actual ? { dia: linea.actual.dia, de: linea.actual.de, estado: linea.actual.estado } : null,
+                          },
+                        ]
+                      : [],
+                }))}
+              />
+              <FormularioCambioFase
+                cultivoId={cultivo.id}
+                recetaId={flujo.receta.id}
+                fases={flujo.receta.fases.map((f, indice) => ({ indice, nombre: f.nombre }))}
+                actual={flujo.actual}
+              />
+            </div>
+          ) : enCurso ? (
+            <p className="meta" data-sin-flujo>
+              Este cultivo no sigue ninguna receta. En el <Link href="/flujo">flujo de fases</Link> se puede arrastrar a
+              un paso de una receta para que la siga desde ahí.
+            </p>
+          ) : null}
           <h2>{profundo ? "Cambios de fase programados" : "Cambios de fase pendientes"}</h2>
           <Ayuda larga vista={vista.vista}>
             A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos
