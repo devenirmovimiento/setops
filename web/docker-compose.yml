@@ -29,6 +29,10 @@ services:
       # Copias automáticas de la base, una al día (README.md, «Base de datos y migraciones»).
       # Sin SETOPS_COPIAS_DIR no se hacen. Mejor en otro disco: ver el volumen de abajo.
       # SETOPS_COPIAS_DIR: /copias
+      # Firmware para actualizar las estaciones con un clic o solas: una carpeta (dentro del
+      # volumen de datos, o en otro) en la que dejar los setops-firmware-X.Y.Z.bin. Sin ella,
+      # el firmware se sube a mano en cada estación. SETOPS_OTA_AUTO=no apaga la automática.
+      # SETOPS_FIRMWARE_DIR: /data/firmware
       # SETOPS_COPIAS_HORA: "03:30"
       # SETOPS_COPIAS_GUARDAR: "14"
       # Contraseña de acceso, opcional (README.md, «Contraseña de acceso»). Sin ella, quien

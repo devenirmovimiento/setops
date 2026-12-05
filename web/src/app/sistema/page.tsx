@@ -7,6 +7,7 @@ import { informeActivado } from "@/lib/informes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
+import { carpetaFirmware, firmwareDisponible } from "@/lib/firmware-disponible";
 import { FormularioAlta } from "../componentes/formulario-alta";
 import { PruebaAlertas } from "../componentes/prueba-alertas";
 
@@ -26,6 +27,7 @@ function haceDesdeAhora(t_s: number): string {
  */
 export default function Sistema() {
   const estaciones = listarEstaciones().length;
+  const firmware = firmwareDisponible();
   const alertas = alertasActivas().length;
   const canales = motorAlertas().canales();
   const copias = estadoCopias();
@@ -56,6 +58,26 @@ export default function Sistema() {
           en la vista en profundidad.
         </p>
         <FormularioAlta />
+        <p className="ayuda-seccion" data-firmware-disponible={firmware?.version ?? ""}>
+          {firmware ? (
+            <>
+              Firmware disponible para las estaciones: <strong>{firmware.version}</strong> (<code>{firmware.archivo}</code>,
+              en la carpeta de <code>SETOPS_FIRMWARE_DIR</code>). Cada estación se actualiza desde su «Firmware», con
+              un clic o sola.
+            </>
+          ) : carpetaFirmware() ? (
+            <>
+              La carpeta de <code>SETOPS_FIRMWARE_DIR</code> no tiene ningún <code>setops-firmware-X.Y.Z.bin</code>: no
+              hay actualizaciones que ofrecer a las estaciones.
+            </>
+          ) : (
+            <>
+              Para actualizar el firmware de las estaciones con un clic o solas, define{" "}
+              <code>SETOPS_FIRMWARE_DIR</code> con una carpeta en la que dejar los{" "}
+              <code>setops-firmware-X.Y.Z.bin</code>. Sin ella, se sube el archivo a mano en cada estación.
+            </>
+          )}
+        </p>
       </section>
 
       <section id="alertas" data-seccion-sistema="alertas">

@@ -8,6 +8,7 @@ import { PLAZAS, cultivosEnCurso, diasTranscurridos, hayCultivosEnCurso, marcasC
 import { buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { duracion } from "@/lib/duracion";
 import { listarEventos } from "@/lib/eventos";
+import { actualizacionPara, firmwareDisponible } from "@/lib/firmware-disponible";
 import { ventiladorCitaRenovacion } from "@/lib/explicacion";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarProgramaciones } from "@/lib/programaciones";
@@ -41,6 +42,7 @@ import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Ayuda, Insignia, NoDisponible, Seccion, Vacio } from "../../componentes/compartidos";
 import { FormularioPlazas } from "../../componentes/formularios-cultivo";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
+import { FormularioActualizar, FormularioPreferenciasOta } from "../../componentes/formulario-actualizacion";
 import { FormularioFirmware } from "../../componentes/formulario-firmware";
 import { FormularioToken } from "../../componentes/formulario-token";
 import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
@@ -173,6 +175,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const area = areaDePagina(pagina);
   const paginas = paginasDe(vista.vista, presentes, area);
   const otraArea = area === "control" ? "mantenimiento" : "control";
+  const actualizacionPendiente = actualizacionPara(estacion);
   // Panel derecho (`?panel=<sección>`): desde las subpáginas de control se puede abrir una
   // sección de configuración o de mantenimiento sin salir de ellas.
   const abribles = area === "control" ? seccionesDe("profundo", presentes).filter((x) => (PANELES_DE_CONTROL as readonly string[]).includes(x.id)) : [];
@@ -536,6 +539,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
     firmware: () => {
       const sinOta = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.ota);
+      // Lo que la web tiene para ofrecer (SETOPS_FIRMWARE_DIR) y si a esta estación le toca.
+      const disponible = firmwareDisponible();
+      const pendiente = actualizacionPara(estacion, disponible);
       return (
         <Seccion id="firmware" titulo="Firmware">
           <p>
@@ -560,7 +566,35 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                   anterior.
                 </p>
               </div>
-              <FormularioFirmware estacionId={estacion.id} maximoBytes={TAMANO_MAXIMO_FIRMWARE} />
+              {pendiente ? (
+                <div data-actualizacion={pendiente.version}>
+                  <h3>Hay una versión nueva: {pendiente.version}</h3>
+                  <FormularioActualizar estacionId={estacion.id} version={pendiente.version} tieneClave={estacion.tiene_clave_ota} />
+                </div>
+              ) : disponible ? (
+                <p data-al-dia>
+                  Está al día: la web no tiene un firmware más nuevo (el último es el {disponible.version}).
+                </p>
+              ) : (
+                <p className="meta" data-sin-carpeta>
+                  La web no tiene firmwares que ofrecer: para actualizar con un clic o sola, deja los{" "}
+                  <code>setops-firmware-X.Y.Z.bin</code> en la carpeta de <code>SETOPS_FIRMWARE_DIR</code> (ver
+                  Sistema). Mientras tanto se puede subir el archivo a mano, abajo.
+                </p>
+              )}
+              <h3>Actualizaciones automáticas</h3>
+              <p className="ayuda-seccion">
+                {estacion.ota_auto
+                  ? "La web actualiza sola esta estación cuando hay un firmware nuevo."
+                  : estacion.tiene_clave_ota
+                    ? "La web recuerda la contraseña de actualización: se actualiza con un clic. No lo hace sola."
+                    : "La web no guarda la contraseña de actualización de esta estación: hay que escribirla en cada actualización."}
+              </p>
+              <FormularioPreferenciasOta estacionId={estacion.id} tieneClave={estacion.tiene_clave_ota} auto={estacion.ota_auto} />
+              <details className="subir-firmware">
+                <summary>Subir un archivo de firmware a mano</summary>
+                <FormularioFirmware estacionId={estacion.id} maximoBytes={TAMANO_MAXIMO_FIRMWARE} />
+              </details>
             </>
           )}
         </Seccion>
@@ -683,6 +717,14 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         </div>
         <AutoRefresco segundos={5} datos={ahora} zona={zona} />
       </header>
+
+      {actualizacionPendiente && !estacion.ota_auto ? (
+        <p className="franja-vista" data-firmware-pendiente={actualizacionPendiente.version}>
+          Hay un firmware nuevo para esta estación ({actualizacionPendiente.version}; tiene el{" "}
+          {estacion.version_firmware ?? "?"}).{" "}
+          <Link href={enlaceVista(rutaSeccion(estacion.id, "firmware"), {}, "profundo", "firmware")}>Actualizar</Link>
+        </p>
+      ) : null}
 
       {pagina === "ahora" ? (
         // Anclas de cuando todo el panel era esta página: cada una, a su subpágina.

@@ -39,6 +39,8 @@ const ESTACION: Estacion = {
   capacidades: [],
   auth: "ninguna",
   tiene_token: false,
+  tiene_clave_ota: false,
+  ota_auto: false,
   plazas: 2,
   creada_en: "2026-01-01 00:00:00",
   actualizada_en: "2026-01-01 00:00:00",

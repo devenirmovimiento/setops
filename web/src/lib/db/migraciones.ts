@@ -475,6 +475,18 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE estaciones ADD COLUMN nombre_propio INTEGER NOT NULL DEFAULT 0 CHECK (nombre_propio IN (0, 1));
     `,
   },
+  {
+    id: 23,
+    nombre: "actualización del firmware con un clic o sola",
+    sql: `
+      -- Para actualizar el firmware de una estación sin escribir cada vez su contraseña de
+      -- actualización (src/lib/firmware-disponible.ts): la web la guarda si la persona lo
+      -- pide (clave_ota, como el token: nunca sale de aquí hacia las páginas) y, con ella
+      -- guardada, puede actualizarla sola cuando hay una versión nueva (ota_auto).
+      ALTER TABLE estaciones ADD COLUMN clave_ota TEXT;
+      ALTER TABLE estaciones ADD COLUMN ota_auto INTEGER NOT NULL DEFAULT 0 CHECK (ota_auto IN (0, 1));
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

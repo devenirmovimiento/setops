@@ -41,6 +41,11 @@ export async function register() {
     // ni archivos). Un fallo se registra y se ve en /sistema; no toca al recolector.
     const { iniciarCopiasProgramadas } = await import("./lib/copias-programadas");
     iniciarCopiasProgramadas();
+
+    // Actualización automática del firmware de las estaciones que lo tienen pedido, solo
+    // con SETOPS_FIRMWARE_DIR (sin ella, ni temporizador). Se apaga con SETOPS_OTA_AUTO=no.
+    const { iniciarActualizador } = await import("./lib/firmware-disponible");
+    iniciarActualizador({ recolector });
   }
 
   // Opcional: si el mDNS no está disponible (contenedor, otra red) no rompe nada y las

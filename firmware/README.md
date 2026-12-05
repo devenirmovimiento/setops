@@ -4,7 +4,7 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.17.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.18.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
 > pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
@@ -67,7 +67,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.17.0
+[setops] Firmware 0.18.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -207,7 +207,8 @@ sí lo borra todo.
 Sin contraseña la actualización por WiFi está **desactivada** (`POST /api/ota` responde
 `403`). Se fija en el portal de configuración (botón **BOOT** 3 segundos), en el campo
 «Contraseña para actualizar el firmware por WiFi»: de 8 a 64 caracteres, sin espacios
-ni tildes. En el mismo portal se puede quitar. También vale `OTA_CLAVE` en `secrets.h`,
+ni tildes. En el mismo portal se puede quitar. También vale `OTA_CLAVE` en `secrets.h` (desde el 0.18.0 se guarda en la placa en el
+primer arranque si no tiene ninguna, y a partir de ahí vale cualquier binario),
 que solo se usa si en el portal no hay ninguna.
 
 Con una contraseña ya guardada en el portal, el formulario muestra el campo
