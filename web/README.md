@@ -967,8 +967,35 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Cultivos** (`/cultivos`, enlace en la cabecera): cada cultivo es un lote en una
   estación (nombre, especie, sustrato y su peso, inicio, cierre y notas) con un
   **diario** de notas, cambios de fase, cosechas (con su peso) e incidencias, en las
-  tablas `cultivos` y `anotaciones` (`src/lib/cultivos.ts`). Una estación tiene como
-  mucho un cultivo en curso; al cerrarlo queda libre para el siguiente. La página de
+  tablas `cultivos` y `anotaciones` (`src/lib/cultivos.ts`).
+  **Varios cultivos por caja.** Una estación admite varios cultivos en curso a la vez (dos
+  bloques de micelio en la misma caja, p. ej.), hasta sus **plazas**: 2 al darla de alta,
+  de 1 a 8, y se cambian en su panel («Cultivo», en profundidad; `estaciones.plazas`). Como
+  comparten el aire, solo uno **manda en las consignas** (`cultivos.manda`, como mucho uno
+  por caja): sus cambios de fase programados aplican su perfil a la caja; los de los demás,
+  al llegar su hora, solo anotan la fase en su diario y quedan como «aplicada» con el
+  detalle «Solo anotada». Manda el primero que entra en la caja; se cambia con «Hacer que
+  mande este cultivo» en la sección «Caja» del otro, y si el que manda se cierra o se
+  traslada, hereda el más antiguo de los que quedan. El panel de la caja lista todos, y la
+  portada y la API de lectura ponen primero al que manda.
+  **Traslados.** Un cultivo en curso se puede pasar a otra caja con plazas libres (sección
+  «Caja» de su página, en profundidad; por ejemplo, si la suya se avería), ahora o con la
+  hora real si se movió antes. La tabla `estancias` (migración 21) guarda en qué caja ha
+  estado y cuándo; `cultivos.estacion_id` es la caja en la que está. El cultivo conserva su
+  diario, sus cosechas y sus programaciones pendientes, que desde entonces miran a la caja
+  nueva. Si allí va a mandar (la caja estaba vacía), el traslado **se lleva las consignas**
+  de la caja de origen (humedad, CO₂, temperatura y renovación; nunca los tiempos máximos),
+  salvo que se desmarque la casilla: se leen de la caja de origen o, si no responde, valen
+  las últimas que leyó la web (`src/lib/traslado-consignas.ts`). Si no se pueden llevar, el
+  traslado queda hecho igual y el mensaje dice que hay que ponerlas a mano. Si en el destino
+  ya manda otro cultivo, sus consignas no se tocan. Su **clima** («Clima del cultivo» y la comparación) sale de las lecturas de cada
+  caja mientras estuvo en ella (`estadisticasCultivo` en `src/lib/estadisticas.ts`): las
+  de la caja de origen siguen contando hasta el traslado. En las medias diarias de la
+  comparación, la hora en la que cae el traslado cuenta entera en la caja de la que sale.
+  Las marcas de fase y cosecha de las gráficas se quedan en la caja en la que estaba. El
+  traslado deja una nota en el diario y un evento en las dos cajas. Quitar una caja borra
+  los cultivos que están en ella; los que solo pasaron por ella se conservan, pero pierden
+  el clima de ese tiempo (la página de quitar lo avisa). La página de
   cada cultivo suma lo cosechado y, si se anotó el peso del sustrato, da la
   **eficiencia biológica** (gramos cosechados por cada 100 g de sustrato).
   Cada cosecha lleva su **oleada** (`anotaciones.oleada`, migración 19; nula en las demás

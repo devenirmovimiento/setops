@@ -7,7 +7,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas, type Alerta } from "./alertas";
 import type { Consignas, EstadoActuador, EstadoEstacion } from "./api-estacion/tipos";
-import { cultivoEnCurso, diasTranscurridos } from "./cultivos";
+import { cultivosEnCurso, diasTranscurridos } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones, type Estacion } from "./estaciones";
 import { esRangoHistorico, leerHistorico, RANGOS_HISTORICO, type PuntoHistorico, type RangoHistorico } from "./historico";
@@ -82,10 +82,9 @@ function alertaDe(a: Alerta) {
   };
 }
 
-function cultivoDe(estacionId: number, ahora: number, db: DatabaseSync, zona: string) {
-  const c = cultivoEnCurso(estacionId, db);
-  if (!c) return null;
-  return {
+/** Los cultivos en curso de la caja: primero el que manda en sus consignas. */
+function cultivosDe(estacionId: number, ahora: number, db: DatabaseSync, zona: string) {
+  return cultivosEnCurso(estacionId, db).map((c) => ({
     id: c.id,
     nombre: c.nombre,
     especie: c.especie,
@@ -93,7 +92,15 @@ function cultivoDe(estacionId: number, ahora: number, db: DatabaseSync, zona: st
     inicio: iso(c.inicio * 1000),
     dia: diasTranscurridos(c.inicio, Math.floor(ahora / 1000), zona),
     cosechado_g: c.cosechado_g,
-  };
+    manda: c.manda === 1,
+  }));
+}
+
+/** Como antes de que una caja admitiera varios: el que manda, sin el campo `manda`. */
+function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
+  if (cultivos.length === 0) return null;
+  const c = cultivos[0];
+  return { id: c.id, nombre: c.nombre, especie: c.especie, receta: c.receta, inicio: c.inicio, dia: c.dia, cosechado_g: c.cosechado_g };
 }
 
 function identidad(e: Estacion) {
@@ -113,7 +120,8 @@ export function listaEstaciones(
     estaciones: listarEstaciones(db).map((e) => {
       const vivo = fuente.vivo(e.id);
       const estado = vivo?.estado ?? null;
-      const cultivo = cultivoDe(e.id, ahora, db, zona);
+      const cultivos = cultivosDe(e.id, ahora, db, zona);
+      const cultivo = cultivoDe(cultivos);
       const { vpd_kpa, temperatura_c, humedad_pct, co2_ppm } = controlDe(estado);
       return {
         ...identidad(e),
@@ -126,6 +134,7 @@ export function listaEstaciones(
           en_pausa: estado?.pausa?.activa ?? false,
           alertas_activas: alertas.filter((a) => a.estacion_id === e.id).length,
           cultivo: cultivo ? { nombre: cultivo.nombre, dia: cultivo.dia } : null,
+          cultivos_en_curso: cultivos.length,
         },
       };
     }),
@@ -160,7 +169,8 @@ export function detalleEstacion(
     consignas_leidas_en: iso(vivo?.consignasLeidas),
     avisos: avisosDe(vivo, ahora, e).map((a) => ({ tipo: a.tipo, mensaje: a.mensaje, grave: a.grave ?? false })),
     alertas_activas: alertasActivas(e.id, db).map(alertaDe),
-    cultivo: cultivoDe(e.id, ahora, db, zona),
+    cultivo: cultivoDe(cultivosDe(e.id, ahora, db, zona)),
+    cultivos: cultivosDe(e.id, ahora, db, zona),
   };
 }
 

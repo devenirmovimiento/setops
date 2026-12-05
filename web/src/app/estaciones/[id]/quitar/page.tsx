@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { notFound } from "next/navigation";
-import { contarCultivos } from "@/lib/cultivos";
+import { contarCultivos, contarCultivosDePaso } from "@/lib/cultivos";
 import { CONFIRMACION_QUITAR, buscarEstacion } from "@/lib/estaciones";
 import { resumenHistorico } from "@/lib/historico";
 import { enlaceVista } from "@/lib/vista";
@@ -38,6 +38,8 @@ export default async function QuitarEstacion({ params }: Parametros) {
   const lecturas = resumen.lecturas.toLocaleString("es-ES");
   // En curso y cerrados: todos se borran en cascada con la estación, con su diario.
   const cultivos = contarCultivos(estacion.id);
+  // Los que pasaron por aquí y ahora están en otra caja: se conservan, pero sin este tramo de su clima.
+  const dePaso = contarCultivosDePaso(estacion.id);
 
   return (
     <>
@@ -99,6 +101,15 @@ export default async function QuitarEstacion({ params }: Parametros) {
           o una <a href="/api/copia" download>copia de la base de datos</a>
           {resumen.fotos > 0 ? " (las fotos solo van en la copia)" : ""}.
         </p>
+        {dePaso > 0 ? (
+          <p className="aviso-borrado" data-cultivos-de-paso={dePaso}>
+            {dePaso === 1
+              ? "Un cultivo que pasó por esta caja y ahora está en otra se conserva"
+              : `${dePaso.toLocaleString("es-ES")} cultivos que pasaron por esta caja y ahora están en otra se conservan`}
+            , pero {dePaso === 1 ? "pierde" : "pierden"} el clima del tiempo que {dePaso === 1 ? "estuvo" : "estuvieron"}{" "}
+            aquí.
+          </p>
+        ) : null}
         <p className="meta">
           La estación sigue funcionando sola. Si sigue anunciándose por mDNS en la red, la web la volverá a dar de
           alta, pero sin el histórico borrado.

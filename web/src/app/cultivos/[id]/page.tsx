@@ -5,13 +5,16 @@ import {
   TIPOS_ANOTACION,
   ahoraSegundos,
   cultivoConTotales,
+  cultivosEnCurso,
   diasTranscurridos,
+  estanciasDe,
   fechaFormulario,
   fechaHoraFormulario,
   gramos,
   listarAnotaciones,
   rendimiento,
 } from "@/lib/cultivos";
+import { listarEstaciones } from "@/lib/estaciones";
 import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { fotosDeCultivo } from "@/lib/fotos";
 import { medidasMiniatura } from "@/lib/fotos-formato";
@@ -31,8 +34,10 @@ import { TablaClima } from "../../componentes/clima-cultivo";
 import { BarrasOleadas, TablaRendimiento, nombreOleada } from "../../componentes/rendimiento-cultivo";
 import { borrarAnotacion, borrarFoto, cancelarFase } from "../acciones";
 import {
+  BotonMandar,
   FormularioAnotacion,
   FormularioCierre,
+  FormularioTraslado,
   FormularioCultivo,
   FormularioProgramacion,
 } from "../../componentes/formularios-cultivo";
@@ -93,7 +98,21 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
   // En día a día, solo los cambios de fase que aún no se han aplicado.
   const programacionesVistas = profundo ? programaciones : programaciones.filter((p) => p.estado === "pendiente");
   const anotacionesVistas = profundo ? anotaciones : anotaciones.slice(0, ANOTACIONES_EN_DIARIO);
+  // Su caja: las estancias (más de una si se ha trasladado) y los cultivos con los que la comparte.
+  const estancias = estanciasDe(cultivo.id);
+  const enLaCaja = enCurso ? cultivosEnCurso(cultivo.estacion_id) : [];
+  const companeros = enLaCaja.filter((c) => c.id !== cultivo.id);
+  const queManda = enLaCaja.find((c) => c.manda === 1) ?? null;
+  const destinos = enCurso
+    ? listarEstaciones()
+        .filter((e) => e.id !== cultivo.estacion_id)
+        .map((e) => {
+          const ocupadas = cultivosEnCurso(e.id).length;
+          return { id: e.id, nombre: e.nombre, llena: ocupadas >= e.plazas ? "sin plazas libres" : null };
+        })
+    : [];
   const presentes: Partial<Record<IdSeccionCultivo, boolean>> = {
+    caja: enCurso || estancias.length > 1,
     programadas: enCurso || programaciones.length > 0,
     cerrar: enCurso,
     rendimiento: cosecha.cosechas > 0,
@@ -102,6 +121,8 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
   const omitido = omitidoCultivo(presentes, {
     diario: anotaciones.length <= ANOTACIONES_EN_DIARIO,
     programadas: !enCurso && programacionesVistas.length === programaciones.length,
+    // Cerrado, la sección solo cuenta por qué cajas pasó: en profundidad no hay más.
+    caja: !enCurso,
   });
   // El clima del cultivo (consultas agregadas sobre sus lecturas) solo se calcula en profundidad.
   const clima = pintadas.has("clima") ? climaCultivoEnCache(cultivo, anotaciones, ahora_s) : null;
@@ -389,11 +410,78 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
         ) : null}
       </section>
 
+      {pintadas.has("caja") ? (
+        <section id="caja" data-caja={cultivo.estacion_nombre}>
+          <h2>Caja</h2>
+          {enCurso ? (
+            <p data-en-caja>
+              Está en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+              {companeros.length === 0 ? (
+                ", sin compartirla: manda en sus consignas."
+              ) : (
+                <>
+                  , que comparte con{" "}
+                  {companeros.map((c, i) => (
+                    <span key={c.id}>
+                      {i > 0 ? (i === companeros.length - 1 ? " y " : ", ") : ""}
+                      <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link>
+                    </span>
+                  ))}
+                  .{" "}
+                  {cultivo.manda === 1 ? (
+                    <strong data-manda="si">Este cultivo manda en las consignas de la caja.</strong>
+                  ) : (
+                    <span data-manda="no">
+                      En las consignas manda «{queManda?.nombre ?? "otro cultivo"}»: los cambios de fase de este solo se
+                      anotan en su diario.
+                    </span>
+                  )}
+                </>
+              )}
+            </p>
+          ) : null}
+          {estancias.length > 1 ? (
+            <>
+              <h3>Cajas por las que ha pasado</h3>
+              <ol className="estancias" data-estancias>
+                {estancias.map((e) => (
+                  <li key={e.id}>
+                    <Link href={`/estaciones/${e.estacion_id}`}>{e.estacion_nombre}</Link>: del{" "}
+                    {fechaHora.format(new Date(e.desde * 1000))}{" "}
+                    {e.hasta === null ? "hasta hoy" : `al ${fechaHora.format(new Date(e.hasta * 1000))}`}
+                  </li>
+                ))}
+              </ol>
+              <p className="meta">
+                El clima y la comparación de este cultivo salen de las lecturas de cada caja mientras estuvo en ella.
+              </p>
+            </>
+          ) : null}
+          {profundo && enCurso ? (
+            <>
+              {companeros.length > 0 && cultivo.manda !== 1 ? <BotonMandar id={cultivo.id} /> : null}
+              <h3>Trasladar a otra caja</h3>
+              {destinos.length === 0 ? (
+                <Vacio>No hay otra caja dada de alta a la que trasladarlo.</Vacio>
+              ) : (
+                <>
+                  <p className="ayuda-seccion">
+                    Por ejemplo, si esta caja se avería. El cultivo conserva su diario, sus cosechas y el clima que
+                    tuvo aquí; desde el traslado, su clima es el de la caja nueva.
+                  </p>
+                  <FormularioTraslado id={cultivo.id} destinos={destinos} ahora={fechaHoraFormulario(ahora_s, zona)} />
+                </>
+              )}
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
       {pintadas.has("cerrar") ? (
         <section id="cerrar">
           <h2>Cerrar el cultivo</h2>
           <p className="ayuda-seccion">
-            Al cerrarlo, la estación queda libre para empezar otro. El diario se conserva y se puede seguir anotando.
+            Al cerrarlo, deja libre su plaza en la estación. El diario se conserva y se puede seguir anotando.
           </p>
           <FormularioCierre id={cultivo.id} hoy={fechaFormulario(ahora_s, zona)} />
         </section>

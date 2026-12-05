@@ -214,11 +214,15 @@ export function informeSemanal(estacionId: number, semana: Semana, opciones: Opc
   let cultivo: CultivoSemana | null = null;
   const fila = db
     .prepare(
-      `SELECT id, nombre, inicio, fin FROM cultivos
-        WHERE estacion_id = ? AND inicio < ? AND (fin IS NULL OR fin > ?)
-        ORDER BY inicio DESC, id DESC LIMIT 1`,
+      // El que estuvo en la caja esa semana (por sus estancias: pudo llegar o irse de
+      // traslado); si hubo varios, el que manda y, a igualdad, el más reciente.
+      `SELECT c.id, c.nombre, c.inicio, c.fin FROM cultivos c
+        WHERE EXISTS (SELECT 1 FROM estancias s
+                       WHERE s.cultivo_id = c.id AND s.estacion_id = ?
+                         AND s.desde < ? AND (s.hasta IS NULL OR s.hasta > ?))
+        ORDER BY (c.estacion_id = ?) DESC, c.manda DESC, c.inicio DESC, c.id DESC LIMIT 1`,
     )
-    .get(estacionId, hasta, semana.desde_s) as { id: number; nombre: string; inicio: number; fin: number | null } | undefined;
+    .get(estacionId, hasta, semana.desde_s, estacionId) as { id: number; nombre: string; inicio: number; fin: number | null } | undefined;
   if (fila) {
     const cosecha = db
       .prepare(

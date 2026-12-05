@@ -13,6 +13,9 @@
 //   tiempos máximos son salvaguardas de la caja y no se tocan.
 // - Cada aplicación deja una anotación de tipo `fase` en el diario del cultivo y un
 //   evento en la estación.
+// - En una caja con varios cultivos solo aplica el perfil el que manda
+//   (src/lib/cultivos.ts). Las programaciones de los demás, al llegar su hora, solo anotan
+//   la fase en su diario: quedan `aplicada` con el detalle de por qué no se tocó la caja.
 // - Si la web está apagada a la hora programada, la caja sigue con las consignas que
 //   tenía: el control vive en el ESP32.
 
@@ -263,6 +266,37 @@ export class Planificador {
     }
     const estacion = buscarEstacion(cultivo.estacion_id, db);
     if (!estacion) return "canceladas";
+
+    if (cultivo.manda !== 1) {
+      // Comparte caja y no manda: la fase se anota, las consignas no se tocan.
+      const manda = db
+        .prepare("SELECT nombre FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND manda = 1")
+        .get(estacion.id) as { nombre: string } | undefined;
+      const motivo = manda
+        ? `en la caja manda «${manda.nombre}»`
+        : "este cultivo no manda en las consignas de la caja";
+      if (!cambiarEstado(p.id, "aplicada", `Solo anotada: ${motivo}; las consignas no se han tocado.`, ahora, db)) {
+        return "canceladas";
+      }
+      anotar(
+        cultivo.id,
+        { tipo: "fase", texto: `${p.fase ? `${p.fase}: ` : ""}${perfil.nombre} (programado, sin cambiar las consignas: ${motivo})`, ts: ahora },
+        db,
+      );
+      anotarEvento(
+        estacion.id,
+        {
+          tipo: "fase_programada",
+          gravedad: "info",
+          mensaje: `Fase programada «${perfil.nombre}» del cultivo «${cultivo.nombre}» anotada sin cambiar las consignas: ${motivo}`,
+          datos: { programacion: p.id, cultivo: cultivo.id, perfil: perfil.id, cuando: p.cuando, solo_anotada: true },
+        },
+        ahora,
+        db,
+      );
+      this.notificar(p.id, db);
+      return "aplicadas";
+    }
 
     // Solo los grupos del perfil: nunca tiempos_maximos.
     const cambio: ConsignasParciales = structuredClone(perfil.consignas);

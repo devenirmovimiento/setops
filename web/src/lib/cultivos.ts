@@ -1,8 +1,17 @@
-// Cultivos (lotes) de cada estación y su diario. Un cultivo va de su inicio a su cierre;
-// cada estación tiene como mucho uno en curso (índice único `cultivos_en_curso`). El
-// diario son anotaciones: notas, cambios de fase, cosechas (con su peso) e incidencias.
-// Las de fase y cosecha se dibujan como marcas en las gráficas del panel. Todo se borra
-// con la estación.
+// Cultivos (lotes, bloques de micelio) y su diario. Un cultivo va de su inicio a su cierre.
+// Una caja admite varios en curso a la vez, hasta sus `plazas`, y como comparten el aire
+// solo uno «manda»: sus cambios de fase programados aplican su perfil a la caja
+// (src/lib/programaciones.ts); los de los demás solo se anotan.
+//
+// Un cultivo se puede trasladar a otra caja (`moverCultivo`). La tabla `estancias` guarda
+// en qué caja ha estado y cuándo, y de ella sale su clima: las lecturas de cada caja
+// durante su estancia. `cultivos.estacion_id` es la caja en la que está ahora (o estaba al
+// cerrarse).
+//
+// El diario son anotaciones: notas, cambios de fase, cosechas (con su peso) e incidencias.
+// Las de fase y cosecha se dibujan como marcas en las gráficas del panel de la caja en la
+// que estaba el cultivo en ese momento. Un cultivo se borra con la caja en la que está; al
+// quitar una caja por la que solo pasó, pierde las lecturas de esa estancia.
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
@@ -36,7 +45,27 @@ export interface Cultivo {
   notas: string;
   /** Nombre de la receta con la que se empezó (src/lib/recetas.ts), o `null` sin receta. */
   receta: string | null;
+  /** 1 si es el cultivo que manda en las consignas de su caja; 0 si no (o si está cerrado y no mandaba). */
+  manda: number;
 }
+
+/** Tiempo que un cultivo ha pasado en una caja. */
+export interface Estancia {
+  id: number;
+  cultivo_id: number;
+  estacion_id: number;
+  /** Segundos Unix. */
+  desde: number;
+  /** Segundos Unix; `null` si sigue en esa caja. */
+  hasta: number | null;
+}
+
+export interface EstanciaConNombre extends Estancia {
+  estacion_nombre: string;
+}
+
+/** Plazas que tiene una caja recién dada de alta, y los límites al cambiarlas. */
+export const PLAZAS = { defecto: 2, minimo: 1, maximo: 8 } as const;
 
 export interface CultivoConTotales extends Cultivo {
   /** Nombre de la estación, para las listas. */
@@ -125,27 +154,88 @@ function validarCultivo(d: DatosCultivo) {
   };
 }
 
-function enCursoDe(estacionId: number, db: DatabaseSync): Cultivo | null {
-  return (db.prepare("SELECT * FROM cultivos WHERE estacion_id = ? AND fin IS NULL").get(estacionId) ?? null) as Cultivo | null;
+/** Todo o nada, también dentro de una transacción ya abierta (p. ej. la de `crearCultivoConReceta`). */
+function atomico<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec("SAVEPOINT cultivos");
+  try {
+    const r = fn();
+    db.exec("RELEASE cultivos");
+    return r;
+  } catch (e) {
+    db.exec("ROLLBACK TO cultivos");
+    db.exec("RELEASE cultivos");
+    throw e;
+  }
 }
 
-/** Empieza un cultivo en una estación. Falla si la estación no existe o ya tiene uno en curso. */
+/** Plazas de una caja y cuántas tiene ocupadas por cultivos en curso; `null` si la caja no existe. */
+export function plazasDe(estacionId: number, db: DatabaseSync = dbCompartida()): { plazas: number; ocupadas: number } | null {
+  const f = db
+    .prepare(
+      `SELECT e.plazas, (SELECT COUNT(*) FROM cultivos c WHERE c.estacion_id = e.id AND c.fin IS NULL) AS ocupadas
+         FROM estaciones e WHERE e.id = ?`,
+    )
+    .get(estacionId) as { plazas: number; ocupadas: number } | undefined;
+  return f ? { plazas: Number(f.plazas), ocupadas: Number(f.ocupadas) } : null;
+}
+
+/** Cambia las plazas de una caja. No pueden quedar por debajo de los cultivos que tiene en curso. */
+export function cambiarPlazas(estacionId: number, plazas: number, db: DatabaseSync = dbCompartida()): number {
+  const actual = plazasDe(estacionId, db);
+  if (!actual) throw new CultivoInvalido("Esa estación no existe.");
+  if (!Number.isInteger(plazas) || plazas < PLAZAS.minimo || plazas > PLAZAS.maximo) {
+    throw new CultivoInvalido(`Las plazas tienen que ser un número entero de ${PLAZAS.minimo} a ${PLAZAS.maximo}.`);
+  }
+  if (plazas < actual.ocupadas) {
+    throw new CultivoInvalido(
+      `La caja tiene ${actual.ocupadas} cultivos en curso: cierra o traslada alguno antes de dejarla en ${plazas} ${plazas === 1 ? "plaza" : "plazas"}.`,
+    );
+  }
+  db.prepare("UPDATE estaciones SET plazas = ? WHERE id = ?").run(plazas, estacionId);
+  return plazas;
+}
+
+/** Falla si la caja no existe o no le queda sitio para otro cultivo. */
+function exigirPlaza(estacionId: number, db: DatabaseSync): void {
+  const p = plazasDe(estacionId, db);
+  if (!p) throw new CultivoInvalido("Esa estación no existe.");
+  if (p.ocupadas >= p.plazas) {
+    throw new CultivoInvalido(
+      p.plazas === 1
+        ? "La estación ya tiene un cultivo en curso y solo tiene una plaza. Ciérralo, trasládalo o dale más plazas a la caja."
+        : `La estación ya tiene sus ${p.plazas} plazas ocupadas. Cierra o traslada un cultivo, o dale más plazas a la caja.`,
+    );
+  }
+}
+
+/** Si en la caja no manda ningún cultivo en curso, pasa a mandar el más antiguo de los que tiene. */
+function heredarMando(estacionId: number, db: DatabaseSync): void {
+  if (db.prepare("SELECT 1 FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND manda = 1").get(estacionId)) return;
+  db.prepare(
+    `UPDATE cultivos SET manda = 1
+      WHERE id = (SELECT id FROM cultivos WHERE estacion_id = ? AND fin IS NULL ORDER BY inicio, id LIMIT 1)`,
+  ).run(estacionId);
+}
+
+/**
+ * Empieza un cultivo en una estación. Falla si la estación no existe o no le quedan plazas.
+ * Si es el único en curso de la caja, manda en sus consignas.
+ */
 export function crearCultivo(estacionId: number, datos: DatosCultivo, db: DatabaseSync = dbCompartida()): Cultivo {
   const d = validarCultivo(datos);
-  if (!db.prepare("SELECT 1 FROM estaciones WHERE id = ?").get(estacionId)) {
-    throw new CultivoInvalido("Esa estación no existe.");
-  }
-  const actual = enCursoDe(estacionId, db);
-  if (actual) {
-    throw new CultivoInvalido(`La estación ya tiene un cultivo en curso («${actual.nombre}»). Ciérralo antes de empezar otro.`);
-  }
-  const r = db
-    .prepare(
-      `INSERT INTO cultivos (estacion_id, nombre, especie, sustrato, sustrato_g, inicio, notas)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(estacionId, d.nombre, d.especie, d.sustrato, d.sustrato_g, d.inicio, d.notas);
-  return buscarCultivo(Number(r.lastInsertRowid), db)!;
+  return atomico(db, () => {
+    exigirPlaza(estacionId, db);
+    const r = db
+      .prepare(
+        `INSERT INTO cultivos (estacion_id, nombre, especie, sustrato, sustrato_g, inicio, notas)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(estacionId, d.nombre, d.especie, d.sustrato, d.sustrato_g, d.inicio, d.notas);
+    const id = Number(r.lastInsertRowid);
+    db.prepare("INSERT INTO estancias (cultivo_id, estacion_id, desde) VALUES (?, ?, ?)").run(id, estacionId, d.inicio);
+    heredarMando(estacionId, db);
+    return buscarCultivo(id, db)!;
+  });
 }
 
 /** Cambia los datos de un cultivo (no su estación ni su cierre). */
@@ -156,10 +246,18 @@ export function editarCultivo(id: number, datos: DatosCultivo, db: DatabaseSync 
   if (actual.fin !== null && d.inicio > actual.fin) {
     throw new CultivoInvalido("El inicio no puede ser posterior al cierre.");
   }
-  db.prepare(
-    `UPDATE cultivos SET nombre = ?, especie = ?, sustrato = ?, sustrato_g = ?, inicio = ?, notas = ? WHERE id = ?`,
-  ).run(d.nombre, d.especie, d.sustrato, d.sustrato_g, d.inicio, d.notas, id);
-  return buscarCultivo(id, db)!;
+  // El inicio del cultivo es el de su primera estancia.
+  const primera = estanciasDe(id, db)[0];
+  if (primera && primera.hasta !== null && d.inicio > primera.hasta) {
+    throw new CultivoInvalido("El inicio no puede ser posterior a su primer traslado.");
+  }
+  return atomico(db, () => {
+    db.prepare(
+      `UPDATE cultivos SET nombre = ?, especie = ?, sustrato = ?, sustrato_g = ?, inicio = ?, notas = ? WHERE id = ?`,
+    ).run(d.nombre, d.especie, d.sustrato, d.sustrato_g, d.inicio, d.notas, id);
+    if (primera) db.prepare("UPDATE estancias SET desde = ? WHERE id = ?").run(d.inicio, primera.id);
+    return buscarCultivo(id, db)!;
+  });
 }
 
 /** Cierra un cultivo en curso. El cierre no puede ser anterior al inicio. */
@@ -173,8 +271,100 @@ export function cerrarCultivo(
   if (actual.fin !== null) throw new CultivoInvalido("Ese cultivo ya está cerrado.");
   const fin = instante(fin_s, "el cierre");
   if (fin < actual.inicio) throw new CultivoInvalido("El cierre no puede ser anterior al inicio.");
-  db.prepare("UPDATE cultivos SET fin = ? WHERE id = ?").run(fin, id);
-  return buscarCultivo(id, db)!;
+  const abierta = estanciasDe(id, db).at(-1);
+  if (abierta && fin < abierta.desde) {
+    throw new CultivoInvalido("El cierre no puede ser anterior a su llegada a la caja en la que está.");
+  }
+  return atomico(db, () => {
+    db.prepare("UPDATE cultivos SET fin = ? WHERE id = ?").run(fin, id);
+    db.prepare("UPDATE estancias SET hasta = ? WHERE cultivo_id = ? AND hasta IS NULL").run(fin, id);
+    // Si mandaba y quedan otros en la caja, manda el más antiguo.
+    heredarMando(actual.estacion_id, db);
+    return buscarCultivo(id, db)!;
+  });
+}
+
+/** Estancias de un cultivo, de la primera a la última. */
+export function estanciasDe(cultivoId: number, db: DatabaseSync = dbCompartida()): EstanciaConNombre[] {
+  return db
+    .prepare(
+      `SELECT s.*, e.nombre AS estacion_nombre FROM estancias s JOIN estaciones e ON e.id = s.estacion_id
+        WHERE s.cultivo_id = ? ORDER BY s.desde, s.id`,
+    )
+    .all(cultivoId) as unknown as EstanciaConNombre[];
+}
+
+/** Holgura para trasladar «ahora mismo» con la hora de un formulario (sin segundos). */
+const HOLGURA_FUTURO_S = 120;
+
+export interface Traslado {
+  cultivo: Cultivo;
+  origen: { id: number; nombre: string };
+  destino: { id: number; nombre: string };
+  /** Segundos Unix del traslado. */
+  cuando: number;
+  /** El cultivo que pasa a mandar en la caja de origen porque este mandaba, o `null`. */
+  heredero: Cultivo | null;
+}
+
+/**
+ * Traslada un cultivo en curso a otra caja (p. ej. porque la suya se ha averiado). Cierra
+ * su estancia, abre otra en el destino y lo apunta en su diario; las lecturas de la caja
+ * de origen siguen contando para su clima hasta ese momento. En el destino manda solo si
+ * la caja estaba vacía; en el origen, si mandaba, hereda el más antiguo de los que quedan.
+ */
+export function moverCultivo(
+  id: number,
+  destinoId: number,
+  cuando_s: number = Math.floor(Date.now() / 1000),
+  db: DatabaseSync = dbCompartida(),
+  ahora_s: number = Math.floor(Date.now() / 1000),
+): Traslado {
+  const actual = buscarCultivo(id, db);
+  if (!actual) throw new CultivoInvalido("Ese cultivo no existe.");
+  if (actual.fin !== null) throw new CultivoInvalido("Ese cultivo ya está cerrado: no se puede trasladar.");
+  const cuando = instante(cuando_s, "la fecha del traslado");
+  const nombreDe = (estacionId: number) =>
+    (db.prepare("SELECT nombre FROM estaciones WHERE id = ?").get(estacionId) as { nombre: string } | undefined)?.nombre;
+  const destinoNombre = nombreDe(destinoId);
+  if (destinoNombre === undefined) throw new CultivoInvalido("Esa estación no existe.");
+  if (destinoId === actual.estacion_id) throw new CultivoInvalido("El cultivo ya está en esa estación.");
+  if (cuando > ahora_s + HOLGURA_FUTURO_S) throw new CultivoInvalido("El traslado no puede ser en el futuro.");
+  const abierta = estanciasDe(id, db).at(-1);
+  if (abierta && cuando < abierta.desde) {
+    throw new CultivoInvalido("El traslado no puede ser anterior a su llegada a la caja en la que está.");
+  }
+  const origen = { id: actual.estacion_id, nombre: nombreDe(actual.estacion_id) ?? "" };
+  return atomico(db, () => {
+    exigirPlaza(destinoId, db);
+    const mandaba = actual.manda === 1;
+    db.prepare("UPDATE estancias SET hasta = ? WHERE cultivo_id = ? AND hasta IS NULL").run(cuando, id);
+    db.prepare("INSERT INTO estancias (cultivo_id, estacion_id, desde) VALUES (?, ?, ?)").run(id, destinoId, cuando);
+    db.prepare("UPDATE cultivos SET estacion_id = ?, manda = 0 WHERE id = ?").run(destinoId, id);
+    heredarMando(origen.id, db);
+    heredarMando(destinoId, db);
+    db.prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto) VALUES (?, ?, 'nota', ?)").run(
+      id,
+      cuando,
+      `Trasladado de «${origen.nombre}» a «${destinoNombre}».`,
+    );
+    const heredero = mandaba
+      ? ((db.prepare("SELECT * FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND manda = 1").get(origen.id) ?? null) as Cultivo | null)
+      : null;
+    return { cultivo: buscarCultivo(id, db)!, origen, destino: { id: destinoId, nombre: destinoNombre }, cuando, heredero };
+  });
+}
+
+/** Hace que un cultivo en curso sea el que manda en las consignas de su caja, en vez del que mandaba. */
+export function hacerMandar(id: number, db: DatabaseSync = dbCompartida()): Cultivo {
+  const actual = buscarCultivo(id, db);
+  if (!actual) throw new CultivoInvalido("Ese cultivo no existe.");
+  if (actual.fin !== null) throw new CultivoInvalido("Ese cultivo ya está cerrado.");
+  return atomico(db, () => {
+    db.prepare("UPDATE cultivos SET manda = 0 WHERE estacion_id = ? AND fin IS NULL AND id <> ?").run(actual.estacion_id, id);
+    db.prepare("UPDATE cultivos SET manda = 1 WHERE id = ?").run(id);
+    return buscarCultivo(id, db)!;
+  });
 }
 
 export function buscarCultivo(id: number, db: DatabaseSync = dbCompartida()): Cultivo | null {
@@ -240,10 +430,17 @@ export function ordenarCultivos(cultivos: CultivoConTotales[], orden: OrdenCerra
   });
 }
 
-/** Cultivo en curso de una estación, con sus totales, o `null`. */
+/** Cultivos en curso de una estación, con sus totales: primero el que manda y luego por antigüedad. */
+export function cultivosEnCurso(estacionId: number, db: DatabaseSync = dbCompartida()): CultivoConTotales[] {
+  const filas = db
+    .prepare(`${SELECT_CON_TOTALES} WHERE c.estacion_id = ? AND c.fin IS NULL ORDER BY c.manda DESC, c.inicio, c.id`)
+    .all(estacionId) as unknown as Omit<CultivoConTotales, "eficiencia_pct">[];
+  return filas.map(conEficiencia);
+}
+
+/** El cultivo en curso que manda en una estación (el único, si solo hay uno), con sus totales, o `null`. */
 export function cultivoEnCurso(estacionId: number, db: DatabaseSync = dbCompartida()): CultivoConTotales | null {
-  const f = db.prepare(`${SELECT_CON_TOTALES} WHERE c.estacion_id = ? AND c.fin IS NULL`).get(estacionId);
-  return f ? conEficiencia(f as unknown as Omit<CultivoConTotales, "eficiencia_pct">) : null;
+  return cultivosEnCurso(estacionId, db)[0] ?? null;
 }
 
 /** Si alguna estación tiene un cultivo en curso. */
@@ -254,6 +451,23 @@ export function hayCultivosEnCurso(db: DatabaseSync = dbCompartida()): boolean {
 /** Cuántos cultivos (en curso y cerrados) se borrarían con la estación. */
 export function contarCultivos(estacionId: number, db: DatabaseSync = dbCompartida()): number {
   return Number((db.prepare("SELECT COUNT(*) AS n FROM cultivos WHERE estacion_id = ?").get(estacionId) as { n: number }).n);
+}
+
+/**
+ * Cuántos cultivos de otras cajas pasaron por esta: no se borran con ella, pero pierden las
+ * lecturas (y con ellas el clima) del tiempo que estuvieron aquí.
+ */
+export function contarCultivosDePaso(estacionId: number, db: DatabaseSync = dbCompartida()): number {
+  return Number(
+    (
+      db
+        .prepare(
+          `SELECT COUNT(DISTINCT s.cultivo_id) AS n FROM estancias s JOIN cultivos c ON c.id = s.cultivo_id
+            WHERE s.estacion_id = ? AND c.estacion_id <> ?`,
+        )
+        .get(estacionId, estacionId) as { n: number }
+    ).n,
+  );
 }
 
 /** Apunta una anotación en el diario de un cultivo. El peso solo vale en las cosechas. */
@@ -439,7 +653,11 @@ export interface MarcaCultivo {
   etiqueta: string;
 }
 
-/** Fases y cosechas de los cultivos de una estación entre `desde_s` y `hasta_s` (incluidos), por orden. */
+/**
+ * Fases y cosechas, entre `desde_s` y `hasta_s` (incluidos) y por orden, de los cultivos que
+ * estaban en la estación en el momento de cada una (un cultivo trasladado deja aquí las de
+ * su estancia y se lleva las demás).
+ */
 export function marcasCultivo(
   estacionId: number,
   desde_s: number,
@@ -450,10 +668,13 @@ export function marcasCultivo(
     .prepare(
       `SELECT a.ts, a.tipo, a.texto, a.peso_g, c.nombre AS cultivo
          FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
-        WHERE c.estacion_id = ? AND a.tipo IN ('fase', 'cosecha') AND a.ts BETWEEN ? AND ?
+        WHERE a.tipo IN ('fase', 'cosecha') AND a.ts BETWEEN ? AND ?
+          AND EXISTS (SELECT 1 FROM estancias s
+                       WHERE s.cultivo_id = c.id AND s.estacion_id = ?
+                         AND a.ts >= s.desde AND (s.hasta IS NULL OR a.ts < s.hasta OR (a.ts = s.hasta AND c.fin = s.hasta)))
         ORDER BY a.ts, a.id`,
     )
-    .all(estacionId, desde_s, hasta_s) as unknown as {
+    .all(desde_s, hasta_s, estacionId) as unknown as {
     ts: number;
     tipo: "fase" | "cosecha";
     texto: string;

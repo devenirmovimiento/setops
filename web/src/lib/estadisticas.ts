@@ -232,6 +232,117 @@ export function estadisticasIntervalo(
 }
 
 /** Nombre de la primera fase cuando ninguna anotación de fase la nombra. */
+/** Un trozo del intervalo de un cultivo, en la caja en la que estaba entonces. */
+export interface TramoCultivo {
+  estacion_id: number;
+  desde_s: number;
+  hasta_s: number;
+}
+
+type CultivoConCaja = Pick<Cultivo, "estacion_id"> & { id?: number };
+
+/**
+ * Parte `[desde_s, hasta_s)` según las estancias del cultivo (src/lib/cultivos.ts): un tramo
+ * por cada caja en la que estuvo dentro del intervalo, por orden. Un cultivo que no se ha
+ * trasladado da un solo tramo, en su caja. Sin `id` (o sin estancias que toquen el
+ * intervalo) se toma la caja en la que está.
+ */
+export function tramosCultivo(
+  cultivo: CultivoConCaja,
+  desde_s: number,
+  hasta_s: number,
+  db: DatabaseSync = dbCompartida(),
+): TramoCultivo[] {
+  const entero = [{ estacion_id: cultivo.estacion_id, desde_s, hasta_s }];
+  if (cultivo.id === undefined) return entero;
+  const estancias = db
+    .prepare("SELECT estacion_id, desde, hasta FROM estancias WHERE cultivo_id = ? ORDER BY desde, id")
+    .all(cultivo.id) as { estacion_id: number; desde: number; hasta: number | null }[];
+  const tramos: TramoCultivo[] = [];
+  for (const e of estancias) {
+    const d = Math.max(desde_s, Number(e.desde));
+    const h = e.hasta === null ? hasta_s : Math.min(hasta_s, Number(e.hasta));
+    if (h > d) tramos.push({ estacion_id: Number(e.estacion_id), desde_s: d, hasta_s: h });
+  }
+  return tramos.length > 0 ? tramos : entero;
+}
+
+/**
+ * Junta las estadísticas de varios tramos seguidos (las cajas por las que pasó un cultivo)
+ * en unas solas: las medias pesan por sus minutos con dato, y el tiempo en consigna, por
+ * sus minutos evaluados. `estacion_id` es el del último tramo.
+ */
+export function combinarEstadisticas(partes: EstadisticasIntervalo[]): EstadisticasIntervalo {
+  if (partes.length === 1) return partes[0];
+  const recortado = partes.some((p) => p.recortado);
+  const total = (f: (p: EstadisticasIntervalo) => number) => partes.reduce((s, p) => s + f(p), 0);
+  const ponderada = (valor: (p: EstadisticasIntervalo) => number | null, peso: (p: EstadisticasIntervalo) => number) => {
+    let suma = 0;
+    let n = 0;
+    for (const p of partes) {
+      const v = valor(p);
+      const w = peso(p);
+      if (v !== null && w > 0) {
+        suma += v * w;
+        n += w;
+      }
+    }
+    return n > 0 ? suma / n : null;
+  };
+  const variable = (v: VariableClima): EstadisticaVariable => ({
+    media: ponderada((p) => p[v].media, (p) => p[v].minutos),
+    minimo: partes.reduce<number | null>((m, p) => extremo(Math.min, m, p[v].minimo), null),
+    maximo: partes.reduce<number | null>((m, p) => extremo(Math.max, m, p[v].maximo), null),
+    minutos: total((p) => p[v].minutos),
+    minutos_evaluados: total((p) => p[v].minutos_evaluados),
+    en_consigna_pct: recortado ? null : ponderada((p) => p[v].en_consigna_pct, (p) => p[v].minutos_evaluados),
+  });
+  const actuador = (a: IdActuador): EstadisticaActuador => {
+    const minutos = total((p) => p.actuadores[a].minutos);
+    if (minutos === 0) return { horas: null, pct: null, minutos: 0 };
+    const horas = total((p) => p.actuadores[a].horas ?? 0);
+    return { horas, pct: ((horas * 60) / minutos) * 100, minutos };
+  };
+  const minutos_totales = total((p) => p.minutos_totales);
+  const minutos_con_dato = total((p) => p.minutos_con_dato);
+  return {
+    estacion_id: partes[partes.length - 1].estacion_id,
+    desde_s: partes[0].desde_s,
+    hasta_s: partes[partes.length - 1].hasta_s,
+    minutos_totales,
+    minutos_con_dato,
+    cobertura_pct: minutos_totales > 0 ? Math.min(100, (minutos_con_dato / minutos_totales) * 100) : null,
+    recortado,
+    humedad: variable("humedad"),
+    temperatura: variable("temperatura"),
+    co2: variable("co2"),
+    // El VPD de un minuto pide temperatura y humedad: pesa por el menor de los dos.
+    vpd_medio_kPa: ponderada((p) => p.vpd_medio_kPa, (p) => Math.min(p.humedad.minutos, p.temperatura.minutos)),
+    actuadores: Object.fromEntries(IDS_ACTUADOR.map((a) => [a, actuador(a)])) as Record<IdActuador, EstadisticaActuador>,
+    desconexiones: total((p) => p.desconexiones),
+    reinicios: total((p) => p.reinicios),
+    fallos_sensor: total((p) => p.fallos_sensor),
+  };
+}
+
+/**
+ * Estadísticas del clima que vivió un cultivo en `[desde_s, hasta_s)`: las de cada caja
+ * durante su estancia, juntas. Para un cultivo que no se ha trasladado es lo mismo que
+ * `estadisticasIntervalo` de su caja.
+ */
+export function estadisticasCultivo(
+  cultivo: CultivoConCaja,
+  desde_s: number,
+  hasta_s: number,
+  db: DatabaseSync = dbCompartida(),
+): EstadisticasIntervalo {
+  return combinarEstadisticas(
+    tramosCultivo(cultivo, Math.floor(desde_s), Math.max(Math.floor(desde_s), Math.floor(hasta_s)), db).map((t) =>
+      estadisticasIntervalo(t.estacion_id, t.desde_s, t.hasta_s, db),
+    ),
+  );
+}
+
 export const FASE_INICIAL = "Inicio";
 
 export interface FaseCultivo {
@@ -285,9 +396,12 @@ export interface ClimaCultivo {
   total: EstadisticasIntervalo | null;
 }
 
-/** Estadísticas del clima de cada fase de un cultivo y del cultivo entero. */
+/**
+ * Estadísticas del clima de cada fase de un cultivo y del cultivo entero. Con el `id` del
+ * cultivo se siguen sus traslados: cada trozo sale de la caja en la que estaba.
+ */
 export function climaCultivo(
-  cultivo: Pick<Cultivo, "estacion_id" | "inicio" | "fin">,
+  cultivo: Pick<Cultivo, "estacion_id" | "inicio" | "fin"> & { id?: number },
   anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto">[],
   ahora_s: number,
   db: DatabaseSync = dbCompartida(),
@@ -297,9 +411,9 @@ export function climaCultivo(
   return {
     fases: fases.map((fase) => ({
       fase,
-      estadisticas: estadisticasIntervalo(cultivo.estacion_id, fase.desde_s, fase.hasta_s, db),
+      estadisticas: estadisticasCultivo(cultivo, fase.desde_s, fase.hasta_s, db),
     })),
-    total: estadisticasIntervalo(cultivo.estacion_id, cultivo.inicio, fases[fases.length - 1].hasta_s, db),
+    total: estadisticasCultivo(cultivo, cultivo.inicio, fases[fases.length - 1].hasta_s, db),
   };
 }
 

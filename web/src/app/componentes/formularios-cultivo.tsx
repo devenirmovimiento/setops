@@ -7,7 +7,7 @@
 import Link from "./enlace";
 import { useActionState, useState } from "react";
 import { ESPECIES, buscarEspecie } from "@/lib/especies";
-import { anotarEnDiario, cerrar, crear, editar, programarFase, type EstadoCultivo } from "../cultivos/acciones";
+import { anotarEnDiario, cerrar, crear, editar, mandar, mover, plazas, programarFase, type EstadoCultivo } from "../cultivos/acciones";
 import { CampoFotos } from "./campo-fotos";
 import { MensajeResultado } from "./compartidos";
 
@@ -196,6 +196,96 @@ export function FormularioCultivo({
 }
 
 /** Cierre de un cultivo en curso. */
+/** Traslado a otra caja: destino y, si no es ahora, cuándo fue. */
+export function FormularioTraslado({
+  id,
+  destinos,
+  ahora,
+}: {
+  id: number;
+  /** Las demás cajas; `llena` dice por qué no se puede elegir. */
+  destinos: { id: number; nombre: string; llena: string | null }[];
+  /** `AAAA-MM-DDTHH:MM` de ahora, tope de la fecha. */
+  ahora: string;
+}) {
+  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(mover, null);
+  return (
+    <form action={accion} className="formulario-cultivo" data-formulario="traslado">
+      <input type="hidden" name="id" value={id} />
+      <div className="fila">
+        <label htmlFor={`destino-${id}`}>Trasladar a</label>
+        <select id={`destino-${id}`} name="destino" required defaultValue="">
+          <option value="" disabled>
+            Elige la caja…
+          </option>
+          {destinos.map((d) => (
+            <option key={d.id} value={d.id} disabled={d.llena !== null}>
+              {d.llena ? `${d.nombre} (${d.llena})` : d.nombre}
+            </option>
+          ))}
+        </select>
+        <label htmlFor={`cuando-${id}`}>Cuándo</label>
+        <input id={`cuando-${id}`} name="cuando" type="datetime-local" max={ahora} aria-describedby={`cuando-ayuda-${id}`} />
+      </div>
+      <label className="casilla">
+        <input type="checkbox" name="consignas" value="si" defaultChecked />
+        <span>
+          Llevar a la caja nueva las consignas de esta (humedad, CO₂, temperatura y renovación), si el cultivo va a
+          mandar allí
+        </span>
+      </label>
+      <div className="fila">
+        <button type="submit" className="secundario" disabled={enviando}>
+          {enviando ? "Trasladando…" : "Trasladar"}
+        </button>
+      </div>
+      <p className="meta" id={`cuando-ayuda-${id}`}>
+        Sin fecha, el traslado es ahora. Pon la hora real si lo moviste antes: hasta ese momento su clima es el de la
+        caja de origen.
+      </p>
+      <MensajeResultado resultado={estado} />
+    </form>
+  );
+}
+
+/** Botón para que un cultivo que comparte caja pase a mandar en sus consignas. */
+export function BotonMandar({ id }: { id: number }) {
+  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(mandar, null);
+  return (
+    <form action={accion} className="formulario-cultivo" data-formulario="mandar">
+      <input type="hidden" name="id" value={id} />
+      <button type="submit" className="secundario" disabled={enviando}>
+        {enviando ? "Cambiando…" : "Hacer que mande este cultivo"}
+      </button>
+      <MensajeResultado resultado={estado} />
+    </form>
+  );
+}
+
+/** Plazas de una caja: cuántos cultivos caben a la vez. */
+export function FormularioPlazas({ estacionId, plazas: actuales, maximo }: { estacionId: number; plazas: number; maximo: number }) {
+  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(plazas, null);
+  return (
+    <form action={accion} className="formulario-cultivo" data-formulario="plazas">
+      <input type="hidden" name="estacion" value={estacionId} />
+      <div className="fila">
+        <label htmlFor={`plazas-${estacionId}`}>Plazas de la caja</label>
+        <select id={`plazas-${estacionId}`} name="plazas" defaultValue={actuales} className="corto">
+          {Array.from({ length: maximo }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="secundario" disabled={enviando}>
+          {enviando ? "Guardando…" : "Guardar"}
+        </button>
+      </div>
+      <MensajeResultado resultado={estado} />
+    </form>
+  );
+}
+
 export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(cerrar, null);
   return (

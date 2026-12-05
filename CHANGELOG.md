@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Varios cultivos por caja y traslados. Una estación admite varios cultivos en curso a la
+  vez, hasta sus plazas (2 por defecto, de 1 a 8, en «Cultivo» de su panel en profundidad).
+  Solo uno manda en las consignas: sus cambios de fase programados aplican su perfil; los
+  de los demás solo se anotan en su diario. Un cultivo en curso se puede trasladar a otra
+  caja desde la sección nueva «Caja» de su página: conserva su diario y su clima, que sale
+  de cada caja mientras estuvo en ella (tabla `estancias`, migración 21), y si va a mandar
+  en la caja nueva se lleva las consignas de la de origen. La portada y el
+  panel listan todos los de la caja; la API de lectura añade `cultivos` y
+  `resumen.cultivos_en_curso` y deja en `cultivo` el que manda.
 - Gráficas del histórico: al pasar el ratón o tocarlas, una línea vertical y una etiqueta
   con la hora y el valor del punto más cercano (y el de la segunda serie, si la hay). Es
   una capa cliente sobre el SVG del servidor: sin JavaScript la gráfica no cambia, y el

@@ -307,6 +307,7 @@ describe("contenido de las respuestas", () => {
           en_pausa: false,
           alertas_activas: 1,
           cultivo: { nombre: "Ostra gris", dia: 3 },
+          cultivos_en_curso: 1,
         },
       },
     ]);

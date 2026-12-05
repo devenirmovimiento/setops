@@ -261,6 +261,7 @@ describe("empezar un cultivo con receta", () => {
     ).toThrow(/perfil que ya no existe/);
 
     // Estación ocupada: falla el alta y no quedan programaciones sueltas.
+    db.prepare("UPDATE estaciones SET plazas = 1 WHERE id = ?").run(estacionId);
     crearCultivo(estacionId, { nombre: "Ocupa", inicio: INICIO }, db);
     expect(() =>
       crearCultivoConReceta(estacionId, { nombre: "x", inicio: INICIO }, "predefinida:girgola", ZONA, AHORA, db),
