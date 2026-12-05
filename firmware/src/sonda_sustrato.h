@@ -5,6 +5,8 @@
 
 #include <stdint.h>
 
+#include <string>
+
 #include "sustrato.h"
 
 namespace sonda_sustrato {
@@ -15,5 +17,10 @@ namespace sonda_sustrato {
 void atender(bool instalada, uint32_t ahora_ms, uint32_t ahora_s);
 
 const setops::SondaSustrato& sonda();
+
+// Para GET /api/placa: si hay una sonda localizada en el bus y su código ROM (16 cifras
+// hexadecimales; vacío si no hay ninguna).
+bool detectada();
+std::string serie();
 
 }  // namespace sonda_sustrato

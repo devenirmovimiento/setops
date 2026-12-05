@@ -190,6 +190,81 @@ void test_estado_sin_fallo_de_bus_no_cambia() {
   TEST_ASSERT_EQUAL(2, d2["fallos"].size());
 }
 
+void test_escaneo_toca_la_primera_vez_y_despues_una_vez_por_minuto() {
+  EscaneoI2c escaneo;
+  TEST_ASSERT_FALSE(escaneo.hecho());
+  TEST_ASSERT_FALSE(escaneo.completo());
+  TEST_ASSERT_TRUE(escaneo.toca(0));
+  TEST_ASSERT_TRUE(escaneo.toca(500));
+  escaneo.empezar(500);
+  escaneo.terminar(true);
+  TEST_ASSERT_TRUE(escaneo.hecho());
+  TEST_ASSERT_FALSE(escaneo.toca(500));
+  TEST_ASSERT_FALSE(escaneo.toca(500 + PERIODO_ESCANEO_I2C_S - 1));
+  TEST_ASSERT_TRUE(escaneo.toca(500 + PERIODO_ESCANEO_I2C_S));
+  TEST_ASSERT_EQUAL_UINT32(59, escaneo.edad_s(559));
+  // Uno que no se pudo completar tampoco se repite antes del minuto.
+  escaneo.empezar(560);
+  escaneo.terminar(false);
+  TEST_ASSERT_FALSE(escaneo.toca(600));
+  TEST_ASSERT_TRUE(escaneo.toca(620));
+}
+
+void test_escaneo_guarda_las_direcciones_ordenadas_y_olvida_las_del_anterior() {
+  EscaneoI2c escaneo;
+  escaneo.empezar(10);
+  escaneo.responde(0x62);
+  escaneo.responde(0x44);
+  escaneo.responde(0x44);  // repetida: una sola vez
+  // Hasta terminar() no cuenta como completo.
+  TEST_ASSERT_FALSE(escaneo.completo());
+  escaneo.terminar(true);
+  TEST_ASSERT_TRUE(escaneo.completo());
+  std::vector<uint8_t> lista = escaneo.direcciones();
+  TEST_ASSERT_EQUAL(2, lista.size());
+  TEST_ASSERT_EQUAL_HEX8(0x44, lista[0]);
+  TEST_ASSERT_EQUAL_HEX8(0x62, lista[1]);
+  TEST_ASSERT_TRUE(escaneo.respondio(0x44));
+  TEST_ASSERT_FALSE(escaneo.respondio(0x45));
+
+  escaneo.empezar(80);
+  escaneo.responde(0x62);
+  escaneo.terminar(false);
+  TEST_ASSERT_FALSE(escaneo.completo());
+  TEST_ASSERT_FALSE(escaneo.respondio(0x44));
+  TEST_ASSERT_EQUAL(1, escaneo.direcciones().size());
+}
+
+void test_escaneo_ignora_las_direcciones_reservadas_y_las_que_no_existen() {
+  EscaneoI2c escaneo;
+  escaneo.empezar(0);
+  for (int d = 0; d < 256; d++) escaneo.responde(static_cast<uint8_t>(d));
+  escaneo.terminar(true);
+  std::vector<uint8_t> lista = escaneo.direcciones();
+  TEST_ASSERT_EQUAL(I2C_ULTIMA_DIRECCION - I2C_PRIMERA_DIRECCION + 1, lista.size());
+  TEST_ASSERT_EQUAL_HEX8(I2C_PRIMERA_DIRECCION, lista.front());
+  TEST_ASSERT_EQUAL_HEX8(I2C_ULTIMA_DIRECCION, lista.back());
+  TEST_ASSERT_FALSE(escaneo.respondio(0x00));
+  TEST_ASSERT_FALSE(escaneo.respondio(0x78));
+  TEST_ASSERT_FALSE(escaneo.respondio(0xFF));
+}
+
+void test_escaneo_aguanta_el_desbordamiento_del_reloj() {
+  EscaneoI2c escaneo;
+  escaneo.empezar(UINT32_MAX - 10);
+  escaneo.terminar(true);
+  TEST_ASSERT_FALSE(escaneo.toca(UINT32_MAX));
+  TEST_ASSERT_FALSE(escaneo.toca(20));  // han pasado 31 s
+  TEST_ASSERT_TRUE(escaneo.toca(49));   // 60 s
+  TEST_ASSERT_EQUAL_UINT32(31, escaneo.edad_s(20));
+}
+
+void test_texto_de_una_direccion_i2c() {
+  TEST_ASSERT_EQUAL_STRING("0x44", texto_direccion_i2c(0x44).c_str());
+  TEST_ASSERT_EQUAL_STRING("0x08", texto_direccion_i2c(0x08).c_str());
+  TEST_ASSERT_EQUAL_STRING("0x6F", texto_direccion_i2c(0x6F).c_str());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_linea_con_resistencia_de_subida_esta_bien);
@@ -204,5 +279,10 @@ int main() {
   RUN_TEST(test_estado_el_fallo_de_bus_va_delante_de_los_sin_respuesta);
   RUN_TEST(test_estado_distingue_sujeta_a_masa_de_sin_subida);
   RUN_TEST(test_estado_sin_fallo_de_bus_no_cambia);
+  RUN_TEST(test_escaneo_toca_la_primera_vez_y_despues_una_vez_por_minuto);
+  RUN_TEST(test_escaneo_guarda_las_direcciones_ordenadas_y_olvida_las_del_anterior);
+  RUN_TEST(test_escaneo_ignora_las_direcciones_reservadas_y_las_que_no_existen);
+  RUN_TEST(test_escaneo_aguanta_el_desbordamiento_del_reloj);
+  RUN_TEST(test_texto_de_una_direccion_i2c);
   return UNITY_END();
 }

@@ -79,6 +79,8 @@ export const CAPACIDADES = {
   polaridad: "polaridad",
   /** `POST /api/prueba` se admite también con la caja fuera de servicio (firmware 0.17.0). */
   prueba_fuera_de_servicio: "prueba_fuera_de_servicio",
+  /** `GET /api/placa`: la ficha de la placa (firmware 0.19.0). */
+  placa: "placa",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -427,6 +429,119 @@ export interface RegistroArranques {
 
 /** Arranques que guarda la placa en su registro. */
 export const CAPACIDAD_REGISTRO = 16;
+
+/** Grupo `chip` de `GET /api/placa`. */
+export interface ChipPlaca {
+  /** Por ejemplo `ESP32-D0WD-V3`. */
+  modelo: string;
+  /** Revisión del silicio: mayor × 100 + menor (`301` es la v3.1). */
+  revision: number;
+  nucleos: number;
+  frecuencia_mhz: number;
+  flash_bytes: number;
+  /** Partición de aplicación en marcha (`app0` o `app1`), como `ota.particion` de `/api/info`. */
+  particion: string | null;
+  /** Versión del ESP-IDF con la que se compiló. */
+  sdk: string;
+}
+
+/** Grupo `red` de `GET /api/placa`. Nunca trae la contraseña de la WiFi. */
+export interface RedPlaca {
+  conectada: boolean;
+  /** `null` sin conexión, igual que `ssid`, `canal` y `rssi_dbm`. */
+  ip: string | null;
+  /** `setops-<nombre>.local`; `null` si mDNS no ha arrancado. */
+  mdns: string | null;
+  ssid: string | null;
+  canal: number | null;
+  rssi_dbm: number | null;
+}
+
+/** El último escaneo del bus I²C: la placa lo repite como mucho una vez por minuto. */
+export interface EscaneoI2c {
+  /** Segundos desde que se hizo; `null` si aún no hay ninguno. */
+  edad_s: number | null;
+  /**
+   * `false` si no se pudo recorrer el bus entero (bus averiado o escaneo cortado): que una
+   * dirección falte en `direcciones` entonces no quiere decir que no haya nadie.
+   */
+  completo: boolean;
+  /** Las que contestaron, como `0x44`, de menor a mayor. */
+  direcciones: string[];
+}
+
+/** Grupo `i2c` de `GET /api/placa`. */
+export interface BusI2cPlaca {
+  sda: number;
+  scl: number;
+  frecuencia_hz: number;
+  escaneo: EscaneoI2c;
+}
+
+/** Cómo va conectado un sensor (`sensores.<id>.conexion`). La web acepta otras cadenas. */
+export const CONEXIONES_SENSOR = { i2c: "i2c", digital: "digital", un_hilo: "un_hilo" } as const;
+
+/** Un sensor en `GET /api/placa`. */
+export interface SensorPlaca {
+  /** La caja lo lleva: siempre el SHT45 y el SCD40; los opcionales, según su ajuste. */
+  instalado: boolean;
+  /**
+   * La placa lo ve conectado. `null` si no se puede saber: un flotador (es un contacto),
+   * una sonda con el ajuste apagado o un sensor I²C sin escaneo completo ni lecturas.
+   */
+  detectado: boolean | null;
+  /** `i2c`, `digital` o `un_hilo` (`CONEXIONES_SENSOR`). */
+  conexion: string;
+  /** Solo con `conexion: "i2c"`: su dirección, como `0x44`. */
+  direccion?: string;
+  /** Solo si no va por I²C: su GPIO. */
+  pin?: number;
+  /** En hexadecimal; `null` si el sensor no lo da o todavía no se ha leído. */
+  serie: string | null;
+  /** Fallos desde el arranque (o desde que se activó su ajuste). */
+  fallos: number;
+}
+
+/** Los sensores que describe `GET /api/placa`. */
+export const IDS_SENSOR_PLACA = ["sht45", "scd40", "deposito", "sustrato"] as const;
+export type IdSensorPlaca = (typeof IDS_SENSOR_PLACA)[number];
+
+/** La salida de un actuador en `GET /api/placa`. */
+export interface SalidaPlaca {
+  pin: number;
+  instalado: boolean;
+  /** La polaridad que usan los pines, como `actuadores.<id>.salida.activo_bajo` del estado. */
+  activo_bajo: boolean;
+  /** La salida se regula por PWM (hoy, solo el ventilador y no en relé). */
+  pwm: boolean;
+  /** Canal del periférico LEDC; `null` sin PWM. */
+  canal: number | null;
+}
+
+/** Un GPIO que no es de un sensor ni de una salida y tampoco está libre. */
+export interface PinReservado {
+  pin: number;
+  /** `boton_boot`, `led`, `flash`, `serie_tx`, `serie_rx`… La web acepta otras cadenas. */
+  uso: string;
+}
+
+/**
+ * `GET /api/placa` (capacidad `placa`): la placa descrita por ella misma. Solo lectura y
+ * sin token.
+ */
+export interface FichaPlaca {
+  chip: ChipPlaca;
+  red: RedPlaca;
+  i2c: BusI2cPlaca;
+  sensores: Record<IdSensorPlaca, SensorPlaca>;
+  /** Los cuatro de `IDS_ACTUADOR`. */
+  salidas: Record<IdActuador, SalidaPlaca>;
+  /** Ordenados por número de pin. */
+  pines_reservados: PinReservado[];
+}
+
+/** GPIO más alto del ESP32: un pin de `GET /api/placa` va de 0 a este. */
+export const PIN_MAXIMO = 39;
 
 export interface Consignas {
   humedad: {

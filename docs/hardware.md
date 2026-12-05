@@ -368,6 +368,12 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Sensor de nivel del depósito (opcional, entrada; solo con el ajuste `deposito_sensor`) | 32 |
 | Sonda de temperatura del sustrato (opcional, bus de un hilo con 4,7 kΩ a 3,3 V; solo con el ajuste `sonda_sustrato`) | 4 |
 | Botón BOOT de la placa (abre el portal de configuración) | 0 |
+| Sin usar, pero no libres: puerto serie del USB (1 y 3), LED de la placa (2) y memoria flash (6 a 11) | 1, 2, 3, 6–11 |
+
+La placa cuenta ella misma esta asignación en `GET /api/placa`
+([api.md](api.md)): los pines del bus, de cada sensor y de cada salida, y en
+`pines_reservados` el botón BOOT y los de la última fila, que no se pueden ofrecer para
+otra cosa.
 
 Las salidas de los actuadores son activas a nivel alto (puerta de un MOSFET de canal N)
 y el firmware las pone a nivel bajo nada más arrancar. Mientras el ESP32 se reinicia los

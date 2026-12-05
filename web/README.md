@@ -1531,6 +1531,7 @@ npm run simulador -- --sin-polaridad       # firmware que fija la polaridad al c
 npm run simulador -- --sonda-sustrato      # con sonda en el sustrato, unos 2,5 °C por encima del aire: «f calor» la sube 12 °C y «f sustrato» la suelta
 npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: sin humedad.rafaga_s ni reposo_s
 npm run simulador -- --sin-nombre          # firmware anterior al 0.11.0: el nombre solo se cambia en el portal
+npm run simulador -- --sin-placa           # firmware anterior al 0.19.0: sin GET /api/placa (la ficha de la placa)
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)

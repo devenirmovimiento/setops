@@ -77,6 +77,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `GET` | `/api/estado` | Lecturas, actuadores y fallos |
 | `GET` | `/api/historial` | Una muestra por minuto de las últimas 24 h, guardadas en la memoria de la estación |
 | `GET` | `/api/registro` | Los últimos 16 arranques de la placa: motivo y cuánto estuvo encendida |
+| `GET` | `/api/placa` | La ficha de la placa: chip, red, bus I²C y lo que contesta en él, sensores, salidas y pines ocupados |
 | `GET` | `/api/consignas` | Consignas en uso |
 | `PUT` | `/api/consignas` | Cambiar consignas |
 | `GET` | `/api/ajustes` | Ajustes de la instalación (calentador, altitud, autocalibración del CO₂) |
@@ -149,6 +150,7 @@ para que la web no tenga que deducirlo de `version`:
 | `historial` | `GET /api/historial`: las muestras por minuto de las últimas 24 h que la estación guarda en memoria |
 | `nombre` | `PUT /api/nombre`: cambiar el nombre de la estación sin pasar por el portal. Sin ella, el nombre solo se cambia en el portal de configuración (botón BOOT 3 s) |
 | `registro` | `GET /api/registro` y `diagnostico.arranques` de `GET /api/estado`: los últimos arranques de la placa, guardados en la NVS |
+| `placa` | `GET /api/placa`: la placa descrita por ella misma (chip, red, bus I²C con las direcciones que contestan, sensores detectados, salidas y pines reservados). Desde el 0.19.0. Sin ella la web solo sabe de la placa lo que traen `/api/info` y `/api/estado` |
 | `deposito` | Sensor opcional de nivel del depósito: el ajuste `deposito_sensor` de `/api/ajustes`, el grupo `sensores.deposito` de `GET /api/estado`, el motivo `sin_agua` de los atomizadores y el fallo `{"sensor": "deposito", "codigo": "sin_agua"}`. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 | `sustrato` | Sonda opcional de temperatura del sustrato (DS18B20), solo informativa: el ajuste `sonda_sustrato` de `/api/ajustes`, el grupo `sensores.sustrato` de `GET /api/estado` y el fallo `{"sensor": "sustrato", …}`. No cambia la decisión de ningún actuador. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 | `ventilador_pwm` | Potencia del ventilador regulable por PWM: el ajuste `ventilador_potencia_pct` de `/api/ajustes`, y `actuadores.ventilador.potencia_pct` de `GET /api/estado` dice la potencia real en vez de solo `0` o `100`. Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y el ventilador es todo o nada |
@@ -167,9 +169,10 @@ Reglas:
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba`, `fuera_de_servicio`, `rafagas`, `historial`, `nombre` y `registro`. Reproduce también el
+  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba`, `fuera_de_servicio`, `rafagas`, `historial`, `nombre`, `registro` y `placa`. Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`), un firmware anterior a las
-  ráfagas (`--sin-rafagas`) y uno que no sabe cambiar el nombre (`--sin-nombre`).
+  ráfagas (`--sin-rafagas`), uno que no sabe cambiar el nombre (`--sin-nombre`) y uno sin
+  la ficha de la placa (`--sin-placa`).
 
 ### `GET /api/estado`
 
@@ -658,6 +661,139 @@ Detalles:
   ha de aceptar que `arranques` baje (por eso, o porque la placa sea otra).
 - **Sin hora**: la placa no tiene reloj de pared. Quien quiera fechar los arranques ha
   de hacerlo al verlos: el en curso empezó hace `uptime_s`.
+- Otros métodos: `405` con `Allow: GET`. Mientras arranca, `503 ocupado`.
+
+### `GET /api/placa`
+
+La **ficha de la placa**: lo que la placa sabe de sí misma y de lo que tiene conectado.
+Sirve para enseñar cada placa con sus sensores y sus salidas y para dibujar su conexión
+sin dar por supuestos los pines. Solo con la capacidad `placa` (firmware 0.19.0). Solo
+lectura y sin autenticación, como los demás `GET`; no tiene parámetros. No cambia nada del
+lazo de control ni de las salvaguardas.
+
+```http
+GET /api/placa HTTP/1.1
+```
+
+Respuesta `200`:
+
+```json
+{
+  "chip": {
+    "modelo": "ESP32-D0WD-V3",
+    "revision": 301,
+    "nucleos": 2,
+    "frecuencia_mhz": 240,
+    "flash_bytes": 4194304,
+    "particion": "app0",
+    "sdk": "v5.5.1"
+  },
+  "red": {
+    "conectada": true,
+    "ip": "192.168.1.50",
+    "mdns": "setops-caja1.local",
+    "ssid": "MiWifi",
+    "canal": 6,
+    "rssi_dbm": -58
+  },
+  "i2c": {
+    "sda": 21,
+    "scl": 22,
+    "frecuencia_hz": 100000,
+    "escaneo": { "edad_s": 12, "completo": true, "direcciones": ["0x44", "0x62"] }
+  },
+  "sensores": {
+    "sht45": { "instalado": true, "detectado": true, "conexion": "i2c", "direccion": "0x44", "serie": "0F3A9C21", "fallos": 0 },
+    "scd40": { "instalado": true, "detectado": true, "conexion": "i2c", "direccion": "0x62", "serie": "F8969F073BBE", "fallos": 3 },
+    "deposito": { "instalado": false, "detectado": null, "conexion": "digital", "pin": 32, "serie": null, "fallos": 0 },
+    "sustrato": { "instalado": false, "detectado": null, "conexion": "un_hilo", "pin": 4, "serie": null, "fallos": 0 }
+  },
+  "salidas": {
+    "atomizador_a": { "pin": 25, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null },
+    "atomizador_b": { "pin": 26, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null },
+    "ventilador": { "pin": 27, "instalado": true, "activo_bajo": false, "pwm": true, "canal": 0 },
+    "calentador": { "pin": 33, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null }
+  },
+  "pines_reservados": [
+    { "pin": 0, "uso": "boton_boot" },
+    { "pin": 1, "uso": "serie_tx" },
+    { "pin": 2, "uso": "led" },
+    { "pin": 3, "uso": "serie_rx" },
+    { "pin": 6, "uso": "flash" },
+    { "pin": 7, "uso": "flash" },
+    { "pin": 8, "uso": "flash" },
+    { "pin": 9, "uso": "flash" },
+    { "pin": 10, "uso": "flash" },
+    { "pin": 11, "uso": "flash" }
+  ]
+}
+```
+
+Todos los campos van siempre; lo que no se sabe o no aplica es `null`, nunca falta. Los
+pines son números de GPIO (de 0 a 39).
+
+| Campo | Tipo | Significado |
+|---|---|---|
+| `chip.modelo` | string | Modelo del chip según sus eFuses, por ejemplo `ESP32-D0WD-V3` |
+| `chip.revision` | entero | Revisión del silicio como la da el ESP-IDF: mayor × 100 + menor (`301` es la v3.1) |
+| `chip.nucleos` | entero | Núcleos del procesador |
+| `chip.frecuencia_mhz` | entero | Frecuencia del procesador |
+| `chip.flash_bytes` | entero | Tamaño de la memoria flash |
+| `chip.particion` | string \| null | Partición de aplicación en marcha (`app0` o `app1`): lo mismo que `ota.particion` de `/api/info` |
+| `chip.sdk` | string | Versión del ESP-IDF con la que se compiló el firmware |
+| `red.conectada` | booleano | Si la WiFi está conectada. Con `false` (la ficha se pide entonces por el punto de acceso del portal), `ip`, `ssid`, `canal` y `rssi_dbm` son `null` |
+| `red.ip` | string \| null | Dirección IPv4 en la red de casa |
+| `red.mdns` | string \| null | Nombre mDNS completo, `setops-<nombre>.local`. `null` si mDNS no ha arrancado |
+| `red.ssid` | string \| null | Nombre de la red WiFi. **La contraseña no sale nunca**, ni aquí ni en ninguna otra respuesta |
+| `red.canal` | entero \| null | Canal WiFi |
+| `red.rssi_dbm` | entero \| null | Señal, como `wifi_rssi_dbm` de `/api/estado` |
+| `i2c.sda`, `i2c.scl` | entero | Pines del bus I²C |
+| `i2c.frecuencia_hz` | entero | Frecuencia del bus |
+| `i2c.escaneo.edad_s` | entero \| null | Segundos desde el último escaneo del bus. `null` si aún no se ha hecho ninguno |
+| `i2c.escaneo.completo` | booleano | `true` si el escaneo recorrió todas las direcciones. Con `false`, que una dirección no esté en la lista no quiere decir que no haya nadie |
+| `i2c.escaneo.direcciones` | array de string | Direcciones de 7 bits que contestaron, como `0x44` (dos cifras hexadecimales en mayúsculas), de menor a mayor. Puede traer otras que no son de los sensores de la estación |
+| `sensores.<id>` | objeto | Uno por sensor, siempre los cuatro: `sht45`, `scd40`, `deposito` (flotador de nivel) y `sustrato` (sonda DS18B20) |
+| `sensores.<id>.instalado` | booleano | La caja lleva ese sensor. `sht45` y `scd40`, siempre `true`; `deposito` y `sustrato`, lo que digan sus ajustes (`deposito_sensor` y `sonda_sustrato`) |
+| `sensores.<id>.detectado` | booleano \| null | La placa lo ve conectado. `null` si no se puede saber (ver más abajo) |
+| `sensores.<id>.conexion` | string | `i2c`, `digital` (un contacto en un GPIO) o `un_hilo` (bus de un hilo, 1-Wire). Quien lo lea ha de aceptar cadenas nuevas |
+| `sensores.<id>.direccion` | string | Solo con `conexion: "i2c"`: su dirección en el bus |
+| `sensores.<id>.pin` | entero | Solo si no va por I²C: su GPIO. Se da también con `instalado: false`: ese pin está apartado para él |
+| `sensores.<id>.serie` | string \| null | Número de serie que da el propio sensor, en hexadecimal y en mayúsculas: 8 cifras el SHT45, 12 el SCD40 y 16 la DS18B20 (su código ROM entero, que empieza por la familia `28`). `null` si el sensor no lo da (el flotador), si todavía no se ha leído o si el sensor ha dejado de contestar |
+| `sensores.<id>.fallos` | entero | Cuenta de fallos desde el arranque (ver más abajo). Un reinicio la pone a `0` |
+| `salidas.<id>` | objeto | Una por actuador, siempre las cuatro: `atomizador_a`, `atomizador_b`, `ventilador` y `calentador` |
+| `salidas.<id>.pin` | entero | Su GPIO, el mismo de `actuadores.<id>.salida.pin` de `/api/estado`. Se da también con `instalado: false`: el firmware lo sigue manejando (apagado) |
+| `salidas.<id>.instalado` | booleano | Como `actuadores.<id>.instalado` de `/api/estado` |
+| `salidas.<id>.activo_bajo` | booleano | La polaridad que usan los pines (la del arranque), como `actuadores.<id>.salida.activo_bajo` |
+| `salidas.<id>.pwm` | booleano | La salida se regula por PWM. Hoy solo el ventilador, y no cuando va en un relé activo a nivel bajo |
+| `salidas.<id>.canal` | entero \| null | Canal del periférico LEDC que usa. `null` sin PWM |
+| `pines_reservados` | lista | Los GPIO que no son de un sensor ni de una salida y tampoco están libres, ordenados por `pin`. Junto con los de `i2c`, `sensores` y `salidas` son todos los que no se pueden ofrecer para otra cosa |
+| `pines_reservados[].uso` | string | `boton_boot` (botón BOOT, abre el portal; pin de arranque), `led` (LED de la placa; pin de arranque), `flash` (van a la memoria flash: nada conectado ahí), `serie_tx` y `serie_rx` (puerto serie del USB), y `boton_atomizador_a` y `boton_atomizador_b` solo en un firmware compilado con `ATOMIZADOR_POR_PULSO`. Quien lo lea ha de aceptar cadenas nuevas |
+
+Detalles:
+
+- **El escaneo del bus** pregunta a cada dirección de `0x08` a `0x77` si hay alguien (una
+  escritura vacía, que no cambia nada en ningún sensor). Se hace **al pedir la ficha, como
+  mucho una vez por minuto**: entre medias se sirve el último, con su `edad_s`. Lo lanza el
+  servidor web, **nunca el lazo de control**, y dura unos 25 ms; si se alarga más de
+  250 ms o el bus da un error, se corta y sale con `completo: false`. Con el bus
+  diagnosticado como averiado (un fallo `bus_*` en `/api/estado`) ni se intenta: la lista
+  va vacía y `completo` es `false`.
+- **`detectado`**: para `sht45` y `scd40` es `true` si su dirección contestó en el último
+  escaneo o si el sensor está dando lecturas válidas (un escaneo puede pillarlo a media
+  medida); `false` si no y el escaneo fue completo; `null` si no hay escaneo completo.
+  Para `sustrato`, con el ajuste activado, si hay una sonda localizada en su bus; con el
+  ajuste apagado el pin no se toca y es `null`. Para `deposito` es siempre `null`: un
+  flotador es un contacto y no se puede distinguir de un cable suelto.
+- **`fallos`**: para `sht45`, `scd40` y `sustrato` son las **lecturas fallidas** desde el
+  arranque (sin respuesta, CRC, fuera de rango o saturación), lleguen o no a dar el sensor
+  por caído; con un sensor desconectado crece sin parar, una por cada intento (el SHT45 se
+  intenta cada 2 s; el SCD40 y la sonda, cada pocos segundos). Para `deposito` son
+  las **veces que ha dado el depósito por vacío**. Las de `sustrato` y `deposito` vuelven
+  a `0` al desactivar su ajuste, y con el ajuste apagado valen `0`.
+- **Números de serie**: el del SCD40 solo se puede leer con el sensor en reposo, así que
+  se lee cada vez que arranca su medida (al encender y tras reconfigurarlo o recalibrarlo);
+  el del SHT45, tras su primera lectura válida. Si un sensor deja de contestar, su serie
+  vuelve a `null` hasta que se lea otra vez: puede que el que vuelva sea otro.
 - Otros métodos: `405` con `Allow: GET`. Mientras arranca, `503 ocupado`.
 
 ### `GET /api/consignas`

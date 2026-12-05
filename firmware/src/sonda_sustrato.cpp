@@ -55,4 +55,8 @@ void atender(bool instalada, uint32_t ahora_ms, uint32_t ahora_s) {
 
 const setops::SondaSustrato& sonda() { return estado; }
 
+bool detectada() { return hay_direccion; }
+
+std::string serie() { return hay_direccion ? setops::serie_un_hilo(direccion) : std::string(); }
+
 }  // namespace sonda_sustrato

@@ -209,6 +209,77 @@ setops::Instantanea instantanea() {
   return foto;
 }
 
+// La ficha de la placa (GET /api/placa). La pide el servidor web desde loop(), después
+// del ciclo del lazo: el escaneo del bus I2C que puede lanzar no corre dentro de él.
+setops::FichaPlaca ficha_placa() {
+  setops::FichaPlaca ficha;
+  ficha.ahora_s = uptime_s();
+  ficha.chip.modelo = ESP.getChipModel();
+  ficha.chip.revision = ESP.getChipRevision();
+  ficha.chip.nucleos = ESP.getChipCores();
+  ficha.chip.frecuencia_mhz = static_cast<int>(ESP.getCpuFreqMHz());
+  ficha.chip.flash_bytes = ESP.getFlashChipSize();
+  ficha.chip.particion = actualizador::info().particion;
+  ficha.chip.sdk = ESP.getSdkVersion();
+
+  ficha.red.conectada = red::conectada();
+  ficha.red.mdns = red::nombre_mdns();
+  if (ficha.red.conectada) {
+    ficha.red.ip = red::ip();
+    ficha.red.ssid = red::ssid_conectada();
+    ficha.red.canal = red::canal();
+    ficha.red.rssi_dbm = red::rssi_dbm();
+  }
+
+  ficha.i2c_pin_sda = PIN_I2C_SDA;
+  ficha.i2c_pin_scl = PIN_I2C_SCL;
+  ficha.i2c_frecuencia_hz = I2C_FRECUENCIA_HZ;
+  ficha.escaneo = bus_sensores::escanear(ficha.ahora_s);
+
+  ficha.sht45.responde = bus_sensores::seguimiento_sht45().ok(ficha.ahora_s);
+  ficha.sht45.serie = bus_sensores::serie_sht45();
+  ficha.sht45.fallos = bus_sensores::seguimiento_sht45().fallos_totales();
+  ficha.scd40.responde = bus_sensores::seguimiento_scd40().ok(ficha.ahora_s);
+  ficha.scd40.serie = bus_sensores::serie_scd40();
+  ficha.scd40.fallos = bus_sensores::seguimiento_scd40().fallos_totales();
+  ficha.deposito.instalado = deposito.instalado();
+  ficha.deposito.fallos = deposito.veces_sin_agua();
+  ficha.deposito_pin = PIN_NIVEL_DEPOSITO;
+  ficha.sustrato.instalado = sonda_sustrato::sonda().instalada();
+  ficha.sustrato.detectado =
+      sonda_sustrato::detectada() ? setops::Deteccion::Si : setops::Deteccion::No;
+  ficha.sustrato.serie = sonda_sustrato::serie();
+  ficha.sustrato.fallos = sonda_sustrato::sonda().seguimiento().fallos_totales();
+  ficha.sustrato_pin = PIN_SONDA_SUSTRATO;
+
+  // La polaridad que usan los pines (la del arranque), como en /api/estado.
+  uint8_t polaridad = salidas::polaridad();
+  ficha.atomizador_a.pin = PIN_ATOMIZADOR_A;
+  ficha.atomizador_a.activo_bajo = (polaridad & setops::SALIDA_ATOMIZADOR_A) != 0;
+  ficha.atomizador_b.pin = PIN_ATOMIZADOR_B;
+  ficha.atomizador_b.activo_bajo = (polaridad & setops::SALIDA_ATOMIZADOR_B) != 0;
+  ficha.ventilador.pin = PIN_VENTILADOR;
+  ficha.ventilador.activo_bajo = (polaridad & setops::SALIDA_VENTILADOR) != 0;
+  ficha.ventilador.pwm = salidas::ventilador_regulable();
+  ficha.ventilador.canal = VENTILADOR_PWM_CANAL;
+  ficha.calentador.pin = PIN_CALENTADOR;
+  ficha.calentador.instalado = ajustes.calentador_instalado;
+  ficha.calentador.activo_bajo = (polaridad & setops::SALIDA_CALENTADOR) != 0;
+
+  ficha.reservados.push_back({PIN_BOTON_PORTAL, setops::uso_pin::BOTON_BOOT});
+  ficha.reservados.push_back({PIN_SERIE_TX, setops::uso_pin::SERIE_TX});
+  ficha.reservados.push_back({PIN_LED_PLACA, setops::uso_pin::LED});
+  ficha.reservados.push_back({PIN_SERIE_RX, setops::uso_pin::SERIE_RX});
+  for (uint8_t pin = PIN_FLASH_PRIMERO; pin <= PIN_FLASH_ULTIMO; pin++) {
+    ficha.reservados.push_back({pin, setops::uso_pin::FLASH});
+  }
+  if (ATOMIZADOR_POR_PULSO) {
+    ficha.reservados.push_back({PIN_BOTON_ATOMIZADOR_A, setops::uso_pin::BOTON_ATOMIZADOR_A});
+    ficha.reservados.push_back({PIN_BOTON_ATOMIZADOR_B, setops::uso_pin::BOTON_ATOMIZADOR_B});
+  }
+  return ficha;
+}
+
 // Contraseña de la actualización por WiFi: la del portal (NVS) o, si no hay, la de
 // secrets.h. Vacía = OTA desactivado.
 std::string clave_ota() {
@@ -327,6 +398,7 @@ void setup() {
     return false;
   };
   entorno.instantanea = instantanea;
+  entorno.placa = ficha_placa;
   Serial.printf("[setops] Estación «%s», MAC %s\n", entorno.identidad.nombre.c_str(),
                 entorno.identidad.mac.c_str());
 

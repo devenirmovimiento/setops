@@ -16,6 +16,22 @@ bool palabra_valida(const uint8_t* bytes) {
 
 double un_decimal(double valor) { return std::round(valor * 10.0) / 10.0; }
 
+// Las palabras de 16 bits de una trama (cada una con su CRC detrás), en hexadecimal.
+bool palabras_a_hex(const uint8_t* trama, size_t palabras, std::string& texto) {
+  static const char CIFRAS[] = "0123456789ABCDEF";
+  std::string hex;
+  for (size_t i = 0; i < palabras; i++) {
+    const uint8_t* bytes = trama + i * 3;
+    if (!palabra_valida(bytes)) return false;
+    for (int b = 0; b < 2; b++) {
+      hex += CIFRAS[bytes[b] >> 4];
+      hex += CIFRAS[bytes[b] & 0x0F];
+    }
+  }
+  texto = hex;
+  return true;
+}
+
 }  // namespace
 
 uint8_t crc8_sensirion(const uint8_t* datos, size_t longitud) {
@@ -82,6 +98,14 @@ bool interpretar_dato_listo_scd40(const uint8_t trama[3], bool& listo) {
   return true;
 }
 
+bool interpretar_serie_sht45(const uint8_t trama[6], std::string& serie) {
+  return palabras_a_hex(trama, 2, serie);
+}
+
+bool interpretar_serie_scd40(const uint8_t trama[9], std::string& serie) {
+  return palabras_a_hex(trama, 3, serie);
+}
+
 void codificar_escritura_scd40(uint16_t comando, uint16_t argumento,
                                uint8_t trama[TRAMA_ESCRITURA_SCD40]) {
   trama[0] = static_cast<uint8_t>(comando >> 8);
@@ -133,7 +157,11 @@ uint32_t EstabilidadScd40::estable_s(uint32_t ahora_s) const {
   return midiendo_ ? ahora_s - desde_s_ : 0;
 }
 
-void SeguimientoSensor::invalidar(uint32_t ahora_s) { *this = SeguimientoSensor(ahora_s); }
+void SeguimientoSensor::invalidar(uint32_t ahora_s) {
+  const uint32_t fallos = fallos_totales_;
+  *this = SeguimientoSensor(ahora_s);
+  fallos_totales_ = fallos;
+}
 
 void SeguimientoSensor::lectura_valida(uint32_t ahora_s) {
   tiene_valida_ = true;
@@ -149,6 +177,7 @@ void SeguimientoSensor::fallo(uint32_t ahora_s, CodigoFallo codigo) {
   if (codigo_ == CodigoFallo::Ninguno) fallo_desde_s_ = ahora_s;
   codigo_ = codigo;
   if (fallos_seguidos_ < 255) fallos_seguidos_++;
+  if (fallos_totales_ < UINT32_MAX) fallos_totales_++;
   if (codigo == CodigoFallo::Saturado) saturado_ = true;
 }
 

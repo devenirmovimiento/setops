@@ -31,6 +31,9 @@ class NivelDeposito {
   // Desde cuándo falta el agua (la primera lectura sin agua de la racha). Solo vale con
   // sin_agua().
   uint32_t sin_agua_desde_s() const { return sin_agua_desde_s_; }
+  // Cuántas veces ha dado el depósito por vacío desde que se activó el sensor (o desde el
+  // arranque). Solo informa (`GET /api/placa`).
+  uint32_t veces_sin_agua() const { return veces_sin_agua_; }
 
  private:
   bool instalado_ = false;
@@ -39,6 +42,7 @@ class NivelDeposito {
   bool cambiando_ = false;
   uint32_t cambio_desde_s_ = 0;
   uint32_t sin_agua_desde_s_ = 0;
+  uint32_t veces_sin_agua_ = 0;
 };
 
 }  // namespace setops

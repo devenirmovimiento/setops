@@ -68,6 +68,44 @@ std::string mensaje_bus(const LineasBus& lineas, int pin_sda, int pin_scl) {
   return texto;
 }
 
+std::string texto_direccion_i2c(uint8_t direccion) {
+  static const char CIFRAS[] = "0123456789ABCDEF";
+  std::string texto = "0x";
+  texto += CIFRAS[(direccion >> 4) & 0x0F];
+  texto += CIFRAS[direccion & 0x0F];
+  return texto;
+}
+
+bool EscaneoI2c::toca(uint32_t ahora_s) const {
+  // Resta sin signo: aguanta el desbordamiento del reloj.
+  return !hecho_ || ahora_s - hecho_s_ >= PERIODO_ESCANEO_I2C_S;
+}
+
+void EscaneoI2c::empezar(uint32_t ahora_s) {
+  hecho_ = true;
+  completo_ = false;
+  hecho_s_ = ahora_s;
+  for (uint8_t& byte : mapa_) byte = 0;
+}
+
+void EscaneoI2c::responde(uint8_t direccion) {
+  if (direccion < I2C_PRIMERA_DIRECCION || direccion > I2C_ULTIMA_DIRECCION) return;
+  mapa_[direccion / 8] |= static_cast<uint8_t>(1u << (direccion % 8));
+}
+
+bool EscaneoI2c::respondio(uint8_t direccion) const {
+  if (direccion > I2C_ULTIMA_DIRECCION) return false;
+  return (mapa_[direccion / 8] & (1u << (direccion % 8))) != 0;
+}
+
+std::vector<uint8_t> EscaneoI2c::direcciones() const {
+  std::vector<uint8_t> lista;
+  for (uint8_t d = I2C_PRIMERA_DIRECCION; d <= I2C_ULTIMA_DIRECCION; d++) {
+    if (respondio(d)) lista.push_back(d);
+  }
+  return lista;
+}
+
 void DiagnosticoBus::medido(const LineasBus& lineas, uint32_t ahora_s) {
   if (lineas.bien()) {
     responde();

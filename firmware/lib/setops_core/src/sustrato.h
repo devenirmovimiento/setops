@@ -7,6 +7,8 @@
 
 #include <stdint.h>
 
+#include <string>
+
 #include "sensores.h"
 
 namespace setops {
@@ -32,6 +34,11 @@ constexpr uint32_t PERIODO_MS = 5000;
 // número) o FueraDeRango (los 85 °C de arranque o algo fuera del rango de la sonda) si no,
 // y entonces no toca `temperatura_c`.
 CodigoFallo interpretar_sustrato(double bruta_c, double& temperatura_c);
+
+// El código ROM de 8 bytes de una sonda de un hilo (familia, 6 de serie y CRC) como 16
+// cifras hexadecimales en mayúsculas, en el orden en que la sonda lo da: es su número de
+// serie en `GET /api/placa`.
+std::string serie_un_hilo(const uint8_t rom[8]);
 
 // Lo que le toca hacer al bus en esta vuelta de loop().
 enum class AccionSustrato { Nada, Pedir, Leer };

@@ -240,6 +240,11 @@ void test_una_sonda_que_falla_no_cambia_la_decision_de_ningun_actuador() {
   TEST_ASSERT_TRUE(codigo == CodigoFallo::FueraDeRango);
 }
 
+void test_serie_de_una_sonda_de_un_hilo() {
+  const uint8_t rom[8] = {0x28, 0xFF, 0x64, 0x1E, 0x0F, 0x1A, 0x2B, 0x0C};
+  TEST_ASSERT_EQUAL_STRING("28FF641E0F1A2B0C", serie_un_hilo(rom).c_str());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_una_lectura_normal_vale);
@@ -256,5 +261,6 @@ int main(int, char**) {
   RUN_TEST(test_desactivarla_lo_olvida_y_activarla_empieza_de_cero);
   RUN_TEST(test_aguanta_el_desbordamiento_de_millis);
   RUN_TEST(test_una_sonda_que_falla_no_cambia_la_decision_de_ningun_actuador);
+  RUN_TEST(test_serie_de_una_sonda_de_un_hilo);
   return UNITY_END();
 }

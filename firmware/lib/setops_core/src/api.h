@@ -14,6 +14,7 @@
 #include "control.h"
 #include "estado.h"
 #include "historial.h"
+#include "placa.h"
 
 namespace setops {
 
@@ -58,6 +59,8 @@ constexpr const char* VENTILADOR_PWM = "ventilador_pwm";
 constexpr const char* POLARIDAD = "polaridad";
 // POST /api/prueba se admite también con la caja fuera de servicio
 constexpr const char* PRUEBA_FUERA_DE_SERVICIO = "prueba_fuera_de_servicio";
+// GET /api/placa: la ficha de la placa (chip, red, bus I2C, sensores, salidas y pines)
+constexpr const char* PLACA = "placa";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -73,7 +76,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::SUSTRATO,
                                              capacidad::VENTILADOR_PWM,
                                              capacidad::POLARIDAD,
-                                             capacidad::PRUEBA_FUERA_DE_SERVICIO};
+                                             capacidad::PRUEBA_FUERA_DE_SERVICIO,
+                                             capacidad::PLACA};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -163,6 +167,10 @@ struct Entorno {
   std::function<bool(const std::string&)> anunciar_nombre;
   // Fotografía del momento para /api/estado.
   std::function<Instantanea()> instantanea;
+  // La ficha de la placa para GET /api/placa. Quien lo implementa puede escanear el bus
+  // I2C al llamarlo (como mucho una vez por minuto): se llama desde el servidor web, nunca
+  // desde el lazo de control.
+  std::function<FichaPlaca()> placa;
   // Estado de la actualización por WiFi, para /api/info.
   InfoOta ota;
   // Token de las escrituras (PUT /api/consignas, PUT /api/ajustes, PUT /api/servicio,
