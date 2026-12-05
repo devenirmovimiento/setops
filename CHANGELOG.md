@@ -11,6 +11,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Los estilos, partidos en hojas: `globals.css` es ahora el índice que importa las de
+  `src/app/estilos/` (variables, base, estructura, una por familia de componentes, una por
+  página y la de móvil, al final) en el mismo orden de antes; ningún estilo cambia. Página
+  nueva «Catálogo de componentes» (`/sistema/componentes`, enlazada desde «Sistema»): cada
+  pieza compartida de la interfaz con sus variantes y datos de ejemplo.
 - «Probar las salidas» ya no pide la contraseña de actualización si la web la tiene
   guardada; si no, se escribe una vez y la web la recuerda.
 - Modal de confirmación reutilizable (`dialogo-confirmar.tsx`: `DialogoConfirmar`,

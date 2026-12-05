@@ -1,0 +1,24 @@
+// Las secciones del catálogo de componentes (/sistema/componentes). Un componente compartido
+// nuevo se añade aquí y en la página; `tests/catalogo.test.ts` comprueba que las dos coinciden.
+
+/** Las secciones del catálogo, en su orden: el índice de arriba y los `id` de las anclas. */
+export const SECCIONES_CATALOGO = [
+  { id: "botones", titulo: "Botones" },
+  { id: "insignias", titulo: "Insignias" },
+  { id: "resultado", titulo: "MensajeResultado" },
+  { id: "ayuda-y-estados", titulo: "Ayuda, Vacio y NoDisponible" },
+  { id: "avisos", titulo: "Avisos y alertas" },
+  { id: "seccion", titulo: "Seccion" },
+  { id: "tarjetas", titulo: "Tarjetas" },
+  { id: "tabla", titulo: "Tabla" },
+  { id: "campos", titulo: "Campos de formulario" },
+  { id: "pestanas", titulo: "Pestañas" },
+  { id: "panel-derecho", titulo: "Panel derecho" },
+  { id: "confirmacion", titulo: "Modal de confirmación" },
+  { id: "tareas", titulo: "Lista de tareas" },
+  { id: "flujo", titulo: "Flujo de fases" },
+  { id: "minigrafica", titulo: "Minigráfica" },
+  { id: "grafica", titulo: "Gráfica" },
+] as const;
+
+export type IdSeccion = (typeof SECCIONES_CATALOGO)[number]["id"];

@@ -71,6 +71,7 @@
 @import "./estilos/paginas/como-va.css";
 @import "./estilos/paginas/tareas.css";
 @import "./estilos/paginas/arrastres.css";
+@import "./estilos/paginas/catalogo.css";
 
 /* ==========================================================================
    6. Móvil. Pantallas estrechas. Siempre al final, para que manden sobre lo anterior.

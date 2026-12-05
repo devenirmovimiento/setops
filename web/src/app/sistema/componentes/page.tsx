@@ -1,0 +1,914 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { Ayuda, Insignia, MensajeResultado, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
+import { FlujoReceta } from "@/app/componentes/flujo-receta";
+import { Grafica } from "@/app/componentes/grafica";
+import { Migas } from "@/app/componentes/migas";
+import { Minigrafica } from "@/app/componentes/minigrafica";
+import { NavLateral } from "@/app/componentes/nav-lateral";
+import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
+import { ListaTareas } from "@/app/componentes/tareas";
+import type { NodoFlujo } from "@/lib/flujo";
+import type { PuntoHistorico } from "@/lib/historico";
+import type { TareaConNombres } from "@/lib/tareas";
+import { EjemploBotonConfirmar, EjemploConfirmacion } from "./ejemplos-cliente";
+import { SECCIONES_CATALOGO, type IdSeccion } from "./secciones";
+
+export const metadata: Metadata = { title: "Catálogo de componentes" };
+
+const RUTA = "/sistema/componentes";
+
+// --- Datos de ejemplo: fijos, para que el catálogo se vea igual siempre ---------------
+
+const ZONA = "Europe/Madrid";
+/** 5 de diciembre de 2026, 12:00 en Madrid: el «ahora» de todos los ejemplos. */
+const AHORA_S = Date.UTC(2026, 11, 5, 11, 0) / 1000;
+/** Medianoche de ese día en Madrid. */
+const HOY_S = Date.UTC(2026, 11, 4, 23, 0) / 1000;
+const DIA_S = 86_400;
+const CUBO_S = 15 * 60;
+
+/** Las últimas 24 h de una caja, un punto cada 15 minutos, con un hueco de una hora. */
+const PUNTOS: PuntoHistorico[] = Array.from({ length: 96 }, (_, i) => {
+  const hueco = i >= 40 && i < 44;
+  const onda = Math.sin((i / 96) * Math.PI * 4);
+  return {
+    t: AHORA_S - DIA_S + i * CUBO_S,
+    temperatura_c: hueco ? null : Math.round((19.5 + onda * 0.8) * 10) / 10,
+    humedad_pct: hueco ? null : Math.round((90 + onda * 4) * 10) / 10,
+    co2_ppm: hueco ? null : Math.round(720 + Math.cos((i / 96) * Math.PI * 6) * 90),
+    sustrato_c: null,
+    hr_objetivo_pct: 90,
+    hr_banda_pct: 3,
+    co2_maximo_ppm: 800,
+    t_objetivo_c: 19.5,
+    t_banda_c: 1,
+    atomizador_a_on: null,
+    atomizador_b_on: null,
+    ventilador_on: null,
+    calentador_on: null,
+  };
+});
+
+const tarea = (id: number, datos: Partial<TareaConNombres> & Pick<TareaConNombres, "titulo">): TareaConNombres => ({
+  id,
+  tipo: "cultivo",
+  detalle: "",
+  cultivo_id: null,
+  estacion_id: null,
+  vence: null,
+  repetir_dias: null,
+  hecha_en: null,
+  creada_en: HOY_S - 7 * DIA_S,
+  cultivo_nombre: null,
+  estacion_nombre: null,
+  ...datos,
+});
+
+/** Una tarea de cada urgencia. Los id son negativos: no coinciden con ninguna tarea real. */
+const TAREAS: TareaConNombres[] = [
+  tarea(-1, { titulo: "Cambiar el filtro HEPA", tipo: "mantenimiento", vence: HOY_S - 2 * DIA_S, detalle: "El repuesto está en el cajón de la caja 1." }),
+  tarea(-2, { titulo: "Rellenar el depósito", tipo: "mantenimiento", vence: HOY_S, repetir_dias: 3 }),
+  tarea(-3, { titulo: "Cosechar la primera oleada", vence: HOY_S + 2 * DIA_S }),
+  tarea(-4, { titulo: "Comprar paja de trigo", tipo: "compra" }),
+  tarea(-5, { titulo: "Pasteurizar el sustrato", tipo: "preparacion", hecha_en: AHORA_S - DIA_S }),
+];
+
+const NODOS: NodoFlujo[] = [
+  { indice: 0, nombre: "Incubación", dias: 14, perfil: "incubacion", perfil_nombre: "Incubación", cultivos: [] },
+  {
+    indice: 1,
+    nombre: "Inducción",
+    dias: 5,
+    perfil: "induccion",
+    perfil_nombre: "Inducción de primordios",
+    cultivos: [
+      {
+        id: -1,
+        nombre: "Gírgola de ejemplo",
+        estacion_id: -1,
+        estacion_nombre: "caja1",
+        dia: 16,
+        manda: true,
+        fase: { dia: 2, de: 5, estado: "aplicada" },
+      },
+      {
+        id: -2,
+        nombre: "Shiitake de ejemplo",
+        estacion_id: -1,
+        estacion_nombre: "caja1",
+        dia: 15,
+        manda: false,
+        fase: { dia: 1, de: 5, estado: "pendiente" },
+      },
+    ],
+  },
+  { indice: 2, nombre: "Fructificación", dias: null, perfil: "fructificacion", perfil_nombre: "Fructificación", cultivos: [] },
+];
+
+const tituloDe = (id: IdSeccion) => SECCIONES_CATALOGO.find((s) => s.id === id)!.titulo;
+
+/** Una variante de un componente, con el nombre con el que se escribe. */
+function Ejemplo({ nombre, children }: { nombre: ReactNode; children: ReactNode }) {
+  return (
+    <div className="ejemplo">
+      <p className="meta ejemplo-nombre">{nombre}</p>
+      {children}
+    </div>
+  );
+}
+
+/** Una sección del catálogo: el componente, de dónde sale y sus variantes. */
+function Pieza({ id, origen, children }: { id: IdSeccion; origen: ReactNode; children: ReactNode }) {
+  return (
+    <Seccion id={id} titulo={tituloDe(id)} ayuda={<Ayuda>{origen}</Ayuda>} data-catalogo={id}>
+      {children}
+    </Seccion>
+  );
+}
+
+/**
+ * Catálogo de componentes: cada pieza compartida de la interfaz con sus variantes, con datos
+ * de ejemplo fijos. Es la referencia al hacer una pantalla nueva; lo que se añada y sea
+ * reutilizable se enseña aquí (web/README.md, «Estilos»).
+ */
+export default async function Catalogo({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const parametros = await searchParams;
+  const panel = panelPedido(parametros);
+  const pestana = parametros.pestana === "fases" || parametros.pestana === "diario" ? parametros.pestana : "resumen";
+
+  return (
+    <>
+      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Catálogo de componentes" }]} />
+
+      <section>
+        <h1>Catálogo de componentes</h1>
+        <p className="ayuda-seccion">
+          Las piezas que se repiten en la web, con sus variantes y con datos de ejemplo. Para quien toca el código:
+          antes de escribir algo nuevo, mira si ya está aquí; y lo nuevo que sirva en más de una pantalla, añádelo.
+          Nada de lo que se pulsa en esta página cambia ningún dato.
+        </p>
+        <nav aria-label="Componentes del catálogo">
+          <ul className="indice-catalogo">
+            {SECCIONES_CATALOGO.map((s) => (
+              <li key={s.id}>
+                <a href={`#${s.id}`}>{s.titulo}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </section>
+
+      <Pieza
+        id="botones"
+        origen={
+          <>
+            Un <code>&lt;button&gt;</code> sin clase es el principal. Las variantes son clases:{" "}
+            <code>secundario</code>, <code>discreto</code>, <code>peligro</code> y <code>pequeno</code>. Un enlace
+            con aspecto de botón lleva <code>boton</code>.
+          </>
+        }
+      >
+        <div className="ejemplos">
+          <Ejemplo nombre={<code>&lt;button&gt;</code>}>
+            <div className="fila">
+              <button type="button">Aplicar a la estación</button>
+            </div>
+          </Ejemplo>
+          <Ejemplo nombre={<code>button.secundario</code>}>
+            <div className="fila">
+              <button type="button" className="secundario">
+                Guardar como perfil
+              </button>
+            </div>
+          </Ejemplo>
+          <Ejemplo nombre={<code>button.discreto</code>}>
+            <div className="fila">
+              <button type="button" className="discreto">
+                Descartar los cambios
+              </button>
+            </div>
+          </Ejemplo>
+          <Ejemplo nombre={<code>button.peligro</code>}>
+            <div className="fila">
+              <button type="button" className="peligro">
+                Sí, borrar
+              </button>
+            </div>
+          </Ejemplo>
+          <Ejemplo
+            nombre={
+              <>
+                <code>.pequeno</code>, con cualquiera de las anteriores
+              </>
+            }
+          >
+            <div className="fila">
+              <button type="button" className="pequeno">
+                Hecho hoy
+              </button>
+              <button type="button" className="secundario pequeno">
+                Editar
+              </button>
+              <button type="button" className="discreto pequeno">
+                +1 día
+              </button>
+              <button type="button" className="peligro pequeno">
+                Sí, borrar
+              </button>
+            </div>
+          </Ejemplo>
+          <Ejemplo
+            nombre={
+              <>
+                <code>disabled</code> (no disponible) y <code>aria-busy</code> (trabajando)
+              </>
+            }
+          >
+            <div className="fila">
+              <button type="button" disabled>
+                Sin cambios que aplicar
+              </button>
+              <button type="button" disabled aria-busy="true">
+                Aplicando…
+              </button>
+            </div>
+          </Ejemplo>
+          <Ejemplo
+            nombre={
+              <>
+                <code>a.boton</code> y <code>a.boton.secundario</code>: enlaces que parecen botones
+              </>
+            }
+          >
+            <div className="fila">
+              <a href="#botones" className="boton">
+                Empezar un cultivo
+              </a>
+              <a href="#botones" className="boton secundario">
+                Cambiar consignas
+              </a>
+              <a href="#botones" className="boton secundario pequeno">
+                Cerrar
+              </a>
+            </div>
+          </Ejemplo>
+          <Ejemplo
+            nombre={
+              <>
+                <code>a.enlace-panel</code> y <code>a.discreto</code>: enlaces de acción
+              </>
+            }
+          >
+            <div className="fila">
+              <a href="#botones" className="enlace-panel">
+                Panel e histórico →
+              </a>
+              <a href="#botones" className="discreto">
+                Ver todas
+              </a>
+            </div>
+          </Ejemplo>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="insignias"
+        origen={
+          <>
+            <code>Insignia</code> (<code>compartidos.tsx</code>): un estado en una píldora, siempre con texto además
+            del color.
+          </>
+        }
+      >
+        <div className="fila">
+          <Insignia tono="bien">conectada</Insignia>
+          <Insignia tono="aviso">sin datos recientes</Insignia>
+          <Insignia tono="grave">sin conexión</Insignia>
+          <Insignia tono="neutro">cerrado</Insignia>
+        </div>
+        <p className="meta">
+          Tonos: <code>bien</code>, <code>aviso</code>, <code>grave</code> y <code>neutro</code>.
+        </p>
+      </Pieza>
+
+      <Pieza
+        id="resultado"
+        origen={
+          <>
+            <code>MensajeResultado</code> (<code>compartidos.tsx</code>): lo que devuelve una acción. La región está
+            siempre en la página, vacía hasta que llega algo, para que el lector de pantalla lo anuncie.
+          </>
+        }
+      >
+        <div className="ejemplos">
+          <Ejemplo nombre="Ha ido bien">
+            <MensajeResultado resultado={{ ok: true, mensaje: "Consignas aplicadas en la estación." }} />
+          </Ejemplo>
+          <Ejemplo nombre="Ha ido mal">
+            <MensajeResultado resultado={{ ok: false, mensaje: "La estación no responde. No se ha cambiado nada." }} />
+          </Ejemplo>
+          <Ejemplo nombre="Mal, con la lista de errores">
+            <MensajeResultado
+              resultado={{
+                ok: false,
+                mensaje: "Hay 2 valores que no valen.",
+                errores: [
+                  { campo: "hr_objetivo_pct", mensaje: "Humedad objetivo: entre 40 y 99 %." },
+                  { campo: "co2_maximo_ppm", mensaje: "CO₂ máximo: entre 400 y 5000 ppm." },
+                ],
+              }}
+            />
+          </Ejemplo>
+          <Ejemplo
+            nombre={
+              <>
+                Mientras se envía, con <code>esperando</code>
+              </>
+            }
+          >
+            <MensajeResultado resultado={null} enviando esperando="Enviando la prueba…" />
+          </Ejemplo>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="ayuda-y-estados"
+        origen={
+          <>
+            Tres textos que no se mezclan (<code>compartidos.tsx</code>): <code>Ayuda</code> explica una sección,{" "}
+            <code>Vacio</code> dice que no hay nada y <code>NoDisponible</code>, que algo no se puede usar ahora y por
+            qué.
+          </>
+        }
+      >
+        <div className="ejemplos">
+          <Ejemplo nombre={<code>Ayuda</code>}>
+            <Ayuda>Lo que la caja intenta mantener. Se cambia aquí y se guarda en la estación.</Ayuda>
+          </Ejemplo>
+          <Ejemplo nombre={<code>Vacio</code>}>
+            <Vacio>Todavía no hay ningún cultivo.</Vacio>
+          </Ejemplo>
+          <Ejemplo nombre={<code>NoDisponible</code>}>
+            <NoDisponible>La estación no responde: las consignas no se pueden cambiar hasta que vuelva.</NoDisponible>
+          </Ejemplo>
+          <Ejemplo
+            nombre={
+              <>
+                Ayuda de un campo: <code>small.ayuda</code>; un dato secundario: <code>.meta</code>
+              </>
+            }
+          >
+            <small className="ayuda">Entre 40 y 99 %.</small>
+            <p className="meta">192.168.1.40 · firmware 1.9.0 · descubierta por mDNS</p>
+          </Ejemplo>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="avisos"
+        origen={
+          <>
+            Las clases de estado no se mezclan: <code>.avisos</code> son los avisos de una estación,{" "}
+            <code>.alertas</code> sus alertas, <code>.advertencia</code> una advertencia suelta de una página y{" "}
+            <code>.error</code> el texto de un campo que no vale.
+          </>
+        }
+      >
+        <div className="ejemplos">
+          <Ejemplo nombre={<code>ul.avisos</code>}>
+            <ul className="avisos">
+              <li>SCD40: sin lectura válida (desde hace 40 s)</li>
+              <li className="grave">Atomizador A: apagado por tiempo máximo encendido</li>
+            </ul>
+          </Ejemplo>
+          <Ejemplo nombre={<code>ul.alertas</code>}>
+            <ul className="alertas">
+              <li>
+                <strong>Humedad baja</strong> · 78 % durante 20 min · desde hace 25 min
+              </li>
+              <li className="grave">
+                <strong>Sin conexión</strong> · La estación no responde · desde hace 2 h
+              </li>
+            </ul>
+          </Ejemplo>
+          <Ejemplo nombre={<code>p.advertencia</code>}>
+            <p className="advertencia">La semana «2026-W60» no existe: se enseña la última.</p>
+          </Ejemplo>
+          <Ejemplo nombre={<code>p.error</code>}>
+            <p className="error">La última copia automática falló: no hay sitio en el disco.</p>
+          </Ejemplo>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="seccion"
+        origen={
+          <>
+            <code>Seccion</code> (<code>compartidos.tsx</code>): <code>&lt;section id&gt;</code> con su título, las
+            acciones a la derecha del título y la ayuda debajo. Todas las secciones de esta página lo son.
+          </>
+        }
+      >
+        <div className="ejemplos">
+          <Ejemplo nombre="Con acciones y ayuda">
+            <Seccion
+              titulo="Eventos"
+              nivel={3}
+              acciones={
+                <a href="#seccion" className="enlace-panel">
+                  Ver todos →
+                </a>
+              }
+              ayuda={<Ayuda>Lo último que ha pasado en la caja.</Ayuda>}
+            >
+              <Vacio>No hay eventos en este periodo.</Vacio>
+            </Seccion>
+          </Ejemplo>
+          <Ejemplo nombre="Solo con título">
+            <Seccion titulo="Mantenimiento" nivel={3}>
+              <p className="meta">El contenido de la sección.</p>
+            </Seccion>
+          </Ejemplo>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="tarjetas"
+        origen={
+          <>
+            <code>.tarjeta</code>: una caja de papel con <code>.tarjeta-cabecera</code> (título e insignia),{" "}
+            <code>dl.medidas</code> y <code>.pie-tarjeta</code>. <code>.tarjeta.caducada</code> es el último estado
+            conocido de algo que ya no responde.
+          </>
+        }
+      >
+        <ul className="estaciones">
+          <li className="tarjeta">
+            <div className="tarjeta-cabecera">
+              <h3>
+                <a href="#tarjetas">caja1</a>
+              </h3>
+              <Insignia tono="bien">conectada</Insignia>
+            </div>
+            <p className="meta">192.168.1.40 · firmware 1.9.0</p>
+            <dl className="medidas">
+              <div>
+                <dt>Humedad</dt>
+                <dd>
+                  91,2<small> %</small>
+                </dd>
+                <dd className="frente-consigna">en consigna</dd>
+                <dd className="objetivo-medida">objetivo 90 ± 3 %</dd>
+              </div>
+              <div>
+                <dt>CO₂</dt>
+                <dd>
+                  860<small> ppm</small>
+                </dd>
+                <dd className="frente-consigna fuera">por encima</dd>
+                <dd className="objetivo-medida">máximo 800 ppm</dd>
+              </div>
+              <div>
+                <dt>Temperatura</dt>
+                <dd>
+                  19,6<small> °C</small>
+                </dd>
+                <dd className="frente-consigna">en consigna</dd>
+                <dd className="objetivo-medida">objetivo 19,5 ± 1 °C</dd>
+              </div>
+            </dl>
+            <ul className="actuadores">
+              <li className="actuador encendido">
+                <span>Ventilador</span> <span className="estado">encendido</span>{" "}
+                <span className="detalle">renovando el aire</span>
+              </li>
+              <li className="actuador">
+                <span>Atomizador A</span> <span className="estado">apagado</span>
+              </li>
+            </ul>
+            <div className="pie-tarjeta">
+              <span className="enlaces-tarjeta">
+                <a href="#tarjetas" className="enlace-panel">
+                  Panel e histórico →
+                </a>
+              </span>
+            </div>
+          </li>
+          <li className="tarjeta caducada">
+            <div className="tarjeta-cabecera">
+              <h3>
+                <a href="#tarjetas">caja2</a>
+              </h3>
+              <Insignia tono="grave">sin conexión</Insignia>
+            </div>
+            <p className="meta">Último estado conocido, de hace 2 h.</p>
+            <dl className="medidas">
+              <div>
+                <dt>Humedad</dt>
+                <dd>
+                  88,0<small> %</small>
+                </dd>
+              </div>
+              <div>
+                <dt>CO₂</dt>
+                <dd>
+                  640<small> ppm</small>
+                </dd>
+              </div>
+              <div>
+                <dt>Temperatura</dt>
+                <dd>
+                  18,9<small> °C</small>
+                </dd>
+              </div>
+            </dl>
+          </li>
+        </ul>
+      </Pieza>
+
+      <Pieza
+        id="tabla"
+        origen={
+          <>
+            Una <code>&lt;table&gt;</code> sin clase ya lleva el estilo: sin bordes verticales, cifras alineadas y el{" "}
+            <code>&lt;caption&gt;</code> encima. Si puede ser ancha o larga, va dentro de{" "}
+            <code>.tabla-desplazable</code> para que se desplace ella y no la página.
+          </>
+        }
+      >
+        <div className="tabla-desplazable">
+          <table>
+            <caption>Cosechas del cultivo, por oleada</caption>
+            <thead>
+              <tr>
+                <th scope="col">Oleada</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Peso</th>
+                <th scope="col">Días desde el inicio</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">1.ª</th>
+                <td>21 nov</td>
+                <td>412 g</td>
+                <td>24</td>
+              </tr>
+              <tr>
+                <th scope="row">2.ª</th>
+                <td>2 dic</td>
+                <td>268 g</td>
+                <td>35</td>
+              </tr>
+              <tr>
+                <th scope="row">3.ª</th>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="campos"
+        origen={
+          <>
+            Un campo es <code>.campo</code> (etiqueta, control y ayuda) dentro de una rejilla <code>.campos</code>. Con
+            unidad, el control va en <code>.con-unidad</code>. <code>.cambiado</code> marca lo que aún no se ha
+            enviado e <code>.invalido</code> lo que no vale. Un grupo es un <code>&lt;fieldset&gt;</code> con su{" "}
+            <code>&lt;legend&gt;</code>.
+          </>
+        }
+      >
+        {/* Un formulario que no se envía a ningún sitio: solo enseña los campos. */}
+        <form className="formulario-consignas" action={RUTA + "#campos"} method="get">
+          <fieldset>
+            <legend>Humedad</legend>
+            <p className="ayuda">La ayuda del grupo: qué hace la caja con estos valores.</p>
+            <div className="campos">
+              <div className="campo">
+                <label htmlFor="ej-objetivo">Objetivo</label>
+                <div className="con-unidad">
+                  <input id="ej-objetivo" type="number" defaultValue={90} aria-describedby="ej-objetivo-ayuda" />
+                  <span className="unidad">%</span>
+                </div>
+                <small id="ej-objetivo-ayuda" className="ayuda">
+                  Entre 40 y 99 %.
+                </small>
+              </div>
+              <div className="campo cambiado">
+                <label htmlFor="ej-banda">Banda (cambiado)</label>
+                <div className="con-unidad">
+                  <input id="ej-banda" type="number" defaultValue={4} aria-describedby="ej-banda-ayuda" />
+                  <span className="unidad">%</span>
+                </div>
+                <small id="ej-banda-ayuda" className="ayuda">
+                  Antes: 3 %.
+                </small>
+              </div>
+              <div className="campo invalido">
+                <label htmlFor="ej-maximo">CO₂ máximo (no vale)</label>
+                <div className="con-unidad">
+                  <input
+                    id="ej-maximo"
+                    type="number"
+                    defaultValue={90000}
+                    aria-invalid="true"
+                    aria-describedby="ej-maximo-ayuda"
+                  />
+                  <span className="unidad">ppm</span>
+                </div>
+                <small id="ej-maximo-ayuda" className="error">
+                  Entre 400 y 5000 ppm.
+                </small>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Otros controles</legend>
+            <div className="campos">
+              <div className="campo">
+                <label htmlFor="ej-nombre">Texto</label>
+                <input id="ej-nombre" type="text" defaultValue="Gírgola de ejemplo" />
+              </div>
+              <div className="campo">
+                <label htmlFor="ej-especie">Desplegable</label>
+                <select id="ej-especie" defaultValue="girgola">
+                  <option value="girgola">Gírgola (Pleurotus ostreatus)</option>
+                  <option value="shiitake">Shiitake (Lentinula edodes)</option>
+                </select>
+              </div>
+              <div className="campo">
+                <label htmlFor="ej-fecha">Fecha</label>
+                <input id="ej-fecha" type="date" defaultValue="2026-12-05" />
+              </div>
+              <div className="campo">
+                <label htmlFor="ej-nota">Texto largo</label>
+                <textarea id="ej-nota" rows={3} defaultValue="Primordios en los dos bloques." />
+              </div>
+              <div className="campo">
+                <label htmlFor="ej-inactivo">Desactivado</label>
+                <input id="ej-inactivo" type="text" defaultValue="No se puede cambiar" disabled />
+              </div>
+            </div>
+            <div className="casilla">
+              <input id="ej-casilla" type="checkbox" defaultChecked aria-describedby="ej-casilla-ayuda" />
+              <div>
+                <label htmlFor="ej-casilla">Esta caja lleva calentador</label>
+                <small id="ej-casilla-ayuda" className="ayuda">
+                  <code>.casilla</code>: la casilla a la izquierda, y a su lado la etiqueta con su ayuda.
+                </small>
+              </div>
+            </div>
+          </fieldset>
+          <Ejemplo
+            nombre={
+              <>
+                <code>.fila</code>: etiqueta, campo y botón en una línea; el campo se lleva el sitio que sobra
+              </>
+            }
+          >
+            <div className="fila">
+              <label htmlFor="ej-direccion">Dirección</label>
+              <input id="ej-direccion" type="text" placeholder="setops-caja1.local" />
+              <button type="button">Añadir</button>
+            </div>
+          </Ejemplo>
+        </form>
+      </Pieza>
+
+      <Pieza
+        id="pestanas"
+        origen={
+          <>
+            <code>NavLateral</code> (<code>nav-lateral.tsx</code>) dentro de <code>.barra-pestanas</code>: las
+            subpáginas de una estación o de un cultivo. Son enlaces, y la página sabe cuál es la actual: funcionan
+            sin JavaScript. A su derecha, <code>.botones-panel</code> con las acciones de la página.
+          </>
+        }
+      >
+        <div className="barra-pestanas">
+          <NavLateral
+            etiqueta="Pestañas de ejemplo"
+            paginas={(
+              [
+                ["resumen", "Resumen"],
+                ["fases", "Fases"],
+                ["diario", "Diario"],
+              ] as const
+            ).map(([id, titulo]) => ({
+              id,
+              titulo,
+              href: `${RUTA}${id === "resumen" ? "" : `?pestana=${id}`}#pestanas`,
+              actual: id === pestana,
+              secciones: [],
+            }))}
+          />
+          <span className="botones-panel">
+            <a href="#pestanas" className="boton secundario pequeno">
+              Una acción
+            </a>
+          </span>
+        </div>
+        <p className="meta" data-pestana-actual={pestana}>
+          Contenido de la pestaña «{pestana === "resumen" ? "Resumen" : pestana === "fases" ? "Fases" : "Diario"}».
+        </p>
+      </Pieza>
+
+      <Pieza
+        id="panel-derecho"
+        origen={
+          <>
+            <code>PanelDerecho</code> y <code>EnlacePanel</code> (<code>panel-derecho.tsx</code>): algo que se hace
+            sin salir de la pantalla. Lo abre <code>?panel=</code> en la URL, así que funciona sin JavaScript; con
+            él, se cierra con Escape y su ancho se cambia arrastrando el borde.
+          </>
+        }
+      >
+        <div className="fila">
+          <EnlacePanel ruta={RUTA} parametros={parametros} panel="ejemplo">
+            Abrir el panel derecho
+          </EnlacePanel>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="confirmacion"
+        origen={
+          <>
+            El modal de <code>dialogo-confirmar.tsx</code>, uno para todo lo que pregunta antes de hacer algo:{" "}
+            <code>useConfirmacion()</code> dentro de un manejador y <code>BotonConfirmar</code> para enviar un
+            formulario. Sin JavaScript, <code>BotonConfirmar</code> es un desplegable con el botón dentro.
+          </>
+        }
+      >
+        <div className="ejemplos">
+          <Ejemplo nombre={<code>useConfirmacion()</code>}>
+            <EjemploConfirmacion />
+          </Ejemplo>
+          <Ejemplo nombre={<code>BotonConfirmar</code>}>
+            <div className="fila">
+              <EjemploBotonConfirmar />
+            </div>
+          </Ejemplo>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="tareas"
+        origen={
+          <>
+            <code>ListaTareas</code> (<code>tareas.tsx</code>): el borde izquierdo dice cuándo toca cada una (vencida,
+            hoy, próxima, sin fecha, hecha). Con <code>compacta</code>, solo marcar hecha. Aquí no se pueden pulsar:
+            sus botones actúan sobre tareas de verdad.
+          </>
+        }
+      >
+        <div className="ejemplos">
+          <Ejemplo nombre="Completa">
+            <div inert>
+              <ListaTareas tareas={TAREAS} ahora_s={AHORA_S} zona={ZONA} />
+            </div>
+          </Ejemplo>
+          <Ejemplo nombre={<code>compacta</code>}>
+            <div inert>
+              <ListaTareas tareas={TAREAS.slice(0, 3)} ahora_s={AHORA_S} zona={ZONA} compacta />
+            </div>
+          </Ejemplo>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="flujo"
+        origen={
+          <>
+            <code>FlujoReceta</code> (<code>flujo-receta.tsx</code>): las fases de una receta en fila, unidas por
+            flechas, con los cultivos que están en cada una. <code>actual</code> resalta una fase. El ejemplo no se
+            puede pulsar: sus cultivos no existen.
+          </>
+        }
+      >
+        <div inert>
+          <FlujoReceta recetaId="ejemplo" nombre="Gírgola en paja" nodos={NODOS} actual={1} />
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="minigrafica"
+        origen={
+          <>
+            <code>Minigrafica</code> (<code>minigrafica.tsx</code>): las últimas 24 h de una magnitud, sin ejes, junto
+            a su valor. El dibujo es decorativo; lo que dice va en un texto para lectores de pantalla.
+          </>
+        }
+      >
+        <dl className="medidas">
+          {(
+            [
+              ["Humedad", "humedad_pct", "%", 0, 4, "hr", "91,2"],
+              ["CO₂", "co2_ppm", "ppm", 0, 200, "co2", "720"],
+              ["Temperatura", "temperatura_c", "°C", 1, 2, "temp", "19,6"],
+            ] as const
+          ).map(([titulo, campo, unidad, decimales, minimoRango, tono, valor]) => (
+            <div key={campo}>
+              <dt>{titulo}</dt>
+              <dd>
+                {valor}
+                <small> {unidad}</small>
+              </dd>
+              <dd className="mini">
+                <Minigrafica
+                  serie={PUNTOS.map((p) => ({ t: p.t, v: p[campo] }))}
+                  desde_s={AHORA_S - DIA_S}
+                  hasta_s={AHORA_S}
+                  unidad={unidad}
+                  decimales={decimales}
+                  minimoRango={minimoRango}
+                  tono={tono}
+                />
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="meta">
+          Tonos: <code>hr</code>, <code>co2</code> y <code>temp</code>.
+        </p>
+      </Pieza>
+
+      <Pieza
+        id="grafica"
+        origen={
+          <>
+            <code>Grafica</code> (<code>grafica.tsx</code>): una serie con su consigna (banda, máximo o ninguna), el
+            resumen en texto y la tabla por horas desplegable. Un hueco en los datos se deja en blanco, no se une.
+          </>
+        }
+      >
+        <div className="graficas">
+          <Grafica
+            titulo="Humedad relativa"
+            unidad="%"
+            decimales={1}
+            minimoRango={10}
+            campo="humedad_pct"
+            consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" }}
+            tono="hr"
+            puntos={PUNTOS}
+            desde_s={AHORA_S - DIA_S}
+            hasta_s={AHORA_S}
+            cubo_s={CUBO_S}
+            zona={ZONA}
+          />
+          <Grafica
+            titulo="CO₂"
+            unidad="ppm"
+            decimales={0}
+            minimoRango={200}
+            campo="co2_ppm"
+            consigna={{ tipo: "maximo", maximo: "co2_maximo_ppm" }}
+            tono="co2"
+            puntos={PUNTOS}
+            desde_s={AHORA_S - DIA_S}
+            hasta_s={AHORA_S}
+            cubo_s={CUBO_S}
+            zona={ZONA}
+          />
+          <Grafica
+            titulo="Temperatura (sin datos)"
+            unidad="°C"
+            decimales={1}
+            minimoRango={4}
+            id="ejemplo-sin-datos"
+            serie={[]}
+            consigna={{ tipo: "ninguna" }}
+            tono="temp"
+            puntos={[]}
+            desde_s={AHORA_S - DIA_S}
+            hasta_s={AHORA_S}
+            cubo_s={CUBO_S}
+            zona={ZONA}
+          />
+        </div>
+      </Pieza>
+
+      {panel === "ejemplo" ? (
+        <PanelDerecho id="ejemplo" titulo="Panel de ejemplo" subtitulo="Lo que se hace sin salir de la pantalla" ruta={RUTA} parametros={parametros}>
+          <section>
+            <p className="ayuda-seccion">
+              Aquí va el contenido: un formulario, casi siempre. Se cierra con «Cerrar», con Escape o pulsando fuera,
+              y su ancho se cambia arrastrando el borde izquierdo.
+            </p>
+            <Vacio>El panel de ejemplo no tiene nada que guardar.</Vacio>
+          </section>
+        </PanelDerecho>
+      ) : null}
+    </>
+  );
+}

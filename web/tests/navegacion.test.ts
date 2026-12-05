@@ -415,11 +415,12 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(proximosPasos(1)).toHaveLength(1);
   });
 
-  it("Sistema tiene sus cinco secciones, con el alta, los canales, el informe, la copia y el enlace a Cableado", () => {
+  it("Sistema tiene sus seis secciones, con el alta, los canales, el informe, la copia y los enlaces a Cableado y al catálogo", () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = pintar(Sistema());
     const titulos = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Copia de seguridad", "Montaje"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Copia de seguridad", "Montaje", "Para tocar el código"]);
+    expect(html).toContain('href="/sistema/componentes"');
     expect(html).toContain("Hay 1 estación dada de alta.");
     expect(html).toContain('id="direccion"');
     expect(html).toContain("Enviar notificación de prueba");

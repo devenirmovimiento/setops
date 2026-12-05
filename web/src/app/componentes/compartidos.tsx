@@ -1,7 +1,8 @@
 // Piezas que se repiten en todas las pantallas: el resultado de una acción, la ayuda de una
 // sección, el estado vacío, lo que no se puede usar ahora, la sección con su título y la
 // insignia de estado. Sin hooks ni "use client": sirven igual en el servidor y dentro de un
-// formulario del navegador. Sus clases están en el bloque 4 de globals.css.
+// formulario del navegador. Sus clases están en
+// src/app/estilos/componentes/mensajes.css y se enseñan en /sistema/componentes.
 
 import type { ReactNode } from "react";
 import type { Vista } from "@/lib/vista";

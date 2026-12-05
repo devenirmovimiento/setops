@@ -270,15 +270,37 @@ imagen también lo es: el servidor necesita `docker login ghcr.io` con un token 
 
 ## Estilos
 
-Todo el aspecto está en un solo archivo, `src/app/globals.css` (los tests lo leen por esa
-ruta: no se parte en varios), ordenado en bloques con su cabecera de comentario:
-**1. Variables** (colores de los dos temas y escalas), **2. Base** (elementos HTML sin
-clase: títulos, enlaces, tablas, `label`, `fieldset`/`legend`, `summary`, campos y
-botones), **3. Estructura** (página, cabecera, pie, navegación y grupos del panel),
-**4. Componentes** (tarjetas, avisos, medidas, botones, gráficas, tablas y formularios),
-**5. Páginas** (lo que solo usa una) y **6. Móvil** (las `@media` de pantallas estrechas,
-siempre al final). Lo nuevo va en su bloque; si algo vale para todos los elementos de un
-tipo, va en la base y no en una regla por contexto.
+El aspecto está repartido en hojas, en `src/app/estilos/`. `src/app/globals.css` es solo el
+índice: las importa en el orden de la cascada, en seis bloques con su cabecera de
+comentario, y no lleva reglas propias.
+
+| Bloque | Hojas | Qué va |
+|---|---|---|
+| **1. Variables** | `variables.css` | Colores de los dos temas y escalas. |
+| **2. Base** | `base.css` | Elementos HTML sin clase: títulos, enlaces, tablas, `label`, `fieldset`/`legend`, `summary`, campos, botones y animaciones. |
+| **3. Estructura** | `estructura/*.css` | Página, barra lateral, panel de una estación, panel derecho, migas y subnavegación. |
+| **4. Componentes** | `componentes/*.css` | Lo que se repite entre páginas, una hoja por familia: mensajes, tarjetas, avisos, medidas, botones, confirmación, gráficas, tablas, campos, tareas… |
+| **5. Páginas** | `paginas/*.css` | Lo que solo usa una página, una hoja por página. |
+| **6. Móvil** | `movil.css` | Todas las `@media (max-width: …)`. |
+
+Dónde va lo nuevo:
+
+- Una regla va en la hoja de su componente o de su página; si algo vale para todos los
+  elementos de un tipo, va en `base.css` y no en una regla por contexto.
+- Un componente o una página nuevos estrenan hoja (`componentes/<familia>.css`,
+  `paginas/<pagina>.css`), que se añade al índice dentro de su bloque. Así dos cambios a
+  la vez no tocan el mismo archivo.
+- **Lo de pantallas estrechas va siempre en `movil.css`**, la última hoja, para que mande
+  sobre todo lo anterior: ninguna otra hoja lleva `@media (max-width: …)`. (Las `@media` que
+  no son de móvil, como `prefers-reduced-motion` o `min-width`, van con su regla.)
+- Dentro de un bloque el orden de las hojas es el de la cascada: a igual especificidad
+  gana la que se importa después. Una hoja nueva va al final de su bloque.
+- No hay más CSS que este: ni módulos CSS ni hojas importadas desde un componente.
+
+Los tests leen todas las hojas, en el orden del índice (`tests/hojas.ts`), y
+`tests/escalas.test.ts` comprueba además lo de arriba: el orden de los bloques, que cada
+hoja está en el directorio de su bloque, que el índice importa todas las de `estilos/` una
+vez y no lleva reglas, y que lo de móvil solo está en `movil.css`.
 
 Los tamaños de letra, los espaciados (`gap`, `padding`, `margin`) y los radios salen de
 estas escalas de `:root`:
@@ -305,7 +327,7 @@ columna y encoge con ella. Un botón desactivado lleva el cursor de «no disponi
 ### Componentes compartidos
 
 Lo que se repite en todas las pantallas sale de `src/app/componentes/compartidos.tsx`, con
-sus clases en el bloque 4 de `globals.css`. No se vuelve a escribir a mano:
+sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escribir a mano:
 
 | Componente | Clase | Para qué |
 |---|---|---|
@@ -321,6 +343,17 @@ instalación) comparten `useBaseEditable` (`src/app/componentes/usar-base-editab
 que confirma la estación pasa a ser la base, y si cambia por otro lado sin nada a medio
 editar, el formulario se pone al día. Su lógica, sin React, está en `ponerAlDia`, con tests
 en `tests/componentes-compartidos.test.ts`.
+
+**Catálogo de componentes** (`/sistema/componentes`, enlazado desde «Sistema»): una página
+que enseña cada pieza compartida con sus variantes y con datos de ejemplo fijos: botones,
+insignias, `MensajeResultado`, `Ayuda`, `Vacio`, `NoDisponible`, avisos, `Seccion`,
+tarjetas, tabla, campos de formulario, pestañas, panel derecho, modal de confirmación,
+lista de tareas, flujo de fases, minigráfica y gráfica. Es la referencia antes de hacer una
+pantalla, y **lo nuevo que sea reutilizable se añade ahí**: una entrada en
+`src/app/sistema/componentes/secciones.ts` y su sección en `page.tsx`
+(`tests/catalogo.test.ts` falla si un componente de `compartidos.tsx` no sale). Nada de lo
+que se pulsa en el catálogo cambia datos: los ejemplos que actuarían sobre tareas o cultivos
+de verdad van dentro de un `inert`.
 
 Las clases de estado no se mezclan: `.avisos` (ámbar) son los avisos de una estación,
 `.advertencia` una advertencia suelta de una página y `.error` el texto de un campo inválido;
@@ -346,7 +379,7 @@ de lo que se toca de vez en cuando:
 |---|---|---|
 | **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha, el flujo de fases y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar |
-| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`) | El mantenimiento, la configuración y el registro de cada caja, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`) | El mantenimiento, la configuración y el registro de cada caja, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
 Cada entrada lleva delante su **icono** (`icono-nav.tsx`, SVG propios, sin librería); las de
 una estación, sus **siglas** («Caja 1 · Gírgola» → «C1», «primula» → «PR»). La barra se
@@ -844,7 +877,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   servidor, así que funciona sin JavaScript y también en `/entrar`, sin sesión: guarda la
   cookie `setops_tema` (`claro` u `oscuro`, un año, `path=/`, `SameSite=Lax`; «Auto» la
   borra) y el servidor pinta `data-tema` en `<html>` ya en el primer HTML, sin parpadeo.
-  Los colores son variables de `src/app/globals.css`: en `:root` van los valores claros y,
+  Los colores son variables de `src/app/estilos/variables.css`: en `:root` van los valores claros y,
   dentro de `@supports (color: light-dark(...))`, cada una como
   `light-dark(<claro>, <oscuro>)`; `color-scheme` decide cuál se usa. Un navegador sin
   `light-dark()` se queda en claro. Los tests comprueban el contraste de los dos temas y
@@ -1079,7 +1112,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Anotar**: se elige el tipo (cuatro botones) y el formulario enseña solo sus campos, con
   su ejemplo y su ayuda; en una cosecha, el peso y la oleada van delante del comentario. Tras
   anotar, vuelve entero a «Nota».
-- **Animaciones** (bloque 2 de `globals.css`, variables `--mov-rapido`, `--mov`, `--curva`).
+- **Animaciones** (`src/app/estilos/base.css`, variables `--mov-rapido`, `--mov`, `--curva`).
   Cortas y con un motivo: el panel derecho entra desde su borde y su fondo se aclara; lo que
   llega por una acción (el resultado, una tarea nueva, los campos del tipo de anotación, lo
   que despliega un `<details>`) entra con un pequeño desplazamiento; la barra lateral se
@@ -1473,7 +1506,7 @@ más la sonda DS18B20 opcional del sustrato en el GPIO 4, con su resistencia de 
 confirmar con las piezas reales, como el resto de `docs/hardware.md`.
 
 Todo sale de `src/lib/cableado/datos.ts`, donde los GPIO se escriben una sola vez:
-`svg.ts` dibuja el esquema (SVG sin dependencias, con los colores de `globals.css`),
+`svg.ts` dibuja el esquema (SVG sin dependencias, con los colores de `estilos/variables.css`),
 `tabla.ts` saca la tabla y `npm run esquemas` escribe los mismos esquemas en
 `docs/esquemas/` (tres SVG y `conexiones.md`), que se versionan. Tras cambiar los datos,
 ejecuta `npm run esquemas` y sube el resultado: `tests/cableado.test.ts` falla si esos

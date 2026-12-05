@@ -23,7 +23,7 @@ function haceDesdeAhora(t_s: number): string {
 
 /**
  * Administración de la web, lo que no hace falta en el uso diario: alta de estaciones,
- * canales de alerta, copia de seguridad y montaje de una caja.
+ * canales de alerta, copia de seguridad, montaje de una caja y el catálogo de componentes.
  */
 export default function Sistema() {
   const estaciones = listarEstaciones().length;
@@ -175,6 +175,14 @@ export default function Sistema() {
         <p className="ayuda-seccion">
           Para montar o revisar una caja: el esquema de conexión y la tabla de cables están en{" "}
           <Link href="/cableado">Cableado</Link>.
+        </p>
+      </section>
+
+      <section id="desarrollo" data-seccion-sistema="desarrollo">
+        <h2>Para tocar el código</h2>
+        <p className="ayuda-seccion">
+          Las piezas de la interfaz (botones, insignias, tarjetas, campos, gráficas…) con sus variantes están en el{" "}
+          <Link href="/sistema/componentes">catálogo de componentes</Link>.
         </p>
       </section>
     </>
