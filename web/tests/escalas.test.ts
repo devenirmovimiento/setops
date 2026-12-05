@@ -1,10 +1,13 @@
-// Sistema visual de globals.css: los tamaños de letra, los espaciados y los radios salen de
+// Sistema visual de los estilos: los tamaños de letra, los espaciados y los radios salen de
 // las escalas de :root (web/README.md, «Estilos»), no de valores escritos a mano en cada regla.
+// Se comprueban todas las hojas de src/app/estilos/, en el orden en el que las importa
+// globals.css (tests/hojas.ts).
 
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { INDICE, cssDelFuente, hojasEnDisco, leerEstilos, leerHojas, reglasEnElIndice } from "./hojas";
 
-const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+const hojas = leerHojas();
+const css = leerEstilos();
 const sinComentarios = css.replace(/\/\*[\s\S]*?\*\//g, "");
 
 /** Propiedades que tienen que usar la escala. */
@@ -105,7 +108,7 @@ const conEscala = todas.filter((d) => PROPIEDAD_CON_ESCALA.test(d.propiedad));
 const esExcepcion = (d: Declaracion) =>
   EXCEPCIONES.some((e) => e.selector === d.selector && e.propiedad === d.propiedad && e.valor === d.valor);
 
-describe("escalas de globals.css", () => {
+describe("escalas de los estilos", () => {
   it("define la escala de letra (5 pasos), la de espaciado (7) y los tres radios, de menor a mayor", () => {
     const rem = (prefijo: string) =>
       [...variables].filter(([n]) => n.startsWith(prefijo)).map(([, v]) => parseFloat(v.replace("rem", "")));
@@ -161,7 +164,7 @@ describe("escalas de globals.css", () => {
   });
 });
 
-describe("reglas base de globals.css", () => {
+describe("reglas base y orden de las hojas", () => {
   const reglaDe = (selector: string) => todas.filter((d) => d.selector === selector);
 
   it("input no lleva flex ni ancho mínimo: se los dan las filas que los necesitan", () => {
@@ -184,11 +187,56 @@ describe("reglas base de globals.css", () => {
     }
   });
 
-  it("los bloques del archivo van en orden y el móvil al final", () => {
-    const titulos = [...css.matchAll(/^ {3}(\d)\. (\S+)\./gm)].map((m) => `${m[1]}. ${m[2]}`);
-    expect(titulos).toEqual(["1. Variables", "2. Base", "3. Estructura", "4. Componentes", "5. Páginas", "6. Móvil"]);
-    const movil = css.indexOf("6. Móvil");
-    expect(css.indexOf("@media (max-width: 30rem)")).toBeGreaterThan(movil);
-    expect(css.indexOf("@media (max-width: 40rem)")).toBeGreaterThan(movil);
+  it("los bloques del índice van en orden y el móvil al final", () => {
+    const titulos = [...INDICE.matchAll(/^ {3}(\d)\. (\S+)\./gm)].map((m) => `${m[1]}. ${m[2]}`);
+    const BLOQUES = ["1. Variables", "2. Base", "3. Estructura", "4. Componentes", "5. Páginas", "6. Móvil"];
+    expect(titulos).toEqual(BLOQUES);
+    // Cada bloque importa al menos una hoja, y las hojas van agrupadas por bloque.
+    expect([...new Set(hojas.map((h) => h.bloque))]).toEqual(BLOQUES);
+    expect(hojas.at(-1)?.ruta).toBe("movil.css");
+    expect(hojas.filter((h) => h.bloque === "6. Móvil").map((h) => h.ruta)).toEqual(["movil.css"]);
+    const movil = css.indexOf(hojas.at(-1)!.css);
+    expect(css.indexOf("@media (max-width: 30rem)")).toBeGreaterThanOrEqual(movil);
+    expect(css.indexOf("@media (max-width: 40rem)")).toBeGreaterThanOrEqual(movil);
+  });
+
+  it("cada hoja está en el directorio de su bloque", () => {
+    const DONDE: Record<string, RegExp> = {
+      "1. Variables": /^variables\.css$/,
+      "2. Base": /^base\.css$/,
+      "3. Estructura": /^estructura\/[\w-]+\.css$/,
+      "4. Componentes": /^componentes\/[\w-]+\.css$/,
+      "5. Páginas": /^paginas\/[\w-]+\.css$/,
+      "6. Móvil": /^movil\.css$/,
+    };
+    for (const h of hojas) expect(h.ruta, `${h.ruta} en «${h.bloque}»`).toMatch(DONDE[h.bloque]);
+  });
+
+  it("el índice importa todas las hojas, una vez cada una, y no lleva reglas propias", () => {
+    const importadas = hojas.map((h) => h.ruta);
+    expect(importadas.length).toBeGreaterThan(20);
+    expect([...importadas].sort()).toEqual(hojasEnDisco());
+    expect(new Set(importadas).size).toBe(importadas.length);
+    expect(reglasEnElIndice()).toEqual([]);
+  });
+
+  it("no hay más CSS que el índice y sus hojas: nada queda fuera de estas comprobaciones", () => {
+    expect(cssDelFuente()).toEqual(["app/globals.css", ...hojasEnDisco().map((h) => `app/estilos/${h}`)].sort());
+  });
+
+  it("lo de pantallas estrechas va solo en la hoja de móvil, y ninguna hoja importa otra", () => {
+    for (const h of hojas) {
+      const sinComentar = h.css.replace(/\/\*[\s\S]*?\*\//g, "");
+      expect(sinComentar, h.ruta).not.toMatch(/@import/);
+      if (h.ruta !== "movil.css") expect(sinComentar, h.ruta).not.toMatch(/@media[^{]*max-width/);
+      expect(sinComentar.trim().length, h.ruta).toBeGreaterThan(0);
+    }
+  });
+
+  it("el lector del índice detecta una regla suelta, una hoja sin importar y el bloque de cada hoja", () => {
+    const indice = '/* ===\n   4. Componentes. Piezas.\n   === */\n@import "./estilos/componentes/tarjetas.css";\n.suelta { color: var(--tinta); }\n';
+    expect(reglasEnElIndice(indice)).toEqual([".suelta { color: var(--tinta); }"]);
+    expect(leerHojas(indice).map((h) => [h.bloque, h.ruta])).toEqual([["4. Componentes", "componentes/tarjetas.css"]]);
+    expect(hojasEnDisco()).toContain("componentes/tarjetas.css");
   });
 });

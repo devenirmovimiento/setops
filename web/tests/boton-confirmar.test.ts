@@ -1,10 +1,10 @@
 // Confirmación en dos pasos (src/app/componentes/boton-confirmar.tsx): el botón que envía
 // va dentro de un <details> cerrado, así que sin JavaScript hace falta abrirlo primero.
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
+import { leerEstilos } from "./hojas";
 
 async function accion(): Promise<void> {}
 
@@ -55,7 +55,7 @@ describe("BotonConfirmar", () => {
   });
 
   it("el summary y el botón miden al menos 44 px en el móvil", () => {
-    const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+    const css = leerEstilos();
     const movil = css.slice(css.indexOf("@media (max-width: 40rem)"));
     expect(movil).toMatch(/\.boton-confirmar summary \{[^}]*min-height: 44px/);
     // «Sí, borrar» es un <button> normal: le alcanza la regla general.

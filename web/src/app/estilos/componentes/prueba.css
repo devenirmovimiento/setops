@@ -1,0 +1,62 @@
+/* 4. Componentes · Prueba de salidas (`.seccion-prueba`, `.tabla-prueba`). */
+
+/* main es una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
+.seccion-prueba {
+  min-width: 0;
+}
+
+.formulario-prueba {
+  display: grid;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.formulario-prueba .campo {
+  max-width: 44rem;
+}
+
+.aviso-prueba {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  max-width: 44rem;
+}
+
+.tabla-prueba {
+  max-height: none;
+  overflow-x: auto;
+}
+
+.tabla-prueba table {
+  font-size: var(--letra-pequena);
+}
+
+/* Cada fila lleva botones: más aire y una raya que se ve entre ellos. */
+.tabla-prueba th,
+.tabla-prueba td {
+  padding: var(--espacio-3) var(--espacio-4) var(--espacio-3) 0;
+  border-bottom: 1px solid var(--borde-campo);
+}
+
+.tabla-prueba tr[data-encendido="si"] th[scope="row"] {
+  color: var(--musgo);
+}
+
+.tabla-prueba .fila {
+  flex-wrap: nowrap;
+}
+
+.tabla-prueba button {
+  white-space: nowrap;
+}
+
+.tabla-prueba .ayuda {
+  display: block;
+  margin-top: var(--espacio-2);
+}
+
+.ayuda-prueba {
+  max-width: 44rem;
+}

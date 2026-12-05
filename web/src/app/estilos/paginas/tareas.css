@@ -1,0 +1,64 @@
+/* 5. Páginas · Página /tareas: la rejilla, las del panel de inicio y los filtros por tipo. */
+
+/* Tareas (/tareas): las pendientes a un lado y apuntar una al otro; filtros por tipo. */
+.tareas-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--espacio-7);
+  align-items: start;
+}
+
+.tareas-pendientes {
+  display: grid;
+  gap: var(--espacio-6);
+}
+
+.tareas-pendientes section,
+.tareas-nueva,
+.tareas-del-panel {
+  display: grid;
+  gap: var(--espacio-4);
+  align-content: start;
+}
+
+.tareas-pendientes h2,
+.tareas-nueva h2,
+.tareas-del-panel h2,
+.tareas-del-panel p {
+  margin: 0;
+}
+
+.tareas-del-panel h2 {
+  flex: 1;
+}
+
+.tareas-del-panel .lista-tareas {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+}
+
+.filtros-tareas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
+.filtros-tareas a {
+  padding: var(--espacio-2) var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pildora);
+  background: var(--papel);
+  color: var(--tinta);
+  text-decoration: none;
+  font-size: var(--letra-pequena);
+}
+
+.filtros-tareas a:hover {
+  border-color: var(--musgo);
+}
+
+.filtros-tareas a[aria-current="page"] {
+  background: var(--musgo);
+  border-color: var(--musgo);
+  color: var(--papel);
+  font-weight: 600;
+}

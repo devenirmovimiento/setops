@@ -1,0 +1,53 @@
+/* 4. Componentes · Actuadores (`.actuadores`) y fallos de sensores (`.fallos`). */
+
+.actuadores,
+.fallos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.actuador {
+  display: grid;
+  grid-template-columns: 8.5rem 5.5rem minmax(0, 1fr);
+  gap: var(--espacio-3);
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--radio-pequeno);
+}
+
+.actuador .estado {
+  color: var(--suave);
+}
+
+.actuador .detalle {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.actuador.encendido {
+  background: var(--musgo-claro);
+}
+
+.actuador.encendido .estado {
+  color: var(--musgo);
+  font-weight: 600;
+}
+
+.actuador.alerta {
+  background: var(--ambar-claro);
+}
+
+/* Parada a propósito (pausa, fuera de servicio, entre repeticiones de una prueba). */
+.actuador.detenido .detalle {
+  font-style: italic;
+}
+
+.fallos li {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-2) var(--espacio-3);
+}

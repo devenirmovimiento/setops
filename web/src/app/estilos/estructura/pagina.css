@@ -1,0 +1,47 @@
+/* 3. Estructura · La página: las columnas de `body`, `main`, el pie y el ancho del texto corrido. */
+
+/* Una sola columna que puede encoger: sin minmax(0, …), una sección con algo ancho (un
+   desplegable con un texto largo, una tabla) ensancha toda la página en el móvil. */
+/* Con sesión, la página son dos columnas: la barra lateral (.cabecera) y el contenido, que
+   ocupa todo el ancho que quede, también en un monitor grande. Sin sesión (/entrar) no hay
+   barra y el contenido va centrado. */
+body.con-barra {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100vh;
+  /* Al plegar o desplegar la barra, el contenido se desliza a su sitio. */
+  transition: grid-template-columns var(--mov) var(--curva);
+}
+
+main {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: var(--espacio-6) var(--espacio-5) var(--espacio-7);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-7);
+  align-content: start;
+}
+
+body.con-barra main {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: var(--espacio-6) var(--espacio-7) var(--espacio-7);
+}
+
+/* El texto corrido no se estira con la pantalla: lo que se ensancha son las rejillas. */
+main p,
+main li {
+  max-width: 60rem;
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-4) var(--espacio-5);
+  padding: var(--espacio-5) var(--espacio-5);
+  border-bottom: 1px solid var(--borde);
+  background: var(--papel);
+}

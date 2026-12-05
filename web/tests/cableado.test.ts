@@ -9,6 +9,7 @@ import { CARPETA_ESQUEMAS, archivosEsquemas } from "../src/lib/cableado/archivos
 import { GPIO, I2C, VARIANTES, buscarBorne, esVariante, esquema, type Variante } from "../src/lib/cableado/datos";
 import { COLORES, COLORES_CABLE, esquemaSvg } from "../src/lib/cableado/svg";
 import { conexionesMarkdown, tablaConexiones } from "../src/lib/cableado/tabla";
+import { leerEstilos } from "./hojas";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const IDS = VARIANTES.map((v) => v.id);
@@ -222,8 +223,8 @@ describe("esquema SVG", () => {
     }
   });
 
-  it("los colores son variables CSS con el valor claro de globals.css como respaldo", () => {
-    const css = readFileSync(path.join(RAIZ, "web/src/app/globals.css"), "utf8");
+  it("los colores son variables CSS con el valor claro de los estilos como respaldo", () => {
+    const css = leerEstilos();
     const svg = esquemaSvg("atomizador-por-pulso");
     const pares = [...Object.values(COLORES), ...Object.values(COLORES_CABLE)];
     for (const [nombre, respaldo] of pares) {
@@ -236,7 +237,7 @@ describe("esquema SVG", () => {
   });
 
   it("los cables se distinguen del papel en los dos temas (3:1)", () => {
-    const css = readFileSync(path.join(RAIZ, "web/src/app/globals.css"), "utf8");
+    const css = leerEstilos();
     const luminancia = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => {
         const v = parseInt(hex.slice(i, i + 2), 16) / 255;

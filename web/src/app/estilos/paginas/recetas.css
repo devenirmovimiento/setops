@@ -1,0 +1,18 @@
+/* 5. Páginas · Recetas (/recetas) y la línea de tiempo de la página de un cultivo. */
+
+/* Recetas (src/app/recetas/) y la línea de tiempo de la página de un cultivo. */
+.linea-de-tiempo {
+  margin: 0;
+  max-width: 44rem;
+}
+
+.fases-receta {
+  margin: var(--espacio-3) 0 var(--espacio-3);
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.recetas .tarjeta h3 {
+  margin: 0;
+}

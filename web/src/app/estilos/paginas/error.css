@@ -1,0 +1,17 @@
+/* 5. Páginas · Páginas de «no encontrado» y de error. */
+
+/* Páginas de «no encontrado» y de error (not-found.tsx, error.tsx y global-error.tsx). */
+.pagina-error {
+  max-width: 40rem;
+}
+
+.pagina-error p {
+  margin: 0;
+}
+
+.botones-confirmar {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-5);
+  margin-top: var(--espacio-5);
+}

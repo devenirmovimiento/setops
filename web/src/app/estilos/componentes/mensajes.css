@@ -1,0 +1,138 @@
+/* 4. Componentes · Textos de apoyo y estados: `.meta`, `.ayuda`, `Vacio`, `NoDisponible`, `Insignia`, `MensajeResultado` y advertencias. */
+
+.refresco,
+.meta,
+.ayuda {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.refresco {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+/* La web ha dejado de traer datos nuevos: como los avisos de una estación. */
+.refresco-aviso {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-1) var(--espacio-3);
+  font-weight: 600;
+}
+
+button.pequeno {
+  padding: var(--espacio-1) var(--espacio-3);
+  font-size: var(--letra-pequena);
+}
+
+/* Ayuda de una sección (componente Ayuda de compartidos.tsx): qué es y para qué sirve. */
+.ayuda-seccion {
+  color: var(--suave);
+  max-width: 44rem;
+}
+
+/* Estado vacío (Vacio): aquí no hay nada todavía. Recuadro discontinuo, para no confundirlo
+   con la ayuda. */
+.vacio {
+  color: var(--suave);
+  max-width: 44rem;
+  border: 1px dashed var(--borde-campo);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+/* Lo que no se puede usar ahora, con el porqué (NoDisponible). */
+.no-disponible {
+  color: var(--suave);
+  max-width: 44rem;
+  border-left: 4px solid var(--borde-campo);
+  padding: var(--espacio-1) var(--espacio-4);
+}
+
+/* Insignia de estado (Insignia): píldora con texto, el color solo refuerza. */
+.insignia {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: var(--radio-pildora);
+  padding: 0 var(--espacio-3);
+  font-size: var(--letra-minima);
+  font-weight: 600;
+  line-height: 1.6;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.insignia-bien {
+  background: var(--musgo-claro);
+  color: var(--musgo);
+}
+
+.insignia-aviso {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+}
+
+.insignia-grave {
+  background: var(--rojo-claro);
+  color: var(--rojo);
+}
+
+.insignia-neutro {
+  background: var(--fondo);
+  color: var(--suave);
+}
+
+/* Resultado de una acción (MensajeResultado): bien en verde, mal en rojo, con borde a la
+   izquierda además del fondo. */
+.resultado {
+  border-radius: var(--radio-pequeno);
+  border-left: 4px solid var(--borde-campo);
+  padding: var(--espacio-3) var(--espacio-4);
+  max-width: 44rem;
+}
+
+.resultado p {
+  margin: 0;
+}
+
+/* El resultado de una acción entra: se nota que ha llegado algo nuevo. */
+.resultado,
+.aparece {
+  animation: entrar var(--mov) var(--curva);
+}
+
+.resultado-bien {
+  background: var(--musgo-claro);
+  border-left-color: var(--musgo);
+}
+
+.resultado-mal {
+  background: var(--rojo-claro);
+  border-left-color: var(--rojo);
+}
+
+.resultado ul {
+  margin: var(--espacio-2) 0 0;
+  padding-left: var(--espacio-6);
+  color: var(--rojo);
+}
+
+/* Algo que se cuenta y no es un resultado: un perfil cargado en el formulario. */
+.nota-perfil {
+  color: var(--musgo);
+  margin: 0;
+}
+
+/* Una advertencia suelta de una página (p. ej. una semana mal escrita en /informes). */
+.advertencia {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  max-width: 44rem;
+}

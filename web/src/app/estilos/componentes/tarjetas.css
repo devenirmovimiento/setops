@@ -1,0 +1,49 @@
+/* 4. Componentes · Tarjetas (`.tarjeta`), su cabecera y la fila de acciones. */
+
+.tarjeta {
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: var(--espacio-5) var(--espacio-5);
+  display: grid;
+  gap: var(--espacio-3);
+  align-content: start;
+  min-width: 0;
+}
+
+.acciones-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+.tarjeta-cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.tarjeta-cabecera h2 {
+  margin: 0;
+  flex: 1;
+}
+
+.tarjeta .meta {
+  margin: 0;
+}
+
+.tarjeta-cabecera a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tarjeta-cabecera a:hover {
+  text-decoration: underline;
+}
+
+/* Último estado conocido de una estación caída: atenuado sin bajar el contraste del texto. */
+.tarjeta.caducada {
+  background: var(--fondo);
+  border-style: dashed;
+  border-color: var(--borde-campo);
+}

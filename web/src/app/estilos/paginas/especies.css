@@ -1,0 +1,56 @@
+/* 5. Páginas · Catálogo de especies (/especies). */
+
+/* Catálogo de especies (src/app/especies/). */
+.especies .tarjeta h2 {
+  margin: 0;
+  font-size: var(--letra-titulo);
+}
+
+.aviso-valores,
+.aviso-fresca {
+  margin: 0;
+  max-width: 44rem;
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  font-size: var(--letra-pequena);
+}
+
+.aviso-valores {
+  background: var(--musgo-claro);
+}
+
+.aviso-fresca {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+}
+
+section > .aviso-valores {
+  margin: var(--espacio-4) 0;
+}
+
+.indice-especies ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--espacio-5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-5);
+}
+
+.tabla-especie {
+  font-size: var(--letra-pequena);
+}
+
+.ficha-especie {
+  margin: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.ficha-especie dt {
+  font-weight: 600;
+}
+
+.ficha-especie dd {
+  margin: 0;
+}

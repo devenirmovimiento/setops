@@ -1,0 +1,197 @@
+/* 5. Páginas · Cultivos (/cultivos y la página de un cultivo): datos, rendimiento, diario, fotos y programaciones. */
+
+/* Cultivos (src/app/cultivos/) y el cultivo en curso del panel. */
+.cultivos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: var(--espacio-5);
+}
+
+.tarjeta-cabecera h3 {
+  margin: 0;
+  flex: 1;
+}
+
+.tarjeta.en-curso {
+  border-left: 4px solid var(--musgo);
+}
+
+.datos-cultivo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3) var(--espacio-7);
+  margin: 0;
+}
+
+.datos-cultivo dt {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.datos-cultivo dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.notas-cultivo {
+  margin: 0;
+  white-space: pre-line;
+  max-width: 44rem;
+}
+
+/* Rendimiento de un cultivo: gráfico de barras por oleada (componentes/rendimiento-cultivo.tsx). */
+.rendimiento-cultivo {
+  min-width: 0;
+}
+
+.barras-oleadas {
+  margin: var(--espacio-4) 0 0;
+  max-width: 24rem;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+.barras-oleadas figcaption {
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.barras-oleadas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.barras-oleadas .base {
+  stroke: var(--borde-campo);
+  stroke-width: 1;
+}
+
+.barras-oleadas .barra rect {
+  fill: var(--musgo);
+}
+
+.barras-oleadas .barra.sin-oleada rect {
+  fill: var(--suave);
+}
+
+/* El tamaño de letra va en el atributo font-size del SVG: unidades del viewBox, que se escala con la figura. */
+.barras-oleadas text {
+  fill: var(--tinta);
+  font-variant-numeric: tabular-nums;
+}
+
+.barras-oleadas .eje {
+  fill: var(--suave);
+}
+
+/* Orden de la lista de cultivos cerrados. */
+.orden-cerrados {
+  margin: 0 0 var(--espacio-3);
+  font-size: var(--letra-pequena);
+}
+
+.formulario-cultivo {
+  display: grid;
+  gap: var(--espacio-4);
+  max-width: 44rem;
+}
+
+.formulario-cultivo input.corto {
+  flex: 0 1 12rem;
+  min-width: 10rem;
+}
+
+.tipos-anotacion {
+  border: none;
+  padding: 0;
+  background: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3) var(--espacio-5);
+}
+
+.tipos-anotacion legend {
+  font-size: var(--letra-pequena);
+  padding: 0;
+  margin-bottom: var(--espacio-2);
+}
+
+.diario .evento {
+  grid-template-columns: 8rem 7.5rem 1fr auto;
+}
+
+.diario .anotacion-fase .gravedad {
+  color: var(--musgo);
+}
+
+.diario .anotacion-cosecha .gravedad {
+  color: var(--ambar);
+}
+
+.diario .anotacion-incidencia .gravedad {
+  color: var(--rojo);
+}
+
+.diario .mensaje {
+  white-space: pre-line;
+}
+
+/* Fotos de una anotación (src/lib/fotos.ts): miniaturas en una fila propia bajo el texto,
+   cada una con su «Borrar…». El campo del formulario es componentes/campo-fotos.tsx. */
+.evento > .fotos-anotacion {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--espacio-4);
+}
+
+.fotos-anotacion li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  max-width: 100%;
+}
+
+.fotos-anotacion a {
+  display: block;
+  line-height: 0;
+}
+
+.fotos-anotacion img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+}
+
+.fotos-anotacion .boton-confirmar[open] {
+  max-width: 18rem;
+}
+
+.campo-fotos input[type="file"] {
+  max-width: 100%;
+}
+
+.campo-fotos .error-campo {
+  color: var(--rojo);
+}
+
+.programaciones {
+  margin-bottom: var(--espacio-5);
+}
+
+.editar-cultivo summary {
+  margin-bottom: var(--espacio-4);
+}

@@ -1,0 +1,15 @@
+/* 5. Páginas · La lista de estaciones y el resumen de la portada. */
+
+.estaciones {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: var(--espacio-5);
+}
+
+.resumen-portada {
+  margin: var(--espacio-3) 0 var(--espacio-4);
+  color: var(--suave);
+}

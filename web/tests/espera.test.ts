@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { leerEstilos } from "./hojas";
 
 const envio = vi.hoisted(() => ({ estado: { pending: false, data: null as FormData | null } }));
 vi.mock("react-dom", async (original) => ({
@@ -36,7 +37,7 @@ describe("esqueleto de navegación", () => {
 
   it("no lleva colores fijos ni estilos en línea, y su CSS usa solo variables sin animación", () => {
     expect(html).not.toMatch(/style=|#[0-9a-f]{3,8}\b|rgba?\(/i);
-    const reglas = [...leer("app/globals.css").matchAll(/([^{}]*\.esqueleto[^{}]*)\{([^}]*)\}/g)];
+    const reglas = [...leerEstilos().matchAll(/([^{}]*\.esqueleto[^{}]*)\{([^}]*)\}/g)];
     expect(reglas.length).toBeGreaterThan(0);
     for (const [, , cuerpo] of reglas) {
       expect(cuerpo).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|animation|transition|opacity/i);

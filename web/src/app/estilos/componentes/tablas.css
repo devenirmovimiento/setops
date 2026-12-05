@@ -1,0 +1,93 @@
+/* 4. Componentes · Tablas: la desplazable, «Clima del cultivo», arranques y la de una gráfica. */
+
+.tabla-desplazable {
+  max-height: 20rem;
+  overflow-y: auto;
+  margin-top: var(--espacio-3);
+}
+
+/* Tabla «Clima del cultivo»: ancha, se desplaza en horizontal dentro de su caja. */
+/* main es una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
+.clima-cultivo {
+  min-width: 0;
+}
+
+.tabla-clima {
+  max-height: none;
+  overflow-x: auto;
+}
+
+.tabla-clima table {
+  font-size: var(--letra-pequena);
+}
+
+.tabla-clima td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabla-clima thead th {
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+  font-weight: 600;
+  vertical-align: bottom;
+  min-width: 5.5rem;
+}
+
+.tabla-clima th[scope="row"] {
+  min-width: 9rem;
+}
+
+/* Arranques de la placa: el motivo es texto, no una cifra. */
+.tabla-arranques th[scope="row"] {
+  min-width: 3rem;
+}
+
+.tabla-arranques td:first-of-type {
+  text-align: left;
+  white-space: normal;
+}
+
+.tabla-clima th .desde {
+  display: block;
+  font-weight: 400;
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.tabla-clima .extremos,
+.tabla-clima .no-disponible {
+  color: var(--suave);
+}
+
+.tabla-clima tfoot th,
+.tabla-clima tfoot td {
+  font-weight: 600;
+  border-bottom: 0;
+}
+
+.nota-clima {
+  margin-top: var(--espacio-3);
+}
+
+/* La tabla de una gráfica tiene muchas filas: más apretada que las demás. */
+.tabla-grafica th,
+.tabla-grafica td {
+  padding: var(--espacio-1) var(--espacio-5) var(--espacio-1) 0;
+}
+
+.tabla-grafica td {
+  text-align: right;
+}
+
+.tabla-grafica th[scope="row"] {
+  font-weight: 400;
+}
+
+.resumen-actividad {
+  margin: var(--espacio-2) 0 var(--espacio-2);
+  padding: 0;
+  list-style: none;
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}

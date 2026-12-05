@@ -1,0 +1,38 @@
+/* 4. Componentes · Formulario de anotar en el diario: los tipos de anotación y sus campos. */
+
+/* Tipos de anotación: cuatro botones de los que hay uno elegido, en vez de cuatro radios. */
+.tipo-anotacion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-5);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pildora);
+  background: var(--papel);
+  cursor: pointer;
+  transition:
+    background-color var(--mov-rapido) var(--curva),
+    border-color var(--mov-rapido) var(--curva);
+}
+
+.tipo-anotacion:hover {
+  border-color: var(--musgo);
+}
+
+.tipo-anotacion:has(input:checked) {
+  border-color: var(--musgo);
+  background: var(--musgo-claro);
+  font-weight: 600;
+}
+
+.tipo-anotacion:has(input:focus-visible) {
+  outline: 2px solid var(--musgo);
+  outline-offset: 2px;
+}
+
+/* Los campos propios del tipo elegido entran al cambiar de tipo. */
+.campos-anotacion {
+  display: grid;
+  gap: var(--espacio-4);
+  animation: entrar var(--mov) var(--curva);
+}

@@ -1,0 +1,29 @@
+/* 4. Componentes · El esqueleto de la página que está por llegar (`EsperaNavegacion`). */
+
+/* Esqueleto de la página que está por llegar (EsperaNavegacion): ocupa el sitio de la
+   anterior. Quieto: sin animación ni opacidad. */
+main:has(> .esqueleto) > :not(.esqueleto, .anuncio-navegacion) {
+  display: none;
+}
+
+.esqueleto {
+  display: grid;
+  gap: var(--espacio-5);
+}
+
+.esqueleto-titulo,
+.esqueleto-bloque {
+  border-radius: var(--radio);
+}
+
+.esqueleto-titulo {
+  width: 40%;
+  height: 2rem;
+  background: var(--borde);
+}
+
+.esqueleto-bloque {
+  height: 8rem;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+}

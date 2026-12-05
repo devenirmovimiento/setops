@@ -1,9 +1,11 @@
 // Accesibilidad del panel: resumen en texto y tabla de las gráficas, anuncios de avisos
-// y alertas solo cuando aparecen, y contraste de los colores de globals.css.
+// y alertas solo cuando aparecen, y contraste de los colores de los estilos (todas las hojas
+// de src/app/estilos/, en el orden de globals.css: tests/hojas.ts).
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { leerTema } from "@/lib/tema";
+import { leerEstilos } from "./hojas";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Grafica } from "@/app/componentes/grafica";
@@ -318,7 +320,7 @@ function contraste(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+const css = leerEstilos();
 const sinComentarios = css.replace(/\/\*[\s\S]*?\*\//g, "");
 
 type NombreTema = "claro" | "oscuro";
@@ -352,7 +354,7 @@ const variables = leerVariables(sinComentarios);
 const color = (nombre: string, tema: NombreTema) => {
   if (nombre.startsWith("#")) return nombre;
   const v = variables[tema].get(nombre);
-  if (!v) throw new Error(`globals.css no define --${nombre}`);
+  if (!v) throw new Error(`Los estilos no definen --${nombre}`);
   return v;
 };
 
@@ -369,7 +371,7 @@ function mezcla(arriba: string, fondo: string, opacidad: number): string {
 
 const TEMAS_CSS: NombreTema[] = ["claro", "oscuro"];
 
-/** Texto sobre fondo, tal como aparecen en globals.css. Mínimo 4,5:1. */
+/** Texto sobre fondo, tal como aparecen en los estilos. Mínimo 4,5:1. */
 const PARES_TEXTO: [texto: string, fondo: string, donde: string][] = [
   ["tinta", "fondo", "texto general"],
   ["tinta", "papel", "tarjetas, gráficas, campos"],
@@ -407,7 +409,7 @@ const PARES_GRAFICOS: [color: string, fondo: string, donde: string][] = [
 const COMBINACIONES_TEXTO = TEMAS_CSS.flatMap((tema) => PARES_TEXTO.map((p) => [tema, ...p] as const));
 const COMBINACIONES_GRAFICOS = TEMAS_CSS.flatMap((tema) => PARES_GRAFICOS.map((p) => [tema, ...p] as const));
 
-describe("contraste de globals.css", () => {
+describe("contraste de los estilos", () => {
   it("hay valor claro y oscuro para cada variable de color", () => {
     expect([...variables.claro.keys()].sort()).toEqual([...variables.oscuro.keys()].sort());
     expect(variables.oscuro.get("fondo")).not.toBe(variables.claro.get("fondo"));

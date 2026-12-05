@@ -1,0 +1,197 @@
+/* 3. Estructura · La barra lateral (`.cabecera`): marca, navegación por grupos, plegado y conmutador de vista. */
+
+/* La barra lateral: fija a la izquierda, a toda la altura, con su propio desplazamiento. */
+body.con-barra .cabecera {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--espacio-6);
+  border-bottom: 0;
+  border-right: 1px solid var(--borde);
+}
+
+.cabecera-marca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+/* Al pie de la barra: el modo de vista, el tema, «Salir» y el lema. */
+.cabecera-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-4);
+}
+
+body.con-barra .cabecera-pie {
+  margin-top: auto;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* «Menú»: solo en pantallas estrechas, donde la barra se pliega (bloque 6). */
+.menu-boton {
+  display: none;
+}
+
+.marca {
+  font-weight: 700;
+  font-size: var(--letra-titulo);
+  color: var(--musgo);
+}
+
+.lema {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+a.marca {
+  text-decoration: none;
+}
+
+/* Navegación de la barra lateral (src/lib/navegacion.ts): las entradas, por grupos. */
+.navegacion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-6);
+}
+
+.grupo-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.titulo-nav {
+  margin: 0 0 var(--espacio-2);
+  color: var(--suave);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.navegacion a {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-4);
+  border-radius: var(--radio-pequeno);
+  color: var(--tinta);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.navegacion a:hover {
+  background: var(--fondo);
+}
+
+/* Delante de cada entrada, su icono (icono-nav.tsx); en las estaciones, sus siglas. */
+.icono-nav {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.siglas-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid currentColor;
+  border-radius: var(--radio-pequeno);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* El botón que pliega la barra, junto a la marca. */
+.plegar-barra {
+  margin-left: auto;
+}
+
+/* Barra plegada (src/lib/navegacion.ts): solo en pantallas anchas, quedan los iconos y las
+   siglas; los nombres salen al pasar el ratón (title). Los conmutadores del pie se guardan:
+   se despliega para usarlos. */
+@media (min-width: 56rem) {
+  body.con-barra.barra-plegada {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  body.barra-plegada .cabecera {
+    padding: var(--espacio-5) var(--espacio-3);
+    align-items: center;
+  }
+
+  body.barra-plegada .cabecera .marca,
+  body.barra-plegada .cabecera .contador-alertas,
+  body.barra-plegada .texto-nav,
+  body.barra-plegada .titulo-nav,
+  body.barra-plegada .cabecera-pie {
+    display: none;
+  }
+
+  body.barra-plegada .plegar-barra {
+    margin-left: 0;
+  }
+
+  body.barra-plegada .navegacion {
+    gap: var(--espacio-4);
+  }
+
+  body.barra-plegada .grupo-nav + .grupo-nav {
+    padding-top: var(--espacio-4);
+    border-top: 1px solid var(--borde);
+  }
+
+  body.barra-plegada .navegacion a {
+    justify-content: center;
+    padding: var(--espacio-3);
+  }
+}
+
+/* La entrada de la página actual: rellena y en negrita, no solo de otro color. */
+.navegacion a[aria-current="page"] {
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+  font-weight: 700;
+}
+
+.acciones-cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-4);
+}
+
+/* Conmutador «Día a día / En profundidad» (src/lib/vista.ts), al pie de la barra; el
+   activo, relleno como en el del tema. */
+.conmutador-vista {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+.conmutador-vista button[aria-pressed="true"] {
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+}
+
+/* La URL (?vista=) manda sobre la preferencia: se dice arriba, con el enlace para volver. */
+.franja-vista {
+  margin: 0 0 var(--espacio-5);
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+  font-size: var(--letra-pequena);
+}

@@ -1,0 +1,57 @@
+/* 4. Componentes · Listas de eventos (`.eventos`, `.evento`) y paginación. */
+
+.eventos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  font-size: var(--letra-pequena);
+}
+
+.evento {
+  display: grid;
+  grid-template-columns: 9.5rem 5rem 1fr;
+  gap: var(--espacio-4);
+  align-items: baseline;
+  padding: var(--espacio-3) var(--espacio-5);
+  border-top: 1px solid var(--borde);
+}
+
+.evento:first-child {
+  border-top: none;
+}
+
+.evento time {
+  color: var(--suave);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--letra-pequena);
+}
+
+/* La de los eventos y las programaciones es una Insignia; la del diario, un texto en color. */
+.diario .anotacion-fase .gravedad,
+.diario .anotacion-cosecha .gravedad,
+.diario .anotacion-incidencia .gravedad {
+  font-size: var(--letra-minima);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.evento .insignia {
+  justify-self: start;
+}
+
+.evento-grave .mensaje {
+  color: var(--rojo);
+  font-weight: 600;
+}
+
+.paginacion {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espacio-5);
+  margin-top: var(--espacio-4);
+  font-size: var(--letra-pequena);
+}

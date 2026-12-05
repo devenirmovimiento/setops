@@ -1,0 +1,108 @@
+/* 1. Variables · Colores de los dos temas y escalas de letra, espaciado, radio y movimiento. */
+
+/* Tema: los valores de :root son los del tema claro y el respaldo de los navegadores sin
+   light-dark(). Dentro de @supports cada color lleva su par claro/oscuro, y manda
+   color-scheme: el del sistema (prefers-color-scheme) o el que fija data-tema en <html>
+   (cookie setops_tema, src/lib/tema.ts). Contraste de los dos temas comprobado en
+   tests/accesibilidad.test.ts. Fuera de estos bloques no se escriben colores a mano. */
+:root {
+  --fondo: #f4f1ea;
+  --papel: #fffdf8;
+  --tinta: #2b2721;
+  --suave: #6f675b;
+  --borde: #ddd5c6;
+  /* Borde de campos y botones: 3:1 sobre papel, fondo y ámbar claro (WCAG 1.4.11). */
+  --borde-campo: #8a8070;
+  --musgo: #4d6b3c;
+  --musgo-claro: #e3ecd9;
+  /* Texto sobre fondo musgo (botón principal, rango activo, «Saltar al contenido»). */
+  --sobre-musgo: #fff;
+  /* Contraste de texto comprobado en tests/accesibilidad.test.ts (AA, 4,5:1). */
+  --ambar: #8c5316;
+  --ambar-claro: #f6e7d2;
+  --rojo: #a23b2a;
+  --rojo-claro: #f5ddd7;
+  /* Series de las gráficas: 3:1 sobre papel. */
+  --serie-hr: #2f6f8f;
+  --serie-co2: #6b5a3c;
+  --serie-temp: #a3452a;
+  --serie-vpd: #6a4c93;
+  /* Cables de los esquemas de /cableado: 3:1 sobre papel (tests/cableado.test.ts). Los
+     valores claros son también el respaldo de los SVG de docs/esquemas/. */
+  --cable-rojo: #c0392b;
+  --cable-negro: #2b2721;
+  --cable-naranja: #b85a0b;
+  --cable-azul: #2563a8;
+  --cable-amarillo: #8f7400;
+  --cable-verde: #2e7d4f;
+  --cable-violeta: #7a4ea3;
+  --cable-gris: #6f675b;
+  --cable-marron: #7a4a2b;
+  /* Escalas de letra, espaciado y radio (web/README.md, «Estilos»). Fuera de :root no se
+     escriben medidas sueltas de esas tres cosas: lo comprueba tests/escalas.test.ts. */
+  --letra-minima: 0.75rem;
+  --letra-pequena: 0.875rem;
+  --letra-base: 1rem;
+  --letra-titulo: 1.15rem;
+  --letra-grande: 1.5rem;
+  --espacio-1: 0.125rem;
+  --espacio-2: 0.25rem;
+  --espacio-3: 0.5rem;
+  --espacio-4: 0.75rem;
+  --espacio-5: 1rem;
+  --espacio-6: 1.5rem;
+  --espacio-7: 2rem;
+  --radio-pequeno: 6px;
+  --radio: 10px;
+  --radio-pildora: 999px;
+  /* Movimiento: dos duraciones y una curva para todas las transiciones y animaciones. Son
+     cortas y sirven para explicar un cambio (algo entra, algo se ha guardado, dónde se puede
+     soltar), no para adornar. Con «reducir movimiento» en el sistema no se ve ninguna. */
+  --mov-rapido: 120ms;
+  --mov: 220ms;
+  --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--tinta);
+  background: var(--fondo);
+}
+
+@supports (color: light-dark(#000, #fff)) {
+  :root {
+    color-scheme: light dark;
+    --fondo: light-dark(#f4f1ea, #171613);
+    --papel: light-dark(#fffdf8, #211f1b);
+    --tinta: light-dark(#2b2721, #ece7dc);
+    --suave: light-dark(#6f675b, #a89f90);
+    --borde: light-dark(#ddd5c6, #3a362f);
+    --borde-campo: light-dark(#8a8070, #8a8172);
+    --musgo: light-dark(#4d6b3c, #9cc083);
+    --musgo-claro: light-dark(#e3ecd9, #2a3a22);
+    --sobre-musgo: light-dark(#fff, #14180f);
+    --ambar: light-dark(#8c5316, #e0a55c);
+    --ambar-claro: light-dark(#f6e7d2, #3d2c14);
+    --rojo: light-dark(#a23b2a, #f0907f);
+    --rojo-claro: light-dark(#f5ddd7, #45211b);
+    --serie-hr: light-dark(#2f6f8f, #6fb3d6);
+    --serie-co2: light-dark(#6b5a3c, #c9b48a);
+    --serie-temp: light-dark(#a3452a, #ef8f6f);
+    --serie-vpd: light-dark(#6a4c93, #b9a0e0);
+    --cable-rojo: light-dark(#c0392b, #f0705f);
+    --cable-negro: light-dark(#2b2721, #d8d2c4);
+    --cable-naranja: light-dark(#b85a0b, #f0a04b);
+    --cable-azul: light-dark(#2563a8, #7ab3ee);
+    --cable-amarillo: light-dark(#8f7400, #e6cf4d);
+    --cable-verde: light-dark(#2e7d4f, #7fcf9b);
+    --cable-violeta: light-dark(#7a4ea3, #c3a1e6);
+    --cable-gris: light-dark(#6f675b, #a89f90);
+    --cable-marron: light-dark(#7a4a2b, #c99672);
+  }
+
+  :root[data-tema="claro"] {
+    color-scheme: light;
+  }
+
+  :root[data-tema="oscuro"] {
+    color-scheme: dark;
+  }
+}

@@ -11,9 +11,10 @@ import { describe, expect, it } from "vitest";
 import manifest, { COLOR_FONDO } from "@/app/manifest";
 import { COLORES_ICONO, archivosIconos, iconoPng, iconoSvg } from "@/lib/icono";
 import { rutaLibre } from "@/lib/sesion";
+import { leerEstilos } from "./hojas";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CSS = readFileSync(path.join(WEB, "src/app/globals.css"), "utf8");
+const CSS = leerEstilos();
 
 /**
  * Un PNG con sus datos de imagen descomprimidos, para comparar por contenido y no por
