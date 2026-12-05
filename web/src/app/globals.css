@@ -289,6 +289,15 @@ button[aria-busy="true"] {
 
 /* Una sola columna que puede encoger: sin minmax(0, …), una sección con algo ancho (un
    desplegable con un texto largo, una tabla) ensancha toda la página en el móvil. */
+/* Con sesión, la página son dos columnas: la barra lateral (.cabecera) y el contenido, que
+   ocupa todo el ancho que quede, también en un monitor grande. Sin sesión (/entrar) no hay
+   barra y el contenido va centrado. */
+body.con-barra {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
 main {
   max-width: 64rem;
   margin: 0 auto;
@@ -296,6 +305,20 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-7);
+  align-content: start;
+}
+
+body.con-barra main {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: var(--espacio-6) var(--espacio-7) var(--espacio-7);
+}
+
+/* El texto corrido no se estira con la pantalla: lo que se ensancha son las rejillas. */
+main p,
+main li {
+  max-width: 60rem;
 }
 
 .cabecera {
@@ -306,6 +329,47 @@ main {
   padding: var(--espacio-5) var(--espacio-5);
   border-bottom: 1px solid var(--borde);
   background: var(--papel);
+}
+
+/* La barra lateral: fija a la izquierda, a toda la altura, con su propio desplazamiento. */
+body.con-barra .cabecera {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--espacio-6);
+  border-bottom: 0;
+  border-right: 1px solid var(--borde);
+}
+
+.cabecera-marca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+/* Al pie de la barra: el modo de vista, el tema, «Salir» y el lema. */
+.cabecera-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-4);
+}
+
+body.con-barra .cabecera-pie {
+  margin-top: auto;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* «Menú»: solo en pantallas estrechas, donde la barra se pliega (bloque 6). */
+.menu-boton {
+  display: none;
 }
 
 .marca {
@@ -319,64 +383,66 @@ main {
   font-size: var(--letra-pequena);
 }
 
-/* Pie de página: el lema y el conmutador de tema, en todas las páginas (también /entrar). */
-.pie {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-3) var(--espacio-5);
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: var(--espacio-5) var(--espacio-5) var(--espacio-7);
-  border-top: 1px solid var(--borde);
-}
-
 a.marca {
   text-decoration: none;
 }
 
+/* Navegación de la barra lateral (src/lib/navegacion.ts): las entradas, por grupos. */
 .navegacion {
   display: flex;
-  gap: var(--espacio-5);
+  flex-direction: column;
+  gap: var(--espacio-6);
+}
+
+.grupo-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.titulo-nav {
+  margin: 0 0 var(--espacio-2);
+  color: var(--suave);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .navegacion a {
-  color: var(--musgo);
-  font-size: var(--letra-pequena);
+  display: block;
+  padding: var(--espacio-3) var(--espacio-4);
+  border-radius: var(--radio-pequeno);
+  color: var(--tinta);
   text-decoration: none;
-  border-bottom: 2px solid transparent;
-  padding: var(--espacio-1) 0;
+  overflow-wrap: anywhere;
 }
 
 .navegacion a:hover {
-  border-bottom-color: var(--borde);
+  background: var(--fondo);
 }
 
-/* La sección de la página actual: subrayada y en negrita, no solo de otro color. */
+/* La entrada de la página actual: rellena y en negrita, no solo de otro color. */
 .navegacion a[aria-current="page"] {
+  background: var(--musgo);
+  color: var(--sobre-musgo);
   font-weight: 700;
-  border-bottom-color: var(--musgo);
 }
 
 .acciones-cabecera {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: var(--espacio-4);
 }
 
-/* Conmutador «Día a día / En profundidad» (src/lib/vista.ts): a la derecha, delante de
-   las alertas y de «Salir»; el activo, relleno como en el del tema. */
+/* Conmutador «Día a día / En profundidad» (src/lib/vista.ts), al pie de la barra; el
+   activo, relleno como en el del tema. */
 .conmutador-vista {
-  margin-left: auto;
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--espacio-2);
-}
-
-.conmutador-vista + .acciones-cabecera {
-  margin-left: 0;
 }
 
 .conmutador-vista button[aria-pressed="true"] {
@@ -424,45 +490,34 @@ a.marca {
   color: var(--rojo);
 }
 
-/* Panel de una estación en subpáginas: la cabecera con el nombre, y debajo la lista lateral
-   (.nav-lateral) junto al contenido de la subpágina abierta. En pantallas estrechas la
-   lista pasa arriba, en botones que saltan de línea: así la subpágina abierta se ve siempre,
-   sin tener que desplazar la fila para encontrarla. */
+/* Subpáginas de una estación (src/lib/secciones-estacion.ts): la cabecera con el nombre y,
+   debajo, las pestañas de su mitad (control, o mantenimiento y configuración), los botones
+   que abren el panel derecho y el enlace a la otra mitad. */
 .cabecera-estacion h1 {
   margin: 0;
 }
 
-.con-nav-lateral {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--espacio-5);
-  align-items: start;
+.barra-pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3) var(--espacio-5);
+  padding-bottom: var(--espacio-4);
+  border-bottom: 1px solid var(--borde);
 }
-
-.contenido-pagina {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--espacio-7);
-  min-width: 0;
-}
-
 
 .nav-lateral ul {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.nav-lateral > ul {
   display: flex;
   flex-wrap: wrap;
   gap: var(--espacio-3);
 }
 
-.nav-lateral > ul > li > a {
+.nav-lateral a {
   display: block;
-  min-height: 2.75rem;
-  padding: var(--espacio-3) var(--espacio-4);
+  padding: var(--espacio-3) var(--espacio-5);
   border: 1px solid var(--borde);
   border-radius: var(--radio-pequeno);
   color: var(--tinta);
@@ -470,62 +525,93 @@ a.marca {
   line-height: 1.25;
 }
 
-.nav-lateral > ul > li > a:hover {
+.nav-lateral a:hover {
   border-color: var(--musgo);
 }
 
-.nav-lateral > ul > li > a[aria-current="page"] {
+.nav-lateral a[aria-current="page"] {
   background: var(--musgo);
   border-color: var(--musgo);
   color: var(--sobre-musgo);
   font-weight: 700;
 }
 
-/* Las secciones de la subpágina abierta solo caben en la columna. */
-.nav-lateral-secciones {
-  display: none;
+.botones-panel {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+  margin-left: auto;
 }
 
-@media (min-width: 56rem) {
-  .con-nav-lateral {
-    grid-template-columns: 11rem minmax(0, 1fr);
-    gap: var(--espacio-6);
-  }
+.enlace-area {
+  font-size: var(--letra-pequena);
+}
 
-  .nav-lateral {
-    position: sticky;
-    top: var(--espacio-5);
-  }
+.con-pestanas,
+.contenido-pagina {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-7);
+  min-width: 0;
+}
 
-  .nav-lateral > ul {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    gap: var(--espacio-2);
-  }
+/* En un monitor ancho, las secciones de un grupo se reparten en columnas en vez de
+   apilarse: cada una necesita al menos 34rem. */
+.contenido-pagina > .grupo-estacion {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+  align-items: start;
+}
 
-  .nav-lateral > ul > li > a {
-    min-height: 0;
-    border-color: transparent;
-  }
+/* Panel derecho (panel-derecho.tsx): algo que se hace sin salir de la pantalla. Encima del
+   contenido, pegado a la derecha y a toda la altura; el resto de la pantalla lo cierra. */
+.panel-derecho-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--tinta) 35%, transparent);
+}
 
-  .nav-lateral > ul > li > .nav-lateral-secciones {
-    display: grid;
-    gap: var(--espacio-2);
-    margin: var(--espacio-3) 0 var(--espacio-4) var(--espacio-5);
-    padding: var(--espacio-1) 0 var(--espacio-1) var(--espacio-4);
-    border-left: 2px solid var(--borde);
-    font-size: var(--letra-pequena);
-  }
+.panel-derecho {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  width: min(100vw, 38rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--papel);
+  border-left: 1px solid var(--borde);
+}
 
-  .nav-lateral-secciones a {
-    color: var(--suave);
-    text-decoration: none;
-  }
+.panel-derecho-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espacio-4);
+  padding: var(--espacio-5) var(--espacio-6);
+  border-bottom: 1px solid var(--borde);
+}
 
-  .nav-lateral-secciones a:hover {
-    color: var(--tinta);
-    text-decoration: underline;
-  }
+.panel-derecho-cabecera h2,
+.panel-derecho-cabecera p {
+  margin: 0;
+}
+
+.panel-derecho-cuerpo {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--espacio-5) var(--espacio-6) var(--espacio-7);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-5);
+  align-content: start;
+}
+
+/* Dentro del panel el título ya lo dice su cabecera. */
+.panel-derecho-cuerpo > section > .titulo-seccion,
+.panel-derecho-cuerpo > section > h2 {
+  display: none;
 }
 
 /* Índice de anclas del panel en profundidad: en una línea que se desplaza en horizontal
@@ -1099,6 +1185,18 @@ a.boton {
   font-size: var(--letra-pequena);
 }
 
+/* Un enlace con aspecto de botón secundario: el que abre un panel derecho, «Menú»… */
+a.boton.secundario,
+label.boton.secundario {
+  padding: var(--espacio-2) var(--espacio-4);
+  border: 1px solid var(--musgo);
+  border-radius: var(--radio-pequeno);
+  background: transparent;
+  color: var(--musgo);
+  font-size: var(--letra-pequena);
+  cursor: pointer;
+}
+
 /* Confirmación en dos pasos para borrar (componentes/boton-confirmar.tsx): el summary
    parece un botón discreto y, al abrirse, enseña lo que se pierde y «Sí, borrar». */
 .boton-confirmar summary {
@@ -1220,6 +1318,8 @@ a.boton {
 
 .graficas {
   display: grid;
+  /* En un monitor ancho, dos o más gráficas por fila. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
   gap: var(--espacio-5);
 }
 
@@ -2415,6 +2515,101 @@ section > .aviso-valores {
   grid-template-columns: 15rem 6rem 1fr;
 }
 
+/* Panel de inicio (/): los cultivos en marcha. Un bloque por caja con cultivo: su clima a
+   un lado y sus cultivos al otro; en pantallas estrechas, uno debajo del otro. */
+.cabecera-panel h1,
+.cabecera-panel .resumen-portada {
+  margin: 0;
+}
+
+.panel-cultivos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-6);
+}
+
+.bloque-caja-cuerpo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--espacio-6);
+  align-items: start;
+}
+
+.clima-caja {
+  display: grid;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.cultivos-caja {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--espacio-5);
+}
+
+.cultivo-en-marcha {
+  display: grid;
+  gap: var(--espacio-3);
+  align-content: start;
+  padding: var(--espacio-5);
+  background: var(--fondo);
+  border-radius: var(--radio-pequeno);
+  min-width: 0;
+}
+
+.cultivo-en-marcha h3,
+.cultivo-en-marcha p,
+.fase-en-marcha p {
+  margin: 0;
+}
+
+.cultivo-en-marcha h3 {
+  flex: 1;
+}
+
+.fase-en-marcha {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.fase-en-marcha progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--musgo);
+}
+
+.panel-secundario {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: var(--espacio-7);
+  align-items: start;
+}
+
+.lista-pasos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.lista-pasos li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--espacio-2) var(--espacio-5);
+  padding: var(--espacio-3) 0;
+  border-bottom: 1px solid var(--borde);
+}
+
+.lista-pasos time {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ==========================================================================
    6. Móvil. Pantallas estrechas. Siempre al final, para que manden sobre lo anterior.
    ========================================================================== */
@@ -2449,32 +2644,6 @@ section > .aviso-valores {
     gap: var(--espacio-1);
   }
 
-  /* Dos filas: la marca y las acciones (alertas, Salir) arriba; las secciones debajo. */
-  .cabecera {
-    gap: 0 var(--espacio-4);
-    padding: var(--espacio-3) var(--espacio-5);
-  }
-
-  /* Tres filas a 360 px: marca y acciones; secciones; y el conmutador de vista, que no
-     cabe junto a ninguna de las dos (sus botones también pueden partirse en dos líneas). */
-  .conmutador-vista {
-    order: 2;
-    margin-left: 0;
-    padding-bottom: var(--espacio-3);
-  }
-
-  .conmutador-vista + .acciones-cabecera {
-    margin-left: auto;
-  }
-
-  .navegacion {
-    order: 1;
-    flex-basis: 100%;
-    flex-wrap: wrap;
-    gap: 0 var(--espacio-2);
-  }
-
-  .navegacion a,
   .subnavegacion a,
   .indice-estacion a,
   .migas a,
@@ -2486,8 +2655,11 @@ section > .aviso-valores {
     min-height: 44px;
   }
 
-  .navegacion a {
-    padding: 0 var(--espacio-3);
+  .navegacion a,
+  .nav-lateral a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 
   .rangos {
@@ -2545,5 +2717,61 @@ section > .aviso-valores {
     align-items: center;
     gap: var(--espacio-3);
     min-height: 44px;
+  }
+}
+
+/* Hasta 56rem no hay sitio para la barra lateral: pasa arriba, con la marca y el botón
+   «Menú» a la vista y lo demás plegado hasta que se pulsa (una casilla: sin JavaScript). */
+@media (max-width: 55.99rem) {
+  body.con-barra {
+    display: block;
+  }
+
+  body.con-barra .cabecera {
+    position: static;
+    height: auto;
+    overflow: visible;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espacio-3) var(--espacio-4);
+    padding: var(--espacio-3) var(--espacio-5);
+    border-right: 0;
+    border-bottom: 1px solid var(--borde);
+  }
+
+  .cabecera-marca {
+    flex: 1;
+    justify-content: flex-start;
+  }
+
+  body.con-barra .menu-boton {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  body.con-barra .navegacion,
+  body.con-barra .cabecera-pie {
+    display: none;
+    flex-basis: 100%;
+  }
+
+  body.con-barra .menu-casilla:checked ~ .navegacion,
+  body.con-barra .menu-casilla:checked ~ .cabecera-pie {
+    display: flex;
+  }
+
+  body.con-barra .cabecera-pie {
+    margin-top: 0;
+    padding: var(--espacio-3) 0;
+  }
+
+  body.con-barra main {
+    padding: var(--espacio-5) var(--espacio-5) var(--espacio-7);
+  }
+
+  .botones-panel {
+    margin-left: 0;
   }
 }

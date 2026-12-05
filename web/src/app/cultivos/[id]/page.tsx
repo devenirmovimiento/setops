@@ -14,7 +14,8 @@ import {
   listarAnotaciones,
   rendimiento,
 } from "@/lib/cultivos";
-import { listarEstaciones } from "@/lib/estaciones";
+import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
+import { recolector } from "@/lib/recolector";
 import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { fotosDeCultivo } from "@/lib/fotos";
 import { medidasMiniatura } from "@/lib/fotos-formato";
@@ -46,6 +47,8 @@ import { Migas } from "../../componentes/migas";
 import { Ayuda, Insignia, Vacio, type TonoInsignia } from "../../componentes/compartidos";
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
 import { FranjaVista, PieProfundidad } from "../../componentes/vista";
+import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
+import { SeccionConsignas } from "../../componentes/seccion-consignas";
 
 const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
   pendiente: "aviso",
@@ -81,9 +84,13 @@ export async function generateMetadata({ params }: Pick<Parametros, "params">): 
 export default async function DetalleCultivo({ params, searchParams }: Parametros) {
   const cultivo = cultivoPedido((await params).id);
   if (!cultivo) notFound();
-  const vista = await vistaDePagina(await searchParams);
+  const parametros = await searchParams;
+  const vista = await vistaDePagina(parametros);
   const profundo = vista.vista === "profundo";
   const ruta = `/cultivos/${cultivo.id}`;
+  // Panel derecho: las consignas de su caja (`?panel=consignas`), sin salir del cultivo.
+  const cajaEnPanel = cultivo.fin === null && panelPedido(parametros) === "consignas" ? buscarEstacion(cultivo.estacion_id) : null;
+  const consignasDeCaja = cajaEnPanel ? (await recolector().instantanea(cajaEnPanel)).vivo.consignas : null;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
   const anotaciones = listarAnotaciones(cultivo.id);
@@ -414,6 +421,16 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
         <section id="caja" data-caja={cultivo.estacion_nombre}>
           <h2>Caja</h2>
           {enCurso ? (
+            <p className="acciones-fila">
+              <EnlacePanel ruta={ruta} parametros={parametros} panel="consignas">
+                Consignas de la caja
+              </EnlacePanel>
+              <Link href={`/estaciones/${cultivo.estacion_id}`} className="boton secundario pequeno">
+                Ver la caja
+              </Link>
+            </p>
+          ) : null}
+          {enCurso ? (
             <p data-en-caja>
               Está en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
               {companeros.length === 0 ? (
@@ -504,6 +521,18 @@ export default async function DetalleCultivo({ params, searchParams }: Parametro
             />
           </details>
         </section>
+      ) : null}
+
+      {cajaEnPanel ? (
+        <PanelDerecho id="consignas" titulo="Consignas" subtitulo={cajaEnPanel.nombre} ruta={ruta} parametros={parametros}>
+          {cultivo.manda !== 1 ? (
+            <p className="ayuda-seccion">
+              Este cultivo comparte la caja y no manda en sus consignas: lo que cambies aquí vale para todos los que
+              están en ella.
+            </p>
+          ) : null}
+          <SeccionConsignas estacion={cajaEnPanel} consignas={consignasDeCaja} />
+        </PanelDerecho>
       ) : null}
 
       <PieProfundidad vista={vista.vista} omitido={omitido} ruta={ruta} />

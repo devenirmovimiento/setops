@@ -1,6 +1,6 @@
 // Lista única de las secciones del panel de una estación. De ella salen sus subpáginas
-// (`/estaciones/<id>`, `…/historico`, `…/configuracion`, `…/mantenimiento` y `…/registro`),
-// la lista lateral con la que se pasa de una a otra, el orden en que se pinta cada una y el
+// (`/estaciones/<id>`, `…/historico`, `…/mantenimiento`, `…/configuracion` y `…/registro`),
+// las pestañas con las que se pasa de una a otra, el orden en que se pinta cada una y el
 // pie «En profundidad hay además» del modo día a día (src/lib/vista.ts). Sin dependencias
 // de React ni de Next: la usan las páginas y los tests.
 //
@@ -38,16 +38,40 @@ export const GRUPOS_ESTACION: readonly { id: GrupoEstacion; titulo: string }[] =
 export type PaginaEstacion = "ahora" | "historico" | "configuracion" | "mantenimiento" | "registro";
 
 /**
- * Las subpáginas, en el orden de la lista lateral: su ruta bajo `/estaciones/<id>` (la
- * primera es la propia) y los grupos de secciones que lleva cada una.
+ * Las dos mitades de una estación, que la barra lateral de la web enseña por separado
+ * (src/lib/navegacion.ts): `control` es lo que se mira a diario para llevar el cultivo;
+ * `mantenimiento`, lo que se toca de vez en cuando (mantenimiento, configuración y registro).
  */
-export const PAGINAS_ESTACION: readonly { id: PaginaEstacion; titulo: string; sufijo: string; grupos: readonly GrupoEstacion[] }[] = [
-  { id: "ahora", titulo: "Ahora", sufijo: "", grupos: ["ahora", "acciones", "cultivo"] },
-  { id: "historico", titulo: "Histórico", sufijo: "/historico", grupos: ["historico"] },
-  { id: "configuracion", titulo: "Configuración", sufijo: "/configuracion", grupos: ["configuracion", "peligro"] },
-  { id: "mantenimiento", titulo: "Mantenimiento", sufijo: "/mantenimiento", grupos: ["mantenimiento"] },
-  { id: "registro", titulo: "Registro", sufijo: "/registro", grupos: ["registro"] },
+export type AreaEstacion = "control" | "mantenimiento";
+
+export const AREAS_ESTACION: Record<AreaEstacion, string> = {
+  control: "Control",
+  mantenimiento: "Mantenimiento y configuración",
+};
+
+/**
+ * Las subpáginas, en el orden de sus pestañas: su área, su ruta bajo `/estaciones/<id>` (la
+ * primera es la propia) y los grupos de secciones que lleva cada una. Las pestañas de una
+ * subpágina son las de su área.
+ */
+export const PAGINAS_ESTACION: readonly {
+  id: PaginaEstacion;
+  titulo: string;
+  area: AreaEstacion;
+  sufijo: string;
+  grupos: readonly GrupoEstacion[];
+}[] = [
+  { id: "ahora", titulo: "Ahora", area: "control", sufijo: "", grupos: ["ahora", "acciones", "cultivo"] },
+  { id: "historico", titulo: "Histórico", area: "control", sufijo: "/historico", grupos: ["historico"] },
+  { id: "mantenimiento", titulo: "Mantenimiento", area: "mantenimiento", sufijo: "/mantenimiento", grupos: ["mantenimiento"] },
+  { id: "configuracion", titulo: "Configuración", area: "mantenimiento", sufijo: "/configuracion", grupos: ["configuracion", "peligro"] },
+  { id: "registro", titulo: "Registro", area: "mantenimiento", sufijo: "/registro", grupos: ["registro"] },
 ];
+
+/** El área de una subpágina. */
+export function areaDePagina(pagina: PaginaEstacion): AreaEstacion {
+  return PAGINAS_ESTACION.find((p) => p.id === pagina)!.area;
+}
 
 export interface SeccionEstacion {
   /** El `id` del `<section>` y el ancla de sus enlaces. */
@@ -94,13 +118,8 @@ export const SECCIONES_ESTACION = [
     nivel: "profundo",
     enProfundidad: "los ajustes de la instalación y la calibración del CO₂",
   },
-  {
-    id: "mantenimiento",
-    titulo: "Mantenimiento",
-    grupo: "mantenimiento",
-    nivel: "profundo",
-    enProfundidad: "el mantenimiento de la caja (depósito, filtro, discos, calibración y limpieza)",
-  },
+  // En los dos modos: es a donde llevan los avisos de mantenimiento y la barra lateral.
+  { id: "mantenimiento", titulo: "Mantenimiento", grupo: "mantenimiento", nivel: "diario" },
   { id: "prueba", titulo: "Probar salidas", grupo: "mantenimiento", nivel: "profundo", enProfundidad: "la prueba de salidas" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento", nivel: "profundo", enProfundidad: "la actualización del firmware" },
   { id: "eventos", titulo: "Eventos", grupo: "registro", nivel: "diario", enProfundidad: "el resto de los eventos" },
@@ -170,6 +189,7 @@ export function rutaSeccion(estacionId: number, id: IdSeccionEstacion): string {
 export interface PaginaConSecciones {
   id: PaginaEstacion;
   titulo: string;
+  area: AreaEstacion;
   /** Las secciones que se pintan en ese modo; vacía si la subpágina solo tiene contenido en profundidad. */
   secciones: SeccionEstacion[];
   /** En ese modo no tiene nada: su enlace de la lista lateral lleva `?vista=profundo`. */
@@ -177,15 +197,16 @@ export interface PaginaConSecciones {
 }
 
 /**
- * Las subpáginas para la lista lateral, siempre las mismas y en su orden, con lo que
- * enseña cada una en ese modo. No sale la que no tendría nada ni en profundidad.
+ * Las subpáginas para las pestañas, siempre las mismas y en su orden, con lo que enseña
+ * cada una en ese modo. Con `area`, solo las de esa mitad de la estación. No sale la que no
+ * tendría nada ni en profundidad.
  */
-export function paginasDe(vista: Vista, presentes: Presentes = {}): PaginaConSecciones[] {
+export function paginasDe(vista: Vista, presentes: Presentes = {}, area?: AreaEstacion): PaginaConSecciones[] {
   const de = (p: (typeof PAGINAS_ESTACION)[number], v: Vista) =>
     seccionesDe(v, presentes).filter((s) => p.grupos.includes(s.grupo));
-  return PAGINAS_ESTACION.filter((p) => de(p, "profundo").length > 0).map((p) => {
+  return PAGINAS_ESTACION.filter((p) => (area === undefined || p.area === area) && de(p, "profundo").length > 0).map((p) => {
     const secciones = de(p, vista);
-    return { id: p.id, titulo: p.titulo, secciones, soloProfundo: secciones.length === 0 };
+    return { id: p.id, titulo: p.titulo, area: p.area, secciones, soloProfundo: secciones.length === 0 };
   });
 }
 

@@ -75,7 +75,7 @@ describe("página de confirmación", () => {
   it("lleva las migas hasta el panel y «Cancelar» vuelve a él, a la zona de peligro", async () => {
     const { html } = await pagina(caja1);
     expect(html).toContain(
-      `<ol><li><a href="/">Estaciones</a></li><li><a href="/estaciones/${caja1}">caja1</a></li><li><span aria-current="page">Quitar</span></li></ol>`,
+      `<ol><li><a href="/estaciones">Estaciones</a></li><li><a href="/estaciones/${caja1}">caja1</a></li><li><span aria-current="page">Quitar</span></li></ol>`,
     );
     expect(html).toContain(`<a class="enlace-panel" href="/estaciones/${caja1}/configuracion?vista=profundo#quitar">Cancelar</a>`);
   });

@@ -46,7 +46,7 @@ export default async function QuitarEstacion({ params }: Parametros) {
     <>
       <Migas
         niveles={[
-          { texto: "Estaciones", href: "/" },
+          { texto: "Estaciones", href: "/estaciones" },
           { texto: estacion.nombre, href: `/estaciones/${estacion.id}` },
           { texto: "Quitar" },
         ]}

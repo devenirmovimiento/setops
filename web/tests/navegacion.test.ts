@@ -1,5 +1,6 @@
-// Navegación: sección activa de la cabecera, migas, subnavegación de Cultivos, portada
-// sin administración, página «Sistema» y títulos de cada página.
+// Navegación: la barra lateral (grupos, entradas y cuál se marca), migas, subnavegación de
+// Cultivos, la página de estaciones sin administración, el panel de inicio de los cultivos
+// en marcha, la página «Sistema» y los títulos de cada página.
 
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -33,11 +34,14 @@ vi.mock("@/lib/recolector", () => ({
   }),
 }));
 
-const { seccionActiva, textoContadorAlertas } = await import("@/lib/navegacion");
+const { GRUPOS_NAV, entradaActiva, entradasNav, grupoActivo, textoContadorAlertas } = await import("@/lib/navegacion");
+const { progresoFase, proximosPasos, resumenPanel } = await import("@/lib/panel-cultivos");
+const { programar } = await import("@/lib/programaciones");
 const { Migas } = await import("@/app/componentes/migas");
 const { Navegacion } = await import("@/app/componentes/navegacion");
 const { SubnavegacionCultivos } = await import("@/app/componentes/subnavegacion-cultivos");
-const { default: Inicio } = await import("@/app/page");
+const { default: Panel } = await import("@/app/page");
+const { default: Inicio, metadata: metaEstaciones } = await import("@/app/estaciones/page");
 const { default: Sistema, metadata: metaSistema } = await import("@/app/sistema/page");
 const { metadata: metaCultivos } = await import("@/app/cultivos/page");
 const { metadata: metaRecetas } = await import("@/app/recetas/page");
@@ -50,51 +54,108 @@ const { EstacionSimulada } = await import("../simulador/estacion-simulada");
 
 const pintar = (nodo: ReactNode) => renderToStaticMarkup(createElement("div", null, nodo));
 
-describe("seccionActiva", () => {
+const CAJAS = [
+  { id: 3, nombre: "caja1" },
+  { id: 4, nombre: "caja2" },
+];
+
+describe("entradaActiva", () => {
   it.each([
-    ["/", "estaciones"],
-    ["/estaciones/3", "estaciones"],
-    ["/estaciones/3/eventos", "estaciones"],
-    ["/estaciones/3/quitar?x=1", "estaciones"],
+    ["/", "panel"],
+    ["/?panel=consignas-3", "panel"],
     ["/cultivos", "cultivos"],
     ["/cultivos/", "cultivos"],
     ["/cultivos/12", "cultivos"],
+    ["/cultivos/comparar?ids=1,2", "cultivos"],
     ["/cultivos#nuevo", "cultivos"],
-    ["/recetas", "cultivos"],
-    ["/especies", "cultivos"],
-    ["/especies#shiitake", "cultivos"],
-    ["/sistema", "sistema"],
+    ["/recetas", "recetas"],
+    ["/especies#shiitake", "especies"],
+    ["/estaciones", "todas"],
+    // De una estación, cómo está y su histórico son «Estaciones»…
+    ["/estaciones/3", "estacion-3"],
+    ["/estaciones/3?panel=consignas", "estacion-3"],
+    ["/estaciones/3/historico?rango=7d", "estacion-3"],
+    // …y lo demás, «Mantenimiento y configuración».
+    ["/estaciones/3/mantenimiento", "mantenimiento-3"],
+    ["/estaciones/3/configuracion#consignas", "mantenimiento-3"],
+    ["/estaciones/3/registro", "mantenimiento-3"],
+    ["/estaciones/3/eventos", "mantenimiento-3"],
+    ["/estaciones/3/quitar?x=1", "mantenimiento-3"],
+    ["/informes?semana=2026-W48", "informes"],
     ["/sistema#alertas", "sistema"],
-    ["/cableado", "sistema"],
-    ["/informes?semana=2026-W48", "sistema"],
     ["/cableado?variante=con-calentador", "sistema"],
-  ])("%s es %s", (ruta, seccion) => {
-    expect(seccionActiva(ruta)).toBe(seccion);
+  ])("%s es %s", (ruta, entrada) => {
+    expect(entradaActiva(ruta)).toBe(entrada);
   });
 
-  it("las que no son de ninguna sección no marcan nada", () => {
+  it("las que no son de ninguna entrada no marcan nada", () => {
     for (const ruta of ["/entrar", "/cultivosx", "/recetario", "/especiesx", "/sistemas", "/no-existe", "", null, undefined]) {
-      expect(seccionActiva(ruta), String(ruta)).toBeNull();
+      expect(entradaActiva(ruta), String(ruta)).toBeNull();
+      expect(grupoActivo(ruta), String(ruta)).toBeNull();
     }
+  });
+
+  it("cada ruta cae en su grupo: cultivo, estaciones o mantenimiento y configuración", () => {
+    expect(grupoActivo("/")).toBe("cultivo");
+    expect(grupoActivo("/recetas")).toBe("cultivo");
+    expect(grupoActivo("/estaciones")).toBe("estaciones");
+    expect(grupoActivo("/estaciones/3/historico")).toBe("estaciones");
+    expect(grupoActivo("/estaciones/3/configuracion")).toBe("mantenimiento");
+    expect(grupoActivo("/sistema")).toBe("mantenimiento");
   });
 });
 
-describe("navegación de la cabecera", () => {
+describe("barra lateral", () => {
   const actuales = (html: string) => [...html.matchAll(/<a[^>]*aria-current="page"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+  const barra = (ruta: string, cajas = CAJAS) => {
+    navegacion.ruta = ruta;
+    return renderToStaticMarkup(createElement(Navegacion, { entradas: entradasNav(cajas) }));
+  };
+  const grupo = (html: string, id: string) =>
+    [...(new RegExp(`data-grupo-nav="${id}">([\\s\\S]*?)</div>`).exec(html)?.[1] ?? "").matchAll(/<a[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(
+      (m) => [m[2], m[1]],
+    );
 
-  it("tres secciones, con la actual marcada con aria-current", () => {
-    navegacion.ruta = "/recetas";
-    const html = renderToStaticMarkup(createElement(Navegacion));
-    expect([...html.matchAll(/<a[^>]*>([^<]*)<\/a>/g)].map((m) => m[1])).toEqual(["Estaciones", "Cultivos", "Sistema"]);
-    expect(actuales(html)).toEqual(["Cultivos"]);
-    expect(html).toContain('href="/sistema"');
+  it("tres grupos: el cultivo, las estaciones y, aparte, el mantenimiento y la configuración", () => {
+    const html = barra("/");
+    expect([...html.matchAll(/<p class="titulo-nav"[^>]*>([^<]*)<\/p>/g)].map((m) => m[1])).toEqual(GRUPOS_NAV.map((g) => g.titulo));
+    expect(GRUPOS_NAV.map((g) => g.titulo)).toEqual(["Cultivo", "Estaciones", "Mantenimiento y configuración"]);
+    expect(grupo(html, "cultivo")).toEqual([
+      ["Panel", "/"],
+      ["Cultivos", "/cultivos"],
+      ["Recetas", "/recetas"],
+      ["Especies", "/especies"],
+    ]);
+    // Cada estación sale dos veces: su control, y su mantenimiento y configuración.
+    expect(grupo(html, "estaciones")).toEqual([
+      ["Todas", "/estaciones"],
+      ["caja1", "/estaciones/3"],
+      ["caja2", "/estaciones/4"],
+    ]);
+    expect(grupo(html, "mantenimiento")).toEqual([
+      ["caja1", "/estaciones/3/mantenimiento"],
+      ["caja2", "/estaciones/4/mantenimiento"],
+      ["Informes", "/informes"],
+      ["Sistema", "/sistema"],
+    ]);
+    // Sin estaciones siguen los tres grupos, con lo fijo.
+    expect(grupo(barra("/", []), "estaciones")).toEqual([["Todas", "/estaciones"]]);
+  });
 
-    navegacion.ruta = "/cableado";
-    expect(actuales(renderToStaticMarkup(createElement(Navegacion)))).toEqual(["Sistema"]);
-    navegacion.ruta = "/estaciones/4";
-    expect(actuales(renderToStaticMarkup(createElement(Navegacion)))).toEqual(["Estaciones"]);
-    navegacion.ruta = "/entrar";
-    expect(actuales(renderToStaticMarkup(createElement(Navegacion)))).toEqual([]);
+  it("marca una sola entrada, la de la página, con aria-current", () => {
+    expect(actuales(barra("/"))).toEqual(["Panel"]);
+    expect(actuales(barra("/recetas"))).toEqual(["Recetas"]);
+    expect(actuales(barra("/cableado"))).toEqual(["Sistema"]);
+    expect(barra("/estaciones/4/historico")).toMatch(/aria-current="page"[^>]*data-entrada="estacion-4"|data-entrada="estacion-4"[^>]*aria-current="page"/);
+    expect(barra("/estaciones/4/registro")).toMatch(/aria-current="page"[^>]*data-entrada="mantenimiento-4"|data-entrada="mantenimiento-4"[^>]*aria-current="page"/);
+    expect(actuales(barra("/estaciones/4"))).toEqual(["caja2"]);
+    expect(actuales(barra("/entrar"))).toEqual([]);
+  });
+
+  it("en el móvil se pliega tras «Menú», que es una casilla y su etiqueta (sin JavaScript)", () => {
+    const html = barra("/");
+    expect(html).toContain('<input type="checkbox" id="menu-abierto"');
+    expect(html).toMatch(/<label for="menu-abierto"[^>]*>Menú<\/label>/);
   });
 
   it("el contador de alertas dice cuántas hay, y nada si no hay ninguna", () => {
@@ -156,21 +217,21 @@ describe("subnavegación de Cultivos", () => {
   });
 });
 
-describe("portada y Sistema", () => {
+describe("estaciones, panel de cultivos y Sistema", () => {
   beforeEach(() => {
     for (const e of listarEstaciones()) eliminarEstacion(e.id);
   });
 
   const VARIABLES = /SETOPS_[A-Z_]+/;
 
-  it("sin estaciones, la portada ofrece el alta", async () => {
+  it("sin estaciones, la página de estaciones ofrece el alta", async () => {
     const html = pintar(await Inicio({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("Añadir una estación");
     expect(html).toContain('id="direccion"');
     expect(html).toContain("Buscar en la red");
   });
 
-  it("con estaciones, la portada no lleva alta, copia de seguridad ni variables de entorno", async () => {
+  it("con estaciones, su página no lleva alta, copia de seguridad ni variables de entorno", async () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = pintar(await Inicio({ searchParams: Promise.resolve({}) }));
     expect(html).toContain('data-estacion="caja1"');
@@ -179,6 +240,76 @@ describe("portada y Sistema", () => {
     expect(html).not.toContain("Copia de seguridad");
     expect(html).not.toContain("/api/copia");
     expect(html).not.toMatch(VARIABLES);
+  });
+
+  it("el panel de inicio es el de los cultivos en marcha: un bloque por caja con cultivo, lo siguiente y las cajas con sitio", async () => {
+    // Sin estaciones manda a darlas de alta; con ellas y sin cultivos, a empezar uno.
+    let html = pintar(await Panel({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain("<h1>Cultivos en marcha</h1>");
+    expect(html).toContain("data-sin-estaciones");
+    const caja1 = guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual").estacion;
+    const caja2 = guardarEstacion(new EstacionSimulada({ nombre: "caja2" }).info(), "10.0.0.10", "manual").estacion;
+    html = pintar(await Panel({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain("data-sin-cultivos");
+    expect(html).toContain("Ningún cultivo en marcha · sin alertas activas · 4 plazas libres");
+    expect(html).not.toContain('class="bloque-caja');
+
+    const ahora = Math.floor(Date.now() / 1000);
+    const a = crearCultivo(caja1.id, { nombre: "Bloque A", inicio: ahora - 3 * 86_400 });
+    const b = crearCultivo(caja1.id, { nombre: "Bloque B", inicio: ahora - 86_400 });
+    programar(a.id, { perfil: "predefinido:girgola", cuando: ahora + 5 * 86_400, fase: { nombre: "Fructificación", dias: null } }, ahora);
+    html = pintar(await Panel({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain("2 cultivos en marcha en 1 caja · sin alertas activas · 2 plazas libres");
+    // Solo la caja con cultivo tiene bloque, con sus dos cultivos y el que manda señalado.
+    expect([...html.matchAll(/<section class="bloque-caja[^"]*" data-caja="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1"]);
+    expect([...html.matchAll(/<li class="cultivo-en-marcha" data-cultivo="([^"]+)"/g)].map((m) => m[1])).toEqual(["Bloque A", "Bloque B"]);
+    expect((html.match(/data-manda/g) ?? []).length).toBe(1);
+    expect(html).toContain(`href="/cultivos/${a.id}#anotar"`);
+    expect(html).toContain(`href="/cultivos/${b.id}"`);
+    // Lo siguiente y las cajas con sitio.
+    const proximos = /<section id="proximos"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    expect(proximos).toContain("Bloque A");
+    expect(proximos).toContain("<strong>Fructificación</strong>");
+    const sitio = /<section id="sitio"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    expect(sitio).toContain("caja2");
+    expect(sitio).toContain("2 plazas libres, vacía");
+    expect(sitio).not.toContain(">caja1<");
+    // No es la página de estaciones: ni alta ni identidad de las placas.
+    expect(html).not.toContain('id="direccion"');
+    expect(html).not.toContain(caja2.mac);
+
+    // El panel derecho con las consignas de la caja se abre con ?panel=consignas-<id>.
+    expect(html).toContain(`href="/?panel=consignas-${caja1.id}"`);
+    expect(html).not.toContain('class="panel-derecho"');
+    const conPanel = pintar(await Panel({ searchParams: Promise.resolve({ panel: `consignas-${caja1.id}` }) }));
+    expect(conPanel).toMatch(new RegExp(`<aside class="panel-derecho"[^>]*data-panel="consignas-${caja1.id}"`));
+    expect(conPanel).toMatch(/<a[^>]*href="\/"[^>]*data-cierra-panel="true"[^>]*>Cerrar<\/a>|<a[^>]*data-cierra-panel="true"[^>]*href="\/"[^>]*>Cerrar<\/a>/);
+    // De una caja sin cultivo (o que no existe) no se abre nada.
+    for (const panel of [`consignas-${caja2.id}`, "consignas-999", "otra-cosa"]) {
+      expect(pintar(await Panel({ searchParams: Promise.resolve({ panel }) }))).not.toContain('class="panel-derecho"');
+    }
+  });
+
+  it("los cálculos del panel: resumen, próximos pasos y avance de la fase", () => {
+    expect(resumenPanel({ cultivos: 1, cajas: 1, alertas: 1, plazasLibres: 1 })).toBe("1 cultivo en marcha en 1 caja · 1 alerta activa · 1 plaza libre");
+    expect(resumenPanel({ cultivos: 3, cajas: 2, alertas: 2, plazasLibres: 0 })).toBe("3 cultivos en marcha en 2 cajas · 2 alertas activas · sin plazas libres");
+    expect([progresoFase(7, 14), progresoFase(20, 14), progresoFase(0, 14), progresoFase(3, null)]).toEqual([50, 100, 0, null]);
+
+    const caja = guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual").estacion;
+    const ahora = Math.floor(Date.now() / 1000);
+    const manda = crearCultivo(caja.id, { nombre: "Manda", inicio: ahora - 86_400 });
+    const comparte = crearCultivo(caja.id, { nombre: "Comparte", inicio: ahora - 86_400 });
+    programar(comparte.id, { perfil: "predefinido:girgola", cuando: ahora + 86_400 }, ahora);
+    programar(manda.id, { perfil: "predefinido:shiitake", cuando: ahora + 2 * 86_400, fase: { nombre: "Fructificación", dias: null } }, ahora);
+    const pasos = proximosPasos();
+    // Por fecha; sin fase de receta, el nombre del perfil; y solo aplica el del que manda.
+    expect(pasos.map((p) => [p.cultivo, p.aplica])).toEqual([
+      ["Comparte", false],
+      ["Manda", true],
+    ]);
+    expect(pasos[1].fase).toBe("Fructificación");
+    expect(pasos[0].fase).not.toBe("");
+    expect(proximosPasos(1)).toHaveLength(1);
   });
 
   it("Sistema tiene sus cinco secciones, con el alta, los canales, el informe, la copia y el enlace a Cableado", () => {
@@ -205,8 +336,8 @@ describe("títulos", () => {
     const estacion = guardarEstacion(new EstacionSimulada({ nombre: "caja9" }).info(), "10.0.0.10", "manual").estacion;
     const cultivo = crearCultivo(estacion.id, { nombre: "Gírgola otoño", inicio: 1_780_000_000 });
     const deCultivo = await metaCultivo({ params: Promise.resolve({ id: String(cultivo.id) }) });
-    const titulos = [metaCultivos.title, metaRecetas.title, metaSistema.title, metaCableado.title, deCultivo.title];
-    expect(titulos).toEqual(["Cultivos", "Recetas de cultivo", "Sistema", "Cableado", "Gírgola otoño · Cultivos"]);
+    const titulos = [metaCultivos.title, metaRecetas.title, metaSistema.title, metaCableado.title, metaEstaciones.title, deCultivo.title];
+    expect(titulos).toEqual(["Cultivos", "Recetas de cultivo", "Sistema", "Cableado", "Estaciones", "Gírgola otoño · Cultivos"]);
     expect(new Set(titulos).size).toBe(titulos.length);
     expect((await metaCultivo({ params: Promise.resolve({ id: "999999" }) })).title).toBe("Cultivo no encontrado");
   });

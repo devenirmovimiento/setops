@@ -5,12 +5,11 @@ import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
 import { PLAZAS, cultivosEnCurso, diasTranscurridos, hayCultivosEnCurso, marcasCultivo } from "@/lib/cultivos";
-import { avisoIncompatible, buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
+import { buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { duracion } from "@/lib/duracion";
 import { listarEventos } from "@/lib/eventos";
 import { ventiladorCitaRenovacion } from "@/lib/explicacion";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
-import { listarPerfiles } from "@/lib/perfiles";
 import { listarProgramaciones } from "@/lib/programaciones";
 import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
@@ -20,14 +19,17 @@ import { lineaDeTiempo } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import {
+  AREAS_ESTACION,
   EVENTOS_EN_PANEL,
   PAGINAS_ESTACION,
+  areaDePagina,
   SECCIONES_ESTACION,
   gruposDe,
   omitidoEnDiario,
   paginasDe,
   rutaPagina,
   rutaSeccion,
+  seccionesDe,
   type IdSeccionEstacion,
   type PaginaEstacion,
 } from "@/lib/secciones-estacion";
@@ -39,7 +41,6 @@ import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Ayuda, Insignia, NoDisponible, Seccion, Vacio } from "../../componentes/compartidos";
 import { FormularioPlazas } from "../../componentes/formularios-cultivo";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
-import { FormularioConsignas } from "../../componentes/formulario-consignas";
 import { FormularioFirmware } from "../../componentes/formulario-firmware";
 import { FormularioToken } from "../../componentes/formulario-token";
 import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
@@ -47,6 +48,8 @@ import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
 import { Migas } from "../../componentes/migas";
 import { NavLateral } from "../../componentes/nav-lateral";
+import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
+import { SeccionConsignas } from "../../componentes/seccion-consignas";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { SeccionArranques } from "../../componentes/seccion-arranques";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
@@ -57,6 +60,15 @@ import { SeccionPrueba } from "../../componentes/seccion-prueba";
 import { InsigniaFueraDeServicio, SeccionServicio } from "../../componentes/seccion-servicio";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 import { FranjaVista, PieProfundidad } from "../../componentes/vista";
+
+/** Secciones de la otra mitad de la estación que se pueden abrir en el panel derecho desde el control. */
+const PANELES_DE_CONTROL = ["consignas", "instalacion", "mantenimiento", "prueba", "firmware", "nombre", "token"] as const;
+/** Las que llevan botón propio junto a las pestañas; las demás se abren por su enlace. */
+const BOTONES_DE_PANEL: Partial<Record<IdSeccionEstacion, string>> = {
+  consignas: "Consignas",
+  instalacion: "Instalación",
+  mantenimiento: "Mantenimiento",
+};
 
 const ACTUADORES_FRANJA = {
   atomizador_a: { campo: "atomizador_a_on", nombre: "Atomizador A", corto: "Atom. A", verbo: "ha nebulizado" },
@@ -158,7 +170,14 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
   };
   const grupos = gruposDe(vista.vista, presentes, pagina);
-  const paginas = paginasDe(vista.vista, presentes);
+  // Las pestañas son las subpáginas de su misma mitad: control o mantenimiento y configuración.
+  const area = areaDePagina(pagina);
+  const paginas = paginasDe(vista.vista, presentes, area);
+  const otraArea = area === "control" ? "mantenimiento" : "control";
+  // Panel derecho (`?panel=<sección>`): desde las subpáginas de control se puede abrir una
+  // sección de configuración o de mantenimiento sin salir de ellas.
+  const abribles = area === "control" ? seccionesDe("profundo", presentes).filter((x) => (PANELES_DE_CONTROL as readonly string[]).includes(x.id)) : [];
+  const enPanel = abribles.find((x) => x.id === panelPedido(parametros)) ?? null;
   const titulo = PAGINAS_ESTACION.find((p) => p.id === pagina)!.titulo;
   // El `?vista=` con el que se llegó se conserva al pasar de una subpágina a otra.
   const vistaPedida = comoVista(parametros.vista) ?? undefined;
@@ -178,7 +197,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
         <AlertasActivas alertas={alertasArriba} ahora={ahora} />
         <Avisos avisos={avisos} />
-        <AvisosMantenimiento estado={mantenimiento} enlace={enlaceVista(rutaSeccion(estacion.id, "mantenimiento"), {}, "profundo", "mantenimiento")} />
+        <AvisosMantenimiento estado={mantenimiento} enlace={enlaceVista(rutaSeccion(estacion.id, "mantenimiento"), { vista: vistaPedida }, undefined, "mantenimiento")} />
 
         {vivo.estado ? (
           <div className={conexion === "desconectada" ? "tarjeta caducada" : "tarjeta"}>
@@ -466,32 +485,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       );
     },
 
-    consignas: () => {
-      const incompatible = avisoIncompatible(estacion);
-      const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
-      return (
-        <Seccion id="consignas" titulo="Cambiar consignas">
-          {incompatible ? (
-            <NoDisponible>
-              No se pueden cambiar las consignas de esta estación desde la web: {incompatible}. Sigue con las que tiene
-              guardadas.
-            </NoDisponible>
-          ) : sinConsignas ? (
-            <NoDisponible>
-              El firmware de esta estación no anuncia que admita cambiar las consignas por la API (capacidad{" "}
-              <code>consignas</code>). Actualiza su firmware para cambiarlas desde aquí.
-            </NoDisponible>
-          ) : c ? (
-            <FormularioConsignas estacionId={estacion.id} consignas={c} perfiles={listarPerfiles()} />
-          ) : (
-            <NoDisponible>
-              Todavía no se han podido leer las consignas de esta estación. Cuando responda podrás cambiarlas aquí;
-              mientras tanto sigue con las que tiene guardadas.
-            </NoDisponible>
-          )}
-        </Seccion>
-      );
-    },
+    consignas: () => <SeccionConsignas estacion={estacion} consignas={c} />,
 
     nombre: () => (
       <SeccionNombre
@@ -676,13 +670,13 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       <Migas
         niveles={
           pagina === "ahora"
-            ? [{ texto: "Estaciones", href: "/" }, { texto: estacion.nombre }]
-            : [{ texto: "Estaciones", href: "/" }, { texto: estacion.nombre, href: base }, { texto: titulo }]
+            ? [{ texto: "Estaciones", href: "/estaciones" }, { texto: estacion.nombre }]
+            : [{ texto: "Estaciones", href: "/estaciones" }, { texto: estacion.nombre, href: base }, { texto: titulo }]
         }
       />
       <FranjaVista vista={vista} ruta={ruta} parametros={conservar} />
 
-      <header className="cabecera-estacion titulo-seccion" data-estacion={estacion.nombre} data-pagina={pagina}>
+      <header className="cabecera-estacion titulo-seccion" data-estacion={estacion.nombre} data-pagina={pagina} data-area={area}>
         <div className="tarjeta-cabecera">
           <h1>{estacion.nombre}</h1>
           {fuera ? <InsigniaFueraDeServicio /> : null}
@@ -700,19 +694,40 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         />
       ) : null}
 
-      <div className="con-nav-lateral">
+      <div className="barra-pestanas">
         <NavLateral
-          etiqueta="Páginas de la estación"
+          etiqueta={`${AREAS_ESTACION[area]} de la estación`}
           paginas={paginas.map((p) => ({
             id: p.id,
             titulo: p.titulo,
             // La que en este modo no tiene nada se abre en profundidad.
             href: enlaceVista(rutaPagina(estacion.id, p.id), {}, p.soloProfundo ? "profundo" : vistaPedida),
             actual: p.id === pagina,
-            // Bajo la subpágina abierta, sus secciones, si tiene más de una.
-            secciones: p.id === pagina && p.secciones.length > 1 ? p.secciones.map((s) => ({ id: s.id, titulo: s.titulo })) : [],
+            secciones: [],
           }))}
         />
+        {abribles.length > 0 ? (
+          <span className="botones-panel" data-botones-panel>
+            {abribles
+              .filter((x) => BOTONES_DE_PANEL[x.id as IdSeccionEstacion])
+              .map((x) => (
+                <EnlacePanel key={x.id} ruta={ruta} parametros={parametros} panel={x.id}>
+                  {BOTONES_DE_PANEL[x.id as IdSeccionEstacion]}
+                </EnlacePanel>
+              ))}
+          </span>
+        ) : null}
+        {/* La otra mitad de la estación, que en la barra lateral está en otro grupo. */}
+        <Link
+          className="enlace-area"
+          data-otra-area={otraArea}
+          href={enlaceVista(rutaPagina(estacion.id, otraArea === "control" ? "ahora" : "mantenimiento"), {}, otraArea === "mantenimiento" ? "profundo" : vistaPedida)}
+        >
+          {otraArea === "control" ? "← Cómo está ahora" : "Mantenimiento y configuración →"}
+        </Link>
+      </div>
+
+      <div className="con-pestanas">
         <div className="contenido-pagina" data-pagina-estacion={pagina}>
           {pintados.length === 0 ? (
             <Vacio data-solo-profundo>
@@ -741,6 +756,12 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       ))}
         </div>
       </div>
+
+      {enPanel ? (
+        <PanelDerecho id={enPanel.id} titulo={enPanel.titulo} subtitulo={estacion.nombre} ruta={ruta} parametros={parametros}>
+          {await contenido[enPanel.id as IdSeccionEstacion]()}
+        </PanelDerecho>
+      ) : null}
 
       <PieProfundidad vista={vista.vista} omitido={omitidoEnDiario(presentes, pagina)} ruta={ruta} parametros={conservar} />
     </>
