@@ -216,7 +216,8 @@ describe("las tareas en pantalla", () => {
     expect(html).toContain('aria-label="Marcar como hecha: Cosechar"');
     // Filtros con su cuenta, y las hechas, plegadas.
     expect(html).toContain('href="/tareas?tipo=compra">Compra (1)</a>');
-    expect(html).toMatch(/<details class="tareas-hechas"><summary>Hechas hace poco \(1\)/);
+    expect(html).toMatch(/<details id="hechas" class="tareas-hechas"><summary>Hechas \(1\)/);
+    expect(html).toMatch(new RegExp(`<tr[^>]*data-tarea="${hecha.id}" data-urgencia="hecha" data-tipo="general"`));
     expect(html).toContain('aria-label="Volver a dejar pendiente: Ya hecha"');
     expect(html).toContain('data-formulario="tarea"');
 

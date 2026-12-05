@@ -11,6 +11,7 @@ export const SECCIONES_CATALOGO = [
   { id: "seccion", titulo: "Seccion" },
   { id: "tarjetas", titulo: "Tarjetas" },
   { id: "tabla", titulo: "Tabla" },
+  { id: "tabla-datos", titulo: "Tabla de datos" },
   { id: "campos", titulo: "Campos de formulario" },
   { id: "pestanas", titulo: "Pestañas" },
   { id: "panel-derecho", titulo: "Panel derecho" },

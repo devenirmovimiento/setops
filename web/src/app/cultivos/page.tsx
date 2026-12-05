@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
-import { ahoraSegundos, fechaFormulario, leerOrdenCerrados, listarCultivos, ordenarCultivos } from "@/lib/cultivos";
+import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { faseDelCultivo, listarRecetas, resumenReceta } from "@/lib/recetas";
 import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
-import { enlaceVista } from "@/lib/vista";
+import { parametrosDeTabla } from "@/lib/tabla";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, NoDisponible, Seccion, Vacio } from "../componentes/compartidos";
@@ -20,9 +20,10 @@ export const metadata: Metadata = { title: "Cultivos" };
 /**
  * Cultivos de todas las estaciones y alta de uno nuevo (`?estacion=<id>` la deja elegida).
  * Día a día: los en curso con su fase y su día, y un botón al alta; si no hay ninguno en
- * curso, el formulario de alta. En profundidad, además: el formulario, los cerrados (por
- * fecha o, con `?orden=eficiencia`, por eficiencia), la comparación, el CSV y el texto que
- * lo explica.
+ * curso, el formulario de alta. En profundidad, además: el formulario, los cerrados (una
+ * tabla que se ordena, p. ej. con `?orden=eficiencia`, se filtra y se pagina desde la URL),
+ * la comparación, el CSV y el texto que lo explica. Las dos listas son tablas: los
+ * parámetros de la de en curso llevan el prefijo `curso-`.
  */
 export default async function Cultivos({
   searchParams,
@@ -37,11 +38,7 @@ export default async function Cultivos({
   const ahora_s = ahoraSegundos();
   const cultivos = listarCultivos();
   const enCurso = cultivos.filter((c) => c.fin === null);
-  const orden = leerOrdenCerrados(parametros.orden);
-  const cerrados = ordenarCultivos(
-    cultivos.filter((c) => c.fin !== null),
-    orden,
-  );
+  const cerrados = cultivos.filter((c) => c.fin !== null);
   const fases = new Map(enCurso.map((c) => [c.id, faseDelCultivo(c, ahora_s, zona)]));
   const estaciones = listarEstaciones().map((e) => ({
     id: e.id,
@@ -62,22 +59,16 @@ export default async function Cultivos({
   // Casillas para comparar: en profundidad y solo si hay al menos dos cultivos.
   const comparar = profundo && cultivos.length >= 2;
   const ruta = "/cultivos";
+  // Lo que conservan el conmutador de modo y el pie: la estación y el estado de las dos tablas.
   const conservar = {
     estacion: elegida === undefined ? undefined : String(elegida),
-    orden: orden === "eficiencia" ? orden : undefined,
+    ...parametrosDeTabla(parametros),
+    ...parametrosDeTabla(parametros, "curso"),
   };
-  // Enlaces de orden de los cerrados: conservan la estación y, si vino en la URL, el modo.
-  const enlaceOrden = (o: typeof orden) =>
-    enlaceVista(
-      ruta,
-      { ...conservar, orden: o === "eficiencia" ? o : undefined },
-      vista.forzada ? vista.vista : undefined,
-      "cerrados",
-    );
 
   const omitido: Omitido[] = [];
   if (!conAlta && libres.length > 0) omitido.push({ texto: "el formulario para empezar un cultivo", ancla: "nuevo" });
-  if (cerrados.length > 0) omitido.push({ texto: "los cultivos cerrados, que se pueden ordenar por eficiencia", ancla: "cerrados" });
+  if (cerrados.length > 0) omitido.push({ texto: "los cultivos cerrados, que se pueden ordenar, filtrar y paginar", ancla: "cerrados" });
   if (cultivos.length >= 2) omitido.push({ texto: "comparar cultivos", ancla: "comparar" });
   if (cultivos.length > 0) omitido.push({ texto: "la descarga en CSV", ancla: "exportar" });
 
@@ -96,7 +87,15 @@ export default async function Cultivos({
         {enCurso.length === 0 ? (
           <Vacio>Ninguna estación tiene un cultivo en curso.</Vacio>
         ) : (
-          <ListaCultivos cultivos={enCurso} ahora_s={ahora_s} zona={zona} comparar={comparar} fases={fases} />
+          <ListaCultivos
+            titulo="Cultivos en curso"
+            cultivos={enCurso}
+            ahora_s={ahora_s}
+            zona={zona}
+            comparar={comparar}
+            fases={fases}
+            tabla={{ ruta, parametros, prefijo: "curso" }}
+          />
         )}
         {!conAlta && libres.length > 0 ? (
           <p>
@@ -151,24 +150,14 @@ export default async function Cultivos({
 
       {profundo && cerrados.length > 0 ? (
         <Seccion id="cerrados" titulo="Cerrados">
-          {cerrados.length >= 2 ? (
-            <p className="orden-cerrados" data-orden={orden}>
-              Ordenar:{" "}
-              {orden === "reciente" ? (
-                <strong aria-current="true">los más recientes primero</strong>
-              ) : (
-                <Link href={enlaceOrden("reciente")}>los más recientes primero</Link>
-              )}{" "}
-              ·{" "}
-              {orden === "eficiencia" ? (
-                <strong aria-current="true">por eficiencia biológica</strong>
-              ) : (
-                <Link href={enlaceOrden("eficiencia")}>por eficiencia biológica</Link>
-              )}
-              {orden === "eficiencia" ? " (los que no tienen peso del sustrato, al final)" : null}
-            </p>
-          ) : null}
-          <ListaCultivos cultivos={cerrados} ahora_s={ahora_s} zona={zona} comparar={comparar} />
+          <ListaCultivos
+            titulo="Cultivos cerrados"
+            cultivos={cerrados}
+            ahora_s={ahora_s}
+            zona={zona}
+            comparar={comparar}
+            tabla={{ ruta, parametros, ancla: "cerrados", filtros: true }}
+          />
         </Seccion>
       ) : null}
 

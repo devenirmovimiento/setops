@@ -90,12 +90,6 @@
   fill: var(--suave);
 }
 
-/* Orden de la lista de cultivos cerrados. */
-.orden-cerrados {
-  margin: 0 0 var(--espacio-3);
-  font-size: var(--letra-pequena);
-}
-
 .formulario-cultivo {
   display: grid;
   gap: var(--espacio-4);

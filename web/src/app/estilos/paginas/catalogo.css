@@ -18,6 +18,13 @@
   align-items: start;
 }
 
+/* Las variantes que necesitan todo el ancho (una tabla de datos), una debajo de otra. */
+.ejemplos-apilados {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-6);
+}
+
 /* minmax(0, 1fr): un ejemplo ancho (una tabla, un flujo) no ensancha la página. */
 .ejemplo {
   display: grid;

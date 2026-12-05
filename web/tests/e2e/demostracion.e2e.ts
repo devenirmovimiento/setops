@@ -60,7 +60,7 @@ describe("web con una base sembrada", () => {
     for (const vista of ["profundo"]) {
       const pagina = await html(`/cultivos?vista=${vista}`);
       const tarjeta = (nombre: string) =>
-        new RegExp(`<li[^>]*data-cultivo="${nombre}"[\\s\\S]*?</li>`).exec(pagina)?.[0] ?? "";
+        new RegExp(`<tr[^>]*data-cultivo="${nombre}"[\\s\\S]*?</tr>`).exec(pagina)?.[0] ?? "";
       const enCurso = tarjeta("Shiitake de demostración");
       const cerrado = tarjeta("Gírgola de demostración");
       expect(enCurso, `en curso (${vista})`).toContain(`href="/cultivos/${siembra.cultivos.enCurso}"`);

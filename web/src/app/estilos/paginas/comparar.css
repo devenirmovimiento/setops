@@ -68,11 +68,9 @@
 }
 
 .casilla-comparar {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--espacio-3);
-  margin: var(--espacio-3) 0 0;
-  font-size: var(--letra-pequena);
 }
 
 .casilla-comparar input {

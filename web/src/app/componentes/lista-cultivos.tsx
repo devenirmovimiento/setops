@@ -2,6 +2,7 @@ import Link from "./enlace";
 import { diasTranscurridos, gramos, type CultivoConTotales } from "@/lib/cultivos";
 import type { FaseCultivo } from "@/lib/recetas";
 import { Insignia } from "./compartidos";
+import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 
 /** Insignia «en curso» o «cerrado» de un cultivo. */
 export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
@@ -44,11 +45,21 @@ export function TextoFase({ fase }: { fase: FaseCultivo }) {
 /** Id del formulario `GET` de /cultivos que lleva las casillas a /cultivos/comparar. */
 export const FORMULARIO_COMPARAR = "comparar-cultivos";
 
+/** Dónde y cómo se ordena, filtra y pagina una lista de cultivos (src/lib/tabla.ts). */
+export interface TablaCultivos extends UrlTabla {
+  /** Prefijo de sus parámetros: en /cultivos hay dos listas. */
+  prefijo?: string;
+  /** Filtro de texto y por estación, y paginación. Sin ello, solo se ordena. */
+  filtros?: boolean;
+}
+
 /**
- * Lista de cultivos con su estación, sus fechas y lo cosechado. Con `comparar`, cada uno
- * lleva una casilla `ids` del formulario `FORMULARIO_COMPARAR` (atributo `form`: el
- * formulario puede estar en otra parte de la página y funciona sin JavaScript). Con
- * `fases` (por id, de `faseDelCultivo`), los cultivos en curso dicen en qué fase van.
+ * Lista de cultivos con su estación, sus fechas y lo cosechado, en una tabla (`TablaDatos`).
+ * Con `tabla`, se ordena por sus columnas y, si se pide, se filtra y se pagina desde la URL.
+ * Con `comparar`, cada uno lleva una casilla `ids` del formulario `FORMULARIO_COMPARAR`
+ * (atributo `form`: el formulario puede estar en otra parte de la página y funciona sin
+ * JavaScript). Con `fases` (por id, de `faseDelCultivo`), los cultivos en curso dicen en
+ * qué fase van.
  */
 export function ListaCultivos({
   cultivos,
@@ -57,6 +68,8 @@ export function ListaCultivos({
   comparar = false,
   elegidos = [],
   fases,
+  titulo = "Cultivos",
+  tabla,
 }: {
   cultivos: CultivoConTotales[];
   ahora_s: number;
@@ -65,49 +78,135 @@ export function ListaCultivos({
   /** Ids que salen ya marcados. */
   elegidos?: number[];
   fases?: ReadonlyMap<number, FaseCultivo>;
+  /** Qué lista es («Cultivos en curso»), para lectores de pantalla. */
+  titulo?: string;
+  tabla?: TablaCultivos;
 }) {
   const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  const duracion = (c: CultivoConTotales) => diasTranscurridos(c.inicio, c.fin ?? ahora_s, zona);
+  const hayCerrados = cultivos.some((c) => c.fin !== null);
+  const estaciones = [...new Map(cultivos.map((c) => [c.estacion_id, c.estacion_nombre]))].sort((a, b) => a[1].localeCompare(b[1], "es"));
+
+  const columnas: ColumnaTabla<CultivoConTotales>[] = [
+    {
+      id: "nombre",
+      titulo: "Cultivo",
+      cabeceraDeFila: true,
+      orden: (c) => c.nombre,
+      texto: (c) => `${c.nombre} ${c.especie} ${c.sustrato}`,
+      celda: (c) => (
+        <>
+          <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link> <InsigniaCultivo enCurso={c.fin === null} />
+          <span className="meta especie-cultivo">{[c.especie, c.sustrato].filter(Boolean).join(" · ") || "Sin especie ni sustrato"}</span>
+        </>
+      ),
+    },
+    {
+      id: "estacion",
+      titulo: "Estación",
+      orden: (c) => c.estacion_nombre,
+      texto: (c) => c.estacion_nombre,
+      filtro:
+        tabla?.filtros && estaciones.length > 1
+          ? { valor: (c) => String(c.estacion_id), opciones: estaciones.map(([id, nombre]) => ({ valor: String(id), texto: nombre })), todos: "Todas" }
+          : undefined,
+      celda: (c) => <Link href={`/estaciones/${c.estacion_id}`}>{c.estacion_nombre}</Link>,
+    },
+    ...(fases
+      ? [
+          {
+            id: "fase",
+            titulo: "Fase",
+            sinEtiqueta: true,
+            celda: (c: CultivoConTotales) =>
+              c.fin === null && fases.has(c.id) ? (
+                <span data-fase>
+                  <TextoFase fase={fases.get(c.id)!} />
+                </span>
+              ) : null,
+          },
+        ]
+      : []),
+    {
+      id: "inicio",
+      titulo: "Inicio",
+      primero: "desc",
+      orden: (c) => c.inicio,
+      celda: (c) => fecha.format(new Date(c.inicio * 1000)),
+    },
+    ...(hayCerrados
+      ? [
+          {
+            id: "fin",
+            titulo: "Cierre",
+            primero: "desc" as const,
+            orden: (c: CultivoConTotales) => c.fin,
+            celda: (c: CultivoConTotales) => (c.fin === null ? null : fecha.format(new Date(c.fin * 1000))),
+          },
+        ]
+      : []),
+    {
+      id: "dias",
+      titulo: "Duración",
+      numerica: true,
+      primero: "desc",
+      orden: duracion,
+      celda: (c) => (c.fin === null ? `día ${duracion(c)}` : dias(duracion(c))),
+    },
+    {
+      id: "cosechado",
+      titulo: "Cosechado",
+      numerica: true,
+      primero: "desc",
+      orden: (c) => (c.cosechas === 0 ? null : c.cosechado_g),
+      celda: (c) =>
+        c.cosechas === 0 ? "sin cosechas todavía" : `${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}, ${gramos(c.cosechado_g)}`,
+    },
+    {
+      id: "eficiencia",
+      titulo: "Eficiencia",
+      numerica: true,
+      primero: "desc",
+      orden: (c) => c.eficiencia_pct,
+      celda: (c) => porcentaje(c.eficiencia_pct),
+    },
+    ...(comparar
+      ? [
+          {
+            id: "comparar",
+            titulo: "Comparar",
+            sinEtiqueta: true,
+            celda: (c: CultivoConTotales) => (
+              <span className="casilla-comparar">
+                <input
+                  type="checkbox"
+                  id={`comparar-${c.id}`}
+                  name="ids"
+                  value={c.id} form={FORMULARIO_COMPARAR}
+                  defaultChecked={elegidos.includes(c.id)}
+                />
+                <label htmlFor={`comparar-${c.id}`}>
+                  Comparar<span className="solo-lector"> «{c.nombre}»</span>
+                </label>
+              </span>
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <ul className="cultivos">
-      {cultivos.map((c) => (
-        <li key={c.id} className={c.fin === null ? "tarjeta en-curso" : "tarjeta"} data-cultivo={c.nombre}>
-          <div className="tarjeta-cabecera">
-            <h3>
-              <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link>
-            </h3>
-            <InsigniaCultivo enCurso={c.fin === null} />
-          </div>
-          <p className="meta">
-            {[c.especie, c.sustrato].filter(Boolean).join(" · ") || "Sin especie ni sustrato"} · en{" "}
-            <Link href={`/estaciones/${c.estacion_id}`}>{c.estacion_nombre}</Link>
-          </p>
-          {c.fin === null && fases?.has(c.id) ? (
-            <p className="meta" data-fase>
-              <TextoFase fase={fases.get(c.id)!} />
-            </p>
-          ) : null}
-          <p className="meta">
-            {c.fin === null
-              ? `Desde el ${fecha.format(new Date(c.inicio * 1000))}: día ${diasTranscurridos(c.inicio, ahora_s, zona)}`
-              : `Del ${fecha.format(new Date(c.inicio * 1000))} al ${fecha.format(new Date(c.fin * 1000))} (${dias(
-                  diasTranscurridos(c.inicio, c.fin, zona),
-                )})`}{" "}
-            · {resumenCosecha(c)}
-          </p>
-          {comparar ? (
-            <p className="casilla-comparar">
-              <input
-                type="checkbox"
-                id={`comparar-${c.id}`}
-                name="ids"
-                value={c.id} form={FORMULARIO_COMPARAR}
-                defaultChecked={elegidos.includes(c.id)}
-              />
-              <label htmlFor={`comparar-${c.id}`}>Comparar «{c.nombre}»</label>
-            </p>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <TablaDatos
+      titulo={titulo}
+      className="tabla-cultivos"
+      columnas={columnas}
+      filas={cultivos}
+      clave={(c) => c.id}
+      fila={(c) => ({ className: c.fin === null ? "en-curso" : undefined, "data-cultivo": c.nombre })}
+      url={tabla ? { ruta: tabla.ruta, parametros: tabla.parametros, ancla: tabla.ancla } : undefined}
+      opciones={{ prefijo: tabla?.prefijo, porPagina: tabla?.filtros ? 25 : 0 }}
+      buscar={tabla?.filtros ? "Buscar un cultivo" : false}
+      vacio="No hay cultivos."
+    />
   );
 }
