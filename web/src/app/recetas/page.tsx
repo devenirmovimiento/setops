@@ -5,6 +5,7 @@ import {
   DIAS_FASE,
   MAXIMO_FASES,
   RECETAS_PREDEFINIDAS,
+  anclaReceta,
   idPropio,
   listarRecetasPropias,
   type Receta,
@@ -55,7 +56,7 @@ export default function Recetas() {
         <h2>Predefinidas</h2>
         <ul className="cultivos recetas">
           {RECETAS_PREDEFINIDAS.map((r) => (
-            <li key={r.id} className="tarjeta" data-receta={r.nombre}>
+            <li key={r.id} id={anclaReceta(r.id)} className="tarjeta" data-receta={r.nombre}>
               <h3>{r.nombre}</h3>
               <p className="meta">{r.descripcion}</p>
               <Fases receta={r} perfiles={nombres} />
@@ -73,7 +74,7 @@ export default function Recetas() {
             {propias.map((r) => {
               const id = idPropio(r.id)!;
               return (
-                <li key={r.id} className="tarjeta" data-receta={r.nombre}>
+                <li key={r.id} id={anclaReceta(r.id)} className="tarjeta" data-receta={r.nombre}>
                   <h3>{r.nombre}</h3>
                   {r.descripcion ? <p className="meta">{r.descripcion}</p> : null}
                   <Fases receta={r} perfiles={nombres} />

@@ -1,10 +1,12 @@
 "use client";
 
-// Los ejemplos del catálogo que necesitan estado en el navegador: el modal de confirmación.
+// Los ejemplos del catálogo que necesitan estado en el navegador: el modal de confirmación y
+// la paleta de búsqueda.
 
 import { useState } from "react";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { useConfirmacion } from "@/app/componentes/dialogo-confirmar";
+import { DialogoPaleta } from "@/app/componentes/paleta";
 import { accionDeEjemplo } from "./acciones";
 
 /** `useConfirmacion()`: el modal dentro de un manejador, y lo que se respondió. */
@@ -56,5 +58,20 @@ export function EjemploBotonConfirmar() {
       objeto="la anotación de ejemplo"
       aviso="Es un ejemplo: no se borra nada. Aquí se dice lo que se pierde."
     />
+  );
+}
+
+/** `DialogoPaleta`: la paleta de búsqueda, la misma que abre Ctrl+K (busca de verdad). */
+export function EjemploPaleta() {
+  const [abierta, setAbierta] = useState(false);
+  return (
+    <>
+      <div className="fila">
+        <button type="button" className="secundario" onClick={() => setAbierta(true)} data-ejemplo-paleta>
+          Abrir la paleta
+        </button>
+      </div>
+      {abierta ? <DialogoPaleta alCerrar={() => setAbierta(false)} /> : null}
+    </>
   );
 }

@@ -567,7 +567,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               const suyas = fotos.get(a.id) ?? [];
               const cuando = fechaHora.format(new Date(a.ts * 1000));
               return (
-                <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo}>
+                // El `id` es el ancla a la que lleva la búsqueda global (src/lib/busqueda.ts).
+                <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo} id={`anotacion-${a.id}`}>
                   <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
                   <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
                   <span className="mensaje">

@@ -11,8 +11,9 @@
 // - `BotonConfirmar` (boton-confirmar.tsx): un botón que pregunta y envía un formulario a
 //   una acción de servidor.
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { useModal } from "./usar-modal";
 
 export interface OpcionesConfirmacion {
   /** La pregunta: «¿Borrar la anotación?». */
@@ -57,17 +58,9 @@ export function DialogoConfirmar({
   accion?: (datos: FormData) => void | Promise<void>;
   campos?: Record<string, string | number>;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useModal();
   const idTitulo = useId();
   const idTexto = useId();
-  useEffect(() => {
-    const dialogo = ref.current;
-    if (!dialogo) return;
-    if (!dialogo.open) dialogo.showModal();
-    return () => {
-      if (dialogo.open) dialogo.close();
-    };
-  }, []);
   const botones = (
     <div className="dialogo-botones">
       {/* Cancelar va primero y recibe el foco: Intro no confirma por accidente. */}

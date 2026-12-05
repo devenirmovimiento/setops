@@ -355,6 +355,14 @@ pantalla, y **lo nuevo que sea reutilizable se añade ahí**: una entrada en
 que se pulsa en el catálogo cambia datos: los ejemplos que actuarían sobre tareas o cultivos
 de verdad van dentro de un `inert`.
 
+**Modales** (`src/app/componentes/usar-modal.ts`): el de confirmación
+(`dialogo-confirmar.tsx`) y la paleta de búsqueda (`paleta.tsx`, ver «Navegación») son un
+`<dialog>` nativo que `useModal()` abre con `showModal()` al montarse y cierra al
+desmontarse: atrapa el foco, deja el resto inerte y lo devuelve a donde estaba. Un modal
+nuevo usa ese gancho y la clase `.dialogo`. `Resaltado` (`resaltado.tsx`) marca con
+`<mark class="resaltado">` lo buscado dentro de un texto, sin mirar acentos ni mayúsculas,
+y `<kbd class="atajo">` pinta una tecla.
+
 **Tabla de datos** (`src/app/componentes/tabla.tsx`, con su estado en `src/lib/tabla.ts`):
 la tabla de cualquier lista que haya que ordenar, filtrar o paginar. No se arma a mano.
 
@@ -414,6 +422,52 @@ de lo que se toca de vez en cuando:
 | **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha, el flujo de fases y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar |
 | **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`) | El mantenimiento, la configuración y el registro de cada caja, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+
+**Buscar (Ctrl+K).** Arriba de la barra está «Buscar», que abre la **paleta de comandos**
+(`src/app/componentes/paleta.tsx`); también se abre desde cualquier página con Ctrl+K (⌘K
+en Mac), y con la misma combinación se cierra. Encuentra:
+
+| Grupo | Qué busca | A dónde lleva |
+|---|---|---|
+| Acciones | Empezar un cultivo, apuntar una tarea, «Anotar en…» cada cultivo en curso y «Abrir las consignas de…» cada caja | Al formulario correspondiente |
+| Páginas | Las de la web por su nombre («Flujo de fases», «Informes»…, y algún sinónimo: «copia de seguridad» da «Sistema») y las subpáginas de cada estación («Histórico de caja1») | A la página |
+| Cultivos | En curso y cerrados: nombre, especie, sustrato, notas, receta y caja | `/cultivos/<id>` |
+| Estaciones | Nombre en la web, nombre de la placa, dirección y MAC | `/estaciones/<id>` |
+| Tareas | Pendientes y hechas: título y detalle | `/tareas#tarea-<id>` (las hechas, a `/tareas#hechas`) |
+| Recetas | Propias y predefinidas: nombre, descripción y nombre de sus fases | `/recetas#receta-…` |
+| Especies | Nombre común y científico | `/especies#<clave>` |
+| Diario | El texto de las anotaciones de cualquier cultivo | La anotación en su diario (`…/diario?vista=profundo#anotacion-<id>`) |
+
+No distingue mayúsculas ni acentos («girgola» encuentra «Gírgola»), cada palabra de la
+consulta tiene que aparecer (en cualquier orden y en cualquier parte del texto) y lo
+encontrado sale resaltado. Sin escribir nada ofrece los atajos: las acciones y las páginas.
+Cada grupo enseña como mucho 5 resultados (`LIMITE_PALETA`) y dice cuántos hay; «Ver todos
+los resultados» lleva a la página **`/buscar?q=…`**, que da lo mismo con 25 por grupo
+(`LIMITE_PAGINA`) y un formulario normal: es a donde lleva «Buscar» **sin JavaScript**.
+
+- **Teclado y accesibilidad.** Es un modal con el patrón de *combobox* con lista: el foco
+  no sale del campo (`role="combobox"`, `aria-controls`, `aria-expanded`), ↑ y ↓ (o Re Pág
+  y Av Pág) mueven la opción activa (`aria-activedescendant` sobre un `role="listbox"` con
+  sus `role="group"` y `role="option"`), Intro la abre y Escape o pulsar fuera cierran. Sin
+  opción activa, Intro lleva a `/buscar`. El número de resultados se anuncia
+  (`role="status"`), y la opción activa se distingue por el fondo y una marca a la
+  izquierda, no solo por el color. Al llegar a una tarea, una anotación, una receta o una
+  especie, la fila queda marcada (`:target`); por eso los resultados que llevan a un ancla
+  son enlaces normales y no navegación interna de Next.
+- **Dónde se resuelve.** En el servidor (`src/lib/busqueda.ts`): lo que está en SQLite, con
+  `LIKE` sobre el texto pasado por `sin_acentos()`, una función que la web registra en la
+  conexión (`node:sqlite`) y que normaliza igual que el código (`normalizar` en
+  `src/lib/busqueda-formato.ts`, que es lo que comparte con el navegador); los comodines
+  `%` y `_` de lo escrito se buscan como letras. Lo que vive en el código (especies,
+  recetas predefinidas, páginas y acciones) se filtra con la misma normalización. No hay
+  índice ni migración: con el tamaño de una base local, recorrer las tablas es inmediato.
+  La paleta pregunta a `GET /api/buscar?q=…` (JSON, `no-store`) tras 150 ms sin teclear
+  (`ESPERA_BUSQUEDA_MS`) y cancela la petición anterior. Es una ruta interna de la web, no
+  parte de la API de lectura: **solo con sesión** (sin ella, 401 sin tocar la base; el
+  token de `SETOPS_API_TOKEN` no la abre), igual que la página `/buscar`.
+- **Añadir algo a la búsqueda**: un tipo nuevo va en `GRUPOS_BUSQUEDA`
+  (`busqueda-formato.ts`) y su consulta en `buscar()`; una página nueva, en `PAGINAS`
+  (`busqueda.ts`). Tests en `tests/busqueda.test.ts`.
 
 Cada entrada lleva delante su **icono** (`icono-nav.tsx`, SVG propios, sin librería); las de
 una estación, sus **siglas** («Caja 1 · Gírgola» → «C1», «primula» → «PR»). La barra se
@@ -1835,6 +1889,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`) |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas, con orden y filtro |
 | `src/lib/tabla.ts` | Estado de una tabla de datos en la URL: orden, filtro y página, y aplicarlos en memoria |
+| `src/lib/busqueda.ts`, `src/lib/busqueda-formato.ts`, `src/app/buscar/`, `src/app/api/buscar/` | Búsqueda global (la paleta de Ctrl+K y `/buscar`): qué se busca y cómo, sin acentos ni mayúsculas; el resaltado y los extractos |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |

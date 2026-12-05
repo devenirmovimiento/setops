@@ -239,6 +239,11 @@ export function buscarReceta(id: string, db: DatabaseSync = dbCompartida()): Rec
   return listarRecetas(db).find((r) => r.id === id) ?? null;
 }
 
+/** Ancla de la ficha de una receta en `/recetas` (`predefinida:girgola` → `receta-predefinida-girgola`). */
+export function anclaReceta(id: string): string {
+  return `receta-${id.replace(/[^\w-]+/g, "-")}`;
+}
+
 /** Número de una receta propia a partir de su id (`propia:7` → 7), o `null`. */
 export function idPropio(id: string): number | null {
   const m = /^propia:(\d+)$/.exec(id);

@@ -48,6 +48,21 @@
     min-height: 44px;
   }
 
+  /* La paleta de búsqueda: más cerca del borde, opciones altas para el dedo y sin la ayuda del teclado. */
+  .paleta {
+    margin-top: var(--espacio-5);
+  }
+
+  .paleta-opcion {
+    align-content: center;
+    min-height: 44px;
+  }
+
+  .paleta-ayuda [aria-hidden="true"],
+  .buscar-nav .atajo {
+    display: none;
+  }
+
   .rangos {
     flex-wrap: wrap;
   }

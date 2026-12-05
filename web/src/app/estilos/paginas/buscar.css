@@ -1,0 +1,29 @@
+/* 5. Páginas · Buscar (`/buscar`): el formulario y los resultados por grupo. */
+
+.buscar-formulario {
+  max-width: 38rem;
+}
+
+.buscar-resultados {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.buscar-resultados li {
+  display: grid;
+  gap: var(--espacio-1);
+  overflow-wrap: anywhere;
+}
+
+/* A donde lleva un resultado: la tarea, la anotación, la receta o la especie quedan marcadas
+   al llegar, y no pegadas al borde de la ventana. */
+.tarea:target,
+.evento:target,
+.tarjeta:target {
+  outline: 2px solid var(--musgo);
+  outline-offset: 2px;
+  scroll-margin-top: var(--espacio-6);
+}

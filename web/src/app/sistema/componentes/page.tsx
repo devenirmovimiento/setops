@@ -6,13 +6,14 @@ import { Grafica } from "@/app/componentes/grafica";
 import { Migas } from "@/app/componentes/migas";
 import { Minigrafica } from "@/app/componentes/minigrafica";
 import { NavLateral } from "@/app/componentes/nav-lateral";
+import { Resaltado } from "@/app/componentes/resaltado";
 import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
 import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 import { ListaTareas } from "@/app/componentes/tareas";
 import type { NodoFlujo } from "@/lib/flujo";
 import type { PuntoHistorico } from "@/lib/historico";
 import type { TareaConNombres } from "@/lib/tareas";
-import { EjemploBotonConfirmar, EjemploConfirmacion } from "./ejemplos-cliente";
+import { EjemploBotonConfirmar, EjemploConfirmacion, EjemploPaleta } from "./ejemplos-cliente";
 import { SECCIONES_CATALOGO, type IdSeccion } from "./secciones";
 
 export const metadata: Metadata = { title: "Catálogo de componentes" };
@@ -871,6 +872,34 @@ export default async function Catalogo({
             <div className="fila">
               <EjemploBotonConfirmar />
             </div>
+          </Ejemplo>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="paleta"
+        origen={
+          <>
+            La paleta de <code>paleta.tsx</code>: el buscador global, que se abre con Ctrl+K (⌘K en Mac) o con «Buscar»
+            en la barra lateral. Es un modal con un combobox: las flechas mueven la opción activa, Intro la abre y Escape
+            cierra. <code>Resaltado</code> (<code>resaltado.tsx</code>) marca lo buscado sin mirar acentos ni mayúsculas,
+            y <code>&lt;kbd className=&quot;atajo&quot;&gt;</code> pinta una tecla.
+          </>
+        }
+      >
+        <div className="ejemplos">
+          <Ejemplo nombre={<code>DialogoPaleta</code>}>
+            <EjemploPaleta />
+          </Ejemplo>
+          <Ejemplo nombre={<code>Resaltado</code>}>
+            <p>
+              <Resaltado texto="Gírgola en paja de trigo" terminos={["girgola", "trigo"]} />
+            </p>
+          </Ejemplo>
+          <Ejemplo nombre="Atajo de teclado">
+            <p>
+              <kbd className="atajo">Ctrl K</kbd> <kbd className="atajo">Esc</kbd>
+            </p>
           </Ejemplo>
         </div>
       </Pieza>

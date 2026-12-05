@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { GRUPOS_NAV, entradaActiva, siglas, type EntradaNav } from "@/lib/navegacion";
 import { IconoNav } from "./icono-nav";
+import { Paleta } from "./paleta";
 
 /**
  * Navegación de la barra lateral: las entradas por grupos, con la de la página actual
- * marcada (`aria-current`). En pantallas estrechas se pliega tras el botón «Menú», que es
+ * marcada (`aria-current`) y, arriba, «Buscar» (la paleta de Ctrl+K). En pantallas estrechas se pliega tras el botón «Menú», que es
  * una casilla (funciona sin JavaScript); con JavaScript se vuelve a plegar al cambiar de página.
  */
 export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
@@ -25,6 +26,8 @@ export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
         Menú
       </label>
       <nav className="navegacion" aria-label="Secciones">
+        {/* El buscador global (paleta.tsx): un enlace a /buscar que, con JavaScript, abre la paleta (Ctrl+K). */}
+        <Paleta />
         {GRUPOS_NAV.map((g) => {
           const suyas = entradas.filter((e) => e.grupo === g.id);
           if (suyas.length === 0) return null;

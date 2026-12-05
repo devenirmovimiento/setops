@@ -84,7 +84,7 @@ export default async function Tareas({
                   <h2>
                     {`${g.titulo} (${suyas.length})`}
                   </h2>
-                  <ListaTareas tareas={suyas} ahora_s={ahora_s} zona={zona} />
+                  <ListaTareas tareas={suyas} ahora_s={ahora_s} zona={zona} conAncla />
                 </section>
               );
             })
