@@ -487,6 +487,34 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE estaciones ADD COLUMN ota_auto INTEGER NOT NULL DEFAULT 0 CHECK (ota_auto IN (0, 1));
     `,
   },
+  {
+    id: 24,
+    nombre: "tareas",
+    sql: `
+      -- Tareas pendientes (src/lib/tareas.ts): lo que hay que hacer en un cultivo, el
+      -- mantenimiento de una caja, las compras, la preparación de sustrato o inóculo, o
+      -- cualquier otra cosa. Una tarea puede ir ligada a un cultivo o a una estación (se
+      -- borra con ellos), tener fecha y repetirse cada tantos días: al marcarla hecha se
+      -- crea la siguiente.
+      CREATE TABLE tareas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tipo TEXT NOT NULL CHECK (tipo IN ('cultivo', 'mantenimiento', 'compra', 'preparacion', 'general')),
+        titulo TEXT NOT NULL,
+        detalle TEXT NOT NULL DEFAULT '',
+        cultivo_id INTEGER REFERENCES cultivos(id) ON DELETE CASCADE,
+        estacion_id INTEGER REFERENCES estaciones(id) ON DELETE CASCADE,
+        -- Segundos Unix de la medianoche (en SETOPS_TZ) del día en que toca. NULL = sin fecha.
+        vence INTEGER,
+        repetir_dias INTEGER CHECK (repetir_dias IS NULL OR repetir_dias BETWEEN 1 AND 365),
+        -- Segundos Unix en que se marcó hecha. NULL = pendiente.
+        hecha_en INTEGER,
+        creada_en INTEGER NOT NULL
+      );
+      CREATE INDEX tareas_pendientes ON tareas (hecha_en, vence);
+      CREATE INDEX tareas_cultivo ON tareas (cultivo_id);
+      CREATE INDEX tareas_estacion ON tareas (estacion_id);
+    `,
+  },
 ];
 
 /**

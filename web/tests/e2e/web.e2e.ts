@@ -449,7 +449,7 @@ describe("web contra el simulador", () => {
     // La pestaña de Ajustes, que en día a día no tiene nada, se abre en profundidad.
     expect(diario).toContain(`href="/cultivos/${cultivoId}/ajustes?vista=profundo"`);
     const profundo = await cultivoEntero(cultivoId, "?vista=profundo");
-    for (const id of ["resumen", "anotar", "caja", "programadas", "clima", "diario", "cerrar", "editar", "borrar"]) {
+    for (const id of ["resumen", "anotar", "tareas", "caja", "programadas", "clima", "diario", "cerrar", "editar", "borrar"]) {
       expect(profundo, id).toContain(`<section id="${id}"`);
     }
     expect(profundo).toContain("Cerrar el cultivo");

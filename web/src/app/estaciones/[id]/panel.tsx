@@ -56,6 +56,9 @@ import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { SeccionArranques } from "../../componentes/seccion-arranques";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
 import { AvisosMantenimiento, SeccionMantenimiento } from "../../componentes/seccion-mantenimiento";
+import { BloqueTareas } from "../../componentes/tareas";
+import { tareasPendientes } from "@/lib/tareas";
+import { ahoraSegundos } from "@/lib/cultivos";
 import { SeccionNombre } from "../../componentes/seccion-nombre";
 import { SeccionPausa } from "../../componentes/seccion-pausa";
 import { SeccionPrueba } from "../../componentes/seccion-prueba";
@@ -533,6 +536,20 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         deposito_h={duracionDeposito(estacion.id)}
         zona={zona}
       />
+    ),
+
+    tareas: () => (
+      <section id="tareas">
+        <h2>Tareas de esta caja</h2>
+        <BloqueTareas
+          tareas={tareasPendientes({ estacionId: estacion.id })}
+          ahora_s={ahoraSegundos()}
+          zona={zona}
+          tipo="mantenimiento"
+          estacionId={estacion.id}
+          vacio="No hay tareas pendientes para esta caja."
+        />
+      </section>
     ),
 
     prueba: () => <SeccionPrueba estacion={estacion} estado={vivo.estado ?? null} conexion={conexion} />,

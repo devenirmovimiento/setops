@@ -466,8 +466,12 @@ describe("contraste de globals.css", () => {
   });
   it("no hay opacidad sobre texto salvo en botones desactivados", () => {
     const reglas = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /(^|;|\s)opacity:/.test(m[2]));
-    const selectores = reglas.map((m) => m[1].trim());
+    // Las animaciones de entrada parten de transparente y acaban opacas (su único paso es
+    // `from`): no dejan texto atenuado. Cualquier otro paso con opacidad sí cuenta.
+    const deEntrada = (m: RegExpMatchArray) => /@keyframes [\w-]+$/.test(m[1].trim()) && /^\s*from\s*\{/.test(m[2]);
+    const selectores = reglas.filter((m) => !deEntrada(m)).map((m) => m[1].trim());
     expect(selectores).toEqual(["button:disabled", ".grafica .banda", ".grafica .actividad"]);
+    expect(reglas.filter(deEntrada).map((m) => m[1].trim().replace(/^[\s\S]*@keyframes /, ""))).toEqual(["entrar", "aclarar"]);
   });
 });
 

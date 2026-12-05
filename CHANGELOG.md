@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Tareas (`/tareas`): lo que hay que hacer en los cultivos, el mantenimiento de las cajas,
+  las compras y la preparación de sustrato. Con fecha, repetición cada N días, posponer, y
+  ligadas a un cultivo o a una estación; se ven también en el panel de inicio, en el
+  cultivo y en el mantenimiento de la caja. Migración 24.
+- Anotar en el diario: el formulario enseña solo los campos del tipo elegido y, tras anotar
+  una cosecha, vuelve entero a «Nota» (antes el peso y la oleada seguían a la vista).
+- Animaciones cortas donde explican un cambio: el panel derecho, los resultados de las
+  acciones, lo que se despliega, la barra lateral al plegarse y los arrastres. Respetan
+  «reducir movimiento».
 - Las fases como un flujo. Página nueva «Flujo de fases» (`/flujo`): cada receta dibujada
   como sus pasos, con los cultivos en curso colocados en el paso en el que están. Un cultivo
   cambia de fase arrastrándolo a otro paso (o con «Pasar a la fase…» en su pestaña Fases, que

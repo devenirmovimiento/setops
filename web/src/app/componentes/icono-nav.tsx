@@ -14,6 +14,12 @@ const TRAZOS: Record<string, ReactNode> = {
       <rect x="11" y="10" width="6" height="7" rx="1" />
     </>
   ),
+  // Tareas: una lista con sus casillas marcadas.
+  tareas: (
+    <>
+      <path d="M3 5l1.5 1.5L7 4M3 11l1.5 1.5L7 10M10 5.5h7M10 11.5h7M3.5 16.5h0M10 16.5h7" />
+    </>
+  ),
   // Flujo de fases: tres pasos unidos.
   flujo: (
     <>

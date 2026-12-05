@@ -344,7 +344,7 @@ de lo que se toca de vez en cuando:
 
 | Grupo | Entradas | Qué hay |
 |---|---|---|
-| **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha, el flujo de fases y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
+| **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha, el flujo de fases y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar |
 | **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`) | El mantenimiento, la configuración y el registro de cada caja, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
@@ -1064,6 +1064,28 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   hay disponible. La placa necesita tener una contraseña de actualización: en su portal, o
   con `OTA_CLAVE` en `secrets.h` al flashearla por USB (desde el firmware 0.18.0 se guarda
   en la placa en el primer arranque).
+- **Tareas** (`src/lib/tareas.ts`, tabla `tareas`, `/tareas`). Lo que hay que hacer y aún
+  no está hecho, de cinco tipos: **cultivo** (revisar, cosechar, rehidratar),
+  **mantenimiento** (limpiar la caja, cambiar un filtro), **compra** (sustrato, grano,
+  repuestos), **preparación** (pasteurizar, inocular) y **general**. Una tarea puede ir
+  ligada a un cultivo o a una estación (se borra con ellos; la de un cultivo es también de su
+  caja), tener fecha (un día, en `SETOPS_TZ`) y **repetirse** cada N días: al marcarla hecha
+  se crea la siguiente, contando desde hoy. Se puede posponer un día o una semana, reabrir
+  y borrar. Se ven en `/tareas` (agrupadas en vencidas, hoy, próximas y sin fecha, con
+  filtro por tipo y las últimas hechas plegadas), en el panel de inicio (las vencidas y las
+  de los próximos tres días), en el Resumen de su cultivo y en el Mantenimiento de su
+  estación. No son alertas: no notifican.
+- **Anotar**: se elige el tipo (cuatro botones) y el formulario enseña solo sus campos, con
+  su ejemplo y su ayuda; en una cosecha, el peso y la oleada van delante del comentario. Tras
+  anotar, vuelve entero a «Nota».
+- **Animaciones** (bloque 2 de `globals.css`, variables `--mov-rapido`, `--mov`, `--curva`).
+  Cortas y con un motivo: el panel derecho entra desde su borde y su fondo se aclara; lo que
+  llega por una acción (el resultado, una tarea nueva, los campos del tipo de anotación, lo
+  que despliega un `<details>`) entra con un pequeño desplazamiento; la barra lateral se
+  desliza al plegarla; botones, enlaces y campos cambian de color sin saltos; los destinos de
+  un arrastre se marcan y lo arrastrable se levanta al pasar. Nada atenúa texto de forma
+  permanente (lo comprueba `accesibilidad.test.ts`) y con «reducir movimiento» en el sistema
+  no se ve ninguna.
 - **Las fases como un flujo** (`src/lib/flujo.ts`, `flujo-receta.tsx`). Una receta es un
   flujo: sus fases son los pasos, en orden, cada uno con lo que dura y su perfil. **`/flujo`**
   («Flujo de fases» en la barra) dibuja un carril por receta con sus pasos unidos por

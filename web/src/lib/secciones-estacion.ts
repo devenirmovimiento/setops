@@ -120,6 +120,8 @@ export const SECCIONES_ESTACION = [
   },
   // En los dos modos: es a donde llevan los avisos de mantenimiento y la barra lateral.
   { id: "mantenimiento", titulo: "Mantenimiento", grupo: "mantenimiento", nivel: "diario" },
+  // Las tareas apuntadas para esta caja (src/lib/tareas.ts).
+  { id: "tareas", titulo: "Tareas", grupo: "mantenimiento", nivel: "diario" },
   { id: "prueba", titulo: "Probar salidas", grupo: "mantenimiento", nivel: "profundo", enProfundidad: "la prueba de salidas" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento", nivel: "profundo", enProfundidad: "la actualización del firmware" },
   { id: "eventos", titulo: "Eventos", grupo: "registro", nivel: "diario", enProfundidad: "el resto de los eventos" },

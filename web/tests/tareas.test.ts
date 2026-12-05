@@ -1,0 +1,231 @@
+// Tareas (src/lib/tareas.ts): apuntarlas, marcarlas hechas (y que se repitan), posponerlas,
+// sus listas y resúmenes, y cómo se ven en /tareas, en un cultivo y en el panel.
+
+import type { DatabaseSync } from "node:sqlite";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { crearCultivo, eliminarCultivo } from "@/lib/cultivos";
+import { abrirBaseDeDatos } from "@/lib/db";
+import {
+  completarTarea,
+  crearTarea,
+  eliminarTarea,
+  fechaParaCampo,
+  inicioDelDia,
+  posponerTarea,
+  reabrirTarea,
+  resumenTareas,
+  sumarDias,
+  tareasHechas,
+  tareasPendientes,
+  textoResumenTareas,
+  textoVence,
+  urgencia,
+} from "@/lib/tareas";
+
+const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
+vi.mock("@/lib/db", async (original) => ({
+  ...(await original<typeof import("@/lib/db")>()),
+  db: () => compartida.db!,
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => "/tareas",
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+const ZONA = "Europe/Madrid";
+const DIA = 86_400;
+// Mediodía del 10 de junio de 2026 en Madrid.
+const AHORA = Date.UTC(2026, 5, 10, 10, 0) / 1000;
+const HOY = inicioDelDia(AHORA, ZONA);
+
+let db: DatabaseSync;
+let cultivo: number;
+beforeEach(() => {
+  db = abrirBaseDeDatos(":memory:");
+  compartida.db = db;
+  db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:01', 'caja1', 'x', 'manual')").run();
+  cultivo = crearCultivo(1, { nombre: "Bloque A", inicio: AHORA - 3 * DIA }, db).id;
+});
+afterEach(() => {
+  db.close();
+  compartida.db = null;
+});
+
+const nueva = (titulo: string, extra: Partial<Parameters<typeof crearTarea>[0]> = {}) =>
+  crearTarea({ tipo: "general", titulo, ...extra }, ZONA, AHORA, db);
+
+describe("fechas de las tareas", () => {
+  it("el día es el de la zona de la web, también en el cambio de hora", () => {
+    expect(fechaParaCampo(HOY, ZONA)).toBe("2026-06-10");
+    // Las 23:30 de Madrid siguen siendo el día 10 (en UTC ya son las 21:30).
+    expect(inicioDelDia(Date.UTC(2026, 5, 10, 21, 30) / 1000, ZONA)).toBe(HOY);
+    // Del 24 al 26 de octubre de 2026 hay un día de 25 horas.
+    const antes = inicioDelDia(Date.UTC(2026, 9, 24, 10) / 1000, ZONA);
+    expect(fechaParaCampo(sumarDias(antes, 2, ZONA), ZONA)).toBe("2026-10-26");
+    expect(sumarDias(antes, 2, ZONA) - antes).toBe(2 * DIA + 3600);
+  });
+
+  it("urgencia y texto de cuándo toca", () => {
+    const casos: [number | null, string, string][] = [
+      [null, "sin_fecha", "sin fecha"],
+      [HOY, "hoy", "hoy"],
+      [sumarDias(HOY, 1, ZONA), "proxima", "mañana"],
+      [sumarDias(HOY, 3, ZONA), "proxima", "en 3 días"],
+      [sumarDias(HOY, 12, ZONA), "proxima", "el 22 jun"],
+      [sumarDias(HOY, -1, ZONA), "vencida", "vencida ayer"],
+      [sumarDias(HOY, -4, ZONA), "vencida", "vencida hace 4 días"],
+    ];
+    for (const [vence, u, texto] of casos) {
+      expect(urgencia({ vence }, AHORA, ZONA)).toBe(u);
+      expect(textoVence({ vence }, AHORA, ZONA)).toBe(texto);
+    }
+  });
+});
+
+describe("tareas", () => {
+  it("apunta una tarea: la de un cultivo es también de su caja, y la fecha se guarda como día", () => {
+    const t = nueva("  Revisar   contaminación ", { tipo: "cultivo", cultivo_id: cultivo, vence: AHORA + DIA });
+    expect(t).toMatchObject({
+      tipo: "cultivo",
+      titulo: "Revisar contaminación",
+      cultivo_id: cultivo,
+      cultivo_nombre: "Bloque A",
+      estacion_id: 1,
+      estacion_nombre: "caja1",
+      vence: sumarDias(HOY, 1, ZONA),
+      repetir_dias: null,
+      hecha_en: null,
+      creada_en: AHORA,
+    });
+    expect(nueva("Comprar paja", { tipo: "compra", detalle: " 2 pacas " })).toMatchObject({ detalle: "2 pacas", cultivo_id: null, estacion_id: null, vence: null });
+  });
+
+  it("rechaza lo que no vale", () => {
+    expect(() => nueva("   ")).toThrow(/qué hay que hacer/);
+    expect(() => nueva("x".repeat(121))).toThrow(/120/);
+    expect(() => crearTarea({ tipo: "otra" as never, titulo: "x" }, ZONA, AHORA, db)).toThrow(/Tipo/);
+    expect(() => nueva("x", { cultivo_id: 99 })).toThrow(/cultivo no existe/);
+    expect(() => nueva("x", { estacion_id: 99 })).toThrow(/estación no existe/);
+    expect(() => nueva("x", { repetir_dias: 7 })).toThrow(/necesita una fecha/);
+    for (const n of [0, 366, 1.5]) expect(() => nueva("x", { vence: AHORA, repetir_dias: n })).toThrow(/1 a 365/);
+    expect(tareasPendientes({}, db)).toEqual([]);
+  });
+
+  it("las pendientes salen por fecha, y las sin fecha al final; se filtran por tipo, cultivo y estación", () => {
+    const sin = nueva("Sin fecha");
+    const lejos = nueva("Lejos", { vence: AHORA + 9 * DIA, tipo: "compra" });
+    const vencida = nueva("Vencida", { vence: AHORA - 2 * DIA, estacion_id: 1, tipo: "mantenimiento" });
+    const hoy = nueva("Hoy", { vence: AHORA, cultivo_id: cultivo, tipo: "cultivo" });
+    expect(tareasPendientes({}, db).map((t) => t.id)).toEqual([vencida.id, hoy.id, lejos.id, sin.id]);
+    expect(tareasPendientes({ tipo: "compra" }, db).map((t) => t.id)).toEqual([lejos.id]);
+    expect(tareasPendientes({ cultivoId: cultivo }, db).map((t) => t.id)).toEqual([hoy.id]);
+    expect(tareasPendientes({ estacionId: 1 }, db).map((t) => t.id)).toEqual([vencida.id, hoy.id]);
+    const r = resumenTareas(AHORA, ZONA, db);
+    expect(r).toEqual({ vencidas: 1, hoy: 1, pendientes: 4 });
+    expect(textoResumenTareas(r)).toBe("4 tareas pendientes: 1 vencida y 1 para hoy");
+    expect(textoResumenTareas({ vencidas: 0, hoy: 0, pendientes: 1 })).toBe("1 tarea pendiente");
+    expect(textoResumenTareas({ vencidas: 2, hoy: 0, pendientes: 3 })).toBe("3 tareas pendientes: 2 vencidas");
+    expect(textoResumenTareas({ vencidas: 0, hoy: 0, pendientes: 0 })).toBe("No hay tareas pendientes");
+  });
+
+  it("marcar hecha, reabrir y borrar", () => {
+    const t = nueva("Limpiar la caja", { tipo: "mantenimiento", estacion_id: 1 });
+    const r = completarTarea(t.id, ZONA, AHORA + 60, db)!;
+    expect(r.hecha.hecha_en).toBe(AHORA + 60);
+    expect(r.siguiente).toBeNull();
+    expect(tareasPendientes({}, db)).toEqual([]);
+    expect(tareasHechas({}, 20, db).map((x) => x.id)).toEqual([t.id]);
+    // Dos veces no: ya estaba hecha.
+    expect(completarTarea(t.id, ZONA, AHORA + 90, db)).toBeNull();
+    expect(completarTarea(999, ZONA, AHORA, db)).toBeNull();
+    expect(reabrirTarea(t.id, db)!.hecha_en).toBeNull();
+    expect(tareasPendientes({}, db).map((x) => x.id)).toEqual([t.id]);
+    expect(eliminarTarea(t.id, db)).toBe(true);
+    expect(eliminarTarea(t.id, db)).toBe(false);
+  });
+
+  it("una que se repite: al hacerla se crea la siguiente, contando desde hoy aunque fuera con retraso", () => {
+    const t = nueva("Rellenar el depósito", { tipo: "mantenimiento", estacion_id: 1, detalle: "agua destilada", vence: AHORA - 5 * DIA, repetir_dias: 7 });
+    const r = completarTarea(t.id, ZONA, AHORA, db)!;
+    expect(r.siguiente).toMatchObject({
+      titulo: "Rellenar el depósito",
+      detalle: "agua destilada",
+      tipo: "mantenimiento",
+      estacion_id: 1,
+      repetir_dias: 7,
+      hecha_en: null,
+      vence: sumarDias(HOY, 7, ZONA),
+    });
+    expect(tareasPendientes({}, db).map((x) => x.id)).toEqual([r.siguiente!.id]);
+    expect(tareasHechas({}, 20, db).map((x) => x.id)).toEqual([t.id]);
+  });
+
+  it("posponer: desde hoy si estaba vencida o sin fecha; desde su fecha si era futura", () => {
+    const vencida = nueva("Vencida", { vence: AHORA - 4 * DIA });
+    const futura = nueva("Futura", { vence: AHORA + 3 * DIA });
+    const sin = nueva("Sin fecha");
+    expect(posponerTarea(vencida.id, 1, ZONA, AHORA, db)!.vence).toBe(sumarDias(HOY, 1, ZONA));
+    expect(posponerTarea(futura.id, 7, ZONA, AHORA, db)!.vence).toBe(sumarDias(HOY, 10, ZONA));
+    expect(posponerTarea(sin.id, 7, ZONA, AHORA, db)!.vence).toBe(sumarDias(HOY, 7, ZONA));
+    expect(() => posponerTarea(sin.id, 0, ZONA, AHORA, db)).toThrow(/1 a 365/);
+    completarTarea(sin.id, ZONA, AHORA, db);
+    expect(posponerTarea(sin.id, 1, ZONA, AHORA, db)).toBeNull();
+  });
+
+  it("al borrar un cultivo se van sus tareas; las demás siguen", () => {
+    nueva("Del cultivo", { cultivo_id: cultivo });
+    const otra = nueva("De la caja", { estacion_id: 1 });
+    eliminarCultivo(cultivo, db);
+    expect(tareasPendientes({}, db).map((t) => t.id)).toEqual([otra.id]);
+  });
+});
+
+describe("las tareas en pantalla", () => {
+  const ahora = () => Math.floor(Date.now() / 1000);
+  const pagina = async (tipo?: string) => {
+    const { default: Tareas } = await import("@/app/tareas/page");
+    return renderToStaticMarkup(createElement("div", null, (await Tareas({ searchParams: Promise.resolve({ tipo }) })) as ReactNode));
+  };
+
+  it("/tareas agrupa por cuándo tocan, filtra por tipo y enseña las hechas plegadas", async () => {
+    const vencida = crearTarea({ tipo: "compra", titulo: "Comprar <paja>", vence: ahora() - 3 * DIA, detalle: "2 pacas" }, ZONA, ahora(), db);
+    crearTarea({ tipo: "cultivo", titulo: "Cosechar", cultivo_id: cultivo, vence: ahora(), repetir_dias: 3 }, ZONA, ahora(), db);
+    crearTarea({ tipo: "general", titulo: "Ordenar" }, ZONA, ahora(), db);
+    const hecha = crearTarea({ tipo: "general", titulo: "Ya hecha" }, ZONA, ahora(), db);
+    completarTarea(hecha.id, ZONA, ahora(), db);
+
+    const html = await pagina();
+    expect(html).toContain("<h1>Tareas</h1>");
+    expect(html).toContain("3 tareas pendientes: 1 vencida y 1 para hoy");
+    expect([...html.matchAll(/data-grupo-tareas="([a-z_]+)"/g)].map((m) => m[1])).toEqual(["vencida", "hoy", "sin_fecha"]);
+    // El título va escapado; la vencida lleva su urgencia y su detalle.
+    expect(html).toContain("Comprar &lt;paja&gt;");
+    expect(html).toMatch(new RegExp(`data-tarea="${vencida.id}" data-urgencia="vencida" data-tipo="compra"`));
+    expect(html).toContain("vencida hace 3 días");
+    expect(html).toContain("2 pacas");
+    // La del cultivo enlaza a él y dice que se repite.
+    expect(html).toMatch(new RegExp(`cada 3 días[\\s\\S]{0,80}href="/cultivos/${cultivo}"`));
+    expect(html).toContain('aria-label="Marcar como hecha: Cosechar"');
+    // Filtros con su cuenta, y las hechas, plegadas.
+    expect(html).toContain('href="/tareas?tipo=compra">Compra (1)</a>');
+    expect(html).toMatch(/<details class="tareas-hechas"><summary>Hechas hace poco \(1\)/);
+    expect(html).toContain('aria-label="Volver a dejar pendiente: Ya hecha"');
+    expect(html).toContain('data-formulario="tarea"');
+
+    const compras = await pagina("compra");
+    expect([...compras.matchAll(/data-tarea="(\d+)" data-urgencia="(?!hecha)/g)].map((m) => Number(m[1]))).toEqual([vencida.id]);
+    expect(compras).toMatch(/aria-current="page" data-filtro="compra"|data-filtro="compra"[^>]*aria-current="page"/);
+    // Un tipo que no existe es «todas».
+    expect(await pagina("nada")).toContain("3 tareas pendientes");
+  });
+
+  it("sin tareas lo dice", async () => {
+    const html = await pagina();
+    expect(html).toContain("No hay tareas pendientes.");
+    expect(html).not.toContain("tareas-hechas");
+  });
+});

@@ -127,6 +127,7 @@ describe("barra lateral", () => {
     expect(grupo(html, "cultivo")).toEqual([
       ["Panel", "/"],
       ["Flujo de fases", "/flujo"],
+      ["Tareas", "/tareas"],
       ["Cultivos", "/cultivos"],
       ["Recetas", "/recetas"],
       ["Especies", "/especies"],
@@ -168,6 +169,7 @@ describe("barra lateral", () => {
     expect(iconos).toEqual([
       ["panel", "panel"],
       ["flujo", "flujo"],
+      ["tareas", "tareas"],
       ["cultivos", "cultivos"],
       ["recetas", "recetas"],
       ["especies", "especies"],
@@ -196,6 +198,7 @@ describe("barra lateral", () => {
     expect(entradas.filter((e) => e.grupo === "cultivo").map((e) => e.id)).toEqual([
       "panel",
       "flujo",
+      "tareas",
       "cultivos",
       "cultivo-1",
       "cultivo-2",
@@ -212,6 +215,7 @@ describe("barra lateral", () => {
     expect(entradaActiva("/cultivos/comparar", entradas)).toBe("cultivos");
     expect(entradaActiva("/cultivos", entradas)).toBe("cultivos");
     expect(entradaActiva("/flujo", entradas)).toBe("flujo");
+    expect(entradaActiva("/tareas?tipo=compra", entradas)).toBe("tareas");
     // Con cinco o más no salen: la barra no se llena.
     const cinco = [...cuatro, { id: 5, nombre: "Lote 5" }];
     expect(entradasNav(CAJAS, cinco).some((e) => e.id.startsWith("cultivo-"))).toBe(false);

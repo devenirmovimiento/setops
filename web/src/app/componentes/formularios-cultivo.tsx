@@ -365,57 +365,92 @@ const TIPOS: { valor: string; texto: string }[] = [
   { valor: "incidencia", texto: "Incidencia" },
 ];
 
+/** Lo que cambia en el formulario con cada tipo de anotación. */
+const CAMPOS_ANOTACION: Record<string, { etiqueta: string; ejemplo: string; ayuda: string; obligatorio: boolean; boton: string }> = {
+  nota: { etiqueta: "Texto", ejemplo: "Primordios en la cara norte del bloque", ayuda: "Una observación suelta.", obligatorio: true, boton: "Anotar la nota" },
+  fase: {
+    etiqueta: "Fase a la que pasa",
+    ejemplo: "Fructificación",
+    ayuda: "Solo lo apunta en el diario (y lo marca en las gráficas). Para cambiar además las consignas, usa la pestaña Fases.",
+    obligatorio: true,
+    boton: "Anotar el cambio de fase",
+  },
+  cosecha: { etiqueta: "Comentario (opcional)", ejemplo: "Racimos grandes, algo secos", ayuda: "El peso, si lo has pesado; sirve para la eficiencia.", obligatorio: false, boton: "Anotar la cosecha" },
+  incidencia: { etiqueta: "Qué ha pasado", ejemplo: "Moho verde en una esquina; retirado", ayuda: "Un problema: contaminación, plaga, un fallo de la caja…", obligatorio: true, boton: "Anotar la incidencia" },
+};
+
 /**
- * Anotación rápida en el diario. La fecha, vacía, es ahora. En una cosecha se elige la
- * oleada: la última apuntada (`ultimaOleada`, 1 si no hay ninguna) o empezar la siguiente.
+ * Anotación rápida en el diario. Primero se elige el tipo y el formulario enseña solo sus
+ * campos: en una cosecha, el peso y la oleada (la última apuntada, `ultimaOleada`, 1 si no
+ * hay ninguna, o empezar la siguiente) delante del comentario. La fecha, vacía, es ahora.
+ * Tras anotar, el formulario vuelve entero a «Nota»: el tipo y sus campos, no solo el texto.
  */
 export function FormularioAnotacion({ cultivoId, ultimaOleada }: { cultivoId: number; ultimaOleada: number | null }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(anotarEnDiario, null);
   const [tipo, setTipo] = useState("nota");
   // Mientras el navegador reduce las fotos elegidas no se puede enviar (campo-fotos.tsx).
   const [reduciendo, setReduciendo] = useState(false);
+  // Al anotar bien, React vacía los campos del formulario pero no este estado: sin esto el
+  // tipo se quedaba en el anterior (p. ej. «Cosecha», con su peso y su oleada a la vista)
+  // mientras el botón de radio volvía a «Nota».
+  const [marcaVista, setMarcaVista] = useState(0);
+  if (estado && estado.marca !== marcaVista) {
+    setMarcaVista(estado.marca);
+    if (estado.ok) setTipo("nota");
+  }
+  const campos = CAMPOS_ANOTACION[tipo] ?? CAMPOS_ANOTACION.nota;
+  const texto = (
+    <div className="campo" key="texto">
+      <label htmlFor="texto-anotacion">{campos.etiqueta}</label>
+      <textarea
+        id="texto-anotacion"
+        name="texto"
+        rows={2}
+        maxLength={2000}
+        required={campos.obligatorio}
+        placeholder={campos.ejemplo}
+        aria-describedby="ayuda-texto-anotacion"
+      />
+      <small className="ayuda" id="ayuda-texto-anotacion">
+        {campos.ayuda}
+      </small>
+    </div>
+  );
   return (
-    <form action={accion} className="formulario-cultivo">
+    <form action={accion} className="formulario-cultivo formulario-anotacion" data-tipo-anotacion={tipo}>
       <input type="hidden" name="cultivo" value={cultivoId} />
       <fieldset className="tipos-anotacion">
-        <legend>Tipo</legend>
+        <legend>Qué anotas</legend>
         {TIPOS.map((t) => (
-          <label key={t.valor}>
+          <label key={t.valor} className="tipo-anotacion" data-tipo={t.valor}>
             <input
               type="radio"
               name="tipo"
               value={t.valor}
               checked={tipo === t.valor}
               onChange={() => setTipo(t.valor)}
-            />{" "}
-            {t.texto}
+            />
+            <span>{t.texto}</span>
           </label>
         ))}
       </fieldset>
-      <div className="campo">
-        <label htmlFor="texto-anotacion">
-          {tipo === "fase" ? "Fase a la que pasa" : tipo === "cosecha" ? "Comentario (opcional)" : "Texto"}
-        </label>
-        <textarea
-          id="texto-anotacion"
-          name="texto"
-          rows={2}
-          maxLength={2000}
-          required={tipo !== "cosecha"}
-          placeholder={tipo === "fase" ? "Fructificación" : undefined}
-        />
-      </div>
-      <div className="campos">
+      {/* key: al cambiar de tipo, sus campos entran de nuevo (y se animan). */}
+      <div className="campos-anotacion" key={tipo}>
         {tipo === "cosecha" ? (
-          <div className="campo">
-            <label htmlFor="peso-anotacion">Peso cosechado</label>
-            <span className="con-unidad">
-              <input id="peso-anotacion" name="peso_g" inputMode="decimal" autoComplete="off" />
-              <span className="unidad">g</span>
-            </span>
+          <div className="campos">
+            <div className="campo">
+              <label htmlFor="peso-anotacion">Peso cosechado</label>
+              <span className="con-unidad">
+                <input id="peso-anotacion" name="peso_g" inputMode="decimal" autoComplete="off" placeholder="350" />
+                <span className="unidad">g</span>
+              </span>
+            </div>
+            <CampoOleada ultima={ultimaOleada} />
           </div>
         ) : null}
-        {tipo === "cosecha" ? <CampoOleada ultima={ultimaOleada} /> : null}
+        {texto}
+      </div>
+      <div className="campos">
         <div className="campo">
           <label htmlFor="ts-anotacion">Cuándo</label>
           <input id="ts-anotacion" name="ts" type="datetime-local" aria-describedby="ayuda-ts-anotacion" />
@@ -428,7 +463,7 @@ export function FormularioAnotacion({ cultivoId, ultimaOleada }: { cultivoId: nu
       <CampoFotos key={estado?.marca ?? 0} alOcupado={setReduciendo} />
       <div className="fila">
         <button type="submit" disabled={enviando || reduciendo}>
-          {enviando ? "Anotando…" : "Anotar"}
+          {enviando ? "Anotando…" : campos.boton}
         </button>
       </div>
       <MensajeResultado resultado={estado} />
