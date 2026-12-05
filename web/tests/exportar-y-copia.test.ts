@@ -175,7 +175,11 @@ describe("copia de seguridad de la base de datos", () => {
     const db = abrirBaseDeDatos(path.join(dir, "setops.db"));
     db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:01', 'caja1', 'x', 'manual')").run();
     const insertarLectura = db.prepare("INSERT INTO lecturas (estacion_id, ts, humedad_pct) VALUES (1, ?, ?)");
+    // En una sola transacción: 5 000 inserciones sueltas en un archivo son 5 000 escrituras a
+    // disco, y con el disco ocupado (el CI) el test pasaba de sus 5 s.
+    db.exec("BEGIN");
     for (let i = 0; i < 5_000; i++) insertarLectura.run(1_000_000 + i * 60, 80 + (i % 10));
+    db.exec("COMMIT");
     db.prepare(
       `INSERT INTO perfiles (nombre, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c,
                              renovacion_periodo_s, renovacion_duracion_s) VALUES ('mío', 90, 3, 900, 22, 1, 900, 60)`,
