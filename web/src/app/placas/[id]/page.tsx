@@ -1,0 +1,77 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import Link from "@/app/componentes/enlace";
+import { buscarEstacion } from "@/lib/estaciones";
+import { leerPlaca } from "@/lib/placas";
+import { rutaPagina } from "@/lib/secciones-estacion";
+import { comoVista, enlaceVista } from "@/lib/vista";
+import { vistaDePagina } from "@/lib/vista-servidor";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { AutoRefresco } from "../../componentes/auto-refresco";
+import { EstadoConexion } from "../../componentes/avisos";
+import { Migas } from "../../componentes/migas";
+import { FranjaVista, PieProfundidad } from "../../componentes/vista";
+import { AvisosPlaca, BloquePlaca, BloqueSalidas, BloqueSensores, NotaSinFicha, OMITIDO_FICHA, rutaPlaca } from "../piezas";
+
+export const dynamic = "force-dynamic";
+
+type Parametros = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function estacionPedida(id: string) {
+  return /^\d+$/.test(id) ? buscarEstacion(Number(id)) : null;
+}
+
+export async function generateMetadata({ params }: Pick<Parametros, "params">): Promise<Metadata> {
+  const estacion = estacionPedida((await params).id);
+  return { title: estacion ? `${estacion.nombre} · Placas` : "Placa no encontrada" };
+}
+
+/**
+ * La ficha de una placa en tres bloques: la placa (chip, red y diagnóstico), sus sensores y
+ * sus salidas. Con la estación desconectada o con un firmware sin la capacidad `placa`
+ * enseña lo que la web ya sabe y dice qué falta y por qué.
+ */
+export default async function FichaDePlaca({ params, searchParams }: Parametros) {
+  const estacion = estacionPedida((await params).id);
+  if (!estacion) notFound();
+  const parametros = await searchParams;
+  const vista = await vistaDePagina(parametros);
+  const vistaPedida = comoVista(parametros.vista) ?? undefined;
+  const datos = await leerPlaca(estacion);
+  const zona = zonaHoraria();
+  const ruta = rutaPlaca(estacion.id);
+
+  return (
+    <>
+      <Migas niveles={[{ texto: "Placas", href: "/placas" }, { texto: estacion.nombre }]} />
+      <FranjaVista vista={vista} ruta={ruta} />
+
+      <header className="cabecera-estacion titulo-seccion" data-placa={estacion.nombre}>
+        <div className="tarjeta-cabecera">
+          <h1>Placa de {estacion.nombre}</h1>
+          <EstadoConexion conexion={datos.conexion} />
+        </div>
+        <AutoRefresco segundos={5} datos={datos.ahora} zona={zona} />
+      </header>
+
+      <AvisosPlaca avisos={datos.avisos} />
+      <NotaSinFicha datos={datos} zona={zona} />
+
+      <p className="acciones-fila enlaces-placa">
+        <Link href={enlaceVista(rutaPagina(estacion.id, "ahora"), {}, vistaPedida)}>Cómo está ahora la caja</Link>
+        <Link href={enlaceVista(rutaPagina(estacion.id, "mantenimiento"), {}, vistaPedida)}>Mantenimiento</Link>
+        <Link href={enlaceVista(rutaPagina(estacion.id, "configuracion"), {}, "profundo")}>Configuración</Link>
+        <Link href="/cableado">Cableado de una caja</Link>
+      </p>
+
+      <BloquePlaca datos={datos} vista={vista.vista} zona={zona} />
+      <BloqueSensores datos={datos} vista={vista.vista} zona={zona} />
+      <BloqueSalidas datos={datos} vista={vista.vista} zona={zona} />
+
+      <PieProfundidad vista={vista.vista} omitido={OMITIDO_FICHA} ruta={ruta} />
+    </>
+  );
+}

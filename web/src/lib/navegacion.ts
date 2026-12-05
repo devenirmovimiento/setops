@@ -6,7 +6,7 @@
 //   pocos, cada uno de los que están en curso), las recetas y las especies.
 // - «Estaciones»: cómo está cada caja ahora y su histórico (lo que se mira para controlar).
 // - «Mantenimiento y configuración»: el mantenimiento, la configuración y el registro de
-//   cada caja, los informes y lo del sistema.
+//   cada caja, las placas (el hardware de cada una), los informes y lo del sistema.
 // Cada estación sale dos veces, una en cada uno de los dos últimos: son sus dos mitades
 // (src/lib/secciones-estacion.ts).
 
@@ -30,6 +30,7 @@ export interface EntradaNav {
 export const CULTIVOS_EN_LA_BARRA = 5;
 
 const FIJAS_MANTENIMIENTO: readonly EntradaNav[] = [
+  { id: "placas", texto: "Placas", href: "/placas", grupo: "mantenimiento" },
   { id: "informes", texto: "Informes", href: "/informes", grupo: "mantenimiento" },
   { id: "sistema", texto: "Sistema", href: "/sistema", grupo: "mantenimiento" },
 ];
@@ -90,6 +91,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   if (bajo(limpia, "/recetas")) return "recetas";
   if (bajo(limpia, "/especies")) return "especies";
   if (bajo(limpia, "/informes")) return "informes";
+  if (bajo(limpia, "/placas")) return "placas";
   if (bajo(limpia, "/sistema") || bajo(limpia, "/cableado")) return "sistema";
   if (limpia === "/estaciones") return "todas";
   const estacion = /^\/estaciones\/(\d+)(?:\/([^/]+))?/.exec(limpia);
@@ -105,7 +107,7 @@ export function grupoActivo(ruta: string | null | undefined): GrupoNav | null {
   const id = entradaActiva(ruta);
   if (id === null) return null;
   if (id.startsWith("estacion-") || id === "todas") return "estaciones";
-  if (id.startsWith("mantenimiento-") || id === "informes" || id === "sistema") return "mantenimiento";
+  if (id.startsWith("mantenimiento-") || id === "placas" || id === "informes" || id === "sistema") return "mantenimiento";
   return "cultivo";
 }
 

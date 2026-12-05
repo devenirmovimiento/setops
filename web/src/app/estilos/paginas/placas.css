@@ -1,0 +1,69 @@
+/* 5. Páginas · Sección «Placas» (/placas y /placas/<id>): la tarjeta, las listas de datos y las tablas. */
+
+/* Lista de términos de una placa: el término a la izquierda, en suave, y su valor. */
+.datos-placa {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: var(--espacio-2) var(--espacio-5);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.datos-placa > div {
+  display: contents;
+}
+
+.datos-placa dt {
+  color: var(--suave);
+}
+
+.datos-placa dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* main es una rejilla: sin min-width, una tabla ancha ensancha la página en vez de desplazarse. */
+.bloque-placa {
+  min-width: 0;
+}
+
+.bloque-placa h3 {
+  margin-top: var(--espacio-5);
+}
+
+.tabla-placa {
+  overflow-x: auto;
+}
+
+.tabla-placa table {
+  min-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla-placa th[scope="row"],
+.tabla-placa .sin-partir {
+  white-space: nowrap;
+}
+
+/* Segunda línea de una celda: qué mide un sensor, la hora de su lectura. */
+.tabla-placa .detalle-fila {
+  display: block;
+  font-weight: 400;
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+  white-space: normal;
+}
+
+.tabla-placa .salida-alerta td:last-child {
+  color: var(--rojo);
+}
+
+.tabla-placa .salida-detenida td:last-child {
+  color: var(--suave);
+}
+
+.enlaces-placa {
+  margin: var(--espacio-3) 0;
+  gap: var(--espacio-2) var(--espacio-5);
+}

@@ -69,6 +69,14 @@ const TRAZOS: Record<string, ReactNode> = {
   ),
   // Mantenimiento de una estación: una llave inglesa.
   mantenimiento: <path d="M12.5 3a4.5 4.5 0 0 0-4.200 6.100L3 14.400V17h2.600l5.300-5.300A4.5 4.5 0 0 0 17 7.5l-2.800 2.800-2.5-2.5L14.5 5a4.5 4.5 0 0 0-2-2z" />,
+  // Placas: un chip con sus patillas.
+  placas: (
+    <>
+      <rect x="5" y="5" width="10" height="10" rx="1" />
+      <rect x="8" y="8" width="4" height="4" />
+      <path d="M8 2.500V5M12 2.500V5M8 15v2.500M12 15v2.500M2.500 8H5M2.500 12H5M15 8h2.500M15 12h2.500" />
+    </>
+  ),
   // Informes: unas barras.
   informes: (
     <>

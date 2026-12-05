@@ -379,7 +379,7 @@ de lo que se toca de vez en cuando:
 |---|---|---|
 | **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha, el flujo de fases y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar |
-| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`) | El mantenimiento, la configuración y el registro de cada caja, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`) | El mantenimiento, la configuración y el registro de cada caja, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
 Cada entrada lleva delante su **icono** (`icono-nav.tsx`, SVG propios, sin librería); las de
 una estación, sus **siglas** («Caja 1 · Gírgola» → «C1», «primula» → «PR»). La barra se
@@ -467,7 +467,8 @@ Todo vive en `src/lib/vista.ts`:
   conserva su orden.
 - **Se omite en el servidor, no se oculta con CSS:** lo que no toca en el modo no se
   calcula ni se envía.
-- **Solo en las pantallas de consulta:** portada, estación, lista de cultivos y cultivo.
+- **Solo en las pantallas de consulta:** portada, estación, lista de cultivos, cultivo y
+  placas.
   Sistema, Recetas, Cableado, Eventos, Quitar y Entrar se ven igual en los dos modos.
 - **El estado vacío manda:** si en día a día no hay nada, se enseña la acción principal
   aunque sea de profundidad (la portada sin estaciones ofrece el alta en los dos modos).
@@ -482,6 +483,7 @@ en las tablas de abajo y en «Panel e histórico».
 | Estación (`/estaciones/<id>` y sus subpáginas `/historico`, `/configuracion`, `/mantenimiento` y `/registro`) | `#ahora`, `#pausa`, `#servicio`, `#anotar` (con cultivo en curso), `#cultivo`, `#historico` (24 h) y `#eventos` (los 5 últimos) | `#consignas`, `#nombre`, `#token` (si lo pide o hay uno guardado), `#instalacion`, `#mantenimiento`, `#prueba`, `#firmware`, `#arranques`, `#alertas`, `#informe` y `#quitar`; y en `#ahora`, `#historico` y `#eventos`, lo que dice su fila de la tabla del panel |
 | Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
 | Un cultivo (`/cultivos/<id>` y sus subpáginas `/diario`, `/fases`, `/rendimiento` y `/ajustes`) | `#resumen`, `#anotar`, `#caja`, `#diario` (las 10 últimas), `#programadas` (los pendientes) y `#rendimiento` (con alguna cosecha: total y última oleada) | `#clima`, `#cerrar` (si está en curso), `#editar` y `#borrar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
+| Placas (`/placas` y `/placas/<id>`) | Por placa: chip, IP, firmware, tiempo encendida, señal WiFi, sensores que responden, salidas y avisos; en la ficha, `#placa` con el diagnóstico, `#sensores` (estado, configurado, detectado, dirección o pin y última lectura) y `#salidas` (pin, instalada, estado y motivo) | En la lista, la MAC, la red WiFi y el mDNS; en la ficha, los detalles del chip y de la red, la memoria mínima, `#pines`, el número de serie y los fallos de cada sensor, el bus I²C, y la polaridad y el PWM de cada salida |
 | Sistema, Recetas, Especies, Comparar, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
 
 `npm run test:e2e` pide cada pantalla con modo en los dos, por cookie y por `?vista=`, y
@@ -1495,6 +1497,45 @@ perdido para esa semana, con el error en el registro. `SETOPS_INFORME_SEMANAL=no
 sin canales no envía nada. Como con las alertas, **ntfy.sh y Telegram sacan de tu red** el
 nombre de cada estación, sus medias y lo que se ha cosechado.
 
+## Placas
+
+La sección **Placas** junta lo que la web sabe del hardware de cada estación, que antes
+estaba repartido entre «Ahora», «Instalación», «Probar las salidas» y «Cableado». Está en
+la barra lateral, en «Mantenimiento y configuración», y la pestaña Mantenimiento de cada
+estación enlaza a su ficha.
+
+- **`/placas`**: una tarjeta por estación con el modelo del chip, la IP, el firmware, el
+  tiempo encendida, la señal WiFi con palabras además del número («−58 dBm (muy buena)»),
+  cuántos sensores responden y cuántas salidas tiene instaladas. En profundidad, además la
+  MAC, la red WiFi y el nombre mDNS.
+- **`/placas/<id>`**: la ficha, en tres bloques. **Placa**: lo de `GET /api/placa` (chip,
+  red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
+  lazo); en profundidad, también los pines ocupados. **Sensores**: una fila por sensor
+  (SHT45, SCD40, nivel del depósito y sonda del sustrato) con si está configurado, si se ha
+  detectado, su dirección I²C o su pin, su última lectura con la hora y, en profundidad, su
+  número de serie y sus fallos desde el arranque; debajo, las direcciones I²C que contestan
+  y no son de ningún sensor. **Salidas**: una fila por actuador con su pin, si está
+  instalada, qué hace ahora y por qué, en profundidad su polaridad y su PWM, y el enlace a
+  «Probar las salidas».
+
+**Avisos** (en la tarjeta y en la ficha): la estación no responde, el bus I²C está averiado,
+un sensor no responde, la señal WiFi es floja (por debajo de −70 dBm) y el firmware está
+atrasado (hay uno más nuevo en `SETOPS_FIRMWARE_DIR`). No son alertas: ni se notifican ni
+quedan en el registro.
+
+**De dónde sale cada cosa.** El estado en vivo, del recolector (ninguna petición de más); la
+ficha de la placa, de `src/lib/placa-en-cache.ts`, que la pide como mucho **una vez por
+minuto y estación** aunque la página se refresque cada 5 s, y que conserva la última ficha
+buena en memoria. Qué fila tiene cada sensor y cada salida y qué avisos salen lo calcula
+`src/lib/placas.ts`; las piezas que lo pintan están en `src/app/placas/piezas.tsx`.
+
+**Cuando falta algo, lo dice.** Con un firmware sin la capacidad `placa` (anterior al
+0.19.0) no se le pide la ficha: se ve lo que dan su alta y su estado (identidad,
+diagnóstico, lecturas y, con la capacidad `prueba`, el pin y la polaridad de cada salida) y
+una nota con lo que falta y por qué. Con la estación desconectada se enseñan la última
+ficha y el último estado que guardó la web, cada uno con su hora y marcados como no
+actuales; tras reiniciar la web solo queda lo de su alta, y también se dice.
+
 ## Cableado
 
 La página **Cableado** (`/cableado`) muestra el esquema de conexión de una caja —ESP32,
@@ -1721,6 +1762,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
+| `src/lib/placas.ts`, `src/lib/placa-en-cache.ts`, `src/app/placas/` | Sección «Placas»: la ficha de cada placa (`GET /api/placa`, con caché de un minuto), las filas de sus sensores y sus salidas, sus avisos y las dos páginas |
 | `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |
 | `src/lib/icono.ts`, `src/app/manifest.ts`, `scripts/iconos.ts` | Icono de la web (SVG y PNG dibujados sin dependencias) y manifiesto para añadirla a la pantalla de inicio |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
