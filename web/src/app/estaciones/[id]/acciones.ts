@@ -52,6 +52,8 @@ import {
   clienteDe,
   guardarToken,
   NombreWebInvalido,
+  guardarClaveOta,
+  ponerOtaAuto,
   otrasConNombre,
   ponerNombreWeb,
   pideToken,
@@ -68,7 +70,8 @@ import {
   anotarPruebaSalida,
   anotarServicio,
 } from "@/lib/eventos";
-import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware } from "@/lib/ota";
+import { actualizarAlDisponible } from "@/lib/firmware-disponible";
+import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware, comprobarClaveOta } from "@/lib/ota";
 import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 
@@ -860,6 +863,80 @@ export async function actualizarFirmwareEstacion(
     console.error(`[setops] Fallo al actualizar el firmware de ${estacion.nombre}: ${(e as Error).message}`);
     return { ok: false, mensaje: "No se ha podido actualizar el firmware por un error de la web.", marca: Date.now() };
   }
+}
+
+/**
+ * Actualiza la estación al firmware que la web tiene disponible (src/lib/firmware-disponible.ts),
+ * con la contraseña escrita o, sin ella, con la guardada. Con `recordar`, si la actualización
+ * sale bien (la contraseña valía) la guarda para la próxima vez; con `auto`, además, deja
+ * que la web la actualice sola en adelante.
+ */
+export async function actualizarAlFirmwareDisponible(
+  _previo: EstadoAccionFirmware | null,
+  datos: FormData,
+): Promise<EstadoAccionFirmware> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return { ok: false, mensaje: "Esa estación ya no está dada de alta.", marca: Date.now() };
+  const escrita = String(datos.get("clave") ?? "").trim();
+  try {
+    const resultado = await actualizarAlDisponible(estacion, escrita || null, { recolector: recolector() });
+    let extra = "";
+    if (resultado.ok && escrita && datos.get("recordar") === "si") {
+      guardarClaveOta(estacion.id, escrita);
+      extra = " La web recuerda la contraseña: la próxima vez basta un clic.";
+    }
+    if (resultado.enviado) {
+      cacheAjustes().olvidar(estacion.id);
+      const alDia = buscarEstacion(estacion.id);
+      if (alDia) await recolector().sondearEstacion(alDia).catch(() => {});
+    }
+    revalidarPaneles();
+    return { ok: resultado.ok, mensaje: `${resultado.mensaje}${extra}`, marca: Date.now() };
+  } catch (e) {
+    console.error(`[setops] Fallo al actualizar el firmware de ${estacion.nombre}: ${(e as Error).message}`);
+    return { ok: false, mensaje: "No se ha podido actualizar el firmware por un error de la web.", marca: Date.now() };
+  }
+}
+
+/**
+ * Lo que la web recuerda para actualizar la estación: guarda la contraseña de actualización
+ * (tras comprobar su forma; si vale o no lo dirá la estación al actualizar), la olvida, o
+ * activa y desactiva la actualización automática.
+ */
+export async function guardarPreferenciasOta(
+  _previo: EstadoAccionFirmware | null,
+  datos: FormData,
+): Promise<EstadoAccionFirmware> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionFirmware => ({ ok, mensaje, marca: Date.now() });
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const orden = datos.get("orden");
+  if (orden === "olvidar") {
+    guardarClaveOta(estacion.id, null);
+    revalidarPaneles();
+    return respuesta(true, "La web ya no guarda la contraseña de actualización de esta estación ni la actualiza sola.");
+  }
+  const escrita = String(datos.get("clave") ?? "").trim();
+  if (escrita) {
+    const mala = comprobarClaveOta(escrita);
+    if (mala) return respuesta(false, mala);
+    guardarClaveOta(estacion.id, escrita);
+  } else if (!estacion.tiene_clave_ota) {
+    return respuesta(false, "Escribe la contraseña de actualización de la estación.");
+  }
+  const auto = datos.get("auto") === "si";
+  ponerOtaAuto(estacion.id, auto);
+  revalidarPaneles();
+  return respuesta(
+    true,
+    auto
+      ? "Guardado. La web actualizará sola esta estación cuando haya un firmware nuevo."
+      : "Guardado. Cuando haya un firmware nuevo, se actualiza con un clic desde aquí.",
+  );
 }
 
 export interface EstadoAccionToken {

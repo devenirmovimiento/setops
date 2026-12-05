@@ -34,6 +34,11 @@ estaciones ni la web**: nada de puertos abiertos en el router ni dominios públi
   minuto sin conexión; quien esté cerca entonces puede cambiar la WiFi y el nombre, y
   poner una contraseña de actualización si aún no hay ninguna guardada. Con una guardada,
   cambiarla, quitarla o tocar la casilla del token pide la actual.
+- **La web puede guardar la contraseña de actualización** de una estación, si la persona
+  lo pide, para actualizar su firmware con un clic o sola. Se guarda en claro en la base de
+  datos de la web (como el token de las escrituras): quien pueda leer esa base o su copia
+  de seguridad puede cargar un firmware en esa estación. No se guarda si no se pide, no sale
+  en ninguna página y «Olvidar la contraseña» la borra.
 - **El firmware no va firmado**: quien tenga la contraseña de actualización puede cargar
   cualquier firmware, también uno sin salvaguardas.
 - **Acceso físico y datos guardados**: la placa no cifra su memoria, y la web guarda en

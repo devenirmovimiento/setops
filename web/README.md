@@ -1038,6 +1038,29 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (sin capacidad `ota`), hay que flashearla una vez por USB (`firmware/README.md`). Las
   acciones de servidor admiten cuerpos de hasta 3 MB (`next.config.ts`) para que quepa el
   firmware.
+- **Actualizar el firmware con un clic o sola** (`src/lib/firmware-disponible.ts`). La web
+  no compila el firmware: lo lee de la carpeta de `SETOPS_FIRMWARE_DIR` (sin definir, la
+  función no existe y solo queda subir el archivo a mano). En ella se dejan los binarios de
+  la aplicación con su nombre de publicación, `setops-firmware-X.Y.Z.bin` (los de «Publicar
+  una versión», o los que copie el despliegue); el de número más alto es «el disponible» y
+  lo demás se ignora. Una estación con una versión anterior tiene una actualización
+  pendiente: sus páginas lo dicen arriba y «Firmware» (Mantenimiento, en profundidad) ofrece
+  **«Actualizar a la X.Y.Z»**. La actualización es la de siempre (`actualizarFirmware`): la
+  estación comprueba el binario, lo deja a prueba 60 s y vuelve sola al anterior si falla.
+  Para no escribir la contraseña de actualización cada vez, la web puede **guardarla** por
+  estación (`estaciones.clave_ota`, migración 23): se marca al actualizar («Recordarla en la
+  web») o se pone en «Actualizaciones automáticas». Como el token, se guarda en claro en la
+  base de datos, no sale en ninguna página, y solo se guarda tras una actualización que
+  salió bien o si la persona la escribe ahí; «Olvidar la contraseña» la borra. Con ella
+  guardada basta un clic y, si se marca **«Actualizar sola»** (`ota_auto`), lo hace la web:
+  cada 5 minutos el actualizador mira si alguna estación con eso pedido tiene una versión
+  pendiente y actualiza, de una en una, las que están conectadas y no están en pausa de
+  mantenimiento ni con una prueba de salida en marcha. Si un intento falla, deja un evento
+  de aviso (`firmware_auto_fallido`) y no lo repite con esa versión hasta pasadas 6 h.
+  `SETOPS_OTA_AUTO=no` apaga el actualizador (el clic sigue). «Sistema» dice qué firmware
+  hay disponible. La placa necesita tener una contraseña de actualización: en su portal, o
+  con `OTA_CLAVE` en `secrets.h` al flashearla por USB (desde el firmware 0.18.0 se guarda
+  en la placa en el primer arranque).
 - **Un cultivo, en cinco subpáginas con pestañas** (`src/lib/secciones-cultivo.ts` y
   `src/app/cultivos/[id]/cultivo.tsx`, con el mismo patrón que la estación): Resumen
   (`/cultivos/<id>`: sus datos, la anotación rápida y su caja), Diario (`/diario`), Fases

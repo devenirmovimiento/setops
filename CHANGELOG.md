@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Actualizar el firmware de una estación con un clic o sola. Con `SETOPS_FIRMWARE_DIR`, la
+  web ofrece el `setops-firmware-X.Y.Z.bin` más nuevo de esa carpeta a las estaciones que
+  tienen una versión anterior: aviso arriba en sus páginas y botón «Actualizar a la X.Y.Z»
+  en «Firmware». La web puede recordar la contraseña de actualización de cada estación
+  (migración 23) y, si se marca «Actualizar sola», las actualiza ella cuando hay versión
+  nueva, de una en una y sin tocar una caja en pausa o con una prueba en marcha.
+  `SETOPS_OTA_AUTO=no` lo apaga. Subir un archivo a mano sigue estando.
 - La página de un cultivo se reparte en cinco subpáginas con pestañas: Resumen
   (`/cultivos/<id>`, con la anotación rápida y su caja), Diario (`/diario`), Fases
   (`/fases`), Rendimiento y clima (`/rendimiento`) y Ajustes (`/ajustes`: cerrar, editar y
@@ -330,6 +337,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.18.0. La contraseña de actualización de `secrets.h` (`OTA_CLAVE`) se guarda en la
+  memoria de la placa en el primer arranque, si no tiene ninguna: una placa flasheada por
+  USB con ella queda lista para actualizarse por WiFi con cualquier binario posterior,
+  también uno compilado sin `secrets.h`. La que se pone en el portal sigue mandando.
 - 0.17.0. La prueba de salidas (`POST /api/prueba`) se admite también con la caja fuera de
   servicio, que es cuando se comprueba el cableado de una caja montada y sin usar: enciende
   solo su salida, con sus mismos límites y el motivo `prueba`; las demás siguen apagadas con

@@ -10,7 +10,9 @@
 
 // Contraseña de la actualización por WiFi (POST /api/ota), de 8 a 64 caracteres sin
 // espacios. La que se guarda en el portal tiene prioridad. Sin ninguna de las dos, la
-// actualización por WiFi queda desactivada.
+// actualización por WiFi queda desactivada. Desde el 0.18.0, si la placa no tiene ninguna
+// guardada, esta se guarda en su memoria en el primer arranque: después vale cualquier
+// binario, también uno compilado sin este archivo.
 // #define OTA_CLAVE "cambia-esto-tambien"
 
 // Contraseña del punto de acceso del portal de configuración (8 a 63 caracteres).

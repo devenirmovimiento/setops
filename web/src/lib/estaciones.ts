@@ -38,6 +38,13 @@ export interface Estacion {
    * las páginas: quien lo necesita lo lee con `tokenDe`.
    */
   tiene_token: boolean;
+  /**
+   * Hay una contraseña de actualización guardada para esta estación (para actualizar su
+   * firmware con un clic o sola). Como el token, no va en este objeto: se lee con `claveOtaDe`.
+   */
+  tiene_clave_ota: boolean;
+  /** La web la actualiza sola cuando hay un firmware nuevo (src/lib/firmware-disponible.ts). */
+  ota_auto: boolean;
   /** Cuántos cultivos en curso caben a la vez en la caja (src/lib/cultivos.ts). */
   plazas: number;
   creada_en: string;
@@ -45,9 +52,14 @@ export interface Estacion {
   vista_en: string | null;
 }
 
-type FilaEstacion = Omit<Estacion, "capacidades" | "tiene_token" | "nombre_red" | "nombre_propio"> & {
+type FilaEstacion = Omit<
+  Estacion,
+  "capacidades" | "tiene_token" | "nombre_red" | "nombre_propio" | "tiene_clave_ota" | "ota_auto"
+> & {
   capacidades: string | null;
   token: string | null;
+  clave_ota: string | null;
+  ota_auto: number;
   nombre_red: string | null;
   nombre_propio: number;
 };
@@ -64,9 +76,11 @@ function leerCapacidades(json: string | null): string[] | null {
 
 function deFila(fila: unknown): Estacion | null {
   if (!fila) return null;
-  const { token, ...f } = fila as FilaEstacion;
+  const { token, clave_ota, ...f } = fila as FilaEstacion;
   return {
     ...f,
+    tiene_clave_ota: Boolean(clave_ota),
+    ota_auto: Number(f.ota_auto) === 1,
     nombre_red: f.nombre_red ?? f.nombre,
     nombre_propio: Number(f.nombre_propio) === 1,
     capacidades: leerCapacidades(f.capacidades),
@@ -116,6 +130,31 @@ export function guardarToken(id: number, token: string | null, db: DatabaseSync 
   const r = db
     .prepare("UPDATE estaciones SET token = ?, actualizada_en = ? WHERE id = ?")
     .run(token, new Date().toISOString(), id);
+  return Number(r.changes) > 0;
+}
+
+/** Contraseña de actualización guardada de la estación, o `null`. Solo para mandársela: no se muestra ni se anota. */
+export function claveOtaDe(id: number, db: DatabaseSync = dbCompartida()): string | null {
+  const fila = db.prepare("SELECT clave_ota FROM estaciones WHERE id = ?").get(id) as { clave_ota: string | null } | undefined;
+  return fila?.clave_ota || null;
+}
+
+/**
+ * Guarda la contraseña de actualización de la estación, o la quita con `null` (y entonces
+ * deja también de actualizarse sola). `false` si la estación ya no está.
+ */
+export function guardarClaveOta(id: number, clave: string | null, db: DatabaseSync = dbCompartida()): boolean {
+  const r = db
+    .prepare("UPDATE estaciones SET clave_ota = ?, ota_auto = CASE WHEN ? IS NULL THEN 0 ELSE ota_auto END, actualizada_en = ? WHERE id = ?")
+    .run(clave, clave, new Date().toISOString(), id);
+  return Number(r.changes) > 0;
+}
+
+/** Activa o desactiva la actualización automática; solo se activa con una contraseña guardada. */
+export function ponerOtaAuto(id: number, auto: boolean, db: DatabaseSync = dbCompartida()): boolean {
+  const r = db
+    .prepare("UPDATE estaciones SET ota_auto = ?, actualizada_en = ? WHERE id = ? AND (? = 0 OR clave_ota IS NOT NULL)")
+    .run(auto ? 1 : 0, new Date().toISOString(), id, auto ? 1 : 0);
   return Number(r.changes) > 0;
 }
 

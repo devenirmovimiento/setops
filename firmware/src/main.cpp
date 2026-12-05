@@ -280,6 +280,17 @@ void setup() {
   ajustes = almacen::leer_ajustes();
   fuera_de_servicio = almacen::leer_fuera_de_servicio();
   if (fuera_de_servicio) Serial.println("[setops] Caja fuera de servicio: no se regula nada");
+#ifdef OTA_CLAVE
+  // La contraseña de actualización de secrets.h se guarda en la NVS la primera vez: así una
+  // placa flasheada por USB con ella queda lista para actualizarse por WiFi con cualquier
+  // binario posterior, también uno compilado sin secrets.h. La del portal sigue mandando:
+  // si ya hay una guardada, no se toca.
+  if (nvs_abierta && almacen::leer_clave_ota().empty() && setops::clave_ota_valida(OTA_CLAVE)) {
+    if (almacen::guardar_clave_ota(OTA_CLAVE)) {
+      Serial.println("[ota] Contraseña de actualización de secrets.h guardada en la placa");
+    }
+  }
+#endif
 
   uint8_t mac[6] = {0};
   esp_read_mac(mac, ESP_MAC_WIFI_STA);
