@@ -461,6 +461,20 @@ export const MIGRACIONES: Migracion[] = [
       CREATE UNIQUE INDEX cultivos_manda ON cultivos (estacion_id) WHERE fin IS NULL AND manda = 1;
     `,
   },
+  {
+    id: 22,
+    nombre: "nombre de la estación en la web",
+    sql: `
+      -- Una estación tiene dos nombres (src/lib/estaciones.ts). nombre_red es el de la placa:
+      -- el que da su /api/info y con el que se anuncia (setops-<nombre>.local), solo letras
+      -- minúsculas, cifras y guiones. nombre es el que se ve en la web: el mismo mientras
+      -- nombre_propio sea 0, o uno puesto a mano en la web (con mayúsculas, espacios,
+      -- acentos…) si es 1, que ya no cambia cuando la placa dice el suyo.
+      ALTER TABLE estaciones ADD COLUMN nombre_red TEXT;
+      UPDATE estaciones SET nombre_red = nombre;
+      ALTER TABLE estaciones ADD COLUMN nombre_propio INTEGER NOT NULL DEFAULT 0 CHECK (nombre_propio IN (0, 1));
+    `,
+  },
 ];
 
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {

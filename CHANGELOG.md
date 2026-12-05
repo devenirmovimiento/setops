@@ -11,6 +11,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Trasladar un cultivo arrastrándolo: en el panel de inicio, un cultivo se arrastra a otra
+  caja con plazas libres; pide confirmación y hace lo mismo que el formulario de traslado.
+- Nombre libre para las estaciones: en la web una estación puede llamarse como se quiera
+  (mayúsculas, espacios, acentos y símbolos, hasta 60 caracteres), sin tocar la placa, que
+  conserva su nombre de red (`setops-<nombre>.local`). Se pone en «Nombre», en la
+  configuración de la estación (migración 22). La API de lectura añade `nombre_red`.
+- Barra lateral con iconos y plegable: cada entrada lleva su icono (las estaciones, sus
+  siglas) y la barra se pliega a solo iconos con el botón ««»; se recuerda en una cookie.
 - Barra lateral, panel de cultivos y todo el ancho. La navegación pasa de la cabecera a una
   **barra lateral** a la izquierda con tres grupos: «Cultivo» (Panel, Cultivos, Recetas y
   Especies), «Estaciones» (todas y cada una: cómo está y su histórico) y «Mantenimiento y

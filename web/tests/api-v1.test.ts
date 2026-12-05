@@ -295,6 +295,7 @@ describe("contenido de las respuestas", () => {
       {
         id: estacion.id,
         nombre: "caja1",
+        nombre_red: "caja1",
         mac: estacion.mac,
         conexion: "conectada",
         ultimo_dato: new Date(AHORA - 4_000).toISOString(),

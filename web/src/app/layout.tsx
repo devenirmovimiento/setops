@@ -8,7 +8,9 @@ import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
 import { listarEstaciones } from "@/lib/estaciones";
-import { entradasNav } from "@/lib/navegacion";
+import { COOKIE_BARRA, entradasNav, leerBarra } from "@/lib/navegacion";
+import { cambiarBarra } from "./acciones";
+import { BotonConmutador } from "./componentes/boton-conmutador";
 import { claveConfigurada } from "@/lib/sesion";
 import { haySesion } from "@/lib/sesion-servidor";
 import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
@@ -38,12 +40,13 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // La preferencia del dispositivo (src/lib/vista.ts). El layout no ve el `?vista=` de la
   // página: si lo contradice, la propia página lo dice con su franja.
   const vista = leerVista(undefined, almacen.get(COOKIE_VISTA)?.value);
+  const barra = leerBarra(almacen.get(COOKIE_BARRA)?.value);
   // Sin sesión en una web con contraseña (/entrar) no hay barra: no se dice ni qué cajas hay.
   const dentro = !claveConfigurada() || (await haySesion());
   const entradas = dentro ? entradasNav(listarEstaciones().map((e) => ({ id: e.id, nombre: e.nombre }))) : [];
   return (
     <html lang="es" data-tema={atributoTema(tema)} data-vista={vista}>
-      <body className={dentro ? "con-barra" : undefined}>
+      <body className={dentro ? (barra === "plegada" ? "con-barra barra-plegada" : "con-barra") : undefined}>
         <a className="saltar" href="#contenido">
           Saltar al contenido
         </a>
@@ -54,6 +57,21 @@ export default async function Layout({ children }: { children: React.ReactNode }
               setops
             </Link>
             <ContadorAlertas />
+            {dentro ? (
+              // Plegar o desplegar la barra: un formulario, como el tema (funciona sin JavaScript).
+              <form action={cambiarBarra} className="plegar-barra">
+                <BotonConmutador
+                  name="barra"
+                  value={barra === "plegada" ? "abierta" : "plegada"}
+                  className="secundario pequeno"
+                  aria-label={barra === "plegada" ? "Desplegar la barra lateral" : "Plegar la barra lateral"}
+                  aria-pressed={barra === "plegada"}
+                  title={barra === "plegada" ? "Desplegar la barra" : "Plegar la barra"}
+                >
+                  {barra === "plegada" ? "»" : "«"}
+                </BotonConmutador>
+              </form>
+            ) : null}
           </div>
           {dentro ? <Navegacion entradas={entradas} /> : null}
           <div className="cabecera-pie">

@@ -3,7 +3,8 @@
 import Link from "./enlace";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { GRUPOS_NAV, entradaActiva, type EntradaNav } from "@/lib/navegacion";
+import { GRUPOS_NAV, entradaActiva, siglas, type EntradaNav } from "@/lib/navegacion";
+import { IconoNav } from "./icono-nav";
 
 /**
  * Navegación de la barra lateral: las entradas por grupos, con la de la página actual
@@ -35,8 +36,16 @@ export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
               <ul aria-labelledby={`nav-${g.id}`}>
                 {suyas.map((e) => (
                   <li key={e.id}>
-                    <Link href={e.href} aria-current={e.id === actual ? "page" : undefined} data-entrada={e.id}>
-                      {e.texto}
+                    {/* `title`: con la barra plegada solo se ve el icono (o las siglas de la estación). */}
+                    <Link href={e.href} aria-current={e.id === actual ? "page" : undefined} data-entrada={e.id} title={e.texto}>
+                      {/^(estacion|mantenimiento)-\d+$/.test(e.id) ? (
+                        <span className="icono-nav siglas-nav" aria-hidden="true" data-siglas>
+                          {siglas(e.texto)}
+                        </span>
+                      ) : (
+                        <IconoNav entrada={e.id} />
+                      )}
+                      <span className="texto-nav">{e.texto}</span>
                     </Link>
                   </li>
                 ))}

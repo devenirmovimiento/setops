@@ -94,6 +94,30 @@ export function grupoActivo(ruta: string | null | undefined): GrupoNav | null {
   return "cultivo";
 }
 
+/**
+ * La barra se puede plegar para dejar más sitio al contenido: quedan los iconos y, de cada
+ * estación, sus siglas. La preferencia va en una cookie, como el tema, para que el servidor
+ * la pinte ya plegada en el primer HTML, sin parpadeo.
+ */
+export const COOKIE_BARRA = "setops_barra";
+export type Barra = "abierta" | "plegada";
+
+/** Interpreta el valor de la cookie o del formulario; cualquier otra cosa es «abierta». */
+export function leerBarra(valor: unknown): Barra {
+  return valor === "plegada" ? "plegada" : "abierta";
+}
+
+/**
+ * Siglas de una estación para la barra plegada: las iniciales de sus dos primeras palabras
+ * («Caja 1 · Gírgola» → «C1»), o sus dos primeras letras si es una sola («primula» → «PR»).
+ */
+export function siglas(nombre: string): string {
+  const palabras = nombre.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (palabras.length === 0) return "?";
+  const letras = palabras.length === 1 ? [...palabras[0]].slice(0, 2) : [[...palabras[0]][0], [...palabras[1]][0]];
+  return letras.join("").toUpperCase();
+}
+
 /** Texto del contador de alertas de la barra; vacío si no hay ninguna. */
 export function textoContadorAlertas(n: number): string {
   if (n <= 0) return "";

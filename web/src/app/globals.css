@@ -412,7 +412,9 @@ a.marca {
 }
 
 .navegacion a {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
   padding: var(--espacio-3) var(--espacio-4);
   border-radius: var(--radio-pequeno);
   color: var(--tinta);
@@ -422,6 +424,71 @@ a.marca {
 
 .navegacion a:hover {
   background: var(--fondo);
+}
+
+/* Delante de cada entrada, su icono (icono-nav.tsx); en las estaciones, sus siglas. */
+.icono-nav {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.siglas-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid currentColor;
+  border-radius: var(--radio-pequeno);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* El botón que pliega la barra, junto a la marca. */
+.plegar-barra {
+  margin-left: auto;
+}
+
+/* Barra plegada (src/lib/navegacion.ts): solo en pantallas anchas, quedan los iconos y las
+   siglas; los nombres salen al pasar el ratón (title). Los conmutadores del pie se guardan:
+   se despliega para usarlos. */
+@media (min-width: 56rem) {
+  body.con-barra.barra-plegada {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  body.barra-plegada .cabecera {
+    padding: var(--espacio-5) var(--espacio-3);
+    align-items: center;
+  }
+
+  body.barra-plegada .cabecera .marca,
+  body.barra-plegada .cabecera .contador-alertas,
+  body.barra-plegada .texto-nav,
+  body.barra-plegada .titulo-nav,
+  body.barra-plegada .cabecera-pie {
+    display: none;
+  }
+
+  body.barra-plegada .plegar-barra {
+    margin-left: 0;
+  }
+
+  body.barra-plegada .navegacion {
+    gap: var(--espacio-4);
+  }
+
+  body.barra-plegada .grupo-nav + .grupo-nav {
+    padding-top: var(--espacio-4);
+    border-top: 1px solid var(--borde);
+  }
+
+  body.barra-plegada .navegacion a {
+    justify-content: center;
+    padding: var(--espacio-3);
+  }
 }
 
 /* La entrada de la página actual: rellena y en negrita, no solo de otro color. */
@@ -2610,6 +2677,34 @@ section > .aviso-valores {
   font-variant-numeric: tabular-nums;
 }
 
+/* Arrastrar un cultivo a otra caja (arrastrar-cultivos.tsx): la tarjeta se puede coger y,
+   mientras se arrastra, las cajas con sitio se señalan; sobre la que se va a soltar, más. */
+.cultivo-en-marcha[draggable="true"] {
+  cursor: grab;
+}
+
+body.arrastrando-cultivo [data-soltar-caja] {
+  outline: 2px dashed var(--borde-campo);
+  outline-offset: 2px;
+}
+
+body.arrastrando-cultivo [data-soltar-caja][data-plazas-libres="0"] {
+  outline-style: none;
+}
+
+[data-soltar-caja].soltar-aqui {
+  outline: 3px solid var(--musgo);
+  background: var(--fondo);
+}
+
+.resultado-arrastre {
+  margin: 0;
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+}
+
 /* ==========================================================================
    6. Móvil. Pantallas estrechas. Siempre al final, para que manden sobre lo anterior.
    ========================================================================== */
@@ -2743,6 +2838,10 @@ section > .aviso-valores {
   .cabecera-marca {
     flex: 1;
     justify-content: flex-start;
+  }
+
+  .plegar-barra {
+    display: none;
   }
 
   body.con-barra .menu-boton {

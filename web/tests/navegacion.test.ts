@@ -34,7 +34,8 @@ vi.mock("@/lib/recolector", () => ({
   }),
 }));
 
-const { GRUPOS_NAV, entradaActiva, entradasNav, grupoActivo, textoContadorAlertas } = await import("@/lib/navegacion");
+const { GRUPOS_NAV, entradaActiva, entradasNav, grupoActivo, leerBarra, siglas, textoContadorAlertas } = await import("@/lib/navegacion");
+const { iconoDe } = await import("@/app/componentes/icono-nav");
 const { progresoFase, proximosPasos, resumenPanel } = await import("@/lib/panel-cultivos");
 const { programar } = await import("@/lib/programaciones");
 const { Migas } = await import("@/app/componentes/migas");
@@ -106,15 +107,18 @@ describe("entradaActiva", () => {
 });
 
 describe("barra lateral", () => {
-  const actuales = (html: string) => [...html.matchAll(/<a[^>]*aria-current="page"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+  const actuales = (html: string) =>
+    [...html.matchAll(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)<\/span><\/a>/g)].map((m) => m[1]);
   const barra = (ruta: string, cajas = CAJAS) => {
     navegacion.ruta = ruta;
     return renderToStaticMarkup(createElement(Navegacion, { entradas: entradasNav(cajas) }));
   };
   const grupo = (html: string, id: string) =>
-    [...(new RegExp(`data-grupo-nav="${id}">([\\s\\S]*?)</div>`).exec(html)?.[1] ?? "").matchAll(/<a[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(
-      (m) => [m[2], m[1]],
-    );
+    [
+      ...(new RegExp(`data-grupo-nav="${id}">([\\s\\S]*?)</div>`).exec(html)?.[1] ?? "").matchAll(
+        /<a[^>]*href="([^"]*)"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)<\/span><\/a>/g,
+      ),
+    ].map((m) => [m[2], m[1]]);
 
   it("tres grupos: el cultivo, las estaciones y, aparte, el mantenimiento y la configuración", () => {
     const html = barra("/");
@@ -150,6 +154,55 @@ describe("barra lateral", () => {
     expect(barra("/estaciones/4/registro")).toMatch(/aria-current="page"[^>]*data-entrada="mantenimiento-4"|data-entrada="mantenimiento-4"[^>]*aria-current="page"/);
     expect(actuales(barra("/estaciones/4"))).toEqual(["caja2"]);
     expect(actuales(barra("/entrar"))).toEqual([]);
+  });
+
+  it("cada entrada lleva su icono; las estaciones, sus siglas, y su nombre en el title para la barra plegada", () => {
+    const html = barra("/", [
+      { id: 3, nombre: "Caja 1 · Gírgola" },
+      { id: 4, nombre: "primula" },
+    ]);
+    const iconos = [...html.matchAll(/data-entrada="([^"]+)"[^>]*>\s*<(?:svg[^>]*data-icono="([^"]+)"|span[^>]*data-siglas="true">([^<]*))/g)].map(
+      (m) => [m[1], m[2] ?? m[3]],
+    );
+    expect(iconos).toEqual([
+      ["panel", "panel"],
+      ["cultivos", "cultivos"],
+      ["recetas", "recetas"],
+      ["especies", "especies"],
+      ["todas", "todas"],
+      ["estacion-3", "C1"],
+      ["estacion-4", "PR"],
+      ["mantenimiento-3", "C1"],
+      ["mantenimiento-4", "PR"],
+      ["informes", "informes"],
+      ["sistema", "sistema"],
+    ]);
+    expect(html).toMatch(/data-entrada="estacion-3"[^>]*title="Caja 1 · Gírgola"|title="Caja 1 · Gírgola"[^>]*data-entrada="estacion-3"/);
+    // Los iconos son decorativos.
+    expect(html).not.toMatch(/<svg(?![^>]*aria-hidden="true")/);
+    expect([iconoDe("estacion-12"), iconoDe("mantenimiento-3"), iconoDe("sistema"), iconoDe("otra-cosa")]).toEqual([
+      "estacion",
+      "mantenimiento",
+      "sistema",
+      "estacion",
+    ]);
+  });
+
+  it("las siglas salen de las dos primeras palabras, o de las dos primeras letras", () => {
+    expect([siglas("Caja 1 · Gírgola"), siglas("primula"), siglas("estacion2"), siglas("Ñu"), siglas("a"), siglas("·· !!"), siglas("Sala   norte")]).toEqual([
+      "C1",
+      "PR",
+      "ES",
+      "ÑU",
+      "A",
+      "?",
+      "SN",
+    ]);
+  });
+
+  it("la barra se pliega con una cookie; cualquier otro valor la deja abierta", () => {
+    expect(leerBarra("plegada")).toBe("plegada");
+    for (const v of ["abierta", "", "PLEGADA", undefined, null, 1]) expect(leerBarra(v)).toBe("abierta");
   });
 
   it("en el móvil se pliega tras «Menú», que es una casilla y su etiqueta (sin JavaScript)", () => {
@@ -274,6 +327,17 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(sitio).toContain("caja2");
     expect(sitio).toContain("2 plazas libres, vacía");
     expect(sitio).not.toContain(">caja1<");
+    // Cada cultivo se puede arrastrar, y las cajas con sitio lo reciben (la que está llena, no).
+    const tarjetas = [...html.matchAll(/<li class="cultivo-en-marcha"[^>]*>/g)].map((m) => m[0]);
+    expect(tarjetas).toHaveLength(2);
+    for (const t of tarjetas) {
+      expect(t).toContain('draggable="true"');
+      expect(t).toContain(`data-caja-id="${caja1.id}"`);
+    }
+    expect(tarjetas[0]).toContain(`data-cultivo-id="${a.id}"`);
+    expect(html).toMatch(new RegExp(`<section[^>]*data-soltar-caja="${caja1.id}"[^>]*data-plazas-libres="0"`));
+    expect(html).toMatch(new RegExp(`<li[^>]*data-soltar-caja="${caja2.id}"[^>]*data-caja-nombre="caja2"[^>]*data-plazas-libres="2"`));
+    expect(html).toContain("data-ayuda-arrastre");
     // No es la página de estaciones: ni alta ni identidad de las placas.
     expect(html).not.toContain('id="direccion"');
     expect(html).not.toContain(caja2.mac);

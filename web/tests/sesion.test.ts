@@ -308,7 +308,7 @@ describe("acciones de servidor", () => {
 
   // Acciones que no exigen sesión a propósito: solo guardan una preferencia de
   // presentación en una cookie y tienen que funcionar también en /entrar.
-  const SIN_SESION = new Set(["portada.cambiarTema", "portada.cambiarVista"]);
+  const SIN_SESION = new Set(["portada.cambiarTema", "portada.cambiarVista", "portada.cambiarBarra"]);
 
   it("todas rechazan las llamadas sin sesión, sin tocar la base de datos", async () => {
     process.env.SETOPS_CLAVE = CLAVE;
