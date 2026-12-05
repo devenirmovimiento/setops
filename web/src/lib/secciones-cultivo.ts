@@ -42,6 +42,8 @@ export const SECCIONES_CULTIVO = [
   // último día y lo último anotado.
   { id: "estado", pagina: "resumen", titulo: "Cómo va", nivel: "diario" },
   { id: "anotar", pagina: "resumen", titulo: "Anotar", nivel: "diario" },
+  // Lo que hay que hacerle a este cultivo (src/lib/tareas.ts).
+  { id: "tareas", pagina: "resumen", titulo: "Tareas", nivel: "diario" },
   {
     id: "caja",
     pagina: "resumen",

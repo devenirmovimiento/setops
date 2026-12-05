@@ -24,7 +24,9 @@ import { porcentaje } from "./componentes/lista-cultivos";
 import { AvisosMantenimiento } from "./componentes/seccion-mantenimiento";
 import { InsigniaFueraDeServicio } from "./componentes/seccion-servicio";
 import { TarjetaEstado } from "./componentes/tarjeta-estado";
+import { ListaTareas } from "./componentes/tareas";
 import { FranjaVista } from "./componentes/vista";
+import { resumenTareas, sumarDias, tareasPendientes, textoResumenTareas } from "@/lib/tareas";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
@@ -72,6 +74,11 @@ export default async function Panel({
   const ahora = horaDeLosDatos(cajas);
   const ahora_s = Math.floor(ahora / 1000);
   const pasos = proximosPasos();
+  // Las tareas vencidas, las de hoy y las de los próximos tres días (como mucho, seis).
+  const tareas = resumenTareas(ahora_s, zona);
+  const urgentes = tareasPendientes()
+    .filter((t) => t.vence !== null && t.vence <= sumarDias(ahora_s, 3, zona))
+    .slice(0, 6);
   // Panel derecho: las consignas de una caja (`?panel=consignas-<id>`), sin salir de aquí.
   const pedido = /^consignas-(\d+)$/.exec(panelPedido(parametros) ?? "");
   const enPanel = pedido ? (conCultivo.find((c) => c.estacion.id === Number(pedido[1])) ?? null) : null;
@@ -107,6 +114,20 @@ export default async function Panel({
         <Vacio data-sin-cultivos>
           No hay ningún cultivo en marcha. <Link href={enlaceNuevoCultivo(undefined, true)}>Empezar un cultivo</Link>
         </Vacio>
+      ) : null}
+
+      {tareas.pendientes > 0 ? (
+        <section id="tareas" className="tareas-del-panel" data-tareas-urgentes={urgentes.length}>
+          <div className="tarjeta-cabecera">
+            <h2>Tareas</h2>
+            <Link href="/tareas">{textoResumenTareas(tareas)}</Link>
+          </div>
+          {urgentes.length === 0 ? (
+            <p className="meta">Nada para hoy.</p>
+          ) : (
+            <ListaTareas tareas={urgentes} ahora_s={ahora_s} zona={zona} compacta />
+          )}
+        </section>
       ) : null}
 
       {conCultivo.length > 0 && cajas.length > 1 ? (

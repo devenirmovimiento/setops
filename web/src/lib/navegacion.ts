@@ -2,7 +2,7 @@
 // dependencias de React ni de Next: la usan la barra (componente cliente) y los tests.
 //
 // Los grupos separan lo que se hace a diario de lo que se toca de vez en cuando:
-// - «Cultivo»: el panel de los cultivos en marcha, el flujo de fases, los cultivos (y, si son
+// - «Cultivo»: el panel de los cultivos en marcha, el flujo de fases, las tareas, los cultivos (y, si son
 //   pocos, cada uno de los que están en curso), las recetas y las especies.
 // - «Estaciones»: cómo está cada caja ahora y su histórico (lo que se mira para controlar).
 // - «Mantenimiento y configuración»: el mantenimiento, la configuración y el registro de
@@ -46,6 +46,7 @@ export function entradasNav(
   return [
     { id: "panel", texto: "Panel", href: "/", grupo: "cultivo" },
     { id: "flujo", texto: "Flujo de fases", href: "/flujo", grupo: "cultivo" },
+    { id: "tareas", texto: "Tareas", href: "/tareas", grupo: "cultivo" },
     { id: "cultivos", texto: "Cultivos", href: "/cultivos", grupo: "cultivo" },
     ...enLaBarra.map((c): EntradaNav => ({ id: `cultivo-${c.id}`, texto: c.nombre, href: `/cultivos/${c.id}`, grupo: "cultivo" })),
     { id: "recetas", texto: "Recetas", href: "/recetas", grupo: "cultivo" },
@@ -81,6 +82,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   const limpia = ruta.replace(/[?#].*$/, "").replace(/(.)\/+$/, "$1");
   if (limpia === "/") return "panel";
   if (bajo(limpia, "/flujo")) return "flujo";
+  if (bajo(limpia, "/tareas")) return "tareas";
   // La página de un cultivo marca su propia entrada, si la tiene en la barra (`entradas`).
   const cultivo = /^\/cultivos\/(\d+)(?:\/|$)/.exec(limpia);
   if (cultivo && entradas.some((e) => e.id === `cultivo-${cultivo[1]}`)) return `cultivo-${cultivo[1]}`;

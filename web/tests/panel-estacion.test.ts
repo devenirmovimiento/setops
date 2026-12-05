@@ -64,7 +64,7 @@ describe("lista de secciones", () => {
   });
 
   it("día a día: ahora, acciones, cultivo, histórico, mantenimiento y eventos; en profundidad, todas", () => {
-    expect(ids(seccionesDe("diario"))).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo", "historico", "mantenimiento", "eventos"]);
+    expect(ids(seccionesDe("diario"))).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo", "historico", "mantenimiento", "tareas", "eventos"]);
     expect(ids(seccionesDe("profundo"))).toEqual(ids(SECCIONES_ESTACION));
     expect(gruposDe("diario").map((g) => g.id)).toEqual(["ahora", "acciones", "cultivo", "historico", "mantenimiento", "registro"]);
     expect(gruposDe("profundo").map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
@@ -79,7 +79,7 @@ describe("lista de secciones", () => {
   it("las secciones que la estación no tiene salen de la lista, del índice y del pie", () => {
     const sin = { token: false, pausa: false, anotar: false };
     expect(ids(seccionesDe("profundo", sin))).not.toContain("token");
-    expect(ids(seccionesDe("diario", sin))).toEqual(["ahora", "servicio", "cultivo", "historico", "mantenimiento", "eventos"]);
+    expect(ids(seccionesDe("diario", sin))).toEqual(["ahora", "servicio", "cultivo", "historico", "mantenimiento", "tareas", "eventos"]);
     expect(omitidoEnDiario(sin).map((o) => o.ancla)).not.toContain("token");
     expect(omitidoEnDiario().map((o) => o.ancla)).toContain("token");
     // Un grupo que se queda sin secciones no se pinta.
@@ -230,8 +230,8 @@ describe("panel contra el simulador", () => {
   it("día a día (sin cookie): pausa, cultivo, tres gráficas y 5 eventos; nada de configuración ni selector", async () => {
     const cultivo = sembrar();
     const html = await entero();
-    expect(secciones(html)).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo", "historico", "mantenimiento", "eventos"]);
-    expect(secciones(await panel({}, "mantenimiento"))).toEqual(["mantenimiento"]);
+    expect(secciones(html)).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo", "historico", "mantenimiento", "tareas", "eventos"]);
+    expect(secciones(await panel({}, "mantenimiento"))).toEqual(["mantenimiento", "tareas"]);
     // Cada cosa en su subpágina.
     expect(secciones(await panel())).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo"]);
     expect(secciones(await panel({}, "historico"))).toEqual(["historico"]);

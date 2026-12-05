@@ -65,6 +65,8 @@ import { AlertasActivas } from "../../componentes/alertas";
 import { ArrastrarFases } from "../../componentes/arrastrar-fases";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FlujoReceta } from "../../componentes/flujo-receta";
+import { BloqueTareas } from "../../componentes/tareas";
+import { tareasPendientes } from "@/lib/tareas";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
 const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
@@ -638,6 +640,20 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           </p>
         ) : null}
       </section>
+      ) : null}
+
+      {pintadas.has("tareas") ? (
+        <section id="tareas">
+          <h2>Tareas</h2>
+          <BloqueTareas
+            tareas={tareasPendientes({ cultivoId: cultivo.id })}
+            ahora_s={ahora_s}
+            zona={zona}
+            tipo="cultivo"
+            cultivoId={cultivo.id}
+            vacio="No hay tareas pendientes para este cultivo."
+          />
+        </section>
       ) : null}
 
       {pintadas.has("caja") ? (

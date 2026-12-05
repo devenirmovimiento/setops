@@ -57,6 +57,12 @@
   --radio-pequeno: 6px;
   --radio: 10px;
   --radio-pildora: 999px;
+  /* Movimiento: dos duraciones y una curva para todas las transiciones y animaciones. Son
+     cortas y sirven para explicar un cambio (algo entra, algo se ha guardado, dónde se puede
+     soltar), no para adornar. Con «reducir movimiento» en el sistema no se ve ninguna. */
+  --mov-rapido: 120ms;
+  --mov: 220ms;
+  --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--tinta);
@@ -155,6 +161,50 @@ main:focus {
 
 .saltar:focus {
   top: 0.75rem;
+}
+
+/* Lo que se pulsa cambia de color sin saltos, y los botones ceden un poco al pulsarlos. */
+a,
+button,
+summary,
+input,
+select,
+textarea {
+  transition:
+    background-color var(--mov-rapido) var(--curva),
+    border-color var(--mov-rapido) var(--curva),
+    color var(--mov-rapido) var(--curva),
+    outline-color var(--mov-rapido) var(--curva),
+    opacity var(--mov-rapido) var(--curva);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Entradas: lo que aparece en pantalla por algo que se acaba de hacer. */
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+@keyframes entrar-por-la-derecha {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes aclarar {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Lo que se despliega (un <details>) entra en vez de aparecer de golpe. */
+details[open] > :not(summary) {
+  animation: entrar var(--mov) var(--curva);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -296,6 +346,8 @@ body.con-barra {
   display: grid;
   grid-template-columns: 15rem minmax(0, 1fr);
   min-height: 100vh;
+  /* Al plegar o desplegar la barra, el contenido se desliza a su sitio. */
+  transition: grid-template-columns var(--mov) var(--curva);
 }
 
 main {
@@ -636,6 +688,7 @@ a.marca {
   inset: 0;
   z-index: 40;
   background: color-mix(in srgb, var(--tinta) 35%, transparent);
+  animation: aclarar var(--mov) var(--curva);
 }
 
 .panel-derecho {
@@ -650,6 +703,8 @@ a.marca {
   flex-direction: column;
   background: var(--papel);
   border-left: 1px solid var(--borde);
+  /* Entra desde su borde: se ve de dónde sale y que tapa, no sustituye, la pantalla. */
+  animation: entrar-por-la-derecha var(--mov) var(--curva);
 }
 
 /* El asa del borde izquierdo: se arrastra para cambiar el ancho del panel. */
@@ -908,6 +963,12 @@ button.pequeno {
 
 .resultado p {
   margin: 0;
+}
+
+/* El resultado de una acción entra: se nota que ha llegado algo nuevo. */
+.resultado,
+.aparece {
+  animation: entrar var(--mov) var(--curva);
 }
 
 .resultado-bien {
@@ -2130,6 +2191,172 @@ label.boton.secundario {
   gap: var(--espacio-5);
 }
 
+/* Tareas (tareas.tsx): cada una con su círculo para marcarla hecha, lo que es y, a la
+   derecha, posponer y borrar. El borde izquierdo dice cuándo toca. */
+.lista-tareas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.tarea {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--espacio-4);
+  align-items: start;
+  max-width: none;
+  padding: var(--espacio-4) var(--espacio-5);
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--borde-campo);
+  border-radius: var(--radio-pequeno);
+  animation: entrar var(--mov) var(--curva);
+  transition: border-color var(--mov) var(--curva);
+}
+
+.tarea[data-urgencia="vencida"] {
+  border-left-color: var(--rojo);
+}
+
+.tarea[data-urgencia="vencida"] .tarea-vence {
+  color: var(--rojo);
+  font-weight: 700;
+}
+
+.tarea[data-urgencia="hoy"] {
+  border-left-color: var(--ambar);
+}
+
+.tarea[data-urgencia="hoy"] .tarea-vence {
+  color: var(--ambar);
+  font-weight: 700;
+}
+
+.tarea[data-urgencia="proxima"] {
+  border-left-color: var(--musgo);
+}
+
+.tarea[data-urgencia="hecha"] .tarea-titulo {
+  text-decoration: line-through;
+  color: var(--suave);
+}
+
+/* Mientras se envía «hecha», la tarea se tacha: se ve que se va. */
+.tarea:has(.marcar-tarea[aria-busy="true"]) .tarea-titulo {
+  text-decoration: line-through;
+}
+
+.tarea-cuerpo {
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 0;
+}
+
+.tarea-cuerpo p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tarea-titulo {
+  font-weight: 600;
+}
+
+.tarea-detalle {
+  white-space: pre-line;
+}
+
+.tarea-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-2);
+}
+
+button.marcar-tarea {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 2px solid var(--borde-campo);
+  border-radius: var(--radio-pildora);
+  background: var(--papel);
+  color: transparent;
+}
+
+button.marcar-tarea:hover,
+button.marcar-tarea:focus-visible,
+button.marcar-tarea[aria-busy="true"],
+button.marcar-tarea[data-hecha="si"] {
+  border-color: var(--musgo);
+  background: var(--musgo-claro);
+  color: var(--musgo);
+}
+
+.nueva-tarea,
+.tareas-hechas,
+.mas-campos {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.nueva-tarea summary,
+.tareas-hechas summary,
+.mas-campos summary {
+  cursor: pointer;
+  color: var(--musgo);
+}
+
+.tareas-hechas[open] summary,
+.nueva-tarea[open] summary,
+.mas-campos[open] summary {
+  margin-bottom: var(--espacio-4);
+}
+
+.formulario-tarea .campo-ancho {
+  flex: 3 1 18rem;
+}
+
+/* Tipos de anotación: cuatro botones de los que hay uno elegido, en vez de cuatro radios. */
+.tipo-anotacion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-5);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pildora);
+  background: var(--papel);
+  cursor: pointer;
+  transition:
+    background-color var(--mov-rapido) var(--curva),
+    border-color var(--mov-rapido) var(--curva);
+}
+
+.tipo-anotacion:hover {
+  border-color: var(--musgo);
+}
+
+.tipo-anotacion:has(input:checked) {
+  border-color: var(--musgo);
+  background: var(--musgo-claro);
+  font-weight: 600;
+}
+
+.tipo-anotacion:has(input:focus-visible) {
+  outline: 2px solid var(--musgo);
+  outline-offset: 2px;
+}
+
+/* Los campos propios del tipo elegido entran al cambiar de tipo. */
+.campos-anotacion {
+  display: grid;
+  gap: var(--espacio-4);
+  animation: entrar var(--mov) var(--curva);
+}
+
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,
    cultivos, recetas y especies.
@@ -2868,6 +3095,95 @@ body.arrastrando-fase [data-soltar-fase] {
   gap: var(--espacio-3);
 }
 
+/* Tareas (/tareas): las pendientes a un lado y apuntar una al otro; filtros por tipo. */
+.tareas-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--espacio-7);
+  align-items: start;
+}
+
+.tareas-pendientes {
+  display: grid;
+  gap: var(--espacio-6);
+}
+
+.tareas-pendientes section,
+.tareas-nueva,
+.tareas-del-panel {
+  display: grid;
+  gap: var(--espacio-4);
+  align-content: start;
+}
+
+.tareas-pendientes h2,
+.tareas-nueva h2,
+.tareas-del-panel h2,
+.tareas-del-panel p {
+  margin: 0;
+}
+
+.tareas-del-panel h2 {
+  flex: 1;
+}
+
+.tareas-del-panel .lista-tareas {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+}
+
+.filtros-tareas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
+.filtros-tareas a {
+  padding: var(--espacio-2) var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pildora);
+  background: var(--papel);
+  color: var(--tinta);
+  text-decoration: none;
+  font-size: var(--letra-pequena);
+}
+
+.filtros-tareas a:hover {
+  border-color: var(--musgo);
+}
+
+.filtros-tareas a[aria-current="page"] {
+  background: var(--musgo);
+  border-color: var(--musgo);
+  color: var(--papel);
+  font-weight: 600;
+}
+
+/* Arrastres: los destinos se anuncian y el elegido se marca sin saltos; lo que se puede
+   arrastrar se levanta un poco al pasar por encima. */
+[data-soltar-caja],
+[data-soltar-fase] {
+  transition:
+    outline-color var(--mov-rapido) var(--curva),
+    background-color var(--mov-rapido) var(--curva);
+}
+
+[draggable="true"] {
+  transition:
+    transform var(--mov-rapido) var(--curva),
+    box-shadow var(--mov-rapido) var(--curva);
+}
+
+[draggable="true"]:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 14%, transparent);
+}
+
+/* El paso en el que está el cultivo, y el cultivo recién movido, entran. */
+.cultivo-flujo,
+.como-va-bloque {
+  animation: entrar var(--mov) var(--curva);
+}
+
 /* ==========================================================================
    6. Móvil. Pantallas estrechas. Siempre al final, para que manden sobre lo anterior.
    ========================================================================== */
@@ -2975,6 +3291,23 @@ body.arrastrando-fase [data-soltar-fase] {
     align-items: center;
     gap: var(--espacio-3);
     min-height: 44px;
+  }
+}
+
+/* En pantallas estrechas, posponer y borrar van debajo del texto de la tarea. */
+@media (max-width: 40rem) {
+  .tarea {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .tarea-acciones {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  button.marcar-tarea {
+    width: 2rem;
+    height: 2rem;
   }
 }
 

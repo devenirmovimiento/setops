@@ -1,0 +1,301 @@
+// Tareas: lo que hay que hacer y aún no está hecho. Sirven para el cultivo (revisar los
+// bloques, cosechar, rehidratar), el mantenimiento de una caja (limpiarla, cambiar una
+// pieza), las compras (sustrato, grano, filtros), la preparación (pasteurizar, inocular) y
+// lo demás. Una tarea puede ir ligada a un cultivo o a una estación, tener fecha y repetirse:
+// al marcarla hecha, si se repite, se crea la siguiente.
+//
+// Las fechas son días, no horas: `vence` es la medianoche de ese día en la zona de la web.
+// Una tarea está vencida desde el día siguiente al suyo. No son alertas: no notifican; se
+// ven en `/tareas`, en el panel de inicio, en su cultivo y en su estación.
+
+import type { DatabaseSync } from "node:sqlite";
+import { db as dbCompartida } from "./db";
+import { instanteLocal, partesLocales } from "./zona-horaria";
+
+import { LONGITUD_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
+
+export { EJEMPLOS_TAREA, LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
+
+export interface Tarea {
+  id: number;
+  tipo: TipoTarea;
+  titulo: string;
+  detalle: string;
+  cultivo_id: number | null;
+  estacion_id: number | null;
+  /** Medianoche (en la zona de la web) del día en que toca, en segundos Unix; `null` sin fecha. */
+  vence: number | null;
+  /** Cada cuántos días se repite; `null` si no se repite. */
+  repetir_dias: number | null;
+  /** Segundos Unix en que se marcó hecha; `null` mientras está pendiente. */
+  hecha_en: number | null;
+  creada_en: number;
+}
+
+export interface TareaConNombres extends Tarea {
+  cultivo_nombre: string | null;
+  estacion_nombre: string | null;
+}
+
+/** Cuándo toca una tarea pendiente respecto a hoy. */
+export type Urgencia = "vencida" | "hoy" | "proxima" | "sin_fecha";
+
+export interface NuevaTarea {
+  tipo: TipoTarea;
+  titulo: string;
+  detalle?: string;
+  cultivo_id?: number | null;
+  estacion_id?: number | null;
+  vence?: number | null;
+  repetir_dias?: number | null;
+}
+
+export class TareaInvalida extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = "TareaInvalida";
+  }
+}
+
+
+/** Medianoche (en `zona`) del día en el que cae `t_s`. */
+export function inicioDelDia(t_s: number, zona: string): number {
+  const p = partesLocales(t_s, zona);
+  return instanteLocal(p.anio, p.mes, p.dia, 0, zona);
+}
+
+/** Medianoche (en `zona`) del día que está `dias` días después del de `t_s` (calendario: vale con el cambio de hora). */
+export function sumarDias(t_s: number, dias: number, zona: string): number {
+  const p = partesLocales(t_s, zona);
+  return instanteLocal(p.anio, p.mes, p.dia + dias, 0, zona);
+}
+
+/** Cuándo toca una tarea pendiente: por su día frente al de `ahora_s`. */
+export function urgencia(tarea: Pick<Tarea, "vence">, ahora_s: number, zona: string): Urgencia {
+  if (tarea.vence === null) return "sin_fecha";
+  const hoy = inicioDelDia(ahora_s, zona);
+  return tarea.vence < hoy ? "vencida" : tarea.vence === hoy ? "hoy" : "proxima";
+}
+
+const SELECT = `
+  SELECT t.*, c.nombre AS cultivo_nombre, e.nombre AS estacion_nombre
+    FROM tareas t
+    LEFT JOIN cultivos c ON c.id = t.cultivo_id
+    LEFT JOIN estaciones e ON e.id = t.estacion_id`;
+
+function validar(d: NuevaTarea, zona: string, db: DatabaseSync) {
+  if (!esTipoTarea(d.tipo)) throw new TareaInvalida("Tipo de tarea desconocido.");
+  const titulo = (d.titulo ?? "").replace(/\s+/g, " ").trim();
+  if (!titulo) throw new TareaInvalida("Escribe qué hay que hacer.");
+  if (titulo.length > LONGITUD_TAREA.titulo) throw new TareaInvalida(`El título no puede pasar de ${LONGITUD_TAREA.titulo} caracteres.`);
+  const detalle = (d.detalle ?? "").trim();
+  if (detalle.length > LONGITUD_TAREA.detalle) throw new TareaInvalida(`El detalle no puede pasar de ${LONGITUD_TAREA.detalle} caracteres.`);
+  const cultivo_id = d.cultivo_id ?? null;
+  if (cultivo_id !== null && !db.prepare("SELECT 1 FROM cultivos WHERE id = ?").get(cultivo_id)) {
+    throw new TareaInvalida("Ese cultivo no existe.");
+  }
+  let estacion_id = d.estacion_id ?? null;
+  if (estacion_id !== null && !db.prepare("SELECT 1 FROM estaciones WHERE id = ?").get(estacion_id)) {
+    throw new TareaInvalida("Esa estación no existe.");
+  }
+  // La de un cultivo es también de la caja en la que está, si no se dice otra.
+  if (cultivo_id !== null && estacion_id === null) {
+    estacion_id = Number((db.prepare("SELECT estacion_id FROM cultivos WHERE id = ?").get(cultivo_id) as { estacion_id: number }).estacion_id);
+  }
+  let vence: number | null = null;
+  if (d.vence !== null && d.vence !== undefined) {
+    if (!Number.isFinite(d.vence)) throw new TareaInvalida("La fecha no es válida.");
+    vence = inicioDelDia(d.vence, zona);
+  }
+  const repetir_dias = d.repetir_dias ?? null;
+  if (repetir_dias !== null) {
+    if (!Number.isInteger(repetir_dias) || repetir_dias < 1 || repetir_dias > 365) {
+      throw new TareaInvalida("Se puede repetir cada 1 a 365 días.");
+    }
+    if (vence === null) throw new TareaInvalida("Una tarea que se repite necesita una fecha de la que partir.");
+  }
+  return { tipo: d.tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias };
+}
+
+export function buscarTarea(id: number, db: DatabaseSync = dbCompartida()): TareaConNombres | null {
+  return (db.prepare(`${SELECT} WHERE t.id = ?`).get(id) ?? null) as TareaConNombres | null;
+}
+
+/** Apunta una tarea pendiente. */
+export function crearTarea(
+  datos: NuevaTarea,
+  zona: string,
+  ahora_s: number = Math.floor(Date.now() / 1000),
+  db: DatabaseSync = dbCompartida(),
+): TareaConNombres {
+  const d = validar(datos, zona, db);
+  const r = db
+    .prepare(
+      `INSERT INTO tareas (tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias, creada_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(d.tipo, d.titulo, d.detalle, d.cultivo_id, d.estacion_id, d.vence, d.repetir_dias, ahora_s);
+  return buscarTarea(Number(r.lastInsertRowid), db)!;
+}
+
+/**
+ * Marca una tarea como hecha. Si se repite, crea la siguiente, a `repetir_dias` días de hoy
+ * (no de su fecha: una tarea hecha con retraso no deja la siguiente ya vencida). Devuelve la
+ * hecha y, si la hay, la nueva; `null` si no existía o ya estaba hecha.
+ */
+export function completarTarea(
+  id: number,
+  zona: string,
+  ahora_s: number = Math.floor(Date.now() / 1000),
+  db: DatabaseSync = dbCompartida(),
+): { hecha: TareaConNombres; siguiente: TareaConNombres | null } | null {
+  const tarea = buscarTarea(id, db);
+  if (!tarea || tarea.hecha_en !== null) return null;
+  db.exec("SAVEPOINT tarea_hecha");
+  try {
+    db.prepare("UPDATE tareas SET hecha_en = ? WHERE id = ? AND hecha_en IS NULL").run(ahora_s, id);
+    let siguiente: TareaConNombres | null = null;
+    if (tarea.repetir_dias !== null) {
+      const r = db
+        .prepare(
+          `INSERT INTO tareas (tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias, creada_en)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          tarea.tipo,
+          tarea.titulo,
+          tarea.detalle,
+          tarea.cultivo_id,
+          tarea.estacion_id,
+          sumarDias(ahora_s, tarea.repetir_dias, zona),
+          tarea.repetir_dias,
+          ahora_s,
+        );
+      siguiente = buscarTarea(Number(r.lastInsertRowid), db);
+    }
+    db.exec("RELEASE tarea_hecha");
+    return { hecha: buscarTarea(id, db)!, siguiente };
+  } catch (e) {
+    db.exec("ROLLBACK TO tarea_hecha");
+    db.exec("RELEASE tarea_hecha");
+    throw e;
+  }
+}
+
+/** Vuelve a dejar pendiente una tarea hecha (por error). No deshace la siguiente de una que se repite. */
+export function reabrirTarea(id: number, db: DatabaseSync = dbCompartida()): TareaConNombres | null {
+  db.prepare("UPDATE tareas SET hecha_en = NULL WHERE id = ?").run(id);
+  return buscarTarea(id, db);
+}
+
+/** Pasa una tarea pendiente a `dias` días después de hoy (o de su fecha, si esa es posterior). */
+export function posponerTarea(
+  id: number,
+  dias: number,
+  zona: string,
+  ahora_s: number = Math.floor(Date.now() / 1000),
+  db: DatabaseSync = dbCompartida(),
+): TareaConNombres | null {
+  const tarea = buscarTarea(id, db);
+  if (!tarea || tarea.hecha_en !== null) return null;
+  if (!Number.isInteger(dias) || dias < 1 || dias > 365) throw new TareaInvalida("Se puede posponer de 1 a 365 días.");
+  const base = Math.max(tarea.vence ?? 0, inicioDelDia(ahora_s, zona));
+  db.prepare("UPDATE tareas SET vence = ? WHERE id = ?").run(sumarDias(base, dias, zona), id);
+  return buscarTarea(id, db);
+}
+
+export function eliminarTarea(id: number, db: DatabaseSync = dbCompartida()): boolean {
+  return Number(db.prepare("DELETE FROM tareas WHERE id = ?").run(id).changes) > 0;
+}
+
+export interface FiltroTareas {
+  tipo?: TipoTarea;
+  cultivoId?: number;
+  estacionId?: number;
+}
+
+function donde(filtro: FiltroTareas): { sql: string; params: number[] | string[] | (number | string)[] } {
+  const partes: string[] = [];
+  const params: (number | string)[] = [];
+  if (filtro.tipo) {
+    partes.push("t.tipo = ?");
+    params.push(filtro.tipo);
+  }
+  if (filtro.cultivoId !== undefined) {
+    partes.push("t.cultivo_id = ?");
+    params.push(filtro.cultivoId);
+  }
+  if (filtro.estacionId !== undefined) {
+    partes.push("t.estacion_id = ?");
+    params.push(filtro.estacionId);
+  }
+  return { sql: partes.map((p) => ` AND ${p}`).join(""), params };
+}
+
+/** Las pendientes: primero las que tienen fecha, de la más antigua a la más lejana, y al final las que no. */
+export function tareasPendientes(filtro: FiltroTareas = {}, db: DatabaseSync = dbCompartida()): TareaConNombres[] {
+  const d = donde(filtro);
+  return db
+    .prepare(`${SELECT} WHERE t.hecha_en IS NULL${d.sql} ORDER BY (t.vence IS NULL), t.vence, t.id`)
+    .all(...d.params) as unknown as TareaConNombres[];
+}
+
+/** Las últimas hechas, de la más reciente a la más antigua. */
+export function tareasHechas(filtro: FiltroTareas = {}, limite = 20, db: DatabaseSync = dbCompartida()): TareaConNombres[] {
+  const d = donde(filtro);
+  return db
+    .prepare(`${SELECT} WHERE t.hecha_en IS NOT NULL${d.sql} ORDER BY t.hecha_en DESC, t.id DESC LIMIT ?`)
+    .all(...d.params, limite) as unknown as TareaConNombres[];
+}
+
+/** Cuántas hay vencidas, para hoy y en total pendientes. */
+export function resumenTareas(ahora_s: number, zona: string, db: DatabaseSync = dbCompartida()): { vencidas: number; hoy: number; pendientes: number } {
+  const hoy = inicioDelDia(ahora_s, zona);
+  const f = db
+    .prepare(
+      `SELECT COUNT(*) AS pendientes,
+              COALESCE(SUM(vence IS NOT NULL AND vence < ?), 0) AS vencidas,
+              COALESCE(SUM(vence = ?), 0) AS hoy
+         FROM tareas WHERE hecha_en IS NULL`,
+    )
+    .get(hoy, hoy) as { pendientes: number; vencidas: number; hoy: number };
+  return { vencidas: Number(f.vencidas), hoy: Number(f.hoy), pendientes: Number(f.pendientes) };
+}
+
+/** «3 tareas pendientes: 1 vencida y 1 para hoy». */
+export function textoResumenTareas(r: { vencidas: number; hoy: number; pendientes: number }): string {
+  if (r.pendientes === 0) return "No hay tareas pendientes";
+  const total = r.pendientes === 1 ? "1 tarea pendiente" : `${r.pendientes} tareas pendientes`;
+  const partes = [
+    r.vencidas > 0 ? (r.vencidas === 1 ? "1 vencida" : `${r.vencidas} vencidas`) : "",
+    r.hoy > 0 ? `${r.hoy} para hoy` : "",
+  ].filter(Boolean);
+  return partes.length > 0 ? `${total}: ${partes.join(" y ")}` : total;
+}
+
+const fechaCorta = new Map<string, Intl.DateTimeFormat>();
+
+/** Cuándo toca, en palabras: «hoy», «mañana», «vencida hace 3 días», «el 12 dic». */
+export function textoVence(tarea: Pick<Tarea, "vence">, ahora_s: number, zona: string): string {
+  if (tarea.vence === null) return "sin fecha";
+  const hoy = inicioDelDia(ahora_s, zona);
+  // Días de calendario entre los dos (las medianoches no distan siempre 24 h: cambio de hora).
+  const dias = Math.round((tarea.vence - hoy) / 86_400);
+  if (dias === 0) return "hoy";
+  if (dias === 1) return "mañana";
+  if (dias === -1) return "vencida ayer";
+  if (dias < 0) return `vencida hace ${-dias} días`;
+  if (dias < 7) return `en ${dias} días`;
+  let f = fechaCorta.get(zona);
+  if (!f) {
+    f = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: zona });
+    fechaCorta.set(zona, f);
+  }
+  return `el ${f.format(new Date(tarea.vence * 1000))}`;
+}
+
+/** `AAAA-MM-DD` del día de `t_s` en `zona`, para un `<input type="date">`. */
+export function fechaParaCampo(t_s: number, zona: string): string {
+  const p = partesLocales(t_s, zona);
+  return `${p.anio}-${String(p.mes).padStart(2, "0")}-${String(p.dia).padStart(2, "0")}`;
+}
