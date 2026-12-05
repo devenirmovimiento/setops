@@ -92,35 +92,72 @@ function leerDatos(json: string | null): Record<string, unknown> | null {
 
 export interface PaginaEventos {
   eventos: Evento[];
+  /** Los que pasan el filtro (todos, si no hay filtro). */
   total: number;
+  /** Los que tiene la estación, sin filtrar. */
+  sinFiltrar: number;
   /** Página pedida, desde 1, ajustada al rango que existe. */
   pagina: number;
   paginas: number;
   porPagina: number;
 }
 
-/** Eventos de una estación, del más nuevo al más viejo, por páginas (desde 1). */
+export interface OpcionesEventos {
+  pagina?: number;
+  porPagina?: number;
+  /** Por qué se ordena: la fecha (por defecto) o la gravedad (a igual gravedad, el más nuevo antes). */
+  orden?: "fecha" | "gravedad";
+  /** `desc` (por defecto): del más nuevo al más viejo, o del más grave al más leve. */
+  sentido?: "asc" | "desc";
+  /** Solo los de esa gravedad. */
+  gravedad?: GravedadEvento;
+  /** Solo los que llevan todas estas palabras en el mensaje (sin distinguir mayúsculas). */
+  texto?: string;
+}
+
+const PESO_GRAVEDAD = "CASE gravedad WHEN 'grave' THEN 3 WHEN 'aviso' THEN 2 ELSE 1 END";
+
+/**
+ * Eventos de una estación por páginas (desde 1), del más nuevo al más viejo si no se pide
+ * otro orden. El orden, el filtro y la página los resuelve la consulta: el registro puede
+ * tener miles de filas.
+ */
 export function listarEventos(
   estacionId: number,
-  opciones: { pagina?: number; porPagina?: number } = {},
+  opciones: OpcionesEventos = {},
   db: DatabaseSync = dbCompartida(),
 ): PaginaEventos {
   const porPagina = Math.max(1, Math.floor(opciones.porPagina ?? EVENTOS_POR_PAGINA));
-  const { n: total } = db.prepare("SELECT COUNT(*) AS n FROM eventos WHERE estacion_id = ?").get(estacionId) as {
-    n: number;
-  };
+  const condiciones = ["estacion_id = ?"];
+  const valores: (string | number)[] = [estacionId];
+  if (opciones.gravedad) {
+    condiciones.push("gravedad = ?");
+    valores.push(opciones.gravedad);
+  }
+  for (const palabra of (opciones.texto ?? "").split(/\s+/).filter(Boolean)) {
+    condiciones.push("mensaje LIKE ? ESCAPE '\\'");
+    valores.push(`%${palabra.replace(/[\\%_]/g, "\\$&")}%`);
+  }
+  const donde = condiciones.join(" AND ");
+  const contar = (sql: string, ...v: (string | number)[]) => Number((db.prepare(sql).get(...v) as { n: number }).n);
+  const sinFiltrar = contar("SELECT COUNT(*) AS n FROM eventos WHERE estacion_id = ?", estacionId);
+  const total = condiciones.length > 1 ? contar(`SELECT COUNT(*) AS n FROM eventos WHERE ${donde}`, ...valores) : sinFiltrar;
   const paginas = Math.max(1, Math.ceil(total / porPagina));
   const pedida = Math.floor(opciones.pagina ?? 1);
   const pagina = Number.isFinite(pedida) ? Math.min(Math.max(1, pedida), paginas) : 1;
+  const sentido = opciones.sentido === "asc" ? "ASC" : "DESC";
+  const orden =
+    opciones.orden === "gravedad" ? `${PESO_GRAVEDAD} ${sentido}, ts DESC, id DESC` : `ts ${sentido}, id ${sentido}`;
   const filas = db
     .prepare(
       `SELECT id, estacion_id, ts, tipo, gravedad, mensaje, datos FROM eventos
-        WHERE estacion_id = ? ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?`,
+        WHERE ${donde} ORDER BY ${orden} LIMIT ? OFFSET ?`,
     )
-    .all(estacionId, porPagina, (pagina - 1) * porPagina) as (Omit<Evento, "datos"> & { datos: string | null })[];
+    .all(...valores, porPagina, (pagina - 1) * porPagina) as (Omit<Evento, "datos"> & { datos: string | null })[];
   return {
     eventos: filas.map((f) => ({ ...f, datos: leerDatos(f.datos) })),
     total,
+    sinFiltrar,
     pagina,
     paginas,
     porPagina,

@@ -8,15 +8,14 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CampoOleada } from "@/app/componentes/formularios-cultivo";
+import { ListaCultivos } from "@/app/componentes/lista-cultivos";
 import { BarrasOleadas, resumenOleadas } from "@/app/componentes/rendimiento-cultivo";
 import {
   anotar,
   cerrarCultivo,
   crearCultivo,
-  leerOrdenCerrados,
   listarAnotaciones,
   listarCultivos,
-  ordenarCultivos,
   rendimiento,
   ultimaOleada,
 } from "@/lib/cultivos";
@@ -247,11 +246,19 @@ describe("orden de los cultivos cerrados", () => {
     mk("alta", DIA1 + 6 * DIA, 1000, 600);
     mk("media", DIA1 + 9 * DIA, 1000, 300, caja2);
     const cerrados = listarCultivos({}, db);
-    expect(ordenarCultivos(cerrados, "reciente").map((c) => c.nombre)).toEqual(["media", "alta", "sin sustrato", "baja"]);
-    expect(ordenarCultivos(cerrados, "eficiencia").map((c) => c.nombre)).toEqual(["alta", "media", "baja", "sin sustrato"]);
-    expect(leerOrdenCerrados("eficiencia")).toBe("eficiencia");
-    expect(leerOrdenCerrados(["eficiencia"])).toBe("reciente");
-    expect(leerOrdenCerrados(undefined)).toBe("reciente");
+    const ordenados = (parametros: Record<string, string | string[]>) =>
+      [
+        ...renderToStaticMarkup(
+          createElement(ListaCultivos, { cultivos: cerrados, ahora_s: DIA1 + 20 * DIA, zona: ZONA, tabla: { ruta: "/cultivos", parametros } }),
+        ).matchAll(/data-cultivo="([^"]+)"/g),
+      ].map((m) => m[1]);
+    expect(ordenados({})).toEqual(["media", "alta", "sin sustrato", "baja"]);
+    expect(ordenados({ orden: "eficiencia" })).toEqual(["alta", "media", "baja", "sin sustrato"]);
+    // Al revés, los que no tienen eficiencia siguen al final.
+    expect(ordenados({ orden: "eficiencia.asc" })).toEqual(["baja", "media", "alta", "sin sustrato"]);
+    // Un parámetro repetido o una columna que no existe no ordenan.
+    expect(ordenados({ orden: ["eficiencia"] })).toEqual(["media", "alta", "sin sustrato", "baja"]);
+    expect(ordenados({ orden: "nada" })).toEqual(["media", "alta", "sin sustrato", "baja"]);
   });
 
   it("/cultivos en profundidad enlaza el orden por eficiencia y lo aplica con ?orden=eficiencia", async () => {
@@ -271,12 +278,12 @@ describe("orden de los cultivos cerrados", () => {
 
     const reciente = await pintar({ vista: "profundo" });
     expect(orden(reciente)).toEqual(["dos", "uno"]);
-    expect(reciente).toContain('href="/cultivos?orden=eficiencia&amp;vista=profundo#cerrados"');
-    expect(reciente).toContain('data-orden="reciente"');
+    expect(reciente).toContain('href="/cultivos?vista=profundo&amp;orden=eficiencia#cerrados"');
+    expect(reciente).not.toContain("aria-sort");
 
     const porEficiencia = await pintar({ vista: "profundo", orden: "eficiencia" });
     expect(orden(porEficiencia)).toEqual(["uno", "dos"]);
-    expect(porEficiencia).toContain('href="/cultivos?vista=profundo#cerrados"');
-    expect(porEficiencia).toContain('<strong aria-current="true">por eficiencia biológica</strong>');
+    // La cabecera por la que se ordena lo dice y enlaza el sentido contrario.
+    expect(porEficiencia).toMatch(/<th[^>]*aria-sort="descending" data-columna="eficiencia"><a[^>]*href="\/cultivos\?vista=profundo&amp;orden=eficiencia\.asc#cerrados"/);
   });
 });

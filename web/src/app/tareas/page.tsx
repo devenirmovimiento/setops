@@ -13,10 +13,11 @@ import {
   type TipoTarea,
   type Urgencia,
 } from "@/lib/tareas";
+import { parametrosDeTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Vacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
-import { ListaTareas } from "../componentes/tareas";
+import { ListaTareas, PREFIJO_HECHAS, TablaTareasHechas } from "../componentes/tareas";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tareas" };
@@ -28,14 +29,27 @@ const GRUPOS: { id: Urgencia; titulo: string }[] = [
   { id: "sin_fecha", titulo: "Sin fecha" },
 ];
 
-/** Lo que hay que hacer: en los cultivos, el mantenimiento, las compras y lo demás. */
-export default async function Tareas({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
-  const pedido = (await searchParams).tipo;
+/** Cuántas hechas se traen como mucho: la tabla las ordena, filtra y pagina en memoria. */
+const MAXIMO_HECHAS = 500;
+
+/**
+ * Lo que hay que hacer: en los cultivos, el mantenimiento, las compras y lo demás. Las
+ * hechas van plegadas, en una tabla cuyos parámetros llevan el prefijo `hechas-`; con
+ * alguno en la URL, sale desplegada.
+ */
+export default async function Tareas({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const parametros = await searchParams;
+  const pedido = parametros.tipo;
   const tipo: TipoTarea | undefined = esTipoTarea(pedido) ? pedido : undefined;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
   const pendientes = tareasPendientes({ tipo });
-  const hechas = tareasHechas({ tipo }, 20);
+  const hechas = tareasHechas({ tipo }, MAXIMO_HECHAS);
+  const hechasAbierta = Object.keys(parametrosDeTabla(parametros, PREFIJO_HECHAS)).length > 0;
   const todas = tipo ? tareasPendientes() : pendientes;
   const cuenta = (t: TipoTarea) => todas.filter((x) => x.tipo === t).length;
   return (
@@ -76,9 +90,11 @@ export default async function Tareas({ searchParams }: { searchParams: Promise<{
             })
           )}
           {hechas.length > 0 ? (
-            <details className="tareas-hechas">
-              <summary>{`Hechas hace poco (${hechas.length})`}</summary>
-              <ListaTareas tareas={hechas} ahora_s={ahora_s} zona={zona} />
+            <details id="hechas" className="tareas-hechas" open={hechasAbierta}>
+              <summary>
+                {hechas.length === MAXIMO_HECHAS ? `Hechas (las últimas ${hechas.length})` : `Hechas (${hechas.length})`}
+              </summary>
+              <TablaTareasHechas tareas={hechas} url={{ ruta: "/tareas", parametros, ancla: "hechas" }} />
             </details>
           ) : null}
         </div>

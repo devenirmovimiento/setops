@@ -201,3 +201,117 @@
     margin-left: 0;
   }
 }
+
+/* Tabla de datos (`Tabla`) con las filas en ficha: en pantallas estrechas cada fila es una
+   tarjeta con su cabecera de fila como título y cada celda con el título de su columna
+   delante. De la cabecera quedan los enlaces para ordenar, en una línea que parte. */
+@media (max-width: 40rem) {
+  .tabla-fichas .tabla-caja {
+    overflow-x: visible;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .tabla-fichas table,
+  .tabla-fichas thead,
+  .tabla-fichas tbody,
+  .tabla-fichas tbody tr,
+  .tabla-fichas tbody th {
+    display: block;
+  }
+
+  .tabla-fichas thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--espacio-5);
+    margin-bottom: var(--espacio-3);
+  }
+
+  .tabla-fichas thead tr::before {
+    content: "Ordenar:";
+    color: var(--suave);
+  }
+
+  .tabla-fichas thead th {
+    padding: 0;
+    border: 0;
+  }
+
+  .tabla-fichas thead th:not(.ordenable),
+  .tabla-fichas thead tr:not(:has(.ordenable)) {
+    display: none;
+  }
+
+  .tabla-fichas .orden-columna {
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .tabla-fichas tbody tr {
+    padding: var(--espacio-4) var(--espacio-5);
+    margin-bottom: var(--espacio-3);
+    background: var(--papel);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+  }
+
+  .tabla-fichas tbody th,
+  .tabla-fichas tbody td,
+  .tabla-fichas tbody .numerica {
+    padding: var(--espacio-1) 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .tabla-fichas tbody th {
+    font-size: var(--letra-base);
+  }
+
+  .tabla-fichas tbody td {
+    display: flex;
+    gap: var(--espacio-4);
+    width: auto;
+  }
+
+  .tabla-fichas tbody td:empty {
+    display: none;
+  }
+
+  .tabla-fichas tbody td[data-titulo]::before {
+    content: attr(data-titulo);
+    flex: 0 0 6.5rem;
+    color: var(--suave);
+  }
+
+  .tabla-fichas .acciones-de-fila {
+    justify-content: flex-start;
+  }
+
+  /* La franja de «en curso» pasa de la celda a la ficha entera. */
+  .tabla-cultivos tr.en-curso {
+    border-left: 4px solid var(--musgo);
+  }
+
+  .tabla-cultivos tr.en-curso > th {
+    box-shadow: none;
+  }
+
+  .tabla-filtros .campo,
+  .tabla-filtros .campo:first-of-type {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .tabla-paginas a,
+  .tabla-tamanos a,
+  .tabla-filtros > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

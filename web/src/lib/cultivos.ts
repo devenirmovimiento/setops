@@ -421,31 +421,6 @@ export function listarCultivos(
   return filas.map(conEficiencia);
 }
 
-/** Orden de la lista de cultivos cerrados de `/cultivos` (`?orden=`). */
-export type OrdenCerrados = "reciente" | "eficiencia";
-
-/** `?orden=eficiencia` ordena por eficiencia; cualquier otra cosa, del más reciente al más antiguo. */
-export function leerOrdenCerrados(v: unknown): OrdenCerrados {
-  return v === "eficiencia" ? "eficiencia" : "reciente";
-}
-
-/**
- * Cultivos en el orden pedido. `reciente` deja el de `listarCultivos`; `eficiencia` va de
- * la mayor a la menor, con los que no la tienen (sin peso de sustrato) al final y, a
- * igualdad, el más reciente antes.
- */
-export function ordenarCultivos(cultivos: CultivoConTotales[], orden: OrdenCerrados): CultivoConTotales[] {
-  if (orden === "reciente") return cultivos;
-  return [...cultivos].sort((a, b) => {
-    if (a.eficiencia_pct === null || b.eficiencia_pct === null) {
-      if (a.eficiencia_pct !== b.eficiencia_pct) return a.eficiencia_pct === null ? 1 : -1;
-    } else if (a.eficiencia_pct !== b.eficiencia_pct) {
-      return b.eficiencia_pct - a.eficiencia_pct;
-    }
-    return b.inicio - a.inicio || b.id - a.id;
-  });
-}
-
 /** Cultivos en curso de una estación, con sus totales: primero el que manda y luego por antigüedad. */
 export function cultivosEnCurso(estacionId: number, db: DatabaseSync = dbCompartida()): CultivoConTotales[] {
   const filas = db

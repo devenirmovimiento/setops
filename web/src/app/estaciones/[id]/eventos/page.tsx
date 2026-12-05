@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "@/app/componentes/enlace";
 import { notFound } from "next/navigation";
 import { buscarEstacion } from "@/lib/estaciones";
-import { listarEventos } from "@/lib/eventos";
+import { listarEventos, type GravedadEvento } from "@/lib/eventos";
+import { leerEstadoTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
-import { ListaEventos } from "../../../componentes/lista-eventos";
+import { ListaEventos, OPCIONES_TABLA_EVENTOS, columnasEventos } from "../../../componentes/lista-eventos";
 import { Migas } from "../../../componentes/migas";
 
 export const dynamic = "force-dynamic";
@@ -19,22 +19,32 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: estacion ? `Eventos · ${estacion.nombre} · Estaciones` : "Estación no encontrada" };
 }
 
-/** Registro completo de eventos de una estación, por páginas (`?pagina=2`). */
+/**
+ * Registro completo de eventos de una estación, en una tabla que se ordena (`?orden=fecha.asc`,
+ * `?orden=gravedad`), se filtra (`?buscar=`, `?filtro-gravedad=grave`) y se pagina
+ * (`?pagina=2`, `?por=100`) desde la URL.
+ */
 export default async function EventosEstacion({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ pagina?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const { pagina: paginaPedida } = await searchParams;
+  const parametros = await searchParams;
   const estacion = estacionPedida(id);
   if (!estacion) notFound();
-  const pedida = typeof paginaPedida === "string" && /^\d+$/.test(paginaPedida) ? Number(paginaPedida) : 1;
-  const { eventos, total, pagina, paginas, porPagina } = listarEventos(estacion.id, { pagina: pedida });
-  const base = `/estaciones/${estacion.id}/eventos`;
-  const primero = (pagina - 1) * porPagina + 1;
+  const zona = zonaHoraria();
+  const estado = leerEstadoTabla(parametros, columnasEventos(zona), OPCIONES_TABLA_EVENTOS);
+  const { eventos, total, sinFiltrar, pagina, paginas, porPagina } = listarEventos(estacion.id, {
+    pagina: estado.pagina,
+    porPagina: estado.porPagina,
+    orden: estado.orden?.columna === "gravedad" ? "gravedad" : "fecha",
+    sentido: estado.orden?.sentido,
+    gravedad: estado.filtros.gravedad as GravedadEvento | undefined,
+    texto: estado.texto,
+  });
 
   return (
     <>
@@ -48,7 +58,7 @@ export default async function EventosEstacion({
 
       <section>
         <h1>Eventos de {estacion.nombre}</h1>
-        {total === 0 ? (
+        {sinFiltrar === 0 ? (
           <p className="vacio">
             Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios y los cambios
             de consignas desde que la web la vigila.
@@ -56,30 +66,15 @@ export default async function EventosEstacion({
         ) : (
           <>
             <p className="meta">
-              {total} eventos, del más reciente al más antiguo. Mostrando del {primero} al {primero + eventos.length - 1}.
+              {sinFiltrar} eventos. Se ordenan pulsando «Fecha» o «Gravedad», y se filtran por texto o por gravedad.
             </p>
-            <ListaEventos eventos={eventos} zona={zonaHoraria()} />
-            {paginas > 1 ? (
-              <nav className="paginacion" aria-label="Páginas de eventos">
-                {pagina > 1 ? (
-                  <Link href={`${base}?pagina=${pagina - 1}`} rel="prev">
-                    ← Más recientes
-                  </Link>
-                ) : (
-                  <span />
-                )}
-                <span className="meta">
-                  Página {pagina} de {paginas}
-                </span>
-                {pagina < paginas ? (
-                  <Link href={`${base}?pagina=${pagina + 1}`} rel="next">
-                    Más antiguos →
-                  </Link>
-                ) : (
-                  <span />
-                )}
-              </nav>
-            ) : null}
+            <ListaEventos
+              eventos={eventos}
+              zona={zona}
+              pagina={{ filas: eventos, total, sinFiltrar, pagina, paginas, porPagina }}
+              estado={estado}
+              url={{ ruta: `/estaciones/${estacion.id}/eventos`, parametros }}
+            />
           </>
         )}
       </section>

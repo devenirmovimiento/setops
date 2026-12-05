@@ -144,7 +144,7 @@ describe("web contra el simulador", () => {
 
     expect(pagina.match(/<figure class="grafica [^"]*"/g) ?? []).toHaveLength(3);
     expect(pagina).not.toContain("Déficit de presión de vapor");
-    expect((pagina.match(/<li class="evento /g) ?? []).length).toBeLessThanOrEqual(5);
+    expect((pagina.match(/<tr[^>]*data-evento="/g) ?? []).length).toBeLessThanOrEqual(5);
     for (const id of ["consignas", "instalacion", "firmware", "nombre", "prueba", "alertas", "quitar"]) {
       expect(pagina, id).not.toContain(`id="${id}"`);
     }
@@ -423,7 +423,7 @@ describe("web contra el simulador", () => {
 
   it("/cultivos en día a día: los en curso con su fase y un botón al alta en profundidad", async () => {
     const diario = await html("/cultivos");
-    expect(diario).toMatch(/<li[^>]*data-cultivo="Gírgola de prueba"[\s\S]*?<p class="meta" data-fase="true">Fase: <strong>Inicio<\/strong>\.<\/p>/);
+    expect(diario).toMatch(/<tr[^>]*data-cultivo="Gírgola de prueba"[\s\S]*?<span data-fase="true">Fase: <strong>Inicio<\/strong>\.<\/span>/);
     expect(diario).not.toContain('<section id="nuevo">');
     expect(diario).toMatch(/<a class="boton" data-empezar-cultivo="true" href="\/cultivos\?vista=profundo#nuevo">Empezar un cultivo<\/a>/);
     expect(diario).toContain('class="pie-profundidad"');
@@ -481,7 +481,7 @@ describe("web contra el simulador", () => {
       const tarjetas = [...pagina.matchAll(/<li[^>]*data-estacion="([^"]+)"[^>]*>([\s\S]*?)<\/li>\s*(?=<li[^>]*data-estacion|<\/ul>)/g)].flatMap(
         (m) => [...new Set([...m[2].matchAll(/\s(data-[a-z-]+)=/g)].map((d) => `${m[1]}:${d[1]}`))],
       );
-      const cultivos = [...pagina.matchAll(/<li[^>]*\sdata-cultivo="([^"]+)"/g)].map((m) => `cultivo:${m[1]}`);
+      const cultivos = [...pagina.matchAll(/<tr[^>]*\sdata-cultivo="([^"]+)"/g)].map((m) => `cultivo:${m[1]}`);
       return [...new Set([...secciones, ...cultivos, ...tarjetas])].sort();
     }
     const vistaDelHtml = (pagina: string) => /<html[^>]*\sdata-vista="([^"]+)"/.exec(pagina)?.[1];
@@ -603,8 +603,15 @@ describe("web contra el simulador", () => {
     const pagina = await html("/sistema/componentes");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
-    expect(secciones).toHaveLength(16);
-    expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "campos", "confirmacion", "grafica"]));
+    expect(secciones).toHaveLength(17);
+    expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "grafica"]));
+    // La tabla de datos se ordena, se filtra y se pagina desde la URL, sin JavaScript.
+    const lotes = (h: string) => [...h.matchAll(/<tr[^>]*data-lote="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(lotes(pagina)).toEqual([1, 2, 3, 4, 5]);
+    const ordenada = await html("/sistema/componentes?lotes-orden=cosechado&lotes-filtro-caja=caja2&lotes-pagina=2");
+    expect(ordenada).toMatch(/aria-sort="descending" data-columna="cosechado"/);
+    expect(lotes(ordenada)).toEqual([10]);
+    expect(ordenada).toContain("Del 6 al 6 de 6");
     expect(pagina.match(/<figure class="grafica [^"]*"/g)).toHaveLength(3);
     expect(pagina).toContain('<details class="boton-confirmar">');
     // Las pestañas y el panel derecho van por la URL: funcionan sin JavaScript.
