@@ -23,6 +23,7 @@ import {
   textoVence,
   urgencia,
 } from "@/lib/tareas";
+import { zonaHoraria } from "@/lib/zona-horaria";
 
 const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
 vi.mock("@/lib/db", async (original) => ({
@@ -186,17 +187,20 @@ describe("tareas", () => {
 
 describe("las tareas en pantalla", () => {
   const ahora = () => Math.floor(Date.now() / 1000);
+  // La página usa la zona de la web (SETOPS_TZ o la del sistema): las tareas, la misma, o
+  // «hoy» sería otro día según dónde corra el test.
+  const zona = zonaHoraria();
   const pagina = async (tipo?: string) => {
     const { default: Tareas } = await import("@/app/tareas/page");
     return renderToStaticMarkup(createElement("div", null, (await Tareas({ searchParams: Promise.resolve({ tipo }) })) as ReactNode));
   };
 
   it("/tareas agrupa por cuándo tocan, filtra por tipo y enseña las hechas plegadas", async () => {
-    const vencida = crearTarea({ tipo: "compra", titulo: "Comprar <paja>", vence: ahora() - 3 * DIA, detalle: "2 pacas" }, ZONA, ahora(), db);
-    crearTarea({ tipo: "cultivo", titulo: "Cosechar", cultivo_id: cultivo, vence: ahora(), repetir_dias: 3 }, ZONA, ahora(), db);
-    crearTarea({ tipo: "general", titulo: "Ordenar" }, ZONA, ahora(), db);
-    const hecha = crearTarea({ tipo: "general", titulo: "Ya hecha" }, ZONA, ahora(), db);
-    completarTarea(hecha.id, ZONA, ahora(), db);
+    const vencida = crearTarea({ tipo: "compra", titulo: "Comprar <paja>", vence: ahora() - 3 * DIA, detalle: "2 pacas" }, zona, ahora(), db);
+    crearTarea({ tipo: "cultivo", titulo: "Cosechar", cultivo_id: cultivo, vence: ahora(), repetir_dias: 3 }, zona, ahora(), db);
+    crearTarea({ tipo: "general", titulo: "Ordenar" }, zona, ahora(), db);
+    const hecha = crearTarea({ tipo: "general", titulo: "Ya hecha" }, zona, ahora(), db);
+    completarTarea(hecha.id, zona, ahora(), db);
 
     const html = await pagina();
     expect(html).toContain("<h1>Tareas</h1>");
