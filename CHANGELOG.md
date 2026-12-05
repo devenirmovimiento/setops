@@ -11,6 +11,20 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Barra lateral, panel de cultivos y todo el ancho. La navegación pasa de la cabecera a una
+  **barra lateral** a la izquierda con tres grupos: «Cultivo» (Panel, Cultivos, Recetas y
+  Especies), «Estaciones» (todas y cada una: cómo está y su histórico) y «Mantenimiento y
+  configuración» (el mantenimiento, la configuración y el registro de cada caja, Informes y
+  Sistema); en el móvil se pliega tras «Menú». El contenido ocupa **todo el ancho** de la
+  pantalla: los bloques, las gráficas y las secciones se reparten en columnas en un monitor
+  grande. La portada (`/`) es ahora el **panel de los cultivos en marcha**: un bloque por
+  caja con cultivo (su clima y cada cultivo con su día, su fase y su avance, lo siguiente,
+  la cosecha y la última anotación), los próximos cambios de fase y las cajas con sitio; la
+  lista de estaciones pasa a `/estaciones`. Las pestañas de una estación son solo las de su
+  mitad («Ahora | Histórico» o «Mantenimiento | Configuración | Registro»), y Mantenimiento
+  sale también en día a día. Nuevo **panel derecho** reutilizable (`?panel=`): las consignas
+  de una caja se cambian sin salir del panel de inicio, de la estación o de la página de un
+  cultivo, y desde la estación se abren también la instalación y el mantenimiento.
 - El panel de una estación se reparte en cinco subpáginas con una lista lateral para pasar
   de una a otra: Ahora (`/estaciones/<id>`), Histórico (`/historico`), Configuración
   (`/configuracion`), Mantenimiento (`/mantenimiento`) y Registro (`/registro`). Antes era

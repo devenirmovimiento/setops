@@ -328,27 +328,63 @@ ya no hay una clase `.aviso` de éxito.
 
 ## Navegación
 
-La cabecera lleva la marca, tres secciones y, a la derecha, el conmutador de modo de vista
-(«Día a día / En profundidad», ver abajo), el contador de alertas
-activas (enlaza a la portada, donde cada alerta sale en la tarjeta de su estación; no
-aparece si no hay ninguna, ni en `/entrar`) y **Salir** si la web tiene contraseña. La
-sección de la página actual va marcada (`aria-current="page"`); qué ruta es de qué
-sección lo decide `seccionActiva` en `src/lib/navegacion.ts`:
+La web tiene una **barra lateral** a la izquierda (el `<header class="cabecera">` del
+layout), fija y a toda la altura, y el contenido ocupa **todo el ancho que queda**, también
+en un monitor grande: lo que se ensancha son las rejillas (los bloques del panel, las
+gráficas, las secciones de un grupo), no las líneas de texto, que no pasan de 60rem. Sin
+sesión en una web con contraseña (`/entrar`) no hay barra.
 
-| Sección | Rutas | Qué hay |
+La barra lleva la marca y el contador de alertas activas (enlaza a `/estaciones`, donde
+cada alerta sale en la tarjeta de su estación), las entradas por grupos y, al pie, el
+conmutador de modo de vista («Día a día / En profundidad», ver abajo), el de tema,
+**Salir** si la web tiene contraseña y el lema. La entrada de la página actual va marcada
+(`aria-current="page"`); qué ruta es de qué entrada lo decide `entradaActiva` en
+`src/lib/navegacion.ts`. Los grupos separan lo que se hace a diario para llevar el cultivo
+de lo que se toca de vez en cuando:
+
+| Grupo | Entradas | Qué hay |
 |---|---|---|
-| **Estaciones** | `/`, `/estaciones/*` | La portada con las tarjetas y el panel de cada estación |
-| **Cultivos** | `/cultivos`, `/cultivos/<id>`, `/cultivos/comparar`, `/recetas`, `/especies` | Cultivos, recetas, especies y la comparación de cultivos, con la subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
-| **Sistema** | `/sistema`, `/cableado`, `/informes` | Lo que no hace falta en el día a día: alta y búsqueda de estaciones, canales de alerta y su prueba, las variables de los recordatorios de mantenimiento, el enlace al **informe semanal**, copia de seguridad con la retención de las lecturas y, en «Montaje», el enlace a **Cableado**. Es la única página que nombra variables de entorno |
+| **Cultivo** | Panel (`/`), Cultivos (`/cultivos/*`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
+| **Estaciones** | Todas (`/estaciones`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar |
+| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`) | El mantenimiento, la configuración y el registro de cada caja, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
-La portada solo lleva las tarjetas; si aún no hay ninguna estación, también el alta. Las
-páginas de más de un nivel llevan migas con todos ellos («Cultivos › Gírgola otoño»,
-«Sistema › Cableado»; componente `Migas`). Cada pestaña tiene su título con la plantilla
-«<página> · setops» del layout; la de un cultivo lleva su nombre. En el pie de todas las
-páginas, también en `/entrar`, están el lema y el conmutador de tema. En pantallas de
-hasta 40rem la cabecera ocupa tres filas: la marca y las acciones (alertas, Salir) arriba,
-las secciones en medio y el conmutador de vista debajo (`order: 2`, sin `margin-left:
-auto`; sus dos botones pueden partirse en dos líneas), así que a 360 px no desborda.
+Cada estación sale dos veces, una en cada uno de los dos últimos grupos: son sus dos
+mitades (`AREAS_ESTACION` en `src/lib/secciones-estacion.ts`). Dentro de una estación, las
+pestañas son solo las de su mitad («Ahora | Histórico», o «Mantenimiento | Configuración |
+Registro») y un enlace lleva a la otra.
+
+**Panel de inicio** (`/`, `src/app/page.tsx` y `src/lib/panel-cultivos.ts`): los cultivos
+en marcha, que es lo que se viene a controlar. Arriba, una línea de resumen («2 cultivos en
+marcha en 2 cajas · sin alertas activas · 2 plazas libres»). Después, un bloque por caja con
+cultivo: a un lado el clima que comparten sus cultivos (las tres medidas frente a su
+consigna con la minigráfica de 24 h y cada salida con su frase, más las alertas, los avisos
+y el mantenimiento pendiente de la caja) y al otro cada cultivo, con su día, la fase de la
+receta y su avance, la fase siguiente, lo cosechado, la última anotación y los botones
+«Anotar» y «Abrir el cultivo». Debajo, los próximos cambios de fase programados de todos
+los cultivos (dice si solo se anotará porque en la caja manda otro) y las cajas con plazas
+libres, con su enlace para empezar un cultivo. La lista de estaciones que antes era la
+portada está en `/estaciones`; allí sale también el alta mientras no hay ninguna.
+
+**Panel derecho** (`src/app/componentes/panel-derecho.tsx`): un panel pegado a la derecha,
+encima del contenido, para hacer algo sin salir de la pantalla en la que se está. Lo abre
+un parámetro de la URL (`?panel=<id>`), así que lo pinta el servidor como cualquier página
+y funciona sin JavaScript: el botón que lo abre (`EnlacePanel`) y «Cerrar» son enlaces que
+conservan los demás parámetros; pulsar fuera lo cierra, y con JavaScript también Escape. Es
+reutilizable: una página lee `panelPedido(parametros)` y, si hay uno, pinta `<PanelDerecho>`
+con el contenido que quiera. Hoy lo usan:
+
+| Dónde | Parámetro | Qué abre |
+|---|---|---|
+| Panel de inicio, en cada caja («Cambiar consignas») | `?panel=consignas-<id de la estación>` | Las consignas de esa caja |
+| Una estación, en Ahora e Histórico (botones «Consignas», «Instalación» y «Mantenimiento») | `?panel=consignas`, `instalacion`, `mantenimiento` (y, sin botón, `prueba`, `firmware`, `nombre` y `token`) | Esa sección de la otra mitad de la estación, tal cual |
+| Un cultivo en curso, sección «Caja» («Consignas de la caja») | `?panel=consignas` | Las consignas de la caja en la que está |
+
+Las páginas de más de un nivel llevan migas con todos ellos («Cultivos › Gírgola otoño»,
+«Estaciones › caja1 › Histórico»; componente `Migas`). Cada pestaña tiene su título con la
+plantilla «<página> · setops» del layout; la de un cultivo lleva su nombre. En pantallas de
+menos de 56rem la barra pasa arriba y se pliega: quedan a la vista la marca, el contador de
+alertas y el botón «Menú», que es una casilla con su etiqueta (se abre sin JavaScript); con
+JavaScript se vuelve a plegar al cambiar de página.
 
 **Esperas.** Los enlaces internos usan el `Link` de `src/app/componentes/enlace.tsx`, no el de
 `next/link` (lo comprueba `tests/espera.test.ts`). Si la página tarda más de 150 ms, en su
@@ -394,7 +430,7 @@ en las tablas de abajo y en «Panel e histórico».
 
 | Pantalla | Día a día | En profundidad, además |
 |---|---|---|
-| Portada (`/`) | Por estación: nombre, conexión, alertas y avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada actuador con su frase y el cultivo en curso | Dirección · MAC · firmware · origen, punto de rocío y VPD, tiempo en marcha, WiFi y último reinicio, y «CSV de 30 días» |
+| Estaciones (`/estaciones`) | Por estación: nombre, conexión, alertas y avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada actuador con su frase y el cultivo en curso | Dirección · MAC · firmware · origen, punto de rocío y VPD, tiempo en marcha, WiFi y último reinicio, y «CSV de 30 días» |
 | Estación (`/estaciones/<id>` y sus subpáginas `/historico`, `/configuracion`, `/mantenimiento` y `/registro`) | `#ahora`, `#pausa`, `#servicio`, `#anotar` (con cultivo en curso), `#cultivo`, `#historico` (24 h) y `#eventos` (los 5 últimos) | `#consignas`, `#nombre`, `#token` (si lo pide o hay uno guardado), `#instalacion`, `#mantenimiento`, `#prueba`, `#firmware`, `#arranques`, `#alertas`, `#informe` y `#quitar`; y en `#ahora`, `#historico` y `#eventos`, lo que dice su fila de la tabla del panel |
 | Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
 | Un cultivo (`/cultivos/<id>`) | `#resumen`, `#anotar`, `#programadas` (los pendientes), `#rendimiento` (con alguna cosecha: total y última oleada) y `#diario` (las 10 últimas) | El índice; `#clima`, `#cerrar` (si está en curso) y `#editar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
@@ -586,13 +622,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Mantenimiento | `/estaciones/<id>/mantenimiento` | Mantenimiento |
   | Registro | `/estaciones/<id>/registro` | Registro |
 
-  Todas llevan la misma cabecera (nombre, conexión y el indicador de refresco) y la misma
-  **lista lateral** (`src/app/componentes/nav-lateral.tsx`): una columna a la izquierda en
-  pantallas de 56rem o más y, por debajo, botones encima del contenido. Marca la subpágina
-  abierta y, bajo ella, lista sus secciones como anclas si tiene más de una. Siempre salen
-  las cinco: en día a día, Configuración y Mantenimiento no tienen nada, así que su enlace
-  lleva `?vista=profundo` (y si se abren sin él, dicen que solo tienen contenido en
-  profundidad). El `?vista=` con el que se llegó se conserva al pasar de una a otra. Cada
+  Todas llevan la misma cabecera (nombre, conexión y el indicador de refresco) y unas
+  **pestañas** (`src/app/componentes/nav-lateral.tsx`) con las subpáginas de su mitad:
+  «Ahora | Histórico» en el control y «Mantenimiento | Configuración | Registro» en la otra,
+  con un enlace para pasar de una mitad a la otra (ver «Navegación»). En día a día,
+  Configuración no tiene nada, así que su pestaña lleva `?vista=profundo` (y si se abre sin
+  él, dice que solo tiene contenido en profundidad); Mantenimiento sale en los dos modos,
+  con las tareas, y en profundidad añade la prueba de salidas y el firmware. Junto a las
+  pestañas del control están los botones que abren el panel derecho. El `?vista=` con el que se llegó se conserva al pasar de una a otra. Cada
   subpágina solo calcula lo suyo: el histórico solo se lee en la suya, los eventos en
   Registro y los ajustes de la placa en Configuración. Las migas añaden la subpágina
   («Estaciones › caja1 › Histórico») y el título de la pestaña también. Un enlace antiguo

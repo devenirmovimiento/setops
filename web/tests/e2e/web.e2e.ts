@@ -74,7 +74,7 @@ describe("web contra el simulador", () => {
   });
 
   it("la portada lista las estaciones con su nombre y conectadas", async () => {
-    const pagina = await html("/");
+    const pagina = await html("/estaciones");
     for (const nombre of ["caja1", "caja2"]) {
       const tarjeta = new RegExp(`<li[^>]*data-estacion="${nombre}"[\\s\\S]*?</li>\\s*(?=<li[^>]*data-estacion|</ul>)`);
       const trozo = tarjeta.exec(pagina)?.[0];
@@ -91,7 +91,7 @@ describe("web contra el simulador", () => {
 
   it("la portada sin cookie va en día a día y con ?vista=profundo añade el resto, con la franja", async () => {
     const macs = [e.estaciones.caja1.sim.estacion.info().mac, e.estaciones.caja2.sim.estacion.info().mac];
-    const diario = await html("/");
+    const diario = await html("/estaciones");
     expect(diario).toContain('data-vista="diario"');
     for (const mac of macs) expect(diario).not.toContain(mac);
     expect(diario).not.toContain("VPD");
@@ -105,7 +105,7 @@ describe("web contra el simulador", () => {
       ["En profundidad", "false"],
     ]);
 
-    const profundo = await html("/?vista=profundo");
+    const profundo = await html("/estaciones?vista=profundo");
     for (const mac of macs) expect(profundo).toContain(mac);
     expect(profundo).toContain("<dt>VPD</dt>");
     expect(profundo).toContain("/exportar.csv");
@@ -114,10 +114,10 @@ describe("web contra el simulador", () => {
     expect(profundo).not.toContain("/quitar");
     // React separa los trozos de texto con <!-- --> en el HTML.
     const franja = /<p class="franja-vista"[^>]*>([\s\S]*?)<\/p>/.exec(profundo)?.[1].replace(/<!-- -->/g, "");
-    expect(franja).toBe('Viendo esta página en profundidad · <a href="/">Volver a la vista día a día</a>');
+    expect(franja).toBe('Viendo esta página en profundidad · <a href="/estaciones">Volver a la vista día a día</a>');
     expect(profundo).not.toContain('class="pie-profundidad"');
     // La URL no cambia la cookie: la siguiente petición sin parámetro vuelve a día a día.
-    expect(await html("/")).not.toContain(macs[0]);
+    expect(await html("/estaciones")).not.toContain(macs[0]);
   });
 
   it("el panel sin cookie va en día a día: pausa, cultivo, tres gráficas y pocos eventos, sin configuración", async () => {
@@ -142,15 +142,18 @@ describe("web contra el simulador", () => {
     }
     expect(pagina).not.toContain('class="rangos"');
     expect(pagina).not.toContain("exportar.csv");
-    // La lista lateral, con las cinco subpáginas; las dos que no tienen nada en día a día, en profundidad.
-    const lateral = /<nav class="nav-lateral"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
-    expect([...lateral.matchAll(/<li data-pagina="[^"]+"><a[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual([
-      `/estaciones/${id}`,
-      `/estaciones/${id}/historico`,
+    // Las pestañas de cada mitad de la estación: control, y mantenimiento y configuración.
+    const pestanas = (h: string) =>
+      [...(/<nav class="nav-lateral"[^>]*>([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? "").matchAll(/<li data-pagina="[^"]+"><a[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+    expect(pestanas(await html(`/estaciones/${id}`))).toEqual([`/estaciones/${id}`, `/estaciones/${id}/historico`]);
+    expect(pestanas(await html(`/estaciones/${id}/registro`))).toEqual([
+      `/estaciones/${id}/mantenimiento`,
       `/estaciones/${id}/configuracion?vista=profundo`,
-      `/estaciones/${id}/mantenimiento?vista=profundo`,
       `/estaciones/${id}/registro`,
     ]);
+    // Y la barra lateral de la web las separa en dos grupos.
+    const barra = /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
+    expect(barra).toMatch(new RegExp(`data-grupo-nav="estaciones"[\\s\\S]*href="/estaciones/${id}"[\\s\\S]*data-grupo-nav="mantenimiento"[\\s\\S]*href="/estaciones/${id}/mantenimiento"`));
     // `?rango=` no cuenta en día a día: siguen las 24 h, sin selector.
     const conRango = await html(`/estaciones/${id}/historico?rango=7d`);
     expect(conRango).not.toContain('class="rangos"');
@@ -170,11 +173,10 @@ describe("web contra el simulador", () => {
     for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "consignas", "nombre", "instalacion", "prueba", "firmware", "eventos", "alertas", "quitar"]) {
       expect(pagina, seccion).toMatch(new RegExp(`<section id="${seccion}"`));
     }
-    // Bajo la subpágina abierta, la lista lateral lleva sus secciones como anclas (si tiene más de una).
-    const indices = [...pagina.matchAll(/<ul class="nav-lateral-secciones"[^>]*>([\s\S]*?)<\/ul>/g)].map((m) => m[1]).join("");
-    const anclas = [...indices.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
-    expect(anclas).toEqual(expect.arrayContaining(["ahora", "consignas", "instalacion", "firmware", "eventos", "quitar"]));
-    for (const ancla of anclas) expect(pagina, ancla).toMatch(new RegExp(`<section id="${ancla}"`));
+    // Desde el control, los botones que abren una sección en el panel derecho.
+    expect(pagina).toContain(`href="/estaciones/${id}?vista=profundo&amp;panel=consignas"`);
+    const conPanel = await html(`/estaciones/${id}?panel=consignas`);
+    expect(conPanel).toMatch(/<aside class="panel-derecho"[^>]*data-panel="consignas"/);
     expect(pagina).toContain(`href="/estaciones/${id}/quitar"`);
     expect(pagina).toContain('data-vista-forzada="profundo"');
     expect(pagina).toContain('data-conexion="conectada"');
@@ -269,8 +271,7 @@ describe("web contra el simulador", () => {
 
     const sinToken = await panelEntero(e.estaciones.caja1.id, "?vista=profundo");
     expect(sinToken).not.toContain('<section id="token">');
-    expect(sinToken).not.toContain('href="#token"');
-    expect(conToken).toContain('href="#token"');
+    expect(conToken).toContain('<section id="token">');
   });
 
   it("con el SHT45 en fallo, el panel y la portada avisan", async () => {
@@ -282,7 +283,7 @@ describe("web contra el simulador", () => {
     // Sin SHT45 no hay humedad ni temperatura que mostrar.
     expect(panel).toMatch(/<dt>Humedad<\/dt><dd>—</);
 
-    const portada = await html("/");
+    const portada = await html("/estaciones");
     expect(portada).toContain("SHT45: El SHT45 no responde en 0x44");
   });
 
@@ -344,7 +345,7 @@ describe("web contra el simulador", () => {
       // La prueba de salidas está en profundidad.
       expect(await panelEntero(id, "?vista=profundo")).toContain("caja fuera de servicio");
 
-      const portada = await html("/");
+      const portada = await html("/estaciones");
       const tarjeta = /<li[^>]*data-estacion="caja1"[\s\S]*?<\/li>\s*(?=<li[^>]*data-estacion|<\/ul>)/.exec(portada)?.[0] ?? "";
       expect(tarjeta).toContain('<span class="insignia insignia-aviso insignia-servicio" data-servicio="fuera">Fuera de servicio</span>');
       expect(portada).toContain(`href="/estaciones/${id}#servicio"`);
@@ -449,7 +450,7 @@ describe("web contra el simulador", () => {
   describe("las pantallas con modo, en día a día y en profundidad, por cookie y por ?vista=", () => {
     /** Las cuatro pantallas de consulta (el panel, de las dos estaciones). */
     const pantallas = () => [
-      { nombre: "portada", ruta: "/" },
+      { nombre: "estaciones", ruta: "/estaciones" },
       // Del panel, la subpágina que más cambia entre modos: el registro.
       { nombre: "registro de caja1", ruta: `/estaciones/${e.estaciones.caja1.id}/registro` },
       { nombre: "registro de caja2", ruta: `/estaciones/${e.estaciones.caja2.id}/registro` },
@@ -531,16 +532,22 @@ describe("web contra el simulador", () => {
   it("la cabecera marca la sección actual y la portada no lleva administración", async () => {
     const actual = (pagina: string) =>
       /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
-    const portada = await html("/");
-    expect(actual(portada)).toBe("Estaciones");
+    const portada = await html("/estaciones");
+    expect(actual(portada)).toBe("Todas");
+    expect(actual(await html("/"))).toBe("Panel");
     expect(portada).not.toContain("Copia de seguridad");
     expect(portada).not.toContain("Añadir una estación");
     expect(portada).not.toMatch(/SETOPS_[A-Z_]+/);
-    // Lema y conmutador de tema, en el pie.
-    expect(portada).toMatch(/<footer class="pie">[\s\S]*class="conmutador-tema"[\s\S]*<\/footer>/);
-    expect(actual(await html("/recetas"))).toBe("Cultivos");
-    expect(actual(await html("/especies"))).toBe("Cultivos");
+    // Lema y conmutador de tema, al pie de la barra lateral.
+    expect(portada).toMatch(/<div class="cabecera-pie">[\s\S]*class="conmutador-tema"[\s\S]*class="lema"/);
+    expect(actual(await html("/recetas"))).toBe("Recetas");
+    expect(actual(await html("/especies"))).toBe("Especies");
     expect(actual(await html("/cableado"))).toBe("Sistema");
+    // El panel de inicio: los cultivos en marcha, con su caja.
+    const panel = await html("/");
+    expect(panel).toContain("<h1>Cultivos en marcha</h1>");
+    expect(panel).toMatch(/<li class="cultivo-en-marcha" data-cultivo="Gírgola de prueba"/);
+    expect(panel).not.toContain("Añadir una estación");
   });
 
   it("/sistema tiene sus cinco secciones", async () => {
@@ -639,7 +646,7 @@ describe("web contra el simulador", () => {
       const sinAgua = await panelHasta((p) => avisos(p).includes(AVISO));
       expect(avisos(sinAgua)).toContain(AVISO);
       expect(sinAgua.match(/<span class="detalle">Apagado: el flotador no detecta agua en el depósito/g)).toHaveLength(2);
-      expect(await html("/")).toContain(AVISO);
+      expect(await html("/estaciones")).toContain(AVISO);
 
       // Al rellenar, la estación espera 30 s seguidos con agua: se adelantan aquí.
       sim.estacion.rellenar();
@@ -667,6 +674,6 @@ describe("web contra el simulador", () => {
       expect(politica, ruta).not.toContain("unsafe-eval");
       expect(r.headers.has("strict-transport-security"), ruta).toBe(false);
     }
-    expect(await html("/")).toContain('<meta name="robots" content="noindex, nofollow"/>');
+    expect(await html("/estaciones")).toContain('<meta name="robots" content="noindex, nofollow"/>');
   });
 });

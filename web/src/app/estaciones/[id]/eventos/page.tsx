@@ -40,7 +40,7 @@ export default async function EventosEstacion({
     <>
       <Migas
         niveles={[
-          { texto: "Estaciones", href: "/" },
+          { texto: "Estaciones", href: "/estaciones" },
           { texto: estacion.nombre, href: `/estaciones/${estacion.id}` },
           { texto: "Eventos" },
         ]}

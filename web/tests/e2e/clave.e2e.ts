@@ -73,7 +73,7 @@ describe("web con SETOPS_CLAVE", () => {
   });
 
   it("con sesión se ven las páginas y la copia, y /entrar lleva a la portada", async () => {
-    const portada = await e.pedir("/?vista=diario", conSesion());
+    const portada = await e.pedir("/estaciones?vista=diario", conSesion());
     expect(portada.status).toBe(200);
     expect(await portada.text()).toContain('data-estacion="caja1"');
 

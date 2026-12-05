@@ -61,10 +61,6 @@ vi.mock("@/lib/mantenimiento-historico", async (original) => {
   const o = await original<typeof import("@/lib/mantenimiento-historico")>();
   return { ...o, leerRetencion: vigilar("leerRetencion", o.leerRetencion) };
 });
-vi.mock("@/lib/mantenimiento", async (original) => {
-  const o = await original<typeof import("@/lib/mantenimiento")>();
-  return { ...o, duracionDeposito: vigilar("duracionDeposito", o.duracionDeposito) };
-});
 vi.mock("@/lib/estadisticas", async (original) => {
   const o = await original<typeof import("@/lib/estadisticas")>();
   return { ...o, climaCultivoEnCache: vigilar("climaCultivoEnCache", o.climaCultivoEnCache) };
@@ -94,7 +90,6 @@ type Pagina = "estacion" | "cultivo";
 const CARGAS_DE_PROFUNDIDAD: readonly { pagina: Pagina; carga: string; seccion: string }[] = [
   { pagina: "estacion", carga: "ajustesDelPanel", seccion: "instalacion" },
   { pagina: "estacion", carga: "listarPerfiles", seccion: "consignas" },
-  { pagina: "estacion", carga: "duracionDeposito", seccion: "mantenimiento" },
   { pagina: "estacion", carga: "registroArranques", seccion: "arranques" },
   { pagina: "estacion", carga: "alertasResueltas", seccion: "alertas" },
   { pagina: "estacion", carga: "leerRetencion", seccion: "historico" },

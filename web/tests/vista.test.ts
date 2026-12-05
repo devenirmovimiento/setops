@@ -69,7 +69,7 @@ const { cambiarVista } = await import("@/app/acciones");
 const { ConmutadorVista } = await import("@/app/componentes/conmutador-vista");
 const { FranjaVista, PieProfundidad } = await import("@/app/componentes/vista");
 const { default: Layout } = await import("@/app/layout");
-const { default: Inicio } = await import("@/app/page");
+const { default: Inicio } = await import("@/app/estaciones/page");
 const { eliminarEstacion, guardarEstacion, listarEstaciones } = await import("@/lib/estaciones");
 const { EstacionSimulada } = await import("../simulador/estacion-simulada");
 
@@ -306,7 +306,7 @@ describe("portada en los dos modos", () => {
     expect(salidas).toBeGreaterThan(medidas);
     expect(panel).toBeGreaterThan(salidas);
     expect(html).toMatch(
-      /<p class="pie-profundidad"[^>]*>En profundidad hay además: la dirección, la MAC y el firmware de cada estación, [^<]*\. <a href="\/\?vista=profundo">Ver esta página en profundidad<\/a><\/p>/,
+      /<p class="pie-profundidad"[^>]*>En profundidad hay además: la dirección, la MAC y el firmware de cada estación, [^<]*\. <a href="\/estaciones\?vista=profundo">Ver esta página en profundidad<\/a><\/p>/,
     );
   });
 
@@ -323,7 +323,7 @@ describe("portada en los dos modos", () => {
     expect(html).not.toContain("/quitar");
     expect(html).not.toContain("Quitar de la lista");
     expect(html).toContain(
-      '<p class="franja-vista" data-vista-forzada="profundo">Viendo esta página en profundidad · <a href="/">Volver a la vista día a día</a></p>',
+      '<p class="franja-vista" data-vista-forzada="profundo">Viendo esta página en profundidad · <a href="/estaciones">Volver a la vista día a día</a></p>',
     );
     expect(html).not.toContain("pie-profundidad");
   });
