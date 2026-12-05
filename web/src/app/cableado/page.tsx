@@ -3,6 +3,7 @@ import Link from "@/app/componentes/enlace";
 import { VARIANTES, datosVariante, esVariante, type Variante } from "@/lib/cableado/datos";
 import { COLORES_CABLE, NOTA_SERIGRAFIA, esquemaSvg } from "@/lib/cableado/svg";
 import { AVISO_PROPUESTA, tablaConexiones } from "@/lib/cableado/tabla";
+import { listarEstaciones } from "@/lib/estaciones";
 import { Migas } from "../componentes/migas";
 
 export const metadata: Metadata = { title: "Cableado" };
@@ -13,12 +14,14 @@ const URL_HARDWARE = "https://github.com/devenirmovimiento/setops/blob/main/docs
 /**
  * Esquema de conexión de una caja y su tabla de cables, generados de `src/lib/cableado/datos.ts`
  * (los mismos que `docs/esquemas/`). `?variante=` elige cuál; sin ella o con una desconocida, la base.
+ * Es la referencia genérica: el esquema de cada estación está en su ficha (`/placas/<id>`).
  */
 export default async function Cableado({ searchParams }: { searchParams: Promise<{ variante?: string | string[] }> }) {
   const { variante: pedida } = await searchParams;
   const variante: Variante = esVariante(pedida) ? pedida : "base";
   const datos = datosVariante(variante);
   const filas = tablaConexiones(variante);
+  const estaciones = listarEstaciones();
 
   return (
     <>
@@ -32,6 +35,19 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
         <ul className="avisos">
           <li>{AVISO_PROPUESTA}</li>
         </ul>
+        {estaciones.length > 0 ? (
+          <p className="ayuda-seccion" data-esquemas-de-estaciones>
+            Esto es la referencia genérica, por variantes. El esquema de cada estación tal como está montada, con sus
+            pines, su polaridad y lo que hace ahora, está en su ficha:{" "}
+            {estaciones.map((e, i) => (
+              <span key={e.id}>
+                {i > 0 ? ", " : ""}
+                <Link href={`/placas/${e.id}#esquema`}>{e.nombre}</Link>
+              </span>
+            ))}
+            .
+          </p>
+        ) : null}
       </section>
 
       <section className="cableado">

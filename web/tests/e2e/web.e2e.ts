@@ -589,6 +589,33 @@ describe("web contra el simulador", () => {
     expect((await e.pedir("/placas/999999")).status).toBe(404);
   });
 
+  it("/placas/<id> dibuja el esquema de esa estación, con su estado, su tabla enlazada y el archivo SVG", async () => {
+    const id = e.estaciones.caja2.id;
+    const ficha = await html(`/placas/${id}`);
+    const bloque = /<section id="esquema"[^>]*>([\s\S]*?)<\/section>/.exec(ficha)?.[1] ?? "";
+    const svg = /<svg [\s\S]*?<\/svg>/.exec(bloque)?.[0] ?? "";
+    expect(svg).toContain('role="img"');
+    expect(svg).toContain("Esquema de conexión de caja2, tal como está montada");
+    // caja2 no lleva calentador y tiene el SHT45 caído.
+    const componentes = [...svg.matchAll(/<g data-componente="([^"]+)"/g)].map((m) => m[1]);
+    expect(componentes).toEqual(expect.arrayContaining(["esp32", "sht45", "scd40", "ventilador", "placa_a"]));
+    expect(componentes).not.toContain("calentador");
+    expect(svg).toContain(">0x44 ✕ no responde</text>");
+    expect(svg).toContain(">0x62 ✓ responde</text>");
+    expect(bloque).toContain('data-discrepancia="sensor:sht45"');
+    expect(bloque).toContain("data-esquema-teclado");
+    // Cada fila de la tabla lleva a un cable que está en el dibujo.
+    const filas = [...bloque.matchAll(/<tr data-cable="([^"]+)"[^>]*>[\s\S]*?<a href="#([^"]+)"/g)];
+    expect(filas.length).toBeGreaterThan(20);
+    for (const [, cable, destino] of filas) expect(svg, cable).toContain(`id="${destino}" data-cable="${cable}"`);
+    const archivo = await e.pedir(`/placas/${id}/esquema.svg?descargar=1`);
+    expect(archivo.status).toBe(200);
+    expect(archivo.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
+    expect(archivo.headers.get("content-disposition")).toBe('attachment; filename="esquema-caja2.svg"');
+    expect(await archivo.text()).toContain("Esquema de conexión de caja2");
+    expect(await html("/cableado")).toContain(`href="/placas/${id}#esquema"`);
+  });
+
   it("/sistema tiene sus seis secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);

@@ -1,4 +1,4 @@
-// Las piezas de la sección «Placas»: la tarjeta de /placas y los tres bloques de la ficha de
+// Las piezas de la sección «Placas»: la tarjeta de /placas y tres de los bloques de la ficha de
 // /placas/<id> (placa, sensores y salidas). Sin hooks ni "use client". Qué va en cada fila y
 // qué aviso sale lo decide src/lib/placas.ts; aquí solo se pinta. Estilos en
 // src/app/estilos/paginas/placas.css.

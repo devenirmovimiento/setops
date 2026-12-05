@@ -21,6 +21,20 @@ publica: «Publicar una versión» en [README.md](README.md).
   pantalla). La búsqueda se resuelve en el servidor y solo con sesión; `/buscar?q=…` da lo
   mismo como página, sin JavaScript. Las tareas pendientes, las recetas y las anotaciones
   tienen ahora su ancla, y la fila a la que se llega queda marcada.
+- Esquema de conexión de cada estación, en su ficha de «Placas» (`/placas/<id>#esquema`):
+  se dibuja de su configuración real (qué salidas tiene instaladas, su pin, un MOSFET o un
+  relé según su polaridad, el ventilador por PWM, el flotador del depósito y la sonda del
+  sustrato), no por variante; lo que la caja no tiene no sale. Encima va el estado en vivo
+  (cada sensor, si responde; cada salida, encendida o apagada y por qué; el bus I²C, con
+  las direcciones que contestan), siempre con texto y símbolo además del color. El dibujo y
+  la tabla de conexiones están enlazados: señalar o enfocar un cable, un sensor o una
+  salida resalta su fila, y al revés, también con el teclado. Si lo configurado y lo
+  detectado no cuadran (un sensor que no responde, una dirección I²C desconocida, una
+  salida en un pin que usa otra cosa), lo dice encima del dibujo con dónde mirar. El SVG se
+  puede descargar o abrir solo para imprimirlo (`/placas/<id>/esquema.svg`). `/cableado`
+  sigue como referencia genérica y enlaza a las fichas. El generador de
+  `src/lib/cableado/` dibuja ahora cualquier configuración; las variantes son casos suyos
+  y `docs/esquemas/` no cambia.
 - Tabla de datos reutilizable (`Tabla` y `TablaDatos`): ordena por columna (con
   `aria-sort`), filtra por texto y por el valor de una columna, pagina con tamaño de página
   elegible y lleva columna de acciones y estado vacío. El orden, el filtro y la página van
