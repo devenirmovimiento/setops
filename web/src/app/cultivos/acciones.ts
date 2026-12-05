@@ -14,6 +14,7 @@ import {
   cerrarCultivo,
   crearCultivo,
   editarCultivo,
+  eliminarCultivo,
   hacerMandar,
   moverCultivo,
   eliminarAnotacion,
@@ -125,6 +126,22 @@ export async function cerrar(_previo: EstadoCultivo | null, datos: FormData): Pr
   } catch (e) {
     return error(e, "No se pudo cerrar el cultivo.");
   }
+}
+
+/** Borra un cultivo con su diario, sus fotos y sus cambios de fase, y vuelve a la lista. */
+export async function borrar(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const cultivo = eliminarCultivo(entero(datos, "id"));
+  if (cultivo) {
+    anotarEvento(cultivo.estacion_id, {
+      tipo: "cultivo_borrado",
+      gravedad: "info",
+      mensaje: `Borrado el cultivo «${cultivo.nombre}» con su diario`,
+      datos: { cultivo: cultivo.id },
+    });
+    revalidatePath("/", "layout");
+  }
+  redirect("/cultivos");
 }
 
 /** Traslada un cultivo en curso a otra caja; la fecha, vacía, es ahora. */

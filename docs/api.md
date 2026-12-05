@@ -153,6 +153,7 @@ para que la web no tenga que deducirlo de `version`:
 | `sustrato` | Sonda opcional de temperatura del sustrato (DS18B20), solo informativa: el ajuste `sonda_sustrato` de `/api/ajustes`, el grupo `sensores.sustrato` de `GET /api/estado` y el fallo `{"sensor": "sustrato", …}`. No cambia la decisión de ningún actuador. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 | `ventilador_pwm` | Potencia del ventilador regulable por PWM: el ajuste `ventilador_potencia_pct` de `/api/ajustes`, y `actuadores.ventilador.potencia_pct` de `GET /api/estado` dice la potencia real en vez de solo `0` o `100`. Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y el ventilador es todo o nada |
 | `polaridad` | La polaridad de cada salida es un ajuste guardado en la placa: `salidas_activas_bajo` de `/api/ajustes`. Sin ella se fija al compilar (entornos `esp32dev` y `esp32dev-reles`) y solo se ve en `actuadores.<id>.salida.activo_bajo` |
+| `prueba_fuera_de_servicio` | `POST /api/prueba` se admite también con la caja fuera de servicio (desde el 0.17.0). Sin ella responde `409 fuera_de_servicio`. |
 
 Reglas:
 
@@ -1200,8 +1201,13 @@ bucle del firmware (milisegundos): el `GET /api/estado` siguiente ya lleva
 `fuera_de_servicio: true` y los actuadores instalados con `motivo: "fuera_de_servicio"`.
 Pedir lo que ya hay responde lo mismo, no es un error y no escribe en la NVS. Ponerla
 fuera de servicio termina la pausa de mantenimiento y corta la prueba de salida que
-hubiera, y mientras dure `POST /api/pausa` y `POST /api/prueba` responden
-`409 fuera_de_servicio`. Reactivarla (`false`) devuelve el control al lazo con las
+hubiera, y mientras dure `POST /api/pausa` responde `409 fuera_de_servicio`. La prueba
+de salidas sí se admite (desde el firmware 0.17.0, capacidad `prueba_fuera_de_servicio`):
+fuera de servicio es cuando se comprueba el cableado de una caja montada y sin usar. La
+prueba enciende solo su salida, con sus mismos límites (segundos, una cada vez, contraseña
+de actualización), con el motivo `prueba`; las demás siguen con `fuera_de_servicio` y la
+caja no deja de estar fuera de servicio. Un firmware anterior responde
+`409 fuera_de_servicio` también a `POST /api/prueba`. Reactivarla (`false`) devuelve el control al lazo con las
 consignas vigentes; qué sigue contando mientras tanto y cómo se retoma, en
 «Comportamiento ante fallos (salvaguardas)».
 
@@ -1481,7 +1487,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 403 | `polaridad_protegida` | `PUT /api/ajustes` que cambia `salidas_activas_bajo` en una estación sin contraseña de actualización |
 | 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
 | 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
-| 409 | `fuera_de_servicio` | `POST /api/pausa` o `POST /api/prueba` con la caja fuera de servicio |
+| 409 | `fuera_de_servicio` | `POST /api/pausa` con la caja fuera de servicio (y `POST /api/prueba` en un firmware anterior al 0.17.0) |
 | 415 | `tipo_no_soportado` | `PUT` o `POST` sin `Content-Type: application/json` |
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
 | 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |

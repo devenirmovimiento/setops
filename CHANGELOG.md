@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- La página de un cultivo se reparte en cinco subpáginas con pestañas: Resumen
+  (`/cultivos/<id>`, con la anotación rápida y su caja), Diario (`/diario`), Fases
+  (`/fases`), Rendimiento y clima (`/rendimiento`) y Ajustes (`/ajustes`: cerrar, editar y
+  borrar). Los enlaces antiguos con ancla llevan a la subpágina nueva.
+- Borrar un cultivo (Ajustes, en profundidad, con confirmación): para limpiar los de
+  prueba. Se va con su diario, sus fotos y sus cambios de fase; las lecturas de la caja no
+  se tocan.
+- Probar las salidas con la caja fuera de servicio, si su firmware es el 0.17.0 o posterior
+  (capacidad `prueba_fuera_de_servicio`); con uno anterior los botones siguen desactivados y
+  se dice por qué.
 - Trasladar un cultivo arrastrándolo: en el panel de inicio, un cultivo se arrastra a otra
   caja con plazas libres; pide confirmación y hace lo mismo que el formulario de traslado.
 - Nombre libre para las estaciones: en la web una estación puede llamarse como se quiera
@@ -320,6 +330,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.17.0. La prueba de salidas (`POST /api/prueba`) se admite también con la caja fuera de
+  servicio, que es cuando se comprueba el cableado de una caja montada y sin usar: enciende
+  solo su salida, con sus mismos límites y el motivo `prueba`; las demás siguen apagadas con
+  `fuera_de_servicio` y la caja no deja de estarlo. La pausa de mantenimiento sigue ganando
+  a la prueba. Capacidad nueva `prueba_fuera_de_servicio`.
 - 0.16.0. La polaridad de cada salida (MOSFET o relé activo a nivel bajo) pasa a ser un
   ajuste de la instalación guardado en la placa, y deja de depender del binario:
   `salidas_activas_bajo` en `/api/ajustes` (lista de `atomizador_a`, `atomizador_b`,

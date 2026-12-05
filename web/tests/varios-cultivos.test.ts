@@ -14,6 +14,7 @@ import {
   cultivoEnCurso,
   cultivosEnCurso,
   editarCultivo,
+  eliminarCultivo,
   estanciasDe,
   hacerMandar,
   listarAnotaciones,
@@ -191,6 +192,34 @@ describe("trasladar un cultivo", () => {
     db.prepare("DELETE FROM estaciones WHERE id = ?").run(caja1);
     expect(buscarCultivo(a.id, db)).toMatchObject({ estacion_id: caja2 });
     expect(estanciasDe(a.id, db)).toMatchObject([{ estacion_id: caja2 }]);
+  });
+});
+
+describe("borrar un cultivo", () => {
+  it("se lleva su diario, sus programaciones y sus estancias, no las lecturas de la caja; si mandaba, hereda otro", () => {
+    const a = crearCultivo(caja1, { nombre: "De prueba", inicio: INICIO }, db);
+    const b = crearCultivo(caja1, { nombre: "El bueno", inicio: INICIO + DIA }, db);
+    anotar(a.id, { tipo: "cosecha", peso_g: 50, ts: INICIO + DIA }, db);
+    db.prepare("INSERT INTO programaciones (cultivo_id, perfil, perfil_nombre, cuando, creada_en, actualizada_en) VALUES (?, 'predefinido:girgola', 'Gírgola', ?, ?, ?)").run(a.id, AHORA + DIA, AHORA, AHORA);
+    sembrar(caja1, INICIO, INICIO + HORA, 80);
+    expect(manda(b.id)).toBe(0);
+
+    expect(eliminarCultivo(a.id, db)).toMatchObject({ id: a.id, nombre: "De prueba" });
+    expect(buscarCultivo(a.id, db)).toBeNull();
+    const cuenta = (tabla: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${tabla}`).get() as { n: number }).n;
+    expect([cuenta("anotaciones"), cuenta("programaciones")]).toEqual([0, 0]);
+    expect(estanciasDe(a.id, db)).toEqual([]);
+    expect(cuenta("lecturas")).toBe(60);
+    // El otro se queda, con su estancia, y pasa a mandar; la plaza queda libre.
+    expect(manda(b.id)).toBe(1);
+    expect(estanciasDe(b.id, db)).toHaveLength(1);
+    expect(plazasDe(caja1, db)).toEqual({ plazas: 2, ocupadas: 1 });
+    // Uno que no existe, null; y borrar uno cerrado no cambia quién manda.
+    expect(eliminarCultivo(a.id, db)).toBeNull();
+    const c = crearCultivo(caja1, { nombre: "Cerrado", inicio: INICIO }, db);
+    cerrarCultivo(c.id, AHORA, db);
+    eliminarCultivo(c.id, db);
+    expect(manda(b.id)).toBe(1);
   });
 });
 

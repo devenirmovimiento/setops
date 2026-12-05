@@ -17,9 +17,11 @@ const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
 function impedimento(
   estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "fuera_de_servicio">,
   id: IdActuador,
+  fueraPermitida: boolean,
 ): string | null {
   const a = estado.actuadores[id];
-  if (estado.fuera_de_servicio) return "caja fuera de servicio";
+  // Un firmware anterior al 0.17.0 no deja probar con la caja fuera de servicio.
+  if (estado.fuera_de_servicio && !fueraPermitida) return "caja fuera de servicio";
   if (estado.pausa?.activa) return "caja en pausa";
   if (a.bloqueo_restante_s > 0) return `en pausa de seguridad ${duracion(a.bloqueo_restante_s)}`;
   return null;
@@ -33,9 +35,12 @@ function impedimento(
 export function FormularioPrueba({
   estacionId,
   estado,
+  fueraPermitida = false,
 }: {
   estacionId: number;
   estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio">;
+  /** El firmware admite la prueba con la caja fuera de servicio (capacidad `prueba_fuera_de_servicio`). */
+  fueraPermitida?: boolean;
 }) {
   const [resultado, accion, enviando] = useActionState<EstadoAccionPrueba | null, FormData>(probarSalida, null);
   const instalados = IDS_ACTUADOR.filter((id) => estado.actuadores[id]?.instalado);
@@ -78,7 +83,7 @@ export function FormularioPrueba({
             {instalados.map((id) => {
               const a = estado.actuadores[id];
               const nombre = NOMBRES_ACTUADOR[id] ?? id;
-              const pega = impedimento(estado, id);
+              const pega = impedimento(estado, id, fueraPermitida);
               return (
                 <tr key={id} data-salida={id} data-encendido={a.encendido ? "si" : "no"}>
                   <th scope="row">{nombre}</th>

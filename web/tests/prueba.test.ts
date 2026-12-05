@@ -449,6 +449,21 @@ describe("panel: sección, acción y evento", () => {
     return renderToStaticMarkup(createElement(SeccionPrueba, { estacion: e, estado: sim.estacion.estado(), conexion }));
   }
 
+  it("con la caja fuera de servicio se puede probar si el firmware lo admite; si no, los botones se desactivan y se dice por qué", () => {
+    sim.estacion.cambiarServicio(true);
+    const botones = (html: string) => [...html.matchAll(/<button[^>]*name="prueba"[^>]*>/g)].map((m) => m[0]);
+    // El simulador anuncia `prueba_fuera_de_servicio`: botones activos y la nota de que sigue fuera de servicio.
+    const admite = seccion({ ...estacion, capacidades: sim.estacion.info().capacidades });
+    expect(admite).toContain('data-prueba-fuera="si"');
+    expect(botones(admite).length).toBeGreaterThan(0);
+    expect(botones(admite).filter((b) => b.includes("disabled"))).toEqual([]);
+    // Un firmware anterior: desactivados, con el motivo.
+    const viejo = seccion({ ...estacion, capacidades: [CAPACIDADES.prueba, CAPACIDADES.fuera_de_servicio] });
+    expect(viejo).toContain('data-prueba-fuera="no"');
+    expect(botones(viejo).every((b) => b.includes("disabled"))).toBe(true);
+    expect(viejo).toContain("caja fuera de servicio");
+  });
+
   it("la sección sale solo con la capacidad, con la advertencia, la contraseña y los dos botones por salida", () => {
     sim.estacion.activoBajo = { ventilador: true };
     const html = seccion(estacion);

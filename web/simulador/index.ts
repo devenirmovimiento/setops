@@ -64,6 +64,8 @@ Uso: npm run simulador -- [opciones]
                       Se cambia desde el panel con la contraseña de actualización (--clave-ota).
   --sin-polaridad     Imita un firmware que fija la polaridad al compilar: sin la capacidad
                       «polaridad» ni «salidas_activas_bajo» en los ajustes.
+  --sin-prueba-fuera  Imita un firmware anterior al 0.17.0: fuera de servicio no deja probar las salidas
+                      (sin la capacidad «prueba_fuera_de_servicio»).
   --sin-rafagas       Imita un firmware anterior a la nebulización por ráfagas: sin la
                       capacidad «rafagas» ni las consignas humedad.rafaga_s y reposo_s.
   --sin-nombre        Imita un firmware anterior al 0.11.0: sin la capacidad «nombre» ni
@@ -135,6 +137,7 @@ const { values } = parseArgs({
     "sin-ventilador-pwm": { type: "boolean", default: false },
     reles: { type: "boolean", default: false },
     "sin-polaridad": { type: "boolean", default: false },
+    "sin-prueba-fuera": { type: "boolean", default: false },
     "sin-rafagas": { type: "boolean", default: false },
     "sin-nombre": { type: "boolean", default: false },
     "fuera-de-servicio": { type: "boolean", default: false },
@@ -239,6 +242,7 @@ for (const [i, nombre] of nombres.entries()) {
     sinVentiladorPwm: values["sin-ventilador-pwm"],
     salidasActivasBajo: values.reles ? ["ventilador", "calentador"] : [],
     sinPolaridad: values["sin-polaridad"],
+    sinPruebaFuera: values["sin-prueba-fuera"],
     sinRafagas: values["sin-rafagas"],
     sinNombre: values["sin-nombre"],
     claveOta,

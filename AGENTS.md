@@ -16,7 +16,9 @@
   aprobada por el usuario: la prueba de salidas (`POST /api/prueba`) enciende un
   actuador sin mirar los sensores, pero solo unos segundos (5 como mucho lo que calienta
   o moja), uno cada vez, con la contraseña de actualización y contando para su tiempo
-  máximo. No amplíes esos límites ni añadas otra forma de encender a mano.
+  máximo. Se admite también con la caja fuera de servicio (pedido por el usuario: es
+  cuando se comprueba el cableado), no en pausa de mantenimiento. No amplíes esos límites
+  ni añadas otra forma de encender a mano.
 - La web es local y sin cuenta: nada de servicios en la nube. Base de datos SQLite, y las
   migraciones se aplican solas al arrancar (`prisma migrate deploy` o equivalente), sin
   pasos manuales.

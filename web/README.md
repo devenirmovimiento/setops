@@ -445,7 +445,7 @@ en las tablas de abajo y en «Panel e histórico».
 | Estaciones (`/estaciones`) | Por estación: nombre, conexión, alertas y avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada actuador con su frase y el cultivo en curso | Dirección · MAC · firmware · origen, punto de rocío y VPD, tiempo en marcha, WiFi y último reinicio, y «CSV de 30 días» |
 | Estación (`/estaciones/<id>` y sus subpáginas `/historico`, `/configuracion`, `/mantenimiento` y `/registro`) | `#ahora`, `#pausa`, `#servicio`, `#anotar` (con cultivo en curso), `#cultivo`, `#historico` (24 h) y `#eventos` (los 5 últimos) | `#consignas`, `#nombre`, `#token` (si lo pide o hay uno guardado), `#instalacion`, `#mantenimiento`, `#prueba`, `#firmware`, `#arranques`, `#alertas`, `#informe` y `#quitar`; y en `#ahora`, `#historico` y `#eventos`, lo que dice su fila de la tabla del panel |
 | Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
-| Un cultivo (`/cultivos/<id>`) | `#resumen`, `#anotar`, `#programadas` (los pendientes), `#rendimiento` (con alguna cosecha: total y última oleada) y `#diario` (las 10 últimas) | El índice; `#clima`, `#cerrar` (si está en curso) y `#editar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
+| Un cultivo (`/cultivos/<id>` y sus subpáginas `/diario`, `/fases`, `/rendimiento` y `/ajustes`) | `#resumen`, `#anotar`, `#caja`, `#diario` (las 10 últimas), `#programadas` (los pendientes) y `#rendimiento` (con alguna cosecha: total y última oleada) | `#clima`, `#cerrar` (si está en curso), `#editar` y `#borrar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
 | Sistema, Recetas, Especies, Comparar, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
 
 `npm run test:e2e` pide cada pantalla con modo en los dos, por cookie y por `?vista=`, y
@@ -1038,6 +1038,25 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (sin capacidad `ota`), hay que flashearla una vez por USB (`firmware/README.md`). Las
   acciones de servidor admiten cuerpos de hasta 3 MB (`next.config.ts`) para que quepa el
   firmware.
+- **Un cultivo, en cinco subpáginas con pestañas** (`src/lib/secciones-cultivo.ts` y
+  `src/app/cultivos/[id]/cultivo.tsx`, con el mismo patrón que la estación): Resumen
+  (`/cultivos/<id>`: sus datos, la anotación rápida y su caja), Diario (`/diario`), Fases
+  (`/fases`: los cambios de fase programados), Rendimiento y clima (`/rendimiento`) y
+  Ajustes (`/ajustes`: cerrar, editar y borrar, solo en profundidad, así que en día a día
+  su pestaña lleva `?vista=profundo`). Todas llevan la misma cabecera con el nombre y las
+  mismas pestañas; cada una solo calcula lo suyo (el clima, solo en la suya) y su pie «En
+  profundidad hay además» nombra solo lo suyo. Un enlace antiguo con ancla a la primera
+  (`/cultivos/<id>#diario`) se redirige en el navegador a su subpágina.
+- **Borrar un cultivo** (`#borrar`, en Ajustes y en profundidad): para limpiar un cultivo de
+  prueba o dado de alta por error. Pide confirmar en dos pasos y se lleva su diario, sus
+  fotos, sus cambios de fase programados y sus estancias (`eliminarCultivo`); las lecturas
+  son de la caja y no se tocan. Si mandaba en su caja, hereda el más antiguo de los que
+  quedan. Deja un evento en la estación. Para uno que simplemente ha terminado está «Cerrar».
+- **Probar las salidas fuera de servicio.** Con un firmware que anuncia
+  `prueba_fuera_de_servicio` (0.17.0), «Probar las salidas» funciona también con la caja
+  fuera de servicio, que es cuando se comprueba el cableado: la prueba enciende solo esa
+  salida y la caja sigue fuera de servicio. Con un firmware anterior los botones siguen
+  desactivados y la sección dice que hay que ponerla en servicio o actualizar.
 - **Nombre de la estación: el de la web y el de la red.** Una estación tiene dos nombres
   (`estaciones.nombre` y `nombre_red`, migración 22). El **de la red** es el de la placa: el
   de su `/api/info`, con el que se anuncia (`setops-<nombre>.local`), solo letras minúsculas,
@@ -1433,7 +1452,8 @@ Y la pausa de mantenimiento (`POST` y `DELETE /api/pausa`), como el firmware: to
 apagado con el motivo `pausa`, los bloqueos siguen contando y al terminar se hace entera
 la renovación que quedó a medias.
 Y el fuera de servicio (`GET` y `PUT /api/servicio`), como el firmware: todo apagado con
-el motivo `fuera_de_servicio` hasta reactivarla, sin pausa ni prueba mientras dure, y
+el motivo `fuera_de_servicio` hasta reactivarla, sin pausa mientras dure (la prueba de
+salidas sí se admite, salvo con `--sin-prueba-fuera`, que imita un firmware anterior al 0.17.0), y
 guardado como en la NVS (`<nombre>.servicio.json`, junto a consignas y ajustes), así que
 sobrevive a reiniciar el simulador y a su `POST /api/ota`.
 Y la prueba de salidas (`POST /api/prueba`), con los mismos límites y rechazos que el

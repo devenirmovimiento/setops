@@ -77,6 +77,8 @@ export const CAPACIDADES = {
   sustrato: "sustrato",
   ventilador_pwm: "ventilador_pwm",
   polaridad: "polaridad",
+  /** `POST /api/prueba` se admite también con la caja fuera de servicio (firmware 0.17.0). */
+  prueba_fuera_de_servicio: "prueba_fuera_de_servicio",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */

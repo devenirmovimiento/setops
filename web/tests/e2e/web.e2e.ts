@@ -2,6 +2,7 @@
 // estaciones simuladas, comprobadas por HTTP. Se ejecutan con `npm run test:e2e`.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { PAGINAS_ESTACION, rutaPagina, rutaSeccion } from "@/lib/secciones-estacion";
 import { anotar, crearCultivo } from "../../src/lib/cultivos";
 import { PERFILES_PREDEFINIDOS, guardarPerfil } from "../../src/lib/perfiles";
@@ -50,6 +51,13 @@ async function html(ruta: string, cookie?: string): Promise<string> {
   const r = await e.pedir(ruta, { cookie });
   expect(r.status, `GET ${ruta}${cookie ? ` (${cookie})` : ""}`).toBe(200);
   return r.text();
+}
+
+/** Un cultivo entero: sus subpáginas, una detrás de otra (`consulta` con su `?`). */
+async function cultivoEntero(id: number, consulta = ""): Promise<string> {
+  let todo = "";
+  for (const p of PAGINAS_CULTIVO) todo += await html(`${rutaPaginaCultivo(id, p.id)}${consulta}`);
+  return todo;
 }
 
 /**
@@ -429,7 +437,7 @@ describe("web contra el simulador", () => {
   });
 
   it("un cultivo sin cookie va en día a día y con ?vista=profundo tiene todo", async () => {
-    const diario = await html(`/cultivos/${cultivoId}`);
+    const diario = await cultivoEntero(cultivoId);
     expect(diario).toContain('<section id="anotar">');
     expect(diario).toContain('name="tipo"');
     expect(diario).toContain('<section id="programadas">');
@@ -437,9 +445,11 @@ describe("web contra el simulador", () => {
     expect(diario).not.toContain('id="clima"');
     expect(diario).not.toContain("Cerrar el cultivo");
     expect(diario).not.toContain("Editar los datos del cultivo");
-    expect(diario).toContain(`href="/cultivos/${cultivoId}?vista=profundo#clima"`);
-    const profundo = await html(`/cultivos/${cultivoId}?vista=profundo`);
-    for (const id of ["resumen", "anotar", "programadas", "clima", "diario", "cerrar", "editar"]) {
+    expect(diario).toContain(`href="/cultivos/${cultivoId}/rendimiento?vista=profundo#clima"`);
+    // La pestaña de Ajustes, que en día a día no tiene nada, se abre en profundidad.
+    expect(diario).toContain(`href="/cultivos/${cultivoId}/ajustes?vista=profundo"`);
+    const profundo = await cultivoEntero(cultivoId, "?vista=profundo");
+    for (const id of ["resumen", "anotar", "caja", "programadas", "clima", "diario", "cerrar", "editar", "borrar"]) {
       expect(profundo, id).toContain(`<section id="${id}"`);
     }
     expect(profundo).toContain("Cerrar el cultivo");
@@ -455,7 +465,8 @@ describe("web contra el simulador", () => {
       { nombre: "registro de caja1", ruta: `/estaciones/${e.estaciones.caja1.id}/registro` },
       { nombre: "registro de caja2", ruta: `/estaciones/${e.estaciones.caja2.id}/registro` },
       { nombre: "cultivos", ruta: "/cultivos" },
-      { nombre: "un cultivo", ruta: `/cultivos/${cultivoId}` },
+      // De un cultivo, la subpágina que más cambia entre modos: rendimiento y clima.
+      { nombre: "el rendimiento de un cultivo", ruta: `/cultivos/${cultivoId}/rendimiento` },
     ];
     const cookie = (vista: "diario" | "profundo") => `setops_vista=${vista}`;
     const conVista = (ruta: string, vista: "diario" | "profundo") => `${ruta}${ruta.includes("?") ? "&" : "?"}vista=${vista}`;
@@ -592,7 +603,7 @@ describe("web contra el simulador", () => {
       const bloques = pagina.match(/<details class="boton-confirmar">[\s\S]*?<\/details>/g) ?? [];
       return bloques.filter((b) => b.includes(`name="${campo}"`) && b.includes('type="submit"'));
     };
-    const cultivo = await html(`/cultivos/${cultivoId}`);
+    const cultivo = await cultivoEntero(cultivoId);
     const enCultivo = dentroDeConfirmacion(cultivo, "id");
     expect(enCultivo.some((b) => b.includes("Borrar la anotación del"))).toBe(true);
     expect(enCultivo.some((b) => b.includes(">Cancelar…</summary>") && b.includes("Sí, cancelar"))).toBe(true);

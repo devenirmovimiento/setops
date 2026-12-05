@@ -28,9 +28,11 @@ EstadoActuador foto(const GuardaTiempo& guarda, uint32_t ahora_s, const char* mo
 enum class Mando { Lazo, PruebaEncendida, PruebaApagada };
 
 Mando mando_de(const EntradasControl& entradas, Actuador actuador) {
-  // La pausa de mantenimiento gana a la prueba: hay alguien con la caja abierta. Y fuera
-  // de servicio no se enciende nada.
-  if (entradas.en_pausa || entradas.fuera_de_servicio || entradas.prueba != actuador) {
+  // La pausa de mantenimiento gana a la prueba: hay alguien con la caja abierta. Fuera de
+  // servicio no: la caja está montada pero sin usar, que es justo cuando se comprueba el
+  // cableado. La prueba enciende solo su salida, con sus mismos límites; el lazo sigue sin
+  // regular nada y las demás siguen apagadas.
+  if (entradas.en_pausa || entradas.prueba != actuador) {
     return Mando::Lazo;
   }
   return entradas.prueba_encendida ? Mando::PruebaEncendida : Mando::PruebaApagada;

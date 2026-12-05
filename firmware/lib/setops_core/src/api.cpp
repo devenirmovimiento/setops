@@ -472,10 +472,8 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
                            "La prueba no vale; no se ha encendido nada", errores);
   }
 
-  if (entorno.fuera_de_servicio != nullptr && *entorno.fuera_de_servicio) {
-    return respuesta_error(409, "fuera_de_servicio",
-                           "La caja está fuera de servicio; ponla en servicio antes de probar");
-  }
+  // Fuera de servicio sí se puede probar (capacidad `prueba_fuera_de_servicio`): es cuando
+  // se comprueba el cableado de una caja montada y sin usar.
   Instantanea foto = entorno.instantanea();
   // El sensor de nivel manda también sobre la prueba: un atomizador no se enciende en seco
   // ni unos segundos. Sin sensor (o para probar el cableado sin agua), se desactiva el

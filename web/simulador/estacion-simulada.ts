@@ -145,6 +145,11 @@ export interface OpcionesSimulador {
    */
   sinPolaridad?: boolean;
   /**
+   * Imita un firmware anterior al 0.17.0: sin la capacidad `prueba_fuera_de_servicio`,
+   * `POST /api/prueba` responde `409 fuera_de_servicio` con la caja fuera de servicio.
+   */
+  sinPruebaFuera?: boolean;
+  /**
    * Imita un firmware anterior a la nebulización por ráfagas: sin la capacidad `rafagas`,
    * sus consignas no traen `humedad.rafaga_s` ni `humedad.reposo_s` y un `PUT` con ellos
    * se rechaza como campo desconocido.
@@ -411,6 +416,8 @@ export class EstacionSimulada {
   readonly conVentiladorPwm: boolean;
   /** La polaridad es un ajuste (capacidad `polaridad`); si no, se fija «al compilar». */
   readonly conPolaridad: boolean;
+  /** Fuera de servicio se puede probar una salida (capacidad `prueba_fuera_de_servicio`). */
+  readonly conPruebaFuera: boolean;
   /** Grados que el sustrato está por encima del aire. Se cambia en los tests y con «f calor». */
   sustratoExceso_c = 2.5;
   /** Desde cuándo (uptime_s) no contesta la sonda del sustrato, o `null` si va bien. */
@@ -531,6 +538,7 @@ export class EstacionSimulada {
     this.conVentiladorPwm = this.conSustrato && !(opciones.sinVentiladorPwm ?? false);
     // Y la polaridad como ajuste, después de la potencia.
     this.conPolaridad = this.conVentiladorPwm && !(opciones.sinPolaridad ?? false);
+    this.conPruebaFuera = !(opciones.sinPruebaFuera ?? false);
     this.conNombre = !(opciones.sinNombre ?? false);
     this.ambiente = opciones.ambiente ?? "constante";
     this.fisica = opciones.fisica ?? "juguete";
@@ -780,7 +788,7 @@ export class EstacionSimulada {
     const no = (codigo: string, mensaje: string): RechazoPrueba => ({ ok: false, codigo, mensaje });
     const a = this.actuadores[actuador];
     if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
-    if (this.fueraDeServicio) {
+    if (this.fueraDeServicio && !this.conPruebaFuera) {
       return no("fuera_de_servicio", "La caja está fuera de servicio; ponla en servicio antes de probar");
     }
     if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
@@ -834,6 +842,7 @@ export class EstacionSimulada {
         ...(this.conSustrato ? [CAPACIDADES.sustrato] : []),
         ...(this.conVentiladorPwm ? [CAPACIDADES.ventilador_pwm] : []),
         ...(this.conPolaridad ? [CAPACIDADES.polaridad] : []),
+        ...(this.conServicio && this.conPruebaFuera ? [CAPACIDADES.prueba_fuera_de_servicio] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1249,6 +1258,20 @@ export class EstacionSimulada {
       // Un actuador bloqueado sigue bloqueado, pero lo que se ve es la parada.
       for (const a of [atomizador_a, atomizador_b, calentador, ventilador]) {
         if (a.instalado) a.motivo = parada;
+      }
+      // Fuera de servicio (no en pausa) una prueba de salida sí enciende la suya, como en
+      // el firmware: es cuando se comprueba el cableado. En su tramo apagado sigue el
+      // motivo de la parada.
+      const enPrueba = parada === MOTIVO_FUERA_DE_SERVICIO ? this.pruebaVigente() : null;
+      if (enPrueba) {
+        const a = this.actuadores[enPrueba.actuador];
+        const m = c.tiempos_maximos;
+        const maximo_s = a === ventilador ? m.ventilador_s : a === calentador ? m.calentador_s : m.atomizadores_s;
+        if (enPrueba.pasado_s % (enPrueba.duracion_s + PRUEBA_APAGADO_S) < enPrueba.duracion_s) {
+          this.mandar(a, true, MOTIVO_PRUEBA, MOTIVO_PRUEBA, maximo_s, 0);
+        }
+      } else if (parada === MOTIVO_FUERA_DE_SERVICIO) {
+        this.pruebaEnCurso = null;
       }
       this.ventiladorPorCo2 = false;
       this.pideNiebla = this.enRafaga = this.enReposo = false;

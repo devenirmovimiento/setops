@@ -1,0 +1,619 @@
+import Link from "@/app/componentes/enlace";
+import { notFound } from "next/navigation";
+import {
+  TIPOS_ANOTACION,
+  ahoraSegundos,
+  cultivoConTotales,
+  cultivosEnCurso,
+  diasTranscurridos,
+  estanciasDe,
+  fechaFormulario,
+  fechaHoraFormulario,
+  gramos,
+  listarAnotaciones,
+  rendimiento,
+} from "@/lib/cultivos";
+import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
+import { recolector } from "@/lib/recolector";
+import { climaCultivoEnCache } from "@/lib/estadisticas";
+import { fotosDeCultivo } from "@/lib/fotos";
+import { medidasMiniatura } from "@/lib/fotos-formato";
+import { listarPerfiles } from "@/lib/perfiles";
+import { ESTADOS_PROGRAMACION, listarProgramaciones, type EstadoProgramacion } from "@/lib/programaciones";
+import { lineaDeTiempo } from "@/lib/recetas";
+import {
+  ANOTACIONES_EN_DIARIO,
+  PAGINAS_CULTIVO,
+  SECCIONES_CULTIVO,
+  omitidoCultivo,
+  paginasCultivo,
+  rutaPaginaCultivo,
+  rutaSeccionCultivo,
+  seccionesCultivo,
+  type IdSeccionCultivo,
+  type PaginaCultivo,
+} from "@/lib/secciones-cultivo";
+import { comoVista, enlaceVista } from "@/lib/vista";
+import { vistaDePagina } from "@/lib/vista-servidor";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { TablaClima } from "../../componentes/clima-cultivo";
+import { BarrasOleadas, TablaRendimiento, nombreOleada } from "../../componentes/rendimiento-cultivo";
+import { borrar, borrarAnotacion, borrarFoto, cancelarFase } from "../acciones";
+import {
+  BotonMandar,
+  FormularioAnotacion,
+  FormularioCierre,
+  FormularioTraslado,
+  FormularioCultivo,
+  FormularioProgramacion,
+} from "../../componentes/formularios-cultivo";
+import { InsigniaCultivo, dias, porcentaje } from "../../componentes/lista-cultivos";
+import { Migas } from "../../componentes/migas";
+import { NavLateral } from "../../componentes/nav-lateral";
+import { RedirigirAncla } from "../../componentes/redirigir-ancla";
+import { Ayuda, Insignia, Vacio, type TonoInsignia } from "../../componentes/compartidos";
+import { BotonConfirmar } from "../../componentes/boton-confirmar";
+import { FranjaVista, PieProfundidad } from "../../componentes/vista";
+import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
+import { SeccionConsignas } from "../../componentes/seccion-consignas";
+
+const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
+  pendiente: "aviso",
+  aplicada: "bien",
+  fallida: "grave",
+  cancelada: "neutro",
+};
+
+export type ParametrosCultivo = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function cultivoPedido(id: string) {
+  return /^\d+$/.test(id) ? cultivoConTotales(Number(id)) : null;
+}
+
+/**
+ * Título de la pestaña de una subpágina: el nombre del cultivo en la primera («Gírgola
+ * otoño · Cultivos · setops») y, en las demás, con el suyo delante («Diario · Gírgola otoño · …»).
+ */
+export async function tituloCultivo(params: ParametrosCultivo["params"], pagina: PaginaCultivo): Promise<string> {
+  const cultivo = cultivoPedido((await params).id);
+  if (!cultivo) return "Cultivo no encontrado";
+  const titulo = PAGINAS_CULTIVO.find((p) => p.id === pagina)!.titulo;
+  return pagina === "resumen" ? `${cultivo.nombre} · Cultivos` : `${titulo} · ${cultivo.nombre} · Cultivos`;
+}
+
+/**
+ * Un cultivo, repartido en subpáginas: cada ruta (`page.tsx`, `diario/`, `fases/`,
+ * `rendimiento/` y `ajustes/`) pinta la suya con `pagina`, con la misma cabecera y las
+ * mismas pestañas. Qué secciones hay, en qué subpágina y en qué modo sale cada una lo dice
+ * `src/lib/secciones-cultivo.ts`. Resumen: sus datos, la anotación rápida y su caja.
+ * Diario: las anotaciones con sus fotos. Fases: los cambios de fase programados.
+ * Rendimiento y clima: lo cosechado por oleada y, en profundidad, el clima por fases.
+ * Ajustes (en profundidad): cerrarlo, editar sus datos y borrarlo.
+ */
+export async function DetalleCultivo({ params, searchParams, pagina }: ParametrosCultivo & { pagina: PaginaCultivo }) {
+  const cultivo = cultivoPedido((await params).id);
+  if (!cultivo) notFound();
+  const parametros = await searchParams;
+  const vista = await vistaDePagina(parametros);
+  const profundo = vista.vista === "profundo";
+  const base = rutaPaginaCultivo(cultivo.id, "resumen");
+  const ruta = rutaPaginaCultivo(cultivo.id, pagina);
+  const titulo = PAGINAS_CULTIVO.find((p) => p.id === pagina)!.titulo;
+  // El `?vista=` con el que se llegó se conserva al pasar de una subpágina a otra.
+  const vistaPedida = comoVista(parametros.vista) ?? undefined;
+  // Panel derecho: las consignas de su caja (`?panel=consignas`), sin salir del cultivo.
+  const cajaEnPanel = cultivo.fin === null && panelPedido(parametros) === "consignas" ? buscarEstacion(cultivo.estacion_id) : null;
+  const consignasDeCaja = cajaEnPanel ? (await recolector().instantanea(cajaEnPanel)).vivo.consignas : null;
+  const zona = zonaHoraria();
+  const ahora_s = ahoraSegundos();
+  const anotaciones = listarAnotaciones(cultivo.id);
+  const fotos = fotosDeCultivo(cultivo.id);
+  const cosecha = rendimiento(cultivo.id, zona, undefined, ahora_s)!;
+  const ultima = cosecha.oleadas.find((o) => o.oleada !== null && o.oleada === cosecha.ultima_oleada) ?? null;
+  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
+  const enCurso = cultivo.fin === null;
+  const eficiencia = porcentaje(cultivo.eficiencia_pct);
+  const programaciones = listarProgramaciones(cultivo.id);
+  // En día a día, solo los cambios de fase que aún no se han aplicado.
+  const programacionesVistas = profundo ? programaciones : programaciones.filter((p) => p.estado === "pendiente");
+  const anotacionesVistas = profundo ? anotaciones : anotaciones.slice(0, ANOTACIONES_EN_DIARIO);
+  // Su caja: las estancias (más de una si se ha trasladado) y los cultivos con los que la comparte.
+  const estancias = estanciasDe(cultivo.id);
+  const enLaCaja = enCurso ? cultivosEnCurso(cultivo.estacion_id) : [];
+  const companeros = enLaCaja.filter((c) => c.id !== cultivo.id);
+  const queManda = enLaCaja.find((c) => c.manda === 1) ?? null;
+  const destinos = enCurso
+    ? listarEstaciones()
+        .filter((e) => e.id !== cultivo.estacion_id)
+        .map((e) => {
+          const ocupadas = cultivosEnCurso(e.id).length;
+          return { id: e.id, nombre: e.nombre, llena: ocupadas >= e.plazas ? "sin plazas libres" : null };
+        })
+    : [];
+  const presentes: Partial<Record<IdSeccionCultivo, boolean>> = {
+    caja: enCurso || estancias.length > 1,
+    programadas: enCurso || programaciones.length > 0,
+    cerrar: enCurso,
+    rendimiento: cosecha.cosechas > 0,
+  };
+  // Solo las secciones de esta subpágina; las pestañas, con todas.
+  const pintadas = new Set(seccionesCultivo(vista.vista, presentes, pagina).map((s) => s.id));
+  const paginas = paginasCultivo(vista.vista, presentes);
+  const omitido = omitidoCultivo(
+    presentes,
+    {
+      diario: anotaciones.length <= ANOTACIONES_EN_DIARIO,
+      programadas: !enCurso && programacionesVistas.length === programaciones.length,
+      // Cerrado, la sección solo cuenta por qué cajas pasó: en profundidad no hay más.
+      caja: !enCurso,
+    },
+    pagina,
+  );
+  // El clima del cultivo (consultas agregadas sobre sus lecturas) solo se calcula en profundidad.
+  const clima = pintadas.has("clima") ? climaCultivoEnCache(cultivo, anotaciones, ahora_s) : null;
+  const linea = enCurso ? lineaDeTiempo(programaciones, ahora_s, zona) : null;
+  // Propuesta: la fecha de la siguiente fase de la receta; sin ella, a los 14 días del inicio
+  // (incubación → fructificación) o, si ya pasaron, en una hora.
+  const propuesta = linea?.siguiente?.cuando ?? Math.max(cultivo.inicio + 14 * 86_400, ahora_s + 3600);
+
+  return (
+    <>
+      <Migas
+        niveles={
+          pagina === "resumen"
+            ? [{ texto: "Cultivos", href: "/cultivos" }, { texto: cultivo.nombre }]
+            : [{ texto: "Cultivos", href: "/cultivos" }, { texto: cultivo.nombre, href: base }, { texto: titulo }]
+        }
+      />
+      <FranjaVista vista={vista} ruta={ruta} />
+
+      <header className="cabecera-estacion" data-cultivo={cultivo.nombre} data-pagina={pagina}>
+        <div className="tarjeta-cabecera">
+          <h1>{cultivo.nombre}</h1>
+          <InsigniaCultivo enCurso={enCurso} />
+        </div>
+      </header>
+
+      {pagina === "resumen" ? (
+        // Anclas de cuando todo el cultivo era esta página: cada una, a su subpágina.
+        <RedirigirAncla
+          destinos={Object.fromEntries(
+            SECCIONES_CULTIVO.map((x) => [x.id, rutaSeccionCultivo(cultivo.id, x.id)] as const).filter(([, r]) => r !== ruta),
+          )}
+        />
+      ) : null}
+
+      <div className="barra-pestanas">
+        <NavLateral
+          etiqueta="Páginas del cultivo"
+          paginas={paginas.map((p) => ({
+            id: p.id,
+            titulo: p.titulo,
+            // La que en este modo no tiene nada se abre en profundidad.
+            href: enlaceVista(rutaPaginaCultivo(cultivo.id, p.id), {}, p.soloProfundo ? "profundo" : vistaPedida),
+            actual: p.id === pagina,
+            secciones: [],
+          }))}
+        />
+      </div>
+
+      {pintadas.size === 0 ? (
+        <Vacio data-solo-profundo>
+          {pagina === "rendimiento" && !profundo
+            ? "Todavía no hay ninguna cosecha anotada. El clima del cultivo por fases está en profundidad. "
+            : `«${titulo}» solo tiene contenido en profundidad. `}
+          <Link href={enlaceVista(ruta, {}, "profundo")}>Ver esta página en profundidad</Link>
+        </Vacio>
+      ) : null}
+
+      {pintadas.has("resumen") ? (
+      <section id="resumen" className="panel" data-cultivo={cultivo.nombre}>
+        <h2 className="solo-lector">Resumen</h2>
+        <p className="meta">
+          En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+          {cultivo.especie ? ` · ${cultivo.especie}` : ""}
+          {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""}
+          {cultivo.sustrato_g !== null ? ` (${gramos(cultivo.sustrato_g)})` : ""}
+          {cultivo.receta ? ` · receta «${cultivo.receta}»` : ""}
+        </p>
+        {linea ? (
+          <p className="linea-de-tiempo" data-linea-de-tiempo>
+            {linea.actual ? (
+              <>
+                <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
+                {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+                {linea.actual.estado === "pendiente"
+                  ? " (el perfil aún no se ha aplicado)"
+                  : linea.actual.estado === "fallida"
+                    ? " (el perfil no se pudo aplicar)"
+                    : ""}
+                .
+              </>
+            ) : null}
+            {linea.siguiente ? (
+              <>
+                {" "}
+                Siguiente: <strong>{linea.siguiente.nombre}</strong>, el{" "}
+                <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
+                  {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
+                </time>
+                .
+              </>
+            ) : (
+              " Es la última fase de la receta."
+            )}
+          </p>
+        ) : null}
+        <dl className="datos-cultivo">
+          <div>
+            <dt>{enCurso ? "Día" : "Duración"}</dt>
+            <dd>
+              {enCurso
+                ? `${diasTranscurridos(cultivo.inicio, ahora_s, zona)}, desde el ${fecha.format(new Date(cultivo.inicio * 1000))}`
+                : `${dias(diasTranscurridos(cultivo.inicio, cultivo.fin!, zona))}, del ${fecha.format(
+                    new Date(cultivo.inicio * 1000),
+                  )} al ${fecha.format(new Date(cultivo.fin! * 1000))}`}
+            </dd>
+          </div>
+          <div>
+            <dt>Cosechado</dt>
+            <dd>
+              {gramos(cultivo.cosechado_g)} en {cultivo.cosechas} {cultivo.cosechas === 1 ? "cosecha" : "cosechas"}
+            </dd>
+          </div>
+          <div>
+            <dt>Eficiencia biológica</dt>
+            <dd>{eficiencia ?? "sin peso del sustrato"}</dd>
+          </div>
+        </dl>
+        {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
+      </section>
+      ) : null}
+
+      {pintadas.has("anotar") ? (
+        <section id="anotar">
+          <h2>Anotar</h2>
+          <FormularioAnotacion cultivoId={cultivo.id} ultimaOleada={cosecha.ultima_oleada} />
+        </section>
+      ) : null}
+
+      {pintadas.has("programadas") ? (
+        <section id="programadas">
+          <h2>{profundo ? "Cambios de fase programados" : "Cambios de fase pendientes"}</h2>
+          <Ayuda larga vista={vista.vista}>
+            A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos
+            máximos) a la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto
+            durante 24 h. Necesita la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas
+            que tenía, y al volver se aplica si no han pasado más de 24 h.
+          </Ayuda>
+          {programacionesVistas.length > 0 ? (
+            <ol className="eventos diario programaciones">
+              {programacionesVistas.map((p) => (
+                <li key={p.id} className={`evento programacion-${p.estado}`} data-estado={p.estado}>
+                  <time dateTime={new Date(p.cuando * 1000).toISOString()}>
+                    {fechaHora.format(new Date(p.cuando * 1000))}
+                  </time>
+                  <Insignia tono={TONO_PROGRAMACION[p.estado]} className="gravedad">
+                    {ESTADOS_PROGRAMACION[p.estado]}
+                  </Insignia>
+                  <span className="mensaje">
+                    {p.fase ? `${p.fase}: ` : ""}
+                    {p.perfil_nombre}
+                    {p.detalle && p.estado !== "cancelada" ? (
+                      <>
+                        {" · "}
+                        {p.estado === "pendiente" ? `Reintentando: ${p.detalle}` : p.detalle}
+                      </>
+                    ) : null}
+                  </span>
+                  {p.estado === "pendiente" ? (
+                    <BotonConfirmar
+                      accion={cancelarFase}
+                      campos={{ id: p.id }}
+                      etiqueta="Cancelar"
+                      confirmar="Sí, cancelar"
+                      objeto={`«${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
+                      aviso={`La estación no cambiará a «${p.perfil_nombre}» a esa hora. El cambio queda en la lista como cancelado; para recuperarlo hay que programarlo de nuevo.`}
+                    />
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          ) : profundo ? null : (
+            <Vacio>
+              Ningún cambio de fase pendiente.{" "}
+              {enCurso ? <Link href={enlaceVista(ruta, {}, "profundo", "programadas")}>Programar uno</Link> : null}
+            </Vacio>
+          )}
+          {profundo && enCurso ? (
+            <FormularioProgramacion
+              cultivoId={cultivo.id}
+              perfiles={listarPerfiles().map((p) => ({ id: p.id, nombre: p.nombre }))}
+              propuesta={fechaHoraFormulario(propuesta, zona)}
+              minimo={fechaHoraFormulario(ahora_s, zona)}
+              zona={zona}
+            />
+          ) : null}
+        </section>
+      ) : null}
+
+      {pintadas.has("rendimiento") ? (
+        <section id="rendimiento" className="rendimiento-cultivo">
+          <h2>Rendimiento</h2>
+          <p data-rendimiento-resumen>
+            Cosechado: <strong>{gramos(cosecha.total_g)}</strong> en {cosecha.cosechas}{" "}
+            {cosecha.cosechas === 1 ? "cosecha" : "cosechas"}
+            {ultima ? (
+              <>
+                {" "}
+                · última oleada: <strong>la {ultima.oleada}</strong>, {gramos(ultima.gramos)} en {ultima.cosechas}{" "}
+                {ultima.cosechas === 1 ? "cosecha" : "cosechas"}
+              </>
+            ) : (
+              " · sin oleada apuntada"
+            )}
+            .
+          </p>
+          {profundo ? (
+            <>
+              <Ayuda larga vista={vista.vista}>
+                Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar. Los días
+                son de calendario. Las cosechas apuntadas antes de que hubiera oleadas salen como «sin oleada» y no
+                cuentan para los días entre oleadas.
+              </Ayuda>
+              <TablaRendimiento rendimiento={cosecha} nombre={cultivo.nombre} fecha={fecha} />
+              <BarrasOleadas oleadas={cosecha.oleadas} id={`barras-oleadas-${cultivo.id}`} />
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {clima ? (
+        <section id="clima" className="clima-cultivo">
+          <h2>Clima del cultivo</h2>
+          <p className="ayuda-seccion">
+            Lo que ha medido la estación en cada fase (los tramos entre cambios de fase del diario) y en todo el
+            cultivo. «En consigna» es el tiempo con la humedad y la temperatura dentro de la banda que había puesta en
+            cada momento, y con el CO₂ sin pasar de su máximo; «cobertura», los minutos con lectura guardada sobre los
+            del tramo.
+          </p>
+          <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={fechaHora} />
+        </section>
+      ) : null}
+
+      {pintadas.has("diario") ? (
+      <section id="diario">
+        <h2>Diario</h2>
+        {anotaciones.length === 0 ? (
+          <p className="vacio">
+            Todavía no hay anotaciones. Los cambios de fase y las cosechas salen también como marcas en las gráficas de
+            la estación.
+          </p>
+        ) : (
+          <ol className="eventos diario">
+            {anotacionesVistas.map((a) => {
+              const suyas = fotos.get(a.id) ?? [];
+              const cuando = fechaHora.format(new Date(a.ts * 1000));
+              return (
+                <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo}>
+                  <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
+                  <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
+                  <span className="mensaje">
+                    {a.tipo === "cosecha" ? (
+                      <span className="oleada" data-oleada={a.oleada ?? "sin"}>
+                        {nombreOleada(a.oleada)}
+                        {a.peso_g !== null || a.texto ? " · " : null}
+                      </span>
+                    ) : null}
+                    {a.peso_g !== null ? <strong>{gramos(a.peso_g)}</strong> : null}
+                    {a.peso_g !== null && a.texto ? " · " : null}
+                    {a.texto}
+                  </span>
+                  <BotonConfirmar
+                    accion={borrarAnotacion}
+                    campos={{ id: a.id }}
+                    objeto={`la anotación del ${cuando}`}
+                    aviso={`${
+                      a.peso_g !== null
+                        ? `Se borra la anotación y sus ${gramos(a.peso_g)} salen del total cosechado.`
+                        : "Se borra la anotación del diario."
+                    }${
+                      suyas.length === 1
+                        ? " También se borra su foto."
+                        : suyas.length > 1
+                          ? ` También se borran sus ${suyas.length} fotos.`
+                          : ""
+                    } No se puede deshacer.`}
+                  />
+                  {suyas.length > 0 ? (
+                    <ul className="fotos-anotacion" data-fotos={suyas.length}>
+                      {suyas.map((f, i) => {
+                        const mini = medidasMiniatura(f.ancho, f.alto);
+                        const cual = suyas.length > 1 ? `Foto ${i + 1} de ${suyas.length}` : "Foto";
+                        const de = `de la anotación del ${cuando} (${TIPOS_ANOTACION[a.tipo].toLowerCase()})`;
+                        return (
+                          <li key={f.id}>
+                            <a href={`/cultivos/fotos/${f.id}`}>
+                              {/* La foto sale de la base y pide sesión: no pasa por el optimizador de Next. */}
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={`/cultivos/fotos/${f.id}`}
+                                width={mini.ancho}
+                                height={mini.alto}
+                                loading="lazy"
+                                decoding="async"
+                                alt={`${cual} ${de}`}
+                              />
+                            </a>
+                            <BotonConfirmar
+                              accion={borrarFoto}
+                              campos={{ id: f.id }}
+                              objeto={`la ${cual.toLowerCase()} ${de}`}
+                              aviso="Se borra solo esta foto; la anotación se queda. No se puede deshacer."
+                            />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {anotacionesVistas.length < anotaciones.length ? (
+          <p className="meta" data-diario-recortado>
+            Las {anotacionesVistas.length} últimas de {anotaciones.length}.{" "}
+            <Link href={enlaceVista(ruta, {}, "profundo", "diario")}>Ver todas las anotaciones</Link>
+          </p>
+        ) : null}
+      </section>
+      ) : null}
+
+      {pintadas.has("caja") ? (
+        <section id="caja" data-caja={cultivo.estacion_nombre}>
+          <h2>Caja</h2>
+          {enCurso ? (
+            <p className="acciones-fila">
+              <EnlacePanel ruta={ruta} parametros={parametros} panel="consignas">
+                Consignas de la caja
+              </EnlacePanel>
+              <Link href={`/estaciones/${cultivo.estacion_id}`} className="boton secundario pequeno">
+                Ver la caja
+              </Link>
+            </p>
+          ) : null}
+          {enCurso ? (
+            <p data-en-caja>
+              Está en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+              {companeros.length === 0 ? (
+                ", sin compartirla: manda en sus consignas."
+              ) : (
+                <>
+                  , que comparte con{" "}
+                  {companeros.map((c, i) => (
+                    <span key={c.id}>
+                      {i > 0 ? (i === companeros.length - 1 ? " y " : ", ") : ""}
+                      <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link>
+                    </span>
+                  ))}
+                  .{" "}
+                  {cultivo.manda === 1 ? (
+                    <strong data-manda="si">Este cultivo manda en las consignas de la caja.</strong>
+                  ) : (
+                    <span data-manda="no">
+                      En las consignas manda «{queManda?.nombre ?? "otro cultivo"}»: los cambios de fase de este solo se
+                      anotan en su diario.
+                    </span>
+                  )}
+                </>
+              )}
+            </p>
+          ) : null}
+          {estancias.length > 1 ? (
+            <>
+              <h3>Cajas por las que ha pasado</h3>
+              <ol className="estancias" data-estancias>
+                {estancias.map((e) => (
+                  <li key={e.id}>
+                    <Link href={`/estaciones/${e.estacion_id}`}>{e.estacion_nombre}</Link>: del{" "}
+                    {fechaHora.format(new Date(e.desde * 1000))}{" "}
+                    {e.hasta === null ? "hasta hoy" : `al ${fechaHora.format(new Date(e.hasta * 1000))}`}
+                  </li>
+                ))}
+              </ol>
+              <p className="meta">
+                El clima y la comparación de este cultivo salen de las lecturas de cada caja mientras estuvo en ella.
+              </p>
+            </>
+          ) : null}
+          {profundo && enCurso ? (
+            <>
+              {companeros.length > 0 && cultivo.manda !== 1 ? <BotonMandar id={cultivo.id} /> : null}
+              <h3>Trasladar a otra caja</h3>
+              {destinos.length === 0 ? (
+                <Vacio>No hay otra caja dada de alta a la que trasladarlo.</Vacio>
+              ) : (
+                <>
+                  <p className="ayuda-seccion">
+                    Por ejemplo, si esta caja se avería. El cultivo conserva su diario, sus cosechas y el clima que
+                    tuvo aquí; desde el traslado, su clima es el de la caja nueva.
+                  </p>
+                  <FormularioTraslado id={cultivo.id} destinos={destinos} ahora={fechaHoraFormulario(ahora_s, zona)} />
+                </>
+              )}
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {pintadas.has("cerrar") ? (
+        <section id="cerrar">
+          <h2>Cerrar el cultivo</h2>
+          <p className="ayuda-seccion">
+            Al cerrarlo, deja libre su plaza en la estación. El diario se conserva y se puede seguir anotando.
+          </p>
+          <FormularioCierre id={cultivo.id} hoy={fechaFormulario(ahora_s, zona)} />
+        </section>
+      ) : null}
+
+      {pintadas.has("editar") ? (
+        <section id="editar">
+          <details className="editar-cultivo">
+            <summary>Editar los datos del cultivo</summary>
+            <FormularioCultivo
+              valores={{
+                id: cultivo.id,
+                nombre: cultivo.nombre,
+                especie: cultivo.especie,
+                sustrato: cultivo.sustrato,
+                sustrato_g: cultivo.sustrato_g,
+                inicio: fechaFormulario(cultivo.inicio, zona),
+                notas: cultivo.notas,
+              }}
+            />
+          </details>
+        </section>
+      ) : null}
+
+      {pintadas.has("borrar") ? (
+        <section id="borrar" className="zona-peligro">
+          <h2>Borrar el cultivo</h2>
+          <p className="ayuda-seccion">
+            Para limpiar un cultivo de prueba o uno dado de alta por error. Se borra con su diario, sus fotos y sus
+            cambios de fase programados, y no se puede deshacer. Las lecturas de la caja no se tocan. Si solo ha
+            terminado, mejor ciérralo: así se conserva.
+          </p>
+          <BotonConfirmar
+            accion={borrar}
+            campos={{ id: cultivo.id }}
+            etiqueta="Borrar el cultivo"
+            confirmar="Sí, borrar el cultivo"
+            objeto={`el cultivo «${cultivo.nombre}»`}
+            aviso={`Se borran sus ${anotaciones.length} ${anotaciones.length === 1 ? "anotación" : "anotaciones"}${
+              cultivo.cosechas > 0 ? ` (${gramos(cultivo.cosechado_g)} cosechados)` : ""
+            } y sus ${programaciones.length} ${programaciones.length === 1 ? "cambio de fase" : "cambios de fase"}. No se puede deshacer.`}
+          />
+        </section>
+      ) : null}
+
+      {cajaEnPanel ? (
+        <PanelDerecho id="consignas" titulo="Consignas" subtitulo={cajaEnPanel.nombre} ruta={ruta} parametros={parametros}>
+          {cultivo.manda !== 1 ? (
+            <p className="ayuda-seccion">
+              Este cultivo comparte la caja y no manda en sus consignas: lo que cambies aquí vale para todos los que
+              están en ella.
+            </p>
+          ) : null}
+          <SeccionConsignas estacion={cajaEnPanel} consignas={consignasDeCaja} />
+        </PanelDerecho>
+      ) : null}
+
+      <PieProfundidad vista={vista.vista} omitido={omitido} ruta={ruta} />
+    </>
+  );
+}

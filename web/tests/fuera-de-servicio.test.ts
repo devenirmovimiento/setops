@@ -150,8 +150,9 @@ describe("simulador fuera de servicio", () => {
     expect(e.actuadores.atomizador_a.bloqueo_restante_s).toBeGreaterThan(bloqueo - 62);
   });
 
-  it("corta la prueba y la pausa en curso, y mientras dura no admite ninguna de las dos", () => {
-    const e = simulada({ claveOta: TOKEN });
+  it("corta la prueba y la pausa en curso; un firmware anterior al 0.17.0 no deja probar mientras dura", () => {
+    const e = simulada({ claveOta: TOKEN, sinPruebaFuera: true });
+    expect(e.info().capacidades).not.toContain("prueba_fuera_de_servicio");
     e.pausar(600);
     e.cambiarServicio(true);
     expect(e.pausa()).toEqual({ activa: false, restante_s: 0 });
@@ -283,14 +284,21 @@ describe("API de la estación simulada y cliente", () => {
     expect(sim.estacion.fueraDeServicio).toBe(false);
   });
 
-  it("fuera de servicio no admite la pausa ni la prueba de salidas", async () => {
+  it("fuera de servicio no admite la pausa, pero sí la prueba de salidas, que enciende solo la suya", async () => {
     await cliente.cambiarServicio(true);
     await expect(cliente.pausar(600)).rejects.toMatchObject({ codigo: "fuera_de_servicio", estadoHttp: 409 });
-    await expect(cliente.probarSalida({ actuador: "ventilador", duracion_s: 5 }, TOKEN)).rejects.toMatchObject({
-      codigo: "fuera_de_servicio",
-      estadoHttp: 409,
-    });
+    expect((await cliente.info()).capacidades).toContain("prueba_fuera_de_servicio");
+    expect(await cliente.probarSalida({ actuador: "ventilador", duracion_s: 5 }, TOKEN)).toMatchObject({ activa: true });
+    expect(encendidos(sim.estacion)).toEqual(["ventilador"]);
+    // La caja sigue fuera de servicio: lo demás, apagado con ese motivo.
+    const estado = await cliente.estado();
+    expect(estado.fuera_de_servicio).toBe(true);
+    expect(estado.actuadores.ventilador).toMatchObject({ encendido: true, motivo: "prueba" });
+    expect(estado.actuadores.atomizador_a).toMatchObject({ encendido: false, motivo: "fuera_de_servicio" });
+    // Al acabar la prueba, todo apagado otra vez.
+    sim.estacion.paso(6);
     expect(encendidos(sim.estacion)).toEqual([]);
+    expect((await cliente.estado()).actuadores.ventilador).toMatchObject({ encendido: false, motivo: "fuera_de_servicio" });
     // Terminar una pausa que no hay sigue sin ser un error.
     expect((await cliente.reanudar()).activa).toBe(false);
   });
