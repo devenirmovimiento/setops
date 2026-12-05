@@ -566,6 +566,29 @@ describe("web contra el simulador", () => {
     expect(panel).not.toContain("Añadir una estación");
   });
 
+  it("/placas lista las dos placas y /placas/<id> enseña la placa, sus sensores y sus salidas", async () => {
+    const actual = (pagina: string) =>
+      /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/
+        .exec(pagina)?.[1]
+        .match(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)</)?.[1];
+    const lista = await html("/placas");
+    expect(/<title>([^<]*)<\/title>/.exec(lista)?.[1]).toBe("Placas · setops");
+    expect(actual(lista)).toBe("Placas");
+    expect(lista).toMatch(/<svg class="icono-nav" data-icono="placas"/);
+    expect([...lista.matchAll(/<li class="tarjeta tarjeta-placa" data-placa="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1", "caja2"]);
+    expect(lista).toContain("ESP32-D0WD-V3");
+    // caja2 tiene el SHT45 caído: sale como aviso en su tarjeta.
+    expect(lista).toContain('data-aviso="sensor:sht45"');
+    const ficha = await html(`/placas/${e.estaciones.caja2.id}?vista=profundo`);
+    expect(actual(ficha)).toBe("Placas");
+    expect([...ficha.matchAll(/<section id="(placa|sensores|salidas)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas"]);
+    expect(ficha).toMatch(/<tr data-sensor="sht45" data-responde="false"/);
+    expect(ficha).toMatch(/<tr data-sensor="scd40" data-responde="true"/);
+    expect([...ficha.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
+    expect(ficha).toContain(`href="/estaciones/${e.estaciones.caja2.id}/mantenimiento?vista=profundo#prueba"`);
+    expect((await e.pedir("/placas/999999")).status).toBe(404);
+  });
+
   it("/sistema tiene sus seis secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);

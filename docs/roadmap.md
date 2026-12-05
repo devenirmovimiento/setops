@@ -133,7 +133,7 @@ traslado, el panel derecho, el flujo de fases, las tareas, la actualización aut
 firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 - [x] Ficha de la placa en la API (`GET /api/placa`): chip, pines, bus I²C y sensores detectados
-- [ ] Sección «Placas»: cada placa con sus sensores y sus salidas
+- [x] Sección «Placas»: cada placa con sus sensores y sus salidas
 - [ ] Diagrama de conexión de cada estación, generado de su configuración y con el estado en vivo
 - [ ] Salud de los sensores y de la señal WiFi a lo largo del tiempo
 - [ ] Corrección de calibración por sensor (humedad y temperatura)

@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Sección «Placas» (`/placas` y `/placas/<id>`, en la barra lateral bajo «Mantenimiento y
+  configuración»): el hardware de cada estación en un solo sitio. La lista da de cada placa
+  el chip, la IP, el firmware, el tiempo encendida, la señal WiFi con palabras, cuántos
+  sensores responden y cuántas salidas tiene; la ficha, tres bloques: la placa (chip, red y
+  diagnóstico), sus sensores (configurado, detectado, dirección I²C o pin, serie, última
+  lectura con su hora y fallos, más las direcciones I²C desconocidas) y sus salidas (pin,
+  polaridad, PWM, instalada, estado y motivo, con el enlace a «Probar las salidas»). Avisa
+  de un sensor sin respuesta, de la señal floja y del firmware atrasado. Con la estación
+  desconectada o con un firmware sin la capacidad `placa` enseña lo que la web ya sabe y
+  dice qué falta y por qué. La ficha se pide a la placa como mucho una vez por minuto.
 - Cliente de la ficha de la placa (`ClienteEstacion.placa()`, `GET /api/placa`), con su
   validación, y el simulador la responde igual que el firmware (`--sin-placa` imita uno
   anterior al 0.19.0). Todavía sin pantalla: es la base de la sección «Placas».

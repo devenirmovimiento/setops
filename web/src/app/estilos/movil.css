@@ -123,6 +123,25 @@
   }
 }
 
+/* «Placas»: en pantallas estrechas el valor va debajo de su término, y sus enlaces se tocan bien. */
+@media (max-width: 40rem) {
+  .datos-placa {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .datos-placa dd {
+    margin-bottom: var(--espacio-3);
+  }
+
+  .enlaces-placa a,
+  .tarjeta-placa .tarjeta-cabecera a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 /* Hasta 56rem no hay sitio para la barra lateral: pasa arriba, con la marca y el botón
    «Menú» a la vista y lo demás plegado hasta que se pulsa (una casilla: sin JavaScript). */
 @media (max-width: 55.99rem) {

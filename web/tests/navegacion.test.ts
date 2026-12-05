@@ -83,6 +83,8 @@ describe("entradaActiva", () => {
     ["/estaciones/3/eventos", "mantenimiento-3"],
     ["/estaciones/3/quitar?x=1", "mantenimiento-3"],
     ["/informes?semana=2026-W48", "informes"],
+    ["/placas", "placas"],
+    ["/placas/3?vista=profundo", "placas"],
     ["/sistema#alertas", "sistema"],
     ["/cableado?variante=con-calentador", "sistema"],
   ])("%s es %s", (ruta, entrada) => {
@@ -141,6 +143,7 @@ describe("barra lateral", () => {
     expect(grupo(html, "mantenimiento")).toEqual([
       ["caja1", "/estaciones/3/mantenimiento"],
       ["caja2", "/estaciones/4/mantenimiento"],
+      ["Placas", "/placas"],
       ["Informes", "/informes"],
       ["Sistema", "/sistema"],
     ]);
@@ -152,6 +155,8 @@ describe("barra lateral", () => {
     expect(actuales(barra("/"))).toEqual(["Panel"]);
     expect(actuales(barra("/recetas"))).toEqual(["Recetas"]);
     expect(actuales(barra("/cableado"))).toEqual(["Sistema"]);
+    expect(actuales(barra("/placas"))).toEqual(["Placas"]);
+    expect(actuales(barra("/placas/4"))).toEqual(["Placas"]);
     expect(barra("/estaciones/4/historico")).toMatch(/aria-current="page"[^>]*data-entrada="estacion-4"|data-entrada="estacion-4"[^>]*aria-current="page"/);
     expect(barra("/estaciones/4/registro")).toMatch(/aria-current="page"[^>]*data-entrada="mantenimiento-4"|data-entrada="mantenimiento-4"[^>]*aria-current="page"/);
     expect(actuales(barra("/estaciones/4"))).toEqual(["caja2"]);
@@ -178,6 +183,7 @@ describe("barra lateral", () => {
       ["estacion-4", "PR"],
       ["mantenimiento-3", "C1"],
       ["mantenimiento-4", "PR"],
+      ["placas", "placas"],
       ["informes", "informes"],
       ["sistema", "sistema"],
     ]);

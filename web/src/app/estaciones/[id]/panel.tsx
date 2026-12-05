@@ -787,6 +787,12 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
       <div className="con-pestanas">
         <div className="contenido-pagina" data-pagina-estacion={pagina}>
+          {pagina === "mantenimiento" ? (
+            <p className="meta" data-enlace-placa>
+              El hardware de esta caja (la placa, sus sensores y sus salidas):{" "}
+              <Link href={enlaceVista(`/placas/${estacion.id}`, {}, vistaPedida)}>ficha de la placa</Link>.
+            </p>
+          ) : null}
           {pintados.length === 0 ? (
             <Vacio data-solo-profundo>
               «{titulo}» solo tiene contenido en profundidad.{" "}
