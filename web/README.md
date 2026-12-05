@@ -1544,7 +1544,7 @@ estación enlaza a su ficha.
   tiempo encendida, la señal WiFi con palabras además del número («−58 dBm (muy buena)»),
   cuántos sensores responden y cuántas salidas tiene instaladas. En profundidad, además la
   MAC, la red WiFi y el nombre mDNS.
-- **`/placas/<id>`**: la ficha, en tres bloques. **Placa**: lo de `GET /api/placa` (chip,
+- **`/placas/<id>`**: la ficha, en cuatro bloques. **Placa**: lo de `GET /api/placa` (chip,
   red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
   lazo); en profundidad, también los pines ocupados. **Sensores**: una fila por sensor
   (SHT45, SCD40, nivel del depósito y sonda del sustrato) con si está configurado, si se ha
@@ -1552,7 +1552,46 @@ estación enlaza a su ficha.
   número de serie y sus fallos desde el arranque; debajo, las direcciones I²C que contestan
   y no son de ningún sensor. **Salidas**: una fila por actuador con su pin, si está
   instalada, qué hace ahora y por qué, en profundidad su polaridad y su PWM, y el enlace a
-  «Probar las salidas».
+  «Probar las salidas». **Esquema de conexión**: el cableado de esa estación, dibujado de
+  su configuración (abajo).
+
+**El esquema de cada estación** (`/placas/<id>#esquema`). Lo dibuja el mismo generador que
+`/cableado` (`src/lib/cableado/`), pero no de una variante sino de la configuración de la
+estación, que `src/lib/esquema-placa.ts` saca de su ficha: las salidas instaladas, cada una
+en su pin y con un MOSFET o, si es activa a nivel bajo, un módulo de relé (IN, VCC, GND, NO
+y COM); el ventilador por PWM; los contactos de botón de los atomizadores por pulso; y el
+flotador y la sonda del sustrato si los lleva. Lo que la caja no tiene no se dibuja.
+
+- **Estado en vivo**: en el sitio del detalle de cada componente va una píldora con texto y
+  símbolo, además del color: `✓ responde`, `✕ no responde`, `● encendido al 60 %`,
+  `○ apagado`, `? sin datos`; el porqué de cada salida es el de la tabla «Salidas» y sale al
+  señalarla. Un recuadro «Bus I²C» dice qué direcciones contestaron al último escaneo y
+  cuál no es de ningún sensor. Con la estación desconectada el cableado sigue y el estado
+  queda en `? sin datos`.
+- **Dibujo y tabla enlazados** (`src/app/placas/esquema-enlazado.tsx`, el único JavaScript
+  del bloque): señalar un cable o un componente resalta su fila en «Conexiones» (y los
+  cables de ese componente), y señalar o enfocar una fila resalta su cable y lo que une; lo
+  señalado se dice además en texto bajo el dibujo. Con el teclado: el marco del dibujo
+  recibe el foco y las flechas recorren componentes y cables (Inicio y Fin, los extremos;
+  Intro lleva a la fila; Escape lo suelta), y el código de cada fila es un enlace a su
+  cable. El resaltado es más grosor, no solo otro color. Sin JavaScript se ven igual el
+  dibujo y la tabla, y el enlace de la fila sigue marcando su cable (`:target`).
+- **La tabla es la alternativa accesible del dibujo**: el SVG lleva `role="img"`, su título
+  y una descripción que remite a ella, y no tiene nada enfocable dentro.
+- **Discrepancias**, encima del dibujo, cuando lo configurado y lo detectado no cuadran: un
+  sensor configurado que no responde, el bus I²C averiado, una dirección I²C que no es de
+  ningún sensor, y una salida instalada en un pin que usa otra cosa o que solo es de
+  entrada (GPIO 34–39). Cada una enlaza a su apartado de `docs/problemas.md` o
+  `docs/hardware.md`, o a «Probar las salidas». Con la estación desconectada no sale
+  ninguna: serían de datos viejos.
+- **Descargar o imprimir**: `GET /placas/<id>/esquema.svg` da el SVG de esa caja (con
+  `?descargar=1`, como archivo `esquema-<nombre>.svg`). Lleva el cableado, sin el estado, y
+  sus colores de respaldo, así que se ve igual fuera de la web.
+- Sin la ficha (firmware anterior al 0.19.0) se dibuja con lo que da el estado y se dice
+  qué se supone (pines de fábrica, sin PWM); sin ficha ni estado no se dibuja nada
+  inventado y se enlaza a `/cableado`.
+- El nombre de la estación y lo que llega de la placa se escapan antes de entrar en el SVG
+  (`escapar` en `svg.ts`). Tests: `tests/esquema-placa.test.ts`.
 
 **Avisos** (en la tarjeta y en la ficha): la estación no responde, el bus I²C está averiado,
 un sensor no responde, la señal WiFi es floja (por debajo de −70 dBm) y el firmware está
@@ -1580,9 +1619,15 @@ condensador— y la tabla de cables, en cinco variantes que se eligen con `?vari
 `base` (sin calentador), `con-calentador`, `atomizador-por-pulso`, `sensor-deposito`
 (la base más el flotador opcional del depósito en el GPIO 32) y `sonda-sustrato` (la base
 más la sonda DS18B20 opcional del sustrato en el GPIO 4, con su resistencia de 4,7 kΩ). Es una propuesta a
-confirmar con las piezas reales, como el resto de `docs/hardware.md`.
+confirmar con las piezas reales, como el resto de `docs/hardware.md`. Es la referencia
+genérica: el esquema de cada estación tal como está montada está en su ficha de «Placas»
+(arriba), y la página enlaza a las de las estaciones dadas de alta.
 
-Todo sale de `src/lib/cableado/datos.ts`, donde los GPIO se escriben una sola vez:
+Todo sale de `src/lib/cableado/datos.ts`, donde los GPIO se escriben una sola vez. El
+generador dibuja una **configuración** (`Configuracion`: salidas instaladas con su
+polaridad y su PWM, opcionales y pines; `esquemaDe`, `esquemaSvgDe`, `tablaDe`) y cada
+variante es una configuración concreta (`configuracionDe`), así que el dibujo no está
+duplicado entre `/cableado` y las fichas.
 `svg.ts` dibuja el esquema (SVG sin dependencias, con los colores de `estilos/variables.css`),
 `tabla.ts` saca la tabla y `npm run esquemas` escribe los mismos esquemas en
 `docs/esquemas/` (tres SVG y `conexiones.md`), que se versionan. Tras cambiar los datos,

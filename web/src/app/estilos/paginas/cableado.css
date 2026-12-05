@@ -1,4 +1,4 @@
-/* 5. Páginas · Página /cableado: el esquema y la tabla de conexiones. */
+/* 5. Páginas · Página /cableado y bloque «Esquema de conexión» de /placas/<id>: el esquema y la tabla de conexiones. */
 
 /* Página /cableado: el esquema (SVG generado, en línea) y la tabla de conexiones. */
 /* main es una rejilla: sin esto, el esquema ensancha la página en el móvil en vez de desplazarse. */
@@ -41,4 +41,46 @@
   margin-right: var(--espacio-3);
   border-radius: var(--radio-pequeno);
   vertical-align: middle;
+}
+
+/* Esquema de una estación (/placas/<id>): el dibujo, lo señalado en texto y la tabla, que se
+   resaltan a la vez (src/app/placas/esquema-enlazado.tsx). Dentro del SVG el resaltado es
+   más grosor (reglas de src/lib/cableado/svg.ts); en la tabla, fondo y contorno. */
+.esquema-enlazado {
+  display: grid;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.esquema-enlazado h3 {
+  margin: var(--espacio-3) 0 0;
+}
+
+.senalado-esquema {
+  margin: 0;
+  min-height: 1.5em;
+}
+
+.conexiones th.cable {
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+.conexiones tr[data-resaltado] {
+  background: var(--musgo-claro);
+  outline: 2px solid var(--musgo);
+  outline-offset: -2px;
+}
+
+.conexiones tr[data-resaltado] th.cable {
+  font-weight: 700;
+}
+
+.discrepancias .mirar {
+  font-weight: 400;
+}
+
+.acciones-esquema {
+  gap: var(--espacio-2) var(--espacio-5);
+  font-size: var(--letra-pequena);
 }

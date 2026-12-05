@@ -1,6 +1,6 @@
 // Tabla de conexiones de una caja, sacada de los mismos datos que el esquema.
 
-import { CABLES, VARIANTES, buscarBorne, datosVariante, esquema, type ColorCable, type Variante } from "./datos";
+import { CABLES, VARIANTES, buscarBorne, datosVariante, esquema, type ColorCable, type Esquema, type Variante } from "./datos";
 
 export interface FilaConexion {
   de: string;
@@ -10,11 +10,16 @@ export interface FilaConexion {
   nota: string;
   etiqueta: string;
   color: ColorCable;
+  /** Posición del cable en el esquema: con ella sale el `id` de su trazado (`idCable`). */
+  indice: number;
+  /** `id` de los componentes que une: lo que enlaza la fila con el dibujo. */
+  deComponente: string;
+  aComponente: string;
 }
 
-function nombreExtremo(e: ReturnType<typeof esquema>, extremo: string): string {
+function nombreExtremo(e: Esquema, extremo: string): string {
   const encontrado = buscarBorne(e, extremo);
-  if (!encontrado) throw new Error(`El extremo ${extremo} no existe en la variante ${e.variante}`);
+  if (!encontrado) throw new Error(`El extremo ${extremo} no existe en el esquema ${e.variante ?? "de esta configuración"}`);
   const { componente, borne } = encontrado;
   // Las bornas de reparto solo tienen un borne, que se llama como ellas.
   return componente.tipo === "borna" ? componente.nombre : `${componente.nombre} · ${borne.rotulo}`;
@@ -22,14 +27,21 @@ function nombreExtremo(e: ReturnType<typeof esquema>, extremo: string): string {
 
 /** Una fila por cable: de dónde sale, adónde va, qué cable es y qué hay que tener en cuenta. */
 export function tablaConexiones(variante: Variante): FilaConexion[] {
-  const e = esquema(variante);
-  return e.conexiones.map((c) => ({
+  return tablaDe(esquema(variante));
+}
+
+/** La tabla de un esquema cualquiera (el de una estación, en /placas/<id>). */
+export function tablaDe(e: Esquema): FilaConexion[] {
+  return e.conexiones.map((c, indice) => ({
     de: nombreExtremo(e, c.de),
     a: nombreExtremo(e, c.a),
     cable: `${c.etiqueta} (${CABLES[c.cable]})`,
     nota: c.nota ?? "",
     etiqueta: c.etiqueta,
     color: c.cable,
+    indice,
+    deComponente: c.de.split(".")[0],
+    aComponente: c.a.split(".")[0],
   }));
 }
 

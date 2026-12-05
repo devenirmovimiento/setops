@@ -11,6 +11,7 @@ import { AutoRefresco } from "../../componentes/auto-refresco";
 import { EstadoConexion } from "../../componentes/avisos";
 import { Migas } from "../../componentes/migas";
 import { FranjaVista, PieProfundidad } from "../../componentes/vista";
+import { BloqueEsquema } from "../esquema";
 import { AvisosPlaca, BloquePlaca, BloqueSalidas, BloqueSensores, NotaSinFicha, OMITIDO_FICHA, rutaPlaca } from "../piezas";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +31,8 @@ export async function generateMetadata({ params }: Pick<Parametros, "params">): 
 }
 
 /**
- * La ficha de una placa en tres bloques: la placa (chip, red y diagnóstico), sus sensores y
- * sus salidas. Con la estación desconectada o con un firmware sin la capacidad `placa`
+ * La ficha de una placa en cuatro bloques: la placa (chip, red y diagnóstico), sus sensores,
+ * sus salidas y su esquema de conexión, dibujado de su configuración. Con la estación desconectada o con un firmware sin la capacidad `placa`
  * enseña lo que la web ya sabe y dice qué falta y por qué.
  */
 export default async function FichaDePlaca({ params, searchParams }: Parametros) {
@@ -64,12 +65,14 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
         <Link href={enlaceVista(rutaPagina(estacion.id, "ahora"), {}, vistaPedida)}>Cómo está ahora la caja</Link>
         <Link href={enlaceVista(rutaPagina(estacion.id, "mantenimiento"), {}, vistaPedida)}>Mantenimiento</Link>
         <Link href={enlaceVista(rutaPagina(estacion.id, "configuracion"), {}, "profundo")}>Configuración</Link>
+        <a href="#esquema">Su esquema de conexión</a>
         <Link href="/cableado">Cableado de una caja</Link>
       </p>
 
       <BloquePlaca datos={datos} vista={vista.vista} zona={zona} />
       <BloqueSensores datos={datos} vista={vista.vista} zona={zona} />
       <BloqueSalidas datos={datos} vista={vista.vista} zona={zona} />
+      <BloqueEsquema datos={datos} vista={vista.vista} zona={zona} />
 
       <PieProfundidad vista={vista.vista} omitido={OMITIDO_FICHA} ruta={ruta} />
     </>
