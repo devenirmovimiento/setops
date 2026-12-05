@@ -9,6 +9,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { mover } from "../cultivos/acciones";
+import { useConfirmacion } from "./dialogo-confirmar";
 
 interface Arrastrado {
   id: string;
@@ -28,6 +29,7 @@ function destinoDe(e: DragEvent, arrastrado: Arrastrado | null): HTMLElement | n
 export function ArrastrarCultivos() {
   const router = useRouter();
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
+  const { confirmar, dialogo } = useConfirmacion();
 
   useEffect(() => {
     let arrastrado: Arrastrado | null = null;
@@ -60,16 +62,19 @@ export function ArrastrarCultivos() {
         if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
       }
     };
-    const alSoltar = (e: DragEvent) => {
+    const alSoltar = async (e: DragEvent) => {
       const zona = destinoDe(e, arrastrado);
       const cultivo = arrastrado;
       terminar();
       if (!zona || !cultivo) return;
       e.preventDefault();
       const destino = zona.dataset.cajaNombre ?? "esa caja";
-      if (!window.confirm(`¿Trasladar «${cultivo.nombre}» a «${destino}»? Su clima anterior se conserva y, si va a mandar allí, se lleva las consignas de su caja.`)) {
-        return;
-      }
+      const aceptado = await confirmar({
+        titulo: `¿Trasladar «${cultivo.nombre}» a «${destino}»?`,
+        texto: "Su clima anterior se conserva y, si va a mandar allí, se lleva las consignas de su caja.",
+        confirmar: "Trasladar",
+      });
+      if (!aceptado) return;
       const datos = new FormData();
       datos.set("id", cultivo.id);
       datos.set("destino", zona.dataset.soltarCaja!);
@@ -94,11 +99,14 @@ export function ArrastrarCultivos() {
       document.removeEventListener("dragend", terminar);
       terminar();
     };
-  }, [router]);
+  }, [router, confirmar]);
 
   return (
-    <p className={mensaje ? (mensaje.ok ? "resultado-arrastre" : "resultado-arrastre error") : "solo-lector"} role="status" data-resultado-arrastre>
+    <>
+      {dialogo}
+      <p className={mensaje ? (mensaje.ok ? "resultado-arrastre" : "resultado-arrastre error") : "solo-lector"} role="status" data-resultado-arrastre>
       {mensaje?.texto ?? ""}
     </p>
+    </>
   );
 }

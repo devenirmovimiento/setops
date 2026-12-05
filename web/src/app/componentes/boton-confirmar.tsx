@@ -1,12 +1,14 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { DialogoConfirmar } from "./dialogo-confirmar";
 
 /**
- * Confirmación en dos pasos para lo que no se puede deshacer (borrar una anotación, una
- * receta o un perfil propio, cancelar un cambio de fase). Funciona sin JavaScript: es un
- * `<details>` cerrado cuyo `summary` («Borrar…») solo lo abre; dentro van lo que se
- * pierde y el botón que de verdad envía el formulario a la acción de servidor.
- *
- * No tiene estado ni hooks, así que vale tanto en componentes de servidor como de cliente.
+ * Botón que pregunta antes de hacer lo que no se puede deshacer (borrar una anotación, una
+ * receta o un perfil propio, cancelar un cambio de fase) y envía un formulario a una acción
+ * de servidor. Con JavaScript abre el modal de confirmación (dialogo-confirmar.tsx). Sin
+ * JavaScript sigue funcionando: es un `<details>` cuyo `summary` («Borrar…») despliega lo
+ * que se pierde y el botón que envía.
  */
 export function BotonConfirmar({
   accion,
@@ -15,12 +17,13 @@ export function BotonConfirmar({
   aviso,
   etiqueta = "Borrar",
   confirmar = "Sí, borrar",
+  peligro = true,
 }: {
   /** Acción de servidor que recibe el formulario. */
   accion: (datos: FormData) => void | Promise<void>;
   /** Campos ocultos que se envían con el formulario (el id, normalmente). */
   campos: Record<string, string | number>;
-  /** Lo que se borra, para el nombre accesible: «la anotación del 3 dic, 10:15». */
+  /** Lo que se borra, para el nombre accesible y el título: «la anotación del 3 dic, 10:15». */
   objeto: string;
   /** Lo que se pierde, visible al abrir la confirmación. */
   aviso: ReactNode;
@@ -28,21 +31,47 @@ export function BotonConfirmar({
   etiqueta?: string;
   /** Texto del botón que envía («Sí, borrar»). */
   confirmar?: string;
+  /** El botón que confirma va en rojo. */
+  peligro?: boolean;
 }) {
+  const [abierto, setAbierto] = useState(false);
   return (
-    <details className="boton-confirmar">
-      <summary aria-label={`${etiqueta} ${objeto}`}>{`${etiqueta}…`}</summary>
-      <div className="confirmacion">
-        <p>{aviso}</p>
-        <form action={accion}>
-          {Object.entries(campos).map(([nombre, valor]) => (
-            <input key={nombre} type="hidden" name={nombre} value={valor} />
-          ))}
-          <button type="submit" className="peligro pequeno" aria-label={`${confirmar}: ${objeto}`}>
-            {confirmar}
-          </button>
-        </form>
-      </div>
-    </details>
+    <>
+      <details className="boton-confirmar">
+        <summary
+          aria-label={`${etiqueta} ${objeto}`}
+          // Con JavaScript, el modal en vez del desplegable.
+          onClick={(e) => {
+            e.preventDefault();
+            setAbierto(true);
+          }}
+        >{`${etiqueta}…`}</summary>
+        <div className="confirmacion">
+          <p>{aviso}</p>
+          <form action={accion}>
+            {Object.entries(campos).map(([nombre, valor]) => (
+              <input key={nombre} type="hidden" name={nombre} value={valor} />
+            ))}
+            <button type="submit" className="peligro pequeno" aria-label={`${confirmar}: ${objeto}`}>
+              {confirmar}
+            </button>
+          </form>
+        </div>
+      </details>
+      {abierto ? (
+        <DialogoConfirmar
+          titulo={`¿${etiqueta} ${objeto}?`}
+          confirmar={confirmar}
+          cancelar="No, volver"
+          peligro={peligro}
+          accion={accion}
+          campos={campos}
+          alConfirmar={() => setAbierto(false)}
+          alCancelar={() => setAbierto(false)}
+        >
+          <p>{aviso}</p>
+        </DialogoConfirmar>
+      ) : null}
+    </>
   );
 }

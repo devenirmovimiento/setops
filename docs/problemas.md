@@ -324,8 +324,8 @@ y escribe la contraseña actual.
 Es otra cosa distinta:
 
 - La página `/entrar` pide `SETOPS_CLAVE`, la contraseña de acceso a la web.
-- «Probar las salidas» y «Actualizar el firmware» piden la contraseña de actualización en
-  cada envío, haya token o no.
+- «Probar las salidas» y «Actualizar el firmware» usan la contraseña de actualización, haya
+  token o no: la web la pide solo si no la tiene guardada.
 
 Origen: [api.md](api.md) («Autenticación»), [firmware/README.md](../firmware/README.md)
 («Proteger los cambios con la contraseña») y [web/README.md](../web/README.md)

@@ -12,7 +12,7 @@ export function SeccionPrueba({
   estado,
   conexion,
 }: {
-  estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
+  estacion: Pick<Estacion, "id" | "capacidades" | "version_api"> & Partial<Pick<Estacion, "tiene_clave_ota">>;
   /** El último estado leído; `null` si aún no hay ninguno. */
   estado: EstadoEstacion | null;
   conexion: Conexion;
@@ -35,7 +35,7 @@ export function SeccionPrueba({
         <strong>Enciende la salida de verdad y sin mirar los sensores.</strong> El calentador calienta y los
         atomizadores vibran aunque no haya agua: pruébalos con el depósito lleno y la caja a la vista. Por eso dura
         como mucho 5 s (10 s el ventilador), solo se prueba una salida cada vez, hay que esperar 1 min para repetir la
-        misma y pide siempre la contraseña de actualización.
+        misma. La estación exige su contraseña de actualización; la web pone la que tiene guardada.
       </p>
       {incompatible ? (
         <NoDisponible>No se pueden probar las salidas de esta estación desde la web: {incompatible}.</NoDisponible>
@@ -58,6 +58,7 @@ export function SeccionPrueba({
           ) : null}
           <FormularioPrueba
             estacionId={estacion.id}
+            tieneClave={estacion.tiene_clave_ota === true}
             estado={estado}
             fueraPermitida={tieneCapacidad(estacion, CAPACIDADES.prueba_fuera_de_servicio)}
           />

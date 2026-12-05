@@ -52,6 +52,7 @@ import {
   clienteDe,
   guardarToken,
   NombreWebInvalido,
+  claveOtaDe,
   guardarClaveOta,
   ponerOtaAuto,
   otrasConNombre,
@@ -752,9 +753,10 @@ export interface EstadoAccionPrueba {
 
 /**
  * Prueba de una salida (`POST /api/prueba`): `prueba` es `<actuador>:<modo>`, con los modos
- * de `PRUEBAS_DEL_PANEL`. La contraseña de actualización llega en el formulario y solo se
- * usa para esta petición: no se guarda ni se anota. Deja un evento y sondea la estación
- * para que el panel enseñe ya la salida encendida.
+ * de `PRUEBAS_DEL_PANEL`. La contraseña de actualización que pide la estación es la que la
+ * web tiene guardada o, si no la tiene (o se escribe otra), la del formulario, que con
+ * `recordar` se guarda si la estación la acepta. Nunca se anota. Deja un evento y sondea la
+ * estación para que el panel enseñe ya la salida encendida.
  */
 export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: FormData): Promise<EstadoAccionPrueba> {
   await exigirSesion();
@@ -777,15 +779,20 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
     ? validarPrueba({ actuador, duracion_s: pedida.duracion_s, repeticiones: pedida.repeticiones })
     : null;
   if (!leida?.ok) return respuesta(false, `${nada}: esa prueba no existe.`);
-  const clave = datos.get("clave");
-  if (typeof clave !== "string" || clave === "") {
-    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+  // La estación pide su contraseña de actualización en cada prueba. Si la web la tiene
+  // guardada (para actualizar el firmware), la pone ella: no hay que escribirla.
+  const escrita = String(datos.get("clave") ?? "");
+  const clave = escrita || claveOtaDe(estacion.id);
+  if (!clave) {
+    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`);
   }
 
   const nombre = NOMBRES_ACTUADOR[leida.actuador] ?? leida.actuador;
   const prueba = { actuador: leida.actuador, duracion_s: leida.duracion_s, repeticiones: leida.repeticiones };
   try {
     await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).probarSalida(prueba, clave);
+    // La estación la ha aceptado: si se pidió, la web la recuerda para las siguientes.
+    if (escrita && datos.get("recordar") === "si") guardarClaveOta(estacion.id, escrita);
     try {
       anotarPruebaSalida(estacion.id, prueba);
     } catch (e) {

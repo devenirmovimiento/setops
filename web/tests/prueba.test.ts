@@ -19,7 +19,7 @@ import {
 } from "@/lib/api-estacion/prueba";
 import { CAPACIDADES, IDS_ACTUADOR, type Prueba } from "@/lib/api-estacion/tipos";
 import { abrirBaseDeDatos } from "@/lib/db";
-import { buscarEstacion, guardarEstacion, guardarToken, type Estacion } from "@/lib/estaciones";
+import { buscarEstacion, claveOtaDe, guardarEstacion, guardarToken, type Estacion } from "@/lib/estaciones";
 import { listarEventos, type Evento } from "@/lib/eventos";
 import { EstacionSimulada, arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
 
@@ -445,7 +445,7 @@ describe("panel: sección, acción y evento", () => {
     return JSON.stringify(tablas.map((t) => [t.name, db.prepare(`SELECT * FROM "${t.name}"`).all()]));
   }
 
-  function seccion(e: Pick<Estacion, "id" | "capacidades" | "version_api">, conexion: "conectada" | "desconectada" = "conectada") {
+  function seccion(e: Pick<Estacion, "id" | "capacidades" | "version_api"> & Partial<Pick<Estacion, "tiene_clave_ota">>, conexion: "conectada" | "desconectada" = "conectada") {
     return renderToStaticMarkup(createElement(SeccionPrueba, { estacion: e, estado: sim.estacion.estado(), conexion }));
   }
 
@@ -462,6 +462,35 @@ describe("panel: sección, acción y evento", () => {
     expect(viejo).toContain('data-prueba-fuera="no"');
     expect(botones(viejo).every((b) => b.includes("disabled"))).toBe(true);
     expect(viejo).toContain("caja fuera de servicio");
+  });
+
+  it("con la contraseña guardada en la web no se pide: la prueba se envía con ella; escrita con «recordar», se guarda si vale", async () => {
+    const { probarSalida } = await import("@/app/estaciones/[id]/acciones");
+    // Sin guardar y sin escribir: no se enciende nada y se pide (una vez).
+    const sin = await probarSalida(null, formulario("ventilador:encender", null));
+    expect(sin.ok).toBe(false);
+    expect(sin.mensaje).toContain("escribe la contraseña");
+    expect(seccion(estacion)).toContain('data-clave="pedida"');
+    expect(seccion(estacion)).toMatch(/<input id="prueba-clave"[^>]*required/);
+    // Una mala con «recordar» no se guarda.
+    const mala = formulario("ventilador:encender", "otra-clave-distinta");
+    mala.set("recordar", "si");
+    expect((await probarSalida(null, mala)).ok).toBe(false);
+    expect(claveOtaDe(estacion.id, db)).toBeNull();
+    // La buena con «recordar» se guarda…
+    const buena = formulario("ventilador:encender");
+    buena.set("recordar", "si");
+    expect((await probarSalida(null, buena)).ok).toBe(true);
+    expect(claveOtaDe(estacion.id, db)).toBe(CLAVE);
+    // …y desde entonces basta el botón: otra salida, sin escribir nada.
+    sim.estacion.paso(12);
+    const sola = await probarSalida(null, formulario("calentador:encender", null));
+    expect(sola.ok).toBe(true);
+    const conClave = seccion({ ...estacion, tiene_clave_ota: true });
+    expect(conClave).toContain('data-clave="guardada"');
+    expect(conClave).not.toMatch(/<input id="prueba-clave"[^>]*required/);
+    // La contraseña no queda en los eventos.
+    expect(JSON.stringify(eventos())).not.toContain(CLAVE);
   });
 
   it("la sección sale solo con la capacidad, con la advertencia, la contraseña y los dos botones por salida", () => {

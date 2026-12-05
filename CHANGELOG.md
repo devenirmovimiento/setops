@@ -11,6 +11,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- «Probar las salidas» ya no pide la contraseña de actualización si la web la tiene
+  guardada; si no, se escribe una vez y la web la recuerda.
+- Modal de confirmación reutilizable (`dialogo-confirmar.tsx`: `DialogoConfirmar`,
+  `useConfirmacion` y `BotonConfirmar`): lo usan los borrados y los arrastres, en lugar del
+  `confirm` del navegador. Sin JavaScript, `BotonConfirmar` sigue siendo un desplegable.
 - Tareas (`/tareas`): lo que hay que hacer en los cultivos, el mantenimiento de las cajas,
   las compras y la preparación de sustrato. Con fecha, repetición cada N días, posponer, y
   ligadas a un cultivo o a una estación; se ven también en el panel de inicio, en el
