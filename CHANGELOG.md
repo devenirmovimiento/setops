@@ -11,6 +11,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Gráficas del histórico: al pasar el ratón o tocarlas, una línea vertical y una etiqueta
+  con la hora y el valor del punto más cercano (y el de la segunda serie, si la hay). Es
+  una capa cliente sobre el SVG del servidor: sin JavaScript la gráfica no cambia, y el
+  resumen en texto y la tabla por horas siguen siendo la alternativa accesible.
 - Polaridad de las salidas (firmware 0.16.0, capacidad `polaridad`): bloque «Polaridad de
   las salidas» en los ajustes de la instalación, con una casilla por salida, el aviso de
   que con un relé activo a nivel bajo la carga va al borne NO, una casilla de confirmación

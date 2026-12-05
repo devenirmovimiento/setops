@@ -251,3 +251,40 @@ export function posicionarMarcas<M extends { t: number }>(
     .sort((a, b) => a.t - b.t)
     .map((m) => ({ ...m, x: x0 + ((m.t - desde_s) / (hasta_s - desde_s)) * ancho }));
 }
+
+/**
+ * Punto con dato más cercano al instante `t`, para leer la gráfica al pasar el puntero.
+ * No mira el orden de la serie y salta los nulos. Si el más cercano está a más de
+ * `distanciaMax_s` (un hueco de la serie: estación caída, web apagada), devuelve `null`
+ * para no dar como valor de ese instante uno de otra hora. A igual distancia gana el
+ * anterior. Sin ningún punto con dato, `null`.
+ */
+export function puntoMasCercano(
+  serie: PuntoSerie[],
+  t: number,
+  distanciaMax_s = Infinity,
+): { t: number; v: number } | null {
+  let mejor: { t: number; v: number } | null = null;
+  let distancia = Infinity;
+  for (const p of serie) {
+    if (p.v === null || !Number.isFinite(p.v)) continue;
+    const d = Math.abs(p.t - t);
+    if (d < distancia || (d === distancia && mejor !== null && p.t < mejor.t)) {
+      mejor = { t: p.t, v: p.v };
+      distancia = d;
+    }
+  }
+  return mejor !== null && distancia <= distanciaMax_s ? mejor : null;
+}
+
+/** «3 dic, 14:00» en el reloj de `zona`. */
+export function fechaHora(t: number, zona: string): string {
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: zona,
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(t * 1000));
+}

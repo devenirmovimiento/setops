@@ -619,7 +619,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Los ratos sin datos (estación apagada, o web apagada sin que la placa los guardara:
   ver «Huecos rellenados con el historial de la placa») salen como huecos. Bajo cada gráfica,
   en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
-  desplegable con la media de cada hora, para quien no ve la gráfica.
+  desplegable con la media de cada hora, para quien no ve la gráfica. Con JavaScript, al
+  pasar el ratón o tocar la gráfica, una línea vertical y una etiqueta dan la hora y el
+  valor del punto más cercano (`src/app/componentes/lectura-grafica.tsx`, con
+  `puntoMasCercano` de `src/lib/grafica.ts`; en un hueco no dice nada). La capa es
+  decorativa y no es una región viva: la alternativa accesible siguen siendo el resumen y
+  la tabla. Con el dedo, el desplazamiento vertical de la página sigue funcionando.
 - **Qué hace cada actuador** (`src/lib/explicacion.ts`, función pura `explicarActuador`): a
   partir del motivo que manda el firmware (docs/api.md, «Motivos»), las lecturas y las
   consignas, una frase con su valor y su umbral: «Nebulizando desde hace 40 s: la humedad
@@ -1479,7 +1484,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
-| `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) |
+| `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
 | `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
