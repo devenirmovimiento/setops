@@ -4,7 +4,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { aplicarMigraciones } from "./migraciones";
+import { aplicarMigraciones, prepararConexion } from "./migraciones";
 
 /**
  * Ruta del archivo, por orden: `SETOPS_DB` (una ruta), `DATABASE_URL` si es de SQLite
@@ -37,7 +37,7 @@ const global_ = globalThis as unknown as { __setopsDb?: DatabaseSync };
 export function abrirBaseDeDatos(ruta: string): DatabaseSync {
   if (ruta !== ":memory:") mkdirSync(path.dirname(ruta), { recursive: true });
   const db = new DatabaseSync(ruta);
-  db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+  prepararConexion(db);
   aplicarMigraciones(db);
   return db;
 }

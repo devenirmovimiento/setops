@@ -144,9 +144,10 @@ describe("migraciones", () => {
       const modulo = pathToFileURL(fileURLToPath(new URL("../src/lib/db/migraciones.ts", import.meta.url))).href;
       const guion = `
         const { DatabaseSync } = await import("node:sqlite");
-        const { aplicarMigraciones } = await import(${JSON.stringify(modulo)});
+        const { aplicarMigraciones, prepararConexion } = await import(${JSON.stringify(modulo)});
         const db = new DatabaseSync(process.argv[1]);
-        db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
+        // Como abrirBaseDeDatos: pasar a WAL con varios procesos a la vez se reintenta.
+        prepararConexion(db);
         aplicarMigraciones(db);
         db.close();
       `;

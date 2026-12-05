@@ -489,6 +489,28 @@ export const MIGRACIONES: Migracion[] = [
   },
 ];
 
+/**
+ * Abre la conexión como la quiere la web: espera hasta 5 s si otra tiene el candado, modo
+ * WAL y claves foráneas. Pasar una base nueva a WAL pide un candado exclusivo que SQLite no
+ * siempre espera con `busy_timeout` (si otro proceso la está abriendo a la vez responde
+ * «database is locked» al momento), así que ese paso se reintenta aquí durante unos segundos.
+ */
+export function prepararConexion(db: DatabaseSync): void {
+  db.exec("PRAGMA busy_timeout = 5000;");
+  const limite = Date.now() + 15_000;
+  for (;;) {
+    try {
+      db.exec("PRAGMA journal_mode = WAL;");
+      break;
+    } catch (e) {
+      if (!/locked|busy/i.test((e as Error).message) || Date.now() > limite) throw e;
+      // Espera corta y síncrona: esto pasa al arrancar, antes de atender nada.
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 + Math.floor(Math.random() * 50));
+    }
+  }
+  db.exec("PRAGMA foreign_keys = ON;");
+}
+
 export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = MIGRACIONES): number[] {
   // Con varios procesos abriendo la misma base a la vez (la web y un script, o los workers
   // de vitest), uno espera al otro en vez de fallar al instante con SQLITE_BUSY.
