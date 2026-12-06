@@ -11,10 +11,13 @@ import { NavLateral } from "@/app/componentes/nav-lateral";
 import { Resaltado } from "@/app/componentes/resaltado";
 import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
 import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
+import { GraficaDistribucion } from "@/app/componentes/grafica-distribucion";
+import { MapaCalor } from "@/app/componentes/mapa-calor";
 import { ListaTareas } from "@/app/componentes/tareas";
 import type { NodoFlujo } from "@/lib/flujo";
 import type { PuntoHistorico } from "@/lib/historico";
 import { construirLineaDeVida } from "@/lib/linea-de-vida";
+import { distribucion, escalaCalor, histograma, intervalosPara, mapaDeCalor, type Muestra } from "@/lib/patrones";
 import type { Programacion } from "@/lib/programaciones";
 import type { TareaConNombres } from "@/lib/tareas";
 import { EjemploAvisoTemporal, EjemploBotonConfirmar, EjemploConfirmacion, EjemploPaleta } from "./ejemplos-cliente";
@@ -114,6 +117,33 @@ const PUNTOS: PuntoHistorico[] = Array.from({ length: 96 }, (_, i) => {
     calentador_on: null,
   };
 });
+
+/** Medias horarias de diez días para el mapa de calor: la caja se seca cada tarde. */
+const HORAS_MAPA: PuntoHistorico[] = Array.from({ length: 10 * 24 }, (_, i) => {
+  const hora = i % 24;
+  const tarde = hora >= 14 && hora <= 17;
+  return {
+    ...PUNTOS[0],
+    t: AHORA_S - 10 * DIA_S + i * 3_600,
+    humedad_pct: i >= 100 && i < 103 ? null : (tarde ? 84 : 90) + ((i * 7) % 5) * 0.6,
+    // El segundo día aún no había consigna guardada.
+    hr_objetivo_pct: i >= 24 && i < 48 ? null : 90,
+  };
+});
+const VENTANA_MAPA = { desde_s: AHORA_S - 10 * DIA_S, hasta_s: AHORA_S };
+const MAPA = mapaDeCalor(HORAS_MAPA, "humedad", VENTANA_MAPA, ZONA);
+const ESCALA_MAPA = escalaCalor(
+  MAPA.filas.flatMap((f) => f.celdas.flatMap((c) => (c.v === null ? [] : [c.v]))),
+  1,
+);
+
+/** Minutos en cada valor de humedad, para el histograma. */
+const MUESTRAS: Muestra[] = Array.from({ length: 60 }, (_, i) => {
+  const v = 84 + i * 0.2;
+  return { v, n: Math.round(400 * Math.exp(-(((v - 90.5) / 2.2) ** 2))) + (i < 8 ? 40 : 0), posicion: v < 87 ? "debajo" : v > 93 ? "encima" : "dentro" };
+});
+const INTERVALOS = intervalosPara(84, 95.8, 1);
+const BARRAS = histograma(MUESTRAS, INTERVALOS);
 
 const tarea = (id: number, datos: Partial<TareaConNombres> & Pick<TareaConNombres, "titulo">): TareaConNombres => ({
   id,
@@ -1152,6 +1182,49 @@ export default async function Catalogo({
               { t: AHORA_S - DIA_S / 2, tipo: "fase", texto: "Fase: fructificación", estacion_id: 1 },
               { t: AHORA_S - DIA_S / 4, tipo: "alerta", texto: "Alerta: humedad baja", estacion_id: 2 },
             ]}
+          />
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="mapa-calor"
+        origen={
+          <>
+            <code>MapaCalor</code> (<code>mapa-calor.tsx</code>, con los datos de <code>src/lib/patrones.ts</code>): una
+            fila por día y una columna por hora del reloj; cada celda, la media de esa hora. Por valor, una escala de un
+            solo tono en cinco pasos (<code>--calor-1</code> a <code>--calor-5</code>) con su leyenda; por consigna,
+            dentro o fuera, y fuera con una flecha hacia arriba o hacia abajo. Cada celda dice su valor al señalarla o
+            enfocarla (con las flechas del teclado se recorre), y debajo van el resumen y la tabla con las cifras.
+          </>
+        }
+      >
+        <div className="graficas-explorador">
+          <MapaCalor id="ejemplo-mapa-valor" titulo="Humedad relativa · por valor" mapa={MAPA} escala={ESCALA_MAPA} color="valor" zona={ZONA} />
+          <MapaCalor id="ejemplo-mapa-consigna" titulo="Humedad relativa · por consigna" mapa={MAPA} escala={ESCALA_MAPA} color="consigna" zona={ZONA} />
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="distribucion"
+        origen={
+          <>
+            <code>GraficaDistribucion</code> (<code>grafica-distribucion.tsx</code>): el histograma de una magnitud, con
+            la franja de la consigna de fondo y la mediana y los percentiles 5 y 95 rotulados. Los intervalos y la
+            altura vienen de fuera, para comparar varios barra a barra. Debajo, el tiempo dentro, por encima y por
+            debajo de la consigna en una frase, y la tabla de los intervalos.
+          </>
+        }
+      >
+        <div className="graficas-explorador">
+          <GraficaDistribucion
+            id="ejemplo-distribucion"
+            titulo="Humedad relativa · caja1"
+            magnitud="humedad"
+            cifras={distribucion(MUESTRAS)}
+            barras={BARRAS}
+            intervalos={INTERVALOS}
+            barraMaxima={Math.max(...BARRAS)}
+            franja={{ tipo: "banda", abajo: 87, arriba: 93 }}
           />
         </div>
       </Pieza>

@@ -1568,7 +1568,8 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   y se pueden ocultar.
 - **Compartir y sacar.** Todo el estado va en la dirección, así que copiarla comparte lo
   que se ve: `e` (cajas, `e=1,2`), `c` (cultivo), `m` (magnitudes), `r` (`24h`, `7d`,
-  `30d`, `90d`, `1a`, `cultivo` o `libre` con `desde` y `hasta` en `AAAA-MM-DD`), `z`
+  `30d`, `90d`, `1a`, `cultivo` o `libre` con `desde` y `hasta` en `AAAA-MM-DD`), `tipo`
+  (`calor` o `distribucion`; sin él, líneas) y `color` (`consigna`, en el mapa de calor), `z`
   (tramo acercado, `desde-hasta` en segundos Unix), `modo=separadas`, `marcas=no` y
   `consigna=no`. Con un rango rápido la dirección dice «las últimas 24 h», no un día
   concreto; para fijar unas fechas, el rango libre. Lo que no vale se ignora (o se avisa)
@@ -1580,6 +1581,42 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   **PNG o SVG** con los botones que tiene debajo: la imagen lleva su título, su leyenda y
   los colores del tema que se está viendo. Esto último necesita JavaScript (se genera en
   el navegador); elegir, ver, acercar con los botones y el CSV, no.
+
+- **Tipo de gráfica.** Además de las líneas en el tiempo, lo mismo que se ha elegido (cajas
+  o cultivo, y periodo) se puede ver de dos maneras que enseñan lo que una línea esconde
+  (`tipo=calor` y `tipo=distribucion`; para humedad, temperatura, CO₂ y VPD, que son las
+  magnitudes con las que se decide). Se llega también desde el histórico de una estación y
+  desde «Rendimiento y clima» de un cultivo, con un enlace a cada una.
+  - **Mapa de calor por día y hora.** Una fila por día y una columna por hora del reloj (en
+    `SETOPS_TZ`); la celda es la media de esa hora, de los agregados horarios del histórico
+    (`agregarHoras`). El día en que se adelanta el reloj tiene una hora que no existió (la
+    celda lo dice) y el día en que se atrasa junta en una celda las dos horas repetidas.
+    Dos modos de color (`color=valor`, por defecto, o `color=consigna`): el valor, en una
+    escala de un solo tono en cinco pasos que va de lo más bajo a lo más alto del periodo
+    (la misma en todas las cajas de esa magnitud, para compararlas), o dónde cayó la hora
+    respecto a la consigna que había guardada: dentro, por encima o por debajo, y fuera de
+    ella la celda lleva además una flecha (▲ o ▼), así que no depende solo del color. Las
+    horas sin dato y las que no tienen consigna guardada tienen su propio aspecto y su
+    texto. Cada celda dice su día, su hora y su valor al señalarla o al enfocarla (una sola
+    parada de tabulador por mapa, y de celda en celda con las flechas); lleva leyenda, un
+    resumen en texto (la hora más alta y la más baja de media, o las horas que más se
+    salen de la consigna) y una tabla desplegable con las mismas medias en cifras. Como
+    mucho 92 días: de un periodo más largo salen los últimos, y la página lo avisa.
+  - **Distribución.** Un histograma por magnitud y caja del tiempo que pasó en cada
+    intervalo de valores, con la franja de consigna marcada (si cambió en el periodo, la
+    que más tiempo estuvo puesta, y se dice) y la mediana y los percentiles 5 y 95
+    rotulados. En texto, el porcentaje del tiempo dentro, por encima y por debajo de la
+    consigna, contado minuto a minuto contra la que había guardada en cada uno. Los
+    histogramas de una misma magnitud comparten ejes. Con un cultivo hay **uno por fase**
+    (sus tramos son los de la línea de vida), y cuando hay más de uno una tabla los compara.
+    Lo que la retención ya borró se cuenta con los resúmenes por hora, y la gráfica lo
+    dice. Cada histograma tiene su tabla desplegable.
+
+  La escala de color (`--calor-1` a `--calor-5` en `estilos/variables.css`) cambia de
+  luminosidad, no de tono, en claro y en oscuro; `tests/patrones.test.ts` comprueba el
+  contraste entre pasos y con el texto que llevan encima. Las agregaciones están en
+  `src/lib/patrones.ts` (sin base de datos) y la lectura en `src/lib/patrones-datos.ts`;
+  el dibujo, en `componentes/mapa-calor.tsx` y `componentes/grafica-distribucion.tsx`.
 
 Las gráficas son el mismo SVG propio del histórico, sin bibliotecas
 (`componentes/grafica-explorador.tsx`, con `lienzo-explorador.tsx` para la lectura bajo el
@@ -2087,6 +2124,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
 | `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), y la lectura de cajas, cultivos y marcas (`explorador-datos.ts`) |
+| `src/lib/patrones.ts`, `src/lib/patrones-datos.ts`, `src/app/graficas/patrones.tsx` | Mapa de calor por día y hora y distribución (los tipos `calor` y `distribucion` del explorador): las agregaciones por día y hora de la zona, la posición respecto a la consigna, los percentiles y los intervalos del histograma (`patrones.ts`, sin base de datos), y la lectura por cajas, cultivo y fases (`patrones-datos.ts`) |
 | `src/lib/linea-de-vida.ts`, `src/lib/linea-de-vida-eje.ts`, `src/app/componentes/linea-de-vida.tsx`, `zoom-linea-de-vida.tsx` | Línea de vida de un cultivo: fases, cajas, hitos, clima por día y tareas colocados sobre un eje de días (`linea-de-vida.ts`), el paso de las fechas y los niveles de acercamiento (`linea-de-vida-eje.ts`, sin base de datos: lo usa también el navegador), el dibujo con su tabla cronológica y la capa cliente que lo acerca |
 | `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |

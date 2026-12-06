@@ -126,6 +126,43 @@ describe("web con una base sembrada", () => {
     });
   }
 
+  it("el mapa de calor y la distribución: desde el histórico y el cultivo, con leyenda, texto en cada celda y tabla", async () => {
+    const { id } = estacion("caja1");
+    // El histórico de la estación enlaza a los dos, con su caja puesta.
+    const historico = await html(`/estaciones/${id}/historico?rango=7d&vista=profundo`);
+    const enlace = (pagina: string, patron: string) => new RegExp(`<a [^>]*data-enlace-patron="${patron}"[^>]*>`).exec(pagina)?.[0] ?? "";
+    expect(enlace(historico, "calor")).toContain(`href="/graficas?tipo=calor&amp;e=${id}&amp;`);
+    expect(enlace(historico, "distribucion")).toContain(`href="/graficas?tipo=distribucion&amp;e=${id}&amp;`);
+
+    const calor = (await html(`/graficas?tipo=calor&e=${id}&m=humedad,co2&r=7d`)).replaceAll("<!-- -->", "");
+    expect([...calor.matchAll(/<figure class="grafica mapa-de-calor" data-magnitud="([^"]+)"/g)].map((m) => m[1])).toEqual(["humedad", "co2"]);
+    expect(calor).toContain('data-color="valor"');
+    expect(calor).toMatch(/<ul class="leyenda-calor"/);
+    // Cada celda con dato dice su día, su hora y su valor; y hay una sola parada de tabulador por mapa.
+    expect(calor).toMatch(/<td class="calor-[1-5]" data-celda="dato" title="[^"]+, \d\d:00: [\d,]+ %/);
+    expect(calor.match(/data-celda="[^"]*" title="[^"]*" tabindex="0"/g)).toHaveLength(2);
+    expect(calor).toContain("Ver los datos en una tabla (media de cada hora)");
+    // Por consigna: dentro o fuera, y la leyenda lo dice en texto.
+    const consigna = (await html(`/graficas?tipo=calor&color=consigna&e=${id}&m=humedad&r=7d`)).replaceAll("<!-- -->", "");
+    expect(consigna).toContain('data-color="consigna"');
+    expect(consigna).toMatch(/<td class="calor-(?:dentro|encima|debajo)" data-celda="dato"/);
+    expect(consigna).toContain("dentro de la consigna");
+
+    const distribucion = (await html(`/graficas?tipo=distribucion&e=${id}&m=humedad&r=7d`)).replaceAll("<!-- -->", "");
+    expect(distribucion.match(/<figure class="grafica grafica-distribucion/g)).toHaveLength(1);
+    expect(distribucion).toMatch(/Dentro de la consigna el [\d,]+ % del tiempo, por encima el [\d,]+ % y por debajo el [\d,]+ %\. Mediana [\d,]+ %/);
+    expect(distribucion).toMatch(/<g class="franja-consigna">/);
+    expect(distribucion).toContain("Ver los datos en una tabla (tiempo en cada intervalo)");
+
+    // Un cultivo: sus enlaces, y un histograma por fase.
+    const cultivo = await cultivoEntero(siembra.cultivos.cerrado, "?vista=profundo");
+    expect(enlace(cultivo, "calor")).toContain(`href="/graficas?tipo=calor&amp;c=${siembra.cultivos.cerrado}&amp;`);
+    expect(enlace(cultivo, "distribucion")).toContain(`href="/graficas?tipo=distribucion&amp;c=${siembra.cultivos.cerrado}&amp;`);
+    const fases = (await html(`/graficas?tipo=distribucion&c=${siembra.cultivos.cerrado}&m=humedad&r=cultivo`)).replaceAll("<!-- -->", "");
+    expect((fases.match(/<figure class="grafica grafica-distribucion/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect(fases).not.toMatch(/SETOPS_[A-Z_]+/);
+  });
+
   it("la exportación CSV trae la cabecera y una fila por minuto con todas sus columnas", async () => {
     const { id, lecturas } = estacion("caja1");
     const r = await e.pedir(`/estaciones/${id}/exportar.csv`);

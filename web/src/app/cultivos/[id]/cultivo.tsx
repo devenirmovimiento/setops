@@ -578,7 +578,15 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={fechaHora} />
           <p className="meta" data-enlace-graficas>
             <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Ver las gráficas de todo el cultivo</Link>: el clima de
-            cada caja durante su estancia, con las fases, las cosechas y los traslados marcados.
+            cada caja durante su estancia, con las fases, las cosechas y los traslados marcados. También su{" "}
+            <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "calor" })} data-enlace-patron="calor">
+              mapa de calor por día y hora
+            </Link>{" "}
+            y la{" "}
+            <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "distribucion" })} data-enlace-patron="distribucion">
+              distribución de cada fase
+            </Link>
+            .
           </p>
         </section>
       ) : null}

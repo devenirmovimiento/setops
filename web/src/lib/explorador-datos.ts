@@ -79,7 +79,9 @@ function resolverRango(
   zona: string,
   avisos: string[],
 ): { rango: RangoExplorador; ventana: Ventana } {
-  const pedido: RangoExplorador = estado.rango ?? (cultivo ? "cultivo" : "24h");
+  // Un día solo es una fila de un mapa de calor y poco para una distribución: esas dos
+  // vistas (src/lib/patrones.ts) empiezan en 30 días.
+  const pedido: RangoExplorador = estado.rango ?? (cultivo ? "cultivo" : estado.tipo === "lineas" ? "24h" : "30d");
   if (pedido === "cultivo" && cultivo) {
     // De su inicio a su cierre (o a ahora). Como poco, una hora, para que haya algo que dibujar.
     const hasta_s = Math.max(cultivo.fin ?? ahora_s, cultivo.inicio + 3_600);
@@ -217,11 +219,31 @@ export function marcasExplorador(
   return marcas;
 }
 
+/** Lo que se resuelve de un estado antes de leer ningún punto: cajas, cultivo y tramo. */
+export interface ExploradorResuelto {
+  db: DatabaseSync;
+  zona: string;
+  ahora_s: number;
+  /** El estado tal como se pidió. */
+  pedido: EstadoExplorador;
+  /** El estado ya resuelto, sin las cajas (las pone quien lee los puntos). */
+  estado: EstadoExplorador & { rango: RangoExplorador };
+  estaciones: { id: number; nombre: string }[];
+  cultivo: Cultivo | null;
+  rango: Ventana;
+  visible: Ventana;
+  /** Cajas que se ven y en qué ratos de lo visible cuenta cada una. */
+  cajas: { id: number; tramos: Ventana[] }[];
+  avisos: string[];
+}
+
 /**
- * Todo lo que la página necesita para un estado: cajas, tramo, resolución, puntos y marcas.
+ * Resuelve un estado contra la base: qué cajas se ven (las elegidas, o las del cultivo con
+ * sus estancias), el rango entero y el tramo acercado. Es lo común a las líneas
+ * (`cargarExplorador`) y al mapa de calor y la distribución (src/lib/patrones-datos.ts).
  * `parametros` son los de la dirección (o un estado ya leído).
  */
-export function cargarExplorador(parametros: Parametros | EstadoExplorador, opciones: OpcionesExplorador = {}): DatosExplorador {
+export function resolverExplorador(parametros: Parametros | EstadoExplorador, opciones: OpcionesExplorador = {}): ExploradorResuelto {
   const db = opciones.db ?? dbCompartida();
   const zona = opciones.zona ?? zonaHoraria();
   const ahora_s = Math.floor(opciones.ahora_s ?? Date.now() / 1000);
@@ -259,6 +281,55 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
     cajas = ids.map((id) => ({ id, tramos: [visible] }));
   }
 
+  return {
+    db,
+    zona,
+    ahora_s,
+    pedido,
+    estado: {
+      ...pedido,
+      estaciones: cultivo ? [] : cajas.map((c) => c.id),
+      cultivo: cultivo?.id ?? null,
+      rango: nombreRango,
+      desde: nombreRango === "libre" ? pedido.desde : null,
+      hasta: nombreRango === "libre" ? pedido.hasta : null,
+      zoom,
+    },
+    estaciones,
+    cultivo,
+    rango,
+    visible,
+    cajas,
+    avisos,
+  };
+}
+
+/**
+ * Las medias de una caja en un tramo `[desde_s, hasta_s)`, en cubos de `cubo_s` segundos.
+ * Un cubo por hora o por día puede empezar antes del tramo: cuenta si lo toca.
+ */
+export function leerTramo(
+  estacionId: number,
+  tramo: Ventana,
+  cubo_s: number,
+  horario: boolean,
+  db: DatabaseSync,
+  zona: string,
+): PuntoHistorico[] {
+  // `leerHistoricoEntre` lee `(desde, hasta]`; aquí el tramo es `[desde, hasta)`.
+  return leerHistoricoEntre(estacionId, tramo.desde_s - 1, tramo.hasta_s - 1, cubo_s, horario, db, zona).filter(
+    (p) => p.t + cubo_s > tramo.desde_s && p.t < tramo.hasta_s,
+  );
+}
+
+/**
+ * Todo lo que la página necesita para un estado: cajas, tramo, resolución, puntos y marcas.
+ * `parametros` son los de la dirección (o un estado ya leído).
+ */
+export function cargarExplorador(parametros: Parametros | EstadoExplorador, opciones: OpcionesExplorador = {}): DatosExplorador {
+  const resuelto = resolverExplorador(parametros, opciones);
+  const { db, zona, pedido, estaciones, cultivo, rango, visible, cajas, avisos } = resuelto;
+
   const duracion = visible.hasta_s - visible.desde_s;
   const fina = resolucionPara(duracion, cajas.length);
   const recortado =
@@ -268,13 +339,7 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
   const series: SerieEstacion[] = cajas.map((c, indice) => {
     const vistos = new Set<number>();
     const puntos = c.tramos
-      .flatMap((t) =>
-        // `leerHistoricoEntre` lee `(desde, hasta]`; aquí el tramo es `[desde, hasta)`.
-        leerHistoricoEntre(c.id, t.desde_s - 1, t.hasta_s - 1, resolucion.cubo_s, resolucion.fuente === "horas", db, zona).filter(
-          // Un cubo por hora o por día puede empezar antes del tramo: cuenta si lo toca.
-          (p) => p.t + resolucion.cubo_s > t.desde_s && p.t < t.hasta_s,
-        ),
-      )
+      .flatMap((t) => leerTramo(c.id, t, resolucion.cubo_s, resolucion.fuente === "horas", db, zona))
       // Dos estancias seguidas en la misma caja pueden compartir el cubo de en medio.
       .filter((p) => !vistos.has(p.t) && vistos.add(p.t))
       .sort((a, b) => a.t - b.t);
@@ -290,15 +355,7 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
   const acotadas = acotarMarcas(todas);
 
   return {
-    estado: {
-      ...pedido,
-      estaciones: cultivo ? [] : series.map((s) => s.estacion.id),
-      cultivo: cultivo?.id ?? null,
-      rango: nombreRango,
-      desde: nombreRango === "libre" ? pedido.desde : null,
-      hasta: nombreRango === "libre" ? pedido.hasta : null,
-      zoom,
-    },
+    estado: resuelto.estado,
     estaciones,
     cultivo,
     rango,

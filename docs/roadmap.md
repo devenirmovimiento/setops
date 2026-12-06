@@ -149,7 +149,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 - [x] Explorador de gráficas: varias cajas, rango libre, zoom y marcas
 - [x] Línea de vida de un cultivo
-- [ ] Mapa de calor por día y hora, y distribuciones
+- [x] Mapa de calor por día y hora, y distribuciones
 - [ ] Actividad de los actuadores, agua y energía
 - [ ] Actividad del micelio estimada por el CO₂
 - [ ] Tablero de rendimiento y cosechas

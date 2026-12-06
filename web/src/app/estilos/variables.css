@@ -27,6 +27,15 @@
   --serie-co2: #6b5a3c;
   --serie-temp: #a3452a;
   --serie-vpd: #6a4c93;
+  /* Mapa de calor (componentes/patrones.css): un solo tono en cinco pasos, del valor más
+     bajo al más alto. Cada paso se distingue del anterior (y el primero del papel) por
+     luminosidad, no por tono, así que se lee igual con daltonismo; el último lleva texto
+     del color del papel encima. Comprobado en tests/patrones.test.ts. */
+  --calor-1: #cbdfe9;
+  --calor-2: #a2c5d6;
+  --calor-3: #6ca3be;
+  --calor-4: #3d7c9b;
+  --calor-5: #1c4f6b;
   /* Cables de los esquemas de /cableado: 3:1 sobre papel (tests/cableado.test.ts). Los
      valores claros son también el respaldo de los SVG de docs/esquemas/. */
   --cable-rojo: #c0392b;
@@ -87,6 +96,11 @@
     --serie-co2: light-dark(#6b5a3c, #c9b48a);
     --serie-temp: light-dark(#a3452a, #ef8f6f);
     --serie-vpd: light-dark(#6a4c93, #b9a0e0);
+    --calor-1: light-dark(#cbdfe9, #27414f);
+    --calor-2: light-dark(#a2c5d6, #30627a);
+    --calor-3: light-dark(#6ca3be, #4588a7);
+    --calor-4: light-dark(#3d7c9b, #78b4d2);
+    --calor-5: light-dark(#1c4f6b, #bfe0f1);
     --cable-rojo: light-dark(#c0392b, #f0705f);
     --cable-negro: light-dark(#2b2721, #d8d2c4);
     --cable-naranja: light-dark(#b85a0b, #f0a04b);

@@ -193,7 +193,22 @@ export interface Ventana {
   hasta_s: number;
 }
 
+/**
+ * Qué se dibuja: las líneas en el tiempo, el mapa de calor por día y hora o la distribución
+ * (histograma) de cada magnitud. Las dos últimas están en src/lib/patrones.ts.
+ */
+export const TIPOS_GRAFICA = {
+  lineas: "Líneas en el tiempo",
+  calor: "Mapa de calor por día y hora",
+  distribucion: "Distribución (histograma)",
+} as const;
+
+export type TipoGrafica = keyof typeof TIPOS_GRAFICA;
+
 export interface EstadoExplorador {
+  tipo: TipoGrafica;
+  /** Qué colorea el mapa de calor: el valor de cada hora o dónde cae respecto a su consigna. */
+  color: "valor" | "consigna";
   /** Cajas elegidas, en el orden pedido. Vacío: todas (hasta `MAX_ESTACIONES`). */
   estaciones: number[];
   /** Cultivo elegido: manda sobre las cajas (se ven las suyas, cada una durante su estancia). */
@@ -258,7 +273,10 @@ export function leerEstado(p: Parametros): EstadoExplorador {
   }
   const conCultivo = cultivo !== null && esId(cultivo);
   if (rango === "cultivo" && !conCultivo) rango = null;
+  const tipo = uno(p.tipo);
   return {
+    tipo: tipo !== null && Object.hasOwn(TIPOS_GRAFICA, tipo) ? (tipo as TipoGrafica) : "lineas",
+    color: uno(p.color) === "consigna" ? "consigna" : "valor",
     estaciones,
     cultivo: conCultivo ? Number(cultivo) : null,
     magnitudes: magnitudes.length > 0 ? magnitudes : [...MAGNITUDES_POR_DEFECTO],
@@ -279,6 +297,8 @@ export function leerEstado(p: Parametros): EstadoExplorador {
 export function consultaExplorador(estado: EstadoExplorador, cambios: Partial<EstadoExplorador> = {}): string {
   const e = { ...estado, ...cambios };
   const partes: [string, string][] = [];
+  if (e.tipo !== "lineas") partes.push(["tipo", e.tipo]);
+  if (e.tipo === "calor" && e.color === "consigna") partes.push(["color", "consigna"]);
   if (e.cultivo !== null) partes.push(["c", String(e.cultivo)]);
   else if (e.estaciones.length > 0) partes.push(["e", e.estaciones.join(",")]);
   partes.push(["m", e.magnitudes.join(",")]);
@@ -303,11 +323,11 @@ export function enlaceExplorador(estado: EstadoExplorador, cambios: Partial<Esta
 /** Enlace corto para llegar desde otra página con algo ya puesto (una caja y su rango, o un cultivo). */
 export function enlaceAGraficas(
   destino:
-    | { estaciones: number[]; rango?: RangoHistorico }
+    | { estaciones: number[]; rango?: RangoHistorico; tipo?: TipoGrafica }
     /** Con `desde` y `hasta` (`AAAA-MM-DD`, los dos incluidos), ese tramo del cultivo; sin ellos, entero. */
-    | { cultivo: number; desde?: string; hasta?: string },
+    | { cultivo: number; desde?: string; hasta?: string; tipo?: TipoGrafica },
 ): string {
-  const base = leerEstado({});
+  const base = { ...leerEstado({}), tipo: destino.tipo ?? "lineas" };
   return enlaceExplorador(
     "cultivo" in destino
       ? destino.desde !== undefined && destino.hasta !== undefined
