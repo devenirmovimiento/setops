@@ -863,6 +863,31 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX regla_disparos_regla ON regla_disparos (regla_id, ts DESC, id DESC);
     `,
   },
+  {
+    id: 37,
+    nombre: "sucesos de la web y orden de la actividad",
+    sql: `
+      -- Sucesos de la web que no son de ninguna estación ni dejaban rastro en otra tabla
+      -- (src/lib/sucesos-web.ts): las copias de seguridad, programadas o descargadas. Los lee
+      -- el centro de actividad (src/lib/centro-actividad.ts), que junta en una línea de
+      -- tiempo esta tabla con eventos, alertas, anotaciones, tareas, cultivos y disparos de
+      -- reglas sin copiar nada.
+      CREATE TABLE sucesos_web (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- Segundos Unix.
+        ts INTEGER NOT NULL,
+        -- Clave estable del tipo ('copia', 'copia_fallida', 'copia_descargada').
+        tipo TEXT NOT NULL,
+        gravedad TEXT NOT NULL CHECK (gravedad IN ('info', 'aviso', 'grave')),
+        mensaje TEXT NOT NULL,
+        -- Detalle en JSON (nombre del archivo, error…). NULL si no hay.
+        datos TEXT
+      );
+      CREATE INDEX sucesos_web_ts ON sucesos_web (ts DESC, id DESC);
+      -- La actividad lee los eventos de todas las estaciones por fecha.
+      CREATE INDEX eventos_ts ON eventos (ts DESC, id DESC);
+    `,
+  },
 ];
 
 /**

@@ -2,7 +2,8 @@
 // dependencias de React ni de Next: la usan la barra (componente cliente) y los tests.
 //
 // Los grupos separan lo que se hace a diario de lo que se toca de vez en cuando:
-// - «Cultivo»: el panel de los cultivos en marcha, el flujo de fases, las tareas, el calendario, los cultivos (y, si son
+// - «Cultivo»: el panel de los cultivos en marcha, la actividad (lo que ha pasado en todas
+//   las cajas y cultivos, src/lib/centro-actividad.ts), el flujo de fases, las tareas, el calendario, los cultivos (y, si son
 //   pocos, cada uno de los que están en curso), las recetas, las especies y el tablero de
 //   rendimiento.
 // - «Estaciones»: cómo está cada caja ahora y su histórico (lo que se mira para controlar), y
@@ -27,8 +28,12 @@ export interface EntradaNav {
   texto: string;
   href: string;
   grupo: GrupoNav;
-  /** Contador junto al texto (el de «Tareas»: vencidas o para hoy); sin él, nada. */
-  insignia?: { texto: string; etiqueta: string; urgente: boolean };
+  /**
+   * Contador junto al texto (el de «Tareas»: vencidas o para hoy; el de «Actividad»: lo
+   * importante nuevo); sin él, nada. `clave` identifica lo que cuenta: la barra la recuerda
+   * al abrir la entrada y no vuelve a enseñar ese mismo contador (componentes/navegacion.tsx).
+   */
+  insignia?: { texto: string; etiqueta: string; urgente: boolean; clave?: string };
 }
 
 /** Con menos cultivos en curso que estos, cada uno tiene su entrada en la barra. */
@@ -53,6 +58,7 @@ export function entradasNav(
   const enLaBarra = cultivos.length < CULTIVOS_EN_LA_BARRA ? cultivos : [];
   return [
     { id: "panel", texto: "Panel", href: "/", grupo: "cultivo" },
+    { id: "actividad", texto: "Actividad", href: "/actividad", grupo: "cultivo" },
     { id: "flujo", texto: "Flujo de fases", href: "/flujo", grupo: "cultivo" },
     { id: "tareas", texto: "Tareas", href: "/tareas", grupo: "cultivo" },
     { id: "calendario", texto: "Calendario", href: "/calendario", grupo: "cultivo" },
@@ -92,6 +98,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   // Sin consulta ni ancla, y sin la barra final que puede traer.
   const limpia = ruta.replace(/[?#].*$/, "").replace(/(.)\/+$/, "$1");
   if (limpia === "/") return "panel";
+  if (bajo(limpia, "/actividad")) return "actividad";
   if (bajo(limpia, "/flujo")) return "flujo";
   if (bajo(limpia, "/tareas")) return "tareas";
   if (bajo(limpia, "/calendario")) return "calendario";
@@ -162,6 +169,31 @@ export function insigniaTareas(r: { vencidas: number; hoy: number }): EntradaNav
     r.hoy > 0 ? `${r.hoy} para hoy` : "",
   ].filter(Boolean);
   return { texto: String(n), etiqueta: `${n === 1 ? "1 tarea" : `${n} tareas`}: ${partes.join(" y ")}`, urgente: r.vencidas > 0 };
+}
+
+/**
+ * Cookie con lo que se ha visto de la actividad (`corte.visto`, segundos Unix;
+ * src/lib/centro-actividad.ts). La escribe el navegador mientras está en /actividad
+ * (componentes/marcar-actividad.tsx). Es del dispositivo, como el tema y la barra: la web no
+ * tiene cuentas.
+ */
+export const COOKIE_ACTIVIDAD = "setops_actividad";
+
+/**
+ * Marca de «Actividad»: cuánto hay de importante (alertas, incidencias, desconexiones) desde
+ * la última visita a /actividad; `undefined` si nada. No es el contador de alertas activas:
+ * una alerta ya resuelta también es una novedad si no se ha visto. `ultima` (la fecha de lo
+ * más reciente) es la clave: al abrir la actividad la barra la oculta hasta que llegue otra.
+ */
+export function insigniaActividad(r: { n: number; ultima: number | null }): EntradaNav["insignia"] {
+  if (r.n <= 0) return undefined;
+  const texto = r.n > 99 ? "99+" : String(r.n);
+  return {
+    texto,
+    etiqueta: `${r.n === 1 ? "1 novedad importante" : `${r.n} novedades importantes`} desde tu última visita`,
+    urgente: true,
+    clave: String(r.ultima ?? ""),
+  };
 }
 
 /** Texto del contador de alertas de la barra; vacío si no hay ninguna. */

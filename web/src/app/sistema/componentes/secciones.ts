@@ -19,6 +19,7 @@ export const SECCIONES_CATALOGO = [
   { id: "aviso-temporal", titulo: "Aviso temporal" },
   { id: "paleta", titulo: "Paleta de búsqueda" },
   { id: "tareas", titulo: "Lista de tareas" },
+  { id: "linea-actividad", titulo: "Línea de actividad" },
   { id: "flujo", titulo: "Flujo de fases" },
   { id: "minigrafica", titulo: "Minigráfica" },
   { id: "grafica", titulo: "Gráfica" },

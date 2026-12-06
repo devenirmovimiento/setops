@@ -113,6 +113,11 @@ describe("copias programadas en una carpeta", () => {
     expect((copia.prepare("SELECT nombre FROM estaciones").get() as { nombre: string }).nombre).toBe("Caja 1");
     expect(copia.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
     copia.close();
+    // Cada copia queda en la actividad (tabla sucesos_web), con la hora del reloj simulado.
+    const sucesos = db.prepare("SELECT ts, tipo, mensaje FROM sucesos_web ORDER BY id").all() as { ts: number; tipo: string; mensaje: string }[];
+    expect(sucesos.map((x) => x.tipo)).toEqual(["copia", "copia", "copia", "copia", "copia"]);
+    expect(sucesos[0].ts).toBe(t("2026-12-01T02:30:00Z"));
+    expect(sucesos[4].mensaje).toBe("Copia de seguridad programada hecha: setops-copia-2026-12-05-0330.db (borrada la más antigua)");
     db.close();
   });
 
@@ -151,6 +156,9 @@ describe("copias programadas en una carpeta", () => {
     expect(estado).toMatchObject({ configuradas: true, ok: false, ultima: null });
     expect(estado.error).toBeTruthy();
     expect(readdirSync(dir)).toEqual(["no-es-carpeta"]);
+    // El fallo queda en la actividad una vez, no una por cada reintento de cada minuto.
+    vueltaCopias({ config: config(destino), instancia: "a", db, zona: ZONA, ahora: () => Date.now() + 60_000 });
+    expect(db.prepare("SELECT tipo, gravedad FROM sucesos_web").all()).toEqual([{ tipo: "copia_fallida", gravedad: "grave" }]);
     db.close();
   });
 

@@ -53,6 +53,18 @@
     gap: var(--espacio-1);
   }
 
+  /* Actividad (/actividad y «Lo último»): el tipo y la hora arriba, lo que pasó debajo. */
+  .entrada-actividad,
+  .lista-actividad.compacta .entrada-actividad {
+    grid-template-columns: 1fr auto;
+    gap: var(--espacio-2) var(--espacio-4);
+  }
+
+  .que-actividad {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
   .subnavegacion a,
   .indice-estacion a,
   .migas a,

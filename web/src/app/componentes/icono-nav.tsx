@@ -21,6 +21,8 @@ const TRAZOS: Record<string, ReactNode> = {
       <path d="M12.5 12.5L17 17" />
     </>
   ),
+  // Actividad: un pulso, lo que va pasando.
+  actividad: <path d="M2.5 10h3.5l2-5 4 10 2-5h3.5" />,
   // Tareas: una lista con sus casillas marcadas.
   tareas: (
     <>

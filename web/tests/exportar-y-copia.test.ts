@@ -205,6 +205,18 @@ describe("copia de seguridad de la base de datos", () => {
     expect(tablas(copia)).toEqual(expect.arrayContaining(["estaciones", "lecturas", "perfiles", "migraciones"]));
     for (const tabla of tablas(db)) {
       const todo = (d: DatabaseSync) => d.prepare(`SELECT * FROM "${tabla}" ORDER BY rowid`).all();
+      // La descarga se apunta en la actividad después de volcar: la copia no la lleva.
+      if (tabla === "sucesos_web") {
+        expect(todo(copia)).toEqual([]);
+        expect(todo(db)).toEqual([expect.objectContaining({ tipo: "copia_descargada", ts: AHORA })]);
+        continue;
+      }
+      if (tabla === "sqlite_sequence") {
+        // Y el contador de ids de esa tabla, tampoco.
+        const sin = (d: DatabaseSync) => d.prepare("SELECT * FROM sqlite_sequence WHERE name <> 'sucesos_web' ORDER BY rowid").all();
+        expect(sin(copia)).toEqual(sin(db));
+        continue;
+      }
       expect(todo(copia), tabla).toEqual(todo(db));
     }
     expect((copia.prepare("PRAGMA integrity_check").get() as { integrity_check: string }).integrity_check).toBe("ok");

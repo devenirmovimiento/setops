@@ -34,7 +34,9 @@ vi.mock("@/lib/recolector", () => ({
   }),
 }));
 
-const { GRUPOS_NAV, entradaActiva, entradasNav, grupoActivo, leerBarra, siglas, textoContadorAlertas } = await import("@/lib/navegacion");
+const { GRUPOS_NAV, entradaActiva, entradasNav, grupoActivo, insigniaActividad, leerBarra, siglas, textoContadorAlertas } = await import(
+  "@/lib/navegacion"
+);
 const { iconoDe } = await import("@/app/componentes/icono-nav");
 const { progresoFase, proximosPasos, resumenPanel } = await import("@/lib/panel-cultivos");
 const { programar } = await import("@/lib/programaciones");
@@ -64,6 +66,8 @@ describe("entradaActiva", () => {
   it.each([
     ["/", "panel"],
     ["/?panel=consignas-3", "panel"],
+    ["/actividad", "actividad"],
+    ["/actividad?tipo=alerta&antes=1733500000_ev000000000012", "actividad"],
     ["/cultivos", "cultivos"],
     ["/cultivos/", "cultivos"],
     ["/cultivos/12", "cultivos"],
@@ -135,6 +139,7 @@ describe("barra lateral", () => {
     expect(GRUPOS_NAV.map((g) => g.titulo)).toEqual(["Cultivo", "Estaciones", "Mantenimiento y configuración"]);
     expect(grupo(html, "cultivo")).toEqual([
       ["Panel", "/"],
+      ["Actividad", "/actividad"],
       ["Flujo de fases", "/flujo"],
       ["Tareas", "/tareas"],
       ["Calendario", "/calendario"],
@@ -192,6 +197,7 @@ describe("barra lateral", () => {
     );
     expect(iconos).toEqual([
       ["panel", "panel"],
+      ["actividad", "actividad"],
       ["flujo", "flujo"],
       ["tareas", "tareas"],
       ["calendario", "calendario"],
@@ -222,11 +228,32 @@ describe("barra lateral", () => {
     ]);
   });
 
+  it("«Actividad» señala lo importante nuevo, y lo oculta al abrirla hasta que llegue otra cosa", () => {
+    expect(insigniaActividad({ n: 0, ultima: null })).toBeUndefined();
+    expect(insigniaActividad({ n: 1, ultima: 100 })).toEqual({
+      texto: "1",
+      etiqueta: "1 novedad importante desde tu última visita",
+      urgente: true,
+      clave: "100",
+    });
+    expect(insigniaActividad({ n: 250, ultima: 100 })?.texto).toBe("99+");
+    const conInsignia = (n: number, ultima: number) =>
+      entradasNav(CAJAS).map((e) => (e.id === "actividad" ? { ...e, insignia: insigniaActividad({ n, ultima }) } : e));
+    const marca = (html: string) => /data-entrada="actividad"[^>]*>[\s\S]*?<\/a>/.exec(html)?.[0].includes("insignia-nav") ?? false;
+    navegacion.ruta = "/";
+    expect(marca(renderToStaticMarkup(createElement(Navegacion, { entradas: conInsignia(2, 100) })))).toBe(true);
+    navegacion.ruta = "/actividad";
+    expect(marca(renderToStaticMarkup(createElement(Navegacion, { entradas: conInsignia(2, 100) })))).toBe(false);
+    // Es otra cosa que el contador de alertas activas: no se mezclan.
+    expect(textoContadorAlertas(2)).toBe("2 alertas activas");
+  });
+
   it("con menos de cinco cultivos en curso, cada uno tiene su entrada bajo «Cultivos» y se marca en sus páginas", () => {
     const cuatro = [1, 2, 3, 4].map((id) => ({ id, nombre: `Lote ${id}` }));
     const entradas = entradasNav(CAJAS, cuatro);
     expect(entradas.filter((e) => e.grupo === "cultivo").map((e) => e.id)).toEqual([
       "panel",
+      "actividad",
       "flujo",
       "tareas",
       "calendario",
