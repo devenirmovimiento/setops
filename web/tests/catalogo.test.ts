@@ -154,7 +154,11 @@ describe("catálogo de componentes", () => {
 
   it("no lleva estilos en línea ni colores escritos a mano, y sus clases propias están en su hoja", async () => {
     const html = await pintar({ panel: "ejemplo" });
-    expect(html.replace(/<svg[\s\S]*?<\/svg>/g, "")).not.toMatch(/ style="/);
+    // Fuera de los SVG, lo único que va en línea son las variables con las que un dibujo en
+    // HTML coloca sus piezas (`--i:12.5;--l:40` en la línea de vida): números, nunca colores
+    // ni medidas.
+    const enLinea = [...html.replace(/<svg[\s\S]*?<\/svg>/g, "").matchAll(/ style="([^"]*)"/g)].map((m) => m[1]);
+    expect(enLinea.filter((e) => !/^(?:--[a-z]+:\d+(?:\.\d+)?;?)+$/.test(e))).toEqual([]);
     const css = leerEstilos();
     for (const clase of ["indice-catalogo", "ejemplos", "ejemplo", "ejemplo-nombre"]) {
       expect(html).toContain(clase);

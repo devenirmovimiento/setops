@@ -4,6 +4,7 @@ import { Ayuda, Insignia, MensajeResultado, NoDisponible, Seccion, Vacio } from 
 import { FlujoReceta } from "@/app/componentes/flujo-receta";
 import { Grafica } from "@/app/componentes/grafica";
 import { GraficaExplorador } from "@/app/componentes/grafica-explorador";
+import { LineaDeVidaCultivo } from "@/app/componentes/linea-de-vida";
 import { Migas } from "@/app/componentes/migas";
 import { Minigrafica } from "@/app/componentes/minigrafica";
 import { NavLateral } from "@/app/componentes/nav-lateral";
@@ -13,6 +14,8 @@ import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 import { ListaTareas } from "@/app/componentes/tareas";
 import type { NodoFlujo } from "@/lib/flujo";
 import type { PuntoHistorico } from "@/lib/historico";
+import { construirLineaDeVida } from "@/lib/linea-de-vida";
+import type { Programacion } from "@/lib/programaciones";
 import type { TareaConNombres } from "@/lib/tareas";
 import { EjemploAvisoTemporal, EjemploBotonConfirmar, EjemploConfirmacion, EjemploPaleta } from "./ejemplos-cliente";
 import { SECCIONES_CATALOGO, type IdSeccion } from "./secciones";
@@ -30,6 +33,65 @@ const AHORA_S = Date.UTC(2026, 11, 5, 11, 0) / 1000;
 const HOY_S = Date.UTC(2026, 11, 4, 23, 0) / 1000;
 const DIA_S = 86_400;
 const CUBO_S = 15 * 60;
+
+/** Un cambio de fase de receta, para la línea de vida de ejemplo. */
+function faseDeEjemplo(id: number, fase: string, cuando: number, dias: number | null, estado: Programacion["estado"]): Programacion {
+  return {
+    id,
+    cultivo_id: 7,
+    perfil: "predefinido:girgola",
+    perfil_nombre: fase,
+    cuando,
+    estado,
+    detalle: "",
+    creada_en: AHORA_S - 30 * DIA_S,
+    actualizada_en: cuando,
+    fase,
+    fase_dias: dias,
+    borrada_en: null,
+  };
+}
+
+/** Un cultivo de 24 días con traslado, tres fases (una programada), cosechas, una incidencia y tareas. */
+const VIDA = construirLineaDeVida(
+  {
+    cultivo: { id: 7, nombre: "Gírgola de ejemplo", inicio: AHORA_S - 24 * DIA_S, fin: null, manda: 1, estacion_id: 2, estacion_nombre: "caja2" },
+    programaciones: [
+      faseDeEjemplo(1, "Incubación", AHORA_S - 24 * DIA_S, 14, "aplicada"),
+      faseDeEjemplo(2, "Fructificación", AHORA_S - 10 * DIA_S, 14, "aplicada"),
+      faseDeEjemplo(3, "Descanso", AHORA_S + 4 * DIA_S, 5, "pendiente"),
+    ],
+    anotaciones: [
+      { id: 1, ts: AHORA_S - 20 * DIA_S, tipo: "nota", texto: "Micelio ya visible", peso_g: null, oleada: null },
+      { id: 2, ts: AHORA_S - 12 * DIA_S, tipo: "incidencia", texto: "Moho verde en una esquina", peso_g: null, oleada: null },
+      { id: 3, ts: AHORA_S - 5 * DIA_S, tipo: "cosecha", texto: "", peso_g: 420, oleada: 1 },
+      { id: 4, ts: AHORA_S - 4 * DIA_S, tipo: "cosecha", texto: "", peso_g: 180, oleada: 1 },
+      { id: 5, ts: AHORA_S - 2 * DIA_S, tipo: "nota", texto: "Segunda tanda de primordios", peso_g: null, oleada: null },
+    ],
+    estancias: [
+      { estacion_id: 1, estacion_nombre: "caja1", desde: AHORA_S - 24 * DIA_S, hasta: AHORA_S - 15 * DIA_S },
+      { estacion_id: 2, estacion_nombre: "caja2", desde: AHORA_S - 15 * DIA_S, hasta: null },
+    ],
+    fotos: new Map([[5, [1, 2]]]),
+    tareas: [
+      { id: 1, titulo: "Abrir las bolsas", vence: null, hecha_en: AHORA_S - 10 * DIA_S },
+      { id: 2, titulo: "Limpiar el filtro", vence: HOY_S - 2 * DIA_S, hecha_en: null },
+      { id: 3, titulo: "Pesar la segunda oleada", vence: HOY_S + 3 * DIA_S, hecha_en: null },
+    ],
+    // Un clima inventado pero fijo: flojo al principio, con un día sin lecturas.
+    clima: (desde_s) => {
+      const dia = Math.round((desde_s - (AHORA_S - 24 * DIA_S)) / DIA_S);
+      if (dia === 9) return { en_consigna: { humedad: null, temperatura: null, co2: null }, cobertura_pct: 0, recortado: false };
+      return {
+        en_consigna: { humedad: dia < 6 ? 45 + dia * 6 : 92, temperatura: dia % 7 === 3 ? 70 : 97, co2: 100 },
+        cobertura_pct: 100,
+        recortado: false,
+      };
+    },
+  },
+  AHORA_S,
+  ZONA,
+);
 
 /** Las últimas 24 h de una caja, un punto cada 15 minutos, con un hueco de una hora. */
 const PUNTOS: PuntoHistorico[] = Array.from({ length: 96 }, (_, i) => {
@@ -1092,6 +1154,24 @@ export default async function Catalogo({
             ]}
           />
         </div>
+      </Pieza>
+
+      <Pieza
+        id="linea-de-vida"
+        origen={
+          <>
+            <code>LineaDeVidaCultivo</code> (<code>linea-de-vida.tsx</code>, con los datos de{" "}
+            <code>src/lib/linea-de-vida.ts</code>): la historia de un cultivo en bandas alineadas sobre un eje de
+            tiempo. Lo que aún no ha llegado va con trazo discontinuo, cada hito tiene su símbolo y el clima se lee en
+            la altura de la barra de cada día. Cada elemento es un enlace a su detalle; debajo, la tabla cronológica. En
+            pantallas estrechas el eje baja en vertical. Con <code>compacta</code>, en pequeño y sin interacción, para
+            un informe.
+          </>
+        }
+      >
+        <LineaDeVidaCultivo linea={VIDA} zona={ZONA} />
+        <h3>Compacta</h3>
+        <LineaDeVidaCultivo linea={VIDA} zona={ZONA} compacta />
       </Pieza>
 
       {panel === "ejemplo" ? (

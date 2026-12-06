@@ -442,6 +442,12 @@ describe("web contra el simulador", () => {
     expect(diario).toContain('name="tipo"');
     expect(diario).toContain('<section id="programadas">');
     expect(diario).toContain('data-estado="pendiente"');
+    // La línea de vida sale en los dos modos, con su tabla cronológica y sus enlaces.
+    expect(diario).toContain('<section id="vida"');
+    expect(diario).toContain(`data-linea-de-vida="${cultivoId}"`);
+    expect(diario).toMatch(/data-banda="fases"[\s\S]*data-banda="cajas"[\s\S]*data-banda="cosecha"[\s\S]*data-banda="clima-humedad"/);
+    expect(diario).toMatch(/<details[^>]*data-tabla-vida[\s\S]*?<tr data-dia="\d{4}-\d{2}-\d{2}"/);
+    expect(diario).toMatch(new RegExp(`href="/graficas\\?c=${cultivoId}&amp;m=[^"]*&amp;r=libre&amp;desde=`));
     expect(diario).not.toContain('id="clima"');
     expect(diario).not.toContain("Cerrar el cultivo");
     expect(diario).not.toContain("Editar los datos del cultivo");
@@ -654,7 +660,7 @@ describe("web contra el simulador", () => {
     const pagina = await html("/sistema/componentes");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
-    expect(secciones).toHaveLength(20);
+    expect(secciones).toHaveLength(21);
     expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica"]));
     // La tabla de datos se ordena, se filtra y se pagina desde la URL, sin JavaScript.
     const lotes = (h: string) => [...h.matchAll(/<tr[^>]*data-lote="(\d+)"/g)].map((m) => Number(m[1]));

@@ -324,7 +324,7 @@ describe("secciones de un cultivo por modo", () => {
   const ids = (secciones: readonly { id: string }[]) => secciones.map((s) => s.id);
 
   it("día a día: resumen, anotar, cambios de fase y diario; en profundidad, todas y en el mismo orden", () => {
-    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "estado", "anotar", "tareas", "caja", "diario", "programadas", "rendimiento"]);
+    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "estado", "anotar", "tareas", "caja", "diario", "programadas", "vida", "rendimiento"]);
     expect(ids(seccionesCultivo("profundo"))).toEqual(ids(SECCIONES_CULTIVO));
     const profundo = ids(seccionesCultivo("profundo"));
     expect(profundo.filter((id) => ids(seccionesCultivo("diario")).includes(id))).toEqual(ids(seccionesCultivo("diario")));
@@ -357,8 +357,8 @@ describe("secciones de un cultivo por modo", () => {
       ["rendimiento", false],
       ["ajustes", true],
     ]);
-    // Sin cosechas, Rendimiento y clima no tiene nada en día a día (el clima es de profundidad).
-    expect(paginasCultivo("diario", { rendimiento: false }).find((p) => p.id === "rendimiento")?.soloProfundo).toBe(true);
+    // Sin cosechas, a Rendimiento y clima le queda en día a día la línea de vida.
+    expect(paginasCultivo("diario", { rendimiento: false }).find((p) => p.id === "rendimiento")?.secciones.map((x) => x.id)).toEqual(["vida"]);
     expect(rutaPaginaCultivo(7, "resumen")).toBe("/cultivos/7");
     expect(rutaSeccionCultivo(7, "programadas")).toBe("/cultivos/7/fases");
     expect(rutaSeccionCultivo(7, "borrar")).toBe("/cultivos/7/ajustes");
@@ -517,7 +517,7 @@ describe("páginas de cultivos en los dos modos", () => {
   it("un cultivo sin cookie va en día a día: anotar, pendientes y las 10 últimas; ni clima, ni cerrar, ni editar", async () => {
     const c = sembrar();
     const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "estado", "anotar", "tareas", "caja", "diario", "programadas", "rendimiento"]);
+    expect(secciones(html)).toEqual(["resumen", "estado", "anotar", "tareas", "caja", "diario", "programadas", "vida", "rendimiento"]);
     // Cada cosa en su subpágina, con sus pestañas.
     expect(secciones(await paginaCultivo(c.id, {}, "resumen"))).toEqual(["resumen", "estado", "anotar", "tareas", "caja"]);
     expect(secciones(await paginaCultivo(c.id, {}, "diario"))).toEqual(["diario"]);
@@ -596,12 +596,12 @@ describe("páginas de cultivos en los dos modos", () => {
     anotar(c.id, { tipo: "nota", texto: "única", ts: ahora - 20 * 86_400 }, db);
     cerrarCultivo(c.id, ahora - 10 * 86_400, db);
     const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "estado", "anotar", "tareas", "diario"]);
-    expect(html).toContain("Todavía no hay ninguna cosecha anotada");
+    expect(secciones(html)).toEqual(["resumen", "estado", "anotar", "tareas", "diario", "vida"]);
+    expect(html).toContain(`data-linea-de-vida="${c.id}"`);
     expect(html).not.toContain("?vista=profundo#diario");
     expect(html).not.toContain("?vista=profundo#cerrar");
     expect(html).toContain("?vista=profundo#clima");
-    expect(secciones(await paginaCultivo(c.id, { vista: "profundo" }))).toEqual(["resumen", "estado", "anotar", "tareas", "diario", "clima", "editar", "borrar"]);
+    expect(secciones(await paginaCultivo(c.id, { vista: "profundo" }))).toEqual(["resumen", "estado", "anotar", "tareas", "diario", "vida", "clima", "editar", "borrar"]);
   });
 
   it("/cultivos sin cultivos en curso tiene el formulario de alta en los dos modos", async () => {

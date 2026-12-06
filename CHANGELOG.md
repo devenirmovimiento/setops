@@ -11,6 +11,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Línea de vida de un cultivo, en su pestaña «Rendimiento y clima»: toda su historia sobre
+  un mismo eje de tiempo, del inicio a hoy o al cierre, en bandas alineadas. Las fases (las
+  programadas que aún no han llegado, con trazo discontinuo), las cajas por las que pasó,
+  las cosechas, incidencias, notas y fotos del diario, cuánto de cada día estuvo la humedad,
+  la temperatura y el CO₂ en consigna, y sus tareas. Cada elemento lleva a su detalle (la
+  anotación en el diario, la pestaña Fases, o el explorador de gráficas con ese cultivo y
+  esas fechas); un cultivo largo se acerca y se desplaza, en el móvil se lee en vertical, y
+  debajo va la misma historia en una tabla cronológica.
 - Explorador de gráficas (`/graficas`, «Gráficas» en la barra lateral): varias estaciones
   en la misma gráfica (o una gráfica por caja con el mismo eje de tiempo), o un cultivo
   entero con sus estancias en cada caja; humedad, temperatura, CO₂, VPD, punto de rocío,
