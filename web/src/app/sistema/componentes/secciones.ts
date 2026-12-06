@@ -30,6 +30,7 @@ export const SECCIONES_CATALOGO = [
   { id: "micelio", titulo: "Actividad del micelio" },
   { id: "genealogia", titulo: "Genealogía de un cultivo" },
   { id: "etiquetas", titulo: "Etiquetas con QR" },
+  { id: "galeria", titulo: "Galería y comparación de fotos" },
 ] as const;
 
 export type IdSeccion = (typeof SECCIONES_CATALOGO)[number]["id"];

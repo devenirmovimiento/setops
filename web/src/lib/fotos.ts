@@ -5,12 +5,18 @@
 //
 // Solo se aceptan JPEG, PNG y WebP, reconocidos por su contenido (fotos-formato.ts), de
 // 1,5 MB como mucho y cuatro por anotación.
+//
+// Cada foto puede llevar su miniatura (columna `miniatura`), que genera el navegador al
+// subirla y se valida igual: la usan la galería y las listas del diario para no cargar las
+// originales. Sin ella (fotos de antes, o subidas sin JavaScript) se sirve la original.
 
 import type { DatabaseSync } from "node:sqlite";
 import { CultivoInvalido, anotar, type Anotacion, type NuevaAnotacion } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import {
+  LADO_MINIATURA_GALERIA_PX,
   MAX_BYTES_FOTO,
+  MAX_BYTES_MINIATURA,
   MAX_FOTOS_POR_ANOTACION,
   reconocerImagen,
   tamanoLegible,
@@ -34,6 +40,8 @@ export interface ArchivoFoto {
 
 export interface FotoValidada extends ImagenReconocida {
   bytes: Uint8Array;
+  /** Su miniatura ya validada, si la trae. */
+  miniatura?: (ImagenReconocida & { bytes: Uint8Array }) | null;
 }
 
 /** Lo que se sabe de una foto guardada, sin sus bytes. */
@@ -47,6 +55,8 @@ export interface Foto {
   tamano: number;
   /** Segundos Unix en que se subió. */
   creada_en: number;
+  /** 1 si tiene miniatura guardada. */
+  con_miniatura: number;
 }
 
 function nombreCorto(nombre: string): string {
@@ -80,7 +90,26 @@ export function validarFotos(archivos: ArchivoFoto[], yaHay = 0): FotoValidada[]
   });
 }
 
-const COLUMNAS = "id, anotacion_id, mime, ancho, alto, length(datos) AS tamano, creada_en";
+const COLUMNAS =
+  "id, anotacion_id, mime, ancho, alto, length(datos) AS tamano, creada_en, (miniatura IS NOT NULL) AS con_miniatura";
+
+/**
+ * Las miniaturas que acompañan a las fotos de un envío, emparejadas por orden: la primera es
+ * la de la primera foto. Si no vienen tantas como fotos no se usa ninguna (no se sabe cuál
+ * es de cuál); una que no sea una imagen pequeña de verdad se descarta sola. Nunca falla:
+ * sin miniatura la foto se guarda igual.
+ */
+export function emparejarMiniaturas(fotos: FotoValidada[], miniaturas: ArchivoFoto[]): FotoValidada[] {
+  if (miniaturas.length !== fotos.length) return fotos;
+  return fotos.map((f, i) => {
+    const m = miniaturas[i].bytes;
+    if (m.length === 0 || m.length > MAX_BYTES_MINIATURA) return f;
+    const imagen = reconocerImagen(m);
+    // Un poco de margen sobre el lado pedido por el redondeo; más, no es una miniatura.
+    if (!imagen || Math.max(imagen.ancho, imagen.alto) > LADO_MINIATURA_GALERIA_PX + 2) return f;
+    return { ...f, miniatura: { ...imagen, bytes: m } };
+  });
+}
 
 /** Guarda fotos ya validadas en una anotación. Vuelve a comprobar el máximo por anotación. */
 export function guardarFotos(anotacionId: number, fotos: FotoValidada[], db: DatabaseSync = dbCompartida()): void {
@@ -92,10 +121,13 @@ export function guardarFotos(anotacionId: number, fotos: FotoValidada[], db: Dat
     throw new FotoInvalida(`Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos y esta ya tiene ${hay}.`);
   }
   const alta = db.prepare(
-    "INSERT INTO fotos (anotacion_id, mime, datos, ancho, alto, creada_en) VALUES (?, ?, ?, ?, ?, ?)",
+    `INSERT INTO fotos (anotacion_id, mime, datos, ancho, alto, creada_en, miniatura, miniatura_mime)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const ahora = Math.floor(Date.now() / 1000);
-  for (const f of fotos) alta.run(anotacionId, f.mime, f.bytes, f.ancho, f.alto, ahora);
+  for (const f of fotos) {
+    alta.run(anotacionId, f.mime, f.bytes, f.ancho, f.alto, ahora, f.miniatura?.bytes ?? null, f.miniatura?.mime ?? null);
+  }
 }
 
 /**
@@ -107,8 +139,9 @@ export function anotarConFotos(
   a: NuevaAnotacion,
   archivos: ArchivoFoto[],
   db: DatabaseSync = dbCompartida(),
+  miniaturas: ArchivoFoto[] = [],
 ): Anotacion {
-  const fotos = validarFotos(archivos);
+  const fotos = emparejarMiniaturas(validarFotos(archivos), miniaturas);
   if (fotos.length === 0) return anotar(cultivoId, a, db);
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -149,6 +182,20 @@ export function leerFoto(id: number, db: DatabaseSync = dbCompartida()): (Foto &
     .get(id) as unknown as
     | (Foto & { datos: Uint8Array })
     | undefined;
+  return f ?? null;
+}
+
+/**
+ * La miniatura de una foto para servirla, o la foto original si no tiene. `null` si no
+ * existe o su anotación está en la papelera.
+ */
+export function leerMiniatura(id: number, db: DatabaseSync = dbCompartida()): { id: number; mime: string; datos: Uint8Array } | null {
+  const f = db
+    .prepare(
+      `SELECT id, COALESCE(miniatura_mime, mime) AS mime, COALESCE(miniatura, datos) AS datos FROM fotos
+        WHERE id = ? AND anotacion_id IN (SELECT id FROM anotaciones WHERE borrada_en IS NULL)`,
+    )
+    .get(id) as unknown as { id: number; mime: string; datos: Uint8Array } | undefined;
   return f ?? null;
 }
 

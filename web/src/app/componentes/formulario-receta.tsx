@@ -321,8 +321,15 @@ function Transiciones({
               </select>
             </div>
             <div className="campo">
-              <label htmlFor={id("hito-marca")}>Con la palabra</label>
-              <input id={id("hito-marca")} name={nombre("hito_marca")} defaultValue={t.hito_marca} maxLength={40} autoComplete="off" />
+              <label htmlFor={id("hito-marca")}>Con la palabra o la etiqueta</label>
+              <input
+                id={id("hito-marca")}
+                name={nombre("hito_marca")}
+                defaultValue={t.hito_marca}
+                maxLength={40}
+                autoComplete="off"
+                title="Vale que la diga el texto de la anotación o que la lleve como etiqueta del diario."
+              />
             </div>
             <div className="campo">
               <label htmlFor={id("vueltas")}>Vueltas máx.</label>

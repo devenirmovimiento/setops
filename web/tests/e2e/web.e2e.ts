@@ -1,6 +1,7 @@
 // Pruebas de humo de extremo a extremo: la web compilada de verdad (`next start`) contra
 // estaciones simuladas, comprobadas por HTTP. Se ejecutan con `npm run test:e2e`.
 
+import { SECCIONES_CATALOGO } from "../../src/app/sistema/componentes/secciones";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { PAGINAS_ESTACION, rutaPagina, rutaSeccion } from "@/lib/secciones-estacion";
@@ -667,10 +668,10 @@ describe("web contra el simulador", () => {
     expect(await html("/calendario?panel=nueva-tarea&dia=2026-12-10")).toContain('data-panel="nueva-tarea"');
   });
 
-  it("/sistema tiene sus nueve secciones", async () => {
+  it("/sistema tiene sus diez secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Calendario en otras aplicaciones", "Papelera", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Calendario en otras aplicaciones", "Etiquetas con QR", "Papelera", "Montaje", "Para tocar el código"]);
     // Sin SETOPS_API_TOKEN, el calendario en iCal no responde.
     expect(pagina).toContain('data-calendario-ics="sin-token"');
     expect((await e.pedir("/api/v1/calendario.ics")).status).toBe(401);
@@ -684,7 +685,7 @@ describe("web contra el simulador", () => {
     const pagina = await html("/sistema/componentes");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
-    expect(secciones).toHaveLength(25);
+    expect(secciones).toEqual(SECCIONES_CATALOGO.map((s) => s.id));
     expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica", "mapa-calor", "distribucion", "micelio"]));
     // La tabla de datos se ordena, se filtra y se pagina desde la URL, sin JavaScript.
     const lotes = (h: string) => [...h.matchAll(/<tr[^>]*data-lote="(\d+)"/g)].map((m) => Number(m[1]));

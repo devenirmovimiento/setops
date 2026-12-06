@@ -317,9 +317,10 @@ describe("Migas", () => {
 });
 
 describe("subnavegación de Cultivos", () => {
-  it("Cultivos | Recetas | Especies | Comparar | Etiquetas, con la actual marcada", () => {
+  it("Cultivos | Diario | Recetas | Especies | Comparar | Etiquetas, con la actual marcada", () => {
     for (const [actual, texto] of [
       ["cultivos", "Cultivos"],
+      ["diario", "Diario"],
       ["recetas", "Recetas"],
       ["especies", "Especies"],
       ["comparar", "Comparar"],
@@ -329,6 +330,7 @@ describe("subnavegación de Cultivos", () => {
       expect(html).toMatch(/^<nav class="subnavegacion" aria-label="Páginas de Cultivos">/);
       expect([...html.matchAll(/<a[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], m[2]])).toEqual([
         ["/cultivos", "Cultivos"],
+        ["/cultivos/diario", "Diario"],
         ["/recetas", "Recetas"],
         ["/especies", "Especies"],
         ["/cultivos/comparar", "Comparar"],

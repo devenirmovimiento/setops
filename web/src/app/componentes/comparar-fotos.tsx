@@ -1,0 +1,118 @@
+"use client";
+
+// Dos fotos del diario de un cultivo, una frente a otra («día 5 frente a día 12»): lado a
+// lado o con un deslizador que descubre la segunda sobre la primera. Las dos fotos vienen
+// del `?comparar=` de la URL (src/lib/diario-filtro.ts), así que la comparación se puede
+// enlazar. Sin JavaScript se ven lado a lado.
+
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
+import Link from "./enlace";
+import { altFoto, sinSuscripcion, type FotoVista } from "./galeria-diario";
+
+type Modo = "lado" | "deslizador";
+
+function Pie({ f }: { f: FotoVista }) {
+  return (
+    <span className="pie-foto">
+      <strong>Día {f.dia}</strong> · {f.fase}
+      <br />
+      <time dateTime={f.fechaIso} className="meta">
+        {f.fecha}
+      </time>
+      {f.clima ? <span className="meta"> · {f.clima}</span> : null}
+    </span>
+  );
+}
+
+export function CompararFotos({ a, b, quitar }: { a: FotoVista; b: FotoVista; quitar: string }) {
+  const [modo, setModo] = useState<Modo>("lado");
+  const [corte, setCorte] = useState(50);
+  const conJs = useSyncExternalStore(sinSuscripcion, () => true, () => false);
+  // Siempre de la más antigua a la más reciente, se eligieran en el orden que fuera.
+  const [antes, despues] = a.ts <= b.ts ? [a, b] : [b, a];
+  const dias = despues.dia - antes.dia;
+
+  return (
+    <div className="comparar-fotos" data-comparar-fotos={`${antes.id},${despues.id}`} data-modo={modo}>
+      <div className="tarjeta-cabecera">
+        <h3>
+          Día {antes.dia} frente a día {despues.dia}
+          <span className="meta">
+            {" "}
+            · {dias === 0 ? "el mismo día" : `${dias} ${dias === 1 ? "día" : "días"} después`}
+          </span>
+        </h3>
+        <div className="acciones-fila">
+          <div className="conmutador-comparar" role="group" aria-label="Cómo comparar" hidden={!conJs}>
+            <button
+              type="button"
+              className="secundario pequeno"
+              aria-pressed={modo === "lado"}
+              onClick={() => setModo("lado")}
+            >
+              Lado a lado
+            </button>
+            <button
+              type="button"
+              className="secundario pequeno"
+              aria-pressed={modo === "deslizador"}
+              onClick={() => setModo("deslizador")}
+              data-modo-deslizador
+            >
+              Deslizador
+            </button>
+          </div>
+          <Link href={quitar} scroll={false} className="boton discreto pequeno" data-quitar-comparacion>
+            Dejar de comparar
+          </Link>
+        </div>
+      </div>
+      {modo === "lado" ? (
+        <div className="comparar-lado">
+          {[antes, despues].map((f) => (
+            <figure key={f.id} data-foto={f.id}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={f.original} width={f.ancho} height={f.alto} alt={altFoto(f)} loading="lazy" decoding="async" />
+              <figcaption>
+                <Pie f={f} />
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <figure className="comparar-deslizador" style={{ "--corte": `${corte}%` } as CSSProperties}>
+          <div className="comparar-capas">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={antes.original} width={antes.ancho} height={antes.alto} alt={altFoto(antes)} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="comparar-encima"
+              src={despues.original}
+              width={despues.ancho}
+              height={despues.alto}
+              alt={altFoto(despues)}
+            />
+          </div>
+          <label className="comparar-rango">
+            <span>
+              Día {antes.dia} <span aria-hidden="true">←</span> desliza <span aria-hidden="true">→</span> día {despues.dia}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={corte}
+              onChange={(e) => setCorte(Number(e.target.value))}
+              aria-valuetext={`${corte} % de la foto del día ${despues.dia}`}
+              data-corte
+            />
+          </label>
+          <figcaption className="comparar-pies">
+            <Pie f={antes} />
+            <Pie f={despues} />
+          </figcaption>
+        </figure>
+      )}
+    </div>
+  );
+}

@@ -423,9 +423,10 @@ export function EditorReceta({
                             </select>
                           </div>
                           <div className="campo">
-                            <label htmlFor={campo(`t-${k}-marca`)}>Con la palabra</label>
+                            <label htmlFor={campo(`t-${k}-marca`)}>Con la palabra o la etiqueta</label>
                             <input
                               id={campo(`t-${k}-marca`)}
+                              title="Vale que la diga el texto de la anotación o que la lleve como etiqueta del diario."
                               value={t.hito?.marca ?? ""}
                               maxLength={40}
                               autoComplete="off"

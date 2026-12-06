@@ -19,6 +19,15 @@ export const LADO_MAXIMO_PX = 1600;
 export const CALIDAD_JPEG = 0.8;
 /** Lado mayor de la miniatura del diario, en píxeles CSS. */
 export const LADO_MINIATURA_PX = 120;
+/**
+ * Miniatura que el navegador genera al subir cada foto, para la galería del diario y las
+ * listas: lado mayor en píxeles (el doble de lo que ocupa en pantalla, para las pantallas
+ * densas), calidad JPEG y lo que puede pesar. Una que no cumpla se descarta y la galería
+ * sirve la original.
+ */
+export const LADO_MINIATURA_GALERIA_PX = 360;
+export const CALIDAD_MINIATURA = 0.7;
+export const MAX_BYTES_MINIATURA = 96 * 1024;
 
 export interface ImagenReconocida {
   mime: TipoFoto;

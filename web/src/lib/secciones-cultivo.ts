@@ -51,6 +51,9 @@ export const SECCIONES_CULTIVO = [
     nivel: "diario",
     enProfundidad: "trasladarlo a otra caja y elegir qué cultivo manda en las consignas",
   },
+  // Las fotos de todas sus anotaciones, por fecha y fase, con el visor y la comparación
+  // (src/lib/diario.ts).
+  { id: "galeria", pagina: "diario", titulo: "Fotos", nivel: "diario" },
   { id: "diario", pagina: "diario", titulo: "Diario", nivel: "diario", enProfundidad: "el diario completo" },
   {
     id: "programadas",

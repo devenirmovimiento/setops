@@ -1,0 +1,305 @@
+/* 4. Componentes · Diario con fotos: la galería (`galeria-diario.tsx`), su visor a pantalla
+   completa, la comparación de dos fotos (`comparar-fotos.tsx`), el filtro del diario y las
+   etiquetas de las anotaciones (`filtro-diario.tsx`, `campo-etiquetas.tsx`). */
+
+/* Galería: tramos por fase, cada uno con su rejilla de miniaturas. */
+.galeria-diario {
+  display: grid;
+  gap: var(--espacio-5);
+}
+
+.galeria-diario > .acciones-fila {
+  margin: 0;
+}
+
+.galeria-fase h3 {
+  margin: 0 0 var(--espacio-3);
+  font-size: var(--letra-base);
+}
+
+.galeria-rejilla {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--espacio-4);
+}
+
+.galeria-foto {
+  margin: 0;
+  display: grid;
+  gap: var(--espacio-2);
+  padding: var(--espacio-2);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+}
+
+.galeria-foto.elegida {
+  border-color: var(--musgo);
+  box-shadow: 0 0 0 2px var(--musgo);
+}
+
+.galeria-abrir {
+  display: block;
+  line-height: 0;
+  border-radius: var(--radio-pequeno);
+  overflow: hidden;
+  background: var(--fondo);
+}
+
+.galeria-abrir img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  transition: transform var(--mov) var(--curva);
+}
+
+.galeria-abrir:hover img {
+  transform: scale(1.03);
+}
+
+.galeria-foto figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-1) var(--espacio-3);
+  font-size: var(--letra-pequena);
+}
+
+.galeria-dia {
+  font-weight: 600;
+}
+
+.galeria-comparar {
+  margin-left: auto;
+  font-size: var(--letra-minima);
+}
+
+.galeria-comparar[aria-current] {
+  font-weight: 600;
+  color: var(--musgo);
+}
+
+/* Visor a pantalla completa: un <dialog> modal que ocupa toda la ventana. */
+.visor-fotos {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: var(--espacio-4);
+  border: 0;
+  background: var(--fondo);
+  color: var(--tinta);
+  animation: aclarar var(--mov) var(--curva);
+}
+
+.visor-fotos[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--espacio-3);
+}
+
+.visor-fotos::backdrop {
+  background: var(--fondo);
+}
+
+.visor-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.visor-posicion {
+  margin: 0;
+  font-weight: 600;
+}
+
+.visor-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
+.visor-figura {
+  margin: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--espacio-3);
+  /* Deslizar de lado pasa de foto; el gesto vertical sigue desplazando. */
+  touch-action: pan-y;
+}
+
+.visor-figura img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  user-select: none;
+}
+
+.visor-pie {
+  display: grid;
+  gap: var(--espacio-2);
+  max-width: 60rem;
+  justify-self: center;
+  text-align: center;
+  font-size: var(--letra-pequena);
+}
+
+.visor-pie p {
+  margin: 0;
+}
+
+.visor-pie .etiquetas-anotacion {
+  justify-content: center;
+}
+
+/* Dos fotos frente a frente. */
+.comparar-fotos {
+  display: grid;
+  gap: var(--espacio-4);
+  margin-bottom: var(--espacio-6);
+  padding: var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+}
+
+.comparar-fotos h3 {
+  margin: 0;
+  font-size: var(--letra-titulo);
+}
+
+.conmutador-comparar {
+  display: inline-flex;
+  gap: var(--espacio-2);
+}
+
+.conmutador-comparar [aria-pressed="true"] {
+  border-color: var(--musgo);
+  background: var(--musgo-claro);
+}
+
+.comparar-lado {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-4);
+}
+
+.comparar-lado figure,
+.comparar-deslizador {
+  margin: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.comparar-lado img,
+.comparar-capas img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radio-pequeno);
+}
+
+.comparar-lado figcaption,
+.comparar-pies {
+  font-size: var(--letra-pequena);
+}
+
+/* Deslizador: la foto de después encima de la de antes, recortada hasta `--corte`. */
+.comparar-capas {
+  display: grid;
+  max-width: 48rem;
+}
+
+.comparar-capas img {
+  grid-area: 1 / 1;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.comparar-encima {
+  clip-path: inset(0 calc(100% - var(--corte, 50%)) 0 0);
+}
+
+.comparar-rango {
+  display: grid;
+  gap: var(--espacio-2);
+  max-width: 48rem;
+  font-size: var(--letra-pequena);
+}
+
+.comparar-rango input {
+  width: 100%;
+}
+
+.comparar-pies {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  max-width: 48rem;
+}
+
+/* Filtro del diario. */
+.filtro-diario {
+  margin-bottom: var(--espacio-5);
+}
+
+.filtro-tipos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filtro-tipos legend {
+  float: left;
+  margin-right: var(--espacio-3);
+  font-weight: 600;
+}
+
+/* Etiquetas de una anotación: pastillas que filtran el diario por ellas. */
+.etiquetas-anotacion {
+  list-style: none;
+  margin: var(--espacio-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+.etiquetas-anotacion li {
+  padding: 0 var(--espacio-3);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pildora);
+  background: var(--musgo-claro);
+  font-size: var(--letra-minima);
+}
+
+.etiquetas-anotacion a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.etiquetas-anotacion a:hover {
+  text-decoration: underline;
+}
+
+/* Las transiciones ya las anula base.css con «reducir movimiento»; el zoom, además, no se hace. */
+@media (prefers-reduced-motion: reduce) {
+  .galeria-abrir:hover img {
+    transform: none;
+  }
+}

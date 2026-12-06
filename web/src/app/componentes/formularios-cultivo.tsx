@@ -20,6 +20,7 @@ import {
   programarFase,
   type EstadoCultivo,
 } from "../cultivos/acciones";
+import { CampoEtiquetas } from "./campo-etiquetas";
 import { CampoFotos } from "./campo-fotos";
 import { CamposGasto, propuestaDeGasto, type InsumoDelAlta } from "./formularios-inventario";
 import { MensajeResultado } from "./compartidos";
@@ -571,11 +572,14 @@ export function FormularioAnotacion({
   cultivoId,
   ultimaOleada,
   tipoInicial = "nota",
+  etiquetasUsadas = [],
 }: {
   cultivoId: number;
   ultimaOleada: number | null;
   /** El tipo con el que se abre (p. ej. «cosecha» al llegar desde el QR de la etiqueta). */
   tipoInicial?: string;
+  /** Las etiquetas ya usadas en el diario, para el autocompletado. */
+  etiquetasUsadas?: string[];
 }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(anotarEnDiario, null);
   const [tipo, setTipo] = useState(Object.hasOwn(CAMPOS_ANOTACION, tipoInicial) ? tipoInicial : "nota");
@@ -651,6 +655,7 @@ export function FormularioAnotacion({
         </div>
       </div>
       {/* key: tras cada respuesta el formulario se vacía, y el estado del campo con él. */}
+      <CampoEtiquetas key={`etiquetas-${estado?.ok ? estado.marca : 0}`} id="etiquetas-anotacion" usadas={etiquetasUsadas} />
       <CampoFotos key={estado?.marca ?? 0} alOcupado={setReduciendo} />
       <div className="fila">
         <button type="submit" disabled={enviando || reduciendo}>
