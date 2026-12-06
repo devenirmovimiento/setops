@@ -1,7 +1,7 @@
 # API de lectura de la web (`/api/v1`)
 
 La web ofrece una API JSON de **solo lectura** para integraciones (Home Assistant, Node-RED,
-un script): la lista de estaciones, el estado en vivo de cada una y su histórico, y las métricas para
+un script): la lista de estaciones, el estado en vivo de cada una y su histórico, las tareas pendientes, y las métricas para
 Prometheus (en texto, no en JSON). No es el
 contrato entre el firmware y la web, que está en [api.md](api.md); esta API la sirve la web
 y solo la web.
@@ -241,6 +241,79 @@ una estación que no existe, `404`.
   si no estaba instalado.
 - Es lo mismo que exporta el panel, sin agregar, en `exportar.csv`; para las lecturas por
   minuto de un periodo concreto, usa esa exportación desde la web.
+
+## `GET /api/v1/tareas`
+
+Las tareas **pendientes** (sin las hechas ni las de la papelera), en el orden de `/tareas`:
+primero las que tienen fecha, de la más antigua a la más lejana, y al final las que no. Cada
+una con su **urgencia**, calculada con el día de hoy en la zona de la web (`SETOPS_TZ`), y un
+resumen de cuántas tocan, el mismo del contador de la barra lateral.
+
+```json
+{
+  "generado_en": "2026-12-01T09:00:00.000Z",
+  "zona": "Europe/Madrid",
+  "resumen": { "vencidas": 1, "hoy": 1, "pendientes": 3 },
+  "tareas": [
+    {
+      "id": 12,
+      "tipo": "cultivo",
+      "titulo": "Revisar si hay contaminación",
+      "detalle": "De la receta «Gírgola», fase «Incubación».",
+      "urgencia": "vencida",
+      "vence": "2026-11-30",
+      "repetir_dias": null,
+      "cultivo": { "id": 4, "nombre": "Gírgola 1" },
+      "estacion": { "id": 1, "nombre": "caja1" },
+      "origen": "receta",
+      "fase": "Incubación",
+      "mantenimiento": null,
+      "creada_en": "2026-11-26T09:00:00.000Z"
+    },
+    {
+      "id": 15,
+      "tipo": "mantenimiento",
+      "titulo": "Cambiar el filtro HEPA",
+      "detalle": "Filtro HEPA: 512 h de ventilador desde la última vez; el recordatorio es a las 500 h de ventilador.",
+      "urgencia": "hoy",
+      "vence": "2026-12-01",
+      "repetir_dias": null,
+      "cultivo": null,
+      "estacion": { "id": 1, "nombre": "caja1" },
+      "origen": "mantenimiento",
+      "fase": null,
+      "mantenimiento": "filtro",
+      "creada_en": "2026-12-01T08:30:00.000Z"
+    },
+    {
+      "id": 9,
+      "tipo": "compra",
+      "titulo": "Comprar paja de trigo",
+      "detalle": "",
+      "urgencia": "sin_fecha",
+      "vence": null,
+      "repetir_dias": null,
+      "cultivo": null,
+      "estacion": null,
+      "origen": "manual",
+      "fase": null,
+      "mantenimiento": null,
+      "creada_en": "2026-11-20T17:12:00.000Z"
+    }
+  ]
+}
+```
+
+- `urgencia`: `vencida` (su día ya pasó), `hoy`, `proxima` (más adelante) o `sin_fecha`.
+- `vence`: el día en que toca, `AAAA-MM-DD` en la zona de la web (`zona`); `null` sin fecha.
+- `tipo`: `cultivo`, `mantenimiento`, `compra`, `preparacion` o `general`.
+- `repetir_dias`: cada cuántos días se repite (al marcarla hecha se crea la siguiente), o `null`.
+- `cultivo` y `estacion`: a qué va ligada (la de un cultivo es también de su caja), o `null`.
+- `origen`: `receta` (la creó una fase de la receta del cultivo, que va en `fase`),
+  `mantenimiento` (la creó un aviso de mantenimiento vencido, cuyo tipo va en
+  `mantenimiento`: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`) o
+  `manual`.
+- `resumen.pendientes` cuenta todas las pendientes; `vencidas` y `hoy`, las que tocan.
 
 ## `GET /api/v1/metricas`
 

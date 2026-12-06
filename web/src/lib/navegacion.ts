@@ -26,6 +26,8 @@ export interface EntradaNav {
   texto: string;
   href: string;
   grupo: GrupoNav;
+  /** Contador junto al texto (el de «Tareas»: vencidas o para hoy); sin él, nada. */
+  insignia?: { texto: string; etiqueta: string; urgente: boolean };
 }
 
 /** Con menos cultivos en curso que estos, cada uno tiene su entrada en la barra. */
@@ -139,6 +141,20 @@ export function siglas(nombre: string): string {
   if (palabras.length === 0) return "?";
   const letras = palabras.length === 1 ? [...palabras[0]].slice(0, 2) : [[...palabras[0]][0], [...palabras[1]][0]];
   return letras.join("").toUpperCase();
+}
+
+/**
+ * Contador de la entrada «Tareas»: cuántas hay vencidas o para hoy, con su texto para
+ * lectores de pantalla; `undefined` si no hay ninguna. `urgente` si alguna está vencida.
+ */
+export function insigniaTareas(r: { vencidas: number; hoy: number }): EntradaNav["insignia"] {
+  const n = r.vencidas + r.hoy;
+  if (n <= 0) return undefined;
+  const partes = [
+    r.vencidas > 0 ? (r.vencidas === 1 ? "1 vencida" : `${r.vencidas} vencidas`) : "",
+    r.hoy > 0 ? `${r.hoy} para hoy` : "",
+  ].filter(Boolean);
+  return { texto: String(n), etiqueta: `${n === 1 ? "1 tarea" : `${n} tareas`}: ${partes.join(" y ")}`, urgente: r.vencidas > 0 };
 }
 
 /** Texto del contador de alertas de la barra; vacío si no hay ninguna. */

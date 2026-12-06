@@ -1,12 +1,17 @@
 "use client";
 
 // Alta y edición de una receta propia: nombre, descripción y hasta MAXIMO_FASES filas de
-// fase (las que se dejan en blanco no cuentan). Funciona sin JavaScript: es un formulario
-// con una acción de servidor, y tras un error vuelve con lo que se había escrito.
+// fase (las que se dejan en blanco no cuentan), cada una con sus tareas plantilla (las que se
+// crean al entrar un cultivo en la fase, src/lib/tareas-receta.ts). Funciona sin JavaScript:
+// es un formulario con una acción de servidor, y tras un error vuelve con lo que se había
+// escrito.
 
 import { useActionState } from "react";
-import { guardar, type EstadoReceta, type ValoresReceta } from "../recetas/acciones";
+import { TIPOS_TAREA } from "@/lib/tareas-formato";
+import { guardar, type EstadoReceta, type TareaEscrita, type ValoresReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
+
+const TAREA_VACIA: TareaEscrita = { titulo: "", tipo: "cultivo", dia: "", repetir: "" };
 
 export function FormularioReceta({
   id,
@@ -15,6 +20,7 @@ export function FormularioReceta({
   filas,
   diasMin,
   diasMax,
+  filasTareas,
 }: {
   /** Número de la receta propia que se edita; sin él, es un alta. */
   id?: number;
@@ -24,6 +30,8 @@ export function FormularioReceta({
   filas: number;
   diasMin: number;
   diasMax: number;
+  /** Filas de tarea plantilla por fase. */
+  filasTareas: number;
 }) {
   const [estado, accion, enviando] = useActionState<EstadoReceta | null, FormData>(guardar, null);
   // Tras un error se pinta lo escrito; tras un alta correcta, el formulario vuelve vacío.
@@ -114,6 +122,13 @@ export function FormularioReceta({
                 </span>
               </div>
             </div>
+            <TareasDeLaFase
+              fase={i}
+              tareas={f.tareas ?? []}
+              filas={filasTareas}
+              campo={campo}
+              diasMax={diasMax}
+            />
           </fieldset>
         );
       })}
@@ -124,5 +139,100 @@ export function FormularioReceta({
       </div>
       <MensajeResultado resultado={estado} />
     </form>
+  );
+}
+
+/**
+ * Las tareas plantilla de una fase, plegadas (abiertas si ya tiene alguna): título, tipo, día
+ * desde el inicio de la fase y cada cuántos días se repite. Las filas sin título no cuentan.
+ */
+function TareasDeLaFase({
+  fase,
+  tareas,
+  filas,
+  campo,
+  diasMax,
+}: {
+  fase: number;
+  tareas: TareaEscrita[];
+  filas: number;
+  campo: (nombre: string) => string;
+  diasMax: number;
+}) {
+  const escritas = tareas.filter((t) => t.titulo.trim()).length;
+  const ayuda = campo(`fase-${fase}-tareas-ayuda`);
+  return (
+    <details className="tareas-fase" open={escritas > 0} data-tareas-fase={fase}>
+      <summary>
+        Tareas al entrar en la fase{escritas > 0 ? ` (${escritas})` : ""}
+      </summary>
+      <p className="ayuda" id={ayuda}>
+        Se crean solas, ligadas al cultivo, cuando entra en esta fase. El día cuenta desde el inicio de la fase (0 = el
+        mismo día) y tiene que caer dentro de ella. Deja en blanco el título de las que sobren.
+      </p>
+      {Array.from({ length: filas }, (_, j) => {
+        const t = tareas[j] ?? TAREA_VACIA;
+        const id = (nombre: string) => campo(`fase-${fase}-tarea-${j}-${nombre}`);
+        const nombre = (n: string) => `fase_${fase}_tarea_${j}_${n}`;
+        return (
+          <div key={j} className="campos tarea-plantilla" role="group" aria-label={`Tarea ${j + 1} de la fase ${fase + 1}`}>
+            <div className="campo">
+              <label htmlFor={id("titulo")}>Tarea</label>
+              <input
+                id={id("titulo")}
+                name={nombre("titulo")}
+                defaultValue={t.titulo}
+                maxLength={120}
+                placeholder={j === 0 ? "Revisar si hay contaminación" : undefined}
+                aria-describedby={ayuda}
+                autoComplete="off"
+              />
+            </div>
+            <div className="campo">
+              <label htmlFor={id("tipo")}>Tipo</label>
+              <select id={id("tipo")} name={nombre("tipo")} defaultValue={t.tipo || "cultivo"}>
+                {Object.entries(TIPOS_TAREA).map(([valor, texto]) => (
+                  <option key={valor} value={valor}>
+                    {texto}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="campo">
+              <label htmlFor={id("dia")}>Día</label>
+              <input
+                id={id("dia")}
+                name={nombre("dia")}
+                type="number"
+                min={0}
+                max={diasMax}
+                step={1}
+                defaultValue={t.dia}
+                placeholder="0"
+                inputMode="numeric"
+                autoComplete="off"
+              />
+            </div>
+            <div className="campo">
+              <label htmlFor={id("repetir")}>Repetir cada</label>
+              <span className="con-unidad">
+                <input
+                  id={id("repetir")}
+                  name={nombre("repetir")}
+                  type="number"
+                  min={1}
+                  max={365}
+                  step={1}
+                  defaultValue={t.repetir}
+                  inputMode="numeric"
+                  autoComplete="off"
+                />
+                <span className="unidad">días</span>
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </details>
   );
 }

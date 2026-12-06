@@ -128,3 +128,8 @@ button.marcar-tarea[data-hecha="si"] {
 .formulario-tarea .campo-ancho {
   flex: 3 1 18rem;
 }
+
+/* «Hecha y apuntar el mantenimiento» de la tarea de un aviso: bajo su texto. */
+.tarea-mantenimiento {
+  margin-top: var(--espacio-2);
+}

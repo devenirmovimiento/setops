@@ -9,7 +9,7 @@ import {
   type TareaConNombres,
   type TipoTarea,
 } from "@/lib/tareas";
-import { borrar, completar, posponer, reabrir } from "../tareas/acciones";
+import { borrar, completar, completarConMantenimiento, posponer, reabrir } from "../tareas/acciones";
 import { Vacio } from "./compartidos";
 import { BotonHecha, FormularioTarea } from "./formulario-tarea";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
@@ -62,6 +62,7 @@ export function ListaTareas({
                     · <Link href={`/cultivos/${t.cultivo_id}`}>{t.cultivo_nombre}</Link>
                   </span>
                 ) : null}
+                {t.fase !== null ? <span className="tarea-origen"> · de la fase «{t.fase}»</span> : null}
                 {conVinculo && t.cultivo_id === null && t.estacion_id !== null ? (
                   <span>
                     {" "}
@@ -69,6 +70,15 @@ export function ListaTareas({
                   </span>
                 ) : null}
               </p>
+              {!compacta && !hecha && t.mantenimiento !== null && t.estacion_id !== null ? (
+                // Hacer la tarea de un aviso ofrece apuntar el mantenimiento a la vez.
+                <form action={completarConMantenimiento} className="tarea-mantenimiento">
+                  <input type="hidden" name="id" value={t.id} />
+                  <button type="submit" className="secundario pequeno" data-hecha-y-apuntada>
+                    Hecha y apuntar el mantenimiento
+                  </button>
+                </form>
+              ) : null}
             </div>
             {compacta ? null : (
               <div className="tarea-acciones">

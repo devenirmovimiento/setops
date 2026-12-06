@@ -8,15 +8,17 @@ import { ConmutadorVista } from "./componentes/conmutador-vista";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
-import { listarCultivos } from "@/lib/cultivos";
+import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
-import { COOKIE_BARRA, entradasNav, leerBarra } from "@/lib/navegacion";
+import { COOKIE_BARRA, entradasNav, insigniaTareas, leerBarra } from "@/lib/navegacion";
+import { resumenTareas } from "@/lib/tareas";
 import { cambiarBarra } from "./acciones";
 import { BotonConmutador } from "./componentes/boton-conmutador";
 import { claveConfigurada } from "@/lib/sesion";
 import { haySesion } from "@/lib/sesion-servidor";
 import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
 import { COOKIE_VISTA, leerVista } from "@/lib/vista";
+import { zonaHoraria } from "@/lib/zona-horaria";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -54,6 +56,10 @@ export default async function Layout({ children }: { children: React.ReactNode }
           .map((c) => ({ id: c.id, nombre: c.nombre })),
       )
     : [];
+  // Junto a «Tareas», cuántas hay vencidas o para hoy (como el contador de alertas).
+  const insignia = dentro ? insigniaTareas(resumenTareas(ahoraSegundos(), zonaHoraria())) : undefined;
+  const tareas = entradas.find((e) => e.id === "tareas");
+  if (tareas && insignia) tareas.insignia = insignia;
   return (
     <html lang="es" data-tema={atributoTema(tema)} data-vista={vista}>
       <body className={dentro ? (barra === "plegada" ? "con-barra barra-plegada" : "con-barra") : undefined}>

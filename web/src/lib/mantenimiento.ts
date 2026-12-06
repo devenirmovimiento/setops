@@ -17,7 +17,10 @@
 // mismo depósito. Una tarea que nunca se ha apuntado cuenta desde el alta de la estación.
 //
 // Al pasar un umbral, el motor de alertas (src/lib/alertas.ts) da una alerta de regla
-// `mantenimiento` con el tipo como clave; «Hecho hoy» la resuelve al momento.
+// `mantenimiento` con el tipo como clave; «Hecho hoy» la resuelve al momento. El aviso de lo
+// vencido ofrece además «Crear tarea» (una por aviso, `crearTareaDeMantenimiento` en
+// src/lib/tareas.ts); «Hecho hoy» la da por hecha, y hacer la tarea ofrece apuntar el
+// mantenimiento.
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
@@ -359,7 +362,8 @@ export function textosVencido(e: EstadoMantenimiento): { titulo: string; mensaje
 /**
  * Apunta un mantenimiento hecho ahora: la fila, un evento en el registro de la estación y,
  * si había una alerta activa de ese tipo, la da por resuelta (con su aviso de resolución
- * por los canales). Devuelve el id, o `null` si la estación ya no existe.
+ * por los canales). Si había una tarea pendiente de ese aviso, la marca hecha. Devuelve el
+ * id, o `null` si la estación ya no existe.
  */
 export function registrarMantenimiento(
   estacionId: number,
@@ -396,6 +400,10 @@ export function registrarMantenimiento(
       `UPDATE alertas SET estado = 'resuelta', resuelta_en = ?, aviso_pendiente = 'resuelta', aviso_desde = ?, canales_hechos = NULL
         WHERE estacion_id = ? AND regla = 'mantenimiento' AND clave = ? AND estado = 'activa'`,
     ).run(ahora_s, ahora_s, estacionId, tipo);
+    // La tarea de ese aviso (src/lib/tareas.ts), si se había creado, queda hecha con él.
+    db.prepare(
+      "UPDATE tareas SET hecha_en = ? WHERE estacion_id = ? AND mantenimiento = ? AND hecha_en IS NULL AND borrada_en IS NULL",
+    ).run(ahora_s, estacionId, tipo);
     db.exec("COMMIT");
     return id;
   } catch (e) {

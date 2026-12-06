@@ -1,7 +1,7 @@
 // Se ejecuta una vez al arrancar el servidor (`next dev`, `next start` o `node server.js`
 // en el contenedor), antes de atender peticiones: aplica las migraciones pendientes y
 // arranca el recolector, el planificador de cambios de fase, el mantenimiento del histórico,
-// el informe semanal, las copias programadas (si están configuradas) y el descubrimiento
+// el informe semanal, el resumen diario de tareas, las copias programadas (si están configuradas) y el descubrimiento
 // por mDNS.
 
 export async function register() {
@@ -36,6 +36,11 @@ export async function register() {
     // SETOPS_INFORME_SEMANAL=no; sin canales no envía nada.
     const { iniciarInformeSemanal } = await import("./lib/informes");
     iniciarInformeSemanal();
+
+    // Resumen diario de tareas por los canales de notificación, a la hora elegida en
+    // /sistema (apagado mientras no se elija); sin canales no envía nada.
+    const { iniciarResumenTareas } = await import("./lib/resumen-tareas");
+    iniciarResumenTareas();
 
     // Copias programadas de la base, solo con SETOPS_COPIAS_DIR (sin ella, ni temporizador
     // ni archivos). Un fallo se registra y se ve en /sistema; no toca al recolector.

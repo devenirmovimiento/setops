@@ -5,8 +5,13 @@
 // al marcarla hecha, si se repite, se crea la siguiente.
 //
 // Las fechas son días, no horas: `vence` es la medianoche de ese día en la zona de la web.
-// Una tarea está vencida desde el día siguiente al suyo. No son alertas: no notifican; se
-// ven en `/tareas`, en el panel de inicio, en su cultivo y en su estación.
+// Una tarea está vencida desde el día siguiente al suyo. No son alertas: se ven en `/tareas`,
+// en el panel de inicio, en su cultivo, en su estación y en el contador de la barra lateral,
+// y si se pide, salen una vez al día por los canales de alerta (src/lib/resumen-tareas.ts).
+//
+// Además de a mano, se crean solas al entrar un cultivo en una fase de su receta
+// (src/lib/tareas-receta.ts) y desde un aviso de mantenimiento vencido
+// (`tareaDeMantenimiento` aquí abajo).
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
@@ -32,7 +37,16 @@ export interface Tarea {
   creada_en: number;
   /** Segundos Unix en que se borró (está en la papelera, src/lib/papelera.ts); `null` si no. */
   borrada_en: number | null;
+  /** Fase de la receta del cultivo que la creó (src/lib/tareas-receta.ts); `null` si no viene de una receta. */
+  fase: string | null;
+  /** Cambio de fase (programación) que la creó; `null` si no viene de una receta. */
+  programacion_id: number | null;
+  /** Aviso de mantenimiento de su estación del que sale (src/lib/mantenimiento.ts); `null` si ninguno. */
+  mantenimiento: TipoMantenimientoTarea | null;
 }
+
+/** Los tipos de mantenimiento de src/lib/mantenimiento.ts (aquí solo el nombre, sin importar el módulo). */
+export type TipoMantenimientoTarea = "deposito" | "filtro" | "discos" | "calibracion_co2" | "limpieza";
 
 export interface TareaConNombres extends Tarea {
   cultivo_nombre: string | null;
@@ -50,6 +64,10 @@ export interface NuevaTarea {
   estacion_id?: number | null;
   vence?: number | null;
   repetir_dias?: number | null;
+  /** Origen: solo lo ponen las tareas de las recetas y de los avisos de mantenimiento, no el formulario. */
+  fase?: string | null;
+  programacion_id?: number | null;
+  mantenimiento?: TipoMantenimientoTarea | null;
 }
 
 export class TareaInvalida extends Error {
@@ -116,8 +134,22 @@ function validar(d: NuevaTarea, zona: string, db: DatabaseSync) {
     }
     if (vence === null) throw new TareaInvalida("Una tarea que se repite necesita una fecha de la que partir.");
   }
-  return { tipo: d.tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias };
+  return {
+    tipo: d.tipo,
+    titulo,
+    detalle,
+    cultivo_id,
+    estacion_id,
+    vence,
+    repetir_dias,
+    fase: d.fase ?? null,
+    programacion_id: d.programacion_id ?? null,
+    mantenimiento: d.mantenimiento ?? null,
+  };
 }
+
+const INSERTAR = `INSERT INTO tareas (tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias, creada_en, fase, programacion_id, mantenimiento)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 /** Una tarea por su id; `null` si no existe o está en la papelera. */
 export function buscarTarea(id: number, db: DatabaseSync = dbCompartida()): TareaConNombres | null {
@@ -133,11 +165,8 @@ export function crearTarea(
 ): TareaConNombres {
   const d = validar(datos, zona, db);
   const r = db
-    .prepare(
-      `INSERT INTO tareas (tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias, creada_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(d.tipo, d.titulo, d.detalle, d.cultivo_id, d.estacion_id, d.vence, d.repetir_dias, ahora_s);
+    .prepare(INSERTAR)
+    .run(d.tipo, d.titulo, d.detalle, d.cultivo_id, d.estacion_id, d.vence, d.repetir_dias, ahora_s, d.fase, d.programacion_id, d.mantenimiento);
   return buscarTarea(Number(r.lastInsertRowid), db)!;
 }
 
@@ -159,11 +188,9 @@ export function completarTarea(
     db.prepare("UPDATE tareas SET hecha_en = ? WHERE id = ? AND hecha_en IS NULL").run(ahora_s, id);
     let siguiente: TareaConNombres | null = null;
     if (tarea.repetir_dias !== null) {
+      // La siguiente sigue siendo de la misma fase o del mismo aviso: sale con ellos.
       const r = db
-        .prepare(
-          `INSERT INTO tareas (tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias, creada_en)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
+        .prepare(INSERTAR)
         .run(
           tarea.tipo,
           tarea.titulo,
@@ -173,6 +200,9 @@ export function completarTarea(
           sumarDias(ahora_s, tarea.repetir_dias, zona),
           tarea.repetir_dias,
           ahora_s,
+          tarea.fase,
+          tarea.programacion_id,
+          tarea.mantenimiento,
         );
       siguiente = buscarTarea(Number(r.lastInsertRowid), db);
     }
@@ -282,6 +312,82 @@ export function textoResumenTareas(r: { vencidas: number; hoy: number; pendiente
     r.hoy > 0 ? `${r.hoy} para hoy` : "",
   ].filter(Boolean);
   return partes.length > 0 ? `${total}: ${partes.join(" y ")}` : total;
+}
+
+/** Las pendientes que ya tocan: las vencidas y las de hoy, de la más antigua a la más nueva. */
+export function tareasQueTocan(ahora_s: number, zona: string, db: DatabaseSync = dbCompartida()): TareaConNombres[] {
+  const manana = sumarDias(ahora_s, 1, zona);
+  return db
+    .prepare(`${SELECT} WHERE t.hecha_en IS NULL AND t.borrada_en IS NULL AND t.vence IS NOT NULL AND t.vence < ? ORDER BY t.vence, t.id`)
+    .all(manana) as unknown as TareaConNombres[];
+}
+
+// ------------------------------------------------------------ desde el mantenimiento
+
+/** La tarea pendiente de un aviso de mantenimiento de una estación, o `null` si no hay. */
+export function tareaDeMantenimiento(
+  estacionId: number,
+  tipo: TipoMantenimientoTarea,
+  db: DatabaseSync = dbCompartida(),
+): TareaConNombres | null {
+  return (db
+    .prepare(
+      `${SELECT} WHERE t.estacion_id = ? AND t.mantenimiento = ? AND t.hecha_en IS NULL AND t.borrada_en IS NULL ORDER BY t.id LIMIT 1`,
+    )
+    .get(estacionId, tipo) ?? null) as TareaConNombres | null;
+}
+
+/** Las tareas pendientes de los avisos de mantenimiento de una estación, por tipo. */
+export function tareasDeMantenimiento(
+  estacionId: number,
+  db: DatabaseSync = dbCompartida(),
+): Partial<Record<TipoMantenimientoTarea, number>> {
+  const filas = db
+    .prepare(
+      `SELECT mantenimiento, MIN(id) AS id FROM tareas
+        WHERE estacion_id = ? AND mantenimiento IS NOT NULL AND hecha_en IS NULL AND borrada_en IS NULL
+        GROUP BY mantenimiento`,
+    )
+    .all(estacionId) as { mantenimiento: TipoMantenimientoTarea; id: number }[];
+  return Object.fromEntries(filas.map((f) => [f.mantenimiento, Number(f.id)]));
+}
+
+/**
+ * La tarea de un aviso de mantenimiento: la crea para hoy, ligada a la estación, o devuelve
+ * la que ya estaba pendiente (una por aviso). `titulo` es lo que hay que hacer («Cambiar el
+ * filtro HEPA»). `creada` dice si es nueva. `null` si la estación no existe.
+ */
+export function crearTareaDeMantenimiento(
+  estacionId: number,
+  tipo: TipoMantenimientoTarea,
+  titulo: string,
+  detalle: string,
+  zona: string,
+  ahora_s: number = Math.floor(Date.now() / 1000),
+  db: DatabaseSync = dbCompartida(),
+): { tarea: TareaConNombres; creada: boolean } | null {
+  if (!db.prepare("SELECT 1 FROM estaciones WHERE id = ?").get(estacionId)) return null;
+  db.exec("SAVEPOINT tarea_mantenimiento");
+  try {
+    const previa = tareaDeMantenimiento(estacionId, tipo, db);
+    const resultado = previa
+      ? { tarea: previa, creada: false }
+      : {
+          tarea: crearTarea(
+            { tipo: "mantenimiento", titulo, detalle: detalle.slice(0, LONGITUD_TAREA.detalle), estacion_id: estacionId, vence: ahora_s, mantenimiento: tipo },
+            zona,
+            ahora_s,
+            db,
+          ),
+          creada: true,
+        };
+    db.exec("RELEASE tarea_mantenimiento");
+    return resultado;
+  } catch (e) {
+    db.exec("ROLLBACK TO tarea_mantenimiento");
+    db.exec("RELEASE tarea_mantenimiento");
+    throw e;
+  }
 }
 
 const fechaCorta = new Map<string, Intl.DateTimeFormat>();

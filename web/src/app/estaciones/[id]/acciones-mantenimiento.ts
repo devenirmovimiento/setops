@@ -1,19 +1,23 @@
 "use server";
 
 // Acciones de la sección «Mantenimiento» del panel de una estación: apuntar que una tarea
-// se ha hecho hoy y guardar lo que aguanta el depósito. No hablan con la placa: solo con la
-// base de la web (src/lib/mantenimiento.ts).
+// se ha hecho hoy, guardar lo que aguanta el depósito y crear la tarea de un aviso vencido.
+// No hablan con la placa: solo con la base de la web (src/lib/mantenimiento.ts).
 
 import { revalidatePath } from "next/cache";
 import { buscarEstacion } from "@/lib/estaciones";
 import {
   definicionDe,
   esTipoMantenimiento,
+  estadoMantenimiento,
   guardarDuracionDeposito,
   registrarMantenimiento,
+  textosVencido,
   validarDuracionDeposito,
 } from "@/lib/mantenimiento";
 import { exigirSesion } from "@/lib/sesion-servidor";
+import { crearTareaDeMantenimiento } from "@/lib/tareas";
+import { zonaHoraria } from "@/lib/zona-horaria";
 
 export interface EstadoAccionMantenimiento {
   ok: boolean;
@@ -76,4 +80,21 @@ export async function guardarDeposito(
       ? "Guardado: sin recordatorio del depósito."
       : `Guardado: avisa al llegar a ${validado.horas.toLocaleString("es-ES")} h de atomizador desde el último relleno.`,
   );
+}
+
+/**
+ * «Crear tarea» de un aviso de mantenimiento vencido: una tarea de mantenimiento para hoy,
+ * ligada a la estación. Si ya había una pendiente de ese aviso, no crea otra.
+ */
+export async function crearTareaMantenimiento(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  const tipo = datos.get("tipo");
+  if (!estacion || !esTipoMantenimiento(tipo)) return;
+  const def = definicionDe(tipo);
+  const estado = estadoMantenimiento(estacion.id).find((e) => e.tipo === tipo);
+  const detalle = estado?.vencido ? `${textosVencido(estado).mensaje}.` : "";
+  crearTareaDeMantenimiento(estacion.id, tipo, def.accion[0].toUpperCase() + def.accion.slice(1), detalle, zonaHoraria());
+  revalidatePath("/", "layout");
 }

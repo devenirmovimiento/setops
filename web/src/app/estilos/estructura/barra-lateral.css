@@ -115,6 +115,26 @@ a.marca {
   line-height: 1;
 }
 
+/* Contador de una entrada (el de «Tareas»: vencidas o para hoy), al final de su fila. Rojo si
+   alguna está vencida; ámbar si solo hay de hoy. */
+.insignia-nav {
+  margin-left: auto;
+  min-width: 1.5rem;
+  padding: 0 var(--espacio-2);
+  border-radius: var(--radio-pildora);
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
+.insignia-nav[data-insignia="urgente"] {
+  background: var(--rojo-claro);
+  color: var(--rojo);
+}
+
 /* El botón que pliega la barra, junto a la marca. */
 .plegar-barra {
   margin-left: auto;
@@ -155,8 +175,19 @@ a.marca {
   }
 
   body.barra-plegada .navegacion a {
+    position: relative;
     justify-content: center;
     padding: var(--espacio-3);
+  }
+
+  /* Plegada, el contador va sobre la esquina del icono. */
+  body.barra-plegada .insignia-nav {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 1.25rem;
+    padding: 0 var(--espacio-1);
+    line-height: 1.25rem;
   }
 }
 

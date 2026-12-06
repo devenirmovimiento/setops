@@ -4,13 +4,16 @@ import { listarPerfiles } from "@/lib/perfiles";
 import {
   DIAS_FASE,
   MAXIMO_FASES,
+  MAXIMO_TAREAS_FASE,
   RECETAS_PREDEFINIDAS,
   anclaReceta,
   idPropio,
   listarRecetasPropias,
+  type PlantillaTarea,
   type Receta,
 } from "@/lib/recetas";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { BotonConfirmar } from "../componentes/boton-confirmar";
 import { FormularioReceta } from "../componentes/formulario-receta";
 import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
@@ -20,6 +23,13 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Recetas de cultivo" };
 
+/** «día 3 · cultivo», «al entrar, cada 7 días · cultivo». */
+function textoPlantilla(t: PlantillaTarea): string {
+  const cuando = t.dia === 0 ? "al entrar" : `día ${t.dia}`;
+  const repite = t.repetir_dias === null ? "" : `, cada ${t.repetir_dias === 1 ? "día" : `${t.repetir_dias} días`}`;
+  return `${cuando}${repite} · ${TIPOS_TAREA[t.tipo].toLowerCase()}`;
+}
+
 function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, string> }) {
   return (
     <ol className="fases-receta">
@@ -28,6 +38,15 @@ function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, str
           <strong>{f.nombre}</strong>
           {f.dias === null ? ", hasta el cierre" : `, ${f.dias} ${f.dias === 1 ? "día" : "días"}`} ·{" "}
           {perfiles.get(f.perfil) ?? <span className="error">perfil borrado: corrige la fase</span>}
+          {f.tareas && f.tareas.length > 0 ? (
+            <ul className="tareas-de-fase" aria-label={`Tareas al entrar en «${f.nombre}»`}>
+              {f.tareas.map((t, j) => (
+                <li key={j} data-plantilla={t.titulo}>
+                  {t.titulo} <span className="meta">({textoPlantilla(t)})</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </li>
       ))}
     </ol>
@@ -39,7 +58,7 @@ export default function Recetas() {
   const perfiles = listarPerfiles().map((p) => ({ id: p.id, nombre: p.nombre }));
   const nombres = new Map(perfiles.map((p) => [p.id, p.nombre]));
   const propias = listarRecetasPropias();
-  const comunes = { perfiles, filas: MAXIMO_FASES, diasMin: DIAS_FASE.min, diasMax: DIAS_FASE.max };
+  const comunes = { perfiles, filas: MAXIMO_FASES, diasMin: DIAS_FASE.min, diasMax: DIAS_FASE.max, filasTareas: MAXIMO_TAREAS_FASE };
 
   return (
     <>
@@ -51,7 +70,9 @@ export default function Recetas() {
           Una receta es una lista ordenada de fases, cada una con un perfil de consignas y una duración. Al{" "}
           <Link href={enlaceNuevoCultivo()}>empezar un cultivo</Link> con una receta, la web deja programado el cambio de
           perfil de cada fase: la primera se aplica al momento y las siguientes a las 09:00 del día que les toca. Los
-          perfiles no tocan los tiempos máximos de la caja, y cerrar el cultivo cancela lo que quede pendiente.
+          perfiles no tocan los tiempos máximos de la caja, y cerrar el cultivo cancela lo que quede pendiente. Cada fase
+          puede llevar además sus tareas (revisar, abrir la bolsa…), que se crean solas en el cultivo al entrar en ella;
+          si sale de la fase, las que aún no tocaban van a la papelera.
         </p>
         <h2>Predefinidas</h2>
         <ul className="cultivos recetas">
@@ -89,6 +110,12 @@ export default function Recetas() {
                           nombre: f.nombre,
                           perfil: f.perfil,
                           dias: f.dias === null ? "" : String(f.dias),
+                          tareas: (f.tareas ?? []).map((t) => ({
+                            titulo: t.titulo,
+                            tipo: t.tipo,
+                            dia: String(t.dia),
+                            repetir: t.repetir_dias === null ? "" : String(t.repetir_dias),
+                          })),
                         })),
                       }}
                       {...comunes}

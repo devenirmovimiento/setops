@@ -122,6 +122,7 @@ const rutas = {
   detalle: () => import("@/app/api/v1/estaciones/[id]/route"),
   historico: () => import("@/app/api/v1/estaciones/[id]/historico/route"),
   metricas: () => import("@/app/api/v1/metricas/route"),
+  tareas: () => import("@/app/api/v1/tareas/route"),
 };
 
 function pedir(ruta: string, opciones: { metodo?: string; token?: string; autorizacion?: string } = {}) {
@@ -144,6 +145,7 @@ async function llamar(ruta: string, opciones: Parameters<typeof pedir>[1] = {}):
   const metodo = (opciones.metodo ?? "GET") as "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   if (url.pathname === "/api/v1/estaciones") return (await rutas.lista())[metodo](peticion);
   if (url.pathname === "/api/v1/metricas") return (await rutas.metricas())[metodo](peticion);
+  if (url.pathname === "/api/v1/tareas") return (await rutas.tareas())[metodo](peticion);
   const params = Promise.resolve({ id: partes[4] });
   if (partes[5] === "historico") return (await rutas.historico())[metodo](peticion, { params });
   if (url.pathname === "/api/copia") {
@@ -158,6 +160,7 @@ const RUTAS_V1 = () => [
   `/api/v1/estaciones/${estacion.id}`,
   `/api/v1/estaciones/${estacion.id}/historico?rango=24h`,
   "/api/v1/metricas",
+  "/api/v1/tareas",
 ];
 
 describe("acceso con SETOPS_CLAVE y SETOPS_API_TOKEN", () => {
@@ -166,7 +169,7 @@ describe("acceso con SETOPS_CLAVE y SETOPS_API_TOKEN", () => {
     process.env.SETOPS_API_TOKEN = TOKEN;
   });
 
-  it("las cuatro rutas responden 200 con el token correcto y sin caché", async () => {
+  it("las rutas responden 200 con el token correcto y sin caché", async () => {
     for (const ruta of RUTAS_V1()) {
       const r = await llamar(ruta, { token: TOKEN });
       expect(r.status, ruta).toBe(200);
@@ -256,7 +259,7 @@ describe("acceso sin SETOPS_CLAVE", () => {
 });
 
 describe("solo GET", () => {
-  it("POST, PUT, PATCH y DELETE responden 405 en las cuatro rutas", async () => {
+  it("POST, PUT, PATCH y DELETE responden 405 en todas las rutas", async () => {
     process.env.SETOPS_CLAVE = CLAVE;
     process.env.SETOPS_API_TOKEN = TOKEN;
     for (const ruta of RUTAS_V1()) {
@@ -274,7 +277,7 @@ describe("solo GET", () => {
 });
 
 describe("no se pregunta a ninguna estación", () => {
-  it("las cuatro rutas responden con el cliente de la estación y la red rotos", async () => {
+  it("todas las rutas responden con el cliente de la estación y la red rotos", async () => {
     process.env.SETOPS_API_TOKEN = TOKEN;
     process.env.SETOPS_CLAVE = CLAVE;
     for (const ruta of RUTAS_V1()) expect((await llamar(ruta, { token: TOKEN })).status, ruta).toBe(200);
