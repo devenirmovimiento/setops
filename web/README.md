@@ -1244,7 +1244,37 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Papelera»). Se ven en `/tareas` (agrupadas en vencidas, hoy, próximas y sin fecha, con
   filtro por tipo y las hechas plegadas, en una tabla de datos), en el panel de inicio (las vencidas y las
   de los próximos tres días), en el Resumen de su cultivo y en el Mantenimiento de su
-  estación. No son alertas: no notifican.
+  estación. En la barra lateral, junto a «Tareas», un contador dice cuántas hay vencidas o
+  para hoy (rojo si alguna está vencida). No son alertas, pero en «Alertas» de `/sistema`
+  se puede pedir un **resumen diario** a una hora (`src/lib/resumen-tareas.ts`): las
+  vencidas y las de hoy, por los canales de alerta, una vez al día y solo si hay alguna (ver
+  «Alertas y notificaciones»). Las integraciones las leen en `GET /api/v1/tareas`
+  ([docs/api-web.md](../docs/api-web.md)).
+
+  Además de a mano, se crean solas:
+  - **Al entrar un cultivo en una fase de su receta** (`src/lib/tareas-receta.ts`): cada fase
+    puede llevar hasta 5 tareas plantilla (título, tipo, a cuántos días del inicio de la
+    fase y si se repite; tabla `receta_tareas` en las propias). Se crean al empezar el
+    cultivo con receta, al cambiarlo de fase a mano y cuando el planificador llega a un
+    cambio de fase programado (aplicado, solo anotado o fallido), ligadas al cultivo y
+    marcadas con su fase («de la fase «Incubación»» en la lista; `tareas.fase` y
+    `tareas.programacion_id`). No se duplican: un cambio de fase no crea dos veces las suyas
+    (el planificador, al aplicar el que dejó el cambio a mano, ve que ya están) y volver a la
+    misma fase el mismo día no repite las que ya se crearon hoy. Con la fase ya empezada (un
+    cultivo dado de alta con fecha anterior), las que ya habrían pasado antes de ayer no se
+    crean y las que se repiten empiezan en su primera fecha desde hoy. **Al salir de la fase**
+    (por el calendario o a mano), las pendientes de receta que aún no tocan o que se repiten
+    van a la papelera, de donde se recuperan 30 días; las vencidas o de hoy se quedan, para
+    hacerlas o descartarlas a mano. Las predefinidas traen las suyas: revisar si hay
+    contaminación a los 3 y 7 días de incubación (y la colonización cada semana desde el día
+    14 en las de tres semanas o más) y abrir la bolsa (en el shiitake, sacar el bloque y darle
+    un remojo) al empezar la fructificación, con una revisión de primordios unos días después.
+  - **Desde un aviso de mantenimiento vencido**: el aviso (arriba en el panel de la estación
+    y en el panel de inicio) y su tarjeta en «Mantenimiento» ofrecen **Crear tarea**, una de
+    tipo mantenimiento para hoy ligada a la estación (`tareas.mantenimiento`); si ya la hay,
+    enlazan con ella: una tarea por aviso. En la lista, esa tarea ofrece **Hecha y apuntar el
+    mantenimiento**, que hace las dos cosas; y «Hecho hoy» en el mantenimiento la da por
+    hecha.
 - **Anotar**: se elige el tipo (cuatro botones) y el formulario enseña solo sus campos, con
   su ejemplo y su ayuda; en una cosecha, el peso y la oleada van delante del comentario. Tras
   anotar, vuelve entero a «Nota».
@@ -1496,7 +1526,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   una a una y cerrar el cultivo cancela las pendientes. La página del cultivo muestra el
   nombre de la receta y una línea de tiempo en texto («Incubación, día 6 de 14.
   Siguiente: Fructificación, el…»), y propone la fecha de la siguiente fase en el
-  formulario de programar. La receta se copia al cultivo al empezarlo (el nombre en
+  formulario de programar. Cada fase puede llevar además sus **tareas plantilla**, que se
+  crean solas al entrar el cultivo en ella (ver «Tareas»); en el formulario van plegadas
+  dentro de cada fase, y en la ficha, bajo la fase. La receta se copia al cultivo al empezarlo (el nombre en
   `cultivos.receta` y cada fase en su programación): editarla o borrarla después no
   cambia los cultivos en marcha.
 - **Catálogo de especies** (`/especies`, pestaña «Especies» de la subnavegación de
@@ -1846,8 +1878,8 @@ ninguno la web no hace ninguna petición saliente** y las alertas se siguen vien
 
 | Variable | Canal | Qué se envía |
 |---|---|---|
-| `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave, `low` en el informe semanal) y `Tags` |
-| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba` o `informe`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web) |
+| `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave, `low` en el informe semanal y en el resumen de tareas) y `Tags` |
+| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe` o `tareas`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen diario de tareas lleva `alerta` y `estacion` a `null` y `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`) |
 | `SETOPS_TELEGRAM_TOKEN` y `SETOPS_TELEGRAM_CHAT` | Bot de Telegram (hacen falta las dos) | `sendMessage` al chat, con título y texto |
 
 La web es local y no necesita ningún servicio en la nube: **ntfy.sh y Telegram son
@@ -2253,6 +2285,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
+| `src/lib/tareas-receta.ts` | Tareas de las recetas: las plantillas de una fase se crean al entrar el cultivo en ella (al empezarlo, a mano o por el planificador), sin duplicarse, y las de la fase anterior que aún no tocan van a la papelera |
+| `src/lib/resumen-tareas.ts` | Resumen diario de tareas por los canales de alerta: la hora elegida en `/sistema`, una vez al día y solo si hay vencidas o para hoy |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
 | `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), y la lectura de cajas, cultivos y marcas (`explorador-datos.ts`) |

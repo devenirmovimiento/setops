@@ -9,6 +9,7 @@
 // planificador aplica su perfil en la siguiente vuelta, si el cultivo manda en su caja) y los
 // siguientes para cuando toquen según lo que dura cada fase. Se puede mover hacia delante o
 // hacia atrás, y a un paso de otra receta: entonces el cultivo pasa a seguir esa receta.
+// Entrar en el paso crea al momento las tareas plantilla de esa fase (src/lib/tareas-receta.ts).
 
 import type { DatabaseSync } from "node:sqlite";
 import { buscarCultivo, diasTranscurridos, listarCultivos, type CultivoConTotales } from "./cultivos";
@@ -16,6 +17,7 @@ import { db as dbCompartida } from "./db";
 import { listarPerfiles } from "./perfiles";
 import { listarProgramaciones, programar, type Programacion } from "./programaciones";
 import { RecetaInvalida, buscarReceta, calendarioDeReceta, lineaDeTiempo, listarRecetas, type Receta } from "./recetas";
+import { crearTareasDeFase } from "./tareas-receta";
 
 export interface CultivoEnFlujo {
   id: number;
@@ -184,6 +186,9 @@ export function cambiarFase(
     const programadas = calendarioDeReceta(resto, ahora_s, zona).map((f, i) =>
       programar(cultivoId, { perfil: f.perfil, cuando: i === 0 ? ahora_s : f.empieza, fase: { nombre: f.nombre, dias: f.dias } }, ahora_s, db),
     );
+    // Las tareas de la fase en la que entra, al momento (el planificador, al aplicar el
+    // primer cambio, ve que ya están y no las repite).
+    crearTareasDeFase(cultivoId, resto[0], ahora_s, programadas[0].id, zona, ahora_s, db);
     db.exec("RELEASE cambio_de_fase");
     return { cultivo_id: cultivoId, receta, fase: resto[0].nombre, canceladas, programadas, cambiaDeReceta };
   } catch (e) {

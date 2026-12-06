@@ -1,5 +1,6 @@
 // API de lectura de la web para integraciones (docs/api-web.md): `GET /api/v1/estaciones`,
-// `GET /api/v1/estaciones/<id>` y `GET /api/v1/estaciones/<id>/historico` (las métricas de Prometheus, en metricas.ts). Solo lee: el
+// `GET /api/v1/estaciones/<id>`, `GET /api/v1/estaciones/<id>/historico` y `GET /api/v1/tareas`
+// (las métricas de Prometheus, en metricas.ts). Solo lee: el
 // estado en vivo sale de la memoria del recolector (src/lib/recolector.ts) y lo demás de
 // SQLite, así que una integración que pregunte cada pocos segundos no añade ni una
 // petición a las estaciones. El acceso (token y sesión) está en api-v1-acceso.ts.
@@ -14,6 +15,7 @@ import { esRangoHistorico, leerHistorico, RANGOS_HISTORICO, type PuntoHistorico,
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { avisosDe, conexionDe, type Conexion, type EstadoVivo } from "./recolector";
 import { respuestaJson } from "./api-v1-acceso";
+import { fechaParaCampo, resumenTareas, tareasPendientes, urgencia, type TareaConNombres } from "./tareas";
 import { zonaHoraria } from "./zona-horaria";
 
 /** De dónde sale el estado en vivo: el recolector (`recolector().vivo`). Nunca sondea. */
@@ -221,5 +223,34 @@ export function historicoEstacion(
     desde_s: hasta_s - segundos,
     hasta_s,
     puntos: leerHistorico(e.id, rango, ahora / 1000, db, zona),
+  };
+}
+
+function tareaDe(t: TareaConNombres, ahora_s: number, zona: string) {
+  return {
+    id: t.id,
+    tipo: t.tipo,
+    titulo: t.titulo,
+    detalle: t.detalle,
+    urgencia: urgencia(t, ahora_s, zona),
+    vence: t.vence === null ? null : fechaParaCampo(t.vence, zona),
+    repetir_dias: t.repetir_dias,
+    cultivo: t.cultivo_id === null ? null : { id: t.cultivo_id, nombre: t.cultivo_nombre },
+    estacion: t.estacion_id === null ? null : { id: t.estacion_id, nombre: t.estacion_nombre },
+    origen: t.fase !== null ? "receta" : t.mantenimiento !== null ? "mantenimiento" : "manual",
+    fase: t.fase,
+    mantenimiento: t.mantenimiento,
+    creada_en: iso(t.creada_en * 1000),
+  };
+}
+
+/** `GET /api/v1/tareas`: las pendientes (sin las de la papelera), con su urgencia, y cuántas tocan. */
+export function listaTareas(ahora = Date.now(), db: DatabaseSync = dbCompartida(), zona: string = zonaHoraria()) {
+  const ahora_s = Math.floor(ahora / 1000);
+  return {
+    generado_en: iso(ahora),
+    zona,
+    resumen: resumenTareas(ahora_s, zona, db),
+    tareas: tareasPendientes({}, db).map((t) => tareaDe(t, ahora_s, zona)),
   };
 }

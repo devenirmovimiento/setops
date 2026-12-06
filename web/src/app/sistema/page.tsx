@@ -13,6 +13,8 @@ import { leerPrecioKwh } from "@/lib/actividad-datos";
 import { FormularioAlta } from "../componentes/formulario-alta";
 import { FormularioPrecioKwh } from "../componentes/formulario-consumo";
 import { PruebaAlertas } from "../componentes/prueba-alertas";
+import { FormularioResumenTareas } from "../componentes/formulario-resumen-tareas";
+import { leerHoraResumen } from "@/lib/resumen-tareas";
 
 // Cuenta estaciones y alertas en cada visita.
 export const dynamic = "force-dynamic";
@@ -113,6 +115,7 @@ export default function Sistema() {
           depósito, en el panel de cada estación.
         </p>
         <PruebaAlertas hayCanales={canales.length > 0} />
+        <FormularioResumenTareas hora={leerHoraResumen()} hayCanales={canales.length > 0} />
       </section>
 
       <section id="informe" data-seccion-sistema="informe">

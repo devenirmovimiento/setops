@@ -1,6 +1,7 @@
 "use server";
 
-// Acciones de las tareas: apuntar una, marcarla hecha (y crear la siguiente si se repite),
+// Acciones de las tareas: apuntar una, marcarla hecha (y crear la siguiente si se repite; si
+// es de un aviso de mantenimiento, también apuntando el mantenimiento),
 // reabrirla, posponerla y borrarla (va a la papelera y se puede deshacer). Las de un botón no
 // devuelven nada: la lista se repinta.
 
@@ -8,9 +9,11 @@ import { revalidatePath } from "next/cache";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { TEXTOS_AVISO } from "@/lib/aviso-temporal";
 import { leerFecha } from "@/lib/cultivos";
+import { registrarMantenimiento } from "@/lib/mantenimiento";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import {
   TareaInvalida,
+  buscarTarea,
   completarTarea,
   crearTarea,
   eliminarTarea,
@@ -78,6 +81,23 @@ function id(datos: FormData): number {
 export async function completar(datos: FormData): Promise<void> {
   await exigirSesion();
   if (Number.isInteger(id(datos))) completarTarea(id(datos), zonaHoraria());
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Marca hecha la tarea de un aviso de mantenimiento y apunta también el mantenimiento en su
+ * estación (como «Hecho hoy»: resuelve la alerta y el uso vuelve a contar desde ahora).
+ */
+export async function completarConMantenimiento(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const tarea = Number.isInteger(id(datos)) ? buscarTarea(id(datos)) : null;
+  if (tarea && tarea.hecha_en === null) {
+    if (tarea.mantenimiento !== null && tarea.estacion_id !== null) {
+      // Apuntarlo ya deja hecha la tarea del aviso.
+      registrarMantenimiento(tarea.estacion_id, tarea.mantenimiento, "Desde su tarea.");
+    }
+    completarTarea(tarea.id, zonaHoraria());
+  }
   revalidatePath("/", "layout");
 }
 

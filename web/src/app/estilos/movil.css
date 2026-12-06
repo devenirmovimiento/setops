@@ -154,6 +154,15 @@
     width: 2rem;
     height: 2rem;
   }
+
+  /* Las tareas plantilla de una receta: el título a lo ancho y lo demás en dos columnas. */
+  .tarea-plantilla {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tarea-plantilla > .campo:first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 /* «Placas»: en pantallas estrechas el valor va debajo de su término, y sus enlaces se tocan bien. */

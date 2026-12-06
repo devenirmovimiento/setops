@@ -599,6 +599,37 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 29,
+    nombre: "tareas de las recetas y del mantenimiento",
+    sql: `
+      -- Plantillas de tarea de cada fase de las recetas propias (src/lib/recetas.ts; las de
+      -- las predefinidas viven en el código): al entrar un cultivo en la fase se crea una
+      -- tarea por plantilla (src/lib/tareas-receta.ts), a dia días del inicio de la fase.
+      CREATE TABLE receta_tareas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        receta_id INTEGER NOT NULL REFERENCES recetas(id) ON DELETE CASCADE,
+        -- Posición de la fase en la receta (receta_fases.orden), desde 0.
+        fase INTEGER NOT NULL,
+        orden INTEGER NOT NULL,
+        titulo TEXT NOT NULL,
+        tipo TEXT NOT NULL CHECK (tipo IN ('cultivo', 'mantenimiento', 'compra', 'preparacion', 'general')),
+        dia INTEGER NOT NULL CHECK (dia BETWEEN 0 AND 120),
+        repetir_dias INTEGER CHECK (repetir_dias IS NULL OR repetir_dias BETWEEN 1 AND 365),
+        UNIQUE (receta_id, fase, orden)
+      );
+      -- De dónde sale una tarea. fase: nombre de la fase de la receta que la creó (NULL = no
+      -- viene de una receta); programacion_id: el cambio de fase que la creó, para no
+      -- crearla dos veces. mantenimiento: el aviso de mantenimiento de su estación del que
+      -- sale (src/lib/mantenimiento.ts), uno de sus tipos; NULL = ninguno.
+      ALTER TABLE tareas ADD COLUMN fase TEXT;
+      ALTER TABLE tareas ADD COLUMN programacion_id INTEGER;
+      ALTER TABLE tareas ADD COLUMN mantenimiento TEXT
+        CHECK (mantenimiento IS NULL OR mantenimiento IN ('deposito', 'filtro', 'discos', 'calibracion_co2', 'limpieza'));
+      CREATE INDEX tareas_fase ON tareas (cultivo_id, fase) WHERE fase IS NOT NULL;
+      CREATE INDEX tareas_mantenimiento ON tareas (estacion_id, mantenimiento) WHERE mantenimiento IS NOT NULL;
+    `,
+  },
 ];
 
 /**

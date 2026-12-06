@@ -11,13 +11,31 @@
 //
 // La receta se copia al cultivo al empezarlo (su nombre en `cultivos.receta` y cada fase
 // en su programación): editarla o borrarla después no cambia los cultivos ya empezados.
+//
+// Cada fase puede llevar tareas plantilla (`FaseReceta.tareas`): al entrar el cultivo en la
+// fase se crean sus tareas (src/lib/tareas-receta.ts). Esas sí se leen de la receta al
+// entrar en cada fase: una plantilla editada vale para las fases que aún no han empezado.
 
 import type { DatabaseSync } from "node:sqlite";
 import { crearCultivo, diasTranscurridos, type Cultivo, type DatosCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { listarPerfiles } from "./perfiles";
 import { listarProgramaciones, programar, type Programacion } from "./programaciones";
+import { crearTareasDeFase } from "./tareas-receta";
+import { LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+
+/**
+ * Una tarea que se crea sola al entrar un cultivo en la fase (src/lib/tareas-receta.ts),
+ * ligada al cultivo, `dia` días después del inicio de la fase (0 = el mismo día).
+ */
+export interface PlantillaTarea {
+  titulo: string;
+  tipo: TipoTarea;
+  dia: number;
+  /** Cada cuántos días se repite mientras dure la fase; `null` si no se repite. */
+  repetir_dias: number | null;
+}
 
 export interface FaseReceta {
   nombre: string;
@@ -25,6 +43,8 @@ export interface FaseReceta {
   perfil: string;
   /** Días que dura; `null` (solo la última) = hasta que se cierre el cultivo. */
   dias: number | null;
+  /** Tareas que se crean al entrar en la fase; sin ellas (o vacía), ninguna. */
+  tareas?: PlantillaTarea[];
 }
 
 export interface Receta {
@@ -39,8 +59,31 @@ export interface Receta {
 export const DIAS_FASE = { min: 1, max: 120 } as const;
 export const MAXIMO_FASES = 6;
 export const LONGITUD_MAXIMA_RECETA = { nombre: 60, descripcion: 300, fase: 40 } as const;
+/** Tareas plantilla por fase, como mucho. */
+export const MAXIMO_TAREAS_FASE = 5;
+/** Repetición de una tarea plantilla, en días (la misma que la de una tarea, src/lib/tareas.ts). */
+export const REPETIR_TAREA = { min: 1, max: 365 } as const;
 /** Hora de reloj (en la zona de la web) a la que se programan los cambios de fase de una receta. */
 export const HORA_CAMBIO_DE_FASE = 9;
+
+// Tareas de las recetas predefinidas: lo que suele hacerse en cada fase. Se pueden borrar o
+// posponer en cada cultivo; para otras, una receta propia.
+const REVISAR_CONTAMINACION: PlantillaTarea[] = [
+  { titulo: "Revisar si hay contaminación", tipo: "cultivo", dia: 3, repetir_dias: null },
+  { titulo: "Revisar si hay contaminación", tipo: "cultivo", dia: 7, repetir_dias: null },
+];
+/** En las incubaciones de tres semanas o más, una mirada semanal a cómo va colonizando. */
+const REVISION_LARGA: PlantillaTarea[] = [
+  { titulo: "Revisar cómo va la colonización", tipo: "cultivo", dia: 14, repetir_dias: 7 },
+];
+const FRUCTIFICACION_BOLSA: PlantillaTarea[] = [
+  { titulo: "Abrir la bolsa", tipo: "cultivo", dia: 0, repetir_dias: null },
+  { titulo: "Revisar si salen primordios", tipo: "cultivo", dia: 4, repetir_dias: null },
+];
+const FRUCTIFICACION_BLOQUE: PlantillaTarea[] = [
+  { titulo: "Sacar el bloque de la bolsa y darle un remojo", tipo: "cultivo", dia: 0, repetir_dias: null },
+  { titulo: "Revisar si salen primordios", tipo: "cultivo", dia: 5, repetir_dias: null },
+];
 
 /**
  * Duraciones de partida de la bibliografía de cultivo (Stamets, *Growing Gourmet and
@@ -55,8 +98,8 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion: "Pleurotus en paja o serrín: dos semanas de colonización y a fructificar.",
     propia: false,
     fases: [
-      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 14 },
-      { nombre: "Fructificación", perfil: "predefinido:girgola", dias: null },
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 14, tareas: REVISAR_CONTAMINACION },
+      { nombre: "Fructificación", perfil: "predefinido:girgola", dias: null, tareas: FRUCTIFICACION_BOLSA },
     ],
   },
   {
@@ -65,8 +108,8 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion: "Hericium en serrín enriquecido: unas tres semanas de colonización.",
     propia: false,
     fases: [
-      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 21 },
-      { nombre: "Fructificación", perfil: "predefinido:melena", dias: null },
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 21, tareas: [...REVISAR_CONTAMINACION, ...REVISION_LARGA] },
+      { nombre: "Fructificación", perfil: "predefinido:melena", dias: null, tareas: FRUCTIFICACION_BOLSA },
     ],
   },
   {
@@ -75,8 +118,8 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion: "Lentinula en bloque de serrín: colonización larga, con el pardeado incluido.",
     propia: false,
     fases: [
-      { nombre: "Incubación y pardeado", perfil: "predefinido:incubacion", dias: 60 },
-      { nombre: "Fructificación", perfil: "predefinido:shiitake", dias: null },
+      { nombre: "Incubación y pardeado", perfil: "predefinido:incubacion", dias: 60, tareas: [...REVISAR_CONTAMINACION, ...REVISION_LARGA] },
+      { nombre: "Fructificación", perfil: "predefinido:shiitake", dias: null, tareas: FRUCTIFICACION_BLOQUE },
     ],
   },
   // Una por cada especie del catálogo (src/lib/especies.ts) que no tenía la suya.
@@ -86,8 +129,8 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion: "Pleurotus pulmonarius en paja o serrín: coloniza deprisa con calor, unas dos semanas.",
     propia: false,
     fases: [
-      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 12 },
-      { nombre: "Fructificación", perfil: "predefinido:girgola-verano", dias: null },
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 12, tareas: REVISAR_CONTAMINACION },
+      { nombre: "Fructificación", perfil: "predefinido:girgola-verano", dias: null, tareas: FRUCTIFICACION_BOLSA },
     ],
   },
   {
@@ -96,8 +139,8 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion: "Pleurotus eryngii en serrín enriquecido: unas dos semanas y media de colonización.",
     propia: false,
     fases: [
-      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 16 },
-      { nombre: "Fructificación", perfil: "predefinido:cardo", dias: null },
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 16, tareas: REVISAR_CONTAMINACION },
+      { nombre: "Fructificación", perfil: "predefinido:cardo", dias: null, tareas: FRUCTIFICACION_BOLSA },
     ],
   },
   {
@@ -106,8 +149,8 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion: "Pleurotus djamor en paja: colonización rápida con calor, unas dos semanas.",
     propia: false,
     fases: [
-      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 12 },
-      { nombre: "Fructificación", perfil: "predefinido:girgola-rosa", dias: null },
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 12, tareas: REVISAR_CONTAMINACION },
+      { nombre: "Fructificación", perfil: "predefinido:girgola-rosa", dias: null, tareas: FRUCTIFICACION_BOLSA },
     ],
   },
   {
@@ -116,8 +159,8 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion: "Pleurotus citrinopileatus en paja o serrín: unas dos semanas de colonización.",
     propia: false,
     fases: [
-      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 12 },
-      { nombre: "Fructificación", perfil: "predefinido:girgola-amarilla", dias: null },
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 12, tareas: REVISAR_CONTAMINACION },
+      { nombre: "Fructificación", perfil: "predefinido:girgola-amarilla", dias: null, tareas: FRUCTIFICACION_BOLSA },
     ],
   },
   {
@@ -126,8 +169,8 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion: "Ganoderma en serrín enriquecido: unas tres semanas de colonización y una fructificación lenta.",
     propia: false,
     fases: [
-      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 21 },
-      { nombre: "Fructificación", perfil: "predefinido:reishi", dias: null },
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 21, tareas: [...REVISAR_CONTAMINACION, ...REVISION_LARGA] },
+      { nombre: "Fructificación", perfil: "predefinido:reishi", dias: null, tareas: FRUCTIFICACION_BOLSA },
     ],
   },
   {
@@ -136,8 +179,8 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion: "Cyclocybe aegerita en serrín enriquecido: colonización algo lenta, unas cuatro semanas.",
     propia: false,
     fases: [
-      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 28 },
-      { nombre: "Fructificación", perfil: "predefinido:chopo", dias: null },
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 28, tareas: [...REVISAR_CONTAMINACION, ...REVISION_LARGA] },
+      { nombre: "Fructificación", perfil: "predefinido:chopo", dias: null, tareas: FRUCTIFICACION_BOLSA },
     ],
   },
 ];
@@ -152,7 +195,7 @@ export class RecetaInvalida extends Error {
 export interface DatosReceta {
   nombre: string;
   descripcion?: string;
-  fases: { nombre: string; perfil: string; dias: number | null }[];
+  fases: { nombre: string; perfil: string; dias: number | null; tareas?: PlantillaTarea[] }[];
 }
 
 const unaLinea = (v: string | undefined) => (v ?? "").trim().replace(/\s+/g, " ");
@@ -194,16 +237,53 @@ export function validarReceta(datos: DatosReceta, db: DatabaseSync = dbCompartid
       if (!ultima) {
         throw new RecetaInvalida(`Falta la duración de la fase ${n} («${nombreFase}»): solo la última puede no tenerla.`);
       }
-      return { nombre: nombreFase, perfil: f.perfil, dias: null };
+      return { nombre: nombreFase, perfil: f.perfil, dias: null, tareas: validarPlantillas(f.tareas, null, n, nombreFase) };
     }
     if (!Number.isInteger(f.dias) || f.dias < DIAS_FASE.min || f.dias > DIAS_FASE.max) {
       throw new RecetaInvalida(
         `La duración de la fase ${n} («${nombreFase}») tiene que ser un número entero de ${DIAS_FASE.min} a ${DIAS_FASE.max} días.`,
       );
     }
-    return { nombre: nombreFase, perfil: f.perfil, dias: f.dias };
+    return { nombre: nombreFase, perfil: f.perfil, dias: f.dias, tareas: validarPlantillas(f.tareas, f.dias, n, nombreFase) };
   });
   return { nombre, descripcion, fases };
+}
+
+/**
+ * Valida las tareas plantilla de una fase: como mucho `MAXIMO_TAREAS_FASE`, cada una con
+ * título, un tipo de tarea, un día entero desde 0 y dentro de la fase (antes de que acabe,
+ * si tiene duración) y, si se repite, cada 1 a 365 días.
+ */
+function validarPlantillas(tareas: PlantillaTarea[] | undefined, dias: number | null, n: number, fase: string): PlantillaTarea[] {
+  if (tareas === undefined) return [];
+  if (!Array.isArray(tareas)) throw new RecetaInvalida(`Las tareas de la fase ${n} («${fase}») no valen.`);
+  if (tareas.length > MAXIMO_TAREAS_FASE) {
+    throw new RecetaInvalida(`La fase ${n} («${fase}») tiene como mucho ${MAXIMO_TAREAS_FASE} tareas.`);
+  }
+  const limite = dias === null ? DIAS_FASE.max : dias - 1;
+  return tareas.map((t, j) => {
+    const cual = `la tarea ${j + 1} de la fase ${n} («${fase}»)`;
+    const titulo = unaLinea(t.titulo);
+    if (!titulo) throw new RecetaInvalida(`Pon un título a ${cual}.`);
+    if (titulo.length > LONGITUD_TAREA.titulo) {
+      throw new RecetaInvalida(`El título de ${cual} no puede pasar de ${LONGITUD_TAREA.titulo} caracteres.`);
+    }
+    if (!esTipoTarea(t.tipo)) {
+      throw new RecetaInvalida(`El tipo de ${cual} tiene que ser uno de: ${Object.values(TIPOS_TAREA).join(", ").toLowerCase()}.`);
+    }
+    if (!Number.isInteger(t.dia) || t.dia < 0 || t.dia > limite) {
+      throw new RecetaInvalida(
+        dias === null
+          ? `El día de ${cual} tiene que ser un número entero de 0 a ${limite}.`
+          : `El día de ${cual} tiene que ser un número entero de 0 a ${limite}: la fase dura ${dias} ${dias === 1 ? "día" : "días"}.`,
+      );
+    }
+    const repetir = t.repetir_dias ?? null;
+    if (repetir !== null && (!Number.isInteger(repetir) || repetir < REPETIR_TAREA.min || repetir > REPETIR_TAREA.max)) {
+      throw new RecetaInvalida(`${cual[0].toUpperCase()}${cual.slice(1)} se puede repetir cada ${REPETIR_TAREA.min} a ${REPETIR_TAREA.max} días.`);
+    }
+    return { titulo, tipo: t.tipo, dia: t.dia, repetir_dias: repetir };
+  });
 }
 
 interface FilaReceta {
@@ -214,14 +294,24 @@ interface FilaReceta {
 
 function deFila(f: FilaReceta, db: DatabaseSync): Receta {
   const fases = db
-    .prepare("SELECT nombre, perfil, dias FROM receta_fases WHERE receta_id = ? ORDER BY orden")
-    .all(f.id) as unknown as FaseReceta[];
+    .prepare("SELECT orden, nombre, perfil, dias FROM receta_fases WHERE receta_id = ? ORDER BY orden")
+    .all(f.id) as unknown as (FaseReceta & { orden: number })[];
+  const plantillas = db
+    .prepare("SELECT fase, titulo, tipo, dia, repetir_dias FROM receta_tareas WHERE receta_id = ? ORDER BY fase, orden")
+    .all(f.id) as unknown as (PlantillaTarea & { fase: number })[];
   return {
     id: `propia:${f.id}`,
     nombre: f.nombre,
     descripcion: f.descripcion,
     propia: true,
-    fases: fases.map((x) => ({ nombre: x.nombre, perfil: x.perfil, dias: x.dias })),
+    fases: fases.map((x) => ({
+      nombre: x.nombre,
+      perfil: x.perfil,
+      dias: x.dias,
+      tareas: plantillas
+        .filter((t) => t.fase === x.orden)
+        .map((t) => ({ titulo: t.titulo, tipo: t.tipo, dia: t.dia, repetir_dias: t.repetir_dias })),
+    })),
   };
 }
 
@@ -276,9 +366,16 @@ export function guardarReceta(datos: DatosReceta, id: number | null = null, db: 
         "UPDATE recetas SET nombre = ?, descripcion = ?, actualizada_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
       ).run(r.nombre, r.descripcion, recetaId);
       db.prepare("DELETE FROM receta_fases WHERE receta_id = ?").run(recetaId);
+      db.prepare("DELETE FROM receta_tareas WHERE receta_id = ?").run(recetaId);
     }
     const insertar = db.prepare("INSERT INTO receta_fases (receta_id, orden, nombre, perfil, dias) VALUES (?, ?, ?, ?, ?)");
-    r.fases.forEach((f, i) => insertar.run(recetaId, i, f.nombre, f.perfil, f.dias));
+    const insertarTarea = db.prepare(
+      "INSERT INTO receta_tareas (receta_id, fase, orden, titulo, tipo, dia, repetir_dias) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    );
+    r.fases.forEach((f, i) => {
+      insertar.run(recetaId, i, f.nombre, f.perfil, f.dias);
+      (f.tareas ?? []).forEach((t, j) => insertarTarea.run(recetaId, i, j, t.titulo, t.tipo, t.dia, t.repetir_dias));
+    });
     db.exec("COMMIT");
     return buscarReceta(`propia:${recetaId}`, db)!;
   } catch (e) {
@@ -364,6 +461,8 @@ export function crearCultivoConReceta(
         db,
       ),
     );
+    // Las tareas de la fase en la que entra, contando desde cuando empezó de verdad.
+    crearTareasDeFase(cultivo.id, calendario[actual], calendario[actual].empieza, programaciones[0].id, zona, ahora_s, db);
     db.exec("COMMIT");
     return { cultivo: { ...cultivo, receta: receta.nombre }, programaciones };
   } catch (e) {

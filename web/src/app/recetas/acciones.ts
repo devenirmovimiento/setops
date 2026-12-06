@@ -4,14 +4,24 @@
 // src/lib/recetas.ts; si falla, lo escrito vuelve al formulario para no perderlo.
 
 import { revalidatePath } from "next/cache";
-import { MAXIMO_FASES, RecetaInvalida, eliminarReceta, guardarReceta, type DatosReceta } from "@/lib/recetas";
+import { MAXIMO_FASES, MAXIMO_TAREAS_FASE, RecetaInvalida, eliminarReceta, guardarReceta, type DatosReceta } from "@/lib/recetas";
+import type { TipoTarea } from "@/lib/tareas-formato";
 import { exigirSesion } from "@/lib/sesion-servidor";
+
+/** Lo que se escribió en una fila de tarea plantilla de una fase, tal cual. */
+export interface TareaEscrita {
+  titulo: string;
+  tipo: string;
+  dia: string;
+  repetir: string;
+}
 
 /** Lo que se escribió en una fila de fase del formulario, tal cual. */
 export interface FaseEscrita {
   nombre: string;
   perfil: string;
   dias: string;
+  tareas?: TareaEscrita[];
 }
 
 export interface ValoresReceta {
@@ -37,23 +47,46 @@ function texto(datos: FormData, campo: string): string {
 function leerValores(datos: FormData): ValoresReceta {
   const fases: FaseEscrita[] = [];
   for (let i = 0; i < MAXIMO_FASES; i++) {
+    const tareas: TareaEscrita[] = [];
+    for (let j = 0; j < MAXIMO_TAREAS_FASE; j++) {
+      tareas.push({
+        titulo: texto(datos, `fase_${i}_tarea_${j}_titulo`),
+        tipo: texto(datos, `fase_${i}_tarea_${j}_tipo`),
+        dia: texto(datos, `fase_${i}_tarea_${j}_dia`).trim(),
+        repetir: texto(datos, `fase_${i}_tarea_${j}_repetir`).trim(),
+      });
+    }
     fases.push({
       nombre: texto(datos, `fase_nombre_${i}`),
       perfil: texto(datos, `fase_perfil_${i}`),
       dias: texto(datos, `fase_dias_${i}`).trim(),
+      tareas,
     });
   }
   return { nombre: texto(datos, "nombre"), descripcion: texto(datos, "descripcion"), fases };
 }
 
-/** Filas escritas → fases. Las filas en blanco se saltan; unos días que no son un entero dan `NaN`. */
+const entero = (v: string): number => (/^\d+$/.test(v) ? Number(v) : NaN);
+
+/**
+ * Filas escritas → fases. Las filas en blanco se saltan (las de tarea, las que no tienen
+ * título); unos días que no son un entero dan `NaN`. El día de una tarea vacío es el 0.
+ */
 function aDatos(v: ValoresReceta): DatosReceta {
   const fases = v.fases
     .filter((f) => f.nombre.trim() || f.perfil || f.dias)
     .map((f) => ({
       nombre: f.nombre,
       perfil: f.perfil,
-      dias: f.dias === "" ? null : /^\d+$/.test(f.dias) ? Number(f.dias) : NaN,
+      dias: f.dias === "" ? null : entero(f.dias),
+      tareas: (f.tareas ?? [])
+        .filter((t) => t.titulo.trim())
+        .map((t) => ({
+          titulo: t.titulo,
+          tipo: t.tipo as TipoTarea,
+          dia: t.dia === "" ? 0 : entero(t.dia),
+          repetir_dias: t.repetir === "" ? null : entero(t.repetir),
+        })),
     }));
   return { nombre: v.nombre, descripcion: v.descripcion, fases };
 }

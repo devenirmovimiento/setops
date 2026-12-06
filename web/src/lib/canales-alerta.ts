@@ -1,5 +1,6 @@
-// Canales por los que salen las alertas (src/lib/alertas.ts) y el informe semanal
-// (src/lib/informes.ts). Todos son opcionales y
+// Canales por los que salen las alertas (src/lib/alertas.ts), el informe semanal
+// (src/lib/informes.ts) y el resumen diario de tareas (src/lib/resumen-tareas.ts). Todos son
+// opcionales y
 // están apagados si falta su variable:
 //   SETOPS_NTFY_URL                               POST de texto a un tema de ntfy
 //   SETOPS_WEBHOOK_URL                            POST JSON genérico
@@ -7,7 +8,7 @@
 // Los valores de esas variables (direcciones, credenciales) no se escriben nunca en el
 // registro ni en los errores: solo el nombre de la variable y el del canal.
 
-export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe";
+export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas";
 
 export interface Notificacion {
   tipo: TipoNotificacion;
@@ -16,7 +17,7 @@ export interface Notificacion {
   mensaje: string;
   /** Hora del aviso, ISO 8601. */
   ts: string;
-  /** `null` en la notificación de prueba y en el informe semanal. */
+  /** `null` en la notificación de prueba, en el informe semanal y en el resumen de tareas. */
   alerta: {
     id: number;
     regla: string;
@@ -29,6 +30,8 @@ export interface Notificacion {
   estacion: { id: number; nombre: string; mac: string; direccion: string } | null;
   /** Solo en `tipo: "informe"`: la semana ISO, sus límites (ISO 8601) y la ruta de su página en la web. */
   informe?: { semana: string; desde: string; hasta: string; ruta: string };
+  /** Solo en `tipo: "tareas"`: el día (`AAAA-MM-DD`), cuántas hay vencidas y para hoy, y la ruta de /tareas. */
+  tareas?: { dia: string; vencidas: number; hoy: number; ruta: string };
 }
 
 export interface ContextoEnvio {
@@ -110,6 +113,7 @@ function etiquetaNtfy(n: Notificacion): string {
   if (n.tipo === "resuelta") return "white_check_mark";
   if (n.tipo === "prueba") return "test_tube";
   if (n.tipo === "informe") return "bar_chart";
+  if (n.tipo === "tareas") return "clipboard";
   return n.gravedad === "grave" ? "rotating_light" : "warning";
 }
 
@@ -125,7 +129,7 @@ export function canalNtfy(url: URL): Canal {
         {
           "Content-Type": "text/plain; charset=utf-8",
           Title: cabeceraNtfy(n.titulo),
-          Priority: alarma && n.gravedad === "grave" ? "high" : n.tipo === "informe" ? "low" : "default",
+          Priority: alarma && n.gravedad === "grave" ? "high" : n.tipo === "informe" || n.tipo === "tareas" ? "low" : "default",
           Tags: etiquetaNtfy(n),
           ...autorizacion,
         },

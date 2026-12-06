@@ -3,9 +3,34 @@
 // de lo vencido, que salen arriba en los dos modos.
 
 import Link from "./enlace";
-import { textoUmbral, textoUso, textosVencido, type EstadoMantenimiento } from "@/lib/mantenimiento";
+import { textoUmbral, textoUso, textosVencido, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
+import { tareasDeMantenimiento } from "@/lib/tareas";
+import { crearTareaMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { FormularioDeposito, FormularioHechoHoy } from "./formularios-mantenimiento";
 import { Ayuda, Seccion } from "./compartidos";
+
+/**
+ * La tarea de un aviso vencido: «Crear tarea» si aún no la hay, o el enlace a la que ya está
+ * pendiente (una por aviso).
+ */
+export function TareaDelAviso({ estacionId, tipo, tareaId }: { estacionId: number; tipo: TipoMantenimiento; tareaId?: number }) {
+  if (tareaId !== undefined) {
+    return (
+      <Link href={`/tareas#tarea-${tareaId}`} data-tarea-del-aviso={tareaId}>
+        Ver su tarea
+      </Link>
+    );
+  }
+  return (
+    <form action={crearTareaMantenimiento} className="tarea-del-aviso" data-crear-tarea={tipo}>
+      <input type="hidden" name="estacion_id" value={estacionId} />
+      <input type="hidden" name="tipo" value={tipo} />
+      <button type="submit" className="discreto pequeno">
+        Crear tarea
+      </button>
+    </form>
+  );
+}
 
 function fecha(ts_s: number, zona: string): string {
   return new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" }).format(new Date(ts_s * 1000));
@@ -26,10 +51,14 @@ function Falta({ e }: { e: EstadoMantenimiento }) {
   );
 }
 
-/** Avisos de los mantenimientos vencidos, con un enlace a la sección. Nada si no hay ninguno. */
-export function AvisosMantenimiento({ estado, enlace }: { estado: EstadoMantenimiento[]; enlace: string }) {
+/**
+ * Avisos de los mantenimientos vencidos, con un enlace a la sección y, con `estacionId`,
+ * «Crear tarea» (o el enlace a la suya). Nada si no hay ninguno.
+ */
+export function AvisosMantenimiento({ estado, enlace, estacionId }: { estado: EstadoMantenimiento[]; enlace: string; estacionId?: number }) {
   const vencidos = estado.filter((e) => e.vencido);
   if (vencidos.length === 0) return null;
+  const tareas = estacionId === undefined ? {} : tareasDeMantenimiento(estacionId);
   return (
     <ul className="avisos" aria-label="Mantenimiento pendiente" data-mantenimiento-vencido>
       {vencidos.map((e) => {
@@ -37,6 +66,12 @@ export function AvisosMantenimiento({ estado, enlace }: { estado: EstadoMantenim
         return (
           <li key={e.tipo} data-tipo={e.tipo}>
             {titulo[0].toUpperCase() + titulo.slice(1)}. {mensaje}. <Link href={enlace}>Apuntarlo</Link>
+            {estacionId === undefined ? null : (
+              <>
+                {" · "}
+                <TareaDelAviso estacionId={estacionId} tipo={e.tipo} tareaId={tareas[e.tipo]} />
+              </>
+            )}
           </li>
         );
       })}
@@ -55,6 +90,7 @@ export function SeccionMantenimiento({
   deposito_h: number | null;
   zona: string;
 }) {
+  const tareas = tareasDeMantenimiento(estacionId);
   return (
     <Seccion
       id="mantenimiento"
@@ -63,7 +99,8 @@ export function SeccionMantenimiento({
         <Ayuda>
           Cuánto se ha usado la caja desde la última vez que se hizo cada tarea. Las horas salen de la actividad guardada
         de los atomizadores y del ventilador; lo que nunca se ha apuntado cuenta desde el alta de la estación. Al pasar
-        un recordatorio salta una alerta, que se resuelve al pulsar «Hecho hoy».
+        un recordatorio salta una alerta, que se resuelve al pulsar «Hecho hoy». Lo vencido se puede pasar a una tarea
+        («Crear tarea», una por aviso); «Hecho hoy» la da por hecha.
         </Ayuda>
       }
     >
@@ -86,6 +123,11 @@ export function SeccionMantenimiento({
               <span data-uso>{textoUso(e.uso, e.unidad)}</span> desde entonces. <Falta e={e} />
             </p>
             <FormularioHechoHoy estacionId={estacionId} tipo={e.tipo} nombre={e.nombre} />
+            {e.vencido || tareas[e.tipo] !== undefined ? (
+              <p className="meta">
+                <TareaDelAviso estacionId={estacionId} tipo={e.tipo} tareaId={tareas[e.tipo]} />
+              </p>
+            ) : null}
           </li>
         ))}
       </ul>

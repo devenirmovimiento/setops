@@ -40,7 +40,12 @@ export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
                 {suyas.map((e) => (
                   <li key={e.id}>
                     {/* `title`: con la barra plegada solo se ve el icono (o las siglas de la estación). */}
-                    <Link href={e.href} aria-current={e.id === actual ? "page" : undefined} data-entrada={e.id} title={e.texto}>
+                    <Link
+                      href={e.href}
+                      aria-current={e.id === actual ? "page" : undefined}
+                      data-entrada={e.id}
+                      title={e.insignia ? `${e.texto} (${e.insignia.etiqueta})` : e.texto}
+                    >
                       {/^(estacion|mantenimiento|cultivo)-\d+$/.test(e.id) ? (
                         <span className="icono-nav siglas-nav" aria-hidden="true" data-siglas>
                           {siglas(e.texto)}
@@ -49,6 +54,12 @@ export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
                         <IconoNav entrada={e.id} />
                       )}
                       <span className="texto-nav">{e.texto}</span>
+                      {e.insignia ? (
+                        <span className="insignia-nav" data-insignia={e.insignia.urgente ? "urgente" : "hoy"}>
+                          <span aria-hidden="true">{e.insignia.texto}</span>
+                          <span className="solo-lector">{e.insignia.etiqueta}</span>
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 ))}

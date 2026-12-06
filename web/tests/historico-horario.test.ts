@@ -292,7 +292,7 @@ describe("retención", () => {
     // Una segunda pasada el mismo día no borra más ni rehace los agregados.
     expect(await aplicarRetencion(10, o)).toBe(0);
     expect(contar("lecturas_hora")).toBe(30 * 24);
-  });
+  }, 30_000); // Siembra 40 días de filas por minuto: con toda la suite en paralelo pasa de los 5 s por defecto.
 
   it("solo borra horas ya resumidas, aunque el relleno no haya pasado antes", async () => {
     sembrar(1, AHORA - 3 * DIA, AHORA);

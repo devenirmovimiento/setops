@@ -12,6 +12,8 @@ import { COOKIE_BARRA, leerBarra } from "@/lib/navegacion";
 import { COOKIE_TEMA, DURACION_TEMA_S, TEMAS, type Tema } from "@/lib/tema";
 import { COOKIE_VISTA, DURACION_VISTA_S, comoVista, rutaSinVista } from "@/lib/vista";
 import { CONFIRMACION_QUITAR, buscarEstacion, darDeAltaPorDireccion, eliminarEstacion } from "@/lib/estaciones";
+import { guardarHoraResumen, textoHora } from "@/lib/resumen-tareas";
+import { zonaHoraria } from "@/lib/zona-horaria";
 
 export interface EstadoFormulario {
   ok: boolean;
@@ -72,6 +74,26 @@ export async function probarNotificacion(): Promise<EstadoFormulario> {
   }
   const partes = resultados.map((r) => (r.ok ? `${r.canal}: enviada` : `${r.canal}: ha fallado, ${r.error}`));
   return { ok: resultados.every((r) => r.ok), mensaje: `Notificación de prueba: ${partes.join("; ")}.` };
+}
+
+/**
+ * Resumen diario de tareas por los canales de alerta (src/lib/resumen-tareas.ts): la hora
+ * (`0`–`23`) o vacío para apagarlo.
+ */
+export async function guardarResumenTareas(_previo: EstadoFormulario | null, datos: FormData): Promise<EstadoFormulario> {
+  await exigirSesion();
+  const valor = String(datos.get("hora") ?? "").trim();
+  const hora = valor === "" ? null : /^\d{1,2}$/.test(valor) && Number(valor) <= 23 ? Number(valor) : NaN;
+  if (Number.isNaN(hora)) return { ok: false, mensaje: "Elige una hora de la lista." };
+  guardarHoraResumen(hora, zonaHoraria());
+  revalidatePath("/sistema");
+  return {
+    ok: true,
+    mensaje:
+      hora === null
+        ? "Guardado: sin resumen diario de tareas."
+        : `Guardado: el resumen de tareas saldrá cada día a las ${textoHora(hora)}, si hay alguna vencida o para hoy.`,
+  };
 }
 
 /**

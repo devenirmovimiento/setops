@@ -16,3 +16,29 @@
 .recetas .tarjeta h3 {
   margin: 0;
 }
+
+/* Las tareas plantilla de una fase: bajo la fase en la ficha y, en el formulario, plegadas
+   dentro de su fase, una fila por tarea (título ancho; tipo, día y repetición estrechos). */
+.tareas-de-fase {
+  margin: var(--espacio-1) 0 0;
+  padding-left: var(--espacio-5);
+  font-size: var(--letra-pequena);
+}
+
+.tareas-fase {
+  margin-top: var(--espacio-4);
+}
+
+.tareas-fase > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.tareas-fase > .ayuda {
+  margin: var(--espacio-3) 0;
+}
+
+.tarea-plantilla {
+  grid-template-columns: minmax(min(100%, 14rem), 3fr) repeat(3, minmax(min(100%, 7rem), 1fr));
+  margin-bottom: var(--espacio-3);
+}

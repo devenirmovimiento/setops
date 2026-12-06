@@ -207,7 +207,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
         <AlertasActivas alertas={alertasArriba} ahora={ahora} />
         <Avisos avisos={avisos} />
-        <AvisosMantenimiento estado={mantenimiento} enlace={enlaceVista(rutaSeccion(estacion.id, "mantenimiento"), { vista: vistaPedida }, undefined, "mantenimiento")} />
+        <AvisosMantenimiento estacionId={estacion.id} estado={mantenimiento} enlace={enlaceVista(rutaSeccion(estacion.id, "mantenimiento"), { vista: vistaPedida }, undefined, "mantenimiento")} />
 
         {vivo.estado ? (
           <div className={conexion === "desconectada" ? "tarjeta caducada" : "tarjeta"}>

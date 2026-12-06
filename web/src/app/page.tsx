@@ -162,6 +162,7 @@ export default async function Panel({
               <AlertasActivas alertas={c.alertas.filter((a) => a.regla !== "mantenimiento")} ahora={c.ahora} />
               <Avisos avisos={c.avisos} />
               <AvisosMantenimiento
+                estacionId={c.estacion.id}
                 estado={c.mantenimiento}
                 enlace={`${rutaSeccion(c.estacion.id, "mantenimiento")}#mantenimiento`}
               />

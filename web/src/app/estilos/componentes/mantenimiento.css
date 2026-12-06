@@ -43,3 +43,8 @@
   padding: var(--espacio-3) var(--espacio-4);
   margin: 0;
 }
+
+/* «Crear tarea» de un aviso vencido (seccion-mantenimiento.tsx): en la línea del aviso. */
+.tarea-del-aviso {
+  display: inline;
+}

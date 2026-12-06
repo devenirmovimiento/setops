@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Tareas que se crean solas y avisan: cada fase de una receta puede llevar tareas
+  plantilla (título, tipo, día desde el inicio de la fase y repetición) que se crean al
+  entrar el cultivo en ella, al empezarlo, a mano o por el planificador, sin duplicarse; al
+  salir de la fase, las que aún no tocaban van a la papelera. Las recetas predefinidas traen
+  las suyas (revisar la contaminación los días 3 y 7 de incubación, abrir la bolsa al
+  fructificar…). Un aviso de mantenimiento vencido ofrece «Crear tarea» (una por aviso) y
+  hacerla ofrece apuntar el mantenimiento. Resumen diario de las vencidas y las de hoy por
+  los canales de alerta, a la hora elegida en `/sistema`; contador de vencidas y para hoy
+  junto a «Tareas» en la barra lateral, y `GET /api/v1/tareas`. Migración 29.
 - Tablero de rendimiento y cosechas (`/rendimiento`, «Rendimiento» en la barra lateral):
   indicadores del mes y del año, eficiencia, gramos por oleada, oleadas, días hasta la
   primera cosecha e incidencias por especie, receta o caja (sin media cuando un grupo

@@ -13,6 +13,9 @@
 //   tiempos máximos son salvaguardas de la caja y no se tocan.
 // - Cada aplicación deja una anotación de tipo `fase` en el diario del cultivo y un
 //   evento en la estación.
+// - Al llegar a un cambio de fase de receta (aplicado, solo anotado o fallido) se crean las
+//   tareas plantilla de esa fase (src/lib/tareas-receta.ts), sin repetir las que ya creó
+//   el cambio de fase a mano.
 // - En una caja con varios cultivos solo aplica el perfil el que manda
 //   (src/lib/cultivos.ts). Las programaciones de los demás, al llegar su hora, solo anotan
 //   la fase en su diario: quedan `aplicada` con el detalle de por qué no se tocó la caja.
@@ -29,6 +32,8 @@ import { db as dbCompartida } from "./db";
 import { buscarEstacion, clienteDe } from "./estaciones";
 import { anotarEvento, cambiosDeConsignas } from "./eventos";
 import { listarPerfiles, type Perfil } from "./perfiles";
+import { tareasAlEntrarEnFase } from "./tareas-receta";
+import { zonaHoraria } from "./zona-horaria";
 
 export type EstadoProgramacion = "pendiente" | "aplicada" | "fallida" | "cancelada";
 
@@ -176,6 +181,8 @@ export interface OpcionesPlanificador {
   alAplicar?: (estacionId: number, consignas: Consignas) => void;
   /** Se llama tras cada cambio de estado, para refrescar las páginas. */
   alCambiar?: (p: Programacion) => void;
+  /** Zona horaria de los días de las tareas de receta; por defecto, la de la web. */
+  zona?: string;
 }
 
 export interface ResultadoVuelta {
@@ -215,6 +222,15 @@ export class Planificador {
       try {
         const r = await this.tratar(p, db);
         resultado[r].push(p.id);
+        // El cultivo ha pasado de fase (aplicado, solo anotado o sin poder aplicarlo): sus
+        // tareas de receta (src/lib/tareas-receta.ts). Un fallo aquí no toca la programación.
+        if (p.fase !== null && (r === "aplicadas" || r === "fallidas")) {
+          try {
+            tareasAlEntrarEnFase(p, this.opciones.zona ?? zonaHoraria(), this.ahora(), db);
+          } catch (e) {
+            console.error(`[setops] No se pudieron crear las tareas de la fase «${p.fase}» (programación ${p.id}): ${(e as Error).message}`);
+          }
+        }
       } catch (e) {
         console.error(`[setops] Fallo al tratar la programación ${p.id}: ${(e as Error).message}`);
       }
