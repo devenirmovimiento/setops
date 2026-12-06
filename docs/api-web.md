@@ -2,7 +2,8 @@
 
 La web ofrece una API JSON de **solo lectura** para integraciones (Home Assistant, Node-RED,
 un script): la lista de estaciones, el estado en vivo de cada una y su histórico, las tareas pendientes, y las métricas para
-Prometheus (en texto, no en JSON). No es el
+Prometheus (en texto, no en JSON). También el calendario en iCalendar, para suscribirse
+desde otra aplicación de calendario. No es el
 contrato entre el firmware y la web, que está en [api.md](api.md); esta API la sirve la web
 y solo la web.
 
@@ -38,6 +39,9 @@ Depende de dos variables de entorno de la web, las dos opcionales:
 - Elige un token largo y aleatorio, por ejemplo con `openssl rand -hex 32`, y no lo
   reutilices en otro sitio. Sin TLS viaja en claro por la red, como la contraseña (ver
   «Contraseña de acceso» en [web/README.md](../web/README.md)).
+
+El calendario (`GET /api/v1/calendario.ics`) tiene un acceso propio, más estricto: ver
+su apartado.
 
 Sin acceso, la respuesta es:
 
@@ -318,6 +322,77 @@ resumen de cuántas tocan, el mismo del contador de la barra lateral.
   `inventario` (la tarea de compra de un insumo que bajó de su mínimo, cuyo id va en
   `insumo`; su ficha es `/inventario/<insumo>`) o `manual`.
 - `resumen.pendientes` cuenta todas las pendientes; `vencidas` y `hoy`, las que tocan.
+
+## `GET /api/v1/calendario.ics`
+
+El calendario de `/calendario` en [iCalendar (RFC 5545)](https://www.rfc-editor.org/rfc/rfc5545),
+para suscribirse desde el calendario del móvil, Thunderbird, Google Calendar…
+(`Content-Type: text/calendar; charset=utf-8`). Lleva del día 90 antes de hoy al 366
+después: cambios de fase programados y los tramos de cada fase, tareas con fecha (y las
+próximas repeticiones previstas), cosechas y la próxima oleada estimada, mantenimiento
+previsto e inicio y cierre de cultivos.
+
+**Acceso.** Solo con el token de `SETOPS_API_TOKEN`, en `Authorization: Bearer <token>` o
+en la URL, `?token=<token>`, porque las aplicaciones de calendario se suscriben a una
+dirección y no ponen cabeceras. Sin token configurado, sin token en la petición o con otro
+token, `401` (el mismo JSON de arriba, con un `mensaje` que dice qué falta), aunque la web
+vaya sin `SETOPS_CLAVE` o haya una sesión. El token en la URL solo vale en esta ruta. La
+dirección con el token, para copiarla, está en `/sistema#calendario`, oculta hasta pedirla;
+quien la tenga puede leer toda la API, así que trátala como el token.
+
+```http
+GET /api/v1/calendario.ics?token=<token>&tipo=tarea&tipo=mantenimiento&caja=1
+```
+
+Admite los filtros de la página: `tipo` (repetible o separado por comas: `fase`, `tarea`,
+`cosecha`, `mantenimiento`, `cultivo`), `caja` (id de estación) y `cultivo` (id).
+
+```text
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//SetOps//Calendario//ES
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:SetOps
+X-WR-TIMEZONE:Europe/Madrid
+BEGIN:VEVENT
+UID:tarea-12@setops
+DTSTAMP:20261201T090000Z
+DTSTART;VALUE=DATE:20261203
+DTEND;VALUE=DATE:20261204
+SUMMARY:Tarea: Revisar si hay contaminación
+DESCRIPTION:Cultivo · Gírgola 1
+CATEGORIES:Tarea
+URL:http://setops.local:3000/tareas#tarea-12
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:fase-7@setops
+DTSTAMP:20261201T090000Z
+DTSTART:20261205T080000Z
+DTEND:20261205T083000Z
+SUMMARY:Fase: Fase «Fructificación»: Gírgola 1 (previsto)
+DESCRIPTION:Cambio de fase programado\, con el perfil «Fructificación».
+CATEGORIES:Fase
+URL:http://setops.local:3000/cultivos/4/fases
+TRANSP:TRANSPARENT
+STATUS:TENTATIVE
+END:VEVENT
+END:VCALENDAR
+```
+
+- Los eventos de día entero llevan `DTSTART;VALUE=DATE` con el día de la zona de la web
+  (`SETOPS_TZ`, que va en `X-WR-TIMEZONE`): no cambian de día aunque el calendario que se
+  suscribe esté en otra zona. Los que tienen hora (los cambios de fase) van en UTC (`…Z`).
+- `UID` es estable (`tarea-<id>`, `repeticion-<id>-<n>`, `fase-<id>`, `tramo-fase-<id>`,
+  `cosecha-<id>`, `oleada-<cultivo>-<n>`, `mantenimiento-<caja>-<tipo>`, `inicio-<id>`,
+  `cierre-<id>`, todos con `@setops`): al refrescar, el calendario actualiza el mismo
+  evento (una tarea movida cambia de día) en vez de duplicarlo.
+- Lo previsto (repeticiones, cambios de fase futuros, oleada estimada, mantenimiento) va con
+  `STATUS:TENTATIVE` y «(previsto)» en el título; las tareas vencidas, con «(vencida)».
+  Nada ocupa la agenda (`TRANSP:TRANSPARENT`) salvo los cambios de fase ya aplicados.
+- Texto escapado según el RFC (`\\`, `\;`, `\,`, `\n`) y líneas plegadas a 75 octetos, con CRLF.
+- `URL` usa el origen con el que llegó la petición; detrás de un proxy puede ser el interno.
 
 ## `GET /api/v1/metricas`
 

@@ -106,6 +106,7 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Panel", href: "/", claves: "inicio portada", detalle: "Los cultivos en marcha" },
   { titulo: "Flujo de fases", href: "/flujo", claves: "tablero" },
   { titulo: "Tareas", href: "/tareas", claves: "pendientes" },
+  { titulo: "Calendario", href: "/calendario", claves: "agenda fechas mes semana ical" },
   { titulo: "Cultivos", href: "/cultivos" },
   { titulo: "Comparar cultivos", href: "/cultivos/comparar" },
   { titulo: "Recetas", href: "/recetas" },

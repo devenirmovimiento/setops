@@ -655,10 +655,25 @@ describe("web contra el simulador", () => {
     expect(await html("/cableado")).toContain(`href="/placas/${id}#esquema"`);
   });
 
-  it("/sistema tiene sus ocho secciones", async () => {
+  it("/calendario junta la cosecha y el inicio del cultivo, en mes, semana y agenda", async () => {
+    for (const ver of ["", "?ver=semana", "?ver=agenda"]) {
+      const pagina = await html(`/calendario${ver}`);
+      expect(pagina).toContain("<h1>Calendario</h1>");
+      expect(pagina).toContain(`href="/cultivos/${cultivoId}"`);
+    }
+    const mes = await html("/calendario");
+    expect(mes).toMatch(/data-clase="cosecha"/);
+    expect(mes).toMatch(/data-clase="inicio"/);
+    expect(await html("/calendario?panel=nueva-tarea&dia=2026-12-10")).toContain('data-panel="nueva-tarea"');
+  });
+
+  it("/sistema tiene sus nueve secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Papelera", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Calendario en otras aplicaciones", "Papelera", "Montaje", "Para tocar el código"]);
+    // Sin SETOPS_API_TOKEN, el calendario en iCal no responde.
+    expect(pagina).toContain('data-calendario-ics="sin-token"');
+    expect((await e.pedir("/api/v1/calendario.ics")).status).toBe(401);
     expect(pagina).toContain('href="/sistema/componentes"');
     expect(pagina).toContain("Hay 2 estaciones dadas de alta.");
     expect(pagina).toContain('href="/api/copia"');

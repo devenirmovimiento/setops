@@ -498,3 +498,22 @@
     width: 100%;
   }
 }
+
+/* Calendario: la rejilla de mes y de semana no cabe; se ve la agenda en lista. */
+@media (max-width: 40rem) {
+  .cal-rejilla {
+    display: none;
+  }
+
+  .cal-agenda-movil {
+    display: block;
+  }
+
+  .cal-agenda a,
+  .cal-fases-agenda a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+

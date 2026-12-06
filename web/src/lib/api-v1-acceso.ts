@@ -5,11 +5,19 @@
 // (se compara en tiempo constante); un `Bearer` con otro token da 401. Sin `Bearer`, vale
 // lo mismo que en el resto de la web: la sesión si hay `SETOPS_CLAVE`, y abierto si no. El
 // token no se escribe en el registro ni en ninguna respuesta, y no abre ninguna otra ruta.
+//
+// El calendario (`/api/v1/calendario.ics`) es distinto: lo piden aplicaciones de calendario
+// que no saben poner cabeceras, así que admite el token también en la URL (`?token=`), y
+// solo responde con el token: sin `SETOPS_API_TOKEN`, o sin token en la petición, da 401
+// aunque la web esté abierta o haya sesión (`accesoCalendario`).
 
 import { claveCorrecta } from "./sesion";
 
 /** Prefijo de las rutas de esta API. */
 export const PREFIJO_API_V1 = "/api/v1";
+
+/** Ruta del calendario en iCal, la única que admite el token en la URL. */
+export const RUTA_CALENDARIO_ICS = `${PREFIJO_API_V1}/calendario.ics`;
 
 /** ¿Es una ruta de la API de lectura? */
 export function rutaApiV1(ruta: string): boolean {
@@ -37,6 +45,35 @@ export function traeBearerDeApi(cabeceras: Headers, entorno: Record<string, stri
 }
 
 /**
+ * ¿Trae la petición al calendario un `?token=` que la ruta tiene que comprobar? Como
+ * `traeBearerDeApi`, solo con `SETOPS_API_TOKEN` definida y solo en `RUTA_CALENDARIO_ICS`.
+ */
+export function traeTokenEnUrl(
+  ruta: string,
+  busqueda: URLSearchParams,
+  entorno: Record<string, string | undefined> = process.env,
+): boolean {
+  return ruta === RUTA_CALENDARIO_ICS && tokenApiConfigurado(entorno) !== null && Boolean(busqueda.get("token"));
+}
+
+/**
+ * Acceso al calendario en iCal: `token` (el de la API, en `Authorization: Bearer` o en
+ * `?token=`), `token_invalido`, `sin_token` (no trae ninguno) o `sin_configurar` (no hay
+ * `SETOPS_API_TOKEN`). Solo `token` deja pasar.
+ */
+export function accesoCalendario(
+  cabeceras: Headers,
+  busqueda: URLSearchParams,
+  entorno: Record<string, string | undefined> = process.env,
+): ComprobacionToken | "sin_configurar" {
+  const token = tokenApiConfigurado(entorno);
+  if (token === null) return "sin_configurar";
+  const pedido = bearerDe(cabeceras.get("authorization")) ?? busqueda.get("token");
+  if (!pedido) return "sin_token";
+  return claveCorrecta(pedido, token) ? "token" : "token_invalido";
+}
+
+/**
  * Resultado de comprobar el acceso: `token` (Bearer correcto), `token_invalido` (Bearer
  * con otro token) o `sin_token` (no trae Bearer, o no hay token configurado: decide la
  * sesión).
@@ -57,11 +94,13 @@ export function respuestaJson(cuerpo: unknown, status = 200, cabeceras: Record<s
 }
 
 /** 401 de la API. No dice qué token llegó ni cuál se esperaba. */
-export function respuestaNoAutorizado(): Response {
+export function respuestaNoAutorizado(
+  mensaje = "Hace falta el token de la API (Authorization: Bearer) o una sesión en la web.",
+): Response {
   return respuestaJson(
     {
       error: "no_autorizado",
-      mensaje: "Hace falta el token de la API (Authorization: Bearer) o una sesión en la web.",
+      mensaje,
     },
     401,
     { "WWW-Authenticate": 'Bearer realm="setops"' },

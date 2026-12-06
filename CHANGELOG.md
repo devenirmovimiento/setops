@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Calendario (`/calendario`, en «Cultivo»): todo lo que tiene fecha, junto, cada tipo con
+  su icono, su nombre y su color: cambios de fase programados y, de fondo, la fase de cada
+  cultivo; tareas con fecha (vencidas destacadas) y las próximas repeticiones previstas;
+  cosechas y la próxima oleada estimada; mantenimiento previsto, e inicio y cierre de
+  cultivos. Vistas de mes y de semana (desde el lunes) y agenda en lista (la del móvil),
+  con la fecha, la vista y los filtros por tipo, caja y cultivo en la URL. Pulsar un día
+  apunta una tarea en él, y una tarea se cambia de día arrastrándola o con «Mover a». Los
+  mismos eventos en iCal para suscribirse desde otro calendario
+  (`GET /api/v1/calendario.ics`, solo con `SETOPS_API_TOKEN`, que admite en `?token=`), con
+  la dirección para copiar en `/sistema`.
 - Inventario de insumos y lista de la compra (`/inventario`): cada insumo con su unidad,
   mínimo, precio orientativo y notas, partiendo de una lista sugerida; las existencias salen
   de las entradas, salidas y ajustes apuntados. Al bajar de su mínimo se crea una tarea de
