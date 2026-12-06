@@ -237,9 +237,10 @@ function tareaDe(t: TareaConNombres, ahora_s: number, zona: string) {
     repetir_dias: t.repetir_dias,
     cultivo: t.cultivo_id === null ? null : { id: t.cultivo_id, nombre: t.cultivo_nombre },
     estacion: t.estacion_id === null ? null : { id: t.estacion_id, nombre: t.estacion_nombre },
-    origen: t.fase !== null ? "receta" : t.mantenimiento !== null ? "mantenimiento" : "manual",
+    origen: t.fase !== null ? "receta" : t.mantenimiento !== null ? "mantenimiento" : t.insumo_id !== null ? "inventario" : "manual",
     fase: t.fase,
     mantenimiento: t.mantenimiento,
+    insumo: t.insumo_id,
     creada_en: iso(t.creada_en * 1000),
   };
 }

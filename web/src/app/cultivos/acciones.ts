@@ -27,6 +27,15 @@ import {
   type DatosCultivo,
 } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
+import {
+  ExistenciasInsuficientes,
+  InsumoInvalido,
+  comprobarGastos,
+  gastar,
+  guardarConsumoDeReceta,
+  leerCantidad,
+  type Gasto,
+} from "@/lib/inventario";
 import { anotarCambioConsignas, anotarEvento } from "@/lib/eventos";
 import { cambiarFase } from "@/lib/flujo";
 import { anotarConFotos, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
@@ -77,11 +86,25 @@ function revalidar(cultivoId?: number, estacionId?: number) {
 }
 
 function error(e: unknown, generico: string): EstadoCultivo {
-  if (e instanceof CultivoInvalido || e instanceof ProgramacionInvalida || e instanceof RecetaInvalida) {
+  if (e instanceof CultivoInvalido || e instanceof ProgramacionInvalida || e instanceof RecetaInvalida || e instanceof InsumoInvalido) {
     return mal(e.message);
   }
   console.error(e);
   return mal(generico);
+}
+
+/** Los gastos de insumos del alta (`gasto-<id>`), sin los vacíos ni los de 0. */
+function gastosDelAlta(datos: FormData): Gasto[] {
+  const gastos: Gasto[] = [];
+  for (const [campo, v] of datos.entries()) {
+    const m = /^gasto-(\d+)$/.exec(campo);
+    if (!m) continue;
+    const cantidad = leerCantidad(v);
+    if (cantidad === null || cantidad === 0) continue;
+    if (Number.isNaN(cantidad)) throw new InsumoInvalido("Lo que gasta de cada insumo tiene que ser un número de 0 en adelante.");
+    gastos.push({ insumo_id: Number(m[1]), cantidad });
+  }
+  return gastos;
 }
 
 export async function crear(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
@@ -92,10 +115,27 @@ export async function crear(_previo: EstadoCultivo | null, datos: FormData): Pro
     if (!Number.isInteger(estacionId)) return mal("Elige la estación.");
     // Con receta, el alta deja además una programación por fase; las aplica el planificador.
     const receta = texto(datos, "receta").trim();
+    // Lo que gasta del inventario: se comprueba antes de crear nada y se descuenta después.
+    const gastos = gastosDelAlta(datos);
+    const forzar = texto(datos, "forzar_gasto") === "1";
+    if (!forzar) {
+      const faltan = comprobarGastos(gastos);
+      if (faltan.length > 0) throw new ExistenciasInsuficientes(faltan);
+    }
     const cultivo = receta
       ? crearCultivoConReceta(estacionId, datosCultivo(datos), receta, zonaHoraria()).cultivo
       : crearCultivo(estacionId, datosCultivo(datos));
     id = cultivo.id;
+    if (gastos.length > 0) {
+      gastar(gastos, {
+        motivo: "Al empezar el cultivo",
+        cultivo_id: cultivo.id,
+        estacion_id: cultivo.estacion_id,
+        forzar: true,
+        zona: zonaHoraria(),
+      });
+    }
+    if (receta && texto(datos, "recordar_consumo") === "1") guardarConsumoDeReceta(receta, gastos);
     revalidar(cultivo.id, cultivo.estacion_id);
   } catch (e) {
     return error(e, "No se pudo dar de alta el cultivo.");

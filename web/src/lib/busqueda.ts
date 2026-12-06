@@ -113,6 +113,7 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Rendimiento", href: "/rendimiento", claves: "cosechas eficiencia oleadas tablero kilos" },
   { titulo: "Estaciones", href: "/estaciones", claves: "todas cajas" },
   { titulo: "Gráficas", href: "/graficas", claves: "explorador histórico comparar cajas zoom", detalle: "Estaciones" },
+  { titulo: "Inventario", href: "/inventario", claves: "insumos compra existencias sustrato grano bolsas filtros repuestos" },
   { titulo: "Placas", href: "/placas", claves: "hardware sensores salidas" },
   { titulo: "Informes", href: "/informes", claves: "semanal" },
   { titulo: "Sistema", href: "/sistema", claves: "copia de seguridad ajustes alertas avisos" },

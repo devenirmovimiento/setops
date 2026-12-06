@@ -268,6 +268,7 @@ resumen de cuántas tocan, el mismo del contador de la barra lateral.
       "origen": "receta",
       "fase": "Incubación",
       "mantenimiento": null,
+      "insumo": null,
       "creada_en": "2026-11-26T09:00:00.000Z"
     },
     {
@@ -283,6 +284,7 @@ resumen de cuántas tocan, el mismo del contador de la barra lateral.
       "origen": "mantenimiento",
       "fase": null,
       "mantenimiento": "filtro",
+      "insumo": null,
       "creada_en": "2026-12-01T08:30:00.000Z"
     },
     {
@@ -298,6 +300,7 @@ resumen de cuántas tocan, el mismo del contador de la barra lateral.
       "origen": "manual",
       "fase": null,
       "mantenimiento": null,
+      "insumo": null,
       "creada_en": "2026-11-20T17:12:00.000Z"
     }
   ]
@@ -311,8 +314,9 @@ resumen de cuántas tocan, el mismo del contador de la barra lateral.
 - `cultivo` y `estacion`: a qué va ligada (la de un cultivo es también de su caja), o `null`.
 - `origen`: `receta` (la creó una fase de la receta del cultivo, que va en `fase`),
   `mantenimiento` (la creó un aviso de mantenimiento vencido, cuyo tipo va en
-  `mantenimiento`: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`) o
-  `manual`.
+  `mantenimiento`: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`),
+  `inventario` (la tarea de compra de un insumo que bajó de su mínimo, cuyo id va en
+  `insumo`; su ficha es `/inventario/<insumo>`) o `manual`.
 - `resumen.pendientes` cuenta todas las pendientes; `vencidas` y `hoy`, las que tocan.
 
 ## `GET /api/v1/metricas`

@@ -41,6 +41,8 @@ import { enlaceAGraficas } from "@/lib/explorador";
 import { lineaDeVida } from "@/lib/linea-de-vida";
 import { marcasExplorador } from "@/lib/explorador-datos";
 import { micelioDeCultivo, resumenMicelio } from "@/lib/micelio-datos";
+import { consumoDeCultivo, leerPrecioKwh } from "@/lib/actividad-datos";
+import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "@/lib/inventario";
 import { comoVista, enlaceVista } from "@/lib/vista";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -201,6 +203,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       ).filter((m) => m.tipo === "fase" || m.tipo === "cosecha" || m.tipo === "traslado")
     : [];
   const tendenciaMicelio = caja ? resumenMicelio(caja.id, ahora_s, zona, cultivo.inicio) : null;
+  // Lo que gastó del inventario y lo que costó; con el precio del kWh puesto, más la energía
+  // estimada que le toca (src/lib/actividad-datos.ts).
+  const gastoInsumos = pintadas.has("resumen") ? costeDeCultivo(cultivo.id) : null;
+  const costeEnergia =
+    gastoInsumos?.coste != null && leerPrecioKwh() !== null ? consumoDeCultivo(cultivo.id, { zona, ahora_s }).coste : null;
   // Su receta como flujo, con la fase en la que está (pestaña Fases).
   const flujo = pintadas.has("programadas") && enCurso ? flujoDelCultivo(cultivo, ahora_s, zona) : null;
 
@@ -311,6 +318,28 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             <dt>Eficiencia biológica</dt>
             <dd>{eficiencia ?? "sin peso del sustrato"}</dd>
           </div>
+          {gastoInsumos && gastoInsumos.lineas.length > 0 ? (
+            <div data-coste-insumos={gastoInsumos.coste ?? ""}>
+              <dt>Insumos</dt>
+              <dd>
+                {gastoInsumos.lineas.map((l) => `${textoCantidad(l.cantidad, l.unidad)} de ${l.nombre}`).join(", ")}
+                {gastoInsumos.coste !== null ? (
+                  <span className="meta">
+                    {" "}
+                    · coste {textoCosteInsumos(gastoInsumos.coste)}
+                    {gastoInsumos.incompleto ? " (alguno sin precio)" : ""}
+                    {costeEnergia !== null
+                      ? ` + ${textoCosteInsumos(costeEnergia)} de energía estimada = ${textoCosteInsumos(gastoInsumos.coste + costeEnergia)}`
+                      : ""}
+                  </span>
+                ) : null}
+                <span className="meta">
+                  {" · "}
+                  <Link href="/inventario">ver el inventario</Link>
+                </span>
+              </dd>
+            </div>
+          ) : null}
         </dl>
         {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
       </section>

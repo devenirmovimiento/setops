@@ -20,6 +20,7 @@ import {
   type EstadoCultivo,
 } from "../cultivos/acciones";
 import { CampoFotos } from "./campo-fotos";
+import { CamposGasto, propuestaDeGasto, type InsumoDelAlta } from "./formularios-inventario";
 import { MensajeResultado } from "./compartidos";
 
 export interface ValoresCultivo {
@@ -39,8 +40,14 @@ export function FormularioCultivo({
   valores,
   estaciones,
   recetas,
+  insumos = [],
+  consumos = {},
 }: {
   valores: ValoresCultivo;
+  /** Solo en el alta: los insumos en uso, para descontar lo que gasta (src/lib/inventario.ts). */
+  insumos?: InsumoDelAlta[];
+  /** Solo en el alta: el consumo habitual de cada receta, por su id. */
+  consumos?: Record<string, { insumo_id: number; cantidad: number }[]>;
   /** Solo en el alta: recetas con las que se puede empezar (`resumen`: sus fases en una línea). */
   recetas?: { id: string; nombre: string; resumen: string }[];
   /** Solo en el alta: estaciones donde se puede empezar un cultivo. */
@@ -55,6 +62,9 @@ export function FormularioCultivo({
   const [receta, setReceta] = useState("");
   const [recetaAMano, setRecetaAMano] = useState(false);
   const [propuesta, setPropuesta] = useState<string | null>(null);
+  // Lo que hace falta para proponer el gasto de insumos: el sustrato y su peso.
+  const [sustrato, setSustrato] = useState(valores.sustrato);
+  const [sustratoG, setSustratoG] = useState(valores.sustrato_g === null ? "" : String(valores.sustrato_g));
   const alCambiarEspecie = (texto: string) => {
     if (!alta || !recetas) return;
     const especie = buscarEspecie(texto);
@@ -135,6 +145,7 @@ export function FormularioCultivo({
             id={id("sustrato")}
             name="sustrato"
             defaultValue={valores.sustrato}
+            onChange={(e) => setSustrato(e.target.value)}
             maxLength={120}
             placeholder="Paja pasteurizada"
             autoComplete="off"
@@ -147,6 +158,7 @@ export function FormularioCultivo({
               id={id("sustrato_g")}
               name="sustrato_g"
               defaultValue={valores.sustrato_g ?? ""}
+              onChange={(e) => setSustratoG(e.target.value)}
               inputMode="decimal"
               aria-describedby={id("ayuda-sustrato")}
               autoComplete="off"
@@ -196,6 +208,14 @@ export function FormularioCultivo({
         <label htmlFor={id("notas")}>Notas</label>
         <textarea id={id("notas")} name="notas" defaultValue={valores.notas} maxLength={2000} rows={3} />
       </div>
+      {alta ? (
+        <CamposGasto
+          insumos={insumos}
+          propuesta={propuestaDeGasto(insumos, receta ? consumos[receta] : undefined, sustrato, sustratoG)}
+          receta={recetas?.find((r) => r.id === receta)?.nombre ?? null}
+          sufijo={sufijo}
+        />
+      ) : null}
       <div className="fila">
         <button type="submit" disabled={enviando}>
           {enviando ? "Guardando…" : alta ? "Empezar el cultivo" : "Guardar cambios"}

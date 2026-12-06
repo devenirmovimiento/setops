@@ -56,10 +56,11 @@
 @import "./estilos/componentes/perfiles-propios.css";
 @import "./estilos/componentes/tareas.css";
 @import "./estilos/componentes/anotacion.css";
+@import "./estilos/componentes/inventario.css";
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,
-   rendimiento, cultivos, recetas y especies.
+   rendimiento, cultivos, recetas, especies e inventario.
    ========================================================================== */
 @import "./estilos/paginas/entrar.css";
 @import "./estilos/paginas/portada.css";
@@ -77,6 +78,7 @@
 @import "./estilos/paginas/flujo.css";
 @import "./estilos/paginas/como-va.css";
 @import "./estilos/paginas/tareas.css";
+@import "./estilos/paginas/inventario.css";
 @import "./estilos/paginas/buscar.css";
 @import "./estilos/paginas/papelera.css";
 @import "./estilos/paginas/graficas.css";

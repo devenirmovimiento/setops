@@ -90,6 +90,15 @@ const TRAZOS: Record<string, ReactNode> = {
   ),
   // Mantenimiento de una estación: una llave inglesa.
   mantenimiento: <path d="M12.5 3a4.5 4.5 0 0 0-4.200 6.100L3 14.400V17h2.600l5.300-5.300A4.5 4.5 0 0 0 17 7.5l-2.800 2.800-2.5-2.5L14.5 5a4.5 4.5 0 0 0-2-2z" />,
+  // Inventario: un estante con dos cajas.
+  inventario: (
+    <>
+      <path d="M2.5 17h15" />
+      <rect x="4" y="9" width="5" height="8" rx="1" />
+      <rect x="11" y="5" width="5" height="12" rx="1" />
+      <path d="M5.5 12h2M12.5 9h2" />
+    </>
+  ),
   // Placas: un chip con sus patillas.
   placas: (
     <>

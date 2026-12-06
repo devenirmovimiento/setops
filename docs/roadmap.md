@@ -157,7 +157,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 ## Ola 15: cultivo y operación
 
 - [x] Tareas: plantillas por fase, avisos y API
-- [ ] Inventario de insumos y lista de la compra
+- [x] Inventario de insumos y lista de la compra
 - [ ] Calendario, con exportación iCal
 - [ ] Recetas con ramas, bucles y condiciones de paso
 - [ ] Editor visual de recetas y flujo con ramas

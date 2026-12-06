@@ -1,0 +1,79 @@
+/* 5. Páginas · Página /inventario y la ficha de cada insumo: la lista de la compra junto a
+   «Apuntar un movimiento», los desplegables de abajo y la hoja de impresión. */
+
+.inventario-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--espacio-7);
+  align-items: start;
+  margin-bottom: var(--espacio-6);
+}
+
+.inventario-compra,
+.inventario-apuntar,
+.inventario-insumos {
+  display: grid;
+  gap: var(--espacio-4);
+  align-content: start;
+}
+
+.inventario-compra h2,
+.inventario-apuntar h2,
+.inventario-insumos h2 {
+  margin: 0;
+}
+
+.acciones-compra {
+  align-items: center;
+}
+
+.lista-compra {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding-left: var(--espacio-6);
+}
+
+.inventario-sugeridos,
+.inventario-nuevo,
+.inventario-movimientos,
+.inventario-retirados {
+  margin-top: var(--espacio-4);
+}
+
+.inventario-sugeridos[open] summary,
+.inventario-nuevo[open] summary,
+.inventario-movimientos[open] summary,
+.inventario-retirados[open] summary {
+  margin-bottom: var(--espacio-4);
+}
+
+.lista-retirados {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-retirados li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+/* Al imprimir /inventario sale solo la lista de la compra. */
+@media print {
+  body:has(.inventario-compra) > :not(main),
+  body:has(.inventario-compra) main > :not(.inventario-rejilla),
+  .inventario-rejilla > :not(.inventario-compra),
+  .inventario-compra .acciones-compra,
+  .inventario-compra .ayuda-seccion {
+    display: none;
+  }
+
+  .inventario-rejilla {
+    display: block;
+  }
+}

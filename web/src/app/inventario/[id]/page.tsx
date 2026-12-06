@@ -1,0 +1,136 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import Link from "@/app/componentes/enlace";
+import { CATEGORIAS_INSUMO, buscarInsumo, listarMovimientos, textoCantidad, textoCoste } from "@/lib/inventario";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
+import { FormularioInsumo, FormularioMovimiento } from "../../componentes/formularios-inventario";
+import { Migas } from "../../componentes/migas";
+import { retirar } from "../acciones";
+import { Existencias, TablaMovimientos } from "../piezas";
+
+export const dynamic = "force-dynamic";
+
+type Parametros = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function insumoPedido(id: string) {
+  return /^\d+$/.test(id) ? buscarInsumo(Number(id)) : null;
+}
+
+export async function generateMetadata({ params }: Pick<Parametros, "params">): Promise<Metadata> {
+  const insumo = insumoPedido((await params).id);
+  return { title: insumo ? `${insumo.nombre} · Inventario` : "Insumo no encontrado" };
+}
+
+/** Ficha de un insumo: sus datos, apuntar un movimiento, editarlo, retirarlo y todos sus movimientos. */
+export default async function FichaInsumo({ params, searchParams }: Parametros) {
+  const insumo = insumoPedido((await params).id);
+  if (!insumo) notFound();
+  const parametros = await searchParams;
+  const zona = zonaHoraria();
+  const movimientos = listarMovimientos({ insumoId: insumo.id }, 5000);
+  const porUnidad = insumo.unidad === "unidades" ? "unidad" : insumo.unidad;
+  return (
+    <>
+      <Migas niveles={[{ texto: "Inventario", href: "/inventario" }, { texto: insumo.nombre }]} />
+      <header className="cabecera-estacion" data-insumo={insumo.id}>
+        <div className="tarjeta-cabecera">
+          <h1>{insumo.nombre}</h1>
+          {insumo.retirado_en !== null ? (
+            <Insignia tono="neutro">Retirado</Insignia>
+          ) : insumo.falta ? (
+            <Insignia tono="aviso">Por debajo del mínimo</Insignia>
+          ) : null}
+        </div>
+      </header>
+
+      <section id="datos" className="panel">
+        <h2 className="solo-lector">Datos</h2>
+        <dl className="datos-cultivo">
+          <div>
+            <dt>Hay</dt>
+            <dd>
+              <Existencias insumo={insumo} />
+            </dd>
+          </div>
+          <div>
+            <dt>Mínimo</dt>
+            <dd>{textoCantidad(insumo.minimo, insumo.unidad)}</dd>
+          </div>
+          <div>
+            <dt>Categoría</dt>
+            <dd>{CATEGORIAS_INSUMO[insumo.categoria]}</dd>
+          </div>
+          <div>
+            <dt>Precio</dt>
+            <dd>{insumo.precio === null ? "sin precio" : `${textoCoste(insumo.precio)} por ${porUnidad}`}</dd>
+          </div>
+        </dl>
+        {insumo.notas ? <p className="notas-cultivo">{insumo.notas}</p> : null}
+        {insumo.tarea_id !== null ? (
+          <p className="meta">
+            En la lista de la compra: <Link href={`/tareas#tarea-${insumo.tarea_id}`}>su tarea</Link>.
+          </p>
+        ) : null}
+      </section>
+
+      {insumo.retirado_en === null ? (
+        <Seccion
+          id="apuntar"
+          titulo="Apuntar un movimiento"
+          ayuda={<Ayuda>Una entrada al comprar, una salida al gastar y un ajuste para dejar lo que hay de verdad tras un recuento.</Ayuda>}
+        >
+          <FormularioMovimiento insumos={[{ id: insumo.id, nombre: insumo.nombre, unidad: insumo.unidad, existencias: insumo.existencias }]} />
+        </Seccion>
+      ) : null}
+
+      <Seccion id="movimientos" titulo={`Movimientos (${movimientos.length})`}>
+        <TablaMovimientos
+          movimientos={movimientos}
+          zona={zona}
+          conInsumo={false}
+          url={{ ruta: `/inventario/${insumo.id}`, parametros, ancla: "movimientos" }}
+        />
+      </Seccion>
+
+      <details id="editar" className="inventario-nuevo">
+        <summary>Editar el insumo</summary>
+        <FormularioInsumo
+          valores={{
+            id: insumo.id,
+            nombre: insumo.nombre,
+            categoria: insumo.categoria,
+            unidad: insumo.unidad,
+            minimo: insumo.minimo,
+            precio: insumo.precio,
+            notas: insumo.notas,
+          }}
+        />
+        <p className="meta">Las existencias no se editan aquí: se corrigen con un ajuste, que queda en los movimientos.</p>
+      </details>
+
+      <Seccion
+        id="retirar"
+        titulo={insumo.retirado_en === null ? "Retirar" : "Volver a usar"}
+        ayuda={
+          <Ayuda>
+            {insumo.retirado_en === null
+              ? "Si ya no lo usas: sale de la lista y del alta de los cultivos, y su tarea de compra va a la papelera. Se conservan sus movimientos y se puede volver a usar."
+              : "Vuelve a la lista y, si está por debajo de su mínimo, a la lista de la compra."}
+          </Ayuda>
+        }
+      >
+        <form action={retirar}>
+          <input type="hidden" name="id" value={insumo.id} />
+          {insumo.retirado_en !== null ? <input type="hidden" name="volver" value="1" /> : null}
+          <button type="submit" className="secundario">
+            {insumo.retirado_en === null ? "Retirar el insumo" : "Volver a usarlo"}
+          </button>
+        </form>
+      </Seccion>
+    </>
+  );
+}

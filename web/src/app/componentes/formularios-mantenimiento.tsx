@@ -3,16 +3,39 @@
 import { useActionState } from "react";
 // Solo el tipo: src/lib/mantenimiento.ts abre la base y no puede llegar al navegador.
 import type { TipoMantenimiento } from "@/lib/mantenimiento";
+import { textoCantidad, type UnidadInsumo } from "@/lib/inventario-formato";
 import { guardarDeposito, marcarMantenimiento, type EstadoAccionMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { MensajeResultado } from "./compartidos";
 
 /** La acción recorta la nota a `NOTA_MAXIMA` de src/lib/mantenimiento.ts: el mismo valor. */
 const NOTA_MAXIMA = 200;
 
-/** «Hecho hoy» de un tipo de mantenimiento, con una nota opcional. */
-export function FormularioHechoHoy({ estacionId, tipo, nombre }: { estacionId: number; tipo: TipoMantenimiento; nombre: string }) {
+/** Un repuesto del inventario que se puede descontar al hacer el mantenimiento. */
+export interface Repuesto {
+  id: number;
+  nombre: string;
+  unidad: UnidadInsumo;
+  existencias: number;
+}
+
+/**
+ * «Hecho hoy» de un tipo de mantenimiento, con una nota opcional. Con `repuestos` (el
+ * filtro, los discos), ofrece descontar uno del inventario.
+ */
+export function FormularioHechoHoy({
+  estacionId,
+  tipo,
+  nombre,
+  repuestos = [],
+}: {
+  estacionId: number;
+  tipo: TipoMantenimiento;
+  nombre: string;
+  repuestos?: Repuesto[];
+}) {
   const [resultado, accion, enviando] = useActionState<EstadoAccionMantenimiento | null, FormData>(marcarMantenimiento, null);
   const idNota = `mantenimiento-nota-${tipo}`;
+  const idRepuesto = `mantenimiento-repuesto-${tipo}`;
   return (
     <form action={accion} className="formulario-mantenimiento">
       <input type="hidden" name="estacion_id" value={estacionId} />
@@ -30,6 +53,19 @@ export function FormularioHechoHoy({ estacionId, tipo, nombre }: { estacionId: n
           {enviando ? "Apuntando…" : "Hecho hoy"}
         </button>
       </div>
+      {repuestos.length > 0 ? (
+        <div className="fila repuesto-mantenimiento">
+          <label htmlFor={idRepuesto}>Descontar del inventario</label>
+          <select id={idRepuesto} name="repuesto" defaultValue={String(repuestos[0].id)}>
+            <option value="">Nada</option>
+            {repuestos.map((r) => (
+              <option key={r.id} value={r.id}>
+                {`1 de ${r.nombre} (hay ${textoCantidad(r.existencias, r.unidad)})`}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
       <MensajeResultado resultado={resultado} enviando={enviando} />
     </form>
   );

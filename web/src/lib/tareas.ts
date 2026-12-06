@@ -10,8 +10,9 @@
 // y si se pide, salen una vez al día por los canales de alerta (src/lib/resumen-tareas.ts).
 //
 // Además de a mano, se crean solas al entrar un cultivo en una fase de su receta
-// (src/lib/tareas-receta.ts) y desde un aviso de mantenimiento vencido
-// (`tareaDeMantenimiento` aquí abajo).
+// (src/lib/tareas-receta.ts), desde un aviso de mantenimiento vencido
+// (`tareaDeMantenimiento` aquí abajo) y al bajar un insumo del inventario de su mínimo
+// (la tarea de compra, src/lib/inventario.ts).
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
@@ -43,6 +44,8 @@ export interface Tarea {
   programacion_id: number | null;
   /** Aviso de mantenimiento de su estación del que sale (src/lib/mantenimiento.ts); `null` si ninguno. */
   mantenimiento: TipoMantenimientoTarea | null;
+  /** Insumo del inventario cuya compra es (src/lib/inventario.ts); `null` si ninguno. */
+  insumo_id: number | null;
 }
 
 /** Los tipos de mantenimiento de src/lib/mantenimiento.ts (aquí solo el nombre, sin importar el módulo). */
@@ -51,6 +54,8 @@ export type TipoMantenimientoTarea = "deposito" | "filtro" | "discos" | "calibra
 export interface TareaConNombres extends Tarea {
   cultivo_nombre: string | null;
   estacion_nombre: string | null;
+  /** Unidad del insumo de una tarea de compra («kg», «unidades»), para apuntar lo comprado. */
+  insumo_unidad?: string | null;
 }
 
 /** Cuándo toca una tarea pendiente respecto a hoy. */
@@ -68,6 +73,7 @@ export interface NuevaTarea {
   fase?: string | null;
   programacion_id?: number | null;
   mantenimiento?: TipoMantenimientoTarea | null;
+  insumo_id?: number | null;
 }
 
 export class TareaInvalida extends Error {
@@ -98,10 +104,11 @@ export function urgencia(tarea: Pick<Tarea, "vence">, ahora_s: number, zona: str
 }
 
 const SELECT = `
-  SELECT t.*, c.nombre AS cultivo_nombre, e.nombre AS estacion_nombre
+  SELECT t.*, c.nombre AS cultivo_nombre, e.nombre AS estacion_nombre, i.unidad AS insumo_unidad
     FROM tareas t
     LEFT JOIN cultivos c ON c.id = t.cultivo_id
-    LEFT JOIN estaciones e ON e.id = t.estacion_id`;
+    LEFT JOIN estaciones e ON e.id = t.estacion_id
+    LEFT JOIN insumos i ON i.id = t.insumo_id`;
 
 function validar(d: NuevaTarea, zona: string, db: DatabaseSync) {
   if (!esTipoTarea(d.tipo)) throw new TareaInvalida("Tipo de tarea desconocido.");
@@ -145,11 +152,12 @@ function validar(d: NuevaTarea, zona: string, db: DatabaseSync) {
     fase: d.fase ?? null,
     programacion_id: d.programacion_id ?? null,
     mantenimiento: d.mantenimiento ?? null,
+    insumo_id: d.insumo_id ?? null,
   };
 }
 
-const INSERTAR = `INSERT INTO tareas (tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias, creada_en, fase, programacion_id, mantenimiento)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+const INSERTAR = `INSERT INTO tareas (tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias, creada_en, fase, programacion_id, mantenimiento, insumo_id)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 /** Una tarea por su id; `null` si no existe o está en la papelera. */
 export function buscarTarea(id: number, db: DatabaseSync = dbCompartida()): TareaConNombres | null {
@@ -166,7 +174,7 @@ export function crearTarea(
   const d = validar(datos, zona, db);
   const r = db
     .prepare(INSERTAR)
-    .run(d.tipo, d.titulo, d.detalle, d.cultivo_id, d.estacion_id, d.vence, d.repetir_dias, ahora_s, d.fase, d.programacion_id, d.mantenimiento);
+    .run(d.tipo, d.titulo, d.detalle, d.cultivo_id, d.estacion_id, d.vence, d.repetir_dias, ahora_s, d.fase, d.programacion_id, d.mantenimiento, d.insumo_id);
   return buscarTarea(Number(r.lastInsertRowid), db)!;
 }
 
@@ -203,6 +211,7 @@ export function completarTarea(
           tarea.fase,
           tarea.programacion_id,
           tarea.mantenimiento,
+          tarea.insumo_id,
         );
       siguiente = buscarTarea(Number(r.lastInsertRowid), db);
     }

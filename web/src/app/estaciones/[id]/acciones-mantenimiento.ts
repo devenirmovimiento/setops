@@ -15,6 +15,7 @@ import {
   textosVencido,
   validarDuracionDeposito,
 } from "@/lib/mantenimiento";
+import { ExistenciasInsuficientes, InsumoInvalido, buscarInsumo, registrarMovimiento, textoCantidad } from "@/lib/inventario";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { crearTareaDeMantenimiento } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -56,9 +57,32 @@ export async function marcarMantenimiento(
     console.error(`[setops] No se ha podido apuntar el mantenimiento: ${(e as Error).message}`);
     return respuesta(false, "No se ha apuntado nada por un error de la web.");
   }
-  revalidar();
   const accion = definicionDe(tipo).accion;
-  return respuesta(true, `Apuntado: ${accion}, hoy. El uso vuelve a contar desde ahora.`);
+  const repuesto = descontarRepuesto(String(datos.get("repuesto") ?? ""), estacion.id, accion);
+  revalidar();
+  if (repuesto) revalidatePath("/inventario");
+  return respuesta(true, `Apuntado: ${accion}, hoy. El uso vuelve a contar desde ahora.${repuesto ? ` ${repuesto}` : ""}`);
+}
+
+/**
+ * Descuenta un repuesto del inventario (`repuesto`: el id del insumo; vacío, nada) tras
+ * apuntar el mantenimiento. Si no queda ninguno no lo deja en negativo: lo dice. Devuelve
+ * la frase para el mensaje, o `null` si no se pidió.
+ */
+function descontarRepuesto(repuesto: string, estacionId: number, accion: string): string | null {
+  if (!/^\d+$/.test(repuesto)) return null;
+  const id = Number(repuesto);
+  try {
+    registrarMovimiento(id, { tipo: "salida", cantidad: 1, motivo: `Mantenimiento: ${accion}`, estacion_id: estacionId }, zonaHoraria());
+    const insumo = buscarInsumo(id)!;
+    return `Descontado 1 de ${insumo.nombre}: quedan ${textoCantidad(insumo.existencias, insumo.unidad)}.`;
+  } catch (e) {
+    if (e instanceof ExistenciasInsuficientes) {
+      return `No se ha descontado el repuesto: en el inventario no queda ninguno de ${e.faltan[0].nombre}. Apunta la entrada o un ajuste en el inventario.`;
+    }
+    if (e instanceof InsumoInvalido) return `No se ha descontado el repuesto: ${e.message}`;
+    throw e;
+  }
 }
 
 /** Guarda las horas de atomizador que aguanta el depósito de esta caja (vacío = sin recordatorio). */

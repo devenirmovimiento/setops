@@ -240,6 +240,7 @@ const tarea = (id: number, datos: Partial<TareaConNombres> & Pick<TareaConNombre
   fase: null,
   programacion_id: null,
   mantenimiento: null,
+  insumo_id: null,
   cultivo_nombre: null,
   estacion_nombre: null,
   ...datos,

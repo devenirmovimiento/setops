@@ -1,0 +1,75 @@
+/* 4. Componentes · Inventario de insumos (formularios-inventario.tsx): el aviso de una salida
+   que deja algo en negativo, «Insumos que gasta» del alta de un cultivo, la lista sugerida,
+   el repuesto del mantenimiento y «Hecha y apuntar la compra» de una tarea. */
+
+/* La casilla que hay que marcar para apuntar una salida aunque quede en negativo. */
+.aviso-negativo {
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  background: var(--ambar-claro);
+  color: var(--tinta);
+}
+
+/* Existencias por debajo de cero: en rojo, y siempre con su cifra. */
+.existencias-negativas {
+  color: var(--rojo);
+  font-weight: 600;
+}
+
+.insumo-falta {
+  color: var(--ambar);
+  font-size: var(--letra-pequena);
+}
+
+.insumo-notas {
+  display: block;
+  font-weight: 400;
+}
+
+/* «Insumos que gasta» en el alta de un cultivo. */
+.gasto-insumos {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.gasto-insumos .ayuda {
+  margin: 0;
+}
+
+/* La lista sugerida: una fila por insumo con sus dos cantidades. */
+.tabla-sugeridos {
+  width: 100%;
+}
+
+.tabla-sugeridos th[scope="row"] {
+  font-weight: 600;
+  text-align: left;
+}
+
+.tabla-sugeridos th[scope="row"] .meta {
+  font-weight: 400;
+}
+
+.tabla-sugeridos .con-unidad input {
+  width: 6rem;
+}
+
+/* «Descontar del inventario» bajo «Hecho hoy» del filtro y de los discos. */
+.repuesto-mantenimiento {
+  align-items: center;
+  margin-top: var(--espacio-3);
+  font-size: var(--letra-pequena);
+}
+
+/* «Hecha y apuntar la compra»: la cantidad, el botón y el enlace al insumo en una fila. */
+.tarea-compra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.tarea-compra .con-unidad input {
+  width: 6rem;
+}

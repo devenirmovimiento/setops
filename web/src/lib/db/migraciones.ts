@@ -630,6 +630,54 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX tareas_mantenimiento ON tareas (estacion_id, mantenimiento) WHERE mantenimiento IS NOT NULL;
     `,
   },
+  {
+    id: 30,
+    nombre: "inventario de insumos",
+    sql: `
+      -- Insumos (src/lib/inventario.ts): lo que se gasta y se compra. Las existencias no se
+      -- guardan: son la suma de sus movimientos.
+      CREATE TABLE insumos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        categoria TEXT NOT NULL CHECK (categoria IN ('sustrato', 'grano', 'envases', 'filtros', 'atomizadores', 'limpieza', 'otros')),
+        unidad TEXT NOT NULL CHECK (unidad IN ('g', 'kg', 'ml', 'l', 'unidades')),
+        -- Por debajo de esto se crea la tarea de compra.
+        minimo REAL NOT NULL DEFAULT 0 CHECK (minimo >= 0),
+        -- Precio orientativo por unidad (en la moneda que se use); NULL = sin precio.
+        precio REAL CHECK (precio IS NULL OR precio >= 0),
+        notas TEXT NOT NULL DEFAULT '',
+        creado_en INTEGER NOT NULL,
+        -- Segundos Unix en que se retiró de la lista (se conserva por sus movimientos); NULL = en uso.
+        retirado_en INTEGER
+      );
+      -- Entradas (compras), salidas (gastos) y ajustes. cantidad lleva el signo: lo que suma
+      -- o resta a las existencias. coste: el de una salida al precio de ese momento (NULL sin precio).
+      CREATE TABLE movimientos_insumo (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        insumo_id INTEGER NOT NULL REFERENCES insumos(id) ON DELETE CASCADE,
+        ts INTEGER NOT NULL,
+        tipo TEXT NOT NULL CHECK (tipo IN ('entrada', 'salida', 'ajuste')),
+        cantidad REAL NOT NULL,
+        motivo TEXT NOT NULL DEFAULT '',
+        cultivo_id INTEGER REFERENCES cultivos(id) ON DELETE SET NULL,
+        estacion_id INTEGER REFERENCES estaciones(id) ON DELETE SET NULL,
+        coste REAL
+      );
+      CREATE INDEX movimientos_insumo_insumo ON movimientos_insumo (insumo_id, ts);
+      CREATE INDEX movimientos_insumo_cultivo ON movimientos_insumo (cultivo_id) WHERE cultivo_id IS NOT NULL;
+      -- Consumo habitual de una receta (su id de src/lib/recetas.ts: predefinida:<clave> o
+      -- propia:<id>): lo que propone gastar el alta de un cultivo con ella.
+      CREATE TABLE receta_insumos (
+        receta TEXT NOT NULL,
+        insumo_id INTEGER NOT NULL REFERENCES insumos(id) ON DELETE CASCADE,
+        cantidad REAL NOT NULL CHECK (cantidad > 0),
+        PRIMARY KEY (receta, insumo_id)
+      );
+      -- La tarea de compra de un insumo que bajó de su mínimo (una pendiente por insumo).
+      ALTER TABLE tareas ADD COLUMN insumo_id INTEGER REFERENCES insumos(id) ON DELETE SET NULL;
+      CREATE INDEX tareas_insumo ON tareas (insumo_id) WHERE insumo_id IS NOT NULL;
+    `,
+  },
 ];
 
 /**
