@@ -1,0 +1,169 @@
+/* 4. Componentes · Mapa de calor por día y hora (`MapaCalor`) y distribución (`GraficaDistribucion`). */
+
+/* La tabla del mapa: ancha, se desplaza de lado dentro de su figura. */
+.mapa-desplazable {
+  overflow-x: auto;
+  margin-top: var(--espacio-3);
+}
+
+.mapa-calor {
+  width: 100%;
+  min-width: 38rem;
+  border-collapse: separate;
+  border-spacing: 1px;
+  table-layout: fixed;
+  font-size: var(--letra-minima);
+  font-variant-numeric: tabular-nums;
+}
+
+.mapa-calor th {
+  padding: 0;
+  border: 0;
+  color: var(--suave);
+  font-weight: 400;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.mapa-calor th[scope="row"],
+.mapa-calor thead th:first-child {
+  width: 5.5rem;
+  padding-right: var(--espacio-3);
+  text-align: right;
+}
+
+/* Cada celda conserva su color aunque el sistema fuerce los suyos (alto contraste): el
+   color es el dato. El valor está además en su texto, en la leyenda y en la tabla. */
+.mapa-calor td,
+.muestra-calor {
+  forced-color-adjust: none;
+}
+
+.mapa-calor td {
+  height: 1.15rem;
+  padding: 0;
+  border: 0;
+  text-align: center;
+  line-height: 1;
+}
+
+.mapa-calor td:hover,
+.mapa-calor td:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: -1px;
+}
+
+.calor-1 {
+  background: var(--calor-1);
+}
+
+.calor-2 {
+  background: var(--calor-2);
+}
+
+.calor-3 {
+  background: var(--calor-3);
+}
+
+.calor-4 {
+  background: var(--calor-4);
+}
+
+.calor-5 {
+  background: var(--calor-5);
+}
+
+/* Por consigna: dentro, el paso más claro; fuera, el más oscuro y una flecha del color del
+   papel (arriba o abajo), que es lo que distingue por encima de por debajo. */
+.calor-dentro {
+  background: var(--calor-1);
+}
+
+.calor-encima,
+.calor-debajo {
+  background: var(--calor-5);
+  color: var(--papel);
+}
+
+.calor-sin-consigna {
+  background: var(--papel);
+  box-shadow: inset 0 0 0 1px var(--borde-campo);
+  color: var(--tinta);
+}
+
+.calor-sin-dato {
+  background: var(--papel);
+  box-shadow: inset 0 0 0 1px var(--borde);
+}
+
+/* La hora que el reloj se saltó: rayada. */
+.calor-no-existe {
+  background: repeating-linear-gradient(135deg, var(--borde) 0 2px, var(--papel) 2px 5px);
+}
+
+.leyenda-calor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-5);
+  margin: var(--espacio-3) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.muestra-calor {
+  display: inline-block;
+  width: 1.4rem;
+  height: 1rem;
+  border-radius: var(--radio-pequeno);
+  font-size: var(--letra-minima);
+  line-height: 1rem;
+  text-align: center;
+  vertical-align: text-bottom;
+}
+
+.lectura-celda {
+  min-height: 1.5em;
+  margin: var(--espacio-2) 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* La tabla con las cifras del mapa: 24 columnas, se desplaza también de lado. */
+.tabla-mapa {
+  overflow-x: auto;
+}
+
+.tabla-mapa td,
+.tabla-mapa th {
+  white-space: nowrap;
+}
+
+/* Distribución: las barras, del color de la magnitud; la mediana, una línea llena, y los
+   percentiles, discontinuas. Cada una lleva su rótulo. */
+.grafica .barra-distribucion {
+  fill: var(--serie);
+}
+
+.grafica .base-distribucion {
+  stroke: var(--borde-campo);
+}
+
+.grafica .linea-mediana line {
+  stroke: var(--tinta);
+  stroke-width: 1.6;
+}
+
+.grafica .linea-percentil line {
+  stroke: var(--tinta);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.grafica .rotulo-percentil {
+  fill: var(--tinta);
+}
+
+.comparar-distribuciones h3 {
+  margin: 0;
+}

@@ -9,23 +9,27 @@ import {
   MAGNITUDES_DE_SALIDA,
   MAX_ESTACIONES,
   RANGOS_RAPIDOS,
+  TIPOS_GRAFICA,
   TIPOS_MARCA,
   acercar,
   alejar,
   consultaExplorador,
   desplazar,
   enlaceExplorador,
+  leerEstado,
   marcasSinRepetir,
   type Parametros,
   type Ventana,
 } from "@/lib/explorador";
-import { cargarExplorador } from "@/lib/explorador-datos";
+import { cargarExplorador, type DatosExplorador } from "@/lib/explorador-datos";
 import { fechaHora } from "@/lib/grafica";
 import { RANGOS_HISTORICO } from "@/lib/historico";
+import { cargarPatrones } from "@/lib/patrones-datos";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Vacio } from "../componentes/compartidos";
 import { GraficaExplorador } from "../componentes/grafica-explorador";
 import { Migas } from "../componentes/migas";
+import { SeccionPatrones } from "./patrones";
 
 export const dynamic = "force-dynamic";
 
@@ -35,13 +39,24 @@ export const metadata: Metadata = { title: "Gráficas" };
  * Explorador de gráficas: varias cajas (o un cultivo, con sus estancias en cada una), las
  * magnitudes que se elijan y un periodo rápido o libre. Todo el estado va en la dirección
  * (src/lib/explorador.ts), así que el formulario es un GET y funciona sin JavaScript; con
- * él, además, se acerca arrastrando sobre una gráfica y se descarga como imagen.
+ * él, además, se acerca arrastrando sobre una gráfica y se descarga como imagen. Lo mismo se
+ * puede ver como mapa de calor por día y hora o como distribución (`tipo`, ./patrones.tsx).
  */
 export default async function Graficas({ searchParams }: { searchParams: Promise<Parametros> }) {
   const zona = zonaHoraria();
-  const datos = cargarExplorador(await searchParams, { zona });
-  const { estado, rango, visible, resolucion, series } = datos;
+  const parametros = await searchParams;
   const cultivos = listarCultivos();
+  if (leerEstado(parametros).tipo !== "lineas") {
+    const patrones = cargarPatrones(parametros, { zona });
+    return (
+      <>
+        <Cabecera datos={patrones} cultivos={cultivos} />
+        {patrones.estaciones.length > 0 ? <SeccionPatrones datos={patrones} zona={zona} /> : null}
+      </>
+    );
+  }
+  const datos = cargarExplorador(parametros, { zona });
+  const { estado, rango, visible, resolucion, series } = datos;
   const acercado = estado.zoom !== null;
   const hrefSinZoom = enlaceExplorador(estado, { zoom: null });
   const consulta = consultaExplorador(estado);
@@ -64,132 +79,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Migas niveles={[{ texto: "Estaciones", href: "/estaciones" }, { texto: "Gráficas" }]} />
-
-      <section>
-        <h1>Gráficas</h1>
-        <p className="ayuda-seccion">
-          Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas.
-          La dirección de la página guarda lo que ves: cópiala para compartirlo.
-        </p>
-        {datos.avisos.map((a) => (
-          <p key={a} className="error" role="alert">
-            {a}
-          </p>
-        ))}
-
-        {datos.estaciones.length === 0 ? (
-          <Vacio>
-            Todavía no hay ninguna estación dada de alta. <Link href="/sistema#alta">Dar de alta una estación</Link>.
-          </Vacio>
-        ) : (
-          <form method="get" action="/graficas" className="formulario-explorador">
-            <fieldset>
-              <legend>Qué se ve</legend>
-              <div className="opciones-explorador" role="group" aria-label="Estaciones">
-                {datos.estaciones.map((e) => (
-                  <label key={e.id}>
-                    <input
-                      type="checkbox"
-                      name="e"
-                      value={e.id}
-                      defaultChecked={estado.cultivo === null && estado.estaciones.includes(e.id)}
-                    />{" "}
-                    {e.nombre}
-                  </label>
-                ))}
-              </div>
-              {datos.estaciones.length > MAX_ESTACIONES ? (
-                <p className="meta">Como mucho {MAX_ESTACIONES} estaciones a la vez.</p>
-              ) : null}
-              {cultivos.length > 0 ? (
-                <label className="campo-cultivo">
-                  O un cultivo, con sus estancias en cada caja{" "}
-                  <select name="c" defaultValue={estado.cultivo ?? ""}>
-                    <option value="">Ninguno: las estaciones marcadas</option>
-                    {cultivos.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre} ({c.estacion_nombre}
-                        {c.fin === null ? ", en curso" : ""})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-            </fieldset>
-
-            <fieldset>
-              <legend>Magnitudes</legend>
-              <div className="opciones-explorador">
-                {IDS_MAGNITUD.filter((m) => !MAGNITUDES_DE_SALIDA.includes(m)).map((m) => (
-                  <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} />
-                ))}
-              </div>
-              <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas">
-                <span className="meta">Actividad de cada salida (parte del tiempo encendida):</span>
-                {MAGNITUDES_DE_SALIDA.map((m) => (
-                  <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} corto />
-                ))}
-              </div>
-            </fieldset>
-
-            <fieldset>
-              <legend>Periodo</legend>
-              <div className="opciones-explorador">
-                {RANGOS_RAPIDOS.map((r) => (
-                  <label key={r}>
-                    <input type="radio" name="r" value={r} defaultChecked={estado.rango === r} /> {RANGOS_HISTORICO[r].etiqueta}
-                  </label>
-                ))}
-                {cultivos.length > 0 ? (
-                  <label>
-                    <input type="radio" name="r" value="cultivo" defaultChecked={estado.rango === "cultivo"} /> Todo el
-                    cultivo elegido
-                  </label>
-                ) : null}
-              </div>
-              <div className="opciones-explorador">
-                <label>
-                  <input type="radio" name="r" value="libre" defaultChecked={estado.rango === "libre"} /> Entre dos fechas:
-                </label>
-                <label>
-                  desde <input type="date" name="desde" defaultValue={estado.desde ?? ""} />
-                </label>
-                <label>
-                  hasta <input type="date" name="hasta" defaultValue={estado.hasta ?? ""} />
-                </label>
-              </div>
-            </fieldset>
-
-            <fieldset>
-              <legend>Cómo se ve</legend>
-              <div className="opciones-explorador">
-                <label>
-                  <input type="radio" name="modo" value="juntas" defaultChecked={estado.modo === "juntas"} /> Todas las cajas
-                  en la misma gráfica
-                </label>
-                <label>
-                  <input type="radio" name="modo" value="separadas" defaultChecked={estado.modo === "separadas"} /> Una
-                  gráfica por caja, con el mismo eje de tiempo
-                </label>
-              </div>
-              <div className="opciones-explorador">
-                <label>
-                  <input type="checkbox" name="marcas" value="no" defaultChecked={!estado.marcas} /> Ocultar las marcas
-                  (diario, fases, traslados y alertas)
-                </label>
-                <label>
-                  <input type="checkbox" name="consigna" value="no" defaultChecked={!estado.consigna} /> Ocultar la consigna
-                </label>
-              </div>
-            </fieldset>
-
-            <p className="enviar-explorador">
-              <button type="submit">Ver</button>
-            </p>
-          </form>
-        )}
-      </section>
+      <Cabecera datos={datos} cultivos={cultivos} />
 
       {series.length > 0 ? (
         <section id="graficas" className="explorador" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s}>
@@ -324,6 +214,177 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
           <Vacio>No hay nada que enseñar con lo elegido.</Vacio>
         </section>
       ) : null}
+    </>
+  );
+}
+
+/** Lo de arriba de la página, igual para los tres tipos de gráfica: migas, avisos y el formulario. */
+function Cabecera({
+  datos,
+  cultivos,
+}: {
+  datos: Pick<DatosExplorador, "estado" | "estaciones" | "avisos">;
+  cultivos: ReturnType<typeof listarCultivos>;
+}) {
+  const { estado } = datos;
+  const patron = estado.tipo !== "lineas";
+  return (
+    <>
+      <Migas niveles={[{ texto: "Estaciones", href: "/estaciones" }, { texto: "Gráficas" }]} />
+
+      <section>
+        <h1>Gráficas</h1>
+        <p className="ayuda-seccion">
+          Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas.
+          La dirección de la página guarda lo que ves: cópiala para compartirlo.
+        </p>
+        {datos.avisos.map((a) => (
+          <p key={a} className="error" role="alert">
+            {a}
+          </p>
+        ))}
+
+        {datos.estaciones.length === 0 ? (
+          <Vacio>
+            Todavía no hay ninguna estación dada de alta. <Link href="/sistema#alta">Dar de alta una estación</Link>.
+          </Vacio>
+        ) : (
+          <form method="get" action="/graficas" className="formulario-explorador">
+            <fieldset>
+              <legend>Tipo de gráfica</legend>
+              <div className="opciones-explorador">
+                {(Object.keys(TIPOS_GRAFICA) as (keyof typeof TIPOS_GRAFICA)[]).map((t) => (
+                  <label key={t}>
+                    <input type="radio" name="tipo" value={t} defaultChecked={estado.tipo === t} /> {TIPOS_GRAFICA[t]}
+                  </label>
+                ))}
+              </div>
+              <p className="meta">
+                El mapa de calor y la distribución enseñan lo que una línea esconde: lo que se repite a la misma hora y
+                cuánto tiempo pasa la caja en cada valor. Los hay de humedad, temperatura, CO₂ y déficit de presión de vapor.
+              </p>
+            </fieldset>
+
+            <fieldset>
+              <legend>Qué se ve</legend>
+              <div className="opciones-explorador" role="group" aria-label="Estaciones">
+                {datos.estaciones.map((e) => (
+                  <label key={e.id}>
+                    <input
+                      type="checkbox"
+                      name="e"
+                      value={e.id}
+                      defaultChecked={estado.cultivo === null && estado.estaciones.includes(e.id)}
+                    />{" "}
+                    {e.nombre}
+                  </label>
+                ))}
+              </div>
+              {datos.estaciones.length > MAX_ESTACIONES ? (
+                <p className="meta">Como mucho {MAX_ESTACIONES} estaciones a la vez.</p>
+              ) : null}
+              {cultivos.length > 0 ? (
+                <label className="campo-cultivo">
+                  O un cultivo, con sus estancias en cada caja{" "}
+                  <select name="c" defaultValue={estado.cultivo ?? ""}>
+                    <option value="">Ninguno: las estaciones marcadas</option>
+                    {cultivos.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre} ({c.estacion_nombre}
+                        {c.fin === null ? ", en curso" : ""})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </fieldset>
+
+            <fieldset>
+              <legend>Magnitudes</legend>
+              <div className="opciones-explorador">
+                {IDS_MAGNITUD.filter((m) => !MAGNITUDES_DE_SALIDA.includes(m)).map((m) => (
+                  <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} />
+                ))}
+              </div>
+              <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas">
+                <span className="meta">Actividad de cada salida (parte del tiempo encendida):</span>
+                {MAGNITUDES_DE_SALIDA.map((m) => (
+                  <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} corto />
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Periodo</legend>
+              <div className="opciones-explorador">
+                {RANGOS_RAPIDOS.map((r) => (
+                  <label key={r}>
+                    <input type="radio" name="r" value={r} defaultChecked={estado.rango === r} /> {RANGOS_HISTORICO[r].etiqueta}
+                  </label>
+                ))}
+                {cultivos.length > 0 ? (
+                  <label>
+                    <input type="radio" name="r" value="cultivo" defaultChecked={estado.rango === "cultivo"} /> Todo el
+                    cultivo elegido
+                  </label>
+                ) : null}
+              </div>
+              <div className="opciones-explorador">
+                <label>
+                  <input type="radio" name="r" value="libre" defaultChecked={estado.rango === "libre"} /> Entre dos fechas:
+                </label>
+                <label>
+                  desde <input type="date" name="desde" defaultValue={estado.desde ?? ""} />
+                </label>
+                <label>
+                  hasta <input type="date" name="hasta" defaultValue={estado.hasta ?? ""} />
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Cómo se ve</legend>
+              <div className="opciones-explorador">
+                <label>
+                  <input type="radio" name="modo" value="juntas" defaultChecked={estado.modo === "juntas"} /> Todas las cajas
+                  en la misma gráfica
+                </label>
+                <label>
+                  <input type="radio" name="modo" value="separadas" defaultChecked={estado.modo === "separadas"} /> Una
+                  gráfica por caja, con el mismo eje de tiempo
+                </label>
+              </div>
+              <div className="opciones-explorador">
+                <label>
+                  <input type="checkbox" name="marcas" value="no" defaultChecked={!estado.marcas} /> Ocultar las marcas
+                  (diario, fases, traslados y alertas)
+                </label>
+                <label>
+                  <input type="checkbox" name="consigna" value="no" defaultChecked={!estado.consigna} /> Ocultar la consigna
+                </label>
+              </div>
+              <div className="opciones-explorador" role="group" aria-label="Color del mapa de calor">
+                <span className="meta">El mapa de calor se colorea por:</span>
+                <label>
+                  <input type="radio" name="color" value="valor" defaultChecked={estado.color === "valor"} /> el valor de cada
+                  hora
+                </label>
+                <label>
+                  <input type="radio" name="color" value="consigna" defaultChecked={estado.color === "consigna"} /> su
+                  distancia a la consigna
+                </label>
+              </div>
+              {patron ? (
+                <p className="meta">Las opciones de las cajas juntas o separadas, las marcas y la consigna son de las líneas.</p>
+              ) : null}
+            </fieldset>
+
+            <p className="enviar-explorador">
+              <button type="submit">Ver</button>
+            </p>
+          </form>
+        )}
+      </section>
     </>
   );
 }

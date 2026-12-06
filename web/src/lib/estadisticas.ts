@@ -37,7 +37,7 @@ const EN_CONSIGNA: Record<VariableClima, string> = {
  * VPD en kPa dentro de SQLite, con las mismas fórmulas que `vpd_kPa` (psicrometria.ts):
  * Tetens y humedad entre 0 y 100 %. NULL si falta un dato.
  */
-function sqlVpd(t: string, hr: string): string {
+export function sqlVpd(t: string, hr: string): string {
   return `CASE WHEN ${hr} BETWEEN 0 AND 100 THEN 0.61078 * exp(17.27 * ${t} / (${t} + 237.3)) * (1 - ${hr} / 100.0) END`;
 }
 

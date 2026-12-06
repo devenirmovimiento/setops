@@ -130,6 +130,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const base = rutaPagina(estacion.id, "ahora");
   const ruta = rutaPagina(estacion.id, pagina);
   // Lo que conservan los enlaces a esta misma página (la franja y el pie).
+  // Un mapa de calor o una distribución de un solo día dicen poco: como poco, 30 días.
+  const rangoPatrones: RangoHistorico = rango === "24h" || rango === "7d" ? "30d" : rango;
   const conservar = { rango: rango === "24h" ? undefined : rango };
 
   const { vivo, conexion, avisos, ahora } = await recolector().instantanea(estacion);
@@ -449,7 +451,16 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           </div>
           <p className="meta" data-enlace-graficas>
             <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango })}>Abrir este periodo en el explorador de gráficas</Link>
-            : otras cajas a la vez, más magnitudes, fechas libres y acercar un tramo.
+            : otras cajas a la vez, más magnitudes, fechas libres y acercar un tramo. Para ver lo que se repite cada día
+            y cuánto tiempo pasa la caja en cada valor:{" "}
+            <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rangoPatrones, tipo: "calor" })} data-enlace-patron="calor">
+              mapa de calor por día y hora
+            </Link>{" "}
+            y{" "}
+            <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rangoPatrones, tipo: "distribucion" })} data-enlace-patron="distribucion">
+              distribución
+            </Link>
+            .
           </p>
           {profundo ? (
             <>

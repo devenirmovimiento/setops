@@ -76,6 +76,8 @@ const punto = (t: number, extra: Partial<PuntoHistorico> = {}): PuntoHistorico =
 describe("estado en la dirección", () => {
   it("sin parámetros: todas las cajas, las tres magnitudes de siempre y el rango por defecto", () => {
     expect(leerEstado({})).toEqual({
+      tipo: "lineas",
+      color: "valor",
       estaciones: [],
       cultivo: null,
       magnitudes: ["humedad", "temperatura", "co2"],
