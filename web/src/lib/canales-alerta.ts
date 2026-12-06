@@ -1,14 +1,14 @@
 // Canales por los que salen las alertas (src/lib/alertas.ts), el informe semanal
-// (src/lib/informes.ts) y el resumen diario de tareas (src/lib/resumen-tareas.ts). Todos son
-// opcionales y
-// están apagados si falta su variable:
+// (src/lib/informes.ts), el resumen diario de tareas (src/lib/resumen-tareas.ts) y los avisos
+// de las reglas de la persona (src/lib/reglas.ts). Todos son opcionales y están apagados si
+// falta su variable:
 //   SETOPS_NTFY_URL                               POST de texto a un tema de ntfy
 //   SETOPS_WEBHOOK_URL                            POST JSON genérico
 //   SETOPS_TELEGRAM_TOKEN + SETOPS_TELEGRAM_CHAT  mensaje por un bot de Telegram
 // Los valores de esas variables (direcciones, credenciales) no se escriben nunca en el
 // registro ni en los errores: solo el nombre de la variable y el del canal.
 
-export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas";
+export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas" | "regla";
 
 export interface Notificacion {
   tipo: TipoNotificacion;
@@ -17,7 +17,7 @@ export interface Notificacion {
   mensaje: string;
   /** Hora del aviso, ISO 8601. */
   ts: string;
-  /** `null` en la notificación de prueba, en el informe semanal y en el resumen de tareas. */
+  /** `null` en la notificación de prueba, en el informe semanal, en el resumen de tareas y en las reglas. */
   alerta: {
     id: number;
     regla: string;
@@ -32,6 +32,8 @@ export interface Notificacion {
   informe?: { semana: string; desde: string; hasta: string; ruta: string };
   /** Solo en `tipo: "tareas"`: el día (`AAAA-MM-DD`), cuántas hay vencidas y para hoy, y la ruta de /tareas. */
   tareas?: { dia: string; vencidas: number; hoy: number; ruta: string };
+  /** Solo en `tipo: "regla"`: la regla que se ha disparado y la ruta de su página en la web. */
+  regla?: { id: number; nombre: string; ruta: string };
 }
 
 export interface ContextoEnvio {
@@ -114,6 +116,7 @@ function etiquetaNtfy(n: Notificacion): string {
   if (n.tipo === "prueba") return "test_tube";
   if (n.tipo === "informe") return "bar_chart";
   if (n.tipo === "tareas") return "clipboard";
+  if (n.tipo === "regla") return "bell";
   return n.gravedad === "grave" ? "rotating_light" : "warning";
 }
 

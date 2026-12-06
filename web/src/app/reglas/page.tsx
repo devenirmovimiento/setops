@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import Link from "@/app/componentes/enlace";
+import { fechaHora } from "@/lib/grafica";
+import { PLANTILLAS_REGLA, describirAccion, describirCondicion, listarReglas } from "@/lib/reglas";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { Ayuda, Insignia, Seccion, Vacio } from "../componentes/compartidos";
+import { activar } from "./acciones";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Reglas" };
+
+/**
+ * Reglas: «cuando pase esto, haz esto». La lista, con su estado y su último disparo, y las
+ * plantillas para empezar. Las reglas crean tareas, mandan avisos y anotan en el diario;
+ * nunca encienden, apagan ni cambian consignas.
+ */
+export default function Reglas() {
+  const reglas = listarReglas();
+  const zona = zonaHoraria();
+  return (
+    <>
+      <header className="cabecera-panel">
+        <h1>Reglas</h1>
+        <p className="resumen-portada">
+          Cuando pase algo en una caja o en un cultivo, crea una tarea, manda un aviso o anota en el diario. Una regla nunca
+          enciende ni apaga nada ni cambia consignas: el control vive en la caja y funciona sin la web.
+        </p>
+      </header>
+
+      <Seccion
+        id="lista"
+        titulo={`Tus reglas (${reglas.length})`}
+        acciones={
+          <Link className="boton" href="/reglas/nueva">
+            Nueva regla
+          </Link>
+        }
+      >
+        {reglas.length === 0 ? (
+          <Vacio data-reglas="0">Todavía no hay ninguna regla. Empieza por una plantilla o crea una desde cero.</Vacio>
+        ) : (
+          <ul className="lista-reglas" data-reglas={reglas.length}>
+            {reglas.map((r) => (
+              <li key={r.id} className="tarjeta-regla" data-regla={r.id} data-activa={r.activa ? "1" : "0"}>
+                <div className="titulo-regla">
+                  <h3>
+                    <Link href={`/reglas/${r.id}`}>{r.nombre}</Link>
+                  </h3>
+                  <Insignia tono={r.activa ? "bien" : "neutro"}>{r.activa ? "Activa" : "En pausa"}</Insignia>
+                </div>
+                <p>
+                  <strong>Cuando</strong> {describirCondicion(r.condicion)} <span className="suave">· {r.ambito}</span>
+                </p>
+                <ul className="acciones-regla">
+                  {r.acciones.map((a) => (
+                    <li key={a.tipo}>{describirAccion(a)}</li>
+                  ))}
+                </ul>
+                <p className="suave">
+                  {r.ultimo_disparo === null
+                    ? "Aún no se ha disparado."
+                    : `${r.disparos === 1 ? "1 disparo" : `${r.disparos} disparos`}; el último, el ${fechaHora(r.ultimo_disparo, zona)}.`}
+                </p>
+                <form action={activar} className="fila">
+                  <input type="hidden" name="id" value={r.id} />
+                  <input type="hidden" name="activa" value={r.activa ? "0" : "1"} />
+                  <button type="submit" className="secundario" aria-label={`${r.activa ? "Pausar" : "Reanudar"} «${r.nombre}»`}>
+                    {r.activa ? "Pausar" : "Reanudar"}
+                  </button>
+                  <Link href={`/reglas/${r.id}`} className="boton secundario" aria-label={`Ver, editar y probar «${r.nombre}»`}>
+                    Ver y editar
+                  </Link>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Seccion>
+
+      <Seccion
+        id="plantillas"
+        titulo="Plantillas para empezar"
+        ayuda={<Ayuda>Abren el editor ya relleno: cambia lo que haga falta, pruébala con los últimos 7 días y guárdala.</Ayuda>}
+      >
+        <ul className="plantillas-regla">
+          {PLANTILLAS_REGLA.map((p) => (
+            <li key={p.id} data-plantilla={p.id}>
+              <Link href={`/reglas/nueva?plantilla=${p.id}`}>{p.titulo}</Link>
+            </li>
+          ))}
+        </ul>
+      </Seccion>
+    </>
+  );
+}

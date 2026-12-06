@@ -106,6 +106,8 @@ const TRAZOS: Record<string, ReactNode> = {
       <path d="M5.5 12h2M12.5 9h2" />
     </>
   ),
+  // Reglas: un rayo (cuando pasa algo, se dispara).
+  reglas: <path d="M11 2.5L4.5 11h5l-1 6.5L15.5 9h-5z" />,
   // Placas: un chip con sus patillas.
   placas: (
     <>
