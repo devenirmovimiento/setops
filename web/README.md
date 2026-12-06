@@ -474,7 +474,7 @@ de lo que se toca de vez en cuando:
 
 | Grupo | Entradas | Qué hay |
 |---|---|---|
-| **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Calendario (`/calendario`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
+| **Cultivo** | Panel (`/`), Actividad (`/actividad`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Calendario (`/calendario`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, la actividad de todas las cajas y cultivos, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`), Gráficas (`/graficas`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar; y el explorador de gráficas de todas a la vez («Explorador de gráficas», abajo) |
 | **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, las reglas («cuando pase esto, haz esto»), el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
@@ -2146,6 +2146,46 @@ histórico. No cambia el control ni las alertas.
   cajas distintas sin más. Con **varios cultivos en una caja** el CO₂ es de todos: se
   atribuye a la caja y la página dice con qué cultivos la compartía.
 
+### Centro de actividad
+
+`/actividad` («Actividad» en la barra, bajo «Cultivo»; `src/lib/centro-actividad.ts`) junta
+en una sola línea de tiempo lo que ha pasado en todas las cajas y cultivos, de lo más
+reciente a lo más antiguo y agrupado por días: alertas que saltan y que se resuelven,
+conexión perdida y recuperada, reinicios, cambios de consignas (a mano, por fase y por
+ciclo), pausa y servicio, cambios de fase, anotaciones, cosechas e incidencias, tareas
+creadas y hechas, traslados, inicio y cierre de cultivos, firmware, copias de seguridad,
+disparos de reglas y el resto del registro de cada caja. Cada entrada lleva el icono y el
+nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
+
+- **Sin copiar datos.** Es una consulta que une las tablas donde ya queda cada cosa
+  (`eventos`, `alertas`, `anotaciones` y `tareas` sin las de la papelera, `cultivos`,
+  `regla_disparos`) ordenada por fecha. Lo único que no dejaba rastro, las copias de
+  seguridad (programadas, fallidas o descargadas desde `/sistema`), se apunta ahora en
+  `sucesos_web` (`src/lib/sucesos-web.ts`, migración 37); un fallo de la copia programada
+  se apunta una vez, no en cada reintento. Lo que se apunta dos veces sale una: el traslado
+  (que se anota en las dos cajas), el cambio de fase solo anotado y el firmware nuevo que
+  ve el recolector tras actualizarlo desde la web.
+- **Páginas por cursor** (`?antes=<fecha>_<clave>`): 50 entradas por página, a igual hora
+  ordenadas por su clave, así que no hay saltos ni repeticiones y lo que llega mientras se
+  lee no desplaza las páginas siguientes.
+- **Filtros en la URL**: tipo (`tipo=`, se puede repetir), «solo lo importante»
+  (`importante=1`: alertas, incidencias y desconexiones), caja (`caja=<id>`), cultivo
+  (`cultivo=<id>`), fechas (`desde=` y `hasta=`, días de `SETOPS_TZ`, incluidos) y texto
+  (`q=`, todas las palabras, también en el nombre del cultivo o de la caja).
+- **Novedades.** La cookie `setops_actividad` (del dispositivo, como el tema) guarda hasta
+  cuándo se ha mirado; la escribe la página al entrar y cada minuto mientras sigue abierta.
+  Junto a «Actividad», la barra cuenta lo importante posterior a eso (sin cookie, lo de las
+  últimas 24 h) y deja de enseñarlo al abrir la página. La página separa «Nuevo desde tu
+  última visita» del resto, con el mismo corte mientras dure la visita (refrescos y vueltas
+  antes de 30 min). No es el contador de alertas activas de la cabecera, que sigue contando
+  solo las que están activas.
+- **Arriba**, el resumen de las últimas 24 h: cuántas alertas y desconexiones, qué fases han
+  cambiado y qué se ha cosechado. En el **panel de inicio**, el bloque «Lo último» enseña las
+  cinco entradas importantes más recientes con un enlace a la actividad.
+- **En vivo**: la página se refresca sola con la actualización en vivo; además de lo que ya
+  avisaba, ahora avisan el inicio y el cierre de un cultivo, el disparo de una regla y las
+  copias.
+
 ### Alertas y notificaciones
 
 Un **aviso** dice cómo está la estación ahora mismo; una **alerta** salta cuando algo lleva
@@ -2661,6 +2701,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
+| `src/lib/centro-actividad.ts`, `src/lib/sucesos-web.ts`, `src/app/actividad/`, `src/app/componentes/lista-actividad.tsx`, `src/app/componentes/marcar-actividad.tsx` | Centro de actividad: la unión ordenada de las fuentes con sus filtros y su cursor, las novedades desde la última visita, el resumen de 24 h, los sucesos de la web sin estación (copias), la página, las entradas (también «Lo último» del panel) y la cookie de lo visto |
 | `src/lib/reglas.ts`, `src/lib/reglas-formato.ts`, `src/lib/reglas-formulario.ts`, `src/app/reglas/` | Reglas de la persona: condiciones, ámbito y acciones (tarea, aviso, anotar; ninguna de control), el motor que las evalúa tras el recolector, el registro de disparos y el ensayo contra el histórico (`reglas-formato.ts`, sin base de datos: lo usa también el editor), el formulario y las páginas |
 | `src/lib/tareas-receta.ts` | Tareas de las recetas: las plantillas de una fase se crean al entrar el cultivo en ella (al empezarlo, a mano o por el planificador), sin duplicarse, y las de la fase anterior que aún no tocan van a la papelera |
 | `src/lib/calendario.ts`, `src/lib/ical.ts`, `src/lib/calendario-ics.ts`, `src/app/calendario/`, `src/app/api/v1/calendario.ics/` | Calendario: los eventos con fecha de cada fuente, por día de la zona (`calendario.ts`), la página con sus vistas, sus paneles y el arrastre de tareas, y el iCal con su acceso por token (`ical.ts`, `calendario-ics.ts`) |

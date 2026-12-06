@@ -1,0 +1,86 @@
+/* 4. Componentes · Entradas del centro de actividad (`lista-actividad.tsx`): la lista por
+   días de /actividad y el bloque «Lo último» del panel. Cada entrada: icono y nombre del
+   tipo, qué pasó con dónde (cultivo y caja) y la hora. Lo importante lleva una raya de color
+   a la izquierda, además del texto del tipo: nunca solo color. */
+
+.lista-actividad {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.entrada-actividad {
+  display: grid;
+  grid-template-columns: 11rem 1fr auto;
+  gap: var(--espacio-4);
+  align-items: baseline;
+  padding: var(--espacio-3) var(--espacio-5);
+  border-top: 1px solid var(--borde);
+  border-left: 3px solid transparent;
+}
+
+.entrada-actividad:first-child {
+  border-top: none;
+}
+
+.entrada-actividad[data-gravedad="aviso"] {
+  border-left-color: var(--ambar);
+}
+
+.entrada-actividad[data-gravedad="grave"],
+.entrada-actividad[data-tipo="alerta"][data-gravedad="grave"] {
+  border-left-color: var(--rojo);
+}
+
+.entrada-actividad[data-nueva="1"] {
+  background: var(--musgo-claro);
+}
+
+.tipo-actividad {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+  font-weight: 600;
+  color: var(--suave);
+}
+
+.icono-actividad {
+  flex: none;
+  align-self: center;
+}
+
+.entrada-actividad[data-importante="1"] .tipo-actividad {
+  color: var(--tinta);
+}
+
+.entrada-actividad[data-gravedad="grave"] .tipo-actividad {
+  color: var(--rojo);
+}
+
+.que-actividad {
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.donde-actividad {
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.entrada-actividad time {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* «Lo último» del panel: lleva fecha y hora, más ancha. */
+.lista-actividad.compacta .entrada-actividad {
+  grid-template-columns: 10rem 1fr auto;
+}

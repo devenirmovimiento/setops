@@ -2,7 +2,7 @@
 
 import Link from "./enlace";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GRUPOS_NAV, entradaActiva, siglas, type EntradaNav } from "@/lib/navegacion";
 import { IconoNav } from "./icono-nav";
 import { Paleta } from "./paleta";
@@ -16,6 +16,12 @@ export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
   const ruta = usePathname();
   const actual = entradaActiva(ruta, entradas);
   const casilla = useRef<HTMLInputElement>(null);
+  // La barra es del layout, que no se vuelve a pintar al cambiar de página: el contador de
+  // «Actividad» se oculta al abrirla, y sigue oculto hasta que el servidor mande otro (otra clave).
+  const claveActividad = entradas.find((e) => e.id === "actividad")?.insignia?.clave ?? null;
+  const [actividadVista, setActividadVista] = useState<string | null>(null);
+  if (actual === "actividad" && claveActividad !== null && actividadVista !== claveActividad) setActividadVista(claveActividad);
+  const oculta = (e: EntradaNav) => e.id === "actividad" && (actual === "actividad" || e.insignia?.clave === actividadVista);
   useEffect(() => {
     if (casilla.current) casilla.current.checked = false;
   }, [ruta]);
@@ -37,7 +43,9 @@ export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
                 {g.titulo}
               </p>
               <ul aria-labelledby={`nav-${g.id}`}>
-                {suyas.map((e) => (
+                {suyas.map((x) => {
+                  const e = x.insignia && oculta(x) ? { ...x, insignia: undefined } : x;
+                  return (
                   <li key={e.id}>
                     {/* `title`: con la barra plegada solo se ve el icono (o las siglas de la estación). */}
                     <Link
@@ -62,7 +70,8 @@ export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
                       ) : null}
                     </Link>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </div>
           );

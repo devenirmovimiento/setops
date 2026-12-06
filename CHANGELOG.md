@@ -11,6 +11,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Centro de actividad (`/actividad`, «Actividad» en la barra): una línea de tiempo de todas
+  las cajas y cultivos (alertas, conexión, reinicios, consignas a mano, por fase y por
+  ciclo, pausa y servicio, fases, diario, tareas, traslados, inicio y cierre de cultivos,
+  firmware, copias de seguridad y reglas), por días y con páginas por cursor, sacada de las
+  tablas que ya había sin copiar nada. Filtros en la URL (tipo, solo lo importante, caja,
+  cultivo, fechas y texto), resumen de las últimas 24 h, «Nuevo desde tu última visita» con
+  su marca en la barra y el bloque «Lo último» en el panel. Las copias de seguridad quedan
+  apuntadas en una tabla nueva, `sucesos_web` (migración 37).
 - Integraciones (`/sistema/integraciones`): estado de la API de lectura (si hay
   `SETOPS_API_TOKEN`, sin enseñarlo) y generador del paquete de Home Assistant con sensores
   `rest` de cada estación dada de alta (medidas con su `device_class` y unidad, cada salida

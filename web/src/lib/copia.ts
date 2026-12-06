@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { anotarSucesoWeb } from "./sucesos-web";
 import { partesLocales, zonaHoraria } from "./zona-horaria";
 
 const TROZO = 64 * 1024;
@@ -75,6 +76,12 @@ export async function respuestaCopia(opciones: OpcionesCopia = {}): Promise<Resp
     const ruta = path.join(carpeta, "setops.db");
     volcarBase(db, ruta);
     archivo = await open(ruta, "r");
+    // Después de volcar: la copia no lleva su propio apunte. Queda en la actividad (/actividad).
+    anotarSucesoWeb(
+      { tipo: "copia_descargada", gravedad: "info", mensaje: "Copia de seguridad descargada desde la web", datos: { archivo: nombreCopia(ahora_s, zona) } },
+      ahora_s,
+      db,
+    );
     tamano = (await archivo.stat()).size;
   } catch (e) {
     await borrar();

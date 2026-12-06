@@ -1,5 +1,6 @@
 import Link from "@/app/componentes/enlace";
 import { alertasActivas } from "@/lib/alertas";
+import { listarActividad } from "@/lib/centro-actividad";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { cultivosEnCurso, diasTranscurridos, gramos, listarAnotaciones, TIPOS_ANOTACION } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -23,6 +24,7 @@ import { SeccionConsignas } from "./componentes/seccion-consignas";
 import { porcentaje } from "./componentes/lista-cultivos";
 import { AvisosMantenimiento } from "./componentes/seccion-mantenimiento";
 import { InsigniaFueraDeServicio } from "./componentes/seccion-servicio";
+import { ListaActividad } from "./componentes/lista-actividad";
 import { TarjetaEstado } from "./componentes/tarjeta-estado";
 import { ListaTareas } from "./componentes/tareas";
 import { FranjaVista } from "./componentes/vista";
@@ -82,6 +84,8 @@ export default async function Panel({
   // Panel derecho: las consignas de una caja (`?panel=consignas-<id>`), sin salir de aquí.
   const pedido = /^consignas-(\d+)$/.exec(panelPedido(parametros) ?? "");
   const enPanel = pedido ? (conCultivo.find((c) => c.estacion.id === Number(pedido[1])) ?? null) : null;
+  // «Lo último»: las cinco entradas importantes más recientes de la actividad.
+  const ultimo = listarActividad({ importante: true }, { limite: 5 }).entradas;
   const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium", timeStyle: "short" });
   const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
   const resumen = resumenPanel({
@@ -127,6 +131,16 @@ export default async function Panel({
           ) : (
             <ListaTareas tareas={urgentes} ahora_s={ahora_s} zona={zona} compacta />
           )}
+        </section>
+      ) : null}
+
+      {ultimo.length > 0 ? (
+        <section id="lo-ultimo" className="lo-ultimo" aria-labelledby="titulo-lo-ultimo" data-lo-ultimo={ultimo.length}>
+          <div className="tarjeta-cabecera">
+            <h2 id="titulo-lo-ultimo">Lo último</h2>
+            <Link href="/actividad">Ver toda la actividad</Link>
+          </div>
+          <ListaActividad entradas={ultimo} zona={zona} />
         </section>
       ) : null}
 

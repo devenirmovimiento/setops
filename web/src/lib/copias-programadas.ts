@@ -19,6 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { nombreCopia, volcarBase } from "./copia";
 import { db as dbCompartida } from "./db";
 import { tomarLiderazgo } from "./lider";
+import { anotarSucesoWeb } from "./sucesos-web";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
 export const HORA_POR_DEFECTO = "03:30";
@@ -243,6 +244,19 @@ export function vueltaCopias(o: OpcionesVuelta): "sin-cerrojo" | "no-toca" | "co
     if (!tocaCopia(ultima, ahora_s, programada)) return "no-toca";
     const { nombre, borradas } = hacerCopiaProgramada(o.config, { db, zona, ahora_s });
     global_.__setopsCopiasIntento = { ok: true, error: null };
+    // Queda en la actividad (/actividad): la copia en sí no deja rastro en la base.
+    anotarSucesoWeb(
+      {
+        tipo: "copia",
+        gravedad: "info",
+        mensaje:
+          `Copia de seguridad programada hecha: ${nombre}` +
+          (borradas.length === 0 ? "" : borradas.length === 1 ? " (borrada la más antigua)" : ` (borradas ${borradas.length} antiguas)`),
+        datos: { archivo: nombre, borradas: borradas.length },
+      },
+      ahora_s,
+      db,
+    );
     console.log(
       `[setops] Copia de la base de datos en ${path.join(o.config.dir, nombre)}` +
         (borradas.length > 0 ? `; borradas ${borradas.length} antiguas.` : "."),
@@ -250,7 +264,16 @@ export function vueltaCopias(o: OpcionesVuelta): "sin-cerrojo" | "no-toca" | "co
     return "copiada";
   } catch (e) {
     const mensaje = (e as Error).message;
+    const repetido = global_.__setopsCopiasIntento?.ok === false && global_.__setopsCopiasIntento.error === mensaje;
     global_.__setopsCopiasIntento = { ok: false, error: mensaje };
+    // Se reintenta cada minuto: a la actividad va el primer fallo, no uno por vuelta.
+    if (!repetido) {
+      anotarSucesoWeb(
+        { tipo: "copia_fallida", gravedad: "grave", mensaje: `No se pudo hacer la copia de seguridad programada: ${mensaje}`, datos: { error: mensaje } },
+        ahora_s,
+        db,
+      );
+    }
     console.error(`[setops] No se pudo hacer la copia programada de la base de datos en ${o.config.dir}:`, e);
     return "fallo";
   }

@@ -174,7 +174,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 ## Ola 17: experiencia
 
-- [ ] Centro de actividad
+- [x] Centro de actividad
 - [ ] Vista de pared para una pantalla fija
 - [ ] Acciones rápidas en el móvil
 - [ ] Ayuda contextual, primer uso y estados vacíos

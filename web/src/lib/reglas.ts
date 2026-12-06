@@ -33,6 +33,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
 import { anotar, LONGITUD_MAXIMA } from "./cultivos";
 import { db as dbCompartida } from "./db";
+import { avisarCambio } from "./en-vivo-servidor";
 import { vpd_kPa } from "./psicrometria";
 import {
   ACTUADORES_REGLA,
@@ -915,6 +916,8 @@ export class MotorReglas {
       .prepare("INSERT INTO regla_disparos (regla_id, ts, sujeto, estacion_id, cultivo_id, valor, resultados) VALUES (?, ?, ?, ?, ?, ?, ?)")
       .run(r.id, ahora_s, nombreSujeto(s), s.estacion_id, s.cultivo_id, valor, JSON.stringify(resultados));
     const disparoId = Number(fila.lastInsertRowid);
+    // El disparo es una entrada de la actividad (/actividad).
+    avisarCambio({ tipo: "evento", ...(s.estacion_id !== null ? { estacion: s.estacion_id } : {}), ...(s.cultivo_id !== null ? { cultivo: s.cultivo_id } : {}) });
     db.prepare(
       `DELETE FROM regla_disparos WHERE regla_id = ? AND id NOT IN (
          SELECT id FROM regla_disparos WHERE regla_id = ? ORDER BY ts DESC, id DESC LIMIT ?)`,

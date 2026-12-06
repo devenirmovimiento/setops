@@ -43,6 +43,7 @@
 @import "./estilos/componentes/enlaces-y-rangos.css";
 @import "./estilos/componentes/graficas.css";
 @import "./estilos/componentes/eventos.css";
+@import "./estilos/componentes/linea-actividad.css";
 @import "./estilos/componentes/graficas-marcas.css";
 @import "./estilos/componentes/patrones.css";
 @import "./estilos/componentes/actividad.css";
@@ -80,6 +81,7 @@
 @import "./estilos/paginas/especies.css";
 @import "./estilos/paginas/alertas-resueltas.css";
 @import "./estilos/paginas/inicio.css";
+@import "./estilos/paginas/actividad.css";
 @import "./estilos/paginas/flujo.css";
 @import "./estilos/paginas/como-va.css";
 @import "./estilos/paginas/tareas.css";

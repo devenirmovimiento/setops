@@ -10,7 +10,8 @@ import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
-import { COOKIE_BARRA, entradasNav, insigniaTareas, leerBarra } from "@/lib/navegacion";
+import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
+import { COOKIE_ACTIVIDAD, COOKIE_BARRA, entradasNav, insigniaActividad, insigniaTareas, leerBarra } from "@/lib/navegacion";
 import { resumenTareas } from "@/lib/tareas";
 import { cambiarBarra } from "./acciones";
 import { BotonConmutador } from "./componentes/boton-conmutador";
@@ -60,6 +61,12 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const insignia = dentro ? insigniaTareas(resumenTareas(ahoraSegundos(), zonaHoraria())) : undefined;
   const tareas = entradas.find((e) => e.id === "tareas");
   if (tareas && insignia) tareas.insignia = insignia;
+  // Junto a «Actividad», lo importante nuevo desde la última visita (cookie del dispositivo).
+  // No es el contador de alertas activas de la cabecera: cuenta otra cosa.
+  const actividad = entradas.find((e) => e.id === "actividad");
+  if (actividad) {
+    actividad.insignia = insigniaActividad(novedadesActividad(leerVisto(almacen.get(COOKIE_ACTIVIDAD)?.value), ahoraSegundos()));
+  }
   return (
     <html lang="es" data-tema={atributoTema(tema)} data-vista={vista}>
       <body className={dentro ? (barra === "plegada" ? "con-barra barra-plegada" : "con-barra") : undefined}>

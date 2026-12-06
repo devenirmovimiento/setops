@@ -1,0 +1,71 @@
+/* 5. Páginas · Centro de actividad (/actividad): el resumen de 24 h, los filtros, lo nuevo
+   separado del resto y los días. Las entradas van en componentes/linea-actividad.css. */
+
+.resumen-actividad {
+  display: grid;
+  gap: var(--espacio-3);
+  padding: var(--espacio-5);
+  margin-bottom: var(--espacio-5);
+}
+
+.resumen-actividad h2,
+.resumen-actividad p {
+  margin: 0;
+}
+
+.detalle-resumen-actividad {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  font-size: var(--letra-pequena);
+}
+
+.filtro-actividad {
+  margin-bottom: var(--espacio-5);
+}
+
+.linea-actividad {
+  display: grid;
+  gap: var(--espacio-6);
+}
+
+.nuevo-actividad,
+.antes-actividad {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.nuevo-actividad > h2,
+.antes-actividad > h2 {
+  margin: 0;
+}
+
+.nuevo-actividad > h2 {
+  color: var(--musgo);
+}
+
+.dia-actividad {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.dia-actividad h3 {
+  margin: 0;
+  font-size: var(--letra-base);
+  color: var(--suave);
+}
+
+.dia-actividad h3::first-letter {
+  text-transform: uppercase;
+}
+
+/* «Lo último» del panel de inicio. */
+.lo-ultimo {
+  display: grid;
+  gap: var(--espacio-4);
+  margin-bottom: var(--espacio-6);
+}
+
+.lo-ultimo h2 {
+  margin: 0;
+  flex: 1;
+}

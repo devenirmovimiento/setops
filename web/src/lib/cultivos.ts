@@ -15,7 +15,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
-import { avisarCultivo } from "./en-vivo-servidor";
+import { avisarCambio, avisarCultivo } from "./en-vivo-servidor";
 import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 import { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
@@ -350,7 +350,7 @@ function heredarMando(estacionId: number, db: DatabaseSync): void {
 export function crearCultivo(estacionId: number, datos: DatosCultivo, db: DatabaseSync = dbCompartida()): Cultivo {
   const d = validarCultivo(datos);
   const o = d.origen ?? SIN_ORIGEN;
-  return atomico(db, () => {
+  const nuevo = atomico(db, () => {
     exigirPlaza(estacionId, db);
     comprobarOrigen(null, o, db);
     const r = db
@@ -378,6 +378,9 @@ export function crearCultivo(estacionId: number, datos: DatosCultivo, db: Databa
     heredarMando(estacionId, db);
     return buscarCultivo(id, db)!;
   });
+  // Un cultivo nuevo es una entrada de la actividad (/actividad): que la vean las pestañas abiertas.
+  avisarCambio({ tipo: "evento", estacion: estacionId, cultivo: nuevo.id });
+  return nuevo;
 }
 
 /** Cambia los datos de un cultivo (no su estación ni su cierre). */
@@ -430,7 +433,7 @@ export function cerrarCultivo(
     throw new CultivoInvalido("El cierre no puede ser anterior a su llegada a la caja en la que está.");
   }
   const c = validarCierre(cierre);
-  return atomico(db, () => {
+  const cerrado = atomico(db, () => {
     db.prepare("UPDATE cultivos SET fin = ?, cierre_motivo = ?, cierre_valoracion = ? WHERE id = ?").run(
       fin,
       c.motivo,
@@ -442,6 +445,8 @@ export function cerrarCultivo(
     heredarMando(actual.estacion_id, db);
     return buscarCultivo(id, db)!;
   });
+  avisarCambio({ tipo: "evento", estacion: actual.estacion_id, cultivo: id });
+  return cerrado;
 }
 
 function validarCierre(cierre: DatosCierre): { motivo: MotivoCierre | null; valoracion: string } {
