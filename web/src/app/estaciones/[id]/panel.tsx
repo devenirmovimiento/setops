@@ -55,6 +55,8 @@ import { Migas } from "../../componentes/migas";
 import { NavLateral } from "../../componentes/nav-lateral";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
+import { CicloDiaNoche } from "../../componentes/ciclo-dia-noche";
+import { estadoCiclo } from "@/lib/ciclo";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { SeccionArranques } from "../../componentes/seccion-arranques";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
@@ -143,6 +145,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const desde_s = hasta_s - segundos;
   // Con caché por cubo: el refresco de cada 5 s no recalcula el histórico.
   const zona = zonaHoraria();
+  // Ciclo día y noche de la caja, si el perfil en vigor lo tiene (src/lib/ciclo.ts).
+  const ciclo = estadoCiclo(estacion.id, hasta_s, zona);
   // Solo en su subpágina: en las demás no se lee el histórico.
   const puntos = pagina === "historico" ? historicoEnCache(estacion.id, rango, hasta_s, zona) : [];
   // Cambios de fase y cosechas de sus cultivos, como marcas verticales en las gráficas.
@@ -217,6 +221,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             <TarjetaEstado estado={vivo.estado} consignas={c} vista={vista.vista} />
           </div>
         ) : null}
+
+        {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} /> : null}
 
         {/* Cada medida ya lleva su objetivo y la frase del ventilador dice cada cuánto renueva
             el aire; aquí solo queda lo que no diga ninguna de las dos. */}

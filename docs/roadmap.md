@@ -167,7 +167,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 ## Ola 16: control e integraciones
 
-- [ ] Ciclo día y noche de consignas
+- [x] Ciclo día y noche de consignas
 - [ ] Reglas: cuando pasa algo, crear una tarea, avisar o anotar
 - [ ] Actualización en vivo sin recargar (SSE)
 - [ ] API de lectura ampliada y generador de configuración para Home Assistant
@@ -183,6 +183,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 ## Fuera de las olas
 
+- [ ] Idea: llevar el horario del ciclo día y noche a la placa, para que siga cambiando de tramo con la web parada (hoy vive en la web)
 - [ ] Guía de construcción de una estación dentro de la web
 
 ## Depende de pruebas físicas

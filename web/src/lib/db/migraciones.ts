@@ -774,6 +774,44 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE cultivos ADD COLUMN cierre_valoracion TEXT NOT NULL DEFAULT '';
     `,
   },
+  {
+    id: 35,
+    nombre: "ciclo día y noche de consignas",
+    sql: `
+      -- Variante de noche de un perfil propio (src/lib/ciclo.ts): las mismas magnitudes con
+      -- otros valores y las horas, en minutos desde la medianoche de SETOPS_TZ, en que
+      -- empiezan el día y la noche. Sin variante (noche_activa = 0) el perfil se comporta como
+      -- antes. Los valores se guardan aunque esté desactivada, para no perderlos.
+      ALTER TABLE perfiles ADD COLUMN noche_activa INTEGER NOT NULL DEFAULT 0 CHECK (noche_activa IN (0, 1));
+      ALTER TABLE perfiles ADD COLUMN noche_dia_desde_min INTEGER CHECK (noche_dia_desde_min IS NULL OR noche_dia_desde_min BETWEEN 0 AND 1439);
+      ALTER TABLE perfiles ADD COLUMN noche_desde_min INTEGER CHECK (noche_desde_min IS NULL OR noche_desde_min BETWEEN 0 AND 1439);
+      ALTER TABLE perfiles ADD COLUMN noche_hr_objetivo_pct REAL;
+      ALTER TABLE perfiles ADD COLUMN noche_hr_banda_pct REAL;
+      ALTER TABLE perfiles ADD COLUMN noche_co2_maximo_ppm REAL;
+      ALTER TABLE perfiles ADD COLUMN noche_t_objetivo_c REAL;
+      ALTER TABLE perfiles ADD COLUMN noche_t_banda_c REAL;
+      ALTER TABLE perfiles ADD COLUMN noche_renovacion_periodo_s INTEGER;
+      ALTER TABLE perfiles ADD COLUMN noche_renovacion_duracion_s INTEGER;
+      -- Perfil en vigor en cada caja y por dónde va su ciclo. Lo escribe el planificador al
+      -- aplicar un cambio de fase del cultivo que manda; cada vuelta compara el tramo que
+      -- toca con el aplicado (por estado, no por evento). tramo_inicio es el instante en que
+      -- empezó el tramo ya aplicado; manual_inicio, el del tramo en que alguien cambió las
+      -- consignas a mano (el ciclo no las pisa hasta el siguiente); fallo y fallo_inicio, el
+      -- tramo que la estación no admitió. Se borra cuando ese cultivo deja de mandar en la caja.
+      CREATE TABLE ciclos (
+        estacion_id INTEGER PRIMARY KEY REFERENCES estaciones(id) ON DELETE CASCADE,
+        cultivo_id INTEGER NOT NULL REFERENCES cultivos(id) ON DELETE CASCADE,
+        perfil TEXT NOT NULL,
+        perfil_nombre TEXT NOT NULL,
+        tramo TEXT CHECK (tramo IS NULL OR tramo IN ('dia', 'noche')),
+        tramo_inicio INTEGER,
+        manual_inicio INTEGER,
+        fallo TEXT,
+        fallo_inicio INTEGER,
+        actualizado_en INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 /**

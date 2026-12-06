@@ -24,17 +24,21 @@
 //   la fase en su diario: quedan `aplicada` con el detalle de por qué no se tocó la caja.
 // - Si la web está apagada a la hora programada, la caja sigue con las consignas que
 //   tenía: el control vive en el ESP32.
+// - Si el perfil tiene variante de noche activada (src/lib/ciclo.ts), se aplica la del tramo
+//   en que cae el cambio (a media noche, la de noche) y queda apuntado el ciclo de la caja.
+//   Después, cada vuelta pone el tramo que toque en las cajas con ciclo (`revisarCiclos`).
 
 import type { DatabaseSync } from "node:sqlite";
 import { ErrorEstacion } from "./api-estacion/cliente";
 import { combinarYValidar } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales } from "./api-estacion/tipos";
 import { mensajeDeDetalle } from "./consignas-formulario";
+import { fijarCiclo, revisarCiclos, tramoDelPerfil, consignasDelTramo, NOMBRE_TRAMO, type ResultadoCiclos } from "./ciclo";
 import { anotar, buscarCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, clienteDe } from "./estaciones";
 import { anotarEvento, cambiosDeConsignas } from "./eventos";
-import { listarPerfiles, type Perfil } from "./perfiles";
+import { buscarPerfil as perfilPorId, type Perfil } from "./perfiles";
 import { etiquetaFase } from "./recetas";
 import { tareasAlEntrarEnFase } from "./tareas-receta";
 import { continuarRecorrido } from "./transiciones";
@@ -98,7 +102,7 @@ export class ProgramacionInvalida extends Error {
 const ahoraReal = () => Math.floor(Date.now() / 1000);
 
 function buscarPerfil(id: string, db: DatabaseSync): Perfil | null {
-  return listarPerfiles(db).find((p) => p.id === id) ?? null;
+  return perfilPorId(id, db);
 }
 
 export function buscarProgramacion(id: number, db: DatabaseSync = dbCompartida()): Programacion | null {
@@ -218,6 +222,8 @@ export class Planificador {
   private readonly ahora: () => number;
   private temporizador: ReturnType<typeof setInterval> | null = null;
   private enMarcha: Promise<ResultadoVuelta> | null = null;
+  /** Lo que hizo el ciclo día y noche en la última vuelta (src/lib/ciclo.ts). */
+  ultimosCiclos: ResultadoCiclos | null = null;
 
   constructor(private readonly opciones: OpcionesPlanificador = {}) {
     this.db = () => opciones.db ?? dbCompartida();
@@ -262,6 +268,19 @@ export class Planificador {
       } catch (e) {
         console.error(`[setops] Fallo al tratar la programación ${p.id}: ${(e as Error).message}`);
       }
+    }
+    // Después de los cambios de fase, el tramo de día o de noche de cada caja con ciclo.
+    try {
+      this.ultimosCiclos = await revisarCiclos({
+        db,
+        ahora: this.ahora(),
+        zona: this.opciones.zona,
+        fetch: this.opciones.fetch,
+        timeoutMs: this.opciones.timeoutMs ?? TIMEOUT_PLANIFICADOR_MS,
+        alAplicar: this.opciones.alAplicar,
+      });
+    } catch (e) {
+      console.error(`[setops] Fallo en el ciclo día y noche: ${(e as Error).message}`);
     }
     return resultado;
   }
@@ -348,8 +367,10 @@ export class Planificador {
       return "aplicadas";
     }
 
-    // Solo los grupos del perfil: nunca tiempos_maximos.
-    const cambio: ConsignasParciales = structuredClone(perfil.consignas);
+    // Solo los grupos del perfil: nunca tiempos_maximos. Con ciclo día y noche, los del
+    // tramo en que cae el cambio.
+    const tramo = tramoDelPerfil(perfil, ahora, this.opciones.zona ?? zonaHoraria());
+    const cambio: ConsignasParciales = structuredClone(consignasDelTramo(perfil, tramo?.tramo ?? "dia"));
     try {
       // Con la misma base que el resto de la vuelta (el token de la estación está en ella).
       const cliente = clienteDe(
@@ -366,7 +387,9 @@ export class Planificador {
       const momento = this.ahora();
       if (!cambiarEstado(p.id, "aplicada", "", momento, db)) return "canceladas";
       this.opciones.alAplicar?.(estacion.id, nuevas);
+      fijarCiclo(estacion.id, cultivo.id, perfil, tramo, momento, db);
       const retraso = momento - p.cuando >= 120 ? ` (con ${Math.round((momento - p.cuando) / 60)} min de retraso)` : "";
+      const conTramo = tramo ? `, con las consignas de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : "";
       anotar(
         cultivo.id,
         { tipo: "fase", texto: `${p.fase ? `${etiquetaFase(p.fase, p.vuelta)}: ` : ""}${perfil.nombre} (programado)`, ts: momento },
@@ -377,12 +400,13 @@ export class Planificador {
         {
           tipo: "fase_programada",
           gravedad: "info",
-          mensaje: `Perfil programado «${perfil.nombre}» aplicado al cultivo «${cultivo.nombre}»${retraso}`,
+          mensaje: `Perfil programado «${perfil.nombre}» aplicado al cultivo «${cultivo.nombre}»${conTramo}${retraso}`,
           datos: {
             programacion: p.id,
             cultivo: cultivo.id,
             perfil: perfil.id,
             cuando: p.cuando,
+            ...(tramo ? { tramo: tramo.tramo } : {}),
             ...cambiosDeConsignas(actuales, nuevas),
           },
         },

@@ -1,0 +1,57 @@
+/* 4. Componentes · Ciclo día y noche de una caja (ciclo-dia-noche.tsx): el tramo en vigor, los
+   dos juegos de consignas y el aviso de cambio a mano. */
+
+.ciclo-dia-noche {
+  display: grid;
+  gap: var(--espacio-3);
+  margin-top: var(--espacio-4);
+  padding: var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+}
+
+.ciclo-dia-noche p {
+  margin: 0;
+}
+
+.ciclo-tramo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-3);
+}
+
+.juegos-ciclo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--espacio-3);
+}
+
+.juego-ciclo {
+  padding: var(--espacio-3);
+  border-radius: var(--radio-pequeno);
+  border: 1px solid var(--borde);
+}
+
+/* El juego en vigor, marcado con el borde además del texto «(en vigor)» para el lector. */
+.juego-ciclo.vigente {
+  border-color: var(--musgo);
+  background: var(--musgo-claro);
+}
+
+.juego-ciclo h4 {
+  margin: 0 0 var(--espacio-2);
+  font-size: var(--letra-base);
+}
+
+.ciclo-manual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-4);
+  padding: var(--espacio-3);
+  border-radius: var(--radio-pequeno);
+  background: var(--ambar-claro);
+  color: var(--ambar);
+}

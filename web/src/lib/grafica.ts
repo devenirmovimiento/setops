@@ -9,6 +9,29 @@ export interface PuntoSerie {
 }
 
 /**
+ * Camino SVG en escalones de una consigna: cada punto vale para todo su cubo, de `t` a
+ * `t + cubo_s` (sin pasar de `hasta_s`), así que un cambio de consigna (el ciclo día y
+ * noche, un cambio de fase) se ve como un escalón y no como una rampa entre dos puntos.
+ * `x` e `y` pasan de tiempo y valor a coordenadas.
+ */
+export function caminoEscalones<P extends { t: number }>(
+  tramo: P[],
+  valor: (p: P) => number,
+  cubo_s: number,
+  hasta_s: number,
+  x: (t: number) => number,
+  y: (v: number) => number,
+  { inverso = false, continuar = false }: { inverso?: boolean; continuar?: boolean } = {},
+): string {
+  const puntos = tramo.flatMap((p) => [
+    { t: p.t, v: valor(p) },
+    { t: Math.min(hasta_s, p.t + cubo_s), v: valor(p) },
+  ]);
+  if (inverso) puntos.reverse();
+  return puntos.map((p, i) => `${i || continuar ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+}
+
+/**
  * Parte la serie en tramos continuos. Un valor nulo o un salto de más de `huecoMax_s`
  * entre dos puntos (estación caída, web apagada) corta la línea.
  */

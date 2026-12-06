@@ -18,6 +18,44 @@ export interface Perfil {
   descripcion: string;
   propio: boolean;
   consignas: ConsignasPerfil;
+  /**
+   * Variante de noche (src/lib/ciclo.ts), o `null` si el perfil no la trae. Con `activa`
+   * en falso el perfil se comporta como uno sin variante: los valores solo se guardan.
+   */
+  noche: VarianteNoche | null;
+}
+
+/**
+ * Consignas de noche de un perfil y las horas, en minutos desde la medianoche de
+ * `SETOPS_TZ`, en que empiezan el día y la noche. Las aplica el planificador de la web
+ * (src/lib/ciclo.ts) en la caja cuyo cultivo manda; con la web parada, la caja se queda
+ * con las últimas que recibió.
+ */
+export interface VarianteNoche {
+  activa: boolean;
+  dia_desde_min: number;
+  noche_desde_min: number;
+  consignas: ConsignasPerfil;
+}
+
+/** Horas por defecto de una variante de noche: de 8:00 a 20:00 es de día. */
+export const DIA_DESDE_POR_DEFECTO_MIN = 8 * 60;
+export const NOCHE_DESDE_POR_DEFECTO_MIN = 20 * 60;
+
+/**
+ * Noche prudente de un perfil predefinido de fructificación: unos grados menos (sin bajar
+ * del mínimo de la API) y lo demás igual. Va desactivada: se activa guardando el perfil
+ * como propio con la casilla marcada.
+ */
+function nochePrudente(consignas: ConsignasPerfil, bajada_c: number): VarianteNoche {
+  const noche = structuredClone(consignas);
+  noche.temperatura.objetivo_c = Math.max(RANGOS.temperatura.objetivo_c.min, consignas.temperatura.objetivo_c - bajada_c);
+  return {
+    activa: false,
+    dia_desde_min: DIA_DESDE_POR_DEFECTO_MIN,
+    noche_desde_min: NOCHE_DESDE_POR_DEFECTO_MIN,
+    consignas: noche,
+  };
 }
 
 /**
@@ -25,7 +63,7 @@ export interface Perfil {
  * and Medicinal Mushrooms*, y guías de productores). Son un punto de partida: cada cepa y
  * cada caja piden ajustes, y los propios sirven para guardar esos ajustes.
  */
-export const PERFILES_PREDEFINIDOS: Perfil[] = [
+const PREDEFINIDOS_SIN_NOCHE: (Omit<Perfil, "noche"> & { noche?: null })[] = [
   {
     id: "predefinido:incubacion",
     nombre: "Incubación (colonización)",
@@ -38,6 +76,8 @@ export const PERFILES_PREDEFINIDOS: Perfil[] = [
       temperatura: { objetivo_c: 24, banda_c: 1.5 },
       renovacion: { periodo_s: 3600, duracion_s: 30 },
     },
+    // La colonización no pide noche: sin variante.
+    noche: null,
   },
   {
     id: "predefinido:girgola",
@@ -159,6 +199,22 @@ export const PERFILES_PREDEFINIDOS: Perfil[] = [
   },
 ];
 
+/**
+ * Bajada de temperatura de la noche propuesta de cada predefinido de fructificación: tres
+ * grados, y dos en los de clima cálido, a los que el frío daña o frena.
+ */
+const BAJADA_NOCHE_C: Record<string, number> = {
+  "predefinido:girgola-rosa": 2,
+  "predefinido:girgola-amarilla": 2,
+  "predefinido:reishi": 2,
+};
+
+/** Los predefinidos, y los de fructificación con su noche prudente desactivada. */
+export const PERFILES_PREDEFINIDOS: Perfil[] = PREDEFINIDOS_SIN_NOCHE.map((p) => ({
+  ...p,
+  noche: p.noche === null ? null : nochePrudente(p.consignas, BAJADA_NOCHE_C[p.id] ?? 3),
+}));
+
 export const LONGITUD_MAXIMA_NOMBRE = 60;
 
 /**
@@ -197,6 +253,61 @@ export function validarPerfil(
   return { ok: true, consignas: { humedad, co2, temperatura, renovacion } };
 }
 
+/** «8:00» o «08:00» → minutos desde la medianoche; `null` si no es una hora válida. */
+export function leerHora(texto: string): number | null {
+  const m = /^\s*(\d{1,2})[:.](\d{2})\s*$/.exec(texto);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+
+/** Minutos desde la medianoche → «8:00». */
+export function textoHora(min: number): string {
+  return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+}
+
+/** Minutos desde la medianoche → «08:00», el valor de un `<input type="time">`. */
+export function valorHora(min: number): string {
+  return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+}
+
+/** Lo que llega del formulario para la variante de noche de un perfil. */
+export interface EntradaNoche {
+  activa: boolean;
+  /** «HH:MM» o minutos desde la medianoche. */
+  dia_desde: string | number;
+  noche_desde: string | number;
+  consignas: unknown;
+}
+
+function minutosDe(v: string | number): number | null {
+  if (typeof v === "number") return Number.isInteger(v) && v >= 0 && v < 1440 ? v : null;
+  return leerHora(v);
+}
+
+/**
+ * Valida la variante de noche de un perfil: las consignas con las mismas reglas que las de
+ * día y dos horas distintas. Los errores llevan el campo con el prefijo `noche.`.
+ */
+export function validarVarianteNoche(
+  entrada: EntradaNoche,
+): { ok: true; noche: VarianteNoche } | { ok: false; detalles: DetalleError[] } {
+  const detalles: DetalleError[] = [];
+  const dia = minutosDe(entrada.dia_desde);
+  const noche = minutosDe(entrada.noche_desde);
+  if (dia === null) detalles.push({ campo: "noche.dia_desde", motivo: "no es una hora válida" });
+  if (noche === null) detalles.push({ campo: "noche.noche_desde", motivo: "no es una hora válida" });
+  if (dia !== null && noche !== null && dia === noche) {
+    detalles.push({ campo: "noche.noche_desde", motivo: "el día y la noche no pueden empezar a la misma hora" });
+  }
+  const r = validarPerfil(entrada.consignas);
+  if (!r.ok) detalles.push(...r.detalles.map((d) => ({ ...d, campo: `noche.${d.campo}` })));
+  if (detalles.length > 0 || !r.ok || dia === null || noche === null) return { ok: false, detalles };
+  return { ok: true, noche: { activa: entrada.activa, dia_desde_min: dia, noche_desde_min: noche, consignas: r.consignas } };
+}
+
 interface FilaPerfil {
   id: number;
   nombre: string;
@@ -207,6 +318,43 @@ interface FilaPerfil {
   t_banda_c: number;
   renovacion_periodo_s: number;
   renovacion_duracion_s: number;
+  noche_activa: number;
+  noche_dia_desde_min: number | null;
+  noche_desde_min: number | null;
+  noche_hr_objetivo_pct: number | null;
+  noche_hr_banda_pct: number | null;
+  noche_co2_maximo_ppm: number | null;
+  noche_t_objetivo_c: number | null;
+  noche_t_banda_c: number | null;
+  noche_renovacion_periodo_s: number | null;
+  noche_renovacion_duracion_s: number | null;
+}
+
+function nocheDeFila(f: FilaPerfil): VarianteNoche | null {
+  if (
+    f.noche_dia_desde_min === null ||
+    f.noche_desde_min === null ||
+    f.noche_hr_objetivo_pct === null ||
+    f.noche_hr_banda_pct === null ||
+    f.noche_co2_maximo_ppm === null ||
+    f.noche_t_objetivo_c === null ||
+    f.noche_t_banda_c === null ||
+    f.noche_renovacion_periodo_s === null ||
+    f.noche_renovacion_duracion_s === null
+  ) {
+    return null;
+  }
+  return {
+    activa: f.noche_activa === 1,
+    dia_desde_min: f.noche_dia_desde_min,
+    noche_desde_min: f.noche_desde_min,
+    consignas: {
+      humedad: { objetivo_pct: f.noche_hr_objetivo_pct, banda_pct: f.noche_hr_banda_pct },
+      co2: { maximo_ppm: f.noche_co2_maximo_ppm },
+      temperatura: { objetivo_c: f.noche_t_objetivo_c, banda_c: f.noche_t_banda_c },
+      renovacion: { periodo_s: f.noche_renovacion_periodo_s, duracion_s: f.noche_renovacion_duracion_s },
+    },
+  };
 }
 
 function deFila(f: FilaPerfil): Perfil {
@@ -221,6 +369,7 @@ function deFila(f: FilaPerfil): Perfil {
       temperatura: { objetivo_c: f.t_objetivo_c, banda_c: f.t_banda_c },
       renovacion: { periodo_s: f.renovacion_periodo_s, duracion_s: f.renovacion_duracion_s },
     },
+    noche: nocheDeFila(f),
   };
 }
 
@@ -232,6 +381,16 @@ export function listarPerfilesPropios(db: DatabaseSync = dbCompartida()): Perfil
 /** Predefinidos primero y luego los propios. */
 export function listarPerfiles(db: DatabaseSync = dbCompartida()): Perfil[] {
   return [...PERFILES_PREDEFINIDOS, ...listarPerfilesPropios(db)];
+}
+
+/** Un perfil por su id (`predefinido:<clave>` o `propio:<id>`), o `null` si ya no existe. */
+export function buscarPerfil(id: string, db: DatabaseSync = dbCompartida()): Perfil | null {
+  const predefinido = PERFILES_PREDEFINIDOS.find((p) => p.id === id);
+  if (predefinido) return predefinido;
+  const m = /^propio:(\d+)$/.exec(id);
+  if (!m) return null;
+  const fila = db.prepare("SELECT * FROM perfiles WHERE id = ?").get(Number(m[1])) as unknown as FilaPerfil | undefined;
+  return fila ? deFila(fila) : null;
 }
 
 export class PerfilInvalido extends Error {
@@ -246,12 +405,14 @@ export class PerfilInvalido extends Error {
 
 /**
  * Guarda un perfil propio. Si ya hay uno con ese nombre (sin distinguir mayúsculas), lo
- * sustituye. No deja usar el nombre de un predefinido.
+ * sustituye. No deja usar el nombre de un predefinido. La variante de noche: `undefined`
+ * deja la que tuviera, `null` la quita; desactivada se guarda igual si sus valores valen.
  */
 export function guardarPerfil(
   nombreEntrada: string,
   consignas: unknown,
   db: DatabaseSync = dbCompartida(),
+  noche?: EntradaNoche | null,
 ): { perfil: Perfil; nuevo: boolean } {
   const nombre = nombreEntrada.trim().replace(/\s+/g, " ");
   if (!nombre) throw new PerfilInvalido("Pon un nombre al perfil.");
@@ -262,7 +423,13 @@ export function guardarPerfil(
     throw new PerfilInvalido(`«${nombre}» es un perfil predefinido; elige otro nombre.`);
   }
   const r = validarPerfil(consignas);
-  if (!r.ok) throw new PerfilInvalido("El perfil tiene valores fuera de rango; no se ha guardado.", r.detalles);
+  const rn = noche ? validarVarianteNoche(noche) : null;
+  if (!r.ok || (rn && !rn.ok && noche?.activa)) {
+    throw new PerfilInvalido("El perfil tiene valores fuera de rango; no se ha guardado.", [
+      ...(r.ok ? [] : r.detalles),
+      ...(rn && !rn.ok ? rn.detalles : []),
+    ]);
+  }
   const c = r.consignas;
   const valores = [
     c.humedad.objetivo_pct,
@@ -274,6 +441,7 @@ export function guardarPerfil(
     c.renovacion.duracion_s,
   ];
   const existente = db.prepare("SELECT id FROM perfiles WHERE nombre = ?").get(nombre) as { id: number } | undefined;
+  let id: number;
   if (existente) {
     db.prepare(
       `UPDATE perfiles
@@ -282,14 +450,42 @@ export function guardarPerfil(
               actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         WHERE id = ?`,
     ).run(nombre, ...valores, existente.id);
+    id = existente.id;
   } else {
-    db.prepare(
-      `INSERT INTO perfiles (nombre, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c,
-                             renovacion_periodo_s, renovacion_duracion_s)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(nombre, ...valores);
+    id = Number(
+      db
+        .prepare(
+          `INSERT INTO perfiles (nombre, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c,
+                                 renovacion_periodo_s, renovacion_duracion_s)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(nombre, ...valores).lastInsertRowid,
+    );
   }
-  const fila = db.prepare("SELECT * FROM perfiles WHERE nombre = ?").get(nombre) as unknown as FilaPerfil;
+  if (noche !== undefined) {
+    // Desactivada y con valores que no valen (el formulario sin rellenar): sin variante.
+    const v = rn?.ok ? rn.noche : null;
+    db.prepare(
+      `UPDATE perfiles
+          SET noche_activa = ?, noche_dia_desde_min = ?, noche_desde_min = ?, noche_hr_objetivo_pct = ?,
+              noche_hr_banda_pct = ?, noche_co2_maximo_ppm = ?, noche_t_objetivo_c = ?, noche_t_banda_c = ?,
+              noche_renovacion_periodo_s = ?, noche_renovacion_duracion_s = ?
+        WHERE id = ?`,
+    ).run(
+      v?.activa ? 1 : 0,
+      v?.dia_desde_min ?? null,
+      v?.noche_desde_min ?? null,
+      v?.consignas.humedad.objetivo_pct ?? null,
+      v?.consignas.humedad.banda_pct ?? null,
+      v?.consignas.co2.maximo_ppm ?? null,
+      v?.consignas.temperatura.objetivo_c ?? null,
+      v?.consignas.temperatura.banda_c ?? null,
+      v?.consignas.renovacion.periodo_s ?? null,
+      v?.consignas.renovacion.duracion_s ?? null,
+      id,
+    );
+  }
+  const fila = db.prepare("SELECT * FROM perfiles WHERE id = ?").get(id) as unknown as FilaPerfil;
   return { perfil: deFila(fila), nuevo: !existente };
 }
 

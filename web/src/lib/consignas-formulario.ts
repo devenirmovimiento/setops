@@ -99,6 +99,13 @@ export const GRUPOS: {
  * Grupos que rellena un perfil de cultivo. Los tiempos máximos son de la caja, no del
  * cultivo, y tampoco entran los campos `deLaCaja` de estos grupos (ráfaga y reposo).
  */
+/**
+ * Límite del ciclo día y noche de un perfil (src/lib/ciclo.ts), igual en la interfaz y en
+ * docs: el horario vive en la web, no en la placa.
+ */
+export const AVISO_LIMITE_CICLO =
+  "El horario del ciclo vive en la web, no en la placa: si la web está parada, la caja se queda con las últimas consignas que recibió, sean las de día o las de noche.";
+
 export const GRUPOS_PERFIL = ["humedad", "co2", "temperatura", "renovacion"] as const;
 export type ConsignasPerfil = Pick<Consignas, (typeof GRUPOS_PERFIL)[number]>;
 
@@ -277,6 +284,10 @@ const NOMBRES_EN_MOTIVO: Record<string, string> = {
  * «HR objetivo: debe estar entre 60 y 98 %».
  */
 export function mensajeDeDetalle(d: DetalleError): string {
+  // Variante de noche de un perfil (src/lib/perfiles.ts): sus horas y sus consignas.
+  if (d.campo === "noche.dia_desde") return `Empieza el día: ${d.motivo}`;
+  if (d.campo === "noche.noche_desde") return `Empieza la noche: ${d.motivo}`;
+  if (d.campo.startsWith("noche.")) return `De noche, ${mensajeDeDetalle({ ...d, campo: d.campo.slice("noche.".length) })}`;
   let motivo = d.motivo;
   for (const [clave, nombre] of Object.entries(NOMBRES_EN_MOTIVO)) motivo = motivo.split(clave).join(nombre);
   const c = POR_RUTA.get(d.campo);
