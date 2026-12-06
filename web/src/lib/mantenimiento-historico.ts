@@ -7,10 +7,13 @@
 // - Retención opcional (`SETOPS_RETENCION_DIAS`): una vez al día borra las filas por minuto
 //   más antiguas que esos días, en tandas pequeñas y solo de horas ya resumidas. Los
 //   agregados horarios no se borran nunca (salvo con la estación).
+// - Papelera (src/lib/papelera.ts): en esa misma pasada diaria se borra de verdad lo que
+//   lleva en ella más de 30 días. No depende de `SETOPS_RETENCION_DIAS`.
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { HORA_S, agregarHoras, inicioHora } from "./historico";
+import { purgarPapelera, type Purga } from "./papelera";
 
 /** Horas que resume cada lote del relleno. */
 export const HORAS_POR_LOTE = 24;
@@ -113,16 +116,19 @@ export async function aplicarRetencion(dias: number, o: OpcionesMantenimiento = 
 }
 
 /**
- * Una pasada de mantenimiento: relleno de los agregados y, si hay retención, el borrado.
- * Devuelve lo que ha hecho, para el registro.
+ * Una pasada de mantenimiento: la purga de la papelera, el relleno de los agregados y, si
+ * hay retención, el borrado. Devuelve lo que ha hecho, para el registro.
  */
 export async function mantenerHistorico(
   dias: number | null,
   o: OpcionesMantenimiento = {},
-): Promise<{ horas: number; borradas: number }> {
+): Promise<{ horas: number; borradas: number; papelera: Purga }> {
+  // Lo primero y aparte: es rápida y no tiene que esperar al relleno ni caer con él.
+  const { db, ahora } = opciones(o);
+  const papelera = purgarPapelera(Math.floor(ahora() / 1000), db);
   const horas = await rellenarAgregados(o);
   const borradas = dias === null ? 0 : await aplicarRetencion(dias, o);
-  return { horas, borradas };
+  return { horas, borradas, papelera };
 }
 
 const global_ = globalThis as unknown as { __setopsMantenimiento?: NodeJS.Timeout };
@@ -141,9 +147,15 @@ export function iniciarMantenimientoHistorico(): void {
   }
   const pasada = () =>
     void mantenerHistorico(dias)
-      .then(({ horas, borradas }) => {
+      .then(({ horas, borradas, papelera }) => {
         if (horas > 0 || borradas > 0) {
           console.log(`[setops] Histórico: ${horas} horas resumidas, ${borradas} lecturas por minuto borradas.`);
+        }
+        const purgado = papelera.tareas + papelera.anotaciones + papelera.fases;
+        if (purgado > 0) {
+          console.log(
+            `[setops] Papelera: borrado del todo lo de hace más de 30 días (${papelera.tareas} tareas, ${papelera.anotaciones} anotaciones con ${papelera.fotos} fotos y ${papelera.fases} cambios de fase).`,
+          );
         }
       })
       .catch((e: unknown) => console.warn(`[setops] Fallo en el mantenimiento del histórico: ${(e as Error).message}`));

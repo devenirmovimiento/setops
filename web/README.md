@@ -80,6 +80,28 @@ usa la imagen Docker; `SETOPS_DB` manda si están las dos. Un `DATABASE_URL` de 
 Las migraciones están en `src/lib/db/migraciones.ts`. Para cambiar el esquema se añade
 una al final con el siguiente número; las ya publicadas no se tocan.
 
+**Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, enlazada desde «Sistema»). Lo que
+se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
+**anotaciones del diario** (con sus fotos) y los **cambios de fase que se cancelan** desde
+la web se marcan con la columna `borrada_en` (segundos Unix; migración 25) y dejan de
+contar en todas partes: listas, totales cosechados, rendimiento, marcas de las gráficas,
+fase del cultivo, informe semanal, búsqueda, exportaciones CSV y la API de lectura. Al
+borrar sale abajo un aviso («Tarea borrada. Deshacer») durante 8 segundos (ver «Aviso
+temporal» en «Componentes compartidos»). En la papelera está lo borrado en los últimos 30
+días (`DIAS_PAPELERA`), por tipo, con **Recuperar** (lo deja como estaba) y **Borrar del
+todo** (con el modal de confirmación). Un cambio de fase recuperado vuelve a quedar
+pendiente, así que solo se recupera si el cultivo sigue en curso y su hora no pasó hace más
+de 24 h (el margen en el que el planificador aún lo aplica). Lo que lleva más de 30 días se
+borra solo, en la pasada diaria de mantenimiento del histórico
+(`src/lib/mantenimiento-historico.ts`, también al arrancar; no depende de
+`SETOPS_RETENCION_DIAS`). Las fotos de una anotación van dentro de la base y siguen en ella
+mientras la anotación está en la papelera (no se listan ni se sirven): se borran con ella al
+purgarla o al borrarla del todo, así que hasta entonces siguen ocupando sitio en la base y
+en sus copias. Lo irreversible sigue pidiendo confirmación y no pasa por la papelera: borrar
+un cultivo, quitar una estación (que se llevan también lo suyo de la papelera), una foto
+suelta, una receta o un perfil propio. Todo funciona sin JavaScript: cada botón es un
+formulario. Tests en `tests/papelera.test.ts`.
+
 **Copia de seguridad.** Con la web en marcha, descarga `GET /api/copia` (enlace
 «Descargar una copia de la base de datos» en **Sistema**, `/sistema`): es una copia coherente
 de todo el SQLite (estaciones, histórico y perfiles), hecha en caliente con
@@ -348,7 +370,7 @@ en `tests/componentes-compartidos.test.ts`.
 que enseña cada pieza compartida con sus variantes y con datos de ejemplo fijos: botones,
 insignias, `MensajeResultado`, `Ayuda`, `Vacio`, `NoDisponible`, avisos, `Seccion`,
 tarjetas, tabla, tabla de datos, campos de formulario, pestañas, panel derecho, modal de confirmación,
-lista de tareas, flujo de fases, minigráfica y gráfica. Es la referencia antes de hacer una
+aviso temporal, lista de tareas, flujo de fases, minigráfica y gráfica. Es la referencia antes de hacer una
 pantalla, y **lo nuevo que sea reutilizable se añade ahí**: una entrada en
 `src/app/sistema/componentes/secciones.ts` y su sección en `page.tsx`
 (`tests/catalogo.test.ts` falla si un componente de `compartidos.tsx` no sale). Nada de lo
@@ -362,6 +384,22 @@ desmontarse: atrapa el foco, deja el resto inerte y lo devuelve a donde estaba. 
 nuevo usa ese gancho y la clase `.dialogo`. `Resaltado` (`resaltado.tsx`) marca con
 `<mark class="resaltado">` lo buscado dentro de un texto, sin mirar acentos ni mayúsculas,
 y `<kbd class="atajo">` pinta una tecla.
+
+**Aviso temporal** (`src/app/componentes/aviso-temporal.tsx`, con su cookie en
+`src/lib/aviso-temporal.ts`): la frase corta que sale fija abajo tras una acción y se va
+sola a los 8 segundos (`DURACION_AVISO_MS`). Es para lo que se puede recuperar: en vez de
+preguntar antes de borrar, se borra y se ofrece **Deshacer**; lo que no se puede deshacer
+sigue con el modal de confirmación (`BotonConfirmar`, `dialogo-confirmar.tsx`). Una acción
+de servidor lo deja con `ponerAviso({ texto, deshacer?, error? })`
+(`src/lib/aviso-servidor.ts`), que lo guarda en la cookie `setops_aviso` (10 segundos,
+`httpOnly`); el layout lo pinta al repintar la página (`AvisoDeLaAccion`) dentro de
+`RegionAvisos`, una región `role="status"` que está siempre en la página, así que los
+lectores de pantalla lo anuncian al aparecer. Se puede cerrar antes, espera mientras tiene
+el ratón encima o el foco dentro, y con él a la vista la página deja sitio al final para que
+no tape lo último. Como va en una cookie y sus botones («Deshacer», «Cerrar») son
+formularios, sale y funciona igual sin JavaScript (entonces se queda hasta la siguiente
+página). Para un aviso que no viene de una acción de servidor, `AvisoTemporal` se usa
+directamente dentro de una `RegionAvisos`, como en el catálogo.
 
 **Tabla de datos** (`src/app/componentes/tabla.tsx`, con su estado en `src/lib/tabla.ts`):
 la tabla de cualquier lista que haya que ordenar, filtrar o paginar. No se arma a mano.
@@ -421,7 +459,7 @@ de lo que se toca de vez en cuando:
 |---|---|---|
 | **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha, el flujo de fases y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar |
-| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`) | El mantenimiento, la configuración y el registro de cada caja, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
 **Buscar (Ctrl+K).** Arriba de la barra está «Buscar», que abre la **paleta de comandos**
 (`src/app/componentes/paleta.tsx`); también se abre desde cualquier página con Ctrl+K (⌘K
@@ -1196,7 +1234,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   ligada a un cultivo o a una estación (se borra con ellos; la de un cultivo es también de su
   caja), tener fecha (un día, en `SETOPS_TZ`) y **repetirse** cada N días: al marcarla hecha
   se crea la siguiente, contando desde hoy. Se puede posponer un día o una semana, reabrir
-  y borrar. Se ven en `/tareas` (agrupadas en vencidas, hoy, próximas y sin fecha, con
+  y borrar (sin preguntar: va a la papelera y el aviso que sale ofrece deshacerlo; ver
+  «Papelera»). Se ven en `/tareas` (agrupadas en vencidas, hoy, próximas y sin fecha, con
   filtro por tipo y las hechas plegadas, en una tabla de datos), en el panel de inicio (las vencidas y las
   de los próximos tres días), en el Resumen de su cultivo y en el Mantenimiento de su
   estación. No son alertas: no notifican.
@@ -1390,7 +1429,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   máximos), apunta un cambio de fase en el diario y un evento en la estación. Si la
   estación no responde, lo reintenta en cada vuelta durante 24 h desde la hora
   programada y después la marca como fallida (con evento). Una programación pendiente
-  se puede cancelar; si el cultivo se cierra antes, se cancela sola. **Necesita la web
+  se puede cancelar (sin preguntar: sale de la lista, va a la papelera y se puede deshacer;
+  ver «Papelera»); si el cultivo se cierra antes, se cancela sola y queda en la lista como
+  cancelada. **Necesita la web
   encendida**: si está apagada a la hora programada, la caja sigue sola con las
   consignas que tenía (el control vive en el ESP32). Al volver a arrancar, lo vencido
   hace menos de 24 h se aplica y lo más antiguo queda como fallido, sin aplicarse tarde.
@@ -1882,7 +1923,9 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día, en pausa o sin respuesta, con la hora de los datos |
 | `src/lib/relleno-historial.ts` | Relleno de los huecos del histórico con el historial que guarda la estación (`/api/historial`) |
 | `src/lib/arranques.ts` | Eventos de los arranques de la placa que la web no había anotado (`/api/registro`) |
-| `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar y retención (`SETOPS_RETENCION_DIAS`) |
+| `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar, retención (`SETOPS_RETENCION_DIAS`) y purga diaria de la papelera |
+| `src/lib/papelera.ts`, `src/app/sistema/papelera/` | Papelera: lo borrado que se puede recuperar (tareas, anotaciones y cambios de fase cancelados), recuperarlo, borrarlo del todo y purgarlo a los 30 días |
+| `src/lib/aviso-temporal.ts`, `src/lib/aviso-servidor.ts` | El aviso temporal que deja una acción («Tarea borrada. Deshacer»): su cookie y cómo ponerlo |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |

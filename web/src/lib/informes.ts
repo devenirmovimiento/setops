@@ -227,7 +227,7 @@ export function informeSemanal(estacionId: number, semana: Semana, opciones: Opc
     const cosecha = db
       .prepare(
         `SELECT COALESCE(SUM(peso_g), 0) AS g, COUNT(*) AS n FROM anotaciones
-          WHERE cultivo_id = ? AND tipo = 'cosecha' AND ts >= ? AND ts < ?`,
+          WHERE cultivo_id = ? AND tipo = 'cosecha' AND borrada_en IS NULL AND ts >= ? AND ts < ?`,
       )
       .get(fila.id, semana.desde_s, hasta) as { g: number; n: number };
     const cerrado = fila.fin !== null && fila.fin < hasta;

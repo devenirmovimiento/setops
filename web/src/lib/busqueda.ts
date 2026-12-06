@@ -55,17 +55,19 @@ function condicion(campos: string, terminos: readonly string[]): { sql: string; 
 /** Las filas que coinciden, hasta `limite`, y cuántas hay en total. */
 function filasDe<T>(
   db: DatabaseSync,
-  consulta: { columnas: string; desde: string; campos: string; orden: string },
+  consulta: { columnas: string; desde: string; campos: string; orden: string; solo?: string },
   terminos: readonly string[],
   limite: number,
 ): { filas: T[]; total: number } {
   const c = condicion(consulta.campos, terminos);
+  // `solo`: una condición fija de la tabla (lo que está en la papelera no se busca).
+  const donde = consulta.solo ? `${consulta.solo} AND ${c.sql}` : c.sql;
   const total = Number(
-    (db.prepare(`SELECT COUNT(*) AS n FROM ${consulta.desde} WHERE ${c.sql}`).get(...c.parametros) as { n: number }).n,
+    (db.prepare(`SELECT COUNT(*) AS n FROM ${consulta.desde} WHERE ${donde}`).get(...c.parametros) as { n: number }).n,
   );
   if (total === 0) return { filas: [], total };
   const filas = db
-    .prepare(`SELECT ${consulta.columnas} FROM ${consulta.desde} WHERE ${c.sql} ORDER BY ${consulta.orden} LIMIT ?`)
+    .prepare(`SELECT ${consulta.columnas} FROM ${consulta.desde} WHERE ${donde} ORDER BY ${consulta.orden} LIMIT ?`)
     .all(...c.parametros, limite) as unknown as T[];
   return { filas, total };
 }
@@ -114,6 +116,7 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Sistema", href: "/sistema", claves: "copia de seguridad ajustes alertas avisos" },
   { titulo: "Cableado", href: "/cableado", claves: "esquema conexiones", detalle: "Sistema" },
   { titulo: "Catálogo de componentes", href: "/sistema/componentes", detalle: "Sistema" },
+  { titulo: "Papelera", href: "/sistema/papelera", detalle: "Sistema", claves: "borrado recuperar deshacer" },
 ];
 
 interface FilaCultivo {
@@ -277,6 +280,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
         columnas: "t.id, t.tipo, t.titulo, t.detalle, t.hecha_en, t.cultivo_id, c.nombre AS cultivo, e.nombre AS estacion",
         desde: "tareas t LEFT JOIN cultivos c ON c.id = t.cultivo_id LEFT JOIN estaciones e ON e.id = t.estacion_id",
         campos: "t.titulo || ' ' || t.detalle",
+        solo: "t.borrada_en IS NULL",
         // Las pendientes, primero y por fecha; después las hechas, de la más reciente a la más antigua.
         orden: "(t.hecha_en IS NOT NULL), (t.vence IS NULL), t.vence, t.hecha_en DESC, t.id DESC",
       },
@@ -349,6 +353,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
         columnas: "a.id, a.cultivo_id, a.ts, a.tipo, a.texto, c.nombre AS cultivo",
         desde: "anotaciones a JOIN cultivos c ON c.id = a.cultivo_id",
         campos: "a.texto",
+        solo: "a.borrada_en IS NULL",
         orden: "a.ts DESC, a.id DESC",
       },
       terminos,

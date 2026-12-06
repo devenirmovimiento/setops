@@ -89,6 +89,8 @@ export interface Anotacion {
   peso_g: number | null;
   /** Número de oleada (solo en cosechas), o `null`: las cosechas antiguas son «sin oleada». */
   oleada: number | null;
+  /** Segundos Unix en que se borró (está en la papelera, src/lib/papelera.ts); `null` si no. */
+  borrada_en: number | null;
 }
 
 export interface DatosCultivo {
@@ -389,8 +391,8 @@ export function buscarCultivo(id: number, db: DatabaseSync = dbCompartida()): Cu
 
 const SELECT_CON_TOTALES = `
   SELECT c.*, e.nombre AS estacion_nombre,
-         COALESCE((SELECT SUM(peso_g) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha'), 0) AS cosechado_g,
-         (SELECT COUNT(*) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha') AS cosechas
+         COALESCE((SELECT SUM(peso_g) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha' AND a.borrada_en IS NULL), 0) AS cosechado_g,
+         (SELECT COUNT(*) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha' AND a.borrada_en IS NULL) AS cosechas
     FROM cultivos c JOIN estaciones e ON e.id = c.estacion_id`;
 
 function conEficiencia(f: Omit<CultivoConTotales, "eficiencia_pct">): CultivoConTotales {
@@ -481,7 +483,7 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
 /** Número de la última oleada con alguna cosecha en el cultivo, o `null` si no hay ninguna con oleada. */
 export function ultimaOleada(cultivoId: number, db: DatabaseSync = dbCompartida()): number | null {
   const f = db
-    .prepare("SELECT MAX(oleada) AS n FROM anotaciones WHERE cultivo_id = ? AND tipo = 'cosecha'")
+    .prepare("SELECT MAX(oleada) AS n FROM anotaciones WHERE cultivo_id = ? AND tipo = 'cosecha' AND borrada_en IS NULL")
     .get(cultivoId) as { n: number | null };
   return f.n === null ? null : Number(f.n);
 }
@@ -563,7 +565,7 @@ export function rendimiento(
   const filas = db
     .prepare(
       `SELECT ts, tipo, texto, peso_g, oleada FROM anotaciones
-        WHERE cultivo_id = ? AND tipo IN ('fase', 'cosecha') ORDER BY ts, id`,
+        WHERE cultivo_id = ? AND tipo IN ('fase', 'cosecha') AND borrada_en IS NULL ORDER BY ts, id`,
     )
     .all(cultivoId) as unknown as Pick<Anotacion, "ts" | "tipo" | "texto" | "peso_g" | "oleada">[];
   const cosechas = filas.filter((f) => f.tipo === "cosecha");
@@ -620,18 +622,28 @@ export function rendimiento(
   };
 }
 
-/** Borra una anotación. Devuelve el cultivo al que pertenecía, o `null` si no existía. */
-export function eliminarAnotacion(id: number, db: DatabaseSync = dbCompartida()): number | null {
-  const f = db.prepare("SELECT cultivo_id FROM anotaciones WHERE id = ?").get(id) as { cultivo_id: number } | undefined;
+/**
+ * Borra una anotación: la manda, con sus fotos, a la papelera (src/lib/papelera.ts), de
+ * donde se recupera durante 30 días. Devuelve el cultivo al que pertenece, o `null` si no
+ * existía o ya estaba borrada.
+ */
+export function eliminarAnotacion(
+  id: number,
+  db: DatabaseSync = dbCompartida(),
+  ahora_s: number = Math.floor(Date.now() / 1000),
+): number | null {
+  const f = db.prepare("SELECT cultivo_id FROM anotaciones WHERE id = ? AND borrada_en IS NULL").get(id) as
+    | { cultivo_id: number }
+    | undefined;
   if (!f) return null;
-  db.prepare("DELETE FROM anotaciones WHERE id = ?").run(id);
+  db.prepare("UPDATE anotaciones SET borrada_en = ? WHERE id = ?").run(ahora_s, id);
   return f.cultivo_id;
 }
 
 /** Diario de un cultivo, del más reciente al más antiguo. */
 export function listarAnotaciones(cultivoId: number, db: DatabaseSync = dbCompartida()): Anotacion[] {
   return db
-    .prepare("SELECT * FROM anotaciones WHERE cultivo_id = ? ORDER BY ts DESC, id DESC")
+    .prepare("SELECT * FROM anotaciones WHERE cultivo_id = ? AND borrada_en IS NULL ORDER BY ts DESC, id DESC")
     .all(cultivoId) as unknown as Anotacion[];
 }
 
@@ -659,7 +671,7 @@ export function marcasCultivo(
     .prepare(
       `SELECT a.ts, a.tipo, a.texto, a.peso_g, c.nombre AS cultivo
          FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
-        WHERE a.tipo IN ('fase', 'cosecha') AND a.ts BETWEEN ? AND ?
+        WHERE a.tipo IN ('fase', 'cosecha') AND a.borrada_en IS NULL AND a.ts BETWEEN ? AND ?
           AND EXISTS (SELECT 1 FROM estancias s
                        WHERE s.cultivo_id = c.id AND s.estacion_id = ?
                          AND a.ts >= s.desde AND (s.hasta IS NULL OR a.ts < s.hasta OR (a.ts = s.hasta AND c.fin = s.hasta)))

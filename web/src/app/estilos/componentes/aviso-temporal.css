@@ -1,0 +1,74 @@
+/* 4. Componentes · Aviso temporal (`aviso-temporal.tsx`): la frase que sale abajo tras una acción, con «Deshacer». */
+
+/* La región viva: fija abajo y centrada, sin fondo propio. No recibe el ratón salvo en el
+   aviso, para no tapar lo que queda debajo. */
+.avisos-temporales {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--espacio-5);
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  padding: 0 var(--espacio-5);
+  pointer-events: none;
+}
+
+.aviso-temporal {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3) var(--espacio-4);
+  max-width: min(100%, 34rem);
+  padding: var(--espacio-3) var(--espacio-3) var(--espacio-3) var(--espacio-5);
+  background: var(--papel);
+  color: var(--tinta);
+  border: 1px solid var(--borde-campo);
+  border-left: 4px solid var(--musgo);
+  border-radius: var(--radio);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 14%, transparent);
+  font-size: var(--letra-pequena);
+  animation: entrar var(--mov) var(--curva);
+}
+
+.aviso-temporal-error {
+  border-left-color: var(--rojo);
+}
+
+.aviso-temporal p,
+.aviso-temporal form {
+  margin: 0;
+}
+
+.aviso-temporal-texto {
+  flex: 1 1 auto;
+}
+
+.aviso-temporal button.aviso-temporal-cerrar {
+  font-size: var(--letra-base);
+  line-height: 1;
+  text-decoration: none;
+}
+
+/* Con un aviso a la vista, la página deja sitio al final: lo último se puede subir por
+   encima de él y no queda tapado. */
+body:has(.avisos-temporales:not(.en-linea) .aviso-temporal) main {
+  padding-bottom: calc(var(--espacio-7) * 3);
+}
+
+/* En el catálogo, el ejemplo va en su sitio y no fijo abajo. */
+.avisos-temporales.en-linea {
+  position: static;
+  justify-items: start;
+  padding: 0;
+  margin-top: var(--espacio-3);
+  min-height: 3rem;
+}
+
+/* Botón de una fila de lista que actúa sin preguntar (borrar una anotación, cancelar un
+   cambio de fase): a la derecha, como el «Borrar…» que pregunta. */
+.evento > .accion-fila {
+  margin: 0;
+  justify-self: end;
+}

@@ -4,9 +4,11 @@ import { useState, type ReactNode } from "react";
 import { DialogoConfirmar } from "./dialogo-confirmar";
 
 /**
- * Botón que pregunta antes de hacer lo que no se puede deshacer (borrar una anotación, una
- * receta o un perfil propio, cancelar un cambio de fase) y envía un formulario a una acción
- * de servidor. Con JavaScript abre el modal de confirmación (dialogo-confirmar.tsx). Sin
+ * Botón que pregunta antes de hacer lo que no se puede deshacer (borrar un cultivo, una
+ * foto, una receta o un perfil propio, o borrar del todo algo de la papelera) y envía un
+ * formulario a una acción de servidor. Lo que sí se puede recuperar (una tarea, una
+ * anotación, un cambio de fase cancelado) no pregunta: va a la papelera y ofrece «Deshacer»
+ * (aviso-temporal.tsx). Con JavaScript abre el modal de confirmación (dialogo-confirmar.tsx). Sin
  * JavaScript sigue funcionando: es un `<details>` cuyo `summary` («Borrar…») despliega lo
  * que se pierde y el botón que envía.
  */
