@@ -12,9 +12,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Flujo de fases" };
 
 /**
- * El flujo de fases: cada receta dibujada como sus pasos, con los cultivos en curso
- * colocados en el paso en el que están (src/lib/flujo.ts). Un cultivo cambia de fase
- * arrastrándolo a otro paso, de su receta o de otra.
+ * El flujo de fases: cada receta dibujada como su grafo de fases (con ramas y vueltas), con
+ * los cultivos en curso colocados en la fase en la que están (src/lib/flujo.ts). Un cultivo
+ * cambia de fase arrastrándolo a otra, de su receta o de otra, o con los botones de las
+ * salidas a mano de su fase.
  */
 export default function Flujo() {
   const { carriles, sinReceta } = flujoDeCultivos(ahoraSegundos(), zonaHoraria());
@@ -27,8 +28,11 @@ export default function Flujo() {
       <header className="cabecera-panel">
         <h1>Flujo de fases</h1>
         <p className="resumen-portada">
-          Cada receta es un flujo: sus fases, en orden. Cada cultivo está en la fase que le toca; para cambiarlo de
-          fase, arrástralo a otro paso (o usa «Pasar a la fase…» en su página, pestaña Fases).
+          Cada receta es un flujo: sus fases y las flechas por las que se pasa de una a otra, con cuándo (por días, al
+          anotar una cosecha, a mano); las que vuelven atrás son arcos discontinuos con ↺. Cada cultivo está en la fase
+          que le toca. Para cambiarlo de fase, arrástralo a otra: se destacan las que siguen la receta, y si lo sueltas
+          en otra te avisa de que se salta el flujo. Las salidas a mano tienen además su botón en la tarjeta, y en su
+          página (pestaña Fases) está «Pasar a la fase…».
         </p>
       </header>
       <ArrastrarFases />
@@ -53,7 +57,7 @@ export default function Flujo() {
               </ul>
             </div>
           ) : null}
-          <FlujoReceta recetaId={c.receta.id} nombre={c.receta.nombre} nodos={c.nodos} arrastrable />
+          <FlujoReceta recetaId={c.receta.id} nombre={c.receta.nombre} nodos={c.nodos} transiciones={c.receta.transiciones} arrastrable />
         </section>
       ))}
 
@@ -78,7 +82,7 @@ export default function Flujo() {
           {sinCultivos.map((c) => (
             <section key={c.receta.id} className="carril-flujo" data-carril={c.receta.nombre}>
               <h3>{c.receta.nombre}</h3>
-              <FlujoReceta recetaId={c.receta.id} nombre={c.receta.nombre} nodos={c.nodos} arrastrable />
+              <FlujoReceta recetaId={c.receta.id} nombre={c.receta.nombre} nodos={c.nodos} transiciones={c.receta.transiciones} arrastrable />
             </section>
           ))}
           <p className="meta">

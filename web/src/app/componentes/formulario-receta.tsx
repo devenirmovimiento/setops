@@ -1,17 +1,19 @@
 "use client";
 
-// Alta y edición de una receta propia: nombre, descripción y hasta MAXIMO_FASES filas de
-// fase (las que se dejan en blanco no cuentan), cada una con sus tareas plantilla (las que se
-// crean al entrar un cultivo en la fase, src/lib/tareas-receta.ts). Funciona sin JavaScript:
-// es un formulario con una acción de servidor, y tras un error vuelve con lo que se había
-// escrito.
+// Alta y edición de una receta propia por formulario: nombre, descripción, hasta
+// MAXIMO_FASES filas de fase (las que se dejan en blanco no cuentan), cada una con sus tareas
+// plantilla (las que se crean al entrar un cultivo en la fase, src/lib/tareas-receta.ts), y
+// las transiciones entre fases (ramas y vueltas), una por fila. Es la alternativa completa al
+// editor visual (editor-receta.tsx), sin arrastrar nada, y funciona sin JavaScript: es un
+// formulario con una acción de servidor, y tras un error vuelve con lo que se había escrito.
 
 import { useActionState } from "react";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
-import { guardar, type EstadoReceta, type TareaEscrita, type ValoresReceta } from "../recetas/acciones";
+import { guardar, type EstadoReceta, type TareaEscrita, type TransicionEscrita, type ValoresReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
 
 const TAREA_VACIA: TareaEscrita = { titulo: "", tipo: "cultivo", dia: "", repetir: "" };
+const TRANSICION_VACIA: TransicionEscrita = { desde: "", a: "", condicion: "dias", hito_tipo: "", hito_marca: "", vueltas: "", nombre: "" };
 
 export function FormularioReceta({
   id,
@@ -21,6 +23,7 @@ export function FormularioReceta({
   diasMin,
   diasMax,
   filasTareas,
+  filasTransiciones,
 }: {
   /** Número de la receta propia que se edita; sin él, es un alta. */
   id?: number;
@@ -32,6 +35,8 @@ export function FormularioReceta({
   diasMax: number;
   /** Filas de tarea plantilla por fase. */
   filasTareas: number;
+  /** Filas de transición que se ofrecen. */
+  filasTransiciones: number;
 }) {
   const [estado, accion, enviando] = useActionState<EstadoReceta | null, FormData>(guardar, null);
   // Tras un error se pinta lo escrito; tras un alta correcta, el formulario vuelve vacío.
@@ -66,8 +71,9 @@ export function FormularioReceta({
         </div>
       </div>
       <p className="ayuda" id={campo("ayuda")}>
-        Las fases van en orden. Deja en blanco las filas que sobren. La duración va de {diasMin} a {diasMax} días; solo
-        la última fase puede ir sin ella (dura hasta que se cierre el cultivo).
+        Deja en blanco las filas que sobren. La duración va de {diasMin} a {diasMax} días. Sin transiciones (abajo), las
+        fases van en orden, cada una pasa a la siguiente al cumplir sus días y solo la última puede ir sin duración
+        (dura hasta que se cierre el cultivo).
       </p>
       {Array.from({ length: filas }, (_, i) => {
         const f = v.fases[i] ?? { nombre: "", perfil: "", dias: "" };
@@ -132,6 +138,12 @@ export function FormularioReceta({
           </fieldset>
         );
       })}
+      <Transiciones
+        valores={v.transiciones ?? []}
+        filas={filasTransiciones}
+        fases={Array.from({ length: filas }, (_, i) => v.fases[i]?.nombre.trim() || `Fase ${i + 1}`)}
+        campo={campo}
+      />
       <div className="fila">
         <button type="submit" disabled={enviando}>
           {enviando ? "Guardando…" : id === undefined ? "Guardar la receta" : "Guardar cambios"}
@@ -229,6 +241,113 @@ function TareasDeLaFase({
                 />
                 <span className="unidad">días</span>
               </span>
+            </div>
+          </div>
+        );
+      })}
+    </details>
+  );
+}
+
+/**
+ * Las transiciones entre fases, una por fila (plegadas si no hay ninguna): de qué fila de fase
+ * sale, a cuál llega, cuándo (por días, a mano o al anotar algo), con qué límite de vueltas y
+ * con qué nombre de rama. Dentro de cada fase, el orden de las filas es su prioridad.
+ */
+function Transiciones({
+  valores,
+  filas,
+  fases,
+  campo,
+}: {
+  valores: TransicionEscrita[];
+  filas: number;
+  /** Nombre de cada fila de fase, para los desplegables. */
+  fases: string[];
+  campo: (nombre: string) => string;
+}) {
+  const escritas = valores.filter((t) => t.desde || t.a).length;
+  const ayuda = campo("transiciones-ayuda");
+  return (
+    <details className="transiciones-receta" open={escritas > 0} data-transiciones-receta>
+      <summary>Transiciones: ramas y vueltas{escritas > 0 ? ` (${escritas})` : ""}</summary>
+      <p className="ayuda" id={ayuda}>
+        Para una receta que no es una lista: cada fila une dos fases. «Por días» pasa al acabar la fase de la que sale
+        (que necesita duración); «A mano», cuando alguien la pase (un botón en el cultivo); «Al anotar», al anotar en el
+        diario algo del tipo elegido o con esa palabra. Una fase puede tener varias salidas: se prueban en el orden de
+        las filas. Para volver a una anterior (otra oleada), pon un límite de vueltas. Deja en blanco las que sobren;
+        si las dejas todas, cada fase pasa a la siguiente por días.
+      </p>
+      {Array.from({ length: filas }, (_, k) => {
+        const t = valores[k] ?? TRANSICION_VACIA;
+        const id = (n: string) => campo(`tr-${k}-${n}`);
+        const nombre = (n: string) => `tr_${k}_${n}`;
+        const opciones = fases.map((f, i) => (
+          <option key={i} value={i}>
+            {i + 1}. {f}
+          </option>
+        ));
+        return (
+          <div key={k} className="campos transicion-escrita" role="group" aria-label={`Transición ${k + 1}`}>
+            <div className="campo">
+              <label htmlFor={id("desde")}>Sale de</label>
+              <select id={id("desde")} name={nombre("desde")} defaultValue={t.desde} aria-describedby={ayuda}>
+                <option value="">—</option>
+                {opciones}
+              </select>
+            </div>
+            <div className="campo">
+              <label htmlFor={id("a")}>Llega a</label>
+              <select id={id("a")} name={nombre("a")} defaultValue={t.a}>
+                <option value="">—</option>
+                {opciones}
+              </select>
+            </div>
+            <div className="campo">
+              <label htmlFor={id("condicion")}>Cuándo</label>
+              <select id={id("condicion")} name={nombre("condicion")} defaultValue={t.condicion || "dias"}>
+                <option value="dias">Por días</option>
+                <option value="manual">A mano</option>
+                <option value="hito">Al anotar</option>
+              </select>
+            </div>
+            <div className="campo">
+              <label htmlFor={id("hito-tipo")}>Qué anotar</label>
+              <select id={id("hito-tipo")} name={nombre("hito_tipo")} defaultValue={t.hito_tipo}>
+                <option value="">Cualquier anotación</option>
+                <option value="cosecha">Una cosecha</option>
+                <option value="nota">Una nota</option>
+                <option value="incidencia">Una incidencia</option>
+              </select>
+            </div>
+            <div className="campo">
+              <label htmlFor={id("hito-marca")}>Con la palabra</label>
+              <input id={id("hito-marca")} name={nombre("hito_marca")} defaultValue={t.hito_marca} maxLength={40} autoComplete="off" />
+            </div>
+            <div className="campo">
+              <label htmlFor={id("vueltas")}>Vueltas máx.</label>
+              <input
+                id={id("vueltas")}
+                name={nombre("vueltas")}
+                type="number"
+                min={1}
+                max={20}
+                step={1}
+                defaultValue={t.vueltas}
+                inputMode="numeric"
+                autoComplete="off"
+              />
+            </div>
+            <div className="campo">
+              <label htmlFor={id("nombre")}>Nombre de la rama</label>
+              <input
+                id={id("nombre")}
+                name={nombre("nombre")}
+                defaultValue={t.nombre}
+                maxLength={40}
+                placeholder={k === 0 ? "Otra oleada" : undefined}
+                autoComplete="off"
+              />
             </div>
           </div>
         );

@@ -44,6 +44,11 @@ export interface CultivoEnFlujo {
    * que está en ella); `null` si no está en ninguna de la receta.
    */
   fase: { dia: number; de: number | null; estado: Programacion["estado"]; vuelta: number; hasta: string | null } | null;
+  /**
+   * Salidas «a mano» de su fase que se pueden seguir ya (con el índice de la transición en
+   * la receta): en /flujo, un botón por cada una, sin arrastrar.
+   */
+  salidas?: { transicion: number; fase: string; rama: string }[];
 }
 
 /** Una salida de un paso, para enseñarla en lista: «→ Reposo, al anotar una cosecha (Otra oleada)». */
@@ -144,6 +149,10 @@ export function flujoDeCultivos(ahora_s: number, zona: string, db: DatabaseSync 
         conFase && linea?.actual
           ? { dia: linea.actual.dia, de: linea.actual.de, estado: linea.actual.estado, vuelta: linea.actual.vuelta, hasta: linea.actual.hasta }
           : null,
+      salidas:
+        conFase && linea
+          ? linea.enEspera.filter((x) => x.condicion === "manual").map((x) => ({ transicion: x.transicion, fase: x.fase, rama: x.rama }))
+          : [],
     });
     const carril = receta ? carriles.get(receta.id) : undefined;
     if (!carril) {

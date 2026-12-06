@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Editor visual de recetas y flujo con ramas: `/flujo` y la pestaña Fases dibujan el grafo
+  de cada receta (fases por niveles, de arriba abajo en el móvil, y flechas con su
+  condición; las vueltas, como arcos discontinuos con ↺). Al arrastrar un cultivo se
+  destacan las fases a las que lleva la suya, y soltarlo en otra avisa de que se salta el
+  flujo; las salidas a mano tienen su botón en cada tarjeta. En `/recetas`, las propias se
+  editan sobre el dibujo (añadir, renombrar, mover y quitar fases, unirlas y elegir cada
+  condición), con los errores y avisos a la vista y «Deshacer»; el formulario, que
+  funciona sin JavaScript, edita también las transiciones. Las predefinidas se pueden
+  duplicar para adaptarlas, y cada receta enseña la vista previa de su calendario.
 - Recetas con ramas, bucles y condiciones de paso: una receta es un grafo de fases con
   transiciones por días, a mano o al anotar un hito (una cosecha, o una anotación de un
   tipo o con una marca como «primordios»); una fase puede tener varias salidas y volver a

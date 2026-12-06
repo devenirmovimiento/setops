@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
+import type { Borrador } from "@/lib/editor-receta";
+import { nodosDeReceta } from "@/lib/flujo";
+import { previsualizar } from "@/lib/grafo-receta";
 import { listarPerfiles } from "@/lib/perfiles";
 import {
   DIAS_FASE,
   MAXIMO_FASES,
+  MAXIMO_SALIDAS,
   MAXIMO_TAREAS_FASE,
   RECETAS_PREDEFINIDAS,
   anclaReceta,
@@ -18,10 +23,14 @@ import {
 } from "@/lib/recetas";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
+import { instanteLocal, zonaHoraria } from "@/lib/zona-horaria";
 import { BotonConfirmar } from "../componentes/boton-confirmar";
+import { EditorReceta } from "../componentes/editor-receta";
+import { FlujoReceta } from "../componentes/flujo-receta";
 import { FormularioReceta } from "../componentes/formulario-receta";
 import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
-import { borrar } from "./acciones";
+import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
+import { borrar, duplicar, type ValoresReceta } from "./acciones";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +44,7 @@ function textoPlantilla(t: PlantillaTarea): string {
 }
 
 function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, string> }) {
-  // Con ramas, cada fase dice sus salidas en lista (el dibujo del grafo llega con el editor).
+  // Con ramas, cada fase dice además sus salidas en lista (y encima va el dibujo).
   const lineal = esLineal(receta);
   return (
     <ol className="fases-receta">
@@ -75,12 +84,123 @@ function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, str
   );
 }
 
-/** Recetas de cultivo: las predefinidas y las propias, con su alta, edición y borrado. */
-export default function Recetas() {
+/** Filas de transición del formulario: las que tiene y unas cuantas más en blanco. */
+const filasTransiciones = (escritas: number) => Math.min(MAXIMO_FASES * MAXIMO_SALIDAS, Math.max(8, escritas + 4));
+
+/** Una receta como valores del formulario; las transiciones, solo si no es una lista. */
+function valoresDe(r: Receta): ValoresReceta {
+  return {
+    nombre: r.nombre,
+    descripcion: r.descripcion,
+    fases: r.fases.map((f) => ({
+      nombre: f.nombre,
+      perfil: f.perfil,
+      dias: f.dias === null ? "" : String(f.dias),
+      tareas: (f.tareas ?? []).map((t) => ({
+        titulo: t.titulo,
+        tipo: t.tipo,
+        dia: String(t.dia),
+        repetir: t.repetir_dias === null ? "" : String(t.repetir_dias),
+      })),
+    })),
+    transiciones: esLineal(r)
+      ? []
+      : r.transiciones.map((t) => ({
+          desde: String(t.desde),
+          a: String(t.a),
+          condicion: t.condicion,
+          hito_tipo: t.hito?.tipo ?? "",
+          hito_marca: t.hito?.marca ?? "",
+          vueltas: t.max_vueltas === null ? "" : String(t.max_vueltas),
+          nombre: t.nombre,
+        })),
+  };
+}
+
+/**
+ * La vista previa del calendario de una receta, plegada: con la fecha pedida en la URL
+ * (`?previa=<id>&desde=AAAA-MM-DD`, un formulario GET que funciona sin JavaScript) o con hoy.
+ */
+function PreviaDeReceta({ receta, desde, abierta, zona }: { receta: Receta; desde: string; abierta: boolean; zona: string }) {
+  const [a, m, d] = desde.split("-").map(Number);
+  const ancla = anclaReceta(receta.id);
+  return (
+    <details className="vista-previa" open={abierta} data-previa-de={receta.nombre}>
+      <summary>Vista previa del calendario</summary>
+      <form method="get" action={`/recetas#${ancla}`} className="fila">
+        <input type="hidden" name="previa" value={receta.id} />
+        <label htmlFor={`${ancla}-desde`}>Empezando el</label>
+        <input id={`${ancla}-desde`} type="date" name="desde" defaultValue={desde} required />
+        <button type="submit" className="secundario pequeno">
+          Ver
+        </button>
+      </form>
+      <VistaPreviaReceta previa={previsualizar(receta, instanteLocal(a, m, d, 12, zona), zona)} zona={zona} />
+    </details>
+  );
+}
+
+/** Botón para duplicar una receta como propia y adaptarla. */
+function Duplicar({ receta, texto }: { receta: Receta; texto: string }) {
+  return (
+    <form action={duplicar} className="duplicar-receta">
+      <input type="hidden" name="receta" value={receta.id} />
+      <button type="submit" className="secundario pequeno">
+        {texto}
+      </button>
+    </form>
+  );
+}
+
+/** El dibujo de una receta con ramas (las lineales se leen bien en la lista). */
+function Dibujo({ receta, perfiles }: { receta: Receta; perfiles: Map<string, string> }) {
+  if (esLineal(receta)) return null;
+  return (
+    <FlujoReceta
+      recetaId={receta.id}
+      nombre={receta.nombre}
+      nodos={nodosDeReceta(receta, perfiles)}
+      transiciones={receta.transiciones}
+    />
+  );
+}
+
+type Parametros = Record<string, string | string[] | undefined>;
+
+/**
+ * Recetas de cultivo: las predefinidas (que se pueden duplicar para adaptarlas) y las propias,
+ * con su editor visual, su formulario, su vista previa y su borrado.
+ */
+export default async function Recetas({ searchParams }: { searchParams?: Promise<Parametros> } = {}) {
+  const parametros: Parametros = (await searchParams) ?? {};
+  const uno = (k: string) => (typeof parametros[k] === "string" ? (parametros[k] as string) : null);
+  const editar = uno("editar");
+  const previaPedida = uno("previa");
+  const zona = zonaHoraria();
+  const hoy = fechaFormulario(ahoraSegundos(), zona);
+  const desdePedido = /^\d{4}-\d{2}-\d{2}$/.test(uno("desde") ?? "") ? uno("desde")! : null;
+  const desdeDe = (r: Receta) => (previaPedida === r.id && desdePedido ? desdePedido : hoy);
+
   const perfiles = listarPerfiles().map((p) => ({ id: p.id, nombre: p.nombre }));
   const nombres = new Map(perfiles.map((p) => [p.id, p.nombre]));
   const propias = listarRecetasPropias();
   const comunes = { perfiles, filas: MAXIMO_FASES, diasMin: DIAS_FASE.min, diasMax: DIAS_FASE.max, filasTareas: MAXIMO_TAREAS_FASE };
+  const delEditor = {
+    perfiles,
+    maximoFases: MAXIMO_FASES,
+    maximoSalidas: MAXIMO_SALIDAS,
+    diasMin: DIAS_FASE.min,
+    diasMax: DIAS_FASE.max,
+    zona,
+    hoy,
+  };
+  const perfilInicial = perfiles.find((p) => p.id === "predefinido:incubacion")?.id ?? perfiles[0]?.id ?? "";
+  const nueva: Borrador = {
+    nombre: "",
+    descripcion: "",
+    fases: [{ nombre: "Incubación", perfil: perfilInicial, dias: 14, tareas: [] }],
+    transiciones: [],
+  };
 
   return (
     <>
@@ -100,12 +220,16 @@ export default function Recetas() {
           si sale de la fase, las que aún no tocaban van a la papelera.
         </p>
         <h2>Predefinidas</h2>
+        <p className="ayuda-seccion">No se pueden cambiar: para adaptar una, duplícala y edita la copia en «Propias».</p>
         <ul className="cultivos recetas">
           {RECETAS_PREDEFINIDAS.map((r) => (
             <li key={r.id} id={anclaReceta(r.id)} className="tarjeta" data-receta={r.nombre}>
               <h3>{r.nombre}</h3>
               <p className="meta">{r.descripcion}</p>
+              <Dibujo receta={r} perfiles={nombres} />
               <Fases receta={r} perfiles={nombres} />
+              <PreviaDeReceta receta={r} desde={desdeDe(r)} abierta={previaPedida === r.id} zona={zona} />
+              <Duplicar receta={r} texto="Duplicar para adaptarla" />
             </li>
           ))}
         </ul>
@@ -119,39 +243,40 @@ export default function Recetas() {
           <ul className="cultivos recetas">
             {propias.map((r) => {
               const id = idPropio(r.id)!;
+              const valores = valoresDe(r);
               return (
                 <li key={r.id} id={anclaReceta(r.id)} className="tarjeta" data-receta={r.nombre}>
                   <h3>{r.nombre}</h3>
                   {r.descripcion ? <p className="meta">{r.descripcion}</p> : null}
+                  <Dibujo receta={r} perfiles={nombres} />
                   <Fases receta={r} perfiles={nombres} />
-                  <details className="editar-cultivo">
+                  <PreviaDeReceta receta={r} desde={desdeDe(r)} abierta={previaPedida === r.id} zona={zona} />
+                  <details className="editar-cultivo editar-receta" open={editar === String(id)} data-editar-receta={id}>
                     <summary>Editar</summary>
-                    <FormularioReceta
+                    <EditorReceta
                       id={id}
-                      valores={{
-                        nombre: r.nombre,
-                        descripcion: r.descripcion,
-                        fases: r.fases.map((f) => ({
-                          nombre: f.nombre,
-                          perfil: f.perfil,
-                          dias: f.dias === null ? "" : String(f.dias),
-                          tareas: (f.tareas ?? []).map((t) => ({
-                            titulo: t.titulo,
-                            tipo: t.tipo,
-                            dia: String(t.dia),
-                            repetir: t.repetir_dias === null ? "" : String(t.repetir_dias),
-                          })),
-                        })),
-                      }}
-                      {...comunes}
+                      inicial={{ nombre: r.nombre, descripcion: r.descripcion, fases: r.fases, transiciones: r.transiciones }}
+                      {...delEditor}
                     />
+                    <details className="formulario-alternativo">
+                      <summary>Editar con el formulario (sin arrastrar)</summary>
+                      <FormularioReceta
+                        id={id}
+                        valores={valores}
+                        filasTransiciones={filasTransiciones(valores.transiciones?.length ?? 0)}
+                        {...comunes}
+                      />
+                    </details>
                   </details>
-                  <BotonConfirmar
-                    accion={borrar}
-                    campos={{ id }}
-                    objeto={`la receta «${r.nombre}»`}
-                    aviso="Se borra la receta con sus fases. Los cultivos que ya se empezaron con ella no cambian. No se puede deshacer."
-                  />
+                  <div className="fila acciones-receta">
+                    <Duplicar receta={r} texto="Duplicar" />
+                    <BotonConfirmar
+                      accion={borrar}
+                      campos={{ id }}
+                      objeto={`la receta «${r.nombre}»`}
+                      aviso="Se borra la receta con sus fases. Los cultivos que ya se empezaron con ella no cambian. No se puede deshacer."
+                    />
+                  </div>
                 </li>
               );
             })}
@@ -165,7 +290,15 @@ export default function Recetas() {
 
       <section id="nueva">
         <h2>Nueva receta</h2>
-        <FormularioReceta valores={{ nombre: "", descripcion: "", fases: [] }} {...comunes} />
+        <EditorReceta inicial={nueva} {...delEditor} />
+        <details className="formulario-alternativo">
+          <summary>Crearla con el formulario (sin arrastrar)</summary>
+          <FormularioReceta
+            valores={{ nombre: "", descripcion: "", fases: [], transiciones: [] }}
+            filasTransiciones={filasTransiciones(0)}
+            {...comunes}
+          />
+        </details>
       </section>
     </>
   );

@@ -331,24 +331,40 @@ export function FormularioCambioFase({
 export function FormularioSalidas({
   cultivoId,
   salidas,
+  compacto = false,
 }: {
   cultivoId: number;
   salidas: { transicion: number; fase: string; rama: string; condicion: "manual" | "hito"; texto: string }[];
+  /** En la tarjeta de un cultivo (/flujo): solo los botones, sin la explicación. */
+  compacto?: boolean;
 }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(seguirSalida, null);
   return (
-    <form action={accion} className="formulario-cultivo" data-formulario="salidas">
+    <form action={accion} className={compacto ? "formulario-cultivo salidas-compactas" : "formulario-cultivo"} data-formulario="salidas">
       <input type="hidden" name="cultivo" value={cultivoId} />
-      <p className="meta">Esta fase no acaba por días. Sigue cuando toque:</p>
+      {compacto ? null : <p className="meta">Esta fase no acaba por días. Sigue cuando toque:</p>}
       <ul className="salidas-fase">
         {salidas.map((s) => (
           <li key={s.transicion} data-salida={s.fase}>
-            <button type="submit" name="transicion" value={s.transicion} className="secundario" disabled={enviando}>
-              {s.rama ? `${s.rama}: ` : ""}pasar a «{s.fase}»
-            </button>{" "}
-            <span className="meta">
-              {s.condicion === "hito" ? `(o solo, ${s.texto})` : "(a mano)"}
-            </span>
+            <button
+              type="submit"
+              name="transicion"
+              value={s.transicion}
+              className={compacto ? "secundario pequeno" : "secundario"}
+              disabled={enviando}
+              aria-label={s.rama ? `${s.rama}: pasar a «${s.fase}»` : undefined}
+            >
+              {s.rama || `Pasar a «${s.fase}»`}
+            </button>
+            {compacto ? null : (
+              <>
+                {" "}
+                <span className="meta">
+                  {s.rama ? `(pasa a «${s.fase}», ` : "("}
+                  {s.condicion === "hito" ? `o solo, ${s.texto})` : "a mano)"}
+                </span>
+              </>
+            )}
           </li>
         ))}
       </ul>
