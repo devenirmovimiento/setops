@@ -10,5 +10,8 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, "tests/e2e/**"],
     environment: "node",
     setupFiles: ["./tests/aislar-base.ts"],
+    // Con los 111 archivos en paralelo, alguno de los pesados (las horas simuladas del motor
+    // de alertas, el catálogo entero) pasa de los 5 s por defecto en una máquina cargada.
+    testTimeout: 20_000,
   },
 });
