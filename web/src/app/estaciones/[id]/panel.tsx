@@ -789,7 +789,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           {fuera ? <InsigniaFueraDeServicio /> : null}
           <EstadoConexion conexion={conexion} />
         </div>
-        <AutoRefresco segundos={5} datos={ahora} zona={zona} />
+        <AutoRefresco segundos={5} datos={ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
       </header>
 
       {actualizacionPendiente && !estacion.ota_auto ? (

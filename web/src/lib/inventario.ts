@@ -17,6 +17,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { avisarCambio } from "./en-vivo-servidor";
 import {
   CATEGORIAS_INSUMO,
   CANTIDAD_MAXIMA,
@@ -297,6 +298,7 @@ export function retirarInsumo(
     if (Number(r.changes) === 0) return false;
     if (retirar) {
       db.prepare("UPDATE tareas SET borrada_en = ? WHERE insumo_id = ? AND hecha_en IS NULL AND borrada_en IS NULL").run(ahora_s, id);
+      avisarCambio({ tipo: "tarea" });
     } else {
       revisarCompra(id, zona, ahora_s, db);
     }

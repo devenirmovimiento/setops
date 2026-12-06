@@ -7,6 +7,7 @@ import { NOMBRES_ACTUADOR, type Ajustes, type CalibracionCo2, type Consignas } f
 import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
 import { CAMPOS, formatearValor } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
+import { avisarCambio } from "./en-vivo-servidor";
 
 export type GravedadEvento = "info" | "aviso" | "grave";
 
@@ -77,7 +78,9 @@ export function anotarEvento(
       evento.datos ? JSON.stringify(evento.datos) : null,
       estacionId,
     );
-  return Number(r.changes) > 0 ? Number(r.lastInsertRowid) : null;
+  if (Number(r.changes) === 0) return null;
+  avisarCambio({ tipo: "evento", estacion: estacionId });
+  return Number(r.lastInsertRowid);
 }
 
 function leerDatos(json: string | null): Record<string, unknown> | null {

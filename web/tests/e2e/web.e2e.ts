@@ -929,6 +929,36 @@ describe("web contra el simulador", () => {
     expect(cookies.has("setops_aviso")).toBe(false);
   });
 
+  it("el flujo de eventos avisa de cada lectura nueva del recolector, sin que se almacene", async () => {
+    const control = new AbortController();
+    try {
+      const r = await e.pedir("/api/eventos", { signal: control.signal });
+      expect(r.status).toBe(200);
+      expect(r.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+      expect(r.headers.get("cache-control")).toContain("no-transform");
+      expect(r.headers.get("x-accel-buffering")).toBe("no");
+      expect(r.headers.get("content-encoding")).toBeNull();
+      const lector = r.body!.getReader();
+      const dec = new TextDecoder();
+      let texto = "";
+      const fin = Date.now() + 25_000;
+      // El recolector sondea cada 10 s: en ese tiempo llega una lectura de cada caja.
+      while (!(texto.includes(`"estacion":${e.estaciones.caja1.id}`) && texto.includes(`"estacion":${e.estaciones.caja2.id}`))) {
+        if (Date.now() > fin) throw new Error(`Sin lecturas en el flujo. Recibido: ${texto}`);
+        const { value, done } = await lector.read();
+        if (done) throw new Error(`El flujo se ha cerrado. Recibido: ${texto}`);
+        texto += dec.decode(value, { stream: true });
+      }
+      expect(texto.startsWith("event: hola\n")).toBe(true);
+      expect(texto).toContain(`data: {"tipo":"lectura","estacion":${e.estaciones.caja1.id}}`);
+    } finally {
+      control.abort();
+    }
+    // Las páginas en vivo dicen el modo de partida (sin JavaScript, el de siempre).
+    expect(await html("/")).toContain('data-modo="periodico"');
+    expect(await html(rutaPaginaCultivo(cultivoId, "resumen"))).toMatch(/<section id="estado"[^>]*>.*?data-refresco="activo"/s);
+  }, 40_000);
+
   it("las respuestas llevan las cabeceras de seguridad, sin HSTS, y la web no se indexa", async () => {
     for (const ruta of ["/", `/estaciones/${e.estaciones.caja1.id}`, "/api/salud", "/no-existe"]) {
       const r = await e.pedir(ruta);

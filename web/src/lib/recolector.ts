@@ -28,6 +28,7 @@ import {
   type RegistroArranques,
 } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
+import { avisarCambio } from "./en-vivo-servidor";
 import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
 import {
   anotarEvento,
@@ -512,6 +513,8 @@ export class Recolector {
       vivo.avisoGrave = { tipo: "error_guardado", grave: true, mensaje };
     }
     this.vivos.set(estacion.id, vivo);
+    // Las pestañas con la actualización en vivo piden la página (src/lib/en-vivo-servidor.ts).
+    avisarCambio({ tipo: "lectura", estacion: estacion.id });
     this.rellenarSiToca(estacion, info?.capacidades ?? estacion.capacidades, cliente, estado);
     this.leerRegistroSiToca(estacion, cliente, estado);
     return vivo;
@@ -665,6 +668,7 @@ export class Recolector {
     const previa = seg.conexion;
     seg.conexion = nueva;
     if (previa === null || nueva === null || nueva === previa) return;
+    avisarCambio({ tipo: "conexion", estacion: estacionId });
     if (nueva === "desconectada") {
       this.anotar(estacionId, {
         tipo: "desconexion",
@@ -839,6 +843,7 @@ export class Recolector {
     const mensaje = `En esta dirección responde otra estación (${nombre}, ${mac})`;
     const seg = this.seguimiento(estacion.id);
     if (seg.otraMac !== mac) {
+      avisarCambio({ tipo: "conexion", estacion: estacion.id });
       this.anotar(estacion.id, {
         tipo: "otra_estacion",
         gravedad: "grave",

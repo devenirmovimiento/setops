@@ -169,7 +169,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 - [x] Ciclo día y noche de consignas
 - [x] Reglas: cuando pasa algo, crear una tarea, avisar o anotar
-- [ ] Actualización en vivo sin recargar (SSE)
+- [x] Actualización en vivo sin recargar (SSE)
 - [ ] API de lectura ampliada y generador de configuración para Home Assistant
 
 ## Ola 17: experiencia

@@ -95,6 +95,7 @@ import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../componentes/g
 import { valoresOrigen } from "@/lib/origen-formulario";
 import { GaleriaDiario, type FotoVista } from "../../componentes/galeria-diario";
 import { CompararFotos } from "../../componentes/comparar-fotos";
+import { AutoRefresco } from "../../componentes/auto-refresco";
 import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
 import { ascendencia, avisoHermanos, descendencia, hermanos, opcionesOrigen } from "@/lib/genealogia";
 
@@ -497,7 +498,17 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
 
       {pintadas.has("estado") ? (
         <section id="estado" className="como-va" data-como-va>
-          <h2>Cómo va</h2>
+          <div className="titulo-seccion">
+            <h2>Cómo va</h2>
+            {enCurso ? (
+              <AutoRefresco
+                segundos={5}
+                datos={ahora_s * 1000}
+                zona={zona}
+                ambito={{ estaciones: [cultivo.estacion_id], cultivos: [cultivo.id] }}
+              />
+            ) : null}
+          </div>
           {!enCurso ? (
             <p className="meta">
               Cultivo cerrado. Su clima por fases y lo cosechado por oleada están en{" "}

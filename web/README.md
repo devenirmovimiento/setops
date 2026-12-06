@@ -823,6 +823,37 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   refresco pregunta al servidor con un `HEAD` al manifiesto, que no cuesta nada: si no
   contesta no refresca, porque un refresco que falla por la red hace que Next cargue la
   página entera y el navegador se quede en su pantalla de error en vez de avisar.
+
+  **En vivo.** Con JavaScript, el indicador abre además un flujo de eventos del servidor
+  (`GET /api/eventos`, `text/event-stream`, solo con sesión) y deja de pedir la página por
+  tiempo: la pide (`router.refresh()`) cuando el servidor avisa de algo que afecta a lo
+  que se ve, como mucho una vez cada 5 s, y no pide nada si no hay nada nuevo. Avisan el
+  recolector (cada lectura nueva de una caja, un cambio de conexión), el motor de alertas
+  (salta o se resuelve una), el registro de una estación y lo que cambia otra pestaña (una
+  tarea, una anotación, un cambio de fase, algo recuperado de la papelera). Los avisos son
+  pequeños, `{"tipo":"lectura","estacion":1}`: qué ha cambiado y de quién, nunca los
+  datos, que siguen saliendo de los componentes de servidor. Cada página dice de qué
+  depende (la ficha de una estación y la de su placa, de esa estación; «Cómo va» de un
+  cultivo, del cultivo y de su caja; la portada y las listas, de todo). El indicador dice
+  el modo: «En vivo · datos de las 14:05:09» o «Se actualiza cada 5 s · …» (atributo
+  `data-modo`). Si el flujo no se puede abrir, se cierra, o no llega nada en 35 s (el
+  servidor manda un latido cada 15 s; un proxy que almacena la respuesta la deja abierta
+  y muda), vuelve al refresco periódico y reintenta con espera creciente (2 s, 4 s, 8 s…
+  hasta 1 min); con el saludo del servidor (`event: hola`) vuelve a «En vivo». Con la
+  pestaña oculta o en pausa el flujo se cierra, y al volver se reabre y se pide la página
+  una vez. Cada sesión puede tener 4 flujos abiertos a la vez (16 en total sin
+  contraseña); el siguiente recibe 429 y esa pestaña sigue con el refresco periódico.
+  Cuando caduca la sesión, el flujo se cierra en el siguiente latido. Lógica en
+  `src/lib/en-vivo.ts` (cliente) y `src/lib/en-vivo-servidor.ts` (ruta y tablón de
+  avisos).
+
+  **Detrás de un proxy inverso.** La respuesta lleva `Cache-Control: no-cache, no-store,
+  no-transform` (ni se guarda ni se comprime: Next tampoco la comprime) y
+  `X-Accel-Buffering: no`, que basta para nginx. Caddy y Traefik (el de Coolify) pasan
+  `text/event-stream` sin almacenarlo ni comprimirlo de serie. En cualquier proxy, lo que
+  hace falta es que no almacene ni comprima `/api/eventos` y que su tiempo de espera de
+  lectura sea mayor que el latido (15 s). Si no se cumple, no se rompe nada: la web lo
+  detecta y sigue con el refresco cada 5 s.
 - **El panel, en cinco subpáginas con una lista lateral.** El panel de una estación ya no
   es una sola página larga. Cada subpágina lleva unos grupos de secciones:
 
@@ -2596,7 +2627,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/historico.ts` | Lecturas por minuto y resúmenes por hora: guardarlos y leerlos agregados por rango, y la caché del panel |
 | `src/lib/ajustes-en-cache.ts` | Ajustes de la instalación del panel, guardados un minuto por estación para no pedirlos a la placa en cada refresco |
-| `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día, en pausa o sin respuesta, con la hora de los datos |
+| `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día (en vivo o cada 5 s), en pausa o sin respuesta, con la hora de los datos |
+| `src/lib/en-vivo.ts`, `src/lib/en-vivo-servidor.ts`, `src/app/api/eventos/` | Actualización en vivo: avisos del servidor por un flujo de eventos, con vuelta atrás al refresco periódico |
 | `src/lib/relleno-historial.ts` | Relleno de los huecos del histórico con el historial que guarda la estación (`/api/historial`) |
 | `src/lib/arranques.ts` | Eventos de los arranques de la placa que la web no había anotado (`/api/registro`) |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar, retención (`SETOPS_RETENCION_DIAS`) y purga diaria de la papelera |
