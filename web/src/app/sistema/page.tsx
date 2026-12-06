@@ -18,6 +18,8 @@ import { leerHoraResumen } from "@/lib/resumen-tareas";
 import { headers } from "next/headers";
 import { RUTA_CALENDARIO_ICS, tokenApiConfigurado } from "@/lib/api-v1-acceso";
 import { CopiarDireccion } from "./copiar-direccion";
+import { leerDireccionQr, origenDeCabeceras } from "@/lib/etiquetas";
+import { FormularioDireccionQr } from "../componentes/formularios-etiquetas";
 
 // Cuenta estaciones y alertas en cada visita.
 export const dynamic = "force-dynamic";
@@ -31,11 +33,7 @@ function haceDesdeAhora(t_s: number): string {
 
 /** Origen de la web tal como la abre el navegador (tras un proxy, el que dice él), o `null`. */
 async function origenDeLaPeticion(): Promise<string | null> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  if (!host || !/^[\w.\-:[\]]+$/.test(host)) return null;
-  const proto = h.get("x-forwarded-proto")?.split(",")[0].trim() === "https" ? "https" : "http";
-  return `${proto}://${host}`;
+  return origenDeCabeceras(await headers());
 }
 
 /**
@@ -247,6 +245,16 @@ export default async function Sistema({
           <code>&amp;caja=</code> o <code>&amp;cultivo=</code> para suscribirte solo a una parte, con los mismos filtros
           que la página.
         </p>
+      </section>
+
+      <section id="etiquetas" data-seccion-sistema="etiquetas">
+        <h2>Etiquetas con QR</h2>
+        <p className="ayuda-seccion">
+          Cada cultivo y cada caja tiene una etiqueta imprimible con un QR que abre su página (
+          <Link href="/cultivos/etiquetas">hoja de etiquetas</Link>). El QR se genera en la propia web, sin servicios de
+          fuera, y lleva esta dirección:
+        </p>
+        <FormularioDireccionQr guardada={leerDireccionQr()} actual={origen} />
       </section>
 
       <section id="papelera" data-seccion-sistema="papelera">

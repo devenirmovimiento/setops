@@ -721,6 +721,26 @@ export const MIGRACIONES: Migracion[] = [
        WHERE fase IS NOT NULL;
     `,
   },
+  {
+    id: 32,
+    nombre: "origen de los cultivos (genealogía de lotes)",
+    sql: `
+      -- De dónde viene un cultivo (src/lib/genealogia.ts): de otro cultivo de la web
+      -- (origen_cultivo_id, con origen_relacion 'inoculo' si se inoculó con él o 'division'
+      -- si es una división suya) o de un lote externo descrito a mano (proveedor, referencia
+      -- del grano o de la cepa y fecha del lote, en segundos Unix). Las dos cosas no van
+      -- juntas, y sin ninguna el cultivo no dice su origen. Sin ciclos: lo comprueba la web.
+      -- Al borrar un cultivo, sus hijos pasan a colgar del origen que tenía él (lo hace
+      -- eliminarCultivo); el SET NULL es solo la red por si se borra por otro camino.
+      ALTER TABLE cultivos ADD COLUMN origen_cultivo_id INTEGER REFERENCES cultivos(id) ON DELETE SET NULL;
+      ALTER TABLE cultivos ADD COLUMN origen_relacion TEXT
+        CHECK (origen_relacion IS NULL OR origen_relacion IN ('inoculo', 'division'));
+      ALTER TABLE cultivos ADD COLUMN lote_proveedor TEXT NOT NULL DEFAULT '';
+      ALTER TABLE cultivos ADD COLUMN lote_referencia TEXT NOT NULL DEFAULT '';
+      ALTER TABLE cultivos ADD COLUMN lote_fecha INTEGER;
+      CREATE INDEX cultivos_origen ON cultivos (origen_cultivo_id) WHERE origen_cultivo_id IS NOT NULL;
+    `,
+  },
 ];
 
 /**

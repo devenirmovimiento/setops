@@ -53,6 +53,15 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             {fila("Estación", (c) => c.cultivo.estacion_nombre)}
             {fila("Especie", (c) => c.cultivo.especie || SIN_DATO)}
             {fila("Sustrato", (c) => c.cultivo.sustrato || SIN_DATO)}
+            {fila("Origen", (c) => c.origen ?? SIN_DATO)}
+            {fila("Linaje", (c) =>
+              c.linaje.raiz.id === c.cultivo.id ? (
+                "el primero del suyo"
+              ) : (
+                <Link href={`/cultivos/${c.linaje.raiz.id}`}>{c.linaje.raiz.nombre}</Link>
+              ),
+            )}
+            {fila("Lote de origen", (c) => c.linaje.lote?.nombre ?? SIN_DATO)}
             {fila("Duración", (c) => `${dias(c.duracion_dias)}${c.cultivo.fin === null ? " (en curso)" : ""}`)}
             {fila("Hasta la primera cosecha", (c) =>
               c.primera_cosecha_dias === null ? "sin cosechas" : dias(c.primera_cosecha_dias),
@@ -60,6 +69,7 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             {fila("Cosechado", (c) => gramos(c.cultivo.cosechado_g))}
             {fila("Cosechas", (c) => String(c.cultivo.cosechas))}
             {fila("Eficiencia biológica", (c) => porcentaje(c.cultivo.eficiencia_pct) ?? "sin peso de sustrato")}
+            {fila("Incidencias", (c) => String(c.incidencias))}
             {fila("Humedad", (c) => <Medida e={c.clima.humedad} decimales={1} unidad="%" />)}
             {fila("Humedad en consigna", (c) => <EnConsigna e={c.clima.humedad} recortado={c.clima.recortado} />)}
             {fila("Temperatura", (c) => <Medida e={c.clima.temperatura} decimales={1} unidad="°C" />)}

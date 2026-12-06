@@ -47,6 +47,11 @@
   --cable-violeta: #7a4ea3;
   --cable-gris: #6f675b;
   --cable-marron: #7a4a2b;
+  /* Etiquetas con QR (componentes/etiquetas.css): papel blanco y tinta negra en los dos
+     temas, sin par oscuro. Un QR invertido (claro sobre oscuro) no lo leen todos los
+     móviles, y la hoja es una vista previa de lo que sale de la impresora. */
+  --etiqueta-papel: #fff;
+  --etiqueta-tinta: #000;
   /* Escalas de letra, espaciado y radio (web/README.md, «Estilos»). Fuera de :root no se
      escriben medidas sueltas de esas tres cosas: lo comprueba tests/escalas.test.ts. */
   --letra-minima: 0.75rem;

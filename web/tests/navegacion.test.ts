@@ -317,12 +317,13 @@ describe("Migas", () => {
 });
 
 describe("subnavegación de Cultivos", () => {
-  it("Cultivos | Recetas | Especies | Comparar, con la actual marcada", () => {
+  it("Cultivos | Recetas | Especies | Comparar | Etiquetas, con la actual marcada", () => {
     for (const [actual, texto] of [
       ["cultivos", "Cultivos"],
       ["recetas", "Recetas"],
       ["especies", "Especies"],
       ["comparar", "Comparar"],
+      ["etiquetas", "Etiquetas"],
     ] as const) {
       const html = renderToStaticMarkup(createElement(SubnavegacionCultivos, { actual }));
       expect(html).toMatch(/^<nav class="subnavegacion" aria-label="Páginas de Cultivos">/);
@@ -331,6 +332,7 @@ describe("subnavegación de Cultivos", () => {
         ["/recetas", "Recetas"],
         ["/especies", "Especies"],
         ["/cultivos/comparar", "Comparar"],
+        ["/cultivos/etiquetas", "Etiquetas"],
       ]);
       expect([...html.matchAll(/<a[^>]*aria-current="page"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1])).toEqual([texto]);
     }
@@ -443,11 +445,11 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(proximosPasos(1)).toHaveLength(1);
   });
 
-  it("Sistema tiene sus nueve secciones, con el alta, los canales, el informe, el precio del kWh, la copia, el calendario, la papelera y los enlaces a Cableado y al catálogo", async () => {
+  it("Sistema tiene sus diez secciones, con el alta, los canales, el informe, el precio del kWh, la copia, el calendario, las etiquetas, la papelera y los enlaces a Cableado y al catálogo", async () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = pintar(await Sistema());
     const titulos = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Calendario en otras aplicaciones", "Papelera", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Calendario en otras aplicaciones", "Etiquetas con QR", "Papelera", "Montaje", "Para tocar el código"]);
     expect(html).toContain('href="/sistema/papelera"');
     expect(html).toContain('href="/sistema/componentes"');
     expect(html).toContain("Hay 1 estación dada de alta.");

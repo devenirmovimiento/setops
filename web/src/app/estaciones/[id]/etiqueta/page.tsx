@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import Link from "@/app/componentes/enlace";
+import { notFound } from "next/navigation";
+import { buscarEstacion } from "@/lib/estaciones";
+import { FORMATOS_ETIQUETA, etiquetaEstacion, leerCopias, leerFormatoEtiqueta } from "@/lib/etiquetas";
+import { baseQrDeLaPeticion } from "@/lib/etiquetas-servidor";
+import { Ayuda } from "../../../componentes/compartidos";
+import { HojasEtiquetas, OpcionesImpresion } from "../../../componentes/etiquetas";
+import { Migas } from "../../../componentes/migas";
+
+export const dynamic = "force-dynamic";
+
+type Parametros = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function estacionPedida(id: string) {
+  return /^\d+$/.test(id) ? buscarEstacion(Number(id)) : null;
+}
+
+export async function generateMetadata({ params }: Pick<Parametros, "params">): Promise<Metadata> {
+  const estacion = estacionPedida((await params).id);
+  return { title: estacion ? `Etiqueta · ${estacion.nombre} · Estaciones` : "Estación no encontrada" };
+}
+
+/** Etiqueta imprimible de una estación (`?formato=` y `?copias=`), con el QR que abre su panel. */
+export default async function EtiquetaEstacion({ params, searchParams }: Parametros) {
+  const estacion = estacionPedida((await params).id);
+  if (!estacion) notFound();
+  const parametros = await searchParams;
+  const formato = leerFormatoEtiqueta(parametros.formato);
+  const copias = leerCopias(parametros.copias, formato);
+  const datos = etiquetaEstacion(estacion, await baseQrDeLaPeticion());
+  const ruta = `/estaciones/${estacion.id}/etiqueta`;
+
+  return (
+    <>
+      <Migas
+        niveles={[
+          { texto: "Estaciones", href: "/estaciones" },
+          { texto: estacion.nombre, href: `/estaciones/${estacion.id}` },
+          { texto: "Etiqueta" },
+        ]}
+      />
+      <section className="pantalla-etiquetas">
+        <h1>Etiqueta de «{estacion.nombre}»</h1>
+        <Ayuda>
+          Para pegarla en la caja: al escanear el QR se abre su panel. El QR lleva <code>{datos.url}</code>; si desde el
+          móvil la web tiene otra dirección, cámbiala en <Link href="/sistema#etiquetas">Sistema</Link>.
+        </Ayuda>
+        <OpcionesImpresion accion={ruta} formato={formato} formatos={FORMATOS_ETIQUETA} copias={copias} />
+      </section>
+      <HojasEtiquetas etiquetas={Array.from({ length: copias }, () => datos)} formato={formato} />
+    </>
+  );
+}

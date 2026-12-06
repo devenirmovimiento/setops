@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
-import { compararCultivos, leerIdsComparar } from "@/lib/comparar";
+import { MAXIMO_COMPARAR, compararCultivos, leerIdsComparar } from "@/lib/comparar";
+import { gruposDeOrigen } from "@/lib/genealogia";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -120,6 +121,39 @@ function FormularioElegir({ elegidos, ahora_s, zona }: { elegidos: number[]; aho
         <button type="submit">Comparar</button>
         <span className="meta">Marca de dos a cuatro cultivos.</span>
       </form>
+      <PorOrigen />
     </section>
+  );
+}
+
+/**
+ * Atajos para comparar los de un mismo linaje o un mismo lote de origen (src/lib/genealogia.ts):
+ * sirve para ver si una cepa o un proveedor rinden mejor o se contaminan más.
+ */
+function PorOrigen() {
+  const grupos = gruposDeOrigen();
+  if (grupos.length === 0) return null;
+  return (
+    <div className="comparar-por-origen" data-comparar-por-origen>
+      <h3>Por linaje o lote de origen</h3>
+      <ul>
+        {grupos.map((g) => (
+          <li key={`${g.tipo}-${g.clave}`} data-grupo-origen={g.tipo}>
+            <Link href={`/cultivos/comparar?ids=${g.ids.slice(0, MAXIMO_COMPARAR).join(",")}`}>
+              {g.tipo === "linaje" ? `Linaje de «${g.nombre}»` : `Lote ${g.nombre}`}
+            </Link>
+            <span className="meta">
+              {" "}
+              · {g.ids.length} cultivos
+              {g.ids.length > MAXIMO_COMPARAR ? ` (se comparan los ${MAXIMO_COMPARAR} más recientes)` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="meta">
+        Para todos a la vez, con medias por grupo, <Link href="/rendimiento?agrupar=linaje#grupos">Rendimiento por linaje</Link> o{" "}
+        <Link href="/rendimiento?agrupar=lote#grupos">por lote de origen</Link>.
+      </p>
+    </div>
   );
 }

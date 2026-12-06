@@ -189,3 +189,84 @@
 .editar-cultivo summary {
   margin-bottom: var(--espacio-4);
 }
+
+/* Trazabilidad (componentes/genealogia.tsx): el origen y el linaje en el resumen, el aviso de
+   los hermanos de un cultivo contaminado y, al llegar desde el QR, lo que se hace con el
+   bloque delante. */
+.linaje-cultivo {
+  display: grid;
+  gap: var(--espacio-3);
+  margin-top: var(--espacio-5);
+}
+
+.linaje-cultivo h3 {
+  margin: 0;
+  font-size: var(--letra-base);
+}
+
+.genealogia ol,
+.genealogia ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.genealogia li {
+  position: relative;
+  padding-left: var(--espacio-5);
+  border-left: 2px solid var(--borde);
+  padding-block: var(--espacio-1);
+}
+
+.genealogia .ascendencia > li:first-child {
+  border-left-color: transparent;
+}
+
+.genealogia ul {
+  margin-top: var(--espacio-1);
+}
+
+.genealogia .este-cultivo {
+  border-left-color: var(--musgo);
+}
+
+.relacion-linaje {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.aviso-hermanos {
+  display: grid;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-5);
+}
+
+.aviso-hermanos p {
+  margin: 0;
+}
+
+.acciones-qr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.acciones-qr .meta {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Los tres del mismo tamaño, grandes para el dedo (a.boton.secundario los haría pequeños). */
+.acciones-qr a.boton,
+.acciones-qr label.boton {
+  font-size: var(--letra-base);
+  padding: var(--espacio-4) var(--espacio-6);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.comparar-por-origen ul {
+  padding-left: var(--espacio-5);
+}

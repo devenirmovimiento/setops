@@ -23,6 +23,7 @@ import {
 import { CampoFotos } from "./campo-fotos";
 import { CamposGasto, propuestaDeGasto, type InsumoDelAlta } from "./formularios-inventario";
 import { MensajeResultado } from "./compartidos";
+import type { ValoresOrigen } from "@/lib/origen-formulario";
 
 export interface ValoresCultivo {
   id?: number;
@@ -34,7 +35,10 @@ export interface ValoresCultivo {
   /** `AAAA-MM-DD`. */
   inicio: string;
   notas: string;
+  /** De dónde viene (src/lib/genealogia.ts). Sin `origen`, el formulario no enseña el campo. */
+  origen?: ValoresOrigen;
 }
+
 
 /** Alta (con selector de estación) o edición de un cultivo. */
 export function FormularioCultivo({
@@ -43,6 +47,7 @@ export function FormularioCultivo({
   recetas,
   insumos = [],
   consumos = {},
+  origenes = [],
 }: {
   valores: ValoresCultivo;
   /** Solo en el alta: los insumos en uso, para descontar lo que gasta (src/lib/inventario.ts). */
@@ -53,6 +58,8 @@ export function FormularioCultivo({
   recetas?: { id: string; nombre: string; resumen: string }[];
   /** Solo en el alta: estaciones donde se puede empezar un cultivo. */
   estaciones?: { id: number; nombre: string; ocupada: string | null }[];
+  /** Cultivos de los que puede venir (en la edición, sin él ni los que salen de él). */
+  origenes?: { id: number; nombre: string; detalle: string }[];
 }) {
   const alta = valores.id === undefined;
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(alta ? crear : editar, null);
@@ -205,6 +212,7 @@ export function FormularioCultivo({
           </div>
         ) : null}
       </div>
+      {valores.origen ? <CamposOrigen valores={valores.origen} origenes={origenes} sufijo={sufijo} /> : null}
       <div className="campo">
         <label htmlFor={id("notas")}>Notas</label>
         <textarea id={id("notas")} name="notas" defaultValue={valores.notas} maxLength={2000} rows={3} />
@@ -227,7 +235,111 @@ export function FormularioCultivo({
   );
 }
 
-/** Cierre de un cultivo en curso. */
+/**
+ * De dónde viene el cultivo: sin indicar, otro cultivo de la web (inoculado con él o división
+ * suya) o un lote externo (proveedor, referencia y fecha). Solo se ven los campos del elegido;
+ * los demás no se envían.
+ */
+function CamposOrigen({
+  valores,
+  origenes,
+  sufijo,
+}: {
+  valores: ValoresOrigen;
+  origenes: { id: number; nombre: string; detalle: string }[];
+  sufijo: string;
+}) {
+  const [tipo, setTipo] = useState(valores.tipo);
+  const id = (campo: string) => `${campo}-${sufijo}`;
+  return (
+    <fieldset className="campos-origen" data-origen={tipo || "sin"}>
+      <legend>Origen</legend>
+      <div className="tipos-origen">
+        {(
+          [
+            ["", "Sin indicar"],
+            ["cultivo", "Otro cultivo"],
+            ["lote", "Lote externo"],
+          ] as const
+        ).map(([valor, texto]) => (
+          <label key={valor} className="casilla">
+            <input
+              type="radio"
+              name="origen_tipo"
+              value={valor}
+              checked={tipo === valor}
+              onChange={() => setTipo(valor)}
+              disabled={valor === "cultivo" && origenes.length === 0 && valores.tipo !== "cultivo"}
+            />
+            <span>{texto}</span>
+          </label>
+        ))}
+      </div>
+      {tipo === "cultivo" ? (
+        <div className="campos">
+          <div className="campo">
+            <label htmlFor={id("origen-relacion")}>Cómo</label>
+            <select id={id("origen-relacion")} name="origen_relacion" defaultValue={valores.relacion}>
+              <option value="inoculo">Inoculado con</option>
+              <option value="division">División de</option>
+            </select>
+          </div>
+          <div className="campo">
+            <label htmlFor={id("origen-cultivo")}>Cultivo</label>
+            <select id={id("origen-cultivo")} name="origen_cultivo" defaultValue={valores.cultivo ?? ""} required>
+              <option value="" disabled>
+                Elige uno
+              </option>
+              {origenes.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nombre} ({o.detalle})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      ) : tipo === "lote" ? (
+        <div className="campos">
+          <div className="campo">
+            <label htmlFor={id("lote-proveedor")}>Proveedor</label>
+            <input
+              id={id("lote-proveedor")}
+              name="lote_proveedor"
+              defaultValue={valores.proveedor}
+              maxLength={80}
+              placeholder="Micelios del Norte"
+              autoComplete="off"
+            />
+          </div>
+          <div className="campo">
+            <label htmlFor={id("lote-referencia")}>Referencia</label>
+            <input
+              id={id("lote-referencia")}
+              name="lote_referencia"
+              defaultValue={valores.referencia}
+              maxLength={80}
+              placeholder="Grano PO-2211, cepa HK35"
+              autoComplete="off"
+              aria-describedby={id("ayuda-lote")}
+            />
+          </div>
+          <div className="campo">
+            <label htmlFor={id("lote-fecha")}>Fecha del lote</label>
+            <input id={id("lote-fecha")} name="lote_fecha" type="date" defaultValue={valores.fecha} />
+          </div>
+        </div>
+      ) : null}
+      <small className="ayuda" id={id("ayuda-lote")}>
+        {tipo === "lote"
+          ? "Al menos el proveedor o la referencia. Los cultivos con el mismo proveedor y referencia son hermanos: si uno se contamina, se avisa de los demás."
+          : tipo === "cultivo"
+            ? "Sirve para ver su linaje y, si uno se contamina, avisar de los que vienen del mismo."
+            : "Opcional: de qué cultivo o de qué lote comprado viene, para seguir su linaje."}
+      </small>
+    </fieldset>
+  );
+}
+
 /** Traslado a otra caja: destino y, si no es ahora, cuándo fue. */
 export function FormularioTraslado({
   id,
@@ -455,9 +567,18 @@ const CAMPOS_ANOTACION: Record<string, { etiqueta: string; ejemplo: string; ayud
  * hay ninguna, o empezar la siguiente) delante del comentario. La fecha, vacía, es ahora.
  * Tras anotar, el formulario vuelve entero a «Nota»: el tipo y sus campos, no solo el texto.
  */
-export function FormularioAnotacion({ cultivoId, ultimaOleada }: { cultivoId: number; ultimaOleada: number | null }) {
+export function FormularioAnotacion({
+  cultivoId,
+  ultimaOleada,
+  tipoInicial = "nota",
+}: {
+  cultivoId: number;
+  ultimaOleada: number | null;
+  /** El tipo con el que se abre (p. ej. «cosecha» al llegar desde el QR de la etiqueta). */
+  tipoInicial?: string;
+}) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(anotarEnDiario, null);
-  const [tipo, setTipo] = useState("nota");
+  const [tipo, setTipo] = useState(Object.hasOwn(CAMPOS_ANOTACION, tipoInicial) ? tipoInicial : "nota");
   // Mientras el navegador reduce las fotos elegidas no se puede enviar (campo-fotos.tsx).
   const [reduciendo, setReduciendo] = useState(false);
   // Al anotar bien, React vacía los campos del formulario pero no este estado: sin esto el

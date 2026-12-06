@@ -8,6 +8,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { cultivoConTotales, diasTranscurridos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { estadisticasCultivo, tramosCultivo, type EstadisticasIntervalo, type VariableClima } from "./estadisticas";
+import { textoOrigen } from "./etiquetas";
+import { ascendencia, linajes, type Linaje } from "./genealogia";
 import { inicioHora } from "./historico";
 
 export const MINIMO_COMPARAR = 2;
@@ -139,6 +141,12 @@ export interface CultivoComparado {
   /** Estadísticas del clima de todo el cultivo (del inicio al cierre o a ahora). */
   clima: EstadisticasIntervalo;
   medias: MediaDiaria[];
+  /** De dónde viene, en una frase («Inoculado con «X»», «Lote: …»), o `null` si no lo dice. */
+  origen: string | null;
+  /** El primero de su cadena de origen y su lote externo (src/lib/genealogia.ts). */
+  linaje: Linaje;
+  /** Anotaciones de incidencia (contaminación, plagas, fallos). */
+  incidencias: number;
 }
 
 export type Comparacion =
@@ -163,6 +171,11 @@ export function compararCultivos(
           : `No existen los cultivos n.º ${faltan.join(", ")}: puede que se hayan borrado.`,
     };
   }
+  const linajeDe = linajes(db);
+  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  const incidencias = db.prepare(
+    "SELECT COUNT(*) AS n FROM anotaciones WHERE cultivo_id = ? AND tipo = 'incidencia' AND borrada_en IS NULL",
+  );
   return {
     tipo: "valida",
     cultivos: cultivos.map(({ c }) => {
@@ -175,6 +188,9 @@ export function compararCultivos(
         clima: estadisticasCultivo(cultivo, cultivo.inicio, hasta, db),
         // La hora en la que cae el cierre cuenta entera, como en las estadísticas.
         medias: mediasDiarias(cultivo, hasta, zona, db),
+        origen: textoOrigen(cultivo, ascendencia(cultivo.id, db), fecha),
+        linaje: linajeDe.get(cultivo.id) ?? { raiz: { id: cultivo.id, nombre: cultivo.nombre }, lote: null },
+        incidencias: Number((incidencias.get(cultivo.id) as { n: number }).n),
       };
     }),
   };

@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Trazabilidad: un cultivo puede decir de dónde sale (de otro cultivo, inoculado o como
+  división, o de un lote externo con proveedor, referencia y fecha), sin ciclos, y su
+  resumen enseña la ascendencia y la descendencia con enlaces. Un cultivo contaminado
+  avisa de sus hermanos y ofrece crearles una tarea de revisión. `/rendimiento` y
+  Comparar agrupan por linaje o por lote de origen. Etiquetas imprimibles con QR para
+  cada cultivo y cada estación (`/cultivos/<id>/etiqueta`, `/estaciones/<id>/etiqueta` y
+  la hoja `/cultivos/etiquetas`), en adhesivas A4 comunes o papel para recortar; el QR lo
+  genera la propia web, con la dirección de la página o la fijada en `/sistema`, y abre el
+  cultivo con Anotar, Hacer una foto y Apuntar una cosecha delante (migración 32).
 - Editor visual de recetas y flujo con ramas: `/flujo` y la pestaña Fases dibujan el grafo
   de cada receta (fases por niveles, de arriba abajo en el móvil, y flechas con su
   condición; las vueltas, como arcos discontinuos con ↺). Al arrastrar un cultivo se

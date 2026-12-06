@@ -2,7 +2,8 @@
 // cultivos, para ver qué funciona mejor. Reúne lo que ya calcula cada cultivo
 // (`rendimiento` de src/lib/cultivos.ts: oleadas, eficiencia, días hasta la primera
 // cosecha) y el clima de su fructificación (src/lib/estadisticas.ts), y lo agrupa por
-// especie, receta o caja.
+// especie, receta, caja, linaje o lote de origen (src/lib/genealogia.ts): lo último sirve
+// para ver si una cepa o un proveedor rinden mejor o se contaminan más.
 //
 // Reglas para no engañar con pocos datos:
 // - Las medias de un grupo (eficiencia, gramos por oleada, oleadas) son de sus cultivos
@@ -20,6 +21,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { diasTranscurridos, leerFecha, listarCultivos, rendimiento, type CultivoConTotales, type Rendimiento } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { estadisticasCultivo, fasesCultivo, FASE_INICIAL, VARIABLES_CLIMA, type VariableClima } from "./estadisticas";
+import { linajes, type Linaje } from "./genealogia";
 import { normalizar, type ParametrosPagina } from "./tabla";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 
@@ -34,8 +36,14 @@ export const MAXIMO_SEMANAS = 78;
 /** Con un rango de cosechas de hasta estos días, por defecto se agrupa por semanas. */
 const DIAS_PARA_SEMANAS = 120;
 
-export type Agrupacion = "especie" | "receta" | "caja";
-export const AGRUPACIONES: Record<Agrupacion, string> = { especie: "Por especie", receta: "Por receta", caja: "Por caja" };
+export type Agrupacion = "especie" | "receta" | "caja" | "linaje" | "lote";
+export const AGRUPACIONES: Record<Agrupacion, string> = {
+  especie: "Por especie",
+  receta: "Por receta",
+  caja: "Por caja",
+  linaje: "Por linaje",
+  lote: "Por lote de origen",
+};
 
 export type Periodo = "semana" | "mes";
 
@@ -44,6 +52,7 @@ export const SIN_ESPECIE = "_sin";
 export const NOMBRE_SIN_ESPECIE = "Sin especie";
 export const NOMBRE_SIN_RECETA = "Sin receta";
 export const NOMBRE_OTRAS_ESPECIES = "Otras especies";
+export const NOMBRE_SIN_LOTE = "Sin lote externo";
 
 export interface FiltrosRendimiento {
   /** `AAAA-MM-DD`, o `null` sin filtro. */
@@ -137,6 +146,8 @@ export interface FichaRendimiento {
   incidencias: number;
   /** Sus cosechas, por fecha. */
   cosechas: CosechaTablero[];
+  /** El primero de su cadena de origen (él mismo si no viene de otro) y el lote externo de éste. */
+  linaje: Linaje;
 }
 
 /** Clave y nombre de la especie de un cultivo, para filtrar y agrupar. */
@@ -184,6 +195,7 @@ export function fichasRendimiento(
         .all() as { cultivo_id: number; n: number }[]
     ).map((f) => [Number(f.cultivo_id), Number(f.n)]),
   );
+  const linajeDe = linajes(db);
   const estancias = new Map<number, FilaEstancia[]>();
   for (const f of db
     .prepare(
@@ -217,6 +229,7 @@ export function fichasRendimiento(
       gramos_por_oleada: oleadas > 0 && r.total_g > 0 ? r.total_g / oleadas : null,
       incidencias: incidencias.get(c.id) ?? 0,
       cosechas: propias,
+      linaje: linajeDe.get(c.id) ?? { raiz: { id: c.id, nombre: c.nombre }, lote: null },
     };
   });
 }
@@ -313,10 +326,15 @@ function claveGrupo(f: FichaRendimiento, por: Agrupacion): { clave: string; nomb
     const r = f.cultivo.receta?.trim();
     return r ? { clave: r, nombre: r } : { clave: "_sin", nombre: NOMBRE_SIN_RECETA };
   }
+  if (por === "linaje") return { clave: String(f.linaje.raiz.id), nombre: f.linaje.raiz.nombre };
+  if (por === "lote") return f.linaje.lote ?? { clave: "_sin", nombre: NOMBRE_SIN_LOTE };
   return { clave: String(f.caja.id), nombre: f.caja.nombre };
 }
 
-/** Los cultivos agrupados por especie, receta o caja, del grupo con más cultivos al que menos. */
+/**
+ * Los cultivos agrupados por especie, receta, caja, linaje (el primero de su cadena de
+ * origen) o lote externo de origen, del grupo con más cultivos al que menos.
+ */
 export function agruparFichas(fichas: readonly FichaRendimiento[], por: Agrupacion): GrupoRendimiento[] {
   const grupos = new Map<string, { nombre: string; fichas: FichaRendimiento[] }>();
   for (const f of fichas) {
