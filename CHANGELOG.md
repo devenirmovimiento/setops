@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Actualización en vivo sin recargar: las pantallas con datos en vivo (portada, estaciones,
+  ficha de una estación y de su placa, «Cómo va» de un cultivo) se refrescan cuando el
+  servidor avisa por un flujo de eventos (`GET /api/eventos`, solo con sesión) de una
+  lectura nueva, un cambio de conexión, una alerta o un cambio hecho desde otra pestaña, y
+  no piden nada si no lo hay. Si el flujo no se puede abrir o se corta, vuelven al refresco
+  cada 5 s y reintentan con espera creciente; el indicador dice «En vivo» o «Se actualiza
+  cada 5 s», y la pausa funciona igual.
 - Reglas (`/reglas`): «cuando pase esto, haz esto», definidas por la persona con un
   formulario. Condición: una medida por encima o por debajo de un valor, o fuera de consigna,
   durante un tiempo; una salida encendida más de un tiempo o sin encenderse; un suceso (caja
