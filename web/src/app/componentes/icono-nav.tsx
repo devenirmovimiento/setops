@@ -59,6 +59,13 @@ const TRAZOS: Record<string, ReactNode> = {
       <path d="M10 5v11" />
     </>
   ),
+  // Rendimiento: una curva que sube y se aplana, como una cosecha acumulada.
+  rendimiento: (
+    <>
+      <path d="M3 3v14h14" />
+      <path d="M5 15c2-1 3-6 5-7s3 1 4-3 2-2 2-2" />
+    </>
+  ),
   // Todas las estaciones: dos cajas apiladas.
   todas: (
     <>

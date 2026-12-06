@@ -3,7 +3,8 @@
 //
 // Los grupos separan lo que se hace a diario de lo que se toca de vez en cuando:
 // - «Cultivo»: el panel de los cultivos en marcha, el flujo de fases, las tareas, los cultivos (y, si son
-//   pocos, cada uno de los que están en curso), las recetas y las especies.
+//   pocos, cada uno de los que están en curso), las recetas, las especies y el tablero de
+//   rendimiento.
 // - «Estaciones»: cómo está cada caja ahora y su histórico (lo que se mira para controlar), y
 //   el explorador de gráficas de todas ellas.
 // - «Mantenimiento y configuración»: el mantenimiento, la configuración y el registro de
@@ -53,6 +54,7 @@ export function entradasNav(
     ...enLaBarra.map((c): EntradaNav => ({ id: `cultivo-${c.id}`, texto: c.nombre, href: `/cultivos/${c.id}`, grupo: "cultivo" })),
     { id: "recetas", texto: "Recetas", href: "/recetas", grupo: "cultivo" },
     { id: "especies", texto: "Especies", href: "/especies", grupo: "cultivo" },
+    { id: "rendimiento", texto: "Rendimiento", href: "/rendimiento", grupo: "cultivo" },
     { id: "todas", texto: "Todas", href: "/estaciones", grupo: "estaciones" },
     { id: "graficas", texto: "Gráficas", href: "/graficas", grupo: "estaciones" },
     ...estaciones.map((e): EntradaNav => ({ id: `estacion-${e.id}`, texto: e.nombre, href: `/estaciones/${e.id}`, grupo: "estaciones" })),
@@ -92,6 +94,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   if (bajo(limpia, "/cultivos")) return "cultivos";
   if (bajo(limpia, "/recetas")) return "recetas";
   if (bajo(limpia, "/especies")) return "especies";
+  if (bajo(limpia, "/rendimiento")) return "rendimiento";
   if (bajo(limpia, "/graficas")) return "graficas";
   if (bajo(limpia, "/informes")) return "informes";
   if (bajo(limpia, "/placas")) return "placas";

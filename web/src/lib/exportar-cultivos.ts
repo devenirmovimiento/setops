@@ -1,7 +1,8 @@
 // Exportación de los cultivos y de su diario a CSV, en dos archivos aparte de las
 // lecturas: `cultivos.csv` (un cultivo por línea, con lo cosechado y la eficiencia) y
 // `anotaciones.csv` (una anotación del diario por línea, con el `cultivo_id` que la une
-// a la otra tabla y la oleada de cada cosecha). Mismo formato que el CSV del histórico (src/lib/exportar.ts): coma,
+// a la otra tabla y la oleada de cada cosecha). Y `rendimiento.csv`, la tabla de cultivos del
+// tablero de rendimiento (/rendimiento) con sus mismos filtros. Mismo formato que el CSV del histórico (src/lib/exportar.ts): coma,
 // punto decimal, vacío lo que no hay y fechas ISO 8601 con el desfase de la zona.
 
 import type { DatabaseSync } from "node:sqlite";
@@ -9,6 +10,7 @@ import { listarCultivos } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion } from "./estaciones";
 import { celda, isoConZona, nombreParaArchivo } from "./exportar";
+import { filtrarFichas, fichasRendimiento, leerPeticionRendimiento, type FichaRendimiento } from "./tablero-rendimiento";
 import { zonaHoraria } from "./zona-horaria";
 
 export const CABECERA_CULTIVOS_CSV = [
@@ -36,6 +38,25 @@ export const CABECERA_ANOTACIONES_CSV = [
   "texto",
   "peso_g",
   "oleada",
+].join(",");
+
+export const CABECERA_RENDIMIENTO_CSV = [
+  "cultivo_id",
+  "nombre",
+  "especie",
+  "receta",
+  "caja",
+  "estado",
+  "inicio",
+  "fin",
+  "sustrato_g",
+  "cosechado_g",
+  "eficiencia_pct",
+  "oleadas",
+  "gramos_por_oleada",
+  "dias_hasta_primera_cosecha",
+  "dias_entre_oleadas",
+  "incidencias",
 ].join(",");
 
 export type ArchivoCultivos = "cultivos" | "anotaciones";
@@ -99,6 +120,56 @@ export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSy
     linea([f.cultivo_id, f.cultivo, f.estacion, isoConZona(f.ts, zona), f.tipo, f.texto, f.peso_g, f.oleada]),
   );
   return [CABECERA_ANOTACIONES_CSV, ...lineas].join("\n") + "\n";
+}
+
+/**
+ * La tabla de cultivos del tablero de rendimiento: uno por línea, del más reciente al más
+ * antiguo, con la caja en la que fructificó (la de su primera cosecha) y sus cifras.
+ */
+export function csvRendimiento(fichas: readonly FichaRendimiento[], zona: string): string {
+  const lineas = fichas.map((f) =>
+    linea([
+      f.cultivo.id,
+      f.cultivo.nombre,
+      f.cultivo.especie,
+      f.cultivo.receta,
+      f.caja.nombre,
+      f.en_curso ? "en_curso" : "cerrado",
+      isoConZona(f.cultivo.inicio, zona),
+      f.cultivo.fin === null ? null : isoConZona(f.cultivo.fin, zona),
+      f.cultivo.sustrato_g,
+      dosDecimales(f.rendimiento.total_g),
+      dosDecimales(f.cultivo.eficiencia_pct),
+      f.oleadas,
+      dosDecimales(f.gramos_por_oleada),
+      f.rendimiento.dias_hasta_primera,
+      dosDecimales(f.rendimiento.dias_entre_oleadas),
+      f.incidencias,
+    ]),
+  );
+  return [CABECERA_RENDIMIENTO_CSV, ...lineas].join("\n") + "\n";
+}
+
+/**
+ * Respuesta de `GET /rendimiento/rendimiento.csv`: con los mismos parámetros de filtro que
+ * la página (`desde`, `hasta`, `especie`, `caja`); lo que no vale se ignora, como en ella.
+ */
+export function respuestaExportacionRendimiento(
+  parametros: URLSearchParams,
+  opciones: OpcionesExportacionCultivos & { ahora_s?: number } = {},
+): Response {
+  const db = opciones.db ?? dbCompartida();
+  const zona = opciones.zona ?? zonaHoraria();
+  const ahora_s = opciones.ahora_s ?? Math.floor(Date.now() / 1000);
+  const peticion = leerPeticionRendimiento(Object.fromEntries(parametros), zona);
+  const fichas = filtrarFichas(fichasRendimiento(zona, ahora_s, db), peticion.filtros, zona, ahora_s);
+  return new Response(csvRendimiento(fichas, zona), {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="setops-rendimiento.csv"',
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 export interface OpcionesExportacionCultivos {

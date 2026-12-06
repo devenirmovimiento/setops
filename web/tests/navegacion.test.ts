@@ -71,6 +71,7 @@ describe("entradaActiva", () => {
     ["/cultivos#nuevo", "cultivos"],
     ["/recetas", "recetas"],
     ["/especies#shiitake", "especies"],
+    ["/rendimiento?agrupar=caja", "rendimiento"],
     ["/estaciones", "todas"],
     // De una estación, cómo está y su histórico son «Estaciones»…
     ["/estaciones/3", "estacion-3"],
@@ -93,7 +94,7 @@ describe("entradaActiva", () => {
   });
 
   it("las que no son de ninguna entrada no marcan nada", () => {
-    for (const ruta of ["/entrar", "/cultivosx", "/recetario", "/especiesx", "/sistemas", "/no-existe", "", null, undefined]) {
+    for (const ruta of ["/entrar", "/cultivosx", "/recetario", "/especiesx", "/rendimientos", "/sistemas", "/no-existe", "", null, undefined]) {
       expect(entradaActiva(ruta), String(ruta)).toBeNull();
       expect(grupoActivo(ruta), String(ruta)).toBeNull();
     }
@@ -134,6 +135,7 @@ describe("barra lateral", () => {
       ["Cultivos", "/cultivos"],
       ["Recetas", "/recetas"],
       ["Especies", "/especies"],
+      ["Rendimiento", "/rendimiento"],
     ]);
     // Cada estación sale dos veces: su control, y su mantenimiento y configuración.
     expect(grupo(html, "estaciones")).toEqual([
@@ -159,6 +161,9 @@ describe("barra lateral", () => {
   it("marca una sola entrada, la de la página, con aria-current", () => {
     expect(actuales(barra("/"))).toEqual(["Panel"]);
     expect(actuales(barra("/recetas"))).toEqual(["Recetas"]);
+    expect(actuales(barra("/rendimiento"))).toEqual(["Rendimiento"]);
+    // El rendimiento de un cultivo es de «Cultivos», no del tablero.
+    expect(actuales(barra("/cultivos/3/rendimiento"))).toEqual(["Cultivos"]);
     expect(actuales(barra("/cableado"))).toEqual(["Sistema"]);
     expect(actuales(barra("/placas"))).toEqual(["Placas"]);
     expect(actuales(barra("/placas/4"))).toEqual(["Placas"]);
@@ -184,6 +189,7 @@ describe("barra lateral", () => {
       ["cultivos", "cultivos"],
       ["recetas", "recetas"],
       ["especies", "especies"],
+      ["rendimiento", "rendimiento"],
       ["todas", "todas"],
       ["graficas", "graficas"],
       ["estacion-3", "C1"],
@@ -219,6 +225,7 @@ describe("barra lateral", () => {
       "cultivo-4",
       "recetas",
       "especies",
+      "rendimiento",
     ]);
     expect(entradas.find((e) => e.id === "cultivo-3")).toMatchObject({ texto: "Lote 3", href: "/cultivos/3" });
     // Su página y sus subpáginas marcan su entrada; la de uno que no está en la barra, «Cultivos».

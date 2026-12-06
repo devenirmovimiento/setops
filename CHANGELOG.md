@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Tablero de rendimiento y cosechas (`/rendimiento`, «Rendimiento» en la barra lateral):
+  indicadores del mes y del año, eficiencia, gramos por oleada, oleadas, días hasta la
+  primera cosecha e incidencias por especie, receta o caja (sin media cuando un grupo
+  tiene pocos cultivos), tabla de cada cultivo con su CSV, curvas de cosecha acumulada,
+  cosechas por semana o por mes apiladas por especie, eficiencia frente al tiempo en
+  consigna durante la fructificación (descriptiva) y una estimación explicada de la
+  próxima oleada. Filtros por fechas, especie y caja en la URL.
 - Actividad del micelio estimada por el CO₂: la velocidad a la que sube el CO₂ de la caja
   con el ventilador parado (ppm/min), un indicador indirecto de lo activo que está el
   cultivo. Por cada tramo entre ventilaciones se ajusta una recta, sin los primeros minutos
