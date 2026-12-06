@@ -384,9 +384,14 @@ export function guardarReceta(datos: DatosReceta, id: number | null = null, db: 
   }
 }
 
-/** Borra una receta propia (sus fases van con ella). Los cultivos que la usaron no cambian. */
+/**
+ * Borra una receta propia (sus fases van con ella, y su consumo habitual de insumos,
+ * src/lib/inventario.ts). Los cultivos que la usaron no cambian.
+ */
 export function eliminarReceta(id: number, db: DatabaseSync = dbCompartida()): boolean {
-  return Number(db.prepare("DELETE FROM recetas WHERE id = ?").run(id).changes) > 0;
+  const borrada = Number(db.prepare("DELETE FROM recetas WHERE id = ?").run(id).changes) > 0;
+  if (borrada) db.prepare("DELETE FROM receta_insumos WHERE receta = ?").run(`propia:${id}`);
+  return borrada;
 }
 
 /** «Incubación 14 días → Fructificación», para las listas y el selector. */

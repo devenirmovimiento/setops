@@ -4,6 +4,7 @@
 
 import Link from "./enlace";
 import { textoUmbral, textoUso, textosVencido, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
+import { REPUESTO_DE_MANTENIMIENTO, listarInsumos } from "@/lib/inventario";
 import { tareasDeMantenimiento } from "@/lib/tareas";
 import { crearTareaMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { FormularioDeposito, FormularioHechoHoy } from "./formularios-mantenimiento";
@@ -91,6 +92,12 @@ export function SeccionMantenimiento({
   zona: string;
 }) {
   const tareas = tareasDeMantenimiento(estacionId);
+  // Los repuestos del inventario (filtros, discos) que se ofrece descontar al cambiar la pieza.
+  const insumos = listarInsumos();
+  const repuestosDe = (tipo: TipoMantenimiento) =>
+    insumos
+      .filter((i) => i.categoria === REPUESTO_DE_MANTENIMIENTO[tipo])
+      .map((i) => ({ id: i.id, nombre: i.nombre, unidad: i.unidad, existencias: i.existencias }));
   return (
     <Seccion
       id="mantenimiento"
@@ -100,7 +107,8 @@ export function SeccionMantenimiento({
           Cuánto se ha usado la caja desde la última vez que se hizo cada tarea. Las horas salen de la actividad guardada
         de los atomizadores y del ventilador; lo que nunca se ha apuntado cuenta desde el alta de la estación. Al pasar
         un recordatorio salta una alerta, que se resuelve al pulsar «Hecho hoy». Lo vencido se puede pasar a una tarea
-        («Crear tarea», una por aviso); «Hecho hoy» la da por hecha.
+        («Crear tarea», una por aviso); «Hecho hoy» la da por hecha. Al cambiar el filtro o los discos se ofrece
+        descontar el repuesto del <Link href="/inventario">inventario</Link>.
         </Ayuda>
       }
     >
@@ -122,7 +130,7 @@ export function SeccionMantenimiento({
             <p>
               <span data-uso>{textoUso(e.uso, e.unidad)}</span> desde entonces. <Falta e={e} />
             </p>
-            <FormularioHechoHoy estacionId={estacionId} tipo={e.tipo} nombre={e.nombre} />
+            <FormularioHechoHoy estacionId={estacionId} tipo={e.tipo} nombre={e.nombre} repuestos={repuestosDe(e.tipo)} />
             {e.vencido || tareas[e.tipo] !== undefined ? (
               <p className="meta">
                 <TareaDelAviso estacionId={estacionId} tipo={e.tipo} tareaId={tareas[e.tipo]} />

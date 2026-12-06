@@ -1,0 +1,261 @@
+import type { Metadata } from "next";
+import Link from "@/app/componentes/enlace";
+import {
+  CATEGORIAS_INSUMO,
+  INSUMOS_SUGERIDOS,
+  listaDeCompra,
+  listarInsumos,
+  listarMovimientos,
+  sugeridosQueFaltan,
+  textoCantidad,
+  textoCoste,
+  textoListaCompra,
+  type CategoriaInsumo,
+  type InsumoConExistencias,
+} from "@/lib/inventario";
+import { parametrosDeTabla } from "@/lib/tabla";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
+import { BotonCopiarLista, BotonImprimir, FormularioInsumo, FormularioMovimiento, FormularioSugeridos } from "../componentes/formularios-inventario";
+import { TablaDatos, type ColumnaTabla } from "../componentes/tabla";
+import { retirar } from "./acciones";
+import { Existencias, PREFIJO_MOVIMIENTOS, TablaMovimientos } from "./piezas";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Inventario" };
+
+/** Cuántos movimientos se traen como mucho: la tabla los ordena, filtra y pagina en memoria. */
+const MAXIMO_MOVIMIENTOS = 1000;
+
+/**
+ * Inventario de insumos: arriba lo que falta (la lista de la compra, que se copia o se
+ * imprime), al lado apuntar un movimiento; debajo los insumos con sus existencias, los
+ * últimos movimientos, el alta (o la lista sugerida para empezar) y los retirados.
+ */
+export default async function Inventario({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const parametros = await searchParams;
+  const zona = zonaHoraria();
+  const insumos = listarInsumos();
+  const retirados = listarInsumos({ retirados: true });
+  const compra = listaDeCompra();
+  const movimientos = listarMovimientos({}, MAXIMO_MOVIMIENTOS);
+  const sugeridos = sugeridosQueFaltan();
+  const movimientosAbiertos = Object.keys(parametrosDeTabla(parametros, PREFIJO_MOVIMIENTOS)).length > 0;
+
+  const columnas: ColumnaTabla<InsumoConExistencias>[] = [
+    {
+      id: "insumo",
+      titulo: "Insumo",
+      cabeceraDeFila: true,
+      orden: (i) => i.nombre.toLocaleLowerCase("es"),
+      texto: (i) => `${i.nombre} ${i.notas}`,
+      celda: (i) => (
+        <>
+          <Link href={`/inventario/${i.id}`}>{i.nombre}</Link>
+          {i.notas ? <span className="meta insumo-notas">{i.notas}</span> : null}
+        </>
+      ),
+    },
+    {
+      id: "categoria",
+      titulo: "Categoría",
+      orden: (i) => Object.keys(CATEGORIAS_INSUMO).indexOf(i.categoria),
+      filtro: {
+        valor: (i) => i.categoria,
+        opciones: (Object.keys(CATEGORIAS_INSUMO) as CategoriaInsumo[]).map((c) => ({ valor: c, texto: CATEGORIAS_INSUMO[c] })),
+        todos: "Todas",
+      },
+      celda: (i) => CATEGORIAS_INSUMO[i.categoria],
+    },
+    {
+      id: "existencias",
+      titulo: "Hay",
+      numerica: true,
+      orden: (i) => i.existencias - i.minimo,
+      celda: (i) => <Existencias insumo={i} />,
+    },
+    {
+      id: "minimo",
+      titulo: "Mínimo",
+      numerica: true,
+      celda: (i) => textoCantidad(i.minimo, i.unidad),
+    },
+    {
+      id: "precio",
+      titulo: "Precio",
+      numerica: true,
+      orden: (i) => i.precio,
+      celda: (i) => (i.precio === null ? <span className="meta">sin precio</span> : `${textoCoste(i.precio)} / ${i.unidad === "unidades" ? "unidad" : i.unidad}`),
+    },
+  ];
+
+  return (
+    <>
+      <header className="cabecera-panel">
+        <h1>Inventario</h1>
+        <p className="resumen-portada" data-resumen-inventario>
+          {insumos.length === 0
+            ? "Aún no hay insumos."
+            : `${insumos.length === 1 ? "1 insumo" : `${insumos.length} insumos`}; ${
+                compra.length === 0 ? "no falta nada" : compra.length === 1 ? "1 por debajo de su mínimo" : `${compra.length} por debajo de su mínimo`
+              }.`}{" "}
+          Lo que se gasta y se compra: sustrato, grano, bolsas, filtros, discos de los atomizadores…
+        </p>
+      </header>
+
+      <div className="inventario-rejilla">
+        <Seccion
+          id="compra"
+          titulo={`Lista de la compra (${compra.length})`}
+          className="inventario-compra"
+          data-lista-compra={compra.length}
+          acciones={
+            compra.length > 0 ? (
+              <div className="fila acciones-compra">
+                <BotonCopiarLista texto={textoListaCompra(compra)} />
+                <BotonImprimir />
+              </div>
+            ) : undefined
+          }
+          ayuda={
+            <Ayuda>
+              Lo que está por debajo de su mínimo, con lo que falta para volver a él. Cada uno tiene su tarea de compra en{" "}
+              <Link href="/tareas?tipo=compra">Tareas</Link>: al hacerla se apunta lo comprado.
+            </Ayuda>
+          }
+        >
+          {compra.length === 0 ? (
+            <Vacio>No falta nada.</Vacio>
+          ) : (
+            <ul className="lista-compra">
+              {compra.map(({ insumo, cantidad }) => (
+                <li key={insumo.id} data-compra={insumo.id}>
+                  <strong>{insumo.nombre}</strong>: {textoCantidad(cantidad, insumo.unidad)}
+                  <span className="meta">
+                    {" "}
+                    · quedan {textoCantidad(insumo.existencias, insumo.unidad)}
+                    {insumo.precio !== null ? ` · unos ${textoCoste(insumo.precio * cantidad)}` : ""}
+                    {insumo.notas ? ` · ${insumo.notas}` : ""}
+                    {insumo.tarea_id !== null ? (
+                      <>
+                        {" · "}
+                        <Link href={`/tareas#tarea-${insumo.tarea_id}`}>su tarea</Link>
+                      </>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Seccion>
+
+        {insumos.length > 0 ? (
+          <Seccion id="apuntar" titulo="Apuntar un movimiento" className="inventario-apuntar">
+            <FormularioMovimiento
+              insumos={insumos.map((i) => ({ id: i.id, nombre: i.nombre, unidad: i.unidad, existencias: i.existencias }))}
+            />
+          </Seccion>
+        ) : null}
+      </div>
+
+      <Seccion
+        id="insumos"
+        titulo="Insumos"
+        className="inventario-insumos"
+        ayuda={
+          <Ayuda>
+            Las existencias salen de las entradas, las salidas y los ajustes apuntados; para corregirlas, un ajuste con lo que
+            hay de verdad. Al empezar un cultivo se descuenta lo que gasta.
+          </Ayuda>
+        }
+      >
+        {insumos.length === 0 ? (
+          <Vacio>Aún no hay insumos. Empieza con la lista sugerida o da de alta uno.</Vacio>
+        ) : (
+          <TablaDatos
+            titulo="Insumos"
+            className="tabla-insumos"
+            columnas={columnas}
+            filas={insumos}
+            clave={(i) => i.id}
+            fila={(i) => ({ "data-insumo": i.id, "data-falta": i.falta ? "si" : "no" })}
+            url={{ ruta: "/inventario", parametros, ancla: "insumos" }}
+            opciones={{ prefijo: "ins", porPagina: 0 }}
+            buscar="Buscar un insumo"
+            acciones={(i) => (
+              <Link href={`/inventario/${i.id}`} className="pequeno" aria-label={`Ficha de ${i.nombre}`}>
+                Ficha
+              </Link>
+            )}
+          />
+        )}
+      </Seccion>
+
+      {sugeridos.length > 0 ? (
+        <details id="sugeridos" className="inventario-sugeridos" open={insumos.length === 0}>
+          <summary>
+            {insumos.length === 0 ? "Empezar con la lista sugerida" : `Lista sugerida (${sugeridos.length} que no tienes)`}
+          </summary>
+          <Ayuda>
+            Lo que suele hacer falta. Marca lo que uses, apunta cuánto hay y ajusta el mínimo; luego se edita cada uno en su
+            ficha.
+          </Ayuda>
+          <FormularioSugeridos
+            sugeridos={sugeridos.map((s) => ({
+              nombre: s.nombre,
+              categoria: s.categoria,
+              unidad: s.unidad,
+              minimo: s.minimo ?? 0,
+              notas: s.notas ?? "",
+              indice: INSUMOS_SUGERIDOS.indexOf(s),
+            }))}
+          />
+        </details>
+      ) : null}
+
+      <details id="nuevo" className="inventario-nuevo" open={insumos.length === 0 && sugeridos.length === 0}>
+        <summary>Dar de alta un insumo</summary>
+        <FormularioInsumo />
+      </details>
+
+      <details id="movimientos" className="inventario-movimientos" open={movimientosAbiertos || undefined}>
+        <summary>
+          {movimientos.length === MAXIMO_MOVIMIENTOS ? `Movimientos (los últimos ${movimientos.length})` : `Movimientos (${movimientos.length})`}
+        </summary>
+        <TablaMovimientos movimientos={movimientos} zona={zona} url={{ ruta: "/inventario", parametros, ancla: "movimientos" }} />
+        <p className="meta">
+          Exportar a CSV: <a href="/inventario/insumos.csv" download>insumos</a> ·{" "}
+          <a href="/inventario/movimientos.csv" download>
+            movimientos
+          </a>
+        </p>
+      </details>
+
+      {retirados.length > 0 ? (
+        <details id="retirados" className="inventario-retirados">
+          <summary>{`Retirados (${retirados.length})`}</summary>
+          <Ayuda>Ya no se usan: no salen en la lista ni en el alta de los cultivos, y sus movimientos se conservan.</Ayuda>
+          <ul className="lista-retirados">
+            {retirados.map((i) => (
+              <li key={i.id} data-retirado={i.id}>
+                <Link href={`/inventario/${i.id}`}>{i.nombre}</Link>
+                <span className="meta"> · quedan {textoCantidad(i.existencias, i.unidad)}</span>
+                <form action={retirar}>
+                  <input type="hidden" name="id" value={i.id} />
+                  <input type="hidden" name="volver" value="1" />
+                  <button type="submit" className="discreto pequeno">
+                    Volver a usar
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </>
+  );
+}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
+import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
 import { faseDelCultivo, listarRecetas, resumenReceta } from "@/lib/recetas";
 import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { parametrosDeTabla } from "@/lib/tabla";
@@ -130,6 +131,16 @@ export default async function Cultivos({
             <FormularioCultivo
               estaciones={estaciones}
               recetas={listarRecetas().map((r) => ({ id: r.id, nombre: r.nombre, resumen: resumenReceta(r) }))}
+              insumos={listarInsumos()
+                .filter((i) => CATEGORIAS_DEL_CULTIVO.includes(i.categoria))
+                .map((i) => ({
+                id: i.id,
+                nombre: i.nombre,
+                categoria: i.categoria,
+                unidad: i.unidad,
+                existencias: i.existencias,
+              }))}
+              consumos={consumosDeRecetas()}
               valores={{
                 estacion: libres.some((e) => e.id === elegida)
                   ? elegida

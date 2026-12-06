@@ -459,7 +459,7 @@ de lo que se toca de vez en cuando:
 |---|---|---|
 | **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`), Gráficas (`/graficas`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar; y el explorador de gráficas de todas a la vez («Explorador de gráficas», abajo) |
-| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
 **Buscar (Ctrl+K).** Arriba de la barra está «Buscar», que abre la **paleta de comandos**
 (`src/app/componentes/paleta.tsx`); también se abre desde cualquier página con Ctrl+K (⌘K
@@ -985,6 +985,13 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `caja` (en la que estaba en su primera cosecha), `estado` (`en_curso` o `cerrado`),
   `inicio`, `fin`, `sustrato_g`, `cosechado_g`, `eficiencia_pct`, `oleadas`,
   `gramos_por_oleada`, `dias_hasta_primera_cosecha`, `dias_entre_oleadas` e `incidencias`.
+- **Exportar el inventario a CSV** (al pie de `/inventario`, `src/lib/exportar-inventario.ts`),
+  con el mismo formato. `GET /inventario/insumos.csv`: `insumo_id`, `nombre`, `categoria`,
+  `unidad`, `existencias`, `minimo`, `precio`, `notas` y `retirado` (0 o 1).
+  `GET /inventario/movimientos.csv`, del más antiguo al más reciente: `movimiento_id`,
+  `fecha_hora`, `insumo_id`, `insumo`, `unidad`, `tipo` (`entrada`, `salida` o `ajuste`),
+  `cantidad` (con signo), `existencias_despues`, `motivo`, `cultivo_id`, `cultivo`,
+  `estacion` y `coste` (el de las salidas con precio).
 - **Resúmenes por hora** (tabla `lecturas_hora`): al cerrar cada hora, el recolector la
   resume por estación con la media, el mínimo y el máximo de HR, CO₂, temperatura y
   temperatura del sustrato (columnas `sustrato_c_*`, migración 18), la
@@ -1275,6 +1282,44 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     enlazan con ella: una tarea por aviso. En la lista, esa tarea ofrece **Hecha y apuntar el
     mantenimiento**, que hace las dos cosas; y «Hecho hoy» en el mantenimiento la da por
     hecha.
+  - **Al bajar un insumo del inventario de su mínimo**: la tarea de compra (ver
+    «Inventario de insumos», abajo).
+- **Inventario de insumos** (`src/lib/inventario.ts`, tablas `insumos`,
+  `movimientos_insumo` y `receta_insumos`, migración 30; `/inventario`, en «Mantenimiento
+  y configuración»). Lo que se gasta y se compra: sustrato, grano, bolsas, filtros, discos
+  de los atomizadores, alcohol, agua destilada… Cada insumo tiene nombre, categoría, unidad
+  (g, kg, ml, l o unidades), **mínimo**, un precio orientativo por unidad (opcional) y notas
+  (dónde se compra). Se puede empezar con la **lista sugerida**, marcando lo que se usa con
+  lo que hay y su mínimo; luego cada uno se edita en su ficha (`/inventario/<id>`).
+  - **Existencias = suma de los movimientos**: una **entrada** (compra) suma, una
+    **salida** (gasto) resta y un **ajuste** deja lo que se cuenta de verdad apuntando la
+    diferencia. Las existencias no se editan: se corrigen con un ajuste, que queda en la
+    lista de movimientos (fecha, cantidad, lo que quedó y el motivo). Una salida que dejaría
+    el insumo en negativo no se apunta sin marcar «Apuntarla aunque quede en negativo»;
+    entonces sale en rojo hasta el siguiente ajuste.
+  - **Lista de la compra**: al quedar un insumo por debajo de su mínimo se crea **una**
+    tarea de tipo compra para hoy ligada a él (`tareas.insumo_id`), y no otra mientras siga
+    pendiente; si una entrada lo devuelve a su mínimo, la tarea pendiente se da por hecha.
+    En la lista de tareas lleva **Hecha y apuntar la compra** con la cantidad comprada: la
+    marca hecha y apunta la entrada (si aún no llega al mínimo, queda otra). Arriba de
+    `/inventario` está lo que falta, con lo que hay que comprar para volver al mínimo y su
+    precio; se copia como texto o se imprime (la hoja de impresión deja solo la lista).
+    Retirar un insumo que ya no se usa lo saca de la lista y manda su tarea a la papelera; se
+    conserva con sus movimientos y se puede volver a usar.
+  - **Gasto al cultivar**: el alta de un cultivo lleva «Insumos que gasta» (los de
+    sustrato, grano, envases, limpieza y otros), que se descuentan al empezarlo con el
+    cultivo y su caja apuntados. Propone el consumo habitual de la receta elegida y, en el
+    insumo de sustrato (el único que se pesa, o el que comparte una palabra con lo escrito en
+    «Sustrato»), el peso del sustrato. Con receta se puede marcar «Recordarlo como el consumo
+    habitual» (vale también para las predefinidas; se olvida al borrar una propia). Si no
+    hay bastante, pide marcar que se descuente igualmente. En el mantenimiento, «Hecho hoy»
+    del filtro y de los discos ofrece **descontar un repuesto** (uno, de los insumos de esa
+    categoría); si no queda ninguno lo dice y no lo deja en negativo.
+  - **Coste por cultivo**: cada salida guarda su coste al precio de ese momento. El resumen
+    del cultivo dice lo que gastó y lo que costó y, con el precio del kWh puesto en
+    `/sistema`, le suma la energía estimada que le toca.
+  - Exportación en `GET /inventario/insumos.csv` y `GET /inventario/movimientos.csv`
+    (ver «Exportar a CSV»); la copia de seguridad ya los lleva (es la base entera).
 - **Anotar**: se elige el tipo (cuatro botones) y el formulario enseña solo sus campos, con
   su ejemplo y su ayuda; en una cosecha, el peso y la oleada van delante del comentario. Tras
   anotar, vuelve entero a «Nota».
@@ -2276,6 +2321,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/aviso-temporal.ts`, `src/lib/aviso-servidor.ts` | El aviso temporal que deja una acción («Tarea borrada. Deshacer»): su cookie y cómo ponerlo |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
+| `src/lib/inventario.ts`, `src/lib/inventario-formato.ts`, `src/app/inventario/`, `src/app/componentes/formularios-inventario.tsx` | Inventario de insumos: existencias por movimientos, tarea de compra, gasto de los cultivos y del mantenimiento, coste por cultivo (`inventario-formato.ts`, sin base de datos: lo usa también el navegador) |
+| `src/lib/exportar-inventario.ts`, `src/app/inventario/insumos.csv/`, `src/app/inventario/movimientos.csv/` | Exportación del inventario a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`) |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas, con orden y filtro |

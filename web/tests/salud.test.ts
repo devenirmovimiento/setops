@@ -319,7 +319,7 @@ describe("con la base de datos", () => {
       );
       resumir.run(id, hora0);
       resumir.run(id, hora0 + HORA_S);
-      expect(aplicarMigraciones(vieja)).toEqual([26, 27, 28, 29]);
+      expect(aplicarMigraciones(vieja)).toEqual([26, 27, 28, 29, 30]);
       expect(vieja.prepare("SELECT hora, wifi_rssi_dbm_media AS media, wifi_rssi_dbm_min AS minimo, wifi_rssi_dbm_max AS maximo, wifi_rssi_dbm_n AS n FROM lecturas_hora ORDER BY hora").all()).toEqual([
         { hora: hora0, media: -60, minimo: -65, maximo: -55, n: 60 },
         { hora: hora0 + HORA_S, media: null, minimo: null, maximo: null, n: 0 },

@@ -9,6 +9,8 @@ import {
   type TareaConNombres,
   type TipoTarea,
 } from "@/lib/tareas";
+import { abreviaturaUnidad } from "@/lib/inventario-formato";
+import { completarConEntrada } from "../inventario/acciones";
 import { borrar, completar, completarConMantenimiento, posponer, reabrir } from "../tareas/acciones";
 import { Vacio } from "./compartidos";
 import { BotonHecha, FormularioTarea } from "./formulario-tarea";
@@ -77,6 +79,28 @@ export function ListaTareas({
                   <button type="submit" className="secundario pequeno" data-hecha-y-apuntada>
                     Hecha y apuntar el mantenimiento
                   </button>
+                </form>
+              ) : null}
+              {!compacta && !hecha && t.insumo_id !== null ? (
+                // Hacer la tarea de compra de un insumo ofrece apuntar lo comprado a la vez.
+                <form action={completarConEntrada} className="tarea-mantenimiento tarea-compra" data-compra-insumo={t.insumo_id}>
+                  <input type="hidden" name="id" value={t.id} />
+                  <span className="con-unidad">
+                    <input
+                      name="cantidad"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      aria-label={`Cuánto has comprado (${t.insumo_unidad ?? ""})`}
+                      placeholder="Cantidad"
+                    />
+                    <span className="unidad">{abreviaturaUnidad(t.insumo_unidad)}</span>
+                  </span>
+                  <button type="submit" className="secundario pequeno" data-hecha-y-apuntada>
+                    Hecha y apuntar la compra
+                  </button>
+                  <Link href={`/inventario/${t.insumo_id}`} className="meta">
+                    Ver en el inventario
+                  </Link>
                 </form>
               ) : null}
             </div>

@@ -1,0 +1,90 @@
+// Lo del inventario que también usa el navegador (los formularios): categorías, unidades,
+// tipos de movimiento y cómo se escriben y se leen las cantidades. Sin base de datos ni nada
+// de Node. Lo demás está en inventario.ts.
+
+export const CATEGORIAS_INSUMO = {
+  sustrato: "Sustrato",
+  grano: "Grano y semilla",
+  envases: "Bolsas y envases",
+  filtros: "Filtros",
+  atomizadores: "Atomizadores",
+  limpieza: "Limpieza",
+  otros: "Otros",
+} as const;
+
+export type CategoriaInsumo = keyof typeof CATEGORIAS_INSUMO;
+
+export const UNIDADES_INSUMO = {
+  g: "gramos",
+  kg: "kilos",
+  ml: "mililitros",
+  l: "litros",
+  unidades: "unidades",
+} as const;
+
+export type UnidadInsumo = keyof typeof UNIDADES_INSUMO;
+
+/** La unidad junto a un campo, corta: «kg», «l», «ud.». */
+export function abreviaturaUnidad(unidad: string | null | undefined): string {
+  return unidad === "unidades" ? "ud." : (unidad ?? "");
+}
+
+/** Categorías que se gastan al empezar un cultivo (los filtros y los discos van por el mantenimiento). */
+export const CATEGORIAS_DEL_CULTIVO: readonly CategoriaInsumo[] = ["sustrato", "grano", "envases", "limpieza", "otros"];
+
+export type TipoMovimiento = "entrada" | "salida" | "ajuste";
+
+export const TIPOS_MOVIMIENTO: Record<TipoMovimiento, string> = {
+  entrada: "Entrada",
+  salida: "Salida",
+  ajuste: "Ajuste",
+};
+
+export const LONGITUD_INSUMO = { nombre: 80, notas: 500, motivo: 200 } as const;
+
+/** Lo más que se apunta de una vez: más es casi seguro un error al escribir. */
+export const CANTIDAD_MAXIMA = 1_000_000;
+
+export function esCategoriaInsumo(v: unknown): v is CategoriaInsumo {
+  return typeof v === "string" && Object.hasOwn(CATEGORIAS_INSUMO, v);
+}
+
+export function esUnidadInsumo(v: unknown): v is UnidadInsumo {
+  return typeof v === "string" && Object.hasOwn(UNIDADES_INSUMO, v);
+}
+
+export function esTipoMovimiento(v: unknown): v is TipoMovimiento {
+  return typeof v === "string" && Object.hasOwn(TIPOS_MOVIMIENTO, v);
+}
+
+const numero = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 3 });
+
+/** «1,5 kg», «250 g», «1 unidad», «3 unidades». */
+export function textoCantidad(cantidad: number, unidad: UnidadInsumo): string {
+  if (unidad === "unidades") return Math.abs(cantidad) === 1 ? `${numero(cantidad)} unidad` : `${numero(cantidad)} unidades`;
+  return `${numero(cantidad)} ${unidad}`;
+}
+
+/** «3,20» (sin moneda: el precio se pone en la que se use, como el de la energía). */
+export function textoCoste(coste: number): string {
+  return coste.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/**
+ * Lee una cantidad escrita a mano («1,5», «250», «0.5»): `null` si viene vacía y `NaN` si
+ * no es un número no negativo.
+ */
+export function leerCantidad(v: unknown): number | null {
+  if (v === null || v === undefined) return null;
+  const t = String(v).trim().replace(/\s+/g, "");
+  if (t === "") return null;
+  if (!/^\d+([.,]\d+)?$/.test(t)) return NaN;
+  return Number(t.replace(",", "."));
+}
+
+
+/** Insumos que sirven de repuesto para un mantenimiento: el filtro y los discos. */
+export const REPUESTO_DE_MANTENIMIENTO: Partial<Record<string, CategoriaInsumo>> = {
+  filtro: "filtros",
+  discos: "atomizadores",
+};

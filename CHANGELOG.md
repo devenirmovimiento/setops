@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Inventario de insumos y lista de la compra (`/inventario`): cada insumo con su unidad,
+  mínimo, precio orientativo y notas, partiendo de una lista sugerida; las existencias salen
+  de las entradas, salidas y ajustes apuntados. Al bajar de su mínimo se crea una tarea de
+  compra (una mientras siga pendiente), que al hacerla apunta lo comprado; la lista de lo
+  que falta se copia o se imprime. El alta de un cultivo descuenta lo que gasta (con el
+  consumo habitual de la receta y el peso del sustrato propuestos), el mantenimiento del
+  filtro y de los discos ofrece descontar el repuesto y el resumen del cultivo enseña su
+  coste en insumos, sumado a la energía si hay precio del kWh. Exportación a CSV.
+  Migración 30.
 - Tareas que se crean solas y avisan: cada fase de una receta puede llevar tareas
   plantilla (título, tipo, día desde el inicio de la fase y repetición) que se crean al
   entrar el cultivo en ella, al empezarlo, a mano o por el planificador, sin duplicarse; al

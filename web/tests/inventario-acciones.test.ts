@@ -1,0 +1,213 @@
+// El inventario en la web: descontar lo que gasta un cultivo al darlo de alta, «Hecha y
+// apuntar la compra» de una tarea de compra, el repuesto del mantenimiento y cómo se ven
+// /inventario y la tarea de compra.
+
+import type { DatabaseSync } from "node:sqlite";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ListaTareas } from "@/app/componentes/tareas";
+import { propuestaDeGasto } from "@/app/componentes/formularios-inventario";
+import { abrirBaseDeDatos } from "@/lib/db";
+import { consumosDeRecetas, crearInsumo, existencias, listarMovimientos, registrarMovimiento, tareaDeCompra } from "@/lib/inventario";
+import { buscarTarea, tareasPendientes } from "@/lib/tareas";
+
+const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, cookies: new Map<string, string>() }));
+vi.mock("@/lib/db", async (original) => ({
+  ...(await original<typeof import("@/lib/db")>()),
+  db: () => compartida.db!,
+}));
+vi.mock("@/lib/sesion-servidor", () => ({ exigirSesion: async () => {}, haySesion: async () => true }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (k: string) => (compartida.cookies.has(k) ? { value: compartida.cookies.get(k) } : undefined),
+    set: (k: string, v: string) => compartida.cookies.set(k, v),
+  }),
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  redirect: (url: string) => {
+    throw new Error(`redirige a ${url}`);
+  },
+  usePathname: () => "/inventario",
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
+
+const ZONA = "Europe/Madrid";
+
+let db: DatabaseSync;
+beforeEach(() => {
+  db = abrirBaseDeDatos(":memory:");
+  compartida.db = db;
+  compartida.cookies.clear();
+  db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:01', 'caja1', 'x', 'manual')").run();
+});
+afterEach(() => {
+  db.close();
+  compartida.db = null;
+});
+
+function formulario(campos: Record<string, string>): FormData {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(campos)) f.set(k, v);
+  return f;
+}
+
+const html = (nodo: ReactNode) => renderToStaticMarkup(nodo);
+
+describe("alta de un cultivo con lo que gasta", () => {
+  const altaCultivo = (extra: Record<string, string>) => ({
+    estacion: "1",
+    nombre: "Bloque A",
+    inicio: "2026-06-10",
+    ...extra,
+  });
+
+  it("descuenta lo que gasta, ligado al cultivo, y recuerda el consumo de la receta si se pide", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", minimo: 1 }, { existenciasIniciales: 5, zona: ZONA }, db);
+    const bolsas = crearInsumo({ nombre: "Bolsas", categoria: "envases", unidad: "unidades" }, { existenciasIniciales: 3, zona: ZONA }, db);
+    const { crear } = await import("@/app/cultivos/acciones");
+    await expect(
+      crear(
+        null,
+        formulario(
+          altaCultivo({ receta: "predefinida:girgola", [`gasto-${paja.id}`]: "2,5", [`gasto-${bolsas.id}`]: "1", recordar_consumo: "1" }),
+        ),
+      ),
+    ).rejects.toThrow(/redirige a \/cultivos\/1/);
+    expect(existencias(paja.id, db)).toBe(2.5);
+    expect(existencias(bolsas.id, db)).toBe(2);
+    expect(listarMovimientos({ cultivoId: 1 }, 50, db).map((m) => [m.insumo_nombre, m.cantidad, m.motivo])).toEqual([
+      ["Bolsas", -1, "Al empezar el cultivo"],
+      ["Paja", -2.5, "Al empezar el cultivo"],
+    ]);
+    expect(consumosDeRecetas(db)["predefinida:girgola"]).toEqual([
+      { insumo_id: paja.id, cantidad: 2.5 },
+      { insumo_id: bolsas.id, cantidad: 1 },
+    ]);
+  });
+
+  it("si no hay bastante, avisa y no da de alta nada; marcando que siga, lo deja en negativo", async () => {
+    const bolsas = crearInsumo({ nombre: "Bolsas", categoria: "envases", unidad: "unidades" }, { existenciasIniciales: 0, zona: ZONA }, db);
+    const { crear } = await import("@/app/cultivos/acciones");
+    const r = await crear(null, formulario(altaCultivo({ [`gasto-${bolsas.id}`]: "1" })));
+    expect(r).toMatchObject({ ok: false });
+    expect(r.mensaje).toMatch(/No hay bastante: de Bolsas quedan 0 unidades/);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM cultivos").get()).toEqual({ n: 0 });
+    await expect(crear(null, formulario(altaCultivo({ [`gasto-${bolsas.id}`]: "1", forzar_gasto: "1" })))).rejects.toThrow(/redirige/);
+    expect(existencias(bolsas.id, db)).toBe(-1);
+    // Al bajar de su mínimo (0) queda su tarea de compra.
+    expect(tareaDeCompra(bolsas.id, db)).not.toBeNull();
+  });
+
+  it("una cantidad que no es un número no da de alta nada", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg" }, { existenciasIniciales: 5, zona: ZONA }, db);
+    const { crear } = await import("@/app/cultivos/acciones");
+    const r = await crear(null, formulario(altaCultivo({ [`gasto-${paja.id}`]: "mucho" })));
+    expect(r).toMatchObject({ ok: false });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM cultivos").get()).toEqual({ n: 0 });
+  });
+
+  it("propone el gasto de la receta y el peso del sustrato en su insumo", () => {
+    const insumos = [
+      { id: 1, nombre: "Paja picada", categoria: "sustrato" as const, unidad: "kg" as const, existencias: 5 },
+      { id: 2, nombre: "Serrín de haya", categoria: "sustrato" as const, unidad: "g" as const, existencias: 5000 },
+      { id: 3, nombre: "Bolsas", categoria: "envases" as const, unidad: "unidades" as const, existencias: 5 },
+    ];
+    expect(propuestaDeGasto(insumos, [{ insumo_id: 3, cantidad: 1 }], "Paja pasteurizada", "2500")).toEqual({ 1: 2.5, 3: 1 });
+    expect(propuestaDeGasto(insumos, undefined, "serrín", "800")).toEqual({ 2: 800 });
+    // Con dos sustratos y nada que los distinga, no adivina.
+    expect(propuestaDeGasto(insumos, undefined, "", "800")).toEqual({});
+    expect(propuestaDeGasto(insumos.slice(0, 1), undefined, "", "800")).toEqual({ 1: 0.8 });
+  });
+});
+
+describe("tarea de compra", () => {
+  it("«Hecha y apuntar la compra» la marca hecha y apunta la entrada", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", minimo: 4 }, { existenciasIniciales: 1, zona: ZONA }, db);
+    const tareaId = tareaDeCompra(paja.id, db)!;
+    const lista = html(createElement(ListaTareas, { tareas: tareasPendientes({}, db), ahora_s: Math.floor(Date.now() / 1000), zona: ZONA }));
+    expect(lista).toContain(`data-compra-insumo="${paja.id}"`);
+    expect(lista).toContain("Hecha y apuntar la compra");
+    expect(lista).toContain(">kg<");
+    const { completarConEntrada } = await import("@/app/inventario/acciones");
+    await completarConEntrada(formulario({ id: String(tareaId), cantidad: "5" }));
+    expect(buscarTarea(tareaId, db)!.hecha_en).not.toBeNull();
+    expect(existencias(paja.id, db)).toBe(6);
+    expect(tareaDeCompra(paja.id, db)).toBeNull();
+  });
+
+  it("si lo comprado no llega al mínimo, queda otra tarea de compra", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", minimo: 4 }, { existenciasIniciales: 1, zona: ZONA }, db);
+    const primera = tareaDeCompra(paja.id, db)!;
+    const { completarConEntrada } = await import("@/app/inventario/acciones");
+    await completarConEntrada(formulario({ id: String(primera), cantidad: "1" }));
+    const otra = tareaDeCompra(paja.id, db);
+    expect(otra).not.toBeNull();
+    expect(otra).not.toBe(primera);
+    expect(tareasPendientes({ tipo: "compra" }, db)).toHaveLength(1);
+  });
+});
+
+describe("acciones del inventario", () => {
+  it("una salida sin bastante pide marcar que se apunte igualmente", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg" }, { existenciasIniciales: 1, zona: ZONA }, db);
+    const { mover } = await import("@/app/inventario/acciones");
+    const r = await mover(null, formulario({ id: String(paja.id), tipo: "salida", cantidad: "2" }));
+    expect(r).toMatchObject({ ok: false, negativo: true });
+    expect(existencias(paja.id, db)).toBe(1);
+    expect(await mover(null, formulario({ id: String(paja.id), tipo: "salida", cantidad: "2", forzar: "1" }))).toMatchObject({ ok: true });
+    expect(existencias(paja.id, db)).toBe(-1);
+    expect(await mover(null, formulario({ id: String(paja.id), tipo: "ajuste", cantidad: "3" }))).toMatchObject({ ok: true });
+    expect(existencias(paja.id, db)).toBe(3);
+  });
+
+  it("da de alta los sugeridos marcados con lo contado", async () => {
+    const { crearSugeridos } = await import("@/app/inventario/acciones");
+    const r = await crearSugeridos(null, formulario({ "sugerido-0": "1", "sugerido-0-existencias": "10", "sugerido-0-minimo": "5", "sugerido-1-existencias": "3" }));
+    expect(r).toMatchObject({ ok: true, mensaje: "Dado de alta 1 insumo." });
+    expect(db.prepare("SELECT nombre FROM insumos").all()).toEqual([{ nombre: "Paja picada" }]);
+  });
+
+  it("«Hecho hoy» del filtro descuenta el repuesto, y si no queda lo dice sin dejarlo en negativo", async () => {
+    const filtro = crearInsumo({ nombre: "Filtro HEPA", categoria: "filtros", unidad: "unidades" }, { existenciasIniciales: 1, zona: ZONA }, db);
+    const { marcarMantenimiento } = await import("@/app/estaciones/[id]/acciones-mantenimiento");
+    const r = await marcarMantenimiento(null, formulario({ estacion_id: "1", tipo: "filtro", nota: "", repuesto: String(filtro.id) }));
+    expect(r.ok).toBe(true);
+    expect(r.mensaje).toContain("Descontado 1 de Filtro HEPA: quedan 0 unidades.");
+    expect(listarMovimientos({ insumoId: filtro.id }, 10, db)[0]).toMatchObject({ estacion_id: 1, cantidad: -1 });
+    const otra = await marcarMantenimiento(null, formulario({ estacion_id: "1", tipo: "filtro", nota: "", repuesto: String(filtro.id) }));
+    expect(otra.ok).toBe(true);
+    expect(otra.mensaje).toContain("No se ha descontado el repuesto");
+    expect(existencias(filtro.id, db)).toBe(0);
+    // Sin repuesto elegido, nada.
+    await marcarMantenimiento(null, formulario({ estacion_id: "1", tipo: "filtro", nota: "", repuesto: "" }));
+    expect(listarMovimientos({ insumoId: filtro.id }, 10, db)).toHaveLength(2);
+  });
+});
+
+describe("/inventario", () => {
+  it("enseña arriba lo que falta, con su tarea, y los insumos con sus existencias", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", minimo: 4, precio: 0.5 }, { existenciasIniciales: 1, zona: ZONA }, db);
+    crearInsumo({ nombre: "Bolsas", categoria: "envases", unidad: "unidades", minimo: 1 }, { existenciasIniciales: 5, zona: ZONA }, db);
+    registrarMovimiento(paja.id, { tipo: "entrada", cantidad: 0.5, motivo: "Tienda" }, ZONA, undefined, db);
+    const { default: Inventario } = await import("@/app/inventario/page");
+    const pagina = html(await Inventario({ searchParams: Promise.resolve({}) }));
+    expect(pagina).toContain('data-lista-compra="1"');
+    expect(pagina).toMatch(/<strong>Paja<\/strong>: 2,5 kg/);
+    expect(pagina).toContain("unos 1,25");
+    expect(pagina).toContain(`/tareas#tarea-${tareaDeCompra(paja.id, db)}`);
+    expect(pagina).toMatch(/data-insumo="\d+" data-falta="si"/);
+    expect(pagina).toContain("Copiar la lista");
+    expect(pagina).toContain('href="/inventario/insumos.csv"');
+  });
+
+  it("sin insumos, abre la lista sugerida", async () => {
+    const { default: Inventario } = await import("@/app/inventario/page");
+    const pagina = html(await Inventario({ searchParams: Promise.resolve({}) }));
+    expect(pagina).toContain("Empezar con la lista sugerida");
+    expect(pagina).toMatch(/<details id="sugeridos" class="inventario-sugeridos" open/);
+    expect(pagina).toContain('data-lista-compra="0"');
+  });
+});
