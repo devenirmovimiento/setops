@@ -1,0 +1,537 @@
+// Asistente para empezar un cultivo (/cultivos/nuevo): el alta repartida en pasos (qué, cómo,
+// dónde, con qué y resumen). Todo el estado va en la dirección: cada paso es un formulario GET
+// que manda lo suyo y, en campos ocultos, lo de los demás pasos, así que se puede ir atrás sin
+// perder nada y funciona sin JavaScript (un paso por envío). El último paso manda los mismos
+// campos que el alta rápida a la acción `crearConAsistente` (src/app/cultivos/acciones.ts).
+//
+// Aquí está lo que no es React: leer y escribir el estado, validar cada paso, decidir qué paso
+// se enseña, proponer el nombre y la receta, ver qué cajas tienen sitio y si las consignas de
+// la receta casan con las del cultivo que ya manda en la caja, y el resumen de lo que se va a
+// crear.
+
+import type { DatabaseSync } from "node:sqlite";
+import { LONGITUD_MAXIMA, cultivosEnCurso, leerFecha, leerGramos, type CultivoConTotales } from "./cultivos";
+import { db as dbCompartida } from "./db";
+import { buscarEspecie, type Especie } from "./especies";
+import { listarEstaciones } from "./estaciones";
+import { etiquetaFase, previsualizar, type VistaPrevia } from "./grafo-receta";
+import { leerCantidad, textoCantidad, type UnidadInsumo } from "./inventario-formato";
+import type { ValoresOrigen } from "./origen-formulario";
+import { listarPerfiles, type Perfil } from "./perfiles";
+import { listarProgramaciones } from "./programaciones";
+import { faseDelCultivo, resumenReceta, type PlantillaTarea, type Receta } from "./recetas";
+import type { ConsignasPerfil } from "./consignas-formulario";
+import { sumarDias } from "./tareas";
+
+export type PasoAsistente = "que" | "como" | "donde" | "con-que" | "resumen";
+
+/** Los pasos, en orden. */
+export const PASOS_ASISTENTE: readonly { id: PasoAsistente; titulo: string; detalle: string }[] = [
+  { id: "que", titulo: "Qué", detalle: "Especie, nombre e inicio" },
+  { id: "como", titulo: "Cómo", detalle: "Receta" },
+  { id: "donde", titulo: "Dónde", detalle: "Caja y plaza" },
+  { id: "con-que", titulo: "Con qué", detalle: "Sustrato, origen e insumos" },
+  { id: "resumen", titulo: "Resumen", detalle: "Lo que se va a crear" },
+];
+
+export function esPasoAsistente(v: unknown): v is PasoAsistente {
+  return typeof v === "string" && PASOS_ASISTENTE.some((p) => p.id === v);
+}
+
+export function indicePaso(paso: PasoAsistente): number {
+  return PASOS_ASISTENTE.findIndex((p) => p.id === paso);
+}
+
+/** Lo elegido hasta ahora. Los textos van tal cual se escribieron; se validan al pasar de paso. */
+export interface EstadoAsistente {
+  especie: string;
+  nombre: string;
+  /** `AAAA-MM-DD`. */
+  inicio: string;
+  /** Id de la receta; `""` = sin receta; `null` = aún no se ha elegido (se propone una). */
+  receta: string | null;
+  estacion: number | null;
+  sustrato: string;
+  /** Tal como se escribió (vacío: sin peso). */
+  sustrato_g: string;
+  notas: string;
+  origen: ValoresOrigen;
+  /** Lo que gasta de cada insumo, por su id, tal como se escribió. `null` si aún no se ha visto el paso. */
+  gastos: Record<number, string> | null;
+  forzar_gasto: boolean;
+  recordar_consumo: boolean;
+}
+
+type Parametros = Record<string, string | string[] | undefined>;
+
+function uno(p: Parametros, clave: string): string {
+  const v = p[clave];
+  return typeof v === "string" ? v : Array.isArray(v) ? (v[0] ?? "") : "";
+}
+
+/** El estado del asistente que viene en la dirección (o en el formulario, que manda lo mismo). */
+export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAsistente {
+  const estacion = uno(p, "estacion");
+  const tipo = uno(p, "origen_tipo");
+  const cultivo = uno(p, "origen_cultivo");
+  const gastos: Record<number, string> = {};
+  let hayGastos = false;
+  for (const clave of Object.keys(p)) {
+    const m = /^gasto-(\d{1,9})$/.exec(clave);
+    if (!m) continue;
+    hayGastos = true;
+    const v = uno(p, clave).trim();
+    if (v) gastos[Number(m[1])] = v;
+  }
+  return {
+    especie: uno(p, "especie"),
+    nombre: uno(p, "nombre"),
+    inicio: uno(p, "inicio") || inicioPorDefecto,
+    receta: p.receta === undefined ? null : uno(p, "receta"),
+    estacion: /^\d{1,9}$/.test(estacion) ? Number(estacion) : null,
+    sustrato: uno(p, "sustrato"),
+    sustrato_g: uno(p, "sustrato_g"),
+    notas: uno(p, "notas"),
+    origen: {
+      tipo: tipo === "cultivo" || tipo === "lote" ? tipo : "",
+      cultivo: /^\d{1,9}$/.test(cultivo) ? Number(cultivo) : null,
+      relacion: uno(p, "origen_relacion") === "division" ? "division" : "inoculo",
+      proveedor: uno(p, "lote_proveedor"),
+      referencia: uno(p, "lote_referencia"),
+      fecha: uno(p, "lote_fecha"),
+    },
+    // `marca_gastos` dice que el paso «Con qué» ya se envió, aunque fuera con todo vacío.
+    gastos: hayGastos || uno(p, "marca_gastos") === "1" ? gastos : null,
+    forzar_gasto: uno(p, "forzar_gasto") === "1",
+    recordar_consumo: uno(p, "recordar_consumo") === "1",
+  };
+}
+
+/** Los campos de cada paso: los que su formulario enseña y los demás llevan ocultos. */
+const CAMPOS_PASO: Record<PasoAsistente, (clave: string) => boolean> = {
+  que: (c) => c === "especie" || c === "nombre" || c === "inicio",
+  como: (c) => c === "receta",
+  donde: (c) => c === "estacion",
+  "con-que": (c) =>
+    ["sustrato", "sustrato_g", "notas", "forzar_gasto", "recordar_consumo", "marca_gastos"].includes(c) ||
+    c.startsWith("origen_") ||
+    c.startsWith("lote_") ||
+    c.startsWith("gasto-"),
+  resumen: () => false,
+};
+
+/**
+ * El estado como pares campo-valor, con los mismos nombres que el alta rápida (los entiende la
+ * acción de alta). Sin `excepto`, todos; con él, sin los campos de ese paso (los que su
+ * formulario ya enseña). Lo vacío no se escribe.
+ */
+export function camposAsistente(e: EstadoAsistente, excepto?: PasoAsistente): [string, string][] {
+  const pares: [string, string][] = [
+    ["especie", e.especie],
+    ["nombre", e.nombre],
+    ["inicio", e.inicio],
+    ["estacion", e.estacion === null ? "" : String(e.estacion)],
+    ["sustrato", e.sustrato],
+    ["sustrato_g", e.sustrato_g],
+    ["notas", e.notas],
+    ["origen_tipo", e.origen.tipo],
+  ];
+  // La receta se escribe también vacía: «sin receta» es una elección.
+  if (e.receta !== null) pares.push(["receta", e.receta]);
+  if (e.origen.tipo === "cultivo") {
+    pares.push(["origen_cultivo", e.origen.cultivo === null ? "" : String(e.origen.cultivo)], ["origen_relacion", e.origen.relacion]);
+  } else if (e.origen.tipo === "lote") {
+    pares.push(["lote_proveedor", e.origen.proveedor], ["lote_referencia", e.origen.referencia], ["lote_fecha", e.origen.fecha]);
+  }
+  if (e.gastos !== null) {
+    pares.push(["marca_gastos", "1"]);
+    for (const [id, v] of Object.entries(e.gastos)) pares.push([`gasto-${id}`, v]);
+  }
+  if (e.forzar_gasto) pares.push(["forzar_gasto", "1"]);
+  if (e.recordar_consumo) pares.push(["recordar_consumo", "1"]);
+  const fuera = excepto ? CAMPOS_PASO[excepto] : () => false;
+  return pares.filter(([c, v]) => (v !== "" || c === "receta") && !fuera(c));
+}
+
+/** La dirección de un paso del asistente con el estado. */
+export function rutaAsistente(e: EstadoAsistente, paso: PasoAsistente): string {
+  const q = new URLSearchParams(camposAsistente(e));
+  q.set("paso", paso);
+  return `/cultivos/nuevo?${q}`;
+}
+
+// --- Propuestas ------------------------------------------------------------------------------
+
+/** Minúsculas y sin tildes, para comparar nombres. */
+function normal(s: string): string {
+  return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Nombre propuesto para el cultivo: la especie (su nombre común si es del catálogo) y el
+ * siguiente número de lote de los cultivos que ya empiezan así: «Gírgola, lote 3». Sin
+ * especie, «Cultivo, lote N».
+ */
+export function nombrePropuesto(especie: string, existentes: readonly string[]): string {
+  const delCatalogo = buscarEspecie(especie);
+  const base = (delCatalogo?.nombre ?? especie.trim().replace(/\s+/g, " ")).slice(0, LONGITUD_MAXIMA.nombre - 10) || "Cultivo";
+  const ocupados = new Set(existentes.map(normal));
+  const previos = existentes.filter((n) => normal(n).startsWith(normal(base))).length;
+  let n = previos + 1;
+  while (ocupados.has(normal(`${base}, lote ${n}`))) n++;
+  return `${base}, lote ${n}`;
+}
+
+/**
+ * Las recetas que encajan con una especie: su receta de partida y las que usan su perfil de
+ * fructificación (las propias hechas a partir de ella, normalmente). El de incubación no
+ * cuenta: lo comparten casi todas.
+ */
+export function recetasRecomendadas(especie: Pick<Especie, "receta" | "perfiles"> | null, recetas: readonly Receta[]): Set<string> {
+  if (!especie) return new Set();
+  const propio = especie.perfiles.fructificacion;
+  return new Set(recetas.filter((r) => r.id === especie.receta || r.fases.some((f) => f.perfil === propio)).map((r) => r.id));
+}
+
+/** Las recetas con las recomendadas para la especie delante (la de partida, la primera). */
+export function ordenarRecetas(especie: Pick<Especie, "receta" | "perfiles"> | null, recetas: readonly Receta[]): { receta: Receta; recomendada: boolean }[] {
+  const recomendadas = recetasRecomendadas(especie, recetas);
+  const peso = (r: Receta) => (r.id === especie?.receta ? 0 : recomendadas.has(r.id) ? 1 : 2);
+  return recetas
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => peso(a.r) - peso(b.r) || a.i - b.i)
+    .map(({ r }) => ({ receta: r, recomendada: recomendadas.has(r.id) }));
+}
+
+/** La receta que se propone si aún no se ha elegido: la de partida de la especie, si existe. */
+export function recetaPropuesta(especie: string, recetas: readonly Pick<Receta, "id">[]): string {
+  const e = buscarEspecie(especie);
+  return e && recetas.some((r) => r.id === e.receta) ? e.receta : "";
+}
+
+// --- Cajas y consignas -----------------------------------------------------------------------
+
+/** Diferencia de consignas que se considera «la misma»: una caja no puede llevar dos climas. */
+export const TOLERANCIA_CONSIGNAS = { humedad_pct: 5, temperatura_c: 2, co2_ppm: 300 } as const;
+
+export interface DiferenciaConsigna {
+  variable: "humedad" | "temperatura" | "co2";
+  /** «Humedad 87 % frente a 92 %». */
+  texto: string;
+}
+
+type ConsignasComparables = {
+  humedad: Pick<ConsignasPerfil["humedad"], "objetivo_pct">;
+  temperatura: Pick<ConsignasPerfil["temperatura"], "objetivo_c">;
+  co2: Pick<ConsignasPerfil["co2"], "maximo_ppm">;
+};
+
+/**
+ * En qué se diferencian dos juegos de consignas (`nuevas`, las de la receta; `actuales`, las
+ * del cultivo que manda en la caja) más allá de `TOLERANCIA_CONSIGNAS`. Vacío: compatibles.
+ */
+export function compararConsignas(nuevas: ConsignasComparables, actuales: ConsignasComparables): DiferenciaConsigna[] {
+  const fmt = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+  const d: DiferenciaConsigna[] = [];
+  const hr = [nuevas.humedad.objetivo_pct, actuales.humedad.objetivo_pct];
+  if (Math.abs(hr[0] - hr[1]) > TOLERANCIA_CONSIGNAS.humedad_pct) {
+    d.push({ variable: "humedad", texto: `humedad ${fmt(hr[0])} % frente a ${fmt(hr[1])} %` });
+  }
+  const t = [nuevas.temperatura.objetivo_c, actuales.temperatura.objetivo_c];
+  if (Math.abs(t[0] - t[1]) > TOLERANCIA_CONSIGNAS.temperatura_c) {
+    d.push({ variable: "temperatura", texto: `temperatura ${fmt(t[0])} °C frente a ${fmt(t[1])} °C` });
+  }
+  const co2 = [nuevas.co2.maximo_ppm, actuales.co2.maximo_ppm];
+  if (Math.abs(co2[0] - co2[1]) > TOLERANCIA_CONSIGNAS.co2_ppm) {
+    d.push({ variable: "co2", texto: `CO₂ máximo ${fmt(co2[0])} ppm frente a ${fmt(co2[1])} ppm` });
+  }
+  return d;
+}
+
+export interface CultivoEnCaja {
+  id: number;
+  nombre: string;
+  manda: boolean;
+  /** «Fructificación, día 3 de 7». */
+  fase: string;
+}
+
+/** Cómo casa la receta elegida con la caja. */
+export type Compatibilidad =
+  /** Caja vacía: el cultivo nuevo manda y sus fases cambian las consignas. */
+  | { tipo: "manda" }
+  /** Comparte con uno que manda y las consignas casan. */
+  | { tipo: "compatible"; con: string; origen: "perfil" | "caja" }
+  /** Comparte con uno que manda y las consignas no casan: el nuevo vivirá con las del otro. */
+  | { tipo: "distinta"; con: string; origen: "perfil" | "caja"; diferencias: DiferenciaConsigna[] }
+  /** Comparte, pero no se sabe con qué consignas (sin receta, sin perfil o sin leer la caja). */
+  | { tipo: "sin-datos"; con: string };
+
+export interface CajaAsistente {
+  id: number;
+  nombre: string;
+  plazas: number;
+  ocupadas: number;
+  libre: boolean;
+  cultivos: CultivoEnCaja[];
+  /** Con la receta elegida (o sin receta). */
+  compatibilidad: Compatibilidad;
+}
+
+/** Consignas de un perfil por su id, o `null` si ya no existe. */
+function consignasDePerfil(id: string, perfiles: readonly Perfil[]): ConsignasPerfil | null {
+  return perfiles.find((p) => p.id === id)?.consignas ?? null;
+}
+
+/**
+ * El perfil que lleva ahora un cultivo: el del último cambio de fase que ya tocaba (aplicado o
+ * pendiente de aplicar), o `null` si no tiene ninguno.
+ */
+export function perfilActual(cultivoId: number, ahora_s: number, db: DatabaseSync = dbCompartida()): string | null {
+  const ya = listarProgramaciones(cultivoId, db).filter((p) => p.estado !== "cancelada" && p.cuando <= ahora_s);
+  return ya.length === 0 ? null : ya.reduce((a, b) => (b.cuando > a.cuando || (b.cuando === a.cuando && b.id > a.id) ? b : a)).perfil;
+}
+
+/**
+ * Las cajas para el paso «Dónde»: plazas, qué cultivos tienen y, con la receta elegida, si sus
+ * consignas casan con las del que manda. Las consignas del que manda son las del perfil de su
+ * fase; si no tiene, las que la web leyó de la caja (`consignasDeCaja`).
+ */
+export function cajasAsistente(
+  receta: Receta | null,
+  ahora_s: number,
+  zona: string,
+  consignasDeCaja: (estacionId: number) => ConsignasComparables | null = () => null,
+  db: DatabaseSync = dbCompartida(),
+): CajaAsistente[] {
+  const perfiles = listarPerfiles(db);
+  const primera = receta && receta.fases.length > 0 ? consignasDePerfil(receta.fases[0].perfil, perfiles) : null;
+  return listarEstaciones(db).map((e) => {
+    const enCurso: CultivoConTotales[] = cultivosEnCurso(e.id, db);
+    const cultivos = enCurso.map((c) => {
+      const f = faseDelCultivo(c, ahora_s, zona, db);
+      return {
+        id: c.id,
+        nombre: c.nombre,
+        manda: c.manda === 1,
+        fase: `${f.nombre}${f.dia !== null ? `, día ${f.dia}${f.de !== null ? ` de ${f.de}` : ""}` : ""}`,
+      };
+    });
+    const lider = enCurso.find((c) => c.manda === 1) ?? enCurso[0];
+    let compatibilidad: Compatibilidad = { tipo: "manda" };
+    if (lider) {
+      const perfil = perfilActual(lider.id, ahora_s, db);
+      const delPerfil = perfil ? consignasDePerfil(perfil, perfiles) : null;
+      const actuales = delPerfil ?? consignasDeCaja(e.id);
+      const origen = delPerfil ? "perfil" : "caja";
+      if (!primera || !actuales) compatibilidad = { tipo: "sin-datos", con: lider.nombre };
+      else {
+        const diferencias = compararConsignas(primera, actuales);
+        compatibilidad =
+          diferencias.length === 0
+            ? { tipo: "compatible", con: lider.nombre, origen }
+            : { tipo: "distinta", con: lider.nombre, origen, diferencias };
+      }
+    }
+    return {
+      id: e.id,
+      nombre: e.nombre,
+      plazas: e.plazas,
+      ocupadas: enCurso.length,
+      libre: enCurso.length < e.plazas,
+      cultivos,
+      compatibilidad,
+    };
+  });
+}
+
+// --- Validación de cada paso -----------------------------------------------------------------
+
+/** Lo que hace falta para validar los pasos. */
+export interface ContextoAsistente {
+  zona: string;
+  recetas: readonly Pick<Receta, "id" | "nombre">[];
+  cajas: readonly Pick<CajaAsistente, "id" | "nombre" | "libre" | "plazas">[];
+  /** Ids de los cultivos de los que puede venir. */
+  origenes: readonly number[];
+  /** Los insumos que se pueden gastar, con lo que hay. */
+  insumos: readonly { id: number; nombre: string; unidad: UnidadInsumo; existencias: number }[];
+}
+
+/** Los gastos escritos que son un número mayor que 0. */
+export function gastosEscritos(e: EstadoAsistente): { insumo_id: number; cantidad: number }[] {
+  return Object.entries(e.gastos ?? {}).flatMap(([id, v]) => {
+    const c = leerCantidad(v);
+    return c !== null && !Number.isNaN(c) && c > 0 ? [{ insumo_id: Number(id), cantidad: c }] : [];
+  });
+}
+
+/** Los insumos de los que no hay bastante para lo escrito. */
+export function insumosQueFaltan(e: EstadoAsistente, insumos: ContextoAsistente["insumos"]): ContextoAsistente["insumos"][number][] {
+  const pedidos = new Map(gastosEscritos(e).map((g) => [g.insumo_id, g.cantidad]));
+  return insumos.filter((i) => pedidos.has(i.id) && i.existencias - pedidos.get(i.id)! < -1e-9);
+}
+
+/** Lo que falla en un paso, en frases para la persona. Vacío: se puede seguir. */
+export function erroresPaso(paso: PasoAsistente, e: EstadoAsistente, ctx: ContextoAsistente): string[] {
+  const errores: string[] = [];
+  if (paso === "que") {
+    if (e.nombre.trim().length > LONGITUD_MAXIMA.nombre) errores.push(`El nombre no puede pasar de ${LONGITUD_MAXIMA.nombre} caracteres.`);
+    if (e.especie.trim().length > LONGITUD_MAXIMA.especie) errores.push(`La especie no puede pasar de ${LONGITUD_MAXIMA.especie} caracteres.`);
+    if (Number.isNaN(leerFecha(e.inicio, ctx.zona))) errores.push("Pon la fecha de inicio.");
+  } else if (paso === "como") {
+    if (e.receta === null) errores.push("Elige una receta, o «Sin receta».");
+    else if (e.receta !== "" && !ctx.recetas.some((r) => r.id === e.receta)) {
+      errores.push("Esa receta ya no existe: elige otra o empieza sin receta.");
+    }
+  } else if (paso === "donde") {
+    const caja = ctx.cajas.find((c) => c.id === e.estacion);
+    if (ctx.cajas.length === 0) errores.push("No hay ninguna caja dada de alta: primero da de alta una en Sistema.");
+    else if (!caja) errores.push("Elige la caja.");
+    else if (!caja.libre) {
+      errores.push(
+        `«${caja.nombre}» no tiene plazas libres (${caja.plazas === 1 ? "tiene una" : `tiene ${caja.plazas}`}): elige otra caja, o cierra o traslada uno de sus cultivos.`,
+      );
+    }
+  } else if (paso === "con-que") {
+    if (e.sustrato.trim().length > LONGITUD_MAXIMA.sustrato) errores.push(`El sustrato no puede pasar de ${LONGITUD_MAXIMA.sustrato} caracteres.`);
+    const g = leerGramos(e.sustrato_g);
+    if (Number.isNaN(g) || (g !== null && g <= 0)) errores.push("El peso del sustrato tiene que ser un número de gramos mayor que 0.");
+    if (e.notas.length > LONGITUD_MAXIMA.notas) errores.push(`Las notas no pueden pasar de ${LONGITUD_MAXIMA.notas} caracteres.`);
+    if (e.origen.tipo === "cultivo" && (e.origen.cultivo === null || !ctx.origenes.includes(e.origen.cultivo))) {
+      errores.push("Elige el cultivo de origen.");
+    }
+    if (e.origen.tipo === "lote") {
+      if (!e.origen.proveedor.trim() && !e.origen.referencia.trim()) errores.push("Del lote externo, pon al menos el proveedor o la referencia.");
+      if (e.origen.fecha && Number.isNaN(leerFecha(e.origen.fecha, ctx.zona))) errores.push("La fecha del lote no es válida.");
+    }
+    for (const [id, v] of Object.entries(e.gastos ?? {})) {
+      const c = leerCantidad(v);
+      if (c !== null && Number.isNaN(c)) {
+        const insumo = ctx.insumos.find((i) => i.id === Number(id));
+        errores.push(`Lo que gasta de ${insumo ? `«${insumo.nombre}»` : "un insumo"} tiene que ser un número de 0 en adelante.`);
+      }
+    }
+    const faltan = insumosQueFaltan(e, ctx.insumos);
+    if (faltan.length > 0 && !e.forzar_gasto) {
+      errores.push(
+        `No hay bastante de ${faltan.map((f) => `«${f.nombre}» (quedan ${textoCantidad(f.existencias, f.unidad)})`).join(", ")}: baja la cantidad o marca que se descuente igualmente.`,
+      );
+    }
+  }
+  return errores;
+}
+
+/**
+ * Qué paso se enseña cuando se pide `pedido`: ese, si todos los anteriores están bien; si no,
+ * el primero que falla, con sus errores. Así, «Siguiente» no deja pasar un paso a medias, y
+ * «Atrás» (o un enlace a un paso anterior) siempre llega.
+ */
+export function resolverPaso(
+  pedido: PasoAsistente,
+  e: EstadoAsistente,
+  ctx: ContextoAsistente,
+): { paso: PasoAsistente; errores: string[] } {
+  for (const p of PASOS_ASISTENTE.slice(0, indicePaso(pedido))) {
+    const errores = erroresPaso(p.id, e, ctx);
+    if (errores.length > 0) return { paso: p.id, errores };
+  }
+  return { paso: pedido, errores: [] };
+}
+
+/**
+ * Completa lo que se propone y no se ha escrito, una vez pasado el paso en que se pide: el
+ * nombre (al salir de «Qué»), la receta (al llegar a «Cómo», la de la especie) y la caja
+ * (si solo hay una con sitio).
+ */
+export function completarAsistente(
+  e: EstadoAsistente,
+  paso: PasoAsistente,
+  propuestas: { nombre: string; receta: string; cajaUnica: number | null },
+): EstadoAsistente {
+  const i = indicePaso(paso);
+  return {
+    ...e,
+    nombre: i > indicePaso("que") && !e.nombre.trim() ? propuestas.nombre : e.nombre,
+    receta: i >= indicePaso("como") && e.receta === null ? propuestas.receta : e.receta,
+    estacion: i >= indicePaso("donde") && e.estacion === null ? propuestas.cajaUnica : e.estacion,
+  };
+}
+
+// --- Resumen ---------------------------------------------------------------------------------
+
+export interface FaseResumen {
+  nombre: string;
+  /** Segundos Unix en que empieza (estimado si la anterior espera a un hito o a alguien). */
+  empieza: number;
+  estimada: boolean;
+  dias: number | null;
+  perfil: string;
+  /** Lo que espera para salir, si no sale sola por días. */
+  espera: string | null;
+}
+
+export interface TareaResumen {
+  titulo: string;
+  /** Segundos Unix del día en que vence la primera vez. */
+  vence: number;
+  repetir_dias: number | null;
+}
+
+export interface ResumenAsistente {
+  /** Las fases, por el camino por días de la receta; vacío sin receta. */
+  fases: FaseResumen[];
+  /** El bucle de la receta no tiene límite: el calendario se ha cortado. */
+  cortada: boolean;
+  /** Las tareas de la fase en la que entra al empezar (las demás, al entrar en cada fase). */
+  tareas: TareaResumen[];
+  /** Si el cultivo nuevo mandará en las consignas de su caja. */
+  manda: boolean;
+  /** Las fases que se aplican a la caja (solo si manda): perfil y cuándo. */
+  consignas: { perfil: string; cuando: number; ahora: boolean }[];
+  /** Fases de la receta que ya habrían terminado (inicio en el pasado): no se programan. */
+  saltadas: number;
+}
+
+/**
+ * Lo que va a crear el alta: los cambios de fase de la receta (como la vista previa de
+ * /recetas), las tareas de la fase con la que empieza y qué consignas se aplican a la caja y
+ * cuándo. Sin receta, nada de eso: solo el cultivo.
+ */
+export function resumenAsistente(
+  receta: Receta | null,
+  inicio_s: number,
+  manda: boolean,
+  ahora_s: number,
+  zona: string,
+  perfiles: readonly Pick<Perfil, "id" | "nombre">[],
+): ResumenAsistente {
+  if (!receta || receta.fases.length === 0) {
+    return { fases: [], cortada: false, tareas: [], manda, consignas: [], saltadas: 0 };
+  }
+  const previa: VistaPrevia = previsualizar(receta, inicio_s, zona);
+  const nombrePerfil = (id: string) => perfiles.find((p) => p.id === id)?.nombre ?? "perfil que ya no existe";
+  const fases = previa.pasos.map((p) => ({
+    nombre: etiquetaFase(p.fase, p.vuelta),
+    empieza: p.empieza,
+    estimada: p.estimada,
+    dias: p.dias,
+    perfil: nombrePerfil(receta.fases[p.nodo].perfil),
+    espera: p.espera && p.espera.tipo !== "cierre" ? p.espera.texto : null,
+  }));
+  // Como crearCultivoConReceta: la fase en curso es la última que ya ha empezado.
+  let actual = 0;
+  previa.pasos.forEach((p, i) => {
+    if (p.empieza <= ahora_s) actual = i;
+  });
+  const paso = previa.pasos[actual];
+  const plantillas: PlantillaTarea[] = receta.fases[paso.nodo].tareas ?? [];
+  const tareas = plantillas.map((t) => ({ titulo: t.titulo, vence: sumarDias(paso.empieza, t.dia, zona), repetir_dias: t.repetir_dias }));
+  const consignas = manda
+    ? fases.slice(actual).map((f, i) => ({ perfil: f.perfil, cuando: i === 0 ? ahora_s : f.empieza, ahora: i === 0 }))
+    : [];
+  return { fases, cortada: previa.cortada, tareas, manda, consignas, saltadas: actual };
+}
+
+/** «Incubación 14 días → Fructificación», para la lista de recetas del paso «Cómo». */
+export { resumenReceta };

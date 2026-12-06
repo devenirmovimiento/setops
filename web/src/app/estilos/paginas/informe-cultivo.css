@@ -1,0 +1,217 @@
+/* 5. Páginas · Informe de un cultivo (/cultivos/<id>/informe): en pantalla y, sobre todo,
+   impreso o guardado como PDF desde el navegador. */
+
+.informe-cultivo {
+  max-width: 62rem;
+}
+
+.cabecera-informe > .meta {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: var(--letra-minima);
+}
+
+.acciones-informe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+  margin: var(--espacio-4) 0;
+}
+
+.aviso-informe {
+  padding: var(--espacio-3) var(--espacio-4);
+  border-left: 4px solid var(--ambar);
+  background: var(--ambar-claro);
+  border-radius: var(--radio-pequeno);
+}
+
+.bloque-informe {
+  margin-top: var(--espacio-6);
+}
+
+.bloque-informe h2 {
+  border-bottom: 1px solid var(--borde);
+  padding-bottom: var(--espacio-2);
+}
+
+.bloque-informe h3 {
+  font-size: var(--letra-base);
+  margin: var(--espacio-4) 0 var(--espacio-2);
+}
+
+.cifras-informe dd {
+  font-size: var(--letra-titulo);
+  font-weight: 600;
+}
+
+.rendimiento-informe {
+  display: grid;
+  gap: var(--espacio-4);
+  margin-top: var(--espacio-4);
+}
+
+.graficas-informe {
+  margin-top: var(--espacio-4);
+}
+
+.cronologia-informe {
+  margin: var(--espacio-4) 0 0;
+  padding-left: var(--espacio-6);
+}
+
+.cronologia-informe .tipo-cronologia {
+  font-weight: 600;
+}
+
+.cronologia-informe [data-tipo="incidencia"] .tipo-cronologia {
+  color: var(--rojo);
+}
+
+.notas-informe {
+  margin: 0;
+  padding-left: var(--espacio-6);
+}
+
+.notas-informe li + li {
+  margin-top: var(--espacio-2);
+}
+
+.fotos-informe {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: var(--espacio-4);
+}
+
+.fotos-informe figure {
+  margin: 0;
+}
+
+.fotos-informe img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radio-pequeno);
+}
+
+.fotos-informe figcaption {
+  font-size: var(--letra-pequena);
+  margin-top: var(--espacio-2);
+}
+
+.valoracion-informe {
+  margin: 0;
+  padding: var(--espacio-4) var(--espacio-5);
+  border-left: 4px solid var(--musgo);
+  background: var(--papel);
+  white-space: pre-line;
+  font-size: var(--letra-titulo);
+}
+
+.editar-valoracion {
+  margin-top: var(--espacio-4);
+}
+
+.pie-informe {
+  margin-top: var(--espacio-7);
+  border-top: 1px solid var(--borde);
+}
+
+/* Impreso: solo el informe, en el tema claro (las variables de color llevan light-dark(), así
+   que el tema oscuro no llega al papel), sin barra lateral ni controles, con saltos de página
+   que no parten una tabla corta, una gráfica o una foto. Las gráficas se leen igual en blanco
+   y negro: la línea es continua, el texto va en negro y las barras llevan su cifra encima. */
+@page informe-cultivo {
+  size: A4;
+  margin: var(--espacio-7);
+}
+
+@media print {
+  html:has(.informe-cultivo) {
+    color-scheme: light;
+  }
+
+  html:has(.informe-cultivo),
+  body:has(.informe-cultivo) {
+    display: block;
+    background: var(--etiqueta-papel);
+    color: var(--etiqueta-tinta);
+  }
+
+  body:has(.informe-cultivo) > :not(main),
+  body:has(.informe-cultivo) main > :not(.informe-cultivo),
+  .informe-cultivo .no-imprimir,
+  .informe-cultivo details:not([open]) {
+    display: none;
+  }
+
+  body:has(.informe-cultivo) main {
+    display: block;
+    padding: 0;
+    margin: 0;
+    max-width: none;
+  }
+
+  .informe-cultivo {
+    page: informe-cultivo;
+    max-width: none;
+    font-size: var(--letra-pequena);
+  }
+
+  .informe-cultivo a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .bloque-informe {
+    margin-top: var(--espacio-5);
+  }
+
+  .bloque-informe h2,
+  .bloque-informe h3 {
+    break-after: avoid;
+  }
+
+  .informe-cultivo figure,
+  .informe-cultivo tr,
+  .informe-cultivo .lv,
+  .cronologia-informe li,
+  .notas-informe li,
+  .datos-informe > div {
+    break-inside: avoid;
+  }
+
+  /* Fotos y gráficas empiezan en una página nueva si no caben enteras. */
+  [data-informe-bloque="fotos"],
+  .graficas-informe {
+    break-inside: avoid-page;
+  }
+
+  .informe-cultivo .tabla-desplazable {
+    overflow: visible;
+    border: none;
+  }
+
+  .informe-cultivo .linea-comparar {
+    stroke: var(--etiqueta-tinta);
+  }
+
+  .informe-cultivo .punto-comparar {
+    fill: var(--etiqueta-tinta);
+  }
+
+  .informe-cultivo .grafica,
+  .informe-cultivo .barras-oleadas,
+  .valoracion-informe {
+    background: var(--etiqueta-papel);
+    print-color-adjust: exact;
+  }
+
+  .fotos-informe {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

@@ -39,6 +39,15 @@
 /* Hasta 40rem (el móvil, 360 px incluidos), además: todo lo que se toca mide al menos
    44 px de alto (WCAG 2.5.5 y la guía de Apple), sin cambiar cómo se ve en el escritorio. */
 @media (max-width: 40rem) {
+  /* Asistente de /cultivos/nuevo: los pasos en dos columnas, sin su detalle. */
+  .pasos-asistente li {
+    flex-basis: 40%;
+  }
+
+  .pasos-asistente .detalle-paso {
+    display: none;
+  }
+
   .alertas-resueltas .evento {
     grid-template-columns: 1fr;
     gap: var(--espacio-1);

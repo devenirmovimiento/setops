@@ -1,0 +1,179 @@
+/* 5. Páginas · Asistente para empezar un cultivo (/cultivos/nuevo): los pasos, las opciones
+   de receta y de caja, el origen sin JavaScript y el resumen. */
+
+/* Los pasos de arriba (componentes/pasos-asistente.tsx): número, título y detalle. */
+.pasos-asistente ol {
+  list-style: none;
+  padding: 0;
+  margin: var(--espacio-5) 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+  counter-reset: none;
+}
+
+.pasos-asistente li {
+  flex: 1 1 9rem;
+}
+
+.pasos-asistente li > a,
+.pasos-asistente li > span {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--espacio-3);
+  align-items: baseline;
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+  color: var(--suave);
+  text-decoration: none;
+  height: 100%;
+}
+
+.pasos-asistente li > a:hover {
+  border-color: var(--borde-campo);
+  color: var(--tinta);
+}
+
+.pasos-asistente .numero-paso {
+  grid-row: span 2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pasos-asistente .titulo-paso {
+  font-weight: 600;
+}
+
+.pasos-asistente .detalle-paso {
+  font-size: var(--letra-minima);
+}
+
+.pasos-asistente [data-estado="hecho"] > a {
+  color: var(--tinta);
+}
+
+/* El paso en el que se está: borde y fondo musgo, y el texto también lo dice (aria-current). */
+.pasos-asistente [data-estado="actual"] > span {
+  border: 2px solid var(--musgo);
+  background: var(--musgo-claro);
+  color: var(--tinta);
+}
+
+.paso-asistente {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.paso-asistente > legend {
+  padding: 0;
+  font-size: var(--letra-titulo);
+  font-weight: 600;
+  margin-bottom: var(--espacio-4);
+}
+
+/* Las opciones de receta y de caja: una tarjeta por opción, con su radio. */
+.opciones-asistente {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--espacio-5);
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.opcion-asistente {
+  display: flex;
+  gap: var(--espacio-4);
+  align-items: flex-start;
+  padding: var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+  cursor: pointer;
+}
+
+.opcion-asistente:has(input:checked) {
+  border-color: var(--musgo);
+  box-shadow: inset 0 0 0 1px var(--musgo);
+}
+
+.opcion-asistente:has(input:disabled) {
+  cursor: not-allowed;
+  background: var(--fondo);
+  color: var(--suave);
+}
+
+.opcion-asistente input {
+  margin-top: var(--espacio-2);
+}
+
+.opcion-asistente .cultivos-caja,
+.opcion-asistente .compatibilidad-caja {
+  display: block;
+  margin-top: var(--espacio-2);
+}
+
+.vista-previa-asistente {
+  padding: var(--espacio-4);
+  border: 1px dashed var(--borde-campo);
+  border-radius: var(--radio);
+  margin-bottom: var(--espacio-4);
+}
+
+.vista-previa-asistente h3 {
+  margin: 0 0 var(--espacio-3);
+  font-size: var(--letra-base);
+}
+
+/* El origen: sin JavaScript se ven los dos grupos; con :has(), solo el del tipo marcado. */
+.origen-asistente:has(input[name="origen_tipo"][value="cultivo"]:checked) .origen-de-lote,
+.origen-asistente:has(input[name="origen_tipo"][value="lote"]:checked) .origen-de-cultivo,
+.origen-asistente:has(input[name="origen_tipo"][value=""]:checked) .origen-de-lote,
+.origen-asistente:has(input[name="origen_tipo"][value=""]:checked) .origen-de-cultivo {
+  display: none;
+}
+
+/* Los botones de abajo: «Siguiente» va primero en el documento (Intro avanza) y a la derecha. */
+.botones-paso {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+  margin-top: var(--espacio-5);
+}
+
+.botones-paso form {
+  margin: 0;
+}
+
+.resumen-asistente h3 {
+  margin: var(--espacio-5) 0 var(--espacio-3);
+  font-size: var(--letra-base);
+}
+
+.resumen-asistente .datos-resumen {
+  margin-bottom: var(--espacio-4);
+}
+
+.fases-resumen {
+  margin: 0;
+  padding-left: var(--espacio-6);
+}
+
+.fases-resumen [data-saltada] {
+  color: var(--suave);
+  text-decoration: line-through;
+}
+
+.aviso-asistente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+  margin: 0 0 var(--espacio-5);
+}

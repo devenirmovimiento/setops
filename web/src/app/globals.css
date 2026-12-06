@@ -73,6 +73,8 @@
 @import "./estilos/paginas/cableado.css";
 @import "./estilos/paginas/placas.css";
 @import "./estilos/paginas/cultivos.css";
+@import "./estilos/paginas/asistente.css";
+@import "./estilos/paginas/informe-cultivo.css";
 @import "./estilos/paginas/recetas.css";
 @import "./estilos/paginas/especies.css";
 @import "./estilos/paginas/alertas-resueltas.css";

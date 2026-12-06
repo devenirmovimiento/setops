@@ -17,6 +17,9 @@ import {
   crearCultivo,
   editarCultivo,
   eliminarCultivo,
+  esMotivoCierre,
+  valorarCierre,
+  type DatosCierre,
   hacerMandar,
   moverCultivo,
   eliminarAnotacion,
@@ -25,6 +28,7 @@ import {
   leerFechaHora,
   leerGramos,
   esRelacionOrigen,
+  type Cultivo,
   type DatosCultivo,
   type OrigenCultivo,
 } from "@/lib/cultivos";
@@ -134,40 +138,73 @@ function gastosDelAlta(datos: FormData): Gasto[] {
   return gastos;
 }
 
+/**
+ * Da de alta un cultivo con los campos del formulario (el alta rápida o el resumen del
+ * asistente, que mandan los mismos): estación, datos, receta, origen e insumos que gasta.
+ * Lanza el error de validación si algo no vale; no crea nada a medias.
+ */
+function altaDesdeFormulario(datos: FormData): Cultivo {
+  const estacionId = entero(datos, "estacion");
+  if (!Number.isInteger(estacionId)) throw new CultivoInvalido("Elige la estación.");
+  // Con receta, el alta deja además una programación por fase; las aplica el planificador.
+  const receta = texto(datos, "receta").trim();
+  // Lo que gasta del inventario: se comprueba antes de crear nada y se descuenta después.
+  const gastos = gastosDelAlta(datos);
+  const forzar = texto(datos, "forzar_gasto") === "1";
+  if (!forzar) {
+    const faltan = comprobarGastos(gastos);
+    if (faltan.length > 0) throw new ExistenciasInsuficientes(faltan);
+  }
+  const cultivo = receta
+    ? crearCultivoConReceta(estacionId, datosCultivo(datos), receta, zonaHoraria()).cultivo
+    : crearCultivo(estacionId, datosCultivo(datos));
+  if (gastos.length > 0) {
+    gastar(gastos, {
+      motivo: "Al empezar el cultivo",
+      cultivo_id: cultivo.id,
+      estacion_id: cultivo.estacion_id,
+      forzar: true,
+      zona: zonaHoraria(),
+    });
+  }
+  if (receta && texto(datos, "recordar_consumo") === "1") guardarConsumoDeReceta(receta, gastos);
+  revalidar(cultivo.id, cultivo.estacion_id);
+  return cultivo;
+}
+
+/** El alta rápida: el formulario único de /cultivos. */
 export async function crear(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
   await exigirSesion();
   let id: number;
   try {
-    const estacionId = entero(datos, "estacion");
-    if (!Number.isInteger(estacionId)) return mal("Elige la estación.");
-    // Con receta, el alta deja además una programación por fase; las aplica el planificador.
-    const receta = texto(datos, "receta").trim();
-    // Lo que gasta del inventario: se comprueba antes de crear nada y se descuenta después.
-    const gastos = gastosDelAlta(datos);
-    const forzar = texto(datos, "forzar_gasto") === "1";
-    if (!forzar) {
-      const faltan = comprobarGastos(gastos);
-      if (faltan.length > 0) throw new ExistenciasInsuficientes(faltan);
-    }
-    const cultivo = receta
-      ? crearCultivoConReceta(estacionId, datosCultivo(datos), receta, zonaHoraria()).cultivo
-      : crearCultivo(estacionId, datosCultivo(datos));
-    id = cultivo.id;
-    if (gastos.length > 0) {
-      gastar(gastos, {
-        motivo: "Al empezar el cultivo",
-        cultivo_id: cultivo.id,
-        estacion_id: cultivo.estacion_id,
-        forzar: true,
-        zona: zonaHoraria(),
-      });
-    }
-    if (receta && texto(datos, "recordar_consumo") === "1") guardarConsumoDeReceta(receta, gastos);
-    revalidar(cultivo.id, cultivo.estacion_id);
+    id = altaDesdeFormulario(datos).id;
   } catch (e) {
     return error(e, "No se pudo dar de alta el cultivo.");
   }
   redirect(`/cultivos/${id}`);
+}
+
+/**
+ * El último paso del asistente (/cultivos/nuevo): da de alta el cultivo con todo lo elegido y
+ * lleva a su página. Si algo falla, vuelve al resumen del asistente con lo escrito y el
+ * motivo, sin perder nada. Es un formulario normal: funciona sin JavaScript.
+ */
+export async function crearConAsistente(datos: FormData): Promise<void> {
+  await exigirSesion();
+  let destino: string;
+  try {
+    destino = `/cultivos/${altaDesdeFormulario(datos).id}`;
+  } catch (e) {
+    const q = new URLSearchParams();
+    for (const [clave, valor] of datos.entries()) {
+      // Los campos internos de las acciones de servidor (`$ACTION_…`) no son del asistente.
+      if (typeof valor === "string" && !clave.startsWith("$")) q.append(clave, valor);
+    }
+    q.set("paso", "resumen");
+    q.set("error", error(e, "No se pudo dar de alta el cultivo.").mensaje);
+    destino = `/cultivos/nuevo?${q}`;
+  }
+  redirect(destino);
 }
 
 export async function editar(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
@@ -181,8 +218,18 @@ export async function editar(_previo: EstadoCultivo | null, datos: FormData): Pr
   }
 }
 
+/** Motivo y valoración del cierre, del formulario (vacíos: sin decir). */
+function datosCierre(datos: FormData): DatosCierre {
+  const motivo = texto(datos, "motivo");
+  if (!motivo) return { motivo: null, valoracion: texto(datos, "valoracion") };
+  if (!esMotivoCierre(motivo)) throw new CultivoInvalido("Elige por qué se cierra el cultivo.");
+  return { motivo, valoracion: texto(datos, "valoracion") };
+}
+
+/** Cierra un cultivo con su motivo y su valoración, y lleva a su informe de cierre. */
 export async function cerrar(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
   await exigirSesion();
+  let id: number;
   try {
     const zona = zonaHoraria();
     const ahora = Math.floor(Date.now() / 1000);
@@ -190,11 +237,26 @@ export async function cerrar(_previo: EstadoCultivo | null, datos: FormData): Pr
     if (Number.isNaN(dia)) return mal("Pon la fecha de cierre.");
     // Cerrado hoy: ahora mismo. Otro día: al final de ese día, sin pasar de ahora.
     const finDelDia = leerFecha(siguienteDia(texto(datos, "fin")), zona) - 1;
-    const cultivo = cerrarCultivo(entero(datos, "id"), Math.min(ahora, finDelDia));
+    const cultivo = cerrarCultivo(entero(datos, "id"), Math.min(ahora, finDelDia), undefined, datosCierre(datos));
     revalidar(cultivo.id, cultivo.estacion_id);
-    return bien("Cultivo cerrado.");
+    revalidatePath(`/cultivos/${cultivo.id}/informe`);
+    id = cultivo.id;
   } catch (e) {
     return error(e, "No se pudo cerrar el cultivo.");
+  }
+  redirect(`/cultivos/${id}/informe`);
+}
+
+/** Cambia el motivo y la valoración de un cultivo ya cerrado (desde su informe). */
+export async function valorar(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
+  try {
+    const cultivo = valorarCierre(entero(datos, "id"), datosCierre(datos));
+    revalidar(cultivo.id);
+    revalidatePath(`/cultivos/${cultivo.id}/informe`);
+    return bien("Valoración guardada.");
+  } catch (e) {
+    return error(e, "No se pudo guardar la valoración.");
   }
 }
 

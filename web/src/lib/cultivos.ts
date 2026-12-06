@@ -17,6 +17,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
+import { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
+
+export { MOTIVOS_CIERRE, MOTIVOS_CIERRE_CORTOS, esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
 
 export type TipoAnotacion = "nota" | "fase" | "cosecha" | "incidencia";
 
@@ -56,6 +59,10 @@ export interface Cultivo {
   lote_proveedor: string;
   lote_referencia: string;
   lote_fecha: number | null;
+  /** Por qué se cerró (`MOTIVOS_CIERRE`); `null` en curso o si se cerró sin decirlo. */
+  cierre_motivo: MotivoCierre | null;
+  /** Valoración escrita al cerrarlo: «qué haría distinto». Vacía si no se escribió. */
+  cierre_valoracion: string;
 }
 
 /** Cómo procede un cultivo de otro de la web. */
@@ -166,11 +173,12 @@ export const LONGITUD_MAXIMA = {
   texto: 2000,
   proveedor: 80,
   referencia: 80,
+  valoracion: 2000,
 } as const;
 
 function limpio(v: string | undefined, campo: keyof typeof LONGITUD_MAXIMA, etiqueta: string): string {
   const s = (v ?? "").trim();
-  const texto = campo === "notas" || campo === "texto" ? s : s.replace(/\s+/g, " ");
+  const texto = campo === "notas" || campo === "texto" || campo === "valoracion" ? s : s.replace(/\s+/g, " ");
   if (texto.length > LONGITUD_MAXIMA[campo]) {
     throw new CultivoInvalido(`${etiqueta} no puede pasar de ${LONGITUD_MAXIMA[campo]} caracteres.`);
   }
@@ -401,11 +409,15 @@ export function editarCultivo(id: number, datos: DatosCultivo, db: DatabaseSync 
   });
 }
 
-/** Cierra un cultivo en curso. El cierre no puede ser anterior al inicio. */
+/**
+ * Cierra un cultivo en curso. El cierre no puede ser anterior al inicio. Con `cierre`, guarda
+ * además por qué se cierra y la valoración («qué haría distinto»), que salen en su informe.
+ */
 export function cerrarCultivo(
   id: number,
   fin_s: number = Math.floor(Date.now() / 1000),
   db: DatabaseSync = dbCompartida(),
+  cierre: DatosCierre = {},
 ): Cultivo {
   const actual = buscarCultivo(id, db);
   if (!actual) throw new CultivoInvalido("Ese cultivo no existe.");
@@ -416,13 +428,38 @@ export function cerrarCultivo(
   if (abierta && fin < abierta.desde) {
     throw new CultivoInvalido("El cierre no puede ser anterior a su llegada a la caja en la que está.");
   }
+  const c = validarCierre(cierre);
   return atomico(db, () => {
-    db.prepare("UPDATE cultivos SET fin = ? WHERE id = ?").run(fin, id);
+    db.prepare("UPDATE cultivos SET fin = ?, cierre_motivo = ?, cierre_valoracion = ? WHERE id = ?").run(
+      fin,
+      c.motivo,
+      c.valoracion,
+      id,
+    );
     db.prepare("UPDATE estancias SET hasta = ? WHERE cultivo_id = ? AND hasta IS NULL").run(fin, id);
     // Si mandaba y quedan otros en la caja, manda el más antiguo.
     heredarMando(actual.estacion_id, db);
     return buscarCultivo(id, db)!;
   });
+}
+
+function validarCierre(cierre: DatosCierre): { motivo: MotivoCierre | null; valoracion: string } {
+  const motivo = cierre.motivo ?? null;
+  if (motivo !== null && !esMotivoCierre(motivo)) throw new CultivoInvalido("Elige por qué se cierra el cultivo.");
+  return { motivo, valoracion: limpio(cierre.valoracion, "valoracion", "La valoración") };
+}
+
+/**
+ * Cambia el motivo y la valoración del cierre de un cultivo ya cerrado (p. ej. uno cerrado
+ * antes de que se preguntaran, o para completarla después de pensarlo).
+ */
+export function valorarCierre(id: number, cierre: DatosCierre, db: DatabaseSync = dbCompartida()): Cultivo {
+  const actual = buscarCultivo(id, db);
+  if (!actual) throw new CultivoInvalido("Ese cultivo no existe.");
+  if (actual.fin === null) throw new CultivoInvalido("El cultivo sigue en curso: la valoración se escribe al cerrarlo.");
+  const c = validarCierre(cierre);
+  db.prepare("UPDATE cultivos SET cierre_motivo = ?, cierre_valoracion = ? WHERE id = ?").run(c.motivo, c.valoracion, id);
+  return buscarCultivo(id, db)!;
 }
 
 /**

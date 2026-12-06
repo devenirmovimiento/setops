@@ -762,6 +762,18 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX anotacion_etiquetas_etiqueta ON anotacion_etiquetas (etiqueta);
     `,
   },
+  {
+    id: 34,
+    nombre: "motivo y valoración del cierre de un cultivo",
+    sql: `
+      -- Al cerrar un cultivo se dice por qué (src/lib/cultivos.ts, MOTIVOS_CIERRE) y se escribe
+      -- una valoración breve: «qué haría distinto». Salen en su informe de cierre
+      -- (/cultivos/<id>/informe). Los cerrados antes de esta migración no los tienen.
+      ALTER TABLE cultivos ADD COLUMN cierre_motivo TEXT
+        CHECK (cierre_motivo IS NULL OR cierre_motivo IN ('terminado', 'agotado', 'contaminado', 'otro'));
+      ALTER TABLE cultivos ADD COLUMN cierre_valoracion TEXT NOT NULL DEFAULT '';
+    `,
+  },
 ];
 
 /**

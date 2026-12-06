@@ -7,6 +7,14 @@
 
 import { enlaceVista, type Vista } from "./vista";
 
+/**
+ * Informe de un cultivo (`/cultivos/<id>/informe`, src/lib/informe-cultivo.ts): no es una
+ * pestaña, sino una página aparte para imprimir. De un cultivo cerrado, es su resumen.
+ */
+export function rutaInformeCultivo(id: number): string {
+  return `/cultivos/${id}/informe`;
+}
+
 /** Subpáginas de un cultivo. */
 export type PaginaCultivo = "resumen" | "diario" | "fases" | "rendimiento" | "ajustes";
 
@@ -157,8 +165,13 @@ export function altaEnDiario(cultivosEnCurso: number): boolean {
   return cultivosEnCurso === 0;
 }
 
+/** Enlace al asistente para empezar un cultivo (`/cultivos/nuevo`), con la caja ya elegida si se da. */
+export function enlaceAsistente(estacionId?: number): string {
+  return estacionId === undefined ? "/cultivos/nuevo" : `/cultivos/nuevo?estacion=${estacionId}`;
+}
+
 /**
- * Enlace al formulario de alta (`/cultivos#nuevo`), con la estación ya elegida si se da.
+ * Enlace al formulario de alta rápida (`/cultivos#nuevo`), con la estación ya elegida si se da.
  * Fuerza `?vista=profundo` salvo que se sepa que el formulario también se ve en día a día
  * (`enDiario`), para no llevar a un ancla que en ese modo no existe.
  */

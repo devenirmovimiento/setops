@@ -4,7 +4,7 @@ import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
 import { faseDelCultivo, listarRecetas, resumenReceta } from "@/lib/recetas";
-import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { altaEnDiario, enlaceAsistente, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { parametrosDeTabla } from "@/lib/tabla";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -107,9 +107,12 @@ export default async function Cultivos({
           />
         )}
         {!conAlta && libres.length > 0 ? (
-          <p>
-            <Link href={enlaceNuevoCultivo(elegida)} className="boton" data-empezar-cultivo>
+          <p className="acciones-fila">
+            <Link href={enlaceAsistente(elegida)} className="boton" data-empezar-cultivo>
               Empezar un cultivo
+            </Link>
+            <Link href={enlaceNuevoCultivo(elegida)} data-alta-rapida>
+              Alta rápida
             </Link>
           </p>
         ) : null}
@@ -144,6 +147,16 @@ export default async function Cultivos({
               en su panel (Cultivo, en profundidad).
             </NoDisponible>
           ) : (
+            <>
+            <p className="aviso-asistente" data-enlace-asistente>
+              <Link href={enlaceAsistente(elegida)} className="boton secundario">
+                Paso a paso, con el asistente
+              </Link>{" "}
+              <span className="meta">
+                Te enseña el calendario de la receta, qué cajas tienen sitio y si casan sus consignas, y lo que se va a
+                crear antes de empezar. Este formulario es el alta rápida: todo de una vez.
+              </span>
+            </p>
             <FormularioCultivo
               estaciones={estaciones}
               recetas={listarRecetas().map((r) => ({ id: r.id, nombre: r.nombre, resumen: resumenReceta(r) }))}
@@ -176,6 +189,7 @@ export default async function Cultivos({
               }}
               origenes={origenes}
             />
+            </>
           )}
         </Seccion>
       ) : null}
