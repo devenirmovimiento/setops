@@ -38,6 +38,11 @@ export interface EntradaRefresco {
   datos_ms: number;
   /** Zona en la que se escribe la hora (la de SETOPS_TZ, la misma que el resto de la página). */
   zona: string;
+  /**
+   * «vivo» si la página se pide al llegar un aviso del servidor (src/lib/en-vivo.ts);
+   * «periodico» (o sin dar) si se pide cada `segundos`.
+   */
+  modo?: "vivo" | "periodico";
 }
 
 export interface SalidaRefresco {
@@ -59,11 +64,13 @@ export function horaDe(ms: number, zona: string): string {
 /**
  * Qué dice el indicador de refresco, siempre con la hora de los datos del servidor y no
  * la del navegador: en pausa, de qué hora son los datos que se ven; sin respuesta, desde
- * cuándo no llegan; y si no, que está al día.
+ * cuándo no llegan; y si no, que está al día y en qué modo: «En vivo» (se pide la página
+ * cuando el servidor avisa de algo nuevo) o «cada 5 s» (la vuelta atrás, sin avisos).
  */
 export function estadoRefresco(e: EntradaRefresco): SalidaRefresco {
   const hora = horaDe(e.datos_ms, e.zona);
   if (e.pausado) return { estado: "pausado", texto: `Actualización en pausa · datos de las ${hora}` };
   if (e.sinRespuesta) return { estado: "sin-respuesta", texto: `Sin respuesta de la web desde las ${hora}` };
+  if (e.modo === "vivo") return { estado: "activo", texto: `En vivo · datos de las ${hora}` };
   return { estado: "activo", texto: `Se actualiza cada ${e.segundos} s · datos de las ${hora}` };
 }

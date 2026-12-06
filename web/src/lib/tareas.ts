@@ -16,6 +16,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { avisarTarea } from "./en-vivo-servidor";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 
 import { LONGITUD_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
@@ -175,7 +176,9 @@ export function crearTarea(
   const r = db
     .prepare(INSERTAR)
     .run(d.tipo, d.titulo, d.detalle, d.cultivo_id, d.estacion_id, d.vence, d.repetir_dias, ahora_s, d.fase, d.programacion_id, d.mantenimiento, d.insumo_id);
-  return buscarTarea(Number(r.lastInsertRowid), db)!;
+  const id = Number(r.lastInsertRowid);
+  avisarTarea(id, db);
+  return buscarTarea(id, db)!;
 }
 
 /**
@@ -216,6 +219,7 @@ export function completarTarea(
       siguiente = buscarTarea(Number(r.lastInsertRowid), db);
     }
     db.exec("RELEASE tarea_hecha");
+    avisarTarea(id, db);
     return { hecha: buscarTarea(id, db)!, siguiente };
   } catch (e) {
     db.exec("ROLLBACK TO tarea_hecha");
@@ -227,6 +231,7 @@ export function completarTarea(
 /** Vuelve a dejar pendiente una tarea hecha (por error). No deshace la siguiente de una que se repite. */
 export function reabrirTarea(id: number, db: DatabaseSync = dbCompartida()): TareaConNombres | null {
   db.prepare("UPDATE tareas SET hecha_en = NULL WHERE id = ? AND borrada_en IS NULL").run(id);
+  avisarTarea(id, db);
   return buscarTarea(id, db);
 }
 
@@ -243,6 +248,7 @@ export function posponerTarea(
   if (!Number.isInteger(dias) || dias < 1 || dias > 365) throw new TareaInvalida("Se puede posponer de 1 a 365 días.");
   const base = Math.max(tarea.vence ?? 0, inicioDelDia(ahora_s, zona));
   db.prepare("UPDATE tareas SET vence = ? WHERE id = ?").run(sumarDias(base, dias, zona), id);
+  avisarTarea(id, db);
   return buscarTarea(id, db);
 }
 
@@ -261,7 +267,9 @@ export function moverTarea(
   const r = db
     .prepare("UPDATE tareas SET vence = ? WHERE id = ? AND hecha_en IS NULL AND borrada_en IS NULL")
     .run(inicioDelDia(dia_s, zona), id);
-  return Number(r.changes) > 0 ? buscarTarea(id, db) : null;
+  if (Number(r.changes) === 0) return null;
+  avisarTarea(id, db);
+  return buscarTarea(id, db);
 }
 
 /**
@@ -273,7 +281,9 @@ export function eliminarTarea(
   db: DatabaseSync = dbCompartida(),
   ahora_s: number = Math.floor(Date.now() / 1000),
 ): boolean {
-  return Number(db.prepare("UPDATE tareas SET borrada_en = ? WHERE id = ? AND borrada_en IS NULL").run(ahora_s, id).changes) > 0;
+  const borrada = Number(db.prepare("UPDATE tareas SET borrada_en = ? WHERE id = ? AND borrada_en IS NULL").run(ahora_s, id).changes) > 0;
+  if (borrada) avisarTarea(id, db);
+  return borrada;
 }
 
 export interface FiltroTareas {

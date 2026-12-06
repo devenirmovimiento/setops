@@ -75,7 +75,7 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
           <h1>Placa de {estacion.nombre}</h1>
           <EstadoConexion conexion={datos.conexion} />
         </div>
-        <AutoRefresco segundos={5} datos={datos.ahora} zona={zona} />
+        <AutoRefresco segundos={5} datos={datos.ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
       </header>
 
       <AvisosPlaca avisos={datos.avisos} />

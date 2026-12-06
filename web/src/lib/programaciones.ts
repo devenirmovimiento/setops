@@ -36,6 +36,7 @@ import { mensajeDeDetalle } from "./consignas-formulario";
 import { fijarCiclo, revisarCiclos, tramoDelPerfil, consignasDelTramo, NOMBRE_TRAMO, type ResultadoCiclos } from "./ciclo";
 import { anotar, buscarCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
+import { avisarCultivo } from "./en-vivo-servidor";
 import { buscarEstacion, clienteDe } from "./estaciones";
 import { anotarEvento, cambiosDeConsignas } from "./eventos";
 import { buscarPerfil as perfilPorId, type Perfil } from "./perfiles";
@@ -146,6 +147,7 @@ export function programar(
       datos.fase ? (datos.fase.vuelta ?? 1) : null,
       datos.fase ? (datos.fase.receta ?? cultivo.receta ?? null) : null,
     );
+  avisarCultivo("fase", cultivoId, db);
   return buscarProgramacion(Number(r.lastInsertRowid), db)!;
 }
 
@@ -163,7 +165,9 @@ export function cancelarProgramacion(
     `UPDATE programaciones SET estado = 'cancelada', detalle = 'Cancelada desde la web.', actualizada_en = ?, borrada_en = ?
       WHERE id = ? AND estado = 'pendiente'`,
   ).run(ahora_s, ahora_s, id);
-  return buscarProgramacion(id, db);
+  const p = buscarProgramacion(id, db);
+  if (p) avisarCultivo("fase", p.cultivo_id, db);
+  return p;
 }
 
 /** Programaciones de un cultivo, por fecha (las próximas primero dentro de las pendientes). Sin las de la papelera. */
@@ -189,7 +193,10 @@ function cambiarEstado(
         WHERE id = ? AND estado = 'pendiente'`,
     )
     .run(estado, detalle, ahora_s, id);
-  return Number(r.changes) > 0;
+  if (Number(r.changes) === 0) return false;
+  const p = buscarProgramacion(id, db);
+  if (p) avisarCultivo("fase", p.cultivo_id, db);
+  return true;
 }
 
 /** Fallo que no se arregla reintentando (perfil borrado, consignas rechazadas). */

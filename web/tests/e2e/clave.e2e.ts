@@ -56,7 +56,7 @@ describe("web con SETOPS_CLAVE", () => {
   });
 
   it("sin sesión, la API, la copia y el CSV responden 401; la salud sigue libre", async () => {
-    for (const ruta of ["/api/copia", "/api/v1/estaciones", "/api/buscar?q=caja", `/estaciones/${estacionId}/exportar.csv`]) {
+    for (const ruta of ["/api/copia", "/api/v1/estaciones", "/api/buscar?q=caja", "/api/eventos", `/estaciones/${estacionId}/exportar.csv`]) {
       const r = await e.pedir(ruta, sinSeguir);
       expect(r.status, ruta).toBe(401);
       expect(((await r.json()) as { error: string }).error, ruta).toBe("no_autorizado");
@@ -84,6 +84,15 @@ describe("web con SETOPS_CLAVE", () => {
     const paleta = await e.pedir("/api/buscar?q=caja1", conSesion());
     expect(paleta.status).toBe(200);
     expect(await paleta.text()).toContain('"tipo":"estacion"');
+
+    // El flujo de la actualización en vivo, solo con sesión: abre y saluda.
+    const control = new AbortController();
+    const eventos = await e.pedir("/api/eventos", { ...conSesion(), signal: control.signal });
+    expect(eventos.status).toBe(200);
+    expect(eventos.headers.get("content-type")).toContain("text/event-stream");
+    const primero = await eventos.body!.getReader().read();
+    expect(new TextDecoder().decode(primero.value)).toContain("event: hola");
+    control.abort();
 
     const copia = await e.pedir("/api/copia", conSesion());
     expect(copia.status).toBe(200);

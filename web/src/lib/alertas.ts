@@ -53,6 +53,7 @@ import {
   type TipoNotificacion,
 } from "./canales-alerta";
 import { db as dbCompartida } from "./db";
+import { avisarCambio } from "./en-vivo-servidor";
 import type { Estacion } from "./estaciones";
 import {
   estadoMantenimiento,
@@ -929,6 +930,7 @@ export class MotorAlertas {
                               aviso_pendiente, aviso_desde)
          SELECT id, ?, ?, 'activa', ?, ?, ?, ?, ?, 'activada', ? FROM estaciones WHERE id = ?`,
       ).run(c.regla, c.clave, c.gravedad, c.titulo, c.mensaje, Math.floor(desde / 1000), ahora_s, ahora_s, estacion.id);
+      avisarCambio({ tipo: "alerta", estacion: estacion.id });
     }
 
     for (const a of activas) {
@@ -939,6 +941,7 @@ export class MotorAlertas {
           WHERE id = ?`,
       ).run(ahora_s, ahora_s, a.id);
       this.mensajes.delete(a.id);
+      avisarCambio({ tipo: "alerta", estacion: estacion.id });
     }
 
     // Lo que ya no se cumple, o de lo que no hay datos (estación caída), empieza de cero.

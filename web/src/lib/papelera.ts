@@ -15,6 +15,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Anotacion } from "./cultivos";
 import { db as dbCompartida } from "./db";
+import { avisarCambio } from "./en-vivo-servidor";
 import { MARGEN_REINTENTO_S, type Programacion } from "./programaciones";
 import type { TipoPapelera } from "./papelera-tipos";
 import type { Tarea } from "./tareas";
@@ -150,7 +151,7 @@ export function recuperar(
       | undefined;
     if (!t) return null;
     db.prepare("UPDATE tareas SET borrada_en = NULL WHERE id = ?").run(id);
-    return { tipo, id, cultivo_id: t.cultivo_id, estacion_id: t.estacion_id };
+    return avisarRecuperado({ tipo, id, cultivo_id: t.cultivo_id, estacion_id: t.estacion_id });
   }
   if (tipo === "anotacion") {
     const a = db
@@ -161,7 +162,7 @@ export function recuperar(
       .get(id) as { cultivo_id: number; estacion_id: number } | undefined;
     if (!a) return null;
     db.prepare("UPDATE anotaciones SET borrada_en = NULL WHERE id = ?").run(id);
-    return { tipo, id, cultivo_id: a.cultivo_id, estacion_id: a.estacion_id };
+    return avisarRecuperado({ tipo, id, cultivo_id: a.cultivo_id, estacion_id: a.estacion_id });
   }
   const p = db
     .prepare(
@@ -179,7 +180,17 @@ export function recuperar(
   db.prepare(
     "UPDATE programaciones SET estado = 'pendiente', detalle = '', actualizada_en = ?, borrada_en = NULL WHERE id = ?",
   ).run(ahora_s, id);
-  return { tipo, id, cultivo_id: p.cultivo_id, estacion_id: p.estacion_id };
+  return avisarRecuperado({ tipo, id, cultivo_id: p.cultivo_id, estacion_id: p.estacion_id });
+}
+
+/** Avisa a las pestañas abiertas (src/lib/en-vivo-servidor.ts) de lo que vuelve de la papelera. */
+function avisarRecuperado(r: Recuperado): Recuperado {
+  avisarCambio({
+    tipo: r.tipo,
+    ...(r.estacion_id != null ? { estacion: r.estacion_id } : {}),
+    ...(r.cultivo_id != null ? { cultivo: r.cultivo_id } : {}),
+  });
+  return r;
 }
 
 /** Borra de verdad algo que está en la papelera (una anotación, con sus fotos). `false` si no estaba en ella. */

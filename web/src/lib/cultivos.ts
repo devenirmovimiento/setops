@@ -15,6 +15,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { avisarCultivo } from "./en-vivo-servidor";
 import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 import { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
@@ -720,6 +721,7 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   const id = Number(r.lastInsertRowid);
   const etiquetar = db.prepare("INSERT INTO anotacion_etiquetas (anotacion_id, etiqueta) VALUES (?, ?)");
   for (const e of etiquetas) etiquetar.run(id, e);
+  avisarCultivo("anotacion", cultivoId, db);
   return db.prepare("SELECT * FROM anotaciones WHERE id = ?").get(id) as unknown as Anotacion;
 }
 
@@ -880,6 +882,7 @@ export function eliminarAnotacion(
     | undefined;
   if (!f) return null;
   db.prepare("UPDATE anotaciones SET borrada_en = ? WHERE id = ?").run(ahora_s, id);
+  avisarCultivo("anotacion", f.cultivo_id, db);
   return f.cultivo_id;
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { afecta, esperaParaRefrescar, FlujoEnVivo, type AmbitoVista, type ModoActualizacion } from "@/lib/en-vivo";
 import { estadoRefresco, intervaloMs, sinRespuesta } from "@/lib/refresco";
 
 /** Clave de localStorage: la pausa se mantiene al cambiar de página y al recargar. */
@@ -62,28 +63,65 @@ function visible(): boolean {
   return typeof document === "undefined" || document.visibilityState !== "hidden";
 }
 
+function suscribirVisibilidad(avisar: () => void): () => void {
+  document.addEventListener("visibilitychange", avisar);
+  return () => document.removeEventListener("visibilitychange", avisar);
+}
+
+/** Ruta del flujo de avisos (src/app/api/eventos/route.ts). */
+const RUTA_EVENTOS = "/api/eventos";
+
 /**
- * Vuelve a pedir la página al servidor cada `segundos` para mostrar el estado al día.
- * docs/api.md pide no consultar /api/estado más de una vez cada 5 s por estación.
+ * Mantiene la página al día y dice en qué modo lo hace.
+ *
+ * **En vivo.** Abre el flujo de avisos del servidor (`GET /api/eventos`, src/lib/en-vivo.ts)
+ * y, cuando llega uno que afecta a lo que se ve (`ambito`: de qué estaciones y cultivos
+ * depende la página; sin él, de todo), vuelve a pedir la página (`router.refresh()`), como
+ * mucho una vez cada `segundos`: una ráfaga de avisos da un refresco ahora y otro al
+ * cumplirse el mínimo. Si no llega nada, no pide nada.
+ *
+ * **Cada `segundos`.** Mientras el flujo no se ha abierto, si no se puede abrir o si se
+ * corta (un proxy que lo almacena, una red que lo cierra), pide la página cada `segundos`,
+ * como antes, y reintenta el flujo con espera creciente. docs/api.md pide no consultar
+ * /api/estado más de una vez cada 5 s por estación.
  *
  * La hora que enseña es la de los datos (`datos`, el instante de la instantánea del
  * servidor, escrita en la zona `zona`), no la del navegador: si `router.refresh()` deja de
  * traer datos nuevos (la web no responde), la hora se queda quieta y, pasados tres
- * intervalos, lo dice con estilo de aviso hasta que vuelvan a llegar. Con la pestaña
- * oculta no pide nada, y al volver a ella pide ya.
+ * intervalos, lo dice con estilo de aviso hasta que vuelvan a llegar. En vivo no hace falta:
+ * los latidos del flujo dicen que el servidor contesta, y si dejan de llegar se vuelve al
+ * modo periódico. Con la pestaña oculta no pide nada y cierra el flujo; al volver a ella
+ * lo reabre y pide la página ya.
  *
  * La hora de la última actualización no es una región viva (`aria-live`): cambiaría cada
  * pocos segundos y un lector de pantalla no dejaría de leerla. Solo se anuncia, en una
  * región aparte, que la web ha dejado de responder. El botón pausa y reanuda la
- * actualización, para leer o rellenar un formulario sin que la página se mueva.
+ * actualización (y con ella el flujo), para leer o rellenar un formulario sin que la
+ * página se mueva. Sin JavaScript no hace nada: la página se ve como se cargó.
  */
-export function AutoRefresco({ segundos, datos, zona }: { segundos: number; datos: number; zona: string }) {
+export function AutoRefresco({
+  segundos,
+  datos,
+  zona,
+  ambito,
+}: {
+  segundos: number;
+  datos: number;
+  zona: string;
+  ambito?: AmbitoVista;
+}) {
   const router = useRouter();
   // En el servidor no hay preferencia guardada: se pinta sin pausa y se corrige al hidratar.
   const pausado = useSyncExternalStore(suscribir, leerPausa, () => false);
+  const enVista = useSyncExternalStore(suscribirVisibilidad, visible, () => true);
+  const [modo, setModo] = useState<ModoActualizacion>("periodico");
   // Hora del navegador desde la que se esperan datos nuevos, y los últimos que se vieron.
   const esperandoDesde = useRef(0);
   const ultimosDatos = useRef(datos);
+  // Cuándo se pidió la página por última vez (por aviso, por tiempo o al volver a la pestaña).
+  const ultimaPeticion = useRef(0);
+  // El ámbito llega como un objeto nuevo en cada render: se lee de aquí para no reabrir el flujo.
+  const ambitoActual = useRef(ambito);
   // Los datos con los que se ha visto que la web no responde: deja de valer en cuanto llegan otros.
   const [sinRespuestaCon, setSinRespuestaCon] = useState<number | null>(null);
 
@@ -93,21 +131,74 @@ export function AutoRefresco({ segundos, datos, zona }: { segundos: number; dato
   }, [datos]);
 
   useEffect(() => {
-    if (pausado) return;
-    let ultimaPeticion = Date.now();
-    esperandoDesde.current = Date.now();
-    const pedir = async () => {
-      ultimaPeticion = Date.now();
-      // Sin respuesta, la página se queda como está y el aviso sale solo al pasar el tiempo.
-      if (await servidorResponde(intervaloMs(segundos) - TIC_MS)) router.refresh();
+    ambitoActual.current = ambito;
+  }, [ambito]);
+
+  const pedir = useCallback(async () => {
+    ultimaPeticion.current = Date.now();
+    // Sin respuesta, la página se queda como está y el aviso sale solo al pasar el tiempo.
+    if (await servidorResponde(intervaloMs(segundos) - TIC_MS)) router.refresh();
+  }, [router, segundos]);
+
+  // El flujo de avisos: abierto mientras la pestaña se ve y no está en pausa.
+  useEffect(() => {
+    if (pausado || !enVista || typeof EventSource === "undefined") return;
+    let programado: ReturnType<typeof setTimeout> | null = null;
+    const pedirLimitado = () => {
+      const espera = esperaParaRefrescar({
+        ultimo_ms: ultimaPeticion.current,
+        ahora_ms: Date.now(),
+        minimo_ms: intervaloMs(segundos),
+      });
+      if (espera === 0) void pedir();
+      else
+        programado ??= setTimeout(() => {
+          programado = null;
+          void pedir();
+        }, espera);
     };
+    const flujo = new FlujoEnVivo({
+      abrir: () => new EventSource(RUTA_EVENTOS),
+      programar: (fn, ms) => {
+        const t = setTimeout(fn, ms);
+        return () => clearTimeout(t);
+      },
+      alCambio: (m) => {
+        if (afecta(m, ambitoActual.current)) pedirLimitado();
+      },
+      alModo: setModo,
+    });
+    flujo.abrir();
+    return () => {
+      flujo.cerrar();
+      if (programado) clearTimeout(programado);
+      setModo("periodico");
+    };
+  }, [pedir, segundos, pausado, enVista]);
+
+  // El refresco periódico (sin flujo) y la vigilancia de que la web responde.
+  useEffect(() => {
+    if (pausado) return;
+    esperandoDesde.current = Date.now();
     const t = setInterval(() => {
       if (!visible()) return;
       const ahora = Date.now();
-      if (ahora - ultimaPeticion >= intervaloMs(segundos)) void pedir();
+      if (modo === "vivo") {
+        // Los latidos del flujo dicen que la web contesta.
+        esperandoDesde.current = ahora;
+        setSinRespuestaCon(null);
+        return;
+      }
+      if (ahora - ultimaPeticion.current >= intervaloMs(segundos)) void pedir();
       const vencido = sinRespuesta({ segundos, esperandoDesde_ms: esperandoDesde.current, ahora_ms: ahora });
       setSinRespuestaCon(vencido ? ultimosDatos.current : null);
     }, TIC_MS);
+    return () => clearInterval(t);
+  }, [pedir, segundos, pausado, modo]);
+
+  // Al volver a la pestaña se pide la página una vez (el flujo se reabre aparte).
+  useEffect(() => {
+    if (pausado) return;
     const alCambiarVisibilidad = () => {
       if (!visible()) return;
       // Mientras estaba oculta no se ha pedido nada: se vuelve a contar desde ahora.
@@ -116,11 +207,8 @@ export function AutoRefresco({ segundos, datos, zona }: { segundos: number; dato
       void pedir();
     };
     document.addEventListener("visibilitychange", alCambiarVisibilidad);
-    return () => {
-      clearInterval(t);
-      document.removeEventListener("visibilitychange", alCambiarVisibilidad);
-    };
-  }, [router, segundos, pausado]);
+    return () => document.removeEventListener("visibilitychange", alCambiarVisibilidad);
+  }, [pedir, pausado]);
 
   function alternar() {
     const nuevo = !pausado;
@@ -129,7 +217,7 @@ export function AutoRefresco({ segundos, datos, zona }: { segundos: number; dato
     // Al reanudar, refresca ya en vez de esperar al siguiente ciclo.
     if (!nuevo) {
       esperandoDesde.current = Date.now();
-      void servidorResponde(intervaloMs(segundos) - TIC_MS).then((ok) => ok && router.refresh());
+      void pedir();
     }
   }
 
@@ -139,11 +227,16 @@ export function AutoRefresco({ segundos, datos, zona }: { segundos: number; dato
     sinRespuesta: sinRespuestaCon === datos,
     datos_ms: datos,
     zona,
+    modo,
   });
 
   return (
     <span className="refresco">
-      <span data-refresco={estado} className={estado === "sin-respuesta" ? "refresco-aviso" : undefined}>
+      <span
+        data-refresco={estado}
+        data-modo={pausado ? undefined : modo}
+        className={estado === "sin-respuesta" ? "refresco-aviso" : undefined}
+      >
         {texto}
       </span>
       <span role="status" className="solo-lector">
