@@ -187,7 +187,10 @@ de cada una y su histórico, para Home Assistant o un script, y `GET /api/v1/met
 que hay en vivo en el formato de texto de Prometheus. Salen de la memoria del
 recolector y de SQLite: nunca preguntan a una estación. Con `SETOPS_CLAVE`, piden la sesión
 o, si defines también `SETOPS_API_TOKEN`, la cabecera `Authorization: Bearer <token>`; ese
-token no abre nada más (ni páginas, ni `/api/copia`, ni acciones). Rutas, acceso, ejemplos
+token no abre nada más (ni páginas, ni `/api/copia`, ni acciones). El calendario en iCal
+(`GET /api/v1/calendario.ics`) es la excepción: solo responde con ese token, que admite
+también en la URL (`?token=`) porque las aplicaciones de calendario no ponen cabeceras; su
+dirección para copiar está en `/sistema#calendario`. Rutas, acceso, ejemplos
 de respuesta, un sensor `rest` de Home Assistant y un `scrape_config` de Prometheus: [`docs/api-web.md`](../docs/api-web.md).
 
 **Sin TLS la contraseña y la cookie viajan en claro** por la red: cualquiera que pueda
@@ -457,7 +460,7 @@ de lo que se toca de vez en cuando:
 
 | Grupo | Entradas | Qué hay |
 |---|---|---|
-| **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
+| **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Calendario (`/calendario`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`), Gráficas (`/graficas`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar; y el explorador de gráficas de todas a la vez («Explorador de gráficas», abajo) |
 | **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
@@ -1256,7 +1259,31 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   se puede pedir un **resumen diario** a una hora (`src/lib/resumen-tareas.ts`): las
   vencidas y las de hoy, por los canales de alerta, una vez al día y solo si hay alguna (ver
   «Alertas y notificaciones»). Las integraciones las leen en `GET /api/v1/tareas`
-  ([docs/api-web.md](../docs/api-web.md)).
+  ([docs/api-web.md](../docs/api-web.md)). Las que tienen fecha salen también en el
+  calendario («Calendario», abajo), donde se cambian de día.
+- **Calendario** (`src/lib/calendario.ts`, `/calendario`, en «Cultivo»). Todo lo que tiene
+  fecha, junto, cada tipo con su icono, su nombre y su color: los **cambios de fase**
+  programados (con su hora) y, como franja de fondo, la fase en la que está, estuvo o estará
+  cada cultivo (de un cambio de fase de receta al siguiente, o hasta que acaba su duración,
+  el cierre u hoy); las **tareas** con fecha (las vencidas en rojo y con «vencida» en el
+  texto, las hechas tachadas) y las próximas **repeticiones** de las que se repiten, como
+  previsión (desde su fecha o, si ya venció, desde hoy); las **cosechas** del diario y la
+  **próxima oleada** estimada (la del tablero de rendimiento, como tramo de varios días); el
+  **mantenimiento** previsto de cada caja (por días, la fecha; por horas de uso, al ritmo de
+  uso desde la última vez; si ya toca, hoy; si ya tiene su tarea, solo sale la tarea), y el
+  **inicio y cierre** de los cultivos. Vistas de **mes** y de **semana** (de lunes a
+  domingo) y **agenda** en lista, que es la que se ve en pantallas estrechas y la
+  alternativa accesible; anterior, siguiente y hoy. La vista (`ver=mes|semana|agenda`), la
+  fecha (`fecha=AAAA-MM-DD`) y los filtros por tipo (`tipo`, repetible), caja (`caja`) y
+  cultivo (`cultivo`) van en la URL. Los días son los de `SETOPS_TZ`, también en los cambios
+  de hora. Desde el calendario: «+» en un día abre el panel derecho para **apuntar una
+  tarea** ese día; una tarea pendiente se **cambia de día** arrastrándola a otro o, sin
+  ratón, abriéndola (su panel) y usando **Mover a**, que funciona sin JavaScript. Cada cosa
+  lleva a su página (la fase y el cambio de fase, a las fases del cultivo; la cosecha, a su
+  anotación; el mantenimiento, al de su caja); los cambios de fase se reprograman desde su
+  cultivo. Lo mismo, para suscribirse desde otro calendario, en
+  `GET /api/v1/calendario.ics` con el token de la API (`src/lib/ical.ts`; ver «API de
+  lectura para integraciones» y [docs/api-web.md](../docs/api-web.md)).
 
   Además de a mano, se crean solas:
   - **Al entrar un cultivo en una fase de su receta** (`src/lib/tareas-receta.ts`): cada fase
@@ -2333,6 +2360,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/tareas-receta.ts` | Tareas de las recetas: las plantillas de una fase se crean al entrar el cultivo en ella (al empezarlo, a mano o por el planificador), sin duplicarse, y las de la fase anterior que aún no tocan van a la papelera |
+| `src/lib/calendario.ts`, `src/lib/ical.ts`, `src/lib/calendario-ics.ts`, `src/app/calendario/`, `src/app/api/v1/calendario.ics/` | Calendario: los eventos con fecha de cada fuente, por día de la zona (`calendario.ts`), la página con sus vistas, sus paneles y el arrastre de tareas, y el iCal con su acceso por token (`ical.ts`, `calendario-ics.ts`) |
 | `src/lib/resumen-tareas.ts` | Resumen diario de tareas por los canales de alerta: la hora elegida en `/sistema`, una vez al día y solo si hay vencidas o para hoy |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |

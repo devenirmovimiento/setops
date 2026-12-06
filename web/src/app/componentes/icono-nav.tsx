@@ -27,6 +27,13 @@ const TRAZOS: Record<string, ReactNode> = {
       <path d="M3 5l1.5 1.5L7 4M3 11l1.5 1.5L7 10M10 5.5h7M10 11.5h7M3.5 16.5h0M10 16.5h7" />
     </>
   ),
+  // Calendario: una hoja de calendario con sus anillas.
+  calendario: (
+    <>
+      <rect x="3" y="4.5" width="14" height="12.5" rx="1.5" />
+      <path d="M3 8.5h14M7 2.5v4M13 2.5v4M6.5 12h1M9.5 12h1M12.5 12h1" />
+    </>
+  ),
   // Flujo de fases: tres pasos unidos.
   flujo: (
     <>

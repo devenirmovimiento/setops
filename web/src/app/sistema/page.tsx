@@ -15,6 +15,9 @@ import { FormularioPrecioKwh } from "../componentes/formulario-consumo";
 import { PruebaAlertas } from "../componentes/prueba-alertas";
 import { FormularioResumenTareas } from "../componentes/formulario-resumen-tareas";
 import { leerHoraResumen } from "@/lib/resumen-tareas";
+import { headers } from "next/headers";
+import { RUTA_CALENDARIO_ICS, tokenApiConfigurado } from "@/lib/api-v1-acceso";
+import { CopiarDireccion } from "./copiar-direccion";
 
 // Cuenta estaciones y alertas en cada visita.
 export const dynamic = "force-dynamic";
@@ -26,12 +29,29 @@ function haceDesdeAhora(t_s: number): string {
   return haceCuanto(t_s, Date.now());
 }
 
+/** Origen de la web tal como la abre el navegador (tras un proxy, el que dice él), o `null`. */
+async function origenDeLaPeticion(): Promise<string | null> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!host || !/^[\w.\-:[\]]+$/.test(host)) return null;
+  const proto = h.get("x-forwarded-proto")?.split(",")[0].trim() === "https" ? "https" : "http";
+  return `${proto}://${host}`;
+}
+
 /**
  * Administración de la web, lo que no hace falta en el uso diario: alta de estaciones,
- * canales de alerta, copia de seguridad, la papelera, montaje de una caja y el catálogo de
- * componentes.
+ * canales de alerta, copia de seguridad, el calendario en otras aplicaciones, la papelera,
+ * montaje de una caja y el catálogo de componentes.
  */
-export default function Sistema() {
+export default async function Sistema({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+} = {}) {
+  const verToken = (await searchParams)?.calendario === "ver";
+  const tokenApi = tokenApiConfigurado();
+  const origen = await origenDeLaPeticion();
+  const direccionIcs = (token: string) => `${origen ?? ""}${RUTA_CALENDARIO_ICS}?token=${encodeURIComponent(token)}`;
   const estaciones = listarEstaciones().length;
   const firmware = firmwareDisponible();
   const alertas = alertasActivas().length;
@@ -186,6 +206,47 @@ export default function Sistema() {
             La última copia automática falló: {copias.error}
           </p>
         ) : null}
+      </section>
+
+      <section id="calendario" data-seccion-sistema="calendario">
+        <h2>Calendario en otras aplicaciones</h2>
+        <p className="ayuda-seccion">
+          Lo del <Link href="/calendario">calendario</Link> (cambios de fase, tareas, cosechas, mantenimientos e inicio y
+          cierre de cultivos) se puede ver en el calendario del móvil o del ordenador suscribiéndose a su dirección iCal,
+          que se actualiza sola.
+        </p>
+        {tokenApi === null ? (
+          <p className="ayuda-seccion" data-calendario-ics="sin-token">
+            Para suscribirse hace falta el token de la API: define <code>SETOPS_API_TOKEN</code> (web/README.md, «API de
+            lectura») y vuelve aquí a por la dirección.
+          </p>
+        ) : verToken ? (
+          <div className="fila" data-calendario-ics="visible">
+            <input
+              readOnly
+              aria-label="Dirección del calendario en iCal"
+              value={direccionIcs(tokenApi)}
+              className="campo-ancho"
+              data-direccion-ics
+            />
+            <CopiarDireccion texto={direccionIcs(tokenApi)} />
+            <Link href="/sistema#calendario" className="boton secundario pequeno">
+              Ocultar
+            </Link>
+          </div>
+        ) : (
+          <p className="meta" data-calendario-ics="oculto">
+            <code>{`${origen ?? ""}${RUTA_CALENDARIO_ICS}?token=••••••••`}</code>{" "}
+            <Link href="/sistema?calendario=ver#calendario" className="enlace-panel">
+              Mostrar la dirección completa
+            </Link>
+          </p>
+        )}
+        <p className="meta">
+          La dirección lleva el token: quien la tenga puede leer la API. Añade <code>&amp;tipo=tarea</code>,{" "}
+          <code>&amp;caja=</code> o <code>&amp;cultivo=</code> para suscribirte solo a una parte, con los mismos filtros
+          que la página.
+        </p>
       </section>
 
       <section id="papelera" data-seccion-sistema="papelera">

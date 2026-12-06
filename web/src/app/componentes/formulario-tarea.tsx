@@ -16,6 +16,7 @@ export function FormularioTarea({
   estacionId,
   cultivos = [],
   estaciones = [],
+  vence,
 }: {
   tipo?: TipoTarea;
   /** Si viene, la tarea es de ese cultivo y no se pregunta. */
@@ -24,6 +25,8 @@ export function FormularioTarea({
   estacionId?: number;
   cultivos?: { id: number; nombre: string }[];
   estaciones?: { id: number; nombre: string }[];
+  /** Día propuesto (`AAAA-MM-DD`), p. ej. el que se pulsó en el calendario. */
+  vence?: string;
 }) {
   const [estado, accion, enviando] = useActionState<EstadoTarea | null, FormData>(crear, null);
   const [tipo, setTipo] = useState<TipoTarea>(tipoInicial);
@@ -66,7 +69,7 @@ export function FormularioTarea({
         </div>
         <div className="campo">
           <label htmlFor={`vence-tarea-${sufijo}`}>Para cuándo</label>
-          <input id={`vence-tarea-${sufijo}`} name="vence" type="date" required={repite} aria-describedby={`ayuda-vence-${sufijo}`} />
+          <input id={`vence-tarea-${sufijo}`} name="vence" type="date" defaultValue={vence} required={repite} aria-describedby={`ayuda-vence-${sufijo}`} />
           <small className="ayuda" id={`ayuda-vence-${sufijo}`}>
             {repite ? "La primera vez." : "Vacío: sin fecha."}
           </small>

@@ -247,6 +247,24 @@ export function posponerTarea(
 }
 
 /**
+ * Cambia una tarea pendiente a otro día (desde el calendario: arrastrándola o con «Mover
+ * a»). Vale cualquier día, también uno pasado. `null` si no existe, está en la papelera o
+ * ya está hecha.
+ */
+export function moverTarea(
+  id: number,
+  dia_s: number,
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): TareaConNombres | null {
+  if (!Number.isFinite(dia_s)) throw new TareaInvalida("La fecha no es válida.");
+  const r = db
+    .prepare("UPDATE tareas SET vence = ? WHERE id = ? AND hecha_en IS NULL AND borrada_en IS NULL")
+    .run(inicioDelDia(dia_s, zona), id);
+  return Number(r.changes) > 0 ? buscarTarea(id, db) : null;
+}
+
+/**
  * Borra una tarea: la manda a la papelera (src/lib/papelera.ts), de donde se recupera
  * durante 30 días. `false` si no existía o ya estaba borrada.
  */
