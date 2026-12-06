@@ -183,7 +183,10 @@ En Docker, descomenta `SETOPS_CLAVE` en `docker-compose.yml` (mejor desde un arc
 
 **API de lectura para integraciones.** `GET /api/v1/estaciones`, `/api/v1/estaciones/<id>`
 y `/api/v1/estaciones/<id>/historico` dan en JSON la lista de estaciones, el estado en vivo
-de cada una y su histórico, para Home Assistant o un script, y `GET /api/v1/metricas` da lo
+de cada una y su histórico, para Home Assistant o un script; `/api/v1/cultivos` (los
+cultivos en curso con su fase y el próximo cambio), `/api/v1/alertas` (las activas),
+`/api/v1/tareas` (las pendientes con su urgencia) y `/api/v1/resumen` (cajas conectadas,
+alertas, tareas que tocan y próximo cambio de fase, para un panel); y `GET /api/v1/metricas` da lo
 que hay en vivo en el formato de texto de Prometheus. Salen de la memoria del
 recolector y de SQLite: nunca preguntan a una estación. Con `SETOPS_CLAVE`, piden la sesión
 o, si defines también `SETOPS_API_TOKEN`, la cabecera `Authorization: Bearer <token>`; ese
@@ -192,6 +195,17 @@ token no abre nada más (ni páginas, ni `/api/copia`, ni acciones). El calendar
 también en la URL (`?token=`) porque las aplicaciones de calendario no ponen cabeceras; su
 dirección para copiar está en `/sistema#calendario`. Rutas, acceso, ejemplos
 de respuesta, un sensor `rest` de Home Assistant y un `scrape_config` de Prometheus: [`docs/api-web.md`](../docs/api-web.md).
+**Integraciones** (`/sistema/integraciones`, enlazada desde Sistema) dice si
+`SETOPS_API_TOKEN` está definido (sin enseñarlo) y genera, con la dirección base editable,
+el paquete de Home Assistant con sensores `rest` de cada estación dada de alta (sus medidas,
+cada salida instalada, la conexión, el cultivo y su fase, y en general alertas y tareas), el
+`scrape_config` de Prometheus y una tarjeta de Lovelace de ejemplo, con «Copiar» y
+«Descargar». Solo genera texto (`src/lib/home-assistant.ts`, que corre también en el
+navegador): no llama a Home Assistant ni a nada. El token va como `!secret setops_api`; los
+`unique_id` salen de la MAC de cada estación, así que renombrarla no crea entidades nuevas.
+Una estación que no ha respondido desde que arrancó la web sale con las cuatro salidas de
+siempre y sin sensores opcionales (la página lo avisa). Tests en `tests/api-v1.test.ts` y
+`tests/integraciones.test.ts` (este valida el YAML con la librería `yaml`, solo de desarrollo).
 
 **Sin TLS la contraseña y la cookie viajan en claro** por la red: cualquiera que pueda
 escuchar el tráfico de la LAN puede leerlas. Sirve para que no entre cualquiera que pase

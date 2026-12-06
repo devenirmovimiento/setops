@@ -6,13 +6,24 @@ import type { DatabaseSync } from "node:sqlite";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bearerDe, comprobarToken, rutaApiV1 } from "@/lib/api-v1-acceso";
-import { detalleEstacion, historicoEstacion, idDeRuta, listaEstaciones, rangoDeConsulta } from "@/lib/api-v1";
-import { crearCultivo } from "@/lib/cultivos";
+import {
+  detalleEstacion,
+  historicoEstacion,
+  idDeRuta,
+  listaAlertas,
+  listaCultivos,
+  listaEstaciones,
+  rangoDeConsulta,
+  resumenGeneral,
+} from "@/lib/api-v1";
+import { anotar, cambiarPlazas, cerrarCultivo, crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { guardarLectura } from "@/lib/historico";
 import { formatearMetricas, METRICAS, muestrasDeEstaciones } from "@/lib/metricas";
+import { programar } from "@/lib/programaciones";
 import type { EstadoVivo } from "@/lib/recolector";
+import { crearTarea } from "@/lib/tareas";
 import { COOKIE_SESION, crearValorSesion } from "@/lib/sesion";
 import { proxy } from "@/proxy";
 import { EstacionSimulada } from "../simulador/estacion-simulada";
@@ -123,6 +134,9 @@ const rutas = {
   historico: () => import("@/app/api/v1/estaciones/[id]/historico/route"),
   metricas: () => import("@/app/api/v1/metricas/route"),
   tareas: () => import("@/app/api/v1/tareas/route"),
+  cultivos: () => import("@/app/api/v1/cultivos/route"),
+  alertas: () => import("@/app/api/v1/alertas/route"),
+  resumen: () => import("@/app/api/v1/resumen/route"),
 };
 
 function pedir(ruta: string, opciones: { metodo?: string; token?: string; autorizacion?: string } = {}) {
@@ -146,6 +160,9 @@ async function llamar(ruta: string, opciones: Parameters<typeof pedir>[1] = {}):
   if (url.pathname === "/api/v1/estaciones") return (await rutas.lista())[metodo](peticion);
   if (url.pathname === "/api/v1/metricas") return (await rutas.metricas())[metodo](peticion);
   if (url.pathname === "/api/v1/tareas") return (await rutas.tareas())[metodo](peticion);
+  if (url.pathname === "/api/v1/cultivos") return (await rutas.cultivos())[metodo](peticion);
+  if (url.pathname === "/api/v1/alertas") return (await rutas.alertas())[metodo](peticion);
+  if (url.pathname === "/api/v1/resumen") return (await rutas.resumen())[metodo](peticion);
   const params = Promise.resolve({ id: partes[4] });
   if (partes[5] === "historico") return (await rutas.historico())[metodo](peticion, { params });
   if (url.pathname === "/api/copia") {
@@ -161,6 +178,9 @@ const RUTAS_V1 = () => [
   `/api/v1/estaciones/${estacion.id}/historico?rango=24h`,
   "/api/v1/metricas",
   "/api/v1/tareas",
+  "/api/v1/cultivos",
+  "/api/v1/alertas",
+  "/api/v1/resumen",
 ];
 
 describe("acceso con SETOPS_CLAVE y SETOPS_API_TOKEN", () => {
@@ -374,6 +394,132 @@ describe("contenido de las respuestas", () => {
       resumen: { temperatura_c: null, vpd_kpa: null },
     });
     expect(detalleEstacion(estacion.id, vacio, AHORA, prueba.db!, "UTC")).toMatchObject({ control: { vpd_kpa: null } });
+  });
+});
+
+describe("cultivos, alertas y resumen", () => {
+  const H = 3600;
+  const ahora_s = AHORA / 1000;
+
+  it("/api/v1/cultivos trae cada cultivo en curso con su caja, su fase y el próximo cambio", async () => {
+    const [ostra] = listaCultivos(AHORA, prueba.db!, "UTC").cultivos;
+    programar(ostra.id, { perfil: "predefinido:girgola", cuando: ahora_s + 2 * 86_400, fase: { nombre: "Fructificación", dias: 10 } }, ahora_s, prueba.db!);
+    anotar(ostra.id, { tipo: "cosecha", texto: "Primera oleada", ts: ahora_s - H, peso_g: 350 }, prueba.db!);
+    // Uno que no manda en la misma caja, y uno cerrado que no sale.
+    cambiarPlazas(estacion.id, 3, prueba.db!);
+    crearCultivo(estacion.id, { nombre: "Shiitake", inicio: ahora_s - 86_400 }, prueba.db!);
+    const cerrado = crearCultivo(estacion.id, { nombre: "Cerrado", inicio: ahora_s - 9 * 86_400 }, prueba.db!);
+    cerrarCultivo(cerrado.id, ahora_s - H, prueba.db!);
+
+    const r = await llamar("/api/v1/cultivos");
+    expect(r.status).toBe(200);
+    const cuerpo = await r.json();
+    expect(cuerpo.generado_en).toBe(new Date(AHORA).toISOString());
+    expect(cuerpo.cultivos.map((c: { nombre: string }) => c.nombre)).toEqual(["Ostra gris", "Shiitake"]);
+    expect(cuerpo.cultivos[0]).toEqual({
+      id: ostra.id,
+      nombre: "Ostra gris",
+      especie: "Pleurotus ostreatus",
+      receta: null,
+      inicio: new Date(AHORA - 3 * 86_400_000).toISOString(),
+      dia: 3,
+      cosechado_g: 350,
+      manda: true,
+      fase: { nombre: "Inicio", dia: null, de: null },
+      siguiente_fase: { nombre: "Fructificación", cuando: new Date(AHORA + 2 * 86_400_000).toISOString(), aplica: true },
+      estacion: { id: estacion.id, nombre: "caja1" },
+    });
+    expect(cuerpo.cultivos[1]).toMatchObject({ manda: false, siguiente_fase: null, estacion: { id: estacion.id } });
+  });
+
+  it("el detalle de la estación trae también la fase y los sensores opcionales", async () => {
+    const d = await (await llamar(`/api/v1/estaciones/${estacion.id}`)).json();
+    expect(d.cultivo).toMatchObject({ nombre: "Ostra gris", fase: { nombre: "Inicio" }, siguiente_fase: null });
+    expect(d.cultivo).not.toHaveProperty("manda");
+    expect(d.cultivos[0]).toMatchObject({ manda: true, fase: { nombre: "Inicio" } });
+    // La simulada sin sonda ni sensor de nivel instalado.
+    expect(d.sustrato).toBeNull();
+    vivo.estado!.sensores.sustrato = { ok: true, temperatura_c: 22.5, edad_s: 3 };
+    vivo.estado!.sensores.deposito = { instalado: true, ok: false };
+    const con = detalleEstacion(estacion.id, recolectorFalso(), AHORA, prueba.db!, "UTC")!;
+    expect(con.sustrato).toEqual({ ok: true, temperatura_c: 22.5 });
+    expect(con.deposito).toEqual({ ok: false, sin_agua: true });
+    vivo.estado!.sensores.sustrato = { ok: false, temperatura_c: 22.5, edad_s: 300 };
+    vivo.estado!.sensores.deposito = { instalado: false, ok: null };
+    const mal = detalleEstacion(estacion.id, recolectorFalso(), AHORA, prueba.db!, "UTC")!;
+    expect(mal.sustrato).toEqual({ ok: false, temperatura_c: null });
+    expect(mal.deposito).toBeNull();
+  });
+
+  it("/api/v1/alertas trae las activas con su caja, las graves primero", async () => {
+    prueba.db!
+      .prepare(
+        `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en)
+         VALUES (?, 'desconectada', '', 'activa', 'grave', 'Sin conexión', 'No responde', ?, ?),
+                (?, 'co2', '', 'resuelta', 'aviso', 'CO2 alto', 'Ya pasó', ?, ?)`,
+      )
+      .run(estacion.id, ahora_s - 900, ahora_s - 300, estacion.id, ahora_s - 7200, ahora_s - 7000);
+    const cuerpo = await (await llamar("/api/v1/alertas")).json();
+    expect(cuerpo.resumen).toEqual({ activas: 2, graves: 1 });
+    expect(cuerpo.alertas.map((a: { titulo: string }) => a.titulo)).toEqual(["Sin conexión", "Humedad baja"]);
+    expect(cuerpo.alertas[1]).toEqual({
+      id: expect.any(Number),
+      regla: "humedad",
+      clave: "",
+      gravedad: "aviso",
+      titulo: "Humedad baja",
+      mensaje: "La humedad lleva 30 min por debajo de la consigna",
+      desde: new Date(AHORA - 1_800_000).toISOString(),
+      activada_en: new Date(AHORA - 600_000).toISOString(),
+      estacion: { id: estacion.id, nombre: "caja1" },
+    });
+  });
+
+  it("/api/v1/resumen cuenta cajas, alertas, tareas y el próximo cambio de fase", async () => {
+    const [ostra] = listaCultivos(AHORA, prueba.db!, "UTC").cultivos;
+    programar(ostra.id, { perfil: "predefinido:girgola", cuando: ahora_s + 5 * H, fase: { nombre: "Fructificación", dias: null } }, ahora_s, prueba.db!);
+    programar(ostra.id, { perfil: "predefinido:shiitake", cuando: ahora_s + 50 * H }, ahora_s, prueba.db!);
+    crearTarea({ tipo: "general", titulo: "Vencida", vence: ahora_s - 2 * 86_400 }, "UTC", ahora_s, prueba.db!);
+    crearTarea({ tipo: "general", titulo: "Hoy", vence: ahora_s }, "UTC", ahora_s, prueba.db!);
+    crearTarea({ tipo: "compra", titulo: "Sin fecha" }, "UTC", ahora_s, prueba.db!);
+    guardarEstacion({ ...new EstacionSimulada({ nombre: "caja2" }).info(), mac: "24:6F:28:AA:BB:98" }, "192.168.1.41", "manual", prueba.db!);
+
+    const r = resumenGeneral(recolectorFalso(), AHORA, prueba.db!, "UTC");
+    expect(r).toEqual({
+      generado_en: new Date(AHORA).toISOString(),
+      zona: "UTC",
+      estaciones: { total: 2, conectadas: 1, desconectadas: 0 },
+      alertas: { activas: 1, graves: 0 },
+      tareas: { vencidas: 1, hoy: 1, pendientes: 3 },
+      cultivos_en_curso: 1,
+      proximo_cambio_fase: {
+        cuando: new Date(AHORA + 5 * H * 1000).toISOString(),
+        fase: "Fructificación",
+        aplica: true,
+        cultivo: { id: ostra.id, nombre: "Ostra gris" },
+        estacion: { id: estacion.id, nombre: "caja1" },
+      },
+    });
+    // Por la ruta, con el mismo recolector del proceso.
+    const cuerpo = await (await llamar("/api/v1/resumen")).json();
+    expect(cuerpo.estaciones).toEqual({ total: 2, conectadas: 1, desconectadas: 0 });
+    expect(cuerpo.proximo_cambio_fase.fase).toBe("Fructificación");
+  });
+
+  it("sin datos: listas vacías, ceros y null", async () => {
+    prueba.db!.close();
+    prueba.db = abrirBaseDeDatos(":memory:");
+    expect(await (await llamar("/api/v1/cultivos")).json()).toMatchObject({ cultivos: [] });
+    expect(await (await llamar("/api/v1/alertas")).json()).toMatchObject({ resumen: { activas: 0, graves: 0 }, alertas: [] });
+    expect(await (await llamar("/api/v1/tareas")).json()).toMatchObject({ resumen: { vencidas: 0, hoy: 0, pendientes: 0 }, tareas: [] });
+    expect(await (await llamar("/api/v1/resumen")).json()).toMatchObject({
+      estaciones: { total: 0, conectadas: 0, desconectadas: 0 },
+      alertas: { activas: 0, graves: 0 },
+      tareas: { vencidas: 0, hoy: 0, pendientes: 0 },
+      cultivos_en_curso: 0,
+      proximo_cambio_fase: null,
+    });
+    expect(listaAlertas(AHORA, prueba.db!).alertas).toEqual([]);
   });
 });
 

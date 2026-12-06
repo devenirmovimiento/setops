@@ -1,7 +1,8 @@
 # API de lectura de la web (`/api/v1`)
 
 La web ofrece una API JSON de **solo lectura** para integraciones (Home Assistant, Node-RED,
-un script): la lista de estaciones, el estado en vivo de cada una y su histórico, las tareas pendientes, y las métricas para
+un script): la lista de estaciones, el estado en vivo de cada una y su histórico, los cultivos
+en curso con su fase, las alertas activas, las tareas pendientes, un resumen para un panel, y las métricas para
 Prometheus (en texto, no en JSON). También el calendario en iCalendar, para suscribirse
 desde otra aplicación de calendario. No es el
 contrato entre el firmware y la web, que está en [api.md](api.md); esta API la sirve la web
@@ -145,6 +146,8 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
   },
   "consignas_leidas_en": "2026-12-04T11:59:30.000Z",
   "avisos": [],
+  "sustrato": null,
+  "deposito": { "ok": true, "sin_agua": false },
   "alertas_activas": [
     {
       "id": 7,
@@ -164,7 +167,9 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
     "receta": null,
     "inicio": "2026-12-01T12:00:00.000Z",
     "dia": 3,
-    "cosechado_g": 0
+    "cosechado_g": 0,
+    "fase": { "nombre": "Incubación", "dia": 3, "de": 14 },
+    "siguiente_fase": { "nombre": "Fructificación", "cuando": "2026-12-12T08:00:00.000Z", "aplica": true }
   },
   "cultivos": [
     {
@@ -175,7 +180,9 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
       "inicio": "2026-12-01T12:00:00.000Z",
       "dia": 3,
       "cosechado_g": 0,
-      "manda": true
+      "manda": true,
+      "fase": { "nombre": "Incubación", "dia": 3, "de": 14 },
+      "siguiente_fase": { "nombre": "Fructificación", "cuando": "2026-12-12T08:00:00.000Z", "aplica": true }
     }
   ]
 }
@@ -192,8 +199,10 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 | `fallos` | Sensores que fallan y actuadores sin efecto (`sensor`, `codigo`, `mensaje`). |
 | `consignas` | Las de la estación, con la misma forma que `GET /api/consignas` de [api.md](api.md); se releen cada minuto. `null` si aún no se han leído. |
 | `avisos` | Lo que el panel muestra como aviso (desconexión, sensor sin lectura, riesgo de condensación…): `tipo`, `mensaje` y `grave`. No son alertas: no se notifican. |
+| `sustrato` | Sonda de temperatura del sustrato: `ok` y `temperatura_c` (`null` si la sonda no está bien: nunca su último valor). `null` si la caja no la lleva o el firmware no la conoce. |
+| `deposito` | Sensor de nivel del depósito: `ok` (`null` sin lectura) y `sin_agua` (`true` si el flotador no detecta agua). `null` si la caja no lo lleva instalado. |
 | `alertas_activas` | Alertas activas de la estación (las que se notifican por los canales configurados). |
-| `cultivo` | Cultivo en curso o `null`. `dia` cuenta desde 0. Si la caja tiene varios, el que manda en sus consignas. |
+| `cultivo` | Cultivo en curso o `null`. `dia` cuenta desde 0. Si la caja tiene varios, el que manda en sus consignas. `fase` y `siguiente_fase`, como en `GET /api/v1/cultivos`. |
 | `cultivos` | Todos los cultivos en curso de la caja, primero el que manda (`manda: true`): sus cambios de fase programados son los que cambian las consignas. Vacío sin cultivos. |
 
 ## `GET /api/v1/estaciones/<id>/historico?rango=24h|7d|30d|90d|1a`
@@ -323,6 +332,103 @@ resumen de cuántas tocan, el mismo del contador de la barra lateral.
   `insumo`; su ficha es `/inventario/<insumo>`) o `manual`.
 - `resumen.pendientes` cuenta todas las pendientes; `vencidas` y `hoy`, las que tocan.
 
+## `GET /api/v1/cultivos`
+
+Los cultivos **en curso** de todas las cajas (sin los cerrados), por caja en el orden de la
+lista de estaciones y, dentro de cada una, primero el que manda. Vacío sin cultivos.
+
+```json
+{
+  "generado_en": "2026-12-04T12:00:00.000Z",
+  "zona": "Europe/Madrid",
+  "cultivos": [
+    {
+      "id": 3,
+      "nombre": "Ostra gris",
+      "especie": "Pleurotus ostreatus",
+      "receta": "Ostra en paja",
+      "inicio": "2026-12-01T12:00:00.000Z",
+      "dia": 3,
+      "cosechado_g": 350,
+      "manda": true,
+      "fase": { "nombre": "Incubación", "dia": 3, "de": 14 },
+      "siguiente_fase": { "nombre": "Fructificación", "cuando": "2026-12-12T08:00:00.000Z", "aplica": true },
+      "estacion": { "id": 1, "nombre": "caja1" }
+    }
+  ]
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `dia` | Día del cultivo, contando desde 0 el día que empezó, en la zona de la web (`zona`). |
+| `cosechado_g` | Suma de las cosechas pesadas, en gramos. |
+| `manda` | Es el que manda en las consignas de su caja: sus cambios de fase las cambian. |
+| `fase` | La fase en la que está, la misma que enseña su tarjeta: `nombre` (con la vuelta si no es la primera: «Fructificación, 2.ª vuelta»), `dia` (de la fase, desde 1; `null` en «Inicio», antes del primer cambio) y `de` (días que dura según la receta, o `null`). Sin receta, la del último cambio de fase anotado en el diario; sin ninguno, «Inicio». |
+| `siguiente_fase` | El próximo cambio de fase programado (pendiente, sin los de la papelera): `nombre` (la fase de la receta, o el perfil si se programó a mano), `cuando` y `aplica` (si cambiará las consignas: solo en el que manda; en los demás, solo se anota). `null` si no hay ninguno. |
+| `estacion` | La caja en la que está (`id` y `nombre`). |
+
+## `GET /api/v1/alertas`
+
+Las alertas **activas** de todas las cajas, las graves primero y, dentro de cada gravedad, la
+más reciente primero. Cada una, con los campos de `alertas_activas` del detalle de una
+estación y su `estacion` (`id` y `nombre`).
+
+```json
+{
+  "generado_en": "2026-12-04T12:00:00.000Z",
+  "resumen": { "activas": 1, "graves": 0 },
+  "alertas": [
+    {
+      "id": 7,
+      "regla": "humedad",
+      "clave": "",
+      "gravedad": "aviso",
+      "titulo": "Humedad baja",
+      "mensaje": "La humedad lleva 30 min por debajo de la consigna",
+      "desde": "2026-12-04T11:30:00.000Z",
+      "activada_en": "2026-12-04T11:50:00.000Z",
+      "estacion": { "id": 1, "nombre": "caja1" }
+    }
+  ]
+}
+```
+
+- `gravedad`: `aviso` o `grave`. `resumen.graves` cuenta las graves.
+- `desde`: desde cuándo se cumple la condición; `activada_en`: cuándo pasó la espera y se dio
+  la alerta.
+
+## `GET /api/v1/resumen`
+
+Un objeto pequeño pensado para un panel (una tarjeta de Home Assistant, una pantalla fija):
+una sola petición dice si todo va bien.
+
+```json
+{
+  "generado_en": "2026-12-04T12:00:00.000Z",
+  "zona": "Europe/Madrid",
+  "estaciones": { "total": 2, "conectadas": 2, "desconectadas": 0 },
+  "alertas": { "activas": 1, "graves": 0 },
+  "tareas": { "vencidas": 1, "hoy": 1, "pendientes": 3 },
+  "cultivos_en_curso": 2,
+  "proximo_cambio_fase": {
+    "cuando": "2026-12-05T08:00:00.000Z",
+    "fase": "Fructificación",
+    "aplica": true,
+    "cultivo": { "id": 3, "nombre": "Ostra gris" },
+    "estacion": { "id": 1, "nombre": "caja1" }
+  }
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `estaciones` | Dadas de alta, `conectadas` (respondieron hace menos de 25 s) y `desconectadas`. Las que faltan hasta `total` están «comprobando» (la web aún no las ha sondeado desde que arrancó). |
+| `alertas` | Activas y, de ellas, graves. |
+| `tareas` | Lo mismo que `resumen` en `GET /api/v1/tareas`. |
+| `cultivos_en_curso` | Cultivos sin cerrar, en todas las cajas. |
+| `proximo_cambio_fase` | El cambio de fase pendiente más cercano de todos los cultivos en curso, como `siguiente_fase` en `GET /api/v1/cultivos` con su cultivo y su caja; `null` si no hay ninguno. |
+
 ## `GET /api/v1/calendario.ics`
 
 El calendario de `/calendario` en [iCalendar (RFC 5545)](https://www.rfc-editor.org/rfc/rfc5545),
@@ -449,6 +555,17 @@ Si la web va sin `SETOPS_CLAVE` ni `SETOPS_API_TOKEN`, quita `authorization`. Co
 `SETOPS_CLAVE` hace falta `SETOPS_API_TOKEN`: Prometheus no puede iniciar sesión.
 
 ## Ejemplo: sensores `rest` de Home Assistant
+
+La página **Integraciones** de la web (`/sistema/integraciones`) genera el paquete entero
+para las estaciones dadas de alta, listo para copiar o descargar como `packages/setops.yaml`:
+por cada estación, sus medidas (con `device_class` y unidad, y la temperatura del sustrato si
+lleva sonda), cada salida instalada como sensor binario, la conexión, el depósito sin agua si
+lleva sensor de nivel, el cultivo, su fase, su día y el próximo cambio; y en general, cajas
+conectadas, tareas vencidas, para hoy y pendientes (con la lista como atributo), alertas
+activas (también con la lista) y si hay alguna grave. Los `unique_id` salen de la MAC de la
+estación (`setops_<mac>_<medida>`), no de su nombre, y el token va como `!secret setops_api`.
+Genera también el `scrape_config` de Prometheus y una tarjeta de Lovelace de ejemplo. Lo de
+abajo es un ejemplo a mano, más corto.
 
 En `configuration.yaml`, con el token en `secrets.yaml` (`setops_api: "Bearer <token>"`):
 

@@ -247,6 +247,14 @@ export default async function Sistema({
         </p>
       </section>
 
+      <section id="integraciones" data-seccion-sistema="integraciones">
+        <h2>Integraciones</h2>
+        <p className="ayuda-seccion">
+          Para ver las cajas en Home Assistant o Prometheus: el estado de la API de lectura y la configuración generada
+          para copiar, en <Link href="/sistema/integraciones">Integraciones</Link>.
+        </p>
+      </section>
+
       <section id="etiquetas" data-seccion-sistema="etiquetas">
         <h2>Etiquetas con QR</h2>
         <p className="ayuda-seccion">
