@@ -1273,7 +1273,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Un cultivo, en cinco subpáginas con pestañas** (`src/lib/secciones-cultivo.ts` y
   `src/app/cultivos/[id]/cultivo.tsx`, con el mismo patrón que la estación): Resumen
   (`/cultivos/<id>`: sus datos, la anotación rápida y su caja), Diario (`/diario`), Fases
-  (`/fases`: los cambios de fase programados), Rendimiento y clima (`/rendimiento`) y
+  (`/fases`: los cambios de fase programados), Rendimiento y clima (`/rendimiento`: su
+  línea de vida, lo cosechado por oleada y, en profundidad, el clima por fases) y
   Ajustes (`/ajustes`: cerrar, editar y borrar, solo en profundidad, así que en día a día
   su pestaña lleva `?vista=profundo`). Todas llevan la misma cabecera con el nombre y las
   mismas pestañas; cada una solo calcula lo suyo (el clima, solo en la suya) y su pie «En
@@ -1585,6 +1586,47 @@ Las gráficas son el mismo SVG propio del histórico, sin bibliotecas
 puntero, el arrastre y la descarga), y cada una conserva su alternativa accesible: un
 resumen en texto por caja y una tabla desplegable con la media de cada hora, cada día o
 cada mes, según lo largo del tramo.
+
+### Línea de vida de un cultivo
+
+La pestaña «Rendimiento y clima» de un cultivo (`/cultivos/<id>/rendimiento`) empieza por su
+**línea de vida** (sección `vida`, en los dos modos): toda su historia sobre un mismo eje de
+tiempo, del inicio a hoy o al cierre, en bandas alineadas
+(`src/lib/linea-de-vida.ts` y `src/app/componentes/linea-de-vida.tsx`).
+
+- **Fases.** Un tramo por fase, con su nombre y sus días. Lo ya ocurrido sale de los cambios
+  de fase de su receta (las programaciones con fase que ya han llegado; las canceladas, como
+  las que se anulan al adelantar una fase a mano, no cuentan) y, antes de la primera o sin
+  receta, de los cambios de fase anotados en el diario; el primer tramo es «Inicio» si nada
+  lo nombra. La fase en curso lleva el borde grueso y su «día N de M»; las programadas que
+  aún no han llegado van con trazo discontinuo, y el eje se alarga hasta ellas (y hasta la
+  última tarea con fecha), con una raya en «hoy». Una fase cuyo perfil aún no se ha aplicado
+  o no se pudo aplicar lo dice.
+- **Cajas.** Una por estancia (`estanciasDe`). Si manda en las consignas solo se sabe de la
+  caja en la que está (o en la que estaba al cerrarse): de las anteriores no se guarda.
+- **Cosechas, incidencias, notas y fotos.** Una marca por día y tipo, cada una con su
+  símbolo; varias el mismo día se cuentan en la marca. Una anotación fechada hasta 30 días
+  antes del inicio o después del cierre alarga el eje; más lejos, se queda fuera y se dice.
+- **Clima.** Por día, una celda de humedad, otra de temperatura y otra de CO₂ con una barra
+  tan alta como el porcentaje del día que esa magnitud estuvo en consigna
+  (`estadisticasCultivo` de ese día, en la caja en la que estaba), y el tono por tramos (90 %
+  o más, del 60 al 90, menos). Sin lecturas va rayada. El clima de los días ya pasados se
+  guarda 10 minutos en memoria; se calculan como mucho los últimos 731 días.
+- **Tareas** del cultivo, si las hay: hechas (✓), pendientes (○) y vencidas (!), en su día.
+  Las pendientes sin fecha solo se cuentan.
+
+Cada elemento es un enlace a su detalle: una anotación, a su sitio en el diario; una fase, a
+la pestaña Fases; y una caja o un día del clima, al explorador de gráficas con ese cultivo y
+esas fechas (`enlaceAGraficas({ cultivo, desde, hasta })`). En un cultivo de más de dos
+semanas se puede **acercar** (×2, ×4… hasta dejar unas dos semanas a la vista) y desplazar
+en horizontal, también con el teclado; las fechas del eje se espacian solas. En pantallas
+estrechas el eje **baja en vertical**, con un renglón por día y una columna por banda: los
+elementos traen su sitio en dos variables (`--i` y `--l`, en %) y la hoja de estilos las usa
+a lo ancho o a lo alto. Nada depende solo del color (trazo, símbolo y altura de la barra
+dicen lo mismo). La alternativa accesible es la **tabla cronológica** de debajo, con un
+renglón por día y los mismos enlaces; las celdas del clima del dibujo no reciben el foco
+(son una por día y magnitud) porque están en la tabla. Con `compacta`, el componente se
+pinta en pequeño y sin interacción, para el informe de cierre de un cultivo cuando exista.
 
 ### Alertas y notificaciones
 
@@ -2045,6 +2087,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
 | `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), y la lectura de cajas, cultivos y marcas (`explorador-datos.ts`) |
+| `src/lib/linea-de-vida.ts`, `src/lib/linea-de-vida-eje.ts`, `src/app/componentes/linea-de-vida.tsx`, `zoom-linea-de-vida.tsx` | Línea de vida de un cultivo: fases, cajas, hitos, clima por día y tareas colocados sobre un eje de días (`linea-de-vida.ts`), el paso de las fechas y los niveles de acercamiento (`linea-de-vida-eje.ts`, sin base de datos: lo usa también el navegador), el dibujo con su tabla cronológica y la capa cliente que lo acerca |
 | `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |

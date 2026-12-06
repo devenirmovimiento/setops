@@ -38,10 +38,12 @@ import {
   type PaginaCultivo,
 } from "@/lib/secciones-cultivo";
 import { enlaceAGraficas } from "@/lib/explorador";
+import { lineaDeVida } from "@/lib/linea-de-vida";
 import { comoVista, enlaceVista } from "@/lib/vista";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { TablaClima } from "../../componentes/clima-cultivo";
+import { LineaDeVidaCultivo } from "../../componentes/linea-de-vida";
 import { BarrasOleadas, TablaRendimiento, nombreOleada } from "../../componentes/rendimiento-cultivo";
 import { borrar, borrarAnotacion, borrarFoto, cancelarFase } from "../acciones";
 import {
@@ -103,7 +105,8 @@ export async function tituloCultivo(params: ParametrosCultivo["params"], pagina:
  * mismas pestañas. Qué secciones hay, en qué subpágina y en qué modo sale cada una lo dice
  * `src/lib/secciones-cultivo.ts`. Resumen: sus datos, la anotación rápida y su caja.
  * Diario: las anotaciones con sus fotos. Fases: los cambios de fase programados.
- * Rendimiento y clima: lo cosechado por oleada y, en profundidad, el clima por fases.
+ * Rendimiento y clima: su línea de vida, lo cosechado por oleada y, en profundidad, el
+ * clima por fases.
  * Ajustes (en profundidad): cerrarlo, editar sus datos y borrarlo.
  */
 export async function DetalleCultivo({ params, searchParams, pagina }: ParametrosCultivo & { pagina: PaginaCultivo }) {
@@ -169,6 +172,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   // El clima del cultivo (consultas agregadas sobre sus lecturas) solo se calcula en profundidad.
   const clima = pintadas.has("clima") ? climaCultivoEnCache(cultivo, anotaciones, ahora_s) : null;
   const linea = enCurso ? lineaDeTiempo(programaciones, ahora_s, zona) : null;
+  // Su línea de vida (pestaña «Rendimiento y clima»): una consulta de clima por día vivido.
+  const vida = pintadas.has("vida") ? lineaDeVida(cultivo, ahora_s, zona) : null;
   // Propuesta: la fecha de la siguiente fase de la receta; sin ella, a los 14 días del inicio
   // (incubación → fructificación) o, si ya pasaron, en una hora.
   const propuesta = linea?.siguiente?.cuando ?? Math.max(cultivo.inicio + 14 * 86_400, ahora_s + 3600);
@@ -226,16 +231,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
 
       {pintadas.size === 0 ? (
         <Vacio data-solo-profundo>
-          {pagina === "rendimiento" && !profundo
-            ? "Todavía no hay ninguna cosecha anotada. El clima del cultivo por fases está en profundidad. "
-            : `«${titulo}» solo tiene contenido en profundidad. `}
+          «{titulo}» solo tiene contenido en profundidad.{" "}
           <Link href={enlaceVista(ruta, {}, "profundo")}>Ver esta página en profundidad</Link>
-          {pagina === "rendimiento" ? (
-            <>
-              {" "}
-              · <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Ver las gráficas de todo el cultivo</Link>
-            </>
-          ) : null}
         </Vacio>
       ) : null}
 
@@ -516,6 +513,19 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               zona={zona}
             />
           ) : null}
+        </section>
+      ) : null}
+
+      {vida ? (
+        <section id="vida" className="vida-cultivo">
+          <h2>Línea de vida</h2>
+          <Ayuda larga vista={vista.vista}>
+            Toda la historia del cultivo sobre un mismo eje de tiempo: sus fases (las que aún no han llegado, con
+            trazo discontinuo), las cajas por las que ha pasado, lo anotado en el diario, cuánto de cada día estuvo
+            cada magnitud en consigna y sus tareas. En un cultivo largo se puede acercar y desplazar; en el móvil se
+            lee de arriba abajo.
+          </Ayuda>
+          <LineaDeVidaCultivo linea={vida} zona={zona} />
         </section>
       ) : null}
 

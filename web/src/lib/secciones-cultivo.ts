@@ -59,6 +59,9 @@ export const SECCIONES_CULTIVO = [
     nivel: "diario",
     enProfundidad: "los cambios de fase ya aplicados o cancelados y programar otro",
   },
+  // Su historia de un vistazo: fases, cajas, hitos del diario, clima de cada día y tareas
+  // sobre un mismo eje (src/lib/linea-de-vida.ts).
+  { id: "vida", pagina: "rendimiento", titulo: "Línea de vida", nivel: "diario" },
   {
     id: "rendimiento",
     pagina: "rendimiento",

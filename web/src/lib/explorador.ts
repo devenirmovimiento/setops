@@ -302,12 +302,17 @@ export function enlaceExplorador(estado: EstadoExplorador, cambios: Partial<Esta
 
 /** Enlace corto para llegar desde otra página con algo ya puesto (una caja y su rango, o un cultivo). */
 export function enlaceAGraficas(
-  destino: { estaciones: number[]; rango?: RangoHistorico } | { cultivo: number },
+  destino:
+    | { estaciones: number[]; rango?: RangoHistorico }
+    /** Con `desde` y `hasta` (`AAAA-MM-DD`, los dos incluidos), ese tramo del cultivo; sin ellos, entero. */
+    | { cultivo: number; desde?: string; hasta?: string },
 ): string {
   const base = leerEstado({});
   return enlaceExplorador(
     "cultivo" in destino
-      ? { ...base, cultivo: destino.cultivo }
+      ? destino.desde !== undefined && destino.hasta !== undefined
+        ? { ...base, cultivo: destino.cultivo, rango: "libre", desde: destino.desde, hasta: destino.hasta }
+        : { ...base, cultivo: destino.cultivo }
       : { ...base, estaciones: destino.estaciones, rango: destino.rango ?? null },
   );
 }
