@@ -1,0 +1,314 @@
+import type { Metadata } from "next";
+import { alertasActivas } from "@/lib/alertas";
+import { NOMBRES_ACTUADOR, depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
+import { listarEstaciones, type Estacion } from "@/lib/estaciones";
+import { progresoFase, proximosPasos } from "@/lib/panel-cultivos";
+import {
+  FORMA_FRENTE,
+  cifra,
+  elegirCajas,
+  leerParametrosPared,
+  urgenciasPared,
+  type UrgenciaPared,
+} from "@/lib/pared";
+import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
+import { listarProgramaciones } from "@/lib/programaciones";
+import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
+import { recolector, type Conexion } from "@/lib/recolector";
+import { inicioDelDia, tareasPendientes } from "@/lib/tareas";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { AutoRefresco } from "../componentes/auto-refresco";
+import { ParedCliente } from "./pared-cliente";
+
+// Lee el estado del recolector y la base de datos en cada visita, como el panel.
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Vista de pared" };
+
+/** Las tres medidas grandes de cada caja. */
+const MEDIDAS: { magnitud: Magnitud; titulo: string; campo: "humedad_pct" | "co2_ppm" | "temperatura_c"; unidad: string; decimales: number }[] = [
+  { magnitud: "humedad", titulo: "Humedad", campo: "humedad_pct", unidad: "%", decimales: 0 },
+  { magnitud: "co2", titulo: "CO₂", campo: "co2_ppm", unidad: "ppm", decimales: 0 },
+  { magnitud: "temperatura", titulo: "Temperatura", campo: "temperatura_c", unidad: "°C", decimales: 1 },
+];
+
+const TEXTO_CONEXION: Record<Conexion, string> = {
+  conectada: "conectada",
+  desconectada: "no responde",
+  comprobando: "comprobando…",
+};
+
+/** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
+function horaDeLosDatos(lecturas: { ahora: number }[]): number {
+  return lecturas.reduce((max, l) => Math.max(max, l.ahora), 0) || Date.now();
+}
+
+interface DatosCaja {
+  estacion: Estacion;
+  conexion: Conexion;
+  estado: EstadoEstacion | null;
+  consignas: Consignas | null;
+  cultivos: CultivoConTotales[];
+}
+
+/** Las tres medidas en cifras grandes, cada una con su estado frente a la consigna en palabra y forma. */
+function Medidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
+  const fuera = fueraDeServicio(estado);
+  const frente = fuera ? null : consignas;
+  return (
+    <dl className="pared-medidas">
+      {MEDIDAS.map((m) => {
+        const v = estado.control[m.campo];
+        const f = frenteConsigna(m.magnitud, v, frente);
+        const objetivo = objetivoMedida(m.magnitud, frente);
+        return (
+          <div key={m.magnitud} data-medida={m.magnitud} data-frente={f ?? undefined}>
+            <dt>{m.titulo}</dt>
+            <dd className="pared-cifra">
+              {cifra(v, m.decimales)}
+              <span className="pared-unidad"> {m.unidad}</span>
+            </dd>
+            {f ? (
+              <dd className={f === "en consigna" ? "pared-frente" : "pared-frente fuera"}>
+                <span aria-hidden="true">{FORMA_FRENTE[f]}</span> {f}
+              </dd>
+            ) : (
+              <dd className="pared-frente sin-consigna">{fuera ? "sin consigna: fuera de servicio" : v === null ? "sin lectura" : "consignas sin leer"}</dd>
+            )}
+            {f && objetivo ? <dd className="pared-objetivo">{objetivo}</dd> : null}
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/** Las salidas encendidas ahora, por su nombre. */
+function Salidas({ estado }: { estado: EstadoEstacion }) {
+  const encendidas = Object.entries(estado.actuadores)
+    .filter(([, a]) => a.instalado && a.encendido)
+    .map(([id, a]) => `${NOMBRES_ACTUADOR[id] ?? id}${a.potencia_pct !== undefined ? ` al ${a.potencia_pct} %` : ""}`);
+  return (
+    <p className="pared-salidas" data-salidas={encendidas.length}>
+      <span className="pared-etiqueta">Encendido:</span> {encendidas.length > 0 ? encendidas.join(", ") : "nada"}
+    </p>
+  );
+}
+
+/** El cultivo que manda en la caja (fase, día y avance) y los nombres de los demás. */
+function Cultivo({ cultivos, ahora_s, zona }: { cultivos: CultivoConTotales[]; ahora_s: number; zona: string }) {
+  const [manda, ...otros] = cultivos;
+  if (!manda) {
+    return (
+      <div className="pared-cultivo" data-sin-cultivo>
+        <p>Sin cultivo</p>
+      </div>
+    );
+  }
+  const linea = lineaDeTiempo(listarProgramaciones(manda.id), ahora_s, zona, recetaPorNombre(manda.receta));
+  const fase = linea?.actual ?? null;
+  const avance = fase ? progresoFase(fase.dia, fase.de) : null;
+  return (
+    <div className="pared-cultivo" data-cultivo={manda.nombre}>
+      <h3>{manda.nombre}</h3>
+      <p data-fase={fase?.nombre}>
+        {fase ? (
+          <>
+            <strong>{fase.nombre}</strong>, día {fase.dia}
+            {fase.de !== null ? ` de ${fase.de}` : ""}
+          </>
+        ) : (
+          "Sin receta"
+        )}{" "}
+        · día {diasTranscurridos(manda.inicio, ahora_s, zona)} del cultivo
+      </p>
+      {avance !== null ? (
+        <p className="pared-avance">
+          <progress max={100} value={avance} aria-label={`Avance de la fase: ${avance} %`} />
+          <span>{avance} %</span>
+        </p>
+      ) : null}
+      {otros.length > 0 ? (
+        <p data-otros-cultivos={otros.length}>
+          <span className="pared-etiqueta">También:</span> {otros.map((c) => c.nombre).join(", ")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** La columna de una caja: nombre, medidas, salidas y cultivo. */
+function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number; zona: string }) {
+  const { estacion, conexion, estado } = caja;
+  const conDatos = conexion === "conectada" && estado !== null;
+  return (
+    <section className="pared-caja" data-caja={estacion.nombre} data-conexion={conexion} aria-labelledby={`pared-caja-${estacion.id}`}>
+      <header className="pared-caja-cabecera">
+        <h2 id={`pared-caja-${estacion.id}`}>{estacion.nombre}</h2>
+        <span className={`pared-conexion ${conexion}`}>
+          <span aria-hidden="true">{conexion === "conectada" ? "●" : conexion === "desconectada" ? "■" : "○"}</span>{" "}
+          {TEXTO_CONEXION[conexion]}
+        </span>
+      </header>
+      {conDatos ? (
+        <>
+          <Medidas estado={estado} consignas={caja.consignas} />
+          <Salidas estado={estado} />
+        </>
+      ) : (
+        <p className="pared-sin-datos" data-sin-datos>
+          {conexion === "comprobando" ? "Esperando la primera lectura…" : "La caja no responde: no hay datos de ahora."}
+        </p>
+      )}
+      <Cultivo cultivos={caja.cultivos} ahora_s={ahora_s} zona={zona} />
+    </section>
+  );
+}
+
+/** Lo urgente arriba y grande; sin nada, la franja discreta de «todo en orden». */
+function Urgente({ urgencias, ultimoDato, zona }: { urgencias: UrgenciaPared[]; ultimoDato: number | null; zona: string }) {
+  if (urgencias.length === 0) {
+    const hora = ultimoDato
+      ? new Intl.DateTimeFormat("es-ES", { timeZone: zona, hour: "2-digit", minute: "2-digit" }).format(new Date(ultimoDato))
+      : null;
+    return (
+      <p className="pared-en-orden" data-en-orden>
+        <span aria-hidden="true">✓</span> Todo en orden{hora ? ` · último dato a las ${hora}` : " · aún sin datos"}
+      </p>
+    );
+  }
+  return (
+    <section className="pared-urgente" aria-labelledby="pared-urgente" data-urgencias={urgencias.length}>
+      <h2 id="pared-urgente" className="solo-lector">
+        Lo urgente
+      </h2>
+      <ul>
+        {urgencias.map((u) => (
+          <li key={u.clave} className={u.grave ? "grave" : "aviso"} data-urgencia={u.tipo}>
+            <span aria-hidden="true">{u.grave ? "■" : "▲"}</span> <strong>{u.caja}</strong>: {u.texto}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Vista de pared: para dejarla abierta en una tablet o un monitor junto a las cajas y leerla
+ * de lejos sin tocar nada. Sin barra lateral (el layout la omite en esta ruta), una columna
+ * por caja con lo urgente arriba y las tareas del día y el próximo cambio de fase abajo.
+ * `?tema=claro|oscuro|auto` fija el tema (por defecto, oscuro) y `?cajas=1,2` elige qué
+ * cajas salen, para guardar el enlace en el dispositivo. Lógica en src/lib/pared.ts.
+ */
+export default async function Pared({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { tema, cajas: pedidas } = leerParametrosPared(await searchParams);
+  const zona = zonaHoraria();
+  const r = recolector();
+  const alertas = alertasActivas();
+  const estaciones = elegirCajas(listarEstaciones(), pedidas);
+  const instantaneas = await Promise.all(estaciones.map(async (estacion) => ({ estacion, ...(await r.instantanea(estacion)) })));
+  const ahora = horaDeLosDatos(instantaneas);
+  const ahora_s = Math.floor(ahora / 1000);
+
+  const cajas: DatosCaja[] = instantaneas.map((i) => ({
+    estacion: i.estacion,
+    conexion: i.conexion,
+    estado: i.vivo.estado,
+    consignas: i.vivo.consignas,
+    cultivos: cultivosEnCurso(i.estacion.id),
+  }));
+  const urgencias = urgenciasPared(
+    instantaneas.map((i) => {
+      const estado = i.vivo.estado;
+      return {
+        id: i.estacion.id,
+        nombre: i.estacion.nombre,
+        conexion: i.conexion,
+        // «No responde desde hace 3 min», sin el detalle técnico del error, que no se lee de lejos.
+        desconexion: i.avisos.find((a) => a.tipo === "desconectada")?.mensaje.replace(/ \(.*\)$/, "") ?? null,
+        alertas: alertas.filter((a) => a.estacion_id === i.estacion.id),
+        sinAgua: depositoSinAgua(estado),
+        fueraDeServicio: estado ? fueraDeServicio(estado) : false,
+        pausa_s: estado?.pausa?.activa ? estado.pausa.restante_s : null,
+      };
+    }),
+  );
+  const ultimoDato = instantaneas.reduce<number | null>(
+    (max, i) => (i.vivo.ultimaRespuesta !== null && (max === null || i.vivo.ultimaRespuesta > max) ? i.vivo.ultimaRespuesta : max),
+    null,
+  );
+
+  // Pie: las tareas vencidas y las de hoy (todas, no solo las de estas cajas: son del día), y
+  // el próximo cambio de fase de las cajas que se ven.
+  const hoy = inicioDelDia(ahora_s, zona);
+  const tareas = tareasPendientes().filter((t) => t.vence !== null && t.vence <= hoy);
+  const MAX_TAREAS = 4;
+  const ids = new Set(estaciones.map((e) => e.id));
+  const proximo = proximosPasos(50).find((p) => ids.has(p.estacion_id)) ?? null;
+  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  return (
+    <div className="pared" data-tema-pared={tema}>
+      <h1 className="solo-lector">Vista de pared</h1>
+      <ParedCliente
+        barra={
+          <>
+            <span className="pared-marca">setops</span>
+            <AutoRefresco segundos={5} datos={ahora} zona={zona} pared />
+          </>
+        }
+        urgente={<Urgente urgencias={urgencias} ultimoDato={ultimoDato} zona={zona} />}
+        cajas={
+          cajas.length === 0
+            ? [
+                <p key="vacio" className="pared-sin-datos" data-sin-estaciones>
+                  {pedidas ? "Ninguna de las cajas de la dirección existe." : "Todavía no hay ninguna caja dada de alta."}
+                </p>,
+              ]
+            : cajas.map((c) => <ColumnaCaja key={c.estacion.id} caja={c} ahora_s={ahora_s} zona={zona} />)
+        }
+        pie={
+          <>
+            <div className="pared-tareas" data-tareas={tareas.length}>
+              <h2>Tareas de hoy</h2>
+              {tareas.length === 0 ? (
+                <p>Nada pendiente para hoy.</p>
+              ) : (
+                <ul>
+                  {tareas.slice(0, MAX_TAREAS).map((t) => (
+                    <li key={t.id} data-tarea={t.vence! < hoy ? "vencida" : "hoy"}>
+                      {t.vence! < hoy ? (
+                        <strong>
+                          <span aria-hidden="true">▲</span> Vencida:{" "}
+                        </strong>
+                      ) : null}
+                      {t.titulo}
+                      {t.cultivo_nombre ? ` (${t.cultivo_nombre})` : t.estacion_nombre ? ` (${t.estacion_nombre})` : ""}
+                    </li>
+                  ))}
+                  {tareas.length > MAX_TAREAS ? <li>y {tareas.length - MAX_TAREAS} más</li> : null}
+                </ul>
+              )}
+            </div>
+            <div className="pared-proximo" data-proximo={proximo ? proximo.programacion : undefined}>
+              <h2>Próximo cambio de fase</h2>
+              {proximo ? (
+                <p>
+                  <strong>{proximo.cultivo}</strong> pasa a <strong>{proximo.fase}</strong> en {proximo.estacion}, el{" "}
+                  <time dateTime={new Date(proximo.cuando * 1000).toISOString()}>{fechaHora.format(new Date(proximo.cuando * 1000))}</time>
+                </p>
+              ) : (
+                <p>Ninguno programado.</p>
+              )}
+            </div>
+          </>
+        }
+      />
+    </div>
+  );
+}

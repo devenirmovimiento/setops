@@ -1,0 +1,310 @@
+/* 5. Páginas · Vista de pared (/pared): una pantalla fija junto a las cajas que se lee a
+   tres metros. Ocupa toda la ventana (el layout la pinta sin barra), letra de la escala
+   --letra-pared-* (crece con la ventana) y mucho contraste: tinta sobre papel y los pares
+   claro/oscuro de los avisos. El estado nunca va solo en el color: palabra y forma. */
+
+.pared {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: var(--fondo);
+  color: var(--tinta);
+  font-size: var(--letra-pared-texto);
+  line-height: 1.25;
+}
+
+/* Tema: oscuro por defecto; ?tema=claro lo fija claro y ?tema=auto deja el del dispositivo.
+   Las variables de color llevan light-dark(): basta con cambiar color-scheme aquí. */
+@supports (color: light-dark(#000, #fff)) {
+  .pared[data-tema-pared="oscuro"] {
+    color-scheme: dark;
+  }
+
+  .pared[data-tema-pared="claro"] {
+    color-scheme: light;
+  }
+}
+
+.pared-contenido {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+  padding: var(--espacio-5) var(--espacio-6);
+}
+
+.pared h2,
+.pared h3,
+.pared p,
+.pared ul,
+.pared dl,
+.pared dd {
+  margin: 0;
+}
+
+/* El texto de la pared ocupa su sitio: sin el ancho máximo del texto corrido (pagina.css). */
+.pared p,
+.pared li {
+  max-width: none;
+}
+
+.pared h2,
+.pared h3 {
+  font-size: var(--letra-pared-titulo);
+}
+
+/* Barra de arriba: marca, hora de los datos y pantalla completa. */
+.pared-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-5);
+}
+
+.pared-marca {
+  font-weight: 700;
+  color: var(--musgo);
+}
+
+.pared .refresco {
+  flex: 1;
+  font-size: var(--letra-pared-texto);
+  color: var(--suave);
+}
+
+.pared-boton {
+  font-size: var(--letra-pared-texto);
+  padding: var(--espacio-3) var(--espacio-5);
+}
+
+/* La web ha dejado de responder: de lado a lado, en grande. */
+.pared-sin-conexion {
+  flex-basis: 100%;
+  order: 1;
+  font-size: var(--letra-pared-titulo);
+  background: var(--rojo-claro);
+  color: var(--rojo);
+  border: 3px solid var(--rojo);
+  border-radius: var(--radio);
+  padding: var(--espacio-5) var(--espacio-6);
+}
+
+/* Lo urgente arriba y grande. */
+.pared-urgente ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.pared-urgente li {
+  font-size: var(--letra-pared-titulo);
+  font-weight: 600;
+  border-radius: var(--radio);
+  padding: var(--espacio-3) var(--espacio-5);
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border: 3px solid var(--ambar);
+}
+
+.pared-urgente li.grave {
+  background: var(--rojo-claro);
+  color: var(--rojo);
+  border-color: var(--rojo);
+}
+
+/* Sin conexión con la web no se sabe si todo va bien: la franja de «todo en orden» se calla. */
+.pared:has([data-sin-conexion]) .pared-en-orden {
+  display: none;
+}
+
+/* Sin nada urgente: una franja discreta. */
+.pared-en-orden {
+  color: var(--musgo);
+  border-block: 2px solid var(--borde);
+  padding: var(--espacio-3) 0;
+}
+
+/* Las cajas: una columna cada una, todo el alto que quede. */
+.pared-rotacion {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.pared-cajas {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--espacio-6);
+  animation: aclarar var(--mov) var(--curva);
+}
+
+.pared-cajas[data-columnas] {
+  grid-template-columns: repeat(var(--pared-columnas), minmax(0, 1fr));
+}
+
+.pared-caja {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-5);
+  background: var(--papel);
+  border: 2px solid var(--borde);
+  border-radius: var(--radio);
+  padding: var(--espacio-5) var(--espacio-6);
+  min-width: 0;
+}
+
+.pared-caja[data-conexion="desconectada"] {
+  border-color: var(--rojo);
+}
+
+.pared-caja-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.pared-conexion {
+  color: var(--musgo);
+}
+
+.pared-conexion.desconectada {
+  color: var(--rojo);
+  font-weight: 700;
+}
+
+.pared-conexion.comprobando {
+  color: var(--suave);
+}
+
+.pared-medidas {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+/* Cada medida en dos líneas: nombre y estado; cifra y objetivo. */
+.pared-medidas > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: var(--espacio-5);
+}
+
+.pared-medidas dt {
+  color: var(--suave);
+}
+
+.pared-medidas dt {
+  grid-area: 1 / 1;
+}
+
+.pared-cifra {
+  grid-area: 2 / 1;
+}
+
+.pared-frente {
+  grid-area: 1 / 2;
+}
+
+.pared-objetivo {
+  grid-area: 2 / 2;
+}
+
+.pared-frente,
+.pared-objetivo {
+  justify-self: end;
+  text-align: end;
+}
+
+.pared-cifra {
+  font-size: var(--letra-pared-cifra);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pared-unidad {
+  font-size: var(--letra-pared-titulo);
+  font-weight: 600;
+}
+
+.pared-frente {
+  font-weight: 600;
+  color: var(--musgo);
+}
+
+.pared-frente.fuera {
+  color: var(--ambar);
+}
+
+.pared-frente.sin-consigna,
+.pared-objetivo {
+  color: var(--suave);
+  font-weight: 400;
+}
+
+.pared-etiqueta {
+  color: var(--suave);
+}
+
+.pared-sin-datos {
+  font-size: var(--letra-pared-titulo);
+  font-weight: 600;
+  color: var(--rojo);
+}
+
+/* El cultivo, abajo de la columna. */
+.pared-cultivo {
+  margin-top: auto;
+  display: grid;
+  gap: var(--espacio-3);
+  border-top: 2px solid var(--borde);
+  padding-top: var(--espacio-5);
+}
+
+.pared-avance {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-4);
+}
+
+.pared-avance progress {
+  flex: 1;
+  height: 1em;
+  accent-color: var(--musgo);
+}
+
+/* Indicador de página cuando no caben todas las cajas. */
+.pared-paginas {
+  text-align: center;
+  color: var(--suave);
+}
+
+.pared-puntos {
+  color: var(--musgo);
+}
+
+/* Pie: tareas del día y el próximo cambio de fase. */
+.pared-pie {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--espacio-6);
+  border-top: 2px solid var(--borde);
+  padding-top: var(--espacio-3);
+}
+
+.pared-pie ul {
+  padding-left: var(--espacio-6);
+}
+
+.pared-pie li[data-tarea="vencida"] {
+  color: var(--rojo);
+}
+
+.pared-nota {
+  grid-column: 1 / -1;
+  color: var(--suave);
+}

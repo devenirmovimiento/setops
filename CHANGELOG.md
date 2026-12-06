@@ -11,6 +11,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Vista de pared (`/pared`, enlazada desde el panel de inicio) para dejarla abierta en una
+  tablet o un monitor junto a las cajas: sin barra lateral, una columna por caja con las
+  tres medidas en cifras grandes y su estado en palabra y forma, lo encendido y el cultivo
+  que manda con su fase, día y avance; lo urgente arriba (caja sin respuesta, depósito sin
+  agua, alertas, pausa y fuera de servicio) o «Todo en orden» con la hora del último dato;
+  tareas de hoy y próximo cambio de fase abajo. Rota entre grupos si no caben las cajas,
+  pide que no se apague la pantalla (Wake Lock), dice en grande si pierde la web y se mueve
+  unos píxeles cada minuto. `?tema=` y `?cajas=` en la URL; oscuro por defecto.
 - Centro de actividad (`/actividad`, «Actividad» en la barra): una línea de tiempo de todas
   las cajas y cultivos (alertas, conexión, reinicios, consignas a mano, por fase y por
   ciclo, pausa y servicio, fases, diario, tareas, traslados, inicio y cierre de cultivos,

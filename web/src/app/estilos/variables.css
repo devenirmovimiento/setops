@@ -59,6 +59,12 @@
   --letra-base: 1rem;
   --letra-titulo: 1.15rem;
   --letra-grande: 1.5rem;
+  /* Letra de la vista de pared (/pared, paginas/pared.css), para leerla a tres metros:
+     crece con la ventana (más con el alto, que es lo que se acaba antes) y nunca baja del
+     título de la escala. */
+  --letra-pared-texto: clamp(1.2rem, 0.5vw + 1.3vh, 2.25rem);
+  --letra-pared-titulo: clamp(1.4rem, 0.7vw + 1.8vh, 3rem);
+  --letra-pared-cifra: clamp(2.25rem, 1.5vw + 3.6vh, 7rem);
   --espacio-1: 0.125rem;
   --espacio-2: 0.25rem;
   --espacio-3: 0.5rem;
