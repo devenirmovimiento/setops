@@ -457,7 +457,7 @@ de lo que se toca de vez en cuando:
 
 | Grupo | Entradas | Qué hay |
 |---|---|---|
-| **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha, el flujo de fases y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
+| **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`), Gráficas (`/graficas`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar; y el explorador de gráficas de todas a la vez («Explorador de gráficas», abajo) |
 | **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
@@ -610,7 +610,7 @@ en las tablas de abajo y en «Panel e histórico».
 | Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
 | Un cultivo (`/cultivos/<id>` y sus subpáginas `/diario`, `/fases`, `/rendimiento` y `/ajustes`) | `#resumen`, `#anotar`, `#caja`, `#diario` (las 10 últimas), `#programadas` (los pendientes) y `#rendimiento` (con alguna cosecha: total y última oleada) | `#clima`, `#cerrar` (si está en curso), `#editar` y `#borrar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
 | Placas (`/placas` y `/placas/<id>`) | Por placa: chip, IP, firmware, tiempo encendida, señal WiFi, sensores que responden, salidas y avisos; en la ficha, `#placa` con el diagnóstico, `#sensores` (estado, configurado, detectado, dirección o pin y última lectura, y `#correccion`, la corrección de calibración del SHT45), `#salidas` (pin, instalada, estado y motivo) y `#salud` (los últimos 30 días de sensores, señal WiFi, reinicios y comparación entre cajas) | En la lista, la MAC, la red WiFi y el mDNS; en la ficha, los detalles del chip y de la red, la memoria mínima, `#pines`, el número de serie y los fallos de cada sensor, el bus I²C, la polaridad y el PWM de cada salida, y cada hueco de los sensores con su causa |
-| Sistema, Recetas, Especies, Comparar, Gráficas, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
+| Sistema, Recetas, Especies, Comparar, Rendimiento, Gráficas, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
 
 `npm run test:e2e` pide cada pantalla con modo en los dos, por cookie y por `?vista=`, y
 comprueba que el profundo contiene todos los `id` de sección del día a día (en la portada,
@@ -979,7 +979,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Los textos con comas, comillas o saltos de línea van entre comillas, como manda el
   CSV. Con `?estacion=<id>` salen solo los de esa estación (`setops-<nombre>-cultivos.csv`;
   si no, `setops-cultivos.csv`); un id que no es un número responde 400 y una estación
-  que no existe, 404 (`src/lib/exportar-cultivos.ts`).
+  que no existe, 404 (`src/lib/exportar-cultivos.ts`). `GET /rendimiento/rendimiento.csv`
+  da la tabla «Cultivo a cultivo» del tablero de rendimiento, con sus mismos filtros
+  (`desde`, `hasta`, `especie`, `caja`): `cultivo_id`, `nombre`, `especie`, `receta`,
+  `caja` (en la que estaba en su primera cosecha), `estado` (`en_curso` o `cerrado`),
+  `inicio`, `fin`, `sustrato_g`, `cosechado_g`, `eficiencia_pct`, `oleadas`,
+  `gramos_por_oleada`, `dias_hasta_primera_cosecha`, `dias_entre_oleadas` e `incidencias`.
 - **Resúmenes por hora** (tabla `lecturas_hora`): al cerrar cada hora, el recolector la
   resume por estación con la media, el mínimo y el máximo de HR, CO₂, temperatura y
   temperatura del sustrato (columnas `sustrato_c_*`, migración 18), la
@@ -1422,6 +1427,44 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     línea. Las líneas se distinguen por el trazo (continua, discontinua, punteada, de
     raya y punto) además del color, con una leyenda en texto; debajo, un resumen por
     cultivo y una tabla desplegable con la media de cada día.
+- **Tablero de rendimiento** (`/rendimiento`, «Rendimiento» en la barra lateral, grupo
+  Cultivo; `src/lib/tablero-rendimiento.ts` y `src/app/componentes/tablero-rendimiento.tsx`):
+  la vista de conjunto de todos los cultivos, para ver qué funciona mejor. Se filtra por
+  fechas (entra un cultivo si estuvo en marcha algún día del rango), especie y caja desde la
+  URL (`?desde=AAAA-MM-DD&hasta=…&especie=…&caja=<id>`, con un formulario `GET`), y lo que
+  no vale se ignora con un aviso. La **caja** de un cultivo, en todo el tablero, es aquella
+  en la que estaba en su primera cosecha (un cultivo trasladado cuenta donde fructificó);
+  sin cosechas, aquella en la que está o se cerró. Tiene:
+  - **Indicadores**: gramos cosechados este mes y este año, eficiencia biológica media de
+    los cerrados, cultivos cerrados (y en curso) y días medios hasta la primera cosecha.
+  - **Por especie, receta y caja** (`?agrupar=especie|receta|caja`): tabla (la tabla
+    reutilizable, que se ordena desde la URL con el prefijo `g-`) y una gráfica de barras
+    por cifra: eficiencia biológica, gramos por oleada y número de oleadas (medias de los
+    **cerrados**: los en curso aún no han dado todo), días hasta la primera cosecha (de todos
+    los que ya la tienen) y el porcentaje de cultivos con alguna incidencia. Con menos de
+    tres cultivos en la muestra de un grupo no se da media: se dice «2 cultivos: poco para
+    comparar». Si ningún grupo llega, no se dibujan barras.
+  - **Cultivo a cultivo**: cerrados y en curso en una tabla (prefijo `c-`) con lo cosechado,
+    la eficiencia, las oleadas, los gramos por oleada, los días hasta la primera cosecha y
+    las incidencias, y su descarga en CSV.
+  - **Curvas de cosecha acumulada**: gramos acumulados frente a días desde el inicio, una
+    línea en escalera por cultivo (las de los 12 más recientes con cosechas pesadas),
+    distintas por trazo y color y numeradas al final, con su tabla.
+  - **Cosechas en el tiempo**: gramos por semana (de lunes a domingo) o por mes
+    (`?periodo=semana|mes`; sin él, por semanas si entre la primera y la última cosecha
+    hay hasta 120 días, y por meses con más de 78 semanas), apiladas por especie: las tres
+    o cuatro que más han dado con su color y las demás juntas.
+  - **Clima y rendimiento**: para los cerrados con peso de sustrato, la eficiencia frente al
+    porcentaje del tiempo en consigna de humedad, temperatura y CO₂ durante la
+    **fructificación** (las fases cuyo nombre lleva «fructific»; si no hay, desde la fase de
+    la primera cosecha hasta el cierre; sin cambios de fase, todo el cultivo). Es una nube
+    de puntos descriptiva: no se ajusta ninguna recta ni se calcula significación, y la
+    página lo dice.
+  - **Próxima oleada**: para cada cultivo en curso con alguna oleada numerada, un rango de
+    fechas desde la primera cosecha de su última oleada más el intervalo entre oleadas más
+    corto y el más largo vistos en ese cultivo y en los cerrados de su misma especie (sin
+    filtrar), con lo típico (la mediana) y de dónde sale cada intervalo. Dice si aún no
+    toca, si ya puede llegar o si ya pasó el rango. Sin ningún intervalo, no se estima.
 - **Cambios de fase programados** (en la página de cada cultivo en curso): se elige un
   perfil y una fecha y hora, que se interpreta en la zona de `SETOPS_TZ` (p. ej. pasar de
   incubación a fructificación a los 14 días). Se guardan en la tabla `programaciones`
@@ -2217,6 +2260,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/actividad.ts`, `src/lib/actividad-datos.ts`, `src/app/componentes/actividad.tsx`, `src/app/graficas/actividad.tsx` | Actividad de las salidas, agua y energía (el bloque «Actividad» del histórico, el tipo `actividad` del explorador y el resumen del informe semanal): tiempos, encendidos, ciclo de trabajo, estimaciones, señales y reparto por cultivo (`actividad.ts`, sin base de datos), la lectura y el consumo guardado de cada salida y el precio del kWh (`actividad-datos.ts`), y el dibujo |
 | `src/lib/micelio.ts`, `src/lib/micelio-datos.ts`, `src/app/componentes/micelio.tsx` | Actividad del micelio estimada por el CO₂: los tramos con el ventilador parado, su pendiente, las medianas y la tendencia (`micelio.ts`, sin base de datos), la tabla `micelio_hora` (cálculo al cerrar cada hora y relleno hacia atrás) y las series del cultivo, del explorador y de «Cómo va» (`micelio-datos.ts`), y el dibujo con su explicación |
 | `src/lib/linea-de-vida.ts`, `src/lib/linea-de-vida-eje.ts`, `src/app/componentes/linea-de-vida.tsx`, `zoom-linea-de-vida.tsx` | Línea de vida de un cultivo: fases, cajas, hitos, clima por día y tareas colocados sobre un eje de días (`linea-de-vida.ts`), el paso de las fechas y los niveles de acercamiento (`linea-de-vida-eje.ts`, sin base de datos: lo usa también el navegador), el dibujo con su tabla cronológica y la capa cliente que lo acerca |
+| `src/lib/tablero-rendimiento.ts`, `src/app/rendimiento/`, `src/app/componentes/tablero-rendimiento.tsx` | Tablero de rendimiento: filtros, fichas de cada cultivo, grupos, indicadores, curvas acumuladas, cosechas en el tiempo, clima de la fructificación y próxima oleada; la página, su CSV y sus gráficas |
 | `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |

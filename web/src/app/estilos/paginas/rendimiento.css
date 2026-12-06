@@ -1,0 +1,147 @@
+/* 5. Páginas · Tablero de rendimiento y cosechas (/rendimiento, componentes/tablero-rendimiento.tsx).
+   Las curvas reutilizan los trazos de comparar.css (.linea-comparar.linea-0…3). */
+
+.filtros-rendimiento {
+  margin-top: var(--espacio-4);
+}
+
+.filtros-rendimiento .meta {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Indicadores: una cifra grande por tarjeta, con su detalle debajo. */
+.indicadores-rendimiento {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--espacio-4);
+  margin: 0;
+}
+
+.indicadores-rendimiento > div {
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: var(--espacio-4) var(--espacio-5);
+}
+
+.indicadores-rendimiento dt {
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.indicadores-rendimiento dd {
+  margin: var(--espacio-1) 0 0;
+  font-size: var(--letra-grande);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.indicadores-rendimiento dd.meta {
+  font-size: var(--letra-pequena);
+  font-weight: 400;
+}
+
+.poco-para-comparar {
+  color: var(--suave);
+  font-style: italic;
+}
+
+/* Barras por grupo y nubes de clima: figuras pequeñas, varias por fila, para que el texto
+   del SVG no crezca con el ancho de la página. */
+.barras-rendimiento,
+.nubes-clima {
+  margin-top: var(--espacio-5);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+
+.barras-rendimiento .grafica svg,
+.nubes-clima .grafica svg {
+  max-width: 30rem;
+}
+
+.barras-grupos .barra-grupo {
+  fill: var(--musgo);
+}
+
+.barras-grupos .valor {
+  fill: var(--tinta);
+  font-variant-numeric: tabular-nums;
+}
+
+.barras-grupos .poco {
+  fill: var(--suave);
+  font-style: italic;
+}
+
+.resumen-grafica {
+  margin: var(--espacio-2) 0 0;
+}
+
+/* Número al final de cada curva de cosecha acumulada. */
+.curvas-cosecha .numero-curva {
+  fill: var(--tinta);
+  font-weight: 600;
+}
+
+/* Cosechas apiladas por especie: cada especie, un color de serie; separadas por una raya del color del papel. */
+.cosechas-tiempo .segmento {
+  stroke: var(--papel);
+  stroke-width: 1;
+}
+
+.cosechas-tiempo .apilada-0 {
+  fill: var(--serie-hr);
+}
+
+.cosechas-tiempo .apilada-1 {
+  fill: var(--serie-temp);
+}
+
+.cosechas-tiempo .apilada-2 {
+  fill: var(--serie-co2);
+}
+
+.cosechas-tiempo .apilada-3 {
+  fill: var(--serie-vpd);
+}
+
+.cosechas-tiempo .apilada-otras {
+  fill: var(--suave);
+}
+
+.cosechas-tiempo .muestra-color {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+/* Nube de clima y rendimiento: el color de la magnitud (.grafica.hr, .temp, .co2). */
+.nube-clima .punto-nube {
+  fill: var(--serie);
+  stroke: var(--papel);
+  stroke-width: 1.5;
+}
+
+.lista-proximas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.lista-proximas li {
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: var(--espacio-4) var(--espacio-5);
+}
+
+.lista-proximas p {
+  margin: 0;
+}
+
+.lista-proximas p + p {
+  margin-top: var(--espacio-2);
+}

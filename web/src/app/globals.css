@@ -59,12 +59,13 @@
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,
-   cultivos, recetas y especies.
+   rendimiento, cultivos, recetas y especies.
    ========================================================================== */
 @import "./estilos/paginas/entrar.css";
 @import "./estilos/paginas/portada.css";
 @import "./estilos/paginas/error.css";
 @import "./estilos/paginas/comparar.css";
+@import "./estilos/paginas/rendimiento.css";
 @import "./estilos/paginas/informes.css";
 @import "./estilos/paginas/cableado.css";
 @import "./estilos/paginas/placas.css";

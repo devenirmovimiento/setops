@@ -110,6 +110,7 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Comparar cultivos", href: "/cultivos/comparar" },
   { titulo: "Recetas", href: "/recetas" },
   { titulo: "Especies", href: "/especies" },
+  { titulo: "Rendimiento", href: "/rendimiento", claves: "cosechas eficiencia oleadas tablero kilos" },
   { titulo: "Estaciones", href: "/estaciones", claves: "todas cajas" },
   { titulo: "Gráficas", href: "/graficas", claves: "explorador histórico comparar cajas zoom", detalle: "Estaciones" },
   { titulo: "Placas", href: "/placas", claves: "hardware sensores salidas" },

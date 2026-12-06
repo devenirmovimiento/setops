@@ -1,0 +1,589 @@
+import type { Metadata } from "next";
+import Link from "@/app/componentes/enlace";
+import { ahoraSegundos, gramos } from "@/lib/cultivos";
+import { VARIABLES_CLIMA } from "@/lib/estadisticas";
+import type { ParametrosPagina } from "@/lib/tabla";
+import {
+  AGRUPACIONES,
+  MAXIMO_CURVAS,
+  MINIMO_GRUPO,
+  hayFiltrosRendimiento,
+  leerPeticionRendimiento,
+  parametrosRendimiento,
+  pocoParaComparar,
+  tableroRendimiento,
+  type Agrupacion,
+  type EstimacionOleada,
+  type FichaRendimiento,
+  type GrupoRendimiento,
+  type OrigenFructificacion,
+  type Periodo,
+  type PuntoClima,
+  type Tablero,
+} from "@/lib/tablero-rendimiento";
+import { enlaceVista } from "@/lib/vista";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { numero, SIN_DATO } from "../componentes/clima-cultivo";
+import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
+import { dias, InsigniaCultivo, porcentaje } from "../componentes/lista-cultivos";
+import { TablaDatos, type ColumnaTabla } from "../componentes/tabla";
+import {
+  BarrasGrupos,
+  CosechasApiladas,
+  CurvasCosecha,
+  decimal,
+  METRICAS_GRUPO,
+  NubeClima,
+  textoMedia,
+} from "../componentes/tablero-rendimiento";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Rendimiento" };
+
+const RUTA = "/rendimiento";
+
+/**
+ * Tablero de rendimiento y cosechas: qué funciona mejor, de todos los cultivos a la vez.
+ * Filtros por fechas, especie y caja en la URL (`?desde=&hasta=&especie=&caja=`), y
+ * `agrupar` (especie, receta o caja) y `periodo` (semana o mes). Los cálculos están en
+ * src/lib/tablero-rendimiento.ts.
+ */
+export default async function Rendimiento({ searchParams }: { searchParams: Promise<ParametrosPagina> }) {
+  const parametros = await searchParams;
+  const zona = zonaHoraria();
+  const ahora_s = ahoraSegundos();
+  const peticion = leerPeticionRendimiento(parametros, zona);
+  const t = tableroRendimiento(peticion, zona, ahora_s);
+  const fecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: zona });
+  const enlace = (cambio: Partial<{ agrupar: Agrupacion; periodo: Periodo | null }>, ancla?: string) =>
+    enlaceVista(RUTA, { ...parametros, ...parametrosRendimiento({ ...peticion, ...cambio }) }, undefined, ancla);
+
+  return (
+    <>
+      <section>
+        <h1>Rendimiento</h1>
+        <Ayuda>
+          Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta o caja, con sus curvas
+          de cosecha, el clima de la fructificación y cuándo vendrá la próxima oleada. Para ver un cultivo a fondo, su
+          página («Rendimiento y clima»); para poner unos pocos lado a lado,{" "}
+          <Link href="/cultivos/comparar">Comparar</Link>.
+        </Ayuda>
+        {t.total > 0 ? <FiltrosRendimiento t={t} /> : null}
+        {peticion.avisos.map((a) => (
+          <p key={a} className="error" role="alert">
+            {a}
+          </p>
+        ))}
+      </section>
+
+      {t.total === 0 ? (
+        <Vacio data-rendimiento-vacio>
+          Todavía no hay cultivos. <Link href="/cultivos#nuevo">Empezar un cultivo</Link>; sus cosechas saldrán aquí.
+        </Vacio>
+      ) : t.fichas.length === 0 ? (
+        <Vacio data-rendimiento-vacio="filtro">
+          Ningún cultivo pasa el filtro. <Link href={RUTA}>Quitar los filtros</Link>
+        </Vacio>
+      ) : (
+        <>
+          <Indicadores t={t} />
+
+          <Seccion
+            id="grupos"
+            titulo="Por especie, receta y caja"
+            ayuda={
+              <Ayuda>
+                Las medias de eficiencia, gramos por oleada y oleadas son de los cultivos cerrados (los en curso aún no han
+                dado todo); los días hasta la primera cosecha cuentan también los en curso que ya la tienen. Con menos de{" "}
+                {MINIMO_GRUPO} cultivos en un grupo no se da media: se dice cuántos hay. La caja de un cultivo es en la que
+                estaba en su primera cosecha.
+              </Ayuda>
+            }
+          >
+            <nav className="subnavegacion" aria-label="Agrupar los cultivos">
+              {(Object.keys(AGRUPACIONES) as Agrupacion[]).map((a) => (
+                <Link key={a} href={enlace({ agrupar: a }, "grupos")} scroll={false} aria-current={a === peticion.agrupar ? "page" : undefined}>
+                  {AGRUPACIONES[a]}
+                </Link>
+              ))}
+            </nav>
+            <TablaGrupos grupos={t.grupos} parametros={parametros} agrupar={peticion.agrupar} />
+            <BarrasRendimiento grupos={t.grupos} />
+          </Seccion>
+
+          <Seccion
+            id="cultivos"
+            titulo="Cultivo a cultivo"
+            ayuda={
+              <Ayuda>
+                Cerrados y en curso. En los en curso, lo cosechado y la eficiencia son hasta hoy.{" "}
+                <a href={enlaceVista(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...peticion, agrupar: "especie", periodo: null }))} download data-csv-rendimiento>
+                  Descargar esta tabla en CSV
+                </a>{" "}
+                (con los mismos filtros).
+              </Ayuda>
+            }
+          >
+            <TablaCultivos fichas={t.fichas} parametros={parametros} fecha={fecha} />
+          </Seccion>
+
+          <Seccion
+            id="curvas"
+            titulo="Curvas de cosecha acumulada"
+            ayuda={
+              <Ayuda>
+                Gramos acumulados frente a días desde el inicio, una línea por cultivo: cuanto antes sube y más alto llega,
+                mejor ritmo. Cada línea lleva su número al final.
+                {t.curvas.omitidas > 0
+                  ? ` Salen los ${MAXIMO_CURVAS} cultivos más recientes con cosechas pesadas; ${t.curvas.omitidas} más no caben (filtra por fechas, especie o caja para verlos).`
+                  : ""}
+              </Ayuda>
+            }
+          >
+            {t.curvas.curvas.length === 0 ? (
+              <Vacio>Ningún cultivo tiene todavía una cosecha pesada.</Vacio>
+            ) : (
+              <CurvasCosecha curvas={t.curvas.curvas} />
+            )}
+          </Seccion>
+
+          <Seccion
+            id="tiempo"
+            titulo="Cosechas en el tiempo"
+            acciones={
+              t.tiempo ? (
+                <nav className="subnavegacion" aria-label="Agrupar las cosechas">
+                  {(["semana", "mes"] as const).map((p) => (
+                    <Link key={p} href={enlace({ periodo: p }, "tiempo")} scroll={false} aria-current={t.tiempo?.periodo === p ? "page" : undefined}>
+                      {p === "semana" ? "Por semanas" : "Por meses"}
+                    </Link>
+                  ))}
+                </nav>
+              ) : null
+            }
+          >
+            {t.tiempo === null ? (
+              <Vacio>Ninguna cosecha pesada en el rango.</Vacio>
+            ) : (
+              <>
+                {t.tiempo.forzado ? (
+                  <p className="meta">Son demasiadas semanas para una gráfica: va por meses.</p>
+                ) : null}
+                <CosechasApiladas datos={t.tiempo} />
+              </>
+            )}
+          </Seccion>
+
+          <SeccionClima puntos={t.clima} />
+
+          <SeccionProximas proximas={t.proximas} fecha={fecha} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** El formulario GET de los filtros. Conserva cómo se agrupa y el periodo. */
+function FiltrosRendimiento({ t }: { t: Tablero }) {
+  const { filtros, agrupar, periodo } = t.peticion;
+  return (
+    <form method="get" action={RUTA} className="tabla-filtros filtros-rendimiento" role="search" aria-label="Filtrar los cultivos del tablero">
+      {agrupar !== "especie" ? <input type="hidden" name="agrupar" value={agrupar} /> : null}
+      {periodo ? <input type="hidden" name="periodo" value={periodo} /> : null}
+      <div className="campo">
+        <label htmlFor="rendimiento-desde">Desde</label>
+        <input id="rendimiento-desde" type="date" name="desde" defaultValue={filtros.desde ?? ""} />
+      </div>
+      <div className="campo">
+        <label htmlFor="rendimiento-hasta">Hasta</label>
+        <input id="rendimiento-hasta" type="date" name="hasta" defaultValue={filtros.hasta ?? ""} />
+      </div>
+      <div className="campo">
+        <label htmlFor="rendimiento-especie">Especie</label>
+        <select id="rendimiento-especie" name="especie" defaultValue={filtros.especie ?? ""}>
+          <option value="">Todas</option>
+          {t.opciones.especies.map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.texto}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="campo">
+        <label htmlFor="rendimiento-caja">Caja</label>
+        <select id="rendimiento-caja" name="caja" defaultValue={filtros.caja === null ? "" : String(filtros.caja)}>
+          <option value="">Todas</option>
+          {t.opciones.cajas.map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.texto}
+            </option>
+          ))}
+        </select>
+      </div>
+      <button type="submit" className="secundario pequeno">
+        Filtrar
+      </button>
+      {hayFiltrosRendimiento(filtros) ? (
+        <Link href={enlaceVista(RUTA, { agrupar: agrupar === "especie" ? undefined : agrupar, periodo: periodo ?? undefined })} data-quitar-filtro>
+          Quitar los filtros
+        </Link>
+      ) : null}
+      <p className="meta">
+        Entra un cultivo si estuvo en marcha algún día del rango: {t.fichas.length} de {t.total}.
+      </p>
+    </form>
+  );
+}
+
+function Indicadores({ t }: { t: Tablero }) {
+  const i = t.indicadores;
+  const filtrado = hayFiltrosRendimiento(t.peticion.filtros);
+  return (
+    <section id="indicadores" aria-label="Indicadores">
+      <dl className="indicadores-rendimiento" data-indicadores>
+        <div>
+          <dt>Cosechado este mes</dt>
+          <dd>{gramos(i.mes_g)}</dd>
+          <dd className="meta">{i.mes}</dd>
+        </div>
+        <div>
+          <dt>Cosechado este año</dt>
+          <dd>{gramos(i.anio_g)}</dd>
+          <dd className="meta">{i.anio}</dd>
+        </div>
+        <div>
+          <dt>Eficiencia biológica media</dt>
+          <dd>{i.eficiencia.media === null ? SIN_DATO : `${decimal(i.eficiencia.media)} %`}</dd>
+          <dd className="meta">
+            {i.eficiencia.n === 0
+              ? "ningún cerrado con peso de sustrato"
+              : `de ${i.eficiencia.n} ${i.eficiencia.n === 1 ? "cultivo cerrado" : "cultivos cerrados"}`}
+          </dd>
+        </div>
+        <div>
+          <dt>Cultivos cerrados</dt>
+          <dd>{i.cerrados}</dd>
+          <dd className="meta">y {i.en_curso} en curso</dd>
+        </div>
+        <div>
+          <dt>Hasta la primera cosecha</dt>
+          <dd>{i.dias_primera.media === null ? SIN_DATO : `${decimal(i.dias_primera.media)} días`}</dd>
+          <dd className="meta">
+            {i.dias_primera.n === 0 ? "ninguno ha cosechado" : `media de ${i.dias_primera.n} ${i.dias_primera.n === 1 ? "cultivo" : "cultivos"}`}
+          </dd>
+        </div>
+      </dl>
+      {filtrado ? <p className="meta">Las cifras son de los cultivos que pasan el filtro.</p> : null}
+    </section>
+  );
+}
+
+/** Una gráfica de barras por cifra, solo de las que algún grupo tiene media. */
+function BarrasRendimiento({ grupos }: { grupos: GrupoRendimiento[] }) {
+  const conMedia = METRICAS_GRUPO.filter((m) => grupos.some((g) => m.valor(g).media !== null));
+  if (conMedia.length === 0) {
+    return (
+      <p className="meta" data-sin-barras>
+        Ningún grupo tiene todavía cultivos suficientes para dar medias (hacen falta {MINIMO_GRUPO}): no hay barras que
+        comparar.
+      </p>
+    );
+  }
+  return (
+    <div className="graficas barras-rendimiento">
+      {conMedia.map((m) => (
+        <BarrasGrupos key={m.id} grupos={grupos} metrica={m} />
+      ))}
+    </div>
+  );
+}
+
+function TablaGrupos({ grupos, parametros, agrupar }: { grupos: GrupoRendimiento[]; parametros: ParametrosPagina; agrupar: Agrupacion }) {
+  const titulo = { especie: "Especie", receta: "Receta", caja: "Caja" }[agrupar];
+  const columnas: ColumnaTabla<GrupoRendimiento>[] = [
+    { id: "grupo", titulo, celda: (g) => g.nombre, cabeceraDeFila: true, orden: (g) => g.nombre },
+    {
+      id: "cultivos",
+      titulo: "Cultivos",
+      celda: (g) => `${g.cultivos} (${g.cerrados} ${g.cerrados === 1 ? "cerrado" : "cerrados"})`,
+      orden: (g) => g.cultivos,
+      primero: "desc",
+      numerica: true,
+    },
+    ...METRICAS_GRUPO.map(
+      (m): ColumnaTabla<GrupoRendimiento> => ({
+        id: m.id,
+        titulo: m.titulo,
+        celda: (g) => {
+          const v = m.valor(g);
+          return v.media === null ? <span className="poco-para-comparar">{pocoParaComparar(v.n)}</span> : textoMedia(v, m.formato);
+        },
+        orden: (g) => m.valor(g).media,
+        primero: "desc",
+        numerica: true,
+      }),
+    ),
+  ];
+  return (
+    <TablaDatos
+      titulo={`Rendimiento por ${titulo.toLowerCase()}`}
+      columnas={columnas}
+      filas={grupos}
+      clave={(g) => g.clave}
+      url={{ ruta: RUTA, parametros, ancla: "grupos" }}
+      opciones={{ prefijo: "g", porPagina: 0 }}
+      data-tabla-grupos={agrupar}
+    />
+  );
+}
+
+function TablaCultivos({ fichas, parametros, fecha }: { fichas: FichaRendimiento[]; parametros: ParametrosPagina; fecha: Intl.DateTimeFormat }) {
+  const columnas: ColumnaTabla<FichaRendimiento>[] = [
+    {
+      id: "cultivo",
+      titulo: "Cultivo",
+      celda: (f) => <Link href={`/cultivos/${f.cultivo.id}/rendimiento`}>{f.cultivo.nombre}</Link>,
+      cabeceraDeFila: true,
+      orden: (f) => f.cultivo.nombre,
+      texto: (f) => `${f.cultivo.nombre} ${f.cultivo.especie} ${f.cultivo.receta ?? ""} ${f.caja.nombre}`,
+    },
+    {
+      id: "estado",
+      titulo: "Estado",
+      celda: (f) => <InsigniaCultivo enCurso={f.en_curso} />,
+      filtro: {
+        valor: (f) => (f.en_curso ? "en_curso" : "cerrado"),
+        opciones: [
+          { valor: "cerrado", texto: "Cerrados" },
+          { valor: "en_curso", texto: "En curso" },
+        ],
+      },
+    },
+    { id: "especie", titulo: "Especie", celda: (f) => f.cultivo.especie || SIN_DATO, orden: (f) => f.cultivo.especie || null },
+    { id: "receta", titulo: "Receta", celda: (f) => f.cultivo.receta ?? SIN_DATO, orden: (f) => f.cultivo.receta },
+    { id: "caja", titulo: "Caja", celda: (f) => f.caja.nombre, orden: (f) => f.caja.nombre },
+    {
+      id: "inicio",
+      titulo: "Inicio",
+      celda: (f) => fecha.format(new Date(f.cultivo.inicio * 1000)),
+      orden: (f) => f.cultivo.inicio,
+      primero: "desc",
+    },
+    {
+      id: "cosechado",
+      titulo: "Cosechado",
+      celda: (f) => (f.rendimiento.cosechas === 0 ? "sin cosechas" : gramos(f.rendimiento.total_g)),
+      orden: (f) => f.rendimiento.total_g,
+      primero: "desc",
+      numerica: true,
+    },
+    {
+      id: "eficiencia",
+      titulo: "Eficiencia",
+      celda: (f) => porcentaje(f.cultivo.eficiencia_pct) ?? "sin peso de sustrato",
+      orden: (f) => f.cultivo.eficiencia_pct,
+      primero: "desc",
+      numerica: true,
+    },
+    { id: "oleadas", titulo: "Oleadas", celda: (f) => String(f.oleadas), orden: (f) => f.oleadas, primero: "desc", numerica: true },
+    {
+      id: "por_oleada",
+      titulo: "Por oleada",
+      celda: (f) => (f.gramos_por_oleada === null ? SIN_DATO : gramos(Math.round(f.gramos_por_oleada))),
+      orden: (f) => f.gramos_por_oleada,
+      primero: "desc",
+      numerica: true,
+    },
+    {
+      id: "primera",
+      titulo: "Hasta la 1.ª cosecha",
+      celda: (f) => (f.rendimiento.dias_hasta_primera === null ? SIN_DATO : dias(f.rendimiento.dias_hasta_primera)),
+      orden: (f) => f.rendimiento.dias_hasta_primera,
+      numerica: true,
+    },
+    {
+      id: "incidencias",
+      titulo: "Incidencias",
+      celda: (f) => String(f.incidencias),
+      orden: (f) => f.incidencias,
+      primero: "desc",
+      numerica: true,
+    },
+  ];
+  return (
+    <TablaDatos
+      titulo="Rendimiento de cada cultivo"
+      columnas={columnas}
+      filas={fichas}
+      clave={(f) => f.cultivo.id}
+      buscar="Buscar un cultivo"
+      url={{ ruta: RUTA, parametros, ancla: "cultivos" }}
+      opciones={{ prefijo: "c" }}
+      fila={(f) => ({ "data-cultivo": f.cultivo.nombre })}
+      data-tabla-cultivos
+    />
+  );
+}
+
+function textoOrigen(o: OrigenFructificacion): string {
+  if (o.tipo === "fase") return `fase «${o.fase}»`;
+  if (o.tipo === "primera-cosecha") return `desde «${o.fase}», la fase de la primera cosecha`;
+  return "todo el cultivo (sin cambios de fase)";
+}
+
+function SeccionClima({ puntos }: { puntos: PuntoClima[] }) {
+  return (
+    <Seccion
+      id="clima"
+      titulo="Clima y rendimiento"
+      ayuda={
+        <Ayuda>
+          Para los cultivos cerrados con peso de sustrato: la eficiencia biológica frente al porcentaje del tiempo en
+          consigna de cada magnitud durante la fructificación (la fase que se llame «fructificación»; si no hay, desde la
+          fase de su primera cosecha hasta el cierre). Es una descripción, no una explicación: con tan pocos cultivos no
+          se puede decir que el clima sea la causa de una diferencia, ni calcular si es significativa. Sirve para ver si
+          los mejores tuvieron algo en común.
+        </Ayuda>
+      }
+    >
+      {puntos.length === 0 ? (
+        <Vacio>Ningún cultivo cerrado con peso de sustrato y con fructificación que medir.</Vacio>
+      ) : (
+        <>
+          <div className="graficas nubes-clima">
+            {VARIABLES_CLIMA.map((v) => (
+              <NubeClima key={v} puntos={puntos} variable={v} />
+            ))}
+          </div>
+          <details className="tabla-grafica">
+            <summary>Ver los datos en una tabla</summary>
+            <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Tabla de clima y rendimiento">
+              <table data-tabla-clima-rendimiento>
+                <caption>
+                  Eficiencia y tiempo en consigna durante la fructificación de cada cultivo cerrado (el número es el de su
+                  punto).
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Cultivo</th>
+                    <th scope="col">Eficiencia</th>
+                    <th scope="col">Humedad en consigna</th>
+                    <th scope="col">Temperatura en consigna</th>
+                    <th scope="col">CO₂ bajo el máximo</th>
+                    <th scope="col">Tramo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {puntos.map((p, i) => (
+                    <tr key={p.id}>
+                      <th scope="row">
+                        {i + 1}. <Link href={`/cultivos/${p.id}/rendimiento`}>{p.nombre}</Link>
+                      </th>
+                      <td>{decimal(p.eficiencia_pct)} %</td>
+                      {VARIABLES_CLIMA.map((v) => (
+                        <td key={v}>
+                          {p.recortado ? <span className="no-disponible">no disponible</span> : p.en_consigna[v] === null ? SIN_DATO : `${numero(p.en_consigna[v], 0)} %`}
+                        </td>
+                      ))}
+                      <td>{textoOrigen(p.origen)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+          {puntos.some((p) => p.recortado) ? (
+            <p className="meta">
+              «No disponible»: la retención del histórico ya borró las lecturas por minuto de ese tramo, y los resúmenes por
+              hora no guardan si cada minuto estaba en consigna.
+            </p>
+          ) : null}
+        </>
+      )}
+    </Seccion>
+  );
+}
+
+function SeccionProximas({ proximas, fecha }: { proximas: EstimacionOleada[]; fecha: Intl.DateTimeFormat }) {
+  const dia = (t: number) => fecha.format(new Date(t * 1000));
+  return (
+    <Seccion
+      id="proxima"
+      titulo="Próxima oleada"
+      ayuda={
+        <Ayuda>
+          Para los cultivos en curso con alguna oleada: cuándo vendría la siguiente, contando desde la primera cosecha de
+          la última oleada. El rango va del intervalo entre oleadas más corto al más largo que se han visto en ese cultivo
+          y en los cerrados de su misma especie. Es una estimación sencilla: sin intervalos de los que partir, no se
+          estima.
+        </Ayuda>
+      }
+    >
+      {proximas.length === 0 ? (
+        <Vacio>Ningún cultivo en curso tiene todavía una oleada cosechada.</Vacio>
+      ) : (
+        <ul className="lista-proximas" data-proximas>
+          {proximas.map((p) => (
+            <li key={p.id} data-proxima={p.nombre} data-estado={p.base?.estado ?? "sin-base"}>
+              <p>
+                <Link href={`/cultivos/${p.id}/rendimiento`}>
+                  <strong>{p.nombre}</strong>
+                </Link>
+                {p.especie ? ` (${p.especie})` : ""}: oleada {p.ultima_oleada} desde el {dia(p.ultima_desde_s)}, hace{" "}
+                {dias(p.dias_desde_ultima)}.
+              </p>
+              {p.base === null ? (
+                <p className="meta">
+                  Sin estimación: hace falta una segunda oleada en este cultivo
+                  {p.especie ? ` o algún cultivo cerrado de «${p.especie}» con dos o más` : " (no tiene especie, así que no se puede mirar a otros)"}.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    Oleada {p.ultima_oleada + 1}:{" "}
+                    <strong>
+                      {p.base.minimo === p.base.maximo
+                        ? `hacia el ${dia(p.base.desde_s)}`
+                        : `entre el ${dia(p.base.desde_s)} y el ${dia(p.base.hasta_s)}`}
+                    </strong>{" "}
+                    {p.base.estado === "por-venir"
+                      ? "(aún no toca)"
+                      : p.base.estado === "en-rango"
+                        ? "(ya puede llegar)"
+                        : "(ya ha pasado el rango: puede que se retrase o que el bloque se esté agotando)"}
+                    .
+                  </p>
+                  <p className="meta">
+                    {p.base.minimo === p.base.maximo
+                      ? `${dias(p.base.minimo)} después`
+                      : `De ${p.base.minimo} a ${p.base.maximo} días después (lo típico, ${decimal(p.base.tipico)})`}
+                    , según {explicarBase(p.base, p.especie)}.
+                  </p>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Seccion>
+  );
+}
+
+function explicarBase(base: NonNullable<EstimacionOleada["base"]>, especie: string): string {
+  const partes: string[] = [];
+  const lista = (v: number[]) => v.join(", ");
+  if (base.propios.length > 0) {
+    partes.push(
+      `${base.propios.length === 1 ? "1 intervalo" : `${base.propios.length} intervalos`} de este cultivo (${lista(base.propios)} días)`,
+    );
+  }
+  if (base.ajenos.length > 0) {
+    partes.push(
+      `${base.ajenos.length === 1 ? "1 intervalo" : `${base.ajenos.length} intervalos`} de ${
+        base.cultivos_ajenos === 1 ? "1 cultivo cerrado" : `${base.cultivos_ajenos} cultivos cerrados`
+      } de «${especie}» (${lista(base.ajenos)} días)`,
+    );
+  }
+  return partes.join(" y ");
+}

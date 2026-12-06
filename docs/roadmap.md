@@ -152,7 +152,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Mapa de calor por día y hora, y distribuciones
 - [x] Actividad de los actuadores, agua y energía
 - [x] Actividad del micelio estimada por el CO₂
-- [ ] Tablero de rendimiento y cosechas
+- [x] Tablero de rendimiento y cosechas
 
 ## Ola 15: cultivo y operación
 
