@@ -1,5 +1,5 @@
 // Las piezas de la sección «Placas»: la tarjeta de /placas y tres de los bloques de la ficha de
-// /placas/<id> (placa, sensores y salidas). Sin hooks ni "use client". Qué va en cada fila y
+// /placas/<id> (placa, sensores y salidas; el esquema va en esquema.tsx y la salud, en salud.tsx). Sin hooks ni "use client". Qué va en cada fila y
 // qué aviso sale lo decide src/lib/placas.ts; aquí solo se pinta. Estilos en
 // src/app/estilos/paginas/placas.css.
 
@@ -31,6 +31,7 @@ export const OMITIDO_FICHA: readonly Omitido[] = [
   { texto: "los pines ocupados", ancla: "pines" },
   { texto: "el número de serie y los fallos de cada sensor, y el bus I²C", ancla: "sensores" },
   { texto: "la polaridad y el PWM de cada salida", ancla: "salidas" },
+  { texto: "cada hueco de los sensores, con su causa", ancla: "salud" },
 ];
 
 /** Lo que la lista solo enseña en profundidad. */

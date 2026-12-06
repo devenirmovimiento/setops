@@ -154,12 +154,18 @@ const VARIABLES_MEDIA = [
   "calentador_on",
 ] as const;
 const VARIABLES = [...VARIABLES_EXTREMOS, ...VARIABLES_MEDIA] as const;
+/**
+ * Lo que se resume por hora (media, mínimo y máximo) sin ser una variable de las gráficas
+ * del histórico: la señal WiFi, que lee la salud de la placa (src/lib/salud.ts).
+ */
+const VARIABLES_SOLO_HORA = ["wifi_rssi_dbm"] as const;
+const EXTREMOS_HORA = [...VARIABLES_EXTREMOS, ...VARIABLES_SOLO_HORA] as const;
 
 /** Columnas de `lecturas_hora` salvo `estacion_id` y `hora`, en el orden del SELECT de abajo. */
 const COLUMNAS_HORA = [
   "minutos",
   "fallos_max",
-  ...VARIABLES_EXTREMOS.flatMap((v) => [`${v}_media`, `${v}_min`, `${v}_max`, `${v}_n`]),
+  ...EXTREMOS_HORA.flatMap((v) => [`${v}_media`, `${v}_min`, `${v}_max`, `${v}_n`]),
   ...VARIABLES_MEDIA.flatMap((v) => [`${v}_media`, `${v}_n`]),
 ];
 
@@ -171,7 +177,7 @@ const COLUMNAS_HORA = [
 const SELECT_AGREGADO_HORARIO = `
   SELECT estacion_id, (ts / ${HORA_S}) * ${HORA_S} AS hora,
          COUNT(*) AS minutos, MAX(fallos) AS fallos_max,
-         ${VARIABLES_EXTREMOS.map((v) => `AVG(${v}) AS ${v}_media, MIN(${v}) AS ${v}_min, MAX(${v}) AS ${v}_max, COUNT(${v}) AS ${v}_n`).join(",\n         ")},
+         ${EXTREMOS_HORA.map((v) => `AVG(${v}) AS ${v}_media, MIN(${v}) AS ${v}_min, MAX(${v}) AS ${v}_max, COUNT(${v}) AS ${v}_n`).join(",\n         ")},
          ${VARIABLES_MEDIA.map((v) => `AVG(${v}) AS ${v}_media, COUNT(${v}) AS ${v}_n`).join(",\n         ")}
     FROM lecturas
    WHERE estacion_id = :estacion AND ts >= :desde AND ts < :hasta

@@ -685,7 +685,7 @@ describe("la ficha y el archivo SVG contra el simulador", () => {
     expect(bloque(html)).toContain(`href="/placas/${estacion.id}/esquema.svg?descargar=1" download=""`);
     expect(bloque(html)).toContain(`href="/placas/${estacion.id}/esquema.svg"`);
     expect(bloque(html)).toContain('href="/cableado"');
-    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas", "esquema"]);
+    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas", "esquema", "salud"]);
   });
 
   it("un sensor que no responde y una dirección desconocida salen como discrepancias, encima del dibujo", async () => {

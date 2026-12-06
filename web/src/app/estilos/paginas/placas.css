@@ -63,6 +63,18 @@
   color: var(--suave);
 }
 
+/* Bloque «Salud»: los huecos de cada sensor, uno por línea. */
+.huecos-salud {
+  margin: var(--espacio-3) 0 0;
+  padding-left: var(--espacio-5);
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.bloque-salud .grafica {
+  margin-top: var(--espacio-3);
+}
+
 .enlaces-placa {
   margin: var(--espacio-3) 0;
   gap: var(--espacio-2) var(--espacio-5);

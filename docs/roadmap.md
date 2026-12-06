@@ -135,7 +135,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Ficha de la placa en la API (`GET /api/placa`): chip, pines, bus I²C y sensores detectados
 - [x] Sección «Placas»: cada placa con sus sensores y sus salidas
 - [x] Diagrama de conexión de cada estación, generado de su configuración y con el estado en vivo
-- [ ] Salud de los sensores y de la señal WiFi a lo largo del tiempo
+- [x] Salud de los sensores y de la señal WiFi a lo largo del tiempo
 - [ ] Corrección de calibración por sensor (humedad y temperatura)
 
 ## Ola 13: cimientos de la interfaz
