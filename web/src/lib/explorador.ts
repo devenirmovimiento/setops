@@ -195,12 +195,14 @@ export interface Ventana {
 
 /**
  * Qué se dibuja: las líneas en el tiempo, el mapa de calor por día y hora o la distribución
- * (histograma) de cada magnitud. Las dos últimas están en src/lib/patrones.ts.
+ * (histograma) de cada magnitud (las dos en src/lib/patrones.ts), o la actividad de las
+ * salidas por día, con el agua y la energía estimadas (src/lib/actividad.ts).
  */
 export const TIPOS_GRAFICA = {
   lineas: "Líneas en el tiempo",
   calor: "Mapa de calor por día y hora",
   distribucion: "Distribución (histograma)",
+  actividad: "Actividad de las salidas (agua y energía)",
 } as const;
 
 export type TipoGrafica = keyof typeof TIPOS_GRAFICA;

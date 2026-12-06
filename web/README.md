@@ -827,7 +827,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Ahora (`#ahora`) | Las tres medidas con objetivo y estado, cada salida con su frase, alertas activas, avisos y la nota de pausa | La línea dirección · MAC · firmware, VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
   | Acciones | Pausar o reanudar (`#pausa`), poner o quitar fuera de servicio (`#servicio`) y «Anotar» si hay cultivo (`#anotar`) | El párrafo que explica la pausa y el servicio |
   | Cultivo (`#cultivo`) | Nombre, día, fase actual y siguiente (`lineaDeTiempo`) y cosecha | |
-  | Histórico (`#historico`) | Últimas 24 h, tres gráficas (humedad, CO₂ y temperatura), sin selector: `?rango=` no cuenta | Selector de periodo, gráfica de VPD, leyenda y CSV |
+  | Histórico (`#historico`) | Últimas 24 h, tres gráficas (humedad, CO₂ y temperatura), sin selector: `?rango=` no cuenta | Selector de periodo, gráfica de VPD, el bloque «Actividad» del periodo (`#actividad`: lo que trabajó cada salida, con el agua y la energía estimadas, el depósito y el reparto por cultivo; ver «Actividad de las salidas» en el explorador), leyenda y CSV |
   | Configuración | | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`) |
   | Mantenimiento | | Mantenimiento de la caja (`#mantenimiento`), prueba de salidas (`#prueba`) y firmware (`#firmware`) |
   | Registro | Los 5 últimos eventos (`#eventos`) | 20 eventos con el enlace a todos, los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa), la explicación de las alertas con las resueltas (`#alertas`) y el enlace al informe semanal (`#informe`) |
@@ -1569,7 +1569,7 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
 - **Compartir y sacar.** Todo el estado va en la dirección, así que copiarla comparte lo
   que se ve: `e` (cajas, `e=1,2`), `c` (cultivo), `m` (magnitudes), `r` (`24h`, `7d`,
   `30d`, `90d`, `1a`, `cultivo` o `libre` con `desde` y `hasta` en `AAAA-MM-DD`), `tipo`
-  (`calor` o `distribucion`; sin él, líneas) y `color` (`consigna`, en el mapa de calor), `z`
+  (`calor`, `distribucion` o `actividad`; sin él, líneas) y `color` (`consigna`, en el mapa de calor), `z`
   (tramo acercado, `desde-hasta` en segundos Unix), `modo=separadas`, `marcas=no` y
   `consigna=no`. Con un rango rápido la dirección dice «las últimas 24 h», no un día
   concreto; para fijar unas fechas, el rango libre. Lo que no vale se ignora (o se avisa)
@@ -1617,6 +1617,41 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   contraste entre pasos y con el texto que llevan encima. Las agregaciones están en
   `src/lib/patrones.ts` (sin base de datos) y la lectura en `src/lib/patrones-datos.ts`;
   el dibujo, en `componentes/mapa-calor.tsx` y `componentes/grafica-distribucion.tsx`.
+
+- **Actividad de las salidas** (`tipo=actividad`; empieza en 30 días). Cuánto trabajó cada
+  salida instalada de cada caja en lo visible: tiempo encendida, número de encendidos, ciclo
+  de trabajo (la parte del tiempo **con dato** en que estuvo encendida: los huecos no
+  cuentan) y duración media de cada encendido, en total y **por día** (de medianoche a
+  medianoche en `SETOPS_TZ`) en una gráfica de barras por salida, con su tabla. Con la
+  potencia y el caudal de cada salida puestos (ficha de la placa, más abajo), también la
+  **energía** (kWh) y el **agua** (litros) estimadas por día y en el periodo, y con el precio
+  del kWh de **Sistema → Agua y energía**, el coste. Con un cultivo, cada caja cuenta solo
+  durante su estancia, y arriba va lo que le toca a él (ver «Por cultivo»). Se destaca la
+  salida que **no paró en todo un día** (encendida al menos el 99 % de un día con 20 h de
+  dato o más) y la que **no se encendió en todo el periodo** aunque su variable la pedía al
+  menos media hora (humedad por debajo de su banda para los atomizadores, CO₂ por encima del
+  máximo para el ventilador, temperatura por debajo de su banda para el calentador). Las
+  cuentas, en `src/lib/actividad.ts` (sin base de datos), y la lectura en
+  `src/lib/actividad-datos.ts`; el dibujo, en `componentes/actividad.tsx`.
+  - **De dónde sale.** El histórico guarda por minuto la parte de los sondeos en que cada
+    salida estaba encendida y, desde la migración 27, la **carga del ventilador**
+    (`ventilador_carga`: esa parte por la potencia del PWM a la que giraba, de
+    `actuadores.ventilador.potencia_pct`). Los encendidos se cuentan por minuto, como en las
+    barras de las gráficas: dos dentro del mismo minuto o en minutos seguidos cuentan como
+    uno, y uno que atraviesa un hueco, como dos. Lo que la retención ya borró sale de los
+    resúmenes por hora: da el tiempo, pero no los encendidos (la tabla lo dice).
+  - **Estimaciones.** Energía = potencia × tiempo encendida; el ventilador, × la potencia del
+    PWM a la que giraba, proporcional (una cota por arriba: un ventilador gasta menos que eso
+    a medio gas). Agua = caudal × tiempo encendido de cada atomizador. Todo lo estimado va con
+    «≈» y con su dato de partida a la vista («a 24 W»); sin potencia ni caudal puestos solo se
+    enseñan los tiempos, con un enlace para ponerlos. Cambiar los datos recalcula también
+    hacia atrás.
+  - **Por cultivo.** Lo que gastó una caja mientras un cultivo estaba en ella (sus
+    estancias); si la compartía con otros cultivos, a partes iguales en cada rato, así que la
+    suma de los cultivos nunca pasa de lo que gastó la caja.
+  - **Depósito.** Con las horas de atomizador que aguanta el depósito (lo que se pone en
+    Mantenimiento, `duracionDeposito`), dice cuántos días dura al ritmo del periodo; no lo
+    vuelve a calcular.
 
 Las gráficas son el mismo SVG propio del histórico, sin bibliotecas
 (`componentes/grafica-explorador.tsx`, con `lienzo-explorador.tsx` para la lectura bajo el
@@ -1746,7 +1781,9 @@ reinicia la web.
 
 `/informes` resume cada estación de lunes a domingo (en la zona de `SETOPS_TZ`): cobertura
 de datos, media y extremos de humedad, temperatura y CO₂ con su tiempo en consigna, VPD
-medio, horas de cada actuador, las alertas que saltaron, reinicios, desconexiones y fallos
+medio, horas de cada actuador (con sus encendidos y ciclo de trabajo, lo que destacar de la
+actividad y, con el consumo puesto, el agua y la energía estimadas: ver «Actividad de las
+salidas» en el explorador), las alertas que saltaron, reinicios, desconexiones y fallos
 de sensor, y del cultivo que estaba en marcha, en qué día iba (o si se cerró) y lo
 cosechado esa semana. Sale de las mismas cuentas que el clima de un cultivo
 (`estadisticasIntervalo`, `src/lib/estadisticas.ts`). Por defecto enseña la última semana
@@ -1794,7 +1831,11 @@ estación enlaza a su ficha.
   histórico lo guarda así; el cambio queda como evento `ajustes` de la estación, que es lo
   que explica un escalón en la gráfica. **Salidas**: una fila por actuador con su pin, si está
   instalada, qué hace ahora y por qué, en profundidad su polaridad y su PWM, y el enlace a
-  «Probar las salidas». **Esquema de conexión**: el cableado de esa estación, dibujado de
+  «Probar las salidas». **Consumo de las salidas** (`#consumo`): la potencia de cada salida
+  en vatios (el ventilador, a plena potencia) y el caudal de los atomizadores en ml/h, que la
+  web guarda (tabla `consumo_salidas`, migración 27; la placa no los sabe) para estimar la
+  energía y el agua en la actividad de la caja (ver «Actividad de las salidas» en el
+  explorador); vacío, sin estimar. **Esquema de conexión**: el cableado de esa estación, dibujado de
   su configuración (abajo). **Salud**: cómo ha ido en los últimos 30 días (más abajo).
 
 **El esquema de cada estación** (`/placas/<id>#esquema`). Lo dibuja el mismo generador que
@@ -2125,6 +2166,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
 | `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), y la lectura de cajas, cultivos y marcas (`explorador-datos.ts`) |
 | `src/lib/patrones.ts`, `src/lib/patrones-datos.ts`, `src/app/graficas/patrones.tsx` | Mapa de calor por día y hora y distribución (los tipos `calor` y `distribucion` del explorador): las agregaciones por día y hora de la zona, la posición respecto a la consigna, los percentiles y los intervalos del histograma (`patrones.ts`, sin base de datos), y la lectura por cajas, cultivo y fases (`patrones-datos.ts`) |
+| `src/lib/actividad.ts`, `src/lib/actividad-datos.ts`, `src/app/componentes/actividad.tsx`, `src/app/graficas/actividad.tsx` | Actividad de las salidas, agua y energía (el bloque «Actividad» del histórico, el tipo `actividad` del explorador y el resumen del informe semanal): tiempos, encendidos, ciclo de trabajo, estimaciones, señales y reparto por cultivo (`actividad.ts`, sin base de datos), la lectura y el consumo guardado de cada salida y el precio del kWh (`actividad-datos.ts`), y el dibujo |
 | `src/lib/linea-de-vida.ts`, `src/lib/linea-de-vida-eje.ts`, `src/app/componentes/linea-de-vida.tsx`, `zoom-linea-de-vida.tsx` | Línea de vida de un cultivo: fases, cajas, hitos, clima por día y tareas colocados sobre un eje de días (`linea-de-vida.ts`), el paso de las fechas y los niveles de acercamiento (`linea-de-vida-eje.ts`, sin base de datos: lo usa también el navegador), el dibujo con su tabla cronológica y la capa cliente que lo acerca |
 | `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |

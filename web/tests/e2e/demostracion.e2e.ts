@@ -114,7 +114,8 @@ describe("web con una base sembrada", () => {
       const pagina = await html(`/estaciones/${id}/historico?rango=${rango}&vista=profundo`);
       const periodo = /<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
       expect(periodo).toMatch(new RegExp(`<a[^>]*aria-current="page"[^>]*>${etiqueta}</a>`));
-      const graficas = pagina.match(/<figure class="grafica [^"]*"/g) ?? [];
+      // Las cuatro de líneas; las barras por día son del bloque «Actividad».
+      const graficas = pagina.match(/<figure class="grafica (?!grafica-barras)[^"]*"/g) ?? [];
       expect(graficas).toHaveLength(4);
       for (const titulo of ["Humedad relativa", "CO₂", "Temperatura", "Déficit de presión de vapor"]) {
         expect(pagina, titulo).toContain(`aria-label="${titulo}: histórico`);
@@ -161,6 +162,33 @@ describe("web con una base sembrada", () => {
     const fases = (await html(`/graficas?tipo=distribucion&c=${siembra.cultivos.cerrado}&m=humedad&r=cultivo`)).replaceAll("<!-- -->", "");
     expect((fases.match(/<figure class="grafica grafica-distribucion/g) ?? []).length).toBeGreaterThanOrEqual(1);
     expect(fases).not.toMatch(/SETOPS_[A-Z_]+/);
+  });
+
+  it("la actividad de las salidas: en el histórico, en el explorador y por cultivo, con lo estimado marcado", async () => {
+    const caja1 = estacion("caja1");
+    const caja2 = estacion("caja2");
+    const historico = (await html(`/estaciones/${caja1.id}/historico?rango=7d&vista=profundo`)).replaceAll("<!-- -->", "");
+    expect(historico).toContain('id="actividad"');
+    expect(historico).toMatch(/<tr data-salida-actividad="ventilador"><th scope="row">Ventilador<\/th>/);
+    // caja1 tiene el consumo sembrado: estima, con su dato de partida.
+    expect(historico).toContain("data-estimacion");
+    expect(historico).toContain('<small class="dato-partida">a 300 ml/h</small>');
+    expect(historico).toContain("Energía estimada por día");
+    expect(historico).toContain(`href="/graficas?tipo=actividad&amp;e=${caja1.id}&amp;`);
+    // caja2 no: solo los tiempos y la invitación a ponerlo.
+    const otra = (await html(`/estaciones/${caja2.id}/historico?rango=7d&vista=profundo`)).replaceAll("<!-- -->", "");
+    expect(otra).toContain("data-sin-consumo");
+    expect(otra).toContain(`href="/placas/${caja2.id}#consumo"`);
+
+    const explorador = (await html(`/graficas?tipo=actividad&e=${caja1.id},${caja2.id}&r=7d`)).replaceAll("<!-- -->", "");
+    expect([...explorador.matchAll(/data-actividad-caja="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([caja1.id, caja2.id]);
+    expect(explorador.match(/<figure class="grafica grafica-barras/g)?.length).toBeGreaterThanOrEqual(4);
+
+    const cultivo = (await html(`/graficas?tipo=actividad&c=${siembra.cultivos.cerrado}&r=cultivo`)).replaceAll("<!-- -->", "");
+    expect(cultivo).toContain('data-tipo="actividad"');
+
+    const ficha = await html(`/placas/${caja1.id}`);
+    expect(ficha).toMatch(/<input id="consumo-caudal_atomizador_a"[^>]*name="caudal_atomizador_a"[^>]*value="300"/);
   });
 
   it("la exportación CSV trae la cabecera y una fila por minuto con todas sus columnas", async () => {

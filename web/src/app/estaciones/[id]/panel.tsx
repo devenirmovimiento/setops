@@ -1,6 +1,7 @@
 import Link from "@/app/componentes/enlace";
 import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
+import { actividadEnCache } from "@/lib/actividad-datos";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
@@ -38,6 +39,7 @@ import {
 import { comoVista, enlaceVista } from "@/lib/vista";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { BloqueActividad } from "../../componentes/actividad";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
 import { AutoRefresco } from "../../componentes/auto-refresco";
 import { Ayuda, Insignia, NoDisponible, Seccion, Vacio } from "../../componentes/compartidos";
@@ -365,6 +367,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           // Un valor que no vale no borra nada (se avisa en el registro al arrancar).
         }
       }
+      // Solo en profundidad: recorre los minutos del periodo (con caché de un minuto).
+      const actividad = profundo ? actividadEnCache(estacion.id, desde_s, hasta_s, zona) : null;
       return (
         <Seccion
           id="historico"
@@ -462,6 +466,37 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </Link>
             .
           </p>
+          {profundo ? (
+            <div className="bloque-actividad-estacion" id="actividad">
+              <h3>Actividad</h3>
+              <p className="ayuda-seccion">
+                Cuánto trabajó cada salida en este periodo y, con la potencia y el caudal puestos en la ficha de la placa,
+                la energía y el agua que gastó (estimadas).
+              </p>
+              <BloqueActividad
+                id="actividad-estacion"
+                actividad={actividad!}
+                enlaceConsumo={`/placas/${estacion.id}#consumo`}
+                deposito={actividad!.deposito}
+                deposito_h={actividad!.deposito_h}
+                cultivos={actividad!.cultivos.map((c) => ({
+                  id: c.cultivo_id,
+                  nombre: c.nombre,
+                  energia_kwh: c.energia_kwh,
+                  agua_l: c.agua_l,
+                  coste: c.coste,
+                  compartido: c.compartido,
+                }))}
+                graficas={rango !== "24h"}
+              />
+              <p className="meta" data-enlace-actividad>
+                <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rango === "24h" ? "7d" : rango, tipo: "actividad" })}>
+                  Actividad en el explorador de gráficas
+                </Link>
+                : varias cajas a la vez y fechas libres.
+              </p>
+            </div>
+          ) : null}
           {profundo ? (
             <>
               <p className="meta">

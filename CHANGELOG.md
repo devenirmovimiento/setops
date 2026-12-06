@@ -11,6 +11,18 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Actividad de los actuadores, agua y energía: cuánto trabaja cada salida (tiempo
+  encendida, encendidos, ciclo de trabajo y duración media), por día en barras y en total,
+  como bloque «Actividad» del histórico de cada estación (en profundidad), como tipo de
+  gráfica del explorador (`/graficas?tipo=actividad`) y resumida en el informe semanal. Con
+  la potencia de cada salida y el caudal de los atomizadores, que se ponen en la ficha de la
+  placa (`/placas/<id>#consumo`), estima la energía y el agua por día, por periodo y por
+  cultivo (lo de cada caja, a partes iguales entre los cultivos que la compartían), y con el
+  precio del kWh de Sistema, el coste; todo marcado como estimación y con su dato de partida.
+  El ventilador con PWM cuenta según la potencia a la que giraba (columna nueva
+  `ventilador_carga`). Dice cuántos días dura el depósito al ritmo del periodo y destaca la
+  salida que no paró en todo un día o que no se encendió cuando su variable la pedía.
+  Migración 27.
 - Mapa de calor por día y hora y distribución, dos tipos de gráfica nuevos en el explorador
   (`/graficas`), enlazados desde el histórico de cada estación y desde «Rendimiento y clima»
   de un cultivo. El mapa pone un día por fila y una hora por columna, con la media de esa

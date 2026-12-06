@@ -586,7 +586,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "distribucion" })} data-enlace-patron="distribucion">
               distribución de cada fase
             </Link>
-            .
+            , y la{" "}
+            <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "actividad" })} data-enlace-patron="actividad">
+              actividad de las salidas
+            </Link>{" "}
+            con el agua y la energía que le tocan (estimadas, a partes iguales si compartía la caja).
           </p>
         </section>
       ) : null}

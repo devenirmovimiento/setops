@@ -14,6 +14,7 @@ import {
   semanaDe,
   semanaRelativa,
   ultimaSemanaCompleta,
+  textoConsumoSemana,
   type InformeEstacion,
 } from "@/lib/informes";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -64,6 +65,32 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
               </dd>
             </Fragment>
           ))}
+          {informe.actividad ? (
+            <>
+              <dt>Actividad</dt>
+              <dd data-actividad-informe>
+                <ul className="alertas-informe">
+                  {informe.actividad.lineas.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                  {informe.actividad.senales.map((l) => (
+                    <li key={l} data-senal-informe>
+                      <strong>Destacado:</strong> {l}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+              <dt>Consumo</dt>
+              <dd data-consumo-informe>
+                {textoConsumoSemana(informe.actividad) ?? (
+                  <>
+                    Sin estimar: pon la potencia y el caudal de cada salida en la{" "}
+                    <Link href={`/placas/${estacion.id}#consumo`}>ficha de la placa</Link>.
+                  </>
+                )}
+              </dd>
+            </>
+          ) : null}
         </dl>
       )}
       <dl className="datos-informe">

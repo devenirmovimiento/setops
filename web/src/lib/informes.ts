@@ -11,6 +11,8 @@
 
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { datosDePartida, hayConsumo, lineaSalida, textoAgua, textoCoste, textoEnergia } from "./actividad";
+import { actividadEstacion } from "./actividad-datos";
 import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "./api-estacion/tipos";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
 import { diasTranscurridos, gramos } from "./cultivos";
@@ -178,6 +180,21 @@ export interface InformeEstacion {
   alertas: AlertaSemana[];
   /** El cultivo que estaba en marcha esa semana (el más reciente si hubo dos), o `null`. */
   cultivo: CultivoSemana | null;
+  /** Actividad de las salidas de la semana (src/lib/actividad.ts), o `null` sin datos de ellas. */
+  actividad: ActividadSemana | null;
+}
+
+/** Resumen de la actividad de las salidas en el informe. */
+export interface ActividadSemana {
+  /** «Ventilador: 3 h encendido, 40 encendidos, 2 % del tiempo», una por salida con dato. */
+  lineas: string[];
+  /** Lo que destacar (una salida que no paró en un día, o que no se encendió cuando debía). */
+  senales: string[];
+  /** Estimaciones, con su dato de partida; `null` sin potencia ni caudal puestos. */
+  energia_kwh: number | null;
+  agua_l: number | null;
+  coste: number | null;
+  partida: string | null;
 }
 
 interface OpcionesInforme {
@@ -243,6 +260,19 @@ export function informeSemanal(estacionId: number, semana: Semana, opciones: Opc
     };
   }
 
+  const a = actividadEstacion(estacionId, semana.desde_s, hasta, { db, zona });
+  const actividad: ActividadSemana | null =
+    a.salidas.length === 0
+      ? null
+      : {
+          lineas: a.salidas.map((id) => lineaSalida(id, a.total.salidas[id])),
+          senales: a.senales.map((x) => x.texto),
+          energia_kwh: a.total.energia_kwh,
+          agua_l: a.total.agua_l,
+          coste: a.total.coste,
+          partida: hayConsumo(a.consumo) ? datosDePartida(a.consumo, a.salidas) || null : null,
+        };
+
   return {
     estacion: { id: estacion.id, nombre: estacion.nombre, mac: estacion.mac, direccion: estacion.direccion },
     semana,
@@ -250,6 +280,7 @@ export function informeSemanal(estacionId: number, semana: Semana, opciones: Opc
     estadisticas,
     alertas,
     cultivo,
+    actividad,
   };
 }
 
@@ -288,6 +319,20 @@ function cuenta(n: number, singular: string, plural: string): string {
   return `${n} ${n === 1 ? singular : plural}`;
 }
 
+/**
+ * «Estimado: ≈ 0,52 kWh (unos 0,10), ≈ 3,60 L de agua (Ventilador a 3 W…; Atomizador A a 300 ml/h).»,
+ * o `null` sin nada que estimar. Siempre dice que es una estimación y de dónde sale.
+ */
+export function textoConsumoSemana(a: ActividadSemana | null): string | null {
+  if (!a || (a.energia_kwh === null && a.agua_l === null)) return null;
+  const partes: string[] = [];
+  if (a.energia_kwh !== null) {
+    partes.push(`≈ ${textoEnergia(a.energia_kwh)}${a.coste !== null ? ` (unos ${textoCoste(a.coste)} de electricidad)` : ""}`);
+  }
+  if (a.agua_l !== null) partes.push(`≈ ${textoAgua(a.agua_l)} de agua`);
+  return `Estimado: ${partes.join(", ")}${a.partida ? `, con ${a.partida}` : ""}.`;
+}
+
 /** Título y texto del informe de una estación, para los canales (texto sin formato). */
 export function textoInforme(informe: InformeEstacion): { titulo: string; mensaje: string } {
   const { estacion, semana, estadisticas: e, alertas, cultivo } = informe;
@@ -307,6 +352,9 @@ export function textoInforme(informe: InformeEstacion): { titulo: string; mensaj
     );
     if (actuadores.length > 0) lineas.push(`Horas encendido: ${actuadores.join(", ")}.`);
   }
+  const consumo = textoConsumoSemana(informe.actividad);
+  if (consumo) lineas.push(consumo);
+  for (const senal of informe.actividad?.senales ?? []) lineas.push(`Destacado: ${senal}`);
 
   if (alertas.length === 0) {
     lineas.push("Alertas: ninguna.");

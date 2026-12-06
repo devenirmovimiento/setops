@@ -1,0 +1,33 @@
+/* 4. Componentes · Actividad de las salidas (`actividad.tsx`): la tabla con lo que trabajó
+   cada una, las estimaciones con su dato de partida y las barras por día. */
+
+.bloque-actividad {
+  display: grid;
+  gap: var(--espacio-3);
+  margin-top: var(--espacio-4);
+}
+
+.bloque-actividad .meta,
+.bloque-actividad .vacio {
+  margin: 0;
+}
+
+/* El dato del que sale una estimación («a 24 W»), debajo del valor y más discreto. */
+.dato-partida {
+  display: block;
+  color: var(--suave);
+  font-size: var(--letra-minima);
+}
+
+.lista-actividad-cultivos {
+  margin: 0;
+  padding-left: var(--espacio-5);
+}
+
+.grafica .barra-dia {
+  fill: var(--serie);
+}
+
+.grafica .base-barras {
+  stroke: var(--borde-campo);
+}

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
-import { NoDisponible } from "@/app/componentes/compartidos";
+import { Ayuda, NoDisponible, Seccion } from "@/app/componentes/compartidos";
+import { FormularioConsumo } from "@/app/componentes/formulario-consumo";
+import { leerConsumo } from "@/lib/actividad-datos";
 import { datosCorreccion } from "@/lib/correccion-sht45";
 import { buscarEstacion } from "@/lib/estaciones";
 import { leerPlaca } from "@/lib/placas";
@@ -84,6 +86,7 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
         <Link href={enlaceVista(rutaPagina(estacion.id, "mantenimiento"), {}, vistaPedida)}>Mantenimiento</Link>
         <Link href={enlaceVista(rutaPagina(estacion.id, "configuracion"), {}, "profundo")}>Configuración</Link>
         <a href="#correccion">Corregir el SHT45</a>
+        <a href="#consumo">Consumo de las salidas</a>
         <a href="#esquema">Su esquema de conexión</a>
         <a href="#salud">Su salud en el último mes</a>
         <Link href="/cableado">Cableado de una caja</Link>
@@ -107,6 +110,30 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
         )}
       </BloqueSensores>
       <BloqueSalidas datos={datos} vista={vista.vista} zona={zona} />
+      <Seccion
+        id="consumo"
+        titulo="Consumo de las salidas"
+        className="bloque-placa"
+        acciones={
+          <Link href={enlaceVista(rutaPagina(estacion.id, "historico"), { rango: "30d" }, "profundo", "actividad")} data-enlace-actividad>
+            Ver la actividad
+          </Link>
+        }
+        ayuda={
+          <Ayuda>
+            Lo que gasta cada salida encendida, para estimar la energía y el agua en la actividad de la caja (histórico,
+            explorador de gráficas e informe semanal). Mira la etiqueta o la hoja del fabricante; el caudal de un
+            atomizador se mide con lo que baja el depósito en una hora encendido. El ventilador, a plena potencia: con
+            PWM se cuenta la parte que gira. Vacío: sin estimar. Lo guarda la web, no la placa.
+          </Ayuda>
+        }
+      >
+        <FormularioConsumo
+          estacionId={estacion.id}
+          consumo={leerConsumo(estacion.id)}
+          instaladas={Object.fromEntries(datos.salidas.map((s) => [s.id, s.instalada]))}
+        />
+      </Seccion>
       <BloqueEsquema datos={datos} vista={vista.vista} zona={zona} />
       <BloqueSalud salud={salud} nombre={estacion.nombre} vista={vista.vista} zona={zona} />
 

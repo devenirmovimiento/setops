@@ -106,7 +106,7 @@ export const SECCIONES_ESTACION = [
     titulo: "Histórico",
     grupo: "historico",
     nivel: "diario",
-    enProfundidad: "el histórico de hasta un año, con el VPD y el CSV",
+    enProfundidad: "el histórico de hasta un año, con el VPD, la actividad de las salidas (agua y energía) y el CSV",
   },
   { id: "consignas", titulo: "Consignas", grupo: "configuracion", nivel: "profundo", enProfundidad: "las consignas y los perfiles" },
   { id: "nombre", titulo: "Nombre", grupo: "configuracion", nivel: "profundo", enProfundidad: "el nombre" },
