@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Mapa de calor por día y hora y distribución, dos tipos de gráfica nuevos en el explorador
+  (`/graficas`), enlazados desde el histórico de cada estación y desde «Rendimiento y clima»
+  de un cultivo. El mapa pone un día por fila y una hora por columna, con la media de esa
+  hora de humedad, temperatura, CO₂ o VPD, coloreada por su valor o por dónde cae respecto
+  a la consigna que había (dentro, por encima o por debajo): se ve, por ejemplo, que la
+  caja se seca siempre a media tarde. La distribución es un histograma de cada magnitud con
+  la franja de consigna, la mediana, los percentiles 5 y 95 y el porcentaje del tiempo
+  dentro, por encima y por debajo; en un cultivo, uno por fase, con los mismos ejes. La
+  escala es de un solo tono y se lee en claro, en oscuro y con daltonismo; cada celda dice
+  su valor al señalarla o enfocarla, y las dos gráficas tienen leyenda y tabla.
 - Línea de vida de un cultivo, en su pestaña «Rendimiento y clima»: toda su historia sobre
   un mismo eje de tiempo, del inicio a hoy o al cierre, en bandas alineadas. Las fases (las
   programadas que aún no han llegado, con trazo discontinuo), las cajas por las que pasó,

@@ -1,7 +1,15 @@
 /* 4. Componentes · Mapa de calor por día y hora (`MapaCalor`) y distribución (`GraficaDistribucion`). */
 
+/* La figura va en una rejilla: sin min-width, la tabla ensancha la página en vez de desplazarse. */
+.mapa-de-calor,
+.grafica-distribucion {
+  min-width: 0;
+}
+
 /* La tabla del mapa: ancha, se desplaza de lado dentro de su figura. */
 .mapa-desplazable {
+  /* Contiene los textos solo para lector de cada celda (absolutos): si no, ensanchan la página. */
+  position: relative;
   overflow-x: auto;
   margin-top: var(--espacio-3);
 }

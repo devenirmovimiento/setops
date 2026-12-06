@@ -433,7 +433,7 @@ export function histograma(muestras: Muestra[], intervalos: Intervalos): number[
     cuenta[i] += m.n;
     total += m.n;
   }
-  return cuenta.map((c) => (total > 0 ? (c / total) * 100 : 0));
+  return cuenta.map((c) => (total > 0 ? (c * 100) / total : 0));
 }
 
 /** Borde de abajo del intervalo `i` (o el de arriba del último, con `i = n`). */

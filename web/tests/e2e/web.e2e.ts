@@ -669,8 +669,8 @@ describe("web contra el simulador", () => {
     const pagina = await html("/sistema/componentes");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
-    expect(secciones).toHaveLength(21);
-    expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica"]));
+    expect(secciones).toHaveLength(23);
+    expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica", "mapa-calor", "distribucion"]));
     // La tabla de datos se ordena, se filtra y se pagina desde la URL, sin JavaScript.
     const lotes = (h: string) => [...h.matchAll(/<tr[^>]*data-lote="(\d+)"/g)].map((m) => Number(m[1]));
     expect(lotes(pagina)).toEqual([1, 2, 3, 4, 5]);
@@ -678,8 +678,10 @@ describe("web contra el simulador", () => {
     expect(ordenada).toMatch(/aria-sort="descending" data-columna="cosechado"/);
     expect(lotes(ordenada)).toEqual([10]);
     expect(ordenada).toContain("Del 6 al 6 de 6");
-    // Tres gráficas de una serie y la de varias cajas del explorador.
-    expect(pagina.match(/<figure class="grafica [^"]*"/g)).toHaveLength(4);
+    // Tres gráficas de una serie, la de varias cajas del explorador, dos mapas de calor y un histograma.
+    expect(pagina.match(/<figure class="grafica [^"]*"/g)).toHaveLength(7);
+    expect(pagina.match(/<figure class="grafica mapa-de-calor"/g)).toHaveLength(2);
+    expect(pagina.match(/<figure class="grafica grafica-distribucion[^"]*"/g)).toHaveLength(1);
     expect(pagina).toContain('<details class="boton-confirmar">');
     // Las pestañas y el panel derecho van por la URL: funcionan sin JavaScript.
     expect(await html("/sistema/componentes?pestana=fases")).toContain('data-pestana-actual="fases"');

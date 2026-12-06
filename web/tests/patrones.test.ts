@@ -584,7 +584,7 @@ describe("MapaCalor accesible", () => {
       "calor-5",
       "calor-sin-dato",
     ]);
-    expect(leyenda).toContain("82,0–<!-- -->84,6<!-- --> <!-- -->%");
+    expect(leyenda).toContain("82,0–84,6 %");
     expect(leyenda).toContain("sin dato");
   });
 
@@ -671,9 +671,9 @@ describe("GraficaDistribucion accesible", () => {
     expect(salida).toContain("<title>De 90,0 a 95,0 %: 55 % del tiempo</title>");
     expect(salida.match(/class="banda"/g)).toHaveLength(1);
     expect(salida.match(/class="objetivo"/g)).toHaveLength(2);
-    expect(salida).toContain("P5<!-- --> <!-- -->80,0</text>");
-    expect(salida).toContain("mediana<!-- --> <!-- -->90,0</text>");
-    expect(salida).toContain("P95<!-- --> <!-- -->92,0</text>");
+    expect(salida).toContain("P5 80,0</text>");
+    expect(salida).toContain("mediana 90,0</text>");
+    expect(salida).toContain("P95 92,0</text>");
     expect(salida).toContain('aria-label="Humedad relativa · caja1: histograma del tiempo en cada valor, con la franja de la consigna, la mediana y los percentiles 5 y 95"');
   });
 
