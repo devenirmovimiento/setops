@@ -59,6 +59,24 @@
   font-weight: 700;
 }
 
+/* Receta con ramas: las salidas de cada paso, en lista bajo su duración. */
+.salidas-flujo {
+  list-style: none;
+  margin: var(--espacio-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+/* Los botones de las salidas de la fase actual (pestaña Fases de un cultivo). */
+.salidas-fase {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-2);
+}
+
 .cultivos-flujo {
   list-style: none;
   margin: var(--espacio-2) 0 0;

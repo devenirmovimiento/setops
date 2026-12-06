@@ -4,7 +4,16 @@
 // src/lib/recetas.ts; si falla, lo escrito vuelve al formulario para no perderlo.
 
 import { revalidatePath } from "next/cache";
-import { MAXIMO_FASES, MAXIMO_TAREAS_FASE, RecetaInvalida, eliminarReceta, guardarReceta, type DatosReceta } from "@/lib/recetas";
+import {
+  MAXIMO_FASES,
+  MAXIMO_TAREAS_FASE,
+  RecetaInvalida,
+  buscarReceta,
+  eliminarReceta,
+  esLineal,
+  guardarReceta,
+  type DatosReceta,
+} from "@/lib/recetas";
 import type { TipoTarea } from "@/lib/tareas-formato";
 import { exigirSesion } from "@/lib/sesion-servidor";
 
@@ -97,7 +106,19 @@ export async function guardar(_previo: EstadoReceta | null, datos: FormData): Pr
   const idEscrito = texto(datos, "id");
   const id = /^\d+$/.test(idEscrito) ? Number(idEscrito) : null;
   try {
-    const receta = guardarReceta(aDatos(valores), id);
+    const datosReceta = aDatos(valores);
+    // El formulario aún no edita las ramas: una receta con ramas las conserva mientras no
+    // cambie su número de fases (si cambia, no se sabría a qué fase lleva cada una).
+    const previa = id === null ? null : buscarReceta(`propia:${id}`);
+    if (previa && !esLineal(previa)) {
+      if (datosReceta.fases.length !== previa.fases.length) {
+        throw new RecetaInvalida(
+          `«${previa.nombre}» tiene ramas: para no perderlas, este formulario no le cambia el número de fases (tiene ${previa.fases.length}).`,
+        );
+      }
+      datosReceta.transiciones = previa.transiciones;
+    }
+    const receta = guardarReceta(datosReceta, id);
     revalidatePath("/recetas");
     revalidatePath("/cultivos");
     return {

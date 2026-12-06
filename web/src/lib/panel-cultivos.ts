@@ -3,6 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { etiquetaFase } from "./recetas";
 
 function cuenta(n: number, singular: string, plural: string): string {
   return `${n} ${n === 1 ? singular : plural}`;
@@ -27,7 +28,10 @@ export interface ProximoPaso {
   cultivo: string;
   estacion_id: number;
   estacion: string;
-  /** Nombre de la fase a la que pasa; si la programación no es de una receta, el del perfil. */
+  /**
+   * Nombre de la fase a la que pasa, con la vuelta si no es la primera («Fructificación, 2.ª
+   * vuelta»); si la programación no es de una receta, el del perfil.
+   */
   fase: string;
   /** Segundos Unix. */
   cuando: number;
@@ -41,15 +45,15 @@ export function proximosPasos(limite = 6, db: DatabaseSync = dbCompartida()): Pr
     db
       .prepare(
         `SELECT p.id AS programacion, c.id AS cultivo_id, c.nombre AS cultivo, e.id AS estacion_id, e.nombre AS estacion,
-                COALESCE(NULLIF(p.fase, ''), p.perfil_nombre) AS fase, p.cuando, c.manda AS aplica
+                COALESCE(NULLIF(p.fase, ''), p.perfil_nombre) AS fase, p.vuelta, p.cuando, c.manda AS aplica
            FROM programaciones p
            JOIN cultivos c ON c.id = p.cultivo_id
            JOIN estaciones e ON e.id = c.estacion_id
           WHERE p.estado = 'pendiente' AND c.fin IS NULL
           ORDER BY p.cuando, p.id LIMIT ?`,
       )
-      .all(limite) as unknown as (Omit<ProximoPaso, "aplica"> & { aplica: number })[]
-  ).map((f) => ({ ...f, aplica: Number(f.aplica) === 1 }));
+      .all(limite) as unknown as (Omit<ProximoPaso, "aplica"> & { aplica: number; vuelta: number | null })[]
+  ).map(({ vuelta, ...f }) => ({ ...f, fase: etiquetaFase(f.fase, vuelta), aplica: Number(f.aplica) === 1 }));
 }
 
 /** Progreso de una fase con duración, de 0 a 100; `null` si no tiene fin. */

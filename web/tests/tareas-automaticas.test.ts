@@ -108,7 +108,7 @@ const resumen = (ts: TareaConNombres[]) => ts.map((t) => [t.titulo, t.vence, t.f
 describe("plantillas de tarea en las recetas", () => {
   it("las recetas predefinidas traen plantillas válidas: revisar la contaminación al incubar y abrir al fructificar", () => {
     for (const r of RECETAS_PREDEFINIDAS) {
-      expect(() => validarReceta({ nombre: r.nombre, fases: r.fases }, db), r.nombre).not.toThrow();
+      expect(() => validarReceta({ nombre: r.nombre, fases: r.fases, transiciones: r.transiciones }, db), r.nombre).not.toThrow();
       const [incubacion, fructificacion] = r.fases;
       expect(incubacion.tareas!.filter((t) => t.titulo === "Revisar si hay contaminación").map((t) => t.dia)).toEqual([3, 7]);
       expect(fructificacion.tareas!.some((t) => t.dia === 0)).toBe(true);

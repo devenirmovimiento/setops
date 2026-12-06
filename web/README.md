@@ -1370,7 +1370,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   de la receta desde ese paso: el primero para ya (el planificador aplica su perfil en la
   siguiente vuelta si el cultivo manda en su caja; si no, solo se anota) y los siguientes a
   las 9:00 del día que toque contando desde hoy. Vale hacia delante y hacia atrás, y a un
-  paso de otra receta: entonces el cultivo pasa a seguir esa receta.
+  paso de otra receta: entonces el cultivo pasa a seguir esa receta. En una receta con
+  ramas cada paso dice además sus salidas en lista («→ Reposo, al anotar una cosecha (Otra
+  oleada), hasta 2 veces»; ↺ si vuelve atrás), la tarjeta del cultivo su vuelta («2.ª
+  vuelta») y, si la fase no tiene fin, hasta cuándo («hasta la cosecha»); en la pestaña
+  Fases, un botón por cada salida de la fase actual que no va por días.
 - **«Cómo va»** (`#estado`, lo primero del Resumen de un cultivo): lo inmediato para
   evaluarlo. A un lado, el clima de su caja ahora (las tres medidas frente a su consigna con
   la minigráfica de 24 h y cada salida con su frase), con sus alertas y avisos; al otro, su
@@ -1598,7 +1602,31 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   una a una y cerrar el cultivo cancela las pendientes. La página del cultivo muestra el
   nombre de la receta y una línea de tiempo en texto («Incubación, día 6 de 14.
   Siguiente: Fructificación, el…»), y propone la fecha de la siguiente fase en el
-  formulario de programar. Cada fase puede llevar además sus **tareas plantilla**, que se
+  formulario de programar.
+  **Ramas, bucles y condiciones de paso** (`src/lib/recetas.ts` y `src/lib/transiciones.ts`,
+  tabla `receta_transiciones`, migración 31): una receta es un grafo; sus fases son los
+  nodos y sus transiciones dicen cómo se sale de cada una: **por días** (al cumplir los de
+  la fase de origen), **a mano** (el cultivo espera hasta que se pulsa) o **por hito** (al
+  anotar en el diario una cosecha, una nota o una incidencia, y/o algo que contenga una
+  marca como «primordios», sin distinguir mayúsculas ni tildes). Una fase tiene hasta 4
+  salidas, probadas por orden, y una puede volver a una fase anterior (oleadas) con un
+  máximo de vueltas opcional: se sigue solo si la fase destino lleva menos vueltas que
+  eso, y si no, la siguiente salida. Sin transiciones propias la receta es una lista
+  (cada fase con duración pasa por días a la siguiente): así se convirtieron las que
+  había, y se comportan igual. Como no se puede programar todo de antemano, al entrar en
+  una fase se programa solo el **camino por días** que sale de ella (hasta una fase que
+  espera un hito, a alguien o el cierre, o hasta volver a una que ya está en el camino), y
+  el planificador, al llegar a un cambio de fase sin nada más pendiente, programa el
+  siguiente tramo. Anotar el hito o pulsar la salida lleva el cultivo a la fase destino
+  como un cambio a mano. Cada cambio de fase guarda su nodo y su vuelta
+  (`programaciones.nodo`, `vuelta` y `receta`; los anteriores a la 31, en la primera
+  vuelta y buscados por el nombre de la fase), y la segunda vez se ve como
+  «Fructificación, 2.ª vuelta» en la tarjeta, el diario, el calendario, la línea de vida
+  y los próximos pasos del panel. La predefinida «Gírgola por oleadas» es el ejemplo:
+  fructificación → cosecha → una semana de reposo → otra fructificación, hasta tres, y
+  la tercera cosecha (o «Terminar ya», a mano) lleva a «Bloque agotado». El formulario de
+  `/recetas` aún no edita las ramas (llega con el editor visual): en una receta propia con
+  ramas las conserva mientras no cambie su número de fases. Cada fase puede llevar además sus **tareas plantilla**, que se
   crean solas al entrar el cultivo en ella (ver «Tareas»); en el formulario van plegadas
   dentro de cada fase, y en la ficha, bajo la fase. La receta se copia al cultivo al empezarlo (el nombre en
   `cultivos.receta` y cada fase en su programación): editarla o borrarla después no

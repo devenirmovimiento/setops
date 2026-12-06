@@ -30,7 +30,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import type { Programacion } from "./programaciones";
-import { listarRecetas, type PlantillaTarea } from "./recetas";
+import { listarRecetas, nodoDe, type PlantillaTarea } from "./recetas";
 import { crearTarea, inicioDelDia, sumarDias, type TareaConNombres } from "./tareas";
 
 export interface TareasDeFase {
@@ -124,7 +124,7 @@ export function crearTareasDeFase(
  * Nada si la programación no es de una receta.
  */
 export function tareasAlEntrarEnFase(
-  p: Pick<Programacion, "id" | "cultivo_id" | "fase" | "cuando">,
+  p: Pick<Programacion, "id" | "cultivo_id" | "fase" | "cuando"> & Partial<Pick<Programacion, "nodo" | "receta">>,
   zona: string,
   ahora_s: number = Math.floor(Date.now() / 1000),
   db: DatabaseSync = dbCompartida(),
@@ -133,6 +133,8 @@ export function tareasAlEntrarEnFase(
   const cultivo = db.prepare("SELECT receta FROM cultivos WHERE id = ?").get(p.cultivo_id) as { receta: string | null } | undefined;
   if (!cultivo) return NADA;
   const receta = cultivo.receta === null ? undefined : listarRecetas(db).find((r) => r.nombre === cultivo.receta);
-  const fase = receta?.fases.find((f) => f.nombre === p.fase) ?? { nombre: p.fase, tareas: [] };
+  // La fase por su nodo en el grafo de la receta (o, en los cambios anteriores, por su nombre).
+  const nodo = receta ? nodoDe({ fase: p.fase, nodo: p.nodo ?? null, receta: p.receta ?? null }, receta) : null;
+  const fase = (nodo !== null ? receta?.fases[nodo] : undefined) ?? { nombre: p.fase, tareas: [] };
   return crearTareasDeFase(p.cultivo_id, fase, p.cuando, p.id, zona, ahora_s, db);
 }

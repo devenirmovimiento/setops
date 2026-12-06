@@ -16,6 +16,9 @@
 // - Al llegar a un cambio de fase de receta (aplicado, solo anotado o fallido) se crean las
 //   tareas plantilla de esa fase (src/lib/tareas-receta.ts), sin repetir las que ya creó
 //   el cambio de fase a mano.
+// - Al llegar a un cambio de fase de receta, si el cultivo ya no tiene nada más programado,
+//   se programa la siguiente transición por días de su receta (src/lib/transiciones.ts): en
+//   una receta con ramas no se puede programar todo de antemano.
 // - En una caja con varios cultivos solo aplica el perfil el que manda
 //   (src/lib/cultivos.ts). Las programaciones de los demás, al llegar su hora, solo anotan
 //   la fase en su diario: quedan `aplicada` con el detalle de por qué no se tocó la caja.
@@ -32,7 +35,9 @@ import { db as dbCompartida } from "./db";
 import { buscarEstacion, clienteDe } from "./estaciones";
 import { anotarEvento, cambiosDeConsignas } from "./eventos";
 import { listarPerfiles, type Perfil } from "./perfiles";
+import { etiquetaFase } from "./recetas";
 import { tareasAlEntrarEnFase } from "./tareas-receta";
+import { continuarRecorrido } from "./transiciones";
 import { zonaHoraria } from "./zona-horaria";
 
 export type EstadoProgramacion = "pendiente" | "aplicada" | "fallida" | "cancelada";
@@ -68,8 +73,17 @@ export interface Programacion {
   actualizada_en: number;
   /** Fase de la receta del cultivo a la que corresponde, o `null` si se programó a mano. */
   fase: string | null;
-  /** Días que dura esa fase según la receta; `null` sin receta o en una última fase sin fin. */
+  /** Días que dura esa fase según la receta; `null` sin receta o en una fase sin fin. */
   fase_dias: number | null;
+  /**
+   * Nodo de la receta (posición de la fase, desde 0) al que entra el cultivo. `null` en las
+   * programadas a mano y en las anteriores a las recetas con ramas: entonces se busca por `fase`.
+   */
+  nodo: number | null;
+  /** Vuelta en esa fase: 1 la primera vez que el cultivo entra en ella, 2 la segunda… `null` sin fase. */
+  vuelta: number | null;
+  /** Nombre de la receta a la que pertenece la fase; `null` sin fase. */
+  receta: string | null;
   /** Segundos Unix en que se canceló desde la web y pasó a la papelera (src/lib/papelera.ts); `null` si no. */
   borrada_en: number | null;
 }
@@ -94,7 +108,11 @@ export function buscarProgramacion(id: number, db: DatabaseSync = dbCompartida()
 /** Programa un perfil para la estación de un cultivo en curso. */
 export function programar(
   cultivoId: number,
-  datos: { perfil: string; cuando: number; fase?: { nombre: string; dias: number | null } },
+  datos: {
+    perfil: string;
+    cuando: number;
+    fase?: { nombre: string; dias: number | null; nodo?: number | null; vuelta?: number; receta?: string | null };
+  },
   ahora_s: number = ahoraReal(),
   db: DatabaseSync = dbCompartida(),
 ): Programacion {
@@ -108,8 +126,8 @@ export function programar(
   if (cuando < ahora_s - HOLGURA_PASADO_S) throw new ProgramacionInvalida("La fecha y hora ya ha pasado.");
   const r = db
     .prepare(
-      `INSERT INTO programaciones (cultivo_id, perfil, perfil_nombre, cuando, creada_en, actualizada_en, fase, fase_dias)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO programaciones (cultivo_id, perfil, perfil_nombre, cuando, creada_en, actualizada_en, fase, fase_dias, nodo, vuelta, receta)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       cultivoId,
@@ -120,6 +138,9 @@ export function programar(
       ahora_s,
       datos.fase?.nombre ?? null,
       datos.fase?.dias ?? null,
+      datos.fase?.nodo ?? null,
+      datos.fase ? (datos.fase.vuelta ?? 1) : null,
+      datos.fase ? (datos.fase.receta ?? cultivo.receta ?? null) : null,
     );
   return buscarProgramacion(Number(r.lastInsertRowid), db)!;
 }
@@ -230,6 +251,13 @@ export class Planificador {
           } catch (e) {
             console.error(`[setops] No se pudieron crear las tareas de la fase «${p.fase}» (programación ${p.id}): ${(e as Error).message}`);
           }
+          // Y, si ya no le queda nada programado, la siguiente transición por días de su
+          // receta (src/lib/transiciones.ts). Las de hito o a mano esperan a que ocurran.
+          try {
+            continuarRecorrido(p, this.opciones.zona ?? zonaHoraria(), this.ahora(), db);
+          } catch (e) {
+            console.error(`[setops] No se pudo programar la fase siguiente a «${p.fase}» (programación ${p.id}): ${(e as Error).message}`);
+          }
         }
       } catch (e) {
         console.error(`[setops] Fallo al tratar la programación ${p.id}: ${(e as Error).message}`);
@@ -302,7 +330,7 @@ export class Planificador {
       }
       anotar(
         cultivo.id,
-        { tipo: "fase", texto: `${p.fase ? `${p.fase}: ` : ""}${perfil.nombre} (programado, sin cambiar las consignas: ${motivo})`, ts: ahora },
+        { tipo: "fase", texto: `${p.fase ? `${etiquetaFase(p.fase, p.vuelta)}: ` : ""}${perfil.nombre} (programado, sin cambiar las consignas: ${motivo})`, ts: ahora },
         db,
       );
       anotarEvento(
@@ -339,7 +367,11 @@ export class Planificador {
       if (!cambiarEstado(p.id, "aplicada", "", momento, db)) return "canceladas";
       this.opciones.alAplicar?.(estacion.id, nuevas);
       const retraso = momento - p.cuando >= 120 ? ` (con ${Math.round((momento - p.cuando) / 60)} min de retraso)` : "";
-      anotar(cultivo.id, { tipo: "fase", texto: `${p.fase ? `${p.fase}: ` : ""}${perfil.nombre} (programado)`, ts: momento }, db);
+      anotar(
+        cultivo.id,
+        { tipo: "fase", texto: `${p.fase ? `${etiquetaFase(p.fase, p.vuelta)}: ` : ""}${perfil.nombre} (programado)`, ts: momento },
+        db,
+      );
       anotarEvento(
         estacion.id,
         {

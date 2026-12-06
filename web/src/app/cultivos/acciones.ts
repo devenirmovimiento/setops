@@ -38,6 +38,7 @@ import {
 } from "@/lib/inventario";
 import { anotarCambioConsignas, anotarEvento } from "@/lib/eventos";
 import { cambiarFase } from "@/lib/flujo";
+import { pasarPorHito, seguirTransicion, type CambioDeFase } from "@/lib/transiciones";
 import { anotarConFotos, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
 import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
@@ -181,17 +182,35 @@ export async function cambiarDeFase(_previo: EstadoCultivo | null, datos: FormDa
     const receta = texto(datos, "receta").trim();
     if (!receta) return mal("Elige la fase.");
     const cambio = cambiarFase(entero(datos, "cultivo"), receta, entero(datos, "fase"), zonaHoraria());
-    const cultivo = buscarCultivo(cambio.cultivo_id);
     revalidatePath("/", "layout");
-    return bien(
-      `${cambio.cambiaDeReceta ? `Sigue ahora la receta «${cambio.receta.nombre}». ` : ""}Pasa a «${cambio.fase}»${
-        cultivo?.manda === 1
-          ? ": su perfil se aplica a la caja en menos de un minuto."
-          : " (comparte caja y no manda: la fase se anota en su diario, sin cambiar las consignas)."
-      }`,
-    );
+    return bien(textoCambio(cambio));
   } catch (e) {
     return error(e, "No se pudo cambiar la fase.");
+  }
+}
+
+/** «Pasa a «Reposo»: su perfil se aplica a la caja en menos de un minuto.» */
+function textoCambio(cambio: CambioDeFase): string {
+  const cultivo = buscarCultivo(cambio.cultivo_id);
+  return `${cambio.cambiaDeReceta ? `Sigue ahora la receta «${cambio.receta.nombre}». ` : ""}Pasa a «${cambio.fase}»${
+    cultivo?.manda === 1
+      ? ": su perfil se aplica a la caja en menos de un minuto."
+      : " (comparte caja y no manda: la fase se anota en su diario, sin cambiar las consignas)."
+  }`;
+}
+
+/**
+ * Sigue una salida de la fase en la que está un cultivo que espera a una persona (o a un hito,
+ * sin esperar a anotarlo): los botones de la pestaña Fases de su página.
+ */
+export async function seguirSalida(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
+  try {
+    const cambio = seguirTransicion(entero(datos, "cultivo"), entero(datos, "transicion"), zonaHoraria());
+    revalidatePath("/", "layout");
+    return bien(textoCambio(cambio));
+  } catch (e) {
+    return error(e, "No se pudo pasar de fase.");
   }
 }
 
@@ -341,12 +360,23 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
     if (pedida && !/^\d+$/.test(pedida)) return mal("La oleada tiene que ser un número entero.");
     const oleada = pedida ? Number(pedida) : undefined;
     const fotos = await fotosDelFormulario(datos);
-    anotarConFotos(cultivoId, { tipo, texto: texto(datos, "texto"), peso_g, oleada, ts }, fotos);
-    revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
+    const anotacion = anotarConFotos(cultivoId, { tipo, texto: texto(datos, "texto"), peso_g, oleada, ts }, fotos);
+    // Si es el hito de una salida de la fase en la que está (una cosecha, «primordios»…),
+    // el cultivo pasa de fase (src/lib/transiciones.ts). Lo anotado queda aunque eso falle.
+    let cambio: CambioDeFase | null = null;
+    try {
+      cambio = pasarPorHito(cultivoId, anotacion, zonaHoraria());
+    } catch (e) {
+      console.error(`[setops] No se pudo pasar de fase por la anotación ${anotacion.id}: ${(e as Error).message}`);
+    }
+    if (cambio) revalidatePath("/", "layout");
+    else revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
     return bien(
-      fotos.length === 0
-        ? "Anotado en el diario."
-        : `Anotado en el diario con ${fotos.length === 1 ? "1 foto" : `${fotos.length} fotos`}.`,
+      `${
+        fotos.length === 0
+          ? "Anotado en el diario."
+          : `Anotado en el diario con ${fotos.length === 1 ? "1 foto" : `${fotos.length} fotos`}.`
+      }${cambio ? ` ${textoCambio(cambio)}` : ""}`,
     );
   } catch (e) {
     return error(e, "No se pudo guardar la anotación.");

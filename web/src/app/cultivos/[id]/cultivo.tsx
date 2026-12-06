@@ -24,7 +24,7 @@ import { fotosDeCultivo } from "@/lib/fotos";
 import { medidasMiniatura } from "@/lib/fotos-formato";
 import { listarPerfiles } from "@/lib/perfiles";
 import { ESTADOS_PROGRAMACION, listarProgramaciones, type EstadoProgramacion } from "@/lib/programaciones";
-import { lineaDeTiempo } from "@/lib/recetas";
+import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import {
   ANOTACIONES_EN_DIARIO,
   PAGINAS_CULTIVO,
@@ -54,6 +54,7 @@ import { borrar, borrarAnotacion, borrarFoto, cancelarFase } from "../acciones";
 import {
   BotonMandar,
   FormularioCambioFase,
+  FormularioSalidas,
   FormularioAnotacion,
   FormularioCierre,
   FormularioTraslado,
@@ -176,7 +177,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   );
   // El clima del cultivo (consultas agregadas sobre sus lecturas) solo se calcula en profundidad.
   const clima = pintadas.has("clima") ? climaCultivoEnCache(cultivo, anotaciones, ahora_s) : null;
-  const linea = enCurso ? lineaDeTiempo(programaciones, ahora_s, zona) : null;
+  // Con su receta: en qué fase del grafo está y qué salidas esperan a un hito o a alguien.
+  const linea = enCurso ? lineaDeTiempo(programaciones, ahora_s, zona, recetaPorNombre(cultivo.receta)) : null;
   // Su línea de vida (pestaña «Rendimiento y clima»): una consulta de clima por día vivido.
   const vida = pintadas.has("vida") ? lineaDeVida(cultivo, ahora_s, zona) : null;
   // Propuesta: la fecha de la siguiente fase de la receta; sin ella, a los 14 días del inicio
@@ -475,14 +477,10 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 nombre={flujo.receta.nombre}
                 actual={flujo.actual}
                 arrastrable
-                nodos={flujo.receta.fases.map((f, indice) => ({
-                  indice,
-                  nombre: f.nombre,
-                  dias: f.dias,
-                  perfil: f.perfil,
-                  perfil_nombre: flujo.perfiles.get(f.perfil) ?? "perfil que ya no existe",
+                nodos={flujo.nodos.map((n) => ({
+                  ...n,
                   cultivos:
-                    indice === flujo.actual
+                    n.indice === flujo.actual
                       ? [
                           {
                             id: cultivo.id,
@@ -491,12 +489,21 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                             estacion_nombre: cultivo.estacion_nombre,
                             dia: diasTranscurridos(cultivo.inicio, ahora_s, zona),
                             manda: cultivo.manda === 1,
-                            fase: linea?.actual ? { dia: linea.actual.dia, de: linea.actual.de, estado: linea.actual.estado } : null,
+                            fase: linea?.actual
+                              ? {
+                                  dia: linea.actual.dia,
+                                  de: linea.actual.de,
+                                  estado: linea.actual.estado,
+                                  vuelta: linea.actual.vuelta,
+                                  hasta: linea.actual.hasta,
+                                }
+                              : null,
                           },
                         ]
                       : [],
                 }))}
               />
+              {linea && linea.enEspera.length > 0 ? <FormularioSalidas cultivoId={cultivo.id} salidas={linea.enEspera} /> : null}
               <FormularioCambioFase
                 cultivoId={cultivo.id}
                 recetaId={flujo.receta.id}

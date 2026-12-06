@@ -15,9 +15,21 @@ import type { DatabaseSync } from "node:sqlite";
 import { buscarCultivo, diasTranscurridos, listarCultivos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { listarPerfiles } from "./perfiles";
-import { listarProgramaciones, programar, type Programacion } from "./programaciones";
-import { RecetaInvalida, buscarReceta, calendarioDeReceta, lineaDeTiempo, listarRecetas, type Receta } from "./recetas";
-import { crearTareasDeFase } from "./tareas-receta";
+import { listarProgramaciones, type Programacion } from "./programaciones";
+import {
+  RecetaInvalida,
+  buscarReceta,
+  esLineal,
+  hastaCuando,
+  lineaDeTiempo,
+  listarRecetas,
+  salidasDe,
+  textoCondicion,
+  type Receta,
+} from "./recetas";
+import { entrarEnNodo, type CambioDeFase } from "./transiciones";
+
+export type { CambioDeFase } from "./transiciones";
 
 export interface CultivoEnFlujo {
   id: number;
@@ -27,19 +39,58 @@ export interface CultivoEnFlujo {
   /** Día del cultivo, desde 0. */
   dia: number;
   manda: boolean;
-  /** Día de la fase en la que está (desde 1) y cuántos dura; `null` si no está en ninguna de la receta. */
-  fase: { dia: number; de: number | null; estado: Programacion["estado"] } | null;
+  /**
+   * Día de la fase en la que está (desde 1), cuántos dura y la vuelta (1 = la primera vez
+   * que está en ella); `null` si no está en ninguna de la receta.
+   */
+  fase: { dia: number; de: number | null; estado: Programacion["estado"]; vuelta: number; hasta: string | null } | null;
+}
+
+/** Una salida de un paso, para enseñarla en lista: «→ Reposo, al anotar una cosecha (Otra oleada)». */
+export interface SalidaFlujo {
+  a: number;
+  fase: string;
+  condicion: string;
+  rama: string;
+  max_vueltas: number | null;
 }
 
 export interface NodoFlujo {
   /** Posición de la fase en la receta, desde 0. */
   indice: number;
   nombre: string;
-  /** Días que dura; `null` en la última: hasta que se cierre el cultivo. */
+  /** Días que dura; `null` si no tiene duración (ver `hasta`). */
   dias: number | null;
+  /** Sin duración, hasta cuándo: «hasta el cierre», «hasta la cosecha»… */
+  hasta: string;
   perfil: string;
   perfil_nombre: string;
   cultivos: CultivoEnFlujo[];
+  /** Sus salidas, solo en una receta con ramas (en una lineal, cada paso va al siguiente). */
+  salidas: SalidaFlujo[];
+}
+
+/** Los pasos de una receta, sin cultivos. */
+export function nodosDeReceta(receta: Receta, perfiles: Map<string, string>): NodoFlujo[] {
+  const lineal = esLineal(receta);
+  return receta.fases.map((f, indice) => ({
+    indice,
+    nombre: f.nombre,
+    dias: f.dias,
+    hasta: hastaCuando(receta, indice),
+    perfil: f.perfil,
+    perfil_nombre: perfiles.get(f.perfil) ?? "perfil que ya no existe",
+    cultivos: [],
+    salidas: lineal
+      ? []
+      : salidasDe(receta, indice).map((t) => ({
+          a: t.a,
+          fase: receta.fases[t.a].nombre,
+          condicion: textoCondicion(t, receta.fases),
+          rama: t.nombre,
+          max_vueltas: t.max_vueltas,
+        })),
+  }));
 }
 
 export interface CarrilFlujo {
@@ -72,14 +123,7 @@ export function flujoDeCultivos(ahora_s: number, zona: string, db: DatabaseSync 
       receta.id,
       {
         receta,
-        nodos: receta.fases.map((f, indice) => ({
-          indice,
-          nombre: f.nombre,
-          dias: f.dias,
-          perfil: f.perfil,
-          perfil_nombre: perfiles.get(f.perfil) ?? "perfil que ya no existe",
-          cultivos: [],
-        })),
+        nodos: nodosDeReceta(receta, perfiles),
         sinFase: [],
         cultivos: 0,
       },
@@ -87,7 +131,8 @@ export function flujoDeCultivos(ahora_s: number, zona: string, db: DatabaseSync 
   );
   const sinReceta: CultivoEnFlujo[] = [];
   for (const c of listarCultivos({}, db).filter((x) => x.fin === null)) {
-    const linea = lineaDeTiempo(listarProgramaciones(c.id, db), ahora_s, zona);
+    const receta = recetaDelCultivo(c, recetas);
+    const linea = lineaDeTiempo(listarProgramaciones(c.id, db), ahora_s, zona, receta);
     const enFlujo = (conFase: boolean): CultivoEnFlujo => ({
       id: c.id,
       nombre: c.nombre,
@@ -95,16 +140,18 @@ export function flujoDeCultivos(ahora_s: number, zona: string, db: DatabaseSync 
       estacion_nombre: c.estacion_nombre,
       dia: diasTranscurridos(c.inicio, ahora_s, zona),
       manda: c.manda === 1,
-      fase: conFase && linea?.actual ? { dia: linea.actual.dia, de: linea.actual.de, estado: linea.actual.estado } : null,
+      fase:
+        conFase && linea?.actual
+          ? { dia: linea.actual.dia, de: linea.actual.de, estado: linea.actual.estado, vuelta: linea.actual.vuelta, hasta: linea.actual.hasta }
+          : null,
     });
-    const receta = recetaDelCultivo(c, recetas);
     const carril = receta ? carriles.get(receta.id) : undefined;
     if (!carril) {
       sinReceta.push(enFlujo(false));
       continue;
     }
     carril.cultivos += 1;
-    const nodo = linea?.actual ? carril.nodos.find((n) => n.nombre === linea.actual!.nombre) : undefined;
+    const nodo = linea?.actual?.nodo != null ? carril.nodos[linea.actual.nodo] : undefined;
     if (nodo) nodo.cultivos.push(enFlujo(true));
     else carril.sinFase.push(enFlujo(false));
   }
@@ -121,25 +168,18 @@ export function flujoDelCultivo(
   ahora_s: number,
   zona: string,
   db: DatabaseSync = dbCompartida(),
-): { receta: Receta; actual: number | null; perfiles: Map<string, string> } | null {
+): { receta: Receta; actual: number | null; vuelta: number | null; perfiles: Map<string, string>; nodos: NodoFlujo[] } | null {
   const receta = recetaDelCultivo(cultivo, listarRecetas(db));
   if (!receta) return null;
-  const linea = lineaDeTiempo(listarProgramaciones(cultivo.id, db), ahora_s, zona);
-  const indice = linea?.actual ? receta.fases.findIndex((f) => f.nombre === linea.actual!.nombre) : -1;
-  return { receta, actual: indice >= 0 ? indice : null, perfiles: new Map(listarPerfiles(db).map((p) => [p.id, p.nombre])) };
-}
-
-export interface CambioDeFase {
-  cultivo_id: number;
-  receta: Receta;
-  /** La fase a la que pasa. */
-  fase: string;
-  /** Cambios de fase pendientes que se han cancelado. */
-  canceladas: number;
-  /** Los que quedan programados: el de la fase nueva (para ya) y los siguientes. */
-  programadas: Programacion[];
-  /** El cultivo seguía otra receta (o ninguna) y pasa a seguir esta. */
-  cambiaDeReceta: boolean;
+  const linea = lineaDeTiempo(listarProgramaciones(cultivo.id, db), ahora_s, zona, receta);
+  const perfiles = new Map(listarPerfiles(db).map((p) => [p.id, p.nombre]));
+  return {
+    receta,
+    actual: linea?.actual?.nodo ?? null,
+    vuelta: linea?.actual?.nodo != null ? linea.actual.vuelta : null,
+    perfiles,
+    nodos: nodosDeReceta(receta, perfiles),
+  };
 }
 
 /**
@@ -162,38 +202,5 @@ export function cambiarFase(
   if (!Number.isInteger(indice) || indice < 0 || indice >= receta.fases.length) {
     throw new RecetaInvalida("Esa fase no es de la receta.");
   }
-  const perfiles = new Set(listarPerfiles(db).map((p) => p.id));
-  const resto = receta.fases.slice(indice);
-  const sinPerfil = resto.find((f) => !perfiles.has(f.perfil));
-  if (sinPerfil) {
-    throw new RecetaInvalida(
-      `La receta «${receta.nombre}» usa en la fase «${sinPerfil.nombre}» un perfil que ya no existe. Corrígela en Recetas.`,
-    );
-  }
-  db.exec("SAVEPOINT cambio_de_fase");
-  try {
-    const canceladas = Number(
-      db
-        .prepare(
-          `UPDATE programaciones SET estado = 'cancelada', detalle = 'Cancelada al cambiar de fase a mano.', actualizada_en = ?
-            WHERE cultivo_id = ? AND estado = 'pendiente'`,
-        )
-        .run(ahora_s, cultivoId).changes,
-    );
-    const cambiaDeReceta = cultivo.receta !== receta.nombre;
-    if (cambiaDeReceta) db.prepare("UPDATE cultivos SET receta = ? WHERE id = ?").run(receta.nombre, cultivoId);
-    // La fase nueva empieza ahora; las siguientes, a las 9:00 del día que toque contando desde hoy.
-    const programadas = calendarioDeReceta(resto, ahora_s, zona).map((f, i) =>
-      programar(cultivoId, { perfil: f.perfil, cuando: i === 0 ? ahora_s : f.empieza, fase: { nombre: f.nombre, dias: f.dias } }, ahora_s, db),
-    );
-    // Las tareas de la fase en la que entra, al momento (el planificador, al aplicar el
-    // primer cambio, ve que ya están y no las repite).
-    crearTareasDeFase(cultivoId, resto[0], ahora_s, programadas[0].id, zona, ahora_s, db);
-    db.exec("RELEASE cambio_de_fase");
-    return { cultivo_id: cultivoId, receta, fase: resto[0].nombre, canceladas, programadas, cambiaDeReceta };
-  } catch (e) {
-    db.exec("ROLLBACK TO cambio_de_fase");
-    db.exec("RELEASE cambio_de_fase");
-    throw e;
-  }
+  return entrarEnNodo(cultivoId, receta, indice, zona, ahora_s, db);
 }

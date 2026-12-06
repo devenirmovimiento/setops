@@ -151,7 +151,7 @@ describe("migración de la papelera", () => {
       INSERT INTO anotaciones (cultivo_id, ts, tipo, texto) VALUES (1, 2, 'nota', 'hola');
       INSERT INTO tareas (tipo, titulo, creada_en) VALUES ('general', 'Barrer', 3);
     `);
-    expect(aplicarMigraciones(vieja)).toEqual([25, 26, 27, 28, 29, 30]);
+    expect(aplicarMigraciones(vieja)).toEqual([25, 26, 27, 28, 29, 30, 31]);
     expect(tareasPendientes({}, vieja).map((t) => [t.titulo, t.borrada_en])).toEqual([["Barrer", null]]);
     expect(listarAnotaciones(1, vieja).map((a) => [a.texto, a.borrada_en])).toEqual([["hola", null]]);
     expect(listarPapelera(AHORA, vieja).total).toBe(0);

@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Recetas con ramas, bucles y condiciones de paso: una receta es un grafo de fases con
+  transiciones por días, a mano o al anotar un hito (una cosecha, o una anotación de un
+  tipo o con una marca como «primordios»); una fase puede tener varias salidas y volver a
+  una anterior con un máximo de vueltas. El planificador programa solo el camino por días
+  y lo demás se resuelve al anotar o al pulsar; el cultivo guarda su fase y su vuelta
+  («Fructificación, 2.ª vuelta»). Nueva predefinida «Gírgola por oleadas». Las recetas y
+  los cultivos que ya había siguen igual (migración 31).
 - Calendario (`/calendario`, en «Cultivo»): todo lo que tiene fecha, junto, cada tipo con
   su icono, su nombre y su color: cambios de fase programados y, de fondo, la fase de cada
   cultivo; tareas con fecha (vencidas destacadas) y las próximas repeticiones previstas;

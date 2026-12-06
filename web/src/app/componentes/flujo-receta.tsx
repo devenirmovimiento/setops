@@ -7,8 +7,8 @@ import Link from "./enlace";
 import type { CultivoEnFlujo, NodoFlujo } from "@/lib/flujo";
 import { Insignia } from "./compartidos";
 
-function duracion(dias: number | null): string {
-  return dias === null ? "hasta el cierre" : dias === 1 ? "1 día" : `${dias} días`;
+function duracion(dias: number | null, hasta: string): string {
+  return dias === null ? hasta : dias === 1 ? "1 día" : `${dias} días`;
 }
 
 /** La tarjeta de un cultivo dentro de una fase. `arrastrable`: se puede llevar a otra fase. */
@@ -37,6 +37,8 @@ export function TarjetaCultivoFlujo({
       <span className="meta">
         {cultivo.estacion_nombre} · día {cultivo.dia}
         {cultivo.fase ? ` · día ${cultivo.fase.dia}${cultivo.fase.de !== null ? ` de ${cultivo.fase.de}` : ""} de la fase` : ""}
+        {cultivo.fase && cultivo.fase.vuelta > 1 ? ` · ${cultivo.fase.vuelta}.ª vuelta` : ""}
+        {cultivo.fase?.hasta ? ` · ${cultivo.fase.hasta}` : ""}
       </span>
       {cultivo.fase?.estado === "pendiente" ? (
         <Insignia tono="aviso">el perfil aún no se ha aplicado</Insignia>
@@ -83,8 +85,20 @@ export function FlujoReceta({
             <strong>{n.nombre}</strong>
           </div>
           <span className="meta">
-            {duracion(n.dias)} · perfil «{n.perfil_nombre}»
+            {duracion(n.dias, n.hasta)} · perfil «{n.perfil_nombre}»
           </span>
+          {n.salidas.length > 0 ? (
+            // Receta con ramas: sus salidas en lista (el dibujo con ramas es cosa del editor).
+            <ul className="salidas-flujo" aria-label={`Salidas de ${n.nombre}`}>
+              {n.salidas.map((t, k) => (
+                <li key={k} className="meta" data-salida={t.fase}>
+                  {t.a <= n.indice ? "↺" : "→"} {t.fase}, {t.condicion}
+                  {t.rama ? ` («${t.rama}»)` : ""}
+                  {t.max_vueltas !== null ? `, hasta ${t.max_vueltas} ${t.max_vueltas === 1 ? "vez" : "veces"}` : ""}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {n.cultivos.length > 0 ? (
             <ul className="cultivos-flujo">
               {n.cultivos.map((c) => (
