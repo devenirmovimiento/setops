@@ -812,6 +812,57 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 36,
+    nombre: "reglas",
+    sql: `
+      -- Reglas definidas por la persona (src/lib/reglas.ts): «cuando pase esto, haz esto».
+      -- Una condición y una o varias acciones (crear una tarea, mandar un aviso, anotar en el
+      -- diario), nunca de control. Ámbito: una caja (estacion_id), un cultivo (cultivo_id) o
+      -- todos (los dos NULL). La condición y las acciones van en JSON.
+      CREATE TABLE reglas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL,
+        activa INTEGER NOT NULL DEFAULT 1 CHECK (activa IN (0, 1)),
+        estacion_id INTEGER REFERENCES estaciones(id) ON DELETE CASCADE,
+        cultivo_id INTEGER REFERENCES cultivos(id) ON DELETE CASCADE,
+        condicion TEXT NOT NULL,
+        acciones TEXT NOT NULL,
+        -- Tiempo mínimo entre dos disparos para la misma caja o cultivo, en minutos.
+        espera_min INTEGER NOT NULL DEFAULT 60 CHECK (espera_min BETWEEN 0 AND 10080),
+        -- Segundos Unix. vigente_desde: desde cuándo cuenta lo que pasa (alta, edición o
+        -- reanudación); lo anterior no la dispara.
+        creada_en INTEGER NOT NULL,
+        actualizada_en INTEGER NOT NULL,
+        vigente_desde INTEGER NOT NULL,
+        CHECK (estacion_id IS NULL OR cultivo_id IS NULL)
+      );
+      -- Estado de cada regla para cada caja o cultivo (sujeto 'e:<id>' o 'c:<id>'; '*' guarda
+      -- el último suceso visto): si está armada (puede dispararse) o espera a que su condición
+      -- deje de cumplirse, su último disparo y la marca de lo último que la disparó.
+      CREATE TABLE regla_estados (
+        regla_id INTEGER NOT NULL REFERENCES reglas(id) ON DELETE CASCADE,
+        sujeto TEXT NOT NULL,
+        armada INTEGER NOT NULL DEFAULT 1 CHECK (armada IN (0, 1)),
+        ultimo_disparo INTEGER,
+        marca TEXT,
+        PRIMARY KEY (regla_id, sujeto)
+      );
+      -- Registro de disparos: cuándo, sobre qué, con qué valor y qué hizo cada acción.
+      CREATE TABLE regla_disparos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        regla_id INTEGER NOT NULL REFERENCES reglas(id) ON DELETE CASCADE,
+        ts INTEGER NOT NULL,
+        sujeto TEXT NOT NULL,
+        estacion_id INTEGER REFERENCES estaciones(id) ON DELETE SET NULL,
+        cultivo_id INTEGER REFERENCES cultivos(id) ON DELETE SET NULL,
+        valor TEXT NOT NULL DEFAULT '',
+        -- Lista JSON de { accion, ok, detalle }.
+        resultados TEXT NOT NULL DEFAULT '[]'
+      );
+      CREATE INDEX regla_disparos_regla ON regla_disparos (regla_id, ts DESC, id DESC);
+    `,
+  },
 ];
 
 /**

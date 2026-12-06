@@ -1,0 +1,122 @@
+/* 5. Páginas · Reglas (/reglas, /reglas/nueva y la ficha de cada una): la lista de reglas,
+   las plantillas, los dos bloques del editor (cuándo y qué hace), el ensayo contra el
+   histórico y el registro de disparos. */
+
+.lista-reglas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: var(--espacio-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjeta-regla {
+  display: grid;
+  gap: var(--espacio-3);
+  align-content: start;
+  padding: var(--espacio-5);
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.tarjeta-regla[data-activa="0"] {
+  border-style: dashed;
+}
+
+.tarjeta-regla p,
+.tarjeta-regla h3 {
+  margin: 0;
+}
+
+.titulo-regla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.tarjeta-regla .suave {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.acciones-regla,
+.lista-ensayo,
+.resultados-disparo {
+  display: grid;
+  gap: var(--espacio-2);
+  margin: 0;
+  padding-left: var(--espacio-6);
+}
+
+.resultados-disparo {
+  padding-left: 0;
+  list-style: none;
+}
+
+.plantillas-regla {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plantillas-regla a {
+  display: inline-block;
+  padding: var(--espacio-2) var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pildora);
+  background: var(--papel);
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.plantillas-regla a:hover {
+  border-color: var(--musgo);
+}
+
+.editor-regla {
+  display: grid;
+  gap: var(--espacio-5);
+}
+
+.bloque-regla {
+  display: grid;
+  gap: var(--espacio-4);
+  margin: 0;
+  padding: var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.bloque-regla legend {
+  padding: 0 var(--espacio-2);
+  font-weight: 600;
+}
+
+.bloque-regla .ayuda {
+  margin: 0;
+}
+
+.accion-regla {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.editor-regla .campo-ancho {
+  grid-column: 1 / -1;
+}
+
+.ensayo-regla {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.ensayo-regla p {
+  margin: 0;
+}

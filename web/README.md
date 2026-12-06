@@ -462,7 +462,7 @@ de lo que se toca de vez en cuando:
 |---|---|---|
 | **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Calendario (`/calendario`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`), Gráficas (`/graficas`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar; y el explorador de gráficas de todas a la vez («Explorador de gráficas», abajo) |
-| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, las reglas («cuando pase esto, haz esto»), el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
 **Buscar (Ctrl+K).** Arriba de la barra está «Buscar», que abre la **paleta de comandos**
 (`src/app/componentes/paleta.tsx`); también se abre desde cualquier página con Ctrl+K (⌘K
@@ -2157,7 +2157,7 @@ ninguno la web no hace ninguna petición saliente** y las alertas se siguen vien
 | Variable | Canal | Qué se envía |
 |---|---|---|
 | `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave, `low` en el informe semanal y en el resumen de tareas) y `Tags` |
-| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe` o `tareas`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen diario de tareas lleva `alerta` y `estacion` a `null` y `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`) |
+| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe`, `tareas` o `regla`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen diario de tareas lleva `alerta` y `estacion` a `null` y `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`); el aviso de una regla lleva `alerta` a `null`, `estacion` (la caja, o la del cultivo) y `regla` (`id`, `nombre` y `ruta`) |
 | `SETOPS_TELEGRAM_TOKEN` y `SETOPS_TELEGRAM_CHAT` | Bot de Telegram (hacen falta las dos) | `sendMessage` al chat, con título y texto |
 
 La web es local y no necesita ningún servicio en la nube: **ntfy.sh y Telegram son
@@ -2177,6 +2177,56 @@ registro: solo el nombre del canal y el código del error. El botón **Enviar no
 de prueba** del apartado «Alertas» de **Sistema** (`/sistema`) manda un mensaje por cada canal
 configurado y dice cuál ha ido bien. Las variables se leen al arrancar: tras cambiarlas,
 reinicia la web.
+
+### Reglas
+
+Las alertas de arriba son fijas; las **reglas** (`/reglas`, en «Mantenimiento y
+configuración»; `src/lib/reglas.ts`, tablas `reglas`, `regla_estados` y `regla_disparos`,
+migración 36) las define la persona: «cuando pase esto, haz esto». Se editan con un
+formulario (cuándo, dónde y qué hace), sin lenguaje de programación.
+
+- **Cuándo** (una condición por regla): una medida (humedad, temperatura, CO₂, VPD o
+  temperatura del sustrato) por encima o por debajo de un valor, o fuera de consigna (con la
+  consigna de cada minuto; el VPD y el sustrato no tienen), **durante** un tiempo; una salida
+  (atomizador A o B, ventilador, calentador) encendida más de un tiempo (encendida al menos
+  medio minuto de cada minuto) o sin encenderse en un periodo (hasta 7 días); un suceso (la caja
+  deja de responder, se reinicia o se queda sin agua, que salen del registro de eventos; el
+  cultivo entra en una fase, o se anota una cosecha o una incidencia, que salen del diario);
+  un cultivo que lleva N días en una fase; o N días después del inicio del cultivo o de entrar
+  en una fase. La fase se busca por parte de su nombre, sin tildes ni mayúsculas.
+- **Dónde**: una caja, un cultivo o todos. Una condición de caja con un cultivo de ámbito
+  mira la caja en la que está; una de cultivo con una caja, sus cultivos en curso.
+- **Qué hace** (una o varias): crear una tarea (con un texto, un tipo y un plazo en días),
+  mandar un aviso por los canales de arriba (`tipo: "regla"`) y anotar una nota en el diario
+  del cultivo (o de los cultivos en curso de la caja), con la etiqueta «regla». Los textos
+  admiten `{caja}`, `{cultivo}`, `{valor}` y `{regla}`. **Una regla no puede encender ni
+  apagar actuadores ni cambiar consignas**: el control vive en la caja y sus salvaguardas no se
+  rodean desde la web. No hay acción de control ni se va a añadir.
+- **No se repite**: las de medida y salida se disparan al cumplirse y no vuelven a hacerlo
+  hasta que la condición deja de cumplirse con un **margen** (la medida vuelve al lado bueno al
+  menos ese margen: 2 % de humedad, 0,5 °C, 100 ppm de CO₂, 0,05 kPa de VPD por defecto, y se
+  cambia en el editor) y se vuelve a cumplir. Las demás, una vez por cada suceso, cada entrada
+  en una fase o cada fecha. Además, un **tiempo mínimo entre disparos** para la misma caja o
+  cultivo (60 min por defecto).
+- Solo cuenta lo que pasa desde que se crea, se edita o se reanuda: una regla nueva no se
+  dispara por los sucesos ni las fechas de antes. Una medida que ya lleva el tiempo pedido
+  fuera sí, porque la condición se cumple ahora.
+- Medidas y salidas salen de las lecturas por minuto guardadas, no del estado en vivo: hace
+  falta dato en el 80 % de los minutos y una lectura de los últimos 3 min (con la caja caída
+  no se disparan ni se rearman).
+- Las evalúa el recolector tras su vuelta, **como mucho una vez por minuto** y solo en el
+  proceso que tiene el cerrojo de `src/lib/lider.ts`. Con `SETOPS_RECOLECTOR=no` no se
+  evalúan.
+- **Registro**: cada disparo queda en la ficha de la regla (`/reglas/<id>`) con cuándo, en qué
+  caja o cultivo, el valor y qué hizo cada acción; un aviso sin canales o con un canal caído
+  sale como «Falló» con el motivo (sin reintentos). Se guardan los últimos 500 de cada regla.
+- Se pueden **pausar**, **duplicar** (la copia queda en pausa) y **probar**: «Probar con los
+  últimos 7 días» la evalúa contra el histórico con la misma lógica, con las cajas y los
+  cultivos de ahora, sin crear ni mandar ni anotar nada (también desde el editor, sin
+  guardarla). Borrar una regla se lleva su registro y pide confirmación; lo que ya creó se
+  queda.
+- Plantillas de partida en `/reglas`: «CO₂ alto media hora → aviso», «tercer día de
+  incubación → tarea de revisar» y «cosecha anotada → tarea de rehidratar a los 2 días».
 
 ### Informe semanal
 
@@ -2565,6 +2615,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
+| `src/lib/reglas.ts`, `src/lib/reglas-formato.ts`, `src/lib/reglas-formulario.ts`, `src/app/reglas/` | Reglas de la persona: condiciones, ámbito y acciones (tarea, aviso, anotar; ninguna de control), el motor que las evalúa tras el recolector, el registro de disparos y el ensayo contra el histórico (`reglas-formato.ts`, sin base de datos: lo usa también el editor), el formulario y las páginas |
 | `src/lib/tareas-receta.ts` | Tareas de las recetas: las plantillas de una fase se crean al entrar el cultivo en ella (al empezarlo, a mano o por el planificador), sin duplicarse, y las de la fase anterior que aún no tocan van a la papelera |
 | `src/lib/calendario.ts`, `src/lib/ical.ts`, `src/lib/calendario-ics.ts`, `src/app/calendario/`, `src/app/api/v1/calendario.ics/` | Calendario: los eventos con fecha de cada fuente, por día de la zona (`calendario.ts`), la página con sus vistas, sus paneles y el arrastre de tareas, y el iCal con su acceso por token (`ical.ts`, `calendario-ics.ts`) |
 | `src/lib/resumen-tareas.ts` | Resumen diario de tareas por los canales de alerta: la hora elegida en `/sistema`, una vez al día y solo si hay vencidas o para hoy |

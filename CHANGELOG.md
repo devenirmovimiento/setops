@@ -11,6 +11,17 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Reglas (`/reglas`): «cuando pase esto, haz esto», definidas por la persona con un
+  formulario. Condición: una medida por encima o por debajo de un valor, o fuera de consigna,
+  durante un tiempo; una salida encendida más de un tiempo o sin encenderse; un suceso (caja
+  sin respuesta, reinicio, sin agua, entrada en una fase, cosecha, incidencia); N días en una
+  fase; o N días desde el inicio del cultivo o de una fase. Ámbito: una caja, un cultivo o
+  todos. Acciones: crear una tarea, mandar un aviso por los canales o anotar en el diario;
+  ninguna enciende, apaga ni cambia consignas. No se repiten hasta que la condición deja de
+  cumplirse con un margen, más un tiempo mínimo entre disparos; cada disparo queda en su
+  registro. Se pausan, se duplican y se prueban contra los últimos 7 días sin ejecutar nada,
+  con tres plantillas de partida. Las evalúa el recolector una vez por minuto, solo en el
+  proceso que tiene el cerrojo. Migración 36.
 - Ciclo día y noche de consignas: un perfil propio puede llevar una variante de noche con sus
   horas (en `SETOPS_TZ`), y el planificador pone a cada hora la que toca en la caja cuyo
   cultivo manda, por estado (se recupera tras reiniciar la web y no repite escrituras) y con un

@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { motorAlertas, type MotorAlertas } from "./alertas";
+import { motorReglas, type MotorReglas } from "./reglas";
 import { anotarArranques } from "./arranques";
 import { PAUSA_MAXIMA_S } from "./api-estacion/pausa";
 import {
@@ -229,6 +230,11 @@ export interface OpcionesRecolector {
   /** Motor de alertas al que se pasa el estado en cada vuelta. Sin él no hay alertas. */
   alertas?: MotorAlertas;
   /**
+   * Reglas de la persona (src/lib/reglas.ts): se evalúan tras cada vuelta, como mucho una vez
+   * por minuto, solo en el proceso que sondea. Sin él no se evalúan.
+   */
+  reglas?: MotorReglas;
+  /**
    * Repartir el trabajo con otros procesos sobre la misma base (src/lib/lider.ts): solo
    * el que tiene el cerrojo sondea en cada vuelta, guarda lecturas, anota eventos y evalúa
    * alertas. Lo usa el recolector del proceso; los tests lo activan cuando lo prueban.
@@ -279,6 +285,7 @@ export class Recolector {
   private readonly ahora: () => number;
   private readonly opcionesCliente: OpcionesCliente;
   private readonly alertas: MotorAlertas | null;
+  private readonly reglas: MotorReglas | null;
   private readonly liderazgo: boolean;
   readonly instancia: string;
   /** Si en la última vuelta este proceso tenía el cerrojo. */
@@ -289,6 +296,7 @@ export class Recolector {
     this.ahora = opciones.ahora ?? Date.now;
     this.opcionesCliente = { timeoutMs: TIMEOUT_PETICION_MS, ...opciones.cliente };
     this.alertas = opciones.alertas ?? null;
+    this.reglas = opciones.reglas ?? null;
     this.liderazgo = opciones.liderazgo ?? false;
     this.instancia = opciones.instancia ?? randomUUID();
   }
@@ -906,6 +914,10 @@ export class Recolector {
     }
     await Promise.all(estaciones.map((e) => this.sondearEstacion(e)));
     this.vigilarAlertas(estaciones);
+    // Las reglas leen las lecturas que se acaban de guardar; sus avisos salen sin esperarlos.
+    if (this.reglas) {
+      void this.reglas.vuelta(this.ahora()).catch((e: unknown) => console.warn(`[setops] Fallo en las reglas: ${(e as Error).message}`));
+    }
   }
 
   /**
@@ -945,7 +957,7 @@ const global_ = globalThis as unknown as { __setopsRecolector?: Recolector };
 
 /** Recolector compartido del proceso (sobrevive a la recarga en caliente de `next dev`). */
 export function recolector(): Recolector {
-  global_.__setopsRecolector ??= new Recolector({ alertas: motorAlertas(), liderazgo: true });
+  global_.__setopsRecolector ??= new Recolector({ alertas: motorAlertas(), reglas: motorReglas(), liderazgo: true });
   return global_.__setopsRecolector;
 }
 

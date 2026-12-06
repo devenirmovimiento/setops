@@ -8,7 +8,8 @@
 // - «Estaciones»: cómo está cada caja ahora y su histórico (lo que se mira para controlar), y
 //   el explorador de gráficas de todas ellas.
 // - «Mantenimiento y configuración»: el mantenimiento, la configuración y el registro de
-//   cada caja, el inventario de insumos, las placas (el hardware de cada una), los informes y lo del sistema.
+//   cada caja, el inventario de insumos, las reglas («cuando pase esto, haz esto»), las placas
+//   (el hardware de cada una), los informes y lo del sistema.
 // Cada estación sale dos veces, una en cada uno de los dos últimos: son sus dos mitades
 // (src/lib/secciones-estacion.ts).
 
@@ -35,6 +36,7 @@ export const CULTIVOS_EN_LA_BARRA = 5;
 
 const FIJAS_MANTENIMIENTO: readonly EntradaNav[] = [
   { id: "inventario", texto: "Inventario", href: "/inventario", grupo: "mantenimiento" },
+  { id: "reglas", texto: "Reglas", href: "/reglas", grupo: "mantenimiento" },
   { id: "placas", texto: "Placas", href: "/placas", grupo: "mantenimiento" },
   { id: "informes", texto: "Informes", href: "/informes", grupo: "mantenimiento" },
   { id: "sistema", texto: "Sistema", href: "/sistema", grupo: "mantenimiento" },
@@ -103,6 +105,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   if (bajo(limpia, "/graficas")) return "graficas";
   if (bajo(limpia, "/informes")) return "informes";
   if (bajo(limpia, "/inventario")) return "inventario";
+  if (bajo(limpia, "/reglas")) return "reglas";
   if (bajo(limpia, "/placas")) return "placas";
   if (bajo(limpia, "/sistema") || bajo(limpia, "/cableado")) return "sistema";
   if (limpia === "/estaciones") return "todas";
@@ -119,7 +122,7 @@ export function grupoActivo(ruta: string | null | undefined): GrupoNav | null {
   const id = entradaActiva(ruta);
   if (id === null) return null;
   if (id.startsWith("estacion-") || id === "todas" || id === "graficas") return "estaciones";
-  if (id.startsWith("mantenimiento-") || id === "inventario" || id === "placas" || id === "informes" || id === "sistema") return "mantenimiento";
+  if (id.startsWith("mantenimiento-") || id === "inventario" || id === "reglas" || id === "placas" || id === "informes" || id === "sistema") return "mantenimiento";
   return "cultivo";
 }
 

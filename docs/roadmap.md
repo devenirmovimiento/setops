@@ -168,7 +168,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 ## Ola 16: control e integraciones
 
 - [x] Ciclo día y noche de consignas
-- [ ] Reglas: cuando pasa algo, crear una tarea, avisar o anotar
+- [x] Reglas: cuando pasa algo, crear una tarea, avisar o anotar
 - [ ] Actualización en vivo sin recargar (SSE)
 - [ ] API de lectura ampliada y generador de configuración para Home Assistant
 
