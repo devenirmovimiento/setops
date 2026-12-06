@@ -66,7 +66,10 @@ struct Instantanea {
   int wifi_rssi_dbm = 0;
 
   SeguimientoSensor sht45;
+  // Lo que mide el SHT45, sin corregir, y la corrección de calibración de los ajustes en
+  // uso. /api/estado publica la lectura corregida (corregir_sht45) y, aparte, la medida.
   LecturaSht45 lectura_sht45;
+  CorreccionSht45 correccion_sht45;
   SeguimientoSensor scd40;
   LecturaScd40 lectura_scd40;
   // El SCD40 aceptó la altitud y la autocalibración de los ajustes en uso.

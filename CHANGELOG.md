@@ -11,6 +11,17 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Corrección de calibración del SHT45 desde la ficha de la placa (`/placas/<id>`, al final
+  del bloque «Sensores», con un firmware 0.20.0 o posterior): un formulario para poner lo
+  que se suma a la humedad y a la temperatura, que enseña lo que mide el sensor, la
+  corrección en uso, lo que publica ya corregido y, mientras se escribe, lo que daría con
+  el valor nuevo. Con dos o más cajas da como pista la diferencia media con cada una en los
+  últimos 30 días (la del bloque «Salud»), y avisa de que lo fiable es contrastar los dos
+  sensores en el mismo aire. El cambio queda en los eventos de la estación con el valor
+  anterior y el nuevo: el histórico guarda el valor corregido, y ese evento explica el
+  escalón en la gráfica. Con un firmware anterior, la ficha dice por qué no hay formulario.
+  El simulador la reproduce (`--sin-correccion` imita un firmware sin ella y
+  `--sesgo-sht45` un sensor que mide de más).
 - Salud de cada placa a lo largo del tiempo: la ficha de `/placas/<id>` gana el bloque
   «Salud», con los últimos 30 días. Por sensor (SHT45, SCD40 y la sonda del sustrato si la
   hay), el porcentaje de lecturas válidas, los fallos y las recuperaciones que vio el
@@ -436,6 +447,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.20.0. Corrección de calibración del SHT45: dos ajustes nuevos en `/api/ajustes`,
+  `correccion_humedad_pct` (de −10 a 10 %) y `correccion_temperatura_c` (de −3 a 3 °C), con
+  un decimal y 0 de fábrica, guardados en la NVS, y la capacidad `correccion_sht45`. Lo que
+  se pone se suma a cada lectura del sensor: `/api/estado` y `/api/historial` dan el valor
+  corregido (la humedad, recortada a 0–100 %) y el lazo regula con él, desde el siguiente
+  ciclo y sin reiniciar. Lo medido sin corregir va aparte, en `sensores.sht45.medido`. Sirve
+  para igualar dos sensores que difieren unas décimas. Las salvaguardas no cambian: que el
+  sensor falle o se sature se decide con lo que mide, así que una corrección no convierte
+  una lectura inválida en válida ni mantiene encendido nada con el sensor caído. No toca el
+  SCD40. Al actualizar, las dos quedan en 0.
 - 0.19.0. Ficha de la placa: `GET /api/placa` (solo lectura, sin token) y capacidad
   `placa`. La placa se describe a sí misma: chip (modelo, revisión, núcleos, frecuencia,
   flash, partición en marcha y versión del SDK), red (IP, nombre mDNS, SSID, canal y RSSI;

@@ -34,6 +34,25 @@ struct LecturaScd40 {
   double humedad_pct = 0;
 };
 
+// Corrección de calibración del SHT45 (ajustes `correccion_humedad_pct` y
+// `correccion_temperatura_c` de /api/ajustes): lo que se suma a cada lectura válida. Dos
+// SHT45 en la misma sala pueden diferir unas décimas, y con esto se igualan. Los límites
+// son estrechos a propósito: es un ajuste fino, no una forma de tapar un sensor roto.
+constexpr double CORRECCION_HUMEDAD_MAXIMA_PCT = 10.0;
+constexpr double CORRECCION_TEMPERATURA_MAXIMA_C = 3.0;
+
+struct CorreccionSht45 {
+  double humedad_pct = 0;
+  double temperatura_c = 0;
+};
+
+// La lectura con la corrección sumada, que es la que se publica y con la que se regula.
+// La humedad se recorta a 0-100 %; todo va con un decimal. `al_limite` no cambia: la
+// saturación se decide con lo que mide el sensor. Solo vale para una lectura ya dada por
+// buena: si el sensor falla lo dice su SeguimientoSensor, que no ve la corrección, así
+// que una corrección nunca convierte una lectura inválida en válida.
+LecturaSht45 corregir_sht45(const LecturaSht45& medida, const CorreccionSht45& correccion);
+
 // Respuesta de 6 bytes del SHT45 a una medida (T, CRC, HR, CRC).
 // Devuelve Ninguno si vale; Crc o FueraDeRango si no (y no toca `lectura`).
 CodigoFallo interpretar_sht45(const uint8_t trama[6], LecturaSht45& lectura);

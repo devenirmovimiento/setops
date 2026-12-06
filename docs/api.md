@@ -156,6 +156,7 @@ para que la web no tenga que deducirlo de `version`:
 | `ventilador_pwm` | Potencia del ventilador regulable por PWM: el ajuste `ventilador_potencia_pct` de `/api/ajustes`, y `actuadores.ventilador.potencia_pct` de `GET /api/estado` dice la potencia real en vez de solo `0` o `100`. Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y el ventilador es todo o nada |
 | `polaridad` | La polaridad de cada salida es un ajuste guardado en la placa: `salidas_activas_bajo` de `/api/ajustes`. Sin ella se fija al compilar (entornos `esp32dev` y `esp32dev-reles`) y solo se ve en `actuadores.<id>.salida.activo_bajo` |
 | `prueba_fuera_de_servicio` | `POST /api/prueba` se admite también con la caja fuera de servicio (desde el 0.17.0). Sin ella responde `409 fuera_de_servicio`. |
+| `correccion_sht45` | Corrección de calibración del SHT45 (desde el 0.20.0): los ajustes `correccion_humedad_pct` y `correccion_temperatura_c` de `/api/ajustes`, que se suman a lo que mide el sensor antes de publicarlo y de regular con ello, y el grupo `sensores.sht45.medido` de `GET /api/estado`, con lo medido sin corregir. Sin ella `GET /api/ajustes` no trae esos campos, `PUT` los rechaza como desconocidos y la estación publica y regula con lo que mide el sensor, tal cual |
 
 Reglas:
 
@@ -171,8 +172,9 @@ Reglas:
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
   `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba`, `fuera_de_servicio`, `rafagas`, `historial`, `nombre`, `registro` y `placa`. Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`), un firmware anterior a las
-  ráfagas (`--sin-rafagas`), uno que no sabe cambiar el nombre (`--sin-nombre`) y uno sin
-  la ficha de la placa (`--sin-placa`).
+  ráfagas (`--sin-rafagas`), uno que no sabe cambiar el nombre (`--sin-nombre`), uno sin
+  la ficha de la placa (`--sin-placa`) y uno sin la corrección del SHT45
+  (`--sin-correccion`; con `--sesgo-sht45` su sensor mide de más, para probarla).
 
 ### `GET /api/estado`
 
@@ -328,13 +330,14 @@ fallo:
 | `wifi_rssi_dbm` | entero \| null | Intensidad de la señal WiFi |
 | `sensores.<sensor>.ok` | booleano | `false` si el sensor está caído (3 lecturas fallidas seguidas, o `saturado` desde el primer aviso) o si su última lectura válida tiene más de 30 s. Uno o dos fallos sueltos no lo cambian: mientras tanto vale la última lectura válida, nunca más vieja de 30 s |
 | `sensores.<sensor>.edad_s` | entero \| null | Segundos desde la última lectura válida; `null` si nunca la hubo |
-| `sensores.sht45.temperatura_c`, `humedad_pct` | número \| null | `null` si `ok` es `false` |
+| `sensores.sht45.temperatura_c`, `humedad_pct` | número \| null | `null` si `ok` es `false`. Con la capacidad `correccion_sht45` llevan ya sumada la corrección de calibración de `/api/ajustes` (`correccion_temperatura_c` y `correccion_humedad_pct`), con un decimal y la humedad recortada a 0–100: es el valor que se publica, el que usa el lazo (`control.*`) y el que guarda `GET /api/historial` |
+| `sensores.sht45.medido` | objeto | Lo que mide el sensor **sin corregir**: `{"temperatura_c": 21.4, "humedad_pct": 91.2}`, detrás de `edad_s` (los ejemplos de arriba no lo muestran). Con la corrección a 0 coincide con lo publicado. Los dos valen `null` si `ok` es `false`: una corrección no convierte una lectura inválida en válida, y ni el fallo del sensor ni su saturación (que se decide con lo medido) dependen de ella. Solo con la capacidad `correccion_sht45` |
 | `sensores.scd40.co2_ppm` | entero \| null | `null` si `ok` es `false` |
 | `sensores.scd40.temperatura_c`, `humedad_pct` | número \| null | Solo de contraste: el SCD40 mide mal la HR por encima del ~90 % |
 | `sensores.deposito` | objeto | Sensor opcional de nivel del depósito (interruptor de flotador), detrás de `scd40` (los ejemplos de arriba no lo muestran). Solo con la capacidad `deposito`. `instalado` es el ajuste `deposito_sensor`; `ok` es «hay agua», ya filtrado (ver «Depósito sin agua» en las salvaguardas), y `null` si la caja no lo lleva. No tiene `edad_s` ni medidas. Ejemplos: `{"instalado": true, "ok": false}`, `{"instalado": false, "ok": null}` |
 | `sensores.sustrato` | objeto | Sonda opcional de temperatura del sustrato (DS18B20 en el GPIO 4), al final de `sensores` (los ejemplos de arriba no lo muestran). **Solo sale con la capacidad `sustrato` y el ajuste `sonda_sustrato` activado**: con el ajuste apagado el estado es el de antes, sin este grupo. Es solo informativa: no entra en `control.*` y ningún actuador la mira. `ok` y `edad_s` son como los de los otros sensores (se pide una medida cada 5 s; 3 lecturas malas seguidas o 30 s sin una válida la dan por caída); `temperatura_c` es la última lectura válida en °C, `null` si `ok` es `false`. Se descartan las lecturas imposibles: −127 °C (la sonda no contesta), los 85 °C con los que arranca sin haber medido y lo que quede fuera de −55 a 125 °C. Ejemplos: `{"ok": true, "temperatura_c": 24.5625, "edad_s": 2}`, `{"ok": false, "temperatura_c": null, "edad_s": null}` |
 | `sensores.scd40.configurado` | booleano | `true` si el sensor aceptó `altitud_m` y `co2_autocalibracion` de `/api/ajustes` tal como están ahora. `false` al arrancar, durante los segundos que tarda en aplicarse un cambio y mientras el sensor no contesta: hasta entonces mide con lo que tuviera (de fábrica, altitud 0 y autocalibración activa). Solo con la capacidad `calibracion_co2`; va detrás de `edad_s` (los ejemplos de arriba no lo muestran) |
-| `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45, CO₂ del SCD40. `null` = esa variable no se controla ahora |
+| `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45 (ya corregidas, con la capacidad `correccion_sht45`), CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja: `calentador_instalado` de `/api/ajustes`). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
 | `actuadores.<id>.encendido` | booleano | Estado real de la salida |
 | `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo el ventilador lo tiene. Con la capacidad `ventilador_pwm`, encendido vale la potencia a la que gira: el ajuste `ventilador_potencia_pct` de `/api/ajustes` (de 30 a 100), sea cual sea el motivo (también en la prueba de salidas), o `100` si la salida va en un relé y no se puede regular. No cuenta el medio segundo al 100 % con el que arranca el motor en cada encendido. Sin esa capacidad es todo o nada: `0` o `100` |
@@ -988,8 +991,8 @@ Un campo desconocido (p. ej. `humedad.objetivo` sin `_pct`) es un error `422` co
 
 Lo que describe **la instalación** y no el cultivo: si la caja lleva calentador, a qué
 altitud está, si el SCD40 se autocalibra, si el depósito lleva sensor de nivel, si hay una
-sonda de temperatura en el sustrato, a qué potencia gira el ventilador y qué salidas se
-activan a nivel bajo. Se cambia al montar o mover la caja, no con
+sonda de temperatura en el sustrato, a qué potencia gira el ventilador, qué corrección de
+calibración lleva el SHT45 y qué salidas se activan a nivel bajo. Se cambia al montar o mover la caja, no con
 cada cultivo; por eso va aparte de las consignas y los perfiles de la web no lo tocan.
 Solo con la capacidad `ajustes`.
 
@@ -1006,6 +1009,8 @@ Host: setops-caja1.local
   "deposito_sensor": false,
   "sonda_sustrato": false,
   "ventilador_potencia_pct": 100,
+  "correccion_humedad_pct": 0,
+  "correccion_temperatura_c": 0,
   "salidas_activas_bajo": []
 }
 ```
@@ -1018,6 +1023,8 @@ Host: setops-caja1.local
 | `deposito_sensor` | booleano | `true` / `false` | `false` | El depósito lleva un interruptor de flotador en el GPIO 32 (cierra a masa cuando hay agua): con `true`, sin agua los atomizadores no encienden (motivo `sin_agua`, ver las salvaguardas de `/api/estado`). De fábrica apagado: en una caja sin flotador el pin se lee siempre «sin agua». Tiene efecto en el siguiente ciclo del lazo. Solo con la capacidad `deposito` |
 | `sonda_sustrato` | booleano | `true` / `false` | `false` | Hay una sonda DS18B20 en el sustrato, con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V: con `true`, `/api/estado` añade `sensores.sustrato` y, si la sonda falla, un fallo `sustrato`. Solo informa: no cambia lo que hace ningún actuador. De fábrica apagado: una caja sin sonda daría siempre fallo, y con `false` el pin ni se usa. La primera lectura llega unos segundos después de activarlo. Solo con la capacidad `sustrato` |
 | `ventilador_potencia_pct` | entero | 30 a 100, múltiplo de 5 | `100` | Potencia a la que gira el ventilador cuando el lazo lo enciende (PWM de 25 kHz en el GPIO 27). **No cambia cuándo se enciende ni cuánto**: la histéresis del CO₂, la renovación y el tiempo máximo son los mismos; solo cambia el ciclo de trabajo. En cada encendido va medio segundo al 100 % para arrancar el motor y después a este valor. Con `100` la salida no conmuta: es todo o nada, como antes. Por debajo de cierta potencia un ventilador puede no girar (se comprueba con la prueba de salidas, que usa esta potencia). Tiene efecto en el siguiente ciclo del lazo, también con el ventilador en marcha. Con el ventilador activo a nivel bajo (`salidas_activas_bajo`, un relé) se guarda pero no se aplica: gira al 100 %. Fuera del rango o con otro paso, `422` (`debe estar entre 30 y 100`, `debe ser múltiplo de 5`). Solo con la capacidad `ventilador_pwm` |
+| `correccion_humedad_pct` | número | −10 a 10, con un decimal como mucho | `0` | Corrección de calibración del SHT45: puntos de humedad relativa que se **suman** a cada lectura válida (negativo si el sensor mide de más). El resultado, recortado a 0–100 %, es lo que publica `/api/estado`, lo que guarda `/api/historial` y **con lo que regula el lazo**; lo medido sin corregir va en `sensores.sht45.medido`. Sirve para igualar dos sensores que difieren unas décimas, no para tapar uno roto: por eso el margen es estrecho. Tiene efecto en el siguiente ciclo del lazo (250 ms), sin reiniciar. Fuera del rango, `422` (`debe estar entre -10 y 10`); con más decimales, `debe tener un decimal como mucho`. No toca el SCD40 (ni su humedad de contraste ni el CO₂, que se recalibra con `POST /api/calibracion/co2`). Solo con la capacidad `correccion_sht45` |
+| `correccion_temperatura_c` | número | −3 a 3, con un decimal como mucho | `0` | Lo mismo para la temperatura del SHT45, en °C. Fuera del rango, `422` (`debe estar entre -3 y 3`). Solo con la capacidad `correccion_sht45` |
 | `salidas_activas_bajo` | lista de strings | `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`, sin repetir | `[]` | Las salidas que se activan con el pin a **nivel bajo**: módulos de relé que cierran con la entrada a masa y no traen puente H/L, con la carga en el borne **NO**. Las que no están en la lista se activan a nivel alto (MOSFET y relés normales). La lista sustituye entera a la anterior y se devuelve siempre en ese orden. Se guarda en la placa, aparte del binario: una actualización no la cambia. **Cambiarla pide la contraseña de actualización y reinicia la estación** (ver «Polaridad de las salidas», abajo). Otra cosa que no sea una lista de esos ids, `422` (`debe ser una lista con atomizador_a, atomizador_b, ventilador o calentador, sin repetir`). Solo con la capacidad `polaridad` |
 
 Con la capacidad `calibracion_co2` el firmware envía `altitud_m` y
@@ -1026,14 +1033,15 @@ cambio de ajustes y cuando el sensor se recupera de un fallo), y
 `sensores.scd40.configurado` de `/api/estado` dice si los aceptó. El sensor solo se deja
 configurar en reposo: al cambiar uno de los dos, la estación para la medida medio
 segundo, lo aplica y vuelve a arrancar; el CO₂ sigue con su última lectura y hay dato
-nuevo en unos 6 s. Cambiar solo `calentador_instalado`, `deposito_sensor`, `sonda_sustrato` o `ventilador_potencia_pct` no toca el sensor. Un firmware
+nuevo en unos 6 s. Cambiar solo `calentador_instalado`, `deposito_sensor`, `sonda_sustrato`, `ventilador_potencia_pct` o la corrección del SHT45 no toca el sensor. Un firmware
 con `ajustes` pero sin `calibracion_co2` solo guarda y devuelve esos dos campos.
 
 Un firmware anterior a esta API guardaba el calentador solo desde el portal: al
 actualizar, la estación conserva ese valor como `calentador_instalado`. Y al actualizar
 desde un firmware sin la capacidad `deposito`, sin `sustrato` o sin `ventilador_pwm`, los
 ajustes guardados se conservan, `deposito_sensor` y `sonda_sustrato` quedan en `false` y
-`ventilador_potencia_pct` en `100`. Al actualizar desde uno sin `polaridad`,
+`ventilador_potencia_pct` en `100`; desde uno sin `correccion_sht45`, las dos correcciones
+quedan en `0`. Al actualizar desde uno sin `polaridad`,
 `salidas_activas_bajo` queda con la polaridad de fábrica del binario que arranca primero
 (ver «Polaridad de las salidas»).
 
@@ -1063,6 +1071,8 @@ Respuesta `200`: los ajustes completos que quedan en uso.
   "deposito_sensor": false,
   "sonda_sustrato": false,
   "ventilador_potencia_pct": 100,
+  "correccion_humedad_pct": 0,
+  "correccion_temperatura_c": 0,
   "salidas_activas_bajo": []
 }
 ```
@@ -1071,6 +1081,16 @@ Respuesta `200`: los ajustes completos que quedan en uso.
 encendido lo apaga en el siguiente ciclo del lazo (250 ms), con
 `motivo: "no_instalado"`. Al volver a ponerlo, el lazo decide desde apagado y su tiempo
 máximo cuenta desde cero.
+
+**Corrección del SHT45 y salvaguardas**: `correccion_humedad_pct` y
+`correccion_temperatura_c` solo desplazan una lectura que el sensor ya dio por buena.
+Que el SHT45 esté `ok`, caído o saturado se decide con lo que mide, antes de corregir:
+con el sensor en fallo, atomizadores y calentador se apagan igual (`fallo_sensor`) y
+`/api/estado` da `null`, haya la corrección que haya. Los tiempos máximos tampoco
+cambian. Lo que sí cambia es el punto en el que la caja regula: con `-2` en la humedad,
+una caja que medía 90 % pasa a publicar 88 % y nebuliza hasta que el sensor mida 2
+puntos más que antes. Quien guarda histórico verá ese escalón en la gráfica en el
+momento del cambio; la web lo anota como evento de la estación.
 
 #### Polaridad de las salidas
 

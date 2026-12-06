@@ -77,6 +77,16 @@ CodigoFallo interpretar_sht45(const uint8_t trama[6], LecturaSht45& lectura) {
   return CodigoFallo::Ninguno;
 }
 
+LecturaSht45 corregir_sht45(const LecturaSht45& medida, const CorreccionSht45& correccion) {
+  LecturaSht45 corregida = medida;
+  double humedad = medida.humedad_pct + correccion.humedad_pct;
+  if (humedad < 0.0) humedad = 0.0;
+  if (humedad > 100.0) humedad = 100.0;
+  corregida.humedad_pct = un_decimal(humedad);
+  corregida.temperatura_c = un_decimal(medida.temperatura_c + correccion.temperatura_c);
+  return corregida;
+}
+
 CodigoFallo interpretar_scd40(const uint8_t trama[9], LecturaScd40& lectura) {
   if (!palabra_valida(trama) || !palabra_valida(trama + 3) || !palabra_valida(trama + 6)) {
     return CodigoFallo::Crc;

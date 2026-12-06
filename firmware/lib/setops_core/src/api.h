@@ -61,6 +61,9 @@ constexpr const char* POLARIDAD = "polaridad";
 constexpr const char* PRUEBA_FUERA_DE_SERVICIO = "prueba_fuera_de_servicio";
 // GET /api/placa: la ficha de la placa (chip, red, bus I2C, sensores, salidas y pines)
 constexpr const char* PLACA = "placa";
+// `correccion_humedad_pct` y `correccion_temperatura_c` en /api/ajustes: lo que se suma a
+// la lectura del SHT45, y `sensores.sht45.medido` (sin corregir) en GET /api/estado
+constexpr const char* CORRECCION_SHT45 = "correccion_sht45";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -77,7 +80,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::VENTILADOR_PWM,
                                              capacidad::POLARIDAD,
                                              capacidad::PRUEBA_FUERA_DE_SERVICIO,
-                                             capacidad::PLACA};
+                                             capacidad::PLACA,
+                                             capacidad::CORRECCION_SHT45};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

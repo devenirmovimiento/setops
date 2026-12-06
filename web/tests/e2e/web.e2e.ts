@@ -586,6 +586,15 @@ describe("web contra el simulador", () => {
     expect(ficha).toMatch(/<tr data-sensor="scd40" data-responde="true"/);
     expect([...ficha.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     expect(ficha).toContain(`href="/estaciones/${e.estaciones.caja2.id}/mantenimiento?vista=profundo#prueba"`);
+    // La corrección de calibración del SHT45, al final de «Sensores»: con el sensor caído no
+    // hay nada medido, pero el formulario está, con la corrección en uso (0 de fábrica).
+    expect(ficha).toContain('<h3 id="correccion">');
+    expect(ficha).toMatch(/<form[^>]*data-correccion="true"/);
+    expect(ficha).toMatch(/name="correccion_humedad_pct"[^>]*value="0"/);
+    expect(ficha).toMatch(/<tr data-variable="humedad_pct">.*?<td data-medido="true">—<\/td>/);
+    const sana = await html(`/placas/${e.estaciones.caja1.id}`);
+    expect(sana).toMatch(/<tr data-variable="humedad_pct">.*?<td data-medido="true">[\d,]+ %<\/td>/);
+    expect(sana).toMatch(/<tr data-variable="temperatura_c">.*?<td data-corregido="true">[\d,]+ °C<\/td>/);
     expect((await e.pedir("/placas/999999")).status).toBe(404);
   });
 

@@ -22,6 +22,48 @@ void poner_palabra(uint8_t* destino, uint16_t valor) {
 
 }  // namespace
 
+void test_correccion_del_sht45_se_suma_a_la_lectura() {
+  LecturaSht45 medida;
+  medida.temperatura_c = 21.4;
+  medida.humedad_pct = 88.3;
+  // Sin corrección sale lo medido, tal cual.
+  LecturaSht45 igual = corregir_sht45(medida, CorreccionSht45());
+  TEST_ASSERT_EQUAL_DOUBLE(21.4, igual.temperatura_c);
+  TEST_ASSERT_EQUAL_DOUBLE(88.3, igual.humedad_pct);
+  CorreccionSht45 correccion;
+  correccion.humedad_pct = 2.5;
+  correccion.temperatura_c = -0.3;
+  LecturaSht45 corregida = corregir_sht45(medida, correccion);
+  TEST_ASSERT_EQUAL_DOUBLE(90.8, corregida.humedad_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(21.1, corregida.temperatura_c);
+  // La medida no se toca.
+  TEST_ASSERT_EQUAL_DOUBLE(88.3, medida.humedad_pct);
+}
+
+void test_correccion_del_sht45_recorta_la_humedad_y_no_toca_el_limite() {
+  CorreccionSht45 sube;
+  sube.humedad_pct = 10.0;
+  LecturaSht45 medida;
+  medida.humedad_pct = 96.0;
+  medida.temperatura_c = 20.0;
+  LecturaSht45 corregida = corregir_sht45(medida, sube);
+  TEST_ASSERT_EQUAL_DOUBLE(100.0, corregida.humedad_pct);
+  // Llegar a 100 por la corrección no es condensación: el aviso es del sensor.
+  TEST_ASSERT_FALSE(corregida.al_limite);
+
+  CorreccionSht45 baja;
+  baja.humedad_pct = -10.0;
+  medida.humedad_pct = 4.0;
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, corregir_sht45(medida, baja).humedad_pct);
+  // Y un sensor al 100 % sigue al límite aunque la corrección lo baje: la saturación se
+  // decide con lo medido.
+  medida.humedad_pct = 100.0;
+  medida.al_limite = true;
+  corregida = corregir_sht45(medida, baja);
+  TEST_ASSERT_EQUAL_DOUBLE(90.0, corregida.humedad_pct);
+  TEST_ASSERT_TRUE(corregida.al_limite);
+}
+
 void test_crc_del_ejemplo_de_la_hoja_de_datos() {
   // Sensirion: CRC de 0xBEEF = 0x92.
   const uint8_t datos[] = {0xBE, 0xEF};
@@ -557,6 +599,8 @@ void test_escapar_html() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc_del_ejemplo_de_la_hoja_de_datos);
+  RUN_TEST(test_correccion_del_sht45_se_suma_a_la_lectura);
+  RUN_TEST(test_correccion_del_sht45_recorta_la_humedad_y_no_toca_el_limite);
   RUN_TEST(test_sht45_lectura_normal);
   RUN_TEST(test_sht45_crc_incorrecto);
   RUN_TEST(test_sht45_todo_ceros_no_pasa_por_lectura);

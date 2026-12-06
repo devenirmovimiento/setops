@@ -246,7 +246,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -256,7 +256,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(18, lista.size());
+  TEST_ASSERT_EQUAL(19, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -275,9 +275,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::POLARIDAD, lista[15].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PRUEBA_FUERA_DE_SERVICIO, lista[16].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PLACA, lista[17].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::CORRECCION_SHT45, lista[18].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -297,7 +298,7 @@ void test_estado_con_todo_en_orden() {
                   "\"wifi_rssi_dbm\":-61,"
                   "\"sensores\":{"
                   "\"sht45\":{\"ok\":true,\"temperatura_c\":21.4,\"humedad_pct\":91.2,"
-                  "\"edad_s\":2},"
+                  "\"edad_s\":2,\"medido\":{\"temperatura_c\":21.4,\"humedad_pct\":91.2}},"
                   "\"scd40\":{\"ok\":true,\"co2_ppm\":734,\"temperatura_c\":21.9,"
                   "\"humedad_pct\":88.5,\"edad_s\":3,\"configurado\":true},"
                   "\"deposito\":{\"instalado\":false,\"ok\":null}},"
@@ -337,7 +338,7 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
                   "\"wifi_rssi_dbm\":-63,"
                   "\"sensores\":{"
                   "\"sht45\":{\"ok\":false,\"temperatura_c\":null,\"humedad_pct\":null,"
-                  "\"edad_s\":74},"
+                  "\"edad_s\":74,\"medido\":{\"temperatura_c\":null,\"humedad_pct\":null}},"
                   "\"scd40\":{\"ok\":true,\"co2_ppm\":812,\"temperatura_c\":19.8,"
                   "\"humedad_pct\":86.1,\"edad_s\":4,\"configurado\":true},"
                   "\"deposito\":{\"instalado\":false,\"ok\":null}},"
@@ -585,7 +586,7 @@ void test_metodo_no_permitido_lleva_allow() {
 const char* const AJUSTES_FABRICA =
     "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
     "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}";
+    "\"ventilador_potencia_pct\":100,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}";
 
 Respuesta put_ajustes(const std::string& cuerpo, const char* tipo = "application/json") {
   return put(cuerpo, tipo, "/api/ajustes");
@@ -604,7 +605,7 @@ void test_put_ajustes_parcial() {
   const char* esperado =
       "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}";
+    "\"ventilador_potencia_pct\":100,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}";
   TEST_ASSERT_EQUAL_STRING(esperado, r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(1, ajustes_guardados);
   TEST_ASSERT_FALSE(ultimos_ajustes_guardados.calentador_instalado);
@@ -1447,13 +1448,74 @@ void test_prueba_de_un_atomizador_con_agua_o_sin_sensor_se_admite() {
   TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"atomizador_b\",\"duracion_s\":5}").codigo);
 }
 
+void test_put_ajustes_pone_la_correccion_del_sht45() {
+  Respuesta r =
+      put_ajustes("{\"correccion_humedad_pct\": -2.5, \"correccion_temperatura_c\": 0.4}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,"
+      "\"correccion_humedad_pct\":-2.5,\"correccion_temperatura_c\":0.4,"
+      "\"salidas_activas_bajo\":[]}",
+      r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL_DOUBLE(-2.5, ajustes.correccion_humedad_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.4, ultimos_ajustes_guardados.correccion_temperatura_c);
+  // Fuera de rango no cambia nada, ni lo que venía bien en la misma petición.
+  r = put_ajustes("{\"correccion_humedad_pct\": 12, \"correccion_temperatura_c\": 1}");
+  espera_error(r, 422, "ajuste_invalido");
+  JsonDocument d;
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL_STRING("correccion_humedad_pct",
+                           d["error"]["detalles"][0]["campo"].as<const char*>());
+  TEST_ASSERT_EQUAL_DOUBLE(-2.5, ajustes.correccion_humedad_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.4, ajustes.correccion_temperatura_c);
+  // No pide la contraseña de actualización, como los demás ajustes que no son la polaridad.
+  TEST_ASSERT_EQUAL(200, put_ajustes("{\"correccion_humedad_pct\": 0}").codigo);
+}
+
+void test_estado_publica_el_sht45_corregido_y_aparte_lo_medido() {
+  foto.correccion_sht45.humedad_pct = -2.5;
+  foto.correccion_sht45.temperatura_c = 0.4;
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  JsonObject sht45 = d["sensores"]["sht45"];
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 88.7, sht45["humedad_pct"].as<double>());
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 21.8, sht45["temperatura_c"].as<double>());
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 91.2, sht45["medido"]["humedad_pct"].as<double>());
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 21.4, sht45["medido"]["temperatura_c"].as<double>());
+  // El lazo usa el corregido.
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 88.7, d["control"]["humedad_pct"].as<double>());
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 21.8, d["control"]["temperatura_c"].as<double>());
+  // El SCD40 no se corrige.
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 88.5, d["sensores"]["scd40"]["humedad_pct"].as<double>());
+}
+
+void test_una_correccion_no_da_valores_con_el_sht45_caido() {
+  foto.correccion_sht45.humedad_pct = 10;
+  foto.correccion_sht45.temperatura_c = 3;
+  for (int i = 0; i < FALLOS_SEGUIDOS_PARA_CAIDO; i++) {
+    foto.sht45.fallo(foto.uptime_s, CodigoFallo::SinRespuesta);
+  }
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  JsonObject sht45 = d["sensores"]["sht45"];
+  TEST_ASSERT_FALSE(sht45["ok"].as<bool>());
+  TEST_ASSERT_TRUE(sht45["humedad_pct"].isNull());
+  TEST_ASSERT_TRUE(sht45["temperatura_c"].isNull());
+  TEST_ASSERT_TRUE(sht45["medido"]["humedad_pct"].isNull());
+  TEST_ASSERT_TRUE(sht45["medido"]["temperatura_c"].isNull());
+  TEST_ASSERT_TRUE(d["control"]["humedad_pct"].isNull());
+  TEST_ASSERT_TRUE(d["control"]["temperatura_c"].isNull());
+  TEST_ASSERT_EQUAL_STRING("sht45", d["fallos"][0]["sensor"].as<const char*>());
+}
+
 void test_put_ajustes_activa_el_sensor_de_nivel() {
   Respuesta r = put_ajustes("{\"deposito_sensor\": true}");
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":true,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}",
+    "\"ventilador_potencia_pct\":100,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.deposito_sensor);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.deposito_sensor);
@@ -1466,7 +1528,7 @@ void test_put_ajustes_cambia_la_potencia_del_ventilador() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60,\"salidas_activas_bajo\":[]}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(60, ajustes.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL(60, ultimos_ajustes_guardados.ventilador_potencia_pct);
@@ -1545,7 +1607,7 @@ void test_put_ajustes_activa_la_sonda_del_sustrato() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":true,"
-    "\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}",
+    "\"ventilador_potencia_pct\":100,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.sonda_sustrato);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.sonda_sustrato);
@@ -2209,6 +2271,9 @@ int main(int, char**) {
   RUN_TEST(test_con_token_la_polaridad_se_cambia_con_la_misma_contrasena);
   RUN_TEST(test_ajustes_metodo_no_permitido_lleva_allow);
   RUN_TEST(test_ajustes_mientras_arranca);
+  RUN_TEST(test_put_ajustes_pone_la_correccion_del_sht45);
+  RUN_TEST(test_estado_publica_el_sht45_corregido_y_aparte_lo_medido);
+  RUN_TEST(test_una_correccion_no_da_valores_con_el_sht45_caido);
   RUN_TEST(test_estado_dice_si_el_scd40_esta_configurado);
   RUN_TEST(test_calibracion_co2_hecha);
   RUN_TEST(test_calibracion_co2_referencia_fuera_de_rango);

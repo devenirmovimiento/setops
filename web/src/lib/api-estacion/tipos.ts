@@ -81,6 +81,11 @@ export const CAPACIDADES = {
   prueba_fuera_de_servicio: "prueba_fuera_de_servicio",
   /** `GET /api/placa`: la ficha de la placa (firmware 0.19.0). */
   placa: "placa",
+  /**
+   * Corrección de calibración del SHT45: `correccion_humedad_pct` y `correccion_temperatura_c`
+   * en `/api/ajustes` y `sensores.sht45.medido` en `GET /api/estado` (firmware 0.20.0).
+   */
+  correccion_sht45: "correccion_sht45",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -89,9 +94,15 @@ export const REFERENCIA_CO2_MAXIMA_PPM = 2000;
 
 export interface LecturaSht45 {
   ok: boolean;
+  /** Con la capacidad `correccion_sht45`, ya con la corrección de calibración sumada. */
   temperatura_c: number | null;
   humedad_pct: number | null;
   edad_s: number | null;
+  /**
+   * Lo que mide el sensor, sin la corrección de calibración (`null` si no está bien). Falta
+   * en los firmwares sin la capacidad `correccion_sht45`, que publican lo medido tal cual.
+   */
+  medido?: { temperatura_c: number | null; humedad_pct: number | null };
 }
 
 export interface LecturaScd40 {
@@ -595,6 +606,14 @@ export interface Ajustes {
    * firmwares sin la capacidad `ventilador_pwm`: la web entonces ni lo muestra ni lo envía.
    */
   ventilador_potencia_pct?: number;
+  /**
+   * Corrección de calibración del SHT45: lo que se suma a su humedad (de −10 a 10 %) y a su
+   * temperatura (de −3 a 3 °C) antes de publicarlas y de regular con ellas, con un decimal
+   * como mucho. De fábrica 0. Faltan en los firmwares sin la capacidad `correccion_sht45`:
+   * la web entonces ni las muestra ni las envía.
+   */
+  correccion_humedad_pct?: number;
+  correccion_temperatura_c?: number;
   /**
    * Salidas que se activan con el pin a nivel bajo (módulos de relé que cierran con la
    * entrada a masa; la carga va al borne NO). De fábrica, ninguna. Es lo guardado en la

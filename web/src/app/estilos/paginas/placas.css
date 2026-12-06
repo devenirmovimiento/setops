@@ -55,6 +55,24 @@
   white-space: normal;
 }
 
+/* Corrección de calibración del SHT45, al final del bloque «Sensores». */
+.formulario-correccion .tabla-placa {
+  margin-bottom: var(--espacio-4);
+}
+
+.ayuda-correccion {
+  margin-top: var(--espacio-4);
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.ayuda-correccion ul {
+  margin: var(--espacio-2) 0;
+  padding-left: var(--espacio-5);
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+}
+
 .tabla-placa .salida-alerta td:last-child {
   color: var(--rojo);
 }

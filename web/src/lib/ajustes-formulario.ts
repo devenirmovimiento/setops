@@ -6,8 +6,13 @@
 import {
   ALTITUD_MAXIMA_M,
   ALTITUD_MINIMA_M,
+  CAMPOS_CORRECCION,
+  CORRECCION_HUMEDAD_MAXIMA_PCT,
+  CORRECCION_TEMPERATURA_MAXIMA_C,
   combinarYValidarAjustes,
+  conCorreccionSht45,
   mismoValorDeAjuste,
+  type CampoCorreccion,
 } from "./api-estacion/ajustes";
 import {
   REFERENCIA_CO2_MAXIMA_PPM,
@@ -41,10 +46,33 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   deposito_sensor: "Sensor de nivel del depósito",
   sonda_sustrato: "Sonda de temperatura del sustrato",
   ventilador_potencia_pct: "Potencia del ventilador",
+  correccion_humedad_pct: "Corrección de la humedad del SHT45",
+  correccion_temperatura_c: "Corrección de la temperatura del SHT45",
   salidas_activas_bajo: "Salidas activas a nivel bajo",
 };
 
-const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = { altitud_m: "m", ventilador_potencia_pct: "%" };
+const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = {
+  altitud_m: "m",
+  ventilador_potencia_pct: "%",
+  correccion_humedad_pct: "%",
+  correccion_temperatura_c: "°C",
+};
+
+function esCorreccion(campo: string): campo is CampoCorreccion {
+  return campo in CAMPOS_CORRECCION;
+}
+
+/** Una corrección o una diferencia con su signo: «+1,5», «−0,3», «0». */
+export function textoConSigno(valor: number, decimales = 1): string {
+  const redondeado = Math.round(valor * 10 ** decimales) / 10 ** decimales;
+  const n = Math.abs(redondeado).toLocaleString("es-ES", { maximumFractionDigits: decimales });
+  return redondeado > 0 ? `+${n}` : redondeado < 0 ? `−${n}` : n;
+}
+
+export const TEXTO_RANGO_CORRECCION: Record<CampoCorreccion, string> = {
+  correccion_humedad_pct: `De −${CORRECCION_HUMEDAD_MAXIMA_PCT} a ${CORRECCION_HUMEDAD_MAXIMA_PCT} %, con un decimal`,
+  correccion_temperatura_c: `De −${CORRECCION_TEMPERATURA_MAXIMA_C} a ${CORRECCION_TEMPERATURA_MAXIMA_C} °C, con un decimal`,
+};
 
 export const TEXTO_RANGO_ALTITUD = `Entero de ${ALTITUD_MINIMA_M} a ${ALTITUD_MAXIMA_M.toLocaleString("es-ES")} m`;
 export const TEXTO_RANGO_REFERENCIA = `Entero de ${REFERENCIA_CO2_MINIMA_PPM} a ${REFERENCIA_CO2_MAXIMA_PPM.toLocaleString("es-ES")} ppm`;
@@ -111,7 +139,11 @@ export function mensajeDeDetalleAjustes(d: DetalleError): string {
   const etiqueta = ETIQUETAS_AJUSTES[campo];
   if (!etiqueta) return d.campo ? `${d.campo}: ${d.motivo}` : d.motivo;
   const unidad = UNIDADES_AJUSTES[campo];
-  const motivo = unidad && /^debe estar entre \d+ y \d+$/.test(d.motivo) ? `${d.motivo} ${unidad}` : d.motivo;
+  // «debe estar entre -10 y 10» se lee mejor con el signo menos de verdad y su unidad.
+  const motivo =
+    unidad && /^debe estar entre -?\d+ y \d+$/.test(d.motivo)
+      ? `${d.motivo.replace("entre -", "entre −")} ${unidad}`
+      : d.motivo;
   return `${etiqueta}: ${motivo}`;
 }
 
@@ -164,6 +196,7 @@ function textoValor(campo: keyof Ajustes, v: boolean | number | readonly string[
     if (campo === "sonda_sustrato") return v ? "instalada" : "no instalada";
     return v ? "activada" : "desactivada";
   }
+  if (esCorreccion(campo)) return `${textoConSigno(v)} ${UNIDADES_AJUSTES[campo]}`;
   return `${v.toLocaleString("es-ES")} ${UNIDADES_AJUSTES[campo] ?? ""}`.trim();
 }
 
@@ -194,6 +227,58 @@ export function describirCambiosAjustes(anteriores: Ajustes, nuevos: Ajustes): s
     const aCorto = unidad && a.endsWith(` ${unidad}`) ? a.slice(0, -unidad.length - 1) : a;
     return `${ETIQUETAS_AJUSTES[k]} ${aCorto} → ${b}`;
   });
+}
+
+/** Lo que llega del formulario de la corrección del SHT45, como texto. */
+export interface ValoresCorreccion {
+  correccion_humedad_pct: string;
+  correccion_temperatura_c: string;
+}
+
+/** La corrección en uso como texto para el formulario: «0», «1,5», «-0,3». */
+export function valoresCorreccionDesde(a: Ajustes): ValoresCorreccion {
+  const texto = (n: number | undefined) => String(n ?? 0).replace(".", ",");
+  return {
+    correccion_humedad_pct: texto(a.correccion_humedad_pct),
+    correccion_temperatura_c: texto(a.correccion_temperatura_c),
+  };
+}
+
+/**
+ * Número con decimales escrito por una persona: admite la coma o el punto decimal, el signo
+ * más y el menos tipográfico («−0,3»). No admite separador de miles: aquí no hay miles.
+ */
+export function leerDecimal(texto: string): number | "vacio" | "no_numero" {
+  const t = texto.trim().replace(/\s+/g, "").replace("−", "-");
+  if (t === "") return "vacio";
+  if (!/^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(t)) return "no_numero";
+  const n = Number(t.replace(",", "."));
+  return Number.isFinite(n) ? n + 0 : "no_numero";
+}
+
+/**
+ * Lee el formulario de la corrección del SHT45, se queda con lo que cambia respecto a
+ * `base` y lo valida con las reglas de la estación. Todo o nada. Con un firmware que no
+ * trae la corrección no hay nada que validar: devuelve el error del campo desconocido.
+ */
+export function validarFormularioCorreccion(base: Ajustes, valores: ValoresCorreccion): ResultadoFormularioAjustes {
+  if (!conCorreccionSht45(base)) {
+    return { ok: false, detalles: [{ campo: "correccion_humedad_pct", motivo: "campo desconocido" }] };
+  }
+  const detalles: DetalleError[] = [];
+  const cambio: AjustesParciales = {};
+  for (const campo of Object.keys(CAMPOS_CORRECCION) as CampoCorreccion[]) {
+    const leido = leerDecimal(valores[campo]);
+    if (typeof leido !== "number") {
+      detalles.push({ campo, motivo: leido === "vacio" ? "falta el valor (0 es sin corrección)" : "no es un número" });
+    } else if (leido !== base[campo]) {
+      cambio[campo] = leido;
+    }
+  }
+  if (detalles.length > 0) return { ok: false, detalles };
+  const r = combinarYValidarAjustes(base, cambio);
+  if (!r.ok) return r;
+  return { ok: true, cambio, ajustes: r.ajustes };
 }
 
 export type ResultadoReferencia = { ok: true; referencia_ppm: number } | { ok: false; detalles: DetalleError[] };

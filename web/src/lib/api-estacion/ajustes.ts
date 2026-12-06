@@ -16,6 +16,32 @@ export const POTENCIAS_VENTILADOR: readonly number[] = Array.from(
   (_, i) => VENTILADOR_POTENCIA_MINIMA_PCT + i * VENTILADOR_POTENCIA_PASO_PCT,
 );
 
+/** Límites de la corrección de calibración del SHT45: de −límite a +límite. */
+export const CORRECCION_HUMEDAD_MAXIMA_PCT = 10;
+export const CORRECCION_TEMPERATURA_MAXIMA_C = 3;
+
+/** Los dos campos de la corrección del SHT45, con su límite. */
+export const CAMPOS_CORRECCION = {
+  correccion_humedad_pct: CORRECCION_HUMEDAD_MAXIMA_PCT,
+  correccion_temperatura_c: CORRECCION_TEMPERATURA_MAXIMA_C,
+} as const;
+export type CampoCorreccion = keyof typeof CAMPOS_CORRECCION;
+
+/**
+ * La lectura del SHT45 con la corrección sumada, como la publica el firmware
+ * (`corregir_sht45`): con un decimal y la humedad recortada a 0–100 %.
+ */
+export function corregirSht45(
+  medido: { humedad_pct: number; temperatura_c: number },
+  correccion: { humedad_pct: number; temperatura_c: number },
+): { humedad_pct: number; temperatura_c: number } {
+  const r1 = (n: number) => Math.round(n * 10) / 10 + 0;
+  return {
+    humedad_pct: r1(Math.min(100, Math.max(0, medido.humedad_pct + correccion.humedad_pct))),
+    temperatura_c: r1(medido.temperatura_c + correccion.temperatura_c),
+  };
+}
+
 export const MOTIVO_POLARIDAD_INVALIDA =
   "debe ser una lista con atomizador_a, atomizador_b, ventilador o calentador, sin repetir";
 
@@ -44,9 +70,9 @@ export function mismoValorDeAjuste(a: unknown, b: unknown): boolean {
 
 /**
  * Valores de fábrica de un firmware con las capacidades `deposito`, `sustrato`,
- * `ventilador_pwm` y `polaridad`: con calentador, a nivel del mar, sin autocalibración del
- * CO₂, sin sensor de nivel en el depósito, sin sonda en el sustrato, con el ventilador al
- * 100 % y todas las salidas activas a nivel alto.
+ * `ventilador_pwm`, `correccion_sht45` y `polaridad`: con calentador, a nivel del mar, sin
+ * autocalibración del CO₂, sin sensor de nivel en el depósito, sin sonda en el sustrato, con
+ * el ventilador al 100 %, el SHT45 sin corrección y todas las salidas activas a nivel alto.
  */
 export const AJUSTES_DE_FABRICA: Ajustes = {
   calentador_instalado: true,
@@ -55,6 +81,8 @@ export const AJUSTES_DE_FABRICA: Ajustes = {
   deposito_sensor: false,
   sonda_sustrato: false,
   ventilador_potencia_pct: VENTILADOR_POTENCIA_MAXIMA_PCT,
+  correccion_humedad_pct: 0,
+  correccion_temperatura_c: 0,
   salidas_activas_bajo: [],
 };
 
@@ -94,6 +122,21 @@ export function sinPotenciaVentilador(a: Ajustes): Ajustes {
   return resto;
 }
 
+/** `true` si esos ajustes traen la corrección del SHT45 (firmware con la capacidad `correccion_sht45`). */
+export function conCorreccionSht45(
+  a: Ajustes,
+): a is Ajustes & { correccion_humedad_pct: number; correccion_temperatura_c: number } {
+  return a.correccion_humedad_pct !== undefined && a.correccion_temperatura_c !== undefined;
+}
+
+/** Los mismos ajustes sin la corrección del SHT45, como los da un firmware sin la capacidad `correccion_sht45`. */
+export function sinCorreccionSht45(a: Ajustes): Ajustes {
+  const { correccion_humedad_pct: _h, correccion_temperatura_c: _t, ...resto } = a;
+  void _h;
+  void _t;
+  return resto;
+}
+
 /** `true` si esos ajustes traen `salidas_activas_bajo` (firmware con la capacidad `polaridad`). */
 export function conPolaridad(a: Ajustes): a is Ajustes & { salidas_activas_bajo: IdActuador[] } {
   return a.salidas_activas_bajo !== undefined;
@@ -109,13 +152,17 @@ export function sinPolaridad(a: Ajustes): Ajustes {
 /**
  * Los valores de fábrica con los mismos campos opcionales que trae `visto` (lo que un
  * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor`, sin `sonda_sustrato`, sin
- * `ventilador_potencia_pct` o sin `salidas_activas_bajo` si ese firmware no los conoce.
+ * `ventilador_potencia_pct`, sin la corrección del SHT45 o sin `salidas_activas_bajo` si ese
+ * firmware no los conoce.
  */
 export function ajustesDeFabricaComo(visto: unknown): Ajustes {
   let base = AJUSTES_DE_FABRICA;
   if (!esObjeto(visto) || !("deposito_sensor" in visto)) base = sinSensorDeposito(base);
   if (!esObjeto(visto) || !("sonda_sustrato" in visto)) base = sinSondaSustrato(base);
   if (!esObjeto(visto) || !("ventilador_potencia_pct" in visto)) base = sinPotenciaVentilador(base);
+  if (!esObjeto(visto) || !("correccion_humedad_pct" in visto) || !("correccion_temperatura_c" in visto)) {
+    base = sinCorreccionSht45(base);
+  }
   if (!esObjeto(visto) || !("salidas_activas_bajo" in visto)) base = sinPolaridad(base);
   return base;
 }
@@ -173,6 +220,24 @@ export function combinarYValidarAjustes(actuales: Ajustes, cambio: unknown): Res
           resultado.ventilador_potencia_pct = valor;
         }
         break;
+      case "correccion_humedad_pct":
+      case "correccion_temperatura_c": {
+        // Y con la capacidad `correccion_sht45`.
+        const limite = CAMPOS_CORRECCION[campo];
+        if (!conCorreccionSht45(actuales)) {
+          detalles.push({ campo, motivo: "campo desconocido" });
+        } else if (typeof valor !== "number" || !Number.isFinite(valor)) {
+          detalles.push({ campo, motivo: "debe ser un número" });
+        } else if (valor < -limite || valor > limite) {
+          detalles.push({ campo, motivo: `debe estar entre -${limite} y ${limite}` });
+        } else if (Math.abs(valor * 10 - Math.round(valor * 10)) > 1e-6) {
+          detalles.push({ campo, motivo: "debe tener un decimal como mucho" });
+        } else {
+          // Sin ruido binario ni «-0».
+          resultado[campo] = Math.round(valor * 10) / 10 + 0;
+        }
+        break;
+      }
       case "salidas_activas_bajo": {
         // Y con la capacidad `polaridad`.
         const salidas = leerSalidasActivasBajo(valor);

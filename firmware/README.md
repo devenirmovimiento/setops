@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.19.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.20.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`), token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -67,7 +67,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.19.0
+[setops] Firmware 0.20.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -307,7 +307,12 @@ Con un sensor desenchufado, `/api/estado` sigue respondiendo `200`: ese sensor s
 - **SHT45** (0x44): una medida cada 2 s. Es la temperatura y la humedad de control. Si
   pasa 60 s seguidos al 100 % se da por condensado (`saturado`): deja de valer y el
   firmware enciende su calentador interno 1 s por minuto hasta que se recupera,
-  descartando las lecturas de los 20 s siguientes a cada pulso.
+  descartando las lecturas de los 20 s siguientes a cada pulso. A cada lectura válida se
+  le suma la corrección de calibración de `/api/ajustes` (`correccion_humedad_pct`, de −10
+  a 10 %, y `correccion_temperatura_c`, de −3 a 3 °C; de fábrica 0): el lazo regula con
+  ese valor y `/api/estado` lo publica, con lo medido aparte en `sensores.sht45.medido`.
+  La corrección va después de decidir si la lectura vale y si el sensor está saturado
+  (`corregir_sht45()` en `lib/setops_core/src/sensores.h`), así que no tapa un fallo.
 - **SCD40** (0x62): medida periódica, un dato cada 5 s. Si deja de dar datos (p. ej.
   porque perdió la alimentación un momento) se vuelve a arrancar solo. Antes de cada
   arranque de la medida, con el sensor en reposo, se le envían la altitud y el estado de
