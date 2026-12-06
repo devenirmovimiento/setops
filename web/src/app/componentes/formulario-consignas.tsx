@@ -2,7 +2,9 @@
 
 import { useActionState, useState } from "react";
 import type { Consignas } from "@/lib/api-estacion/tipos";
+import type { VarianteNoche } from "@/lib/perfiles";
 import {
+  AVISO_LIMITE_CICLO,
   CAMPOS,
   GRUPOS,
   GRUPOS_PERFIL,
@@ -33,6 +35,31 @@ export interface PerfilFormulario {
   descripcion: string;
   propio: boolean;
   consignas: ConsignasPerfil;
+  /** Variante de noche del perfil; sin ella, como si no tuviera. */
+  noche?: VarianteNoche | null;
+}
+
+/** Variante de noche tal como está en el formulario del perfil (textos sin validar). */
+interface NocheFormulario {
+  activa: boolean;
+  dia_desde: string;
+  noche_desde: string;
+  valores: ValoresFormulario;
+}
+
+/** «08:00» para un `<input type="time">`. */
+function hora(min: number): string {
+  return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+}
+
+/** La noche de un perfil, o una de partida con sus mismas consignas y de 8:00 a 20:00, desactivada. */
+function nocheDe(consignas: ConsignasPerfil, noche: VarianteNoche | null): NocheFormulario {
+  return {
+    activa: noche?.activa ?? false,
+    dia_desde: hora(noche?.dia_desde_min ?? 8 * 60),
+    noche_desde: hora(noche?.noche_desde_min ?? 20 * 60),
+    valores: valoresDesde(noche?.consignas ?? consignas),
+  };
 }
 
 /** Grupo de los tiempos máximos: salvaguardas de la caja, plegadas. */
@@ -53,6 +80,7 @@ export function FormularioConsignas({
 }) {
   const [perfilElegido, setPerfilElegido] = useState("");
   const [nota, setNota] = useState<string | null>(null);
+  const [noche, setNoche] = useState<NocheFormulario>(() => nocheDe(consignas, null));
 
   const [cambio, accionCambiar, cambiando] = useActionState<EstadoAccionConsignas | null, FormData>(
     cambiarConsignas,
@@ -115,6 +143,7 @@ export function FormularioConsignas({
     const perfil = perfiles.find((p) => p.id === id);
     if (!perfil) return;
     setValores((v) => ({ ...v, ...valoresDesde(perfil.consignas) }));
+    setNoche(nocheDe(perfil.consignas, perfil.noche ?? null));
     setNota(`Perfil «${perfil.nombre}» cargado en el formulario. Revísalo y pulsa «Aplicar a la estación».`);
   }
 
@@ -274,6 +303,81 @@ export function FormularioConsignas({
           {campos.filter(esDePerfil).map((c) => (
             <input key={c.ruta} type="hidden" name={c.ruta} value={valores[c.ruta] ?? ""} />
           ))}
+          <details className="variante-noche" data-variante-noche={noche.activa ? "activa" : "desactivada"}>
+            <summary>
+              Variante de noche
+              <span className="ayuda">
+                {noche.activa ? ` · de noche desde las ${noche.noche_desde} hasta las ${noche.dia_desde}` : " · desactivada"}
+              </span>
+            </summary>
+            <p className="ayuda">
+              Otras consignas para la noche, p. ej. unos grados menos para que fructifique mejor. La web pone cada
+              juego a su hora (zona horaria de la web) en la caja cuyo cultivo manda, al aplicar el perfil en un cambio
+              de fase. Los perfiles predefinidos traen una noche prudente desactivada: márcala y guarda el perfil como
+              propio para usarla.
+            </p>
+            <p className="aviso-ciclo" data-aviso-ciclo>
+              {AVISO_LIMITE_CICLO}
+            </p>
+            <label className="casilla">
+              <input
+                type="checkbox"
+                name="noche_activa"
+                value="si"
+                checked={noche.activa}
+                onChange={(e) => setNoche((n) => ({ ...n, activa: e.target.checked }))}
+              />{" "}
+              Usar la variante de noche
+            </label>
+            <div className="campos">
+              <div className="campo">
+                <label htmlFor="noche-dia-desde">Empieza el día</label>
+                <input
+                  id="noche-dia-desde"
+                  name="noche.dia_desde"
+                  type="time"
+                  value={noche.dia_desde}
+                  onChange={(e) => setNoche((n) => ({ ...n, dia_desde: e.target.value }))}
+                />
+              </div>
+              <div className="campo">
+                <label htmlFor="noche-noche-desde">Empieza la noche</label>
+                <input
+                  id="noche-noche-desde"
+                  name="noche.noche_desde"
+                  type="time"
+                  value={noche.noche_desde}
+                  onChange={(e) => setNoche((n) => ({ ...n, noche_desde: e.target.value }))}
+                />
+              </div>
+              {CAMPOS.filter(esDePerfil).map((c) => {
+                const idInput = `noche-${c.ruta.replace(".", "-")}`;
+                return (
+                  <div key={c.ruta} className="campo">
+                    <label htmlFor={idInput}>
+                      {c.etiqueta}
+                      <span className="solo-lector"> de noche</span>
+                    </label>
+                    <div className="con-unidad">
+                      <input
+                        id={idInput}
+                        name={`noche.${c.ruta}`}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={noche.valores[c.ruta] ?? ""}
+                        onChange={(e) => {
+                          const texto = e.target.value;
+                          setNoche((n) => ({ ...n, valores: { ...n.valores, [c.ruta]: texto } }));
+                        }}
+                      />
+                      <span className="unidad">{c.unidad}</span>
+                    </div>
+                    <small className="ayuda">{textoRango(c.ruta)}</small>
+                  </div>
+                );
+              })}
+            </div>
+          </details>
           <div className="fila">
             <label htmlFor="nombre_perfil">Guardar como perfil propio</label>
             <input
@@ -288,8 +392,8 @@ export function FormularioConsignas({
           </div>
           <p className="ayuda">
             Se queda en la web, no se manda a la estación. Guarda humedad, CO₂, temperatura y renovación tal como
-            están en el formulario de arriba; las salvaguardas y la ráfaga y el reposo de la niebla son de cada caja
-            y no entran.
+            están en el formulario de arriba, y la variante de noche si la rellenas; las salvaguardas y la ráfaga y el
+            reposo de la niebla son de cada caja y no entran.
           </p>
           <MensajeResultado resultado={guardado} />
         </form>
@@ -305,6 +409,13 @@ export function FormularioConsignas({
                     {String(p.consignas.humedad.banda_pct).replace(".", ",")} % · CO₂ máx. {p.consignas.co2.maximo_ppm}{" "}
                     ppm · {String(p.consignas.temperatura.objetivo_c).replace(".", ",")} ±{" "}
                     {String(p.consignas.temperatura.banda_c).replace(".", ",")} °C
+                    {p.noche?.activa ? (
+                      <span data-con-noche>
+                        {" "}
+                        · de noche {String(p.noche.consignas.temperatura.objetivo_c).replace(".", ",")} °C desde las{" "}
+                        {hora(p.noche.noche_desde_min)} hasta las {hora(p.noche.dia_desde_min)}
+                      </span>
+                    ) : null}
                   </span>
                   <BotonConfirmar
                     accion={borrarPerfilPropio}

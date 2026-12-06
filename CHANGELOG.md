@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Ciclo día y noche de consignas: un perfil propio puede llevar una variante de noche con sus
+  horas (en `SETOPS_TZ`), y el planificador pone a cada hora la que toca en la caja cuyo
+  cultivo manda, por estado (se recupera tras reiniciar la web y no repite escrituras) y con un
+  evento por cambio de tramo. Un cambio de fase a media noche aplica la noche del perfil nuevo;
+  un cambio a mano no se pisa hasta el siguiente tramo, con «Volver al ciclo ya» en el panel;
+  con la caja en pausa o fuera de servicio espera, y se para si su cultivo deja de mandar, se
+  cierra o se traslada. El panel y «Cómo va» dicen qué tramo está en vigor y enseñan los dos
+  juegos; la franja de consigna de las gráficas va en escalones. Los predefinidos de
+  fructificación traen una noche prudente desactivada. Límite: el horario vive en la web; con
+  la web parada, la caja se queda con las últimas consignas que recibió. Migración 35.
 - Asistente para empezar un cultivo e informe de cierre: `/cultivos/nuevo` da de alta un
   cultivo paso a paso (qué, cómo, dónde, con qué y resumen), con el nombre propuesto, las
   recetas recomendadas para la especie y su calendario, las cajas con plazas libres y si sus

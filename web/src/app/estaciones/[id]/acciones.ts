@@ -61,8 +61,10 @@ import {
   renombrarEstacion,
   tieneCapacidad,
 } from "@/lib/estaciones";
+import { revisarCiclos, volverAlCiclo } from "@/lib/ciclo";
 import {
   anotarCalibracionCo2,
+  anotarEvento,
   anotarCambioAjustes,
   anotarCambioConsignas,
   anotarFinPausa,
@@ -73,7 +75,7 @@ import {
 } from "@/lib/eventos";
 import { actualizarAlDisponible } from "@/lib/firmware-disponible";
 import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware, comprobarClaveOta } from "@/lib/ota";
-import { PerfilInvalido, eliminarPerfil, guardarPerfil } from "@/lib/perfiles";
+import { PerfilInvalido, eliminarPerfil, guardarPerfil, textoHora } from "@/lib/perfiles";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 
 export interface ErrorCampo {
@@ -206,13 +208,36 @@ export async function guardarPerfilPropio(
   await exigirSesion();
   const nombre = String(datos.get("nombre_perfil") ?? "");
   const leido = leerValores(valoresDe(datos), GRUPOS_PERFIL, { soloPerfil: true });
-  if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
+  // Variante de noche: los mismos campos con el prefijo `noche.` y las dos horas.
+  const nocheActiva = datos.get("noche_activa") === "si";
+  const valoresNoche: ValoresFormulario = {};
+  for (const c of CAMPOS) {
+    if (datos.has(`noche.${c.ruta}`)) valoresNoche[c.ruta] = String(datos.get(`noche.${c.ruta}`) ?? "");
+  }
+  const leidoNoche = leerValores(valoresNoche, GRUPOS_PERFIL, { soloPerfil: true });
+  const erroresNoche = nocheActiva ? leidoNoche.errores.map((d) => ({ ...d, campo: `noche.${d.campo}` })) : [];
+  if (leido.errores.length > 0 || erroresNoche.length > 0) {
+    return fallo("Revisa los campos marcados; el perfil no se ha guardado.", [...leido.errores, ...erroresNoche]);
+  }
+  // Desactivada y a medio rellenar, la noche no se guarda; desactivada y completa, sí.
+  const noche =
+    nocheActiva || leidoNoche.errores.length === 0
+      ? {
+          activa: nocheActiva,
+          dia_desde: String(datos.get("noche.dia_desde") ?? ""),
+          noche_desde: String(datos.get("noche.noche_desde") ?? ""),
+          consignas: leidoNoche.cambio,
+        }
+      : null;
   try {
-    const { perfil, nuevo } = guardarPerfil(nombre, leido.cambio);
+    const { perfil, nuevo } = guardarPerfil(nombre, leido.cambio, undefined, noche);
     revalidarPaneles();
+    const conNoche = perfil.noche?.activa
+      ? ` Con ciclo día y noche: de día desde las ${textoHora(perfil.noche.dia_desde_min)} y de noche desde las ${textoHora(perfil.noche.noche_desde_min)}.`
+      : "";
     return {
       ok: true,
-      mensaje: nuevo ? `Perfil «${perfil.nombre}» guardado.` : `Perfil «${perfil.nombre}» actualizado.`,
+      mensaje: (nuevo ? `Perfil «${perfil.nombre}» guardado.` : `Perfil «${perfil.nombre}» actualizado.`) + conNoche,
       errores: [],
       marca: Date.now(),
     };
@@ -221,6 +246,32 @@ export async function guardarPerfilPropio(
     console.error(e);
     return fallo("No se ha podido guardar el perfil.");
   }
+}
+
+/**
+ * «Volver al ciclo ya»: deja que el ciclo día y noche (src/lib/ciclo.ts) vuelva a poner las
+ * consignas del tramo en vigor sin esperar al siguiente cambio de tramo, y lo hace ya.
+ */
+export async function volverAlCicloAhora(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  if (!Number.isInteger(id)) return;
+  const ahora = Math.floor(Date.now() / 1000);
+  if (volverAlCiclo(id, ahora)) {
+    anotarEvento(id, {
+      tipo: "ciclo_vuelta",
+      gravedad: "info",
+      mensaje: "Se vuelve al ciclo día y noche desde la web: la caja recibe ya las consignas del tramo en vigor.",
+    });
+    await revisarCiclos({
+      ahora,
+      estacionId: id,
+      timeoutMs: TIMEOUT_PETICION_MS,
+      alAplicar: (estacionId, consignas) => recolector().anotarConsignas(estacionId, consignas),
+    });
+  }
+  revalidarPaneles();
+  revalidatePath("/cultivos/[id]", "page");
 }
 
 export async function borrarPerfilPropio(datos: FormData): Promise<void> {

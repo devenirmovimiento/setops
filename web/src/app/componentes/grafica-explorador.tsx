@@ -18,7 +18,7 @@ import {
   type MarcaExplorador,
   type Ventana,
 } from "@/lib/explorador";
-import { escalaY, etiquetaTiempo, fechaHora, marcasX, posicionarMarcas, resumenSerie, tramos, type PuntoSerie } from "@/lib/grafica";
+import { escalaY, etiquetaTiempo, fechaHora, marcasX, posicionarMarcas, resumenSerie, tramos, caminoEscalones, type PuntoSerie } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 import { LienzoExplorador } from "./lienzo-explorador";
 
@@ -127,6 +127,9 @@ export function GraficaExplorador(props: Props) {
   const xc = (t: number) => px(t + cubo_s / 2);
   const linea = (ps: { t: number; v: number | null }[]) =>
     ps.map((p, i) => `${i ? "L" : "M"}${xc(p.t).toFixed(1)},${py(p.v as number).toFixed(1)}`).join("");
+  // La consigna, en escalones: cada punto vale para todo su cubo (src/lib/grafica.ts).
+  const escalon = <P extends { t: number }>(tr: P[], valor: (p: P) => number, o?: { inverso?: boolean; continuar?: boolean }) =>
+    caminoEscalones(tr, valor, cubo_s, hasta_s, px, py, o);
 
   const mx = marcasX(desde_s, hasta_s, zona);
   const marcas = posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, M.izq, ancho);
@@ -220,18 +223,13 @@ export function GraficaExplorador(props: Props) {
                     <path
                       className="banda"
                       d={
-                        tr.map((p, j) => `${j ? "L" : "M"}${xc(p.t).toFixed(1)},${py(p.arriba).toFixed(1)}`).join("") +
-                        [...tr]
-                          .reverse()
-                          .map((p) => `L${xc(p.t).toFixed(1)},${py(p.abajo).toFixed(1)}`)
-                          .join("") +
-                        "Z"
+                        escalon(tr, (p) => p.arriba) + escalon(tr, (p) => p.abajo, { inverso: true, continuar: true }) + "Z"
                       }
                     />
-                    <path className="objetivo" d={linea(tr)} />
+                    <path className="objetivo" d={escalon(tr, (p) => p.v as number)} />
                   </g>
                 ) : (
-                  <path key={`c${d.indice}-${i}`} className="maximo" d={linea(tr)} />
+                  <path key={`c${d.indice}-${i}`} className="maximo" d={escalon(tr, (p) => p.v as number)} />
                 ),
               ),
             )}

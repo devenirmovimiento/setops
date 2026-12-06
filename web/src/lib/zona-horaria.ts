@@ -92,8 +92,8 @@ export function desfase(t_s: number, zona: string): number {
  * fuera de rango (día 32 = día 1 del mes siguiente). Si la hora no existe por un cambio
  * de hora, da la de justo después del salto.
  */
-export function instanteLocal(anio: number, mes: number, dia: number, hora: number, zona: string): number {
-  const ingenuo = Date.UTC(anio, mes - 1, dia, hora) / 1000;
+export function instanteLocal(anio: number, mes: number, dia: number, hora: number, zona: string, minuto = 0): number {
+  const ingenuo = Date.UTC(anio, mes - 1, dia, hora, minuto) / 1000;
   const primero = ingenuo - desfase(ingenuo, zona);
   return ingenuo - desfase(primero, zona);
 }

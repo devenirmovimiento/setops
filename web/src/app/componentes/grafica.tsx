@@ -21,6 +21,7 @@ import {
   posicionarMarcas,
   resumenActividad,
   resumenSerie,
+  caminoEscalones,
   tramos,
   tramosActividad,
   valoresPorHora,
@@ -157,6 +158,9 @@ export function Grafica(props: Props) {
   const xc = (t: number) => px(Math.min(hasta_s, t + cubo_s / 2));
   const linea = (ps: { t: number; v: number | null }[]) =>
     ps.map((p, i) => `${i ? "L" : "M"}${xc(p.t).toFixed(1)},${py(p.v as number).toFixed(1)}`).join("");
+  // La consigna, en escalones: cada punto vale para todo su cubo (src/lib/grafica.ts).
+  const escalon = <P extends { t: number }>(tr: P[], valor: (p: P) => number, o?: { inverso?: boolean; continuar?: boolean }) =>
+    caminoEscalones(tr, valor, cubo_s, hasta_s, px, py, o);
 
   const ultimo = [...serie].reverse().find((p) => p.v !== null);
   const resumen = resumenSerie(serie);
@@ -271,18 +275,13 @@ export function Grafica(props: Props) {
                 <path
                   className="banda"
                   d={
-                    tr.map((p, j) => `${j ? "L" : "M"}${xc(p.t).toFixed(1)},${py(p.arriba).toFixed(1)}`).join("") +
-                    [...tr]
-                      .reverse()
-                      .map((p) => `L${xc(p.t).toFixed(1)},${py(p.abajo).toFixed(1)}`)
-                      .join("") +
-                    "Z"
+                    escalon(tr, (p) => p.arriba) + escalon(tr, (p) => p.abajo, { inverso: true, continuar: true }) + "Z"
                   }
                 />
-                <path className="objetivo" d={linea(tr)} />
+                <path className="objetivo" d={escalon(tr, (p) => p.v as number)} />
               </g>
             ) : consigna.tipo === "maximo" ? (
-              <path key={`c${i}`} className="maximo" d={linea(tr)} />
+              <path key={`c${i}`} className="maximo" d={escalon(tr, (p) => p.v as number)} />
             ) : null,
           )}
 

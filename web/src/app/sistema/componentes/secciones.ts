@@ -28,6 +28,7 @@ export const SECCIONES_CATALOGO = [
   { id: "linea-de-vida", titulo: "Línea de vida de un cultivo" },
   { id: "actividad", titulo: "Actividad de las salidas" },
   { id: "micelio", titulo: "Actividad del micelio" },
+  { id: "ciclo", titulo: "Ciclo día y noche" },
   { id: "genealogia", titulo: "Genealogía de un cultivo" },
   { id: "etiquetas", titulo: "Etiquetas con QR" },
   { id: "galeria", titulo: "Galería y comparación de fotos" },

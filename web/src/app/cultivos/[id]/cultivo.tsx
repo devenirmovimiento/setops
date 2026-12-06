@@ -58,6 +58,8 @@ import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "
 import { comoVista, enlaceVista } from "@/lib/vista";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { estadoCiclo } from "@/lib/ciclo";
+import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
 import { TablaClima } from "../../componentes/clima-cultivo";
 import { LineaDeVidaCultivo } from "../../componentes/linea-de-vida";
 import { ResumenActividadMicelio, SeccionMicelio } from "../../componentes/micelio";
@@ -149,6 +151,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   const consignasDeCaja = cajaEnPanel ? (await recolector().instantanea(cajaEnPanel)).vivo.consignas : null;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
+  // Ciclo día y noche de su caja (src/lib/ciclo.ts), si lo hay; solo con el cultivo en curso.
+  const cicloCaja = cultivo.fin === null ? estadoCiclo(cultivo.estacion_id, ahora_s, zona) : null;
   const anotaciones = listarAnotaciones(cultivo.id);
   const fotos = fotosDeCultivo(cultivo.id);
   const cosecha = rendimiento(cultivo.id, zona, undefined, ahora_s)!;
@@ -521,6 +525,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 ) : (
                   <Vacio>La caja no responde: no hay datos de ahora.</Vacio>
                 )}
+                {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} /> : null}
               </div>
               <div className="como-va-bloque" data-bloque="evaluacion">
                 <h3>Fase</h3>

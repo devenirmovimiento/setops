@@ -65,3 +65,26 @@
   display: grid;
   gap: var(--espacio-3);
 }
+
+/* La variante de noche de un perfil, plegada dentro de «Guardar como perfil propio»: casi
+   nunca se toca, y con ella el aviso de que el horario vive en la web. */
+.variante-noche {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.variante-noche[open] > summary {
+  margin-bottom: var(--espacio-3);
+}
+
+.variante-noche > p {
+  margin: 0;
+}
+
+.aviso-ciclo {
+  padding: var(--espacio-3);
+  border-radius: var(--radio-pequeno);
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  font-size: var(--letra-pequena);
+}

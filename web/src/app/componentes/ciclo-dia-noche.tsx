@@ -1,0 +1,88 @@
+// Ciclo día y noche de una caja (src/lib/ciclo.ts): qué tramo está en vigor y hasta cuándo,
+// los dos juegos de consignas, si alguien las ha cambiado a mano (con el botón de volver ya)
+// y el límite de que el horario vive en la web. Lo usan el panel de la estación y «Cómo va»
+// de un cultivo.
+
+import { AVISO_LIMITE_CICLO, horaDe, textoTramo, type EstadoCiclo } from "@/lib/ciclo";
+import type { ConsignasPerfil } from "@/lib/consignas-formulario";
+import { duracion } from "@/lib/duracion";
+import { textoHora } from "@/lib/perfiles";
+import { volverAlCicloAhora } from "../estaciones/[id]/acciones";
+import { Insignia } from "./compartidos";
+
+const n = (v: number) => String(v).replace(".", ",");
+
+function Juego({ titulo, desde, consignas, vigente }: { titulo: string; desde: number; consignas: ConsignasPerfil; vigente: boolean }) {
+  return (
+    <div className={vigente ? "juego-ciclo vigente" : "juego-ciclo"} data-juego={titulo.toLowerCase()}>
+      <h4>
+        {titulo} <span className="meta">desde las {textoHora(desde)}</span>
+        {vigente ? <span className="solo-lector"> (en vigor)</span> : null}
+      </h4>
+      <p className="meta">
+        HR {n(consignas.humedad.objetivo_pct)} ± {n(consignas.humedad.banda_pct)} % · CO₂ máx. {n(consignas.co2.maximo_ppm)} ppm ·{" "}
+        {n(consignas.temperatura.objetivo_c)} ± {n(consignas.temperatura.banda_c)} °C · renovación{" "}
+        {duracion(consignas.renovacion.duracion_s)} cada {duracion(consignas.renovacion.periodo_s)}
+      </p>
+    </div>
+  );
+}
+
+export function CicloDiaNoche({
+  ciclo,
+  zona,
+  conPerfil = true,
+}: {
+  ciclo: EstadoCiclo;
+  zona: string;
+  /** Decir de qué perfil y cultivo es (en la página del propio cultivo sobra el cultivo). */
+  conPerfil?: boolean;
+}) {
+  const { perfil, tramo } = ciclo;
+  const siguiente = tramo.tramo === "dia" ? "empieza la noche" : "empieza el día";
+  return (
+    <div className="ciclo-dia-noche" data-ciclo={tramo.tramo} data-manual={ciclo.manual ? "si" : undefined}>
+      <p className="ciclo-tramo">
+        <Insignia tono={ciclo.manual ? "aviso" : "neutro"} data-tramo>
+          {textoTramo(tramo, zona)}
+        </Insignia>{" "}
+        {conPerfil ? (
+          <span className="meta">
+            Ciclo día y noche del perfil «{perfil.nombre}» de «{ciclo.cultivo_nombre}».
+          </span>
+        ) : (
+          <span className="meta">Ciclo día y noche del perfil «{perfil.nombre}».</span>
+        )}
+      </p>
+      {ciclo.manual ? (
+        <div className="ciclo-manual" data-ciclo-manual>
+          <p>
+            Consignas cambiadas a mano: el ciclo no las toca hasta las {horaDe(tramo.fin, zona)}, cuando {siguiente}.
+          </p>
+          <form action={volverAlCicloAhora}>
+            <input type="hidden" name="estacion_id" value={ciclo.estacion_id} />
+            <button type="submit" className="secundario">
+              Volver al ciclo ya
+            </button>
+          </form>
+        </div>
+      ) : ciclo.fallo ? (
+        <p className="error" data-ciclo-fallo>
+          No se ha podido aplicar este tramo: {ciclo.fallo}. Se vuelve a intentar a las {horaDe(tramo.fin, zona)}.
+        </p>
+      ) : !ciclo.aplicado ? (
+        <p className="meta" data-ciclo-pendiente>
+          Pendiente de aplicar: la web lo pone en la próxima vuelta (una por minuto) si la caja responde y no está en
+          pausa ni fuera de servicio.
+        </p>
+      ) : null}
+      <div className="juegos-ciclo">
+        <Juego titulo="Día" desde={perfil.noche.dia_desde_min} consignas={perfil.consignas} vigente={tramo.tramo === "dia"} />
+        <Juego titulo="Noche" desde={perfil.noche.noche_desde_min} consignas={perfil.noche.consignas} vigente={tramo.tramo === "noche"} />
+      </div>
+      <p className="meta" data-aviso-ciclo>
+        {AVISO_LIMITE_CICLO}
+      </p>
+    </div>
+  );
+}

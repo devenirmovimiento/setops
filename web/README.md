@@ -1191,6 +1191,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   de los tuyos (tabla `perfiles` del SQLite; guarda lo que hay en el formulario de arriba,
   aplicado o no; un nombre repetido sustituye al anterior). Los perfiles no tocan los tiempos máximos (son salvaguardas de cada caja)
   ni la ráfaga y el reposo de la niebla, que dependen de cada caja y no del cultivo.
+  Un perfil propio puede llevar una **variante de noche** (plegada en «Guardar como perfil
+  propio»): las mismas magnitudes con otros valores y las horas, en `SETOPS_TZ`, en que
+  empiezan el día y la noche. Desactivada, el perfil se comporta como uno sin variante. Los
+  predefinidos de fructificación traen una noche prudente (dos o tres grados menos) desactivada:
+  se activa marcando la casilla y guardando el perfil como propio. Cómo se aplica: «Ciclo día
+  y noche de consignas», más abajo.
 - **Token de la estación**: si la estación anuncia `auth: "token"` (la casilla «Pedir
   esta contraseña también para cambiar consignas…» de su portal, ver
   `firmware/README.md`), el panel muestra la sección «Token de la estación» y, hasta que
@@ -1709,6 +1715,37 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   consignas que tenía (el control vive en el ESP32). Al volver a arrancar, lo vencido
   hace menos de 24 h se aplica y lo más antiguo queda como fallido, sin aplicarse tarde.
   Para desactivar el planificador: `SETOPS_PLANIFICADOR=no`.
+- **Ciclo día y noche de consignas** (`src/lib/ciclo.ts`): si el perfil que aplica un cambio
+  de fase tiene la variante de noche activada, el planificador pone a cada hora la que toca en
+  la caja cuyo cultivo manda. Funciona por estado, no por evento: en cada vuelta calcula qué
+  tramo debería estar en vigor (con los límites reales de ese día, así que el día del cambio
+  de hora la noche dura una hora más o menos) y, si la caja no lo tiene apuntado como aplicado
+  en la tabla `ciclos`, lee sus consignas y, si no son esas, las pone. Así se recupera solo
+  tras reiniciar la web o con la caja sin responder un rato, y no repite escrituras. Cada
+  cambio de tramo deja un evento (`ciclo_tramo`) en la estación, uno por cambio. Cómo convive
+  con lo demás:
+  - un cambio de fase aplica el perfil nuevo con la variante del tramo en que cae (a media
+    noche, la de noche);
+  - si alguien cambia las consignas a mano durante un tramo, el ciclo no las pisa hasta el
+    siguiente cambio de tramo (evento `ciclo_manual`); el panel lo dice, con la hora a la que
+    vuelve y el botón «Volver al ciclo ya»;
+  - con la caja en pausa de mantenimiento o fuera de servicio no se escribe; al volver, la
+    vuelta siguiente pone lo que toque;
+  - en una caja con varios cultivos solo cuenta el que manda; si deja de mandar, se cierra o
+    se traslada, el ciclo de esa caja se para (evento `ciclo_parado`) y la caja se queda con
+    las consignas que tenía; en la caja de destino de un traslado no hay ciclo hasta que se
+    aplique allí un cambio de fase;
+  - si la estación no admite las consignas de un tramo (p. ej. una renovación más larga que
+    el máximo del ventilador de esa caja), se avisa una vez (`ciclo_fallido`) y se intenta en
+    el tramo siguiente.
+
+  El panel de la caja y «Cómo va» del cultivo dicen qué tramo está en vigor («Noche, hasta
+  las 8:00») y enseñan los dos juegos de consignas. Las gráficas dibujan la franja de
+  consigna en escalones (cada punto vale para todo su cubo) y el tiempo «en consigna» usa la
+  que estaba vigente en cada minuto, que el recolector guarda con cada lectura. **Límite
+  conocido**: el horario vive en la web, no en la placa. Si la web está parada, la caja se
+  queda con las últimas consignas que recibió, sean las de día o las de noche; lo dicen el
+  formulario del perfil y el panel.
 - **Recetas de cultivo** (`/recetas`, enlazada desde «Cultivos»): una receta es una
   lista ordenada de fases, cada una con un nombre, un perfil y una duración de 1 a 120
   días (la última puede no tenerla: dura hasta el cierre). Hay una predefinida por
@@ -2548,7 +2585,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/icono.ts`, `src/app/manifest.ts`, `scripts/iconos.ts` | Icono de la web (SVG y PNG dibujados sin dependencias) y manifiesto para añadirla a la pantalla de inicio |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
-| `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios |
+| `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios, con su variante de noche |
+| `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
 | `src/lib/especies.ts`, `src/app/especies/` | Catálogo de especies (perfiles, receta de partida, días y notas de cada una) y la página con sus fichas |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |
 | `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |
