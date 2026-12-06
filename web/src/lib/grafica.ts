@@ -258,6 +258,18 @@ export function valoresPorHora(serie: PuntoSerie[], zona: string): FilaHora[] {
 }
 
 /**
+ * Marca vertical de una gráfica: un cambio de fase o una cosecha del diario de cultivo
+ * (`MarcaCultivo`, src/lib/cultivos.ts), o un reinicio de la placa (src/lib/salud.ts).
+ */
+export interface MarcaGrafica {
+  /** Segundos Unix. */
+  t: number;
+  tipo: "fase" | "cosecha" | "reinicio";
+  /** Texto corto para el título y el resumen. */
+  etiqueta: string;
+}
+
+/**
  * Posición horizontal de las marcas verticales (cambios de fase, cosechas) en una gráfica
  * que va de `desde_s` (en `x0`) a `hasta_s` (en `x0 + ancho`). Descarta las que caen
  * fuera del rango y las devuelve ordenadas por tiempo.

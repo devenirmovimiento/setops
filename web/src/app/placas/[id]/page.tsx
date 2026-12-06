@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { buscarEstacion } from "@/lib/estaciones";
 import { leerPlaca } from "@/lib/placas";
+import { saludDeLaPlaca } from "@/lib/salud";
 import { rutaPagina } from "@/lib/secciones-estacion";
 import { comoVista, enlaceVista } from "@/lib/vista";
 import { vistaDePagina } from "@/lib/vista-servidor";
@@ -12,6 +13,7 @@ import { EstadoConexion } from "../../componentes/avisos";
 import { Migas } from "../../componentes/migas";
 import { FranjaVista, PieProfundidad } from "../../componentes/vista";
 import { BloqueEsquema } from "../esquema";
+import { BloqueSalud } from "../salud";
 import { AvisosPlaca, BloquePlaca, BloqueSalidas, BloqueSensores, NotaSinFicha, OMITIDO_FICHA, rutaPlaca } from "../piezas";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +33,9 @@ export async function generateMetadata({ params }: Pick<Parametros, "params">): 
 }
 
 /**
- * La ficha de una placa en cuatro bloques: la placa (chip, red y diagnóstico), sus sensores,
- * sus salidas y su esquema de conexión, dibujado de su configuración. Con la estación desconectada o con un firmware sin la capacidad `placa`
+ * La ficha de una placa en cinco bloques: la placa (chip, red y diagnóstico), sus sensores,
+ * sus salidas, su esquema de conexión, dibujado de su configuración, y su salud en los
+ * últimos 30 días (sensores, señal WiFi, reinicios y comparación con las otras cajas). Con la estación desconectada o con un firmware sin la capacidad `placa`
  * enseña lo que la web ya sabe y dice qué falta y por qué.
  */
 export default async function FichaDePlaca({ params, searchParams }: Parametros) {
@@ -43,6 +46,9 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
   const vistaPedida = comoVista(parametros.vista) ?? undefined;
   const datos = await leerPlaca(estacion);
   const zona = zonaHoraria();
+  const salud = saludDeLaPlaca(estacion.id, {
+    sustratoInstalado: datos.sensores.find((s) => s.id === "sustrato")?.instalado ?? null,
+  });
   const ruta = rutaPlaca(estacion.id);
 
   return (
@@ -66,6 +72,7 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
         <Link href={enlaceVista(rutaPagina(estacion.id, "mantenimiento"), {}, vistaPedida)}>Mantenimiento</Link>
         <Link href={enlaceVista(rutaPagina(estacion.id, "configuracion"), {}, "profundo")}>Configuración</Link>
         <a href="#esquema">Su esquema de conexión</a>
+        <a href="#salud">Su salud en el último mes</a>
         <Link href="/cableado">Cableado de una caja</Link>
       </p>
 
@@ -73,6 +80,7 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
       <BloqueSensores datos={datos} vista={vista.vista} zona={zona} />
       <BloqueSalidas datos={datos} vista={vista.vista} zona={zona} />
       <BloqueEsquema datos={datos} vista={vista.vista} zona={zona} />
+      <BloqueSalud salud={salud} nombre={estacion.nombre} vista={vista.vista} zona={zona} />
 
       <PieProfundidad vista={vista.vista} omitido={OMITIDO_FICHA} ruta={ruta} />
     </>

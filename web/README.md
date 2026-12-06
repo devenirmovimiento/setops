@@ -609,7 +609,7 @@ en las tablas de abajo y en «Panel e histórico».
 | Estación (`/estaciones/<id>` y sus subpáginas `/historico`, `/configuracion`, `/mantenimiento` y `/registro`) | `#ahora`, `#pausa`, `#servicio`, `#anotar` (con cultivo en curso), `#cultivo`, `#historico` (24 h) y `#eventos` (los 5 últimos) | `#consignas`, `#nombre`, `#token` (si lo pide o hay uno guardado), `#instalacion`, `#mantenimiento`, `#prueba`, `#firmware`, `#arranques`, `#alertas`, `#informe` y `#quitar`; y en `#ahora`, `#historico` y `#eventos`, lo que dice su fila de la tabla del panel |
 | Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
 | Un cultivo (`/cultivos/<id>` y sus subpáginas `/diario`, `/fases`, `/rendimiento` y `/ajustes`) | `#resumen`, `#anotar`, `#caja`, `#diario` (las 10 últimas), `#programadas` (los pendientes) y `#rendimiento` (con alguna cosecha: total y última oleada) | `#clima`, `#cerrar` (si está en curso), `#editar` y `#borrar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
-| Placas (`/placas` y `/placas/<id>`) | Por placa: chip, IP, firmware, tiempo encendida, señal WiFi, sensores que responden, salidas y avisos; en la ficha, `#placa` con el diagnóstico, `#sensores` (estado, configurado, detectado, dirección o pin y última lectura) y `#salidas` (pin, instalada, estado y motivo) | En la lista, la MAC, la red WiFi y el mDNS; en la ficha, los detalles del chip y de la red, la memoria mínima, `#pines`, el número de serie y los fallos de cada sensor, el bus I²C, y la polaridad y el PWM de cada salida |
+| Placas (`/placas` y `/placas/<id>`) | Por placa: chip, IP, firmware, tiempo encendida, señal WiFi, sensores que responden, salidas y avisos; en la ficha, `#placa` con el diagnóstico, `#sensores` (estado, configurado, detectado, dirección o pin y última lectura), `#salidas` (pin, instalada, estado y motivo) y `#salud` (los últimos 30 días de sensores, señal WiFi, reinicios y comparación entre cajas) | En la lista, la MAC, la red WiFi y el mDNS; en la ficha, los detalles del chip y de la red, la memoria mínima, `#pines`, el número de serie y los fallos de cada sensor, el bus I²C, la polaridad y el PWM de cada salida, y cada hueco de los sensores con su causa |
 | Sistema, Recetas, Especies, Comparar, Gráficas, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
 
 `npm run test:e2e` pide cada pantalla con modo en los dos, por cookie y por `?vista=`, y
@@ -1699,7 +1699,7 @@ estación enlaza a su ficha.
   tiempo encendida, la señal WiFi con palabras además del número («−58 dBm (muy buena)»),
   cuántos sensores responden y cuántas salidas tiene instaladas. En profundidad, además la
   MAC, la red WiFi y el nombre mDNS.
-- **`/placas/<id>`**: la ficha, en cuatro bloques. **Placa**: lo de `GET /api/placa` (chip,
+- **`/placas/<id>`**: la ficha, en cinco bloques. **Placa**: lo de `GET /api/placa` (chip,
   red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
   lazo); en profundidad, también los pines ocupados. **Sensores**: una fila por sensor
   (SHT45, SCD40, nivel del depósito y sonda del sustrato) con si está configurado, si se ha
@@ -1708,7 +1708,7 @@ estación enlaza a su ficha.
   y no son de ningún sensor. **Salidas**: una fila por actuador con su pin, si está
   instalada, qué hace ahora y por qué, en profundidad su polaridad y su PWM, y el enlace a
   «Probar las salidas». **Esquema de conexión**: el cableado de esa estación, dibujado de
-  su configuración (abajo).
+  su configuración (abajo). **Salud**: cómo ha ido en los últimos 30 días (más abajo).
 
 **El esquema de cada estación** (`/placas/<id>#esquema`). Lo dibuja el mismo generador que
 `/cableado` (`src/lib/cableado/`), pero no de una variante sino de la configuración de la
@@ -1752,6 +1752,41 @@ flotador y la sonda del sustrato si los lleva. Lo que la caja no tiene no se dib
 un sensor no responde, la señal WiFi es floja (por debajo de −70 dBm) y el firmware está
 atrasado (hay uno más nuevo en `SETOPS_FIRMWARE_DIR`). No son alertas: ni se notifican ni
 quedan en el registro.
+
+**La salud de cada placa** (`/placas/<id>#salud`). Lo de arriba es cómo está ahora; este
+bloque, cómo ha ido en los últimos 30 días, solo con lo que la web ya guarda
+(`src/lib/salud.ts`; lo pinta `src/app/placas/salud.tsx`):
+
+- **Sensores**: una fila por sensor (SHT45, SCD40 y la sonda del sustrato si ha dado algún
+  dato) con el porcentaje de **lecturas válidas** (de las filas por minuto de `lecturas`,
+  las que traían dato suyo: humedad o temperatura para el SHT45, CO₂ para el SCD40), los
+  **fallos** y las **recuperaciones** (eventos `fallo_sensor_inicio` y `fallo_sensor_fin`
+  del recolector), cuántos **huecos** hubo y el más largo. Un hueco es un rato de más de
+  5 minutos sin ningún dato válido del sensor, vaya del último dato bueno al siguiente; el
+  que llega hasta ahora se marca «sigue». En profundidad, los tres más largos de cada
+  sensor con su causa: el sensor no daba dato (con cuántas lecturas guardadas), o la web no
+  recibió lecturas de la caja (apagada, sin red o la web parada). La fila **Bus I²C** cuenta
+  los diagnósticos del bus (`sensor: "bus"`). Si la retención (`SETOPS_RETENCION_DIAS`) es
+  de menos de 30 días, o la estación es nueva, el bloque dice desde cuándo hay lecturas.
+- **Señal WiFi y reinicios**: la gráfica de siempre (`grafica.tsx`, con su tabla) con la
+  media del RSSI de cada hora, y los **reinicios** de la placa como marcas (rombos),
+  listados debajo con su motivo del registro de arranques (`src/lib/arranques.ts`). La
+  señal por minuto se guarda desde la migración 5 (`lecturas.wifi_rssi_dbm`); la
+  **migración 26** la resume en `lecturas_hora` (`wifi_rssi_dbm_media`, `_min`, `_max` y
+  `_n`) y completa las horas ya resumidas con las lecturas por minuto que queden, así que
+  la gráfica sobrevive a la retención. Si los datos empiezan dentro del periodo, lo dice
+  («Hay datos de la señal desde el…»). Debajo, cuántas veces dejó de responder la estación
+  (eventos `desconexion`; lo ve la web, así que puede ser su propia red) y cuánto sumaron.
+- **Comparación entre cajas** (con dos o más estaciones): por cada otra caja, la diferencia
+  media de humedad, temperatura y CO₂ en las horas de `lecturas_hora` en que **las dos
+  estaban en consigna con el mismo objetivo** (objetivo ± banda; el CO₂, sin pasar del
+  mismo máximo). Se marca «posible deriva» si hay al menos 24 horas comparables, la media
+  pasa de 3 % de humedad, 1 °C o 200 ppm y el 80 % de las horas va hacia el mismo lado. Es
+  un indicio, no un diagnóstico, y el texto lo dice: dos cajas distintas no miden lo mismo
+  aunque sus sensores estén bien.
+
+El cálculo se guarda un minuto por estación (`saludDeLaPlaca`), porque la ficha se refresca
+cada 5 s y las lecturas llegan una vez por minuto.
 
 **De dónde sale cada cosa.** El estado en vivo, del recolector (ninguna petición de más); la
 ficha de la placa, de `src/lib/placa-en-cache.ts`, que la pide como mucho **una vez por
@@ -2004,6 +2039,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
 | `src/lib/placas.ts`, `src/lib/placa-en-cache.ts`, `src/app/placas/` | Sección «Placas»: la ficha de cada placa (`GET /api/placa`, con caché de un minuto), las filas de sus sensores y sus salidas, sus avisos y las dos páginas |
+| `src/lib/salud.ts` | Salud de una placa en los últimos 30 días: lecturas válidas, huecos, fallos y recuperaciones por sensor, señal WiFi por horas, reinicios y comparación entre cajas |
 | `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |
 | `src/lib/icono.ts`, `src/app/manifest.ts`, `scripts/iconos.ts` | Icono de la web (SVG y PNG dibujados sin dependencias) y manifiesto para añadirla a la pantalla de inicio |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |

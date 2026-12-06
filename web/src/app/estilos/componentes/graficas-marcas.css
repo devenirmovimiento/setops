@@ -9,7 +9,8 @@
   opacity: 0.75;
 }
 
-/* Marcas del diario de cultivo: cambio de fase (triángulo, musgo) y cosecha (punto, ámbar). */
+/* Marcas del diario de cultivo: cambio de fase (triángulo, musgo) y cosecha (punto, ámbar).
+   Y de la salud de una placa: reinicio (rombo, tinta suave). */
 .grafica .marca-cultivo line {
   stroke-width: 1.2;
   stroke-dasharray: 4 3;
@@ -31,6 +32,14 @@
   fill: var(--ambar);
 }
 
+.grafica .marca-reinicio line {
+  stroke: var(--suave);
+}
+
+.grafica .marca-reinicio path {
+  fill: var(--suave);
+}
+
 .resumen-marcas li::before {
   content: "▼ ";
   color: var(--musgo);
@@ -39,6 +48,11 @@
 .resumen-marcas li.marca-cosecha::before {
   content: "● ";
   color: var(--ambar);
+}
+
+.resumen-marcas li.marca-reinicio::before {
+  content: "◆ ";
+  color: var(--suave);
 }
 
 .resumen-serie {

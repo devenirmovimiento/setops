@@ -477,9 +477,13 @@ describe("páginas contra el simulador", () => {
   it("/placas/<id>: los tres bloques con la placa, los sensores y las salidas en su estado actual", async () => {
     await arrancar();
     const html = await ficha();
-    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas", "esquema"]);
+    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas", "esquema", "salud"]);
     expect(html).toContain("<h1>Placa de caja1</h1>");
     expect(html).toContain('href="/placas"');
+    // El bloque «Salud» (tests/salud.test.ts) va en la ficha, con su enlace arriba.
+    expect(html).toContain('<a href="#salud">');
+    expect(html).toContain('<section id="salud"');
+    expect(html).toContain("data-salud-periodo");
     expect(html).not.toContain("data-sin-ficha");
     // Placa: lo de /api/placa y el diagnóstico de /api/estado.
     expect(dato(html, "chip")).toBe("ESP32-D0WD-V3");
