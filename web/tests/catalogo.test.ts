@@ -106,6 +106,29 @@ describe("catálogo de componentes", () => {
     expect(html.match(/<ul class="salidas-flujo"/g)).toHaveLength(3);
     expect(html).toContain("2.ª vuelta");
     expect(html).toContain('data-formulario="salidas"');
+    // El dibujo: la lineal en una fila de tres niveles; la de oleadas, con la rama tras la
+    // fructificación en dos filas del tercer nivel y la vuelta del reposo marcada.
+    expect([...html.matchAll(/data-flujo="ejemplo"[\s\S]*?<\/ol>/g)][0]?.[0].match(/style="--col:\d+;--fil:\d+;--ord:\d+"/g)).toEqual([
+      'style="--col:1;--fil:1;--ord:1"',
+      'style="--col:2;--fil:1;--ord:2"',
+      'style="--col:3;--fil:1;--ord:3"',
+    ]);
+    const oleadas = /<div class="flujo-grafo" data-flujo="ejemplo-oleadas"([^>]*)>([\s\S]*?)<\/ol>/.exec(html);
+    expect(oleadas?.[1]).toContain('data-vueltas="si"');
+    expect(oleadas?.[1]).not.toContain("data-lineal");
+    expect([...(oleadas?.[2] ?? "").matchAll(/data-fase="([^"]+)"[\s\S]*?style="([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["Incubación", "--col:1;--fil:1;--ord:1"],
+      ["Fructificación", "--col:2;--fil:1;--ord:2"],
+      ["Reposo", "--col:3;--fil:1;--ord:3"],
+      ["Bloque agotado", "--col:3;--fil:2;--ord:4"],
+    ]);
+    // La vista previa del calendario de la de oleadas: incubación y la fructificación que espera.
+    expect([...html.matchAll(/data-paso-previa="([^"]+)"(?: data-espera="([^"]+)")?/g)].map((m) => [m[1], m[2] ?? null])).toEqual([
+      ["Incubación", null],
+      ["Fructificación", "hito-o-decision"],
+    ]);
+    // Las flechas se trazan en el navegador: en el HTML va el SVG vacío y oculto.
+    expect(html.match(/<svg class="flechas-flujo" aria-hidden="true"/g)).toHaveLength(2);
     // Minigráficas: los tres tonos (y la de la actividad del micelio). Gráficas: banda, máximo y sin datos.
     expect([...html.matchAll(/data-minigrafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["hr", "co2", "temp", "co2"]);
     expect(html.match(/<figure class="grafica (?:hr|co2|temp)"/g)).toHaveLength(3);
@@ -132,7 +155,7 @@ describe("catálogo de componentes", () => {
     const inertes = html.split(/<div inert="">/).slice(1);
     expect(inertes).toHaveLength(4);
     expect(inertes.filter((t) => t.startsWith('<ul class="lista-tareas"'))).toHaveLength(2);
-    expect(inertes.filter((t) => t.startsWith('<ol class="flujo"'))).toHaveLength(2);
+    expect(inertes.filter((t) => t.startsWith('<div class="flujo-grafo"'))).toHaveLength(2);
     // Fuera de esos bloques no hay tareas ni cultivos de ejemplo.
     expect(html.split(/<div inert="">/)[0]).not.toMatch(/data-tarea=|data-cultivo-fase-id=/);
   });

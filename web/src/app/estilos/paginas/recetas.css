@@ -44,3 +44,157 @@
   grid-template-columns: minmax(min(100%, 14rem), 3fr) repeat(3, minmax(min(100%, 7rem), 1fr));
   margin-bottom: var(--espacio-3);
 }
+
+/* Las transiciones del formulario de una receta (formulario-receta.tsx): plegadas, una fila
+   por transición (fases y condición estrechas; la palabra y el nombre de la rama, más anchos). */
+.transiciones-receta {
+  margin-top: var(--espacio-5);
+}
+
+.transiciones-receta > summary,
+.formulario-alternativo > summary,
+.vista-previa > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.transiciones-receta > .ayuda {
+  margin: var(--espacio-3) 0;
+}
+
+.transicion-escrita {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  margin-bottom: var(--espacio-3);
+  padding-bottom: var(--espacio-3);
+  border-bottom: 1px solid var(--borde);
+}
+
+/* Duplicar, borrar y las demás acciones al pie de la ficha de una receta. */
+.acciones-receta,
+.duplicar-receta {
+  margin-top: var(--espacio-3);
+}
+
+.formulario-alternativo,
+.vista-previa {
+  margin-top: var(--espacio-4);
+}
+
+/* Vista previa del calendario (vista-previa-receta.tsx): una fase por línea, con su fecha. */
+.vista-previa-receta {
+  margin: var(--espacio-3) 0 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.vista-previa-fecha {
+  font-variant-numeric: tabular-nums;
+  color: var(--suave);
+}
+
+/* Editor visual de una receta (editor-receta.tsx): el dibujo del flujo de fases con cada
+   fase como un botón; la pulsada, con borde grueso; las que tienen algo mal, con un texto
+   («Error: no se llega aquí») y borde de su tono, para que no dependa del color. */
+.editor-receta {
+  display: grid;
+  gap: var(--espacio-4);
+  max-width: none;
+}
+
+.barra-editor {
+  flex-wrap: wrap;
+}
+
+.aviso-union {
+  margin: 0;
+  padding: var(--espacio-3) var(--espacio-4);
+  background: var(--musgo-claro);
+  border-radius: var(--radio-pequeno);
+}
+
+.nodo-editor {
+  cursor: grab;
+}
+
+.nodo-editor-boton {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nodo-editor[data-seleccionada="si"] {
+  border-color: var(--musgo);
+  outline: 3px solid var(--musgo);
+}
+
+.nodo-editor[data-destino-union="si"] {
+  outline: 2px dashed var(--musgo);
+}
+
+.nodo-editor[data-problema="aviso"] {
+  border-color: var(--ambar);
+}
+
+.nodo-editor[data-problema="grave"] {
+  border-color: var(--rojo);
+}
+
+.nodo-problema {
+  font-size: var(--letra-minima);
+  font-weight: 600;
+  color: var(--ambar);
+}
+
+.nodo-problema.grave {
+  color: var(--rojo);
+}
+
+.fase-editor {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.fase-editor h4 {
+  margin: var(--espacio-3) 0 0;
+}
+
+.salidas-editor {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.salidas-editor .campos {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.problemas-receta {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.problemas-receta [data-grave] {
+  color: var(--rojo);
+}
+
+/* Una receta con dibujo (las de ramas) o con el editor abierto ocupa todo el ancho de la
+   lista: en una ficha estrecha, el dibujo se quedaría casi entero fuera de la vista. */
+.recetas > .tarjeta:has(.flujo-grafo),
+.recetas > .tarjeta:has(.editar-receta[open]) {
+  grid-column: 1 / -1;
+  max-width: none;
+}

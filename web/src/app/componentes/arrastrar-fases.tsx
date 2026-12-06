@@ -2,8 +2,12 @@
 
 // Cambiar un cultivo de fase arrastrándolo a otro paso del flujo (flujo-receta.tsx). El
 // servidor pinta los pasos y las tarjetas con sus datos; este componente escucha el
-// arrastre, pide confirmación y llama a la acción `cambiarDeFase`. Sin ratón (teclado,
-// pantalla táctil) está el desplegable «Pasar a la fase…» de la página de cada cultivo.
+// arrastre, pide confirmación y llama a la acción `cambiarDeFase`. Al empezar a arrastrar se
+// destacan (con un texto, no solo con el color) las fases a las que la suya tiene transición
+// en la receta (`data-destinos` de la tarjeta); soltar en otra sigue permitido, pero la
+// confirmación avisa de que se salta el flujo de la receta. Sin ratón (teclado, pantalla
+// táctil) están los botones de las salidas a mano de cada tarjeta y el desplegable «Pasar a
+// la fase…» de la página de cada cultivo.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -15,6 +19,18 @@ interface Arrastrado {
   nombre: string;
   receta: string;
   fase: string;
+  /** Nombre de la fase en la que está, si está en una. */
+  faseNombre: string;
+  /** Fases de su receta a las que la suya tiene transición. */
+  destinos: string[];
+}
+
+/** Si soltar en `paso` sigue una transición de la receta desde la fase en la que está. */
+export function sigueElFlujo(
+  arrastrado: Pick<Arrastrado, "receta" | "fase" | "destinos">,
+  paso: { recetaId?: string; soltarFase?: string },
+): boolean {
+  return arrastrado.fase !== "" && paso.recetaId === arrastrado.receta && arrastrado.destinos.includes(paso.soltarFase ?? "");
 }
 
 /** El paso sobre el que está el puntero, si el cultivo no está ya en él. */
@@ -43,6 +59,7 @@ export function ArrastrarFases() {
       marcar(null);
       arrastrado = null;
       document.body.classList.remove("arrastrando-fase");
+      document.querySelectorAll(".destino-valido").forEach((el) => el.classList.remove("destino-valido"));
     };
 
     const alEmpezar = (e: DragEvent) => {
@@ -53,10 +70,16 @@ export function ArrastrarFases() {
         nombre: tarjeta.dataset.cultivo ?? "",
         receta: tarjeta.dataset.recetaActual ?? "",
         fase: tarjeta.dataset.faseActual ?? "",
+        faseNombre: tarjeta.dataset.faseNombre ?? "",
+        destinos: (tarjeta.dataset.destinos ?? "").split(" ").filter(Boolean),
       };
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", arrastrado.nombre);
       document.body.classList.add("arrastrando-fase");
+      const cultivo = arrastrado;
+      document.querySelectorAll<HTMLElement>("[data-soltar-fase]").forEach((paso) => {
+        if (sigueElFlujo(cultivo, paso.dataset)) paso.classList.add("destino-valido");
+      });
     };
     const alPasar = (e: DragEvent) => {
       const paso = destinoDe(e, arrastrado);
@@ -75,6 +98,7 @@ export function ArrastrarFases() {
       const fase = paso.dataset.fase ?? "esa fase";
       const receta = paso.dataset.recetaNombre ?? "";
       const otraReceta = paso.dataset.recetaId !== cultivo.receta;
+      const saltaElFlujo = !otraReceta && cultivo.fase !== "" && !sigueElFlujo(cultivo, paso.dataset);
       const aceptado = await confirmar(
         otraReceta
           ? {
@@ -82,11 +106,18 @@ export function ArrastrarFases() {
               texto: "Se cancelan sus cambios de fase pendientes y se programan los de esa receta desde ahí.",
               confirmar: "Cambiar de receta",
             }
-          : {
-              titulo: `¿Pasar «${cultivo.nombre}» a la fase «${fase}»?`,
-              texto: "La fase empieza ahora; se cancelan sus cambios de fase pendientes y se reprograman los siguientes.",
-              confirmar: "Cambiar de fase",
-            },
+          : saltaElFlujo
+            ? {
+                titulo: `¿Pasar «${cultivo.nombre}» a la fase «${fase}», saltándose el flujo de la receta?`,
+                texto: `La receta no lleva de «${cultivo.faseNombre || "su fase"}» a «${fase}»: este cambio se sale de su flujo. La fase empieza ahora; se cancelan sus cambios de fase pendientes y se reprograman los siguientes desde ahí.`,
+                confirmar: "Saltarse el flujo",
+                peligro: true,
+              }
+            : {
+                titulo: `¿Pasar «${cultivo.nombre}» a la fase «${fase}»?`,
+                texto: "La fase empieza ahora; se cancelan sus cambios de fase pendientes y se reprograman los siguientes.",
+                confirmar: "Cambiar de fase",
+              },
       );
       if (!aceptado) return;
       const datos = new FormData();

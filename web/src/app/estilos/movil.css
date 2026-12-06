@@ -186,6 +186,42 @@
 
 /* Hasta 56rem no hay sitio para la barra lateral: pasa arriba, con la marca y el botón
    «Menú» a la vista y lo demás plegado hasta que se pulsa (una casilla: sin JavaScript). */
+/* Flujo de fases (flujo.css): de arriba abajo, una fase por fila (`--ord`, por niveles). Las
+   flechas a la fila siguiente bajan por el hueco con la condición a la derecha; las vueltas y
+   los saltos rodean el dibujo por la derecha, y el relleno deja sitio a sus etiquetas. */
+@media (max-width: 40rem) {
+  .flujo-grafo {
+    --orientacion: vertical;
+  }
+
+  .flujo {
+    grid-auto-columns: minmax(0, 1fr);
+    row-gap: calc(2 * var(--espacio-7));
+  }
+
+  .nodo-flujo {
+    grid-column: 1;
+    grid-row: var(--ord);
+  }
+
+  .flujo-dibujado[data-vueltas] > .flujo,
+  .flujo-dibujado[data-saltos] > .flujo {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .flujo-dibujado[data-arcos-vertical] > .flujo {
+    padding-right: calc(5 * var(--espacio-7));
+  }
+
+  .flujo-grafo[data-lineal]:not(.flujo-dibujado) .nodo-flujo + .nodo-flujo::before {
+    content: "↓";
+    left: 0;
+    top: calc(-2 * var(--espacio-7));
+    width: 100%;
+  }
+}
+
 @media (max-width: 55.99rem) {
   body.con-barra {
     display: block;

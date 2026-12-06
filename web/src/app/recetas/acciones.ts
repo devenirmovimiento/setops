@@ -1,18 +1,25 @@
 "use server";
 
-// Acciones de las recetas propias: alta, edición y borrado. La validación vive en
-// src/lib/recetas.ts; si falla, lo escrito vuelve al formulario para no perderlo.
+// Acciones de las recetas propias: alta y edición (con el formulario o con el editor
+// visual), duplicado y borrado. La validación vive en src/lib/recetas.ts; si falla, lo
+// escrito vuelve al formulario para no perderlo.
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { datosDeBorrador } from "@/lib/editor-receta";
 import {
   MAXIMO_FASES,
+  MAXIMO_SALIDAS,
   MAXIMO_TAREAS_FASE,
   RecetaInvalida,
-  buscarReceta,
+  anclaReceta,
+  duplicarReceta,
   eliminarReceta,
-  esLineal,
   guardarReceta,
+  idPropio,
+  type CondicionTransicion,
   type DatosReceta,
+  type TipoHito,
 } from "@/lib/recetas";
 import type { TipoTarea } from "@/lib/tareas-formato";
 import { exigirSesion } from "@/lib/sesion-servidor";
@@ -33,11 +40,30 @@ export interface FaseEscrita {
   tareas?: TareaEscrita[];
 }
 
+/**
+ * Lo que se escribió en una fila de transición, tal cual. `desde` y `a` son la fila de la
+ * fase (desde 0) en el formulario, no su posición final: las filas en blanco no cuentan.
+ */
+export interface TransicionEscrita {
+  desde: string;
+  a: string;
+  condicion: string;
+  hito_tipo: string;
+  hito_marca: string;
+  vueltas: string;
+  nombre: string;
+}
+
 export interface ValoresReceta {
   nombre: string;
   descripcion: string;
   fases: FaseEscrita[];
+  /** Sin ninguna escrita, la receta es una lista: cada fase pasa por días a la siguiente. */
+  transiciones?: TransicionEscrita[];
 }
+
+/** Filas de transición que lee el formulario, como mucho. */
+const FILAS_TRANSICION = MAXIMO_FASES * MAXIMO_SALIDAS;
 
 export interface EstadoReceta {
   ok: boolean;
@@ -72,18 +98,52 @@ function leerValores(datos: FormData): ValoresReceta {
       tareas,
     });
   }
-  return { nombre: texto(datos, "nombre"), descripcion: texto(datos, "descripcion"), fases };
+  const transiciones: TransicionEscrita[] = [];
+  for (let k = 0; k < FILAS_TRANSICION; k++) {
+    const campo = (n: string) => texto(datos, `tr_${k}_${n}`).trim();
+    transiciones.push({
+      desde: campo("desde"),
+      a: campo("a"),
+      condicion: campo("condicion"),
+      hito_tipo: campo("hito_tipo"),
+      hito_marca: campo("hito_marca"),
+      vueltas: campo("vueltas"),
+      nombre: campo("nombre"),
+    });
+  }
+  return { nombre: texto(datos, "nombre"), descripcion: texto(datos, "descripcion"), fases, transiciones };
 }
 
 const entero = (v: string): number => (/^\d+$/.test(v) ? Number(v) : NaN);
 
 /**
- * Filas escritas → fases. Las filas en blanco se saltan (las de tarea, las que no tienen
- * título); unos días que no son un entero dan `NaN`. El día de una tarea vacío es el 0.
+ * Filas escritas → fases y transiciones. Las filas en blanco se saltan (las de tarea, las que
+ * no tienen título; las de transición, las que no dicen de qué fase sale ni a cuál llega);
+ * unos días que no son un entero dan `NaN`. El día de una tarea vacío es el 0. Sin ninguna
+ * transición escrita, la receta es una lista.
  */
 function aDatos(v: ValoresReceta): DatosReceta {
-  const fases = v.fases
-    .filter((f) => f.nombre.trim() || f.perfil || f.dias)
+  const usadas = v.fases.map((f, fila) => ({ f, fila })).filter(({ f }) => f.nombre.trim() || f.perfil || f.dias);
+  const posicion = new Map(usadas.map((x, i) => [x.fila, i]));
+  const escritas = (v.transiciones ?? []).filter((t) => t.desde || t.a);
+  const transiciones = escritas.map((t, k) => {
+    const desde = /^\d+$/.test(t.desde) ? posicion.get(Number(t.desde)) : undefined;
+    const a = /^\d+$/.test(t.a) ? posicion.get(Number(t.a)) : undefined;
+    if (desde === undefined || a === undefined) {
+      throw new RecetaInvalida(`La transición ${k + 1} tiene que salir de una fase y llegar a otra, y las dos con nombre.`);
+    }
+    const condicion = t.condicion as CondicionTransicion;
+    return {
+      desde,
+      a,
+      condicion,
+      hito: condicion === "hito" ? { tipo: (t.hito_tipo || null) as TipoHito | null, marca: t.hito_marca || null } : null,
+      max_vueltas: t.vueltas === "" ? null : entero(t.vueltas),
+      nombre: t.nombre,
+    };
+  });
+  const fases = usadas
+    .map(({ f }) => f)
     .map((f) => ({
       nombre: f.nombre,
       perfil: f.perfil,
@@ -97,7 +157,7 @@ function aDatos(v: ValoresReceta): DatosReceta {
           repetir_dias: t.repetir === "" ? null : entero(t.repetir),
         })),
     }));
-  return { nombre: v.nombre, descripcion: v.descripcion, fases };
+  return { nombre: v.nombre, descripcion: v.descripcion, fases, transiciones: escritas.length > 0 ? transiciones : undefined };
 }
 
 export async function guardar(_previo: EstadoReceta | null, datos: FormData): Promise<EstadoReceta> {
@@ -107,17 +167,6 @@ export async function guardar(_previo: EstadoReceta | null, datos: FormData): Pr
   const id = /^\d+$/.test(idEscrito) ? Number(idEscrito) : null;
   try {
     const datosReceta = aDatos(valores);
-    // El formulario aún no edita las ramas: una receta con ramas las conserva mientras no
-    // cambie su número de fases (si cambia, no se sabría a qué fase lleva cada una).
-    const previa = id === null ? null : buscarReceta(`propia:${id}`);
-    if (previa && !esLineal(previa)) {
-      if (datosReceta.fases.length !== previa.fases.length) {
-        throw new RecetaInvalida(
-          `«${previa.nombre}» tiene ramas: para no perderlas, este formulario no le cambia el número de fases (tiene ${previa.fases.length}).`,
-        );
-      }
-      datosReceta.transiciones = previa.transiciones;
-    }
     const receta = guardarReceta(datosReceta, id);
     revalidatePath("/recetas");
     revalidatePath("/cultivos");
@@ -131,6 +180,54 @@ export async function guardar(_previo: EstadoReceta | null, datos: FormData): Pr
     console.error(e);
     return { ok: false, mensaje: "No se pudo guardar la receta.", marca: Date.now(), valores };
   }
+}
+
+/**
+ * Guarda lo que se ha hecho en el editor visual (editor-receta.tsx): llega como JSON en el
+ * campo `receta`, con las fases y las transiciones explícitas.
+ */
+export async function guardarDesdeEditor(_previo: EstadoReceta | null, datos: FormData): Promise<EstadoReceta> {
+  await exigirSesion();
+  const idEscrito = texto(datos, "id");
+  const id = /^\d+$/.test(idEscrito) ? Number(idEscrito) : null;
+  try {
+    let borrador: unknown;
+    try {
+      borrador = JSON.parse(texto(datos, "receta"));
+    } catch {
+      throw new RecetaInvalida("No ha llegado la receta del editor: vuelve a intentarlo.");
+    }
+    const receta = guardarReceta(datosDeBorrador(borrador), id);
+    revalidatePath("/recetas");
+    revalidatePath("/cultivos");
+    revalidatePath("/flujo");
+    return {
+      ok: true,
+      mensaje: id === null ? `Receta «${receta.nombre}» guardada.` : "Cambios guardados.",
+      marca: Date.now(),
+    };
+  } catch (e) {
+    if (e instanceof RecetaInvalida) return { ok: false, mensaje: e.message, marca: Date.now() };
+    console.error(e);
+    return { ok: false, mensaje: "No se pudo guardar la receta.", marca: Date.now() };
+  }
+}
+
+/**
+ * Duplica una receta (predefinida o propia) como propia y lleva a la copia, con su editor
+ * abierto, para adaptarla.
+ */
+export async function duplicar(datos: FormData): Promise<void> {
+  await exigirSesion();
+  let destino = "/recetas#propias";
+  try {
+    const copia = duplicarReceta(texto(datos, "receta"));
+    destino = `/recetas?editar=${idPropio(copia.id)}#${anclaReceta(copia.id)}`;
+  } catch (e) {
+    if (!(e instanceof RecetaInvalida)) throw e;
+  }
+  revalidatePath("/recetas");
+  redirect(destino);
 }
 
 export async function borrar(datos: FormData): Promise<void> {

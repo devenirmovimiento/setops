@@ -21,11 +21,14 @@ import { calcularActividad, consumoVacio, type FilaActividad } from "@/lib/activ
 import { MapaCalor } from "@/app/componentes/mapa-calor";
 import { ListaTareas } from "@/app/componentes/tareas";
 import type { NodoFlujo } from "@/lib/flujo";
+import { previsualizar } from "@/lib/grafo-receta";
+import type { TransicionReceta } from "@/lib/recetas";
 import type { PuntoHistorico } from "@/lib/historico";
 import { construirLineaDeVida } from "@/lib/linea-de-vida";
 import { distribucion, escalaCalor, histograma, intervalosPara, mapaDeCalor, type Muestra } from "@/lib/patrones";
 import type { Programacion } from "@/lib/programaciones";
 import type { TareaConNombres } from "@/lib/tareas";
+import { VistaPreviaReceta } from "@/app/componentes/vista-previa-receta";
 import { EjemploAvisoTemporal, EjemploBotonConfirmar, EjemploConfirmacion, EjemploPaleta } from "./ejemplos-cliente";
 import { SECCIONES_CATALOGO, type IdSeccion } from "./secciones";
 
@@ -399,6 +402,15 @@ const NODOS_OLEADAS: NodoFlujo[] = [
     salidas: [{ a: 1, fase: "Fructificación", condicion: "a los 7 días", rama: "Otra oleada", max_vueltas: null }],
   },
   { indice: 3, nombre: "Bloque agotado", dias: null, hasta: "hasta el cierre", perfil: "incubacion", perfil_nombre: "Incubación", cultivos: [], salidas: [] },
+];
+
+/** Las transiciones de la receta de oleadas: una rama tras la cosecha y la vuelta del reposo. */
+const TRANSICIONES_OLEADAS: TransicionReceta[] = [
+  { desde: 0, a: 1, condicion: "dias", hito: null, max_vueltas: null, nombre: "" },
+  { desde: 1, a: 2, condicion: "hito", hito: { tipo: "cosecha", marca: null }, max_vueltas: 2, nombre: "Otra oleada" },
+  { desde: 1, a: 3, condicion: "hito", hito: { tipo: "cosecha", marca: null }, max_vueltas: null, nombre: "Terminar" },
+  { desde: 1, a: 3, condicion: "manual", hito: null, max_vueltas: null, nombre: "Terminar ya" },
+  { desde: 2, a: 1, condicion: "dias", hito: null, max_vueltas: null, nombre: "Otra oleada" },
 ];
 
 const tituloDe = (id: IdSeccion) => SECCIONES_CATALOGO.find((s) => s.id === id)!.titulo;
@@ -1182,9 +1194,11 @@ export default async function Catalogo({
         id="flujo"
         origen={
           <>
-            <code>FlujoReceta</code> (<code>flujo-receta.tsx</code>): las fases de una receta en fila, unidas por
-            flechas, con los cultivos que están en cada una. <code>actual</code> resalta una fase. El ejemplo no se
-            puede pulsar: sus cultivos no existen.
+            <code>FlujoReceta</code> (<code>flujo-receta.tsx</code>): las fases de una receta colocadas por niveles
+            (de arriba abajo en pantallas estrechas), unidas por flechas con su condición escrita, con los cultivos
+            que están en cada una. <code>actual</code> resalta una fase. Las flechas las traza{" "}
+            <code>FlechasFlujo</code> en el navegador; sin JavaScript, una lineal pone «→» entre fases y una con
+            ramas dice sus salidas en lista. El ejemplo no se puede pulsar: sus cultivos no existen.
           </>
         }
       >
@@ -1192,12 +1206,20 @@ export default async function Catalogo({
           <FlujoReceta recetaId="ejemplo" nombre="Gírgola en paja" nodos={NODOS} actual={1} />
         </div>
         <p className="meta">
-          Con ramas (<code>salidas</code> no vacío), cada fase dice sus salidas en lista; ↺ vuelve a una anterior. Debajo,{" "}
+          Con ramas (<code>transiciones</code>): una fase con varias salidas se abre en dos filas, y la vuelta del
+          reposo es un arco discontinuo por encima con ↺. La lista de salidas de cada fase se queda para los lectores
+          de pantalla. Debajo,{" "}
           <code>FormularioSalidas</code> (<code>formularios-cultivo.tsx</code>): un botón por cada salida de la fase actual
           que no va por días.
         </p>
         <div inert>
-          <FlujoReceta recetaId="ejemplo-oleadas" nombre="Gírgola por oleadas" nodos={NODOS_OLEADAS} actual={1} />
+          <FlujoReceta
+            recetaId="ejemplo-oleadas"
+            nombre="Gírgola por oleadas"
+            nodos={NODOS_OLEADAS}
+            transiciones={TRANSICIONES_OLEADAS}
+            actual={1}
+          />
           <FormularioSalidas
             cultivoId={-3}
             salidas={[
@@ -1206,6 +1228,19 @@ export default async function Catalogo({
             ]}
           />
         </div>
+        <p className="meta">
+          <code>VistaPreviaReceta</code> (<code>vista-previa-receta.tsx</code>): el calendario de una receta empezada un
+          día, si todo fuera por días (<code>previsualizar</code>), con la fase que espera un hito o una decisión
+          marcada. Lo enseñan las fichas de <code>/recetas</code> y el editor visual.
+        </p>
+        <VistaPreviaReceta
+          previa={previsualizar(
+            { fases: NODOS_OLEADAS.map((n) => ({ nombre: n.nombre, perfil: n.perfil, dias: n.dias })), transiciones: TRANSICIONES_OLEADAS },
+            AHORA_S,
+            ZONA,
+          )}
+          zona={ZONA}
+        />
       </Pieza>
 
       <Pieza

@@ -37,6 +37,33 @@ import { listarProgramaciones, programar, type Programacion } from "./programaci
 import { crearTareasDeFase } from "./tareas-receta";
 import { LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import {
+  HORA_CAMBIO_DE_FASE,
+  cadenaPorDias,
+  esLineal,
+  etiquetaFase,
+  hastaCuando,
+  salidasDe,
+  textoCondicion,
+  tieneBucles,
+  transicionesLineales,
+} from "./grafo-receta";
+
+// Lo que no necesita la base de datos vive en src/lib/grafo-receta.ts (también lo usa el
+// editor visual, en el navegador); se reexporta aquí para quien ya lo importaba de recetas.
+export {
+  HORA_CAMBIO_DE_FASE,
+  cadenaPorDias,
+  esLineal,
+  etiquetaFase,
+  hastaCuando,
+  salidasDe,
+  textoCondicion,
+  textoHito,
+  tieneBucles,
+  transicionesLineales,
+  type PasoCadena,
+} from "./grafo-receta";
 
 /**
  * Una tarea que se crea sola al entrar un cultivo en la fase (src/lib/tareas-receta.ts),
@@ -107,8 +134,6 @@ export const LONGITUD_MAXIMA_RECETA = { nombre: 60, descripcion: 300, fase: 40 }
 export const MAXIMO_TAREAS_FASE = 5;
 /** Repetición de una tarea plantilla, en días (la misma que la de una tarea, src/lib/tareas.ts). */
 export const REPETIR_TAREA = { min: 1, max: 365 } as const;
-/** Hora de reloj (en la zona de la web) a la que se programan los cambios de fase de una receta. */
-export const HORA_CAMBIO_DE_FASE = 9;
 /** Salidas por fase, como mucho. */
 export const MAXIMO_SALIDAS = 4;
 /** Límite de vueltas de una transición. */
@@ -116,76 +141,11 @@ export const VUELTAS = { min: 1, max: 20 } as const;
 /** Largo máximo de la marca de un hito y del nombre de una rama. */
 export const LONGITUD_TRANSICION = { marca: 40, nombre: 40 } as const;
 
-/**
- * Las transiciones de una receta sin ramas: cada fase con duración pasa por días a la
- * siguiente. Es lo que eran todas las recetas antes de las ramas.
- */
-export function transicionesLineales(fases: Pick<FaseReceta, "dias">[]): TransicionReceta[] {
-  return fases.flatMap((f, i) =>
-    f.dias !== null && i + 1 < fases.length
-      ? [{ desde: i, a: i + 1, condicion: "dias" as const, hito: null, max_vueltas: null, nombre: "" }]
-      : [],
-  );
-}
-
-/** Si la receta es una lista sin ramas (sus transiciones son las lineales). */
-export function esLineal(receta: Pick<Receta, "fases" | "transiciones">): boolean {
-  return JSON.stringify(receta.transiciones) === JSON.stringify(transicionesLineales(receta.fases));
-}
-
 /** Una receta predefinida lineal, con sus transiciones calculadas. */
 function lineal(r: Omit<Receta, "transiciones">): Receta {
   return { ...r, transiciones: transicionesLineales(r.fases) };
 }
 
-/** Salidas de una fase, por orden de prioridad. */
-export function salidasDe(receta: Pick<Receta, "transiciones">, nodo: number): TransicionReceta[] {
-  return receta.transiciones.filter((t) => t.desde === nodo);
-}
-
-/** «Fructificación» o, a partir de la segunda vez, «Fructificación, 2.ª vuelta». */
-export function etiquetaFase(nombre: string, vuelta: number | null | undefined): string {
-  return vuelta && vuelta > 1 ? `${nombre}, ${vuelta}.ª vuelta` : nombre;
-}
-
-const ARTICULO_HITO: Record<TipoHito, string> = { cosecha: "una cosecha", nota: "una nota", incidencia: "una incidencia" };
-
-/** «al anotar una cosecha», «al anotar «primordios»», «al anotar una nota con «primordios»». */
-export function textoHito(h: Hito): string {
-  if (h.tipo && h.marca) return `al anotar ${ARTICULO_HITO[h.tipo]} con «${h.marca}»`;
-  if (h.marca) return `al anotar «${h.marca}»`;
-  return `al anotar ${ARTICULO_HITO[h.tipo ?? "nota"]}`;
-}
-
-/** Cuándo se sigue una transición: «a los 7 días», «a mano», «al anotar una cosecha». */
-export function textoCondicion(t: TransicionReceta, fases: Pick<FaseReceta, "dias">[]): string {
-  if (t.condicion === "manual") return "a mano";
-  if (t.condicion === "hito") return t.hito ? textoHito(t.hito) : "al anotar un hito";
-  const dias = fases[t.desde]?.dias ?? null;
-  return dias === null ? "por días" : `a los ${dias} ${dias === 1 ? "día" : "días"}`;
-}
-
-/**
- * Hasta cuándo dura una fase sin duración: «hasta la cosecha» si sale al anotar una,
- * «hasta anotar «primordios»», «hasta pasarla a mano» o, sin salidas, «hasta el cierre».
- */
-export function hastaCuando(receta: Pick<Receta, "transiciones">, nodo: number): string {
-  const salidas = salidasDe(receta, nodo).filter((t) => t.condicion !== "dias");
-  if (salidas.length === 0) return "hasta el cierre";
-  const textos = salidas.map((t) =>
-    t.condicion === "manual"
-      ? "hasta pasarla a mano"
-      : t.hito?.tipo === "cosecha" && !t.hito.marca
-        ? "hasta la cosecha"
-        : `hasta ${textoHito(t.hito ?? { tipo: null, marca: null }).replace(/^al /, "")}`,
-  );
-  return textos.filter((x, i) => textos.indexOf(x) === i).join(" o ");
-}
-
-/** Si alguna transición vuelve a una fase anterior (o a la misma): oleadas. */
-export function tieneBucles(receta: Pick<Receta, "transiciones">): boolean {
-  return receta.transiciones.some((t) => t.a <= t.desde);
-}
 
 // Tareas de las recetas predefinidas: lo que suele hacerse en cada fase. Se pueden borrar o
 // posponer en cada cultivo; para otras, una receta propia.
@@ -667,6 +627,43 @@ export function eliminarReceta(id: number, db: DatabaseSync = dbCompartida()): b
 }
 
 /**
+ * Nombre libre para la copia de una receta: «Gírgola (copia)», o «(copia 2)», «(copia 3)»…
+ * si ya está cogido; recortando el original para no pasar del largo máximo.
+ */
+export function nombreDeCopia(nombre: string, ocupados: string[]): string {
+  const cogidos = new Set(ocupados.map((x) => x.toLowerCase()));
+  for (let n = 1; ; n++) {
+    const sufijo = n === 1 ? " (copia)" : ` (copia ${n})`;
+    const base = nombre.slice(0, LONGITUD_MAXIMA_RECETA.nombre - sufijo.length).trimEnd();
+    const candidato = `${base}${sufijo}`;
+    if (!cogidos.has(candidato.toLowerCase())) return candidato;
+  }
+}
+
+/**
+ * Duplica una receta (predefinida o propia) como propia, con sus fases, sus tareas y sus
+ * transiciones, para adaptarla. Devuelve la copia.
+ */
+export function duplicarReceta(id: string, db: DatabaseSync = dbCompartida()): Receta {
+  const origen = buscarReceta(id, db);
+  if (!origen) throw new RecetaInvalida("Esa receta ya no existe.");
+  const nombre = nombreDeCopia(
+    origen.nombre,
+    listarRecetas(db).map((r) => r.nombre),
+  );
+  return guardarReceta(
+    {
+      nombre,
+      descripcion: origen.descripcion.slice(0, LONGITUD_MAXIMA_RECETA.descripcion),
+      fases: origen.fases.map((f) => ({ ...f, tareas: f.tareas ?? [] })),
+      transiciones: esLineal(origen) ? undefined : origen.transiciones,
+    },
+    null,
+    db,
+  );
+}
+
+/**
  * «Incubación 14 días → Fructificación», para las listas y el selector. En una receta con
  * ramas, las fases sin duración dicen hasta cuándo («hasta la cosecha») y, si vuelve atrás,
  * se avisa al final («con vueltas»).
@@ -709,56 +706,6 @@ export function calendarioDeReceta(fases: FaseReceta[], inicio_s: number, zona: 
     dias += f.dias ?? 0;
     return { ...f, empieza };
   });
-}
-
-export interface PasoCadena {
-  /** Fase de la receta (posición, desde 0). */
-  nodo: number;
-  /** Segundos Unix en que se entra: la primera, en la entrada; las demás, a las 09:00 de su día. */
-  empieza: number;
-  /** Vuelta en esa fase (1 = la primera vez). */
-  vuelta: number;
-}
-
-/**
- * El camino por días que sigue un cultivo que entra en la fase `nodo` en `entrada_s`: esa
- * fase y, mientras la última tenga duración y una salida por días que se pueda seguir (la
- * primera de sus salidas por días cuyo límite de vueltas no se ha alcanzado), la fase a la
- * que lleva, a las 09:00 (reloj de `zona`) del día que resulta de sumar al día de la entrada
- * las duraciones de las anteriores (como `calendarioDeReceta`: un cambio de hora no mueve las
- * 09:00). Se para en una fase sin salida por días (espera un hito, a alguien o el cierre) y
- * al volver a una fase que ya está en el camino: lo que sigue se programa al llegar a ella.
- *
- * `vueltas(n)` dice cuántas veces ha entrado ya el cultivo en la fase `n` sin contar este
- * camino; con `entradaContada`, la entrada en `nodo` ya está contada ahí.
- */
-export function cadenaPorDias(
-  receta: Pick<Receta, "fases" | "transiciones">,
-  nodo: number,
-  entrada_s: number,
-  zona: string,
-  vueltas: (n: number) => number = () => 0,
-  entradaContada = false,
-): PasoCadena[] {
-  const p = partesLocales(entrada_s, zona);
-  const enCamino = new Map<number, number>([[nodo, entradaContada ? 0 : 1]]);
-  const llevadas = (n: number) => vueltas(n) + (enCamino.get(n) ?? 0);
-  const pasos: PasoCadena[] = [{ nodo, empieza: entrada_s, vuelta: llevadas(nodo) }];
-  const vistos = new Set([nodo]);
-  let dias = 0;
-  for (let actual = nodo; ; ) {
-    const duracion = receta.fases[actual]?.dias ?? null;
-    if (duracion === null) break;
-    const t = salidasDe(receta, actual).find((x) => x.condicion === "dias" && (x.max_vueltas === null || llevadas(x.a) < x.max_vueltas));
-    if (!t) break;
-    dias += duracion;
-    enCamino.set(t.a, (enCamino.get(t.a) ?? 0) + 1);
-    pasos.push({ nodo: t.a, empieza: instanteLocal(p.anio, p.mes, p.dia + dias, HORA_CAMBIO_DE_FASE, zona), vuelta: llevadas(t.a) });
-    if (vistos.has(t.a)) break;
-    vistos.add(t.a);
-    actual = t.a;
-  }
-  return pasos;
 }
 
 /**

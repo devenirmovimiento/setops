@@ -373,7 +373,7 @@ en `tests/componentes-compartidos.test.ts`.
 que enseña cada pieza compartida con sus variantes y con datos de ejemplo fijos: botones,
 insignias, `MensajeResultado`, `Ayuda`, `Vacio`, `NoDisponible`, avisos, `Seccion`,
 tarjetas, tabla, tabla de datos, campos de formulario, pestañas, panel derecho, modal de confirmación,
-aviso temporal, lista de tareas, flujo de fases, minigráfica y gráfica. Es la referencia antes de hacer una
+aviso temporal, lista de tareas, flujo de fases (lineal y con ramas y vueltas), minigráfica y gráfica. Es la referencia antes de hacer una
 pantalla, y **lo nuevo que sea reutilizable se añade ahí**: una entrada en
 `src/app/sistema/componentes/secciones.ts` y su sección en `page.tsx`
 (`tests/catalogo.test.ts` falla si un componente de `compartidos.tsx` no sale). Nada de lo
@@ -1359,22 +1359,34 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   permanente (lo comprueba `accesibilidad.test.ts`) y con «reducir movimiento» en el sistema
   no se ve ninguna.
 - **Las fases como un flujo** (`src/lib/flujo.ts`, `flujo-receta.tsx`). Una receta es un
-  flujo: sus fases son los pasos, en orden, cada uno con lo que dura y su perfil. **`/flujo`**
-  («Flujo de fases» en la barra) dibuja un carril por receta con sus pasos unidos por
-  flechas y coloca cada cultivo en curso en el paso en el que está (la última fase de su
-  receta cuya hora ya llegó, según sus programaciones); los que no siguen ninguna receta
-  van aparte, y las recetas sin cultivos, plegadas en «Otras recetas». **Cambiar de fase es
-  mover el cultivo a otro paso**: arrastrándolo (pide confirmación) o, sin ratón, con
-  «Pasar a la fase…» en la pestaña Fases de su página, que dibuja también su receta con el
-  paso actual resaltado. `cambiarFase` cancela sus cambios de fase pendientes y programa los
-  de la receta desde ese paso: el primero para ya (el planificador aplica su perfil en la
-  siguiente vuelta si el cultivo manda en su caja; si no, solo se anota) y los siguientes a
-  las 9:00 del día que toque contando desde hoy. Vale hacia delante y hacia atrás, y a un
-  paso de otra receta: entonces el cultivo pasa a seguir esa receta. En una receta con
-  ramas cada paso dice además sus salidas en lista («→ Reposo, al anotar una cosecha (Otra
-  oleada), hasta 2 veces»; ↺ si vuelve atrás), la tarjeta del cultivo su vuelta («2.ª
-  vuelta») y, si la fase no tiene fin, hasta cuándo («hasta la cosecha»); en la pestaña
-  Fases, un botón por cada salida de la fase actual que no va por días.
+  flujo: sus fases, cada una con lo que dura y su perfil, y las transiciones entre ellas.
+  **`/flujo`** («Flujo de fases» en la barra) dibuja un carril por receta y coloca cada
+  cultivo en curso en la fase en la que está (la última fase de su receta cuya hora ya
+  llegó, según sus programaciones), con su vuelta («2.ª vuelta») y, si la fase no tiene fin,
+  hasta cuándo («hasta la cosecha»); los que no siguen ninguna receta van aparte, y las
+  recetas sin cultivos, plegadas en «Otras recetas». **El dibujo es el grafo**
+  (`src/lib/grafo-receta.ts`, sin base de datos): `colocarGrafo` pone cada fase en un nivel
+  (columna) y una fila; las transiciones que vuelven atrás se detectan con un recorrido en
+  profundidad desde la primera fase y, sin ellas, el nivel es el camino más largo hasta cada
+  fase. Las flechas son un SVG propio (`flechas-flujo.tsx`) que mide las fases en el
+  navegador y las traza con `trazarArista`, con la condición escrita («14 días», «al
+  cosechar», «Terminar ya: a mano»): las de vuelta, arco discontinuo por encima con ↺; las
+  que se saltan un nivel, punteado por debajo. En pantallas estrechas va de arriba abajo, una
+  fase por fila, y los arcos rodean por la derecha (`--orientacion` en `movil.css`). Sin
+  JavaScript no hay flechas: una receta lineal pone «→» entre fases y una con ramas dice sus
+  salidas en lista en cada fase (que con dibujo quedan para los lectores de pantalla).
+  **Cambiar de fase es mover el cultivo a otra**: arrastrándolo (pide confirmación) o, sin
+  ratón, con los botones de las salidas «a mano» de su fase que lleva cada tarjeta
+  («Terminar ya», o «Pasar a «X»» si la rama no tiene nombre) y con «Pasar a la fase…» en la
+  pestaña Fases de su página, que dibuja también su receta con la fase actual resaltada y un
+  botón por cada salida que no va por días. Al arrastrar se destacan, con borde y el texto
+  «sigue la receta», las fases a las que la suya tiene transición (`data-destinos` de la
+  tarjeta); soltar en otra sigue permitido, pero la confirmación avisa de que se salta el
+  flujo de la receta. `cambiarFase` cancela sus cambios de fase pendientes y programa los de
+  la receta desde esa fase: la primera para ya (el planificador aplica su perfil en la
+  siguiente vuelta si el cultivo manda en su caja; si no, solo se anota) y las siguientes a
+  las 9:00 del día que toque contando desde hoy. Vale hacia delante y hacia atrás, y a una
+  fase de otra receta: entonces el cultivo pasa a seguir esa receta.
 - **«Cómo va»** (`#estado`, lo primero del Resumen de un cultivo): lo inmediato para
   evaluarlo. A un lado, el clima de su caja ahora (las tres medidas frente a su consigna con
   la minigráfica de 24 h y cada salida con su frase), con sus alertas y avisos; al otro, su
@@ -1624,9 +1636,27 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Fructificación, 2.ª vuelta» en la tarjeta, el diario, el calendario, la línea de vida
   y los próximos pasos del panel. La predefinida «Gírgola por oleadas» es el ejemplo:
   fructificación → cosecha → una semana de reposo → otra fructificación, hasta tres, y
-  la tercera cosecha (o «Terminar ya», a mano) lleva a «Bloque agotado». El formulario de
-  `/recetas` aún no edita las ramas (llega con el editor visual): en una receta propia con
-  ramas las conserva mientras no cambie su número de fases. Cada fase puede llevar además sus **tareas plantilla**, que se
+  la tercera cosecha (o «Terminar ya», a mano) lleva a «Bloque agotado». **Editor visual** (`editor-receta.tsx`, operaciones en
+  `src/lib/editor-receta.ts`): en cada receta propia, «Editar» abre la receta dibujada como
+  en `/flujo`; al pulsar una fase se cambian su nombre, su perfil y su duración, se mueve,
+  se quita o se le añade otra detrás, y se eligen sus salidas (a qué fase, cuándo: al cumplir
+  sus días, a mano o al anotar algo; límite de vueltas, nombre de la rama y prioridad). Dos
+  fases se unen arrastrando una sobre otra, con «Unir con otra fase» y pulsando la de destino,
+  o con el desplegable «Nueva salida hacia», sin ratón. Mientras se edita dice lo que tiene
+  mal (`problemasReceta`): como error, lo que no se guardaría (una fase a la que no se llega,
+  una salida por días sin duración, un hito sin nada que anotar, una salida repetida o a sí
+  misma, más de 4 salidas), y como aviso una fase con duración sin salida y un bucle sin
+  forma de salir; cada fase afectada lo dice en el dibujo («Error: no se llega aquí»). Cada
+  cambio se puede deshacer hasta guardar (`guardarDesdeEditor`, que recibe la receta en
+  JSON). **Alternativa por formulario**, completa y sin JavaScript: «Editar con el
+  formulario» trae las fases y una fila por transición (de qué fila sale, a cuál llega,
+  cuándo, qué anotar, vueltas máximas y nombre de la rama); sin ninguna fila escrita, la
+  receta es una lista. Las predefinidas no se editan: **«Duplicar para adaptarla»** la copia
+  como propia («Gírgola (copia)», con fases, tareas y ramas) y abre su editor
+  (`?editar=<id>`). **Vista previa** (`previsualizar`, `vista-previa-receta.tsx`): cada
+  receta, y el editor mientras se edita, enseña el calendario que saldría empezando el día
+  elegido si todo fuera por días, y marca dónde espera a un hito o a una decisión (si esa
+  fase tiene duración, sigue con fechas «hacia el…»). Cada fase puede llevar además sus **tareas plantilla**, que se
   crean solas al entrar el cultivo en ella (ver «Tareas»); en el formulario van plegadas
   dentro de cada fase, y en la ficha, bajo la fase. La receta se copia al cultivo al empezarlo (el nombre en
   `cultivos.receta` y cada fase en su programación): editarla o borrarla después no
@@ -2413,6 +2443,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
 | `src/lib/recetas.ts`, `src/app/recetas/` | Recetas de cultivo (fases con perfil y duración): predefinidas, propias, el alta de un cultivo con receta y su línea de tiempo; y la página que las lista y edita |
+| `src/lib/grafo-receta.ts`, `src/lib/editor-receta.ts` | El grafo de una receta sin base de datos (sirve también en el navegador): colocación por niveles, trazado de las flechas, validación del editor y vista previa del calendario; y las operaciones del editor visual sobre un borrador |
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/lib/fotos.ts`, `src/lib/fotos-formato.ts`, `src/app/componentes/campo-fotos.tsx`, `src/app/cultivos/fotos/[id]/` | Fotos de las anotaciones del diario: validación y guardado en la tabla `fotos`, reconocimiento del formato por el contenido, reducción en el navegador y la ruta que las sirve |

@@ -163,6 +163,42 @@ describe("página /flujo", () => {
     expect(html).toContain('data-carril="Shiitake"');
   });
 
+  it("con ramas: cada cultivo sabe a qué fases lleva la suya, y sus salidas a mano son botones", async () => {
+    const OLEADAS = "predefinida:girgola-oleadas";
+    // Hace 20 días: pasó la incubación (14) y espera en Fructificación a una cosecha o a una decisión.
+    const b = crearCultivoConReceta(caja1, { nombre: "Bloque", inicio: ahora - 20 * DIA }, OLEADAS, ZONA, ahora, db).cultivo;
+    const html = await pagina();
+    const carril = /<section class="carril-flujo" data-carril="Gírgola por oleadas">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    expect(carril).toContain('data-vueltas="si"');
+    const tarjeta = /<li class="cultivo-flujo"[^>]*>/.exec(carril)?.[0] ?? "";
+    expect(tarjeta).toContain(`data-cultivo-fase-id="${b.id}"`);
+    expect(tarjeta).toContain('data-fase-actual="1"');
+    // Reposo (2) y Bloque agotado (3): los que se destacan al arrastrarlo.
+    expect(tarjeta).toContain('data-destinos="2 3"');
+    expect(tarjeta).toContain('data-fase-nombre="Fructificación"');
+    // La salida a mano («Terminar ya», la transición 3), como botón; las de hito no.
+    const salidas = /<form[^>]*data-formulario="salidas"[\s\S]*?<\/form>/.exec(carril)?.[0] ?? "";
+    expect(salidas).toContain(`<input type="hidden" name="cultivo" value="${b.id}"/>`);
+    expect([...salidas.matchAll(/<button[^>]*value="(\d+)"[^>]*>([^<]*)<\/button>/g)].map((m) => [m[1], m[2]])).toEqual([["3", "Terminar ya"]]);
+    // Las fases colocadas por niveles: la rama tras la fructificación, en dos filas.
+    expect([...carril.matchAll(/data-fase="([^"]+)"[^>]*style="([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["Incubación", "--col:1;--fil:1;--ord:1"],
+      ["Fructificación", "--col:2;--fil:1;--ord:2"],
+      ["Reposo", "--col:3;--fil:1;--ord:3"],
+      ["Bloque agotado", "--col:3;--fil:2;--ord:4"],
+    ]);
+  });
+
+  it("soltar sigue el flujo solo en una fase a la que lleva la suya, en su misma receta", async () => {
+    const { sigueElFlujo } = await import("@/app/componentes/arrastrar-fases");
+    const cultivo = { receta: "predefinida:girgola-oleadas", fase: "1", destinos: ["2", "3"] };
+    expect(sigueElFlujo(cultivo, { recetaId: "predefinida:girgola-oleadas", soltarFase: "2" })).toBe(true);
+    expect(sigueElFlujo(cultivo, { recetaId: "predefinida:girgola-oleadas", soltarFase: "0" })).toBe(false);
+    expect(sigueElFlujo(cultivo, { recetaId: "predefinida:girgola", soltarFase: "2" })).toBe(false);
+    // Sin fase (aún en ninguna, o sin receta), nada sigue el flujo.
+    expect(sigueElFlujo({ ...cultivo, fase: "" }, { recetaId: "predefinida:girgola-oleadas", soltarFase: "2" })).toBe(false);
+  });
+
   it("sin cultivos lo dice y enseña todas las recetas", async () => {
     const html = await pagina();
     expect(html).toContain("data-sin-cultivos");

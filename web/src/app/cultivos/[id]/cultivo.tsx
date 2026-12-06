@@ -476,6 +476,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 recetaId={flujo.receta.id}
                 nombre={flujo.receta.nombre}
                 actual={flujo.actual}
+                transiciones={flujo.receta.transiciones}
                 arrastrable
                 nodos={flujo.nodos.map((n) => ({
                   ...n,
