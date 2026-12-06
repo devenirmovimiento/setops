@@ -439,7 +439,7 @@ export function faseDelCultivo(
   if (actual) return { nombre: actual.nombre, dia: actual.dia, de: actual.de };
   const anotada = db
     .prepare(
-      "SELECT ts, texto FROM anotaciones WHERE cultivo_id = ? AND tipo = 'fase' AND ts <= ? ORDER BY ts DESC, id DESC LIMIT 1",
+      "SELECT ts, texto FROM anotaciones WHERE cultivo_id = ? AND tipo = 'fase' AND borrada_en IS NULL AND ts <= ? ORDER BY ts DESC, id DESC LIMIT 1",
     )
     .get(cultivo.id, ahora_s) as { ts: number; texto: string } | undefined;
   if (anotada) {

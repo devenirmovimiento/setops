@@ -5,6 +5,8 @@
 // vuelven al formulario; el alta lleva a la página del cultivo nuevo.
 
 import { revalidatePath } from "next/cache";
+import { ponerAviso } from "@/lib/aviso-servidor";
+import { TEXTOS_AVISO } from "@/lib/aviso-temporal";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { redirect } from "next/navigation";
 import {
@@ -335,10 +337,14 @@ export async function borrarFoto(datos: FormData): Promise<void> {
   if (cultivoId !== null) revalidar(cultivoId);
 }
 
+/** Manda la anotación (con sus fotos) a la papelera, sin preguntar: el aviso que sale ofrece deshacerlo. */
 export async function borrarAnotacion(datos: FormData): Promise<void> {
   await exigirSesion();
-  const cultivoId = eliminarAnotacion(entero(datos, "id"));
-  if (cultivoId !== null) revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
+  const id = entero(datos, "id");
+  const cultivoId = eliminarAnotacion(id);
+  if (cultivoId === null) return;
+  await ponerAviso({ texto: TEXTOS_AVISO.anotacion.borrado, deshacer: { tipo: "anotacion", id } });
+  revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
 }
 
 /** Programa un perfil para la estación del cultivo en una fecha y hora (en SETOPS_TZ). */
@@ -358,10 +364,14 @@ export async function programarFase(_previo: EstadoCultivo | null, datos: FormDa
   }
 }
 
+/** Cancela un cambio de fase pendiente: va a la papelera, sin preguntar, y el aviso ofrece deshacerlo. */
 export async function cancelarFase(datos: FormData): Promise<void> {
   await exigirSesion();
   const p = buscarProgramacion(entero(datos, "id"));
   if (!p) return;
-  cancelarProgramacion(p.id);
+  // Solo se cancela (y va a la papelera) lo que seguía pendiente.
+  if (p.estado === "pendiente" && cancelarProgramacion(p.id)?.estado === "cancelada") {
+    await ponerAviso({ texto: TEXTOS_AVISO.fase.borrado, deshacer: { tipo: "fase", id: p.id } });
+  }
   revalidar(p.cultivo_id);
 }

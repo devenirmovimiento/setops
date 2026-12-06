@@ -65,6 +65,8 @@ export interface Programacion {
   fase: string | null;
   /** Días que dura esa fase según la receta; `null` sin receta o en una última fase sin fin. */
   fase_dias: number | null;
+  /** Segundos Unix en que se canceló desde la web y pasó a la papelera (src/lib/papelera.ts); `null` si no. */
+  borrada_en: number | null;
 }
 
 export class ProgramacionInvalida extends Error {
@@ -117,24 +119,28 @@ export function programar(
   return buscarProgramacion(Number(r.lastInsertRowid), db)!;
 }
 
-/** Cancela una programación pendiente. Devuelve `null` si no existía; si ya no estaba pendiente, la deja como está. */
+/**
+ * Cancela una programación pendiente y la manda a la papelera (src/lib/papelera.ts): sale de
+ * la lista del cultivo y se puede recuperar durante 30 días. Devuelve `null` si no existía;
+ * si ya no estaba pendiente, la deja como está.
+ */
 export function cancelarProgramacion(
   id: number,
   ahora_s: number = ahoraReal(),
   db: DatabaseSync = dbCompartida(),
 ): Programacion | null {
   db.prepare(
-    `UPDATE programaciones SET estado = 'cancelada', detalle = 'Cancelada desde la web.', actualizada_en = ?
+    `UPDATE programaciones SET estado = 'cancelada', detalle = 'Cancelada desde la web.', actualizada_en = ?, borrada_en = ?
       WHERE id = ? AND estado = 'pendiente'`,
-  ).run(ahora_s, id);
+  ).run(ahora_s, ahora_s, id);
   return buscarProgramacion(id, db);
 }
 
-/** Programaciones de un cultivo, por fecha (las próximas primero dentro de las pendientes). */
+/** Programaciones de un cultivo, por fecha (las próximas primero dentro de las pendientes). Sin las de la papelera. */
 export function listarProgramaciones(cultivoId: number, db: DatabaseSync = dbCompartida()): Programacion[] {
   return db
     .prepare(
-      `SELECT * FROM programaciones WHERE cultivo_id = ?
+      `SELECT * FROM programaciones WHERE cultivo_id = ? AND borrada_en IS NULL
         ORDER BY (estado = 'pendiente') DESC, cuando, id`,
     )
     .all(cultivoId) as unknown as Programacion[];

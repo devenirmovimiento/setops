@@ -83,7 +83,8 @@ interface FilaAnotacion {
 
 /** Diario de todos los cultivos (de una estación o de todas), cultivo a cultivo y por fecha. */
 export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSync = dbCompartida()): string {
-  const donde = estacionId === undefined ? "" : "WHERE c.estacion_id = ?";
+  // Lo que está en la papelera no se exporta.
+  const donde = `WHERE a.borrada_en IS NULL${estacionId === undefined ? "" : " AND c.estacion_id = ?"}`;
   const filas = db
     .prepare(
       `SELECT a.cultivo_id, c.nombre AS cultivo, e.nombre AS estacion, a.ts, a.tipo, a.texto, a.peso_g, a.oleada

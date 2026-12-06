@@ -1,9 +1,12 @@
 "use server";
 
 // Acciones de las tareas: apuntar una, marcarla hecha (y crear la siguiente si se repite),
-// reabrirla, posponerla y borrarla. Las de un botón no devuelven nada: la lista se repinta.
+// reabrirla, posponerla y borrarla (va a la papelera y se puede deshacer). Las de un botón no
+// devuelven nada: la lista se repinta.
 
 import { revalidatePath } from "next/cache";
+import { ponerAviso } from "@/lib/aviso-servidor";
+import { TEXTOS_AVISO } from "@/lib/aviso-temporal";
 import { leerFecha } from "@/lib/cultivos";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import {
@@ -95,8 +98,11 @@ export async function posponer(datos: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+/** Manda la tarea a la papelera, sin preguntar: el aviso que sale ofrece deshacerlo. */
 export async function borrar(datos: FormData): Promise<void> {
   await exigirSesion();
-  if (Number.isInteger(id(datos))) eliminarTarea(id(datos));
+  if (Number.isInteger(id(datos)) && eliminarTarea(id(datos))) {
+    await ponerAviso({ texto: TEXTOS_AVISO.tarea.borrado, deshacer: { tipo: "tarea", id: id(datos) } });
+  }
   revalidatePath("/", "layout");
 }

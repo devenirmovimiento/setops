@@ -126,7 +126,7 @@ export function diasHastaPrimeraCosecha(
   db: DatabaseSync = dbCompartida(),
 ): number | null {
   const f = db
-    .prepare("SELECT MIN(ts) AS primera FROM anotaciones WHERE cultivo_id = ? AND tipo = 'cosecha'")
+    .prepare("SELECT MIN(ts) AS primera FROM anotaciones WHERE cultivo_id = ? AND tipo = 'cosecha' AND borrada_en IS NULL")
     .get(cultivo.id) as { primera: number | null };
   return f.primera === null ? null : diasTranscurridos(cultivo.inicio, Math.max(cultivo.inicio, f.primera), zona);
 }

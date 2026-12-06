@@ -5,6 +5,7 @@ import { estadoCopias } from "@/lib/copias-programadas";
 import { fechaHoraFormulario } from "@/lib/cultivos";
 import { informeActivado } from "@/lib/informes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
+import { DIAS_PAPELERA, contarPapelera } from "@/lib/papelera";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
 import { carpetaFirmware, firmwareDisponible } from "@/lib/firmware-disponible";
@@ -23,7 +24,8 @@ function haceDesdeAhora(t_s: number): string {
 
 /**
  * Administración de la web, lo que no hace falta en el uso diario: alta de estaciones,
- * canales de alerta, copia de seguridad, montaje de una caja y el catálogo de componentes.
+ * canales de alerta, copia de seguridad, la papelera, montaje de una caja y el catálogo de
+ * componentes.
  */
 export default function Sistema() {
   const estaciones = listarEstaciones().length;
@@ -31,6 +33,7 @@ export default function Sistema() {
   const alertas = alertasActivas().length;
   const canales = motorAlertas().canales();
   const copias = estadoCopias();
+  const enPapelera = contarPapelera();
   let retencion: number | null = null;
   try {
     retencion = leerRetencion();
@@ -168,6 +171,15 @@ export default function Sistema() {
             La última copia automática falló: {copias.error}
           </p>
         ) : null}
+      </section>
+
+      <section id="papelera" data-seccion-sistema="papelera">
+        <h2>Papelera</h2>
+        <p className="ayuda-seccion" data-papelera-total={enPapelera}>
+          Las tareas, las anotaciones del diario y los cambios de fase cancelados no se borran al momento: van a la{" "}
+          <Link href="/sistema/papelera">papelera</Link>, de donde se recuperan durante {DIAS_PAPELERA} días.{" "}
+          {enPapelera === 0 ? "Ahora está vacía." : enPapelera === 1 ? "Ahora tiene 1 cosa." : `Ahora tiene ${enPapelera} cosas.`}
+        </p>
       </section>
 
       <section id="montaje" data-seccion-sistema="montaje">

@@ -143,7 +143,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Estilos partidos en hojas por bloque y catálogo de componentes
 - [x] Tabla reutilizable: ordenar, filtrar y paginar
 - [x] Paleta de comandos y búsqueda global
-- [ ] Deshacer para lo reversible, y papelera
+- [x] Deshacer para lo reversible, y papelera
 
 ## Ola 14: gráficos y análisis
 

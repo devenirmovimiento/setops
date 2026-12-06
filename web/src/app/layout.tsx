@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import Link from "@/app/componentes/enlace";
+import { AvisoDeLaAccion } from "./componentes/aviso-de-la-accion";
 import { BotonSalir } from "./componentes/boton-salir";
 import { ConmutadorTema } from "./componentes/conmutador-tema";
 import { ConmutadorVista } from "./componentes/conmutador-vista";
@@ -96,6 +97,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <EsperaNavegacion />
           {children}
         </main>
+        {/* Lo que dejó dicho la última acción («Tarea borrada. Deshacer»); solo con sesión. */}
+        {dentro ? <AvisoDeLaAccion /> : null}
       </body>
     </html>
   );

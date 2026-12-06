@@ -1,9 +1,10 @@
 "use client";
 
-// Los ejemplos del catálogo que necesitan estado en el navegador: el modal de confirmación y
-// la paleta de búsqueda.
+// Los ejemplos del catálogo que necesitan estado en el navegador: el modal de confirmación,
+// el aviso temporal y la paleta de búsqueda.
 
 import { useState } from "react";
+import { AvisoTemporal, RegionAvisos } from "@/app/componentes/aviso-temporal";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { useConfirmacion } from "@/app/componentes/dialogo-confirmar";
 import { DialogoPaleta } from "@/app/componentes/paleta";
@@ -58,6 +59,50 @@ export function EjemploBotonConfirmar() {
       objeto="la anotación de ejemplo"
       aviso="Es un ejemplo: no se borra nada. Aquí se dice lo que se pierde."
     />
+  );
+}
+
+/**
+ * `AvisoTemporal`: sale al pulsar, se va solo a los 8 segundos y su «Deshacer» no toca nada.
+ * Aquí la región va en su sitio (`en-linea`); en la web está fija abajo, en el layout.
+ */
+export function EjemploAvisoTemporal() {
+  const [aviso, setAviso] = useState<{ clave: number; texto: string; error: boolean; deshacer: boolean } | null>(null);
+  const [veces, setVeces] = useState(0);
+  const mostrar = (texto: string, error: boolean, deshacer: boolean) => {
+    setVeces(veces + 1);
+    setAviso({ clave: veces + 1, texto, error, deshacer });
+  };
+  return (
+    <>
+      <div className="fila">
+        <button type="button" className="secundario" onClick={() => mostrar("Tarea borrada.", false, true)} data-ejemplo-aviso="deshacer">
+          Borrar algo que se puede recuperar
+        </button>
+        <button type="button" className="secundario" onClick={() => mostrar("Tarea recuperada.", false, false)} data-ejemplo-aviso="normal">
+          Un aviso sin botón
+        </button>
+        <button
+          type="button"
+          className="secundario"
+          onClick={() => mostrar("No se ha recuperado. El cultivo está cerrado.", true, false)}
+          data-ejemplo-aviso="error"
+        >
+          Uno de error
+        </button>
+      </div>
+      <RegionAvisos enLinea>
+        {aviso ? (
+          <AvisoTemporal clave={aviso.clave} texto={aviso.texto} error={aviso.error}>
+            {aviso.deshacer ? (
+              <button type="button" className="secundario pequeno" onClick={() => mostrar("Deshecho (es un ejemplo).", false, false)}>
+                Deshacer
+              </button>
+            ) : null}
+          </AvisoTemporal>
+        ) : null}
+      </RegionAvisos>
+    </>
   );
 }
 

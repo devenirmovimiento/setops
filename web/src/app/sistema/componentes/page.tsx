@@ -13,7 +13,7 @@ import { ListaTareas } from "@/app/componentes/tareas";
 import type { NodoFlujo } from "@/lib/flujo";
 import type { PuntoHistorico } from "@/lib/historico";
 import type { TareaConNombres } from "@/lib/tareas";
-import { EjemploBotonConfirmar, EjemploConfirmacion, EjemploPaleta } from "./ejemplos-cliente";
+import { EjemploAvisoTemporal, EjemploBotonConfirmar, EjemploConfirmacion, EjemploPaleta } from "./ejemplos-cliente";
 import { SECCIONES_CATALOGO, type IdSeccion } from "./secciones";
 
 export const metadata: Metadata = { title: "Catálogo de componentes" };
@@ -62,6 +62,7 @@ const tarea = (id: number, datos: Partial<TareaConNombres> & Pick<TareaConNombre
   repetir_dias: null,
   hecha_en: null,
   creada_en: HOY_S - 7 * DIA_S,
+  borrada_en: null,
   cultivo_nombre: null,
   estacion_nombre: null,
   ...datos,
@@ -874,6 +875,22 @@ export default async function Catalogo({
             </div>
           </Ejemplo>
         </div>
+      </Pieza>
+
+      <Pieza
+        id="aviso-temporal"
+        origen={
+          <>
+            <code>AvisoTemporal</code> dentro de <code>RegionAvisos</code> (<code>aviso-temporal.tsx</code>): la frase
+            que sale abajo tras una acción y se va sola a los 8 segundos; se puede cerrar antes y espera mientras tiene
+            el ratón encima o el foco dentro. Es para lo que se puede recuperar: en vez de preguntar antes de borrar, se
+            borra y se ofrece «Deshacer» (lo borrado queda en la <a href="/sistema/papelera">papelera</a>). Lo que no
+            se puede deshacer sigue con el modal de confirmación. Desde una acción de servidor se pone con{" "}
+            <code>ponerAviso()</code> (<code>src/lib/aviso-servidor.ts</code>) y lo pinta el layout.
+          </>
+        }
+      >
+        <EjemploAvisoTemporal />
       </Pieza>
 
       <Pieza
