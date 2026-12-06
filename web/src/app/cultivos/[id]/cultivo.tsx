@@ -1,6 +1,7 @@
 import Link from "@/app/componentes/enlace";
 import { notFound } from "next/navigation";
 import {
+  MOTIVOS_CIERRE_CORTOS,
   TIPOS_ANOTACION,
   ahoraSegundos,
   cultivoConTotales,
@@ -41,6 +42,7 @@ import {
   SECCIONES_CULTIVO,
   omitidoCultivo,
   paginasCultivo,
+  rutaInformeCultivo,
   rutaPaginaCultivo,
   rutaSeccionCultivo,
   seccionesCultivo,
@@ -361,6 +363,18 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       <section id="resumen" className="panel" data-cultivo={cultivo.nombre}>
         <h2 className="solo-lector">Resumen</h2>
         {contaminacion ? <AvisoContaminacionHermanos cultivoId={cultivo.id} aviso={contaminacion} fecha={fecha} /> : null}
+        {enCurso ? null : (
+          // Cerrado, su resumen es el informe de cierre: lo primero que se ofrece.
+          <p className="enlace-informe" data-enlace-informe>
+            <Link href={rutaInformeCultivo(cultivo.id)} className="boton">
+              Ver el informe de cierre
+            </Link>{" "}
+            <span className="meta">
+              {cultivo.cierre_motivo ? `Cerrado: ${MOTIVOS_CIERRE_CORTOS[cultivo.cierre_motivo]}. ` : ""}Ficha, cosechas, clima
+              por fase, fotos y la valoración, en una página para imprimir o guardar como PDF.
+            </span>
+          </p>
+        )}
         <p className="meta">
           En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
           {cultivo.especie ? ` · ${cultivo.especie}` : ""}
@@ -483,7 +497,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           {!enCurso ? (
             <p className="meta">
               Cultivo cerrado. Su clima por fases y lo cosechado por oleada están en{" "}
-              <Link href={enlaceVista(rutaPaginaCultivo(cultivo.id, "rendimiento"), {}, "profundo")}>Rendimiento y clima</Link>.
+              <Link href={enlaceVista(rutaPaginaCultivo(cultivo.id, "rendimiento"), {}, "profundo")}>Rendimiento y clima</Link>{" "}
+              y, todo junto, en su <Link href={rutaInformeCultivo(cultivo.id)}>informe de cierre</Link>.
             </p>
           ) : (
             <div className="como-va-rejilla">
@@ -1028,7 +1043,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         <section id="cerrar">
           <h2>Cerrar el cultivo</h2>
           <p className="ayuda-seccion">
-            Al cerrarlo, deja libre su plaza en la estación. El diario se conserva y se puede seguir anotando.
+            Al cerrarlo, deja libre su plaza en la estación y lleva a su informe de cierre, con el motivo y la valoración
+            que escribas aquí. El diario se conserva y se puede seguir anotando.
           </p>
           <FormularioCierre id={cultivo.id} hoy={fechaFormulario(ahora_s, zona)} />
         </section>

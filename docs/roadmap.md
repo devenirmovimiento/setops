@@ -163,7 +163,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Editor visual de recetas y flujo con ramas
 - [x] Trazabilidad: genealogía de lotes y etiquetas con QR
 - [x] Diario: galería, comparación de fotos y búsqueda
-- [ ] Asistente para empezar un cultivo e informe de cierre
+- [x] Asistente para empezar un cultivo e informe de cierre
 
 ## Ola 16: control e integraciones
 

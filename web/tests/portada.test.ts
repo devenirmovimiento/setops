@@ -248,6 +248,8 @@ describe("tarjeta de la portada", () => {
       lote_proveedor: "",
       lote_referencia: "",
       lote_fecha: null,
+      cierre_motivo: null,
+      cierre_valoracion: "",
       estacion_nombre: "caja1",
       cosechado_g: 1200,
       cosechas: 2,

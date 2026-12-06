@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import Link from "@/app/componentes/enlace";
 import { ahoraSegundos, gramos } from "@/lib/cultivos";
 import { VARIABLES_CLIMA } from "@/lib/estadisticas";
@@ -345,7 +346,19 @@ function TablaCultivos({ fichas, parametros, fecha }: { fichas: FichaRendimiento
     {
       id: "cultivo",
       titulo: "Cultivo",
-      celda: (f) => <Link href={`/cultivos/${f.cultivo.id}/rendimiento`}>{f.cultivo.nombre}</Link>,
+      celda: (f) => (
+        <>
+          <Link href={`/cultivos/${f.cultivo.id}/rendimiento`}>{f.cultivo.nombre}</Link>
+          {f.en_curso ? null : (
+            <>
+              {" "}
+              <Link href={rutaInformeCultivo(f.cultivo.id)} className="meta" data-enlace-informe>
+                informe
+              </Link>
+            </>
+          )}
+        </>
+      ),
       cabeceraDeFila: true,
       orden: (f) => f.cultivo.nombre,
       texto: (f) => `${f.cultivo.nombre} ${f.cultivo.especie} ${f.cultivo.receta ?? ""} ${f.caja.nombre}`,

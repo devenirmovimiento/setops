@@ -422,11 +422,12 @@ describe("web contra el simulador", () => {
     expect(cultivos).toMatch(/<select[^>]*name="receta"[\s\S]*?predefinida:girgola/);
   });
 
-  it("/cultivos en día a día: los en curso con su fase y un botón al alta en profundidad", async () => {
+  it("/cultivos en día a día: los en curso con su fase, un botón al asistente y el alta rápida en profundidad", async () => {
     const diario = await html("/cultivos");
     expect(diario).toMatch(/<tr[^>]*data-cultivo="Gírgola de prueba"[\s\S]*?<span data-fase="true">Fase: <strong>Inicio<\/strong>\.<\/span>/);
     expect(diario).not.toContain('<section id="nuevo">');
-    expect(diario).toMatch(/<a class="boton" data-empezar-cultivo="true" href="\/cultivos\?vista=profundo#nuevo">Empezar un cultivo<\/a>/);
+    expect(diario).toMatch(/<a class="boton" data-empezar-cultivo="true" href="\/cultivos\/nuevo">Empezar un cultivo<\/a>/);
+    expect(diario).toMatch(/<a data-alta-rapida="true" href="\/cultivos\?vista=profundo#nuevo">Alta rápida<\/a>/);
     expect(diario).toContain('class="pie-profundidad"');
     const profundo = await html("/cultivos?vista=profundo");
     expect(profundo).toContain('<section id="nuevo">');
@@ -435,6 +436,27 @@ describe("web contra el simulador", () => {
     // El panel de caja2, sin cultivo, lleva al alta en profundidad con la estación elegida.
     const panel = await html(`/estaciones/${e.estaciones.caja2.id}`);
     expect(panel).toContain(`href="/cultivos?estacion=${e.estaciones.caja2.id}&amp;vista=profundo#nuevo"`);
+  });
+
+  it("el asistente de /cultivos/nuevo va paso a paso con formularios GET, y el informe de un cultivo se abre", async () => {
+    const que = await html("/cultivos/nuevo");
+    expect(que).toContain('data-asistente="que"');
+    expect(que).toMatch(/<form [^>]*data-formulario="asistente-que" action="\/cultivos\/nuevo" method="get"/);
+    // «Siguiente» desde «Qué» con el nombre vacío: llega a «Cómo» con el nombre propuesto y la receta de la especie.
+    const como = await html("/cultivos/nuevo?especie=Pleurotus+ostreatus&nombre=&inicio=2026-12-01&paso=como");
+    expect(como).toContain('data-asistente="como"');
+    expect(como).toMatch(/<input type="hidden" name="nombre" value="Gírgola, lote \d+"\/>/);
+    expect(como).toContain('data-vista-previa-asistente="predefinida:girgola"');
+    // caja1 tiene ya un cultivo que manda: se dice antes de empezar.
+    const donde = await html("/cultivos/nuevo?nombre=E2E&inicio=2026-12-01&receta=predefinida%3Agirgola&paso=donde");
+    expect(donde).toContain('data-asistente="donde"');
+    expect(donde).toMatch(/data-caja="caja1"[\s\S]*?Comparte caja con «Gírgola de prueba», que manda/);
+    const resumen = await html(`/cultivos/nuevo?nombre=E2E&inicio=2026-12-01&receta=&estacion=${e.estaciones.caja2.id}&marca_gastos=1&paso=resumen`);
+    expect(resumen).toContain('data-asistente="resumen"');
+    expect(resumen).toContain('data-formulario="asistente-alta"');
+    const informe = await html(`/cultivos/${cultivoId}/informe`);
+    expect(informe).toContain(`data-informe="${cultivoId}"`);
+    expect(informe).toContain("data-provisional");
   });
 
   it("un cultivo sin cookie va en día a día y con ?vista=profundo tiene todo", async () => {

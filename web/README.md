@@ -647,8 +647,9 @@ en profundidad.
 
 En **Cultivos** (`/cultivos`), día a día enseña los cultivos en curso, cada tarjeta con su
 fase y su día (`faseDelCultivo` en `src/lib/recetas.ts`: la fase de su receta; sin ella, el
-último cambio de fase anotado; y si tampoco, «Inicio», como en «Clima del cultivo»), y un
-botón «Empezar un cultivo» que lleva al formulario en profundidad. Si no hay ningún cultivo
+último cambio de fase anotado; y si tampoco, «Inicio», como en «Clima del cultivo»), un
+botón «Empezar un cultivo» que lleva al asistente y un enlace «Alta rápida» al formulario en
+profundidad. Si no hay ningún cultivo
 en curso, el formulario de alta (`#nuevo`) sale también en día a día. En profundidad,
 además: el formulario, los cerrados (`#cerrados`, de los más recientes a los más antiguos;
 es una tabla de datos —«Componentes compartidos»— que se ordena por sus columnas, p. ej.
@@ -658,6 +659,36 @@ al final, se busca, se filtra por estación y se pagina), las casillas y el bot�
 otras páginas se construyen con `enlaceNuevoCultivo` (`src/lib/secciones-cultivo.ts`), que
 pone `?vista=profundo` salvo que se sepa que el formulario también está en día a día (el
 panel de una estación sin cultivo lo sabe: no hay ninguno en curso en ninguna estación).
+
+El **asistente** (`/cultivos/nuevo`, `enlaceAsistente`; admite `?estacion=` y `?origen=`)
+da de alta un cultivo en cinco pasos: **Qué** (especie del catálogo, nombre propuesto
+«Especie, lote N» e inicio), **Cómo** (receta, primero las recomendadas para la especie —la
+suya y las que usan su perfil de fructificación—, con la vista previa y el calendario de la
+elegida), **Dónde** (caja: las plazas libres, los cultivos que ya hay y si sus consignas casan
+con las de la receta, con la tolerancia de `TOLERANCIA_CONSIGNAS`; si la caja no la va a
+mandar, avisa de que su fase solo se anota; las llenas no se pueden elegir), **Con qué**
+(sustrato y peso, origen o lote, y el gasto de insumos propuesto) y **Resumen** (lo que se va
+a crear: el cultivo, los cambios de fase con su fecha, las tareas de la fase en curso y las
+consignas que se aplican). El estado vive en la URL: cada paso es un formulario GET que
+lleva lo anterior en campos ocultos, así que funciona sin JavaScript, «Atrás» no pierde
+nada y un paso al que se llega sin lo anterior completo salta al primero que falta
+(`resolverPaso`). Solo el último envía con POST (`crearConAsistente`), con los mismos
+campos que el alta rápida. La lógica, sin React, en `src/lib/asistente-cultivo.ts`; los
+pasos se pintan con `PasosAsistente` y `BotonesPaso` (`pasos-asistente.tsx`, en el
+catálogo).
+
+**Cerrar** un cultivo pide el motivo (terminado, agotado, contaminado u otro) y una
+valoración breve («qué haría distinto»), y lleva a su **informe de cierre**
+(`/cultivos/<id>/informe`, `informeCultivo` en `src/lib/informe-cultivo.ts`): la ficha
+(especie, receta, cajas, fechas y origen), las cosechas por oleada con el total y la
+eficiencia, el clima por fase (medias y % del tiempo en consigna) con las gráficas de
+`src/lib/comparar.ts`, la línea de vida, la cronología (fases, traslados, cosechas e
+incidencias), las notas destacadas (las que tienen etiquetas o fotos), hasta 8 fotos
+repartidas por toda su vida, los insumos, la energía y su coste, y la valoración, que se
+puede corregir después. Es el resumen de un cultivo cerrado: lo enlazan su página, Comparar y
+Rendimiento; de uno en curso sale como provisional. Se imprime (o se guarda como PDF) sin la
+barra lateral, en A4, en el tema claro aunque se vea en el oscuro, sin partir tablas ni
+gráficas y con las líneas en negro (`estilos/paginas/informe-cultivo.css`).
 
 La **página de un cultivo** (`/cultivos/<id>`) sigue el patrón del panel de una estación:
 una lista única de secciones con su nivel (`SECCIONES_CULTIVO` en
@@ -673,7 +704,7 @@ además».
 | Clima del cultivo (`#clima`) | | La tabla entera (no se calcula en día a día) |
 | Fotos (`#galeria`), en la pestaña Diario | La galería por fases, el visor, la evolución y la comparación de dos fotos | |
 | Diario (`#diario`) | La búsqueda y las 10 últimas anotaciones (`ANOTACIONES_EN_DIARIO`), con las miniaturas de sus fotos, y «Ver todas las anotaciones» | El diario completo |
-| Cerrar (`#cerrar`) | | Cerrar el cultivo, si está en curso |
+| Cerrar (`#cerrar`) | | Cerrar el cultivo, si está en curso, con su motivo y su valoración; si ya está cerrado, el resumen enlaza su informe de cierre |
 | Editar (`#editar`) | | Editar sus datos |
 
 El pie no anuncia lo que ese cultivo ya enseña entero en día a día (un diario de pocas

@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Asistente para empezar un cultivo e informe de cierre: `/cultivos/nuevo` da de alta un
+  cultivo paso a paso (qué, cómo, dónde, con qué y resumen), con el nombre propuesto, las
+  recetas recomendadas para la especie y su calendario, las cajas con plazas libres y si sus
+  consignas casan, el gasto de insumos y, antes de crear nada, los cambios de fase, las
+  tareas y las consignas que se van a programar; funciona sin JavaScript y «Atrás» no pierde
+  nada. El formulario de siempre queda como «Alta rápida». Al cerrar un cultivo se dice el
+  motivo y una valoración, y se abre su informe de cierre (`/cultivos/<id>/informe`, también
+  desde Comparar y Rendimiento): ficha, cosechas por oleada y eficiencia, clima por fase con
+  gráficas, línea de vida, incidencias, notas y fotos, consumos y coste, listo para imprimir
+  o guardar como PDF. Migración 34.
 - Diario con galería, comparación de fotos y búsqueda: la pestaña Diario de un cultivo
   tiene una galería de sus fotos por fecha y por fase, con su día de cultivo, y un visor a
   pantalla completa (flechas, Escape, deslizar en el móvil) que enseña la anotación y el

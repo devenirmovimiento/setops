@@ -31,6 +31,7 @@ export const SECCIONES_CATALOGO = [
   { id: "genealogia", titulo: "Genealogía de un cultivo" },
   { id: "etiquetas", titulo: "Etiquetas con QR" },
   { id: "galeria", titulo: "Galería y comparación de fotos" },
+  { id: "pasos", titulo: "Pasos de un asistente" },
 ] as const;
 
 export type IdSeccion = (typeof SECCIONES_CATALOGO)[number]["id"];

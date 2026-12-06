@@ -88,3 +88,30 @@ export const REPUESTO_DE_MANTENIMIENTO: Partial<Record<string, CategoriaInsumo>>
   filtro: "filtros",
   discos: "atomizadores",
 };
+
+/** Lo que propone gastar de cada insumo: la receta y, para el sustrato, el peso que se ha escrito. */
+export function propuestaDeGasto(
+  insumos: { id: number; nombre: string; categoria: string; unidad: string }[],
+  consumoReceta: { insumo_id: number; cantidad: number }[] | undefined,
+  sustrato: string,
+  sustratoG: string,
+): Record<number, number> {
+  const propuesta: Record<number, number> = {};
+  for (const g of consumoReceta ?? []) propuesta[g.insumo_id] = g.cantidad;
+  const gramos = leerCantidad(sustratoG);
+  if (gramos !== null && !Number.isNaN(gramos) && gramos > 0) {
+    // El insumo del sustrato: el único de esa categoría que se pesa o el que comparte una
+    // palabra con lo escrito en «Sustrato» («Paja pasteurizada» → «Paja picada»).
+    const pesables = insumos.filter((i) => i.categoria === "sustrato" && (i.unidad === "g" || i.unidad === "kg"));
+    const palabras = sustrato
+      .toLocaleLowerCase("es")
+      .split(/[^\p{L}]+/u)
+      .filter((p) => p.length >= 4);
+    const suyo =
+      pesables.length === 1
+        ? pesables[0]
+        : pesables.find((i) => palabras.some((p) => i.nombre.toLocaleLowerCase("es").includes(p)));
+    if (suyo) propuesta[suyo.id] = suyo.unidad === "kg" ? gramos / 1000 : gramos;
+  }
+  return propuesta;
+}

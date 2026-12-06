@@ -18,8 +18,10 @@ import {
   mover,
   plazas,
   programarFase,
+  valorar,
   type EstadoCultivo,
 } from "../cultivos/acciones";
+import { MOTIVOS_CIERRE } from "@/lib/cierre-cultivo";
 import { CampoEtiquetas } from "./campo-etiquetas";
 import { CampoFotos } from "./campo-fotos";
 import { CamposGasto, propuestaDeGasto, type InsumoDelAlta } from "./formularios-inventario";
@@ -524,16 +526,77 @@ export function FormularioPlazas({ estacionId, plazas: actuales, maximo }: { est
   );
 }
 
+/** Motivo del cierre y «qué haría distinto»: al cerrar un cultivo y, después, en su informe. */
+function CamposCierre({ id, motivo, valoracion }: { id: string; motivo: string; valoracion: string }) {
+  return (
+    <>
+      <div className="campo">
+        <label htmlFor={`motivo-${id}`}>Por qué se cierra</label>
+        <select id={`motivo-${id}`} name="motivo" defaultValue={motivo} required>
+          <option value="" disabled>
+            Elige uno
+          </option>
+          {Object.entries(MOTIVOS_CIERRE).map(([v, t]) => (
+            <option key={v} value={v}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="campo">
+        <label htmlFor={`valoracion-${id}`}>Qué harías distinto</label>
+        <textarea
+          id={`valoracion-${id}`}
+          name="valoracion"
+          defaultValue={valoracion}
+          maxLength={2000}
+          rows={3}
+          placeholder="Más renovación en la fructificación; el sustrato, algo más húmedo"
+          aria-describedby={`ayuda-valoracion-${id}`}
+        />
+        <small className="ayuda" id={`ayuda-valoracion-${id}`}>
+          Opcional. Una valoración breve: sale en el informe de cierre, para el próximo.
+        </small>
+      </div>
+    </>
+  );
+}
+
+/** Cierre de un cultivo: fecha, motivo y valoración. Al cerrarlo lleva a su informe. */
 export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(cerrar, null);
   return (
-    <form action={accion} className="formulario-cultivo">
+    <form action={accion} className="formulario-cultivo" data-formulario="cierre">
       <input type="hidden" name="id" value={id} />
+      <div className="campos">
+        <div className="campo">
+          <label htmlFor={`fin-${id}`}>Fecha de cierre</label>
+          <input id={`fin-${id}`} name="fin" type="date" defaultValue={hoy} max={hoy} required className="corto" />
+        </div>
+        <CamposCierre id={String(id)} motivo="terminado" valoracion="" />
+      </div>
       <div className="fila">
-        <label htmlFor={`fin-${id}`}>Fecha de cierre</label>
-        <input id={`fin-${id}`} name="fin" type="date" defaultValue={hoy} max={hoy} required className="corto" />
         <button type="submit" className="secundario" disabled={enviando}>
           {enviando ? "Cerrando…" : "Cerrar el cultivo"}
+        </button>
+      </div>
+      <MensajeResultado resultado={estado} />
+    </form>
+  );
+}
+
+/** Motivo y valoración de un cultivo ya cerrado, para completarlos o corregirlos desde su informe. */
+export function FormularioValoracion({ id, motivo, valoracion }: { id: number; motivo: string; valoracion: string }) {
+  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(valorar, null);
+  return (
+    <form action={accion} className="formulario-cultivo" data-formulario="valoracion">
+      <input type="hidden" name="id" value={id} />
+      <div className="campos">
+        <CamposCierre id={`valorar-${id}`} motivo={motivo} valoracion={valoracion} />
+      </div>
+      <div className="fila">
+        <button type="submit" className="secundario" disabled={enviando}>
+          {enviando ? "Guardando…" : "Guardar la valoración"}
         </button>
       </div>
       <MensajeResultado resultado={estado} />

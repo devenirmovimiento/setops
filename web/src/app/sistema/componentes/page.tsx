@@ -36,6 +36,8 @@ import { CodigoQr, HojasEtiquetas } from "@/app/componentes/etiquetas";
 import { FORMATOS_ETIQUETA, etiquetaCultivo, etiquetaEstacion } from "@/lib/etiquetas";
 import { GaleriaDiario, type FotoVista } from "@/app/componentes/galeria-diario";
 import { CompararFotos } from "@/app/componentes/comparar-fotos";
+import { BotonesPaso, PasosAsistente } from "@/app/componentes/pasos-asistente";
+import { PASOS_ASISTENTE } from "@/lib/asistente-cultivo";
 import { CampoEtiquetas } from "@/app/componentes/campo-etiquetas";
 import { EtiquetasAnotacion } from "@/app/componentes/filtro-diario";
 
@@ -1628,6 +1630,22 @@ export default async function Catalogo({
         <h3>Campo de etiquetas y etiquetas de una anotación</h3>
         <CampoEtiquetas id="ej-etiquetas" usadas={["primordios", "riego", "contaminación"]} valorInicial="primordios, " />
         <EtiquetasAnotacion etiquetas={["primordios", "riego"]} />
+      </Pieza>
+
+      <Pieza
+        id="pasos"
+        origen={
+          <>
+            <code>PasosAsistente</code> y <code>BotonesPaso</code> (<code>pasos-asistente.tsx</code>): el asistente para
+            empezar un cultivo (<code>/cultivos/nuevo</code>). Los pasos hechos son enlaces para volver; cada botón envía el
+            formulario del paso con <code>name=&quot;paso&quot;</code>, así que funciona sin JavaScript.
+          </>
+        }
+      >
+        <PasosAsistente pasos={PASOS_ASISTENTE} actual="donde" enlace={() => "/sistema/componentes#pasos"} etiqueta="Pasos de ejemplo" />
+        <form action="/sistema/componentes" method="get" className="formulario-cultivo">
+          <BotonesPaso anterior={PASOS_ASISTENTE[1]} siguiente={PASOS_ASISTENTE[3]} />
+        </form>
       </Pieza>
 
       {panel === "ejemplo" ? (

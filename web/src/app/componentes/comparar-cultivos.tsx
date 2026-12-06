@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
 import { marcasDias, type CultivoComparado, type MediaDiaria } from "@/lib/comparar";
 import { gramos } from "@/lib/cultivos";
+import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import type { VariableClima } from "@/lib/estadisticas";
 import { escalaY, tramos } from "@/lib/grafica";
 import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "./clima-cultivo";
@@ -97,6 +98,17 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             {fila("Desconexiones", (c) => String(c.clima.desconexiones))}
             {fila("Reinicios", (c) => String(c.clima.reinicios))}
             {fila("Fallos de sensor", (c) => String(c.clima.fallos_sensor))}
+            {cultivos.some((c) => c.cultivo.fin !== null)
+              ? fila("Informe de cierre", (c) =>
+                  c.cultivo.fin === null ? (
+                    "en curso"
+                  ) : (
+                    <Link href={rutaInformeCultivo(c.cultivo.id)} data-enlace-informe>
+                      Ver el informe
+                    </Link>
+                  ),
+                )
+              : null}
           </tbody>
         </table>
       </div>
@@ -137,7 +149,8 @@ export function GraficaComparar({
   decimales,
   minimoRango,
 }: {
-  cultivos: CultivoComparado[];
+  /** Basta con el nombre, la duración y las medias: el informe de un cultivo la usa con uno solo. */
+  cultivos: Pick<CultivoComparado, "cultivo" | "duracion_dias" | "medias">[];
   variable: VariableClima;
   titulo: string;
   unidad: string;
