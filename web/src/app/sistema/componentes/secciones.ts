@@ -22,6 +22,7 @@ export const SECCIONES_CATALOGO = [
   { id: "flujo", titulo: "Flujo de fases" },
   { id: "minigrafica", titulo: "Minigráfica" },
   { id: "grafica", titulo: "Gráfica" },
+  { id: "grafica-explorador", titulo: "Gráfica de varias cajas" },
 ] as const;
 
 export type IdSeccion = (typeof SECCIONES_CATALOGO)[number]["id"];

@@ -1,0 +1,805 @@
+// Explorador de gráficas (/graficas): el estado en la dirección, la resolución según el
+// rango, el acercamiento, las series de cada magnitud, las marcas, la tabla alternativa, lo
+// que se lee de la base (cajas, cultivos con traslado, retención), el CSV de lo que se ve
+// y la página (formulario sin JavaScript, gráficas juntas o separadas y su alternativa en texto).
+
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => "/graficas",
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
+
+import type { DatabaseSync } from "node:sqlite";
+import { anotar, crearCultivo, eliminarAnotacion, moverCultivo } from "@/lib/cultivos";
+import { abrirBaseDeDatos } from "@/lib/db";
+import {
+  ESTILOS_SERIE,
+  IDS_MAGNITUD,
+  MAGNITUDES,
+  MARCAS_MAXIMAS,
+  MAX_ESTACIONES,
+  PUNTOS_MAXIMOS,
+  RESOLUCIONES,
+  ZOOM_MINIMO_S,
+  acercar,
+  acotarMarcas,
+  ajustarZoom,
+  alejar,
+  consignaDe,
+  consultaExplorador,
+  desplazar,
+  enlaceAGraficas,
+  enlaceExplorador,
+  leerEstado,
+  leerZoom,
+  marcasSinRepetir,
+  resolucionPara,
+  serieDe,
+  tablaSeries,
+  tramoArrastrado,
+  type MarcaExplorador,
+} from "@/lib/explorador";
+import { cargarExplorador, csvExplorador, marcasExplorador, respuestaCsvExplorador } from "@/lib/explorador-datos";
+import { etiquetaTiempo, marcasX } from "@/lib/grafica";
+import { agregarHoras, type PuntoHistorico } from "@/lib/historico";
+import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
+import { instanteLocal } from "@/lib/zona-horaria";
+
+const MADRID = "Europe/Madrid";
+const DIA = 86_400;
+const HORA = 3_600;
+/** 4 de diciembre de 2026, 12:00 en Madrid. */
+const AHORA = instanteLocal(2026, 12, 4, 12, MADRID);
+
+const punto = (t: number, extra: Partial<PuntoHistorico> = {}): PuntoHistorico => ({
+  t,
+  temperatura_c: null,
+  humedad_pct: null,
+  co2_ppm: null,
+  sustrato_c: null,
+  hr_objetivo_pct: null,
+  hr_banda_pct: null,
+  co2_maximo_ppm: null,
+  t_objetivo_c: null,
+  t_banda_c: null,
+  atomizador_a_on: null,
+  atomizador_b_on: null,
+  ventilador_on: null,
+  calentador_on: null,
+  ...extra,
+});
+
+describe("estado en la dirección", () => {
+  it("sin parámetros: todas las cajas, las tres magnitudes de siempre y el rango por defecto", () => {
+    expect(leerEstado({})).toEqual({
+      estaciones: [],
+      cultivo: null,
+      magnitudes: ["humedad", "temperatura", "co2"],
+      rango: null,
+      desde: null,
+      hasta: null,
+      zoom: null,
+      modo: "juntas",
+      marcas: true,
+      consigna: true,
+    });
+  });
+
+  it("lee listas con comas o repetidas (como las manda el formulario de casillas), sin repetidos", () => {
+    const e = leerEstado({ e: ["2", "1,2"], m: ["vpd", "humedad,rocio"], r: "7d", modo: "separadas", marcas: "no", consigna: "no" });
+    expect(e.estaciones).toEqual([2, 1]);
+    // Las magnitudes, en su orden fijo y no en el de la dirección.
+    expect(e.magnitudes).toEqual(["humedad", "vpd", "rocio"]);
+    expect(e).toMatchObject({ rango: "7d", modo: "separadas", marcas: false, consigna: false });
+  });
+
+  it("lo que no vale se ignora en vez de romper el enlace", () => {
+    const e = leerEstado({ e: "0,x,3,-1", m: "nada", r: "siempre", z: "10-5", c: "abc", modo: "otra" });
+    expect(e.estaciones).toEqual([3]);
+    expect(e.magnitudes).toEqual(["humedad", "temperatura", "co2"]);
+    expect(e).toMatchObject({ rango: null, zoom: null, cultivo: null, modo: "juntas" });
+    expect(leerEstado({ e: "1,2,3,4,5,6,7,8" }).estaciones).toHaveLength(MAX_ESTACIONES);
+  });
+
+  it("con fechas y sin rango, el rango es el libre; con un rango rápido, las fechas no cuentan", () => {
+    expect(leerEstado({ desde: "2026-11-01", hasta: "2026-11-10" })).toMatchObject({
+      rango: "libre",
+      desde: "2026-11-01",
+      hasta: "2026-11-10",
+    });
+    // El formulario manda siempre los dos campos de fecha, vacíos o no.
+    expect(leerEstado({ r: "30d", desde: "2026-11-01", hasta: "" })).toMatchObject({ rango: "30d", desde: null, hasta: null });
+    expect(leerEstado({ r: "24h", desde: "", hasta: "" }).rango).toBe("24h");
+  });
+
+  it("«todo el cultivo» solo vale con un cultivo", () => {
+    expect(leerEstado({ r: "cultivo" }).rango).toBeNull();
+    expect(leerEstado({ r: "cultivo", c: "4" })).toMatchObject({ rango: "cultivo", cultivo: 4 });
+    // El select manda `c=` vacío cuando no se elige ninguno.
+    expect(leerEstado({ c: "", e: "1" })).toMatchObject({ cultivo: null, estaciones: [1] });
+  });
+
+  it("la consulta reproduce el estado: leerla da lo mismo, siempre en el mismo orden", () => {
+    const estado = leerEstado({
+      m: "co2,humedad",
+      e: "3,1",
+      desde: "2026-11-01",
+      hasta: "2026-11-10",
+      z: "1795000000-1795003600",
+      modo: "separadas",
+      marcas: "no",
+    });
+    const consulta = consultaExplorador(estado);
+    expect(consulta).toBe("e=3,1&m=humedad,co2&r=libre&desde=2026-11-01&hasta=2026-11-10&modo=separadas&marcas=no&z=1795000000-1795003600");
+    expect(leerEstado(Object.fromEntries(new URLSearchParams(consulta)))).toEqual(estado);
+    expect(enlaceExplorador(estado, { zoom: null })).toBe(
+      "/graficas?e=3,1&m=humedad,co2&r=libre&desde=2026-11-01&hasta=2026-11-10&modo=separadas&marcas=no",
+    );
+    // Con un cultivo, las cajas no van: las pone él.
+    expect(consultaExplorador({ ...estado, cultivo: 7, rango: "cultivo", zoom: null })).toBe(
+      "c=7&m=humedad,co2&r=cultivo&modo=separadas&marcas=no",
+    );
+  });
+
+  it("los enlaces de entrada: una caja con su rango, o un cultivo entero", () => {
+    expect(enlaceAGraficas({ estaciones: [3], rango: "7d" })).toBe("/graficas?e=3&m=humedad,temperatura,co2&r=7d");
+    expect(enlaceAGraficas({ estaciones: [3] })).toBe("/graficas?e=3&m=humedad,temperatura,co2");
+    expect(enlaceAGraficas({ cultivo: 5 })).toBe("/graficas?c=5&m=humedad,temperatura,co2");
+  });
+
+  it("leerZoom pide dos instantes en orden", () => {
+    expect(leerZoom("100-200")).toEqual({ desde_s: 100, hasta_s: 200 });
+    for (const malo of [null, "", "200-100", "100-100", "a-b", "100", "100-200-300"]) expect(leerZoom(malo)).toBeNull();
+  });
+});
+
+describe("resolución según el rango", () => {
+  const cubo = (dias: number, series = 1, recortado = false) => {
+    const r = resolucionPara(dias * DIA, series, recortado);
+    return `${r.fuente}:${r.cubo_s}`;
+  };
+
+  it("lecturas por minuto, medias de 10 y 30 min, de 3 h y diarias, como el histórico de una estación", () => {
+    expect(cubo(1)).toBe("lecturas:60");
+    expect(cubo(2)).toBe("lecturas:60");
+    expect(cubo(7)).toBe("lecturas:600");
+    expect(cubo(30)).toBe("lecturas:1800");
+    expect(cubo(90)).toBe("horas:10800");
+    expect(cubo(365)).toBe("horas:86400");
+    expect(cubo(5 * 366)).toBe("horas:86400");
+    // Un tramo acercado de una hora, dentro de un año, vuelve a verse por minutos.
+    expect(cubo(1 / 24)).toBe("lecturas:60");
+  });
+
+  it("si la retención ya borró las lecturas por minuto, medias horarias como muy fino", () => {
+    expect(cubo(1, 1, true)).toBe("horas:3600");
+    expect(cubo(30, 1, true)).toBe("horas:3600");
+    expect(cubo(90, 1, true)).toBe("horas:10800");
+  });
+
+  it("con muchas cajas baja la resolución para no pasar del tope de puntos", () => {
+    // 24 h por minuto son 1440 puntos por caja: con seis cajas ya no caben.
+    expect(cubo(1, 4)).toBe("lecturas:60");
+    expect(cubo(1, 6)).toBe("lecturas:600");
+    expect(cubo(30, 6)).toBe("horas:3600");
+    for (const series of [1, 2, 4, 6]) {
+      for (const dias of [0.01, 1, 2, 7, 10, 31, 90, 120, 365, 800]) {
+        const r = resolucionPara(dias * DIA, series);
+        if (r !== RESOLUCIONES.at(-1)) expect(((dias * DIA) / r.cubo_s) * series, `${dias} d, ${series}`).toBeLessThanOrEqual(PUNTOS_MAXIMOS);
+      }
+    }
+  });
+});
+
+describe("acercar, alejar y desplazar", () => {
+  const rango = { desde_s: 1_000_000, hasta_s: 1_000_000 + 10 * DIA };
+
+  it("el acercamiento se recorta al rango; fuera de él o si lo abarca entero, no hay", () => {
+    expect(ajustarZoom(null, rango)).toBeNull();
+    expect(ajustarZoom({ desde_s: 0, hasta_s: rango.desde_s + DIA }, rango)).toEqual({ desde_s: rango.desde_s, hasta_s: rango.desde_s + DIA });
+    expect(ajustarZoom({ desde_s: 0, hasta_s: 500 }, rango)).toBeNull();
+    expect(ajustarZoom({ desde_s: 0, hasta_s: rango.hasta_s + 5 }, rango)).toBeNull();
+  });
+
+  it("nunca queda más estrecho que diez minutos, ni se sale del rango al ensancharlo", () => {
+    const z = ajustarZoom({ desde_s: rango.desde_s + 5_000, hasta_s: rango.desde_s + 5_060 }, rango)!;
+    expect(z.hasta_s - z.desde_s).toBe(ZOOM_MINIMO_S);
+    expect(z.desde_s).toBeLessThanOrEqual(rango.desde_s + 5_000);
+    const alBorde = ajustarZoom({ desde_s: rango.hasta_s - 30, hasta_s: rango.hasta_s }, rango)!;
+    expect(alBorde).toEqual({ desde_s: rango.hasta_s - ZOOM_MINIMO_S, hasta_s: rango.hasta_s });
+  });
+
+  it("acercar deja la mitad alrededor del centro, y alejar deshace el paso", () => {
+    const a = acercar(rango, rango)!;
+    expect(a).toEqual({ desde_s: rango.desde_s + 2.5 * DIA, hasta_s: rango.desde_s + 7.5 * DIA });
+    // Alejar desde la mitad vuelve al rango entero: ya no hay acercamiento.
+    expect(alejar(a, rango)).toBeNull();
+    const b = acercar(a, rango)!;
+    expect(alejar(b, rango)).toEqual(a);
+    // En el mínimo ya no se acerca más.
+    expect(acercar({ desde_s: rango.desde_s, hasta_s: rango.desde_s + ZOOM_MINIMO_S }, rango)).toBeNull();
+  });
+
+  it("alejar junto a un borde no se sale del rango", () => {
+    const pegado = { desde_s: rango.desde_s, hasta_s: rango.desde_s + DIA };
+    expect(alejar(pegado, rango)).toEqual({ desde_s: rango.desde_s, hasta_s: rango.desde_s + 2 * DIA });
+  });
+
+  it("desplazar mueve medio ancho, se para en los bordes y conserva el ancho", () => {
+    const v = { desde_s: rango.desde_s + 4 * DIA, hasta_s: rango.desde_s + 6 * DIA };
+    expect(desplazar(v, rango, -1)).toEqual({ desde_s: rango.desde_s + 3 * DIA, hasta_s: rango.desde_s + 5 * DIA });
+    expect(desplazar(v, rango, 1)).toEqual({ desde_s: rango.desde_s + 5 * DIA, hasta_s: rango.desde_s + 7 * DIA });
+    const casi = { desde_s: rango.hasta_s - 2.5 * DIA, hasta_s: rango.hasta_s - 0.5 * DIA };
+    expect(desplazar(casi, rango, 1)).toEqual({ desde_s: rango.hasta_s - 2 * DIA, hasta_s: rango.hasta_s });
+    expect(desplazar({ desde_s: rango.hasta_s - 2 * DIA, hasta_s: rango.hasta_s }, rango, 1)).toBeNull();
+    expect(desplazar({ desde_s: rango.desde_s, hasta_s: rango.desde_s + DIA }, rango, -1)).toBeNull();
+  });
+
+  it("el tramo arrastrado sale de las dos posiciones, en cualquier orden; un clic no acerca", () => {
+    const v = { desde_s: 0, hasta_s: 1_000 };
+    expect(tramoArrastrado(v, 0.25, 0.75)).toEqual({ desde_s: 250, hasta_s: 750 });
+    expect(tramoArrastrado(v, 0.75, 0.25)).toEqual({ desde_s: 250, hasta_s: 750 });
+    expect(tramoArrastrado(v, -0.5, 0.5)).toEqual({ desde_s: 0, hasta_s: 500 });
+    expect(tramoArrastrado(v, 0.5, 0.505)).toBeNull();
+  });
+});
+
+describe("series de cada magnitud", () => {
+  const puntos = [
+    punto(0, { temperatura_c: 20, humedad_pct: 90, co2_ppm: 700, sustrato_c: 22, ventilador_on: 0.25, hr_objetivo_pct: 90, hr_banda_pct: 5, co2_maximo_ppm: 800 }),
+    punto(60, { temperatura_c: 21, humedad_pct: null, ventilador_on: 0 }),
+    punto(120),
+  ];
+
+  it("las medidas salen de su campo; el VPD y el punto de rocío, de la temperatura y la humedad", () => {
+    expect(serieDe(puntos, "humedad")).toEqual([{ t: 0, v: 90 }, { t: 60, v: null }, { t: 120, v: null }]);
+    expect(serieDe(puntos, "co2").map((p) => p.v)).toEqual([700, null, null]);
+    expect(serieDe(puntos, "sustrato").map((p) => p.v)).toEqual([22, null, null]);
+    expect(serieDe(puntos, "vpd").map((p) => p.v)).toEqual([vpd_kPa(20, 90), null, null]);
+    expect(serieDe(puntos, "rocio").map((p) => p.v)).toEqual([puntoRocio_c(20, 90), null, null]);
+  });
+
+  it("la actividad de una salida es el tanto por ciento del tiempo encendida", () => {
+    expect(serieDe(puntos, "ventilador").map((p) => p.v)).toEqual([25, 0, null]);
+    expect(serieDe(puntos, "calentador").map((p) => p.v)).toEqual([null, null, null]);
+    expect(MAGNITUDES.ventilador.unidad).toBe("%");
+  });
+
+  it("la consigna: banda en humedad y temperatura, máximo en CO₂ y nada en las demás", () => {
+    expect(consignaDe(puntos, "humedad")).toEqual([
+      { t: 0, v: 90, arriba: 95, abajo: 85 },
+      { t: 60, v: null, arriba: 0, abajo: 0 },
+      { t: 120, v: null, arriba: 0, abajo: 0 },
+    ]);
+    expect(consignaDe(puntos, "co2")![0]).toEqual({ t: 0, v: 800, arriba: 800, abajo: 800 });
+    for (const m of ["vpd", "rocio", "sustrato", "ventilador"] as const) expect(consignaDe(puntos, m)).toBeNull();
+  });
+
+  it("hay seis medidas y cuatro salidas, cada una con su columna de CSV distinta", () => {
+    expect(IDS_MAGNITUD).toEqual(["humedad", "temperatura", "co2", "vpd", "rocio", "sustrato", "atomizador_a", "atomizador_b", "ventilador", "calentador"]);
+    expect(new Set(IDS_MAGNITUD.map((m) => MAGNITUDES[m].columna)).size).toBe(IDS_MAGNITUD.length);
+    // Tantos trazos y marcadores distintos como cajas se pueden ver a la vez.
+    expect(ESTILOS_SERIE).toHaveLength(MAX_ESTACIONES);
+    expect(new Set(ESTILOS_SERIE.map((e) => e.trazo)).size).toBe(MAX_ESTACIONES);
+    expect(new Set(ESTILOS_SERIE.map((e) => e.marcador)).size).toBe(MAX_ESTACIONES);
+  });
+});
+
+describe("marcas", () => {
+  const marca = (t: number, tipo: MarcaExplorador["tipo"], texto = "x", estacion_id = 1): MarcaExplorador => ({ t, tipo, texto, estacion_id });
+
+  it("si caben todas, van por orden de tiempo", () => {
+    const r = acotarMarcas([marca(30, "nota"), marca(10, "alerta"), marca(20, "fase")]);
+    expect(r.omitidas).toBe(0);
+    expect(r.marcas.map((m) => m.t)).toEqual([10, 20, 30]);
+  });
+
+  it("si sobran, se quedan las fases y las cosechas antes que las alertas y las notas, y de cada tipo las últimas", () => {
+    const muchas = [
+      ...Array.from({ length: 5 }, (_, i) => marca(100 + i, "nota")),
+      ...Array.from({ length: 4 }, (_, i) => marca(200 + i, "alerta")),
+      marca(50, "fase"),
+      marca(60, "cosecha"),
+    ];
+    const r = acotarMarcas(muchas, 4);
+    expect(r.omitidas).toBe(7);
+    expect(r.marcas.map((m) => `${m.tipo}@${m.t}`)).toEqual(["fase@50", "cosecha@60", "alerta@202", "alerta@203"]);
+    expect(acotarMarcas(Array.from({ length: MARCAS_MAXIMAS + 3 }, (_, i) => marca(i, "nota"))).omitidas).toBe(3);
+  });
+
+  it("en una gráfica con varias cajas, la misma marca (un traslado) sale una vez", () => {
+    const traslado = "Traslado de «A»: de caja1 a caja2";
+    expect(
+      marcasSinRepetir([marca(10, "traslado", traslado, 1), marca(10, "traslado", traslado, 2), marca(10, "nota", "otra", 2)]).map(
+        (m) => m.tipo,
+      ),
+    ).toEqual(["traslado", "nota"]);
+  });
+});
+
+describe("tabla alternativa", () => {
+  const cada = (desde: number, hasta: number, paso: number, v: (t: number) => number | null) =>
+    Array.from({ length: Math.floor((hasta - desde) / paso) }, (_, i) => ({ t: desde + i * paso, v: v(desde + i * paso) }));
+  const medianoche = instanteLocal(2026, 12, 3, 0, MADRID);
+
+  it("con un día por minuto, una fila por hora con la media de cada caja", () => {
+    const visible = { desde_s: medianoche, hasta_s: medianoche + DIA };
+    const t = tablaSeries(
+      [cada(medianoche, medianoche + 2 * HORA, 60, (x) => (x < medianoche + HORA ? 10 : 20)), cada(medianoche + HORA, medianoche + 2 * HORA, 60, () => 5)],
+      visible,
+      60,
+      MADRID,
+    );
+    expect(t.periodo).toBe("hora");
+    expect(t.filas.map((f) => [f.etiqueta, f.medias])).toEqual([
+      ["3 dic, 00:00", [10, null]],
+      ["3 dic, 01:00", [20, 5]],
+    ]);
+  });
+
+  it("con rangos largos pasa a días y a meses para no dar miles de filas", () => {
+    const tresMeses = { desde_s: medianoche - 90 * DIA, hasta_s: medianoche };
+    const dias = tablaSeries([cada(tresMeses.desde_s, tresMeses.hasta_s, 3 * HORA, () => 1)], tresMeses, 3 * HORA, MADRID);
+    expect(dias.periodo).toBe("dia");
+    expect(dias.filas.length).toBeGreaterThanOrEqual(90);
+    expect(dias.filas.length).toBeLessThanOrEqual(91);
+    const tresAnios = { desde_s: medianoche - 1_095 * DIA, hasta_s: medianoche };
+    const meses = tablaSeries([cada(tresAnios.desde_s, tresAnios.hasta_s, DIA, () => 1)], tresAnios, DIA, MADRID);
+    expect(meses.periodo).toBe("mes");
+    expect(meses.filas.length).toBeLessThanOrEqual(37);
+    expect(meses.filas.at(-1)!.etiqueta).toBe("diciembre de 2026");
+  });
+
+  it("los periodos sin ningún dato no salen", () => {
+    const visible = { desde_s: medianoche, hasta_s: medianoche + DIA };
+    expect(tablaSeries([cada(medianoche, medianoche + HORA, 60, () => null)], visible, 60, MADRID).filas).toEqual([]);
+  });
+});
+
+describe("eje del tiempo en tramos cortos y largos", () => {
+  const hora = (h: number, m = 0) => instanteLocal(2026, 12, 3, h, MADRID) + m * 60;
+  const reloj = (t: number) => etiquetaTiempo(t, HORA, MADRID);
+
+  it("media hora: cada 5 minutos; dos horas: cada cuarto; ocho horas: cada hora en punto", () => {
+    expect(marcasX(hora(10, 2), hora(10, 32), MADRID).map(reloj)).toEqual(["10:05", "10:10", "10:15", "10:20", "10:25", "10:30"]);
+    expect(marcasX(hora(10), hora(12), MADRID).map(reloj)).toEqual(["10:00", "10:15", "10:30", "10:45", "11:00", "11:15", "11:30", "11:45", "12:00"]);
+    expect(marcasX(hora(8, 20), hora(16, 20), MADRID).map(reloj)).toEqual(["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"]);
+  });
+
+  it("dos años: el día 1 de cada trimestre; cinco: el 1 de enero", () => {
+    const fin = instanteLocal(2026, 12, 4, 0, MADRID);
+    const fecha = (t: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: MADRID, dateStyle: "short" }).format(new Date(t * 1000));
+    expect(marcasX(fin - 730 * DIA, fin, MADRID).map(fecha)).toEqual([
+      "2025-01-01", "2025-04-01", "2025-07-01", "2025-10-01", "2026-01-01", "2026-04-01", "2026-07-01", "2026-10-01",
+    ]);
+    expect(marcasX(fin - 5 * 365 * DIA, fin, MADRID).map(fecha)).toEqual(["2022-01-01", "2023-01-01", "2024-01-01", "2025-01-01", "2026-01-01"]);
+  });
+
+  it("la etiqueta: hora hasta 2 días, día y mes hasta 400, y mes con año en lo más largo", () => {
+    const t = instanteLocal(2026, 4, 1, 0, MADRID);
+    expect(etiquetaTiempo(t, DIA, MADRID)).toBe("00:00");
+    expect(etiquetaTiempo(t, 90 * DIA, MADRID)).toBe("1 abr");
+    expect(etiquetaTiempo(t, 730 * DIA, MADRID)).toBe("abr 26");
+  });
+});
+
+// --- Con base de datos ------------------------------------------------------------------
+
+describe("lo que se lee de la base", () => {
+  let db: DatabaseSync;
+  const opciones = () => ({ db, zona: MADRID, ahora_s: AHORA });
+
+  type Fila = Record<string, number | null>;
+  function sembrar(estacion: number, desde: number, hasta: number, valores: (t: number) => Fila) {
+    db.exec("BEGIN");
+    for (let t = desde; t < hasta; t += 60) {
+      const v = valores(t);
+      const columnas = ["estacion_id", "ts", ...Object.keys(v)];
+      db.prepare(`INSERT INTO lecturas (${columnas.join(", ")}) VALUES (${columnas.map(() => "?").join(", ")})`).run(estacion, t, ...Object.values(v));
+    }
+    db.exec("COMMIT");
+  }
+  const clima = (hr: number) => () => ({ humedad_pct: hr, temperatura_c: 20, co2_ppm: 700, hr_objetivo_pct: 90, hr_banda_pct: 5, ventilador_on: 0.5 });
+
+  beforeEach(() => {
+    db = abrirBaseDeDatos(":memory:");
+    for (const [i, nombre] of ["caja1", "caja2", "caja3"].entries()) {
+      db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES (?, ?, 'x', 'manual')").run(`AA:BB:CC:DD:EE:0${i + 1}`, nombre);
+    }
+    db.prepare("UPDATE estaciones SET plazas = 2");
+  });
+  afterEach(() => db.close());
+
+  it("sin elegir nada: todas las cajas, las últimas 24 h y una lectura por minuto", () => {
+    sembrar(1, AHORA - 2 * HORA, AHORA, clima(88));
+    sembrar(2, AHORA - HORA, AHORA, clima(92));
+    const d = cargarExplorador({}, opciones());
+    expect(d.estado.estaciones).toEqual([1, 2, 3]);
+    expect(d.estado.rango).toBe("24h");
+    expect(d.rango).toEqual({ desde_s: AHORA - DIA, hasta_s: AHORA });
+    expect(d.visible).toEqual(d.rango);
+    expect(d.resolucion).toMatchObject({ fuente: "lecturas", cubo_s: 60 });
+    expect(d.series.map((s) => [s.estacion.nombre, s.indice, s.puntos.length])).toEqual([
+      ["caja1", 0, 120],
+      ["caja2", 1, 60],
+      ["caja3", 2, 0],
+    ]);
+    expect(d.avisos).toEqual([]);
+  });
+
+  it("las cajas pedidas, en su orden; las que no existen se avisan y no cuentan", () => {
+    const d = cargarExplorador({ e: "2,9,1" }, opciones());
+    expect(d.series.map((s) => s.estacion.id)).toEqual([2, 1]);
+    expect(d.estado.estaciones).toEqual([2, 1]);
+    expect(d.avisos).toEqual(["Alguna de las estaciones pedidas ya no existe."]);
+  });
+
+  it("rango libre: días locales enteros, los dos incluidos, con la resolución que toca", () => {
+    const d = cargarExplorador({ e: "1", desde: "2026-11-01", hasta: "2026-11-10" }, opciones());
+    expect(d.estado.rango).toBe("libre");
+    expect(d.rango).toEqual({ desde_s: instanteLocal(2026, 11, 1, 0, MADRID), hasta_s: instanteLocal(2026, 11, 11, 0, MADRID) });
+    expect(d.resolucion.cubo_s).toBe(600);
+    const largo = cargarExplorador({ e: "1", desde: "2026-01-01", hasta: "2026-12-01" }, opciones());
+    expect(largo.resolucion).toMatchObject({ fuente: "horas", cubo_s: 86_400 });
+  });
+
+  it("una fecha que no vale se avisa y deja las últimas 24 h; un rango de más de cinco años se recorta", () => {
+    const d = cargarExplorador({ e: "1", r: "libre", desde: "2026-13-40" }, opciones());
+    expect(d.estado.rango).toBe("24h");
+    expect(d.avisos[0]).toContain("no válida");
+    expect(cargarExplorador({ e: "1", desde: "2026-12-02", hasta: "2026-12-01" }, opciones()).avisos[0]).toContain("posterior");
+    const enorme = cargarExplorador({ e: "1", desde: "2010-01-01", hasta: "2026-12-01" }, opciones());
+    expect(enorme.rango.hasta_s - enorme.rango.desde_s).toBe(5 * 366 * DIA);
+    expect(enorme.avisos[0]).toContain("como mucho");
+  });
+
+  it("acercar un tramo sube la resolución, y los puntos son solo los del tramo", () => {
+    sembrar(1, AHORA - 3 * DIA, AHORA, clima(90));
+    const todo = cargarExplorador({ e: "1", r: "7d" }, opciones());
+    expect(todo.resolucion.cubo_s).toBe(600);
+    const z = { desde_s: AHORA - 2 * DIA, hasta_s: AHORA - 2 * DIA + HORA };
+    const cerca = cargarExplorador({ e: "1", r: "7d", z: `${z.desde_s}-${z.hasta_s}` }, opciones());
+    expect(cerca.visible).toEqual(z);
+    expect(cerca.rango).toEqual(todo.rango);
+    expect(cerca.resolucion.cubo_s).toBe(60);
+    expect(cerca.series[0].puntos).toHaveLength(60);
+    expect(cerca.series[0].puntos.every((p) => p.t >= z.desde_s && p.t < z.hasta_s)).toBe(true);
+    // Un acercamiento que cae fuera del rango se descarta, y el estado lo dice.
+    expect(cargarExplorador({ e: "1", r: "24h", z: "5-10" }, opciones()).estado.zoom).toBeNull();
+  });
+
+  it("si la retención borró las lecturas por minuto, se leen los resúmenes por hora", () => {
+    const desde = AHORA - 5 * DIA;
+    sembrar(1, desde, AHORA, clima(90));
+    agregarHoras(1, desde, AHORA, AHORA, db);
+    db.prepare("DELETE FROM lecturas WHERE ts < ?").run(AHORA - DIA);
+    const d = cargarExplorador({ e: "1", r: "7d" }, opciones());
+    expect(d.recortado).toBe(true);
+    expect(d.resolucion).toMatchObject({ fuente: "horas", cubo_s: HORA });
+    // Cinco días de horas, estén ya resumidas o todavía abiertas.
+    expect(d.series[0].puntos.length).toBeGreaterThanOrEqual(5 * 24 - 1);
+    expect(d.series[0].puntos.length).toBeLessThanOrEqual(5 * 24 + 1);
+    expect(d.series[0].puntos[0].humedad_pct).toBeCloseTo(90);
+    // Lo de ayer a hoy sigue entero por minutos.
+    expect(cargarExplorador({ e: "1", r: "24h" }, opciones())).toMatchObject({ recortado: false, resolucion: { cubo_s: 60 } });
+  });
+
+  it("un tramo antiguo por horas no trae las horas de después (las diarias de un mes pasado)", () => {
+    const desde = AHORA - 100 * DIA;
+    sembrar(1, desde, desde + 3 * DIA, clima(80));
+    sembrar(1, AHORA - 2 * DIA, AHORA - DIA, clima(95));
+    agregarHoras(1, desde, AHORA, AHORA, db);
+    const dia = (t: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: MADRID, dateStyle: "short" }).format(new Date(t * 1000));
+    const d = cargarExplorador({ e: "1", desde: dia(desde - 60 * DIA), hasta: dia(desde + 70 * DIA) }, opciones());
+    expect(d.resolucion.cubo_s).toBe(86_400);
+    expect(d.series[0].puntos.length).toBeGreaterThanOrEqual(3);
+    expect(d.series[0].puntos.length).toBeLessThanOrEqual(4);
+    expect(d.series[0].puntos.every((p) => Math.round(p.humedad_pct!) === 80)).toBe(true);
+  });
+
+  describe("un cultivo trasladado", () => {
+    let cultivo: number;
+    const inicio = AHORA - 6 * DIA;
+    const traslado = AHORA - 2 * DIA;
+
+    beforeEach(() => {
+      sembrar(1, inicio - DIA, AHORA, clima(85));
+      sembrar(2, inicio - DIA, AHORA, clima(95));
+      cultivo = crearCultivo(1, { nombre: "Gírgola", inicio }, db).id;
+      anotar(cultivo, { tipo: "fase", texto: "Fructificación", ts: inicio + DIA }, db);
+      anotar(cultivo, { tipo: "nota", texto: "Primordios a la vista", ts: inicio + 2 * DIA }, db);
+      moverCultivo(cultivo, 2, traslado, db, AHORA);
+      anotar(cultivo, { tipo: "cosecha", peso_g: 350, ts: traslado + DIA }, db);
+      anotar(cultivo, { tipo: "incidencia", texto: "Moho en una esquina", ts: traslado + DIA + HORA }, db);
+    });
+
+    it("trae sus estancias: cada caja solo mientras estuvo en ella, de su inicio a ahora", () => {
+      const d = cargarExplorador({ c: String(cultivo) }, opciones());
+      expect(d.estado).toMatchObject({ cultivo, rango: "cultivo", estaciones: [] });
+      expect(d.rango).toEqual({ desde_s: inicio, hasta_s: AHORA });
+      expect(d.series.map((s) => [s.estacion.nombre, s.tramos])).toEqual([
+        ["caja1", [{ desde_s: inicio, hasta_s: traslado }]],
+        ["caja2", [{ desde_s: traslado, hasta_s: AHORA }]],
+      ]);
+      const [caja1, caja2] = d.series;
+      expect(caja1.puntos.every((p) => p.t >= inicio - d.resolucion.cubo_s && p.t < traslado && Math.round(p.humedad_pct!) === 85)).toBe(true);
+      expect(caja2.puntos.every((p) => p.t + d.resolucion.cubo_s > traslado && Math.round(p.humedad_pct!) === 95)).toBe(true);
+      expect(caja1.puntos.length).toBeGreaterThan(100);
+      expect(caja2.puntos.length).toBeGreaterThan(100);
+    });
+
+    it("con el cultivo y un rango rápido, las últimas 24 h de la caja en la que está", () => {
+      const d = cargarExplorador({ c: String(cultivo), r: "24h" }, opciones());
+      expect(d.rango).toEqual({ desde_s: AHORA - DIA, hasta_s: AHORA });
+      expect(d.series.map((s) => s.estacion.nombre)).toEqual(["caja2"]);
+    });
+
+    it("sus marcas: fase, nota, traslado (una sola vez, sin la nota que deja), cosecha e incidencia", () => {
+      const d = cargarExplorador({ c: String(cultivo) }, opciones());
+      expect(d.marcas.map((m) => [m.tipo, m.texto, m.estacion_id])).toEqual([
+        ["fase", "Fase: Fructificación", 1],
+        ["nota", "Nota: Primordios a la vista", 1],
+        ["traslado", "Traslado de «Gírgola»: de caja1 a caja2", 1],
+        ["traslado", "Traslado de «Gírgola»: de caja1 a caja2", 2],
+        ["cosecha", "Cosecha: 350 g", 2],
+        ["incidencia", "Incidencia: Moho en una esquina", 2],
+      ]);
+      expect(marcasSinRepetir(d.marcas).filter((m) => m.tipo === "traslado")).toHaveLength(1);
+    });
+
+    it("por cajas: cada una con lo que pasó en ella, diciendo de qué cultivo; lo borrado no sale", () => {
+      const nota = db.prepare("SELECT id FROM anotaciones WHERE texto = 'Primordios a la vista'").get() as { id: number };
+      eliminarAnotacion(nota.id, db, AHORA);
+      const d = cargarExplorador({ e: "1,2,3", r: "7d" }, opciones());
+      expect(d.marcas.filter((m) => m.estacion_id === 1).map((m) => m.texto)).toEqual([
+        "Fase de «Gírgola»: Fructificación",
+        "Traslado de «Gírgola»: de caja1 a caja2",
+      ]);
+      expect(d.marcas.filter((m) => m.estacion_id === 2).map((m) => m.tipo)).toEqual(["traslado", "cosecha", "incidencia"]);
+      expect(d.marcas.filter((m) => m.estacion_id === 3)).toEqual([]);
+    });
+
+    it("las alertas del periodo son marcas de su caja; fuera del tramo no salen", () => {
+      const alerta = (estacion: number, t: number, titulo: string, gravedad = "aviso") =>
+        db
+          .prepare(
+            `INSERT INTO alertas (estacion_id, regla, estado, gravedad, titulo, mensaje, desde, activada_en, resuelta_en)
+             VALUES (?, 'humedad', 'resuelta', ?, ?, '', ?, ?, ?)`,
+          )
+          .run(estacion, gravedad, titulo, t - 600, t, t + 600);
+      alerta(2, AHORA - HORA, "Humedad baja", "grave");
+      alerta(2, AHORA - 30 * DIA, "Antigua");
+      alerta(1, AHORA - HORA, "CO₂ alto");
+      const series = [{ estacion: { id: 2, nombre: "caja2" }, tramos: [{ desde_s: AHORA - DIA, hasta_s: AHORA }] }];
+      expect(marcasExplorador(series, null, db).filter((m) => m.tipo === "alerta")).toEqual([
+        { t: AHORA - HORA, tipo: "alerta", texto: "Alerta grave: Humedad baja", estacion_id: 2 },
+      ]);
+      // Con «ocultar las marcas» no se lee ninguna.
+      expect(cargarExplorador({ e: "1,2", marcas: "no" }, opciones()).marcas).toEqual([]);
+    });
+
+    it("un cultivo que ya no existe se avisa y deja las estaciones", () => {
+      const d = cargarExplorador({ c: "999" }, opciones());
+      expect(d.cultivo).toBeNull();
+      expect(d.avisos[0]).toContain("No existe el cultivo n.º 999");
+      expect(d.estado).toMatchObject({ cultivo: null, rango: "24h", estaciones: [1, 2, 3] });
+    });
+  });
+
+  describe("CSV de lo que se ve", () => {
+    it("una fila por caja e instante, con una columna por magnitud y los vacíos sin dato", () => {
+      const t = instanteLocal(2026, 12, 3, 10, MADRID);
+      const csv = csvExplorador(
+        [
+          { nombre: "caja1", puntos: [punto(t, { humedad_pct: 90.123, temperatura_c: 20, ventilador_on: 0.5 }), punto(t + 60)] },
+          { nombre: 'la "otra", caja', puntos: [punto(t, { humedad_pct: 80 })] },
+        ],
+        ["humedad", "vpd", "ventilador"],
+        MADRID,
+      );
+      expect(csv.split("\n")).toEqual([
+        "fecha_hora,estacion,humedad_pct,vpd_kpa,ventilador_pct",
+        `2026-12-03T10:00:00+01:00,caja1,90.12,${Number(vpd_kPa(20, 90.123)!.toFixed(3))},50`,
+        '2026-12-03T10:00:00+01:00,"la ""otra"", caja",80,,',
+        "2026-12-03T10:01:00+01:00,caja1,,,",
+        "",
+      ]);
+    });
+
+    it("la respuesta lleva lo mismo que la página: cajas, magnitudes, tramo acercado y resolución", async () => {
+      sembrar(1, AHORA - 3 * HORA, AHORA, clima(88));
+      sembrar(2, AHORA - 3 * HORA, AHORA, clima(92));
+      const z = `${AHORA - 2 * HORA}-${AHORA - HORA}`;
+      const r = respuestaCsvExplorador(new URLSearchParams(`e=2&e=1&m=humedad,co2&r=24h&z=${z}`), opciones());
+      expect(r.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
+      expect(r.headers.get("Content-Disposition")).toBe('attachment; filename="setops-graficas-2-estaciones-2026-12-04-2026-12-04.csv"');
+      expect(r.headers.get("X-Setops-Resolucion")).toBe("60 s");
+      const lineas = (await r.text()).trimEnd().split("\n");
+      expect(lineas[0]).toBe("fecha_hora,estacion,humedad_pct,co2_ppm");
+      expect(lineas).toHaveLength(1 + 2 * 60);
+      // A igual instante, en el orden pedido: caja2 antes que caja1.
+      expect(lineas[1]).toBe("2026-12-04T10:00:00+01:00,caja2,92,700");
+      expect(lineas[2]).toBe("2026-12-04T10:00:00+01:00,caja1,88,700");
+      const una = respuestaCsvExplorador(new URLSearchParams("e=1"), opciones());
+      expect(una.headers.get("Content-Disposition")).toContain("setops-graficas-caja1-2026-12-03-2026-12-04.csv");
+    });
+  });
+});
+
+// --- La página -----------------------------------------------------------------------------
+
+describe("página /graficas", () => {
+  let cultivo: number;
+  let caja1: number;
+  let caja2: number;
+
+  async function pagina(parametros: Record<string, string | string[]> = {}): Promise<string> {
+    const { default: Graficas } = await import("@/app/graficas/page");
+    const nodo = (await Graficas({ searchParams: Promise.resolve(parametros) })) as ReactNode;
+    return renderToStaticMarkup(createElement("div", null, nodo));
+  }
+  const figuras = (html: string) => html.split("<figure").slice(1);
+
+  beforeEach(async () => {
+    vi.stubEnv("SETOPS_TZ", MADRID);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AHORA * 1000);
+    const { db } = await import("@/lib/db");
+    const base = db();
+    for (const tabla of ["alertas", "anotaciones", "estancias", "cultivos", "lecturas_hora", "lecturas", "estaciones"]) base.exec(`DELETE FROM ${tabla}`);
+    const alta = (mac: string, nombre: string) =>
+      Number(base.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES (?, ?, 'x', 'manual')").run(mac, nombre).lastInsertRowid);
+    caja1 = alta("AA:BB:CC:DD:EE:01", "caja1");
+    caja2 = alta("AA:BB:CC:DD:EE:02", "caja2 <b>");
+    base.exec("BEGIN");
+    const insertar = base.prepare(
+      "INSERT INTO lecturas (estacion_id, ts, humedad_pct, temperatura_c, co2_ppm, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, ventilador_on) VALUES (?, ?, ?, 20, 700, 90, 5, 800, 0.5)",
+    );
+    for (let t = AHORA - 6 * HORA; t < AHORA; t += 60) {
+      insertar.run(caja1, t, 88);
+      insertar.run(caja2, t, 93);
+    }
+    base.exec("COMMIT");
+    cultivo = crearCultivo(caja1, { nombre: "Gírgola", inicio: AHORA - 5 * HORA }).id;
+    anotar(cultivo, { tipo: "fase", texto: "Fructificación", ts: AHORA - 3 * HORA });
+    anotar(cultivo, { tipo: "nota", texto: "Primordios", ts: AHORA - 2 * HORA });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it("de entrada: todas las cajas en la misma gráfica, una figura por magnitud, y el formulario lo refleja", async () => {
+    const html = await pagina();
+    expect(html).toContain("<h1>Gráficas</h1>");
+    expect(html).toMatch(/<form[^>]*action="\/graficas" method="get"/);
+    expect(figuras(html).map((f) => /data-magnitud="([^"]+)"/.exec(f)?.[1])).toEqual(["humedad", "temperatura", "co2"]);
+    // Las dos cajas marcadas, y las magnitudes y el periodo que se ven.
+    expect(html).toMatch(new RegExp(`<input type="checkbox" name="e" checked="" value="${caja1}"/>`));
+    expect(html).toMatch(new RegExp(`<input type="checkbox" name="e" checked="" value="${caja2}"/>`));
+    expect([...html.matchAll(/<input type="checkbox" name="m" checked="" value="([^"]+)"/g)].map((m) => m[1])).toEqual(["humedad", "temperatura", "co2"]);
+    expect(html).toContain('<input type="radio" name="r" checked="" value="24h"/>');
+    expect(html).toContain('<input type="radio" name="modo" checked="" value="juntas"/>');
+    // Cada caja, con su trazo y su marcador, dicho también en texto.
+    const humedad = figuras(html)[0];
+    expect(humedad).toContain('class="serie-explorador serie-e0"');
+    expect(humedad).toContain('class="serie-explorador serie-e1"');
+    expect(humedad).toContain("caja1 (línea continua, círculos): mínimo 88,0 %, máximo 88,0 %, media 88,0 %, último 88,0 %.");
+    expect(humedad).toContain("caja2 &lt;b&gt; (línea discontinua, cuadrados): mínimo 93,0 %");
+    // La consigna de fondo: banda en humedad, máximo en CO₂.
+    expect(humedad).toContain('class="banda"');
+    expect(figuras(html)[2]).toContain('class="maximo"');
+  });
+
+  it("cada gráfica conserva su alternativa accesible: resumen ligado al SVG y tabla, con ids que no se repiten", async () => {
+    const html = await pagina({ m: "humedad,vpd,ventilador", modo: "separadas" });
+    const fs = figuras(html);
+    // Tres magnitudes por dos cajas, cada una en su figura.
+    expect(fs).toHaveLength(6);
+    expect(fs.map((f) => /<span class="titulo-grafica">([^<]*)</.exec(f)?.[1])).toEqual([
+      "Humedad relativa · caja1",
+      "Humedad relativa · caja2 &lt;b&gt;",
+      "Déficit de presión de vapor · caja1",
+      "Déficit de presión de vapor · caja2 &lt;b&gt;",
+      "Actividad del ventilador · caja1",
+      "Actividad del ventilador · caja2 &lt;b&gt;",
+    ]);
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const f of fs) {
+      const descrita = /aria-describedby="([^"]+)"/.exec(f)?.[1];
+      expect(f).toContain(`id="${descrita}"`);
+      expect(f).toMatch(/role="img"[^>]*aria-label="[^"]+"|aria-label="[^"]+"[^>]*role="img"/);
+      expect(f).toContain("<summary>Ver los datos en una tabla (media de cada hora)</summary>");
+      expect(f).toContain('<th scope="row">4 dic, 06:00</th>');
+    }
+    // La misma caja, el mismo trazo en todas sus gráficas.
+    expect(fs[1]).toContain("serie-e1");
+    expect(fs[1]).not.toContain("serie-e0");
+    expect(fs[4]).toContain("mínimo 50 %");
+  });
+
+  it("las anotaciones del diario y los cambios de fase salen como marcas, con su texto, y se pueden ocultar", async () => {
+    const html = await pagina();
+    const humedad = figuras(html)[0];
+    expect(humedad).toContain('class="marca-explorador marca-fase"');
+    expect(humedad).toContain("<title>Fase de «Gírgola»: Fructificación (caja1), 4 dic, 09:00</title>");
+    expect(humedad).toContain("<title>Nota de «Gírgola»: Primordios (caja1), 4 dic, 10:00</title>");
+    expect(humedad).toMatch(/aria-label="[^"]*y 2 marcas del periodo"/);
+    expect(html).toContain("<h3>Marcas del periodo</h3>");
+    expect([...html.matchAll(/<li class="marca-(\w+)" data-marca="\1">/g)].map((m) => m[1])).toEqual(["fase", "nota"]);
+
+    const sin = await pagina({ marcas: "no", consigna: "no" });
+    expect(sin).not.toContain("marca-explorador");
+    expect(sin).not.toContain("Marcas del periodo");
+    expect(sin).not.toContain('class="banda"');
+    expect(sin).toContain('<input type="checkbox" name="marcas" checked="" value="no"/>');
+  });
+
+  it("acercar, alejar y desplazar son enlaces (valen con teclado y sin JavaScript); el estado va en la dirección", async () => {
+    const html = await pagina({ e: String(caja1), r: "24h" });
+    const base = `/graficas?e=${caja1}&amp;m=humedad,temperatura,co2&amp;r=24h`;
+    // Sin acercar: solo «Acercar» es un enlace.
+    expect(html).toContain(`<a href="${base}&amp;z=${AHORA - 18 * HORA}-${AHORA - 6 * HORA}">Acercar`);
+    for (const texto of ["← Antes", "Alejar", "Después →", "Ver todo el periodo"]) {
+      expect(html).toContain(`<span class="paso-inactivo" aria-disabled="true">${texto}</span>`);
+    }
+    expect(html).toContain(`href="/graficas/exportar.csv?e=${caja1}&amp;m=humedad,temperatura,co2&amp;r=24h"`);
+
+    const z = `${AHORA - 4 * HORA}-${AHORA - 2 * HORA}`;
+    const cerca = await pagina({ e: String(caja1), r: "24h", z });
+    expect(cerca).toContain(`data-desde="${AHORA - 4 * HORA}" data-hasta="${AHORA - 2 * HORA}"`);
+    expect(cerca).toContain("del 4 dic, 08:00 al 4 dic, 10:00");
+    expect(cerca).toContain(`<a data-volver="true" href="${base}">Ver todo el periodo`);
+    expect(cerca).toContain(`<a href="${base}&amp;z=${AHORA - 5 * HORA}-${AHORA - 3 * HORA}">← Antes`);
+    expect(cerca).toContain(`<a href="${base}&amp;z=${AHORA - 3 * HORA}-${AHORA - HORA}">Después →`);
+    expect(cerca).toContain(`<a href="${base}&amp;z=${AHORA - 5 * HORA}-${AHORA - HORA}">Alejar`);
+    // La exportación lleva el mismo tramo.
+    expect(cerca).toContain(`href="/graficas/exportar.csv?e=${caja1}&amp;m=humedad,temperatura,co2&amp;r=24h&amp;z=${z}"`);
+    expect(cerca).toContain("Tramo acercado dentro del periodo elegido");
+  });
+
+  it("con un cultivo: sus cajas, toda su vida y el cultivo elegido en el formulario", async () => {
+    const html = await pagina({ c: String(cultivo) });
+    expect(html).toContain("«Gírgola»: del 4 dic, 07:00 al 4 dic, 12:00");
+    expect(html).toContain(`<option value="${cultivo}" selected="">Gírgola (caja1, en curso)</option>`);
+    expect(html).toContain('<input type="radio" name="r" checked="" value="cultivo"/>');
+    expect(html).not.toMatch(/<input type="checkbox" name="e" checked=""/);
+    expect(figuras(html)[0]).toContain("caja1 (línea continua, círculos)");
+    expect(figuras(html)[0]).not.toContain("caja2 &lt;b&gt;");
+    // Con un solo cultivo las marcas no repiten su nombre.
+    expect(html).toContain("<title>Fase: Fructificación, 4 dic, 09:00</title>");
+  });
+
+  it("sin estaciones ofrece el alta en vez del formulario", async () => {
+    const { db } = await import("@/lib/db");
+    db().exec("DELETE FROM estaciones");
+    const html = await pagina();
+    expect(html).toContain("Todavía no hay ninguna estación dada de alta.");
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<figure");
+  });
+
+  it("GET /graficas/exportar.csv devuelve lo que se ve", async () => {
+    const { GET } = await import("@/app/graficas/exportar.csv/route");
+    const r = GET(new Request(`http://web.test/graficas/exportar.csv?e=${caja1}&m=humedad&r=24h`));
+    expect(r.status).toBe(200);
+    const lineas = (await r.text()).trimEnd().split("\n");
+    expect(lineas[0]).toBe("fecha_hora,estacion,humedad_pct");
+    expect(lineas).toHaveLength(1 + 6 * 60);
+    expect(lineas.at(-1)).toBe("2026-12-04T11:59:00+01:00,caja1,88");
+  });
+});
+
+describe("enlaces al explorador desde otras páginas", () => {
+  const fuente = async (ruta: string) => (await import("node:fs")).readFileSync(new URL(`../src/app/${ruta}`, import.meta.url), "utf8");
+
+  it("el histórico de una estación enlaza con su caja y su rango, y el cultivo con su tramo", async () => {
+    expect(await fuente("estaciones/[id]/panel.tsx")).toContain("enlaceAGraficas({ estaciones: [estacion.id], rango })");
+    expect(await fuente("cultivos/[id]/cultivo.tsx")).toContain("enlaceAGraficas({ cultivo: cultivo.id })");
+  });
+});

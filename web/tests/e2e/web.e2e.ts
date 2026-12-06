@@ -540,6 +540,30 @@ describe("web contra el simulador", () => {
     });
   });
 
+  it("/graficas explora las dos cajas, el histórico enlaza a ella y lo que se ve se exporta a CSV", async () => {
+    const { id } = e.estaciones.caja1;
+    // Desde el histórico de la estación, con su caja y su rango puestos.
+    const historico = await html(`/estaciones/${id}/historico?rango=7d&vista=profundo`);
+    expect(historico).toContain(`href="/graficas?e=${id}&amp;m=humedad,temperatura,co2&amp;r=7d"`);
+    // Sin los comentarios con los que React separa los trozos de texto.
+    const pagina = (await html(`/graficas?e=${e.estaciones.caja1.id},${e.estaciones.caja2.id}&m=humedad,vpd&r=24h`)).replaceAll("<!-- -->", "");
+    expect(pagina).toContain("<h1>Gráficas</h1>");
+    expect(pagina).toMatch(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">Gráficas</);
+    expect([...pagina.matchAll(/<figure class="grafica grafica-explorador" data-magnitud="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "humedad",
+      "vpd",
+    ]);
+    // Una línea por caja en cada gráfica, y los pasos para acercar con teclado.
+    expect(pagina).toContain("caja1 (línea continua, círculos)");
+    expect(pagina).toContain("caja2 (línea discontinua, cuadrados)");
+    expect(pagina).toMatch(/<a href="\/graficas\?[^"]*&amp;z=\d+-\d+">Acercar/);
+    expect(pagina).not.toMatch(/SETOPS_[A-Z_]+/);
+    const csv = await e.pedir(`/graficas/exportar.csv?e=${id}&m=humedad,vpd&r=24h`);
+    expect(csv.status).toBe(200);
+    expect(csv.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+    expect((await csv.text()).split("\n")[0]).toBe("fecha_hora,estacion,humedad_pct,vpd_kpa");
+  });
+
   it("la cabecera marca la sección actual y la portada no lleva administración", async () => {
     const actual = (pagina: string) =>
       /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/
@@ -630,7 +654,7 @@ describe("web contra el simulador", () => {
     const pagina = await html("/sistema/componentes");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
-    expect(secciones).toHaveLength(19);
+    expect(secciones).toHaveLength(20);
     expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica"]));
     // La tabla de datos se ordena, se filtra y se pagina desde la URL, sin JavaScript.
     const lotes = (h: string) => [...h.matchAll(/<tr[^>]*data-lote="(\d+)"/g)].map((m) => Number(m[1]));
@@ -639,7 +663,8 @@ describe("web contra el simulador", () => {
     expect(ordenada).toMatch(/aria-sort="descending" data-columna="cosechado"/);
     expect(lotes(ordenada)).toEqual([10]);
     expect(ordenada).toContain("Del 6 al 6 de 6");
-    expect(pagina.match(/<figure class="grafica [^"]*"/g)).toHaveLength(3);
+    // Tres gráficas de una serie y la de varias cajas del explorador.
+    expect(pagina.match(/<figure class="grafica [^"]*"/g)).toHaveLength(4);
     expect(pagina).toContain('<details class="boton-confirmar">');
     // Las pestañas y el panel derecho van por la URL: funcionan sin JavaScript.
     expect(await html("/sistema/componentes?pestana=fases")).toContain('data-pestana-actual="fases"');

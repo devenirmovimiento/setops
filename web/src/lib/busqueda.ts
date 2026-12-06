@@ -111,6 +111,7 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Recetas", href: "/recetas" },
   { titulo: "Especies", href: "/especies" },
   { titulo: "Estaciones", href: "/estaciones", claves: "todas cajas" },
+  { titulo: "Gráficas", href: "/graficas", claves: "explorador histórico comparar cajas zoom", detalle: "Estaciones" },
   { titulo: "Placas", href: "/placas", claves: "hardware sensores salidas" },
   { titulo: "Informes", href: "/informes", claves: "semanal" },
   { titulo: "Sistema", href: "/sistema", claves: "copia de seguridad ajustes alertas avisos" },

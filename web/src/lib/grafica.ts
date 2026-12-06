@@ -65,11 +65,23 @@ export function escalaY(valores: number[], minimoRango: number): { min: number; 
  * medianoche en 7 días, cada 5 medianoches en 30 días, los días 1 y 15 de cada mes en
  * 90 días y el día 1 de cada mes en un año. Devuelve segundos Unix. No
  * depende de la zona del proceso, y los días de cambio de hora siguen el reloj local.
+ *
+ * Para los tramos del explorador (/graficas), que pueden ser más cortos o más largos: cada
+ * 5 min hasta 45 min, cada cuarto de hora hasta 3 h y cada hora en punto hasta 12 h; el día
+ * 1 de cada trimestre a partir de 400 días y el 1 de enero a partir de unos tres años.
  */
 export function marcasX(desde_s: number, hasta_s: number, zona: string): number[] {
   const duracion = hasta_s - desde_s;
   const marcas: number[] = [];
-  if (duracion <= 2 * 86_400) {
+  if (duracion <= 12 * 3_600) {
+    // Tramos cortos: cada 5 min, cada cuarto de hora o cada hora en punto del reloj local.
+    const paso_min = duracion <= 45 * 60 ? 5 : duracion <= 3 * 3_600 ? 15 : 60;
+    const CINCO = 300;
+    for (let t = Math.ceil(desde_s / CINCO) * CINCO; t <= hasta_s; t += CINCO) {
+      const p = partesLocales(t, zona);
+      if (p.segundo === 0 && p.minuto % paso_min === 0) marcas.push(t);
+    }
+  } else if (duracion <= 2 * 86_400) {
     // Todas las zonas actuales desfasan UTC en múltiplos de 15 min: basta con mirar
     // cada cuarto de hora qué hora marca el reloj local.
     const CUARTO = 900;
@@ -78,13 +90,16 @@ export function marcasX(desde_s: number, hasta_s: number, zona: string): number[
       if (p.minuto === 0 && p.segundo === 0 && p.hora % 4 === 0) marcas.push(t);
     }
   } else if (duracion > 40 * 86_400) {
-    // 90 días: los días 1 y 15 de cada mes; un año: el día 1.
+    // 90 días: los días 1 y 15 de cada mes; un año: el día 1; más: cada trimestre o cada año.
     const dias = duracion <= 120 * 86_400 ? [1, 15] : [1];
+    const cadaMeses = duracion <= 400 * 86_400 ? 1 : duracion <= 1_100 * 86_400 ? 3 : 12;
     const inicio = partesLocales(desde_s, zona);
-    for (let m = 0; ; m++) {
+    // Con trimestres o años se empieza en enero, para que caigan en ene, abr, jul y oct.
+    const mesInicial = cadaMeses === 1 ? inicio.mes : 1;
+    for (let m = 0; ; m += cadaMeses) {
       let pasado = false;
       for (const d of dias) {
-        const t = instanteLocal(inicio.anio, inicio.mes + m, d, 0, zona);
+        const t = instanteLocal(inicio.anio, mesInicial + m, d, 0, zona);
         if (t > hasta_s) pasado = true;
         else if (t >= desde_s) marcas.push(t);
       }
@@ -108,6 +123,15 @@ export function etiquetaX(t: number, conHora: boolean, zona: string): string {
     ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
     : { day: "numeric", month: "short" };
   return new Intl.DateTimeFormat("es-ES", { ...opciones, timeZone: zona }).format(new Date(t * 1000));
+}
+
+/**
+ * Etiqueta del eje X según lo que dura el tramo: la hora hasta 2 días, «3 dic» hasta 400
+ * días y «dic 26» (mes y año) en los más largos, donde un día suelto no dice de qué año es.
+ */
+export function etiquetaTiempo(t: number, duracion_s: number, zona: string): string {
+  if (duracion_s <= 400 * 86_400) return etiquetaX(t, duracion_s <= 2 * 86_400, zona);
+  return new Intl.DateTimeFormat("es-ES", { month: "short", year: "2-digit", timeZone: zona }).format(new Date(t * 1000));
 }
 
 /** Un tramo de la franja de actividad: cubos seguidos con la misma fracción (redondeada). */

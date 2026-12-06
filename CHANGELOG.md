@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Explorador de gráficas (`/graficas`, «Gráficas» en la barra lateral): varias estaciones
+  en la misma gráfica (o una gráfica por caja con el mismo eje de tiempo), o un cultivo
+  entero con sus estancias en cada caja; humedad, temperatura, CO₂, VPD, punto de rocío,
+  temperatura del sustrato y la actividad de cada salida; rangos rápidos o entre dos
+  fechas, con la resolución (lecturas, medias horarias o diarias) elegida por el servidor
+  y un tope de puntos. Se acerca arrastrando sobre la gráfica o con botones que también
+  valen con teclado y sin JavaScript; las anotaciones del diario, los cambios de fase, los
+  traslados y las alertas salen como marcas con su texto; todo el estado va en la
+  dirección, y lo que se ve se exporta a CSV y cada gráfica a PNG o SVG. Enlazado desde el
+  histórico de cada estación y desde «Rendimiento y clima» de cada cultivo.
 - Salud de cada placa a lo largo del tiempo: la ficha de `/placas/<id>` gana el bloque
   «Salud», con los últimos 30 días. Por sensor (SHT45, SCD40 y la sonda del sustrato si la
   hay), el porcentaje de lecturas válidas, los fallos y las recuperaciones que vio el
