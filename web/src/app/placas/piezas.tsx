@@ -373,7 +373,18 @@ function siNo(valor: boolean | null): string {
 }
 
 /** Bloque «Sensores»: una fila por sensor y lo que contesta en el bus I²C sin ser de ninguno. */
-export function BloqueSensores({ datos, vista, zona }: { datos: DatosPlaca; vista: Vista; zona: string }) {
+export function BloqueSensores({
+  datos,
+  vista,
+  zona,
+  children,
+}: {
+  datos: DatosPlaca;
+  vista: Vista;
+  zona: string;
+  /** Lo que va al final del bloque: la corrección de calibración del SHT45 (correccion.tsx). */
+  children?: ReactNode;
+}) {
   const { placa, enVivo } = datos;
   const ficha = placa.ficha;
   const profundo = vista === "profundo";
@@ -473,6 +484,7 @@ export function BloqueSensores({ datos, vista, zona }: { datos: DatosPlaca; vist
           ficha de la placa, que ahora no se tiene.
         </NoDisponible>
       )}
+      {children}
     </Seccion>
   );
 }

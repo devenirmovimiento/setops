@@ -13,6 +13,8 @@ const char* const CAMPO_AUTOCALIBRACION = "co2_autocalibracion";
 const char* const CAMPO_DEPOSITO = "deposito_sensor";
 const char* const CAMPO_SUSTRATO = "sonda_sustrato";
 const char* const CAMPO_POTENCIA = "ventilador_potencia_pct";
+const char* const CAMPO_CORRECCION_HUMEDAD = "correccion_humedad_pct";
+const char* const CAMPO_CORRECCION_TEMPERATURA = "correccion_temperatura_c";
 const char* const CAMPO_POLARIDAD = "salidas_activas_bajo";
 
 bool asignar_booleano(const char* campo, JsonVariantConst valor, bool& destino,
@@ -71,6 +73,43 @@ bool asignar_potencia(JsonVariantConst valor, int& destino, std::vector<DetalleE
   return true;
 }
 
+// El límite como texto: «10» o «2.5», sin ceros de más.
+std::string texto_limite(double limite) {
+  long decimas = std::lround(limite * 10.0);
+  std::string texto = std::to_string(decimas / 10);
+  if (decimas % 10 != 0) texto += "." + std::to_string(decimas % 10);
+  return texto;
+}
+
+// Una corrección de calibración: un número con un decimal como mucho, entre -limite y
+// +limite. No se redondea: lo que se guarda es exactamente lo que se pidió.
+bool asignar_correccion(const char* campo, JsonVariantConst valor, double limite, double& destino,
+                        std::vector<DetalleError>& errores) {
+  if (!valor.is<double>() || valor.is<bool>()) {
+    errores.push_back({campo, "debe ser un número"});
+    return false;
+  }
+  double numero = valor.as<double>();
+  if (!std::isfinite(numero)) {
+    errores.push_back({campo, "debe ser un número"});
+    return false;
+  }
+  if (numero < -limite || numero > limite) {
+    errores.push_back(
+        {campo, "debe estar entre -" + texto_limite(limite) + " y " + texto_limite(limite)});
+    return false;
+  }
+  double decimas = numero * 10.0;
+  if (std::fabs(decimas - std::round(decimas)) > 1e-6) {
+    errores.push_back({campo, "debe tener un decimal como mucho"});
+    return false;
+  }
+  // Sin ruido binario y sin un «-0» que luego saldría en el JSON.
+  destino = std::round(decimas) / 10.0 + 0.0;
+  if (destino == 0.0) destino = 0.0;
+  return true;
+}
+
 }  // namespace
 
 Ajustes ajustes_de_fabrica() {
@@ -81,6 +120,8 @@ Ajustes ajustes_de_fabrica() {
   a.deposito_sensor = false;
   a.sonda_sustrato = false;
   a.ventilador_potencia_pct = VENTILADOR_POTENCIA_MAXIMA_PCT;
+  a.correccion_humedad_pct = 0;
+  a.correccion_temperatura_c = 0;
   a.salidas_activas_bajo = 0;
   return a;
 }
@@ -105,6 +146,13 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
       asignar_booleano(CAMPO_SUSTRATO, par.value(), candidatos.sonda_sustrato, errores);
     } else if (std::strcmp(nombre, CAMPO_POTENCIA) == 0) {
       asignar_potencia(par.value(), candidatos.ventilador_potencia_pct, errores);
+    } else if (std::strcmp(nombre, CAMPO_CORRECCION_HUMEDAD) == 0) {
+      asignar_correccion(CAMPO_CORRECCION_HUMEDAD, par.value(), CORRECCION_HUMEDAD_MAXIMA_PCT,
+                         candidatos.correccion_humedad_pct, errores);
+    } else if (std::strcmp(nombre, CAMPO_CORRECCION_TEMPERATURA) == 0) {
+      asignar_correccion(CAMPO_CORRECCION_TEMPERATURA, par.value(),
+                         CORRECCION_TEMPERATURA_MAXIMA_C, candidatos.correccion_temperatura_c,
+                         errores);
     } else if (std::strcmp(nombre, CAMPO_POLARIDAD) == 0) {
       if (!polaridad_desde_json(par.value(), candidatos.salidas_activas_bajo)) {
         errores.push_back({CAMPO_POLARIDAD, MOTIVO_POLARIDAD_INVALIDA});
@@ -119,6 +167,13 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
   return true;
 }
 
+CorreccionSht45 correccion_sht45(const Ajustes& ajustes) {
+  CorreccionSht45 correccion;
+  correccion.humedad_pct = ajustes.correccion_humedad_pct;
+  correccion.temperatura_c = ajustes.correccion_temperatura_c;
+  return correccion;
+}
+
 void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polaridad) {
   destino[CAMPO_CALENTADOR] = ajustes.calentador_instalado;
   destino[CAMPO_ALTITUD] = ajustes.altitud_m;
@@ -126,6 +181,8 @@ void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polarid
   destino[CAMPO_DEPOSITO] = ajustes.deposito_sensor;
   destino[CAMPO_SUSTRATO] = ajustes.sonda_sustrato;
   destino[CAMPO_POTENCIA] = ajustes.ventilador_potencia_pct;
+  destino[CAMPO_CORRECCION_HUMEDAD] = ajustes.correccion_humedad_pct;
+  destino[CAMPO_CORRECCION_TEMPERATURA] = ajustes.correccion_temperatura_c;
   if (con_polaridad) {
     polaridad_a_json(ajustes.salidas_activas_bajo, destino[CAMPO_POLARIDAD].to<JsonArray>());
   }

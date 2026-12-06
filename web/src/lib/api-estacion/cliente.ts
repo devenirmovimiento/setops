@@ -216,6 +216,8 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
     const sensores = objeto(v, "sensores");
     const sht = objeto(sensores, "sht45", "sensores.");
+    // Opcional: solo lo mandan los firmwares con la capacidad `correccion_sht45`.
+    const medido = "medido" in sht ? objeto(sht, "medido", "sensores.sht45.") : null;
     const scd = objeto(sensores, "scd40", "sensores.");
     const control = objeto(v, "control");
     const actuadoresCrudos = objeto(v, "actuadores");
@@ -309,6 +311,14 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
           temperatura_c: numeroONulo(sht, "temperatura_c", "sensores.sht45."),
           humedad_pct: numeroONulo(sht, "humedad_pct", "sensores.sht45."),
           edad_s: numeroONulo(sht, "edad_s", "sensores.sht45."),
+          ...(medido
+            ? {
+                medido: {
+                  temperatura_c: numeroONulo(medido, "temperatura_c", "sensores.sht45.medido."),
+                  humedad_pct: numeroONulo(medido, "humedad_pct", "sensores.sht45.medido."),
+                },
+              }
+            : {}),
         },
         scd40: {
           ok: booleano(scd, "ok", "sensores.scd40."),
@@ -395,6 +405,13 @@ export function comprobarAjustes(v: unknown): Ajustes {
       // Opcional: solo lo mandan los firmwares con la capacidad `ventilador_pwm`.
       ...("ventilador_potencia_pct" in v
         ? { ventilador_potencia_pct: numero(v, "ventilador_potencia_pct") }
+        : {}),
+      // Opcionales: solo los mandan los firmwares con la capacidad `correccion_sht45`.
+      ...("correccion_humedad_pct" in v
+        ? { correccion_humedad_pct: numero(v, "correccion_humedad_pct") }
+        : {}),
+      ...("correccion_temperatura_c" in v
+        ? { correccion_temperatura_c: numero(v, "correccion_temperatura_c") }
         : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `polaridad`.
       ...("salidas_activas_bajo" in v ? { salidas_activas_bajo: salidasActivasBajo(v.salidas_activas_bajo) } : {}),

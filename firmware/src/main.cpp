@@ -113,8 +113,12 @@ void controlar(uint32_t ahora_ms) {
   setops::EntradasControl entradas;
   entradas.ahora_s = uptime_s();
   entradas.sht45_ok = bus_sensores::seguimiento_sht45().ok(entradas.ahora_s);
-  entradas.temperatura_c = bus_sensores::lectura_sht45().temperatura_c;
-  entradas.humedad_pct = bus_sensores::lectura_sht45().humedad_pct;
+  // El lazo regula con la lectura ya corregida (ajustes `correccion_*`), la misma que
+  // publica /api/estado. Si el sensor no está bien, `sht45_ok` sigue mandando.
+  setops::LecturaSht45 sht45 = setops::corregir_sht45(bus_sensores::lectura_sht45(),
+                                                      setops::correccion_sht45(ajustes));
+  entradas.temperatura_c = sht45.temperatura_c;
+  entradas.humedad_pct = sht45.humedad_pct;
   entradas.scd40_ok = bus_sensores::seguimiento_scd40().ok(entradas.ahora_s);
   entradas.co2_ppm = bus_sensores::lectura_scd40().co2_ppm;
   entradas.calentador_instalado = ajustes.calentador_instalado;
@@ -171,6 +175,7 @@ setops::Instantanea instantanea() {
   foto.wifi_rssi_dbm = foto.wifi_conectada ? red::rssi_dbm() : 0;
   foto.sht45 = bus_sensores::seguimiento_sht45();
   foto.lectura_sht45 = bus_sensores::lectura_sht45();
+  foto.correccion_sht45 = setops::correccion_sht45(ajustes);
   foto.scd40 = bus_sensores::seguimiento_scd40();
   foto.lectura_scd40 = bus_sensores::lectura_scd40();
   foto.scd40_configurado = bus_sensores::scd40_configurado();

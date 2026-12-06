@@ -59,7 +59,7 @@ void test_fabrica() {
   TEST_ASSERT_EQUAL(100, a.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"salidas_activas_bajo\":[]}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}",
       serializar_ajustes(a).c_str());
 }
 
@@ -143,6 +143,80 @@ void test_rango_y_paso_de_la_potencia_del_ventilador() {
   espera_error("{\"ventilador_potencia_pct\":null}", campo, "debe ser un número entero");
 }
 
+void test_la_correccion_del_sht45_de_fabrica_es_cero() {
+  Ajustes a = ajustes_de_fabrica();
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, a.correccion_humedad_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, a.correccion_temperatura_c);
+  CorreccionSht45 c = correccion_sht45(a);
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, c.humedad_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, c.temperatura_c);
+}
+
+void test_limites_de_la_correccion_del_sht45() {
+  Ajustes r;
+  std::vector<DetalleError> errores;
+  // Humedad: de -10 a 10 %, los dos extremos incluidos.
+  for (const char* valor : {"-10", "-0.1", "0", "2.5", "10", "10.0"}) {
+    std::string json = std::string("{\"correccion_humedad_pct\":") + valor + "}";
+    TEST_ASSERT_TRUE_MESSAGE(aplicar_sobre(ajustes_de_fabrica(), json.c_str(), r, errores),
+                             json.c_str());
+    TEST_ASSERT_DOUBLE_WITHIN(1e-9, std::stod(valor), r.correccion_humedad_pct);
+  }
+  // Temperatura: de -3 a 3 °C.
+  for (const char* valor : {"-3", "-1.2", "0", "0.3", "3"}) {
+    std::string json = std::string("{\"correccion_temperatura_c\":") + valor + "}";
+    TEST_ASSERT_TRUE_MESSAGE(aplicar_sobre(ajustes_de_fabrica(), json.c_str(), r, errores),
+                             json.c_str());
+    TEST_ASSERT_DOUBLE_WITHIN(1e-9, std::stod(valor), r.correccion_temperatura_c);
+  }
+  TEST_ASSERT_TRUE(errores.empty());
+
+  const char* humedad = "correccion_humedad_pct";
+  espera_error("{\"correccion_humedad_pct\":10.1}", humedad, "debe estar entre -10 y 10");
+  espera_error("{\"correccion_humedad_pct\":-10.1}", humedad, "debe estar entre -10 y 10");
+  espera_error("{\"correccion_humedad_pct\":50}", humedad, "debe estar entre -10 y 10");
+  espera_error("{\"correccion_humedad_pct\":1e9}", humedad, "debe estar entre -10 y 10");
+  espera_error("{\"correccion_humedad_pct\":1.25}", humedad, "debe tener un decimal como mucho");
+  const char* temperatura = "correccion_temperatura_c";
+  espera_error("{\"correccion_temperatura_c\":3.1}", temperatura, "debe estar entre -3 y 3");
+  espera_error("{\"correccion_temperatura_c\":-3.1}", temperatura, "debe estar entre -3 y 3");
+  espera_error("{\"correccion_temperatura_c\":10}", temperatura, "debe estar entre -3 y 3");
+  espera_error("{\"correccion_temperatura_c\":0.05}", temperatura,
+               "debe tener un decimal como mucho");
+  for (const char* malo : {"\"1\"", "true", "null", "[1]", "{}"}) {
+    std::string json = std::string("{\"correccion_humedad_pct\":") + malo + "}";
+    espera_error(json.c_str(), humedad, "debe ser un número");
+    json = std::string("{\"correccion_temperatura_c\":") + malo + "}";
+    espera_error(json.c_str(), temperatura, "debe ser un número");
+  }
+}
+
+void test_la_correccion_del_sht45_se_guarda_y_se_vuelve_a_leer() {
+  // Lo que va a la NVS (sin la polaridad) y lo que se lee al arrancar.
+  Ajustes a = ajustes_de_fabrica();
+  a.correccion_humedad_pct = -2.5;
+  a.correccion_temperatura_c = 0.4;
+  std::string texto = serializar_ajustes(a, false);
+  TEST_ASSERT_NOT_NULL(strstr(texto.c_str(), "\"correccion_humedad_pct\":-2.5"));
+  TEST_ASSERT_NOT_NULL(strstr(texto.c_str(), "\"correccion_temperatura_c\":0.4"));
+  Ajustes leidos = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(ajustes_desde_texto(texto, ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_EQUAL_DOUBLE(-2.5, leidos.correccion_humedad_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.4, leidos.correccion_temperatura_c);
+  // Cambiar otra cosa no la toca, y volver a 0 no deja un «-0» en el JSON.
+  Ajustes otros;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(aplicar_sobre(leidos, "{\"altitud_m\":300}", otros, errores));
+  TEST_ASSERT_EQUAL_DOUBLE(-2.5, otros.correccion_humedad_pct);
+  TEST_ASSERT_TRUE(aplicar_sobre(leidos, "{\"correccion_humedad_pct\":-0.0}", otros, errores));
+  TEST_ASSERT_NOT_NULL(strstr(serializar_ajustes(otros).c_str(), "\"correccion_humedad_pct\":0,"));
+  // Una corrección guardada fuera de rango (NVS tocada a mano) no se usa: de fábrica.
+  leidos = ajustes_de_fabrica();
+  TEST_ASSERT_FALSE(ajustes_desde_texto("{\"correccion_humedad_pct\":40}", ajustes_de_fabrica(),
+                                        leidos));
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, leidos.correccion_humedad_pct);
+}
+
 void test_campos_desconocidos() {
   espera_error("{\"calentador\":false}", "calentador", "campo desconocido");
   espera_error("{\"altitud\":300}", "altitud", "campo desconocido");
@@ -218,6 +292,9 @@ void test_los_ajustes_guardados_por_un_firmware_anterior_quedan_sin_sensor_de_ni
   TEST_ASSERT_FALSE(leidos.sonda_sustrato);
   // Y sin `ventilador_potencia_pct`: el ventilador sigue al 100 %, como estaba.
   TEST_ASSERT_EQUAL(100, leidos.ventilador_potencia_pct);
+  // Y sin corrección del SHT45: se sigue publicando lo que mide.
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, leidos.correccion_humedad_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, leidos.correccion_temperatura_c);
 }
 
 void test_texto_incompleto_toma_lo_que_falta_de_la_base() {
@@ -303,6 +380,9 @@ int main(int, char**) {
   RUN_TEST(test_objeto_vacio_no_cambia_nada);
   RUN_TEST(test_rango_de_la_altitud);
   RUN_TEST(test_rango_y_paso_de_la_potencia_del_ventilador);
+  RUN_TEST(test_la_correccion_del_sht45_de_fabrica_es_cero);
+  RUN_TEST(test_limites_de_la_correccion_del_sht45);
+  RUN_TEST(test_la_correccion_del_sht45_se_guarda_y_se_vuelve_a_leer);
   RUN_TEST(test_campos_desconocidos);
   RUN_TEST(test_tipos_incorrectos);
   RUN_TEST(test_todo_o_nada_y_todos_los_errores);

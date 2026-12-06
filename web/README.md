@@ -609,7 +609,7 @@ en las tablas de abajo y en «Panel e histórico».
 | Estación (`/estaciones/<id>` y sus subpáginas `/historico`, `/configuracion`, `/mantenimiento` y `/registro`) | `#ahora`, `#pausa`, `#servicio`, `#anotar` (con cultivo en curso), `#cultivo`, `#historico` (24 h) y `#eventos` (los 5 últimos) | `#consignas`, `#nombre`, `#token` (si lo pide o hay uno guardado), `#instalacion`, `#mantenimiento`, `#prueba`, `#firmware`, `#arranques`, `#alertas`, `#informe` y `#quitar`; y en `#ahora`, `#historico` y `#eventos`, lo que dice su fila de la tabla del panel |
 | Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
 | Un cultivo (`/cultivos/<id>` y sus subpáginas `/diario`, `/fases`, `/rendimiento` y `/ajustes`) | `#resumen`, `#anotar`, `#caja`, `#diario` (las 10 últimas), `#programadas` (los pendientes) y `#rendimiento` (con alguna cosecha: total y última oleada) | `#clima`, `#cerrar` (si está en curso), `#editar` y `#borrar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
-| Placas (`/placas` y `/placas/<id>`) | Por placa: chip, IP, firmware, tiempo encendida, señal WiFi, sensores que responden, salidas y avisos; en la ficha, `#placa` con el diagnóstico, `#sensores` (estado, configurado, detectado, dirección o pin y última lectura), `#salidas` (pin, instalada, estado y motivo) y `#salud` (los últimos 30 días de sensores, señal WiFi, reinicios y comparación entre cajas) | En la lista, la MAC, la red WiFi y el mDNS; en la ficha, los detalles del chip y de la red, la memoria mínima, `#pines`, el número de serie y los fallos de cada sensor, el bus I²C, la polaridad y el PWM de cada salida, y cada hueco de los sensores con su causa |
+| Placas (`/placas` y `/placas/<id>`) | Por placa: chip, IP, firmware, tiempo encendida, señal WiFi, sensores que responden, salidas y avisos; en la ficha, `#placa` con el diagnóstico, `#sensores` (estado, configurado, detectado, dirección o pin y última lectura, y `#correccion`, la corrección de calibración del SHT45), `#salidas` (pin, instalada, estado y motivo) y `#salud` (los últimos 30 días de sensores, señal WiFi, reinicios y comparación entre cajas) | En la lista, la MAC, la red WiFi y el mDNS; en la ficha, los detalles del chip y de la red, la memoria mínima, `#pines`, el número de serie y los fallos de cada sensor, el bus I²C, la polaridad y el PWM de cada salida, y cada hueco de los sensores con su causa |
 | Sistema, Recetas, Especies, Comparar, Gráficas, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
 
 `npm run test:e2e` pide cada pantalla con modo en los dos, por cookie y por `?vista=`, y
@@ -1705,7 +1705,15 @@ estación enlaza a su ficha.
   (SHT45, SCD40, nivel del depósito y sonda del sustrato) con si está configurado, si se ha
   detectado, su dirección I²C o su pin, su última lectura con la hora y, en profundidad, su
   número de serie y sus fallos desde el arranque; debajo, las direcciones I²C que contestan
-  y no son de ningún sensor. **Salidas**: una fila por actuador con su pin, si está
+  y no son de ningún sensor, y la **corrección de calibración del SHT45**
+  (`/placas/<id>#correccion`, con la capacidad `correccion_sht45`): un formulario
+  (`src/app/placas/correccion.tsx`, acción en `acciones.ts`, datos en
+  `src/lib/correccion-sht45.ts`) para poner lo que se suma a su humedad (de −10 a 10 %) y a
+  su temperatura (de −3 a 3 °C), que enseña lo medido, la corrección en uso, lo corregido
+  y, con otras cajas, la diferencia media con cada una en los últimos 30 días (la de
+  «Salud») como pista para elegirla. La estación regula con el valor corregido y el
+  histórico lo guarda así; el cambio queda como evento `ajustes` de la estación, que es lo
+  que explica un escalón en la gráfica. **Salidas**: una fila por actuador con su pin, si está
   instalada, qué hace ahora y por qué, en profundidad su polaridad y su PWM, y el enlace a
   «Probar las salidas». **Esquema de conexión**: el cableado de esa estación, dibujado de
   su configuración (abajo). **Salud**: cómo ha ido en los últimos 30 días (más abajo).
@@ -1844,6 +1852,8 @@ npm run simulador -- --sonda-sustrato      # con sonda en el sustrato, unos 2,5 
 npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: sin humedad.rafaga_s ni reposo_s
 npm run simulador -- --sin-nombre          # firmware anterior al 0.11.0: el nombre solo se cambia en el portal
 npm run simulador -- --sin-placa           # firmware anterior al 0.19.0: sin GET /api/placa (la ficha de la placa)
+npm run simulador -- --sin-correccion      # firmware anterior al 0.20.0: sin la corrección de calibración del SHT45
+npm run simulador -- --sesgo-sht45 2.5,-0.4  # el SHT45 de la primera caja mide 2,5 % y −0,4 °C de más: para probar la corrección
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)

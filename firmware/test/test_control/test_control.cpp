@@ -119,6 +119,93 @@ void test_humedad_histeresis() {
   espera(ciclo(13).atomizador_a, false, motivo::EN_CONSIGNA);
 }
 
+// --- Corrección de calibración del SHT45 ---
+
+// Lo que hace src/main.cpp en cada ciclo: el lazo recibe la lectura ya corregida.
+void poner_sht45(double humedad_medida, double temperatura_medida,
+                 const CorreccionSht45& correccion) {
+  LecturaSht45 medida;
+  medida.humedad_pct = humedad_medida;
+  medida.temperatura_c = temperatura_medida;
+  LecturaSht45 corregida = corregir_sht45(medida, correccion);
+  entradas.humedad_pct = corregida.humedad_pct;
+  entradas.temperatura_c = corregida.temperatura_c;
+}
+
+void test_el_lazo_regula_la_humedad_con_la_lectura_corregida() {
+  // El sensor mide 84 %, bajo la banda (85 %): sin corrección, nebuliza.
+  poner_sht45(84.0, 21.0, CorreccionSht45());
+  espera(ciclo(0).atomizador_a, true, motivo::BAJO_CONSIGNA);
+
+  // Con +2 % la caja está a 86 %: en consigna, no nebuliza.
+  delete lazo;
+  lazo = new LazoControl();
+  CorreccionSht45 sube;
+  sube.humedad_pct = 2.0;
+  poner_sht45(84.0, 21.0, sube);
+  espera(ciclo(0).atomizador_a, false, motivo::EN_CONSIGNA);
+
+  // Y al revés: mide 86 %, con -2 % está a 84 % y nebuliza.
+  delete lazo;
+  lazo = new LazoControl();
+  CorreccionSht45 baja;
+  baja.humedad_pct = -2.0;
+  poner_sht45(86.0, 21.0, baja);
+  espera(ciclo(0).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // Se apaga cuando la corregida llega a objetivo + banda (95 %): el sensor mide 97 %.
+  poner_sht45(96.9, 21.0, baja);
+  espera(ciclo(1).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  poner_sht45(97.0, 21.0, baja);
+  espera(ciclo(2).atomizador_a, false, motivo::EN_CONSIGNA);
+}
+
+void test_el_lazo_regula_la_temperatura_con_la_lectura_corregida() {
+  // Mide 19,0 °C, bajo la banda (19,5 °C): sin corrección, calienta.
+  poner_sht45(90.0, 19.0, CorreccionSht45());
+  espera(ciclo(0).calentador, true, motivo::BAJO_CONSIGNA);
+
+  // Con +1 °C está a 20,0 °C: en consigna.
+  delete lazo;
+  lazo = new LazoControl();
+  CorreccionSht45 sube;
+  sube.temperatura_c = 1.0;
+  poner_sht45(90.0, 19.0, sube);
+  espera(ciclo(0).calentador, false, motivo::EN_CONSIGNA);
+
+  // Con -1 °C, midiendo 20,0 °C, está a 19,0 °C y calienta.
+  delete lazo;
+  lazo = new LazoControl();
+  CorreccionSht45 baja;
+  baja.temperatura_c = -1.0;
+  poner_sht45(90.0, 20.0, baja);
+  espera(ciclo(0).calentador, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_una_correccion_no_salva_un_sensor_que_falla() {
+  // La mayor corrección posible, hacia donde más pediría niebla y calor: con el SHT45
+  // caído nada que caliente o moje enciende.
+  CorreccionSht45 maxima;
+  maxima.humedad_pct = -CORRECCION_HUMEDAD_MAXIMA_PCT;
+  maxima.temperatura_c = -CORRECCION_TEMPERATURA_MAXIMA_C;
+  poner_sht45(60.0, 10.0, maxima);
+  entradas.sht45_ok = false;
+  const SalidasControl& s = ciclo(0);
+  espera(s.atomizador_a, false, motivo::FALLO_SENSOR);
+  espera(s.atomizador_b, false, motivo::FALLO_SENSOR);
+  espera(s.calentador, false, motivo::FALLO_SENSOR);
+  // Y si falla mientras nebulizaba y calentaba, se apagan en ese ciclo.
+  delete lazo;
+  lazo = new LazoControl();
+  entradas.sht45_ok = true;
+  const SalidasControl& encendidos = ciclo(0);
+  TEST_ASSERT_TRUE(encendidos.atomizador_a.encendido);
+  TEST_ASSERT_TRUE(encendidos.calentador.encendido);
+  entradas.sht45_ok = false;
+  const SalidasControl& apagados = ciclo(1);
+  espera(apagados.atomizador_a, false, motivo::FALLO_SENSOR);
+  espera(apagados.calentador, false, motivo::FALLO_SENSOR);
+}
+
 void test_humedad_usa_las_consignas_nuevas_en_el_siguiente_ciclo() {
   entradas.humedad_pct = 88.0;
   espera(ciclo(0).atomizador_a, false, motivo::EN_CONSIGNA);
@@ -2397,5 +2484,8 @@ int main(int, char**) {
   RUN_TEST(test_con_el_sensor_activado_y_agua_el_lazo_decide_lo_mismo_que_sin_sensor);
   RUN_TEST(test_del_flotador_al_lazo_5_s_para_apagar_y_30_s_para_volver);
   RUN_TEST(test_el_estado_de_la_api_cuenta_el_deposito_sin_agua);
+  RUN_TEST(test_el_lazo_regula_la_humedad_con_la_lectura_corregida);
+  RUN_TEST(test_el_lazo_regula_la_temperatura_con_la_lectura_corregida);
+  RUN_TEST(test_una_correccion_no_salva_un_sensor_que_falla);
   return UNITY_END();
 }

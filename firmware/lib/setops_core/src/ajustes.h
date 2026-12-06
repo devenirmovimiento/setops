@@ -1,7 +1,8 @@
 // Ajustes de la instalación: lo que describe la caja y no el cultivo (si lleva
 // calentador, a qué altitud está, si el SCD40 se autocalibra, si el depósito lleva
 // sensor de nivel, si hay sonda de temperatura en el sustrato, a qué potencia gira el
-// ventilador y qué salidas se activan a nivel bajo). Valores de fábrica,
+// ventilador, qué corrección de calibración lleva el SHT45 y qué salidas se activan a
+// nivel bajo). Valores de fábrica,
 // validación y JSON. Lógica pura (sin Arduino). Contrato: docs/api.md, «/api/ajustes».
 #pragma once
 
@@ -12,6 +13,7 @@
 
 #include "consignas.h"  // DetalleError
 #include "polaridad.h"
+#include "sensores.h"    // límites de la corrección del SHT45
 #include "ventilador.h"  // rango de la potencia
 
 namespace setops {
@@ -34,6 +36,12 @@ struct Ajustes {
   // Potencia a la que gira el ventilador cuando el lazo lo enciende (ventilador.h): de
   // VENTILADOR_POTENCIA_MINIMA_PCT a 100 en pasos de 5. De fábrica 100, todo o nada.
   int ventilador_potencia_pct;
+  // Corrección de calibración del SHT45 (sensores.h, corregir_sht45): lo que se suma a su
+  // humedad y a su temperatura antes de publicarlas y de regular con ellas. Con un
+  // decimal, dentro de ±CORRECCION_HUMEDAD_MAXIMA_PCT y ±CORRECCION_TEMPERATURA_MAXIMA_C.
+  // De fábrica 0: se publica lo que mide el sensor.
+  double correccion_humedad_pct;
+  double correccion_temperatura_c;
   // Salidas que se activan con el pin a nivel bajo (polaridad.h): máscara de SALIDA_*.
   // Aquí, ninguna; la de fábrica de cada binario la pone src/almacen.cpp. Es lo guardado:
   // lo que los pines usan es lo que había al arrancar, y cambiarla reinicia la placa.
@@ -42,7 +50,8 @@ struct Ajustes {
 
 // De fábrica: con calentador (como el portal hasta ahora), a nivel del mar, sin
 // autocalibración del CO2, sin sensor de nivel en el depósito, sin sonda en el sustrato
-// con el ventilador al 100 % y todas las salidas activas a nivel alto.
+// con el ventilador al 100 %, el SHT45 sin corrección y todas las salidas activas a nivel
+// alto.
 Ajustes ajustes_de_fabrica();
 
 // Combina `cambios` (parcial) con `actuales` y valida el resultado. Todo o nada:
@@ -52,6 +61,9 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
 
 // `con_polaridad` = false deja fuera `salidas_activas_bajo`: así se guardan en la NVS,
 // donde la polaridad tiene su propia clave (src/almacen.cpp).
+// La corrección del SHT45 que piden esos ajustes.
+CorreccionSht45 correccion_sht45(const Ajustes& ajustes);
+
 void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polaridad = true);
 std::string serializar_ajustes(const Ajustes& ajustes, bool con_polaridad = true);
 

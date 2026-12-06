@@ -194,15 +194,26 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   // Un sensor que no está bien da null, nunca ceros ni su último valor.
   JsonObject sensores = destino["sensores"].to<JsonObject>();
   JsonObject sht45 = sensores["sht45"].to<JsonObject>();
+  // Lo publicado lleva ya la corrección de calibración; lo que mide el sensor va aparte,
+  // en `medido`, para que se vea qué se está corrigiendo.
+  LecturaSht45 corregida = corregir_sht45(estado.lectura_sht45, estado.correccion_sht45);
   sht45["ok"] = sht45_ok;
   if (sht45_ok) {
-    sht45["temperatura_c"] = estado.lectura_sht45.temperatura_c;
-    sht45["humedad_pct"] = estado.lectura_sht45.humedad_pct;
+    sht45["temperatura_c"] = corregida.temperatura_c;
+    sht45["humedad_pct"] = corregida.humedad_pct;
   } else {
     sht45["temperatura_c"] = nullptr;
     sht45["humedad_pct"] = nullptr;
   }
   edad_a_json(estado.sht45, ahora, sht45);
+  JsonObject medido = sht45["medido"].to<JsonObject>();
+  if (sht45_ok) {
+    medido["temperatura_c"] = estado.lectura_sht45.temperatura_c;
+    medido["humedad_pct"] = estado.lectura_sht45.humedad_pct;
+  } else {
+    medido["temperatura_c"] = nullptr;
+    medido["humedad_pct"] = nullptr;
+  }
 
   JsonObject scd40 = sensores["scd40"].to<JsonObject>();
   scd40["ok"] = scd40_ok;
@@ -240,11 +251,11 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     edad_a_json(estado.sustrato, ahora, sustrato);
   }
 
-  // Lo que usa el lazo: T y HR del SHT45, CO2 del SCD40. Sin respaldo entre sensores.
+  // Lo que usa el lazo: T y HR del SHT45 ya corregidas, CO2 del SCD40. Sin respaldo entre sensores.
   JsonObject control = destino["control"].to<JsonObject>();
   if (sht45_ok) {
-    control["temperatura_c"] = estado.lectura_sht45.temperatura_c;
-    control["humedad_pct"] = estado.lectura_sht45.humedad_pct;
+    control["temperatura_c"] = corregida.temperatura_c;
+    control["humedad_pct"] = corregida.humedad_pct;
   } else {
     control["temperatura_c"] = nullptr;
     control["humedad_pct"] = nullptr;

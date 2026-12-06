@@ -1,5 +1,5 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
-//                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa]
+//                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
@@ -74,6 +74,10 @@ Uso: npm run simulador -- [opciones]
                       pero no se guarda entre arranques del simulador.
   --sin-placa         Imita un firmware anterior al 0.19.0: sin la capacidad «placa» ni
                       GET /api/placa (la ficha de la placa).
+  --sin-correccion    Imita un firmware anterior al 0.20.0: sin la capacidad «correccion_sht45»,
+                      sin la corrección del SHT45 en los ajustes ni «sensores.sht45.medido».
+  --sesgo-sht45 HR,T  El SHT45 de la primera estación mide de más: tantos puntos de humedad y
+                      tantos grados (p. ej. «2.5,-0.4»). Es lo que la corrección compensa.
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
   --fuera-de-servicio La última estación arranca fuera de servicio (montada pero sin usar:
                       no regula nada), si no tiene otra cosa guardada.
@@ -143,6 +147,8 @@ const { values } = parseArgs({
     "sin-rafagas": { type: "boolean", default: false },
     "sin-nombre": { type: "boolean", default: false },
     "sin-placa": { type: "boolean", default: false },
+    "sin-correccion": { type: "boolean", default: false },
+    "sesgo-sht45": { type: "string" },
     "fuera-de-servicio": { type: "boolean", default: false },
     "sin-mdns": { type: "boolean", default: false },
     datos: { type: "string", default: path.join("datos", "simulador") },
@@ -201,6 +207,14 @@ const semilla = values.semilla === undefined ? undefined : Number(values.semilla
 if (semilla !== undefined && !(Number.isInteger(semilla) && semilla >= 0 && semilla <= 0xffff_ffff)) {
   throw new Error("--semilla: un entero entre 0 y 4294967295");
 }
+let sesgoSht45: { humedad_pct: number; temperatura_c: number } | undefined;
+if (values["sesgo-sht45"] !== undefined) {
+  const partes = values["sesgo-sht45"].split(",").map((p) => Number(p.trim()));
+  if (partes.length !== 2 || partes.some((n) => !Number.isFinite(n))) {
+    throw new Error("--sesgo-sht45: dos números separados por una coma, humedad y temperatura (p. ej. 2.5,-0.4)");
+  }
+  sesgoSht45 = { humedad_pct: partes[0], temperatura_c: partes[1] };
+}
 
 /** `1d 02:03:04` del reloj de la simulación. */
 function horaSimulada(reloj_s: number): string {
@@ -249,6 +263,8 @@ for (const [i, nombre] of nombres.entries()) {
     sinRafagas: values["sin-rafagas"],
     sinNombre: values["sin-nombre"],
     sinPlaca: values["sin-placa"],
+    sinCorreccionSht45: values["sin-correccion"],
+    ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),
     claveOta,
     tokenEnEscrituras: values.token,
     ambiente,

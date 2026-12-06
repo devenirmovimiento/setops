@@ -11,8 +11,10 @@ import { fileURLToPath } from "node:url";
 import {
   AJUSTES_DE_FABRICA,
   combinarYValidarAjustes,
+  corregirSht45,
   leerSalidasActivasBajo,
   mismasSalidas,
+  sinCorreccionSht45,
   sinPolaridad,
   sinPotenciaVentilador,
   sinSensorDeposito,
@@ -164,6 +166,18 @@ export interface OpcionesSimulador {
   sinNombre?: boolean;
   /** Imita un firmware anterior al 0.19.0: sin la capacidad `placa` ni `GET /api/placa`. */
   sinPlaca?: boolean;
+  /**
+   * Imita un firmware anterior al 0.20.0: sin la capacidad `correccion_sht45`, sin
+   * `correccion_humedad_pct` ni `correccion_temperatura_c` en `/api/ajustes` (un `PUT` con
+   * ellos se rechaza como campo desconocido) y sin `sensores.sht45.medido` en `/api/estado`.
+   * También lo hacen `sinPlaca`, `sinPolaridad` y los que imitan firmwares aún anteriores.
+   */
+  sinCorreccionSht45?: boolean;
+  /**
+   * Lo que el SHT45 simulado mide de más (o de menos) respecto al aire de la caja: un
+   * sensor descalibrado, que es lo que la corrección de los ajustes compensa. De fábrica 0.
+   */
+  sesgoSht45?: { humedad_pct?: number; temperatura_c?: number };
   /** Generador aleatorio, para tests deterministas. Manda sobre `semilla`. */
   aleatorio?: () => number;
   /** Semilla del ruido de las medidas: con la misma, la misma serie. Sin ella, `Math.random`. */
@@ -448,6 +462,10 @@ export class EstacionSimulada {
   readonly conSustrato: boolean;
   /** `false` imita un firmware sin potencia regulable del ventilador (opción `sinVentiladorPwm`). */
   readonly conVentiladorPwm: boolean;
+  /** `false` imita un firmware sin corrección del SHT45 (opción `sinCorreccionSht45`). */
+  readonly conCorreccionSht45: boolean;
+  /** Lo que el SHT45 mide de más respecto al aire de la caja (opción `sesgoSht45`). Se cambia en los tests. */
+  sesgoSht45 = { humedad_pct: 0, temperatura_c: 0 };
   /** La polaridad es un ajuste (capacidad `polaridad`); si no, se fija «al compilar». */
   readonly conPolaridad: boolean;
   /** Fuera de servicio se puede probar una salida (capacidad `prueba_fuera_de_servicio`). */
@@ -575,6 +593,12 @@ export class EstacionSimulada {
     this.conPruebaFuera = !(opciones.sinPruebaFuera ?? false);
     this.conNombre = !(opciones.sinNombre ?? false);
     this.conPlaca = !(opciones.sinPlaca ?? false);
+    // Y la corrección del SHT45, después de la polaridad y de la ficha de la placa.
+    this.conCorreccionSht45 = this.conPolaridad && this.conPlaca && !(opciones.sinCorreccionSht45 ?? false);
+    this.sesgoSht45 = {
+      humedad_pct: opciones.sesgoSht45?.humedad_pct ?? 0,
+      temperatura_c: opciones.sesgoSht45?.temperatura_c ?? 0,
+    };
     this.ambiente = opciones.ambiente ?? "constante";
     this.fisica = opciones.fisica ?? "juguete";
     this.micelio = opciones.micelio ?? "medio";
@@ -603,7 +627,8 @@ export class EstacionSimulada {
       deposito_sensor: opciones.sensorDeposito ?? false,
       sonda_sustrato: opciones.sondaSustrato ?? false,
     };
-    const conSonda = this.conSustrato ? fabrica : sinSondaSustrato(fabrica);
+    const conCorreccion = this.conCorreccionSht45 ? fabrica : sinCorreccionSht45(fabrica);
+    const conSonda = this.conSustrato ? conCorreccion : sinSondaSustrato(conCorreccion);
     const conPotencia = this.conVentiladorPwm ? conSonda : sinPotenciaVentilador(conSonda);
     const conocidos = this.conPolaridad
       ? { ...conPotencia, salidas_activas_bajo: leerSalidasActivasBajo(opciones.salidasActivasBajo ?? []) ?? [] }
@@ -664,6 +689,10 @@ export class EstacionSimulada {
       }
       if (!this.conPolaridad && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).salidas_activas_bajo;
+      }
+      if (!this.conCorreccionSht45 && typeof guardado === "object" && guardado !== null) {
+        delete (guardado as Record<string, unknown>).correccion_humedad_pct;
+        delete (guardado as Record<string, unknown>).correccion_temperatura_c;
       }
       const r = combinarYValidarAjustes(fabrica, guardado);
       if (r.ok) return r.ajustes;
@@ -879,6 +908,7 @@ export class EstacionSimulada {
         ...(this.conPolaridad ? [CAPACIDADES.polaridad] : []),
         ...(this.conServicio && this.conPruebaFuera ? [CAPACIDADES.prueba_fuera_de_servicio] : []),
         ...(this.conPlaca ? [CAPACIDADES.placa] : []),
+        ...(this.conCorreccionSht45 ? [CAPACIDADES.correccion_sht45] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1347,6 +1377,26 @@ export class EstacionSimulada {
    * con `uptime_s` en su final; pasadas 1 440, cada una pisa la más vieja. Un paso de más
    * de un minuto deja una sola muestra: los minutos de en medio se quedan sin ella.
    */
+  /**
+   * Lo que el SHT45 da al lazo y al historial: el aire de la caja más el sesgo del sensor
+   * (lo que mide) y, encima, la corrección de los ajustes. Sin ruido, como hasta ahora. Con
+   * sesgo y corrección a 0 es el aire de la caja tal cual.
+   */
+  private sht45Corregido(): { humedad_pct: number; temperatura_c: number } {
+    const sesgo = this.sesgoSht45;
+    const correccion = {
+      humedad_pct: this.ajustes.correccion_humedad_pct ?? 0,
+      temperatura_c: this.ajustes.correccion_temperatura_c ?? 0,
+    };
+    if (!sesgo.humedad_pct && !sesgo.temperatura_c && !correccion.humedad_pct && !correccion.temperatura_c) {
+      return { humedad_pct: this.humedad_pct, temperatura_c: this.temperatura_c };
+    }
+    return {
+      humedad_pct: Math.min(100, Math.max(0, this.humedad_pct + sesgo.humedad_pct + correccion.humedad_pct)),
+      temperatura_c: this.temperatura_c + sesgo.temperatura_c + correccion.temperatura_c,
+    };
+  }
+
   private anotarEnHistorial(dt: number): void {
     const m = this.minutoHistorial;
     m.observado_s += dt;
@@ -1355,8 +1405,10 @@ export class EstacionSimulada {
     }
     // Sin ruido y sin tirar de this.aleatorio, para no mover la secuencia de los tests.
     if (this.sensorOk("sht45")) {
-      m.temperatura_c += this.temperatura_c;
-      m.humedad_pct += this.humedad_pct;
+      // Como el firmware: el historial guarda lo corregido, que es con lo que se regula.
+      const corregido = this.sht45Corregido();
+      m.temperatura_c += corregido.temperatura_c;
+      m.humedad_pct += corregido.humedad_pct;
       m.lecturasSht45++;
     }
     if (this.sensorOk("scd40")) {
@@ -1407,6 +1459,8 @@ export class EstacionSimulada {
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
     const sht = this.sensorOk("sht45");
     const scd = this.sensorOk("scd40");
+    // El lazo regula con la lectura del SHT45 ya corregida, no con el aire real de la caja.
+    const lectura = this.sht45Corregido();
     this.leerFlotador();
     const sinAgua = this.depositoSinAgua();
 
@@ -1464,8 +1518,8 @@ export class EstacionSimulada {
 
     // Ráfagas con reposo (`humedad.reposo_s` mayor que 0; un firmware anterior no lo
     // trae): una ráfaga de niebla, el reposo sin mirar la humedad y vuelta a decidir.
-    const hrBaja = this.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
-    const hrAlta = this.humedad_pct >= c.humedad.objetivo_pct + c.humedad.banda_pct;
+    const hrBaja = lectura.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
+    const hrAlta = lectura.humedad_pct >= c.humedad.objetivo_pct + c.humedad.banda_pct;
     const reposo_s = c.humedad.reposo_s ?? 0;
     const conRafagas = sht && reposo_s > 0;
     if (!conRafagas) {
@@ -1502,7 +1556,7 @@ export class EstacionSimulada {
         continue;
       }
       if (conRafagas) {
-        const efecto = { valor: this.humedad_pct, subidaMinima: SUBIDA_MINIMA_HUMEDAD_PCT };
+        const efecto = { valor: lectura.humedad_pct, subidaMinima: SUBIDA_MINIMA_HUMEDAD_PCT };
         if (this.enReposo) {
           // Sigue faltando humedad: ni es «en consigna» ni dice nada del efecto.
           this.mandar(a, false, "", MOTIVO_REPOSO, c.tiempos_maximos.atomizadores_s, dt, undefined, true);
@@ -1515,7 +1569,7 @@ export class EstacionSimulada {
       const alto = hrAlta;
       const quiere = bajo || (a.encendido && !alto);
       this.mandar(a, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.atomizadores_s, dt, {
-        valor: this.humedad_pct,
+        valor: lectura.humedad_pct,
         subidaMinima: SUBIDA_MINIMA_HUMEDAD_PCT,
       });
     }
@@ -1529,11 +1583,11 @@ export class EstacionSimulada {
     } else if (!sht) {
       this.mandar(calentador, false, "", "fallo_sensor", c.tiempos_maximos.calentador_s, dt);
     } else {
-      const bajo = this.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
-      const alto = this.temperatura_c >= c.temperatura.objetivo_c + c.temperatura.banda_c;
+      const bajo = lectura.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
+      const alto = lectura.temperatura_c >= c.temperatura.objetivo_c + c.temperatura.banda_c;
       const quiere = bajo || (calentador.encendido && !alto);
       this.mandar(calentador, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.calentador_s, dt, {
-        valor: this.temperatura_c,
+        valor: lectura.temperatura_c,
         subidaMinima: SUBIDA_MINIMA_TEMPERATURA_C,
       });
     }
@@ -1568,8 +1622,18 @@ export class EstacionSimulada {
     const sinLectura = (s: SensorId) =>
       (this.ultimaLectura[s] === 0 && this.fallos.has(s)) || (s === "scd40" && this.scd40SinLectura);
     const edad = (s: SensorId) => (sinLectura(s) ? null : this.uptime_s - this.ultimaLectura[s]);
-    const tSht = r1(this.temperatura_c + this.ruido(0.05));
-    const hSht = r1(this.humedad_pct + this.ruido(0.2));
+    // Lo que mide el sensor (el aire, su sesgo y algo de ruido) y lo que publica: lo medido
+    // más la corrección de los ajustes.
+    const medido = {
+      temperatura_c: r1(this.temperatura_c + this.sesgoSht45.temperatura_c + this.ruido(0.05)),
+      humedad_pct: r1(Math.min(100, Math.max(0, this.humedad_pct + this.sesgoSht45.humedad_pct + this.ruido(0.2)))),
+    };
+    const corregido = corregirSht45(medido, {
+      humedad_pct: this.ajustes.correccion_humedad_pct ?? 0,
+      temperatura_c: this.ajustes.correccion_temperatura_c ?? 0,
+    });
+    const tSht = corregido.temperatura_c;
+    const hSht = corregido.humedad_pct;
     const co2 = Math.round(this.co2_ppm + this.desviacionCo2_ppm + this.ruido(5));
 
     // Como el firmware: el bus delante (es la causa) y detrás el `sin_respuesta` de cada sensor.
@@ -1645,7 +1709,20 @@ export class EstacionSimulada {
       uptime_s: this.uptime_s,
       wifi_rssi_dbm: Math.round(this.rssiBase_dbm + this.ruido(4)),
       sensores: {
-        sht45: { ok: sht, temperatura_c: sht ? tSht : null, humedad_pct: sht ? hSht : null, edad_s: edad("sht45") },
+        sht45: {
+          ok: sht,
+          temperatura_c: sht ? tSht : null,
+          humedad_pct: sht ? hSht : null,
+          edad_s: edad("sht45"),
+          ...(this.conCorreccionSht45
+            ? {
+                medido: {
+                  temperatura_c: sht ? medido.temperatura_c : null,
+                  humedad_pct: sht ? medido.humedad_pct : null,
+                },
+              }
+            : {}),
+        },
         scd40: {
           ok: scd,
           co2_ppm: scd ? co2 : null,
