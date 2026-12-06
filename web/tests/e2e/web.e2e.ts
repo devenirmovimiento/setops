@@ -690,10 +690,36 @@ describe("web contra el simulador", () => {
     expect(await html("/calendario?panel=nueva-tarea&dia=2026-12-10")).toContain('data-panel="nueva-tarea"');
   });
 
-  it("/sistema tiene sus diez secciones", async () => {
+  it("/sistema/integraciones genera el paquete de Home Assistant con el equipo de cada caja", async () => {
+    // Que el recolector haya leído las dos cajas, para saber qué salidas llevan.
+    for (let i = 0; i < 40; i++) {
+      const r = await (await e.pedir("/api/v1/resumen")).json();
+      if (r.estaciones.total === 2 && r.estaciones.conectadas + r.estaciones.desconectadas === 2) break;
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+    const pagina = await html("/sistema/integraciones");
+    expect(pagina).toContain('data-token-api="sin-definir"');
+    expect(pagina).toContain(`/api/v1/estaciones/${e.estaciones.caja1.id}`);
+    expect(pagina).toContain(`/api/v1/estaciones/${e.estaciones.caja2.id}`);
+    expect(pagina).not.toContain("Authorization");
+    // caja2 va sin calentador.
+    const mac2 = e.estaciones.caja2.sim.estacion.info().mac.replace(/:/g, "").toLowerCase();
+    expect(pagina).toContain(`setops_${mac2}_ventilador`);
+    expect(pagina).not.toContain(`setops_${mac2}_calentador`);
+    // Las rutas nuevas de /api/v1 responden con la web real.
+    const cultivos = await (await e.pedir("/api/v1/cultivos")).json();
+    expect(cultivos.cultivos).toEqual([
+      expect.objectContaining({ id: cultivoId, manda: true, cosechado_g: 120, estacion: { id: e.estaciones.caja1.id, nombre: "caja1" } }),
+    ]);
+    expect(cultivos.cultivos[0].siguiente_fase).toMatchObject({ aplica: true });
+    expect((await e.pedir("/api/v1/alertas")).status).toBe(200);
+  });
+
+  it("/sistema tiene sus once secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Calendario en otras aplicaciones", "Etiquetas con QR", "Papelera", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Montaje", "Para tocar el código"]);
+    expect(pagina).toContain('href="/sistema/integraciones"');
     // Sin SETOPS_API_TOKEN, el calendario en iCal no responde.
     expect(pagina).toContain('data-calendario-ics="sin-token"');
     expect((await e.pedir("/api/v1/calendario.ics")).status).toBe(401);

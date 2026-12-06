@@ -1,18 +1,21 @@
 // API de lectura de la web para integraciones (docs/api-web.md): `GET /api/v1/estaciones`,
-// `GET /api/v1/estaciones/<id>`, `GET /api/v1/estaciones/<id>/historico` y `GET /api/v1/tareas`
-// (las métricas de Prometheus, en metricas.ts). Solo lee: el
+// `GET /api/v1/estaciones/<id>`, `GET /api/v1/estaciones/<id>/historico`, `GET /api/v1/tareas`,
+// `GET /api/v1/cultivos`, `GET /api/v1/alertas` y `GET /api/v1/resumen` (las métricas de
+// Prometheus, en metricas.ts). Solo lee: el
 // estado en vivo sale de la memoria del recolector (src/lib/recolector.ts) y lo demás de
 // SQLite, así que una integración que pregunte cada pocos segundos no añade ni una
 // petición a las estaciones. El acceso (token y sesión) está en api-v1-acceso.ts.
 
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas, type Alerta } from "./alertas";
-import type { Consignas, EstadoActuador, EstadoEstacion } from "./api-estacion/tipos";
-import { cultivosEnCurso, diasTranscurridos } from "./cultivos";
+import { temperaturaSustrato, type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
+import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones, type Estacion } from "./estaciones";
 import { esRangoHistorico, leerHistorico, RANGOS_HISTORICO, type PuntoHistorico, type RangoHistorico } from "./historico";
+import { listarProgramaciones } from "./programaciones";
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
+import { etiquetaFase, faseDelCultivo } from "./recetas";
 import { avisosDe, conexionDe, type Conexion, type EstadoVivo } from "./recolector";
 import { respuestaJson } from "./api-v1-acceso";
 import { fechaParaCampo, resumenTareas, tareasPendientes, urgencia, type TareaConNombres } from "./tareas";
@@ -84,9 +87,24 @@ function alertaDe(a: Alerta) {
   };
 }
 
-/** Los cultivos en curso de la caja: primero el que manda en sus consignas. */
-function cultivosDe(estacionId: number, ahora: number, db: DatabaseSync, zona: string) {
-  return cultivosEnCurso(estacionId, db).map((c) => ({
+/**
+ * Fase de un cultivo en curso (la de `faseDelCultivo`, la misma que enseña su tarjeta) y su
+ * próximo cambio de fase programado: el pendiente más cercano, sin los de la papelera.
+ */
+function faseYSiguiente(c: CultivoConTotales, ahora: number, db: DatabaseSync, zona: string) {
+  const f = faseDelCultivo(c, Math.floor(ahora / 1000), zona, db);
+  const p = listarProgramaciones(c.id, db).find((p) => p.estado === "pendiente");
+  return {
+    fase: { nombre: f.nombre, dia: f.dia, de: f.de },
+    siguiente_fase: p
+      ? { nombre: p.fase ? etiquetaFase(p.fase, p.vuelta) : p.perfil_nombre, cuando: iso(p.cuando * 1000) as string, aplica: c.manda === 1 }
+      : null,
+  };
+}
+
+/** Un cultivo en curso como lo da la API. */
+function cultivoApi(c: CultivoConTotales, ahora: number, db: DatabaseSync, zona: string) {
+  return {
     id: c.id,
     nombre: c.nombre,
     especie: c.especie,
@@ -95,14 +113,43 @@ function cultivosDe(estacionId: number, ahora: number, db: DatabaseSync, zona: s
     dia: diasTranscurridos(c.inicio, Math.floor(ahora / 1000), zona),
     cosechado_g: c.cosechado_g,
     manda: c.manda === 1,
-  }));
+    ...faseYSiguiente(c, ahora, db, zona),
+  };
+}
+
+/** Los cultivos en curso de la caja: primero el que manda en sus consignas. */
+function cultivosDe(estacionId: number, ahora: number, db: DatabaseSync, zona: string) {
+  return cultivosEnCurso(estacionId, db).map((c) => cultivoApi(c, ahora, db, zona));
 }
 
 /** Como antes de que una caja admitiera varios: el que manda, sin el campo `manda`. */
 function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
   if (cultivos.length === 0) return null;
   const c = cultivos[0];
-  return { id: c.id, nombre: c.nombre, especie: c.especie, receta: c.receta, inicio: c.inicio, dia: c.dia, cosechado_g: c.cosechado_g };
+  return {
+    id: c.id,
+    nombre: c.nombre,
+    especie: c.especie,
+    receta: c.receta,
+    inicio: c.inicio,
+    dia: c.dia,
+    cosechado_g: c.cosechado_g,
+    fase: c.fase,
+    siguiente_fase: c.siguiente_fase,
+  };
+}
+
+/**
+ * Sensores opcionales de la caja, con lo que miden: `null` si la caja no lo lleva (o el
+ * firmware no lo conoce). La temperatura del sustrato es `null` si la sonda no está bien.
+ */
+function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
+  const s = estado?.sensores.sustrato;
+  const d = estado?.sensores.deposito;
+  return {
+    sustrato: s ? { ok: s.ok, temperatura_c: temperaturaSustrato(estado) } : null,
+    deposito: d && d.instalado ? { ok: d.ok, sin_agua: d.ok === false } : null,
+  };
 }
 
 function identidad(e: Estacion) {
@@ -156,6 +203,7 @@ export function detalleEstacion(
   const vivo = fuente.vivo(e.id);
   const estado = vivo?.estado ?? null;
   const consignas: Consignas | null = vivo?.consignas ?? null;
+  const cultivos = cultivosDe(e.id, ahora, db, zona);
   return {
     ...identidad(e),
     version_firmware: estado?.version ?? e.version_firmware,
@@ -170,9 +218,10 @@ export function detalleEstacion(
     consignas,
     consignas_leidas_en: iso(vivo?.consignasLeidas),
     avisos: avisosDe(vivo, ahora, e).map((a) => ({ tipo: a.tipo, mensaje: a.mensaje, grave: a.grave ?? false })),
+    ...sensoresOpcionalesDe(estado),
     alertas_activas: alertasActivas(e.id, db).map(alertaDe),
-    cultivo: cultivoDe(cultivosDe(e.id, ahora, db, zona)),
-    cultivos: cultivosDe(e.id, ahora, db, zona),
+    cultivo: cultivoDe(cultivos),
+    cultivos,
   };
 }
 
@@ -253,5 +302,82 @@ export function listaTareas(ahora = Date.now(), db: DatabaseSync = dbCompartida(
     zona,
     resumen: resumenTareas(ahora_s, zona, db),
     tareas: tareasPendientes({}, db).map((t) => tareaDe(t, ahora_s, zona)),
+  };
+}
+
+/** `GET /api/v1/cultivos`: los cultivos en curso de todas las cajas, con su caja y su fase. */
+export function listaCultivos(ahora = Date.now(), db: DatabaseSync = dbCompartida(), zona: string = zonaHoraria()) {
+  return {
+    generado_en: iso(ahora),
+    zona,
+    // Por caja (en el orden de la lista de estaciones) y, dentro de cada una, primero el que manda.
+    cultivos: listarEstaciones(db).flatMap((e) =>
+      cultivosEnCurso(e.id, db).map((c) => ({ ...cultivoApi(c, ahora, db, zona), estacion: { id: e.id, nombre: e.nombre } })),
+    ),
+  };
+}
+
+/** `GET /api/v1/alertas`: las alertas activas de todas las cajas, con su caja. */
+export function listaAlertas(ahora = Date.now(), db: DatabaseSync = dbCompartida()) {
+  const estaciones = new Map(listarEstaciones(db).map((e) => [e.id, e.nombre]));
+  const alertas = alertasActivas(undefined, db)
+    .map((a) => ({ ...alertaDe(a), estacion: { id: a.estacion_id, nombre: estaciones.get(a.estacion_id) ?? null } }))
+    // Las graves primero; dentro de cada gravedad, la más reciente primero.
+    .sort((a, b) => Number(b.gravedad === "grave") - Number(a.gravedad === "grave") || (b.activada_en ?? "").localeCompare(a.activada_en ?? "") || b.id - a.id);
+  return {
+    generado_en: iso(ahora),
+    resumen: { activas: alertas.length, graves: alertas.filter((a) => a.gravedad === "grave").length },
+    alertas,
+  };
+}
+
+/**
+ * `GET /api/v1/resumen`: lo justo para un panel (una tarjeta de Home Assistant, una pantalla):
+ * cajas conectadas, alertas activas, tareas que tocan y el próximo cambio de fase.
+ */
+export function resumenGeneral(
+  fuente: FuenteVivo,
+  ahora = Date.now(),
+  db: DatabaseSync = dbCompartida(),
+  zona: string = zonaHoraria(),
+) {
+  const estaciones = listarEstaciones(db);
+  const conexiones = estaciones.map((e) => frescura(fuente.vivo(e.id), ahora).conexion);
+  const alertas = alertasActivas(undefined, db);
+  const tareas = resumenTareas(Math.floor(ahora / 1000), zona, db);
+  const proximo = db
+    .prepare(
+      `SELECT p.id, p.cuando, p.fase, p.vuelta, p.perfil_nombre, c.id AS cultivo_id, c.nombre AS cultivo, c.manda,
+              e.id AS estacion_id, e.nombre AS estacion
+         FROM programaciones p
+         JOIN cultivos c ON c.id = p.cultivo_id
+         JOIN estaciones e ON e.id = c.estacion_id
+        WHERE p.estado = 'pendiente' AND p.borrada_en IS NULL AND c.fin IS NULL
+        ORDER BY p.cuando, p.id LIMIT 1`,
+    )
+    .get() as
+    | { cuando: number; fase: string | null; vuelta: number | null; perfil_nombre: string; cultivo_id: number; cultivo: string; manda: number; estacion_id: number; estacion: string }
+    | undefined;
+  const cultivos = Number((db.prepare("SELECT COUNT(*) AS n FROM cultivos WHERE fin IS NULL").get() as { n: number }).n);
+  return {
+    generado_en: iso(ahora),
+    zona,
+    estaciones: {
+      total: estaciones.length,
+      conectadas: conexiones.filter((c) => c === "conectada").length,
+      desconectadas: conexiones.filter((c) => c === "desconectada").length,
+    },
+    alertas: { activas: alertas.length, graves: alertas.filter((a) => a.gravedad === "grave").length },
+    tareas,
+    cultivos_en_curso: cultivos,
+    proximo_cambio_fase: proximo
+      ? {
+          cuando: iso(proximo.cuando * 1000) as string,
+          fase: proximo.fase ? etiquetaFase(proximo.fase, proximo.vuelta) : proximo.perfil_nombre,
+          aplica: Number(proximo.manda) === 1,
+          cultivo: { id: Number(proximo.cultivo_id), nombre: proximo.cultivo },
+          estacion: { id: Number(proximo.estacion_id), nombre: proximo.estacion },
+        }
+      : null,
   };
 }

@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Integraciones (`/sistema/integraciones`): estado de la API de lectura (si hay
+  `SETOPS_API_TOKEN`, sin enseñarlo) y generador del paquete de Home Assistant con sensores
+  `rest` de cada estación dada de alta (medidas con su `device_class` y unidad, cada salida
+  instalada como sensor binario, conexión, cultivo y fase, alertas y tareas), con el token
+  como `!secret` e identificadores sacados de la MAC; también el `scrape_config` de
+  Prometheus y una tarjeta de Lovelace de ejemplo, con «Copiar» y «Descargar». La API de
+  lectura suma `GET /api/v1/cultivos`, `/api/v1/alertas` y `/api/v1/resumen`, y el detalle de
+  una estación trae la fase de sus cultivos, el próximo cambio y los sensores opcionales
+  (`sustrato`, `deposito`).
 - Actualización en vivo sin recargar: las pantallas con datos en vivo (portada, estaciones,
   ficha de una estación y de su placa, «Cómo va» de un cultivo) se refrescan cuando el
   servidor avisa por un flujo de eventos (`GET /api/eventos`, solo con sesión) de una

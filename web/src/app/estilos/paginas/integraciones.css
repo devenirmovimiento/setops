@@ -1,0 +1,49 @@
+/* 5. Páginas · Integraciones (`/sistema/integraciones`): la configuración generada para Home
+   Assistant y Prometheus, cada bloque con «Copiar» y «Descargar». */
+
+.integracion-subtitulo {
+  margin-top: var(--espacio-6);
+}
+
+.integracion-pasos {
+  margin: 0 0 var(--espacio-5);
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.integracion-bloque {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: 0 0 var(--espacio-6);
+}
+
+.integracion-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.integracion-cabecera h3 {
+  margin: 0;
+  font-size: var(--letra-base);
+}
+
+.integracion-codigo {
+  margin: 0;
+  max-height: 28rem;
+  overflow: auto;
+  padding: var(--espacio-4) var(--espacio-5);
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pequeno);
+  font-size: var(--letra-pequena);
+  line-height: 1.45;
+}
+
+.integracion-codigo:focus-visible {
+  outline: 2px solid var(--musgo);
+  outline-offset: 2px;
+}
