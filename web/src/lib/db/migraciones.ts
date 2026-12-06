@@ -554,6 +554,30 @@ export const MIGRACIONES: Migracion[] = [
                   AND l.ts >= lecturas_hora.hora AND l.ts < lecturas_hora.hora + 3600);
     `,
   },
+  {
+    id: 27,
+    nombre: "consumo de las salidas",
+    sql: `
+      -- Actividad de los actuadores, agua y energía (src/lib/actividad.ts). Lo que gasta cada
+      -- salida de cada caja, puesto a mano en la ficha de la placa: la potencia en vatios y,
+      -- en los atomizadores, el caudal de niebla en ml/h. Solo lo usa la web para estimar
+      -- energía y agua; la placa no lo sabe. NULL = sin poner. Se borra con la estación.
+      CREATE TABLE consumo_salidas (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        salida TEXT NOT NULL CHECK (salida IN ('atomizador_a', 'atomizador_b', 'ventilador', 'calentador')),
+        potencia_w REAL CHECK (potencia_w IS NULL OR (potencia_w > 0 AND potencia_w <= 5000)),
+        caudal_ml_h REAL CHECK (caudal_ml_h IS NULL OR (caudal_ml_h > 0 AND caudal_ml_h <= 10000)),
+        PRIMARY KEY (estacion_id, salida)
+      );
+      -- Carga del ventilador en el minuto (0–1): la fracción encendido por la potencia del
+      -- PWM a la que giraba (actuadores.ventilador.potencia_pct / 100). Igual a ventilador_on
+      -- si va a todo o nada. NULL en las filas anteriores y en las recuperadas de la placa:
+      -- entonces se toma ventilador_on.
+      ALTER TABLE lecturas ADD COLUMN ventilador_carga REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ventilador_carga_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ventilador_carga_n INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 /**

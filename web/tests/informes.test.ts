@@ -7,6 +7,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { consumoVacio } from "@/lib/actividad";
+import { guardarConsumo, guardarPrecioKwh } from "@/lib/actividad-datos";
 import type { Canal, Notificacion } from "@/lib/canales-alerta";
 import { canalNtfy } from "@/lib/canales-alerta";
 import { anotar, cerrarCultivo, crearCultivo } from "@/lib/cultivos";
@@ -180,6 +182,25 @@ describe("informeSemanal y su texto", () => {
       estacion: { id: 1, nombre: "caja1", mac: "AA:BB:CC:DD:EE:01" },
       informe: { semana: "2026-W48", ruta: "/informes?semana=2026-W48" },
     });
+  });
+
+  it("resume la actividad de las salidas y, con su consumo puesto, el agua y la energía estimadas", () => {
+    const s = semana();
+    sembrarSemana(s.desde_s, s.hasta_s);
+    const sin = informeSemanal(1, s, { db, zona: MADRID, ahora_s: despues })!;
+    expect(sin.actividad?.lineas[0]).toMatch(/^Atomizador A: 3 d 12 h encendido, \d+ encendidos, 50 % del tiempo$/);
+    expect(sin.actividad?.energia_kwh).toBeNull();
+    expect(textoInforme(sin).mensaje).not.toContain("Estimado");
+
+    guardarConsumo(1, { ...consumoVacio(), atomizador_a: { potencia_w: 2, caudal_ml_h: 300 } }, db);
+    guardarPrecioKwh(0.2, db);
+    const con = informeSemanal(1, s, { db, zona: MADRID, ahora_s: despues })!;
+    // 84 h de atomizador: a 2 W, 0,168 kWh; a 300 ml/h, 25,2 L.
+    expect(con.actividad?.energia_kwh).toBeCloseTo(0.168);
+    expect(con.actividad?.agua_l).toBeCloseTo(25.2);
+    expect(textoInforme(con).mensaje.split("\n")).toContain(
+      "Estimado: ≈ 0,17 kWh (unos 0,03 de electricidad), ≈ 25,2 L de agua, con Atomizador A a 2 W y 300 ml/h.",
+    );
   });
 
   it("sin datos ni cultivo, y con un cultivo cerrado a mitad de semana", () => {

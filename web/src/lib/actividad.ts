@@ -1,0 +1,556 @@
+// Actividad de los actuadores, agua y energía: cuánto trabaja cada salida de una caja
+// (tiempo encendida, encendidos, ciclo de trabajo y duración media de cada encendido), por
+// día y en total, y lo que gasta estimado con la potencia y el caudal que se ponen en la
+// ficha de la placa. Aquí solo están los cálculos, sin base de datos: lo que se lee de ella
+// está en src/lib/actividad-datos.ts.
+//
+// De dónde sale cada cifra:
+// - El histórico guarda, por minuto, la fracción de los sondeos en que cada salida estaba
+//   encendida (`<salida>_on`, 0–1) y, del ventilador, esa fracción por la potencia del PWM
+//   (`ventilador_carga`). Lo que la retención ya borró queda en las medias de cada hora
+//   (`lecturas_hora`), que dan el tiempo pero no los encendidos.
+// - Los encendidos se cuentan por minuto, como en las franjas de las gráficas
+//   (`resumenActividad`, src/lib/grafica.ts): un minuto con actividad que sigue a uno sin
+//   ella, sin dato o a un hueco. Dos encendidos dentro del mismo minuto, o en minutos
+//   seguidos, cuentan como uno; uno que atraviesa un hueco cuenta como dos.
+// - El ciclo de trabajo es el tiempo encendida entre el tiempo con dato: los huecos (caja o
+//   web apagadas) no cuentan ni a favor ni en contra.
+// - Energía = potencia × tiempo encendida (el ventilador, × la potencia del PWM a la que
+//   giraba, proporcional: una estimación por arriba). Agua = caudal × tiempo encendido de
+//   cada atomizador. Todo es una estimación y se presenta con su dato de partida.
+
+import { IDS_ACTUADOR, NOMBRES_ACTUADOR, type IdActuador } from "./api-estacion/tipos";
+import { duracion } from "./duracion";
+import { instanteLocal, partesLocales } from "./zona-horaria";
+
+/** Las salidas que llevan agua: las únicas con caudal. */
+export const ATOMIZADORES = ["atomizador_a", "atomizador_b"] as const satisfies readonly IdActuador[];
+
+export function esAtomizador(id: IdActuador): boolean {
+  return (ATOMIZADORES as readonly IdActuador[]).includes(id);
+}
+
+// --- Consumo de cada salida (lo que se pone a mano) ----------------------------------------
+
+export interface ConsumoSalida {
+  /** Vatios con la salida encendida (el ventilador, a plena potencia). `null` = sin poner. */
+  potencia_w: number | null;
+  /** Solo atomizadores: mililitros de agua por hora encendido. `null` = sin poner. */
+  caudal_ml_h: number | null;
+}
+
+export type ConsumoSalidas = Record<IdActuador, ConsumoSalida>;
+
+export function consumoVacio(): ConsumoSalidas {
+  return Object.fromEntries(IDS_ACTUADOR.map((id) => [id, { potencia_w: null, caudal_ml_h: null }])) as ConsumoSalidas;
+}
+
+/** Límites de lo que se acepta (los mismos que los CHECK de la migración 27). */
+export const POTENCIA_MAXIMA_W = 5_000;
+export const CAUDAL_MAXIMO_ML_H = 10_000;
+/** Precio del kWh: de 0 a este valor, en la moneda que se use. */
+export const PRECIO_MAXIMO_KWH = 100;
+
+/**
+ * Lee un número positivo de un campo de formulario: vacío = `null` (sin poner). Acepta la
+ * coma decimal. Devuelve el mensaje si no vale.
+ */
+export function leerPositivo(
+  texto: string,
+  maximo: number,
+  que: string,
+): { ok: true; valor: number | null } | { ok: false; mensaje: string } {
+  const limpio = texto.trim();
+  if (!limpio) return { ok: true, valor: null };
+  const valor = Number(limpio.replace(",", "."));
+  if (!Number.isFinite(valor) || valor <= 0 || valor > maximo) {
+    return { ok: false, mensaje: `${que}: tiene que ser un número mayor que 0 y de ${maximo.toLocaleString("es-ES")} como mucho, o vacío.` };
+  }
+  return { ok: true, valor };
+}
+
+/** ¿Hay algo puesto con lo que estimar energía o agua? */
+export function hayConsumo(consumo: ConsumoSalidas): boolean {
+  return IDS_ACTUADOR.some((id) => consumo[id].potencia_w !== null || consumo[id].caudal_ml_h !== null);
+}
+
+// --- Filas del histórico --------------------------------------------------------------------
+
+/** Una fila del histórico vista por la actividad: un minuto, o una hora ya resumida. */
+export interface FilaActividad {
+  /** Segundos Unix: el minuto, o el inicio de la hora. */
+  t: number;
+  /** Fila por minuto (cuenta encendidos) o resumen de una hora (solo tiempos). */
+  minuto: boolean;
+  /** Fracción media encendida de cada salida (0–1); `null` sin dato. */
+  on: Record<IdActuador, number | null>;
+  /** Minutos con dato de cada salida (en una fila por minuto, 1 o 0). */
+  n: Record<IdActuador, number>;
+  /** Carga media del ventilador (encendido × potencia del PWM, 0–1) y en cuántos minutos se guardó. */
+  carga: number | null;
+  cargaN: number;
+  /** Minutos con algún atomizador encendido (lo que gasta el depósito, src/lib/mantenimiento.ts). */
+  atomizadorAlguno: number;
+  /**
+   * Minutos en que la variable de cada salida pedía encenderla: humedad por debajo de su
+   * banda (atomizadores), CO₂ por encima del máximo (ventilador), temperatura por debajo de
+   * su banda (calentador). En una hora resumida, con sus medias.
+   */
+  pide: Record<IdActuador, number>;
+}
+
+// --- Cifras ---------------------------------------------------------------------------------
+
+export interface CifrasSalida {
+  /** Segundos encendida (suma de las fracciones). */
+  encendido_s: number;
+  /** Segundos con dato de esta salida. */
+  con_dato_s: number;
+  /** Parte del tiempo con dato en que estuvo encendida (0–1); `null` sin dato. */
+  ciclo: number | null;
+  /** Encendidos contados por minuto; `null` si no hay filas por minuto con dato. */
+  encendidos: number | null;
+  /** Parte del rato solo tiene medias horarias: los encendidos se cuentan del resto. */
+  encendidos_parcial: boolean;
+  /** Duración media de cada encendido (de las filas por minuto); `null` sin encendidos. */
+  media_s: number | null;
+  /** Segundos equivalentes a plena potencia (el ventilador con PWM); igual a `encendido_s` en las demás. */
+  carga_s: number;
+  /** Segundos en que su variable la pedía (ver `FilaActividad.pide`). */
+  pedido_s: number;
+  /** Estimaciones: `null` sin potencia o sin caudal puestos. */
+  energia_kwh: number | null;
+  agua_l: number | null;
+}
+
+export interface Acumulado {
+  salidas: Record<IdActuador, CifrasSalida>;
+  /** Suma de las salidas con potencia; `null` si ninguna la tiene. */
+  energia_kwh: number | null;
+  /** Suma de los atomizadores con caudal; `null` si ninguno lo tiene. */
+  agua_l: number | null;
+  /** Energía por el precio del kWh; `null` sin precio o sin energía. */
+  coste: number | null;
+  /** Segundos con algún atomizador encendido. */
+  atomizador_alguno_s: number;
+}
+
+export interface DiaActividad extends Acumulado {
+  /** `AAAA-MM-DD` del reloj de la zona. */
+  dia: string;
+  /** El día recortado al periodo: `[desde_s, hasta_s)`. */
+  desde_s: number;
+  hasta_s: number;
+}
+
+export type TipoSenal = "sin_parar" | "sin_encender";
+
+/** Algo que destacar: una salida que no paró en un día entero, o que no se encendió cuando debía. */
+export interface SenalActividad {
+  salida: IdActuador;
+  tipo: TipoSenal;
+  /** El día, en `sin_parar`. */
+  dia?: string;
+  texto: string;
+}
+
+export interface ResumenActividad {
+  desde_s: number;
+  hasta_s: number;
+  total: Acumulado;
+  dias: DiaActividad[];
+  /** Salidas con algún dato en el periodo (instaladas), en el orden de siempre. */
+  salidas: IdActuador[];
+  senales: SenalActividad[];
+  /** Parte del periodo sale de medias horarias (la retención borró sus minutos). */
+  recortado: boolean;
+  consumo: ConsumoSalidas;
+  precio_kwh: number | null;
+}
+
+/** Un día seguido con más de este tiempo con dato y encendida al menos el 99 % «no paró». */
+export const DIA_COMPLETO_S = 20 * 3_600;
+/** Tiempo con dato mínimo para decir que una salida «no se encendió nunca». */
+export const MINIMO_SIN_ENCENDER_S = 6 * 3_600;
+/** Y su variable tiene que haberla pedido al menos este rato. */
+export const MINIMO_PEDIDO_S = 30 * 60;
+/** Dos filas por minuto con más separación que esta no son seguidas: hay un hueco. */
+const SEGUIDO_S = 90;
+
+interface Contador {
+  encendido_s: number;
+  con_dato_s: number;
+  encendidos: number;
+  conMinutos: boolean;
+  conHoras: boolean;
+  /** Segundos encendida en las filas por minuto: los que reparten los encendidos. */
+  encendidoMinutos_s: number;
+  carga_s: number;
+  pedido_s: number;
+}
+
+const contadorVacio = (): Contador => ({
+  encendido_s: 0,
+  con_dato_s: 0,
+  encendidos: 0,
+  conMinutos: false,
+  conHoras: false,
+  encendidoMinutos_s: 0,
+  carga_s: 0,
+  pedido_s: 0,
+});
+
+interface Cubo {
+  salidas: Record<IdActuador, Contador>;
+  alguno_s: number;
+}
+
+const cuboVacio = (): Cubo => ({
+  salidas: Object.fromEntries(IDS_ACTUADOR.map((id) => [id, contadorVacio()])) as Record<IdActuador, Contador>,
+  alguno_s: 0,
+});
+
+/** Energía (kWh) y agua (L) de una salida con su consumo. */
+function estimar(id: IdActuador, c: { encendido_s: number; carga_s: number }, consumo: ConsumoSalida) {
+  const energia_kwh = consumo.potencia_w === null ? null : (consumo.potencia_w * c.carga_s) / 3_600_000;
+  const agua_l = consumo.caudal_ml_h === null || !esAtomizador(id) ? null : (consumo.caudal_ml_h * c.encendido_s) / 3_600_000;
+  return { energia_kwh, agua_l };
+}
+
+function sumaONull(valores: (number | null)[]): number | null {
+  const con = valores.filter((v): v is number => v !== null);
+  return con.length === 0 ? null : con.reduce((s, v) => s + v, 0);
+}
+
+function cerrar(cubo: Cubo, consumo: ConsumoSalidas, precio_kwh: number | null): Acumulado {
+  const salidas = Object.fromEntries(
+    IDS_ACTUADOR.map((id) => {
+      const c = cubo.salidas[id];
+      const encendidos = c.conMinutos ? c.encendidos : null;
+      const cifras: CifrasSalida = {
+        encendido_s: c.encendido_s,
+        con_dato_s: c.con_dato_s,
+        ciclo: c.con_dato_s > 0 ? Math.min(1, c.encendido_s / c.con_dato_s) : null,
+        encendidos,
+        encendidos_parcial: c.conMinutos && c.conHoras,
+        media_s: encendidos ? c.encendidoMinutos_s / encendidos : null,
+        carga_s: c.carga_s,
+        pedido_s: c.pedido_s,
+        ...estimar(id, c, consumo[id]),
+      };
+      return [id, cifras];
+    }),
+  ) as Record<IdActuador, CifrasSalida>;
+  const energia_kwh = sumaONull(IDS_ACTUADOR.map((id) => salidas[id].energia_kwh));
+  return {
+    salidas,
+    energia_kwh,
+    agua_l: sumaONull(IDS_ACTUADOR.map((id) => salidas[id].agua_l)),
+    coste: energia_kwh === null || precio_kwh === null ? null : energia_kwh * precio_kwh,
+    atomizador_alguno_s: cubo.alguno_s,
+  };
+}
+
+/** `AAAA-MM-DD` del día local de `t_s`. */
+export function diaLocal(t_s: number, zona: string): string {
+  const p = partesLocales(t_s, zona);
+  return `${p.anio}-${String(p.mes).padStart(2, "0")}-${String(p.dia).padStart(2, "0")}`;
+}
+
+/** Los días locales que toca `[desde_s, hasta_s)`, cada uno recortado al periodo. */
+export function diasDelPeriodo(desde_s: number, hasta_s: number, zona: string): { dia: string; desde_s: number; hasta_s: number }[] {
+  const dias: { dia: string; desde_s: number; hasta_s: number }[] = [];
+  let t = desde_s;
+  while (t < hasta_s) {
+    const p = partesLocales(t, zona);
+    const fin = instanteLocal(p.anio, p.mes, p.dia + 1, 0, zona);
+    dias.push({ dia: diaLocal(t, zona), desde_s: t, hasta_s: Math.min(fin, hasta_s) });
+    t = fin;
+  }
+  return dias;
+}
+
+export interface OpcionesActividad {
+  desde_s: number;
+  hasta_s: number;
+  zona: string;
+  consumo?: ConsumoSalidas;
+  precio_kwh?: number | null;
+}
+
+/**
+ * Cuánto trabajó cada salida en `[desde_s, hasta_s)`, por día local y en total, con las
+ * señales que destacar. `filas` en cualquier orden; las que caen fuera del periodo se
+ * ignoran (una hora resumida cuenta en el día en que empieza).
+ */
+export function calcularActividad(filas: FilaActividad[], opciones: OpcionesActividad): ResumenActividad {
+  const { desde_s, hasta_s, zona } = opciones;
+  const consumo = opciones.consumo ?? consumoVacio();
+  const precio_kwh = opciones.precio_kwh ?? null;
+  const dias = diasDelPeriodo(desde_s, hasta_s, zona);
+  const cubos = new Map(dias.map((d) => [d.dia, cuboVacio()]));
+  const total = cuboVacio();
+  const ordenadas = filas.filter((f) => f.t >= desde_s - 3_599 && f.t < hasta_s).sort((a, b) => a.t - b.t);
+
+  // Por salida: si la fila por minuto anterior tenía actividad y cuándo fue.
+  const anterior = Object.fromEntries(IDS_ACTUADOR.map((id) => [id, { encendido: false, t: null as number | null }])) as Record<
+    IdActuador,
+    { encendido: boolean; t: number | null }
+  >;
+  let recortado = false;
+
+  for (const f of ordenadas) {
+    const cubo = cubos.get(diaLocal(Math.max(f.t, desde_s), zona));
+    const destinos = cubo ? [total, cubo] : [total];
+    if (!f.minuto) recortado = true;
+    for (const d of destinos) d.alguno_s += f.atomizadorAlguno * 60;
+    for (const id of IDS_ACTUADOR) {
+      const on = f.on[id];
+      const n = f.n[id];
+      const pedido = f.pide[id] * 60;
+      for (const d of destinos) d.salidas[id].pedido_s += pedido;
+      if (on === null || n <= 0) {
+        if (f.minuto) anterior[id] = { encendido: false, t: null };
+        continue;
+      }
+      const encendido_s = on * n * 60;
+      // El ventilador con PWM gasta según su potencia; sin la carga guardada, todo o nada.
+      const carga_s = id === "ventilador" && f.carga !== null && f.cargaN >= n ? f.carga * f.cargaN * 60 : encendido_s;
+      let nuevo = false;
+      if (f.minuto) {
+        const a = anterior[id];
+        const seguido = a.t !== null && f.t - a.t <= SEGUIDO_S;
+        nuevo = on > 0 && !(seguido && a.encendido);
+        anterior[id] = { encendido: on > 0, t: f.t };
+      }
+      for (const d of destinos) {
+        const c = d.salidas[id];
+        c.encendido_s += encendido_s;
+        c.con_dato_s += n * 60;
+        c.carga_s += carga_s;
+        if (f.minuto) {
+          c.conMinutos = true;
+          c.encendidoMinutos_s += encendido_s;
+          if (nuevo) c.encendidos += 1;
+        } else {
+          c.conHoras = true;
+        }
+      }
+    }
+  }
+
+  const resumenDias: DiaActividad[] = dias.map((d) => ({ ...d, ...cerrar(cubos.get(d.dia)!, consumo, precio_kwh) }));
+  const acumulado = cerrar(total, consumo, precio_kwh);
+  const salidas = IDS_ACTUADOR.filter((id) => acumulado.salidas[id].con_dato_s > 0);
+  return {
+    desde_s,
+    hasta_s,
+    total: acumulado,
+    dias: resumenDias,
+    salidas,
+    senales: senalesActividad(acumulado, resumenDias, salidas),
+    recortado,
+    consumo,
+    precio_kwh,
+  };
+}
+
+/** Lo que pide cada salida, para el texto de «no se encendió». */
+const POR_QUE_PIDE: Record<IdActuador, string> = {
+  atomizador_a: "la humedad estuvo por debajo de su consigna",
+  atomizador_b: "la humedad estuvo por debajo de su consigna",
+  ventilador: "el CO₂ estuvo por encima de su máximo",
+  calentador: "la temperatura estuvo por debajo de su consigna",
+};
+
+/** Fecha corta de un día `AAAA-MM-DD`: «3 dic». */
+export function textoDia(dia: string): string {
+  const [a, m, d] = dia.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d)).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
+}
+
+/**
+ * Lo que se destaca: una salida que no paró en todo un día (con el día casi entero con
+ * dato), o que no se encendió en todo el periodo aunque su variable la pedía un buen rato.
+ */
+export function senalesActividad(total: Acumulado, dias: DiaActividad[], salidas: IdActuador[]): SenalActividad[] {
+  const senales: SenalActividad[] = [];
+  for (const id of salidas) {
+    const nombre = NOMBRES_ACTUADOR[id];
+    const sinParar = dias.filter((d) => {
+      const c = d.salidas[id];
+      return c.con_dato_s >= DIA_COMPLETO_S && c.encendido_s >= 0.99 * c.con_dato_s;
+    });
+    for (const d of sinParar) {
+      senales.push({ salida: id, tipo: "sin_parar", dia: d.dia, texto: `${nombre}: no paró en todo el ${textoDia(d.dia)}.` });
+    }
+    const t = total.salidas[id];
+    if (t.con_dato_s >= MINIMO_SIN_ENCENDER_S && t.encendido_s === 0 && t.pedido_s >= MINIMO_PEDIDO_S) {
+      senales.push({
+        salida: id,
+        tipo: "sin_encender",
+        texto: `${nombre}: no se encendió en todo el periodo, aunque ${POR_QUE_PIDE[id]} durante ${duracion(t.pedido_s)}.`,
+      });
+    }
+  }
+  return senales;
+}
+
+// --- Depósito ------------------------------------------------------------------------------
+
+/**
+ * Cuánto dura el depósito al ritmo del periodo. `deposito_h` son las horas de atomizador
+ * que aguanta (lo que se pone en Mantenimiento, `duracionDeposito` de
+ * src/lib/mantenimiento.ts): aquí no se vuelve a calcular, solo se pasa a días con las
+ * horas de atomizador al día del periodo. `null` sin ese dato, sin uso o sin días con dato.
+ */
+export function duracionDelDeposito(
+  deposito_h: number | null,
+  alguno_s: number,
+  con_dato_s: number,
+): { horasAlDia: number; dias: number } | null {
+  if (deposito_h === null || con_dato_s <= 0 || alguno_s <= 0) return null;
+  const horasAlDia = alguno_s / 3_600 / (con_dato_s / 86_400);
+  return { horasAlDia, dias: deposito_h / horasAlDia };
+}
+
+// --- Reparto por cultivo --------------------------------------------------------------------
+
+export interface EstanciaCultivo {
+  cultivo_id: number;
+  estacion_id: number;
+  desde: number;
+  /** `null` = sigue en la caja. */
+  hasta: number | null;
+}
+
+/** Un rato de un cultivo en una caja y entre cuántos cultivos (él incluido) se reparte. */
+export interface PiezaCultivo {
+  estacion_id: number;
+  desde_s: number;
+  hasta_s: number;
+  compartida: number;
+}
+
+/**
+ * Los ratos de un cultivo en `[desde_s, hasta_s)`, cada uno con los cultivos que había a la
+ * vez en la misma caja. Lo que gasta una caja se reparte a partes iguales entre los que la
+ * comparten en cada momento: así, la suma por cultivo nunca pasa de lo que gastó la caja.
+ * `ahora_s` cierra las estancias en curso.
+ */
+export function piezasDeCultivo(
+  cultivoId: number,
+  estancias: EstanciaCultivo[],
+  desde_s: number,
+  hasta_s: number,
+  ahora_s: number,
+): PiezaCultivo[] {
+  const fin = (e: EstanciaCultivo) => Math.min(e.hasta ?? ahora_s, hasta_s);
+  const piezas: PiezaCultivo[] = [];
+  for (const e of estancias.filter((x) => x.cultivo_id === cultivoId)) {
+    const d = Math.max(e.desde, desde_s);
+    const h = fin(e);
+    if (h <= d) continue;
+    const vecinas = estancias.filter((x) => x.estacion_id === e.estacion_id && x.desde < h && (x.hasta ?? ahora_s) > d);
+    const cortes = [...new Set([d, h, ...vecinas.flatMap((x) => [x.desde, x.hasta ?? ahora_s]).filter((t) => t > d && t < h)])].sort(
+      (a, b) => a - b,
+    );
+    for (let i = 0; i + 1 < cortes.length; i++) {
+      const [a, b] = [cortes[i], cortes[i + 1]];
+      const medio = (a + b) / 2;
+      const compartida = new Set(vecinas.filter((x) => x.desde <= medio && (x.hasta ?? ahora_s) > medio).map((x) => x.cultivo_id)).size;
+      const ultima = piezas.at(-1);
+      if (ultima && ultima.estacion_id === e.estacion_id && ultima.hasta_s === a && ultima.compartida === compartida) {
+        ultima.hasta_s = b;
+      } else {
+        piezas.push({ estacion_id: e.estacion_id, desde_s: a, hasta_s: b, compartida: Math.max(1, compartida) });
+      }
+    }
+  }
+  return piezas;
+}
+
+/** Lo que le toca a un cultivo: la suma de cada rato dividida entre los que compartían la caja. */
+export interface ConsumoCultivo {
+  energia_kwh: number | null;
+  agua_l: number | null;
+  coste: number | null;
+  /** Horas encendida de cada salida, sin repartir (lo que trabajó la caja mientras estaba él). */
+  encendido_s: Record<IdActuador, number>;
+  /** Algún rato se compartió con otro cultivo. */
+  compartido: boolean;
+}
+
+export function repartirConsumo(partes: { pieza: PiezaCultivo; total: Acumulado }[]): ConsumoCultivo {
+  const parte = (v: number | null, k: number) => (v === null ? null : v / k);
+  const energia_kwh = sumaONull(partes.map((p) => parte(p.total.energia_kwh, p.pieza.compartida)));
+  const coste = sumaONull(partes.map((p) => parte(p.total.coste, p.pieza.compartida)));
+  return {
+    energia_kwh,
+    agua_l: sumaONull(partes.map((p) => parte(p.total.agua_l, p.pieza.compartida))),
+    coste,
+    encendido_s: Object.fromEntries(
+      IDS_ACTUADOR.map((id) => [id, partes.reduce((s, p) => s + p.total.salidas[id].encendido_s, 0)]),
+    ) as Record<IdActuador, number>,
+    compartido: partes.some((p) => p.pieza.compartida > 1),
+  };
+}
+
+// --- Textos ----------------------------------------------------------------------------------
+
+function numero(v: number, decimales: number): string {
+  return v.toLocaleString("es-ES", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+}
+
+/** «0,42 kWh», «12 Wh» si es poco. */
+export function textoEnergia(kwh: number): string {
+  if (kwh > 0 && kwh < 0.1) return `${numero(kwh * 1000, kwh * 1000 < 10 ? 1 : 0)} Wh`;
+  return `${numero(kwh, kwh < 10 ? 2 : 1)} kWh`;
+}
+
+/** «1,3 L», «250 ml» si es poco. */
+export function textoAgua(litros: number): string {
+  if (litros > 0 && litros < 1) return `${numero(litros * 1000, 0)} ml`;
+  return `${numero(litros, litros < 10 ? 2 : 1)} L`;
+}
+
+/** «0,12» (sin moneda: el precio se pone en la que se use). */
+export function textoCoste(coste: number): string {
+  return numero(coste, 2);
+}
+
+/** «1 h 20 min», o «0 min» si no estuvo encendida. */
+export function textoTiempo(s: number): string {
+  return s <= 0 ? "0 min" : duracion(s);
+}
+
+/** «a 24 W», «a 24 W a plena potencia» (ventilador) o «a 300 ml/h»: el dato del que sale una estimación. */
+export function datoDePartida(id: IdActuador, consumo: ConsumoSalida, que: "energia" | "agua"): string | null {
+  if (que === "energia") {
+    if (consumo.potencia_w === null) return null;
+    return `a ${numero(consumo.potencia_w, consumo.potencia_w % 1 === 0 ? 0 : 1)} W${id === "ventilador" ? " a plena potencia, proporcional a la del PWM" : ""}`;
+  }
+  if (consumo.caudal_ml_h === null || !esAtomizador(id)) return null;
+  return `a ${numero(consumo.caudal_ml_h, consumo.caudal_ml_h % 1 === 0 ? 0 : 1)} ml/h`;
+}
+
+/** Los datos de partida de todas las salidas con alguno, en una frase: «Atomizador A a 2 W y 300 ml/h; …». */
+export function datosDePartida(consumo: ConsumoSalidas, salidas: readonly IdActuador[] = IDS_ACTUADOR): string {
+  return salidas
+    .map((id) => {
+      const partes = [datoDePartida(id, consumo[id], "energia"), datoDePartida(id, consumo[id], "agua")?.replace(/^a /, "")].filter(
+        (p): p is string => p !== null && p !== undefined,
+      );
+      return partes.length > 0 ? `${NOMBRES_ACTUADOR[id]} ${partes.join(" y ")}` : null;
+    })
+    .filter((p): p is string => p !== null)
+    .join("; ");
+}
+
+/** «2 h 5 min encendido, 14 encendidos, 9 % del tiempo»: una salida en una línea de texto. */
+export function lineaSalida(id: IdActuador, c: CifrasSalida): string {
+  const partes = [`${textoTiempo(c.encendido_s)} encendido`];
+  if (c.encendidos !== null) partes.push(`${c.encendidos} ${c.encendidos === 1 ? "encendido" : "encendidos"}${c.encendidos_parcial ? " (de lo que queda por minuto)" : ""}`);
+  if (c.ciclo !== null) partes.push(`${numero(c.ciclo * 100, c.ciclo > 0 && c.ciclo < 0.01 ? 1 : 0)} % del tiempo`);
+  return `${NOMBRES_ACTUADOR[id]}: ${partes.join(", ")}`;
+}

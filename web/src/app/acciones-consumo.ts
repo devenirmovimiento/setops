@@ -1,0 +1,89 @@
+"use server";
+
+// Acciones del consumo de las salidas (src/lib/actividad.ts): la potencia y el caudal de
+// cada salida de una caja (ficha de la placa, /placas/<id>#consumo) y el precio del kWh
+// (/sistema#consumo). Solo tocan la base de la web: la placa no los sabe.
+
+import { revalidatePath } from "next/cache";
+import { CAUDAL_MAXIMO_ML_H, POTENCIA_MAXIMA_W, PRECIO_MAXIMO_KWH, consumoVacio, esAtomizador, leerPositivo } from "@/lib/actividad";
+import { guardarConsumo, guardarPrecioKwh } from "@/lib/actividad-datos";
+import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
+import { buscarEstacion } from "@/lib/estaciones";
+import { exigirSesion } from "@/lib/sesion-servidor";
+
+export interface EstadoAccionConsumo {
+  ok: boolean;
+  mensaje: string;
+  errores: { campo: string; mensaje: string }[];
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+function respuesta(ok: boolean, mensaje: string, errores: { campo: string; mensaje: string }[] = []): EstadoAccionConsumo {
+  return { ok, mensaje, errores, marca: Date.now() };
+}
+
+function revalidar() {
+  revalidatePath("/placas/[id]", "page");
+  revalidatePath("/estaciones/[id]", "page");
+  revalidatePath("/graficas");
+  revalidatePath("/informes");
+}
+
+/** Guarda la potencia (W) de cada salida y el caudal (ml/h) de los atomizadores. Todo o nada. */
+export async function guardarConsumoSalidas(_previo: EstadoAccionConsumo | null, datos: FormData): Promise<EstadoAccionConsumo> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const consumo = consumoVacio();
+  const errores: { campo: string; mensaje: string }[] = [];
+  for (const salida of IDS_ACTUADOR) {
+    const nombre = NOMBRES_ACTUADOR[salida];
+    const potencia = leerPositivo(String(datos.get(`potencia_${salida}`) ?? ""), POTENCIA_MAXIMA_W, `Potencia de ${nombre}`);
+    if (potencia.ok) consumo[salida].potencia_w = potencia.valor;
+    else errores.push({ campo: `potencia_${salida}`, mensaje: potencia.mensaje });
+    if (esAtomizador(salida)) {
+      const caudal = leerPositivo(String(datos.get(`caudal_${salida}`) ?? ""), CAUDAL_MAXIMO_ML_H, `Caudal de ${nombre}`);
+      if (caudal.ok) consumo[salida].caudal_ml_h = caudal.valor;
+      else errores.push({ campo: `caudal_${salida}`, mensaje: caudal.mensaje });
+    }
+  }
+  if (errores.length > 0) return respuesta(false, "Revisa los campos marcados; no se ha guardado nada.", errores);
+  try {
+    if (!guardarConsumo(estacion.id, consumo)) return respuesta(false, "Esa estación ya no está dada de alta.");
+  } catch (e) {
+    console.error(`[setops] No se ha podido guardar el consumo: ${(e as Error).message}`);
+    return respuesta(false, "No se ha guardado nada por un error de la web.");
+  }
+  revalidar();
+  return respuesta(true, `Guardado. La actividad de «${estacion.nombre}» estima ya con estos datos, también hacia atrás.`);
+}
+
+/** Guarda el precio del kWh (vacío = sin precio: no se calcula el coste). */
+export async function guardarPrecio(_previo: EstadoAccionConsumo | null, datos: FormData): Promise<EstadoAccionConsumo> {
+  await exigirSesion();
+  const texto = String(datos.get("precio_kwh") ?? "").trim();
+  let precio: number | null = null;
+  if (texto) {
+    const valor = Number(texto.replace(",", "."));
+    if (!Number.isFinite(valor) || valor < 0 || valor > PRECIO_MAXIMO_KWH) {
+      return respuesta(false, `No se ha guardado: el precio tiene que ser un número de 0 a ${PRECIO_MAXIMO_KWH}, o vacío.`, [
+        { campo: "precio_kwh", mensaje: `De 0 a ${PRECIO_MAXIMO_KWH}, o vacío.` },
+      ]);
+    }
+    precio = valor;
+  }
+  try {
+    guardarPrecioKwh(precio);
+  } catch (e) {
+    console.error(`[setops] No se ha podido guardar el precio del kWh: ${(e as Error).message}`);
+    return respuesta(false, "No se ha guardado nada por un error de la web.");
+  }
+  revalidar();
+  revalidatePath("/sistema");
+  return respuesta(
+    true,
+    precio === null ? "Guardado: sin precio, la actividad no calcula el coste." : `Guardado: ${precio.toLocaleString("es-ES")} por kWh.`,
+  );
+}

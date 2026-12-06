@@ -21,6 +21,7 @@ import {
   type Parametros,
   type Ventana,
 } from "@/lib/explorador";
+import { cargarActividadExplorador } from "@/lib/actividad-datos";
 import { cargarExplorador, type DatosExplorador } from "@/lib/explorador-datos";
 import { fechaHora } from "@/lib/grafica";
 import { RANGOS_HISTORICO } from "@/lib/historico";
@@ -29,6 +30,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { Vacio } from "../componentes/compartidos";
 import { GraficaExplorador } from "../componentes/grafica-explorador";
 import { Migas } from "../componentes/migas";
+import { SeccionActividad } from "./actividad";
 import { SeccionPatrones } from "./patrones";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +48,15 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   const zona = zonaHoraria();
   const parametros = await searchParams;
   const cultivos = listarCultivos();
+  if (leerEstado(parametros).tipo === "actividad") {
+    const actividad = cargarActividadExplorador(parametros, { zona });
+    return (
+      <>
+        <Cabecera datos={actividad} cultivos={cultivos} />
+        {actividad.estaciones.length > 0 ? <SeccionActividad datos={actividad} zona={zona} /> : null}
+      </>
+    );
+  }
   if (leerEstado(parametros).tipo !== "lineas") {
     const patrones = cargarPatrones(parametros, { zona });
     return (
@@ -262,6 +273,7 @@ function Cabecera({
               <p className="meta">
                 El mapa de calor y la distribución enseñan lo que una línea esconde: lo que se repite a la misma hora y
                 cuánto tiempo pasa la caja en cada valor. Los hay de humedad, temperatura, CO₂ y déficit de presión de vapor.
+                La actividad cuenta, por día, cuánto trabajó cada salida y el agua y la energía que gastó (estimadas).
               </p>
             </fieldset>
 
@@ -375,7 +387,10 @@ function Cabecera({
                 </label>
               </div>
               {patron ? (
-                <p className="meta">Las opciones de las cajas juntas o separadas, las marcas y la consigna son de las líneas.</p>
+                <p className="meta">
+                  Las opciones de las cajas juntas o separadas, las marcas y la consigna son de las líneas
+                  {estado.tipo === "actividad" ? "; las magnitudes no cuentan en la actividad" : ""}.
+                </p>
               ) : null}
             </fieldset>
 

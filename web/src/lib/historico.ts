@@ -61,17 +61,29 @@ export interface PuntoHistorico {
  */
 export type ActividadActuadores = Record<IdActuador, number | null>;
 
+/**
+ * La actividad de un minuto con la carga del ventilador: la fracción encendido por la
+ * potencia del PWM a la que giraba (0–1). Es lo que se guarda en `ventilador_carga` para
+ * estimar su energía (src/lib/actividad.ts). Sin ella (`undefined`), se guarda `NULL`.
+ */
+export type ActividadDelMinuto = ActividadActuadores & { ventilador_carga?: number | null };
+
 /** Muestras de los sondeos desde la última lectura guardada, para calcular la actividad. */
 export interface MuestrasActividad {
   /** Sondeos en que el actuador venía y estaba instalado. */
   vistos: Record<IdActuador, number>;
   /** De esos, en cuántos estaba encendido. */
   encendidos: Record<IdActuador, number>;
+  /**
+   * Suma de la potencia del ventilador (0–1) en esos sondeos: `potencia_pct / 100` si estaba
+   * encendido (1 si el firmware no la dice, que es todo o nada), 0 si apagado.
+   */
+  cargaVentilador: number;
 }
 
 export function muestrasVacias(): MuestrasActividad {
   const cero = () => Object.fromEntries(IDS_ACTUADOR.map((id) => [id, 0])) as Record<IdActuador, number>;
-  return { vistos: cero(), encendidos: cero() };
+  return { vistos: cero(), encendidos: cero(), cargaVentilador: 0 };
 }
 
 /** Suma a las muestras el estado de los actuadores de un sondeo. */
@@ -81,13 +93,19 @@ export function anotarMuestra(muestras: MuestrasActividad, estado: EstadoEstacio
     if (!a?.instalado) continue;
     muestras.vistos[id] += 1;
     if (a.encendido) muestras.encendidos[id] += 1;
+    if (id === "ventilador" && a.encendido) {
+      const pct = typeof a.potencia_pct === "number" && Number.isFinite(a.potencia_pct) ? a.potencia_pct : 100;
+      muestras.cargaVentilador += Math.min(100, Math.max(0, pct)) / 100;
+    }
   }
 }
 
-export function actividadDe(muestras: MuestrasActividad): ActividadActuadores {
-  return Object.fromEntries(
+export function actividadDe(muestras: MuestrasActividad): ActividadDelMinuto {
+  const actividad = Object.fromEntries(
     IDS_ACTUADOR.map((id) => [id, muestras.vistos[id] > 0 ? muestras.encendidos[id] / muestras.vistos[id] : null]),
   ) as ActividadActuadores;
+  const vistos = muestras.vistos.ventilador;
+  return { ...actividad, ventilador_carga: vistos > 0 ? muestras.cargaVentilador / vistos : null };
 }
 
 export function guardarLectura(
@@ -95,7 +113,7 @@ export function guardarLectura(
   estado: EstadoEstacion,
   consignas: Consignas | null,
   ts_s: number,
-  actividad: ActividadActuadores | null = null,
+  actividad: ActividadDelMinuto | null = null,
   db: DatabaseSync = dbCompartida(),
 ): void {
   const scd40 = estado.sensores.scd40;
@@ -103,8 +121,9 @@ export function guardarLectura(
     `INSERT INTO lecturas (estacion_id, ts, temperatura_c, humedad_pct, co2_ppm,
                            hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c, fallos,
                            atomizador_a_on, atomizador_b_on, ventilador_on, calentador_on,
-                           scd40_temperatura_c, scd40_humedad_pct, wifi_rssi_dbm, uptime_s, sustrato_c)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           scd40_temperatura_c, scd40_humedad_pct, wifi_rssi_dbm, uptime_s, sustrato_c,
+                           ventilador_carga)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     estacionId,
     Math.floor(ts_s),
@@ -128,6 +147,7 @@ export function guardarLectura(
     Math.floor(estado.uptime_s),
     // Solo si la sonda está bien: nunca su último valor.
     temperaturaSustrato(estado),
+    actividad?.ventilador_carga ?? null,
   );
 }
 
@@ -160,13 +180,18 @@ const VARIABLES = [...VARIABLES_EXTREMOS, ...VARIABLES_MEDIA] as const;
  */
 const VARIABLES_SOLO_HORA = ["wifi_rssi_dbm"] as const;
 const EXTREMOS_HORA = [...VARIABLES_EXTREMOS, ...VARIABLES_SOLO_HORA] as const;
+/**
+ * Lo que se resume por hora con solo la media sin ser una variable de las gráficas: la
+ * carga del ventilador, que lee la actividad de los actuadores (src/lib/actividad.ts).
+ */
+const MEDIAS_HORA = [...VARIABLES_MEDIA, "ventilador_carga"] as const;
 
 /** Columnas de `lecturas_hora` salvo `estacion_id` y `hora`, en el orden del SELECT de abajo. */
 const COLUMNAS_HORA = [
   "minutos",
   "fallos_max",
   ...EXTREMOS_HORA.flatMap((v) => [`${v}_media`, `${v}_min`, `${v}_max`, `${v}_n`]),
-  ...VARIABLES_MEDIA.flatMap((v) => [`${v}_media`, `${v}_n`]),
+  ...MEDIAS_HORA.flatMap((v) => [`${v}_media`, `${v}_n`]),
 ];
 
 /**
@@ -178,7 +203,7 @@ const SELECT_AGREGADO_HORARIO = `
   SELECT estacion_id, (ts / ${HORA_S}) * ${HORA_S} AS hora,
          COUNT(*) AS minutos, MAX(fallos) AS fallos_max,
          ${EXTREMOS_HORA.map((v) => `AVG(${v}) AS ${v}_media, MIN(${v}) AS ${v}_min, MAX(${v}) AS ${v}_max, COUNT(${v}) AS ${v}_n`).join(",\n         ")},
-         ${VARIABLES_MEDIA.map((v) => `AVG(${v}) AS ${v}_media, COUNT(${v}) AS ${v}_n`).join(",\n         ")}
+         ${MEDIAS_HORA.map((v) => `AVG(${v}) AS ${v}_media, COUNT(${v}) AS ${v}_n`).join(",\n         ")}
     FROM lecturas
    WHERE estacion_id = :estacion AND ts >= :desde AND ts < :hasta
    GROUP BY ts / ${HORA_S}`;

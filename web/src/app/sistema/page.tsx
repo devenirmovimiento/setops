@@ -9,7 +9,9 @@ import { DIAS_PAPELERA, contarPapelera } from "@/lib/papelera";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
 import { carpetaFirmware, firmwareDisponible } from "@/lib/firmware-disponible";
+import { leerPrecioKwh } from "@/lib/actividad-datos";
 import { FormularioAlta } from "../componentes/formulario-alta";
+import { FormularioPrecioKwh } from "../componentes/formulario-consumo";
 import { PruebaAlertas } from "../componentes/prueba-alertas";
 
 // Cuenta estaciones y alertas en cada visita.
@@ -117,7 +119,7 @@ export default function Sistema() {
         <h2>Informe semanal</h2>
         <p className="ayuda-seccion">
           <Link href="/informes">Informe de la última semana</Link> de cada estación: tiempo en consigna, medias,
-          horas de cada actuador, alertas, reinicios y el cultivo.{" "}
+          horas de cada actuador con el agua y la energía estimadas, alertas, reinicios y el cultivo.{" "}
           {!informeActivado() ? (
             <>
               El envío de cada lunes está apagado con <code>SETOPS_INFORME_SEMANAL=no</code>.
@@ -131,6 +133,16 @@ export default function Sistema() {
             "Con un canal de notificación configurado, sale también cada lunes a las 08:00."
           )}
         </p>
+      </section>
+
+      <section id="consumo" data-seccion-sistema="consumo">
+        <h2>Agua y energía</h2>
+        <p className="ayuda-seccion">
+          La actividad de cada estación (en su histórico, en el explorador de gráficas y en el informe semanal) estima
+          la energía y el agua que gastan sus salidas con la potencia y el caudal puestos en la ficha de cada{" "}
+          <Link href="/placas">placa</Link>. Con el precio del kWh, también el coste.
+        </p>
+        <FormularioPrecioKwh precio={leerPrecioKwh()} />
       </section>
 
       <section id="copia" data-seccion-sistema="copia">

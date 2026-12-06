@@ -189,6 +189,14 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
         | undefined;
       fecharEvento(alta?.id ?? null, inicio, db);
       if (alta) eventos++;
+      if (demo.nombre === "caja1") {
+        // Lo que gasta cada salida, para que la actividad estime energía y agua
+        // (src/lib/actividad.ts); caja2 se queda sin, para ver la invitación a ponerlo.
+        const consumo = db.prepare("INSERT INTO consumo_salidas (estacion_id, salida, potencia_w, caudal_ml_h) VALUES (?, ?, ?, ?)");
+        consumo.run(estacion.id, "atomizador_a", 2, 300);
+        consumo.run(estacion.id, "atomizador_b", 2, 300);
+        consumo.run(estacion.id, "ventilador", 3, null);
+      }
 
       const sucesos: Suceso[] = [];
       let desconexion: { desde: number; hasta: number } | null = null;

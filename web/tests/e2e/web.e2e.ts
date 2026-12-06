@@ -655,10 +655,10 @@ describe("web contra el simulador", () => {
     expect(await html("/cableado")).toContain(`href="/placas/${id}#esquema"`);
   });
 
-  it("/sistema tiene sus siete secciones", async () => {
+  it("/sistema tiene sus ocho secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Copia de seguridad", "Papelera", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Papelera", "Montaje", "Para tocar el código"]);
     expect(pagina).toContain('href="/sistema/componentes"');
     expect(pagina).toContain("Hay 2 estaciones dadas de alta.");
     expect(pagina).toContain('href="/api/copia"');
@@ -669,7 +669,7 @@ describe("web contra el simulador", () => {
     const pagina = await html("/sistema/componentes");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
-    expect(secciones).toHaveLength(23);
+    expect(secciones).toHaveLength(24);
     expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica", "mapa-calor", "distribucion"]));
     // La tabla de datos se ordena, se filtra y se pagina desde la URL, sin JavaScript.
     const lotes = (h: string) => [...h.matchAll(/<tr[^>]*data-lote="(\d+)"/g)].map((m) => Number(m[1]));
@@ -678,8 +678,10 @@ describe("web contra el simulador", () => {
     expect(ordenada).toMatch(/aria-sort="descending" data-columna="cosechado"/);
     expect(lotes(ordenada)).toEqual([10]);
     expect(ordenada).toContain("Del 6 al 6 de 6");
-    // Tres gráficas de una serie, la de varias cajas del explorador, dos mapas de calor y un histograma.
-    expect(pagina.match(/<figure class="grafica [^"]*"/g)).toHaveLength(7);
+    // Tres gráficas de una serie, la de varias cajas del explorador, dos mapas de calor y un histograma;
+    // aparte, las barras por día de la actividad (tres salidas, la energía y el agua).
+    expect(pagina.match(/<figure class="grafica (?!grafica-barras)[^"]*"/g)).toHaveLength(7);
+    expect(pagina.match(/<figure class="grafica grafica-barras[^"]*"/g)).toHaveLength(5);
     expect(pagina.match(/<figure class="grafica mapa-de-calor"/g)).toHaveLength(2);
     expect(pagina.match(/<figure class="grafica grafica-distribucion[^"]*"/g)).toHaveLength(1);
     expect(pagina).toContain('<details class="boton-confirmar">');
