@@ -37,6 +37,7 @@ import {
   type IdSeccionCultivo,
   type PaginaCultivo,
 } from "@/lib/secciones-cultivo";
+import { enlaceAGraficas } from "@/lib/explorador";
 import { comoVista, enlaceVista } from "@/lib/vista";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -229,6 +230,12 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             ? "Todavía no hay ninguna cosecha anotada. El clima del cultivo por fases está en profundidad. "
             : `«${titulo}» solo tiene contenido en profundidad. `}
           <Link href={enlaceVista(ruta, {}, "profundo")}>Ver esta página en profundidad</Link>
+          {pagina === "rendimiento" ? (
+            <>
+              {" "}
+              · <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Ver las gráficas de todo el cultivo</Link>
+            </>
+          ) : null}
         </Vacio>
       ) : null}
 
@@ -540,6 +547,12 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               <BarrasOleadas oleadas={cosecha.oleadas} id={`barras-oleadas-${cultivo.id}`} />
             </>
           ) : null}
+          {clima ? null : (
+            <p className="meta" data-enlace-graficas>
+              <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Ver las gráficas de todo el cultivo</Link>, con sus
+              fases, cosechas y traslados marcados.
+            </p>
+          )}
         </section>
       ) : null}
 
@@ -553,6 +566,10 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             del tramo.
           </p>
           <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={fechaHora} />
+          <p className="meta" data-enlace-graficas>
+            <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Ver las gráficas de todo el cultivo</Link>: el clima de
+            cada caja durante su estancia, con las fases, las cosechas y los traslados marcados.
+          </p>
         </section>
       ) : null}
 

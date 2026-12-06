@@ -12,6 +12,7 @@ import { actualizacionPara, firmwareDisponible } from "@/lib/firmware-disponible
 import { ventiladorCitaRenovacion } from "@/lib/explicacion";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarProgramaciones } from "@/lib/programaciones";
+import { enlaceAGraficas } from "@/lib/explorador";
 import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { duracionDeposito, estadoMantenimientoEnCache } from "@/lib/mantenimiento";
@@ -446,6 +447,10 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 />
             ) : null}
           </div>
+          <p className="meta" data-enlace-graficas>
+            <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango })}>Abrir este periodo en el explorador de gráficas</Link>
+            : otras cajas a la vez, más magnitudes, fechas libres y acercar un tramo.
+          </p>
           {profundo ? (
             <>
               <p className="meta">

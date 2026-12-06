@@ -458,7 +458,7 @@ de lo que se toca de vez en cuando:
 | Grupo | Entradas | Qué hay |
 |---|---|---|
 | **Cultivo** | Panel (`/`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`) y Especies (`/especies`) | El panel de los cultivos en marcha, el flujo de fases y todo lo del cultivo; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
-| **Estaciones** | Todas (`/estaciones`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar |
+| **Estaciones** | Todas (`/estaciones`), Gráficas (`/graficas`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar; y el explorador de gráficas de todas a la vez («Explorador de gráficas», abajo) |
 | **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
 **Buscar (Ctrl+K).** Arriba de la barra está «Buscar», que abre la **paleta de comandos**
@@ -610,7 +610,7 @@ en las tablas de abajo y en «Panel e histórico».
 | Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
 | Un cultivo (`/cultivos/<id>` y sus subpáginas `/diario`, `/fases`, `/rendimiento` y `/ajustes`) | `#resumen`, `#anotar`, `#caja`, `#diario` (las 10 últimas), `#programadas` (los pendientes) y `#rendimiento` (con alguna cosecha: total y última oleada) | `#clima`, `#cerrar` (si está en curso), `#editar` y `#borrar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
 | Placas (`/placas` y `/placas/<id>`) | Por placa: chip, IP, firmware, tiempo encendida, señal WiFi, sensores que responden, salidas y avisos; en la ficha, `#placa` con el diagnóstico, `#sensores` (estado, configurado, detectado, dirección o pin y última lectura) y `#salidas` (pin, instalada, estado y motivo) | En la lista, la MAC, la red WiFi y el mDNS; en la ficha, los detalles del chip y de la red, la memoria mínima, `#pines`, el número de serie y los fallos de cada sensor, el bus I²C, y la polaridad y el PWM de cada salida |
-| Sistema, Recetas, Especies, Comparar, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
+| Sistema, Recetas, Especies, Comparar, Gráficas, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
 
 `npm run test:e2e` pide cada pantalla con modo en los dos, por cookie y por `?vista=`, y
 comprueba que el profundo contiene todos los `id` de sección del día a día (en la portada,
@@ -1526,6 +1526,66 @@ las estaciones al abrirlas como con `SETOPS_RECOLECTOR=no`, pero sin escribir le
 eventos ni evaluar alertas. `/api/salud` dice `"recolector": "activo"` en el que sondea y
 `"en espera"` en el otro.
 
+### Explorador de gráficas
+
+`/graficas` («Gráficas» en la barra lateral, grupo Estaciones) explora el histórico de
+varias cajas a la vez. Se llega también desde el histórico de una estación («Abrir este
+periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
+«Rendimiento y clima» de un cultivo («Ver las gráficas de todo el cultivo»).
+
+- **Qué se ve.** Una o varias estaciones (hasta 6; sin marcar ninguna, todas) o **un
+  cultivo**, que manda sobre las casillas: trae las cajas por las que ha pasado, cada una
+  solo durante su estancia (`tramosCultivo`), así que un traslado se ve como el relevo de
+  una línea por otra. Magnitudes: humedad, temperatura, CO₂, VPD, punto de rocío,
+  temperatura del sustrato y la actividad de cada salida (atomizadores, ventilador y
+  calentador, en % del tiempo encendida). Sin elegir, humedad, temperatura y CO₂.
+- **Cuándo.** Los rangos rápidos del histórico (24 h, 7, 30 y 90 días, 1 año), toda la
+  vida del cultivo elegido o un rango libre entre dos fechas (días enteros de la zona de
+  `SETOPS_TZ`, los dos incluidos, como en la exportación; como mucho 1830 días). **La
+  resolución la elige el servidor** según lo que dura lo que se ve (`resolucionPara`): una
+  lectura por minuto hasta 2 días, medias de 10 min hasta 10 días y de 30 min hasta 31, de
+  3 h hasta 120 días y diarias a partir de ahí. Es más gruesa si la retención ya borró las
+  lecturas por minuto de ese tramo (se leen los resúmenes por hora: medias horarias como
+  muy fino, y la página lo dice) o si entre todas las cajas se pasaría de 6000 puntos por
+  magnitud, que es el tope de lo que se manda al navegador.
+- **Superponer.** Todas las cajas en la misma gráfica (una por magnitud) o una gráfica por
+  caja, apiladas con el mismo eje de tiempo. Cada caja tiene siempre el mismo trazo
+  (continuo, discontinuo, punteado…), el mismo marcador (círculos, cuadrados, triángulos…)
+  y el mismo color en todas las gráficas, y la leyenda y el resumen lo dicen en texto: no
+  depende solo del color. De fondo, la franja de consigna de cada caja (banda en humedad y
+  temperatura, máximo en CO₂), que se puede ocultar.
+- **Acercar.** Arrastrando sobre una gráfica se elige un tramo y la página pasa a
+  enseñarlo, con la resolución que le toca (de un año en medias diarias a una hora minuto
+  a minuto). Con teclado, y sin JavaScript, los botones «← Antes», «Acercar», «Alejar»,
+  «Después →» y «Ver todo el periodo» son enlaces. Lo menos que se acerca son 10 minutos.
+- **Marcas.** Las anotaciones del diario (notas, incidencias, cambios de fase y cosechas;
+  las de la papelera no), los traslados y las alertas que saltaron en el periodo son
+  líneas verticales, cada tipo con su forma arriba; al señalarlas se lee su texto, y
+  debajo de las gráficas están todas en una lista. Cada caja lleva las de los cultivos que
+  estaban en ella en ese momento. Se dibujan como mucho 150 (si hay más, se quedan las
+  fases y las cosechas antes que las alertas y las notas, y la página dice cuántas faltan)
+  y se pueden ocultar.
+- **Compartir y sacar.** Todo el estado va en la dirección, así que copiarla comparte lo
+  que se ve: `e` (cajas, `e=1,2`), `c` (cultivo), `m` (magnitudes), `r` (`24h`, `7d`,
+  `30d`, `90d`, `1a`, `cultivo` o `libre` con `desde` y `hasta` en `AAAA-MM-DD`), `z`
+  (tramo acercado, `desde-hasta` en segundos Unix), `modo=separadas`, `marcas=no` y
+  `consigna=no`. Con un rango rápido la dirección dice «las últimas 24 h», no un día
+  concreto; para fijar unas fechas, el rango libre. Lo que no vale se ignora (o se avisa)
+  en vez de dar error. `GET /graficas/exportar.csv` con los mismos parámetros descarga lo
+  que se ve: una fila por caja e instante, con `fecha_hora` (ISO 8601 con el desfase de la
+  zona), `estacion` y una columna por magnitud (`humedad_pct`, `temperatura_c`, `co2_ppm`,
+  `vpd_kpa`, `punto_rocio_c`, `sustrato_c`, `atomizador_a_pct`…), a la resolución de la
+  página (la cabecera `X-Setops-Resolucion` la dice). Cada gráfica se descarga además como
+  **PNG o SVG** con los botones que tiene debajo: la imagen lleva su título, su leyenda y
+  los colores del tema que se está viendo. Esto último necesita JavaScript (se genera en
+  el navegador); elegir, ver, acercar con los botones y el CSV, no.
+
+Las gráficas son el mismo SVG propio del histórico, sin bibliotecas
+(`componentes/grafica-explorador.tsx`, con `lienzo-explorador.tsx` para la lectura bajo el
+puntero, el arrastre y la descarga), y cada una conserva su alternativa accesible: un
+resumen en texto por caja y una tabla desplegable con la media de cada hora, cada día o
+cada mes, según lo largo del tramo.
+
 ### Alertas y notificaciones
 
 Un **aviso** dice cómo está la estación ahora mismo; una **alerta** salta cuando algo lleva
@@ -1939,6 +1999,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
+| `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), y la lectura de cajas, cultivos y marcas (`explorador-datos.ts`) |
 | `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |

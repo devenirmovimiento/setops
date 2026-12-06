@@ -67,6 +67,13 @@ const TRAZOS: Record<string, ReactNode> = {
       <path d="M6 6h2M6 14h2" />
     </>
   ),
+  // Gráficas: unos ejes con una línea.
+  graficas: (
+    <>
+      <path d="M3 3v14h14" />
+      <path d="M5.5 13l3.500-4 3 2.500L16.500 6" />
+    </>
+  ),
   // Una estación: una caja con su tapa.
   estacion: (
     <>

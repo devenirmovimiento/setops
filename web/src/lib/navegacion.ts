@@ -4,7 +4,8 @@
 // Los grupos separan lo que se hace a diario de lo que se toca de vez en cuando:
 // - «Cultivo»: el panel de los cultivos en marcha, el flujo de fases, las tareas, los cultivos (y, si son
 //   pocos, cada uno de los que están en curso), las recetas y las especies.
-// - «Estaciones»: cómo está cada caja ahora y su histórico (lo que se mira para controlar).
+// - «Estaciones»: cómo está cada caja ahora y su histórico (lo que se mira para controlar), y
+//   el explorador de gráficas de todas ellas.
 // - «Mantenimiento y configuración»: el mantenimiento, la configuración y el registro de
 //   cada caja, las placas (el hardware de cada una), los informes y lo del sistema.
 // Cada estación sale dos veces, una en cada uno de los dos últimos: son sus dos mitades
@@ -53,6 +54,7 @@ export function entradasNav(
     { id: "recetas", texto: "Recetas", href: "/recetas", grupo: "cultivo" },
     { id: "especies", texto: "Especies", href: "/especies", grupo: "cultivo" },
     { id: "todas", texto: "Todas", href: "/estaciones", grupo: "estaciones" },
+    { id: "graficas", texto: "Gráficas", href: "/graficas", grupo: "estaciones" },
     ...estaciones.map((e): EntradaNav => ({ id: `estacion-${e.id}`, texto: e.nombre, href: `/estaciones/${e.id}`, grupo: "estaciones" })),
     ...estaciones.map(
       (e): EntradaNav => ({
@@ -90,6 +92,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   if (bajo(limpia, "/cultivos")) return "cultivos";
   if (bajo(limpia, "/recetas")) return "recetas";
   if (bajo(limpia, "/especies")) return "especies";
+  if (bajo(limpia, "/graficas")) return "graficas";
   if (bajo(limpia, "/informes")) return "informes";
   if (bajo(limpia, "/placas")) return "placas";
   if (bajo(limpia, "/sistema") || bajo(limpia, "/cableado")) return "sistema";
@@ -106,7 +109,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
 export function grupoActivo(ruta: string | null | undefined): GrupoNav | null {
   const id = entradaActiva(ruta);
   if (id === null) return null;
-  if (id.startsWith("estacion-") || id === "todas") return "estaciones";
+  if (id.startsWith("estacion-") || id === "todas" || id === "graficas") return "estaciones";
   if (id.startsWith("mantenimiento-") || id === "placas" || id === "informes" || id === "sistema") return "mantenimiento";
   return "cultivo";
 }

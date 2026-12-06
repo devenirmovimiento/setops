@@ -1,0 +1,213 @@
+/* 5. Páginas · Explorador de gráficas (/graficas): formulario, barra de acercar, series por caja y marcas. */
+
+.formulario-explorador {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.opciones-explorador {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-2) var(--espacio-5);
+}
+
+.opciones-explorador + .opciones-explorador,
+.formulario-explorador .campo-cultivo {
+  margin-top: var(--espacio-3);
+}
+
+.formulario-explorador .campo-cultivo {
+  display: block;
+}
+
+.enviar-explorador {
+  margin: 0;
+}
+
+/* Una gráfica por fila: todas comparten el eje del tiempo, y así quedan alineadas. */
+.graficas-explorador {
+  display: grid;
+  gap: var(--espacio-5);
+  margin-top: var(--espacio-4);
+}
+
+.zoom-explorador {
+  flex-wrap: wrap;
+}
+
+/* Un paso que ahora no se puede dar (ya está en el borde, o no hay nada acercado). */
+.zoom-explorador .paso-inactivo {
+  padding: var(--espacio-2) var(--espacio-4);
+  border: 1px dashed var(--borde);
+  border-radius: var(--radio-pildora);
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+/* Arrastrar sobre la gráfica elige un tramo: ni selecciona texto ni desplaza de lado. */
+.lienzo-explorador.con-zoom {
+  cursor: crosshair;
+  user-select: none;
+}
+
+.grafica .seleccion-zoom {
+  fill: var(--musgo);
+  fill-opacity: 0.18;
+  stroke: var(--musgo);
+  stroke-width: 1;
+}
+
+/* Cada caja, su color, su trazo y su marcador (ESTILOS_SERIE en src/lib/explorador.ts). */
+.grafica .serie-explorador {
+  fill: none;
+  stroke: var(--serie);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.grafica .marcador-explorador {
+  fill: var(--papel);
+  stroke: var(--serie);
+  stroke-width: 1.4;
+}
+
+.grafica .serie-e0 {
+  --serie: var(--serie-hr);
+}
+
+.grafica .serie-e1 {
+  --serie: var(--serie-temp);
+}
+
+.grafica .serie-e2 {
+  --serie: var(--serie-co2);
+}
+
+.grafica .serie-e3 {
+  --serie: var(--serie-vpd);
+}
+
+.grafica .serie-e4 {
+  --serie: var(--tinta);
+}
+
+.grafica .serie-e5 {
+  --serie: var(--musgo);
+}
+
+.grafica .serie-explorador.serie-e1 {
+  stroke-dasharray: 7 4;
+}
+
+.grafica .serie-explorador.serie-e2 {
+  stroke-dasharray: 1.5 3.5;
+  stroke-width: 2.2;
+}
+
+.grafica .serie-explorador.serie-e3 {
+  stroke-dasharray: 9 3 1.5 3;
+}
+
+.grafica .serie-explorador.serie-e4 {
+  stroke-dasharray: 14 5;
+}
+
+.grafica .serie-explorador.serie-e5 {
+  stroke-dasharray: 5 2 5 7;
+}
+
+.grafica .nombre-serie {
+  fill: var(--tinta);
+}
+
+/* Marcas del periodo: una línea vertical y, arriba, una forma por tipo. */
+.lista-marcas li {
+  --marca: var(--suave);
+}
+
+.grafica .marca-explorador {
+  --marca: var(--suave);
+}
+
+.grafica .marca-explorador .linea-marca {
+  stroke: var(--marca);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.grafica .marca-explorador .zona-marca {
+  stroke: var(--marca);
+  stroke-width: 10;
+  stroke-opacity: 0;
+  pointer-events: stroke;
+}
+
+.grafica .marca-explorador .cabeza-marca {
+  fill: var(--marca);
+  stroke: var(--marca);
+  stroke-width: 1.2;
+}
+
+.grafica .marca-explorador.marca-fase,
+.lista-marcas .marca-fase {
+  --marca: var(--musgo);
+}
+
+.grafica .marca-explorador.marca-cosecha,
+.lista-marcas .marca-cosecha,
+.grafica .marca-explorador.marca-traslado,
+.lista-marcas .marca-traslado {
+  --marca: var(--ambar);
+}
+
+.grafica .marca-explorador.marca-alerta,
+.lista-marcas .marca-alerta,
+.grafica .marca-explorador.marca-incidencia,
+.lista-marcas .marca-incidencia {
+  --marca: var(--rojo);
+}
+
+.etiqueta-explorador {
+  display: grid;
+  gap: var(--espacio-1);
+  white-space: normal;
+  width: max-content;
+  max-width: 18rem;
+}
+
+.etiqueta-explorador .marca-lectura {
+  color: var(--suave);
+}
+
+.resumen-series {
+  list-style: none;
+  padding: 0;
+}
+
+.descargar-grafica {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
+  margin: var(--espacio-2) 0 0;
+  font-size: var(--letra-pequena);
+}
+
+.marcas-explorador {
+  margin-top: var(--espacio-5);
+}
+
+.lista-marcas {
+  margin: var(--espacio-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--letra-pequena);
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.lista-marcas time {
+  color: var(--marca);
+  font-weight: 600;
+}
