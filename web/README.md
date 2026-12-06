@@ -346,7 +346,7 @@ estas escalas de `:root`:
 
 | Escala | Variables |
 |---|---|
-| Letra | `--letra-minima` 0.75rem (mayúsculas pequeñas, `dt` de las medidas) · `--letra-pequena` 0.875rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1rem (`h3`) · `--letra-titulo` 1.15rem (`h2`, marca) · `--letra-grande` 1.5rem (`h1`, cifras de las medidas) |
+| Letra | `--letra-minima` 0.75rem (mayúsculas pequeñas, `dt` de las medidas) · `--letra-pequena` 0.875rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1rem (`h3`) · `--letra-titulo` 1.15rem (`h2`, marca) · `--letra-grande` 1.5rem (`h1`, cifras de las medidas). Aparte, la de la vista de pared (`--letra-pared-texto`, `--letra-pared-titulo` y `--letra-pared-cifra`, con `clamp()` que crece con la ventana): solo para `/pared` |
 | Espaciado | `--espacio-1` 0.125rem · `--espacio-2` 0.25rem · `--espacio-3` 0.5rem · `--espacio-4` 0.75rem · `--espacio-5` 1rem · `--espacio-6` 1.5rem · `--espacio-7` 2rem |
 | Radio | `--radio-pequeno` 6px (campos, botones, avisos) · `--radio` 10px (tarjetas, gráficas, grupos de campos) · `--radio-pildora` 999px (insignias, rangos) |
 
@@ -2186,6 +2186,54 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
   avisaba, ahora avisan el inicio y el cierre de un cultivo, el disparo de una regla y las
   copias.
 
+### Vista de pared
+
+`/pared` (`src/app/pared/`, lógica en `src/lib/pared.ts`) es para dejarla abierta en una
+tablet o un monitor junto a las cajas y leerla de lejos sin tocar nada. Se entra con
+«Vista de pared», junto a la hora de los datos en el panel de inicio.
+
+- **Sin barra ni controles.** El layout la pinta sin la barra lateral ni la cabecera: el
+  proxy (`src/proxy.ts`) le pasa la ruta en la cabecera interna `x-setops-ruta`, y como el
+  layout solo se vuelve a pintar con una carga completa, el enlace del panel es un `<a>`
+  normal. Solo queda el botón «Pantalla completa» (desaparece dentro de ella y donde el
+  navegador no la deja pedir, como el Safari del iPhone: ahí sirve «Añadir a pantalla de
+  inicio»).
+- **Una columna por caja**, de todo el alto: el nombre y si responde, las tres medidas en
+  cifras grandes con su estado frente a la consigna en palabra y forma además del color
+  (● en consigna, ▼ por debajo, ▲ por encima) y el objetivo, lo que está encendido y, abajo,
+  el cultivo que manda con su fase, su día y el avance de la fase, y los nombres de los demás
+  cultivos de la caja. Sin datos de ahora, «La caja no responde» en vez de cifras viejas.
+- **Lo urgente arriba y grande**: caja sin respuesta, depósito sin agua y alertas graves
+  primero (rojo y ■), luego caja fuera de servicio, en pausa de mantenimiento y las demás
+  alertas (ámbar y ▲). La desconexión y el depósito vacío salen una vez aunque además haya su
+  alerta. Sin nada, una franja discreta «Todo en orden · último dato a las 12:04».
+- **Pie**: las tareas vencidas y las de hoy (como mucho cuatro, y cuántas más) y el próximo
+  cambio de fase de las cajas que se ven.
+- **Legible a tres metros**: letra de la escala `--letra-pared-texto`, `--letra-pared-titulo`
+  y `--letra-pared-cifra` de `:root`, que crece con la ventana (más con el alto) y nunca baja
+  del título de la escala normal; en su hoja (`paginas/pared.css`) no se usa otra
+  (`tests/escalas.test.ts`). Colores de los tokens, en los dos temas.
+- **Si no caben todas las cajas** (columnas de al menos 26 rem), enseña un grupo cada vez y
+  pasa al siguiente cada 20 s, con el indicador «● ○ Cajas 1–2 de 4 · página 1 de 2». Con
+  «reducir movimiento», el cambio es de golpe. Sin JavaScript van todas, una tras otra.
+- **Siempre al día y encendida.** Se actualiza sola como el panel (en vivo o cada 5 s), sin
+  botón de pausa (la guardada en el dispositivo no cuenta aquí). Si la web deja de
+  responder lo dice en una franja roja de lado a lado y se recupera sola al volver. Pide al
+  navegador que no apague la pantalla (Screen Wake Lock) y lo vuelve a pedir al volver a la
+  pestaña; esa API solo existe con HTTPS o en el propio equipo (`localhost`), así que en
+  `http://setops.local` no está y la vista dice cómo configurarlo en el dispositivo (Android:
+  Ajustes › Pantalla › Tiempo de espera, o «Pantalla activa» mientras carga en las opciones
+  de desarrollo; iPad: Ajustes › Pantalla y brillo › Bloqueo automático › Nunca). Cada minuto
+  mueve todo unos píxeles (como mucho 3 en cada sentido) para no marcar la pantalla.
+- **En la URL**, para guardar el enlace en el dispositivo: `?tema=claro` u `?tema=auto` (el
+  del dispositivo; por defecto, oscuro) y `?cajas=1,3` (ids de las estaciones, en ese orden;
+  los que no existen se ignoran). Por ejemplo `/pared?cajas=2,1&tema=claro`.
+- **Sesión.** Es la de siempre: con `SETOPS_CLAVE` (ver «Contraseña de acceso», muy
+  recomendable si la pantalla está donde pasa gente) se entra una vez en el dispositivo y la
+  sesión dura 30 días; pasado ese plazo, o si cambia `SETOPS_CLAVE`, la vista acaba en
+  `/entrar` y hay que volver a escribirla. Apúntalo para renovarla antes. No hay forma de
+  entrar sin contraseña solo a esta vista.
+
 ### Alertas y notificaciones
 
 Un **aviso** dice cómo está la estación ahora mismo; una **alerta** salta cuando algo lleva
@@ -2702,6 +2750,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/centro-actividad.ts`, `src/lib/sucesos-web.ts`, `src/app/actividad/`, `src/app/componentes/lista-actividad.tsx`, `src/app/componentes/marcar-actividad.tsx` | Centro de actividad: la unión ordenada de las fuentes con sus filtros y su cursor, las novedades desde la última visita, el resumen de 24 h, los sucesos de la web sin estación (copias), la página, las entradas (también «Lo último» del panel) y la cookie de lo visto |
+| `src/lib/pared.ts`, `src/app/pared/`, `src/app/estilos/paginas/pared.css` | Vista de pared para una pantalla fija: parámetros de la URL, lo urgente, la rotación entre grupos de cajas, el desplazamiento contra las marcas, la página sin barra y la parte de cliente (pantalla completa, Wake Lock) |
 | `src/lib/reglas.ts`, `src/lib/reglas-formato.ts`, `src/lib/reglas-formulario.ts`, `src/app/reglas/` | Reglas de la persona: condiciones, ámbito y acciones (tarea, aviso, anotar; ninguna de control), el motor que las evalúa tras el recolector, el registro de disparos y el ensayo contra el histórico (`reglas-formato.ts`, sin base de datos: lo usa también el editor), el formulario y las páginas |
 | `src/lib/tareas-receta.ts` | Tareas de las recetas: las plantillas de una fase se crean al entrar el cultivo en ella (al empezarlo, a mano o por el planificador), sin duplicarse, y las de la fase anterior que aún no tocan van a la papelera |
 | `src/lib/calendario.ts`, `src/lib/ical.ts`, `src/lib/calendario-ics.ts`, `src/app/calendario/`, `src/app/api/v1/calendario.ics/` | Calendario: los eventos con fecha de cada fuente, por día de la zona (`calendario.ts`), la página con sus vistas, sus paneles y el arrastre de tareas, y el iCal con su acceso por token (`ical.ts`, `calendario-ics.ts`) |

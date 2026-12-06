@@ -111,7 +111,10 @@ const esExcepcion = (d: Declaracion) =>
 describe("escalas de los estilos", () => {
   it("define la escala de letra (5 pasos), la de espaciado (7) y los tres radios, de menor a mayor", () => {
     const rem = (prefijo: string) =>
-      [...variables].filter(([n]) => n.startsWith(prefijo)).map(([, v]) => parseFloat(v.replace("rem", "")));
+      [...variables]
+        .filter(([n]) => n.startsWith(prefijo) && !n.startsWith("letra-pared-"))
+        .map(([, v]) => parseFloat(v.replace("rem", "")));
+    // La de la vista de pared (--letra-pared-*) va aparte: crece con la ventana (prueba de abajo).
     const letra = rem("letra-");
     const espacio = rem("espacio-");
     expect(letra).toHaveLength(5);
@@ -123,6 +126,25 @@ describe("escalas de los estilos", () => {
       "radio-pequeno",
       "radio-pildora",
     ]);
+  });
+
+  it("la letra de la vista de pared crece con la ventana y nunca baja del título de la escala", () => {
+    const pared = [...variables].filter(([n]) => n.startsWith("letra-pared-"));
+    expect(pared.map(([n]) => n)).toEqual(["letra-pared-texto", "letra-pared-titulo", "letra-pared-cifra"]);
+    const titulo = parseFloat(variables.get("letra-titulo")!);
+    const minimos = pared.map(([, v]) => {
+      const m = /^clamp\(([\d.]+)rem, [\d.]+vw \+ [\d.]+vh, ([\d.]+)rem\)$/.exec(v);
+      expect(m, v).not.toBeNull();
+      expect(parseFloat(m![2])).toBeGreaterThan(parseFloat(m![1]));
+      return parseFloat(m![1]);
+    });
+    expect(Math.min(...minimos)).toBeGreaterThan(titulo);
+    expect(minimos).toEqual([...minimos].sort((a, b) => a - b));
+    // En su hoja, ningún tamaño de letra de la escala normal: todo lo de la pared se lee de lejos.
+    const hoja = hojas.find((h) => h.ruta === "paginas/pared.css")!.css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const tamanos = [...hoja.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1].trim());
+    expect(tamanos.length).toBeGreaterThan(5);
+    for (const t of tamanos) expect(t).toMatch(/^var\(--letra-pared-(?:texto|titulo|cifra)\)$/);
   });
 
   it("comprueba de verdad las reglas (lee las de dentro de @media)", () => {

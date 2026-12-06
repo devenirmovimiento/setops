@@ -7,6 +7,14 @@
   margin: 0;
 }
 
+/* La hora de los datos y el enlace a la vista de pared, juntos a la derecha. */
+.acciones-cabecera-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-4);
+}
+
 .panel-cultivos {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Link from "@/app/componentes/enlace";
 import { AvisoDeLaAccion } from "./componentes/aviso-de-la-accion";
 import { BotonSalir } from "./componentes/boton-salir";
@@ -12,6 +12,7 @@ import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
 import { COOKIE_ACTIVIDAD, COOKIE_BARRA, entradasNav, insigniaActividad, insigniaTareas, leerBarra } from "@/lib/navegacion";
+import { CABECERA_RUTA, rutaSinBarra } from "@/lib/pared";
 import { resumenTareas } from "@/lib/tareas";
 import { cambiarBarra } from "./acciones";
 import { BotonConmutador } from "./componentes/boton-conmutador";
@@ -41,6 +42,22 @@ export const viewport: Viewport = {
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const almacen = await cookies();
+  // La vista de pared (/pared) se pinta sin barra ni cabecera: solo su contenido. La ruta la
+  // pasa el proxy en una cabecera (src/proxy.ts); se entra en ella con una carga completa
+  // (el enlace del panel es un <a> normal), porque al navegar dentro de la web el layout no
+  // se vuelve a pintar.
+  if (rutaSinBarra((await headers()).get(CABECERA_RUTA))) {
+    const temaPared = leerTema(almacen.get(COOKIE_TEMA)?.value);
+    return (
+      <html lang="es" data-tema={atributoTema(temaPared)}>
+        <body className="sin-barra">
+          <main id="contenido" tabIndex={-1}>
+            {children}
+          </main>
+        </body>
+      </html>
+    );
+  }
   const tema = leerTema(almacen.get(COOKIE_TEMA)?.value);
   // La preferencia del dispositivo (src/lib/vista.ts). El layout no ve el `?vista=` de la
   // página: si lo contradice, la propia página lo dice con su franja.

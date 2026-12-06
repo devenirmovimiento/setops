@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { afecta, esperaParaRefrescar, FlujoEnVivo, type AmbitoVista, type ModoActualizacion } from "@/lib/en-vivo";
-import { estadoRefresco, intervaloMs, sinRespuesta } from "@/lib/refresco";
+import { estadoRefresco, horaDe, intervaloMs, sinRespuesta } from "@/lib/refresco";
 
 /** Clave de localStorage: la pausa se mantiene al cambiar de página y al recargar. */
 const CLAVE_PAUSA = "setops:refresco-pausado";
@@ -98,21 +98,28 @@ const RUTA_EVENTOS = "/api/eventos";
  * región aparte, que la web ha dejado de responder. El botón pausa y reanuda la
  * actualización (y con ella el flujo), para leer o rellenar un formulario sin que la
  * página se mueva. Sin JavaScript no hace nada: la página se ve como se cargó.
+ *
+ * Con `pared` (la vista de pared, /pared) no hay botón ni pausa que valga (la guardada en
+ * el dispositivo no cuenta: una pantalla fija no se queda parada), y cuando la web deja de
+ * responder lo dice en grande, en una franja que ocupa el ancho de la pantalla.
  */
 export function AutoRefresco({
   segundos,
   datos,
   zona,
   ambito,
+  pared = false,
 }: {
   segundos: number;
   datos: number;
   zona: string;
   ambito?: AmbitoVista;
+  pared?: boolean;
 }) {
   const router = useRouter();
   // En el servidor no hay preferencia guardada: se pinta sin pausa y se corrige al hidratar.
-  const pausado = useSyncExternalStore(suscribir, leerPausa, () => false);
+  const pausaGuardada = useSyncExternalStore(suscribir, leerPausa, () => false);
+  const pausado = pared ? false : pausaGuardada;
   const enVista = useSyncExternalStore(suscribirVisibilidad, visible, () => true);
   const [modo, setModo] = useState<ModoActualizacion>("periodico");
   // Hora del navegador desde la que se esperan datos nuevos, y los últimos que se vieron.
@@ -229,6 +236,21 @@ export function AutoRefresco({
     zona,
     modo,
   });
+
+  if (pared) {
+    return (
+      <>
+        <span className="refresco" data-refresco={estado} data-modo={modo}>
+          {estado === "sin-respuesta" ? null : texto}
+        </span>
+        {estado === "sin-respuesta" ? (
+          <p className="pared-sin-conexion" role="alert" data-sin-conexion>
+            <strong>Sin conexión con la web</strong> desde las {horaDe(datos, zona)}: lo que se ve es de entonces. Se reconecta sola.
+          </p>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <span className="refresco">

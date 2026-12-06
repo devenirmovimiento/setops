@@ -107,7 +107,14 @@ export default async function Panel({
             </p>
           ) : null}
         </div>
-        <AutoRefresco segundos={5} datos={ahora} zona={zona} />
+        <div className="acciones-cabecera-panel">
+          <AutoRefresco segundos={5} datos={ahora} zona={zona} />
+          {/* Un <a> y no el enlace de la web: la vista de pared se pinta sin la barra, y eso
+              lo decide el layout, que solo se vuelve a pintar con una carga completa. */}
+          <a href="/pared" className="enlace-panel" data-enlace-pared>
+            Vista de pared
+          </a>
+        </div>
       </header>
 
       {cajas.length === 0 ? (

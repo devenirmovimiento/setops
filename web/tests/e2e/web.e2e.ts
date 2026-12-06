@@ -619,6 +619,21 @@ describe("web contra el simulador", () => {
     expect(panel).not.toContain("Añadir una estación");
   });
 
+  it("/pared va sin barra lateral, con una columna por caja, y el panel la enlaza con una carga completa", async () => {
+    const pared = await html("/pared");
+    expect(pared).toContain('class="sin-barra"');
+    expect(pared).not.toContain('<nav class="navegacion"');
+    expect(pared).not.toContain('class="cabecera"');
+    expect(pared).toContain('data-tema-pared="oscuro"');
+    expect(pared.match(/<section class="pared-caja"/g)?.length).toBe(2);
+    expect(pared).toContain('data-pantalla-completa');
+    // La barra sigue en el resto de páginas, y el enlace del panel es un <a> normal.
+    const panel = await html("/");
+    expect(panel).toContain('<nav class="navegacion"');
+    expect(panel).toMatch(/<a href="\/pared" class="enlace-panel" data-enlace-pared="true">Vista de pared<\/a>/);
+    expect(await html("/pared?tema=claro")).toContain('data-tema-pared="claro"');
+  });
+
   it("/placas lista las dos placas y /placas/<id> enseña la placa, sus sensores y sus salidas", async () => {
     const actual = (pagina: string) =>
       /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/

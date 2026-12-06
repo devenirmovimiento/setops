@@ -11,17 +11,29 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { rutaApiV1, traeBearerDeApi, traeTokenEnUrl } from "@/lib/api-v1-acceso";
+import { CABECERA_RUTA } from "@/lib/pared";
 import { COOKIE_SESION, RUTA_ENTRAR, claveConfigurada, respondeCon401, rutaLibre, sesionValida } from "@/lib/sesion";
+
+/**
+ * Deja pasar la petición con la ruta en una cabecera interna (`CABECERA_RUTA`): el layout no
+ * ve la URL y la necesita para pintar sin barra la vista de pared (src/lib/pared.ts). La que
+ * traiga el navegador se sobrescribe.
+ */
+function seguir(peticion: NextRequest): NextResponse {
+  const cabeceras = new Headers(peticion.headers);
+  cabeceras.set(CABECERA_RUTA, peticion.nextUrl.pathname);
+  return NextResponse.next({ request: { headers: cabeceras } });
+}
 
 export function proxy(peticion: NextRequest) {
   const clave = claveConfigurada();
-  if (!clave) return NextResponse.next();
+  if (!clave) return seguir(peticion);
 
   const ruta = peticion.nextUrl.pathname;
-  if (rutaLibre(ruta)) return NextResponse.next();
-  if (rutaApiV1(ruta) && traeBearerDeApi(peticion.headers)) return NextResponse.next();
-  if (traeTokenEnUrl(ruta, peticion.nextUrl.searchParams)) return NextResponse.next();
-  if (sesionValida(peticion.cookies.get(COOKIE_SESION)?.value, clave)) return NextResponse.next();
+  if (rutaLibre(ruta)) return seguir(peticion);
+  if (rutaApiV1(ruta) && traeBearerDeApi(peticion.headers)) return seguir(peticion);
+  if (traeTokenEnUrl(ruta, peticion.nextUrl.searchParams)) return seguir(peticion);
+  if (sesionValida(peticion.cookies.get(COOKIE_SESION)?.value, clave)) return seguir(peticion);
 
   if (respondeCon401(ruta, peticion.method)) {
     return NextResponse.json(
