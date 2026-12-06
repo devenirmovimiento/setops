@@ -9,8 +9,9 @@ import { Paleta } from "./paleta";
 
 /**
  * Navegación de la barra lateral: las entradas por grupos, con la de la página actual
- * marcada (`aria-current`) y, arriba, «Buscar» (la paleta de Ctrl+K). En pantallas estrechas se pliega tras el botón «Menú», que es
- * una casilla (funciona sin JavaScript); con JavaScript se vuelve a plegar al cambiar de página.
+ * marcada (`aria-current`) y, arriba, «Buscar» (la paleta de Ctrl+K). En pantallas estrechas se pliega tras «Más», el
+ * último botón de la navegación de abajo, que es la etiqueta de una casilla (funciona sin JavaScript); con JavaScript
+ * se vuelve a plegar al cambiar de página.
  */
 export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
   const ruta = usePathname();
@@ -27,10 +28,9 @@ export function Navegacion({ entradas }: { entradas: EntradaNav[] }) {
   }, [ruta]);
   return (
     <>
-      <input ref={casilla} type="checkbox" id="menu-abierto" className="menu-casilla solo-lector" />
-      <label htmlFor="menu-abierto" className="menu-boton boton secundario pequeno">
-        Menú
-      </label>
+      {/* La casilla que despliega la barra en el móvil; su etiqueta es «Más», en la navegación
+          de abajo (navegacion-inferior.tsx). */}
+      <input ref={casilla} type="checkbox" id="menu-abierto" className="menu-casilla solo-lector" aria-label="Más secciones" />
       <nav className="navegacion" aria-label="Secciones">
         {/* El buscador global (paleta.tsx): un enlace a /buscar que, con JavaScript, abre la paleta (Ctrl+K). */}
         <Paleta />

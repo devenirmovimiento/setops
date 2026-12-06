@@ -303,10 +303,11 @@ describe("barra lateral", () => {
     for (const v of ["abierta", "", "PLEGADA", undefined, null, 1]) expect(leerBarra(v)).toBe("abierta");
   });
 
-  it("en el móvil se pliega tras «Menú», que es una casilla y su etiqueta (sin JavaScript)", () => {
+  it("en el móvil se pliega tras una casilla (sin JavaScript), cuya etiqueta es «Más» en la navegación de abajo", () => {
     const html = barra("/");
     expect(html).toContain('<input type="checkbox" id="menu-abierto"');
-    expect(html).toMatch(/<label for="menu-abierto"[^>]*>Menú<\/label>/);
+    // Ya no hay «Menú» arriba: un solo botón para lo demás (componentes/navegacion-inferior.tsx).
+    expect(html).not.toContain(">Menú<");
   });
 
   it("el contador de alertas dice cuántas hay, y nada si no hay ninguna", () => {

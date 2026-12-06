@@ -1,0 +1,216 @@
+// Acciones rápidas del móvil de principio a fin, en un navegador de verdad (Chromium de
+// Playwright, `playwright-core`) con una ventana de móvil (390 × 844, táctil), contra la web
+// compilada y las estaciones simuladas: el botón fijo y su hoja, cada acción hasta su
+// confirmación, «Deshacer», la navegación de abajo con «Más», que todo lo que se toca mida al
+// menos 44 px y que sin JavaScript el botón lleve a /rapido. Si no hay Chromium instalado
+// (`npx playwright install chromium`), se salta.
+
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { crearCultivo } from "../../src/lib/cultivos";
+import { guardarDuracionDeposito } from "../../src/lib/mantenimiento";
+import { crearTarea } from "../../src/lib/tareas";
+import { arrancarEntorno, type EntornoE2E } from "./entorno";
+
+const navegador: Browser | null = await chromium.launch().catch(() => null);
+
+/** Lo que «hace» la cámara en la prueba: un JPEG de 64 × 48 dibujado por el propio navegador. */
+async function foto(p: Page): Promise<Buffer> {
+  const base64 = await p.evaluate(() => {
+    const lienzo = document.createElement("canvas");
+    lienzo.width = 64;
+    lienzo.height = 48;
+    const d = lienzo.getContext("2d")!;
+    d.fillStyle = "#8a7a5a";
+    d.fillRect(0, 0, 64, 48);
+    return lienzo.toDataURL("image/jpeg", 0.9).split(",")[1];
+  });
+  return Buffer.from(base64, "base64");
+}
+
+let e: EntornoE2E;
+let contexto: BrowserContext;
+let bloqueA = 0;
+let caja1 = 0;
+
+beforeAll(async () => {
+  if (!navegador) return;
+  e = await arrancarEntorno([{ nombre: "caja1" }, { nombre: "caja2" }], (db, estaciones) => {
+    const ahora = Math.floor(Date.now() / 1000);
+    caja1 = estaciones.caja1.id;
+    bloqueA = crearCultivo(estaciones.caja1.id, { nombre: "Bloque A", inicio: ahora - 86_400 }, db).id;
+    crearCultivo(estaciones.caja2.id, { nombre: "Bloque B", inicio: ahora - 86_400 }, db);
+    crearTarea({ tipo: "cultivo", titulo: "Girar los bloques", cultivo_id: bloqueA, vence: ahora - 2 * 86_400 }, "Europe/Madrid", ahora, db);
+    guardarDuracionDeposito(estaciones.caja1.id, 40, db);
+  });
+  contexto = await navegador.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: "es-ES",
+  });
+});
+
+afterAll(async () => {
+  await contexto?.close();
+  await navegador?.close();
+  await e?.parar();
+});
+
+async function abrir(ruta: string): Promise<Page> {
+  const p = await contexto.newPage();
+  await p.goto(`${e.url}${ruta}`);
+  return p;
+}
+
+/** Los elementos visibles que se tocan y miden menos de 44 px de alto o de ancho. */
+async function pequenos(p: Page, selector: string): Promise<string[]> {
+  return p.$$eval(selector, (els) =>
+    els
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+      })
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.height < 44 || r.width < 44;
+      })
+      .map((el) => `${el.tagName.toLowerCase()} «${(el.textContent ?? "").trim().slice(0, 40)}» ${Math.round(el.getBoundingClientRect().width)}×${Math.round(el.getBoundingClientRect().height)}`),
+  );
+}
+
+/** Abre la hoja con el botón fijo y elige una acción. */
+async function desdeElBoton(p: Page, accion: string) {
+  await p.locator("[data-boton-accion]").click();
+  await expect.poll(() => p.locator("dialog.hoja-acciones").evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
+  await p.locator(`dialog.hoja-acciones [data-accion="${accion}"]`).click();
+  await p.waitForURL(new RegExp(`/rapido\\?accion=${accion}`));
+}
+
+describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
+  it("en el panel: botón fijo, navegación de abajo con cinco destinos y todo lo que se toca de 44 px", async () => {
+    const p = await abrir("/");
+    await expect.poll(() => p.locator("[data-boton-accion]").isVisible()).toBe(true);
+    expect(await p.locator(".nav-inferior [data-destino]").count()).toBe(5);
+    expect(await p.locator('.nav-inferior [data-destino="panel"]').getAttribute("aria-current")).toBe("page");
+    // La barra de arriba ya no lleva «Menú»: lo demás está tras «Más».
+    expect(await p.getByText("Menú", { exact: true }).count()).toBe(0);
+    expect(await pequenos(p, ".nav-inferior a, .nav-inferior label, [data-boton-accion]")).toEqual([]);
+    // El arrastre no va con el dedo: «Trasladar» está a la vista en cada cultivo.
+    expect(await p.locator("[data-trasladar]").first().isVisible()).toBe(true);
+    await p.close();
+  });
+
+  it("«Más» abre la barra entera encima de la página, aunque se haya bajado", async () => {
+    const p = await abrir("/");
+    await p.mouse.wheel(0, 2000);
+    expect(await p.locator('.navegacion a[href="/recetas"]').isVisible()).toBe(false);
+    await p.locator('.nav-inferior [data-destino="mas"]').click();
+    await expect.poll(() => p.locator('.navegacion a[href="/recetas"]').isVisible()).toBe(true);
+    await p.locator('.navegacion a[href="/recetas"]').click();
+    await p.waitForURL(/\/recetas$/);
+    await expect.poll(() => p.locator('.navegacion a[href="/recetas"]').isVisible()).toBe(false);
+    await p.close();
+  });
+
+  it("anotar: con dos cultivos pregunta en cuál, anota en una pantalla, lo confirma y se puede deshacer", async () => {
+    const p = await abrir("/");
+    await desdeElBoton(p, "anotar");
+    expect(await p.getByText("¿En qué cultivo?").isVisible()).toBe(true);
+    expect(await pequenos(p, ".opcion-grande")).toEqual([]);
+    await p.locator(".opciones-grandes a", { hasText: "Bloque A" }).click();
+    await p.waitForURL(/cultivo=\d+/);
+    await p.getByText("Incidencia", { exact: true }).click();
+    await p.locator("#texto-rapido").fill("Una esquina con moho verde");
+    expect(await pequenos(p, ".formulario-rapido button, .formulario-rapido .tipo-anotacion")).toEqual([]);
+    await p.getByRole("button", { name: "Anotar", exact: true }).click();
+    await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Anotado en Bloque A.");
+    await p.locator("[data-deshacer-rapido]").click();
+    await expect.poll(() => p.locator("[data-hecho-rapido]").getAttribute("data-hecho-rapido")).toBe("deshecho");
+    // El último usado va primero la próxima vez.
+    await p.goto(`${e.url}/rapido?accion=anotar`);
+    expect(await p.locator(".opciones-grandes .titulo-opcion").first().textContent()).toBe("Bloque A");
+    await p.close();
+  });
+
+  it("foto: desde la página del cultivo ya está elegido y la guarda en su diario", async () => {
+    const p = await abrir(`/cultivos/${bloqueA}?desde=qr`);
+    await desdeElBoton(p, "foto");
+    expect(p.url()).toContain(`cultivo=${bloqueA}`);
+    expect(await p.locator("#fotos-anotacion").getAttribute("capture")).toBe("environment");
+    await p.locator("#fotos-anotacion").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: await foto(p) });
+    await expect.poll(() => p.locator("[data-estado-fotos]").getAttribute("data-estado-fotos")).toBe("listas");
+    await p.getByRole("button", { name: "Guardar la foto" }).click();
+    await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Foto guardada en Bloque A.");
+    const diario = await (await e.pedir(`/cultivos/${bloqueA}/diario`)).text();
+    expect(diario).toMatch(/\/cultivos\/fotos\/\d+/);
+    await p.close();
+  });
+
+  it("cosecha: peso y oleada con teclado numérico", async () => {
+    const p = await abrir(`/rapido?accion=cosecha&cultivo=${bloqueA}`);
+    expect(await p.locator("#peso-rapido").getAttribute("inputmode")).toBe("decimal");
+    expect(await p.locator("#oleada-rapido").getAttribute("inputmode")).toBe("numeric");
+    await p.locator("#peso-rapido").fill("315,5");
+    await p.getByRole("button", { name: "Apuntar la cosecha" }).click();
+    await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Cosecha apuntada en Bloque A.");
+    const resumen = await (await e.pedir(`/cultivos/${bloqueA}`)).text();
+    expect(resumen).toMatch(/315[,.]5\s*g/);
+    await p.close();
+  });
+
+  it("tarea hecha: la vencida, de un toque, y «Deshacer» la reabre", async () => {
+    const p = await abrir("/");
+    await desdeElBoton(p, "tarea");
+    const fila = p.locator("[data-tarea-rapida]", { hasText: "Girar los bloques" });
+    expect(await fila.getAttribute("data-urgencia")).toBe("vencida");
+    expect(await pequenos(p, ".tareas-rapidas button")).toEqual([]);
+    await fila.getByRole("button", { name: "Marcar hecha: Girar los bloques" }).click();
+    await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Hecha: «Girar los bloques».");
+    await expect.poll(() => fila.count()).toBe(0);
+    await p.locator("[data-deshacer-rapido]").click();
+    await expect.poll(() => p.locator("[data-tarea-rapida]", { hasText: "Girar los bloques" }).count()).toBe(1);
+    await p.close();
+  });
+
+  it("pausar la caja: elige la caja, la pausa y la reanuda", async () => {
+    const p = await abrir("/");
+    await desdeElBoton(p, "pausa");
+    await p.locator(".opciones-grandes a", { hasText: "caja1" }).click();
+    await p.waitForURL(/estacion=\d+/);
+    await p.getByRole("button", { name: "Pausar 10 min" }).click();
+    await expect.poll(() => p.locator(".formulario-pausa [data-resultado]").textContent(), { timeout: 15_000 }).toContain("en pausa");
+    await p.reload();
+    await p.getByRole("button", { name: "Reanudar" }).click();
+    await expect.poll(() => p.locator(".formulario-pausa [data-resultado]").textContent(), { timeout: 15_000 }).toContain("vuelve a regular");
+    await p.close();
+  });
+
+  it("rellené el depósito: de un toque en la caja que lo tiene apuntado", async () => {
+    const p = await abrir(`/estaciones/${caja1}`);
+    await desdeElBoton(p, "deposito");
+    expect(p.url()).toContain(`estacion=${caja1}`);
+    await p.getByRole("button", { name: "Rellené el depósito" }).click();
+    await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Apuntado en caja1: rellenar el depósito, hoy.");
+    await p.close();
+  });
+
+  it("con el teclado abierto (un campo con el foco) la navegación de abajo y el botón se apartan", async () => {
+    const p = await abrir(`/rapido?accion=anotar&cultivo=${bloqueA}`);
+    expect(await p.locator(".nav-inferior").isVisible()).toBe(true);
+    await p.locator("#texto-rapido").focus();
+    expect(await p.locator(".nav-inferior").isVisible()).toBe(false);
+    expect(await p.getByRole("button", { name: "Anotar", exact: true }).isVisible()).toBe(true);
+    await p.close();
+  });
+
+  it("sin JavaScript, el botón es un enlace a /rapido con las mismas acciones", async () => {
+    const sinJs = await navegador!.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+    const p = await sinJs.newPage();
+    await p.goto(`${e.url}/cultivos/${bloqueA}`);
+    await p.locator("[data-boton-accion]").click();
+    await p.waitForURL(new RegExp(`/rapido\\?cultivo=${bloqueA}$`));
+    expect(await p.locator("[data-acciones-rapidas] [data-accion]").count()).toBe(6);
+    await sinJs.close();
+  });
+});

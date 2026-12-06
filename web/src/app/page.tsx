@@ -315,6 +315,13 @@ export default async function Panel({
                           <Link href={`/cultivos/${cultivo.id}`} className="boton secundario">
                             Abrir el cultivo
                           </Link>
+                          {/* El arrastre a otra caja no funciona con el dedo: en una pantalla
+                              táctil, el formulario de traslado de su página («Caja»). */}
+                          {cajas.length > 1 ? (
+                            <Link href={`/cultivos/${cultivo.id}?vista=profundo#caja`} className="boton secundario solo-tactil" data-trasladar>
+                              Trasladar
+                            </Link>
+                          ) : null}
                         </p>
                       </li>
                     );

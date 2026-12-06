@@ -176,7 +176,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 - [x] Centro de actividad
 - [x] Vista de pared para una pantalla fija
-- [ ] Acciones rápidas en el móvil
+- [x] Acciones rápidas en el móvil
 - [ ] Ayuda contextual, primer uso y estados vacíos
 - [ ] Accesibilidad: auditoría automática y atajos de teclado
 - [ ] Cierre: pruebas de extremo a extremo de lo nuevo y documentación por pantalla

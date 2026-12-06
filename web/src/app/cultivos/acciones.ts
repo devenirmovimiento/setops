@@ -59,6 +59,8 @@ export interface EstadoCultivo {
   mensaje: string;
   /** Cambia en cada respuesta, para que el formulario sepa que hay una nueva. */
   marca: number;
+  /** Lo creado, si la acción crea algo (la anotación del diario): para ofrecer deshacerlo. */
+  id?: number;
 }
 
 const bien = (mensaje: string): EstadoCultivo => ({ ok: true, mensaje, marca: Date.now() });
@@ -474,13 +476,16 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
     }
     if (cambio) revalidatePath("/", "layout");
     else revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
-    return bien(
+    return {
+      ...bien(
       `${
         fotos.length === 0
           ? "Anotado en el diario."
           : `Anotado en el diario con ${fotos.length === 1 ? "1 foto" : `${fotos.length} fotos`}.`
       }${cambio ? ` ${textoCambio(cambio)}` : ""}`,
-    );
+      ),
+      id: anotacion.id,
+    };
   } catch (e) {
     return error(e, "No se pudo guardar la anotación.");
   }

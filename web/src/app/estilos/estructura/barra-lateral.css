@@ -36,11 +36,6 @@ body.con-barra .cabecera-pie {
   align-items: flex-start;
 }
 
-/* «Menú»: solo en pantallas estrechas, donde la barra se pliega (bloque 6). */
-.menu-boton {
-  display: none;
-}
-
 .marca {
   font-weight: 700;
   font-size: var(--letra-titulo);

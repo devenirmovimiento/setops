@@ -284,12 +284,6 @@
     display: none;
   }
 
-  body.con-barra .menu-boton {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-
   body.con-barra .navegacion,
   body.con-barra .cabecera-pie {
     display: none;
@@ -312,6 +306,68 @@
 
   .botones-panel {
     margin-left: 0;
+  }
+
+  /* Navegación de abajo y botón de las acciones rápidas (componentes/acciones-rapidas.css).
+     El contenido deja al final el hueco de la barra y del botón, para que no tapen lo último. */
+  body.con-barra .nav-inferior {
+    display: block;
+  }
+
+  body.con-barra .boton-accion {
+    display: inline-flex;
+  }
+
+  body.con-barra main::after {
+    content: "";
+    display: block;
+    height: calc(var(--alto-nav-inferior) + 5rem);
+  }
+
+  /* Con el teclado en pantalla (un campo con el foco) sobran: no tapan el botón de enviar. */
+  body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .nav-inferior,
+  body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .boton-accion {
+    display: none;
+  }
+
+  /* «Más» abre la barra entera encima de la página, sobre la navegación de abajo y con su
+     propio desplazamiento: se ve aunque se haya bajado por la página. */
+  body.con-barra:has(.menu-casilla:checked) .cabecera {
+    position: fixed;
+    inset: 0 0 var(--alto-nav-inferior);
+    z-index: 26;
+    align-content: flex-start;
+    overflow-y: auto;
+    background: var(--fondo);
+  }
+
+  body.con-barra:has(.menu-casilla:checked) .mas-nav {
+    color: var(--musgo);
+    font-weight: 700;
+  }
+
+  body.con-barra:has(.menu-casilla:focus-visible) .mas-nav {
+    outline: 2px solid var(--musgo);
+    outline-offset: -2px;
+  }
+
+  /* La hoja de las acciones, pegada al borde de abajo. */
+  .hoja-acciones {
+    max-width: none;
+  }
+}
+
+/* Pantallas táctiles (sin ratón que pase por encima): lo que en el escritorio sale al pasar el
+   ratón, aquí está siempre a la vista. */
+@media (hover: none) {
+  /* «+» para apuntar una tarea en un día del calendario. */
+  .cal-apuntar {
+    visibility: visible;
+  }
+
+  /* El arrastre no funciona con el dedo: «Trasladar» en cada cultivo del panel de inicio. */
+  .solo-tactil {
+    display: inline-flex;
   }
 }
 

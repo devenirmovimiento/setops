@@ -1,0 +1,127 @@
+/* 5. Páginas · Acciones rápidas (/rapido): cada acción en una pantalla, con pocos campos y botones grandes. */
+
+.pantalla-rapida {
+  display: grid;
+  gap: var(--espacio-5);
+  max-width: 34rem;
+}
+
+.pregunta-rapida,
+.sobre-que {
+  margin: 0;
+  font-size: var(--letra-titulo);
+}
+
+.formulario-rapido {
+  display: grid;
+  gap: var(--espacio-5);
+}
+
+.formulario-rapido textarea,
+.formulario-rapido input:not([type="radio"], [type="file"]) {
+  font-size: var(--letra-titulo);
+}
+
+/* Nota o incidencia: dos opciones grandes, una al lado de otra. */
+.opciones-rapidas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-3);
+}
+
+.opciones-rapidas .tipo-anotacion {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-height: 3.5rem;
+  padding: 0 var(--espacio-4);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio);
+}
+
+.opciones-rapidas .tipo-anotacion:has(:checked) {
+  border-color: var(--musgo);
+  background: var(--musgo-claro);
+  font-weight: 700;
+}
+
+/* El botón que termina la acción, a lo ancho. */
+.boton-enviar-rapido {
+  width: 100%;
+  min-height: 3.5rem;
+  font-size: var(--letra-titulo);
+}
+
+.otros-mantenimientos {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.otros-mantenimientos button {
+  min-height: 3rem;
+}
+
+/* La confirmación al terminar: grande, con «Deshacer» al lado. */
+.hecho-rapido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3) var(--espacio-5);
+  padding: var(--espacio-4) var(--espacio-5);
+  border: 1px solid var(--musgo);
+  border-left-width: 4px;
+  border-radius: var(--radio);
+  background: var(--musgo-claro);
+  color: var(--tinta);
+  font-size: var(--letra-titulo);
+  animation: entrar var(--mov) var(--curva);
+}
+
+.hecho-rapido p,
+.hecho-rapido form {
+  margin: 0;
+}
+
+/* Tarea hecha: el texto y, a la derecha, «Hecha». */
+.tareas-rapidas {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tareas-rapidas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espacio-4);
+  padding: var(--espacio-3) var(--espacio-3) var(--espacio-3) var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+}
+
+.tareas-rapidas li[data-urgencia="vencida"] {
+  border-left: 4px solid var(--rojo);
+}
+
+.tareas-rapidas form {
+  margin: 0;
+}
+
+.tareas-rapidas button {
+  min-width: 5.5rem;
+  min-height: 3rem;
+}
+
+.texto-tarea-rapida {
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.vacio-rapido {
+  margin: 0;
+  color: var(--suave);
+}
