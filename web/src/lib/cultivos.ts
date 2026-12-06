@@ -15,6 +15,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
 export type TipoAnotacion = "nota" | "fase" | "cosecha" | "incidencia";
@@ -141,6 +142,13 @@ export interface NuevaAnotacion {
   oleada?: number | null;
   /** Segundos Unix; por defecto, ahora. */
   ts?: number;
+  /** Etiquetas libres («primordios», «riego»); se normalizan al guardarlas (src/lib/diario-filtro.ts). */
+  etiquetas?: string[];
+}
+
+/** Una anotación con sus etiquetas, ya normalizadas y por orden alfabético. */
+export interface AnotacionConEtiquetas extends Anotacion {
+  etiquetas: string[];
 }
 
 export class CultivoInvalido extends Error {
@@ -648,10 +656,20 @@ export function contarCultivosDePaso(estacionId: number, db: DatabaseSync = dbCo
   );
 }
 
-/** Apunta una anotación en el diario de un cultivo. El peso solo vale en las cosechas. */
+/**
+ * Apunta una anotación en el diario de un cultivo, con sus etiquetas. El peso solo vale en
+ * las cosechas.
+ */
 export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = dbCompartida()): Anotacion {
   if (!esTipoAnotacion(a.tipo)) throw new CultivoInvalido("Tipo de anotación desconocido.");
   const texto = limpio(a.texto, "texto", "El texto");
+  let etiquetas: string[];
+  try {
+    etiquetas = leerEtiquetas((a.etiquetas ?? []).join(",")).sort((x, y) => x.localeCompare(y, "es"));
+  } catch (e) {
+    if (e instanceof EtiquetaInvalida) throw new CultivoInvalido(e.message);
+    throw e;
+  }
   const peso_g = peso(a.peso_g, "El peso cosechado");
   if (peso_g !== null && a.tipo !== "cosecha") throw new CultivoInvalido("El peso solo se apunta en las cosechas.");
   if (!texto && a.tipo !== "cosecha") throw new CultivoInvalido("Escribe algo en la anotación.");
@@ -662,7 +680,10 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   const r = db
     .prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto, peso_g, oleada) VALUES (?, ?, ?, ?, ?, ?)")
     .run(cultivoId, ts, a.tipo, texto, peso_g, oleada);
-  return db.prepare("SELECT * FROM anotaciones WHERE id = ?").get(Number(r.lastInsertRowid)) as unknown as Anotacion;
+  const id = Number(r.lastInsertRowid);
+  const etiquetar = db.prepare("INSERT INTO anotacion_etiquetas (anotacion_id, etiqueta) VALUES (?, ?)");
+  for (const e of etiquetas) etiquetar.run(id, e);
+  return db.prepare("SELECT * FROM anotaciones WHERE id = ?").get(id) as unknown as Anotacion;
 }
 
 /** Número de la última oleada con alguna cosecha en el cultivo, o `null` si no hay ninguna con oleada. */

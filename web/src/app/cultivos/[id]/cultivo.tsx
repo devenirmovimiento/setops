@@ -22,6 +22,16 @@ import { historicoEnCache } from "@/lib/historico";
 import { progresoFase } from "@/lib/panel-cultivos";
 import { fotosDeCultivo } from "@/lib/fotos";
 import { medidasMiniatura } from "@/lib/fotos-formato";
+import { buscarAnotaciones, etiquetasDe, etiquetasUsadas, galeriaDeCultivo, textoClima, type FotoGaleria } from "@/lib/diario";
+import {
+  alternarComparacion,
+  describirFiltro,
+  hayFiltro,
+  textoResultado,
+  leerComparacion,
+  leerFiltroDiario,
+  parametrosFiltro,
+} from "@/lib/diario-filtro";
 import { listarPerfiles } from "@/lib/perfiles";
 import { ESTADOS_PROGRAMACION, listarProgramaciones, type EstadoProgramacion } from "@/lib/programaciones";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
@@ -79,6 +89,9 @@ import { tareasPendientes } from "@/lib/tareas";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../componentes/genealogia";
 import { valoresOrigen } from "@/lib/origen-formulario";
+import { GaleriaDiario, type FotoVista } from "../../componentes/galeria-diario";
+import { CompararFotos } from "../../componentes/comparar-fotos";
+import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
 import { ascendencia, avisoHermanos, descendencia, hermanos, opcionesOrigen } from "@/lib/genealogia";
 
 const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
@@ -145,7 +158,15 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   const programaciones = listarProgramaciones(cultivo.id);
   // En día a día, solo los cambios de fase que aún no se han aplicado.
   const programacionesVistas = profundo ? programaciones : programaciones.filter((p) => p.estado === "pendiente");
-  const anotacionesVistas = profundo ? anotaciones : anotaciones.slice(0, ANOTACIONES_EN_DIARIO);
+  // Búsqueda en el diario (`?q=…&tipo=…`, src/lib/diario-filtro.ts): con filtro salen todas
+  // las que lo cumplen, en los dos modos; sin él, en día a día solo las últimas.
+  const filtro = { ...leerFiltroDiario(parametros), cultivo: cultivo.id };
+  const filtrado = hayFiltro(filtro);
+  const busqueda = filtrado && pagina === "diario" ? buscarAnotaciones(filtro, zona) : null;
+  const anotacionesVistas = busqueda ? busqueda.anotaciones : profundo ? anotaciones : anotaciones.slice(0, ANOTACIONES_EN_DIARIO);
+  const etiquetasVistas = pagina === "diario" ? etiquetasDe(anotacionesVistas.map((a) => a.id)) : new Map<number, string[]>();
+  // Para el autocompletado del formulario de anotar y el selector del filtro.
+  const usadas = pagina === "diario" || pagina === "resumen" ? etiquetasUsadas().map((e) => e.etiqueta) : [];
   // Su caja: las estancias (más de una si se ha trasladado) y los cultivos con los que la comparte.
   const estancias = estanciasDe(cultivo.id);
   const enLaCaja = enCurso ? cultivosEnCurso(cultivo.estacion_id) : [];
@@ -221,6 +242,50 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
     ? { asc: ascendencia(cultivo.id)!, desc: descendencia(cultivo.id), hermanos: hermanos(cultivo.id) }
     : null;
   const contaminacion = pintadas.has("resumen") ? avisoHermanos(cultivo.id) : null;
+  // Galería de fotos (pestaña Diario), con las dos elegidas para comparar (`?comparar=a,b`).
+  const galeria = pagina === "diario" ? galeriaDeCultivo(cultivo, zona, ahora_s) : null;
+  const elegidas = leerComparacion(parametros.comparar).filter((id) => galeria?.fotos.some((f) => f.id === id));
+  /** La URL de esta página con el `?comparar=` cambiado, conservando la vista y el filtro. */
+  const conComparar = (ids: number[]) => {
+    const q = parametrosFiltro({ ...filtro, cultivo: null });
+    if (vistaPedida) q.set("vista", vistaPedida);
+    if (ids.length > 0) q.set("comparar", ids.join(","));
+    const texto = q.toString();
+    return `${ruta}${texto ? `?${texto}` : ""}#galeria`;
+  };
+  const aVista = (f: FotoGaleria): FotoVista => {
+    const mini = medidasMiniatura(f.ancho, f.alto, 180);
+    return {
+      id: f.id,
+      ancho: f.ancho,
+      alto: f.alto,
+      miniAncho: mini.ancho,
+      miniAlto: mini.alto,
+      mini: `/cultivos/fotos/${f.id}?miniatura=1`,
+      original: `/cultivos/fotos/${f.id}`,
+      ts: f.ts,
+      dia: f.dia,
+      fase: f.fase,
+      fecha: fechaHora.format(new Date(f.ts * 1000)),
+      fechaIso: new Date(f.ts * 1000).toISOString(),
+      tipo: TIPOS_ANOTACION[f.tipo],
+      texto: f.texto,
+      etiquetas: f.etiquetas,
+      clima: textoClima(f.clima),
+      climaAproximado: f.clima?.media_hora ?? false,
+      anotacion: `#anotacion-${f.anotacion_id}`,
+      comparar: conComparar(alternarComparacion(elegidas, f.id)),
+      elegida: elegidas.includes(f.id),
+    };
+  };
+  const fotosGaleria = galeria ? galeria.fotos.map(aVista) : [];
+  const comparadas = elegidas.length === 2 ? elegidas.map((id) => fotosGaleria.find((f) => f.id === id)!) : null;
+  const enlaceEtiqueta = (e: string) => {
+    const q = parametrosFiltro({ ...filtro, etiqueta: e, cultivo: null });
+    if (vistaPedida) q.set("vista", vistaPedida);
+    return `${ruta}?${q}#diario`;
+  };
+
   // Abierto desde el QR de su etiqueta (`?desde=qr`): primero, lo que se hace con el bloque
   // delante. `?anotar=cosecha` abre el formulario ya en «Cosecha».
   const desdeQr = parametros.desde === "qr" && pagina === "resumen";
@@ -531,6 +596,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             cultivoId={cultivo.id}
             ultimaOleada={cosecha.ultima_oleada}
             tipoInicial={anotarPedido === "cosecha" ? "cosecha" : "nota"}
+            etiquetasUsadas={usadas}
           />
         </section>
       ) : null}
@@ -741,15 +807,59 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         </section>
       ) : null}
 
+      {pintadas.has("galeria") ? (
+        <section id="galeria" className="galeria-cultivo">
+          <h2>Fotos</h2>
+          {comparadas ? (
+            <CompararFotos a={comparadas[0]} b={comparadas[1]} quitar={conComparar([])} />
+          ) : elegidas.length === 1 ? (
+            <p className="meta" data-comparar-falta>
+              Elegida la foto del día {fotosGaleria.find((f) => f.id === elegidas[0])?.dia}: elige otra con «Comparar»
+              para verlas una frente a otra. <Link href={conComparar([])} scroll={false}>Cancelar</Link>
+            </p>
+          ) : null}
+          {fotosGaleria.length === 0 ? (
+            <Vacio>
+              Todavía no hay fotos. Se añaden al anotar en el diario, desde el{" "}
+              <Link href={`${rutaPaginaCultivo(cultivo.id, "resumen")}#anotar`}>Resumen</Link>.
+            </Vacio>
+          ) : (
+            <GaleriaDiario
+              fotos={fotosGaleria}
+              tramos={galeria!.grupos.reduce<{ fase: string; desde: number; hasta: number }[]>((tramos, g) => {
+                const desde = tramos.at(-1)?.hasta ?? 0;
+                tramos.push({ fase: g.fase, desde, hasta: desde + g.fotos.length });
+                return tramos;
+              }, [])}
+            />
+          )}
+        </section>
+      ) : null}
+
       {pintadas.has("diario") ? (
       <section id="diario">
         <h2>Diario</h2>
+        {anotaciones.length > 0 ? (
+          <FiltroDiarioFormulario
+            filtro={filtro}
+            accion={ruta}
+            etiquetas={usadas}
+            ocultos={{ vista: vistaPedida }}
+            ancla="diario"
+          />
+        ) : null}
+        {busqueda ? (
+          <p className="meta" role="status" data-resultado-busqueda={busqueda.total}>
+            {textoResultado(busqueda.total, describirFiltro(filtro, TIPOS_ANOTACION))}
+            {busqueda.total > busqueda.anotaciones.length ? ` Salen las ${busqueda.anotaciones.length} más recientes.` : ""}
+          </p>
+        ) : null}
         {anotaciones.length === 0 ? (
           <p className="vacio">
             Todavía no hay anotaciones. Los cambios de fase y las cosechas salen también como marcas en las gráficas de
             la estación.
           </p>
-        ) : (
+        ) : anotacionesVistas.length === 0 ? null : (
           <ol className="eventos diario">
             {anotacionesVistas.map((a) => {
               const suyas = fotos.get(a.id) ?? [];
@@ -769,6 +879,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                     {a.peso_g !== null ? <strong>{gramos(a.peso_g)}</strong> : null}
                     {a.peso_g !== null && a.texto ? " · " : null}
                     {a.texto}
+                    <EtiquetasAnotacion etiquetas={etiquetasVistas.get(a.id) ?? []} enlace={enlaceEtiqueta} />
                   </span>
 {/* Sin preguntar: va a la papelera (con sus fotos) y el aviso que sale ofrece deshacerlo. */}
                   <form action={borrarAnotacion} className="accion-fila">
@@ -789,7 +900,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                               {/* La foto sale de la base y pide sesión: no pasa por el optimizador de Next. */}
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
-                                src={`/cultivos/fotos/${f.id}`}
+                                src={`/cultivos/fotos/${f.id}?miniatura=1`}
                                 width={mini.ancho}
                                 height={mini.alto}
                                 loading="lazy"
@@ -813,7 +924,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             })}
           </ol>
         )}
-        {anotacionesVistas.length < anotaciones.length ? (
+        {!busqueda && anotacionesVistas.length < anotaciones.length ? (
           <p className="meta" data-diario-recortado>
             Las {anotacionesVistas.length} últimas de {anotaciones.length}.{" "}
             <Link href={enlaceVista(ruta, {}, "profundo", "diario")}>Ver todas las anotaciones</Link>

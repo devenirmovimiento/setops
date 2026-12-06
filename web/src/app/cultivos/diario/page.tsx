@@ -1,0 +1,135 @@
+import type { Metadata } from "next";
+import Link from "@/app/componentes/enlace";
+import { TIPOS_ANOTACION, diasTranscurridos, gramos, listarCultivos } from "@/lib/cultivos";
+import { buscarAnotaciones, etiquetasUsadas } from "@/lib/diario";
+import { describirFiltro, hayFiltro, leerFiltroDiario, parametrosFiltro, textoResultado } from "@/lib/diario-filtro";
+import { medidasMiniatura } from "@/lib/fotos-formato";
+import { rutaPaginaCultivo } from "@/lib/secciones-cultivo";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { Ayuda, Vacio } from "../../componentes/compartidos";
+import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
+import { Migas } from "../../componentes/migas";
+import { SubnavegacionCultivos } from "../../componentes/subnavegacion-cultivos";
+import { nombreOleada } from "../../componentes/rendimiento-cultivo";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Diario · Cultivos" };
+
+const RUTA = "/cultivos/diario";
+/** Sin filtro, solo las últimas: la página es para buscar. */
+const SIN_FILTRO = 50;
+
+/**
+ * El diario de todos los cultivos, con los mismos filtros que el de cada uno (tipo, texto,
+ * fechas, etiqueta, solo con fotos) y además el cultivo: «todas las incidencias de este
+ * año». El filtro va en la URL y lo resuelve el servidor (src/lib/diario.ts).
+ */
+export default async function DiarioDeTodos({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const parametros = await searchParams;
+  const filtro = leerFiltroDiario(parametros);
+  const zona = zonaHoraria();
+  const filtrado = hayFiltro(filtro) || filtro.cultivo !== null;
+  const { anotaciones, total } = buscarAnotaciones(filtro, zona, filtrado ? {} : { limite: SIN_FILTRO });
+  const cultivos = listarCultivos()
+    .map((c) => ({ id: c.id, nombre: c.nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const cultivoElegido = filtro.cultivo === null ? null : (cultivos.find((c) => c.id === filtro.cultivo) ?? null);
+  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium", timeStyle: "short" });
+  const enlaceEtiqueta = (e: string) => `${RUTA}?${parametrosFiltro({ ...filtro, etiqueta: e })}`;
+  const descripcion = [describirFiltro(filtro, TIPOS_ANOTACION), cultivoElegido ? `de «${cultivoElegido.nombre}»` : ""]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <>
+      <SubnavegacionCultivos actual="diario" />
+      <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Diario" }]} />
+      <section className="diario-todos" data-diario-todos>
+        <h1>Diario de todos los cultivos</h1>
+        <Ayuda>
+          Busca en lo anotado de todos los cultivos, en curso o cerrados: por tipo, por texto (sin importar mayúsculas
+          ni tildes, también en las etiquetas), por fechas, por etiqueta o solo lo que lleva fotos. Por ejemplo, todas
+          las incidencias de este año.
+        </Ayuda>
+        <FiltroDiarioFormulario
+          filtro={filtro}
+          accion={RUTA}
+          etiquetas={etiquetasUsadas().map((e) => e.etiqueta)}
+          cultivos={cultivos}
+        />
+        <p className="meta" role="status" data-resultado-busqueda={total}>
+          {filtrado
+            ? `${textoResultado(total, descripcion)}${total > anotaciones.length ? ` Salen las ${anotaciones.length} más recientes.` : ""}`
+            : total > anotaciones.length
+              ? `Las ${anotaciones.length} anotaciones más recientes de ${total}. Filtra para buscar en todas.`
+              : `${total} ${total === 1 ? "anotación" : "anotaciones"}.`}
+        </p>
+        {anotaciones.length === 0 ? (
+          <Vacio>
+            {filtrado ? (
+              <>
+                Nada cumple el filtro. <Link href={RUTA}>Quitar los filtros</Link>
+              </>
+            ) : (
+              <>
+                Todavía no hay nada anotado. Se anota desde el <Link href="/cultivos">cultivo</Link>.
+              </>
+            )}
+          </Vacio>
+        ) : (
+          <ol className="eventos diario">
+            {anotaciones.map((a) => {
+              const cuando = fechaHora.format(new Date(a.ts * 1000));
+              return (
+                <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo} data-anotacion={a.id}>
+                  <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
+                  <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
+                  <span className="mensaje">
+                    <Link href={`${rutaPaginaCultivo(a.cultivo_id, "diario")}?vista=profundo#anotacion-${a.id}`}>
+                      {a.cultivo_nombre}
+                    </Link>
+                    <span className="meta"> · día {diasTranscurridos(a.cultivo_inicio, a.ts, zona)}</span>
+                    {" · "}
+                    {a.tipo === "cosecha" ? `${nombreOleada(a.oleada)}${a.peso_g !== null || a.texto ? " · " : ""}` : null}
+                    {a.peso_g !== null ? <strong>{gramos(a.peso_g)}</strong> : null}
+                    {a.peso_g !== null && a.texto ? " · " : null}
+                    {a.texto}
+                    <EtiquetasAnotacion etiquetas={a.etiquetas} enlace={enlaceEtiqueta} />
+                  </span>
+                  {a.fotos.length > 0 ? (
+                    <ul className="fotos-anotacion" data-fotos={a.fotos.length}>
+                      {a.fotos.map((f, i) => {
+                        const mini = medidasMiniatura(f.ancho, f.alto);
+                        return (
+                          <li key={f.id}>
+                            <a href={`/cultivos/fotos/${f.id}`}>
+                              {/* La foto sale de la base y pide sesión: no pasa por el optimizador de Next. */}
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={`/cultivos/fotos/${f.id}?miniatura=1`}
+                                width={mini.ancho}
+                                height={mini.alto}
+                                loading="lazy"
+                                decoding="async"
+                                alt={`Foto ${a.fotos.length > 1 ? `${i + 1} de ${a.fotos.length} ` : ""}de «${a.cultivo_nombre}», ${cuando}`}
+                              />
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+    </>
+  );
+}

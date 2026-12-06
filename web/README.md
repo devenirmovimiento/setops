@@ -671,7 +671,8 @@ además».
 | Cambios de fase (`#programadas`) | Los pendientes, con «Cancelar…» | Los aplicados, fallidos y cancelados, la explicación y el formulario para programar otro |
 | Rendimiento (`#rendimiento`), solo con alguna cosecha | El total cosechado y la última oleada | La explicación, los días hasta la primera cosecha, entre oleadas y los gramos por día, la tabla por oleada y el gráfico de barras |
 | Clima del cultivo (`#clima`) | | La tabla entera (no se calcula en día a día) |
-| Diario (`#diario`) | Las 10 últimas anotaciones (`ANOTACIONES_EN_DIARIO`), con las miniaturas de sus fotos, y «Ver todas las anotaciones» | El diario completo |
+| Fotos (`#galeria`), en la pestaña Diario | La galería por fases, el visor, la evolución y la comparación de dos fotos | |
+| Diario (`#diario`) | La búsqueda y las 10 últimas anotaciones (`ANOTACIONES_EN_DIARIO`), con las miniaturas de sus fotos, y «Ver todas las anotaciones» | El diario completo |
 | Cerrar (`#cerrar`) | | Cerrar el cultivo, si está en curso |
 | Editar (`#editar`) | | Editar sus datos |
 
@@ -1485,6 +1486,48 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   en los dos modos, salen como miniaturas (la misma imagen, con `width` y `height` fijados,
   120 px de lado mayor y `loading="lazy"`) que enlazan a la foto entera, cada una con su
   «Borrar…» en dos pasos. No van en `anotaciones.csv`.
+  **Miniaturas** (migración 33, `fotos.miniatura`): al elegir las fotos, el navegador hace
+  además una de cada una (360 px de lado mayor, JPEG 0,7, 96 kB como mucho) y las manda en
+  el campo oculto `miniaturas`, en el mismo orden. El servidor las valida igual que las
+  fotos y solo las guarda si vienen tantas como fotos (`emparejarMiniaturas`); si alguna no
+  vale, esa foto se queda sin miniatura. `GET /cultivos/fotos/<id>?miniatura=1` sirve la
+  miniatura o, si no tiene (fotos de antes de la migración, o subidas sin JavaScript), la
+  original. La galería y las listas del diario cargan siempre la de `?miniatura=1`, con
+  carga diferida.
+  **Etiquetas** (migración 33, tabla `anotacion_etiquetas`): una anotación lleva hasta 8
+  etiquetas libres («primordios, contaminación, riego»; campo «Etiquetas» del formulario,
+  separadas por comas, con autocompletado de las ya usadas en un `<datalist>`,
+  `componentes/campo-etiquetas.tsx`). Se guardan en minúsculas, sin «#» y con 30
+  caracteres como mucho (`src/lib/diario-filtro.ts`); salen como pastillas en el diario y
+  cada una enlaza al diario filtrado por ella. Una etiqueta cumple la marca del hito de una
+  transición de receta igual que si la dijera el texto (es el mismo campo, `hito_marca`).
+  **Galería** (sección «Fotos» de la pestaña Diario, `#galeria`, en los dos modos;
+  `galeriaDeCultivo` en `src/lib/diario.ts` y `componentes/galeria-diario.tsx`): todas las
+  fotos del cultivo de la más antigua a la más reciente (por el momento de su anotación y,
+  dentro de ella, por el orden en que se subieron), en tramos por fase (las fases del
+  diario, como en «Clima del cultivo»), cada una con su día de cultivo y su fecha. Al
+  pulsar una se abre el **visor** a pantalla completa (un `<dialog>` modal, como el de
+  confirmación): ← y → pasan de foto, Inicio y Fin van a la primera y la última, Escape
+  cierra, en el móvil se pasa deslizando de lado, el foco entra en «Cerrar» y al salir
+  vuelve a la miniatura de la última vista. El pie dice la fecha, el día, la fase, la
+  anotación con sus etiquetas y el **clima de la caja** en ese momento (`climaEnMomento`:
+  la lectura por minuto más cercana, a menos de 15 minutos, de la caja en la que estaba el
+  cultivo; si ya se recortó, la media de esa hora). «Ver la evolución» abre el visor en la
+  primera y pasa una cada 1,5 s hasta la última; con «reducir movimiento» no arranca sola.
+  **Comparar**: el enlace «Comparar» de cada foto la elige (`?comparar=<id>`, y con la
+  segunda `?comparar=<a>,<b>`) y arriba de la galería salen las dos, de la más antigua a la
+  más reciente, lado a lado («Día 5 frente a día 12 · 7 días después») o, con JavaScript,
+  con un deslizador que descubre la segunda sobre la primera. Sin JavaScript cada
+  miniatura enlaza a la original y comparar funciona igual.
+  **Buscar en el diario**: la pestaña Diario tiene un formulario GET (tipo, texto, desde y
+  hasta, etiqueta y «solo con fotos»; `componentes/filtro-diario.tsx`) que deja el filtro
+  en la URL (`?tipo=incidencia&q=moho&desde=2026-01-01&fotos=1&etiqueta=riego`); lo resuelve
+  el servidor (`buscarAnotaciones`): el texto se busca sin mayúsculas ni tildes en la
+  anotación y en sus etiquetas, y las fechas son días de calendario de `SETOPS_TZ` con los
+  dos extremos incluidos. Con filtro salen todas las que lo cumplen (hasta 200, de la más
+  reciente a la más antigua) en los dos modos. **`/cultivos/diario`** es lo mismo para
+  todos los cultivos, en curso o cerrados, con el cultivo como filtro más («todas las
+  incidencias de este año»); sin filtro enseña las 50 últimas. Lo de la papelera no sale.
   `rendimiento(cultivoId)` (`src/lib/cultivos.ts`) da, por oleada, las cosechas, los gramos,
   la eficiencia, la fecha de la primera y los días desde la primera de la anterior; y del
   cultivo, los días de calendario del inicio a la primera cosecha y desde el último cambio
@@ -1656,7 +1699,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   nodos y sus transiciones dicen cómo se sale de cada una: **por días** (al cumplir los de
   la fase de origen), **a mano** (el cultivo espera hasta que se pulsa) o **por hito** (al
   anotar en el diario una cosecha, una nota o una incidencia, y/o algo que contenga una
-  marca como «primordios», sin distinguir mayúsculas ni tildes). Una fase tiene hasta 4
+  marca como «primordios», sin distinguir mayúsculas ni tildes; vale que la diga el texto
+  o que la lleve como **etiqueta** del diario). Una fase tiene hasta 4
   salidas, probadas por orden, y una puede volver a una fase anterior (oleadas) con un
   máximo de vueltas opcional: se sigue solo si la fase destino lleva menos vueltas que
   eso, y si no, la siguiente salida. Sin transiciones propias la receta es una lista
@@ -2482,7 +2526,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/grafo-receta.ts`, `src/lib/editor-receta.ts` | El grafo de una receta sin base de datos (sirve también en el navegador): colocación por niveles, trazado de las flechas, validación del editor y vista previa del calendario; y las operaciones del editor visual sobre un borrador |
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
-| `src/lib/fotos.ts`, `src/lib/fotos-formato.ts`, `src/app/componentes/campo-fotos.tsx`, `src/app/cultivos/fotos/[id]/` | Fotos de las anotaciones del diario: validación y guardado en la tabla `fotos`, reconocimiento del formato por el contenido, reducción en el navegador y la ruta que las sirve |
+| `src/lib/fotos.ts`, `src/lib/fotos-formato.ts`, `src/app/componentes/campo-fotos.tsx`, `src/app/cultivos/fotos/[id]/` | Fotos de las anotaciones del diario: validación y guardado en la tabla `fotos`, reconocimiento del formato por el contenido, reducción y miniaturas en el navegador y la ruta que las sirve |
+| `src/lib/diario.ts`, `src/lib/diario-filtro.ts`, `src/app/componentes/galeria-diario.tsx`, `comparar-fotos.tsx`, `filtro-diario.tsx`, `campo-etiquetas.tsx`, `src/app/cultivos/diario/` | Diario como algo que se busca y se mira: filtro en la URL y búsqueda, etiquetas, galería con visor y evolución, comparación de dos fotos, clima en el momento de cada foto y el diario de todos los cultivos |
 | `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx`, `subnavegacion-cultivos.tsx` | Secciones de la cabecera y cuál es la actual, la página «Sistema», las migas y la subnavegación de Cultivos |
 | `src/app/componentes/enlace.tsx`, `espera-navegacion.tsx`, `esqueleto.tsx`, `boton-conmutador.tsx` | Señales de espera: el `Link` propio, el esqueleto al navegar y el botón de los conmutadores |
 | `src/lib/secciones-estacion.ts` | Lista única de las secciones del panel de una estación: grupo y nivel de cada una, orden, índice y pie del día a día |

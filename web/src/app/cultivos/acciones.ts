@@ -43,6 +43,7 @@ import { cambiarFase } from "@/lib/flujo";
 import { pasarPorHito, seguirTransicion, type CambioDeFase } from "@/lib/transiciones";
 import { anotarConFotos, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
 import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
+import { EtiquetaInvalida, leerEtiquetas } from "@/lib/diario-filtro";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
 import { RecetaInvalida, crearCultivoConReceta } from "@/lib/recetas";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
@@ -384,13 +385,28 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
     const pedida = tipo === "cosecha" ? texto(datos, "oleada").trim() : "";
     if (pedida && !/^\d+$/.test(pedida)) return mal("La oleada tiene que ser un número entero.");
     const oleada = pedida ? Number(pedida) : undefined;
+    let etiquetas: string[];
+    try {
+      etiquetas = leerEtiquetas(texto(datos, "etiquetas"));
+    } catch (e) {
+      if (e instanceof EtiquetaInvalida) return mal(e.message);
+      throw e;
+    }
     const fotos = await fotosDelFormulario(datos);
-    const anotacion = anotarConFotos(cultivoId, { tipo, texto: texto(datos, "texto"), peso_g, oleada, ts }, fotos);
+    // Las miniaturas que ha hecho el navegador (campo-fotos.tsx); sin JavaScript no hay.
+    const miniaturas = await fotosDelFormulario(datos, "miniaturas");
+    const anotacion = anotarConFotos(
+      cultivoId,
+      { tipo, texto: texto(datos, "texto"), peso_g, oleada, ts, etiquetas },
+      fotos,
+      undefined,
+      miniaturas,
+    );
     // Si es el hito de una salida de la fase en la que está (una cosecha, «primordios»…),
     // el cultivo pasa de fase (src/lib/transiciones.ts). Lo anotado queda aunque eso falle.
     let cambio: CambioDeFase | null = null;
     try {
-      cambio = pasarPorHito(cultivoId, anotacion, zonaHoraria());
+      cambio = pasarPorHito(cultivoId, { ...anotacion, etiquetas }, zonaHoraria());
     } catch (e) {
       console.error(`[setops] No se pudo pasar de fase por la anotación ${anotacion.id}: ${(e as Error).message}`);
     }
@@ -413,8 +429,8 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
  * nombre y de cero bytes, que no cuenta). Qué son de verdad lo decide `validarFotos` por su
  * contenido: aquí no se mira ni el nombre ni el tipo que dice el navegador.
  */
-async function fotosDelFormulario(datos: FormData): Promise<ArchivoFoto[]> {
-  const archivos = datos.getAll("fotos").filter((v): v is File => typeof v !== "string" && v.size > 0);
+async function fotosDelFormulario(datos: FormData, campo = "fotos"): Promise<ArchivoFoto[]> {
+  const archivos = datos.getAll(campo).filter((v): v is File => typeof v !== "string" && v.size > 0);
   // Antes de leer ninguna: con más de la cuenta no hace falta cargarlas en memoria.
   if (archivos.length > MAX_FOTOS_POR_ANOTACION) {
     throw new CultivoInvalido(

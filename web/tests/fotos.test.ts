@@ -171,6 +171,26 @@ describe("acción anotarEnDiario con fotos", () => {
     expect(Buffer.from(leerFoto(fotos[1].id, db)!.datos).equals(Buffer.from(PNG))).toBe(true);
   });
 
+  it("guarda las etiquetas y las miniaturas que manda el navegador, emparejadas por orden", async () => {
+    const datos = formulario([archivo(JPEG, "a.jpg"), archivo(PNG, "b.png", "image/png")], { etiquetas: "Primordios, riego" });
+    datos.append("miniaturas", archivo(PNG, "miniatura.jpg", "image/jpeg"));
+    datos.append("miniaturas", archivo(WEBP, "miniatura.jpg", "image/jpeg"));
+    expect(await anotarEnDiario(datos)).toMatchObject({ ok: true });
+    const [anotacion] = listarAnotaciones(cultivo, db);
+    const fotos = fotosDeCultivo(cultivo, db).get(anotacion.id)!;
+    expect(fotos.map((f) => f.con_miniatura)).toEqual([1, 1]);
+    expect(
+      db.prepare("SELECT etiqueta FROM anotacion_etiquetas WHERE anotacion_id = ? ORDER BY etiqueta").all(anotacion.id),
+    ).toEqual([{ etiqueta: "primordios" }, { etiqueta: "riego" }]);
+  });
+
+  it("una etiqueta demasiado larga vuelve al formulario sin anotar nada", async () => {
+    const r = await anotarEnDiario(formulario([], { etiquetas: "x".repeat(31) }));
+    expect(r).toMatchObject({ ok: false });
+    expect(r.mensaje).toMatch(/pasa de 30 caracteres/);
+    expect(listarAnotaciones(cultivo, db)).toHaveLength(0);
+  });
+
   it("sin fotos (el campo vacío manda un archivo sin nombre y de cero bytes) anota como siempre", async () => {
     const r = await anotarEnDiario(formulario([new File([], "", { type: "application/octet-stream" })]));
     expect(r).toMatchObject({ ok: true, mensaje: "Anotado en el diario." });

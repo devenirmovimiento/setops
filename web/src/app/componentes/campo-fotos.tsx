@@ -5,12 +5,19 @@
 // por los reducidos, de modo que el formulario envía ya las fotos pequeñas. Sin JavaScript
 // es un <input type="file"> normal y se envía el original; el servidor valida igual
 // (src/lib/fotos.ts).
+//
+// Con cada foto reducida hace también su miniatura (360 px de lado mayor) y la pone, en el
+// mismo orden, en un campo oculto `miniaturas`: la galería del diario carga esas y no las
+// originales. Si alguna no sale, o no caben en el envío, no se manda ninguna.
 
 import { useRef, useState, type ChangeEvent } from "react";
 import {
   CALIDAD_JPEG,
+  CALIDAD_MINIATURA,
   LADO_MAXIMO_PX,
+  LADO_MINIATURA_GALERIA_PX,
   MAX_BYTES_ENVIO,
+  MAX_BYTES_MINIATURA,
   MAX_BYTES_FOTO,
   MAX_FOTOS_POR_ANOTACION,
   TIPOS_FOTO,
@@ -59,6 +66,28 @@ async function reducir(archivo: File): Promise<File> {
   }
 }
 
+/** La miniatura de una foto para la galería, o `null` si el navegador no sabe hacerla. */
+async function miniatura(archivo: File): Promise<File | null> {
+  try {
+    const mapa = await createImageBitmap(archivo, { imageOrientation: "from-image" });
+    const escala = Math.min(1, LADO_MINIATURA_GALERIA_PX / Math.max(mapa.width, mapa.height));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.max(1, Math.round(mapa.width * escala));
+    lienzo.height = Math.max(1, Math.round(mapa.height * escala));
+    const dibujo = lienzo.getContext("2d");
+    if (!dibujo) return null;
+    dibujo.fillStyle = "white";
+    dibujo.fillRect(0, 0, lienzo.width, lienzo.height);
+    dibujo.drawImage(mapa, 0, 0, lienzo.width, lienzo.height);
+    mapa.close();
+    const blob = await aJpeg(lienzo, CALIDAD_MINIATURA);
+    if (!blob || blob.type !== "image/jpeg" || blob.size > MAX_BYTES_MINIATURA) return null;
+    return new File([blob], "miniatura.jpg", { type: "image/jpeg" });
+  } catch {
+    return null;
+  }
+}
+
 /** Por qué no se puede enviar esta selección, o `null` si vale. */
 export function problemaDeSeleccion(tamanos: number[]): string | null {
   if (tamanos.length > MAX_FOTOS_POR_ANOTACION) {
@@ -80,6 +109,20 @@ export function CampoFotos({ alOcupado }: { alOcupado?: (ocupado: boolean) => vo
   const [reduciendo, setReduciendo] = useState(false);
   // Si se vuelve a elegir mientras se reducen las anteriores, solo cuenta la última elección.
   const turno = useRef(0);
+  const campoMiniaturas = useRef<HTMLInputElement>(null);
+
+  /** Pone las miniaturas en su campo oculto, o lo vacía. */
+  function ponerMiniaturas(archivos: File[]) {
+    const oculto = campoMiniaturas.current;
+    if (!oculto) return;
+    try {
+      const lote = new DataTransfer();
+      for (const f of archivos) lote.items.add(f);
+      oculto.files = lote.files;
+    } catch {
+      // Sin DataTransfer no hay miniaturas: la galería usará las originales.
+    }
+  }
 
   async function alElegir(e: ChangeEvent<HTMLInputElement>) {
     const campo = e.currentTarget;
@@ -93,6 +136,7 @@ export function CampoFotos({ alOcupado }: { alOcupado?: (ocupado: boolean) => vo
     campo.setCustomValidity("");
     setProblema("");
     setResumen("");
+    ponerMiniaturas([]);
     if (elegidas.length === 0) return;
     if (elegidas.length > MAX_FOTOS_POR_ANOTACION) {
       fallo(problemaDeSeleccion(elegidas.map((f) => f.size))!);
@@ -110,8 +154,16 @@ export function CampoFotos({ alOcupado }: { alOcupado?: (ocupado: boolean) => vo
       } catch {
         // Un navegador que no deja cambiar los archivos del campo envía los originales.
       }
-      const tamanos = Array.from(campo.files ?? []).map((f) => f.size);
+      const enviadas = Array.from(campo.files ?? []);
+      const tamanos = enviadas.map((f) => f.size);
       const mal = problemaDeSeleccion(tamanos);
+      if (!mal) {
+        const minis = await Promise.all(enviadas.map(miniatura));
+        if (mio !== turno.current) return;
+        const total = [...tamanos, ...minis.map((m) => m?.size ?? 0)].reduce((s, t) => s + t, 0);
+        // Todas o ninguna: el servidor las empareja con las fotos por orden.
+        if (minis.every((m): m is File => m !== null) && total <= MAX_BYTES_ENVIO) ponerMiniaturas(minis);
+      }
       if (mal) fallo(mal);
       else {
         const total = tamanoLegible(tamanos.reduce((s, t) => s + t, 0));
@@ -137,6 +189,8 @@ export function CampoFotos({ alOcupado }: { alOcupado?: (ocupado: boolean) => vo
         onChange={alElegir}
         aria-describedby="ayuda-fotos-anotacion estado-fotos-anotacion"
       />
+      {/* Las miniaturas para la galería, que rellena el navegador; nadie las elige a mano. */}
+      <input ref={campoMiniaturas} name="miniaturas" type="file" multiple hidden tabIndex={-1} aria-hidden="true" />
       <small className="ayuda" id="ayuda-fotos-anotacion">
         Opcional. Hasta {MAX_FOTOS_POR_ANOTACION}, en JPEG, PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px antes de
         enviarlas.

@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Diario con galería, comparación de fotos y búsqueda: la pestaña Diario de un cultivo
+  tiene una galería de sus fotos por fecha y por fase, con su día de cultivo, y un visor a
+  pantalla completa (flechas, Escape, deslizar en el móvil) que enseña la anotación y el
+  clima de la caja en ese momento; «Ver la evolución» las pasa solas. Dos fotos se
+  comparan lado a lado o con un deslizador (`?comparar=a,b`). Las fotos nuevas llevan
+  miniatura, hecha en el navegador al subirlas. Las anotaciones admiten etiquetas libres
+  con autocompletado, que también cumplen la marca de un hito de receta. El diario se
+  busca por tipo, texto, fechas, etiqueta y «solo con fotos», también el de todos los
+  cultivos a la vez en `/cultivos/diario`. Migración 33.
 - Trazabilidad: un cultivo puede decir de dónde sale (de otro cultivo, inoculado o como
   división, o de un lote externo con proveedor, referencia y fecha), sin ciclos, y su
   resumen enseña la ascendencia y la descendencia con enlaces. Un cultivo contaminado

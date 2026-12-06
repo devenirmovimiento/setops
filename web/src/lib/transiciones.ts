@@ -169,11 +169,19 @@ function normalizar(v: string): string {
     .trim();
 }
 
-/** Si una anotación cumple un hito: del tipo pedido (si lo hay) y con la marca en el texto (si la hay). */
-export function cumpleHito(h: Hito, a: Pick<Anotacion, "tipo" | "texto">): boolean {
+/**
+ * Si una anotación cumple un hito: del tipo pedido (si lo hay) y con la marca (si la hay) en
+ * el texto o como una de sus etiquetas del diario (src/lib/diario-filtro.ts): la etiqueta
+ * «primordios» cumple la marca «Primordios» aunque el texto no la diga.
+ */
+export function cumpleHito(h: Hito, a: Pick<Anotacion, "tipo" | "texto"> & { etiquetas?: string[] }): boolean {
   if (a.tipo === "fase") return false;
   if (h.tipo !== null && a.tipo !== h.tipo) return false;
-  if (h.marca !== null && !normalizar(a.texto).includes(normalizar(h.marca))) return false;
+  if (h.marca !== null) {
+    const marca = normalizar(h.marca);
+    const enEtiquetas = (a.etiquetas ?? []).some((e) => normalizar(e) === marca);
+    if (!enEtiquetas && !normalizar(a.texto).includes(marca)) return false;
+  }
   return h.tipo !== null || h.marca !== null;
 }
 
@@ -185,7 +193,7 @@ export function cumpleHito(h: Hito, a: Pick<Anotacion, "tipo" | "texto">): boole
  */
 export function pasarPorHito(
   cultivoId: number,
-  anotacion: Pick<Anotacion, "tipo" | "texto" | "ts">,
+  anotacion: Pick<Anotacion, "tipo" | "texto" | "ts"> & { etiquetas?: string[] },
   zona: string,
   ahora_s: number = Math.floor(Date.now() / 1000),
   db: DatabaseSync = dbCompartida(),

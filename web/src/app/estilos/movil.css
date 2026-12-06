@@ -1,6 +1,20 @@
 /* 6. Móvil · Pantallas estrechas: todas las `@media (max-width: …)` de la web. Siempre la última hoja. */
 
 @media (max-width: 30rem) {
+  /* Galería del diario: miniaturas más pequeñas y el visor sin márgenes. */
+  .galeria-rejilla {
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: var(--espacio-3);
+  }
+
+  .visor-fotos {
+    padding: var(--espacio-3);
+  }
+
+  .visor-botones {
+    width: 100%;
+  }
+
   .evento {
     grid-template-columns: 1fr auto;
   }

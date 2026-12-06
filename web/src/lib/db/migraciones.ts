@@ -741,6 +741,27 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX cultivos_origen ON cultivos (origen_cultivo_id) WHERE origen_cultivo_id IS NOT NULL;
     `,
   },
+  {
+    id: 33,
+    nombre: "miniaturas de las fotos y etiquetas de las anotaciones del diario",
+    sql: `
+      -- Miniatura de cada foto para la galería del diario (src/lib/diario.ts): la genera el
+      -- navegador al subirla (componentes/campo-fotos.tsx) y el servidor la valida igual
+      -- que la foto. Las fotos de antes no la tienen y la galería les sirve la original.
+      ALTER TABLE fotos ADD COLUMN miniatura BLOB;
+      ALTER TABLE fotos ADD COLUMN miniatura_mime TEXT
+        CHECK (miniatura_mime IS NULL OR miniatura_mime IN ('image/jpeg', 'image/png', 'image/webp'));
+      -- Etiquetas libres de una anotación («primordios», «contaminación», «riego»), ya
+      -- normalizadas (minúsculas, sin espacios de sobra). Sirven de filtro del diario y una
+      -- puede ser la marca del hito de una transición de receta. Se van con su anotación.
+      CREATE TABLE anotacion_etiquetas (
+        anotacion_id INTEGER NOT NULL REFERENCES anotaciones(id) ON DELETE CASCADE,
+        etiqueta TEXT NOT NULL CHECK (length(etiqueta) BETWEEN 1 AND 30),
+        PRIMARY KEY (anotacion_id, etiqueta)
+      );
+      CREATE INDEX anotacion_etiquetas_etiqueta ON anotacion_etiquetas (etiqueta);
+    `,
+  },
 ];
 
 /**
