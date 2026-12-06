@@ -39,7 +39,7 @@ export const ZOOM_MINIMO_S = 600;
 /** Marcas verticales que como mucho se dibujan. */
 export const MARCAS_MAXIMAS = 150;
 
-type CampoHistorico = Exclude<keyof PuntoHistorico, "t">;
+type CampoHistorico = Exclude<keyof PuntoHistorico, "t" | "micelio_ppm_min">;
 
 export interface Magnitud {
   titulo: string;
@@ -127,6 +127,17 @@ export const MAGNITUDES = {
     columna: "sustrato_c",
     consigna: { tipo: "ninguna" },
     valor: (p) => p.sustrato_c,
+  },
+  // Velocidad de subida del CO₂ con el ventilador apagado (src/lib/micelio.ts): no es una
+  // columna del histórico, la añade `cargarExplorador` de `micelio_hora`.
+  micelio: {
+    titulo: "Actividad del micelio (subida del CO₂)",
+    unidad: "ppm/min",
+    decimales: 1,
+    minimoRango: 2,
+    columna: "micelio_ppm_min",
+    consigna: { tipo: "ninguna" },
+    valor: (p) => p.micelio_ppm_min ?? null,
   },
   atomizador_a: actividad("Actividad del atomizador A", "atomizador_a_pct", "atomizador_a_on"),
   atomizador_b: actividad("Actividad del atomizador B", "atomizador_b_pct", "atomizador_b_on"),
@@ -325,11 +336,13 @@ export function enlaceExplorador(estado: EstadoExplorador, cambios: Partial<Esta
 /** Enlace corto para llegar desde otra página con algo ya puesto (una caja y su rango, o un cultivo). */
 export function enlaceAGraficas(
   destino:
-    | { estaciones: number[]; rango?: RangoHistorico; tipo?: TipoGrafica }
+    | { estaciones: number[]; rango?: RangoHistorico; tipo?: TipoGrafica; magnitudes?: IdMagnitud[] }
     /** Con `desde` y `hasta` (`AAAA-MM-DD`, los dos incluidos), ese tramo del cultivo; sin ellos, entero. */
-    | { cultivo: number; desde?: string; hasta?: string; tipo?: TipoGrafica },
+    | { cultivo: number; desde?: string; hasta?: string; tipo?: TipoGrafica; magnitudes?: IdMagnitud[] },
 ): string {
   const base = { ...leerEstado({}), tipo: destino.tipo ?? "lineas" };
+  // Las magnitudes, en su orden fijo (como al leerlas de la dirección).
+  if (destino.magnitudes?.length) base.magnitudes = IDS_MAGNITUD.filter((m) => destino.magnitudes!.includes(m));
   return enlaceExplorador(
     "cultivo" in destino
       ? destino.desde !== undefined && destino.hasta !== undefined

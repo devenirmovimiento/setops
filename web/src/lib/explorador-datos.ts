@@ -28,6 +28,7 @@ import {
 } from "./explorador";
 import { celda, isoConZona, nombreParaArchivo, rangoExportacion } from "./exportar";
 import { RANGOS_HISTORICO, leerHistoricoEntre, rangoRecortado, type PuntoHistorico } from "./historico";
+import { anadirMicelio } from "./micelio-datos";
 import { zonaHoraria } from "./zona-horaria";
 
 /** Lo que se ve de una caja: sus puntos en el tramo, y en qué ratos cuenta. */
@@ -336,13 +337,16 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
     fina.fuente === "lecturas" && cajas.some((c) => c.tramos.some((t) => rangoRecortado(c.id, t.desde_s, t.hasta_s, db)));
   const resolucion = recortado ? resolucionPara(duracion, cajas.length, true) : fina;
 
+  const conMicelio = resuelto.estado.magnitudes.includes("micelio");
   const series: SerieEstacion[] = cajas.map((c, indice) => {
     const vistos = new Set<number>();
-    const puntos = c.tramos
+    const leidos = c.tramos
       .flatMap((t) => leerTramo(c.id, t, resolucion.cubo_s, resolucion.fuente === "horas", db, zona))
       // Dos estancias seguidas en la misma caja pueden compartir el cubo de en medio.
       .filter((p) => !vistos.has(p.t) && vistos.add(p.t))
       .sort((a, b) => a.t - b.t);
+    // La actividad del micelio no es una columna del histórico: sale de `micelio_hora`.
+    const puntos = conMicelio ? anadirMicelio(leidos, c.id, resolucion.cubo_s, resolucion.fuente === "horas", zona, db) : leidos;
     return {
       estacion: estaciones.find((e) => e.id === c.id) ?? { id: c.id, nombre: `Estación ${c.id}` },
       indice,

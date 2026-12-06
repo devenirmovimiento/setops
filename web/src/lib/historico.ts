@@ -53,6 +53,12 @@ export interface PuntoHistorico {
   atomizador_b_on: number | null;
   ventilador_on: number | null;
   calentador_on: number | null;
+  /**
+   * Actividad del micelio (subida del CO₂ con el ventilador apagado, ppm/min; src/lib/micelio.ts).
+   * No sale de las lecturas: solo la pone el explorador de gráficas cuando se pide
+   * (`anadirMicelio`, src/lib/micelio-datos.ts). `null` o sin poner: sin dato.
+   */
+  micelio_ppm_min?: number | null;
 }
 
 /**

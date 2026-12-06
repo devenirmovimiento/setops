@@ -30,6 +30,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { Vacio } from "../componentes/compartidos";
 import { GraficaExplorador } from "../componentes/grafica-explorador";
 import { Migas } from "../componentes/migas";
+import { ExplicacionMicelio } from "../componentes/micelio";
 import { SeccionActividad } from "./actividad";
 import { SeccionPatrones } from "./patrones";
 
@@ -135,6 +136,12 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
               : ""}
             Para acercar, arrastra sobre una gráfica el tramo que quieras ver, o usa los botones. Horas en la zona {zona}.
           </p>
+          {estado.magnitudes.includes("micelio") ? (
+            <ExplicacionMicelio>
+              Se calcula por hora: con puntos de menos de una hora, cada uno lleva el valor de su hora. Con varios
+              cultivos en una caja, es la de la caja entera.
+            </ExplicacionMicelio>
+          ) : null}
 
           <div className="graficas-explorador">
             {estado.magnitudes.flatMap((m): ReactNode[] =>

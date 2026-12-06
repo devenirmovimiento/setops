@@ -102,11 +102,13 @@ describe("catálogo de componentes", () => {
     expect(html.match(/class="nodo-flujo"/g)).toHaveLength(3);
     expect(html).toMatch(/data-fase="Inducción" data-fase-actual="si" aria-current="step"/);
     expect(html.match(/class="cultivo-flujo"/g)).toHaveLength(2);
-    // Minigráficas: los tres tonos. Gráficas: banda, máximo y sin datos.
-    expect([...html.matchAll(/data-minigrafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["hr", "co2", "temp"]);
+    // Minigráficas: los tres tonos (y la de la actividad del micelio). Gráficas: banda, máximo y sin datos.
+    expect([...html.matchAll(/data-minigrafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["hr", "co2", "temp", "co2"]);
     expect(html.match(/<figure class="grafica (?:hr|co2|temp)"/g)).toHaveLength(3);
-    // La de varias cajas: una línea por caja, cada una con su trazo, y las marcas del periodo.
-    expect(html.match(/<figure class="grafica grafica-explorador"/g)).toHaveLength(1);
+    // La de varias cajas (y la de la actividad del micelio, que es la misma): una línea por
+    // caja, cada una con su trazo, y las marcas del periodo.
+    expect(html.match(/<figure class="grafica grafica-explorador"/g)).toHaveLength(2);
+    expect(html).toContain("data-explicacion-micelio");
     expect(html).toContain('class="serie-explorador serie-e1"');
     expect(html).toContain('class="marca-explorador marca-alerta"');
     expect(html).toContain('class="banda"');

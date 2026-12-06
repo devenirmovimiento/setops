@@ -50,6 +50,7 @@ import {
   ultimaLecturaGuardada,
   type MuestrasActividad,
 } from "./historico";
+import { micelioAlCerrarHora } from "./micelio-datos";
 
 /** Cada cuánto se pregunta a cada estación por `/api/estado`. */
 export const PERIODO_SONDEO_MS = 10_000;
@@ -873,6 +874,13 @@ export class Recolector {
     // lectura, si la estación estuvo caída) ya está cerrada y se resume en lecturas_hora.
     if (ultima !== undefined && inicioHora(ultima) < inicioHora(ahora_s)) {
       agregarHoras(estacionId, ultima, ahora_s, ahora_s, db);
+      // Y la actividad del micelio de esa hora (src/lib/micelio-datos.ts). No cambia el
+      // control ni las alertas: si falla, se avisa y lo recoge el mantenimiento.
+      try {
+        micelioAlCerrarHora(estacionId, ahora_s, db);
+      } catch (e) {
+        console.warn(`[setops] No se pudo calcular la actividad del micelio de la estación ${estacionId}: ${(e as Error).message}`);
+      }
     }
     this.ultimaGuardada.set(estacionId, ahora_s);
     this.muestras.delete(estacionId);

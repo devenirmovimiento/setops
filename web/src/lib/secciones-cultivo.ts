@@ -62,6 +62,8 @@ export const SECCIONES_CULTIVO = [
   // Su historia de un vistazo: fases, cajas, hitos del diario, clima de cada día y tareas
   // sobre un mismo eje (src/lib/linea-de-vida.ts).
   { id: "vida", pagina: "rendimiento", titulo: "Línea de vida", nivel: "diario" },
+  // La subida del CO₂ con el ventilador parado a lo largo de su vida (src/lib/micelio.ts).
+  { id: "micelio", pagina: "rendimiento", titulo: "Actividad del micelio", nivel: "diario" },
   {
     id: "rendimiento",
     pagina: "rendimiento",

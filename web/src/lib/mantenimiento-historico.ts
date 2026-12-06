@@ -7,12 +7,16 @@
 // - Retención opcional (`SETOPS_RETENCION_DIAS`): una vez al día borra las filas por minuto
 //   más antiguas que esos días, en tandas pequeñas y solo de horas ya resumidas. Los
 //   agregados horarios no se borran nunca (salvo con la estación).
+// - Actividad del micelio (src/lib/micelio-datos.ts): en cada pasada, y antes de que la
+//   retención borre nada, se calculan las horas de `micelio_hora` que falten (al principio,
+//   todo el histórico hacia atrás), por lotes como el relleno.
 // - Papelera (src/lib/papelera.ts): en esa misma pasada diaria se borra de verdad lo que
 //   lleva en ella más de 30 días. No depende de `SETOPS_RETENCION_DIAS`.
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { HORA_S, agregarHoras, inicioHora } from "./historico";
+import { rellenarMicelio } from "./micelio-datos";
 import { purgarPapelera, type Purga } from "./papelera";
 
 /** Horas que resume cada lote del relleno. */
@@ -94,6 +98,8 @@ export async function aplicarRetencion(dias: number, o: OpcionesMantenimiento = 
   const { db, ahora, pausa, filasPorTanda } = opciones(o);
   const corte = inicioHora(ahora() / 1000 - dias * 86_400);
   await rellenarAgregados(o, corte);
+  // La actividad del micelio sale de las filas por minuto: se calcula antes de borrarlas.
+  await rellenarMicelio({ db, ahora, pausa });
   const borrar = db.prepare(
     `DELETE FROM lecturas WHERE id IN (
        SELECT l.id FROM lecturas l
@@ -116,19 +122,20 @@ export async function aplicarRetencion(dias: number, o: OpcionesMantenimiento = 
 }
 
 /**
- * Una pasada de mantenimiento: la purga de la papelera, el relleno de los agregados y, si
- * hay retención, el borrado. Devuelve lo que ha hecho, para el registro.
+ * Una pasada de mantenimiento: la purga de la papelera, el relleno de los agregados y de la
+ * actividad del micelio y, si hay retención, el borrado. Devuelve lo que ha hecho, para el registro.
  */
 export async function mantenerHistorico(
   dias: number | null,
   o: OpcionesMantenimiento = {},
-): Promise<{ horas: number; borradas: number; papelera: Purga }> {
+): Promise<{ horas: number; borradas: number; papelera: Purga; micelio: number }> {
   // Lo primero y aparte: es rápida y no tiene que esperar al relleno ni caer con él.
   const { db, ahora } = opciones(o);
   const papelera = purgarPapelera(Math.floor(ahora() / 1000), db);
   const horas = await rellenarAgregados(o);
+  const micelio = await rellenarMicelio({ db, ahora, pausa: opciones(o).pausa });
   const borradas = dias === null ? 0 : await aplicarRetencion(dias, o);
-  return { horas, borradas, papelera };
+  return { horas, borradas, papelera, micelio };
 }
 
 const global_ = globalThis as unknown as { __setopsMantenimiento?: NodeJS.Timeout };

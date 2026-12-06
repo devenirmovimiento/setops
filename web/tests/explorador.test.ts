@@ -282,7 +282,7 @@ describe("series de cada magnitud", () => {
   });
 
   it("hay seis medidas y cuatro salidas, cada una con su columna de CSV distinta", () => {
-    expect(IDS_MAGNITUD).toEqual(["humedad", "temperatura", "co2", "vpd", "rocio", "sustrato", "atomizador_a", "atomizador_b", "ventilador", "calentador"]);
+    expect(IDS_MAGNITUD).toEqual(["humedad", "temperatura", "co2", "vpd", "rocio", "sustrato", "micelio", "atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     expect(new Set(IDS_MAGNITUD.map((m) => MAGNITUDES[m].columna)).size).toBe(IDS_MAGNITUD.length);
     // Tantos trazos y marcadores distintos como cajas se pueden ver a la vez.
     expect(ESTILOS_SERIE).toHaveLength(MAX_ESTACIONES);
