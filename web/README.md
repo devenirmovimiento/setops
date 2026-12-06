@@ -991,7 +991,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Retención** (`SETOPS_RETENCION_DIAS`, opcional): sin definir, **no se borra nada**.
   Con un número de días (`SETOPS_RETENCION_DIAS=365`), una vez al día (y al arrancar) se
   borran las lecturas por minuto más antiguas que eso, en tandas de 500 filas y solo de
-  horas ya resumidas; los resúmenes por hora se quedan siempre, así que 90 días y 1 año
+  horas ya resumidas (y después de calcular la actividad del micelio de esas horas, que
+  sale de ellas: tabla `micelio_hora`); los resúmenes por hora se quedan siempre, así que 90 días y 1 año
   siguen dando datos. Las gráficas de 24 h, 7 y 30 días y el CSV leen las lecturas por
   minuto: con menos de 30 días de retención esas gráficas se cortan donde empieza lo
   que queda. Un valor que no sea un número entero de días (1 o más) se avisa en el
@@ -1538,8 +1539,10 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   cultivo**, que manda sobre las casillas: trae las cajas por las que ha pasado, cada una
   solo durante su estancia (`tramosCultivo`), así que un traslado se ve como el relevo de
   una línea por otra. Magnitudes: humedad, temperatura, CO₂, VPD, punto de rocío,
-  temperatura del sustrato y la actividad de cada salida (atomizadores, ventilador y
-  calentador, en % del tiempo encendida). Sin elegir, humedad, temperatura y CO₂.
+  temperatura del sustrato, la **actividad del micelio** (ppm/min; ver «Actividad del
+  micelio» más abajo: es horaria, así que en puntos de menos de una hora cada uno lleva el
+  valor de su hora, y la página explica qué es) y la actividad de cada salida (atomizadores,
+  ventilador y calentador, en % del tiempo encendida). Sin elegir, humedad, temperatura y CO₂.
 - **Cuándo.** Los rangos rápidos del histórico (24 h, 7, 30 y 90 días, 1 año), toda la
   vida del cultivo elegido o un rango libre entre dos fechas (días enteros de la zona de
   `SETOPS_TZ`, los dos incluidos, como en la exportación; como mucho 1830 días). **La
@@ -1699,6 +1702,51 @@ dicen lo mismo). La alternativa accesible es la **tabla cronológica** de debajo
 renglón por día y los mismos enlaces; las celdas del clima del dibujo no reciben el foco
 (son una por día y magnitud) porque están en la tabla. Con `compacta`, el componente se
 pinta en pequeño y sin interacción, para el informe de cierre de un cultivo cuando exista.
+
+### Actividad del micelio
+
+El micelio respira: con la caja cerrada y el ventilador parado el CO₂ sube, y sube más
+deprisa cuanto más activo está. La **velocidad de subida del CO₂ entre ventilaciones**
+(ppm/min) es un indicador indirecto de la actividad del cultivo (cómo avanza la
+colonización, cuándo arranca una oleada, cuándo se apaga) y sale de lo que ya guarda el
+histórico. No cambia el control ni las alertas.
+
+- **Cálculo** (`src/lib/micelio.ts`, sin base de datos). Un tramo es una racha de minutos
+  con el ventilador a 0 (`lecturas.ventilador_on`) que empieza tras uno con él encendido. Se
+  descarta lo de los 90 s siguientes al último minuto ventilado (con una lectura por minuto,
+  la primera tras parar: el aire aún se mezcla y el SCD40 tarda unos 60 s en responder) y se
+  ajusta una recta por mínimos cuadrados al CO₂ de, como mucho, la hora siguiente (después
+  la fuga por las juntas aplana la curva). **No cuenta** un tramo con menos de 3 lecturas o
+  2 minutos ajustados, con un hueco de más de 150 s o una lectura sin CO₂ dentro de lo ajustado, sin
+  saber cuándo se paró el ventilador (al principio de la serie, tras un hueco o tras filas
+  sin su dato), cuyo CO₂ no pasa de 470 ppm (aire de fuera, 420, más el error del SCD40) ni
+  el que llega a 38 000 ppm (cerca de los 40 000 que mide el sensor): ahí el ajuste se corta
+  antes y, si queda corto, se descarta. Cada tramo se apunta en la hora UTC en que acaba lo
+  ajustado y por hora se guarda la **mediana** de sus pendientes. Si el CO₂ sube tan deprisa
+  que el ventilador se enciende cada 2 o 3 minutos (lo que hace el simulador), no queda
+  ningún tramo útil: la página lo dice con cuántos se descartaron.
+- **Dónde se guarda.** Tabla `micelio_hora` (migración 28): por estación y hora, la mediana,
+  los tramos útiles y los descartados; una hora con lecturas y sin tramos útiles va sin
+  pendiente. La escribe `src/lib/micelio-datos.ts`: el recolector, al cerrar cada hora
+  (`micelioAlCerrarHora`: desde la última hora guardada, que se rehace; con más de 48 horas
+  pendientes, por lotes en segundo plano para no bloquear el sondeo), y el mantenimiento
+  del histórico (`rellenarMicelio`), que al arrancar la calcula **hacia atrás** con todas
+  las lecturas por minuto que haya y, con retención, siempre antes de borrarlas: la serie
+  se queda aunque las filas por minuto ya no estén. Las series por día o por varias horas
+  son la mediana de las horas ponderada por sus tramos, en días del reloj de `SETOPS_TZ`.
+- **Dónde se ve.** En «Rendimiento y clima» de un cultivo (sección `micelio`, en los dos
+  modos): la serie de toda su vida (días, o tramos de 3 h en un cultivo de una semana o
+  menos), cada caja durante su estancia, con sus cambios de fase, cosechas y traslados
+  marcados. En «Cómo va» del resumen de un cultivo en curso: la tendencia de su caja en una
+  frase («Actividad en aumento», «estable» o «a la baja»: la mediana de los 3 últimos días
+  frente a la de los 4 anteriores, con al menos 2 días con dato a cada lado; hay tendencia
+  si cambia más del 15 % y de 0,2 ppm/min) y una minigráfica de los últimos 7 días en tramos
+  de 6 h. Y como magnitud del explorador (`/graficas?m=micelio`).
+- **Lo que es y lo que no.** La pantalla lo explica junto a cada gráfica: depende del volumen
+  y de lo estanca que sea la caja, de la temperatura y de cuánto sustrato hay; sirve para
+  comparar un cultivo consigo mismo en el tiempo, no como medida absoluta ni para comparar
+  cajas distintas sin más. Con **varios cultivos en una caja** el CO₂ es de todos: se
+  atribuye a la caja y la página dice con qué cultivos la compartía.
 
 ### Alertas y notificaciones
 
@@ -2167,6 +2215,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), y la lectura de cajas, cultivos y marcas (`explorador-datos.ts`) |
 | `src/lib/patrones.ts`, `src/lib/patrones-datos.ts`, `src/app/graficas/patrones.tsx` | Mapa de calor por día y hora y distribución (los tipos `calor` y `distribucion` del explorador): las agregaciones por día y hora de la zona, la posición respecto a la consigna, los percentiles y los intervalos del histograma (`patrones.ts`, sin base de datos), y la lectura por cajas, cultivo y fases (`patrones-datos.ts`) |
 | `src/lib/actividad.ts`, `src/lib/actividad-datos.ts`, `src/app/componentes/actividad.tsx`, `src/app/graficas/actividad.tsx` | Actividad de las salidas, agua y energía (el bloque «Actividad» del histórico, el tipo `actividad` del explorador y el resumen del informe semanal): tiempos, encendidos, ciclo de trabajo, estimaciones, señales y reparto por cultivo (`actividad.ts`, sin base de datos), la lectura y el consumo guardado de cada salida y el precio del kWh (`actividad-datos.ts`), y el dibujo |
+| `src/lib/micelio.ts`, `src/lib/micelio-datos.ts`, `src/app/componentes/micelio.tsx` | Actividad del micelio estimada por el CO₂: los tramos con el ventilador parado, su pendiente, las medianas y la tendencia (`micelio.ts`, sin base de datos), la tabla `micelio_hora` (cálculo al cerrar cada hora y relleno hacia atrás) y las series del cultivo, del explorador y de «Cómo va» (`micelio-datos.ts`), y el dibujo con su explicación |
 | `src/lib/linea-de-vida.ts`, `src/lib/linea-de-vida-eje.ts`, `src/app/componentes/linea-de-vida.tsx`, `zoom-linea-de-vida.tsx` | Línea de vida de un cultivo: fases, cajas, hitos, clima por día y tareas colocados sobre un eje de días (`linea-de-vida.ts`), el paso de las fechas y los niveles de acercamiento (`linea-de-vida-eje.ts`, sin base de datos: lo usa también el navegador), el dibujo con su tabla cronológica y la capa cliente que lo acerca |
 | `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |

@@ -35,3 +35,13 @@
   display: grid;
   gap: var(--espacio-3);
 }
+
+/* Actividad del micelio en «Cómo va»: la frase de la tendencia y su minigráfica, corta. */
+.micelio-resumen {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.micelio-resumen .minigrafica {
+  max-width: 16rem;
+}

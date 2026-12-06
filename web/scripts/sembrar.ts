@@ -33,6 +33,7 @@ import {
   muestrasVacias,
   type MuestrasActividad,
 } from "../src/lib/historico";
+import { ponerAlDiaMicelio } from "../src/lib/micelio-datos";
 import { partesLocales, zonaHoraria } from "../src/lib/zona-horaria";
 
 export const DIAS_POR_DEFECTO = 60;
@@ -307,6 +308,8 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
         db,
       );
       const horas = agregarHoras(estacion.id, inicio, fin, fin, db);
+      // La actividad del micelio de todo el histórico (src/lib/micelio-datos.ts).
+      ponerAlDiaMicelio(estacion.id, fin, db);
       estaciones.push({ id: estacion.id, nombre: estacion.nombre, lecturas, horas });
     }
 

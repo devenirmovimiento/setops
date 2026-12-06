@@ -578,6 +578,27 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE lecturas_hora ADD COLUMN ventilador_carga_n INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: 28,
+    nombre: "actividad del micelio",
+    sql: `
+      -- Actividad del micelio estimada por el CO₂ (src/lib/micelio.ts): por estación y hora
+      -- UTC, la mediana de las pendientes de subida del CO₂ (ppm/min) de los tramos con el
+      -- ventilador apagado que acaban en esa hora. pendiente_ppm_min NULL = ningún tramo útil
+      -- (tramos = 0); descartados, los que no contaron (cortos, con huecos, cerca del aire de
+      -- fuera o del máximo del sensor). La rellena el mantenimiento del histórico desde las
+      -- filas por minuto (también hacia atrás) antes de que la retención las borre, y no se
+      -- borra con ella. Se borra con la estación.
+      CREATE TABLE micelio_hora (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        hora INTEGER NOT NULL,
+        pendiente_ppm_min REAL,
+        tramos INTEGER NOT NULL DEFAULT 0 CHECK (tramos >= 0),
+        descartados INTEGER NOT NULL DEFAULT 0 CHECK (descartados >= 0),
+        PRIMARY KEY (estacion_id, hora)
+      );
+    `,
+  },
 ];
 
 /**

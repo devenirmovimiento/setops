@@ -6,7 +6,7 @@ import { escalaY, tramos, type PuntoSerie } from "@/lib/grafica";
 import { reducirSerie } from "@/lib/portada";
 
 /** Cubos de la línea: 24 h en 96 puntos de 15 min, en vez de uno por minuto. */
-const CUBO_S = 15 * 60;
+const CUBO_24H_S = 15 * 60;
 const ANCHO = 100;
 const ALTO = 24;
 
@@ -33,10 +33,16 @@ export function Minigrafica(props: {
   minimoRango: number;
   /** Clase de color: `hr`, `co2` o `temp` (variables `--serie-*` de globals.css). */
   tono: "hr" | "co2" | "temp";
+  /** Tamaño de cada cubo de la línea (por defecto, 15 min) si la serie no es de 24 h. */
+  cubo_s?: number;
+  /** Lo que se lee en vez de «últimas 24 h: de … a …», si la serie es de otro periodo. */
+  texto?: string;
 }) {
   const { serie, desde_s, hasta_s, unidad, decimales, minimoRango, tono } = props;
-  const texto = textoMinigrafica(serie, unidad, decimales);
-  if (texto === null) return null;
+  const CUBO_S = props.cubo_s ?? CUBO_24H_S;
+  const calculado = textoMinigrafica(serie, unidad, decimales);
+  if (calculado === null) return null;
+  const texto = props.texto ?? calculado;
 
   const reducida = reducirSerie(serie, CUBO_S);
   const y = escalaY(

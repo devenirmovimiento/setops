@@ -151,7 +151,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Línea de vida de un cultivo
 - [x] Mapa de calor por día y hora, y distribuciones
 - [x] Actividad de los actuadores, agua y energía
-- [ ] Actividad del micelio estimada por el CO₂
+- [x] Actividad del micelio estimada por el CO₂
 - [ ] Tablero de rendimiento y cosechas
 
 ## Ola 15: cultivo y operación

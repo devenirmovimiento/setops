@@ -39,11 +39,14 @@ import {
 } from "@/lib/secciones-cultivo";
 import { enlaceAGraficas } from "@/lib/explorador";
 import { lineaDeVida } from "@/lib/linea-de-vida";
+import { marcasExplorador } from "@/lib/explorador-datos";
+import { micelioDeCultivo, resumenMicelio } from "@/lib/micelio-datos";
 import { comoVista, enlaceVista } from "@/lib/vista";
 import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { TablaClima } from "../../componentes/clima-cultivo";
 import { LineaDeVidaCultivo } from "../../componentes/linea-de-vida";
+import { ResumenActividadMicelio, SeccionMicelio } from "../../componentes/micelio";
 import { BarrasOleadas, TablaRendimiento, nombreOleada } from "../../componentes/rendimiento-cultivo";
 import { borrar, borrarAnotacion, borrarFoto, cancelarFase } from "../acciones";
 import {
@@ -185,6 +188,19 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   const alertasCaja = caja ? alertasActivas(caja.id).filter((a) => a.regla !== "mantenimiento") : [];
   const ultimoDia = pintadas.has("estado") && enCurso ? estadisticasCultivo(cultivo, Math.max(cultivo.inicio, ahora_s - 86_400), ahora_s) : null;
   const progreso = linea?.actual ? progresoFase(linea.actual.dia, linea.actual.de) : null;
+  // Actividad del micelio: su serie entera (Rendimiento y clima) y la tendencia de su caja
+  // en los últimos días (Cómo va).
+  const micelio = pintadas.has("micelio") ? micelioDeCultivo(cultivo, ahora_s, zona) : null;
+  const marcasMicelio = micelio
+    ? marcasExplorador(
+        micelio.cajas.map((c) => ({
+          estacion: { id: c.estacion_id, nombre: c.nombre },
+          tramos: [{ desde_s: c.desde_s, hasta_s: c.hasta_s }],
+        })),
+        cultivo.id,
+      ).filter((m) => m.tipo === "fase" || m.tipo === "cosecha" || m.tipo === "traslado")
+    : [];
+  const tendenciaMicelio = caja ? resumenMicelio(caja.id, ahora_s, zona, cultivo.inicio) : null;
   // Su receta como flujo, con la fase en la que está (pestaña Fases).
   const flujo = pintadas.has("programadas") && enCurso ? flujoDelCultivo(cultivo, ahora_s, zona) : null;
 
@@ -377,6 +393,16 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 ) : (
                   <p className="meta">Todavía no hay lecturas de las últimas 24 horas.</p>
                 )}
+                {tendenciaMicelio ? (
+                  <>
+                    <h3>Actividad del micelio</h3>
+                    <ResumenActividadMicelio
+                      resumen={tendenciaMicelio}
+                      companeros={companeros.map((c) => ({ id: c.id, nombre: c.nombre, estacion_nombre: cultivo.estacion_nombre }))}
+                      href={`${rutaPaginaCultivo(cultivo.id, "rendimiento")}#micelio`}
+                    />
+                  </>
+                ) : null}
                 <h3>Lo último anotado</h3>
                 {anotaciones.length === 0 ? (
                   <p className="meta">Nada todavía.</p>
@@ -526,6 +552,20 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             lee de arriba abajo.
           </Ayuda>
           <LineaDeVidaCultivo linea={vida} zona={zona} />
+        </section>
+      ) : null}
+
+      {micelio ? (
+        <section id="micelio" className="micelio-cultivo">
+          <h2>Actividad del micelio</h2>
+          <SeccionMicelio
+            cultivoId={cultivo.id}
+            datos={micelio}
+            visible={{ desde_s: cultivo.inicio, hasta_s: Math.max(cultivo.fin ?? ahora_s, cultivo.inicio + 3_600) }}
+            marcas={marcasMicelio}
+            zona={zona}
+            vista={vista.vista}
+          />
         </section>
       ) : null}
 

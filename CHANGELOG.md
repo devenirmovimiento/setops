@@ -11,6 +11,17 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Actividad del micelio estimada por el CO₂: la velocidad a la que sube el CO₂ de la caja
+  con el ventilador parado (ppm/min), un indicador indirecto de lo activo que está el
+  cultivo. Por cada tramo entre ventilaciones se ajusta una recta, sin los primeros minutos
+  tras ventilar y descartando los tramos cortos, con huecos, cerca del aire de fuera o del
+  máximo del sensor; por hora se guarda la mediana (tabla `micelio_hora`, migración 28), al
+  cerrar cada hora y hacia atrás con el histórico que haya, antes de que la retención lo
+  borre. Se ve en «Rendimiento y clima» de un cultivo (toda su vida, con fases, cosechas y
+  traslados marcados), en su «Cómo va» (la tendencia de los últimos días en una frase, con
+  su minigráfica) y como magnitud del explorador de gráficas. La pantalla explica que sirve
+  para comparar un cultivo consigo mismo, no como medida absoluta, y que con varios
+  cultivos en una caja es la actividad de la caja. No cambia el control ni las alertas.
 - Actividad de los actuadores, agua y energía: cuánto trabaja cada salida (tiempo
   encendida, encendidos, ciclo de trabajo y duración media), por día en barras y en total,
   como bloque «Actividad» del histórico de cada estación (en profundidad), como tipo de
