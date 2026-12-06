@@ -46,7 +46,7 @@ const RUTA = "/rendimiento";
 /**
  * Tablero de rendimiento y cosechas: qué funciona mejor, de todos los cultivos a la vez.
  * Filtros por fechas, especie y caja en la URL (`?desde=&hasta=&especie=&caja=`), y
- * `agrupar` (especie, receta o caja) y `periodo` (semana o mes). Los cálculos están en
+ * `agrupar` (especie, receta, caja, linaje o lote) y `periodo` (semana o mes). Los cálculos están en
  * src/lib/tablero-rendimiento.ts.
  */
 export default async function Rendimiento({ searchParams }: { searchParams: Promise<ParametrosPagina> }) {
@@ -64,7 +64,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
       <section>
         <h1>Rendimiento</h1>
         <Ayuda>
-          Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta o caja, con sus curvas
+          Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta, caja, linaje o lote de origen, con sus curvas
           de cosecha, el clima de la fructificación y cuándo vendrá la próxima oleada. Para ver un cultivo a fondo, su
           página («Rendimiento y clima»); para poner unos pocos lado a lado,{" "}
           <Link href="/cultivos/comparar">Comparar</Link>.
@@ -91,13 +91,15 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
 
           <Seccion
             id="grupos"
-            titulo="Por especie, receta y caja"
+            titulo="Por grupos"
             ayuda={
               <Ayuda>
                 Las medias de eficiencia, gramos por oleada y oleadas son de los cultivos cerrados (los en curso aún no han
                 dado todo); los días hasta la primera cosecha cuentan también los en curso que ya la tienen. Con menos de{" "}
                 {MINIMO_GRUPO} cultivos en un grupo no se da media: se dice cuántos hay. La caja de un cultivo es en la que
-                estaba en su primera cosecha.
+                estaba en su primera cosecha. El linaje es el primer cultivo de su cadena de origen (él mismo si no viene
+                de otro), y el lote de origen, el lote externo de ese primero: sirven para ver si una cepa o un proveedor
+                rinden mejor o se contaminan más (la columna «Con incidencias»).
               </Ayuda>
             }
           >
@@ -300,7 +302,7 @@ function BarrasRendimiento({ grupos }: { grupos: GrupoRendimiento[] }) {
 }
 
 function TablaGrupos({ grupos, parametros, agrupar }: { grupos: GrupoRendimiento[]; parametros: ParametrosPagina; agrupar: Agrupacion }) {
-  const titulo = { especie: "Especie", receta: "Receta", caja: "Caja" }[agrupar];
+  const titulo = { especie: "Especie", receta: "Receta", caja: "Caja", linaje: "Linaje", lote: "Lote de origen" }[agrupar];
   const columnas: ColumnaTabla<GrupoRendimiento>[] = [
     { id: "grupo", titulo, celda: (g) => g.nombre, cabeceraDeFila: true, orden: (g) => g.nombre },
     {

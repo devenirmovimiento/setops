@@ -31,6 +31,9 @@ import type { TareaConNombres } from "@/lib/tareas";
 import { VistaPreviaReceta } from "@/app/componentes/vista-previa-receta";
 import { EjemploAvisoTemporal, EjemploBotonConfirmar, EjemploConfirmacion, EjemploPaleta } from "./ejemplos-cliente";
 import { SECCIONES_CATALOGO, type IdSeccion } from "./secciones";
+import { ArbolGenealogia, AvisoContaminacionHermanos } from "@/app/componentes/genealogia";
+import { CodigoQr, HojasEtiquetas } from "@/app/componentes/etiquetas";
+import { FORMATOS_ETIQUETA, etiquetaCultivo, etiquetaEstacion } from "@/lib/etiquetas";
 
 export const metadata: Metadata = { title: "Catálogo de componentes" };
 
@@ -1475,6 +1478,92 @@ export default async function Catalogo({
         />
         <h3>Tendencia en «Cómo va»</h3>
         <ResumenActividadMicelio resumen={MICELIO.resumen} companeros={[]} href="#micelio" />
+      </Pieza>
+
+      <Pieza
+        id="genealogia"
+        origen={
+          <>
+            <code>ArbolGenealogia</code> y <code>AvisoContaminacionHermanos</code> (<code>genealogia.tsx</code>, con los
+            datos de <code>src/lib/genealogia.ts</code>): en el resumen de un cultivo, de quién viene hasta el primero de
+            la cadena (y su lote externo), qué ha salido de él y cuántos hermanos tiene.
+          </>
+        }
+      >
+        <ArbolGenealogia
+          cultivo={{ id: 3, nombre: "Gírgola lote 3", relacion: "inoculo" }}
+          ascendencia={{
+            antepasados: [
+              { id: 2, nombre: "Grano madre G2", especie: "Pleurotus ostreatus", inicio: AHORA_S - 40 * 86_400, fin: AHORA_S - 20 * 86_400, estacion_nombre: "caja1", relacion: "division" },
+              { id: 1, nombre: "Placa HK35", especie: "Pleurotus ostreatus", inicio: AHORA_S - 60 * 86_400, fin: AHORA_S - 45 * 86_400, estacion_nombre: "caja1", relacion: null },
+            ],
+            lote: { proveedor: "Micelios del Norte", referencia: "HK35", fecha: AHORA_S - 62 * 86_400 },
+          }}
+          descendencia={[
+            {
+              id: 4,
+              nombre: "Gírgola lote 3 · división A",
+              especie: "Pleurotus ostreatus",
+              inicio: AHORA_S - 3 * 86_400,
+              fin: null,
+              estacion_nombre: "caja2",
+              relacion: "division",
+              hijos: [],
+            },
+          ]}
+          hermanos={[
+            { id: 5, nombre: "Gírgola lote 4", especie: "Pleurotus ostreatus", inicio: AHORA_S - 9 * 86_400, fin: null, estacion_nombre: "caja2", relacion: "inoculo", en_curso: true },
+          ]}
+          fecha={new Intl.DateTimeFormat("es-ES", { timeZone: ZONA, dateStyle: "medium" })}
+        />
+        <h3>Aviso de un cultivo contaminado</h3>
+        <AvisoContaminacionHermanos
+          cultivoId={3}
+          aviso={{
+            incidencia: { id: 1, ts: AHORA_S - 3_600, texto: "Moho verde (Trichoderma) en una esquina del bloque" },
+            hermanos: [
+              { id: 5, nombre: "Gírgola lote 4", especie: "Pleurotus ostreatus", inicio: AHORA_S - 9 * 86_400, fin: null, estacion_nombre: "caja2", relacion: "inoculo", en_curso: true, con_tarea: false },
+              { id: 7, nombre: "Gírgola lote 5", especie: "Pleurotus ostreatus", inicio: AHORA_S - 8 * 86_400, fin: null, estacion_nombre: "caja1", relacion: "inoculo", en_curso: true, con_tarea: true },
+            ],
+          }}
+          fecha={new Intl.DateTimeFormat("es-ES", { timeZone: ZONA, dateStyle: "medium", timeStyle: "short" })}
+        />
+        <h3>Sin origen ni descendencia</h3>
+        <ArbolGenealogia
+          cultivo={{ id: 6, nombre: "Melena de león", relacion: null }}
+          ascendencia={{ antepasados: [], lote: null }}
+          descendencia={[]}
+          hermanos={[]}
+          fecha={new Intl.DateTimeFormat("es-ES", { timeZone: ZONA, dateStyle: "medium" })}
+        />
+      </Pieza>
+
+      <Pieza
+        id="etiquetas"
+        origen={
+          <>
+            <code>CodigoQr</code>, <code>Etiqueta</code>, <code>HojasEtiquetas</code> y <code>OpcionesImpresion</code> (
+            <code>etiquetas.tsx</code>): el QR se genera en la web (<code>src/lib/qr.ts</code>, sin servicios externos) y
+            sale oscuro sobre claro en los dos temas. Las hojas van a tamaño real, en mm, y al imprimir sale solo la hoja.
+          </>
+        }
+      >
+        <div className="fila">
+          <CodigoQr texto="http://setops.local:3000/cultivos/3?desde=qr" etiqueta="QR de ejemplo" className="qr-catalogo" />
+        </div>
+        <h3>Hoja adhesiva de 105 × 57 mm, con una etiqueta de cultivo y otra de estación</h3>
+        <HojasEtiquetas
+          formato={FORMATOS_ETIQUETA.find((f) => f.id === "adhesiva-105x57")!}
+          etiquetas={[
+            etiquetaCultivo(
+              { id: 3, nombre: "Gírgola lote 3", especie: "Pleurotus ostreatus", inicio: AHORA_S - 10 * 86_400, origen_cultivo_id: 2, origen_relacion: "inoculo" },
+              { antepasados: [{ id: 2, nombre: "Grano madre G2", especie: "", inicio: AHORA_S - 40 * 86_400, fin: null, estacion_nombre: "caja1", relacion: null }], lote: null },
+              "http://setops.local:3000",
+              ZONA,
+            ),
+            etiquetaEstacion({ id: 1, nombre: "caja1", plazas: 2 }, "http://setops.local:3000"),
+          ]}
+        />
       </Pieza>
 
       {panel === "ejemplo" ? (

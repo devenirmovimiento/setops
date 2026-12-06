@@ -77,6 +77,9 @@ import { FlujoReceta } from "../../componentes/flujo-receta";
 import { BloqueTareas } from "../../componentes/tareas";
 import { tareasPendientes } from "@/lib/tareas";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
+import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../componentes/genealogia";
+import { valoresOrigen } from "@/lib/origen-formulario";
+import { ascendencia, avisoHermanos, descendencia, hermanos, opcionesOrigen } from "@/lib/genealogia";
 
 const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
   pendiente: "aviso",
@@ -212,6 +215,18 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
     gastoInsumos?.coste != null && leerPrecioKwh() !== null ? consumoDeCultivo(cultivo.id, { zona, ahora_s }).coste : null;
   // Su receta como flujo, con la fase en la que está (pestaña Fases).
   const flujo = pintadas.has("programadas") && enCurso ? flujoDelCultivo(cultivo, ahora_s, zona) : null;
+  // Trazabilidad (src/lib/genealogia.ts): de dónde viene, qué ha salido de él, sus hermanos
+  // y, si se ha contaminado, los hermanos en curso que conviene revisar.
+  const linaje = pintadas.has("resumen")
+    ? { asc: ascendencia(cultivo.id)!, desc: descendencia(cultivo.id), hermanos: hermanos(cultivo.id) }
+    : null;
+  const contaminacion = pintadas.has("resumen") ? avisoHermanos(cultivo.id) : null;
+  // Abierto desde el QR de su etiqueta (`?desde=qr`): primero, lo que se hace con el bloque
+  // delante. `?anotar=cosecha` abre el formulario ya en «Cosecha».
+  const desdeQr = parametros.desde === "qr" && pagina === "resumen";
+  const anotarPedido = typeof parametros.anotar === "string" ? parametros.anotar : undefined;
+  const conQr = (cambio: Record<string, string>, ancla: string) =>
+    `${rutaPaginaCultivo(cultivo.id, "resumen")}?${new URLSearchParams({ desde: "qr", ...cambio })}#${ancla}`;
 
   return (
     <>
@@ -261,9 +276,26 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         </Vacio>
       ) : null}
 
+      {desdeQr && pintadas.has("anotar") ? (
+        <nav className="acciones-qr" aria-label="Con el bloque delante" data-desde-qr>
+          <p className="meta">Con el bloque delante:</p>
+          <a href="#anotar" className="boton" data-accion-qr="anotar">
+            Anotar
+          </a>
+          {/* La etiqueta del campo de fotos del formulario de abajo: al tocarla, el móvil ofrece la cámara. */}
+          <label htmlFor="fotos-anotacion" className="boton secundario" data-accion-qr="foto">
+            Hacer una foto
+          </label>
+          <a href={conQr({ anotar: "cosecha" }, "anotar")} className="boton secundario" data-accion-qr="cosecha">
+            Apuntar una cosecha
+          </a>
+        </nav>
+      ) : null}
+
       {pintadas.has("resumen") ? (
       <section id="resumen" className="panel" data-cultivo={cultivo.nombre}>
         <h2 className="solo-lector">Resumen</h2>
+        {contaminacion ? <AvisoContaminacionHermanos cultivoId={cultivo.id} aviso={contaminacion} fecha={fecha} /> : null}
         <p className="meta">
           En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
           {cultivo.especie ? ` · ${cultivo.especie}` : ""}
@@ -344,6 +376,39 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           ) : null}
         </dl>
         {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
+        {linaje ? (
+          <div className="linaje-cultivo" data-linaje>
+            <h3>Origen y linaje</h3>
+            <ArbolGenealogia
+              cultivo={{ id: cultivo.id, nombre: cultivo.nombre, relacion: cultivo.origen_cultivo_id === null ? null : cultivo.origen_relacion }}
+              ascendencia={linaje.asc}
+              descendencia={linaje.desc}
+              hermanos={linaje.hermanos}
+              fecha={fecha}
+            />
+            <p className="acciones-fila">
+              <Link href={`/cultivos/${cultivo.id}/etiqueta`} className="boton secundario pequeno" data-enlace-etiqueta>
+                Etiqueta con QR
+              </Link>
+              <Link
+                href={enlaceVista("/cultivos", { origen: String(cultivo.id) }, "profundo", "nuevo")}
+                className="boton secundario pequeno"
+                data-enlace-derivar
+              >
+                Empezar uno que salga de este
+              </Link>
+              {linaje.hermanos.length > 0 ? (
+                <Link
+                  href={`/cultivos/comparar?ids=${[cultivo.id, ...linaje.hermanos.slice(0, 3).map((h) => h.id)].join(",")}`}
+                  className="boton secundario pequeno"
+                  data-comparar-hermanos
+                >
+                  Comparar con sus hermanos
+                </Link>
+              ) : null}
+            </p>
+          </div>
+        ) : null}
       </section>
       ) : null}
 
@@ -462,7 +527,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       {pintadas.has("anotar") ? (
         <section id="anotar">
           <h2>Anotar</h2>
-          <FormularioAnotacion cultivoId={cultivo.id} ultimaOleada={cosecha.ultima_oleada} />
+          <FormularioAnotacion
+            cultivoId={cultivo.id}
+            ultimaOleada={cosecha.ultima_oleada}
+            tipoInicial={anotarPedido === "cosecha" ? "cosecha" : "nota"}
+          />
         </section>
       ) : null}
 
@@ -867,7 +936,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 sustrato_g: cultivo.sustrato_g,
                 inicio: fechaFormulario(cultivo.inicio, zona),
                 notas: cultivo.notas,
+                origen: valoresOrigen(cultivo, (t) => fechaFormulario(t, zona)),
               }}
+              origenes={opcionesOrigen(cultivo.id)}
             />
           </details>
         </section>

@@ -390,7 +390,7 @@ describe("migración 31", () => {
         (1, '${P_GIRGOLA}', 'Gírgola', ${dia(12)}, 'pendiente', ${INICIO}, ${INICIO}, 'Fructificación', NULL),
         (1, '${P_GIRGOLA}', 'Gírgola', ${dia(5)}, 'pendiente', ${INICIO}, ${INICIO}, NULL, NULL);
     `);
-    expect(aplicarMigraciones(vieja)).toEqual([31]);
+    expect(aplicarMigraciones(vieja)).toEqual(MIGRACIONES.filter((m) => m.id >= 31).map((m) => m.id));
 
     const mia = buscarReceta("propia:1", vieja)!;
     expect(mia.transiciones).toEqual(transicionesLineales(mia.fases));

@@ -161,7 +161,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Calendario, con exportación iCal
 - [x] Recetas con ramas, bucles y condiciones de paso
 - [x] Editor visual de recetas y flujo con ramas
-- [ ] Trazabilidad: genealogía de lotes y etiquetas con QR
+- [x] Trazabilidad: genealogía de lotes y etiquetas con QR
 - [ ] Diario: galería, comparación de fotos y búsqueda
 - [ ] Asistente para empezar un cultivo e informe de cierre
 

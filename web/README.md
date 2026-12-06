@@ -1535,7 +1535,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   - Una **tabla lado a lado**, una columna por cultivo: estación, especie, sustrato,
     duración en días, días hasta la primera cosecha, gramos cosechados, número de
     cosechas, eficiencia biológica y el total de **Clima del cultivo** (medias y extremos,
-    tiempo en consigna, VPD, cobertura, horas de cada actuador e incidencias).
+    tiempo en consigna, VPD, cobertura, horas de cada actuador e incidencias), y su
+    origen, linaje y lote de origen (ver «Trazabilidad», abajo).
   - Una **gráfica por magnitud** (humedad, temperatura y CO₂) con una línea por cultivo y
     el eje X en **días desde el inicio de cada cultivo** (el día del inicio es el 0, en
     días de calendario de `SETOPS_TZ`), para comparar cultivos de fechas distintas. Cada
@@ -1545,6 +1546,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     línea. Las líneas se distinguen por el trazo (continua, discontinua, punteada, de
     raya y punto) además del color, con una leyenda en texto; debajo, un resumen por
     cultivo y una tabla desplegable con la media de cada día.
+
+  Debajo del formulario de elegir, **Por linaje o lote de origen** da un enlace por cada
+  linaje o lote con dos cultivos o más (los cuatro más recientes) y otro al tablero de
+  rendimiento agrupado igual.
 - **Tablero de rendimiento** (`/rendimiento`, «Rendimiento» en la barra lateral, grupo
   Cultivo; `src/lib/tablero-rendimiento.ts` y `src/app/componentes/tablero-rendimiento.tsx`):
   la vista de conjunto de todos los cultivos, para ver qué funciona mejor. Se filtra por
@@ -1555,7 +1560,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   sin cosechas, aquella en la que está o se cerró. Tiene:
   - **Indicadores**: gramos cosechados este mes y este año, eficiencia biológica media de
     los cerrados, cultivos cerrados (y en curso) y días medios hasta la primera cosecha.
-  - **Por especie, receta y caja** (`?agrupar=especie|receta|caja`): tabla (la tabla
+  - **Por grupos** (`?agrupar=especie|receta|caja|linaje|lote`; el linaje es el cultivo
+    raíz de cada árbol, y el lote, el lote externo del que sale): tabla (la tabla
     reutilizable, que se ordena desde la URL con el prefijo `g-`) y una gráfica de barras
     por cifra: eficiencia biológica, gramos por oleada y número de oleadas (medias de los
     **cerrados**: los en curso aún no han dado todo), días hasta la primera cosecha (de todos
@@ -1583,6 +1589,36 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     corto y el más largo vistos en ese cultivo y en los cerrados de su misma especie (sin
     filtrar), con lo típico (la mediana) y de dónde sale cada intervalo. Dice si aún no
     toca, si ya puede llegar o si ya pasó el rango. Sin ningún intervalo, no se estima.
+- **Trazabilidad: origen, linaje y etiquetas con QR** (`src/lib/genealogia.ts`,
+  `src/lib/etiquetas.ts`, `src/lib/qr.ts`; migración 32):
+  - **Origen.** Al empezar un cultivo o en «Editar» se dice de dónde sale, si se quiere:
+    de **otro cultivo** (inoculado con él o una división suya) o de un **lote externo**
+    descrito a mano (proveedor, referencia y fecha). Se guarda en `cultivos`
+    (`origen_cultivo_id`, `origen_relacion`, `lote_*`). No se admiten ciclos: un cultivo no
+    puede salir de sí mismo ni de uno que sale de él. Si se borra un cultivo (o la caja con
+    los suyos), sus hijos pasan a colgar de su origen (el abuelo o su lote) y se apunta en
+    su diario. «Empezar uno que salga de este» abre el alta con el origen ya puesto
+    (`/cultivos?origen=<id>`).
+  - **Linaje.** El resumen del cultivo enseña la ascendencia y la descendencia como un
+    árbol pequeño con enlaces. Si el cultivo tiene apuntada una contaminación (una
+    incidencia o una anotación que la nombra: moho, trichoderma, bacterias…), avisa de sus
+    **hermanos** en curso (mismo cultivo o mismo lote de origen) y ofrece crearles la tarea
+    «Revisar si hay contaminación» (sin repetirla a quien ya la tiene pendiente).
+  - **Etiquetas imprimibles.** Cada cultivo (`/cultivos/<id>/etiqueta`) y cada estación
+    (`/estaciones/<id>/etiqueta`) tienen la suya: nombre, especie, fecha de inicio, origen y
+    un QR a su página; `/cultivos/etiquetas` (enlazada desde la lista y la subnavegación)
+    junta en una hoja las que se marquen. Formatos (`?formato=`): adhesivas A4 de 70 × 37
+    mm (3 × 8), 105 × 57 mm (2 × 5) y 105 × 74 mm (2 × 4), y `recortable` (90 × 60 mm en
+    papel normal, con líneas de corte), más `?copias=`. Al imprimir sale solo la hoja, en
+    A4 sin márgenes y en blanco y negro en los dos temas.
+  - **QR.** Lo genera la propia web (`src/lib/qr.ts`, ISO/IEC 18004: modo byte, corrección
+    M, versiones 1 a 10, las ocho máscaras con su penalización), sin servicios externos ni
+    dependencias; se dibuja como un SVG. Apunta a la dirección con la que se está viendo la
+    web, o a la que se fije en `/sistema#etiquetas` (`ajustes_web`, clave
+    `etiquetas_direccion`), útil si se entra por `localhost` pero el móvil llega por la IP.
+    El QR de un cultivo abre `/cultivos/<id>?desde=qr`, que pone delante tres botones:
+    **Anotar**, **Hacer una foto** (abre el selector de fotos, que en el móvil ofrece la
+    cámara) y **Apuntar una cosecha**.
 - **Cambios de fase programados** (en la página de cada cultivo en curso): se elige un
   perfil y una fecha y hora, que se interpreta en la zona de `SETOPS_TZ` (p. ej. pasar de
   incubación a fructificación a los 14 días). Se guardan en la tabla `programaciones`

@@ -47,7 +47,35 @@ export interface Cultivo {
   receta: string | null;
   /** 1 si es el cultivo que manda en las consignas de su caja; 0 si no (o si está cerrado y no mandaba). */
   manda: number;
+  /** Cultivo del que procede (src/lib/genealogia.ts), o `null`. */
+  origen_cultivo_id: number | null;
+  /** Cómo procede de él: inoculado con él o división suya; `null` sin cultivo de origen. */
+  origen_relacion: RelacionOrigen | null;
+  /** Lote externo del que procede: proveedor, referencia y fecha (segundos Unix). Vacíos sin lote. */
+  lote_proveedor: string;
+  lote_referencia: string;
+  lote_fecha: number | null;
 }
+
+/** Cómo procede un cultivo de otro de la web. */
+export type RelacionOrigen = "inoculo" | "division";
+
+export const RELACIONES_ORIGEN: Record<RelacionOrigen, string> = {
+  inoculo: "Inoculado con",
+  division: "División de",
+};
+
+export function esRelacionOrigen(v: unknown): v is RelacionOrigen {
+  return typeof v === "string" && Object.hasOwn(RELACIONES_ORIGEN, v);
+}
+
+/**
+ * De dónde viene un cultivo: de otro cultivo de la web o de un lote externo descrito a mano
+ * (al menos el proveedor o la referencia). `null`: no se sabe o no se dice.
+ */
+export type OrigenCultivo =
+  | { tipo: "cultivo"; cultivo_id: number; relacion: RelacionOrigen }
+  | { tipo: "lote"; proveedor: string; referencia: string; fecha: number | null };
 
 /** Tiempo que un cultivo ha pasado en una caja. */
 export interface Estancia {
@@ -101,6 +129,8 @@ export interface DatosCultivo {
   /** Segundos Unix. */
   inicio: number;
   notas?: string;
+  /** De dónde viene. Sin él (`undefined`) el alta no lo apunta y la edición no lo toca; `null` lo quita. */
+  origen?: OrigenCultivo | null;
 }
 
 export interface NuevaAnotacion {
@@ -120,7 +150,15 @@ export class CultivoInvalido extends Error {
   }
 }
 
-export const LONGITUD_MAXIMA = { nombre: 80, especie: 80, sustrato: 120, notas: 2000, texto: 2000 } as const;
+export const LONGITUD_MAXIMA = {
+  nombre: 80,
+  especie: 80,
+  sustrato: 120,
+  notas: 2000,
+  texto: 2000,
+  proveedor: 80,
+  referencia: 80,
+} as const;
 
 function limpio(v: string | undefined, campo: keyof typeof LONGITUD_MAXIMA, etiqueta: string): string {
   const s = (v ?? "").trim();
@@ -153,7 +191,76 @@ function validarCultivo(d: DatosCultivo) {
     sustrato_g: peso(d.sustrato_g, "El peso del sustrato"),
     inicio: instante(d.inicio, "el inicio"),
     notas: limpio(d.notas, "notas", "Las notas"),
+    origen: validarOrigen(d.origen),
   };
+}
+
+/** Columnas del origen tal como se guardan. */
+interface ColumnasOrigen {
+  origen_cultivo_id: number | null;
+  origen_relacion: RelacionOrigen | null;
+  lote_proveedor: string;
+  lote_referencia: string;
+  lote_fecha: number | null;
+}
+
+const SIN_ORIGEN: ColumnasOrigen = {
+  origen_cultivo_id: null,
+  origen_relacion: null,
+  lote_proveedor: "",
+  lote_referencia: "",
+  lote_fecha: null,
+};
+
+/** Valida el origen y lo pasa a columnas; `undefined` se queda en `undefined` (no tocar). */
+function validarOrigen(o: OrigenCultivo | null | undefined): ColumnasOrigen | undefined {
+  if (o === undefined) return undefined;
+  if (o === null) return SIN_ORIGEN;
+  if (o.tipo === "cultivo") {
+    if (!Number.isInteger(o.cultivo_id) || o.cultivo_id <= 0) throw new CultivoInvalido("Elige el cultivo de origen.");
+    if (!esRelacionOrigen(o.relacion)) throw new CultivoInvalido("Di si se inoculó con ese cultivo o es una división suya.");
+    return { ...SIN_ORIGEN, origen_cultivo_id: o.cultivo_id, origen_relacion: o.relacion };
+  }
+  if (o.tipo === "lote") {
+    const proveedor = limpio(o.proveedor, "proveedor", "El proveedor");
+    const referencia = limpio(o.referencia, "referencia", "La referencia");
+    if (!proveedor && !referencia) throw new CultivoInvalido("Del lote externo, pon al menos el proveedor o la referencia.");
+    const fecha = o.fecha === null ? null : instante(o.fecha, "la fecha del lote");
+    return { ...SIN_ORIGEN, lote_proveedor: proveedor, lote_referencia: referencia, lote_fecha: fecha };
+  }
+  throw new CultivoInvalido("Origen desconocido.");
+}
+
+/**
+ * Falla si el cultivo de origen no existe o si apuntarlo haría un ciclo: un cultivo no
+ * puede venir de sí mismo ni de uno que sale de él (`id` es el que se edita; `null` en el alta).
+ */
+function comprobarOrigen(id: number | null, origen: ColumnasOrigen, db: DatabaseSync): void {
+  const padre = origen.origen_cultivo_id;
+  if (padre === null) return;
+  if (!buscarCultivo(padre, db)) throw new CultivoInvalido("El cultivo de origen no existe.");
+  if (id === null) return;
+  if (padre === id) throw new CultivoInvalido("Un cultivo no puede venir de sí mismo.");
+  if (descendientesDe(id, db).has(padre)) {
+    throw new CultivoInvalido("Ese cultivo sale de este: apuntarlo como origen haría un ciclo.");
+  }
+}
+
+/** Ids de todos los cultivos que salen de uno (hijos, nietos…), sin él. */
+export function descendientesDe(id: number, db: DatabaseSync = dbCompartida()): Set<number> {
+  const filas = db
+    .prepare(
+      `WITH RECURSIVE d(id) AS (
+         SELECT id FROM cultivos WHERE origen_cultivo_id = ?
+         UNION
+         SELECT c.id FROM cultivos c JOIN d ON c.origen_cultivo_id = d.id
+       )
+       SELECT id FROM d`,
+    )
+    .all(id) as { id: number }[];
+  const ids = new Set(filas.map((f) => Number(f.id)));
+  ids.delete(id);
+  return ids;
 }
 
 /** Todo o nada, también dentro de una transacción ya abierta (p. ej. la de `crearCultivoConReceta`). */
@@ -225,14 +332,30 @@ function heredarMando(estacionId: number, db: DatabaseSync): void {
  */
 export function crearCultivo(estacionId: number, datos: DatosCultivo, db: DatabaseSync = dbCompartida()): Cultivo {
   const d = validarCultivo(datos);
+  const o = d.origen ?? SIN_ORIGEN;
   return atomico(db, () => {
     exigirPlaza(estacionId, db);
+    comprobarOrigen(null, o, db);
     const r = db
       .prepare(
-        `INSERT INTO cultivos (estacion_id, nombre, especie, sustrato, sustrato_g, inicio, notas)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO cultivos (estacion_id, nombre, especie, sustrato, sustrato_g, inicio, notas,
+                               origen_cultivo_id, origen_relacion, lote_proveedor, lote_referencia, lote_fecha)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(estacionId, d.nombre, d.especie, d.sustrato, d.sustrato_g, d.inicio, d.notas);
+      .run(
+        estacionId,
+        d.nombre,
+        d.especie,
+        d.sustrato,
+        d.sustrato_g,
+        d.inicio,
+        d.notas,
+        o.origen_cultivo_id,
+        o.origen_relacion,
+        o.lote_proveedor,
+        o.lote_referencia,
+        o.lote_fecha,
+      );
     const id = Number(r.lastInsertRowid);
     db.prepare("INSERT INTO estancias (cultivo_id, estacion_id, desde) VALUES (?, ?, ?)").run(id, estacionId, d.inicio);
     heredarMando(estacionId, db);
@@ -253,10 +376,18 @@ export function editarCultivo(id: number, datos: DatosCultivo, db: DatabaseSync 
   if (primera && primera.hasta !== null && d.inicio > primera.hasta) {
     throw new CultivoInvalido("El inicio no puede ser posterior a su primer traslado.");
   }
+  if (d.origen !== undefined) comprobarOrigen(id, d.origen, db);
   return atomico(db, () => {
     db.prepare(
       `UPDATE cultivos SET nombre = ?, especie = ?, sustrato = ?, sustrato_g = ?, inicio = ?, notas = ? WHERE id = ?`,
     ).run(d.nombre, d.especie, d.sustrato, d.sustrato_g, d.inicio, d.notas, id);
+    if (d.origen !== undefined) {
+      const o = d.origen;
+      db.prepare(
+        `UPDATE cultivos SET origen_cultivo_id = ?, origen_relacion = ?, lote_proveedor = ?, lote_referencia = ?, lote_fecha = ?
+          WHERE id = ?`,
+      ).run(o.origen_cultivo_id, o.origen_relacion, o.lote_proveedor, o.lote_referencia, o.lote_fecha, id);
+    }
     if (primera) db.prepare("UPDATE estancias SET desde = ? WHERE id = ?").run(d.inicio, primera.id);
     return buscarCultivo(id, db)!;
   });
@@ -289,17 +420,71 @@ export function cerrarCultivo(
 /**
  * Borra un cultivo con todo lo suyo (diario, fotos, cambios de fase programados y
  * estancias, por ON DELETE CASCADE). Las lecturas son de la caja y no se tocan. Si mandaba
- * en su caja, hereda el más antiguo de los que quedan. Devuelve el cultivo borrado, o
- * `null` si no existía.
+ * en su caja, hereda el más antiguo de los que quedan. Los cultivos que salían de él no
+ * pierden el linaje: pasan a colgar del origen que tenía él (`soltarDescendencia`).
+ * Devuelve el cultivo borrado, o `null` si no existía.
  */
 export function eliminarCultivo(id: number, db: DatabaseSync = dbCompartida()): Cultivo | null {
   const actual = buscarCultivo(id, db);
   if (!actual) return null;
   return atomico(db, () => {
+    soltarDescendencia(actual, db);
     db.prepare("DELETE FROM cultivos WHERE id = ?").run(id);
     heredarMando(actual.estacion_id, db);
     return actual;
   });
+}
+
+/**
+ * Antes de borrar un cultivo: sus hijos heredan su origen (el cultivo o el lote del que
+ * venía él; ninguno si no lo decía) y lo apuntan en su diario, para que el borrado no corte
+ * el linaje ni pase sin dejar rastro. La relación de cada hijo (inóculo o división) se queda.
+ */
+export function soltarDescendencia(padre: Cultivo, db: DatabaseSync = dbCompartida(), ahora_s = Math.floor(Date.now() / 1000)): number {
+  const hijos = db.prepare("SELECT id FROM cultivos WHERE origen_cultivo_id = ?").all(padre.id) as { id: number }[];
+  if (hijos.length === 0) return 0;
+  const abuelo = padre.origen_cultivo_id === null ? null : buscarCultivo(padre.origen_cultivo_id, db);
+  const conLote = abuelo === null && (padre.lote_proveedor !== "" || padre.lote_referencia !== "");
+  const ahora = abuelo
+    ? `ahora cuelga de «${abuelo.nombre}», de donde venía aquel`
+    : conLote
+      ? `ahora cuelga del lote del que venía aquel (${[padre.lote_proveedor, padre.lote_referencia].filter(Boolean).join(", ")})`
+      : "aquel no decía su origen, así que este tampoco";
+  for (const h of hijos) {
+    if (abuelo) {
+      db.prepare("UPDATE cultivos SET origen_cultivo_id = ? WHERE id = ?").run(abuelo.id, h.id);
+    } else {
+      db.prepare(
+        `UPDATE cultivos SET origen_cultivo_id = NULL, origen_relacion = NULL, lote_proveedor = ?, lote_referencia = ?, lote_fecha = ?
+          WHERE id = ?`,
+      ).run(conLote ? padre.lote_proveedor : "", conLote ? padre.lote_referencia : "", conLote ? padre.lote_fecha : null, h.id);
+    }
+    db.prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto) VALUES (?, ?, 'nota', ?)").run(
+      h.id,
+      ahora_s,
+      `Se borró su cultivo de origen, «${padre.nombre}»: ${ahora}.`,
+    );
+  }
+  return hijos.length;
+}
+
+/**
+ * Antes de quitar una caja (que borra sus cultivos): los cultivos de otras cajas que salían
+ * de alguno de ellos pasan a colgar del antepasado más cercano que no se borra. Se sueltan
+ * de los más hondos a los de arriba, para que cada hijo suba hasta salir de los borrados.
+ */
+export function soltarDescendenciaDeEstacion(estacionId: number, db: DatabaseSync = dbCompartida()): void {
+  const borrados = db.prepare("SELECT * FROM cultivos WHERE estacion_id = ?").all(estacionId) as unknown as Cultivo[];
+  const hondura = (c: Cultivo) => {
+    let n = 0;
+    const vistos = new Set<number>([c.id]);
+    for (let p = c.origen_cultivo_id; p !== null && !vistos.has(p); n++) {
+      vistos.add(p);
+      p = buscarCultivo(p, db)?.origen_cultivo_id ?? null;
+    }
+    return n;
+  };
+  for (const c of borrados.sort((x, y) => hondura(y) - hondura(x))) soltarDescendencia(buscarCultivo(c.id, db)!, db);
 }
 
 /** Estancias de un cultivo, de la primera a la última. */

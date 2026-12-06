@@ -13,6 +13,8 @@ import { FormularioCultivo } from "../componentes/formularios-cultivo";
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../componentes/lista-cultivos";
 import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
 import { FranjaVista, PieProfundidad, type Omitido } from "../componentes/vista";
+import { opcionesOrigen } from "@/lib/genealogia";
+import { SIN_ORIGEN_FORMULARIO } from "@/lib/origen-formulario";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +56,11 @@ export default async function Cultivos({
         : null,
   }));
   const elegida = typeof pedida === "string" && /^\d+$/.test(pedida) ? Number(pedida) : undefined;
+  // `?origen=<id>` («Empezar uno que salga de este», en la página de un cultivo): el alta sale
+  // con ese cultivo elegido como origen.
+  const origenes = opcionesOrigen();
+  const origenPedido =
+    typeof parametros.origen === "string" && origenes.some((o) => String(o.id) === parametros.origen) ? Number(parametros.origen) : null;
   const libres = estaciones.filter((e) => e.ocupada === null);
   // El formulario de alta: siempre en profundidad, y en día a día si no hay nada en curso.
   const conAlta = profundo || altaEnDiario(enCurso.length);
@@ -63,6 +70,7 @@ export default async function Cultivos({
   // Lo que conservan el conmutador de modo y el pie: la estación y el estado de las dos tablas.
   const conservar = {
     estacion: elegida === undefined ? undefined : String(elegida),
+    origen: origenPedido === null ? undefined : String(origenPedido),
     ...parametrosDeTabla(parametros),
     ...parametrosDeTabla(parametros, "curso"),
   };
@@ -103,6 +111,14 @@ export default async function Cultivos({
             <Link href={enlaceNuevoCultivo(elegida)} className="boton" data-empezar-cultivo>
               Empezar un cultivo
             </Link>
+          </p>
+        ) : null}
+        {enCurso.length > 0 ? (
+          <p className="meta">
+            <Link href="/cultivos/etiquetas" data-enlace-etiquetas>
+              Imprimir las etiquetas con QR
+            </Link>{" "}
+            de los cultivos en curso, o de los que elijas.
           </p>
         ) : null}
       </section>
@@ -153,7 +169,12 @@ export default async function Cultivos({
                 sustrato_g: null,
                 inicio: fechaFormulario(ahora_s, zona),
                 notas: "",
+                origen:
+                  origenPedido === null
+                    ? SIN_ORIGEN_FORMULARIO
+                    : { ...SIN_ORIGEN_FORMULARIO, tipo: "cultivo", cultivo: origenPedido },
               }}
+              origenes={origenes}
             />
           )}
         </Seccion>

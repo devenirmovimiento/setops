@@ -57,6 +57,7 @@
 @import "./estilos/componentes/tareas.css";
 @import "./estilos/componentes/anotacion.css";
 @import "./estilos/componentes/inventario.css";
+@import "./estilos/componentes/etiquetas.css";
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,

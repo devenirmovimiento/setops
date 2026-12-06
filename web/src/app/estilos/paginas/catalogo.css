@@ -36,3 +36,8 @@
 .ejemplo-nombre {
   margin: 0;
 }
+
+/* El QR suelto del catálogo (sección «Etiquetas con QR»). */
+.qr-catalogo {
+  width: 8rem;
+}

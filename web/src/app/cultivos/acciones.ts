@@ -24,7 +24,9 @@ import {
   leerFecha,
   leerFechaHora,
   leerGramos,
+  esRelacionOrigen,
   type DatosCultivo,
+  type OrigenCultivo,
 } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
 import {
@@ -77,7 +79,30 @@ function datosCultivo(datos: FormData): DatosCultivo {
     sustrato_g,
     inicio: leerFecha(datos.get("inicio"), zonaHoraria()),
     notas: texto(datos, "notas"),
+    origen: origenDelFormulario(datos),
   };
+}
+
+/** El origen del formulario; `undefined` si el formulario no lo trae (no se toca). */
+function origenDelFormulario(datos: FormData): OrigenCultivo | null | undefined {
+  const tipo = datos.get("origen_tipo");
+  if (tipo === null) return undefined;
+  if (tipo === "") return null;
+  if (tipo === "cultivo") {
+    const relacion = texto(datos, "origen_relacion");
+    return {
+      tipo: "cultivo",
+      cultivo_id: entero(datos, "origen_cultivo"),
+      relacion: esRelacionOrigen(relacion) ? relacion : "inoculo",
+    };
+  }
+  if (tipo === "lote") {
+    const fechaTexto = texto(datos, "lote_fecha").trim();
+    const fecha = fechaTexto ? leerFecha(fechaTexto, zonaHoraria()) : null;
+    if (fecha !== null && Number.isNaN(fecha)) throw new CultivoInvalido("La fecha del lote no es válida.");
+    return { tipo: "lote", proveedor: texto(datos, "lote_proveedor"), referencia: texto(datos, "lote_referencia"), fecha };
+  }
+  throw new CultivoInvalido("Origen desconocido.");
 }
 
 function revalidar(cultivoId?: number, estacionId?: number) {

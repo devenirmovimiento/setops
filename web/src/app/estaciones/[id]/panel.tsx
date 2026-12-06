@@ -841,7 +841,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           {pagina === "mantenimiento" ? (
             <p className="meta" data-enlace-placa>
               El hardware de esta caja (la placa, sus sensores y sus salidas):{" "}
-              <Link href={enlaceVista(`/placas/${estacion.id}`, {}, vistaPedida)}>ficha de la placa</Link>.
+              <Link href={enlaceVista(`/placas/${estacion.id}`, {}, vistaPedida)}>ficha de la placa</Link>. Para pegar en
+              la caja, su <Link href={`/estaciones/${estacion.id}/etiqueta`} data-enlace-etiqueta>etiqueta con QR</Link>.
             </p>
           ) : null}
           {pintados.length === 0 ? (

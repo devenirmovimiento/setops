@@ -6,6 +6,7 @@ import { normalizarDireccion } from "./api-estacion/direccion";
 import { apiCompatible, motivoIncompatible, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
+import { soltarDescendenciaDeEstacion } from "./cultivos";
 
 export type OrigenEstacion = "manual" | "mdns";
 
@@ -180,9 +181,24 @@ export function clienteDe(
  */
 export const CONFIRMACION_QUITAR = "quitar-y-borrar-historico";
 
-/** Borra la estación y, por ON DELETE CASCADE, todo lo suyo: histórico, eventos, alertas, mantenimientos y cultivos. */
+/**
+ * Borra la estación y, por ON DELETE CASCADE, todo lo suyo: histórico, eventos, alertas,
+ * mantenimientos y cultivos. Los cultivos de otras cajas que salían de los suyos conservan
+ * el linaje (src/lib/cultivos.ts, `soltarDescendenciaDeEstacion`).
+ */
 export function eliminarEstacion(id: number, db: DatabaseSync = dbCompartida()): boolean {
-  return Number(db.prepare("DELETE FROM estaciones WHERE id = ?").run(id).changes) > 0;
+  // Todo o nada, también dentro de una transacción ya abierta.
+  db.exec("SAVEPOINT quitar_estacion");
+  try {
+    soltarDescendenciaDeEstacion(id, db);
+    const borrada = Number(db.prepare("DELETE FROM estaciones WHERE id = ?").run(id).changes) > 0;
+    db.exec("RELEASE quitar_estacion");
+    return borrada;
+  } catch (e) {
+    db.exec("ROLLBACK TO quitar_estacion");
+    db.exec("RELEASE quitar_estacion");
+    throw e;
+  }
 }
 
 /**
