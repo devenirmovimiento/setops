@@ -678,6 +678,49 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX tareas_insumo ON tareas (insumo_id) WHERE insumo_id IS NOT NULL;
     `,
   },
+  {
+    id: 31,
+    nombre: "recetas con ramas, bucles y condiciones de paso",
+    sql: `
+      -- Una receta es un grafo (src/lib/recetas.ts): sus fases son los nodos y estas, las
+      -- transiciones entre ellas (las de las predefinidas viven en el código). Una fase puede
+      -- tener varias salidas, probadas por orden, y una puede volver a una fase anterior.
+      -- condicion: 'dias' (al acabar los días de la fase de origen), 'manual' (alguien lo
+      -- pasa) o 'hito' (al anotar en el diario algo de hito_tipo y/o que contenga hito_marca).
+      -- max_vueltas: la transición solo se sigue si la fase destino lleva menos vueltas que
+      -- eso (NULL = sin límite). desde y a son receta_fases.orden.
+      CREATE TABLE receta_transiciones (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        receta_id INTEGER NOT NULL REFERENCES recetas(id) ON DELETE CASCADE,
+        desde INTEGER NOT NULL,
+        orden INTEGER NOT NULL,
+        a INTEGER NOT NULL,
+        condicion TEXT NOT NULL CHECK (condicion IN ('dias', 'manual', 'hito')),
+        hito_tipo TEXT CHECK (hito_tipo IS NULL OR hito_tipo IN ('cosecha', 'nota', 'incidencia')),
+        hito_marca TEXT,
+        max_vueltas INTEGER CHECK (max_vueltas IS NULL OR max_vueltas BETWEEN 1 AND 20),
+        nombre TEXT NOT NULL DEFAULT '',
+        UNIQUE (receta_id, desde, orden)
+      );
+      -- Las recetas propias que ya había eran una lista: pasan a un grafo lineal, cada fase con
+      -- duración a la siguiente por días. Se comportan exactamente igual.
+      INSERT INTO receta_transiciones (receta_id, desde, orden, a, condicion)
+        SELECT f.receta_id, f.orden, 0, f.orden + 1, 'dias' FROM receta_fases f
+         WHERE f.dias IS NOT NULL
+           AND EXISTS (SELECT 1 FROM receta_fases s WHERE s.receta_id = f.receta_id AND s.orden = f.orden + 1);
+      -- Por dónde va un cultivo en el grafo de su receta: cada cambio de fase de receta guarda
+      -- su nodo (receta_fases.orden o la posición en una predefinida), la vuelta (1 = la
+      -- primera vez que el cultivo entra en esa fase) y el nombre de la receta. Los anteriores
+      -- a esta migración quedan con el nodo vacío (se busca por el nombre de la fase) y en la
+      -- primera vuelta.
+      ALTER TABLE programaciones ADD COLUMN nodo INTEGER;
+      ALTER TABLE programaciones ADD COLUMN vuelta INTEGER CHECK (vuelta IS NULL OR vuelta >= 1);
+      ALTER TABLE programaciones ADD COLUMN receta TEXT;
+      UPDATE programaciones
+         SET vuelta = 1, receta = (SELECT c.receta FROM cultivos c WHERE c.id = programaciones.cultivo_id)
+       WHERE fase IS NOT NULL;
+    `,
+  },
 ];
 
 /**

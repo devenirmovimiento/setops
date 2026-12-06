@@ -98,10 +98,14 @@ describe("catálogo de componentes", () => {
     // Lista de tareas: una de cada urgencia, completa y compacta.
     const urgencias = [...html.matchAll(/data-urgencia="([^"]+)"/g)].map((m) => m[1]);
     expect(urgencias).toEqual(["vencida", "hoy", "proxima", "sin_fecha", "hecha", "vencida", "hoy", "proxima"]);
-    // Flujo: tres fases, la segunda resaltada y con sus dos cultivos.
-    expect(html.match(/class="nodo-flujo"/g)).toHaveLength(3);
+    // Flujo: tres fases, la segunda resaltada y con sus dos cultivos; y uno con ramas (cuatro
+    // fases, salidas en lista y un cultivo en su segunda vuelta), con los botones de salida.
+    expect(html.match(/class="nodo-flujo"/g)).toHaveLength(7);
     expect(html).toMatch(/data-fase="Inducción" data-fase-actual="si" aria-current="step"/);
-    expect(html.match(/class="cultivo-flujo"/g)).toHaveLength(2);
+    expect(html.match(/class="cultivo-flujo"/g)).toHaveLength(3);
+    expect(html.match(/<ul class="salidas-flujo"/g)).toHaveLength(3);
+    expect(html).toContain("2.ª vuelta");
+    expect(html).toContain('data-formulario="salidas"');
     // Minigráficas: los tres tonos (y la de la actividad del micelio). Gráficas: banda, máximo y sin datos.
     expect([...html.matchAll(/data-minigrafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["hr", "co2", "temp", "co2"]);
     expect(html.match(/<figure class="grafica (?:hr|co2|temp)"/g)).toHaveLength(3);
@@ -126,9 +130,9 @@ describe("catálogo de componentes", () => {
   it("lo que actuaría sobre datos reales no se puede pulsar", async () => {
     const html = await pintar();
     const inertes = html.split(/<div inert="">/).slice(1);
-    expect(inertes).toHaveLength(3);
+    expect(inertes).toHaveLength(4);
     expect(inertes.filter((t) => t.startsWith('<ul class="lista-tareas"'))).toHaveLength(2);
-    expect(inertes.filter((t) => t.startsWith('<ol class="flujo"'))).toHaveLength(1);
+    expect(inertes.filter((t) => t.startsWith('<ol class="flujo"'))).toHaveLength(2);
     // Fuera de esos bloques no hay tareas ni cultivos de ejemplo.
     expect(html.split(/<div inert="">/)[0]).not.toMatch(/data-tarea=|data-cultivo-fase-id=/);
   });

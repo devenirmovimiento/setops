@@ -19,6 +19,8 @@
 
 /* Las tareas plantilla de una fase: bajo la fase en la ficha y, en el formulario, plegadas
    dentro de su fase, una fila por tarea (título ancho; tipo, día y repetición estrechos). */
+/* Las salidas de cada fase de una receta con ramas. */
+.salidas-receta,
 .tareas-de-fase {
   margin: var(--espacio-1) 0 0;
   padding-left: var(--espacio-5);

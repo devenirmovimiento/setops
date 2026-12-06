@@ -10,6 +10,7 @@ import { ESPECIES, buscarEspecie } from "@/lib/especies";
 import {
   anotarEnDiario,
   cambiarDeFase,
+  seguirSalida,
   cerrar,
   crear,
   editar,
@@ -318,6 +319,39 @@ export function FormularioCambioFase({
         La fase elegida empieza ahora: se cancelan los cambios de fase pendientes y se reprograman los siguientes. Con
         ratón, también se puede arrastrar el cultivo a otro paso.
       </p>
+      <MensajeResultado resultado={estado} />
+    </form>
+  );
+}
+
+/**
+ * Las salidas de la fase en la que está un cultivo que no van por días (receta con ramas): un
+ * botón por cada una para pasarla ya. Las de hito también se siguen solas al anotarlo.
+ */
+export function FormularioSalidas({
+  cultivoId,
+  salidas,
+}: {
+  cultivoId: number;
+  salidas: { transicion: number; fase: string; rama: string; condicion: "manual" | "hito"; texto: string }[];
+}) {
+  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(seguirSalida, null);
+  return (
+    <form action={accion} className="formulario-cultivo" data-formulario="salidas">
+      <input type="hidden" name="cultivo" value={cultivoId} />
+      <p className="meta">Esta fase no acaba por días. Sigue cuando toque:</p>
+      <ul className="salidas-fase">
+        {salidas.map((s) => (
+          <li key={s.transicion} data-salida={s.fase}>
+            <button type="submit" name="transicion" value={s.transicion} className="secundario" disabled={enviando}>
+              {s.rama ? `${s.rama}: ` : ""}pasar a «{s.fase}»
+            </button>{" "}
+            <span className="meta">
+              {s.condicion === "hito" ? `(o solo, ${s.texto})` : "(a mano)"}
+            </span>
+          </li>
+        ))}
+      </ul>
       <MensajeResultado resultado={estado} />
     </form>
   );

@@ -7,7 +7,7 @@ import { historicoEnCache } from "@/lib/historico";
 import { estadoMantenimientoEnCache } from "@/lib/mantenimiento";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
 import { listarProgramaciones } from "@/lib/programaciones";
-import { lineaDeTiempo } from "@/lib/recetas";
+import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { rutaSeccion } from "@/lib/secciones-estacion";
@@ -193,7 +193,7 @@ export default async function Panel({
                 </div>
                 <ul className="cultivos-caja">
                   {c.cultivos.map((cultivo) => {
-                    const linea = lineaDeTiempo(listarProgramaciones(cultivo.id), ahora_s, zona);
+                    const linea = lineaDeTiempo(listarProgramaciones(cultivo.id), ahora_s, zona, recetaPorNombre(cultivo.receta));
                     const progreso = linea?.actual ? progresoFase(linea.actual.dia, linea.actual.de) : null;
                     const ultima = listarAnotaciones(cultivo.id)[0];
                     const eficiencia = porcentaje(cultivo.eficiencia_pct);
@@ -227,6 +227,7 @@ export default async function Panel({
                             <p>
                               <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
                               {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+                              {linea.actual.hasta ? ` (${linea.actual.hasta})` : ""}
                               {linea.actual.estado === "pendiente"
                                 ? " (el perfil aún no se ha aplicado)"
                                 : linea.actual.estado === "fallida"
@@ -248,6 +249,16 @@ export default async function Panel({
                             <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
                               {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
                             </time>
+                          </p>
+                        ) : linea && linea.enEspera.length > 0 ? (
+                          <p className="meta" data-en-espera>
+                            Siguiente:{" "}
+                            {linea.enEspera.map((x, i) => (
+                              <span key={x.transicion}>
+                                {i > 0 ? "; " : ""}
+                                <strong>{x.fase}</strong> {x.texto}
+                              </span>
+                            ))}
                           </p>
                         ) : null}
                         <dl className="datos-cultivo">

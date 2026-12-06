@@ -159,7 +159,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Tareas: plantillas por fase, avisos y API
 - [x] Inventario de insumos y lista de la compra
 - [x] Calendario, con exportación iCal
-- [ ] Recetas con ramas, bucles y condiciones de paso
+- [x] Recetas con ramas, bucles y condiciones de paso
 - [ ] Editor visual de recetas y flujo con ramas
 - [ ] Trazabilidad: genealogía de lotes y etiquetas con QR
 - [ ] Diario: galería, comparación de fotos y búsqueda

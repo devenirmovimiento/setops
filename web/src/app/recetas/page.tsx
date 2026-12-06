@@ -7,7 +7,11 @@ import {
   MAXIMO_TAREAS_FASE,
   RECETAS_PREDEFINIDAS,
   anclaReceta,
+  esLineal,
+  hastaCuando,
   idPropio,
+  salidasDe,
+  textoCondicion,
   listarRecetasPropias,
   type PlantillaTarea,
   type Receta,
@@ -31,13 +35,31 @@ function textoPlantilla(t: PlantillaTarea): string {
 }
 
 function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, string> }) {
+  // Con ramas, cada fase dice sus salidas en lista (el dibujo del grafo llega con el editor).
+  const lineal = esLineal(receta);
   return (
     <ol className="fases-receta">
       {receta.fases.map((f, i) => (
         <li key={i}>
           <strong>{f.nombre}</strong>
-          {f.dias === null ? ", hasta el cierre" : `, ${f.dias} ${f.dias === 1 ? "día" : "días"}`} ·{" "}
+          {f.dias === null ? `, ${hastaCuando(receta, i)}` : `, ${f.dias} ${f.dias === 1 ? "día" : "días"}`} ·{" "}
           {perfiles.get(f.perfil) ?? <span className="error">perfil borrado: corrige la fase</span>}
+          {!lineal && salidasDe(receta, i).length > 0 ? (
+            <ul className="salidas-receta" aria-label={`Salidas de «${f.nombre}»`}>
+              {salidasDe(receta, i).map((t, j) => (
+                <li key={j} data-salida={receta.fases[t.a].nombre}>
+                  {t.a <= i ? "Vuelve a" : "Pasa a"} «{receta.fases[t.a].nombre}» {textoCondicion(t, receta.fases)}
+                  {t.nombre ? <span className="meta"> ({t.nombre})</span> : null}
+                  {t.max_vueltas !== null ? (
+                    <span className="meta">
+                      {" "}
+                      · hasta {t.max_vueltas} {t.max_vueltas === 1 ? "vez" : "veces"}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {f.tareas && f.tareas.length > 0 ? (
             <ul className="tareas-de-fase" aria-label={`Tareas al entrar en «${f.nombre}»`}>
               {f.tareas.map((t, j) => (
@@ -67,9 +89,12 @@ export default function Recetas() {
       <section>
         <h1>Recetas de cultivo</h1>
         <p className="ayuda-seccion">
-          Una receta es una lista ordenada de fases, cada una con un perfil de consignas y una duración. Al{" "}
+          Una receta es una serie de fases, cada una con un perfil de consignas y una duración. De una fase se pasa a la
+          siguiente al cumplir sus días, o, en las recetas con ramas, al anotar un hito (una cosecha) o a mano, y se
+          puede volver a una anterior para otra oleada. Al{" "}
           <Link href={enlaceNuevoCultivo()}>empezar un cultivo</Link> con una receta, la web deja programado el cambio de
-          perfil de cada fase: la primera se aplica al momento y las siguientes a las 09:00 del día que les toca. Los
+          perfil de cada fase: la primera se aplica al momento y las siguientes a las 09:00 del día que les toca (lo que
+          espera a un hito o a alguien, cuando ocurre). Los
           perfiles no tocan los tiempos máximos de la caja, y cerrar el cultivo cancela lo que quede pendiente. Cada fase
           puede llevar además sus tareas (revisar, abrir la bolsa…), que se crean solas en el cultivo al entrar en ella;
           si sale de la fase, las que aún no tocaban van a la papelera.

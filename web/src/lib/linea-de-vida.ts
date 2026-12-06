@@ -27,7 +27,7 @@ import { VARIABLES_CLIMA, estadisticasCultivo, type VariableClima } from "./esta
 import { enlaceAGraficas } from "./explorador";
 import { fotosDeCultivo } from "./fotos";
 import { listarProgramaciones, type Programacion } from "./programaciones";
-import { lineaDeTiempo } from "./recetas";
+import { etiquetaFase, lineaDeTiempo } from "./recetas";
 import { rutaPaginaCultivo } from "./secciones-cultivo";
 import { inicioDelDia, sumarDias, tareasHechas, tareasPendientes, type Tarea } from "./tareas";
 import { enlaceVista } from "./vista";
@@ -249,7 +249,7 @@ export function fasesDeVida(
     ...deReceta.map((p) => ({
       t: p.cuando,
       orden: p.id,
-      nombre: p.fase!,
+      nombre: etiquetaFase(p.fase!, p.vuelta),
       origen: "receta" as const,
       previstos: p.fase_dias,
       aviso:
@@ -284,7 +284,7 @@ export function fasesDeVida(
     futuras.forEach((p, i) => {
       const fin = futuras[i + 1]?.cuando ?? sumarDias(p.cuando, p.fase_dias ?? DIAS_FASE_ABIERTA, zona);
       tramos.push({
-        nombre: p.fase ?? p.perfil_nombre,
+        nombre: p.fase ? etiquetaFase(p.fase, p.vuelta) : p.perfil_nombre,
         desde_s: p.cuando,
         hasta_s: Math.max(fin, p.cuando),
         estado: "programada",

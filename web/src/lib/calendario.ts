@@ -20,6 +20,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { estadoMantenimientoEnCache, type EstadoMantenimiento } from "./mantenimiento";
+import { etiquetaFase } from "./recetas";
 import { fichasRendimiento, proximasOleadas } from "./tablero-rendimiento";
 import { fechaParaCampo, inicioDelDia, sumarDias, tareasDeMantenimiento, type TareaConNombres } from "./tareas";
 import { TIPOS_TAREA } from "./tareas-formato";
@@ -177,6 +178,7 @@ interface FilaProgramacion {
   estado: string;
   fase: string | null;
   fase_dias: number | null;
+  vuelta: number | null;
 }
 
 function cambiosDeFase(
@@ -190,7 +192,7 @@ function cambiosDeFase(
     const c = cultivos.get(p.cultivo_id);
     if (!c) continue;
     const dia = inicioDelDia(p.cuando, zona);
-    const que = p.fase ? `Fase «${p.fase}»` : `Perfil «${p.perfil_nombre}»`;
+    const que = p.fase ? `Fase «${etiquetaFase(p.fase, p.vuelta)}»` : `Perfil «${p.perfil_nombre}»`;
     const estado = p.estado === "pendiente" ? "programado" : p.estado === "fallida" ? "no se pudo aplicar" : "aplicado";
     eventos.push({
       uid: `fase-${p.id}`,
@@ -235,7 +237,7 @@ function cambiosDeFase(
         uid: `tramo-fase-${p.id}`,
         tipo: "fase",
         clase: "tramo_fase",
-        titulo: `${p.fase} · ${c.nombre}`,
+        titulo: `${etiquetaFase(p.fase!, p.vuelta)} · ${c.nombre}`,
         detalle: p.fase_dias !== null ? `Fase de ${p.fase_dias} ${p.fase_dias === 1 ? "día" : "días"}.` : "Fase sin duración fija.",
         dia_s: desde,
         hasta_dia_s: hasta,
@@ -515,7 +517,7 @@ export function eventosCalendario(desde_s: number, hasta_s: number, opciones: Op
   if (tipos.has("fase")) {
     const programaciones = db
       .prepare(
-        `SELECT id, cultivo_id, perfil_nombre, cuando, estado, fase, fase_dias FROM programaciones
+        `SELECT id, cultivo_id, perfil_nombre, cuando, estado, fase, fase_dias, vuelta FROM programaciones
           WHERE borrada_en IS NULL AND estado <> 'cancelada' ORDER BY cuando, id`,
       )
       .all() as unknown as FilaProgramacion[];
