@@ -121,6 +121,17 @@
   }
 }
 
+/* En pantallas estrechas, los botones de una fila de la papelera van debajo de su texto. */
+@media (max-width: 40rem) {
+  .papelera-fila {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .papelera-acciones {
+    justify-content: flex-start;
+  }
+}
+
 /* En pantallas estrechas, posponer y borrar van debajo del texto de la tarea. */
 @media (max-width: 40rem) {
   .tarea {

@@ -127,7 +127,7 @@ export function fotosDeCultivo(cultivoId: number, db: DatabaseSync = dbCompartid
   const filas = db
     .prepare(
       `SELECT ${COLUMNAS} FROM fotos
-        WHERE anotacion_id IN (SELECT id FROM anotaciones WHERE cultivo_id = ?) ORDER BY id`,
+        WHERE anotacion_id IN (SELECT id FROM anotaciones WHERE cultivo_id = ? AND borrada_en IS NULL) ORDER BY id`,
     )
     .all(cultivoId) as unknown as Foto[];
   const porAnotacion = new Map<number, Foto[]>();
@@ -139,9 +139,14 @@ export function fotosDeCultivo(cultivoId: number, db: DatabaseSync = dbCompartid
   return porAnotacion;
 }
 
-/** Una foto con sus bytes, para servirla. `null` si no existe. */
+/** Una foto con sus bytes, para servirla. `null` si no existe o su anotación está en la papelera. */
 export function leerFoto(id: number, db: DatabaseSync = dbCompartida()): (Foto & { datos: Uint8Array }) | null {
-  const f = db.prepare(`SELECT ${COLUMNAS}, datos FROM fotos WHERE id = ?`).get(id) as unknown as
+  const f = db
+    .prepare(
+      `SELECT ${COLUMNAS}, datos FROM fotos
+        WHERE id = ? AND anotacion_id IN (SELECT id FROM anotaciones WHERE borrada_en IS NULL)`,
+    )
+    .get(id) as unknown as
     | (Foto & { datos: Uint8Array })
     | undefined;
   return f ?? null;
@@ -150,7 +155,9 @@ export function leerFoto(id: number, db: DatabaseSync = dbCompartida()): (Foto &
 /** Borra una foto. Devuelve el cultivo de su anotación, o `null` si no existía. */
 export function eliminarFoto(id: number, db: DatabaseSync = dbCompartida()): number | null {
   const f = db
-    .prepare("SELECT a.cultivo_id FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id WHERE f.id = ?")
+    .prepare(
+      "SELECT a.cultivo_id FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id WHERE f.id = ? AND a.borrada_en IS NULL",
+    )
     .get(id) as { cultivo_id: number } | undefined;
   if (!f) return null;
   db.prepare("DELETE FROM fotos WHERE id = ?").run(id);

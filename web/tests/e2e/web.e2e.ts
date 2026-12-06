@@ -616,10 +616,10 @@ describe("web contra el simulador", () => {
     expect(await html("/cableado")).toContain(`href="/placas/${id}#esquema"`);
   });
 
-  it("/sistema tiene sus seis secciones", async () => {
+  it("/sistema tiene sus siete secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Copia de seguridad", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Copia de seguridad", "Papelera", "Montaje", "Para tocar el código"]);
     expect(pagina).toContain('href="/sistema/componentes"');
     expect(pagina).toContain("Hay 2 estaciones dadas de alta.");
     expect(pagina).toContain('href="/api/copia"');
@@ -630,7 +630,7 @@ describe("web contra el simulador", () => {
     const pagina = await html("/sistema/componentes");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
-    expect(secciones).toHaveLength(18);
+    expect(secciones).toHaveLength(19);
     expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica"]));
     // La tabla de datos se ordena, se filtra y se pagina desde la URL, sin JavaScript.
     const lotes = (h: string) => [...h.matchAll(/<tr[^>]*data-lote="(\d+)"/g)].map((m) => Number(m[1]));
@@ -692,7 +692,7 @@ describe("web contra el simulador", () => {
     ]);
   });
 
-  it("borrar o cancelar pide confirmar: el envío va dentro de un <details> cerrado", async () => {
+  it("lo que no se puede deshacer pide confirmar (el envío va dentro de un <details> cerrado); lo que va a la papelera, no", async () => {
     // Cada formulario de esas acciones, dentro de su <details class="boton-confirmar"> sin abrir.
     const dentroDeConfirmacion = (pagina: string, campo: string) => {
       const bloques = pagina.match(/<details class="boton-confirmar">[\s\S]*?<\/details>/g) ?? [];
@@ -700,8 +700,13 @@ describe("web contra el simulador", () => {
     };
     const cultivo = await cultivoEntero(cultivoId);
     const enCultivo = dentroDeConfirmacion(cultivo, "id");
-    expect(enCultivo.some((b) => b.includes("Borrar la anotación del"))).toBe(true);
-    expect(enCultivo.some((b) => b.includes(">Cancelar…</summary>") && b.includes("Sí, cancelar"))).toBe(true);
+    // Borrar una anotación y cancelar un cambio de fase van a la papelera: un botón, sin preguntar.
+    expect(enCultivo.some((b) => b.includes("Borrar la anotación del"))).toBe(false);
+    expect(enCultivo.some((b) => b.includes("Cancelar"))).toBe(false);
+    expect(cultivo).toMatch(/<form[^>]*class="accion-fila"[^>]*>(?:(?!<\/form>)[\s\S])*aria-label="Borrar la anotación del [^"]+"[^>]*>Borrar<\/button><\/form>/);
+    expect(cultivo).toMatch(/<form[^>]*class="accion-fila"[^>]*>(?:(?!<\/form>)[\s\S])*aria-label="Cancelar «[^"]+"[^>]*>Cancelar<\/button><\/form>/);
+    // Borrar el cultivo entero sí pregunta.
+    expect((await cultivoEntero(cultivoId, "?vista=profundo")).match(/<details class="boton-confirmar">[\s\S]*?<\/details>/g)?.some((b) => b.includes("Sí, borrar el cultivo"))).toBe(true);
     expect(cultivo).toContain("120 g");
 
     const recetas = await html("/recetas");
@@ -769,6 +774,76 @@ describe("web contra el simulador", () => {
       sim.estacion.rellenar();
       sim.estacion.aplicarAjustes(ajustes);
     }
+  });
+
+  it("borrar una anotación sin JavaScript: sale el aviso con «Deshacer», va a la papelera y se recupera", async () => {
+    // Un navegador sin JavaScript: se envía cada formulario tal como sale en el HTML, con sus cookies.
+    const cookies = new Map<string, string>();
+    const pedir = async (ruta: string, cuerpo?: FormData): Promise<string> => {
+      const r = await e.pedir(ruta, {
+        method: cuerpo ? "POST" : "GET",
+        body: cuerpo,
+        redirect: "manual",
+        cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join("; ") || undefined,
+      });
+      for (const c of r.headers.getSetCookie()) {
+        const [par, ...resto] = c.split(";");
+        const [nombre, valor] = [par.slice(0, par.indexOf("=")), par.slice(par.indexOf("=") + 1)];
+        if (valor === "" || /max-age=0|expires=Thu, 01 Jan 1970/i.test(resto.join(";"))) cookies.delete(nombre);
+        else cookies.set(nombre, valor);
+      }
+      const destino = r.headers.get("location");
+      if (r.status >= 300 && r.status < 400 && destino) return pedir(new URL(destino, e.url).pathname);
+      expect(r.status, `${cuerpo ? "POST" : "GET"} ${ruta}`).toBe(200);
+      return r.text();
+    };
+    const formulario = (pagina: string, marca: string): FormData => {
+      const form = [...pagina.matchAll(/<form[^>]*>[\s\S]*?<\/form>/g)].find((m) => m[0].includes(marca))?.[0];
+      expect(form, `formulario con ${marca}`).toBeDefined();
+      const datos = new FormData();
+      for (const campo of form!.matchAll(/<input type="hidden" name="([^"]*)"(?: value="([^"]*)")?/g)) {
+        const limpio = (t: string) => t.replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+        datos.append(limpio(campo[1]), limpio(campo[2] ?? ""));
+      }
+      return datos;
+    };
+    const aviso = (pagina: string) =>
+      (/<div class="avisos-temporales" role="status"[^>]*>([\s\S]*?)<\/div>(?=<script|<\/body|<!--|<div hidden)/.exec(pagina)?.[1] ?? "SIN REGIÓN")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    const diario = `/cultivos/${cultivoId}/diario`;
+    const csv = async () => (await e.pedir("/cultivos/anotaciones.csv")).text();
+
+    const antes = await pedir(diario);
+    // La región de avisos está siempre, vacía.
+    expect(aviso(antes)).toBe("");
+    expect(antes).toContain("120 g");
+    expect(await csv()).toContain("Primera oleada");
+
+    const borrada = await pedir(diario, formulario(antes, 'aria-label="Borrar la anotación del'));
+    expect(aviso(borrada)).toBe("Anotación borrada. Deshacer ×");
+    expect(cookies.has("setops_aviso")).toBe(true);
+    expect(borrada).not.toContain("120 g");
+    expect(await csv()).not.toContain("Primera oleada");
+    // Está en la papelera, con «Recuperar» y «Borrar del todo» (este, con su confirmación).
+    const papelera = await pedir("/sistema/papelera");
+    expect(/<title>([^<]*)<\/title>/.exec(papelera)?.[1]).toBe("Papelera · setops");
+    expect(papelera).toMatch(/data-papelera-grupo="anotacion"/);
+    expect(papelera).toContain("120 g · Primera oleada");
+    expect(papelera).toMatch(/<details class="boton-confirmar"><summary aria-label="Borrar del todo la anotación del [^"]+">Borrar del todo…<\/summary>/);
+    expect(await pedir("/sistema")).toContain('href="/sistema/papelera"');
+
+    // «Deshacer» es un formulario más: la anotación vuelve a su sitio.
+    const deshecha = await pedir(diario, formulario(borrada, "data-deshacer"));
+    expect(aviso(deshecha)).toBe("Anotación recuperada. ×");
+    expect(deshecha).toContain("120 g");
+    expect(await csv()).toContain("Primera oleada");
+    expect(await pedir("/sistema/papelera")).toContain("La papelera está vacía.");
+    // «Cerrar» quita el aviso.
+    const cerrada = await pedir(diario, formulario(deshecha, 'aria-label="Cerrar el aviso"'));
+    expect(aviso(cerrada)).toBe("");
+    expect(cookies.has("setops_aviso")).toBe(false);
   });
 
   it("las respuestas llevan las cabeceras de seguridad, sin HSTS, y la web no se indexa", async () => {

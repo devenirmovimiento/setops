@@ -21,9 +21,21 @@ publica: «Publicar una versión» en [README.md](README.md).
   su motivo, y las veces que la estación dejó de responder. Con dos o más cajas, compara
   sus lecturas en las horas en que las dos estaban en consigna con el mismo objetivo y
   señala, como indicio y no como diagnóstico, una diferencia sostenida de humedad,
-  temperatura o CO₂. La señal por minuto ya se guardaba; la migración 25 la añade a los
+  temperatura o CO₂. La señal por minuto ya se guardaba; la migración 26 la añade a los
   resúmenes por hora (y completa los que ya había con las lecturas que queden), para que
   la gráfica no dependa de la retención.
+- Deshacer y papelera: borrar una tarea o una anotación del diario, o cancelar un cambio
+  de fase, ya no pregunta. Sale abajo un aviso («Tarea borrada. Deshacer») durante 8
+  segundos, que se puede cerrar y que los lectores de pantalla anuncian, y lo borrado va a
+  la papelera (`/sistema/papelera`, enlazada desde «Sistema»), de donde se recupera durante
+  30 días o se borra del todo; después se borra solo, en el mantenimiento diario. Mientras
+  está en la papelera no cuenta en ninguna lista, total, gráfica, búsqueda ni exportación,
+  y las fotos de una anotación se conservan hasta que se borra de verdad. Un cambio de fase
+  recuperado vuelve a quedar pendiente (si su cultivo sigue en curso y su hora no pasó
+  hace más de 24 h). Lo que no se puede deshacer (borrar un cultivo, quitar una estación,
+  una foto suelta, borrar del todo) sigue pidiendo confirmación. Funciona sin JavaScript.
+  El aviso es un componente nuevo del catálogo (`AvisoTemporal`). Migración 25
+  (`borrada_en` en tareas, anotaciones y programaciones), que se aplica sola.
 - Paleta de comandos y búsqueda global: Ctrl+K (⌘K en Mac) o «Buscar», arriba de la barra
   lateral, abren un buscador que encuentra cultivos (en curso y cerrados), estaciones,
   tareas, recetas, especies, anotaciones del diario (por su texto) y las páginas de la web

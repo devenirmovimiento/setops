@@ -7,7 +7,7 @@
 //   porcentaje de lecturas válidas y los huecos;
 // - los eventos del recolector (`fallo_sensor_inicio` y `_fin`, `desconexion`,
 //   `reconexion` y `reinicio`, este último del registro de arranques, src/lib/arranques.ts);
-// - `lecturas_hora`, para la señal WiFi de cada hora (migración 25) y para comparar cajas.
+// - `lecturas_hora`, para la señal WiFi de cada hora (migración 26) y para comparar cajas.
 //
 // Las agregaciones son funciones puras (huecosDe, saludDeSensor, compararHoras) y aparte
 // van las consultas que las alimentan, para probarlas con datos sintéticos.

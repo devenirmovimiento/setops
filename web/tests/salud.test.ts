@@ -304,8 +304,8 @@ describe("con la base de datos", () => {
     ]);
   });
 
-  it("la migración 25 completa las horas ya resumidas con la señal de las filas por minuto que queden", () => {
-    const vieja = abrirBaseSin25();
+  it("la migración 26 completa las horas ya resumidas con la señal de las filas por minuto que queden", () => {
+    const vieja = abrirBaseSin26();
     try {
       const id = estacion("caja1", vieja);
       const hora0 = AHORA - 30 * MIN - 2 * HORA_S;
@@ -319,7 +319,7 @@ describe("con la base de datos", () => {
       );
       resumir.run(id, hora0);
       resumir.run(id, hora0 + HORA_S);
-      expect(aplicarMigraciones(vieja)).toEqual([25]);
+      expect(aplicarMigraciones(vieja)).toEqual([26]);
       expect(vieja.prepare("SELECT hora, wifi_rssi_dbm_media AS media, wifi_rssi_dbm_min AS minimo, wifi_rssi_dbm_max AS maximo, wifi_rssi_dbm_n AS n FROM lecturas_hora ORDER BY hora").all()).toEqual([
         { hora: hora0, media: -60, minimo: -65, maximo: -55, n: 60 },
         { hora: hora0 + HORA_S, media: null, minimo: null, maximo: null, n: 0 },
@@ -330,12 +330,12 @@ describe("con la base de datos", () => {
     }
   });
 
-  function abrirBaseSin25(): DatabaseSync {
+  function abrirBaseSin26(): DatabaseSync {
     // `abrirBaseDeDatos` aplica todas; aquí hace falta el esquema de justo antes.
     const { DatabaseSync: Base } = process.getBuiltinModule("node:sqlite");
     const vieja = new Base(":memory:");
     vieja.exec("PRAGMA foreign_keys = ON;");
-    aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 25));
+    aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 26));
     return vieja;
   }
 

@@ -30,6 +30,8 @@ export interface Tarea {
   /** Segundos Unix en que se marcó hecha; `null` mientras está pendiente. */
   hecha_en: number | null;
   creada_en: number;
+  /** Segundos Unix en que se borró (está en la papelera, src/lib/papelera.ts); `null` si no. */
+  borrada_en: number | null;
 }
 
 export interface TareaConNombres extends Tarea {
@@ -117,8 +119,9 @@ function validar(d: NuevaTarea, zona: string, db: DatabaseSync) {
   return { tipo: d.tipo, titulo, detalle, cultivo_id, estacion_id, vence, repetir_dias };
 }
 
+/** Una tarea por su id; `null` si no existe o está en la papelera. */
 export function buscarTarea(id: number, db: DatabaseSync = dbCompartida()): TareaConNombres | null {
-  return (db.prepare(`${SELECT} WHERE t.id = ?`).get(id) ?? null) as TareaConNombres | null;
+  return (db.prepare(`${SELECT} WHERE t.id = ? AND t.borrada_en IS NULL`).get(id) ?? null) as TareaConNombres | null;
 }
 
 /** Apunta una tarea pendiente. */
@@ -184,7 +187,7 @@ export function completarTarea(
 
 /** Vuelve a dejar pendiente una tarea hecha (por error). No deshace la siguiente de una que se repite. */
 export function reabrirTarea(id: number, db: DatabaseSync = dbCompartida()): TareaConNombres | null {
-  db.prepare("UPDATE tareas SET hecha_en = NULL WHERE id = ?").run(id);
+  db.prepare("UPDATE tareas SET hecha_en = NULL WHERE id = ? AND borrada_en IS NULL").run(id);
   return buscarTarea(id, db);
 }
 
@@ -204,8 +207,16 @@ export function posponerTarea(
   return buscarTarea(id, db);
 }
 
-export function eliminarTarea(id: number, db: DatabaseSync = dbCompartida()): boolean {
-  return Number(db.prepare("DELETE FROM tareas WHERE id = ?").run(id).changes) > 0;
+/**
+ * Borra una tarea: la manda a la papelera (src/lib/papelera.ts), de donde se recupera
+ * durante 30 días. `false` si no existía o ya estaba borrada.
+ */
+export function eliminarTarea(
+  id: number,
+  db: DatabaseSync = dbCompartida(),
+  ahora_s: number = Math.floor(Date.now() / 1000),
+): boolean {
+  return Number(db.prepare("UPDATE tareas SET borrada_en = ? WHERE id = ? AND borrada_en IS NULL").run(ahora_s, id).changes) > 0;
 }
 
 export interface FiltroTareas {
@@ -236,7 +247,7 @@ function donde(filtro: FiltroTareas): { sql: string; params: number[] | string[]
 export function tareasPendientes(filtro: FiltroTareas = {}, db: DatabaseSync = dbCompartida()): TareaConNombres[] {
   const d = donde(filtro);
   return db
-    .prepare(`${SELECT} WHERE t.hecha_en IS NULL${d.sql} ORDER BY (t.vence IS NULL), t.vence, t.id`)
+    .prepare(`${SELECT} WHERE t.hecha_en IS NULL AND t.borrada_en IS NULL${d.sql} ORDER BY (t.vence IS NULL), t.vence, t.id`)
     .all(...d.params) as unknown as TareaConNombres[];
 }
 
@@ -244,7 +255,7 @@ export function tareasPendientes(filtro: FiltroTareas = {}, db: DatabaseSync = d
 export function tareasHechas(filtro: FiltroTareas = {}, limite = 20, db: DatabaseSync = dbCompartida()): TareaConNombres[] {
   const d = donde(filtro);
   return db
-    .prepare(`${SELECT} WHERE t.hecha_en IS NOT NULL${d.sql} ORDER BY t.hecha_en DESC, t.id DESC LIMIT ?`)
+    .prepare(`${SELECT} WHERE t.hecha_en IS NOT NULL AND t.borrada_en IS NULL${d.sql} ORDER BY t.hecha_en DESC, t.id DESC LIMIT ?`)
     .all(...d.params, limite) as unknown as TareaConNombres[];
 }
 
@@ -256,7 +267,7 @@ export function resumenTareas(ahora_s: number, zona: string, db: DatabaseSync = 
       `SELECT COUNT(*) AS pendientes,
               COALESCE(SUM(vence IS NOT NULL AND vence < ?), 0) AS vencidas,
               COALESCE(SUM(vence = ?), 0) AS hoy
-         FROM tareas WHERE hecha_en IS NULL`,
+         FROM tareas WHERE hecha_en IS NULL AND borrada_en IS NULL`,
     )
     .get(hoy, hoy) as { pendientes: number; vencidas: number; hoy: number };
   return { vencidas: Number(f.vencidas), hoy: Number(f.hoy), pendientes: Number(f.pendientes) };

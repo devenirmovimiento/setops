@@ -479,14 +479,17 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                     ) : null}
                   </span>
                   {p.estado === "pendiente" ? (
-                    <BotonConfirmar
-                      accion={cancelarFase}
-                      campos={{ id: p.id }}
-                      etiqueta="Cancelar"
-                      confirmar="Sí, cancelar"
-                      objeto={`«${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
-                      aviso={`La estación no cambiará a «${p.perfil_nombre}» a esa hora. El cambio queda en la lista como cancelado; para recuperarlo hay que programarlo de nuevo.`}
-                    />
+                    // Sin preguntar: va a la papelera y el aviso que sale ofrece deshacerlo.
+                    <form action={cancelarFase} className="accion-fila">
+                      <input type="hidden" name="id" value={p.id} />
+                      <button
+                        type="submit"
+                        className="discreto pequeno"
+                        aria-label={`Cancelar «${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
+                      >
+                        Cancelar
+                      </button>
+                    </form>
                   ) : null}
                 </li>
               ))}
@@ -582,22 +585,13 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                     {a.peso_g !== null && a.texto ? " · " : null}
                     {a.texto}
                   </span>
-                  <BotonConfirmar
-                    accion={borrarAnotacion}
-                    campos={{ id: a.id }}
-                    objeto={`la anotación del ${cuando}`}
-                    aviso={`${
-                      a.peso_g !== null
-                        ? `Se borra la anotación y sus ${gramos(a.peso_g)} salen del total cosechado.`
-                        : "Se borra la anotación del diario."
-                    }${
-                      suyas.length === 1
-                        ? " También se borra su foto."
-                        : suyas.length > 1
-                          ? ` También se borran sus ${suyas.length} fotos.`
-                          : ""
-                    } No se puede deshacer.`}
-                  />
+{/* Sin preguntar: va a la papelera (con sus fotos) y el aviso que sale ofrece deshacerlo. */}
+                  <form action={borrarAnotacion} className="accion-fila">
+                    <input type="hidden" name="id" value={a.id} />
+                    <button type="submit" className="discreto pequeno" aria-label={`Borrar la anotación del ${cuando}`}>
+                      Borrar
+                    </button>
+                  </form>
                   {suyas.length > 0 ? (
                     <ul className="fotos-anotacion" data-fotos={suyas.length}>
                       {suyas.map((f, i) => {

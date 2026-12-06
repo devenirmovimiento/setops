@@ -13,6 +13,7 @@ import {
   reconocerImagen,
 } from "@/lib/fotos-formato";
 import { resumenHistorico } from "@/lib/historico";
+import { borrarDelTodo } from "@/lib/papelera";
 import { COOKIE_SESION, crearValorSesion, respondeCon401 } from "@/lib/sesion";
 import { problemaDeSeleccion } from "@/app/componentes/campo-fotos";
 import { proxy } from "@/proxy";
@@ -262,10 +263,17 @@ describe("borrado en cascada (claves foráneas)", () => {
     );
   }
 
-  it("borrar la anotación borra sus fotos y no las de otra", () => {
+  it("borrar la anotación la manda a la papelera con sus fotos, que dejan de verse; al borrarla del todo se van, y no las de otra", () => {
     const a = conFotos(cultivo, 2);
     const b = conFotos(cultivo, 1);
+    const suyas = fotosDeCultivo(cultivo, db).get(a.id)!;
     expect(eliminarAnotacion(a.id, db)).toBe(cultivo);
+    // Siguen en la base (se pueden recuperar), pero ni se listan ni se sirven.
+    expect(cuantasFotos()).toBe(3);
+    expect(fotosDeCultivo(cultivo, db).has(a.id)).toBe(false);
+    expect(leerFoto(suyas[0].id, db)).toBeNull();
+    expect(eliminarFoto(suyas[0].id, db)).toBeNull();
+    expect(borrarDelTodo("anotacion", a.id, db)).toBe(true);
     expect(cuantasFotos()).toBe(1);
     expect(fotosDeCultivo(cultivo, db).get(b.id)).toHaveLength(1);
   });

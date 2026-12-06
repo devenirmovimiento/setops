@@ -517,6 +517,24 @@ export const MIGRACIONES: Migracion[] = [
   },
   {
     id: 25,
+    nombre: "papelera",
+    sql: `
+      -- Borrado blando (src/lib/papelera.ts): lo que se puede recuperar no se borra, se
+      -- marca con los segundos Unix en que se borró. NULL = no está borrado. Lo marcado no
+      -- sale en ninguna lista, total ni exportación; se ve en /sistema/papelera, de donde se
+      -- recupera, y a los 30 días se borra de verdad (con sus fotos, en el caso de una
+      -- anotación, por ON DELETE CASCADE).
+      ALTER TABLE tareas ADD COLUMN borrada_en INTEGER;
+      ALTER TABLE anotaciones ADD COLUMN borrada_en INTEGER;
+      -- En los cambios de fase solo se marcan los que se cancelan desde la web.
+      ALTER TABLE programaciones ADD COLUMN borrada_en INTEGER;
+      CREATE INDEX tareas_borradas ON tareas (borrada_en) WHERE borrada_en IS NOT NULL;
+      CREATE INDEX anotaciones_borradas ON anotaciones (borrada_en) WHERE borrada_en IS NOT NULL;
+      CREATE INDEX programaciones_borradas ON programaciones (borrada_en) WHERE borrada_en IS NOT NULL;
+    `,
+  },
+  {
+    id: 26,
     nombre: "señal WiFi en los agregados horarios",
     sql: `
       -- Salud de la placa (src/lib/salud.ts): la señal WiFi de cada hora, para que su
