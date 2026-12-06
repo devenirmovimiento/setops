@@ -288,7 +288,27 @@ export function leerHistorico(
 ): PuntoHistorico[] {
   const { segundos, cubo_s, horario } = RANGOS_HISTORICO[rango];
   const hasta = Math.floor(ahora_s);
-  const desde = hasta - segundos;
+  return leerHistoricoEntre(estacionId, hasta - segundos, hasta, cubo_s, horario, db, zona);
+}
+
+/**
+ * Histórico de una estación en `(desde_s, hasta_s]`, promediado en cubos de `cubo_s`
+ * segundos: lo que hay debajo de `leerHistorico`, para un tramo cualquiera (el explorador
+ * de gráficas, src/lib/explorador-datos.ts). Con `horario` lee `lecturas_hora` y agrupa en
+ * cubos del reloj de `zona` (`cubo_s` de una hora a un día, divisor de 24 h); sin él, las
+ * filas por minuto en cubos alineados con el tiempo Unix.
+ */
+export function leerHistoricoEntre(
+  estacionId: number,
+  desde_s: number,
+  hasta_s: number,
+  cubo_s: number,
+  horario: boolean,
+  db: DatabaseSync = dbCompartida(),
+  zona: string = zonaHoraria(),
+): PuntoHistorico[] {
+  const desde = Math.floor(desde_s);
+  const hasta = Math.floor(hasta_s);
   if (horario) return leerHistoricoHorario(estacionId, desde, hasta, cubo_s, zona, db);
   return db
     .prepare(
@@ -337,7 +357,7 @@ function leerHistoricoHorario(
     .prepare(
       `SELECT hora, ${COLUMNAS_HORA.join(", ")}
          FROM lecturas_hora
-        WHERE estacion_id = :estacion AND hora >= :desdeHora AND hora < :abiertas
+        WHERE estacion_id = :estacion AND hora >= :desdeHora AND hora < :abiertas AND hora <= :hasta
        UNION ALL
        SELECT hora, ${COLUMNAS_HORA.join(", ")} FROM (${SELECT_AGREGADO_HORARIO.replace(":desde", ":abiertas").replace(":hasta", ":hastaMas")})
        ORDER BY hora`,
@@ -346,6 +366,7 @@ function leerHistoricoHorario(
       estacion: estacionId,
       desdeHora: inicioHora(desde),
       abiertas,
+      hasta,
       hastaMas: hasta + 1,
     }) as unknown as AgregadoHora[];
 

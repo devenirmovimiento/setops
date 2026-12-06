@@ -147,7 +147,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 ## Ola 14: gráficos y análisis
 
-- [ ] Explorador de gráficas: varias cajas, rango libre, zoom y marcas
+- [x] Explorador de gráficas: varias cajas, rango libre, zoom y marcas
 - [ ] Línea de vida de un cultivo
 - [ ] Mapa de calor por día y hora, y distribuciones
 - [ ] Actividad de los actuadores, agua y energía

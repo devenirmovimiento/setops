@@ -84,6 +84,7 @@ describe("entradaActiva", () => {
     ["/estaciones/3/quitar?x=1", "mantenimiento-3"],
     ["/informes?semana=2026-W48", "informes"],
     ["/placas", "placas"],
+    ["/graficas?c=2", "graficas"],
     ["/placas/3?vista=profundo", "placas"],
     ["/sistema#alertas", "sistema"],
     ["/cableado?variante=con-calentador", "sistema"],
@@ -137,6 +138,7 @@ describe("barra lateral", () => {
     // Cada estación sale dos veces: su control, y su mantenimiento y configuración.
     expect(grupo(html, "estaciones")).toEqual([
       ["Todas", "/estaciones"],
+      ["Gráficas", "/graficas"],
       ["caja1", "/estaciones/3"],
       ["caja2", "/estaciones/4"],
     ]);
@@ -148,7 +150,10 @@ describe("barra lateral", () => {
       ["Sistema", "/sistema"],
     ]);
     // Sin estaciones siguen los tres grupos, con lo fijo.
-    expect(grupo(barra("/", []), "estaciones")).toEqual([["Todas", "/estaciones"]]);
+    expect(grupo(barra("/", []), "estaciones")).toEqual([
+      ["Todas", "/estaciones"],
+      ["Gráficas", "/graficas"],
+    ]);
   });
 
   it("marca una sola entrada, la de la página, con aria-current", () => {
@@ -157,6 +162,7 @@ describe("barra lateral", () => {
     expect(actuales(barra("/cableado"))).toEqual(["Sistema"]);
     expect(actuales(barra("/placas"))).toEqual(["Placas"]);
     expect(actuales(barra("/placas/4"))).toEqual(["Placas"]);
+    expect(actuales(barra("/graficas?e=3,4&r=7d"))).toEqual(["Gráficas"]);
     expect(barra("/estaciones/4/historico")).toMatch(/aria-current="page"[^>]*data-entrada="estacion-4"|data-entrada="estacion-4"[^>]*aria-current="page"/);
     expect(barra("/estaciones/4/registro")).toMatch(/aria-current="page"[^>]*data-entrada="mantenimiento-4"|data-entrada="mantenimiento-4"[^>]*aria-current="page"/);
     expect(actuales(barra("/estaciones/4"))).toEqual(["caja2"]);
@@ -179,6 +185,7 @@ describe("barra lateral", () => {
       ["recetas", "recetas"],
       ["especies", "especies"],
       ["todas", "todas"],
+      ["graficas", "graficas"],
       ["estacion-3", "C1"],
       ["estacion-4", "PR"],
       ["mantenimiento-3", "C1"],

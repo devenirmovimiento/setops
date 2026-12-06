@@ -67,6 +67,13 @@
     flex-wrap: wrap;
   }
 
+  /* Explorador de gráficas: los pasos inactivos, tan altos como los enlaces de al lado. */
+  .zoom-explorador .paso-inactivo {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   button,
   select,
   input:not([type="checkbox"], [type="radio"]) {

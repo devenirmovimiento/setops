@@ -1,0 +1,537 @@
+// Explorador de gráficas (/graficas): la parte que no toca la base de datos. Qué magnitudes
+// hay y cómo sale cada una de un punto del histórico, el estado de la página (que va entero
+// en la dirección, para poder compartirla), la resolución que toca a cada rango, el
+// acercamiento (zoom), las marcas y la tabla alternativa. Sin
+// dependencias de Node ni de React: lo usan el servidor, la capa cliente y los tests. Lo
+// que lee de la base (y el CSV de lo que se ve) está en src/lib/explorador-datos.ts.
+
+import type { PuntoSerie } from "./grafica";
+import type { PuntoHistorico, RangoHistorico } from "./historico";
+import { puntoRocio_c, vpd_kPa } from "./psicrometria";
+import { partesLocales } from "./zona-horaria";
+
+/** Cajas que se pueden ver a la vez: una serie por caja, cada una con su trazo y su marcador. */
+export const MAX_ESTACIONES = 6;
+
+/**
+ * Cómo se distingue cada caja, por su posición entre las elegidas: el trazo de su línea y
+ * el marcador que lleva cada pocos puntos, además del color (el dibujo va en
+ * estilos/paginas/graficas.css). Es lo que se dice también en texto.
+ */
+export const ESTILOS_SERIE = [
+  { trazo: "continua", marcador: "círculos" },
+  { trazo: "discontinua", marcador: "cuadrados" },
+  { trazo: "punteada", marcador: "triángulos" },
+  { trazo: "de raya y punto", marcador: "rombos" },
+  { trazo: "de rayas largas", marcador: "triángulos invertidos" },
+  { trazo: "de dos rayas y hueco", marcador: "aspas" },
+] as const;
+
+/** Puntos que como mucho se mandan al navegador por magnitud, entre todas las cajas. */
+export const PUNTOS_MAXIMOS = 6_000;
+
+/** Días que como mucho abarca un rango libre. */
+export const DIAS_MAXIMOS = 5 * 366;
+
+/** Lo menos que se puede acercar: diez minutos. */
+export const ZOOM_MINIMO_S = 600;
+
+/** Marcas verticales que como mucho se dibujan. */
+export const MARCAS_MAXIMAS = 150;
+
+type CampoHistorico = Exclude<keyof PuntoHistorico, "t">;
+
+export interface Magnitud {
+  titulo: string;
+  unidad: string;
+  decimales: number;
+  /** Rango mínimo del eje Y, para que el ruido no parezca una montaña. */
+  minimoRango: number;
+  /** Valores que el eje Y abarca siempre (0 y 100 en lo que es un porcentaje del tiempo). */
+  dominio?: readonly [number, number];
+  /** Nombre de la columna en el CSV. */
+  columna: string;
+  /** Consigna que se dibuja de fondo, si la magnitud la tiene. */
+  consigna:
+    | { tipo: "banda"; objetivo: CampoHistorico; banda: CampoHistorico }
+    | { tipo: "maximo"; maximo: CampoHistorico }
+    | { tipo: "ninguna" };
+  /** De qué sale: de un campo del histórico o de un cálculo con varios. */
+  valor: (p: PuntoHistorico) => number | null;
+}
+
+const actividad = (titulo: string, columna: string, campo: CampoHistorico): Magnitud => ({
+  titulo,
+  unidad: "%",
+  decimales: 0,
+  minimoRango: 100,
+  dominio: [0, 100],
+  columna,
+  consigna: { tipo: "ninguna" },
+  // Parte del tiempo encendido, en tanto por ciento.
+  valor: (p) => (p[campo] === null ? null : (p[campo] as number) * 100),
+});
+
+/** Las magnitudes que se pueden elegir, en el orden en que salen. */
+export const MAGNITUDES = {
+  humedad: {
+    titulo: "Humedad relativa",
+    unidad: "%",
+    decimales: 1,
+    minimoRango: 10,
+    columna: "humedad_pct",
+    consigna: { tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" },
+    valor: (p) => p.humedad_pct,
+  },
+  temperatura: {
+    titulo: "Temperatura",
+    unidad: "°C",
+    decimales: 1,
+    minimoRango: 4,
+    columna: "temperatura_c",
+    consigna: { tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" },
+    valor: (p) => p.temperatura_c,
+  },
+  co2: {
+    titulo: "CO₂",
+    unidad: "ppm",
+    decimales: 0,
+    minimoRango: 200,
+    columna: "co2_ppm",
+    consigna: { tipo: "maximo", maximo: "co2_maximo_ppm" },
+    valor: (p) => p.co2_ppm,
+  },
+  vpd: {
+    titulo: "Déficit de presión de vapor",
+    unidad: "kPa",
+    decimales: 2,
+    minimoRango: 0.2,
+    columna: "vpd_kpa",
+    consigna: { tipo: "ninguna" },
+    valor: (p) => vpd_kPa(p.temperatura_c, p.humedad_pct),
+  },
+  rocio: {
+    titulo: "Punto de rocío",
+    unidad: "°C",
+    decimales: 1,
+    minimoRango: 4,
+    columna: "punto_rocio_c",
+    consigna: { tipo: "ninguna" },
+    valor: (p) => puntoRocio_c(p.temperatura_c, p.humedad_pct),
+  },
+  sustrato: {
+    titulo: "Temperatura del sustrato",
+    unidad: "°C",
+    decimales: 1,
+    minimoRango: 4,
+    columna: "sustrato_c",
+    consigna: { tipo: "ninguna" },
+    valor: (p) => p.sustrato_c,
+  },
+  atomizador_a: actividad("Actividad del atomizador A", "atomizador_a_pct", "atomizador_a_on"),
+  atomizador_b: actividad("Actividad del atomizador B", "atomizador_b_pct", "atomizador_b_on"),
+  ventilador: actividad("Actividad del ventilador", "ventilador_pct", "ventilador_on"),
+  calentador: actividad("Actividad del calentador", "calentador_pct", "calentador_on"),
+} as const satisfies Record<string, Magnitud>;
+
+export type IdMagnitud = keyof typeof MAGNITUDES;
+
+export const IDS_MAGNITUD = Object.keys(MAGNITUDES) as IdMagnitud[];
+
+/** Las que salen si no se elige ninguna. */
+export const MAGNITUDES_POR_DEFECTO: readonly IdMagnitud[] = ["humedad", "temperatura", "co2"];
+
+/** Las que son la actividad de una salida (se agrupan aparte en el formulario). */
+export const MAGNITUDES_DE_SALIDA: readonly IdMagnitud[] = ["atomizador_a", "atomizador_b", "ventilador", "calentador"];
+
+export function esMagnitud(v: unknown): v is IdMagnitud {
+  return typeof v === "string" && Object.hasOwn(MAGNITUDES, v);
+}
+
+/** La serie de una magnitud a partir de los puntos del histórico. */
+export function serieDe(puntos: PuntoHistorico[], magnitud: IdMagnitud): PuntoSerie[] {
+  const { valor } = MAGNITUDES[magnitud] as Magnitud;
+  return puntos.map((p) => {
+    const v = valor(p);
+    return { t: p.t, v: v !== null && Number.isFinite(v) ? v : null };
+  });
+}
+
+/** Un punto de la consigna: el borde de arriba y el de abajo (iguales en un máximo). */
+export interface PuntoConsigna {
+  t: number;
+  /** El objetivo o el máximo; `null` si en ese punto no se sabía la consigna. */
+  v: number | null;
+  arriba: number;
+  abajo: number;
+}
+
+/** La consigna de una magnitud en cada punto, o `null` si la magnitud no tiene. */
+export function consignaDe(puntos: PuntoHistorico[], magnitud: IdMagnitud): PuntoConsigna[] | null {
+  const { consigna } = MAGNITUDES[magnitud] as Magnitud;
+  if (consigna.tipo === "ninguna") return null;
+  return puntos.map((p) => {
+    if (consigna.tipo === "banda") {
+      const o = p[consigna.objetivo];
+      const b = p[consigna.banda];
+      return o === null || b === null ? { t: p.t, v: null, arriba: 0, abajo: 0 } : { t: p.t, v: o, arriba: o + b, abajo: o - b };
+    }
+    const m = p[consigna.maximo];
+    return { t: p.t, v: m, arriba: m ?? 0, abajo: m ?? 0 };
+  });
+}
+
+// --- Estado de la página, en la dirección -------------------------------------------------
+
+/** Rangos rápidos (los del histórico), el libre entre dos fechas y la vida de un cultivo. */
+export type RangoExplorador = RangoHistorico | "libre" | "cultivo";
+
+export const RANGOS_RAPIDOS: readonly RangoHistorico[] = ["24h", "7d", "30d", "90d", "1a"];
+
+export interface Ventana {
+  desde_s: number;
+  hasta_s: number;
+}
+
+export interface EstadoExplorador {
+  /** Cajas elegidas, en el orden pedido. Vacío: todas (hasta `MAX_ESTACIONES`). */
+  estaciones: number[];
+  /** Cultivo elegido: manda sobre las cajas (se ven las suyas, cada una durante su estancia). */
+  cultivo: number | null;
+  magnitudes: IdMagnitud[];
+  /** `null`: el que toca por defecto (24 h, o toda la vida del cultivo si hay uno). */
+  rango: RangoExplorador | null;
+  /** Fechas del rango libre, `AAAA-MM-DD` tal como llegaron (se validan al leer los datos). */
+  desde: string | null;
+  hasta: string | null;
+  /** Tramo acercado, dentro del rango. */
+  zoom: Ventana | null;
+  /** Todas las cajas en la misma gráfica, o una gráfica por caja. */
+  modo: "juntas" | "separadas";
+  marcas: boolean;
+  consigna: boolean;
+}
+
+export type Parametros = Record<string, string | string[] | undefined>;
+
+/** Los valores de un parámetro, venga repetido (`?e=1&e=2`), con comas (`?e=1,2`) o las dos cosas. */
+function lista(v: string | string[] | undefined): string[] {
+  return (Array.isArray(v) ? v : v === undefined ? [] : [v])
+    .flatMap((s) => s.split(","))
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function uno(v: string | string[] | undefined): string | null {
+  const s = (Array.isArray(v) ? v[0] : v)?.trim();
+  return s ? s : null;
+}
+
+const esId = (s: string) => /^\d{1,9}$/.test(s) && Number(s) > 0;
+
+/** `desde-hasta` en segundos Unix, o `null` si no vale. */
+export function leerZoom(texto: string | null): Ventana | null {
+  const m = texto === null ? null : /^(\d{1,11})-(\d{1,11})$/.exec(texto);
+  if (!m) return null;
+  const [desde_s, hasta_s] = [Number(m[1]), Number(m[2])];
+  return hasta_s > desde_s ? { desde_s, hasta_s } : null;
+}
+
+/**
+ * Lee el estado de los parámetros de la dirección. Es tolerante: lo que no vale se ignora
+ * y queda el valor por defecto, para que un enlace viejo o mal copiado siga abriendo algo.
+ */
+export function leerEstado(p: Parametros): EstadoExplorador {
+  const estaciones = [...new Set(lista(p.e).filter(esId).map(Number))].slice(0, MAX_ESTACIONES);
+  const cultivo = uno(p.c);
+  const pedidas = lista(p.m).filter(esMagnitud);
+  // En el orden fijo de las magnitudes, no en el de la dirección: la misma selección da la misma página.
+  const magnitudes = IDS_MAGNITUD.filter((m) => pedidas.includes(m));
+  const desde = uno(p.desde);
+  const hasta = uno(p.hasta);
+  const r = uno(p.r);
+  let rango: RangoExplorador | null = null;
+  if (r === "libre" || r === "cultivo" || (RANGOS_RAPIDOS as readonly string[]).includes(r ?? "")) {
+    rango = r as RangoExplorador;
+  } else if (desde !== null || hasta !== null) {
+    rango = "libre";
+  }
+  const conCultivo = cultivo !== null && esId(cultivo);
+  if (rango === "cultivo" && !conCultivo) rango = null;
+  return {
+    estaciones,
+    cultivo: conCultivo ? Number(cultivo) : null,
+    magnitudes: magnitudes.length > 0 ? magnitudes : [...MAGNITUDES_POR_DEFECTO],
+    rango,
+    desde: rango === "libre" ? desde : null,
+    hasta: rango === "libre" ? hasta : null,
+    zoom: leerZoom(uno(p.z)),
+    modo: uno(p.modo) === "separadas" ? "separadas" : "juntas",
+    marcas: uno(p.marcas) !== "no",
+    consigna: uno(p.consigna) !== "no",
+  };
+}
+
+/**
+ * La consulta (`e=1,2&m=humedad,co2&r=7d…`, sin `?`) que reproduce un estado: es lo que se
+ * comparte. Siempre en el mismo orden, y sin lo que está en su valor por defecto.
+ */
+export function consultaExplorador(estado: EstadoExplorador, cambios: Partial<EstadoExplorador> = {}): string {
+  const e = { ...estado, ...cambios };
+  const partes: [string, string][] = [];
+  if (e.cultivo !== null) partes.push(["c", String(e.cultivo)]);
+  else if (e.estaciones.length > 0) partes.push(["e", e.estaciones.join(",")]);
+  partes.push(["m", e.magnitudes.join(",")]);
+  if (e.rango !== null) partes.push(["r", e.rango]);
+  if (e.rango === "libre") {
+    if (e.desde !== null) partes.push(["desde", e.desde]);
+    if (e.hasta !== null) partes.push(["hasta", e.hasta]);
+  }
+  if (e.modo === "separadas") partes.push(["modo", "separadas"]);
+  if (!e.marcas) partes.push(["marcas", "no"]);
+  if (!e.consigna) partes.push(["consigna", "no"]);
+  if (e.zoom !== null) partes.push(["z", `${e.zoom.desde_s}-${e.zoom.hasta_s}`]);
+  // Las comas se dejan a la vista: son seguras en una consulta y la dirección se lee mejor.
+  return partes.map(([k, v]) => `${k}=${encodeURIComponent(v).replaceAll("%2C", ",")}`).join("&");
+}
+
+/** Dirección del explorador para un estado. */
+export function enlaceExplorador(estado: EstadoExplorador, cambios: Partial<EstadoExplorador> = {}): string {
+  return `/graficas?${consultaExplorador(estado, cambios)}`;
+}
+
+/** Enlace corto para llegar desde otra página con algo ya puesto (una caja y su rango, o un cultivo). */
+export function enlaceAGraficas(
+  destino: { estaciones: number[]; rango?: RangoHistorico } | { cultivo: number },
+): string {
+  const base = leerEstado({});
+  return enlaceExplorador(
+    "cultivo" in destino
+      ? { ...base, cultivo: destino.cultivo }
+      : { ...base, estaciones: destino.estaciones, rango: destino.rango ?? null },
+  );
+}
+
+// --- Resolución -------------------------------------------------------------------------
+
+export interface Resolucion {
+  /** De dónde se lee: las filas por minuto o los resúmenes por hora (`lecturas_hora`). */
+  fuente: "lecturas" | "horas";
+  cubo_s: number;
+  /** Para decirlo en la página: «una lectura por minuto», «medias diarias». */
+  nombre: string;
+}
+
+/** De la más fina a la más gruesa. Las de `horas` siguen el reloj de la zona. */
+export const RESOLUCIONES: readonly Resolucion[] = [
+  { fuente: "lecturas", cubo_s: 60, nombre: "una lectura por minuto" },
+  { fuente: "lecturas", cubo_s: 600, nombre: "medias de 10 minutos" },
+  { fuente: "lecturas", cubo_s: 1_800, nombre: "medias de 30 minutos" },
+  { fuente: "horas", cubo_s: 3_600, nombre: "medias horarias" },
+  { fuente: "horas", cubo_s: 3 * 3_600, nombre: "medias de 3 horas" },
+  { fuente: "horas", cubo_s: 86_400, nombre: "medias diarias" },
+];
+
+const DIA_S = 86_400;
+
+/**
+ * Resolución con la que se lee un tramo de `duracion_s` segundos para `series` cajas. La
+ * elige el servidor, igual que el histórico de una estación: lecturas por minuto hasta 2
+ * días, medias de 10 min hasta 10 días y de 30 min hasta 31, de 3 h hasta 120 días y
+ * diarias a partir de ahí. Dos cosas la hacen más gruesa:
+ * - `recortado`: la retención ya borró filas por minuto de ese tramo, así que se leen los
+ *   resúmenes por hora (medias horarias como muy fino);
+ * - el tope de puntos: entre todas las cajas no pasan de `PUNTOS_MAXIMOS`.
+ * Las diarias son lo más grueso que hay, quepan o no.
+ */
+export function resolucionPara(duracion_s: number, series = 1, recortado = false): Resolucion {
+  let i = duracion_s <= 2 * DIA_S ? 0 : duracion_s <= 10 * DIA_S ? 1 : duracion_s <= 31 * DIA_S ? 2 : duracion_s <= 120 * DIA_S ? 4 : 5;
+  if (recortado && RESOLUCIONES[i].fuente === "lecturas") i = 3;
+  const porSerie = Math.floor(PUNTOS_MAXIMOS / Math.max(1, series));
+  while (i < RESOLUCIONES.length - 1 && duracion_s / RESOLUCIONES[i].cubo_s > porSerie) i += 1;
+  return RESOLUCIONES[i];
+}
+
+// --- Acercar, alejar y desplazar ----------------------------------------------------------
+
+/**
+ * El tramo acercado que de verdad se enseña: recortado al rango y con el ancho mínimo.
+ * `null` si no hay acercamiento, si cae fuera del rango o si lo abarca entero.
+ */
+export function ajustarZoom(zoom: Ventana | null, rango: Ventana): Ventana | null {
+  if (zoom === null) return null;
+  const total = rango.hasta_s - rango.desde_s;
+  let desde_s = Math.max(rango.desde_s, Math.floor(zoom.desde_s));
+  let hasta_s = Math.min(rango.hasta_s, Math.ceil(zoom.hasta_s));
+  if (hasta_s <= desde_s) return null;
+  const minimo = Math.min(ZOOM_MINIMO_S, total);
+  if (hasta_s - desde_s < minimo) {
+    // Se ensancha alrededor de su centro, sin salirse del rango.
+    const centro = (desde_s + hasta_s) / 2;
+    desde_s = Math.round(Math.min(Math.max(rango.desde_s, centro - minimo / 2), rango.hasta_s - minimo));
+    hasta_s = desde_s + minimo;
+  }
+  return desde_s <= rango.desde_s && hasta_s >= rango.hasta_s ? null : { desde_s, hasta_s };
+}
+
+/** A la mitad, alrededor del centro de lo que se ve. `null` si ya no se puede acercar más. */
+export function acercar(visible: Ventana, rango: Ventana): Ventana | null {
+  const ancho = visible.hasta_s - visible.desde_s;
+  if (ancho <= Math.min(ZOOM_MINIMO_S, rango.hasta_s - rango.desde_s)) return null;
+  const centro = (visible.desde_s + visible.hasta_s) / 2;
+  return ajustarZoom({ desde_s: centro - ancho / 4, hasta_s: centro + ancho / 4 }, rango);
+}
+
+/** Al doble, alrededor del centro. `null` cuando eso ya es el rango entero (se quita el acercamiento). */
+export function alejar(visible: Ventana, rango: Ventana): Ventana | null {
+  const ancho = Math.min(rango.hasta_s - rango.desde_s, (visible.hasta_s - visible.desde_s) * 2);
+  const centro = (visible.desde_s + visible.hasta_s) / 2;
+  const desde_s = Math.round(Math.min(Math.max(rango.desde_s, centro - ancho / 2), rango.hasta_s - ancho));
+  return ajustarZoom({ desde_s, hasta_s: desde_s + ancho }, rango);
+}
+
+/** Medio ancho hacia atrás (-1) o hacia delante (1), sin salirse del rango. `null` si ya está en el borde. */
+export function desplazar(visible: Ventana, rango: Ventana, sentido: -1 | 1): Ventana | null {
+  const ancho = visible.hasta_s - visible.desde_s;
+  const desde_s = Math.round(
+    Math.min(Math.max(rango.desde_s, visible.desde_s + (sentido * ancho) / 2), rango.hasta_s - ancho),
+  );
+  if (desde_s === visible.desde_s) return null;
+  return { desde_s, hasta_s: desde_s + ancho };
+}
+
+/**
+ * El tramo elegido al arrastrar entre dos posiciones `x` (0–1 a lo ancho de la gráfica)
+ * sobre lo que se ve. `null` si el arrastre es demasiado corto para ser a propósito.
+ */
+export function tramoArrastrado(visible: Ventana, x0: number, x1: number): Ventana | null {
+  const a = Math.min(Math.max(0, Math.min(x0, x1)), 1);
+  const b = Math.min(Math.max(0, Math.max(x0, x1)), 1);
+  if (b - a < 0.01) return null;
+  const ancho = visible.hasta_s - visible.desde_s;
+  return { desde_s: Math.round(visible.desde_s + a * ancho), hasta_s: Math.round(visible.desde_s + b * ancho) };
+}
+
+// --- Marcas -----------------------------------------------------------------------------
+
+export const TIPOS_MARCA = {
+  fase: "Cambio de fase",
+  cosecha: "Cosecha",
+  traslado: "Traslado",
+  incidencia: "Incidencia",
+  alerta: "Alerta",
+  nota: "Nota",
+} as const;
+
+export type TipoMarca = keyof typeof TIPOS_MARCA;
+
+export interface MarcaExplorador {
+  /** Segundos Unix. */
+  t: number;
+  tipo: TipoMarca;
+  /** Lo que se lee al señalarla: «Fase: fructificación», «Alerta: humedad baja». */
+  texto: string;
+  /** Caja a la que pertenece (en una gráfica por caja, solo sale en la suya). */
+  estacion_id: number;
+}
+
+/** Orden de importancia: lo último es lo primero que se deja fuera si hay demasiadas. */
+const PRIORIDAD: readonly TipoMarca[] = ["fase", "cosecha", "traslado", "incidencia", "alerta", "nota"];
+
+/**
+ * Deja como mucho `maximo` marcas, ordenadas por tiempo. Si sobran, se quedan las más
+ * importantes (fases y cosechas antes que alertas y notas) y, de cada tipo, las más
+ * recientes. `omitidas` dice cuántas no se dibujan.
+ */
+export function acotarMarcas<M extends Pick<MarcaExplorador, "t" | "tipo">>(
+  marcas: M[],
+  maximo = MARCAS_MAXIMAS,
+): { marcas: M[]; omitidas: number } {
+  const porTiempo = (a: M, b: M) => a.t - b.t;
+  if (marcas.length <= maximo) return { marcas: [...marcas].sort(porTiempo), omitidas: 0 };
+  const elegidas = [...marcas]
+    .sort((a, b) => PRIORIDAD.indexOf(a.tipo) - PRIORIDAD.indexOf(b.tipo) || b.t - a.t)
+    .slice(0, Math.max(0, maximo));
+  return { marcas: elegidas.sort(porTiempo), omitidas: marcas.length - elegidas.length };
+}
+
+/**
+ * Las marcas de varias cajas para una sola gráfica: la misma (un traslado sale en la caja
+ * de la que se va y en la de llegada) se queda una vez.
+ */
+export function marcasSinRepetir<M extends Pick<MarcaExplorador, "t" | "tipo" | "texto">>(marcas: M[]): M[] {
+  const vistas = new Set<string>();
+  return marcas.filter((m) => {
+    const clave = `${m.t}|${m.tipo}|${m.texto}`;
+    if (vistas.has(clave)) return false;
+    vistas.add(clave);
+    return true;
+  });
+}
+
+// --- Tabla alternativa --------------------------------------------------------------------
+
+export type Periodo = "hora" | "dia" | "mes";
+
+const NOMBRE_PERIODO: Record<Periodo, string> = { hora: "cada hora", dia: "cada día", mes: "cada mes" };
+
+/** Filas que como mucho lleva la tabla de una gráfica. */
+export const FILAS_MAXIMAS = 400;
+
+/** Inicio (s) de la hora, el día o el mes de reloj de `zona` que contiene `t`. */
+function inicioPeriodo(t: number, periodo: Periodo, zona: string): number {
+  const p = partesLocales(t, zona);
+  if (periodo === "hora") return t - p.minuto * 60 - p.segundo;
+  // Clave estable por día o mes locales; no hace falta que sea su medianoche exacta.
+  return Date.UTC(p.anio, p.mes - 1, periodo === "dia" ? p.dia : 1) / 1000;
+}
+
+export interface TablaSeries {
+  periodo: Periodo;
+  /** «cada hora», «cada día» o «cada mes». */
+  nombre: string;
+  /** Una fila por periodo con algún dato: su etiqueta y la media de cada serie (o `null`). */
+  filas: { t: number; etiqueta: string; medias: (number | null)[] }[];
+}
+
+/**
+ * La tabla que acompaña a una gráfica: la media de cada serie por hora, por día o por mes
+ * de reloj de `zona`, el periodo más fino que no es menor que el cubo y cabe en
+ * `FILAS_MAXIMAS` filas. Los datos completos están en el CSV.
+ */
+export function tablaSeries(series: PuntoSerie[][], visible: Ventana, cubo_s: number, zona: string): TablaSeries {
+  const duracion = visible.hasta_s - visible.desde_s;
+  const periodo: Periodo =
+    cubo_s <= 3_600 && duracion / 3_600 <= FILAS_MAXIMAS ? "hora" : duracion / DIA_S <= FILAS_MAXIMAS ? "dia" : "mes";
+  const celdas = new Map<number, { t: number; suma: number[]; n: number[] }>();
+  series.forEach((serie, i) => {
+    for (const p of serie) {
+      if (p.v === null || !Number.isFinite(p.v)) continue;
+      const clave = inicioPeriodo(p.t, periodo, zona);
+      let c = celdas.get(clave);
+      if (!c) {
+        c = { t: p.t, suma: series.map(() => 0), n: series.map(() => 0) };
+        celdas.set(clave, c);
+      }
+      c.t = Math.min(c.t, p.t);
+      c.suma[i] += p.v;
+      c.n[i] += 1;
+    }
+  });
+  const formato = new Intl.DateTimeFormat("es-ES", {
+    timeZone: zona,
+    ...(periodo === "hora"
+      ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
+      : periodo === "dia"
+        ? { day: "numeric", month: "short", year: "numeric" }
+        : { month: "long", year: "numeric" }),
+  });
+  const filas = [...celdas.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([clave, c]) => ({
+      t: clave,
+      etiqueta: formato.format(new Date((periodo === "hora" ? clave : c.t) * 1000)),
+      medias: c.suma.map((s, i) => (c.n[i] > 0 ? s / c.n[i] : null)),
+    }));
+  return { periodo, nombre: NOMBRE_PERIODO[periodo], filas };
+}

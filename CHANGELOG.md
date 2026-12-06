@@ -11,6 +11,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Explorador de gráficas (`/graficas`, «Gráficas» en la barra lateral): varias estaciones
+  en la misma gráfica (o una gráfica por caja con el mismo eje de tiempo), o un cultivo
+  entero con sus estancias en cada caja; humedad, temperatura, CO₂, VPD, punto de rocío,
+  temperatura del sustrato y la actividad de cada salida; rangos rápidos o entre dos
+  fechas, con la resolución (lecturas, medias horarias o diarias) elegida por el servidor
+  y un tope de puntos. Se acerca arrastrando sobre la gráfica o con botones que también
+  valen con teclado y sin JavaScript; las anotaciones del diario, los cambios de fase, los
+  traslados y las alertas salen como marcas con su texto; todo el estado va en la
+  dirección, y lo que se ve se exporta a CSV y cada gráfica a PNG o SVG. Enlazado desde el
+  histórico de cada estación y desde «Rendimiento y clima» de cada cultivo.
 - Corrección de calibración del SHT45 desde la ficha de la placa (`/placas/<id>`, al final
   del bloque «Sensores», con un firmware 0.20.0 o posterior): un formulario para poner lo
   que se suma a la humedad y a la temperatura, que enseña lo que mide el sensor, la

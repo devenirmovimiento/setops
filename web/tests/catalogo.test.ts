@@ -104,7 +104,11 @@ describe("catálogo de componentes", () => {
     expect(html.match(/class="cultivo-flujo"/g)).toHaveLength(2);
     // Minigráficas: los tres tonos. Gráficas: banda, máximo y sin datos.
     expect([...html.matchAll(/data-minigrafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["hr", "co2", "temp"]);
-    expect(html.match(/<figure class="grafica [^"]*"/g)).toHaveLength(3);
+    expect(html.match(/<figure class="grafica (?:hr|co2|temp)"/g)).toHaveLength(3);
+    // La de varias cajas: una línea por caja, cada una con su trazo, y las marcas del periodo.
+    expect(html.match(/<figure class="grafica grafica-explorador"/g)).toHaveLength(1);
+    expect(html).toContain('class="serie-explorador serie-e1"');
+    expect(html).toContain('class="marca-explorador marca-alerta"');
     expect(html).toContain('class="banda"');
     expect(html).toContain('class="maximo"');
     expect(html).toContain("Sin datos en este periodo.");

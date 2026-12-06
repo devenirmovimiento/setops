@@ -1,0 +1,369 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import Link from "@/app/componentes/enlace";
+import { listarCultivos } from "@/lib/cultivos";
+import {
+  ESTILOS_SERIE,
+  IDS_MAGNITUD,
+  MAGNITUDES,
+  MAGNITUDES_DE_SALIDA,
+  MAX_ESTACIONES,
+  RANGOS_RAPIDOS,
+  TIPOS_MARCA,
+  acercar,
+  alejar,
+  consultaExplorador,
+  desplazar,
+  enlaceExplorador,
+  marcasSinRepetir,
+  type Parametros,
+  type Ventana,
+} from "@/lib/explorador";
+import { cargarExplorador } from "@/lib/explorador-datos";
+import { fechaHora } from "@/lib/grafica";
+import { RANGOS_HISTORICO } from "@/lib/historico";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { Vacio } from "../componentes/compartidos";
+import { GraficaExplorador } from "../componentes/grafica-explorador";
+import { Migas } from "../componentes/migas";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Gráficas" };
+
+/**
+ * Explorador de gráficas: varias cajas (o un cultivo, con sus estancias en cada una), las
+ * magnitudes que se elijan y un periodo rápido o libre. Todo el estado va en la dirección
+ * (src/lib/explorador.ts), así que el formulario es un GET y funciona sin JavaScript; con
+ * él, además, se acerca arrastrando sobre una gráfica y se descarga como imagen.
+ */
+export default async function Graficas({ searchParams }: { searchParams: Promise<Parametros> }) {
+  const zona = zonaHoraria();
+  const datos = cargarExplorador(await searchParams, { zona });
+  const { estado, rango, visible, resolucion, series } = datos;
+  const cultivos = listarCultivos();
+  const acercado = estado.zoom !== null;
+  const hrefSinZoom = enlaceExplorador(estado, { zoom: null });
+  const consulta = consultaExplorador(estado);
+  const variasCajas = series.length > 1;
+
+  const marcasDe = (estacionId?: number) =>
+    estacionId === undefined
+      ? marcasSinRepetir(
+          datos.marcas.map((m) => ({
+            ...m,
+            // Con varias cajas en la misma gráfica, cada marca dice de cuál es (un traslado ya nombra las dos).
+            texto:
+              variasCajas && m.tipo !== "traslado"
+                ? `${m.texto} (${series.find((s) => s.estacion.id === m.estacion_id)?.estacion.nombre ?? ""})`
+                : m.texto,
+          })),
+        )
+      : datos.marcas.filter((m) => m.estacion_id === estacionId);
+  const marcasJuntas = marcasDe();
+
+  return (
+    <>
+      <Migas niveles={[{ texto: "Estaciones", href: "/estaciones" }, { texto: "Gráficas" }]} />
+
+      <section>
+        <h1>Gráficas</h1>
+        <p className="ayuda-seccion">
+          Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas.
+          La dirección de la página guarda lo que ves: cópiala para compartirlo.
+        </p>
+        {datos.avisos.map((a) => (
+          <p key={a} className="error" role="alert">
+            {a}
+          </p>
+        ))}
+
+        {datos.estaciones.length === 0 ? (
+          <Vacio>
+            Todavía no hay ninguna estación dada de alta. <Link href="/sistema#alta">Dar de alta una estación</Link>.
+          </Vacio>
+        ) : (
+          <form method="get" action="/graficas" className="formulario-explorador">
+            <fieldset>
+              <legend>Qué se ve</legend>
+              <div className="opciones-explorador" role="group" aria-label="Estaciones">
+                {datos.estaciones.map((e) => (
+                  <label key={e.id}>
+                    <input
+                      type="checkbox"
+                      name="e"
+                      value={e.id}
+                      defaultChecked={estado.cultivo === null && estado.estaciones.includes(e.id)}
+                    />{" "}
+                    {e.nombre}
+                  </label>
+                ))}
+              </div>
+              {datos.estaciones.length > MAX_ESTACIONES ? (
+                <p className="meta">Como mucho {MAX_ESTACIONES} estaciones a la vez.</p>
+              ) : null}
+              {cultivos.length > 0 ? (
+                <label className="campo-cultivo">
+                  O un cultivo, con sus estancias en cada caja{" "}
+                  <select name="c" defaultValue={estado.cultivo ?? ""}>
+                    <option value="">Ninguno: las estaciones marcadas</option>
+                    {cultivos.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre} ({c.estacion_nombre}
+                        {c.fin === null ? ", en curso" : ""})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </fieldset>
+
+            <fieldset>
+              <legend>Magnitudes</legend>
+              <div className="opciones-explorador">
+                {IDS_MAGNITUD.filter((m) => !MAGNITUDES_DE_SALIDA.includes(m)).map((m) => (
+                  <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} />
+                ))}
+              </div>
+              <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas">
+                <span className="meta">Actividad de cada salida (parte del tiempo encendida):</span>
+                {MAGNITUDES_DE_SALIDA.map((m) => (
+                  <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} corto />
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Periodo</legend>
+              <div className="opciones-explorador">
+                {RANGOS_RAPIDOS.map((r) => (
+                  <label key={r}>
+                    <input type="radio" name="r" value={r} defaultChecked={estado.rango === r} /> {RANGOS_HISTORICO[r].etiqueta}
+                  </label>
+                ))}
+                {cultivos.length > 0 ? (
+                  <label>
+                    <input type="radio" name="r" value="cultivo" defaultChecked={estado.rango === "cultivo"} /> Todo el
+                    cultivo elegido
+                  </label>
+                ) : null}
+              </div>
+              <div className="opciones-explorador">
+                <label>
+                  <input type="radio" name="r" value="libre" defaultChecked={estado.rango === "libre"} /> Entre dos fechas:
+                </label>
+                <label>
+                  desde <input type="date" name="desde" defaultValue={estado.desde ?? ""} />
+                </label>
+                <label>
+                  hasta <input type="date" name="hasta" defaultValue={estado.hasta ?? ""} />
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Cómo se ve</legend>
+              <div className="opciones-explorador">
+                <label>
+                  <input type="radio" name="modo" value="juntas" defaultChecked={estado.modo === "juntas"} /> Todas las cajas
+                  en la misma gráfica
+                </label>
+                <label>
+                  <input type="radio" name="modo" value="separadas" defaultChecked={estado.modo === "separadas"} /> Una
+                  gráfica por caja, con el mismo eje de tiempo
+                </label>
+              </div>
+              <div className="opciones-explorador">
+                <label>
+                  <input type="checkbox" name="marcas" value="no" defaultChecked={!estado.marcas} /> Ocultar las marcas
+                  (diario, fases, traslados y alertas)
+                </label>
+                <label>
+                  <input type="checkbox" name="consigna" value="no" defaultChecked={!estado.consigna} /> Ocultar la consigna
+                </label>
+              </div>
+            </fieldset>
+
+            <p className="enviar-explorador">
+              <button type="submit">Ver</button>
+            </p>
+          </form>
+        )}
+      </section>
+
+      {series.length > 0 ? (
+        <section id="graficas" className="explorador" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s}>
+          <div className="titulo-seccion">
+            <h2>
+              {datos.cultivo ? `«${datos.cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al{" "}
+              {fechaHora(visible.hasta_s, zona)}
+            </h2>
+            <nav className="rangos zoom-explorador" aria-label="Acercar y desplazar">
+              <Paso a={desplazar(visible, rango, -1)} href={(z) => enlaceExplorador(estado, { zoom: z })} activo={acercado}>
+                ← Antes
+              </Paso>
+              <Paso a={acercar(visible, rango)} href={(z) => enlaceExplorador(estado, { zoom: z })} activo>
+                Acercar
+              </Paso>
+              {acercado ? (
+                <Link href={enlaceExplorador(estado, { zoom: alejar(visible, rango) })} scroll={false}>
+                  Alejar
+                </Link>
+              ) : (
+                <Inactivo>Alejar</Inactivo>
+              )}
+              <Paso a={desplazar(visible, rango, 1)} href={(z) => enlaceExplorador(estado, { zoom: z })} activo={acercado}>
+                Después →
+              </Paso>
+              {acercado ? (
+                <Link href={hrefSinZoom} scroll={false} data-volver>
+                  Ver todo el periodo
+                </Link>
+              ) : (
+                <Inactivo>Ver todo el periodo</Inactivo>
+              )}
+            </nav>
+          </div>
+          <p className="meta">
+            {acercado
+              ? `Tramo acercado dentro del periodo elegido (del ${fechaHora(rango.desde_s, zona)} al ${fechaHora(rango.hasta_s, zona)}). `
+              : ""}
+            Cada punto: {resolucion.nombre}.{" "}
+            {datos.recortado
+              ? "Las lecturas por minuto de parte de este tramo ya se han borrado (retención del histórico): se usan los resúmenes por hora. "
+              : ""}
+            Para acercar, arrastra sobre una gráfica el tramo que quieras ver, o usa los botones. Horas en la zona {zona}.
+          </p>
+
+          <div className="graficas-explorador">
+            {estado.magnitudes.flatMap((m): ReactNode[] =>
+              estado.modo === "juntas"
+                ? [
+                    <GraficaExplorador
+                      key={m}
+                      id={m}
+                      magnitud={m}
+                      series={series.map((s) => ({ nombre: s.estacion.nombre, indice: s.indice, puntos: s.puntos }))}
+                      visible={visible}
+                      cubo_s={resolucion.cubo_s}
+                      zona={zona}
+                      marcas={marcasJuntas}
+                      consigna={estado.consigna}
+                      hrefZoom={hrefSinZoom}
+                    />,
+                  ]
+                : series.map((s) => (
+                    <GraficaExplorador
+                      key={`${m}-${s.estacion.id}`}
+                      id={`${m}-${s.estacion.id}`}
+                      magnitud={m}
+                      titulo={`${MAGNITUDES[m].titulo} · ${s.estacion.nombre}`}
+                      series={[{ nombre: s.estacion.nombre, indice: s.indice, puntos: s.puntos }]}
+                      visible={visible}
+                      cubo_s={resolucion.cubo_s}
+                      zona={zona}
+                      marcas={marcasDe(s.estacion.id)}
+                      consigna={estado.consigna}
+                      hrefZoom={hrefSinZoom}
+                    />
+                  )),
+            )}
+          </div>
+
+          {estado.marcas ? (
+            <div className="marcas-explorador" id="marcas">
+              <h3>Marcas del periodo</h3>
+              {marcasJuntas.length === 0 ? (
+                <p className="meta">
+                  No hay anotaciones del diario, cambios de fase, traslados ni alertas en este tramo.
+                </p>
+              ) : (
+                <>
+                  <p className="meta">
+                    Líneas verticales de las gráficas; al señalar una se lee su texto.
+                    {datos.marcasOmitidas > 0
+                      ? ` Hay ${datos.marcasOmitidas} más que no se dibujan para no tapar la gráfica: acerca un tramo para verlas.`
+                      : ""}
+                  </p>
+                  <ul className="lista-marcas">
+                    {marcasJuntas.map((m, i) => (
+                      <li key={i} className={`marca-${m.tipo}`} data-marca={m.tipo}>
+                        <time title={TIPOS_MARCA[m.tipo]}>{fechaHora(m.t, zona)}</time>: {m.texto}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          ) : null}
+
+          <div className="exportar">
+            <p>
+              <a href={`/graficas/exportar.csv?${consulta}`} download>
+                Descargar lo que se ve en CSV
+              </a>{" "}
+              (una fila por estación e instante, con {resolucion.nombre}). Cada gráfica se descarga además como imagen
+              (PNG o SVG) con los botones que tiene debajo.{" "}
+              {variasCajas ? (
+                <>
+                  Las cajas se distinguen por el trazo y el marcador de su línea, no solo por el color:{" "}
+                  {series
+                    .map((s) => {
+                      const estilo = ESTILOS_SERIE[s.indice % ESTILOS_SERIE.length];
+                      return `${s.estacion.nombre}, línea ${estilo.trazo} con ${estilo.marcador}`;
+                    })
+                    .join("; ")}
+                  .
+                </>
+              ) : null}
+            </p>
+          </div>
+        </section>
+      ) : datos.estaciones.length > 0 ? (
+        <section>
+          <Vacio>No hay nada que enseñar con lo elegido.</Vacio>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function CasillaMagnitud({ id, marcada, corto = false }: { id: (typeof IDS_MAGNITUD)[number]; marcada: boolean; corto?: boolean }) {
+  const { titulo, unidad } = MAGNITUDES[id];
+  return (
+    <label>
+      <input type="checkbox" name="m" value={id} defaultChecked={marcada} />{" "}
+      {corto ? titulo.replace(/^Actividad del /, "").replace(/^./, (l) => l.toUpperCase()) : `${titulo} (${unidad})`}
+    </label>
+  );
+}
+
+/** Un botón de la barra que no se puede usar ahora: se ve, pero no es un enlace. */
+function Inactivo({ children }: { children: ReactNode }) {
+  return (
+    <span className="paso-inactivo" aria-disabled="true">
+      {children}
+    </span>
+  );
+}
+
+/** Enlace a un tramo acercado, o el mismo texto inactivo si ese paso no se puede dar. */
+function Paso({
+  a,
+  href,
+  activo,
+  children,
+}: {
+  a: Ventana | null;
+  href: (zoom: Ventana) => string;
+  activo: boolean;
+  children: ReactNode;
+}) {
+  return a && activo ? (
+    <Link href={href(a)} scroll={false}>
+      {children}
+    </Link>
+  ) : (
+    <Inactivo>{children}</Inactivo>
+  );
+}
