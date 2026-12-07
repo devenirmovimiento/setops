@@ -14,10 +14,15 @@
 // con lo que la receta propone como consumo habitual (`receta_insumos`), y al cambiar un
 // filtro o los discos en el mantenimiento se ofrece descontar el repuesto. Una salida que
 // dejaría las existencias en negativo no se apunta salvo que se pida expresamente.
+//
+// Equipo: la categoría `equipo` lleva lo que monta cada caja (placa, sensores, piezas de su
+// composición). Esas filas las crea y mantiene src/lib/equipo.ts; aquí se les añade lo que hay
+// en uso (calculado) y sus existencias son los repuestos.
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
+import { textoUso, usoDelEquipo, type UsoEquipo } from "./equipo";
 import {
   CATEGORIAS_INSUMO,
   CANTIDAD_MAXIMA,
@@ -47,6 +52,8 @@ export interface Insumo {
   creado_en: number;
   /** Segundos Unix en que se retiró de la lista; `null` si está en uso. */
   retirado_en: number | null;
+  /** Clave del equipo que la web lleva sola (src/lib/equipo.ts); `null` en los dados de alta a mano. */
+  equipo: string | null;
 }
 
 export interface InsumoConExistencias extends Insumo {
@@ -55,6 +62,8 @@ export interface InsumoConExistencias extends Insumo {
   falta: boolean;
   /** Su tarea de compra pendiente, si la hay. */
   tarea_id: number | null;
+  /** Del equipo que lleva la web: cuántas hay montadas y en qué cajas; `null` en los demás. */
+  en_uso: UsoEquipo | null;
 }
 
 export interface Movimiento {
@@ -156,11 +165,13 @@ const SELECT_INSUMO = `
 /** Redondeo para que 0,1 + 0,2 no deje 0,30000000000000004 de existencias. */
 const redondear = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
 
-function conExistencias(f: Record<string, unknown>): InsumoConExistencias {
+function conExistencias(f: Record<string, unknown>, uso: Map<string, UsoEquipo>): InsumoConExistencias {
   const existencias = redondear(Number(f.existencias));
   const i = f as unknown as Insumo;
   return {
     ...i,
+    equipo: i.equipo ?? null,
+    en_uso: i.equipo ? (uso.get(i.equipo) ?? { total: 0, cajas: [] }) : null,
     minimo: Number(i.minimo),
     precio: i.precio === null ? null : Number(i.precio),
     existencias,
@@ -172,7 +183,7 @@ function conExistencias(f: Record<string, unknown>): InsumoConExistencias {
 /** Un insumo con sus existencias; `null` si no existe. */
 export function buscarInsumo(id: number, db: DatabaseSync = dbCompartida()): InsumoConExistencias | null {
   const f = db.prepare(`${SELECT_INSUMO} WHERE i.id = ?`).get(id) as Record<string, unknown> | undefined;
-  return f ? conExistencias(f) : null;
+  return f ? conExistencias(f, usoDelEquipo(db)) : null;
 }
 
 /** Los insumos en uso (o los retirados), por categoría y nombre. */
@@ -181,10 +192,11 @@ export function listarInsumos(opciones: { retirados?: boolean } = {}, db: Databa
   const orden = Object.keys(CATEGORIAS_INSUMO)
     .map((c, i) => `WHEN '${c}' THEN ${i}`)
     .join(" ");
+  const uso = usoDelEquipo(db);
   return (db.prepare(`${SELECT_INSUMO} WHERE ${donde} ORDER BY CASE i.categoria ${orden} END, i.nombre COLLATE NOCASE`).all() as Record<
     string,
     unknown
-  >[]).map(conExistencias);
+  >[]).map((f) => conExistencias(f, uso));
 }
 
 /** Existencias de un insumo: la suma de sus movimientos. */
@@ -257,8 +269,10 @@ export function editarInsumo(
   ahora_s: number = Math.floor(Date.now() / 1000),
   db: DatabaseSync = dbCompartida(),
 ): InsumoConExistencias {
-  const d = validar(datos);
-  if (!buscarInsumo(id, db)) throw new InsumoInvalido("Ese insumo ya no existe.");
+  const actual = buscarInsumo(id, db);
+  if (!actual) throw new InsumoInvalido("Ese insumo ya no existe.");
+  // El equipo que lleva la web sigue siendo equipo y se cuenta en unidades.
+  const d = validar(actual.equipo ? { ...datos, categoria: "equipo", unidad: "unidades" } : datos);
   return enTransaccion(db, "insumo_editado", () => {
     try {
       db.prepare("UPDATE insumos SET nombre = ?, categoria = ?, unidad = ?, minimo = ?, precio = ?, notas = ? WHERE id = ?").run(
@@ -291,6 +305,10 @@ export function retirarInsumo(
   ahora_s: number = Math.floor(Date.now() / 1000),
   db: DatabaseSync = dbCompartida(),
 ): boolean {
+  const insumo = buscarInsumo(id, db);
+  if (retirar && insumo?.en_uso && insumo.en_uso.total > 0) {
+    throw new InsumoInvalido(`No se puede retirar: hay ${textoUso(insumo.en_uso)}. Sale de aquí al quitarlo de la composición de esas cajas.`);
+  }
   return enTransaccion(db, "insumo_retirado", () => {
     const r = db
       .prepare(`UPDATE insumos SET retirado_en = ? WHERE id = ? AND retirado_en IS ${retirar ? "NULL" : "NOT NULL"}`)

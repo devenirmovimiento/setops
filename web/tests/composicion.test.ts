@@ -572,7 +572,8 @@ describe("subsección «Composición»: qué conmuta cada salida (y la potencia 
     expect(html).not.toMatch(/<select id="ajuste-potencia-ventilador"[^>]*disabled/);
     const sola = renderComposicion({ capacidades });
     expect(sola).toContain('data-sin-capacidad="composicion"');
-    expect(sola).toContain("data-tabla-composicion");
+    // Lo que lleva la caja lo enseñan las tablas «Salidas» y «Sensores» de la subsección; aquí, solo el formulario.
+    expect(sola).not.toContain("data-tabla-composicion");
     expect(sola).not.toContain("data-composicion");
   });
 

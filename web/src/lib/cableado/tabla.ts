@@ -30,7 +30,7 @@ export function tablaConexiones(variante: Variante): FilaConexion[] {
   return tablaDe(esquema(variante));
 }
 
-/** La tabla de un esquema cualquiera (el de una estación, en /placas/<id>). */
+/** La tabla de un esquema cualquiera (el de una estación, en /estaciones/<id>/composicion#esquema). */
 export function tablaDe(e: Esquema): FilaConexion[] {
   return e.conexiones.map((c, indice) => ({
     de: nombreExtremo(e, c.de),

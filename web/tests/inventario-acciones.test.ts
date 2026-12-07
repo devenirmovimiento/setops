@@ -203,6 +203,35 @@ describe("/inventario", () => {
     expect(pagina).toContain('href="/inventario/insumos.csv"');
   });
 
+  it("el equipo de las cajas sale solo, aparte, con lo que hay en uso y sus repuestos", async () => {
+    const { guardarPieza } = await import("@/lib/composicion");
+    guardarPieza(1, { elemento: "ventilador", rol: "carga", pieza: "ventilador-usb" }, undefined, db);
+    const { default: Inventario } = await import("@/app/inventario/page");
+    const pagina = html(await Inventario({ searchParams: Promise.resolve({}) }));
+    // La caja de beforeEach se dio de alta sin pasar por la web: la página pone su equipo al día.
+    const seccion = /<section id="equipo"[\s\S]*?<\/section>/.exec(pagina)?.[0] ?? "";
+    expect([...seccion.matchAll(/data-equipo="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(
+      ["pieza:scd40", "pieza:sht45", "pieza:ventilador-usb", "placa:esp32"],
+    );
+    expect(seccion).toMatch(/<span data-en-uso="1">1<span class="meta insumo-notas"><span><a href="\/estaciones\/1\/composicion">caja1<\/a>/);
+    expect(seccion).toContain(">Repuestos<");
+    // Sin mínimo, el equipo no se compra; y no se mezcla con los insumos.
+    expect(pagina).toContain('data-lista-compra="0"');
+    expect(pagina).toContain("Aún no hay insumos.");
+    // Volver a pintar no duplica nada.
+    await Inventario({ searchParams: Promise.resolve({}) });
+    expect((db.prepare("SELECT COUNT(*) AS n FROM insumos WHERE categoria = 'equipo'").get() as { n: number }).n).toBe(4);
+
+    // Su ficha dice en qué cajas está, llama repuestos a sus existencias y no deja retirarlo.
+    const id = (db.prepare("SELECT id FROM insumos WHERE equipo = 'placa:esp32'").get() as { id: number }).id;
+    const { default: Ficha } = await import("@/app/inventario/[id]/page");
+    const ficha = html(await Ficha({ params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve({}) }));
+    expect(ficha).toMatch(/data-en-uso="1"><dt>En uso<\/dt><dd><span>1: <a href="\/estaciones\/1\/composicion">caja1<\/a>/);
+    expect(ficha).toContain("<dt>Repuestos</dt>");
+    expect(ficha).toContain("data-equipo-auto");
+    expect(ficha).not.toContain('id="retirar"');
+  });
+
   it("sin insumos, abre la lista sugerida", async () => {
     const { default: Inventario } = await import("@/app/inventario/page");
     const pagina = html(await Inventario({ searchParams: Promise.resolve({}) }));

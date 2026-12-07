@@ -42,7 +42,7 @@ export function TextoFase({ fase }: { fase: FaseCultivo }) {
   );
 }
 
-/** Id del formulario `GET` de /cultivos que lleva las casillas a /cultivos/comparar. */
+/** Id del formulario `GET` de /cultivos/todos que lleva las casillas a la comparación de la misma página. */
 export const FORMULARIO_COMPARAR = "comparar-cultivos";
 
 /** Dónde y cómo se ordena, filtra y pagina una lista de cultivos (src/lib/tabla.ts). */

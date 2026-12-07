@@ -1,4 +1,4 @@
-// Salud de una placa (src/lib/salud.ts y el bloque «Salud» de /placas/<id>): las
+// Salud de una placa (src/lib/salud.ts y el bloque «Salud» de «Placa y composición», /estaciones/<id>/composicion): las
 // agregaciones con datos sintéticos (fallos sueltos, un hueco largo, sin datos), la señal
 // WiFi de cada hora con su migración, la comparación entre cajas y lo que pinta el bloque.
 
@@ -464,7 +464,7 @@ describe("con la base de datos", () => {
     const { a, b } = dosCajas(36, 3.5);
     const html = pintar(a);
     expect(html).toContain(`data-comparacion="${b}"`);
-    expect(html).toContain(`href="/placas/${b}"`);
+    expect(html).toContain(`href="/estaciones/${b}/composicion"`);
     expect(html).toMatch(/<tr data-variable="humedad" data-deriva="true">.*?<td>36<\/td><td class="sin-partir">\+3,5 %<\/td>.*?posible deriva/);
     expect(html).toMatch(/<tr data-variable="temperatura" data-deriva="false">.*?<td class="sin-partir">0,0 °C<\/td>.*?sin indicio/);
     const aviso = texto(/<p data-deriva-aviso="true">(.*?)<\/p>/.exec(html)?.[1] ?? "");

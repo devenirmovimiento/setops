@@ -1,7 +1,7 @@
 // Corrección de calibración del SHT45 (capacidad `correccion_sht45`): la validación copiada
 // del firmware, el formulario, el simulador (publica y regula con lo corregido, y da aparte
 // lo medido), el cliente y la acción de la ficha de la placa contra el simulador, y lo que
-// enseña /placas/<id> con el firmware nuevo, con uno anterior y con otra caja para comparar.
+// enseña «Placa y composición» (/estaciones/<id>/composicion) con el firmware nuevo, con uno anterior y con otra caja para comparar.
 
 import type { DatabaseSync } from "node:sqlite";
 import { createElement, type ReactNode } from "react";
@@ -318,8 +318,9 @@ describe("cliente, acción y ficha contra el simulador", () => {
   }
 
   async function ficha(): Promise<string> {
-    const { default: Ficha } = await import("@/app/placas/[id]/page");
-    const nodo = (await Ficha({ params: Promise.resolve({ id: String(estacion.id) }), searchParams: Promise.resolve({}) })) as ReactNode;
+    // La ficha de la placa es ahora la subsección «Placa y composición» de su estación.
+    const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
+    const nodo = (await PanelEstacion({ params: Promise.resolve({ id: String(estacion.id) }), searchParams: Promise.resolve({}), pagina: "composicion" })) as ReactNode;
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
   const celda = (html: string, variable: string, dato: string) =>
@@ -390,7 +391,7 @@ describe("cliente, acción y ficha contra el simulador", () => {
     expect(r.ok).toBe(false);
     expect(r.mensaje).toMatch(/no admite corregir la calibración del SHT45/);
     const html = await ficha();
-    expect(html).toContain('<h3 id="correccion">');
+    expect(html).toContain('<section id="correccion">');
     expect(html).toMatch(/data-sin-correccion="sin_capacidad"[^>]*>El firmware de esta estación no admite corregir/);
     expect(html).not.toContain("data-correccion=");
   });

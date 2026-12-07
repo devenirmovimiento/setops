@@ -128,11 +128,14 @@ export function EntradaActividadFila({
   entrada,
   hora,
   nueva = false,
+  accion = null,
 }: {
   entrada: EntradaActividad;
   /** Cómo se escribe su hora: solo la hora en la lista por días, fecha y hora en «Lo último». */
   hora: Intl.DateTimeFormat;
   nueva?: boolean;
+  /** Algo que hacer con la entrada, al final de la fila («Marcar como visto» en «Lo último»). */
+  accion?: ReactNode;
 }) {
   const e = entrada;
   return (
@@ -143,6 +146,7 @@ export function EntradaActividadFila({
       data-gravedad={e.gravedad}
       data-importante={e.importante ? "1" : undefined}
       data-nueva={nueva ? "1" : undefined}
+      data-con-accion={accion ? "1" : undefined}
     >
       <span className="tipo-actividad">
         <IconoActividad tipo={e.tipo} />
@@ -165,17 +169,26 @@ export function EntradaActividadFila({
         ) : null}
       </span>
       <time dateTime={new Date(e.ts * 1000).toISOString()}>{hora.format(new Date(e.ts * 1000))}</time>
+      {accion ? <span className="accion-actividad">{accion}</span> : null}
     </li>
   );
 }
 
-/** Entradas sueltas, sin días (el bloque «Lo último» del panel). */
-export function ListaActividad({ entradas, zona }: { entradas: readonly EntradaActividad[]; zona: string }) {
+/** Entradas sueltas, sin días (el bloque «Lo último» del panel), cada una con su acción si la hay. */
+export function ListaActividad({
+  entradas,
+  zona,
+  accion,
+}: {
+  entradas: readonly EntradaActividad[];
+  zona: string;
+  accion?: (e: EntradaActividad) => ReactNode;
+}) {
   const hora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
   return (
     <ol className="lista-actividad compacta">
       {entradas.map((e) => (
-        <EntradaActividadFila key={e.clave} entrada={e} hora={hora} />
+        <EntradaActividadFila key={e.clave} entrada={e} hora={hora} accion={accion?.(e)} />
       ))}
     </ol>
   );

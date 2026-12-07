@@ -6,6 +6,7 @@ import { normalizarDireccion } from "./api-estacion/direccion";
 import { apiCompatible, motivoIncompatible, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
+import { recalcularEquipo } from "./equipo";
 import { soltarDescendenciaDeEstacion } from "./cultivos";
 
 export type OrigenEstacion = "manual" | "mdns";
@@ -273,6 +274,8 @@ export function guardarEstacion(
       undefined,
       db,
     );
+    // Su equipo en el inventario (src/lib/equipo.ts): la placa y los sensores de serie.
+    recalcularEquipo(estacion.id, {}, undefined, db);
   }
   return { estacion, nueva: !existente };
 }

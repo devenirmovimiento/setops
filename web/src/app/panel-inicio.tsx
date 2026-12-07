@@ -4,7 +4,7 @@
 
 import Link from "@/app/componentes/enlace";
 import { alertasActivas } from "@/lib/alertas";
-import { listarActividad } from "@/lib/centro-actividad";
+import { loUltimo } from "@/lib/lo-ultimo-visto";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { cultivosEnCurso, diasTranscurridos, gramos, listarAnotaciones, TIPOS_ANOTACION } from "@/lib/cultivos";
@@ -17,7 +17,7 @@ import { listarProgramaciones } from "@/lib/programaciones";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
-import { rutaSeccion } from "@/lib/secciones-estacion";
+import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas } from "./componentes/alertas";
 import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
@@ -35,6 +35,7 @@ import { TarjetaEstado } from "./componentes/tarjeta-estado";
 import { ListaTareas } from "./componentes/tareas";
 import { PrimerosPasos } from "./componentes/primeros-pasos";
 import { CabeceraSeccion } from "./componentes/cabecera-seccion";
+import { marcarEntradaVista, marcarLoUltimoVisto } from "./acciones-actividad";
 import { resumenTareas, sumarDias, tareasPendientes, textoResumenTareas } from "@/lib/tareas";
 
 
@@ -92,8 +93,9 @@ export async function PanelInicio({
   // Panel derecho: las consignas de una caja (`?panel=consignas-<id>`), sin salir de aquí.
   const pedido = /^consignas-(\d+)$/.exec(panelPedido(parametros) ?? "");
   const enPanel = pedido ? (conCultivo.find((c) => c.estacion.id === Number(pedido[1])) ?? null) : null;
-  // «Lo último»: las cinco entradas importantes más recientes de la actividad.
-  const ultimo = listarActividad({ importante: true }, { limite: 5 }).entradas;
+  // «Lo último»: las cinco entradas importantes más recientes de la actividad que no se
+  // hayan marcado como vistas (src/lib/lo-ultimo-visto.ts). En /actividad salen todas.
+  const ultimo = loUltimo();
   const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium", timeStyle: "short" });
   const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
   const resumen = resumenPanel({
@@ -174,9 +176,34 @@ export async function PanelInicio({
         <section id="lo-ultimo" className="lo-ultimo" aria-labelledby="titulo-lo-ultimo" data-lo-ultimo={ultimo.length}>
           <div className="tarjeta-cabecera">
             <h2 id="titulo-lo-ultimo">Lo último</h2>
+            {/* Hasta la más reciente que se ve: lo que llegue después sigue saliendo. */}
+            <form action={marcarLoUltimoVisto} className="marcar-todo-visto">
+              <input type="hidden" name="ts" value={ultimo[0].ts} />
+              <input type="hidden" name="clave" value={ultimo[0].clave} />
+              <button type="submit" className="secundario pequeno" data-marcar-todo-visto>
+                Marcar todo como visto
+              </button>
+            </form>
             <Link href="/actividad">Ver toda la actividad</Link>
           </div>
-          <ListaActividad entradas={ultimo} zona={zona} />
+          <ListaActividad
+            entradas={ultimo}
+            zona={zona}
+            accion={(e) => (
+              <form action={marcarEntradaVista}>
+                <input type="hidden" name="ts" value={e.ts} />
+                <input type="hidden" name="clave" value={e.clave} />
+                <button
+                  type="submit"
+                  className="secundario pequeno"
+                  data-marcar-visto={e.clave}
+                  aria-label={`Marcar como visto: ${e.nombre}, ${e.texto}`}
+                >
+                  Marcar como visto
+                </button>
+              </form>
+            )}
+          />
         </section>
       ) : null}
 
@@ -229,7 +256,7 @@ export async function PanelInicio({
                   ) : (
                     <NoDisponible>
                       La estación no responde: no hay datos de ahora.{" "}
-                      <Link href={`/placas/${c.estacion.id}`}>Ver su placa</Link>
+                      <Link href={rutaPlaca(c.estacion.id)}>Ver su placa y su composición</Link>
                     </NoDisponible>
                   )}
                   <p className="meta enlaces-tarjeta">

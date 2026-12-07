@@ -6,6 +6,7 @@ import { PERFILES_PREDEFINIDOS } from "@/lib/perfiles";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import type { ReactNode } from "react";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
+import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { Ayuda, Insignia, MensajeResultado, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
 import { FlujoReceta } from "@/app/componentes/flujo-receta";
 import { FormularioSalidas } from "@/app/componentes/formularios-cultivo";
@@ -879,7 +880,9 @@ export default async function Catalogo({
         origen={
           <>
             <code>Seccion</code> (<code>compartidos.tsx</code>): <code>&lt;section id&gt;</code> con su título, las
-            acciones a la derecha del título y la ayuda debajo. Todas las secciones de esta página lo son.
+            acciones a la derecha del título y la ayuda debajo. Todas las secciones de esta página lo son.{" "}
+            <code>SeccionPlegable</code> (<code>seccion-plegable.tsx</code>) la envuelve en un <code>&lt;details&gt;</code>{" "}
+            con su título: lo que no se mira a diario en una subsección larga («Placa y composición»).
           </>
         }
       >
@@ -902,6 +905,13 @@ export default async function Catalogo({
             <Seccion titulo="Mantenimiento" nivel={3}>
               <p className="meta">El contenido de la sección.</p>
             </Seccion>
+          </Ejemplo>
+          <Ejemplo nombre={<code>SeccionPlegable</code>}>
+            <SeccionPlegable id="ejemplo-plegada" titulo="Salud en el último mes" resumen="1 salida sin probar">
+              <Seccion id="ejemplo-plegada-seccion" titulo="Salud en el último mes">
+                <p className="meta">Lo que no se mira a diario, plegado: un enlace a su ancla la abre.</p>
+              </Seccion>
+            </SeccionPlegable>
           </Ejemplo>
         </div>
       </Pieza>
@@ -1638,7 +1648,7 @@ export default async function Catalogo({
       >
         <BloqueActividad id="ejemplo-actividad" actividad={ACTIVIDAD.con} deposito={{ horas: 40, horasAlDia: 4, dias: 10 }} deposito_h={40} />
         <h3>Sin potencia ni caudal</h3>
-        <BloqueActividad id="ejemplo-actividad-sin" actividad={ACTIVIDAD.sin} enlaceConsumo="/placas" graficas={false} etiqueta="Actividad de cada salida, sin consumo" />
+        <BloqueActividad id="ejemplo-actividad-sin" actividad={ACTIVIDAD.sin} enlaceConsumo="/estaciones" graficas={false} etiqueta="Actividad de cada salida, sin consumo" />
       </Pieza>
 
       <Pieza

@@ -45,7 +45,7 @@ const QUE_HACE: readonly { titulo: string; texto: string; ruta: string }[] = [
   {
     titulo: "Firmware por WiFi",
     texto: "Cada caja es un ESP32 que regula solo, aunque la web esté apagada; se actualiza desde el panel.",
-    ruta: "/placas",
+    ruta: "/estaciones",
   },
 ];
 

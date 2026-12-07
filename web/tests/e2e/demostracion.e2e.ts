@@ -173,7 +173,7 @@ describe("web con una base sembrada", () => {
     // caja2 no: solo los tiempos y la invitación a ponerlo.
     const otra = (await html(`/estaciones/${caja2.id}/historico?rango=7d`)).replaceAll("<!-- -->", "");
     expect(otra).toContain("data-sin-consumo");
-    expect(otra).toContain(`href="/placas/${caja2.id}#consumo"`);
+    expect(otra).toContain(`href="/estaciones/${caja2.id}/composicion#consumo"`);
 
     const explorador = (await html(`/graficas?tipo=actividad&e=${caja1.id},${caja2.id}&r=7d`)).replaceAll("<!-- -->", "");
     expect([...explorador.matchAll(/data-actividad-caja="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([caja1.id, caja2.id]);
@@ -182,7 +182,7 @@ describe("web con una base sembrada", () => {
     const cultivo = (await html(`/graficas?tipo=actividad&c=${siembra.cultivos.cerrado}&r=cultivo`)).replaceAll("<!-- -->", "");
     expect(cultivo).toContain('data-tipo="actividad"');
 
-    const ficha = await html(`/placas/${caja1.id}`);
+    const ficha = await html(`/estaciones/${caja1.id}/composicion`);
     expect(ficha).toMatch(/<input id="consumo-caudal_atomizador_a"[^>]*name="caudal_atomizador_a"[^>]*value="300"/);
   });
 
@@ -228,8 +228,8 @@ describe("web con una base sembrada", () => {
     const anual = (await html(`/estaciones/${caja1.id}/historico?rango=1a`)).replaceAll("<!-- -->", "");
     expect(anual).toMatch(/<li>Atomizador C: ha nebulizado el [^<]+<\/li>/);
 
-    // La ficha deja poner el consumo de las añadidas (la placa no responde: salen de la composición vista).
-    const ficha = await html(`/placas/${caja1.id}`);
+    // «Placa y composición» deja poner el consumo de las añadidas (la placa no responde: salen de la composición vista).
+    const ficha = await html(`/estaciones/${caja1.id}/composicion`);
     expect(ficha).toMatch(/<input id="consumo-caudal_atomizador_c"[^>]*name="caudal_atomizador_c"[^>]*value="300"/);
     expect(ficha).toMatch(/<input id="consumo-potencia_luz"[^>]*name="potencia_luz"[^>]*value="6"/);
     expect(ficha).not.toContain('name="caudal_luz"');

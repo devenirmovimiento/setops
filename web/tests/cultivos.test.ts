@@ -707,7 +707,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(html).not.toContain('<select');
     expect(html).not.toContain('class="panel-derecho"');
     // Las pestañas de Cultivos, con «En curso» marcada.
-    expect([...html.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["cultivos", "todos", "diario", "comparar", "etiquetas"]);
+    expect([...html.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["cultivos", "todos", "diario", "flujo", "recetas", "especies", "etiquetas"]);
     expect(html).toMatch(/<li data-pestana="cultivos"><a aria-current="page"/);
   });
 
@@ -760,7 +760,9 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(/<section[^>]*id="cerrados"[\s\S]*?<\/section>/.exec(html)![0]).toContain('data-cultivo="Viejo"');
     expect(/<section[^>]*id="en-curso"[\s\S]*?<\/section>/.exec(html)![0]).toContain('data-cultivo="Gírgola"');
     expect((html.match(/<input type="checkbox"[^>]*form="comparar-cultivos" name="ids"/g) ?? []).length).toBe(2);
-    expect(html).toMatch(/<form id="comparar-cultivos"[^>]*action="\/cultivos\/comparar" method="get"/);
+    // La comparación se pinta en esta misma página (#comparacion), no en otra.
+    expect(html).toMatch(/<form id="comparar-cultivos"[^>]*action="\/cultivos\/todos#comparacion" method="get"/);
+    expect(html).not.toContain('id="comparacion"');
     expect(html).toContain('href="/cultivos/cultivos.csv"');
     expect(html).toContain('href="/cultivos/anotaciones.csv"');
     expect(html).toContain("Cada cultivo es un lote");

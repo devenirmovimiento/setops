@@ -1,7 +1,7 @@
 "use server";
 
 // Acciones del consumo de las salidas (src/lib/actividad.ts): la potencia y el caudal de
-// cada salida de una caja (ficha de la placa, /placas/<id>#consumo) y el precio del kWh
+// cada salida de una caja («Placa y composición», /estaciones/<id>/composicion#consumo) y el precio del kWh
 // (/sistema#consumo). Solo tocan la base de la web: la placa no los sabe.
 
 import { revalidatePath } from "next/cache";
@@ -25,7 +25,7 @@ function respuesta(ok: boolean, mensaje: string, errores: { campo: string; mensa
 }
 
 function revalidar() {
-  revalidatePath("/placas/[id]", "page");
+  revalidatePath("/estaciones/[id]/composicion", "page");
   revalidatePath("/estaciones/[id]", "page");
   revalidatePath("/graficas");
   revalidatePath("/informes");

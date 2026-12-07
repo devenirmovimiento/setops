@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { CATEGORIAS_INSUMO, buscarInsumo, listarMovimientos, textoCantidad, textoCoste } from "@/lib/inventario";
+import { rutaPagina } from "@/lib/secciones-estacion";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
@@ -34,6 +35,8 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
   const zona = zonaHoraria();
   const movimientos = listarMovimientos({ insumoId: insumo.id }, 5000);
   const porUnidad = insumo.unidad === "unidades" ? "unidad" : insumo.unidad;
+  // Equipo de las cajas (src/lib/equipo.ts): lo montado se calcula; las existencias son los repuestos.
+  const enUso = insumo.en_uso;
   return (
     <>
       <Migas niveles={[{ texto: "Inventario", href: "/inventario" }, { texto: insumo.nombre }]} />
@@ -52,8 +55,24 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
       <section id="datos" className="panel">
         <h2 className="solo-lector">Datos</h2>
         <dl className="datos-cultivo">
+          {enUso ? (
+            <div data-en-uso={enUso.total}>
+              <dt>En uso</dt>
+              <dd>
+                {enUso.total === 0
+                  ? "ninguna caja lo lleva ahora"
+                  : enUso.cajas.map((c, n) => (
+                      <span key={c.id}>
+                        {n > 0 ? ", " : `${enUso.total}: `}
+                        <Link href={rutaPagina(c.id, "composicion")}>{c.nombre}</Link>
+                        {c.cantidad > 1 ? ` (×${c.cantidad})` : ""}
+                      </span>
+                    ))}
+              </dd>
+            </div>
+          ) : null}
           <div>
-            <dt>Hay</dt>
+            <dt>{enUso ? "Repuestos" : "Hay"}</dt>
             <dd>
               <Existencias insumo={insumo} />
             </dd>
@@ -72,6 +91,12 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
           </div>
         </dl>
         {insumo.notas ? <p className="notas-cultivo">{insumo.notas}</p> : null}
+        {insumo.equipo ? (
+          <p className="meta" data-equipo-auto>
+            Lo lleva la web: sale de lo que monta cada caja y lo montado se pone al día solo al cambiar su composición.
+            Aquí se apuntan los repuestos (con un mínimo, entran en la lista de la compra).
+          </p>
+        ) : null}
         {insumo.tarea_id !== null ? (
           <p className="meta">
             En la lista de la compra: <Link href={`/tareas#tarea-${insumo.tarea_id}`}>su tarea</Link>.
@@ -114,6 +139,7 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
         <p className="meta">Las existencias no se editan aquí: se corrigen con un ajuste, que queda en los movimientos.</p>
       </details>
 
+      {enUso && enUso.total > 0 ? null : (
       <Seccion
         id="retirar"
         titulo={insumo.retirado_en === null ? "Retirar" : "Volver a usar"}
@@ -133,6 +159,7 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
           </button>
         </form>
       </Seccion>
+      )}
     </>
   );
 }

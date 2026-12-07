@@ -8,6 +8,12 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// Especies es una subsección de Cultivos: su cabecera lleva las flechas entre pestañas, que usan el router.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => "/especies",
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
 
 const { ESPECIES, TEMPERATURA_HABITACION_FRESCA_C, buscarEspecie, necesitaHabitacionFresca, textoRango } =
   await import("@/lib/especies");
@@ -134,10 +140,11 @@ describe("página /especies", () => {
     }
   });
 
-  it("lleva su propia cabecera de sección, sin pestañas, y un índice de las fichas", () => {
+  it("lleva la cabecera de sección con las pestañas de Cultivos («Especies» marcada) y un índice de las fichas", () => {
     expect(html).toMatch(/<header class="cabecera-seccion[^"]*"[^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>Especies<\/h1>[\s\S]*?<\/header>/);
-    // Ya no es una subsección de Cultivos: ni pestañas ni la subnavegación de antes.
-    expect(html).not.toContain("data-pestanas");
+    // Es una subsección de Cultivos (con su ruta de siempre): lleva sus pestañas, sin la subnavegación de antes.
+    expect(html).toMatch(/<nav class="pestanas" aria-label="Subsecciones de Cultivos"/);
+    expect(html).toMatch(/<li data-pestana="especies"><a aria-current="page" href="\/especies">Especies<\/a>/);
     expect(html).not.toContain('class="subnavegacion"');
     for (const e of ESPECIES) expect(html).toContain(`href="#${e.clave}"`);
   });

@@ -21,6 +21,7 @@ import {
 } from "@/lib/composicion-formulario";
 import { cambioDeModelo, combinarModelo, erroresRellenadoSinFlotador, modeloDeEstacion } from "@/lib/api-estacion/composicion";
 import { piezaCatalogo } from "@/lib/componentes/catalogo";
+import { recalcularEquipo } from "@/lib/equipo";
 import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
@@ -625,6 +626,8 @@ export async function cambiarComposicion(
         });
       }
       difs = registrarCambioWeb(estacion.id, fotoAntes, fotoDe(modeloNuevo, leerPiezas(estacion.id)));
+      // El equipo de la caja en el inventario (src/lib/equipo.ts): lo montado cambia con las piezas.
+      recalcularEquipo(estacion.id);
     } catch (e) {
       // El cambio ya está guardado en la estación: no se informa como fallo.
       console.error(`[setops] No se ha podido apuntar el cambio de composición: ${(e as Error).message}`);

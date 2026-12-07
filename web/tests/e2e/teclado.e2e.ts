@@ -135,14 +135,14 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
     await p.keyboard.press("ArrowLeft");
     await p.waitForTimeout(500);
     expect(p.url()).toBe(`${e.url}/cultivos/${cultivo}`);
-    // En la última de una estación (la ficha de su placa), → tampoco.
-    const placa = await abrir(`/placas/${estacion}`);
-    await placa.keyboard.press("ArrowRight");
-    await placa.waitForTimeout(500);
-    expect(placa.url()).toBe(`${e.url}/placas/${estacion}`);
-    await placa.keyboard.press("ArrowLeft");
-    await placa.waitForURL(new RegExp(`/estaciones/${estacion}/registro$`));
-    await placa.close();
+    // En la última de una estación («Registro»), → tampoco; ← lleva a «Placa y composición».
+    const registro = await abrir(`/estaciones/${estacion}/registro`);
+    await registro.keyboard.press("ArrowRight");
+    await registro.waitForTimeout(500);
+    expect(registro.url()).toBe(`${e.url}/estaciones/${estacion}/registro`);
+    await registro.keyboard.press("ArrowLeft");
+    await registro.waitForURL(new RegExp(`/estaciones/${estacion}/composicion$`));
+    await registro.close();
     await p.close();
   });
 

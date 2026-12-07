@@ -90,8 +90,8 @@ describe("enlaceCon", () => {
   });
 
   it("omite vacíos y repite las listas", () => {
-    expect(enlaceCon("/cultivos/comparar", { ids: ["1", "2"], estacion: "", otro: undefined, nada: null })).toBe(
-      "/cultivos/comparar?ids=1&ids=2",
+    expect(enlaceCon("/cultivos/todos", { ids: ["1", "2"], estacion: "", otro: undefined, nada: null })).toBe(
+      "/cultivos/todos?ids=1&ids=2",
     );
   });
 });

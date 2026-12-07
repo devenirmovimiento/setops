@@ -22,6 +22,7 @@ import {
   type Receta,
 } from "@/lib/recetas";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { instanteLocal, zonaHoraria } from "@/lib/zona-horaria";
 import { BotonConfirmar } from "../componentes/boton-confirmar";
@@ -29,6 +30,7 @@ import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { EditorReceta } from "../componentes/editor-receta";
 import { FlujoReceta } from "../componentes/flujo-receta";
 import { FormularioReceta } from "../componentes/formulario-receta";
+import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
 import { borrar, duplicar, type ValoresReceta } from "./acciones";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
@@ -169,9 +171,14 @@ function Dibujo({ receta, perfiles }: { receta: Receta; perfiles: Map<string, st
 
 type Parametros = Record<string, string | string[] | undefined>;
 
+/** El panel derecho con el alta de una receta (`/recetas?panel=nueva-receta`). */
+const PANEL_NUEVA_RECETA = "nueva-receta";
+
 /**
- * Recetas de cultivo: las predefinidas (que se pueden duplicar para adaptarlas) y las propias,
- * con su editor visual, su formulario, su vista previa y su borrado.
+ * Recetas de cultivo, una subsección de Cultivos (conserva su ruta, /recetas): las
+ * predefinidas (que se pueden duplicar para adaptarlas) y las propias, con su editor visual,
+ * su formulario, su vista previa y su borrado. El alta de una receta nueva es el panel
+ * derecho (`?panel=nueva-receta`), que abre el botón de la cabecera.
  */
 export default async function Recetas({ searchParams }: { searchParams?: Promise<Parametros> } = {}) {
   const parametros: Parametros = (await searchParams) ?? {};
@@ -203,6 +210,8 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     fases: [{ nombre: "Incubación", perfil: perfilInicial, dias: 14, tareas: [] }],
     transiciones: [],
   };
+  const ruta = "/recetas";
+  const conAlta = panelPedido(parametros) === PANEL_NUEVA_RECETA;
 
   return (
     <>
@@ -213,6 +222,14 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
             <AyudaTermino clave="receta" />
           </>
         }
+        acciones={
+          <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} className="boton pequeno">
+            Nueva receta
+          </EnlacePanel>
+        }
+        pestanas={SUBSECCIONES_CULTIVOS}
+        actual="recetas"
+        etiqueta="Subsecciones de Cultivos"
       />
 
       <section>
@@ -249,9 +266,9 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           <Vacio
             para="Una receta propia guarda tus fases, con sus consignas y su duración, para usarla al empezar un cultivo."
             accion={
-              <a href="#nueva" className="boton secundario">
+              <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} className="boton secundario">
                 Crear una receta
-              </a>
+              </EnlacePanel>
             }
           >
             Todavía no hay ninguna: se crean desde cero o copiando una predefinida.
@@ -305,18 +322,27 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         </p>
       </section>
 
-      <section id="nueva">
-        <h2>Nueva receta</h2>
-        <EditorReceta inicial={nueva} {...delEditor} />
-        <details className="formulario-alternativo">
-          <summary>Crearla con el formulario (sin arrastrar)</summary>
-          <FormularioReceta
-            valores={{ nombre: "", descripcion: "", fases: [], transiciones: [] }}
-            filasTransiciones={filasTransiciones(0)}
-            {...comunes}
-          />
-        </details>
-      </section>
+      {conAlta ? (
+        <PanelDerecho
+          id={PANEL_NUEVA_RECETA}
+          titulo="Nueva receta"
+          subtitulo="Sus fases, con sus consignas y su duración"
+          ruta={ruta}
+          parametros={parametros}
+        >
+          <div id="nueva" data-nueva-receta>
+            <EditorReceta inicial={nueva} {...delEditor} />
+            <details className="formulario-alternativo">
+              <summary>Crearla con el formulario (sin arrastrar)</summary>
+              <FormularioReceta
+                valores={{ nombre: "", descripcion: "", fases: [], transiciones: [] }}
+                filasTransiciones={filasTransiciones(0)}
+                {...comunes}
+              />
+            </details>
+          </div>
+        </PanelDerecho>
+      ) : null}
     </>
   );
 }

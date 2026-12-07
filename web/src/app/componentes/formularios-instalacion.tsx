@@ -242,7 +242,7 @@ export function FormularioAjustes({
                   {ventilador.activo_bajo ? " activo a nivel bajo" : ""}
                 </strong>{" "}
                 y solo un MOSFET activo a nivel alto se regula por PWM, así que gira siempre al 100 %. Si lo que lo
-                conmuta es un MOSFET, decláralo en la subsección «Composición» de la estación.
+                conmuta es un MOSFET, decláralo en la subsección «Placa y composición» de la estación.
               </p>
             ) : null}
           </>

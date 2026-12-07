@@ -84,3 +84,12 @@
 .lista-actividad.compacta .entrada-actividad {
   grid-template-columns: 10rem 1fr auto;
 }
+
+/* Con acción al final («Marcar como visto» en «Lo último»): una columna más. */
+.lista-actividad.compacta .entrada-actividad[data-con-accion="1"] {
+  grid-template-columns: 10rem 1fr auto auto;
+}
+
+.accion-actividad form {
+  margin: 0;
+}

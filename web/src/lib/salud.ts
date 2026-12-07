@@ -1,4 +1,4 @@
-// Salud de una placa a lo largo del tiempo (bloque «Salud» de /placas/<id>): cómo han ido
+// Salud de una placa a lo largo del tiempo (bloque «Salud» de /estaciones/<id>/composicion): cómo han ido
 // sus sensores, su señal WiFi y sus reinicios en los últimos 30 días, y si sus lecturas se
 // separan de las de otra caja. La ficha de la placa dice cómo está ahora; esto, cómo ha ido.
 //

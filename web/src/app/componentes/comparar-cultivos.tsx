@@ -1,4 +1,4 @@
-// Comparación de cultivos (/cultivos/comparar): la tabla lado a lado y una gráfica por
+// Comparación de cultivos (en «Todos», /cultivos/todos?ids=…): la tabla lado a lado y una gráfica por
 // magnitud con una línea por cultivo, con el eje X en días desde el inicio de cada uno.
 // SVG generado en el servidor, sin JavaScript. Las líneas se distinguen por el trazo
 // (continua, discontinua, punteada, de raya y punto) y una leyenda en texto, no solo por

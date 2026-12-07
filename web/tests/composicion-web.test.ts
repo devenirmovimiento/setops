@@ -248,14 +248,14 @@ describe("acción y subsección «Composición» contra el simulador", () => {
     expect(sim.estacion.uptime_s).toBeGreaterThanOrEqual(0);
   });
 
-  it("la subsección pinta la tabla, el formulario con pines y salida nueva, y los cambios", async () => {
+  it("la subsección pinta las salidas con su pieza, el formulario con pines y salida nueva, y los cambios", async () => {
     await accion({ carga_ventilador: "ventilador-usb" });
     const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
     const html = renderToStaticMarkup(
       await PanelEstacion({ params: Promise.resolve({ id: String(estacion.id) }), searchParams: Promise.resolve({}), pagina: "composicion" }),
     );
     expect(html).toContain('data-pagina="composicion"');
-    expect(html).toMatch(/<tr data-fila-salida="ventilador"[^>]*>[\s\S]*?Ventilador USB de 5 V/);
+    expect(html).toMatch(/<tr data-salida="ventilador"[^>]*>[\s\S]*?<td data-pieza-salida="ventilador">Ventilador USB de 5 V/);
     expect(html).toContain('name="pin_ventilador"');
     expect(html).toContain("data-salida-nueva");
     expect(html).toContain("data-pines-sensores");
@@ -289,6 +289,6 @@ describe("acción y subsección «Composición» contra el simulador", () => {
     );
     expect(html).toContain('data-sin-capacidad="composicion"');
     expect(html).not.toContain("data-composicion");
-    expect(html).toMatch(/<tr data-fila-salida="calentador"[^>]*>[\s\S]*?GPIO 33/);
+    expect(html).toMatch(/<tr data-salida="calentador"[^>]*>[\s\S]*?GPIO 33/);
   });
 });

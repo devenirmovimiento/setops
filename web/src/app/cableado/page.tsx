@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "@/app/componentes/enlace";
+import { rutaPlaca } from "@/lib/secciones-estacion";
 import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
 import { VARIANTES, datosVariante } from "@/lib/cableado/datos";
 import { NOTA_SERIGRAFIA } from "@/lib/cableado/svg";
@@ -29,7 +30,7 @@ const hrefPreajuste = (id: string) => (id === "base" ? "/cableado" : `/cableado?
  * `src/lib/cableado/configurador.ts`); los preajustes son las variantes de `docs/esquemas/`
  * (`?preajuste=`, y `?variante=` de antes). «Partir de mi estación» (`?estacion=<id>`) lleva
  * a la URL la composición de una estación dada de alta. El de cada estación tal como está
- * montada, con su estado en vivo, sigue en su ficha (`/placas/<id>`).
+ * montada, con su estado en vivo, está en su «Placa y composición» (`/estaciones/<id>/composicion#esquema`).
  */
 export default async function Cableado({ searchParams }: { searchParams: Promise<Parametros> }) {
   const parametros = await searchParams;
@@ -74,7 +75,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
             {estaciones.map((e, i) => (
               <span key={e.id}>
                 {i > 0 ? ", " : ""}
-                <Link href={`/placas/${e.id}#esquema`}>{e.nombre}</Link>
+                <Link href={`${rutaPlaca(e.id)}#esquema`}>{e.nombre}</Link>
               </span>
             ))}
             .

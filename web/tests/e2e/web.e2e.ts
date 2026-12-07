@@ -168,13 +168,13 @@ describe("web contra el simulador", () => {
     }
     expect(ahora).not.toContain("exportar.csv");
 
-    // La cabecera de la sección: sticky, con su <h1> y las pestañas de sus subsecciones, la
-    // ficha de la placa la última; la de la página, marcada.
+    // La cabecera de la sección: sticky, con su <h1> y las pestañas de sus subsecciones, y
+    // la de la página, marcada (la placa ya no tiene pestaña: es «Placa y composición»).
     const pestanas = (h: string) =>
       [...(/<nav class="pestanas"[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? "").matchAll(/<li data-pestana="[^"]+"><a([^>]*)href="([^"]+)"/g)].map(
         (m) => ({ href: m[2], actual: m[1].includes('aria-current="page"') }),
       );
-    const esperadas = [...PAGINAS_ESTACION.map((p) => rutaPagina(id, p.id)), `/placas/${id}`];
+    const esperadas = PAGINAS_ESTACION.map((p) => rutaPagina(id, p.id));
     expect(esperadas).toContain(`/estaciones/${id}/diagnostico`);
     for (const [i, ruta] of esperadas.entries()) {
       const pagina = await html(ruta);
@@ -195,15 +195,16 @@ describe("web contra el simulador", () => {
     const registro = await html(rutaPagina(id, "registro"));
     expect(registro).toContain('<section id="eventos"');
     expect((registro.match(/<tr[^>]*data-evento="/g) ?? []).length).toBeLessThanOrEqual(EVENTOS_EN_PANEL);
-    // «Configuración» lleva las plazas, y enlaza a «Composición», que lleva las salidas y los sensores
+    // «Configuración» lleva las plazas, y enlaza a «Placa y composición», que lleva las salidas y los sensores
     // con su formulario (pines y salidas añadidas, con un firmware que los admite) y los cambios.
     const configuracion = await html(rutaPagina(id, "configuracion"));
     expect(configuracion).toContain('<section id="plazas"');
     expect(configuracion).toContain(`href="/estaciones/${id}/composicion"`);
     const composicion = await html(rutaPagina(id, "composicion"));
+    expect(composicion).toContain('<section id="salidas"');
     expect(composicion).toContain('<section id="piezas"');
     expect(composicion).toContain('<section id="cambios"');
-    expect(composicion).toContain("data-tabla-composicion");
+    expect(composicion).toContain('<details class="seccion-plegable" data-plegable="piezas"');
     expect(composicion).toContain('name="pin_ventilador"');
     expect(composicion).toContain("data-salida-nueva");
   });
@@ -244,7 +245,9 @@ describe("web contra el simulador", () => {
     expect(salidas.map((s) => s[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     for (const [, id, frase] of salidas) expect(frase, `frase de ${id}`).toMatch(/^[A-ZÁÉÍÓÚ].{15,}/);
 
-    const graficas = pagina.match(/<figure class="grafica [^"]*"/g) ?? [];
+    // Las cuatro del histórico (en «Placa y composición» está además la de la salud de la placa).
+    const historico = await html(rutaPagina(id, "historico"));
+    const graficas = historico.match(/<figure class="grafica [^"]*"/g) ?? [];
     expect(graficas).toHaveLength(4);
     for (const titulo of ["Humedad relativa", "CO₂", "Temperatura", "Déficit de presión de vapor"]) {
       expect(pagina).toContain(`<span class="titulo-grafica">${titulo}</span>`);
@@ -480,6 +483,14 @@ describe("web contra el simulador", () => {
     expect(todos).toContain('<section id="en-curso"');
     expect(todos).toContain('data-cultivo="Gírgola de prueba"');
     expect(todos).toContain("cultivos.csv");
+    // Comparar está dentro de «Todos»: la antigua /cultivos/comparar redirige (308) con sus ids y el ancla.
+    // El formulario de comparar solo sale con dos cultivos o más (este entorno puede tener uno).
+    if (todos.includes('id="comparar-cultivos"')) {
+      expect(todos).toMatch(/<form id="comparar-cultivos"[^>]*action="\/cultivos\/todos#comparacion"/);
+    }
+    const antigua = await e.pedir("/cultivos/comparar?ids=1,2", { redirect: "manual" });
+    expect(antigua.status).toBe(308);
+    expect(antigua.headers.get("location")).toMatch(/\/cultivos\/todos\?ids=1,2#comparacion$/);
     // El panel de caja2, sin cultivo, lleva al alta rápida con la estación elegida.
     const panel = await html(`/estaciones/${e.estaciones.caja2.id}`);
     expect(panel).toContain(`href="/cultivos?panel=nuevo&amp;estacion=${e.estaciones.caja2.id}"`);
@@ -666,15 +677,19 @@ describe("web contra el simulador", () => {
     // Cada entrada lleva su icono, y el botón de plegar la barra está junto a la marca.
     expect(portada).toMatch(/<svg class="icono-nav" data-icono="panel"/);
     expect(portada).toMatch(/<form[^>]*class="plegar-barra"/);
-    expect(actual(portada)).toBe("Todas");
+    // Con dos cajas, cada una tiene su entrada y «Todas» no sale en la barra (la página sigue).
+    expect(actual(portada)).toBeUndefined();
+    expect(portada).not.toContain('data-entrada="todas"');
     expect(actual(await html("/"))).toBe("Panel");
     expect(portada).not.toContain("Copia de seguridad");
     expect(portada).not.toContain("Añadir una estación");
     expect(portada).not.toMatch(/SETOPS_[A-Z_]+/);
     // Lema y conmutador de tema, al pie de la barra lateral.
     expect(portada).toMatch(/<div class="cabecera-pie">[\s\S]*class="conmutador-tema"[\s\S]*class="lema"/);
-    expect(actual(await html("/recetas"))).toBe("Recetas");
-    expect(actual(await html("/especies"))).toBe("Especies");
+    // Flujo, Recetas y Especies son subsecciones de Cultivos.
+    expect(actual(await html("/recetas"))).toBe("Cultivos");
+    expect(actual(await html("/especies"))).toBe("Cultivos");
+    expect(actual(await html("/flujo"))).toBe("Cultivos");
     expect(actual(await html("/cableado"))).toBe("Sistema");
     // El panel de inicio: los cultivos en marcha, con su caja.
     const panel = await html("/");
@@ -698,43 +713,46 @@ describe("web contra el simulador", () => {
     expect(await html("/pared?tema=claro")).toContain('data-tema-pared="claro"');
   });
 
-  it("/placas lista las dos placas y /placas/<id> enseña la placa, sus sensores y sus salidas", async () => {
+  it("/placas redirige a /estaciones y /placas/<id> a «Placa y composición», con la placa, sus sensores y sus salidas", async () => {
     const actual = (pagina: string) =>
       /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/
         .exec(pagina)?.[1]
         .match(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)</)?.[1];
-    const lista = await html("/placas");
-    expect(/<title>([^<]*)<\/title>/.exec(lista)?.[1]).toBe("Placas · setops");
-    expect(actual(lista)).toBe("Placas");
-    expect(lista).toMatch(/<svg class="icono-nav" data-icono="placas"/);
-    expect([...lista.matchAll(/<li class="tarjeta tarjeta-placa" data-placa="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1", "caja2"]);
-    expect(lista).toContain("ESP32-D0WD-V3");
-    // caja2 tiene el SHT45 caído: sale como aviso en su tarjeta.
-    expect(lista).toContain('data-aviso="sensor:sht45"');
-    const ficha = await html(`/placas/${e.estaciones.caja2.id}`);
-    // La ficha es la última subsección de su estación: en la barra, marca la estación.
+    // La lista de todas las placas ya no existe: la placa de cada estación es una subsección suya.
+    const lista = await e.pedir("/placas", { redirect: "manual" });
+    expect(lista.status).toBe(308);
+    expect(lista.headers.get("location")).toMatch(/\/estaciones$/);
+    expect(await html("/")).not.toContain('data-entrada="placas"');
+    // La ficha de cada placa es ahora su subsección «Placa y composición»: /placas/<id> redirige.
+    const vieja = await e.pedir(`/placas/${e.estaciones.caja2.id}`, { redirect: "manual" });
+    expect(vieja.status).toBe(307);
+    expect(vieja.headers.get("location")).toMatch(new RegExp(`/estaciones/${e.estaciones.caja2.id}/composicion$`));
+    const ficha = await html(`/estaciones/${e.estaciones.caja2.id}/composicion`);
+    // En la barra, marca la estación.
     expect(actual(ficha)).toBe("caja2");
-    expect(ficha).toMatch(/<li data-pestana="placa"><a[^>]*aria-current="page"/);
-    expect([...ficha.matchAll(/<section id="(placa|sensores|salidas)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas"]);
+    expect(ficha).toMatch(/<li data-pestana="composicion"><a[^>]*aria-current="page"/);
+    expect(ficha).not.toContain('data-pestana="placa"');
+    // Arriba las salidas y los sensores; la placa (chip y red), plegada debajo.
+    expect([...ficha.matchAll(/<section id="(placa|sensores|salidas)"/g)].map((m) => m[1])).toEqual(["salidas", "sensores", "placa"]);
     expect(ficha).toMatch(/<tr data-sensor="sht45" data-responde="false"/);
     expect(ficha).toMatch(/<tr data-sensor="scd40" data-responde="true"/);
     expect([...ficha.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     expect(ficha).toContain(`href="/estaciones/${e.estaciones.caja2.id}/mantenimiento#prueba"`);
-    // La corrección de calibración del SHT45, al final de «Sensores»: con el sensor caído no
-    // hay nada medido, pero el formulario está, con la corrección en uso (0 de fábrica).
-    expect(ficha).toContain('<h3 id="correccion">');
+    // La corrección de calibración del SHT45, plegada: con el sensor caído no hay nada
+    // medido, pero el formulario está, con la corrección en uso (0 de fábrica).
+    expect(ficha).toContain('<section id="correccion">');
     expect(ficha).toMatch(/<form[^>]*data-correccion="true"/);
     expect(ficha).toMatch(/name="correccion_humedad_pct"[^>]*value="0"/);
     expect(ficha).toMatch(/<tr data-variable="humedad_pct">.*?<td data-medido="true">—<\/td>/);
-    const sana = await html(`/placas/${e.estaciones.caja1.id}`);
+    const sana = await html(`/estaciones/${e.estaciones.caja1.id}/composicion`);
     expect(sana).toMatch(/<tr data-variable="humedad_pct">.*?<td data-medido="true">[\d,]+ %<\/td>/);
     expect(sana).toMatch(/<tr data-variable="temperatura_c">.*?<td data-corregido="true">[\d,]+ °C<\/td>/);
     expect((await e.pedir("/placas/999999")).status).toBe(404);
   });
 
-  it("/placas/<id> dibuja el esquema de esa estación, con su estado, su tabla enlazada y el archivo SVG", async () => {
+  it("«Placa y composición» dibuja el esquema de esa estación, con su estado, su tabla enlazada y el archivo SVG", async () => {
     const id = e.estaciones.caja2.id;
-    const ficha = await html(`/placas/${id}`);
+    const ficha = await html(`/estaciones/${id}/composicion`);
     const bloque = /<section id="esquema"[^>]*>([\s\S]*?)<\/section>/.exec(ficha)?.[1] ?? "";
     const svg = /<svg [\s\S]*?<\/svg>/.exec(bloque)?.[0] ?? "";
     expect(svg).toContain('role="img"');
@@ -756,7 +774,7 @@ describe("web contra el simulador", () => {
     expect(archivo.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
     expect(archivo.headers.get("content-disposition")).toBe('attachment; filename="esquema-caja2.svg"');
     expect(await archivo.text()).toContain("Esquema de conexión de caja2");
-    expect(await html("/cableado")).toContain(`href="/placas/${id}#esquema"`);
+    expect(await html("/cableado")).toContain(`href="/estaciones/${id}/composicion#esquema"`);
   });
 
   it("el configurador de /cableado funciona sin JavaScript: preajuste, añadir y quitar, partir de una estación y el «Armado»", async () => {
@@ -815,7 +833,7 @@ describe("web contra el simulador", () => {
     expect(deEstacion.pagina).toContain('data-salida="ventilador"');
     expect((await html("/cableado?estacion=999")).includes("data-error-estacion")).toBe(true);
 
-    // El «Armado» de la estación, enlazado desde su subsección «Composición».
+    // El «Armado» de la estación, enlazado desde su subsección «Placa y composición».
     const composicion = await html(rutaPagina(id, "composicion"));
     expect(composicion).toContain(`href="/estaciones/${id}/composicion/armado"`);
     const armado = await html(`/estaciones/${id}/composicion/armado`);
@@ -958,9 +976,16 @@ describe("web contra el simulador", () => {
     const recetas = await html("/recetas");
     const especies = await html("/especies");
     const sistema = await html("/sistema");
-    expect([actual(cultivos), actual(recetas), actual(especies), actual(sistema)]).toEqual(["Cultivos", "Recetas", "Especies", "Sistema"]);
+    // Recetas y Especies son subsecciones de Cultivos: marcan su entrada y su pestaña.
+    expect([actual(cultivos), actual(recetas), actual(especies), actual(sistema)]).toEqual(["Cultivos", "Cultivos", "Cultivos", "Sistema"]);
     expect([h1(cultivos), h1(recetas), h1(especies), h1(sistema)]).toEqual(["Cultivos", "Recetas de cultivo", "Especies", "Sistema"]);
     expect(pestana(cultivos)).toBe("En curso");
+    expect(pestana(recetas)).toBe("Recetas");
+    expect(pestana(especies)).toBe("Especies");
+    // El alta de una receta es el panel derecho.
+    expect(recetas).not.toContain('class="panel-derecho"');
+    expect(recetas).toContain('href="/recetas?panel=nueva-receta"');
+    expect(await html("/recetas?panel=nueva-receta")).toMatch(/<aside class="panel-derecho"[^>]*data-panel="nueva-receta"/);
     expect(pestana(sistema)).toBe("Ajustes");
     for (const pagina of [cultivos, recetas, especies, sistema]) expect(pagina).not.toContain('class="subnavegacion"');
     expect(especies.match(/data-especie="/g)).toHaveLength(9);

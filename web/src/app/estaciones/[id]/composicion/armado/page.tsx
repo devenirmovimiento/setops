@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 /**
- * «Armado» de una estación, dentro de su subsección «Composición»: la lista de materiales,
+ * «Armado» de una estación, dentro de su subsección «Placa y composición»: la lista de materiales,
  * el esquema, la tabla de cables y los pasos de montaje de la caja tal como dice su
  * composición (src/lib/cableado/estacion.ts), con las cargas y los módulos que la web tenga
  * apuntados. Es para montarla o ampliarla; el esquema con el estado en vivo sigue en su
@@ -42,7 +42,7 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
         niveles={[
           { texto: "Estaciones", href: "/estaciones" },
           { texto: estacion.nombre, href: rutaPagina(estacion.id, "ahora") },
-          { texto: "Composición", href: composicion },
+          { texto: "Placa y composición", href: composicion },
           { texto: "Armado" },
         ]}
       />
@@ -57,8 +57,8 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
       <section className="no-imprimir" data-armado-estacion={estacion.nombre}>
         <p className="ayuda-seccion">
           Lo que hace falta para montar esta caja tal como dice su composición, y cómo: lista de materiales, esquema,
-          cables y pasos. Para cambiar una pieza o añadir una salida, en <Link href={composicion}>Composición</Link>; el
-          esquema con lo que hace ahora cada salida, en <Link href={`${rutaPlaca(estacion.id)}#esquema`}>su ficha de Placas</Link>.
+          cables y pasos. Para cambiar una pieza o añadir una salida, en <Link href={composicion}>Placa y composición</Link>; el
+          esquema con lo que hace ahora cada salida, en <Link href={`${rutaPlaca(estacion.id)}#esquema`}>su «Placa y composición»</Link>.
         </p>
         <ul className="avisos">
           <li>{AVISO_PROPUESTA}</li>

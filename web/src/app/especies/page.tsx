@@ -10,6 +10,7 @@ import {
 import { PERFILES_PREDEFINIDOS, type Perfil } from "@/lib/perfiles";
 import { RECETAS_PREDEFINIDAS, resumenReceta } from "@/lib/recetas";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 
 export const metadata: Metadata = { title: "Especies" };
@@ -125,7 +126,7 @@ function Ficha({ especie }: { especie: Especie }) {
 export default function Especies() {
   return (
     <>
-      <CabeceraSeccion titulo="Especies" />
+      <CabeceraSeccion titulo="Especies" pestanas={SUBSECCIONES_CULTIVOS} actual="especies" etiqueta="Subsecciones de Cultivos" />
 
       <section>
         <p className="ayuda-seccion">

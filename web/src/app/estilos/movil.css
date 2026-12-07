@@ -65,6 +65,15 @@
     grid-row: 2;
   }
 
+  .lista-actividad.compacta .entrada-actividad[data-con-accion="1"] {
+    grid-template-columns: 1fr auto;
+  }
+
+  .accion-actividad {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
   .subnavegacion a,
   .indice-estacion a,
   .migas a,

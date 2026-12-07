@@ -8,6 +8,9 @@
 
 .esquema {
   margin: 0;
+  /* El SVG escala con el ancho (variables.css): con tope, para que en una pantalla ancha
+     no pase de 2000 px de alto. */
+  max-width: var(--ancho-max-esquema);
   overflow-x: auto;
   border: 1px solid var(--borde);
   border-radius: var(--radio);

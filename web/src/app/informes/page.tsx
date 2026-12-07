@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { rutaPlaca } from "@/lib/secciones-estacion";
 import { Fragment } from "react";
 import { motorAlertas } from "@/lib/alertas";
 import { salidasConDato } from "@/lib/api-estacion/salidas";
@@ -88,7 +89,7 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
                 {textoConsumoSemana(informe.actividad) ?? (
                   <>
                     Sin estimar: pon la potencia y el caudal de cada salida en la{" "}
-                    <Link href={`/placas/${estacion.id}#consumo`}>ficha de la placa</Link>.
+                    <Link href={`${rutaPlaca(estacion.id)}#consumo`}>Placa y composición</Link>.
                   </>
                 )}
               </dd>

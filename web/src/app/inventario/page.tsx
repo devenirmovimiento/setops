@@ -13,6 +13,8 @@ import {
   type CategoriaInsumo,
   type InsumoConExistencias,
 } from "@/lib/inventario";
+import { recalcularTodoElEquipo, textoUso } from "@/lib/equipo";
+import { rutaPagina } from "@/lib/secciones-estacion";
 import { parametrosDeTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
@@ -30,8 +32,9 @@ const MAXIMO_MOVIMIENTOS = 1000;
 
 /**
  * Inventario de insumos: arriba lo que falta (la lista de la compra, que se copia o se
- * imprime), al lado apuntar un movimiento; debajo los insumos con sus existencias, los
- * últimos movimientos, el alta (o la lista sugerida para empezar) y los retirados.
+ * imprime), al lado apuntar un movimiento; debajo los insumos con sus existencias, el equipo
+ * de las cajas (lo que monta cada una, con sus repuestos), los últimos movimientos, el alta
+ * (o la lista sugerida para empezar) y los retirados.
  */
 export default async function Inventario({
   searchParams,
@@ -40,7 +43,16 @@ export default async function Inventario({
 }) {
   const parametros = await searchParams;
   const zona = zonaHoraria();
-  const insumos = listarInsumos();
+  // El equipo de las cajas se pone al día solo (src/lib/equipo.ts): aquí, por si alguna
+  // estación es anterior a la migración 40 o cambió sin pasar por la web. Idempotente.
+  try {
+    recalcularTodoElEquipo();
+  } catch (e) {
+    console.warn(`[setops] No se pudo poner al día el equipo de las cajas: ${(e as Error).message}`);
+  }
+  const todos = listarInsumos();
+  const insumos = todos.filter((i) => i.categoria !== "equipo");
+  const equipo = todos.filter((i) => i.categoria === "equipo");
   const retirados = listarInsumos({ retirados: true });
   const compra = listaDeCompra();
   const movimientos = listarMovimientos({}, MAXIMO_MOVIMIENTOS);
@@ -67,7 +79,9 @@ export default async function Inventario({
       orden: (i) => Object.keys(CATEGORIAS_INSUMO).indexOf(i.categoria),
       filtro: {
         valor: (i) => i.categoria,
-        opciones: (Object.keys(CATEGORIAS_INSUMO) as CategoriaInsumo[]).map((c) => ({ valor: c, texto: CATEGORIAS_INSUMO[c] })),
+        opciones: (Object.keys(CATEGORIAS_INSUMO) as CategoriaInsumo[])
+          .filter((c) => c !== "equipo")
+          .map((c) => ({ valor: c, texto: CATEGORIAS_INSUMO[c] })),
         todos: "Todas",
       },
       celda: (i) => CATEGORIAS_INSUMO[i.categoria],
@@ -92,6 +106,37 @@ export default async function Inventario({
       orden: (i) => i.precio,
       celda: (i) => (i.precio === null ? <span className="meta">sin precio</span> : `${textoCoste(i.precio)} / ${i.unidad === "unidades" ? "unidad" : i.unidad}`),
     },
+  ];
+
+  const columnasEquipo: ColumnaTabla<InsumoConExistencias>[] = [
+    { ...columnas[0], titulo: "Pieza" },
+    {
+      id: "en_uso",
+      titulo: "En uso",
+      numerica: true,
+      orden: (i) => i.en_uso?.total ?? 0,
+      texto: (i) => textoUso(i.en_uso),
+      celda: (i) =>
+        !i.en_uso || i.en_uso.total === 0 ? (
+          <span className="meta">sin usar</span>
+        ) : (
+          <span data-en-uso={i.en_uso.total}>
+            {i.en_uso.total}
+            <span className="meta insumo-notas">
+              {i.en_uso.cajas.map((c, n) => (
+                <span key={c.id}>
+                  {n > 0 ? ", " : ""}
+                  <Link href={rutaPagina(c.id, "composicion")}>{c.nombre}</Link>
+                  {c.cantidad > 1 ? ` (×${c.cantidad})` : ""}
+                </span>
+              ))}
+            </span>
+          </span>
+        ),
+    },
+    { ...columnas[2], titulo: "Repuestos" },
+    columnas[3],
+    columnas[4],
   ];
 
   return (
@@ -156,10 +201,10 @@ export default async function Inventario({
           )}
         </Seccion>
 
-        {insumos.length > 0 ? (
+        {todos.length > 0 ? (
           <Seccion id="apuntar" titulo="Apuntar un movimiento" className="inventario-apuntar">
             <FormularioMovimiento
-              insumos={insumos.map((i) => ({ id: i.id, nombre: i.nombre, unidad: i.unidad, existencias: i.existencias }))}
+              insumos={todos.map((i) => ({ id: i.id, nombre: i.nombre, unidad: i.unidad, existencias: i.existencias }))}
             />
           </Seccion>
         ) : null}
@@ -213,6 +258,37 @@ export default async function Inventario({
           />
         )}
       </Seccion>
+
+      {equipo.length > 0 ? (
+        <Seccion
+          id="equipo"
+          titulo="Equipo de las cajas"
+          className="inventario-insumos"
+          ayuda={
+            <Ayuda>
+              Lo que monta cada caja, al día solo: la placa, los sensores y las piezas de su composición. «En uso» se
+              calcula; lo que se apunta son los repuestos, con su precio y, si quieres que entren en la lista de la compra,
+              un mínimo.
+            </Ayuda>
+          }
+        >
+          <TablaDatos
+            titulo="Equipo de las cajas"
+            className="tabla-insumos"
+            columnas={columnasEquipo}
+            filas={equipo}
+            clave={(i) => i.id}
+            fila={(i) => ({ "data-equipo": i.equipo ?? "", "data-insumo": i.id, "data-falta": i.falta ? "si" : "no" })}
+            url={{ ruta: "/inventario", parametros, ancla: "equipo" }}
+            opciones={{ prefijo: "equ", porPagina: 0 }}
+            acciones={(i) => (
+              <Link href={`/inventario/${i.id}`} className="pequeno" aria-label={`Ficha de ${i.nombre}`}>
+                Ficha
+              </Link>
+            )}
+          />
+        </Seccion>
+      ) : null}
 
       {sugeridos.length > 0 ? (
         <details id="sugeridos" className="inventario-sugeridos" open={insumos.length === 0}>

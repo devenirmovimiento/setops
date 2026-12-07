@@ -83,7 +83,7 @@ describe("primerosPasos", () => {
     expect(pasos.every((p) => !p.hecho)).toBe(true);
     expect(Object.fromEntries(pasos.map((p) => [p.id, p.enlace.href]))).toEqual({
       estacion: "/sistema#estaciones",
-      sensores: "/placas",
+      sensores: "/estaciones",
       calibracion: "/estaciones",
       cultivo: "/cultivos/nuevo",
       alertas: "/sistema#alertas",
@@ -106,7 +106,7 @@ describe("primerosPasos", () => {
     expect(estado(pasos)).toMatchObject({ estacion: true, sensores: false, calibracion: false });
     const sensores = pasos.find((p) => p.id === "sensores")!;
     expect(sensores.detalle).toContain("«caja2» y «caja3»");
-    expect(sensores.enlace.href).toBe("/placas/4");
+    expect(sensores.enlace.href).toBe("/estaciones/4/composicion");
     const calibracion = pasos.find((p) => p.id === "calibracion")!;
     expect(calibracion.detalle).toContain("«caja1» y «caja2»");
     expect(calibracion.enlace.href).toBe("/estaciones/3/configuracion#instalacion");

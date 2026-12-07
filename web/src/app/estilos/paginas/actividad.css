@@ -69,3 +69,7 @@
   margin: 0;
   flex: 1;
 }
+
+.lo-ultimo .marcar-todo-visto {
+  margin: 0;
+}

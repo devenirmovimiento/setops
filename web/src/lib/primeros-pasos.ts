@@ -9,7 +9,7 @@ import { motorAlertas } from "@/lib/alertas";
 import { estadoCopias } from "@/lib/copias-programadas";
 import { db as dbCompartida } from "@/lib/db";
 import { leerAjusteWeb } from "@/lib/informes";
-import { rutaSeccion } from "@/lib/secciones-estacion";
+import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { claveConfigurada } from "@/lib/sesion";
 import { enlaceCon } from "@/lib/vista";
 
@@ -74,12 +74,12 @@ export function primerosPasos(d: DatosPrimerosPasos): PasoPrimerUso[] {
       id: "sensores",
       titulo: "Comprobar sus sensores",
       detalle: !hayEstaciones
-        ? "Después del alta: en la ficha de la placa se ve si responden el de humedad y el de CO₂."
+        ? "Después del alta: en «Placa y composición» de cada estación se ve si responden el de humedad y el de CO₂."
         : sinSensores.length === 0
           ? "Todas las estaciones han medido humedad y CO₂."
-          : `Todavía sin lecturas de humedad y CO₂: ${nombres(sinSensores)}. Mira su ficha de la placa.`,
+          : `Todavía sin lecturas de humedad y CO₂: ${nombres(sinSensores)}. Mira su «Placa y composición».`,
       hecho: hayEstaciones && sinSensores.length === 0,
-      enlace: { href: sinSensores.length > 0 ? `/placas/${sinSensores[0].id}` : "/placas", texto: "Abrir la ficha de la placa" },
+      enlace: { href: sinSensores.length > 0 ? rutaPlaca(sinSensores[0].id) : "/estaciones", texto: "Abrir su placa y composición" },
     },
     {
       id: "calibracion",

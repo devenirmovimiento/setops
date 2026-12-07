@@ -4,7 +4,7 @@
 // PWM) y convertida en la `Configuracion` que dibujan el esquema, la lista de materiales y
 // los pasos. También saca la configuración de una estación dada de alta (de su
 // `GET /api/composicion`, sus ajustes y las piezas que la web tiene apuntadas), que usan
-// «Partir de mi estación» y el «Armado» de la subsección «Composición». Sin React.
+// «Partir de mi estación» y el «Armado» de la subsección «Placa y composición». Sin React.
 //
 // Parámetros (todos opcionales; sin ninguno, el preajuste «Base»):
 //   preajuste=<variante>        una configuración de VARIANTES (también `variante=`, el de antes)
@@ -168,7 +168,7 @@ export function avisosDe(c: Configuracion): string[] {
     avisos.push("El GPIO 14 emite una señal al arrancar según la bibliografía: un relé en él puede hacer clic en cada arranque (sin confirmar en la placa).");
   }
   if (c.salidas.some((s) => s.conmutador === "sin_declarar" && s.instalada)) {
-    avisos.push("Hay salidas sin declarar: se dibujan con un MOSFET, o con un relé si son activas a nivel bajo. Declara lo que montes en la subsección «Composición» de la estación.");
+    avisos.push("Hay salidas sin declarar: se dibujan con un MOSFET, o con un relé si son activas a nivel bajo. Declara lo que montes en la subsección «Placa y composición» de la estación.");
   }
   if (c.salidas.some((s) => s.funcion === "extraccion" && s.instalada && s.conmutador === "rele")) {
     avisos.push("Un ventilador en un relé gira siempre al 100 %: la potencia del ventilador no se puede bajar.");
@@ -377,7 +377,7 @@ export function configuracionDeEstacion(d: DatosEstacion): ConfiguracionDeEstaci
     const una = sinDeclarar.length === 1;
     const nombres = sinDeclarar.map((id) => `«${nombreSalida(id)}»`);
     supuestos.push(
-      `${nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0]} no ${una ? "tiene" : "tienen"} declarado qué ${una ? "la" : "las"} conmuta: se ${una ? "dibuja" : "dibujan"} con un MOSFET, o con un relé si ${una ? "es activa" : "son activas"} a nivel bajo. Se declara en la subsección «Composición».`,
+      `${nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0]} no ${una ? "tiene" : "tienen"} declarado qué ${una ? "la" : "las"} conmuta: se ${una ? "dibuja" : "dibujan"} con un MOSFET, o con un relé si ${una ? "es activa" : "son activas"} a nivel bajo. Se declara en la subsección «Placa y composición».`,
     );
   }
   const pines: Partial<Record<PinSensor, number>> = {};

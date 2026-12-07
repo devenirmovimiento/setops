@@ -1,6 +1,8 @@
-// Las piezas de la sección «Placas»: la tarjeta de /placas y tres de los bloques de la ficha de
-// /placas/<id> (placa, sensores y salidas; el esquema va en esquema.tsx y la salud, en salud.tsx). Sin hooks ni "use client". Qué va en cada fila y
-// qué aviso sale lo decide src/lib/placas.ts; aquí solo se pinta. Estilos en
+// Las piezas de la placa de una estación: la tarjeta de /placas y tres de los bloques de su
+// subsección «Placa y composición» (/estaciones/<id>/composicion: placa, sensores y salidas;
+// el esquema va en esquema.tsx y la salud, en salud.tsx). Sin hooks ni "use client". Qué va
+// en cada fila y qué aviso sale lo decide src/lib/placas.ts; aquí solo se pinta, con la pieza
+// del catálogo que la web sabe de cada una (src/lib/composicion.ts). Estilos en
 // src/app/estilos/paginas/placas.css.
 
 import type { ReactNode } from "react";
@@ -10,6 +12,8 @@ import { Ayuda, Insignia, NoDisponible, Seccion, Vacio } from "@/app/componentes
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
+import { piezaCatalogo } from "@/lib/componentes/catalogo";
+import { piezasPorElemento, type PiezaMontada, type RolPieza } from "@/lib/composicion";
 import {
   direccionesDesconocidas,
   resumenSalidas,
@@ -21,7 +25,7 @@ import {
   type AvisoPlaca,
   type DatosPlaca,
 } from "@/lib/placas";
-import { rutaPagina, rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
+import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { NOMBRES_FUNCION, esIdFijo, type FuncionConocida } from "@/lib/api-estacion/tipos";
 import { enlaceCon, type Vista } from "@/lib/vista";
 
@@ -353,6 +357,14 @@ function pinesOcupados({ placa, sensores, salidas }: DatosPlaca): { pin: number;
   return pines.sort((a, b) => a.pin - b.pin);
 }
 
+/** «Ventilador USB de 5 V · Sunon 50 mm»: la pieza del catálogo y el modelo apuntados; `null` si no hay. */
+function textoPieza(piezas: readonly PiezaMontada[] | undefined, elemento: string, rol: RolPieza): string | null {
+  const p = piezas ? piezasPorElemento(piezas).get(elemento)?.[rol] : undefined;
+  if (!p) return null;
+  const nombre = p.pieza ? (piezaCatalogo(p.pieza)?.nombre ?? p.pieza) : null;
+  return [nombre, p.modelo].filter(Boolean).join(" · ") || null;
+}
+
 function siNo(valor: boolean | null): string {
   return valor === null ? "—" : valor ? "sí" : "no";
 }
@@ -362,11 +374,14 @@ export function BloqueSensores({
   datos,
   vista,
   zona,
+  piezas,
   children,
 }: {
   datos: DatosPlaca;
   vista: Vista;
   zona: string;
+  /** Las piezas que la web sabe de la caja: con alguna de sensor, sale la columna «Pieza». */
+  piezas?: readonly PiezaMontada[];
   /** Lo que va al final del bloque: la corrección de calibración del SHT45 (correccion.tsx). */
   children?: ReactNode;
 }) {
@@ -376,6 +391,7 @@ export function BloqueSensores({
   const formato = formatoHora(zona, !enVivo);
   const desconocidas = ficha ? direccionesDesconocidas(ficha) : [];
   const escaneo = ficha?.i2c.escaneo ?? null;
+  const conPieza = (piezas ?? []).some((p) => p.rol === "sensor");
   return (
     <Seccion
       id="sensores"
@@ -403,6 +419,7 @@ export function BloqueSensores({
               <th scope="col">Configurado</th>
               <th scope="col">Detectado</th>
               <th scope="col">Dirección o pin</th>
+              {conPieza ? <th scope="col">Pieza</th> : null}
               {profundo ? <th scope="col">N.º de serie</th> : null}
               <th scope="col">Última lectura</th>
               {profundo ? <th scope="col">Fallos</th> : null}
@@ -421,6 +438,7 @@ export function BloqueSensores({
                 <td>{siNo(s.instalado)}</td>
                 <td>{s.detectado === null ? (s.instalado && ficha ? "no se puede saber" : "—") : siNo(s.detectado)}</td>
                 <td className="sin-partir">{s.conexion ?? "—"}</td>
+                {conPieza ? <td data-pieza-sensor={s.id}>{textoPieza(piezas, s.id, "sensor") ?? "—"}</td> : null}
                 {profundo ? <td>{s.serie ? <code>{s.serie}</code> : "—"}</td> : null}
                 <td>
                   {s.lectura ?? "—"}
@@ -482,7 +500,18 @@ const CLASE_TONO: Record<string, string> = {
 };
 
 /** Bloque «Salidas»: una fila por actuador, con el enlace a «Probar las salidas». */
-export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista: Vista; zona: string }) {
+export function BloqueSalidas({
+  datos,
+  vista,
+  zona,
+  piezas,
+}: {
+  datos: DatosPlaca;
+  vista: Vista;
+  zona: string;
+  /** Las piezas que la web sabe de la caja: la carga de cada salida (columna «Pieza») y su conmutador. */
+  piezas?: readonly PiezaMontada[];
+}) {
   const { estacion, vivo, enVivo, placa, conexion } = datos;
   const profundo = vista === "profundo";
   const caducado = vivo.estado !== null && !enVivo && conexion !== "comprobando";
@@ -491,6 +520,7 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
   const conConmutador = datos.salidas.some((s) => s.conmutador !== null);
   // Con salidas añadidas (capacidad `salidas_extra`), qué hace cada una.
   const conFuncion = datos.salidas.some((s) => !esIdFijo(s.id));
+  const conPieza = piezas !== undefined;
   return (
     <Seccion
       id="salidas"
@@ -506,8 +536,7 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
           El pin de cada actuador y cómo lo maneja la placa: qué lo conmuta (un MOSFET, un módulo de relé o un relé de
           estado sólido) y con qué nivel del pin se enciende. Solo un MOSFET activo a nivel alto se regula por PWM.
           Para comprobar el cableado encendiendo cada una unos segundos está «Probar las salidas»; para cambiar qué
-          lleva cada una, sus pines o añadir salidas, la{" "}
-          <Link href={rutaPagina(estacion.id, "composicion")}>composición de la estación</Link>.
+          lleva cada una, sus pines o añadir salidas, <a href="#piezas">Cambiar la composición</a>, más abajo.
         </Ayuda>
       }
     >
@@ -527,6 +556,7 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
             <tr>
               <th scope="col">Salida</th>
               {conFuncion ? <th scope="col">Función</th> : null}
+              {conPieza ? <th scope="col">Pieza</th> : null}
               <th scope="col">Pin</th>
               {conConmutador ? <th scope="col">Conmutador</th> : null}
               {profundo ? <th scope="col">Polaridad</th> : null}
@@ -545,6 +575,7 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
                     {s.funcion ? (NOMBRES_FUNCION[s.funcion as FuncionConocida] ?? s.funcion) : "—"}
                   </td>
                 ) : null}
+                {conPieza ? <td data-pieza-salida={s.id}>{textoPieza(piezas, s.id, "carga") ?? "—"}</td> : null}
                 <td className="sin-partir">{s.pin === null ? "—" : `GPIO ${s.pin}`}</td>
                 {conConmutador ? (
                   <td className="sin-partir" data-conmutador={s.conmutador ?? undefined}>
@@ -553,7 +584,7 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
                     ) : s.conmutador === "sin_declarar" && s.instalada !== false ? (
                       <Insignia tono="aviso">sin declarar</Insignia>
                     ) : (
-                      NOMBRES_CONMUTADOR[s.conmutador]
+                      (textoPieza(piezas, s.id, "conmutador") ?? NOMBRES_CONMUTADOR[s.conmutador])
                     )}
                   </td>
                 ) : null}
