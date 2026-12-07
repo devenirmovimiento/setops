@@ -347,7 +347,7 @@ describe("actividad desde la base", () => {
     }
     agregarHoras(1, T0, T0 + DIA, T0 + 2 * DIA, db);
     db.prepare("DELETE FROM lecturas WHERE ts < ?").run(T0 + 12 * 3_600);
-    const filas = filasActividad(1, T0, T0 + DIA, db);
+    const filas = filasActividad(1, T0, T0 + DIA, db, { porMinuto: true });
     expect(filas.filter((f) => !f.minuto)).toHaveLength(12);
     expect(filas.filter((f) => f.minuto)).toHaveLength(12 * 60);
 

@@ -19,6 +19,13 @@ import {
   type FuncionSalida,
   type IdActuador,
 } from "./api-estacion/tipos";
+import {
+  COLUMNAS_ACTIVIDAD_ANADIDAS_HORA,
+  COLUMNAS_ACTIVIDAD_HORA,
+  contextoDe,
+  sqlGruposAnadidas,
+  sqlGruposLecturas,
+} from "./actividad-sql";
 import { db as dbCompartida } from "./db";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
@@ -386,7 +393,43 @@ export function agregarHoras(
      ${SELECT_AGREGADO_EXTRAS}
      ON CONFLICT (estacion_id, hora, salida) DO NOTHING`,
   ).run({ estacion: estacionId, desde, hasta });
+  resumirActividadHoras(estacionId, desde, hasta, db, true);
   return Number(r.changes);
+}
+
+/**
+ * Pone en las horas resumidas de `[desde_s, hasta_s)` (horas en punto) lo que la actividad
+ * de las salidas cuenta minuto a minuto (src/lib/actividad-sql.ts): encendidos, minutos en
+ * que se pedía cada salida, minutos a plena potencia y con algún atomizador. Solo en las
+ * horas cuyo resumen cuenta los mismos minutos que quedan (las que la retención ha empezado a
+ * borrar se quedan sin ello); con `soloSinCalcular`, solo en las que aún no lo tenían.
+ */
+export function resumirActividadHoras(
+  estacionId: number,
+  desde_s: number,
+  hasta_s: number,
+  db: DatabaseSync = dbCompartida(),
+  soloSinCalcular = false,
+): void {
+  const parametros = { estacion: estacionId, contexto: contextoDe(desde_s), desde: desde_s, hasta: hasta_s };
+  const conAnadidas =
+    db.prepare("SELECT 1 FROM actividad_salidas WHERE estacion_id = ? AND ts >= ? AND ts < ? LIMIT 1").get(estacionId, desde_s, hasta_s) !==
+    undefined;
+  db.prepare(
+    `UPDATE lecturas_hora SET ${COLUMNAS_ACTIVIDAD_HORA.map(([c, g]) => `${c} = g.${g}`).join(", ")}
+       FROM (${sqlGruposLecturas(HORA_S, conAnadidas)}) g
+      WHERE lecturas_hora.estacion_id = :estacion AND lecturas_hora.hora = g.grupo * ${HORA_S}
+        AND lecturas_hora.minutos = g.minutos${soloSinCalcular ? " AND lecturas_hora.atomizador_a_encendidos IS NULL" : ""}`,
+  ).run(parametros);
+  if (!conAnadidas) return;
+  db.prepare(
+    `UPDATE actividad_salidas_hora SET ${COLUMNAS_ACTIVIDAD_ANADIDAS_HORA.map(([c, g]) => `${c} = g.${g}`).join(", ")}
+       FROM (${sqlGruposAnadidas(HORA_S)}) g
+      WHERE actividad_salidas_hora.estacion_id = :estacion AND actividad_salidas_hora.hora = g.grupo * ${HORA_S}
+        AND actividad_salidas_hora.salida = g.salida AND actividad_salidas_hora.fraccion_n = g.n${
+          soloSinCalcular ? " AND actividad_salidas_hora.encendidos IS NULL" : ""
+        }`,
+  ).run(parametros);
 }
 
 /**
@@ -426,6 +469,8 @@ export function rehacerHoras(
   for (const hora of horas) {
     escritas += Number(rehacer.run({ estacion: estacionId, desde: hora, hasta: hora + HORA_S }).changes);
     rehacerExtras.run({ estacion: estacionId, desde: hora, hasta: hora + HORA_S });
+    // Y la actividad, también la de la hora siguiente: su primer minuto mira el último de esta.
+    resumirActividadHoras(estacionId, hora, Math.min(hora + 2 * HORA_S, abierta), db);
   }
   return escritas;
 }
@@ -648,28 +693,64 @@ export function salidasGuardadas(
   hasta_s: number,
   db: DatabaseSync = dbCompartida(),
 ): { id: string; funcion: FuncionSalida | null }[] {
-  const filas = db
-    .prepare(
-      `SELECT salida, MIN(t) AS primera, MAX(t) AS ultima,
-              (SELECT x.funcion FROM (SELECT funcion, ts AS t FROM actividad_salidas a
-                                       WHERE a.estacion_id = :estacion AND a.salida = u.salida AND a.ts >= :desde AND a.ts < :hasta
-                                      UNION ALL
-                                      SELECT funcion, hora AS t FROM actividad_salidas_hora h
-                                       WHERE h.estacion_id = :estacion AND h.salida = u.salida AND h.hora + ${HORA_S} > :desde AND h.hora < :hasta) x
-                ORDER BY x.funcion IS NULL, x.t DESC LIMIT 1) AS funcion
-         FROM (SELECT salida, ts AS t FROM actividad_salidas
-                WHERE estacion_id = :estacion AND ts >= :desde AND ts < :hasta
-               UNION ALL
-               SELECT salida, hora AS t FROM actividad_salidas_hora
-                WHERE estacion_id = :estacion AND hora + ${HORA_S} > :desde AND hora < :hasta) u
-        GROUP BY salida
-        ORDER BY primera, salida`,
-    )
-    .all({ estacion: estacionId, desde: Math.floor(desde_s), hasta: Math.floor(hasta_s) }) as {
-    salida: string;
-    funcion: string | null;
-  }[];
-  return filas.map((f) => ({ id: f.salida, funcion: f.funcion }));
+  const desde = Math.floor(desde_s);
+  const hasta = Math.floor(hasta_s);
+  // Una caja con salidas añadidas guarda varias filas por minuto: en vez de recorrerlas, se
+  // salta de una salida a la siguiente por la clave (estacion_id, salida, ts) y de cada una
+  // se busca su primera fila del periodo y la última con función.
+  const salidas = new Set(
+    (
+      db
+        .prepare(
+          `WITH RECURSIVE s(salida) AS (
+             SELECT MIN(salida) FROM actividad_salidas WHERE estacion_id = :estacion
+             UNION ALL
+             SELECT (SELECT MIN(salida) FROM actividad_salidas WHERE estacion_id = :estacion AND salida > s.salida)
+               FROM s WHERE s.salida IS NOT NULL
+           )
+           SELECT salida FROM s WHERE salida IS NOT NULL`,
+        )
+        .all({ estacion: estacionId }) as { salida: string }[]
+    ).map((f) => f.salida),
+  );
+  const horas = new Map(
+    (
+      db
+        .prepare(
+          `SELECT salida, MIN(hora) AS primera FROM actividad_salidas_hora
+            WHERE estacion_id = ? AND hora + ${HORA_S} > ? AND hora < ? GROUP BY salida`,
+        )
+        .all(estacionId, desde, hasta) as { salida: string; primera: number }[]
+    ).map((f) => [f.salida, Number(f.primera)]),
+  );
+  for (const salida of horas.keys()) salidas.add(salida);
+  const primeraMinuto = db.prepare(
+    "SELECT MIN(ts) AS ts FROM actividad_salidas WHERE estacion_id = ? AND salida = ? AND ts >= ? AND ts < ?",
+  );
+  const ultimaFuncionMinuto = db.prepare(
+    `SELECT funcion, ts FROM actividad_salidas
+      WHERE estacion_id = ? AND salida = ? AND ts >= ? AND ts < ? AND funcion IS NOT NULL ORDER BY ts DESC LIMIT 1`,
+  );
+  const ultimaFuncionHora = db.prepare(
+    `SELECT funcion, hora AS ts FROM actividad_salidas_hora
+      WHERE estacion_id = ? AND salida = ? AND hora + ${HORA_S} > ? AND hora < ? AND funcion IS NOT NULL ORDER BY hora DESC LIMIT 1`,
+  );
+  const encontradas: { id: string; funcion: FuncionSalida | null; primera: number }[] = [];
+  for (const salida of salidas) {
+    const enMinutos = (primeraMinuto.get(estacionId, salida, desde, hasta) as { ts: number | null }).ts;
+    const enHoras = horas.get(salida);
+    const primera = Math.min(enMinutos === null ? Infinity : Number(enMinutos), enHoras ?? Infinity);
+    if (!Number.isFinite(primera)) continue;
+    // La última función que se supo, de las filas por minuto o de las horas (a igual instante, cualquiera).
+    const candidatas = [
+      ultimaFuncionMinuto.get(estacionId, salida, desde, hasta),
+      ultimaFuncionHora.get(estacionId, salida, desde, hasta),
+    ].filter((f): f is { funcion: string; ts: number } => f !== undefined);
+    candidatas.sort((x, y) => Number(y.ts) - Number(x.ts));
+    encontradas.push({ id: salida, funcion: (candidatas[0]?.funcion as FuncionSalida | undefined) ?? null, primera });
+  }
+  encontradas.sort((x, y) => x.primera - y.primera || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  return encontradas.map(({ id, funcion }) => ({ id, funcion }));
 }
 
 /** Primera lectura por minuto (s) que queda de una estación, o `null`. */
