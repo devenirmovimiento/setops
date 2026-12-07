@@ -1,0 +1,70 @@
+# Roadmap de la interfaz
+
+Plan de mejora de la web (UX, UI, estilo, componentes y funciones nuevas) trazado el
+2026-12-07 sobre la web 0.4.0, a partir de dos auditorías:
+
+- [auditoria-visual.md](auditoria-visual.md): todas las páginas a 1440 y 390 px, en claro y
+  oscuro. Diagnóstico, problemas por sección, inconsistencias y oportunidades.
+- [auditoria-codigo.md](auditoria-codigo.md): tokens, hojas, componentes, gráficas, tests
+  acoplados al aspecto y deuda que frena un rediseño.
+
+Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias en este orden.
+
+## Diagnóstico en cuatro frases
+
+1. La base es sana (sin colores sueltos, escalas forzadas por test, buen tema oscuro), pero el
+   sistema de diseño llega a los valores y no a las piezas: botones, campos, avisos, tarjetas
+   y plegables se redeclaran a mano.
+2. La web es correcta pero sosa: una sola fuente del sistema, escala tipográfica plana, el
+   62 % del texto a 14 px o menos, un verde que hace de todo, ninguna imagen y demasiado texto
+   explicativo.
+3. Lo importante llega tarde: en el panel el clima en vivo aparece tras 1200 px, las alertas
+   salen tres veces, y «Ahora» de una estación es una tabla de frases.
+4. No hay red visual: ningún test de captura, y muchos tests fijan clases, así que rediseñar
+   rompe tests sin que ninguno diga si quedó bien.
+
+## Fases
+
+### 0. Fallos (se arreglan ya)
+- La demo en móvil enseña la primera pantalla vacía, y su leyenda tapa la vista de pared.
+- Desbordes horizontales en móvil: promoción, mantenimiento de una estación, inicio.
+
+### 1. Cimientos (no cambian un píxel; hacen seguro lo arriesgado)
+- Catálogo partido por secciones, con fundamentos y las piezas que faltan.
+- Regresión visual por capturas sobre el catálogo y las pantallas principales.
+- Tests desacoplados del aspecto.
+- Capa semántica de tokens (acento, estados, superficies, sombras, capas, pesos) y `@layer`.
+- Primitivas: `Boton`, `Campo`, `Aviso`, `Tarjeta`, `Plegable`, `Chip` y utilidades de composición.
+- `panel.tsx` y `cultivo.tsx` partidos por sección; CSS compartido fuera de `paginas/`;
+  `movil.css` repartido.
+
+### 2. Identidad
+- Tres direcciones visuales como maquetas navegables, y **la persona elige** una.
+- Aplicarla: tipografía servida en local, paleta, escala, radios, sombras y un color por magnitud.
+- Contenedor único con dos anchos; formularios en dos columnas.
+- Menos texto: explicaciones tras «?» por defecto y densidad cómoda o compacta.
+- Ilustración de las especies y estados vacíos con acción; microinteracciones.
+- Consistencia: fechas, «Borrar», selectores, filtros y títulos de página.
+
+### 3. Pantallas
+- Componentes de datos únicos: medida con indicador de franja y estado de actuador.
+- Panel de inicio como cuadro de mandos, con una sola cola «Qué toca ahora».
+- «Ahora» de la estación con la caja dibujada; Configuración y Sistema con índice lateral.
+- Resumen del cultivo con foco, progreso de fase y fotos.
+- Gráficas unificadas, y después suavizadas con banda mín–máx y cursor compartido.
+- Calendario con fases como barras; móvil; portada de promoción; remate de accesibilidad.
+
+### 4. Funciones nuevas
+- Centro de alertas con posponer; resumen del día y cuentas atrás (depósito, próxima oleada).
+- Galería y evolución en fotos; tablero de cultivos por fase; comparar cajas en vivo.
+- Lista de la compra marcable; anotación en un toque con foto; web instalable como aplicación.
+
+## Reglas para todas las tareas
+
+- Cada cambio de aspecto pasa por las capturas de regresión (fase 1) y actualiza sus líneas
+  base a propósito, en el mismo PR.
+- Todo componente nuevo se enseña en el catálogo (`/sistema/componentes`).
+- Nada de quitar información o funciones: reordenar, agrupar, plegar o dibujar.
+- La web sigue siendo local: fuentes e ilustraciones se sirven desde el repositorio.
+- Se mantiene lo que ya está bien: tema oscuro, vista de pared, línea de vida, paleta Ctrl+K,
+  funcionar sin JavaScript, vistas, accesibilidad comprobada por test.
