@@ -37,11 +37,12 @@ import { listarPerfiles } from "@/lib/perfiles";
 import { ESTADOS_PROGRAMACION, listarProgramaciones, type EstadoProgramacion } from "@/lib/programaciones";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import {
-  ANOTACIONES_EN_DIARIO,
   PAGINAS_CULTIVO,
   SECCIONES_CULTIVO,
-  omitidoCultivo,
-  paginasCultivo,
+  enlaceAnotar,
+  enlaceNuevoCultivo,
+  nivelDePaginaCultivo,
+  pestanasCultivo,
   rutaInformeCultivo,
   rutaPaginaCultivo,
   rutaSeccionCultivo,
@@ -55,8 +56,6 @@ import { marcasExplorador } from "@/lib/explorador-datos";
 import { micelioDeCultivo, resumenMicelio } from "@/lib/micelio-datos";
 import { consumoDeCultivo, leerPrecioKwh } from "@/lib/actividad-datos";
 import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "@/lib/inventario";
-import { comoVista, enlaceVista } from "@/lib/vista";
-import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { estadoCiclo } from "@/lib/ciclo";
 import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
@@ -77,11 +76,10 @@ import {
 } from "../../componentes/formularios-cultivo";
 import { InsigniaCultivo, dias, porcentaje } from "../../componentes/lista-cultivos";
 import { Migas } from "../../componentes/migas";
-import { NavLateral } from "../../componentes/nav-lateral";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { Ayuda, Insignia, NoDisponible, Vacio, type TonoInsignia } from "../../componentes/compartidos";
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
-import { FranjaVista, PieProfundidad } from "../../componentes/vista";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
 import { AlertasActivas } from "../../componentes/alertas";
@@ -128,28 +126,30 @@ export async function tituloCultivo(params: ParametrosCultivo["params"], pagina:
 }
 
 /**
- * Un cultivo, repartido en subpáginas: cada ruta (`page.tsx`, `diario/`, `fases/`,
- * `rendimiento/` y `ajustes/`) pinta la suya con `pagina`, con la misma cabecera y las
- * mismas pestañas. Qué secciones hay, en qué subpágina y en qué modo sale cada una lo dice
- * `src/lib/secciones-cultivo.ts`. Resumen: sus datos, la anotación rápida y su caja.
- * Diario: las anotaciones con sus fotos. Fases: los cambios de fase programados.
- * Rendimiento y clima: su línea de vida, lo cosechado por oleada y, en profundidad, el
- * clima por fases.
- * Ajustes (en profundidad): cerrarlo, editar sus datos y borrarlo.
+ * Un cultivo, repartido en subsecciones: cada ruta (`page.tsx`, `diario/`, `fases/`,
+ * `rendimiento/` y `ajustes/`) pinta la suya con `pagina`, con la misma cabecera (pegada
+ * arriba, con las pestañas; ← y → pasan de una a otra). Qué secciones hay y en qué subpágina
+ * lo dice `src/lib/secciones-cultivo.ts`. Resumen (el día a día): sus datos, cómo va, sus
+ * tareas y su caja. Diario: todas las anotaciones con sus fotos. Fases: los cambios de fase.
+ * Rendimiento y clima: su línea de vida, lo cosechado por oleada y el clima por fases.
+ * Ajustes: mandar en la caja o trasladarlo, cerrarlo, editar sus datos y borrarlo.
+ * Anotar se abre en el panel derecho (`?panel=anotar`) desde cualquiera de ellas.
  */
 export async function DetalleCultivo({ params, searchParams, pagina }: ParametrosCultivo & { pagina: PaginaCultivo }) {
   const cultivo = cultivoPedido((await params).id);
   if (!cultivo) notFound();
   const parametros = await searchParams;
-  const vista = await vistaDePagina(parametros);
-  const profundo = vista.vista === "profundo";
+  // Nivel de detalle de la subpágina: «Resumen» es la del día a día; las demás llevan todo.
+  const vista = nivelDePaginaCultivo(pagina);
+  const profundo = vista === "profundo";
   const base = rutaPaginaCultivo(cultivo.id, "resumen");
   const ruta = rutaPaginaCultivo(cultivo.id, pagina);
   const titulo = PAGINAS_CULTIVO.find((p) => p.id === pagina)!.titulo;
-  // El `?vista=` con el que se llegó se conserva al pasar de una subpágina a otra.
-  const vistaPedida = comoVista(parametros.vista) ?? undefined;
-  // Panel derecho: las consignas de su caja (`?panel=consignas`), sin salir del cultivo.
-  const cajaEnPanel = cultivo.fin === null && panelPedido(parametros) === "consignas" ? buscarEstacion(cultivo.estacion_id) : null;
+  // Panel derecho: las consignas de su caja (`?panel=consignas`), sin salir del cultivo, o el
+  // formulario de anotar (`?panel=anotar`).
+  const panel = panelPedido(parametros);
+  const cajaEnPanel = cultivo.fin === null && panel === "consignas" ? buscarEstacion(cultivo.estacion_id) : null;
+  const anotarEnPanel = panel === "anotar";
   const consignasDeCaja = cajaEnPanel ? (await recolector().instantanea(cajaEnPanel)).vivo.consignas : null;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
@@ -164,17 +164,15 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   const enCurso = cultivo.fin === null;
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
   const programaciones = listarProgramaciones(cultivo.id);
-  // En día a día, solo los cambios de fase que aún no se han aplicado.
-  const programacionesVistas = profundo ? programaciones : programaciones.filter((p) => p.estado === "pendiente");
-  // Búsqueda en el diario (`?q=…&tipo=…`, src/lib/diario-filtro.ts): con filtro salen todas
-  // las que lo cumplen, en los dos modos; sin él, en día a día solo las últimas.
+  // Búsqueda en el diario (`?q=…&tipo=…`, src/lib/diario-filtro.ts): con filtro salen las
+  // que lo cumplen; sin él, todas.
   const filtro = { ...leerFiltroDiario(parametros), cultivo: cultivo.id };
   const filtrado = hayFiltro(filtro);
   const busqueda = filtrado && pagina === "diario" ? buscarAnotaciones(filtro, zona) : null;
-  const anotacionesVistas = busqueda ? busqueda.anotaciones : profundo ? anotaciones : anotaciones.slice(0, ANOTACIONES_EN_DIARIO);
+  const anotacionesVistas = busqueda ? busqueda.anotaciones : anotaciones;
   const etiquetasVistas = pagina === "diario" ? etiquetasDe(anotacionesVistas.map((a) => a.id)) : new Map<number, string[]>();
   // Para el autocompletado del formulario de anotar y el selector del filtro.
-  const usadas = pagina === "diario" || pagina === "resumen" ? etiquetasUsadas().map((e) => e.etiqueta) : [];
+  const usadas = pagina === "diario" || anotarEnPanel ? etiquetasUsadas().map((e) => e.etiqueta) : [];
   // Su caja: las estancias (más de una si se ha trasladado) y los cultivos con los que la comparte.
   const estancias = estanciasDe(cultivo.id);
   const enLaCaja = enCurso ? cultivosEnCurso(cultivo.estacion_id) : [];
@@ -193,21 +191,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
     programadas: enCurso || programaciones.length > 0,
     cerrar: enCurso,
     rendimiento: cosecha.cosechas > 0,
+    traslado: enCurso,
   };
   // Solo las secciones de esta subpágina; las pestañas, con todas.
-  const pintadas = new Set(seccionesCultivo(vista.vista, presentes, pagina).map((s) => s.id));
-  const paginas = paginasCultivo(vista.vista, presentes);
-  const omitido = omitidoCultivo(
-    presentes,
-    {
-      diario: anotaciones.length <= ANOTACIONES_EN_DIARIO,
-      programadas: !enCurso && programacionesVistas.length === programaciones.length,
-      // Cerrado, la sección solo cuenta por qué cajas pasó: en profundidad no hay más.
-      caja: !enCurso,
-    },
-    pagina,
-  );
-  // El clima del cultivo (consultas agregadas sobre sus lecturas) solo se calcula en profundidad.
+  const pintadas = new Set(seccionesCultivo(presentes, pagina).map((s) => s.id));
+  // El clima del cultivo (consultas agregadas sobre sus lecturas) solo se calcula en su subpágina.
   const clima = pintadas.has("clima") ? climaCultivoEnCache(cultivo, anotaciones, ahora_s) : null;
   // Con su receta: en qué fase del grafo está y qué salidas esperan a un hito o a alguien.
   const linea = enCurso ? lineaDeTiempo(programaciones, ahora_s, zona, recetaPorNombre(cultivo.receta)) : null;
@@ -253,10 +241,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   // Galería de fotos (pestaña Diario), con las dos elegidas para comparar (`?comparar=a,b`).
   const galeria = pagina === "diario" ? galeriaDeCultivo(cultivo, zona, ahora_s) : null;
   const elegidas = leerComparacion(parametros.comparar).filter((id) => galeria?.fotos.some((f) => f.id === id));
-  /** La URL de esta página con el `?comparar=` cambiado, conservando la vista y el filtro. */
+  /** La URL de esta página con el `?comparar=` cambiado, conservando el filtro. */
   const conComparar = (ids: number[]) => {
     const q = parametrosFiltro({ ...filtro, cultivo: null });
-    if (vistaPedida) q.set("vista", vistaPedida);
     if (ids.length > 0) q.set("comparar", ids.join(","));
     const texto = q.toString();
     return `${ruta}${texto ? `?${texto}` : ""}#galeria`;
@@ -290,7 +277,6 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   const comparadas = elegidas.length === 2 ? elegidas.map((id) => fotosGaleria.find((f) => f.id === id)!) : null;
   const enlaceEtiqueta = (e: string) => {
     const q = parametrosFiltro({ ...filtro, etiqueta: e, cultivo: null });
-    if (vistaPedida) q.set("vista", vistaPedida);
     return `${ruta}?${q}#diario`;
   };
 
@@ -298,8 +284,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   // delante. `?anotar=cosecha` abre el formulario ya en «Cosecha».
   const desdeQr = parametros.desde === "qr" && pagina === "resumen";
   const anotarPedido = typeof parametros.anotar === "string" ? parametros.anotar : undefined;
-  const conQr = (cambio: Record<string, string>, ancla: string) =>
-    `${rutaPaginaCultivo(cultivo.id, "resumen")}?${new URLSearchParams({ desde: "qr", ...cambio })}#${ancla}`;
+  const conQr = (cambio: Record<string, string>) =>
+    `${rutaPaginaCultivo(cultivo.id, "resumen")}?${new URLSearchParams({ desde: "qr", panel: "anotar", ...cambio })}`;
 
   return (
     <>
@@ -310,14 +296,28 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             : [{ texto: "Cultivos", href: "/cultivos" }, { texto: cultivo.nombre, href: base }, { texto: titulo }]
         }
       />
-      <FranjaVista vista={vista} ruta={ruta} />
-
-      <header className="cabecera-estacion" data-cultivo={cultivo.nombre} data-pagina={pagina}>
-        <div className="tarjeta-cabecera">
-          <h1>{cultivo.nombre}</h1>
-          <InsigniaCultivo enCurso={enCurso} />
-        </div>
-      </header>
+      <CabeceraSeccion
+        className="cabecera-estacion"
+        data-cultivo={cultivo.nombre}
+        data-pagina={pagina}
+        titulo={cultivo.nombre}
+        junto={<InsigniaCultivo enCurso={enCurso} />}
+        acciones={
+          <span className="botones-panel" data-botones-panel>
+            <EnlacePanel ruta={ruta} parametros={parametros} panel="anotar" className="boton pequeno">
+              Anotar
+            </EnlacePanel>
+            {enCurso ? (
+              <EnlacePanel ruta={ruta} parametros={parametros} panel="consignas">
+                Consignas de la caja
+              </EnlacePanel>
+            ) : null}
+          </span>
+        }
+        pestanas={pestanasCultivo(cultivo.id, presentes)}
+        actual={pagina}
+        etiqueta="Subsecciones del cultivo"
+      />
 
       {pagina === "resumen" ? (
         // Anclas de cuando todo el cultivo era esta página: cada una, a su subpágina.
@@ -328,38 +328,23 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         />
       ) : null}
 
-      <div className="barra-pestanas">
-        <NavLateral
-          etiqueta="Páginas del cultivo"
-          paginas={paginas.map((p) => ({
-            id: p.id,
-            titulo: p.titulo,
-            // La que en este modo no tiene nada se abre en profundidad.
-            href: enlaceVista(rutaPaginaCultivo(cultivo.id, p.id), {}, p.soloProfundo ? "profundo" : vistaPedida),
-            actual: p.id === pagina,
-            secciones: [],
-          }))}
-        />
-      </div>
-
-      {pintadas.size === 0 ? (
-        <Vacio data-solo-profundo>
-          «{titulo}» solo tiene contenido en profundidad.{" "}
-          <Link href={enlaceVista(ruta, {}, "profundo")}>Ver esta página en profundidad</Link>
-        </Vacio>
-      ) : null}
-
-      {desdeQr && pintadas.has("anotar") ? (
+      {desdeQr ? (
         <nav className="acciones-qr" aria-label="Con el bloque delante" data-desde-qr>
           <p className="meta">Con el bloque delante:</p>
-          <a href="#anotar" className="boton" data-accion-qr="anotar">
+          <a href={conQr({})} className="boton" data-accion-qr="anotar">
             Anotar
           </a>
-          {/* La etiqueta del campo de fotos del formulario de abajo: al tocarla, el móvil ofrece la cámara. */}
-          <label htmlFor="fotos-anotacion" className="boton secundario" data-accion-qr="foto">
-            Hacer una foto
-          </label>
-          <a href={conQr({ anotar: "cosecha" }, "anotar")} className="boton secundario" data-accion-qr="cosecha">
+          {/* Con el panel de anotar abierto, la etiqueta de su campo de fotos: al tocarla, el móvil ofrece la cámara. */}
+          {anotarEnPanel ? (
+            <label htmlFor="fotos-anotacion" className="boton secundario" data-accion-qr="foto">
+              Hacer una foto
+            </label>
+          ) : (
+            <a href={conQr({})} className="boton secundario" data-accion-qr="foto">
+              Hacer una foto
+            </a>
+          )}
+          <a href={conQr({ anotar: "cosecha" })} className="boton secundario" data-accion-qr="cosecha">
             Apuntar una cosecha
           </a>
         </nav>
@@ -479,7 +464,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 Etiqueta con QR
               </Link>
               <Link
-                href={enlaceVista("/cultivos", { origen: String(cultivo.id) }, "profundo", "nuevo")}
+                href={enlaceNuevoCultivo(undefined, cultivo.id)}
                 className="boton secundario pequeno"
                 data-enlace-derivar
               >
@@ -516,7 +501,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           {!enCurso ? (
             <p className="meta">
               Cultivo cerrado. Su clima por fases y lo cosechado por oleada están en{" "}
-              <Link href={enlaceVista(rutaPaginaCultivo(cultivo.id, "rendimiento"), {}, "profundo")}>Rendimiento y clima</Link>{" "}
+              <Link href={rutaPaginaCultivo(cultivo.id, "rendimiento")}>Rendimiento y clima</Link>{" "}
               y, todo junto, en su <Link href={rutaInformeCultivo(cultivo.id)}>informe de cierre</Link>.
             </p>
           ) : (
@@ -627,18 +612,6 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         </section>
       ) : null}
 
-      {pintadas.has("anotar") ? (
-        <section id="anotar">
-          <h2>Anotar</h2>
-          <FormularioAnotacion
-            cultivoId={cultivo.id}
-            ultimaOleada={cosecha.ultima_oleada}
-            tipoInicial={anotarPedido === "cosecha" ? "cosecha" : "nota"}
-            etiquetasUsadas={usadas}
-          />
-        </section>
-      ) : null}
-
       {pintadas.has("programadas") ? (
         <section id="programadas">
           {flujo ? (
@@ -691,16 +664,16 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               una fase de una receta para que la siga desde ahí.
             </p>
           ) : null}
-          <h2>{profundo ? "Cambios de fase programados" : "Cambios de fase pendientes"}</h2>
-          <Ayuda larga vista={vista.vista}>
+          <h2>Cambios de fase programados</h2>
+          <Ayuda larga vista={vista}>
             A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos
             máximos) a la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto
             durante 24 h. Necesita la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas
             que tenía, y al volver se aplica si no han pasado más de 24 h.
           </Ayuda>
-          {programacionesVistas.length > 0 ? (
+          {programaciones.length > 0 ? (
             <ol className="eventos diario programaciones">
-              {programacionesVistas.map((p) => (
+              {programaciones.map((p) => (
                 <li key={p.id} className={`evento programacion-${p.estado}`} data-estado={p.estado}>
                   <time dateTime={new Date(p.cuando * 1000).toISOString()}>
                     {fechaHora.format(new Date(p.cuando * 1000))}
@@ -734,13 +707,10 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 </li>
               ))}
             </ol>
-          ) : profundo ? null : (
-            <Vacio>
-              Ningún cambio de fase pendiente.{" "}
-              {enCurso ? <Link href={enlaceVista(ruta, {}, "profundo", "programadas")}>Programar uno</Link> : null}
-            </Vacio>
+          ) : (
+            <Vacio>Ningún cambio de fase programado todavía.</Vacio>
           )}
-          {profundo && enCurso ? (
+          {enCurso ? (
             <FormularioProgramacion
               cultivoId={cultivo.id}
               perfiles={listarPerfiles().map((p) => ({ id: p.id, nombre: p.nombre }))}
@@ -755,7 +725,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       {vida ? (
         <section id="vida" className="vida-cultivo">
           <h2>Línea de vida</h2>
-          <Ayuda larga vista={vista.vista}>
+          <Ayuda larga vista={vista}>
             Toda la historia del cultivo sobre un mismo eje de tiempo: sus fases (las que aún no han llegado, con
             trazo discontinuo), las cajas por las que ha pasado, lo anotado en el diario, cuánto de cada día estuvo
             cada magnitud en consigna y sus tareas. En un cultivo largo se puede acercar y desplazar; en el móvil se
@@ -777,7 +747,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             visible={{ desde_s: cultivo.inicio, hasta_s: Math.max(cultivo.fin ?? ahora_s, cultivo.inicio + 3_600) }}
             marcas={marcasMicelio}
             zona={zona}
-            vista={vista.vista}
+            vista={vista}
           />
         </section>
       ) : null}
@@ -801,7 +771,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           </p>
           {profundo ? (
             <>
-              <Ayuda larga vista={vista.vista}>
+              <Ayuda larga vista={vista}>
                 Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar. Los días
                 son de calendario. Las cosechas apuntadas antes de que hubiera oleadas salen como «sin oleada» y no
                 cuentan para los días entre oleadas.
@@ -861,8 +831,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           ) : null}
           {fotosGaleria.length === 0 ? (
             <Vacio>
-              Todavía no hay fotos. Se añaden al anotar en el diario, desde el{" "}
-              <Link href={`${rutaPaginaCultivo(cultivo.id, "resumen")}#anotar`}>Resumen</Link>.
+              Todavía no hay fotos. Se añaden al anotar en el diario, con el{" "}
+              <EnlacePanel ruta={ruta} parametros={parametros} panel="anotar" className="">formulario de anotar</EnlacePanel>.
             </Vacio>
           ) : (
             <GaleriaDiario
@@ -885,7 +855,6 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             filtro={filtro}
             accion={ruta}
             etiquetas={usadas}
-            ocultos={{ vista: vistaPedida }}
             ancla="diario"
           />
         ) : null}
@@ -900,7 +869,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             para="El diario guarda las notas, las cosechas, las incidencias y los cambios de fase de este cultivo."
             accion={
               enCurso ? (
-                <Link href={`${rutaPaginaCultivo(cultivo.id, "resumen")}#anotar`} className="boton secundario">
+                <Link href={enlaceAnotar(cultivo.id)} className="boton secundario">
                   Anotar algo
                 </Link>
               ) : null
@@ -974,12 +943,6 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             })}
           </ol>
         )}
-        {!busqueda && anotacionesVistas.length < anotaciones.length ? (
-          <p className="meta" data-diario-recortado>
-            Las {anotacionesVistas.length} últimas de {anotaciones.length}.{" "}
-            <Link href={enlaceVista(ruta, {}, "profundo", "diario")}>Ver todas las anotaciones</Link>
-          </p>
-        ) : null}
       </section>
       ) : null}
 
@@ -1055,23 +1018,39 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               </p>
             </>
           ) : null}
-          {profundo && enCurso ? (
-            <>
-              {companeros.length > 0 && cultivo.manda !== 1 ? <BotonMandar id={cultivo.id} /> : null}
-              <h3>Trasladar a otra caja</h3>
-              {destinos.length === 0 ? (
-                <Vacio>No hay otra caja dada de alta a la que trasladarlo.</Vacio>
-              ) : (
-                <>
-                  <p className="ayuda-seccion">
-                    Por ejemplo, si esta caja se avería. El cultivo conserva su diario, sus cosechas y el clima que
-                    tuvo aquí; desde el traslado, su clima es el de la caja nueva.
-                  </p>
-                  <FormularioTraslado id={cultivo.id} destinos={destinos} ahora={fechaHoraFormulario(ahora_s, zona)} />
-                </>
-              )}
-            </>
+          {enCurso ? (
+            <p className="meta">
+              Para mandar en las consignas o trasladarlo a otra caja:{" "}
+              <Link href={`${rutaPaginaCultivo(cultivo.id, "ajustes")}#traslado`}>Ajustes</Link>.
+            </p>
           ) : null}
+        </section>
+      ) : null}
+
+      {pintadas.has("traslado") ? (
+        <section id="traslado">
+          <h2>Caja y traslado</h2>
+          {companeros.length > 0 && cultivo.manda !== 1 ? <BotonMandar id={cultivo.id} /> : null}
+          <p className="meta">
+            En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+            {companeros.length === 0
+              ? ", sin compartirla."
+              : cultivo.manda === 1
+                ? ": manda en sus consignas."
+                : `: en sus consignas manda «${queManda?.nombre ?? "otro cultivo"}».`}
+          </p>
+          <h3>Trasladar a otra caja</h3>
+          {destinos.length === 0 ? (
+            <Vacio>No hay otra caja dada de alta a la que trasladarlo.</Vacio>
+          ) : (
+            <>
+              <p className="ayuda-seccion">
+                Por ejemplo, si esta caja se avería. El cultivo conserva su diario, sus cosechas y el clima que tuvo
+                aquí; desde el traslado, su clima es el de la caja nueva.
+              </p>
+              <FormularioTraslado id={cultivo.id} destinos={destinos} ahora={fechaHoraFormulario(ahora_s, zona)} />
+            </>
+          )}
         </section>
       ) : null}
 
@@ -1128,6 +1107,17 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         </section>
       ) : null}
 
+      {anotarEnPanel ? (
+        <PanelDerecho id="anotar" titulo="Anotar" subtitulo={cultivo.nombre} ruta={ruta} parametros={parametros}>
+          <FormularioAnotacion
+            cultivoId={cultivo.id}
+            ultimaOleada={cosecha.ultima_oleada}
+            tipoInicial={anotarPedido === "cosecha" ? "cosecha" : "nota"}
+            etiquetasUsadas={usadas}
+          />
+        </PanelDerecho>
+      ) : null}
+
       {cajaEnPanel ? (
         <PanelDerecho id="consignas" titulo="Consignas" subtitulo={cajaEnPanel.nombre} ruta={ruta} parametros={parametros}>
           {cultivo.manda !== 1 ? (
@@ -1140,7 +1130,6 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         </PanelDerecho>
       ) : null}
 
-      <PieProfundidad vista={vista.vista} omitido={omitido} ruta={ruta} />
     </>
   );
 }

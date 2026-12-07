@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { NoDisponible } from "@/app/componentes/compartidos";
 import { EnLinea } from "@/app/componentes/en-linea";
+import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Migas } from "@/app/componentes/migas";
 import { VERSION_WEB, leerNovedades, marcarNovedadesVistas } from "@/lib/novedades";
+import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 
 // Lee el CHANGELOG (una vez por proceso) y apunta las novedades como vistas en cada visita.
 export const dynamic = "force-dynamic";
@@ -20,8 +22,13 @@ export default function Novedades() {
   return (
     <>
       <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Novedades" }]} />
+      <CabeceraSeccion
+        titulo="Novedades"
+        pestanas={SUBSECCIONES_SISTEMA}
+        actual="novedades"
+        etiqueta="Subsecciones de Sistema"
+      />
       <section>
-        <h1>Novedades</h1>
         <p className="ayuda-seccion">
           Lo que ha cambiado en la web en las últimas versiones, de lo más nuevo a lo más antiguo. Esta es la versión{" "}
           <strong data-version-web>{VERSION_WEB}</strong>. Lo del firmware de las estaciones va aparte, en su «Firmware».

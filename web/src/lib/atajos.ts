@@ -18,7 +18,8 @@ export type AccionAtajo =
   | { tipo: "buscar" }
   | { tipo: "anotar" }
   | { tipo: "tarea" }
-  | { tipo: "modo" }
+  | { tipo: "subseccion" }
+  | { tipo: "ordenar-barra" }
   | { tipo: "barra" }
   | { tipo: "ayuda" };
 
@@ -66,7 +67,30 @@ export const ATAJOS: readonly Atajo[] = [
   { id: "buscar", teclas: ["b"], texto: "Buscar (también Ctrl+K o ⌘K)", grupo: "hacer", accion: { tipo: "buscar" } },
   { id: "anotar", teclas: ["n"], texto: "Anotar en el diario (del cultivo que se está viendo)", grupo: "hacer", accion: { tipo: "anotar" } },
   { id: "tarea", teclas: ["t"], texto: "Apuntar una tarea", grupo: "hacer", accion: { tipo: "tarea" } },
-  { id: "modo", teclas: ["m"], texto: "Cambiar de modo (día a día o en profundidad)", grupo: "hacer", accion: { tipo: "modo" } },
+  // Las dos siguientes no pasan por `resolverAtajo` (no son letras sueltas): las atienden la
+  // cabecera de cada sección (componentes/teclas-pestanas.tsx) y la barra lateral
+  // (componentes/navegacion.tsx). Están aquí para que salgan en la hoja de ayuda.
+  {
+    id: "subseccion-anterior",
+    teclas: ["ArrowLeft"],
+    texto: "Subsección anterior de la sección que se está viendo",
+    grupo: "ir",
+    accion: { tipo: "subseccion" },
+  },
+  {
+    id: "subseccion-siguiente",
+    teclas: ["ArrowRight"],
+    texto: "Subsección siguiente",
+    grupo: "ir",
+    accion: { tipo: "subseccion" },
+  },
+  {
+    id: "ordenar-barra",
+    teclas: ["Alt+Shift+ArrowUp"],
+    texto: "Con el foco en una entrada de la barra lateral: subirla (con ↓, bajarla). También se arrastran con el ratón",
+    grupo: "hacer",
+    accion: { tipo: "ordenar-barra" },
+  },
   { id: "barra", teclas: ["p"], texto: "Plegar o desplegar la barra lateral", grupo: "hacer", accion: { tipo: "barra" } },
   { id: "ayuda", teclas: ["?"], texto: "Esta hoja con todos los atajos", grupo: "hacer", accion: { tipo: "ayuda" } },
 ];
@@ -150,12 +174,25 @@ export function resolverAtajo(
   return { atajo: atajos.find((a) => a.teclas.length === 1 && a.teclas[0] === tecla) ?? null, secuencia: null };
 }
 
+const NOMBRES_TECLA: Record<string, string> = {
+  "?": "?",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  "Alt+Shift+ArrowUp": "Alt+Mayús+↑",
+};
+
+const LECTURA_TECLA: Record<string, string> = {
+  ArrowLeft: "flecha izquierda",
+  ArrowRight: "flecha derecha",
+  "Alt+Shift+ArrowUp": "Alt, Mayúsculas y flecha arriba",
+};
+
 /** Cómo se lee una tecla en la hoja de ayuda. */
 export function nombreTecla(tecla: string): string {
-  return tecla === "?" ? "?" : tecla.toUpperCase();
+  return NOMBRES_TECLA[tecla] ?? tecla.toUpperCase();
 }
 
 /** Cómo se dice un atajo entero a un lector de pantalla: «G y luego T». */
 export function textoTeclas(a: Pick<Atajo, "teclas">): string {
-  return a.teclas.map(nombreTecla).join(" y luego ");
+  return a.teclas.map((t) => LECTURA_TECLA[t] ?? nombreTecla(t)).join(" y luego ");
 }

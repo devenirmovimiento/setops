@@ -13,11 +13,12 @@ import {
 } from "@/lib/etiquetas";
 import { baseQrDeLaPeticion } from "@/lib/etiquetas-servidor";
 import { ascendencia } from "@/lib/genealogia";
+import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, Vacio } from "../../componentes/compartidos";
 import { HojasEtiquetas, OpcionesImpresion } from "../../componentes/etiquetas";
 import { Migas } from "../../componentes/migas";
-import { SubnavegacionCultivos } from "../../componentes/subnavegacion-cultivos";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 
 export const dynamic = "force-dynamic";
 
@@ -53,10 +54,14 @@ export default async function HojaDeEtiquetas({
 
   return (
     <>
-      <SubnavegacionCultivos actual="etiquetas" />
       <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Etiquetas" }]} />
+      <CabeceraSeccion
+        titulo="Etiquetas con QR"
+        pestanas={SUBSECCIONES_CULTIVOS}
+        actual="etiquetas"
+        etiqueta="Subsecciones de Cultivos"
+      />
       <section className="pantalla-etiquetas">
-        <h1>Etiquetas con QR</h1>
         <Ayuda>
           Marca los cultivos y las cajas, elige el formato de la hoja y dale a «Ver la hoja»; luego, a imprimir (en el
           diálogo de impresión, a tamaño real, sin ajustar a la página y sin márgenes). Cada QR abre la página de lo

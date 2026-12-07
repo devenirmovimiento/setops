@@ -76,8 +76,7 @@
     min-height: 44px;
   }
 
-  .navegacion a,
-  .nav-lateral a {
+  .navegacion a {
     display: flex;
     align-items: center;
     min-height: 44px;
@@ -302,6 +301,18 @@
 
   body.con-barra main {
     padding: var(--espacio-5) var(--espacio-5) var(--espacio-7);
+  }
+
+  /* La cabecera de cada sección sale del relleno de <main>, que en el móvil es más estrecho. */
+  body.con-barra .cabecera-seccion {
+    margin-inline: calc(-1 * var(--espacio-5));
+    padding-inline: var(--espacio-5);
+  }
+
+  .pestanas a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 
   .botones-panel {

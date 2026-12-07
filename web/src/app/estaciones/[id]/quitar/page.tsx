@@ -5,7 +5,7 @@ import { contarCultivos, contarCultivosDePaso } from "@/lib/cultivos";
 import { CONFIRMACION_QUITAR, buscarEstacion } from "@/lib/estaciones";
 import { resumenHistorico } from "@/lib/historico";
 import { rutaSeccion } from "@/lib/secciones-estacion";
-import { enlaceVista } from "@/lib/vista";
+import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { eliminar } from "../../../acciones";
 import { Migas } from "../../../componentes/migas";
@@ -32,8 +32,8 @@ export async function generateMetadata({ params }: Parametros): Promise<Metadata
 export default async function QuitarEstacion({ params }: Parametros) {
   const estacion = estacionPedida((await params).id);
   if (!estacion) notFound();
-  // Se llega desde «Quitar esta estación», en la configuración de la estación y solo en profundidad: allí se vuelve.
-  const panel = enlaceVista(rutaSeccion(estacion.id, "quitar"), {}, "profundo", "quitar");
+  // Se llega desde «Quitar esta estación», en la «Configuración» de la estación: allí se vuelve.
+  const panel = enlaceCon(rutaSeccion(estacion.id, "quitar"), {}, "quitar");
   const resumen = resumenHistorico(estacion.id);
   const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zonaHoraria(), dateStyle: "long", timeStyle: "short" });
   const lecturas = resumen.lecturas.toLocaleString("es-ES");

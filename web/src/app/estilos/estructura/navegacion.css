@@ -1,4 +1,4 @@
-/* 3. Estructura · Índice de anclas, «en profundidad hay además», conmutador de tema, migas y subnavegación. */
+/* 3. Estructura · Índice de anclas, contador de alertas, conmutador de tema, migas y subnavegación. */
 
 /* Índice de anclas del panel en profundidad: en una línea que se desplaza en horizontal
    cuando no cabe (el móvil), sin ensanchar la página. */
@@ -20,13 +20,6 @@
 /* Al saltar a un ancla, la sección no queda pegada al borde de la ventana. */
 .grupo-estacion section[id] {
   scroll-margin-top: var(--espacio-5);
-}
-
-/* «En profundidad hay además: …», al pie de una página en modo día a día. */
-.pie-profundidad {
-  margin-top: var(--espacio-6);
-  color: var(--suave);
-  font-size: var(--letra-pequena);
 }
 
 .contador-alertas {
@@ -60,7 +53,6 @@
 }
 
 /* El botón de un conmutador que se está enviando, también a la vista. */
-.conmutador-vista button[aria-busy="true"],
 .conmutador-tema button[aria-busy="true"],
 .conmutador-atajos button[aria-busy="true"] {
   border-style: dashed;

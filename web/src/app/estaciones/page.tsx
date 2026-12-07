@@ -7,12 +7,11 @@ import { cultivosEnCurso } from "@/lib/cultivos";
 import { historicoEnCache } from "@/lib/historico";
 import { resumenPortada } from "@/lib/portada";
 import { recolector } from "@/lib/recolector";
-import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { FormularioAlta } from "../componentes/formulario-alta";
-import { OMITIDO_PORTADA, TarjetaPortada } from "../componentes/tarjeta-portada";
-import { FranjaVista, PieProfundidad } from "../componentes/vista";
+import { TarjetaPortada } from "../componentes/tarjeta-portada";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "@/app/componentes/compartidos";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
@@ -32,8 +31,7 @@ export default async function Estaciones({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  // Modo día a día o en profundidad (src/lib/vista.ts): la URL manda sobre la cookie.
-  const vista = await vistaDePagina(await searchParams);
+  await searchParams;
   const estaciones = listarEstaciones();
   const r = recolector();
   const lecturas = await Promise.all(
@@ -61,12 +59,8 @@ export default async function Estaciones({
 
   return (
     <>
-      <FranjaVista vista={vista} ruta="/estaciones" />
+      <CabeceraSeccion titulo="Estaciones" junto={<AutoRefresco segundos={5} datos={datos} zona={zona} />} />
       <section>
-        <div className="titulo-seccion">
-          <h1>Estaciones</h1>
-          <AutoRefresco segundos={5} datos={datos} zona={zona} />
-        </div>
         {lecturas.length > 0 ? (
           <p className="resumen-portada" data-resumen>
             {resumen}
@@ -101,12 +95,17 @@ export default async function Estaciones({
                 cultivo={l.cultivo}
                 otrosCultivos={l.otrosCultivos}
                 zona={zona}
-                vista={vista.vista}
+                vista="diario"
               />
             ))}
           </ul>
         )}
-        {lecturas.length > 0 ? <PieProfundidad vista={vista.vista} omitido={OMITIDO_PORTADA} ruta="/estaciones" /> : null}
+        {lecturas.length > 0 ? (
+          <p className="meta" data-mas-en-estacion>
+            La dirección, la MAC, el firmware, el punto de rocío, el VPD y el diagnóstico de cada caja están en su
+            «Diagnóstico»; su histórico y el CSV, en «Histórico».
+          </p>
+        ) : null}
       </section>
 
       {lecturas.length === 0 ? (

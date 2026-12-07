@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { EstadoConexion } from "@/app/componentes/avisos";
 import { Ayuda, Insignia, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
-import type { Omitido } from "@/app/componentes/vista";
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import {
@@ -21,26 +20,10 @@ import {
   type AvisoPlaca,
   type DatosPlaca,
 } from "@/lib/placas";
-import { rutaSeccion } from "@/lib/secciones-estacion";
-import { enlaceVista, type Vista } from "@/lib/vista";
+import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
+import { enlaceCon, type Vista } from "@/lib/vista";
 
-/** Lo que la ficha solo enseña en profundidad, para el pie «En profundidad hay además». */
-export const OMITIDO_FICHA: readonly Omitido[] = [
-  { texto: "los detalles del chip y de la red", ancla: "placa" },
-  { texto: "la memoria libre y el retraso del lazo", ancla: "placa" },
-  { texto: "los pines ocupados", ancla: "pines" },
-  { texto: "el número de serie y los fallos de cada sensor, y el bus I²C", ancla: "sensores" },
-  { texto: "la polaridad y el PWM de cada salida", ancla: "salidas" },
-  { texto: "cada hueco de los sensores, con su causa", ancla: "salud" },
-];
-
-/** Lo que la lista solo enseña en profundidad. */
-export const OMITIDO_PLACAS: readonly Omitido[] = [{ texto: "la MAC, la red WiFi y el nombre mDNS de cada placa" }];
-
-/** Ruta de la ficha de una placa. */
-export function rutaPlaca(estacionId: number): string {
-  return `/placas/${estacionId}`;
-}
+export { rutaPlaca };
 
 const USOS_PIN: Record<string, string> = {
   boton_boot: "botón BOOT (abre el portal)",
@@ -239,7 +222,7 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
           {datos.actualizacion ? (
             <>
               {" "}
-              <Link href={enlaceVista(rutaSeccion(estacion.id, "firmware"), {}, "profundo", "firmware")}>
+              <Link href={enlaceCon(rutaSeccion(estacion.id, "firmware"), {}, "firmware")}>
                 Actualizar al {datos.actualizacion.version}
               </Link>
             </>
@@ -501,7 +484,7 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
   const { estacion, vivo, enVivo, placa, conexion } = datos;
   const profundo = vista === "profundo";
   const caducado = vivo.estado !== null && !enVivo && conexion !== "comprobando";
-  const prueba = enlaceVista(rutaSeccion(estacion.id, "prueba"), {}, "profundo", "prueba");
+  const prueba = enlaceCon(rutaSeccion(estacion.id, "prueba"), {}, "prueba");
   return (
     <Seccion
       id="salidas"

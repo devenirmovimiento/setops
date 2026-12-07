@@ -371,8 +371,8 @@ histórico»).
 | Cambiar el filtro HEPA | Sin plazo fijado en los documentos | Hay un filtro de repuesto en la [lista de materiales](hardware.md#lista-de-materiales-para-dos-cajas) |
 | Calibrar el CO₂ | Unas **dos veces al año** o entre cultivos; además, al estrenar el sensor o la caja, al cambiar la altitud y si marca raro | Al aire libre (pasos en [hardware.md](hardware.md), «Calibrar») |
 
-La web lleva la cuenta de cada tarea en la sección **«Mantenimiento»** del panel de la
-estación (en profundidad): pulsa **«Hecho hoy»** al hacerla y avisa cuando vuelve a tocar,
+La web lleva la cuenta de cada tarea en la subsección **«Mantenimiento»** de la
+estación: pulsa **«Hecho hoy»** al hacerla y avisa cuando vuelve a tocar,
 por horas de atomizador o de ventilador o por días. Sus recordatorios por defecto (filtro
 500 h de ventilador, discos 3 000 h de atomizador, calibración 180 días y limpieza 30
 días) son un punto de partida, no una cifra medida; el del depósito lo pones tú con lo

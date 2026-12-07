@@ -56,7 +56,7 @@ describe("layout y cookie del tema", () => {
   it("con setops_tema=oscuro, <html> lleva data-tema=\"oscuro\"", async () => {
     peticion.cookies.set(COOKIE_TEMA, "oscuro");
     expect((await html()).props["data-tema"]).toBe("oscuro");
-    expect(await etiquetaHtml()).toBe('<html lang="es" data-tema="oscuro" data-vista="diario"></html>');
+    expect(await etiquetaHtml()).toBe('<html lang="es" data-tema="oscuro"></html>');
   });
 
   it("con setops_tema=claro, data-tema=\"claro\"", async () => {
@@ -65,9 +65,9 @@ describe("layout y cookie del tema", () => {
   });
 
   it("sin cookie, o con un valor desconocido, no hay data-tema y manda el sistema", async () => {
-    expect(await etiquetaHtml()).toBe('<html lang="es" data-vista="diario"></html>');
+    expect(await etiquetaHtml()).toBe('<html lang="es"></html>');
     peticion.cookies.set(COOKIE_TEMA, "morado");
-    expect(await etiquetaHtml()).toBe('<html lang="es" data-vista="diario"></html>');
+    expect(await etiquetaHtml()).toBe('<html lang="es"></html>');
   });
 });
 

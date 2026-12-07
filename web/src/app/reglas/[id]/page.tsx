@@ -8,6 +8,7 @@ import { ambitoDe, buscarRegla, describirAccion, describirCondicion, disparosDe,
 import { valoresDeRegla } from "@/lib/reglas-formulario";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
 import { Migas } from "../../componentes/migas";
 import { activar, borrar, duplicar } from "../acciones";
@@ -41,12 +42,11 @@ export default async function FichaRegla({ params, searchParams }: Parametros) {
   return (
     <>
       <Migas niveles={[{ texto: "Reglas", href: "/reglas" }, { texto: regla.nombre }]} />
-      <header className="cabecera-estacion" data-regla={regla.id}>
-        <div className="tarjeta-cabecera">
-          <h1>{regla.nombre}</h1>
-          <Insignia tono={regla.activa ? "bien" : "neutro"}>{regla.activa ? "Activa" : "En pausa"}</Insignia>
-        </div>
-      </header>
+      <CabeceraSeccion
+        titulo={regla.nombre}
+        data-regla={String(regla.id)}
+        junto={<Insignia tono={regla.activa ? "bien" : "neutro"}>{regla.activa ? "Activa" : "En pausa"}</Insignia>}
+      />
 
       <section id="resumen" className="panel">
         <h2 className="solo-lector">Qué hace</h2>

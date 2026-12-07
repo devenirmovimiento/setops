@@ -108,8 +108,9 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 
 ## Ola 11: UX, UI y navegación
 
-Añadida el 2026-12-03. La web se navega en dos modos: «Día a día», con lo necesario para
-el uso diario, y «En profundidad», que añade a la vista el resto.
+Añadida el 2026-12-03. La web se navegaba en dos modos: «Día a día», con lo necesario para
+el uso diario, y «En profundidad», que añadía a la vista el resto. El 2026-12-07 los modos
+se sustituyeron por subsecciones (abajo, «Secciones y subsecciones»).
 
 - [x] Refresco fiable del panel: ajustes en caché y hora real de los datos
 - [x] Confirmar antes de borrar anotaciones, recetas y perfiles
@@ -180,6 +181,17 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Ayuda contextual, primer uso y estados vacíos
 - [x] Accesibilidad: auditoría automática y atajos de teclado
 - [x] Cierre: pruebas de extremo a extremo de lo nuevo y documentación por pantalla
+
+## Secciones y subsecciones
+
+Añadida el 2026-12-07.
+
+- [x] Cabecera de sección reutilizable, pegada arriba, con las pestañas de sus subsecciones y ← →
+- [x] Sin conmutador de modo: lo del día a día primero y la profundidad en subsecciones
+- [x] Una sola entrada por estación en la barra; su mantenimiento y su configuración, subsecciones (con «Diagnóstico» y la ficha de la placa)
+- [x] Estructura propuesta de la barra y orden propio arrastrable por dispositivo
+- [x] «Empezar un cultivo», «Anotar» y la configuración de las gráficas, en el panel derecho
+- [ ] Arrastrar para reordenar la barra también con el dedo (hoy, ratón y teclado)
 
 ## Fuera de las olas
 

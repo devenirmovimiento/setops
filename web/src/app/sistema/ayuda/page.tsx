@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Migas } from "@/app/componentes/migas";
 import { COMO_SE_HACE, TERMINOS, URL_PROBLEMAS } from "@/lib/glosario";
 import { primerosPasosDescartados } from "@/lib/primeros-pasos";
+import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { cambiarPrimerosPasos } from "../../acciones-ayuda";
 import { TablaAtajos } from "@/app/componentes/atajos-teclado";
 
@@ -22,9 +24,14 @@ export default function Ayuda() {
   return (
     <>
       <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Ayuda" }]} />
+      <CabeceraSeccion
+        titulo="Ayuda"
+        pestanas={SUBSECCIONES_SISTEMA}
+        actual="ayuda"
+        etiqueta="Subsecciones de Sistema"
+      />
 
       <section>
-        <h1>Ayuda</h1>
         <p className="ayuda-seccion">
           Qué significa cada término de la web y cómo se hacen las tareas de siempre. Junto a muchos términos hay un botón
           «?» que despliega aquí mismo su explicación breve.

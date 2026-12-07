@@ -19,6 +19,7 @@ import { listarEstaciones } from "@/lib/estaciones";
 import { COOKIE_ACTIVIDAD } from "@/lib/navegacion";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
 import { DiasActividad } from "../componentes/lista-actividad";
 import { MarcarActividad } from "../componentes/marcar-actividad";
@@ -70,16 +71,16 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <header className="titulo-seccion cabecera-panel">
-        <div>
-          <h1>Actividad</h1>
+      <CabeceraSeccion
+        titulo="Actividad"
+        junto={cursor ? null : <AutoRefresco segundos={10} datos={ahora_s * 1000} zona={zona} />}
+        debajo={
           <p className="resumen-portada">
             Lo que ha pasado en todas las cajas y cultivos, de lo más reciente a lo más antiguo: alertas, conexiones,
             consignas, fases, diario, tareas, firmware, copias y reglas.
           </p>
-        </div>
-        {cursor ? null : <AutoRefresco segundos={10} datos={ahora_s * 1000} zona={zona} />}
-      </header>
+        }
+      />
       <MarcarActividad corte={corte} visto={ahora_s} />
 
       <section className="resumen-actividad tarjeta" aria-labelledby="resumen-24h" data-resumen-actividad>

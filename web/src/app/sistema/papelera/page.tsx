@@ -3,11 +3,13 @@ import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { Vacio } from "@/app/componentes/compartidos";
+import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Migas } from "@/app/componentes/migas";
 import { haceCuanto } from "@/lib/alertas";
 import { TIPOS_ANOTACION, ahoraSegundos, gramos } from "@/lib/cultivos";
 import { DIAS_PAPELERA, TITULOS_PAPELERA, diasQueQuedan, listarPapelera, type TipoPapelera } from "@/lib/papelera";
 import { TIPOS_TAREA } from "@/lib/tareas";
+import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { borrarDefinitivamente, recuperar } from "./acciones";
 
@@ -103,9 +105,14 @@ export default function PaginaPapelera() {
   return (
     <>
       <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Papelera" }]} />
+      <CabeceraSeccion
+        titulo="Papelera"
+        pestanas={SUBSECCIONES_SISTEMA}
+        actual="papelera"
+        etiqueta="Subsecciones de Sistema"
+      />
 
       <section>
-        <h1>Papelera</h1>
         <p className="ayuda-seccion">
           Lo que se borra sin preguntar (tareas, anotaciones del diario con sus fotos y cambios de fase cancelados)
           se queda aquí {DIAS_PAPELERA} días por si hace falta recuperarlo; después se borra solo. Lo que se borra con

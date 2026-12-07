@@ -6,8 +6,7 @@
 // al cerrarse, lo devuelve a donde estaba.
 //
 // Lo que hace cada atajo es lo mismo que el botón o el enlace de la página: navegar, o pulsar
-// el control que ya existe (el de «Buscar» de la barra, el conmutador de modo, el de plegar la
-// barra). Si el control no está en la página, el atajo no hace nada.
+// el control que ya existe (el de «Buscar» de la barra, el de plegar la barra). Si el control no está en la página, el atajo no hace nada.
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -155,8 +154,10 @@ export function AtajosTeclado() {
             router.push("/tareas#nueva");
           }
           return true;
-        case "modo":
-          return pulsar('.conmutador-vista button[aria-pressed="false"]');
+        case "subseccion":
+        case "ordenar-barra":
+          // Los atiende la cabecera de la sección y la barra (no son teclas sueltas).
+          return false;
         case "barra":
           return pulsar(".plegar-barra button");
         case "ayuda":

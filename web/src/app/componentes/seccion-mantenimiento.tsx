@@ -1,4 +1,4 @@
-// Sección «Mantenimiento» del panel de una estación (modo en profundidad): una fila por
+// Sección «Mantenimiento» del panel de una estación (subsección «Mantenimiento»): una fila por
 // tarea con la última vez, el uso desde entonces, lo que falta y «Hecho hoy». Y los avisos
 // de lo vencido, que salen arriba en los dos modos.
 

@@ -41,7 +41,7 @@ async function html(ruta: string): Promise<string> {
 }
 
 /** Un cultivo entero: sus subpáginas, una detrás de otra. */
-async function cultivoEntero(id: number, consulta = "?vista=profundo"): Promise<string> {
+async function cultivoEntero(id: number, consulta = ""): Promise<string> {
   let todo = "";
   for (const p of PAGINAS_CULTIVO) todo += await html(`${rutaPaginaCultivo(id, p.id)}${consulta}`);
   return todo;
@@ -182,8 +182,9 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
 
       const contexto = await navegador!.newContext({ locale: "es-ES" });
       const p = await contexto.newPage();
-      await p.goto(`${e.url}${rutaPaginaCultivo(id, "resumen")}#anotar`);
-      const formulario = p.locator("form.formulario-anotacion");
+      // Anotar es el panel derecho de cualquier subsección del cultivo.
+      await p.goto(`${e.url}${rutaPaginaCultivo(id, "resumen")}?panel=anotar`);
+      const formulario = p.locator('aside[data-panel="anotar"] form.formulario-anotacion');
       await formulario.locator('label[data-tipo="cosecha"]').click();
       await formulario.locator("#peso-anotacion").fill("410");
       await formulario.locator("#texto-anotacion").fill("Segunda oleada: más pequeña.");

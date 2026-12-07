@@ -373,7 +373,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | Componente | Clase | Para qué |
 |---|---|---|
 | `MensajeResultado` | `.region-resultado`, `.resultado-bien` / `.resultado-mal` | El resultado de una acción (lo que devuelve un `useActionState`). Es una región `role="status"` que está siempre en la página, vacía hasta que llega algo, así que el lector de pantalla lo anuncia al llegar. Lleva la lista de errores si la hay, no enseña el resultado anterior mientras se envía y, con `esperando`, dice lo que pasa mientras tanto. |
-| `Ayuda` | `.ayuda-seccion` | Qué es una sección y para qué sirve. Con `larga` y la `vista` de la pantalla, solo sale en profundidad. La ayuda de un campo sigue siendo `<small className="ayuda">`. |
+| `Ayuda` | `.ayuda-seccion` | Qué es una sección y para qué sirve. Con `larga` y `vista="diario"` (la subsección del día a día), no sale. La ayuda de un campo sigue siendo `<small className="ayuda">`. |
 | `Vacio` | `.vacio` (recuadro discontinuo), `.vacio-completo` | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… Con `motivo` dice si no hay nada **todavía** (por defecto) o nada **con este filtro** (`data-vacio="filtro"`, con el botón para quitarlo); lo que **no se puede ahora** no es un `Vacio`, es `NoDisponible`. En una pantalla o un bloque principal lleva además `para` (para qué sirve) y `accion` (la primera acción, un enlace con clase `boton`): entonces es un bloque con los tres, en ese orden. |
 | `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
 | `AyudaTermino` (`ayuda-termino.tsx`) | `.termino-ayuda`, `.boton-ayuda`, `.ayuda-desplegada` | El «?» junto a un término o un control (VPD, banda, «manda en la caja», oleada…): un botón que despliega la definición breve del glosario y «Más en el glosario». Ver «Ayuda, glosario y novedades». |
@@ -469,17 +469,29 @@ sesión en una web con contraseña (`/entrar`) no hay barra.
 
 La barra lleva la marca y el contador de alertas activas (enlaza a `/estaciones`, donde
 cada alerta sale en la tarjeta de su estación), las entradas por grupos y, al pie, el
-conmutador de modo de vista («Día a día / En profundidad», ver abajo), el de tema,
-**Salir** si la web tiene contraseña y el lema. La entrada de la página actual va marcada
-(`aria-current="page"`); qué ruta es de qué entrada lo decide `entradaActiva` en
-`src/lib/navegacion.ts`. Los grupos separan lo que se hace a diario para llevar el cultivo
-de lo que se toca de vez en cuando:
+conmutador de tema, **Salir** si la web tiene contraseña y el lema. La entrada de la página
+actual va marcada (`aria-current="page"`); qué ruta es de qué entrada lo decide
+`entradaActiva` en `src/lib/navegacion.ts`. La estructura que propone la web (el orden de
+fábrica) es esta; cada estación sale **una sola vez**, y su control, su mantenimiento y su
+configuración son subsecciones de su página («Secciones y subsecciones», abajo):
 
 | Grupo | Entradas | Qué hay |
 |---|---|---|
-| **Cultivo** | Panel (`/`), Actividad (`/actividad`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Calendario (`/calendario`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, la actividad de todas las cajas y cultivos, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Diario \| Recetas \| Especies \| Comparar \| Etiquetas» (`/cultivos/diario`, el diario de todos; `/cultivos/etiquetas`, las etiquetas con QR para imprimir) |
-| **Estaciones** | Todas (`/estaciones`), Gráficas (`/graficas`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar; y el explorador de gráficas de todas a la vez («Explorador de gráficas», abajo) |
-| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/integraciones`, `/sistema/componentes`, `/sistema/papelera`, `/sistema/ayuda`, `/sistema/novedades`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, las reglas («cuando pase esto, haz esto»), el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+| **Día a día** | Panel (`/`), Actividad (`/actividad`), Tareas (`/tareas`) y Calendario (`/calendario`) | Lo que se mira a diario: los cultivos en marcha, lo que ha pasado en todas las cajas y cultivos, lo que hay que hacer y cuándo |
+| **Cultivos** | Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Flujo de fases (`/flujo`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | Todo lo del cultivo; Cultivos tiene sus subsecciones En curso, Todos (`/cultivos/todos`), Diario (`/cultivos/diario`), Comparar y Etiquetas |
+| **Estaciones** | Todas (`/estaciones`), una por estación (`/estaciones/<id>`, todas sus subsecciones, sus `/eventos`, `/quitar` y `/etiqueta`, y la ficha de su placa `/placas/<id>`), Gráficas (`/graficas`), Placas (`/placas`) y Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`) | Cómo está cada caja, su histórico, su diagnóstico, su mantenimiento, su configuración y su registro; el explorador de gráficas, el hardware de todas y las reglas («cuando pase esto, haz esto») |
+| **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/integraciones`, `/sistema/componentes`, `/sistema/papelera`, `/sistema/ayuda`, `/sistema/novedades`) | Los insumos y la lista de la compra, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+
+**Orden propio.** Cada dispositivo puede reordenar la barra **arrastrando** las entradas
+(dentro de su grupo o a otro) y los títulos de los grupos; con el teclado, Alt+Mayús+↑/↓ con
+el foco en una entrada la sube o la baja (al pasar del borde, entra en el grupo de al lado).
+El orden va en la cookie `setops_orden_nav` (`grupo:id,id|grupo:…`, un año, escrita por el
+navegador) para que el servidor pinte la barra ya ordenada; `ordenarNav` lo aplica sobre
+las entradas de ahora: lo que ya no existe desaparece y lo nuevo (una caja, un cultivo) cae
+detrás de la entrada que tiene delante en el orden de fábrica. «Restablecer el orden», al
+pie de la barra cuando el orden no es el de fábrica, borra la cookie. Un grupo vacío solo se
+ve mientras se arrastra (es donde soltar). El arrastre es de ratón: en las pantallas
+táctiles la barra queda con el orden guardado.
 
 **Sin entrada en la barra.** Algunas páginas no tienen entrada propia: se llega a ellas
 desde otra. Las que cuelgan de una entrada la marcan (`entradaActiva`); las demás no marcan
@@ -489,8 +501,8 @@ ninguna.
 |---|---|---|
 | Asistente para empezar un cultivo (`/cultivos/nuevo`) | «Empezar un cultivo» en Cultivos, en Etiquetas y en las acciones rápidas, y los enlaces al alta de otras páginas | Cultivos |
 | Informe de cierre (`/cultivos/<id>/informe`) y etiqueta de un cultivo (`/cultivos/<id>/etiqueta`) | La página del cultivo (el informe, también Comparar y Rendimiento) | Cultivos (o el cultivo, si tiene entrada) |
-| Diario de todos (`/cultivos/diario`), Comparar (`/cultivos/comparar`) y Etiquetas (`/cultivos/etiquetas`) | La subnavegación de Cultivos | Cultivos |
-| Etiqueta de una caja (`/estaciones/<id>/etiqueta`) | El panel de la estación | Su mantenimiento |
+| Todos (`/cultivos/todos`), Diario de todos (`/cultivos/diario`), Comparar (`/cultivos/comparar`) y Etiquetas (`/cultivos/etiquetas`) | Las pestañas de Cultivos | Cultivos |
+| Etiqueta de una caja (`/estaciones/<id>/etiqueta`) | La subsección «Mantenimiento» de la estación | La estación |
 | Integraciones, componentes, papelera, ayuda y novedades (`/sistema/…`) | Sistema (la ayuda, también cada «?»; las novedades, el aviso tras actualizar) | Sistema |
 | Buscar (`/buscar`) | «Buscar» sin JavaScript y «Ver todos los resultados» de la paleta (abajo) | Ninguna |
 | Acciones rápidas (`/rapido`) | El botón de acción del móvil («Acciones rápidas», abajo) | Ninguna |
@@ -509,7 +521,7 @@ en Mac), y con la misma combinación se cierra. Encuentra:
 | Tareas | Pendientes y hechas: título y detalle | `/tareas#tarea-<id>` (las hechas, a `/tareas#hechas`) |
 | Recetas | Propias y predefinidas: nombre, descripción y nombre de sus fases | `/recetas#receta-…` |
 | Especies | Nombre común y científico | `/especies#<clave>` |
-| Diario | El texto de las anotaciones de cualquier cultivo | La anotación en su diario (`…/diario?vista=profundo#anotacion-<id>`) |
+| Diario | El texto de las anotaciones de cualquier cultivo | La anotación en su diario (`…/diario#anotacion-<id>`) |
 
 No distingue mayúsculas ni acentos («girgola» encuentra «Gírgola»), cada palabra de la
 consulta tiene que aparecer (en cualquier orden y en cualquier parte del texto) y lo
@@ -642,7 +654,7 @@ botón es un enlace a `/rapido`, que tiene la misma lista. En `/rapido` el botó
 En las pantallas táctiles (`@media (hover: none)`, en `movil.css`) no hay nada que dependa de
 pasar el ratón: el «+» de cada día del calendario está siempre a la vista y, como el arrastre
 de un cultivo a otra caja no funciona con el dedo, cada cultivo del panel de inicio lleva
-«Trasladar», que abre la sección «Caja» de su página en profundidad. En el flujo de fases
+«Trasladar», que abre la sección «Caja y traslado» de sus «Ajustes». En el flujo de fases
 las salidas a mano de cada tarjeta ya son botones.
 
 **Esperas.** Los enlaces internos usan el `Link` de `src/app/componentes/enlace.tsx`, no el de
@@ -652,7 +664,7 @@ la página…». No hay `loading.tsx` a propósito: con él Next manda la primer
 partes, así que una estación inexistente respondería 200, `/entrar` no redirigiría desde el
 servidor y sin JavaScript se vería solo el esqueleto. La señal es de los enlaces: no sale al
 ir atrás o adelante en el historial ni al enviar formularios. Los conmutadores de tema y de
-modo marcan con `aria-busy` (y borde discontinuo) el botón que se está enviando.
+los atajos marcan con `aria-busy` (y borde discontinuo) el botón que se está enviando.
 
 ### Ayuda, glosario y novedades
 
@@ -670,7 +682,7 @@ modo marcan con `aria-busy` (y borde discontinuo) el botón que se está enviand
   (`position-area`) sale debajo del «?», y si no, centrado. No va dentro de un `<label>` ni de
   un `<summary>`: junto a ellos. Un término nuevo se añade al glosario y se usa con su clave
   (`<AyudaTermino clave="vpd" />`); `tests/glosario.test.ts` comprueba que cada clave usada
-  existe. La ayuda larga de cada sección sigue en el modo «En profundidad».
+  existe. La ayuda larga de cada sección no sale en la subsección del día a día.
 - **`/sistema/ayuda`**: el glosario entero, en orden alfabético y con un ancla por término
   (`/sistema/ayuda#vpd`, a donde lleva cada «?»), «Cómo se hace», el enlace a
   `docs/problemas.md` y, si se descartaron, el botón para volver a enseñar los primeros pasos.
@@ -684,56 +696,50 @@ modo marcan con `aria-busy` (y borde discontinuo) el botón que se está enviand
   sale arriba del contenido una línea «La web se ha actualizado» con «Ver las novedades» y
   «Cerrar» (un formulario: funciona sin JavaScript), hasta que se abre la página o se cierra.
 
-### Modo día a día y modo en profundidad
+### Secciones y subsecciones
 
-Las pantallas de consulta se ven en dos modos: **Día a día** (interno `diario`, el modo por
-defecto), con lo necesario para el uso diario, y **En profundidad** (`profundo`), que añade
-el resto. La etiqueta no es «Diario» porque esa palabra ya nombra el diario de cultivo.
-Todo vive en `src/lib/vista.ts`:
+No hay modos de vista (hasta diciembre de 2026 hubo un conmutador «Día a día / En
+profundidad»; se quitó). En su lugar, **cada sección enseña primero lo necesario para el día
+a día, y lleva lo demás —más complejidad o más profundidad— a sus subsecciones**:
 
-- **Preferencia:** cookie `setops_vista` (`diario` o `profundo`), por dispositivo, un año,
-  `path=/`, `SameSite=Lax`, `HttpOnly`, igual que la del tema. La guarda la acción
-  `cambiarVista` (`src/app/acciones.ts`), que no exige sesión e ignora cualquier otro
-  valor. El conmutador de la cabecera (`ConmutadorVista`) son dos botones de envío con
-  `aria-pressed` y funciona sin JavaScript; `<html>` lleva `data-vista` con la preferencia.
-- **Parámetro `?vista=diario|profundo`:** manda solo en esa petición y no cambia la cookie.
-  Precedencia: URL > cookie > `diario` (`leerVista`; un valor desconocido no cuenta). Sirve
-  para enlazar a lo que solo hay en profundidad (`?vista=profundo#consignas`) y para el
-  e2e, que pide sin cookies. Si la URL contradice la preferencia, la página lo dice arriba
-  con `FranjaVista` («Viendo esta página en profundidad · Volver a la vista día a día»). Al
-  cambiar el modo desde una página con `?vista=`, la acción vuelve a ella sin el parámetro.
-  Los enlaces que conservan o fuerzan el modo junto a otros parámetros (`?rango=`…) se
-  construyen con `enlaceVista`.
-- **El profundo añade, nunca sustituye:** lo del día a día es un subconjunto estricto y
-  conserva su orden.
-- **Se omite en el servidor, no se oculta con CSS:** lo que no toca en el modo no se
-  calcula ni se envía.
-- **Solo en las pantallas de consulta:** portada, estaciones, estación, lista de cultivos,
-  cultivo y placas. Las demás se ven igual en los dos modos (la lista, en la última fila de
-  la tabla de abajo).
-- **El estado vacío manda:** si en día a día no hay nada, se enseña la acción principal
-  aunque sea de profundidad (la portada sin estaciones ofrece el alta en los dos modos).
+- **Cabecera de sección** (`CabeceraSeccion`, `src/app/componentes/cabecera-seccion.tsx`, en
+  el catálogo): la usan todas las secciones. Lleva el `<h1>`, lo que va junto a él (estado de
+  la conexión, insignias, el refresco), los botones (los que abren el panel derecho) y las
+  **pestañas** de sus subsecciones, enlaces normales con la actual marcada
+  (`aria-current="page"`). Se queda **pegada arriba** al desplazarse (`position: sticky`), y
+  con las flechas **← y →** se pasa a la subsección anterior o siguiente
+  (`teclas-pestanas.tsx`), salvo escribiendo en un campo, con un modal o el panel derecho
+  abiertos, con una tecla modificadora o si el foco está en algo que usa las flechas (un
+  deslizador, una tabla que se desplaza). Las migas van fuera, encima.
+- **La primera subsección es la del día a día.** Las páginas les pasan a sus componentes un
+  nivel de detalle (`type Vista = "diario" | "profundo"`, `src/lib/vista.ts`): `diario` en la
+  primera y `profundo` en las demás. Lo que no va se omite en el servidor, no se oculta con
+  CSS, y lo que solo usa eso no se calcula.
+- **Los formularios que no se usan a cada rato van al panel derecho** (`?panel=…`):
+  «Empezar un cultivo» (`/cultivos?panel=nuevo`), «Anotar» en un cultivo
+  (`/cultivos/<id>?panel=anotar`, desde cualquiera de sus subsecciones, el panel de inicio,
+  la estación y el QR) y la configuración del explorador de gráficas
+  (`/graficas?panel=configurar`).
 
-**Qué muestra cada pantalla en cada modo.** Las secciones de la estación y del cultivo
-salen de sus listas (`SECCIONES_ESTACION` y `SECCIONES_CULTIVO`); el detalle de cada una,
-en las tablas de abajo y en «Panel e histórico».
-
-| Pantalla | Día a día | En profundidad, además |
+| Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
-| Estaciones (`/estaciones`) | Por estación: nombre, conexión, alertas y avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada actuador con su frase y el cultivo en curso | Dirección · MAC · firmware · origen, punto de rocío y VPD, tiempo en marcha, WiFi y último reinicio, y «CSV de 30 días» |
-| Estación (`/estaciones/<id>` y sus subpáginas `/historico`, `/configuracion`, `/mantenimiento` y `/registro`) | `#ahora`, `#pausa`, `#servicio`, `#anotar` (con cultivo en curso), `#cultivo`, `#historico` (24 h) y `#eventos` (los 5 últimos) | `#consignas`, `#nombre`, `#token` (si lo pide o hay uno guardado), `#instalacion`, `#mantenimiento`, `#prueba`, `#firmware`, `#arranques`, `#alertas`, `#informe` y `#quitar`; y en `#ahora`, `#historico` y `#eventos`, lo que dice su fila de la tabla del panel |
-| Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
-| Un cultivo (`/cultivos/<id>` y sus subpáginas `/diario`, `/fases`, `/rendimiento` y `/ajustes`) | `#resumen`, `#anotar`, `#caja`, `#diario` (las 10 últimas), `#programadas` (los pendientes) y `#rendimiento` (con alguna cosecha: total y última oleada) | `#clima`, `#cerrar` (si está en curso), `#editar` y `#borrar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
-| Placas (`/placas` y `/placas/<id>`) | Por placa: chip, IP, firmware, tiempo encendida, señal WiFi, sensores que responden, salidas y avisos; en la ficha, `#placa` con el diagnóstico, `#sensores` (estado, configurado, detectado, dirección o pin y última lectura, y `#correccion`, la corrección de calibración del SHT45), `#salidas` (pin, instalada, estado y motivo) y `#salud` (los últimos 30 días de sensores, señal WiFi, reinicios y comparación entre cajas) | En la lista, la MAC, la red WiFi y el mDNS; en la ficha, los detalles del chip y de la red, la memoria mínima, `#pines`, el número de serie y los fallos de cada sensor, el bus I²C, la polaridad y el PWM de cada salida, y cada hueco de los sensores con su causa |
-| Actividad, Flujo de fases, Tareas, Calendario, Recetas, Especies, Comparar, Diario de todos, Etiquetas (y la de cada cultivo o caja), el asistente (`/cultivos/nuevo`), el informe de cierre, Rendimiento, Gráficas, Inventario, Reglas, Informes, Sistema y sus subpáginas (Integraciones, Componentes, Papelera, Ayuda y Novedades), Cableado, Buscar, Acciones rápidas, Vista de pared, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
+| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#nombre`, `#token`, `#instalacion`, `#plazas`, `#quitar`), **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) y **Placa** (`/placas/<id>`, la ficha entera) |
+| Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
+| Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar y el CSV), **Diario**, **Comparar** y **Etiquetas** |
+| Sistema (`/sistema`) | **Ajustes** | Integraciones, Papelera, Cableado, Novedades, Ayuda y Componentes |
+| Estaciones (`/estaciones`) y Placas (`/placas`) | Por caja, lo del día a día (lo demás, en las subsecciones de cada estación) | — |
 
-`npm run test:e2e` pide cada pantalla con modo en los dos, por cookie y por `?vista=`, y
-comprueba que el profundo contiene todos los `id` de sección del día a día (en la portada,
-lo que lleva cada tarjeta, y en `/cultivos`, los cultivos listados) más alguno.
-`tests/secciones.test.ts` recorre las dos listas: cada sección declara su nivel, las de
-profundidad se anuncian en el pie, y pinta el panel y un cultivo con los cargadores de
-profundidad vigilados (`ajustesDelPanel`, `listarPerfiles`, `climaCultivoEnCache`…) para
-comprobar que en día a día no se llama a ninguno.
+Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_ESTACION` y
+`SECCIONES_CULTIVO`, con `PAGINAS_ESTACION`/`PAGINAS_CULTIVO` y `pestanasEstacion`/
+`pestanasCultivo`); las de Cultivos y Sistema, de `src/lib/secciones-web.ts`.
+`tests/secciones.test.ts` pinta cada subsección de una estación y de un cultivo con los
+cargadores caros vigilados (`ajustesDelPanel`, `listarPerfiles`, `climaCultivoEnCache`…):
+la del día a día no llama a ninguno, y cada uno solo se llama en su subsección.
+
+**Una subsección nueva** se añade a su lista (o a `secciones-web.ts`) y la página pone
+`CabeceraSeccion` con esas `pestanas` y su `actual`; si es de una estación o de un cultivo,
+su ruta es una carpeta con un `page.tsx` de tres líneas que llama a `PanelEstacion` o a
+`DetalleCultivo` con su `pagina`.
 
 **Textos.** Cada cosa se nombra de una sola forma:
 
@@ -751,34 +757,29 @@ comprobar que en día a día no se llama a ninguno.
 - Un mensaje de error dice qué hacer después («…: comprueba que la web sigue en marcha y
   vuelve a intentarlo, o …»), y un botón dice lo que hace («Dar de alta una estación», no
   «Empieza por…»).
-- Las ayudas largas (`Ayuda larga`) salen solo en profundidad; en día a día ninguna ayuda
-  pasa de 200 caracteres (lo comprueba el e2e).
+- Las ayudas largas (`Ayuda larga`) no salen en la subsección del día a día (`vista="diario"`);
+  ahí ninguna ayuda pasa de 200 caracteres (lo comprueba el e2e).
 - Los términos que necesitan explicación llevan su «?» (`AyudaTermino`), con el texto del
   glosario: no se escribe a mano otra definición en la pantalla.
 - Los nombres de variables de entorno (`SETOPS_…`) solo salen en `/sistema`; las demás
   pantallas remiten a ella (lo comprueba el e2e).
 
-En la portada, día a día enseña de cada estación el nombre, la conexión, alertas y
+En **Estaciones** (`/estaciones`) sale de cada estación el nombre, la conexión, alertas y
 avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada salida con
-su frase, el cultivo en curso y el enlace al panel. En profundidad, además: la línea
-dirección · MAC · firmware · origen, VPD y punto de rocío, tiempo en marcha, WiFi y último
-reinicio y «CSV de 30 días». Quitar una estación no está en la portada: está en su panel,
-en profundidad.
+su frase, el cultivo en curso y el enlace a su página. Lo demás está en sus subsecciones;
+quitarla, en su «Configuración».
 
-En **Cultivos** (`/cultivos`), día a día enseña los cultivos en curso, cada tarjeta con su
-fase y su día (`faseDelCultivo` en `src/lib/recetas.ts`: la fase de su receta; sin ella, el
-último cambio de fase anotado; y si tampoco, «Inicio», como en «Clima del cultivo»), un
-botón «Empezar un cultivo» que lleva al asistente y un enlace «Alta rápida» al formulario en
-profundidad. Si no hay ningún cultivo
-en curso, el formulario de alta (`#nuevo`) sale también en día a día. En profundidad,
-además: el formulario, los cerrados (`#cerrados`, de los más recientes a los más antiguos;
-es una tabla de datos —«Componentes compartidos»— que se ordena por sus columnas, p. ej.
-con `?orden=eficiencia` por eficiencia biológica de mayor a menor y los que no la tienen
-al final, se busca, se filtra por estación y se pagina), las casillas y el botón de comparar
-(`#comparar`), el CSV (`#exportar`) y el texto que lo explica. Los enlaces al alta desde
-otras páginas se construyen con `enlaceNuevoCultivo` (`src/lib/secciones-cultivo.ts`), que
-pone `?vista=profundo` salvo que se sepa que el formulario también está en día a día (el
-panel de una estación sin cultivo lo sabe: no hay ninguno en curso en ninguna estación).
+En **Cultivos** (`/cultivos`) salen los cultivos en curso, cada uno con su fase y su día
+(`faseDelCultivo` en `src/lib/recetas.ts`: la fase de su receta; sin ella, el último cambio
+de fase anotado; y si tampoco, «Inicio», como en «Clima del cultivo»). En la cabecera,
+«Paso a paso» lleva al asistente y «Empezar un cultivo» abre el **alta rápida en el panel
+derecho** (`?panel=nuevo`, con `?estacion=` y `?origen=` ya elegidos). **Todos**
+(`/cultivos/todos`) tiene los en curso y los cerrados (`#cerrados`, de los más recientes a
+los más antiguos; tablas de datos —«Componentes compartidos»— que se ordenan por sus
+columnas, p. ej. con `?orden=eficiencia` por eficiencia biológica de mayor a menor y los que
+no la tienen al final, se buscan, se filtran por estación y se paginan), las casillas y el
+botón de comparar (`#comparar`) y el CSV (`#exportar`). Los enlaces al alta desde otras
+páginas se construyen con `enlaceNuevoCultivo` (`src/lib/secciones-cultivo.ts`).
 
 El **asistente** (`/cultivos/nuevo`, `enlaceAsistente`; admite `?estacion=` y `?origen=`)
 da de alta un cultivo en cinco pasos: **Qué** (especie del catálogo, nombre propuesto
@@ -811,34 +812,13 @@ barra lateral, en A4, en el tema claro aunque se vea en el oscuro, sin partir ta
 gráficas y con las líneas en negro (`estilos/paginas/informe-cultivo.css`).
 
 La **página de un cultivo** (`/cultivos/<id>`) sigue el patrón del panel de una estación:
-una lista única de secciones con su nivel (`SECCIONES_CULTIVO` en
-`src/lib/secciones-cultivo.ts`), con índice en profundidad y pie «En profundidad hay
-además».
-
-| Sección | Día a día | En profundidad, además |
-|---|---|---|
-| Resumen (`#resumen`) | Cabecera, línea de tiempo de la receta, día, cosechado y eficiencia | El índice |
-| Anotar (`#anotar`) | El formulario del diario (adonde lleva «Anotar» del panel de la estación) | |
-| Cambios de fase (`#programadas`) | Los pendientes, con «Cancelar…» | Los aplicados, fallidos y cancelados, la explicación y el formulario para programar otro |
-| Rendimiento (`#rendimiento`), solo con alguna cosecha | El total cosechado y la última oleada | La explicación, los días hasta la primera cosecha, entre oleadas y los gramos por día, la tabla por oleada y el gráfico de barras |
-| Clima del cultivo (`#clima`) | | La tabla entera (no se calcula en día a día) |
-| Fotos (`#galeria`), en la pestaña Diario | La galería por fases, el visor, la evolución y la comparación de dos fotos | |
-| Diario (`#diario`) | La búsqueda y las 10 últimas anotaciones (`ANOTACIONES_EN_DIARIO`), con las miniaturas de sus fotos, y «Ver todas las anotaciones» | El diario completo |
-| Cerrar (`#cerrar`) | | Cerrar el cultivo, si está en curso, con su motivo y su valoración; si ya está cerrado, el resumen enlaza su informe de cierre |
-| Editar (`#editar`) | | Editar sus datos |
-
-El pie no anuncia lo que ese cultivo ya enseña entero en día a día (un diario de pocas
-anotaciones).
-
-**Cómo declara su nivel una sección nueva:** la página lee el modo con
-`vistaDePagina(await searchParams)` (`src/lib/vista-servidor.ts`), pinta `FranjaVista`
-arriba y decide en el servidor qué entra: lo de profundidad va dentro de
-`vista.vista === "profundo" ? … : null` (y lo que solo usa eso no se calcula en día a día).
-Cada cosa omitida se añade a la lista que recibe `PieProfundidad` («En profundidad hay
-además: …»), con el `id` de su sección como ancla si lo tiene; en la portada es
-`OMITIDO_PORTADA`, en `tarjeta-portada.tsx`, y en el panel de una estación sale de la lista
-de secciones (`src/lib/secciones-estacion.ts`, ver «Panel de una estación»). Los componentes compartidos con una página
-que aún no distingue modos reciben `vista` opcional, y sin ella lo enseñan todo.
+una lista única de secciones repartidas en subsecciones (`SECCIONES_CULTIVO` en
+`src/lib/secciones-cultivo.ts`; la tabla, en «Secciones y subsecciones»). En el Resumen, la
+sección `#caja` dice en qué caja está y con quién la comparte; mandar en sus consignas y
+trasladarlo a otra están en `#traslado`, en Ajustes. «Anotar» (en la cabecera de todas sus
+subsecciones) abre el formulario del diario en el panel derecho (`enlaceAnotar`); desde el QR
+de su etiqueta (`?desde=qr`) los botones «Anotar», «Hacer una foto» y «Apuntar una cosecha»
+lo abren ya en su tipo.
 
 ## Dar de alta estaciones
 
@@ -857,8 +837,8 @@ recolector lo nota por la `mac` de `/api/estado` (o de `/api/info` en firmwares 
 mandan), no guarda esas lecturas y lo muestra como aviso grave: «en esta dirección
 responde otra estación (<nombre>, <mac>)».
 
-**Quitar una estación.** El enlace **Quitar de la lista…** está en el panel de la estación,
-en profundidad, al final («Zona de peligro», `/estaciones/<id>/configuracion?vista=profundo#quitar`), y no
+**Quitar una estación.** El enlace **Quitar de la lista…** está en la subsección «Configuración»
+de la estación, al final («Zona de peligro», `/estaciones/<id>/configuracion#quitar`), y no
 en la portada. No borra nada: lleva a `/estaciones/<id>/quitar`, que muestra su nombre, su MAC, cuántas lecturas tiene
 guardadas y desde qué fecha (`resumenHistorico` en `src/lib/historico.ts`, que cuenta
 también las fotos de sus diarios), cuántos
@@ -974,60 +954,56 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   hace falta es que no almacene ni comprima `/api/eventos` y que su tiempo de espera de
   lectura sea mayor que el latido (15 s). Si no se cumple, no se rompe nada: la web lo
   detecta y sigue con el refresco cada 5 s.
-- **El panel, en cinco subpáginas con una lista lateral.** El panel de una estación ya no
-  es una sola página larga. Cada subpágina lleva unos grupos de secciones:
+- **El panel, en subsecciones con pestañas.** El panel de una estación no es una sola
+  página larga: cada subsección lleva unos grupos de secciones, y la primera es la del día
+  a día («Secciones y subsecciones»):
 
-  | Subpágina | Ruta | Grupos |
+  | Subsección | Ruta | Grupos |
   |---|---|---|
   | Ahora | `/estaciones/<id>` | Ahora, Acciones y Cultivo |
   | Histórico | `/estaciones/<id>/historico` | Histórico (`?rango=` solo cuenta aquí) |
-  | Configuración | `/estaciones/<id>/configuracion` | Configuración y Zona de peligro |
+  | Diagnóstico | `/estaciones/<id>/diagnostico` | Diagnóstico |
   | Mantenimiento | `/estaciones/<id>/mantenimiento` | Mantenimiento |
+  | Configuración | `/estaciones/<id>/configuracion` | Configuración y Zona de peligro |
   | Registro | `/estaciones/<id>/registro` | Registro |
+  | Placa | `/placas/<id>` | La ficha de la placa («Placas», abajo) |
 
-  Todas llevan la misma cabecera (nombre, conexión y el indicador de refresco) y unas
-  **pestañas** (`src/app/componentes/nav-lateral.tsx`) con las subpáginas de su mitad:
-  «Ahora | Histórico» en el control y «Mantenimiento | Configuración | Registro» en la otra,
-  con un enlace para pasar de una mitad a la otra (ver «Navegación»). En día a día,
-  Configuración no tiene nada, así que su pestaña lleva `?vista=profundo` (y si se abre sin
-  él, dice que solo tiene contenido en profundidad); Mantenimiento sale en los dos modos,
-  con las tareas, y en profundidad añade la prueba de salidas y el firmware. Junto a las
-  pestañas del control están los botones que abren el panel derecho. El `?vista=` con el que se llegó se conserva al pasar de una a otra. Cada
-  subpágina solo calcula lo suyo: el histórico solo se lee en la suya, los eventos en
-  Registro y los ajustes de la placa en Configuración. Las migas añaden la subpágina
-  («Estaciones › caja1 › Histórico») y el título de la pestaña también. Un enlace antiguo
-  con ancla a la primera página (`/estaciones/<id>#consignas`) se redirige en el navegador
-  a su subpágina (`redirigir-ancla.tsx`); para enlazar a una sección, `rutaSeccion`.
-- **Secciones del panel, por grupos y por modo** (`src/lib/secciones-estacion.ts`): una
-  lista única dice qué secciones tiene el panel, en qué grupo va cada una, en qué subpágina
-  va cada grupo (`PAGINAS_ESTACION`) y su nivel mínimo (`diario` o `profundo`). De ella
-  salen las subpáginas y su lista lateral, el orden en que se pintan y el pie «En
-  profundidad hay además», que en cada subpágina nombra solo lo suyo. El módulo compartido
+  Todas llevan la misma cabecera (`CabeceraSeccion`: nombre, conexión, el indicador de
+  refresco y las pestañas, pegada arriba; ← y → pasan de una a otra). En Ahora e Histórico,
+  la cabecera lleva además los botones que abren en el panel derecho las consignas, la
+  instalación y el mantenimiento, sin salir de ellas. Cada subsección solo calcula lo suyo:
+  el histórico solo se lee en la suya, los eventos en Registro y los ajustes de la placa en
+  Configuración. Las migas añaden la subsección («Estaciones › caja1 › Histórico») y el
+  título de la pestaña también. Un enlace antiguo con ancla a la primera página
+  (`/estaciones/<id>#consignas`) se redirige en el navegador a su subsección
+  (`redirigir-ancla.tsx`); para enlazar a una sección, `rutaSeccion`.
+- **Secciones del panel, por grupos** (`src/lib/secciones-estacion.ts`): una lista única
+  dice qué secciones tiene el panel, en qué grupo va cada una y en qué subsección va cada
+  grupo (`PAGINAS_ESTACION`). De ella salen las subsecciones, sus pestañas
+  (`pestanasEstacion`) y el orden en que se pintan. El módulo compartido
   `src/app/estaciones/[id]/panel.tsx` le da contenido a cada `id`, y cada ruta
-  (`page.tsx`, `historico/page.tsx`…) lo llama con su subpágina. Una sección nueva se añade
-  a la lista y a `panel.tsx` con el mismo `id`: `tests/panel-estacion.test.ts` falla si hay
-  un `<section id>` fuera de la lista o una entrada sin su sección.
+  (`page.tsx`, `historico/page.tsx`…) lo llama con su subsección. Una sección nueva se
+  añade a la lista y a `panel.tsx` con el mismo `id`: `tests/panel-estacion.test.ts` falla
+  si hay un `<section id>` fuera de la lista o una entrada sin su sección.
 
-  | Grupo | Día a día | En profundidad, además |
-  |---|---|---|
-  | Ahora (`#ahora`) | Las tres medidas con objetivo y estado, cada salida con su frase, alertas activas, avisos y la nota de pausa | La línea dirección · MAC · firmware, VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
-  | Acciones | Pausar o reanudar (`#pausa`), poner o quitar fuera de servicio (`#servicio`) y «Anotar» si hay cultivo (`#anotar`) | El párrafo que explica la pausa y el servicio |
-  | Cultivo (`#cultivo`) | Nombre, día, fase actual y siguiente (`lineaDeTiempo`) y cosecha | |
-  | Histórico (`#historico`) | Últimas 24 h, tres gráficas (humedad, CO₂ y temperatura), sin selector: `?rango=` no cuenta | Selector de periodo, gráfica de VPD, el bloque «Actividad» del periodo (`#actividad`: lo que trabajó cada salida, con el agua y la energía estimadas, el depósito y el reparto por cultivo; ver «Actividad de las salidas» en el explorador), leyenda y CSV |
-  | Configuración | | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`) |
-  | Mantenimiento | | Mantenimiento de la caja (`#mantenimiento`), prueba de salidas (`#prueba`) y firmware (`#firmware`) |
-  | Registro | Los 5 últimos eventos (`#eventos`) | 20 eventos con el enlace a todos, los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa), la explicación de las alertas con las resueltas (`#alertas`) y el enlace al informe semanal (`#informe`) |
-  | Zona de peligro | | «Quitar de la lista…» (`#quitar`) |
+  | Grupo | Qué lleva |
+  |---|---|
+  | Ahora (`#ahora`) | Las tres medidas con objetivo y estado, cada salida con su frase, alertas activas, avisos y la nota de pausa |
+  | Acciones | Pausar o reanudar (`#pausa`), poner o quitar fuera de servicio (`#servicio`) y «Anotar» si hay cultivo (`#anotar`, abre el panel de anotar del cultivo) |
+  | Cultivo (`#cultivo`) | Nombre, día, fase actual y siguiente (`lineaDeTiempo`) y cosecha |
+  | Histórico (`#historico`) | Selector de periodo, gráficas de humedad, CO₂, temperatura y VPD, el bloque «Actividad» del periodo (`#actividad`: lo que trabajó cada salida, con el agua y la energía estimadas, el depósito y el reparto por cultivo; ver «Actividad de las salidas» en el explorador), leyenda y CSV |
+  | Diagnóstico (`#diagnostico`) | La línea dirección · MAC · firmware · origen, las medidas con VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
+  | Mantenimiento | Mantenimiento de la caja (`#mantenimiento`), sus tareas (`#tareas`), prueba de salidas (`#prueba`) y firmware (`#firmware`) |
+  | Configuración | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`) y plazas (`#plazas`) |
+  | Registro | 20 eventos con el enlace a todos (`#eventos`), los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa), la explicación de las alertas con las resueltas (`#alertas`) y el enlace al informe semanal (`#informe`) |
+  | Zona de peligro | «Quitar de la lista…» (`#quitar`) |
 
-  **En día a día el panel no pregunta nada a la placa:** todo sale del recolector, de la
-  caché del histórico y de la base de datos. La lectura de los ajustes de la instalación
-  (`GET /api/ajustes`, con su caché de un minuto) y la consulta de alertas resueltas solo
-  se hacen en profundidad. En profundidad, el índice va bajo el nombre de la estación, con
-  un ancla por sección pintada; en el móvil es una línea que se desplaza en horizontal. Los
-  enlaces de periodo conservan `?vista=` (`?rango=7d&vista=profundo`), y desde el día a día
-  lo que lleva a algo de profundidad enlaza con `?vista=profundo#<id>`. Las migas son
-  «Estaciones › caja1», y «… › Eventos» y «… › Quitar» en sus páginas; el título de la
-  pestaña lleva el nombre de la estación en las tres («caja1 · Estaciones · setops»).
+  **Ahora no pregunta nada a la placa:** todo sale del recolector, de la caché del
+  histórico y de la base de datos. La lectura de los ajustes de la instalación
+  (`GET /api/ajustes`, con su caché de un minuto) solo se hace en Configuración (o al abrir
+  la instalación en el panel derecho), y la de alertas resueltas, en Registro. Las migas
+  son «Estaciones › caja1», y «… › Eventos» y «… › Quitar» en sus páginas; el título de la
+  pestaña lleva el nombre de la estación («caja1 · Estaciones · setops»).
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada una con su objetivo y su estado frente a él (como en la portada), cada
   actuador con su frase de qué hace y por qué (ver «Qué hace cada actuador») y las gráficas de HR, CO₂ y temperatura de las
@@ -1378,7 +1354,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   poder enviarlo, y viaja sin cifrar por la red local: quien pueda leer `setops.db`
   tiene la contraseña de actualización de esa caja. No llega al navegador, ni a los
   eventos, ni al registro del servidor, y «Quitar el token guardado» lo borra.
-- **Mantenimiento** (sección «Mantenimiento» del panel, en profundidad;
+- **Mantenimiento** (subsección «Mantenimiento» de la estación;
   `src/lib/mantenimiento.ts`, tabla `mantenimientos`): una tarjeta por tarea con la última
   vez que se hizo, el uso desde entonces, lo que falta para el recordatorio y un botón
   **Hecho hoy** con nota opcional, que apunta la fecha, deja un evento `mantenimiento` y
@@ -1400,7 +1376,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   no vio (apagada sin historial en la placa) no cuenta, así que el uso puede quedarse algo
   corto. En las variables, `no` quita ese recordatorio y un valor que no vale deja el de
   por defecto con un aviso en el registro. Al pasar un recordatorio, arriba en el panel
-  sale un aviso **en los dos modos** («Toca cambiar el filtro HEPA…», con enlace a la
+  sale un aviso en «Ahora» y en el panel de inicio («Toca cambiar el filtro HEPA…», con enlace a la
   sección) y el motor de alertas da una alerta `mantenimiento` (ver «Alertas y
   notificaciones»). El panel guarda el cálculo un minuto por estación; apuntar un
   mantenimiento, cambiar el depósito o recalibrar el CO₂ lo rehace al momento.
@@ -1432,7 +1408,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   la aplicación con su nombre de publicación, `setops-firmware-X.Y.Z.bin` (los de «Publicar
   una versión», o los que copie el despliegue); el de número más alto es «el disponible» y
   lo demás se ignora. Una estación con una versión anterior tiene una actualización
-  pendiente: sus páginas lo dicen arriba y «Firmware» (Mantenimiento, en profundidad) ofrece
+  pendiente: sus páginas lo dicen arriba y «Firmware» (subsección Mantenimiento) ofrece
   **«Actualizar a la X.Y.Z»**. La actualización es la de siempre (`actualizarFirmware`): la
   estación comprueba el binario, lo deja a prueba 60 s y vuelve sola al anterior si falla.
   Para no escribir la contraseña de actualización cada vez, la web puede **guardarla** por
@@ -1600,17 +1576,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   consigna (en las cajas por las que pasó) y las tres últimas anotaciones.
 - **Cultivos en la barra lateral.** Con menos de cinco cultivos en curso, cada uno tiene su
   entrada bajo «Cultivos», con sus siglas, y sus páginas la marcan (`CULTIVOS_EN_LA_BARRA`).
-- **Un cultivo, en cinco subpáginas con pestañas** (`src/lib/secciones-cultivo.ts` y
+- **Un cultivo, en cinco subsecciones con pestañas** (`src/lib/secciones-cultivo.ts` y
   `src/app/cultivos/[id]/cultivo.tsx`, con el mismo patrón que la estación): Resumen
-  (`/cultivos/<id>`: sus datos, la anotación rápida y su caja), Diario (`/diario`), Fases
+  (`/cultivos/<id>`: sus datos, cómo va, sus tareas y su caja), Diario (`/diario`), Fases
   (`/fases`: los cambios de fase programados), Rendimiento y clima (`/rendimiento`: su
-  línea de vida, lo cosechado por oleada y, en profundidad, el clima por fases) y
-  Ajustes (`/ajustes`: cerrar, editar y borrar, solo en profundidad, así que en día a día
-  su pestaña lleva `?vista=profundo`). Todas llevan la misma cabecera con el nombre y las
-  mismas pestañas; cada una solo calcula lo suyo (el clima, solo en la suya) y su pie «En
-  profundidad hay además» nombra solo lo suyo. Un enlace antiguo con ancla a la primera
+  línea de vida, lo cosechado por oleada y el clima por fases) y Ajustes (`/ajustes`:
+  caja y traslado, cerrar, editar y borrar). Todas llevan la misma cabecera con el nombre,
+  «Anotar» y las mismas pestañas; cada una solo calcula lo suyo (el clima, solo en la suya). Un enlace antiguo con ancla a la primera
   (`/cultivos/<id>#diario`) se redirige en el navegador a su subpágina.
-- **Borrar un cultivo** (`#borrar`, en Ajustes y en profundidad): para limpiar un cultivo de
+- **Borrar un cultivo** (`#borrar`, en Ajustes): para limpiar un cultivo de
   prueba o dado de alta por error. Pide confirmar en dos pasos y se lleva su diario, sus
   fotos, sus cambios de fase programados y sus estancias (`eliminarCultivo`); las lecturas
   son de la caja y no se tocan. Si mandaba en su caja, hereda el más antiguo de los que
@@ -1635,7 +1609,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   tablas `cultivos` y `anotaciones` (`src/lib/cultivos.ts`).
   **Varios cultivos por caja.** Una estación admite varios cultivos en curso a la vez (dos
   bloques de micelio en la misma caja, p. ej.), hasta sus **plazas**: 2 al darla de alta,
-  de 1 a 8, y se cambian en su panel («Cultivo», en profundidad; `estaciones.plazas`). Como
+  de 1 a 8, y se cambian en su «Configuración» («Plazas», `estaciones.plazas`). Como
   comparten el aire, solo uno **manda en las consignas** (`cultivos.manda`, como mucho uno
   por caja): sus cambios de fase programados aplican su perfil a la caja; los de los demás,
   al llegar su hora, solo anotan la fase en su diario y quedan como «aplicada» con el
@@ -1644,7 +1618,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   traslada, hereda el más antiguo de los que quedan. El panel de la caja lista todos, y la
   portada y la API de lectura ponen primero al que manda.
   **Traslados.** Un cultivo en curso se puede pasar a otra caja con plazas libres (sección
-  «Caja» de su página, en profundidad; por ejemplo, si la suya se avería), ahora o con la
+  «Caja y traslado» de sus Ajustes; por ejemplo, si la suya se avería), ahora o con la
   hora real si se movió antes. La tabla `estancias` (migración 21) guarda en qué caja ha
   estado y cuándo; `cultivos.estacion_id` es la caja en la que está. El cultivo conserva su
   diario, sus cosechas y sus programaciones pendientes, que desde entonces miran a la caja
@@ -1688,7 +1662,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `GET /cultivos/fotos/<id>` sirve cada una con el tipo guardado, `X-Content-Type-Options:
   nosniff` y `Cache-Control: private, max-age=31536000, immutable` (un id no se reutiliza),
   y pide sesión como el resto (401 sin ella); nunca sale un SVG ni un HTML. En el diario,
-  en los dos modos, salen como miniaturas (la misma imagen, con `width` y `height` fijados,
+  salen como miniaturas (la misma imagen, con `width` y `height` fijados,
   120 px de lado mayor y `loading="lazy"`) que enlazan a la foto entera, cada una con su
   «Borrar…» en dos pasos. No van en `anotaciones.csv`.
   **Miniaturas** (migración 33, `fotos.miniatura`): al elegir las fotos, el navegador hace
@@ -1706,7 +1680,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   caracteres como mucho (`src/lib/diario-filtro.ts`); salen como pastillas en el diario y
   cada una enlaza al diario filtrado por ella. Una etiqueta cumple la marca del hito de una
   transición de receta igual que si la dijera el texto (es el mismo campo, `hito_marca`).
-  **Galería** (sección «Fotos» de la pestaña Diario, `#galeria`, en los dos modos;
+  **Galería** (sección «Fotos» de la pestaña Diario, `#galeria`;
   `galeriaDeCultivo` en `src/lib/diario.ts` y `componentes/galeria-diario.tsx`): todas las
   fotos del cultivo de la más antigua a la más reciente (por el momento de su anotación y,
   dentro de ella, por el orden en que se subieron), en tramos por fase (las fases del
@@ -1730,7 +1704,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   el servidor (`buscarAnotaciones`): el texto se busca sin mayúsculas ni tildes en la
   anotación y en sus etiquetas, y las fechas son días de calendario de `SETOPS_TZ` con los
   dos extremos incluidos. Con filtro salen todas las que lo cumplen (hasta 200, de la más
-  reciente a la más antigua) en los dos modos. **`/cultivos/diario`** es lo mismo para
+  reciente a la más antigua). **`/cultivos/diario`** es lo mismo para
   todos los cultivos, en curso o cerrados, con el cultivo como filtro más («todas las
   incidencias de este año»); sin filtro enseña las 50 últimas. Lo de la papelera no sale.
   `rendimiento(cultivoId)` (`src/lib/cultivos.ts`) da, por oleada, las cosechas, los gramos,
@@ -1999,10 +1973,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   lo que le queda de bloqueo y por qué («Bloqueado 29 min: llegó a su tiempo máximo sin
   subir la humedad (¿depósito vacío?)»). Y el depósito sin agua de una caja con sensor de
   nivel (`fallos` con `deposito`/`sin_agua`): aviso «Depósito: El flotador no detecta
-  agua…» arriba en los dos modos, los atomizadores resaltados con «Apagado: el flotador no
+  agua…» arriba, los atomizadores resaltados con «Apagado: el flotador no
   detecta agua en el depósito; al rellenarlo vuelve solo en medio minuto», y desaparece
   solo cuando la estación vuelve a ver agua. Con sonda en el sustrato
-  (`sensores.sustrato`), la tarjeta de estado añade en los dos modos «Sustrato» y
+  (`sensores.sustrato`), la tarjeta de estado añade siempre «Sustrato» y
   «Sustrato frente al aire» (cuánto se separa de la temperatura de control); con la sonda
   caída, una raya y «sonda sin lectura», nunca su último valor. La gráfica de temperatura
   la dibuja como segunda serie, en raya y punto, con una leyenda en texto («Aire (línea
@@ -2186,7 +2160,7 @@ cada mes, según lo largo del tramo.
 ### Línea de vida de un cultivo
 
 La pestaña «Rendimiento y clima» de un cultivo (`/cultivos/<id>/rendimiento`) empieza por su
-**línea de vida** (sección `vida`, en los dos modos): toda su historia sobre un mismo eje de
+**línea de vida** (sección `vida`, en Rendimiento y clima): toda su historia sobre un mismo eje de
 tiempo, del inicio a hoy o al cierre, en bandas alineadas
 (`src/lib/linea-de-vida.ts` y `src/app/componentes/linea-de-vida.tsx`).
 
@@ -2496,7 +2470,7 @@ cosechado esa semana. Sale de las mismas cuentas que el clima de un cultivo
 (`estadisticasIntervalo`, `src/lib/estadisticas.ts`). Por defecto enseña la última semana
 completa; `?semana=AAAA-Www` (semana ISO, `2026-W48`) pide otra, con enlaces a la anterior y
 a la siguiente. No está en la cabecera: se llega desde **Sistema** y desde el grupo
-«Registro» del panel de cada estación en profundidad, y es igual en los dos modos.
+la subsección «Registro» de cada estación.
 
 **Envío.** Si hay algún canal de notificación configurado, los **lunes a las 08:00** de
 `SETOPS_TZ` la web manda por todos un mensaje de texto por estación con el resumen de la
@@ -2515,18 +2489,18 @@ nombre de cada estación, sus medias y lo que se ha cosechado.
 
 La sección **Placas** junta lo que la web sabe del hardware de cada estación, que antes
 estaba repartido entre «Ahora», «Instalación», «Probar las salidas» y «Cableado». Está en
-la barra lateral, en «Mantenimiento y configuración», y la pestaña Mantenimiento de cada
-estación enlaza a su ficha.
+la barra lateral, en «Estaciones», y la ficha de cada placa es la última subsección de su
+estación (pestaña «Placa»).
 
 - **`/placas`**: una tarjeta por estación con el modelo del chip, la IP, el firmware, el
   tiempo encendida, la señal WiFi con palabras además del número («−58 dBm (muy buena)»),
-  cuántos sensores responden y cuántas salidas tiene instaladas. En profundidad, además la
-  MAC, la red WiFi y el nombre mDNS.
-- **`/placas/<id>`**: la ficha, en seis bloques. **Placa**: lo de `GET /api/placa` (chip,
+  cuántos sensores responden y cuántas salidas tiene instaladas. La MAC, la red WiFi y el
+  nombre mDNS, en la ficha.
+- **`/placas/<id>`**: la ficha (subsección «Placa» de la estación, con todo el detalle), en seis bloques. **Placa**: lo de `GET /api/placa` (chip,
   red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
-  lazo); en profundidad, también los pines ocupados. **Sensores**: una fila por sensor
+  lazo) y los pines ocupados. **Sensores**: una fila por sensor
   (SHT45, SCD40, nivel del depósito y sonda del sustrato) con si está configurado, si se ha
-  detectado, su dirección I²C o su pin, su última lectura con la hora y, en profundidad, su
+  detectado, su dirección I²C o su pin, su última lectura con la hora, su
   número de serie y sus fallos desde el arranque; debajo, las direcciones I²C que contestan
   y no son de ningún sensor, y la **corrección de calibración del SHT45**
   (`/placas/<id>#correccion`, con la capacidad `correccion_sht45`): un formulario
@@ -2537,7 +2511,7 @@ estación enlaza a su ficha.
   «Salud») como pista para elegirla. La estación regula con el valor corregido y el
   histórico lo guarda así; el cambio queda como evento `ajustes` de la estación, que es lo
   que explica un escalón en la gráfica. **Salidas**: una fila por actuador con su pin, si está
-  instalada, qué hace ahora y por qué, en profundidad su polaridad y su PWM, y el enlace a
+  instalada, qué hace ahora y por qué, su polaridad y su PWM, y el enlace a
   «Probar las salidas». **Consumo de las salidas** (`#consumo`): la potencia de cada salida
   en vatios (el ventilador, a plena potencia) y el caudal de los atomizadores en ml/h, que la
   web guarda (tabla `consumo_salidas`, migración 27; la placa no los sabe) para estimar la
@@ -2598,7 +2572,7 @@ bloque, cómo ha ido en los últimos 30 días, solo con lo que la web ya guarda
   **fallos** y las **recuperaciones** (eventos `fallo_sensor_inicio` y `fallo_sensor_fin`
   del recolector), cuántos **huecos** hubo y el más largo. Un hueco es un rato de más de
   5 minutos sin ningún dato válido del sensor, vaya del último dato bueno al siguiente; el
-  que llega hasta ahora se marca «sigue». En profundidad, los tres más largos de cada
+  que llega hasta ahora se marca «sigue». Los tres más largos de cada
   sensor con su causa: el sensor no daba dato (con cuántas lecturas guardadas), o la web no
   recibió lecturas de la caja (apagada, sin red o la web parada). La fila **Bus I²C** cuenta
   los diagnósticos del bus (`sensor: "bus"`). Si la retención (`SETOPS_RETENCION_DIAS`) es
@@ -2800,8 +2774,12 @@ caído), las da de alta en una base SQLite temporal, compila la web si no hay co
 si `src/` es más nueva que ella y la sirve con `next start` (`SETOPS_DB` temporal,
 `SETOPS_MDNS=no`). Comprueba que `GET /api/salud` da 200, que la portada lista las
 estaciones conectadas, que el panel muestra humedad, CO₂ y temperatura y las cuatro gráficas,
-que el fallo del SHT45 sale como aviso y que una estación inexistente da 404. No necesita red
-exterior; al terminar cierra los procesos y borra los temporales. `npm test` no la ejecuta.
+que el fallo del SHT45 sale como aviso y que una estación inexistente da 404. Con las
+secciones y subsecciones (arriba), comprueba que cada sección de una caja o de un cultivo
+está en una sola subsección y que ninguna se queda vacía, las pestañas de la cabecera (con
+la suya marcada y ← y → en la anterior y la siguiente), una sola entrada por estación en la
+barra, y los paneles derechos que se abren por la URL (`?panel=anotar`, `?panel=nuevo`,
+`?panel=configurar`). No necesita red exterior; al terminar cierra los procesos y borra los temporales. `npm test` no la ejecuta.
 
 Además hay dos archivos que no usan el simulador en marcha, cada uno con su propia web:
 `tests/e2e/demostracion.e2e.ts` siembra la base temporal con `sembrar()` (20 días, el mismo
@@ -2821,20 +2799,21 @@ que entra y que la regla «tras la cosecha» de ese cultivo se dispara en la sig
 del motor. Nada depende de la hora ni de la zona de la máquina (pasa igual con `TZ=UTC`).
 `tests/e2e/clave.e2e.ts` arranca la web con `SETOPS_CLAVE` y comprueba la página de entrada,
 la redirección a `/entrar`, los 401 de la API, la copia y el CSV sin sesión, y que con una
-cookie de sesión firmada (`crearValorSesion`) todo se abre. Las páginas se piden con el modo
-explícito (`?vista=diario` o `?vista=profundo`).
+cookie de sesión firmada (`crearValorSesion`) todo se abre.
 `tests/e2e/accesibilidad.e2e.ts` es la **auditoría automática de accesibilidad**: recorre
 más de cuarenta pantallas (las de la barra, las de un cultivo y una caja, las de sistema,
-`/rapido`, `/pared` y `/entrar`) en los dos temas y los dos modos, y pasa por el HTML servido
-axe-core (dependencia de desarrollo, MPL-2.0; reglas de WCAG 2.2 A y AA y buenas prácticas)
+`/rapido`, `/pared` y `/entrar`; cada subsección una vez, y con su panel derecho abierto
+`/cultivos?panel=nuevo`, `/cultivos/<id>?panel=anotar` y `/graficas?panel=configurar`) en
+los dos temas, y pasa por el HTML servido axe-core (dependencia de desarrollo, MPL-2.0; reglas de WCAG 2.2 A y AA y buenas prácticas)
 sobre un DOM de jsdom (también de desarrollo) y unas reglas propias (`tests/e2e/auditoria.ts`:
 `id` únicos, referencias por `id` que existen, un `h1`, títulos sin saltos y tablas con
 cabeceras). No necesita navegador, así que corre siempre; sin estilos, el contraste y el
 tamaño de lo que se toca se miden aparte (abajo). Falla con cualquier fallo grave: lo que axe
 da por serio o crítico, las reglas de la lista `REGLAS_EXIGIDAS` y las propias.
 `tests/e2e/teclado.e2e.ts` usa el navegador (como el de abajo, se salta sin Chromium): los
-atajos (van, no actúan en un campo, se apagan en `/sistema`), la hoja de `?`, que el foco
-entra y vuelve en la hoja, la paleta y el panel derecho, «Saltar al contenido», el foco
+atajos (van, no actúan en un campo, se apagan en `/sistema`), las flechas ← y → de las
+pestañas (pasan de subsección, pero no en un campo de texto ni con el panel derecho abierto),
+la hoja de `?`, que el foco entra y vuelve en la hoja, la paleta y el panel derecho, «Saltar al contenido», el foco
 visible al tabular, el texto al 200 % sin desbordar, y axe-core sobre las páginas hidratadas
 con estilos (aquí sí con contraste) en los dos temas y con los modales abiertos.
 `tests/e2e/acciones-rapidas.e2e.ts` también usa **navegador**: Chromium por
@@ -2952,9 +2931,10 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/lib/fotos.ts`, `src/lib/fotos-formato.ts`, `src/app/componentes/campo-fotos.tsx`, `src/app/cultivos/fotos/[id]/` | Fotos de las anotaciones del diario: validación y guardado en la tabla `fotos`, reconocimiento del formato por el contenido, reducción y miniaturas en el navegador y la ruta que las sirve |
 | `src/lib/diario.ts`, `src/lib/diario-filtro.ts`, `src/app/componentes/galeria-diario.tsx`, `comparar-fotos.tsx`, `filtro-diario.tsx`, `campo-etiquetas.tsx`, `src/app/cultivos/diario/` | Diario como algo que se busca y se mira: filtro en la URL y búsqueda, etiquetas, galería con visor y evolución, comparación de dos fotos, clima en el momento de cada foto y el diario de todos los cultivos |
-| `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx`, `subnavegacion-cultivos.tsx` | Secciones de la cabecera y cuál es la actual, la página «Sistema», las migas y la subnavegación de Cultivos |
+| `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx` | La barra lateral: sus grupos, cuál es la actual y el orden propio arrastrable; la página «Sistema» y las migas |
+| `src/app/componentes/cabecera-seccion.tsx`, `teclas-pestanas.tsx`, `src/lib/secciones-web.ts` | La cabecera pegada de cada sección con las pestañas de sus subsecciones y las flechas ← → |
 | `src/app/componentes/enlace.tsx`, `espera-navegacion.tsx`, `esqueleto.tsx`, `boton-conmutador.tsx` | Señales de espera: el `Link` propio, el esqueleto al navegar y el botón de los conmutadores |
-| `src/lib/secciones-estacion.ts` | Lista única de las secciones del panel de una estación: grupo y nivel de cada una, orden, índice y pie del día a día |
+| `src/lib/secciones-estacion.ts`, `src/lib/secciones-cultivo.ts` | Listas únicas de las subsecciones y secciones de una estación y de un cultivo: grupo, subsección, orden y pestañas |
 | `src/app/estaciones/[id]/` | Panel de una estación con el histórico, el cambio de consignas y de ajustes, la calibración del CO₂, el mantenimiento (`acciones-mantenimiento.ts`), la actualización del firmware y los eventos (`eventos/`) |
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |

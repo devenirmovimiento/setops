@@ -25,6 +25,7 @@
 @import "./estilos/estructura/panel-estacion.css";
 @import "./estilos/estructura/panel-derecho.css";
 @import "./estilos/estructura/navegacion.css";
+@import "./estilos/estructura/cabecera-seccion.css";
 
 /* ==========================================================================
    4. Componentes. Piezas que se repiten entre páginas: tarjetas, avisos, medidas, botones,

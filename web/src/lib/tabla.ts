@@ -10,9 +10,9 @@
 //   pagina=<n>             desde 1
 //   por=<n>                filas por página, uno de los tamaños de la tabla
 // Lo que vale lo de por defecto no se escribe. Los enlaces conservan los demás parámetros de
-// la página (`vista`, `panel`, los de otra tabla…), igual que `enlaceVista` y el panel derecho.
+// la página (`vista`, `panel`, los de otra tabla…), igual que `enlaceCon` y el panel derecho.
 
-import { enlaceVista } from "./vista";
+import { enlaceCon } from "./vista";
 
 export type Sentido = "asc" | "desc";
 
@@ -180,7 +180,7 @@ export function enlaceTabla<F>(
   opciones: OpcionesTabla = {},
   ancla?: string,
 ): string {
-  return enlaceVista(ruta, { ...parametros, ...parametrosTabla(estado, columnas, opciones) }, undefined, ancla);
+  return enlaceCon(ruta, { ...parametros, ...parametrosTabla(estado, columnas, opciones) }, ancla);
 }
 
 /**

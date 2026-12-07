@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import Link from "./enlace";
-import { enlaceVista } from "@/lib/vista";
+import { enlaceCon } from "@/lib/vista";
 import { AsaAncho, CerrarConEscape, FocoPanel } from "./panel-derecho-cliente";
 
 export const PARAMETRO_PANEL = "panel";
@@ -29,7 +29,7 @@ function sinPanel(parametros: Parametros): Record<string, string | string[] | un
 
 /** Enlace de `ruta` con el panel `panel` abierto (o cerrado, con `null`), conservando lo demás. */
 export function enlacePanel(ruta: string, parametros: Parametros, panel: string | null): string {
-  return enlaceVista(ruta, { ...sinPanel(parametros), [PARAMETRO_PANEL]: panel ?? undefined });
+  return enlaceCon(ruta, { ...sinPanel(parametros), [PARAMETRO_PANEL]: panel ?? undefined });
 }
 
 /** Botón que abre un panel derecho sin moverse de sitio. */

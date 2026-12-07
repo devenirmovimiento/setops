@@ -4,6 +4,8 @@ import { VARIANTES, datosVariante, esVariante, type Variante } from "@/lib/cable
 import { COLORES_CABLE, NOTA_SERIGRAFIA, esquemaSvg } from "@/lib/cableado/svg";
 import { AVISO_PROPUESTA, tablaConexiones } from "@/lib/cableado/tabla";
 import { listarEstaciones } from "@/lib/estaciones";
+import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Migas } from "../componentes/migas";
 
 export const metadata: Metadata = { title: "Cableado" };
@@ -26,9 +28,14 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
   return (
     <>
       <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Cableado" }]} />
+      <CabeceraSeccion
+        titulo="Cableado de una caja"
+        pestanas={SUBSECCIONES_SISTEMA}
+        actual="cableado"
+        etiqueta="Subsecciones de Sistema"
+      />
 
       <section>
-        <h1>Cableado de una caja</h1>
         <p className="ayuda-seccion">
           Cómo se conectan el ESP32, los sensores, los MOSFET y las cargas de una estación. {NOTA_SERIGRAFIA}
         </p>

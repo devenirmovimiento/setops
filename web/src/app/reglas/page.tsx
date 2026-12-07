@@ -3,6 +3,7 @@ import Link from "@/app/componentes/enlace";
 import { fechaHora } from "@/lib/grafica";
 import { PLANTILLAS_REGLA, describirAccion, describirCondicion, listarReglas } from "@/lib/reglas";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Ayuda, Insignia, Seccion, Vacio } from "../componentes/compartidos";
 import { activar } from "./acciones";
 
@@ -19,13 +20,15 @@ export default function Reglas() {
   const zona = zonaHoraria();
   return (
     <>
-      <header className="cabecera-panel">
-        <h1>Reglas</h1>
-        <p className="resumen-portada">
-          Cuando pase algo en una caja o en un cultivo, crea una tarea, manda un aviso o anota en el diario. Una regla nunca
-          enciende ni apaga nada ni cambia consignas: el control vive en la caja y funciona sin la web.
-        </p>
-      </header>
+      <CabeceraSeccion
+        titulo="Reglas"
+        debajo={
+          <p className="resumen-portada">
+            Cuando pase algo en una caja o en un cultivo, crea una tarea, manda un aviso o anota en el diario. Una regla
+            nunca enciende ni apaga nada ni cambia consignas: el control vive en la caja y funciona sin la web.
+          </p>
+        }
+      />
 
       <Seccion
         id="lista"

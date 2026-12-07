@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { CATEGORIAS_INSUMO, buscarInsumo, listarMovimientos, textoCantidad, textoCoste } from "@/lib/inventario";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
 import { FormularioInsumo, FormularioMovimiento } from "../../componentes/formularios-inventario";
 import { Migas } from "../../componentes/migas";
@@ -36,16 +37,17 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
   return (
     <>
       <Migas niveles={[{ texto: "Inventario", href: "/inventario" }, { texto: insumo.nombre }]} />
-      <header className="cabecera-estacion" data-insumo={insumo.id}>
-        <div className="tarjeta-cabecera">
-          <h1>{insumo.nombre}</h1>
-          {insumo.retirado_en !== null ? (
+      <CabeceraSeccion
+        titulo={insumo.nombre}
+        data-insumo={String(insumo.id)}
+        junto={
+          insumo.retirado_en !== null ? (
             <Insignia tono="neutro">Retirado</Insignia>
           ) : insumo.falta ? (
             <Insignia tono="aviso">Por debajo del mínimo</Insignia>
-          ) : null}
-        </div>
-      </header>
+          ) : null
+        }
+      />
 
       <section id="datos" className="panel">
         <h2 className="solo-lector">Datos</h2>

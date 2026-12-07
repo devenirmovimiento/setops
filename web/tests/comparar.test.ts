@@ -4,7 +4,7 @@
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ListaCultivos } from "@/app/componentes/lista-cultivos";
 import CompararCultivos from "@/app/cultivos/comparar/page";
 import {
@@ -17,6 +17,13 @@ import {
 import { anotar, cerrarCultivo, crearCultivo, listarCultivos } from "@/lib/cultivos";
 import { db } from "@/lib/db";
 import { agregarHoras } from "@/lib/historico";
+
+// La cabecera de la sección lleva las flechas entre pestañas, que usan el router.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => "/cultivos/comparar",
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
 
 const ZONA = "Europe/Madrid";
 const HORA = 3600;

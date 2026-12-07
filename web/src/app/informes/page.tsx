@@ -19,6 +19,7 @@ import {
 } from "@/lib/informes";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "../componentes/clima-cultivo";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Migas } from "../componentes/migas";
 import { NoDisponible, Vacio } from "@/app/componentes/compartidos";
 
@@ -170,9 +171,9 @@ export default async function Informes({ searchParams }: { searchParams: Promise
   return (
     <>
       <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Informe semanal" }]} />
+      <CabeceraSeccion titulo="Informe semanal" />
 
       <section>
-        <h1>Informe semanal</h1>
         <p className="meta" data-semana={semana.clave}>
           Semana {semana.numero} de {semana.anio}, {rangoSemana(semana)}.
           {enCurso ? " Aún no ha terminado: cuenta lo que va de ella." : ""}

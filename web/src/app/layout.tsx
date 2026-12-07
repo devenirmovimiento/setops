@@ -5,7 +5,6 @@ import { AvisoDeLaAccion } from "./componentes/aviso-de-la-accion";
 import { AvisoNovedades } from "./componentes/aviso-novedades";
 import { BotonSalir } from "./componentes/boton-salir";
 import { ConmutadorTema } from "./componentes/conmutador-tema";
-import { ConmutadorVista } from "./componentes/conmutador-vista";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
@@ -17,7 +16,7 @@ import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { duracionDeposito } from "@/lib/mantenimiento";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
-import { COOKIE_ACTIVIDAD, COOKIE_BARRA, entradasNav, insigniaActividad, insigniaTareas, leerBarra } from "@/lib/navegacion";
+import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaTareas, leerBarra, leerOrdenNav, ordenarNav } from "@/lib/navegacion";
 import { CABECERA_RUTA, rutaSinBarra } from "@/lib/pared";
 import { resumenTareas } from "@/lib/tareas";
 import { cambiarBarra } from "./acciones";
@@ -25,7 +24,6 @@ import { BotonConmutador } from "./componentes/boton-conmutador";
 import { claveConfigurada } from "@/lib/sesion";
 import { haySesion } from "@/lib/sesion-servidor";
 import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
-import { COOKIE_VISTA, leerVista } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import "./globals.css";
 
@@ -69,9 +67,6 @@ export default async function Layout({ children }: { children: React.ReactNode }
     );
   }
   const tema = leerTema(almacen.get(COOKIE_TEMA)?.value);
-  // La preferencia del dispositivo (src/lib/vista.ts). El layout no ve el `?vista=` de la
-  // página: si lo contradice, la propia página lo dice con su franja.
-  const vista = leerVista(undefined, almacen.get(COOKIE_VISTA)?.value);
   const barra = leerBarra(almacen.get(COOKIE_BARRA)?.value);
   // Sin sesión en una web con contraseña (/entrar) no hay barra: no se dice ni qué cajas hay.
   const dentro = !claveConfigurada() || (await haySesion());
@@ -95,8 +90,16 @@ export default async function Layout({ children }: { children: React.ReactNode }
   if (actividad) {
     actividad.insignia = insigniaActividad(novedadesActividad(leerVisto(almacen.get(COOKIE_ACTIVIDAD)?.value), ahoraSegundos()));
   }
+  // El orden de la barra que eligió este dispositivo arrastrando (cookie), o el de fábrica.
+  let orden = null;
+  try {
+    orden = leerOrdenNav(decodeURIComponent(almacen.get(COOKIE_ORDEN_NAV)?.value ?? ""));
+  } catch {
+    // Una cookie mal codificada: el orden de fábrica.
+  }
+  const grupos = ordenarNav(entradas, orden);
   return (
-    <html lang="es" data-tema={atributoTema(tema)} data-vista={vista}>
+    <html lang="es" data-tema={atributoTema(tema)}>
       <body className={dentro ? (barra === "plegada" ? "con-barra barra-plegada" : "con-barra") : undefined}>
         <a className="saltar" href="#contenido">
           Saltar al contenido
@@ -124,9 +127,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
               </form>
             ) : null}
           </div>
-          {dentro ? <Navegacion entradas={entradas} /> : null}
+          {dentro ? <Navegacion entradas={entradas} grupos={grupos} /> : null}
           <div className="cabecera-pie">
-            <ConmutadorVista vista={vista} />
             <ConmutadorTema tema={tema} />
             <div className="acciones-cabecera">
               <BotonSalir />

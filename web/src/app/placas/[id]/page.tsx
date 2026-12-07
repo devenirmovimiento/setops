@@ -9,18 +9,17 @@ import { datosCorreccion } from "@/lib/correccion-sht45";
 import { buscarEstacion } from "@/lib/estaciones";
 import { leerPlaca } from "@/lib/placas";
 import { DIAS_SALUD, saludDeLaPlaca } from "@/lib/salud";
-import { rutaPagina } from "@/lib/secciones-estacion";
-import { comoVista, enlaceVista } from "@/lib/vista";
-import { vistaDePagina } from "@/lib/vista-servidor";
+import { pestanasEstacion, rutaPagina } from "@/lib/secciones-estacion";
+import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../../componentes/auto-refresco";
 import { EstadoConexion } from "../../componentes/avisos";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Migas } from "../../componentes/migas";
-import { FranjaVista, PieProfundidad } from "../../componentes/vista";
 import { FormularioCorreccion } from "../correccion";
 import { BloqueEsquema } from "../esquema";
 import { BloqueSalud } from "../salud";
-import { AvisosPlaca, BloquePlaca, BloqueSalidas, BloqueSensores, NotaSinFicha, OMITIDO_FICHA, rutaPlaca } from "../piezas";
+import { AvisosPlaca, BloquePlaca, BloqueSalidas, BloqueSensores, NotaSinFicha } from "../piezas";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +34,7 @@ function estacionPedida(id: string) {
 
 export async function generateMetadata({ params }: Pick<Parametros, "params">): Promise<Metadata> {
   const estacion = estacionPedida((await params).id);
-  return { title: estacion ? `${estacion.nombre} · Placas` : "Placa no encontrada" };
+  return { title: estacion ? `Placa · ${estacion.nombre} · Estaciones` : "Placa no encontrada" };
 }
 
 /**
@@ -47,15 +46,14 @@ export async function generateMetadata({ params }: Pick<Parametros, "params">): 
 export default async function FichaDePlaca({ params, searchParams }: Parametros) {
   const estacion = estacionPedida((await params).id);
   if (!estacion) notFound();
-  const parametros = await searchParams;
-  const vista = await vistaDePagina(parametros);
-  const vistaPedida = comoVista(parametros.vista) ?? undefined;
+  await searchParams;
+  // La ficha es una subsección de la estación (la última de sus pestañas): va todo.
+  const vista = "profundo" as const;
   const datos = await leerPlaca(estacion);
   const zona = zonaHoraria();
   const salud = saludDeLaPlaca(estacion.id, {
     sustratoInstalado: datos.sensores.find((s) => s.id === "sustrato")?.instalado ?? null,
   });
-  const ruta = rutaPlaca(estacion.id);
   // La corrección del SHT45: los ajustes salen de la caché del panel (una petición por
   // minuto como mucho) y la ayuda, de la comparación que ya calcula «Salud».
   const correccion = datosCorreccion(
@@ -67,24 +65,33 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
 
   return (
     <>
-      <Migas niveles={[{ texto: "Placas", href: "/placas" }, { texto: estacion.nombre }]} />
-      <FranjaVista vista={vista} ruta={ruta} />
+      <Migas
+        niveles={[
+          { texto: "Estaciones", href: "/estaciones" },
+          { texto: estacion.nombre, href: rutaPagina(estacion.id, "ahora") },
+          { texto: "Placa" },
+        ]}
+      />
 
-      <header className="cabecera-estacion titulo-seccion" data-placa={estacion.nombre}>
-        <div className="tarjeta-cabecera">
-          <h1>Placa de {estacion.nombre}</h1>
-          <EstadoConexion conexion={datos.conexion} />
-        </div>
-        <AutoRefresco segundos={5} datos={datos.ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
-      </header>
+      <CabeceraSeccion
+        className="cabecera-estacion"
+        data-placa={estacion.nombre}
+        titulo={estacion.nombre}
+        junto={
+          <>
+            <EstadoConexion conexion={datos.conexion} />
+            <AutoRefresco segundos={5} datos={datos.ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
+          </>
+        }
+        pestanas={pestanasEstacion(estacion.id)}
+        actual="placa"
+        etiqueta="Subsecciones de la estación"
+      />
 
       <AvisosPlaca avisos={datos.avisos} />
       <NotaSinFicha datos={datos} zona={zona} />
 
       <p className="acciones-fila enlaces-placa">
-        <Link href={enlaceVista(rutaPagina(estacion.id, "ahora"), {}, vistaPedida)}>Cómo está ahora la caja</Link>
-        <Link href={enlaceVista(rutaPagina(estacion.id, "mantenimiento"), {}, vistaPedida)}>Mantenimiento</Link>
-        <Link href={enlaceVista(rutaPagina(estacion.id, "configuracion"), {}, "profundo")}>Configuración</Link>
         <a href="#correccion">Corregir el SHT45</a>
         <a href="#consumo">Consumo de las salidas</a>
         <a href="#esquema">Su esquema de conexión</a>
@@ -92,8 +99,8 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
         <Link href="/cableado">Cableado de una caja</Link>
       </p>
 
-      <BloquePlaca datos={datos} vista={vista.vista} zona={zona} />
-      <BloqueSensores datos={datos} vista={vista.vista} zona={zona}>
+      <BloquePlaca datos={datos} vista={vista} zona={zona} />
+      <BloqueSensores datos={datos} vista={vista} zona={zona}>
         <h3 id="correccion">Corrección de calibración del SHT45</h3>
         {correccion.disponible ? (
           <FormularioCorreccion
@@ -109,13 +116,13 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
           <NoDisponible data-sin-correccion={correccion.motivo}>{correccion.texto}</NoDisponible>
         )}
       </BloqueSensores>
-      <BloqueSalidas datos={datos} vista={vista.vista} zona={zona} />
+      <BloqueSalidas datos={datos} vista={vista} zona={zona} />
       <Seccion
         id="consumo"
         titulo="Consumo de las salidas"
         className="bloque-placa"
         acciones={
-          <Link href={enlaceVista(rutaPagina(estacion.id, "historico"), { rango: "30d" }, "profundo", "actividad")} data-enlace-actividad>
+          <Link href={enlaceCon(rutaPagina(estacion.id, "historico"), { rango: "30d" }, "actividad")} data-enlace-actividad>
             Ver la actividad
           </Link>
         }
@@ -134,10 +141,8 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
           instaladas={Object.fromEntries(datos.salidas.map((s) => [s.id, s.instalada]))}
         />
       </Seccion>
-      <BloqueEsquema datos={datos} vista={vista.vista} zona={zona} />
-      <BloqueSalud salud={salud} nombre={estacion.nombre} vista={vista.vista} zona={zona} />
-
-      <PieProfundidad vista={vista.vista} omitido={OMITIDO_FICHA} ruta={ruta} />
+      <BloqueEsquema datos={datos} vista={vista} zona={zona} />
+      <BloqueSalud salud={salud} nombre={estacion.nombre} vista={vista} zona={zona} />
     </>
   );
 }

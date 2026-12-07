@@ -22,8 +22,9 @@ import {
   type PuntoClima,
   type Tablero,
 } from "@/lib/tablero-rendimiento";
-import { enlaceVista } from "@/lib/vista";
+import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { numero, SIN_DATO } from "../componentes/clima-cultivo";
 import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
 import { dias, InsigniaCultivo, porcentaje } from "../componentes/lista-cultivos";
@@ -59,12 +60,12 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
   const t = tableroRendimiento(peticion, zona, ahora_s);
   const fecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: zona });
   const enlace = (cambio: Partial<{ agrupar: Agrupacion; periodo: Periodo | null }>, ancla?: string) =>
-    enlaceVista(RUTA, { ...parametros, ...parametrosRendimiento({ ...peticion, ...cambio }) }, undefined, ancla);
+    enlaceCon(RUTA, { ...parametros, ...parametrosRendimiento({ ...peticion, ...cambio }) }, ancla);
 
   return (
     <>
+      <CabeceraSeccion titulo="Rendimiento" />
       <section>
-        <h1>Rendimiento</h1>
         <Ayuda>
           Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta, caja, linaje o lote de origen, con sus curvas
           de cosecha, el clima de la fructificación y cuándo vendrá la próxima oleada. Para ver un cultivo a fondo, su
@@ -138,7 +139,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
             ayuda={
               <Ayuda>
                 Cerrados y en curso. En los en curso, lo cosechado y la eficiencia son hasta hoy.{" "}
-                <a href={enlaceVista(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...peticion, agrupar: "especie", periodo: null }))} download data-csv-rendimiento>
+                <a href={enlaceCon(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...peticion, agrupar: "especie", periodo: null }))} download data-csv-rendimiento>
                   Descargar esta tabla en CSV
                 </a>{" "}
                 (con los mismos filtros).
@@ -245,7 +246,7 @@ function FiltrosRendimiento({ t }: { t: Tablero }) {
         Filtrar
       </button>
       {hayFiltrosRendimiento(filtros) ? (
-        <Link href={enlaceVista(RUTA, { agrupar: agrupar === "especie" ? undefined : agrupar, periodo: periodo ?? undefined })} data-quitar-filtro>
+        <Link href={enlaceCon(RUTA, { agrupar: agrupar === "especie" ? undefined : agrupar, periodo: periodo ?? undefined })} data-quitar-filtro>
           Quitar los filtros
         </Link>
       ) : null}

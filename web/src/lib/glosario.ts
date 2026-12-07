@@ -79,7 +79,7 @@ export const TERMINOS = [
     explicacion:
       "Junta temperatura y humedad en un solo número, que es lo que nota el cultivo: con la misma humedad, el aire más caliente seca más. La web lo calcula a partir de lo que mide el SHT45; la estación no regula por él.",
     usos: [
-      { texto: "Tarjeta de cada estación, en profundidad", href: "/estaciones" },
+      { texto: "Diagnóstico de cada estación", href: "/estaciones" },
       { texto: "Explorador de gráficas", href: "/graficas" },
     ],
   },
@@ -90,7 +90,7 @@ export const TERMINOS = [
       "La temperatura a la que el aire de la caja empezaría a condensar. Si queda a menos de 1 °C de la de dentro, se condensa agua en las paredes.",
     explicacion:
       "Lo calcula la web con la temperatura y la humedad. Cuando el punto de rocío se acerca a la temperatura, el aire está casi saturado: aparecen gotas en las paredes y en el sensor, que puede marcar 100 %.",
-    usos: [{ texto: "Tarjeta de cada estación, en profundidad", href: "/estaciones" }],
+    usos: [{ texto: "Diagnóstico de cada estación", href: "/estaciones" }],
   },
   {
     clave: "tiempo-maximo",
@@ -254,7 +254,7 @@ export const COMO_SE_HACE: readonly ComoSeHace[] = [
     id: "trasladar-un-cultivo",
     titulo: "Trasladar un cultivo a otra caja",
     pasos: [
-      "En el panel de inicio, arrástralo a otra caja con sitio; o abre el cultivo y, en profundidad, usa la sección «Caja».",
+      "En el panel de inicio, arrástralo a otra caja con sitio; o abre el cultivo y, en «Ajustes», usa la sección «Caja y traslado».",
       "Elige si debe mandar en la caja nueva: si manda, se lleva sus consignas.",
       "El cultivo conserva su diario, sus cosechas y el clima que vivió en cada caja.",
     ],
@@ -274,7 +274,7 @@ export const COMO_SE_HACE: readonly ComoSeHace[] = [
     id: "actualizar-el-firmware",
     titulo: "Actualizar el firmware de una estación",
     pasos: [
-      "Abre la estación, Mantenimiento, en profundidad: sección «Firmware».",
+      "Abre la estación, pestaña «Mantenimiento»: sección «Firmware».",
       "Si la web tiene una carpeta de firmware configurada, sale el botón para actualizar con un clic; si no, sube el archivo .bin a mano.",
       "La estación se reinicia y vuelve sola con sus consignas. Mira en «Registro» que el arranque fue bien.",
     ],
@@ -284,7 +284,7 @@ export const COMO_SE_HACE: readonly ComoSeHace[] = [
     id: "probar-las-salidas",
     titulo: "Probar las salidas",
     pasos: [
-      "Abre la estación, Mantenimiento, en profundidad: sección «Probar las salidas».",
+      "Abre la estación, pestaña «Mantenimiento»: sección «Probar las salidas».",
       "Elige un actuador y escribe la contraseña de actualización: se enciende unos segundos (5 como mucho los que calientan o mojan), uno cada vez.",
       "Sirve también con la caja fuera de servicio, para comprobar el cableado; no en pausa.",
     ],

@@ -3,7 +3,9 @@ import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
 import { TablaAtajos } from "@/app/componentes/atajos-teclado";
 import { tramoEn, type EstadoCiclo } from "@/lib/ciclo";
 import { PERFILES_PREDEFINIDOS } from "@/lib/perfiles";
+import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import type { ReactNode } from "react";
+import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Ayuda, Insignia, MensajeResultado, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
 import { FlujoReceta } from "@/app/componentes/flujo-receta";
 import { FormularioSalidas } from "@/app/componentes/formularios-cultivo";
@@ -12,7 +14,6 @@ import { GraficaExplorador } from "@/app/componentes/grafica-explorador";
 import { LineaDeVidaCultivo } from "@/app/componentes/linea-de-vida";
 import { Migas } from "@/app/componentes/migas";
 import { Minigrafica } from "@/app/componentes/minigrafica";
-import { NavLateral } from "@/app/componentes/nav-lateral";
 import { Resaltado } from "@/app/componentes/resaltado";
 import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
 import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
@@ -567,14 +568,18 @@ export default async function Catalogo({
 }) {
   const parametros = await searchParams;
   const panel = panelPedido(parametros);
-  const pestana = parametros.pestana === "fases" || parametros.pestana === "diario" ? parametros.pestana : "resumen";
 
   return (
     <>
       <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Catálogo de componentes" }]} />
+      <CabeceraSeccion
+        titulo="Catálogo de componentes"
+        pestanas={SUBSECCIONES_SISTEMA}
+        actual="componentes"
+        etiqueta="Subsecciones de Sistema"
+      />
 
       <section>
-        <h1>Catálogo de componentes</h1>
         <p className="ayuda-seccion">
           Las piezas que se repiten en la web, con sus variantes y con datos de ejemplo. Para quien toca el código:
           antes de escribir algo nuevo, mira si ya está aquí; y lo nuevo que sirva en más de una pantalla, añádelo.
@@ -1203,38 +1208,36 @@ export default async function Catalogo({
         id="pestanas"
         origen={
           <>
-            <code>NavLateral</code> (<code>nav-lateral.tsx</code>) dentro de <code>.barra-pestanas</code>: las
-            subpáginas de una estación o de un cultivo. Son enlaces, y la página sabe cuál es la actual: funcionan
-            sin JavaScript. A su derecha, <code>.botones-panel</code> con las acciones de la página.
+            <code>CabeceraSeccion</code> (<code>cabecera-seccion.tsx</code>): la cabecera de cada sección, con su
+            título, lo que va junto a él (<code>junto</code>), sus botones (<code>acciones</code>) y las pestañas de
+            sus subsecciones (<code>pestanas</code>, <code>actual</code>). La primera subsección es la del día a
+            día; las siguientes añaden profundidad; ← y → pasan de una a otra; se queda pegada arriba. Las
+            pestañas son enlaces y la página marca la suya: funcionan sin JavaScript. Las migas van fuera, encima.
+            Aquí, con <code>nivel=&#123;3&#125;</code> y <code>pegada=&#123;false&#125;</code> para enseñarla dentro
+            de la página (así ni se pega ni le quita las flechas a la de arriba).
           </>
         }
       >
-        <div className="barra-pestanas">
-          <NavLateral
+        <Ejemplo nombre="Con título, junto, una acción y tres pestañas">
+          <CabeceraSeccion
+            titulo="Cultivo de ejemplo"
+            nivel={3}
+            pegada={false}
+            junto={<Insignia tono="bien">En curso</Insignia>}
+            acciones={
+              <a href="#pestanas" className="boton secundario pequeno">
+                Una acción
+              </a>
+            }
+            pestanas={[
+              { id: "resumen", titulo: "Resumen", href: `${RUTA}#pestanas` },
+              { id: "fases", titulo: "Fases", href: `${RUTA}#panel-derecho` },
+              { id: "diario", titulo: "Diario", href: `${RUTA}#confirmacion` },
+            ]}
+            actual="resumen"
             etiqueta="Pestañas de ejemplo"
-            paginas={(
-              [
-                ["resumen", "Resumen"],
-                ["fases", "Fases"],
-                ["diario", "Diario"],
-              ] as const
-            ).map(([id, titulo]) => ({
-              id,
-              titulo,
-              href: `${RUTA}${id === "resumen" ? "" : `?pestana=${id}`}#pestanas`,
-              actual: id === pestana,
-              secciones: [],
-            }))}
           />
-          <span className="botones-panel">
-            <a href="#pestanas" className="boton secundario pequeno">
-              Una acción
-            </a>
-          </span>
-        </div>
-        <p className="meta" data-pestana-actual={pestana}>
-          Contenido de la pestaña «{pestana === "resumen" ? "Resumen" : pestana === "fases" ? "Fases" : "Diario"}».
-        </p>
+        </Ejemplo>
       </Pieza>
 
       <Pieza

@@ -466,13 +466,14 @@ describe("contraste de los estilos", () => {
     expect(layout).toContain(`color: "${variables.claro.get("fondo")}"`);
     expect(layout).toContain(`color: "${variables.oscuro.get("fondo")}"`);
   });
-  it("no hay opacidad sobre texto salvo en botones desactivados", () => {
+  it("no hay opacidad sobre texto salvo en botones desactivados y en la entrada de la barra que se está arrastrando", () => {
     const reglas = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /(^|;|\s)opacity:/.test(m[2]));
     // Las animaciones de entrada parten de transparente y acaban opacas (su único paso es
     // `from`): no dejan texto atenuado. Cualquier otro paso con opacidad sí cuenta.
     const deEntrada = (m: RegExpMatchArray) => /@keyframes [\w-]+$/.test(m[1].trim()) && /^\s*from\s*\{/.test(m[2]);
     const selectores = reglas.filter((m) => !deEntrada(m)).map((m) => m[1].trim());
-    expect(selectores).toEqual(["button:disabled", ".grafica .banda", ".grafica .actividad"]);
+    // La entrada de la barra lateral se atenúa solo mientras se arrastra: es un estado pasajero.
+    expect(selectores).toEqual(["button:disabled", ".grupo-nav li[data-arrastrada]", ".grafica .banda", ".grafica .actividad"]);
     expect(reglas.filter(deEntrada).map((m) => m[1].trim().replace(/^[\s\S]*@keyframes /, ""))).toEqual(["entrar", "aclarar"]);
   });
 });

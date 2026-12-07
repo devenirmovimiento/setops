@@ -2,9 +2,6 @@
 // (scripts/sembrar.ts): cultivos y su diario, rangos largos del histórico, exportación,
 // copia de seguridad, tema y API de lectura. Las estaciones de demostración apuntan a
 // puertos cerrados de 127.0.0.1: salen desconectadas y nada sale a la red.
-//
-// Las páginas se piden con el modo explícito (`?vista=diario` o `?vista=profundo`), como
-// pide la ola 11 de UX; hoy la web aún no lo lee y lo ignora.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
@@ -51,32 +48,30 @@ describe("web con una base sembrada", () => {
     expect(cuerpo).toMatchObject({ ok: true, estaciones: 2 });
   });
 
-  it("/cultivos lista el cultivo en curso y, en profundidad, el cerrado, con su estación y lo cosechado", async () => {
-    // En día a día solo los en curso, con su fase.
-    const diario = await html("/cultivos?vista=diario");
-    expect(diario).toContain('data-cultivo="Shiitake de demostración"');
-    expect(diario).toContain('data-fase="true"');
-    expect(diario).not.toContain('data-cultivo="Gírgola de demostración"');
-    for (const vista of ["profundo"]) {
-      const pagina = await html(`/cultivos?vista=${vista}`);
-      const tarjeta = (nombre: string) =>
-        new RegExp(`<tr[^>]*data-cultivo="${nombre}"[\\s\\S]*?</tr>`).exec(pagina)?.[0] ?? "";
-      const enCurso = tarjeta("Shiitake de demostración");
-      const cerrado = tarjeta("Gírgola de demostración");
-      expect(enCurso, `en curso (${vista})`).toContain(`href="/cultivos/${siembra.cultivos.enCurso}"`);
-      expect(enCurso).toContain(">en curso<");
-      expect(enCurso).toContain(">caja2</a>");
-      expect(cerrado, `cerrado (${vista})`).toContain(`href="/cultivos/${siembra.cultivos.cerrado}"`);
-      expect(cerrado).toContain(">cerrado<");
-      expect(cerrado).toContain(">caja1</a>");
-      expect(cerrado).toContain("1,57 kg");
-      // El que sigue en curso va primero.
-      expect(pagina.indexOf("Shiitake de demostración")).toBeLessThan(pagina.indexOf("Gírgola de demostración"));
-    }
+  it("/cultivos lista el cultivo en curso y «Todos», también el cerrado, con su estación y lo cosechado", async () => {
+    // La primera subsección, la del día a día: solo los en curso, con su fase.
+    const enCursoSolo = await html("/cultivos");
+    expect(enCursoSolo).toContain('data-cultivo="Shiitake de demostración"');
+    expect(enCursoSolo).toContain('data-fase="true"');
+    expect(enCursoSolo).not.toContain('data-cultivo="Gírgola de demostración"');
+    // «Todos»: los en curso y los cerrados.
+    const pagina = await html("/cultivos/todos");
+    const tarjeta = (nombre: string) => new RegExp(`<tr[^>]*data-cultivo="${nombre}"[\\s\\S]*?</tr>`).exec(pagina)?.[0] ?? "";
+    const enCurso = tarjeta("Shiitake de demostración");
+    const cerrado = tarjeta("Gírgola de demostración");
+    expect(enCurso, "en curso").toContain(`href="/cultivos/${siembra.cultivos.enCurso}"`);
+    expect(enCurso).toContain(">en curso<");
+    expect(enCurso).toContain(">caja2</a>");
+    expect(cerrado, "cerrado").toContain(`href="/cultivos/${siembra.cultivos.cerrado}"`);
+    expect(cerrado).toContain(">cerrado<");
+    expect(cerrado).toContain(">caja1</a>");
+    expect(cerrado).toContain("1,57 kg");
+    // El que sigue en curso va primero.
+    expect(pagina.indexOf("Shiitake de demostración")).toBeLessThan(pagina.indexOf("Gírgola de demostración"));
   });
 
   it("la página de un cultivo cerrado muestra sus datos y el diario completo", async () => {
-    const pagina = await cultivoEntero(siembra.cultivos.cerrado, "?vista=profundo");
+    const pagina = await cultivoEntero(siembra.cultivos.cerrado);
     expect(pagina).toContain("<title>Gírgola de demostración · Cultivos · setops</title>");
     expect(pagina).toMatch(/<span class="insignia insignia-neutro estado-cultivo">cerrado<\/span>/);
     // React separa los trozos de texto con comentarios <!-- -->: se quitan para comparar.
@@ -96,13 +91,13 @@ describe("web con una base sembrada", () => {
     expect(pagina).not.toContain("<h2>Cerrar el cultivo</h2>");
   });
 
-  it("la página del cultivo en curso dice el día y, en profundidad, ofrece cerrarlo", async () => {
-    const pagina = await cultivoEntero(siembra.cultivos.enCurso, "?vista=diario");
-    expect(pagina).toMatch(/<span class="insignia insignia-bien estado-cultivo">en curso<\/span>/);
-    expect(pagina.replaceAll("<!-- -->", "")).toMatch(/<dt>Día<\/dt><dd>\d+, desde el /);
-    expect(pagina).toContain("Primeras setas");
-    expect(pagina).not.toContain("<h2>Cerrar el cultivo</h2>");
-    expect(await cultivoEntero(siembra.cultivos.enCurso, "?vista=profundo")).toContain("<h2>Cerrar el cultivo</h2>");
+  it("la página del cultivo en curso dice el día en «Resumen» y ofrece cerrarlo en «Ajustes»", async () => {
+    const resumen = await html(rutaPaginaCultivo(siembra.cultivos.enCurso, "resumen"));
+    expect(resumen).toMatch(/<span class="insignia insignia-bien estado-cultivo">en curso<\/span>/);
+    expect(resumen.replaceAll("<!-- -->", "")).toMatch(/<dt>Día<\/dt><dd>\d+, desde el /);
+    expect(resumen).toContain("Primeras setas");
+    expect(resumen).not.toContain("<h2>Cerrar el cultivo</h2>");
+    expect(await html(rutaPaginaCultivo(siembra.cultivos.enCurso, "ajustes"))).toContain("<h2>Cerrar el cultivo</h2>");
   });
 
   for (const [rango, etiqueta] of [
@@ -111,7 +106,7 @@ describe("web con una base sembrada", () => {
   ] as const) {
     it(`el panel en ${etiqueta} dibuja las cuatro gráficas con datos de lecturas_hora`, async () => {
       const { id } = estacion("caja1");
-      const pagina = await html(`/estaciones/${id}/historico?rango=${rango}&vista=profundo`);
+      const pagina = await html(`/estaciones/${id}/historico?rango=${rango}`);
       const periodo = /<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
       expect(periodo).toMatch(new RegExp(`<a[^>]*aria-current="page"[^>]*>${etiqueta}</a>`));
       // Las cuatro de líneas; las barras por día son del bloque «Actividad».
@@ -130,7 +125,7 @@ describe("web con una base sembrada", () => {
   it("el mapa de calor y la distribución: desde el histórico y el cultivo, con leyenda, texto en cada celda y tabla", async () => {
     const { id } = estacion("caja1");
     // El histórico de la estación enlaza a los dos, con su caja puesta.
-    const historico = await html(`/estaciones/${id}/historico?rango=7d&vista=profundo`);
+    const historico = await html(`/estaciones/${id}/historico?rango=7d`);
     const enlace = (pagina: string, patron: string) => new RegExp(`<a [^>]*data-enlace-patron="${patron}"[^>]*>`).exec(pagina)?.[0] ?? "";
     expect(enlace(historico, "calor")).toContain(`href="/graficas?tipo=calor&amp;e=${id}&amp;`);
     expect(enlace(historico, "distribucion")).toContain(`href="/graficas?tipo=distribucion&amp;e=${id}&amp;`);
@@ -156,7 +151,7 @@ describe("web con una base sembrada", () => {
     expect(distribucion).toContain("Ver los datos en una tabla (tiempo en cada intervalo)");
 
     // Un cultivo: sus enlaces, y un histograma por fase.
-    const cultivo = await cultivoEntero(siembra.cultivos.cerrado, "?vista=profundo");
+    const cultivo = await cultivoEntero(siembra.cultivos.cerrado);
     expect(enlace(cultivo, "calor")).toContain(`href="/graficas?tipo=calor&amp;c=${siembra.cultivos.cerrado}&amp;`);
     expect(enlace(cultivo, "distribucion")).toContain(`href="/graficas?tipo=distribucion&amp;c=${siembra.cultivos.cerrado}&amp;`);
     const fases = (await html(`/graficas?tipo=distribucion&c=${siembra.cultivos.cerrado}&m=humedad&r=cultivo`)).replaceAll("<!-- -->", "");
@@ -167,7 +162,7 @@ describe("web con una base sembrada", () => {
   it("la actividad de las salidas: en el histórico, en el explorador y por cultivo, con lo estimado marcado", async () => {
     const caja1 = estacion("caja1");
     const caja2 = estacion("caja2");
-    const historico = (await html(`/estaciones/${caja1.id}/historico?rango=7d&vista=profundo`)).replaceAll("<!-- -->", "");
+    const historico = (await html(`/estaciones/${caja1.id}/historico?rango=7d`)).replaceAll("<!-- -->", "");
     expect(historico).toContain('id="actividad"');
     expect(historico).toMatch(/<tr data-salida-actividad="ventilador"><th scope="row">Ventilador<\/th>/);
     // caja1 tiene el consumo sembrado: estima, con su dato de partida.
@@ -176,7 +171,7 @@ describe("web con una base sembrada", () => {
     expect(historico).toContain("Energía estimada por día");
     expect(historico).toContain(`href="/graficas?tipo=actividad&amp;e=${caja1.id}&amp;`);
     // caja2 no: solo los tiempos y la invitación a ponerlo.
-    const otra = (await html(`/estaciones/${caja2.id}/historico?rango=7d&vista=profundo`)).replaceAll("<!-- -->", "");
+    const otra = (await html(`/estaciones/${caja2.id}/historico?rango=7d`)).replaceAll("<!-- -->", "");
     expect(otra).toContain("data-sin-consumo");
     expect(otra).toContain(`href="/placas/${caja2.id}#consumo"`);
 
@@ -222,19 +217,19 @@ describe("web con una base sembrada", () => {
   it("la cookie de tema pone data-tema en el HTML, y sin ella (o en auto) no lo lleva", async () => {
     const etiquetaHtml = (pagina: string) => /<html[^>]*>/.exec(pagina)?.[0] ?? "";
     for (const tema of ["claro", "oscuro"]) {
-      const pagina = await html("/?vista=diario", { headers: { cookie: `${COOKIE_TEMA}=${tema}` } });
+      const pagina = await html("/", { headers: { cookie: `${COOKIE_TEMA}=${tema}` } });
       expect(etiquetaHtml(pagina)).toContain(`data-tema="${tema}"`);
       // El conmutador marca el elegido.
       expect(pagina).toMatch(new RegExp(`<button[^>]*aria-pressed="true"[^>]*value="${tema}"|<button[^>]*value="${tema}"[^>]*aria-pressed="true"`));
     }
     for (const cookie of [`${COOKIE_TEMA}=auto`, `${COOKIE_TEMA}=otro`, ""]) {
-      const pagina = await html("/?vista=diario", cookie ? { headers: { cookie } } : {});
+      const pagina = await html("/", cookie ? { headers: { cookie } } : {});
       expect(etiquetaHtml(pagina), cookie || "sin cookie").not.toContain("data-tema");
     }
   });
 
   it("/cableado responde con su página", async () => {
-    const pagina = await html("/cableado?vista=profundo");
+    const pagina = await html("/cableado");
     expect(pagina).toMatch(/<title>[^<]+ · setops<\/title>/);
     expect(pagina).toContain("GPIO");
   });
@@ -254,7 +249,7 @@ describe("web con una base sembrada", () => {
   });
 
   it("el registro de eventos muestra lo sembrado: el corte y el fallo del SCD40", async () => {
-    const pagina = await html(`/estaciones/${estacion("caja2").id}/eventos?vista=profundo`);
+    const pagina = await html(`/estaciones/${estacion("caja2").id}/eventos`);
     expect(pagina).toContain("Vuelve a responder tras 3 h");
     expect(pagina).toContain("SCD40: El SCD40 no responde en 0x62");
   });

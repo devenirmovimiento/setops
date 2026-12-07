@@ -134,8 +134,11 @@ describe("página /especies", () => {
     }
   });
 
-  it("lleva la subnavegación de Cultivos con Especies marcada y un índice de las fichas", () => {
-    expect(html).toMatch(/<nav class="subnavegacion"[^>]*>[\s\S]*<a aria-current="page" href="\/especies">Especies<\/a>[\s\S]*?<\/nav>/);
+  it("lleva su propia cabecera de sección, sin pestañas, y un índice de las fichas", () => {
+    expect(html).toMatch(/<header class="cabecera-seccion[^"]*"[^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>Especies<\/h1>[\s\S]*?<\/header>/);
+    // Ya no es una subsección de Cultivos: ni pestañas ni la subnavegación de antes.
+    expect(html).not.toContain("data-pestanas");
+    expect(html).not.toContain('class="subnavegacion"');
     for (const e of ESPECIES) expect(html).toContain(`href="#${e.clave}"`);
   });
 });

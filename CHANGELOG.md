@@ -11,6 +11,22 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Navegación por secciones y subsecciones, sin el conmutador «Día a día / En profundidad»:
+  cada sección enseña primero lo necesario para el día a día y lleva lo demás a sus
+  subsecciones. Todas las secciones usan una cabecera reutilizable (`CabeceraSeccion`) que
+  se queda pegada arriba, con las pestañas de sus subsecciones; con las flechas ← y → se
+  pasa a la anterior o a la siguiente. Cada estación tiene una sola entrada en la barra
+  lateral, y lo que antes estaba en «Estaciones» y en «Mantenimiento y configuración» son
+  subsecciones suyas: Ahora, Histórico, Diagnóstico (nueva: dirección, MAC, firmware, VPD,
+  punto de rocío y diagnóstico de la placa), Mantenimiento, Configuración (con las plazas),
+  Registro y la ficha de su Placa. Un cultivo: Resumen, Diario, Fases, Rendimiento y clima y
+  Ajustes (con «Caja y traslado»). Cultivos: En curso y Todos (`/cultivos/todos`, con los
+  cerrados, comparar y el CSV), Diario, Comparar y Etiquetas. La barra lateral propone una
+  estructura nueva (Día a día, Cultivos, Estaciones y Gestión) y cada dispositivo la puede
+  reordenar arrastrando entradas y grupos, o con Alt+Mayús+↑/↓, con «Restablecer el orden»
+  para volver a la de fábrica (cookie `setops_orden_nav`). «Empezar un cultivo», «Anotar» y
+  la configuración del explorador de gráficas pasan al panel derecho, que solo se abre
+  cuando hace falta. Se van la cookie `setops_vista`, el parámetro `?vista=` y el atajo `M`.
 - Cierre de las olas 12 a 17: los datos de demostración (`npm run sembrar`) llenan las
   pantallas nuevas (receta con oleadas y un cultivo en su segunda vuelta, linaje, fotos,
   tareas de todos los tipos y urgencias, inventario con algo bajo mínimos, reglas con

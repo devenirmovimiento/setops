@@ -1,6 +1,6 @@
 // Cultivos y diario: altas, edición, cierre, anotaciones, totales, un solo cultivo en
 // curso por estación, la migración sobre una base existente, las marcas de las gráficas y
-// las páginas `/cultivos` y `/cultivos/<id>` en los dos modos de vista.
+// las páginas `/cultivos`, `/cultivos/todos` y `/cultivos/<id>` con sus subsecciones y sus paneles derechos.
 
 import { DatabaseSync } from "node:sqlite";
 import { createElement, type ReactNode } from "react";
@@ -37,21 +37,19 @@ import { crearCultivoConReceta } from "@/lib/recetas";
 import { programar } from "@/lib/programaciones";
 import { faseDelCultivo } from "@/lib/recetas";
 import {
-  ANOTACIONES_EN_DIARIO,
   SECCIONES_CULTIVO,
-  altaEnDiario,
+  enlaceAnotar,
   enlaceNuevoCultivo,
-  omitidoCultivo,
+  nivelDePaginaCultivo,
+  pestanasCultivo,
   seccionesCultivo,
   PAGINAS_CULTIVO,
-  paginasCultivo,
   rutaPaginaCultivo,
   rutaSeccionCultivo,
   type PaginaCultivo,
 } from "@/lib/secciones-cultivo";
-import { COOKIE_VISTA } from "@/lib/vista";
 
-// Las páginas leen la base compartida y la cookie del modo: aquí, la del test y un mapa.
+// Las páginas leen la base compartida y alguna cookie: aquí, la base del test y un mapa.
 const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, cookies: new Map<string, string>() }));
 vi.mock("@/lib/db", async (original) => ({
   ...(await original<typeof import("@/lib/db")>()),
@@ -320,56 +318,83 @@ describe("marcas de fase y cosecha en las gráficas", () => {
   });
 });
 
-describe("secciones de un cultivo por modo", () => {
+describe("secciones y subsecciones de un cultivo", () => {
   const ids = (secciones: readonly { id: string }[]) => secciones.map((s) => s.id);
 
-  it("día a día: resumen, anotar, cambios de fase y diario; en profundidad, todas y en el mismo orden", () => {
-    expect(ids(seccionesCultivo("diario"))).toEqual(["resumen", "estado", "anotar", "tareas", "caja", "galeria", "diario", "programadas", "vida", "micelio", "rendimiento"]);
-    expect(ids(seccionesCultivo("profundo"))).toEqual(ids(SECCIONES_CULTIVO));
-    const profundo = ids(seccionesCultivo("profundo"));
-    expect(profundo.filter((id) => ids(seccionesCultivo("diario")).includes(id))).toEqual(ids(seccionesCultivo("diario")));
-    expect(ids(seccionesCultivo("profundo", { cerrar: false, programadas: false }))).not.toContain("cerrar");
-  });
-
-  it("el pie nombra lo de profundidad y no lo que este cultivo ya enseña entero", () => {
-    expect(omitidoCultivo().map((o) => o.ancla)).toEqual(["caja", "diario", "programadas", "rendimiento", "clima", "cerrar", "editar", "borrar"]);
-    expect(omitidoCultivo({ cerrar: false, rendimiento: false }, { diario: true }).map((o) => o.ancla)).toEqual([
+  it("todas las secciones en su orden, sin «anotar»; las que este cultivo no tiene no salen", () => {
+    expect(ids(seccionesCultivo())).toEqual([
+      "resumen",
+      "estado",
+      "tareas",
       "caja",
+      "galeria",
+      "diario",
       "programadas",
+      "vida",
+      "micelio",
+      "rendimiento",
       "clima",
+      "traslado",
+      "cerrar",
       "editar",
       "borrar",
     ]);
-    // El pie de cada subpágina solo nombra lo suyo.
-    expect(omitidoCultivo({}, {}, "ajustes").map((o) => o.ancla)).toEqual(["cerrar", "editar", "borrar"]);
-    expect(omitidoCultivo({}, {}, "resumen").map((o) => o.ancla)).toEqual(["caja"]);
+    expect(ids(seccionesCultivo())).toEqual(ids(SECCIONES_CULTIVO));
+    // Anotar ya no es una sección: es el panel derecho.
+    expect(ids(SECCIONES_CULTIVO)).not.toContain("anotar");
+    const sin = ids(seccionesCultivo({ cerrar: false, programadas: false, traslado: false }));
+    expect(sin).not.toContain("cerrar");
+    expect(sin).not.toContain("programadas");
+    expect(sin).not.toContain("traslado");
   });
 
-  it("las subpáginas reparten todas las secciones; en día a día, Ajustes solo existe en profundidad", () => {
+  it("las subpáginas reparten todas las secciones; Resumen es la del día a día y las demás, la profundidad", () => {
     expect(PAGINAS_CULTIVO.map((p) => p.id)).toEqual(["resumen", "diario", "fases", "rendimiento", "ajustes"]);
-    for (const vista of ["diario", "profundo"] as const) {
-      expect(PAGINAS_CULTIVO.flatMap((p) => ids(seccionesCultivo(vista, {}, p.id)))).toEqual(ids(seccionesCultivo(vista)));
-    }
-    expect(paginasCultivo("diario").map((p) => [p.id, p.soloProfundo])).toEqual([
-      ["resumen", false],
-      ["diario", false],
-      ["fases", false],
-      ["rendimiento", false],
-      ["ajustes", true],
+    expect(PAGINAS_CULTIVO.flatMap((p) => ids(seccionesCultivo({}, p.id)))).toEqual(ids(SECCIONES_CULTIVO));
+    expect(Object.fromEntries(PAGINAS_CULTIVO.map((p) => [p.id, ids(seccionesCultivo({}, p.id))]))).toEqual({
+      resumen: ["resumen", "estado", "tareas", "caja"],
+      diario: ["galeria", "diario"],
+      fases: ["programadas"],
+      rendimiento: ["vida", "micelio", "rendimiento", "clima"],
+      ajustes: ["traslado", "cerrar", "editar", "borrar"],
+    });
+    expect(PAGINAS_CULTIVO.map((p) => [p.id, nivelDePaginaCultivo(p.id)])).toEqual([
+      ["resumen", "diario"],
+      ["diario", "profundo"],
+      ["fases", "profundo"],
+      ["rendimiento", "profundo"],
+      ["ajustes", "profundo"],
     ]);
-    // Sin cosechas, a Rendimiento y clima le queda en día a día la línea de vida.
-    expect(paginasCultivo("diario", { rendimiento: false }).find((p) => p.id === "rendimiento")?.secciones.map((x) => x.id)).toEqual(["vida", "micelio"]);
     expect(rutaPaginaCultivo(7, "resumen")).toBe("/cultivos/7");
     expect(rutaSeccionCultivo(7, "programadas")).toBe("/cultivos/7/fases");
+    expect(rutaSeccionCultivo(7, "traslado")).toBe("/cultivos/7/ajustes");
     expect(rutaSeccionCultivo(7, "borrar")).toBe("/cultivos/7/ajustes");
   });
 
-  it("el alta sale en día a día solo sin cultivos en curso, y su enlace fuerza el modo si hace falta", () => {
-    expect(altaEnDiario(0)).toBe(true);
-    expect(altaEnDiario(1)).toBe(false);
-    expect(enlaceNuevoCultivo()).toBe("/cultivos?vista=profundo#nuevo");
-    expect(enlaceNuevoCultivo(3)).toBe("/cultivos?estacion=3&vista=profundo#nuevo");
-    expect(enlaceNuevoCultivo(3, true)).toBe("/cultivos?estacion=3#nuevo");
+  it("las pestañas enlazan cada subpágina, sin las que se quedarían vacías", () => {
+    expect(pestanasCultivo(7).map((p) => [p.titulo, p.href])).toEqual([
+      ["Resumen", "/cultivos/7"],
+      ["Diario", "/cultivos/7/diario"],
+      ["Fases", "/cultivos/7/fases"],
+      ["Rendimiento y clima", "/cultivos/7/rendimiento"],
+      ["Ajustes", "/cultivos/7/ajustes"],
+    ]);
+    // Cerrado y sin cambios de fase, no hay nada en Fases.
+    expect(pestanasCultivo(7, { programadas: false, cerrar: false, traslado: false }).map((p) => p.id)).toEqual([
+      "resumen",
+      "diario",
+      "rendimiento",
+      "ajustes",
+    ]);
+  });
+
+  it("anotar abre el panel derecho del cultivo, y empezar uno, el de /cultivos, con la caja y el origen si se dan", () => {
+    expect(enlaceAnotar(7)).toBe("/cultivos/7?panel=anotar");
+    expect(enlaceAnotar(7, "cosecha")).toBe("/cultivos/7?panel=anotar&anotar=cosecha");
+    expect(enlaceNuevoCultivo()).toBe("/cultivos?panel=nuevo");
+    expect(enlaceNuevoCultivo(3)).toBe("/cultivos?panel=nuevo&estacion=3");
+    expect(enlaceNuevoCultivo(3, 5)).toBe("/cultivos?panel=nuevo&estacion=3&origen=5");
+    expect(enlaceNuevoCultivo(undefined, 5)).toBe("/cultivos?panel=nuevo&origen=5");
   });
 });
 
@@ -395,7 +420,7 @@ describe("fase de un cultivo en curso", () => {
   });
 });
 
-describe("páginas de cultivos en los dos modos", () => {
+describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
   type Busqueda = Record<string, string | string[] | undefined>;
 
   /** Un cultivo: una de sus subpáginas o, sin decir cuál, todas una detrás de otra. */
@@ -417,6 +442,12 @@ describe("páginas de cultivos en los dos modos", () => {
   async function listaCultivos(busqueda: Busqueda = {}): Promise<string> {
     const { default: Lista } = await import("@/app/cultivos/page");
     const nodo = (await Lista({ searchParams: Promise.resolve(busqueda) })) as ReactNode;
+    return renderToStaticMarkup(createElement("div", null, nodo));
+  }
+
+  async function todosLosCultivos(busqueda: Busqueda = {}): Promise<string> {
+    const { default: Todos } = await import("@/app/cultivos/todos/page");
+    const nodo = (await Todos({ searchParams: Promise.resolve(busqueda) })) as ReactNode;
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
 
@@ -511,169 +542,237 @@ describe("páginas de cultivos en los dos modos", () => {
     expect(await paginaCultivo(c.id, {}, "resumen")).toContain("Cultivo cerrado.");
   });
 
-  it("la sección Caja dice con quién comparte la caja y quién manda; en profundidad ofrece mandar y trasladar", async () => {
+  it("la sección Caja del resumen dice con quién comparte la caja y quién manda; mandar y trasladar, en Ajustes", async () => {
     const ahora = Math.floor(Date.now() / 1000);
     const a = crearCultivo(caja1, { nombre: "Bloque A", inicio: ahora - 5 * 86_400 }, db);
     const b = crearCultivo(caja1, { nombre: "Bloque B", inicio: ahora - 4 * 86_400 }, db);
     const caja = (html: string) => /<section id="caja"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    const traslado = (html: string) => /<section id="traslado"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
 
-    const delQueManda = caja(await paginaCultivo(a.id));
+    const delQueManda = caja(await paginaCultivo(a.id, {}, "resumen"));
     expect(delQueManda).toContain(`href="/cultivos/${b.id}"`);
     expect(delQueManda).toContain('data-manda="si"');
     expect(delQueManda).not.toContain('data-formulario="traslado"');
+    expect(delQueManda).not.toContain('data-formulario="mandar"');
+    // Remite a Ajustes para mandar o trasladar.
+    expect(delQueManda).toContain(`href="/cultivos/${a.id}/ajustes#traslado"`);
 
-    const delOtro = caja(await paginaCultivo(b.id, { vista: "profundo" }));
+    const delOtro = caja(await paginaCultivo(b.id, {}, "resumen"));
     expect(delOtro).toContain('data-manda="no"');
     expect(delOtro).toContain("En las consignas manda «Bloque A»");
-    expect(delOtro).toContain('data-formulario="mandar"');
-    expect(delOtro).toContain('data-formulario="traslado"');
+
+    // En Ajustes, «Caja y traslado»: mandar (si no manda ya) y trasladar.
+    const ajustesOtro = traslado(await paginaCultivo(b.id, {}, "ajustes"));
+    expect(ajustesOtro).toContain("<h2>Caja y traslado</h2>");
+    expect(ajustesOtro).toContain('data-formulario="mandar"');
+    expect(ajustesOtro).toContain('data-formulario="traslado"');
     // caja2 tiene plazas libres: se puede elegir como destino.
-    expect(delOtro).toMatch(/<option value="\d+">caja2<\/option>/);
-    // El que manda no tiene el botón de mandar.
-    expect(caja(await paginaCultivo(a.id, { vista: "profundo" }))).not.toContain('data-formulario="mandar"');
+    expect(ajustesOtro).toMatch(/<option value="\d+">caja2<\/option>/);
+    // El que manda no tiene el botón de mandar, pero sí el traslado.
+    const ajustesDelQueManda = traslado(await paginaCultivo(a.id, {}, "ajustes"));
+    expect(ajustesDelQueManda).not.toContain('data-formulario="mandar"');
+    expect(ajustesDelQueManda).toContain('data-formulario="traslado"');
 
     // Trasladado: lista las cajas por las que ha pasado, también ya cerrado.
     moverCultivo(b.id, caja2, ahora - 86_400, db);
-    const trasladado = caja(await paginaCultivo(b.id));
+    const trasladado = caja(await paginaCultivo(b.id, {}, "resumen"));
     expect(trasladado).toContain("sin compartirla");
     expect((/<ol class="estancias"[^>]*>([\s\S]*?)<\/ol>/.exec(trasladado)?.[1].match(/<li>/g) ?? []).length).toBe(2);
     cerrarCultivo(b.id, ahora, db);
-    const cerrado = await paginaCultivo(b.id, { vista: "profundo" });
+    const cerrado = await paginaCultivo(b.id);
     expect(caja(cerrado)).toContain("data-estancias");
-    expect(caja(cerrado)).not.toContain('data-formulario="traslado"');
-    // Uno cerrado que no se movió nunca no tiene la sección.
+    expect(caja(cerrado)).not.toContain("#traslado");
+    // Cerrado ya no se traslada: Ajustes no tiene la sección.
+    expect(secciones(cerrado)).not.toContain("traslado");
+    expect(cerrado).not.toContain('data-formulario="traslado"');
+    // Uno cerrado que no se movió nunca no tiene la sección Caja.
     cerrarCultivo(a.id, ahora, db);
-    expect(secciones(await paginaCultivo(a.id, { vista: "profundo" }))).not.toContain("caja");
+    expect(secciones(await paginaCultivo(a.id))).not.toContain("caja");
   });
 
-  it("un cultivo sin cookie va en día a día: anotar, pendientes y las 10 últimas; ni clima, ni cerrar, ni editar", async () => {
+  it("Resumen, el día a día: sus datos, cómo va, sus tareas y su caja; el botón «Anotar» y las pestañas en la cabecera", async () => {
     const c = sembrar();
-    const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "estado", "anotar", "tareas", "caja", "galeria", "diario", "programadas", "vida", "micelio", "rendimiento"]);
-    // Cada cosa en su subpágina, con sus pestañas.
-    expect(secciones(await paginaCultivo(c.id, {}, "resumen"))).toEqual(["resumen", "estado", "anotar", "tareas", "caja"]);
-    expect(secciones(await paginaCultivo(c.id, {}, "diario"))).toEqual(["galeria", "diario"]);
-    expect(secciones(await paginaCultivo(c.id, {}, "fases"))).toEqual(["programadas"]);
-    const ajustes = await paginaCultivo(c.id, {}, "ajustes");
-    expect(secciones(ajustes)).toEqual([]);
-    expect(ajustes).toContain("data-solo-profundo");
-    const pestanas = [...(/<nav class="nav-lateral"[^>]*>([\s\S]*?)<\/nav>/.exec(ajustes)?.[1] ?? "").matchAll(/<li data-pagina="([^"]+)"><a([^>]*)>([^<]+)</g)];
+    const html = await paginaCultivo(c.id, {}, "resumen");
+    expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "caja"]);
+    expect(html).toMatch(/<header class="cabecera-seccion[^"]*"[^>]*data-cabecera-seccion[\s\S]*?<h1>Gírgola de prueba<\/h1>/);
+    expect(html).toContain("<dt>Día</dt>");
+    expect(html).toContain("<dt>Cosechado</dt>");
+    expect(html).toMatch(/<dt>Eficiencia biológica<span class="termino-ayuda" data-ayuda-termino="eficiencia-biologica">/);
+    // «Anotar» abre el panel derecho; el formulario no se pinta hasta abrirlo.
+    expect(html).toContain(`<a class="boton pequeno" data-abre-panel="anotar" href="/cultivos/${c.id}?panel=anotar">Anotar</a>`);
+    expect(html).not.toContain("data-tipo-anotacion");
+    expect(html).not.toContain('class="panel-derecho"');
+    // Ni el diario, ni los cambios de fase, ni el rendimiento, ni el clima, ni los ajustes.
+    expect(html).not.toContain('id="anotacion-');
+    expect(html).not.toContain('name="perfil"');
+    expect(html).not.toContain("data-tabla-oleadas");
+    expect(html).not.toContain("Clima del cultivo</h2>");
+    expect(html).not.toContain("Cerrar el cultivo");
+    expect(html).not.toContain("Editar los datos del cultivo");
+    // Las pestañas: las cinco subsecciones, con Resumen marcada.
+    const pestanas = [...(/<nav class="pestanas"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "").matchAll(/<li data-pestana="([^"]+)"><a([^>]*)>([^<]+)</g)];
     expect(pestanas.map((m) => [m[3], /href="([^"]+)"/.exec(m[2])?.[1]])).toEqual([
       ["Resumen", `/cultivos/${c.id}`],
       ["Diario", `/cultivos/${c.id}/diario`],
       ["Fases", `/cultivos/${c.id}/fases`],
       ["Rendimiento y clima", `/cultivos/${c.id}/rendimiento`],
-      ["Ajustes", `/cultivos/${c.id}/ajustes?vista=profundo`],
+      ["Ajustes", `/cultivos/${c.id}/ajustes`],
     ]);
-    expect(pestanas.filter((m) => m[2].includes('aria-current="page"')).map((m) => m[1])).toEqual(["ajustes"]);
-    expect(ajustes).toMatch(/<li><a href="\/cultivos\/\d+">Gírgola de prueba<\/a><\/li><li><span aria-current="page">Ajustes<\/span>/);
-    // Rendimiento en día a día: el total y la última oleada, sin la tabla ni el gráfico.
-    expect(html).toMatch(/data-rendimiento-resumen="true">Cosechado: <strong>120 g<\/strong> en 1 cosecha · última oleada: <strong>la 1<\/strong>/);
-    expect(html).not.toContain("data-tabla-oleadas");
-    expect(html).not.toContain("data-barras-oleadas");
-    expect(html).toContain(`href="/cultivos/${c.id}/rendimiento?vista=profundo#rendimiento"`);
-    expect(html).toContain('data-oleada="1"');
-    expect(html).toContain("<h1>Gírgola de prueba</h1>");
-    expect(html).toContain("<dt>Día</dt>");
-    expect(html).toContain("<dt>Cosechado</dt>");
-    expect(html).toMatch(/<dt>Eficiencia biológica<span class="termino-ayuda" data-ayuda-termino="eficiencia-biologica">/);
-    // El formulario de anotar, sin el id de su sección (un solo id="anotar").
-    expect(html.match(/id="anotar"/g)).toHaveLength(1);
-    expect(html).toContain('name="tipo"');
-    // Solo el cambio de fase pendiente, sin el formulario de programar.
-    expect(html).toContain("Cambios de fase pendientes");
-    expect(html.match(/data-estado="/g)).toHaveLength(1);
-    expect(html).toContain('data-estado="pendiente"');
-    expect(html).not.toContain('name="perfil"');
-    expect(anotacionesPintadas(html)).toBe(ANOTACIONES_EN_DIARIO);
-    expect(html).toContain(`href="/cultivos/${c.id}/diario?vista=profundo#diario"`);
-    expect(html).not.toContain("Clima del cultivo</h2>");
-    expect(html).not.toContain("Cerrar el cultivo");
-    expect(html).not.toContain("Editar los datos del cultivo");
-    expect(html).not.toContain("data-indice");
-    // El pie enlaza a lo que falta, en profundidad.
-    expect(html).toMatch(/<p class="pie-profundidad"[^>]*>En profundidad hay además:/);
-    expect(html).toContain(`href="/cultivos/${c.id}/rendimiento?vista=profundo#clima"`);
-    expect(html).toContain(`href="/cultivos/${c.id}/ajustes?vista=profundo#cerrar"`);
-  });
-
-  it("con ?vista=profundo tiene todo: programaciones con su formulario, clima, diario entero, cerrar y editar", async () => {
-    const c = sembrar();
-    const html = await paginaCultivo(c.id, { vista: "profundo" });
-    expect(secciones(html)).toEqual(SECCIONES_CULTIVO.map((s) => s.id));
-    expect(html).toContain("Cambios de fase programados");
-    expect(html.match(/data-estado="/g)).toHaveLength(2);
-    expect(html).toContain('name="perfil"');
-    expect(html).toContain("Clima del cultivo</h2>");
-    expect(html).toContain("data-tabla-oleadas");
-    expect(html).toMatch(/<figure class="barras-oleadas"[^>]*><figcaption id="barras-oleadas-\d+">Gramos por oleada\. Oleada 1: 120 g\.<\/figcaption><svg[^>]*role="img"/);
-    expect(anotacionesPintadas(html)).toBe(16);
-    expect(html).not.toContain("data-diario-recortado");
-    expect(html).toContain("Cerrar el cultivo");
-    expect(html).toContain("Editar los datos del cultivo");
-    expect(html).toContain("Sí, borrar el cultivo");
+    expect(pestanas.filter((m) => m[2].includes('aria-current="page"')).map((m) => m[1])).toEqual(["resumen"]);
+    // Ni rastro del modo «día a día / en profundidad».
+    expect(html).not.toContain("vista=");
     expect(html).not.toContain("pie-profundidad");
-    // La URL manda sobre la preferencia: la franja ofrece volver al día a día.
-    expect(html).toContain('data-vista-forzada="profundo"');
-    // Con la cookie, lo mismo sin franja.
-    compartida.cookies.set(COOKIE_VISTA, "profundo");
-    const conCookie = await paginaCultivo(c.id);
-    expect(secciones(conCookie)).toEqual(SECCIONES_CULTIVO.map((s) => s.id));
-    expect(conCookie).not.toContain("data-vista-forzada");
+    expect(html).not.toContain("data-vista-forzada");
   });
 
-  it("un cultivo cerrado y con poco diario no anuncia en el pie lo que ya se ve", async () => {
+  it("las demás subsecciones llevan la profundidad: el diario entero, todos los cambios de fase, el rendimiento con el clima y los ajustes", async () => {
+    const c = sembrar();
+    const diario = await paginaCultivo(c.id, {}, "diario");
+    expect(secciones(diario)).toEqual(["galeria", "diario"]);
+    // Todas las anotaciones, sin recortar.
+    expect(anotacionesPintadas(diario)).toBe(16);
+    expect(diario).not.toContain("data-diario-recortado");
+    expect(diario).not.toContain("Ver todas las anotaciones");
+
+    const fases = await paginaCultivo(c.id, {}, "fases");
+    expect(secciones(fases)).toEqual(["programadas"]);
+    expect(fases).toContain("Cambios de fase programados");
+    // El aplicado y el pendiente, y el formulario para programar otro.
+    expect(fases.match(/data-estado="/g)).toHaveLength(2);
+    expect(fases).toContain('data-estado="aplicada"');
+    expect(fases).toContain('data-estado="pendiente"');
+    expect(fases).toContain('name="perfil"');
+
+    const rendimiento = await paginaCultivo(c.id, {}, "rendimiento");
+    expect(secciones(rendimiento)).toEqual(["vida", "micelio", "rendimiento", "clima"]);
+    expect(rendimiento).toMatch(/data-rendimiento-resumen="true">Cosechado: <strong>120 g<\/strong> en 1 cosecha · última oleada: <strong>la 1<\/strong>/);
+    expect(rendimiento).toContain("data-tabla-oleadas");
+    expect(rendimiento).toMatch(/<figure class="barras-oleadas"[^>]*><figcaption id="barras-oleadas-\d+">Gramos por oleada\. Oleada 1: 120 g\.<\/figcaption><svg[^>]*role="img"/);
+    expect(rendimiento).toContain("Clima del cultivo</h2>");
+
+    const ajustes = await paginaCultivo(c.id, {}, "ajustes");
+    expect(secciones(ajustes)).toEqual(["traslado", "cerrar", "editar", "borrar"]);
+    expect(ajustes).toContain("Cerrar el cultivo");
+    expect(ajustes).toContain("Editar los datos del cultivo");
+    expect(ajustes).toContain("Sí, borrar el cultivo");
+    expect(ajustes).toMatch(/<li data-pestana="ajustes"><a aria-current="page" href="\/cultivos\/\d+\/ajustes">Ajustes<\/a>/);
+    expect(ajustes).toMatch(/<li><a href="\/cultivos\/\d+">Gírgola de prueba<\/a><\/li><li><span aria-current="page">Ajustes<\/span>/);
+
+    for (const html of [diario, fases, rendimiento, ajustes]) {
+      expect(html).not.toContain("vista=");
+      expect(html).not.toContain("pie-profundidad");
+      expect(html).not.toContain("data-solo-profundo");
+    }
+  });
+
+  it("el formulario de anotar solo sale en el panel derecho (?panel=anotar), desde cualquier subsección, y en «Cosecha» con &anotar=cosecha", async () => {
+    const c = sembrar();
+    for (const p of PAGINAS_CULTIVO) {
+      const cerrado = await paginaCultivo(c.id, {}, p.id);
+      expect(cerrado, p.id).not.toContain("data-tipo-anotacion");
+      // El botón de la cabecera abre el panel sin salir de la subsección.
+      expect(cerrado, p.id).toContain(`data-abre-panel="anotar" href="${rutaPaginaCultivo(c.id, p.id)}?panel=anotar"`);
+      const abierto = await paginaCultivo(c.id, { panel: "anotar" }, p.id);
+      expect(abierto, p.id).toMatch(/<aside class="panel-derecho"[^>]*data-panel="anotar"/);
+      expect(abierto.match(/data-tipo-anotacion=/g), p.id).toHaveLength(1);
+      expect(abierto, p.id).toContain('data-tipo-anotacion="nota"');
+    }
+    const cosecha = await paginaCultivo(c.id, { panel: "anotar", anotar: "cosecha" }, "resumen");
+    expect(cosecha).toContain('data-tipo-anotacion="cosecha"');
+    expect(cosecha).toContain('id="peso-anotacion"');
+    // `anotar` sin el panel no pinta nada.
+    expect(await paginaCultivo(c.id, { anotar: "cosecha" }, "resumen")).not.toContain("data-tipo-anotacion");
+  });
+
+  it("un cultivo cerrado sin cambios de fase no tiene la pestaña Fases, ni cerrar ni trasladar", async () => {
     const ahora = Math.floor(Date.now() / 1000);
     const c = crearCultivo(caja1, { nombre: "Viejo", inicio: ahora - 30 * 86_400 }, db);
     anotar(c.id, { tipo: "nota", texto: "única", ts: ahora - 20 * 86_400 }, db);
     cerrarCultivo(c.id, ahora - 10 * 86_400, db);
     const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "estado", "anotar", "tareas", "galeria", "diario", "vida", "micelio"]);
+    expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "galeria", "diario", "vida", "micelio", "clima", "editar", "borrar"]);
     expect(html).toContain(`data-linea-de-vida="${c.id}"`);
-    expect(html).not.toContain("?vista=profundo#diario");
-    expect(html).not.toContain("?vista=profundo#cerrar");
-    expect(html).toContain("?vista=profundo#clima");
-    expect(secciones(await paginaCultivo(c.id, { vista: "profundo" }))).toEqual(["resumen", "estado", "anotar", "tareas", "galeria", "diario", "vida", "micelio", "clima", "editar", "borrar"]);
+    const resumen = await paginaCultivo(c.id, {}, "resumen");
+    expect([...resumen.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["resumen", "diario", "rendimiento", "ajustes"]);
   });
 
-  it("/cultivos sin cultivos en curso tiene el formulario de alta en los dos modos", async () => {
+  it("/cultivos sin cultivos en curso: el estado vacío abre el alta en el panel derecho y no enseña los cerrados", async () => {
     const ahora = Math.floor(Date.now() / 1000);
     const viejo = crearCultivo(caja1, { nombre: "Viejo", inicio: ahora - 30 * 86_400 }, db);
     cerrarCultivo(viejo.id, ahora - 10 * 86_400, db);
-    for (const busqueda of [{}, { vista: "profundo" }]) {
-      const html = await listaCultivos(busqueda);
-      expect(html, JSON.stringify(busqueda)).toContain('<section id="nuevo">');
-      expect(html).toMatch(/<select[^>]*name="estacion"/);
-      expect(html).not.toContain("data-empezar-cultivo");
-    }
-    // Los cerrados, solo en profundidad.
-    expect(await listaCultivos()).not.toContain('data-cultivo="Viejo"');
-    expect(await listaCultivos({ vista: "profundo" })).toContain('data-cultivo="Viejo"');
+    const html = await listaCultivos();
+    expect(html).toContain("Ninguna estación tiene un cultivo en curso.");
+    expect(html).toContain('href="/cultivos?panel=nuevo"');
+    expect(html).not.toContain('data-cultivo="Viejo"');
+    expect(html).not.toContain('<select');
+    expect(html).not.toContain('class="panel-derecho"');
+    // Las pestañas de Cultivos, con «En curso» marcada.
+    expect([...html.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["cultivos", "todos", "diario", "comparar", "etiquetas"]);
+    expect(html).toMatch(/<li data-pestana="cultivos"><a aria-current="page"/);
   });
 
-  it("/cultivos con uno en curso: en día a día la tarjeta con su fase y un botón al alta en profundidad", async () => {
+  it("/cultivos con uno en curso: la tabla con su fase y el botón de alta; ni cerrados, ni comparar, ni CSV", async () => {
     const ahora = Math.floor(Date.now() / 1000);
     const c = crearCultivo(caja1, { nombre: "Gírgola", inicio: ahora - 3 * 86_400 }, db);
     anotar(c.id, { tipo: "fase", texto: "Fructificación", ts: ahora - 86_400 }, db);
     const viejo = crearCultivo(caja2, { nombre: "Viejo", inicio: ahora - 30 * 86_400 }, db);
     cerrarCultivo(viejo.id, ahora - 10 * 86_400, db);
 
-    const diario = await listaCultivos({ estacion: String(caja2) });
-    expect(secciones(diario)).not.toContain("nuevo");
-    expect(diario).toMatch(/<tr[^>]*data-cultivo="Gírgola"[\s\S]*?<span data-fase="true">Fase: <strong>Fructificación<\/strong>, día 2\.<\/span>/);
-    expect(diario).toContain(`href="/cultivos?estacion=${caja2}&amp;vista=profundo#nuevo"`);
-    expect(diario).not.toContain('data-cultivo="Viejo"');
-    expect(diario).not.toContain('name="ids"');
-    expect(diario).not.toContain("cultivos.csv");
-    expect(diario).not.toContain("Cada cultivo es un lote");
-    expect(diario).toContain("pie-profundidad");
+    const html = await listaCultivos({ estacion: String(caja2) });
+    expect(html).toMatch(/<tr[^>]*data-cultivo="Gírgola"[\s\S]*?<span data-fase="true">Fase: <strong>Fructificación<\/strong>, día 2\.<\/span>/);
+    // El botón de la cabecera abre el panel y conserva la caja elegida.
+    expect(html).toMatch(new RegExp(`data-abre-panel="nuevo" href="/cultivos\\?estacion=${caja2}&amp;panel=nuevo">Empezar un cultivo</a>`));
+    expect(html).toContain("data-empezar-cultivo");
+    expect(html).not.toContain('class="panel-derecho"');
+    expect(html).not.toContain('data-cultivo="Viejo"');
+    expect(html).not.toContain('name="ids"');
+    expect(html).not.toContain("cultivos.csv");
+    expect(html).toContain('href="/cultivos/todos"');
+  });
 
-    const profundo = await listaCultivos({ vista: "profundo" });
-    expect(secciones(profundo)).toEqual(expect.arrayContaining(["nuevo", "cerrados", "comparar", "exportar"]));
-    expect(profundo).toContain("data-fase");
-    expect(profundo).toContain('data-cultivo="Viejo"');
-    expect(profundo).toContain('name="ids"');
-    expect(profundo).toContain("Cada cultivo es un lote");
-    expect(profundo).not.toContain("data-empezar-cultivo");
+  it("/cultivos?panel=nuevo abre el formulario de alta, con la estación y el origen pedidos ya elegidos", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    const origen = crearCultivo(caja1, { nombre: "Madre", inicio: ahora - 3 * 86_400 }, db);
+
+    const html = await listaCultivos({ panel: "nuevo" });
+    expect(html).toMatch(/<aside class="panel-derecho"[^>]*data-panel="nuevo"/);
+    // Sin pedir caja, con dos libres, no elige ninguna; tampoco origen.
+    expect(html).toMatch(/<select[^>]*name="estacion"[^>]*><option value="" disabled="" selected="">Elige una<\/option>/);
+    expect(html).toContain('data-origen="sin"');
+
+    const conOrigen = await listaCultivos({ panel: "nuevo", estacion: String(caja2), origen: String(origen.id) });
+    expect(conOrigen).toMatch(new RegExp(`<select[^>]*name="estacion"[\\s\\S]*?<option value="${caja2}"[^>]*selected=""[^>]*>caja2</option>`));
+    expect(conOrigen).toContain('data-origen="cultivo"');
+    expect(conOrigen).toMatch(new RegExp(`<select[^>]*name="origen_cultivo"[\\s\\S]*?<option value="${origen.id}"[^>]*selected=""[^>]*>Madre`));
+
+    // Un origen que no existe se ignora.
+    expect(await listaCultivos({ panel: "nuevo", origen: "999" })).toContain('data-origen="sin"');
+  });
+
+  it("/cultivos/todos: en curso y cerrados, las casillas y el formulario para comparar y los CSV", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    crearCultivo(caja1, { nombre: "Gírgola", inicio: ahora - 3 * 86_400 }, db);
+    const viejo = crearCultivo(caja2, { nombre: "Viejo", inicio: ahora - 30 * 86_400 }, db);
+    cerrarCultivo(viejo.id, ahora - 10 * 86_400, db);
+
+    const html = await todosLosCultivos();
+    expect(secciones(html)).toEqual(expect.arrayContaining(["en-curso", "cerrados", "comparar", "exportar"]));
+    expect(/<section[^>]*id="cerrados"[\s\S]*?<\/section>/.exec(html)![0]).toContain('data-cultivo="Viejo"');
+    expect(/<section[^>]*id="en-curso"[\s\S]*?<\/section>/.exec(html)![0]).toContain('data-cultivo="Gírgola"');
+    expect((html.match(/<input type="checkbox"[^>]*form="comparar-cultivos" name="ids"/g) ?? []).length).toBe(2);
+    expect(html).toMatch(/<form id="comparar-cultivos"[^>]*action="\/cultivos\/comparar" method="get"/);
+    expect(html).toContain('href="/cultivos/cultivos.csv"');
+    expect(html).toContain('href="/cultivos/anotaciones.csv"');
+    expect(html).toContain("Cada cultivo es un lote");
+    expect(html).toMatch(/<li data-pestana="todos"><a aria-current="page" href="\/cultivos\/todos">Todos<\/a>/);
+    // El alta no vive aquí.
+    expect(html).not.toContain('class="panel-derecho"');
+
+    // Con uno solo no hay nada que comparar.
+    db.prepare("DELETE FROM cultivos WHERE id = ?").run(viejo.id);
+    const solo = await todosLosCultivos();
+    expect(secciones(solo)).not.toContain("comparar");
+    expect(solo).not.toContain('name="ids"');
+    expect(secciones(solo)).toContain("exportar");
   });
 });

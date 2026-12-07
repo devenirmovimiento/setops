@@ -15,6 +15,7 @@ import {
 } from "@/lib/tareas";
 import { parametrosDeTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
 import { ListaTareas, PREFIJO_HECHAS, TablaTareasHechas } from "../componentes/tareas";
@@ -54,13 +55,15 @@ export default async function Tareas({
   const cuenta = (t: TipoTarea) => todas.filter((x) => x.tipo === t).length;
   return (
     <>
-      <header className="cabecera-panel">
-        <h1>Tareas</h1>
-        <p className="resumen-portada" data-resumen-tareas>
-        {textoResumenTareas(resumenTareas(ahora_s, zona))}. Lo que hay que hacer en los cultivos, el mantenimiento de las
-        cajas, las compras y la preparación de sustrato.
-        </p>
-      </header>
+      <CabeceraSeccion
+        titulo="Tareas"
+        debajo={
+          <p className="resumen-portada" data-resumen-tareas>
+            {textoResumenTareas(resumenTareas(ahora_s, zona))}. Lo que hay que hacer en los cultivos, el mantenimiento de
+            las cajas, las compras y la preparación de sustrato.
+          </p>
+        }
+      />
       <nav className="filtros-tareas" aria-label="Tipo de tarea">
         <Link href="/tareas" aria-current={tipo === undefined ? "page" : undefined}>
           {`Todas (${todas.length})`}

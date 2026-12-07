@@ -645,6 +645,8 @@ describe("página /graficas", () => {
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
   const figuras = (html: string) => html.split("<figure").slice(1);
+  // La línea de la cabecera con lo que se ve, de entrada (el CO₂, aparte: se pinta «co₂»).
+  const LO_QUE_SE_VE = /^Líneas en el tiempo · caja1, caja2 &lt;b&gt; · humedad relativa, temperatura, CO₂ · 24 h$/;
 
   beforeEach(async () => {
     vi.stubEnv("SETOPS_TZ", MADRID);
@@ -675,17 +677,24 @@ describe("página /graficas", () => {
     vi.unstubAllEnvs();
   });
 
-  it("de entrada: todas las cajas en la misma gráfica, una figura por magnitud, y el formulario lo refleja", async () => {
+  it("de entrada: todas las cajas en la misma gráfica, una figura por magnitud, y el panel «Configurar» lo refleja", async () => {
     const html = await pagina();
     expect(html).toContain("<h1>Gráficas</h1>");
-    expect(html).toMatch(/<form[^>]*action="\/graficas" method="get"/);
     expect(figuras(html).map((f) => /data-magnitud="([^"]+)"/.exec(f)?.[1])).toEqual(["humedad", "temperatura", "co2"]);
+    // El formulario no está en la página: lo abre el botón «Configurar» de la cabecera en el
+    // panel derecho, y la cabecera dice en una línea lo que se ve.
+    expect(html).not.toContain("<form");
+    expect(html).toMatch(/<a[^>]*href="\/graficas\?panel=configurar"[^>]*>Configurar<\/a>/);
+    expect(/<p data-lo-que-se-ve="true">([^<]*)<\/p>/.exec(html)?.[1]).toMatch(LO_QUE_SE_VE);
+    const panel = await pagina({ panel: "configurar" });
+    expect(panel).toMatch(/<aside class="panel-derecho"[^>]*data-panel="configurar"/);
+    expect(panel).toMatch(/<form[^>]*action="\/graficas" method="get"/);
     // Las dos cajas marcadas, y las magnitudes y el periodo que se ven.
-    expect(html).toMatch(new RegExp(`<input type="checkbox" name="e" checked="" value="${caja1}"/>`));
-    expect(html).toMatch(new RegExp(`<input type="checkbox" name="e" checked="" value="${caja2}"/>`));
-    expect([...html.matchAll(/<input type="checkbox" name="m" checked="" value="([^"]+)"/g)].map((m) => m[1])).toEqual(["humedad", "temperatura", "co2"]);
-    expect(html).toContain('<input type="radio" name="r" checked="" value="24h"/>');
-    expect(html).toContain('<input type="radio" name="modo" checked="" value="juntas"/>');
+    expect(panel).toMatch(new RegExp(`<input type="checkbox" name="e" checked="" value="${caja1}"/>`));
+    expect(panel).toMatch(new RegExp(`<input type="checkbox" name="e" checked="" value="${caja2}"/>`));
+    expect([...panel.matchAll(/<input type="checkbox" name="m" checked="" value="([^"]+)"/g)].map((m) => m[1])).toEqual(["humedad", "temperatura", "co2"]);
+    expect(panel).toContain('<input type="radio" name="r" checked="" value="24h"/>');
+    expect(panel).toContain('<input type="radio" name="modo" checked="" value="juntas"/>');
     // Cada caja, con su trazo y su marcador, dicho también en texto.
     const humedad = figuras(html)[0];
     expect(humedad).toContain('class="serie-explorador serie-e0"');
@@ -735,7 +744,7 @@ describe("página /graficas", () => {
     expect(html).toContain("<h3>Marcas del periodo</h3>");
     expect([...html.matchAll(/<li class="marca-(\w+)" data-marca="\1">/g)].map((m) => m[1])).toEqual(["fase", "nota"]);
 
-    const sin = await pagina({ marcas: "no", consigna: "no" });
+    const sin = await pagina({ marcas: "no", consigna: "no", panel: "configurar" });
     expect(sin).not.toContain("marca-explorador");
     expect(sin).not.toContain("Marcas del periodo");
     expect(sin).not.toContain('class="banda"');
@@ -766,7 +775,8 @@ describe("página /graficas", () => {
   });
 
   it("con un cultivo: sus cajas, toda su vida y el cultivo elegido en el formulario", async () => {
-    const html = await pagina({ c: String(cultivo) });
+    const html = await pagina({ c: String(cultivo), panel: "configurar" });
+    expect(/<p data-lo-que-se-ve="true">([^<]*)<\/p>/.exec(html)?.[1]).toContain("el cultivo «Gírgola»");
     expect(html).toContain("«Gírgola»: del 4 dic, 07:00 al 4 dic, 12:00");
     expect(html).toContain(`<option value="${cultivo}" selected="">Gírgola (caja1, en curso)</option>`);
     expect(html).toContain('<input type="radio" name="r" checked="" value="cultivo"/>');
@@ -777,10 +787,13 @@ describe("página /graficas", () => {
     expect(html).toContain("<title>Fase: Fructificación, 4 dic, 09:00</title>");
   });
 
-  it("sin estaciones ofrece el alta en vez del formulario", async () => {
+  it("sin estaciones ofrece el alta en vez del formulario, y ni el botón «Configurar» ni su panel", async () => {
     const { db } = await import("@/lib/db");
     db().exec("DELETE FROM estaciones");
-    const html = await pagina();
+    const html = await pagina({ panel: "configurar" });
+    expect(html).not.toContain("panel=configurar");
+    expect(html).not.toContain('class="panel-derecho"');
+    expect(html).not.toContain("data-lo-que-se-ve");
     expect(html).toContain("Todavía no hay ninguna estación dada de alta.");
     expect(html).not.toContain("<form");
     expect(html).not.toContain("<figure");

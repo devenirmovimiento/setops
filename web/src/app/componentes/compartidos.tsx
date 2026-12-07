@@ -72,7 +72,7 @@ export function MensajeResultado({
 
 /**
  * Ayuda de una sección: qué es y para qué sirve. No es un estado: para «no hay nada» está
- * `Vacio`. La `larga` solo sale en profundidad cuando la pantalla tiene modo (`vista`); sin
+ * `Vacio`. La `larga` no sale con `vista="diario"` (la subsección del día a día); sin
  * `vista`, sale siempre.
  */
 export function Ayuda({

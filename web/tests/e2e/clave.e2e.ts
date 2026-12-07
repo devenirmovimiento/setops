@@ -34,15 +34,16 @@ const conSesion = (valor = crearValorSesion(CLAVE)): RequestInit => ({
 
 describe("web con SETOPS_CLAVE", () => {
   it("sin sesión, las páginas llevan a /entrar recordando a dónde se iba", async () => {
-    const portada = await e.pedir("/?vista=diario", sinSeguir);
+    const portada = await e.pedir("/", sinSeguir);
     expect([303, 307, 308]).toContain(portada.status);
     expect(new URL(portada.headers.get("location")!, e.url).pathname).toBe("/entrar");
 
-    const panel = await e.pedir(`/estaciones/${estacionId}?vista=profundo`, sinSeguir);
+    // Con subsección y parámetros: `desde` los conserva.
+    const panel = await e.pedir(`/estaciones/${estacionId}/historico?rango=7d`, sinSeguir);
     expect([303, 307, 308]).toContain(panel.status);
     const destino = new URL(panel.headers.get("location")!, e.url);
     expect(destino.pathname).toBe("/entrar");
-    expect(destino.searchParams.get("desde")).toBe(`/estaciones/${estacionId}?vista=profundo`);
+    expect(destino.searchParams.get("desde")).toBe(`/estaciones/${estacionId}/historico?rango=7d`);
   });
 
   it("la página de entrada pide la contraseña y no la enseña", async () => {
@@ -73,7 +74,7 @@ describe("web con SETOPS_CLAVE", () => {
   });
 
   it("con sesión se ven las páginas y la copia, y /entrar lleva a la portada", async () => {
-    const portada = await e.pedir("/estaciones?vista=diario", conSesion());
+    const portada = await e.pedir("/estaciones", conSesion());
     expect(portada.status).toBe(200);
     expect(await portada.text()).toContain('data-estacion="caja1"');
 

@@ -1,29 +1,33 @@
-// La barra lateral de la web: sus grupos, sus entradas y cuál se marca para cada ruta. Sin
-// dependencias de React ni de Next: la usan la barra (componente cliente) y los tests.
+// La barra lateral de la web: sus grupos, sus entradas, cuál se marca para cada ruta y el
+// orden que le ha dado cada dispositivo. Sin dependencias de React ni de Next: la usan la
+// barra (componente cliente) y los tests.
 //
-// Los grupos separan lo que se hace a diario de lo que se toca de vez en cuando:
-// - «Cultivo»: el panel de los cultivos en marcha, la actividad (lo que ha pasado en todas
-//   las cajas y cultivos, src/lib/centro-actividad.ts), el flujo de fases, las tareas, el calendario, los cultivos (y, si son
-//   pocos, cada uno de los que están en curso), las recetas, las especies y el tablero de
-//   rendimiento.
-// - «Estaciones»: cómo está cada caja ahora y su histórico (lo que se mira para controlar), y
-//   el explorador de gráficas de todas ellas.
-// - «Mantenimiento y configuración»: el mantenimiento, la configuración y el registro de
-//   cada caja, el inventario de insumos, las reglas («cuando pase esto, haz esto»), las placas
-//   (el hardware de cada una), los informes y lo del sistema.
-// Cada estación sale dos veces, una en cada uno de los dos últimos: son sus dos mitades
-// (src/lib/secciones-estacion.ts).
+// La estructura que se propone (el orden de fábrica):
+// - «Día a día»: el panel de los cultivos en marcha, la actividad (lo que ha pasado en todas
+//   las cajas y cultivos, src/lib/centro-actividad.ts), las tareas y el calendario.
+// - «Cultivos»: los cultivos (y, si son pocos, cada uno de los que están en curso), el flujo
+//   de fases, las recetas, las especies y el tablero de rendimiento.
+// - «Estaciones»: todas las cajas y cada una (una sola entrada por caja: su control, su
+//   mantenimiento y su configuración son subsecciones de su página, src/lib/secciones-estacion.ts),
+//   el explorador de gráficas, las placas y las reglas.
+// - «Gestión»: el inventario de insumos, los informes y lo del sistema.
+//
+// Cada dispositivo puede reordenarla arrastrando (entradas y grupos, también de un grupo a
+// otro): el orden va en una cookie (`COOKIE_ORDEN_NAV`) para que el servidor la pinte ya
+// ordenada, y `ordenarNav` lo aplica sobre las entradas de ahora (las estaciones y cultivos
+// nuevos caen junto a sus vecinos de fábrica).
 
-export type GrupoNav = "cultivo" | "estaciones" | "mantenimiento";
+export type GrupoNav = "dia" | "cultivo" | "estaciones" | "gestion";
 
 export const GRUPOS_NAV: readonly { id: GrupoNav; titulo: string }[] = [
-  { id: "cultivo", titulo: "Cultivo" },
+  { id: "dia", titulo: "Día a día" },
+  { id: "cultivo", titulo: "Cultivos" },
   { id: "estaciones", titulo: "Estaciones" },
-  { id: "mantenimiento", titulo: "Mantenimiento y configuración" },
+  { id: "gestion", titulo: "Gestión" },
 ];
 
 export interface EntradaNav {
-  /** Único en la barra: `panel`, `cultivos`…, `estacion-3`, `mantenimiento-3`. */
+  /** Único en la barra: `panel`, `cultivos`…, `estacion-3`, `cultivo-7`. */
   id: string;
   texto: string;
   href: string;
@@ -39,17 +43,10 @@ export interface EntradaNav {
 /** Con menos cultivos en curso que estos, cada uno tiene su entrada en la barra. */
 export const CULTIVOS_EN_LA_BARRA = 5;
 
-const FIJAS_MANTENIMIENTO: readonly EntradaNav[] = [
-  { id: "inventario", texto: "Inventario", href: "/inventario", grupo: "mantenimiento" },
-  { id: "reglas", texto: "Reglas", href: "/reglas", grupo: "mantenimiento" },
-  { id: "placas", texto: "Placas", href: "/placas", grupo: "mantenimiento" },
-  { id: "informes", texto: "Informes", href: "/informes", grupo: "mantenimiento" },
-  { id: "sistema", texto: "Sistema", href: "/sistema", grupo: "mantenimiento" },
-];
-
 /**
- * Las entradas de la barra, en su orden, con las estaciones dadas de alta y los cultivos en
- * curso. Los cultivos salen, bajo «Cultivos», solo si son menos de `CULTIVOS_EN_LA_BARRA`.
+ * Las entradas de la barra, en el orden de fábrica, con las estaciones dadas de alta y los
+ * cultivos en curso. Los cultivos salen, bajo «Cultivos», solo si son menos de
+ * `CULTIVOS_EN_LA_BARRA`. Cada estación sale una sola vez.
  */
 export function entradasNav(
   estaciones: readonly { id: number; nombre: string }[] = [],
@@ -57,29 +54,170 @@ export function entradasNav(
 ): EntradaNav[] {
   const enLaBarra = cultivos.length < CULTIVOS_EN_LA_BARRA ? cultivos : [];
   return [
-    { id: "panel", texto: "Panel", href: "/", grupo: "cultivo" },
-    { id: "actividad", texto: "Actividad", href: "/actividad", grupo: "cultivo" },
-    { id: "flujo", texto: "Flujo de fases", href: "/flujo", grupo: "cultivo" },
-    { id: "tareas", texto: "Tareas", href: "/tareas", grupo: "cultivo" },
-    { id: "calendario", texto: "Calendario", href: "/calendario", grupo: "cultivo" },
+    { id: "panel", texto: "Panel", href: "/", grupo: "dia" },
+    { id: "actividad", texto: "Actividad", href: "/actividad", grupo: "dia" },
+    { id: "tareas", texto: "Tareas", href: "/tareas", grupo: "dia" },
+    { id: "calendario", texto: "Calendario", href: "/calendario", grupo: "dia" },
     { id: "cultivos", texto: "Cultivos", href: "/cultivos", grupo: "cultivo" },
     ...enLaBarra.map((c): EntradaNav => ({ id: `cultivo-${c.id}`, texto: c.nombre, href: `/cultivos/${c.id}`, grupo: "cultivo" })),
+    { id: "flujo", texto: "Flujo de fases", href: "/flujo", grupo: "cultivo" },
     { id: "recetas", texto: "Recetas", href: "/recetas", grupo: "cultivo" },
     { id: "especies", texto: "Especies", href: "/especies", grupo: "cultivo" },
     { id: "rendimiento", texto: "Rendimiento", href: "/rendimiento", grupo: "cultivo" },
     { id: "todas", texto: "Todas", href: "/estaciones", grupo: "estaciones" },
-    { id: "graficas", texto: "Gráficas", href: "/graficas", grupo: "estaciones" },
     ...estaciones.map((e): EntradaNav => ({ id: `estacion-${e.id}`, texto: e.nombre, href: `/estaciones/${e.id}`, grupo: "estaciones" })),
-    ...estaciones.map(
-      (e): EntradaNav => ({
-        id: `mantenimiento-${e.id}`,
-        texto: e.nombre,
-        href: `/estaciones/${e.id}/mantenimiento`,
-        grupo: "mantenimiento",
-      }),
-    ),
-    ...FIJAS_MANTENIMIENTO,
+    { id: "graficas", texto: "Gráficas", href: "/graficas", grupo: "estaciones" },
+    { id: "placas", texto: "Placas", href: "/placas", grupo: "estaciones" },
+    { id: "reglas", texto: "Reglas", href: "/reglas", grupo: "estaciones" },
+    { id: "inventario", texto: "Inventario", href: "/inventario", grupo: "gestion" },
+    { id: "informes", texto: "Informes", href: "/informes", grupo: "gestion" },
+    { id: "sistema", texto: "Sistema", href: "/sistema", grupo: "gestion" },
   ];
+}
+
+/** ¿La entrada es de una cosa concreta (una caja, un cultivo)? Llevan siglas en vez de icono. */
+export function esEntradaDeCosa(id: string): boolean {
+  return /^(estacion|cultivo)-\d+$/.test(id);
+}
+
+/* ---------- Orden propio de cada dispositivo ---------- */
+
+/** Cookie con el orden de la barra que ha elegido el dispositivo. */
+export const COOKIE_ORDEN_NAV = "setops_orden_nav";
+
+/** Un año, como el tema: es una preferencia de presentación. */
+export const DURACION_ORDEN_NAV_S = 365 * 24 * 60 * 60;
+
+/** El orden guardado: los grupos en su orden, cada uno con los `id` de sus entradas. */
+export type OrdenNav = { grupo: GrupoNav; entradas: string[] }[];
+
+/** Un grupo de la barra ya ordenado, con sus entradas. */
+export interface GrupoOrdenado {
+  id: GrupoNav;
+  titulo: string;
+  entradas: EntradaNav[];
+}
+
+const ES_GRUPO = new Set<string>(GRUPOS_NAV.map((g) => g.id));
+const ID_ENTRADA = /^[a-z]+(?:-\d+)?$/;
+
+/**
+ * Interpreta el valor de la cookie (`grupo:id,id|grupo:id…`, compacto para que quepa con
+ * muchas cajas). Lo que no se entiende se descarta: un valor roto es el orden de fábrica.
+ */
+export function leerOrdenNav(valor: unknown): OrdenNav | null {
+  if (typeof valor !== "string" || valor === "" || valor.length > 3000) return null;
+  const orden: OrdenNav = [];
+  const vistas = new Set<string>();
+  for (const parte of valor.split("|")) {
+    const [grupo, lista = ""] = parte.split(":");
+    if (!ES_GRUPO.has(grupo) || orden.some((g) => g.grupo === grupo)) continue;
+    const entradas: string[] = [];
+    for (const id of lista.split(",")) {
+      if (!ID_ENTRADA.test(id) || vistas.has(id)) continue;
+      vistas.add(id);
+      entradas.push(id);
+    }
+    orden.push({ grupo: grupo as GrupoNav, entradas });
+  }
+  return orden.length > 0 ? orden : null;
+}
+
+/** El valor de la cookie para un orden (lo inverso de `leerOrdenNav`). */
+export function escribirOrdenNav(orden: OrdenNav): string {
+  return orden.map((g) => `${g.grupo}:${g.entradas.join(",")}`).join("|");
+}
+
+/** El orden de unos grupos ya ordenados, para guardarlo. */
+export function ordenDe(grupos: readonly Pick<GrupoOrdenado, "id" | "entradas">[]): OrdenNav {
+  return grupos.map((g) => ({ grupo: g.id, entradas: g.entradas.map((e) => e.id) }));
+}
+
+/**
+ * Las entradas repartidas en sus grupos, en el orden guardado o, sin él, en el de fábrica.
+ * Del guardado se respeta todo lo que sigue existiendo; lo que no estaba (una caja o un
+ * cultivo nuevos, una entrada que trae una versión nueva de la web) se coloca detrás de la
+ * entrada que tiene delante en el orden de fábrica, esté donde esté ahora; si es la primera
+ * de su grupo, al principio de él. Los grupos que no estaban van al final. Una entrada
+ * movida a otro grupo cambia su `grupo`. Los grupos vacíos se quedan (son donde soltar).
+ */
+export function ordenarNav(entradas: readonly EntradaNav[], orden: OrdenNav | null = null): GrupoOrdenado[] {
+  const porId = new Map(entradas.map((e) => [e.id, e]));
+  const grupos: { id: GrupoNav; ids: string[] }[] = (orden ?? []).map((g) => ({
+    id: g.grupo,
+    ids: g.entradas.filter((id) => porId.has(id)),
+  }));
+  for (const g of GRUPOS_NAV) if (!grupos.some((x) => x.id === g.id)) grupos.push({ id: g.id, ids: [] });
+  const colocadas = new Set(grupos.flatMap((g) => g.ids));
+  entradas.forEach((e, i) => {
+    if (colocadas.has(e.id)) return;
+    const anterior = i > 0 && entradas[i - 1].grupo === e.grupo ? entradas[i - 1].id : null;
+    const donde = anterior ? grupos.find((g) => g.ids.includes(anterior)) : undefined;
+    if (donde && anterior) donde.ids.splice(donde.ids.indexOf(anterior) + 1, 0, e.id);
+    else grupos.find((g) => g.id === e.grupo)!.ids.unshift(e.id);
+    colocadas.add(e.id);
+  });
+  return grupos.map((g) => ({
+    id: g.id,
+    titulo: GRUPOS_NAV.find((x) => x.id === g.id)!.titulo,
+    entradas: g.ids.map((id) => ({ ...porId.get(id)!, grupo: g.id })),
+  }));
+}
+
+/**
+ * Mueve una entrada (`tipo: "entrada"`) o un grupo (`tipo: "grupo"`) delante de `antesDe`
+ * (otra entrada u otro grupo; `null`, al final). Una entrada se suelta en `grupo`. Devuelve
+ * los grupos nuevos; si el movimiento no tiene sentido, los mismos.
+ */
+export function moverEnNav(
+  grupos: readonly GrupoOrdenado[],
+  movimiento:
+    | { tipo: "entrada"; id: string; grupo: GrupoNav; antesDe: string | null }
+    | { tipo: "grupo"; id: GrupoNav; antesDe: GrupoNav | null },
+): GrupoOrdenado[] {
+  if (movimiento.tipo === "grupo") {
+    const g = grupos.find((x) => x.id === movimiento.id);
+    if (!g || movimiento.antesDe === movimiento.id) return [...grupos];
+    const resto = grupos.filter((x) => x.id !== movimiento.id);
+    const i = movimiento.antesDe === null ? resto.length : resto.findIndex((x) => x.id === movimiento.antesDe);
+    if (i < 0) return [...grupos];
+    return [...resto.slice(0, i), g, ...resto.slice(i)];
+  }
+  const { id, grupo, antesDe } = movimiento;
+  const entrada = grupos.flatMap((g) => g.entradas).find((e) => e.id === id);
+  if (!entrada || antesDe === id || !grupos.some((g) => g.id === grupo)) return [...grupos];
+  const sin = grupos.map((g) => ({ ...g, entradas: g.entradas.filter((e) => e.id !== id) }));
+  return sin.map((g) => {
+    if (g.id !== grupo) return g;
+    const i = antesDe === null ? g.entradas.length : g.entradas.findIndex((e) => e.id === antesDe);
+    const pos = i < 0 ? g.entradas.length : i;
+    return { ...g, entradas: [...g.entradas.slice(0, pos), { ...entrada, grupo }, ...g.entradas.slice(pos)] };
+  });
+}
+
+/**
+ * Para el teclado (Alt+Mayús+↑/↓ con el foco en una entrada): sube o baja la entrada un
+ * puesto; al pasar del borde de su grupo, entra en el de al lado. `null` si no se puede.
+ */
+export function desplazarEnNav(grupos: readonly GrupoOrdenado[], id: string, sentido: -1 | 1): GrupoOrdenado[] | null {
+  const gi = grupos.findIndex((g) => g.entradas.some((e) => e.id === id));
+  if (gi < 0) return null;
+  const g = grupos[gi];
+  const i = g.entradas.findIndex((e) => e.id === id);
+  if (sentido === -1 && i > 0) return moverEnNav(grupos, { tipo: "entrada", id, grupo: g.id, antesDe: g.entradas[i - 1].id });
+  if (sentido === 1 && i < g.entradas.length - 1) {
+    const despues = g.entradas[i + 2]?.id ?? null;
+    return moverEnNav(grupos, { tipo: "entrada", id, grupo: g.id, antesDe: despues });
+  }
+  const vecino = grupos[gi + sentido];
+  if (!vecino) return null;
+  // Al grupo de arriba entra por el final; al de abajo, por el principio.
+  return moverEnNav(grupos, { tipo: "entrada", id, grupo: vecino.id, antesDe: sentido === -1 ? null : (vecino.entradas[0]?.id ?? null) });
+}
+
+/** ¿El orden es el de fábrica? (Entonces no hace falta el botón de restablecerlo.) */
+export function esOrdenDeFabrica(grupos: readonly GrupoOrdenado[], entradas: readonly EntradaNav[]): boolean {
+  return escribirOrdenNav(ordenDe(grupos)) === escribirOrdenNav(ordenDe(ordenarNav(entradas)));
 }
 
 /** ¿La ruta es `base` o algo debajo de ella? (`/cultivos/3` sí; `/cultivosx` no). */
@@ -89,9 +227,8 @@ function bajo(ruta: string, base: string): boolean {
 
 /**
  * `id` de la entrada que se marca como actual para una ruta, o `null` si no es de ninguna
- * (`/entrar`, una que no existe). De una estación, su página y su histórico son de
- * «Estaciones»; lo demás que cuelga de ella (mantenimiento, configuración, registro, eventos
- * y quitar), de «Mantenimiento y configuración».
+ * (`/entrar`, una que no existe). Todo lo de una estación (sus subsecciones, sus eventos,
+ * quitarla y la ficha de su placa) marca su entrada.
  */
 export function entradaActiva(ruta: string | null | undefined, entradas: readonly Pick<EntradaNav, "id">[] = []): string | null {
   if (!ruta) return null;
@@ -113,24 +250,24 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   if (bajo(limpia, "/informes")) return "informes";
   if (bajo(limpia, "/inventario")) return "inventario";
   if (bajo(limpia, "/reglas")) return "reglas";
+  // La ficha de una placa es una subsección de su estación.
+  const placa = /^\/placas\/(\d+)(?:\/|$)/.exec(limpia);
+  if (placa) return `estacion-${placa[1]}`;
   if (bajo(limpia, "/placas")) return "placas";
   if (bajo(limpia, "/sistema") || bajo(limpia, "/cableado")) return "sistema";
   if (limpia === "/estaciones") return "todas";
-  const estacion = /^\/estaciones\/(\d+)(?:\/([^/]+))?/.exec(limpia);
-  if (estacion) {
-    const resto = estacion[2];
-    return resto === undefined || resto === "historico" ? `estacion-${estacion[1]}` : `mantenimiento-${estacion[1]}`;
-  }
+  // Todo lo que cuelga de una estación es de su única entrada.
+  const estacion = /^\/estaciones\/(\d+)(?:\/|$)/.exec(limpia);
+  if (estacion) return `estacion-${estacion[1]}`;
   return null;
 }
 
-/** El grupo de la entrada actual, para decir en qué parte de la web se está. */
+/** El grupo de fábrica de la entrada actual, para decir en qué parte de la web se está. */
 export function grupoActivo(ruta: string | null | undefined): GrupoNav | null {
   const id = entradaActiva(ruta);
   if (id === null) return null;
-  if (id.startsWith("estacion-") || id === "todas" || id === "graficas") return "estaciones";
-  if (id.startsWith("mantenimiento-") || id === "inventario" || id === "reglas" || id === "placas" || id === "informes" || id === "sistema") return "mantenimiento";
-  return "cultivo";
+  if (id.startsWith("estacion-")) return "estaciones";
+  return entradasNav().find((e) => e.id === id)?.grupo ?? "cultivo";
 }
 
 /**

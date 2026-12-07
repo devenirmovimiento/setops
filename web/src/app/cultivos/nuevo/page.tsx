@@ -34,10 +34,10 @@ import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { crearConAsistente } from "../acciones";
 import { Insignia, NoDisponible, Vacio } from "../../componentes/compartidos";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { CamposSustratoYGasto } from "../../componentes/campos-con-que";
 import { Migas } from "../../componentes/migas";
 import { BotonesPaso, PasosAsistente } from "../../componentes/pasos-asistente";
-import { SubnavegacionCultivos } from "../../componentes/subnavegacion-cultivos";
 import { VistaPreviaReceta } from "../../componentes/vista-previa-receta";
 
 export const dynamic = "force-dynamic";
@@ -92,15 +92,16 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <SubnavegacionCultivos actual="cultivos" />
       <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Empezar un cultivo" }]} />
-      <section className="asistente-cultivo" data-asistente={paso}>
-        <div className="titulo-seccion">
-          <h1>Empezar un cultivo</h1>
+      <CabeceraSeccion
+        titulo="Empezar un cultivo"
+        acciones={
           <Link href={enlaceNuevoCultivo(estado.estacion ?? undefined)} className="meta" data-alta-rapida>
             Alta rápida, en un solo formulario
           </Link>
-        </div>
+        }
+      />
+      <section className="asistente-cultivo" data-asistente={paso}>
         <PasosAsistente pasos={PASOS_ASISTENTE} actual={paso} enlace={(id) => rutaAsistente(estado, id as PasoAsistente)} etiqueta="Pasos para empezar un cultivo" />
         {errores.length > 0 || errorAlta ? (
           <div className="resultado resultado-mal" role="alert" data-errores-paso>
@@ -298,7 +299,7 @@ function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsis
       {llenas ? (
         <NoDisponible data-cajas-llenas>
           Todas las cajas tienen sus plazas ocupadas: cierra o traslada un cultivo, o dale más plazas a una caja en su
-          panel (Cultivo, en profundidad).
+          «Configuración» (Plazas).
         </NoDisponible>
       ) : null}
       <ul className="opciones-asistente">
