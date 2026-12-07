@@ -811,10 +811,10 @@ Respuesta `200`:
     "sustrato": { "instalado": false, "detectado": null, "conexion": "un_hilo", "pin": 4, "serie": null, "fallos": 0 }
   },
   "salidas": {
-    "atomizador_a": { "pin": 25, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null },
-    "atomizador_b": { "pin": 26, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null },
-    "ventilador": { "pin": 27, "instalado": true, "activo_bajo": false, "pwm": true, "canal": 0 },
-    "calentador": { "pin": 33, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null }
+    "atomizador_a": { "pin": 25, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null, "conmutador": "sin_declarar", "funcion": "humedad" },
+    "atomizador_b": { "pin": 26, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null, "conmutador": "sin_declarar", "funcion": "humedad" },
+    "ventilador": { "pin": 27, "instalado": true, "activo_bajo": false, "pwm": true, "canal": 0, "conmutador": "mosfet", "funcion": "extraccion" },
+    "calentador": { "pin": 33, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null, "conmutador": "sin_declarar", "funcion": "calor" }
   },
   "pines_reservados": [
     { "pin": 0, "uso": "boton_boot" },

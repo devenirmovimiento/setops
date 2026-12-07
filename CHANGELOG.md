@@ -684,6 +684,40 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.21.0. **Composición de la estación**: la placa sabe qué conmuta cada salida y la estación
+  se puede ampliar sin recompilar.
+  - **Relés y PWM**: cada salida declara su conmutador (`sin_declarar`, `mosfet`, `rele` o
+    `ssr`), aparte de su polaridad, en `GET` y `PUT /api/composicion` (capacidad
+    `composicion`; con la contraseña de actualización y reiniciando, como la polaridad). Solo
+    un MOSFET activo a nivel alto se regula por PWM: un relé activo a nivel alto (KY-019) ya
+    no puede recibir los 25 kHz del ventilador, que hasta ahora le llegaban si se bajaba su
+    potencia del 100 %. En el primer arranque la composición se deduce sin cambiar ningún
+    nivel de pin: lo activo a nivel bajo es un relé, el ventilador con la potencia por debajo
+    del 100 % un MOSFET y lo demás queda sin declarar. Se guarda en su propia clave de la NVS
+    (`compos`): un firmware anterior la ignora.
+  - **Pines y salidas añadidas** (`composicion_pines`, `salidas_extra`): el pin de cada salida,
+    del flotador, de la sonda y del bus I²C se cambia por la API, validado contra la DevKit de
+    38 pines; hasta 10 salidas (4 con PWM) de las funciones humedad, extracción, calor, luz,
+    recirculación y rellenado, cada una con su tiempo máximo, su pausa de seguridad, su
+    vigilancia de «sin efecto», su prueba y las demás salvaguardas de las de siempre. Las
+    cuatro de siempre siguen con sus ids. `ATOMIZADOR_POR_PULSO` pasa a ser un ajuste por
+    salida (`pin_pulso`). `actuadores.<id>.funcion` en `/api/estado`, y `pines` con los
+    libres en `/api/placa`. El TXT de mDNS recorta `capacidades` para no pasar de 255 bytes:
+    la lista completa está en `/api/info`.
+  - **Hora y luz** (`hora`, `luz`): la web pone la hora a la placa (`PUT /api/hora`, con el
+    próximo cambio de horario; la red de las estaciones no inicia conexiones), y la luz sigue
+    un horario guardado en la placa (`GET` y `PUT /api/funciones`), también con la web
+    parada. Sin hora queda apagada (motivo `sin_hora`); sigue encendida en la pausa de
+    mantenimiento y se apaga fuera de servicio; como mucho 20 h seguidas.
+  - **Recirculación** (`recirculacion`): un ventilador interior que mueve el aire un rato
+    cada cierto tiempo o mientras nebulizan los atomizadores, con el tiempo máximo del
+    ventilador.
+  - **Bomba de rellenado** (`rellenado`): rellena el depósito de los atomizadores cuando el
+    flotador dice que no hay agua; para con 2 s seguidos de agua, al agotar su tiempo máximo o
+    al perder el permiso, y respeta una pausa entre llenados. Si agota el tiempo sin que el
+    flotador diga agua, pasa de los llenados permitidos en un día o la placa se reinicia a
+    medio llenado, queda **bloqueada hasta que una persona la rearme**
+    (`POST /api/rellenado/rearmar`), también tras reiniciar. Sin flotador no enciende nunca.
 - 0.20.0. Corrección de calibración del SHT45: dos ajustes nuevos en `/api/ajustes`,
   `correccion_humedad_pct` (de −10 a 10 %) y `correccion_temperatura_c` (de −3 a 3 °C), con
   un decimal y 0 de fábrica, guardados en la NVS, y la capacidad `correccion_sht45`. Lo que
