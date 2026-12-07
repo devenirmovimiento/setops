@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { modoDemo } from "./demo";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { partesLocales, zonaHoraria } from "./zona-horaria";
 
@@ -43,6 +44,13 @@ export interface OpcionesCopia {
  * Linux se sigue leyendo por el descriptor) y, si eso falla, al terminar o cortar la descarga.
  */
 export async function respuestaCopia(opciones: OpcionesCopia = {}): Promise<Response> {
+  // En la demo no se entrega la base ni se hace un VACUUM por visita (el proxy ya da 403).
+  if (modoDemo()) {
+    return Response.json(
+      { error: "demo", mensaje: "En la demo no se descarga la copia de la base de datos." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   const db = opciones.db ?? dbCompartida();
   const zona = opciones.zona ?? zonaHoraria();
   const ahora_s = opciones.ahora_s ?? Date.now() / 1000;

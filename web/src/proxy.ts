@@ -8,9 +8,15 @@
 // `SETOPS_API_TOKEN`: una petición a esas rutas con `Authorization: Bearer` pasa sin cookie
 // y es la ruta quien comprueba el token. En cualquier otra ruta el `Bearer` no cuenta. El
 // calendario en iCal (`/api/v1/calendario.ics`) admite además el token en `?token=`.
+//
+// En modo demo (`SETOPS_DEMO`, src/lib/demo.ts) lo primero es otra cosa: toda petición que no
+// sea GET ni HEAD responde 403 sin llegar a Next, sin excepciones (todas las escrituras de la
+// web son acciones de servidor, que van por POST), y `GET /api/copia` también. No hay
+// contraseña: `claveConfigurada()` es `null` en demo.
 
 import { NextResponse, type NextRequest } from "next/server";
 import { rutaApiV1, traeBearerDeApi, traeTokenEnUrl } from "@/lib/api-v1-acceso";
+import { TEXTO_SOLO_LECTURA, metodoQueEscribe, modoDemo, rutaVetadaEnDemo } from "@/lib/demo";
 import { CABECERA_RUTA } from "@/lib/pared";
 import { COOKIE_SESION, RUTA_ENTRAR, claveConfigurada, respondeCon401, rutaLibre, sesionValida } from "@/lib/sesion";
 
@@ -25,7 +31,52 @@ function seguir(peticion: NextRequest): NextResponse {
   return NextResponse.next({ request: { headers: cabeceras } });
 }
 
+/** Página mínima del 403 de la demo, para un formulario enviado sin JavaScript. */
+function paginaSoloLectura(volver: string): string {
+  return `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Instancia de demostración · setops</title></head>
+<body style="font-family: system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5">
+<main><h1>Instancia de demostración</h1>
+<p>Aquí no se puede modificar nada: es una demo con datos de ejemplo y estaciones simuladas.</p>
+<p><a href="${volver}">Volver</a></p></main>
+</body></html>
+`;
+}
+
+/** A dónde vuelve «Volver»: la página de la que venía, si es de esta web; si no, la portada. */
+function rutaDeVuelta(peticion: NextRequest): string {
+  try {
+    const desde = new URL(peticion.headers.get("referer") ?? "");
+    if (desde.host === peticion.nextUrl.host) return encodeURI(decodeURI(desde.pathname + desde.search)).replace(/"/g, "%22");
+  } catch {
+    // sin cabecera o mal formada
+  }
+  return "/";
+}
+
+/**
+ * 403 de la demo: JSON para las acciones de servidor (cabecera `Next-Action`) y lo que pida
+ * JSON; una página HTML para lo demás (un formulario enviado sin JavaScript).
+ */
+function respuestaSoloLectura(peticion: NextRequest): NextResponse {
+  const cabeceras = { "Cache-Control": "no-store" };
+  const aceptado = peticion.headers.get("accept") ?? "";
+  if (peticion.headers.has("next-action") || aceptado.includes("json") || peticion.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "demo", mensaje: TEXTO_SOLO_LECTURA }, { status: 403, headers: cabeceras });
+  }
+  return new NextResponse(paginaSoloLectura(rutaDeVuelta(peticion)), {
+    status: 403,
+    headers: { ...cabeceras, "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
 export function proxy(peticion: NextRequest) {
+  if (modoDemo()) {
+    if (metodoQueEscribe(peticion.method) || rutaVetadaEnDemo(peticion.nextUrl.pathname)) return respuestaSoloLectura(peticion);
+    return seguir(peticion);
+  }
+
   const clave = claveConfigurada();
   if (!clave) return seguir(peticion);
 

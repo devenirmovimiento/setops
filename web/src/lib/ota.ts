@@ -18,6 +18,7 @@ import {
 } from "./api-estacion/ota";
 import { CAPACIDADES, VERSION_API, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
+import { TEXTO_SOLO_LECTURA, modoDemo } from "./demo";
 import { actualizarIdentidad, buscarEstacion, tieneCapacidad, type Estacion } from "./estaciones";
 import { anotarEvento, type NuevoEvento } from "./eventos";
 import type { Recolector } from "./recolector";
@@ -122,6 +123,8 @@ export async function actualizarFirmware(
   opciones: OpcionesActualizacion = {},
 ): Promise<ResultadoActualizacion> {
   const noEnviado = (mensaje: string): ResultadoActualizacion => ({ ok: false, mensaje, enviado: false });
+  // En la demo no se manda firmware a nadie (tampoco a las estaciones simuladas).
+  if (modoDemo()) return noEnviado(TEXTO_SOLO_LECTURA);
 
   const malArchivo = comprobarArchivoFirmware(archivo);
   if (malArchivo) return noEnviado(malArchivo);

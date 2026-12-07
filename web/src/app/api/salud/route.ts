@@ -6,6 +6,7 @@ import { estadoCopias } from "@/lib/copias-programadas";
 import { db } from "@/lib/db";
 import { MIGRACIONES } from "@/lib/db/migraciones";
 import { liderActual } from "@/lib/lider";
+import { VERSION_WEB } from "@/lib/novedades";
 import { RECURSO_RECOLECTOR, recolector } from "@/lib/recolector";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,8 @@ export function GET() {
     return Response.json(
       {
         ok,
+        // La versión que corre: el actualizador espera a verla para dar por buena una actualización.
+        version: VERSION_WEB,
         migraciones: { aplicadas, esperadas: MIGRACIONES.length },
         estaciones,
         ultimaLectura: ultima.ts,
@@ -42,7 +45,7 @@ export function GET() {
     );
   } catch (e) {
     return Response.json(
-      { ok: false, error: (e as Error).message },
+      { ok: false, version: VERSION_WEB, error: (e as Error).message },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }

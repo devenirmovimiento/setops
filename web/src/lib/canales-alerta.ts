@@ -8,6 +8,8 @@
 // Los valores de esas variables (direcciones, credenciales) no se escriben nunca en el
 // registro ni en los errores: solo el nombre de la variable y el del canal.
 
+import { modoDemo } from "./demo";
+
 export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas" | "regla";
 
 export interface Notificacion {
@@ -175,11 +177,15 @@ export function canalTelegram(token: string, chat: string): Canal {
   };
 }
 
-/** Canales configurados en el entorno y los avisos de lo que está a medias o no vale. */
+/**
+ * Canales configurados en el entorno y los avisos de lo que está a medias o no vale. En modo
+ * demo (src/lib/demo.ts), ninguno aunque haya variables: la demo no avisa a nadie.
+ */
 export function canalesDesdeEntorno(env: Record<string, string | undefined> = process.env): {
   canales: Canal[];
   avisos: string[];
 } {
+  if (modoDemo(env)) return { canales: [], avisos: [] };
   const canales: Canal[] = [];
   const avisos: string[] = [];
   const direccion = (nombre: string, crear: (url: URL) => Canal) => {

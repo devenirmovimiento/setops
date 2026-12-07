@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { exigirSesion } from "@/lib/sesion-servidor";
+import { exigirSesion, rechazarEnDemo } from "@/lib/sesion-servidor";
 import { motorAlertas } from "@/lib/alertas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { DireccionInvalida } from "@/lib/api-estacion/direccion";
@@ -121,6 +121,8 @@ export async function eliminar(datos: FormData): Promise<void> {
  * sea uno de los tres no cambia nada; «auto» borra la cookie y deja mandar al sistema.
  */
 export async function cambiarTema(datos: FormData): Promise<void> {
+  // Ni siquiera una cookie de presentación en la demo: ningún POST escribe (src/lib/demo.ts).
+  rechazarEnDemo();
   const valor = datos.get("tema");
   if (typeof valor !== "string" || !TEMAS.includes(valor as Tema)) return;
   const almacen = await cookies();
@@ -137,6 +139,8 @@ export async function cambiarTema(datos: FormData): Promise<void> {
  * la cookie del tema. No exige sesión: es solo una preferencia de presentación.
  */
 export async function cambiarBarra(datos: FormData): Promise<void> {
+  // Ni siquiera una cookie de presentación en la demo: ningún POST escribe (src/lib/demo.ts).
+  rechazarEnDemo();
   const valor = datos.get("barra");
   if (valor !== "abierta" && valor !== "plegada") return;
   const almacen = await cookies();
@@ -154,6 +158,8 @@ export async function cambiarBarra(datos: FormData): Promise<void> {
  * entonces no queda cookie.
  */
 export async function cambiarAtajos(datos: FormData): Promise<void> {
+  // Ni siquiera una cookie de presentación en la demo: ningún POST escribe (src/lib/demo.ts).
+  rechazarEnDemo();
   const valor = datos.get("atajos");
   if (valor !== "si" && valor !== "no") return;
   const almacen = await cookies();

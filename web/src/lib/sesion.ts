@@ -12,6 +12,7 @@
 // servidor (`sesion-servidor.ts`) y los tests.
 
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { modoDemo } from "./demo";
 
 export const COOKIE_SESION = "setops_sesion";
 export const DURACION_SESION_S = 30 * 24 * 3600;
@@ -32,8 +33,12 @@ const RUTAS_LIBRES = new Set([
   "/icono-512.png",
 ]);
 
-/** La contraseña configurada, o `null` si la web va sin contraseña (variable ausente o vacía). */
+/**
+ * La contraseña configurada, o `null` si la web va sin contraseña (variable ausente o vacía).
+ * En modo demo (src/lib/demo.ts) siempre `null`: se entra sin contraseña aunque esté puesta.
+ */
 export function claveConfigurada(entorno: Record<string, string | undefined> = process.env): string | null {
+  if (modoDemo(entorno)) return null;
   const clave = entorno.SETOPS_CLAVE;
   return clave && clave.length > 0 ? clave : null;
 }

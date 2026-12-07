@@ -1,0 +1,71 @@
+/* 5. Páginas · Promoción (`/` en modo demo, src/app/componentes/promocion.tsx): qué es setops,
+   una caja en vivo, cómo instalarlo y «Ver la demo». Sin barra lateral. */
+
+.promocion {
+  display: grid;
+  gap: var(--espacio-7);
+}
+
+.promocion-cabecera {
+  display: grid;
+  gap: var(--espacio-4);
+  padding-top: var(--espacio-6);
+}
+
+.promocion-cabecera h1 {
+  margin: 0;
+  font-size: var(--letra-grande);
+  line-height: 1.25;
+}
+
+.promocion-marca {
+  margin: 0;
+  color: var(--musgo);
+  font-weight: 700;
+  font-size: var(--letra-titulo);
+}
+
+.promocion-lema {
+  margin: 0;
+  color: var(--suave);
+}
+
+.promocion-rasgos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--espacio-5);
+}
+
+.promocion-rasgos li {
+  padding: var(--espacio-4) var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+}
+
+.promocion-rasgos h3 {
+  margin: 0 0 var(--espacio-2);
+}
+
+.promocion-rasgos p {
+  margin: 0;
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.promocion-ordenes {
+  margin: 0;
+  padding: var(--espacio-4) var(--espacio-5);
+  overflow-x: auto;
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+  border: 1px solid var(--borde);
+}
+
+.promocion-pie {
+  margin: 0;
+  text-align: center;
+}

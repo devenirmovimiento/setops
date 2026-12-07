@@ -5,6 +5,15 @@
 # recolector, que sondea las estaciones y guarda el histórico sin necesidad de navegador.
 set -eu
 
+# Modo demo (SETOPS_DEMO, web/README.md «Modo demo»): la web usa su propia base desechable en
+# la carpeta temporal y no mira SETOPS_DB ni DATABASE_URL; no hay volumen que comprobar.
+case "$(printf '%s' "${SETOPS_DEMO:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')" in
+  si|sí|1|true)
+    echo "[setops] Modo demo: base desechable propia, sembrada al arrancar; SETOPS_DB y DATABASE_URL se ignoran."
+    exec "$@"
+    ;;
+esac
+
 ruta="${SETOPS_DB:-}"
 if [ -z "$ruta" ]; then
   case "${DATABASE_URL:-}" in

@@ -3,7 +3,10 @@ import { cookies, headers } from "next/headers";
 import Link from "@/app/componentes/enlace";
 import { AvisoDeLaAccion } from "./componentes/aviso-de-la-accion";
 import { AvisoNovedades } from "./componentes/aviso-novedades";
+import { AvisoVersion } from "./componentes/aviso-version";
 import { BotonSalir } from "./componentes/boton-salir";
+import { GuardaDemo } from "./componentes/guarda-demo";
+import { LeyendaDemo } from "./componentes/leyenda-demo";
 import { ConmutadorTema } from "./componentes/conmutador-tema";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
@@ -18,6 +21,7 @@ import { duracionDeposito } from "@/lib/mantenimiento";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
 import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaTareas, leerBarra, leerOrdenNav, ordenarNav } from "@/lib/navegacion";
 import { CABECERA_RUTA, rutaSinBarra } from "@/lib/pared";
+import { modoDemo, rutaInicio } from "@/lib/demo";
 import { resumenTareas } from "@/lib/tareas";
 import { cambiarBarra } from "./acciones";
 import { BotonConmutador } from "./componentes/boton-conmutador";
@@ -54,11 +58,17 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // (el enlace del panel es un <a> normal), porque al navegar dentro de la web el layout no
   // se vuelve a pintar.
   const ruta = (await headers()).get(CABECERA_RUTA);
-  if (rutaSinBarra(ruta)) {
+  // Modo demo (src/lib/demo.ts): `data-demo` en <html>, la leyenda fija arriba en las dos
+  // ramas, la guarda de los botones que escriben y la portada (la promoción) sin barra.
+  const demo = modoDemo();
+  const atributosDemo = demo ? { "data-demo": "" } : {};
+  if (rutaSinBarra(ruta) || (demo && ruta === "/")) {
     const temaPared = leerTema(almacen.get(COOKIE_TEMA)?.value);
     return (
-      <html lang="es" data-tema={atributoTema(temaPared)}>
+      <html lang="es" data-tema={atributoTema(temaPared)} {...atributosDemo}>
         <body className="sin-barra">
+          {demo ? <LeyendaDemo /> : null}
+          {demo ? <GuardaDemo /> : null}
           <main id="contenido" tabIndex={-1}>
             {children}
           </main>
@@ -99,15 +109,16 @@ export default async function Layout({ children }: { children: React.ReactNode }
   }
   const grupos = ordenarNav(entradas, orden);
   return (
-    <html lang="es" data-tema={atributoTema(tema)}>
+    <html lang="es" data-tema={atributoTema(tema)} {...atributosDemo}>
       <body className={dentro ? (barra === "plegada" ? "con-barra barra-plegada" : "con-barra") : undefined}>
         <a className="saltar" href="#contenido">
           Saltar al contenido
         </a>
+        {demo ? <LeyendaDemo /> : null}
         {/* La barra lateral: a la izquierda en pantallas anchas; arriba, plegada tras «Menú», en el móvil. */}
         <header className="cabecera">
           <div className="cabecera-marca">
-            <Link href="/" className="marca">
+            <Link href={rutaInicio()} className="marca">
               setops
             </Link>
             <ContadorAlertas />
@@ -139,7 +150,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <main id="contenido" tabIndex={-1}>
           <EsperaNavegacion />
           {/* Tras una actualización de la web, una línea con sus novedades (src/lib/novedades.ts). */}
-          {dentro && ruta !== "/sistema/novedades" ? <AvisoNovedades /> : null}
+          {dentro && !demo && ruta !== "/sistema/novedades" ? <AvisoNovedades /> : null}
+          {/* Una versión nueva publicada (src/lib/version-disponible.ts); nunca con la comprobación apagada. */}
+          {dentro && !demo && ruta !== "/sistema" ? <AvisoVersion /> : null}
           {children}
         </main>
         {/* En el móvil: la navegación de abajo y el botón de las acciones rápidas (movil.css). */}
@@ -153,6 +166,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         {dentro && atajosActivos(almacen.get(COOKIE_ATAJOS)?.value) ? <AtajosTeclado /> : null}
         {/* Lo que dejó dicho la última acción («Tarea borrada. Deshacer»); solo con sesión. */}
         {dentro ? <AvisoDeLaAccion /> : null}
+        {demo ? <GuardaDemo /> : null}
       </body>
     </html>
   );

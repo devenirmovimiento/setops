@@ -1,4 +1,4 @@
-/* 4. Componentes · Avisos de una estación (`.avisos`) y alertas (`.alertas`). */
+/* 4. Componentes · Avisos de una estación (`.avisos`), alertas (`.alertas`) y aviso de versión nueva. */
 
 .avisos {
   list-style: none;
@@ -49,4 +49,65 @@
   background: var(--rojo-claro);
   color: var(--rojo);
   border-left-color: var(--rojo);
+}
+
+/* Versión nueva de la web: el aviso de arriba (aviso-version.tsx), como el de novedades, y
+   las piezas de la sección «Versión» de /sistema (seccion-version.tsx, version-web.tsx). */
+
+.aviso-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-5);
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--musgo);
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+  font-size: var(--letra-pequena);
+}
+
+.aviso-version form {
+  display: contents;
+}
+
+.version-nueva {
+  margin-block: var(--espacio-4);
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+}
+
+.version-nueva h3 {
+  margin-top: 0;
+}
+
+.formulario-version {
+  display: grid;
+  gap: var(--espacio-2);
+  justify-items: start;
+  margin-block: var(--espacio-3);
+}
+
+.espera-actualizacion {
+  margin: 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--radio-pequeno);
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  font-size: var(--letra-pequena);
+}
+
+.espera-actualizacion.lista {
+  background: var(--musgo-claro);
+  color: var(--musgo);
+}
+
+.registro-actualizacion pre {
+  max-height: 16rem;
+  overflow: auto;
+  font-size: var(--letra-pequena);
+  white-space: pre-wrap;
 }

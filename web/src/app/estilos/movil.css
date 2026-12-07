@@ -667,3 +667,27 @@
     padding-left: var(--espacio-4);
   }
 }
+
+/* Modo demo: la leyenda cabe en dos líneas; la portada de promoción, más ceñida. */
+@media (max-width: 40rem) {
+  html[data-demo] {
+    --alto-leyenda-demo: 3.5rem;
+  }
+
+  .leyenda-demo {
+    padding: 0 var(--espacio-4);
+    font-size: var(--letra-minima);
+  }
+
+  .leyenda-demo p {
+    white-space: normal;
+  }
+
+  .promocion-cabecera {
+    padding-top: var(--espacio-3);
+  }
+
+  .guarda-demo {
+    bottom: calc(var(--alto-nav-inferior) + var(--espacio-5));
+  }
+}

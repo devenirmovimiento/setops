@@ -188,6 +188,8 @@ La web no tiene usuarios. Funciona de dos modos, según la variable `SETOPS_CLAV
   desde una IP, esa IP espera 15 minutos (y si hay 50 fallos en 15 minutos, todas), con el
   contador en memoria. La contraseña no se guarda en la base de datos ni sale en el
   registro, que solo anota la IP de cada intento fallido.
+- **En modo demo** (`SETOPS_DEMO`, abajo) `SETOPS_CLAVE` se ignora: se entra sin contraseña
+  (y el registro lo avisa al arrancar).
 
 ```sh
 SETOPS_CLAVE='una frase larga que no uses en otro sitio' npm start   # Linux y macOS
@@ -306,24 +308,192 @@ las cajas por HTTP (puerto 80): si está en otra red, enrútala por la VPN.
 
 ### Instalar desde lo publicado
 
-Cada versión de la web (etiqueta `web-vX.Y.Z`) se publica como imagen en GHCR con su
-número y con `latest` (cómo se publica: «Publicar una versión» en el
-[README](../README.md)). Así no hace falta compilar en el servidor:
+Cada versión de la web (etiqueta `web-vX.Y.Z`) se publica como imagen en GHCR, para
+`linux/amd64` y `linux/arm64`, con su número y con `latest`, y como GitHub Release con la
+instalación de referencia (cómo se publica: «Publicar una versión» en el
+[README](../README.md)). Así no hace falta compilar en el servidor.
+
+**Con `instalar.sh`** (lo corto): en un servidor con Docker y su complemento de Compose,
 
 ```sh
-docker pull ghcr.io/devenirmovimiento/setops-web:0.1.0
-docker run -d --name setops --restart unless-stopped \
-  -p 192.168.1.10:3000:3000 -v setops-datos:/data ghcr.io/devenirmovimiento/setops-web:0.1.0
+curl -fsSLO https://raw.githubusercontent.com/devenirmovimiento/setops/main/instalar.sh
+less instalar.sh   # léelo antes de ejecutarlo
+sh instalar.sh
 ```
 
-Con compose, el `docker-compose.yml` trae comentada la línea `image:` de la imagen
-publicada: quita `build: .`, pon esa línea y `docker compose pull && docker compose up -d`.
-Fija una versión en vez de `latest` para actualizar cuando tú decidas; las migraciones
-de la versión nueva se aplican solas al arrancar. Tras actualizar, la web avisa arriba con
-una línea discreta y enseña lo nuevo en `/sistema/novedades` (ver «Ayuda, glosario y
-novedades»). Mientras el repositorio sea privado, la
-imagen también lo es: el servidor necesita `docker login ghcr.io` con un token con
-`read:packages`.
+(también va como archivo en cada release `web-vX.Y.Z`). El script baja de la última release
+de la web `docker-compose.yml` y `.env.ejemplo`, comprueba sus sumas con `SHA256SUMS`,
+pregunta la IP y el puerto en los que escucha (es para una red privada), la zona horaria, si
+se quiere contraseña y si se instala el actualizador, escribe el `.env` (permisos `600`),
+arranca y espera a `/api/salud`. Deja todo en `~/setops` (`--dir` para otra carpeta), no
+pide `sudo` ni toca nada fuera de su carpeta, y volver a ejecutarlo no pisa un `.env` que ya
+exista. `--en-seco` dice lo que haría sin escribir ni arrancar nada; `--si` no pregunta
+(valores por defecto o los de `SETOPS_ESCUCHA`, `SETOPS_PUERTO`, `SETOPS_TZ`,
+`SETOPS_CLAVE` y `SETOPS_CON_ACTUALIZADOR=si`); `--version X.Y.Z` instala una concreta.
+
+**A mano**: baja `docker-compose.yml`, `.env.ejemplo` y `SHA256SUMS` de la release,
+`sha256sum -c SHA256SUMS --ignore-missing`, copia `.env.ejemplo` a `.env`, rellénalo (cada
+variable va explicada) y `docker compose up -d`. Son los mismos archivos que
+`instalacion/` del repositorio, con la versión puesta. El `web/docker-compose.yml` de esta
+carpeta es otro: el de compilar desde el código.
+
+**Sin Compose**:
+
+```sh
+docker run -d --name setops --restart unless-stopped \
+  -p 192.168.1.10:3000:3000 -v setops-datos:/data ghcr.io/devenirmovimiento/setops-web:0.2.0
+```
+
+Fija siempre una versión en vez de `latest`, para actualizar cuando tú decidas; las
+migraciones de la versión nueva se aplican solas al arrancar. Tras actualizar, la web avisa
+arriba con una línea discreta y enseña lo nuevo en `/sistema/novedades` (ver «Ayuda,
+glosario y novedades»).
+
+El firmware de una placa nueva (la imagen completa, `setops-firmware-X.Y.Z-completo.bin`)
+está en la release `firmware-vX.Y.Z` («Desde una versión publicada» en
+[firmware/README.md](../firmware/README.md)); para las actualizaciones por WiFi, la web lo
+baja sola (abajo).
+
+### Versiones nuevas y actualización
+
+Una vez al día la web pregunta a la API pública de GitHub
+(`GET https://api.github.com/repos/devenirmovimiento/setops/releases`) si hay una versión
+nueva. Va sin cuenta, sin cookies y con un `User-Agent` genérico: **no envía ningún dato de
+la instalación**. Es la única salida a internet que hace la web por su cuenta;
+`SETOPS_BUSCAR_VERSIONES=no` la apaga (y en modo demo no existe). La primera, a los 5 minutos
+de arrancar; con dos procesos sobre la misma base pregunta solo uno. Lo que sabe se guarda en
+`ajustes_web` (`version_disponible`) y un fallo (sin red, el límite de 60 peticiones por hora
+y dirección de GitHub) se anota y se reintenta al día siguiente. `SETOPS_REPO=dueño/repo`
+mira otro repositorio (una copia propia).
+
+Con una versión de la web mayor que la instalada, arriba sale «Hay una versión nueva de
+setops (X.Y.Z)» con «Ver» y «Ahora no» (no vuelve a salir hasta la siguiente), y la sección
+**Versión** de `/sistema` (`#version`) enseña sus novedades (las notas de la release),
+«Comprobar ahora» y, según la instalación, el botón de actualizar (con el actualizador) o
+cómo hacerlo a mano:
+
+- **Docker con el actualizador**: «Actualizar a X.Y.Z». La web hace una copia de la base
+  (`VACUUM INTO` + `integrity_check`) en `copias-actualizacion/` junto a la base (guarda las
+  tres últimas), baja el firmware nuevo si hay `SETOPS_FIRMWARE_DIR` y pide al actualizador
+  que cambie de versión. La página espera preguntando a `/api/salud` (que dice `version`)
+  hasta ver la nueva y recarga. Si la nueva no arranca, el actualizador vuelve solo a la
+  anterior con esa copia, y la sección lo explica con las últimas líneas del registro. Desde
+  ahí mismo se puede **volver a la versión anterior**, conservando los datos de ahora o
+  restaurando la copia de antes de actualizar (eso pierde lo registrado desde entonces: pide
+  confirmación).
+- **Docker sin actualizador**: descarga una copia (Sistema › Copia de seguridad), cambia
+  `SETOPS_WEB_VERSION` en el `.env` y `docker compose pull && docker compose up -d`.
+- **Node directo desde un clon**: `scripts/actualizar.sh` (árbol limpio, `git fetch --tags`,
+  la mayor `web-vX.Y.Z`, copia de la base por `/api/copia` o del archivo con la web parada,
+  `git checkout` de la etiqueta, `npm ci && npm run build`; `--servicio <unidad>` reinicia la
+  de systemd y `--en-seco` dice lo que haría). Para volver: la etiqueta anterior y la copia.
+
+**Firmware de la release**: si la web tiene `SETOPS_FIRMWARE_DIR` y la última release de
+firmware es más nueva que lo que hay en esa carpeta, la sección ofrece «Descargar el firmware
+X.Y.Z». Baja `setops-firmware-X.Y.Z.bin` y `SHA256SUMS` de la release (la dirección la arma
+la web), comprueba el nombre, el tamaño (≤ 1 966 080 bytes), el primer byte (`0xE9`) y la
+suma, y lo deja en la carpeta de golpe (temporal y renombrar). Las estaciones lo ofrecen y
+las que tienen la actualización automática se actualizan solas. Solo cuando se pide (o al
+actualizar la web con el botón), nunca por su cuenta.
+
+### Actualizador
+
+Contenedor opcional (`actualizador/`, imagen `ghcr.io/devenirmovimiento/setops-actualizador`,
+perfil `actualizador` de `instalacion/docker-compose.yml`) que cambia la versión de la web
+cuando ella se lo pide. Es un servidor HTTP de Node sin dependencias con la CLI de Docker y
+su complemento de Compose. **Tiene acceso al socket de Docker, que equivale a root en el
+servidor**; por eso:
+
+- **No publica puertos**: va en una red de Compose `internal: true` que solo comparte con la
+  web, sin salida a internet (las imágenes las baja el demonio de Docker).
+- Pide `Authorization: Bearer` con `SETOPS_ACTUALIZADOR_TOKEN` (lo genera `instalar.sh`; el
+  mismo en la web), comparado en tiempo constante; no arranca con un token de menos de 32
+  caracteres y tras 5 fallos seguidos no acepta nada durante un minuto.
+- Hace tres cosas y ninguna más: `GET /estado` (versión actual y anterior, cómo acabó la
+  última operación), `POST /actualizar` `{version, copia}` y `POST /volver` `{restaurar}`. De
+  la petición solo acepta un número de versión `X.Y.Z`, un nombre de copia con patrón fijo y
+  un sí o no; la imagen, el servicio y la carpeta salen de su configuración. Ninguna orden
+  pasa por un intérprete de órdenes (`execFile` con lista de argumentos).
+- **No baja de versión**: solo a una mayor que la instalada, o «volver» a la anterior
+  apuntada. Quien tenga el token puede, como mucho, instalar una versión publicada.
+- Sistema de archivos de solo lectura, `no-new-privileges`, sin capacidades, con el usuario
+  dueño de la carpeta de la instalación y el grupo del socket (`SETOPS_UID`, `SETOPS_GID`,
+  `SETOPS_DOCKER_GID`). Monta solo el socket y esa carpeta, en su misma ruta absoluta
+  (`SETOPS_PROYECTO_DIR`), para reescribir el `.env` y guardar su estado
+  (`.actualizador-estado.json`).
+
+Al actualizar: `docker pull` de las dos imágenes de la versión (si falla, no se ha cambiado
+nada), `SETOPS_WEB_VERSION` y `SETOPS_WEB_VERSION_ANTERIOR` en el `.env` (de golpe),
+`docker compose up -d --no-deps web` y espera hasta 240 s a que `/api/salud` diga `ok` con la
+versión pedida. Si no: el `.env` de antes, para la web, restaura la copia con
+`setops-restaurar` (un script de la imagen de la web, `docker/restaurar.sh`: comprueba el
+nombre y la integridad de la copia y guarda la base que había como
+`setops-fallida-<fecha>.db`) y arranca la anterior. Si todo va bien se releva a sí mismo: un
+contenedor de un solo uso con su imagen nueva recrea el servicio del actualizador.
+
+Para quitarlo: `docker compose --profile actualizador rm -sf actualizador`, deja vacíos
+`COMPOSE_PROFILES=` y `SETOPS_ACTUALIZADOR_URL=` en el `.env` y `docker compose up -d`; la web vuelve a dar las instrucciones a mano.
+Sin `SETOPS_ACTUALIZADOR_URL` la web no hace ninguna petición al actualizador.
+
+### Modo demo
+
+Con `SETOPS_DEMO=si` la misma web (la misma imagen) se convierte en una demostración que se
+puede publicar en internet sin datos ni estaciones reales. Es la única forma prevista de
+exponer la web fuera de una red privada:
+
+- **Base propia y desechable.** Usa siempre `SETOPS_DEMO_DB` o, sin ella, `setops-demo.db` en
+  la carpeta temporal del sistema; **ignora `SETOPS_DB` y `DATABASE_URL`**, así que activar la
+  demo por error en una instalación real no abre ni borra sus datos. En cada arranque la
+  borra y la siembra de nuevo con los datos de demostración (`sembrar`, ver «Probar la web
+  con datos de ejemplo»).
+- **Estaciones simuladas dentro del proceso.** Arranca las dos cajas del simulador (`caja1`,
+  la ampliada, y `caja2`) en `127.0.0.1`, desde `SETOPS_DEMO_PUERTO` (por defecto 8081 y
+  8082; `0`, dos puertos libres): salen conectadas y sus datos se mueven. El recolector, el
+  planificador, el ciclo día y noche y la puesta en hora siguen encendidos (solo hablan con
+  ellas).
+- **Sin contraseña y de solo lectura.** Se navega todo, pero **ninguna petición que no sea
+  `GET` o `HEAD` pasa**: el proxy (`src/proxy.ts`) responde 403 a cualquier otra antes de
+  llegar a Next (JSON para las acciones, una página con «Volver» para un formulario sin
+  JavaScript), `exigirSesion()` la rechaza también (`SoloLectura`) y
+  `tests/acciones-protegidas.test.ts` comprueba que toda acción de servidor pasa por ahí.
+  `GET /api/copia` da 403. Los botones que escribirían enseñan «En la demo no se puede
+  modificar nada» sin enviar nada (`guarda-demo.tsx`); los filtros y la búsqueda funcionan.
+  Ni el tema ni plegar la barra se guardan: también son POST.
+- **Lo que se apaga:** copias programadas, actualización automática del firmware,
+  descubrimiento mDNS, informe semanal, resumen de tareas, comprobación de versiones y los
+  canales de notificación (aunque haya variables). El aviso de novedades, el de versión,
+  «Primeros pasos» y «Salir» no salen.
+- **Portada de promoción.** `/` enseña qué hace setops, una caja de la demo en vivo, cómo
+  instalarlo (`instalar.sh`) con los enlaces al repositorio y a las versiones, y «Ver la
+  demo», que lleva al panel en `/inicio` (sin demo, `/inicio` redirige a `/` y la portada
+  sigue siendo el panel). Solo esa página se deja indexar.
+- **Leyenda fija** arriba en todas las páginas: «Instancia de demostración: datos de ejemplo
+  y estaciones simuladas. Nada de lo que hagas se guarda.»
+- **Reinicio diario.** A la hora de `SETOPS_DEMO_REINICIO` (por defecto `04:30`, en
+  `SETOPS_TZ`; `no` lo apaga) el proceso sale con código 0 para que el supervisor lo relance
+  (`restart: unless-stopped`, o la política de Coolify) y vuelva a sembrar con las fechas de
+  ese día: las tareas «para hoy» siguen siendo de hoy y los id no cambian.
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `SETOPS_DEMO` | (apagada) | `si`, `1` o `true` enciende el modo demo |
+| `SETOPS_DEMO_DIAS` | `60` | Días de histórico sembrado (1 a 400) |
+| `SETOPS_DEMO_PUERTO` | `8081` | Puerto de la primera caja simulada (la segunda, el siguiente); `0`, libres |
+| `SETOPS_DEMO_REINICIO` | `04:30` | Hora del reinicio diario, o `no` |
+| `SETOPS_DEMO_DB` | `<temporal>/setops-demo.db` | Dónde va la base desechable |
+
+```sh
+docker run -d --name setops-demo --restart unless-stopped -p 127.0.0.1:3000:3000 \
+  -e SETOPS_DEMO=si -e SETOPS_TZ=Europe/Madrid ghcr.io/devenirmovimiento/setops-web:latest
+SETOPS_DEMO=si npm start   # o con Node, tras npm run build
+```
+
+Sin volumen: no hay nada que guardar. Arrancar lleva lo que tarde la siembra (con 60 días,
+unos 15 a 40 s según la máquina; la web no responde hasta que acaba), así que la comprobación
+de salud necesita margen (90 s). Con 60 días la base ocupa unos 60 MB en la carpeta temporal
+y el proceso, con las dos cajas dentro, unos 150 a 200 MB de memoria. Delante, un proxy con
+HTTPS y un límite de peticiones por IP: las lecturas caras (CSV largos, gráficas de meses)
+son lo único que se puede abusar.
 
 ## Estilos
 
@@ -3000,6 +3170,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/arranques.ts` | Eventos de los arranques de la placa que la web no había anotado (`/api/registro`) |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar, retención (`SETOPS_RETENCION_DIAS`) y purga diaria de la papelera |
 | `src/lib/glosario.ts`, `src/lib/primeros-pasos.ts`, `src/lib/novedades.ts`, `src/app/sistema/ayuda/`, `src/app/sistema/novedades/` | Ayuda: el glosario y «cómo se hace» (una sola fuente para el «?» y `/sistema/ayuda`), los primeros pasos de la portada y las novedades del CHANGELOG con su aviso tras actualizar |
+| `src/lib/version-disponible.ts`, `src/lib/firmware-release.ts`, `src/lib/actualizacion-web.ts`, `src/app/sistema/seccion-version.tsx`, `src/app/sistema/acciones-version.ts`, `src/app/componentes/aviso-version.tsx`, `src/app/componentes/version-web.tsx` | Versiones nuevas: la comprobación diaria en GitHub (`SETOPS_BUSCAR_VERSIONES`), su aviso, la sección «Versión» de `/sistema`, la descarga verificada del firmware de la release y la petición al actualizador con la copia previa |
+| `../actualizador/`, `../instalacion/`, `../instalar.sh`, `../scripts/actualizar.sh`, `docker/restaurar.sh` | Actualizador (Node sin dependencias + Compose), instalación de referencia, instalador, actualización de un clon con Node, y la restauración de la copia dentro de la imagen (`setops-restaurar`) |
 | `src/lib/papelera.ts`, `src/app/sistema/papelera/` | Papelera: lo borrado que se puede recuperar (tareas, anotaciones y cambios de fase cancelados), recuperarlo, borrarlo del todo y purgarlo a los 30 días |
 | `src/lib/aviso-temporal.ts`, `src/lib/aviso-servidor.ts` | El aviso temporal que deja una acción («Tarea borrada. Deshacer»): su cookie y cómo ponerlo |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
@@ -3063,7 +3235,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
 | `scripts/avisos-terceros.mjs`, `licencias/`, `LICENSE` | Avisos de licencias de terceros que lleva la imagen y copia de la licencia de la raíz |
 | `simulador/` | Estación simulada (`npm run simulador`) |
-| `scripts/sembrar.ts` | Datos de demostración en la base (`npm run sembrar`) |
+| `scripts/sembrar.ts` | Datos de demostración en la base (`npm run sembrar`); también los siembra el modo demo al arrancar |
+| `src/lib/demo.ts`, `src/lib/demo-arranque.ts`, `src/app/componentes/promocion.tsx`, `leyenda-demo.tsx`, `guarda-demo.tsx`, `src/app/inicio/`, `src/app/panel-inicio.tsx` | Modo demo (`SETOPS_DEMO`): variables, base propia, siembra y cajas simuladas al arrancar, reinicio diario, portada de promoción, leyenda fija, aviso de solo lectura y el panel en `/inicio` |
 | `tests/` | Tests con Vitest |
 
 Las llamadas a las estaciones salen siempre del servidor de Next, nunca del navegador:

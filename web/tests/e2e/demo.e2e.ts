@@ -1,0 +1,270 @@
+// Modo demo de extremo a extremo (`SETOPS_DEMO=si`, src/lib/demo.ts): la web compilada con
+// `next start` siembra su propia base y arranca sus dos estaciones simuladas (en puertos
+// libres de 127.0.0.1, `SETOPS_DEMO_PUERTO=0`). Al lado hay una base «real» en SETOPS_DB, con
+// contraseña puesta: la demo no la abre ni pide contraseña. Se recorre la web entera (200 y
+// la leyenda en todas), se manda el POST de una acción real (403, y la base no cambia), se
+// pide la copia (403) y, con Chromium si está, se pulsa «Guardar» y sale el aviso.
+
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { chromium, type Browser } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
+import { PAGINAS_ESTACION, rutaPagina } from "@/lib/secciones-estacion";
+import { sembrar } from "../../scripts/sembrar";
+import { auditarHtml, describirFallos, esGrave } from "./auditoria";
+import { arrancarEntorno, type EntornoE2E } from "./entorno";
+
+const navegador: Browser | null = await chromium.launch().catch(() => null);
+
+const carpeta = mkdtempSync(path.join(os.tmpdir(), "setops-e2e-demo-"));
+const BASE_DEMO = path.join(carpeta, "demo.db");
+let huellaReal = "";
+let e: EntornoE2E;
+
+/** Las tablas de lo que escribe la persona (no las lecturas, que siguen llegando de las cajas simuladas). */
+const TABLAS_DE_USUARIO = [
+  "estaciones",
+  "cultivos",
+  "anotaciones",
+  "fotos",
+  "tareas",
+  "recetas",
+  "receta_fases",
+  "programaciones",
+  "insumos",
+  "movimientos_insumo",
+  "reglas",
+  "perfiles",
+  "mantenimientos",
+  "composicion_piezas",
+  "ajustes_web",
+  "sucesos_web",
+];
+
+function huella(ruta: string): string {
+  return createHash("sha256").update(readFileSync(ruta)).digest("hex");
+}
+
+/** Recuento de filas de las tablas de usuario de la base de la demo (en solo lectura). */
+function recuento(): Record<string, number> {
+  const db = new DatabaseSync(BASE_DEMO, { readOnly: true });
+  try {
+    return Object.fromEntries(
+      TABLAS_DE_USUARIO.map((t) => [t, (db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n]),
+    );
+  } finally {
+    db.close();
+  }
+}
+
+function idsDe(consulta: string): number[] {
+  const db = new DatabaseSync(BASE_DEMO, { readOnly: true });
+  try {
+    return (db.prepare(consulta).all() as { id: number }[]).map((f) => f.id);
+  } finally {
+    db.close();
+  }
+}
+
+beforeAll(async () => {
+  e = await arrancarEntorno(
+    [],
+    // La base «real»: datos de demostración apuntando a puertos cerrados, como una instalación cualquiera.
+    (db) => void sembrar(db, { dias: 1, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2" } }),
+    {
+      SETOPS_DEMO: "si",
+      SETOPS_DEMO_DB: BASE_DEMO,
+      SETOPS_DEMO_PUERTO: "0",
+      SETOPS_DEMO_DIAS: "3",
+      SETOPS_DEMO_REINICIO: "no",
+      SETOPS_CLAVE: "una-clave-que-la-demo-ignora",
+    },
+  );
+  huellaReal = huella(e.base);
+});
+
+afterAll(async () => {
+  await navegador?.close();
+  await e?.parar();
+  rmSync(carpeta, { recursive: true, force: true });
+});
+
+async function html(ruta: string): Promise<string> {
+  const r = await e.pedir(ruta);
+  expect(r.status, `GET ${ruta}`).toBe(200);
+  return (await r.text()).replaceAll("<!-- -->", "");
+}
+
+describe("modo demo", () => {
+  it("la portada es la promoción, sin contraseña: qué hace, la caja en vivo, cómo instalar y «Ver la demo»", async () => {
+    const r = await e.pedir("/", { redirect: "manual" });
+    expect(r.status).toBe(200);
+    const pagina = (await r.text()).replaceAll("<!-- -->", "");
+    expect(pagina).toContain("data-promocion");
+    expect(pagina).toMatch(/<a[^>]*href="\/inicio"[^>]*data-ver-demo/);
+    expect(pagina).toContain("data-instalar");
+    expect(pagina).toContain("instalar.sh");
+    expect(pagina).toContain("https://github.com/devenirmovimiento/setops/releases");
+    expect(pagina).toContain("data-leyenda-demo");
+    expect(pagina).toContain("data-demo");
+    // Sin barra lateral; solo esta página se deja indexar.
+    expect(pagina).not.toContain('class="cabecera"');
+    expect(pagina).toMatch(/<meta name="robots" content="index, follow"/);
+  });
+
+  it("las dos cajas simuladas salen conectadas, con datos de ahora", async () => {
+    await expect
+      .poll(
+        async () => {
+          const r = (await (await e.pedir("/api/v1/estaciones")).json()) as { estaciones: { conexion: string }[] };
+          return r.estaciones.filter((x) => x.conexion === "conectada").length;
+        },
+        { timeout: 45_000, interval: 1_000 },
+      )
+      .toBe(2);
+    const portada = await html("/");
+    expect(portada).toContain('data-promocion-vivo="caja1"');
+  });
+
+  it("el panel está en /inicio y toda la web responde 200 con la leyenda arriba", { timeout: 300_000 }, async () => {
+    const [cultivo] = idsDe("SELECT id FROM cultivos WHERE fin IS NULL ORDER BY id");
+    const [insumo] = idsDe("SELECT id FROM insumos ORDER BY id");
+    const [regla] = idsDe("SELECT id FROM reglas ORDER BY id");
+    const paginas = [
+      "/inicio",
+      "/actividad",
+      "/tareas",
+      "/calendario",
+      "/cultivos",
+      "/cultivos/todos",
+      "/cultivos/diario",
+      "/cultivos/comparar",
+      ...PAGINAS_CULTIVO.map((p) => rutaPaginaCultivo(cultivo, p.id)),
+      `/cultivos/${cultivo}/informe`,
+      "/flujo",
+      "/recetas",
+      "/especies",
+      "/rendimiento",
+      "/estaciones",
+      ...PAGINAS_ESTACION.map((p) => rutaPagina(1, p.id)),
+      `/estaciones/1/eventos`,
+      "/graficas",
+      "/placas",
+      "/placas/1",
+      "/reglas",
+      `/reglas/${regla}`,
+      "/inventario",
+      `/inventario/${insumo}`,
+      "/informes",
+      "/sistema",
+      "/sistema/ayuda",
+      "/sistema/novedades",
+      "/sistema/papelera",
+      "/sistema/componentes",
+      "/sistema/integraciones",
+      "/cableado",
+      "/pared",
+      "/rapido",
+      "/buscar?q=girgola",
+    ];
+    const antes = recuento();
+    for (const ruta of paginas) {
+      const pagina = await html(ruta);
+      expect(pagina, `${ruta}: leyenda`).toContain("data-leyenda-demo");
+      expect(pagina, `${ruta}: leyenda`).toContain("Instancia de demostración");
+    }
+    const inicio = await html("/inicio");
+    expect(inicio).toContain("Cultivos en marcha");
+    // La barra lleva al panel en /inicio, y no hay «Salir» ni primeros pasos.
+    expect(inicio).toMatch(/href="\/inicio"/);
+    expect(inicio).not.toContain("data-primeros-pasos");
+    // Ver la web entera no escribe nada de lo de la persona.
+    expect(recuento()).toEqual(antes);
+  });
+
+  it("la promoción y el panel con la leyenda no tienen fallos graves de accesibilidad", async () => {
+    const informe: string[] = [];
+    for (const ruta of ["/", "/inicio", "/pared"]) {
+      const graves = (await auditarHtml(await html(ruta), `${e.url}${ruta}`)).filter(esGrave);
+      if (graves.length) informe.push(`${ruta}\n${describirFallos(graves)}`);
+    }
+    expect(informe.join("\n\n")).toBe("");
+  });
+
+  it("los filtros GET siguen funcionando", async () => {
+    expect(await html("/buscar?q=shiitake")).toContain("Shiitake de demostración");
+    expect((await e.pedir("/cultivos/todos?orden=nombre")).status).toBe(200);
+  });
+
+  it("el POST de una acción real da 403 y la base no cambia", async () => {
+    const [cultivo] = idsDe("SELECT id FROM cultivos WHERE fin IS NULL ORDER BY id");
+    const ruta = `${rutaPaginaCultivo(cultivo, "resumen")}?panel=anotar`;
+    const pagina = await html(ruta);
+    // El id de la acción que lleva el formulario de anotar, como lo enviaría el navegador sin JavaScript.
+    const accion = /name="\$ACTION_ID_([0-9a-f]+)"/.exec(pagina)?.[1];
+    expect(accion, "id de una acción en la página").toBeTruthy();
+    const antes = recuento();
+    const datos = new FormData();
+    datos.set(`$ACTION_ID_${accion}`, "");
+    datos.set("cultivo_id", String(cultivo));
+    datos.set("tipo", "nota");
+    datos.set("texto", "Esto no debería guardarse");
+    const variantes: Record<string, string>[] = [{ "next-action": accion!, accept: "text/x-component" }, { accept: "text/html" }];
+    for (const cabeceras of variantes) {
+      const r = await e.pedir(ruta, { method: "POST", body: datos, headers: cabeceras });
+      expect(r.status).toBe(403);
+      const cuerpo = await r.text();
+      expect(cuerpo).toMatch(/demo|demostración/);
+    }
+    for (const metodo of ["PUT", "DELETE", "PATCH"]) expect((await e.pedir("/tareas", { method: metodo })).status, metodo).toBe(403);
+    expect(recuento()).toEqual(antes);
+  });
+
+  it("GET /api/copia da 403", async () => {
+    const r = await e.pedir("/api/copia");
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ error: "demo" });
+  });
+
+  it("la base real (SETOPS_DB) no se abre ni se toca", async () => {
+    expect(e.base).not.toBe(BASE_DEMO);
+    // Abrirla en modo WAL dejaría sus archivos -wal y -shm mientras la web sigue en marcha.
+    expect(existsSync(`${e.base}-wal`)).toBe(false);
+    expect(existsSync(`${e.base}-shm`)).toBe(false);
+    expect(huella(e.base)).toBe(huellaReal);
+    // Y lo que enseña la web es lo de la demo: sus cajas, conectadas en 127.0.0.1.
+    const salud = (await (await e.pedir("/api/salud")).json()) as { ok: boolean; estaciones: number };
+    expect(salud).toMatchObject({ ok: true, estaciones: 2 });
+  });
+
+  it.skipIf(!navegador)("con navegador, «Guardar» enseña el aviso y no envía nada", { timeout: 60_000 }, async () => {
+    const [cultivo] = idsDe("SELECT id FROM cultivos WHERE fin IS NULL ORDER BY id");
+    const antes = recuento();
+    const contexto = await navegador!.newContext({ locale: "es-ES" });
+    const p = await contexto.newPage();
+    const peticiones: string[] = [];
+    p.on("request", (r) => {
+      if (r.method() !== "GET" && r.method() !== "HEAD") peticiones.push(`${r.method()} ${r.url()}`);
+    });
+    const url = `${e.url}${rutaPaginaCultivo(cultivo, "resumen")}?panel=anotar`;
+    await p.goto(url);
+    const formulario = p.locator('aside[data-panel="anotar"] form.formulario-anotacion');
+    await formulario.locator("#texto-anotacion").fill("No se guarda");
+    await formulario.locator('button[type="submit"]').click();
+    await expect.poll(() => p.locator("[data-aviso-demo]").count(), { timeout: 10_000 }).toBe(1);
+    expect(await p.locator("[data-aviso-demo]").textContent()).toContain("En la demo no se puede modificar nada");
+
+    // Las consignas de una caja, en el panel derecho del panel de inicio.
+    await p.goto(`${e.url}/inicio?panel=consignas-2`);
+    await p.locator('aside form button[type="submit"]').first().click();
+    await expect.poll(() => p.locator("[data-aviso-demo]").count(), { timeout: 10_000 }).toBe(1);
+    expect(p.url()).toBe(`${e.url}/inicio?panel=consignas-2`);
+    expect(peticiones).toEqual([]);
+    await contexto.close();
+    expect(recuento()).toEqual(antes);
+  });
+});

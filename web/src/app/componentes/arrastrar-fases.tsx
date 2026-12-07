@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cambiarDeFase } from "../cultivos/acciones";
 import { useConfirmacion } from "./dialogo-confirmar";
+import { avisarSiDemo } from "@/app/componentes/guarda-demo";
 
 interface Arrastrado {
   id: string;
@@ -95,6 +96,8 @@ export function ArrastrarFases() {
       terminar();
       if (!paso || !cultivo) return;
       e.preventDefault();
+      // En la demo no se mueve nada: el aviso y fuera (src/app/componentes/guarda-demo.tsx).
+      if (avisarSiDemo()) return;
       const fase = paso.dataset.fase ?? "esa fase";
       const receta = paso.dataset.recetaNombre ?? "";
       const otraReceta = paso.dataset.recetaId !== cultivo.receta;

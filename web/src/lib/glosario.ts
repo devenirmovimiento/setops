@@ -7,6 +7,8 @@
 // Textos en el vocabulario de la interfaz (ver «Textos» en web/README.md): estación es lo que
 // la web vigila y caja el recinto físico; consigna es lo que se le pide, objetivo su centro.
 
+import { rutaInicio } from "./demo";
+
 /** Dirección de la guía de problemas, en el repositorio. */
 export const URL_PROBLEMAS = "https://github.com/devenirmovimiento/setops/blob/main/docs/problemas.md";
 
@@ -39,7 +41,7 @@ export const TERMINOS = [
       "Las consignas viven en la placa: la estación las cumple aunque la web esté apagada. Se cambian a mano en «Consignas» o solas, al cambiar de fase un cultivo con receta que manda en la caja.",
     usos: [
       { texto: "Consignas de una estación", href: "/estaciones" },
-      { texto: "Panel de inicio, «Cambiar consignas»", href: "/" },
+      { texto: "Panel de inicio, «Cambiar consignas»", href: rutaInicio() },
     ],
   },
   {
@@ -174,7 +176,7 @@ export const TERMINOS = [
     explicacion:
       "Al empezar el primer cultivo de una caja, ese manda. Si se cierra o se traslada, pasa a mandar el más antiguo de los que quedan. Al trasladar un cultivo puedes elegir que mande en la caja nueva y llevarse sus consignas.",
     usos: [
-      { texto: "Panel de inicio", href: "/" },
+      { texto: "Panel de inicio", href: rutaInicio() },
       { texto: "Página de cada cultivo, «Caja»", href: "/cultivos" },
     ],
   },
@@ -196,7 +198,7 @@ export const TERMINOS = [
     explicacion:
       "Sirve para comparar cultivos de distinto tamaño. Se calcula con el peso del sustrato tal como lo apuntas al empezar el cultivo; si no lo apuntas, no sale.",
     usos: [
-      { texto: "Panel de inicio y página de cada cultivo", href: "/" },
+      { texto: "Panel de inicio y página de cada cultivo", href: rutaInicio() },
       { texto: "Rendimiento", href: "/rendimiento" },
     ],
   },
@@ -258,7 +260,7 @@ export const COMO_SE_HACE: readonly ComoSeHace[] = [
       "Elige si debe mandar en la caja nueva: si manda, se lleva sus consignas.",
       "El cultivo conserva su diario, sus cosechas y el clima que vivió en cada caja.",
     ],
-    enlace: { texto: "Panel de inicio", href: "/" },
+    enlace: { texto: "Panel de inicio", href: rutaInicio() },
   },
   {
     id: "cambiar-de-fase",

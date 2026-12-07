@@ -1,0 +1,73 @@
+# setops: instalación con las imágenes publicadas (sin compilar nada). La deja lista
+# `instalar.sh`; a mano: copia .env.ejemplo a .env, rellénalo y `docker compose up -d`.
+# La configuración va en el .env de esta misma carpeta: este archivo no hace falta tocarlo.
+#
+# Publica el puerto solo en una red privada (LAN o VPN como Tailscale), nunca a internet,
+# también con contraseña: SETOPS_ESCUCHA es la IP del servidor en esa red.
+#
+# El actualizador (perfil «actualizador», COMPOSE_PROFILES=actualizador en el .env) es
+# opcional: deja actualizar la web con un botón desde /sistema. Tiene acceso al socket de
+# Docker, que equivale a root en este servidor; por eso no publica ningún puerto, solo habla
+# con la web por una red interna sin salida y solo sabe cambiar a una versión publicada
+# mayor que la instalada o volver a la anterior (web/README.md, «Actualizador»).
+
+services:
+  web:
+    image: ${SETOPS_IMAGEN:-ghcr.io/devenirmovimiento/setops-web}:${SETOPS_WEB_VERSION:?falta SETOPS_WEB_VERSION en el .env}
+    restart: unless-stopped
+    ports:
+      - "${SETOPS_ESCUCHA:-127.0.0.1}:${SETOPS_PUERTO:-3000}:3000"
+    environment:
+      # mDNS no cruza la red de Docker: las estaciones se dan de alta por IP.
+      SETOPS_MDNS: "no"
+      # El firmware de las estaciones (el que se descarga de cada release), dentro del volumen.
+      SETOPS_FIRMWARE_DIR: /data/firmware
+      SETOPS_TZ: ${SETOPS_TZ:-}
+      SETOPS_CLAVE: ${SETOPS_CLAVE:-}
+      SETOPS_API_TOKEN: ${SETOPS_API_TOKEN:-}
+      SETOPS_RETENCION_DIAS: ${SETOPS_RETENCION_DIAS:-}
+      SETOPS_BUSCAR_VERSIONES: ${SETOPS_BUSCAR_VERSIONES:-si}
+      SETOPS_ACTUALIZADOR_URL: ${SETOPS_ACTUALIZADOR_URL:-}
+      SETOPS_ACTUALIZADOR_TOKEN: ${SETOPS_ACTUALIZADOR_TOKEN:-}
+    volumes:
+      - setops-datos:/data
+    networks:
+      - default
+      - interna
+
+  actualizador:
+    profiles: ["actualizador"]
+    image: ${SETOPS_IMAGEN_ACTUALIZADOR:-ghcr.io/devenirmovimiento/setops-actualizador}:${SETOPS_ACTUALIZADOR_VERSION:-${SETOPS_WEB_VERSION}}
+    restart: unless-stopped
+    # El dueño de esta carpeta (para reescribir el .env) con el grupo del socket de Docker.
+    user: "${SETOPS_UID:-1000}:${SETOPS_GID:-1000}"
+    group_add:
+      - "${SETOPS_DOCKER_GID:-0}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      SETOPS_ACTUALIZADOR_TOKEN: ${SETOPS_ACTUALIZADOR_TOKEN:-}
+      SETOPS_PROYECTO_DIR: ${SETOPS_PROYECTO_DIR:-/proyecto}
+      SETOPS_IMAGEN: ${SETOPS_IMAGEN:-ghcr.io/devenirmovimiento/setops-web}
+      SETOPS_IMAGEN_ACTUALIZADOR: ${SETOPS_IMAGEN_ACTUALIZADOR:-ghcr.io/devenirmovimiento/setops-actualizador}
+      SETOPS_COMPOSE_PROYECTO: ${COMPOSE_PROJECT_NAME:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # La carpeta de la instalación (docker-compose.yml y .env), en su misma ruta absoluta.
+      - ${SETOPS_PROYECTO_DIR:-.}:${SETOPS_PROYECTO_DIR:-/proyecto}
+    # Sin `ports`: solo la web llega a él, por la red interna.
+    networks:
+      - interna
+
+networks:
+  # Sin salida a internet: las imágenes las baja el demonio de Docker, no el actualizador.
+  interna:
+    internal: true
+
+volumes:
+  setops-datos:

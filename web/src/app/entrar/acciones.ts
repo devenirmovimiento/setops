@@ -17,6 +17,7 @@ import {
   limiteIntentos,
   opcionesCookie,
 } from "@/lib/sesion";
+import { rechazarEnDemo } from "@/lib/sesion-servidor";
 
 export interface EstadoEntrar {
   mensaje: string;
@@ -28,6 +29,7 @@ function minutos(segundos: number): string {
 }
 
 export async function entrar(_previo: EstadoEntrar | null, datos: FormData): Promise<EstadoEntrar> {
+  rechazarEnDemo();
   const clave = claveConfigurada();
   // Sin contraseña configurada no hay nada que comprobar.
   if (!clave) redirect("/");
@@ -55,6 +57,7 @@ export async function entrar(_previo: EstadoEntrar | null, datos: FormData): Pro
 }
 
 export async function salir(): Promise<void> {
+  rechazarEnDemo();
   (await cookies()).delete(COOKIE_SESION);
   redirect(claveConfigurada() ? RUTA_ENTRAR : "/");
 }

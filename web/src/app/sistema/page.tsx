@@ -23,6 +23,8 @@ import { BotonConmutador } from "../componentes/boton-conmutador";
 import { COOKIE_ATAJOS, atajosActivos } from "@/lib/atajos";
 import { RUTA_CALENDARIO_ICS, tokenApiConfigurado } from "@/lib/api-v1-acceso";
 import { CopiarDireccion } from "./copiar-direccion";
+import { SeccionVersion } from "./seccion-version";
+import { estadoActualizador } from "@/lib/actualizacion-web";
 import { claveConfigurada } from "@/lib/sesion";
 import { leerDireccionQr, origenDeCabeceras } from "@/lib/etiquetas";
 import { FormularioDireccionQr } from "../componentes/formularios-etiquetas";
@@ -63,6 +65,8 @@ export default async function Sistema({
   const canales = motorAlertas().canales();
   const copias = estadoCopias();
   const enPapelera = contarPapelera();
+  // Sin SETOPS_ACTUALIZADOR_URL no pregunta a nadie.
+  const actualizador = await estadoActualizador();
   let retencion: number | null = null;
   try {
     retencion = leerRetencion();
@@ -177,6 +181,8 @@ export default async function Sistema({
         </p>
         <FormularioPrecioKwh precio={leerPrecioKwh()} />
       </section>
+
+      <SeccionVersion actualizador={actualizador} />
 
       <section id="copia" data-seccion-sistema="copia">
         <h2>Copia de seguridad</h2>

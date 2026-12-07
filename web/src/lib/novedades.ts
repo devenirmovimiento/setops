@@ -16,6 +16,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "@/lib/db";
+import { modoDemo } from "@/lib/demo";
 import { compararVersiones } from "@/lib/firmware-disponible";
 import { leerAjusteWeb } from "@/lib/informes";
 import paquete from "../../package.json";
@@ -133,6 +134,7 @@ export function hayNovedadesSinVer(
   db: DatabaseSync = dbCompartida(),
   ahora_s = Math.floor(Date.now() / 1000),
 ): boolean {
+  if (modoDemo()) return false;
   if (!huella) return false;
   const vista = leerAjusteWeb(AJUSTE_NOVEDADES, db);
   if (vista === null) {
@@ -144,5 +146,7 @@ export function hayNovedadesSinVer(
 
 /** Apunta las novedades como vistas. */
 export function marcarNovedadesVistas(huella: string | null, db: DatabaseSync = dbCompartida(), ahora_s = Math.floor(Date.now() / 1000)): void {
+  // En la demo una visita (un GET) no escribe nada: la página no tiene aviso que quitar.
+  if (modoDemo()) return;
   if (huella) guardarHuella(huella, db, ahora_s);
 }

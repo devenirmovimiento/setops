@@ -2,7 +2,33 @@
 
 setops controla aparatos que calientan y mojan, y está pensado para una **red privada**
 (la LAN de las cajas o una VPN como Tailscale). **No expongas a internet ni las
-estaciones ni la web**: nada de puertos abiertos en el router ni dominios públicos.
+estaciones ni la web**: nada de puertos abiertos en el router ni dominios públicos. La
+única excepción prevista es el **modo demo** (`SETOPS_DEMO`, como
+`https://setops.devenirmovimiento.es`): sin datos ni estaciones reales (siembra su propia
+base desechable y simula las cajas dentro del proceso), rechaza en el servidor toda petición
+que no sea `GET` o `HEAD` y no entrega la base.
+
+## Qué sale de tu red
+
+- **Comprobación de versiones**: una vez al día la web pregunta a la API pública de GitHub
+  si hay una versión nueva. No envía ningún dato de la instalación (ni credenciales ni
+  identificador). Se apaga con `SETOPS_BUSCAR_VERSIONES=no`.
+- **Firmware de una release**: solo cuando la persona lo pide (o al actualizar con el
+  botón), la web baja el binario de la release de GitHub y comprueba su `SHA256SUMS`.
+- Nada más: ni telemetría ni cuentas.
+
+## El actualizador
+
+El botón «Actualizar» de `/sistema` usa un contenedor aparte, **opcional**
+(`instalacion/docker-compose.yml`, perfil `actualizador`), que tiene acceso al socket de
+Docker, **lo que equivale a root en el servidor**. Para acotarlo: no publica puertos, vive
+en una red interna que solo comparte con la web, exige un token de al menos 32 caracteres,
+solo sabe «actualizar a una versión publicada mayor que la instalada» y «volver a la
+anterior», no ejecuta órdenes por un intérprete, corre con el sistema de archivos de solo
+lectura y sin capacidades, y hace una copia de la base antes de cambiar nada. Aun así, quien
+controle la cuenta que publica las imágenes en GHCR controla lo que se instala con el botón:
+ni las imágenes ni el firmware van firmados. Si no quieres darle ese poder, no lo actives y
+actualiza a mano con `docker compose pull && docker compose up -d`.
 
 ## Qué protege
 

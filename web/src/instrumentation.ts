@@ -2,10 +2,20 @@
 // en el contenedor), antes de atender peticiones: aplica las migraciones pendientes y
 // arranca el recolector, el planificador de cambios de fase, el mantenimiento del histórico,
 // el informe semanal, el resumen diario de tareas, las copias programadas (si están configuradas) y el descubrimiento
-// por mDNS.
+// por mDNS. En modo demo (`SETOPS_DEMO`, src/lib/demo.ts) antes siembra su propia base y
+// arranca dos estaciones simuladas (src/lib/demo-arranque.ts), y no arranca lo que escribe
+// fuera o avisa: copias, actualizador de firmware, informe, resumen de tareas ni mDNS.
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+
+  // Modo demo: base desechable sembrada y estaciones simuladas dentro de este proceso.
+  const { modoDemo } = await import("./lib/demo");
+  const demo = modoDemo() && process.env.NEXT_PHASE !== "phase-production-build";
+  if (demo) {
+    const { prepararDemo } = await import("./lib/demo-arranque");
+    await prepararDemo();
+  }
 
   const { db, rutaBaseDeDatos } = await import("./lib/db");
   try {
@@ -35,29 +45,34 @@ export async function register() {
     // (o al arrancar, si la web estaba apagada y no han pasado dos días). Se apaga con
     // SETOPS_INFORME_SEMANAL=no; sin canales no envía nada.
     const { iniciarInformeSemanal } = await import("./lib/informes");
-    iniciarInformeSemanal();
+    if (!demo) iniciarInformeSemanal();
 
     // Resumen diario de tareas por los canales de notificación, a la hora elegida en
     // /sistema (apagado mientras no se elija); sin canales no envía nada.
     const { iniciarResumenTareas } = await import("./lib/resumen-tareas");
-    iniciarResumenTareas();
+    if (!demo) iniciarResumenTareas();
 
     // Copias programadas de la base, solo con SETOPS_COPIAS_DIR (sin ella, ni temporizador
     // ni archivos). Un fallo se registra y se ve en /sistema; no toca al recolector.
     const { iniciarCopiasProgramadas } = await import("./lib/copias-programadas");
-    iniciarCopiasProgramadas();
+    if (!demo) iniciarCopiasProgramadas();
 
     // Actualización automática del firmware de las estaciones que lo tienen pedido, solo
     // con SETOPS_FIRMWARE_DIR (sin ella, ni temporizador). Se apaga con SETOPS_OTA_AUTO=no.
     const { iniciarActualizador } = await import("./lib/firmware-disponible");
-    iniciarActualizador({ recolector });
+    if (!demo) iniciarActualizador({ recolector });
+
+    // Comprobación diaria de versiones nuevas en GitHub (src/lib/version-disponible.ts): la
+    // primera a los 5 min. No arranca con SETOPS_BUSCAR_VERSIONES=no ni en modo demo.
+    const { iniciarBusquedaVersiones } = await import("./lib/version-disponible");
+    if (!demo) iniciarBusquedaVersiones();
   }
 
   // Opcional: si el mDNS no está disponible (contenedor, otra red) no rompe nada y las
   // estaciones se dan de alta por IP.
   try {
     const { iniciarDescubrimientoContinuo } = await import("./lib/descubrimiento");
-    iniciarDescubrimientoContinuo();
+    if (!demo) iniciarDescubrimientoContinuo();
   } catch (e) {
     console.warn(`[setops] No se pudo arrancar el descubrimiento mDNS: ${(e as Error).message}`);
   }
