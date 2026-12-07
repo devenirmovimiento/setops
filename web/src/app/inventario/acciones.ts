@@ -161,7 +161,15 @@ export async function retirar(datos: FormData): Promise<void> {
   await exigirSesion();
   const id = entero(datos, "id");
   const volver = texto(datos, "volver") === "1";
-  if (Number.isInteger(id) && retirarInsumo(id, !volver, zonaHoraria())) {
+  let hecho = false;
+  try {
+    hecho = Number.isInteger(id) && retirarInsumo(id, !volver, zonaHoraria());
+  } catch (e) {
+    // El equipo montado en alguna caja no se retira.
+    if (!(e instanceof InsumoInvalido)) throw e;
+    await ponerAviso({ texto: e.message, error: true });
+  }
+  if (hecho) {
     const insumo = buscarInsumo(id);
     await ponerAviso({
       texto: volver ? `«${insumo?.nombre}» vuelve a estar en uso.` : `«${insumo?.nombre}» retirado: sigue en «Retirados», abajo, por si vuelves a usarlo.`,

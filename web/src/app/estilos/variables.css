@@ -78,6 +78,13 @@
   /* Alto de la navegación de abajo del móvil (componentes/acciones-rapidas.css): el botón de
      acción va encima y el contenido deja ese hueco al final. */
   --alto-nav-inferior: 3.5rem;
+  /* Ancho máximo de una gráfica (componentes/graficas.css) y de un esquema de conexión
+     (paginas/cableado.css). Sus SVG tienen viewBox y ocupan el ancho que les dan, así que
+     crecen a escala, en alto y en letra: sin tope, en un monitor de 2560 px una gráfica de
+     viewBox 720 se iba a 800 px de alto con letra de 35 px y el esquema de /placas a 2500.
+     Con el tope, la gráfica escala como mucho ×1,4 (letra de 11 → 15 px) y el esquema ×1,1. */
+  --ancho-max-grafica: 64rem;
+  --ancho-max-esquema: 72rem;
   /* Movimiento: dos duraciones y una curva para todas las transiciones y animaciones. Son
      cortas y sirven para explicar un cambio (algo entra, algo se ha guardado, dónde se puede
      soltar), no para adornar. Con «reducir movimiento» en el sistema no se ve ninguna. */

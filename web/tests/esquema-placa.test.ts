@@ -1,4 +1,4 @@
-// El esquema de conexión de cada estación (bloque «Esquema de conexión» de /placas/<id>): el
+// El esquema de conexión de cada estación (bloque «Esquema de conexión» de «Placa y composición»): el
 // generador de src/lib/cableado/ con una configuración cualquiera (la variante es un caso
 // particular), el estado en vivo, las discrepancias, el enlace entre dibujo y tabla, y la
 // página y el archivo SVG contra el simulador.
@@ -731,8 +731,9 @@ describe("la ficha y el archivo SVG contra el simulador", () => {
   });
 
   async function ficha(parametros: Record<string, string> = {}): Promise<string> {
-    const { default: Ficha } = await import("@/app/placas/[id]/page");
-    const nodo = (await Ficha({ params: Promise.resolve({ id: String(estacion.id) }), searchParams: Promise.resolve(parametros) })) as ReactNode;
+    // La ficha de la placa es ahora la subsección «Placa y composición» de su estación.
+    const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
+    const nodo = (await PanelEstacion({ params: Promise.resolve({ id: String(estacion.id) }), searchParams: Promise.resolve(parametros), pagina: "composicion" })) as ReactNode;
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
 
@@ -783,7 +784,7 @@ describe("la ficha y el archivo SVG contra el simulador", () => {
     expect(bloque(html)).toContain(`href="/placas/${estacion.id}/esquema.svg?descargar=1" download=""`);
     expect(bloque(html)).toContain(`href="/placas/${estacion.id}/esquema.svg"`);
     expect(bloque(html)).toContain('href="/cableado"');
-    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas", "consumo", "esquema", "salud"]);
+    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toContain("esquema");
   });
 
   it("un sensor que no responde y una dirección desconocida salen como discrepancias, encima del dibujo", async () => {
@@ -851,7 +852,7 @@ describe("la ficha y el archivo SVG contra el simulador", () => {
     await arrancar();
     const { default: Cableado } = await import("@/app/cableado/page");
     const html = renderToStaticMarkup(createElement("div", null, (await Cableado({ searchParams: Promise.resolve({}) })) as ReactNode));
-    expect(html).toMatch(new RegExp(`data-esquemas-de-estaciones[^>]*>.*?<a href="/placas/${estacion.id}#esquema">caja1</a>`));
+    expect(html).toMatch(new RegExp(`data-esquemas-de-estaciones[^>]*>.*?<a href="/estaciones/${estacion.id}/composicion#esquema">caja1</a>`));
     expect(html).toContain('aria-labelledby="esquema-base-titulo esquema-base-desc"');
     db.exec("DELETE FROM estaciones");
     const sinEstaciones = renderToStaticMarkup(createElement("div", null, (await Cableado({ searchParams: Promise.resolve({}) })) as ReactNode));

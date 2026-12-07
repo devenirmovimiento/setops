@@ -1,4 +1,4 @@
-// Comparar de dos a cuatro cultivos lado a lado (/cultivos/comparar): qué ids se piden,
+// Comparar de dos a cuatro cultivos lado a lado (en «Todos», /cultivos/todos?ids=…): qué ids se piden,
 // las cifras de cada uno (duración, días hasta la primera cosecha, lo cosechado, la
 // eficiencia y las estadísticas del clima de todo el cultivo) y las medias diarias del
 // clima por día de cultivo, sacadas de `lecturas_hora`, para dibujar una línea por
@@ -14,6 +14,31 @@ import { inicioHora } from "./historico";
 
 export const MINIMO_COMPARAR = 2;
 export const MAXIMO_COMPARAR = 4;
+
+/**
+ * La comparación vive en la subsección «Todos» de Cultivos, debajo de su cabecera, en el
+ * ancla `#comparacion`. (/cultivos/comparar fue una subsección aparte hasta diciembre de
+ * 2026; ahora redirige aquí conservando `ids`.)
+ */
+export const RUTA_COMPARAR = "/cultivos/todos";
+export const ANCLA_COMPARACION = "comparacion";
+
+/** Enlace a la comparación de unos cultivos (`/cultivos/todos?ids=1,2#comparacion`). */
+export function enlaceComparar(ids: readonly number[]): string {
+  return `${RUTA_COMPARAR}?ids=${ids.join(",")}#${ANCLA_COMPARACION}`;
+}
+
+/**
+ * A dónde redirige la antigua /cultivos/comparar: a «Todos» con los mismos `ids` (tal cual
+ * llegan, `?ids=1,2` o repetido) y al ancla de la comparación; sin ids, al formulario de las
+ * casillas (`#comparar`).
+ */
+export function destinoComparar(ids: string | string[] | undefined): string {
+  const lista = (Array.isArray(ids) ? ids : ids === undefined ? [] : [ids]).filter((v) => v !== "");
+  if (lista.length === 0) return `${RUTA_COMPARAR}#comparar`;
+  const consulta = lista.map((v) => `ids=${encodeURIComponent(v).replace(/%2C/gi, ",")}`).join("&");
+  return `${RUTA_COMPARAR}?${consulta}#${ANCLA_COMPARACION}`;
+}
 
 export type PeticionComparar =
   /** Sin ids: la página enseña solo el formulario para elegir. */

@@ -410,15 +410,22 @@ describe("páginas contra el simulador", () => {
     carpeta = null;
   });
 
-  async function lista(parametros: Record<string, string> = {}): Promise<string> {
-    const { default: Placas } = await import("@/app/placas/page");
-    const nodo = (await Placas({ searchParams: Promise.resolve(parametros) })) as ReactNode;
-    return renderToStaticMarkup(createElement("div", null, nodo));
+  // La lista /placas ya no existe (redirige a /estaciones): las tarjetas de cada placa se
+  // pintan directamente, como lo hacía ella.
+  async function lista(): Promise<string> {
+    const { TarjetaPlaca } = await import("@/app/placas/piezas");
+    const { leerPlaca } = await import("@/lib/placas");
+    const { listarEstaciones } = await import("@/lib/estaciones");
+    const placas = await Promise.all(listarEstaciones().map((e) => leerPlaca(e)));
+    return renderToStaticMarkup(
+      createElement("ul", null, placas.map((p) => createElement(TarjetaPlaca, { key: p.estacion.id, datos: p, vista: "diario" }))),
+    );
   }
 
+  // La ficha de la placa es ahora la subsección «Placa y composición» de su estación.
   async function ficha(parametros: Record<string, string> = {}, id = String(estacion.id)): Promise<string> {
-    const { default: Ficha } = await import("@/app/placas/[id]/page");
-    const nodo = (await Ficha({ params: Promise.resolve({ id }), searchParams: Promise.resolve(parametros) })) as ReactNode;
+    const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
+    const nodo = (await PanelEstacion({ params: Promise.resolve({ id }), searchParams: Promise.resolve(parametros), pagina: "composicion" })) as ReactNode;
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
 
@@ -427,7 +434,7 @@ describe("páginas contra el simulador", () => {
     new RegExp(`<tr data-${atributo}="${id}"[^>]*>(.*?)</tr>`).exec(html)?.[0] ?? "";
   const celdas = (tr: string) => [...tr.matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
 
-  it("/placas: una tarjeta por estación con la placa, la señal con palabras, los sensores y las salidas", async () => {
+  it("una tarjeta por estación con la placa, la señal con palabras, los sensores y las salidas", async () => {
     await arrancar();
     const otro = await arrancarSimulador({ nombre: "caja2", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5 });
     try {
@@ -435,7 +442,7 @@ describe("páginas contra el simulador", () => {
       guardarEstacion(otro.estacion.info(), `127.0.0.1:${otro.puerto}`, "manual", db);
       const html = await lista();
       expect([...html.matchAll(/<li class="tarjeta tarjeta-placa" data-placa="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1", "caja2"]);
-      expect(html).toContain(`href="/placas/${estacion.id}"`);
+      expect(html).toContain(`href="/estaciones/${estacion.id}/composicion"`);
       expect(dato(html, "chip")).toBe("ESP32-D0WD-V3");
       expect(dato(html, "ip")).toBe("127.0.0.1");
       expect(dato(html, "firmware")).toBe(sim.estacion.info().version);
@@ -445,24 +452,25 @@ describe("páginas contra el simulador", () => {
       expect(dato(html, "salidas")).toMatch(/de 4 salidas instaladas$/);
       expect(html).toContain('data-conexion="conectada"');
       expect(html).not.toContain("data-avisos-placa");
-      // La lista es la del día a día: sin la MAC ni la red, que van en la ficha (la pestaña
-      // «Placa» de cada estación), y lo dice.
-      expect(html).toMatch(/<header class="cabecera-seccion"[^>]*>.*<h1>Placas<\/h1>/);
+      // La tarjeta es la del día a día: sin la MAC ni la red, que van en la ficha (la pestaña
+      // «Placa» de cada estación).
       expect(dato(html, "mac")).toBeNull();
       expect(dato(html, "red")).toBeNull();
-      expect(html).toContain("en su ficha: la pestaña «Placa» de su estación");
       expect(html).not.toContain("En profundidad hay además");
     } finally {
       await otro.parar();
     }
   });
 
-  it("/placas sin estaciones lo dice y enlaza a Estaciones", async () => {
-    await arrancar();
-    db.exec("DELETE FROM estaciones");
-    const html = await lista();
-    expect(html).toContain('class="vacio vacio-completo"');
-    expect(html).toContain('href="/estaciones"');
+  it("/placas (la lista) ya no existe: redirige a /estaciones", async () => {
+    const { default: Placas } = await import("@/app/placas/page");
+    let error: unknown;
+    try {
+      Placas();
+    } catch (e) {
+      error = e;
+    }
+    expect((error as { digest?: string }).digest).toMatch(/^NEXT_REDIRECT;[^;]*;\/estaciones;308;/);
   });
 
   it("la ficha se pide a la placa una vez aunque la página se refresque", async () => {
@@ -474,22 +482,43 @@ describe("páginas contra el simulador", () => {
     expect(peticiones.filter((p) => p === "GET /api/placa")).toHaveLength(1);
   });
 
-  it("/placas/<id>: los tres bloques con la placa, los sensores y las salidas en su estado actual", async () => {
+  it("«Placa y composición»: las salidas y los sensores arriba, lo demás plegado debajo", async () => {
     await arrancar();
     const html = await ficha();
-    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas", "consumo", "esquema", "salud"]);
-    // Es una subsección de su estación: migas Estaciones › estación › Placa, el título es el
-    // nombre de la estación y las pestañas son las suyas, con «Placa» marcada.
+    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "salidas",
+      "sensores",
+      "piezas",
+      "cambios",
+      "correccion",
+      "consumo",
+      "esquema",
+      "placa",
+      "salud",
+    ]);
+    // Arriba, abiertas, las salidas y los sensores; lo demás, en un <details> plegado.
+    expect([...html.matchAll(/<details class="seccion-plegable" data-plegable="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "piezas",
+      "cambios",
+      "correccion",
+      "consumo",
+      "esquema",
+      "placa",
+      "salud",
+    ]);
+    expect(html).not.toMatch(/<details[^>]*data-plegable="salidas"/);
+    // Es una subsección de su estación: migas Estaciones › estación › Placa y composición, el
+    // título es el nombre de la estación y su pestaña es la marcada.
     expect(html).toContain(
-      `<ol><li><a href="/estaciones">Estaciones</a></li><li><a href="/estaciones/${estacion.id}">caja1</a></li><li><span aria-current="page">Placa</span></li></ol>`,
+      `<ol><li><a href="/estaciones">Estaciones</a></li><li><a href="/estaciones/${estacion.id}">caja1</a></li><li><span aria-current="page">Placa y composición</span></li></ol>`,
     );
-    expect(html).toMatch(/<header class="cabecera-seccion cabecera-estacion"[^>]*data-placa="caja1"/);
+    expect(html).toMatch(/<header class="cabecera-seccion cabecera-estacion"[^>]*data-pagina="composicion"/);
     expect(html).toContain("<h1>caja1</h1>");
-    expect(html).toMatch(new RegExp(`<a aria-current="page" href="/placas/${estacion.id}">Placa</a>`));
+    expect(html).toMatch(new RegExp(`<a aria-current="page" href="/estaciones/${estacion.id}/composicion">Placa y composición</a>`));
+    expect(html).not.toContain('data-pestana="placa"');
     expect(html).toContain(`href="/estaciones/${estacion.id}/configuracion"`);
-    // Sin la fila de enlaces a las subsecciones de antes.
-    expect(html).not.toContain("Cómo está ahora");
-    // El bloque «Salud» (tests/salud.test.ts) va en la ficha, con su enlace arriba.
+    expect(html).toContain(`href="/estaciones/${estacion.id}/composicion/armado"`);
+    // El bloque «Salud» (tests/salud.test.ts) va plegado, con su enlace arriba.
     expect(html).toContain('<a href="#salud">');
     expect(html).toContain('<section id="salud"');
     expect(html).toContain("data-salud-periodo");
@@ -510,13 +539,13 @@ describe("páginas contra el simulador", () => {
     expect(sht45[6]).toMatch(/°C · .* %/);
     expect(fila(html, "sensor", "sht45")).toContain("<time dateTime=");
     expect(celdas(fila(html, "sensor", "deposito")).slice(1, 5)).toEqual(["no instalado", "no", "—", "GPIO 32 (contacto)"]);
-    // Salidas: una fila por actuador, con su pin, su estado y el enlace a la prueba.
+    // Salidas: una fila por actuador, con su pieza, su pin, su estado y el enlace a la prueba.
     expect([...html.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     const ventilador = celdas(fila(html, "salida", "ventilador"));
-    // Con la columna «Conmutador» (capacidad `composicion`): sin declarar, de fábrica.
-    expect([ventilador[0], ventilador[1], ventilador[2], ventilador[5]]).toEqual(["Ventilador", "GPIO 27", "sin declarar", "sí"]);
-    expect(ventilador[6]).toMatch(/^(encendida|apagada)/);
-    expect(ventilador[7].length).toBeGreaterThan(5);
+    // Sin pieza apuntada; con la columna «Conmutador» (capacidad `composicion`): sin declarar, de fábrica.
+    expect([ventilador[0], ventilador[1], ventilador[2], ventilador[3], ventilador[6]]).toEqual(["Ventilador", "—", "GPIO 27", "sin declarar", "sí"]);
+    expect(ventilador[7]).toMatch(/^(encendida|apagada)/);
+    expect(ventilador[8].length).toBeGreaterThan(5);
     expect(fila(html, "salida", "ventilador")).toContain(`data-motivo="${sim.estacion.estado().actuadores.ventilador.motivo}"`);
     expect(html).toContain(`href="/estaciones/${estacion.id}/mantenimiento#prueba"`);
     // Va siempre con todo el detalle y sin el pie de lo que había en profundidad.
@@ -544,14 +573,14 @@ describe("páginas contra el simulador", () => {
     expect(scd40[5]).toMatch(/^[0-9A-F]{12}$/);
     expect(scd40[7]).toBe("0");
     const ventilador = celdas(fila(html, "salida", "ventilador"));
-    expect(ventilador.slice(1, 5)).toEqual(["GPIO 27", "MOSFET", "activa a nivel alto", "sí (canal 0)"]);
-    expect(celdas(fila(html, "salida", "calentador"))[4]).toBe("no");
+    expect(ventilador.slice(2, 6)).toEqual(["GPIO 27", "MOSFET", "activa a nivel alto", "sí (canal 0)"]);
+    expect(celdas(fila(html, "salida", "calentador"))[5]).toBe("no");
     // Un firmware sin la capacidad `composicion` no tiene la columna.
     await sim.parar();
     await arrancar({ sinComposicion: true });
     const vieja = await ficha();
     expect(vieja).not.toContain("<th scope=\"col\">Conmutador</th>");
-    expect(celdas(fila(vieja, "salida", "ventilador")).slice(1, 4)).toEqual(["GPIO 27", "activa a nivel alto", "sí (canal 0)"]);
+    expect(celdas(fila(vieja, "salida", "ventilador")).slice(2, 5)).toEqual(["GPIO 27", "activa a nivel alto", "sí (canal 0)"]);
     expect(html).toContain("data-i2c");
     expect(html).toContain("contestaron 0x44, 0x62");
     expect(html).not.toContain("En profundidad hay además");
@@ -622,7 +651,7 @@ describe("páginas contra el simulador", () => {
     expect(sht45[6]).toMatch(/°C/);
     expect(html).toContain("data-sin-bus");
     const ventilador = celdas(fila(html, "salida", "ventilador"));
-    expect(ventilador.slice(1, 4)).toEqual(["GPIO 27", "activa a nivel alto", "—"]);
+    expect(ventilador.slice(2, 5)).toEqual(["GPIO 27", "activa a nivel alto", "—"]);
     expect(html).not.toContain("data-pines");
     // Y en la lista, la tarjeta lo dice en corto.
     const tarjeta = await lista();
@@ -674,19 +703,28 @@ describe("páginas contra el simulador", () => {
     expect(despues).toContain("data-sin-pines");
   });
 
-  it("una placa que no existe da 404 y el título lleva el nombre de la estación", async () => {
+  it("/placas/<id> redirige a «Placa y composición» de su estación, y da 404 si no existe", async () => {
     await arrancar();
-    await expect(ficha({}, "999")).rejects.toThrow("NO_ENCONTRADA");
-    await expect(ficha({}, "abc")).rejects.toThrow("NO_ENCONTRADA");
-    const { generateMetadata } = await import("@/app/placas/[id]/page");
-    expect(await generateMetadata({ params: Promise.resolve({ id: String(estacion.id) }) })).toEqual({ title: "Placa · caja1 · Estaciones" });
-    expect(await generateMetadata({ params: Promise.resolve({ id: "999" }) })).toEqual({ title: "Placa no encontrada" });
-    const { metadata } = await import("@/app/placas/page");
-    expect(metadata.title).toBe("Placas");
+    const { default: Placa } = await import("@/app/placas/[id]/page");
+    const digest = async (id: string) => {
+      try {
+        await Placa({ params: Promise.resolve({ id }) });
+      } catch (e) {
+        return (e as { digest?: string; message: string }).digest ?? (e as Error).message;
+      }
+      return null;
+    };
+    expect(await digest(String(estacion.id))).toMatch(new RegExp(`^NEXT_REDIRECT;[^;]*;/estaciones/${estacion.id}/composicion;307;`));
+    expect(await digest("999")).toMatch(/NO_ENCONTRADA|NEXT_HTTP_ERROR_FALLBACK;404/);
+    expect(await digest("abc")).toMatch(/NO_ENCONTRADA|NEXT_HTTP_ERROR_FALLBACK;404/);
+    const { generateMetadata } = await import("@/app/estaciones/[id]/composicion/page");
+    expect(
+      await generateMetadata({ params: Promise.resolve({ id: String(estacion.id) }) }),
+    ).toEqual({ title: "Placa y composición · caja1 · Estaciones" });
     expect(buscarEstacion(estacion.id, db)?.nombre).toBe("caja1");
   });
 
-  it("la pestaña Mantenimiento de la estación enlaza a su ficha", async () => {
+  it("la pestaña Mantenimiento de la estación enlaza a su «Placa y composición»", async () => {
     await arrancar();
     const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
     const pintar = async (pagina: "mantenimiento" | "ahora") =>
@@ -697,7 +735,7 @@ describe("páginas contra el simulador", () => {
           (await PanelEstacion({ params: Promise.resolve({ id: String(estacion.id) }), searchParams: Promise.resolve({}), pagina })) as ReactNode,
         ),
       );
-    expect(await pintar("mantenimiento")).toMatch(new RegExp(`data-enlace-placa[^>]*>[^<]*<a[^>]*href="/placas/${estacion.id}"`));
+    expect(await pintar("mantenimiento")).toMatch(new RegExp(`data-enlace-placa[^>]*>[^<]*<a[^>]*href="/estaciones/${estacion.id}/composicion"`));
     expect(await pintar("ahora")).not.toContain("data-enlace-placa");
   });
 });

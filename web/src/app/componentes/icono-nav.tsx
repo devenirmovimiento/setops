@@ -36,36 +36,11 @@ const TRAZOS: Record<string, ReactNode> = {
       <path d="M3 8.5h14M7 2.5v4M13 2.5v4M6.5 12h1M9.5 12h1M12.5 12h1" />
     </>
   ),
-  // Flujo de fases: tres pasos unidos.
-  flujo: (
-    <>
-      <circle cx="4" cy="10" r="2" />
-      <circle cx="10" cy="10" r="2" />
-      <circle cx="16" cy="10" r="2" />
-      <path d="M6 10h2M12 10h2" />
-    </>
-  ),
   // Cultivos: una seta.
   cultivos: (
     <>
       <path d="M3 10a7 6 0 0 1 14 0z" />
       <path d="M8 10v5a2 2 0 0 0 4 0v-5" />
-    </>
-  ),
-  // Recetas: una lista con pasos.
-  recetas: (
-    <>
-      <path d="M7 5h10M7 10h10M7 15h10" />
-      <circle cx="3.5" cy="5" r="0.75" />
-      <circle cx="3.5" cy="10" r="0.75" />
-      <circle cx="3.5" cy="15" r="0.75" />
-    </>
-  ),
-  // Especies: un libro abierto.
-  especies: (
-    <>
-      <path d="M10 5c-2-1.5-4.5-1.5-7-1v11c2.5-.5 5-.5 7 1 2-1.5 4.5-1.5 7-1V4c-2.5-.5-5-.5-7 1z" />
-      <path d="M10 5v11" />
     </>
   ),
   // Rendimiento: una curva que sube y se aplana, como una cosecha acumulada.
@@ -110,14 +85,6 @@ const TRAZOS: Record<string, ReactNode> = {
   ),
   // Reglas: un rayo (cuando pasa algo, se dispara).
   reglas: <path d="M11 2.5L4.5 11h5l-1 6.5L15.5 9h-5z" />,
-  // Placas: un chip con sus patillas.
-  placas: (
-    <>
-      <rect x="5" y="5" width="10" height="10" rx="1" />
-      <rect x="8" y="8" width="4" height="4" />
-      <path d="M8 2.500V5M12 2.500V5M8 15v2.500M12 15v2.500M2.500 8H5M2.500 12H5M15 8h2.500M15 12h2.500" />
-    </>
-  ),
   // Informes: unas barras.
   informes: (
     <>

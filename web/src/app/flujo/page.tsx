@@ -3,6 +3,7 @@ import Link from "@/app/componentes/enlace";
 import { ahoraSegundos } from "@/lib/cultivos";
 import { flujoDeCultivos } from "@/lib/flujo";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { ArrastrarFases } from "../componentes/arrastrar-fases";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
@@ -34,6 +35,9 @@ export default function Flujo() {
             <AyudaTermino clave="fase" />
           </>
         }
+        pestanas={SUBSECCIONES_CULTIVOS}
+        actual="flujo"
+        etiqueta="Subsecciones de Cultivos"
         debajo={
           <p className="resumen-portada">
           Cada receta es un flujo: sus fases y las flechas por las que se pasa de una a otra, con cuándo (por días, al

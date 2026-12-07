@@ -109,12 +109,12 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
   it("«Más» abre la barra entera encima de la página, aunque se haya bajado", async () => {
     const p = await abrir("/");
     await p.mouse.wheel(0, 2000);
-    expect(await p.locator('.navegacion a[href="/recetas"]').isVisible()).toBe(false);
+    expect(await p.locator('.navegacion a[href="/rendimiento"]').isVisible()).toBe(false);
     await p.locator('.nav-inferior [data-destino="mas"]').click();
-    await expect.poll(() => p.locator('.navegacion a[href="/recetas"]').isVisible()).toBe(true);
-    await p.locator('.navegacion a[href="/recetas"]').click();
-    await p.waitForURL(/\/recetas$/);
-    await expect.poll(() => p.locator('.navegacion a[href="/recetas"]').isVisible()).toBe(false);
+    await expect.poll(() => p.locator('.navegacion a[href="/rendimiento"]').isVisible()).toBe(true);
+    await p.locator('.navegacion a[href="/rendimiento"]').click();
+    await p.waitForURL(/\/rendimiento$/);
+    await expect.poll(() => p.locator('.navegacion a[href="/rendimiento"]').isVisible()).toBe(false);
     await p.close();
   });
 

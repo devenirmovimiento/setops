@@ -1,4 +1,4 @@
-// El esquema de conexión de UNA estación, tal como está montada (/placas/<id>, bloque
+// El esquema de conexión de UNA estación, tal como está montada (/estaciones/<id>/composicion, bloque
 // «Esquema de conexión»). Aquí se saca de lo que «Placas» ya sabe de ella (src/lib/placas.ts:
 // la ficha de la placa y su último estado) la configuración que dibuja el generador de
 // src/lib/cableado/, el estado en vivo de cada componente y las discrepancias entre lo

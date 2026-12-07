@@ -1,5 +1,5 @@
-// La corrección de calibración del SHT45 en la ficha de una placa (/placas/<id>, bloque
-// «Sensores»): qué enseña el formulario. Sin React ni peticiones: junta lo que ya se leyó
+// La corrección de calibración del SHT45 en «Placa y composición» de una estación
+// (/estaciones/<id>/composicion#correccion): qué enseña el formulario. Sin React ni peticiones: junta lo que ya se leyó
 // (el último estado del recolector, los ajustes de la estación y la comparación con las
 // otras cajas del bloque «Salud») y dice si se puede corregir y con qué ayudas.
 //

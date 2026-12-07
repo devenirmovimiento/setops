@@ -8,6 +8,7 @@
 
 import { useActionState } from "react";
 import Link from "@/app/componentes/enlace";
+import { rutaPlaca } from "@/lib/secciones-estacion";
 import { MensajeResultado } from "@/app/componentes/compartidos";
 import { useBaseEditable } from "@/app/componentes/usar-base-editable";
 import { corregirSht45, type CampoCorreccion } from "@/lib/api-estacion/ajustes";
@@ -170,7 +171,7 @@ export function FormularioCorreccion({
             <ul>
               {conAyuda.map((a) => (
                 <li key={a.otra.id} data-otra={a.otra.id}>
-                  Frente a <Link href={`/placas/${a.otra.id}`}>{a.otra.nombre}</Link>:{" "}
+                  Frente a <Link href={rutaPlaca(a.otra.id)}>{a.otra.nombre}</Link>:{" "}
                   {[
                     a.humedad
                       ? `humedad ${textoConSigno(a.humedad.media)} % (${a.humedad.horas.toLocaleString("es-ES")} h comparables)`

@@ -96,6 +96,16 @@ rehace `consumo_salidas` sin el `CHECK` de los cuatro ids (tabla nueva, copia, b
 renombrado, en la misma transacción), para poner la potencia y el caudal de las añadidas.
 Una estación sin salidas añadidas no escribe nada en las tablas nuevas.
 
+La 40 lleva el **equipo de las cajas** al inventario (`src/lib/equipo.ts`, ver «Inventario de
+insumos»): rehace `insumos` con la categoría `equipo` y la columna `equipo` (clave estable de
+la pieza: `placa:esp32`, `pieza:<id del catálogo>`; única, y solo en el equipo), con los
+mismos ids, y crea `equipo_montado` (lo que monta cada estación por clave, con su cantidad;
+se borra con la estación). Como `insumos` tiene tablas que apuntan a ella
+(`movimientos_insumo`, `receta_insumos`, `tareas`), se rehace con las claves foráneas
+apagadas (`sinClavesForaneas` en la migración: con ellas, el `DROP TABLE` borraría en cascada
+los movimientos); `aplicarMigraciones` las apaga antes de su transacción, comprueba con
+`PRAGMA foreign_key_check` que no rompe ninguna antes del `COMMIT` y las vuelve a encender.
+
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, enlazada desde «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
 **anotaciones del diario** (con sus fotos) y los **cambios de fase que se cancelan** desde
@@ -546,6 +556,16 @@ gráficas, en unidades del `viewBox`, el `-1px` de `.solo-lector` y el centrado 
 en su zona táctil de 44 px) están listadas en el propio test con su porqué. Anchos máximos,
 alturas y columnas de rejilla no entran en la regla.
 
+**Gráficas y esquemas con tope de ancho.** Sus SVG llevan `viewBox` y ocupan el ancho que les
+dan (`width: 100%; height: auto`), así que crecen a escala: en alto y también en letra. Sin
+tope, en un monitor de 2560 px una gráfica sola en su fila (las de `/graficas`, las de
+`/rendimiento`, la de salud de `/placas/<id>`) llegaba a 2200 × 800 px con letra de 35 px y el
+esquema de conexión a 2250 × 2500. Por eso `.grafica` no pasa de `--ancho-max-grafica` (64rem:
+la gráfica escala como mucho ×1,4) y `.esquema` de `--ancho-max-esquema` (72rem). Se pone
+tope al ancho y no al alto para no deformar nada: nada de `preserveAspectRatio="none"` en una
+gráfica con texto (solo la minigráfica, que no lleva). Una gráfica nueva usa `.grafica` y
+hereda el tope.
+
 Los campos (`input`, `select`, `textarea`) no estiran solos: en una `.fila` el campo se
 lleva el sitio que sobra (`flex: 1`, como mínimo 14rem) y dentro de un `.campo` ocupa su
 columna y encoge con ella. Un botón desactivado lleva el cursor de «no disponible»; el de
@@ -664,8 +684,18 @@ configuración son subsecciones de su página («Secciones y subsecciones», aba
 | Grupo | Entradas | Qué hay |
 |---|---|---|
 | **Día a día** | Panel (`/`), Actividad (`/actividad`), Tareas (`/tareas`) y Calendario (`/calendario`) | Lo que se mira a diario: los cultivos en marcha, lo que ha pasado en todas las cajas y cultivos, lo que hay que hacer y cuándo |
-| **Cultivos** | Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Flujo de fases (`/flujo`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | Todo lo del cultivo; Cultivos tiene sus subsecciones En curso, Todos (`/cultivos/todos`), Diario (`/cultivos/diario`), Comparar y Etiquetas |
-| **Estaciones** | Todas (`/estaciones`), una por estación (`/estaciones/<id>`, todas sus subsecciones, sus `/eventos`, `/quitar` y `/etiqueta`, y la ficha de su placa `/placas/<id>`), Gráficas (`/graficas`), Placas (`/placas`) y Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`) | Cómo está cada caja, su histórico, su diagnóstico, su mantenimiento, su configuración y su registro; el explorador de gráficas, el hardware de todas y las reglas («cuando pase esto, haz esto») |
+| **Cultivos** | Cultivos (`/cultivos/*`, y también `/flujo`, `/recetas` y `/especies`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`) y Rendimiento (`/rendimiento`) | Todo lo del cultivo; Cultivos tiene sus subsecciones En curso, Todos (`/cultivos/todos`, con la comparación), Diario (`/cultivos/diario`), Flujo de fases (`/flujo`), Recetas (`/recetas`), Especies (`/especies`) y Etiquetas |
+| **Estaciones** | Todas (`/estaciones`, solo sin estaciones o con cinco o más), una por estación (`/estaciones/<id>`, todas sus subsecciones, sus `/eventos`, `/quitar` y `/etiqueta`; `/placas/<id>` redirige a su «Placa y composición»), Gráficas (`/graficas`) y Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`) | Cómo está cada caja, su histórico, su diagnóstico, su mantenimiento, su configuración, su placa y su registro; el explorador de gráficas y las reglas («cuando pase esto, haz esto») |
+
+**Reorganización de diciembre de 2026.** Flujo de fases, Recetas y Especies dejaron de
+tener entrada propia: son pestañas de Cultivos (`SUBSECCIONES_CULTIVOS`) y conservan sus
+rutas, que se enlazan desde muchos sitios (y los atajos, como «G R», siguen yendo a ellas);
+`entradaActiva` las marca como «Cultivos». «Comparar» se fundió con «Todos»:
+`/cultivos/comparar` redirige (308) a `/cultivos/todos?ids=…#comparacion`. La lista
+`/placas` también se quitó (redirige a `/estaciones`): la placa de cada caja se mira desde
+su estación. «Todas» (`/estaciones`) solo sale en la barra sin ninguna estación (para dar
+de alta la primera) o con `ESTACIONES_SIN_TODAS` (5) o más; con menos, cada caja ya tiene
+su entrada y la página sigue existiendo (la enlazan el contador de alertas y otras).
 | **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/integraciones`, `/sistema/componentes`, `/sistema/papelera`, `/sistema/ayuda`, `/sistema/novedades`) | Los insumos y la lista de la compra, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
 **Orden propio.** Cada dispositivo puede reordenar la barra **arrastrando** las entradas
@@ -675,7 +705,10 @@ El orden va en la cookie `setops_orden_nav` (`grupo:id,id|grupo:…`, un año, e
 navegador) para que el servidor pinte la barra ya ordenada; `ordenarNav` lo aplica sobre
 las entradas de ahora: lo que ya no existe desaparece y lo nuevo (una caja, un cultivo) cae
 detrás de la entrada que tiene delante en el orden de fábrica. «Restablecer el orden», al
-pie de la barra cuando el orden no es el de fábrica, borra la cookie. Un grupo vacío solo se
+pie de la barra cuando el orden no es el de fábrica, borra la cookie. Un orden guardado con
+entradas que ya no existen (las de antes de la reorganización: `flujo`, `recetas`,
+`especies`, `placas`, o `todas` con pocas cajas) las descarta sin más
+(`tests/navegacion.test.ts`). Un grupo vacío solo se
 ve mientras se arrastra (es donde soltar). El arrastre es de ratón: en las pantallas
 táctiles la barra queda con el orden guardado.
 
@@ -686,8 +719,9 @@ ninguna.
 | Página | Se llega desde | Marca |
 |---|---|---|
 | Asistente para empezar un cultivo (`/cultivos/nuevo`) | «Empezar un cultivo» en Cultivos, en Etiquetas y en las acciones rápidas, y los enlaces al alta de otras páginas | Cultivos |
-| Informe de cierre (`/cultivos/<id>/informe`) y etiqueta de un cultivo (`/cultivos/<id>/etiqueta`) | La página del cultivo (el informe, también Comparar y Rendimiento) | Cultivos (o el cultivo, si tiene entrada) |
-| Todos (`/cultivos/todos`), Diario de todos (`/cultivos/diario`), Comparar (`/cultivos/comparar`) y Etiquetas (`/cultivos/etiquetas`) | Las pestañas de Cultivos | Cultivos |
+| Informe de cierre (`/cultivos/<id>/informe`) y etiqueta de un cultivo (`/cultivos/<id>/etiqueta`) | La página del cultivo (el informe, también la comparación y Rendimiento) | Cultivos (o el cultivo, si tiene entrada) |
+| Todos (`/cultivos/todos`, con la comparación), Diario de todos (`/cultivos/diario`), Flujo de fases (`/flujo`), Recetas (`/recetas`), Especies (`/especies`) y Etiquetas (`/cultivos/etiquetas`) | Las pestañas de Cultivos (y los atajos, la búsqueda y los enlaces de otras páginas) | Cultivos |
+| Estaciones (`/estaciones`), con menos de cinco | El contador de alertas, las migas y los enlaces de otras páginas | Ninguna (con «Todas» en la barra, «Todas») |
 | Etiqueta de una caja (`/estaciones/<id>/etiqueta`) | La subsección «Mantenimiento» de la estación | La estación |
 | Integraciones, componentes, papelera, ayuda y novedades (`/sistema/…`) | Sistema (la ayuda, también cada «?»; las novedades, el aviso tras actualizar) | Sistema |
 | Buscar (`/buscar`) | «Buscar» sin JavaScript y «Ver todos los resultados» de la paleta (abajo) | Ninguna |
@@ -905,15 +939,16 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   «Empezar un cultivo» (`/cultivos?panel=nuevo`), «Anotar» en un cultivo
   (`/cultivos/<id>?panel=anotar`, desde cualquiera de sus subsecciones, el panel de inicio,
   la estación y el QR) y la configuración del explorador de gráficas
-  (`/graficas?panel=configurar`).
+  (`/graficas?panel=configurar`) y el alta de una receta (`/recetas?panel=nueva-receta`,
+  botón «Nueva receta» de su cabecera y «Crear una receta» del estado vacío).
 
 | Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
-| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#nombre`, `#token`, `#instalacion`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#quitar`), **Composición** (`/composicion`: `#piezas`, las salidas y los sensores con su pieza, su pin y lo que los conmuta, y el formulario para cambiarlos; `#cambios`, su historial), **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) y **Placa** (`/placas/<id>`, la ficha entera) |
+| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#nombre`, `#token`, `#instalacion`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#quitar`), **Placa y composición** (`/composicion`; arriba `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; debajo, plegados, `#piezas` —el formulario para cambiar la composición—, `#cambios`, `#correccion`, `#consumo`, `#esquema`, `#placa` —chip, red, diagnóstico y pines— y `#salud`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
-| Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar y el CSV), **Diario**, **Comparar** y **Etiquetas** |
+| Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`), **Recetas** (`/recetas`, con el alta en el panel derecho), **Especies** (`/especies`) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes** | Integraciones, Papelera, Cableado, Novedades, Ayuda y Componentes |
-| Estaciones (`/estaciones`) y Placas (`/placas`) | Por caja, lo del día a día (lo demás, en las subsecciones de cada estación) | — |
+| Estaciones (`/estaciones`) | Por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
 
 Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_ESTACION` y
 `SECCIONES_CULTIVO`, con `PAGINAS_ESTACION`/`PAGINAS_CULTIVO` y `pestanasEstacion`/
@@ -992,7 +1027,7 @@ eficiencia, el clima por fase (medias y % del tiempo en consigna) con las gráfi
 `src/lib/comparar.ts`, la línea de vida, la cronología (fases, traslados, cosechas e
 incidencias), las notas destacadas (las que tienen etiquetas o fotos), hasta 8 fotos
 repartidas por toda su vida, los insumos, la energía y su coste, y la valoración, que se
-puede corregir después. Es el resumen de un cultivo cerrado: lo enlazan su página, Comparar y
+puede corregir después. Es el resumen de un cultivo cerrado: lo enlazan su página, la comparación y
 Rendimiento; de uno en curso sale como provisional. Se imprime (o se guarda como PDF) sin la
 barra lateral, en A4, en el tema claro aunque se vea en el oscuro, sin partir tablas ni
 gráficas y con las líneas en negro (`estilos/paginas/informe-cultivo.css`).
@@ -1154,8 +1189,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Diagnóstico | `/estaciones/<id>/diagnostico` | Diagnóstico |
   | Mantenimiento | `/estaciones/<id>/mantenimiento` | Mantenimiento |
   | Configuración | `/estaciones/<id>/configuracion` | Configuración y Zona de peligro |
+  | Placa y composición | `/estaciones/<id>/composicion` | Placa y composición: salidas y sensores arriba; composición, cambios, corrección, consumo, esquema, chip y salud plegados («Placa y composición de una estación», abajo) |
   | Registro | `/estaciones/<id>/registro` | Registro |
-  | Placa | `/placas/<id>` | La ficha de la placa («Placas», abajo) |
 
   Todas llevan la misma cabecera (`CabeceraSeccion`: nombre, conexión, el indicador de
   refresco y las pestañas, pegada arriba; ← y → pasan de una a otra). En Ahora e Histórico,
@@ -1452,7 +1487,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `docs/hardware.md`, «Altitud y calibración del CO₂»), pide la referencia en ppm (420
   por defecto, de 400 a 2000) y no envía nada sin marcar la casilla de confirmación. Los
   Con la capacidad `composicion` (firmware 0.21.0) lo que conmuta cada salida, su polaridad y
-  sus pines no están aquí: «Instalación» enlaza a la subsección **«Composición»** (abajo).
+  sus pines no están aquí: «Instalación» enlaza a la subsección **«Placa y composición»** (abajo).
   «Potencia del ventilador» se desactiva, con la explicación, si su conmutador no admite PWM
   (solo un MOSFET activo a nivel alto). Sin esa capacidad sigue el bloque de polaridad.
   El bloque **«Polaridad de las salidas»** (firmware con la capacidad `polaridad` y sin la
@@ -1473,7 +1508,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `GET`/`PUT /api/funciones`, que son de la caja y no del cultivo (se guardan en la placa y se
   aplican sin reiniciar). Los lee el recolector una vez por minuto, como las consignas, así que
   la sección no pregunta a la placa. Un formulario por función, y solo si la caja tiene alguna
-  salida montada de ella; si no, una línea que lleva a «Composición» para añadirla. **Luz**:
+  salida montada de ella; si no, una línea que lleva a «Placa y composición» para añadirla. **Luz**:
   enciende y apaga en hh:mm (zona de `SETOPS_TZ`), puede cruzar la medianoche y como mucho
   20 h; dice que sin hora queda apagada y que sigue encendida en la pausa de mantenimiento.
   **Recirculación**: cada cuántos minutos, cuántos segundos (menos que el periodo y no más que
@@ -1485,7 +1520,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   flotador activado no rearma). Como las consignas, se valida antes con la copia de las reglas
   del firmware (`src/lib/api-estacion/funciones.ts`, `src/lib/funciones-formulario.ts`) y se
   manda solo lo que has tocado; cada cambio y cada rearme quedan en los eventos (`funciones`,
-  `rellenado_rearme`). En «Composición», una bomba nueva exige el flotador del depósito
+  `rellenado_rearme`). En «Placa y composición», una bomba nueva exige el flotador del depósito
   (`deposito_sensor`) y como mucho una por caja, como la placa.
 - **Hora de la placa** (capacidad `hora`): la placa no tiene hora propia y su red no inicia
   conexiones, así que el recolector se la pone (`PUT /api/hora`, con el token de las
@@ -1753,6 +1788,26 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     `/sistema`, le suma la energía estimada que le toca.
   - Exportación en `GET /inventario/insumos.csv` y `GET /inventario/movimientos.csv`
     (ver «Exportar a CSV»); la copia de seguridad ya los lleva (es la base entera).
+  - **Equipo de las cajas** (`src/lib/equipo.ts`, migración 40; sección «Equipo de las
+    cajas», `/inventario#equipo`): las piezas que monta cada estación se añaden **solas** al
+    inventario, en la categoría **Equipo** (no se gasta): la placa ESP32, el SHT45 y el SCD40,
+    el flotador y la sonda DS18B20 si los lleva, y cada pieza del catálogo declarada en su
+    composición (conmutadores y cargas; la de una salida que la placa da por no instalada no
+    cuenta). Una fila por pieza (`insumos.equipo`, la clave `placa:esp32` o
+    `pieza:<id del catálogo>`), nunca dos. Cada fila dice cuántas hay **en uso y en qué
+    cajas**, calculado de `equipo_montado` (lo que monta cada estación ahora) y no editable;
+    sus existencias son los **repuestos**, que se apuntan con movimientos, igual que el precio,
+    el mínimo y las notas, y nada de lo automático los toca (ni el nombre, si se cambia). Lo
+    montado de una estación se rehace (`recalcularEquipo`, idempotente: sin cambios no escribe)
+    al darla de alta, al guardar su composición, al pintar su «Placa y composición», con su
+    estado una vez por minuto desde el recolector (el flotador y la sonda solo los dice la
+    placa; sin saberlo se conserva lo apuntado) y al abrir `/inventario`; al quitar la
+    estación, su parte se borra en cascada. Una pieza que deja de usarse conserva su fila con
+    0 en uso. Si ya había un insumo apuntado a mano con el mismo nombre y en unidades, lo
+    adopta en vez de duplicarlo. Con el mínimo de fábrica (0) el equipo no entra nunca en la
+    lista de la compra; con un **mínimo de repuestos** puesto, sí, como cualquier insumo. No se
+    puede retirar mientras alguna caja lo lleve, y su ficha dice en cuáles (con el enlace a su
+    «Placa y composición»).
 - **Anotar**: se elige el tipo (cuatro botones) y el formulario enseña solo sus campos, con
   su ejemplo y su ayuda; en una cosecha, el peso y la oleada van delante del comentario. Tras
   anotar, vuelve entero a «Nota».
@@ -1766,7 +1821,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   no se ve ninguna.
 - **Las fases como un flujo** (`src/lib/flujo.ts`, `flujo-receta.tsx`). Una receta es un
   flujo: sus fases, cada una con lo que dura y su perfil, y las transiciones entre ellas.
-  **`/flujo`** («Flujo de fases» en la barra) dibuja un carril por receta y coloca cada
+  **`/flujo`** (pestaña «Flujo de fases» de Cultivos) dibuja un carril por receta y coloca cada
   cultivo en curso en la fase en la que está (la última fase de su receta cuya hora ya
   llegó, según sus programaciones), con su vuelta («2.ª vuelta») y, si la fase no tiene fin,
   hasta cuándo («hasta la cosecha»); los que no siguen ninguna receta van aparte, y las
@@ -1969,15 +2024,18 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   pero el **tiempo en consigna** de esa fila se da como «no disponible», porque el
   resumen por hora no guarda si cada minuto estaba dentro. El resultado se guarda en
   memoria por cultivo y minuto, y se recalcula antes si cambian sus fechas o sus fases.
-- **Comparar cultivos** (`/cultivos/comparar?ids=1,2,3`, pestaña «Comparar» de la
-  subnavegación de Cultivos; `src/lib/comparar.ts`): de dos a cuatro cultivos, en curso o
-  cerrados, lado a lado. En `/cultivos` cada cultivo lleva una casilla y debajo hay un
-  botón **Comparar**: es un formulario `GET` corriente (las casillas se unen a él con el
-  atributo `form`), así que funciona sin JavaScript y manda `ids` repetido
-  (`?ids=1&ids=2`), que la página acepta igual que la lista separada por comas. Sin
-  `ids`, la pestaña enseña todos los cultivos con su casilla para elegir; con un solo id,
+- **Comparar cultivos** (`/cultivos/todos?ids=1,2,3#comparacion`, dentro de la pestaña
+  «Todos» de Cultivos; `src/lib/comparar.ts`, `enlaceComparar`): de dos a cuatro cultivos,
+  en curso o cerrados, lado a lado. En «Todos» cada cultivo lleva una casilla y debajo hay
+  un botón **Comparar**: es un formulario `GET` corriente (las casillas se unen a él con el
+  atributo `form`; el orden y los filtros de las tablas viajan en campos ocultos), así que
+  funciona sin JavaScript y manda `ids` repetido (`?ids=1&ids=2`), que la página acepta
+  igual que la lista separada por comas. La comparación se pinta en la misma página, arriba
+  de las listas (`#comparacion`), con las casillas de lo comparado marcadas; con un solo id,
   más de cuatro, algo que no es un número o un cultivo que no existe, dice el problema y
-  vuelve a dejar elegir, con lo pedido ya marcado. La página tiene:
+  deja corregir lo marcado. Hasta diciembre de 2026 fue una pestaña aparte:
+  `/cultivos/comparar` redirige (308, `destinoComparar`) a `/cultivos/todos` con los mismos
+  `ids` y el ancla. La comparación tiene:
   - Una **tabla lado a lado**, una columna por cultivo: estación, especie, sustrato,
     duración en días, días hasta la primera cosecha, gramos cosechados, número de
     cosechas, eficiencia biológica y el total de **Clima del cultivo** (medias y extremos,
@@ -2112,7 +2170,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   conocido**: el horario vive en la web, no en la placa. Si la web está parada, la caja se
   queda con las últimas consignas que recibió, sean las de día o las de noche; lo dicen el
   formulario del perfil y el panel.
-- **Recetas de cultivo** (`/recetas`, enlazada desde «Cultivos»): una receta es una
+- **Recetas de cultivo** (`/recetas`, pestaña «Recetas» de Cultivos; una receta nueva se
+  crea en el panel derecho, `?panel=nueva-receta`): una receta es una
   lista ordenada de fases, cada una con un nombre, un perfil y una duración de 1 a 120
   días (la última puede no tenerla: dura hasta el cierre). Hay una predefinida por
   especie del catálogo (en `src/lib/recetas.ts`) y las propias se crean,
@@ -2175,8 +2234,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   dentro de cada fase, y en la ficha, bajo la fase. La receta se copia al cultivo al empezarlo (el nombre en
   `cultivos.receta` y cada fase en su programación): editarla o borrarla después no
   cambia los cultivos en marcha.
-- **Catálogo de especies** (`/especies`, pestaña «Especies» de la subnavegación de
-  Cultivos): una ficha por especie —gírgola, gírgola de verano, seta de cardo, gírgola
+- **Catálogo de especies** (`/especies`, pestaña «Especies» de Cultivos): una ficha por especie —gírgola, gírgola de verano, seta de cardo, gírgola
   rosa, gírgola amarilla, shiitake, melena de león, reishi y seta de chopo— con su
   nombre científico, sus perfiles de incubación y de fructificación, su receta de
   partida, los días y temperaturas orientativos de incubación, primordios y
@@ -2346,7 +2404,7 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   de trabajo (la parte del tiempo **con dato** en que estuvo encendida: los huecos no
   cuentan) y duración media de cada encendido, en total y **por día** (de medianoche a
   medianoche en `SETOPS_TZ`) en una gráfica de barras por salida, con su tabla. Con la
-  potencia y el caudal de cada salida puestos (ficha de la placa, más abajo), también la
+  potencia y el caudal de cada salida puestos («Placa y composición», `#consumo`), también la
   **energía** (kWh) y el **agua** (litros) estimadas por día y en el periodo, y con el precio
   del kWh de **Sistema → Agua y energía**, el coste. Con un cultivo, cada caja cuenta solo
   durante su estancia, y arriba va lo que le toca a él (ver «Por cultivo»). Se destaca la
@@ -2503,7 +2561,14 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
   solo las que están activas.
 - **Arriba**, el resumen de las últimas 24 h: cuántas alertas y desconexiones, qué fases han
   cambiado y qué se ha cosechado. En el **panel de inicio**, el bloque «Lo último» enseña las
-  cinco entradas importantes más recientes con un enlace a la actividad.
+  cinco entradas importantes más recientes que no se hayan marcado como vistas, con un enlace
+  a la actividad. Cada una lleva «Marcar como visto» y el bloque «Marcar todo como visto»
+  (formularios: funcionan sin JavaScript; en la demo no escriben): lo visto deja de salir ahí
+  y entra la siguiente, pero en `/actividad` sigue saliendo todo. Lo visto es de la web, no
+  del dispositivo, y se guarda en `ajustes_web` (clave `lo_ultimo_visto`,
+  `src/lib/lo-ultimo-visto.ts`) como un corte (todo lo anterior a una entrada está visto) más
+  una lista corta de entradas sueltas posteriores; al marcar se compacta (si todo lo de
+  debajo de una suelta está visto, el corte sube hasta ella) y la lista no pasa de 200.
 - **En vivo**: la página se refresca sola con la actualización en vivo; además de lo que ya
   avisaba, ahora avisan el inicio y el cierre de un cultivo, el disparo de una regla y las
   copias.
@@ -2714,20 +2779,32 @@ perdido para esa semana, con el error en el registro. `SETOPS_INFORME_SEMANAL=no
 sin canales no envía nada. Como con las alertas, **ntfy.sh y Telegram sacan de tu red** el
 nombre de cada estación, sus medias y lo que se ha cosechado.
 
-### Composición de una estación
+### Placa y composición de una estación
 
-La subsección **«Composición»** (`/estaciones/<id>/composicion`, `seccion-composicion.tsx` y
-`formulario-composicion.tsx`) dice qué lleva la caja y deja cambiarlo:
+La subsección **«Placa y composición»** (`/estaciones/<id>/composicion`) junta lo que antes
+eran la subsección «Composición» y la ficha de la placa de `/placas/<id>`, que ahora redirige
+aquí (el navegador conserva el ancla: `#correccion`, `#consumo`, `#esquema` y `#salud` son las
+mismas secciones; `/placas/<id>/esquema.svg` sigue respondiendo). Ya no hay pestaña «Placa».
+Para que no sea una página interminable, **arriba va lo del día a día** y lo demás, debajo y
+**plegado** (`SECCIONES_PLEGADAS` en `secciones-estacion.ts`; `SeccionPlegable`, un
+`<details>` con el título de la sección, en el catálogo de componentes; un enlace a su ancla
+la abre, `abrir-plegada.tsx`). Encima, los avisos de la placa, por qué falta su ficha si
+falta, y los enlaces al «Armado», a la corrección, al consumo, al esquema, a la salud y al
+equipo en el inventario. La placa se pregunta una sola vez por página (las mismas cachés de
+un minuto que «Instalación»).
 
-- **Salidas y sensores** (`#piezas`): una tabla con cada salida (las cuatro de siempre y las
-  añadidas), su función, la pieza del catálogo de su carga (`src/lib/componentes/catalogo.ts`:
+- **Salidas** (`#salidas`) y **Sensores** (`#sensores`), abiertas: las tablas de la placa
+  (`src/app/placas/piezas.tsx`, abajo en «Placas») con, además, la **pieza** que la web sabe
+  de cada una (`composicion_piezas`): la carga del catálogo (`src/lib/componentes/catalogo.ts`:
   atomizadores normal y por pulso, ventilador USB, ventilador de PC de 4 hilos, almohadilla
   calefactora, tiras LED de 5 y 12 V, ventilador interior, bomba de 5 V; con consumo típico,
-  tensión, diodo, pines y notas de montaje sacadas de `docs/hardware.md`), su pin, lo que la
-  conmuta y su polaridad; y los cuatro sensores (SHT45, SCD40, flotador, DS18B20). Los datos
-  salen de `GET /api/composicion` (misma caché de un minuto que los ajustes) y de la ficha de
-  la placa; sin la capacidad `composicion`, es de solo lectura con lo que diga la ficha.
-- El **formulario** (antes «Qué conmuta cada salida» en «Instalación»): por salida, la pieza
+  tensión, diodo, pines y notas de montaje sacadas de `docs/hardware.md`) y su modelo, y en
+  «Conmutador» la pieza que la conmuta si está declarada. De los sensores, la pieza sale si
+  alguna está apuntada.
+- **Cambiar la composición** (`#piezas`, plegada; `seccion-composicion.tsx` y
+  `formulario-composicion.tsx`). Los datos salen de `GET /api/composicion` y de la ficha de la
+  placa; sin la capacidad `composicion`, lo dice y lo de arriba es lo que cuenta la ficha.
+  El **formulario** (antes «Qué conmuta cada salida» en «Instalación»): por salida, la pieza
   que la conmuta (fija el `conmutador` y propone la polaridad), la casilla de nivel bajo, la
   carga y su modelo y, con `composicion_pines`, su GPIO y el del pulso elegidos entre los
   libres que da `GET /api/placa` (`pines.libres_salida`); con `salidas_extra`, «Montada» y
@@ -2738,30 +2815,38 @@ La subsección **«Composición»** (`/estaciones/<id>/composicion`, `seccion-co
   PWM) y se manda solo lo que cambia. Lo que cambia en la placa pide la casilla de
   confirmación y la contraseña de actualización y reinicia la estación; cambiar solo las
   piezas no.
-- **Cambios** (`#cambios`): cada elemento cambiado queda en `composicion_cambios` con lo de
-  antes y lo de después, el origen (`web`, o `estacion` si la placa dice otra cosa que lo
-  último visto, `composicion_vista`) y un evento `composicion` en la estación. Tras un cambio
-  sale el enlace a probar cada salida cambiada; la prueba aceptada la marca `probado_en`.
+- **Cambios** (`#cambios`, plegada salvo que haya alguna salida cambiada sin probar): cada
+  elemento cambiado queda en `composicion_cambios` con lo de antes y lo de después, el origen
+  (`web`, o `estacion` si la placa dice otra cosa que lo último visto, `composicion_vista`) y
+  un evento `composicion` en la estación. Tras un cambio sale el enlace a probar cada salida
+  cambiada; la prueba aceptada la marca `probado_en`.
+- Plegadas, después: **Corrección del SHT45** (`#correccion`), **Consumo de las salidas**
+  (`#consumo`), **Esquema de conexión** (`#esquema`), **Chip, red y diagnóstico** (`#placa`) y
+  **Salud en el último mes** (`#salud`), descritas en «Placas».
+- Guardar la composición, o pintar esta subsección, pone al día el **equipo de la caja** en el
+  inventario (`recalcularEquipo`, ver «Inventario de insumos»).
 
 ## Placas
 
-La sección **Placas** junta lo que la web sabe del hardware de cada estación, que antes
-estaba repartido entre «Ahora», «Instalación», «Probar las salidas» y «Cableado». Está en
-la barra lateral, en «Estaciones», y la ficha de cada placa es la última subsección de su
-estación (pestaña «Placa»).
+La ficha de la **placa** junta lo que la web sabe del hardware de cada estación, que antes
+estaba repartido entre «Ahora», «Instalación», «Probar las salidas» y «Cableado». Desde
+diciembre de 2026 va junto con la composición en la subsección **«Placa y composición»** de
+su estación (`/estaciones/<id>/composicion`, arriba en «Placa y composición de una
+estación»); no tiene pestaña ni entrada propia en la barra.
 
-- **`/placas`**: una tarjeta por estación con el modelo del chip, la IP, el firmware, el
-  tiempo encendida, la señal WiFi con palabras además del número («−58 dBm (muy buena)»),
-  cuántos sensores responden y cuántas salidas tiene instaladas. La MAC, la red WiFi y el
-  nombre mDNS, en la ficha.
-- **`/placas/<id>`**: la ficha (subsección «Placa» de la estación, con todo el detalle), en seis bloques. **Placa**: lo de `GET /api/placa` (chip,
-  red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
+- **`/placas`**: hasta diciembre de 2026, una tarjeta por estación (`TarjetaPlaca`, en
+  `src/app/placas/piezas.tsx`, que siguen probando los tests); ahora redirige (308) a
+  `/estaciones`.
+- **`/placas/<id>`**: redirige (307) a `/estaciones/<id>/composicion`, conservando el ancla;
+  da 404 si la estación no existe. `/placas/<id>/esquema.svg` sigue aquí (abajo).
+- Sus bloques en «Placa y composición» (con todo el detalle): **Chip, red y diagnóstico**
+  (`#placa`): lo de `GET /api/placa` (chip, red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
   lazo) y los pines ocupados. **Sensores**: una fila por sensor
   (SHT45, SCD40, nivel del depósito y sonda del sustrato) con si está configurado, si se ha
   detectado, su dirección I²C o su pin, su última lectura con la hora, su
   número de serie y sus fallos desde el arranque; debajo, las direcciones I²C que contestan
   y no son de ningún sensor, y la **corrección de calibración del SHT45**
-  (`/placas/<id>#correccion`, con la capacidad `correccion_sht45`): un formulario
+  (`#correccion`, su propia sección plegada, con la capacidad `correccion_sht45`): un formulario
   (`src/app/placas/correccion.tsx`, acción en `acciones.ts`, datos en
   `src/lib/correccion-sht45.ts`) para poner lo que se suma a su humedad (de −10 a 10 %) y a
   su temperatura (de −3 a 3 °C), que enseña lo medido, la corrección en uso, lo corregido
@@ -2779,7 +2864,7 @@ estación (pestaña «Placa»).
   explorador); vacío, sin estimar. **Esquema de conexión**: el cableado de esa estación, dibujado de
   su configuración (abajo). **Salud**: cómo ha ido en los últimos 30 días (más abajo).
 
-**El esquema de cada estación** (`/placas/<id>#esquema`). Lo dibuja el mismo generador que
+**El esquema de cada estación** (`/estaciones/<id>/composicion#esquema`). Lo dibuja el mismo generador que
 `/cableado` (`src/lib/cableado/`), pero no de una variante sino de la configuración de la
 estación, que `src/lib/esquema-placa.ts` saca de su ficha: las salidas instaladas, cada una
 en su pin y con lo que dice su `conmutador` (`montajeDe` en `datos.ts`): un MOSFET, un módulo
@@ -2826,7 +2911,7 @@ un sensor no responde, la señal WiFi es floja (por debajo de −70 dBm) y el fi
 atrasado (hay uno más nuevo en `SETOPS_FIRMWARE_DIR`). No son alertas: ni se notifican ni
 quedan en el registro.
 
-**La salud de cada placa** (`/placas/<id>#salud`). Lo de arriba es cómo está ahora; este
+**La salud de cada placa** (`/estaciones/<id>/composicion#salud`). Lo de arriba es cómo está ahora; este
 bloque, cómo ha ido en los últimos 30 días, solo con lo que la web ya guarda
 (`src/lib/salud.ts`; lo pinta `src/app/placas/salud.tsx`):
 
@@ -2883,7 +2968,7 @@ condensador— y la tabla de cables, en cinco variantes que se eligen con `?vari
 (la base más el flotador opcional del depósito en el GPIO 32) y `sonda-sustrato` (la base
 más la sonda DS18B20 opcional del sustrato en el GPIO 4, con su resistencia de 4,7 kΩ). Es una propuesta a
 confirmar con las piezas reales, como el resto de `docs/hardware.md`. Es la referencia
-genérica: el esquema de cada estación tal como está montada está en su ficha de «Placas»
+genérica: el esquema de cada estación tal como está montada está en la ficha de su placa
 (arriba), y la página enlaza a las de las estaciones dadas de alta.
 
 Todo sale de `src/lib/cableado/datos.ts`, donde los GPIO se escriben una sola vez. El
@@ -3156,7 +3241,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 |---|---|
 | `src/app/` | Páginas y acciones de servidor |
 | `src/lib/api-estacion/` | Cliente tipado de la API de la estación, tipos del contrato, validación de consignas y de la composición (`composicion.ts`, con `admitePwm`) y lectura del historial que guarda la estación (`historial.ts`) |
-| `src/lib/componentes/catalogo.ts`, `src/lib/composicion-formulario.ts` | Catálogo de piezas (conmutadores, cargas y sensores; datos sin React) y la lógica del formulario de la subsección «Composición» |
+| `src/lib/componentes/catalogo.ts`, `src/lib/composicion-formulario.ts` | Catálogo de piezas (conmutadores, cargas y sensores; datos sin React) y la lógica del formulario de la subsección «Placa y composición» |
 | `src/lib/composicion.ts`, `src/lib/api-estacion/salidas.ts` | Piezas montadas, historial de cambios y lo visto en la placa (migración 38); `salidasDe`, las salidas de una estación en su orden (las cuatro de siempre y las añadidas) |
 | `src/lib/db/` | Conexión SQLite y migraciones |
 | `src/lib/estaciones.ts` | Alta, listado y baja de estaciones |
@@ -3177,6 +3262,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
 | `src/lib/inventario.ts`, `src/lib/inventario-formato.ts`, `src/app/inventario/`, `src/app/componentes/formularios-inventario.tsx` | Inventario de insumos: existencias por movimientos, tarea de compra, gasto de los cultivos y del mantenimiento, coste por cultivo (`inventario-formato.ts`, sin base de datos: lo usa también el navegador) |
+| `src/lib/equipo.ts` | El equipo de las cajas en el inventario (migración 40): lo que monta cada estación (`equipo_montado`), sus filas de categoría `equipo` y su «en uso» |
 | `src/lib/exportar-inventario.ts`, `src/app/inventario/insumos.csv/`, `src/app/inventario/movimientos.csv/` | Exportación del inventario a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`) |
@@ -3188,6 +3274,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/centro-actividad.ts`, `src/lib/sucesos-web.ts`, `src/app/actividad/`, `src/app/componentes/lista-actividad.tsx`, `src/app/componentes/marcar-actividad.tsx` | Centro de actividad: la unión ordenada de las fuentes con sus filtros y su cursor, las novedades desde la última visita, el resumen de 24 h, los sucesos de la web sin estación (copias), la página, las entradas (también «Lo último» del panel) y la cookie de lo visto |
+| `src/lib/lo-ultimo-visto.ts`, `src/app/acciones-actividad.ts` | Lo visto de «Lo último» del panel: el corte y las entradas sueltas en `ajustes_web`, su compactación y las acciones de marcar |
 | `src/lib/pared.ts`, `src/app/pared/`, `src/app/estilos/paginas/pared.css` | Vista de pared para una pantalla fija: parámetros de la URL, lo urgente, la rotación entre grupos de cajas, el desplazamiento contra las marcas, la página sin barra y la parte de cliente (pantalla completa, Wake Lock) |
 | `src/lib/acciones-rapidas.ts`, `src/app/rapido/`, `src/app/componentes/acciones-rapidas.tsx`, `boton-accion-rapida.tsx`, `navegacion-inferior.tsx` | Acciones rápidas del móvil: qué acciones hay y sobre qué, el cultivo o la caja que ya viene elegido (página de origen o último usado, cookie `setops_rapido`), la página de cada acción, el botón fijo con su hoja y la navegación de abajo con «Más» |
 | `src/lib/reglas.ts`, `src/lib/reglas-formato.ts`, `src/lib/reglas-formulario.ts`, `src/app/reglas/` | Reglas de la persona: condiciones, ámbito y acciones (tarea, aviso, anotar; ninguna de control), el motor que las evalúa tras el recolector, el registro de disparos y el ensayo contra el histórico (`reglas-formato.ts`, sin base de datos: lo usa también el editor), el formulario y las páginas |
@@ -3202,10 +3289,10 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/micelio.ts`, `src/lib/micelio-datos.ts`, `src/app/componentes/micelio.tsx` | Actividad del micelio estimada por el CO₂: los tramos con el ventilador parado, su pendiente, las medianas y la tendencia (`micelio.ts`, sin base de datos), la tabla `micelio_hora` (cálculo al cerrar cada hora y relleno hacia atrás) y las series del cultivo, del explorador y de «Cómo va» (`micelio-datos.ts`), y el dibujo con su explicación |
 | `src/lib/linea-de-vida.ts`, `src/lib/linea-de-vida-eje.ts`, `src/app/componentes/linea-de-vida.tsx`, `zoom-linea-de-vida.tsx` | Línea de vida de un cultivo: fases, cajas, hitos, clima por día y tareas colocados sobre un eje de días (`linea-de-vida.ts`), el paso de las fechas y los niveles de acercamiento (`linea-de-vida-eje.ts`, sin base de datos: lo usa también el navegador), el dibujo con su tabla cronológica y la capa cliente que lo acerca |
 | `src/lib/tablero-rendimiento.ts`, `src/app/rendimiento/`, `src/app/componentes/tablero-rendimiento.tsx` | Tablero de rendimiento: filtros, fichas de cada cultivo, grupos, indicadores, curvas acumuladas, cosechas en el tiempo, clima de la fructificación y próxima oleada; la página, su CSV y sus gráficas |
-| `src/lib/comparar.ts`, `src/app/cultivos/comparar/` | Comparar de dos a cuatro cultivos: ids pedidos, cifras de cada uno y medias del clima por día de cultivo |
+| `src/lib/comparar.ts`, `src/app/cultivos/todos/` | Comparar de dos a cuatro cultivos (en «Todos»): ids pedidos, cifras de cada uno y medias del clima por día de cultivo; `src/app/cultivos/comparar/` solo redirige |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
-| `src/lib/placas.ts`, `src/lib/placa-en-cache.ts`, `src/app/placas/` | Sección «Placas»: la ficha de cada placa (`GET /api/placa`, con caché de un minuto), las filas de sus sensores y sus salidas, sus avisos y las dos páginas |
+| `src/lib/placas.ts`, `src/lib/placa-en-cache.ts`, `src/app/placas/` | La placa de cada estación (`GET /api/placa`, con caché de un minuto): las filas de sus sensores y sus salidas, sus avisos y los bloques que pinta «Placa y composición»; `/placas/<id>` redirige ahí y sirve `esquema.svg` |
 | `src/lib/salud.ts` | Salud de una placa en los últimos 30 días: lecturas válidas, huecos, fallos y recuperaciones por sensor, señal WiFi por horas, reinicios y comparación entre cajas |
 | `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |
 | `src/lib/icono.ts`, `src/app/manifest.ts`, `scripts/iconos.ts` | Icono de la web (SVG y PNG dibujados sin dependencias) y manifiesto para añadirla a la pantalla de inicio |

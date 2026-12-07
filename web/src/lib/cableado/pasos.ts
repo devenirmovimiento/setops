@@ -60,7 +60,7 @@ function textoConmutador(s: SalidaDeCaja, nombre: string): string[] {
         `Monta el ${pieza?.nombre ?? "módulo MOSFET"} de ${nombre} en el lado de masa: su entrada (SIG o la puerta G) al GPIO ${s.pin}, su fuente (S o GND) a la borna GND y el «−» de la carga al drenador (D o V−), nunca a GND.`,
         "Si el módulo no las trae: 100–220 Ω en serie con la puerta y 10 kΩ de la puerta a masa (la carga queda apagada mientras el ESP32 arranca).",
         ...(s.conmutador === "sin_declarar"
-          ? [`La placa tiene esta salida «sin declarar»: se ha dibujado con un MOSFET por su polaridad. Declara lo que montes en la subsección «Composición».`]
+          ? [`La placa tiene esta salida «sin declarar»: se ha dibujado con un MOSFET por su polaridad. Declara lo que montes en la subsección «Placa y composición».`]
           : []),
       ];
     case "ssr":
@@ -84,7 +84,7 @@ function textoConmutador(s: SalidaDeCaja, nombre: string): string[] {
           ? "Nivel bajo = encendido: un módulo de 5 V puede no ver como «alto» los 3,3 V del ESP32 y no llegar a apagar. Si trae puente H/L, ponlo en H y decláralo activo a nivel alto."
           : "Nivel alto = encendido. Un relé nunca va por PWM.",
         ...(s.conmutador === "sin_declarar"
-          ? ["La placa tiene esta salida «sin declarar»: se ha dibujado con un relé porque es activa a nivel bajo. Declara lo que montes en la subsección «Composición»."]
+          ? ["La placa tiene esta salida «sin declarar»: se ha dibujado con un relé porque es activa a nivel bajo. Declara lo que montes en la subsección «Placa y composición»."]
           : []),
       ];
     }
@@ -253,7 +253,7 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
     titulo: "Flashear y declarar la composición en la placa",
     texto: [
       "Enchufa solo el USB del ESP32 (la fuente de las cargas, todavía no). Si no tiene firmware, flashéalo (firmware/README.md); conéctalo a la WiFi desde su portal y dale una contraseña de actualización (botón BOOT 3 s): la piden la prueba y los cambios de composición.",
-      "Da de alta la estación en la web y, en su subsección «Composición», declara cada salida tal como la has montado (cambiar la composición pide la contraseña de actualización y reinicia la placa):",
+      "Da de alta la estación en la web y, en su subsección «Placa y composición», declara cada salida tal como la has montado (cambiar la composición pide la contraseña de actualización y reinicia la placa):",
       ...declarar,
       ...(noFabrica ? ["Las salidas añadidas y los pines que no son de fábrica piden el firmware 0.21.0 o posterior (capacidades «composicion_pines» y «salidas_extra»)."] : []),
       ...(c.flotador ? ["En «Configuración» → «Instalación», marca «El depósito lleva sensor de nivel»: de fábrica va apagado."] : []),
@@ -277,7 +277,7 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
     );
   }
   prueba.push(
-    "Si una salida va al revés (encendida en reposo), desconecta la carga y cambia su polaridad o su conmutador en «Composición»; no pases la carga a NC.",
+    "Si una salida va al revés (encendida en reposo), desconecta la carga y cambia su polaridad o su conmutador en «Placa y composición»; no pases la carga a NC.",
   );
   pasos.push({
     id: "prueba",

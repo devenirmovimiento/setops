@@ -1,4 +1,4 @@
-// Bloque «Salud» de la ficha de una placa (/placas/<id>): cómo han ido en los últimos 30
+// Bloque «Salud» de la placa de una estación (/estaciones/<id>/composicion#salud): cómo han ido en los últimos 30
 // días sus sensores (lecturas válidas, fallos, recuperaciones y huecos), su señal WiFi (en
 // gráfica, con los reinicios marcados) y, si hay más cajas, la diferencia de sus lecturas
 // con las de cada una. Sin hooks ni "use client". Qué se cuenta lo decide src/lib/salud.ts;

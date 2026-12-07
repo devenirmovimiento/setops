@@ -11,6 +11,14 @@ export interface Migracion {
   id: number;
   nombre: string;
   sql: string;
+  /**
+   * Rehace una tabla a la que apuntan claves foráneas de otras (el procedimiento de SQLite
+   * para cambiar un CHECK: tabla nueva, copiar, DROP y RENAME). Con las claves foráneas
+   * activas, el DROP borraría en cascada lo que cuelga de ella, así que se desactivan antes
+   * de la transacción (dentro no tiene efecto), se comprueban con `foreign_key_check` antes
+   * del COMMIT y se vuelven a activar después.
+   */
+  sinClavesForaneas?: boolean;
 }
 
 export const MIGRACIONES: Migracion[] = [
@@ -986,6 +994,46 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE consumo_salidas_nueva RENAME TO consumo_salidas;
     `,
   },
+  {
+    id: 40,
+    nombre: "equipo de las cajas en el inventario",
+    sinClavesForaneas: true,
+    sql: `
+      -- La categoría «equipo» (src/lib/equipo.ts): lo que monta cada caja (la placa, los
+      -- sensores y las piezas del catálogo declaradas en su composición). Sus filas las crea
+      -- y mantiene la web; sus existencias son los repuestos, aparte de lo montado. SQLite no
+      -- cambia un CHECK: se rehace insumos con la categoría nueva y la columna equipo, con
+      -- los mismos ids (movimientos, recetas y tareas siguen apuntando a ellos).
+      CREATE TABLE insumos_nueva (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        categoria TEXT NOT NULL CHECK (categoria IN ('sustrato', 'grano', 'envases', 'filtros', 'atomizadores', 'limpieza', 'equipo', 'otros')),
+        unidad TEXT NOT NULL CHECK (unidad IN ('g', 'kg', 'ml', 'l', 'unidades')),
+        minimo REAL NOT NULL DEFAULT 0 CHECK (minimo >= 0),
+        precio REAL CHECK (precio IS NULL OR precio >= 0),
+        notas TEXT NOT NULL DEFAULT '',
+        creado_en INTEGER NOT NULL,
+        retirado_en INTEGER,
+        -- Clave estable del equipo que la web lleva sola ('placa:esp32', 'pieza:sht45',
+        -- 'pieza:ky-019'…); NULL en los insumos que se dan de alta a mano.
+        equipo TEXT UNIQUE CHECK (equipo IS NULL OR categoria = 'equipo')
+      );
+      INSERT INTO insumos_nueva (id, nombre, categoria, unidad, minimo, precio, notas, creado_en, retirado_en)
+        SELECT id, nombre, categoria, unidad, minimo, precio, notas, creado_en, retirado_en FROM insumos;
+      DROP TABLE insumos;
+      ALTER TABLE insumos_nueva RENAME TO insumos;
+      -- Lo que monta cada estación ahora, por clave de equipo: de aquí sale el «en uso» de
+      -- cada fila de equipo (la suma de todas las cajas). Se rehace al cambiar la composición,
+      -- al dar de alta una estación y con su estado (flotador y sonda); se borra con ella.
+      CREATE TABLE equipo_montado (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        equipo TEXT NOT NULL,
+        cantidad INTEGER NOT NULL CHECK (cantidad > 0),
+        PRIMARY KEY (estacion_id, equipo)
+      );
+      CREATE INDEX equipo_montado_equipo ON equipo_montado (equipo);
+    `,
+  },
 ];
 
 /**
@@ -1025,29 +1073,48 @@ export function aplicarMigraciones(db: DatabaseSync, migraciones: Migracion[] = 
   const aplicadas: number[] = [];
   for (const m of [...migraciones].sort((a, b) => a.id - b.id)) {
     if (yaAplicada.get(m.id)) continue;
-    db.exec("BEGIN IMMEDIATE");
+    const conClaves = m.sinClavesForaneas ? Boolean((db.prepare("PRAGMA foreign_keys").get() as { foreign_keys: number }).foreign_keys) : false;
+    if (m.sinClavesForaneas) db.exec("PRAGMA foreign_keys = OFF;");
     try {
-      // Se vuelve a mirar con el candado de escritura ya tomado: otro proceso ha podido
-      // aplicarla entre la consulta de arriba y el BEGIN (y entonces su CREATE TABLE o su
-      // ALTER TABLE fallarían aquí con «already exists» o «duplicate column name»).
-      if (yaAplicada.get(m.id)) {
-        db.exec("COMMIT");
-        continue;
-      }
-      db.exec(m.sql);
-      db.prepare("INSERT INTO migraciones (id, nombre) VALUES (?, ?)").run(m.id, m.nombre);
-      db.exec("COMMIT");
-      aplicadas.push(m.id);
-    } catch (e) {
-      // Todo o nada: ni tablas a medias ni el número apuntado. Si SQLite ya deshizo la
-      // transacción por su cuenta, el ROLLBACK falla y lo que importa es el error original.
-      try {
-        db.exec("ROLLBACK");
-      } catch {
-        /* ya no había transacción */
-      }
-      throw new Error(`Falló la migración ${m.id} (${m.nombre}): ${(e as Error).message}`);
+      aplicarUna(db, m, yaAplicada, aplicadas);
+    } finally {
+      if (conClaves) db.exec("PRAGMA foreign_keys = ON;");
     }
   }
   return aplicadas;
+}
+
+function aplicarUna(
+  db: DatabaseSync,
+  m: Migracion,
+  yaAplicada: ReturnType<DatabaseSync["prepare"]>,
+  aplicadas: number[],
+): void {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    // Se vuelve a mirar con el candado de escritura ya tomado: otro proceso ha podido
+    // aplicarla entre la consulta de arriba y el BEGIN (y entonces su CREATE TABLE o su
+    // ALTER TABLE fallarían aquí con «already exists» o «duplicate column name»).
+    if (yaAplicada.get(m.id)) {
+      db.exec("COMMIT");
+      return;
+    }
+    // Solo cuentan las claves que rompa esta migración, no las que ya hubiera rotas.
+    const rotas = () => (m.sinClavesForaneas ? db.prepare("PRAGMA foreign_key_check").all().length : 0);
+    const antes = rotas();
+    db.exec(m.sql);
+    if (rotas() > antes) throw new Error("deja claves foráneas rotas");
+    db.prepare("INSERT INTO migraciones (id, nombre) VALUES (?, ?)").run(m.id, m.nombre);
+    db.exec("COMMIT");
+    aplicadas.push(m.id);
+  } catch (e) {
+    // Todo o nada: ni tablas a medias ni el número apuntado. Si SQLite ya deshizo la
+    // transacción por su cuenta, el ROLLBACK falla y lo que importa es el error original.
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      /* ya no había transacción */
+    }
+    throw new Error(`Falló la migración ${m.id} (${m.nombre}): ${(e as Error).message}`);
+  }
 }

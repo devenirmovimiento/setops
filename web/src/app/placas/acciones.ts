@@ -1,6 +1,6 @@
 "use server";
 
-// Acciones de la ficha de una placa (/placas/<id>): poner la corrección de calibración del
+// Acciones de la placa de una estación («Placa y composición», /estaciones/<id>/composicion): poner la corrección de calibración del
 // SHT45 (`correccion_humedad_pct` y `correccion_temperatura_c` de PUT /api/ajustes). La
 // llamada a la estación sale del servidor.
 
@@ -92,7 +92,7 @@ export async function cambiarCorreccionSht45(
     await recolector()
       .sondearDeNuevo(estacion)
       .catch(() => {});
-    revalidatePath("/placas/[id]", "page");
+    revalidatePath("/estaciones/[id]/composicion", "page");
     revalidatePath("/estaciones/[id]", "page");
     const resumen = describirCambiosAjustes(actuales, nuevos);
     return {

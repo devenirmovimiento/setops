@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "@/app/componentes/enlace";
-import { rutaArmado } from "@/lib/secciones-estacion";
 import { PanelEstacion, tituloPanel, type ParametrosPanel } from "../panel";
 
 export const dynamic = "force-dynamic";
@@ -10,19 +8,11 @@ export async function generateMetadata({ params }: Pick<ParametrosPanel, "params
 }
 
 /**
- * Composición de una estación: sus salidas y sensores, con qué los conmuta y en qué pin van, y sus cambios.
- * Debajo, el enlace a su «Armado» (`armado/`): materiales, esquema y pasos de montaje.
+ * «Placa y composición» de una estación: arriba sus salidas y sus sensores con su pieza, pin,
+ * conmutador y estado; debajo, plegados, cambiar la composición, sus cambios, la corrección del
+ * SHT45, el consumo, el esquema de conexión, el chip y la red y la salud de 30 días. Enlaza a su
+ * «Armado» (`armado/`): materiales, esquema y pasos de montaje. `/placas/<id>` redirige aquí.
  */
-export default async function Composicion(props: ParametrosPanel) {
-  const { id } = await props.params;
-  return (
-    <>
-      <PanelEstacion {...props} pagina="composicion" />
-      {/^\d+$/.test(id) ? (
-        <p className="acciones-fila" data-enlace-armado>
-          <Link href={rutaArmado(Number(id))}>Armado: lista de materiales, esquema y pasos de montaje de esta caja</Link>
-        </p>
-      ) : null}
-    </>
-  );
+export default function Composicion(props: ParametrosPanel) {
+  return <PanelEstacion {...props} pagina="composicion" />;
 }

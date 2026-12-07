@@ -290,7 +290,11 @@ describe("npm run sembrar", () => {
       RECETA_DEMOSTRACION,
       "Mi receta",
     ]);
-    expect(contar(db, "SELECT COUNT(*) AS n FROM insumos")).toBe(1 + Object.keys(INSUMOS_DEMOSTRACION).length);
+    expect(contar(db, "SELECT COUNT(*) AS n FROM insumos WHERE categoria != 'equipo'")).toBe(1 + Object.keys(INSUMOS_DEMOSTRACION).length);
+    // El equipo de las cajas (src/lib/equipo.ts) no se duplica al volver a sembrar: una fila por pieza.
+    expect(contar(db, "SELECT COUNT(*) AS n FROM insumos WHERE categoria = 'equipo'")).toBe(
+      contar(db, "SELECT COUNT(DISTINCT equipo) AS n FROM equipo_montado"),
+    );
     expect(listarReglas(db).map((x) => x.nombre).sort()).toEqual([...Object.values(REGLAS_DEMOSTRACION), "Mi regla"].sort());
     expect(contar(db, "SELECT COUNT(*) AS n FROM tareas")).toBe(tareasReales + tareasDemostracion);
     expect(contar(db, "SELECT COUNT(*) AS n FROM receta_insumos")).toBe(3);

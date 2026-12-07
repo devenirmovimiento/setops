@@ -53,6 +53,7 @@ import {
   type EntradaActividad,
 } from "@/lib/centro-actividad";
 import { abrirBaseDeDatos } from "@/lib/db";
+import { AJUSTE_LO_ULTIMO_VISTO, MAX_VISTAS, leerVistoLoUltimo, loUltimo, marcarTodoVisto, marcarVista } from "@/lib/lo-ultimo-visto";
 import { anotarEvento } from "@/lib/eventos";
 import { anotarSucesoWeb } from "@/lib/sucesos-web";
 
@@ -461,5 +462,87 @@ describe("páginas", () => {
     expect(bloque).toContain("incidencia 0");
     expect(bloque).not.toContain("incidencia 5");
     expect(bloque).not.toContain("no es importante");
+  });
+
+  it("«Lo último» lleva «Marcar como visto» en cada entrada y «Marcar todo como visto»; lo visto ya no sale y entra la siguiente", async () => {
+    for (let i = 0; i < 7; i++) anotacion(lote, ahora - (i + 1) * 60, "incidencia", `incidencia ${i}`);
+    const { default: Panel } = await import("@/app/page");
+    const pintarBloque = async () => {
+      const html = renderToStaticMarkup(await Panel({ searchParams: Promise.resolve({}) }));
+      return /<section id="lo-ultimo"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    };
+    let bloque = await pintarBloque();
+    expect(bloque.match(/data-marcar-visto=/g)).toHaveLength(5);
+    expect(bloque).toContain("data-marcar-todo-visto");
+    // Formularios de verdad (sin JavaScript): cada uno con su fecha y clave.
+    expect(bloque).toMatch(/<form[^>]*>[\s\S]*?name="clave"/);
+
+    const [primera] = loUltimo(5, db);
+    marcarVista(primera, db);
+    bloque = await pintarBloque();
+    expect(bloque).not.toContain("incidencia 0");
+    expect(bloque).toContain("incidencia 5");
+    expect(bloque).toContain('data-lo-ultimo="5"');
+
+    // En /actividad sigue saliendo: es el historial.
+    const { default: Actividad } = await import("@/app/actividad/page");
+    const historial = renderToStaticMarkup(await Actividad({ searchParams: Promise.resolve({}) }));
+    expect(historial).toContain("incidencia 0");
+
+    const masReciente = loUltimo(5, db)[0];
+    marcarTodoVisto(masReciente, db);
+    bloque = await pintarBloque();
+    expect(bloque).toBe("");
+  });
+});
+
+describe("lo visto de «Lo último»", () => {
+  const importantes = (n: number, desde = AHORA) =>
+    Array.from({ length: n }, (_, i) => anotacion(lote, desde - (i + 1) * 60, "incidencia", `inc ${i}`));
+  const textos = () => loUltimo(5, db).map((e) => e.texto);
+
+  it("sin nada visto son las cinco importantes más recientes", () => {
+    importantes(8);
+    anotacion(lote, AHORA, "nota", "no es importante");
+    expect(textos()).toEqual(["inc 0", "inc 1", "inc 2", "inc 3", "inc 4"]);
+  });
+
+  it("marcar una la quita y entra la siguiente; marcar todo deja fuera lo anterior pero no lo que llega después", () => {
+    importantes(8);
+    marcarVista(loUltimo(5, db)[1], db);
+    expect(textos()).toEqual(["inc 0", "inc 2", "inc 3", "inc 4", "inc 5"]);
+    marcarTodoVisto(loUltimo(5, db)[0], db);
+    expect(textos()).toEqual([]);
+    anotacion(lote, AHORA + 60, "incidencia", "nueva");
+    expect(textos()).toEqual(["nueva"]);
+    // Un corte más antiguo que el que ya hay no hace que vuelva nada.
+    marcarTodoVisto({ ts: AHORA - 3600, clave: "an000000000001" }, db);
+    expect(textos()).toEqual(["nueva"]);
+  });
+
+  it("no crece sin límite: al marcar de la más antigua hacia arriba, el corte avanza y la lista se vacía", () => {
+    importantes(6);
+    const todas = listarActividad({ importante: true }, { limite: 100 }, db).entradas;
+    // Marcadas de una en una desde la más reciente: las excepciones se acumulan…
+    marcarVista(todas[0], db);
+    marcarVista(todas[1], db);
+    expect(leerVistoLoUltimo(db)).toMatchObject({ corte: null });
+    expect(leerVistoLoUltimo(db).vistas).toHaveLength(2);
+    // …hasta que se marca la más antigua: entonces todo lo de debajo está visto y pasa al corte.
+    for (const e of todas.slice(2).reverse()) marcarVista(e, db);
+    const v = leerVistoLoUltimo(db);
+    expect(v.vistas).toEqual([]);
+    expect(v.corte).toEqual({ ts: todas[0].ts, clave: todas[0].clave });
+    expect(textos()).toEqual([]);
+  });
+
+  it("la lista de excepciones tiene tope y lo guardado mal se ignora", () => {
+    const entradas = Array.from({ length: MAX_VISTAS + 10 }, (_, i) => ({ ts: AHORA + i, clave: `an${String(i + 1).padStart(12, "0")}` }));
+    // Una importante sin ver por debajo impide compactar.
+    importantes(1, AHORA - 600);
+    for (const e of entradas) marcarVista(e, db);
+    expect(leerVistoLoUltimo(db).vistas).toHaveLength(MAX_VISTAS);
+    db.prepare("UPDATE ajustes_web SET valor = 'no es json' WHERE clave = ?").run(AJUSTE_LO_ULTIMO_VISTO);
+    expect(leerVistoLoUltimo(db)).toEqual({ corte: null, vistas: [] });
   });
 });

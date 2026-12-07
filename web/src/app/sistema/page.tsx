@@ -176,8 +176,8 @@ export default async function Sistema({
         <h2>Agua y energía</h2>
         <p className="ayuda-seccion">
           La actividad de cada estación (en su histórico, en el explorador de gráficas y en el informe semanal) estima
-          la energía y el agua que gastan sus salidas con la potencia y el caudal puestos en la ficha de cada{" "}
-          <Link href="/placas">placa</Link>. Con el precio del kWh, también el coste.
+          la energía y el agua que gastan sus salidas con la potencia y el caudal puestos en «Placa y composición» de cada{" "}
+          <Link href="/estaciones">estación</Link>. Con el precio del kWh, también el coste.
         </p>
         <FormularioPrecioKwh precio={leerPrecioKwh()} />
       </section>

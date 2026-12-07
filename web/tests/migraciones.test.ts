@@ -121,6 +121,60 @@ describe("migraciones", () => {
     db.close();
   });
 
+  it("la 40 rehace insumos con la categoría equipo sin perder movimientos, recetas ni tareas", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    aplicarMigraciones(db, MIGRACIONES.filter((m) => m.id < 40));
+    db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:FF', 'caja1', 'x', 'manual')").run();
+    db.prepare("INSERT INTO insumos (nombre, categoria, unidad, minimo, precio, notas, creado_en) VALUES ('Paja', 'sustrato', 'kg', 5, 1.2, 'picada', 100)").run();
+    db.prepare("INSERT INTO insumos (nombre, categoria, unidad, creado_en, retirado_en) VALUES ('Viejo', 'otros', 'unidades', 100, 200)").run();
+    db.prepare("INSERT INTO movimientos_insumo (insumo_id, ts, tipo, cantidad, motivo) VALUES (1, 100, 'entrada', 3, 'compra')").run();
+    db.prepare("INSERT INTO receta_insumos (receta, insumo_id, cantidad) VALUES ('predefinida:girgola', 1, 2)").run();
+    db.prepare("INSERT INTO tareas (tipo, titulo, vence, creada_en, insumo_id) VALUES ('compra', 'Comprar Paja', 100, 100, 1)").run();
+    expect(() => db.prepare("INSERT INTO insumos (nombre, categoria, unidad, creado_en) VALUES ('Placa', 'equipo', 'unidades', 1)").run()).toThrow(/CHECK/);
+    const insumos = db.prepare("SELECT id, nombre, categoria, unidad, minimo, precio, notas, creado_en, retirado_en FROM insumos ORDER BY id").all();
+
+    expect(aplicarMigraciones(db)).toEqual(MIGRACIONES.filter((m) => m.id >= 40).map((m) => m.id));
+    // Las claves foráneas siguen activas y nada se ha borrado en cascada.
+    expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    expect(db.prepare("SELECT id, nombre, categoria, unidad, minimo, precio, notas, creado_en, retirado_en FROM insumos ORDER BY id").all()).toEqual(insumos);
+    expect(db.prepare("SELECT equipo FROM insumos").all()).toEqual([{ equipo: null }, { equipo: null }]);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM movimientos_insumo").get()).toEqual({ n: 1 });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM receta_insumos").get()).toEqual({ n: 1 });
+    expect(db.prepare("SELECT insumo_id FROM tareas").get()).toEqual({ insumo_id: 1 });
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    // La categoría nueva entra; la clave de equipo, solo en equipo y sin repetirse.
+    db.prepare("INSERT INTO insumos (nombre, categoria, unidad, creado_en, equipo) VALUES ('Placa', 'equipo', 'unidades', 1, 'placa:esp32')").run();
+    expect(() => db.prepare("INSERT INTO insumos (nombre, categoria, unidad, creado_en, equipo) VALUES ('Otra', 'equipo', 'unidades', 1, 'placa:esp32')").run()).toThrow(/UNIQUE/);
+    expect(() => db.prepare("INSERT INTO insumos (nombre, categoria, unidad, creado_en, equipo) VALUES ('Mal', 'otros', 'unidades', 1, 'pieza:x')").run()).toThrow(/CHECK/);
+    // Los ids siguen: el siguiente no reutiliza ninguno.
+    expect((db.prepare("SELECT MAX(id) AS id FROM insumos").get() as { id: number }).id).toBe(3);
+    // Las claves siguen mandando: borrar un insumo se lleva sus movimientos.
+    db.prepare("INSERT INTO equipo_montado (estacion_id, equipo, cantidad) VALUES (1, 'placa:esp32', 1)").run();
+    expect(() => db.prepare("INSERT INTO equipo_montado (estacion_id, equipo, cantidad) VALUES (9, 'placa:esp32', 1)").run()).toThrow(/FOREIGN KEY/);
+    db.prepare("DELETE FROM insumos WHERE id = 1").run();
+    expect(db.prepare("SELECT COUNT(*) AS n FROM movimientos_insumo").get()).toEqual({ n: 0 });
+    db.prepare("DELETE FROM estaciones WHERE id = 1").run();
+    expect(db.prepare("SELECT COUNT(*) AS n FROM equipo_montado").get()).toEqual({ n: 0 });
+    db.close();
+  });
+
+  it("una migración que rehace una tabla con las claves foráneas apagadas falla entera si rompe alguna", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    const base = [
+      { id: 1, nombre: "padre", sql: "CREATE TABLE padre (id INTEGER PRIMARY KEY); CREATE TABLE hijo (padre_id INTEGER REFERENCES padre(id) ON DELETE CASCADE); INSERT INTO padre VALUES (1); INSERT INTO hijo VALUES (1);" },
+    ];
+    aplicarMigraciones(db, base);
+    const rompe = { id: 2, nombre: "rompe", sinClavesForaneas: true, sql: "CREATE TABLE padre_nueva (id INTEGER PRIMARY KEY); DROP TABLE padre; ALTER TABLE padre_nueva RENAME TO padre;" };
+    expect(() => aplicarMigraciones(db, [...base, rompe])).toThrow(/Falló la migración 2 .*claves foráneas rotas/);
+    // Todo o nada: ni el número apuntado ni el hijo borrado, y las claves otra vez activas.
+    expect(db.prepare("SELECT id FROM migraciones").all()).toEqual([{ id: 1 }]);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM hijo").get()).toEqual({ n: 1 });
+    expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    db.close();
+  });
+
   it("los números ya aplicados en producción no cambian de migración", () => {
     // El 2026-12-04 la web desplegada aplicó la 15 como «ajustes de la web»; un PR posterior
     // la renumeró a 16 y el despliegue falló con «table ajustes_web already exists». Un id

@@ -1,6 +1,6 @@
 "use client";
 
-// El formulario de la subsección «Composición» de una estación (`PUT /api/composicion`):
+// El formulario de la subsección «Placa y composición» de una estación (`PUT /api/composicion`):
 // por salida, la carga del catálogo, qué la conmuta y su polaridad y, con las capacidades
 // `composicion_pines` y `salidas_extra`, su pin, su pulso, si está montada y quitarla; los
 // pines de los sensores; y una salida nueva. Valida como el firmware antes de enviar. Lo que

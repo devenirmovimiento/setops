@@ -1,6 +1,6 @@
-// La sección «Placas» (/placas y /placas/<id>): cada placa con sus sensores y sus salidas.
-// Aquí está lo que las dos páginas calculan, sin React: qué fila tiene cada sensor y cada
-// salida, los avisos (sensor sin respuesta, señal floja, firmware atrasado) y los textos.
+// La placa de cada estación (/placas y la subsección «Placa y composición» de cada una,
+// /estaciones/<id>/composicion): sus sensores y sus salidas. Aquí está lo que las páginas
+// calculan, sin React: qué fila tiene cada sensor y cada salida, los avisos (sensor sin respuesta, señal floja, firmware atrasado) y los textos.
 //
 // Sale de tres sitios, y ninguno se pide de más a la placa: la fila de la estación (base de
 // datos), el último estado del recolector (`/api/estado`, cada 10 s) y la ficha de la placa

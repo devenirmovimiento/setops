@@ -217,7 +217,7 @@ function filaSalida(id: string, c: CifrasSalida, r: ResumenActividad) {
 /**
  * Lo que trabajó cada salida de una caja en un periodo. `id` va delante de los `id` de sus
  * gráficas (único en la página); `enlaceConsumo`, a donde se ponen la potencia y el caudal
- * (la ficha de la placa); `deposito`, lo que dura el depósito (de Mantenimiento).
+ * («Placa y composición» de la caja); `deposito`, lo que dura el depósito (de Mantenimiento).
  */
 export function BloqueActividad({
   id,
@@ -313,7 +313,7 @@ export function BloqueActividad({
           atomizadores{enlaceConsumo ? (
             <>
               {" "}
-              en <Link href={enlaceConsumo}>la ficha de la placa</Link>
+              en <Link href={enlaceConsumo}>«Placa y composición» de la caja</Link>
             </>
           ) : null}
           .

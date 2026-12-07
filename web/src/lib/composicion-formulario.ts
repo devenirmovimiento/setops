@@ -178,7 +178,7 @@ export function mensajeErrorComposicion(codigo: string, mensajeEstacion: string)
 }
 
 // ---------------------------------------------------------------------------------------------
-// La subsección «Composición» entera (capacidades `composicion_pines` y `salidas_extra`): cada
+// La subsección «Placa y composición» entera (capacidades `composicion_pines` y `salidas_extra`): cada
 // salida con su carga del catálogo, su conmutador, su polaridad, su pin y su pulso; las
 // añadidas, que se pueden desmontar o quitar; los pines de los sensores; y una salida nueva.
 // Con un firmware sin esas capacidades, lo mismo sin pines ni salidas añadidas.
@@ -379,7 +379,7 @@ export interface FormularioCompletoLeido {
 }
 
 /**
- * Lee el formulario de la subsección «Composición» sobre lo que tiene la estación (`actual`):
+ * Lee el formulario de la subsección «Placa y composición» sobre lo que tiene la estación (`actual`):
  * lo que no venga se queda como está. Por salida, `conmutador_<id>` y `bajo_<id>` (como el
  * formulario de antes) y, si vienen, `pieza_<id>`, `carga_<id>`, `modelo_<id>`, `pin_<id>`,
  * `pulso_<id>` (vacío = sin pulso), `instalada_<id>` y `quitar_<id>`; `pin_deposito`,

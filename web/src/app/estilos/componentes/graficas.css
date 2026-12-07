@@ -14,6 +14,11 @@
   border-radius: var(--radio);
   padding: var(--espacio-4) var(--espacio-5) var(--espacio-3);
   --serie: var(--tinta);
+  /* El SVG escala con el ancho, alto y letra incluidos: con tope (variables.css) para que en
+     una pantalla ancha no se dispare. La figura entera, para que el marco abrace la gráfica y
+     la capa de lectura siga alineada con ella. En una rejilla (.graficas) solo se nota si la
+     celda es más ancha que el tope. */
+  max-width: var(--ancho-max-grafica);
 }
 
 .grafica.hr {

@@ -9,6 +9,36 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+### Web
+
+- **«Lo último» se puede marcar como visto.** En el panel de inicio, cada entrada lleva
+  «Marcar como visto» y la sección «Marcar todo como visto»: lo visto deja de salir y entra lo
+  siguiente. Se guarda en la base (es de la web, no del navegador); en `/actividad` todo sigue
+  saliendo.
+- **Gráficos de tamaño razonable en pantallas anchas.** Las gráficas y el esquema de conexión
+  crecían con el ancho de la página (en un monitor de 2560 px, el esquema medía más de 2 m de
+  alto en pantalla): ahora tienen un ancho máximo (`--ancho-max-grafica`,
+  `--ancho-max-esquema`), sin deformarse; la impresión y el móvil no cambian.
+- **Web: barra lateral más corta.** Flujo de fases, Recetas y Especies pasan a ser pestañas
+  de Cultivos (con sus direcciones de siempre); «Comparar» se une a «Todos» (con dos a cuatro
+  cultivos marcados, la comparación sale en la misma página, y `/cultivos/comparar` redirige
+  allí); una receta nueva se crea en el panel derecho de Recetas; la lista `/placas` se quita
+  (la placa se mira desde su estación; la dirección redirige a Estaciones), y «Todas» las
+  estaciones solo sale en la barra sin ninguna o con cinco o más. El orden propio de la barra
+  guardado en el navegador descarta solo las entradas que ya no existen.
+- **Web: «Placa y composición».** La ficha de la placa (`/placas/<id>`) y la subsección
+  «Composición» de cada estación son ahora una sola subsección, `/estaciones/<id>/composicion`:
+  arriba las salidas y los sensores con su pieza, su pin, su conmutador y su estado; debajo,
+  plegados, cambiar la composición, sus cambios, la corrección del SHT45, el consumo, el
+  esquema de conexión, el chip y la red y la salud de 30 días. Ya no hay pestaña «Placa»;
+  `/placas/<id>` (con sus anclas) redirige allí y `/placas/<id>/esquema.svg` sigue igual.
+- **Web: el equipo de las cajas, solo en el inventario.** Una categoría nueva, **Equipo**, con
+  una fila por pieza que monta alguna caja (la placa, el SHT45, el SCD40, el flotador y la
+  sonda si los lleva y las piezas del catálogo declaradas en su composición), que la web crea y
+  pone al día sola al cambiar la composición o dar de alta o quitar una estación. Cada una
+  dice cuántas hay en uso y en qué cajas; lo que se apunta son los repuestos y su precio, y
+  solo entra en la lista de la compra si se le pone un mínimo. Migración 40.
+
 ## Web 0.2.0 — 2026-12-07
 
 Primera versión publicada de la web (la 0.1.0 nunca se publicó).

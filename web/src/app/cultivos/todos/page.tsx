@@ -1,11 +1,22 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import {
+  ANCLA_COMPARACION,
+  MAXIMO_COMPARAR,
+  RUTA_COMPARAR,
+  compararCultivos,
+  enlaceComparar,
+  leerIdsComparar,
+  type CultivoComparado,
+} from "@/lib/comparar";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
+import { gruposDeOrigen } from "@/lib/genealogia";
 import { faseDelCultivo } from "@/lib/recetas";
 import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Seccion, Vacio } from "../../componentes/compartidos";
+import { GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +27,10 @@ export const metadata: Metadata = { title: "Todos los cultivos" };
  * «Todos», la subsección de Cultivos que va más allá del día a día: los en curso y los
  * cerrados (tablas que se ordenan, p. ej. con `?orden=eficiencia`, se filtran y se paginan
  * desde la URL; los parámetros de la de en curso llevan el prefijo `curso-`), las casillas
- * para comparar y la descarga en CSV.
+ * para comparar y la descarga en CSV. Con dos a cuatro marcados (`?ids=1,2` o `ids`
+ * repetido, como lo manda el formulario) la comparación se pinta arriba, en
+ * `#comparacion`: tabla lado a lado y una gráfica por magnitud en días de cultivo.
+ * (/cultivos/comparar redirige aquí.)
  */
 export default async function TodosLosCultivos({
   searchParams,
@@ -26,6 +40,11 @@ export default async function TodosLosCultivos({
   const parametros = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
+  const peticion = leerIdsComparar(parametros.ids);
+  const comparacion = peticion.tipo === "valida" ? compararCultivos(peticion.ids, ahora_s, zona) : null;
+  const problema =
+    peticion.tipo === "invalida" ? peticion.mensaje : comparacion?.tipo === "invalida" ? comparacion.mensaje : null;
+  const elegidos = peticion.tipo === "vacia" ? [] : peticion.ids;
   const cultivos = listarCultivos();
   const enCurso = cultivos.filter((c) => c.fin === null);
   const cerrados = cultivos.filter((c) => c.fin !== null);
@@ -42,6 +61,10 @@ export default async function TodosLosCultivos({
         Cada cultivo es un lote en una estación, de su inicio a su cierre, con un diario de notas, cambios de fase,
         cosechas e incidencias. Una estación tiene como mucho un cultivo en curso por plaza.
       </Ayuda>
+
+      {peticion.tipo !== "vacia" ? (
+        <Comparacion problema={problema} comparados={comparacion?.tipo === "valida" ? comparacion.cultivos : null} />
+      ) : null}
 
       {cultivos.length === 0 ? (
         <Vacio
@@ -64,6 +87,7 @@ export default async function TodosLosCultivos({
             ahora_s={ahora_s}
             zona={zona}
             comparar={comparar}
+            elegidos={elegidos}
             fases={fases}
             tabla={{ ruta, parametros, prefijo: "curso", ancla: "en-curso" }}
           />
@@ -78,6 +102,7 @@ export default async function TodosLosCultivos({
             ahora_s={ahora_s}
             zona={zona}
             comparar={comparar}
+            elegidos={elegidos}
             tabla={{ ruta, parametros, ancla: "cerrados", filtros: true }}
           />
         </Seccion>
@@ -86,10 +111,25 @@ export default async function TodosLosCultivos({
       {comparar ? (
         <section id="comparar">
           {/* Las casillas de las dos listas apuntan a este formulario con su atributo form. */}
-          <form id={FORMULARIO_COMPARAR} method="get" action="/cultivos/comparar" className="formulario-comparar">
+          {/* La comparación sale en esta misma página: el ancla lleva a ella. El orden y los
+              filtros de las tablas viajan en campos ocultos para no perderlos. */}
+          <form
+            id={FORMULARIO_COMPARAR}
+            method="get"
+            action={`${RUTA_COMPARAR}#${ANCLA_COMPARACION}`}
+            className="formulario-comparar"
+          >
+            {Object.entries(parametros).flatMap(([clave, valor]) =>
+              clave === "ids" || clave === "panel" || valor === undefined
+                ? []
+                : (Array.isArray(valor) ? valor : [valor]).map((v, i) => (
+                    <input key={`${clave}-${i}`} type="hidden" name={clave} value={v} />
+                  )),
+            )}
             <button type="submit">Comparar</button>
             <span className="meta">Marca de dos a cuatro cultivos, en curso o cerrados, para verlos lado a lado.</span>
           </form>
+          <PorOrigen />
         </section>
       ) : null}
 
@@ -109,5 +149,86 @@ export default async function TodosLosCultivos({
         </section>
       ) : null}
     </>
+  );
+}
+
+/**
+ * La comparación de los cultivos marcados (`#comparacion`): la tabla lado a lado y las
+ * tres gráficas, o, si lo pedido no vale (uno solo, más de cuatro, uno que no existe), el
+ * problema; las casillas de las listas siguen con lo elegido marcado para corregirlo.
+ */
+function Comparacion({
+  problema,
+  comparados,
+}: {
+  problema: string | null;
+  comparados: CultivoComparado[] | null;
+}) {
+  return (
+    <section id={ANCLA_COMPARACION} className="comparacion-cultivos">
+      <h2>Comparar</h2>
+      <p className="ayuda-seccion">
+        De dos a cuatro cultivos lado a lado: lo cosechado, cuánto duraron y el clima que tuvieron. Las gráficas ponen a
+        todos en el mismo punto de partida: el eje horizontal son los días desde el inicio de cada cultivo.
+      </p>
+      {problema ? (
+        <p className="error" role="alert">
+          {problema} Marca otros en las listas de abajo.
+        </p>
+      ) : null}
+      {comparados ? (
+        <>
+          <div className="clima-cultivo">
+            <h3>Lado a lado</h3>
+            <TablaComparar cultivos={comparados} />
+          </div>
+          <h3>Clima por día de cultivo</h3>
+          <p className="ayuda-seccion">
+            Media de cada día, sacada de los resúmenes por hora del histórico (la hora en curso aún no cuenta). Un día sin
+            datos corta la línea.
+          </p>
+          <div className="graficas">
+            <GraficaComparar cultivos={comparados} variable="humedad" titulo="Humedad relativa" unidad="%" decimales={1} minimoRango={4} />
+            <GraficaComparar cultivos={comparados} variable="temperatura" titulo="Temperatura" unidad="°C" decimales={1} minimoRango={2} />
+            <GraficaComparar cultivos={comparados} variable="co2" titulo="CO₂" unidad="ppm" decimales={0} minimoRango={200} />
+          </div>
+          <p>
+            <Link href={RUTA_COMPARAR}>Dejar de comparar</Link>
+          </p>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * Atajos para comparar los de un mismo linaje o un mismo lote de origen (src/lib/genealogia.ts):
+ * sirve para ver si una cepa o un proveedor rinden mejor o se contaminan más.
+ */
+function PorOrigen() {
+  const grupos = gruposDeOrigen();
+  if (grupos.length === 0) return null;
+  return (
+    <div className="comparar-por-origen" data-comparar-por-origen>
+      <h3>Por linaje o lote de origen</h3>
+      <ul>
+        {grupos.map((g) => (
+          <li key={`${g.tipo}-${g.clave}`} data-grupo-origen={g.tipo}>
+            <Link href={enlaceComparar(g.ids.slice(0, MAXIMO_COMPARAR))}>
+              {g.tipo === "linaje" ? `Linaje de «${g.nombre}»` : `Lote ${g.nombre}`}
+            </Link>
+            <span className="meta">
+              {" "}
+              · {g.ids.length} cultivos
+              {g.ids.length > MAXIMO_COMPARAR ? ` (se comparan los ${MAXIMO_COMPARAR} más recientes)` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="meta">
+        Para todos a la vez, con medias por grupo, <Link href="/rendimiento?agrupar=linaje#grupos">Rendimiento por linaje</Link> o{" "}
+        <Link href="/rendimiento?agrupar=lote#grupos">por lote de origen</Link>.
+      </p>
+    </div>
   );
 }

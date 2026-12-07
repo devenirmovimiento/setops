@@ -3,7 +3,7 @@
 // (las cargas: atomizadores, ventiladores, calentadores, luz, bomba) y los sensores. Elegir
 // un conmutador fija el tipo y propone la polaridad; elegir una carga dice qué función tiene
 // la salida, cuánto gasta y cómo se monta. Datos sin React: lo leen la subsección
-// «Composición» de cada estación, la ficha de la placa y los tests. La fuente de los
+// «Placa y composición» de cada estación, el inventario (src/lib/equipo.ts) y los tests. La fuente de los
 // consumos y las notas de montaje es docs/hardware.md (lista de materiales, etapa de
 // potencia, protecciones y presupuesto de corriente): son valores típicos, a medir.
 //

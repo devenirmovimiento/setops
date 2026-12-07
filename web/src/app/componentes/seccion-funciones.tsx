@@ -1,7 +1,7 @@
 // Sección «Luz, aire y bomba» de la subsección «Configuración» de una estación: el horario de la
 // luz, la recirculación del aire y la bomba de rellenado (`/api/funciones`), cada uno solo si el
 // firmware lo tiene (capacidades `luz`, `recirculacion` y `rellenado`) y la caja lleva alguna
-// salida de esa función; si no, una línea que lleva a «Composición» para añadirla. La bomba
+// salida de esa función; si no, una línea que lleva a «Placa y composición» para añadirla. La bomba
 // enseña además su estado y, bloqueada, el botón que la rearma.
 
 import type { ReactNode } from "react";
@@ -74,7 +74,7 @@ export function SeccionFunciones({
         return (
           <p key={g} className="meta" data-sin-salidas={g}>
             <strong>{QUE_ES[g].titulo}:</strong> esta caja no tiene ninguna salida de {g === "luz" ? "luz" : g === "recirculacion" ? "recirculación" : "rellenado"}.
-            Para usarla, añade {QUE_ES[g].pieza} en <Link href={rutaComposicion}>Composición</Link>.
+            Para usarla, añade {QUE_ES[g].pieza} en <Link href={rutaComposicion}>Placa y composición</Link>.
           </p>
         );
       }

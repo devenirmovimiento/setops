@@ -30,7 +30,7 @@ export type Comparacion = keyof typeof COMPARACIONES;
 /**
  * Las salidas de la caja que se pueden vigilar (solo vigilar: ninguna regla las mueve): las
  * cuatro de siempre por su id y, por su función, cualquiera de las que hacen lo mismo
- * (también las añadidas en «Composición»). Las de función van detrás: las reglas guardadas
+ * (también las añadidas en «Placa y composición»). Las de función van detrás: las reglas guardadas
  * con los ids de siempre no cambian.
  */
 export const ACTUADORES_REGLA = {

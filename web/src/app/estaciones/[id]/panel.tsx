@@ -28,7 +28,10 @@ import {
   gruposDe,
   nivelDePagina,
   pestanasEstacion,
+  SECCIONES_PLEGADAS,
+  rutaArmado,
   rutaPagina,
+  rutaPlaca,
   rutaSeccion,
   seccionesDe,
   type IdSeccionEstacion,
@@ -62,6 +65,19 @@ import { SeccionCambiosComposicion, SeccionComposicion } from "../../componentes
 import { funcionDe, modeloDeEstacion } from "@/lib/api-estacion/composicion";
 import { leerPiezas, listarCambios, sincronizarConPlaca } from "@/lib/composicion";
 import { placaDeLaEstacion } from "@/lib/placa-en-cache";
+import { componerPlaca, type DatosPlaca } from "@/lib/placas";
+import { DIAS_SALUD, saludDeLaPlaca, type SaludPlaca } from "@/lib/salud";
+import { datosCorreccion } from "@/lib/correccion-sht45";
+import { leerConsumo } from "@/lib/actividad-datos";
+import { fotoVista, salidasSinProbar } from "@/lib/composicion";
+import { opcionalesDeEstado, recalcularEquipo } from "@/lib/equipo";
+import { FormularioConsumo } from "../../componentes/formulario-consumo";
+import { AbrirPlegada } from "../../componentes/abrir-plegada";
+import { SeccionPlegable } from "../../componentes/seccion-plegable";
+import { FormularioCorreccion } from "../../placas/correccion";
+import { BloqueEsquema } from "../../placas/esquema";
+import { BloqueSalud } from "../../placas/salud";
+import { AvisosPlaca, BloquePlaca, BloqueSalidas, BloqueSensores, NotaSinFicha } from "../../placas/piezas";
 import { AvisosMantenimiento, SeccionMantenimiento } from "../../componentes/seccion-mantenimiento";
 import { BloqueTareas } from "../../componentes/tareas";
 import { tareasPendientes } from "@/lib/tareas";
@@ -227,6 +243,40 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const enPanel = abribles.find((x) => x.id === panelPedido(parametros)) ?? null;
   const titulo = PAGINAS_ESTACION.find((p) => p.id === pagina)!.titulo;
 
+  // Lo de la placa («Placa y composición»), leído una sola vez para todas sus secciones: la
+  // ficha (caché de un minuto) junto al estado del recolector, su salud de 30 días y su
+  // composición. Leerla apunta lo que haya cambiado sin pasar por la web (composición y
+  // equipo del inventario, src/lib/equipo.ts).
+  let placaLeida: Promise<DatosPlaca> | null = null;
+  const datosPlaca = () =>
+    (placaLeida ??= placaDeLaEstacion(estacion, conexion).then((placa) =>
+      componerPlaca(estacion, { vivo, conexion, ahora }, placa, actualizacionPendiente),
+    ));
+  let salud: SaludPlaca | null = null;
+  const saludPlaca = (datos: DatosPlaca) =>
+    (salud ??= saludDeLaPlaca(estacion.id, { sustratoInstalado: datos.sensores.find((x) => x.id === "sustrato")?.instalado ?? null }));
+  let composicionPromesa: Promise<{ piezas: ReturnType<typeof leerPiezas> }> | null = null;
+  const composicionLeida = () =>
+    (composicionPromesa ??= Promise.all([ajustesDelPanel(estacion, conexion), datosPlaca()]).then(([{ composicion }, datos]) => {
+      if (composicion) {
+        try {
+          sincronizarConPlaca(estacion.id, modeloDeEstacion(composicion));
+        } catch (e) {
+          console.error(`[setops] No se ha podido comparar la composición de ${estacion.nombre}: ${(e as Error).message}`);
+        }
+      }
+      try {
+        const deFicha = datos.placa.ficha?.sensores;
+        recalcularEquipo(estacion.id, {
+          ...opcionalesDeEstado(datos.enVivo ? vivo.estado : null),
+          ...(deFicha ? { deposito: deFicha.deposito.instalado, sustrato: deFicha.sustrato.instalado } : {}),
+        });
+      } catch (e) {
+        console.error(`[setops] No se ha podido poner al día el equipo de ${estacion.nombre}: ${(e as Error).message}`);
+      }
+      return { piezas: leerPiezas(estacion.id) };
+    }));
+
   // El contenido de cada sección, que solo se calcula si la sección se pinta: lo de otras
   // subpáginas (ajustes de la placa, alertas resueltas, perfiles, retención) no se lee en
   // «Ahora».
@@ -285,8 +335,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           <Vacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</Vacio>
         )}
         <p className="meta" data-enlace-placa>
-          Sus sensores, sus salidas y su salud en el último mes, en la{" "}
-          <Link href={`/placas/${estacion.id}`}>ficha de la placa</Link>.
+          Sus sensores, sus salidas y su salud en el último mes, en{" "}
+          <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>.
         </p>
       </section>
     ),
@@ -536,13 +586,13 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             <div className="bloque-actividad-estacion" id="actividad">
               <h3>Actividad</h3>
               <p className="ayuda-seccion">
-                Cuánto trabajó cada salida en este periodo y, con la potencia y el caudal puestos en la ficha de la placa,
+                Cuánto trabajó cada salida en este periodo y, con la potencia y el caudal puestos en «Placa y composición»,
                 la energía y el agua que gastó (estimadas).
               </p>
               <BloqueActividad
                 id="actividad-estacion"
                 actividad={actividad!}
-                enlaceConsumo={`/placas/${estacion.id}#consumo`}
+                enlaceConsumo={`${rutaPlaca(estacion.id)}#consumo`}
                 deposito={actividad!.deposito}
                 deposito_h={actividad!.deposito_h}
                 cultivos={actividad!.cultivos.map((c) => ({
@@ -652,28 +702,33 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       <SeccionFunciones estacion={estacion} estado={vivo.estado ?? null} funciones={vivo.funciones} consignas={c} />
     ),
 
-    // La composición pregunta a la placa (con las mismas cachés que «Instalación» y la ficha)
-    // y apunta lo que haya cambiado sin pasar por la web.
+    // «Placa y composición»: lo del día a día arriba (salidas y sensores con su pieza, pin,
+    // conmutador y estado), lo demás plegado debajo. La placa se pregunta una sola vez (con las
+    // mismas cachés de un minuto que «Instalación»), y se apunta lo que haya cambiado sin pasar
+    // por la web, en su composición y en el equipo del inventario.
+    salidas: async () => {
+      const [datos, { piezas }] = await Promise.all([datosPlaca(), composicionLeida()]);
+      return <BloqueSalidas datos={datos} vista={vista} zona={zona} piezas={piezas} />;
+    },
+
+    sensores: async () => {
+      const [datos, { piezas }] = await Promise.all([datosPlaca(), composicionLeida()]);
+      return <BloqueSensores datos={datos} vista={vista} zona={zona} piezas={piezas} />;
+    },
+
     piezas: async () => {
-      const [{ ajustes, error, composicion }, { ficha }] = await Promise.all([
+      const [{ ajustes, error, composicion }, datos, { piezas }] = await Promise.all([
         ajustesDelPanel(estacion, conexion),
-        placaDeLaEstacion(estacion, conexion),
+        datosPlaca(),
+        composicionLeida(),
       ]);
-      if (composicion) {
-        try {
-          sincronizarConPlaca(estacion.id, modeloDeEstacion(composicion));
-        } catch (e) {
-          console.error(`[setops] No se ha podido comparar la composición de ${estacion.nombre}: ${(e as Error).message}`);
-        }
-      }
       return (
         <SeccionComposicion
           estacion={estacion}
           {...(composicion ? { composicion } : {})}
           error={error}
-          ficha={ficha}
-          estado={vivo.estado ?? null}
-          piezas={leerPiezas(estacion.id)}
+          ficha={datos.placa.ficha}
+          piezas={piezas}
           {...(ajustes?.ventilador_potencia_pct !== undefined ? { potenciaVentilador: ajustes.ventilador_potencia_pct } : {})}
           {...(ajustes?.deposito_sensor !== undefined ? { depositoSensor: ajustes.deposito_sensor } : {})}
         />
@@ -688,6 +743,87 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         conPrueba={tieneCapacidad(estacion, CAPACIDADES.prueba)}
       />
     ),
+
+    // La corrección del SHT45: los ajustes, de la caché del panel; la ayuda, de la
+    // comparación que ya calcula «Salud».
+    correccion: async () => {
+      const [datos, leidos] = await Promise.all([datosPlaca(), ajustesDelPanel(estacion, conexion)]);
+      const correccion = datosCorreccion(estacion, datos.enVivo ? datos.vivo.estado : null, leidos, saludPlaca(datos).comparaciones);
+      return (
+        <Seccion
+          id="correccion"
+          titulo="Corrección de calibración del SHT45"
+          ayuda={
+            <Ayuda larga vista={vista}>
+              Lo que se suma a la humedad y a la temperatura que mide el SHT45. La estación regula con el valor corregido
+              y el histórico lo guarda así.
+            </Ayuda>
+          }
+        >
+          {correccion.disponible ? (
+            <FormularioCorreccion
+              estacionId={estacion.id}
+              nombre={estacion.nombre}
+              ajustes={correccion.ajustes}
+              medido={correccion.medido}
+              corregido={correccion.corregido}
+              ayudas={correccion.ayudas}
+              dias={DIAS_SALUD}
+            />
+          ) : (
+            <NoDisponible data-sin-correccion={correccion.motivo}>{correccion.texto}</NoDisponible>
+          )}
+        </Seccion>
+      );
+    },
+
+    consumo: async () => {
+      const datos = await datosPlaca();
+      // Las salidas a las que poner consumo: las de la ficha y el estado y, si la placa no
+      // responde, las añadidas de la última composición vista (src/lib/composicion.ts).
+      const salidasConsumo = [
+        ...datos.salidas.map((x) => ({ id: x.id, funcion: x.funcion })),
+        ...Object.entries(fotoVista(estacion.id) ?? {})
+          .filter(([id, f]) => typeof f.funcion === "string" && !datos.salidas.some((x) => x.id === id))
+          .map(([id, f]) => ({ id, funcion: f.funcion as string })),
+      ];
+      return (
+        <Seccion
+          id="consumo"
+          titulo="Consumo de las salidas"
+          className="bloque-placa"
+          acciones={
+            <Link href={enlaceCon(rutaPagina(estacion.id, "historico"), { rango: "30d" }, "actividad")} data-enlace-actividad>
+              Ver la actividad
+            </Link>
+          }
+          ayuda={
+            <Ayuda>
+              Lo que gasta cada salida encendida, para estimar la energía y el agua en la actividad de la caja (histórico,
+              explorador de gráficas e informe semanal). Mira la etiqueta o la hoja del fabricante; el caudal de un
+              atomizador se mide con lo que baja el depósito en una hora encendido. El ventilador, a plena potencia: con
+              PWM se cuenta la parte que gira. Vacío: sin estimar. Lo guarda la web, no la placa.
+            </Ayuda>
+          }
+        >
+          <FormularioConsumo
+            estacionId={estacion.id}
+            consumo={leerConsumo(estacion.id)}
+            instaladas={Object.fromEntries(datos.salidas.map((x) => [x.id, x.instalada]))}
+            salidas={salidasConsumo}
+          />
+        </Seccion>
+      );
+    },
+
+    esquema: async () => <BloqueEsquema datos={await datosPlaca()} vista={vista} zona={zona} />,
+
+    placa: async () => <BloquePlaca datos={await datosPlaca()} vista={vista} zona={zona} />,
+
+    salud: async () => {
+      const datos = await datosPlaca();
+      return <BloqueSalud salud={saludPlaca(datos)} nombre={estacion.nombre} vista={vista} zona={zona} />;
+    },
 
     mantenimiento: () => (
       <SeccionMantenimiento
@@ -868,6 +1004,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     ),
   };
 
+  // Las salidas cambiadas sin probar: con alguna, «Cambios» se pinta abierta.
+  const sinProbar = pagina === "composicion" ? salidasSinProbar(estacion.id) : [];
+  // Arriba de «Placa y composición»: los avisos de la placa y por qué falta su ficha.
+  const cabezaPlaca = pagina === "composicion" ? await datosPlaca() : null;
+
   const pintados = await Promise.all(
     grupos.map(async (g) => ({
       ...g,
@@ -934,10 +1075,25 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
       <div className="con-pestanas">
         <div className="contenido-pagina" data-pagina-estacion={pagina}>
+          {cabezaPlaca ? (
+            <>
+              <AbrirPlegada />
+              <AvisosPlaca avisos={cabezaPlaca.avisos} />
+              <NotaSinFicha datos={cabezaPlaca} zona={zona} />
+              <p className="acciones-fila enlaces-placa" data-enlace-armado>
+                <Link href={rutaArmado(estacion.id)}>Armado: materiales, esquema y pasos de montaje</Link>
+                <a href="#correccion">Corregir el SHT45</a>
+                <a href="#consumo">Consumo de las salidas</a>
+                <a href="#esquema">Esquema de conexión</a>
+                <a href="#salud">Salud en el último mes</a>
+                <Link href="/inventario#equipo">Equipo en el inventario</Link>
+              </p>
+            </>
+          ) : null}
           {pagina === "mantenimiento" ? (
             <p className="meta" data-enlace-placa>
               El hardware de esta caja (la placa, sus sensores y sus salidas):{" "}
-              <Link href={`/placas/${estacion.id}`}>ficha de la placa</Link>. Para pegar en
+              <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>. Para pegar en
               la caja, su <Link href={`/estaciones/${estacion.id}/etiqueta`} data-enlace-etiqueta>etiqueta con QR</Link>.
             </p>
           ) : null}
@@ -955,9 +1111,21 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
               {g.titulo}
             </p>
           ) : null}
-          {g.secciones.map((s, i) => (
-            <Fragment key={s.id}>{g.nodos[i]}</Fragment>
-          ))}
+          {g.secciones.map((s, i) =>
+            SECCIONES_PLEGADAS.has(s.id as IdSeccionEstacion) ? (
+              <SeccionPlegable
+                key={s.id}
+                id={s.id}
+                titulo={s.titulo}
+                abierta={s.id === "cambios" && sinProbar.length > 0}
+                resumen={s.id === "cambios" && sinProbar.length > 0 ? `${sinProbar.length === 1 ? "1 salida" : `${sinProbar.length} salidas`} sin probar` : undefined}
+              >
+                {g.nodos[i]}
+              </SeccionPlegable>
+            ) : (
+              <Fragment key={s.id}>{g.nodos[i]}</Fragment>
+            ),
+          )}
         </div>
       ))}
         </div>

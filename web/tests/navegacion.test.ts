@@ -35,6 +35,7 @@ vi.mock("@/lib/recolector", () => ({
 }));
 
 const {
+  ESTACIONES_SIN_TODAS,
   GRUPOS_NAV,
   desplazarEnNav,
   entradaActiva,
@@ -90,8 +91,12 @@ describe("entradaActiva", () => {
     ["/cultivos/12", "cultivos"],
     ["/cultivos/comparar?ids=1,2", "cultivos"],
     ["/cultivos#nuevo", "cultivos"],
-    ["/recetas", "recetas"],
-    ["/especies#shiitake", "especies"],
+    // Flujo de fases, Recetas y Especies son subsecciones de Cultivos (con sus rutas de siempre).
+    ["/flujo", "cultivos"],
+    ["/recetas", "cultivos"],
+    ["/recetas?panel=nueva-receta", "cultivos"],
+    ["/especies#shiitake", "cultivos"],
+    ["/cultivos/todos?ids=1,2#comparacion", "cultivos"],
     ["/rendimiento?agrupar=caja", "rendimiento"],
     ["/calendario?ver=semana&fecha=2026-12-01", "calendario"],
     ["/estaciones", "todas"],
@@ -107,7 +112,6 @@ describe("entradaActiva", () => {
     ["/estaciones/3/quitar?x=1", "estacion-3"],
     ["/placas/3", "estacion-3"],
     ["/informes?semana=2026-W48", "informes"],
-    ["/placas", "placas"],
     ["/inventario", "inventario"],
     ["/inventario/4?mov-orden=fecha", "inventario"],
     ["/reglas", "reglas"],
@@ -120,7 +124,7 @@ describe("entradaActiva", () => {
   });
 
   it("las que no son de ninguna entrada no marcan nada", () => {
-    for (const ruta of ["/entrar", "/cultivosx", "/recetario", "/especiesx", "/rendimientos", "/sistemas", "/no-existe", "", null, undefined]) {
+    for (const ruta of ["/entrar", "/placas", "/flujos", "/cultivosx", "/recetario", "/especiesx", "/rendimientos", "/sistemas", "/no-existe", "", null, undefined]) {
       expect(entradaActiva(ruta), String(ruta)).toBeNull();
       expect(grupoActivo(ruta), String(ruta)).toBeNull();
     }
@@ -162,19 +166,17 @@ describe("barra lateral", () => {
       ["Tareas", "/tareas"],
       ["Calendario", "/calendario"],
     ]);
+    // Flujo de fases, Recetas y Especies ya no tienen entrada: son pestañas de Cultivos.
     expect(grupo(html, "cultivo")).toEqual([
       ["Cultivos", "/cultivos"],
-      ["Flujo de fases", "/flujo"],
-      ["Recetas", "/recetas"],
-      ["Especies", "/especies"],
       ["Rendimiento", "/rendimiento"],
     ]);
+    // Con pocas estaciones, cada una tiene su entrada y «Todas» sobra; «Placas» ya no existe
+    // (la placa es una subsección de su estación).
     expect(grupo(html, "estaciones")).toEqual([
-      ["Todas", "/estaciones"],
       ["caja1", "/estaciones/3"],
       ["caja2", "/estaciones/4"],
       ["Gráficas", "/graficas"],
-      ["Placas", "/placas"],
       ["Reglas", "/reglas"],
     ]);
     expect(grupo(html, "gestion")).toEqual([
@@ -184,23 +186,26 @@ describe("barra lateral", () => {
     ]);
     // Ninguna estación sale dos veces.
     expect(html.match(/href="\/estaciones\/3[^"]*"/g)).toHaveLength(1);
-    // Sin estaciones sigue el grupo, con lo fijo.
+    // Sin estaciones sigue el grupo, con lo fijo y «Todas», que es donde se da de alta la primera.
     expect(grupo(barra("/", []), "estaciones")).toEqual([
       ["Todas", "/estaciones"],
       ["Gráficas", "/graficas"],
-      ["Placas", "/placas"],
       ["Reglas", "/reglas"],
     ]);
   });
 
   it("marca una sola entrada, la de la página, con aria-current", () => {
     expect(actuales(barra("/"))).toEqual(["Panel"]);
-    expect(actuales(barra("/recetas"))).toEqual(["Recetas"]);
+    expect(actuales(barra("/recetas"))).toEqual(["Cultivos"]);
+    expect(actuales(barra("/flujo"))).toEqual(["Cultivos"]);
+    expect(actuales(barra("/especies"))).toEqual(["Cultivos"]);
     expect(actuales(barra("/rendimiento"))).toEqual(["Rendimiento"]);
     // El rendimiento de un cultivo es de «Cultivos», no del tablero.
     expect(actuales(barra("/cultivos/3/rendimiento"))).toEqual(["Cultivos"]);
     expect(actuales(barra("/cableado"))).toEqual(["Sistema"]);
-    expect(actuales(barra("/placas"))).toEqual(["Placas"]);
+    expect(actuales(barra("/placas"))).toEqual([]);
+    // Sin «Todas» en la barra, /estaciones no marca nada.
+    expect(actuales(barra("/estaciones"))).toEqual([]);
     expect(actuales(barra("/placas/4"))).toEqual(["caja2"]);
     expect(actuales(barra("/graficas?e=3,4&r=7d"))).toEqual(["Gráficas"]);
     expect(barra("/estaciones/4/historico")).toMatch(/aria-current="page"[^>]*data-entrada="estacion-4"|data-entrada="estacion-4"[^>]*aria-current="page"/);
@@ -223,15 +228,10 @@ describe("barra lateral", () => {
       ["tareas", "tareas"],
       ["calendario", "calendario"],
       ["cultivos", "cultivos"],
-      ["flujo", "flujo"],
-      ["recetas", "recetas"],
-      ["especies", "especies"],
       ["rendimiento", "rendimiento"],
-      ["todas", "todas"],
       ["estacion-3", "C1"],
       ["estacion-4", "PR"],
       ["graficas", "graficas"],
-      ["placas", "placas"],
       ["reglas", "reglas"],
       ["inventario", "inventario"],
       ["informes", "informes"],
@@ -277,9 +277,6 @@ describe("barra lateral", () => {
       "cultivo-2",
       "cultivo-3",
       "cultivo-4",
-      "flujo",
-      "recetas",
-      "especies",
       "rendimiento",
     ]);
     expect(entradas.find((e) => e.id === "cultivo-3")).toMatchObject({ texto: "Lote 3", href: "/cultivos/3" });
@@ -289,7 +286,7 @@ describe("barra lateral", () => {
     expect(entradaActiva("/cultivos/9/fases", entradas)).toBe("cultivos");
     expect(entradaActiva("/cultivos/comparar", entradas)).toBe("cultivos");
     expect(entradaActiva("/cultivos", entradas)).toBe("cultivos");
-    expect(entradaActiva("/flujo", entradas)).toBe("flujo");
+    expect(entradaActiva("/flujo", entradas)).toBe("cultivos");
     expect(entradaActiva("/tareas?tipo=compra", entradas)).toBe("tareas");
     // Con cinco o más no salen: la barra no se llena.
     const cinco = [...cuatro, { id: 5, nombre: "Lote 5" }];
@@ -331,16 +328,46 @@ describe("barra lateral", () => {
     expect(ordenDe(ordenarNav(entradas, orden))).toEqual(ordenDe(grupos));
     const conOtra = ordenarNav(entradasNav([...CAJAS, { id: 9, nombre: "caja9" }]), orden);
     expect(conOtra.find((g) => g.id === "estaciones")!.entradas.map((e) => e.id)).toEqual([
-      "todas",
       "estacion-3",
       "estacion-4",
       "estacion-9",
       "graficas",
-      "placas",
       "reglas",
     ]);
     // Una caja que ya no existe desaparece sin más.
     expect(ordenarNav(entradasNav([CAJAS[0]]), orden).flatMap((g) => g.entradas).some((e) => e.id === "estacion-4")).toBe(false);
+  });
+
+  it("un orden guardado con entradas que ya no existen (flujo, recetas, especies, placas, todas) las descarta", () => {
+    // Un orden de antes de diciembre de 2026, con «Recetas» movida a «Día a día».
+    const viejo = leerOrdenNav(
+      "dia:panel,recetas,actividad,tareas,calendario|cultivo:cultivos,flujo,especies,rendimiento|estaciones:todas,estacion-3,estacion-4,graficas,placas,reglas|gestion:inventario,informes,sistema",
+    );
+    const grupos = ordenarNav(entradasNav(CAJAS), viejo);
+    const ids = grupos.flatMap((g) => g.entradas.map((e) => e.id));
+    for (const quitada of ["flujo", "recetas", "especies", "placas", "todas"]) expect(ids).not.toContain(quitada);
+    expect(grupos.find((g) => g.id === "dia")!.entradas.map((e) => e.id)).toEqual(["panel", "actividad", "tareas", "calendario"]);
+    expect(grupos.find((g) => g.id === "cultivo")!.entradas.map((e) => e.id)).toEqual(["cultivos", "rendimiento"]);
+    expect(grupos.find((g) => g.id === "estaciones")!.entradas.map((e) => e.id)).toEqual(["estacion-3", "estacion-4", "graficas", "reglas"]);
+    // Lo que quedaba es el orden de fábrica: no hace falta «Restablecer».
+    expect(esOrdenDeFabrica(grupos, entradasNav(CAJAS))).toBe(true);
+  });
+
+  it("«Todas» las estaciones solo sale sin ninguna o con cinco o más; la página sigue marcándola si está", () => {
+    const cajas = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i + 1, nombre: `caja${i + 1}` }));
+    const conTodas = (n: number) => entradasNav(cajas(n)).some((e) => e.id === "todas");
+    expect(ESTACIONES_SIN_TODAS).toBe(5);
+    expect([0, 1, 4, 5, 8].map(conTodas)).toEqual([true, false, false, true, true]);
+    // Al pasar a tener una caja, el orden guardado con «Todas» la pierde; al llegar a cinco, vuelve tras su vecina de fábrica.
+    const orden = leerOrdenNav(escribirOrdenNav(ordenDe(ordenarNav(entradasNav([])))));
+    expect(ordenarNav(entradasNav(cajas(1)), orden).find((g) => g.id === "estaciones")!.entradas.map((e) => e.id)).toEqual([
+      "estacion-1",
+      "graficas",
+      "reglas",
+    ]);
+    expect(ordenarNav(entradasNav(cajas(5)), orden).find((g) => g.id === "estaciones")!.entradas[0].id).toBe("todas");
+    navegacion.ruta = "/estaciones";
+    expect(actuales(renderToStaticMarkup(nav(entradasNav(cajas(5)))))).toEqual(["Todas"]);
   });
 
   it("con el teclado, una entrada sube y baja, y al pasar del borde entra en el grupo de al lado", () => {
@@ -433,12 +460,15 @@ describe("Migas", () => {
 });
 
 describe("subsecciones de Cultivos", () => {
-  it("En curso (el día a día) | Todos | Diario | Comparar | Etiquetas", () => {
+  it("En curso (el día a día) | Todos | Diario | Flujo de fases | Recetas | Especies | Etiquetas", () => {
+    // Comparar está dentro de Todos; Flujo, Recetas y Especies conservan sus rutas.
     expect(SUBSECCIONES_CULTIVOS.map((p) => [p.titulo, p.href])).toEqual([
       ["En curso", "/cultivos"],
       ["Todos", "/cultivos/todos"],
       ["Diario", "/cultivos/diario"],
-      ["Comparar", "/cultivos/comparar"],
+      ["Flujo de fases", "/flujo"],
+      ["Recetas", "/recetas"],
+      ["Especies", "/especies"],
       ["Etiquetas", "/cultivos/etiquetas"],
     ]);
   });

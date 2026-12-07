@@ -50,6 +50,7 @@ import {
   type IdSeccionCultivo,
   type PaginaCultivo,
 } from "@/lib/secciones-cultivo";
+import { enlaceComparar } from "@/lib/comparar";
 import { enlaceAGraficas } from "@/lib/explorador";
 import { lineaDeVida } from "@/lib/linea-de-vida";
 import { marcasExplorador } from "@/lib/explorador-datos";
@@ -472,7 +473,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               </Link>
               {linaje.hermanos.length > 0 ? (
                 <Link
-                  href={`/cultivos/comparar?ids=${[cultivo.id, ...linaje.hermanos.slice(0, 3).map((h) => h.id)].join(",")}`}
+                  href={enlaceComparar([cultivo.id, ...linaje.hermanos.slice(0, 3).map((h) => h.id)])}
                   className="boton secundario pequeno"
                   data-comparar-hermanos
                 >

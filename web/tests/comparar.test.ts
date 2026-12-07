@@ -1,14 +1,18 @@
 // Comparar cultivos: los ids de la dirección, las medias diarias por día de cultivo, los
-// días hasta la primera cosecha, las marcas del eje X, la página con dos cultivos (tabla
-// y tres gráficas de dos series) y las casillas de la lista de /cultivos.
+// días hasta la primera cosecha, las marcas del eje X, la comparación en «Todos»
+// (/cultivos/todos?ids=…: tabla y tres gráficas de dos series), la redirección de la
+// antigua /cultivos/comparar y las casillas de la lista de /cultivos.
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ListaCultivos } from "@/app/componentes/lista-cultivos";
 import CompararCultivos from "@/app/cultivos/comparar/page";
+import TodosLosCultivos from "@/app/cultivos/todos/page";
 import {
   compararCultivos,
+  destinoComparar,
+  enlaceComparar,
   diasHastaPrimeraCosecha,
   leerIdsComparar,
   marcasDias,
@@ -21,7 +25,7 @@ import { agregarHoras } from "@/lib/historico";
 // La cabecera de la sección lleva las flechas entre pestañas, que usan el router.
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
-  usePathname: () => "/cultivos/comparar",
+  usePathname: () => "/cultivos/todos",
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
 }));
 
@@ -152,21 +156,26 @@ describe("marcasDias", () => {
   });
 });
 
-async function pagina(ids?: string | string[]): Promise<string> {
-  const el = await CompararCultivos({ searchParams: Promise.resolve({ ids }) });
+async function pagina(ids?: string | string[], otros: Record<string, string> = {}): Promise<string> {
+  const el = await TodosLosCultivos({ searchParams: Promise.resolve({ ...otros, ids }) });
   return renderToStaticMarkup(el);
 }
 
-describe("página /cultivos/comparar", () => {
-  it("con dos cultivos: tabla comparativa y tres gráficas con dos series", async () => {
+/** La sección de la comparación, o "" si no está. */
+const comparacion = (html: string) => /<section id="comparacion"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+
+describe("comparar en «Todos» (/cultivos/todos?ids=…)", () => {
+  it("con dos cultivos: tabla comparativa y tres gráficas con dos series, arriba de las listas", async () => {
     const html = await pagina(`${cultivoA},${cultivoB}`);
-    expect(html).toContain("Lado a lado");
-    expect(html).toContain('data-cultivo="Gírgola A"');
-    expect(html).toContain('data-cultivo="Shiitake B"');
-    expect(html).toContain("Hasta la primera cosecha");
-    expect(html).toContain("sin cosechas");
-    expect(html).toContain("40 %");
-    const graficas = [...html.matchAll(/<figure class="grafica grafica-comparar" data-variable="([^"]+)">([\s\S]*?)<\/figure>/g)];
+    const seccion = comparacion(html);
+    expect(seccion).toContain("Lado a lado");
+    expect(html.indexOf('id="comparacion"')).toBeLessThan(html.indexOf('id="en-curso"'));
+    expect(seccion).toContain('data-cultivo="Gírgola A"');
+    expect(seccion).toContain('data-cultivo="Shiitake B"');
+    expect(seccion).toContain("Hasta la primera cosecha");
+    expect(seccion).toContain("sin cosechas");
+    expect(seccion).toContain("40 %");
+    const graficas = [...seccion.matchAll(/<figure class="grafica grafica-comparar" data-variable="([^"]+)">([\s\S]*?)<\/figure>/g)];
     expect(graficas.map((g) => g[1])).toEqual(["humedad", "temperatura", "co2"]);
     for (const [, , cuerpo] of graficas) {
       const series = [...cuerpo.matchAll(/<g data-serie="([^"]+)">/g)].map((m) => m[1]);
@@ -178,8 +187,10 @@ describe("página /cultivos/comparar", () => {
       expect(cuerpo).toContain("Línea discontinua: Shiitake B");
       expect(cuerpo).toContain("Ver los datos en una tabla (media de cada día)");
     }
-    // La subnavegación marca «Comparar».
-    expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*>Comparar<\/a>/);
+    // Las casillas de los comparados siguen marcadas, y la pestaña es «Todos» (ya no hay «Comparar»).
+    expect(html).toMatch(new RegExp(`id="comparar-${cultivoA}"[^>]*checked=""`));
+    expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*>Todos<\/a>/);
+    expect(html).not.toMatch(/data-pestana="comparar"/);
   });
 
   it("con un solo id, más de cuatro o un cultivo que no existe, explica el problema y deja elegir", async () => {
@@ -189,20 +200,51 @@ describe("página /cultivos/comparar", () => {
       [`${cultivoA},9999`, "No existe el cultivo n.º 9999"],
     ] as const) {
       const html = await pagina(ids);
-      expect(html).toContain('role="alert"');
-      expect(html).toContain(texto);
+      expect(comparacion(html)).toContain('role="alert"');
+      expect(comparacion(html)).toContain(texto);
       expect(html).not.toContain("Lado a lado");
-      expect(html).toMatch(/<form id="comparar-cultivos"[^>]*action="\/cultivos\/comparar" method="get"/);
+      expect(html).toMatch(/<form id="comparar-cultivos"[^>]*action="\/cultivos\/todos#comparacion" method="get"/);
     }
   });
 
-  it("sin ids enseña el formulario sin errores, con lo elegido marcado al volver", async () => {
+  it("sin ids no hay comparación ni errores; lo elegido queda marcado al volver", async () => {
     const html = await pagina();
+    expect(html).not.toContain('id="comparacion"');
     expect(html).not.toContain('role="alert"');
-    expect(html).toContain("Elegir los cultivos");
     const otra = await pagina(String(cultivoB));
     expect(otra).toMatch(new RegExp(`id="comparar-${cultivoB}"[^>]*checked=""`));
     expect(otra).not.toMatch(new RegExp(`id="comparar-${cultivoA}"[^>]*checked=""`));
+  });
+
+  it("el formulario de comparar conserva el orden de las tablas (pero no los ids ni el panel)", async () => {
+    const html = await pagina(`${cultivoA},${cultivoB}`, { orden: "eficiencia", panel: "x" });
+    const formulario = /<form id="comparar-cultivos"[\s\S]*?<\/form>/.exec(html)![0];
+    expect(formulario).toContain('<input type="hidden" name="orden" value="eficiencia"/>');
+    expect(formulario).not.toContain('name="ids"');
+    expect(formulario).not.toContain('name="panel"');
+  });
+
+  it("enlaceComparar lleva a la comparación en Todos", () => {
+    expect(enlaceComparar([3, 1])).toBe("/cultivos/todos?ids=3,1#comparacion");
+  });
+});
+
+describe("/cultivos/comparar redirige a Todos", () => {
+  it("conserva los ids, como lista o repetidos, y lleva al ancla; sin ids, al formulario", () => {
+    expect(destinoComparar("1,2")).toBe("/cultivos/todos?ids=1,2#comparacion");
+    expect(destinoComparar(["1", "2"])).toBe("/cultivos/todos?ids=1&ids=2#comparacion");
+    expect(destinoComparar(undefined)).toBe("/cultivos/todos#comparar");
+    expect(destinoComparar("")).toBe("/cultivos/todos#comparar");
+  });
+
+  it("la página responde con una redirección permanente (308)", async () => {
+    let error: unknown;
+    try {
+      await CompararCultivos({ searchParams: Promise.resolve({ ids: "4,5" }) });
+    } catch (e) {
+      error = e;
+    }
+    expect((error as { digest?: string }).digest).toMatch(/^NEXT_REDIRECT;[^;]*;\/cultivos\/todos\?ids=4,5#comparacion;308;/);
   });
 });
 

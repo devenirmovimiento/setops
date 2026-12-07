@@ -321,9 +321,21 @@ describe("página /recetas", () => {
     expect(await pintar()).not.toMatch(/data-editar-receta="1" open/);
   });
 
-  it("una nueva: editor visual y, como alternativa, el formulario con las transiciones plegadas", async () => {
-    const html = await pintar();
-    const nueva = /<section id="nueva">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+  it("una nueva, en el panel derecho: editor visual y, como alternativa, el formulario con las transiciones plegadas", async () => {
+    // Cerrado, el alta no está en la página: la abre el botón de la cabecera (y el del estado vacío).
+    const cerrada = await pintar();
+    expect(cerrada).not.toContain('class="panel-derecho"');
+    expect(cerrada).not.toContain('id="nueva"');
+    const boton = /<div class="cabecera-seccion-acciones"><a([^>]*)>Nueva receta<\/a>/.exec(cerrada)?.[1] ?? "";
+    expect(boton).toContain('href="/recetas?panel=nueva-receta"');
+    expect(boton).toContain('data-abre-panel="nueva-receta"');
+    expect(cerrada).toMatch(/<a[^>]*href="\/recetas\?panel=nueva-receta"[^>]*>Crear una receta<\/a>/);
+    // Es una subsección de Cultivos: lleva sus pestañas con «Recetas» marcada.
+    expect(cerrada).toMatch(/<li data-pestana="recetas"><a aria-current="page" href="\/recetas">Recetas<\/a>/);
+    const html = await pintar({ panel: "nueva-receta" });
+    expect(html).toMatch(/<aside class="panel-derecho"[^>]*data-panel="nueva-receta"/);
+    expect(html).toContain('<h2 id="panel-derecho-titulo">Nueva receta</h2>');
+    const nueva = /<aside class="panel-derecho"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
     expect(nueva).toContain("data-editor-sin-js");
     expect(nueva).toContain("Crearla con el formulario (sin arrastrar)");
     expect(nueva).toMatch(/<details class="transiciones-receta" data-transiciones-receta="true">/);

@@ -58,6 +58,7 @@ import {
   type MuestrasActividad,
 } from "./historico";
 import { micelioAlCerrarHora } from "./micelio-datos";
+import { opcionalesDeEstado, recalcularEquipo } from "./equipo";
 
 /** Cada cuánto se pregunta a cada estación por `/api/estado`. */
 export const PERIODO_SONDEO_MS = 10_000;
@@ -975,6 +976,13 @@ export class Recolector {
       return;
     }
     guardarLectura(estacionId, vivo.estado, vivo.consignas, ahora_s, actividadDe(muestras), db);
+    // El equipo de la caja en el inventario: el flotador y la sonda solo los dice su estado
+    // (src/lib/equipo.ts; sin cambios no escribe nada). No para el guardado si falla.
+    try {
+      recalcularEquipo(estacionId, opcionalesDeEstado(vivo.estado), ahora_s, db);
+    } catch (e) {
+      console.warn(`[setops] No se pudo poner al día el equipo de la estación ${estacionId}: ${(e as Error).message}`);
+    }
     // Primera lectura de una hora nueva: la anterior (y las que hubiera desde la última
     // lectura, si la estación estuvo caída) ya está cerrada y se resume en lecturas_hora.
     if (ultima !== undefined && inicioHora(ultima) < inicioHora(ahora_s)) {

@@ -68,6 +68,7 @@ import { modeloDeEstacion } from "../src/lib/api-estacion/composicion";
 import { piezaConmutador } from "../src/lib/componentes/catalogo";
 import { horaDeLaWeb } from "../src/lib/api-estacion/hora";
 import type { FuncionSalida } from "../src/lib/api-estacion/tipos";
+import { recalcularEquipo } from "../src/lib/equipo";
 import { fotoDe, guardarFotoVista, guardarPieza, leerPiezas, marcarProbado, registrarCambios, type Foto } from "../src/lib/composicion";
 import { anotarConFotos, type ArchivoFoto } from "../src/lib/fotos";
 import { crearInsumo, gastar, guardarConsumoDeReceta, registrarMovimiento, tareaDeCompra, type Gasto } from "../src/lib/inventario";
@@ -1135,6 +1136,11 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
+  }
+  // El equipo de cada caja (src/lib/equipo.ts), ya apuntado en el inventario: si no, se apuntaría
+  // la primera vez que alguien abre una página, y en la demo mirar no debe escribir nada.
+  for (const e of resultado.estaciones) {
+    recalcularEquipo(e.id, { deposito: e.nombre === "caja1", sustrato: false }, fin, db);
   }
   return resultado;
 }

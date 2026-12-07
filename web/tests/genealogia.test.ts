@@ -370,7 +370,7 @@ describe("página del cultivo", () => {
     }
     expect(linaje).toMatch(/data-hermanos="1"[\s\S]*>E</);
     expect(linaje).toContain(`href="/cultivos/${B.id}/etiqueta"`);
-    expect(linaje).toContain(`/cultivos/comparar?ids=${B.id},`);
+    expect(linaje).toContain(`/cultivos/todos?ids=${B.id},`);
     expect(linaje).toContain(`href="/cultivos?panel=nuevo&amp;origen=${B.id}"`);
   });
 

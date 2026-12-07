@@ -18,6 +18,7 @@ import {
   GRUPOS_ESTACION,
   PAGINAS_ESTACION,
   SECCIONES_ESTACION,
+  SECCIONES_PLEGADAS,
   gruposDe,
   nivelDePagina,
   paginaDeSeccion,
@@ -57,7 +58,7 @@ const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
   diagnostico: ["diagnostico"],
   mantenimiento: ["mantenimiento", "tareas", "prueba", "firmware"],
   configuracion: ["consignas", "nombre", "token", "instalacion", "funciones", "plazas", "quitar"],
-  composicion: ["piezas", "cambios"],
+  composicion: ["salidas", "sensores", "piezas", "cambios", "correccion", "consumo", "esquema", "placa", "salud"],
   registro: ["eventos", "arranques", "alertas", "informe"],
 };
 
@@ -101,7 +102,7 @@ describe("lista de secciones", () => {
       ["diagnostico", "Diagnóstico", "/diagnostico"],
       ["mantenimiento", "Mantenimiento", "/mantenimiento"],
       ["configuracion", "Configuración", "/configuracion"],
-      ["composicion", "Composición", "/composicion"],
+      ["composicion", "Placa y composición", "/composicion"],
       ["registro", "Registro", "/registro"],
     ]);
     // Cada una lo suyo y en su orden; entre todas, la lista entera.
@@ -118,7 +119,10 @@ describe("lista de secciones", () => {
     expect(rutaPagina(7, "diagnostico")).toBe("/estaciones/7/diagnostico");
     expect(rutaSeccion(7, "eventos")).toBe("/estaciones/7/registro");
     expect(rutaSeccion(7, "plazas")).toBe("/estaciones/7/configuracion");
-    expect(rutaPlaca(7)).toBe("/placas/7");
+    // La placa es la subsección «Placa y composición»: /placas/<id> redirige ahí.
+    expect(rutaPlaca(7)).toBe("/estaciones/7/composicion");
+    expect(paginaDeSeccion("salud")).toBe("composicion");
+    expect(paginaDeSeccion("correccion")).toBe("composicion");
   });
 
   it("la primera subsección es la del día a día; las demás llevan la profundidad", () => {
@@ -134,17 +138,19 @@ describe("lista de secciones", () => {
     expect(EVENTOS_EN_PANEL).toBe(20);
   });
 
-  it("las pestañas de la estación son sus siete subsecciones y, la última, la ficha de su placa", () => {
+  it("las pestañas de la estación son sus siete subsecciones (la placa ya no tiene una aparte)", () => {
     expect(pestanasEstacion(7)).toEqual([
       { id: "ahora", titulo: "Ahora", href: "/estaciones/7" },
       { id: "historico", titulo: "Histórico", href: "/estaciones/7/historico" },
       { id: "diagnostico", titulo: "Diagnóstico", href: "/estaciones/7/diagnostico" },
       { id: "mantenimiento", titulo: "Mantenimiento", href: "/estaciones/7/mantenimiento" },
       { id: "configuracion", titulo: "Configuración", href: "/estaciones/7/configuracion" },
-      { id: "composicion", titulo: "Composición", href: "/estaciones/7/composicion" },
+      { id: "composicion", titulo: "Placa y composición", href: "/estaciones/7/composicion" },
       { id: "registro", titulo: "Registro", href: "/estaciones/7/registro" },
-      { id: "placa", titulo: "Placa", href: "/placas/7" },
     ]);
+    // Lo que no se mira a diario en «Placa y composición» va plegado; lo de arriba, no.
+    expect([...SECCIONES_PLEGADAS]).toEqual(["piezas", "cambios", "correccion", "consumo", "esquema", "placa", "salud"]);
+    expect(SECCIONES_PLEGADAS.has("salidas")).toBe(false);
   });
 
   it("todo <section id> (o <Seccion id>) del panel y de sus bloques está en la lista, y toda la lista tiene su sección", () => {
@@ -154,6 +160,8 @@ describe("lista de secciones", () => {
       ...readdirSync(new URL("componentes/", raiz))
         .filter((f) => /^seccion-.*\.tsx$/.test(f))
         .map((f) => new URL(`componentes/${f}`, raiz)),
+      // Los bloques de la placa que pinta «Placa y composición».
+      ...["piezas.tsx", "esquema.tsx", "salud.tsx"].map((f) => new URL(`placas/${f}`, raiz)),
     ];
     const enCodigo = archivos.flatMap((a) => [...readFileSync(a, "utf8").matchAll(/<(?:section|Seccion)\s+id="([^"]+)"/g)].map((m) => m[1]));
     expect(enCodigo.length).toBeGreaterThan(10);
@@ -274,7 +282,7 @@ describe("panel contra el simulador", () => {
     for (const p of PAGINAS_ESTACION) expect(secciones(await panel({}, p.id)), p.id).toEqual(DE_CADA_PAGINA[p.id]);
   });
 
-  it("las pestañas de la cabecera son las 7, de Ahora a Placa, con la actual marcada y sus vecinas para ← y →", async () => {
+  it("las pestañas de la cabecera son las 7, de Ahora a Registro, con la actual marcada y sus vecinas para ← y →", async () => {
     const pestanas = (html: string) => {
       const nav = /<header class="cabecera-seccion cabecera-estacion"[\s\S]*?<nav class="pestanas" aria-label="Subsecciones de la estación" data-pestanas="true">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
       return [...nav.matchAll(/<li data-pestana="([^"]+)"><a([^>]*)>([^<]+)<\/a>/g)].map((m) => ({
@@ -287,7 +295,7 @@ describe("panel contra el simulador", () => {
       }));
     };
     const base = `/estaciones/${estacion.id}`;
-    const orden = ["ahora", "historico", "diagnostico", "mantenimiento", "configuracion", "composicion", "registro", "placa"];
+    const orden = ["ahora", "historico", "diagnostico", "mantenimiento", "configuracion", "composicion", "registro"];
     for (const [i, p] of PAGINAS_ESTACION.entries()) {
       const html = await panel({}, p.id);
       const todas = pestanas(html);
@@ -297,13 +305,12 @@ describe("panel contra el simulador", () => {
         ["Diagnóstico", `${base}/diagnostico`],
         ["Mantenimiento", `${base}/mantenimiento`],
         ["Configuración", `${base}/configuracion`],
-        ["Composición", `${base}/composicion`],
+        ["Placa y composición", `${base}/composicion`],
         ["Registro", `${base}/registro`],
-        ["Placa", `/placas/${estacion.id}`],
       ]);
       expect(todas.filter((t) => t.actual).map((t) => t.id), p.id).toEqual([p.id]);
       expect(todas.filter((t) => t.anterior).map((t) => t.id), p.id).toEqual(i > 0 ? [orden[i - 1]] : []);
-      expect(todas.filter((t) => t.siguiente).map((t) => t.id), p.id).toEqual([orden[i + 1]]);
+      expect(todas.filter((t) => t.siguiente).map((t) => t.id), p.id).toEqual(i < orden.length - 1 ? [orden[i + 1]] : []);
       expect(html).toContain(`data-pagina="${p.id}"`);
       // Ni la navegación lateral ni las dos mitades de antes.
       expect(html).not.toContain("nav-lateral");
@@ -327,7 +334,7 @@ describe("panel contra el simulador", () => {
     expect(diagnostico).toContain("<dt>VPD<");
     expect(diagnostico).toContain("Punto de rocío");
     expect(diagnostico).toContain("En marcha desde hace");
-    expect(diagnostico).toContain(`href="/placas/${estacion.id}"`);
+    expect(diagnostico).toContain(`href="/estaciones/${estacion.id}/composicion"`);
     // Ni gráficas, ni el panel derecho, ni peticiones a la placa.
     expect(graficas(html)).toHaveLength(0);
     expect(html).not.toContain("data-botones-panel");
@@ -497,12 +504,13 @@ describe("panel contra el simulador", () => {
     }
   });
 
-  it("entre todas las subsecciones: todas las secciones, cuatro gráficas, 20 eventos en Registro y los grupos con su título", async () => {
+  it("entre todas las subsecciones: todas las secciones, cinco gráficas, 20 eventos en Registro y los grupos con su título", async () => {
     sembrar();
     guardarToken(estacion.id, "un-token-cualquiera", db);
     const html = await entero();
     expect(secciones(html)).toEqual(Object.values(DE_CADA_PAGINA).flat());
-    expect(graficas(html)).toHaveLength(4);
+    // Las cuatro del histórico y la de la señal WiFi de «Salud», en «Placa y composición».
+    expect(graficas(html)).toHaveLength(5);
     expect(html).toContain('<nav class="rangos" aria-label="Periodo">');
     expect(html).toContain("exportar.csv");
     expect(html).toContain(`href="/informes#estacion-${estacion.id}"`);
@@ -526,7 +534,7 @@ describe("panel contra el simulador", () => {
       "Mantenimiento",
       "Configuración",
       "Zona de peligro",
-      "Composición",
+      "Placa y composición",
       "Registro",
     ]);
     // «Quitar» está en Configuración, en la zona de peligro.
@@ -557,7 +565,7 @@ describe("panel contra el simulador", () => {
     const registro = await import("@/app/estaciones/[id]/registro/page");
     expect(await registro.generateMetadata({ params })).toEqual({ title: "Registro · caja1 · Estaciones" });
     const composicion = await import("@/app/estaciones/[id]/composicion/page");
-    expect(await composicion.generateMetadata({ params })).toEqual({ title: "Composición · caja1 · Estaciones" });
+    expect(await composicion.generateMetadata({ params })).toEqual({ title: "Placa y composición · caja1 · Estaciones" });
     expect(await generateMetadata({ params: Promise.resolve({ id: "999" }) })).toEqual({ title: "Estación no encontrada" });
 
     const eventos = await import("@/app/estaciones/[id]/eventos/page");

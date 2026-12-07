@@ -5,6 +5,7 @@
 // (page.tsx) pone el formulario, que es el mismo que el de las demás vistas.
 
 import Link from "@/app/componentes/enlace";
+import { rutaPlaca } from "@/lib/secciones-estacion";
 import { textoAgua, textoCoste, textoEnergia } from "@/lib/actividad";
 import type { DatosActividadExplorador } from "@/lib/actividad-datos";
 import { enlaceExplorador } from "@/lib/explorador";
@@ -65,7 +66,7 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
           <BloqueActividad
             id={`actividad-e${c.id}`}
             actividad={c.actividad}
-            enlaceConsumo={`/placas/${c.id}#consumo`}
+            enlaceConsumo={`${rutaPlaca(c.id)}#consumo`}
             deposito={cultivo ? null : c.actividad.deposito}
             deposito_h={cultivo ? 0 : c.actividad.deposito_h}
           />

@@ -1,6 +1,7 @@
 // Lista única de las subsecciones y secciones de una estación. De ella salen sus subpáginas
 // (`/estaciones/<id>`, `…/historico`, `…/diagnostico`, `…/mantenimiento`, `…/configuracion`,
-// `…/composicion` y `…/registro`, más la ficha de su placa en `/placas/<id>`), las pestañas de su cabecera,
+// `…/composicion` —«Placa y composición», que lleva también lo que era la ficha de la placa
+// de `/placas/<id>`— y `…/registro`), las pestañas de su cabecera,
 // el orden en que se pinta cada sección y el nivel de detalle de cada subpágina. Sin
 // dependencias de React ni de Next: la usan las páginas y los tests.
 //
@@ -36,7 +37,7 @@ export const GRUPOS_ESTACION: readonly { id: GrupoEstacion; titulo: string }[] =
   { id: "diagnostico", titulo: "Diagnóstico" },
   { id: "mantenimiento", titulo: "Mantenimiento" },
   { id: "configuracion", titulo: "Configuración" },
-  { id: "composicion", titulo: "Composición" },
+  { id: "composicion", titulo: "Placa y composición" },
   { id: "registro", titulo: "Registro" },
   { id: "peligro", titulo: "Zona de peligro" },
 ];
@@ -66,8 +67,10 @@ export const PAGINAS_ESTACION: readonly {
   { id: "diagnostico", titulo: "Diagnóstico", sufijo: "/diagnostico", grupos: ["diagnostico"] },
   { id: "mantenimiento", titulo: "Mantenimiento", sufijo: "/mantenimiento", grupos: ["mantenimiento"] },
   { id: "configuracion", titulo: "Configuración", sufijo: "/configuracion", grupos: ["configuracion", "peligro"] },
-  // Qué piezas lleva la caja: salidas, conmutadores, pines y sensores, y sus cambios.
-  { id: "composicion", titulo: "Composición", sufijo: "/composicion", grupos: ["composicion"] },
+  // La placa y lo que lleva la caja: salidas y sensores con su pieza, pin, conmutador y
+  // estado; la composición y sus cambios; la corrección del SHT45, el consumo, el esquema, el
+  // chip y la red y la salud. Antes eran «Composición» y la ficha de `/placas/<id>`.
+  { id: "composicion", titulo: "Placa y composición", sufijo: "/composicion", grupos: ["composicion"] },
   { id: "registro", titulo: "Registro", sufijo: "/registro", grupos: ["registro"] },
 ];
 
@@ -112,9 +115,20 @@ export const SECCIONES_ESTACION = [
   { id: "funciones", titulo: "Luz, aire y bomba", grupo: "configuracion" },
   // Cuántos cultivos caben a la vez en la caja.
   { id: "plazas", titulo: "Plazas", grupo: "configuracion" },
-  // Salidas y sensores de la caja (src/lib/composicion.ts y GET /api/composicion).
-  { id: "piezas", titulo: "Salidas y sensores", grupo: "composicion" },
+  // «Placa y composición». Arriba, lo del día a día: cada salida y cada sensor con su pieza,
+  // su pin, su conmutador y su estado (src/lib/placas.ts y la composición de la web). Lo
+  // demás, debajo y plegado (`SECCIONES_PLEGADAS`).
+  { id: "salidas", titulo: "Salidas", grupo: "composicion" },
+  { id: "sensores", titulo: "Sensores", grupo: "composicion" },
+  // El formulario de la composición (GET y PUT /api/composicion): piezas, pines, salidas añadidas.
+  { id: "piezas", titulo: "Cambiar la composición", grupo: "composicion" },
   { id: "cambios", titulo: "Cambios", grupo: "composicion" },
+  { id: "correccion", titulo: "Corrección del SHT45", grupo: "composicion" },
+  { id: "consumo", titulo: "Consumo de las salidas", grupo: "composicion" },
+  { id: "esquema", titulo: "Esquema de conexión", grupo: "composicion" },
+  // Lo que la placa dice de sí misma (GET /api/placa): chip, red, diagnóstico y pines ocupados.
+  { id: "placa", titulo: "Chip, red y diagnóstico", grupo: "composicion" },
+  { id: "salud", titulo: "Salud en el último mes", grupo: "composicion" },
   { id: "eventos", titulo: "Eventos", grupo: "registro" },
   { id: "arranques", titulo: "Arranques", grupo: "registro" },
   { id: "alertas", titulo: "Alertas", grupo: "registro" },
@@ -123,6 +137,20 @@ export const SECCIONES_ESTACION = [
 ] as const satisfies readonly SeccionEstacion[];
 
 export type IdSeccionEstacion = (typeof SECCIONES_ESTACION)[number]["id"];
+
+/**
+ * Las secciones que se pintan plegadas (un `<details>` con su título): lo que no se mira a
+ * diario. Un enlace a su ancla las abre (`SeccionPlegable`).
+ */
+export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>([
+  "piezas",
+  "cambios",
+  "correccion",
+  "consumo",
+  "esquema",
+  "placa",
+  "salud",
+]);
 
 /** Eventos de la subpágina «Registro»; el registro completo está en `/estaciones/<id>/eventos`. */
 export const EVENTOS_EN_PANEL = 20;
@@ -174,23 +202,23 @@ export function rutaSeccion(estacionId: number, id: IdSeccionEstacion): string {
 
 /**
  * Ruta del «Armado» de una estación: lista de materiales, esquema, cables y pasos de montaje
- * de su composición. Cuelga de la subsección «Composición» (misma pestaña).
+ * de su composición. Cuelga de la subsección «Placa y composición» (misma pestaña).
  */
 export function rutaArmado(estacionId: number): string {
   return `${rutaPagina(estacionId, "composicion")}/armado`;
 }
 
-/** Ruta de la ficha de la placa de una estación, la última de sus pestañas. */
+/**
+ * Ruta de la placa de una estación: su subsección «Placa y composición». La ficha de
+ * `/placas/<id>` redirige ahí (con sus anclas, que son las mismas secciones).
+ */
 export function rutaPlaca(estacionId: number): string {
-  return `/placas/${estacionId}`;
+  return rutaPagina(estacionId, "composicion");
 }
 
-/** Las pestañas de la cabecera de una estación: sus subpáginas y la ficha de su placa. */
-export function pestanasEstacion(estacionId: number): { id: PaginaEstacion | "placa"; titulo: string; href: string }[] {
-  return [
-    ...PAGINAS_ESTACION.map((p) => ({ id: p.id, titulo: p.titulo, href: rutaPagina(estacionId, p.id) })),
-    { id: "placa" as const, titulo: "Placa", href: rutaPlaca(estacionId) },
-  ];
+/** Las pestañas de la cabecera de una estación: sus subpáginas. */
+export function pestanasEstacion(estacionId: number): { id: PaginaEstacion; titulo: string; href: string }[] {
+  return PAGINAS_ESTACION.map((p) => ({ id: p.id, titulo: p.titulo, href: rutaPagina(estacionId, p.id) }));
 }
 
 /**

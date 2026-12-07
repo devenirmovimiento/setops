@@ -81,14 +81,14 @@ export function SeccionInstalacion({
   }
 
   // Qué conmuta cada salida (capacidad `composicion`), que también cambia la polaridad, está en
-  // la subsección «Composición»; sin ella, la polaridad de las salidas si el firmware la guarda
+  // la subsección «Placa y composición»; sin ella, la polaridad de las salidas si el firmware la guarda
   // como ajuste (capacidad `polaridad`).
   let contenidoPolaridad: ReactNode = null;
   if (!incompatible && conComposicion) {
     contenidoPolaridad = (
       <p className="meta" data-enlace-composicion>
         Qué conmuta cada salida, su polaridad y sus pines se declaran en la subsección{" "}
-        <Link href={rutaPagina(estacion.id, "composicion")}>Composición</Link>.
+        <Link href={rutaPagina(estacion.id, "composicion")}>Placa y composición</Link>.
       </p>
     );
   } else if (!incompatible && conAjustes && ajustes) {

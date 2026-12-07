@@ -5,11 +5,12 @@
 // La estructura que se propone (el orden de fábrica):
 // - «Día a día»: el panel de los cultivos en marcha, la actividad (lo que ha pasado en todas
 //   las cajas y cultivos, src/lib/centro-actividad.ts), las tareas y el calendario.
-// - «Cultivos»: los cultivos (y, si son pocos, cada uno de los que están en curso), el flujo
-//   de fases, las recetas, las especies y el tablero de rendimiento.
-// - «Estaciones»: todas las cajas y cada una (una sola entrada por caja: su control, su
-//   mantenimiento y su configuración son subsecciones de su página, src/lib/secciones-estacion.ts),
-//   el explorador de gráficas, las placas y las reglas.
+// - «Cultivos»: los cultivos (y, si son pocos, cada uno de los que están en curso) y el
+//   tablero de rendimiento. El flujo de fases, las recetas y las especies son subsecciones de
+//   Cultivos (src/lib/secciones-web.ts): conservan sus rutas y marcan «Cultivos».
+// - «Estaciones»: cada caja (una sola entrada por caja: su control, su mantenimiento, su
+//   configuración y su placa son subsecciones de su página, src/lib/secciones-estacion.ts),
+//   «Todas» solo cuando no hay ninguna o son muchas, el explorador de gráficas y las reglas.
 // - «Gestión»: el inventario de insumos, los informes y lo del sistema.
 //
 // Cada dispositivo puede reordenarla arrastrando (entradas y grupos, también de un grupo a
@@ -46,15 +47,24 @@ export interface EntradaNav {
 export const CULTIVOS_EN_LA_BARRA = 5;
 
 /**
+ * Con al menos una estación y menos que estas, cada una tiene su entrada y la lista de todas
+ * (`/estaciones`) sobra en la barra: «Todas» solo sale sin ninguna (para darla de alta) o con
+ * estas o más. La página sigue existiendo (la enlazan el contador de alertas y otras).
+ */
+export const ESTACIONES_SIN_TODAS = 5;
+
+/**
  * Las entradas de la barra, en el orden de fábrica, con las estaciones dadas de alta y los
  * cultivos en curso. Los cultivos salen, bajo «Cultivos», solo si son menos de
- * `CULTIVOS_EN_LA_BARRA`. Cada estación sale una sola vez.
+ * `CULTIVOS_EN_LA_BARRA`. Cada estación sale una sola vez, y «Todas» solo sin ninguna o con
+ * `ESTACIONES_SIN_TODAS` o más.
  */
 export function entradasNav(
   estaciones: readonly { id: number; nombre: string }[] = [],
   cultivos: readonly { id: number; nombre: string }[] = [],
 ): EntradaNav[] {
   const enLaBarra = cultivos.length < CULTIVOS_EN_LA_BARRA ? cultivos : [];
+  const conTodas = estaciones.length === 0 || estaciones.length >= ESTACIONES_SIN_TODAS;
   return [
     { id: "panel", texto: "Panel", href: rutaInicio(), grupo: "dia" },
     { id: "actividad", texto: "Actividad", href: "/actividad", grupo: "dia" },
@@ -62,14 +72,10 @@ export function entradasNav(
     { id: "calendario", texto: "Calendario", href: "/calendario", grupo: "dia" },
     { id: "cultivos", texto: "Cultivos", href: "/cultivos", grupo: "cultivo" },
     ...enLaBarra.map((c): EntradaNav => ({ id: `cultivo-${c.id}`, texto: c.nombre, href: `/cultivos/${c.id}`, grupo: "cultivo" })),
-    { id: "flujo", texto: "Flujo de fases", href: "/flujo", grupo: "cultivo" },
-    { id: "recetas", texto: "Recetas", href: "/recetas", grupo: "cultivo" },
-    { id: "especies", texto: "Especies", href: "/especies", grupo: "cultivo" },
     { id: "rendimiento", texto: "Rendimiento", href: "/rendimiento", grupo: "cultivo" },
-    { id: "todas", texto: "Todas", href: "/estaciones", grupo: "estaciones" },
+    ...(conTodas ? [{ id: "todas", texto: "Todas", href: "/estaciones", grupo: "estaciones" } satisfies EntradaNav] : []),
     ...estaciones.map((e): EntradaNav => ({ id: `estacion-${e.id}`, texto: e.nombre, href: `/estaciones/${e.id}`, grupo: "estaciones" })),
     { id: "graficas", texto: "Gráficas", href: "/graficas", grupo: "estaciones" },
-    { id: "placas", texto: "Placas", href: "/placas", grupo: "estaciones" },
     { id: "reglas", texto: "Reglas", href: "/reglas", grupo: "estaciones" },
     { id: "inventario", texto: "Inventario", href: "/inventario", grupo: "gestion" },
     { id: "informes", texto: "Informes", href: "/informes", grupo: "gestion" },
@@ -238,15 +244,15 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   const limpia = ruta.replace(/[?#].*$/, "").replace(/(.)\/+$/, "$1");
   if (limpia === "/" || limpia === RUTA_PANEL_DEMO) return "panel";
   if (bajo(limpia, "/actividad")) return "actividad";
-  if (bajo(limpia, "/flujo")) return "flujo";
   if (bajo(limpia, "/tareas")) return "tareas";
   if (bajo(limpia, "/calendario")) return "calendario";
   // La página de un cultivo marca su propia entrada, si la tiene en la barra (`entradas`).
   const cultivo = /^\/cultivos\/(\d+)(?:\/|$)/.exec(limpia);
   if (cultivo && entradas.some((e) => e.id === `cultivo-${cultivo[1]}`)) return `cultivo-${cultivo[1]}`;
-  if (bajo(limpia, "/cultivos")) return "cultivos";
-  if (bajo(limpia, "/recetas")) return "recetas";
-  if (bajo(limpia, "/especies")) return "especies";
+  // Flujo de fases, Recetas y Especies son subsecciones de Cultivos con sus rutas de siempre.
+  if (bajo(limpia, "/cultivos") || bajo(limpia, "/flujo") || bajo(limpia, "/recetas") || bajo(limpia, "/especies")) {
+    return "cultivos";
+  }
   if (bajo(limpia, "/rendimiento")) return "rendimiento";
   if (bajo(limpia, "/graficas")) return "graficas";
   if (bajo(limpia, "/informes")) return "informes";
@@ -255,7 +261,6 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   // La ficha de una placa es una subsección de su estación.
   const placa = /^\/placas\/(\d+)(?:\/|$)/.exec(limpia);
   if (placa) return `estacion-${placa[1]}`;
-  if (bajo(limpia, "/placas")) return "placas";
   if (bajo(limpia, "/sistema") || bajo(limpia, "/cableado")) return "sistema";
   if (limpia === "/estaciones") return "todas";
   // Todo lo que cuelga de una estación es de su única entrada.

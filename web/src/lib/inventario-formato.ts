@@ -9,6 +9,9 @@ export const CATEGORIAS_INSUMO = {
   filtros: "Filtros",
   atomizadores: "Atomizadores",
   limpieza: "Limpieza",
+  // Lo que monta cada caja (placa, sensores, piezas de la composición): no se gasta. Sus
+  // filas las lleva la web sola (src/lib/equipo.ts); sus existencias son los repuestos.
+  equipo: "Equipo",
   otros: "Otros",
 } as const;
 

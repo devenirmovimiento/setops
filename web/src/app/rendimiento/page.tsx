@@ -70,7 +70,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
           Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta, caja, linaje o lote de origen, con sus curvas
           de cosecha, el clima de la fructificación y cuándo vendrá la próxima oleada. Para ver un cultivo a fondo, su
           página («Rendimiento y clima»); para poner unos pocos lado a lado,{" "}
-          <Link href="/cultivos/comparar">Comparar</Link>.
+          <Link href="/cultivos/todos#comparar">Comparar</Link> (en Todos).
         </Ayuda>
         {t.total > 0 ? <FiltrosRendimiento t={t} /> : null}
         {peticion.avisos.map((a) => (
