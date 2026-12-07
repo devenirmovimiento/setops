@@ -20,7 +20,7 @@ import {
   type IdSensorPlaca,
 } from "@/lib/api-estacion/tipos";
 import type { Estacion } from "@/lib/estaciones";
-import { explicarActuador, type TonoExplicacion } from "@/lib/explicacion";
+import { contextoDe, explicarActuador, type TonoExplicacion } from "@/lib/explicacion";
 import { actualizacionPara, type FirmwareDisponible } from "@/lib/firmware-disponible";
 import { placaDeLaEstacion, type MotivoSinFicha, type PlacaLeida } from "@/lib/placa-en-cache";
 import { recolector, type Conexion, type EstadoVivo } from "@/lib/recolector";
@@ -252,7 +252,7 @@ export interface FilaSalida {
  * la polaridad salen de la ficha o, sin ella, de `actuadores.<id>.salida` del estado
  * (capacidad `prueba`); el PWM solo lo dice la ficha.
  */
-export function filasSalidas(ficha: FichaPlaca | null, vivo: Pick<EstadoVivo, "estado" | "consignas">): FilaSalida[] {
+export function filasSalidas(ficha: FichaPlaca | null, vivo: Pick<EstadoVivo, "estado" | "consignas" | "funciones">): FilaSalida[] {
   const estado = vivo.estado;
   // Las de siempre, las añadidas de la ficha y las que traiga de más el estado.
   const conFicha = ficha
@@ -264,13 +264,7 @@ export function filasSalidas(ficha: FichaPlaca | null, vivo: Pick<EstadoVivo, "e
     const a = estado?.actuadores[id];
     const explicacion =
       estado && a
-        ? explicarActuador(id, a, {
-            control: estado.control,
-            consignas: vivo.consignas,
-            pausa: estado.pausa,
-            prueba: estado.prueba,
-            fallos: estado.fallos,
-          })
+        ? explicarActuador(id, a, contextoDe(estado, vivo.consignas, vivo.funciones))
         : null;
     return {
       id,

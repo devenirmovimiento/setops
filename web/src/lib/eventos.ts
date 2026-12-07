@@ -33,6 +33,8 @@ export type TipoEvento =
   | "en_servicio"
   | "nombre"
   | "historial_recuperado"
+  | "funciones"
+  | "rellenado_rearme"
   | (string & {});
 
 export interface NuevoEvento {

@@ -184,6 +184,7 @@ export function SeccionComposicion({
   estado,
   piezas,
   potenciaVentilador,
+  depositoSensor,
 }: {
   estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
   /** `GET /api/composicion`, con la capacidad y la estación respondiendo. */
@@ -195,6 +196,8 @@ export function SeccionComposicion({
   estado?: EstadoEstacion | null;
   piezas: PiezaMontada[];
   potenciaVentilador?: number;
+  /** El ajuste `deposito_sensor`, si se ha leído: una bomba de rellenado lo exige. */
+  depositoSensor?: boolean;
 }) {
   const incompatible = avisoIncompatible(estacion);
   const conComposicion = tieneCapacidad(estacion, CAPACIDADES.composicion);
@@ -223,7 +226,8 @@ export function SeccionComposicion({
         estacionId={estacion.id}
         composicion={composicion}
         piezas={piezas}
-        alcance={alcanceDe(estacion.capacidades, composicion)}
+        alcance={alcanceDe(estacion.capacidades, composicion, depositoSensor)}
+        rutaInstalacion={`${rutaSeccion(estacion.id, "instalacion")}#instalacion`}
         libres={ficha?.pines?.libres_salida ?? null}
         {...(potenciaVentilador !== undefined ? { potenciaVentilador } : {})}
       />

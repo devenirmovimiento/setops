@@ -656,3 +656,14 @@
   }
 }
 
+
+/* Configurador de /cableado: las cajas de cada salida, más ceñidas. */
+@media (max-width: 40rem) {
+  .salida-configurador {
+    padding: var(--espacio-2) var(--espacio-3) var(--espacio-3);
+  }
+
+  .pasos-armado {
+    padding-left: var(--espacio-4);
+  }
+}

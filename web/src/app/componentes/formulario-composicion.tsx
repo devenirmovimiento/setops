@@ -72,6 +72,7 @@ export function FormularioComposicion({
   alcance = { pines: false, extras: false, funciones: [] },
   libres,
   potenciaVentilador,
+  rutaInstalacion,
 }: {
   estacionId: number;
   composicion: ComposicionEstacion;
@@ -83,6 +84,8 @@ export function FormularioComposicion({
   libres?: readonly number[] | null;
   /** `ventilador_potencia_pct` de los ajustes, si el firmware lo tiene. */
   potenciaVentilador?: number;
+  /** Dónde se activa el flotador del depósito («Instalación»), para la bomba de rellenado. */
+  rutaInstalacion?: string;
 }) {
   const [resultado, accion, enviando] = useActionState<EstadoAccionComposicion | null, FormData>(cambiarComposicion, null);
   const [confirmado, setConfirmado] = useState(false);
@@ -447,6 +450,14 @@ export function FormularioComposicion({
               <input type="hidden" name="nueva_conmutador" value={valores.nueva.conmutador} />
             </div>
           </div>
+          {valores.nueva.funcion === "rellenado" ? (
+            <p className={alcance.depositoSensor === false ? "error" : "ayuda"} data-bomba-flotador>
+              La bomba de rellenado se para con el flotador del depósito: la estación no la deja montar sin él
+              {alcance.depositoSensor === false ? ", y esta caja no lo tiene activado" : ""}. Actívalo antes en{" "}
+              {rutaInstalacion ? <Link href={rutaInstalacion}>Instalación</Link> : "Instalación"} («El depósito lleva sensor de
+              nivel (flotador)»). Como mucho una bomba por caja.
+            </p>
+          ) : null}
           <div className="casilla">
             <input
               id="composicion-nueva-bajo"

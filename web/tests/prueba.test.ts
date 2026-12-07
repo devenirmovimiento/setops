@@ -413,7 +413,8 @@ describe("panel: sección, acción y evento", () => {
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
     peticiones = [];
     sim.servidor.on("request", (req) => {
-      if (req.method !== "GET") peticiones.push(`${req.method} ${req.url}`);
+      // La hora la pone el recolector tras sondear (tiene sus tests en hora.test.ts).
+      if (req.method !== "GET" && req.url !== "/api/hora") peticiones.push(`${req.method} ${req.url}`);
     });
     // El recolector del proceso guarda estado entre tests: uno nuevo para cada uno.
     delete (globalThis as { __setopsRecolector?: unknown }).__setopsRecolector;

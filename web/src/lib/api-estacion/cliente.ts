@@ -27,7 +27,12 @@ import {
   type EstadoEstacion,
   type FalloSensor,
   type FichaPlaca,
+  type FuncionesEstacion,
+  type FuncionesParciales,
   type HistorialEstacion,
+  type HoraPlaca,
+  type EstadoRellenado,
+  type PeticionHora,
   type InfoEstacion,
   type InfoOta,
   type IdActuador,
@@ -216,6 +221,41 @@ function leerPausa(p: Record<string, unknown>, ruta: string): Pausa {
   return { activa: booleano(p, "activa", ruta), restante_s: numero(p, "restante_s", ruta) };
 }
 
+function leerHora(h: Record<string, unknown>, ruta: string): HoraPlaca {
+  const valida = booleano(h, "valida", ruta);
+  const cambioCrudo = campo(h, "cambio", ruta);
+  let cambio: HoraPlaca["cambio"] = null;
+  if (cambioCrudo !== null) {
+    if (!esObjeto(cambioCrudo)) throw new CampoInvalido(`${ruta}cambio no es un objeto ni null`);
+    cambio = { epoch_s: numero(cambioCrudo, "epoch_s", `${ruta}cambio.`), desfase_min: numero(cambioCrudo, "desfase_min", `${ruta}cambio.`) };
+  }
+  const hora: HoraPlaca = {
+    valida,
+    epoch_s: numeroONulo(h, "epoch_s", ruta),
+    desfase_min: numeroONulo(h, "desfase_min", ruta),
+    minuto_del_dia: numeroONulo(h, "minuto_del_dia", ruta),
+    edad_s: numeroONulo(h, "edad_s", ruta),
+    cambio,
+  };
+  // Con hora, los cuatro números van; sin ella, ninguno.
+  if (valida && (hora.epoch_s === null || hora.desfase_min === null || hora.minuto_del_dia === null || hora.edad_s === null)) {
+    throw new CampoInvalido(`${ruta}valida es true y falta algún dato de la hora`);
+  }
+  return hora;
+}
+
+function leerRellenado(r: Record<string, unknown>, ruta: string): EstadoRellenado {
+  const causa = campo(r, "causa", ruta);
+  if (causa !== null && typeof causa !== "string") throw new CampoInvalido(`${ruta}causa no es un texto ni null`);
+  return {
+    estado: texto(r, "estado", ruta),
+    causa,
+    llenando_s: numero(r, "llenando_s", ruta),
+    llenados_24h: numero(r, "llenados_24h", ruta),
+    espera_s: numero(r, "espera_s", ruta),
+  };
+}
+
 /** Valida `/api/estado` y devuelve solo los campos que conoce la web, con sus tipos. */
 export function comprobarEstado(v: unknown): EstadoEstacion {
   return validar("/api/estado", () => {
@@ -305,6 +345,11 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
     const prueba = "prueba" in v && v.prueba !== null ? leerPrueba(objeto(v, "prueba"), "prueba.") : undefined;
 
+    // Opcionales: `hora` lo mandan siempre los firmwares con la capacidad `hora`; `rellenado`,
+    // los que tienen una bomba montada. Se leen por estar, no por la capacidad.
+    const hora = "hora" in v && v.hora !== null ? leerHora(objeto(v, "hora"), "hora.") : undefined;
+    const rellenado = "rellenado" in v && v.rellenado !== null ? leerRellenado(objeto(v, "rellenado"), "rellenado.") : undefined;
+
     return {
       nombre: texto(v, "nombre"),
       ...(mac ? { mac } : {}),
@@ -350,6 +395,47 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(prueba ? { prueba } : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `fuera_de_servicio`.
       ...("fuera_de_servicio" in v ? { fuera_de_servicio: booleano(v, "fuera_de_servicio") } : {}),
+      ...(hora ? { hora } : {}),
+      ...(rellenado ? { rellenado } : {}),
+    };
+  });
+}
+
+/** Valida la respuesta de `GET` y `PUT /api/hora`. */
+export function comprobarHora(v: unknown): HoraPlaca {
+  return validar("/api/hora", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerHora(v, "");
+  });
+}
+
+/** Valida la respuesta de `POST /api/rellenado/rearmar`. */
+export function comprobarRellenado(v: unknown): EstadoRellenado {
+  return validar("/api/rellenado/rearmar", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerRellenado(v, "");
+  });
+}
+
+/** Valida `GET /api/funciones` (y la respuesta del `PUT`); ignora grupos y campos que no conoce. */
+export function comprobarFunciones(v: unknown): FuncionesEstacion {
+  return validar("/api/funciones", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const luz = objeto(v, "luz");
+    const r = objeto(v, "recirculacion");
+    const b = objeto(v, "rellenado");
+    return {
+      luz: { encender_min: numero(luz, "encender_min", "luz."), apagar_min: numero(luz, "apagar_min", "luz.") },
+      recirculacion: {
+        periodo_s: numero(r, "periodo_s", "recirculacion."),
+        duracion_s: numero(r, "duracion_s", "recirculacion."),
+        con_niebla: booleano(r, "con_niebla", "recirculacion."),
+      },
+      rellenado: {
+        max_s: numero(b, "max_s", "rellenado."),
+        pausa_s: numero(b, "pausa_s", "rellenado."),
+        rellenados_dia_max: numero(b, "rellenados_dia_max", "rellenado."),
+      },
     };
   });
 }
@@ -1072,6 +1158,50 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarCambioNombre(await this.peticion("PUT", "/api/nombre", { nombre }));
+  }
+
+  /** `GET /api/hora` (capacidad `hora`): la hora de pared que tiene la placa. */
+  async hora(): Promise<HoraPlaca> {
+    return comprobarHora(await this.peticion("GET", "/api/hora"));
+  }
+
+  /**
+   * `PUT /api/hora` (capacidad `hora`): le pone la hora de pared, con el desfase de la zona y
+   * el próximo cambio de hora (`horaDeLaWeb`). Escritura con el token, como las demás.
+   */
+  async ponerHora(hora: PeticionHora): Promise<HoraPlaca> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarHora(await this.peticion("PUT", "/api/hora", hora));
+  }
+
+  /** `GET /api/funciones` (capacidades `luz`, `recirculacion` y `rellenado`). */
+  async funciones(): Promise<FuncionesEstacion> {
+    return comprobarFunciones(await this.peticion("GET", "/api/funciones"));
+  }
+
+  /**
+   * `PUT /api/funciones`: cambia lo que se nombra (parcial, todo o nada) sin reiniciar. Falla
+   * con `funcion_invalida` (422) si algo no vale. Devuelve todos los parámetros que quedan.
+   */
+  async cambiarFunciones(cambio: FuncionesParciales): Promise<FuncionesEstacion> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarFunciones(await this.peticion("PUT", "/api/funciones", cambio));
+  }
+
+  /**
+   * `POST /api/rellenado/rearmar` (capacidad `rellenado`): deja que la bomba bloqueada vuelva a
+   * llenar. Rearmar una que no está bloqueada no hace nada. Falla con `sin_rellenado` (409) si
+   * la caja no tiene bomba montada.
+   */
+  async rearmarRellenado(): Promise<EstadoRellenado> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarRellenado(await this.peticion("POST", "/api/rellenado/rearmar", {}));
   }
 
   /**

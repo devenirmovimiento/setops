@@ -314,12 +314,18 @@ export function piezasDeValores(v: ValoresCompletos): PiezaDelFormulario[] {
 }
 
 /** Qué partes ofrece el formulario, según las capacidades de la estación. */
-export function alcanceDe(capacidades: readonly string[] | null | undefined, c?: Pick<ComposicionEstacion, "funciones"> | null): AlcanceComposicion {
+export function alcanceDe(
+  capacidades: readonly string[] | null | undefined,
+  c?: Pick<ComposicionEstacion, "funciones"> | null,
+  depositoSensor?: boolean,
+): AlcanceComposicion {
   const caps = capacidades ?? [];
   return {
     pines: caps.includes(CAPACIDADES.composicion_pines),
     extras: caps.includes(CAPACIDADES.salidas_extra),
     funciones: funcionesDisponibles(caps, c),
+    // La bomba de rellenado exige el flotador: solo se comprueba si se sabe el ajuste.
+    ...(depositoSensor !== undefined ? { depositoSensor } : {}),
   };
 }
 

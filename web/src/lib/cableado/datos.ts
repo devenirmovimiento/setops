@@ -1,17 +1,28 @@
 // Fuente única del cableado de una caja: componentes, bornes y conexiones. De aquí salen
-// los esquemas SVG (svg.ts), la tabla de conexiones (tabla.ts), los archivos de
-// docs/esquemas/ (archivos.ts, `npm run esquemas`) y la página /cableado.
+// los esquemas SVG (svg.ts), la tabla de conexiones (tabla.ts), la lista de materiales
+// (materiales.ts), los pasos de montaje (pasos.ts), los archivos de docs/esquemas/
+// (archivos.ts, `npm run esquemas`), el configurador de /cableado y el «Armado» de cada
+// estación.
+//
+// Una caja se describe con una `Configuracion`: una lista de salidas (función, carga del
+// catálogo, conmutador, polaridad, pin y pin del pulso) y los sensores opcionales. Cada
+// salida se dibuja con la plantilla de su carga (atomizador con su placa y su disco; motor
+// con su diodo; carga resistiva) y con lo que la conmuta (`montajeDe`). Las variantes de
+// /cableado y de docs/esquemas/ son preajustes: configuraciones concretas (`configuracionDe`).
 //
 // Es una PROPUESTA a confirmar con la placa de expansión y los módulos reales, igual que
 // la tabla de pines de docs/hardware.md. Refleja su sección «Etapa de potencia y
 // alimentación»: si cambia una, cambia la otra.
 
-import type { Conmutador } from "@/lib/api-estacion/tipos";
+import { IDS_ACTUADOR, nombreSalida, type Conmutador, type FuncionConocida } from "@/lib/api-estacion/tipos";
+import { piezaCarga, type PiezaCarga } from "@/lib/componentes/catalogo";
+import { textoFuente, textoFusible, presupuestoDe } from "./corriente";
 
 /**
  * GPIO de la estación, con el nombre de su constante en `firmware/include/config.h`.
  * Los números se escriben aquí una sola vez; `tests/cableado.test.ts` falla si alguno deja
- * de coincidir con el firmware.
+ * de coincidir con el firmware. Son los de fábrica: la composición de cada placa puede
+ * moverlos (capacidad `composicion_pines`).
  */
 export const GPIO = {
   PIN_I2C_SDA: 21,
@@ -31,6 +42,9 @@ export const GPIO = {
 } as const;
 
 export type NombrePin = keyof typeof GPIO;
+
+/** Los pines del bus y de los sensores opcionales: los que no son de una salida. */
+export type PinSensor = "PIN_I2C_SDA" | "PIN_I2C_SCL" | "PIN_NIVEL_DEPOSITO" | "PIN_SONDA_SUSTRATO";
 
 /** Direcciones I²C de los sensores (fijas de fábrica). */
 export const I2C = { sht45: 0x44, scd40: 0x62 } as const;
@@ -75,6 +89,15 @@ export const VARIANTES = [
       "una resistencia de 4,7 kΩ entre datos y 3,3 V. Solo informa, no interviene en el control (ajuste " +
       "«sonda_sustrato»). Es opcional y se añade igual a las otras variantes.",
   },
+  {
+    id: "con-reles-ky019",
+    nombre: "Con relés KY-019",
+    titulo: "caja con calentador y relés KY-019 en las cuatro salidas",
+    descripcion:
+      "La caja con calentador, pero con un módulo de relé KY-019 en cada salida en lugar de un MOSFET, como " +
+      "las cajas del proyecto: S al GPIO (nivel alto = encendido), + al 5V de la placa, − a masa y la carga " +
+      "entre COM y NO. Un relé no se regula por PWM: el ventilador gira siempre al 100 %.",
+  },
 ] as const;
 
 export type Variante = (typeof VARIANTES)[number]["id"];
@@ -87,11 +110,11 @@ export function datosVariante(variante: Variante) {
   return VARIANTES.find((v) => v.id === variante)!;
 }
 
-/** Las cuatro salidas de una caja, con los mismos nombres que `IDS_ACTUADOR` de la API. */
-export const IDS_SALIDA = ["atomizador_a", "atomizador_b", "ventilador", "calentador"] as const;
+/** Las cuatro salidas de siempre, con los mismos nombres que `IDS_ACTUADOR` de la API. */
+export const IDS_SALIDA = IDS_ACTUADOR;
 export type IdSalida = (typeof IDS_SALIDA)[number];
 
-/** Constante de config.h del pin de cada salida. */
+/** Constante de config.h del pin de cada salida de siempre. */
 export const PIN_DE_SALIDA: Record<IdSalida, NombrePin> = {
   atomizador_a: "PIN_ATOMIZADOR_A",
   atomizador_b: "PIN_ATOMIZADOR_B",
@@ -99,9 +122,14 @@ export const PIN_DE_SALIDA: Record<IdSalida, NombrePin> = {
   calentador: "PIN_CALENTADOR",
 };
 
-export interface SalidaConfigurada {
-  /** La caja la lleva: una salida sin instalar no se dibuja. */
-  instalada: boolean;
+/** Constante de config.h del contacto del botón de cada atomizador de siempre. */
+const PIN_DE_PULSO: Partial<Record<IdSalida, NombrePin>> = {
+  atomizador_a: "PIN_BOTON_ATOMIZADOR_A",
+  atomizador_b: "PIN_BOTON_ATOMIZADOR_B",
+};
+
+/** Lo que se sabe de cómo se activa una salida: con eso se decide qué se dibuja. */
+interface Activacion {
   /** Se activa con el pin a nivel bajo. */
   activoBajo: boolean;
   /**
@@ -109,6 +137,51 @@ export interface SalidaConfigurada {
    * con la regla de antes: activa a nivel bajo, un módulo de relé; si no, un MOSFET.
    */
   conmutador?: Conmutador;
+}
+
+/** Una salida en una caja: la unidad del esquema, de la lista de materiales y de los pasos. */
+export interface SalidaDeCaja extends Activacion {
+  /** El de la API: los cuatro de siempre (`IDS_SALIDA`) o el de una salida añadida. */
+  id: string;
+  funcion: FuncionConocida;
+  /** La pieza del catálogo que enciende (`PIEZAS_CARGA`). */
+  carga: string;
+  conmutador: Conmutador;
+  /**
+   * La pieza del catálogo que la conmuta (`PIEZAS_CONMUTADOR`), si se sabe: con `ky-019`, el
+   * módulo se rotula con sus bornes (S, + y −).
+   */
+  modulo?: string;
+  /** Su GPIO. */
+  pin: number;
+  /** GPIO del contacto del botón de su placa (atomizador por pulso); `null` sin pulso. */
+  pinPulso: number | null;
+  /** La caja la lleva: una salida sin instalar no se dibuja ni se compra. */
+  instalada: boolean;
+  /** Se regula por PWM (un ventilador con un MOSFET activo a nivel alto y la potencia por debajo del 100 %). */
+  pwm: boolean;
+  /** Canal LEDC del PWM, si se sabe. */
+  canal?: number | null;
+}
+
+/**
+ * Cómo está montada una caja: de aquí sale su esquema, su lista de materiales y sus pasos.
+ * Las salidas, en el orden de la composición (las cuatro de siempre primero).
+ */
+export interface Configuracion {
+  salidas: SalidaDeCaja[];
+  /** Sensor de nivel del depósito (interruptor de flotador). */
+  flotador: boolean;
+  /** Sonda de temperatura del sustrato (DS18B20). */
+  sonda: boolean;
+  /** GPIO del bus y de los sensores opcionales cuando no son los de fábrica (`GPIO`). */
+  pines?: Partial<Record<PinSensor, number>>;
+}
+
+/** Una de las cuatro salidas de siempre en la forma de antes (la ficha de una placa). */
+export interface SalidaConfigurada extends Activacion {
+  /** La caja la lleva: una salida sin instalar no se dibuja. */
+  instalada: boolean;
   /** Se regula por PWM (hoy, solo el ventilador con MOSFET). */
   pwm: boolean;
   /** Canal LEDC del PWM, si se sabe. */
@@ -116,17 +189,14 @@ export interface SalidaConfigurada {
 }
 
 /**
- * Cómo está montada una caja: de aquí sale su esquema. Las variantes de /cableado y de
- * docs/esquemas/ son configuraciones concretas (`configuracionDe`); la ficha de una placa
- * (`/placas/<id>`) da la de cada estación (src/lib/esquema-placa.ts).
+ * La forma de antes, con las cuatro salidas fijas por nombre: la que saca
+ * src/lib/esquema-placa.ts de la ficha de una placa. `esquemaDe` la acepta y la pasa a lista.
  */
-export interface Configuracion {
+export interface ConfiguracionFija {
   salidas: Record<IdSalida, SalidaConfigurada>;
   /** Placas de atomizador que piden pulsar su botón (ATOMIZADOR_POR_PULSO). */
   porPulso: boolean;
-  /** Sensor de nivel del depósito (interruptor de flotador). */
   flotador: boolean;
-  /** Sonda de temperatura del sustrato (DS18B20). */
   sonda: boolean;
   /** GPIO de cada pin cuando no es el de fábrica (`GPIO`). */
   pines?: Partial<Record<NombrePin, number>>;
@@ -139,7 +209,7 @@ export type Montaje = "mosfet" | "rele" | "ssr";
  * Lo que se dibuja para conmutar una salida: lo que diga su conmutador y, si no se sabe o
  * está sin declarar, la regla de antes (activa a nivel bajo, un relé; si no, un MOSFET).
  */
-export function montajeDe(salida: Pick<SalidaConfigurada, "activoBajo" | "conmutador">): Montaje {
+export function montajeDe(salida: Activacion): Montaje {
   switch (salida.conmutador) {
     case "rele":
     case "ssr":
@@ -150,21 +220,108 @@ export function montajeDe(salida: Pick<SalidaConfigurada, "activoBajo" | "conmut
   }
 }
 
-const SALIDA_CON_MOSFET: SalidaConfigurada = { instalada: true, activoBajo: false, pwm: false };
+/** La carga de cada función si no se dice otra: la de la caja de siempre. */
+export const CARGA_POR_DEFECTO: Record<FuncionConocida, string> = {
+  humedad: "atomizador",
+  extraccion: "ventilador-usb",
+  calor: "almohadilla-calefactora",
+  luz: "tira-led-5v",
+  recirculacion: "ventilador-interior",
+  rellenado: "bomba-5v",
+};
 
-/** La configuración que dibuja cada variante: la caja base más lo que la variante añade. */
-export function configuracionDe(variante: Variante): Configuracion {
+/** La pieza de la carga de una salida (la de su función si no es del catálogo). */
+export function cargaDe(s: Pick<SalidaDeCaja, "carga" | "funcion">): PiezaCarga {
+  const p = piezaCarga(s.carga);
+  return p && p.funcion === s.funcion ? p : piezaCarga(CARGA_POR_DEFECTO[s.funcion])!;
+}
+
+/** Cómo se dibuja la carga: un atomizador (placa y disco), un motor (con su diodo) o una carga resistiva. */
+export type Plantilla = "atomizador" | "motor" | "resistiva";
+
+export function plantillaDe(s: Pick<SalidaDeCaja, "carga" | "funcion">): Plantilla {
+  const p = cargaDe(s);
+  return p.funcion === "humedad" ? "atomizador" : p.diodo ? "motor" : "resistiva";
+}
+
+/** Lleva contacto de botón: un atomizador con su pin de pulso. */
+export function conPulso(s: Pick<SalidaDeCaja, "funcion" | "pinPulso">): boolean {
+  return s.funcion === "humedad" && s.pinPulso !== null;
+}
+
+/** La salida de siempre `id` de una caja con MOSFET, en su pin de fábrica. */
+function salidaDeFabrica(id: IdSalida, cambios: Partial<SalidaDeCaja> = {}): SalidaDeCaja {
+  const funcion = ({ atomizador_a: "humedad", atomizador_b: "humedad", ventilador: "extraccion", calentador: "calor" } as const)[id];
   return {
-    salidas: {
-      atomizador_a: SALIDA_CON_MOSFET,
-      atomizador_b: SALIDA_CON_MOSFET,
-      ventilador: SALIDA_CON_MOSFET,
-      calentador: { ...SALIDA_CON_MOSFET, instalada: variante === "con-calentador" },
-    },
-    porPulso: variante === "atomizador-por-pulso",
+    id,
+    funcion,
+    carga: CARGA_POR_DEFECTO[funcion],
+    conmutador: "mosfet",
+    modulo: "mosfet-modulo",
+    activoBajo: false,
+    pin: GPIO[PIN_DE_SALIDA[id]],
+    pinPulso: null,
+    instalada: true,
+    pwm: false,
+    ...cambios,
+  };
+}
+
+/** La configuración de cada preajuste: la caja base más lo que añade. */
+export function configuracionDe(variante: Variante): Configuracion {
+  const pulso = variante === "atomizador-por-pulso";
+  const ky019 = variante === "con-reles-ky019";
+  const rele: Partial<SalidaDeCaja> = ky019 ? { conmutador: "rele", modulo: "ky-019", activoBajo: false } : {};
+  return {
+    salidas: IDS_SALIDA.map((id) =>
+      salidaDeFabrica(id, {
+        ...rele,
+        ...(id === "calentador" ? { instalada: variante === "con-calentador" || ky019 } : {}),
+        ...(pulso && PIN_DE_PULSO[id] ? { pinPulso: GPIO[PIN_DE_PULSO[id]!], carga: "atomizador-pulso" } : {}),
+      }),
+    ),
     flotador: variante === "sensor-deposito",
     sonda: variante === "sonda-sustrato",
   };
+}
+
+/** La forma de antes (cuatro salidas por nombre) como lista. */
+export function configuracionDeFija(c: ConfiguracionFija): Configuracion {
+  const gpio = (pin: NombrePin) => c.pines?.[pin] ?? GPIO[pin];
+  const pines: Partial<Record<PinSensor, number>> = {};
+  for (const p of ["PIN_I2C_SDA", "PIN_I2C_SCL", "PIN_NIVEL_DEPOSITO", "PIN_SONDA_SUSTRATO"] as const) {
+    if (c.pines?.[p] !== undefined) pines[p] = c.pines[p];
+  }
+  return {
+    salidas: IDS_SALIDA.map((id) => {
+      const s = c.salidas[id];
+      const boton = PIN_DE_PULSO[id];
+      const pinPulso = c.porPulso && boton ? gpio(boton) : null;
+      return salidaDeFabrica(id, {
+        conmutador: s.conmutador ?? "sin_declarar",
+        modulo: undefined,
+        activoBajo: s.activoBajo,
+        pin: gpio(PIN_DE_SALIDA[id]),
+        pinPulso,
+        ...(pinPulso !== null ? { carga: "atomizador-pulso" } : {}),
+        instalada: s.instalada,
+        pwm: s.pwm,
+        ...(s.canal !== undefined ? { canal: s.canal } : {}),
+      });
+    }),
+    flotador: c.flotador,
+    sonda: c.sonda,
+    ...(Object.keys(pines).length > 0 ? { pines } : {}),
+  };
+}
+
+function esFija(c: Configuracion | ConfiguracionFija): c is ConfiguracionFija {
+  return !Array.isArray(c.salidas);
+}
+
+/** El GPIO de un pin del bus o de un sensor opcional en esta caja. */
+export function pinSensor(c: Pick<Configuracion, "pines">, pin: PinSensor): number {
+  return c.pines?.[pin] ?? GPIO[pin];
 }
 
 /** Color del cable propuesto para cada conexión. */
@@ -183,13 +340,26 @@ export const CABLES = {
 export type ColorCable = keyof typeof CABLES;
 
 /** Qué lleva el cable: sirve para dibujarlo y para saber qué cables forman un mismo nudo. */
-export type Red = "5v" | "gnd" | "3v3" | "sda" | "scl" | "puerta" | "carga" | "disco" | "boton" | "nivel" | "dato" | "vcc";
+export type Red =
+  | "5v"
+  | "12v"
+  | "gnd"
+  | "3v3"
+  | "sda"
+  | "scl"
+  | "puerta"
+  | "carga"
+  | "disco"
+  | "boton"
+  | "nivel"
+  | "dato"
+  | "vcc";
 
 export interface Borne {
   id: string;
   /** Lo que se rotula junto al borne. Los del ESP32 llevan su GPIO. */
   rotulo: string;
-  /** Solo en el ESP32: constante de config.h de ese pin. */
+  /** Solo en el ESP32 y en las salidas de siempre y el bus: constante de config.h de ese pin. */
   pin?: NombrePin;
   /** Solo en el ESP32: el GPIO de ese pin en esta caja (el de fábrica si no se dice otro). */
   gpio?: number;
@@ -207,6 +377,7 @@ export type TipoComponente =
   | "ventilador"
   | "diodo"
   | "calentador"
+  | "carga"
   | "contacto"
   | "flotador"
   | "sonda"
@@ -238,13 +409,108 @@ export interface Conexion {
 }
 
 export interface Esquema {
-  /** La variante de /cableado que dibuja; falta en el esquema de una estación. */
+  /** El preajuste de /cableado que dibuja; falta en el esquema de una estación o de una configuración elegida. */
   variante?: Variante;
   configuracion: Configuracion;
   componentes: Componente[];
   conexiones: Conexion[];
 }
 
+/**
+ * Los `id` de los componentes de una salida y la letra de sus cables. Las cuatro de siempre
+ * conservan los de antes (`mosfet_a`, `placa_a`, `G-A`…); las añadidas llevan su id.
+ */
+export interface PiezasDeSalida {
+  /** Código de la salida en las etiquetas de los cables: A, B, V, C; L1, R1, BO1, A3… */
+  k: string;
+  /** Borne del ESP32 de la salida y del contacto del pulso. */
+  borne: string;
+  borneSalidaPulso: string;
+  conmutador: string;
+  /** La carga: la placa de excitación en un atomizador. */
+  carga: string;
+  disco: string;
+  contacto: string;
+  diodo: string;
+  /** Cómo se nombra en «MOSFET atomizador A»: en minúscula. */
+  de: string;
+}
+
+/** Prefijo del código de las salidas añadidas de cada función, y la primera cifra. */
+const PREFIJO: Record<FuncionConocida, [prefijo: string, primera: number]> = {
+  humedad: ["A", 3],
+  extraccion: ["V", 2],
+  calor: ["C", 2],
+  luz: ["L", 1],
+  recirculacion: ["R", 1],
+  rellenado: ["BO", 1],
+};
+
+const minusculaInicial = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/** Los ids y códigos de cada salida de la configuración, por su id. */
+export function piezasDeSalidas(c: Pick<Configuracion, "salidas">): Map<string, PiezasDeSalida> {
+  const mapa = new Map<string, PiezasDeSalida>();
+  const cuenta: Partial<Record<FuncionConocida, number>> = {};
+  for (const s of c.salidas) {
+    if ((IDS_SALIDA as readonly string[]).includes(s.id)) {
+      const k = { atomizador_a: "A", atomizador_b: "B", ventilador: "V", calentador: "C" }[s.id as IdSalida];
+      const l = k.toLowerCase();
+      const humedad = s.id === "atomizador_a" || s.id === "atomizador_b";
+      mapa.set(s.id, {
+        k,
+        borne: s.id,
+        borneSalidaPulso: `boton_${l}`,
+        conmutador: `mosfet_${l}`,
+        carga: humedad ? `placa_${l}` : s.id,
+        disco: `disco_${l}`,
+        contacto: `contacto_${l}`,
+        diodo: s.id === "ventilador" ? "diodo" : `diodo_${l}`,
+        de: humedad ? `atomizador ${k}` : s.id,
+      });
+      continue;
+    }
+    const [prefijo, primera] = PREFIJO[s.funcion];
+    const n = primera + (cuenta[s.funcion] ?? 0);
+    cuenta[s.funcion] = (cuenta[s.funcion] ?? 0) + 1;
+    mapa.set(s.id, {
+      k: `${prefijo}${n}`,
+      borne: `salida_${s.id}`,
+      borneSalidaPulso: `pulso_${s.id}`,
+      conmutador: `conmutador_${s.id}`,
+      carga: `carga_${s.id}`,
+      disco: `disco_${s.id}`,
+      contacto: `contacto_${s.id}`,
+      diodo: `diodo_${s.id}`,
+      de: minusculaInicial(nombreSalida(s.id)),
+    });
+  }
+  return mapa;
+}
+
+/** Nombre corto de cada carga en el dibujo y su detalle (caben en una caja de 160). */
+const DIBUJO_CARGA: Record<string, { nombre: string; detalle: string }> = {
+  "ventilador-usb": { nombre: "Ventilador", detalle: "50 mm, 5 V" },
+  "ventilador-pc-pwm": { nombre: "Ventilador de PC", detalle: "4 hilos, 12 V" },
+  "almohadilla-calefactora": { nombre: "Calentador", detalle: "2 almohadillas en paralelo" },
+  "tira-led-5v": { nombre: "Tira LED", detalle: "5 V" },
+  "tira-led-12v": { nombre: "Tira LED", detalle: "12 V" },
+  "ventilador-interior": { nombre: "Ventilador interior", detalle: "recirculación, 5 V" },
+  "bomba-5v": { nombre: "Bomba", detalle: "sumergible, 5 V" },
+};
+
+/** Lo que hay que saber del cable de + de cada carga. */
+const NOTA_MAS: Record<string, string> = {
+  atomizador: "",
+  "almohadilla-calefactora": "Sin el mando de niveles, si lo trae. Es la carga que más consume: cable grueso y corto.",
+  "ventilador-pc-pwm":
+    "De la borna de +12 V al hilo de alimentación del ventilador (amarillo o rojo). El azul (PWM) y el verde (tacómetro) quedan sin conectar.",
+  "tira-led-5v": "Al + de la tira. Mide lo que gasta la tuya (unos 60 mA cada 10 cm) antes de sumarla a la fuente.",
+  "tira-led-12v": "De la borna de +12 V al + de la tira.",
+  "ventilador-interior": "Al + del ventilador interior.",
+  "bomba-5v":
+    "Al + de la bomba. Si pones el segundo flotador de seguridad, va en serie en este cable: corta la bomba por hardware si el agua sube de más.",
+};
 
 const hex = (n: number) => `0x${n.toString(16).toUpperCase().padStart(2, "0")}`;
 
@@ -298,16 +564,17 @@ const NOTA_COM_RELE = "COM del relé a la masa común: corta el lado de masa de 
 const NOTA_VCC_RELE = "El módulo de relé se alimenta del 5V de la placa (la bobina gasta 60–80 mA), no de un GPIO.";
 
 /** Módulo de relé de una salida: ocupa el sitio del MOSFET, con su alimentación. */
-function rele(id: string, de: string, activoBajo: boolean): Componente {
+function rele(id: string, de: string, activoBajo: boolean, modulo?: string): Componente {
+  const ky019 = modulo === "ky-019";
   return {
     id,
     tipo: "rele",
     nombre: `Relé ${de}`,
-    detalle: activoBajo ? "módulo activo a nivel bajo" : "módulo activo a nivel alto",
+    detalle: ky019 ? "KY-019, activo a nivel alto" : activoBajo ? "módulo activo a nivel bajo" : "módulo activo a nivel alto",
     bornes: [
-      { id: "g", rotulo: "IN" },
-      { id: "vcc", rotulo: "VCC" },
-      { id: "gnd", rotulo: "GND" },
+      { id: "g", rotulo: ky019 ? "S" : "IN" },
+      { id: "vcc", rotulo: ky019 ? "+" : "VCC" },
+      { id: "gnd", rotulo: ky019 ? "−" : "GND" },
       { id: "d", rotulo: "NO" },
       { id: "s", rotulo: "COM" },
     ],
@@ -330,80 +597,110 @@ function ssr(id: string, de: string): Componente {
   };
 }
 
-/** Componentes y conexiones de una caja, según la variante. */
+/** Componentes y conexiones de una caja, según el preajuste. */
 export function esquema(variante: Variante): Esquema {
   return { ...esquemaDe(configuracionDe(variante)), variante };
+}
+
+/** Las salidas que se dibujan (las instaladas), en su orden. */
+export function salidasInstaladas(c: Pick<Configuracion, "salidas">): SalidaDeCaja[] {
+  return c.salidas.filter((s) => s.instalada);
+}
+
+/** Hay alguna carga de 12 V: la caja lleva una segunda fuente. */
+export function hayDoceVoltios(c: Pick<Configuracion, "salidas">): boolean {
+  return salidasInstaladas(c).some((s) => cargaDe(s).tension_v === 12);
 }
 
 /**
  * Componentes y conexiones de una caja tal como está montada. Lo que la configuración no
  * tiene no sale: ni la salida sin instalar ni los sensores opcionales que no lleva.
  */
-export function esquemaDe(configuracion: Configuracion): Esquema {
-  const { porPulso, flotador: conFlotador, sonda: conSonda, salidas } = configuracion;
-  const gpio = (pin: NombrePin) => configuracion.pines?.[pin] ?? GPIO[pin];
-  const borneGpio = (id: string, pin: NombrePin, extra = "", salida = false): Borne => ({
+export function esquemaDe(entrada: Configuracion | ConfiguracionFija): Esquema {
+  const configuracion = esFija(entrada) ? configuracionDeFija(entrada) : entrada;
+  const { flotador: conFlotador, sonda: conSonda } = configuracion;
+  const piezas = piezasDeSalidas(configuracion);
+  const gpio = (pin: PinSensor) => pinSensor(configuracion, pin);
+  const borneSensor = (id: string, pin: PinSensor, extra = ""): Borne => ({
     id,
     rotulo: `GPIO ${gpio(pin)}${extra}`,
     pin,
     gpio: gpio(pin),
-    ...(salida ? { salida } : {}),
+  });
+  /** Borne de un GPIO de salida: con su constante de config.h si es una de las de siempre. */
+  const borneSalida = (id: string, numero: number, pin: NombrePin | undefined, extra = ""): Borne => ({
+    id,
+    rotulo: `GPIO ${numero}${extra}`,
+    ...(pin ? { pin } : {}),
+    gpio: numero,
+    salida: true,
   });
   const componentes: Componente[] = [];
   const conexiones: Conexion[] = [];
   /**
    * Lo que conmuta una salida, con sus cables (`montajeDe`): un MOSFET, un módulo de relé
    * (mismo sitio y mismos tres cables, más su alimentación) o un SSR (los mismos tres, más
-   * la masa de su entrada). `k` es la letra de la salida en los códigos de los cables y
-   * `carga`, el componente que enciende.
+   * la masa de su entrada).
    */
-  const conmutar = (id: IdSalida, k: string, de: string, carga: string, extraBorne = "", notaPuerta = NOTA_PUERTA) => {
-    const m = `mosfet_${k.toLowerCase()}`;
-    bornesEsp.push(borneGpio(id, PIN_DE_SALIDA[id], extraBorne, true));
-    const montaje = montajeDe(salidas[id]);
+  const conmutar = (s: SalidaDeCaja, p: PiezasDeSalida, extraBorne = "", notaPuerta = NOTA_PUERTA) => {
+    const { k, conmutador: m, carga, borne } = p;
+    bornesEsp.push(borneSalida(borne, s.pin, PIN_DE_SALIDA[s.id as IdSalida], extraBorne));
+    const montaje = montajeDe(s);
     if (montaje === "ssr") {
-      bornesEsp.push({ id: `gnd_${id}`, rotulo: "GND" });
-      componentes.push(ssr(m, de));
+      bornesEsp.push({ id: `gnd_${borne}`, rotulo: "GND" });
+      componentes.push(ssr(m, p.de));
       conexiones.push(
-        { de: `esp32.${id}`, a: `${m}.g`, red: "puerta", cable: "verde", etiqueta: `IN-${k}`, nota: NOTA_ENTRADA_SSR },
-        { de: `esp32.gnd_${id}`, a: `${m}.gnd`, red: "gnd", cable: "negro", etiqueta: `GND-R${k}`, nota: NOTA_ENTRADA_MENOS_SSR },
+        { de: `esp32.${borne}`, a: `${m}.g`, red: "puerta", cable: "verde", etiqueta: `IN-${k}`, nota: NOTA_ENTRADA_SSR },
+        { de: `esp32.gnd_${borne}`, a: `${m}.gnd`, red: "gnd", cable: "negro", etiqueta: `GND-R${k}`, nota: NOTA_ENTRADA_MENOS_SSR },
         { de: `${m}.d`, a: `${carga}.menos`, red: "carga", cable: "violeta", etiqueta: `OUT-${k}`, nota: NOTA_SALIDA_SSR },
         { de: `${m}.s`, a: "borna_gnd.gnd", red: "gnd", cable: "negro", etiqueta: `GND-O${k}`, nota: NOTA_SALIDA_MENOS_SSR },
       );
       return;
     }
     if (montaje === "mosfet") {
-      componentes.push(mosfet(m, de));
+      componentes.push(mosfet(m, p.de));
       conexiones.push(
-        { de: `esp32.${id}`, a: `${m}.g`, red: "puerta", cable: "verde", etiqueta: `G-${k}`, nota: notaPuerta },
+        { de: `esp32.${borne}`, a: `${m}.g`, red: "puerta", cable: "verde", etiqueta: `G-${k}`, nota: notaPuerta },
         { de: `${m}.d`, a: `${carga}.menos`, red: "carga", cable: "violeta", etiqueta: `D-${k}`, nota: NOTA_DRENADOR },
         { de: `${m}.s`, a: "borna_gnd.gnd", red: "gnd", cable: "negro", etiqueta: `S-${k}`, nota: NOTA_FUENTE_MOSFET },
       );
       return;
     }
-    const bajo = salidas[id].activoBajo;
-    bornesEsp.push({ id: `v5_${id}`, rotulo: "5V" }, { id: `gnd_${id}`, rotulo: "GND" });
-    componentes.push(rele(m, de, bajo));
+    const bajo = s.activoBajo;
+    bornesEsp.push({ id: `v5_${borne}`, rotulo: "5V" }, { id: `gnd_${borne}`, rotulo: "GND" });
+    componentes.push(rele(m, p.de, bajo, s.modulo));
     conexiones.push(
       {
-        de: `esp32.${id}`,
+        de: `esp32.${borne}`,
         a: `${m}.g`,
         red: "puerta",
         cable: "verde",
         etiqueta: `IN-${k}`,
         nota: bajo ? NOTA_ENTRADA_RELE : NOTA_ENTRADA_RELE_ALTO,
       },
-      { de: `esp32.v5_${id}`, a: `${m}.vcc`, red: "vcc", cable: "rojo", etiqueta: `VCC-${k}`, nota: NOTA_VCC_RELE },
-      { de: `esp32.gnd_${id}`, a: `${m}.gnd`, red: "gnd", cable: "negro", etiqueta: `GND-R${k}` },
+      { de: `esp32.v5_${borne}`, a: `${m}.vcc`, red: "vcc", cable: "rojo", etiqueta: `VCC-${k}`, nota: NOTA_VCC_RELE },
+      { de: `esp32.gnd_${borne}`, a: `${m}.gnd`, red: "gnd", cable: "negro", etiqueta: `GND-R${k}` },
       { de: `${m}.d`, a: `${carga}.menos`, red: "carga", cable: "violeta", etiqueta: `NO-${k}`, nota: NOTA_NO_RELE },
       { de: `${m}.s`, a: "borna_gnd.gnd", red: "gnd", cable: "negro", etiqueta: `COM-${k}`, nota: NOTA_COM_RELE },
     );
   };
+  /** El cable de + de una carga: de la borna de su tensión. */
+  const mas = (s: SalidaDeCaja, p: PiezasDeSalida, nota: string): Conexion => {
+    const doce = cargaDe(s).tension_v === 12;
+    return {
+      de: doce ? "borna_12v.v12" : "borna_5v.v5",
+      a: `${p.carga}.mas`,
+      red: doce ? "12v" : "5v",
+      cable: "rojo",
+      etiqueta: `${doce ? "12V" : "5V"}-${p.k}`,
+      ...(nota ? { nota } : {}),
+    };
+  };
   const bornesEsp: Borne[] = [
     { id: "v3", rotulo: "3V3" },
     { id: "gnd_sensores", rotulo: "GND" },
-    borneGpio("sda", "PIN_I2C_SDA", " · SDA"),
-    borneGpio("scl", "PIN_I2C_SCL", " · SCL"),
+    borneSensor("sda", "PIN_I2C_SDA", " · SDA"),
+    borneSensor("scl", "PIN_I2C_SCL", " · SCL"),
   ];
 
   // Sensores: los dos en el mismo bus, a 3,3 V.
@@ -427,182 +724,190 @@ export function esquemaDe(configuracion: Configuracion): Esquema {
     );
   }
 
-  // Atomizadores: MOSFET, placa de excitación y disco; con la variante por pulso, además
-  // un contacto en paralelo con el botón de la placa.
-  for (const [letra, pinBoton] of [
-    ["A", "PIN_BOTON_ATOMIZADOR_A"],
-    ["B", "PIN_BOTON_ATOMIZADOR_B"],
-  ] as const) {
-    const l = letra.toLowerCase() as "a" | "b";
-    if (!salidas[`atomizador_${l}`].instalada) continue;
-    if (porPulso) {
-      bornesEsp.push(borneGpio(`boton_${l}`, pinBoton, "", true));
+  // Las salidas, en su orden, cada una con la plantilla de su carga.
+  for (const s of salidasInstaladas(configuracion)) {
+    const p = piezas.get(s.id)!;
+    const plantilla = plantillaDe(s);
+    const carga = cargaDe(s);
+    if (plantilla === "atomizador") {
+      // Conmutador, placa de excitación y disco; con pulso, además un contacto en paralelo
+      // con el botón de la placa.
+      const pulso = conPulso(s);
+      const { k } = p;
+      if (pulso) {
+        bornesEsp.push(borneSalida(p.borneSalidaPulso, s.pinPulso!, PIN_DE_PULSO[s.id as IdSalida]));
+        componentes.push({
+          id: p.contacto,
+          tipo: "contacto",
+          nombre: `Contacto del botón ${k}`,
+          detalle: "optoacoplador o transistor",
+          bornes: [
+            { id: "entrada", rotulo: "entrada" },
+            { id: "gnd", rotulo: "GND" },
+            { id: "c1", rotulo: "contacto" },
+            { id: "c2", rotulo: "contacto" },
+          ],
+        });
+        conexiones.push(
+          {
+            de: `esp32.${p.borneSalidaPulso}`,
+            a: `${p.contacto}.entrada`,
+            red: "puerta",
+            cable: "verde",
+            etiqueta: `P-${k}`,
+            nota: "Nivel alto = botón pulsado. Con la resistencia en serie que pida el optoacoplador o el transistor.",
+          },
+          { de: `${p.contacto}.gnd`, a: "borna_gnd.gnd", red: "gnd", cable: "negro", etiqueta: `GND-P${k}` },
+        );
+      }
+      conmutar(s, p);
       componentes.push({
-        id: `contacto_${l}`,
-        tipo: "contacto",
-        nombre: `Contacto del botón ${letra}`,
-        detalle: "optoacoplador o transistor",
+        id: p.carga,
+        tipo: "placa",
+        nombre: `Placa ${p.de}`,
+        detalle: "excitación del disco",
         bornes: [
-          { id: "entrada", rotulo: "entrada" },
-          { id: "gnd", rotulo: "GND" },
-          { id: "c1", rotulo: "contacto" },
-          { id: "c2", rotulo: "contacto" },
+          { id: "mas", rotulo: "+5 V" },
+          { id: "menos", rotulo: "−" },
+          { id: "disco1", rotulo: "disco" },
+          { id: "disco2", rotulo: "disco" },
+          ...(pulso
+            ? [
+                { id: "boton1", rotulo: "botón" },
+                { id: "boton2", rotulo: "botón" },
+              ]
+            : []),
+        ],
+      });
+      componentes.push({
+        id: p.disco,
+        tipo: "disco",
+        nombre: `Disco ${k}`,
+        detalle: "ultrasónico, 20 mm",
+        bornes: [
+          { id: "c1", rotulo: "1" },
+          { id: "c2", rotulo: "2" },
         ],
       });
       conexiones.push(
+        mas(s, p, NOTA_USB),
         {
-          de: `esp32.boton_${l}`,
-          a: `contacto_${l}.entrada`,
-          red: "puerta",
-          cable: "verde",
-          etiqueta: `P-${letra}`,
-          nota: "Nivel alto = botón pulsado. Con la resistencia en serie que pida el optoacoplador o el transistor.",
+          de: `${p.carga}.disco1`,
+          a: `${p.disco}.c1`,
+          red: "disco",
+          cable: "gris",
+          etiqueta: `D${k}-1`,
+          nota: "Los dos cables del disco, a su placa.",
         },
-        { de: `contacto_${l}.gnd`, a: "borna_gnd.gnd", red: "gnd", cable: "negro", etiqueta: `GND-P${letra}` },
+        { de: `${p.carga}.disco2`, a: `${p.disco}.c2`, red: "disco", cable: "gris", etiqueta: `D${k}-2` },
       );
+      if (pulso) {
+        conexiones.push(
+          {
+            de: `${p.contacto}.c1`,
+            a: `${p.carga}.boton1`,
+            red: "boton",
+            cable: "marron",
+            etiqueta: `B${k}-1`,
+            nota: "En paralelo con el botón de la placa: el firmware lo cierra 200 ms, medio segundo después de alimentarla.",
+          },
+          { de: `${p.contacto}.c2`, a: `${p.carga}.boton2`, red: "boton", cable: "marron", etiqueta: `B${k}-2` },
+        );
+      }
+      continue;
     }
-    conmutar(`atomizador_${l}`, letra, `atomizador ${letra}`, `placa_${l}`);
-    componentes.push({
-      id: `placa_${l}`,
-      tipo: "placa",
-      nombre: `Placa atomizador ${letra}`,
-      detalle: "excitación del disco",
-      bornes: [
-        { id: "mas", rotulo: "+5 V" },
-        { id: "menos", rotulo: "−" },
-        { id: "disco1", rotulo: "disco" },
-        { id: "disco2", rotulo: "disco" },
-        ...(porPulso
-          ? [
-              { id: "boton1", rotulo: "botón" },
-              { id: "boton2", rotulo: "botón" },
-            ]
-          : []),
-      ],
-    });
-    componentes.push({
-      id: `disco_${l}`,
-      tipo: "disco",
-      nombre: `Disco ${letra}`,
-      detalle: "ultrasónico, 20 mm",
-      bornes: [
-        { id: "c1", rotulo: "1" },
-        { id: "c2", rotulo: "2" },
-      ],
-    });
-    conexiones.push(
-      { de: "borna_5v.v5", a: `placa_${l}.mas`, red: "5v", cable: "rojo", etiqueta: `5V-${letra}`, nota: NOTA_USB },
-      {
-        de: `placa_${l}.disco1`,
-        a: `disco_${l}.c1`,
-        red: "disco",
-        cable: "gris",
-        etiqueta: `D${letra}-1`,
-        nota: "Los dos cables del disco, a su placa.",
-      },
-      { de: `placa_${l}.disco2`, a: `disco_${l}.c2`, red: "disco", cable: "gris", etiqueta: `D${letra}-2` },
-    );
-    if (porPulso) {
+
+    const dibujo = DIBUJO_CARGA[carga.id] ?? { nombre: carga.nombre, detalle: `${carga.tension_v} V` };
+    const fija = (IDS_SALIDA as readonly string[]).includes(s.id);
+    // Las añadidas con el mismo nombre que otra carga llevan su código detrás.
+    const repetida =
+      !fija &&
+      salidasInstaladas(configuracion).some(
+        (o) => o.id !== s.id && plantillaDe(o) !== "atomizador" && (DIBUJO_CARGA[cargaDe(o).id]?.nombre ?? cargaDe(o).nombre) === dibujo.nombre,
+      );
+    const nombreCarga = repetida ? `${dibujo.nombre} ${p.k}` : dibujo.nombre;
+    const tipoCarga: TipoComponente = s.id === "ventilador" ? "ventilador" : s.id === "calentador" ? "calentador" : "carga";
+
+    if (plantilla === "motor") {
+      // Motor (ventilador, bomba), con su diodo en antiparalelo.
+      const pwmTexto = s.pwm ? " · PWM" : "";
+      conmutar(
+        s,
+        p,
+        pwmTexto,
+        s.pwm
+          ? `${NOTA_PUERTA} Señal PWM de 25 kHz${typeof s.canal === "number" ? ` (canal LEDC ${s.canal})` : ""}: regula la potencia del ventilador.`
+          : NOTA_PUERTA,
+      );
+      componentes.push(
+        {
+          id: p.carga,
+          tipo: tipoCarga,
+          nombre: nombreCarga,
+          detalle: dibujo.detalle,
+          bornes: [
+            { id: "mas", rotulo: "+" },
+            { id: "menos", rotulo: "−" },
+          ],
+        },
+        {
+          id: p.diodo,
+          tipo: "diodo",
+          nombre: s.id === "ventilador" ? "Diodo" : `Diodo ${p.k}`,
+          detalle: "1N5819 (Schottky)",
+          bornes: [
+            { id: "catodo", rotulo: "cátodo (raya)" },
+            { id: "anodo", rotulo: "ánodo" },
+          ],
+        },
+      );
+      const quien = s.id === "ventilador" ? "del ventilador" : "de la carga";
+      const etiquetaDiodo = s.id === "ventilador" ? "DI" : `DI${p.k}`;
       conexiones.push(
+        mas(s, p, NOTA_MAS[carga.id] ?? (carga.id === "ventilador-usb" ? NOTA_USB : "")),
         {
-          de: `contacto_${l}.c1`,
-          a: `placa_${l}.boton1`,
-          red: "boton",
-          cable: "marron",
-          etiqueta: `B${letra}-1`,
-          nota: "En paralelo con el botón de la placa: el firmware lo cierra 200 ms, medio segundo después de alimentarla.",
+          de: `${p.diodo}.catodo`,
+          a: `${p.carga}.mas`,
+          red: carga.tension_v === 12 ? "12v" : "5v",
+          cable: "rojo",
+          etiqueta: `${etiquetaDiodo}-K`,
+          nota: `Diodo en antiparalelo con el motor: el cátodo (la raya) al +${carga.tension_v} V.`,
         },
-        { de: `contacto_${l}.c2`, a: `placa_${l}.boton2`, red: "boton", cable: "marron", etiqueta: `B${letra}-2` },
+        {
+          de: `${p.diodo}.anodo`,
+          a: `${p.carga}.menos`,
+          red: "carga",
+          cable: "violeta",
+          etiqueta: `${etiquetaDiodo}-A`,
+          nota: {
+            rele: `El ánodo al «−» ${quien}, que es el borne NO del relé.`,
+            ssr: `El ánodo al «−» ${quien}, que es la salida + del SSR.`,
+            mosfet: `El ánodo al «−» ${quien}, que es el drenador del MOSFET.`,
+          }[montajeDe(s)],
+        },
       );
+      continue;
     }
-  }
 
-  // Ventilador, con su diodo en antiparalelo.
-  if (salidas.ventilador.instalada) {
-    const { pwm, canal } = salidas.ventilador;
-    conmutar(
-      "ventilador",
-      "V",
-      "ventilador",
-      "ventilador",
-      pwm ? " · PWM" : "",
-      pwm ? `${NOTA_PUERTA} Señal PWM de 25 kHz${typeof canal === "number" ? ` (canal LEDC ${canal})` : ""}: regula la potencia del ventilador.` : NOTA_PUERTA,
-    );
-    componentes.push(
-      {
-        id: "ventilador",
-        tipo: "ventilador",
-        nombre: "Ventilador",
-        detalle: "50 mm, 5 V",
-        bornes: [
-          { id: "mas", rotulo: "+" },
-          { id: "menos", rotulo: "−" },
-        ],
-      },
-      {
-        id: "diodo",
-        tipo: "diodo",
-        nombre: "Diodo",
-        detalle: "1N5819 (Schottky)",
-        bornes: [
-          { id: "catodo", rotulo: "cátodo (raya)" },
-          { id: "anodo", rotulo: "ánodo" },
-        ],
-      },
-    );
-    conexiones.push(
-      { de: "borna_5v.v5", a: "ventilador.mas", red: "5v", cable: "rojo", etiqueta: "5V-V", nota: NOTA_USB },
-      {
-        de: "diodo.catodo",
-        a: "ventilador.mas",
-        red: "5v",
-        cable: "rojo",
-        etiqueta: "DI-K",
-        nota: "Diodo en antiparalelo con el motor: el cátodo (la raya) al +5 V.",
-      },
-      {
-        de: "diodo.anodo",
-        a: "ventilador.menos",
-        red: "carga",
-        cable: "violeta",
-        etiqueta: "DI-A",
-        nota: {
-          rele: "El ánodo al «−» del ventilador, que es el borne NO del relé.",
-          ssr: "El ánodo al «−» del ventilador, que es la salida + del SSR.",
-          mosfet: "El ánodo al «−» del ventilador, que es el drenador del MOSFET.",
-        }[montajeDe(salidas.ventilador)],
-      },
-    );
-  }
-
-  if (salidas.calentador.instalada) {
-    conmutar("calentador", "C", "calentador", "calentador");
+    // Carga resistiva (calentador, luz): solo su conmutador y su +.
+    conmutar(s, p);
     componentes.push({
-      id: "calentador",
-      tipo: "calentador",
-      nombre: "Calentador",
-      detalle: "2 almohadillas en paralelo",
+      id: p.carga,
+      tipo: tipoCarga,
+      nombre: nombreCarga,
+      detalle: dibujo.detalle,
       bornes: [
         { id: "mas", rotulo: "+" },
         { id: "menos", rotulo: "−" },
       ],
     });
-    conexiones.push(
-      {
-        de: "borna_5v.v5",
-        a: "calentador.mas",
-        red: "5v",
-        cable: "rojo",
-        etiqueta: "5V-C",
-        nota: "Sin el mando de niveles, si lo trae. Es la carga que más consume: cable grueso y corto.",
-      },
-    );
+    conexiones.push(mas(s, p, NOTA_MAS[carga.id] ?? ""));
   }
 
   // Sensor opcional de nivel del depósito: un interruptor de flotador, sin polaridad, entre
   // una entrada con la resistencia interna a positivo y masa.
   if (conFlotador) {
-    bornesEsp.push(borneGpio("deposito", "PIN_NIVEL_DEPOSITO"), { id: "gnd_deposito", rotulo: "GND" });
+    bornesEsp.push(borneSensor("deposito", "PIN_NIVEL_DEPOSITO"), { id: "gnd_deposito", rotulo: "GND" });
     componentes.push({
       id: "flotador",
       tipo: "flotador",
@@ -640,7 +945,7 @@ export function esquemaDe(configuracion: Configuracion): Esquema {
   if (conSonda) {
     bornesEsp.push(
       { id: "v3_sustrato", rotulo: "3V3" },
-      borneGpio("sustrato", "PIN_SONDA_SUSTRATO"),
+      borneSensor("sustrato", "PIN_SONDA_SUSTRATO"),
       { id: "gnd_sustrato", rotulo: "GND" },
     );
     componentes.push(
@@ -715,13 +1020,14 @@ export function esquemaDe(configuracion: Configuracion): Esquema {
   }
 
   // Alimentación de las cargas: fuente, fusible, bornas de reparto y condensador.
+  const presupuesto = presupuestoDe(configuracion);
   bornesEsp.push({ id: "gnd", rotulo: "GND" });
   componentes.push(
     {
       id: "fuente",
       tipo: "fuente",
       nombre: "Fuente de 5 V",
-      detalle: "cargas: ≥ 3 A, mejor 4 A",
+      detalle: `cargas: ${textoFuente(presupuesto.fuente5)}`,
       bornes: [
         { id: "mas", rotulo: "+5 V" },
         { id: "gnd", rotulo: "GND" },
@@ -731,7 +1037,7 @@ export function esquemaDe(configuracion: Configuracion): Esquema {
       id: "fusible",
       tipo: "fusible",
       nombre: "Fusible",
-      detalle: "4 A, o polifusible",
+      detalle: `${textoFusible(presupuesto.fuente5)}, o polifusible`,
       bornes: [
         { id: "entrada", rotulo: "entra" },
         { id: "salida", rotulo: "sale" },
@@ -780,6 +1086,52 @@ export function esquemaDe(configuracion: Configuracion): Esquema {
     },
   );
 
+  // Con alguna carga de 12 V, una segunda fuente con su fusible y su borna, y la masa común.
+  if (presupuesto.fuente12) {
+    componentes.push(
+      {
+        id: "fuente_12v",
+        tipo: "fuente",
+        nombre: "Fuente de 12 V",
+        detalle: `cargas: ${textoFuente(presupuesto.fuente12)}`,
+        bornes: [
+          { id: "mas", rotulo: "+12 V" },
+          { id: "gnd", rotulo: "GND" },
+        ],
+      },
+      {
+        id: "fusible_12v",
+        tipo: "fusible",
+        nombre: "Fusible 12 V",
+        detalle: `${textoFusible(presupuesto.fuente12)}, o polifusible`,
+        bornes: [
+          { id: "entrada", rotulo: "entra" },
+          { id: "salida", rotulo: "sale" },
+        ],
+      },
+      { id: "borna_12v", tipo: "borna", nombre: "Borna +12 V", detalle: "reparto", bornes: [{ id: "v12", rotulo: "+12 V" }] },
+    );
+    conexiones.push(
+      {
+        de: "fuente_12v.mas",
+        a: "fusible_12v.entrada",
+        red: "12v",
+        cable: "rojo",
+        etiqueta: "12V-F",
+        nota: "El fusible, justo después de la fuente de 12 V. Nada de 12 V toca el ESP32 ni la borna de +5 V.",
+      },
+      { de: "fusible_12v.salida", a: "borna_12v.v12", red: "12v", cable: "rojo", etiqueta: "12V-E" },
+      {
+        de: "fuente_12v.gnd",
+        a: "borna_gnd.gnd",
+        red: "gnd",
+        cable: "negro",
+        etiqueta: "GND-F12",
+        nota: "La masa de la fuente de 12 V, a la misma borna GND: masa común con el ESP32 y la fuente de 5 V.",
+      },
+    );
+  }
+
   componentes.unshift({
     id: "esp32",
     tipo: "esp32",
@@ -796,4 +1148,12 @@ export function buscarBorne(e: Esquema, extremo: string): { componente: Componen
   const componente = e.componentes.find((c) => c.id === idComponente);
   const borne = componente?.bornes.find((b) => b.id === idBorne);
   return componente && borne ? { componente, borne } : null;
+}
+
+/** Los `id` de los componentes de una salida en el esquema (los que existan). */
+export function componentesDeSalida(e: Esquema, id: string): string[] {
+  const p = piezasDeSalidas(e.configuracion).get(id);
+  if (!p) return [];
+  const ids = [p.conmutador, p.carga, p.disco, p.contacto, p.diodo];
+  return ids.filter((x) => e.componentes.some((c) => c.id === x));
 }

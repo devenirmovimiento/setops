@@ -57,6 +57,7 @@ import { estadoCiclo } from "@/lib/ciclo";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { SeccionArranques } from "../../componentes/seccion-arranques";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
+import { SeccionFunciones } from "../../componentes/seccion-funciones";
 import { SeccionCambiosComposicion, SeccionComposicion } from "../../componentes/seccion-composicion";
 import { modeloDeEstacion } from "@/lib/api-estacion/composicion";
 import { leerPiezas, listarCambios, sincronizarConPlaca } from "@/lib/composicion";
@@ -178,6 +179,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     anotar: cultivo !== null,
     token: loPide || estacion.tiene_token,
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
+    funciones: [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado].some((x) => tieneCapacidad(estacion, x)),
   };
   const grupos = gruposDe(presentes, pagina);
   const actualizacionPendiente = actualizacionPara(estacion);
@@ -207,7 +209,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             {conexion === "desconectada" ? (
               <p className="meta">Último estado conocido, ya no es actual:</p>
             ) : null}
-            <TarjetaEstado estado={vivo.estado} consignas={c} vista="diario" />
+            <TarjetaEstado estado={vivo.estado} consignas={c} funciones={vivo.funciones} vista="diario" />
           </div>
         ) : null}
 
@@ -242,7 +244,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
               <p className="meta">Último estado conocido, ya no es actual:</p>
             ) : null}
             {/* Todo: las medidas derivadas (punto de rocío, VPD) y el pie con el diagnóstico de la placa. */}
-            <TarjetaEstado estado={vivo.estado} consignas={c} vista="profundo" />
+            <TarjetaEstado estado={vivo.estado} consignas={c} funciones={vivo.funciones} vista="profundo" />
           </div>
         ) : (
           <Vacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</Vacio>
@@ -610,6 +612,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       );
     },
 
+    // Lo lee el recolector (como las consignas): no pregunta a la placa.
+    funciones: () => (
+      <SeccionFunciones estacion={estacion} estado={vivo.estado ?? null} funciones={vivo.funciones} consignas={c} />
+    ),
+
     // La composición pregunta a la placa (con las mismas cachés que «Instalación» y la ficha)
     // y apunta lo que haya cambiado sin pasar por la web.
     piezas: async () => {
@@ -633,6 +640,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           estado={vivo.estado ?? null}
           piezas={leerPiezas(estacion.id)}
           {...(ajustes?.ventilador_potencia_pct !== undefined ? { potenciaVentilador: ajustes.ventilador_potencia_pct } : {})}
+          {...(ajustes?.deposito_sensor !== undefined ? { depositoSensor: ajustes.deposito_sensor } : {})}
         />
       );
     },

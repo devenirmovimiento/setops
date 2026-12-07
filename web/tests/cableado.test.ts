@@ -6,7 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CARPETA_ESQUEMAS, archivosEsquemas } from "../src/lib/cableado/archivos";
-import { GPIO, I2C, VARIANTES, buscarBorne, esVariante, esquema, type Variante } from "../src/lib/cableado/datos";
+import { GPIO, I2C, VARIANTES, buscarBorne, configuracionDe, esVariante, esquema, type Variante } from "../src/lib/cableado/datos";
+import { modeloDeFabrica } from "../src/lib/api-estacion/composicion";
 import { COLORES, COLORES_CABLE, esquemaSvg } from "../src/lib/cableado/svg";
 import { conexionesMarkdown, tablaConexiones } from "../src/lib/cableado/tabla";
 import { leerEstilos } from "./hojas";
@@ -33,6 +34,22 @@ describe("datos del cableado", () => {
     const firmware = pinesDelFirmware();
     expect(firmware.size).toBeGreaterThanOrEqual(Object.keys(GPIO).length);
     expect(pinesDistintos(firmware)).toEqual([]);
+  });
+
+  it("la composición de fábrica (preajustes y la copia de la API) usa los pines de config.h", () => {
+    const firmware = pinesDelFirmware();
+    const constante = { atomizador_a: "PIN_ATOMIZADOR_A", atomizador_b: "PIN_ATOMIZADOR_B", ventilador: "PIN_VENTILADOR", calentador: "PIN_CALENTADOR" } as const;
+    for (const v of IDS) {
+      for (const s of configuracionDe(v).salidas) expect(s.pin, `${v}: ${s.id}`).toBe(firmware.get(constante[s.id as keyof typeof constante]));
+    }
+    const pulso = configuracionDe("atomizador-por-pulso").salidas;
+    expect(pulso.slice(0, 2).map((s) => s.pinPulso)).toEqual([firmware.get("PIN_BOTON_ATOMIZADOR_A"), firmware.get("PIN_BOTON_ATOMIZADOR_B")]);
+    // La composición de fábrica que copian la web y el simulador (api-estacion/composicion.ts).
+    const fabrica = modeloDeFabrica();
+    for (const s of fabrica.salidas) expect(s.pin, s.id).toBe(firmware.get(constante[s.id as keyof typeof constante]));
+    expect([fabrica.sda, fabrica.scl, fabrica.deposito, fabrica.sustrato]).toEqual(
+      ["PIN_I2C_SDA", "PIN_I2C_SCL", "PIN_NIVEL_DEPOSITO", "PIN_SONDA_SUSTRATO"].map((n) => firmware.get(n)),
+    );
   });
 
   it("detecta un pin cambiado o quitado en config.h", () => {
@@ -158,6 +175,7 @@ describe("datos del cableado", () => {
     expect(pines("atomizador-por-pulso")).toEqual([18, 19, 21, 22, 25, 26, 27]);
     expect(pines("sensor-deposito")).toEqual([21, 22, 25, 26, 27, 32]);
     expect(pines("sonda-sustrato")).toEqual([4, 21, 22, 25, 26, 27]);
+    expect(pines("con-reles-ky019")).toEqual([21, 22, 25, 26, 27, 33]);
     expect(esquema("base").componentes.some((c) => c.tipo === "calentador")).toBe(false);
     expect(esquema("con-calentador").componentes.some((c) => c.tipo === "calentador")).toBe(true);
     expect(esquema("atomizador-por-pulso").componentes.filter((c) => c.tipo === "contacto")).toHaveLength(2);
@@ -170,7 +188,8 @@ describe("datos del cableado", () => {
     for (const id of IDS) {
       const e = esquema(id);
       const tipos = e.componentes.map((c) => c.tipo);
-      expect(tipos.filter((t) => t === "mosfet")).toHaveLength(id === "con-calentador" ? 4 : 3);
+      expect(tipos.filter((t) => t === "mosfet")).toHaveLength(id === "con-calentador" ? 4 : id === "con-reles-ky019" ? 0 : 3);
+      expect(tipos.filter((t) => t === "rele")).toHaveLength(id === "con-reles-ky019" ? 4 : 0);
       for (const t of ["fuente", "fusible", "condensador", "diodo", "ventilador"]) expect(tipos).toContain(t);
       // Los sensores van a 3V3, nunca a la borna de 5 V.
       for (const c of e.conexiones.filter((x) => x.a.endsWith(".vin"))) expect(c.de).toBe("esp32.v3");
@@ -299,7 +318,15 @@ describe("docs/esquemas/", () => {
     const carpeta = path.join(RAIZ, CARPETA_ESQUEMAS);
     const archivos = archivosEsquemas();
     expect(archivos.map((a) => a.nombre).sort()).toEqual(
-      ["atomizador-por-pulso.svg", "base.svg", "con-calentador.svg", "conexiones.md", "sensor-deposito.svg", "sonda-sustrato.svg"].sort(),
+      [
+        "atomizador-por-pulso.svg",
+        "base.svg",
+        "con-calentador.svg",
+        "con-reles-ky019.svg",
+        "conexiones.md",
+        "sensor-deposito.svg",
+        "sonda-sustrato.svg",
+      ].sort(),
     );
     for (const { nombre, contenido } of archivos) {
       const ruta = path.join(carpeta, nombre);

@@ -19,7 +19,7 @@ import {
   mensajeErrorComposicion,
   textoDetalle,
 } from "@/lib/composicion-formulario";
-import { cambioDeModelo, combinarModelo, modeloDeEstacion } from "@/lib/api-estacion/composicion";
+import { cambioDeModelo, combinarModelo, erroresRellenadoSinFlotador, modeloDeEstacion } from "@/lib/api-estacion/composicion";
 import { piezaCatalogo } from "@/lib/componentes/catalogo";
 import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
@@ -46,6 +46,8 @@ import {
   type ComposicionEstacion,
   type Consignas,
   type DetalleError,
+  type FuncionesEstacion,
+  type EstadoRellenado,
 } from "@/lib/api-estacion/tipos";
 import {
   calibracionIncierta,
@@ -84,6 +86,16 @@ import {
   tieneCapacidad,
 } from "@/lib/estaciones";
 import { revisarCiclos, volverAlCiclo } from "@/lib/ciclo";
+import { combinarFunciones } from "@/lib/api-estacion/funciones";
+import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
+import {
+  GRUPOS_FUNCION,
+  leerGrupoFunciones,
+  mensajeDeDetalleFunciones,
+  resumenLuz,
+  type GrupoFuncion,
+  type ValoresFunciones,
+} from "@/lib/funciones-formulario";
 import {
   anotarCalibracionCo2,
   anotarEvento,
@@ -552,8 +564,11 @@ export async function cambiarComposicion(
     const actual = modeloDeEstacion(leida);
     const pedido = leerFormularioCompleto(datos, actual);
     if (!pedido) return respuesta(false, `${nada}: falta decir qué conmuta alguna salida.`);
-    const alcance = alcanceDe(estacion.capacidades, leida);
     const cambio = cambioDeModelo(actual, pedido.modelo);
+    // Una bomba de rellenado que se monta exige el flotador: se mira el ajuste antes de mandarla.
+    const montaBomba = cambio !== null && erroresRellenadoSinFlotador(actual, pedido.modelo).length > 0;
+    const depositoSensor = montaBomba ? (await cliente.ajustes()).deposito_sensor === true : undefined;
+    const alcance = alcanceDe(estacion.capacidades, leida, depositoSensor);
     // Validación espejo: lo que la estación rechazaría no se le manda.
     if (cambio) {
       const r = combinarModelo(actual, cambio, alcance);
@@ -1037,6 +1052,12 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
     );
   } catch (e) {
     if (e instanceof ErrorEstacion) {
+      if (e.codigo === "rellenado_bloqueado") {
+        return respuesta(
+          false,
+          `${nada}: la bomba de rellenado está bloqueada. Revisa el depósito y el flotador y rearmala en Configuración («Luz, aire y bomba») antes de probarla.`,
+        );
+      }
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
       return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
     }
@@ -1240,4 +1261,183 @@ export async function guardarTokenEstacion(
       ? `Token guardado: «${estacion.nombre}» lo acepta.`
       : `Token guardado. «${estacion.nombre}» no lo pide ahora mismo; se usará cuando lo pida.`,
   );
+}
+
+export interface EstadoAccionFunciones {
+  ok: boolean;
+  mensaje: string;
+  errores: ErrorCampo[];
+  /** Los parámetros que quedan en la estación tras un cambio aplicado. */
+  funciones?: FuncionesEstacion;
+  marca: number;
+}
+
+const CAPACIDAD_DE_GRUPO: Record<GrupoFuncion, string> = {
+  luz: CAPACIDADES.luz,
+  recirculacion: CAPACIDADES.recirculacion,
+  rellenado: CAPACIDADES.rellenado,
+};
+
+const NOMBRE_GRUPO: Record<GrupoFuncion, string> = {
+  luz: "el horario de la luz",
+  recirculacion: "la recirculación",
+  rellenado: "la bomba de rellenado",
+};
+
+/** Los valores del formulario de un grupo, en texto, como los escribe la persona. */
+function valoresGrupo(grupo: GrupoFuncion, datos: FormData): ValoresFunciones[GrupoFuncion] {
+  const t = (k: string) => String(datos.get(k) ?? "");
+  if (grupo === "luz") return { encender: t("encender"), apagar: t("apagar") };
+  if (grupo === "recirculacion") return { periodo_min: t("periodo_min"), duracion_s: t("duracion_s"), con_niebla: datos.get("con_niebla") !== null };
+  return { max_s: t("max_s"), pausa_min: t("pausa_min"), dia_max: t("dia_max") };
+}
+
+/**
+ * Cambia el horario de la luz, la recirculación o la bomba de rellenado (`PUT /api/funciones`,
+ * grupo `grupo`). Como las consignas: solo manda lo que la persona ha tocado respecto a lo que
+ * vio (`original`), lo valida antes contra lo que tiene ahora la estación (y, la
+ * recirculación, contra el tiempo máximo del ventilador de sus consignas) y la estación vuelve
+ * a validarlo todo o nada. No reinicia nada.
+ */
+export async function cambiarFunciones(
+  _previo: EstadoAccionFunciones | null,
+  datos: FormData,
+): Promise<EstadoAccionFunciones> {
+  await exigirSesion();
+  const fallo = (mensaje: string, detalles: DetalleError[] = []): EstadoAccionFunciones => ({
+    ok: false,
+    mensaje,
+    errores: detalles.map((d) => ({ campo: d.campo, mensaje: mensajeDeDetalleFunciones(d) })),
+    marca: Date.now(),
+  });
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return fallo("Esa estación ya no está dada de alta.");
+  const grupo = String(datos.get("grupo") ?? "") as GrupoFuncion;
+  if (!GRUPOS_FUNCION.includes(grupo)) return fallo("No se ha cambiado nada: la petición no vale.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return fallo(`No se ha cambiado nada: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDAD_DE_GRUPO[grupo])) {
+    return fallo(`El firmware de esta estación no tiene ${NOMBRE_GRUPO[grupo]}: actualízalo.`);
+  }
+
+  let vistos: FuncionesEstacion;
+  try {
+    vistos = JSON.parse(String(datos.get("original") ?? "")) as FuncionesEstacion;
+    if (typeof vistos?.[grupo] !== "object") throw new Error("original no válido");
+  } catch {
+    return fallo("El formulario está incompleto; recarga la página.");
+  }
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const consignas = grupo === "recirculacion" ? await cliente.consignas() : null;
+    const maxVentilador = consignas?.tiempos_maximos.ventilador_s ?? null;
+    const leido = leerGrupoFunciones(grupo, valoresGrupo(grupo, datos), vistos, maxVentilador);
+    if (!leido.ok) return fallo("Revisa los campos marcados; no se ha cambiado nada.", leido.detalles);
+    if (!leido.cambio[grupo]) return { ok: true, mensaje: "No has cambiado nada.", errores: [], marca: Date.now() };
+
+    // Validación espejo contra lo que tiene ahora (otro cambio pudo llegar entretanto).
+    const actuales = await cliente.funciones();
+    const previa = combinarFunciones(actuales, leido.cambio, maxVentilador ?? Number.MAX_SAFE_INTEGER);
+    if (!previa.ok) return fallo("Hay parámetros que no valen; no se ha cambiado nada.", previa.detalles);
+    const nuevas = await cliente.cambiarFunciones(leido.cambio);
+    recolector().anotarFunciones(estacion.id, nuevas);
+    const resumen =
+      grupo === "luz"
+        ? `luz ${resumenLuz(nuevas.luz)}`
+        : grupo === "recirculacion"
+          ? `recirculación ${nuevas.recirculacion.duracion_s} s cada ${nuevas.recirculacion.periodo_s / 60} min${nuevas.recirculacion.con_niebla ? " y mientras nebuliza" : ""}`
+          : `bomba de rellenado: ${nuevas.rellenado.max_s} s como mucho, ${nuevas.rellenado.pausa_s / 60} min entre llenados, ${nuevas.rellenado.rellenados_dia_max} al día`;
+    try {
+      anotarEvento(estacion.id, {
+        tipo: "funciones",
+        gravedad: "info",
+        mensaje: `Cambiado desde la web: ${resumen}`,
+        datos: { grupo, anterior: actuales[grupo], nuevo: nuevas[grupo] },
+      });
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el cambio de funciones: ${(e as Error).message}`);
+    }
+    revalidarPaneles();
+    return { ok: true, mensaje: `Guardado en «${estacion.nombre}»: ${resumen}. Se aplica ya, sin reiniciar.`, errores: [], funciones: nuevas, marca: Date.now() };
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      if (e.codigo === "funcion_invalida") return fallo(`La estación ha rechazado el cambio: ${e.message}`, e.detalles);
+      return fallo(`No se ha podido cambiar ${NOMBRE_GRUPO[grupo]}: ${e.message}. La estación sigue como estaba.`);
+    }
+    console.error(e);
+    return fallo("No se ha cambiado nada por un error de la web.");
+  }
+}
+
+export interface EstadoAccionRearme {
+  ok: boolean;
+  mensaje: string;
+  rellenado?: EstadoRellenado;
+  marca: number;
+}
+
+/**
+ * Rearma la bomba de rellenado bloqueada (`POST /api/rellenado/rearmar`). Antes mira el estado
+ * de la estación: sin flotador activado no se rearma (la bomba no se encendería y no se ve el
+ * nivel), y si no está bloqueada no hace nada. Deja un evento con la causa del bloqueo.
+ */
+export async function rearmarBomba(_previo: EstadoAccionRearme | null, datos: FormData): Promise<EstadoAccionRearme> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string, rellenado?: EstadoRellenado): EstadoAccionRearme => ({
+    ok,
+    mensaje,
+    ...(rellenado ? { rellenado } : {}),
+    marca: Date.now(),
+  });
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `No se ha rearmado: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.rellenado)) {
+    return respuesta(false, "El firmware de esta estación no tiene bomba de rellenado: actualízalo.");
+  }
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    // El flotador primero: sin él la bomba no se enciende y nadie vería el nivel.
+    const estado = await cliente.estado();
+    if (!estado.rellenado) return respuesta(false, "No se ha rearmado: la caja no tiene una bomba de rellenado montada.");
+    const deposito = estado.sensores.deposito;
+    if (!deposito?.instalado) {
+      return respuesta(
+        false,
+        "No se ha rearmado: el flotador del depósito no está activado (Instalación). Sin él la bomba no se enciende; actívalo y comprueba que lee bien antes de rearmar.",
+      );
+    }
+    if (estado.rellenado.estado !== "bloqueada") {
+      return respuesta(true, `La bomba de «${estacion.nombre}» no está bloqueada: no hay nada que rearmar.`, estado.rellenado);
+    }
+    const causa = estado.rellenado.causa;
+    const rellenado = await cliente.rearmarRellenado();
+    try {
+      anotarEvento(estacion.id, {
+        tipo: "rellenado_rearme",
+        gravedad: "aviso",
+        mensaje: `Bomba de rellenado rearmada desde la web (estaba bloqueada: ${textoCausaBloqueo(causa)})`,
+        datos: { causa, flotador_con_agua: deposito.ok },
+      });
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el rearme de la bomba: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    const espera = rellenado.espera_s > 0 ? ` Espera ${Math.ceil(rellenado.espera_s / 60)} min desde el bloqueo antes de volver a llenar.` : "";
+    return respuesta(
+      true,
+      deposito.ok === false
+        ? `Bomba de «${estacion.nombre}» rearmada. El flotador dice que falta agua: volverá a llenar en cuanto pueda; vigílala.${espera}`
+        : `Bomba de «${estacion.nombre}» rearmada: llenará la próxima vez que el flotador diga que falta agua.${espera}`,
+      rellenado,
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) return respuesta(false, `No se ha podido rearmar: ${e.message}. La bomba sigue bloqueada.`);
+    console.error(e);
+    return respuesta(false, "No se ha rearmado por un error de la web.");
+  }
 }

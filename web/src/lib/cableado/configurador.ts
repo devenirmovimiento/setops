@@ -1,0 +1,397 @@
+// El configurador de /cableado: una caja elegida pieza a pieza, con su estado en la URL
+// (formulario GET, sin JavaScript), validada con las mismas reglas que la composición de la
+// placa (src/lib/api-estacion/composicion.ts: tabla de pines de la DevKit, 10 salidas, 4 con
+// PWM) y convertida en la `Configuracion` que dibujan el esquema, la lista de materiales y
+// los pasos. También saca la configuración de una estación dada de alta (de su
+// `GET /api/composicion`, sus ajustes y las piezas que la web tiene apuntadas), que usan
+// «Partir de mi estación» y el «Armado» de la subsección «Composición». Sin React.
+//
+// Parámetros (todos opcionales; sin ninguno, el preajuste «Base»):
+//   preajuste=<variante>        una configuración de VARIANTES (también `variante=`, el de antes)
+//   n=<salidas>                 cuántas salidas hay (4 a 10); las cuatro primeras, las de siempre
+//   i<k>  id de la salida añadida k (las de siempre no lo llevan)
+//   f<k>  función de la salida añadida k
+//   c<k>  carga (pieza del catálogo)          m<k>  conmutador (pieza del catálogo)
+//   p<k>  GPIO                                u<k>  GPIO del pulso (atomizador por pulso)
+//   x3=1  el calentador está montado (con e=1, si falta, no lo está)
+//   fl=1, so=1                  flotador del depósito y sonda del sustrato
+//   pd, ps, sda, scl            sus GPIO y los del bus I²C
+//   e=1                         lo manda el formulario: una casilla que falta es «no»
+//   accion=anadir&nueva=<funcion>, accion=quitar-<k>   añadir o quitar una salida añadida
+
+import {
+  MAX_PWM,
+  MAX_SALIDAS,
+  PINES_FABRICA,
+  modeloDeEstacion,
+  modeloDeFabrica,
+  pinesLibres,
+  usosPin,
+  validarUsosPin,
+  idSalidaValido,
+  esFuncionConocida,
+  type ModeloComposicion,
+} from "@/lib/api-estacion/composicion";
+import {
+  FUNCIONES_SALIDA,
+  IDS_ACTUADOR,
+  esIdFijo,
+  nombreSalida,
+  type Ajustes,
+  type ComposicionEstacion,
+  type FuncionConocida,
+} from "@/lib/api-estacion/tipos";
+import { PIEZAS_CONMUTADOR, piezaCarga, piezaConmutador, piezaDe } from "@/lib/componentes/catalogo";
+import type { PiezaMontada } from "@/lib/composicion";
+import {
+  CARGA_POR_DEFECTO,
+  VARIANTES,
+  configuracionDe,
+  esVariante,
+  pinSensor,
+  type Configuracion,
+  type PinSensor,
+  type SalidaDeCaja,
+  type Variante,
+} from "./datos";
+
+export type Parametros = Record<string, string | string[] | undefined>;
+
+/** Un error de un campo del formulario: `campo` es el `name` del control. */
+export interface ErrorCampo {
+  campo: string;
+  mensaje: string;
+}
+
+export interface EstadoConfigurador {
+  configuracion: Configuracion;
+  /** El preajuste elegido, si la configuración es exactamente uno. */
+  preajuste: Variante | null;
+  errores: ErrorCampo[];
+  /** Lo que no impide montarla pero conviene saber. */
+  avisos: string[];
+}
+
+const uno = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
+
+function entero(v: string | undefined): number | null {
+  if (v === undefined || v.trim() === "" || !/^\d{1,2}$/.test(v.trim())) return null;
+  return Number(v.trim());
+}
+
+/** El id de una salida añadida nueva para esa función: `luz`, `bomba`, `atomizador_c`, `ventilador_2`… */
+export function idNuevo(funcion: FuncionConocida, usados: readonly string[]): string {
+  const bases: Record<FuncionConocida, string[]> = {
+    humedad: ["atomizador_c", "atomizador_d", "atomizador_e", "atomizador_f", "atomizador_g", "atomizador_h"],
+    extraccion: ["ventilador_2", "ventilador_3", "ventilador_4", "ventilador_5", "ventilador_6", "ventilador_7"],
+    calor: ["calentador_2", "calentador_3", "calentador_4", "calentador_5", "calentador_6", "calentador_7"],
+    luz: ["luz", "luz_2", "luz_3", "luz_4", "luz_5", "luz_6"],
+    recirculacion: ["recirculacion", "recirculacion_2", "recirculacion_3", "recirculacion_4", "recirculacion_5", "recirculacion_6"],
+    rellenado: ["bomba", "bomba_2", "bomba_3", "bomba_4", "bomba_5", "bomba_6"],
+  };
+  return bases[funcion].find((id) => !usados.includes(id))!;
+}
+
+/** El modelo de composición de la placa que corresponde a una configuración (para validar sus pines). */
+export function modeloDeConfiguracion(c: Configuracion): ModeloComposicion {
+  return {
+    salidas: c.salidas.map((s) => ({
+      id: s.id,
+      funcion: s.funcion,
+      conmutador: s.conmutador,
+      activoBajo: s.activoBajo,
+      pin: s.pin,
+      pinPulso: s.funcion === "humedad" ? s.pinPulso : null,
+      instalada: s.instalada,
+    })),
+    deposito: pinSensor(c, "PIN_NIVEL_DEPOSITO"),
+    sustrato: pinSensor(c, "PIN_SONDA_SUSTRATO"),
+    sda: pinSensor(c, "PIN_I2C_SDA"),
+    scl: pinSensor(c, "PIN_I2C_SCL"),
+  };
+}
+
+/** El `name` del control del formulario para un campo de la API (`salidas.<id>.pin` → `p4`). */
+function campoDeApi(c: Configuracion, campoApi: string): string {
+  const m = /^salidas\.([^.]+)\.(pin|pin_pulso)$/.exec(campoApi);
+  if (m) {
+    const k = c.salidas.findIndex((s) => s.id === m[1]);
+    return `${m[2] === "pin" ? "p" : "u"}${k}`;
+  }
+  return (
+    { "sensores.deposito.pin": "pd", "sensores.sustrato.pin": "ps", "i2c.sda": "sda", "i2c.scl": "scl" } as Record<string, string>
+  )[campoApi] ?? campoApi;
+}
+
+/** Lo que no deja montar la caja con esa configuración, con las reglas de la placa. */
+export function validarConfiguracion(c: Configuracion): ErrorCampo[] {
+  const errores: ErrorCampo[] = [];
+  if (c.salidas.length > MAX_SALIDAS) errores.push({ campo: "n", mensaje: `Como mucho ${MAX_SALIDAS} salidas en una placa.` });
+  const legible = (t: string) =>
+    t
+      .replace(/salidas\.([^.]+)\.pin_pulso/g, (_, id: string) => `el pulso de «${nombreSalida(id)}»`)
+      .replace(/salidas\.([^.]+)\.pin/g, (_, id: string) => `«${nombreSalida(id)}»`)
+      .replace("sensores.deposito.pin", "el flotador (aunque la caja no lo lleve, la placa le guarda su pin)")
+      .replace("sensores.sustrato.pin", "la sonda (aunque la caja no la lleve, la placa le guarda su pin)")
+      .replace("i2c.sda", "el SDA del bus")
+      .replace("i2c.scl", "el SCL del bus");
+  for (const e of validarUsosPin(usosPin(modeloDeConfiguracion(c)))) {
+    errores.push({ campo: campoDeApi(c, e.campo), mensaje: `GPIO no válido: ${legible(e.motivo)}.` });
+    // Un pin repetido se marca también en el otro campo: quien lo ha cambiado puede ser cualquiera de los dos.
+    const otro = /ya lo usa (\S+)$/.exec(e.motivo)?.[1];
+    if (otro) errores.push({ campo: campoDeApi(c, otro), mensaje: `GPIO repetido: también lo usa ${legible(e.campo)}.` });
+  }
+  const pwm = c.salidas.filter((s) => s.pwm).length;
+  if (pwm > MAX_PWM) errores.push({ campo: "n", mensaje: `Como mucho ${MAX_PWM} salidas regulables por PWM.` });
+  c.salidas.forEach((s, k) => {
+    const carga = piezaCarga(s.carga);
+    if (carga?.pines === "salida_y_pulso" && s.pinPulso === null) {
+      errores.push({ campo: `u${k}`, mensaje: "Un atomizador por pulso necesita el GPIO del contacto de su botón." });
+    }
+    if (s.funcion === "rellenado" && s.instalada && !c.flotador) {
+      errores.push({ campo: "fl", mensaje: "La bomba de rellenado exige el flotador del depósito: es lo que la para." });
+    }
+  });
+  return errores;
+}
+
+/** Avisos de una configuración que se puede montar. */
+export function avisosDe(c: Configuracion): string[] {
+  const avisos: string[] = [];
+  const nuevas = c.salidas.filter((s) => !esIdFijo(s.id));
+  if (nuevas.some((s) => s.funcion === "luz" || s.funcion === "recirculacion" || s.funcion === "rellenado")) {
+    avisos.push("La luz, la recirculación y la bomba de rellenado piden el firmware 0.21.0 o posterior (sus capacidades «luz», «recirculacion» y «rellenado»).");
+  } else if (nuevas.length > 0) {
+    avisos.push("Las salidas añadidas piden el firmware 0.21.0 o posterior (capacidad «salidas_extra»).");
+  }
+  if (c.salidas.some((s) => s.pin === 14)) {
+    avisos.push("El GPIO 14 emite una señal al arrancar según la bibliografía: un relé en él puede hacer clic en cada arranque (sin confirmar en la placa).");
+  }
+  if (c.salidas.some((s) => s.conmutador === "sin_declarar" && s.instalada)) {
+    avisos.push("Hay salidas sin declarar: se dibujan con un MOSFET, o con un relé si son activas a nivel bajo. Declara lo que montes en la subsección «Composición» de la estación.");
+  }
+  if (c.salidas.some((s) => s.funcion === "extraccion" && s.instalada && s.conmutador === "rele")) {
+    avisos.push("Un ventilador en un relé gira siempre al 100 %: la potencia del ventilador no se puede bajar.");
+  }
+  return avisos;
+}
+
+/** La salida que sale de una pieza de conmutador del catálogo. */
+function conConmutador(s: SalidaDeCaja, idPieza: string | undefined): SalidaDeCaja {
+  const pieza = idPieza ? piezaConmutador(idPieza) : undefined;
+  if (!pieza) return s;
+  return { ...s, conmutador: pieza.conmutador, activoBajo: pieza.activoBajo, modulo: pieza.id };
+}
+
+/** El estado del configurador que dicen los parámetros de la URL (sin aplicar `accion`). */
+export function leerConfigurador(parametros: Parametros): EstadoConfigurador {
+  const p = (nombre: string) => uno(parametros[nombre]);
+  const pedido = p("preajuste") ?? p("variante");
+  const n = entero(p("n"));
+  if (n === null) {
+    const preajuste: Variante = esVariante(pedido) ? pedido : "base";
+    const configuracion = configuracionDe(preajuste);
+    return { configuracion, preajuste, errores: [], avisos: avisosDe(configuracion) };
+  }
+  const enviado = p("e") === "1";
+  const total = Math.min(Math.max(n, IDS_ACTUADOR.length), MAX_SALIDAS);
+  const salidas: SalidaDeCaja[] = [];
+  const usados: string[] = [...IDS_ACTUADOR];
+  for (let k = 0; k < total; k++) {
+    const fija = k < IDS_ACTUADOR.length;
+    let id: string;
+    let funcion: FuncionConocida;
+    if (fija) {
+      id = IDS_ACTUADOR[k];
+      funcion = ({ atomizador_a: "humedad", atomizador_b: "humedad", ventilador: "extraccion", calentador: "calor" } as const)[IDS_ACTUADOR[k]];
+    } else {
+      const f = p(`f${k}`);
+      funcion = esFuncionConocida(f) ? f : "luz";
+      const pedidoId = p(`i${k}`);
+      id = pedidoId && idSalidaValido(pedidoId) && !usados.includes(pedidoId) ? pedidoId : idNuevo(funcion, usados);
+      usados.push(id);
+    }
+    const pedidaCarga = piezaCarga(p(`c${k}`) ?? "");
+    const carga = pedidaCarga && pedidaCarga.funcion === funcion ? pedidaCarga.id : CARGA_POR_DEFECTO[funcion];
+    const pin = entero(p(`p${k}`)) ?? (fija ? PINES_FABRICA[id as keyof typeof PINES_FABRICA] : -1);
+    const pulso = entero(p(`u${k}`));
+    const base: SalidaDeCaja = {
+      id,
+      funcion,
+      carga,
+      conmutador: "mosfet",
+      modulo: "mosfet-modulo",
+      activoBajo: false,
+      pin,
+      pinPulso: funcion === "humedad" && piezaCarga(carga)?.pines === "salida_y_pulso" ? pulso : null,
+      instalada: id === "calentador" ? (enviado ? p("x3") === "1" : p("x3") !== "0") : true,
+      pwm: false,
+    };
+    salidas.push(conConmutador(base, p(`m${k}`) ?? "mosfet-modulo"));
+  }
+  const pines: Partial<Record<PinSensor, number>> = {};
+  const pinDe = (nombre: string, pin: PinSensor, fabrica: number) => {
+    const v = entero(p(nombre));
+    if (v !== null && v !== fabrica) pines[pin] = v;
+  };
+  pinDe("pd", "PIN_NIVEL_DEPOSITO", PINES_FABRICA.deposito);
+  pinDe("ps", "PIN_SONDA_SUSTRATO", PINES_FABRICA.sustrato);
+  pinDe("sda", "PIN_I2C_SDA", PINES_FABRICA.sda);
+  pinDe("scl", "PIN_I2C_SCL", PINES_FABRICA.scl);
+  const configuracion: Configuracion = {
+    salidas,
+    flotador: p("fl") === "1",
+    sonda: p("so") === "1",
+    ...(Object.keys(pines).length > 0 ? { pines } : {}),
+  };
+  const errores = validarConfiguracion(configuracion);
+  salidas.forEach((s, k) => {
+    if (s.pin < 0) errores.push({ campo: `p${k}`, mensaje: "Elige el GPIO de esta salida." });
+  });
+  const iguales = (v: Variante) => parametrosDe(configuracionDe(v)).toString() === parametrosDe(configuracion).toString();
+  const preajuste = VARIANTES.map((v) => v.id).find(iguales) ?? null;
+  return { configuracion, preajuste, errores, avisos: avisosDe(configuracion) };
+}
+
+/** Los parámetros de la URL que dicen esa configuración (la forma canónica). */
+export function parametrosDe(c: Configuracion): URLSearchParams {
+  const q = new URLSearchParams();
+  q.set("n", String(c.salidas.length));
+  c.salidas.forEach((s, k) => {
+    if (k >= IDS_ACTUADOR.length) {
+      q.set(`i${k}`, s.id);
+      q.set(`f${k}`, s.funcion);
+    }
+    q.set(`c${k}`, s.carga);
+    const modulo = s.modulo && piezaConmutador(s.modulo) ? s.modulo : (piezaDe(s.conmutador, s.activoBajo)?.id ?? (s.activoBajo ? "rele-activo-bajo" : "mosfet-modulo"));
+    q.set(`m${k}`, modulo);
+    if (s.pin >= 0) q.set(`p${k}`, String(s.pin));
+    if (s.pinPulso !== null) q.set(`u${k}`, String(s.pinPulso));
+    if (s.id === "calentador") q.set("x3", s.instalada ? "1" : "0");
+  });
+  if (c.flotador) q.set("fl", "1");
+  if (c.sonda) q.set("so", "1");
+  const pin = (nombre: string, p: PinSensor) => {
+    if (c.pines?.[p] !== undefined) q.set(nombre, String(c.pines[p]));
+  };
+  pin("pd", "PIN_NIVEL_DEPOSITO");
+  pin("ps", "PIN_SONDA_SUSTRATO");
+  pin("sda", "PIN_I2C_SDA");
+  pin("scl", "PIN_I2C_SCL");
+  return q;
+}
+
+/**
+ * La configuración tras la `accion` del formulario: añadir una salida de la función `nueva`
+ * (en el primer GPIO libre) o quitar una añadida. `null` si no hay acción o no vale.
+ */
+export function aplicarAccion(c: Configuracion, parametros: Parametros): Configuracion | null {
+  const accion = uno(parametros.accion);
+  if (!accion) return null;
+  if (accion === "anadir") {
+    const f = uno(parametros.nueva);
+    if (!esFuncionConocida(f) || c.salidas.length >= MAX_SALIDAS) return null;
+    const libres = pinesLibres(modeloDeConfiguracion(c));
+    const id = idNuevo(f, c.salidas.map((s) => s.id));
+    const pieza = PIEZAS_CONMUTADOR[0];
+    const nueva: SalidaDeCaja = {
+      id,
+      funcion: f,
+      carga: CARGA_POR_DEFECTO[f],
+      conmutador: pieza.conmutador,
+      modulo: pieza.id,
+      activoBajo: pieza.activoBajo,
+      pin: libres[0] ?? -1,
+      pinPulso: null,
+      instalada: true,
+      pwm: false,
+    };
+    return { ...c, salidas: [...c.salidas, nueva] };
+  }
+  const m = /^quitar-(\d+)$/.exec(accion);
+  if (m) {
+    const k = Number(m[1]);
+    if (k < IDS_ACTUADOR.length || k >= c.salidas.length) return null;
+    return { ...c, salidas: c.salidas.filter((_, i) => i !== k) };
+  }
+  return null;
+}
+
+/** Lo que la web sabe de una estación para sacar su configuración. */
+export interface DatosEstacion {
+  ajustes: Pick<Ajustes, "calentador_instalado" | "deposito_sensor" | "sonda_sustrato" | "salidas_activas_bajo"> | null;
+  composicion?: ComposicionEstacion | null;
+  piezas?: readonly PiezaMontada[];
+}
+
+export interface ConfiguracionDeEstacion {
+  configuracion: Configuracion;
+  /** Lo que no se sabe y se ha supuesto, en frases. */
+  supuestos: string[];
+}
+
+/**
+ * La configuración de una estación: su composición (o la de fábrica con su polaridad si el
+ * firmware no la tiene), con la carga y el módulo que la web tenga apuntados en sus piezas
+ * (si casan con lo que dice la placa). `null` sin ajustes ni composición: no se inventa.
+ */
+export function configuracionDeEstacion(d: DatosEstacion): ConfiguracionDeEstacion | null {
+  if (!d.ajustes && !d.composicion) return null;
+  const supuestos: string[] = [];
+  const modelo = d.composicion ? modeloDeEstacion(d.composicion) : modeloDeFabrica(undefined, d.ajustes?.salidas_activas_bajo ?? []);
+  if (!d.composicion) {
+    supuestos.push(
+      "La placa no dice su composición (firmware anterior al 0.21.0): los pines son los de fábrica y lo que conmuta cada salida sale de su polaridad.",
+    );
+  }
+  const piezas = d.piezas ?? [];
+  const pieza = (elemento: string, rol: string) => piezas.find((p) => p.elemento === elemento && p.rol === rol)?.pieza ?? null;
+  const sinDeclarar: string[] = [];
+  const salidas: SalidaDeCaja[] = [];
+  for (const s of modelo.salidas) {
+    if (!(FUNCIONES_SALIDA as readonly string[]).includes(s.funcion)) {
+      supuestos.push(`La salida «${s.id}» tiene una función que esta web no conoce (${s.funcion}): no se dibuja.`);
+      continue;
+    }
+    const funcion = s.funcion as FuncionConocida;
+    const apuntada = piezaCarga(pieza(s.id, "carga") ?? "");
+    const pulso = funcion === "humedad" && s.pinPulso !== null;
+    const carga = apuntada && apuntada.funcion === funcion && (apuntada.pines === "salida_y_pulso") === pulso ? apuntada.id : pulso ? "atomizador-pulso" : CARGA_POR_DEFECTO[funcion];
+    const modulo = piezaConmutador(pieza(s.id, "conmutador") ?? "");
+    const instalada = d.composicion?.salidas[s.id]?.instalada ?? (s.id === "calentador" ? (d.ajustes?.calentador_instalado ?? true) : s.instalada);
+    if (instalada && s.conmutador === "sin_declarar") sinDeclarar.push(s.id);
+    salidas.push({
+      id: s.id,
+      funcion,
+      carga,
+      conmutador: s.conmutador,
+      ...(modulo && modulo.conmutador === s.conmutador && modulo.activoBajo === s.activoBajo ? { modulo: modulo.id } : {}),
+      activoBajo: s.activoBajo,
+      pin: s.pin,
+      pinPulso: funcion === "humedad" ? s.pinPulso : null,
+      instalada,
+      pwm: d.composicion?.salidas[s.id]?.pwm ?? false,
+    });
+  }
+  if (sinDeclarar.length > 0) {
+    const una = sinDeclarar.length === 1;
+    const nombres = sinDeclarar.map((id) => `«${nombreSalida(id)}»`);
+    supuestos.push(
+      `${nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0]} no ${una ? "tiene" : "tienen"} declarado qué ${una ? "la" : "las"} conmuta: se ${una ? "dibuja" : "dibujan"} con un MOSFET, o con un relé si ${una ? "es activa" : "son activas"} a nivel bajo. Se declara en la subsección «Composición».`,
+    );
+  }
+  const pines: Partial<Record<PinSensor, number>> = {};
+  if (modelo.deposito !== PINES_FABRICA.deposito) pines.PIN_NIVEL_DEPOSITO = modelo.deposito;
+  if (modelo.sustrato !== PINES_FABRICA.sustrato) pines.PIN_SONDA_SUSTRATO = modelo.sustrato;
+  if (modelo.sda !== PINES_FABRICA.sda) pines.PIN_I2C_SDA = modelo.sda;
+  if (modelo.scl !== PINES_FABRICA.scl) pines.PIN_I2C_SCL = modelo.scl;
+  return {
+    configuracion: {
+      salidas,
+      flotador: d.ajustes?.deposito_sensor ?? false,
+      sonda: d.ajustes?.sonda_sustrato ?? false,
+      ...(Object.keys(pines).length > 0 ? { pines } : {}),
+    },
+    supuestos,
+  };
+}

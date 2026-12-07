@@ -18,7 +18,7 @@ import {
   esquema,
   esquemaDe,
   montajeDe,
-  type Configuracion,
+  type ConfiguracionFija as Configuracion,
   type IdSalida,
   type SalidaConfigurada,
 } from "@/lib/cableado/datos";
@@ -492,7 +492,7 @@ describe("configuración de una estación", () => {
       },
     });
     const dibujo = esquemaDePlaca(datos)!;
-    expect(dibujo.esquema.configuracion.porPulso).toBe(true);
+    expect(dibujo.esquema.configuracion.salidas.some((s) => s.pinPulso !== null)).toBe(true);
     expect(dibujo.esquema.componentes.filter((c) => c.tipo === "contacto")).toHaveLength(2);
     expect(dibujo.pinesPropios).toEqual(["GPIO 23 (de fábrica, el 19)", "GPIO 14 · PWM (de fábrica, el 27)"]);
   });

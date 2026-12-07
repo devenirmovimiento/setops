@@ -10,7 +10,7 @@ import {
   IDS_SALIDA,
   PIN_DE_SALIDA,
   esquemaDe,
-  type Configuracion,
+  type ConfiguracionFija as Configuracion,
   type Esquema,
   type IdSalida,
   type NombrePin,

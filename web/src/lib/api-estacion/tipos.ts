@@ -103,13 +103,18 @@ export const CAPACIDADES = {
    */
   salidas_extra: "salidas_extra",
   /**
-   * Reservadas para las funciones que llegan en firmwares posteriores (docs/api.md, plan de la
-   * composición): la web las reconoce como funciones válidas de una salida cuando la estación
-   * las anuncia, pero aún no ofrece sus formularios.
+   * `GET` y `PUT /api/hora`: la web le pone la hora de pared (con el desfase de su zona y el
+   * próximo cambio de hora) y `/api/estado` trae el grupo `hora` (firmware 0.21.0).
    */
   hora: "hora",
+  /** Salidas de `luz` con horario (`luz` de `/api/funciones`) y sus motivos (firmware 0.21.0). */
   luz: "luz",
+  /** Salidas de `recirculacion` (ventilador interior), con su ciclo en `/api/funciones`. */
   recirculacion: "recirculacion",
+  /**
+   * Una bomba de `rellenado` del depósito, su grupo en `/api/funciones` y en `/api/estado` y
+   * `POST /api/rellenado/rearmar`.
+   */
   rellenado: "rellenado",
 } as const;
 
@@ -157,7 +162,23 @@ export type MotivoActuador =
   | "fuera_de_servicio"
   | "fallo_sensor"
   | "no_instalado"
+  | "horario"
+  | "fuera_de_horario"
+  | "sin_hora"
+  | "recirculacion"
+  | "niebla"
+  | "rellenando"
   | (string & {});
+
+/** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
+export const MOTIVO_HORARIO = "horario";
+export const MOTIVO_FUERA_DE_HORARIO = "fuera_de_horario";
+export const MOTIVO_SIN_HORA = "sin_hora";
+/** Motivos de la recirculación (capacidad `recirculacion`): su ciclo y mientras nebuliza. */
+export const MOTIVO_RECIRCULACION = "recirculacion";
+export const MOTIVO_NIEBLA = "niebla";
+/** Motivo de la bomba de rellenado llenando el depósito (capacidad `rellenado`). */
+export const MOTIVO_RELLENANDO = "rellenando";
 
 /** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas`). */
 export const MOTIVO_REPOSO = "reposo";
@@ -312,6 +333,20 @@ export interface LecturaSustrato {
 export const ORIGEN_SUSTRATO = "sustrato";
 
 /**
+ * `fallos[].sensor` de la falta de hora de pared con alguna luz montada (código `sin_hora`,
+ * capacidad `luz`): la luz queda apagada hasta que la web se la ponga.
+ */
+export const ORIGEN_HORA = "hora";
+
+/**
+ * `fallos[].sensor` de la bomba de rellenado (capacidad `rellenado`): con el código
+ * `sin_efecto`, bloqueada hasta que la rearmen; con `sin_flotador`, montada sin el flotador.
+ */
+export const ORIGEN_RELLENADO = "rellenado";
+/** Código de `fallos[]` de la bomba de rellenado montada sin el ajuste `deposito_sensor`. */
+export const CODIGO_SIN_FLOTADOR = "sin_flotador";
+
+/**
  * `fallos[].sensor` de una composición guardada que no vale (código `invalida`, capacidad
  * `salidas_extra`): la placa arrancó con las cuatro de siempre en sus pines de fábrica.
  */
@@ -355,6 +390,8 @@ export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_DEPOSITO) return "Depósito";
   if (id === ORIGEN_SUSTRATO) return "Sonda del sustrato";
   if (id === ORIGEN_COMPOSICION) return "Composición";
+  if (id === ORIGEN_HORA) return "Hora de la placa";
+  if (id === ORIGEN_RELLENADO) return "Bomba de rellenado";
   if (NOMBRES_ACTUADOR[id]) return NOMBRES_ACTUADOR[id];
   // Los sensores (sht45, scd40) van en mayúsculas; lo demás es una salida añadida.
   return id === "sht45" || id === "scd40" ? id.toUpperCase() : nombreSalida(id);
@@ -448,6 +485,85 @@ export interface CambioNombre {
   reinicio: boolean;
 }
 
+/** El próximo cambio de hora de la zona: a partir de `epoch_s` (UTC) vale `desfase_min`. */
+export interface CambioHora {
+  epoch_s: number;
+  desfase_min: number;
+}
+
+/**
+ * Hora de pared de la placa (capacidad `hora`): el grupo `hora` de `/api/estado` y la
+ * respuesta de `GET` y `PUT /api/hora`. Sin hora, todo `null` salvo `valida`.
+ */
+export interface HoraPlaca {
+  /** La web se la ha puesto desde el último arranque. */
+  valida: boolean;
+  /** Segundos UTC según la placa. */
+  epoch_s: number | null;
+  /** Desfase de la zona que vale ahora, en minutos. */
+  desfase_min: number | null;
+  /** Minuto de la hora local (0 a 1439): el que mira el horario de la luz. */
+  minuto_del_dia: number | null;
+  /** Segundos desde el último `PUT /api/hora`. */
+  edad_s: number | null;
+  /** El próximo cambio de hora que le dio la web, si aún no ha llegado. */
+  cambio: CambioHora | null;
+}
+
+/** Cuerpo de `PUT /api/hora`. */
+export interface PeticionHora {
+  epoch_s: number;
+  desfase_min: number;
+  cambio: CambioHora | null;
+}
+
+/** Estados de la bomba de rellenado. */
+export const ESTADOS_RELLENADO = ["reposo", "llenando", "bloqueada"] as const;
+export type EstadoBomba = (typeof ESTADOS_RELLENADO)[number];
+
+/**
+ * Por qué está bloqueada la bomba: `sin_nivel` (agotó su tiempo sin que el flotador dijera
+ * agua), `limite_diario` (le tocaba un llenado más de los permitidos en 24 h) o `reinicio` (la
+ * placa se reinició a medio llenado). La web acepta otras cadenas.
+ */
+export const CAUSAS_BLOQUEO = ["sin_nivel", "limite_diario", "reinicio"] as const;
+export type CausaBloqueo = (typeof CAUSAS_BLOQUEO)[number] | (string & {});
+
+/**
+ * La bomba de rellenado (capacidad `rellenado`): el grupo `rellenado` de `/api/estado` (solo
+ * con una bomba montada) y la respuesta de `POST /api/rellenado/rearmar`.
+ */
+export interface EstadoRellenado {
+  estado: EstadoBomba | (string & {});
+  /** `null` si no está bloqueada. */
+  causa: CausaBloqueo | null;
+  /** Segundos que lleva el llenado en curso; 0 si no llena. */
+  llenando_s: number;
+  /** Llenados empezados en las últimas 24 h (desde el arranque o el último rearme). */
+  llenados_24h: number;
+  /** Lo que falta de `rellenado.pausa_s` desde el último llenado; 0 si ya puede. */
+  espera_s: number;
+}
+
+/** `true` si la bomba de rellenado está bloqueada hasta que la rearmen. */
+export function bombaBloqueada(estado: Pick<EstadoEstacion, "rellenado"> | null | undefined): boolean {
+  return estado?.rellenado?.estado === "bloqueada";
+}
+
+/**
+ * `GET /api/funciones` (capacidades `luz`, `recirculacion` y `rellenado`): los parámetros de
+ * las funciones que no dependen del cultivo. Son ajustes de la caja guardados en la placa.
+ */
+export interface FuncionesEstacion {
+  /** Tramo de luz en minutos de la hora local; puede cruzar la medianoche. */
+  luz: { encender_min: number; apagar_min: number };
+  recirculacion: { periodo_s: number; duracion_s: number; con_niebla: boolean };
+  rellenado: { max_s: number; pausa_s: number; rellenados_dia_max: number };
+}
+
+/** Cuerpo de `PUT /api/funciones`: solo los grupos y campos que cambian. */
+export type FuncionesParciales = { [G in keyof FuncionesEstacion]?: Partial<FuncionesEstacion[G]> };
+
 export interface EstadoEstacion {
   nombre: string;
   /** Como en `/api/info`. Falta en firmwares anteriores a este campo. */
@@ -479,6 +595,10 @@ export interface EstadoEstacion {
   prueba?: Prueba;
   /** La caja no regula nada hasta reactivarla. Falta en firmwares sin la capacidad `fuera_de_servicio`. */
   fuera_de_servicio?: boolean;
+  /** Hora de pared de la placa. Solo con la capacidad `hora` (los firmwares que la tienen la mandan siempre). */
+  hora?: HoraPlaca;
+  /** La bomba de rellenado. Solo con la capacidad `rellenado` y una bomba montada. */
+  rellenado?: EstadoRellenado;
 }
 
 /** `true` si la estación dice que está fuera de servicio. Sin estado o sin el campo, no. */

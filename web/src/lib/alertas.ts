@@ -27,6 +27,13 @@
 // del uso guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no
 // responda, como mucho una vez por minuto, y se resuelve al apuntar el mantenimiento.
 //
+// Bomba de rellenado bloqueada (`bomba_bloqueada`, grave, sin espera): la bomba agotó su tiempo
+// sin que el flotador dijera agua, pasó de su límite diario o se reinició llenando; no vuelve
+// a llenar hasta que una persona la rearme. Sin hora (`sin_hora`, aviso): la estación lleva un
+// rato sin hora de pared con alguna luz montada, así que la luz está apagada; la web se la pone
+// en cada sondeo, así que si dura es que el `PUT /api/hora` falla. Las dos salen de `fallos` y
+// no se repiten como «fallo de sensor».
+//
 // Con la caja fuera de servicio (`fuera_de_servicio` en /api/estado) no hay alertas de
 // clima (humedad, temperatura, CO₂) ni de actuadores (tiempo máximo, sin efecto): no
 // regula a propósito, y las que estuvieran activas se dan por resueltas para que no se
@@ -38,7 +45,10 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
+  CODIGO_SIN_FLOTADOR,
   NOMBRES_ACTUADOR,
+  ORIGEN_HORA,
+  ORIGEN_RELLENADO,
   ORIGEN_SUSTRATO,
   esFalloDeBus,
   fueraDeServicio,
@@ -63,6 +73,7 @@ import {
   type UmbralesMantenimiento,
 } from "./mantenimiento";
 import type { Conexion, EstadoVivo } from "./recolector";
+import { revisarAntesDeRearmar, textoCausaBloqueo } from "./api-estacion/rellenado";
 
 export type ReglaAlerta =
   | "desconectada"
@@ -79,6 +90,8 @@ export type ReglaAlerta =
   | "wifi_debil"
   | "sustrato_caliente"
   | "atomizadores_forzados"
+  | "bomba_bloqueada"
+  | "sin_hora"
   | "mantenimiento";
 
 export type GravedadAlerta = "aviso" | "grave";
@@ -135,6 +148,10 @@ export interface ConfiguracionAlertas {
   sustratoMs: number | null;
   /** Temperatura del sustrato (°C) por encima de la que se avisa. */
   sustratoC: number;
+  /** Espera de la bomba de rellenado bloqueada. `null` = regla apagada. */
+  bombaMs: number | null;
+  /** Espera de la estación sin hora con luces montadas. `null` = regla apagada. */
+  sinHoraMs: number | null;
 }
 
 export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
@@ -153,6 +170,10 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   atomizadoresVeces: 2,
   sustratoMs: 30 * 60_000,
   sustratoC: 30,
+  // La bomba bloqueada no se arregla sola: se avisa en cuanto se ve.
+  bombaMs: 0,
+  // La web pone la hora en el sondeo siguiente al reinicio: si en 15 min no lo ha conseguido, algo falla.
+  sinHoraMs: 15 * 60_000,
 };
 
 /** Ventana de la regla `reinicios_repetidos`. */
@@ -254,6 +275,8 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     sustratoMs: min("SETOPS_ALERTA_SUSTRATO_MIN", d.sustratoMs),
     // Sin mínimo en cero: en una sala fría el umbral puede ser cualquier temperatura razonable.
     sustratoC: numeroDe(env, "SETOPS_ALERTA_SUSTRATO_C", d.sustratoC, avisos, { minimo: 1 })!,
+    bombaMs: min("SETOPS_ALERTA_BOMBA_MIN", d.bombaMs),
+    sinHoraMs: min("SETOPS_ALERTA_SIN_HORA_MIN", d.sinHoraMs),
   };
   return { config, avisos };
 }
@@ -492,6 +515,10 @@ export class MotorAlertas {
         return c.wifiMs;
       case "sustrato_caliente":
         return c.sustratoMs;
+      case "bomba_bloqueada":
+        return c.bombaMs;
+      case "sin_hora":
+        return c.sinHoraMs;
       // Sin espera: el umbral ya es de horas o días. Cada tipo sin umbral no da condición.
       case "mantenimiento":
         return 0;
@@ -727,9 +754,11 @@ export class MotorAlertas {
     if (!apagada("fallo_sensor") && hayDatos) {
       evaluadas.add("fallo_sensor");
       for (const f of estado.fallos) {
+        // La bomba bloqueada y la falta de hora tienen su propia regla (abajo).
+        if ((f.sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO) || f.sensor === ORIGEN_HORA) continue;
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
-        // el depósito sin agua de una caja que no se está usando.
-        if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA)) continue;
+        // el depósito sin agua de una caja que no se está usando, ni la bomba sin flotador.
+        if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
         // La sonda del sustrato solo informa: que falle no deja la caja sin control.
         const deSustrato = f.sensor === ORIGEN_SUSTRATO;
         condiciones.push({
@@ -743,6 +772,8 @@ export class MotorAlertas {
               ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
               : f.codigo === CODIGO_SIN_AGUA
                 ? "depósito sin agua"
+              : f.codigo === CODIGO_SIN_FLOTADOR
+                ? "bomba de rellenado sin flotador"
               : esFalloDeBus(f)
                 ? "fallo del bus I²C de los sensores"
                 : `fallo del sensor ${f.sensor.toUpperCase()}`,
@@ -750,6 +781,41 @@ export class MotorAlertas {
           // La estación dice desde cuándo falla: vale aunque la web acabe de arrancar.
           desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
         });
+      }
+    }
+
+    // La bomba de rellenado bloqueada y la caja sin hora con luces montadas: salen de `fallos`.
+    // Fuera de servicio no avisan (ni bombea ni alumbra) y lo activo se resuelve.
+    for (const regla of ["bomba_bloqueada", "sin_hora"] as const) {
+      if (apagada(regla) || !hayDatos) continue;
+      evaluadas.add(regla);
+      if (fuera) continue;
+      for (const f of estado.fallos) {
+        if (regla === "bomba_bloqueada" && f.sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO) {
+          const causa = estado.rellenado?.causa ?? null;
+          condiciones.push({
+            regla,
+            clave: "",
+            gravedad: "grave",
+            titulo: "bomba de rellenado bloqueada",
+            mensaje:
+              `La bomba de rellenado está bloqueada y no volverá a llenar hasta que la rearmes: ${causa ? textoCausaBloqueo(causa) : f.mensaje}. ` +
+              revisarAntesDeRearmar(causa),
+            desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
+          });
+        }
+        if (regla === "sin_hora" && f.sensor === ORIGEN_HORA) {
+          condiciones.push({
+            regla,
+            clave: "",
+            gravedad: "aviso",
+            titulo: "la estación no tiene hora: luz apagada",
+            mensaje:
+              "La placa no tiene hora de pared y sus luces están apagadas. La web se la pone tras cada sondeo: mira el registro de la web (token de la estación, zona SETOPS_TZ)",
+            // La hora se pierde al reiniciar: falta desde el arranque.
+            desde: ahora - estado.uptime_s * 1000,
+          });
+        }
       }
     }
 

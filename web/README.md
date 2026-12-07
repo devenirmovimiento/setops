@@ -729,7 +729,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 
 | Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
-| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#nombre`, `#token`, `#instalacion`, `#plazas`, `#quitar`), **Composición** (`/composicion`: `#piezas`, las salidas y los sensores con su pieza, su pin y lo que los conmuta, y el formulario para cambiarlos; `#cambios`, su historial), **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) y **Placa** (`/placas/<id>`, la ficha entera) |
+| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#nombre`, `#token`, `#instalacion`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#quitar`), **Composición** (`/composicion`: `#piezas`, las salidas y los sensores con su pieza, su pin y lo que los conmuta, y el formulario para cambiarlos; `#cambios`, su historial), **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) y **Placa** (`/placas/<id>`, la ficha entera) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar y el CSV), **Diario**, **Comparar** y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes** | Integraciones, Papelera, Cableado, Novedades, Ayuda y Componentes |
@@ -1000,7 +1000,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Histórico (`#historico`) | Selector de periodo, gráficas de humedad, CO₂, temperatura y VPD, el bloque «Actividad» del periodo (`#actividad`: lo que trabajó cada salida, con el agua y la energía estimadas, el depósito y el reparto por cultivo; ver «Actividad de las salidas» en el explorador), leyenda y CSV |
   | Diagnóstico (`#diagnostico`) | La línea dirección · MAC · firmware · origen, las medidas con VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
   | Mantenimiento | Mantenimiento de la caja (`#mantenimiento`), sus tareas (`#tareas`), prueba de salidas (`#prueba`) y firmware (`#firmware`) |
-  | Configuración | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`) y plazas (`#plazas`) |
+  | Configuración | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`), luz, aire y bomba (`#funciones`, con las capacidades `luz`, `recirculacion` o `rellenado`) y plazas (`#plazas`) |
   | Registro | 20 eventos con el enlace a todos (`#eventos`), los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa), la explicación de las alertas con las resueltas (`#alertas`) y el enlace al informe semanal (`#informe`) |
   | Zona de peligro | «Quitar de la lista…» (`#quitar`) |
 
@@ -1281,6 +1281,31 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   midiendo sin fallos), `calibracion_rechazada`, y `error_interno` o tiempo agotado,
   en que no se sabe si se aplicó. Si el firmware no anuncia esas capacidades, la sección
   dice que hay que actualizarlo.
+- **Luz, aire y bomba** (sección `#funciones` de «Configuración», solo con alguna de las
+  capacidades `luz`, `recirculacion` o `rellenado`, firmware 0.21.0): los parámetros de
+  `GET`/`PUT /api/funciones`, que son de la caja y no del cultivo (se guardan en la placa y se
+  aplican sin reiniciar). Los lee el recolector una vez por minuto, como las consignas, así que
+  la sección no pregunta a la placa. Un formulario por función, y solo si la caja tiene alguna
+  salida montada de ella; si no, una línea que lleva a «Composición» para añadirla. **Luz**:
+  enciende y apaga en hh:mm (zona de `SETOPS_TZ`), puede cruzar la medianoche y como mucho
+  20 h; dice que sin hora queda apagada y que sigue encendida en la pausa de mantenimiento.
+  **Recirculación**: cada cuántos minutos, cuántos segundos (menos que el periodo y no más que
+  el tiempo máximo del ventilador de las consignas) y si también mientras nebuliza. **Bomba de
+  rellenado**: tiempo máximo de un llenado, pausa entre llenados y llenados al día, con su
+  estado (`rellenado` de `/api/estado`) y, bloqueada, el botón **«Rearmar la bomba»**: su
+  confirmación dice la causa del bloqueo (`sin_nivel`, `limite_diario`, `reinicio`), qué mirar
+  y qué lee ahora el flotador, y la acción vuelve a mirar el estado antes de rearmar (sin el
+  flotador activado no rearma). Como las consignas, se valida antes con la copia de las reglas
+  del firmware (`src/lib/api-estacion/funciones.ts`, `src/lib/funciones-formulario.ts`) y se
+  manda solo lo que has tocado; cada cambio y cada rearme quedan en los eventos (`funciones`,
+  `rellenado_rearme`). En «Composición», una bomba nueva exige el flotador del depósito
+  (`deposito_sensor`) y como mucho una por caja, como la placa.
+- **Hora de la placa** (capacidad `hora`): la placa no tiene hora propia y su red no inicia
+  conexiones, así que el recolector se la pone (`PUT /api/hora`, con el token de las
+  escrituras) tras un sondeo en que no la tenga, tenga más de 6 h, difiera de la de la web más
+  de 30 s o lleve otro desfase: el epoch, el desfase de `SETOPS_TZ` y el próximo cambio de hora
+  de esa zona, calculado con `Intl` (`src/lib/api-estacion/hora.ts`). Va en segundo plano y un
+  fallo no rompe el sondeo; no se reintenta hasta pasados 10 min.
 - **Nombre de la estación** (en el panel, entre las consignas y «Ajustes de la
   instalación», sección `#nombre`; solo si el firmware anuncia la capacidad `nombre`,
   desde el 0.11.0): un campo con el nombre actual y «Cambiar nombre», que manda
@@ -2364,6 +2389,8 @@ tarjeta de la estación en la portada y arriba en su panel; el panel lista adem�
 | Sensor congelado (`sensor_congelado`, clave `humedad` o `temperatura`) | la humedad o la temperatura de control repiten exactamente el mismo valor en todas las lecturas por minuto de los últimos 45 min y en ese tiempo ha estado encendido algún actuador de esa magnitud (un atomizador para la humedad, el calentador para la temperatura) | una lectura distinta, o sin valor (eso ya es un fallo de sensor) | `SETOPS_ALERTA_CONGELADO_MIN` (45; mínimo 5) |
 | Los sensores discrepan (`sensores_discrepan`) | la temperatura del SHT45 y la del SCD40 se llevan más de 3 °C durante 30 min seguidos. La humedad no se compara: el SCD40 mide mal por encima del 90 % | vuelven a estar a 3 °C o menos | `SETOPS_ALERTA_DISCREPANCIA_MIN` (30) |
 | El CO₂ no baja (`co2_no_baja`) | el ventilador ha estado encendido más del 80 % de los últimos 30 min y el CO₂ no ha bajado 50 ppm entre la primera lectura de ese tiempo y la última (filtro saturado o ventilador parado). Por debajo de 600 ppm no salta: cerca del aire de fuera no puede bajar más | el CO₂ baja 50 ppm o el ventilador descansa | `SETOPS_ALERTA_CO2_NO_BAJA_MIN` (30; mínimo 5) |
+| Bomba de rellenado bloqueada (`bomba_bloqueada`) | el fallo `{"sensor": "rellenado", "codigo": "sin_efecto"}` de `/api/estado`: la bomba agotó su tiempo sin que el flotador dijera agua, pasó de sus llenados al día o se reinició llenando. Gravedad «grave», sin espera; el mensaje dice la causa y qué revisar. No sale además como fallo de sensor. Con la caja fuera de servicio no salta | se rearma (en «Configuración», «Luz, aire y bomba») | `SETOPS_ALERTA_BOMBA_MIN` (0) |
+| Sin hora (`sin_hora`) | el fallo `{"sensor": "hora"}`: la placa lleva sin hora de pared desde que arrancó y tiene alguna luz montada, así que la luz está apagada. La web se la pone tras cada sondeo: si dura, falla el `PUT /api/hora` (token, zona). Gravedad «aviso». Con la caja fuera de servicio no salta | la placa tiene hora | `SETOPS_ALERTA_SIN_HORA_MIN` (15) |
 | Sustrato caliente (`sustrato_caliente`) | la sonda del sustrato (`sensores.sustrato`, solo en las cajas que la llevan) pasa de 30 °C durante 30 min seguidos: el micelio se calienta al colonizar aunque el aire esté en consigna. Gravedad «aviso». Sin sonda o con la sonda caída no hay veredicto (ni salta ni se resuelve); con la caja fuera de servicio no salta y se resuelve lo activo | baja a 30 °C o menos | `SETOPS_ALERTA_SUSTRATO_C` (30) y `SETOPS_ALERTA_SUSTRATO_MIN` (30) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
@@ -2700,7 +2727,11 @@ npm run simulador -- --sin-placa           # firmware anterior al 0.19.0: sin GE
 npm run simulador -- --sin-correccion      # firmware anterior al 0.20.0: sin la corrección de calibración del SHT45
 npm run simulador -- --sin-composicion     # firmware anterior al 0.21.0: sin /api/composicion; el panel ofrece la polaridad como antes
 npm run simulador -- --sin-salidas-extra   # primera versión con composición: sin composicion_pines ni salidas_extra (pines fijos, cuatro salidas)
+npm run simulador -- --sin-hora            # firmware sin hora de pared: sin las capacidades hora, luz, recirculacion ni rellenado
 npm run simulador -- --salida-extra atomizador_c:humedad:13  # la primera caja arranca con un tercer atomizador en el GPIO 13
+npm run simulador -- --salida-extra luz_1:luz:13 --salida-extra aire:recirculacion:16  # con una luz con horario y un ventilador interior
+npm run simulador -- --sensor-deposito --sin-agua --salida-extra bomba:rellenado:14    # con bomba de rellenado: llena el depósito en unos 10 s
+npm run simulador -- --sensor-deposito --flotador-roto --salida-extra bomba:rellenado:14  # flotador roto: la bomba agota su tiempo y se bloquea
 npm run simulador -- --sesgo-sht45 2.5,-0.4  # el SHT45 de la primera caja mide 2,5 % y −0,4 °C de más: para probar la corrección
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica

@@ -1,6 +1,7 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--salida-extra ID:FUNCION:PIN]
+//                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
@@ -85,9 +86,17 @@ Uso: npm run simulador -- [opciones]
                       «composicion_pines» ni «salidas_extra» (pines fijos y solo las cuatro
                       salidas de siempre). Sin esta opción, los pines se cambian y las salidas
                       se añaden en la subsección «Composición» de la estación.
+  --sin-hora          Imita un firmware anterior a la hora de pared: sin las capacidades
+                      «hora», «luz», «recirculacion» ni «rellenado» (sin /api/hora,
+                      /api/funciones ni rearme de la bomba). Sin esta opción, la web le pone
+                      la hora tras cada sondeo y la luz sigue su horario.
   --salida-extra ID:FUNCION:PIN
                       La primera estación arranca con esa salida añadida (si no tiene otra
-                      composición guardada), p. ej. «atomizador_c:humedad:13». Se puede repetir.
+                      composición guardada), p. ej. «atomizador_c:humedad:13», «luz_1:luz:13»
+                      o «bomba:rellenado:14» (la bomba, con --sensor-deposito). Se puede repetir.
+  --flotador-roto     El flotador del depósito lee «sin agua» siempre (cable cortado): los
+                      atomizadores se apagan y la bomba de rellenado llena hasta agotar su
+                      tiempo y se bloquea, como en el firmware. Con --sensor-deposito.
   --sesgo-sht45 HR,T  El SHT45 de la primera estación mide de más: tantos puntos de humedad y
                       tantos grados (p. ej. «2.5,-0.4»). Es lo que la corrección compensa.
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
@@ -162,6 +171,8 @@ const { values } = parseArgs({
     "sin-correccion": { type: "boolean", default: false },
     "sin-composicion": { type: "boolean", default: false },
     "sin-salidas-extra": { type: "boolean", default: false },
+    "sin-hora": { type: "boolean", default: false },
+    "flotador-roto": { type: "boolean", default: false },
     "salida-extra": { type: "string", multiple: true, default: [] },
     "sesgo-sht45": { type: "string" },
     "fuera-de-servicio": { type: "boolean", default: false },
@@ -294,6 +305,8 @@ for (const [i, nombre] of nombres.entries()) {
     sinCorreccionSht45: values["sin-correccion"],
     sinComposicion: values["sin-composicion"],
     sinSalidasExtra: values["sin-salidas-extra"],
+    sinHora: values["sin-hora"],
+    flotadorRoto: values["flotador-roto"],
     ...(i === 0 ? { salidasExtra } : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),
     claveOta,

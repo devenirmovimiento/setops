@@ -4,12 +4,18 @@
 // Función pura: no lee nada ni pide nada a la placa. Sin consignas leídas no cita umbrales.
 
 import { duracion } from "./duracion";
+import { textoMinuto } from "./api-estacion/funciones";
+import { textoCausaBloqueo } from "./api-estacion/rellenado";
 import {
   esFalloDeBus,
   type Consignas,
   type EstadoActuador,
   type EstadoEstacion,
+  type EstadoRellenado,
   type FalloSensor,
+  type FuncionesEstacion,
+  type HoraPlaca,
+  type NivelDeposito,
   type Pausa,
   type Prueba,
 } from "./api-estacion/tipos";
@@ -34,9 +40,39 @@ export interface ContextoExplicacion {
   pausa?: Pausa;
   prueba?: Prueba;
   fallos?: FalloSensor[];
+  /**
+   * Los parámetros de `/api/funciones` (horario de la luz, recirculación, bomba), si se han
+   * leído: entonces las frases de esas salidas citan horas y tiempos.
+   */
+  funciones?: FuncionesEstacion | null;
+  /** El grupo `rellenado` del estado (la bomba), si viene. */
+  rellenado?: EstadoRellenado;
+  /** El grupo `hora` del estado, si viene. */
+  hora?: HoraPlaca;
+  /** El flotador del depósito (`sensores.deposito`), si viene. */
+  deposito?: NivelDeposito;
 }
 
-type Clase = "atomizador" | "calentador" | "ventilador" | "otro";
+/** Lo que hace falta del estado para el contexto de las frases (todo menos las consignas). */
+export function contextoDe(
+  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "hora" | "sensores">,
+  consignas?: Consignas | null,
+  funciones?: FuncionesEstacion | null,
+): ContextoExplicacion {
+  return {
+    control: estado.control,
+    consignas,
+    pausa: estado.pausa,
+    prueba: estado.prueba,
+    fallos: estado.fallos,
+    funciones,
+    ...(estado.rellenado ? { rellenado: estado.rellenado } : {}),
+    ...(estado.hora ? { hora: estado.hora } : {}),
+    ...(estado.sensores.deposito ? { deposito: estado.sensores.deposito } : {}),
+  };
+}
+
+type Clase = "atomizador" | "calentador" | "ventilador" | "luz" | "recirculacion" | "bomba" | "otro";
 
 /**
  * Qué es la salida, por su función (`actuadores.<id>.funcion`, capacidad `salidas_extra`): un
@@ -46,6 +82,9 @@ function clase(id: string, funcion?: string): Clase {
   if (funcion === "humedad") return "atomizador";
   if (funcion === "extraccion") return "ventilador";
   if (funcion === "calor") return "calentador";
+  if (funcion === "luz") return "luz";
+  if (funcion === "recirculacion") return "recirculacion";
+  if (funcion === "rellenado") return "bomba";
   if (funcion !== undefined) return "otro";
   if (id.startsWith("atomizador")) return "atomizador";
   if (id.startsWith("ventilador")) return "ventilador";
@@ -103,11 +142,82 @@ function bloqueoTapado(a: EstadoActuador): string {
 }
 
 function maximoDe(c: Clase, consignas: Consignas | null | undefined): number | null {
+  // La luz lleva su tope fijo de 20 h seguidas (no depende de las consignas).
+  if (c === "luz") return 20 * 3600;
   if (!consignas) return null;
   const t = consignas.tiempos_maximos;
   if (c === "atomizador") return t.atomizadores_s;
   if (c === "calentador") return t.calentador_s;
-  if (c === "ventilador") return t.ventilador_s;
+  if (c === "ventilador" || c === "recirculacion") return t.ventilador_s;
+  return null;
+}
+
+/** «de 08:00 a 20:00», o nada sin los parámetros leídos. */
+function tramoLuz(ctx: ContextoExplicacion): string {
+  const l = ctx.funciones?.luz;
+  return l ? ` de ${textoMinuto(l.encender_min)} a ${textoMinuto(l.apagar_min)}` : "";
+}
+
+/** «120 s cada 30 min», o nada sin los parámetros leídos. */
+function cicloRecirculacion(ctx: ContextoExplicacion): string {
+  const r = ctx.funciones?.recirculacion;
+  return r ? ` ${duracion(r.duracion_s)} cada ${duracion(r.periodo_s)}` : "";
+}
+
+/**
+ * Las frases propias de la luz, la recirculación y la bomba de rellenado. `null` si el motivo
+ * es de los comunes (pausa, prueba, tiempo máximo…), que se explican como en las demás.
+ */
+function explicarFuncion(c: "luz" | "recirculacion" | "bomba", a: EstadoActuador, ctx: ContextoExplicacion): Explicacion | null {
+  switch (a.motivo) {
+    case "horario":
+      return { frase: `Encendida${desde(a)}: está dentro de su horario${tramoLuz(ctx)}`, tono: "activo" };
+    case "fuera_de_horario":
+      return { frase: `Apagada: fuera de su horario${tramoLuz(ctx) ? ` (enciende${tramoLuz(ctx)})` : ""}`, tono: "normal" };
+    case "sin_hora":
+      return {
+        frase: "Apagada: la placa no tiene hora (tras un reinicio, hasta que la web se la ponga en el siguiente sondeo)",
+        tono: "alerta",
+      };
+    case "recirculacion":
+      return { frase: `Recirculando el aire${desde(a)}: es su ciclo${cicloRecirculacion(ctx)}`, tono: "activo" };
+    case "niebla":
+      return { frase: `Recirculando el aire${desde(a)} mientras nebulizan los atomizadores`, tono: "activo" };
+    case "rellenando": {
+      const max = ctx.funciones?.rellenado.max_s;
+      return {
+        frase: `Llenando el depósito${desde(a)}: para cuando el flotador detecta agua${max ? ` o a los ${duracion(max)} como mucho` : ""}`,
+        tono: "activo",
+      };
+    }
+    case "en_consigna":
+      if (c === "recirculacion") {
+        return { frase: `Parada entre dos ciclos${cicloRecirculacion(ctx) ? `: recircula${cicloRecirculacion(ctx)}` : ""}`, tono: "normal" };
+      }
+      if (c === "bomba") return { frase: "Parada: el flotador detecta agua en el depósito", tono: "normal" };
+      return null;
+    case "reposo":
+      if (c !== "bomba") return null;
+      {
+        const espera = ctx.rellenado?.espera_s ?? 0;
+        return {
+          frase: `Esperando para volver a llenar${espera > 0 ? ` (faltan ${duracion(espera)})` : ""}: falta agua, pero entre dos llenados descansa por seguridad`,
+          tono: "normal",
+        };
+      }
+    case "sin_efecto":
+      if (c !== "bomba") return null;
+      return {
+        frase: `Bloqueada hasta que la rearmes: ${textoCausaBloqueo(ctx.rellenado?.causa)}`,
+        tono: "alerta",
+      };
+    case "fallo_sensor":
+      if (c !== "bomba") return null;
+      return {
+        frase: "Apagada por seguridad: no se enciende sin el flotador del depósito (activa «El depósito lleva sensor de nivel» en Instalación)",
+        tono: "alerta",
+      };
+  }
   return null;
 }
 
@@ -169,6 +279,10 @@ function falloSensor(c: Clase, ctx: ContextoExplicacion): string {
 export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExplicacion): Explicacion {
   const c = clase(id, a.funcion);
   if (!a.instalado || a.motivo === "no_instalado") return { frase: "No está instalado en esta caja", tono: "detenido" };
+  if (c === "luz" || c === "recirculacion" || c === "bomba") {
+    const propia = explicarFuncion(c, a, ctx);
+    if (propia) return propia;
+  }
 
   switch (a.motivo) {
     case "bajo_consigna":

@@ -16,11 +16,13 @@ const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
  * hasta 10, así que no desactiva nada (si sigue en marcha, la estación lo dice).
  */
 function impedimento(
-  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "fuera_de_servicio">,
+  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "fuera_de_servicio" | "rellenado">,
   id: string,
   fueraPermitida: boolean,
 ): string | null {
   const a = estado.actuadores[id];
+  // La bomba bloqueada no se prueba: primero se revisa el depósito y se rearma.
+  if (a.funcion === "rellenado" && estado.rellenado?.estado === "bloqueada") return "bomba bloqueada: rearmala en Configuración";
   // Un firmware anterior al 0.17.0 no deja probar con la caja fuera de servicio.
   if (estado.fuera_de_servicio && !fueraPermitida) return "caja fuera de servicio";
   if (estado.pausa?.activa) return "caja en pausa";
@@ -43,7 +45,7 @@ export function FormularioPrueba({
   estacionId: number;
   /** La web tiene guardada la contraseña de actualización de la estación: no se pide. */
   tieneClave?: boolean;
-  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio">;
+  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio" | "rellenado">;
   /** El firmware admite la prueba con la caja fuera de servicio (capacidad `prueba_fuera_de_servicio`). */
   fueraPermitida?: boolean;
 }) {

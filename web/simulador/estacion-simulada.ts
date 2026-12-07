@@ -48,6 +48,9 @@ import {
   PERIODO_HISTORIAL_S,
   validarConsultaHistorial,
 } from "../src/lib/api-estacion/historial";
+import { combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro } from "../src/lib/api-estacion/funciones";
+import { RelojPared, validarHora } from "../src/lib/api-estacion/hora";
+import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/rellenado";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
 import { validarCuerpoNombre } from "../src/lib/api-estacion/nombre";
 import { validarServicio } from "../src/lib/api-estacion/servicio";
@@ -70,6 +73,17 @@ import {
   MOTIVO_PRUEBA,
   MOTIVO_REPOSO,
   MOTIVO_SIN_AGUA,
+  MOTIVO_FUERA_DE_HORARIO,
+  MOTIVO_HORARIO,
+  MOTIVO_NIEBLA,
+  MOTIVO_RECIRCULACION,
+  MOTIVO_RELLENANDO,
+  MOTIVO_SIN_HORA,
+  CODIGO_SIN_FLOTADOR,
+  ORIGEN_HORA,
+  ORIGEN_RELLENADO,
+  FUNCIONES_CON_CAPACIDAD,
+  type FuncionesEstacion,
   ORIGEN_DEPOSITO,
   ORIGEN_SUSTRATO,
   REFERENCIA_CO2_MAXIMA_PPM,
@@ -217,6 +231,19 @@ export interface OpcionesSimulador {
    * `archivoComposicion`). Cada una con su id, función y pin; lo demás, de fábrica.
    */
   salidasExtra?: Array<Pick<SalidaModelo, "id" | "funcion" | "pin"> & Partial<SalidaModelo>>;
+  /**
+   * Imita un firmware 0.21.0 anterior a la hora de pared: sin las capacidades `hora`, `luz`,
+   * `recirculacion` ni `rellenado`, sin `/api/hora`, `/api/funciones` ni
+   * `/api/rellenado/rearmar`, sin los grupos `hora` y `rellenado` en `/api/estado` y sin dejar
+   * crear salidas de esas funciones. También lo hacen `sinSalidasExtra` y los anteriores.
+   */
+  sinHora?: boolean;
+  /**
+   * El flotador del depósito está roto (cable cortado, atascado abajo): lee «sin agua» siempre,
+   * haya o no. Los atomizadores se apagan con `sin_agua` y la bomba de rellenado llena hasta
+   * agotar su tiempo y se bloquea (`sin_nivel`), como en el firmware. Con `sensorDeposito`.
+   */
+  flotadorRoto?: boolean;
   /**
    * Imita un firmware anterior al 0.20.0: sin la capacidad `correccion_sht45`, sin
    * `correccion_humedad_pct` ni `correccion_temperatura_c` en `/api/ajustes` (un `PUT` con
@@ -434,6 +461,22 @@ function conEfecto(a: Actuador): void {
 }
 
 /** Como el firmware (`deposito.h`): segundos seguidos sin agua para apagar y con agua para volver. */
+/** Segundos de bomba que llenan el depósito simulado (con el flotador bien, para antes). */
+export const LLENADO_SIMULADO_S = 10;
+/** Tope de la luz encendida seguida y su descanso al agotarlo (`LUZ_MAXIMA_S`, `LUZ_PAUSA_S`). */
+export const LUZ_MAXIMA_S = 20 * 3600;
+export const LUZ_PAUSA_S = 3600;
+const MENSAJE_SIN_HORA = "La placa no tiene hora: la luz queda apagada hasta que la web se la ponga";
+const MENSAJE_SIN_FLOTADOR =
+  "La bomba de rellenado necesita el flotador del depósito: activa deposito_sensor; hasta entonces no se enciende";
+const MENSAJES_BLOQUEO: Record<string, string> = {
+  limite_diario:
+    "La bomba de rellenado ha llegado a su límite de llenados en 24 h: puede haber una fuga o el flotador fallar. Queda bloqueada hasta que la rearmes",
+  reinicio:
+    "La placa se reinició con la bomba de rellenado llenando: revisa el nivel del depósito y la alimentación. Queda bloqueada hasta que la rearmes",
+  sin_nivel:
+    "La bomba de rellenado agotó su tiempo sin que el flotador detectara agua: revisa el flotador, la bomba y el agua de reserva. Queda bloqueada hasta que la rearmes",
+};
 export const DEPOSITO_SIN_AGUA_S = 5;
 export const DEPOSITO_CON_AGUA_S = 30;
 const MENSAJE_SIN_AGUA = "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo";
@@ -546,6 +589,25 @@ export class EstacionSimulada {
   composicionInvalida = false;
   /** Los actuadores de las salidas añadidas de `modeloEnPines`, en su orden. */
   extras: { id: string; funcion: FuncionSalida; a: Actuador }[] = [];
+  /**
+   * Hora de pared, luz con horario, recirculación y bomba de rellenado (capacidades `hora`,
+   * `luz`, `recirculacion` y `rellenado`; opción `sinHora`).
+   */
+  readonly conHora: boolean;
+  /** La hora que le puso la web (`PUT /api/hora`). En RAM: un reinicio la pierde. */
+  readonly reloj = new RelojPared();
+  /** `/api/funciones`, como la clave `funciones` de la NVS: sobrevive a los reinicios. */
+  funciones: FuncionesEstacion = structuredClone(FUNCIONES_DE_FABRICA);
+  /** La bomba de rellenado; su bloqueo sobrevive a los reinicios, como en la NVS (`rell_bloq`). */
+  readonly bomba = new BombaRellenado();
+  /** El flotador lee «sin agua» siempre (opción `flotadorRoto`). Se cambia en marcha. */
+  flotadorRoto: boolean;
+  /** Desde cuándo (uptime_s) el flotador lee agua sin interrupción; `null` si no la lee. */
+  private contactoAguaDesde_s: number | null = null;
+  /** Segundos que lleva bombeando el llenado en curso del depósito simulado. */
+  private bombeado_s = 0;
+  /** Ciclo de la recirculación: si ha empezado alguno y cuándo. */
+  private recirculacionDesde_s: number | null = null;
 
   /** Qué conmuta cada una de las cuatro de siempre, lo guardado. */
   get conmutadores(): Record<IdActuador, Conmutador> {
@@ -693,6 +755,9 @@ export class EstacionSimulada {
     this.conComposicion = this.conCorreccionSht45 && !(opciones.sinComposicion ?? false);
     // Y los pines y las salidas añadidas, después del conmutador.
     this.conSalidasExtra = this.conComposicion && !(opciones.sinSalidasExtra ?? false);
+    // Y la hora, la luz, la recirculación y la bomba, después de las salidas añadidas.
+    this.conHora = this.conSalidasExtra && !(opciones.sinHora ?? false);
+    this.flotadorRoto = opciones.flotadorRoto ?? false;
     this.sesgoSht45 = {
       humedad_pct: opciones.sesgoSht45?.humedad_pct ?? 0,
       temperatura_c: opciones.sesgoSht45?.temperatura_c ?? 0,
@@ -823,7 +888,7 @@ export class EstacionSimulada {
       try {
         const crudo: unknown = JSON.parse(readFileSync(archivo, "utf8"));
         // La primera versión con composición solo entiende los conmutadores.
-        const leida = this.conSalidasExtra ? leerModeloGuardado(crudo, activas) : null;
+        const leida = this.conSalidasExtra ? leerModeloGuardado(crudo, activas, this.funcionesSoportadas()) : null;
         if (leida) return leida;
         const conmutadores = leerComposicionGuardada(crudo);
         if (conmutadores && !this.conSalidasExtra) return modeloDeFabrica(conmutadores, activas);
@@ -849,6 +914,27 @@ export class EstacionSimulada {
     }
     if (archivo) guardarJson(archivo, this.conSalidasExtra ? modeloParaGuardar(modelo) : composicionParaGuardar(conmutadores));
     return modelo;
+  }
+
+  /** Las funciones con las que deja crear salidas (`funciones` de `/api/composicion`). */
+  funcionesSoportadas(): FuncionSalida[] {
+    return this.conHora ? [...FUNCIONES_BASICAS, ...FUNCIONES_CON_CAPACIDAD] : [...FUNCIONES_BASICAS];
+  }
+
+  /** La salida de la bomba de rellenado montada, si la hay (como mucho una). */
+  bombaMontada(): { id: string; funcion: FuncionSalida; a: Actuador } | undefined {
+    return this.conHora ? this.extras.find((e) => e.funcion === "rellenado" && e.a.instalado) : undefined;
+  }
+
+  /** `GET /api/hora` y la respuesta del `PUT`. */
+  hora() {
+    return this.reloj.json(this.uptime_s);
+  }
+
+  /** `POST /api/rellenado/rearmar` ya validado: la bomba vuelve a reposo. */
+  rearmarBomba() {
+    this.bomba.rearmar();
+    return this.bomba.json(this.uptime_s, this.funciones.rellenado.pausa_s);
   }
 
   /** Los actuadores de las salidas añadidas que usan los pines, en su orden. */
@@ -1074,6 +1160,13 @@ export class EstacionSimulada {
     if (this.depositoSinAgua() && this.funcionDe(actuador) === "humedad") {
       return no("sin_agua", "El flotador no detecta agua en el depósito; no se ha encendido nada");
     }
+    // La bomba bloqueada no se prueba: primero hay que mirar el depósito y rearmarla.
+    if (this.funcionDe(actuador) === "rellenado" && this.bomba.estado === "bloqueada") {
+      return no(
+        "rellenado_bloqueado",
+        "La bomba de rellenado está bloqueada; revisa el depósito y rearmala antes de probarla. No se ha encendido nada",
+      );
+    }
     if (a.bloqueo_restante_s > 0) {
       return no("bloqueado", `Ese actuador está en pausa de seguridad; faltan ${Math.ceil(a.bloqueo_restante_s)} s`);
     }
@@ -1125,6 +1218,7 @@ export class EstacionSimulada {
         ...(this.conCorreccionSht45 ? [CAPACIDADES.correccion_sht45] : []),
         ...(this.conComposicion ? [CAPACIDADES.composicion] : []),
         ...(this.conSalidasExtra ? [CAPACIDADES.composicion_pines, CAPACIDADES.salidas_extra] : []),
+        ...(this.conHora ? [CAPACIDADES.hora, CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1196,6 +1290,15 @@ export class EstacionSimulada {
     if (this.falloBus) this.falloBus.desde_s = 0;
     for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
     for (const e of this.extras) Object.assign(e.a, actuador(e.a.instalado));
+    // La hora vive en RAM; la recirculación empieza de nuevo. La bomba, como su clave de la
+    // NVS: bloqueada sigue bloqueada y, a medio llenado, queda bloqueada por `reinicio`, salvo
+    // en un reinicio pedido, que la para sabiendo que la para.
+    this.reloj.olvidar();
+    this.recirculacionDesde_s = null;
+    this.contactoAguaDesde_s = null;
+    this.bombeado_s = 0;
+    if (motivo === "reinicio_pedido") this.bomba.parar(this.uptime_s);
+    this.bomba.restaurar({ estado: this.bomba.estado, causa: this.bomba.causa });
   }
 
   /**
@@ -1232,9 +1335,14 @@ export class EstacionSimulada {
     if (!this.ajustes.deposito_sensor) {
       this.nivel = null;
       this.vecesSinAgua = 0;
+      this.contactoAguaDesde_s = null;
       return;
     }
-    const lectura = this.sinAgua;
+    // Un flotador roto se lee «sin agua», haya o no: para la bomba es el lado peligroso.
+    const lectura = this.flotadorRoto || this.sinAgua;
+    // El filtro corto de la bomba: contacto con agua seguido.
+    if (lectura) this.contactoAguaDesde_s = null;
+    else this.contactoAguaDesde_s ??= this.uptime_s;
     const n = this.nivel;
     if (!n) {
       // La primera lectura vale tal cual: sin agua no se espera a nada para apagar.
@@ -1255,6 +1363,11 @@ export class EstacionSimulada {
       this.anotar("el flotador no detecta agua: atomizadores apagados");
     }
     n.cambioDesde_s = null;
+  }
+
+  /** El flotador lee agua 2 s seguidos: lo que para la bomba de rellenado. */
+  aguaConfirmada(): boolean {
+    return this.contactoAguaDesde_s !== null && this.uptime_s - this.contactoAguaDesde_s >= AGUA_CONFIRMADA_S;
   }
 
   /** Llena el depósito (y deshace `sinAgua`). */
@@ -1314,7 +1427,7 @@ export class EstacionSimulada {
   composicion(): ComposicionEstacion {
     if (this.conSalidasExtra) {
       const canales = this.canalesPwm();
-      return modeloAJson(this.modeloGuardado(), (id) => canales.has(id), this.actuadores.calentador.instalado, FUNCIONES_BASICAS);
+      return modeloAJson(this.modeloGuardado(), (id) => canales.has(id), this.actuadores.calentador.instalado, this.funcionesSoportadas());
     }
     const salidas = {} as ComposicionEstacion["salidas"];
     for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
@@ -1556,6 +1669,7 @@ export class EstacionSimulada {
     dt: number,
     efecto?: Efecto,
     enReposo = false,
+    pausaSeguridad_s = this.consignas.tiempos_maximos.pausa_s,
   ) {
     if (!a.instalado) return;
     if (a.bloqueo_restante_s > 0) {
@@ -1580,7 +1694,7 @@ export class EstacionSimulada {
         a.encendido_s = 0;
         a.acumulado_s = 0;
         a.motivo = "tiempo_maximo";
-        a.bloqueo_restante_s = this.consignas.tiempos_maximos.pausa_s;
+        a.bloqueo_restante_s = pausaSeguridad_s;
         if (!efecto) return;
         if (efecto.valor - (a.referencia ?? efecto.valor) >= efecto.subidaMinima) {
           conEfecto(a);
@@ -1655,6 +1769,19 @@ export class EstacionSimulada {
         this.sinAgua = true;
         this.anotar("depósito vacío");
       }
+    }
+
+    // La bomba de rellenado llena el depósito: en unos segundos vuelve a haber agua.
+    const bomba = this.bombaMontada();
+    if (bomba?.a.encendido) {
+      this.bombeado_s += dt;
+      if (this.bombeado_s >= LLENADO_SIMULADO_S) {
+        this.rellenar();
+        this.bombeado_s = 0;
+        this.anotar("la bomba ha llenado el depósito");
+      }
+    } else {
+      this.bombeado_s = 0;
     }
 
     if (!this.fallos.has("sht45") && !this.lecturaFallida.sht45) this.ultimaLectura.sht45 = this.uptime_s;
@@ -1759,6 +1886,123 @@ export class EstacionSimulada {
 
   /** El lazo de control: decide cada actuador. `dt` son los segundos que cuentan sus tiempos. */
   private controlar(dt: number): void {
+    const parada = this.controlarClima(dt);
+    if (this.conHora) this.controlarFunciones(dt, parada);
+  }
+
+  /** `true` si la salida es de luz, recirculación o rellenado: las decide `controlarFunciones`. */
+  private esDeFuncion(id: string): boolean {
+    return (FUNCIONES_CON_CAPACIDAD as readonly string[]).includes(this.funcionDe(id));
+  }
+
+  /**
+   * Luz, recirculación y bomba de rellenado, como `decidir_luces`, `decidir_recirculacion` y
+   * `decidir_rellenado` del firmware. `parada` es el motivo de la pausa o del fuera de
+   * servicio, o `null`. Ninguna depende de los sensores del clima.
+   */
+  private controlarFunciones(dt: number, parada: string | null): void {
+    const vigente = this.pruebaVigente();
+    /** El tramo de la prueba de esa salida (encendida o entre repeticiones), o `null` si no está en prueba. */
+    const tramoPrueba = (id: string): boolean | null =>
+      vigente && vigente.actuador === id ? vigente.pasado_s % (vigente.duracion_s + PRUEBA_APAGADO_S) < vigente.duracion_s : null;
+    const fuera = parada === MOTIVO_FUERA_DE_SERVICIO;
+    const enParada = parada !== null;
+
+    // Luz: con hora, dentro de su horario. La pausa no la apaga; fuera de servicio, sí.
+    const minuto = this.reloj.minutoDelDia(this.uptime_s);
+    const dentro = minuto !== null && luzDentro(this.funciones.luz, minuto);
+    for (const e of this.extras.filter((x) => x.funcion === "luz")) {
+      const p = tramoPrueba(e.id);
+      if (p !== null) {
+        this.mandar(e.a, p, MOTIVO_PRUEBA, fuera ? parada! : MOTIVO_PRUEBA, LUZ_MAXIMA_S, dt, undefined, false, LUZ_PAUSA_S);
+        continue;
+      }
+      const apagada = fuera ? parada! : minuto === null ? MOTIVO_SIN_HORA : MOTIVO_FUERA_DE_HORARIO;
+      this.mandar(e.a, !fuera && dentro, MOTIVO_HORARIO, apagada, LUZ_MAXIMA_S, dt, undefined, false, LUZ_PAUSA_S);
+      if (fuera && e.a.instalado) e.a.motivo = parada!;
+    }
+
+    // Recirculación: `duracion_s` cada `periodo_s` (la primera al arrancar) y, con `con_niebla`,
+    // mientras nebuliza algún atomizador. Apagada en pausa y fuera de servicio; el ciclo cortado
+    // se hace entero al terminar. Lleva el tiempo máximo y la pausa del ventilador.
+    const r = this.funciones.recirculacion;
+    const c = this.consignas.tiempos_maximos;
+    const desde = this.recirculacionDesde_s;
+    let enCiclo = desde !== null && this.uptime_s - desde < r.duracion_s;
+    const toca = desde === null || this.uptime_s - desde >= r.periodo_s;
+    if (enParada && enCiclo) {
+      this.recirculacionDesde_s = null;
+      enCiclo = false;
+    }
+    const periodica = !enParada && (enCiclo || toca);
+    const atomizando = [this.actuadores.atomizador_a, this.actuadores.atomizador_b, ...this.extras.filter((x) => x.funcion === "humedad").map((x) => x.a)].some(
+      (a) => a.encendido,
+    );
+    const niebla = !enParada && r.con_niebla && atomizando;
+    let recirculando = false;
+    let hay = false;
+    for (const e of this.extras.filter((x) => x.funcion === "recirculacion")) {
+      if (!e.a.instalado) continue;
+      hay = true;
+      const p = tramoPrueba(e.id);
+      if (p !== null) {
+        this.mandar(e.a, p, MOTIVO_PRUEBA, enParada ? parada! : MOTIVO_PRUEBA, c.ventilador_s, dt);
+        continue;
+      }
+      this.mandar(e.a, periodica || niebla, periodica ? MOTIVO_RECIRCULACION : MOTIVO_NIEBLA, enParada ? parada! : "en_consigna", c.ventilador_s, dt);
+      if (e.a.encendido && periodica) recirculando = true;
+      if (enParada && !e.a.encendido) e.a.motivo = parada!;
+    }
+    // El ciclo cuenta como empezado si alguna recirculó por él.
+    if (hay && recirculando && toca && !enCiclo) this.recirculacionDesde_s = this.uptime_s;
+
+    // Bomba de rellenado: la decide la bomba con el flotador y su guarda de tiempo la acota.
+    const b = this.funciones.rellenado;
+    let atendida = false;
+    for (const e of this.extras.filter((x) => x.funcion === "rellenado")) {
+      if (!e.a.instalado || atendida) {
+        this.mandar(e.a, false, "", "no_instalado", b.max_s, dt, undefined, false, b.pausa_s);
+        continue;
+      }
+      atendida = true;
+      const p = tramoPrueba(e.id);
+      const enPrueba = p !== null;
+      const sensor = this.ajustes.deposito_sensor === true;
+      const sinAgua = this.depositoSinAgua();
+      const pide = this.bomba.actualizar({
+        ahora_s: this.uptime_s,
+        sensor,
+        sinAgua,
+        aguaConfirmada: this.aguaConfirmada(),
+        permiso: !enParada && !enPrueba && e.a.bloqueo_restante_s === 0,
+        max_s: b.max_s,
+        pausa_s: b.pausa_s,
+        diaMax: b.rellenados_dia_max,
+      });
+      const estabaBloqueada = e.a.bloqueo_restante_s > 0;
+      this.mandar(e.a, enPrueba ? p : pide, enPrueba ? MOTIVO_PRUEBA : MOTIVO_RELLENANDO, "en_consigna", b.max_s, dt, undefined, false, b.pausa_s);
+      // La guarda la cortó llenando (una prueba se comió parte del máximo): como agotar el tiempo.
+      if (pide && !e.a.encendido && !estabaBloqueada && e.a.bloqueo_restante_s > 0) this.bomba.cortadaPorTiempo(this.uptime_s);
+      if (!e.a.encendido) {
+        e.a.motivo = enParada
+          ? parada!
+          : this.bomba.estado === "bloqueada"
+            ? CODIGO_SIN_EFECTO
+            : e.a.bloqueo_restante_s > 0
+              ? "tiempo_maximo"
+              : enPrueba
+                ? MOTIVO_PRUEBA
+                : !sensor
+                  ? "fallo_sensor"
+                  : sinAgua
+                    ? MOTIVO_REPOSO
+                    : "en_consigna";
+      }
+    }
+  }
+
+  /** El lazo del clima: humedad, calor y extracción. Devuelve el motivo de la parada, si la hay. */
+  private controlarClima(dt: number): string | null {
     const c = this.consignas;
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
     const sht = this.sensorOk("sht45");
@@ -1779,16 +2023,19 @@ export class EstacionSimulada {
       this.mandar(atomizador_b, false, "", parada, m.atomizadores_s, dt);
       this.mandar(calentador, false, "", parada, m.calentador_s, dt);
       this.mandar(ventilador, false, "", parada, m.ventilador_s, dt);
-      for (const e of this.extras) this.mandar(e.a, false, "", parada, this.maximoDe(e.funcion), dt);
+      const delClima = this.extras.filter((e) => !this.esDeFuncion(e.id));
+      for (const e of delClima) this.mandar(e.a, false, "", parada, this.maximoDe(e.funcion), dt);
       // Un actuador bloqueado sigue bloqueado, pero lo que se ve es la parada.
-      for (const a of [atomizador_a, atomizador_b, calentador, ventilador, ...this.extras.map((e) => e.a)]) {
+      for (const a of [atomizador_a, atomizador_b, calentador, ventilador, ...delClima.map((e) => e.a)]) {
         if (a.instalado) a.motivo = parada;
       }
       // Fuera de servicio (no en pausa) una prueba de salida sí enciende la suya, como en
       // el firmware: es cuando se comprueba el cableado. En su tramo apagado sigue el
       // motivo de la parada.
       const enPrueba = parada === MOTIVO_FUERA_DE_SERVICIO ? this.pruebaVigente() : null;
-      if (enPrueba) {
+      if (enPrueba && this.esDeFuncion(enPrueba.actuador)) {
+        // La luz, la recirculación y la bomba las prueba controlarFunciones.
+      } else if (enPrueba) {
         const a = this.actuadorDe(enPrueba.actuador)!;
         const maximo_s = this.maximoDe(this.funcionDe(enPrueba.actuador));
         if (enPrueba.pasado_s % (enPrueba.duracion_s + PRUEBA_APAGADO_S) < enPrueba.duracion_s) {
@@ -1804,7 +2051,7 @@ export class EstacionSimulada {
         this.renovacionPendiente = true;
       }
       this.enRenovacion = false;
-      return;
+      return parada;
     }
     this.pausaHasta_s = null;
 
@@ -1918,7 +2165,7 @@ export class EstacionSimulada {
     // Con el ventilador en prueba, la renovación que tocaba empezar espera a que termine.
     if (enPrueba(ventilador, c.tiempos_maximos.ventilador_s)) {
       extraccion();
-      return;
+      return null;
     }
     const enCiclo = this.uptime_s - this.renovacionDesde_s;
     if (enCiclo >= c.renovacion.periodo_s || this.renovacionPendiente) this.renovacionDesde_s = this.uptime_s;
@@ -1933,12 +2180,15 @@ export class EstacionSimulada {
       dt,
     );
     extraccion();
+    return null;
   }
 
-  /** El tiempo máximo de una función, de `tiempos_maximos`. */
+  /** El tiempo máximo de una función, de `tiempos_maximos` (y de `/api/funciones` la luz y la bomba). */
   private maximoDe(funcion: FuncionSalida): number {
     const m = this.consignas.tiempos_maximos;
-    return funcion === "extraccion" ? m.ventilador_s : funcion === "calor" ? m.calentador_s : m.atomizadores_s;
+    if (funcion === "luz") return LUZ_MAXIMA_S;
+    if (funcion === "rellenado") return this.funciones.rellenado.max_s;
+    return funcion === "extraccion" || funcion === "recirculacion" ? m.ventilador_s : funcion === "calor" ? m.calentador_s : m.atomizadores_s;
   }
 
   estado(): EstadoEstacion {
@@ -2049,6 +2299,24 @@ export class EstacionSimulada {
       };
     }
 
+    // Como el firmware, detrás de los actuadores: la falta de hora con alguna luz montada y la
+    // bomba de rellenado sin flotador o bloqueada.
+    const bomba = this.bombaMontada();
+    if (this.conHora && !this.reloj.valida() && this.extras.some((e) => e.funcion === "luz" && e.a.instalado)) {
+      fallos.push({ sensor: ORIGEN_HORA, codigo: MOTIVO_SIN_HORA, mensaje: MENSAJE_SIN_HORA, desde_s: 0 });
+    }
+    if (bomba && !this.ajustes.deposito_sensor) {
+      fallos.push({ sensor: ORIGEN_RELLENADO, codigo: CODIGO_SIN_FLOTADOR, mensaje: MENSAJE_SIN_FLOTADOR, desde_s: 0 });
+    }
+    if (bomba && this.bomba.estado === "bloqueada") {
+      fallos.push({
+        sensor: ORIGEN_RELLENADO,
+        codigo: CODIGO_SIN_EFECTO,
+        mensaje: MENSAJES_BLOQUEO[this.bomba.causa ?? "sin_nivel"] ?? MENSAJES_BLOQUEO.sin_nivel,
+        desde_s: this.bomba.bloqueadaDesde_s,
+      });
+    }
+
     return {
       nombre: this.nombre,
       mac: this.mac,
@@ -2118,6 +2386,8 @@ export class EstacionSimulada {
       ...(this.conPausa ? { pausa: this.pausa() } : {}),
       ...(this.conPrueba ? { prueba: this.prueba() } : {}),
       ...(this.conServicio ? { fuera_de_servicio: this.fueraDeServicio } : {}),
+      ...(this.conHora ? { hora: this.hora() } : {}),
+      ...(bomba ? { rellenado: this.bomba.json(this.uptime_s, this.funciones.rellenado.pausa_s) } : {}),
     };
   }
 }
@@ -2251,6 +2521,9 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       ...(estacion.conRegistro ? { "/api/registro": ["GET"] } : {}),
       ...(estacion.conPlaca ? { "/api/placa": ["GET"] } : {}),
       ...(estacion.conComposicion ? { "/api/composicion": ["GET", "PUT"] } : {}),
+      ...(estacion.conHora
+        ? { "/api/hora": ["GET", "PUT"], "/api/funciones": ["GET", "PUT"], "/api/rellenado/rearmar": ["POST"] }
+        : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -2271,6 +2544,8 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/registro") return enviar(res, 200, estacion.registroArranques());
       if (ruta === "/api/placa") return enviar(res, 200, estacion.placa());
       if (ruta === "/api/composicion") return enviar(res, 200, estacion.composicion());
+      if (ruta === "/api/hora") return enviar(res, 200, estacion.hora());
+      if (ruta === "/api/funciones") return enviar(res, 200, estacion.funciones);
       if (ruta === "/api/historial") {
         const consulta = validarConsultaHistorial(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
         if (!consulta.ok) {
@@ -2344,6 +2619,12 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       req.resume();
       return enviar(res, 200, estacion.reanudar());
     }
+    // El rearme va sin cuerpo (o con `{}`): sin tipo de contenido no se mira nada más.
+    if (ruta === "/api/rellenado/rearmar" && !req.headers["content-type"]) {
+      req.resume();
+      if (!estacion.bombaMontada()) return error(res, 409, "sin_rellenado", "Esta caja no tiene bomba de rellenado montada");
+      return enviar(res, 200, estacion.rearmarBomba());
+    }
     if (!(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
       return error(res, 415, "tipo_no_soportado", "El cuerpo debe ser application/json");
     }
@@ -2372,6 +2653,32 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         const hecha = estacion.probar(r.actuador, r.duracion_s, r.repeticiones);
         if ("ok" in hecha) return error(res, 409, hecha.codigo, hecha.mensaje);
         return enviar(res, 200, hecha);
+      }
+      if (ruta === "/api/hora") {
+        const r = validarHora(cuerpo);
+        if (!r.ok) return error(res, 422, "hora_invalida", "La hora no vale; la placa sigue con la que tenía", r.detalles);
+        estacion.reloj.poner(r.hora, estacion.uptime_s);
+        return enviar(res, 200, estacion.hora());
+      }
+      if (ruta === "/api/funciones") {
+        const r = combinarFunciones(estacion.funciones, cuerpo, estacion.consignas.tiempos_maximos.ventilador_s);
+        if (!r.ok) return error(res, 422, "funcion_invalida", "Hay parámetros que no valen; no se ha cambiado nada", r.detalles);
+        estacion.funciones = r.funciones;
+        return enviar(res, 200, estacion.funciones);
+      }
+      if (ruta === "/api/rellenado/rearmar") {
+        const campos = Object.keys(cuerpo);
+        if (campos.length > 0) {
+          return error(
+            res,
+            422,
+            "rearme_invalido",
+            "El rearme no lleva datos; no se ha cambiado nada",
+            campos.map((campo) => ({ campo, motivo: "campo desconocido" })),
+          );
+        }
+        if (!estacion.bombaMontada()) return error(res, 409, "sin_rellenado", "Esta caja no tiene bomba de rellenado montada");
+        return enviar(res, 200, estacion.rearmarBomba());
       }
       if (ruta === "/api/nombre") {
         const r = validarCuerpoNombre(cuerpo);
@@ -2443,7 +2750,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       }
       if (ruta === "/api/composicion" && estacion.conSalidasExtra) {
         const actual = estacion.modeloGuardado();
-        const r = combinarModelo(actual, cuerpo);
+        const r = combinarModelo(actual, cuerpo, {
+          pines: true,
+          extras: true,
+          funciones: estacion.funcionesSoportadas(),
+          // Como el firmware: una bomba de rellenado nueva exige el flotador.
+          depositoSensor: estacion.ajustes.deposito_sensor === true,
+        });
         if (!r.ok) {
           return error(res, 422, "composicion_invalida", "Hay datos de la composición que no valen; no se ha cambiado nada", r.detalles);
         }

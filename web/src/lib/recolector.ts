@@ -12,11 +12,15 @@ import { motorAlertas, type MotorAlertas } from "./alertas";
 import { motorReglas, type MotorReglas } from "./reglas";
 import { anotarArranques } from "./arranques";
 import { PAUSA_MAXIMA_S } from "./api-estacion/pausa";
+import { horaDeLaWeb, motivoParaPonerHora } from "./api-estacion/hora";
+import { zonaHoraria } from "./zona-horaria";
 import {
   CAPACIDADES,
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
   ORIGEN_DEPOSITO,
+  ORIGEN_HORA,
+  ORIGEN_RELLENADO,
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   nombreSalida,
@@ -24,12 +28,13 @@ import {
   ORIGEN_BUS,
   type Consignas,
   type EstadoEstacion,
+  type FuncionesEstacion,
   type InfoEstacion,
   type RegistroArranques,
 } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
-import { actualizarIdentidad, avisoIncompatible, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
+import { actualizarIdentidad, avisoIncompatible, clienteDe, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
 import {
   anotarEvento,
   anotarFinPausa,
@@ -76,6 +81,13 @@ export const PERIODO_INFO_MS = 10 * 60_000;
 export const REINTENTO_INFO_MS = 60_000;
 /** Tiempo máximo de cada petición a una estación. */
 export const TIMEOUT_PETICION_MS = 3_000;
+/**
+ * Tras un `PUT /api/hora` que falla no se vuelve a intentar hasta pasado esto: un token que
+ * no vale o un firmware que la rechaza no deben llevarse una petición en cada sondeo.
+ */
+export const REINTENTO_HORA_MS = 10 * 60_000;
+/** Tras ponerla bien, tampoco antes de esto: el siguiente sondeo puede traer aún la de antes. */
+export const ESPERA_TRAS_HORA_MS = 60_000;
 
 export interface EstadoVivo {
   estacionId: number;
@@ -86,6 +98,13 @@ export interface EstadoVivo {
   ultimaRespuesta: number | null;
   /** ms Unix de las últimas consignas leídas. */
   consignasLeidas: number | null;
+  /**
+   * `GET /api/funciones` (horario de la luz, recirculación, bomba), con las capacidades `luz`,
+   * `recirculacion` o `rellenado`; se lee como las consignas, una vez por minuto.
+   */
+  funciones?: FuncionesEstacion | null;
+  /** ms Unix de las últimas funciones leídas. */
+  funcionesLeidas?: number | null;
   ultimoIntento: number | null;
   /** Error del último sondeo, o `null` si fue bien. */
   error: string | null;
@@ -243,6 +262,8 @@ export interface OpcionesRecolector {
   liderazgo?: boolean;
   /** Identificador de este proceso en el cerrojo. Por defecto, uno aleatorio. */
   instancia?: string;
+  /** Zona con la que se pone la hora a las estaciones. Por defecto, `SETOPS_TZ` (`zonaHoraria`). */
+  zona?: () => string;
 }
 
 /** Nombre del recurso del recolector en la tabla `lider`. */
@@ -281,6 +302,11 @@ export class Recolector {
   private readonly lecturasRegistro = new Map<number, Promise<void>>();
   /** Cuándo falló la última lectura del registro de cada estación: no se repite antes de un minuto. */
   private readonly registroFallido = new Map<number, number>();
+  /** `PUT /api/hora` en marcha, en segundo plano: uno por estación como mucho. */
+  private readonly horasEnCurso = new Map<number, Promise<void>>();
+  /** Cuándo se intentó poner la hora a cada estación y si fue bien. */
+  private readonly horaIntentada = new Map<number, { en: number; ok: boolean }>();
+  private readonly zona: () => string;
   private temporizador: NodeJS.Timeout | null = null;
   private readonly db: () => DatabaseSync;
   private readonly ahora: () => number;
@@ -300,6 +326,7 @@ export class Recolector {
     this.reglas = opciones.reglas ?? null;
     this.liderazgo = opciones.liderazgo ?? false;
     this.instancia = opciones.instancia ?? randomUUID();
+    this.zona = opciones.zona ?? zonaHoraria;
   }
 
   /** Si este proceso es el que sondea (siempre, sin `liderazgo`). */
@@ -377,6 +404,13 @@ export class Recolector {
     const vivo = this.vivos.get(estacionId);
     if (!vivo) return;
     this.vivos.set(estacionId, { ...vivo, consignas, consignasLeidas: this.ahora() });
+  }
+
+  /** Lo mismo con los parámetros de las funciones (`PUT /api/funciones`). */
+  anotarFunciones(estacionId: number, funciones: FuncionesEstacion): void {
+    const vivo = this.vivos.get(estacionId);
+    if (!vivo) return;
+    this.vivos.set(estacionId, { ...vivo, funciones, funcionesLeidas: this.ahora() });
   }
 
   /**
@@ -496,6 +530,16 @@ export class Recolector {
         // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
       }
     }
+    const capacidades = info?.capacidades ?? estacion.capacidades ?? [];
+    const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado].some((c) => capacidades.includes(c));
+    if (conFunciones && (vivo.funcionesLeidas == null || this.ahora() - vivo.funcionesLeidas >= PERIODO_CONSIGNAS_MS)) {
+      try {
+        vivo.funciones = await cliente.funciones();
+        vivo.funcionesLeidas = this.ahora();
+      } catch {
+        // Como las consignas: se quedan las últimas conocidas.
+      }
+    }
     try {
       const db = this.db();
       // La estación puede haberse quitado de la lista mientras se le preguntaba.
@@ -517,7 +561,54 @@ export class Recolector {
     avisarCambio({ tipo: "lectura", estacion: estacion.id });
     this.rellenarSiToca(estacion, info?.capacidades ?? estacion.capacidades, cliente, estado);
     this.leerRegistroSiToca(estacion, cliente, estado);
+    this.ponerHoraSiToca(estacion, capacidades, estado);
     return vivo;
+  }
+
+  /**
+   * Con la capacidad `hora`, le pone la hora de pared (`PUT /api/hora`, con la zona de
+   * `SETOPS_TZ`, su desfase y el próximo cambio de hora) si la placa no la tiene, si tiene más
+   * de 6 h, si difiere de la de la web más de 30 s o si lleva otro desfase. Va en segundo
+   * plano, con el token de las escrituras; si falla, no se repite hasta `REINTENTO_HORA_MS`
+   * (y tras ponerla, no antes de `ESPERA_TRAS_HORA_MS`). Nunca rompe el sondeo.
+   */
+  private ponerHoraSiToca(estacion: Estacion, capacidades: readonly string[], estado: EstadoEstacion): void {
+    const id = estacion.id;
+    if (!estado.hora || !capacidades.includes(CAPACIDADES.hora) || !this.escribe() || this.horasEnCurso.has(id)) return;
+    if (avisoIncompatible(estacion)) return;
+    const intento = this.horaIntentada.get(id);
+    if (intento && this.ahora() - intento.en < (intento.ok ? ESPERA_TRAS_HORA_MS : REINTENTO_HORA_MS)) return;
+    let zona: string;
+    let motivo: string | null;
+    try {
+      zona = this.zona();
+      motivo = motivoParaPonerHora(estado.hora, this.ahora(), zona);
+    } catch (e) {
+      console.warn(`[setops] ${estacion.nombre}: no se ha podido calcular la hora que ponerle: ${(e as Error).message}`);
+      return;
+    }
+    if (motivo === null) return;
+    this.horaIntentada.set(id, { en: this.ahora(), ok: false });
+    const puesta = Promise.resolve()
+      .then(() => clienteDe(estacion, this.opcionesCliente, this.db()).ponerHora(horaDeLaWeb(this.ahora(), zona)))
+      .then(() => {
+        this.horaIntentada.set(id, { en: this.ahora(), ok: true });
+        if (!estado.hora?.valida) console.info(`[setops] ${estacion.nombre}: hora de la placa puesta (${zona}).`);
+      })
+      .catch((e: unknown) => {
+        console.warn(
+          `[setops] ${estacion.nombre}: no se le ha podido poner la hora (${motivo}): ${(e as Error).message}. Se reintenta en ${REINTENTO_HORA_MS / 60_000} min.`,
+        );
+      })
+      .finally(() => {
+        if (this.horasEnCurso.get(id) === puesta) this.horasEnCurso.delete(id);
+      });
+    this.horasEnCurso.set(id, puesta);
+  }
+
+  /** Espera a que acaben los `PUT /api/hora` en marcha (para tests y scripts). */
+  async horasPuestas(): Promise<void> {
+    await Promise.all([...this.horasEnCurso.values()]);
   }
 
   /**
@@ -756,7 +847,7 @@ export class Recolector {
       this.anotar(estacionId, {
         tipo: "fallo_sensor_fin",
         gravedad: "info",
-        mensaje: `${nombreOrigenFallo(sensor)}: ${f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : f.codigo === CODIGO_SIN_AGUA ? "vuelve a tener agua" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
+        mensaje: `${nombreOrigenFallo(sensor)}: ${sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO ? "rearmada, vuelve a llenar cuando haga falta" : sensor === ORIGEN_HORA ? "ya tiene hora" : f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : f.codigo === CODIGO_SIN_AGUA ? "vuelve a tener agua" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
         datos: { sensor, codigo: f.codigo, duracion_s },
       });
     }

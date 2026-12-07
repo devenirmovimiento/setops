@@ -108,6 +108,8 @@ export const SECCIONES_ESTACION = [
   { id: "nombre", titulo: "Nombre", grupo: "configuracion" },
   { id: "token", titulo: "Token", grupo: "configuracion" },
   { id: "instalacion", titulo: "Instalación", grupo: "configuracion" },
+  // Horario de la luz, recirculación y bomba de rellenado (GET y PUT /api/funciones).
+  { id: "funciones", titulo: "Luz, aire y bomba", grupo: "configuracion" },
   // Cuántos cultivos caben a la vez en la caja.
   { id: "plazas", titulo: "Plazas", grupo: "configuracion" },
   // Salidas y sensores de la caja (src/lib/composicion.ts y GET /api/composicion).
@@ -168,6 +170,14 @@ export function rutaPagina(estacionId: number, pagina: PaginaEstacion): string {
 /** Ruta de la subpágina en la que está una sección (sin el ancla: eso lo pone `enlaceCon`). */
 export function rutaSeccion(estacionId: number, id: IdSeccionEstacion): string {
   return rutaPagina(estacionId, paginaDeSeccion(id));
+}
+
+/**
+ * Ruta del «Armado» de una estación: lista de materiales, esquema, cables y pasos de montaje
+ * de su composición. Cuelga de la subsección «Composición» (misma pestaña).
+ */
+export function rutaArmado(estacionId: number): string {
+  return `${rutaPagina(estacionId, "composicion")}/armado`;
 }
 
 /** Ruta de la ficha de la placa de una estación, la última de sus pestañas. */

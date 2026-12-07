@@ -1,4 +1,4 @@
-/* 4. Componentes · Formularios de una estación: calibración, firmware, token, servicio, pausa y nombre. */
+/* 4. Componentes · Formularios de una estación: calibración, firmware, token, servicio, pausa, nombre y luz, aire y bomba. */
 
 .pasos-calibracion {
   margin: 0;
@@ -84,4 +84,22 @@
 
 .formulario-nombre .campo input {
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+/* Luz, aire y bomba (sección «funciones» de «Configuración»). */
+.bloque-funcion {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 44rem;
+}
+
+.bloque-funcion + .bloque-funcion {
+  border-top: 1px solid var(--borde);
+  padding-top: var(--espacio-5);
+}
+
+.rearmar-bomba {
+  display: grid;
+  gap: var(--espacio-2);
+  justify-items: start;
 }

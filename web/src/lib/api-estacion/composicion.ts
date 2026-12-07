@@ -431,6 +431,10 @@ export function validarModelo(m: ModeloComposicion, funciones: readonly string[]
     if (s.pinPulso !== null && s.funcion !== "humedad") {
       errores.push({ campo: `${campo}.pin_pulso`, motivo: "solo lo llevan las salidas de humedad" });
     }
+    // Una sola bomba de rellenado: hay un solo flotador y un solo depósito.
+    if (i >= IDS_ACTUADOR.length && s.funcion === "rellenado" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "rellenado")) {
+      errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de rellenado: hay un solo flotador" });
+    }
   });
   errores.push(...validarUsosPin(usosPin(m)));
   return errores;
@@ -444,6 +448,27 @@ export interface AlcanceComposicion {
   extras: boolean;
   /** Funciones con las que se pueden crear salidas. */
   funciones: readonly string[];
+  /**
+   * El ajuste `deposito_sensor` de la estación, si se sabe. Con `false`, una bomba de
+   * rellenado que se monta (nueva o que pasa a instalada) se rechaza, como el firmware: la
+   * bomba se para con el flotador. La que ya estaba montada no.
+   */
+  depositoSensor?: boolean;
+}
+
+/** Motivo del firmware para una bomba de rellenado sin el flotador del depósito. */
+export const MOTIVO_RELLENADO_SIN_FLOTADOR =
+  "la bomba de rellenado necesita el flotador del depósito: activa deposito_sensor en /api/ajustes";
+
+/**
+ * Las bombas de rellenado que se montan en `nueva` sin el flotador activado: las que no
+ * estaban montadas en `actual` (una que ya lo estaba no se rechaza: el cambio no la toca).
+ */
+export function erroresRellenadoSinFlotador(actual: ModeloComposicion, nueva: ModeloComposicion): DetalleError[] {
+  return nueva.salidas
+    .filter((s) => s.funcion === "rellenado" && s.instalada)
+    .filter((s) => !actual.salidas.some((a) => a.id === s.id && a.funcion === "rellenado" && a.instalada))
+    .map((s) => ({ campo: `salidas.${s.id}.funcion`, motivo: MOTIVO_RELLENADO_SIN_FLOTADOR }));
 }
 
 export const ALCANCE_COMPLETO: AlcanceComposicion = { pines: true, extras: true, funciones: FUNCIONES_BASICAS };
@@ -536,7 +561,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           if (p !== undefined) s.pinPulso = p;
         } else if (nombre === "funcion" && alcance.extras) {
           hayFuncion = true;
-          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion o calor" });
+          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion, calor, luz, recirculacion o rellenado" });
           else if (!esNueva && valor !== s.funcion) {
             errores.push({ campo: ruta, motivo: "la función de una salida no cambia: quítala y crea otra" });
           } else if (!alcance.funciones.includes(valor)) errores.push({ campo: ruta, motivo: motivoFuncionPosterior(valor) });
@@ -601,6 +626,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
   // Lo de conjunto solo si cada dato vale: si no, saldrían errores repetidos o engañosos.
   if (errores.length === 0) {
     errores.push(...validarModelo(nueva, alcance.funciones));
+    if (alcance.depositoSensor === false) errores.push(...erroresRellenadoSinFlotador(actual, nueva));
     if (contarPwm(nueva) > MAX_PWM) {
       errores.push({
         campo: "salidas",
@@ -737,7 +763,11 @@ export function modeloParaGuardar(m: ModeloComposicion) {
  * `null` si no se entiende o no pasa `validarModelo` (como `composicion_desde_texto`). La
  * polaridad de las cuatro de siempre no está aquí: es `activasBajo`.
  */
-export function leerModeloGuardado(v: unknown, activasBajo: readonly IdActuador[] = []): ModeloComposicion | null {
+export function leerModeloGuardado(
+  v: unknown,
+  activasBajo: readonly IdActuador[] = [],
+  funciones: readonly string[] = FUNCIONES_BASICAS,
+): ModeloComposicion | null {
   const conmutadores = leerComposicionGuardada(v);
   if (!conmutadores) return null;
   const m = modeloDeFabrica(conmutadores, activasBajo);
@@ -782,5 +812,5 @@ export function leerModeloGuardado(v: unknown, activasBajo: readonly IdActuador[
       m[k] = p;
     }
   }
-  return validarModelo(m).length === 0 ? m : null;
+  return validarModelo(m, funciones).length === 0 ? m : null;
 }

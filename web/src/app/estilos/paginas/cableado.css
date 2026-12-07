@@ -1,4 +1,4 @@
-/* 5. Páginas · Página /cableado y bloque «Esquema de conexión» de /placas/<id>: el esquema y la tabla de conexiones. */
+/* 5. Páginas · Página /cableado (configurador), «Armado» de cada estación y bloque «Esquema de conexión» de /placas/<id>: el formulario de piezas, la lista de materiales, el esquema, la tabla de conexiones, los pasos y su impresión. */
 
 /* Página /cableado: el esquema (SVG generado, en línea) y la tabla de conexiones. */
 /* main es una rejilla: sin esto, el esquema ensancha la página en el móvil en vez de desplazarse. */
@@ -83,4 +83,190 @@
 .acciones-esquema {
   gap: var(--espacio-2) var(--espacio-5);
   font-size: var(--letra-pequena);
+}
+
+/* Configurador de /cableado (src/app/cableado/formulario.tsx): una caja de campos por salida. */
+.configurador {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.salida-configurador {
+  display: grid;
+  gap: var(--espacio-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--espacio-3) var(--espacio-4) var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.salida-configurador legend {
+  padding: 0 var(--espacio-2);
+  font-weight: 700;
+}
+
+.salida-configurador > button {
+  justify-self: start;
+}
+
+.configurador > button {
+  justify-self: start;
+}
+
+.casilla.invalido label {
+  color: var(--rojo);
+}
+
+.errores-configurador {
+  padding: var(--espacio-3) var(--espacio-4);
+  border-left: 4px solid var(--rojo);
+  background: var(--rojo-claro);
+  border-radius: var(--radio-pequeno);
+  margin-bottom: var(--espacio-4);
+}
+
+.errores-configurador ul {
+  margin: var(--espacio-2) 0 0;
+}
+
+.partir-de-estacion {
+  margin-top: var(--espacio-4);
+}
+
+/* Lo que sale de una configuración (src/app/cableado/armado.tsx): materiales, presupuesto y pasos. */
+.armado {
+  display: grid;
+  gap: var(--espacio-5);
+  min-width: 0;
+}
+
+.conexiones td.cantidad {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.conexiones tr.grupo-material th {
+  padding-top: var(--espacio-4);
+  text-align: left;
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.conexiones tbody th[scope="row"] {
+  font-weight: 600;
+  text-align: left;
+}
+
+.nota-material {
+  display: block;
+  margin-top: var(--espacio-1);
+  color: var(--suave);
+}
+
+.pasos-armado {
+  display: grid;
+  gap: var(--espacio-4);
+  margin: 0;
+  padding-left: var(--espacio-5);
+}
+
+.pasos-armado > li {
+  break-inside: avoid;
+}
+
+.pasos-armado h3 {
+  margin: 0 0 var(--espacio-2);
+  font-size: var(--letra-base);
+}
+
+.pasos-armado ul {
+  display: grid;
+  gap: var(--espacio-1);
+  margin: 0;
+  padding-left: var(--espacio-4);
+}
+
+.aviso-paso {
+  margin: var(--espacio-2) 0 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border-left: 4px solid var(--ambar);
+  background: var(--ambar-claro);
+  border-radius: var(--radio-pequeno);
+}
+
+.cables-paso {
+  margin: var(--espacio-2) 0 0;
+  font-size: var(--letra-pequena);
+  color: var(--suave);
+}
+
+.cables-paso .codigos {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.titulo-impresion {
+  display: none;
+}
+
+/* Al imprimir: solo la hoja del armado (materiales, esquema, cables y pasos), en claro. */
+@media print {
+  html:has(.hoja-armado) {
+    color-scheme: light;
+  }
+
+  html:has(.hoja-armado),
+  body:has(.hoja-armado) {
+    display: block;
+    background: var(--etiqueta-papel);
+    color: var(--etiqueta-tinta);
+  }
+
+  body:has(.hoja-armado) > :not(main),
+  body:has(.hoja-armado) main > :not(.hoja-armado) {
+    display: none;
+  }
+
+  body:has(.hoja-armado) main {
+    display: block;
+    padding: 0;
+    margin: 0;
+    max-width: none;
+  }
+
+  .hoja-armado {
+    font-size: var(--letra-pequena);
+  }
+
+  .hoja-armado .titulo-impresion {
+    display: block;
+    font-size: var(--letra-grande);
+    font-weight: 700;
+    margin: 0 0 var(--espacio-3);
+  }
+
+  .hoja-armado .esquema {
+    overflow: visible;
+    border: none;
+  }
+
+  .hoja-armado .esquema svg {
+    min-width: 0;
+  }
+
+  .hoja-armado .salto-impresion {
+    break-before: page;
+  }
+
+  .hoja-armado .conexiones {
+    overflow: visible;
+  }
+
+  .hoja-armado tr {
+    break-inside: avoid;
+  }
 }

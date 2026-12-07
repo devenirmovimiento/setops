@@ -1,51 +1,76 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import Link from "@/app/componentes/enlace";
-import { VARIANTES, datosVariante, esVariante, type Variante } from "@/lib/cableado/datos";
-import { COLORES_CABLE, NOTA_SERIGRAFIA, esquemaSvg } from "@/lib/cableado/svg";
-import { AVISO_PROPUESTA, tablaConexiones } from "@/lib/cableado/tabla";
-import { listarEstaciones } from "@/lib/estaciones";
+import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
+import { VARIANTES, datosVariante } from "@/lib/cableado/datos";
+import { NOTA_SERIGRAFIA } from "@/lib/cableado/svg";
+import { AVISO_PROPUESTA } from "@/lib/cableado/tabla";
+import { aplicarAccion, leerConfigurador, parametrosDe, type Parametros } from "@/lib/cableado/configurador";
+import { armadoDeEstacion } from "@/lib/cableado/estacion";
+import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Migas } from "../componentes/migas";
+import { ResultadoArmado } from "./armado";
+import { FormularioConfigurador } from "./formulario";
 
 export const metadata: Metadata = { title: "Cableado" };
 
 /** Dónde se lee `docs/hardware.md`: la web no lleva dentro la documentación del repositorio. */
 const URL_HARDWARE = "https://github.com/devenirmovimiento/setops/blob/main/docs/hardware.md";
 
+/** El enlace de un preajuste: la base es la página sin parámetros. */
+const hrefPreajuste = (id: string) => (id === "base" ? "/cableado" : `/cableado?preajuste=${id}`);
+
 /**
- * Esquema de conexión de una caja y su tabla de cables, generados de `src/lib/cableado/datos.ts`
- * (los mismos que `docs/esquemas/`). `?variante=` elige cuál; sin ella o con una desconocida, la base.
- * Es la referencia genérica: el esquema de cada estación está en su ficha (`/placas/<id>`).
+ * Configurador de una caja: se eligen sus piezas (salidas con su carga, su conmutador y su
+ * GPIO; sensores opcionales) y salen la lista de materiales, el esquema, la tabla de cables
+ * y los pasos de montaje, todo de `src/lib/cableado/`. El estado va en la URL (formulario GET,
+ * `src/lib/cableado/configurador.ts`); los preajustes son las variantes de `docs/esquemas/`
+ * (`?preajuste=`, y `?variante=` de antes). «Partir de mi estación» (`?estacion=<id>`) lleva
+ * a la URL la composición de una estación dada de alta. El de cada estación tal como está
+ * montada, con su estado en vivo, sigue en su ficha (`/placas/<id>`).
  */
-export default async function Cableado({ searchParams }: { searchParams: Promise<{ variante?: string | string[] }> }) {
-  const { variante: pedida } = await searchParams;
-  const variante: Variante = esVariante(pedida) ? pedida : "base";
-  const datos = datosVariante(variante);
-  const filas = tablaConexiones(variante);
+export default async function Cableado({ searchParams }: { searchParams: Promise<Parametros> }) {
+  const parametros = await searchParams;
   const estaciones = listarEstaciones();
+
+  // «Partir de mi estación»: su composición, a la URL.
+  const pedida = typeof parametros.estacion === "string" && /^\d+$/.test(parametros.estacion) ? buscarEstacion(Number(parametros.estacion)) : null;
+  let errorEstacion: string | null = null;
+  if (pedida) {
+    const { resultado, error } = await armadoDeEstacion(pedida);
+    if (resultado) redirect(`/cableado?${parametrosDe(resultado.configuracion).toString()}`);
+    errorEstacion = `No se ha podido leer la composición de «${pedida.nombre}»${error ? ` (${error})` : ""}: sin ella no se puede partir de esa estación. Su ficha, en Placas, enseña lo último que se supo.`;
+  } else if (parametros.estacion !== undefined) {
+    errorEstacion = "Esa estación no existe.";
+  }
+
+  const estado = leerConfigurador(parametros);
+  // Añadir o quitar una salida: se aplica y se vuelve a la URL limpia.
+  const tras = aplicarAccion(estado.configuracion, parametros);
+  if (tras) redirect(`/cableado?${parametrosDe(tras).toString()}`);
+
+  const { configuracion, errores, avisos, preajuste } = estado;
+  const titulo = preajuste ? `Esquema de conexión: ${datosVariante(preajuste).titulo}` : "Esquema de conexión de la caja elegida";
 
   return (
     <>
       <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Cableado" }]} />
-      <CabeceraSeccion
-        titulo="Cableado de una caja"
-        pestanas={SUBSECCIONES_SISTEMA}
-        actual="cableado"
-        etiqueta="Subsecciones de Sistema"
-      />
+      <CabeceraSeccion titulo="Cableado de una caja" pestanas={SUBSECCIONES_SISTEMA} actual="cableado" etiqueta="Subsecciones de Sistema" />
 
-      <section>
+      <section className="no-imprimir">
         <p className="ayuda-seccion">
-          Cómo se conectan el ESP32, los sensores, los MOSFET y las cargas de una estación. {NOTA_SERIGRAFIA}
+          Elige las piezas que tienes (qué enciende cada salida, con qué se conmuta y en qué GPIO) y sale la lista de
+          materiales, el esquema, la tabla de cables y los pasos de montaje. {NOTA_SERIGRAFIA}
         </p>
         <ul className="avisos">
           <li>{AVISO_PROPUESTA}</li>
         </ul>
         {estaciones.length > 0 ? (
           <p className="ayuda-seccion" data-esquemas-de-estaciones>
-            Esto es la referencia genérica, por variantes. El esquema de cada estación tal como está montada, con sus
-            pines, su polaridad y lo que hace ahora, está en su ficha:{" "}
+            El esquema de cada estación tal como está montada, con sus pines, su polaridad y lo que hace ahora, está en su
+            ficha:{" "}
             {estaciones.map((e, i) => (
               <span key={e.id}>
                 {i > 0 ? ", " : ""}
@@ -57,62 +82,90 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
         ) : null}
       </section>
 
-      <section className="cableado">
-        <h2>Esquema de conexión</h2>
-        <nav className="rangos" aria-label="Variante del esquema">
+      <section className="cableado no-imprimir" aria-labelledby="titulo-preajustes">
+        <h2 id="titulo-preajustes">Partir de un preajuste</h2>
+        <nav className="rangos" aria-label="Preajustes">
           {VARIANTES.map((v) => (
-            <Link
-              key={v.id}
-              href={v.id === "base" ? "/cableado" : `/cableado?variante=${v.id}`}
-              aria-current={v.id === variante ? "page" : undefined}
-            >
+            <Link key={v.id} href={hrefPreajuste(v.id)} aria-current={v.id === preajuste ? "page" : undefined}>
               {v.nombre}
             </Link>
           ))}
         </nav>
-        <p className="ayuda-seccion">{datos.descripcion}</p>
-        {/* SVG generado por nuestro propio código a partir de datos fijos: no lleva nada de fuera. */}
-        <figure className="esquema" dangerouslySetInnerHTML={{ __html: esquemaSvg(variante) }} />
-      </section>
-
-      <section className="cableado">
-        <h2>Conexiones</h2>
-        <div className="conexiones">
-          <table>
-            <caption>
-              Un cable por fila, con el código que lleva en el esquema ({filas.length} cables en esta variante).
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">De</th>
-                <th scope="col">A</th>
-                <th scope="col">Cable</th>
-                <th scope="col">Nota</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filas.map((f) => (
-                <tr key={f.etiqueta}>
-                  <td>{f.de}</td>
-                  <td>{f.a}</td>
-                  <td className="cable">
-                    <span className="muestra" style={{ background: `var(${COLORES_CABLE[f.color][0]})` }} aria-hidden="true" />
-                    {f.cable}
-                  </td>
-                  <td>{f.nota}</td>
-                </tr>
+        {preajuste ? <p className="ayuda-seccion">{datosVariante(preajuste).descripcion}</p> : null}
+        {estaciones.length > 0 ? (
+          <form method="get" action="/cableado" className="fila partir-de-estacion" data-partir-de-estacion>
+            <label htmlFor="cfg-estacion">Estación</label>
+            <select id="cfg-estacion" name="estacion" defaultValue={pedida ? String(pedida.id) : String(estaciones[0].id)}>
+              {estaciones.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nombre}
+                </option>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </select>
+            <button type="submit" className="secundario">
+              Partir de mi estación
+            </button>
+          </form>
+        ) : null}
+        {errorEstacion ? (
+          <p className="error" role="alert" data-error-estacion>
+            {errorEstacion}
+          </p>
+        ) : null}
       </section>
 
-      <section>
+      <section className="cableado no-imprimir" aria-labelledby="titulo-piezas">
+        <h2 id="titulo-piezas">Piezas de la caja</h2>
+        {errores.length > 0 ? (
+          <div role="alert" className="errores-configurador" data-errores-configurador>
+            <p className="error">Así no se puede montar:</p>
+            <ul>
+              {errores.map((e, i) => (
+                <li key={i}>
+                  <a href={`#cfg-${e.campo}`}>{e.mensaje}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {avisos.length > 0 ? (
+          <ul className="avisos" data-avisos-configurador>
+            {avisos.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        ) : null}
+        <FormularioConfigurador configuracion={configuracion} errores={errores} />
+      </section>
+
+      {errores.length === 0 ? (
+        <>
+          <div className="acciones-informe no-imprimir">
+            <BotonImprimirInforme />
+            <p className="ayuda-seccion">
+              Para tenerlo junto a la caja: imprime la página (sin el formulario) o guárdala como PDF desde el menú del navegador.
+            </p>
+          </div>
+          <div className="hoja-armado">
+            <p className="titulo-impresion">Armado de una caja de setops</p>
+            <ResultadoArmado
+              configuracion={configuracion}
+              id={preajuste ? `esquema-${preajuste}` : "esquema-configurado"}
+              titulo={titulo}
+              descripcion={preajuste ? datosVariante(preajuste).descripcion : "La caja con las piezas elegidas en el formulario."}
+            />
+          </div>
+        </>
+      ) : (
+        <p className="ayuda-seccion">Corrige lo de arriba para ver la lista de materiales, el esquema y los pasos.</p>
+      )}
+
+      <section className="no-imprimir">
         <h2>Antes de cablear</h2>
         <p className="ayuda-seccion">
           Qué MOSFET sirve, las protecciones (diodo, fusible, condensador), cómo alimentar el ESP32 y el presupuesto de
-          corriente están en <a href={URL_HARDWARE}>docs/hardware.md</a>, «Etapa de potencia y alimentación». Los mismos
-          esquemas, como archivos SVG, están en <code>docs/esquemas/</code> del repositorio.
+          corriente están en <a href={URL_HARDWARE}>docs/hardware.md</a>, «Etapa de potencia y alimentación». Los
+          preajustes, como archivos SVG, están en <code>docs/esquemas/</code> del repositorio.
         </p>
       </section>
     </>

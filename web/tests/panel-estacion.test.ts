@@ -56,7 +56,7 @@ const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
   historico: ["historico"],
   diagnostico: ["diagnostico"],
   mantenimiento: ["mantenimiento", "tareas", "prueba", "firmware"],
-  configuracion: ["consignas", "nombre", "token", "instalacion", "plazas", "quitar"],
+  configuracion: ["consignas", "nombre", "token", "instalacion", "funciones", "plazas", "quitar"],
   composicion: ["piezas", "cambios"],
   registro: ["eventos", "arranques", "alertas", "informe"],
 };
@@ -78,7 +78,7 @@ describe("lista de secciones", () => {
     const sin = { token: false, pausa: false, anotar: false };
     expect(ids(seccionesDe(sin))).toEqual(ids(SECCIONES_ESTACION).filter((id) => !["token", "pausa", "anotar"].includes(id)));
     expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "servicio", "cultivo"]);
-    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "nombre", "instalacion", "plazas", "quitar"]);
+    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "nombre", "instalacion", "funciones", "plazas", "quitar"]);
     // Un grupo que se queda sin secciones no se pinta.
     expect(gruposDe({ pausa: false, servicio: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
     expect(gruposDe().map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
@@ -184,7 +184,10 @@ describe("panel contra el simulador", () => {
     compartida.cookies.clear();
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
     peticiones = [];
-    sim.servidor.on("request", (req) => peticiones.push(`${req.method} ${req.url}`));
+    // La hora y las funciones las pone y lee el recolector al sondear (hora.test.ts), no el panel.
+    sim.servidor.on("request", (req) => {
+      if (req.url !== "/api/hora" && req.url !== "/api/funciones") peticiones.push(`${req.method} ${req.url}`);
+    });
     limpiarGlobales();
   });
   afterEach(async () => {
