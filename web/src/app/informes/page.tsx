@@ -22,7 +22,6 @@ import {
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "../componentes/clima-cultivo";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Migas } from "../componentes/migas";
 import { NoDisponible, Vacio } from "@/app/componentes/compartidos";
 
 // Calcula el informe en cada visita: la semana en curso cambia cada minuto.
@@ -172,7 +171,6 @@ export default async function Informes({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Informe semanal" }]} />
       <CabeceraSeccion titulo="Informe semanal" />
 
       <section>

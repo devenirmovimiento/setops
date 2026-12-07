@@ -7,8 +7,6 @@
 // es la del día a día; las siguientes añaden complejidad o profundidad. Las pestañas son
 // enlaces normales: funcionan sin JavaScript y la página pinta la suya marcada.
 //
-// Las migas van fuera, encima: no hace falta que se queden pegadas.
-//
 // `nivel` y `pegada` son para enseñarla dentro de otra página (el catálogo de componentes): con
 // `nivel` 2 o 3 el título es un `<h2>`/`<h3>` y las flechas no hacen nada (son de la cabecera de
 // la página, la del `<h1>`); con `pegada={false}` no se queda arriba.

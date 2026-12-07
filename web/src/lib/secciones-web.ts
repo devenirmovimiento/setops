@@ -12,17 +12,16 @@ export interface Subseccion {
 
 /**
  * Cultivos: los en curso, todos (con los cerrados, la comparación y el CSV), el diario de
- * todos, el flujo de fases, las recetas, las especies y las etiquetas. Flujo, Recetas y
- * Especies conservan sus rutas de siempre (/flujo, /recetas, /especies), que se enlazan desde
- * muchos sitios; ya no tienen entrada propia en la barra (marcan «Cultivos»).
+ * todos, el flujo de fases, las especies con sus recetas y las etiquetas. Flujo y «Especies y
+ * recetas» conservan sus rutas de siempre (/flujo, /recetas), que se enlazan desde muchos
+ * sitios; ya no tienen entrada propia en la barra (marcan «Cultivos»). /especies redirige a /recetas.
  */
 export const SUBSECCIONES_CULTIVOS = [
   { id: "cultivos", titulo: "En curso", href: "/cultivos" },
   { id: "todos", titulo: "Todos", href: "/cultivos/todos" },
   { id: "diario", titulo: "Diario", href: "/cultivos/diario" },
   { id: "flujo", titulo: "Flujo de fases", href: "/flujo" },
-  { id: "recetas", titulo: "Recetas", href: "/recetas" },
-  { id: "especies", titulo: "Especies", href: "/especies" },
+  { id: "recetas", titulo: "Especies y recetas", href: "/recetas" },
   { id: "etiquetas", titulo: "Etiquetas", href: "/cultivos/etiquetas" },
 ] as const satisfies readonly Subseccion[];
 

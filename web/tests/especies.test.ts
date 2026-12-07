@@ -1,6 +1,7 @@
 // Catálogo de especies: que cada ficha apunte a perfiles y recetas que existen y son
-// válidos, la búsqueda por nombre, la página /especies y el campo «especie» del alta de un
-// cultivo (texto libre con sugerencias).
+// válidos, la búsqueda por nombre, el reparto de las recetas por especie, la página «Especies y
+// recetas» (/recetas, a la que redirige /especies) y el campo «especie» del alta de un cultivo
+// (texto libre con sugerencias).
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -8,20 +9,26 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-// Especies es una subsección de Cultivos: su cabecera lleva las flechas entre pestañas, que usan el router.
+// «Especies y recetas» es una subsección de Cultivos: su cabecera lleva las flechas entre pestañas, que usan el router.
+const redirecciones = vi.hoisted(() => [] as string[]);
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
-  usePathname: () => "/especies",
+  usePathname: () => "/recetas",
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+  permanentRedirect: (ruta: string) => {
+    redirecciones.push(ruta);
+    throw new Error("NEXT_REDIRECT");
+  },
 }));
 
-const { ESPECIES, TEMPERATURA_HABITACION_FRESCA_C, buscarEspecie, necesitaHabitacionFresca, textoRango } =
+const { ESPECIES, TEMPERATURA_HABITACION_FRESCA_C, buscarEspecie, especieDeReceta, necesitaHabitacionFresca, recetasPorEspecie, textoRango } =
   await import("@/lib/especies");
 const { PERFILES_PREDEFINIDOS, validarPerfil } = await import("@/lib/perfiles");
-const { RECETAS_PREDEFINIDAS, validarReceta } = await import("@/lib/recetas");
+const { RECETAS_PREDEFINIDAS, guardarReceta, validarReceta } = await import("@/lib/recetas");
 const { abrirBaseDeDatos } = await import("@/lib/db");
 const { crearCultivo } = await import("@/lib/cultivos");
-const { default: Especies, metadata } = await import("@/app/especies/page");
+const { default: Especies } = await import("@/app/especies/page");
+const { default: Recetas, metadata } = await import("@/app/recetas/page");
 const { FormularioCultivo } = await import("@/app/componentes/formularios-cultivo");
 
 describe("catálogo de especies", () => {
@@ -119,34 +126,87 @@ describe("catálogo de especies", () => {
   });
 });
 
-describe("página /especies", () => {
-  const html = renderToStaticMarkup(createElement(Especies));
+describe("recetas de cada especie", () => {
+  it("cada predefinida va con su especie; la de oleadas, con la gírgola; y todas las especies tienen la suya", () => {
+    const { porEspecie, sinEspecie } = recetasPorEspecie(RECETAS_PREDEFINIDAS);
+    expect(sinEspecie).toEqual([]);
+    for (const e of ESPECIES) expect(porEspecie.get(e.clave)!.map((r) => r.id)[0], e.clave).toBe(e.receta);
+    expect(porEspecie.get("girgola")!.map((r) => r.id)).toEqual(["predefinida:girgola", "predefinida:girgola-oleadas"]);
+  });
 
-  it("pinta las nueve fichas, cada una con su aviso de valores de partida", () => {
-    expect(metadata.title).toBe("Especies");
-    const fichas = [...html.matchAll(/<li class="tarjeta" id="([^"]+)" data-especie="([^"]+)">([\s\S]*?)<\/li>/g)];
-    expect(fichas.map((f) => f[1])).toEqual(ESPECIES.map((e) => e.clave));
-    for (const [, clave, , cuerpo] of fichas) {
-      expect(cuerpo, clave).toContain("Valores de partida a ajustar");
-      expect(cuerpo, clave).not.toContain('class="error"');
+  it("una propia es de la especie cuyo perfil de fructificación usa; con perfiles propios, de ninguna", () => {
+    const fases = (perfil: string) => [
+      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 14 },
+      { nombre: "Fructificación", perfil, dias: null },
+    ];
+    expect(especieDeReceta({ id: "propia:1", fases: fases("predefinido:shiitake") })?.clave).toBe("shiitake");
+    expect(especieDeReceta({ id: "propia:2", fases: fases("propio:3") })).toBeNull();
+    // La incubación es común a todas: no basta para ser de una.
+    expect(especieDeReceta({ id: "propia:3", fases: [{ perfil: "predefinido:incubacion" }] })).toBeNull();
+  });
+});
+
+describe("página «Especies y recetas» (/recetas)", () => {
+  const pintar = async (parametros: Record<string, string> = {}) =>
+    renderToStaticMarkup(await Recetas({ searchParams: Promise.resolve(parametros) }));
+  /** La sección de una especie, con su ficha y sus recetas. */
+  const seccion = (html: string, clave: string) => new RegExp(`<section id="${clave}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? "";
+
+  it("/especies (y sus anclas, que el navegador conserva) lleva a /recetas", () => {
+    expect(() => Especies()).toThrow("NEXT_REDIRECT");
+    expect(redirecciones).toEqual(["/recetas"]);
+  });
+
+  it("una sección plegada por especie, con su ficha (aviso de valores de partida) y debajo sus recetas", async () => {
+    const html = await pintar();
+    expect(metadata.title).toBe("Especies y recetas");
+    const plegadas = [...html.matchAll(/<details class="seccion-plegable" data-plegable="([^"]+)"( open="")?>/g)];
+    expect(plegadas.map((p) => p[1])).toEqual(ESPECIES.map((e) => e.clave));
+    // Sin recetas propias, todas plegadas: la página no es interminable.
+    expect(plegadas.every((p) => p[2] === undefined)).toBe(true);
+    for (const e of ESPECIES) {
+      const s = seccion(html, e.clave);
+      expect(s, e.clave).toContain(`data-ficha-especie="${e.clave}"`);
+      expect(s, e.clave).toContain("Valores de partida a ajustar");
+      expect(s, e.clave).not.toContain('class="error"');
+      expect(s.includes("Solo en una habitación fresca"), e.clave).toBe(necesitaHabitacionFresca(e));
+      // La ficha va antes que las recetas, y la receta de partida está entre ellas.
+      expect(s.indexOf("data-ficha-especie"), e.clave).toBeLessThan(s.indexOf("data-receta="));
+      expect(s, e.clave).toContain(`id="receta-${e.receta.replace(":", "-")}"`);
+      expect(s, e.clave).toContain(">Empezar un cultivo</a>");
+      expect(s, e.clave).toContain("Crear una receta a partir de esta");
     }
     expect(html).toContain("<strong>Valores de partida a ajustar.</strong>");
   });
 
-  it("las que piden frío llevan «Solo en una habitación fresca» y las demás no", () => {
-    for (const e of ESPECIES) {
-      const ficha = new RegExp(`<li class="tarjeta" id="${e.clave}"[\\s\\S]*?</li>`).exec(html)![0];
-      expect(ficha.includes("Solo en una habitación fresca"), e.clave).toBe(necesitaHabitacionFresca(e));
-    }
+  it("lleva la cabecera con «Especies y recetas» marcada, sin pestaña «Especies», y un índice de las especies", async () => {
+    const html = await pintar();
+    expect(html).toMatch(/<header class="cabecera-seccion[^"]*"[^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>Especies y recetas<[\s\S]*?<\/header>/);
+    expect(html).toMatch(/<nav class="pestanas" aria-label="Subsecciones de Cultivos"/);
+    expect(html).toMatch(/<li data-pestana="recetas"><a aria-current="page" href="\/recetas">Especies y recetas<\/a>/);
+    expect(html).not.toContain('data-pestana="especies"');
+    for (const e of ESPECIES) expect(html).toContain(`href="#${e.clave}"`);
+    expect(html).toContain('href="#propias"');
   });
 
-  it("lleva la cabecera de sección con las pestañas de Cultivos («Especies» marcada) y un índice de las fichas", () => {
-    expect(html).toMatch(/<header class="cabecera-seccion[^"]*"[^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>Especies<\/h1>[\s\S]*?<\/header>/);
-    // Es una subsección de Cultivos (con su ruta de siempre): lleva sus pestañas, sin la subnavegación de antes.
-    expect(html).toMatch(/<nav class="pestanas" aria-label="Subsecciones de Cultivos"/);
-    expect(html).toMatch(/<li data-pestana="especies"><a aria-current="page" href="\/especies">Especies<\/a>/);
-    expect(html).not.toContain('class="subnavegacion"');
-    for (const e of ESPECIES) expect(html).toContain(`href="#${e.clave}"`);
+  it("las propias van con su especie (que se pinta abierta) o, con perfiles propios, en «Recetas sin especie»", async () => {
+    const shiitake = guardarReceta({
+      nombre: "Shiitake corto",
+      descripcion: "",
+      fases: [
+        { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 40 },
+        { nombre: "Fructificación", perfil: "predefinido:shiitake", dias: null },
+      ],
+    });
+    const html = await pintar();
+    expect(html).toMatch(/<details class="seccion-plegable" data-plegable="shiitake" open="">/);
+    expect(html).toMatch(/<details class="seccion-plegable" data-plegable="girgola">/);
+    expect(seccion(html, "shiitake")).toContain('data-receta="Shiitake corto"');
+    expect(seccion(html, "shiitake")).toContain(`href="/cultivos/nuevo?especie=Shiitake&amp;receta=${encodeURIComponent(shiitake.id)}"`);
+    const sin = seccion(html, "propias");
+    expect(sin).toContain("Recetas sin especie");
+    expect(sin).not.toContain("data-receta=");
+    expect(sin).toContain("Todas tus recetas usan el perfil de una especie");
   });
 });
 

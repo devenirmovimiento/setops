@@ -700,3 +700,34 @@
     bottom: calc(var(--alto-nav-inferior) + var(--espacio-5));
   }
 }
+
+/* «Placa y composición»: las tablas de salidas y sensores van en fichas (`tabla-fichas`, arriba)
+   en vez de desplazarse en horizontal, para que el estado y el motivo de cada salida se vean
+   sin arrastrar la tabla. */
+@media (max-width: 40rem) {
+  .tabla-placa.tabla-fichas {
+    overflow-x: visible;
+  }
+
+  .tabla-placa.tabla-fichas table {
+    min-width: 0;
+  }
+
+  .tabla-placa.tabla-fichas caption {
+    display: block;
+    text-align: left;
+  }
+
+  .tabla-placa.tabla-fichas .estado-salida {
+    display: block;
+    min-width: 0;
+  }
+
+  .tabla-placa.tabla-fichas .estado-salida::before {
+    display: block;
+  }
+
+  .tabla-placa.tabla-fichas tbody td.sin-partir {
+    white-space: normal;
+  }
+}

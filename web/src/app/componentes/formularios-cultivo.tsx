@@ -146,7 +146,7 @@ export function FormularioCultivo({
             ))}
           </datalist>
           <small className="ayuda" id={id("ayuda-especie")}>
-            Texto libre. Las del catálogo tienen <Link href="/especies">ficha</Link>
+            Texto libre. Las del catálogo tienen <Link href="/recetas">ficha</Link>
             {alta && recetas ? " y proponen su receta" : ""}.
           </small>
         </div>

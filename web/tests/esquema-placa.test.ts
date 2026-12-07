@@ -516,7 +516,7 @@ describe("configuración de una estación", () => {
     expect(conf.supuestos).toHaveLength(1);
     // El calentador no está instalado: no cuenta.
     expect(conf.supuestos[0]).toMatch(/^«Atomizador A», «Atomizador B» y «Ventilador» no tienen declarado qué las conmuta: se dibujan con un MOSFET/);
-    expect(conf.supuestos[0]).toContain("Qué conmuta cada salida");
+    expect(conf.supuestos[0]).toContain("«Cambiar la composición»");
     expect(esquemaDePlaca(datosDe(sim))!.esquema.componentes.filter((c) => c.tipo === "rele")).toEqual([]);
     // Una sola, en singular.
     const una = configuracionDePlaca(datosDe(simulada({ conmutadores: { atomizador_a: "mosfet", atomizador_b: "mosfet", ventilador: "rele", calentador: "sin_declarar" } })))!;

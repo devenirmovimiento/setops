@@ -51,7 +51,6 @@ import { FormularioToken } from "../../componentes/formulario-token";
 import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
-import { Migas } from "../../componentes/migas";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
@@ -119,6 +118,16 @@ function franjaExtra(id: string, funcion: FuncionSalida | null): ActuadorFranja 
   const abreviada = { atomizador: "Atom.", ventilador: "Vent.", calentador: "Calor" }[cabeza];
   const corto = abreviada && resto.length > 0 ? `${abreviada} ${resto.join(" ").toUpperCase().slice(0, 4)}` : nombre.slice(0, 8);
   return { salida: id, nombre, corto, verbo: (funcion && VERBO_FUNCION[funcion]) ?? "ha estado encendida" };
+}
+
+/**
+ * La línea junto al título de una sección plegada: lo que hay dentro, para no tener que abrirla
+ * a ciegas, o lo pendiente («3 salidas sin probar» en «Cambios»).
+ */
+function resumenPlegada(id: IdSeccionEstacion, sinProbar: number): string | undefined {
+  if (id === "cambios") return sinProbar > 0 ? `${sinProbar === 1 ? "1 salida" : `${sinProbar} salidas`} sin probar` : undefined;
+  if (id === "instalacion") return "calentador, altitud, sensores y calibración del CO₂";
+  return undefined;
 }
 
 function n(v: number): string {
@@ -1009,6 +1018,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // Arriba de «Placa y composición»: los avisos de la placa y por qué falta su ficha.
   const cabezaPlaca = pagina === "composicion" ? await datosPlaca() : null;
 
+  // Un enlace al ancla de una sección plegada (o a algo de dentro) la abre.
+  const conPlegadas = grupos.some((g) => g.secciones.some((s) => SECCIONES_PLEGADAS.has(s.id as IdSeccionEstacion)));
+
   const pintados = await Promise.all(
     grupos.map(async (g) => ({
       ...g,
@@ -1018,14 +1030,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
   return (
     <>
-      <Migas
-        niveles={
-          pagina === "ahora"
-            ? [{ texto: "Estaciones", href: "/estaciones" }, { texto: estacion.nombre }]
-            : [{ texto: "Estaciones", href: "/estaciones" }, { texto: estacion.nombre, href: base }, { texto: titulo }]
-        }
-      />
-
       <CabeceraSeccion
         className="cabecera-estacion"
         data-estacion={estacion.nombre}
@@ -1075,18 +1079,23 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
       <div className="con-pestanas">
         <div className="contenido-pagina" data-pagina-estacion={pagina}>
+          {conPlegadas ? <AbrirPlegada /> : null}
           {cabezaPlaca ? (
             <>
-              <AbrirPlegada />
               <AvisosPlaca avisos={cabezaPlaca.avisos} />
               <NotaSinFicha datos={cabezaPlaca} zona={zona} />
+              {/* Lo que está en otras páginas, y aparte los atajos a lo plegado de más abajo. */}
               <p className="acciones-fila enlaces-placa" data-enlace-armado>
                 <Link href={rutaArmado(estacion.id)}>Armado: materiales, esquema y pasos de montaje</Link>
-                <a href="#correccion">Corregir el SHT45</a>
-                <a href="#consumo">Consumo de las salidas</a>
-                <a href="#esquema">Esquema de conexión</a>
-                <a href="#salud">Salud en el último mes</a>
                 <Link href="/inventario#equipo">Equipo en el inventario</Link>
+              </p>
+              <p className="acciones-fila enlaces-placa atajos-plegadas" data-atajos-plegadas>
+                <span className="meta">Más abajo:</span>
+                <a href="#piezas">Cambiar la composición</a>
+                <a href="#correccion">Corregir el SHT45</a>
+                <a href="#consumo">Consumo</a>
+                <a href="#esquema">Esquema</a>
+                <a href="#salud">Salud</a>
               </p>
             </>
           ) : null}
@@ -1103,10 +1112,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           className="grupo-estacion"
           data-grupo={g.id}
           role="group"
-          aria-label={g.conTitulo ? undefined : g.titulo}
-          aria-labelledby={g.conTitulo ? `grupo-${g.id}` : undefined}
+          aria-label={g.conTitulo && g.titulo !== titulo ? undefined : g.titulo}
+          aria-labelledby={g.conTitulo && g.titulo !== titulo ? `grupo-${g.id}` : undefined}
         >
-          {g.conTitulo ? (
+          {/* El título del grupo no repite el de la pestaña marcada («Configuración» bajo «Configuración»). */}
+          {g.conTitulo && g.titulo !== titulo ? (
             <p className="titulo-grupo" id={`grupo-${g.id}`}>
               {g.titulo}
             </p>
@@ -1118,7 +1128,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 id={s.id}
                 titulo={s.titulo}
                 abierta={s.id === "cambios" && sinProbar.length > 0}
-                resumen={s.id === "cambios" && sinProbar.length > 0 ? `${sinProbar.length === 1 ? "1 salida" : `${sinProbar.length} salidas`} sin probar` : undefined}
+                resumen={resumenPlegada(s.id as IdSeccionEstacion, sinProbar.length)}
               >
                 {g.nodos[i]}
               </SeccionPlegable>

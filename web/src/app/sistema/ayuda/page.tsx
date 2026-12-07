@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { Migas } from "@/app/componentes/migas";
 import { COMO_SE_HACE, TERMINOS, URL_PROBLEMAS } from "@/lib/glosario";
 import { primerosPasosDescartados } from "@/lib/primeros-pasos";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
@@ -23,7 +22,6 @@ export default function Ayuda() {
   const terminos = [...TERMINOS].sort((a, b) => a.termino.localeCompare(b.termino, "es"));
   return (
     <>
-      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Ayuda" }]} />
       <CabeceraSeccion
         titulo="Ayuda"
         pestanas={SUBSECCIONES_SISTEMA}

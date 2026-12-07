@@ -17,7 +17,6 @@ import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, Vacio } from "../../componentes/compartidos";
 import { HojasEtiquetas, OpcionesImpresion } from "../../componentes/etiquetas";
-import { Migas } from "../../componentes/migas";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +53,6 @@ export default async function HojaDeEtiquetas({
 
   return (
     <>
-      <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Etiquetas" }]} />
       <CabeceraSeccion
         titulo="Etiquetas con QR"
         pestanas={SUBSECCIONES_CULTIVOS}

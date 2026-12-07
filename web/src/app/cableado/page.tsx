@@ -11,7 +11,6 @@ import { armadoDeEstacion } from "@/lib/cableado/estacion";
 import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Migas } from "../componentes/migas";
 import { ResultadoArmado } from "./armado";
 import { FormularioConfigurador } from "./formulario";
 
@@ -57,7 +56,6 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Cableado" }]} />
       <CabeceraSeccion titulo="Cableado de una caja" pestanas={SUBSECCIONES_SISTEMA} actual="cableado" etiqueta="Subsecciones de Sistema" />
 
       <section className="no-imprimir">

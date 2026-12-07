@@ -7,7 +7,6 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
 import { FormularioInsumo, FormularioMovimiento } from "../../componentes/formularios-inventario";
-import { Migas } from "../../componentes/migas";
 import { retirar } from "../acciones";
 import { Existencias, TablaMovimientos } from "../piezas";
 
@@ -39,7 +38,6 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
   const enUso = insumo.en_uso;
   return (
     <>
-      <Migas niveles={[{ texto: "Inventario", href: "/inventario" }, { texto: insumo.nombre }]} />
       <CabeceraSeccion
         titulo={insumo.nombre}
         data-insumo={String(insumo.id)}

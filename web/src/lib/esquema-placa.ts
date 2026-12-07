@@ -110,7 +110,7 @@ export function configuracionDePlaca(datos: Pick<DatosPlaca, "placa" | "vivo" | 
   if (sinDeclarar.length > 0) {
     const una = sinDeclarar.length === 1;
     supuestos.push(
-      `${listaY(sinDeclarar.map((n) => `«${n}»`))} no ${una ? "tiene" : "tienen"} declarado qué ${una ? "la" : "las"} conmuta: se ${una ? "dibuja" : "dibujan"} con un MOSFET, o con un relé si ${una ? "es activa" : "son activas"} a nivel bajo (se declara en Configuración → Instalación, «Qué conmuta cada salida»)`,
+      `${listaY(sinDeclarar.map((n) => `«${n}»`))} no ${una ? "tiene" : "tienen"} declarado qué ${una ? "la" : "las"} conmuta: se ${una ? "dibuja" : "dibujan"} con un MOSFET, o con un relé si ${una ? "es activa" : "son activas"} a nivel bajo (se declara en «Placa y composición», «Cambiar la composición»)`,
     );
   } else if (sinConmutador && !sinPolaridad) {
     supuestos.push(

@@ -507,11 +507,9 @@ describe("páginas contra el simulador", () => {
       "salud",
     ]);
     expect(html).not.toMatch(/<details[^>]*data-plegable="salidas"/);
-    // Es una subsección de su estación: migas Estaciones › estación › Placa y composición, el
-    // título es el nombre de la estación y su pestaña es la marcada.
-    expect(html).toContain(
-      `<ol><li><a href="/estaciones">Estaciones</a></li><li><a href="/estaciones/${estacion.id}">caja1</a></li><li><span aria-current="page">Placa y composición</span></li></ol>`,
-    );
+    // Es una subsección de su estación: sin migas, el título es el nombre de la estación y su
+    // pestaña es la marcada.
+    expect(html).not.toContain('class="migas"');
     expect(html).toMatch(/<header class="cabecera-seccion cabecera-estacion"[^>]*data-pagina="composicion"/);
     expect(html).toContain("<h1>caja1</h1>");
     expect(html).toMatch(new RegExp(`<a aria-current="page" href="/estaciones/${estacion.id}/composicion">Placa y composición</a>`));
@@ -544,8 +542,9 @@ describe("páginas contra el simulador", () => {
     const ventilador = celdas(fila(html, "salida", "ventilador"));
     // Sin pieza apuntada; con la columna «Conmutador» (capacidad `composicion`): sin declarar, de fábrica.
     expect([ventilador[0], ventilador[1], ventilador[2], ventilador[3], ventilador[6]]).toEqual(["Ventilador", "—", "GPIO 27", "sin declarar", "sí"]);
-    expect(ventilador[7]).toMatch(/^(encendida|apagada)/);
-    expect(ventilador[8].length).toBeGreaterThan(5);
+    // «Estado y motivo»: la insignia y, debajo, la frase de por qué.
+    expect(ventilador[7]).toMatch(/^(encendida|apagada)\S*.{5,}/);
+    expect(ventilador).toHaveLength(8);
     expect(fila(html, "salida", "ventilador")).toContain(`data-motivo="${sim.estacion.estado().actuadores.ventilador.motivo}"`);
     expect(html).toContain(`href="/estaciones/${estacion.id}/mantenimiento#prueba"`);
     // Va siempre con todo el detalle y sin el pie de lo que había en profundidad.

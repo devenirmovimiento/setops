@@ -3,7 +3,6 @@ import Link from "@/app/componentes/enlace";
 import { NoDisponible } from "@/app/componentes/compartidos";
 import { EnLinea } from "@/app/componentes/en-linea";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { Migas } from "@/app/componentes/migas";
 import { VERSION_WEB, leerNovedades, marcarNovedadesVistas } from "@/lib/novedades";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 
@@ -21,7 +20,6 @@ export default function Novedades() {
   marcarNovedadesVistas(novedades.huella);
   return (
     <>
-      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Novedades" }]} />
       <CabeceraSeccion
         titulo="Novedades"
         pestanas={SUBSECCIONES_SISTEMA}

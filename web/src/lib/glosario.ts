@@ -166,7 +166,7 @@ export const TERMINOS = [
     breve: "La lista de fases de un cultivo con las consignas y la duración de cada una. Al empezar un cultivo con receta, sus cambios de fase se programan solos.",
     explicacion:
       "Hay recetas predefinidas para cada especie y se pueden crear propias, con ramas y vueltas atrás. Cambiar una receta no cambia los cultivos que ya la usan: sus cambios de fase ya están programados.",
-    usos: [{ texto: "Recetas", href: "/recetas" }],
+    usos: [{ texto: "Especies y recetas", href: "/recetas" }],
   },
   {
     clave: "manda",

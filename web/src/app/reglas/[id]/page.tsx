@@ -10,7 +10,6 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
-import { Migas } from "../../componentes/migas";
 import { activar, borrar, duplicar } from "../acciones";
 import { EditorRegla } from "../editor";
 import { ResultadoEnsayoVista, TablaDisparos } from "../piezas";
@@ -41,7 +40,6 @@ export default async function FichaRegla({ params, searchParams }: Parametros) {
   const disparos = disparosDe(regla.id, 100);
   return (
     <>
-      <Migas niveles={[{ texto: "Reglas", href: "/reglas" }, { texto: regla.nombre }]} />
       <CabeceraSeccion
         titulo={regla.nombre}
         data-regla={String(regla.id)}

@@ -6,7 +6,8 @@ import { FORMATOS_ETIQUETA, etiquetaEstacion, leerCopias, leerFormatoEtiqueta } 
 import { baseQrDeLaPeticion } from "@/lib/etiquetas-servidor";
 import { Ayuda } from "../../../componentes/compartidos";
 import { HojasEtiquetas, OpcionesImpresion } from "../../../componentes/etiquetas";
-import { Migas } from "../../../componentes/migas";
+import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
+import { pestanasEstacion } from "@/lib/secciones-estacion";
 
 export const dynamic = "force-dynamic";
 
@@ -36,15 +37,15 @@ export default async function EtiquetaEstacion({ params, searchParams }: Paramet
 
   return (
     <>
-      <Migas
-        niveles={[
-          { texto: "Estaciones", href: "/estaciones" },
-          { texto: estacion.nombre, href: `/estaciones/${estacion.id}` },
-          { texto: "Etiqueta" },
-        ]}
+      {/* Sin migas: la cabecera de la estación, con «Mantenimiento» (de donde se enlaza) marcada, lleva de vuelta. */}
+      <CabeceraSeccion
+        className="cabecera-estacion"
+        titulo={`Etiqueta de «${estacion.nombre}»`}
+        pestanas={pestanasEstacion(estacion.id)}
+        actual="mantenimiento"
+        etiqueta="Subsecciones de la estación"
       />
       <section className="pantalla-etiquetas">
-        <h1>Etiqueta de «{estacion.nombre}»</h1>
         <Ayuda>
           Para pegarla en la caja: al escanear el QR se abre su panel. El QR lleva <code>{datos.url}</code>; si desde el
           móvil la web tiene otra dirección, cámbiala en <Link href="/sistema#etiquetas">Sistema</Link>.

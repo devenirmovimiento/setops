@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { Migas } from "@/app/componentes/migas";
 import { ResultadoArmado } from "@/app/cableado/armado";
 import { avisosDe, parametrosDe } from "@/lib/cableado/configurador";
 import { armadoDeEstacion } from "@/lib/cableado/estacion";
@@ -38,14 +37,6 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <Migas
-        niveles={[
-          { texto: "Estaciones", href: "/estaciones" },
-          { texto: estacion.nombre, href: rutaPagina(estacion.id, "ahora") },
-          { texto: "Placa y composición", href: composicion },
-          { texto: "Armado" },
-        ]}
-      />
       <CabeceraSeccion
         className="cabecera-estacion"
         titulo={`Armado de ${estacion.nombre}`}

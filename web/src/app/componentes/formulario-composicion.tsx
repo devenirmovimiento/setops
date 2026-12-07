@@ -183,12 +183,16 @@ export function FormularioComposicion({
                 className={`salida-composicion${cambiada ? " cambiado" : ""}${v.quitar ? " quitada" : ""}`}
                 data-salida-composicion={v.id}
                 data-conmutador={v.conmutador}
+                role="group"
+                aria-labelledby={`composicion-titulo-${v.id}`}
               >
+                {/* El nombre de la salida es el título de su ficha; cada desplegable lleva su propia etiqueta. */}
+                <p className="titulo-salida-composicion" id={`composicion-titulo-${v.id}`}>
+                  {nombre} (GPIO {salida?.pin ?? v.pin}){salida && !salida.instalada ? ", sin instalar" : ""}
+                  {v.fija ? "" : ` · ${NOMBRES_FUNCION[v.funcion as FuncionConocida] ?? v.funcion}`}
+                </p>
                 <div className="campo">
-                  <label htmlFor={`composicion-${v.id}`}>
-                    {nombre} (GPIO {salida?.pin ?? v.pin}){salida && !salida.instalada ? ", sin instalar" : ""}
-                    {v.fija ? "" : ` · ${NOMBRES_FUNCION[v.funcion as FuncionConocida] ?? v.funcion}`}
-                  </label>
+                  <label htmlFor={`composicion-${v.id}`}>Qué la conmuta</label>
                   <select
                     id={`composicion-${v.id}`}
                     name={`pieza_${v.id}`}

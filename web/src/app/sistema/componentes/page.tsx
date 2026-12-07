@@ -13,7 +13,6 @@ import { FormularioSalidas } from "@/app/componentes/formularios-cultivo";
 import { Grafica } from "@/app/componentes/grafica";
 import { GraficaExplorador } from "@/app/componentes/grafica-explorador";
 import { LineaDeVidaCultivo } from "@/app/componentes/linea-de-vida";
-import { Migas } from "@/app/componentes/migas";
 import { Minigrafica } from "@/app/componentes/minigrafica";
 import { Resaltado } from "@/app/componentes/resaltado";
 import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
@@ -575,7 +574,6 @@ export default async function Catalogo({
 
   return (
     <>
-      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Catálogo de componentes" }]} />
       <CabeceraSeccion
         titulo="Catálogo de componentes"
         pestanas={SUBSECCIONES_SISTEMA}
@@ -1225,7 +1223,7 @@ export default async function Catalogo({
             título, lo que va junto a él (<code>junto</code>), sus botones (<code>acciones</code>) y las pestañas de
             sus subsecciones (<code>pestanas</code>, <code>actual</code>). La primera subsección es la del día a
             día; las siguientes añaden profundidad; ← y → pasan de una a otra; se queda pegada arriba. Las
-            pestañas son enlaces y la página marca la suya: funcionan sin JavaScript. Las migas van fuera, encima.
+            pestañas son enlaces y la página marca la suya: funcionan sin JavaScript.
             Aquí, con <code>nivel=&#123;3&#125;</code> y <code>pegada=&#123;false&#125;</code> para enseñarla dentro
             de la página (así ni se pega ni le quita las flechas a la de arriba).
           </>

@@ -4,7 +4,6 @@ import Link from "@/app/componentes/enlace";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { Vacio } from "@/app/componentes/compartidos";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { Migas } from "@/app/componentes/migas";
 import { haceCuanto } from "@/lib/alertas";
 import { TIPOS_ANOTACION, ahoraSegundos, gramos } from "@/lib/cultivos";
 import { DIAS_PAPELERA, TITULOS_PAPELERA, diasQueQuedan, listarPapelera, type TipoPapelera } from "@/lib/papelera";
@@ -104,7 +103,6 @@ export default function PaginaPapelera() {
 
   return (
     <>
-      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Papelera" }]} />
       <CabeceraSeccion
         titulo="Papelera"
         pestanas={SUBSECCIONES_SISTEMA}

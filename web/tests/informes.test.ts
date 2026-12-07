@@ -375,7 +375,9 @@ describe("página /informes", () => {
     expect(html).toContain('href="/informes?semana=2026-W49"');
     expect(html.match(/data-informe-estacion="/g)).toHaveLength(2);
     expect(html).toContain("Sin lecturas guardadas esa semana");
-    expect(html).toContain('href="/sistema"');
+    // Sin migas: la cabecera dice dónde estás.
+    expect(html).not.toContain('class="migas"');
+    expect(html).toMatch(/<h1>Informe semanal<\/h1>/);
   });
 
   it("con datos: clima, actuadores, alertas y cultivo", async () => {

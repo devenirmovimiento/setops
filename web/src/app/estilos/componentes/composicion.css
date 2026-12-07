@@ -1,9 +1,13 @@
 /* 4. Componentes · «Qué conmuta cada salida» (formularios-instalacion.tsx): una ficha por
    salida con la pieza que la conmuta y su polaridad, y los avisos de lo sin declarar. */
 
+/* Las fichas de las salidas, en columnas cuando caben (en «Placa y composición» el formulario va a
+   todo el ancho): con diez salidas, una debajo de otra era una tira de varias pantallas. */
 .salidas-composicion {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
   gap: var(--espacio-4);
+  align-items: start;
 }
 
 .salida-composicion {
@@ -12,7 +16,13 @@
   border: 1px solid var(--borde-campo);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
-  max-width: 44rem;
+  min-width: 0;
+}
+
+/* El nombre de la salida, título de su ficha. */
+.titulo-salida-composicion {
+  margin: 0;
+  font-weight: 700;
 }
 
 .salida-composicion.cambiado {

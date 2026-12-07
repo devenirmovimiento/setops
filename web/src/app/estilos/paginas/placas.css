@@ -97,3 +97,20 @@
   margin: var(--espacio-3) 0;
   gap: var(--espacio-2) var(--espacio-5);
 }
+
+/* Atajos a lo plegado de más abajo: más pequeños que los enlaces a otras páginas. */
+.enlaces-placa.atajos-plegadas {
+  margin-top: calc(-1 * var(--espacio-2));
+  align-items: center;
+  font-size: var(--letra-pequena);
+}
+
+/* «Estado y motivo» de cada salida (la insignia y, debajo, su frase): no se estrecha hasta una
+   palabra por línea, que estiraba las filas a lo alto. */
+.tabla-placa .estado-salida {
+  min-width: 13rem;
+}
+
+.tabla-placa .estado-salida .detalle-fila {
+  margin-top: var(--espacio-1);
+}

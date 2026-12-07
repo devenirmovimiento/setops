@@ -36,7 +36,6 @@ import { crearConAsistente } from "../acciones";
 import { Insignia, NoDisponible, Vacio } from "../../componentes/compartidos";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { CamposSustratoYGasto } from "../../componentes/campos-con-que";
-import { Migas } from "../../componentes/migas";
 import { BotonesPaso, PasosAsistente } from "../../componentes/pasos-asistente";
 import { VistaPreviaReceta } from "../../componentes/vista-previa-receta";
 
@@ -92,7 +91,6 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Empezar un cultivo" }]} />
       <CabeceraSeccion
         titulo="Empezar un cultivo"
         acciones={
@@ -176,7 +174,7 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
             ))}
           </datalist>
           <small className="ayuda" id="ayuda-especie-asistente">
-            Una del <Link href="/especies">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
+            Una del <Link href="/recetas">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
             cualquier otra.
           </small>
         </div>

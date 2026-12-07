@@ -107,14 +107,17 @@ export const SECCIONES_ESTACION = [
   { id: "tareas", titulo: "Tareas", grupo: "mantenimiento" },
   { id: "prueba", titulo: "Probar salidas", grupo: "mantenimiento" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento" },
+  // «Configuración», de lo que más se toca a lo que se pone una vez: las consignas; la luz,
+  // el aire y la bomba; las plazas; la instalación (plegada: se ajusta al montar la caja); el
+  // nombre y el token.
   { id: "consignas", titulo: "Consignas", grupo: "configuracion" },
-  { id: "nombre", titulo: "Nombre", grupo: "configuracion" },
-  { id: "token", titulo: "Token", grupo: "configuracion" },
-  { id: "instalacion", titulo: "Instalación", grupo: "configuracion" },
   // Horario de la luz, recirculación y bomba de rellenado (GET y PUT /api/funciones).
   { id: "funciones", titulo: "Luz, aire y bomba", grupo: "configuracion" },
   // Cuántos cultivos caben a la vez en la caja.
   { id: "plazas", titulo: "Plazas", grupo: "configuracion" },
+  { id: "instalacion", titulo: "Instalación", grupo: "configuracion" },
+  { id: "nombre", titulo: "Nombre", grupo: "configuracion" },
+  { id: "token", titulo: "Token", grupo: "configuracion" },
   // «Placa y composición». Arriba, lo del día a día: cada salida y cada sensor con su pieza,
   // su pin, su conmutador y su estado (src/lib/placas.ts y la composición de la web). Lo
   // demás, debajo y plegado (`SECCIONES_PLEGADAS`).
@@ -143,6 +146,7 @@ export type IdSeccionEstacion = (typeof SECCIONES_ESTACION)[number]["id"];
  * diario. Un enlace a su ancla las abre (`SeccionPlegable`).
  */
 export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>([
+  "instalacion",
   "piezas",
   "cambios",
   "correccion",

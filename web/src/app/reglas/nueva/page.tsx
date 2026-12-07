@@ -5,7 +5,6 @@ import { plantillaRegla } from "@/lib/reglas";
 import { VALORES_VACIOS, valoresDeRegla } from "@/lib/reglas-formulario";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
-import { Migas } from "../../componentes/migas";
 import { EditorRegla } from "../editor";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +16,6 @@ export default async function NuevaRegla({ searchParams }: { searchParams: Promi
   const inicial = plantilla ? valoresDeRegla({ ...plantilla, ambito: "todos" }) : VALORES_VACIOS;
   return (
     <>
-      <Migas niveles={[{ texto: "Reglas", href: "/reglas" }, { texto: "Nueva regla" }]} />
       <CabeceraSeccion titulo={plantilla ? `Nueva regla: ${plantilla.titulo}` : "Nueva regla"} />
       <EditorRegla
         inicial={inicial}

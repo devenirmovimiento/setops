@@ -684,7 +684,7 @@ configuración son subsecciones de su página («Secciones y subsecciones», aba
 | Grupo | Entradas | Qué hay |
 |---|---|---|
 | **Día a día** | Panel (`/`), Actividad (`/actividad`), Tareas (`/tareas`) y Calendario (`/calendario`) | Lo que se mira a diario: los cultivos en marcha, lo que ha pasado en todas las cajas y cultivos, lo que hay que hacer y cuándo |
-| **Cultivos** | Cultivos (`/cultivos/*`, y también `/flujo`, `/recetas` y `/especies`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`) y Rendimiento (`/rendimiento`) | Todo lo del cultivo; Cultivos tiene sus subsecciones En curso, Todos (`/cultivos/todos`, con la comparación), Diario (`/cultivos/diario`), Flujo de fases (`/flujo`), Recetas (`/recetas`), Especies (`/especies`) y Etiquetas |
+| **Cultivos** | Cultivos (`/cultivos/*`, y también `/flujo` y `/recetas`; `/especies` redirige a `/recetas`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`) y Rendimiento (`/rendimiento`) | Todo lo del cultivo; Cultivos tiene sus subsecciones En curso, Todos (`/cultivos/todos`, con la comparación), Diario (`/cultivos/diario`), Flujo de fases (`/flujo`), Especies y recetas (`/recetas`) y Etiquetas |
 | **Estaciones** | Todas (`/estaciones`, solo sin estaciones o con cinco o más), una por estación (`/estaciones/<id>`, todas sus subsecciones, sus `/eventos`, `/quitar` y `/etiqueta`; `/placas/<id>` redirige a su «Placa y composición»), Gráficas (`/graficas`) y Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`) | Cómo está cada caja, su histórico, su diagnóstico, su mantenimiento, su configuración, su placa y su registro; el explorador de gráficas y las reglas («cuando pase esto, haz esto») |
 
 **Reorganización de diciembre de 2026.** Flujo de fases, Recetas y Especies dejaron de
@@ -693,7 +693,8 @@ rutas, que se enlazan desde muchos sitios (y los atajos, como «G R», siguen ye
 `entradaActiva` las marca como «Cultivos». «Comparar» se fundió con «Todos»:
 `/cultivos/comparar` redirige (308) a `/cultivos/todos?ids=…#comparacion`. La lista
 `/placas` también se quitó (redirige a `/estaciones`): la placa de cada caja se mira desde
-su estación. «Todas» (`/estaciones`) solo sale en la barra sin ninguna estación (para dar
+su estación. Después, Recetas y Especies se juntaron en una sola pestaña, «Especies y recetas»
+(`/recetas`; `/especies` redirige a ella con su ancla). «Todas» (`/estaciones`) solo sale en la barra sin ninguna estación (para dar
 de alta la primera) o con `ESTACIONES_SIN_TODAS` (5) o más; con menos, cada caja ya tiene
 su entrada y la página sigue existiendo (la enlazan el contador de alertas y otras).
 | **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/integraciones`, `/sistema/componentes`, `/sistema/papelera`, `/sistema/ayuda`, `/sistema/novedades`) | Los insumos y la lista de la compra, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
@@ -720,7 +721,7 @@ ninguna.
 |---|---|---|
 | Asistente para empezar un cultivo (`/cultivos/nuevo`) | «Empezar un cultivo» en Cultivos, en Etiquetas y en las acciones rápidas, y los enlaces al alta de otras páginas | Cultivos |
 | Informe de cierre (`/cultivos/<id>/informe`) y etiqueta de un cultivo (`/cultivos/<id>/etiqueta`) | La página del cultivo (el informe, también la comparación y Rendimiento) | Cultivos (o el cultivo, si tiene entrada) |
-| Todos (`/cultivos/todos`, con la comparación), Diario de todos (`/cultivos/diario`), Flujo de fases (`/flujo`), Recetas (`/recetas`), Especies (`/especies`) y Etiquetas (`/cultivos/etiquetas`) | Las pestañas de Cultivos (y los atajos, la búsqueda y los enlaces de otras páginas) | Cultivos |
+| Todos (`/cultivos/todos`, con la comparación), Diario de todos (`/cultivos/diario`), Flujo de fases (`/flujo`), Especies y recetas (`/recetas`) y Etiquetas (`/cultivos/etiquetas`) | Las pestañas de Cultivos (y los atajos, la búsqueda y los enlaces de otras páginas) | Cultivos |
 | Estaciones (`/estaciones`), con menos de cinco | El contador de alertas, las migas y los enlaces de otras páginas | Ninguna (con «Todas» en la barra, «Todas») |
 | Etiqueta de una caja (`/estaciones/<id>/etiqueta`) | La subsección «Mantenimiento» de la estación | La estación |
 | Integraciones, componentes, papelera, ayuda y novedades (`/sistema/…`) | Sistema (la ayuda, también cada «?»; las novedades, el aviso tras actualizar) | Sistema |
@@ -740,7 +741,7 @@ en Mac), y con la misma combinación se cierra. Encuentra:
 | Estaciones | Nombre en la web, nombre de la placa, dirección y MAC | `/estaciones/<id>` |
 | Tareas | Pendientes y hechas: título y detalle | `/tareas#tarea-<id>` (las hechas, a `/tareas#hechas`) |
 | Recetas | Propias y predefinidas: nombre, descripción y nombre de sus fases | `/recetas#receta-…` |
-| Especies | Nombre común y científico | `/especies#<clave>` |
+| Especies | Nombre común y científico | `/recetas#<clave>` (la especie en «Especies y recetas») |
 | Diario | El texto de las anotaciones de cualquier cultivo | La anotación en su diario (`…/diario#anotacion-<id>`) |
 
 No distingue mayúsculas ni acentos («girgola» encuentra «Gírgola»), cada palabra de la
@@ -832,9 +833,11 @@ con el contenido que quiera. Hoy lo usan:
 | Una estación, en Ahora e Histórico (botones «Consignas», «Instalación» y «Mantenimiento») | `?panel=consignas`, `instalacion`, `mantenimiento` (y, sin botón, `prueba`, `firmware`, `nombre` y `token`) | Esa sección de la otra mitad de la estación, tal cual |
 | Un cultivo en curso, sección «Caja» («Consignas de la caja») | `?panel=consignas` | Las consignas de la caja en la que está |
 
-Las páginas de más de un nivel llevan migas con todos ellos («Cultivos › Gírgola otoño»,
-«Estaciones › caja1 › Histórico»; componente `Migas`). Cada pestaña tiene su título con la
-plantilla «<página> · setops» del layout; la de un cultivo lleva su nombre. En pantallas de
+Las páginas no llevan migas de pan: dónde estás lo dicen la entrada marcada de la barra, la
+cabecera de la página (su título y, en una sección con subsecciones, la pestaña actual) y el
+título de la pestaña del navegador. Cada pestaña tiene su título con la
+plantilla «<página> · setops» del layout; la de un cultivo lleva su nombre, y la de una
+acción rápida, la acción («Anotar · Acciones rápidas»). En pantallas de
 menos de 56rem la barra pasa arriba y se pliega: quedan a la vista la marca, el contador de
 alertas. Abajo, fija, va la **navegación inferior** (`navegacion-inferior.tsx`) con los
 cuatro destinos de cada día (Panel, Tareas con su contador, Cultivos y Estaciones) y «Más»,
@@ -930,7 +933,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   con las flechas **← y →** se pasa a la subsección anterior o siguiente
   (`teclas-pestanas.tsx`), salvo escribiendo en un campo, con un modal o el panel derecho
   abiertos, con una tecla modificadora o si el foco está en algo que usa las flechas (un
-  deslizador, una tabla que se desplaza). Las migas van fuera, encima.
+  deslizador, una tabla que se desplaza).
 - **La primera subsección es la del día a día.** Las páginas les pasan a sus componentes un
   nivel de detalle (`type Vista = "diario" | "profundo"`, `src/lib/vista.ts`): `diario` en la
   primera y `profundo` en las demás. Lo que no va se omite en el servidor, no se oculta con
@@ -944,9 +947,9 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 
 | Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
-| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#nombre`, `#token`, `#instalacion`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#quitar`), **Placa y composición** (`/composicion`; arriba `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; debajo, plegados, `#piezas` —el formulario para cambiar la composición—, `#cambios`, `#correccion`, `#consumo`, `#esquema`, `#placa` —chip, red, diagnóstico y pines— y `#salud`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) |
+| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion` —plegada—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`; arriba `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; debajo, plegados, `#piezas` —el formulario para cambiar la composición—, `#cambios`, `#correccion`, `#consumo`, `#esquema`, `#placa` —chip, red, diagnóstico y pines— y `#salud`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
-| Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`), **Recetas** (`/recetas`, con el alta en el panel derecho), **Especies** (`/especies`) y **Etiquetas** |
+| Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes** | Integraciones, Papelera, Cableado, Novedades, Ayuda y Componentes |
 | Estaciones (`/estaciones`) | Por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
 
@@ -1197,8 +1200,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   la cabecera lleva además los botones que abren en el panel derecho las consignas, la
   instalación y el mantenimiento, sin salir de ellas. Cada subsección solo calcula lo suyo:
   el histórico solo se lee en la suya, los eventos en Registro y los ajustes de la placa en
-  Configuración. Las migas añaden la subsección («Estaciones › caja1 › Histórico») y el
-  título de la pestaña también. Un enlace antiguo con ancla a la primera página
+  Configuración. No llevan migas (las pestañas ya dicen dónde se está); el título de la
+  pestaña del navegador sí lleva la subsección («Histórico · caja1 · Estaciones»). El título de
+  un grupo que se llama como su subsección («Configuración», «Placa y composición»,
+  «Mantenimiento», «Registro») no se repite a la vista bajo su pestaña: queda solo como
+  nombre del grupo para los lectores de pantalla. Un enlace antiguo con ancla a la primera página
   (`/estaciones/<id>#consignas`) se redirige en el navegador a su subsección
   (`redirigir-ancla.tsx`); para enlazar a una sección, `rutaSeccion`.
 - **Secciones del panel, por grupos** (`src/lib/secciones-estacion.ts`): una lista única
@@ -1218,16 +1224,18 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Histórico (`#historico`) | Selector de periodo, gráficas de humedad, CO₂, temperatura y VPD, el bloque «Actividad» del periodo (`#actividad`: lo que trabajó cada salida, con el agua y la energía estimadas, el depósito y el reparto por cultivo; ver «Actividad de las salidas» en el explorador), leyenda y CSV |
   | Diagnóstico (`#diagnostico`) | La línea dirección · MAC · firmware · origen, las medidas con VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
   | Mantenimiento | Mantenimiento de la caja (`#mantenimiento`), sus tareas (`#tareas`), prueba de salidas (`#prueba`) y firmware (`#firmware`) |
-  | Configuración | Consignas y perfiles (`#consignas`), nombre (`#nombre`), token (`#token`, si lo pide o hay uno guardado), instalación y calibración (`#instalacion`), luz, aire y bomba (`#funciones`, con las capacidades `luz`, `recirculacion` o `rellenado`) y plazas (`#plazas`) |
+  | Configuración | De lo que más se toca a lo que se pone una vez, en una sola columna de lectura: consignas y perfiles (`#consignas`), luz, aire y bomba (`#funciones`, con las capacidades `luz`, `recirculacion` o `rellenado`), plazas (`#plazas`), instalación y calibración (`#instalacion`, **plegada**: se ajusta al montar la caja; arriba lleva el enlace a «Placa y composición», donde se declara qué conmuta cada salida), nombre (`#nombre`) y token (`#token`, si lo pide o hay uno guardado) |
   | Registro | 20 eventos con el enlace a todos (`#eventos`), los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa), la explicación de las alertas con las resueltas (`#alertas`) y el enlace al informe semanal (`#informe`) |
   | Zona de peligro | «Quitar de la lista…» (`#quitar`) |
 
   **Ahora no pregunta nada a la placa:** todo sale del recolector, de la caché del
   histórico y de la base de datos. La lectura de los ajustes de la instalación
   (`GET /api/ajustes`, con su caché de un minuto) solo se hace en Configuración (o al abrir
-  la instalación en el panel derecho), y la de alertas resueltas, en Registro. Las migas
-  son «Estaciones › caja1», y «… › Eventos» y «… › Quitar» en sus páginas; el título de la
-  pestaña lleva el nombre de la estación («caja1 · Estaciones · setops»).
+  la instalación en el panel derecho), y la de alertas resueltas, en Registro. Las páginas
+  sueltas de una estación (sus eventos, quitarla, su etiqueta y el armado) tampoco llevan
+  migas: llevan su cabecera, con las pestañas y marcada la subsección de la que cuelgan
+  (Registro, Configuración, Mantenimiento y Placa y composición); el título de la pestaña
+  lleva el nombre de la estación («caja1 · Estaciones · setops»).
 - **Panel de una estación** (`/estaciones/<id>`, enlace «Panel e histórico»): lecturas en
   tiempo real, cada una con su objetivo y su estado frente a él (como en la portada), cada
   actuador con su frase de qué hace y por qué (ver «Qué hace cada actuador») y las gráficas de HR, CO₂ y temperatura de las
@@ -2170,8 +2178,22 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   conocido**: el horario vive en la web, no en la placa. Si la web está parada, la caja se
   queda con las últimas consignas que recibió, sean las de día o las de noche; lo dicen el
   formulario del perfil y el panel.
-- **Recetas de cultivo** (`/recetas`, pestaña «Recetas» de Cultivos; una receta nueva se
-  crea en el panel derecho, `?panel=nueva-receta`): una receta es una
+- **Especies y recetas** (`/recetas`, pestaña «Especies y recetas» de Cultivos; una receta
+  nueva se crea en el panel derecho, `?panel=nueva-receta`). Desde diciembre de 2026 el
+  catálogo de especies y las recetas son una sola página: arriba, un índice de las especies
+  con cuántas recetas tiene cada una; después, cada especie en una sección plegada
+  (`SeccionPlegable`, id `<clave>`) con su ficha (`recetas/ficha-especie.tsx`) y debajo sus
+  recetas, la predefinida y las propias que usan su perfil de fructificación
+  (`recetasPorEspecie` y `especieDeReceta`, en `src/lib/especies.ts`: el mismo criterio con
+  el que el asistente de alta recomienda recetas). Cada receta lleva «Empezar un cultivo»
+  (el asistente, `/cultivos/nuevo?especie=…&receta=…`) y «Crear una receta a partir de esta»
+  (la duplica como propia). Se pintan abiertas, por ser lo del día a día, las especies con
+  recetas propias y la de la receta que se edita o previsualiza; un enlace a una especie o a
+  una receta de dentro la abre (`AbrirPlegada`). Las propias con perfiles propios van al
+  final, en «Recetas sin especie» (`#propias`), y la explicación de cómo funciona una receta
+  y el aviso general de valores de partida, plegados al pie. `/especies` redirige (308) a
+  `/recetas`, y el navegador conserva el ancla: `/especies#girgola` acaba en la gírgola.
+  **Recetas**: una receta es una
   lista ordenada de fases, cada una con un nombre, un perfil y una duración de 1 a 120
   días (la última puede no tenerla: dura hasta el cierre). Hay una predefinida por
   especie del catálogo (en `src/lib/recetas.ts`) y las propias se crean,
@@ -2224,7 +2246,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   JSON). **Alternativa por formulario**, completa y sin JavaScript: «Editar con el
   formulario» trae las fases y una fila por transición (de qué fila sale, a cuál llega,
   cuándo, qué anotar, vueltas máximas y nombre de la rama); sin ninguna fila escrita, la
-  receta es una lista. Las predefinidas no se editan: **«Duplicar para adaptarla»** la copia
+  receta es una lista. Las predefinidas no se editan: **«Crear una receta a partir de esta»** la copia
   como propia («Gírgola (copia)», con fases, tareas y ramas) y abre su editor
   (`?editar=<id>`). **Vista previa** (`previsualizar`, `vista-previa-receta.tsx`): cada
   receta, y el editor mientras se edita, enseña el calendario que saldría empezando el día
@@ -2234,7 +2256,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   dentro de cada fase, y en la ficha, bajo la fase. La receta se copia al cultivo al empezarlo (el nombre en
   `cultivos.receta` y cada fase en su programación): editarla o borrarla después no
   cambia los cultivos en marcha.
-- **Catálogo de especies** (`/especies`, pestaña «Especies» de Cultivos): una ficha por especie —gírgola, gírgola de verano, seta de cardo, gírgola
+- **Catálogo de especies** (en «Especies y recetas», `/recetas`; antes `/especies`): una ficha por especie —gírgola, gírgola de verano, seta de cardo, gírgola
   rosa, gírgola amarilla, shiitake, melena de león, reishi y seta de chopo— con su
   nombre científico, sus perfiles de incubación y de fructificación, su receta de
   partida, los días y temperaturas orientativos de incubación, primordios y
@@ -2788,10 +2810,12 @@ mismas secciones; `/placas/<id>/esquema.svg` sigue respondiendo). Ya no hay pest
 Para que no sea una página interminable, **arriba va lo del día a día** y lo demás, debajo y
 **plegado** (`SECCIONES_PLEGADAS` en `secciones-estacion.ts`; `SeccionPlegable`, un
 `<details>` con el título de la sección, en el catálogo de componentes; un enlace a su ancla
-la abre, `abrir-plegada.tsx`). Encima, los avisos de la placa, por qué falta su ficha si
-falta, y los enlaces al «Armado», a la corrección, al consumo, al esquema, a la salud y al
-equipo en el inventario. La placa se pregunta una sola vez por página (las mismas cachés de
-un minuto que «Instalación»).
+la abre, `abrir-plegada.tsx`). Todo en **una sola columna**: las tablas y el esquema necesitan
+el ancho, y lo plegado se lee como una lista de títulos. Encima, los avisos de la placa, por qué
+falta su ficha si falta, los enlaces a otras páginas («Armado» y el equipo en el inventario) y,
+aparte y en pequeño, «Más abajo:» con los atajos a lo plegado (cambiar la composición, la
+corrección, el consumo, el esquema y la salud). La placa se pregunta una sola vez por página
+(las mismas cachés de un minuto que «Instalación»).
 
 - **Salidas** (`#salidas`) y **Sensores** (`#sensores`), abiertas: las tablas de la placa
   (`src/app/placas/piezas.tsx`, abajo en «Placas») con, además, la **pieza** que la web sabe
@@ -2800,11 +2824,14 @@ un minuto que «Instalación»).
   calefactora, tiras LED de 5 y 12 V, ventilador interior, bomba de 5 V; con consumo típico,
   tensión, diodo, pines y notas de montaje sacadas de `docs/hardware.md`) y su modelo, y en
   «Conmutador» la pieza que la conmuta si está declarada. De los sensores, la pieza sale si
-  alguna está apuntada.
+  alguna está apuntada. En el móvil las dos tablas van en fichas (`tabla-fichas`, como las
+  tablas de datos): una por salida o sensor, con el título de cada columna delante, para que
+  el estado y el motivo se vean sin desplazar la tabla.
 - **Cambiar la composición** (`#piezas`, plegada; `seccion-composicion.tsx` y
   `formulario-composicion.tsx`). Los datos salen de `GET /api/composicion` y de la ficha de la
   placa; sin la capacidad `composicion`, lo dice y lo de arriba es lo que cuenta la ficha.
-  El **formulario** (antes «Qué conmuta cada salida» en «Instalación»): por salida, la pieza
+  El **formulario** (antes «Qué conmuta cada salida» en «Instalación»): una ficha por salida,
+  titulada con su nombre y su GPIO y en columnas cuando caben; en cada una, «Qué la conmuta» (la pieza
   que la conmuta (fija el `conmutador` y propone la polaridad), la casilla de nivel bajo, la
   carga y su modelo y, con `composicion_pines`, su GPIO y el del pulso elegidos entre los
   libres que da `GET /api/placa` (`pines.libres_salida`); con `salidas_extra`, «Montada» y
@@ -3300,11 +3327,11 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios, con su variante de noche |
 | `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
-| `src/lib/especies.ts`, `src/app/especies/` | Catálogo de especies (perfiles, receta de partida, días y notas de cada una) y la página con sus fichas |
+| `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies (perfiles, receta de partida, días y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |
 | `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
-| `src/lib/recetas.ts`, `src/app/recetas/` | Recetas de cultivo (fases con perfil y duración): predefinidas, propias, el alta de un cultivo con receta y su línea de tiempo; y la página que las lista y edita |
+| `src/lib/recetas.ts`, `src/app/recetas/` | Recetas de cultivo (fases con perfil y duración): predefinidas, propias, el alta de un cultivo con receta y su línea de tiempo; y la página «Especies y recetas», que las lista por especie y las edita |
 | `src/lib/grafo-receta.ts`, `src/lib/editor-receta.ts` | El grafo de una receta sin base de datos (sirve también en el navegador): colocación por niveles, trazado de las flechas, validación del editor y vista previa del calendario; y las operaciones del editor visual sobre un borrador |
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |

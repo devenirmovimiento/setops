@@ -9,7 +9,6 @@ import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, Vacio } from "../../componentes/compartidos";
 import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
-import { Migas } from "../../componentes/migas";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { nombreOleada } from "../../componentes/rendimiento-cultivo";
 
@@ -48,7 +47,6 @@ export default async function DiarioDeTodos({
 
   return (
     <>
-      <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Diario" }]} />
       <CabeceraSeccion
         titulo="Diario de todos los cultivos"
         pestanas={SUBSECCIONES_CULTIVOS}

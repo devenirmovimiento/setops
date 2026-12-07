@@ -76,7 +76,6 @@ import {
   FormularioProgramacion,
 } from "../../componentes/formularios-cultivo";
 import { InsigniaCultivo, dias, porcentaje } from "../../componentes/lista-cultivos";
-import { Migas } from "../../componentes/migas";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { Ayuda, Insignia, NoDisponible, Vacio, type TonoInsignia } from "../../componentes/compartidos";
@@ -143,9 +142,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   // Nivel de detalle de la subpágina: «Resumen» es la del día a día; las demás llevan todo.
   const vista = nivelDePaginaCultivo(pagina);
   const profundo = vista === "profundo";
-  const base = rutaPaginaCultivo(cultivo.id, "resumen");
   const ruta = rutaPaginaCultivo(cultivo.id, pagina);
-  const titulo = PAGINAS_CULTIVO.find((p) => p.id === pagina)!.titulo;
   // Panel derecho: las consignas de su caja (`?panel=consignas`), sin salir del cultivo, o el
   // formulario de anotar (`?panel=anotar`).
   const panel = panelPedido(parametros);
@@ -290,13 +287,6 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
 
   return (
     <>
-      <Migas
-        niveles={
-          pagina === "resumen"
-            ? [{ texto: "Cultivos", href: "/cultivos" }, { texto: cultivo.nombre }]
-            : [{ texto: "Cultivos", href: "/cultivos" }, { texto: cultivo.nombre, href: base }, { texto: titulo }]
-        }
-      />
       <CabeceraSeccion
         className="cabecera-estacion"
         data-cultivo={cultivo.nombre}

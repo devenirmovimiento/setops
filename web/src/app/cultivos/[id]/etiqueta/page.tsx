@@ -8,7 +8,6 @@ import { ascendencia } from "@/lib/genealogia";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda } from "../../../componentes/compartidos";
 import { HojasEtiquetas, OpcionesImpresion } from "../../../componentes/etiquetas";
-import { Migas } from "../../../componentes/migas";
 
 export const dynamic = "force-dynamic";
 
@@ -42,13 +41,6 @@ export default async function EtiquetaCultivo({ params, searchParams }: Parametr
 
   return (
     <>
-      <Migas
-        niveles={[
-          { texto: "Cultivos", href: "/cultivos" },
-          { texto: cultivo.nombre, href: `/cultivos/${cultivo.id}` },
-          { texto: "Etiqueta" },
-        ]}
-      />
       <section className="pantalla-etiquetas">
         <h1>Etiqueta de «{cultivo.nombre}»</h1>
         <Ayuda>

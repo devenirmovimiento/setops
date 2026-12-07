@@ -91,7 +91,7 @@ describe("entradaActiva", () => {
     ["/cultivos/12", "cultivos"],
     ["/cultivos/comparar?ids=1,2", "cultivos"],
     ["/cultivos#nuevo", "cultivos"],
-    // Flujo de fases, Recetas y Especies son subsecciones de Cultivos (con sus rutas de siempre).
+    // Flujo de fases y «Especies y recetas» son subsecciones de Cultivos (con sus rutas de siempre; /especies redirige).
     ["/flujo", "cultivos"],
     ["/recetas", "cultivos"],
     ["/recetas?panel=nueva-receta", "cultivos"],
@@ -460,15 +460,14 @@ describe("Migas", () => {
 });
 
 describe("subsecciones de Cultivos", () => {
-  it("En curso (el día a día) | Todos | Diario | Flujo de fases | Recetas | Especies | Etiquetas", () => {
-    // Comparar está dentro de Todos; Flujo, Recetas y Especies conservan sus rutas.
+  it("En curso (el día a día) | Todos | Diario | Flujo de fases | Especies y recetas | Etiquetas", () => {
+    // Comparar está dentro de Todos; Flujo y «Especies y recetas» conservan sus rutas (/especies redirige a /recetas).
     expect(SUBSECCIONES_CULTIVOS.map((p) => [p.titulo, p.href])).toEqual([
       ["En curso", "/cultivos"],
       ["Todos", "/cultivos/todos"],
       ["Diario", "/cultivos/diario"],
       ["Flujo de fases", "/flujo"],
-      ["Recetas", "/recetas"],
-      ["Especies", "/especies"],
+      ["Especies y recetas", "/recetas"],
       ["Etiquetas", "/cultivos/etiquetas"],
     ]);
   });
@@ -611,7 +610,7 @@ describe("títulos", () => {
     const cultivo = crearCultivo(estacion.id, { nombre: "Gírgola otoño", inicio: 1_780_000_000 });
     const deCultivo = await metaCultivo({ params: Promise.resolve({ id: String(cultivo.id) }) });
     const titulos = [metaCultivos.title, metaRecetas.title, metaSistema.title, metaCableado.title, metaEstaciones.title, deCultivo.title];
-    expect(titulos).toEqual(["Cultivos", "Recetas de cultivo", "Sistema", "Cableado", "Estaciones", "Gírgola otoño · Cultivos"]);
+    expect(titulos).toEqual(["Cultivos", "Especies y recetas", "Sistema", "Cableado", "Estaciones", "Gírgola otoño · Cultivos"]);
     expect(new Set(titulos).size).toBe(titulos.length);
     expect((await metaCultivo({ params: Promise.resolve({ id: "999999" }) })).title).toBe("Cultivo no encontrado");
   });

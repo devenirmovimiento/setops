@@ -58,7 +58,6 @@ function pantallas(): string[] {
     `/cultivos/${cultivo}?panel=anotar`,
     ...PAGINAS_CULTIVO.map((p) => rutaPaginaCultivo(cultivo, p.id)),
     `/cultivos/${cultivo}/informe`,
-    "/especies",
     "/estaciones",
     ...PAGINAS_ESTACION.map((p) => rutaPagina(caja1, p.id)),
     `/estaciones/${caja1}/eventos`,

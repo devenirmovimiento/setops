@@ -436,19 +436,21 @@ describe("web contra el simulador", () => {
     expect(await html(`/estaciones/${id}?rango=7d`)).not.toContain('class="rangos"');
   });
 
-  it("eventos y quitar llevan las migas hasta el panel y el nombre de la estación en el título", async () => {
+  it("eventos y quitar llevan la cabecera de la estación (sin migas) y su nombre en el título", async () => {
     const { id } = e.estaciones.caja1;
-    const migas = (pagina: string) =>
-      (/<nav class="migas"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "").replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
+    // Sin migas: la cabecera de la estación, con la pestaña de la que se viene marcada, lleva de vuelta.
+    const marcada = (pagina: string) => /<li data-pestana="([a-z]+)"><a[^>]*aria-current="page"/.exec(pagina)?.[1];
     const eventos = await html(`/estaciones/${id}/eventos`);
-    expect(migas(eventos)).toEqual(["Estaciones", "caja1", "Eventos"]);
+    expect(eventos).not.toContain('class="migas"');
+    expect(marcada(eventos)).toBe("registro");
     expect(eventos).toContain("<title>Eventos · caja1 · Estaciones · setops</title>");
     const quitar = await html(`/estaciones/${id}/quitar`);
-    expect(migas(quitar)).toEqual(["Estaciones", "caja1", "Quitar"]);
+    expect(quitar).not.toContain('class="migas"');
+    expect(marcada(quitar)).toBe("configuracion");
     expect(quitar).toContain("<title>Quitar · caja1 · Estaciones · setops</title>");
     // «Cancelar» vuelve a «Configuración», a la zona de peligro de la que se viene.
     expect(quitar).toMatch(new RegExp(`<a[^>]*href="/estaciones/${id}/configuracion#quitar"[^>]*>Cancelar</a>`));
-    expect(migas(await html(`/estaciones/${id}`))).toEqual(["Estaciones", "caja1"]);
+    expect(await html(`/estaciones/${id}`)).not.toContain('class="migas"');
   });
 
   it("la página de recetas lista las predefinidas y el alta de cultivos las ofrece", async () => {
@@ -629,7 +631,7 @@ describe("web contra el simulador", () => {
         }
       }
       // Fuera de esas pantallas, tampoco; solo en /sistema.
-      for (const ruta of ["/recetas", "/especies", "/cableado", "/informes", `/estaciones/${e.estaciones.caja1.id}/eventos`]) {
+      for (const ruta of ["/recetas", "/cableado", "/informes", `/estaciones/${e.estaciones.caja1.id}/eventos`]) {
         expect(await html(ruta), ruta).not.toMatch(/SETOPS_[A-Z_]+/);
       }
       expect(await html("/sistema")).toMatch(/SETOPS_RETENCION_DIAS/);
@@ -686,9 +688,8 @@ describe("web contra el simulador", () => {
     expect(portada).not.toMatch(/SETOPS_[A-Z_]+/);
     // Lema y conmutador de tema, al pie de la barra lateral.
     expect(portada).toMatch(/<div class="cabecera-pie">[\s\S]*class="conmutador-tema"[\s\S]*class="lema"/);
-    // Flujo, Recetas y Especies son subsecciones de Cultivos.
+    // Flujo y «Especies y recetas» son subsecciones de Cultivos.
     expect(actual(await html("/recetas"))).toBe("Cultivos");
-    expect(actual(await html("/especies"))).toBe("Cultivos");
     expect(actual(await html("/flujo"))).toBe("Cultivos");
     expect(actual(await html("/cableado"))).toBe("Sistema");
     // El panel de inicio: los cultivos en marcha, con su caja.
@@ -958,13 +959,14 @@ describe("web contra el simulador", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
     const { consulta, grupos } = (await r.json()) as { consulta: string; grupos: { tipo: string; resultados: { titulo: string; href: string }[] }[] };
     expect(consulta).toBe("girgola");
-    expect(grupos.find((g) => g.tipo === "especie")?.resultados[0]).toMatchObject({ titulo: "Gírgola", href: "/especies#girgola" });
+    expect(grupos.find((g) => g.tipo === "especie")?.resultados[0]).toMatchObject({ titulo: "Gírgola", href: "/recetas#girgola" });
+    expect(await html("/recetas")).toContain('id="girgola"');
     // El ancla a la que lleva una receta existe en /recetas.
     const receta = grupos.find((g) => g.tipo === "receta")!.resultados[0];
     expect(await html("/recetas")).toContain(`id="${receta.href.split("#")[1]}"`);
   });
 
-  it("/cultivos, /recetas, /especies y /sistema llevan su cabecera de sección, con su entrada de la barra marcada, y cada página su título", async () => {
+  it("/cultivos, /recetas y /sistema llevan su cabecera de sección, con su entrada de la barra marcada, y cada página su título", async () => {
     const actual = (pagina: string) =>
       /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)</)?.[1];
     const pestana = (pagina: string) =>
@@ -974,26 +976,27 @@ describe("web contra el simulador", () => {
     // El formulario de alta (con su lista de especies) está en el panel derecho.
     const cultivos = await html("/cultivos?panel=nuevo");
     const recetas = await html("/recetas");
-    const especies = await html("/especies");
     const sistema = await html("/sistema");
-    // Recetas y Especies son subsecciones de Cultivos: marcan su entrada y su pestaña.
-    expect([actual(cultivos), actual(recetas), actual(especies), actual(sistema)]).toEqual(["Cultivos", "Cultivos", "Cultivos", "Sistema"]);
-    expect([h1(cultivos), h1(recetas), h1(especies), h1(sistema)]).toEqual(["Cultivos", "Recetas de cultivo", "Especies", "Sistema"]);
+    // /especies se juntó con las recetas: redirige (el navegador conserva el ancla de la especie).
+    const antigua = await e.pedir("/especies", { redirect: "manual" });
+    expect(antigua.status).toBe(308);
+    expect(new URL(antigua.headers.get("location")!, e.url).pathname).toBe("/recetas");
+    // «Especies y recetas» es una subsección de Cultivos: marca su entrada y su pestaña.
+    expect([actual(cultivos), actual(recetas), actual(sistema)]).toEqual(["Cultivos", "Cultivos", "Sistema"]);
+    expect([h1(cultivos), h1(recetas), h1(sistema)]).toEqual(["Cultivos", "Especies y recetas", "Sistema"]);
     expect(pestana(cultivos)).toBe("En curso");
-    expect(pestana(recetas)).toBe("Recetas");
-    expect(pestana(especies)).toBe("Especies");
+    expect(pestana(recetas)).toBe("Especies y recetas");
     // El alta de una receta es el panel derecho.
     expect(recetas).not.toContain('class="panel-derecho"');
     expect(recetas).toContain('href="/recetas?panel=nueva-receta"');
     expect(await html("/recetas?panel=nueva-receta")).toMatch(/<aside class="panel-derecho"[^>]*data-panel="nueva-receta"/);
     expect(pestana(sistema)).toBe("Ajustes");
-    for (const pagina of [cultivos, recetas, especies, sistema]) expect(pagina).not.toContain('class="subnavegacion"');
-    expect(especies.match(/data-especie="/g)).toHaveLength(9);
+    for (const pagina of [cultivos, recetas, sistema]) expect(pagina).not.toContain('class="subnavegacion"');
+    expect(recetas.match(/data-especie="/g)).toHaveLength(9);
     expect(cultivos).toMatch(/<datalist id="[^"]*especies[^"]*">/);
-    expect([titulo(cultivos), titulo(recetas), titulo(especies), titulo(sistema)]).toEqual([
+    expect([titulo(cultivos), titulo(recetas), titulo(sistema)]).toEqual([
       "Cultivos · setops",
-      "Recetas de cultivo · setops",
-      "Especies · setops",
+      "Especies y recetas · setops",
       "Sistema · setops",
     ]);
   });

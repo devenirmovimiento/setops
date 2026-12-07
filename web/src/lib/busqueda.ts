@@ -110,8 +110,7 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Calendario", href: "/calendario", claves: "agenda fechas mes semana ical" },
   { titulo: "Cultivos", href: "/cultivos" },
   { titulo: "Comparar cultivos", href: "/cultivos/todos#comparar", claves: "lado a lado", detalle: "Cultivos" },
-  { titulo: "Recetas", href: "/recetas", detalle: "Cultivos" },
-  { titulo: "Especies", href: "/especies", detalle: "Cultivos" },
+  { titulo: "Especies y recetas", href: "/recetas", claves: "catálogo fichas", detalle: "Cultivos" },
   { titulo: "Rendimiento", href: "/rendimiento", claves: "cosechas eficiencia oleadas tablero kilos" },
   { titulo: "Estaciones", href: "/estaciones", claves: "todas cajas" },
   { titulo: "Gráficas", href: "/graficas", claves: "explorador histórico comparar cajas zoom", detalle: "Estaciones" },
@@ -349,7 +348,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
     const especies = filtrar(ESPECIES, (e) => `${e.nombre} ${e.cientifico}`, terminos, limite);
     poner(
       "especie",
-      especies.filas.map((e) => ({ id: `especie-${e.clave}`, titulo: e.nombre, detalle: e.cientifico, href: `/especies#${e.clave}` })),
+      especies.filas.map((e) => ({ id: `especie-${e.clave}`, titulo: e.nombre, detalle: e.cientifico, href: `/recetas#${e.clave}` })),
       especies.total,
     );
 

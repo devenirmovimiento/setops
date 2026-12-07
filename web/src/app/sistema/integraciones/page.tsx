@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "@/app/componentes/enlace";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { Migas } from "@/app/componentes/migas";
 import { PREFIJO_API_V1, RUTA_CALENDARIO_ICS, tokenApiConfigurado } from "@/lib/api-v1-acceso";
 import { leerDireccionQr, origenDeCabeceras } from "@/lib/etiquetas";
 import { normalizarBase } from "@/lib/home-assistant";
@@ -32,7 +31,6 @@ export default async function Integraciones() {
 
   return (
     <>
-      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Integraciones" }]} />
       <CabeceraSeccion
         titulo="Integraciones"
         pestanas={SUBSECCIONES_SISTEMA}

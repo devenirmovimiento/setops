@@ -146,7 +146,6 @@ describe("modo demo", () => {
       `/cultivos/${cultivo}/informe`,
       "/flujo",
       "/recetas",
-      "/especies",
       "/rendimiento",
       "/estaciones",
       ...PAGINAS_ESTACION.map((p) => rutaPagina(1, p.id)),

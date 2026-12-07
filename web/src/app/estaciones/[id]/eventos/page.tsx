@@ -5,7 +5,8 @@ import { listarEventos, type GravedadEvento } from "@/lib/eventos";
 import { leerEstadoTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { ListaEventos, OPCIONES_TABLA_EVENTOS, columnasEventos } from "../../../componentes/lista-eventos";
-import { Migas } from "../../../componentes/migas";
+import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
+import { pestanasEstacion } from "@/lib/secciones-estacion";
 import { Vacio } from "@/app/componentes/compartidos";
 
 export const dynamic = "force-dynamic";
@@ -49,16 +50,16 @@ export default async function EventosEstacion({
 
   return (
     <>
-      <Migas
-        niveles={[
-          { texto: "Estaciones", href: "/estaciones" },
-          { texto: estacion.nombre, href: `/estaciones/${estacion.id}` },
-          { texto: "Eventos" },
-        ]}
+      {/* Sin migas: la cabecera de la estación, con «Registro» marcada, lleva de vuelta. */}
+      <CabeceraSeccion
+        className="cabecera-estacion"
+        titulo={`Eventos de ${estacion.nombre}`}
+        pestanas={pestanasEstacion(estacion.id)}
+        actual="registro"
+        etiqueta="Subsecciones de la estación"
       />
 
       <section>
-        <h1>Eventos de {estacion.nombre}</h1>
         {sinFiltrar === 0 ? (
           <Vacio>
             Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios y los cambios

@@ -31,7 +31,6 @@ import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { GraficaExplorador } from "../componentes/grafica-explorador";
-import { Migas } from "../componentes/migas";
 import { ExplicacionMicelio } from "../componentes/micelio";
 import { SeccionActividad } from "./actividad";
 import { SeccionPatrones } from "./patrones";
@@ -270,7 +269,7 @@ function resumenDeLoQueSeVe(
 }
 
 /**
- * Lo de arriba de la página, igual para los tres tipos de gráfica: migas, la cabecera con lo
+ * Lo de arriba de la página, igual para los tres tipos de gráfica: la cabecera con lo
  * que se ve y el botón «Configurar», los avisos y, si está abierto, el panel con el formulario.
  */
 function Cabecera({
@@ -287,8 +286,6 @@ function Cabecera({
   const configurar = panelPedido(parametros) === "configurar" && datos.estaciones.length > 0;
   return (
     <>
-      <Migas niveles={[{ texto: "Estaciones", href: "/estaciones" }, { texto: "Gráficas" }]} />
-
       <CabeceraSeccion
         titulo="Gráficas"
         debajo={datos.estaciones.length > 0 ? <p data-lo-que-se-ve>{resumenDeLoQueSeVe(datos, cultivos)}</p> : null}
