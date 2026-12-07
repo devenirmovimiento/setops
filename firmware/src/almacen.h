@@ -13,6 +13,7 @@
 #include "arranques.h"
 #include "composicion.h"
 #include "consignas.h"
+#include "funciones.h"
 
 namespace almacen {
 
@@ -46,6 +47,18 @@ bool guardar_composicion(const setops::Composicion& composicion);
 setops::Consignas leer_consignas();
 // Guarda y relee para comprobar. false si no quedaron escritas.
 bool guardar_consignas(const setops::Consignas& consignas);
+
+// Parámetros de la luz, la recirculación y la bomba de rellenado (GET y PUT /api/funciones),
+// en su propia clave (`funciones`); los de fábrica si no hay o no valen.
+setops::Funciones leer_funciones();
+// Guarda y relee para comprobar. false si no quedaron escritos.
+bool guardar_funciones(const setops::Funciones& funciones);
+
+// Lo que hay que recordar de la bomba de rellenado entre arranques (rellenado.h, clave
+// `rell_bloq`): 0, la causa de su bloqueo o que estaba llenando. 0 si no hay nada guardado.
+uint8_t leer_rellenado();
+// Guarda y relee para comprobar. No escribe si ya es lo guardado.
+bool guardar_rellenado(uint8_t valor);
 
 // Nombre guardado, o `por_defecto` si no hay o no es válido.
 std::string leer_nombre(const std::string& por_defecto);

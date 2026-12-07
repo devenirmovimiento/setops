@@ -17,7 +17,9 @@
 #include "control.h"
 #include "deposito.h"
 #include "diagnostico.h"
+#include "funciones.h"
 #include "historial.h"
+#include "hora.h"
 #include "nombre.h"
 #include "polaridad.h"
 #include "red.h"
@@ -63,6 +65,17 @@ setops::Composicion composicion;
 // fábrica y /api/estado lo cuenta en `fallos`.
 bool composicion_invalida = false;
 setops::LazoControl lazo;
+// Hora de pared que pone la web (PUT /api/hora). En RAM: tras un reinicio no hay hora y la luz
+// queda apagada hasta el siguiente sondeo.
+setops::RelojPared hora;
+// Parámetros de la luz, la recirculación y la bomba de rellenado (GET y PUT /api/funciones).
+// Se leen de la NVS en setup(); el lazo los lee en cada ciclo.
+setops::Funciones funciones;
+// Lo último que quedó guardado de la bomba de rellenado (clave `rell_bloq`): cuando el lazo
+// dice otra cosa, se guarda antes de llevarlo a los pines.
+uint8_t rellenado_guardado = 0;
+// La composición del arranque tiene una bomba de rellenado montada.
+bool hay_rellenado = false;
 // Sensor de nivel del depósito (ajuste `deposito_sensor`): antirrebote del flotador. En
 // RAM: tras un reinicio vale la primera lectura.
 setops::NivelDeposito deposito;
@@ -156,7 +169,22 @@ void controlar(uint32_t ahora_ms) {
                       digitalRead(salidas::composicion().pin_deposito) == LOW,
                       entradas.ahora_s);
   entradas.sin_agua = deposito.sin_agua();
+  entradas.deposito_sensor = deposito.instalado();
+  entradas.agua_confirmada = deposito.agua_confirmada();
+  entradas.hora_valida = hora.valida();
+  entradas.minuto_del_dia = hora.minuto_del_dia(entradas.ahora_s);
+  entradas.funciones = funciones;
   const setops::SalidasControl& salidas_lazo = lazo.actualizar(entradas, consignas);
+  // La bomba de rellenado que empieza a llenar o se bloquea lo deja guardado antes de que
+  // salidas::aplicar() lo lleve al pin: un reinicio a medio llenado la encuentra bloqueada.
+  uint8_t rellenado_ahora = lazo.rellenado().guardado();
+  if (rellenado_ahora != rellenado_guardado) {
+    if (almacen::guardar_rellenado(rellenado_ahora)) {
+      rellenado_guardado = rellenado_ahora;
+    } else {
+      Serial.println("[nvs] No se pudo guardar el estado de la bomba de rellenado");
+    }
+  }
 
   // Lo mismo que ha visto y decidido el lazo va haciendo la muestra del minuto.
   setops::ObservacionHistorial observacion;
@@ -229,6 +257,10 @@ setops::Instantanea instantanea() {
   }
   // Hasta que un PUT /api/composicion la deje guardada (api.cpp).
   foto.composicion_invalida = entorno.composicion_invalida;
+  foto.hora = hora;
+  foto.hay_rellenado = hay_rellenado;
+  foto.rellenado = lazo.rellenado();
+  foto.rellenado_pausa_s = static_cast<uint32_t>(funciones.rellenado.pausa_s);
   foto.ota = actualizador::info();
   foto.diagnostico.motivo_reinicio = motivo_reinicio;
   foto.diagnostico.memoria_libre_bytes = ESP.getFreeHeap();
@@ -414,6 +446,9 @@ void setup() {
       extras[cuantas].funcion = montada.salidas[i].funcion;
       extras[cuantas].instalada = montada.salidas[i].instalada;
       extras[cuantas].regulable = salidas::regulable(i);
+      if (montada.salidas[i].funcion == setops::Funcion::Rellenado && montada.salidas[i].instalada) {
+        hay_rellenado = true;
+      }
       entorno.columnas_extra.push_back(montada.salidas[i].id);
       cuantas++;
     }
@@ -432,6 +467,15 @@ void setup() {
   almacen::guardar_uptime(0);
   Serial.printf("[setops] Arranque n.º %lu\n", static_cast<unsigned long>(registro.arranques()));
   consignas = almacen::leer_consignas();
+  funciones = almacen::leer_funciones();
+  // La bomba de rellenado bloqueada sigue bloqueada, y la que se quedó llenando se bloquea: lo
+  // que quede de esto se guarda en el primer ciclo, antes de tocar ningún pin.
+  rellenado_guardado = almacen::leer_rellenado();
+  lazo.restaurar_rellenado(rellenado_guardado);
+  if (lazo.rellenado().bloqueada()) {
+    Serial.printf("[rellenado] Bomba bloqueada (%s): hay que rearmarla\n",
+                  setops::id_causa_bloqueo(lazo.rellenado().causa()));
+  }
   ajustes = ajustes_arranque;
   composicion = salidas::composicion();
   fuera_de_servicio = almacen::leer_fuera_de_servicio();
@@ -492,6 +536,17 @@ void setup() {
       int montada = setops::indice_salida(salidas::composicion(), guardada.salidas[i].id);
       lista[i].pwm = salidas::regulable(montada);
     }
+  };
+  entorno.hora = &hora;
+  entorno.funciones = &funciones;
+  entorno.guardar_funciones = almacen::guardar_funciones;
+  // Primero queda guardado que ya no está bloqueada; solo entonces se rearma.
+  entorno.rearmar_rellenado = []() {
+    if (!almacen::guardar_rellenado(0)) return false;
+    rellenado_guardado = 0;
+    lazo.rearmar_rellenado();
+    Serial.println("[rellenado] Bomba rearmada");
+    return true;
   };
   entorno.calibrar_co2 = [](int referencia_ppm) {
     return bus_sensores::recalibrar_co2(referencia_ppm, uptime_s());
@@ -579,6 +634,9 @@ void loop() {
   if (servidor::reinicio_pendiente(ahora_ms)) {
     Serial.println("[setops] Configuración o firmware nuevos: reiniciando");
     salidas::apagar_todo();
+    // Un reinicio pedido para la bomba de rellenado sabiendo que la para: no es un reinicio a
+    // medio llenado y no la bloquea.
+    if (rellenado_guardado == setops::RELLENADO_GUARDADO_LLENANDO) almacen::guardar_rellenado(0);
     // Un reinicio pedido sabe exactamente cuánto ha durado este arranque.
     almacen::guardar_uptime(uptime_s());
     delay(100);

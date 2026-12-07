@@ -8,6 +8,17 @@ void NivelDeposito::actualizar(bool instalado, bool contacto_agua, uint32_t ahor
     return;
   }
   const bool lectura_sin_agua = !contacto_agua;
+  // El filtro corto, aparte del largo: solo cuenta el contacto seguido.
+  if (!contacto_agua) {
+    contacto_ = false;
+    agua_confirmada_ = false;
+  } else {
+    if (!contacto_ || !instalado_) {
+      contacto_ = true;
+      contacto_desde_s_ = ahora_s;
+    }
+    agua_confirmada_ = ahora_s - contacto_desde_s_ >= DEPOSITO_AGUA_CONFIRMADA_S;
+  }
   if (!instalado_) {
     instalado_ = true;
     sin_agua_ = lectura_sin_agua;

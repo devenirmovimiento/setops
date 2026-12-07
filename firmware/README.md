@@ -498,9 +498,9 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
 - **Las cuatro de siempre** (`atomizador_a`, `atomizador_b`, `ventilador`, `calentador`)
   existen siempre, en las posiciones 0 a 3, con su función fija; su polaridad sigue en
   `sal_bajo` y si hay calentador, en los ajustes. **Se pueden añadir** hasta seis más
-  (`MAX_SALIDAS = 10`) de las funciones `humedad`, `extraccion` y `calor`, con un id
-  `[a-z][a-z0-9_]{1,15}` que no cambia. `luz`, `recirculacion` y `rellenado` están en el
-  modelo pero el firmware aún no las controla y las rechaza.
+  (`MAX_SALIDAS = 10`) de las funciones `humedad`, `extraccion`, `calor`, `luz`,
+  `recirculacion` y `rellenado` (una sola bomba, y solo con el flotador activado), con un id
+  `[a-z][a-z0-9_]{1,15}` que no cambia.
 - **Pines**: `lib/setops_core/src/pines.*` tiene la tabla de la DevKit de 38 pines. Nada
   en los reservados (0, 1, 2, 3, 5, 6–11, 12, 15) ni en los de solo entrada (34–39, sin
   resistencias internas), y ningún pin dos veces. Como mucho cuatro salidas regulables por
@@ -518,6 +518,16 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   guardada no se entiende, van las cuatro de siempre en sus pines de fábrica, las añadidas
   quedan sin configurar (pines en alta impedancia) y `/api/estado` lleva el fallo
   `{"sensor":"composicion","codigo":"invalida"}`; lo guardado no se sobrescribe.
+- **Luz, recirculación y bomba de rellenado** no dependen de las consignas: sus parámetros
+  (`lib/setops_core/src/funciones.*`) se guardan en su propia clave de la NVS (`funciones`) y
+  se cambian sin reiniciar con `GET`/`PUT /api/funciones`. La luz sigue un horario con la
+  hora de pared que pone la web (`PUT /api/hora`, `hora.*`; sin NTP, en RAM): sin hora,
+  apagada; en pausa de mantenimiento, encendida; como mucho 20 h seguidas. La recirculación
+  va por ciclos y con la niebla, sin sensores. La bomba (`rellenado.*`) para con 2 s de agua
+  en el flotador (`NivelDeposito::agua_confirmada()`) o al agotar su máximo, y se **bloquea**
+  (guardado en la NVS, clave `rell_bloq`) si agota el máximo sin agua, si pasa del límite
+  diario o si la placa se reinicia a medio llenado, hasta `POST /api/rellenado/rearmar`.
+  Tests en `test_hora`, `test_funciones` y `test_rellenado`.
 - **Cambiarla** pide siempre la contraseña de actualización y reinicia la placa.
 - **Volver a un firmware anterior** tras mover un pin o añadir salidas deja lo conectado en
   los pines nuevos sin control y usa otra vez los de fábrica: antes de una reversión, deja

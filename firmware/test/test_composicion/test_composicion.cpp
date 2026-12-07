@@ -118,8 +118,8 @@ void test_composicion_guardada_que_no_vale_se_vuelve_a_deducir() {
                          "{\"conmutadores\":{},\"fijas\":{\"ventilador\":{\"pin\":12}}}",
                          "{\"conmutadores\":{},\"fijas\":{\"ventilador\":{\"pin\":25}}}",
                          "{\"conmutadores\":{},\"fijas\":{\"ventilador\":{\"pin\":27,\"pulso\":18}}}",
-                         // Una añadida de una función que este firmware aún no controla.
-                         "{\"conmutadores\":{},\"extras\":[{\"id\":\"luz\",\"funcion\":\"luz\","
+                         // Una añadida de una función que este firmware no conoce.
+                         "{\"conmutadores\":{},\"extras\":[{\"id\":\"riego\",\"funcion\":\"riego\","
                          "\"conmutador\":\"rele\",\"activo_bajo\":false,\"pin\":13,\"pulso\":-1,"
                          "\"instalada\":true}]}",
                          // Le falta el pin.
@@ -213,7 +213,7 @@ void test_json_de_la_api() {
       "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4}},"
       "\"i2c\":{\"sda\":21,\"scl\":22},"
       "\"limites\":{\"salidas\":10,\"pwm\":4},"
-      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\"]}",
+      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\"]}",
       texto.c_str());
 }
 
@@ -360,9 +360,12 @@ void test_combinar_rechaza_pines_ids_funciones_y_limites() {
       // Salidas nuevas mal dichas.
       {"{\"salidas\":{\"atomizador_c\":{\"pin\":13}}}", "salidas.atomizador_c.funcion"},
       {"{\"salidas\":{\"atomizador_c\":{\"funcion\":\"humedad\"}}}", "salidas.atomizador_c.pin"},
-      {"{\"salidas\":{\"luz\":{\"funcion\":\"luz\",\"pin\":13}}}", "salidas.luz.funcion"},
-      {"{\"salidas\":{\"bomba\":{\"funcion\":\"rellenado\",\"pin\":13}}}", "salidas.bomba.funcion"},
-      {"{\"salidas\":{\"aire\":{\"funcion\":\"recirculacion\",\"pin\":13}}}", "salidas.aire.funcion"},
+      // Una sola bomba de rellenado, y el pulso solo en los atomizadores.
+      {"{\"salidas\":{\"bomba\":{\"funcion\":\"rellenado\",\"pin\":13},"
+       "\"bomba_2\":{\"funcion\":\"rellenado\",\"pin\":14}}}",
+       "salidas.bomba_2.funcion"},
+      {"{\"salidas\":{\"luz\":{\"funcion\":\"luz\",\"pin\":13,\"pin_pulso\":14}}}",
+       "salidas.luz.pin_pulso"},
       {"{\"salidas\":{\"horno\":{\"funcion\":\"horno\",\"pin\":13}}}", "salidas.horno.funcion"},
       {"{\"salidas\":{\"Atomizador\":{\"funcion\":\"humedad\",\"pin\":13}}}", "salidas.Atomizador"},
       {"{\"salidas\":{\"a\":{\"funcion\":\"humedad\",\"pin\":13}}}", "salidas.a"},

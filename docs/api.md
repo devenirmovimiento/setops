@@ -19,10 +19,14 @@ ajustes de la instalación.
   mucho un decimal en temperatura y humedad.
 - **Valores desconocidos**: un dato que no se puede medir va como `null`, nunca como
   `0`, `-1` ni `NaN`.
-- **Tiempo**: el ESP32 puede no tener hora real. Toda referencia temporal es relativa al
-  arranque (`uptime_s`, `desde_s`). La web pone la marca de tiempo al recibir la lectura;
+- **Tiempo**: la placa no tiene hora propia. Toda referencia temporal de la API es relativa
+  al arranque (`uptime_s`, `desde_s`). La web pone la marca de tiempo al recibir la lectura;
   las muestras de `GET /api/historial` las sitúa restando su `uptime_s` del `uptime_s` de
-  la respuesta.
+  la respuesta. Con la capacidad `hora`, la web le pone además la hora de pared
+  (`PUT /api/hora`, con el desfase de su zona y el próximo cambio de hora), porque la red de
+  las estaciones no inicia conexiones (nada de NTP); la placa **solo la usa para el horario
+  de la luz**, vive en RAM y se pierde al reiniciar, y sin ella la luz queda apagada. Nada
+  más de la API cambia por tenerla.
 - **Versión del contrato**: `GET /api/info` devuelve `api` (entero, ahora `1`). Se sube
   solo con cambios incompatibles (quitar o renombrar campos, cambiar unidades). Añadir
   campos no sube la versión: la web debe ignorar los que no conozca. La web declara el
@@ -84,6 +88,11 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `PUT` | `/api/ajustes` | Cambiar ajustes de la instalación |
 | `GET` | `/api/composicion` | Salidas de la estación (las cuatro de siempre y las añadidas), qué conmuta cada una, su polaridad y sus pines, y los pines de los sensores |
 | `PUT` | `/api/composicion` | Cambiar conmutadores, polaridad y pines, y añadir o quitar salidas (con contraseña; reinicia) |
+| `GET` | `/api/hora` | La hora de pared que tiene la placa |
+| `PUT` | `/api/hora` | Ponerle la hora (la pone la web; solo la usa el horario de la luz) |
+| `GET` | `/api/funciones` | Horario de la luz, recirculación del aire y bomba de rellenado |
+| `PUT` | `/api/funciones` | Cambiar esos parámetros (sin reinicio) |
+| `POST` | `/api/rellenado/rearmar` | Rearmar la bomba de rellenado bloqueada |
 | `POST` | `/api/calibracion/co2` | Recalibrar el SCD40 con una concentración de CO₂ conocida |
 | `POST` | `/api/pausa` | Empezar o alargar la pausa de mantenimiento (todo apagado unos minutos) |
 | `DELETE` | `/api/pausa` | Terminar la pausa de mantenimiento |
@@ -160,7 +169,11 @@ para que la web no tenga que deducirlo de `version`:
 | `prueba_fuera_de_servicio` | `POST /api/prueba` se admite también con la caja fuera de servicio (desde el 0.17.0). Sin ella responde `409 fuera_de_servicio`. |
 | `composicion` | `GET` y `PUT /api/composicion` (desde el 0.21.0): qué conmuta cada salida, aparte de su polaridad, y `salidas.<id>.conmutador` en `GET /api/placa`. Solo un MOSFET activo a nivel alto se regula por PWM: un relé, aunque sea activo a nivel alto (KY-019), nunca. Sin ella la placa supone que lo activo a nivel bajo es un relé y lo demás un MOSFET |
 | `composicion_pines` | `PUT /api/composicion` cambia también los pines (desde el 0.21.0): `pin` y `pin_pulso` de cada salida, `sensores.deposito.pin`, `sensores.sustrato.pin` e `i2c.sda`/`i2c.scl`, validados contra la tabla de la DevKit de 38 pines; y el grupo `pines` (`libres_salida`, `solo_entrada`) de `GET /api/placa`. Los pines de `firmware/include/config.h` pasan a ser los de fábrica. Sin ella los pines son fijos y `PUT` rechaza `pin` como campo desconocido |
-| `salidas_extra` | Salidas añadidas (desde el 0.21.0): `PUT /api/composicion` crea y quita salidas de las funciones `humedad`, `extraccion` y `calor` (hasta 10 en total), que salen detrás de las cuatro de siempre en `actuadores` de `GET /api/estado`, en `salidas` de `GET /api/placa`, como columnas de `GET /api/historial` y en `POST /api/prueba`; y `actuadores.<id>.funcion` y `salidas.<id>.funcion` dicen qué hace cada una. Sin ella solo existen las cuatro de siempre |
+| `salidas_extra` | Salidas añadidas (desde el 0.21.0): `PUT /api/composicion` crea y quita salidas de las funciones `humedad`, `extraccion` y `calor` (y, con las capacidades de abajo, `luz`, `recirculacion` y `rellenado`; hasta 10 en total), que salen detrás de las cuatro de siempre en `actuadores` de `GET /api/estado`, en `salidas` de `GET /api/placa`, como columnas de `GET /api/historial` y en `POST /api/prueba`; y `actuadores.<id>.funcion` y `salidas.<id>.funcion` dicen qué hace cada una. Sin ella solo existen las cuatro de siempre |
+| `hora` | `GET` y `PUT /api/hora` (desde el 0.21.0): la web pone la hora de pared con el desfase de su zona y el próximo cambio de hora; el grupo `hora` de `GET /api/estado`. Sin ella la placa no tiene hora y no hay luz con horario |
+| `luz` | Salidas de la función `luz` (desde el 0.21.0) con su horario en `GET` y `PUT /api/funciones` (grupo `luz`), los motivos `horario`, `fuera_de_horario` y `sin_hora`, el fallo `{"sensor": "hora", "codigo": "sin_hora"}` y la prueba de 10 s |
+| `recirculacion` | Salidas de la función `recirculacion` (desde el 0.21.0), el grupo `recirculacion` de `/api/funciones` y los motivos `recirculacion` y `niebla` |
+| `rellenado` | Una salida de la función `rellenado` (bomba del depósito, desde el 0.21.0), el grupo `rellenado` de `/api/funciones` y de `GET /api/estado`, `POST /api/rellenado/rearmar`, el motivo `rellenando` y los fallos `{"sensor": "rellenado", "codigo": "sin_efecto"}` y `{"sensor": "rellenado", "codigo": "sin_flotador"}` |
 | `correccion_sht45` | Corrección de calibración del SHT45 (desde el 0.20.0): los ajustes `correccion_humedad_pct` y `correccion_temperatura_c` de `/api/ajustes`, que se suman a lo que mide el sensor antes de publicarlo y de regular con ello, y el grupo `sensores.sht45.medido` de `GET /api/estado`, con lo medido sin corregir. Sin ella `GET /api/ajustes` no trae esos campos, `PUT` los rechaza como desconocidos y la estación publica y regula con lo que mide el sensor, tal cual |
 
 Reglas:
@@ -174,8 +187,11 @@ Reglas:
   vacía y no ofrece nada opcional.
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
+- El TXT de mDNS no pasa de 255 bytes: las capacidades que no caben (hoy desde
+  `salidas_extra`) solo salen en `/api/info`.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy todas
-  las de esta tabla salvo `composicion_pines` y `salidas_extra`, que aún no imita. Reproduce también el
+  las de esta tabla salvo `composicion_pines`, `salidas_extra`, `hora`, `luz`,
+  `recirculacion` y `rellenado`, que aún no imita. Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`), un firmware anterior a las
   ráfagas (`--sin-rafagas`), uno que no sabe cambiar el nombre (`--sin-nombre`), uno sin
   la ficha de la placa (`--sin-placa`), uno sin sensor de nivel (`--sin-deposito`), sin
@@ -347,7 +363,7 @@ fallo:
 | `sensores.scd40.configurado` | booleano | `true` si el sensor aceptó `altitud_m` y `co2_autocalibracion` de `/api/ajustes` tal como están ahora. `false` al arrancar, durante los segundos que tarda en aplicarse un cambio y mientras el sensor no contesta: hasta entonces mide con lo que tuviera (de fábrica, altitud 0 y autocalibración activa). Solo con la capacidad `calibracion_co2`; va detrás de `edad_s` (los ejemplos de arriba no lo muestran) |
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45 (ya corregidas, con la capacidad `correccion_sht45`), CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores` | objeto | Un actuador por salida, por su id: **las cuatro de siempre siempre y primero** (`atomizador_a`, `atomizador_b`, `ventilador`, `calentador`, con `instalado: false` si la caja no lo lleva) y, con la capacidad `salidas_extra`, detrás las añadidas en `PUT /api/composicion`, en su orden y con la misma forma. Quien lea el estado ha de aceptar ids que no conoce |
-| `actuadores.<id>.funcion` | string | Qué hace: `humedad`, `extraccion` o `calor` (`/api/composicion`). Va detrás de `encendido` (o de `potencia_pct`). Solo con la capacidad `salidas_extra` |
+| `actuadores.<id>.funcion` | string | Qué hace: `humedad`, `extraccion`, `calor`, `luz`, `recirculacion` o `rellenado` (`/api/composicion`). Va detrás de `encendido` (o de `potencia_pct`). Solo con la capacidad `salidas_extra` |
 | `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja: `calentador_instalado` de `/api/ajustes`). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
 | `actuadores.<id>.encendido` | booleano | Estado real de la salida |
 | `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo lo tienen el ventilador y las salidas de extracción añadidas (una añadida que se regula gira también a `ventilador_potencia_pct`; si no, `100`). Con la capacidad `ventilador_pwm`, encendido vale la potencia a la que gira: el ajuste `ventilador_potencia_pct` de `/api/ajustes` (de 30 a 100), sea cual sea el motivo (también en la prueba de salidas), o `100` si la salida no se puede regular (su conmutador no es un MOSFET activo a nivel alto, ver `/api/composicion`). No cuenta el medio segundo al 100 % con el que arranca el motor en cada encendido. Sin esa capacidad es todo o nada: `0` o `100` |
@@ -358,9 +374,9 @@ fallo:
 | `actuadores.<id>.salida.pin` | entero | GPIO del ESP32 (en los atomizadores, el de la alimentación de la placa) |
 | `actuadores.<id>.salida.activo_bajo` | booleano | `true` si la salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L). Es la polaridad que usan los pines desde el último arranque: con la capacidad `polaridad`, el ajuste `salidas_activas_bajo` de `/api/ajustes` que había guardado entonces; sin ella, la del binario |
 | `actuadores.<id>.salida.nivel` | string | `alto` o `bajo`: el nivel que el firmware pone ahora en el pin según `encendido` y `activo_bajo`. No es una medida: es lo que hay que leer con un polímetro entre el pin y masa |
-| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Detrás, el depósito sin agua (`sensor: "deposito"`, solo con el sensor de nivel) y la sonda del sustrato que falla (`sensor: "sustrato"`, solo con el ajuste `sonda_sustrato`; es un aviso: no apaga ni bloquea nada). Y, al final, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas). Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
-| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b`, `calentador` o el de una salida añadida de `humedad` o `calor` (`{"sensor": "atomizador_c", "codigo": "sin_efecto", "mensaje": "El atomizador atomizador_c no sube la humedad: revisa el agua del depósito", …}`). Con la composición guardada que no vale (`/api/composicion`), `composicion` con el código `invalida` y `desde_s: 0`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito`. Con la sonda del sustrato caída, `sustrato` (códigos `sin_respuesta` o `fuera_de_rango`; p. ej. `{"sensor": "sustrato", "codigo": "sin_respuesta", "mensaje": "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ", "desde_s": 912}`) |
-| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`), `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`), `sin_agua` (el flotador del depósito no detecta agua: `{"sensor": "deposito", "codigo": "sin_agua", "mensaje": "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo", "desde_s": 7340}`) o uno de los seis del bus I²C: `bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`, `bus_sda_sin_subida`, `bus_scl_sin_subida` o `bus_sin_subida` |
+| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Detrás, el depósito sin agua (`sensor: "deposito"`, solo con el sensor de nivel) y la sonda del sustrato que falla (`sensor: "sustrato"`, solo con el ajuste `sonda_sustrato`; es un aviso: no apaga ni bloquea nada). Después, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas), la falta de hora con alguna luz montada (`sensor: "hora"`), la bomba de rellenado sin flotador o bloqueada (`sensor: "rellenado"`) y la composición guardada que no vale. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
+| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b`, `calentador` o el de una salida añadida de `humedad` o `calor` (`{"sensor": "atomizador_c", "codigo": "sin_efecto", "mensaje": "El atomizador atomizador_c no sube la humedad: revisa el agua del depósito", …}`). Con la composición guardada que no vale (`/api/composicion`), `composicion` con el código `invalida` y `desde_s: 0`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito`. Con la sonda del sustrato caída, `sustrato` (códigos `sin_respuesta` o `fuera_de_rango`; p. ej. `{"sensor": "sustrato", "codigo": "sin_respuesta", "mensaje": "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ", "desde_s": 912}`). Sin hora y con una luz montada, `hora` con el código `sin_hora` y `desde_s: 0`. La bomba de rellenado: `rellenado` con `sin_flotador` (montada sin el ajuste `deposito_sensor`; `desde_s: 0`) o con `sin_efecto` (bloqueada; `desde_s` es el momento del bloqueo, `0` si ya venía bloqueada del arranque anterior; el mensaje dice la causa) |
+| `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`), `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`), `sin_agua` (el flotador del depósito no detecta agua: `{"sensor": "deposito", "codigo": "sin_agua", "mensaje": "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo", "desde_s": 7340}`), `sin_hora`, `sin_flotador`, `invalida` o uno de los seis del bus I²C: `bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`, `bus_sda_sin_subida`, `bus_scl_sin_subida` o `bus_sin_subida` |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
 | `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo. Con los códigos `bus_…`, la primera medida mala de las líneas. Con `sin_agua`, la primera lectura sin agua de la racha (5 s antes de que se apaguen los atomizadores) |
 | `ota` | objeto | Igual que en `/api/info`: `habilitado`, `particion` y `confirmado`. Va al final, después de `fallos` (los ejemplos de arriba no lo muestran) |
@@ -371,10 +387,23 @@ fallo:
 | `diagnostico.ciclo_maximo_ms` | entero \| null | Mayor tiempo entre dos ciclos del lazo de control en el último minuto (ventana de entre 60 y 65 s). Lo normal es poco más de 250 ms; el lazo comparte `loop()` con el servidor web, así que un cliente lento lo alarga. `null` justo tras arrancar, antes de la primera medida |
 | `diagnostico.arranques` | entero | Cuántas veces ha arrancado la placa, este arranque incluido: el `n` del último de `GET /api/registro`. Solo con la capacidad `registro` (si falta, el campo no viene). Si sube entre dos sondeos, la placa se ha reiniciado aunque la web no viera bajar `uptime_s` |
 | `pausa` | objeto | Pausa de mantenimiento (`POST /api/pausa`), detrás de `diagnostico` (los ejemplos de arriba no lo muestran). Solo con la capacidad `pausa`. Ejemplo: `{"activa": true, "restante_s": 540}` |
-| `pausa.activa` | booleano | `true` mientras dura: todos los actuadores instalados van apagados con `motivo: "pausa"` |
+| `pausa.activa` | booleano | `true` mientras dura: todos los actuadores instalados van apagados con `motivo: "pausa"`, salvo las luces, que siguen su horario |
 | `pausa.restante_s` | entero | Segundos que le quedan; `0` si no hay pausa |
 | `prueba` | objeto | Prueba de una salida (`POST /api/prueba`), detrás de `pausa` (los ejemplos de arriba no lo muestran). Solo con la capacidad `prueba`. Ejemplo: `{"activa": true, "actuador": "ventilador", "restante_s": 4}` |
 | `fuera_de_servicio` | booleano | Estado general de la caja (`PUT /api/servicio`), detrás de `prueba` (los ejemplos de arriba no lo muestran). `true` = montada pero sin usar: no regula nada, todos los actuadores instalados van apagados con `motivo: "fuera_de_servicio"` y los sensores siguen midiendo. Solo con la capacidad `fuera_de_servicio`; si falta, la caja está en servicio |
+| `hora` | objeto | Hora de pared de la placa (`PUT /api/hora`), detrás de `fuera_de_servicio`. Solo con la capacidad `hora`. Ejemplos: `{"valida": true, "epoch_s": 1781520600, "desfase_min": 120, "minuto_del_dia": 750, "edad_s": 42, "cambio": {"epoch_s": 1792890000, "desfase_min": 60}}`, y sin hora `{"valida": false, "epoch_s": null, "desfase_min": null, "minuto_del_dia": null, "edad_s": null, "cambio": null}` |
+| `hora.valida` | booleano | La web se la ha puesto desde el último arranque. Una vez puesta no caduca: la placa la sigue contando con su reloj (deriva de unos segundos al día) |
+| `hora.epoch_s` | entero \| null | Segundos UTC desde 1970 según la placa ahora |
+| `hora.desfase_min` | entero \| null | Desfase de la zona que vale ahora (ya aplicado el cambio de hora si ha pasado) |
+| `hora.minuto_del_dia` | entero \| null | Minuto de la hora local (0 a 1439): el que mira el horario de la luz |
+| `hora.edad_s` | entero \| null | Segundos desde el último `PUT /api/hora`. La web la vuelve a poner si falta, si tiene más de 6 h o si difiere de la suya más de 30 s |
+| `hora.cambio` | objeto \| null | El próximo cambio de hora que dio la web, si aún no ha llegado: `{"epoch_s", "desfase_min"}` |
+| `rellenado` | objeto | La bomba de rellenado, detrás de `hora`. **Solo sale si la composición tiene una salida de `rellenado` montada** (capacidad `rellenado`). Ejemplo: `{"estado": "bloqueada", "causa": "sin_nivel", "llenando_s": 0, "llenados_24h": 1, "espera_s": 0}` |
+| `rellenado.estado` | string | `reposo`, `llenando` o `bloqueada` (hasta que una persona la rearme, `POST /api/rellenado/rearmar`) |
+| `rellenado.causa` | string \| null | Por qué está bloqueada: `sin_nivel` (agotó `rellenado.max_s` sin que el flotador dijera agua), `limite_diario` (le tocaba un llenado más de `rellenados_dia_max` en 24 h) o `reinicio` (la placa se reinició a medio llenado); `null` si no lo está |
+| `rellenado.llenando_s` | entero | Segundos que lleva el llenado en curso; `0` si no llena |
+| `rellenado.llenados_24h` | entero | Llenados empezados en las últimas 24 h (desde el arranque o el último rearme) |
+| `rellenado.espera_s` | entero | Segundos que faltan de `rellenado.pausa_s` desde el final del último llenado; `0` si ya puede |
 | `prueba.activa` | booleano | `true` mientras dura: ese actuador hace lo que diga la prueba, con `motivo: "prueba"` |
 | `prueba.actuador` | string \| null | El id del actuador en prueba; `null` si no hay ninguna |
 | `prueba.restante_s` | entero | Segundos que le quedan, hacia arriba; `0` si no hay prueba |
@@ -382,24 +411,31 @@ fallo:
 Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`,
 siempre; con la capacidad `salidas_extra`, además los de las salidas añadidas
 (`[a-z][a-z0-9_]{1,15}`, ver `/api/composicion`), sin subir la versión del contrato. Una
-añadida tiene los mismos motivos que la de siempre de su función.
+añadida tiene los mismos motivos que la de siempre de su función; la luz, la recirculación y
+la bomba de rellenado tienen además los suyos (abajo).
 
 #### Motivos
 
 | `motivo` | Estado | Significado |
 |---|---|---|
-| `en_consigna` | apagado | La variable está dentro de banda (el ventilador: CO₂ bien y fuera de la renovación) |
+| `en_consigna` | apagado | La variable está dentro de banda (el ventilador: CO₂ bien y fuera de la renovación; la recirculación: fuera de su ciclo y sin niebla; la bomba de rellenado: el flotador detecta agua) |
 | `bajo_consigna` | encendido | Atomizadores o calentador actuando por debajo de objetivo − banda |
-| `reposo` | apagado | Atomizadores entre dos ráfagas de niebla (`humedad.reposo_s` mayor que 0): sigue faltando humedad, pero se espera a que la niebla se reparta antes de volver a medir. No es un bloqueo: `bloqueo_restante_s` va a 0. Solo con la capacidad `rafagas` |
+| `reposo` | apagado | Atomizadores entre dos ráfagas de niebla (`humedad.reposo_s` mayor que 0): sigue faltando humedad, pero se espera a que la niebla se reparta antes de volver a medir. No es un bloqueo: `bloqueo_restante_s` va a 0. Solo con la capacidad `rafagas`. En la bomba de rellenado: el flotador sigue sin agua pero no ha pasado `rellenado.pausa_s` desde el último llenado (lo que falta, en `rellenado.espera_s`) |
 | `renovacion` | encendido | Ventilador en su ciclo mínimo de renovación |
 | `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación, el motivo es este |
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
-| `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s` |
+| `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s`. Bomba de rellenado: bloqueada hasta que la rearmen (`rellenado.causa`); `bloqueo_restante_s` va a 0 porque no se acaba sola |
 | `sin_agua` | apagado | Atomizadores: el sensor de nivel del depósito no detecta agua (ver «Depósito sin agua» en las salvaguardas). Manda sobre `tiempo_maximo`, `sin_efecto`, `prueba`, `fallo_sensor`, `reposo` y `en_consigna`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s`. `pausa` y `fuera_de_servicio` mandan sobre él. Solo con la capacidad `deposito` y el ajuste `deposito_sensor` activado |
-| `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
+| `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados salvo las luces, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `fuera_de_servicio` | apagado | Caja fuera de servicio (`PUT /api/servicio`): todos los actuadores instalados, mientras `fuera_de_servicio` sea `true`. Manda sobre todos los demás motivos salvo `no_instalado` y los tramos encendidos de una prueba de salida, también sobre `pausa` y `fallo_sensor`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto`, `sin_agua` y `pausa` mandan sobre él; con la caja fuera de servicio, entre repeticiones el motivo es `fuera_de_servicio` |
-| `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído |
+| `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído. En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`) |
+| `horario` | encendido | Luz dentro de su horario (`luz` de `/api/funciones`). Solo con la capacidad `luz` |
+| `fuera_de_horario` | apagado | Luz fuera de su horario. Solo con la capacidad `luz` |
+| `sin_hora` | apagado | Luz sin hora de pared en la placa (`PUT /api/hora`): queda apagada hasta que la web se la ponga. Solo con la capacidad `luz` |
+| `recirculacion` | encendido | Recirculación en su ciclo periódico (`recirculacion` de `/api/funciones`). Solo con la capacidad `recirculacion` |
+| `niebla` | encendido | Recirculación mientras nebuliza algún atomizador (`con_niebla`). Si coincide con el ciclo periódico, el motivo es `recirculacion` |
+| `rellenando` | encendido | Bomba de rellenado llenando el depósito. Solo con la capacidad `rellenado` |
 | `no_instalado` | apagado | La caja no tiene esa pieza |
 | `sin_control` | apagado | El firmware no tiene lazo de control (solo la versión `0.1.0`; desde la `0.2.0` no aparece): todos los actuadores instalados van apagados con este motivo |
 
@@ -521,7 +557,7 @@ desactivar desde la API:
 - **Ventilador bloqueado**: la renovación que tocaba durante el bloqueo queda pendiente
   y se hace entera en cuanto termina.
 - **Pausa de mantenimiento** (`POST /api/pausa`): solo añade apagado. Mientras dura no se
-  enciende nada, pero los tiempos máximos, sus pausas de seguridad y el bloqueo largo de
+  enciende nada salvo las luces, que siguen su horario, pero los tiempos máximos, sus pausas de seguridad y el bloqueo largo de
   `sin_efecto` siguen contando como si el control no pidiera nada: un actuador bloqueado
   no vuelve antes por haber pausado, y una pausa más corta que `pausa_s` no pone a cero
   el tiempo encendido acumulado. La cuenta de ciclos sin efecto tampoco se toca (la caja
@@ -546,7 +582,8 @@ desactivar desde la API:
   actuador sin que lo decida el lazo, y lo hace **sin mirar los sensores** (sirve para
   comprobar el cableado antes de que haya sensores que lean). Por eso va acotada en el
   firmware, sin nada que se pueda cambiar desde la API: como mucho 10 s encendido el
-  ventilador y 5 s los atomizadores y el calentador, sumando las repeticiones; una sola
+  ventilador, la recirculación y la luz y 5 s los atomizadores, el calentador y la bomba de
+  rellenado, sumando las repeticiones; una sola
   prueba a la vez; 60 s de espera entre el final de una y la siguiente del mismo
   actuador; siempre con la contraseña de actualización, y no se admite con el actuador
   bloqueado (`tiempo_maximo` o `sin_efecto`), no instalado, ni con la caja en pausa de
@@ -558,6 +595,46 @@ desactivar desde la API:
   cuenta ciclos sin efecto ni los perdona. Los demás actuadores siguen con el lazo.
   Empezar una pausa de mantenimiento la corta. Vive en RAM: un reinicio la corta, y al
   arrancar todo queda apagado.
+- **Luz** (capacidad `luz`): encendida solo dentro de su horario y con hora de pared
+  (`PUT /api/hora`). **Sin hora, apagada** (`sin_hora`, y el fallo `hora`): tras un reinicio
+  hasta el siguiente sondeo de la web; es el estado seguro. Con hora sigue su horario con la
+  web parada, cambio de hora incluido (el que le dio la web; el siguiente, no). No depende de
+  ningún sensor. **La pausa de mantenimiento no la apaga** (quien abre la caja necesita ver;
+  ni calienta ni moja); fuera de servicio, sí. Como mucho **20 h seguidas** encendida: al
+  agotarlas se apaga 1 h (`tiempo_maximo`), aunque un cambio de hora o un horario nuevo a
+  medio tramo pidan más. Su prueba, 10 s.
+- **Recirculación** (capacidad `recirculacion`): `duracion_s` cada `periodo_s` (la primera
+  nada más arrancar) y, con `con_niebla`, mientras nebuliza algún atomizador. **No depende
+  de ningún sensor**: sigue con el SHT45 y el SCD40 caídos. Apagada en pausa de mantenimiento
+  y fuera de servicio; el ciclo cortado se hace entero al terminar. Lleva el tiempo máximo y
+  la pausa del ventilador (`tiempos_maximos.ventilador_s` y `pausa_s`), aunque el ciclo o la
+  niebla pidan más. Su prueba, 10 s.
+- **Bomba de rellenado** (capacidad `rellenado`): lo único de la estación que puede inundar,
+  y el flotador roto (cable cortado, desconectado o atascado abajo) se lee «sin agua», que
+  para ella es el lado peligroso. Por eso:
+  - **Exige el flotador** (`deposito_sensor`): sin él no se deja montar
+    (`422` en `PUT /api/composicion`) y, si se desactiva después, no enciende nunca
+    (`fallo_sensor` y el fallo `sin_flotador`). Como mucho una por caja.
+  - Arranca con el depósito vacío según el filtro de siempre (5 s sin agua) y **para con 2 s
+    seguidos de contacto con agua** (un filtro corto propio: una salpicadura más breve no la
+    para), al agotar `rellenado.max_s` (5 a 300 s, de fábrica 30) o al perder el permiso
+    (pausa, fuera de servicio, una prueba, quitar el flotador). Entre el final de un llenado y
+    el siguiente espera `rellenado.pausa_s`.
+  - **Se bloquea hasta que una persona la rearme** (`POST /api/rellenado/rearmar`) si agota
+    `max_s` sin que el flotador diga agua (`sin_nivel`: flotador roto o depósito más grande
+    de lo que llena `max_s`), si le tocaría un llenado más de `rellenados_dia_max` en 24 h
+    (`limite_diario`: una fuga, un flotador que bascula) o si la placa arranca y encuentra
+    que se reinició a medio llenado (`reinicio`: un corte, el perro guardián, una caída de
+    tensión al arrancar la bomba). Motivo `sin_efecto`, fallo `rellenado` y
+    `rellenado.estado: "bloqueada"`. El bloqueo, y el «estoy llenando», **se guardan en la
+    NVS** (clave `rell_bloq`) antes de llevar nada al pin: ni un reinicio ni un corte de luz
+    la vuelven a intentar. Un reinicio pedido (actualización, cambio de composición) la para
+    sabiendo que la para y no la bloquea. Un valor guardado que no se entiende, también
+    bloqueada. Nada de esto se relaja ni se cambia desde la API.
+  - Su propio GuardaTiempo con `max_s` y `pausa_s`, por el que cuenta también la prueba de
+    salidas (5 s, como lo que moja): una prueba justo antes deja al llenado lo que quede, y
+    agotarlo la bloquea igual. **No se admite la prueba con la bomba bloqueada**
+    (`409 rellenado_bloqueado`). La cuenta de 24 h vive en RAM: un reinicio la pone a cero.
 - **Firmware colgado**: un perro guardián reinicia la placa a los 30 s y arranca con
   todo apagado. La web lo ve como un `uptime_s` que vuelve a empezar y, con la capacidad
   `diagnostico`, con `diagnostico.motivo_reinicio: "perro_guardian"`. Con la capacidad
@@ -1236,14 +1313,14 @@ GET /api/composicion HTTP/1.1
   "sensores": { "deposito": { "pin": 32 }, "sustrato": { "pin": 4 } },
   "i2c": { "sda": 21, "scl": 22 },
   "limites": { "salidas": 10, "pwm": 4 },
-  "funciones": ["humedad", "extraccion", "calor"]
+  "funciones": ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado"]
 }
 ```
 
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `salidas` | objeto | Una entrada por salida, por su id. **Las cuatro de siempre salen siempre y primero**, en este orden (`atomizador_a`, `atomizador_b`, `ventilador`, `calentador`); las añadidas, detrás, en el orden en que se crearon |
-| `salidas.<id>.funcion` | string | Qué hace: `humedad` (atomizador), `extraccion` (ventilador), `calor` (calentador). Las cuatro de siempre tienen la suya fija; la de una añadida se elige al crearla y no cambia. `luz`, `recirculacion` y `rellenado` están reservadas para firmwares posteriores |
+| `salidas.<id>.funcion` | string | Qué hace: `humedad` (atomizador), `extraccion` (ventilador), `calor` (calentador), `luz` (con horario), `recirculacion` (ventilador interior) o `rellenado` (bomba del depósito). Las cuatro de siempre tienen la suya fija; la de una añadida se elige al crearla y no cambia |
 | `salidas.<id>.fija` | booleano | Es una de las cuatro de siempre: no se quita, su id y su función no cambian |
 | `salidas.<id>.conmutador` | string | `sin_declarar` (nadie lo ha dicho; todo o nada), `mosfet` (MOSFET de canal N de nivel lógico o un módulo con él), `rele` (módulo de relé electromecánico, de cualquier polaridad) o `ssr` (relé de estado sólido). Lo guardado: si difiere de lo de los pines, la placa ya se está reiniciando |
 | `salidas.<id>.activo_bajo` | booleano | La polaridad guardada. La de las cuatro de siempre es la de `salidas_activas_bajo` en `/api/ajustes`; la de una añadida solo está aquí |
@@ -1297,13 +1374,16 @@ opcionales, pero tiene que venir al menos una de `salidas`, `sensores` o `i2c`:
   `humedad`; `null` lo quita) e `instalada` (solo las añadidas; la del calentador de siempre
   es `calentador_instalado` de `/api/ajustes`). `activo_bajo` de una de las cuatro de siempre
   cambia `salidas_activas_bajo`. `funcion` se puede repetir pero no cambiar.
-- **Añadir una salida**: un id que no existe, con `funcion` (`humedad`, `extraccion` o
-  `calor`) y `pin` obligatorios; lo demás, de fábrica (`sin_declarar`, activa a nivel alto,
+- **Añadir una salida**: un id que no existe, con `funcion` (`humedad`, `extraccion`,
+  `calor`, `luz`, `recirculacion` o `rellenado`) y `pin` obligatorios; lo demás, de fábrica (`sin_declarar`, activa a nivel alto,
   sin pulso, instalada). El id es `[a-z][a-z0-9_]{1,15}` (2 a 16 caracteres), no puede ser el
   de otra salida ni un nombre que ya usa la API (`sht45`, `scd40`, `bus`, `deposito`,
   `sustrato`, `composicion`, `hora`, `rellenado`, `uptime_s`, `temperatura_c`, `humedad_pct`,
-  `co2_ppm`) y **no cambia nunca**. Se coloca detrás de las demás. `luz`, `recirculacion` y
-  `rellenado` dan `422` (`las salidas de luz llegan en una versión posterior del firmware`).
+  `co2_ppm`) y **no cambia nunca**. Se coloca detrás de las demás. Como mucho **una** de
+  `rellenado`, y solo con el flotador activado (`deposito_sensor` de `/api/ajustes`): si no,
+  `422` en `salidas.<id>.funcion` (una bomba ya montada no se rechaza al cambiar otra cosa).
+  Los firmwares anteriores a las capacidades `luz`, `recirculacion` y `rellenado` responden
+  `422` a esas funciones.
 - **Quitar una salida añadida**: su id con `null`. Las cuatro de siempre no se quitan (`422`).
 - **Límites**: 10 salidas en total; 4 regulables por PWM (de extracción, `mosfet` y activas
   a nivel alto). Si la polaridad de `/api/ajustes` llevara a una quinta, esa va todo o nada.
@@ -1331,7 +1411,9 @@ salvaguardas**, como las de siempre: su tiempo máximo y su pausa de seguridad (
 función en `tiempos_maximos`), `sin_efecto` (las de humedad y calor), la pausa de
 mantenimiento, fuera de servicio, `sin_agua` (las de humedad) y el apagado por fallo de su
 sensor. Un ventilador añadido que se regula gira a `ventilador_potencia_pct`; los demás, al
-100 %.
+100 %. La luz, la recirculación y la bomba de rellenado no tienen sensor de clima: van con sus
+parámetros de `/api/funciones` y sus salvaguardas («Comportamiento ante fallos»). La
+recirculación y la luz son siempre todo o nada (sin PWM).
 
 **Primer arranque de un 0.21.0.** La placa no sabe qué hay montado, así que deduce la
 composición sin cambiar ningún nivel de pin ni lo que hacía el ventilador: lo activo a nivel
@@ -1351,6 +1433,93 @@ en el primer arranque, deja las añadidas sin configurar (sus pines en alta impe
 `GET /api/estado` lleva en `fallos` `{"sensor": "composicion", "codigo": "invalida",
 "desde_s": 0}`. No la sobrescribe: se arregla con un `PUT /api/composicion`, que en ese caso
 guarda aunque repita lo que hay.
+
+### `GET /api/hora` y `PUT /api/hora`
+
+La hora de pared de la placa (capacidad `hora`). La placa no tiene hora propia y **la red de
+las estaciones no inicia conexiones** (nada de NTP): se la pone la web. Solo la usa el horario
+de la luz. Vive en RAM: un reinicio la pierde (la luz queda apagada con `sin_hora` hasta el
+siguiente `PUT`).
+
+```http
+PUT /api/hora HTTP/1.1
+Content-Type: application/json
+
+{ "epoch_s": 1792888200, "desfase_min": 120, "cambio": { "epoch_s": 1792890000, "desfase_min": 60 } }
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `epoch_s` | entero | Obligatorio. Segundos UTC desde 1970, la hora de la web al mandarla. Desde 2026-01-01 (`1767225600`) hasta 2100: una anterior es un reloj sin poner |
+| `desfase_min` | entero | Obligatorio. Desfase de la zona de la web ahora, en minutos (−720 a 840; Madrid: `60` en invierno, `120` en verano) |
+| `cambio` | objeto \| null | Opcional. El próximo cambio de hora de la zona: a partir de `cambio.epoch_s` (UTC, posterior a `epoch_s` y a menos de 400 días) vale `cambio.desfase_min`. Así la placa sigue el horario de verano sin base de zonas aunque la web no vuelva a llamar. `null` o sin el campo: la zona no cambia de hora |
+
+Cualquier otro campo es un error. Responde `200` con el grupo `hora` de `GET /api/estado`
+(`GET /api/hora` también):
+
+```json
+{ "valida": true, "epoch_s": 1792888200, "desfase_min": 120, "minuto_del_dia": 150, "edad_s": 0, "cambio": { "epoch_s": 1792890000, "desfase_min": 60 } }
+```
+
+Pide el **token de las escrituras** como las demás (no la contraseña de actualización).
+Errores: `422 hora_invalida` (con `detalles`), `400`, `401`, `413`, `415` y `503` como en las
+demás escrituras; `405` con otro método (`Allow: GET, PUT`).
+
+**La web la pone** (desde su zona, `SETOPS_TZ`) tras un sondeo si la estación anuncia `hora`
+y la suya falta (`valida: false`), tiene más de 6 h (`edad_s`) o difiere de la de la web más
+de 30 s.
+
+### `GET /api/funciones` y `PUT /api/funciones`
+
+Los parámetros de las funciones que no dependen de las consignas del cultivo: el horario de la
+luz, la recirculación del aire y la bomba de rellenado (capacidades `luz`, `recirculacion` y
+`rellenado`). Son ajustes de la caja: se guardan en la placa, en su propia clave de la NVS
+(`funciones`, nunca dentro de `ajustes` ni `consignas`), valen aunque la caja no tenga aún
+esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
+
+```json
+{
+  "luz": { "encender_min": 480, "apagar_min": 1200 },
+  "recirculacion": { "periodo_s": 1800, "duracion_s": 120, "con_niebla": true },
+  "rellenado": { "max_s": 30, "pausa_s": 1800, "rellenados_dia_max": 4 }
+}
+```
+
+| Campo | Rango | De fábrica | Notas |
+|---|---|---|---|
+| `luz.encender_min` | 0–1439 | 480 (08:00) | Minuto de la hora local en que enciende |
+| `luz.apagar_min` | 0–1439 | 1200 (20:00) | Minuto en que apaga. Puede ser menor que `encender_min`: el tramo cruza la medianoche. El tramo dura de 1 min a 20 h (si no, `422` en `luz.apagar_min`) |
+| `recirculacion.periodo_s` | 60–86400 | 1800 | Cada cuánto empieza un ciclo |
+| `recirculacion.duracion_s` | 5–3600 | 120 | Lo que dura. Menor que `periodo_s` y no mayor que `tiempos_maximos.ventilador_s` de las consignas en el momento del `PUT` (si luego se baja esa consigna, el tiempo máximo la corta igual) |
+| `recirculacion.con_niebla` | booleano | `true` | También mientras nebuliza algún atomizador (motivo `niebla`) |
+| `rellenado.max_s` | 5–300 | 30 | Lo más que dura un llenado; agotarlo sin que el flotador diga agua bloquea la bomba |
+| `rellenado.pausa_s` | 60–86400 | 1800 | Espera mínima entre el final de un llenado y el siguiente |
+| `rellenado.rellenados_dia_max` | 1–48 | 4 | Llenados en 24 h; el siguiente bloquea la bomba |
+
+`PUT` es **parcial y todo o nada**, como las consignas: cambia lo que se nombra, valida el
+resultado completo y responde `200` con todos los parámetros. Grupos o campos desconocidos,
+tipos o rangos que no valen: `422 funcion_invalida` con `detalles`; `500 error_interno` si no
+quedó guardado (siguen los anteriores). Pide el **token de las escrituras**. Repetir lo que hay
+no escribe en la NVS.
+
+### `POST /api/rellenado/rearmar`
+
+Una persona ha mirado el depósito, el flotador y la bomba, y deja que la bomba de rellenado
+vuelva a llenar (capacidad `rellenado`). Sin cuerpo, o `{}`; cualquier campo es
+`422 rearme_invalido`. Pide el **token de las escrituras**.
+
+Primero se guarda en la NVS que ya no está bloqueada y solo después se rearma: si no se puede
+guardar, `500 error_interno` y sigue bloqueada. Rearmar pone a cero la cuenta de llenados de
+24 h; la espera `rellenado.pausa_s` sigue contando desde el bloqueo. Rearmar una que no está
+bloqueada no hace nada y responde igual. Responde `200` con el grupo `rellenado` de
+`GET /api/estado`:
+
+```json
+{ "estado": "reposo", "causa": null, "llenando_s": 0, "llenados_24h": 0, "espera_s": 1712 }
+```
+
+`409 sin_rellenado` si la composición en uso no tiene una bomba de rellenado montada; `405`
+con otro método (`Allow: POST`).
 
 ### `POST /api/calibracion/co2`
 
@@ -1660,7 +1829,7 @@ Content-Type: application/json
 | Campo | Tipo | Notas |
 |---|---|---|
 | `actuador` | string | Obligatorio: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador` o, con la capacidad `salidas_extra`, el id de una salida añadida de la composición en uso (la del arranque: una recién creada, pendiente del reinicio, aún no) |
-| `duracion_s` | entero | Obligatorio. Segundos encendido en cada repetición, según la **función** de la salida: de 1 a 10 lo de `extraccion` (el ventilador) y de 1 a 5 lo que moja o calienta (`humedad` y `calor`: los atomizadores y el calentador) |
+| `duracion_s` | entero | Obligatorio. Segundos encendido en cada repetición, según la **función** de la salida: de 1 a 10 lo de `extraccion` (el ventilador), `recirculacion` y `luz`, y de 1 a 5 lo que moja o calienta (`humedad`, `calor` y `rellenado`: los atomizadores, el calentador y la bomba) |
 | `repeticiones` | entero | Opcional, de 1 a 3; por defecto 1. Veces que se enciende, con 1 s apagado entre dos (parpadeo). `duracion_s × repeticiones` no puede pasar del máximo del actuador (10 o 5) |
 
 Cualquier otro campo es un error. «Encender 5 s» es `{"duracion_s": 5}` y «parpadear 3
@@ -1700,6 +1869,7 @@ petición vale pero ahora no se puede:
 | `bloqueado` | El actuador está en pausa de seguridad por `tiempo_maximo` o `sin_efecto` (`bloqueo_restante_s` mayor que 0) |
 | `en_pausa` | La caja está en pausa de mantenimiento: hay alguien con ella abierta |
 | `fuera_de_servicio` | Solo en firmwares anteriores al 0.17.0 (sin la capacidad `prueba_fuera_de_servicio`): la caja está fuera de servicio (`PUT /api/servicio`) y hay que ponerla en servicio antes |
+| `rellenado_bloqueado` | La bomba de rellenado está bloqueada (`rellenado.estado: "bloqueada"`): hay que revisar el depósito y rearmarla (`POST /api/rellenado/rearmar`) antes de probarla |
 | `sin_agua` | Un atomizador (cualquier salida de `humedad`) con el sensor de nivel del depósito sin detectar agua (`sensores.deposito.ok: false`). Para probar su cableado sin agua, desactiva antes `deposito_sensor` en `/api/ajustes` |
 
 En todos los casos no se ha encendido nada.
@@ -1823,12 +1993,16 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 403 | `polaridad_protegida` | `PUT /api/ajustes` que cambia `salidas_activas_bajo` en una estación sin contraseña de actualización |
 | 403 | `composicion_protegida` | `PUT /api/composicion` que cambia algo en una estación sin contraseña de actualización |
 | 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
-| 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
+| 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua`, `rellenado_bloqueado` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
+| 409 | `sin_rellenado` | `POST /api/rellenado/rearmar` sin bomba de rellenado montada |
 | 409 | `fuera_de_servicio` | `POST /api/pausa` con la caja fuera de servicio (y `POST /api/prueba` en un firmware anterior al 0.17.0) |
 | 415 | `tipo_no_soportado` | `PUT` o `POST` sin `Content-Type: application/json` |
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
 | 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |
-| 422 | `composicion_invalida` | Lo mismo en `PUT /api/composicion`, y además: un pin reservado, de solo entrada, que no existe o repetido; un id de salida nueva que no vale; una función que el firmware aún no controla (`luz`, `recirculacion`, `rellenado`); quitar o cambiar la función de una de las cuatro de siempre; más de 10 salidas o de 4 con PWM |
+| 422 | `composicion_invalida` | Lo mismo en `PUT /api/composicion`, y además: un pin reservado, de solo entrada, que no existe o repetido; un id de salida nueva que no vale; una función que el firmware no conoce; más de una salida de `rellenado`, o una nueva sin el flotador activado; quitar o cambiar la función de una de las cuatro de siempre; más de 10 salidas o de 4 con PWM |
+| 422 | `hora_invalida` | Lo mismo en `PUT /api/hora`, y además un `epoch_s` anterior a 2026 o un `cambio` que no es posterior |
+| 422 | `funcion_invalida` | Lo mismo en `PUT /api/funciones`, y además un tramo de luz de 0 min o de más de 20 h, o una recirculación que no cabe en su periodo o pasa del máximo del ventilador |
+| 422 | `rearme_invalido` | `POST /api/rellenado/rearmar` con algún campo en el cuerpo |
 | 422 | `calibracion_invalida` | Lo mismo en `POST /api/calibracion/co2` |
 | 422 | `pausa_invalida` | Lo mismo en `POST /api/pausa` |
 | 422 | `servicio_invalido` | Lo mismo en `PUT /api/servicio` |
@@ -1836,7 +2010,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 422 | `prueba_invalida` | Lo mismo en `POST /api/prueba` |
 | 422 | `historial_invalido` | `GET /api/historial` con `desde_s` o `limite` que no son enteros válidos |
 | 500 | `calibracion_rechazada` | El SCD40 no aceptó la recalibración |
-| 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes, el servicio o el nombre) anteriores siguen en uso |
+| 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes, el servicio, el nombre, los parámetros de las funciones o el bloqueo de la bomba) anteriores siguen en uso |
 | 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
 
 `POST /api/ota` añade los suyos (`cabecera_invalida`, `ota_desactivado`,
@@ -1869,7 +2043,8 @@ Apagado de fábrica.
   quitar la contraseña se apaga la protección. Cambiar la contraseña en el portal cambia
   el token.
 - Con el token activo, `PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`,
-  `PUT /api/nombre`, `POST /api/calibracion/co2` y `POST` y `DELETE /api/pausa` piden
+  `PUT /api/nombre`, `PUT /api/hora`, `PUT /api/funciones`, `POST /api/calibracion/co2`,
+  `POST /api/rellenado/rearmar` y `POST` y `DELETE /api/pausa` piden
   `Authorization: Bearer <token>`. Sin la cabecera, con
   otro esquema o con un token que no vale, la estación responde `401 no_autorizado` con
   `WWW-Authenticate: Bearer` **antes de mirar el cuerpo** y no cambia nada:
@@ -1891,8 +2066,8 @@ Apagado de fábrica.
   ```
 
 - **Los `GET` siguen abiertos**: `/api/info`, `/api/estado`, `/api/historial`,
-  `/api/registro`, `/api/placa`, `/api/consignas`, `/api/ajustes` y `/api/servicio` no
-  piden token, con él activo o no. Un método equivocado (`405`) o una
+  `/api/registro`, `/api/placa`, `/api/consignas`, `/api/ajustes`, `/api/servicio`,
+  `/api/composicion`, `/api/hora` y `/api/funciones` no piden token, con él activo o no. Un método equivocado (`405`) o una
   ruta que no existe (`404`) tampoco.
 - `/api/info` y el TXT de mDNS anuncian `auth: "token"` (si no, `"ninguna"`), para que
   la web sepa que tiene que pedirlo. La versión `api` no cambia: sin token activo todo

@@ -222,6 +222,16 @@ bool validar_composicion(const Composicion& composicion, std::vector<DetalleErro
     if (s.pin_pulso >= 0 && s.funcion != Funcion::Humedad) {
       errores.push_back({campo + "." + CAMPO_PIN_PULSO, "solo lo llevan las salidas de humedad"});
     }
+    // Una sola bomba de rellenado: hay un solo flotador y un solo depósito.
+    if (i >= SALIDAS_FIJAS && s.funcion == Funcion::Rellenado) {
+      for (int j = SALIDAS_FIJAS; j < i; j++) {
+        if (composicion.salidas[j].funcion == Funcion::Rellenado) {
+          errores.push_back({campo + "." + CAMPO_FUNCION,
+                             "como mucho una salida de rellenado: hay un solo flotador"});
+          break;
+        }
+      }
+    }
   }
   validar_usos_pin(usos_pin(composicion), errores);
   return errores.size() == antes;
@@ -418,7 +428,8 @@ void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectCon
       hay_funcion = true;
       Funcion funcion = Funcion::Humedad;
       if (!valor.is<const char*>() || !funcion_desde_id(valor.as<const char*>(), funcion)) {
-        errores.push_back({ruta, "debe ser humedad, extraccion o calor"});
+        errores.push_back(
+            {ruta, "debe ser humedad, extraccion, calor, luz, recirculacion o rellenado"});
       } else if (!nueva && funcion != s.funcion) {
         errores.push_back({ruta, "la función de una salida no cambia: quítala y crea otra"});
       } else if (!funcion_soportada(funcion)) {

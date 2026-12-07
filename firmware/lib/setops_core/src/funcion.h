@@ -27,10 +27,11 @@ enum class Funcion : uint8_t {
   Extraccion,
   // Calentadores: suben la temperatura por histéresis sobre el SHT45.
   Calor,
-  // Previstas en el modelo; su lógica llega en versiones posteriores del firmware y hasta
-  // entonces no se pueden crear salidas con ellas (funcion_soportada()).
+  // Luz: encendida dentro de su horario (`/api/funciones`) si la placa tiene hora.
   Luz,
+  // Recirculación del aire de dentro: periódica y, si se pide, mientras hay niebla.
   Recirculacion,
+  // Bomba de rellenado del depósito, con el flotador (rellenado.h). Como mucho una.
   Rellenado,
 };
 
@@ -45,10 +46,12 @@ const char* id_funcion(Funcion funcion);
 // false si el texto no es el id de ninguna función, ni siquiera de las previstas.
 bool funcion_desde_id(const std::string& id, Funcion& funcion);
 
-// Si este firmware sabe controlar salidas de esa función.
+// Si este firmware sabe controlar salidas de esa función. Desde el 0.21.0, todas: la lista
+// queda para una función que llegue más adelante.
 constexpr bool funcion_soportada(Funcion funcion) {
   return funcion == Funcion::Humedad || funcion == Funcion::Extraccion ||
-         funcion == Funcion::Calor;
+         funcion == Funcion::Calor || funcion == Funcion::Luz ||
+         funcion == Funcion::Recirculacion || funcion == Funcion::Rellenado;
 }
 
 // Segundos encendido que admite una prueba de salida (POST /api/prueba), sumando sus

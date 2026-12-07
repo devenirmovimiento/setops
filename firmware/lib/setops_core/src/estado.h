@@ -8,6 +8,8 @@
 #include "bus.h"
 #include "diagnostico.h"
 #include "funcion.h"
+#include "hora.h"
+#include "rellenado.h"
 #include "sensores.h"
 
 namespace setops {
@@ -30,6 +32,16 @@ constexpr const char* FUERA_DE_SERVICIO = "fuera_de_servicio";
 constexpr const char* FALLO_SENSOR = "fallo_sensor";
 constexpr const char* NO_INSTALADO = "no_instalado";
 constexpr const char* SIN_CONTROL = "sin_control";
+// Luz (funciones.h): encendida dentro de su horario, apagada fuera, y apagada porque la placa
+// no tiene hora (PUT /api/hora).
+constexpr const char* HORARIO = "horario";
+constexpr const char* FUERA_DE_HORARIO = "fuera_de_horario";
+constexpr const char* SIN_HORA = "sin_hora";
+// Recirculación: su ciclo periódico, o mientras nebuliza algún atomizador.
+constexpr const char* RECIRCULACION = "recirculacion";
+constexpr const char* NIEBLA = "niebla";
+// Bomba de rellenado llenando el depósito (rellenado.h).
+constexpr const char* RELLENANDO = "rellenando";
 }  // namespace motivo
 
 struct EstadoActuador {
@@ -121,6 +133,15 @@ struct Instantanea {
   // La composición guardada en la NVS no se entendía al arrancar: van las cuatro de siempre
   // con los pines de fábrica, ninguna añadida, y `fallos` lo dice (`sensor: "composicion"`).
   bool composicion_invalida = false;
+
+  // Hora de pared que puso la web (PUT /api/hora): el grupo `hora` y, si hay una luz montada
+  // y no hay hora, el fallo `hora`.
+  RelojPared hora;
+  // La bomba de rellenado, si la composición tiene una salida de rellenado: el grupo
+  // `rellenado` y sus fallos. `rellenado_pausa_s` es `rellenado.pausa_s` de /api/funciones.
+  bool hay_rellenado = false;
+  BombaRellenado rellenado;
+  uint32_t rellenado_pausa_s = 0;
 
   InfoOta ota;
   Diagnostico diagnostico;

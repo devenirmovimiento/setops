@@ -32,6 +32,10 @@ const char* const CLAVE_POLARIDAD = "sal_bajo";
 // La composición (0.21.0): qué conmuta cada salida, sus pines, los de los sensores y las
 // salidas añadidas. Clave propia: un firmware anterior no la lee.
 const char* const CLAVE_COMPOSICION = "compos";
+// Parámetros de las funciones sin consigna (luz, recirculación, rellenado). Clave propia.
+const char* const CLAVE_FUNCIONES = "funciones";
+// La bomba de rellenado bloqueada (o a medio llenado): un reinicio no la vuelve a intentar.
+const char* const CLAVE_RELLENADO = "rell_bloq";
 
 // La polaridad con la que se compiló este binario (config.h y el entorno
 // esp32dev-reles): solo vale mientras la placa no tenga ninguna guardada.
@@ -99,6 +103,37 @@ bool guardar_composicion(const setops::Composicion& composicion) {
   }
   if (preferencias.putString(CLAVE_COMPOSICION, texto.c_str()) != texto.size()) return false;
   return preferencias.getString(CLAVE_COMPOSICION, "") == texto.c_str();
+}
+
+setops::Funciones leer_funciones() {
+  setops::Funciones funciones = setops::funciones_de_fabrica();
+  if (!preferencias.isKey(CLAVE_FUNCIONES)) return funciones;
+  String texto = preferencias.getString(CLAVE_FUNCIONES, "");
+  if (!setops::funciones_desde_texto(texto.c_str(), funciones)) {
+    Serial.println("[nvs] Los parámetros de las funciones guardados no valen; se usan los de fábrica");
+  }
+  return funciones;
+}
+
+bool guardar_funciones(const setops::Funciones& funciones) {
+  std::string texto = setops::serializar_funciones(funciones);
+  if (preferencias.putString(CLAVE_FUNCIONES, texto.c_str()) != texto.size()) return false;
+  return preferencias.getString(CLAVE_FUNCIONES, "") == texto.c_str();
+}
+
+uint8_t leer_rellenado() {
+  if (!preferencias.isKey(CLAVE_RELLENADO)) return 0;
+  // Si la lectura falla, un valor que no es ninguno de los conocidos: la bomba queda bloqueada.
+  return preferencias.getUChar(CLAVE_RELLENADO, 0xFF);
+}
+
+bool guardar_rellenado(uint8_t valor) {
+  if (preferencias.isKey(CLAVE_RELLENADO) && preferencias.getUChar(CLAVE_RELLENADO, 0xFF) == valor) {
+    return true;
+  }
+  if (valor == 0 && !preferencias.isKey(CLAVE_RELLENADO)) return true;
+  if (preferencias.putUChar(CLAVE_RELLENADO, valor) != 1) return false;
+  return preferencias.getUChar(CLAVE_RELLENADO, 0xFF) == valor;
 }
 
 setops::Consignas leer_consignas() {

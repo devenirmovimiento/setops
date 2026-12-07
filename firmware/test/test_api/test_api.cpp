@@ -265,7 +265,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -275,7 +275,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(22, lista.size());
+  TEST_ASSERT_EQUAL(26, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -296,6 +296,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::PLACA, lista[17].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CORRECCION_SHT45, lista[18].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::COMPOSICION, lista[19].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::HORA, lista[22].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::LUZ, lista[23].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::RECIRCULACION, lista[24].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::RELLENADO, lista[25].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
   TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45,composicion,composicion_pines", capacidades_txt().c_str());
@@ -333,7 +337,9 @@ void test_estado_con_todo_en_orden() {
       "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262,\"arranques\":7},"
       "\"pausa\":{\"activa\":false,\"restante_s\":0},"
       "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
-      "\"fuera_de_servicio\":false}";
+      "\"fuera_de_servicio\":false,"
+      "\"hora\":{\"valida\":false,\"epoch_s\":null,\"desfase_min\":null,"
+      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -375,7 +381,9 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
       "\"memoria_minima_bytes\":151208,\"ciclo_maximo_ms\":262,\"arranques\":7},"
       "\"pausa\":{\"activa\":false,\"restante_s\":0},"
       "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
-      "\"fuera_de_servicio\":false}";
+      "\"fuera_de_servicio\":false,"
+      "\"hora\":{\"valida\":false,\"epoch_s\":null,\"desfase_min\":null,"
+      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -2388,19 +2396,47 @@ void test_composicion_con_pines_que_no_valen_o_funciones_futuras_da_422() {
       "{\"salidas\":{\"ventilador\":{\"pin\":25}}}",
       "{\"salidas\":{\"ventilador\":{\"pin\":12}}}",
       "{\"salidas\":{\"ventilador\":{\"pin\":35}}}",
-      "{\"salidas\":{\"luz\":{\"funcion\":\"luz\",\"pin\":13}}}",
-      "{\"salidas\":{\"bomba\":{\"funcion\":\"rellenado\",\"pin\":13}}}",
+      "{\"salidas\":{\"riego\":{\"funcion\":\"riego\",\"pin\":13}}}",
+      "{\"salidas\":{\"bomba\":{\"funcion\":\"rellenado\",\"pin\":13},"
+      "\"bomba_2\":{\"funcion\":\"rellenado\",\"pin\":14}}}",
       "{\"salidas\":{\"calentador\":null}}",
   };
   for (const char* mala : malas) {
     Respuesta r = put_composicion(mala, "Bearer clave-de-la-caja");
     espera_error(r, 422, "composicion_invalida");
   }
-  Respuesta r = put_composicion("{\"salidas\":{\"luz\":{\"funcion\":\"luz\",\"pin\":13}}}",
-                                "Bearer clave-de-la-caja");
-  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "versión posterior del firmware"));
   TEST_ASSERT_EQUAL(0, composiciones_guardadas);
   TEST_ASSERT_TRUE(composicion == Composicion());
+}
+
+// La luz, la recirculación y la bomba de rellenado se crean como las demás; la bomba solo con
+// el flotador activado (`deposito_sensor`), porque es lo que la para.
+void test_composicion_crea_luz_recirculacion_y_bomba_solo_con_flotador() {
+  const char* bomba = "{\"salidas\":{\"bomba\":{\"funcion\":\"rellenado\",\"pin\":13}}}";
+  ajustes.deposito_sensor = false;
+  Respuesta r = put_composicion(bomba, "Bearer clave-de-la-caja");
+  espera_error(r, 422, "composicion_invalida");
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "salidas.bomba.funcion"));
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "deposito_sensor"));
+  TEST_ASSERT_EQUAL(0, composiciones_guardadas);
+
+  ajustes.deposito_sensor = true;
+  r = put_composicion("{\"salidas\":{\"bomba\":{\"funcion\":\"rellenado\",\"pin\":13},"
+                      "\"luz\":{\"funcion\":\"luz\",\"pin\":14,\"conmutador\":\"rele\"},"
+                      "\"aire\":{\"funcion\":\"recirculacion\",\"pin\":16}}}",
+                      "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, composiciones_guardadas);
+  TEST_ASSERT_EQUAL(7, composicion.cuantas);
+  TEST_ASSERT_TRUE(composicion.salidas[4].funcion == Funcion::Rellenado);
+  TEST_ASSERT_TRUE(composicion.salidas[5].funcion == Funcion::Luz);
+  TEST_ASSERT_TRUE(composicion.salidas[6].funcion == Funcion::Recirculacion);
+
+  // Quitar después el flotador no impide tocar el resto de la composición: la bomba ya estaba
+  // (no enciende y lo dice en `fallos`).
+  ajustes.deposito_sensor = false;
+  r = put_composicion("{\"salidas\":{\"luz\":{\"conmutador\":\"ssr\"}}}", "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL(200, r.codigo);
 }
 
 // Una composición completa (diez salidas con todos sus campos e ids de 16 letras, sensores e
@@ -2550,6 +2586,7 @@ int main(int, char**) {
   RUN_TEST(test_anadir_una_salida_pide_la_contrasena_y_reinicia);
   RUN_TEST(test_mover_un_pin_pide_la_contrasena);
   RUN_TEST(test_composicion_con_pines_que_no_valen_o_funciones_futuras_da_422);
+  RUN_TEST(test_composicion_crea_luz_recirculacion_y_bomba_solo_con_flotador);
   RUN_TEST(test_una_composicion_completa_cabe_en_el_cuerpo);
   RUN_TEST(test_con_la_composicion_invalida_repetir_la_de_uso_la_guarda);
   RUN_TEST(test_salidas_activas_bajo_sigue_admitiendo_solo_las_cuatro);

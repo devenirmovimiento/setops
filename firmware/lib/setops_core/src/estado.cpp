@@ -115,6 +115,69 @@ void composicion_a_fallos(const Instantanea& estado, JsonArray fallos) {
   fallo["desde_s"] = 0;
 }
 
+// Sin hora, la luz queda apagada: va en `fallos` con `sensor: "hora"` si hay alguna luz montada.
+void hora_a_fallos(const Instantanea& estado, JsonArray fallos) {
+  if (estado.hora.valida()) return;
+  bool hay_luz = false;
+  for (int i = 0; i < estado.cuantas_extras && i < MAX_EXTRAS; i++) {
+    const ActuadorExtra& extra = estado.extras[i];
+    if (extra.id != nullptr && extra.funcion == Funcion::Luz && extra.estado.instalado) {
+      hay_luz = true;
+    }
+  }
+  if (!hay_luz) return;
+  JsonObject fallo = fallos.add<JsonObject>();
+  fallo["sensor"] = "hora";
+  fallo["codigo"] = motivo::SIN_HORA;
+  fallo["mensaje"] =
+      "La placa no tiene hora: la luz queda apagada hasta que la web se la ponga";
+  fallo["desde_s"] = 0;
+}
+
+// La bomba de rellenado sin flotador o bloqueada va en `fallos` con `sensor: "rellenado"`.
+void rellenado_a_fallos(const Instantanea& estado, JsonArray fallos) {
+  bool montada = false;
+  for (int i = 0; i < estado.cuantas_extras && i < MAX_EXTRAS; i++) {
+    const ActuadorExtra& extra = estado.extras[i];
+    if (extra.id != nullptr && extra.funcion == Funcion::Rellenado && extra.estado.instalado) {
+      montada = true;
+    }
+  }
+  if (!montada) return;
+  if (!estado.deposito_instalado) {
+    JsonObject fallo = fallos.add<JsonObject>();
+    fallo["sensor"] = "rellenado";
+    fallo["codigo"] = "sin_flotador";
+    fallo["mensaje"] =
+        "La bomba de rellenado necesita el flotador del depósito: activa deposito_sensor; "
+        "hasta entonces no se enciende";
+    fallo["desde_s"] = 0;
+  }
+  if (estado.hay_rellenado && estado.rellenado.bloqueada()) {
+    JsonObject fallo = fallos.add<JsonObject>();
+    fallo["sensor"] = "rellenado";
+    fallo["codigo"] = motivo::SIN_EFECTO;
+    switch (estado.rellenado.causa()) {
+      case CausaBloqueo::LimiteDiario:
+        fallo["mensaje"] =
+            "La bomba de rellenado ha llegado a su límite de llenados en 24 h: puede haber una "
+            "fuga o el flotador fallar. Queda bloqueada hasta que la rearmes";
+        break;
+      case CausaBloqueo::Reinicio:
+        fallo["mensaje"] =
+            "La placa se reinició con la bomba de rellenado llenando: revisa el nivel del "
+            "depósito y la alimentación. Queda bloqueada hasta que la rearmes";
+        break;
+      default:
+        fallo["mensaje"] =
+            "La bomba de rellenado agotó su tiempo sin que el flotador detectara agua: revisa "
+            "el flotador, la bomba y el agua de reserva. Queda bloqueada hasta que la rearmes";
+        break;
+    }
+    fallo["desde_s"] = estado.rellenado.bloqueada_desde_s();
+  }
+}
+
 void actuador_a_json(const EstadoActuador& actuador, const int* potencia_pct,
                      JsonObject destino) {
   // Un actuador no instalado va siempre apagado, diga lo que diga quien lo rellenó.
@@ -324,6 +387,8 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
                         extra.estado, fallos);
     }
   }
+  hora_a_fallos(estado, fallos);
+  rellenado_a_fallos(estado, fallos);
   composicion_a_fallos(estado, fallos);
 
   ota_a_json(estado.ota, destino["ota"].to<JsonObject>());
@@ -332,6 +397,11 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   prueba_a_json(estado.prueba_actuador, estado.prueba_restante_s,
                 destino["prueba"].to<JsonObject>());
   destino["fuera_de_servicio"] = estado.fuera_de_servicio;
+  hora_a_json(estado.hora, ahora, destino["hora"].to<JsonObject>());
+  if (estado.hay_rellenado) {
+    rellenado_a_json(estado.rellenado, ahora, estado.rellenado_pausa_s,
+                     destino["rellenado"].to<JsonObject>());
+  }
 }
 
 std::string serializar_estado(const Instantanea& estado) {

@@ -9,13 +9,20 @@
 
 #include "consignas.h"
 #include "estado.h"
+#include "funciones.h"
 #include "prueba.h"
+#include "rellenado.h"
 #include "ventilador.h"
 
 namespace setops {
 
 // El ventilador deja de extraer por CO2 cuando baja de `maximo_ppm` menos esto.
 constexpr int HISTERESIS_CO2_PPM = 100;
+
+// Tope de la luz: 20 h seguidas encendida (el horario no puede pedir más, pero un cambio de hora
+// o un horario nuevo a medio tramo sí podrían alargarlo). Al agotarlo descansa LUZ_PAUSA_S.
+constexpr uint32_t LUZ_MAXIMA_S = 20 * 3600;
+constexpr uint32_t LUZ_PAUSA_S = 3600;
 
 // Tiempo máximo encendido de un actuador. Cuando lo agota, lo apaga y lo bloquea
 // durante la pausa. El tiempo encendido se acumula entre tramos: solo vuelve a cero
@@ -187,6 +194,17 @@ struct EntradasControl {
   // El ajuste `ventilador_potencia_pct` tal cual: la potencia de las salidas de extracción
   // añadidas que se regulan por PWM (ConfigExtraLazo::regulable). Las demás, al 100 %.
   int extraccion_potencia_pct = 100;
+  // Hora de pared (hora.h): si la hay y el minuto del día de la hora local. Solo la mira la
+  // luz: sin hora, apagada con el motivo `sin_hora`.
+  bool hora_valida = false;
+  int minuto_del_dia = -1;
+  // Parámetros de la luz, la recirculación y la bomba de rellenado (`/api/funciones`).
+  Funciones funciones;
+  // Si la caja tiene flotador (ajuste `deposito_sensor`) y si lleva 2 s seguidos con agua
+  // (NivelDeposito::agua_confirmada()): lo que necesita la bomba de rellenado, que arranca con
+  // `sin_agua`.
+  bool deposito_sensor = false;
+  bool agua_confirmada = false;
 };
 
 // La decisión del lazo. Las cuatro de siempre con nombre (los tests del lazo y el resto del
@@ -238,6 +256,13 @@ class LazoControl {
   // las de siempre. Sin llamarlo no hay ninguna.
   void configurar_extras(const ConfigExtraLazo* extras, int cuantas);
 
+  // La bomba de rellenado, con lo guardado en la NVS (rellenado.h): llamarlo antes del primer
+  // ciclo. Lo que haya que volver a guardar lo dice rellenado().guardado().
+  void restaurar_rellenado(uint8_t guardado) { bomba_.restaurar(guardado); }
+  // Una persona la rearma (POST /api/rellenado/rearmar).
+  void rearmar_rellenado() { bomba_.rearmar(); }
+  const BombaRellenado& rellenado() const { return bomba_; }
+
   // Un ciclo del lazo. Hay que llamarlo al menos una vez por segundo.
   const SalidasControl& actualizar(const EntradasControl& entradas, const Consignas& consignas);
 
@@ -248,6 +273,12 @@ class LazoControl {
   // Una salida añadida que no está montada: apagada, sin vigilante, y su guarda cuenta el
   // tiempo apagado como cualquier otra.
   void sin_instalar(int i, uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s);
+  // Las funciones sin sensor de clima: luz, recirculación y bomba de rellenado. Van después de
+  // las demás porque la recirculación mira si algún atomizador nebuliza.
+  void decidir_luces(const EntradasControl& entradas, const char* motivo_parada);
+  void decidir_recirculacion(const EntradasControl& entradas, const Consignas& consignas,
+                             const char* motivo_parada, bool atomizando);
+  void decidir_rellenado(const EntradasControl& entradas, const char* motivo_parada);
 
   GuardaTiempo guarda_atomizador_a_;
   GuardaTiempo guarda_atomizador_b_;
@@ -266,6 +297,9 @@ class LazoControl {
   bool co2_alto_ = false;
   bool hubo_renovacion_ = false;
   uint32_t renovacion_desde_s_ = 0;
+  bool hubo_recirculacion_ = false;
+  uint32_t recirculacion_desde_s_ = 0;
+  BombaRellenado bomba_;
   SalidasControl salidas_;
 };
 

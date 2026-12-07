@@ -14,6 +14,10 @@ constexpr uint32_t DEPOSITO_SIN_AGUA_S = 5;
 // Segundos seguidos con agua para volver a nebulizar: largo, para que el vaivén del agua al
 // rellenar no encienda y apague los atomizadores.
 constexpr uint32_t DEPOSITO_CON_AGUA_S = 30;
+// Segundos seguidos de contacto con agua para que la bomba de rellenado pare (rellenado.h):
+// corto, porque cada segundo de más es agua de más; lo bastante para que una salpicadura al
+// caer el chorro no la pare a medias.
+constexpr uint32_t DEPOSITO_AGUA_CONFIRMADA_S = 2;
 
 // Solo puede negar el permiso de nebulizar. Un cable roto o un flotador desconectado se
 // leen como contacto abierto, es decir, «sin agua»: falla hacia lo seguro.
@@ -34,6 +38,9 @@ class NivelDeposito {
   // Cuántas veces ha dado el depósito por vacío desde que se activó el sensor (o desde el
   // arranque). Solo informa (`GET /api/placa`).
   uint32_t veces_sin_agua() const { return veces_sin_agua_; }
+  // El flotador lleva DEPOSITO_AGUA_CONFIRMADA_S seguidos cerrado (con agua), sin el filtro
+  // largo de sin_agua(): lo que para la bomba de rellenado. Siempre false sin sensor.
+  bool agua_confirmada() const { return instalado_ && agua_confirmada_; }
 
  private:
   bool instalado_ = false;
@@ -43,6 +50,10 @@ class NivelDeposito {
   uint32_t cambio_desde_s_ = 0;
   uint32_t sin_agua_desde_s_ = 0;
   uint32_t veces_sin_agua_ = 0;
+  // Filtro corto: contacto con agua seguido desde `contacto_desde_s_`.
+  bool contacto_ = false;
+  uint32_t contacto_desde_s_ = 0;
+  bool agua_confirmada_ = false;
 };
 
 }  // namespace setops

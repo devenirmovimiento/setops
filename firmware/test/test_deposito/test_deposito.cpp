@@ -163,6 +163,30 @@ void test_cuenta_las_veces_que_se_queda_sin_agua() {
   TEST_ASSERT_EQUAL_UINT32(1, deposito.veces_sin_agua());
 }
 
+// El filtro corto de la bomba de rellenado: 2 s seguidos de contacto, sin el filtro largo.
+void test_agua_confirmada_con_dos_segundos_seguidos() {
+  NivelDeposito nivel;
+  nivel.actualizar(true, false, 0);
+  TEST_ASSERT_FALSE(nivel.agua_confirmada());
+  nivel.actualizar(true, true, 10);
+  TEST_ASSERT_FALSE(nivel.agua_confirmada());
+  nivel.actualizar(true, false, 11);  // una salpicadura: vuelve a empezar
+  nivel.actualizar(true, true, 12);
+  nivel.actualizar(true, true, 13);
+  TEST_ASSERT_FALSE(nivel.agua_confirmada());
+  nivel.actualizar(true, true, 14);
+  TEST_ASSERT_TRUE(nivel.agua_confirmada());
+  // El filtro largo sigue diciendo «sin agua» hasta los 30 s.
+  TEST_ASSERT_TRUE(nivel.sin_agua());
+  // Sin sensor, nunca.
+  nivel.actualizar(false, true, 15);
+  TEST_ASSERT_FALSE(nivel.agua_confirmada());
+  nivel.actualizar(true, true, 16);
+  TEST_ASSERT_FALSE(nivel.agua_confirmada());
+  nivel.actualizar(true, true, 18);
+  TEST_ASSERT_TRUE(nivel.agua_confirmada());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_sin_sensor_nunca_falta_el_agua);
@@ -177,5 +201,6 @@ int main(int, char**) {
   RUN_TEST(test_aguanta_el_desbordamiento_del_reloj);
   RUN_TEST(test_lecturas_espaciadas_tambien_cuentan_el_tiempo);
   RUN_TEST(test_cuenta_las_veces_que_se_queda_sin_agua);
+  RUN_TEST(test_agua_confirmada_con_dos_segundos_seguidos);
   return UNITY_END();
 }

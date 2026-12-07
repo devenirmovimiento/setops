@@ -1,0 +1,479 @@
+// Luz con horario y recirculación del aire: sus parámetros (`/api/funciones`) y lo que decide el
+// lazo. La luz solo depende de la hora: sin hora, apagada; en pausa de mantenimiento, encendida;
+// fuera de servicio, apagada; nunca más de 20 h seguidas. La recirculación no depende de ningún
+// sensor y se apaga en pausa y fuera de servicio.
+#include <unity.h>
+
+#include <cstring>
+#include <string>
+
+#include "api.h"
+#include "control.h"
+#include "funciones.h"
+#include "hora.h"
+
+using namespace setops;
+
+namespace {
+
+Consignas consignas;
+LazoControl* lazo = nullptr;
+EntradasControl entradas;
+
+constexpr int LUZ = 0;
+constexpr int AIRE = 1;
+const Actuador ACT_LUZ = actuador_de_indice(SALIDAS_FIJAS + LUZ);
+const Actuador ACT_AIRE = actuador_de_indice(SALIDAS_FIJAS + AIRE);
+
+void configurar(bool luz_montada = true) {
+  ConfigExtraLazo extras[2];
+  extras[0].id = "luz";
+  extras[0].funcion = Funcion::Luz;
+  extras[0].instalada = luz_montada;
+  extras[1].id = "aire";
+  extras[1].funcion = Funcion::Recirculacion;
+  lazo->configurar_extras(extras, 2);
+}
+
+const SalidasControl& ciclo(uint32_t ahora_s) {
+  entradas.ahora_s = ahora_s;
+  return lazo->actualizar(entradas, consignas);
+}
+
+void espera(const EstadoActuador& actuador, bool encendido, const char* motivo) {
+  TEST_ASSERT_EQUAL(encendido, actuador.encendido);
+  TEST_ASSERT_EQUAL_STRING(motivo, actuador.motivo);
+}
+
+const EstadoActuador& luz(const SalidasControl& s) { return s.extras[LUZ].estado; }
+const EstadoActuador& aire(const SalidasControl& s) { return s.extras[AIRE].estado; }
+
+// Con hora a ese minuto del día.
+void a_las(int minuto) {
+  entradas.hora_valida = true;
+  entradas.minuto_del_dia = minuto;
+}
+
+bool leer_texto(const char* json, Funciones& f) { return funciones_desde_texto(json, f); }
+
+bool combinar(const char* json, const Funciones& actuales, Funciones& resultado,
+              std::vector<DetalleError>& errores) {
+  JsonDocument d;
+  deserializeJson(d, json);
+  return combinar_funciones(actuales, d.as<JsonObjectConst>(), consignas, resultado, errores);
+}
+
+bool hay_error(const std::vector<DetalleError>& errores, const char* campo) {
+  for (const DetalleError& e : errores) {
+    if (e.campo == campo) return true;
+  }
+  return false;
+}
+
+// Para la API.
+Entorno entorno;
+Funciones funciones_api;
+int guardadas = 0;
+bool guardado_ok = true;
+
+Respuesta put_funciones(const std::string& cuerpo, const char* autorizacion = nullptr) {
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/funciones";
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+}  // namespace
+
+void setUp() {
+  consignas = consignas_de_fabrica();
+  delete lazo;
+  lazo = new LazoControl();
+  configurar();
+  entradas = EntradasControl();
+  // De fábrica: luz de 08:00 a 20:00; recirculación 120 s cada 1800 s y con la niebla.
+  funciones_api = funciones_de_fabrica();
+  guardadas = 0;
+  guardado_ok = true;
+  entorno = Entorno();
+  entorno.consignas = &consignas;
+  entorno.funciones = &funciones_api;
+  entorno.guardar_funciones = [](const Funciones&) {
+    guardadas++;
+    return guardado_ok;
+  };
+}
+
+void tearDown() {}
+
+// --- Parámetros ---
+
+void test_de_fabrica_valen_y_la_luz_va_de_8_a_20() {
+  Funciones f = funciones_de_fabrica();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(validar_funciones(f, &consignas, errores));
+  TEST_ASSERT_EQUAL(720, duracion_luz_min(f.luz));
+  TEST_ASSERT_FALSE(luz_dentro(f.luz, 479));
+  TEST_ASSERT_TRUE(luz_dentro(f.luz, 480));
+  TEST_ASSERT_TRUE(luz_dentro(f.luz, 1199));
+  TEST_ASSERT_FALSE(luz_dentro(f.luz, 1200));
+  TEST_ASSERT_FALSE(luz_dentro(f.luz, -1));
+}
+
+void test_el_horario_puede_cruzar_la_medianoche() {
+  HorarioLuz noche;
+  noche.encender_min = 20 * 60;
+  noche.apagar_min = 8 * 60;
+  TEST_ASSERT_EQUAL(720, duracion_luz_min(noche));
+  TEST_ASSERT_FALSE(luz_dentro(noche, 1199));
+  TEST_ASSERT_TRUE(luz_dentro(noche, 1200));
+  TEST_ASSERT_TRUE(luz_dentro(noche, 1439));
+  TEST_ASSERT_TRUE(luz_dentro(noche, 0));
+  TEST_ASSERT_TRUE(luz_dentro(noche, 479));
+  TEST_ASSERT_FALSE(luz_dentro(noche, 480));
+}
+
+void test_combinar_parcial_y_todo_o_nada() {
+  Funciones actual = funciones_de_fabrica();
+  Funciones nuevas;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar("{\"luz\":{\"encender_min\":1200,\"apagar_min\":360},"
+                            "\"recirculacion\":{\"con_niebla\":false}}",
+                            actual, nuevas, errores));
+  TEST_ASSERT_EQUAL(1200, nuevas.luz.encender_min);
+  TEST_ASSERT_EQUAL(360, nuevas.luz.apagar_min);
+  TEST_ASSERT_FALSE(nuevas.recirculacion.con_niebla);
+  TEST_ASSERT_EQUAL(1800, nuevas.recirculacion.periodo_s);
+  TEST_ASSERT_EQUAL(30, nuevas.rellenado.max_s);
+
+  struct Caso {
+    const char* json;
+    const char* campo;
+  } const casos[] = {
+      {"{\"luz\":{\"encender_min\":480,\"apagar_min\":480}}", "luz.apagar_min"},
+      {"{\"luz\":{\"encender_min\":0,\"apagar_min\":1201}}", "luz.apagar_min"},
+      {"{\"luz\":{\"encender_min\":1440}}", "luz.encender_min"},
+      {"{\"luz\":{\"encender_min\":-1}}", "luz.encender_min"},
+      {"{\"luz\":{\"encender_min\":\"08:00\"}}", "luz.encender_min"},
+      {"{\"luz\":{\"color\":1}}", "luz.color"},
+      {"{\"riego\":{}}", "riego"},
+      {"{\"luz\":3}", "luz"},
+      {"{\"recirculacion\":{\"duracion_s\":1800}}", "recirculacion.duracion_s"},
+      {"{\"recirculacion\":{\"periodo_s\":600,\"duracion_s\":901}}", "recirculacion.duracion_s"},
+      {"{\"recirculacion\":{\"con_niebla\":1}}", "recirculacion.con_niebla"},
+      {"{\"recirculacion\":{\"periodo_s\":59}}", "recirculacion.periodo_s"},
+      {"{\"rellenado\":{\"max_s\":4}}", "rellenado.max_s"},
+      {"{\"rellenado\":{\"max_s\":301}}", "rellenado.max_s"},
+      {"{\"rellenado\":{\"pausa_s\":59}}", "rellenado.pausa_s"},
+      {"{\"rellenado\":{\"rellenados_dia_max\":0}}", "rellenado.rellenados_dia_max"},
+      {"{\"rellenado\":{\"rellenados_dia_max\":49}}", "rellenado.rellenados_dia_max"},
+  };
+  for (const Caso& caso : casos) {
+    Funciones r = actual;
+    r.luz.encender_min = 7;
+    Funciones antes = r;
+    std::vector<DetalleError> e;
+    TEST_ASSERT_FALSE_MESSAGE(combinar(caso.json, actual, r, e), caso.json);
+    TEST_ASSERT_TRUE_MESSAGE(hay_error(e, caso.campo), caso.json);
+    TEST_ASSERT_TRUE_MESSAGE(r == antes, caso.json);
+  }
+}
+
+void test_la_recirculacion_no_pasa_del_maximo_del_ventilador() {
+  consignas.max_ventilador_s = 60;
+  Funciones nuevas;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_FALSE(combinar("{\"recirculacion\":{\"duracion_s\":61}}", funciones_de_fabrica(),
+                             nuevas, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "recirculacion.duracion_s"));
+  errores.clear();
+  TEST_ASSERT_TRUE(combinar("{\"recirculacion\":{\"duracion_s\":60}}", funciones_de_fabrica(),
+                            nuevas, errores));
+}
+
+void test_nvs_ida_y_vuelta_y_tolerante_con_lo_desconocido() {
+  Funciones f = funciones_de_fabrica();
+  f.luz.encender_min = 1320;
+  f.luz.apagar_min = 600;
+  f.recirculacion.con_niebla = false;
+  f.rellenado.max_s = 45;
+  Funciones leida;
+  TEST_ASSERT_TRUE(leer_texto(serializar_funciones(f).c_str(), leida));
+  TEST_ASSERT_TRUE(leida == f);
+  // Lo de un firmware posterior se ignora; lo que falta, de fábrica.
+  TEST_ASSERT_TRUE(leer_texto("{\"luz\":{\"encender_min\":600,\"brillo\":3},\"riego\":{}}", leida));
+  TEST_ASSERT_EQUAL(600, leida.luz.encender_min);
+  TEST_ASSERT_EQUAL(1200, leida.luz.apagar_min);
+  // Lo que no vale deja `resultado` como estaba.
+  Funciones antes = leida;
+  TEST_ASSERT_FALSE(leer_texto("no es json", leida));
+  TEST_ASSERT_FALSE(leer_texto("[]", leida));
+  TEST_ASSERT_FALSE(leer_texto("{\"rellenado\":{\"max_s\":3000}}", leida));
+  TEST_ASSERT_FALSE(leer_texto("{\"luz\":{\"encender_min\":0,\"apagar_min\":1300}}", leida));
+  TEST_ASSERT_TRUE(leida == antes);
+}
+
+// --- API ---
+
+void test_get_y_put_de_funciones() {
+  Peticion p;
+  p.metodo = "GET";
+  p.ruta = "/api/funciones";
+  Respuesta r = atender(p, entorno);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"luz\":{\"encender_min\":480,\"apagar_min\":1200},"
+      "\"recirculacion\":{\"periodo_s\":1800,\"duracion_s\":120,\"con_niebla\":true},"
+      "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4}}",
+      r.cuerpo.c_str());
+  r = put_funciones("{\"luz\":{\"encender_min\":420}}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, guardadas);
+  TEST_ASSERT_EQUAL(420, funciones_api.luz.encender_min);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"encender_min\":420"));
+  // Repetir lo que hay no escribe en la NVS.
+  TEST_ASSERT_EQUAL(200, put_funciones("{\"luz\":{\"encender_min\":420}}").codigo);
+  TEST_ASSERT_EQUAL(1, guardadas);
+}
+
+void test_put_de_funciones_que_no_vale_o_no_se_guarda() {
+  Respuesta r = put_funciones("{\"luz\":{\"apagar_min\":480}}");
+  TEST_ASSERT_EQUAL(422, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"funcion_invalida\""));
+  TEST_ASSERT_EQUAL(0, guardadas);
+  guardado_ok = false;
+  r = put_funciones("{\"luz\":{\"encender_min\":420}}");
+  TEST_ASSERT_EQUAL(500, r.codigo);
+  TEST_ASSERT_EQUAL(480, funciones_api.luz.encender_min);
+}
+
+void test_put_de_funciones_pide_el_token_de_escrituras() {
+  entorno.token = "token-de-la-caja";
+  TEST_ASSERT_EQUAL(401, put_funciones("{\"luz\":{\"encender_min\":420}}").codigo);
+  TEST_ASSERT_EQUAL(0, guardadas);
+  TEST_ASSERT_EQUAL(200, put_funciones("{\"luz\":{\"encender_min\":420}}",
+                                       "Bearer token-de-la-caja")
+                             .codigo);
+  TEST_ASSERT_TRUE(es_escritura("PUT", "/api/funciones"));
+}
+
+// --- Luz ---
+
+void test_la_luz_sigue_su_horario() {
+  a_las(479);
+  espera(luz(ciclo(0)), false, motivo::FUERA_DE_HORARIO);
+  a_las(480);
+  espera(luz(ciclo(60)), true, motivo::HORARIO);
+  a_las(1199);
+  espera(luz(ciclo(120)), true, motivo::HORARIO);
+  a_las(1200);
+  espera(luz(ciclo(180)), false, motivo::FUERA_DE_HORARIO);
+}
+
+void test_la_luz_cruza_la_medianoche() {
+  entradas.funciones.luz.encender_min = 22 * 60;
+  entradas.funciones.luz.apagar_min = 6 * 60;
+  a_las(1439);
+  espera(luz(ciclo(0)), true, motivo::HORARIO);
+  a_las(0);
+  espera(luz(ciclo(60)), true, motivo::HORARIO);
+  a_las(359);
+  espera(luz(ciclo(120)), true, motivo::HORARIO);
+  a_las(360);
+  espera(luz(ciclo(180)), false, motivo::FUERA_DE_HORARIO);
+}
+
+void test_la_luz_sigue_el_cambio_de_hora_sin_la_web() {
+  // 29 de marzo de 2026: a las 01:00 UTC, en Madrid, las 02:00 pasan a ser las 03:00. La luz
+  // enciende a las 03:00 locales: con el salto, en el mismo instante.
+  RelojPared reloj;
+  CambioHora cambio;
+  cambio.hay = true;
+  cambio.epoch_s = 1774746000;
+  cambio.desfase_min = 120;
+  reloj.poner(1774746000 - 60, 60, cambio, 0);
+  entradas.funciones.luz.encender_min = 3 * 60;
+  entradas.funciones.luz.apagar_min = 23 * 60;
+  entradas.hora_valida = true;
+  entradas.minuto_del_dia = reloj.minuto_del_dia(59);
+  espera(luz(ciclo(59)), false, motivo::FUERA_DE_HORARIO);
+  entradas.minuto_del_dia = reloj.minuto_del_dia(60);
+  TEST_ASSERT_EQUAL(180, entradas.minuto_del_dia);
+  espera(luz(ciclo(60)), true, motivo::HORARIO);
+}
+
+void test_sin_hora_la_luz_queda_apagada_y_va_en_fallos() {
+  entradas.hora_valida = false;
+  entradas.minuto_del_dia = 600;  // sin hora, el minuto no se mira
+  const SalidasControl& s = ciclo(0);
+  espera(luz(s), false, motivo::SIN_HORA);
+  Instantanea foto;
+  volcar_actuadores(s, foto);
+  JsonDocument d;
+  deserializeJson(d, serializar_estado(foto));
+  JsonArrayConst fallos = d["fallos"].as<JsonArrayConst>();
+  TEST_ASSERT_EQUAL(1, fallos.size());
+  TEST_ASSERT_EQUAL_STRING("hora", fallos[0]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_hora", fallos[0]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("luz", d["actuadores"]["luz"]["funcion"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_hora", d["actuadores"]["luz"]["motivo"].as<const char*>());
+  // Con hora, el fallo se va.
+  foto.hora.poner(1781481600, 120, CambioHora(), 0);
+  deserializeJson(d, serializar_estado(foto));
+  TEST_ASSERT_EQUAL(0, d["fallos"].as<JsonArrayConst>().size());
+}
+
+void test_sin_luz_montada_no_hay_fallo_de_hora() {
+  configurar(false);
+  const SalidasControl& s = ciclo(0);
+  espera(luz(s), false, motivo::NO_INSTALADO);
+  a_las(600);
+  espera(luz(ciclo(1)), false, motivo::NO_INSTALADO);
+  Instantanea foto;
+  volcar_actuadores(lazo->salidas(), foto);
+  JsonDocument d;
+  deserializeJson(d, serializar_estado(foto));
+  TEST_ASSERT_EQUAL(0, d["fallos"].as<JsonArrayConst>().size());
+}
+
+void test_la_luz_sigue_encendida_en_la_pausa_de_mantenimiento() {
+  a_las(600);
+  entradas.en_pausa = true;
+  const SalidasControl& s = ciclo(0);
+  espera(luz(s), true, motivo::HORARIO);
+  espera(aire(s), false, motivo::PAUSA);
+  espera(s.atomizador_a, false, motivo::PAUSA);
+}
+
+void test_fuera_de_servicio_la_luz_se_apaga_pero_se_puede_probar() {
+  a_las(600);
+  entradas.fuera_de_servicio = true;
+  espera(luz(ciclo(0)), false, motivo::FUERA_DE_SERVICIO);
+  entradas.prueba = ACT_LUZ;
+  entradas.prueba_encendida = true;
+  espera(luz(ciclo(1)), true, motivo::PRUEBA);
+  entradas.prueba_encendida = false;
+  espera(luz(ciclo(2)), false, motivo::FUERA_DE_SERVICIO);
+  // La prueba de la luz dura como mucho 10 s.
+  TEST_ASSERT_TRUE(prueba_valida(Funcion::Luz, 10, 1));
+  TEST_ASSERT_FALSE(prueba_valida(Funcion::Luz, 11, 1));
+}
+
+void test_la_luz_no_pasa_de_20_horas_seguidas() {
+  // Un horario de 20 h y la hora parada dentro (un cambio de hora o un horario nuevo a medio
+  // tramo podrían alargarlo): a las 20 h se apaga y descansa una hora.
+  entradas.funciones.luz.encender_min = 0;
+  entradas.funciones.luz.apagar_min = 1200;
+  a_las(600);
+  espera(luz(ciclo(0)), true, motivo::HORARIO);
+  for (uint32_t t = 60; t < LUZ_MAXIMA_S; t += 60) ciclo(t);
+  const SalidasControl& casi = ciclo(LUZ_MAXIMA_S - 1);
+  espera(luz(casi), true, motivo::HORARIO);
+  const SalidasControl& tope = ciclo(LUZ_MAXIMA_S);
+  espera(luz(tope), false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL(LUZ_PAUSA_S, luz(tope).bloqueo_restante_s);
+  espera(luz(ciclo(LUZ_MAXIMA_S + LUZ_PAUSA_S - 1)), false, motivo::TIEMPO_MAXIMO);
+  espera(luz(ciclo(LUZ_MAXIMA_S + LUZ_PAUSA_S)), true, motivo::HORARIO);
+}
+
+// --- Recirculación ---
+
+void test_la_recirculacion_funciona_con_los_sensores_caidos() {
+  // Sin SHT45 ni SCD40: los atomizadores, el calentador y el CO2 no hacen nada; la
+  // recirculación sigue su ciclo.
+  entradas.sht45_ok = false;
+  entradas.scd40_ok = false;
+  entradas.funciones.recirculacion.periodo_s = 600;
+  entradas.funciones.recirculacion.duracion_s = 60;
+  const SalidasControl& s = ciclo(0);
+  espera(aire(s), true, motivo::RECIRCULACION);
+  espera(s.atomizador_a, false, motivo::FALLO_SENSOR);
+  espera(aire(ciclo(59)), true, motivo::RECIRCULACION);
+  espera(aire(ciclo(60)), false, motivo::EN_CONSIGNA);
+  espera(aire(ciclo(599)), false, motivo::EN_CONSIGNA);
+  espera(aire(ciclo(600)), true, motivo::RECIRCULACION);
+}
+
+void test_la_recirculacion_acompana_a_la_niebla() {
+  entradas.sht45_ok = true;
+  entradas.temperatura_c = 21;
+  entradas.humedad_pct = 90;
+  entradas.scd40_ok = true;
+  entradas.co2_ppm = 600;
+  ciclo(0);
+  ciclo(120);
+  espera(aire(ciclo(121)), false, motivo::EN_CONSIGNA);
+  entradas.humedad_pct = 60;
+  const SalidasControl& niebla = ciclo(200);
+  espera(niebla.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(aire(niebla), true, motivo::NIEBLA);
+  entradas.humedad_pct = 96;
+  espera(aire(ciclo(210)), false, motivo::EN_CONSIGNA);
+  // Sin `con_niebla`, solo el ciclo periódico.
+  entradas.funciones.recirculacion.con_niebla = false;
+  entradas.humedad_pct = 60;
+  const SalidasControl& sin = ciclo(220);
+  espera(sin.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(aire(sin), false, motivo::EN_CONSIGNA);
+}
+
+void test_la_recirculacion_se_apaga_en_pausa_y_fuera_de_servicio() {
+  espera(aire(ciclo(0)), true, motivo::RECIRCULACION);
+  entradas.en_pausa = true;
+  espera(aire(ciclo(30)), false, motivo::PAUSA);
+  // La prueba no se admite en pausa: el lazo ni la mira.
+  entradas.prueba = ACT_AIRE;
+  entradas.prueba_encendida = true;
+  espera(aire(ciclo(31)), false, motivo::PAUSA);
+  entradas.prueba = Actuador::Ninguno;
+  entradas.en_pausa = false;
+  // El ciclo cortado a medias se hace entero al terminar la pausa.
+  espera(aire(ciclo(100)), true, motivo::RECIRCULACION);
+  espera(aire(ciclo(219)), true, motivo::RECIRCULACION);
+  espera(aire(ciclo(220)), false, motivo::EN_CONSIGNA);
+  entradas.fuera_de_servicio = true;
+  espera(aire(ciclo(1900)), false, motivo::FUERA_DE_SERVICIO);
+}
+
+void test_la_recirculacion_lleva_el_tiempo_maximo_del_ventilador() {
+  // Una consigna bajada después: el GuardaTiempo la corta aunque el ciclo pida más.
+  consignas.max_ventilador_s = 30;
+  entradas.funciones.recirculacion.duracion_s = 120;
+  espera(aire(ciclo(0)), true, motivo::RECIRCULACION);
+  const SalidasControl& tope = ciclo(30);
+  espera(aire(tope), false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL(300, aire(tope).bloqueo_restante_s);
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_de_fabrica_valen_y_la_luz_va_de_8_a_20);
+  RUN_TEST(test_el_horario_puede_cruzar_la_medianoche);
+  RUN_TEST(test_combinar_parcial_y_todo_o_nada);
+  RUN_TEST(test_la_recirculacion_no_pasa_del_maximo_del_ventilador);
+  RUN_TEST(test_nvs_ida_y_vuelta_y_tolerante_con_lo_desconocido);
+  RUN_TEST(test_get_y_put_de_funciones);
+  RUN_TEST(test_put_de_funciones_que_no_vale_o_no_se_guarda);
+  RUN_TEST(test_put_de_funciones_pide_el_token_de_escrituras);
+  RUN_TEST(test_la_luz_sigue_su_horario);
+  RUN_TEST(test_la_luz_cruza_la_medianoche);
+  RUN_TEST(test_la_luz_sigue_el_cambio_de_hora_sin_la_web);
+  RUN_TEST(test_sin_hora_la_luz_queda_apagada_y_va_en_fallos);
+  RUN_TEST(test_sin_luz_montada_no_hay_fallo_de_hora);
+  RUN_TEST(test_la_luz_sigue_encendida_en_la_pausa_de_mantenimiento);
+  RUN_TEST(test_fuera_de_servicio_la_luz_se_apaga_pero_se_puede_probar);
+  RUN_TEST(test_la_luz_no_pasa_de_20_horas_seguidas);
+  RUN_TEST(test_la_recirculacion_funciona_con_los_sensores_caidos);
+  RUN_TEST(test_la_recirculacion_acompana_a_la_niebla);
+  RUN_TEST(test_la_recirculacion_se_apaga_en_pausa_y_fuera_de_servicio);
+  RUN_TEST(test_la_recirculacion_lleva_el_tiempo_maximo_del_ventilador);
+  return UNITY_END();
+}

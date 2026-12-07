@@ -14,7 +14,9 @@
 #include "control.h"
 #include "composicion.h"
 #include "estado.h"
+#include "funciones.h"
 #include "historial.h"
+#include "hora.h"
 #include "placa.h"
 
 namespace setops {
@@ -71,10 +73,22 @@ constexpr const char* COMPOSICION = "composicion";
 // `PUT /api/composicion` cambia también los pines de las salidas, del flotador, de la sonda y
 // del bus I2C, y `pines` (libres y solo de entrada) en GET /api/placa
 constexpr const char* COMPOSICION_PINES = "composicion_pines";
-// `PUT /api/composicion` añade y quita salidas (humedad, extraccion, calor); las añadidas salen
+// `PUT /api/composicion` añade y quita salidas (de cualquier función); las añadidas salen
 // en `actuadores` de /api/estado, en `salidas` de /api/placa, en el historial y en
 // POST /api/prueba, y `actuadores.<id>.funcion` dice qué hace cada una
 constexpr const char* SALIDAS_EXTRA = "salidas_extra";
+// GET y PUT /api/hora (la web pone la hora de pared) y el grupo `hora` en GET /api/estado
+constexpr const char* HORA = "hora";
+// Salidas de la función `luz` con su horario en GET y PUT /api/funciones (`luz`), los motivos
+// `horario`, `fuera_de_horario` y `sin_hora` y el fallo `hora`
+constexpr const char* LUZ = "luz";
+// Salidas de la función `recirculacion`, el grupo `recirculacion` de /api/funciones y los
+// motivos `recirculacion` y `niebla`
+constexpr const char* RECIRCULACION = "recirculacion";
+// Salida de la función `rellenado` (bomba del depósito), el grupo `rellenado` de /api/funciones
+// y de GET /api/estado, POST /api/rellenado/rearmar, el motivo `rellenando` y el fallo
+// `rellenado`
+constexpr const char* RELLENADO = "rellenado";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -95,7 +109,11 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::CORRECCION_SHT45,
                                              capacidad::COMPOSICION,
                                              capacidad::COMPOSICION_PINES,
-                                             capacidad::SALIDAS_EXTRA};
+                                             capacidad::SALIDAS_EXTRA,
+                                             capacidad::HORA,
+                                             capacidad::LUZ,
+                                             capacidad::RECIRCULACION,
+                                             capacidad::RELLENADO};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -166,6 +184,17 @@ struct Entorno {
   // La guardada en la NVS no se entendía al arrancar (composicion.h): un PUT que repite la
   // que está en uso también la guarda, para que el fallo se arregle sin cambiar nada.
   bool composicion_invalida = false;
+  // Hora de pared (GET y PUT /api/hora), con el reloj `reloj_s`. En RAM.
+  RelojPared* hora = nullptr;
+  // Parámetros de la luz, la recirculación y la bomba (GET y PUT /api/funciones). PUT los
+  // cambia solo si `guardar_funciones` (NVS, clave `funciones`) devuelve true; el lazo los lee
+  // en cada ciclo: sin reinicio.
+  Funciones* funciones = nullptr;
+  std::function<bool(const Funciones&)> guardar_funciones;
+  // Rearma la bomba de rellenado (POST /api/rellenado/rearmar): primero guarda en la NVS que
+  // ya no está bloqueada y solo entonces la rearma; false si no se pudo guardar (sigue
+  // bloqueada). Si la composición no tiene bomba no se llama (lo dice la instantánea).
+  std::function<bool()> rearmar_rellenado;
   // Recalibra el SCD40 con esa concentración real de CO2 (ya validada). Bloquea cerca
   // de un segundo y deja el sensor sin datos hasta su siguiente medida.
   std::function<ResultadoCalibracionCo2(int referencia_ppm)> calibrar_co2;
@@ -210,7 +239,8 @@ struct Entorno {
   // Estado de la actualización por WiFi, para /api/info.
   InfoOta ota;
   // Token de las escrituras (PUT /api/consignas, PUT /api/ajustes, PUT /api/servicio,
-  // PUT /api/nombre, POST /api/calibracion/co2 y POST y DELETE /api/pausa). Vacío = sin protección, como
+  // PUT /api/nombre, PUT /api/hora, PUT /api/funciones, POST /api/calibracion/co2,
+  // POST /api/rellenado/rearmar y POST y DELETE /api/pausa). Vacío = sin protección, como
   // de fábrica. Es la contraseña de actualización cuando la persona marca en el portal que también proteja la API
   // (token_escrituras). No sale en ninguna respuesta.
   std::string token;

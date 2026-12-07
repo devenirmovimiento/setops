@@ -161,6 +161,28 @@ Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
                            "Hay datos de la composición que no valen; no se ha cambiado nada",
                            errores);
   }
+  // La bomba de rellenado se para con el flotador: sin él no se monta (y si luego se quita el
+  // ajuste, no enciende y lo dice en `fallos`).
+  if (!entorno.ajustes->deposito_sensor) {
+    for (int i = SALIDAS_FIJAS; i < nueva.cuantas; i++) {
+      const SalidaConfigurada& s = nueva.salidas[i];
+      if (s.funcion != Funcion::Rellenado || !s.instalada) continue;
+      // Una que ya estaba montada no se rechaza: el PUT no la toca.
+      int antes = indice_salida(*entorno.composicion, s.id);
+      if (antes >= 0 && entorno.composicion->salidas[antes].funcion == Funcion::Rellenado &&
+          entorno.composicion->salidas[antes].instalada) {
+        continue;
+      }
+      errores.push_back({"salidas." + s.id + ".funcion",
+                         "la bomba de rellenado necesita el flotador del depósito: activa "
+                         "deposito_sensor en /api/ajustes"});
+    }
+    if (!errores.empty()) {
+      return respuesta_error(422, "composicion_invalida",
+                             "Hay datos de la composición que no valen; no se ha cambiado nada",
+                             errores);
+    }
+  }
   if (nueva == *entorno.composicion && activas_bajo == entorno.ajustes->salidas_activas_bajo &&
       !entorno.composicion_invalida) {
     return respuesta_composicion(entorno, false);
@@ -190,6 +212,90 @@ Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
   entorno.ajustes->salidas_activas_bajo = activas_bajo;
   entorno.composicion_invalida = false;
   return respuesta_composicion(entorno, true);
+}
+
+Respuesta respuesta_hora(const Entorno& entorno) {
+  JsonDocument documento;
+  hora_a_json(*entorno.hora, entorno.reloj_s(), documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
+// PUT /api/hora. La pone la web (la red de las estaciones no inicia conexiones): no se guarda
+// en la NVS, vive hasta el siguiente reinicio.
+Respuesta cambiar_hora(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+  int64_t epoch_s = 0;
+  int desfase_min = 0;
+  CambioHora cambio;
+  std::vector<DetalleError> errores;
+  if (!leer_hora(documento.as<JsonObjectConst>(), epoch_s, desfase_min, cambio, errores)) {
+    return respuesta_error(422, "hora_invalida", "La hora no vale; la placa sigue con la que tenía",
+                           errores);
+  }
+  entorno.hora->poner(epoch_s, desfase_min, cambio, entorno.reloj_s());
+  return respuesta_hora(entorno);
+}
+
+// PUT /api/funciones: parcial, todo o nada, primero se guarda y luego se usa. Sin reinicio.
+Respuesta cambiar_funciones(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+  Funciones nuevas;
+  std::vector<DetalleError> errores;
+  if (!combinar_funciones(*entorno.funciones, documento.as<JsonObjectConst>(), *entorno.consignas,
+                          nuevas, errores)) {
+    return respuesta_error(422, "funcion_invalida",
+                           "Hay parámetros que no valen; no se ha cambiado nada", errores);
+  }
+  if (nuevas != *entorno.funciones) {
+    if (!entorno.guardar_funciones || !entorno.guardar_funciones(nuevas)) {
+      return respuesta_error(500, "error_interno",
+                             "No se pudieron guardar los parámetros; siguen los anteriores");
+    }
+    *entorno.funciones = nuevas;
+  }
+  return {200, serializar_funciones(*entorno.funciones), ""};
+}
+
+Respuesta respuesta_rellenado(const Instantanea& foto) {
+  JsonDocument documento;
+  rellenado_a_json(foto.rellenado, foto.uptime_s, foto.rellenado_pausa_s,
+                   documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
+// POST /api/rellenado/rearmar: una persona ha mirado el depósito y deja que la bomba vuelva a
+// llenar. Sin cuerpo (o con `{}`). Rearmar una que no está bloqueada no es un error.
+Respuesta rearmar_rellenado(const Peticion& peticion, Entorno& entorno) {
+  if (!peticion.cuerpo.empty()) {
+    JsonDocument documento;
+    Respuesta error;
+    if (!leer_objeto_json(peticion, documento, error)) return error;
+    std::vector<DetalleError> errores;
+    for (JsonPairConst par : documento.as<JsonObjectConst>()) {
+      errores.push_back({par.key().c_str(), "campo desconocido"});
+    }
+    if (!errores.empty()) {
+      return respuesta_error(422, "rearme_invalido", "El rearme no lleva datos; no se ha cambiado nada",
+                             errores);
+    }
+  }
+  Instantanea foto = entorno.instantanea();
+  if (!foto.hay_rellenado) {
+    return respuesta_error(409, "sin_rellenado",
+                           "Esta caja no tiene bomba de rellenado montada");
+  }
+  if (foto.rellenado.bloqueada()) {
+    if (!entorno.rearmar_rellenado || !entorno.rearmar_rellenado()) {
+      return respuesta_error(500, "error_interno",
+                             "No se pudo guardar el rearme; la bomba sigue bloqueada");
+    }
+    foto = entorno.instantanea();
+  }
+  return respuesta_rellenado(foto);
 }
 
 // Lee `referencia_ppm` del cuerpo: obligatorio, entero y dentro de rango. Cualquier otro
@@ -574,6 +680,12 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
     return respuesta_error(409, "sin_agua",
                            "El flotador no detecta agua en el depósito; no se ha encendido nada");
   }
+  // La bomba de rellenado bloqueada no se prueba: primero hay que mirar el depósito y rearmarla.
+  if (salida.funcion == Funcion::Rellenado && foto.hay_rellenado && foto.rellenado.bloqueada()) {
+    return respuesta_error(409, "rellenado_bloqueado",
+                           "La bomba de rellenado está bloqueada; revisa el depósito y rearmala "
+                           "antes de probarla. No se ha encendido nada");
+  }
   uint64_t ahora_ms = entorno.reloj_ms();
   switch (entorno.prueba->pedir(salida.actuador, salida.funcion, duracion_s, repeticiones,
                                 ahora_ms, *salida.estado, foto.pausa_activa)) {
@@ -686,9 +798,12 @@ std::string capacidades_txt() {
 bool es_escritura(const std::string& metodo, const std::string& ruta) {
   if (metodo == "PUT") {
     return ruta == "/api/consignas" || ruta == "/api/ajustes" || ruta == "/api/servicio" ||
-           ruta == "/api/nombre";
+           ruta == "/api/nombre" || ruta == "/api/hora" || ruta == "/api/funciones";
   }
-  if (metodo == "POST") return ruta == "/api/calibracion/co2" || ruta == "/api/pausa";
+  if (metodo == "POST") {
+    return ruta == "/api/calibracion/co2" || ruta == "/api/pausa" ||
+           ruta == "/api/rellenado/rearmar";
+  }
   if (metodo == "DELETE") return ruta == "/api/pausa";
   return false;
 }
@@ -756,6 +871,29 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     if (metodo == "GET") return respuesta_composicion(entorno, false);
     if (metodo == "PUT") return cambiar_composicion(peticion, entorno);
     return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/hora") {
+    if (entorno.hora == nullptr || !entorno.reloj_s) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return respuesta_hora(entorno);
+    if (metodo == "PUT") return cambiar_hora(peticion, entorno);
+    return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/funciones") {
+    if (entorno.funciones == nullptr || entorno.consignas == nullptr) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return {200, serializar_funciones(*entorno.funciones), ""};
+    if (metodo == "PUT") return cambiar_funciones(peticion, entorno);
+    return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/rellenado/rearmar") {
+    if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");
+    if (!entorno.instantanea) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    return rearmar_rellenado(peticion, entorno);
   }
   if (ruta == "/api/calibracion/co2") {
     if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");

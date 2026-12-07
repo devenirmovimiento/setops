@@ -437,7 +437,153 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     renovacion_desde_s_ = ahora;
   }
 
+  decidir_luces(entradas, motivo_parada);
+  decidir_recirculacion(entradas, consignas, motivo_parada, atomizando);
+  decidir_rellenado(entradas, motivo_parada);
   return salidas_;
+}
+
+// Luz: encendida dentro de su horario si la placa tiene hora. No depende de ningún sensor, y la
+// pausa de mantenimiento no la apaga (quien abre la caja necesita ver; ni calienta ni moja);
+// fuera de servicio sí. Sin hora, apagada (`sin_hora`): es el estado seguro y se arregla en el
+// siguiente sondeo de la web. El GuardaTiempo la corta a las LUZ_MAXIMA_S seguidas.
+void LazoControl::decidir_luces(const EntradasControl& entradas, const char* motivo_parada) {
+  const uint32_t ahora = entradas.ahora_s;
+  const bool fuera = entradas.fuera_de_servicio;
+  const bool dentro =
+      entradas.hora_valida && luz_dentro(entradas.funciones.luz, entradas.minuto_del_dia);
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Luz) continue;
+    if (!config_extras_[i].instalada) {
+      sin_instalar(i, ahora, LUZ_MAXIMA_S, LUZ_PAUSA_S);
+      continue;
+    }
+    GuardaTiempo& guarda = guarda_extras_[i];
+    const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
+    const bool en_prueba = mando != Mando::Lazo;
+    const bool pedido = en_prueba ? mando == Mando::PruebaEncendida : !fuera && dentro;
+    const bool encendida = guarda.actualizar(pedido, ahora, LUZ_MAXIMA_S, LUZ_PAUSA_S);
+    const char* motivo_luz =
+        encendida ? (en_prueba ? motivo::PRUEBA : motivo::HORARIO)
+        : fuera   ? motivo_parada
+        : guarda.bloqueado()     ? motivo::TIEMPO_MAXIMO
+        : en_prueba              ? motivo::PRUEBA
+        : !entradas.hora_valida  ? motivo::SIN_HORA
+                                 : motivo::FUERA_DE_HORARIO;
+    salidas_.extras[i].estado = foto(guarda, ahora, motivo_luz);
+    salidas_.extras[i].potencia_pct = 0;
+  }
+}
+
+// Recirculación del aire de dentro: `duracion_s` cada `periodo_s` (la primera nada más arrancar)
+// y, con `con_niebla`, mientras nebuliza algún atomizador. No depende de ningún sensor. Apagada
+// en pausa y fuera de servicio; el ciclo que quedó a medias se hace entero al terminar, como la
+// renovación. Lleva el tiempo máximo y la pausa del ventilador.
+void LazoControl::decidir_recirculacion(const EntradasControl& entradas,
+                                        const Consignas& consignas, const char* motivo_parada,
+                                        bool atomizando) {
+  const uint32_t ahora = entradas.ahora_s;
+  const bool en_pausa = motivo_parada != nullptr;
+  const ParamRecirculacion& param = entradas.funciones.recirculacion;
+  const uint32_t maximo = segundos(consignas.max_ventilador_s);
+  const uint32_t pausa = segundos(consignas.max_pausa_s);
+  bool en_ciclo =
+      hubo_recirculacion_ && ahora - recirculacion_desde_s_ < segundos(param.duracion_s);
+  const bool toca = !hubo_recirculacion_ ||
+                    ahora - recirculacion_desde_s_ >= segundos(param.periodo_s);
+  if (en_pausa && en_ciclo) {
+    hubo_recirculacion_ = false;
+    en_ciclo = false;
+  }
+  const bool periodica = !en_pausa && (en_ciclo || toca);
+  const bool niebla = !en_pausa && param.con_niebla && atomizando;
+  bool recirculando = false;
+  bool hay = false;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Recirculacion) continue;
+    if (!config_extras_[i].instalada) {
+      sin_instalar(i, ahora, maximo, pausa);
+      continue;
+    }
+    hay = true;
+    GuardaTiempo& guarda = guarda_extras_[i];
+    const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
+    const bool en_prueba = mando != Mando::Lazo;
+    const bool pedido = en_prueba ? mando == Mando::PruebaEncendida : periodica || niebla;
+    const bool encendida = guarda.actualizar(pedido, ahora, maximo, pausa);
+    if (encendida && !en_prueba && periodica) recirculando = true;
+    const char* motivo_aire =
+        encendida ? (en_prueba ? motivo::PRUEBA : periodica ? motivo::RECIRCULACION : motivo::NIEBLA)
+        : en_pausa           ? motivo_parada
+        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
+        : en_prueba          ? motivo::PRUEBA
+                             : motivo::EN_CONSIGNA;
+    salidas_.extras[i].estado = foto(guarda, ahora, motivo_aire);
+    salidas_.extras[i].potencia_pct = 0;
+  }
+  // El ciclo cuenta como empezado si alguna recirculó por él; si todas están bloqueadas, sigue
+  // pendiente hasta que puedan.
+  if (hay && recirculando && toca && !en_ciclo) {
+    hubo_recirculacion_ = true;
+    recirculacion_desde_s_ = ahora;
+  }
+}
+
+// Bomba de rellenado (rellenado.h): la decide BombaRellenado con el flotador y su GuardaTiempo
+// (`rellenado.max_s`, `rellenado.pausa_s`) la acota, también en la prueba de salidas. Sin
+// flotador nunca enciende (`fallo_sensor`); apagada en pausa y fuera de servicio; bloqueada
+// (`sin_efecto`) hasta que la rearmen.
+void LazoControl::decidir_rellenado(const EntradasControl& entradas, const char* motivo_parada) {
+  const uint32_t ahora = entradas.ahora_s;
+  const bool en_pausa = motivo_parada != nullptr;
+  const ParamRellenado& param = entradas.funciones.rellenado;
+  const uint32_t maximo = segundos(param.max_s);
+  const uint32_t pausa = segundos(param.pausa_s);
+  bool atendida = false;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Rellenado) continue;
+    // Como mucho una (composicion.h); si hubiera otra, apagada.
+    if (!config_extras_[i].instalada || atendida) {
+      sin_instalar(i, ahora, maximo, pausa);
+      continue;
+    }
+    atendida = true;
+    GuardaTiempo& guarda = guarda_extras_[i];
+    const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
+    const bool en_prueba = mando != Mando::Lazo;
+    EntradasRellenado e;
+    e.ahora_s = ahora;
+    e.sensor = entradas.deposito_sensor;
+    e.sin_agua = entradas.sin_agua;
+    e.agua_confirmada = entradas.agua_confirmada;
+    e.permiso = !en_pausa && !en_prueba && guarda.bloqueo_restante_s(ahora) == 0;
+    e.max_s = maximo;
+    e.pausa_s = pausa;
+    e.dia_max = segundos(param.rellenados_dia_max);
+    const bool pide = bomba_.actualizar(e);
+    const bool estaba_bloqueada = guarda.bloqueado();
+    const bool pedido = en_prueba ? mando == Mando::PruebaEncendida : pide;
+    const bool encendida = guarda.actualizar(pedido, ahora, maximo, pausa);
+    // El GuardaTiempo la cortó llenando (una prueba se comió parte del máximo): como agotar el
+    // tiempo sin que el flotador dijera agua.
+    if (pide && !encendida && !estaba_bloqueada && guarda.bloqueado()) {
+      bomba_.cortada_por_tiempo(ahora);
+    }
+    const char* motivo_bomba =
+        encendida ? (en_prueba ? motivo::PRUEBA : motivo::RELLENANDO)
+        : en_pausa                ? motivo_parada
+        : bomba_.bloqueada()      ? motivo::SIN_EFECTO
+        : guarda.bloqueado()      ? motivo::TIEMPO_MAXIMO
+        : en_prueba               ? motivo::PRUEBA
+        : !entradas.deposito_sensor ? motivo::FALLO_SENSOR
+        : entradas.sin_agua         ? motivo::REPOSO
+                                    : motivo::EN_CONSIGNA;
+    EstadoActuador estado = foto(guarda, ahora, motivo_bomba);
+    estado.sin_efecto = bomba_.bloqueada();
+    estado.sin_efecto_desde_s = bomba_.bloqueada_desde_s();
+    salidas_.extras[i].estado = estado;
+    salidas_.extras[i].potencia_pct = 0;
+  }
 }
 
 }  // namespace setops
