@@ -84,6 +84,17 @@ describe("composición en la base (migración 38)", () => {
     compartida.db = null;
   });
 
+  it("las piezas y los cambios leídos son objetos normales: se pueden pasar a un componente cliente", () => {
+    guardarPieza(estacion.id, { elemento: "ventilador", rol: "carga", pieza: "ventilador-usb" }, 100, db);
+    registrarCambioWeb(estacion.id, {}, fotoDe(modeloDeFabrica()), 100, db);
+    // node:sqlite da filas sin prototipo; Next las rechaza al pasarlas a un componente cliente
+    // («Only plain objects… null prototypes are not supported»), y la página entera fallaba.
+    const piezas = leerPiezas(estacion.id, db);
+    expect(piezas.length).toBeGreaterThan(0);
+    for (const p of piezas) expect(Object.getPrototypeOf(p)).toBe(Object.prototype);
+    for (const c of listarCambios(estacion.id, 10, db)) expect(Object.getPrototypeOf(c)).toBe(Object.prototype);
+  });
+
   it("es la 38 y crea sus tablas, que se borran con la estación", () => {
     expect(MIGRACIONES.find((m) => m.id === 38)?.nombre).toMatch(/composición/);
     guardarPieza(estacion.id, { elemento: "ventilador", rol: "carga", pieza: "ventilador-usb" }, 100, db);
