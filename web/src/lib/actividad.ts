@@ -123,6 +123,25 @@ export interface FilaActividad {
    * función (las que no regulan una variable, nunca).
    */
   pide: Record<IdActuador, number> & Partial<Record<string, number>>;
+  /**
+   * Solo en las filas que juntan varios minutos seguidos ya sumados en la base (de un mismo
+   * cuarto de hora, src/lib/actividad-datos.ts): `minuto` es `true`, `on` lleva la media y `n`
+   * los minutos con dato, y esto lo que ya está contado como lo contarían sus minutos uno a uno.
+   */
+  suma?: {
+    /** Minutos encendida de cada salida (suma de las fracciones). */
+    on: Partial<Record<string, number>>;
+    /** Minutos a plena potencia (`carga_s` / 60). */
+    carga: Partial<Record<string, number>>;
+    /** Encendidos de sus minutos, cada uno mirando el minuto anterior al suyo. */
+    encendidos: Partial<Record<string, number>>;
+    /**
+     * Su último minuto y la fracción de cada salida en él (`null` o sin clave: sin dato), para
+     * la fila por minuto que siga. Basta en la última de las sumadas de un rango: las sumadas
+     * cuentan sus encendidos sin mirar lo anterior.
+     */
+    ultimo?: { t: number; on: Partial<Record<string, number | null>> };
+  };
 }
 
 // --- Cifras ---------------------------------------------------------------------------------
@@ -207,7 +226,7 @@ export const MINIMO_SIN_ENCENDER_S = 6 * 3_600;
 /** Y su variable tiene que haberla pedido al menos este rato. */
 export const MINIMO_PEDIDO_S = 30 * 60;
 /** Dos filas por minuto con más separación que esta no son seguidas: hay un hueco. */
-const SEGUIDO_S = 90;
+export const SEGUIDO_S = 90;
 
 interface Contador {
   encendido_s: number;
@@ -349,8 +368,13 @@ export function calcularActividad(filas: FilaActividad[], opciones: OpcionesActi
   );
   let recortado = false;
 
+  // Las filas van por orden: el día de cada una se busca avanzando por los del periodo, sin
+  // pasar cada instante por el reloj de la zona (con meses de filas, eso era lo que más tardaba).
+  let diaActual = 0;
   for (const f of ordenadas) {
-    const cubo = cubos.get(diaLocal(Math.max(f.t, desde_s), zona));
+    const instante = Math.max(f.t, desde_s);
+    while (diaActual < dias.length - 1 && dias[diaActual].hasta_s <= instante) diaActual++;
+    const cubo = dias.length > 0 ? cubos.get(dias[diaActual].dia) : undefined;
     const destinos = cubo ? [total, cubo] : [total];
     if (!f.minuto) recortado = true;
     for (const d of destinos) d.alguno_s += f.atomizadorAlguno * 60;
@@ -363,21 +387,25 @@ export function calcularActividad(filas: FilaActividad[], opciones: OpcionesActi
         if (f.minuto) anterior[id] = { encendido: false, t: null };
         continue;
       }
-      const encendido_s = on * n * 60;
+      const suma = f.suma;
+      const encendido_s = suma ? (suma.on[id] ?? 0) * 60 : on * n * 60;
       // El ventilador con PWM gasta según su potencia; sin la carga guardada, todo o nada.
       // Igual las añadidas que dicen su potencia.
       const cargaExtra = f.cargas?.[id];
-      const carga_s =
-        id === "ventilador" && f.carga !== null && f.cargaN >= n
+      const carga_s = suma
+        ? (suma.carga[id] ?? 0) * 60
+        : id === "ventilador" && f.carga !== null && f.cargaN >= n
           ? f.carga * f.cargaN * 60
           : cargaExtra && cargaExtra.media !== null && cargaExtra.n >= n
             ? cargaExtra.media * cargaExtra.n * 60
             : encendido_s;
-      let nuevo = false;
-      if (f.minuto) {
+      let nuevos = 0;
+      if (suma) {
+        nuevos = suma.encendidos[id] ?? 0;
+      } else if (f.minuto) {
         const a = anterior[id];
         const seguido = a.t !== null && f.t - a.t <= SEGUIDO_S;
-        nuevo = on > 0 && !(seguido && a.encendido);
+        if (on > 0 && !(seguido && a.encendido)) nuevos = 1;
         anterior[id] = { encendido: on > 0, t: f.t };
       }
       for (const d of destinos) {
@@ -388,10 +416,18 @@ export function calcularActividad(filas: FilaActividad[], opciones: OpcionesActi
         if (f.minuto) {
           c.conMinutos = true;
           c.encendidoMinutos_s += encendido_s;
-          if (nuevo) c.encendidos += 1;
+          c.encendidos += nuevos;
         } else {
           c.conHoras = true;
         }
+      }
+    }
+    // Varios minutos sumados: el que sigue mira el último de ellos.
+    if (f.suma?.ultimo) {
+      const { t, on } = f.suma.ultimo;
+      for (const id of ids) {
+        const u = on[id] ?? null;
+        anterior[id] = u === null ? { encendido: false, t: null } : { encendido: u > 0, t };
       }
     }
   }

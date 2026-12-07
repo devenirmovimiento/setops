@@ -10,6 +10,7 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   calcularActividad,
   consumoVacio,
+  diasDelPeriodo,
   duracionDelDeposito,
   esAtomizador,
   variableQuePide,
@@ -28,7 +29,8 @@ import { db as dbCompartida } from "./db";
 import type { EstadoExplorador, Parametros, RangoExplorador, Ventana } from "./explorador";
 import { resolverExplorador, type OpcionesExplorador } from "./explorador-datos";
 import type { Cultivo } from "./cultivos";
-import { inicioHora, leerAgregadosHora, primeraLecturaGuardada } from "./historico";
+import { COLUMNA_ON, contextoDe, sqlGruposAnadidas, sqlGruposLecturas } from "./actividad-sql";
+import { HORA_S, inicioHora, leerAgregadosHora, primeraLecturaGuardada, type AgregadoHora } from "./historico";
 import { duracionDeposito } from "./mantenimiento";
 import { zonaHoraria } from "./zona-horaria";
 
@@ -113,13 +115,44 @@ export function guardarPrecioKwh(precio: number | null, db: DatabaseSync = dbCom
 
 const CERO = () => Object.fromEntries(IDS_ACTUADOR.map((id) => [id, 0])) as Record<IdActuador, number>;
 
+/** Opciones de `filasActividad`. */
+export interface OpcionesFilasActividad {
+  /**
+   * Una fila por cada minuto, como se guardó. Por defecto, los minutos de cada cuarto de hora
+   * van sumados en una sola fila (`FilaActividad.suma`), que da las mismas cifras sin cargar
+   * cada lectura en memoria: con meses de histórico, eso tardaba segundos.
+   */
+  porMinuto?: boolean;
+  /**
+   * Zona de los días en que se reparte (por defecto, la de la web): una hora resumida que
+   * contiene una medianoche local (zonas de media hora) se lee de sus minutos, para que cada
+   * minuto cuente en su día.
+   */
+  zona?: string;
+}
+
 /**
  * Las filas de una caja en `[desde_s, hasta_s)`: las de cada minuto que quedan y, antes de la
  * hora de la primera de ellas, las horas resumidas.
  */
-export function filasActividad(estacionId: number, desde_s: number, hasta_s: number, db: DatabaseSync = dbCompartida()): FilaActividad[] {
+export function filasActividad(
+  estacionId: number,
+  desde_s: number,
+  hasta_s: number,
+  db: DatabaseSync = dbCompartida(),
+  opciones: OpcionesFilasActividad = {},
+): FilaActividad[] {
   const desde = Math.floor(desde_s);
   const hasta = Math.max(desde, Math.floor(hasta_s));
+  const filas = opciones.porMinuto
+    ? filasPorMinuto(estacionId, desde, hasta, db)
+    : filasSumadas(estacionId, desde, hasta, db, opciones.zona ?? zonaHoraria());
+  filas.push(...filasDeHoras(estacionId, desde, hasta, db));
+  return filas;
+}
+
+/** Una fila por cada minuto de `[desde, hasta)`. */
+function filasPorMinuto(estacionId: number, desde: number, hasta: number, db: DatabaseSync): FilaActividad[] {
   type Minuto = Record<IdActuador, number | null> & {
     t: number;
     ventilador_carga: number | null;
@@ -177,8 +210,235 @@ export function filasActividad(estacionId: number, desde_s: number, hasta_s: num
     fila.atomizadorAlguno = atomizadorAlguno;
     return fila;
   });
+  return filas;
+}
 
-  // Horas anteriores a la primera fila por minuto que queda: solo existen resumidas.
+/**
+ * Tamaño de los grupos de minutos que se suman al vuelo, en lo que aún no tiene su hora
+ * resumida con la actividad. Un cuarto de hora: la medianoche local cae en múltiplo de 15 min
+ * en todas las zonas horarias, así que ningún grupo cruza de un día a otro
+ * (`calcularActividad` reparte por días con el `t` de cada fila).
+ */
+const GRUPO_S = 900;
+
+/**
+ * Las mismas cifras que `filasPorMinuto` sin cargar cada minuto: las horas enteras del rango
+ * que ya tienen su actividad resumida (`lecturas_hora` y `actividad_salidas_hora`, migración
+ * 42) y, en lo demás, los minutos sumados en SQL por cuartos de hora (src/lib/actividad-sql.ts).
+ * El primer minuto del rango va suelto, para que `calcularActividad` lo compare con lo que
+ * venga antes (otro tramo de la misma caja), y la última fila sumada dice cómo acabó el último
+ * minuto, para lo que venga después.
+ */
+function filasSumadas(estacionId: number, desde: number, hasta: number, db: DatabaseSync, zona: string): FilaActividad[] {
+  const extremos = db
+    .prepare("SELECT MIN(ts) AS primero, MAX(ts) AS ultimo FROM lecturas WHERE estacion_id = ? AND ts >= ? AND ts < ?")
+    .get(estacionId, desde, hasta) as { primero: number | null; ultimo: number | null } | undefined;
+  if (extremos?.primero === null || extremos?.primero === undefined || extremos.ultimo === null) return [];
+  const primerMinuto = Number(extremos.primero);
+  const ultimoMinuto = Number(extremos.ultimo);
+  const filas = filasPorMinuto(estacionId, primerMinuto, primerMinuto + 1, db);
+  if (ultimoMinuto === primerMinuto) return filas;
+  const hayExtras =
+    db.prepare("SELECT 1 FROM actividad_salidas WHERE estacion_id = ? AND ts >= ? AND ts < ? LIMIT 1").get(estacionId, desde, hasta) !==
+    undefined;
+
+  // Las horas enteras detrás del primer minuto con la actividad ya resumida (también la de
+  // todas sus añadidas).
+  const sumadas: FilaActividad[] = [];
+  const desdeHoras = Math.ceil((primerMinuto + 1) / HORA_S) * HORA_S;
+  const medianoches = diasDelPeriodo(desde, hasta, zona).map((d) => d.desde_s);
+  const extrasHora = new Map<number, Record<string, unknown>[]>();
+  if (hayExtras) {
+    for (const e of db
+      .prepare(
+        `SELECT hora, salida, funcion, fraccion_media, fraccion_n, encendidos, pide_min, plena_min FROM actividad_salidas_hora
+          WHERE estacion_id = ? AND hora >= ? AND hora + ? <= ?`,
+      )
+      .all(estacionId, desdeHoras, HORA_S, hasta) as Record<string, unknown>[]) {
+      const lista = extrasHora.get(Number(e.hora)) ?? [];
+      lista.push(e);
+      extrasHora.set(Number(e.hora), lista);
+    }
+  }
+  const horas = (
+    db
+      .prepare(
+        `SELECT hora, ${COLUMNAS_HORA_ACTIVIDAD} FROM lecturas_hora WHERE estacion_id = ? AND hora >= ? AND hora + ? <= ?
+            AND atomizador_a_encendidos IS NOT NULL ORDER BY hora`,
+      )
+      .all(estacionId, desdeHoras, HORA_S, hasta) as AgregadoHora[]
+  ).filter((h) => {
+    const hora = Number(h.hora);
+    return (
+      (extrasHora.get(hora) ?? []).every((e) => e.encendidos !== null) &&
+      !medianoches.some((m) => m > hora && m < hora + HORA_S)
+    );
+  });
+  for (const h of horas) sumadas.push(filaDeHoraResumida(h, extrasHora.get(Number(h.hora)) ?? []));
+
+  // Lo que queda sin hora resumida (los bordes y las horas que aún no se han resumido), en
+  // cuartos de hora.
+  let cursor = primerMinuto + 1;
+  const huecos: Ventana[] = [];
+  for (const h of horas) {
+    const hora = Number(h.hora);
+    if (hora > cursor) huecos.push({ desde_s: cursor, hasta_s: hora });
+    cursor = hora + HORA_S;
+  }
+  if (cursor <= ultimoMinuto) huecos.push({ desde_s: cursor, hasta_s: hasta });
+  for (const hueco of huecos) sumadas.push(...gruposDeMinutos(estacionId, hueco.desde_s, hueco.hasta_s, hayExtras, db));
+
+  sumadas.sort((x, y) => x.t - y.t);
+  // Cómo acabó el último minuto, en la última fila sumada.
+  const ultima = sumadas.at(-1)?.suma;
+  if (ultima) {
+    const fila = db
+      .prepare(
+        `SELECT ${IDS_ACTUADOR.map((id) => `${COLUMNA_ON[id]} AS ${id}`).join(", ")} FROM lecturas
+          WHERE estacion_id = ? AND ts = ? ORDER BY id DESC LIMIT 1`,
+      )
+      .get(estacionId, ultimoMinuto) as Record<IdActuador, number | null>;
+    const on: Partial<Record<string, number | null>> = { ...fila };
+    if (hayExtras) {
+      for (const e of db.prepare("SELECT salida, fraccion FROM actividad_salidas WHERE estacion_id = ? AND ts = ?").all(estacionId, ultimoMinuto) as {
+        salida: string;
+        fraccion: number;
+      }[])
+        on[e.salida] = e.fraccion;
+    }
+    ultima.ultimo = { t: ultimoMinuto, on };
+  }
+  filas.push(...sumadas);
+  return filas;
+}
+
+/** Lo que lee `filaDeHoraResumida` de cada hora resumida. */
+const COLUMNAS_HORA_ACTIVIDAD = [
+  ...IDS_ACTUADOR.flatMap((id) => [`${id}_on_media`, `${id}_on_n`, `${id}_encendidos`]),
+  "pide_hr_min",
+  "pide_co2_min",
+  "pide_t_min",
+  "atomizador_alguno_min",
+  "ventilador_plena_min",
+].join(", ");
+
+/** Una hora resumida con su actividad, como la suma de sus minutos. */
+function filaDeHoraResumida(h: AgregadoHora, extras: Record<string, unknown>[]): FilaActividad {
+  const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
+  const on = {} as FilaActividad["on"];
+  const n = {} as FilaActividad["n"];
+  const suma: NonNullable<FilaActividad["suma"]> = { on: {}, carga: {}, encendidos: {} };
+  for (const id of IDS_ACTUADOR) {
+    const cuantos = num(h[`${id}_on_n`]);
+    const media = h[`${id}_on_media`];
+    n[id] = cuantos;
+    on[id] = cuantos > 0 && media !== null && media !== undefined ? Number(media) : null;
+    suma.on[id] = (on[id] ?? 0) * cuantos;
+    suma.carga[id] = id === "ventilador" ? num(h.ventilador_plena_min) : suma.on[id];
+    suma.encendidos[id] = num(h[`${id}_encendidos`]);
+  }
+  const pidePor = { hr: num(h.pide_hr_min), co2: num(h.pide_co2_min), t: num(h.pide_t_min) };
+  const pide: FilaActividad["pide"] = { atomizador_a: pidePor.hr, atomizador_b: pidePor.hr, ventilador: pidePor.co2, calentador: pidePor.t };
+  const fila: FilaActividad = {
+    t: Number(h.hora),
+    minuto: true,
+    on,
+    n,
+    // Lo del ventilador ya va en `suma.carga`.
+    carga: null,
+    cargaN: 0,
+    atomizadorAlguno: num(h.atomizador_alguno_min),
+    pide,
+    suma,
+  };
+  for (const e of extras) {
+    const salida = String(e.salida);
+    const cuantos = num(e.fraccion_n);
+    if (cuantos <= 0) continue;
+    const media = num(e.fraccion_media);
+    on[salida] = media;
+    n[salida] = cuantos;
+    suma.on[salida] = media * cuantos;
+    suma.carga[salida] = num(e.plena_min);
+    suma.encendidos[salida] = num(e.encendidos);
+    pide[salida] = num(e.pide_min);
+    (fila.funciones ??= {})[salida] = (e.funcion as FuncionSalida | null) ?? null;
+  }
+  return fila;
+}
+
+/** Los minutos de `[desde, hasta)` sumados en SQL por cuartos de hora, cada uno mirando su minuto anterior. */
+function gruposDeMinutos(estacionId: number, desde: number, hasta: number, hayExtras: boolean, db: DatabaseSync): FilaActividad[] {
+  const parametros = { estacion: estacionId, contexto: contextoDe(desde), desde, hasta };
+  type Grupo = Record<string, number | null> & { grupo: number; t: number };
+  const grupos = db.prepare(sqlGruposLecturas(GRUPO_S, hayExtras)).all(parametros) as unknown as Grupo[];
+
+  type ExtraGrupo = { grupo: number; salida: string; s: number; n: number; e: number; carga: number; pide: number };
+  const extras = new Map<number, ExtraGrupo[]>();
+  const funciones = new Map<string, FuncionSalida | null>();
+  if (hayExtras) {
+    for (const e of db.prepare(sqlGruposAnadidas(GRUPO_S)).all(parametros) as unknown as ExtraGrupo[]) {
+      const lista = extras.get(Number(e.grupo)) ?? [];
+      lista.push(e);
+      extras.set(Number(e.grupo), lista);
+    }
+    // La función de cada añadida en cada grupo: la última que se supo (como fila a fila).
+    for (const f of db
+      .prepare(
+        `SELECT e.ts / ${GRUPO_S} AS grupo, e.salida, e.funcion, MAX(e.ts) AS ts
+           FROM actividad_salidas e JOIN lecturas l ON l.estacion_id = e.estacion_id AND l.ts = e.ts
+          WHERE e.estacion_id = ? AND e.ts >= ? AND e.ts < ? AND e.funcion IS NOT NULL
+          GROUP BY grupo, e.salida`,
+      )
+      .all(estacionId, desde, hasta) as { grupo: number; salida: string; funcion: FuncionSalida }[]) {
+      funciones.set(`${f.grupo}:${f.salida}`, f.funcion);
+    }
+  }
+
+  return grupos.map((g) => {
+    const grupo = Number(g.grupo);
+    const on = {} as FilaActividad["on"];
+    const n = {} as FilaActividad["n"];
+    const suma: NonNullable<FilaActividad["suma"]> = { on: {}, carga: {}, encendidos: {} };
+    for (const id of IDS_ACTUADOR) {
+      const cuantos = Number(g[`${id}_n`] ?? 0);
+      const s = Number(g[`${id}_s`] ?? 0);
+      n[id] = cuantos;
+      on[id] = cuantos > 0 ? s / cuantos : null;
+      suma.on[id] = s;
+      suma.carga[id] = id === "ventilador" ? Number(g.ventilador_c ?? 0) : s;
+      suma.encendidos[id] = Number(g[`${id}_e`] ?? 0);
+    }
+    const pidePor = { hr: Number(g.pide_hr ?? 0), co2: Number(g.pide_co2 ?? 0), t: Number(g.pide_t ?? 0) };
+    const pide: FilaActividad["pide"] = { atomizador_a: pidePor.hr, atomizador_b: pidePor.hr, ventilador: pidePor.co2, calentador: pidePor.t };
+    const fila: FilaActividad = {
+      t: Number(g.t),
+      minuto: true,
+      on,
+      n,
+      carga: null,
+      cargaN: 0,
+      atomizadorAlguno: Number(g.alguno ?? 0),
+      pide,
+      suma,
+    };
+    for (const e of extras.get(grupo) ?? []) {
+      const cuantos = Number(e.n);
+      on[e.salida] = Number(e.s) / cuantos;
+      n[e.salida] = cuantos;
+      suma.on[e.salida] = Number(e.s);
+      suma.carga[e.salida] = Number(e.carga);
+      suma.encendidos[e.salida] = Number(e.e);
+      pide[e.salida] = Number(e.pide);
+      (fila.funciones ??= {})[e.salida] = funciones.get(`${grupo}:${e.salida}`) ?? null;
+    }
+    return fila;
+  });
+}
+
+/** Horas anteriores a la primera fila por minuto que queda: solo existen resumidas. */
+function filasDeHoras(estacionId: number, desde: number, hasta: number, db: DatabaseSync): FilaActividad[] {
+  const filas: FilaActividad[] = [];
   const primera = primeraLecturaGuardada(estacionId, db);
   const topeHoras = inicioHora(primera === null ? hasta : Math.min(hasta, primera));
   const desdeHoras = inicioHora(desde);
@@ -282,7 +542,7 @@ export function actividadDeTramos(
   const zona = opciones.zona ?? zonaHoraria();
   const { desde_s, hasta_s } = periodo;
   const resumen = calcularActividad(
-    tramos.flatMap((t) => filasActividad(estacionId, t.desde_s, t.hasta_s, db)),
+    tramos.flatMap((t) => filasActividad(estacionId, t.desde_s, t.hasta_s, db, { zona })),
     { desde_s, hasta_s, zona, consumo: leerConsumo(estacionId, db), precio_kwh: leerPrecioKwh(db) },
   );
   const deposito_h = duracionDeposito(estacionId, db);
@@ -380,7 +640,7 @@ export function consumoDeCultivo(
   const consumos = new Map<number, ConsumoSalidas>();
   const partes = piezas.map((pieza) => {
     if (!consumos.has(pieza.estacion_id)) consumos.set(pieza.estacion_id, leerConsumo(pieza.estacion_id, db));
-    const total = calcularActividad(filasActividad(pieza.estacion_id, pieza.desde_s, pieza.hasta_s, db), {
+    const total = calcularActividad(filasActividad(pieza.estacion_id, pieza.desde_s, pieza.hasta_s, db, { zona }), {
       desde_s: pieza.desde_s,
       hasta_s: pieza.hasta_s,
       zona,

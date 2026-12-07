@@ -15,6 +15,23 @@ publica: «Publicar una versión» en [README.md](README.md).
   filtro por gravedad, orden por cualquier columna y cuánto duró cada una. Todo va en la URL
   (`arranques-…` y `alertas-…`) y funciona sin JavaScript.
 
+## Web 0.4.1 — 2026-12-08
+
+- **La actividad de las salidas, sin leer cada minuto.** Con un año de histórico, el informe de
+  un cultivo de 6 meses, la actividad de dos cajas a 90 días en Gráficas y el primer histórico
+  de un año de una estación tardaban de 3 a 11 s; ahora, menos de 1 s. Las horas enteras salen
+  de su resumen por hora, que guarda también los encendidos, los minutos en que se pedía cada
+  salida, a plena potencia y con algún atomizador (migración 42, que lo rellena en las horas ya
+  resumidas), y los bordes, de los minutos sumados en SQL: las cifras son exactamente las
+  mismas. También las horas de uso del mantenimiento, las salidas añadidas guardadas del
+  histórico y el clima de un cultivo dejan de recorrer todos sus minutos.
+- **La demo en el móvil ya no empieza con la pantalla vacía.** Por debajo de 56 rem de ancho la
+  cabecera de la demo se estiraba a casi toda la altura de la ventana (788 px en un móvil de
+  390) y el contenido empezaba fuera de la primera pantalla; ahora es la fila de arriba de
+  siempre. En la vista de pared de la demo, la leyenda ya no tapa la barra de arriba («setops»,
+  la hora de los datos y «Pantalla completa»): la pared empieza debajo de ella. Lo comprueba
+  `tests/e2e/demo.e2e.ts` con el navegador a 390 y 760 px.
+
 ## Web 0.4.0 — 2026-12-07
 
 - **Vistas: qué partes de la web se ven.** Cada sección y subsección lleva «Editar vista» en su

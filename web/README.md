@@ -1493,7 +1493,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   media de las consignas y de las fracciones de actividad, y cuántas lecturas con dato
   entraron en cada media (para combinar horas sin sesgo). Las salidas añadidas se resumen a la
   vez en `actividad_salidas_hora`, y la retención borra sus minutos igual (solo de horas ya
-  resumidas). Al arrancar, la web resume en
+  resumidas). Desde la migración 42, cada hora guarda también lo que la actividad de las
+  salidas contaba minuto a minuto (encendidos, minutos en que se pedía cada salida, a plena
+  potencia y con algún atomizador; ver «Actividad de las salidas»): la migración lo rellena en
+  las horas ya resumidas cuyos minutos siguen enteros (con un año de dos cajas, unos segundos
+  la primera vez que arranca), y el relleno con el historial de la placa lo rehace con la hora.
+  Al arrancar, la web resume en
   segundo plano, por lotes de un día y cediendo el turno entre lote y lote, las horas
   cerradas que falten (toda la base la primera vez tras actualizar); mientras tanto, 90
   días y 1 año pueden salir incompletos. Una hora ya resumida no se recalcula nunca.
@@ -2542,6 +2547,15 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
     barras de las gráficas: dos dentro del mismo minuto o en minutos seguidos cuentan como
     uno, y uno que atraviesa un hueco, como dos. Lo que la retención ya borró sale de los
     resúmenes por hora: da el tiempo, pero no los encendidos (la tabla lo dice).
+  - **Sin leer cada minuto.** Para no cargar meses de minutos (un año de una caja con salidas
+    añadidas son millones de filas), las horas enteras del periodo salen de su resumen por
+    hora, que guarda también lo que se contaba minuto a minuto (encendidos, minutos en que se
+    pedía cada salida, minutos a plena potencia y con algún atomizador: migración 42,
+    `src/lib/actividad-sql.ts`), y solo los bordes y lo que aún no está resumido se leen de
+    los minutos, sumados en SQL por cuartos de hora. Da exactamente las mismas cifras que
+    recorrer los minutos (`tests/actividad-sumada.test.ts`). Las horas que contienen una
+    medianoche local (zonas de media hora) se leen de sus minutos, para que cada uno cuente en
+    su día.
   - **Estimaciones.** Energía = potencia × tiempo encendida; el ventilador, × la potencia del
     PWM a la que giraba, proporcional (una cota por arriba: un ventilador gasta menos que eso
     a medio gas). Agua = caudal × tiempo encendido de cada atomizador. Todo lo estimado va con
@@ -3412,7 +3426,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
 | `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), y la lectura de cajas, cultivos y marcas (`explorador-datos.ts`) |
 | `src/lib/patrones.ts`, `src/lib/patrones-datos.ts`, `src/app/graficas/patrones.tsx` | Mapa de calor por día y hora y distribución (los tipos `calor` y `distribucion` del explorador): las agregaciones por día y hora de la zona, la posición respecto a la consigna, los percentiles y los intervalos del histograma (`patrones.ts`, sin base de datos), y la lectura por cajas, cultivo y fases (`patrones-datos.ts`) |
-| `src/lib/actividad.ts`, `src/lib/actividad-datos.ts`, `src/app/componentes/actividad.tsx`, `src/app/graficas/actividad.tsx` | Actividad de las salidas, agua y energía (el bloque «Actividad» del histórico, el tipo `actividad` del explorador y el resumen del informe semanal): tiempos, encendidos, ciclo de trabajo, estimaciones, señales y reparto por cultivo (`actividad.ts`, sin base de datos), la lectura y el consumo guardado de cada salida y el precio del kWh (`actividad-datos.ts`), y el dibujo |
+| `src/lib/actividad.ts`, `src/lib/actividad-datos.ts`, `src/lib/actividad-sql.ts`, `src/app/componentes/actividad.tsx`, `src/app/graficas/actividad.tsx` | Actividad de las salidas, agua y energía (el bloque «Actividad» del histórico, el tipo `actividad` del explorador y el resumen del informe semanal): tiempos, encendidos, ciclo de trabajo, estimaciones, señales y reparto por cultivo (`actividad.ts`, sin base de datos), la lectura y el consumo guardado de cada salida y el precio del kWh (`actividad-datos.ts`), lo que se suma por horas y cuartos de hora en SQL (`actividad-sql.ts`), y el dibujo |
 | `src/lib/micelio.ts`, `src/lib/micelio-datos.ts`, `src/app/componentes/micelio.tsx` | Actividad del micelio estimada por el CO₂: los tramos con el ventilador parado, su pendiente, las medianas y la tendencia (`micelio.ts`, sin base de datos), la tabla `micelio_hora` (cálculo al cerrar cada hora y relleno hacia atrás) y las series del cultivo, del explorador y de «Cómo va» (`micelio-datos.ts`), y el dibujo con su explicación |
 | `src/lib/linea-de-vida.ts`, `src/lib/linea-de-vida-eje.ts`, `src/app/componentes/linea-de-vida.tsx`, `zoom-linea-de-vida.tsx` | Línea de vida de un cultivo: fases, cajas, hitos, clima por día y tareas colocados sobre un eje de días (`linea-de-vida.ts`), el paso de las fechas y los niveles de acercamiento (`linea-de-vida-eje.ts`, sin base de datos: lo usa también el navegador), el dibujo con su tabla cronológica y la capa cliente que lo acerca |
 | `src/lib/tablero-rendimiento.ts`, `src/app/rendimiento/`, `src/app/componentes/tablero-rendimiento.tsx` | Tablero de rendimiento: filtros, fichas de cada cultivo, grupos, indicadores, curvas acumuladas, cosechas en el tiempo, clima de la fructificación y próxima oleada; la página, su CSV y sus gráficas |
