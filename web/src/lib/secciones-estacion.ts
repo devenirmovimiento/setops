@@ -1,6 +1,6 @@
 // Lista única de las subsecciones y secciones de una estación. De ella salen sus subpáginas
-// (`/estaciones/<id>`, `…/historico`, `…/diagnostico`, `…/mantenimiento`, `…/configuracion`
-// y `…/registro`, más la ficha de su placa en `/placas/<id>`), las pestañas de su cabecera,
+// (`/estaciones/<id>`, `…/historico`, `…/diagnostico`, `…/mantenimiento`, `…/configuracion`,
+// `…/composicion` y `…/registro`, más la ficha de su placa en `/placas/<id>`), las pestañas de su cabecera,
 // el orden en que se pinta cada sección y el nivel de detalle de cada subpágina. Sin
 // dependencias de React ni de Next: la usan las páginas y los tests.
 //
@@ -22,6 +22,7 @@ export type GrupoEstacion =
   | "historico"
   | "diagnostico"
   | "configuracion"
+  | "composicion"
   | "mantenimiento"
   | "registro"
   | "peligro";
@@ -35,12 +36,20 @@ export const GRUPOS_ESTACION: readonly { id: GrupoEstacion; titulo: string }[] =
   { id: "diagnostico", titulo: "Diagnóstico" },
   { id: "mantenimiento", titulo: "Mantenimiento" },
   { id: "configuracion", titulo: "Configuración" },
+  { id: "composicion", titulo: "Composición" },
   { id: "registro", titulo: "Registro" },
   { id: "peligro", titulo: "Zona de peligro" },
 ];
 
 /** Subpáginas de una estación bajo `/estaciones/<id>`. */
-export type PaginaEstacion = "ahora" | "historico" | "diagnostico" | "mantenimiento" | "configuracion" | "registro";
+export type PaginaEstacion =
+  | "ahora"
+  | "historico"
+  | "diagnostico"
+  | "mantenimiento"
+  | "configuracion"
+  | "composicion"
+  | "registro";
 
 /**
  * Las subpáginas, en el orden de sus pestañas: su ruta bajo `/estaciones/<id>` (la primera
@@ -57,6 +66,8 @@ export const PAGINAS_ESTACION: readonly {
   { id: "diagnostico", titulo: "Diagnóstico", sufijo: "/diagnostico", grupos: ["diagnostico"] },
   { id: "mantenimiento", titulo: "Mantenimiento", sufijo: "/mantenimiento", grupos: ["mantenimiento"] },
   { id: "configuracion", titulo: "Configuración", sufijo: "/configuracion", grupos: ["configuracion", "peligro"] },
+  // Qué piezas lleva la caja: salidas, conmutadores, pines y sensores, y sus cambios.
+  { id: "composicion", titulo: "Composición", sufijo: "/composicion", grupos: ["composicion"] },
   { id: "registro", titulo: "Registro", sufijo: "/registro", grupos: ["registro"] },
 ];
 
@@ -97,8 +108,13 @@ export const SECCIONES_ESTACION = [
   { id: "nombre", titulo: "Nombre", grupo: "configuracion" },
   { id: "token", titulo: "Token", grupo: "configuracion" },
   { id: "instalacion", titulo: "Instalación", grupo: "configuracion" },
+  // Horario de la luz, recirculación y bomba de rellenado (GET y PUT /api/funciones).
+  { id: "funciones", titulo: "Luz, aire y bomba", grupo: "configuracion" },
   // Cuántos cultivos caben a la vez en la caja.
   { id: "plazas", titulo: "Plazas", grupo: "configuracion" },
+  // Salidas y sensores de la caja (src/lib/composicion.ts y GET /api/composicion).
+  { id: "piezas", titulo: "Salidas y sensores", grupo: "composicion" },
+  { id: "cambios", titulo: "Cambios", grupo: "composicion" },
   { id: "eventos", titulo: "Eventos", grupo: "registro" },
   { id: "arranques", titulo: "Arranques", grupo: "registro" },
   { id: "alertas", titulo: "Alertas", grupo: "registro" },
@@ -154,6 +170,14 @@ export function rutaPagina(estacionId: number, pagina: PaginaEstacion): string {
 /** Ruta de la subpágina en la que está una sección (sin el ancla: eso lo pone `enlaceCon`). */
 export function rutaSeccion(estacionId: number, id: IdSeccionEstacion): string {
   return rutaPagina(estacionId, paginaDeSeccion(id));
+}
+
+/**
+ * Ruta del «Armado» de una estación: lista de materiales, esquema, cables y pasos de montaje
+ * de su composición. Cuelga de la subsección «Composición» (misma pestaña).
+ */
+export function rutaArmado(estacionId: number): string {
+  return `${rutaPagina(estacionId, "composicion")}/armado`;
 }
 
 /** Ruta de la ficha de la placa de una estación, la última de sus pestañas. */

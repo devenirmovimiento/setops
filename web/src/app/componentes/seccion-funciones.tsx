@@ -1,0 +1,142 @@
+// Sección «Luz, aire y bomba» de la subsección «Configuración» de una estación: el horario de la
+// luz, la recirculación del aire y la bomba de rellenado (`/api/funciones`), cada uno solo si el
+// firmware lo tiene (capacidades `luz`, `recirculacion` y `rellenado`) y la caja lleva alguna
+// salida de esa función; si no, una línea que lleva a «Composición» para añadirla. La bomba
+// enseña además su estado y, bloqueada, el botón que la rearma.
+
+import type { ReactNode } from "react";
+import { salidasDe } from "@/lib/api-estacion/salidas";
+import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
+import {
+  CAPACIDADES,
+  type Consignas,
+  type EstadoEstacion,
+  type FuncionConocida,
+  type FuncionesEstacion,
+} from "@/lib/api-estacion/tipos";
+import { duracion } from "@/lib/duracion";
+import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
+import { resumenLuz } from "@/lib/funciones-formulario";
+import { rutaPagina } from "@/lib/secciones-estacion";
+import Link from "./enlace";
+import { Ayuda, NoDisponible, Seccion } from "./compartidos";
+import { FormularioLuz, FormularioRecirculacion, FormularioRellenado, RearmarBomba } from "./formularios-funciones";
+
+const QUE_ES: Record<"luz" | "recirculacion" | "rellenado", { titulo: string; pieza: string }> = {
+  luz: { titulo: "Luz", pieza: "una tira LED u otra luz" },
+  recirculacion: { titulo: "Recirculación", pieza: "un ventilador interior" },
+  rellenado: { titulo: "Bomba de rellenado", pieza: "una bomba para el depósito (con su flotador)" },
+};
+
+/** Qué hace ahora la bomba, en una frase. */
+function estadoBomba(r: NonNullable<EstadoEstacion["rellenado"]>): string {
+  if (r.estado === "bloqueada") return `Bloqueada: ${textoCausaBloqueo(r.causa)}.`;
+  const llenados = `${r.llenados_24h} ${r.llenados_24h === 1 ? "llenado" : "llenados"} en las últimas 24 h`;
+  if (r.estado === "llenando") return `Llenando el depósito desde hace ${duracion(r.llenando_s)} · ${llenados}.`;
+  return `En reposo${r.espera_s > 0 ? `, ${duracion(r.espera_s)} de pausa antes de poder volver a llenar` : ""} · ${llenados}.`;
+}
+
+export function SeccionFunciones({
+  estacion,
+  estado,
+  funciones,
+  consignas,
+}: {
+  estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
+  /** El último estado de la estación: qué salidas tiene, la bomba y el flotador. */
+  estado: EstadoEstacion | null;
+  /** `GET /api/funciones` (lo lee el recolector cada minuto). */
+  funciones: FuncionesEstacion | null | undefined;
+  consignas: Consignas | null;
+}) {
+  const incompatible = avisoIncompatible(estacion);
+  const grupos = (["luz", "recirculacion", "rellenado"] as const).filter((g) => tieneCapacidad(estacion, CAPACIDADES[g]));
+  const rutaComposicion = rutaPagina(estacion.id, "composicion");
+
+  let contenido: ReactNode;
+  if (incompatible) {
+    contenido = <NoDisponible>No se puede cambiar nada de esta estación desde la web: {incompatible}.</NoDisponible>;
+  } else if (!estado) {
+    contenido = <NoDisponible>La estación todavía no ha respondido: sus formularios salen en cuanto lo haga.</NoDisponible>;
+  } else if (!funciones) {
+    contenido = (
+      <NoDisponible data-sin-funciones>
+        No se han podido leer el horario de la luz, la recirculación y la bomba de esta estación. Cuando responda podrás
+        cambiarlos aquí.
+      </NoDisponible>
+    );
+  } else {
+    const salidas = salidasDe(estado).filter((s) => s.instalada);
+    const de = (f: FuncionConocida) => salidas.filter((s) => s.funcion === f);
+    contenido = grupos.map((g) => {
+      const suyas = de(g);
+      if (suyas.length === 0) {
+        return (
+          <p key={g} className="meta" data-sin-salidas={g}>
+            <strong>{QUE_ES[g].titulo}:</strong> esta caja no tiene ninguna salida de {g === "luz" ? "luz" : g === "recirculacion" ? "recirculación" : "rellenado"}.
+            Para usarla, añade {QUE_ES[g].pieza} en <Link href={rutaComposicion}>Composición</Link>.
+          </p>
+        );
+      }
+      const nombres = suyas.map((s) => s.nombre).join(", ");
+      if (g === "luz") {
+        const sinHora = estado.hora && !estado.hora.valida;
+        return (
+          <div key={g} className="bloque-funcion" data-bloque-funcion="luz">
+            <p className="meta">
+              {nombres}: encendida {resumenLuz(funciones.luz)}.
+              {sinHora ? " Ahora la placa no tiene hora: la luz está apagada hasta que la web se la ponga." : ""}
+            </p>
+            <FormularioLuz estacionId={estacion.id} funciones={funciones} />
+          </div>
+        );
+      }
+      if (g === "recirculacion") {
+        return (
+          <div key={g} className="bloque-funcion" data-bloque-funcion="recirculacion">
+            <p className="meta">{nombres}.</p>
+            <FormularioRecirculacion
+              estacionId={estacion.id}
+              funciones={funciones}
+              maxVentilador_s={consignas?.tiempos_maximos.ventilador_s ?? null}
+            />
+          </div>
+        );
+      }
+      const r = estado.rellenado;
+      return (
+        <div key={g} className="bloque-funcion" data-bloque-funcion="rellenado">
+          {r ? (
+            <p className={r.estado === "bloqueada" ? "aviso-composicion" : "meta"} data-estado-bomba={r.estado}>
+              <strong>{nombres}:</strong> {estadoBomba(r)}
+            </p>
+          ) : null}
+          {r?.estado === "bloqueada" ? (
+            <RearmarBomba
+              estacionId={estacion.id}
+              rellenado={r}
+              {...(estado.sensores.deposito ? { deposito: estado.sensores.deposito } : {})}
+              max_s={funciones.rellenado.max_s}
+            />
+          ) : null}
+          <FormularioRellenado estacionId={estacion.id} funciones={funciones} />
+        </div>
+      );
+    });
+  }
+
+  return (
+    <Seccion
+      id="funciones"
+      titulo="Luz, aire y bomba"
+      ayuda={
+        <Ayuda>
+          Ajustes de la caja que no dependen del cultivo: se guardan en la placa, se aplican sin reiniciar y los perfiles
+          no los tocan.
+        </Ayuda>
+      }
+    >
+      <div className="consignas">{contenido}</div>
+    </Seccion>
+  );
+}

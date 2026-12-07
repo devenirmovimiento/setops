@@ -86,6 +86,36 @@ export const CAPACIDADES = {
    * en `/api/ajustes` y `sensores.sht45.medido` en `GET /api/estado` (firmware 0.20.0).
    */
   correccion_sht45: "correccion_sht45",
+  /**
+   * `GET` y `PUT /api/composicion`: qué conmuta cada salida (MOSFET, relé, SSR), aparte de su
+   * polaridad, y `salidas.<id>.conmutador` en `GET /api/placa` (firmware 0.21.0).
+   */
+  composicion: "composicion",
+  /**
+   * `PUT /api/composicion` cambia también los pines (`pin`, `pin_pulso`, `sensores`, `i2c`) y
+   * `GET /api/placa` trae el grupo `pines` (firmware 0.21.0).
+   */
+  composicion_pines: "composicion_pines",
+  /**
+   * Salidas añadidas: `PUT /api/composicion` crea y quita salidas, que salen detrás de las
+   * cuatro de siempre en el estado, la ficha, el historial y la prueba, con su `funcion`
+   * (firmware 0.21.0).
+   */
+  salidas_extra: "salidas_extra",
+  /**
+   * `GET` y `PUT /api/hora`: la web le pone la hora de pared (con el desfase de su zona y el
+   * próximo cambio de hora) y `/api/estado` trae el grupo `hora` (firmware 0.21.0).
+   */
+  hora: "hora",
+  /** Salidas de `luz` con horario (`luz` de `/api/funciones`) y sus motivos (firmware 0.21.0). */
+  luz: "luz",
+  /** Salidas de `recirculacion` (ventilador interior), con su ciclo en `/api/funciones`. */
+  recirculacion: "recirculacion",
+  /**
+   * Una bomba de `rellenado` del depósito, su grupo en `/api/funciones` y en `/api/estado` y
+   * `POST /api/rellenado/rearmar`.
+   */
+  rellenado: "rellenado",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -132,7 +162,23 @@ export type MotivoActuador =
   | "fuera_de_servicio"
   | "fallo_sensor"
   | "no_instalado"
+  | "horario"
+  | "fuera_de_horario"
+  | "sin_hora"
+  | "recirculacion"
+  | "niebla"
+  | "rellenando"
   | (string & {});
+
+/** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
+export const MOTIVO_HORARIO = "horario";
+export const MOTIVO_FUERA_DE_HORARIO = "fuera_de_horario";
+export const MOTIVO_SIN_HORA = "sin_hora";
+/** Motivos de la recirculación (capacidad `recirculacion`): su ciclo y mientras nebuliza. */
+export const MOTIVO_RECIRCULACION = "recirculacion";
+export const MOTIVO_NIEBLA = "niebla";
+/** Motivo de la bomba de rellenado llenando el depósito (capacidad `rellenado`). */
+export const MOTIVO_RELLENANDO = "rellenando";
 
 /** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas`). */
 export const MOTIVO_REPOSO = "reposo";
@@ -172,10 +218,58 @@ export interface EstadoActuador {
   potencia_pct?: number;
   /** Falta en firmwares anteriores a la capacidad `prueba`. */
   salida?: SalidaActuador;
+  /**
+   * Qué hace la salida: `humedad`, `extraccion`, `calor`… (`FUNCIONES_SALIDA`). Solo con la
+   * capacidad `salidas_extra`; sin ella, la de las cuatro de siempre se deduce de su id.
+   */
+  funcion?: FuncionSalida;
 }
 
+/**
+ * Qué hace una salida (`/api/composicion`, `actuadores.<id>.funcion`): `humedad`
+ * (atomizadores), `extraccion` (ventiladores que sacan aire), `calor` (calentadores) y, en
+ * firmwares posteriores, `luz`, `recirculacion` (ventilador interior) y `rellenado` (bomba del
+ * depósito). La web acepta otras cadenas: las trata como una función que no conoce.
+ */
+export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado"] as const;
+export type FuncionConocida = (typeof FUNCIONES_SALIDA)[number];
+export type FuncionSalida = FuncionConocida | (string & {});
+
+/** Las funciones que controla el firmware 0.21.0 (capacidad `salidas_extra`). */
+export const FUNCIONES_BASICAS = ["humedad", "extraccion", "calor"] as const satisfies readonly FuncionConocida[];
+
+/** Las que llegan con su propia capacidad, del mismo nombre que la función. */
+export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado"] as const satisfies readonly FuncionConocida[];
+
+/** Nombre para la persona de cada función, en singular. */
+export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
+  humedad: "Humedad (atomizador)",
+  extraccion: "Extracción (ventilador)",
+  calor: "Calor (calentador)",
+  luz: "Luz",
+  recirculacion: "Recirculación (ventilador interior)",
+  rellenado: "Rellenado (bomba del depósito)",
+};
+
+/**
+ * Las cuatro salidas de siempre, que están en todos los firmwares y siempre primero. Con la
+ * capacidad `salidas_extra` puede haber más detrás: lo que lista las salidas de una estación
+ * usa `salidasDe` (`api-estacion/salidas.ts`), no esta lista.
+ */
 export const IDS_ACTUADOR = ["atomizador_a", "atomizador_b", "ventilador", "calentador"] as const;
 export type IdActuador = (typeof IDS_ACTUADOR)[number];
+
+/** La función de cada una de las cuatro de siempre (fija: no cambia nunca). */
+export const FUNCIONES_FIJAS: Record<IdActuador, FuncionConocida> = {
+  atomizador_a: "humedad",
+  atomizador_b: "humedad",
+  ventilador: "extraccion",
+  calentador: "calor",
+};
+
+export function esIdFijo(id: string): id is IdActuador {
+  return (IDS_ACTUADOR as readonly string[]).includes(id);
+}
 
 /** Nombre legible de cada actuador (los de IDS_ACTUADOR y otros que puede traer). */
 export const NOMBRES_ACTUADOR: Record<string, string> = {
@@ -185,6 +279,20 @@ export const NOMBRES_ACTUADOR: Record<string, string> = {
   ventilador_interior: "Ventilador interior",
   calentador: "Calentador",
 };
+
+/**
+ * Nombre para la persona de una salida: el de `NOMBRES_ACTUADOR` o, el de una añadida, su id
+ * legible («atomizador_c» → «Atomizador C», «ventilador_2» → «Ventilador 2»).
+ */
+export function nombreSalida(id: string): string {
+  const conocido = NOMBRES_ACTUADOR[id];
+  if (conocido) return conocido;
+  const palabras = id.split("_").filter(Boolean);
+  if (palabras.length === 0) return id;
+  return palabras
+    .map((p, i) => (i === 0 ? p[0].toUpperCase() + p.slice(1) : p.length === 1 ? p.toUpperCase() : p))
+    .join(" ");
+}
 
 export type SensorId = "sht45" | "scd40";
 
@@ -225,6 +333,26 @@ export interface LecturaSustrato {
 export const ORIGEN_SUSTRATO = "sustrato";
 
 /**
+ * `fallos[].sensor` de la falta de hora de pared con alguna luz montada (código `sin_hora`,
+ * capacidad `luz`): la luz queda apagada hasta que la web se la ponga.
+ */
+export const ORIGEN_HORA = "hora";
+
+/**
+ * `fallos[].sensor` de la bomba de rellenado (capacidad `rellenado`): con el código
+ * `sin_efecto`, bloqueada hasta que la rearmen; con `sin_flotador`, montada sin el flotador.
+ */
+export const ORIGEN_RELLENADO = "rellenado";
+/** Código de `fallos[]` de la bomba de rellenado montada sin el ajuste `deposito_sensor`. */
+export const CODIGO_SIN_FLOTADOR = "sin_flotador";
+
+/**
+ * `fallos[].sensor` de una composición guardada que no vale (código `invalida`, capacidad
+ * `salidas_extra`): la placa arrancó con las cuatro de siempre en sus pines de fábrica.
+ */
+export const ORIGEN_COMPOSICION = "composicion";
+
+/**
  * Temperatura del sustrato que vale ahora: `null` si la caja no lleva sonda, si el firmware
  * no la conoce o si la sonda no está bien (nunca su último valor).
  */
@@ -261,7 +389,12 @@ export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_BUS) return "Bus I²C";
   if (id === ORIGEN_DEPOSITO) return "Depósito";
   if (id === ORIGEN_SUSTRATO) return "Sonda del sustrato";
-  return NOMBRES_ACTUADOR[id] ?? id.toUpperCase();
+  if (id === ORIGEN_COMPOSICION) return "Composición";
+  if (id === ORIGEN_HORA) return "Hora de la placa";
+  if (id === ORIGEN_RELLENADO) return "Bomba de rellenado";
+  if (NOMBRES_ACTUADOR[id]) return NOMBRES_ACTUADOR[id];
+  // Los sensores (sht45, scd40) van en mayúsculas; lo demás es una salida añadida.
+  return id === "sht45" || id === "scd40" ? id.toUpperCase() : nombreSalida(id);
 }
 
 /** Código de `fallos[]` de un actuador que agota su tiempo máximo sin mover su variable. */
@@ -352,6 +485,85 @@ export interface CambioNombre {
   reinicio: boolean;
 }
 
+/** El próximo cambio de hora de la zona: a partir de `epoch_s` (UTC) vale `desfase_min`. */
+export interface CambioHora {
+  epoch_s: number;
+  desfase_min: number;
+}
+
+/**
+ * Hora de pared de la placa (capacidad `hora`): el grupo `hora` de `/api/estado` y la
+ * respuesta de `GET` y `PUT /api/hora`. Sin hora, todo `null` salvo `valida`.
+ */
+export interface HoraPlaca {
+  /** La web se la ha puesto desde el último arranque. */
+  valida: boolean;
+  /** Segundos UTC según la placa. */
+  epoch_s: number | null;
+  /** Desfase de la zona que vale ahora, en minutos. */
+  desfase_min: number | null;
+  /** Minuto de la hora local (0 a 1439): el que mira el horario de la luz. */
+  minuto_del_dia: number | null;
+  /** Segundos desde el último `PUT /api/hora`. */
+  edad_s: number | null;
+  /** El próximo cambio de hora que le dio la web, si aún no ha llegado. */
+  cambio: CambioHora | null;
+}
+
+/** Cuerpo de `PUT /api/hora`. */
+export interface PeticionHora {
+  epoch_s: number;
+  desfase_min: number;
+  cambio: CambioHora | null;
+}
+
+/** Estados de la bomba de rellenado. */
+export const ESTADOS_RELLENADO = ["reposo", "llenando", "bloqueada"] as const;
+export type EstadoBomba = (typeof ESTADOS_RELLENADO)[number];
+
+/**
+ * Por qué está bloqueada la bomba: `sin_nivel` (agotó su tiempo sin que el flotador dijera
+ * agua), `limite_diario` (le tocaba un llenado más de los permitidos en 24 h) o `reinicio` (la
+ * placa se reinició a medio llenado). La web acepta otras cadenas.
+ */
+export const CAUSAS_BLOQUEO = ["sin_nivel", "limite_diario", "reinicio"] as const;
+export type CausaBloqueo = (typeof CAUSAS_BLOQUEO)[number] | (string & {});
+
+/**
+ * La bomba de rellenado (capacidad `rellenado`): el grupo `rellenado` de `/api/estado` (solo
+ * con una bomba montada) y la respuesta de `POST /api/rellenado/rearmar`.
+ */
+export interface EstadoRellenado {
+  estado: EstadoBomba | (string & {});
+  /** `null` si no está bloqueada. */
+  causa: CausaBloqueo | null;
+  /** Segundos que lleva el llenado en curso; 0 si no llena. */
+  llenando_s: number;
+  /** Llenados empezados en las últimas 24 h (desde el arranque o el último rearme). */
+  llenados_24h: number;
+  /** Lo que falta de `rellenado.pausa_s` desde el último llenado; 0 si ya puede. */
+  espera_s: number;
+}
+
+/** `true` si la bomba de rellenado está bloqueada hasta que la rearmen. */
+export function bombaBloqueada(estado: Pick<EstadoEstacion, "rellenado"> | null | undefined): boolean {
+  return estado?.rellenado?.estado === "bloqueada";
+}
+
+/**
+ * `GET /api/funciones` (capacidades `luz`, `recirculacion` y `rellenado`): los parámetros de
+ * las funciones que no dependen del cultivo. Son ajustes de la caja guardados en la placa.
+ */
+export interface FuncionesEstacion {
+  /** Tramo de luz en minutos de la hora local; puede cruzar la medianoche. */
+  luz: { encender_min: number; apagar_min: number };
+  recirculacion: { periodo_s: number; duracion_s: number; con_niebla: boolean };
+  rellenado: { max_s: number; pausa_s: number; rellenados_dia_max: number };
+}
+
+/** Cuerpo de `PUT /api/funciones`: solo los grupos y campos que cambian. */
+export type FuncionesParciales = { [G in keyof FuncionesEstacion]?: Partial<FuncionesEstacion[G]> };
+
 export interface EstadoEstacion {
   nombre: string;
   /** Como en `/api/info`. Falta en firmwares anteriores a este campo. */
@@ -383,6 +595,10 @@ export interface EstadoEstacion {
   prueba?: Prueba;
   /** La caja no regula nada hasta reactivarla. Falta en firmwares sin la capacidad `fuera_de_servicio`. */
   fuera_de_servicio?: boolean;
+  /** Hora de pared de la placa. Solo con la capacidad `hora` (los firmwares que la tienen la mandan siempre). */
+  hora?: HoraPlaca;
+  /** La bomba de rellenado. Solo con la capacidad `rellenado` y una bomba montada. */
+  rellenado?: EstadoRellenado;
 }
 
 /** `true` si la estación dice que está fuera de servicio. Sin estado o sin el campo, no. */
@@ -403,6 +619,11 @@ export interface MuestraHistorial {
   co2_ppm: number | null;
   /** Fracción del minuto que estuvo encendido cada actuador, de 0 a 1. */
   actuadores: Record<IdActuador, number>;
+  /**
+   * Lo mismo de cada salida añadida (capacidad `salidas_extra`), por su id: las columnas de
+   * `campos` que no son de las de siempre. Falta si no hay ninguna.
+   */
+  extras?: Record<string, number>;
 }
 
 /** Una página de `GET /api/historial`. Un reinicio de la estación vacía su historial. */
@@ -517,16 +738,108 @@ export interface SensorPlaca {
 export const IDS_SENSOR_PLACA = ["sht45", "scd40", "deposito", "sustrato"] as const;
 export type IdSensorPlaca = (typeof IDS_SENSOR_PLACA)[number];
 
+/**
+ * Qué conmuta una salida (capacidad `composicion`): `sin_declarar` (nadie lo ha dicho; va todo
+ * o nada), `mosfet` (MOSFET de canal N de nivel lógico o un módulo con él), `rele` (módulo de
+ * relé electromecánico, de cualquier polaridad) o `ssr` (relé de estado sólido). Solo un
+ * MOSFET activo a nivel alto se regula por PWM.
+ */
+export const CONMUTADORES = ["sin_declarar", "mosfet", "rele", "ssr"] as const;
+export type Conmutador = (typeof CONMUTADORES)[number];
+
+/** Una salida en `GET /api/composicion` (y en la respuesta del `PUT`). */
+export interface SalidaComposicion {
+  /** Lo guardado: si difiere del que usan los pines, la placa se está reiniciando. */
+  conmutador: Conmutador;
+  /** La polaridad guardada, la misma de `salidas_activas_bajo` en `/api/ajustes`. */
+  activo_bajo: boolean;
+  /** Con lo guardado se podría regular por PWM: solo `mosfet` y activa a nivel alto. */
+  admite_pwm: boolean;
+  /** Se regula por PWM ahora mismo (lo configurado al arrancar). */
+  pwm: boolean;
+  pin: number;
+  /** La caja la lleva (el calentador, según `calentador_instalado`). */
+  instalada: boolean;
+  /**
+   * Qué hace. Los firmwares de la fase 1 del 0.21.0 no lo mandan: la web la deduce del id de
+   * las cuatro de siempre (`FUNCIONES_FIJAS`).
+   */
+  funcion?: FuncionSalida;
+  /** Es una de las cuatro de siempre (no se quita). Falta en los primeros firmwares con composición. */
+  fija?: boolean;
+  /** Solo las de `humedad`: GPIO del contacto del botón del atomizador; `null` sin pulso. */
+  pin_pulso?: number | null;
+}
+
+/** Pines de los sensores en `GET /api/composicion` (capacidad `composicion_pines`). */
+export interface SensoresComposicion {
+  deposito: { pin: number };
+  sustrato: { pin: number };
+}
+
+/**
+ * `GET /api/composicion` (capacidad `composicion`): las salidas (las cuatro de siempre primero
+ * y, con `salidas_extra`, las añadidas detrás, en su orden), qué las conmuta y en qué pin van,
+ * y los pines de los sensores. Los grupos que no son `salidas` faltan en los primeros firmwares
+ * con la capacidad.
+ */
+export interface ComposicionEstacion {
+  salidas: Record<IdActuador, SalidaComposicion> & Record<string, SalidaComposicion>;
+  sensores?: SensoresComposicion;
+  i2c?: { sda: number; scl: number };
+  limites?: { salidas: number; pwm: number };
+  /** Las funciones con las que el firmware deja crear salidas. */
+  funciones?: FuncionSalida[];
+  /** Solo en la respuesta de un `PUT` que ha cambiado algo: la estación se reinicia. */
+  reinicio?: boolean;
+}
+
+/** Lo que cambia o crea de una salida un `PUT /api/composicion`. */
+export interface CambioSalidaComposicion {
+  conmutador?: Conmutador;
+  activo_bajo?: boolean;
+  /** Capacidad `composicion_pines`. */
+  pin?: number;
+  /** Capacidad `composicion_pines`; solo las de `humedad`. `null` lo quita. */
+  pin_pulso?: number | null;
+  /** Capacidad `salidas_extra`; solo las añadidas. */
+  instalada?: boolean;
+  /** Obligatoria al crear una salida (capacidad `salidas_extra`); no cambia nunca. */
+  funcion?: FuncionSalida;
+}
+
+/**
+ * Cuerpo de `PUT /api/composicion`: solo lo que cambia. Una salida a `null` se quita (solo las
+ * añadidas); un id nuevo, con `funcion` y `pin`, se crea.
+ */
+export type CambioComposicion = {
+  salidas?: Record<string, CambioSalidaComposicion | null>;
+  sensores?: { deposito?: { pin: number }; sustrato?: { pin: number } };
+  i2c?: { sda?: number; scl?: number };
+};
+
 /** La salida de un actuador en `GET /api/placa`. */
 export interface SalidaPlaca {
   pin: number;
   instalado: boolean;
   /** La polaridad que usan los pines, como `actuadores.<id>.salida.activo_bajo` del estado. */
   activo_bajo: boolean;
-  /** La salida se regula por PWM (hoy, solo el ventilador y no en relé). */
+  /** La salida se regula por PWM (hoy, solo el ventilador, y solo con un MOSFET activo a nivel alto). */
   pwm: boolean;
   /** Canal del periférico LEDC; `null` sin PWM. */
   canal: number | null;
+  /** Qué la conmuta (el del arranque). Solo con la capacidad `composicion`; sin ella falta. */
+  conmutador?: Conmutador;
+  /** Qué hace. Solo con la capacidad `salidas_extra`. */
+  funcion?: FuncionSalida;
+}
+
+/** `pines` de `GET /api/placa` (capacidad `composicion_pines`). */
+export interface PinesPlaca {
+  /** Los GPIO que valen para una salida y no usa nada de la composición del arranque. */
+  libres_salida: number[];
+  /** Los de solo entrada: no valen para nada de la composición. */
+  solo_entrada: number[];
 }
 
 /** Un GPIO que no es de un sensor ni de una salida y tampoco está libre. */
@@ -545,10 +858,12 @@ export interface FichaPlaca {
   red: RedPlaca;
   i2c: BusI2cPlaca;
   sensores: Record<IdSensorPlaca, SensorPlaca>;
-  /** Los cuatro de `IDS_ACTUADOR`. */
-  salidas: Record<IdActuador, SalidaPlaca>;
+  /** Los cuatro de `IDS_ACTUADOR` y, con la capacidad `salidas_extra`, las añadidas detrás. */
+  salidas: Record<IdActuador, SalidaPlaca> & Record<string, SalidaPlaca>;
   /** Ordenados por número de pin. */
   pines_reservados: PinReservado[];
+  /** Solo con la capacidad `composicion_pines`. */
+  pines?: PinesPlaca;
 }
 
 /** GPIO más alto del ESP32: un pin de `GET /api/placa` va de 0 a este. */

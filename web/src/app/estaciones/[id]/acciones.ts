@@ -1,7 +1,8 @@
 "use server";
 
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
-// ajustes de instalación y la polaridad de sus salidas (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
+// ajustes de instalación y la polaridad de sus salidas (PUT /api/ajustes), qué conmuta cada salida
+// (PUT /api/composicion), recalibrar el CO₂ (POST /api/calibracion/co2),
 // pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), ponerla fuera de
 // servicio y reactivarla (PUT /api/servicio), renombrarla (PUT /api/nombre), probar sus salidas
 // al cablear (POST /api/prueba), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
@@ -11,19 +12,42 @@
 import { revalidatePath } from "next/cache";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
+import { cachePlaca } from "@/lib/placa-en-cache";
+import {
+  alcanceDe,
+  leerFormularioCompleto,
+  mensajeErrorComposicion,
+  textoDetalle,
+} from "@/lib/composicion-formulario";
+import { cambioDeModelo, combinarModelo, erroresRellenadoSinFlotador, modeloDeEstacion } from "@/lib/api-estacion/composicion";
+import { piezaCatalogo } from "@/lib/componentes/catalogo";
 import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
+import { salidasDe } from "@/lib/api-estacion/salidas";
+import {
+  borrarPiezasDe,
+  describirDiferencia,
+  fotoDe,
+  guardarPieza,
+  leerPiezas,
+  marcarProbado,
+  registrarCambioWeb,
+  type PiezaMontada,
+} from "@/lib/composicion";
 import {
   CAPACIDADES,
   IDS_ACTUADOR,
-  NOMBRES_ACTUADOR,
+  nombreSalida,
   type Ajustes,
+  type ComposicionEstacion,
   type Consignas,
   type DetalleError,
+  type FuncionesEstacion,
+  type EstadoRellenado,
 } from "@/lib/api-estacion/tipos";
 import {
   calibracionIncierta,
@@ -62,6 +86,16 @@ import {
   tieneCapacidad,
 } from "@/lib/estaciones";
 import { revisarCiclos, volverAlCiclo } from "@/lib/ciclo";
+import { combinarFunciones } from "@/lib/api-estacion/funciones";
+import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
+import {
+  GRUPOS_FUNCION,
+  leerGrupoFunciones,
+  mensajeDeDetalleFunciones,
+  resumenLuz,
+  type GrupoFuncion,
+  type ValoresFunciones,
+} from "@/lib/funciones-formulario";
 import {
   anotarCalibracionCo2,
   anotarEvento,
@@ -472,6 +506,158 @@ export async function cambiarPolaridad(
   }
 }
 
+export interface EstadoAccionComposicion {
+  ok: boolean;
+  mensaje: string;
+  /** La composición que queda guardada en la estación tras un cambio aplicado (o la que ya tenía). */
+  composicion?: ComposicionEstacion;
+  /** Las piezas que la web guarda de la estación tras el cambio. */
+  piezas?: PiezaMontada[];
+  /** Se ha guardado algo y la estación se está reiniciando: es cuando se ofrece probar las salidas. */
+  reinicio?: boolean;
+  /** Las salidas que han cambiado y siguen ahí: a cada una se le ofrece su prueba. */
+  cambiadas?: string[];
+  /** Los errores de la validación espejo, por campo de la API. */
+  detalles?: DetalleError[];
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Cambia la composición de la estación (`PUT /api/composicion`) y lo que la web sabe de sus
+ * piezas: qué conmuta cada salida y su polaridad y, con las capacidades `composicion_pines` y
+ * `salidas_extra`, sus pines, las salidas añadidas y los pines de los sensores; y la pieza del
+ * catálogo y el modelo de cada carga. Lo de la placa se comprueba antes con la validación
+ * espejo y, como la polaridad, lo mal declarado deja una carga encendida cuando el control la
+ * quiere apagada o manda el PWM a un relé: pide la casilla de confirmación y la contraseña de
+ * actualización, que llega en el formulario y solo se usa para esta petición (no se guarda ni
+ * se anota). Manda solo lo que cambia. La estación se reinicia para aplicarlo. Las piezas solas
+ * no tocan la placa y no piden nada. Cada elemento que cambia queda en el historial de la
+ * composición, con un evento en la estación.
+ */
+export async function cambiarComposicion(
+  _previo: EstadoAccionComposicion | null,
+  datos: FormData,
+): Promise<EstadoAccionComposicion> {
+  await exigirSesion();
+  const respuesta = (
+    ok: boolean,
+    mensaje: string,
+    extra: Omit<EstadoAccionComposicion, "ok" | "mensaje" | "marca"> = {},
+  ): EstadoAccionComposicion => ({ ok, mensaje, ...extra, marca: Date.now() });
+  const nada = "No se ha cambiado nada";
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.composicion)) {
+    return respuesta(
+      false,
+      "El firmware de esta estación no sabe qué conmuta cada salida: actualízalo (0.21.0 o posterior) para declararlo desde aquí.",
+    );
+  }
+
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const leida = await cliente.composicion();
+    const actual = modeloDeEstacion(leida);
+    const pedido = leerFormularioCompleto(datos, actual);
+    if (!pedido) return respuesta(false, `${nada}: falta decir qué conmuta alguna salida.`);
+    const cambio = cambioDeModelo(actual, pedido.modelo);
+    // Una bomba de rellenado que se monta exige el flotador: se mira el ajuste antes de mandarla.
+    const montaBomba = cambio !== null && erroresRellenadoSinFlotador(actual, pedido.modelo).length > 0;
+    const depositoSensor = montaBomba ? (await cliente.ajustes()).deposito_sensor === true : undefined;
+    const alcance = alcanceDe(estacion.capacidades, leida, depositoSensor);
+    // Validación espejo: lo que la estación rechazaría no se le manda.
+    if (cambio) {
+      const r = combinarModelo(actual, cambio, alcance);
+      if (!r.ok) {
+        return respuesta(false, `${nada}: ${r.detalles.map(textoDetalle).join(" · ")}.`, { detalles: r.detalles });
+      }
+    }
+    for (const p of pedido.piezas) {
+      if (p.pieza !== null && !piezaCatalogo(p.pieza)) return respuesta(false, `${nada}: «${p.pieza}» no es una pieza del catálogo.`);
+    }
+    const piezasAntes = leerPiezas(estacion.id);
+    const fotoAntes = fotoDe(actual, piezasAntes);
+    const deAntes = new Map(piezasAntes.map((p) => [`${p.elemento}|${p.rol}`, p]));
+    const piezasCambian = pedido.piezas.some((p) => {
+      const a = deAntes.get(`${p.elemento}|${p.rol}`);
+      return (a?.pieza ?? null) !== p.pieza || (p.modelo !== undefined && (a?.modelo ?? "") !== (p.modelo ?? "").trim());
+    });
+    if (!cambio && !piezasCambian) {
+      return respuesta(true, `«${estacion.nombre}» ya tenía eso declarado.`, { composicion: leida, piezas: piezasAntes });
+    }
+
+    let nueva = leida;
+    if (cambio) {
+      if (datos.get("confirmar") === null) {
+        return respuesta(
+          false,
+          `${nada}: marca la casilla para confirmar que has comprobado lo montado en cada salida y que las cargas con relé van al borne NO.`,
+        );
+      }
+      const clave = datos.get("clave");
+      if (typeof clave !== "string" || clave === "") {
+        return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+      }
+      nueva = await cliente.cambiarComposicion(cambio, clave);
+      cacheAjustes().olvidar(estacion.id);
+      cachePlaca().olvidar(estacion.id);
+    }
+
+    // Lo que la web sabe: las piezas de lo que queda y nada de lo que se ha quitado.
+    const modeloNuevo = modeloDeEstacion(nueva);
+    const quedan = new Set(modeloNuevo.salidas.map((s) => s.id));
+    let difs: ReturnType<typeof registrarCambioWeb> = [];
+    try {
+      for (const s of actual.salidas) if (!quedan.has(s.id)) borrarPiezasDe(estacion.id, s.id);
+      for (const p of pedido.piezas) {
+        if (!quedan.has(p.elemento)) continue;
+        const a = deAntes.get(`${p.elemento}|${p.rol}`);
+        guardarPieza(estacion.id, {
+          elemento: p.elemento,
+          rol: p.rol,
+          pieza: p.pieza,
+          modelo: p.modelo === undefined ? (a?.modelo ?? null) : p.modelo,
+          notas: a?.notas ?? null,
+        });
+      }
+      difs = registrarCambioWeb(estacion.id, fotoAntes, fotoDe(modeloNuevo, leerPiezas(estacion.id)));
+    } catch (e) {
+      // El cambio ya está guardado en la estación: no se informa como fallo.
+      console.error(`[setops] No se ha podido apuntar el cambio de composición: ${(e as Error).message}`);
+    }
+    revalidarPaneles();
+    const frases = difs.map(describirDiferencia);
+    const cambiadas = difs.filter((d) => d.despues !== null && quedan.has(d.elemento)).map((d) => d.elemento);
+    return respuesta(
+      true,
+      `Guardado en «${estacion.nombre}»${frases.length ? `: ${frases.join("; ")}` : ""}.` +
+        (cambio
+          ? " La estación se reinicia para aplicarlo y tarda unos segundos en volver a responder. Comprueba cada " +
+            "salida con la prueba de salidas antes de dejar conectado lo que calienta o moja."
+          : ""),
+      {
+        composicion: nueva,
+        piezas: leerPiezas(estacion.id),
+        ...(cambio ? { reinicio: nueva.reinicio === true } : {}),
+        cambiadas,
+      },
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+      const detalles = e.detalles.map(textoDetalle).join(", ");
+      return respuesta(false, mensajeErrorComposicion(e.codigo, (detalles || e.message).replace(/\.$/, "")));
+    }
+    // Sin el FormData en el registro: lleva la contraseña.
+    console.error(`[setops] Fallo al cambiar la composición de ${estacion.nombre}: ${(e as Error).message}`);
+    return respuesta(false, `${nada} por un error de la web.`);
+  }
+}
+
 export interface EstadoAccionCalibracion {
   ok: boolean;
   mensaje: string;
@@ -826,8 +1012,12 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
   const pedida = Object.hasOwn(PRUEBAS_DEL_PANEL, modo ?? "")
     ? PRUEBAS_DEL_PANEL[modo as keyof typeof PRUEBAS_DEL_PANEL]
     : null;
+  // Las salidas que tiene ahora (las añadidas, con la capacidad `salidas_extra`), con su
+  // función, que decide cuántos segundos admite la prueba.
+  const { vivo } = await recolector().instantanea(estacion);
+  const salidas = salidasDe(vivo.estado).map((s) => ({ id: s.id, funcion: s.funcion }));
   const leida = pedida
-    ? validarPrueba({ actuador, duracion_s: pedida.duracion_s, repeticiones: pedida.repeticiones })
+    ? validarPrueba({ actuador, duracion_s: pedida.duracion_s, repeticiones: pedida.repeticiones }, salidas)
     : null;
   if (!leida?.ok) return respuesta(false, `${nada}: esa prueba no existe.`);
   // La estación pide su contraseña de actualización en cada prueba. Si la web la tiene
@@ -838,7 +1028,7 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
     return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`);
   }
 
-  const nombre = NOMBRES_ACTUADOR[leida.actuador] ?? leida.actuador;
+  const nombre = nombreSalida(leida.actuador);
   const prueba = { actuador: leida.actuador, duracion_s: leida.duracion_s, repeticiones: leida.repeticiones };
   try {
     await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).probarSalida(prueba, clave);
@@ -846,6 +1036,8 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
     if (escrita && datos.get("recordar") === "si") guardarClaveOta(estacion.id, escrita);
     try {
       anotarPruebaSalida(estacion.id, prueba);
+      // Los cambios de la composición de esa salida quedan probados.
+      marcarProbado(estacion.id, prueba.actuador);
     } catch (e) {
       console.error(`[setops] No se ha podido anotar la prueba de salida: ${(e as Error).message}`);
     }
@@ -860,6 +1052,12 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
     );
   } catch (e) {
     if (e instanceof ErrorEstacion) {
+      if (e.codigo === "rellenado_bloqueado") {
+        return respuesta(
+          false,
+          `${nada}: la bomba de rellenado está bloqueada. Revisa el depósito y el flotador y rearmala en Configuración («Luz, aire y bomba») antes de probarla.`,
+        );
+      }
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
       return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
     }
@@ -1063,4 +1261,183 @@ export async function guardarTokenEstacion(
       ? `Token guardado: «${estacion.nombre}» lo acepta.`
       : `Token guardado. «${estacion.nombre}» no lo pide ahora mismo; se usará cuando lo pida.`,
   );
+}
+
+export interface EstadoAccionFunciones {
+  ok: boolean;
+  mensaje: string;
+  errores: ErrorCampo[];
+  /** Los parámetros que quedan en la estación tras un cambio aplicado. */
+  funciones?: FuncionesEstacion;
+  marca: number;
+}
+
+const CAPACIDAD_DE_GRUPO: Record<GrupoFuncion, string> = {
+  luz: CAPACIDADES.luz,
+  recirculacion: CAPACIDADES.recirculacion,
+  rellenado: CAPACIDADES.rellenado,
+};
+
+const NOMBRE_GRUPO: Record<GrupoFuncion, string> = {
+  luz: "el horario de la luz",
+  recirculacion: "la recirculación",
+  rellenado: "la bomba de rellenado",
+};
+
+/** Los valores del formulario de un grupo, en texto, como los escribe la persona. */
+function valoresGrupo(grupo: GrupoFuncion, datos: FormData): ValoresFunciones[GrupoFuncion] {
+  const t = (k: string) => String(datos.get(k) ?? "");
+  if (grupo === "luz") return { encender: t("encender"), apagar: t("apagar") };
+  if (grupo === "recirculacion") return { periodo_min: t("periodo_min"), duracion_s: t("duracion_s"), con_niebla: datos.get("con_niebla") !== null };
+  return { max_s: t("max_s"), pausa_min: t("pausa_min"), dia_max: t("dia_max") };
+}
+
+/**
+ * Cambia el horario de la luz, la recirculación o la bomba de rellenado (`PUT /api/funciones`,
+ * grupo `grupo`). Como las consignas: solo manda lo que la persona ha tocado respecto a lo que
+ * vio (`original`), lo valida antes contra lo que tiene ahora la estación (y, la
+ * recirculación, contra el tiempo máximo del ventilador de sus consignas) y la estación vuelve
+ * a validarlo todo o nada. No reinicia nada.
+ */
+export async function cambiarFunciones(
+  _previo: EstadoAccionFunciones | null,
+  datos: FormData,
+): Promise<EstadoAccionFunciones> {
+  await exigirSesion();
+  const fallo = (mensaje: string, detalles: DetalleError[] = []): EstadoAccionFunciones => ({
+    ok: false,
+    mensaje,
+    errores: detalles.map((d) => ({ campo: d.campo, mensaje: mensajeDeDetalleFunciones(d) })),
+    marca: Date.now(),
+  });
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return fallo("Esa estación ya no está dada de alta.");
+  const grupo = String(datos.get("grupo") ?? "") as GrupoFuncion;
+  if (!GRUPOS_FUNCION.includes(grupo)) return fallo("No se ha cambiado nada: la petición no vale.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return fallo(`No se ha cambiado nada: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDAD_DE_GRUPO[grupo])) {
+    return fallo(`El firmware de esta estación no tiene ${NOMBRE_GRUPO[grupo]}: actualízalo.`);
+  }
+
+  let vistos: FuncionesEstacion;
+  try {
+    vistos = JSON.parse(String(datos.get("original") ?? "")) as FuncionesEstacion;
+    if (typeof vistos?.[grupo] !== "object") throw new Error("original no válido");
+  } catch {
+    return fallo("El formulario está incompleto; recarga la página.");
+  }
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const consignas = grupo === "recirculacion" ? await cliente.consignas() : null;
+    const maxVentilador = consignas?.tiempos_maximos.ventilador_s ?? null;
+    const leido = leerGrupoFunciones(grupo, valoresGrupo(grupo, datos), vistos, maxVentilador);
+    if (!leido.ok) return fallo("Revisa los campos marcados; no se ha cambiado nada.", leido.detalles);
+    if (!leido.cambio[grupo]) return { ok: true, mensaje: "No has cambiado nada.", errores: [], marca: Date.now() };
+
+    // Validación espejo contra lo que tiene ahora (otro cambio pudo llegar entretanto).
+    const actuales = await cliente.funciones();
+    const previa = combinarFunciones(actuales, leido.cambio, maxVentilador ?? Number.MAX_SAFE_INTEGER);
+    if (!previa.ok) return fallo("Hay parámetros que no valen; no se ha cambiado nada.", previa.detalles);
+    const nuevas = await cliente.cambiarFunciones(leido.cambio);
+    recolector().anotarFunciones(estacion.id, nuevas);
+    const resumen =
+      grupo === "luz"
+        ? `luz ${resumenLuz(nuevas.luz)}`
+        : grupo === "recirculacion"
+          ? `recirculación ${nuevas.recirculacion.duracion_s} s cada ${nuevas.recirculacion.periodo_s / 60} min${nuevas.recirculacion.con_niebla ? " y mientras nebuliza" : ""}`
+          : `bomba de rellenado: ${nuevas.rellenado.max_s} s como mucho, ${nuevas.rellenado.pausa_s / 60} min entre llenados, ${nuevas.rellenado.rellenados_dia_max} al día`;
+    try {
+      anotarEvento(estacion.id, {
+        tipo: "funciones",
+        gravedad: "info",
+        mensaje: `Cambiado desde la web: ${resumen}`,
+        datos: { grupo, anterior: actuales[grupo], nuevo: nuevas[grupo] },
+      });
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el cambio de funciones: ${(e as Error).message}`);
+    }
+    revalidarPaneles();
+    return { ok: true, mensaje: `Guardado en «${estacion.nombre}»: ${resumen}. Se aplica ya, sin reiniciar.`, errores: [], funciones: nuevas, marca: Date.now() };
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      if (e.codigo === "funcion_invalida") return fallo(`La estación ha rechazado el cambio: ${e.message}`, e.detalles);
+      return fallo(`No se ha podido cambiar ${NOMBRE_GRUPO[grupo]}: ${e.message}. La estación sigue como estaba.`);
+    }
+    console.error(e);
+    return fallo("No se ha cambiado nada por un error de la web.");
+  }
+}
+
+export interface EstadoAccionRearme {
+  ok: boolean;
+  mensaje: string;
+  rellenado?: EstadoRellenado;
+  marca: number;
+}
+
+/**
+ * Rearma la bomba de rellenado bloqueada (`POST /api/rellenado/rearmar`). Antes mira el estado
+ * de la estación: sin flotador activado no se rearma (la bomba no se encendería y no se ve el
+ * nivel), y si no está bloqueada no hace nada. Deja un evento con la causa del bloqueo.
+ */
+export async function rearmarBomba(_previo: EstadoAccionRearme | null, datos: FormData): Promise<EstadoAccionRearme> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string, rellenado?: EstadoRellenado): EstadoAccionRearme => ({
+    ok,
+    mensaje,
+    ...(rellenado ? { rellenado } : {}),
+    marca: Date.now(),
+  });
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `No se ha rearmado: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.rellenado)) {
+    return respuesta(false, "El firmware de esta estación no tiene bomba de rellenado: actualízalo.");
+  }
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    // El flotador primero: sin él la bomba no se enciende y nadie vería el nivel.
+    const estado = await cliente.estado();
+    if (!estado.rellenado) return respuesta(false, "No se ha rearmado: la caja no tiene una bomba de rellenado montada.");
+    const deposito = estado.sensores.deposito;
+    if (!deposito?.instalado) {
+      return respuesta(
+        false,
+        "No se ha rearmado: el flotador del depósito no está activado (Instalación). Sin él la bomba no se enciende; actívalo y comprueba que lee bien antes de rearmar.",
+      );
+    }
+    if (estado.rellenado.estado !== "bloqueada") {
+      return respuesta(true, `La bomba de «${estacion.nombre}» no está bloqueada: no hay nada que rearmar.`, estado.rellenado);
+    }
+    const causa = estado.rellenado.causa;
+    const rellenado = await cliente.rearmarRellenado();
+    try {
+      anotarEvento(estacion.id, {
+        tipo: "rellenado_rearme",
+        gravedad: "aviso",
+        mensaje: `Bomba de rellenado rearmada desde la web (estaba bloqueada: ${textoCausaBloqueo(causa)})`,
+        datos: { causa, flotador_con_agua: deposito.ok },
+      });
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el rearme de la bomba: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    const espera = rellenado.espera_s > 0 ? ` Espera ${Math.ceil(rellenado.espera_s / 60)} min desde el bloqueo antes de volver a llenar.` : "";
+    return respuesta(
+      true,
+      deposito.ok === false
+        ? `Bomba de «${estacion.nombre}» rearmada. El flotador dice que falta agua: volverá a llenar en cuanto pueda; vigílala.${espera}`
+        : `Bomba de «${estacion.nombre}» rearmada: llenará la próxima vez que el flotador diga que falta agua.${espera}`,
+      rellenado,
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) return respuesta(false, `No se ha podido rearmar: ${e.message}. La bomba sigue bloqueada.`);
+    console.error(e);
+    return respuesta(false, "No se ha rearmado por un error de la web.");
+  }
 }

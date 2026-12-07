@@ -111,7 +111,8 @@ export function BloqueEsquema({ datos, vista, zona }: { datos: DatosPlaca; vista
       ayuda={
         <Ayuda larga vista={vista}>
           El cableado de esta estación tal como está montada: solo las salidas y los sensores que tiene, cada salida
-          con su pin y con un MOSFET o, si es activa a nivel bajo, un relé. Encima va lo que hace ahora cada cosa.
+          con su pin y con lo que la conmuta (un MOSFET, un módulo de relé o un SSR, según lo declarado en
+          «Qué conmuta cada salida»). Encima va lo que hace ahora cada cosa.
           Señala un cable o un componente y se resalta su fila en la tabla de debajo, y al revés; con el teclado,
           entra en el dibujo y recórrelo con las flechas (Intro lleva a la fila; Escape lo suelta). El archivo que se
           descarga lleva el cableado, sin el estado.
@@ -128,7 +129,10 @@ export function BloqueEsquema({ datos, vista, zona }: { datos: DatosPlaca; vista
           <Discrepancias lista={discrepancias(datos)} />
           {dibujo.supuestos.length > 0 ? (
             <NoDisponible data-supuestos>
-              Sin la ficha de la placa, el esquema sale de su último estado: {dibujo.supuestos.join("; ")}.
+              {datos.placa.ficha
+                ? "Lo que el esquema supone: "
+                : "Sin la ficha de la placa, el esquema sale de su último estado: "}
+              {dibujo.supuestos.join("; ")}.
             </NoDisponible>
           ) : null}
           {dibujo.pinesPropios.length > 0 ? (

@@ -7,7 +7,8 @@
 import { revalidatePath } from "next/cache";
 import { CAUDAL_MAXIMO_ML_H, POTENCIA_MAXIMA_W, PRECIO_MAXIMO_KWH, consumoVacio, esAtomizador, leerPositivo } from "@/lib/actividad";
 import { guardarConsumo, guardarPrecioKwh } from "@/lib/actividad-datos";
-import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
+import { esFuncionConocida, idSalidaValido } from "@/lib/api-estacion/composicion";
+import { IDS_ACTUADOR, nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
 import { buscarEstacion } from "@/lib/estaciones";
 import { exigirSesion } from "@/lib/sesion-servidor";
 
@@ -30,7 +31,11 @@ function revalidar() {
   revalidatePath("/informes");
 }
 
-/** Guarda la potencia (W) de cada salida y el caudal (ml/h) de los atomizadores. Todo o nada. */
+/**
+ * Guarda la potencia (W) de cada salida y el caudal (ml/h) de los atomizadores. Todo o nada.
+ * Las salidas añadidas llegan en `extra` (su id) con su función en `funcion_<id>`: solo las
+ * de humedad llevan caudal.
+ */
 export async function guardarConsumoSalidas(_previo: EstadoAccionConsumo | null, datos: FormData): Promise<EstadoAccionConsumo> {
   await exigirSesion();
   const id = Number(datos.get("estacion_id"));
@@ -38,20 +43,27 @@ export async function guardarConsumoSalidas(_previo: EstadoAccionConsumo | null,
   if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
   const consumo = consumoVacio();
   const errores: { campo: string; mensaje: string }[] = [];
-  for (const salida of IDS_ACTUADOR) {
-    const nombre = NOMBRES_ACTUADOR[salida];
+  const funciones: Record<string, FuncionSalida | null> = {};
+  const extras = [...new Set(datos.getAll("extra").map(String))].filter(idSalidaValido);
+  for (const id of extras) {
+    const funcion = String(datos.get(`funcion_${id}`) ?? "");
+    funciones[id] = esFuncionConocida(funcion) ? funcion : null;
+    consumo[id] = { potencia_w: null, caudal_ml_h: null };
+  }
+  for (const salida of [...IDS_ACTUADOR, ...extras]) {
+    const nombre = nombreSalida(salida);
     const potencia = leerPositivo(String(datos.get(`potencia_${salida}`) ?? ""), POTENCIA_MAXIMA_W, `Potencia de ${nombre}`);
-    if (potencia.ok) consumo[salida].potencia_w = potencia.valor;
+    if (potencia.ok) consumo[salida]!.potencia_w = potencia.valor;
     else errores.push({ campo: `potencia_${salida}`, mensaje: potencia.mensaje });
-    if (esAtomizador(salida)) {
+    if (esAtomizador(salida, funciones[salida])) {
       const caudal = leerPositivo(String(datos.get(`caudal_${salida}`) ?? ""), CAUDAL_MAXIMO_ML_H, `Caudal de ${nombre}`);
-      if (caudal.ok) consumo[salida].caudal_ml_h = caudal.valor;
+      if (caudal.ok) consumo[salida]!.caudal_ml_h = caudal.valor;
       else errores.push({ campo: `caudal_${salida}`, mensaje: caudal.mensaje });
     }
   }
   if (errores.length > 0) return respuesta(false, "Revisa los campos marcados; no se ha guardado nada.", errores);
   try {
-    if (!guardarConsumo(estacion.id, consumo)) return respuesta(false, "Esa estación ya no está dada de alta.");
+    if (!guardarConsumo(estacion.id, consumo, undefined, funciones)) return respuesta(false, "Esa estación ya no está dada de alta.");
   } catch (e) {
     console.error(`[setops] No se ha podido guardar el consumo: ${(e as Error).message}`);
     return respuesta(false, "No se ha guardado nada por un error de la web.");

@@ -1,0 +1,94 @@
+/* 4. Componentes · «Qué conmuta cada salida» (formularios-instalacion.tsx): una ficha por
+   salida con la pieza que la conmuta y su polaridad, y los avisos de lo sin declarar. */
+
+.salidas-composicion {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.salida-composicion {
+  display: grid;
+  gap: var(--espacio-3);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  max-width: 44rem;
+}
+
+.salida-composicion.cambiado {
+  border-color: var(--ambar);
+  background: var(--ambar-claro);
+}
+
+.salida-composicion .campo {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.notas-pieza {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.aviso-composicion {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  margin: 0;
+  max-width: 44rem;
+}
+
+.aviso-composicion.grave {
+  background: var(--rojo-claro);
+  color: var(--rojo);
+  border-left-color: var(--rojo);
+}
+
+/* Subsección «Composición» (seccion-composicion.tsx y formulario-composicion.tsx): la salida
+   que se va a quitar, los errores de la validación espejo, las tablas de salidas y sensores
+   y el historial de cambios. */
+
+.salida-composicion.quitada {
+  border-style: dashed;
+  border-color: var(--rojo);
+  background: var(--rojo-claro);
+}
+
+.salida-composicion .campos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
+.errores-composicion {
+  margin: 0;
+  padding: var(--espacio-3) var(--espacio-4) var(--espacio-3) var(--espacio-6);
+  border-left: 4px solid var(--rojo);
+  background: var(--rojo-claro);
+  border-radius: var(--radio-pequeno);
+  max-width: 44rem;
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.tabla-composicion {
+  display: grid;
+  gap: var(--espacio-4);
+  margin-bottom: var(--espacio-4);
+}
+
+.lista-cambios-composicion {
+  margin: 0;
+  padding-left: var(--espacio-5);
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.lista-cambios-composicion li[data-probado="no"][data-origen="estacion"] {
+  border-left: 3px solid var(--ambar);
+  padding-left: var(--espacio-2);
+}

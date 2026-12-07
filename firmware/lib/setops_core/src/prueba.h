@@ -11,20 +11,41 @@
 #include <stdint.h>
 
 #include "estado.h"
+#include "funcion.h"
 
 namespace setops {
 
-enum class Actuador { Ninguno, AtomizadorA, AtomizadorB, Ventilador, Calentador };
+// Una salida de la estación por su posición en la composición (composicion.h): 0 a 3 las
+// cuatro de siempre, con nombre, y de SALIDAS_FIJAS a MAX_SALIDAS - 1 las añadidas
+// (actuador_de_indice()). Ninguno es «ninguna salida».
+enum class Actuador : int8_t {
+  Ninguno = -1,
+  AtomizadorA = 0,
+  AtomizadorB = 1,
+  Ventilador = 2,
+  Calentador = 3,
+};
 
-// El id de docs/api.md («atomizador_a»...); nullptr para Ninguno.
+// La salida en esa posición; Ninguno si no es una posición válida.
+constexpr Actuador actuador_de_indice(int indice) {
+  return indice >= 0 && indice < MAX_SALIDAS ? static_cast<Actuador>(indice) : Actuador::Ninguno;
+}
+// La posición de esa salida; -1 para Ninguno.
+constexpr int indice_de(Actuador actuador) { return static_cast<int>(actuador); }
+// Si es una de las cuatro de siempre.
+constexpr bool es_fija(Actuador actuador) {
+  return indice_de(actuador) >= 0 && indice_de(actuador) < SALIDAS_FIJAS;
+}
+
+// El id de docs/api.md de las cuatro de siempre («atomizador_a»...); nullptr para Ninguno y
+// para las añadidas, cuyo id está en la composición.
 const char* id_actuador(Actuador actuador);
-// El actuador con ese id; Ninguno si no existe.
+// La de siempre con ese id; Ninguno si no es ninguna de las cuatro.
 Actuador actuador_por_id(const char* id);
 
-// Segundos encendido que admite una prueba, sumando todas sus repeticiones: lo que
-// calienta o moja, la mitad que el ventilador.
-constexpr uint32_t PRUEBA_MAXIMA_VENTILADOR_S = 10;
-constexpr uint32_t PRUEBA_MAXIMA_OTROS_S = 5;
+// Segundos encendido que admite una prueba, sumando todas sus repeticiones, según la función
+// de la salida (funcion.h): lo que calienta o moja, la mitad que un ventilador. Para las
+// cuatro de siempre se sabe por la posición; para una añadida sin su función, 0.
 uint32_t prueba_maxima_s(Actuador actuador);
 // Veces que se enciende en una prueba (parpadeo), con este tiempo apagado entre dos.
 constexpr uint32_t PRUEBA_REPETICIONES_MAXIMAS = 3;
@@ -35,6 +56,8 @@ constexpr uint32_t PRUEBA_ESPERA_S = 60;
 // true si esa duración y esas repeticiones valen para ese actuador: de 1 s en adelante,
 // de 1 a PRUEBA_REPETICIONES_MAXIMAS veces y sin pasar en total de prueba_maxima_s().
 bool prueba_valida(Actuador actuador, uint32_t duracion_s, uint32_t repeticiones);
+// Lo mismo para una salida de esa función.
+bool prueba_valida(Funcion funcion, uint32_t duracion_s, uint32_t repeticiones);
 
 enum class ResultadoPrueba {
   Aceptada,
@@ -53,6 +76,10 @@ class PruebaSalidas {
   // no se desbordan. Solo empieza la prueba si devuelve Aceptada.
   ResultadoPrueba pedir(Actuador actuador, uint32_t duracion_s, uint32_t repeticiones,
                         uint64_t ahora_ms, const EstadoActuador& estado, bool en_pausa);
+  // Lo mismo para cualquier salida, también una añadida, con su función (que da el máximo).
+  ResultadoPrueba pedir(Actuador actuador, Funcion funcion, uint32_t duracion_s,
+                        uint32_t repeticiones, uint64_t ahora_ms, const EstadoActuador& estado,
+                        bool en_pausa);
   // La corta ya (empieza una pausa de mantenimiento). La espera cuenta desde aquí.
   void cortar(uint64_t ahora_ms);
 
@@ -67,8 +94,6 @@ class PruebaSalidas {
   uint32_t espera_restante_s(Actuador actuador, uint64_t ahora_ms) const;
 
  private:
-  static constexpr int ACTUADORES = 5;  // con Ninguno, para indexar por el enum
-
   uint64_t total_ms() const;
 
   Actuador actuador_ = Actuador::Ninguno;
@@ -76,8 +101,8 @@ class PruebaSalidas {
   uint32_t duracion_ms_ = 0;
   uint32_t repeticiones_ = 0;
   // Final de la última prueba de cada actuador (previsto o por corte).
-  bool hubo_[ACTUADORES] = {};
-  uint64_t fin_ms_[ACTUADORES] = {};
+  bool hubo_[MAX_SALIDAS] = {};
+  uint64_t fin_ms_[MAX_SALIDAS] = {};
 };
 
 }  // namespace setops

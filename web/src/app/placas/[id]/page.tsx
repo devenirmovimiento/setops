@@ -5,6 +5,7 @@ import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { Ayuda, NoDisponible, Seccion } from "@/app/componentes/compartidos";
 import { FormularioConsumo } from "@/app/componentes/formulario-consumo";
 import { leerConsumo } from "@/lib/actividad-datos";
+import { fotoVista } from "@/lib/composicion";
 import { datosCorreccion } from "@/lib/correccion-sht45";
 import { buscarEstacion } from "@/lib/estaciones";
 import { leerPlaca } from "@/lib/placas";
@@ -50,6 +51,14 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
   // La ficha es una subsección de la estación (la última de sus pestañas): va todo.
   const vista = "profundo" as const;
   const datos = await leerPlaca(estacion);
+  // Las salidas a las que poner consumo: las de la ficha y el estado y, si la placa no
+  // responde, las añadidas de la última composición vista (src/lib/composicion.ts).
+  const salidasConsumo = [
+    ...datos.salidas.map((s) => ({ id: s.id, funcion: s.funcion })),
+    ...Object.entries(fotoVista(estacion.id) ?? {})
+      .filter(([id, f]) => typeof f.funcion === "string" && !datos.salidas.some((s) => s.id === id))
+      .map(([id, f]) => ({ id, funcion: f.funcion as string })),
+  ];
   const zona = zonaHoraria();
   const salud = saludDeLaPlaca(estacion.id, {
     sustratoInstalado: datos.sensores.find((s) => s.id === "sustrato")?.instalado ?? null,
@@ -139,6 +148,7 @@ export default async function FichaDePlaca({ params, searchParams }: Parametros)
           estacionId={estacion.id}
           consumo={leerConsumo(estacion.id)}
           instaladas={Object.fromEntries(datos.salidas.map((s) => [s.id, s.instalada]))}
+          salidas={salidasConsumo}
         />
       </Seccion>
       <BloqueEsquema datos={datos} vista={vista} zona={zona} />

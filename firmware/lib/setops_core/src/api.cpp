@@ -132,6 +132,172 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
   return {200, serializar_ajustes(nuevos), ""};
 }
 
+Respuesta respuesta_composicion(const Entorno& entorno, bool reinicio) {
+  SalidaComposicion salidas[MAX_SALIDAS];
+  if (entorno.salidas_composicion) entorno.salidas_composicion(*entorno.composicion, salidas);
+  JsonDocument documento;
+  JsonObject raiz = documento.to<JsonObject>();
+  composicion_a_json(*entorno.composicion, entorno.ajustes->salidas_activas_bajo, salidas, raiz);
+  if (reinicio) raiz["reinicio"] = true;
+  std::string texto;
+  serializeJson(documento, texto);
+  return {200, texto, ""};
+}
+
+// Cambiar qué conmuta una salida o su polaridad decide qué nivel lleva su pin y si se le
+// aplica PWM: lo mal declarado puede dejar una carga encendida sin que la cubra el tiempo
+// máximo o mandar 25 kHz a un relé. Pide siempre la contraseña de actualización, como la
+// polaridad en /api/ajustes, y se aplica reiniciando. Repetir lo que ya hay no la pide.
+Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+  Composicion nueva;
+  uint8_t activas_bajo = 0;
+  std::vector<DetalleError> errores;
+  if (!combinar_composicion(*entorno.composicion, entorno.ajustes->salidas_activas_bajo,
+                            documento.as<JsonObjectConst>(), nueva, activas_bajo, errores)) {
+    return respuesta_error(422, "composicion_invalida",
+                           "Hay datos de la composición que no valen; no se ha cambiado nada",
+                           errores);
+  }
+  // La bomba de rellenado se para con el flotador: sin él no se monta (y si luego se quita el
+  // ajuste, no enciende y lo dice en `fallos`).
+  if (!entorno.ajustes->deposito_sensor) {
+    for (int i = SALIDAS_FIJAS; i < nueva.cuantas; i++) {
+      const SalidaConfigurada& s = nueva.salidas[i];
+      if (s.funcion != Funcion::Rellenado || !s.instalada) continue;
+      // Una que ya estaba montada no se rechaza: el PUT no la toca.
+      int antes = indice_salida(*entorno.composicion, s.id);
+      if (antes >= 0 && entorno.composicion->salidas[antes].funcion == Funcion::Rellenado &&
+          entorno.composicion->salidas[antes].instalada) {
+        continue;
+      }
+      errores.push_back({"salidas." + s.id + ".funcion",
+                         "la bomba de rellenado necesita el flotador del depósito: activa "
+                         "deposito_sensor en /api/ajustes"});
+    }
+    if (!errores.empty()) {
+      return respuesta_error(422, "composicion_invalida",
+                             "Hay datos de la composición que no valen; no se ha cambiado nada",
+                             errores);
+    }
+  }
+  if (nueva == *entorno.composicion && activas_bajo == entorno.ajustes->salidas_activas_bajo &&
+      !entorno.composicion_invalida) {
+    return respuesta_composicion(entorno, false);
+  }
+  if (entorno.clave_actualizacion.empty()) {
+    return respuesta_error(403, "composicion_protegida",
+                           "Esta estación no tiene contraseña de actualización: ponle una en el "
+                           "portal para poder cambiar qué conmuta cada salida. No se ha cambiado "
+                           "nada");
+  }
+  std::string clave;
+  bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
+  bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
+  if (!hay_clave || !coincide) {
+    Respuesta respuesta = respuesta_error(
+        401, "no_autorizado",
+        "Cambiar la composición pide la contraseña de actualización: falta o no es correcta; no "
+        "se ha cambiado nada");
+    respuesta.autenticar = "Bearer";
+    return respuesta;
+  }
+  if (!entorno.guardar_composicion || !entorno.guardar_composicion(nueva, activas_bajo)) {
+    return respuesta_error(500, "error_interno",
+                           "No se pudo guardar la composición; sigue la anterior");
+  }
+  *entorno.composicion = nueva;
+  entorno.ajustes->salidas_activas_bajo = activas_bajo;
+  entorno.composicion_invalida = false;
+  return respuesta_composicion(entorno, true);
+}
+
+Respuesta respuesta_hora(const Entorno& entorno) {
+  JsonDocument documento;
+  hora_a_json(*entorno.hora, entorno.reloj_s(), documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
+// PUT /api/hora. La pone la web (la red de las estaciones no inicia conexiones): no se guarda
+// en la NVS, vive hasta el siguiente reinicio.
+Respuesta cambiar_hora(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+  int64_t epoch_s = 0;
+  int desfase_min = 0;
+  CambioHora cambio;
+  std::vector<DetalleError> errores;
+  if (!leer_hora(documento.as<JsonObjectConst>(), epoch_s, desfase_min, cambio, errores)) {
+    return respuesta_error(422, "hora_invalida", "La hora no vale; la placa sigue con la que tenía",
+                           errores);
+  }
+  entorno.hora->poner(epoch_s, desfase_min, cambio, entorno.reloj_s());
+  return respuesta_hora(entorno);
+}
+
+// PUT /api/funciones: parcial, todo o nada, primero se guarda y luego se usa. Sin reinicio.
+Respuesta cambiar_funciones(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+  Funciones nuevas;
+  std::vector<DetalleError> errores;
+  if (!combinar_funciones(*entorno.funciones, documento.as<JsonObjectConst>(), *entorno.consignas,
+                          nuevas, errores)) {
+    return respuesta_error(422, "funcion_invalida",
+                           "Hay parámetros que no valen; no se ha cambiado nada", errores);
+  }
+  if (nuevas != *entorno.funciones) {
+    if (!entorno.guardar_funciones || !entorno.guardar_funciones(nuevas)) {
+      return respuesta_error(500, "error_interno",
+                             "No se pudieron guardar los parámetros; siguen los anteriores");
+    }
+    *entorno.funciones = nuevas;
+  }
+  return {200, serializar_funciones(*entorno.funciones), ""};
+}
+
+Respuesta respuesta_rellenado(const Instantanea& foto) {
+  JsonDocument documento;
+  rellenado_a_json(foto.rellenado, foto.uptime_s, foto.rellenado_pausa_s,
+                   documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
+// POST /api/rellenado/rearmar: una persona ha mirado el depósito y deja que la bomba vuelva a
+// llenar. Sin cuerpo (o con `{}`). Rearmar una que no está bloqueada no es un error.
+Respuesta rearmar_rellenado(const Peticion& peticion, Entorno& entorno) {
+  if (!peticion.cuerpo.empty()) {
+    JsonDocument documento;
+    Respuesta error;
+    if (!leer_objeto_json(peticion, documento, error)) return error;
+    std::vector<DetalleError> errores;
+    for (JsonPairConst par : documento.as<JsonObjectConst>()) {
+      errores.push_back({par.key().c_str(), "campo desconocido"});
+    }
+    if (!errores.empty()) {
+      return respuesta_error(422, "rearme_invalido", "El rearme no lleva datos; no se ha cambiado nada",
+                             errores);
+    }
+  }
+  Instantanea foto = entorno.instantanea();
+  if (!foto.hay_rellenado) {
+    return respuesta_error(409, "sin_rellenado",
+                           "Esta caja no tiene bomba de rellenado montada");
+  }
+  if (foto.rellenado.bloqueada()) {
+    if (!entorno.rearmar_rellenado || !entorno.rearmar_rellenado()) {
+      return respuesta_error(500, "error_interno",
+                             "No se pudo guardar el rearme; la bomba sigue bloqueada");
+    }
+    foto = entorno.instantanea();
+  }
+  return respuesta_rellenado(foto);
+}
+
 // Lee `referencia_ppm` del cuerpo: obligatorio, entero y dentro de rango. Cualquier otro
 // campo es un error, como en las consignas: una errata no pasa por buena.
 bool leer_referencia_co2(JsonObjectConst cuerpo, int& referencia_ppm,
@@ -384,24 +550,64 @@ bool leer_entero(JsonVariantConst valor, const char* campo, uint32_t minimo, uin
   return true;
 }
 
+// Una salida de la estación tal como la ve /api/estado: las cuatro de siempre y las añadidas
+// de la composición del arranque.
+struct SalidaProbada {
+  Actuador actuador = Actuador::Ninguno;
+  Funcion funcion = Funcion::Humedad;
+  const char* id = nullptr;
+  const EstadoActuador* estado = nullptr;
+};
+
+bool buscar_salida(const Instantanea& foto, const char* id, SalidaProbada& salida) {
+  if (id == nullptr) return false;
+  Actuador fija = actuador_por_id(id);
+  if (fija != Actuador::Ninguno) {
+    const EstadoActuador* estados[SALIDAS_FIJAS] = {&foto.atomizador_a, &foto.atomizador_b,
+                                                    &foto.ventilador, &foto.calentador};
+    salida.actuador = fija;
+    salida.funcion = FUNCIONES_FIJAS[indice_de(fija)];
+    salida.id = id_actuador(fija);
+    salida.estado = estados[indice_de(fija)];
+    return true;
+  }
+  for (int i = 0; i < foto.cuantas_extras && i < MAX_EXTRAS; i++) {
+    const ActuadorExtra& extra = foto.extras[i];
+    if (extra.id == nullptr || std::strcmp(extra.id, id) != 0) continue;
+    salida.actuador = actuador_de_indice(SALIDAS_FIJAS + i);
+    salida.funcion = extra.funcion;
+    salida.id = extra.id;
+    salida.estado = &extra.estado;
+    return true;
+  }
+  return false;
+}
+
 // Lee el cuerpo de POST /api/prueba: `actuador` y `duracion_s` obligatorios,
-// `repeticiones` opcional (1 si falta) y ningún otro campo.
-bool leer_prueba(JsonObjectConst cuerpo, Actuador& actuador, uint32_t& duracion_s,
-                 uint32_t& repeticiones, std::vector<DetalleError>& errores) {
+// `repeticiones` opcional (1 si falta) y ningún otro campo. `actuador` es el id de una de
+// las salidas de `foto`.
+bool leer_prueba(JsonObjectConst cuerpo, const Instantanea& foto, SalidaProbada& salida,
+                 uint32_t& duracion_s, uint32_t& repeticiones, std::vector<DetalleError>& errores) {
   bool hay_actuador = false;
+  bool hay_salida = false;
   bool hay_duracion = false;
   bool duracion_leida = false;
   bool repeticiones_leidas = true;
   JsonVariantConst valor_duracion;
-  actuador = Actuador::Ninguno;
   repeticiones = 1;
   for (JsonPairConst par : cuerpo) {
     const char* campo = par.key().c_str();
     if (std::strcmp(campo, "actuador") == 0) {
       hay_actuador = true;
-      if (par.value().is<const char*>()) actuador = actuador_por_id(par.value().as<const char*>());
-      if (actuador == Actuador::Ninguno) {
-        errores.push_back({"actuador", "debe ser atomizador_a, atomizador_b, ventilador o calentador"});
+      if (par.value().is<const char*>()) {
+        hay_salida = buscar_salida(foto, par.value().as<const char*>(), salida);
+      }
+      if (!hay_salida) {
+        std::string ids = "atomizador_a, atomizador_b, ventilador";
+        for (int i = 0; i < foto.cuantas_extras && i < MAX_EXTRAS; i++) {
+          if (foto.extras[i].id != nullptr) ids += std::string(", ") + foto.extras[i].id;
+        }
+        errores.push_back({"actuador", "debe ser " + ids + " o calentador"});
       }
     } else if (std::strcmp(campo, "duracion_s") == 0) {
       hay_duracion = true;
@@ -419,24 +625,15 @@ bool leer_prueba(JsonObjectConst cuerpo, Actuador& actuador, uint32_t& duracion_
   } else {
     // Sin saber el actuador, el rango más ancho: el entero se comprueba igual.
     uint32_t maximo_s =
-        actuador == Actuador::Ninguno ? PRUEBA_MAXIMA_VENTILADOR_S : prueba_maxima_s(actuador);
+        hay_salida ? prueba_maxima_funcion_s(salida.funcion) : PRUEBA_MAXIMA_VENTILADOR_S;
     duracion_leida = leer_entero(valor_duracion, "duracion_s", 1, maximo_s, duracion_s, errores);
   }
-  if (actuador != Actuador::Ninguno && duracion_leida && repeticiones_leidas &&
-      !prueba_valida(actuador, duracion_s, repeticiones)) {
+  if (hay_salida && duracion_leida && repeticiones_leidas &&
+      !prueba_valida(salida.funcion, duracion_s, repeticiones)) {
     errores.push_back({"repeticiones", "duracion_s por repeticiones no puede pasar de " +
-                                           std::to_string(prueba_maxima_s(actuador))});
+                                           std::to_string(prueba_maxima_funcion_s(salida.funcion))});
   }
   return errores.empty();
-}
-
-const EstadoActuador& estado_de(const Instantanea& foto, Actuador actuador) {
-  switch (actuador) {
-    case Actuador::AtomizadorB: return foto.atomizador_b;
-    case Actuador::Ventilador: return foto.ventilador;
-    case Actuador::Calentador: return foto.calentador;
-    default: return foto.atomizador_a;
-  }
 }
 
 // POST /api/prueba. Pide siempre la contraseña de actualización, antes de mirar el
@@ -463,29 +660,35 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
   Respuesta error;
   if (!leer_objeto_json(peticion, documento, error)) return error;
 
-  Actuador actuador = Actuador::Ninguno;
+  // Fuera de servicio sí se puede probar (capacidad `prueba_fuera_de_servicio`): es cuando
+  // se comprueba el cableado de una caja montada y sin usar.
+  Instantanea foto = entorno.instantanea();
+  SalidaProbada salida;
   uint32_t duracion_s = 0;
   uint32_t repeticiones = 1;
   std::vector<DetalleError> errores;
-  if (!leer_prueba(documento.as<JsonObjectConst>(), actuador, duracion_s, repeticiones, errores)) {
+  if (!leer_prueba(documento.as<JsonObjectConst>(), foto, salida, duracion_s, repeticiones,
+                   errores)) {
     return respuesta_error(422, "prueba_invalida",
                            "La prueba no vale; no se ha encendido nada", errores);
   }
 
-  // Fuera de servicio sí se puede probar (capacidad `prueba_fuera_de_servicio`): es cuando
-  // se comprueba el cableado de una caja montada y sin usar.
-  Instantanea foto = entorno.instantanea();
   // El sensor de nivel manda también sobre la prueba: un atomizador no se enciende en seco
   // ni unos segundos. Sin sensor (o para probar el cableado sin agua), se desactiva el
   // ajuste `deposito_sensor`.
-  if (foto.deposito_instalado && foto.deposito_sin_agua &&
-      (actuador == Actuador::AtomizadorA || actuador == Actuador::AtomizadorB)) {
+  if (foto.deposito_instalado && foto.deposito_sin_agua && salida.funcion == Funcion::Humedad) {
     return respuesta_error(409, "sin_agua",
                            "El flotador no detecta agua en el depósito; no se ha encendido nada");
   }
+  // La bomba de rellenado bloqueada no se prueba: primero hay que mirar el depósito y rearmarla.
+  if (salida.funcion == Funcion::Rellenado && foto.hay_rellenado && foto.rellenado.bloqueada()) {
+    return respuesta_error(409, "rellenado_bloqueado",
+                           "La bomba de rellenado está bloqueada; revisa el depósito y rearmala "
+                           "antes de probarla. No se ha encendido nada");
+  }
   uint64_t ahora_ms = entorno.reloj_ms();
-  switch (entorno.prueba->pedir(actuador, duracion_s, repeticiones, ahora_ms,
-                                estado_de(foto, actuador), foto.pausa_activa)) {
+  switch (entorno.prueba->pedir(salida.actuador, salida.funcion, duracion_s, repeticiones,
+                                ahora_ms, *salida.estado, foto.pausa_activa)) {
     case ResultadoPrueba::Aceptada: break;
     case ResultadoPrueba::Invalida:
       return respuesta_error(422, "prueba_invalida", "La prueba no vale; no se ha encendido nada");
@@ -501,16 +704,15 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
       return respuesta_error(
           409, "bloqueado",
           "Ese actuador está en pausa de seguridad; faltan " +
-              std::to_string(estado_de(foto, actuador).bloqueo_restante_s) + " s");
+              std::to_string(salida.estado->bloqueo_restante_s) + " s");
     case ResultadoPrueba::Espera:
       return respuesta_error(
           409, "espera",
           "Hay que esperar entre dos pruebas del mismo actuador; faltan " +
-              std::to_string(entorno.prueba->espera_restante_s(actuador, ahora_ms)) + " s");
+              std::to_string(entorno.prueba->espera_restante_s(salida.actuador, ahora_ms)) + " s");
   }
   JsonDocument respuesta;
-  prueba_a_json(id_actuador(actuador), entorno.prueba->restante_s(ahora_ms),
-                respuesta.to<JsonObject>());
+  prueba_a_json(salida.id, entorno.prueba->restante_s(ahora_ms), respuesta.to<JsonObject>());
   return {200, serializar(respuesta), ""};
 }
 
@@ -557,7 +759,10 @@ Respuesta historial(const Peticion& peticion, const Entorno& entorno) {
                            "Hay parámetros de la consulta que no valen", errores);
   }
   if (limite > LIMITE_HISTORIAL) limite = LIMITE_HISTORIAL;
-  return {200, serializar_historial(*entorno.historial, entorno.reloj_s(), desde_s, limite), ""};
+  return {200,
+          serializar_historial(*entorno.historial, entorno.reloj_s(), desde_s, limite,
+                               entorno.columnas_extra),
+          ""};
 }
 
 }  // namespace
@@ -580,6 +785,10 @@ Respuesta respuesta_error(int codigo_http, const char* codigo, const std::string
 std::string capacidades_txt() {
   std::string texto;
   for (const char* nombre : CAPACIDADES) {
+    size_t largo = texto.size() + (texto.empty() ? 0 : 1) + std::strlen(nombre);
+    // Una cadena de un registro TXT no pasa de 255 bytes con su clave: las que no caben se
+    // quedan fuera (la lista completa está siempre en /api/info).
+    if (largo > TXT_CAPACIDADES_MAXIMO) break;
     if (!texto.empty()) texto += ',';
     texto += nombre;
   }
@@ -589,9 +798,12 @@ std::string capacidades_txt() {
 bool es_escritura(const std::string& metodo, const std::string& ruta) {
   if (metodo == "PUT") {
     return ruta == "/api/consignas" || ruta == "/api/ajustes" || ruta == "/api/servicio" ||
-           ruta == "/api/nombre";
+           ruta == "/api/nombre" || ruta == "/api/hora" || ruta == "/api/funciones";
   }
-  if (metodo == "POST") return ruta == "/api/calibracion/co2" || ruta == "/api/pausa";
+  if (metodo == "POST") {
+    return ruta == "/api/calibracion/co2" || ruta == "/api/pausa" ||
+           ruta == "/api/rellenado/rearmar";
+  }
   if (metodo == "DELETE") return ruta == "/api/pausa";
   return false;
 }
@@ -651,6 +863,37 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     if (metodo == "GET") return {200, serializar_ajustes(*entorno.ajustes), ""};
     if (metodo == "PUT") return cambiar_ajustes(peticion, entorno);
     return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/composicion") {
+    if (entorno.composicion == nullptr || entorno.ajustes == nullptr) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return respuesta_composicion(entorno, false);
+    if (metodo == "PUT") return cambiar_composicion(peticion, entorno);
+    return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/hora") {
+    if (entorno.hora == nullptr || !entorno.reloj_s) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return respuesta_hora(entorno);
+    if (metodo == "PUT") return cambiar_hora(peticion, entorno);
+    return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/funciones") {
+    if (entorno.funciones == nullptr || entorno.consignas == nullptr) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return {200, serializar_funciones(*entorno.funciones), ""};
+    if (metodo == "PUT") return cambiar_funciones(peticion, entorno);
+    return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/rellenado/rearmar") {
+    if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");
+    if (!entorno.instantanea) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    return rearmar_rellenado(peticion, entorno);
   }
   if (ruta == "/api/calibracion/co2") {
     if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");

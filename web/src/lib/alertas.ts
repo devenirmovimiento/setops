@@ -22,10 +22,23 @@
 // en los datos, así que sobreviven a un reinicio de la web. Sin lecturas suficientes no
 // hay veredicto: ni saltan ni se resuelven.
 //
+// Las que dependen de un actuador van por su función, no por su id: el tiempo máximo una y
+// otra vez vale para cualquier salida (con el texto de lo que hace), y el sensor congelado,
+// el CO₂ que no baja y los atomizadores forzados cuentan también las salidas añadidas de
+// humedad, extracción y calor (`actividad_salidas`). Sin salidas añadidas, las consultas son
+// las de siempre.
+//
 // Mantenimiento (gravedad «aviso», clave el tipo): toca rellenar el depósito, cambiar el
 // filtro o los discos, calibrar el CO₂ o limpiar la caja (src/lib/mantenimiento.ts). Sale
 // del uso guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no
 // responda, como mucho una vez por minuto, y se resuelve al apuntar el mantenimiento.
+//
+// Bomba de rellenado bloqueada (`bomba_bloqueada`, grave, sin espera): la bomba agotó su tiempo
+// sin que el flotador dijera agua, pasó de su límite diario o se reinició llenando; no vuelve
+// a llenar hasta que una persona la rearme. Sin hora (`sin_hora`, aviso): la estación lleva un
+// rato sin hora de pared con alguna luz montada, así que la luz está apagada; la web se la pone
+// en cada sondeo, así que si dura es que el `PUT /api/hora` falla. Las dos salen de `fallos` y
+// no se repiten como «fallo de sensor».
 //
 // Con la caja fuera de servicio (`fuera_de_servicio` en /api/estado) no hay alertas de
 // clima (humedad, temperatura, CO₂) ni de actuadores (tiempo máximo, sin efecto): no
@@ -38,13 +51,19 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
-  NOMBRES_ACTUADOR,
+  CODIGO_SIN_FLOTADOR,
+  ORIGEN_HORA,
+  ORIGEN_RELLENADO,
   ORIGEN_SUSTRATO,
   esFalloDeBus,
   fueraDeServicio,
   nombreOrigenFallo,
+  nombreSalida,
   temperaturaSustrato,
+  type FuncionSalida,
 } from "./api-estacion/tipos";
+import { funcionDe } from "./api-estacion/composicion";
+import { sqlFraccionAnadidas, tieneSalidasAnadidas } from "./historico";
 import {
   canalesDesdeEntorno,
   describirErrorCanal,
@@ -63,6 +82,7 @@ import {
   type UmbralesMantenimiento,
 } from "./mantenimiento";
 import type { Conexion, EstadoVivo } from "./recolector";
+import { revisarAntesDeRearmar, textoCausaBloqueo } from "./api-estacion/rellenado";
 
 export type ReglaAlerta =
   | "desconectada"
@@ -79,6 +99,8 @@ export type ReglaAlerta =
   | "wifi_debil"
   | "sustrato_caliente"
   | "atomizadores_forzados"
+  | "bomba_bloqueada"
+  | "sin_hora"
   | "mantenimiento";
 
 export type GravedadAlerta = "aviso" | "grave";
@@ -135,6 +157,10 @@ export interface ConfiguracionAlertas {
   sustratoMs: number | null;
   /** Temperatura del sustrato (°C) por encima de la que se avisa. */
   sustratoC: number;
+  /** Espera de la bomba de rellenado bloqueada. `null` = regla apagada. */
+  bombaMs: number | null;
+  /** Espera de la estación sin hora con luces montadas. `null` = regla apagada. */
+  sinHoraMs: number | null;
 }
 
 export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
@@ -153,6 +179,10 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   atomizadoresVeces: 2,
   sustratoMs: 30 * 60_000,
   sustratoC: 30,
+  // La bomba bloqueada no se arregla sola: se avisa en cuanto se ve.
+  bombaMs: 0,
+  // La web pone la hora en el sondeo siguiente al reinicio: si en 15 min no lo ha conseguido, algo falla.
+  sinHoraMs: 15 * 60_000,
 };
 
 /** Ventana de la regla `reinicios_repetidos`. */
@@ -254,6 +284,8 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     sustratoMs: min("SETOPS_ALERTA_SUSTRATO_MIN", d.sustratoMs),
     // Sin mínimo en cero: en una sala fría el umbral puede ser cualquier temperatura razonable.
     sustratoC: numeroDe(env, "SETOPS_ALERTA_SUSTRATO_C", d.sustratoC, avisos, { minimo: 1 })!,
+    bombaMs: min("SETOPS_ALERTA_BOMBA_MIN", d.bombaMs),
+    sinHoraMs: min("SETOPS_ALERTA_SIN_HORA_MIN", d.sinHoraMs),
   };
   return { config, avisos };
 }
@@ -362,6 +394,24 @@ interface VeredictoMantenimiento {
 /** Lecturas por minuto que hacen falta en una ventana para dar un veredicto. */
 function lecturasNecesarias(ventanaMs: number): number {
   return Math.ceil((ventanaMs / 60_000) * COBERTURA_MINIMA);
+}
+
+/**
+ * Por qué preocupa que una salida llegue una y otra vez a su tiempo máximo, según lo que hace:
+ * lo que regula una variable no consigue llevarla a la consigna; la luz y la recirculación
+ * no se apagan solas.
+ */
+export function porQueTiempoMaximo(funcion: FuncionSalida | null): string {
+  switch (funcion) {
+    case "luz":
+      return "la luz no se apaga a su hora; revisa su horario";
+    case "recirculacion":
+      return "la recirculación no para; revisa su ciclo";
+    case "rellenado":
+      return "la bomba no llena el depósito; revisa el flotador y el agua de reserva";
+    default:
+      return "no consigue llegar a la consigna";
+  }
 }
 
 function mediana(valores: number[]): number {
@@ -492,6 +542,10 @@ export class MotorAlertas {
         return c.wifiMs;
       case "sustrato_caliente":
         return c.sustratoMs;
+      case "bomba_bloqueada":
+        return c.bombaMs;
+      case "sin_hora":
+        return c.sinHoraMs;
       // Sin espera: el umbral ya es de horas o días. Cada tipo sin umbral no da condición.
       case "mantenimiento":
         return 0;
@@ -505,13 +559,16 @@ export class MotorAlertas {
    */
   private sensorCongelado(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
     const ventana = this.config.congeladoMs!;
+    // Cualquier atomizador y cualquier calentador, también los añadidos.
+    const humedadAnadida = tieneSalidasAnadidas(estacionId, "humedad", db) ? `, COALESCE(${sqlFraccionAnadidas("humedad")}, 0)` : "";
+    const calorAnadido = tieneSalidasAnadidas(estacionId, "calor", db) ? `, COALESCE(${sqlFraccionAnadidas("calor")}, 0)` : "";
     const f = db
       .prepare(
         `SELECT COUNT(*) AS n,
                 COUNT(humedad_pct) AS h_n, MIN(humedad_pct) AS h_min, MAX(humedad_pct) AS h_max,
-                MAX(MAX(COALESCE(atomizador_a_on, 0), COALESCE(atomizador_b_on, 0))) AS h_actuador,
+                MAX(MAX(COALESCE(atomizador_a_on, 0), COALESCE(atomizador_b_on, 0)${humedadAnadida})) AS h_actuador,
                 COUNT(temperatura_c) AS t_n, MIN(temperatura_c) AS t_min, MAX(temperatura_c) AS t_max,
-                MAX(COALESCE(calentador_on, 0)) AS t_actuador
+                MAX(${calorAnadido ? `MAX(COALESCE(calentador_on, 0)${calorAnadido})` : "COALESCE(calentador_on, 0)"}) AS t_actuador
            FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ?`,
       )
       .get(estacionId, Math.floor((ahora - ventana) / 1000), Math.floor(ahora / 1000)) as Record<string, number | null>;
@@ -540,10 +597,16 @@ export class MotorAlertas {
    */
   private co2NoBaja(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
     const ventana = this.config.co2NoBajaMs!;
+    // Cualquier ventilador de extracción: el más encendido de cada minuto.
+    const anadidos = tieneSalidasAnadidas(estacionId, "extraccion", db);
+    const ventilador = anadidos
+      ? `MAX(COALESCE(ventilador_on, 0), COALESCE(${sqlFraccionAnadidas("extraccion")}, 0))`
+      : "ventilador_on";
     const filas = db
       .prepare(
-        `SELECT co2_ppm, ventilador_on FROM lecturas
-          WHERE estacion_id = ? AND ts > ? AND ts <= ? AND co2_ppm IS NOT NULL AND ventilador_on IS NOT NULL
+        `SELECT co2_ppm, ${ventilador} AS ventilador_on FROM lecturas
+          WHERE estacion_id = ? AND ts > ? AND ts <= ? AND co2_ppm IS NOT NULL
+            AND ${anadidos ? `(ventilador_on IS NOT NULL OR ${sqlFraccionAnadidas("extraccion")} IS NOT NULL)` : "ventilador_on IS NOT NULL"}
           ORDER BY ts`,
       )
       .all(estacionId, Math.floor((ahora - ventana) / 1000), Math.floor(ahora / 1000)) as { co2_ppm: number; ventilador_on: number }[];
@@ -562,7 +625,9 @@ export class MotorAlertas {
         clave: "",
         gravedad: "aviso",
         titulo: "el CO₂ no baja con el ventilador encendido",
-        mensaje: `El ventilador ha estado encendido el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que el ventilador gire`,
+        mensaje: anadidos
+          ? `Los ventiladores de extracción han estado encendidos el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que los ventiladores giren`
+          : `El ventilador ha estado encendido el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que el ventilador gire`,
         desde: ahora - ventana,
       },
     ];
@@ -578,11 +643,15 @@ export class MotorAlertas {
   private atomizadoresForzados(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
     const ventana_s = VENTANA_ATOMIZADORES_MS / 1000;
     const ahora_s = Math.floor(ahora / 1000);
+    // Todos los atomizadores, también los añadidos: sus minutos se suman.
+    const anadidos = tieneSalidasAnadidas(estacionId, "humedad", db);
     const consulta = db.prepare(
-      `SELECT COUNT(*) AS n, SUM(COALESCE(atomizador_a_on, 0) + COALESCE(atomizador_b_on, 0)) AS minutos,
+      `SELECT COUNT(*) AS n,
+              SUM(COALESCE(atomizador_a_on, 0) + COALESCE(atomizador_b_on, 0)${anadidos ? ` + COALESCE(${sqlFraccionAnadidas("humedad", "SUM")}, 0)` : ""}) AS minutos,
               COUNT(hr_objetivo_pct) AS consigna_n, MIN(hr_objetivo_pct) AS consigna_min, MAX(hr_objetivo_pct) AS consigna_max
          FROM lecturas
-        WHERE estacion_id = ? AND ts > ? AND ts <= ? AND (atomizador_a_on IS NOT NULL OR atomizador_b_on IS NOT NULL)`,
+        WHERE estacion_id = ? AND ts > ? AND ts <= ?
+          AND (atomizador_a_on IS NOT NULL OR atomizador_b_on IS NOT NULL${anadidos ? ` OR ${sqlFraccionAnadidas("humedad")} IS NOT NULL` : ""})`,
     );
     type Tramo = { n: number; minutos: number | null; consigna_n: number; consigna_min: number | null; consigna_max: number | null };
     const tramo = (dias: number) => {
@@ -713,13 +782,15 @@ export class MotorAlertas {
       }
       for (const [actuador, cuantas] of veces) {
         if (cuantas < this.config.tiempoMaximoVeces!) continue;
-        const nombre = NOMBRES_ACTUADOR[actuador] ?? actuador;
+        const nombre = nombreSalida(actuador);
+        // Lo que dice depende de lo que hace la salida (las añadidas, con su función del estado).
+        const funcion = funcionDe(actuador, estado?.actuadores[actuador]?.funcion);
         condiciones.push({
           regla: "tiempo_maximo",
           clave: actuador,
           gravedad: "aviso",
           titulo: `${nombre.toLowerCase()} en tiempo máximo una y otra vez`,
-          mensaje: `${nombre} ha llegado a su tiempo máximo encendido ${cuantas} veces en ${duracion(this.config.tiempoMaximoVentanaMs)}: no consigue llegar a la consigna`,
+          mensaje: `${nombre} ha llegado a su tiempo máximo encendido ${cuantas} veces en ${duracion(this.config.tiempoMaximoVentanaMs)}: ${porQueTiempoMaximo(funcion)}`,
         });
       }
     }
@@ -727,9 +798,11 @@ export class MotorAlertas {
     if (!apagada("fallo_sensor") && hayDatos) {
       evaluadas.add("fallo_sensor");
       for (const f of estado.fallos) {
+        // La bomba bloqueada y la falta de hora tienen su propia regla (abajo).
+        if ((f.sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO) || f.sensor === ORIGEN_HORA) continue;
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
-        // el depósito sin agua de una caja que no se está usando.
-        if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA)) continue;
+        // el depósito sin agua de una caja que no se está usando, ni la bomba sin flotador.
+        if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
         // La sonda del sustrato solo informa: que falle no deja la caja sin control.
         const deSustrato = f.sensor === ORIGEN_SUSTRATO;
         condiciones.push({
@@ -743,6 +816,8 @@ export class MotorAlertas {
               ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
               : f.codigo === CODIGO_SIN_AGUA
                 ? "depósito sin agua"
+              : f.codigo === CODIGO_SIN_FLOTADOR
+                ? "bomba de rellenado sin flotador"
               : esFalloDeBus(f)
                 ? "fallo del bus I²C de los sensores"
                 : `fallo del sensor ${f.sensor.toUpperCase()}`,
@@ -750,6 +825,41 @@ export class MotorAlertas {
           // La estación dice desde cuándo falla: vale aunque la web acabe de arrancar.
           desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
         });
+      }
+    }
+
+    // La bomba de rellenado bloqueada y la caja sin hora con luces montadas: salen de `fallos`.
+    // Fuera de servicio no avisan (ni bombea ni alumbra) y lo activo se resuelve.
+    for (const regla of ["bomba_bloqueada", "sin_hora"] as const) {
+      if (apagada(regla) || !hayDatos) continue;
+      evaluadas.add(regla);
+      if (fuera) continue;
+      for (const f of estado.fallos) {
+        if (regla === "bomba_bloqueada" && f.sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO) {
+          const causa = estado.rellenado?.causa ?? null;
+          condiciones.push({
+            regla,
+            clave: "",
+            gravedad: "grave",
+            titulo: "bomba de rellenado bloqueada",
+            mensaje:
+              `La bomba de rellenado está bloqueada y no volverá a llenar hasta que la rearmes: ${causa ? textoCausaBloqueo(causa) : f.mensaje}. ` +
+              revisarAntesDeRearmar(causa),
+            desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
+          });
+        }
+        if (regla === "sin_hora" && f.sensor === ORIGEN_HORA) {
+          condiciones.push({
+            regla,
+            clave: "",
+            gravedad: "aviso",
+            titulo: "la estación no tiene hora: luz apagada",
+            mensaje:
+              "La placa no tiene hora de pared y sus luces están apagadas. La web se la pone tras cada sondeo: mira el registro de la web (token de la estación, zona SETOPS_TZ)",
+            // La hora se pierde al reiniciar: falta desde el arranque.
+            desde: ahora - estado.uptime_s * 1000,
+          });
+        }
       }
     }
 

@@ -5,8 +5,10 @@
 //   web). Va por lotes de un día con una pausa entre lote y lote, para no bloquear el
 //   servidor aunque haya un año de lecturas.
 // - Retención opcional (`SETOPS_RETENCION_DIAS`): una vez al día borra las filas por minuto
-//   más antiguas que esos días, en tandas pequeñas y solo de horas ya resumidas. Los
-//   agregados horarios no se borran nunca (salvo con la estación).
+//   más antiguas que esos días, en tandas pequeñas y solo de horas ya resumidas. Igual la
+//   actividad por minuto de las salidas añadidas (`actividad_salidas`), solo de las horas
+//   resumidas en `actividad_salidas_hora`. Los agregados horarios no se borran nunca (salvo
+//   con la estación).
 // - Actividad del micelio (src/lib/micelio-datos.ts): en cada pasada, y antes de que la
 //   retención borre nada, se calculan las horas de `micelio_hora` que falten (al principio,
 //   todo el histórico hacia atrás), por lotes como el relleno.
@@ -114,6 +116,28 @@ export async function aplicarRetencion(dias: number, o: OpcionesMantenimiento = 
     for (;;) {
       const n = Number(borrar.run({ estacion: id, corte, tanda: filasPorTanda }).changes);
       borradas += n;
+      if (n < filasPorTanda) break;
+      await pausa();
+    }
+  }
+  // La actividad de las salidas añadidas: lo mismo, con su resumen. No cuenta en `borradas`
+  // (son las mismas lecturas, en otra tabla).
+  const borrarExtras = db.prepare(
+    `DELETE FROM actividad_salidas WHERE rowid IN (
+       SELECT a.rowid FROM actividad_salidas a
+        WHERE a.estacion_id = :estacion AND a.ts < :corte
+          AND EXISTS (SELECT 1 FROM actividad_salidas_hora h
+                       WHERE h.estacion_id = a.estacion_id AND h.salida = a.salida
+                         AND h.hora = (a.ts / ${HORA_S}) * ${HORA_S})
+        ORDER BY a.ts
+        LIMIT :tanda)`,
+  );
+  const conExtras = db
+    .prepare("SELECT DISTINCT estacion_id AS id FROM actividad_salidas WHERE ts < ?")
+    .all(corte) as { id: number }[];
+  for (const { id } of conExtras) {
+    for (;;) {
+      const n = Number(borrarExtras.run({ estacion: id, corte, tanda: filasPorTanda }).changes);
       if (n < filasPorTanda) break;
       await pausa();
     }

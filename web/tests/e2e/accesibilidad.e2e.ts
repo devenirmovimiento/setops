@@ -45,6 +45,9 @@ function pantallas(): string[] {
     "/actividad",
     "/buscar?q=girgola",
     "/cableado",
+    "/cableado?preajuste=con-reles-ky019",
+    // El configurador con un error de pines y una salida añadida.
+    "/cableado?e=1&n=5&p2=25&i4=luz&f4=luz&c4=tira-led-12v&m4=ky-019&p4=13&x3=1",
     "/calendario",
     "/cultivos",
     "/cultivos/comparar",
@@ -60,6 +63,7 @@ function pantallas(): string[] {
     "/estaciones",
     ...PAGINAS_ESTACION.map((p) => rutaPagina(caja1, p.id)),
     `/estaciones/${caja1}/eventos`,
+    `/estaciones/${caja1}/composicion/armado`,
     "/flujo",
     "/graficas",
     "/graficas?panel=configurar",

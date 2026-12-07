@@ -26,9 +26,19 @@ describe("cliente contra el simulador", () => {
     expect(info).toMatchObject({ nombre: "caja1", mac: macDeNombre("caja1"), api: 1 });
   });
 
+  it("lee qué conmuta cada salida, y la ficha de la placa dice lo mismo que usan los pines", async () => {
+    const composicion = await cliente.composicion();
+    const ficha = await cliente.placa();
+    for (const id of ["atomizador_a", "atomizador_b", "ventilador", "calentador"] as const) {
+      expect(ficha.salidas[id].conmutador).toBe(composicion.salidas[id].conmutador);
+      expect(ficha.salidas[id].pwm).toBe(composicion.salidas[id].pwm);
+      expect(ficha.salidas[id].pin).toBe(composicion.salidas[id].pin);
+    }
+  });
+
   it("anuncia sus capacidades en la info y su MAC en el estado", async () => {
     const info = await cliente.info();
-    expect(info.capacidades).toEqual(["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45"]);
+    expect(info.capacidades).toEqual(["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado"]);
     const estado = await cliente.estado();
     expect(estado.mac).toBe(info.mac);
   });

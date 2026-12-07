@@ -12,11 +12,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { ClienteEstacion } from "./api-estacion/cliente";
 import { CAPACIDAD_HISTORIAL, LIMITE_HISTORIAL } from "./api-estacion/historial";
-import { IDS_ACTUADOR, type IdActuador, type MuestraHistorial } from "./api-estacion/tipos";
+import { esIdFijo, type FuncionSalida, type IdActuador, type MuestraHistorial } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { duracion } from "./duracion";
 import { anotarEvento } from "./eventos";
-import { olvidarHistoricoEnCache, rehacerHoras } from "./historico";
+import { guardarActividadExtras, olvidarHistoricoEnCache, rehacerHoras } from "./historico";
 
 /** Valor de `lecturas.origen` en las filas recuperadas del historial de la estación. */
 export const ORIGEN_PLACA = "placa";
@@ -45,9 +45,15 @@ export interface OpcionesRelleno {
   /**
    * Qué actuadores están instalados, del mismo estado. El historial manda `0` en los que
    * no lo están; con esto se guardan vacíos, como en las lecturas normales. Sin ello se
-   * guarda la fracción tal cual.
+   * guarda la fracción tal cual. Vale también para las salidas añadidas (por su id): una
+   * que no está instalada no se guarda.
    */
-  instalados?: Partial<Record<IdActuador, boolean>> | null;
+  instalados?: Partial<Record<string, boolean>> | null;
+  /**
+   * La función de cada salida añadida, del mismo estado: el historial solo trae su id. La
+   * actividad de las añadidas se guarda con ella en `actividad_salidas`.
+   */
+  funciones?: Partial<Record<string, FuncionSalida | null>> | null;
   db?: DatabaseSync;
   /** Reloj en ms, para tests. */
   ahora?: () => number;
@@ -185,6 +191,16 @@ export async function rellenarConHistorial(
             uptime_s: m.uptime_s,
           });
           if (Number(r.changes) === 0) continue;
+          // Las salidas añadidas, con el mismo ts que su fila de `lecturas`.
+          const extras = Object.entries(m.extras ?? {}).filter(([id]) => !esIdFijo(id) && opciones.instalados?.[id] !== false);
+          if (extras.length > 0) {
+            guardarActividadExtras(
+              estacionId,
+              ts,
+              Object.fromEntries(extras.map(([id, f]) => [id, { funcion: opciones.funciones?.[id] ?? null, fraccion: f, carga: null }])),
+              db,
+            );
+          }
           resultado.minutos += 1;
           resultado.desde_s = Math.min(resultado.desde_s ?? ts, ts);
           resultado.hasta_s = Math.max(resultado.hasta_s ?? ts, ts);
@@ -228,11 +244,23 @@ export async function rellenarConHistorial(
   return resultado;
 }
 
-/** Los actuadores instalados según un estado, para `OpcionesRelleno.instalados`. */
-export function instaladosDe(
-  actuadores: Partial<Record<string, { instalado: boolean }>>,
-): Partial<Record<IdActuador, boolean>> {
+/**
+ * Los actuadores instalados según un estado, para `OpcionesRelleno.instalados`: los de
+ * siempre y los añadidos que traiga.
+ */
+export function instaladosDe(actuadores: Partial<Record<string, { instalado: boolean }>>): Partial<Record<string, boolean>> {
   return Object.fromEntries(
-    IDS_ACTUADOR.filter((id) => actuadores[id] !== undefined).map((id) => [id, actuadores[id]!.instalado]),
+    Object.entries(actuadores)
+      .filter((e): e is [string, { instalado: boolean }] => e[1] !== undefined)
+      .map(([id, a]) => [id, a.instalado]),
+  );
+}
+
+/** La función de cada salida añadida de un estado, para `OpcionesRelleno.funciones`. */
+export function funcionesDe(actuadores: Partial<Record<string, { funcion?: FuncionSalida }>>): Record<string, FuncionSalida | null> {
+  return Object.fromEntries(
+    Object.entries(actuadores)
+      .filter(([id, a]) => a !== undefined && !esIdFijo(id))
+      .map(([id, a]) => [id, a!.funcion ?? null]),
   );
 }

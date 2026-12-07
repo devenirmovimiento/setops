@@ -178,8 +178,17 @@ describe("web contra el simulador", () => {
     const registro = await html(rutaPagina(id, "registro"));
     expect(registro).toContain('<section id="eventos"');
     expect((registro.match(/<tr[^>]*data-evento="/g) ?? []).length).toBeLessThanOrEqual(EVENTOS_EN_PANEL);
-    // «Configuración» lleva las plazas.
-    expect(await html(rutaPagina(id, "configuracion"))).toContain('<section id="plazas"');
+    // «Configuración» lleva las plazas, y enlaza a «Composición», que lleva las salidas y los sensores
+    // con su formulario (pines y salidas añadidas, con un firmware que los admite) y los cambios.
+    const configuracion = await html(rutaPagina(id, "configuracion"));
+    expect(configuracion).toContain('<section id="plazas"');
+    expect(configuracion).toContain(`href="/estaciones/${id}/composicion"`);
+    const composicion = await html(rutaPagina(id, "composicion"));
+    expect(composicion).toContain('<section id="piezas"');
+    expect(composicion).toContain('<section id="cambios"');
+    expect(composicion).toContain("data-tabla-composicion");
+    expect(composicion).toContain('name="pin_ventilador"');
+    expect(composicion).toContain("data-salida-nueva");
   });
 
   it("las subsecciones de una caja muestran humedad, CO₂ y temperatura con valores, las cuatro gráficas y todas sus secciones", async () => {
@@ -187,7 +196,7 @@ describe("web contra el simulador", () => {
     const pagina = await panelEntero(id);
     expect(pagina).toContain("<h1>caja1</h1>");
     // Cada sección, en alguna de las subsecciones.
-    for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "diagnostico", "consignas", "nombre", "instalacion", "plazas", "prueba", "firmware", "eventos", "alertas", "quitar"]) {
+    for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "diagnostico", "consignas", "nombre", "instalacion", "plazas", "prueba", "firmware", "piezas", "cambios", "eventos", "alertas", "quitar"]) {
       expect(pagina, seccion).toMatch(new RegExp(`<section id="${seccion}"`));
     }
     // Desde el control, los botones que abren una sección en el panel derecho.
@@ -731,6 +740,72 @@ describe("web contra el simulador", () => {
     expect(archivo.headers.get("content-disposition")).toBe('attachment; filename="esquema-caja2.svg"');
     expect(await archivo.text()).toContain("Esquema de conexión de caja2");
     expect(await html("/cableado")).toContain(`href="/placas/${id}#esquema"`);
+  });
+
+  it("el configurador de /cableado funciona sin JavaScript: preajuste, añadir y quitar, partir de una estación y el «Armado»", async () => {
+    // Sigue las redirecciones como un navegador, y devuelve la ruta final y su HTML.
+    const ir = async (ruta: string): Promise<{ ruta: string; pagina: string }> => {
+      const r = await e.pedir(ruta, { redirect: "manual" });
+      const destino = r.headers.get("location");
+      if (r.status >= 300 && r.status < 400 && destino) {
+        const url = new URL(destino, e.url);
+        return ir(url.pathname + url.search);
+      }
+      expect(r.status, `GET ${ruta}`).toBe(200);
+      return { ruta, pagina: await r.text() };
+    };
+    /** Lo que mandaría el formulario del configurador tal como sale, con un botón pulsado. */
+    const enviar = (pagina: string, boton: Record<string, string> = {}): string => {
+      const form = /<form[^>]*data-configurador[^>]*>([\s\S]*?)<\/form>/.exec(pagina)![1];
+      const q = new URLSearchParams();
+      for (const m of form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/g)) q.set(m[1], m[2]);
+      for (const m of form.matchAll(/<input[^>]*type="checkbox"[^>]*name="([^"]+)" value="([^"]+)"[^>]*checked=""/g)) q.set(m[1], m[2]);
+      for (const m of form.matchAll(/<select[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
+        const elegida = /<option value="([^"]*)" selected=""/.exec(m[2]);
+        if (elegida) q.set(m[1], elegida[1]);
+      }
+      for (const [k, v] of Object.entries(boton)) q.set(k, v);
+      return `/cableado?${q.toString()}`;
+    };
+
+    // El preajuste de las cajas del proyecto: cuatro KY-019, con S, + y −.
+    const ky = await html("/cableado?preajuste=con-reles-ky019");
+    expect(ky).toMatch(/<a[^>]*aria-current="page"[^>]*>Con relés KY-019<\/a>/);
+    expect(ky).toContain("Relé atomizador A · S");
+    expect(ky).toContain('data-material="conmutador-ky-019"');
+    for (const marca of ["data-materiales", "data-presupuesto", "data-conexiones", "data-pasos"]) expect(ky, marca).toContain(marca);
+
+    // Añadir una luz: vuelve a una URL limpia con la salida nueva en el primer GPIO libre.
+    const conLuz = await ir(enviar(ky, { accion: "anadir", nueva: "luz" }));
+    expect(conLuz.ruta).not.toContain("accion=");
+    expect(conLuz.pagina).toContain('data-salida="luz"');
+    expect(conLuz.pagina).toContain("MOSFET luz");
+    expect(conLuz.pagina).not.toMatch(/aria-current="page"[^>]*>Con relés KY-019/);
+    // Un GPIO repetido no deja ver el resultado y lo dice en su campo.
+    const malo = await html(enviar(conLuz.pagina, { p4: "25" }));
+    expect(malo).toContain("data-errores-configurador");
+    expect(malo).toMatch(/id="cfg-p4"[^>]*aria-invalid="true"/);
+    expect(malo).not.toContain("data-pasos");
+    // Quitarla.
+    const sinLuz = await ir(enviar(conLuz.pagina, { accion: "quitar-4" }));
+    expect(sinLuz.pagina).not.toContain('data-salida="luz"');
+
+    // «Partir de mi estación»: su composición, a la URL del configurador.
+    const { id } = e.estaciones.caja1;
+    expect(ky).toContain("data-partir-de-estacion");
+    const deEstacion = await ir(`/cableado?estacion=${id}`);
+    expect(deEstacion.ruta).toMatch(/^\/cableado\?n=\d+&/);
+    expect(deEstacion.pagina).toContain('data-salida="ventilador"');
+    expect((await html("/cableado?estacion=999")).includes("data-error-estacion")).toBe(true);
+
+    // El «Armado» de la estación, enlazado desde su subsección «Composición».
+    const composicion = await html(rutaPagina(id, "composicion"));
+    expect(composicion).toContain(`href="/estaciones/${id}/composicion/armado"`);
+    const armado = await html(`/estaciones/${id}/composicion/armado`);
+    expect(armado).toContain("data-armado-estacion");
+    expect(armado).toContain("Esquema de conexión de caja1");
+    for (const marca of ["data-materiales", "data-conexiones", "data-pasos"]) expect(armado, marca).toContain(marca);
+    expect((await e.pedir("/estaciones/999/composicion/armado")).status).toBe(404);
   });
 
   it("/calendario junta la cosecha y el inicio del cultivo, en mes, semana y agenda", async () => {

@@ -3,6 +3,7 @@
 
 import { normalizarMac, urlBase } from "./direccion";
 import { leerSalidasActivasBajo } from "./ajustes";
+import { esConmutador, idSalidaValido } from "./composicion";
 import { CAMPOS_HISTORIAL } from "./historial";
 import {
   CAPACIDAD_REGISTRO,
@@ -14,7 +15,9 @@ import {
   type Ajustes,
   type AjustesParciales,
   type CalibracionCo2,
+  type CambioComposicion,
   type CambioNombre,
+  type ComposicionEstacion,
   type Consignas,
   type ConsignasParciales,
   type CuerpoError,
@@ -24,7 +27,12 @@ import {
   type EstadoEstacion,
   type FalloSensor,
   type FichaPlaca,
+  type FuncionesEstacion,
+  type FuncionesParciales,
   type HistorialEstacion,
+  type HoraPlaca,
+  type EstadoRellenado,
+  type PeticionHora,
   type InfoEstacion,
   type InfoOta,
   type IdActuador,
@@ -34,6 +42,7 @@ import {
   type Pausa,
   type Prueba,
   type RegistroArranques,
+  type SalidaComposicion,
   type SalidaPlaca,
   type SensorPlaca,
   type Servicio,
@@ -184,6 +193,8 @@ function leerActuador(a: Record<string, unknown>, ruta: string): EstadoActuador 
     bloqueo_restante_s: numero(a, "bloqueo_restante_s", ruta),
   };
   if ("potencia_pct" in a) actuador.potencia_pct = numero(a, "potencia_pct", ruta);
+  // Opcional: solo lo mandan los firmwares con la capacidad `salidas_extra`.
+  if ("funcion" in a && a.funcion !== null) actuador.funcion = texto(a, "funcion", ruta);
   // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
   if ("salida" in a && a.salida !== null) {
     const s = objeto(a, "salida", ruta);
@@ -208,6 +219,41 @@ function leerPrueba(p: Record<string, unknown>, ruta: string): Prueba {
 
 function leerPausa(p: Record<string, unknown>, ruta: string): Pausa {
   return { activa: booleano(p, "activa", ruta), restante_s: numero(p, "restante_s", ruta) };
+}
+
+function leerHora(h: Record<string, unknown>, ruta: string): HoraPlaca {
+  const valida = booleano(h, "valida", ruta);
+  const cambioCrudo = campo(h, "cambio", ruta);
+  let cambio: HoraPlaca["cambio"] = null;
+  if (cambioCrudo !== null) {
+    if (!esObjeto(cambioCrudo)) throw new CampoInvalido(`${ruta}cambio no es un objeto ni null`);
+    cambio = { epoch_s: numero(cambioCrudo, "epoch_s", `${ruta}cambio.`), desfase_min: numero(cambioCrudo, "desfase_min", `${ruta}cambio.`) };
+  }
+  const hora: HoraPlaca = {
+    valida,
+    epoch_s: numeroONulo(h, "epoch_s", ruta),
+    desfase_min: numeroONulo(h, "desfase_min", ruta),
+    minuto_del_dia: numeroONulo(h, "minuto_del_dia", ruta),
+    edad_s: numeroONulo(h, "edad_s", ruta),
+    cambio,
+  };
+  // Con hora, los cuatro números van; sin ella, ninguno.
+  if (valida && (hora.epoch_s === null || hora.desfase_min === null || hora.minuto_del_dia === null || hora.edad_s === null)) {
+    throw new CampoInvalido(`${ruta}valida es true y falta algún dato de la hora`);
+  }
+  return hora;
+}
+
+function leerRellenado(r: Record<string, unknown>, ruta: string): EstadoRellenado {
+  const causa = campo(r, "causa", ruta);
+  if (causa !== null && typeof causa !== "string") throw new CampoInvalido(`${ruta}causa no es un texto ni null`);
+  return {
+    estado: texto(r, "estado", ruta),
+    causa,
+    llenando_s: numero(r, "llenando_s", ruta),
+    llenados_24h: numero(r, "llenados_24h", ruta),
+    espera_s: numero(r, "espera_s", ruta),
+  };
 }
 
 /** Valida `/api/estado` y devuelve solo los campos que conoce la web, con sus tipos. */
@@ -299,6 +345,11 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
     const prueba = "prueba" in v && v.prueba !== null ? leerPrueba(objeto(v, "prueba"), "prueba.") : undefined;
 
+    // Opcionales: `hora` lo mandan siempre los firmwares con la capacidad `hora`; `rellenado`,
+    // los que tienen una bomba montada. Se leen por estar, no por la capacidad.
+    const hora = "hora" in v && v.hora !== null ? leerHora(objeto(v, "hora"), "hora.") : undefined;
+    const rellenado = "rellenado" in v && v.rellenado !== null ? leerRellenado(objeto(v, "rellenado"), "rellenado.") : undefined;
+
     return {
       nombre: texto(v, "nombre"),
       ...(mac ? { mac } : {}),
@@ -344,6 +395,47 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(prueba ? { prueba } : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `fuera_de_servicio`.
       ...("fuera_de_servicio" in v ? { fuera_de_servicio: booleano(v, "fuera_de_servicio") } : {}),
+      ...(hora ? { hora } : {}),
+      ...(rellenado ? { rellenado } : {}),
+    };
+  });
+}
+
+/** Valida la respuesta de `GET` y `PUT /api/hora`. */
+export function comprobarHora(v: unknown): HoraPlaca {
+  return validar("/api/hora", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerHora(v, "");
+  });
+}
+
+/** Valida la respuesta de `POST /api/rellenado/rearmar`. */
+export function comprobarRellenado(v: unknown): EstadoRellenado {
+  return validar("/api/rellenado/rearmar", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerRellenado(v, "");
+  });
+}
+
+/** Valida `GET /api/funciones` (y la respuesta del `PUT`); ignora grupos y campos que no conoce. */
+export function comprobarFunciones(v: unknown): FuncionesEstacion {
+  return validar("/api/funciones", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const luz = objeto(v, "luz");
+    const r = objeto(v, "recirculacion");
+    const b = objeto(v, "rellenado");
+    return {
+      luz: { encender_min: numero(luz, "encender_min", "luz."), apagar_min: numero(luz, "apagar_min", "luz.") },
+      recirculacion: {
+        periodo_s: numero(r, "periodo_s", "recirculacion."),
+        duracion_s: numero(r, "duracion_s", "recirculacion."),
+        con_niebla: booleano(r, "con_niebla", "recirculacion."),
+      },
+      rellenado: {
+        max_s: numero(b, "max_s", "rellenado."),
+        pausa_s: numero(b, "pausa_s", "rellenado."),
+        rellenados_dia_max: numero(b, "rellenados_dia_max", "rellenado."),
+      },
     };
   });
 }
@@ -489,6 +581,11 @@ export function comprobarHistorial(v: unknown): HistorialEstacion {
       columna[nombre] = i;
     }
 
+    const conocidas: readonly string[] = CAMPOS_HISTORIAL;
+    const extras = campos.flatMap((nombre: unknown, i): [number, string][] =>
+      typeof nombre === "string" && !conocidas.includes(nombre) && idSalidaValido(nombre) ? [[i, nombre]] : [],
+    );
+
     const filas = campo(v, "muestras", "");
     if (!Array.isArray(filas)) throw new CampoInvalido("muestras no es una lista");
     let anterior_s = -1;
@@ -525,6 +622,13 @@ export function comprobarHistorial(v: unknown): HistorialEstacion {
           calentador: fraccion("calentador"),
         },
       };
+      // Columnas de las salidas añadidas (capacidad `salidas_extra`): las que no son de la web y
+      // tienen nombre de salida. Una que no sea una fracción se ignora, como cualquier columna
+      // desconocida.
+      for (const [i, nombre] of extras) {
+        const valor: unknown = fila[i];
+        if (typeof valor === "number" && valor >= 0 && valor <= 1) (muestra.extras ??= {})[nombre] = valor;
+      }
       if (muestra.uptime_s <= anterior_s) throw new CampoInvalido(`${ruta}.uptime_s no es posterior al de la fila anterior`);
       anterior_s = muestra.uptime_s;
       return muestra;
@@ -637,7 +741,97 @@ function leerSalidaPlaca(s: Record<string, unknown>, ruta: string): SalidaPlaca 
     activo_bajo: booleano(s, "activo_bajo", ruta),
     pwm: booleano(s, "pwm", ruta),
     canal: canal === null ? null : enteroNoNegativo(canal, `${ruta}canal`),
+    // Opcional: solo lo mandan los firmwares con la capacidad `composicion`.
+    ...("conmutador" in s ? { conmutador: conmutador(s, "conmutador", ruta) } : {}),
+    // Opcional: solo con la capacidad `salidas_extra`.
+    ...("funcion" in s && s.funcion !== null ? { funcion: texto(s, "funcion", ruta) } : {}),
   };
+}
+
+function listaDePines(o: Record<string, unknown>, nombre: string, ruta: string): number[] {
+  const v = campo(o, nombre, ruta);
+  if (!Array.isArray(v)) throw new CampoInvalido(`${ruta}${nombre} no es una lista`);
+  return v.map((p: unknown, i) => pin({ [i]: p }, String(i), `${ruta}${nombre}.`));
+}
+
+/**
+ * Las salidas de un objeto `salidas` (`/api/placa`, `/api/composicion`): las cuatro de siempre,
+ * obligatorias y primero, y detrás las añadidas (capacidad `salidas_extra`) en su orden. Lo
+ * que no tiene id ni forma de salida se ignora, como los actuadores desconocidos del estado.
+ */
+function leerSalidas<T>(salidas: Record<string, unknown>, leer: (s: Record<string, unknown>, ruta: string) => T): Record<string, T> {
+  const leidas: Record<string, T> = {};
+  for (const id of IDS_ACTUADOR) leidas[id] = leer(objeto(salidas, id, "salidas."), `salidas.${id}.`);
+  for (const [id, s] of Object.entries(salidas)) {
+    if (id in leidas || !idSalidaValido(id) || !esObjeto(s)) continue;
+    try {
+      leidas[id] = leer(s, `salidas.${id}.`);
+    } catch (e) {
+      if (!(e instanceof CampoInvalido)) throw e;
+    }
+  }
+  return leidas;
+}
+
+function conmutador(o: Record<string, unknown>, nombre: string, ruta: string) {
+  const v = campo(o, nombre, ruta);
+  if (!esConmutador(v)) throw new CampoInvalido(`${ruta}${nombre} no es sin_declarar, mosfet, rele ni ssr`);
+  return v;
+}
+
+/**
+ * Valida `GET /api/composicion` y la respuesta de su `PUT`: las cuatro salidas, cada una con
+ * su conmutador conocido, su polaridad, si admite PWM y su pin. Lo desconocido se ignora.
+ */
+export function comprobarComposicion(v: unknown): ComposicionEstacion {
+  return validar("/api/composicion", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const salidas = objeto(v, "salidas");
+    const composicion: ComposicionEstacion = {
+      salidas: leerSalidas(salidas, (s, ruta): SalidaComposicion => {
+        const salida: SalidaComposicion = {
+          conmutador: conmutador(s, "conmutador", ruta),
+          activo_bajo: booleano(s, "activo_bajo", ruta),
+          admite_pwm: booleano(s, "admite_pwm", ruta),
+          pwm: booleano(s, "pwm", ruta),
+          pin: pin(s, "pin", ruta),
+          instalada: booleano(s, "instalada", ruta),
+        };
+        // Opcionales: los primeros firmwares con la capacidad no los mandan.
+        if ("funcion" in s) salida.funcion = texto(s, "funcion", ruta);
+        if ("fija" in s) salida.fija = booleano(s, "fija", ruta);
+        if ("pin_pulso" in s) salida.pin_pulso = s.pin_pulso === null ? null : pin(s, "pin_pulso", ruta);
+        return salida;
+      }) as ComposicionEstacion["salidas"],
+    };
+    if ("sensores" in v) {
+      const sensores = objeto(v, "sensores");
+      composicion.sensores = {
+        deposito: { pin: pin(objeto(sensores, "deposito", "sensores."), "pin", "sensores.deposito.") },
+        sustrato: { pin: pin(objeto(sensores, "sustrato", "sensores."), "pin", "sensores.sustrato.") },
+      };
+    }
+    if ("i2c" in v) {
+      const i2c = objeto(v, "i2c");
+      composicion.i2c = { sda: pin(i2c, "sda", "i2c."), scl: pin(i2c, "scl", "i2c.") };
+    }
+    if ("limites" in v) {
+      const limites = objeto(v, "limites");
+      composicion.limites = {
+        salidas: enteroNoNegativo(campo(limites, "salidas", "limites."), "limites.salidas"),
+        pwm: enteroNoNegativo(campo(limites, "pwm", "limites."), "limites.pwm"),
+      };
+    }
+    if ("funciones" in v) {
+      const funciones = campo(v, "funciones", "");
+      if (!Array.isArray(funciones) || funciones.some((f) => typeof f !== "string")) {
+        throw new CampoInvalido("funciones no es una lista de textos");
+      }
+      composicion.funciones = funciones as string[];
+    }
+    if ("reinicio" in v) composicion.reinicio = booleano(v, "reinicio");
+    return composicion;
+  });
 }
 
 /**
@@ -690,14 +884,21 @@ export function comprobarPlaca(v: unknown): FichaPlaca {
       sensores: Object.fromEntries(
         IDS_SENSOR_PLACA.map((id) => [id, leerSensorPlaca(objeto(sensores, id, "sensores."), `sensores.${id}.`)]),
       ) as FichaPlaca["sensores"],
-      salidas: Object.fromEntries(
-        IDS_ACTUADOR.map((id) => [id, leerSalidaPlaca(objeto(salidas, id, "salidas."), `salidas.${id}.`)]),
-      ) as FichaPlaca["salidas"],
+      salidas: leerSalidas(salidas, leerSalidaPlaca) as FichaPlaca["salidas"],
       pines_reservados: reservados.map((r: unknown, i) => {
         if (!esObjeto(r)) throw new CampoInvalido(`pines_reservados[${i}] no es un objeto`);
         const ruta = `pines_reservados[${i}].`;
         return { pin: pin(r, "pin", ruta), uso: texto(r, "uso", ruta) };
       }),
+      // Opcional: solo con la capacidad `composicion_pines`.
+      ...("pines" in v && v.pines !== null
+        ? {
+            pines: {
+              libres_salida: listaDePines(objeto(v, "pines"), "libres_salida", "pines."),
+              solo_entrada: listaDePines(objeto(v, "pines"), "solo_entrada", "pines."),
+            },
+          }
+        : {}),
     };
   });
 }
@@ -722,7 +923,7 @@ export class ClienteEstacion {
 
   /**
    * `clave`: la contraseña de actualización, para lo que la pide siempre
-   * (`POST /api/prueba` y cambiar la polaridad de las salidas). Va en lugar del token guardado y no se guarda en ningún sitio.
+   * (`POST /api/prueba`, cambiar la polaridad de las salidas y su composición). Va en lugar del token guardado y no se guarda en ningún sitio.
    */
   private async peticion(
     metodo: "GET" | "PUT" | "POST" | "DELETE",
@@ -878,6 +1079,29 @@ export class ClienteEstacion {
   }
 
   /**
+   * `GET /api/composicion` (capacidad `composicion`): qué conmuta cada salida (MOSFET, relé,
+   * SSR o sin declarar), su polaridad y si admite PWM.
+   */
+  async composicion(): Promise<ComposicionEstacion> {
+    return comprobarComposicion(await this.peticion("GET", "/api/composicion"));
+  }
+
+  /**
+   * `PUT /api/composicion` (capacidad `composicion`): cambia el conmutador o la polaridad de
+   * una o varias salidas; lo que no se nombra queda como está. Pide siempre la contraseña de
+   * actualización (`clave`), como la polaridad; falla con `composicion_protegida` (403) si la
+   * estación no tiene ninguna y con `composicion_invalida` (422) si algo no vale. Devuelve la
+   * composición guardada, con `reinicio: true` si ha cambiado algo: la estación se reinicia
+   * enseguida para aplicarla y deja de responder unos segundos.
+   */
+  async cambiarComposicion(cambio: CambioComposicion, clave: string): Promise<ComposicionEstacion> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarComposicion(await this.peticion("PUT", "/api/composicion", cambio, clave));
+  }
+
+  /**
    * `POST /api/calibracion/co2` (capacidad `calibracion_co2`): recalibra el SCD40
    * diciéndole la concentración real de CO₂, entero de 400 a 2000 ppm. Falla con
    * `no_preparado` (409) si el sensor no lleva 3 minutos midiendo sin fallos y con
@@ -936,13 +1160,57 @@ export class ClienteEstacion {
     return comprobarCambioNombre(await this.peticion("PUT", "/api/nombre", { nombre }));
   }
 
+  /** `GET /api/hora` (capacidad `hora`): la hora de pared que tiene la placa. */
+  async hora(): Promise<HoraPlaca> {
+    return comprobarHora(await this.peticion("GET", "/api/hora"));
+  }
+
+  /**
+   * `PUT /api/hora` (capacidad `hora`): le pone la hora de pared, con el desfase de la zona y
+   * el próximo cambio de hora (`horaDeLaWeb`). Escritura con el token, como las demás.
+   */
+  async ponerHora(hora: PeticionHora): Promise<HoraPlaca> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarHora(await this.peticion("PUT", "/api/hora", hora));
+  }
+
+  /** `GET /api/funciones` (capacidades `luz`, `recirculacion` y `rellenado`). */
+  async funciones(): Promise<FuncionesEstacion> {
+    return comprobarFunciones(await this.peticion("GET", "/api/funciones"));
+  }
+
+  /**
+   * `PUT /api/funciones`: cambia lo que se nombra (parcial, todo o nada) sin reiniciar. Falla
+   * con `funcion_invalida` (422) si algo no vale. Devuelve todos los parámetros que quedan.
+   */
+  async cambiarFunciones(cambio: FuncionesParciales): Promise<FuncionesEstacion> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarFunciones(await this.peticion("PUT", "/api/funciones", cambio));
+  }
+
+  /**
+   * `POST /api/rellenado/rearmar` (capacidad `rellenado`): deja que la bomba bloqueada vuelva a
+   * llenar. Rearmar una que no está bloqueada no hace nada. Falla con `sin_rellenado` (409) si
+   * la caja no tiene bomba montada.
+   */
+  async rearmarRellenado(): Promise<EstadoRellenado> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarRellenado(await this.peticion("POST", "/api/rellenado/rearmar", {}));
+  }
+
   /**
    * `POST /api/prueba` (capacidad `prueba`): enciende una salida unos segundos, o la hace
    * parpadear, para comprobar el cableado; se apaga sola. Pide siempre la contraseña de
    * actualización de la estación (`clave`), tenga o no token.
    */
   async probarSalida(
-    prueba: { actuador: IdActuador; duracion_s: number; repeticiones?: number },
+    prueba: { actuador: string; duracion_s: number; repeticiones?: number },
     clave: string,
   ): Promise<Prueba> {
     if (!apiCompatible(this.versionApi)) {

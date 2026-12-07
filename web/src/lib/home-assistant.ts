@@ -12,6 +12,8 @@
 // - Los `unique_id` salen de la MAC de la estación, no de su nombre visible: renombrarla en
 //   la web no crea entidades nuevas en Home Assistant.
 
+import { nombreSalida } from "./api-estacion/tipos";
+
 /** Lo que el generador necesita saber de una estación. */
 export interface EquipoEstacion {
   id: number;
@@ -176,7 +178,7 @@ function sensoresDeEstacion(e: EquipoEstacion): Sensor[] {
   for (const a of e.actuadores) {
     sensores.push({
       dominio: "binary_sensor",
-      nombre: `${e.nombre} ${NOMBRES_SALIDA[a] ?? a.replace(/_/g, " ")}`,
+      nombre: `${e.nombre} ${NOMBRES_SALIDA[a] ?? nombreSalida(a).replace(/^./, (l) => l.toLowerCase())}`,
       unique_id: `${id}_${a}`,
       plantilla: `{{ value_json.actuadores.${a}.encendido }}`,
       disponible: `{{ ${CONECTADA} and value_json.actuadores.${a} is defined }}`,

@@ -11,6 +11,33 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- **Composición de las estaciones** (con el firmware 0.21.0): cada estación se arma con las
+  piezas que haya y crece con el tiempo.
+  - **Qué conmuta cada salida**: formulario con las piezas del catálogo (MOSFET, relé
+    KY-019 activo a nivel alto, relé activo a nivel bajo, SSR), columna «Conmutador» en la
+    ficha de la placa y esquema que dibuja lo que hay de verdad. «Potencia del ventilador»
+    se desactiva si el ventilador va en un relé.
+  - **Subsección «Composición»** de cada estación: salidas y sensores con su pieza, su
+    función, su pin (de los libres que da la placa) y su conmutador; añadir y quitar
+    salidas (atomizadores, ventiladores, calentadores, luz, ventilador interior, bomba);
+    historial de cambios con enlace a probar cada salida cambiada (migración 38). Catálogo
+    de conmutadores, cargas y sensores con consumo, tensión, diodo y notas de montaje.
+  - **Armado**: `/cableado` pasa a ser un configurador (piezas por salida, salidas
+    añadidas, sensores, validación de pines) con lista de materiales, presupuesto de
+    corriente con la fuente y el fusible recomendados, esquema, tabla de cables y pasos de
+    montaje, para imprimir; «Partir de mi estación», y «Armado» en la subsección
+    «Composición». Preajuste y esquema «Con relés KY-019», el de las cajas del proyecto.
+  - **Hora, luz, recirculación y bomba**: el recolector pone la hora a las placas (con el
+    próximo cambio de horario de `SETOPS_TZ`); sección «Luz, aire y bomba» en
+    «Configuración» con el horario de la luz, la recirculación, los límites de la bomba y
+    «Rearmar la bomba»; alertas `bomba_bloqueada` y `sin_hora` (`SETOPS_ALERTA_BOMBA_MIN`,
+    `SETOPS_ALERTA_SIN_HORA_MIN`). Una bomba no se monta sin flotador.
+  - **Salidas añadidas en todas partes**: prueba de salidas con el máximo de cada función,
+    estado, explicación de cada motivo, integraciones y Home Assistant; su actividad, su
+    consumo y su histórico (migración 39), y las alertas y el mantenimiento por función.
+  - Simulador: `/api/composicion`, `/api/hora`, `/api/funciones` y
+    `/api/rellenado/rearmar`, con `--sin-composicion`, `--sin-salidas-extra`, `--sin-hora`,
+    `--salida-extra` y `--flotador-roto`.
 - Navegación por secciones y subsecciones, sin el conmutador «Día a día / En profundidad»:
   cada sección enseña primero lo necesario para el día a día y lleva lo demás a sus
   subsecciones. Todas las secciones usan una cabecera reutilizable (`CabeceraSeccion`) que
@@ -684,6 +711,40 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Firmware
 
+- 0.21.0. **Composición de la estación**: la placa sabe qué conmuta cada salida y la estación
+  se puede ampliar sin recompilar.
+  - **Relés y PWM**: cada salida declara su conmutador (`sin_declarar`, `mosfet`, `rele` o
+    `ssr`), aparte de su polaridad, en `GET` y `PUT /api/composicion` (capacidad
+    `composicion`; con la contraseña de actualización y reiniciando, como la polaridad). Solo
+    un MOSFET activo a nivel alto se regula por PWM: un relé activo a nivel alto (KY-019) ya
+    no puede recibir los 25 kHz del ventilador, que hasta ahora le llegaban si se bajaba su
+    potencia del 100 %. En el primer arranque la composición se deduce sin cambiar ningún
+    nivel de pin: lo activo a nivel bajo es un relé, el ventilador con la potencia por debajo
+    del 100 % un MOSFET y lo demás queda sin declarar. Se guarda en su propia clave de la NVS
+    (`compos`): un firmware anterior la ignora.
+  - **Pines y salidas añadidas** (`composicion_pines`, `salidas_extra`): el pin de cada salida,
+    del flotador, de la sonda y del bus I²C se cambia por la API, validado contra la DevKit de
+    38 pines; hasta 10 salidas (4 con PWM) de las funciones humedad, extracción, calor, luz,
+    recirculación y rellenado, cada una con su tiempo máximo, su pausa de seguridad, su
+    vigilancia de «sin efecto», su prueba y las demás salvaguardas de las de siempre. Las
+    cuatro de siempre siguen con sus ids. `ATOMIZADOR_POR_PULSO` pasa a ser un ajuste por
+    salida (`pin_pulso`). `actuadores.<id>.funcion` en `/api/estado`, y `pines` con los
+    libres en `/api/placa`. El TXT de mDNS recorta `capacidades` para no pasar de 255 bytes:
+    la lista completa está en `/api/info`.
+  - **Hora y luz** (`hora`, `luz`): la web pone la hora a la placa (`PUT /api/hora`, con el
+    próximo cambio de horario; la red de las estaciones no inicia conexiones), y la luz sigue
+    un horario guardado en la placa (`GET` y `PUT /api/funciones`), también con la web
+    parada. Sin hora queda apagada (motivo `sin_hora`); sigue encendida en la pausa de
+    mantenimiento y se apaga fuera de servicio; como mucho 20 h seguidas.
+  - **Recirculación** (`recirculacion`): un ventilador interior que mueve el aire un rato
+    cada cierto tiempo o mientras nebulizan los atomizadores, con el tiempo máximo del
+    ventilador.
+  - **Bomba de rellenado** (`rellenado`): rellena el depósito de los atomizadores cuando el
+    flotador dice que no hay agua; para con 2 s seguidos de agua, al agotar su tiempo máximo o
+    al perder el permiso, y respeta una pausa entre llenados. Si agota el tiempo sin que el
+    flotador diga agua, pasa de los llenados permitidos en un día o la placa se reinicia a
+    medio llenado, queda **bloqueada hasta que una persona la rearme**
+    (`POST /api/rellenado/rearmar`), también tras reiniciar. Sin flotador no enciende nunca.
 - 0.20.0. Corrección de calibración del SHT45: dos ajustes nuevos en `/api/ajustes`,
   `correccion_humedad_pct` (de −10 a 10 %) y `correccion_temperatura_c` (de −3 a 3 °C), con
   un decimal y 0 de fábrica, guardados en la NVS, y la capacidad `correccion_sht45`. Lo que

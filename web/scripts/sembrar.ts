@@ -3,7 +3,14 @@
 //
 // - Dos estaciones, «caja1» y «caja2» (sin calentador), con la MAC que les da el simulador
 //   (`macDeNombre`) y su dirección por defecto (127.0.0.1:8081 y :8082). Si luego se arranca
-//   `npm run simulador -- --estaciones 2`, la web las reconoce y pasan a conectadas.
+//   `npm run simulador -- --estaciones 2` (con las `--salida-extra` de `SALIDAS_AMPLIADAS`
+//   para caja1), la web las reconoce y pasan a conectadas.
+// - caja1 es una caja ampliada (capacidad `salidas_extra`): además de las cuatro de siempre
+//   lleva un tercer atomizador, un ventilador interior (recirculación), una tira LED con
+//   horario y una bomba de rellenado con su flotador, con la pieza del catálogo de cada una,
+//   su consumo y dos cambios en el historial de su composición (las salidas añadidas al
+//   principio y, a mitad, el conmutador del tercer atomizador). Su actividad va a
+//   `actividad_salidas`, como la de una caja real.
 // - Sus lecturas por minuto de los últimos `--dias` días, generadas avanzando
 //   `EstacionSimulada` segundo a segundo en este mismo proceso (sin HTTP), y los resúmenes
 //   por hora de `lecturas_hora`.
@@ -57,6 +64,11 @@ import { abrirBaseDeDatos, rutaBaseDeDatos } from "../src/lib/db";
 import { anotar, buscarCultivo, cerrarCultivo, crearCultivo, eliminarAnotacion, type NuevaAnotacion } from "../src/lib/cultivos";
 import { eliminarEstacion, guardarEstacion } from "../src/lib/estaciones";
 import { anotarCambioConsignas, anotarEvento } from "../src/lib/eventos";
+import { modeloDeEstacion } from "../src/lib/api-estacion/composicion";
+import { piezaConmutador } from "../src/lib/componentes/catalogo";
+import { horaDeLaWeb } from "../src/lib/api-estacion/hora";
+import type { FuncionSalida } from "../src/lib/api-estacion/tipos";
+import { fotoDe, guardarFotoVista, guardarPieza, leerPiezas, marcarProbado, registrarCambios, type Foto } from "../src/lib/composicion";
 import { anotarConFotos, type ArchivoFoto } from "../src/lib/fotos";
 import { crearInsumo, gastar, guardarConsumoDeReceta, registrarMovimiento, tareaDeCompra, type Gasto } from "../src/lib/inventario";
 import { guardarDuracionDeposito, registrarMantenimiento } from "../src/lib/mantenimiento";
@@ -96,6 +108,26 @@ export const ESTACIONES_DEMOSTRACION = [
   { nombre: "caja1", direccion: "127.0.0.1:8081", conCalentador: true, semilla: 1 },
   { nombre: "caja2", direccion: "127.0.0.1:8082", conCalentador: false, semilla: 2 },
 ] as const;
+
+/**
+ * Las salidas añadidas de caja1, la caja ampliada: id, función, GPIO libre de la placa de
+ * fábrica, la pieza del catálogo que la enciende, la que la conmuta y lo que gasta. Con el
+ * simulador: `--salida-extra atomizador_c:humedad:13 --salida-extra ventilador_interior:recirculacion:14 …`.
+ */
+export const SALIDAS_AMPLIADAS = [
+  { id: "atomizador_c", funcion: "humedad", pin: 13, carga: "atomizador", conmutador: "mosfet-modulo", potencia_w: 2, caudal_ml_h: 300 },
+  { id: "ventilador_interior", funcion: "recirculacion", pin: 14, carga: "ventilador-interior", conmutador: "mosfet-modulo", potencia_w: 1.5, caudal_ml_h: null },
+  { id: "luz", funcion: "luz", pin: 16, carga: "tira-led-5v", conmutador: "mosfet-modulo", potencia_w: 6, caudal_ml_h: null },
+  { id: "bomba", funcion: "rellenado", pin: 17, carga: "bomba-5v", conmutador: "ky-019", potencia_w: 4, caudal_ml_h: null },
+] as const satisfies readonly {
+  id: string;
+  funcion: FuncionSalida;
+  pin: number;
+  carga: string;
+  conmutador: string;
+  potencia_w: number;
+  caudal_ml_h: number | null;
+}[];
 
 /** Los cultivos de demostración (se van con su estación al resembrar). */
 export const CULTIVOS_DEMOSTRACION = {
@@ -504,6 +536,43 @@ function quitarDemostracion(db: DatabaseSync): void {
   db.prepare(`DELETE FROM reglas WHERE nombre IN (${reglas.map(() => "?").join(", ")})`).run(...reglas);
 }
 
+/**
+ * La composición de la caja ampliada: la pieza del catálogo de cada salida añadida (lo que la
+ * enciende y lo que la conmuta) y su historial, como lo dejaría la web: las cuatro salidas
+ * añadidas al principio del histórico y, a mitad, el tercer atomizador pasa de un KY-019 a un
+ * MOSFET (cambio probado después con la prueba de salidas). La última foto queda como vista.
+ */
+function sembrarComposicion(estacionId: number, sim: EstacionSimulada, inicio: number, dias: number, db: DatabaseSync): void {
+  const modelo = modeloDeEstacion(sim.composicion());
+  const alta = inicio + 3_600;
+  const cambio = inicio + Math.floor((dias * DIA_S) / 2) + 2 * 3_600;
+  const ids = SALIDAS_AMPLIADAS.map((s) => s.id) as string[];
+  const solo = (foto: Foto): Foto => Object.fromEntries(Object.entries(foto).filter(([id]) => ids.includes(id)));
+  // Al principio: con un KY-019 en el tercer atomizador.
+  for (const s of SALIDAS_AMPLIADAS) {
+    guardarPieza(estacionId, { elemento: s.id, rol: "carga", pieza: s.carga }, alta, db);
+    guardarPieza(estacionId, { elemento: s.id, rol: "conmutador", pieza: s.id === "atomizador_c" ? "ky-019" : s.conmutador }, alta, db);
+  }
+  const fotoAlta = solo(fotoDe(modelo, leerPiezas(estacionId, db)));
+  // El tercer atomizador empezó con el relé: así lo vio la placa entonces.
+  fotoAlta.atomizador_c = { ...fotoAlta.atomizador_c, conmutador: "rele" };
+  registrarCambios(
+    estacionId,
+    ids.map((id) => ({ elemento: id, antes: null, despues: fotoAlta[id] ?? null })),
+    "web",
+    alta,
+    db,
+  );
+  // A mitad: el MOSFET.
+  const antes = fotoDe(modelo, leerPiezas(estacionId, db));
+  antes.atomizador_c = fotoAlta.atomizador_c;
+  guardarPieza(estacionId, { elemento: "atomizador_c", rol: "conmutador", pieza: "mosfet-modulo", notas: "Cambiado por un MOSFET: el relé hacía clic con cada ráfaga" }, cambio, db);
+  const despues = fotoDe(modelo, leerPiezas(estacionId, db));
+  registrarCambios(estacionId, [{ elemento: "atomizador_c", antes: antes.atomizador_c, despues: despues.atomizador_c }], "web", cambio, db);
+  marcarProbado(estacionId, "atomizador_c", cambio + 600, db);
+  guardarFotoVista(estacionId, despues, cambio, db);
+}
+
 /** Siembra la base. Lanza `BaseConDatos` si ya tiene estaciones y no se pide `forzar`. */
 export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): ResultadoSembrado {
   const dias = opciones.dias ?? DIAS_POR_DEFECTO;
@@ -514,7 +583,25 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
   const inicio = fin - dias * DIA_S;
 
   const sims = ESTACIONES_DEMOSTRACION.map(
-    (d) => new EstacionSimulada({ nombre: d.nombre, conCalentador: d.conCalentador, semilla: d.semilla, ambiente: "ciclo" }),
+    (d) =>
+      new EstacionSimulada({
+        nombre: d.nombre,
+        conCalentador: d.conCalentador,
+        semilla: d.semilla,
+        ambiente: "ciclo",
+        // caja1, la ampliada: sus salidas añadidas y el flotador que pide la bomba.
+        ...(d.nombre === "caja1"
+          ? {
+              salidasExtra: SALIDAS_AMPLIADAS.map(({ id, funcion, pin, conmutador }) => ({
+                id,
+                funcion,
+                pin,
+                conmutador: piezaConmutador(conmutador)?.conmutador ?? "sin_declarar",
+              })),
+              sensorDeposito: true,
+            }
+          : {}),
+      }),
   );
   const macs = sims.map((s) => s.mac);
 
@@ -540,6 +627,9 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
 
     for (const [i, demo] of ESTACIONES_DEMOSTRACION.entries()) {
       const sim = sims[i];
+      // La hora de pared que le pone la web (la luz de caja1 va con horario).
+      const ponerHora = (ts: number) => sim.reloj.poner(horaDeLaWeb(ts * 1000, zona), sim.uptime_s);
+      ponerHora(inicio - CALENTAMIENTO_S);
       // Media hora de arranque antes del inicio, sin guardar: la caja llega ya regulada.
       sim.reloj_s = (segundoDelDia - CALENTAMIENTO_S + DIA_S) % DIA_S;
       for (let s = 0; s < CALENTAMIENTO_S; s++) sim.paso(1);
@@ -559,9 +649,13 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
         consumo.run(estacion.id, "atomizador_a", 2, 300);
         consumo.run(estacion.id, "atomizador_b", 2, 300);
         consumo.run(estacion.id, "ventilador", 3, null);
+        for (const s of SALIDAS_AMPLIADAS) consumo.run(estacion.id, s.id, s.potencia_w, s.caudal_ml_h);
       }
 
       const sucesos: Suceso[] = [];
+      // Como el recolector: la hora se vuelve a poner cada día (y así sigue los cambios de hora).
+      for (let d = 1; d < dias; d++) sucesos.push({ ts: inicio + d * DIA_S, hacer: () => ponerHora(inicio + d * DIA_S) });
+      if (demo.nombre === "caja1") sembrarComposicion(estacion.id, sim, inicio, dias, db);
       let desconexion: { desde: number; hasta: number } | null = null;
       if (demo.nombre === "caja1") {
         // A mitad del histórico se sube la humedad objetivo, como al pasar de incubación a fructificación.
@@ -1042,7 +1136,8 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
 const AYUDA = `npm run sembrar -- [--dias N] [--forzar]
 
 Llena la base de SETOPS_DB (o web/datos/setops.db) con datos de demostración: dos
-estaciones (caja1 y caja2) con sus lecturas por minuto y por hora de los últimos N días y
+estaciones (caja1, ampliada con un tercer atomizador, un ventilador interior, una tira LED y
+una bomba de rellenado, y caja2) con sus lecturas por minuto y por hora de los últimos N días y
 algunos eventos; cinco cultivos (uno con una receta de oleadas en su segunda vuelta, otros
 con su linaje o el lote de su proveedor) con su diario y fotos; tareas de todas las
 urgencias; inventario con un insumo bajo mínimos; reglas con disparos; mantenimiento, y
@@ -1088,7 +1183,10 @@ function principal(): number {
       `  ${textoResumenTareas(resumenTareas(Math.floor(Date.now() / 1000), zonaHoraria(), db))} (/tareas), ` +
         `3 reglas con ${r.reglas.disparos} disparos (/reglas) y 3 cosas en la papelera (/sistema/papelera)`,
     );
-    console.log(`Hecho en ${((Date.now() - t0) / 1000).toFixed(1)} s. Para verlas conectadas: npm run simulador -- --estaciones 2`);
+    const extras = SALIDAS_AMPLIADAS.map((x) => `--salida-extra ${x.id}:${x.funcion}:${x.pin}`).join(" ");
+    console.log(
+      `Hecho en ${((Date.now() - t0) / 1000).toFixed(1)} s. Para verlas conectadas: npm run simulador -- --estaciones 2 ${extras} --sensor-deposito`,
+    );
     return 0;
   } finally {
     db.close();

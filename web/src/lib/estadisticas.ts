@@ -87,7 +87,11 @@ export interface EstadisticasIntervalo {
   co2: EstadisticaVariable;
   /** VPD medio en kPa (media de los VPD de cada minuto), o `null`. */
   vpd_medio_kPa: number | null;
-  actuadores: Record<IdActuador, EstadisticaActuador>;
+  /**
+   * Las cuatro de siempre y, detrás, las salidas añadidas con algún dato en el intervalo
+   * (`actividad_salidas`), por su id.
+   */
+  actuadores: Record<IdActuador, EstadisticaActuador> & Partial<Record<string, EstadisticaActuador>>;
   /** Eventos `desconexion` del intervalo. */
   desconexiones: number;
   /** Eventos `reinicio` del intervalo. */
@@ -193,6 +197,34 @@ export function estadisticasIntervalo(
       ? { horas: total / 60, pct: (total / con) * 100, minutos: con }
       : { horas: null, pct: null, minutos: 0 };
   };
+  // Las salidas añadidas, de su tabla, con los mismos bordes que las demás.
+  const extras = new Map<string, { suma: number; n: number }>();
+  const sumarExtras = (filas: { salida: string; suma: number | null; n: number }[]) => {
+    for (const f of filas) {
+      const e = extras.get(f.salida) ?? { suma: 0, n: 0 };
+      e.suma += Number(f.suma ?? 0);
+      e.n += Number(f.n ?? 0);
+      extras.set(f.salida, e);
+    }
+  };
+  sumarExtras(
+    db
+      .prepare(
+        `SELECT salida, SUM(fraccion) AS suma, COUNT(fraccion) AS n FROM actividad_salidas
+          WHERE estacion_id = ? AND ts >= ? AND ts < ? GROUP BY salida ORDER BY MIN(ts), salida`,
+      )
+      .all(estacionId, desde, hasta) as { salida: string; suma: number | null; n: number }[],
+  );
+  if (horas) {
+    sumarExtras(
+      db
+        .prepare(
+          `SELECT salida, SUM(fraccion_media * fraccion_n) AS suma, COALESCE(SUM(fraccion_n), 0) AS n FROM actividad_salidas_hora
+            WHERE estacion_id = ? AND hora >= ? AND hora < ? GROUP BY salida ORDER BY MIN(hora), salida`,
+        )
+        .all(estacionId, desdeHoras, topeHoras) as { salida: string; suma: number | null; n: number }[],
+    );
+  }
 
   const eventos = db
     .prepare(
@@ -221,10 +253,14 @@ export function estadisticasIntervalo(
     temperatura: variable("temperatura"),
     co2: variable("co2"),
     vpd_medio_kPa: vpdSuma !== null && vpdN > 0 ? vpdSuma / vpdN : null,
-    actuadores: Object.fromEntries(IDS_ACTUADOR.map((a) => [a, actuador(a)])) as Record<
-      IdActuador,
-      EstadisticaActuador
-    >,
+    actuadores: {
+      ...(Object.fromEntries(IDS_ACTUADOR.map((a) => [a, actuador(a)])) as Record<IdActuador, EstadisticaActuador>),
+      ...Object.fromEntries(
+        [...extras]
+          .filter(([, e]) => e.n > 0)
+          .map(([id, e]): [string, EstadisticaActuador] => [id, { horas: e.suma / 60, pct: (e.suma / e.n) * 100, minutos: e.n }]),
+      ),
+    },
     desconexiones: Number(eventos.desconexiones),
     reinicios: Number(eventos.reinicios),
     fallos_sensor: Number(eventos.fallos_sensor),
@@ -297,12 +333,15 @@ export function combinarEstadisticas(partes: EstadisticasIntervalo[]): Estadisti
     minutos_evaluados: total((p) => p[v].minutos_evaluados),
     en_consigna_pct: recortado ? null : ponderada((p) => p[v].en_consigna_pct, (p) => p[v].minutos_evaluados),
   });
-  const actuador = (a: IdActuador): EstadisticaActuador => {
-    const minutos = total((p) => p.actuadores[a].minutos);
+  const actuador = (a: string): EstadisticaActuador => {
+    const minutos = total((p) => p.actuadores[a]?.minutos ?? 0);
     if (minutos === 0) return { horas: null, pct: null, minutos: 0 };
-    const horas = total((p) => p.actuadores[a].horas ?? 0);
+    const horas = total((p) => p.actuadores[a]?.horas ?? 0);
     return { horas, pct: ((horas * 60) / minutos) * 100, minutos };
   };
+  const extrasCombinadas = [...new Set(partes.flatMap((p) => Object.keys(p.actuadores)))].filter(
+    (id) => !(IDS_ACTUADOR as readonly string[]).includes(id),
+  );
   const minutos_totales = total((p) => p.minutos_totales);
   const minutos_con_dato = total((p) => p.minutos_con_dato);
   return {
@@ -318,7 +357,7 @@ export function combinarEstadisticas(partes: EstadisticasIntervalo[]): Estadisti
     co2: variable("co2"),
     // El VPD de un minuto pide temperatura y humedad: pesa por el menor de los dos.
     vpd_medio_kPa: ponderada((p) => p.vpd_medio_kPa, (p) => Math.min(p.humedad.minutos, p.temperatura.minutos)),
-    actuadores: Object.fromEntries(IDS_ACTUADOR.map((a) => [a, actuador(a)])) as Record<IdActuador, EstadisticaActuador>,
+    actuadores: Object.fromEntries([...IDS_ACTUADOR, ...extrasCombinadas].map((a) => [a, actuador(a)])) as EstadisticasIntervalo["actuadores"],
     desconexiones: total((p) => p.desconexiones),
     reinicios: total((p) => p.reinicios),
     fallos_sensor: total((p) => p.fallos_sensor),

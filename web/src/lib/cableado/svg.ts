@@ -10,7 +10,23 @@
 // sigue el tema (las variables están en src/app/globals.css y un test comprueba que los
 // respaldos son sus valores claros).
 
-import { buscarBorne, datosVariante, esquema, type ColorCable, type Conexion, type Esquema, type IdSalida, type Variante } from "./datos";
+import {
+  buscarBorne,
+  cargaDe,
+  conPulso,
+  datosVariante,
+  esquema,
+  hayDoceVoltios,
+  montajeDe,
+  piezasDeSalidas,
+  plantillaDe,
+  salidasInstaladas,
+  type ColorCable,
+  type Conexion,
+  type Esquema,
+  type SalidaDeCaja,
+  type Variante,
+} from "./datos";
 import { AVISO_PROPUESTA } from "./tabla";
 
 /** Variable de globals.css y su valor de respaldo (el del tema claro). */
@@ -130,6 +146,9 @@ const W_FINAL = 120;
 const X_TRONCO_5V = 890;
 const X_TRONCO_GND = 985;
 const ANCHO = 1080;
+/** Con cargas de 12 V, el dibujo se ensancha para su tronco, a la derecha del de GND. */
+const ANCHO_12V = 1160;
+const X_TRONCO_12V = 1110;
 
 const Y_SENSORES = 104;
 const X_SENSOR_1 = 330;
@@ -145,13 +164,18 @@ const PISTA = 26; // del borde de una fila a su pista de cables
 const H_RELE = Y_BORNE + 2 * PASO_BORNE + 18; // un módulo de relé: IN, VCC y GND a la izquierda
 const X_BUS = 700; // recuadro del bus I²C, a la derecha de los sensores
 
-function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; yNotas: number } {
+function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; yNotas: number; ancho: number } {
   const cajas: Caja[] = [];
   const cables: Cable[] = [];
-  const { porPulso, flotador: conFlotador, salidas } = e.configuracion;
+  const { flotador: conFlotador } = e.configuracion;
+  const salidas = salidasInstaladas(e.configuracion);
+  const piezas = piezasDeSalidas(e.configuracion);
+  const doce = hayDoceVoltios(e.configuracion);
+  const ancho = doce ? ANCHO_12V : ANCHO;
+  const porPulso = salidas.some(conPulso);
   const nombre = e.variante ?? "de esta configuración";
-  /** Alto de lo que conmuta una salida: un MOSFET o, si es activa a nivel bajo, un relé. */
-  const altoConmutador = (id: IdSalida) => (salidas[id].activoBajo ? H_RELE : H_SIMPLE);
+  /** Alto de lo que conmuta una salida: un MOSFET o, más alto, un relé o un SSR. */
+  const altoConmutador = (s: SalidaDeCaja) => (montajeDe(s) === "mosfet" ? H_SIMPLE : H_RELE);
 
   const caja = (id: string, x: number, y: number, w: number, h: number, bornes: Record<string, DondeBorne>) => {
     const componente = e.componentes.find((c) => c.id === id);
@@ -227,25 +251,22 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
     ]);
   });
 
-  // Filas de las salidas: GPIO → MOSFET → carga, de izquierda a derecha. El +5 V de cada
-  // carga sube a una pista sobre su fila y va al tronco de +5 V; la fuente (S) de cada
+  // Filas de las salidas: GPIO → MOSFET → carga, de izquierda a derecha. El +5 V (o +12 V)
+  // de cada carga sube a una pista sobre su fila y va a su tronco; la fuente (S) de cada
   // MOSFET baja a una pista bajo su fila y va al tronco de GND.
   // La sonda del sustrato va en una fila propia, la última: no lleva MOSFET ni toca los 5 V.
-  type Fila = { tipo: "atomizador"; letra: "a" | "b" } | { tipo: "ventilador" } | { tipo: "calentador" } | { tipo: "sonda" };
-  const filas: Fila[] = [];
-  if (salidas.atomizador_a.instalada) filas.push({ tipo: "atomizador", letra: "a" });
-  if (salidas.atomizador_b.instalada) filas.push({ tipo: "atomizador", letra: "b" });
-  if (salidas.ventilador.instalada) filas.push({ tipo: "ventilador" });
-  if (salidas.calentador.instalada) filas.push({ tipo: "calentador" });
+  type Fila = { tipo: "salida"; salida: SalidaDeCaja } | { tipo: "sonda" };
+  const filas: Fila[] = salidas.map((s) => ({ tipo: "salida", salida: s }));
   if (e.configuracion.sonda) filas.push({ tipo: "sonda" });
   const H_SONDA = Y_BORNE + 2 * PASO_BORNE + 18;
   const Y_SONDA = 64; // la sonda, más abajo que la resistencia: sus cables pasan por debajo de ella
   const Y_MOSFET_PULSO = 102; // con el contacto del botón encima, el MOSFET del atomizador baja
   const altoFila = (f: Fila) => {
     if (f.tipo === "sonda") return Y_SONDA + H_SONDA;
-    if (f.tipo !== "atomizador") return altoConmutador(f.tipo);
-    const conmutador = altoConmutador(`atomizador_${f.letra}`);
-    return porPulso ? Y_MOSFET_PULSO + conmutador : Math.max(H_DOBLE, conmutador);
+    const s = f.salida;
+    const conmutador = altoConmutador(s);
+    if (plantillaDe(s) !== "atomizador") return conmutador;
+    return conPulso(s) ? Y_MOSFET_PULSO + conmutador : Math.max(H_DOBLE, conmutador);
   };
   const pistaContacto = PISTA + 18; // GND del contacto del botón, por encima de la pista de +5 V
   const hueco = PISTA + 20 + (porPulso ? pistaContacto : PISTA);
@@ -258,6 +279,12 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   });
   const finFilas = y - hueco;
   const yBornas = finFilas + PISTA + 46;
+  // Con cargas de 12 V, su fuente va en una fila más abajo, bajo las pistas de masa.
+  const yLinea = yBornas + Y_BORNE;
+  const yCondensador = yBornas + H_SIMPLE + 44;
+  const yPistaFuente = yCondensador + 50 + 18;
+  const yPistaEsp = yPistaFuente + 18;
+  const y12 = yPistaEsp + 30;
 
   const xS = X_MOSFET + W_CAJA / 2;
   const xMas = X_CARGA + W_CAJA / 2;
@@ -265,25 +292,28 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
 
   /**
    * MOSFET de una fila con su puerta, su drenador a la carga, su fuente a GND y el +5 V de la
-   * carga. Si la salida es activa a nivel bajo, en su sitio va el módulo de relé (IN, NO y
-   * COM donde G, D y S), con su VCC y su GND al ESP32.
+   * carga. Si la conmuta un relé, en su sitio va el módulo (IN, NO y COM donde G, D y S),
+   * con su VCC y su GND al ESP32; si un SSR, el SSR (IN +, OUT + y OUT −), con su IN − al GND.
    */
-  const salida = (borneEsp: IdSalida, idMosfet: string, carga: string, top: number, yMosfet: number, fin: number, yMenos: number) => {
+  const salida = (s: SalidaDeCaja, top: number, yMosfet: number, fin: number, yMenos: number) => {
+    const p = piezas.get(s.id)!;
+    const { borne: borneEsp, conmutador: idMosfet, carga } = p;
     const yPuerta = yMosfet + Y_BORNE;
-    const alto = altoConmutador(borneEsp);
-    if (salidas[borneEsp].activoBajo) {
+    const alto = altoConmutador(s);
+    const montaje = montajeDe(s);
+    if (montaje !== "mosfet") {
       caja(idMosfet, X_MOSFET, yMosfet, W_CAJA, alto, {
         ...bornesMosfet,
         vcc: ["izq", Y_BORNE + PASO_BORNE],
         gnd: ["izq", Y_BORNE + 2 * PASO_BORNE],
       });
-      (
-        [
-          [`v5_${borneEsp}`, "vcc"],
-          [`gnd_${borneEsp}`, "gnd"],
-        ] as const
-      ).forEach(([deEsp, aRele], k) => {
-        const yHilo = yPuerta + PASO_BORNE * (k + 1);
+      // El SSR no lleva VCC: solo el hilo de masa de su entrada, a la misma altura.
+      const hilos = [
+        [`v5_${borneEsp}`, "vcc", 1],
+        [`gnd_${borneEsp}`, "gnd", 2],
+      ] as const;
+      hilos.filter(([, aRele]) => montaje === "rele" || aRele === "gnd").forEach(([deEsp, aRele, k]) => {
+        const yHilo = yPuerta + PASO_BORNE * k;
         bornesEsp[deEsp] = ["der", yHilo - Y_SENSORES];
         cable(`esp32.${deEsp}`, `${idMosfet}.${aRele}`, [
           [X_SALIDA_ESP, yHilo],
@@ -313,35 +343,101 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
       [X_TRONCO_GND, fin + PISTA],
       [X_TRONCO_GND, yBornas],
     ]);
-    cable("borna_5v.v5", `${carga}.mas`, [
-      [X_TRONCO_5V, yBornas],
-      [X_TRONCO_5V, top - PISTA],
-      [xMas, top - PISTA],
-      [xMas, top],
-    ]);
+    if (cargaDe(s).tension_v === 12) {
+      cable("borna_12v.v12", `${carga}.mas`, [
+        [X_TRONCO_12V, y12],
+        [X_TRONCO_12V, top - PISTA],
+        [xMas, top - PISTA],
+        [xMas, top],
+      ]);
+    } else {
+      cable("borna_5v.v5", `${carga}.mas`, [
+        [X_TRONCO_5V, yBornas],
+        [X_TRONCO_5V, top - PISTA],
+        [xMas, top - PISTA],
+        [xMas, top],
+      ]);
+    }
+  };
+
+  /** La sonda del sustrato con su resistencia, en su fila. */
+  const dibujarSonda = (top: number) => {
+    // Tres cables rectos del ESP32 a la sonda; la resistencia, encima, cuelga con un nudo
+    // del de 3,3 V y otro del de datos (este cruza el de 3,3 V sin tocarlo).
+    const yHilo = (k: number) => top + Y_SONDA + Y_BORNE + PASO_BORNE * k;
+    const [xR1, xR2] = [X_MOSFET + 50, X_MOSFET + 110];
+    caja("resistencia", X_MOSFET, top, W_CAJA, H_SIMPLE, { r1: ["aba", 50], r2: ["aba", 110, "der"] });
+    caja("sonda", X_CARGA, top + Y_SONDA, W_CAJA, H_SONDA, {
+      vdd: ["izq", Y_BORNE],
+      dq: ["izq", Y_BORNE + PASO_BORNE],
+      gnd: ["izq", Y_BORNE + 2 * PASO_BORNE],
+    });
+    (
+      [
+        ["v3_sustrato", "vdd"],
+        ["sustrato", "dq"],
+        ["gnd_sustrato", "gnd"],
+      ] as const
+    ).forEach(([borneEsp, borneSonda], k) => {
+      bornesEsp[borneEsp] = ["der", yHilo(k) - Y_SENSORES];
+      cable(
+        `esp32.${borneEsp}`,
+        `sonda.${borneSonda}`,
+        [
+          [X_SALIDA_ESP, yHilo(k)],
+          [X_CARGA, yHilo(k)],
+        ],
+        [0, 0.75],
+      );
+    });
+    cable(
+      "esp32.v3_sustrato",
+      "resistencia.r1",
+      [
+        [xR1, yHilo(0)],
+        [xR1, top + H_SIMPLE],
+      ],
+      [0, 0.31],
+    );
+    cable(
+      "esp32.sustrato",
+      "resistencia.r2",
+      [
+        [xR2, yHilo(1)],
+        [xR2, top + H_SIMPLE],
+      ],
+      [0, 0.54],
+    );
   };
 
   filas.forEach((f, i) => {
     const top = tops[i];
     const fin = top + altoFila(f);
-    if (f.tipo === "atomizador") {
-      const l = f.letra;
-      const yMosfet = porPulso ? top + Y_MOSFET_PULSO : top;
+    if (f.tipo === "sonda") {
+      dibujarSonda(top);
+      return;
+    }
+    const s = f.salida;
+    const p = piezas.get(s.id)!;
+    const plantilla = plantillaDe(s);
+    if (plantilla === "atomizador") {
+      const pulso = conPulso(s);
+      const yMosfet = pulso ? top + Y_MOSFET_PULSO : top;
       const yMenos = yMosfet + Y_BORNE;
-      const yDisco = porPulso ? top + 48 : top;
-      if (porPulso) {
-        caja(`contacto_${l}`, X_MOSFET, top, W_CAJA, H_DOBLE, {
+      const yDisco = pulso ? top + 48 : top;
+      if (pulso) {
+        caja(p.contacto, X_MOSFET, top, W_CAJA, H_DOBLE, {
           entrada: ["izq", Y_BORNE],
           gnd: ["arr", W_CAJA / 2],
           c1: ["der", Y_BORNE],
           c2: ["der", Y_BORNE + PASO_BORNE],
         });
-        bornesEsp[`boton_${l}`] = ["der", top + Y_BORNE - Y_SENSORES];
-        cable(`esp32.boton_${l}`, `contacto_${l}.entrada`, [
+        bornesEsp[p.borneSalidaPulso] = ["der", top + Y_BORNE - Y_SENSORES];
+        cable(`esp32.${p.borneSalidaPulso}`, `${p.contacto}.entrada`, [
           [X_SALIDA_ESP, top + Y_BORNE],
           [X_MOSFET, top + Y_BORNE],
         ]);
-        cable(`contacto_${l}.gnd`, "borna_gnd.gnd", [
+        cable(`${p.contacto}.gnd`, "borna_gnd.gnd", [
           [xS, top],
           [xS, top - pistaContacto],
           [X_TRONCO_GND, top - pistaContacto],
@@ -349,13 +445,13 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
         ]);
         for (const n of [1, 2]) {
           const yBoton = top + Y_BORNE + PASO_BORNE * (n - 1);
-          cable(`contacto_${l}.c${n}`, `placa_${l}.boton${n}`, [
+          cable(`${p.contacto}.c${n}`, `${p.carga}.boton${n}`, [
             [X_MOSFET + W_CAJA, yBoton],
             [X_CARGA, yBoton],
           ]);
         }
       }
-      caja(`placa_${l}`, X_CARGA, top, W_CAJA, altoFila(f), {
+      caja(p.carga, X_CARGA, top, W_CAJA, altoFila(f), {
         mas: ["arr", W_CAJA / 2],
         menos: ["izq", yMenos - top],
         disco1: ["der", yDisco - top + Y_BORNE],
@@ -363,94 +459,43 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
         boton1: ["izq", Y_BORNE],
         boton2: ["izq", Y_BORNE + PASO_BORNE],
       });
-      caja(`disco_${l}`, X_FINAL, yDisco, W_FINAL, H_DOBLE, { c1: ["izq", Y_BORNE], c2: ["izq", Y_BORNE + PASO_BORNE] });
+      caja(p.disco, X_FINAL, yDisco, W_FINAL, H_DOBLE, { c1: ["izq", Y_BORNE], c2: ["izq", Y_BORNE + PASO_BORNE] });
       for (const n of [1, 2]) {
         const yCable = yDisco + Y_BORNE + PASO_BORNE * (n - 1);
-        cable(`placa_${l}.disco${n}`, `disco_${l}.c${n}`, [
+        cable(`${p.carga}.disco${n}`, `${p.disco}.c${n}`, [
           [X_CARGA + W_CAJA, yCable],
           [X_FINAL, yCable],
         ]);
       }
-      salida(`atomizador_${l}`, `mosfet_${l}`, `placa_${l}`, top, yMosfet, fin, yMenos);
-    } else if (f.tipo === "ventilador") {
+      salida(s, top, yMosfet, fin, yMenos);
+    } else if (plantilla === "motor") {
       const yMenos = top + Y_BORNE;
-      const finCarga = top + H_SIMPLE; // el ventilador y su diodo; un relé hace la fila más alta
+      const finCarga = top + H_SIMPLE; // el motor y su diodo; un relé hace la fila más alta
       const xDiodo = X_FINAL + W_FINAL / 2;
-      caja("ventilador", X_CARGA, top, W_CAJA, H_SIMPLE, { mas: ["arr", W_CAJA / 2], menos: ["izq", Y_BORNE] });
-      caja("diodo", X_FINAL, top, W_FINAL, H_SIMPLE, { catodo: ["arr", W_FINAL / 2, "der"], anodo: ["aba", W_FINAL / 2, "der"] });
-      salida("ventilador", "mosfet_v", "ventilador", top, top, fin, yMenos);
-      // El diodo, en antiparalelo: el cátodo al cable de +5 V del ventilador y el ánodo
-      // al cable del drenador, rodeando el ventilador por debajo.
-      cable("diodo.catodo", "ventilador.mas", [
+      caja(p.carga, X_CARGA, top, W_CAJA, H_SIMPLE, { mas: ["arr", W_CAJA / 2], menos: ["izq", Y_BORNE] });
+      caja(p.diodo, X_FINAL, top, W_FINAL, H_SIMPLE, { catodo: ["arr", W_FINAL / 2, "der"], anodo: ["aba", W_FINAL / 2, "der"] });
+      salida(s, top, top, fin, yMenos);
+      // El diodo, en antiparalelo: el cátodo al cable de +5 V del motor y el ánodo al cable
+      // del drenador, rodeando el motor por debajo.
+      cable(`${p.diodo}.catodo`, `${p.carga}.mas`, [
         [xDiodo, top],
         [xDiodo, top - 12],
         [xMas, top - 12],
       ]);
-      cable("diodo.anodo", "ventilador.menos", [
+      cable(`${p.diodo}.anodo`, `${p.carga}.menos`, [
         [xDiodo, finCarga],
         [xDiodo, finCarga + 10],
         [X_CARGA - 14, finCarga + 10],
         [X_CARGA - 14, yMenos],
       ]);
-    } else if (f.tipo === "sonda") {
-      // Tres cables rectos del ESP32 a la sonda; la resistencia, encima, cuelga con un nudo
-      // del de 3,3 V y otro del de datos (este cruza el de 3,3 V sin tocarlo).
-      const yHilo = (k: number) => top + Y_SONDA + Y_BORNE + PASO_BORNE * k;
-      const [xR1, xR2] = [X_MOSFET + 50, X_MOSFET + 110];
-      caja("resistencia", X_MOSFET, top, W_CAJA, H_SIMPLE, { r1: ["aba", 50], r2: ["aba", 110, "der"] });
-      caja("sonda", X_CARGA, top + Y_SONDA, W_CAJA, H_SONDA, {
-        vdd: ["izq", Y_BORNE],
-        dq: ["izq", Y_BORNE + PASO_BORNE],
-        gnd: ["izq", Y_BORNE + 2 * PASO_BORNE],
-      });
-      (
-        [
-          ["v3_sustrato", "vdd"],
-          ["sustrato", "dq"],
-          ["gnd_sustrato", "gnd"],
-        ] as const
-      ).forEach(([borneEsp, borneSonda], k) => {
-        bornesEsp[borneEsp] = ["der", yHilo(k) - Y_SENSORES];
-        cable(
-          `esp32.${borneEsp}`,
-          `sonda.${borneSonda}`,
-          [
-            [X_SALIDA_ESP, yHilo(k)],
-            [X_CARGA, yHilo(k)],
-          ],
-          [0, 0.75],
-        );
-      });
-      cable(
-        "esp32.v3_sustrato",
-        "resistencia.r1",
-        [
-          [xR1, yHilo(0)],
-          [xR1, top + H_SIMPLE],
-        ],
-        [0, 0.31],
-      );
-      cable(
-        "esp32.sustrato",
-        "resistencia.r2",
-        [
-          [xR2, yHilo(1)],
-          [xR2, top + H_SIMPLE],
-        ],
-        [0, 0.54],
-      );
     } else {
-      caja("calentador", X_CARGA, top, W_CAJA, H_SIMPLE, { mas: ["arr", W_CAJA / 2], menos: ["izq", Y_BORNE] });
-      salida("calentador", "mosfet_c", "calentador", top, top, fin, top + Y_BORNE);
+      caja(p.carga, X_CARGA, top, W_CAJA, H_SIMPLE, { mas: ["arr", W_CAJA / 2], menos: ["izq", Y_BORNE] });
+      salida(s, top, top, fin, top + Y_BORNE);
     }
   });
 
   // Alimentación de las cargas, abajo: fuente → fusible → borna de +5 V, el condensador
   // entre las dos bornas y las masas de la fuente y del ESP32 a la borna de GND.
-  const yLinea = yBornas + Y_BORNE;
-  const yCondensador = yBornas + H_SIMPLE + 44;
-  const yPistaFuente = yCondensador + 50 + 18;
-  const yPistaEsp = yPistaFuente + 18;
   // El flotador del depósito, bajo el ESP32: sus dos cables bajan rectos y la masa de las
   // cargas sale más a la derecha para no pasar por encima.
   const xGndEsp = conFlotador ? 130 : 76;
@@ -502,6 +547,29 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
     [1046, yPistaEsp],
     [1046, yBornas + H_SIMPLE],
   ]);
+  // La fuente de 12 V, si hay cargas de 12 V: en su propia fila, con su fusible y su borna
+  // a la derecha, de la que sube el tronco de +12 V; su masa, a la borna GND.
+  if (doce) {
+    const yLinea12 = y12 + Y_BORNE;
+    const xBorna12 = X_TRONCO_12V - 35;
+    caja("fuente_12v", 200, y12, W_CAJA, H_SIMPLE, { mas: ["der", Y_BORNE], gnd: ["aba", W_CAJA / 2] });
+    caja("fusible_12v", 440, y12, 120, H_SIMPLE, { entrada: ["izq", Y_BORNE], salida: ["der", Y_BORNE] });
+    caja("borna_12v", xBorna12, y12, 70, H_SIMPLE, {});
+    cable("fuente_12v.mas", "fusible_12v.entrada", [
+      [200 + W_CAJA, yLinea12],
+      [440, yLinea12],
+    ]);
+    cable("fusible_12v.salida", "borna_12v.v12", [
+      [560, yLinea12],
+      [xBorna12, yLinea12],
+    ]);
+    cable("fuente_12v.gnd", "borna_gnd.gnd", [
+      [200 + W_CAJA / 2, y12 + H_SIMPLE],
+      [200 + W_CAJA / 2, y12 + H_SIMPLE + 18],
+      [1052, y12 + H_SIMPLE + 18],
+      [1052, yBornas + H_SIMPLE],
+    ]);
+  }
   caja("esp32", X_ESP, Y_SENSORES, W_ESP, finFilas - Y_SENSORES, bornesEsp);
 
   // Nada de los datos puede quedarse sin dibujar.
@@ -510,8 +578,8 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
     if (!cables.some((k) => k.conexion === c)) throw new Error(`Conexión sin dibujar: ${c.de} → ${c.a}`);
   }
 
-  const yNotas = yPistaEsp + 36;
-  return { cajas, cables, alto: yNotas + 2 * 18 + 28, yNotas };
+  const yNotas = (doce ? y12 + H_SIMPLE + 18 : yPistaEsp) + 36;
+  return { cajas, cables, alto: yNotas + 2 * 18 + 28, yNotas, ancho };
 }
 
 /** Escapa un texto para meterlo en el SVG, como contenido o dentro de un atributo. */
@@ -626,7 +694,7 @@ export function esquemaSvg(variante: Variante): string {
  * `opciones` (el nombre de la estación, lo que responde en el bus) se escapa aquí.
  */
 export function esquemaSvgDe(e: Esquema, opciones: OpcionesEsquema): string {
-  const { cajas, cables, alto, yNotas } = disponer(e);
+  const { cajas, cables, alto, yNotas, ancho: ANCHO } = disponer(e);
   const { id, estados = {}, bus, marcas = false } = opciones;
   const notas = opciones.notas ?? [AVISO_PROPUESTA, NOTA_SERIGRAFIA, NOTA_CRUCES];
   const altoTotal = alto + 18 * (notas.length - 3);

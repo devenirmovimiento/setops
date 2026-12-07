@@ -428,6 +428,56 @@ void test_alimentado_minuto_a_minuto_llena_el_historial() {
   TEST_ASSERT_EQUAL_UINT32(1500 * 60, historial.muestra(1439).uptime_s);
 }
 
+// Las salidas añadidas: una columna más cada una, detrás de las cuatro de siempre, con su
+// fracción del minuto; sin añadidas el cuerpo es el de siempre.
+void test_columnas_de_las_salidas_anadidas() {
+  static Historial historial;
+  historial = Historial();
+  MinutoHistorial minuto;
+  ObservacionHistorial o;
+  o.extras[0] = true;
+  MuestraHistorial cerrada;
+  TEST_ASSERT_FALSE(minuto.observar(0, o, cerrada));
+  o.extras[0] = false;
+  o.extras[1] = true;
+  TEST_ASSERT_FALSE(minuto.observar(30000, o, cerrada));
+  TEST_ASSERT_TRUE(minuto.observar(60000, o, cerrada));
+  TEST_ASSERT_EQUAL_DOUBLE(0.5, cerrada.extras[0]);
+  TEST_ASSERT_EQUAL_DOUBLE(0.5, cerrada.extras[1]);
+  TEST_ASSERT_EQUAL_DOUBLE(0, cerrada.extras[2]);
+  historial.anadir(cerrada);
+  TEST_ASSERT_EQUAL_DOUBLE(0.5, historial.muestra(0).extras[1]);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"uptime_s\":61,\"periodo_s\":60,\"campos\":[\"uptime_s\",\"temperatura_c\",\"humedad_pct\","
+      "\"co2_ppm\",\"atomizador_a\",\"atomizador_b\",\"ventilador\",\"calentador\",\"atomizador_c\","
+      "\"ventilador_2\"],\"muestras\":[[60,null,null,null,0,0,0,0,0.5,0.5]],\"siguiente_s\":null}",
+      serializar_historial(historial, 61, 0, 240, {"atomizador_c", "ventilador_2"}).c_str());
+  TEST_ASSERT_NULL(strstr(serializar_historial(historial, 61, 0, 240).c_str(), "0.5"));
+}
+
+// Con las seis añadidas y todo al máximo, la respuesta sigue cabiendo en lo previsto.
+void test_la_fila_mas_larga_con_todas_las_salidas_cabe() {
+  static Historial historial;
+  historial = Historial();
+  for (uint32_t i = 0; i < LIMITE_HISTORIAL + 1; i++) {
+    MuestraHistorial m;
+    m.uptime_s = 4000000000u + i;
+    m.hay_temperatura = true;
+    m.temperatura_c = -12.34;
+    m.hay_humedad = true;
+    m.humedad_pct = 99.99;
+    m.hay_co2 = true;
+    m.co2_ppm = 40000;
+    m.atomizador_a = m.atomizador_b = m.ventilador = m.calentador = 0.55;
+    for (double& f : m.extras) f = 0.55;
+    historial.anadir(m);
+  }
+  std::vector<std::string> ids;
+  for (int i = 0; i < MAX_EXTRAS; i++) ids.push_back("abcdefghijklmno" + std::to_string(i));
+  std::string texto = serializar_historial(historial, 4294967295u, 0, LIMITE_HISTORIAL, ids);
+  TEST_ASSERT_TRUE(texto.size() <= RESPUESTA_HISTORIAL_MAXIMA);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_vacio);
@@ -449,5 +499,7 @@ int main(int, char**) {
   RUN_TEST(test_si_el_lazo_se_para_varios_minutos_esos_no_tienen_muestra);
   RUN_TEST(test_el_reloj_no_se_desborda_a_los_49_dias);
   RUN_TEST(test_alimentado_minuto_a_minuto_llena_el_historial);
+  RUN_TEST(test_columnas_de_las_salidas_anadidas);
+  RUN_TEST(test_la_fila_mas_larga_con_todas_las_salidas_cabe);
   return UNITY_END();
 }

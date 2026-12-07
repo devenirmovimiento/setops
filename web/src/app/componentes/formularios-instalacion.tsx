@@ -2,7 +2,14 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { POTENCIAS_VENTILADOR, mismasSalidas } from "@/lib/api-estacion/ajustes";
-import { IDS_ACTUADOR, NOMBRES_ACTUADOR, type Ajustes, type IdActuador } from "@/lib/api-estacion/tipos";
+import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
+import {
+  IDS_ACTUADOR,
+  NOMBRES_ACTUADOR,
+  type Ajustes,
+  type ComposicionEstacion,
+  type IdActuador,
+} from "@/lib/api-estacion/tipos";
 import {
   REFERENCIA_CO2_POR_DEFECTO_PPM,
   TEXTO_RANGO_ALTITUD,
@@ -45,11 +52,17 @@ export function FormularioAjustes({
   estacionId,
   ajustes,
   sensorConfigurable,
+  ventilador,
 }: {
   estacionId: number;
   ajustes: Ajustes;
   /** El firmware envía altitud y autocalibración al SCD40 (capacidad `calibracion_co2`). */
   sensorConfigurable: boolean;
+  /**
+   * Lo que conmuta el ventilador, si la estación lo dice (capacidad `composicion`). Si no
+   * admite PWM, la potencia no se puede cambiar aquí: no tendría efecto.
+   */
+  ventilador?: ComposicionEstacion["salidas"]["ventilador"];
 }) {
   const [resultado, accion, enviando] = useActionState<EstadoAccionAjustes | null, FormData>(cambiarAjustes, null);
   // Igual que el formulario de consignas: lo confirmado por la estación pasa a ser la
@@ -76,6 +89,7 @@ export function FormularioAjustes({
     : validacion.detalles.filter((d) => d.campo === "altitud_m").map(mensajeDeDetalleAjustes);
   const cambiado = (k: keyof ValoresAjustes) =>
     k === "altitud_m" ? valores.altitud_m.trim() !== valoresBase.altitud_m.trim() : valores[k] !== valoresBase[k];
+  const sinPwm = ventilador !== undefined && !ventilador.admite_pwm;
 
   return (
     <form action={accion} className="formulario-consignas formulario-ajustes" noValidate>
@@ -197,7 +211,8 @@ export function FormularioAjustes({
                     name="ventilador_potencia_pct"
                     value={valores.ventilador_potencia_pct}
                     onChange={(e) => setValores((v) => ({ ...v, ventilador_potencia_pct: e.target.value }))}
-                    aria-describedby="ajuste-potencia-ventilador-rango ajuste-potencia-ventilador-ayuda"
+                    disabled={sinPwm}
+                    aria-describedby={`ajuste-potencia-ventilador-rango ajuste-potencia-ventilador-ayuda${sinPwm ? " ajuste-potencia-ventilador-sin-pwm" : ""}`}
                   >
                     {POTENCIAS_VENTILADOR.map((p) => (
                       <option key={p} value={String(p)}>
@@ -219,6 +234,17 @@ export function FormularioAjustes({
               <strong>por debajo de cierta potencia el ventilador puede no girar</strong>: compruébalo con la prueba
               de salidas después de cambiarla. Con el ventilador en un relé no se regula: gira siempre al 100 %.
             </p>
+            {sinPwm ? (
+              <p id="ajuste-potencia-ventilador-sin-pwm" className="aviso-composicion" data-potencia-sin-pwm>
+                La potencia no se puede cambiar: el ventilador está declarado como{" "}
+                <strong>
+                  {NOMBRES_CONMUTADOR[ventilador.conmutador]}
+                  {ventilador.activo_bajo ? " activo a nivel bajo" : ""}
+                </strong>{" "}
+                y solo un MOSFET activo a nivel alto se regula por PWM, así que gira siempre al 100 %. Si lo que lo
+                conmuta es un MOSFET, decláralo en la subsección «Composición» de la estación.
+              </p>
+            ) : null}
           </>
         )}
         {sensorConfigurable ? null : (

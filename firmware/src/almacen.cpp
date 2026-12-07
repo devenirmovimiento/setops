@@ -2,6 +2,7 @@
 
 #include <Preferences.h>
 
+#include "composicion.h"
 #include "config.h"
 #include "nombre.h"
 #include "ota.h"
@@ -28,6 +29,13 @@ const char* const CLAVE_API_PROTEGIDA = "api_token";
 const char* const CLAVE_REGISTRO = "arranques";
 const char* const CLAVE_UPTIME = "uptime_s";
 const char* const CLAVE_POLARIDAD = "sal_bajo";
+// La composición (0.21.0): qué conmuta cada salida, sus pines, los de los sensores y las
+// salidas añadidas. Clave propia: un firmware anterior no la lee.
+const char* const CLAVE_COMPOSICION = "compos";
+// Parámetros de las funciones sin consigna (luz, recirculación, rellenado). Clave propia.
+const char* const CLAVE_FUNCIONES = "funciones";
+// La bomba de rellenado bloqueada (o a medio llenado): un reinicio no la vuelve a intentar.
+const char* const CLAVE_RELLENADO = "rell_bloq";
 
 // La polaridad con la que se compiló este binario (config.h y el entorno
 // esp32dev-reles): solo vale mientras la placa no tenga ninguna guardada.
@@ -60,6 +68,72 @@ bool guardar_polaridad(uint8_t activas_bajo) {
   }
   if (preferencias.putUChar(CLAVE_POLARIDAD, activas_bajo) != 1) return false;
   return preferencias.getUChar(CLAVE_POLARIDAD, 0xFF) == activas_bajo;
+}
+
+setops::PinesFabrica pines_de_fabrica() {
+  setops::PinesFabrica pines;
+  pines.atomizador_a = PIN_ATOMIZADOR_A;
+  pines.atomizador_b = PIN_ATOMIZADOR_B;
+  pines.ventilador = PIN_VENTILADOR;
+  pines.calentador = PIN_CALENTADOR;
+  pines.pulso_atomizador_a = ATOMIZADOR_POR_PULSO_DE_FABRICA ? PIN_BOTON_ATOMIZADOR_A : -1;
+  pines.pulso_atomizador_b = ATOMIZADOR_POR_PULSO_DE_FABRICA ? PIN_BOTON_ATOMIZADOR_B : -1;
+  pines.deposito = PIN_NIVEL_DEPOSITO;
+  pines.sustrato = PIN_SONDA_SUSTRATO;
+  pines.sda = PIN_I2C_SDA;
+  pines.scl = PIN_I2C_SCL;
+  return pines;
+}
+
+setops::ComposicionArranque leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct) {
+  bool hay = preferencias.isKey(CLAVE_COMPOSICION);
+  std::string guardada = hay ? preferencias.getString(CLAVE_COMPOSICION, "").c_str() : "";
+  setops::ComposicionArranque arranque = setops::composicion_de_arranque(
+      hay, guardada, activas_bajo, ventilador_potencia_pct, pines_de_fabrica());
+  // Si no queda escrita se deduce otra vez, igual, en el siguiente arranque.
+  if (arranque.guardar) guardar_composicion(arranque.composicion);
+  return arranque;
+}
+
+bool guardar_composicion(const setops::Composicion& composicion) {
+  std::string texto = setops::serializar_composicion(composicion);
+  if (preferencias.isKey(CLAVE_COMPOSICION) &&
+      preferencias.getString(CLAVE_COMPOSICION, "") == texto.c_str()) {
+    return true;
+  }
+  if (preferencias.putString(CLAVE_COMPOSICION, texto.c_str()) != texto.size()) return false;
+  return preferencias.getString(CLAVE_COMPOSICION, "") == texto.c_str();
+}
+
+setops::Funciones leer_funciones() {
+  setops::Funciones funciones = setops::funciones_de_fabrica();
+  if (!preferencias.isKey(CLAVE_FUNCIONES)) return funciones;
+  String texto = preferencias.getString(CLAVE_FUNCIONES, "");
+  if (!setops::funciones_desde_texto(texto.c_str(), funciones)) {
+    Serial.println("[nvs] Los parámetros de las funciones guardados no valen; se usan los de fábrica");
+  }
+  return funciones;
+}
+
+bool guardar_funciones(const setops::Funciones& funciones) {
+  std::string texto = setops::serializar_funciones(funciones);
+  if (preferencias.putString(CLAVE_FUNCIONES, texto.c_str()) != texto.size()) return false;
+  return preferencias.getString(CLAVE_FUNCIONES, "") == texto.c_str();
+}
+
+uint8_t leer_rellenado() {
+  if (!preferencias.isKey(CLAVE_RELLENADO)) return 0;
+  // Si la lectura falla, un valor que no es ninguno de los conocidos: la bomba queda bloqueada.
+  return preferencias.getUChar(CLAVE_RELLENADO, 0xFF);
+}
+
+bool guardar_rellenado(uint8_t valor) {
+  if (preferencias.isKey(CLAVE_RELLENADO) && preferencias.getUChar(CLAVE_RELLENADO, 0xFF) == valor) {
+    return true;
+  }
+  if (valor == 0 && !preferencias.isKey(CLAVE_RELLENADO)) return true;
+  if (preferencias.putUChar(CLAVE_RELLENADO, valor) != 1) return false;
+  return preferencias.getUChar(CLAVE_RELLENADO, 0xFF) == valor;
 }
 
 setops::Consignas leer_consignas() {

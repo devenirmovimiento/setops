@@ -236,3 +236,56 @@ La caja base más una sonda DS18B20 clavada en el sustrato: datos en el GPIO 4, 
 | Borna GND | Condensador · − | C− (negro) |  |
 | Fuente de 5 V · GND | Borna GND | GND-F (negro) |  |
 | ESP32 DevKit · GND | Borna GND | GND-E (negro) | Masa común entre el ESP32 y la fuente de las cargas: sin ella los MOSFET no conmutan. |
+
+## Con relés KY-019
+
+La caja con calentador, pero con un módulo de relé KY-019 en cada salida en lugar de un MOSFET, como las cajas del proyecto: S al GPIO (nivel alto = encendido), + al 5V de la placa, − a masa y la carga entre COM y NO. Un relé no se regula por PWM: el ventilador gira siempre al 100 %.
+
+![Esquema de conexión: caja con calentador y relés KY-019 en las cuatro salidas](con-reles-ky019.svg)
+
+| De | A | Cable | Nota |
+|---|---|---|---|
+| ESP32 DevKit · 3V3 | SHT45 · VIN (3,3 V) | 3V3-1 (naranja) | A 3,3 V, nunca a 5 V. |
+| ESP32 DevKit · GND | SHT45 · GND | GND-1 (negro) |  |
+| ESP32 DevKit · GPIO 21 · SDA | SHT45 · SDA | SDA-1 (azul) | Bus I²C compartido: cable corto (menos de 50 cm) y lejos de los cables de las cargas. |
+| ESP32 DevKit · GPIO 22 · SCL | SHT45 · SCL | SCL-1 (amarillo) |  |
+| ESP32 DevKit · 3V3 | SCD40 · VIN (3,3 V) | 3V3-2 (naranja) | A 3,3 V, nunca a 5 V. |
+| ESP32 DevKit · GND | SCD40 · GND | GND-2 (negro) |  |
+| ESP32 DevKit · GPIO 21 · SDA | SCD40 · SDA | SDA-2 (azul) | Bus I²C compartido: cable corto (menos de 50 cm) y lejos de los cables de las cargas. |
+| ESP32 DevKit · GPIO 22 · SCL | SCD40 · SCL | SCL-2 (amarillo) |  |
+| ESP32 DevKit · GPIO 25 | Relé atomizador A · S | IN-A (verde) | Nivel alto = encendido, como el KY-019 (borne S). Un módulo de 5 V suele conmutar con los 3,3 V del ESP32, pero no todos: compruébalo con «Probar las salidas». Un relé nunca va por PWM. |
+| ESP32 DevKit · 5V | Relé atomizador A · + | VCC-A (rojo) | El módulo de relé se alimenta del 5V de la placa (la bobina gasta 60–80 mA), no de un GPIO. |
+| ESP32 DevKit · GND | Relé atomizador A · − | GND-RA (negro) |  |
+| Relé atomizador A · NO | Placa atomizador A · − | NO-A (violeta) | La carga, entre COM y NO; nunca en NC: quedaría encendida mientras la placa arranca o se reinicia. |
+| Relé atomizador A · COM | Borna GND | COM-A (negro) | COM del relé a la masa común: corta el lado de masa de la carga, igual que un MOSFET. |
+| Borna +5 V | Placa atomizador A · +5 V | 5V-A (rojo) | Por un conector USB-A hembra con bornera; las líneas de datos quedan sin conectar. |
+| Placa atomizador A · disco | Disco A · 1 | DA-1 (gris) | Los dos cables del disco, a su placa. |
+| Placa atomizador A · disco | Disco A · 2 | DA-2 (gris) |  |
+| ESP32 DevKit · GPIO 26 | Relé atomizador B · S | IN-B (verde) | Nivel alto = encendido, como el KY-019 (borne S). Un módulo de 5 V suele conmutar con los 3,3 V del ESP32, pero no todos: compruébalo con «Probar las salidas». Un relé nunca va por PWM. |
+| ESP32 DevKit · 5V | Relé atomizador B · + | VCC-B (rojo) | El módulo de relé se alimenta del 5V de la placa (la bobina gasta 60–80 mA), no de un GPIO. |
+| ESP32 DevKit · GND | Relé atomizador B · − | GND-RB (negro) |  |
+| Relé atomizador B · NO | Placa atomizador B · − | NO-B (violeta) | La carga, entre COM y NO; nunca en NC: quedaría encendida mientras la placa arranca o se reinicia. |
+| Relé atomizador B · COM | Borna GND | COM-B (negro) | COM del relé a la masa común: corta el lado de masa de la carga, igual que un MOSFET. |
+| Borna +5 V | Placa atomizador B · +5 V | 5V-B (rojo) | Por un conector USB-A hembra con bornera; las líneas de datos quedan sin conectar. |
+| Placa atomizador B · disco | Disco B · 1 | DB-1 (gris) | Los dos cables del disco, a su placa. |
+| Placa atomizador B · disco | Disco B · 2 | DB-2 (gris) |  |
+| ESP32 DevKit · GPIO 27 | Relé ventilador · S | IN-V (verde) | Nivel alto = encendido, como el KY-019 (borne S). Un módulo de 5 V suele conmutar con los 3,3 V del ESP32, pero no todos: compruébalo con «Probar las salidas». Un relé nunca va por PWM. |
+| ESP32 DevKit · 5V | Relé ventilador · + | VCC-V (rojo) | El módulo de relé se alimenta del 5V de la placa (la bobina gasta 60–80 mA), no de un GPIO. |
+| ESP32 DevKit · GND | Relé ventilador · − | GND-RV (negro) |  |
+| Relé ventilador · NO | Ventilador · − | NO-V (violeta) | La carga, entre COM y NO; nunca en NC: quedaría encendida mientras la placa arranca o se reinicia. |
+| Relé ventilador · COM | Borna GND | COM-V (negro) | COM del relé a la masa común: corta el lado de masa de la carga, igual que un MOSFET. |
+| Borna +5 V | Ventilador · + | 5V-V (rojo) | Por un conector USB-A hembra con bornera; las líneas de datos quedan sin conectar. |
+| Diodo · cátodo (raya) | Ventilador · + | DI-K (rojo) | Diodo en antiparalelo con el motor: el cátodo (la raya) al +5 V. |
+| Diodo · ánodo | Ventilador · − | DI-A (violeta) | El ánodo al «−» del ventilador, que es el borne NO del relé. |
+| ESP32 DevKit · GPIO 33 | Relé calentador · S | IN-C (verde) | Nivel alto = encendido, como el KY-019 (borne S). Un módulo de 5 V suele conmutar con los 3,3 V del ESP32, pero no todos: compruébalo con «Probar las salidas». Un relé nunca va por PWM. |
+| ESP32 DevKit · 5V | Relé calentador · + | VCC-C (rojo) | El módulo de relé se alimenta del 5V de la placa (la bobina gasta 60–80 mA), no de un GPIO. |
+| ESP32 DevKit · GND | Relé calentador · − | GND-RC (negro) |  |
+| Relé calentador · NO | Calentador · − | NO-C (violeta) | La carga, entre COM y NO; nunca en NC: quedaría encendida mientras la placa arranca o se reinicia. |
+| Relé calentador · COM | Borna GND | COM-C (negro) | COM del relé a la masa común: corta el lado de masa de la carga, igual que un MOSFET. |
+| Borna +5 V | Calentador · + | 5V-C (rojo) | Sin el mando de niveles, si lo trae. Es la carga que más consume: cable grueso y corto. |
+| Fuente de 5 V · +5 V | Fusible · entra | 5V-F (rojo) | El fusible, justo después de la fuente. |
+| Fusible · sale | Borna +5 V | 5V-E (rojo) |  |
+| Borna +5 V | Condensador · + | C+ (rojo) | Electrolítico, junto a las bornas: respeta la polaridad. |
+| Borna GND | Condensador · − | C− (negro) |  |
+| Fuente de 5 V · GND | Borna GND | GND-F (negro) |  |
+| ESP32 DevKit · GND | Borna GND | GND-E (negro) | Masa común entre el ESP32 y la fuente de las cargas: sin ella los MOSFET no conmutan. |

@@ -9,7 +9,9 @@ namespace sonda_sustrato {
 
 namespace {
 
-OneWire bus(PIN_SONDA_SUSTRATO);
+// Sin pin hasta iniciar(): el de la composición del arranque.
+OneWire bus;
+bool hay_pin = false;
 DallasTemperature sondas(&bus);
 setops::SondaSustrato estado;
 // Dirección de la sonda encontrada en el bus. Se busca al pedir la primera medida y cada
@@ -19,6 +21,7 @@ bool hay_direccion = false;
 bool bus_iniciado = false;
 
 void pedir() {
+  if (!hay_pin) return;
   if (!bus_iniciado) {
     sondas.begin();
     // Sin esto, pedir una medida esperaría aquí los 750 ms de la conversión.
@@ -38,6 +41,11 @@ double leer() {
 }
 
 }  // namespace
+
+void iniciar(int pin) {
+  bus.begin(static_cast<uint8_t>(pin));
+  hay_pin = true;
+}
 
 void atender(bool instalada, uint32_t ahora_ms, uint32_t ahora_s) {
   switch (estado.atender(instalada, ahora_ms, ahora_s)) {

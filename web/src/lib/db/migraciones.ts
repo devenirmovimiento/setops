@@ -888,6 +888,104 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX eventos_ts ON eventos (ts DESC, id DESC);
     `,
   },
+  {
+    id: 38,
+    nombre: "composición de las estaciones: piezas y cambios",
+    sql: `
+      -- Qué pieza del catálogo (src/lib/componentes/catalogo.ts) hay en cada salida o sensor
+      -- de cada estación (src/lib/composicion.ts). Lo que decide el control (función,
+      -- conmutador, polaridad, pin) lo guarda la placa (GET /api/composicion); aquí va solo lo
+      -- que la placa no sabe: el modelo comercial y las notas.
+      CREATE TABLE composicion_piezas (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        -- Id de la salida (atomizador_a, atomizador_c…) o del sensor (sht45, scd40, deposito, sustrato).
+        elemento TEXT NOT NULL,
+        -- 'carga' (lo que enciende la salida), 'conmutador' (lo que la conmuta) o 'sensor'.
+        rol TEXT NOT NULL CHECK (rol IN ('carga', 'conmutador', 'sensor')),
+        -- Id de la pieza en el catálogo; NULL si solo hay modelo o notas.
+        pieza TEXT,
+        -- Marca y modelo, a mano («Noctua NF-A8 PWM»).
+        modelo TEXT,
+        notas TEXT,
+        actualizada_en INTEGER NOT NULL,
+        PRIMARY KEY (estacion_id, elemento, rol)
+      );
+      -- Historial de cambios de la composición: uno por elemento cambiado, con lo de antes y
+      -- lo de después en JSON (NULL si no existía o se quitó).
+      CREATE TABLE composicion_cambios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        ts INTEGER NOT NULL,
+        elemento TEXT NOT NULL,
+        antes TEXT,
+        despues TEXT,
+        -- 'web' (cambiado desde la subsección «Composición») o 'estacion' (visto distinto en la
+        -- placa sin que lo cambiara la web: el portal, otro firmware).
+        origen TEXT NOT NULL CHECK (origen IN ('web', 'estacion')),
+        -- Cuándo se probó la salida tras el cambio (POST /api/prueba); NULL si aún no.
+        probado_en INTEGER
+      );
+      CREATE INDEX composicion_cambios_estacion ON composicion_cambios (estacion_id, ts DESC, id DESC);
+      -- La última composición vista de cada estación (la foto de src/lib/composicion.ts, en
+      -- JSON): con ella se ve si ha cambiado sin pasar por la web.
+      CREATE TABLE composicion_vista (
+        estacion_id INTEGER PRIMARY KEY REFERENCES estaciones(id) ON DELETE CASCADE,
+        foto TEXT NOT NULL,
+        ts INTEGER NOT NULL
+      );
+    `,
+  },
+  {
+    id: 39,
+    nombre: "actividad de las salidas añadidas y consumo de cualquier salida",
+    sql: `
+      -- Actividad por minuto de las salidas añadidas (capacidad salidas_extra: atomizador_c,
+      -- ventilador_interior, luz…; src/lib/historico.ts). Las cuatro de siempre siguen en sus
+      -- columnas <id>_on de lecturas; las demás van aquí, una fila por salida instalada y
+      -- minuto, con el mismo ts que su fila de lecturas. Sin fila = sin dato (no instalada,
+      -- no venía o no existía aún). funcion: la que tenía la salida al guardarla (humedad,
+      -- extraccion, calor, luz, recirculacion, rellenado…), NULL si no se sabía. carga: la
+      -- fracción encendida por la potencia del PWM (0–1), NULL si la placa no la dice. La
+      -- retención la borra como las filas por minuto; se borra con la estación.
+      CREATE TABLE actividad_salidas (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        ts INTEGER NOT NULL,
+        salida TEXT NOT NULL,
+        funcion TEXT,
+        fraccion REAL NOT NULL CHECK (fraccion >= 0 AND fraccion <= 1),
+        carga REAL CHECK (carga IS NULL OR (carga >= 0 AND carga <= 1)),
+        PRIMARY KEY (estacion_id, salida, ts)
+      );
+      CREATE INDEX actividad_salidas_ts ON actividad_salidas (estacion_id, ts);
+      -- Su resumen por hora UTC cerrada, como lecturas_hora: la media de las fracciones y de la
+      -- carga con sus _n (minutos con dato). Sobrevive a la retención; se borra con la estación.
+      CREATE TABLE actividad_salidas_hora (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        hora INTEGER NOT NULL,
+        salida TEXT NOT NULL,
+        funcion TEXT,
+        fraccion_media REAL,
+        fraccion_n INTEGER NOT NULL,
+        carga_media REAL,
+        carga_n INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (estacion_id, hora, salida)
+      );
+      -- consumo_salidas (migración 27) admitía solo los cuatro ids de siempre: se rehace sin
+      -- ese CHECK para poner la potencia y el caudal de las salidas añadidas. Mismas columnas y
+      -- mismos límites; los datos se copian tal cual.
+      CREATE TABLE consumo_salidas_nueva (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        salida TEXT NOT NULL CHECK (length(salida) BETWEEN 1 AND 32),
+        potencia_w REAL CHECK (potencia_w IS NULL OR (potencia_w > 0 AND potencia_w <= 5000)),
+        caudal_ml_h REAL CHECK (caudal_ml_h IS NULL OR (caudal_ml_h > 0 AND caudal_ml_h <= 10000)),
+        PRIMARY KEY (estacion_id, salida)
+      );
+      INSERT INTO consumo_salidas_nueva (estacion_id, salida, potencia_w, caudal_ml_h)
+        SELECT estacion_id, salida, potencia_w, caudal_ml_h FROM consumo_salidas;
+      DROP TABLE consumo_salidas;
+      ALTER TABLE consumo_salidas_nueva RENAME TO consumo_salidas;
+    `,
+  },
 ];
 
 /**

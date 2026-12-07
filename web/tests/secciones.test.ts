@@ -48,6 +48,10 @@ vi.mock("@/lib/ajustes-en-cache", async (original) => {
   const o = await original<typeof import("@/lib/ajustes-en-cache")>();
   return { ...o, ajustesDelPanel: vigilar("ajustesDelPanel", o.ajustesDelPanel) };
 });
+vi.mock("@/lib/placa-en-cache", async (original) => {
+  const o = await original<typeof import("@/lib/placa-en-cache")>();
+  return { ...o, placaDeLaEstacion: vigilar("placaDeLaEstacion", o.placaDeLaEstacion) };
+});
 vi.mock("@/lib/alertas", async (original) => {
   const o = await original<typeof import("@/lib/alertas")>();
   return { ...o, alertasResueltas: vigilar("alertasResueltas", o.alertasResueltas) };
@@ -85,6 +89,8 @@ type Pagina = "estacion" | "cultivo";
 const CARGAS: readonly { pagina: Pagina; carga: string; seccion: string; subpagina: string }[] = [
   { pagina: "estacion", carga: "ajustesDelPanel", seccion: "instalacion", subpagina: "configuracion" },
   { pagina: "estacion", carga: "listarPerfiles", seccion: "consignas", subpagina: "configuracion" },
+  { pagina: "estacion", carga: "ajustesDelPanel", seccion: "piezas", subpagina: "composicion" },
+  { pagina: "estacion", carga: "placaDeLaEstacion", seccion: "piezas", subpagina: "composicion" },
   { pagina: "estacion", carga: "registroArranques", seccion: "arranques", subpagina: "registro" },
   { pagina: "estacion", carga: "alertasResueltas", seccion: "alertas", subpagina: "registro" },
   { pagina: "estacion", carga: "leerRetencion", seccion: "historico", subpagina: "historico" },

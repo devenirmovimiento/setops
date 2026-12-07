@@ -121,9 +121,34 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
 > MOSFET y la placa de los atomizadores hay que confirmarlos con las piezas en la mano
 > antes de cerrar la caja.
 
+### Qué conmuta cada salida
+
+Cada salida se puede montar con lo que se tenga a mano, y la placa tiene que saberlo
+(firmware 0.21.0, subsección «Composición» de la estación en la web, o
+`PUT /api/composicion`): el conmutador decide si la salida se puede regular por PWM.
+
+| Conmutador | Ejemplo | Polaridad | PWM | Cómo se cablea |
+|---|---|---|---|---|
+| MOSFET de nivel lógico | AO3400, módulo D4184 | Activo a nivel alto | Sí (el único) | En el lado de masa, como abajo |
+| Relé activo a nivel alto | **KY-019** (bornes S, + y −) | Activo a nivel alto | **Nunca** | S al GPIO, + al 5V de la placa, − a masa; la carga entre COM y **NO** |
+| Relé activo a nivel bajo | Módulos de un canal sin puente H/L | Activo a nivel bajo | **Nunca** | IN al GPIO, VCC al 5V, GND a masa; la carga entre COM y **NO** |
+| Relé de estado sólido | SSR de continua | Activo a nivel alto | **Nunca** | IN+ al GPIO, IN− a masa; la carga por OUT |
+
+Las cajas de este proyecto llevan **KY-019** en las cuatro salidas, con la entrada a los
+3,3 V del ESP32 y la bobina a 5 V: así conmutan. Un relé no sigue el PWM de 25 kHz del
+ventilador: con un relé, el ventilador gira siempre al 100 % aunque la potencia esté más
+baja, y la web no deja cambiarla. Hasta el firmware 0.20.0 la placa no sabía distinguir un
+relé activo a nivel alto de un MOSFET y le habría mandado el PWM si se bajaba la potencia;
+al actualizar, las salidas quedan «sin declarar» (todo o nada, sin PWM) hasta que se dice
+qué hay montado.
+
+La web genera, para la composición de cada estación, la lista de materiales, el esquema y
+los pasos de montaje (subsección «Composición» → «Armado», y `/cableado` para elegir
+piezas antes de tener estación).
+
 ### Cada salida
 
-Las cuatro salidas (atomizador A, atomizador B, ventilador y calentador) se cablean
+Con MOSFET, las salidas (atomizadores, ventilador y calentador) se cablean
 igual, con el MOSFET de canal N **en el lado de masa** (el «−» de la carga):
 
 ```
@@ -235,6 +260,44 @@ de flotador** en el depósito, se apagan a los 5 s de quedarse sin agua.
   (`firmware/lib/setops_core/src/deposito.h`); `sin_efecto` sigue funcionando igual por
   si el flotador se queda pegado arriba.
 
+### Luz con horario (opcional)
+
+Una tira LED o una lámpara en una salida de función «luz» (firmware 0.21.0). Se enciende y
+se apaga a las horas guardadas en la placa (subsección «Configuración» de la estación), así
+que sigue su horario aunque la web esté parada; la hora se la pone la web en cada sondeo,
+porque la red de las estaciones no puede salir a buscarla. Tras un corte de luz, la placa
+no sabe la hora hasta que la web vuelve a ponérsela, y mientras tanto la luz queda
+**apagada**. Sigue encendida en la pausa de mantenimiento (quien abre la caja necesita ver)
+y se apaga con la caja fuera de servicio; como mucho 20 h seguidas. Una tira de 12 V va con
+su propia fuente y la masa común, en una salida con MOSFET o relé; no se regula su brillo.
+
+### Ventilador interior de recirculación (opcional)
+
+Un segundo ventilador **dentro** de la caja, que mueve el aire sin renovarlo: reparte la
+niebla y evita que se estratifique la humedad. Va en una salida de función
+«recirculación»: gira unos segundos cada cierto tiempo y, si se marca, mientras nebulizan
+los atomizadores. No depende de ningún sensor; usa el tiempo máximo del ventilador. Lleva
+su diodo en antiparalelo, como el de extracción.
+
+### Bomba de rellenado (opcional)
+
+Una bomba de 5 V que rellena el depósito de los atomizadores desde un depósito grande
+cuando el flotador dice que no hay agua. **Es lo único de la estación que puede inundar**,
+así que va con más salvaguardas que el resto:
+
+- **Necesita el sensor de nivel** del depósito (arriba): sin él no enciende nunca.
+- Para con 2 s seguidos de agua en el flotador, al agotar su tiempo máximo de llenado (de
+  fábrica 30 s) o si la caja se pausa o sale de servicio, y deja una pausa entre llenados.
+- Si agota el tiempo sin que el flotador diga «agua», si pasa del número de llenados
+  permitidos en un día o si la placa se reinicia a medio llenado, **queda bloqueada hasta
+  que una persona la rearme** desde la web, también tras reiniciar. Un flotador roto se lee
+  «sin agua», que para la bomba es el lado peligroso: el bloqueo es lo que lo cubre.
+- Recomendado: un **rebosadero** en el depósito de los atomizadores (un tubo que lleve el
+  exceso al depósito grande o fuera de la caja) y un **segundo flotador** de seguridad en
+  serie con la alimentación de la bomba, más alto que el primero, que la corte por hardware
+  si el agua sube de más.
+- La bomba es una carga inductiva: diodo en antiparalelo, como el ventilador.
+
 ### Sonda de temperatura del sustrato (opcional)
 
 El micelio genera calor al colonizar: el centro de un bloque puede ir varios grados por
@@ -337,6 +400,11 @@ Cómo medir el consumo:
 
 ### Lista de la compra por caja
 
+La lista de materiales de una caja con otras piezas (relés en vez de MOSFET, más
+atomizadores, luz, bomba…) la genera la web en el configurador `/cableado`. La de abajo es la
+de la caja base.
+
+
 Lo que añade esta sección, además de las piezas de la lista de materiales:
 
 | Pieza | Cantidad por caja |
@@ -355,7 +423,16 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Sonda DS18B20 sumergible con cable (opcional, temperatura del sustrato) | 1 |
 | Resistencia de 4,7 kΩ (con la sonda DS18B20, si su módulo no la trae) | 1 |
 
-## Asignación de pines (propuesta, a confirmar con la placa de expansión)
+## Asignación de pines (la de fábrica; se cambia en la placa sin recompilar)
+
+Desde el firmware 0.21.0 estos son los pines **de fábrica**: el de cada salida, del
+flotador, de la sonda y del bus I²C se cambia en la subsección «Composición» de la estación
+(o con `PUT /api/composicion`) y se guarda en la placa. Valen para salida los GPIO 4, 13,
+14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32 y 33; nunca 0, 1, 2, 3, 5, 6–11, 12 y 15
+(arranque, puerto serie, LED y memoria flash), y 34–39 solo son de entrada. El 14 emite una
+señal al arrancar: mejor no poner en él algo que caliente o moje. Cambiar un pin reinicia
+la placa; volver después a un firmware anterior al 0.21.0 devuelve los pines de fábrica, y
+lo conectado en otros quedaría sin control.
 
 | Señal | GPIO |
 |---|---|
@@ -400,8 +477,9 @@ para arrancar el motor y después baja a la potencia del ajuste. Qué mirar en e
   entrada (un PC817 o similar) no pasan de unos pocos kHz: con ellos deja el ajuste al
   100 %. Un MOSFET directo con su resistencia de puerta de 100–220 Ω va de sobra.
 - El diodo en antiparalelo, Schottky (ver «Protecciones»).
-- Con el ventilador en un relé activo a nivel bajo (ajuste `salidas_activas_bajo`) no hay
-  PWM: la potencia se guarda, pero gira siempre al 100 % y así lo dice `/api/estado`.
+- Con el ventilador en un relé (de cualquier polaridad, también el KY-019), un SSR o «sin
+  declarar» no hay PWM: la potencia se guarda, pero gira siempre al 100 % y así lo dice
+  `/api/estado`. **Un relé nunca se regula por PWM.**
 
 **Relés en vez de MOSFET, y su polaridad.** Cómo se activa cada salida es un ajuste de
 la instalación guardado en la placa, `salidas_activas_bajo` (firmware 0.16.0, capacidad
@@ -409,7 +487,8 @@ la instalación guardado en la placa, `salidas_activas_bajo` (firmware 0.16.0, c
 
 - **Lo normal, sin tocar nada**: un MOSFET y la mayoría de los módulos de relé se activan
   con la entrada a **nivel alto**. Es el valor de fábrica (ninguna salida marcada). Los
-  relés de las dos cajas de este proyecto son así.
+  relés de las dos cajas de este proyecto (KY-019) son así. La polaridad no dice si hay un
+  relé o un MOSFET: eso es el conmutador («Qué conmuta cada salida», arriba).
 - **Relés activos a nivel bajo**: muchos módulos de un canal cierran con la entrada a
   masa y no traen puente H/L para cambiarlo. Con ellos se marca esa salida como activa a
   nivel bajo, y la carga va al borne **NO** (normalmente abierto), entre COM y NO.
@@ -503,6 +582,8 @@ Es un esquema de **conexión**, no de posición: cada borne del ESP32 va por su 
 confirma la posición con la serigrafía de tu placa. Dos cables solo están unidos donde
 hay un punto, y cada uno lleva un código que lo identifica en la tabla de conexiones.
 
+- **Las cajas de este proyecto**, con relés KY-019 en las cuatro salidas y calentador:
+  [esquemas/con-reles-ky019.svg](esquemas/con-reles-ky019.svg).
 - Caja con calentador: [esquemas/con-calentador.svg](esquemas/con-calentador.svg).
 - Placas de atomizador que piden pulsar su botón (`ATOMIZADOR_POR_PULSO`, GPIO 18 y 19):
   [esquemas/atomizador-por-pulso.svg](esquemas/atomizador-por-pulso.svg).
@@ -513,12 +594,22 @@ hay un punto, y cada uno lleva un código que lo identifica en la tabla de conex
 - Tabla de conexiones de todas las variantes (de, a, cable y nota):
   [esquemas/conexiones.md](esquemas/conexiones.md).
 
-Esos esquemas son la referencia genérica, por variantes. El de **cada caja tal como está
+Esos esquemas son la referencia genérica, por variantes. Para **otra combinación de
+piezas**, la web tiene un **configurador** en `/cableado`: se elige por salida la carga, qué
+la conmuta (MOSFET, KY-019, relé activo a nivel bajo, SSR) y el pin, se añaden salidas
+(un tercer atomizador, una luz, un ventilador interior, una bomba) y sensores, y da la
+**lista de materiales**, el presupuesto de corriente con la fuente y el fusible
+recomendados, el esquema, la tabla de cables y los **pasos de montaje**, para imprimir. El
+de una estación que ya existe está en su subsección «Composición» → «Armado»
+(`/estaciones/<id>/composicion/armado`).
+
+El de **cada caja tal como está
 montada** lo dibuja la web en la ficha de su placa (**Placas** → la estación → «Esquema de
 conexión»: `/placas/<id>#esquema`, y el SVG suelto en `/placas/<id>/esquema.svg`), con el mismo generador y a partir de lo que la placa dice de sí misma: solo
-las salidas y los sensores que tiene, cada salida en su pin y con un MOSFET o, si está
-marcada como activa a nivel bajo, un módulo de relé (entrada en IN, la carga entre COM y
-NO, y el módulo alimentado del 5V de la placa). Encima enseña qué responde y qué está
+las salidas y los sensores que tiene, cada salida en su pin y con lo que la conmuta según
+su composición (un MOSFET, un módulo de relé con la carga entre COM y NO y alimentado del
+5V de la placa, o un SSR; una salida «sin declarar» se dibuja como antes: relé si es activa a
+nivel bajo, MOSFET si no, y lo avisa). Encima enseña qué responde y qué está
 encendido, avisa si lo configurado y lo detectado no cuadran, y se puede descargar o
 imprimir para tenerlo junto a la caja.
 

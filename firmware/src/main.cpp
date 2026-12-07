@@ -17,7 +17,9 @@
 #include "control.h"
 #include "deposito.h"
 #include "diagnostico.h"
+#include "funciones.h"
 #include "historial.h"
+#include "hora.h"
 #include "nombre.h"
 #include "polaridad.h"
 #include "red.h"
@@ -56,7 +58,24 @@ setops::Entorno entorno;
 // Ajustes de la instalación. PUT /api/ajustes los cambia y el lazo los lee en cada ciclo:
 // quitar el calentador lo apaga en el siguiente.
 setops::Ajustes ajustes = setops::ajustes_de_fabrica();
+// La composición guardada (GET y PUT /api/composicion). La de los pines es la del arranque,
+// salidas::composicion(): un cambio se aplica reiniciando.
+setops::Composicion composicion;
+// La guardada en la NVS no se entendía al arrancar: van las cuatro de siempre en sus pines de
+// fábrica y /api/estado lo cuenta en `fallos`.
+bool composicion_invalida = false;
 setops::LazoControl lazo;
+// Hora de pared que pone la web (PUT /api/hora). En RAM: tras un reinicio no hay hora y la luz
+// queda apagada hasta el siguiente sondeo.
+setops::RelojPared hora;
+// Parámetros de la luz, la recirculación y la bomba de rellenado (GET y PUT /api/funciones).
+// Se leen de la NVS en setup(); el lazo los lee en cada ciclo.
+setops::Funciones funciones;
+// Lo último que quedó guardado de la bomba de rellenado (clave `rell_bloq`): cuando el lazo
+// dice otra cosa, se guarda antes de llevarlo a los pines.
+uint8_t rellenado_guardado = 0;
+// La composición del arranque tiene una bomba de rellenado montada.
+bool hay_rellenado = false;
 // Sensor de nivel del depósito (ajuste `deposito_sensor`): antirrebote del flotador. En
 // RAM: tras un reinicio vale la primera lectura.
 setops::NivelDeposito deposito;
@@ -75,7 +94,7 @@ bool fuera_de_servicio = false;
 // Lo que valía en el último ciclo del lazo: cuando cambia, tampoco espera.
 bool lazo_fuera_de_servicio = false;
 // Una muestra por minuto de las últimas 24 h (GET /api/historial). En RAM y en memoria
-// estática (22,5 KiB): un reinicio lo vacía.
+// estática (28,1 KiB): un reinicio lo vacía.
 setops::Historial historial;
 setops::MinutoHistorial minuto_historial;
 // Los últimos 16 arranques y el contador (GET /api/registro). Vive en la NVS; se carga y
@@ -97,6 +116,15 @@ uint32_t uptime_s() { return static_cast<uint32_t>(esp_timer_get_time() / 100000
 // Milisegundos desde el arranque, del mismo reloj y en 64 bits: los tramos de una prueba
 // de salida duran un segundo y con segundos enteros saldrían a medias.
 uint64_t uptime_ms() { return static_cast<uint64_t>(esp_timer_get_time() / 1000LL); }
+
+// El id de la salida en esa posición de la composición del arranque; nullptr para Ninguno.
+// Apunta a la composición de salidas::, que no cambia hasta el siguiente arranque.
+const char* id_salida(setops::Actuador actuador) {
+  int i = setops::indice_de(actuador);
+  const setops::Composicion& montada = salidas::composicion();
+  if (i < 0 || i >= montada.cuantas) return nullptr;
+  return montada.salidas[i].id.c_str();
+}
 
 // Un ciclo del lazo con las lecturas del momento. Un sensor que no está bien (lectura
 // fallida o vieja) no se usa.
@@ -125,6 +153,8 @@ void controlar(uint32_t ahora_ms) {
   // Con la salida en relé no hay PWM: el estado dice el 100 % que gira de verdad.
   entradas.ventilador_potencia_pct =
       salidas::ventilador_regulable() ? ajustes.ventilador_potencia_pct : 100;
+  // Las de extracción añadidas que se regulan giran a la misma potencia (control.h).
+  entradas.extraccion_potencia_pct = ajustes.ventilador_potencia_pct;
   entradas.en_pausa = pausa.activa(entradas.ahora_s);
   lazo_en_pausa = entradas.en_pausa;
   uint64_t ahora_prueba_ms = uptime_ms();
@@ -135,10 +165,26 @@ void controlar(uint32_t ahora_ms) {
   entradas.fuera_de_servicio = fuera_de_servicio;
   lazo_fuera_de_servicio = fuera_de_servicio;
   // El flotador cierra a masa con agua: nivel bajo = hay agua. Cable roto = sin agua.
-  deposito.actualizar(ajustes.deposito_sensor, digitalRead(PIN_NIVEL_DEPOSITO) == LOW,
+  deposito.actualizar(ajustes.deposito_sensor,
+                      digitalRead(salidas::composicion().pin_deposito) == LOW,
                       entradas.ahora_s);
   entradas.sin_agua = deposito.sin_agua();
+  entradas.deposito_sensor = deposito.instalado();
+  entradas.agua_confirmada = deposito.agua_confirmada();
+  entradas.hora_valida = hora.valida();
+  entradas.minuto_del_dia = hora.minuto_del_dia(entradas.ahora_s);
+  entradas.funciones = funciones;
   const setops::SalidasControl& salidas_lazo = lazo.actualizar(entradas, consignas);
+  // La bomba de rellenado que empieza a llenar o se bloquea lo deja guardado antes de que
+  // salidas::aplicar() lo lleve al pin: un reinicio a medio llenado la encuentra bloqueada.
+  uint8_t rellenado_ahora = lazo.rellenado().guardado();
+  if (rellenado_ahora != rellenado_guardado) {
+    if (almacen::guardar_rellenado(rellenado_ahora)) {
+      rellenado_guardado = rellenado_ahora;
+    } else {
+      Serial.println("[nvs] No se pudo guardar el estado de la bomba de rellenado");
+    }
+  }
 
   // Lo mismo que ha visto y decidido el lazo va haciendo la muestra del minuto.
   setops::ObservacionHistorial observacion;
@@ -151,6 +197,10 @@ void controlar(uint32_t ahora_ms) {
   observacion.atomizador_b = salidas_lazo.atomizador_b.encendido;
   observacion.ventilador = salidas_lazo.ventilador.encendido;
   observacion.calentador = salidas_lazo.calentador.encendido;
+  for (int i = 0; i < salidas_lazo.cuantas_extras && i < setops::MAX_EXTRAS; i++) {
+    observacion.extras[i] = salidas_lazo.extras[i].estado.instalado &&
+                            salidas_lazo.extras[i].estado.encendido;
+  }
   setops::MuestraHistorial muestra;
   if (minuto_historial.observar(ahora_prueba_ms, observacion, muestra)) historial.anadir(muestra);
 }
@@ -180,8 +230,9 @@ setops::Instantanea instantanea() {
   foto.lectura_scd40 = bus_sensores::lectura_scd40();
   foto.scd40_configurado = bus_sensores::scd40_configurado();
   foto.bus = bus_sensores::diagnostico_bus();
-  foto.bus_pin_sda = PIN_I2C_SDA;
-  foto.bus_pin_scl = PIN_I2C_SCL;
+  const setops::Composicion& montada = salidas::composicion();
+  foto.bus_pin_sda = montada.pin_sda;
+  foto.bus_pin_scl = montada.pin_scl;
   foto.deposito_instalado = deposito.instalado();
   foto.deposito_sin_agua = deposito.sin_agua();
   foto.deposito_sin_agua_desde_s = deposito.sin_agua_desde_s();
@@ -189,16 +240,27 @@ setops::Instantanea instantanea() {
   foto.sustrato = sonda_sustrato::sonda().seguimiento();
   foto.sustrato_c = sonda_sustrato::sonda().temperatura_c();
   setops::volcar_actuadores(lazo.salidas(), foto);
-  // La polaridad que usan los pines (la del arranque), no la que haya pendiente de reinicio.
-  uint8_t polaridad = salidas::polaridad();
-  foto.atomizador_a.pin = PIN_ATOMIZADOR_A;
-  foto.atomizador_a.activo_bajo = (polaridad & setops::SALIDA_ATOMIZADOR_A) != 0;
-  foto.atomizador_b.pin = PIN_ATOMIZADOR_B;
-  foto.atomizador_b.activo_bajo = (polaridad & setops::SALIDA_ATOMIZADOR_B) != 0;
-  foto.ventilador.pin = PIN_VENTILADOR;
-  foto.ventilador.activo_bajo = (polaridad & setops::SALIDA_VENTILADOR) != 0;
-  foto.calentador.pin = PIN_CALENTADOR;
-  foto.calentador.activo_bajo = (polaridad & setops::SALIDA_CALENTADOR) != 0;
+  // Los pines y la polaridad que usan las salidas (los del arranque), no los que haya
+  // pendientes de reinicio.
+  setops::EstadoActuador* fijas[setops::SALIDAS_FIJAS] = {&foto.atomizador_a, &foto.atomizador_b,
+                                                          &foto.ventilador, &foto.calentador};
+  for (int i = 0; i < setops::SALIDAS_FIJAS; i++) {
+    fijas[i]->pin = montada.salidas[i].pin;
+    fijas[i]->activo_bajo = salidas::activa_bajo(i);
+    fijas[i]->funcion = setops::id_funcion(setops::FUNCIONES_FIJAS[i]);
+  }
+  for (int i = 0; i < foto.cuantas_extras && i < setops::MAX_EXTRAS; i++) {
+    int indice = setops::SALIDAS_FIJAS + i;
+    if (indice >= montada.cuantas) break;
+    foto.extras[i].estado.pin = montada.salidas[indice].pin;
+    foto.extras[i].estado.activo_bajo = salidas::activa_bajo(indice);
+  }
+  // Hasta que un PUT /api/composicion la deje guardada (api.cpp).
+  foto.composicion_invalida = entorno.composicion_invalida;
+  foto.hora = hora;
+  foto.hay_rellenado = hay_rellenado;
+  foto.rellenado = lazo.rellenado();
+  foto.rellenado_pausa_s = static_cast<uint32_t>(funciones.rellenado.pausa_s);
   foto.ota = actualizador::info();
   foto.diagnostico.motivo_reinicio = motivo_reinicio;
   foto.diagnostico.memoria_libre_bytes = ESP.getFreeHeap();
@@ -208,7 +270,7 @@ setops::Instantanea instantanea() {
   foto.pausa_activa = pausa.activa(foto.uptime_s);
   foto.pausa_restante_s = pausa.restante_s(foto.uptime_s);
   uint64_t ahora_ms = uptime_ms();
-  foto.prueba_actuador = setops::id_actuador(prueba.actuador(ahora_ms));
+  foto.prueba_actuador = id_salida(prueba.actuador(ahora_ms));
   foto.prueba_restante_s = prueba.restante_s(ahora_ms);
   foto.fuera_de_servicio = fuera_de_servicio;
   return foto;
@@ -236,8 +298,9 @@ setops::FichaPlaca ficha_placa() {
     ficha.red.rssi_dbm = red::rssi_dbm();
   }
 
-  ficha.i2c_pin_sda = PIN_I2C_SDA;
-  ficha.i2c_pin_scl = PIN_I2C_SCL;
+  const setops::Composicion& montada = salidas::composicion();
+  ficha.i2c_pin_sda = montada.pin_sda;
+  ficha.i2c_pin_scl = montada.pin_scl;
   ficha.i2c_frecuencia_hz = I2C_FRECUENCIA_HZ;
   ficha.escaneo = bus_sensores::escanear(ficha.ahora_s);
 
@@ -249,27 +312,37 @@ setops::FichaPlaca ficha_placa() {
   ficha.scd40.fallos = bus_sensores::seguimiento_scd40().fallos_totales();
   ficha.deposito.instalado = deposito.instalado();
   ficha.deposito.fallos = deposito.veces_sin_agua();
-  ficha.deposito_pin = PIN_NIVEL_DEPOSITO;
+  ficha.deposito_pin = montada.pin_deposito;
   ficha.sustrato.instalado = sonda_sustrato::sonda().instalada();
   ficha.sustrato.detectado =
       sonda_sustrato::detectada() ? setops::Deteccion::Si : setops::Deteccion::No;
   ficha.sustrato.serie = sonda_sustrato::serie();
   ficha.sustrato.fallos = sonda_sustrato::sonda().seguimiento().fallos_totales();
-  ficha.sustrato_pin = PIN_SONDA_SUSTRATO;
+  ficha.sustrato_pin = montada.pin_sustrato;
 
-  // La polaridad que usan los pines (la del arranque), como en /api/estado.
-  uint8_t polaridad = salidas::polaridad();
-  ficha.atomizador_a.pin = PIN_ATOMIZADOR_A;
-  ficha.atomizador_a.activo_bajo = (polaridad & setops::SALIDA_ATOMIZADOR_A) != 0;
-  ficha.atomizador_b.pin = PIN_ATOMIZADOR_B;
-  ficha.atomizador_b.activo_bajo = (polaridad & setops::SALIDA_ATOMIZADOR_B) != 0;
-  ficha.ventilador.pin = PIN_VENTILADOR;
-  ficha.ventilador.activo_bajo = (polaridad & setops::SALIDA_VENTILADOR) != 0;
-  ficha.ventilador.pwm = salidas::ventilador_regulable();
-  ficha.ventilador.canal = VENTILADOR_PWM_CANAL;
-  ficha.calentador.pin = PIN_CALENTADOR;
-  ficha.calentador.instalado = ajustes.calentador_instalado;
-  ficha.calentador.activo_bajo = (polaridad & setops::SALIDA_CALENTADOR) != 0;
+  // Los pines, la polaridad y el conmutador que usan las salidas (los del arranque), como en
+  // /api/estado.
+  auto rellenar = [&](int i, setops::SalidaPlaca& salida) {
+    const setops::SalidaConfigurada& configurada = montada.salidas[i];
+    salida.pin = configurada.pin;
+    salida.activo_bajo = salidas::activa_bajo(i);
+    salida.pwm = salidas::regulable(i, &salida.canal);
+    salida.conmutador = setops::id_conmutador(configurada.conmutador);
+    salida.funcion = setops::id_funcion(configurada.funcion);
+    salida.instalado = i == setops::INDICE_CALENTADOR ? ajustes.calentador_instalado
+                       : i < setops::SALIDAS_FIJAS    ? true
+                                                      : configurada.instalada;
+  };
+  rellenar(0, ficha.atomizador_a);
+  rellenar(1, ficha.atomizador_b);
+  rellenar(setops::INDICE_VENTILADOR, ficha.ventilador);
+  rellenar(setops::INDICE_CALENTADOR, ficha.calentador);
+  for (int i = setops::SALIDAS_FIJAS; i < montada.cuantas; i++) {
+    setops::SalidaPlacaExtra extra;
+    extra.id = montada.salidas[i].id;
+    rellenar(i, extra.salida);
+    ficha.extras.push_back(extra);
+  }
 
   ficha.reservados.push_back({PIN_BOTON_PORTAL, setops::uso_pin::BOTON_BOOT});
   ficha.reservados.push_back({PIN_SERIE_TX, setops::uso_pin::SERIE_TX});
@@ -278,10 +351,19 @@ setops::FichaPlaca ficha_placa() {
   for (uint8_t pin = PIN_FLASH_PRIMERO; pin <= PIN_FLASH_ULTIMO; pin++) {
     ficha.reservados.push_back({pin, setops::uso_pin::FLASH});
   }
-  if (ATOMIZADOR_POR_PULSO) {
-    ficha.reservados.push_back({PIN_BOTON_ATOMIZADOR_A, setops::uso_pin::BOTON_ATOMIZADOR_A});
-    ficha.reservados.push_back({PIN_BOTON_ATOMIZADOR_B, setops::uso_pin::BOTON_ATOMIZADOR_B});
+  // El contacto del botón de los atomizadores que lo llevan (`pin_pulso`).
+  for (int i = 0; i < montada.cuantas; i++) {
+    const setops::SalidaConfigurada& salida = montada.salidas[i];
+    if (salida.funcion != setops::Funcion::Humedad || salida.pin_pulso < 0) continue;
+    ficha.reservados.push_back(
+        {salida.pin_pulso, i == 0   ? std::string(setops::uso_pin::BOTON_ATOMIZADOR_A)
+                           : i == 1 ? std::string(setops::uso_pin::BOTON_ATOMIZADOR_B)
+                                    : setops::uso_pin::PREFIJO_BOTON + salida.id});
   }
+  // Lo que queda libre para una salida nueva y lo que solo es de entrada.
+  ficha.hay_pines = true;
+  ficha.libres_salida = setops::pines_libres(setops::usos_pin(montada));
+  ficha.solo_entrada = setops::pines_solo_entrada();
   return ficha;
 }
 
@@ -325,10 +407,19 @@ void setup() {
   // se hace antes, ni abrir el puerto serie. Hasta aquí los pines siguen como los deja el
   // reset, en alta impedancia, y la etapa de potencia en reposo (docs/hardware.md).
   bool nvs_abierta = almacen::iniciar();
-  salidas::iniciar(almacen::leer_polaridad());
+  // La composición se deduce, la primera vez, de la polaridad y de la potencia del
+  // ventilador: hay que leer los ajustes antes de configurar los pines.
+  uint8_t polaridad_arranque = almacen::leer_polaridad();
+  setops::Ajustes ajustes_arranque = almacen::leer_ajustes();
+  setops::ComposicionArranque composicion_arranque =
+      almacen::leer_composicion(polaridad_arranque, ajustes_arranque.ventilador_potencia_pct);
+  salidas::iniciar(polaridad_arranque, composicion_arranque.composicion);
+  composicion_invalida = composicion_arranque.invalida;
   pinMode(PIN_BOTON_PORTAL, INPUT_PULLUP);
   // Se configura siempre, lleve o no flotador la caja: solo se lee con el ajuste activado.
-  pinMode(PIN_NIVEL_DEPOSITO, INPUT_PULLUP);
+  pinMode(salidas::composicion().pin_deposito, INPUT_PULLUP);
+  // El bus de la sonda del sustrato, como entrada (solo se usa con el ajuste activado).
+  sonda_sustrato::iniciar(salidas::composicion().pin_sustrato);
 
   Serial.begin(115200);
   Serial.println();
@@ -341,6 +432,29 @@ void setup() {
   }
   Serial.printf("[salidas] Activas a nivel bajo: %s\n",
                 setops::texto_polaridad(salidas::polaridad()).c_str());
+  if (composicion_invalida) {
+    Serial.println("[nvs] La composición guardada no vale: solo las cuatro salidas de siempre, "
+                   "en sus pines de fábrica");
+  }
+  // Las salidas añadidas, al lazo, en el orden de la composición del arranque.
+  {
+    const setops::Composicion& montada = salidas::composicion();
+    setops::ConfigExtraLazo extras[setops::MAX_EXTRAS];
+    int cuantas = 0;
+    for (int i = setops::SALIDAS_FIJAS; i < montada.cuantas && cuantas < setops::MAX_EXTRAS; i++) {
+      extras[cuantas].id = montada.salidas[i].id;
+      extras[cuantas].funcion = montada.salidas[i].funcion;
+      extras[cuantas].instalada = montada.salidas[i].instalada;
+      extras[cuantas].regulable = salidas::regulable(i);
+      if (montada.salidas[i].funcion == setops::Funcion::Rellenado && montada.salidas[i].instalada) {
+        hay_rellenado = true;
+      }
+      entorno.columnas_extra.push_back(montada.salidas[i].id);
+      cuantas++;
+    }
+    lazo.configurar_extras(extras, cuantas);
+    Serial.printf("[salidas] %d salidas añadidas\n", cuantas);
+  }
   // Cierra el arranque anterior con el último uptime que guardó y apunta este. Luego el
   // uptime vuelve a 0: si este arranque cae antes de una hora, duró menos de una hora.
   registro = almacen::leer_registro();
@@ -353,7 +467,17 @@ void setup() {
   almacen::guardar_uptime(0);
   Serial.printf("[setops] Arranque n.º %lu\n", static_cast<unsigned long>(registro.arranques()));
   consignas = almacen::leer_consignas();
-  ajustes = almacen::leer_ajustes();
+  funciones = almacen::leer_funciones();
+  // La bomba de rellenado bloqueada sigue bloqueada, y la que se quedó llenando se bloquea: lo
+  // que quede de esto se guarda en el primer ciclo, antes de tocar ningún pin.
+  rellenado_guardado = almacen::leer_rellenado();
+  lazo.restaurar_rellenado(rellenado_guardado);
+  if (lazo.rellenado().bloqueada()) {
+    Serial.printf("[rellenado] Bomba bloqueada (%s): hay que rearmarla\n",
+                  setops::id_causa_bloqueo(lazo.rellenado().causa()));
+  }
+  ajustes = ajustes_arranque;
+  composicion = salidas::composicion();
   fuera_de_servicio = almacen::leer_fuera_de_servicio();
   if (fuera_de_servicio) Serial.println("[setops] Caja fuera de servicio: no se regula nada");
 #ifdef OTA_CLAVE
@@ -382,6 +506,46 @@ void setup() {
   entorno.guardar_ajustes = [](const setops::Ajustes& nuevos) {
     if (!almacen::guardar_ajustes(nuevos)) return false;
     if (nuevos.salidas_activas_bajo != salidas::polaridad()) servidor::programar_reinicio();
+    return true;
+  };
+  entorno.composicion = &composicion;
+  entorno.composicion_invalida = composicion_invalida;
+  // Como la polaridad: no se lleva a los pines en marcha. Se guarda (primero la composición,
+  // luego la polaridad; si la polaridad no queda escrita se deja la composición como estaba)
+  // y, si difiere de la del arranque, la placa se reinicia con todo apagado antes.
+  entorno.guardar_composicion = [](const setops::Composicion& nueva, uint8_t activas_bajo) {
+    setops::Composicion anterior = composicion;
+    if (!almacen::guardar_composicion(nueva)) return false;
+    if (!almacen::guardar_polaridad(activas_bajo)) {
+      almacen::guardar_composicion(anterior);
+      return false;
+    }
+    if (nueva != salidas::composicion() || activas_bajo != salidas::polaridad()) {
+      servidor::programar_reinicio();
+    }
+    return true;
+  };
+  // De cada salida de la composición guardada: instalada y si se regula ahora (buscada por
+  // id en la del arranque; una recién añadida, pendiente de reinicio, aún no).
+  entorno.salidas_composicion = [](const setops::Composicion& guardada,
+                                   setops::SalidaComposicion* lista) {
+    for (int i = 0; i < guardada.cuantas && i < setops::MAX_SALIDAS; i++) {
+      lista[i].instalada = i == setops::INDICE_CALENTADOR ? ajustes.calentador_instalado
+                           : i < setops::SALIDAS_FIJAS    ? true
+                                                          : guardada.salidas[i].instalada;
+      int montada = setops::indice_salida(salidas::composicion(), guardada.salidas[i].id);
+      lista[i].pwm = salidas::regulable(montada);
+    }
+  };
+  entorno.hora = &hora;
+  entorno.funciones = &funciones;
+  entorno.guardar_funciones = almacen::guardar_funciones;
+  // Primero queda guardado que ya no está bloqueada; solo entonces se rearma.
+  entorno.rearmar_rellenado = []() {
+    if (!almacen::guardar_rellenado(0)) return false;
+    rellenado_guardado = 0;
+    lazo.rearmar_rellenado();
+    Serial.println("[rellenado] Bomba rearmada");
     return true;
   };
   entorno.calibrar_co2 = [](int referencia_ppm) {
@@ -417,7 +581,8 @@ void setup() {
   actualizador::iniciar(clave);
   entorno.ota = actualizador::info();
 
-  bus_sensores::iniciar(uptime_s());
+  bus_sensores::iniciar(uptime_s(), salidas::composicion().pin_sda,
+                        salidas::composicion().pin_scl);
   bus_sensores::configurar_scd40(config_scd40());
   // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más (fuera
   // de servicio, ni eso).
@@ -469,6 +634,9 @@ void loop() {
   if (servidor::reinicio_pendiente(ahora_ms)) {
     Serial.println("[setops] Configuración o firmware nuevos: reiniciando");
     salidas::apagar_todo();
+    // Un reinicio pedido para la bomba de rellenado sabiendo que la para: no es un reinicio a
+    // medio llenado y no la bloquea.
+    if (rellenado_guardado == setops::RELLENADO_GUARDADO_LLENANDO) almacen::guardar_rellenado(0);
     // Un reinicio pedido sabe exactamente cuánto ha durado este arranque.
     almacen::guardar_uptime(uptime_s());
     delay(100);

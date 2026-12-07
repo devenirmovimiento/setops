@@ -1,16 +1,17 @@
 import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
 import {
-  NOMBRES_ACTUADOR,
+  nombreSalida,
   fueraDeServicio,
   temperaturaSustrato,
   type Consignas,
   type Diagnostico,
   type EstadoActuador,
   type EstadoEstacion,
+  type FuncionesEstacion,
 } from "@/lib/api-estacion/tipos";
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
-import { explicarActuador, type ContextoExplicacion, type TonoExplicacion } from "@/lib/explicacion";
+import { contextoDe, explicarActuador, type ContextoExplicacion, type TonoExplicacion } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
@@ -39,7 +40,7 @@ function Salida({ id, a, contexto }: { id: string; a: EstadoActuador; contexto: 
   const potencia = a.encendido && a.potencia_pct !== undefined ? ` · al ${a.potencia_pct} %` : "";
   return (
     <li className={CLASE_TONO[tono]} data-salida={id} data-motivo={a.motivo}>
-      <span className="nombre">{NOMBRES_ACTUADOR[id] ?? id}</span>
+      <span className="nombre">{nombreSalida(id)}</span>
       <span className="estado">{a.encendido ? "encendido" : "apagado"}</span>
       <span className="detalle">
         {frase}
@@ -195,14 +196,19 @@ export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
  * (`explicarActuador`), y delante el aviso de fuera de servicio o de pausa si lo hay.
  * Sin `consignas`, las frases no citan umbrales.
  */
-export function ListaSalidas({ estado, consignas }: { estado: EstadoEstacion; consignas?: Consignas | null }) {
-  const contexto: ContextoExplicacion = {
-    control: estado.control,
-    consignas,
-    pausa: estado.pausa,
-    prueba: estado.prueba,
-    fallos: estado.fallos,
-  };
+export function ListaSalidas({
+  estado,
+  consignas,
+  funciones,
+}: {
+  estado: EstadoEstacion;
+  consignas?: Consignas | null;
+  /** `/api/funciones`, si se ha leído: las frases de la luz, la recirculación y la bomba citan sus horas y tiempos. */
+  funciones?: FuncionesEstacion | null;
+}) {
+  const contexto: ContextoExplicacion = contextoDe(estado, consignas, funciones);
+  // Las luces siguen su horario en la pausa de mantenimiento: quien abre la caja necesita ver.
+  const conLuz = Object.values(estado.actuadores).some((a) => a.instalado && a.funcion === "luz");
   return (
     <>
       {fueraDeServicio(estado) ? (
@@ -213,7 +219,7 @@ export function ListaSalidas({ estado, consignas }: { estado: EstadoEstacion; co
       ) : null}
       {estado.pausa?.activa ? (
         <p className="nota-pausa">
-          En pausa de mantenimiento: todo apagado, vuelve a regular en unos {duracion(estado.pausa.restante_s)}.
+          {`En pausa de mantenimiento: ${conLuz ? "todo apagado salvo la luz, que sigue su horario" : "todo apagado"}, vuelve a regular en unos ${duracion(estado.pausa.restante_s)}.`}
         </p>
       ) : null}
       <ul className="actuadores">
@@ -252,11 +258,14 @@ export function TarjetaEstado({
   consignas,
   historico,
   vista = "profundo",
+  funciones,
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
   historico?: Historico24h;
   vista?: Vista;
+  /** `/api/funciones`, si se ha leído (para las frases de la luz, la recirculación y la bomba). */
+  funciones?: FuncionesEstacion | null;
 }) {
   const profundo = vista === "profundo";
   return (
@@ -264,7 +273,7 @@ export function TarjetaEstado({
       <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} />
       <MedidaSustrato estado={estado} />
       {profundo ? <MedidasDerivadas control={estado.control} /> : null}
-      <ListaSalidas estado={estado} consignas={consignas} />
+      <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} />
       {profundo ? <PieDiagnostico estado={estado} /> : null}
     </>
   );

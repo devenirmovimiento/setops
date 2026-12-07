@@ -1,0 +1,303 @@
+// Pasos de montaje de una caja, en orden, sacados de su configuración y de las notas del
+// catálogo (src/lib/componentes/catalogo.ts) y de docs/hardware.md: alimentación y masa
+// común, sensores, cada salida según lo que la conmuta, protecciones, flashear y declarar la
+// composición en la placa, y la prueba de cada salida (con lo que calienta o moja
+// desconectado al principio). Cada paso dice qué cables del esquema se ponen en él, por su
+// código. Sin React: lo pintan /cableado y el «Armado» de cada estación.
+
+import { NOMBRES_FUNCION } from "@/lib/api-estacion/tipos";
+import { PINES_FABRICA, pruebaMaximaFuncion_s } from "@/lib/api-estacion/composicion";
+import { PIEZAS_SENSOR, piezaConmutador } from "@/lib/componentes/catalogo";
+import {
+  cargaDe,
+  componentesDeSalida,
+  conPulso,
+  esquemaDe,
+  montajeDe,
+  pinSensor,
+  salidasInstaladas,
+  type Configuracion,
+  type Esquema,
+  type SalidaDeCaja,
+} from "./datos";
+import { amperios, presupuestoDe } from "./corriente";
+import { nombreDeSalida } from "./materiales";
+
+export type GrupoPaso = "preparar" | "alimentacion" | "sensores" | "salidas" | "protecciones" | "placa" | "prueba" | "cierre";
+
+export interface Paso {
+  /** Estable: el ancla del paso (`paso-<id>`). */
+  id: string;
+  grupo: GrupoPaso;
+  titulo: string;
+  /** Lo que se hace, en frases cortas y en orden. */
+  texto: string[];
+  /** Los códigos de los cables del esquema que se ponen en este paso. */
+  cables: string[];
+  /** Lo que no hay que hacer, o la salvaguarda: va destacado. */
+  aviso?: string;
+}
+
+/** Cargas que calientan o mojan: se prueban primero desconectadas (CLAUDE.md, «Seguridad física»). */
+export function calientaOMoja(s: Pick<SalidaDeCaja, "funcion">): boolean {
+  return s.funcion === "humedad" || s.funcion === "calor" || s.funcion === "rellenado";
+}
+
+/** Los cables de un esquema que tocan alguno de esos componentes. */
+function cablesDe(e: Esquema, componentes: readonly string[], filtro: (de: string, a: string) => boolean = () => true): string[] {
+  const set = new Set(componentes);
+  return e.conexiones
+    .filter((c) => (set.has(c.de.split(".")[0]) || set.has(c.a.split(".")[0])) && filtro(c.de, c.a))
+    .map((c) => c.etiqueta);
+}
+
+/** Cómo se cablea lo que conmuta la salida, según su tipo. */
+function textoConmutador(s: SalidaDeCaja, nombre: string): string[] {
+  const pieza = s.modulo ? piezaConmutador(s.modulo) : undefined;
+  switch (montajeDe(s)) {
+    case "mosfet":
+      return [
+        `Monta el ${pieza?.nombre ?? "módulo MOSFET"} de ${nombre} en el lado de masa: su entrada (SIG o la puerta G) al GPIO ${s.pin}, su fuente (S o GND) a la borna GND y el «−» de la carga al drenador (D o V−), nunca a GND.`,
+        "Si el módulo no las trae: 100–220 Ω en serie con la puerta y 10 kΩ de la puerta a masa (la carga queda apagada mientras el ESP32 arranca).",
+        ...(s.conmutador === "sin_declarar"
+          ? [`La placa tiene esta salida «sin declarar»: se ha dibujado con un MOSFET por su polaridad. Declara lo que montes en la subsección «Composición».`]
+          : []),
+      ];
+    case "ssr":
+      return [
+        `Monta el relé de estado sólido de continua de ${nombre}: entrada + al GPIO ${s.pin} y entrada − a un GND del ESP32.`,
+        "Salida + del SSR al «−» de la carga y salida − a la borna GND: corta el lado de masa, como un MOSFET. Uno de continua (DC-DC), nunca de alterna.",
+      ];
+    case "rele": {
+      if (s.modulo === "ky-019") {
+        return [
+          `Monta el relé KY-019 de ${nombre}: S al GPIO ${s.pin} (nivel alto = encendido), + al 5V de la placa del ESP32 y − a un GND del ESP32. La bobina gasta 60–80 mA: nunca de un GPIO.`,
+          "La carga, entre COM y NO: COM a la borna GND y NO al «−» de la carga. Nunca en NC: quedaría encendida mientras la placa arranca o se reinicia.",
+          "Con los 3,3 V del ESP32 en S conmuta en las cajas del proyecto, aunque el módulo sea de 5 V: lo confirma la prueba del final.",
+        ];
+      }
+      const bajo = s.activoBajo;
+      return [
+        `Monta el módulo de relé de ${nombre} (${bajo ? "activo a nivel bajo" : "activo a nivel alto"}): IN al GPIO ${s.pin}, VCC al 5V de la placa del ESP32 y GND a un GND del ESP32.`,
+        "La carga, entre COM y NO: COM a la borna GND y NO al «−» de la carga. Nunca en NC: quedaría encendida mientras la placa arranca o se reinicia.",
+        bajo
+          ? "Nivel bajo = encendido: un módulo de 5 V puede no ver como «alto» los 3,3 V del ESP32 y no llegar a apagar. Si trae puente H/L, ponlo en H y decláralo activo a nivel alto."
+          : "Nivel alto = encendido. Un relé nunca va por PWM.",
+        ...(s.conmutador === "sin_declarar"
+          ? ["La placa tiene esta salida «sin declarar»: se ha dibujado con un relé porque es activa a nivel bajo. Declara lo que montes en la subsección «Composición»."]
+          : []),
+      ];
+    }
+  }
+}
+
+/** Los pasos de montaje de una caja. `esquema` evita volver a generarlo si ya se tiene. */
+export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso[] {
+  const pasos: Paso[] = [];
+  const salidas = salidasInstaladas(c);
+  const peligrosas = salidas.filter(calientaOMoja);
+  const doce = salidas.some((s) => cargaDe(s).tension_v === 12);
+  const hay = (id: string) => esquema.componentes.some((k) => k.id === id);
+  const presupuesto = presupuestoDe(c);
+
+  pasos.push({
+    id: "preparar",
+    grupo: "preparar",
+    titulo: "Antes de empezar",
+    texto: [
+      "Todo desenchufado: la fuente de las cargas y el USB del ESP32. Se cablea sin tensión.",
+      "Ten a mano el esquema y la tabla de conexiones: cada cable lleva un código; rotula los dos extremos con él.",
+      "Confirma con la serigrafía de tu placa de expansión dónde está cada GPIO: el esquema es de conexión, no de posición.",
+      ...(peligrosas.length > 0
+        ? [
+            `No conectes todavía ${peligrosas.map((s) => `«${nombreDeSalida(s)}»`).join(", ")} a su conmutador: lo que calienta o moja se conecta al final, después de probar la salida en vacío.`,
+          ]
+        : []),
+    ],
+    cables: [],
+  });
+
+  // Alimentación y masa común.
+  const potencia = ["fuente", "fusible", "borna_5v", "borna_gnd", "condensador", "fuente_12v", "fusible_12v", "borna_12v"];
+  pasos.push({
+    id: "alimentacion",
+    grupo: "alimentacion",
+    titulo: "Alimentación de las cargas y masa común",
+    texto: [
+      "Fuente de 5 V → fusible → borna de +5 V. El fusible, justo después de la fuente.",
+      "El GND de la fuente a la borna GND, y un GND del ESP32 a la misma borna: es la masa común. Sin ella los conmutadores no conmutan.",
+      "El condensador de 1000 µF entre las dos bornas, junto a ellas, con el + (la pata larga) a +5 V y la raya del − a GND.",
+      ...(doce
+        ? ["Fuente de 12 V → su fusible → borna de +12 V, y su GND a la misma borna GND. Nada de 12 V va al ESP32 ni a la borna de +5 V."]
+        : []),
+      "El ESP32 va aparte, por su USB con su cargador: así los arranques de las cargas no lo reinician.",
+    ],
+    cables: esquema.conexiones
+      .filter((x) => (potencia.includes(x.de.split(".")[0]) || x.de === "esp32.gnd") && potencia.includes(x.a.split(".")[0]))
+      .map((x) => x.etiqueta),
+    aviso: "No conectes a la vez el USB del ESP32 y su pin 5V/VIN a otra fuente sin comprobar que la placa lleva diodo entre los dos.",
+  });
+
+  // Sensores del bus.
+  const sht = PIEZAS_SENSOR.find((p) => p.id === "sht45")!;
+  const scd = PIEZAS_SENSOR.find((p) => p.id === "scd40")!;
+  pasos.push({
+    id: "sensores",
+    grupo: "sensores",
+    titulo: "Sensores SHT45 y SCD40 (bus I²C)",
+    texto: [
+      `Los dos a 3,3 V (pin 3V3), nunca a 5 V; GND a un GND del ESP32; SDA al GPIO ${pinSensor(c, "PIN_I2C_SDA")} y SCL al GPIO ${pinSensor(c, "PIN_I2C_SCL")}, compartidos.`,
+      sht.notas[0],
+      sht.notas[1],
+      scd.notas[0],
+      "El bus necesita resistencias a 3,3 V en SDA y SCL; las placas de sensor suelen traerlas. Si ninguna las trae, 4,7 kΩ de cada línea a 3,3 V.",
+    ],
+    cables: cablesDe(esquema, ["sht45", "scd40"]),
+  });
+  if (c.flotador) {
+    const p = PIEZAS_SENSOR.find((x) => x.id === "flotador")!;
+    pasos.push({
+      id: "flotador",
+      grupo: "sensores",
+      titulo: "Flotador del depósito",
+      texto: [
+        `Un cable al GPIO ${pinSensor(c, "PIN_NIVEL_DEPOSITO")} y el otro a un GND del ESP32. Sin resistencias: la entrada usa la interna.`,
+        ...p.notas.slice(1),
+        "Con un polímetro en continuidad entre sus dos cables: pita con la boya arriba y deja de pitar al bajarla. Que abra cuando aún quedan unos milímetros de agua sobre los discos.",
+      ],
+      cables: cablesDe(esquema, ["flotador"]),
+    });
+  }
+  if (c.sonda) {
+    const p = PIEZAS_SENSOR.find((x) => x.id === "ds18b20")!;
+    pasos.push({
+      id: "sonda",
+      grupo: "sensores",
+      titulo: "Sonda DS18B20 del sustrato",
+      texto: [
+        `${p.notas[0].replace("al GPIO de la sonda", `al GPIO ${pinSensor(c, "PIN_SONDA_SUSTRATO")}`)}`,
+        ...p.notas.slice(1),
+      ],
+      cables: cablesDe(esquema, ["sonda", "resistencia"]),
+    });
+  }
+
+  // Cada salida, según su conmutador y su carga.
+  for (const s of salidas) {
+    const carga = cargaDe(s);
+    const nombre = nombreDeSalida(s);
+    const componentes = componentesDeSalida(esquema, s.id);
+    const texto = [...textoConmutador(s, nombre)];
+    if (conPulso(s)) {
+      texto.push(
+        `Contacto del botón: un optoacoplador o un transistor en el GPIO ${s.pinPulso}, con sus dos contactos en paralelo con el botón de la placa del atomizador. El firmware lo cierra 200 ms, medio segundo después de alimentarla.`,
+      );
+    }
+    if (carga.funcion === "humedad") {
+      texto.push("Los dos cables del disco, a su placa de excitación. El + de la placa a la borna de +5 V (por el conector USB-A con bornera) y su «−» al conmutador.");
+    } else {
+      texto.push(
+        `El + de la carga a la borna de +${carga.tension_v} V${carga.id === "ventilador-usb" || carga.id === "almohadilla-calefactora" ? " (por el conector USB-A con bornera; las líneas de datos, sin conectar)" : ""} y su «−» al conmutador.`,
+      );
+    }
+    if (carga.diodo) {
+      texto.push(
+        `Diodo 1N5819 en antiparalelo con el motor: el cátodo (la raya) al +${carga.tension_v} V y el ánodo al «−», junto a la carga.`,
+      );
+    }
+    texto.push(...carga.notas.filter((n) => !/^Diodo|^Por un conector USB/.test(n)));
+    const espera = calientaOMoja(s);
+    pasos.push({
+      id: `salida-${s.id}`,
+      grupo: "salidas",
+      titulo: `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)}: ${carga.nombre}, con ${s.modulo && piezaConmutador(s.modulo) ? piezaConmutador(s.modulo)!.nombre : montajeDe(s) === "mosfet" ? "MOSFET" : montajeDe(s) === "ssr" ? "SSR" : "relé"} en el GPIO ${s.pin}`,
+      texto,
+      cables: cablesDe(esquema, componentes),
+      ...(espera
+        ? { aviso: `Deja el «−» de la carga sin conectar al conmutador hasta la prueba: ${carga.funcion === "calor" ? "calienta" : "moja"}.` }
+        : {}),
+    });
+  }
+
+  // Protecciones: repaso antes de dar tensión.
+  pasos.push({
+    id: "protecciones",
+    grupo: "protecciones",
+    titulo: "Repaso de las protecciones, sin tensión",
+    texto: [
+      `Fusible de ${amperios(presupuesto.fuente5.recomendada_a)} A en su sitio, justo después de la fuente${presupuesto.fuente12 ? `, y el de ${amperios(presupuesto.fuente12.recomendada_a)} A tras la de 12 V` : ""}.`,
+      "Condensador con la polaridad bien: la raya del − hacia GND.",
+      ...(salidas.some((s) => cargaDe(s).diodo) ? ["Cada diodo con la raya (cátodo) hacia el +: puesto al revés, cortocircuita la fuente al encender."] : []),
+      "Con el polímetro en continuidad: no hay continuidad entre +5 V y GND (ni entre +12 V y GND), y sí entre el GND del ESP32 y el de cada fuente.",
+      ...(hay("borna_12v") ? ["Nada de 12 V llega a un pin del ESP32 ni a la borna de +5 V."] : []),
+      "Sensores a 3V3, nunca a 5V: compruébalo antes de enchufar.",
+    ],
+    cables: [],
+  });
+
+  // Placa: firmware y composición.
+  const fabrica = PINES_FABRICA as Record<string, number>;
+  const noFabrica =
+    c.salidas.some((s) => fabrica[s.id] === undefined || fabrica[s.id] !== s.pin) ||
+    pinSensor(c, "PIN_I2C_SDA") !== PINES_FABRICA.sda ||
+    pinSensor(c, "PIN_I2C_SCL") !== PINES_FABRICA.scl ||
+    pinSensor(c, "PIN_NIVEL_DEPOSITO") !== PINES_FABRICA.deposito ||
+    pinSensor(c, "PIN_SONDA_SUSTRATO") !== PINES_FABRICA.sustrato;
+  const declarar = salidas.map((s) => {
+    const pieza = s.modulo ? piezaConmutador(s.modulo) : undefined;
+    return `«${nombreDeSalida(s)}»: ${NOMBRES_FUNCION[s.funcion].toLowerCase()}, GPIO ${s.pin}${s.pinPulso !== null && conPulso(s) ? ` (pulso en el ${s.pinPulso})` : ""}, ${pieza ? pieza.nombre : s.conmutador === "sin_declarar" ? "sin declarar" : s.conmutador}${s.activoBajo ? ", activa a nivel bajo" : ""}`;
+  });
+  pasos.push({
+    id: "placa",
+    grupo: "placa",
+    titulo: "Flashear y declarar la composición en la placa",
+    texto: [
+      "Enchufa solo el USB del ESP32 (la fuente de las cargas, todavía no). Si no tiene firmware, flashéalo (firmware/README.md); conéctalo a la WiFi desde su portal y dale una contraseña de actualización (botón BOOT 3 s): la piden la prueba y los cambios de composición.",
+      "Da de alta la estación en la web y, en su subsección «Composición», declara cada salida tal como la has montado (cambiar la composición pide la contraseña de actualización y reinicia la placa):",
+      ...declarar,
+      ...(noFabrica ? ["Las salidas añadidas y los pines que no son de fábrica piden el firmware 0.21.0 o posterior (capacidades «composicion_pines» y «salidas_extra»)."] : []),
+      ...(c.flotador ? ["En «Configuración» → «Instalación», marca «El depósito lleva sensor de nivel»: de fábrica va apagado."] : []),
+      ...(c.sonda ? ["En «Configuración» → «Instalación», marca la sonda de temperatura del sustrato."] : []),
+      ...(salidas.some((s) => s.id === "calentador") ? [] : ["Sin calentador: quita «La caja lleva calentador» en «Instalación»."]),
+    ],
+    cables: [],
+  });
+
+  // Prueba de cada salida: primero en vacío lo que calienta o moja.
+  const prueba: string[] = [
+    "Enchufa la fuente de las cargas. En la subsección «Mantenimiento» de la estación, «Probar las salidas»: una cada vez, con la caja a la vista.",
+  ];
+  for (const s of salidas) {
+    const nombre = nombreDeSalida(s);
+    const max = pruebaMaximaFuncion_s(s.funcion);
+    prueba.push(
+      calientaOMoja(s)
+        ? `«${nombre}»: primero con el «−» de la carga sin conectar, «Parpadear 3 veces» y mira el LED del módulo (o mide el nivel del GPIO ${s.pin}). Si cambia al ritmo, desenchufa la fuente, conecta la carga${s.funcion === "humedad" ? " con agua en el depósito (el disco, nunca en seco)" : s.funcion === "calor" ? " sin nada encima" : " con el depósito grande lleno y el rebosadero puesto"} y prueba otra vez (como mucho ${max} s).`
+        : `«${nombre}»: «Parpadear 3 veces» y mira el LED del módulo y la carga (como mucho ${max} s).`,
+    );
+  }
+  prueba.push(
+    "Si una salida va al revés (encendida en reposo), desconecta la carga y cambia su polaridad o su conmutador en «Composición»; no pases la carga a NC.",
+  );
+  pasos.push({
+    id: "prueba",
+    grupo: "prueba",
+    titulo: "Probar cada salida",
+    texto: prueba,
+    cables: [],
+    aviso: "La prueba enciende unos segundos (5 como mucho lo que calienta o moja) y cuenta para el tiempo máximo: no sirve para dejar nada encendido.",
+  });
+
+  pasos.push({
+    id: "cierre",
+    grupo: "cierre",
+    titulo: "Cerrar la caja",
+    texto: [
+      "Recoge los cables con bridas, lejos del bus I²C y de la niebla; el SHT45 protegido de la condensación.",
+      "Guarda esta hoja impresa junto a la caja: los códigos de los cables son los del esquema.",
+      "Mira en «Placas» → la estación que todos los sensores responden y que el esquema de la ficha coincide con lo montado.",
+    ],
+    cables: [],
+  });
+  return pasos;
+}

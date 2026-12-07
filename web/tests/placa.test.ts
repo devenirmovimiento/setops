@@ -152,13 +152,22 @@ describe("validación de GET /api/placa", () => {
 
 describe("GET /api/placa contra el simulador", () => {
   it("anuncia la capacidad y responde una ficha que el cliente valida", async () => {
-    const cliente = await arrancar();
+    // Con el ventilador en un MOSFET declarado, como el ejemplo (que va por PWM).
+    const cliente = await arrancar({ conmutadores: { ventilador: "mosfet" } });
     expect((await cliente.info()).capacidades).toContain(CAPACIDADES.placa);
     const ficha = await cliente.placa();
     // Los mismos pines que el ejemplo del contrato (firmware/include/config.h).
     expect(ficha.i2c).toMatchObject({ sda: 21, scl: 22, frecuencia_hz: 100000 });
     expect(ficha.i2c.escaneo).toEqual({ edad_s: 0, completo: true, direcciones: ["0x44", "0x62"] });
-    expect(ficha.salidas).toEqual(EJEMPLO.salidas);
+    // Con la capacidad `composicion`, cada salida dice además qué la conmuta; con
+    // `salidas_extra`, qué hace; y con `composicion_pines`, qué pines quedan libres.
+    expect(ficha.salidas).toEqual({
+      atomizador_a: { ...EJEMPLO.salidas.atomizador_a, conmutador: "sin_declarar", funcion: "humedad" },
+      atomizador_b: { ...EJEMPLO.salidas.atomizador_b, conmutador: "sin_declarar", funcion: "humedad" },
+      ventilador: { ...EJEMPLO.salidas.ventilador, conmutador: "mosfet", funcion: "extraccion" },
+      calentador: { ...EJEMPLO.salidas.calentador, conmutador: "sin_declarar", funcion: "calor" },
+    });
+    expect(ficha.pines).toEqual({ libres_salida: [13, 14, 16, 17, 18, 19, 23], solo_entrada: [34, 35, 36, 39] });
     expect(ficha.pines_reservados).toEqual(EJEMPLO.pines_reservados);
     expect(ficha.red).toMatchObject({ conectada: true, mdns: "setops-caja1.local" });
     expect(ficha.sensores.sht45).toMatchObject({ instalado: true, detectado: true, conexion: "i2c", direccion: "0x44", fallos: 0 });
@@ -242,10 +251,34 @@ describe("GET /api/placa contra el simulador", () => {
   it("cuenta el calentador que no hay, los relés activos a nivel bajo y el ventilador sin PWM", async () => {
     const cliente = await arrancar({ conCalentador: false, salidasActivasBajo: ["ventilador", "calentador"] });
     const { salidas } = await cliente.placa();
-    expect(salidas.calentador).toEqual({ pin: 33, instalado: false, activo_bajo: true, pwm: false, canal: null });
+    // Lo activo a nivel bajo pasa a relé en el primer arranque con composición.
+    expect(salidas.calentador).toEqual({ pin: 33, instalado: false, activo_bajo: true, pwm: false, canal: null, conmutador: "rele", funcion: "calor" });
     // En un relé no hay PWM.
-    expect(salidas.ventilador).toEqual({ pin: 27, instalado: true, activo_bajo: true, pwm: false, canal: null });
+    expect(salidas.ventilador).toEqual({ pin: 27, instalado: true, activo_bajo: true, pwm: false, canal: null, conmutador: "rele", funcion: "extraccion" });
     expect(salidas.atomizador_a.activo_bajo).toBe(false);
+  });
+
+  it("un relé activo a nivel alto (KY-019) no va por PWM aunque la potencia baje del 100 %", async () => {
+    const cliente = await arrancar({ conmutadores: { ventilador: "rele" } });
+    sim!.estacion.aplicarAjustes({ ...sim!.estacion.ajustes, ventilador_potencia_pct: 50 });
+    const { salidas } = await cliente.placa();
+    expect(salidas.ventilador).toEqual({ pin: 27, instalado: true, activo_bajo: false, pwm: false, canal: null, conmutador: "rele", funcion: "extraccion" });
+  });
+
+  it("sin la capacidad composicion la ficha no trae conmutador y vale la regla de antes", async () => {
+    const cliente = await arrancar({ sinComposicion: true });
+    const { salidas } = await cliente.placa();
+    expect(salidas.ventilador).toEqual(EJEMPLO.salidas.ventilador);
+    expect("conmutador" in salidas.atomizador_a).toBe(false);
+  });
+
+  it("el cliente rechaza un conmutador que no conoce y acepta la ficha sin él", () => {
+    const ficha = structuredClone(EJEMPLO) as unknown as { salidas: Record<string, Record<string, unknown>> };
+    expect(comprobarPlaca(ficha).salidas.ventilador.conmutador).toBeUndefined();
+    ficha.salidas.ventilador.conmutador = "rele";
+    expect(comprobarPlaca(ficha).salidas.ventilador.conmutador).toBe("rele");
+    ficha.salidas.ventilador.conmutador = "triac";
+    expect(() => comprobarPlaca(ficha)).toThrow(/salidas\.ventilador\.conmutador/);
   });
 
   it("con --sin-placa imita un firmware anterior: ni la capacidad ni la ruta", async () => {

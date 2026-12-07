@@ -41,9 +41,13 @@ export type Consigna =
 
 type CampoActividad = "atomizador_a_on" | "atomizador_b_on" | "ventilador_on" | "calentador_on";
 
-/** Actuador cuya actividad se dibuja en una franja bajo la gráfica. */
+/**
+ * Actuador cuya actividad se dibuja en una franja bajo la gráfica: una de las cuatro de
+ * siempre por su `campo`, o una salida añadida por su id (`salida`, de `PuntoHistorico.salidas`).
+ */
 export interface ActuadorFranja {
-  campo: CampoActividad;
+  campo?: CampoActividad;
+  salida?: string;
   /** Nombre completo, para el resumen: «Atomizador A». */
   nombre: string;
   /** Etiqueta corta del margen izquierdo: «Atom. A». */
@@ -187,7 +191,10 @@ export function Grafica(props: Props) {
 
   // Franjas de actividad: solo de los actuadores con algún dato en el periodo.
   const franjas = actuadores.flatMap((a) => {
-    const fracciones = puntos.map((p) => ({ t: p.t, f: valor(p, a.campo) }));
+    const fracciones = puntos.map((p) => ({
+      t: p.t,
+      f: a.campo !== undefined ? valor(p, a.campo) : (p.salidas?.[a.salida ?? ""] ?? null),
+    }));
     const resumen = resumenActividad(fracciones, cubo_s);
     if (resumen.fraccion === null) return [];
     const texto =
@@ -318,7 +325,7 @@ export function Grafica(props: Props) {
           {franjas.map((f, i) => {
             const y0 = yFranja(i);
             return (
-              <g key={f.campo} className="franja-actividad">
+              <g key={f.campo ?? f.salida} className="franja-actividad">
                 <title>{f.texto}</title>
                 <text className="eje" x={M.izq - 6} y={y0 + FRANJA - 4} textAnchor="end">
                   {f.corto}
@@ -372,7 +379,7 @@ export function Grafica(props: Props) {
       {franjas.length ? (
         <ul className="resumen-actividad">
           {franjas.map((f) => (
-            <li key={f.campo}>{f.texto}</li>
+            <li key={f.campo ?? f.salida}>{f.texto}</li>
           ))}
         </ul>
       ) : null}

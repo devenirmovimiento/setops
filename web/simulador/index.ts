@@ -1,5 +1,7 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--salida-extra ID:FUNCION:PIN]
+//                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
@@ -76,12 +78,31 @@ Uso: npm run simulador -- [opciones]
                       GET /api/placa (la ficha de la placa).
   --sin-correccion    Imita un firmware anterior al 0.20.0: sin la capacidad «correccion_sht45»,
                       sin la corrección del SHT45 en los ajustes ni «sensores.sht45.medido».
+  --sin-composicion   Imita un firmware anterior al 0.21.0: sin la capacidad «composicion» ni
+                      GET/PUT /api/composicion (qué conmuta cada salida); el panel ofrece la
+                      polaridad como antes. Con ella, la composición se deduce en el primer
+                      arranque y se declara desde el panel con la contraseña de actualización.
+  --sin-salidas-extra Imita la primera versión con composición: sin las capacidades
+                      «composicion_pines» ni «salidas_extra» (pines fijos y solo las cuatro
+                      salidas de siempre). Sin esta opción, los pines se cambian y las salidas
+                      se añaden en la subsección «Composición» de la estación.
+  --sin-hora          Imita un firmware anterior a la hora de pared: sin las capacidades
+                      «hora», «luz», «recirculacion» ni «rellenado» (sin /api/hora,
+                      /api/funciones ni rearme de la bomba). Sin esta opción, la web le pone
+                      la hora tras cada sondeo y la luz sigue su horario.
+  --salida-extra ID:FUNCION:PIN
+                      La primera estación arranca con esa salida añadida (si no tiene otra
+                      composición guardada), p. ej. «atomizador_c:humedad:13», «luz_1:luz:13»
+                      o «bomba:rellenado:14» (la bomba, con --sensor-deposito). Se puede repetir.
+  --flotador-roto     El flotador del depósito lee «sin agua» siempre (cable cortado): los
+                      atomizadores se apagan y la bomba de rellenado llena hasta agotar su
+                      tiempo y se bloquea, como en el firmware. Con --sensor-deposito.
   --sesgo-sht45 HR,T  El SHT45 de la primera estación mide de más: tantos puntos de humedad y
                       tantos grados (p. ej. «2.5,-0.4»). Es lo que la corrección compensa.
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
   --fuera-de-servicio La última estación arranca fuera de servicio (montada pero sin usar:
                       no regula nada), si no tiene otra cosa guardada.
-  --datos DIR         Carpeta donde cada estación guarda sus consignas, sus ajustes y si
+  --datos DIR         Carpeta donde cada estación guarda sus consignas, sus ajustes, su composición y si
                       está fuera de servicio, como la NVS del ESP32 (por defecto
                       datos/simulador): sobreviven a reiniciarlo.
   --fabrica           Borra lo guardado y arranca con los valores de fábrica.
@@ -148,6 +169,11 @@ const { values } = parseArgs({
     "sin-nombre": { type: "boolean", default: false },
     "sin-placa": { type: "boolean", default: false },
     "sin-correccion": { type: "boolean", default: false },
+    "sin-composicion": { type: "boolean", default: false },
+    "sin-salidas-extra": { type: "boolean", default: false },
+    "sin-hora": { type: "boolean", default: false },
+    "flotador-roto": { type: "boolean", default: false },
+    "salida-extra": { type: "string", multiple: true, default: [] },
     "sesgo-sht45": { type: "string" },
     "fuera-de-servicio": { type: "boolean", default: false },
     "sin-mdns": { type: "boolean", default: false },
@@ -242,10 +268,23 @@ for (const [i, nombre] of nombres.entries()) {
     : path.resolve(values.datos, `${nombre}.servicio.json`);
   if (archivoAjustes && values.fabrica) rmSync(archivoAjustes, { force: true });
   if (archivoServicio && values.fabrica) rmSync(archivoServicio, { force: true });
+  const archivoComposicion = values["sin-persistencia"]
+    ? undefined
+    : path.resolve(values.datos, `${nombre}.composicion.json`);
+  if (archivoComposicion && values.fabrica) rmSync(archivoComposicion, { force: true });
+  const salidasExtra = (values["salida-extra"] as string[]).map((texto) => {
+    const [id, funcion, pin] = texto.split(":");
+    if (!id || !funcion || !/^\d+$/.test(pin ?? "")) {
+      console.error(`--salida-extra «${texto}»: se escribe ID:FUNCION:PIN, p. ej. atomizador_c:humedad:13`);
+      process.exit(2);
+    }
+    return { id, funcion, pin: Number(pin) };
+  });
   const sim = await arrancarSimulador({
     archivoConsignas,
     archivoAjustes,
     archivoServicio,
+    archivoComposicion,
     fueraDeServicio: values["fuera-de-servicio"] && i === nombres.length - 1,
     nombre,
     puerto: puertoBase + i,
@@ -264,6 +303,11 @@ for (const [i, nombre] of nombres.entries()) {
     sinNombre: values["sin-nombre"],
     sinPlaca: values["sin-placa"],
     sinCorreccionSht45: values["sin-correccion"],
+    sinComposicion: values["sin-composicion"],
+    sinSalidasExtra: values["sin-salidas-extra"],
+    sinHora: values["sin-hora"],
+    flotadorRoto: values["flotador-roto"],
+    ...(i === 0 ? { salidasExtra } : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),
     claveOta,
     tokenEnEscrituras: values.token,

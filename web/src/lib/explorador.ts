@@ -39,7 +39,7 @@ export const ZOOM_MINIMO_S = 600;
 /** Marcas verticales que como mucho se dibujan. */
 export const MARCAS_MAXIMAS = 150;
 
-type CampoHistorico = Exclude<keyof PuntoHistorico, "t" | "micelio_ppm_min">;
+type CampoHistorico = Exclude<keyof PuntoHistorico, "t" | "micelio_ppm_min" | "salidas">;
 
 export interface Magnitud {
   titulo: string;

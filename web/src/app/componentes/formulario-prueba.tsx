@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { PRUEBAS_DEL_PANEL, nivelDe, type PruebaDelPanel } from "@/lib/api-estacion/prueba";
-import { IDS_ACTUADOR, NOMBRES_ACTUADOR, type EstadoEstacion, type IdActuador } from "@/lib/api-estacion/tipos";
+import { salidasInstaladas } from "@/lib/api-estacion/salidas";
+import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { probarSalida, type EstadoAccionPrueba } from "../estaciones/[id]/acciones";
 import { duracion } from "@/lib/duracion";
 import { MensajeResultado } from "./compartidos";
@@ -15,11 +16,13 @@ const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
  * hasta 10, así que no desactiva nada (si sigue en marcha, la estación lo dice).
  */
 function impedimento(
-  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "fuera_de_servicio">,
-  id: IdActuador,
+  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "fuera_de_servicio" | "rellenado">,
+  id: string,
   fueraPermitida: boolean,
 ): string | null {
   const a = estado.actuadores[id];
+  // La bomba bloqueada no se prueba: primero se revisa el depósito y se rearma.
+  if (a.funcion === "rellenado" && estado.rellenado?.estado === "bloqueada") return "bomba bloqueada: rearmala en Configuración";
   // Un firmware anterior al 0.17.0 no deja probar con la caja fuera de servicio.
   if (estado.fuera_de_servicio && !fueraPermitida) return "caja fuera de servicio";
   if (estado.pausa?.activa) return "caja en pausa";
@@ -42,12 +45,13 @@ export function FormularioPrueba({
   estacionId: number;
   /** La web tiene guardada la contraseña de actualización de la estación: no se pide. */
   tieneClave?: boolean;
-  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio">;
+  estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio" | "rellenado">;
   /** El firmware admite la prueba con la caja fuera de servicio (capacidad `prueba_fuera_de_servicio`). */
   fueraPermitida?: boolean;
 }) {
   const [resultado, accion, enviando] = useActionState<EstadoAccionPrueba | null, FormData>(probarSalida, null);
-  const instalados = IDS_ACTUADOR.filter((id) => estado.actuadores[id]?.instalado);
+  // Las de siempre y, con la capacidad `salidas_extra`, las añadidas: las que tenga la estación.
+  const instalados = salidasInstaladas(estado).filter((s) => estado.actuadores[s.id]);
 
   return (
     <form action={accion} className="formulario-prueba" data-prueba={estado.prueba?.activa ? "activa" : "no"}>
@@ -113,12 +117,11 @@ export function FormularioPrueba({
             </tr>
           </thead>
           <tbody>
-            {instalados.map((id) => {
+            {instalados.map(({ id, nombre }) => {
               const a = estado.actuadores[id];
-              const nombre = NOMBRES_ACTUADOR[id] ?? id;
               const pega = impedimento(estado, id, fueraPermitida);
               return (
-                <tr key={id} data-salida={id} data-encendido={a.encendido ? "si" : "no"}>
+                <tr key={id} data-salida={id} data-encendido={a.encendido ? "si" : "no"} id={`prueba-${id}`}>
                   <th scope="row">{nombre}</th>
                   <td>{a.salida ? `GPIO ${a.salida.pin}` : "—"}</td>
                   <td>{a.salida ? (a.salida.activo_bajo ? "bajo" : "alto") : "—"}</td>

@@ -11,7 +11,8 @@
 
 namespace bus_sensores {
 
-void iniciar(uint32_t ahora_s);
+// `sda` y `scl`: los pines del bus de la composición del arranque.
+void iniciar(uint32_t ahora_s, int sda, int scl);
 
 // Se llama en cada vuelta de loop(); lee cuando toca, sin bloquear más de ~10 ms.
 void atender(uint32_t ahora_ms, uint32_t ahora_s);

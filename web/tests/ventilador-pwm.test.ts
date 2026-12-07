@@ -178,8 +178,9 @@ describe("formulario de ajustes: potencia del ventilador", () => {
 });
 
 describe("simulador: potencia del ventilador", () => {
+  // Con un MOSFET declarado en el ventilador: es lo único que se regula por PWM.
   const nueva = (opciones: ConstructorParameters<typeof EstacionSimulada>[0] = { nombre: "x" }) =>
-    new EstacionSimulada({ aleatorio: () => 0.5, ...opciones });
+    new EstacionSimulada({ aleatorio: () => 0.5, conmutadores: { ventilador: "mosfet" }, ...opciones });
 
   it("anuncia la capacidad y el estado dice la potencia real: la del ajuste encendido y 0 apagado", () => {
     const e = nueva();

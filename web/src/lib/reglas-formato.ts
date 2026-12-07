@@ -27,14 +27,33 @@ export const COMPARACIONES = {
 } as const;
 export type Comparacion = keyof typeof COMPARACIONES;
 
-/** Las salidas de la caja que se pueden vigilar (solo vigilar: ninguna regla las mueve). */
+/**
+ * Las salidas de la caja que se pueden vigilar (solo vigilar: ninguna regla las mueve): las
+ * cuatro de siempre por su id y, por su función, cualquiera de las que hacen lo mismo
+ * (también las añadidas en «Composición»). Las de función van detrás: las reglas guardadas
+ * con los ids de siempre no cambian.
+ */
 export const ACTUADORES_REGLA = {
   atomizador_a: "Atomizador A",
   atomizador_b: "Atomizador B",
   ventilador: "Ventilador",
   calentador: "Calentador",
+  humedad: "Algún atomizador",
+  extraccion: "Algún ventilador de extracción",
+  calor: "Algún calentador",
+  recirculacion: "Algún ventilador interior",
+  luz: "El alumbrado",
 } as const;
 export type ActuadorRegla = keyof typeof ACTUADORES_REGLA;
+
+/** Las opciones de `ACTUADORES_REGLA` que van por función, con la función y las columnas de siempre que la hacen. */
+export const ACTUADORES_POR_FUNCION = {
+  humedad: ["atomizador_a", "atomizador_b"],
+  extraccion: ["ventilador"],
+  calor: ["calentador"],
+  recirculacion: [],
+  luz: [],
+} as const satisfies Partial<Record<ActuadorRegla, readonly ActuadorRegla[]>>;
 
 export const MODOS_ACTUADOR = {
   encendido: "encendido más de",

@@ -10,6 +10,7 @@
 #include "polaridad.h"
 #include "portal.h"
 #include "red.h"
+#include "salidas.h"
 
 namespace servidor {
 
@@ -233,17 +234,19 @@ const char* const CABECERA_HTML =
     "font-size:1rem}.error{color:#a00;font-weight:600}"
     "</style></head><body>";
 
-// Casillas de la polaridad de las salidas en el portal.
+// Casillas de la polaridad de las cuatro salidas de siempre en el portal (las añadidas se
+// cambian con PUT /api/composicion). El GPIO de cada una sale de la composición del arranque.
 struct SalidaPortal {
   const char* campo;
   const char* etiqueta;
   uint8_t bit;
+  int indice;  // posición en la composición
 };
 const SalidaPortal SALIDAS_PORTAL[] = {
-    {"bajo_atomizador_a", "Atomizador A (GPIO 25)", setops::SALIDA_ATOMIZADOR_A},
-    {"bajo_atomizador_b", "Atomizador B (GPIO 26)", setops::SALIDA_ATOMIZADOR_B},
-    {"bajo_ventilador", "Ventilador (GPIO 27)", setops::SALIDA_VENTILADOR},
-    {"bajo_calentador", "Calentador (GPIO 33)", setops::SALIDA_CALENTADOR},
+    {"bajo_atomizador_a", "Atomizador A", setops::SALIDA_ATOMIZADOR_A, 0},
+    {"bajo_atomizador_b", "Atomizador B", setops::SALIDA_ATOMIZADOR_B, 1},
+    {"bajo_ventilador", "Ventilador", setops::SALIDA_VENTILADOR, setops::INDICE_VENTILADOR},
+    {"bajo_calentador", "Calentador", setops::SALIDA_CALENTADOR, setops::INDICE_CALENTADOR},
 };
 
 String html(const String& texto) { return setops::escapar_html(texto.c_str()).c_str(); }
@@ -286,7 +289,9 @@ void pagina_portal(const String& error) {
     if ((polaridad & salida.bit) != 0) pagina += " checked";
     pagina += "> ";
     pagina += salida.etiqueta;
-    pagina += "</label>";
+    pagina += " (GPIO ";
+    pagina += String(salidas::composicion().salidas[salida.indice].pin);
+    pagina += ")</label>";
   }
   pagina += "<small>Solo para módulos de relé que cierran con la entrada a masa y no traen "
             "puente H/L; con MOSFET o relés normales, sin marcar. La carga va al borne "

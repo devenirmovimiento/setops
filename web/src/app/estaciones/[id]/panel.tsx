@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { actividadEnCache } from "@/lib/actividad-datos";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
-import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, esIdFijo, fueraDeServicio, nombreSalida, type FuncionSalida, type IdActuador } from "@/lib/api-estacion/tipos";
 import { PLAZAS, cultivosEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
 import { buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { duracion } from "@/lib/duracion";
@@ -14,7 +14,7 @@ import { ventiladorCitaRenovacion } from "@/lib/explicacion";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarProgramaciones } from "@/lib/programaciones";
 import { enlaceAGraficas } from "@/lib/explorador";
-import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
+import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, salidasGuardadas, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { duracionDeposito, estadoMantenimientoEnCache } from "@/lib/mantenimiento";
 import { serieVpd } from "@/lib/psicrometria";
@@ -57,6 +57,11 @@ import { estadoCiclo } from "@/lib/ciclo";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { SeccionArranques } from "../../componentes/seccion-arranques";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
+import { SeccionFunciones } from "../../componentes/seccion-funciones";
+import { SeccionCambiosComposicion, SeccionComposicion } from "../../componentes/seccion-composicion";
+import { funcionDe, modeloDeEstacion } from "@/lib/api-estacion/composicion";
+import { leerPiezas, listarCambios, sincronizarConPlaca } from "@/lib/composicion";
+import { placaDeLaEstacion } from "@/lib/placa-en-cache";
 import { AvisosMantenimiento, SeccionMantenimiento } from "../../componentes/seccion-mantenimiento";
 import { BloqueTareas } from "../../componentes/tareas";
 import { tareasPendientes } from "@/lib/tareas";
@@ -82,6 +87,23 @@ const ACTUADORES_FRANJA = {
   ventilador: { campo: "ventilador_on", nombre: "Ventilador", corto: "Vent.", verbo: "ha ventilado" },
   calentador: { campo: "calentador_on", nombre: "Calentador", corto: "Calor", verbo: "ha calentado" },
 } satisfies Record<IdActuador, ActuadorFranja>;
+
+/** Qué hace una salida añadida en pasado, para el resumen de su franja. */
+const VERBO_FUNCION: Partial<Record<FuncionSalida, string>> = {
+  humedad: "ha nebulizado",
+  extraccion: "ha ventilado",
+  recirculacion: "ha movido el aire",
+  calor: "ha calentado",
+};
+
+/** La franja de una salida añadida: «Atomizador C», «Atom. C». */
+function franjaExtra(id: string, funcion: FuncionSalida | null): ActuadorFranja {
+  const nombre = nombreSalida(id);
+  const [cabeza, ...resto] = id.split("_");
+  const abreviada = { atomizador: "Atom.", ventilador: "Vent.", calentador: "Calor" }[cabeza];
+  const corto = abreviada && resto.length > 0 ? `${abreviada} ${resto.join(" ").toUpperCase().slice(0, 4)}` : nombre.slice(0, 8);
+  return { salida: id, nombre, corto, verbo: (funcion && VERBO_FUNCION[funcion]) ?? "ha estado encendida" };
+}
 
 function n(v: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
@@ -109,7 +131,7 @@ export async function tituloPanel(params: ParametrosPanel["params"], pagina: Pag
 
 /**
  * Panel de una estación, repartido en subsecciones: cada ruta (`page.tsx`, `historico/`,
- * `diagnostico/`, `mantenimiento/`, `configuracion/` y `registro/`) pinta la suya con
+ * `diagnostico/`, `mantenimiento/`, `configuracion/`, `composicion/` y `registro/`) pinta la suya con
  * `pagina`, con la misma cabecera (pegada arriba, con las pestañas; ← y → pasan de una a
  * otra). Qué secciones hay, en qué subpágina y en qué orden lo dice
  * `src/lib/secciones-estacion.ts`; aquí cada una recibe su contenido con el mismo `id`, y
@@ -160,8 +182,26 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const alertasArriba = alertas.filter((a) => a.regla !== "mantenimiento");
   // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
   // está instalado no se dibuja; si no responde, deciden los datos del periodo.
-  const franjas = (...ids: IdActuador[]) =>
-    ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a) => ACTUADORES_FRANJA[a]);
+  // Las salidas añadidas van bajo la gráfica de lo que mueven (por su función): las del
+  // estado y, si la estación no responde, las que tienen actividad guardada en el periodo.
+  const extrasFranja =
+    pagina === "historico"
+      ? [
+          ...Object.entries(vivo.estado?.actuadores ?? {})
+            .filter(([id, a]) => !esIdFijo(id) && a?.instalado !== false)
+            .map(([id, a]) => ({ id, funcion: a?.funcion ?? null })),
+          ...salidasGuardadas(estacion.id, desde_s, hasta_s).filter((g) => !vivo.estado?.actuadores[g.id]),
+        ]
+      : [];
+  const franjas = (...ids: IdActuador[]) => {
+    const funciones = ids.map((a) => funcionDe(a));
+    return [
+      ...ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a): ActuadorFranja => ACTUADORES_FRANJA[a]),
+      ...extrasFranja
+        .filter((e) => funciones.includes(e.funcion) || (e.funcion === "recirculacion" && funciones.includes("extraccion")))
+        .map((e) => franjaExtra(e.id, e.funcion)),
+    ];
+  };
   const loPide = pideToken(estacion);
   const fuera = fueraDeServicio(vivo.estado);
   const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
@@ -174,6 +214,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     anotar: cultivo !== null,
     token: loPide || estacion.tiene_token,
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
+    funciones: [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado].some((x) => tieneCapacidad(estacion, x)),
   };
   const grupos = gruposDe(presentes, pagina);
   const actualizacionPendiente = actualizacionPara(estacion);
@@ -203,7 +244,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             {conexion === "desconectada" ? (
               <p className="meta">Último estado conocido, ya no es actual:</p>
             ) : null}
-            <TarjetaEstado estado={vivo.estado} consignas={c} vista="diario" />
+            <TarjetaEstado estado={vivo.estado} consignas={c} funciones={vivo.funciones} vista="diario" />
           </div>
         ) : null}
 
@@ -238,7 +279,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
               <p className="meta">Último estado conocido, ya no es actual:</p>
             ) : null}
             {/* Todo: las medidas derivadas (punto de rocío, VPD) y el pie con el diagnóstico de la placa. */}
-            <TarjetaEstado estado={vivo.estado} consignas={c} vista="profundo" />
+            <TarjetaEstado estado={vivo.estado} consignas={c} funciones={vivo.funciones} vista="profundo" />
           </div>
         ) : (
           <Vacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</Vacio>
@@ -594,16 +635,59 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     // minuto por estación, no de una petición a la placa en cada refresco de 5 s. Es lo
     // único del panel que pregunta a la placa, y solo en «Configuración» o en el panel derecho.
     instalacion: async () => {
-      const { ajustes, error: errorAjustes } = await ajustesDelPanel(estacion, conexion);
+      const { ajustes, error: errorAjustes, composicion } = await ajustesDelPanel(estacion, conexion);
       return (
         <SeccionInstalacion
           estacion={estacion}
           ajustes={ajustes}
           errorAjustes={errorAjustes}
+          {...(composicion ? { composicion } : {})}
           sensorConfigurado={vivo.estado?.sensores.scd40.configurado}
         />
       );
     },
+
+    // Lo lee el recolector (como las consignas): no pregunta a la placa.
+    funciones: () => (
+      <SeccionFunciones estacion={estacion} estado={vivo.estado ?? null} funciones={vivo.funciones} consignas={c} />
+    ),
+
+    // La composición pregunta a la placa (con las mismas cachés que «Instalación» y la ficha)
+    // y apunta lo que haya cambiado sin pasar por la web.
+    piezas: async () => {
+      const [{ ajustes, error, composicion }, { ficha }] = await Promise.all([
+        ajustesDelPanel(estacion, conexion),
+        placaDeLaEstacion(estacion, conexion),
+      ]);
+      if (composicion) {
+        try {
+          sincronizarConPlaca(estacion.id, modeloDeEstacion(composicion));
+        } catch (e) {
+          console.error(`[setops] No se ha podido comparar la composición de ${estacion.nombre}: ${(e as Error).message}`);
+        }
+      }
+      return (
+        <SeccionComposicion
+          estacion={estacion}
+          {...(composicion ? { composicion } : {})}
+          error={error}
+          ficha={ficha}
+          estado={vivo.estado ?? null}
+          piezas={leerPiezas(estacion.id)}
+          {...(ajustes?.ventilador_potencia_pct !== undefined ? { potenciaVentilador: ajustes.ventilador_potencia_pct } : {})}
+          {...(ajustes?.deposito_sensor !== undefined ? { depositoSensor: ajustes.deposito_sensor } : {})}
+        />
+      );
+    },
+
+    cambios: () => (
+      <SeccionCambiosComposicion
+        estacionId={estacion.id}
+        cambios={listarCambios(estacion.id)}
+        zona={zona}
+        conPrueba={tieneCapacidad(estacion, CAPACIDADES.prueba)}
+      />
+    ),
 
     mantenimiento: () => (
       <SeccionMantenimiento

@@ -8,18 +8,19 @@
 // la capacidad `placa`, o estación que no responde) se enseña lo que dan los otros dos.
 
 import { WIFI_DEBIL_DBM } from "@/lib/alertas";
+import { salidasDe } from "@/lib/api-estacion/salidas";
 import {
   CONEXIONES_SENSOR,
-  IDS_ACTUADOR,
   IDS_SENSOR_PLACA,
-  NOMBRES_ACTUADOR,
   esFalloDeBus,
+  nombreSalida,
+  type Conmutador,
   type EstadoEstacion,
   type FichaPlaca,
   type IdSensorPlaca,
 } from "@/lib/api-estacion/tipos";
 import type { Estacion } from "@/lib/estaciones";
-import { explicarActuador, type TonoExplicacion } from "@/lib/explicacion";
+import { contextoDe, explicarActuador, type TonoExplicacion } from "@/lib/explicacion";
 import { actualizacionPara, type FirmwareDisponible } from "@/lib/firmware-disponible";
 import { placaDeLaEstacion, type MotivoSinFicha, type PlacaLeida } from "@/lib/placa-en-cache";
 import { recolector, type Conexion, type EstadoVivo } from "@/lib/recolector";
@@ -224,8 +225,12 @@ export interface FilaSalida {
   nombre: string;
   /** GPIO; `null` si ni la ficha ni el estado lo dicen. */
   pin: number | null;
-  /** Se activa a nivel bajo (módulo de relé). `null` si no se sabe. */
+  /** Se activa a nivel bajo. `null` si no se sabe. */
   activoBajo: boolean | null;
+  /** Qué la conmuta; solo lo dice la ficha de un firmware con la capacidad `composicion`. */
+  conmutador: Conmutador | null;
+  /** Qué hace (`humedad`, `extraccion`…), del estado o de la ficha; `null` si no se sabe. */
+  funcion: string | null;
   /** Se regula por PWM; solo lo dice la ficha. */
   pwm: boolean | null;
   /** Canal LEDC del PWM; `null` sin PWM o sin ficha. */
@@ -247,28 +252,27 @@ export interface FilaSalida {
  * la polaridad salen de la ficha o, sin ella, de `actuadores.<id>.salida` del estado
  * (capacidad `prueba`); el PWM solo lo dice la ficha.
  */
-export function filasSalidas(ficha: FichaPlaca | null, vivo: Pick<EstadoVivo, "estado" | "consignas">): FilaSalida[] {
+export function filasSalidas(ficha: FichaPlaca | null, vivo: Pick<EstadoVivo, "estado" | "consignas" | "funciones">): FilaSalida[] {
   const estado = vivo.estado;
-  const ids: string[] = [...IDS_ACTUADOR];
-  for (const id of Object.keys(estado?.actuadores ?? {})) if (!ids.includes(id)) ids.push(id);
-  return ids.map((id): FilaSalida => {
-    const deFicha = (ficha?.salidas as Record<string, FichaPlaca["salidas"][keyof FichaPlaca["salidas"]]> | undefined)?.[id];
+  // Las de siempre, las añadidas de la ficha y las que traiga de más el estado.
+  const conFicha = ficha
+    ? { salidas: Object.fromEntries(Object.entries(ficha.salidas).map(([id, s]) => [id, { ...s, instalada: s.instalado }])) }
+    : null;
+  const salidas = salidasDe(estado, conFicha as Parameters<typeof salidasDe>[1]);
+  return salidas.map(({ id, funcion }): FilaSalida => {
+    const deFicha = ficha?.salidas[id];
     const a = estado?.actuadores[id];
     const explicacion =
       estado && a
-        ? explicarActuador(id, a, {
-            control: estado.control,
-            consignas: vivo.consignas,
-            pausa: estado.pausa,
-            prueba: estado.prueba,
-            fallos: estado.fallos,
-          })
+        ? explicarActuador(id, a, contextoDe(estado, vivo.consignas, vivo.funciones))
         : null;
     return {
       id,
-      nombre: NOMBRES_ACTUADOR[id] ?? id,
+      nombre: nombreSalida(id),
       pin: deFicha?.pin ?? a?.salida?.pin ?? null,
       activoBajo: deFicha?.activo_bajo ?? a?.salida?.activo_bajo ?? null,
+      conmutador: deFicha?.conmutador ?? null,
+      funcion,
       pwm: deFicha?.pwm ?? null,
       canal: deFicha?.canal ?? null,
       instalada: deFicha?.instalado ?? a?.instalado ?? null,

@@ -2,10 +2,11 @@
 // memoria. El recolector no los sondea y el panel se refresca cada 5 s en cada pestaña
 // abierta: sin caché, cada refresco sería una petición más a la placa, que la atiende en el
 // mismo loop() que el lazo de control (docs/api.md). Con ella, como mucho una por minuto y
-// estación, la tengan abierta las pestañas que la tengan.
+// estación, la tengan abierta las pestañas que la tengan. Con la capacidad `composicion`, la
+// misma lectura trae qué conmuta cada salida (GET /api/composicion), que va en el mismo formulario.
 
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
-import { CAPACIDADES, type Ajustes } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, type Ajustes, type ComposicionEstacion } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, clienteDe, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { TIMEOUT_PETICION_MS, type Conexion } from "@/lib/recolector";
 
@@ -21,11 +22,25 @@ export interface AjustesLeidos {
   ajustes: Ajustes | null;
   /** Por qué no hay ajustes (no responde, tiempo agotado…), o null. */
   error: string | null;
+  /** Qué conmuta cada salida; solo con la capacidad `composicion` y los ajustes leídos. */
+  composicion?: ComposicionEstacion;
 }
 
-type Lector = (estacion: Estacion) => Promise<Ajustes>;
+/** Lo que se lee de la placa de una vez: los ajustes y, si la tiene, su composición. */
+export interface LecturaInstalacion {
+  ajustes: Ajustes;
+  composicion?: ComposicionEstacion;
+}
 
-const leerDeLaEstacion: Lector = (estacion) => clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).ajustes();
+type Lector = (estacion: Estacion) => Promise<LecturaInstalacion>;
+
+const leerDeLaEstacion: Lector = async (estacion) => {
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  const ajustes = await cliente.ajustes();
+  // Una detrás de otra: la placa atiende las peticiones de una en una.
+  if (!tieneCapacidad(estacion, CAPACIDADES.composicion)) return { ajustes };
+  return { ajustes, composicion: await cliente.composicion() };
+};
 
 interface Entrada {
   direccion: string;
@@ -65,9 +80,9 @@ export class CacheAjustes {
       resultado: Promise.resolve({ ajustes: null, error: null }),
     };
     entrada.resultado = this.leer(estacion).then(
-      (ajustes): AjustesLeidos => {
+      ({ ajustes, composicion }): AjustesLeidos => {
         entrada.leido = this.reloj();
-        return { ajustes, error: null };
+        return { ajustes, error: null, ...(composicion ? { composicion } : {}) };
       },
       (e: unknown): AjustesLeidos => {
         entrada.leido = this.reloj();

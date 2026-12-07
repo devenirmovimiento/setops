@@ -11,7 +11,9 @@
 
 #include "ajustes.h"
 #include "arranques.h"
+#include "composicion.h"
 #include "consignas.h"
+#include "funciones.h"
 
 namespace almacen {
 
@@ -28,10 +30,35 @@ uint8_t leer_polaridad();
 // Guarda y relee para comprobar. No escribe si ya es la guardada.
 bool guardar_polaridad(uint8_t activas_bajo);
 
+// La composición de la estación (composicion.h: salidas, qué las conmuta, sus pines y los de
+// los sensores), en su propia clave. La primera vez que arranca un firmware con composición
+// (0.21.0) la deduce de la polaridad y de la potencia del ventilador sin cambiar ningún nivel
+// de pin, con los pines de fábrica de config.h, y la deja escrita; desde entonces manda lo
+// guardado. Si lo guardado no se entiende, la misma deducción sin salidas añadidas y
+// `invalida` (no se sobrescribe). Se lee en setup() antes de configurar los pines, con la
+// polaridad ya leída.
+setops::ComposicionArranque leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct);
+// Los pines de fábrica de config.h.
+setops::PinesFabrica pines_de_fabrica();
+// Guarda y relee para comprobar. No escribe si ya es la guardada.
+bool guardar_composicion(const setops::Composicion& composicion);
+
 // Consignas guardadas; las de fábrica si no hay ninguna o no valen.
 setops::Consignas leer_consignas();
 // Guarda y relee para comprobar. false si no quedaron escritas.
 bool guardar_consignas(const setops::Consignas& consignas);
+
+// Parámetros de la luz, la recirculación y la bomba de rellenado (GET y PUT /api/funciones),
+// en su propia clave (`funciones`); los de fábrica si no hay o no valen.
+setops::Funciones leer_funciones();
+// Guarda y relee para comprobar. false si no quedaron escritos.
+bool guardar_funciones(const setops::Funciones& funciones);
+
+// Lo que hay que recordar de la bomba de rellenado entre arranques (rellenado.h, clave
+// `rell_bloq`): 0, la causa de su bloqueo o que estaba llenando. 0 si no hay nada guardado.
+uint8_t leer_rellenado();
+// Guarda y relee para comprobar. No escribe si ya es lo guardado.
+bool guardar_rellenado(uint8_t valor);
 
 // Nombre guardado, o `por_defecto` si no hay o no es válido.
 std::string leer_nombre(const std::string& por_defecto);
