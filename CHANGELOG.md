@@ -9,7 +9,7 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
-### Web
+## Web 0.3.0 — 2026-12-07
 
 - **«Lo último» se puede marcar como visto.** En el panel de inicio, cada entrada lleva
   «Marcar como visto» y la sección «Marcar todo como visto»: lo visto deja de salir y entra lo
