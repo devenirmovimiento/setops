@@ -11,6 +11,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Acciones rápidas en el móvil: un botón fijo abajo abre una hoja con anotar, foto (abre la
+  cámara), cosecha (peso y oleada con teclado numérico), tarea hecha, pausar la caja y
+  «Rellené el depósito»; cada una en una sola pantalla (`/rapido`, que es también lo que abre
+  el botón sin JavaScript), eligiendo antes el cultivo o la caja si hay varios (el último
+  usado primero, o el de la página de la que se viene) y con confirmación y «Deshacer».
+  Navegación inferior en el móvil (Panel, Tareas, Cultivos, Estaciones y «Más», que sustituye
+  al «Menú» de arriba); en pantallas táctiles, «Trasladar» en cada cultivo del panel y el «+»
+  del calendario a la vista.
 - Vista de pared (`/pared`, enlazada desde el panel de inicio) para dejarla abierta en una
   tablet o un monitor junto a las cajas: sin barra lateral, una columna por caja con las
   tres medidas en cifras grandes y su estado en palabra y forma, lo encendido y el cultivo

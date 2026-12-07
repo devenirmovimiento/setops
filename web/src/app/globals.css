@@ -61,6 +61,7 @@
 @import "./estilos/componentes/galeria.css";
 @import "./estilos/componentes/inventario.css";
 @import "./estilos/componentes/etiquetas.css";
+@import "./estilos/componentes/acciones-rapidas.css";
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,
@@ -95,6 +96,7 @@
 @import "./estilos/paginas/graficas.css";
 @import "./estilos/paginas/arrastres.css";
 @import "./estilos/paginas/catalogo.css";
+@import "./estilos/paginas/rapido.css";
 
 /* ==========================================================================
    6. Móvil. Pantallas estrechas. Siempre al final, para que manden sobre lo anterior.

@@ -8,8 +8,11 @@ import { ConmutadorVista } from "./componentes/conmutador-vista";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
+import { NavegacionInferior } from "./componentes/navegacion-inferior";
+import { BotonAccionRapida } from "./componentes/boton-accion-rapida";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
+import { duracionDeposito } from "@/lib/mantenimiento";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
 import { COOKIE_ACTIVIDAD, COOKIE_BARRA, entradasNav, insigniaActividad, insigniaTareas, leerBarra } from "@/lib/navegacion";
 import { CABECERA_RUTA, rutaSinBarra } from "@/lib/pared";
@@ -34,6 +37,9 @@ export const metadata: Metadata = {
 // Mismos colores que --fondo en globals.css (claro y oscuro): barra del navegador del móvil.
 export const viewport: Viewport = {
   colorScheme: "light dark",
+  // Con el teclado en pantalla abierto, la página se encoge en vez de quedar debajo: el botón
+  // de enviar de un formulario se puede llevar a la vista (Chrome en Android; Safari ya lo hace).
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f4f1ea" },
     { media: "(prefers-color-scheme: dark)", color: "#171613" },
@@ -65,9 +71,10 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const barra = leerBarra(almacen.get(COOKIE_BARRA)?.value);
   // Sin sesión en una web con contraseña (/entrar) no hay barra: no se dice ni qué cajas hay.
   const dentro = !claveConfigurada() || (await haySesion());
+  const estaciones = dentro ? listarEstaciones() : [];
   const entradas = dentro
     ? entradasNav(
-        listarEstaciones().map((e) => ({ id: e.id, nombre: e.nombre })),
+        estaciones.map((e) => ({ id: e.id, nombre: e.nombre })),
         // Los cultivos en curso: si son pocos, cada uno tiene su entrada en la barra.
         listarCultivos()
           .filter((c) => c.fin === null)
@@ -127,6 +134,13 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <EsperaNavegacion />
           {children}
         </main>
+        {/* En el móvil: la navegación de abajo y el botón de las acciones rápidas (movil.css). */}
+        {dentro ? (
+          <>
+            <BotonAccionRapida hayDeposito={estaciones.some((e) => duracionDeposito(e.id) !== null)} />
+            <NavegacionInferior insigniaTareas={insignia} />
+          </>
+        ) : null}
         {/* Lo que dejó dicho la última acción («Tarea borrada. Deshacer»); solo con sesión. */}
         {dentro ? <AvisoDeLaAccion /> : null}
       </body>

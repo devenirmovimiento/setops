@@ -21,6 +21,11 @@ main:focus {
 }
 
 /* Oculto a la vista, pero lo leen los lectores de pantalla. */
+/* Solo en pantallas táctiles (movil.css, `hover: none`): lo que allí sustituye al arrastre. */
+.solo-tactil {
+  display: none;
+}
+
 .solo-lector {
   position: absolute;
   width: 1px;

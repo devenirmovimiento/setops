@@ -530,7 +530,7 @@ puede **plegar** con el botón ««» que hay junto a la marca: se queda en 4,5r
 iconos y las siglas (el nombre sale al pasar el ratón), para dejar más sitio al contenido.
 La preferencia va en la cookie `setops_barra`, como el tema, así que el servidor la pinta
 ya plegada, sin parpadeo; plegada, los conmutadores del pie se guardan. En el móvil no
-aplica: allí ya se pliega tras «Menú».
+aplica: allí ya se pliega tras «Más».
 
 Cada estación sale dos veces, una en cada uno de los dos últimos grupos: son sus dos
 mitades (`AREAS_ESTACION` en `src/lib/secciones-estacion.ts`). Dentro de una estación, las
@@ -574,8 +574,46 @@ Las páginas de más de un nivel llevan migas con todos ellos («Cultivos › G�
 «Estaciones › caja1 › Histórico»; componente `Migas`). Cada pestaña tiene su título con la
 plantilla «<página> · setops» del layout; la de un cultivo lleva su nombre. En pantallas de
 menos de 56rem la barra pasa arriba y se pliega: quedan a la vista la marca, el contador de
-alertas y el botón «Menú», que es una casilla con su etiqueta (se abre sin JavaScript); con
-JavaScript se vuelve a plegar al cambiar de página.
+alertas. Abajo, fija, va la **navegación inferior** (`navegacion-inferior.tsx`) con los
+cuatro destinos de cada día (Panel, Tareas con su contador, Cultivos y Estaciones) y «Más»,
+que abre la barra entera encima de la página, con su propio desplazamiento, aunque se haya
+bajado. «Más» es la etiqueta de la casilla que despliega la barra (se abre sin JavaScript) y
+sustituye al antiguo «Menú» de arriba: en el móvil hay un solo sitio para lo demás. Con
+JavaScript se vuelve a plegar al cambiar de página. Con un campo con el foco (el teclado en
+pantalla abierto) la navegación de abajo y el botón de acción se apartan, para no tapar el
+botón de enviar, y el viewport lleva `interactive-widget=resizes-content`.
+
+**Acciones rápidas** (`/rapido`, `src/lib/acciones-rapidas.ts`). Delante de las cajas se usa
+el móvil con una mano y se hace poco y siempre lo mismo. En pantallas de menos de 56rem hay un
+**botón de acción** (`boton-accion-rapida.tsx`), redondo, abajo a la derecha y encima de la
+navegación inferior, que abre una hoja (`<dialog>`) con las acciones:
+
+| Acción | Sobre qué | Qué hace (acción de servidor que reutiliza) |
+|---|---|---|
+| Anotar | un cultivo | Nota o incidencia en el diario (`anotarEnDiario`) |
+| Foto | un cultivo | Abre la cámara directamente (`capture="environment"` en `CampoFotos`) y guarda la foto en una nota del diario (`anotarEnDiario`), reducida en el navegador como siempre |
+| Cosecha | un cultivo | Peso (teclado decimal) y oleada (teclado numérico; propone la última) (`anotarEnDiario`) |
+| Tarea hecha | — | Las vencidas y las de hoy, cada una con «Hecha» (`completar`, o `completarConMantenimiento` si sale de un aviso de mantenimiento) |
+| Pausar la caja | una caja | La pausa de mantenimiento de siempre (`SeccionPausa` y `pausarCaja`): 10, 20 o 30 min, alargar y reanudar |
+| Rellené el depósito | una caja | «Hecho hoy» del mantenimiento (`marcarMantenimiento`); debajo, el filtro, los discos y la limpieza. Solo se ofrece si alguna caja tiene apuntado lo que aguanta su depósito, y el botón grande solo en esas |
+
+Cada acción es una sola pantalla (`/rapido?accion=…`) con pocos campos, botones de al menos
+44 px (los grandes, 3,5rem) y, al terminar, una confirmación clara («Anotado en Bloque A.»,
+«Hecha: «Girar los bloques».») con **Deshacer** donde existe: la anotación va a la papelera
+(`borrarAnotacion`) y la tarea se reabre (`reabrir`); son formularios, así que también
+funcionan sin JavaScript. **Sobre qué**: si solo hay un cultivo en curso o una caja, no se
+pregunta; si hay varios, se eligen con botones grandes, con el **último usado primero**
+(cookie del dispositivo `setops_rapido`, `c<id>-e<id>`, que escribe el navegador al elegir).
+Si se abre desde la página de un cultivo (también desde el QR de su etiqueta) o de una caja,
+ya va elegido (`?cultivo=` o `?estacion=`); desde un cultivo, las acciones de caja van a la
+suya, y desde una caja con un solo cultivo, las de cultivo van a ese. **Sin JavaScript** el
+botón es un enlace a `/rapido`, que tiene la misma lista. En `/rapido` el botón no sale.
+
+En las pantallas táctiles (`@media (hover: none)`, en `movil.css`) no hay nada que dependa de
+pasar el ratón: el «+» de cada día del calendario está siempre a la vista y, como el arrastre
+de un cultivo a otra caja no funciona con el dedo, cada cultivo del panel de inicio lleva
+«Trasladar», que abre la sección «Caja» de su página en profundidad. En el flujo de fases
+las salidas a mano de cada tarjeta ya son botones.
 
 **Esperas.** Los enlaces internos usan el `Link` de `src/app/componentes/enlace.tsx`, no el de
 `next/link` (lo comprueba `tests/espera.test.ts`). Si la página tarda más de 150 ms, en su
@@ -2691,6 +2729,12 @@ con datos de `lecturas_hora`), la exportación CSV (cabecera, columnas y una fil
 la redirección a `/entrar`, los 401 de la API, la copia y el CSV sin sesión, y que con una
 cookie de sesión firmada (`crearValorSesion`) todo se abre. Las páginas se piden con el modo
 explícito (`?vista=diario` o `?vista=profundo`).
+`tests/e2e/acciones-rapidas.e2e.ts` es el único con **navegador**: Chromium por
+`playwright-core` (dependencia de desarrollo; el navegador, con `npx playwright install
+chromium`, y si no está el archivo se salta) en una ventana de móvil táctil de 390 × 844.
+Recorre cada acción rápida de principio a fin contra el simulador (anotar con «Deshacer»,
+foto, cosecha, tarea hecha, pausar y reanudar, depósito), la hoja del botón, «Más», que todo
+lo que se toca mida al menos 44 px, el teclado en pantalla y el botón sin JavaScript.
 
 ### Probar la web con datos de ejemplo
 
@@ -2751,6 +2795,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/centro-actividad.ts`, `src/lib/sucesos-web.ts`, `src/app/actividad/`, `src/app/componentes/lista-actividad.tsx`, `src/app/componentes/marcar-actividad.tsx` | Centro de actividad: la unión ordenada de las fuentes con sus filtros y su cursor, las novedades desde la última visita, el resumen de 24 h, los sucesos de la web sin estación (copias), la página, las entradas (también «Lo último» del panel) y la cookie de lo visto |
 | `src/lib/pared.ts`, `src/app/pared/`, `src/app/estilos/paginas/pared.css` | Vista de pared para una pantalla fija: parámetros de la URL, lo urgente, la rotación entre grupos de cajas, el desplazamiento contra las marcas, la página sin barra y la parte de cliente (pantalla completa, Wake Lock) |
+| `src/lib/acciones-rapidas.ts`, `src/app/rapido/`, `src/app/componentes/acciones-rapidas.tsx`, `boton-accion-rapida.tsx`, `navegacion-inferior.tsx` | Acciones rápidas del móvil: qué acciones hay y sobre qué, el cultivo o la caja que ya viene elegido (página de origen o último usado, cookie `setops_rapido`), la página de cada acción, el botón fijo con su hoja y la navegación de abajo con «Más» |
 | `src/lib/reglas.ts`, `src/lib/reglas-formato.ts`, `src/lib/reglas-formulario.ts`, `src/app/reglas/` | Reglas de la persona: condiciones, ámbito y acciones (tarea, aviso, anotar; ninguna de control), el motor que las evalúa tras el recolector, el registro de disparos y el ensayo contra el histórico (`reglas-formato.ts`, sin base de datos: lo usa también el editor), el formulario y las páginas |
 | `src/lib/tareas-receta.ts` | Tareas de las recetas: las plantillas de una fase se crean al entrar el cultivo en ella (al empezarlo, a mano o por el planificador), sin duplicarse, y las de la fase anterior que aún no tocan van a la papelera |
 | `src/lib/calendario.ts`, `src/lib/ical.ts`, `src/lib/calendario-ics.ts`, `src/app/calendario/`, `src/app/api/v1/calendario.ics/` | Calendario: los eventos con fecha de cada fuente, por día de la zona (`calendario.ts`), la página con sus vistas, sus paneles y el arrastre de tareas, y el iCal con su acceso por token (`ical.ts`, `calendario-ics.ts`) |

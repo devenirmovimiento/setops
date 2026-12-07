@@ -75,6 +75,9 @@
   --radio-pequeno: 6px;
   --radio: 10px;
   --radio-pildora: 999px;
+  /* Alto de la navegación de abajo del móvil (componentes/acciones-rapidas.css): el botón de
+     acción va encima y el contenido deja ese hueco al final. */
+  --alto-nav-inferior: 3.5rem;
   /* Movimiento: dos duraciones y una curva para todas las transiciones y animaciones. Son
      cortas y sirven para explicar un cambio (algo entra, algo se ha guardado, dónde se puede
      soltar), no para adornar. Con «reducir movimiento» en el sistema no se ve ninguna. */

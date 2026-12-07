@@ -103,7 +103,17 @@ export function problemaDeSeleccion(tamanos: number[]): string | null {
   return null;
 }
 
-export function CampoFotos({ alOcupado }: { alOcupado?: (ocupado: boolean) => void }) {
+export function CampoFotos({
+  alOcupado,
+  camara = false,
+}: {
+  alOcupado?: (ocupado: boolean) => void;
+  /**
+   * Para la foto de las acciones rápidas (/rapido): en el móvil abre la cámara directamente
+   * (`capture`) en vez de la galería, y la foto es obligatoria.
+   */
+  camara?: boolean;
+}) {
   const [resumen, setResumen] = useState("");
   const [problema, setProblema] = useState("");
   const [reduciendo, setReduciendo] = useState(false);
@@ -179,20 +189,22 @@ export function CampoFotos({ alOcupado }: { alOcupado?: (ocupado: boolean) => vo
 
   return (
     <div className="campo campo-fotos">
-      <label htmlFor="fotos-anotacion">Fotos</label>
+      <label htmlFor="fotos-anotacion">{camara ? "Hacer la foto" : "Fotos"}</label>
       <input
         id="fotos-anotacion"
         name="fotos"
         type="file"
         accept={TIPOS_FOTO.join(",")}
         multiple
+        capture={camara ? "environment" : undefined}
+        required={camara}
         onChange={alElegir}
         aria-describedby="ayuda-fotos-anotacion estado-fotos-anotacion"
       />
       {/* Las miniaturas para la galería, que rellena el navegador; nadie las elige a mano. */}
       <input ref={campoMiniaturas} name="miniaturas" type="file" multiple hidden tabIndex={-1} aria-hidden="true" />
       <small className="ayuda" id="ayuda-fotos-anotacion">
-        Opcional. Hasta {MAX_FOTOS_POR_ANOTACION}, en JPEG, PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px antes de
+        {camara ? "" : "Opcional. "}Hasta {MAX_FOTOS_POR_ANOTACION}, en JPEG, PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px antes de
         enviarlas.
       </small>
       <small

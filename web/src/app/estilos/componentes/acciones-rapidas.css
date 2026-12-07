@@ -1,0 +1,152 @@
+/* 4. Componentes · Acciones rápidas del móvil: el botón fijo (`boton-accion-rapida.tsx`), su hoja, la navegación de abajo (`navegacion-inferior.tsx`) y las opciones grandes. */
+
+/* El botón de acción y la navegación de abajo solo existen en pantallas estrechas: aquí se
+   esconden y movil.css los enseña. */
+.boton-accion,
+.nav-inferior {
+  display: none;
+}
+
+/* El botón de acción: redondo, a la derecha y encima de la navegación de abajo. */
+.boton-accion {
+  position: fixed;
+  right: var(--espacio-5);
+  bottom: calc(var(--alto-nav-inferior) + var(--espacio-5));
+  z-index: 25;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--radio-pildora);
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+  text-decoration: none;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 24%, transparent);
+}
+
+.mas-accion {
+  font-size: var(--letra-grande);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* La hoja de las acciones: pegada abajo, a lo ancho, como las de los móviles. */
+.hoja-acciones {
+  width: 100%;
+  max-width: 34rem;
+  max-height: 85vh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 1px solid var(--borde);
+  border-bottom: 0;
+  border-radius: var(--radio) var(--radio) 0 0;
+  background: var(--papel);
+  color: var(--tinta);
+  animation: entrar var(--mov) var(--curva);
+}
+
+.hoja-acciones::backdrop {
+  background: color-mix(in srgb, var(--tinta) 45%, transparent);
+}
+
+.hoja-cuerpo {
+  display: grid;
+  gap: var(--espacio-4);
+  padding: var(--espacio-5) var(--espacio-5) var(--espacio-6);
+}
+
+.hoja-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-4);
+}
+
+.hoja-cabecera h2 {
+  margin: 0;
+  font-size: var(--letra-titulo);
+}
+
+/* Las acciones y las opciones (qué cultivo, qué caja): una debajo de otra, grandes. */
+.acciones-rapidas,
+.opciones-grandes {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opcion-grande {
+  display: grid;
+  gap: var(--espacio-1);
+  align-content: center;
+  min-height: 3.5rem;
+  padding: var(--espacio-3) var(--espacio-5);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio);
+  background: var(--papel);
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.opcion-grande:focus-visible,
+.opcion-grande:active {
+  border-color: var(--musgo);
+  background: var(--musgo-claro);
+}
+
+.titulo-opcion {
+  font-weight: 700;
+  font-size: var(--letra-titulo);
+}
+
+/* Navegación de abajo: cinco huecos iguales, icono encima del texto. */
+.nav-inferior {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 24;
+  border-top: 1px solid var(--borde);
+  background: var(--papel);
+}
+
+.nav-inferior ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-inferior a,
+.nav-inferior .mas-nav {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-1);
+  min-height: var(--alto-nav-inferior);
+  color: var(--suave);
+  font-size: var(--letra-minima);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav-inferior a[aria-current="page"] {
+  color: var(--musgo);
+  font-weight: 700;
+}
+
+.nav-inferior a[aria-current="page"] .icono-nav {
+  stroke-width: 2.25;
+}
+
+.nav-inferior .insignia-nav {
+  position: absolute;
+  top: var(--espacio-2);
+  left: calc(50% + var(--espacio-3));
+  margin-left: 0;
+}
