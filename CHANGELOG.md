@@ -9,7 +9,7 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
-## Web 0.3.0 — 2026-12-07
+## Web 0.4.0 — 2026-12-07
 
 - **Vistas: qué partes de la web se ven.** Cada sección y subsección lleva «Editar vista» en su
   cabecera: en ese modo (`?editar-vista=1`, funciona sin JavaScript) cada sección enseña sus
@@ -43,6 +43,9 @@ publica: «Publicar una versión» en [README.md](README.md).
   estira las filas, el esquema se ve entero, en el móvil salidas y sensores van en fichas, y el
   formulario pone una ficha por salida, titulada y en columnas, con «Qué la conmuta». El
   supuesto del esquema ya no manda a «Configuración → Instalación» a declarar los conmutadores.
+
+## Web 0.3.0 — 2026-12-07
+
 - **«Lo último» se puede marcar como visto.** En el panel de inicio, cada entrada lleva
   «Marcar como visto» y la sección «Marcar todo como visto»: lo visto deja de salir y entra lo
   siguiente. Se guarda en la base (es de la web, no del navegador); en `/actividad` todo sigue
