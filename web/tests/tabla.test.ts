@@ -454,6 +454,25 @@ describe("las tres pantallas que usan la tabla", () => {
       expect((html.match(/<input type="checkbox"[^>]*form="comparar-cultivos" name="ids"/g) ?? []).length).toBe(2);
     });
 
+    it("/cultivos/todos comparando: ordenar, buscar y filtrar las listas conserva los `ids` de la comparación", async () => {
+      sembrar();
+      const [a, b] = listarCultivos({}, db).map((c) => c.id);
+      const { default: Todos } = await import("@/app/cultivos/todos/page");
+      const html = renderToStaticMarkup(
+        createElement("div", null, (await Todos({ searchParams: Promise.resolve({ ids: `${a},${b}`, buscar: "pleurotus" }) })) as ReactNode),
+      );
+      // La comparación está pintada y las casillas siguen marcadas.
+      expect(html).toContain('id="comparacion"');
+      expect((html.match(/<input type="checkbox"[^>]*checked=""/g) ?? []).length).toBeGreaterThan(0);
+      const cerrados = /<section[^>]*id="cerrados"[\s\S]*?<\/section>/.exec(html)![0];
+      // Los enlaces de orden de las dos tablas llevan los ids; el de cerrados, también su búsqueda.
+      expect(cerrados).toContain(`href="/cultivos/todos?ids=${a}%2C${b}&amp;buscar=pleurotus&amp;orden=nombre#cerrados"`);
+      expect(html).toContain(`href="/cultivos/todos?ids=${a}%2C${b}&amp;buscar=pleurotus&amp;curso-orden=nombre#en-curso"`);
+      // El formulario de búsqueda (un GET) los lleva en un campo oculto.
+      expect(cerrados).toMatch(new RegExp(`<form[^>]*role="search"[\\s\\S]*?<input type="hidden" name="ids" value="${a},${b}"/>`));
+      expect(cerrados).toMatch(/<input[^>]*name="buscar" value="pleurotus"\/>/);
+    });
+
     it("/cultivos enseña solo los en curso, en tabla, sin casillas de comparar", async () => {
       sembrar();
       const { default: Cultivos } = await import("@/app/cultivos/page");
