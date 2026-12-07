@@ -126,6 +126,9 @@ revisar es el sensor y su bus I²C.
 - Resistencias de polarización a 3,3 V en SDA y SCL (si ninguna placa de sensor las trae,
   4,7 kΩ en cada línea).
 - Cable corto (orientativamente menos de 50 cm) y lejos de los cables de las cargas.
+- En la web, la ficha de su placa (`/placas/<id>#sensores`): si el sensor se ha detectado,
+  qué direcciones I²C contestan y sus fallos; y su esquema (`/placas/<id>#esquema`), por
+  dónde va cada cable en esa caja y si lo configurado y lo detectado no cuadran.
 
 **Si fallan los dos a la vez.** Medio minuto después aparece delante un aviso «Bus I²C»
 (códigos `bus_…`) que dice qué línea está mal y en qué GPIO: «no tiene nada conectado»
@@ -203,7 +206,8 @@ atomizadores es el **depósito vacío**, con los discos trabajando en seco, que 
   ([hardware.md](hardware.md), «Sensor de nivel del depósito»).
 - La placa del atomizador: si pide pulsar un botón para arrancar, hace falta
   `ATOMIZADOR_POR_PULSO`.
-- El cableado de la salida (MOSFET o relé, carga y fuente de 5 V).
+- El cableado de la salida (MOSFET o relé, carga y fuente de 5 V): su pin y su esquema en
+  la ficha de la placa (`/placas/<id>#salidas` y `/placas/<id>#esquema`).
 
 **Qué hacer.**
 

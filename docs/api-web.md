@@ -13,8 +13,9 @@ y solo la web.
   histórico) de su SQLite. Da igual cada cuánto pregunte la integración: las estaciones
   reciben la misma carga. El precio es que el dato puede tener hasta unos 10 s; cada
   respuesta dice su antigüedad en `edad_dato_s`.
-- **Solo `GET`** (y `HEAD`). Cualquier otro método responde `405` con `Allow: GET, HEAD`.
-  Para cambiar consignas está el panel.
+- **Solo `GET`** (y `HEAD`, que Next responde con el mismo `GET`). `POST`, `PUT`, `PATCH`
+  y `DELETE` responden `405` (`{"error":"metodo_no_permitido",…}`) con `Allow: GET, HEAD`,
+  si la petición tiene acceso; sin él, antes da `401`. Para cambiar consignas está el panel.
 - Todas las respuestas llevan `Cache-Control: no-store`.
 - Nombres de campo en español y `snake_case`, con la unidad en el nombre (`_c`, `_pct`,
   `_ppm`, `_kpa`, `_s`, `_g`), como en [api.md](api.md). Las fechas van en ISO 8601 UTC
@@ -53,6 +54,11 @@ WWW-Authenticate: Bearer realm="setops"
 
 {"error":"no_autorizado","mensaje":"Hace falta el token de la API (Authorization: Bearer) o una sesión en la web."}
 ```
+
+Con `SETOPS_CLAVE`, una petición sin `Bearer` ni sesión (o al calendario sin `?token=`) la
+corta antes el proxy de la web: también `401` con `Cache-Control: no-store` y
+`"error":"no_autorizado"`, pero con el mensaje «Hace falta iniciar sesión en la web.» y sin
+`WWW-Authenticate`. Una integración debe mirar el código y `error`, no el mensaje.
 
 ## `GET /api/v1/estaciones`
 
@@ -233,6 +239,7 @@ una estación que no existe, `404`.
       "temperatura_c": 20.4,
       "humedad_pct": 88.1,
       "co2_ppm": 650,
+      "sustrato_c": null,
       "hr_objetivo_pct": 90,
       "hr_banda_pct": 5,
       "co2_maximo_ppm": 800,
@@ -249,7 +256,8 @@ una estación que no existe, `404`.
 
 - `t`: inicio del cubo en segundos Unix. Los cubos sin ninguna lectura no salen: un hueco
   entre dos `t` es tiempo sin datos.
-- Las medidas son la media del cubo; las consignas (`hr_objetivo_pct`…), las que estaban en
+- Las medidas son la media del cubo (`sustrato_c`, la sonda del sustrato: `null` si la caja
+  no la lleva o no estaba bien); las consignas (`hr_objetivo_pct`…), las que estaban en
   uso; `*_on`, la fracción del tiempo (0–1) que estuvo encendido cada actuador, o `null`
   si no estaba instalado.
 - Es lo mismo que exporta el panel, sin agregar, en `exportar.csv`; para las lecturas por
@@ -433,16 +441,18 @@ una sola petición dice si todo va bien.
 
 El calendario de `/calendario` en [iCalendar (RFC 5545)](https://www.rfc-editor.org/rfc/rfc5545),
 para suscribirse desde el calendario del móvil, Thunderbird, Google Calendar…
-(`Content-Type: text/calendar; charset=utf-8`). Lleva del día 90 antes de hoy al 366
-después: cambios de fase programados y los tramos de cada fase, tareas con fecha (y las
-próximas repeticiones previstas), cosechas y la próxima oleada estimada, mantenimiento
+(`Content-Type: text/calendar; charset=utf-8`, `Content-Disposition: inline;
+filename="setops.ics"`). Lleva del día 90 antes de hoy al 366 después: cambios de fase
+programados (sin los cancelados ni los de la papelera) y los tramos de cada fase, tareas con
+fecha, pendientes y hechas (y las próximas repeticiones previstas), cosechas y la próxima oleada estimada, mantenimiento
 previsto e inicio y cierre de cultivos.
 
 **Acceso.** Solo con el token de `SETOPS_API_TOKEN`, en `Authorization: Bearer <token>` o
 en la URL, `?token=<token>`, porque las aplicaciones de calendario se suscriben a una
 dirección y no ponen cabeceras. Sin token configurado, sin token en la petición o con otro
 token, `401` (el mismo JSON de arriba, con un `mensaje` que dice qué falta), aunque la web
-vaya sin `SETOPS_CLAVE` o haya una sesión. El token en la URL solo vale en esta ruta. La
+vaya sin `SETOPS_CLAVE` o haya una sesión. Si llegan los dos, manda el `Bearer`. El token en
+la URL solo vale en esta ruta. La
 dirección con el token, para copiarla, está en `/sistema#calendario`, oculta hasta pedirla;
 quien la tenga puede leer toda la API, así que trátala como el token.
 
@@ -494,9 +504,11 @@ END:VCALENDAR
   `cosecha-<id>`, `oleada-<cultivo>-<n>`, `mantenimiento-<caja>-<tipo>`, `inicio-<id>`,
   `cierre-<id>`, todos con `@setops`): al refrescar, el calendario actualiza el mismo
   evento (una tarea movida cambia de día) en vez de duplicarlo.
-- Lo previsto (repeticiones, cambios de fase futuros, oleada estimada, mantenimiento) va con
-  `STATUS:TENTATIVE` y «(previsto)» en el título; las tareas vencidas, con «(vencida)».
-  Nada ocupa la agenda (`TRANSP:TRANSPARENT`) salvo los cambios de fase ya aplicados.
+- Lo previsto (repeticiones, cambios de fase y tramos de fase futuros, oleada estimada,
+  mantenimiento que aún no toca) va con `STATUS:TENTATIVE` y «(previsto)» en el título; las
+  tareas vencidas y el mantenimiento que ya toca, con «(vencida)»; las tareas hechas, con
+  «(hecha)». Nada ocupa la agenda (`TRANSP:TRANSPARENT`) salvo los cambios de fase que ya
+  no son previsión (aplicados, fallidos o pendientes con la hora ya pasada).
 - Texto escapado según el RFC (`\\`, `\;`, `\,`, `\n`) y líneas plegadas a 75 octetos, con CRLF.
 - `URL` usa el origen con el que llegó la petición; detrás de un proxy puede ser el interno.
 
@@ -533,8 +545,8 @@ estaciones se llaman igual, las dos llevan además `id`, para no repetir series.
 
 Un valor desconocido **no se emite** (nunca `0` ni `NaN`); sus líneas `# HELP` y `# TYPE`
 salen siempre. A diferencia del JSON, que conserva el último dato, con la estación
-desconectada solo salen `setops_conectada` (0), `setops_alertas_activas` y
-`setops_edad_dato_segundos`: así la gráfica muestra un hueco en vez de una línea plana. Si
+desconectada solo salen `setops_conectada` (0), `setops_alertas_activas` y, si alguna vez
+respondió, `setops_edad_dato_segundos`: así la gráfica muestra un hueco en vez de una línea plana. Si
 la web aún no la ha sondeado desde que arrancó, solo sale `setops_alertas_activas`.
 
 En `prometheus.yml`, con el token (sin `Bearer`) en un archivo que solo lea Prometheus:
@@ -620,6 +632,23 @@ rest:
 Una sola petición cada 30 s alimenta todos los sensores de la caja. Con `availability`, los
 valores se marcan como no disponibles cuando la estación no responde, en vez de quedarse
 con el último dato. Si la web va sin `SETOPS_CLAVE` ni `SETOPS_API_TOKEN`, quita `headers`.
+
+## Otras rutas de la web
+
+No son parte de esta API ni la versión 1 las cubre: son de uso de la propia web y pueden
+cambiar. Con `SETOPS_CLAVE` piden la sesión (el token no las abre; sin ella, `401` en JSON o,
+en `esquema.svg`, la redirección a `/entrar`), salvo `GET /api/salud`, libre. Detalle en
+[web/README.md](../web/README.md).
+
+| Ruta | Qué da |
+|---|---|
+| `GET /api/salud` | JSON para el `HEALTHCHECK`: `ok`, `migraciones`, `estaciones`, `ultimaLectura`, `recolector`, `copia`. `200`, o `503` si faltan migraciones o falla la base. |
+| `GET /api/copia` | Copia de la base SQLite (`application/vnd.sqlite3`, adjunto). |
+| `GET /api/buscar?q=…` | Búsqueda de la paleta (Ctrl+K), en JSON. |
+| `GET /api/eventos` | Flujo SSE (`text/event-stream`) de la actualización en vivo: `event: hola`, un `data:` por cambio y `event: latido`. `429` con demasiadas pestañas. |
+| `GET /estaciones/<id>/exportar.csv`, `/graficas/exportar.csv`, `/cultivos/cultivos.csv`, `/cultivos/anotaciones.csv`, `/rendimiento/rendimiento.csv`, `/inventario/insumos.csv`, `/inventario/movimientos.csv` | Exportaciones CSV (`text/csv; charset=utf-8`, adjunto). |
+| `GET /cultivos/fotos/<id>` | Una foto del diario (JPEG, PNG o WebP; `?miniatura=1`, la miniatura). |
+| `GET /placas/<id>/esquema.svg` | Esquema de conexión en SVG (`?descargar=1`, como adjunto). |
 
 ## Límites
 
