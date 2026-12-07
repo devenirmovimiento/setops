@@ -1182,9 +1182,26 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   registro al arrancar y no borra nada. Cada lectura por minuto ocupa unos 100 bytes:
   un año de una estación son unos 50 MB.
 - **Accesibilidad**: enlace «Saltar al contenido», foco visible, colores de texto con
-  contraste AA de 4,5:1 (comprobados en `tests/accesibilidad.test.ts`) y sin animaciones
-  con `prefers-reduced-motion`. Los avisos y las alertas no son regiones vivas: a los
-  lectores de pantalla se les anuncia solo el que aparece, no la lista en cada refresco.
+  contraste AA de 4,5:1 (comprobados en `tests/accesibilidad.test.ts`), sin animaciones
+  con `prefers-reduced-motion` y, con `prefers-contrast: more`, el texto secundario y los
+  bordes finos más oscuros (solo cambian variables, en `variables.css`). Los avisos y las
+  alertas no son regiones vivas: a los lectores de pantalla se les anuncia solo el que
+  aparece, no la lista en cada refresco. Los modales (`usar-modal.ts`) llevan el foco al
+  elemento con `data-autofoco` al abrirse y lo devuelven a donde estaba al cerrarse; el
+  panel derecho lo recibe al abrirse y lo devuelve al botón que lo abrió (`FocoPanel`). La
+  **auditoría automática** (axe-core y reglas propias en `tests/e2e/auditoria.ts`) corre
+  con `npm run test:e2e`; qué se comprueba y qué limitaciones se conocen está en la
+  declaración de `/sistema/ayuda#accesibilidad`.
+- **Atajos de teclado** (`src/lib/atajos.ts`, la única lista; `componentes/atajos-teclado.tsx`
+  los escucha): `G` y luego otra tecla para ir a las secciones (`G` `C` Cultivos, `G` `T`
+  Tareas…), `B` buscar, `N` anotar (en el cultivo que se está viendo, por `/rapido`), `T`
+  apuntar una tarea, `M` cambiar de modo, `P` plegar la barra y `?` la hoja con todos (la
+  misma tabla sale en `/sistema/ayuda#atajos`). Teclas sueltas sin Ctrl, Alt ni ⌘ (ni `/`
+  ni `'`, que son de Firefox); no actúan con el foco en un campo, con un modal abierto ni si
+  otro componente ya usó la tecla. Se apagan por dispositivo en `/sistema#atajos` (cookie
+  `setops_atajos=no`, con las mismas opciones que la del tema); apagados, el layout no
+  monta el componente. Un atajo nuevo se añade a `ATAJOS` y, si hace algo que no sea
+  navegar, a `hacer` en el componente: la hoja y la ayuda salen solas.
 - **Tema claro y oscuro**: por defecto sigue al sistema (`prefers-color-scheme`). El
   conmutador de la cabecera («Auto», «Claro», «Oscuro») es un formulario con acción de
   servidor, así que funciona sin JavaScript y también en `/entrar`, sin sesión: guarda la
@@ -2782,7 +2799,21 @@ con datos de `lecturas_hora`), la exportación CSV (cabecera, columnas y una fil
 la redirección a `/entrar`, los 401 de la API, la copia y el CSV sin sesión, y que con una
 cookie de sesión firmada (`crearValorSesion`) todo se abre. Las páginas se piden con el modo
 explícito (`?vista=diario` o `?vista=profundo`).
-`tests/e2e/acciones-rapidas.e2e.ts` es el único con **navegador**: Chromium por
+`tests/e2e/accesibilidad.e2e.ts` es la **auditoría automática de accesibilidad**: recorre
+más de cuarenta pantallas (las de la barra, las de un cultivo y una caja, las de sistema,
+`/rapido`, `/pared` y `/entrar`) en los dos temas y los dos modos, y pasa por el HTML servido
+axe-core (dependencia de desarrollo, MPL-2.0; reglas de WCAG 2.2 A y AA y buenas prácticas)
+sobre un DOM de jsdom (también de desarrollo) y unas reglas propias (`tests/e2e/auditoria.ts`:
+`id` únicos, referencias por `id` que existen, un `h1`, títulos sin saltos y tablas con
+cabeceras). No necesita navegador, así que corre siempre; sin estilos, el contraste y el
+tamaño de lo que se toca se miden aparte (abajo). Falla con cualquier fallo grave: lo que axe
+da por serio o crítico, las reglas de la lista `REGLAS_EXIGIDAS` y las propias.
+`tests/e2e/teclado.e2e.ts` usa el navegador (como el de abajo, se salta sin Chromium): los
+atajos (van, no actúan en un campo, se apagan en `/sistema`), la hoja de `?`, que el foco
+entra y vuelve en la hoja, la paleta y el panel derecho, «Saltar al contenido», el foco
+visible al tabular, el texto al 200 % sin desbordar, y axe-core sobre las páginas hidratadas
+con estilos (aquí sí con contraste) en los dos temas y con los modales abiertos.
+`tests/e2e/acciones-rapidas.e2e.ts` también usa **navegador**: Chromium por
 `playwright-core` (dependencia de desarrollo; el navegador, con `npx playwright install
 chromium`, y si no está el archivo se salta) en una ventana de móvil táctil de 390 × 844.
 Recorre cada acción rápida de principio a fin contra el simulador (anotar con «Deshacer»,

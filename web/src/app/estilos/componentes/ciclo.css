@@ -40,7 +40,7 @@
   background: var(--musgo-claro);
 }
 
-.juego-ciclo h4 {
+.juego-ciclo h3 {
   margin: 0 0 var(--espacio-2);
   font-size: var(--letra-base);
 }

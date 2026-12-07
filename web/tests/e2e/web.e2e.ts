@@ -744,10 +744,10 @@ describe("web contra el simulador", () => {
     expect(estaciones).toContain('href="/sistema/ayuda#vpd"');
   });
 
-  it("/sistema tiene sus trece secciones", async () => {
+  it("/sistema tiene sus catorce secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Contraseña de acceso", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Ayuda y novedades", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Contraseña de acceso", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Ayuda y novedades", "Atajos de teclado", "Montaje", "Para tocar el código"]);
     expect(pagina).toContain('href="/sistema/integraciones"');
     // Sin SETOPS_API_TOKEN, el calendario en iCal no responde.
     expect(pagina).toContain('data-calendario-ics="sin-token"');

@@ -180,7 +180,7 @@ export default async function Panel({
       {conCultivo.length > 0 && cajas.length > 1 ? (
         <>
           <p className="meta" data-ayuda-arrastre>
-            Para trasladar un cultivo, arrástralo a otra caja con sitio (o usa «Trasladar a otra caja» en su página).
+            Para trasladar un cultivo, arrástralo a otra caja con sitio o usa «Trasladar» en su tarjeta.
           </p>
           <ArrastrarCultivos />
         </>
@@ -350,10 +350,11 @@ export default async function Panel({
                           <Link href={`/cultivos/${cultivo.id}`} className="boton secundario">
                             Abrir el cultivo
                           </Link>
-                          {/* El arrastre a otra caja no funciona con el dedo: en una pantalla
-                              táctil, el formulario de traslado de su página («Caja»). */}
+                          {/* La alternativa al arrastre, a la vista: con el teclado o con el dedo (el
+                              arrastre de HTML no funciona en una pantalla táctil), el formulario de
+                              traslado de su página («Caja»). */}
                           {cajas.length > 1 ? (
-                            <Link href={`/cultivos/${cultivo.id}?vista=profundo#caja`} className="boton secundario solo-tactil" data-trasladar>
+                            <Link href={`/cultivos/${cultivo.id}?vista=profundo#caja`} className="boton secundario" data-trasladar>
                               Trasladar
                             </Link>
                           ) : null}

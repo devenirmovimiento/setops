@@ -10,7 +10,7 @@
 import type { ReactNode } from "react";
 import Link from "./enlace";
 import { enlaceVista } from "@/lib/vista";
-import { AsaAncho, CerrarConEscape } from "./panel-derecho-cliente";
+import { AsaAncho, CerrarConEscape, FocoPanel } from "./panel-derecho-cliente";
 
 export const PARAMETRO_PANEL = "panel";
 
@@ -73,8 +73,10 @@ export function PanelDerecho({
   return (
     <>
       <Link href={cerrar} className="panel-derecho-fondo" scroll={false} aria-label="Cerrar el panel" tabIndex={-1} />
-      <aside className="panel-derecho" aria-labelledby="panel-derecho-titulo" data-panel={id}>
+      {/* tabIndex -1: recibe el foco al abrirse (FocoPanel), sin entrar en el orden del tabulador. */}
+      <aside className="panel-derecho" aria-labelledby="panel-derecho-titulo" data-panel={id} tabIndex={-1}>
         <CerrarConEscape href={cerrar} />
+        <FocoPanel id={id} />
         {/* Su ancho se cambia arrastrando el borde y se recuerda en el navegador. */}
         <AsaAncho />
         <header className="panel-derecho-cabecera">

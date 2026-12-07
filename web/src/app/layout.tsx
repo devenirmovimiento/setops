@@ -11,6 +11,8 @@ import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
 import { NavegacionInferior } from "./componentes/navegacion-inferior";
 import { BotonAccionRapida } from "./componentes/boton-accion-rapida";
+import { AtajosTeclado } from "./componentes/atajos-teclado";
+import { COOKIE_ATAJOS, atajosActivos } from "@/lib/atajos";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { duracionDeposito } from "@/lib/mantenimiento";
@@ -145,6 +147,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
             <NavegacionInferior insigniaTareas={insignia} />
           </>
         ) : null}
+        {/* Atajos de teclado y su hoja (`?`), salvo que se hayan apagado en /sistema. */}
+        {dentro && atajosActivos(almacen.get(COOKIE_ATAJOS)?.value) ? <AtajosTeclado /> : null}
         {/* Lo que dejó dicho la última acción («Tarea borrada. Deshacer»); solo con sesión. */}
         {dentro ? <AvisoDeLaAccion /> : null}
       </body>

@@ -134,3 +134,13 @@
     color-scheme: dark;
   }
 }
+
+/* «Más contraste» en el sistema (prefers-contrast: more): el texto secundario pasa a ser del
+   color del principal y los bordes finos, los de los campos (3:1). Solo cambian variables:
+   todo lo que las usa se adapta, en los dos temas. */
+@media (prefers-contrast: more) {
+  :root {
+    --suave: var(--tinta);
+    --borde: var(--borde-campo);
+  }
+}

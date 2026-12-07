@@ -198,6 +198,7 @@ export function DialogoPaleta({ alCerrar, inicial }: { alCerrar: () => void; ini
           autoCapitalize="off"
           spellCheck={false}
           autoFocus
+          data-autofoco
           maxLength={LONGITUD_CONSULTA}
           placeholder="Buscar o ir a…"
           value={consulta}

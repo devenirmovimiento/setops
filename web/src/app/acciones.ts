@@ -8,6 +8,7 @@ import { motorAlertas } from "@/lib/alertas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { DireccionInvalida } from "@/lib/api-estacion/direccion";
 import { buscarEnLaRed } from "@/lib/descubrimiento";
+import { COOKIE_ATAJOS } from "@/lib/atajos";
 import { COOKIE_BARRA, leerBarra } from "@/lib/navegacion";
 import { COOKIE_TEMA, DURACION_TEMA_S, TEMAS, type Tema } from "@/lib/tema";
 import { COOKIE_VISTA, DURACION_VISTA_S, comoVista, rutaSinVista } from "@/lib/vista";
@@ -144,6 +145,23 @@ export async function cambiarBarra(datos: FormData): Promise<void> {
     almacen.delete(COOKIE_BARRA);
   } else {
     almacen.set(COOKIE_BARRA, valor, { path: "/", sameSite: "lax", maxAge: DURACION_TEMA_S, httpOnly: true });
+  }
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Enciende o apaga los atajos de teclado en este dispositivo (src/lib/atajos.ts), desde
+ * /sistema. Como el tema: una cookie de preferencia, sin sesión. Encendidos es lo de serie:
+ * entonces no queda cookie.
+ */
+export async function cambiarAtajos(datos: FormData): Promise<void> {
+  const valor = datos.get("atajos");
+  if (valor !== "si" && valor !== "no") return;
+  const almacen = await cookies();
+  if (valor === "si") {
+    almacen.delete(COOKIE_ATAJOS);
+  } else {
+    almacen.set(COOKIE_ATAJOS, "no", { path: "/", sameSite: "lax", maxAge: DURACION_TEMA_S, httpOnly: true });
   }
   revalidatePath("/", "layout");
 }

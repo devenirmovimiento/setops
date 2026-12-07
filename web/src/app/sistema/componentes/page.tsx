@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
+import { TablaAtajos } from "@/app/componentes/atajos-teclado";
 import { tramoEn, type EstadoCiclo } from "@/lib/ciclo";
 import { PERFILES_PREDEFINIDOS } from "@/lib/perfiles";
 import type { ReactNode } from "react";
@@ -1298,7 +1299,9 @@ export default async function Catalogo({
             La paleta de <code>paleta.tsx</code>: el buscador global, que se abre con Ctrl+K (⌘K en Mac) o con «Buscar»
             en la barra lateral. Es un modal con un combobox: las flechas mueven la opción activa, Intro la abre y Escape
             cierra. <code>Resaltado</code> (<code>resaltado.tsx</code>) marca lo buscado sin mirar acentos ni mayúsculas,
-            y <code>&lt;kbd className=&quot;atajo&quot;&gt;</code> pinta una tecla.
+            y <code>&lt;kbd className=&quot;atajo&quot;&gt;</code> pinta una tecla. Los atajos de teclado
+            (<code>atajos-teclado.tsx</code>, definidos en <code>src/lib/atajos.ts</code>) salen en la hoja que abre{" "}
+            <kbd className="atajo">?</kbd> y en la ayuda con <code>TablaAtajos</code>.
           </>
         }
       >
@@ -1315,6 +1318,9 @@ export default async function Catalogo({
             <p>
               <kbd className="atajo">Ctrl K</kbd> <kbd className="atajo">Esc</kbd>
             </p>
+          </Ejemplo>
+          <Ejemplo nombre={<code>TablaAtajos</code>}>
+            <TablaAtajos nivel={3} />
           </Ejemplo>
         </div>
       </Pieza>
@@ -1626,7 +1632,7 @@ export default async function Catalogo({
       >
         <BloqueActividad id="ejemplo-actividad" actividad={ACTIVIDAD.con} deposito={{ horas: 40, horasAlDia: 4, dias: 10 }} deposito_h={40} />
         <h3>Sin potencia ni caudal</h3>
-        <BloqueActividad id="ejemplo-actividad-sin" actividad={ACTIVIDAD.sin} enlaceConsumo="/placas" graficas={false} />
+        <BloqueActividad id="ejemplo-actividad-sin" actividad={ACTIVIDAD.sin} enlaceConsumo="/placas" graficas={false} etiqueta="Actividad de cada salida, sin consumo" />
       </Pieza>
 
       <Pieza

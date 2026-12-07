@@ -4,6 +4,7 @@ import { Migas } from "@/app/componentes/migas";
 import { COMO_SE_HACE, TERMINOS, URL_PROBLEMAS } from "@/lib/glosario";
 import { primerosPasosDescartados } from "@/lib/primeros-pasos";
 import { cambiarPrimerosPasos } from "../../acciones-ayuda";
+import { TablaAtajos } from "@/app/componentes/atajos-teclado";
 
 // Lee si los primeros pasos están descartados en cada visita.
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default function Ayuda() {
         <nav aria-label="En esta página">
           <p className="meta enlaces-tarjeta">
             <a href="#glosario">Glosario</a> <a href="#como-se-hace">Cómo se hace</a> <a href="#problemas">Si algo falla</a>{" "}
+            <a href="#atajos">Atajos de teclado</a> <a href="#accesibilidad">Accesibilidad</a>{" "}
             <Link href="/sistema/novedades">Novedades de esta versión</Link>
           </p>
         </nav>
@@ -94,6 +96,68 @@ export default function Ayuda() {
           <a href={URL_PROBLEMAS} className="boton secundario" rel="noreferrer" target="_blank">
             Abrir la guía de problemas (docs/problemas.md)
           </a>
+        </p>
+      </section>
+
+      <section id="atajos">
+        <h2>Atajos de teclado</h2>
+        <p className="ayuda-seccion">
+          Teclas sueltas, sin Ctrl ni Alt: no pisan las del navegador. Las de «Ir a» son dos, una detrás de otra:{" "}
+          <kbd className="atajo">G</kbd> y luego <kbd className="atajo">C</kbd> lleva a Cultivos. No actúan mientras
+          escribes en un campo ni con una ventana abierta, y <kbd className="atajo">?</kbd> enseña esta misma lista en
+          cualquier página. Se encienden y se apagan, en cada dispositivo, en <Link href="/sistema#atajos">Sistema</Link>.
+        </p>
+        <TablaAtajos />
+      </section>
+
+      <section id="accesibilidad">
+        <h2>Accesibilidad</h2>
+        <p className="ayuda-seccion">
+          La web quiere poder usarse con el teclado, con un lector de pantalla, con el texto agrandado y en los dos temas.
+          Esto es lo que se ha comprobado y lo que se sabe que falta.
+        </p>
+        <h3>Qué se comprueba, y con qué</h3>
+        <ul>
+          <li>
+            Cada vez que se pasan las pruebas de extremo a extremo, una auditoría automática recorre las pantallas
+            principales en los dos temas y en los dos modos con axe-core (las reglas de WCAG 2.2, niveles A y AA, y sus
+            buenas prácticas) y con reglas propias: nombre de cada botón, enlace y campo; un título principal por página y
+            títulos sin saltos; regiones; identificadores únicos y referencias que existen; tablas con cabeceras;
+            imágenes con alternativa; idioma del documento. Un fallo grave hace fallar las pruebas.
+          </li>
+          <li>El contraste de los colores de los dos temas se mide con sus propios tests, sobre las variables.</li>
+          <li>
+            En un navegador de verdad: que el foco entra y vuelve en las ventanas (búsqueda, confirmación, atajos), que los
+            atajos no actúan en los campos y que en el móvil todo lo que se toca mide al menos 44 px.
+          </li>
+          <li>
+            A mano: el orden y la marca del foco, la alternativa con teclado de cada arrastre (botones o un desplegable a
+            la vista), el resumen y la tabla de cada gráfica, que lo que cambia en vivo se anuncia sin mover el foco,
+            el texto al 200 %, «reducir movimiento» y «más contraste».
+          </li>
+        </ul>
+        <h3>Limitaciones conocidas</h3>
+        <ul>
+          <li>
+            No se ha probado con un lector de pantalla real (NVDA, VoiceOver, TalkBack): las comprobaciones son de las
+            reglas y de un navegador sin lector.
+          </li>
+          <li>
+            La auditoría automática mira el HTML que manda el servidor, sin estilos: el contraste de cada pantalla y lo
+            que solo pinta JavaScript quedan fuera, salvo las ventanas que se abren en el navegador de las pruebas.
+          </li>
+          <li>
+            Las gráficas se leen por su resumen y su tabla; el cursor de lectura de los puntos se maneja con las flechas,
+            pero un lector de pantalla no recorre el dibujo.
+          </li>
+          <li>La vista de pared (/pared) está pensada para mirarse de lejos, no para manejarse con el teclado.</li>
+        </ul>
+        <p className="meta">
+          Si algo no se puede hacer con el teclado o no se entiende con un lector de pantalla, es un fallo: apúntalo en la{" "}
+          <a href={URL_PROBLEMAS} rel="noreferrer" target="_blank">
+            guía de problemas
+          </a>
+          .
         </p>
       </section>
 

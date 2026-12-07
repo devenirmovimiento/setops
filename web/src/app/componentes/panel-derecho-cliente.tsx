@@ -10,12 +10,45 @@ export function CerrarConEscape({ href }: { href: string }) {
     const alPulsar = (e: KeyboardEvent) => {
       // Dentro de un campo, Escape es del campo (cerrar un desplegable, deshacer).
       const en = e.target as HTMLElement | null;
-      if (e.key !== "Escape" || (en && /^(INPUT|TEXTAREA|SELECT)$/.test(en.tagName))) return;
+      if (e.key !== "Escape" || e.defaultPrevented || (en && /^(INPUT|TEXTAREA|SELECT)$/.test(en.tagName))) return;
+      // Con un modal abierto (una confirmación dentro del panel), Escape es del modal.
+      if (document.querySelector("dialog[open]")) return;
       router.push(href, { scroll: false });
     };
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
   }, [href, router]);
+  return null;
+}
+
+/**
+ * El foco y el panel derecho: al abrirse, entra en él (está al final de la página: con el
+ * tabulador habría que recorrerla entera); al cerrarse, vuelve al botón que lo abrió
+ * (`data-abre-panel`), si sigue en la página y el foco se había quedado sin sitio.
+ */
+export function FocoPanel({ id }: { id: string }) {
+  useEffect(() => {
+    // Al llegar por una navegación de Next, el panel puede montarse aún sin verse (lo revela
+    // después el streaming): entonces focus() no hace nada y se reintenta en los siguientes
+    // fotogramas, mientras nadie haya puesto el foco en otro sitio.
+    let marco = 0;
+    let intentos = 0;
+    const enfocar = () => {
+      const panel = document.querySelector<HTMLElement>(`[data-panel="${CSS.escape(id)}"]`);
+      const ahora = document.activeElement;
+      if (!panel || panel.contains(ahora)) return;
+      if (intentos > 0 && ahora && ahora !== document.body) return;
+      panel.focus({ preventScroll: true });
+      if (document.activeElement !== panel && ++intentos < 30) marco = requestAnimationFrame(enfocar);
+    };
+    enfocar();
+    return () => {
+      cancelAnimationFrame(marco);
+      const ahora = document.activeElement;
+      if (ahora && ahora !== document.body && ahora.isConnected) return;
+      document.querySelector<HTMLElement>(`[data-abre-panel="${CSS.escape(id)}"]`)?.focus();
+    };
+  }, [id]);
   return null;
 }
 

@@ -1,0 +1,252 @@
+// Teclado y accesibilidad en un navegador de verdad (Chromium de Playwright, `playwright-core`),
+// contra la web compilada y las estaciones simuladas: los atajos (van, no actúan en los campos,
+// se apagan en /sistema), la hoja de `?`, que el foco entra y vuelve en los modales, el enlace
+// «Saltar al contenido», el foco visible, el texto al 200 % y axe-core sobre la página ya
+// hidratada (con los estilos de verdad: aquí sí se mide el contraste) y con los modales
+// abiertos. Si no hay Chromium instalado (`npx playwright install chromium`), se salta.
+
+import axe from "axe-core";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { crearCultivo } from "../../src/lib/cultivos";
+import { crearTarea } from "../../src/lib/tareas";
+import { OPCIONES_AXE, describirFallos, esGrave, type Fallo } from "./auditoria";
+import { arrancarEntorno, type EntornoE2E } from "./entorno";
+
+const navegador: Browser | null = await chromium.launch().catch(() => null);
+
+let e: EntornoE2E;
+let contexto: BrowserContext;
+let cultivo = 0;
+
+beforeAll(async () => {
+  if (!navegador) return;
+  e = await arrancarEntorno([{ nombre: "caja1" }], (db, estaciones) => {
+    const ahora = Math.floor(Date.now() / 1000);
+    cultivo = crearCultivo(estaciones.caja1.id, { nombre: "Bloque A", inicio: ahora - 86_400 }, db).id;
+    crearTarea({ tipo: "cultivo", titulo: "Girar los bloques", cultivo_id: cultivo, vence: ahora - 86_400 }, "Europe/Madrid", ahora, db);
+  });
+  contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
+});
+
+afterAll(async () => {
+  await contexto?.close();
+  await navegador?.close();
+  await e?.parar();
+});
+
+async function abrir(ruta: string, ctx: BrowserContext = contexto): Promise<Page> {
+  const p = await ctx.newPage();
+  await p.goto(`${e.url}${ruta}`);
+  // Hidratada: el layout cliente ya escucha las teclas.
+  await p.waitForLoadState("networkidle");
+  return p;
+}
+
+/** axe-core en la página tal como está (hidratada, con estilos y lo que haya abierto). */
+async function auditar(p: Page, conContraste = true): Promise<Fallo[]> {
+  await p.addScriptTag({ content: axe.source });
+  const opciones = conContraste ? { ...OPCIONES_AXE, rules: { ...OPCIONES_AXE.rules, "color-contrast": { enabled: true } } } : OPCIONES_AXE;
+  const r = await p.evaluate(async (o) => {
+    const resultado = await (window as unknown as { axe: typeof axe }).axe.run(document, o as axe.RunOptions);
+    return resultado.violations.map((v) => ({
+      regla: v.id,
+      impacto: v.impact ?? "minor",
+      descripcion: v.help,
+      donde: v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")}${n.failureSummary ? ` (${n.failureSummary.split("\n").slice(1).join(" ").trim()})` : ""}`),
+    }));
+  }, opciones);
+  return r;
+}
+
+/** Lo que tiene el foco: etiqueta, texto y atributos con los que reconocerlo. */
+async function foco(p: Page): Promise<string> {
+  return p.evaluate(() => {
+    const el = document.activeElement;
+    if (!el) return "";
+    return `${el.tagName.toLowerCase()}|${el.id}|${(el.textContent ?? "").trim().slice(0, 40)}|${[...el.attributes].map((a) => a.name).join(",")}`;
+  });
+}
+
+describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
+  it("G y luego T lleva a Tareas; G y luego C, a Cultivos", async () => {
+    const p = await abrir("/");
+    await p.keyboard.press("g");
+    await p.keyboard.press("t");
+    await p.waitForURL(/\/tareas$/);
+    await p.keyboard.press("g");
+    await p.keyboard.press("c");
+    await p.waitForURL(/\/cultivos$/);
+    await p.close();
+  });
+
+  it("no actúan mientras se escribe en un campo", async () => {
+    const p = await abrir("/tareas");
+    const campo = p.locator("#nueva input:not([type=hidden])").first();
+    await campo.focus();
+    await p.keyboard.type("gc?");
+    expect(await campo.inputValue()).toContain("gc?");
+    expect(p.url()).toMatch(/\/tareas$/);
+    expect(await p.locator("dialog[data-hoja-atajos]").count()).toBe(0);
+    await p.close();
+  });
+
+  it("T suelta lleva al formulario de tareas con el foco en su primer campo", async () => {
+    const p = await abrir("/");
+    await p.keyboard.press("t");
+    await p.waitForURL(/\/tareas#nueva$/);
+    await expect.poll(() => p.evaluate(() => document.activeElement?.closest("#nueva") !== null)).toBe(true);
+    await p.close();
+  });
+
+  it("N lleva a anotar en el cultivo que se está viendo", async () => {
+    const p = await abrir(`/cultivos/${cultivo}`);
+    await p.keyboard.press("n");
+    await p.waitForURL(new RegExp(`/rapido\\?accion=anotar&cultivo=${cultivo}$`));
+    await p.close();
+  });
+
+  it("P pliega la barra y M cambia de modo", async () => {
+    const ctx = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
+    const p = await abrir("/", ctx);
+    await p.keyboard.press("p");
+    await expect.poll(() => p.evaluate(() => document.body.classList.contains("barra-plegada"))).toBe(true);
+    await p.keyboard.press("p");
+    await expect.poll(() => p.evaluate(() => document.body.classList.contains("barra-plegada"))).toBe(false);
+    const modo = () => p.locator('.conmutador-vista button[aria-pressed="true"]').getAttribute("value");
+    const antes = await modo();
+    await p.keyboard.press("m");
+    await expect.poll(modo).not.toBe(antes);
+    await ctx.close();
+  });
+
+  it("? abre la hoja con todos los atajos, con el foco dentro; Escape la cierra y el foco vuelve", async () => {
+    const p = await abrir("/");
+    // El foco en un enlace de la barra, como si se hubiera llegado con el tabulador.
+    await p.locator('[data-entrada="cultivos"]').focus();
+    const antes = await foco(p);
+    await p.keyboard.press("?");
+    const hoja = p.locator("dialog[data-hoja-atajos]");
+    await hoja.waitFor();
+    expect(await hoja.locator("tr[data-atajo]").count()).toBeGreaterThan(10);
+    expect(await p.evaluate(() => document.activeElement?.hasAttribute("data-cerrar-atajos"))).toBe(true);
+    // Con la hoja abierta, los demás atajos no actúan.
+    await p.keyboard.press("g");
+    await p.keyboard.press("c");
+    expect(p.url()).toBe(`${e.url}/`);
+    expect(describirFallos((await auditar(p)).filter(esGrave))).toBe("");
+    await p.keyboard.press("Escape");
+    await hoja.waitFor({ state: "detached" });
+    expect(await foco(p)).toBe(antes);
+    await p.close();
+  });
+
+  it("B abre la búsqueda con el foco en el campo; Escape la cierra y el foco vuelve", async () => {
+    const p = await abrir("/");
+    await p.locator('[data-entrada="tareas"]').focus();
+    const antes = await foco(p);
+    await p.keyboard.press("b");
+    const paleta = p.locator("dialog[data-paleta]");
+    await paleta.waitFor();
+    expect(await p.evaluate(() => document.activeElement?.getAttribute("role"))).toBe("combobox");
+    expect(describirFallos((await auditar(p)).filter(esGrave))).toBe("");
+    await p.keyboard.press("Escape");
+    await paleta.waitFor({ state: "detached" });
+    expect(await foco(p)).toBe(antes);
+    await p.close();
+  });
+
+  it("el panel derecho recibe el foco al abrirse y, al cerrarlo con Escape, vuelve al botón que lo abrió", async () => {
+    const p = await abrir("/sistema/componentes");
+    const boton = p.locator('[data-abre-panel="ejemplo"]');
+    await boton.focus();
+    await p.keyboard.press("Enter");
+    await p.locator('aside[data-panel="ejemplo"]').waitFor();
+    await expect.poll(() => p.evaluate(() => document.activeElement?.getAttribute("data-panel")), { timeout: 5000 }).toBe("ejemplo");
+    await p.keyboard.press("Escape");
+    await p.locator('aside[data-panel="ejemplo"]').waitFor({ state: "detached" });
+    await expect.poll(() => p.evaluate(() => document.activeElement?.getAttribute("data-abre-panel")), { timeout: 5000 }).toBe("ejemplo");
+    await p.close();
+  });
+
+  it("se apagan en /sistema (en este dispositivo) y se vuelven a encender", async () => {
+    const ctx = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
+    const p = await abrir("/sistema", ctx);
+    await p.locator("[data-atajos-no]").click();
+    await expect.poll(() => p.locator("[data-atajos-no]").getAttribute("aria-pressed")).toBe("true");
+    expect((await ctx.cookies()).find((c) => c.name === "setops_atajos")?.value).toBe("no");
+    await p.goto(`${e.url}/`);
+    await p.waitForLoadState("networkidle");
+    await p.keyboard.press("g");
+    await p.keyboard.press("t");
+    await p.keyboard.press("?");
+    await p.waitForTimeout(500);
+    expect(p.url()).toBe(`${e.url}/`);
+    expect(await p.locator("dialog[data-hoja-atajos]").count()).toBe(0);
+    await p.goto(`${e.url}/sistema`);
+    await p.locator("[data-atajos-si]").click();
+    await expect.poll(() => p.locator("[data-atajos-si]").getAttribute("aria-pressed")).toBe("true");
+    await p.goto(`${e.url}/`);
+    await p.waitForLoadState("networkidle");
+    await p.keyboard.press("?");
+    await p.locator("dialog[data-hoja-atajos]").waitFor();
+    await ctx.close();
+  });
+
+  it("lo primero que recibe el foco es «Saltar al contenido», y lleva al contenido", async () => {
+    const p = await abrir("/cultivos");
+    await p.keyboard.press("Tab");
+    const primero = p.locator(":focus");
+    expect(await primero.textContent()).toBe("Saltar al contenido");
+    expect(await primero.isVisible()).toBe(true);
+    await p.keyboard.press("Enter");
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe("contenido");
+    await p.close();
+  });
+
+  it("todo lo que recibe el foco con el tabulador se ve marcado", async () => {
+    const p = await abrir("/");
+    const sinMarca: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      await p.keyboard.press("Tab");
+      const r = await p.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body) return null;
+        const s = getComputedStyle(el);
+        const marcado = (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none";
+        return marcado ? null : `${el.tagName.toLowerCase()} «${(el.textContent ?? "").trim().slice(0, 30)}»`;
+      });
+      if (r) sinMarca.push(r);
+    }
+    expect(sinMarca).toEqual([]);
+    await p.close();
+  });
+
+  it("con el texto al 200 % nada se sale por los lados", async () => {
+    const anchas: string[] = [];
+    for (const ruta of ["/", "/cultivos", `/cultivos/${cultivo}`, "/tareas", "/sistema", "/sistema/ayuda", "/calendario"]) {
+      const p = await abrir(ruta);
+      await p.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      const sobra = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (sobra > 1) anchas.push(`${ruta}: ${sobra} px de más`);
+      await p.close();
+    }
+    expect(anchas).toEqual([]);
+  });
+
+  it("axe-core sobre las pantallas hidratadas, con estilos y contraste, en los dos temas", { timeout: 120_000 }, async () => {
+    const informe: string[] = [];
+    for (const tema of ["claro", "oscuro"]) {
+      const ctx = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
+      await ctx.addCookies([{ name: "setops_tema", value: tema, url: e.url }]);
+      for (const ruta of ["/", "/cultivos", `/cultivos/${cultivo}`, "/tareas", "/calendario", "/actividad", "/sistema", "/sistema/ayuda"]) {
+        const p = await abrir(ruta, ctx);
+        const graves = (await auditar(p)).filter(esGrave);
+        if (graves.length) informe.push(`${ruta} (${tema})\n${describirFallos(graves)}`);
+        await p.close();
+      }
+      await ctx.close();
+    }
+    expect(informe.join("\n\n")).toBe("");
+  });
+});

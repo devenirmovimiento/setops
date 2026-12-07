@@ -7,6 +7,13 @@
   display: none;
 }
 
+/* La región que envuelve el botón: fija y sin tamaño, para no ocupar una celda de la rejilla
+   de <body>; el botón se coloca solo. Con su z-index, el botón queda encima de lo demás. */
+.region-accion {
+  position: fixed;
+  z-index: 25;
+}
+
 /* El botón de acción: redondo, a la derecha y encima de la navegación de abajo. */
 .boton-accion {
   position: fixed;
