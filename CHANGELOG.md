@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **La demo en el móvil ya no empieza con la pantalla vacía.** Por debajo de 56 rem de ancho la
+  cabecera de la demo se estiraba a casi toda la altura de la ventana (788 px en un móvil de
+  390) y el contenido empezaba fuera de la primera pantalla; ahora es la fila de arriba de
+  siempre. En la vista de pared de la demo, la leyenda ya no tapa la barra de arriba («setops»,
+  la hora de los datos y «Pantalla completa»): la pared empieza debajo de ella. Lo comprueba
+  `tests/e2e/demo.e2e.ts` con el navegador a 390 y 760 px.
+
 ## Web 0.4.0 — 2026-12-07
 
 - **Vistas: qué partes de la web se ven.** Cada sección y subsección lleva «Editar vista» en su

@@ -253,6 +253,49 @@ describe("modo demo", () => {
     expect(salud).toMatchObject({ ok: true, estaciones: 2 });
   });
 
+  it.skipIf(!navegador)("en pantallas estrechas el contenido de /inicio empieza en la primera pantalla", { timeout: 60_000 }, async () => {
+    // La cabecera de la barra se estiraba a la altura de la ventana (demo.css) y el panel
+    // empezaba por debajo de ella: a 390 px, en y = 844.
+    for (const ancho of [390, 760]) {
+      const contexto = await navegador!.newContext({ locale: "es-ES", viewport: { width: ancho, height: 844 } });
+      const p = await contexto.newPage();
+      await p.goto(`${e.url}/inicio`);
+      const medidas = await p.evaluate(() => ({
+        alto: window.innerHeight,
+        cabecera: document.querySelector("header.cabecera")!.getBoundingClientRect().height,
+        contenido: document.querySelector("#contenido")!.getBoundingClientRect().top,
+      }));
+      expect(medidas.contenido, `${ancho} px: el contenido`).toBeLessThan(medidas.alto / 2);
+      expect(medidas.cabecera, `${ancho} px: la cabecera`).toBeLessThan(medidas.alto / 3);
+      await contexto.close();
+    }
+  });
+
+  it.skipIf(!navegador)("la leyenda no tapa la barra de la vista de pared", { timeout: 60_000 }, async () => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      const contexto = await navegador!.newContext({ locale: "es-ES", viewport });
+      const p = await contexto.newPage();
+      await p.goto(`${e.url}/pared`);
+      await p.locator(".pared-barra").waitFor();
+      const { leyenda, barra } = await p.evaluate(() => ({
+        leyenda: document.querySelector("[data-leyenda-demo]")!.getBoundingClientRect().bottom,
+        barra: document.querySelector(".pared-barra")!.getBoundingClientRect().top,
+      }));
+      expect(barra, `${viewport.width} px`).toBeGreaterThanOrEqual(leyenda);
+      // Y lo que hay en el centro de la barra es la propia barra, no la leyenda encima.
+      const tapada = await p.evaluate(() => {
+        const r = document.querySelector(".pared-barra")!.getBoundingClientRect();
+        const arriba = document.elementFromPoint(r.left + 4, r.top + r.height / 2);
+        return arriba?.closest("[data-leyenda-demo]") !== null;
+      });
+      expect(tapada, `${viewport.width} px`).toBe(false);
+      await contexto.close();
+    }
+  });
+
   it.skipIf(!navegador)("con navegador, «Guardar» enseña el aviso y no envía nada", { timeout: 60_000 }, async () => {
     const [cultivo] = idsDe("SELECT id FROM cultivos WHERE fin IS NULL ORDER BY id");
     const antes = recuento();
