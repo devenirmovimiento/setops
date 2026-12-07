@@ -6,6 +6,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Ayuda, Insignia, Seccion, Vacio } from "../componentes/compartidos";
 import { activar } from "./acciones";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Reglas" };
@@ -15,7 +16,9 @@ export const metadata: Metadata = { title: "Reglas" };
  * plantillas para empezar. Las reglas crean tareas, mandan avisos y anotan en el diario;
  * nunca encienden, apagan ni cambian consignas.
  */
-export default function Reglas() {
+export default async function Reglas() {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const reglas = listarReglas();
   const zona = zonaHoraria();
   return (

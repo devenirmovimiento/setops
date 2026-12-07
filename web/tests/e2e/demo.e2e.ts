@@ -146,7 +146,6 @@ describe("modo demo", () => {
       `/cultivos/${cultivo}/informe`,
       "/flujo",
       "/recetas",
-      "/especies",
       "/rendimiento",
       "/estaciones",
       ...PAGINAS_ESTACION.map((p) => rutaPagina(1, p.id)),
@@ -195,6 +194,22 @@ describe("modo demo", () => {
   it("los filtros GET siguen funcionando", async () => {
     expect(await html("/buscar?q=shiitake")).toContain("Shiitake de demostración");
     expect((await e.pedir("/cultivos/todos?orden=nombre")).status).toBe(200);
+  });
+
+  it("las vistas se miran y se cambian (un GET con cookie); editarlas no", async () => {
+    const [vista] = idsDe("SELECT id FROM vistas WHERE nombre = 'Solo lo diario (demostración)'");
+    const r = await e.pedir(`/vistas/usar?id=${vista}&volver=/inicio`, { redirect: "manual" });
+    expect(r.status).toBe(303);
+    expect(r.headers.get("location")).toBe("/inicio");
+    const cookie = (r.headers.get("set-cookie") ?? "").split(";")[0];
+    expect(cookie).toBe(`setops_vista_activa=${vista}`);
+    // Con ella, la barra no lleva «Informes» y «Gestionar vistas» enseña lo que oculta.
+    const conVista = await (await e.pedir("/inicio", { cookie })).text();
+    expect(conVista).not.toContain('data-entrada="informes"');
+    expect(await (await e.pedir("/inicio")).text()).toContain('data-entrada="informes"');
+    expect(await (await e.pedir("/sistema/vistas", { cookie })).text()).toContain("nav:informes");
+    // Editar es un POST: la demo lo rechaza (el proxy da 403 antes de llegar a Next).
+    expect((await e.pedir("/sistema/vistas", { method: "POST", cookie })).status).toBe(403);
   });
 
   it("el POST de una acción real da 403 y la base no cambia", async () => {

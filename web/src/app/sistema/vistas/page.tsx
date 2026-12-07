@@ -1,0 +1,184 @@
+import type { Metadata } from "next";
+import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
+import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
+import { Ayuda, Insignia, Seccion } from "@/app/componentes/compartidos";
+import { alternarOcultoVista, borrarVistaGuardada, crearVistaNueva, renombrarVistaGuardada, restablecerVistaGuardada } from "@/app/acciones-vistas";
+import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { cargarVista } from "@/lib/vista-activa";
+import { describirClave, enlaceEditarVista, LARGO_NOMBRE_VISTA, rutaDeVuelta, type VistaGuardada } from "@/lib/vistas-claves";
+import { cuentaOcultos, ocultosDe } from "@/lib/vistas";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Vistas" };
+
+const TIPOS: Record<VistaGuardada["tipo"], string> = {
+  todo: "De fábrica: lo enseña todo y no se edita",
+  defecto: "De fábrica: la de los navegadores que no han elegido otra",
+  propia: "Propia",
+};
+
+/** Cambiar a la vista `id` y volver a `volver` (un GET: funciona en la demo y sin JavaScript). */
+function enlaceUsar(id: number, volver: string): string {
+  return `/vistas/usar?id=${id}&volver=${encodeURIComponent(volver)}`;
+}
+
+/**
+ * Gestionar vistas (web/README.md, «Vistas»): las vistas de la web, cuál usa este navegador,
+ * lo que oculta cada una (con «Volver a enseñar») y crear, renombrar, duplicar, restablecer y
+ * borrar. Todo son formularios: funciona sin JavaScript. Lo que se oculta se elige en cada
+ * página con «Editar vista».
+ */
+export default async function PaginaVistas({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const estado = await cargarVista();
+  const parametros = await searchParams;
+  const vistas = estado.vistas;
+  const enUso = estado.vista;
+  const cuentas = cuentaOcultos();
+  const volver = typeof parametros.volver === "string" ? rutaDeVuelta(parametros.volver) : null;
+  const desdePedida = typeof parametros.desde === "string" ? Number(parametros.desde) : NaN;
+  const desde = vistas.find((v) => v.id === desdePedida) ?? enUso ?? vistas[0];
+
+  return (
+    <>
+      <CabeceraSeccion titulo="Vistas" pestanas={SUBSECCIONES_SISTEMA} actual="vistas" etiqueta="Subsecciones de Sistema" />
+
+      <Seccion
+        id="vistas"
+        titulo="Las vistas"
+        ayuda={
+          <Ayuda>
+            Una vista dice qué partes de la web se ven: secciones (enteras, o solo sus datos o su explicación), pestañas y
+            entradas de la barra. Lo que oculta se elige en cada página con «Editar vista». Las vistas son de la web y se
+            ven desde cualquier dispositivo; cada navegador recuerda cuál usa (se cambia en la barra lateral).
+          </Ayuda>
+        }
+      >
+        <ul className="lista-vistas" data-lista-vistas>
+          {vistas.map((v) => {
+            const ocultos = [...ocultosDe(v)];
+            const n = v.tipo === "todo" ? 0 : (cuentas.get(v.id) ?? 0);
+            const objeto = `la vista «${v.nombre}»`;
+            return (
+              <li key={v.id} className="tarjeta vista-fila" data-vista={v.nombre} data-vista-tipo={v.tipo}>
+                <div className="tarjeta-cabecera">
+                  <h3>{v.nombre}</h3>
+                  {enUso?.id === v.id ? (
+                    <Insignia tono="bien" data-en-uso>
+                      En uso en este navegador
+                    </Insignia>
+                  ) : null}
+                </div>
+                <p className="meta">
+                  {TIPOS[v.tipo]} · {v.tipo === "todo" ? "no oculta nada" : n === 0 ? "no oculta nada todavía" : n === 1 ? "oculta 1 cosa" : `oculta ${n} cosas`}
+                </p>
+                <p className="acciones-fila">
+                  {enUso?.id === v.id ? null : (
+                    <a className="boton secundario pequeno" href={enlaceUsar(v.id, "/sistema/vistas")} data-usar-vista>
+                      Usar en este navegador
+                    </a>
+                  )}
+                  {v.tipo === "todo" ? null : (
+                    <a className="boton secundario pequeno" href={enlaceUsar(v.id, enlaceEditarVista("/", true))}>
+                      Editar en el panel
+                    </a>
+                  )}
+                </p>
+                {v.tipo === "propia" ? (
+                  <details className="vista-renombrar">
+                    <summary>Renombrar</summary>
+                    <form action={renombrarVistaGuardada} className="fila">
+                      <input type="hidden" name="vista" value={v.id} />
+                      <label className="solo-lector" htmlFor={`nombre-${v.id}`}>
+                        Nombre nuevo de {objeto}
+                      </label>
+                      <input id={`nombre-${v.id}`} name="nombre" defaultValue={v.nombre} required maxLength={LARGO_NOMBRE_VISTA} />
+                      <button type="submit" className="pequeno">
+                        Guardar el nombre
+                      </button>
+                    </form>
+                  </details>
+                ) : null}
+                {ocultos.length > 0 ? (
+                  <details className="vista-ocultos" data-ocultos-de={v.nombre}>
+                    <summary>Lo que oculta</summary>
+                    <ul>
+                      {ocultos.map((clave) => (
+                        <li key={clave}>
+                          <form action={alternarOcultoVista} className="fila">
+                            <input type="hidden" name="vista" value={v.id} />
+                            <span>
+                              {describirClave(clave)} <code className="meta">{clave}</code>
+                            </span>
+                            <button type="submit" name="clave" value={clave} className="secundario pequeno">
+                              Volver a enseñar
+                            </button>
+                          </form>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
+                <div className="acciones-fila">
+                  {v.tipo !== "todo" && n > 0 ? (
+                    <BotonConfirmar
+                      accion={restablecerVistaGuardada}
+                      campos={{ vista: v.id }}
+                      etiqueta="Enseñarlo todo"
+                      confirmar="Sí, enseñarlo todo"
+                      objeto={objeto}
+                      aviso={`«${v.nombre}» deja de ocultar lo que ocultaba (${n === 1 ? "1 cosa" : `${n} cosas`}). No se puede deshacer.`}
+                      peligro={false}
+                    />
+                  ) : null}
+                  {v.tipo === "propia" ? (
+                    <BotonConfirmar
+                      accion={borrarVistaGuardada}
+                      campos={{ vista: v.id }}
+                      objeto={objeto}
+                      aviso="La vista se borra con lo que oculta. Los navegadores que la usaban pasan a «Por defecto». No se puede deshacer."
+                    />
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Seccion>
+
+      <Seccion
+        id="crear"
+        titulo="Crear una vista"
+        ayuda={<Ayuda>Parte de otra (se copia lo que oculta) o de «Todo», para empezar con todo a la vista.</Ayuda>}
+      >
+        <form action={crearVistaNueva} className="formulario-vista" data-crear-vista>
+          {volver ? <input type="hidden" name="volver" value={volver} /> : null}
+          <div className="campo">
+            <label htmlFor="vista-nombre">Nombre</label>
+            <input id="vista-nombre" name="nombre" required maxLength={LARGO_NOMBRE_VISTA} placeholder="Por ejemplo, «Solo lo diario»" />
+          </div>
+          <div className="campo">
+            <label htmlFor="vista-desde">A partir de</label>
+            <select id="vista-desde" name="desde" defaultValue={desde ? String(desde.id) : undefined}>
+              {vistas.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+          {volver ? (
+            <p className="meta">Al crearla, este navegador pasa a usarla y vuelves a la página para editarla.</p>
+          ) : (
+            <label>
+              <input type="checkbox" name="usar" value="si" defaultChecked /> Usarla en este navegador
+            </label>
+          )}
+          <p>
+            <button type="submit">Crear la vista</button>
+          </p>
+        </form>
+      </Seccion>
+    </>
+  );
+}

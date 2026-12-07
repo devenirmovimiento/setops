@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "@/app/componentes/enlace";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { Migas } from "@/app/componentes/migas";
 import { PREFIJO_API_V1, RUTA_CALENDARIO_ICS, tokenApiConfigurado } from "@/lib/api-v1-acceso";
 import { leerDireccionQr, origenDeCabeceras } from "@/lib/etiquetas";
 import { normalizarBase } from "@/lib/home-assistant";
@@ -11,6 +10,8 @@ import { recolector } from "@/lib/recolector";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { claveConfigurada } from "@/lib/sesion";
 import { GeneradorIntegraciones } from "./generador";
+import { Seccion } from "@/app/componentes/compartidos";
+import { cargarVista } from "@/lib/vista-activa";
 
 // Lee las estaciones y su último estado en cada visita.
 export const dynamic = "force-dynamic";
@@ -23,6 +24,8 @@ export const metadata: Metadata = { title: "Integraciones" };
  * Home Assistant ni a ningún servicio, y el token no sale nunca en la página.
  */
 export default async function Integraciones() {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const conToken = tokenApiConfigurado() !== null;
   const conClave = claveConfigurada() !== null;
   const origen = origenDeCabeceras(await headers());
@@ -32,7 +35,6 @@ export default async function Integraciones() {
 
   return (
     <>
-      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Integraciones" }]} />
       <CabeceraSeccion
         titulo="Integraciones"
         pestanas={SUBSECCIONES_SISTEMA}
@@ -40,17 +42,13 @@ export default async function Integraciones() {
         etiqueta="Subsecciones de Sistema"
       />
 
-      <section>
-        <p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Sobre las integraciones" tituloSoloLector ayuda={<p className="ayuda-seccion">
           Para ver las cajas en Home Assistant, Prometheus u otro programa. Todo pasa por la API de lectura (
           <code>{PREFIJO_API_V1}</code>, en <code>docs/api-web.md</code>): solo lee, y no pregunta a las estaciones. Esta
           página solo genera texto para copiar; no se conecta a nada.
-        </p>
-      </section>
+        </p>} />
 
-      <section id="api" data-seccion-integraciones="api">
-        <h2>API de lectura</h2>
-        <p className="ayuda-seccion" data-token-api={conToken ? "definido" : "sin-definir"}>
+      <Seccion id="api" data-seccion-integraciones="api" titulo="API de lectura" ayuda={<p className="ayuda-seccion" data-token-api={conToken ? "definido" : "sin-definir"}>
           {conToken ? (
             <>
               El token de la API (<code>SETOPS_API_TOKEN</code>) está <strong>definido</strong>. No se enseña aquí: lo
@@ -69,22 +67,20 @@ export default async function Integraciones() {
               el token y vuelve a generarlo.
             </>
           )}
-        </p>
+        </p>}>
         <p className="meta">
           Rutas: <code>/estaciones</code>, <code>/estaciones/&lt;id&gt;</code>, <code>/estaciones/&lt;id&gt;/historico</code>,{" "}
           <code>/cultivos</code>, <code>/alertas</code>, <code>/tareas</code>, <code>/resumen</code> y{" "}
           <code>/metricas</code>, todas bajo <code>{PREFIJO_API_V1}</code>.
         </p>
-      </section>
+      </Seccion>
 
-      <section id="generador" data-seccion-integraciones="generador">
-        <h2>Configuración generada</h2>
-        <p className="ayuda-seccion">
+      <Seccion id="generador" data-seccion-integraciones="generador" titulo="Configuración generada" ayuda={<p className="ayuda-seccion">
           Un paquete con sensores <code>rest</code>: por cada estación, sus medidas, el estado de cada salida, la
           conexión, el cultivo y su fase; y en general, las alertas activas y las tareas pendientes. Una petición por
           estación cada 30 s y tres generales cada minuto. El token va como <code>!secret setops_api</code>, nunca en el
           archivo.
-        </p>
+        </p>}>
         {sinEstado.length > 0 ? (
           <p className="ayuda-seccion" data-sin-estado>
             {sinEstado.map((e) => e.nombre).join(", ")}{" "}
@@ -93,11 +89,9 @@ export default async function Integraciones() {
           </p>
         ) : null}
         <GeneradorIntegraciones equipos={equipos} baseInicial={baseInicial} conToken={conToken} />
-      </section>
+      </Seccion>
 
-      <section id="calendario" data-seccion-integraciones="calendario">
-        <h2>Calendario</h2>
-        <p className="ayuda-seccion" data-calendario-integraciones={conToken ? "disponible" : "sin-token"}>
+      <Seccion id="calendario" data-seccion-integraciones="calendario" titulo="Calendario" ayuda={<p className="ayuda-seccion" data-calendario-integraciones={conToken ? "disponible" : "sin-token"}>
           {conToken ? (
             <>
               El calendario se suscribe en iCal en <code>{`${baseInicial}${RUTA_CALENDARIO_ICS}?token=••••••••`}</code>. La
@@ -109,8 +103,7 @@ export default async function Integraciones() {
               El calendario en iCal necesita <code>SETOPS_API_TOKEN</code>: sin él no hay dirección a la que suscribirse.
             </>
           )}
-        </p>
-      </section>
+        </p>} />
     </>
   );
 }

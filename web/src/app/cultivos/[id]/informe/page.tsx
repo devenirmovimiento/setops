@@ -18,7 +18,6 @@ import { Insignia, Vacio } from "../../../componentes/compartidos";
 import { FormularioValoracion } from "../../../componentes/formularios-cultivo";
 import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
 import { InsigniaCultivo, dias, porcentaje } from "../../../componentes/lista-cultivos";
-import { Migas } from "../../../componentes/migas";
 import { BarrasOleadas, TablaRendimiento } from "../../../componentes/rendimiento-cultivo";
 
 export const dynamic = "force-dynamic";
@@ -68,13 +67,6 @@ export default async function InformeCultivo({ params }: Props) {
 
   return (
     <>
-      <Migas
-        niveles={[
-          { texto: "Cultivos", href: "/cultivos" },
-          { texto: cultivo.nombre, href: rutaPaginaCultivo(cultivo.id, "resumen") },
-          { texto: "Informe" },
-        ]}
-      />
       <article className="informe-cultivo" data-informe={cultivo.id} data-cerrado={informe.cerrado}>
         <header className="cabecera-informe">
           <p className="meta">{informe.cerrado ? "Informe de cierre" : "Informe provisional"}</p>

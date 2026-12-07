@@ -7,13 +7,14 @@ import { faseDelCultivo, listarRecetas, resumenReceta } from "@/lib/recetas";
 import { enlaceAsistente } from "@/lib/secciones-cultivo";
 import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
-import { Ayuda, NoDisponible, Vacio } from "../componentes/compartidos";
+import { Ayuda, NoDisponible, Seccion, Vacio } from "../componentes/compartidos";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { FormularioCultivo } from "../componentes/formularios-cultivo";
 import { ListaCultivos } from "../componentes/lista-cultivos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { opcionesOrigen } from "@/lib/genealogia";
 import { SIN_ORIGEN_FORMULARIO } from "@/lib/origen-formulario";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ export default async function Cultivos({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const pedida = parametros.estacion;
   const zona = zonaHoraria();
@@ -82,12 +85,10 @@ export default async function Cultivos({
         etiqueta="Subsecciones de Cultivos"
       />
 
-      <section>
-        <h2>En curso</h2>
-        <Ayuda larga vista="diario">
+      <Seccion id="en-curso" titulo="En curso" ayuda={<Ayuda larga vista="diario">
           Cada cultivo es un lote en una estación, de su inicio a su cierre, con un diario de notas, cambios de fase,
           cosechas e incidencias.
-        </Ayuda>
+        </Ayuda>}>
         {enCurso.length === 0 ? (
           <Vacio
             para="Cada cultivo es un lote en una caja, de su inicio a su cierre, con su diario, sus fases y sus cosechas."
@@ -119,7 +120,7 @@ export default async function Cultivos({
             .
           </p>
         ) : null}
-      </section>
+      </Seccion>
 
       {conAlta ? (
         <PanelDerecho id="nuevo" titulo="Empezar un cultivo" subtitulo="Alta rápida: todo de una vez" ruta={ruta} parametros={parametros}>

@@ -16,9 +16,10 @@ import {
 import { parametrosDeTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Vacio } from "../componentes/compartidos";
+import { Seccion, Vacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
 import { ListaTareas, PREFIJO_HECHAS, TablaTareasHechas } from "../componentes/tareas";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tareas" };
@@ -43,6 +44,8 @@ export default async function Tareas({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const pedido = parametros.tipo;
   const tipo: TipoTarea | undefined = esTipoTarea(pedido) ? pedido : undefined;
@@ -105,12 +108,9 @@ export default async function Tareas({
               const suyas = pendientes.filter((t) => urgencia(t, ahora_s, zona) === g.id);
               if (suyas.length === 0) return null;
               return (
-                <section key={g.id} data-grupo-tareas={g.id}>
-                  <h2>
-                    {`${g.titulo} (${suyas.length})`}
-                  </h2>
+                <Seccion key={g.id} id={`grupo-${g.id.replace(/_/g, "-")}`} data-grupo-tareas={g.id} titulo={<>{`${g.titulo} (${suyas.length})`}</>}>
                   <ListaTareas tareas={suyas} ahora_s={ahora_s} zona={zona} conAncla />
-                </section>
+                </Seccion>
               );
             })
           )}
@@ -123,8 +123,7 @@ export default async function Tareas({
             </details>
           ) : null}
         </div>
-        <section id="nueva" className="tareas-nueva">
-          <h2>Apuntar una tarea</h2>
+        <Seccion id="nueva" className="tareas-nueva" titulo="Apuntar una tarea">
           {/* key: al cambiar de filtro, el tipo propuesto es el del filtro. */}
           <FormularioTarea
             key={tipo ?? "todas"}
@@ -134,7 +133,7 @@ export default async function Tareas({
               .map((c) => ({ id: c.id, nombre: c.nombre }))}
             estaciones={listarEstaciones().map((e) => ({ id: e.id, nombre: e.nombre }))}
           />
-        </section>
+        </Seccion>
       </div>
     </>
   );

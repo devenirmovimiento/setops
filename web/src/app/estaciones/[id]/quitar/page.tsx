@@ -4,11 +4,12 @@ import { notFound } from "next/navigation";
 import { contarCultivos, contarCultivosDePaso } from "@/lib/cultivos";
 import { CONFIRMACION_QUITAR, buscarEstacion } from "@/lib/estaciones";
 import { resumenHistorico } from "@/lib/historico";
-import { rutaSeccion } from "@/lib/secciones-estacion";
+import { pestanasEstacion, rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { eliminar } from "../../../acciones";
-import { Migas } from "../../../componentes/migas";
+import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export async function generateMetadata({ params }: Parametros): Promise<Metadata
  * acción `eliminar` no borra nada.
  */
 export default async function QuitarEstacion({ params }: Parametros) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const estacion = estacionPedida((await params).id);
   if (!estacion) notFound();
   // Se llega desde «Quitar esta estación», en la «Configuración» de la estación: allí se vuelve.
@@ -44,16 +47,16 @@ export default async function QuitarEstacion({ params }: Parametros) {
 
   return (
     <>
-      <Migas
-        niveles={[
-          { texto: "Estaciones", href: "/estaciones" },
-          { texto: estacion.nombre, href: `/estaciones/${estacion.id}` },
-          { texto: "Quitar" },
-        ]}
+      {/* Sin migas: la cabecera de la estación, con «Configuración» (de donde se llega) marcada, lleva de vuelta. */}
+      <CabeceraSeccion
+        className="cabecera-estacion"
+        titulo={`Quitar «${estacion.nombre}»`}
+        pestanas={pestanasEstacion(estacion.id)}
+        actual="configuracion"
+        etiqueta="Subsecciones de la estación"
       />
 
       <section className="panel confirmar-quitar" data-estacion={estacion.nombre}>
-        <h1>Quitar «{estacion.nombre}»</h1>
         <p className="meta">
           {estacion.direccion} · MAC {estacion.mac}
         </p>

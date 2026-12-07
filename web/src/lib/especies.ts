@@ -1,7 +1,8 @@
 // Catálogo de especies: la ficha de cada una con sus perfiles (src/lib/perfiles.ts), su
 // receta de partida (src/lib/recetas.ts), los días orientativos de cada fase y notas de
 // cultivo. Solo datos y funciones puras, sin base de datos: lo usan la página
-// `/especies`, el formulario de alta de un cultivo (componente cliente) y los tests.
+// «Especies y recetas» (`/recetas`, que junta cada ficha con sus recetas), el formulario de
+// alta de un cultivo (componente cliente) y los tests.
 //
 // Los rangos de temperatura y de días son los de la bibliografía que citan los perfiles
 // (Stamets, *Growing Gourmet and Medicinal Mushrooms*, y guías de productores): son
@@ -28,7 +29,7 @@ export interface FasesEspecie<T> {
 }
 
 export interface Especie {
-  /** Clave estable: ancla de la ficha en `/especies` (`/especies#girgola`). */
+  /** Clave estable: ancla de la especie en `/recetas` (`/recetas#girgola`; `/especies#girgola` lleva ahí). */
   clave: string;
   nombre: string;
   cientifico: string;
@@ -259,4 +260,41 @@ export function buscarEspecie(texto: string | null | undefined): Especie | null 
 /** «10-14», o «24» si los dos extremos coinciden. */
 export function textoRango(r: Rango): string {
   return r.min === r.max ? `${r.min}` : `${r.min}-${r.max}`;
+}
+
+/** Lo que hace falta de una receta para saber de qué especie es. */
+interface RecetaConPerfiles {
+  id: string;
+  fases: readonly { perfil: string }[];
+}
+
+/**
+ * La especie de una receta: aquella de la que es la receta de partida o, si no, la primera
+ * del catálogo cuyo perfil de fructificación usa alguna de sus fases (una copia de «Gírgola»
+ * sigue siendo de la gírgola). `null` si no usa el de ninguna: una receta con perfiles propios.
+ * Es el mismo criterio con el que el asistente de alta recomienda recetas para una especie.
+ */
+export function especieDeReceta(receta: RecetaConPerfiles): Especie | null {
+  return (
+    ESPECIES.find((e) => e.receta === receta.id) ??
+    ESPECIES.find((e) => receta.fases.some((f) => f.perfil === e.perfiles.fructificacion)) ??
+    null
+  );
+}
+
+/**
+ * Las recetas repartidas por especie, en el orden en que llegan (las predefinidas primero),
+ * y las que no son de ninguna. Cada receta va con una sola especie.
+ */
+export function recetasPorEspecie<R extends RecetaConPerfiles>(
+  recetas: readonly R[],
+): { porEspecie: Map<string, R[]>; sinEspecie: R[] } {
+  const porEspecie = new Map<string, R[]>(ESPECIES.map((e) => [e.clave, []]));
+  const sinEspecie: R[] = [];
+  for (const r of recetas) {
+    const e = especieDeReceta(r);
+    if (e) porEspecie.get(e.clave)!.push(r);
+    else sinEspecie.push(r);
+  }
+  return { porEspecie, sinEspecie };
 }

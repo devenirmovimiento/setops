@@ -36,9 +36,9 @@ import { crearConAsistente } from "../acciones";
 import { Insignia, NoDisponible, Vacio } from "../../componentes/compartidos";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { CamposSustratoYGasto } from "../../componentes/campos-con-que";
-import { Migas } from "../../componentes/migas";
 import { BotonesPaso, PasosAsistente } from "../../componentes/pasos-asistente";
 import { VistaPreviaReceta } from "../../componentes/vista-previa-receta";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +54,8 @@ type Busqueda = Record<string, string | string[] | undefined>;
  * cultivo de origen. El formulario único de siempre sigue en /cultivos («alta rápida»).
  */
 export default async function NuevoCultivo({ searchParams }: { searchParams: Promise<Busqueda> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const p = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
@@ -92,7 +94,6 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Empezar un cultivo" }]} />
       <CabeceraSeccion
         titulo="Empezar un cultivo"
         acciones={
@@ -176,7 +177,7 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
             ))}
           </datalist>
           <small className="ayuda" id="ayuda-especie-asistente">
-            Una del <Link href="/especies">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
+            Una del <Link href="/recetas">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
             cualquier otra.
           </small>
         </div>

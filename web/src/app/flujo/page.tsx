@@ -10,6 +10,7 @@ import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
 import { FlujoReceta, TarjetaCultivoFlujo } from "../componentes/flujo-receta";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Flujo de fases" };
@@ -20,7 +21,9 @@ export const metadata: Metadata = { title: "Flujo de fases" };
  * cambia de fase arrastrándolo a otra, de su receta o de otra, o con los botones de las
  * salidas a mano de su fase.
  */
-export default function Flujo() {
+export default async function Flujo() {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const { carriles, sinReceta } = flujoDeCultivos(ahoraSegundos(), zonaHoraria());
   const conCultivos = carriles.filter((c) => c.cultivos > 0);
   const sinCultivos = carriles.filter((c) => c.cultivos === 0);

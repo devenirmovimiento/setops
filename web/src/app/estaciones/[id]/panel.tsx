@@ -38,6 +38,8 @@ import {
   type PaginaEstacion,
 } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
+import { cargarVista } from "@/lib/vista-activa";
+import { seccionOculta } from "@/lib/vistas-estado";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { BloqueActividad } from "../../componentes/actividad";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
@@ -51,7 +53,6 @@ import { FormularioToken } from "../../componentes/formulario-token";
 import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
-import { Migas } from "../../componentes/migas";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
@@ -121,6 +122,16 @@ function franjaExtra(id: string, funcion: FuncionSalida | null): ActuadorFranja 
   return { salida: id, nombre, corto, verbo: (funcion && VERBO_FUNCION[funcion]) ?? "ha estado encendida" };
 }
 
+/**
+ * La línea junto al título de una sección plegada: lo que hay dentro, para no tener que abrirla
+ * a ciegas, o lo pendiente («3 salidas sin probar» en «Cambios»).
+ */
+function resumenPlegada(id: IdSeccionEstacion, sinProbar: number): string | undefined {
+  if (id === "cambios") return sinProbar > 0 ? `${sinProbar === 1 ? "1 salida" : `${sinProbar} salidas`} sin probar` : undefined;
+  if (id === "instalacion") return "calentador, altitud, sensores y calibración del CO₂";
+  return undefined;
+}
+
 function n(v: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 }
@@ -157,6 +168,8 @@ export async function tituloPanel(params: ParametrosPanel["params"], pagina: Pag
 export async function PanelEstacion({ params, searchParams, pagina }: ParametrosPanel & { pagina: PaginaEstacion }) {
   const { id } = await params;
   const parametros = await searchParams;
+  // La vista de este navegador (src/lib/vista-activa.ts): lo que oculta no se pinta ni se calcula.
+  await cargarVista();
   const estacion = estacionPedida(id);
   if (!estacion) notFound();
   // Nivel de detalle de la subpágina: «Ahora» es la del día a día; las demás llevan todo.
@@ -232,7 +245,10 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
     funciones: [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado].some((x) => tieneCapacidad(estacion, x)),
   };
-  const grupos = gruposDe(presentes, pagina);
+  // Lo que oculta la vista no se calcula: sale de los grupos (y un grupo vacío, con él).
+  const grupos = gruposDe(presentes, pagina)
+    .map((g) => ({ ...g, secciones: g.secciones.filter((x) => !seccionOculta(x.id)) }))
+    .filter((g) => g.secciones.length > 0);
   const actualizacionPendiente = actualizacionPara(estacion);
   // Panel derecho (`?panel=<sección>`): desde «Ahora» y «Histórico» se puede abrir una
   // sección de configuración o de mantenimiento sin salir de ellas.
@@ -282,9 +298,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // «Ahora».
   const contenido: Record<IdSeccionEstacion, () => ReactNode | Promise<ReactNode>> = {
     ahora: () => (
-      <section id="ahora" className="panel" data-estacion={estacion.nombre}>
-        <h2 className="solo-lector">Ahora</h2>
-
+      <Seccion id="ahora" titulo="Ahora" tituloSoloLector className="panel" data-estacion={estacion.nombre}>
         <AlertasActivas alertas={alertasArriba} ahora={ahora} />
         <Avisos avisos={avisos} />
         <AvisosMantenimiento estacionId={estacion.id} estado={mantenimiento} enlace={enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento")} />
@@ -313,12 +327,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             Renovación del aire: {duracion(c.renovacion.duracion_s)} cada {duracion(c.renovacion.periodo_s)}
           </p>
         ) : null}
-      </section>
+      </Seccion>
     ),
 
     diagnostico: () => (
-      <section id="diagnostico" className="panel" data-estacion={estacion.nombre}>
-        <h2>Diagnóstico</h2>
+      <Seccion id="diagnostico" titulo="Diagnóstico" className="panel" data-estacion={estacion.nombre}>
         <p className="meta" data-identidad>
           {estacion.direccion} · {estacion.mac} · firmware {vivo.estado?.version ?? estacion.version_firmware ?? "?"} ·{" "}
           {estacion.origen === "mdns" ? "descubierta por mDNS" : "alta manual"}
@@ -338,7 +351,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           Sus sensores, sus salidas y su salud en el último mes, en{" "}
           <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>.
         </p>
-      </section>
+      </Seccion>
     ),
 
     pausa: () => (
@@ -470,8 +483,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     ),
 
     plazas: () => (
-      <Seccion id="plazas" titulo="Plazas">
-        <Ayuda>Cuántos cultivos caben a la vez en la caja. Comparten su clima: las consignas las lleva el que manda.</Ayuda>
+      <Seccion id="plazas" titulo="Plazas" ayuda={<Ayuda>Cuántos cultivos caben a la vez en la caja. Comparten su clima: las consignas las lleva el que manda.</Ayuda>}>
         <FormularioPlazas estacionId={estacion.id} plazas={estacion.plazas} maximo={PLAZAS.maximo} />
       </Seccion>
     ),
@@ -505,6 +517,24 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                   </Link>
                 ))}
               </nav>
+            ) : null
+          }
+          ayudaAbajo
+          ayuda={
+            profundo ? (
+              <p className="meta" data-leyenda-historico>
+                Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
+                banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
+                la estación estaba apagada, o la web sin que la estación guardara esas lecturas. Barras bajo cada
+                gráfica: parte del tiempo en que estuvo encendido cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
+                de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
+                {RANGOS_HISTORICO[rango].horario
+                  ? " En 90 días y 1 año los puntos son medias de 3 h y de un día (de medianoche a medianoche en esa zona) hechas con el resumen de cada hora."
+                  : ""}
+                {retencion !== null && !RANGOS_HISTORICO[rango].horario && segundos > retencion * 86_400
+                  ? ` Las lecturas por minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}: para ver más atrás, usa 90 días o 1 año.`
+                  : ""}
+              </p>
             ) : null
           }
         >
@@ -615,19 +645,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           ) : null}
           {profundo ? (
             <>
-              <p className="meta">
-                Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
-                banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
-                la estación estaba apagada, o la web sin que la estación guardara esas lecturas. Barras bajo cada
-                gráfica: parte del tiempo en que estuvo encendido cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
-                de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
-                {RANGOS_HISTORICO[rango].horario
-                  ? " En 90 días y 1 año los puntos son medias de 3 h y de un día (de medianoche a medianoche en esa zona) hechas con el resumen de cada hora."
-                  : ""}
-                {retencion !== null && !RANGOS_HISTORICO[rango].horario && segundos > retencion * 86_400
-                  ? ` Las lecturas por minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}: para ver más atrás, usa 90 días o 1 año.`
-                  : ""}
-              </p>
               <div className="exportar">
                 <p>
                   Descargar las lecturas de cada minuto, sin promediar, en CSV:{" "}
@@ -670,13 +687,18 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     ),
 
     token: () => (
-      <Seccion id="token" titulo="Token de la estación">
-        <Ayuda>
-          {loPide
-            ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂, pausas, cambios de servicio y de nombre con su token. Verla no lo necesita."
-            : "Esta estación no pide token ahora mismo, pero la web guarda uno suyo: se manda con cada cambio. Quítalo si ya no lo usa."}
-          {loPide && estacion.tiene_token ? " La web tiene uno guardado." : ""}
-        </Ayuda>
+      <Seccion
+        id="token"
+        titulo="Token de la estación"
+        ayuda={
+          <Ayuda>
+            {loPide
+              ? "Esta estación solo acepta cambios de consignas, de ajustes, calibraciones del CO₂, pausas, cambios de servicio y de nombre con su token. Verla no lo necesita."
+              : "Esta estación no pide token ahora mismo, pero la web guarda uno suyo: se manda con cada cambio. Quítalo si ya no lo usa."}
+            {loPide && estacion.tiene_token ? " La web tiene uno guardado." : ""}
+          </Ayuda>
+        }
+      >
         <FormularioToken estacionId={estacion.id} tieneToken={estacion.tiene_token} loPide={loPide} />
       </Seccion>
     ),
@@ -835,8 +857,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     ),
 
     tareas: () => (
-      <section id="tareas">
-        <h2>Tareas de esta caja</h2>
+      <Seccion id="tareas" titulo="Tareas de esta caja">
         <BloqueTareas
           tareas={tareasPendientes({ estacionId: estacion.id })}
           ahora_s={ahoraSegundos()}
@@ -845,7 +866,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           estacionId={estacion.id}
           vacio="No hay tareas pendientes para esta caja."
         />
-      </section>
+      </Seccion>
     ),
 
     prueba: () => <SeccionPrueba estacion={estacion} estado={vivo.estado ?? null} conexion={conexion} />,
@@ -942,7 +963,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     alertas: () => {
       const resueltas = alertasResueltas(estacion.id, 10);
       return (
-        <Seccion id="alertas" titulo="Alertas">
+        <Seccion
+          id="alertas"
+          titulo="Alertas"
+          ayuda={
+            <>
           <Ayuda>
             {alertas.length === 0
               ? "Ahora no hay ninguna alerta activa en esta estación."
@@ -969,6 +994,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </Link>
             .
           </Ayuda>
+            </>
+          }
+        >
           {resueltas.length > 0 ? (
             <>
               <h3>Últimas resueltas</h3>
@@ -980,21 +1008,33 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     },
 
     informe: () => (
-      <Seccion id="informe" titulo="Informe semanal">
-        <Ayuda>
-          Lo que pasó cada semana, de lunes a domingo: tiempo en consigna, medias y extremos, horas de cada actuador,
-          alertas, reinicios y el cultivo.{" "}
+      <Seccion
+        id="informe"
+        titulo="Informe semanal"
+        ayuda={
+          <Ayuda>
+            Lo que pasó cada semana, de lunes a domingo: tiempo en consigna, medias y extremos, horas de cada actuador,
+            alertas, reinicios y el cultivo.
+          </Ayuda>
+        }
+      >
+        <p>
           <Link href={`/informes#estacion-${estacion.id}`}>Ver el informe de la última semana</Link>.
-        </Ayuda>
+        </p>
       </Seccion>
     ),
 
     quitar: () => (
-      <Seccion id="quitar" titulo="Quitar esta estación">
-        <Ayuda>
-          La web deja de vigilarla y borra su histórico, sus eventos, sus alertas, su mantenimiento y sus cultivos. La estación sigue
-          funcionando sola. Antes de borrar nada se enseña lo que se pierde y se pide confirmación.
-        </Ayuda>
+      <Seccion
+        id="quitar"
+        titulo="Quitar esta estación"
+        ayuda={
+          <Ayuda>
+            La web deja de vigilarla y borra su histórico, sus eventos, sus alertas, su mantenimiento y sus cultivos. La estación sigue
+            funcionando sola. Antes de borrar nada se enseña lo que se pierde y se pide confirmación.
+          </Ayuda>
+        }
+      >
         <p>
           <Link href={`${base}/quitar`} className="discreto">
             Quitar de la lista…
@@ -1009,6 +1049,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // Arriba de «Placa y composición»: los avisos de la placa y por qué falta su ficha.
   const cabezaPlaca = pagina === "composicion" ? await datosPlaca() : null;
 
+  // Un enlace al ancla de una sección plegada (o a algo de dentro) la abre.
+  const conPlegadas = grupos.some((g) => g.secciones.some((s) => SECCIONES_PLEGADAS.has(s.id as IdSeccionEstacion)));
+
   const pintados = await Promise.all(
     grupos.map(async (g) => ({
       ...g,
@@ -1018,14 +1061,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
   return (
     <>
-      <Migas
-        niveles={
-          pagina === "ahora"
-            ? [{ texto: "Estaciones", href: "/estaciones" }, { texto: estacion.nombre }]
-            : [{ texto: "Estaciones", href: "/estaciones" }, { texto: estacion.nombre, href: base }, { texto: titulo }]
-        }
-      />
-
       <CabeceraSeccion
         className="cabecera-estacion"
         data-estacion={estacion.nombre}
@@ -1075,18 +1110,23 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
       <div className="con-pestanas">
         <div className="contenido-pagina" data-pagina-estacion={pagina}>
+          {conPlegadas ? <AbrirPlegada /> : null}
           {cabezaPlaca ? (
             <>
-              <AbrirPlegada />
               <AvisosPlaca avisos={cabezaPlaca.avisos} />
               <NotaSinFicha datos={cabezaPlaca} zona={zona} />
+              {/* Lo que está en otras páginas, y aparte los atajos a lo plegado de más abajo. */}
               <p className="acciones-fila enlaces-placa" data-enlace-armado>
                 <Link href={rutaArmado(estacion.id)}>Armado: materiales, esquema y pasos de montaje</Link>
-                <a href="#correccion">Corregir el SHT45</a>
-                <a href="#consumo">Consumo de las salidas</a>
-                <a href="#esquema">Esquema de conexión</a>
-                <a href="#salud">Salud en el último mes</a>
                 <Link href="/inventario#equipo">Equipo en el inventario</Link>
+              </p>
+              <p className="acciones-fila enlaces-placa atajos-plegadas" data-atajos-plegadas>
+                <span className="meta">Más abajo:</span>
+                <a href="#piezas">Cambiar la composición</a>
+                <a href="#correccion">Corregir el SHT45</a>
+                <a href="#consumo">Consumo</a>
+                <a href="#esquema">Esquema</a>
+                <a href="#salud">Salud</a>
               </p>
             </>
           ) : null}
@@ -1103,10 +1143,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           className="grupo-estacion"
           data-grupo={g.id}
           role="group"
-          aria-label={g.conTitulo ? undefined : g.titulo}
-          aria-labelledby={g.conTitulo ? `grupo-${g.id}` : undefined}
+          aria-label={g.conTitulo && g.titulo !== titulo ? undefined : g.titulo}
+          aria-labelledby={g.conTitulo && g.titulo !== titulo ? `grupo-${g.id}` : undefined}
         >
-          {g.conTitulo ? (
+          {/* El título del grupo no repite el de la pestaña marcada («Configuración» bajo «Configuración»). */}
+          {g.conTitulo && g.titulo !== titulo ? (
             <p className="titulo-grupo" id={`grupo-${g.id}`}>
               {g.titulo}
             </p>
@@ -1118,7 +1159,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 id={s.id}
                 titulo={s.titulo}
                 abierta={s.id === "cambios" && sinProbar.length > 0}
-                resumen={s.id === "cambios" && sinProbar.length > 0 ? `${sinProbar.length === 1 ? "1 salida" : `${sinProbar.length} salidas`} sin probar` : undefined}
+                resumen={resumenPlegada(s.id as IdSeccionEstacion, sinProbar.length)}
               >
                 {g.nodos[i]}
               </SeccionPlegable>

@@ -9,6 +9,7 @@ export const SECCIONES_CATALOGO = [
   { id: "ayuda-y-estados", titulo: "Ayuda, Vacio, NoDisponible y AyudaTermino" },
   { id: "avisos", titulo: "Avisos y alertas" },
   { id: "seccion", titulo: "Seccion" },
+  { id: "vistas", titulo: "Vistas: casillas y desplegable" },
   { id: "tarjetas", titulo: "Tarjetas" },
   { id: "tabla", titulo: "Tabla" },
   { id: "tabla-datos", titulo: "Tabla de datos" },

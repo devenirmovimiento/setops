@@ -656,7 +656,9 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(ajustes).toContain("Editar los datos del cultivo");
     expect(ajustes).toContain("Sí, borrar el cultivo");
     expect(ajustes).toMatch(/<li data-pestana="ajustes"><a aria-current="page" href="\/cultivos\/\d+\/ajustes">Ajustes<\/a>/);
-    expect(ajustes).toMatch(/<li><a href="\/cultivos\/\d+">Gírgola de prueba<\/a><\/li><li><span aria-current="page">Ajustes<\/span>/);
+    // Sin migas: dónde estás lo dicen la cabecera (el nombre del cultivo) y su pestaña marcada.
+    expect(ajustes).not.toContain('class="migas"');
+    expect(ajustes).toMatch(/<h1>Gírgola de prueba<\/h1>/);
 
     for (const html of [diario, fases, rendimiento, ajustes]) {
       expect(html).not.toContain("vista=");
@@ -707,7 +709,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(html).not.toContain('<select');
     expect(html).not.toContain('class="panel-derecho"');
     // Las pestañas de Cultivos, con «En curso» marcada.
-    expect([...html.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["cultivos", "todos", "diario", "flujo", "recetas", "especies", "etiquetas"]);
+    expect([...html.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["cultivos", "todos", "diario", "flujo", "recetas", "etiquetas"]);
     expect(html).toMatch(/<li data-pestana="cultivos"><a aria-current="page"/);
   });
 

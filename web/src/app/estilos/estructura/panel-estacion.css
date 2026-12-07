@@ -51,3 +51,19 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
   align-items: start;
 }
+
+/* «Configuración» es una pila de formularios: en una sola columna, de lo que más se toca a lo
+   que se pone una vez, con un ancho de lectura (dos columnas emparejaban las consignas con el
+   nombre y dejaban medio metro vacío al lado). */
+.contenido-pagina > .grupo-estacion[data-grupo="configuracion"],
+.contenido-pagina > .grupo-estacion[data-grupo="peligro"] {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 42rem;
+}
+
+/* «Placa y composición»: las tablas de salidas y sensores, el esquema y sus conexiones necesitan
+   todo el ancho, y lo plegado se lee como una lista de títulos. Una sola columna. */
+.contenido-pagina > .grupo-estacion[data-grupo="composicion"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-6);
+}

@@ -28,13 +28,13 @@ import { RANGOS_HISTORICO } from "@/lib/historico";
 import { cargarPatrones } from "@/lib/patrones-datos";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Vacio } from "../componentes/compartidos";
+import { Seccion, Vacio } from "../componentes/compartidos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { GraficaExplorador } from "../componentes/grafica-explorador";
-import { Migas } from "../componentes/migas";
 import { ExplicacionMicelio } from "../componentes/micelio";
 import { SeccionActividad } from "./actividad";
 import { SeccionPatrones } from "./patrones";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +50,8 @@ export const metadata: Metadata = { title: "Gráficas" };
  * falta: la cabecera dice en una línea lo que se está viendo.
  */
 export default async function Graficas({ searchParams }: { searchParams: Promise<Parametros> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const zona = zonaHoraria();
   const parametros = await searchParams;
   const cultivos = listarCultivos();
@@ -98,13 +100,8 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
       <Cabecera datos={datos} cultivos={cultivos} parametros={parametros} />
 
       {series.length > 0 ? (
-        <section id="graficas" className="explorador" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s}>
-          <div className="titulo-seccion">
-            <h2>
-              {datos.cultivo ? `«${datos.cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al{" "}
-              {fechaHora(visible.hasta_s, zona)}
-            </h2>
-            <nav className="rangos zoom-explorador" aria-label="Acercar y desplazar">
+        <Seccion id="graficas" className="explorador" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{datos.cultivo ? `«${datos.cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al{" "}
+              {fechaHora(visible.hasta_s, zona)}</>} acciones={<><nav className="rangos zoom-explorador" aria-label="Acercar y desplazar">
               <Paso a={desplazar(visible, rango, -1)} href={(z) => enlaceExplorador(estado, { zoom: z })} activo={acercado}>
                 ← Antes
               </Paso>
@@ -128,8 +125,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
               ) : (
                 <Inactivo>Ver todo el periodo</Inactivo>
               )}
-            </nav>
-          </div>
+            </nav></>}>
           <p className="meta">
             {acercado
               ? `Tramo acercado dentro del periodo elegido (del ${fechaHora(rango.desde_s, zona)} al ${fechaHora(rango.hasta_s, zona)}). `
@@ -230,7 +226,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
               ) : null}
             </p>
           </div>
-        </section>
+        </Seccion>
       ) : datos.estaciones.length > 0 ? (
         <section>
           <Vacio>No hay nada que enseñar con lo elegido.</Vacio>
@@ -270,7 +266,7 @@ function resumenDeLoQueSeVe(
 }
 
 /**
- * Lo de arriba de la página, igual para los tres tipos de gráfica: migas, la cabecera con lo
+ * Lo de arriba de la página, igual para los tres tipos de gráfica: la cabecera con lo
  * que se ve y el botón «Configurar», los avisos y, si está abierto, el panel con el formulario.
  */
 function Cabecera({
@@ -287,8 +283,6 @@ function Cabecera({
   const configurar = panelPedido(parametros) === "configurar" && datos.estaciones.length > 0;
   return (
     <>
-      <Migas niveles={[{ texto: "Estaciones", href: "/estaciones" }, { texto: "Gráficas" }]} />
-
       <CabeceraSeccion
         titulo="Gráficas"
         debajo={datos.estaciones.length > 0 ? <p data-lo-que-se-ve>{resumenDeLoQueSeVe(datos, cultivos)}</p> : null}
@@ -301,11 +295,10 @@ function Cabecera({
         }
       />
 
-      <section className="intro-explorador">
-        <p className="ayuda-seccion">
+      <Seccion id="intro" className="intro-explorador" titulo="Sobre el explorador" tituloSoloLector ayuda={<p className="ayuda-seccion">
           Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas
           con «Configurar». La dirección de la página guarda lo que ves: cópiala para compartirlo.
-        </p>
+        </p>}>
         {datos.avisos.map((a) => (
           <p key={a} className="error" role="alert">
             {a}
@@ -324,7 +317,7 @@ function Cabecera({
             Todavía no hay ninguna estación dada de alta.
           </Vacio>
         ) : null}
-      </section>
+      </Seccion>
 
       {configurar ? (
         <PanelDerecho id="configurar" titulo="Configurar la gráfica" subtitulo="Qué se ve, el periodo y cómo" ruta="/graficas" parametros={parametros}>

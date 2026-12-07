@@ -5,20 +5,27 @@
 import type { PasoPrimerUso } from "@/lib/primeros-pasos";
 import { textoAvance } from "@/lib/primeros-pasos";
 import { cambiarPrimerosPasos } from "../acciones-ayuda";
-import { Insignia } from "./compartidos";
+import { Insignia, Seccion } from "./compartidos";
 import Link from "./enlace";
 
 export function PrimerosPasos({ pasos }: { pasos: readonly PasoPrimerUso[] }) {
   return (
-    <section id="primeros-pasos" className="primeros-pasos tarjeta" aria-labelledby="titulo-primeros-pasos" data-primeros-pasos={textoAvance(pasos)}>
-      <div className="tarjeta-cabecera">
-        <h2 id="titulo-primeros-pasos">Primeros pasos</h2>
-        <span className="meta">{textoAvance(pasos)}</span>
-      </div>
-      <p className="ayuda-seccion">
-        Lo que conviene hacer al instalar la web. Cada paso se marca solo al hacerlo; la lista desaparece cuando están
-        todos. Los términos, en la <Link href="/sistema/ayuda">ayuda</Link>.
-      </p>
+    <Seccion
+      id="primeros-pasos"
+      className="primeros-pasos tarjeta"
+      aria-labelledby="titulo-primeros-pasos"
+      data-primeros-pasos={textoAvance(pasos)}
+      titulo="Primeros pasos"
+      idTitulo="titulo-primeros-pasos"
+      claseCabeza="tarjeta-cabecera"
+      acciones={<span className="meta">{textoAvance(pasos)}</span>}
+      ayuda={
+        <p className="ayuda-seccion">
+          Lo que conviene hacer al instalar la web. Cada paso se marca solo al hacerlo; la lista desaparece cuando están
+          todos. Los términos, en la <Link href="/sistema/ayuda">ayuda</Link>.
+        </p>
+      }
+    >
       <ol>
         {pasos.map((p) => (
           <li key={p.id} data-paso={p.id} data-hecho={p.hecho ? "si" : "no"}>
@@ -41,6 +48,6 @@ export function PrimerosPasos({ pasos }: { pasos: readonly PasoPrimerUso[] }) {
         </button>
         <span className="meta"> Se pueden volver a enseñar desde la ayuda.</span>
       </form>
-    </section>
+    </Seccion>
   );
 }

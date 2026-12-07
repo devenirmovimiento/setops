@@ -16,6 +16,7 @@ import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { EnLinea } from "@/app/componentes/en-linea";
 import { FormularioVersion } from "@/app/componentes/version-web";
 import { actualizarWeb, comprobarVersionesAhora, descargarFirmwareDeRelease, volverAVersionAnterior } from "./acciones-version";
+import { Seccion } from "@/app/componentes/compartidos";
 
 const cuando = (t_s: number) => `${fechaHoraFormulario(t_s, zonaHoraria()).replace("T", " ")} (hace ${haceCuanto(t_s, Date.now())})`;
 
@@ -122,12 +123,10 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
   const cambios = nueva ? cambiosDeNotas(nueva.notas) : [];
 
   return (
-    <section id="version" data-seccion-sistema="version">
-      <h2>Versión</h2>
-      <p className="ayuda-seccion">
+    <Seccion id="version" data-seccion-sistema="version" titulo="Versión" ayuda={<p className="ayuda-seccion">
         Esta es la versión <strong data-version-instalada>{VERSION_WEB}</strong> de la web. Lo que trae, en{" "}
         <Link href="/sistema/novedades">novedades</Link>.
-      </p>
+      </p>}>
       {!activa ? (
         <p className="meta" data-busqueda-versiones="apagada">
           La comprobación de versiones nuevas está apagada (<code>SETOPS_BUSCAR_VERSIONES=no</code>): la web no pregunta a
@@ -215,6 +214,6 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
         </>
       )}
       <BloqueActualizador estado={actualizador} />
-    </section>
+    </Seccion>
   );
 }

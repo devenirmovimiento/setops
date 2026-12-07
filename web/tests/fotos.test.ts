@@ -29,6 +29,11 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => (compartida.cookie ? { value: compartida.cookie } : undefined) }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// La página de quitar lleva la cabecera de la estación (sus pestañas y las flechas usan el router).
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
 
 // Imágenes de verdad de 3 × 2 píxeles (hechas con Pillow), una por formato.
 const b64 = (s: string) => new Uint8Array(Buffer.from(s, "base64"));

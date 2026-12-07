@@ -67,6 +67,7 @@
 @import "./estilos/componentes/composicion.css";
 @import "./estilos/componentes/seccion-plegable.css";
 @import "./estilos/componentes/demo.css";
+@import "./estilos/componentes/vistas.css";
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,
@@ -84,7 +85,6 @@
 @import "./estilos/paginas/asistente.css";
 @import "./estilos/paginas/informe-cultivo.css";
 @import "./estilos/paginas/recetas.css";
-@import "./estilos/paginas/especies.css";
 @import "./estilos/paginas/alertas-resueltas.css";
 @import "./estilos/paginas/inicio.css";
 @import "./estilos/paginas/pared.css";
@@ -103,6 +103,7 @@
 @import "./estilos/paginas/catalogo.css";
 @import "./estilos/paginas/rapido.css";
 @import "./estilos/paginas/promocion.css";
+@import "./estilos/paginas/vistas.css";
 
 /* ==========================================================================
    6. Móvil. Pantallas estrechas. Siempre al final, para que manden sobre lo anterior.

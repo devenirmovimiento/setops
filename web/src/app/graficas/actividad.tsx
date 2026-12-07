@@ -11,7 +11,7 @@ import type { DatosActividadExplorador } from "@/lib/actividad-datos";
 import { enlaceExplorador } from "@/lib/explorador";
 import { fechaHora } from "@/lib/grafica";
 import { BloqueActividad } from "../componentes/actividad";
-import { Vacio } from "../componentes/compartidos";
+import { Seccion, Vacio } from "../componentes/compartidos";
 
 export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplorador; zona: string }) {
   const { estado, visible, cultivo, consumoCultivo } = datos;
@@ -23,12 +23,7 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
     );
   }
   return (
-    <section id="graficas" className="explorador actividad" data-tipo="actividad" data-desde={visible.desde_s} data-hasta={visible.hasta_s}>
-      <div className="titulo-seccion">
-        <h2>
-          {cultivo ? `«${cultivo.nombre}»: ` : ""}actividad del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}
-        </h2>
-        <nav className="rangos" aria-label="Otras vistas de este periodo">
+    <Seccion id="graficas" className="explorador actividad" data-tipo="actividad" data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}actividad del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<><nav className="rangos" aria-label="Otras vistas de este periodo">
           <Link href={enlaceExplorador(estado, { tipo: "lineas" })} scroll={false}>
             Ver las líneas
           </Link>
@@ -37,8 +32,7 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
               Ver todo el periodo
             </Link>
           ) : null}
-        </nav>
-      </div>
+        </nav></>}>
       <p className="meta">
         Por día (medianoche a medianoche en la zona {zona}): cuánto tiempo estuvo encendida cada salida, cuántas veces se
         encendió y qué parte del tiempo con dato. La energía y el agua son estimaciones con la potencia y el caudal
@@ -72,6 +66,6 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
           />
         </div>
       ))}
-    </section>
+    </Seccion>
   );
 }

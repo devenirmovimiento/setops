@@ -7,13 +7,18 @@
 // es la del día a día; las siguientes añaden complejidad o profundidad. Las pestañas son
 // enlaces normales: funcionan sin JavaScript y la página pinta la suya marcada.
 //
-// Las migas van fuera, encima: no hace falta que se queden pegadas.
-//
 // `nivel` y `pegada` son para enseñarla dentro de otra página (el catálogo de componentes): con
 // `nivel` 2 o 3 el título es un `<h2>`/`<h3>` y las flechas no hacen nada (son de la cabecera de
 // la página, la del `<h1>`); con `pegada={false}` no se queda arriba.
+//
+// Vistas (web/README.md, «Vistas»): la de la página (`nivel` 1) lleva el botón «Editar vista»
+// y, en ese modo, la franja que dice qué vista se edita; las pestañas que la vista oculta no
+// salen (salvo la de la página en la que se está) y, al editar, cada una lleva su casilla.
 
 import type { ReactNode } from "react";
+import { clavePestana, enlaceEditarVista } from "@/lib/vistas-claves";
+import { editandoVista, estadoVista, type EstadoVista } from "@/lib/vistas-estado";
+import { CasillaVista } from "./controles-vista";
 import Link from "./enlace";
 import { TeclasPestanas } from "./teclas-pestanas";
 
@@ -56,13 +61,29 @@ export function CabeceraSeccion({
   pegada?: boolean;
   className?: string;
 } & { [dato: `data-${string}`]: string | undefined }) {
-  const i = pestanas.findIndex((p) => p.id === actual);
-  const anterior = i > 0 ? pestanas[i - 1] : null;
-  const siguiente = i >= 0 && i < pestanas.length - 1 ? pestanas[i + 1] : null;
+  const estado = estadoVista();
+  // La vista solo manda en la cabecera de la página, no en un ejemplo del catálogo.
+  const conVista = nivel === 1 && estado.cargado;
+  const editando = conVista && editandoVista(estado);
+  const visibles = conVista && !editando ? pestanas.filter((p) => p.id === actual || !estado.ocultos.has(clavePestana(p.href))) : pestanas;
+  // Al editar, las pestañas siguen en «Editar vista»: se puede pasar a la siguiente subsección sin salir.
+  const hrefDe = (p: Pestana) => (conVista && estado.editando ? enlaceEditarVista(p.href, true) : p.href);
+  const i = visibles.findIndex((p) => p.id === actual);
+  const anterior = i > 0 ? visibles[i - 1] : null;
+  const siguiente = i >= 0 && i < visibles.length - 1 ? visibles[i + 1] : null;
   const Titulo = `h${nivel}` as const;
   // Las flechas solo son de la cabecera de la página.
   const conTeclas = nivel === 1;
   const clases = ["cabecera-seccion", pegada ? null : "no-pegada", className].filter(Boolean).join(" ");
+  const botonVista = conVista ? (
+    <Link
+      href={enlaceEditarVista(estado.url, !estado.editando)}
+      className="boton secundario pequeno boton-editar-vista"
+      data-editar-vista
+    >
+      {estado.editando ? "Terminar de editar" : "Editar vista"}
+    </Link>
+  ) : null;
   return (
     <header className={clases} data-cabecera-seccion {...datos}>
       <div className="cabecera-seccion-fila">
@@ -70,16 +91,25 @@ export function CabeceraSeccion({
           <Titulo>{titulo}</Titulo>
           {junto}
         </div>
-        {acciones ? <div className="cabecera-seccion-acciones">{acciones}</div> : null}
+        {acciones || botonVista ? (
+          <div className="cabecera-seccion-acciones">
+            {acciones}
+            {botonVista}
+          </div>
+        ) : null}
       </div>
       {debajo ? <div className="cabecera-seccion-debajo">{debajo}</div> : null}
-      {pestanas.length > 1 ? (
+      {conVista && estado.editando ? <FranjaEdicion estado={estado} /> : null}
+      {visibles.length > 1 || (editando && pestanas.length > 1) ? (
         <nav className="pestanas" aria-label={etiqueta ?? "Subsecciones"} data-pestanas>
           <ul>
-            {pestanas.map((p) => (
-              <li key={p.id} data-pestana={p.id}>
+            {visibles.map((p) => {
+              const clave = clavePestana(p.href);
+              const visible = !estado.ocultos.has(clave);
+              return (
+              <li key={p.id} data-pestana={p.id} className={editando && !visible ? "vista-oculto" : undefined}>
                 <Link
-                  href={p.href}
+                  href={hrefDe(p)}
                   aria-current={p.id === actual ? "page" : undefined}
                   data-pestana-anterior={p === anterior ? "" : undefined}
                   data-pestana-siguiente={p === siguiente ? "" : undefined}
@@ -87,12 +117,61 @@ export function CabeceraSeccion({
                 >
                   {p.titulo}
                 </Link>
+                {editando ? <CasillaVista vista={estado.vista!.id} clave={clave} visible={visible} nombre={`Pestaña ${p.titulo}`} /> : null}
               </li>
-            ))}
+              );
+            })}
           </ul>
-          {conTeclas ? <TeclasPestanas anterior={anterior?.href ?? null} siguiente={siguiente?.href ?? null} /> : null}
+          {conTeclas ? <TeclasPestanas anterior={anterior ? hrefDe(anterior) : null} siguiente={siguiente ? hrefDe(siguiente) : null} /> : null}
         </nav>
       ) : null}
     </header>
+  );
+}
+
+/**
+ * La franja de «Editar vista», bajo el título: qué vista se edita y cómo salir. Con «Todo», que
+ * no se edita, ofrece pasar a «Por defecto» (y seguir editando) o crear una vista nueva.
+ */
+function FranjaEdicion({ estado }: { estado: EstadoVista }) {
+  const vista = estado.vista!;
+  const aqui = enlaceEditarVista(estado.url, true);
+  const terminar = enlaceEditarVista(estado.url, false);
+  if (!estado.editable) {
+    return (
+      <div className="franja-vista" role="note" data-franja-vista="todo">
+        <p>
+          La vista <strong>«{vista.nombre}»</strong> enseña siempre todo y no se edita.
+        </p>
+        <p className="acciones-fila">
+          {/* Cambiar de vista es un GET con cookie: una carga completa, para que la barra también cambie. */}
+          <a className="boton pequeno" href={`/vistas/usar?id=defecto&volver=${encodeURIComponent(aqui)}`} data-editar-defecto>
+            Editar «Por defecto»
+          </a>
+          <Link className="boton secundario pequeno" href={`/sistema/vistas?desde=${vista.id}&volver=${encodeURIComponent(estado.url)}#crear`}>
+            Crear una vista nueva
+          </Link>
+          <Link className="boton secundario pequeno" href={terminar}>
+            Terminar
+          </Link>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="franja-vista" role="note" data-franja-vista="editable">
+      <p>
+        Editando la vista <strong>«{vista.nombre}»</strong>: marca lo que quieres ver en cada sección, en las pestañas y
+        en la barra. Lo oculto sale rayado y solo se ve mientras editas.
+      </p>
+      <p className="acciones-fila">
+        <Link className="boton pequeno" href={terminar}>
+          Terminar
+        </Link>
+        <Link className="boton secundario pequeno" href="/sistema/vistas">
+          Gestionar vistas
+        </Link>
+      </p>
+    </div>
   );
 }

@@ -1,11 +1,15 @@
 // Piezas que se repiten en todas las pantallas: el resultado de una acción, la ayuda de una
 // sección, el estado vacío, lo que no se puede usar ahora, la sección con su título y la
 // insignia de estado. Sin hooks ni "use client": sirven igual en el servidor y dentro de un
-// formulario del navegador. Sus clases están en
+// formulario del navegador. `Seccion` obedece a la vista de la página (src/lib/vistas-estado.ts),
+// que en el navegador no hay: allí se pinta entera. Sus clases están en
 // src/app/estilos/componentes/mensajes.css y se enseñan en /sistema/componentes.
 
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import type { Vista } from "@/lib/vista";
+import { visibilidad } from "@/lib/vistas-claves";
+import { claveDeSeccion, editandoVista, estadoVista } from "@/lib/vistas-estado";
+import { ControlesSeccion } from "./controles-vista";
 
 /** Atributos `data-*` que se pasan tal cual al elemento (los usan los tests y el e2e). */
 type AtributosData = { [k: `data-${string}`]: string | number | boolean | undefined };
@@ -146,43 +150,124 @@ export function NoDisponible({ children, ...data }: { children?: ReactNode } & A
   );
 }
 
+/** ¿Pinta algo esta ayuda? Una `Ayuda larga` en la subsección del día a día no sale. */
+function hayAyuda(ayuda: ReactNode): boolean {
+  if (ayuda === null || ayuda === undefined || ayuda === false || ayuda === "") return false;
+  if (isValidElement<{ larga?: boolean; vista?: Vista }>(ayuda) && ayuda.type === Ayuda) {
+    return !(ayuda.props.larga && ayuda.props.vista === "diario");
+  }
+  return true;
+}
+
+/** El título en texto, para las etiquetas de los controles de la vista. */
+function textoDe(nodo: ReactNode): string {
+  if (typeof nodo === "string" || typeof nodo === "number") return String(nodo);
+  if (Array.isArray(nodo)) return nodo.map(textoDe).join("");
+  if (isValidElement<{ children?: ReactNode }>(nodo)) return textoDe(nodo.props.children);
+  return "";
+}
+
 /**
  * Sección de una página: `<section id>` (el ancla de sus enlaces y del índice), su título,
- * las acciones a la derecha del título y la ayuda debajo. En el panel de una estación el
- * `id` es el de su entrada en src/lib/secciones-estacion.ts.
+ * las acciones a la derecha del título, la ayuda debajo y su contenido. En el panel de una
+ * estación el `id` es el de su entrada en src/lib/secciones-estacion.ts.
+ *
+ * **Vistas** (web/README.md, «Vistas»): la sección se puede ocultar entera, o solo sus datos
+ * (`children`) o su explicación (`ayuda`), con la clave `seccion:<ámbito de la página>/<id>`
+ * (o la `clave` que se le dé; `clave={false}`, nunca). Lo oculto no se pinta (no es CSS); en
+ * «Editar vista» salen sus casillas y lo oculto, rayado. Lee la vista que la página cargó con
+ * `cargarVista()`; sin ella (un test, el catálogo) se pinta todo, como siempre.
  */
 export function Seccion({
   id,
+  clave,
   titulo,
   nivel = 2,
   acciones,
   ayuda,
+  ayudaAbajo = false,
+  tituloSoloLector = false,
+  idTitulo,
+  claseCabeza = "titulo-seccion",
   className,
   children,
   ...data
 }: {
   id?: string;
+  /** La clave en las vistas, sin `seccion:` (`estacion/ahora/pausa`); por defecto, `<ámbito>/<id>`. `false`: no se oculta. */
+  clave?: string | false;
   titulo: ReactNode;
   /** `h1` solo para la primera de la página. */
   nivel?: 1 | 2 | 3;
   acciones?: ReactNode;
+  /** La explicación de cómo leer la sección (una `Ayuda`): en las vistas, «Explicación». */
   ayuda?: ReactNode;
+  /** La explicación va debajo de los datos (la leyenda de unas gráficas), no bajo el título. */
+  ayudaAbajo?: boolean;
+  /** El título solo para los lectores de pantalla (la sección «Ahora» de una estación, la introducción de una página); en «Editar vista» se ve. */
+  tituloSoloLector?: boolean;
+  /** `id` del título (para un `aria-labelledby`). */
+  idTitulo?: string;
+  /** Clase de la fila del título con sus acciones (`tarjeta-cabecera` en una tarjeta). */
+  claseCabeza?: string;
   className?: string;
+  /** Los datos de la sección: en las vistas, «Datos». */
   children?: ReactNode;
 } & AtributosData) {
+  const estado = estadoVista();
+  const claveVista = claveDeSeccion(id, clave, estado);
+  const ve = visibilidad(estado.ocultos, claveVista);
+  const editando = claveVista !== null && editandoVista(estado);
+  if (!editando && !ve.seccion) return null;
   const Titulo = `h${nivel}` as const;
+  // Al editar la vista, el título se ve aunque sea solo para lectores: es lo que se marca.
+  const claseTitulo = tituloSoloLector && !editando ? "solo-lector" : undefined;
+  const conAyuda = hayAyuda(ayuda);
+  const conDatos = children !== null && children !== undefined && children !== false;
+  const cabeza = acciones ? (
+    <div className={claseCabeza}>
+      <Titulo className={claseTitulo} id={idTitulo}>
+        {titulo}
+      </Titulo>
+      {acciones}
+    </div>
+  ) : (
+    <Titulo className={claseTitulo} id={idTitulo}>
+      {titulo}
+    </Titulo>
+  );
+  if (!editando) {
+    return (
+      <section id={id} className={className} {...data}>
+        {cabeza}
+        {ve.explicacion && !ayudaAbajo ? ayuda : null}
+        {ve.datos ? children : null}
+        {ve.explicacion && ayudaAbajo ? ayuda : null}
+      </section>
+    );
+  }
+  // «Editar vista»: todo se pinta, con sus casillas, y lo oculto rayado (vistas.css).
+  const clases = ["vista-editable", ve.seccion ? null : "vista-oculto", className].filter(Boolean).join(" ");
+  const atenuar = (visible: boolean, parte: string, nodo: ReactNode) =>
+    visible ? nodo : (
+      <div className="vista-oculto" data-vista-oculto={parte}>
+        {nodo}
+      </div>
+    );
   return (
-    <section id={id} className={className} {...data}>
-      {acciones ? (
-        <div className="titulo-seccion">
-          <Titulo>{titulo}</Titulo>
-          {acciones}
-        </div>
-      ) : (
-        <Titulo>{titulo}</Titulo>
-      )}
-      {ayuda}
-      {children}
+    <section id={id} className={clases} data-vista-clave={claveVista} data-vista-oculta={ve.seccion ? undefined : ""} {...data}>
+      {cabeza}
+      <ControlesSeccion
+        vista={estado.vista!.id}
+        clave={claveVista}
+        visibilidad={ve}
+        conDatos={conDatos}
+        conExplicacion={conAyuda}
+        nombre={textoDe(titulo) || id || "esta sección"}
+      />
+      {conAyuda && !ayudaAbajo ? atenuar(ve.explicacion, "explicacion", ayuda) : null}
+      {conDatos ? atenuar(ve.datos, "datos", children) : null}
+      {conAyuda && ayudaAbajo ? atenuar(ve.explicacion, "explicacion", ayuda) : null}
     </section>
   );
 }

@@ -17,8 +17,8 @@ import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, Vacio } from "../../componentes/compartidos";
 import { HojasEtiquetas, OpcionesImpresion } from "../../componentes/etiquetas";
-import { Migas } from "../../componentes/migas";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,8 @@ export default async function HojaDeEtiquetas({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const formato = leerFormatoEtiqueta(parametros.formato);
   const cultivos = listarCultivos();
@@ -54,7 +56,6 @@ export default async function HojaDeEtiquetas({
 
   return (
     <>
-      <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Etiquetas" }]} />
       <CabeceraSeccion
         titulo="Etiquetas con QR"
         pestanas={SUBSECCIONES_CULTIVOS}

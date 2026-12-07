@@ -10,6 +10,7 @@ import { esquemaDe, type Configuracion } from "@/lib/cableado/datos";
 import { GRUPOS_MATERIAL, materialesDe } from "@/lib/cableado/materiales";
 import { pasosDe } from "@/lib/cableado/pasos";
 import { amperios, textoCorriente, textoFuente } from "@/lib/cableado/corriente";
+import { Seccion } from "@/app/componentes/compartidos";
 
 const ORIGEN: Record<string, string> = {
   cargas_5v: "Fuente de 5 V",
@@ -46,8 +47,7 @@ export function ResultadoArmado({
 
   return (
     <div className="armado" data-armado>
-      <section className="cableado" id={`${id}-materiales`} aria-labelledby={`${id}-materiales-titulo`}>
-        <h2 id={`${id}-materiales-titulo`}>Lista de materiales</h2>
+      <Seccion className="cableado" id={`${id}-materiales`} aria-labelledby={`${id}-materiales-titulo`} titulo="Lista de materiales" idTitulo={`${id}-materiales-titulo`}>
         <div className="conexiones">
           <table data-materiales>
             <caption>
@@ -144,16 +144,14 @@ export function ResultadoArmado({
             </tfoot>
           </table>
         </div>
-      </section>
+      </Seccion>
 
-      <section className="cableado salto-impresion" id={`${id}-esquema`} aria-labelledby={`${id}-esquema-titulo`}>
-        <h2 id={`${id}-esquema-titulo`}>Esquema de conexión</h2>
+      <Seccion className="cableado salto-impresion" id={`${id}-esquema`} aria-labelledby={`${id}-esquema-titulo`} titulo="Esquema de conexión" idTitulo={`${id}-esquema-titulo`}>
         {/* SVG generado por nuestro propio código; todo texto de fuera va escapado (svg.ts). */}
         <figure className="esquema" dangerouslySetInnerHTML={{ __html: svg }} />
-      </section>
+      </Seccion>
 
-      <section className="cableado" id={`${id}-conexiones`} aria-labelledby={`${id}-conexiones-titulo`}>
-        <h2 id={`${id}-conexiones-titulo`}>Conexiones</h2>
+      <Seccion className="cableado" id={`${id}-conexiones`} aria-labelledby={`${id}-conexiones-titulo`} titulo="Conexiones" idTitulo={`${id}-conexiones-titulo`}>
         <div className="conexiones">
           <table data-conexiones>
             <caption>Un cable por fila, con el código que lleva en el esquema ({filas.length} cables).</caption>
@@ -180,10 +178,9 @@ export function ResultadoArmado({
             </tbody>
           </table>
         </div>
-      </section>
+      </Seccion>
 
-      <section className="cableado salto-impresion" id={`${id}-pasos`} aria-labelledby={`${id}-pasos-titulo`}>
-        <h2 id={`${id}-pasos-titulo`}>Pasos de montaje</h2>
+      <Seccion className="cableado salto-impresion" id={`${id}-pasos`} aria-labelledby={`${id}-pasos-titulo`} titulo="Pasos de montaje" idTitulo={`${id}-pasos-titulo`}>
         <ol className="pasos-armado" data-pasos>
           {pasos.map((p) => (
             <li key={p.id} id={`${id}-paso-${p.id}`} data-paso={p.id}>
@@ -202,7 +199,7 @@ export function ResultadoArmado({
             </li>
           ))}
         </ol>
-      </section>
+      </Seccion>
     </div>
   );
 }

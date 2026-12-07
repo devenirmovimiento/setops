@@ -6,6 +6,7 @@ import { haySesion } from "@/lib/sesion-servidor";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
 import { EnlaceResultado, Resaltado } from "../componentes/resaltado";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Buscar" };
@@ -21,6 +22,8 @@ export default async function Buscar({
 }) {
   // El proxy ya lo filtra; como la ruta de la paleta, la página no busca nada sin sesión.
   if (!(await haySesion())) redirect(RUTA_ENTRAR);
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const pedido = (await searchParams).q;
   const { consulta, grupos } = buscar(typeof pedido === "string" ? pedido : pedido?.[0], { limite: LIMITE_PAGINA });
   const terminos = terminosDe(consulta);

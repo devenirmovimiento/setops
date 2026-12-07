@@ -23,6 +23,7 @@ import { BotonCopiarLista, BotonImprimir, FormularioInsumo, FormularioMovimiento
 import { TablaDatos, type ColumnaTabla } from "../componentes/tabla";
 import { retirar } from "./acciones";
 import { Existencias, PREFIJO_MOVIMIENTOS, TablaMovimientos } from "./piezas";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inventario" };
@@ -41,6 +42,8 @@ export default async function Inventario({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const zona = zonaHoraria();
   // El equipo de las cajas se pone al día solo (src/lib/equipo.ts): aquí, por si alguna

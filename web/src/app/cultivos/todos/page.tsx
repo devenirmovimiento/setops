@@ -18,6 +18,7 @@ import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Seccion, Vacio } from "../../componentes/compartidos";
 import { GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ export default async function TodosLosCultivos({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
@@ -165,12 +168,10 @@ function Comparacion({
   comparados: CultivoComparado[] | null;
 }) {
   return (
-    <section id={ANCLA_COMPARACION} className="comparacion-cultivos">
-      <h2>Comparar</h2>
-      <p className="ayuda-seccion">
+    <Seccion id={ANCLA_COMPARACION} className="comparacion-cultivos" titulo="Comparar" ayuda={<p className="ayuda-seccion">
         De dos a cuatro cultivos lado a lado: lo cosechado, cuánto duraron y el clima que tuvieron. Las gráficas ponen a
         todos en el mismo punto de partida: el eje horizontal son los días desde el inicio de cada cultivo.
-      </p>
+      </p>}>
       {problema ? (
         <p className="error" role="alert">
           {problema} Marca otros en las listas de abajo.
@@ -197,7 +198,7 @@ function Comparacion({
           </p>
         </>
       ) : null}
-    </section>
+    </Seccion>
   );
 }
 

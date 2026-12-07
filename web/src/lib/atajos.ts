@@ -60,7 +60,7 @@ export const ATAJOS: readonly Atajo[] = [
   ir("ir-tareas", "t", "Tareas", "/tareas"),
   ir("ir-calendario", "l", "Calendario", "/calendario"),
   ir("ir-cultivos", "c", "Cultivos", "/cultivos"),
-  ir("ir-recetas", "r", "Recetas", "/recetas"),
+  ir("ir-recetas", "r", "Especies y recetas", "/recetas"),
   ir("ir-estaciones", "e", "Estaciones", "/estaciones"),
   ir("ir-graficas", "f", "Gráficas", "/graficas"),
   ir("ir-inventario", "v", "Inventario", "/inventario"),

@@ -1,4 +1,4 @@
-/* 5. Páginas · Recetas (/recetas) y la línea de tiempo de la página de un cultivo. */
+/* 5. Páginas · Especies y recetas (/recetas) y la línea de tiempo de la página de un cultivo. */
 
 /* Recetas (src/app/recetas/) y la línea de tiempo de la página de un cultivo. */
 .linea-de-tiempo {
@@ -197,4 +197,82 @@
 .recetas > .tarjeta:has(.editar-receta[open]) {
   grid-column: 1 / -1;
   max-width: none;
+}
+
+/* «Especies y recetas»: la ficha de cada especie (recetas/ficha-especie.tsx), con sus recetas
+   debajo, dentro de su sección plegada; el índice de arriba y la explicación plegada del final. */
+.ficha-de-especie {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 44rem;
+}
+
+.ficha-de-especie > .meta {
+  margin: 0;
+}
+
+.ficha-de-especie + .recetas {
+  margin-top: var(--espacio-4);
+}
+
+.como-funcionan-recetas {
+  margin-top: var(--espacio-6);
+}
+
+.como-funcionan-recetas > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.como-funcionan-recetas > .aviso-valores {
+  margin: var(--espacio-4) 0;
+}
+
+.aviso-valores,
+.aviso-fresca {
+  margin: 0;
+  max-width: 44rem;
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  font-size: var(--letra-pequena);
+}
+
+.aviso-valores {
+  background: var(--musgo-claro);
+}
+
+.aviso-fresca {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+}
+
+section > .aviso-valores {
+  margin: var(--espacio-4) 0;
+}
+
+.indice-especies ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--espacio-5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-5);
+}
+
+.tabla-especie {
+  font-size: var(--letra-pequena);
+}
+
+.ficha-especie {
+  margin: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.ficha-especie dt {
+  font-weight: 600;
+}
+
+.ficha-especie dd {
+  margin: 0;
 }

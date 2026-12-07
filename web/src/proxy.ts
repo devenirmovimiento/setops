@@ -18,16 +18,20 @@ import { NextResponse, type NextRequest } from "next/server";
 import { rutaApiV1, traeBearerDeApi, traeTokenEnUrl } from "@/lib/api-v1-acceso";
 import { TEXTO_SOLO_LECTURA, metodoQueEscribe, modoDemo, rutaVetadaEnDemo } from "@/lib/demo";
 import { CABECERA_RUTA } from "@/lib/pared";
+import { CABECERA_URL } from "@/lib/vistas-claves";
 import { COOKIE_SESION, RUTA_ENTRAR, claveConfigurada, respondeCon401, rutaLibre, sesionValida } from "@/lib/sesion";
 
 /**
  * Deja pasar la petición con la ruta en una cabecera interna (`CABECERA_RUTA`): el layout no
- * ve la URL y la necesita para pintar sin barra la vista de pared (src/lib/pared.ts). La que
- * traiga el navegador se sobrescribe.
+ * ve la URL y la necesita para pintar sin barra la vista de pared (src/lib/pared.ts). Y en
+ * otra (`CABECERA_URL`), la ruta con su búsqueda: las vistas (src/lib/vista-activa.ts) sacan
+ * de ella el ámbito de la página y si está en «Editar vista». Las que traiga el navegador se
+ * sobrescriben.
  */
 function seguir(peticion: NextRequest): NextResponse {
   const cabeceras = new Headers(peticion.headers);
   cabeceras.set(CABECERA_RUTA, peticion.nextUrl.pathname);
+  cabeceras.set(CABECERA_URL, peticion.nextUrl.pathname + peticion.nextUrl.search);
   return NextResponse.next({ request: { headers: cabeceras } });
 }
 

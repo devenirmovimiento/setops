@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { ESPECIES, TEMPERATURA_HABITACION_FRESCA_C, recetasPorEspecie, type Especie } from "@/lib/especies";
 import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
 import type { Borrador } from "@/lib/editor-receta";
 import { nodosDeReceta } from "@/lib/flujo";
@@ -23,22 +24,27 @@ import {
 } from "@/lib/recetas";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
+import { enlaceCon } from "@/lib/vista";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { instanteLocal, zonaHoraria } from "@/lib/zona-horaria";
 import { BotonConfirmar } from "../componentes/boton-confirmar";
+import { AbrirPlegada } from "../componentes/abrir-plegada";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { EditorReceta } from "../componentes/editor-receta";
 import { FlujoReceta } from "../componentes/flujo-receta";
 import { FormularioReceta } from "../componentes/formulario-receta";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
+import { SeccionPlegable } from "../componentes/seccion-plegable";
 import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
 import { borrar, duplicar, type ValoresReceta } from "./acciones";
+import { FichaEspecie } from "./ficha-especie";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
-import { Vacio } from "@/app/componentes/compartidos";
+import { Seccion, Vacio } from "@/app/componentes/compartidos";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Recetas de cultivo" };
+export const metadata: Metadata = { title: "Especies y recetas" };
 
 /** «día 3 · cultivo», «al entrar, cada 7 días · cultivo». */
 function textoPlantilla(t: PlantillaTarea): string {
@@ -174,13 +180,30 @@ type Parametros = Record<string, string | string[] | undefined>;
 /** El panel derecho con el alta de una receta (`/recetas?panel=nueva-receta`). */
 const PANEL_NUEVA_RECETA = "nueva-receta";
 
+/** «Empezar un cultivo» con esta receta: el asistente de alta, con la especie y la receta ya puestas. */
+function enlaceEmpezar(receta: Receta, especie: Especie | null): string {
+  return enlaceCon("/cultivos/nuevo", { especie: especie?.nombre, receta: receta.id });
+}
+
+/** «1 receta», «3 recetas, 2 tuyas». */
+function cuentaRecetas(recetas: readonly Receta[]): string {
+  const tuyas = recetas.filter((r) => r.propia).length;
+  const total = `${recetas.length} ${recetas.length === 1 ? "receta" : "recetas"}`;
+  return tuyas === 0 ? total : `${total}, ${tuyas} ${tuyas === 1 ? "tuya" : "tuyas"}`;
+}
+
 /**
- * Recetas de cultivo, una subsección de Cultivos (conserva su ruta, /recetas): las
- * predefinidas (que se pueden duplicar para adaptarlas) y las propias, con su editor visual,
- * su formulario, su vista previa y su borrado. El alta de una receta nueva es el panel
- * derecho (`?panel=nueva-receta`), que abre el botón de la cabecera.
+ * Especies y recetas, una subsección de Cultivos (conserva la ruta de las recetas, /recetas;
+ * /especies lleva aquí, y sus anclas `#<clave>` a la especie). Cada especie del catálogo
+ * (src/lib/especies.ts), plegada, con su ficha y debajo sus recetas: la predefinida y las propias
+ * que usan su perfil de fructificación (`recetasPorEspecie`). Se pintan abiertas las que tienen
+ * recetas propias (lo del día a día) y la que tiene la receta que se está editando o
+ * previsualizando. Las propias que no son de ninguna especie van en su bloque, al final. El alta
+ * de una receta nueva es el panel derecho (`?panel=nueva-receta`), que abre el botón de la cabecera.
  */
 export default async function Recetas({ searchParams }: { searchParams?: Promise<Parametros> } = {}) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros: Parametros = (await searchParams) ?? {};
   const uno = (k: string) => (typeof parametros[k] === "string" ? (parametros[k] as string) : null);
   const editar = uno("editar");
@@ -193,6 +216,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const perfiles = listarPerfiles().map((p) => ({ id: p.id, nombre: p.nombre }));
   const nombres = new Map(perfiles.map((p) => [p.id, p.nombre]));
   const propias = listarRecetasPropias();
+  const { porEspecie, sinEspecie } = recetasPorEspecie([...RECETAS_PREDEFINIDAS, ...propias]);
   const comunes = { perfiles, filas: MAXIMO_FASES, diasMin: DIAS_FASE.min, diasMax: DIAS_FASE.max, filasTareas: MAXIMO_TAREAS_FASE };
   const delEditor = {
     perfiles,
@@ -212,13 +236,63 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   };
   const ruta = "/recetas";
   const conAlta = panelPedido(parametros) === PANEL_NUEVA_RECETA;
+  // La receta que se edita o se previsualiza: su especie se pinta abierta.
+  const pedida = (r: Receta) => r.id === previaPedida || (editar !== null && r.id === `propia:${editar}`);
+
+  /** La tarjeta de una receta: la predefinida se duplica para adaptarla; la propia, además, se edita y se borra. */
+  const tarjeta = (r: Receta, especie: Especie | null) => {
+    const id = idPropio(r.id);
+    const valores = id === null ? null : valoresDe(r);
+    return (
+      <li key={r.id} id={anclaReceta(r.id)} className="tarjeta" data-receta={r.nombre} data-propia={r.propia ? "" : undefined}>
+        <h3>{r.nombre}</h3>
+        <p className="meta">{r.propia ? "Propia" : "Predefinida"}{r.descripcion ? ` · ${r.descripcion}` : ""}</p>
+        <Dibujo receta={r} perfiles={nombres} />
+        <Fases receta={r} perfiles={nombres} />
+        <PreviaDeReceta receta={r} desde={desdeDe(r)} abierta={previaPedida === r.id} zona={zona} />
+        {id !== null && valores ? (
+          <details className="editar-cultivo editar-receta" open={editar === String(id)} data-editar-receta={id}>
+            <summary>Editar</summary>
+            <EditorReceta
+              id={id}
+              inicial={{ nombre: r.nombre, descripcion: r.descripcion, fases: r.fases, transiciones: r.transiciones }}
+              {...delEditor}
+            />
+            <details className="formulario-alternativo">
+              <summary>Editar con el formulario (sin arrastrar)</summary>
+              <FormularioReceta
+                id={id}
+                valores={valores}
+                filasTransiciones={filasTransiciones(valores.transiciones?.length ?? 0)}
+                {...comunes}
+              />
+            </details>
+          </details>
+        ) : null}
+        <div className="fila acciones-receta">
+          <Link href={enlaceEmpezar(r, especie)} className="boton pequeno" data-empezar-con={r.id}>
+            Empezar un cultivo
+          </Link>
+          <Duplicar receta={r} texto="Crear una receta a partir de esta" />
+          {id !== null ? (
+            <BotonConfirmar
+              accion={borrar}
+              campos={{ id }}
+              objeto={`la receta «${r.nombre}»`}
+              aviso="Se borra la receta con sus fases. Los cultivos que ya se empezaron con ella no cambian. No se puede deshacer."
+            />
+          ) : null}
+        </div>
+      </li>
+    );
+  };
 
   return (
     <>
       <CabeceraSeccion
         titulo={
           <>
-            Recetas de cultivo
+            Especies y recetas
             <AyudaTermino clave="receta" />
           </>
         }
@@ -231,8 +305,77 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         actual="recetas"
         etiqueta="Subsecciones de Cultivos"
       />
+      <AbrirPlegada />
 
-      <section>
+      <Seccion id="intro" titulo="Especies y recetas" tituloSoloLector ayuda={<p className="ayuda-seccion">
+          Cada especie con su ficha y sus recetas: la predefinida, que no se cambia, y las tuyas que usan su perfil de
+          fructificación. Para adaptar una, «Crear una receta a partir de esta» y edita la copia. Las tuyas con perfiles
+          propios van al final, en «Recetas sin especie».
+        </p>}>
+        <nav aria-label="Índice de especies" className="indice-especies">
+          <ul>
+            {ESPECIES.map((e) => (
+              <li key={e.clave}>
+                <a href={`#${e.clave}`}>{e.nombre}</a>{" "}
+                <span className="meta">({cuentaRecetas(porEspecie.get(e.clave)!)})</span>
+              </li>
+            ))}
+            <li>
+              <a href="#propias">Sin especie</a> <span className="meta">({cuentaRecetas(sinEspecie)})</span>
+            </li>
+          </ul>
+        </nav>
+      </Seccion>
+
+      {ESPECIES.map((e) => {
+        const recetas = porEspecie.get(e.clave)!;
+        return (
+          <SeccionPlegable
+            key={e.clave}
+            id={e.clave}
+            titulo={e.nombre}
+            resumen={
+              <>
+                <i>{e.cientifico}</i> · {cuentaRecetas(recetas)}
+              </>
+            }
+            abierta={recetas.some((r) => r.propia || pedida(r))}
+          >
+            <Seccion id={e.clave} titulo={e.nombre} data-especie={e.nombre}>
+              <FichaEspecie especie={e} />
+              <ul className="cultivos recetas" aria-label={`Recetas de ${e.nombre}`}>
+                {recetas.map((r) => tarjeta(r, e))}
+              </ul>
+            </Seccion>
+          </SeccionPlegable>
+        );
+      })}
+
+      <Seccion id="propias" titulo="Recetas sin especie" className="recetas-sin-especie">
+        {propias.length === 0 ? (
+          <Vacio
+            para="Una receta propia guarda tus fases, con sus consignas y su duración, para usarla al empezar un cultivo."
+            accion={
+              <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} className="boton secundario">
+                Crear una receta
+              </EnlacePanel>
+            }
+          >
+            Todavía no hay ninguna: se crean desde cero o a partir de la de una especie.
+          </Vacio>
+        ) : sinEspecie.length === 0 ? (
+          <p className="meta">Todas tus recetas usan el perfil de una especie: están con ella, más arriba.</p>
+        ) : (
+          <ul className="cultivos recetas">{sinEspecie.map((r) => tarjeta(r, null))}</ul>
+        )}
+        <p className="ayuda-seccion">
+          Editar o borrar una receta no cambia los cultivos que ya se empezaron con ella: sus cambios de fase están en
+          la página de cada cultivo.
+        </p>
+      </Seccion>
+
+      <details className="como-funcionan-recetas" data-como-funcionan>
+        <summary>Cómo funciona una receta y de dónde salen los valores</summary>
         <p className="ayuda-seccion">
           Una receta es una serie de fases, cada una con un perfil de consignas y una duración. De una fase se pasa a la
           siguiente al cumplir sus días, o, en las recetas con ramas, al anotar un hito (una cosecha) o a mano, y se
@@ -244,83 +387,14 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           puede llevar además sus tareas (revisar, abrir la bolsa…), que se crean solas en el cultivo al entrar en ella;
           si sale de la fase, las que aún no tocaban van a la papelera.
         </p>
-        <h2>Predefinidas</h2>
-        <p className="ayuda-seccion">No se pueden cambiar: para adaptar una, duplícala y edita la copia en «Propias».</p>
-        <ul className="cultivos recetas">
-          {RECETAS_PREDEFINIDAS.map((r) => (
-            <li key={r.id} id={anclaReceta(r.id)} className="tarjeta" data-receta={r.nombre}>
-              <h3>{r.nombre}</h3>
-              <p className="meta">{r.descripcion}</p>
-              <Dibujo receta={r} perfiles={nombres} />
-              <Fases receta={r} perfiles={nombres} />
-              <PreviaDeReceta receta={r} desde={desdeDe(r)} abierta={previaPedida === r.id} zona={zona} />
-              <Duplicar receta={r} texto="Duplicar para adaptarla" />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section id="propias">
-        <h2>Propias</h2>
-        {propias.length === 0 ? (
-          <Vacio
-            para="Una receta propia guarda tus fases, con sus consignas y su duración, para usarla al empezar un cultivo."
-            accion={
-              <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} className="boton secundario">
-                Crear una receta
-              </EnlacePanel>
-            }
-          >
-            Todavía no hay ninguna: se crean desde cero o copiando una predefinida.
-          </Vacio>
-        ) : (
-          <ul className="cultivos recetas">
-            {propias.map((r) => {
-              const id = idPropio(r.id)!;
-              const valores = valoresDe(r);
-              return (
-                <li key={r.id} id={anclaReceta(r.id)} className="tarjeta" data-receta={r.nombre}>
-                  <h3>{r.nombre}</h3>
-                  {r.descripcion ? <p className="meta">{r.descripcion}</p> : null}
-                  <Dibujo receta={r} perfiles={nombres} />
-                  <Fases receta={r} perfiles={nombres} />
-                  <PreviaDeReceta receta={r} desde={desdeDe(r)} abierta={previaPedida === r.id} zona={zona} />
-                  <details className="editar-cultivo editar-receta" open={editar === String(id)} data-editar-receta={id}>
-                    <summary>Editar</summary>
-                    <EditorReceta
-                      id={id}
-                      inicial={{ nombre: r.nombre, descripcion: r.descripcion, fases: r.fases, transiciones: r.transiciones }}
-                      {...delEditor}
-                    />
-                    <details className="formulario-alternativo">
-                      <summary>Editar con el formulario (sin arrastrar)</summary>
-                      <FormularioReceta
-                        id={id}
-                        valores={valores}
-                        filasTransiciones={filasTransiciones(valores.transiciones?.length ?? 0)}
-                        {...comunes}
-                      />
-                    </details>
-                  </details>
-                  <div className="fila acciones-receta">
-                    <Duplicar receta={r} texto="Duplicar" />
-                    <BotonConfirmar
-                      accion={borrar}
-                      campos={{ id }}
-                      objeto={`la receta «${r.nombre}»`}
-                      aviso="Se borra la receta con sus fases. Los cultivos que ya se empezaron con ella no cambian. No se puede deshacer."
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className="ayuda-seccion">
-          Editar o borrar una receta no cambia los cultivos que ya se empezaron con ella: sus cambios de fase están en
-          la página de cada cultivo.
+        <p className="aviso-valores">
+          <strong>Valores de partida a ajustar.</strong> Las fichas y las recetas predefinidas salen de la bibliografía
+          (Stamets, <i>Growing Gourmet and Medicinal Mushrooms</i>, y guías de productores) y cada cepa, sustrato y caja
+          piden los suyos: revísalos antes de fiarte de ellos y guarda tus ajustes en un perfil o una receta propios. Las
+          cajas calientan pero no enfrían: lo que pida menos de {TEMPERATURA_HABITACION_FRESCA_C} °C solo se consigue en
+          una habitación fresca. No hay cifras de rendimiento: dependen demasiado de la cepa y del sustrato.
         </p>
-      </section>
+      </details>
 
       {conAlta ? (
         <PanelDerecho

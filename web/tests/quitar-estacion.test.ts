@@ -14,6 +14,11 @@ vi.mock("@/lib/db", async (original) => ({
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// La cabecera de la estación (con sus pestañas y las flechas) usa el router.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
 
 let db: DatabaseSync;
 let caja1: number;
@@ -72,11 +77,11 @@ describe("página de confirmación", () => {
   }
   const DIA = 1_700_000_000;
 
-  it("lleva las migas hasta el panel y «Cancelar» vuelve a él, a la zona de peligro", async () => {
+  it("lleva la cabecera de la estación (sin migas) y «Cancelar» vuelve a ella, a la zona de peligro", async () => {
     const { html } = await pagina(caja1);
-    expect(html).toContain(
-      `<ol><li><a href="/estaciones">Estaciones</a></li><li><a href="/estaciones/${caja1}">caja1</a></li><li><span aria-current="page">Quitar</span></li></ol>`,
-    );
+    expect(html).not.toContain('class="migas"');
+    expect(html).toContain("<h1>Quitar «caja1»</h1>");
+    expect(html).toMatch(/<li data-pestana="configuracion"><a[^>]*aria-current="page"/);
     expect(html).toContain(`<a class="enlace-panel" href="/estaciones/${caja1}/configuracion#quitar">Cancelar</a>`);
   });
 

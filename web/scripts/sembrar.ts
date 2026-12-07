@@ -99,6 +99,7 @@ import {
 } from "../src/lib/historico";
 import { ponerAlDiaMicelio } from "../src/lib/micelio-datos";
 import { instanteLocal, partesLocales, zonaHoraria } from "../src/lib/zona-horaria";
+import { crearVista, ponerOculto } from "../src/lib/vistas";
 
 export const DIAS_POR_DEFECTO = 60;
 /** Más de un año no aporta nada a las gráficas y tarda minutos en generarse. */
@@ -1142,7 +1143,28 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
   for (const e of resultado.estaciones) {
     recalcularEquipo(e.id, { deposito: e.nombre === "caja1", sustrato: false }, fin, db);
   }
+  sembrarVista(db);
   return resultado;
+}
+
+/** Una vista de ejemplo (web/README.md, «Vistas»): en la demo no se puede crear ninguna, pero sí cambiar a esta. */
+export const VISTA_DEMOSTRACION = {
+  nombre: "Solo lo diario (demostración)",
+  ocultos: [
+    "nav:informes",
+    "nav:calendario",
+    "pestana:estacion/diagnostico",
+    "pestana:estacion/registro",
+    "seccion:inicio/lo-ultimo",
+    "seccion:estacion/configuracion/plazas#explicacion",
+    "seccion:sistema/ajustes/intro",
+  ],
+};
+
+function sembrarVista(db: DatabaseSync): void {
+  db.prepare("DELETE FROM vistas WHERE nombre = ? AND tipo = 'propia'").run(VISTA_DEMOSTRACION.nombre);
+  const vista = crearVista(VISTA_DEMOSTRACION.nombre, null, db);
+  for (const clave of VISTA_DEMOSTRACION.ocultos) ponerOculto(vista.id, clave, true, db);
 }
 
 const AYUDA = `npm run sembrar -- [--dias N] [--forzar]

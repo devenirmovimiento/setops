@@ -255,7 +255,7 @@ describe("acción y subsección «Composición» contra el simulador", () => {
       await PanelEstacion({ params: Promise.resolve({ id: String(estacion.id) }), searchParams: Promise.resolve({}), pagina: "composicion" }),
     );
     expect(html).toContain('data-pagina="composicion"');
-    expect(html).toMatch(/<tr data-salida="ventilador"[^>]*>[\s\S]*?<td data-pieza-salida="ventilador">Ventilador USB de 5 V/);
+    expect(html).toMatch(/<tr data-salida="ventilador"[^>]*>[\s\S]*?<td data-titulo="Pieza" data-pieza-salida="ventilador">Ventilador USB de 5 V/);
     expect(html).toContain('name="pin_ventilador"');
     expect(html).toContain("data-salida-nueva");
     expect(html).toContain("data-pines-sensores");

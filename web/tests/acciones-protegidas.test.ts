@@ -111,6 +111,15 @@ describe("acciones de servidor protegidas", () => {
     expect(accionesDesprotegidas(fuente).desprotegidas).toEqual([]);
   });
 
+  it("las de las vistas (acciones-vistas.ts) piden sesión: cambiar de vista no es una acción, es un GET", () => {
+    const vistas = deServidor.find((a) => a.ruta === "acciones-vistas.ts");
+    expect(vistas, "acciones-vistas.ts").toBeDefined();
+    const { acciones, desprotegidas } = accionesDesprotegidas(vistas!.fuente);
+    expect([...acciones].sort()).toEqual(["alternarOcultoVista", "borrarVistaGuardada", "crearVistaNueva", "renombrarVistaGuardada", "restablecerVistaGuardada"]);
+    expect(desprotegidas).toEqual([]);
+    for (const nombre of acciones) expect(Object.keys(SIN_SESION)).not.toContain(nombre);
+  });
+
   it("las que no piden sesión siguen existiendo (la lista no guarda nombres muertos)", () => {
     const todas = new Set(deServidor.flatMap((a) => accionesDesprotegidas(a.fuente).acciones));
     for (const nombre of Object.keys(SIN_SESION)) expect(todas, nombre).toContain(nombre);

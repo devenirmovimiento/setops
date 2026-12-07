@@ -25,11 +25,20 @@ import { AnotarRapido, MantenimientoRapido, RecordarEleccion, TareasRapidas } fr
 import { NoDisponible, Vacio } from "../componentes/compartidos";
 import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
-import { Migas } from "../componentes/migas";
 import { SeccionPausa } from "../componentes/seccion-pausa";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Acciones rápidas" };
+
+/** El título de la pestaña dice la acción abierta («Anotar · Acciones rápidas»): la página no lleva migas. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const p = await searchParams;
+  const pedida = Array.isArray(p.accion) ? p.accion[0] : p.accion;
+  return { title: esAccionRapida(pedida) ? `${accionRapida(pedida).titulo} · Acciones rápidas` : "Acciones rápidas" };
+}
 
 interface Opcion {
   id: number;
@@ -230,7 +239,6 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
 
   return (
     <>
-      <Migas niveles={[{ texto: "Acciones rápidas", href: "/rapido" }, { texto: accion.titulo }]} />
       <header className="cabecera-panel">
         <h1>{accion.titulo}</h1>
       </header>

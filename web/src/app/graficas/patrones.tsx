@@ -8,7 +8,7 @@ import { duracion } from "@/lib/duracion";
 import { fechaHora } from "@/lib/grafica";
 import { formatoNumero, textoPorcentaje } from "@/lib/patrones";
 import type { DatosPatrones, PatronMagnitud } from "@/lib/patrones-datos";
-import { Vacio } from "../componentes/compartidos";
+import { Seccion, Vacio } from "../componentes/compartidos";
 import { GraficaDistribucion } from "../componentes/grafica-distribucion";
 import { MapaCalor } from "../componentes/mapa-calor";
 
@@ -24,12 +24,7 @@ export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: s
   const calor = estado.tipo === "calor";
   const acercado = estado.zoom !== null;
   return (
-    <section id="graficas" className="explorador patrones" data-tipo={estado.tipo} data-desde={visible.desde_s} data-hasta={visible.hasta_s}>
-      <div className="titulo-seccion">
-        <h2>
-          {cultivo ? `«${cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}
-        </h2>
-        <nav className="rangos" aria-label="Otras vistas de este periodo">
+    <Seccion id="graficas" className="explorador patrones" data-tipo={estado.tipo} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<><nav className="rangos" aria-label="Otras vistas de este periodo">
           {calor ? (
             <>
               <Link href={enlaceExplorador(estado, { color: "valor" })} scroll={false} aria-current={estado.color === "valor" ? "page" : undefined}>
@@ -55,8 +50,7 @@ export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: s
               Ver todo el periodo
             </Link>
           ) : null}
-        </nav>
-      </div>
+        </nav></>}>
       <p className="meta">
         {calor ? (
           <>
@@ -80,7 +74,7 @@ export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: s
       </p>
 
       {datos.magnitudes.map((m) => (calor ? <Mapas key={m.magnitud} m={m} datos={datos} zona={zona} /> : <Distribuciones key={m.magnitud} m={m} zona={zona} />))}
-    </section>
+    </Seccion>
   );
 }
 

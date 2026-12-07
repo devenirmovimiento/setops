@@ -223,7 +223,7 @@ describe("buscar", () => {
     expect(recetas.resultados.some((r) => r.href.startsWith("/recetas#receta-predefinida-"))).toBe(true);
     // Por el nombre de una fase.
     expect(titulos("colonizacion", "receta")).toContain("Gírgola rápida");
-    expect(grupo("pleurotus ostreatus", "especie")!.resultados[0]).toMatchObject({ titulo: "Gírgola", href: "/especies#girgola" });
+    expect(grupo("pleurotus ostreatus", "especie")!.resultados[0]).toMatchObject({ titulo: "Gírgola", href: "/recetas#girgola" });
     expect(titulos("GIRGOLA", "especie")).toContain("Gírgola");
   });
 

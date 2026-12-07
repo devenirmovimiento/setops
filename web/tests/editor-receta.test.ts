@@ -288,7 +288,8 @@ describe("página /recetas", () => {
     const oleadas = tarjeta(html, "Gírgola por oleadas");
     expect(oleadas).toContain('data-flujo="predefinida:girgola-oleadas"');
     expect(oleadas).toContain('data-vueltas="si"');
-    expect(oleadas).toContain("Duplicar para adaptarla");
+    expect(oleadas).toContain("Crear una receta a partir de esta");
+    expect(oleadas).toContain('href="/cultivos/nuevo?especie=G%C3%ADrgola&amp;receta=predefinida%3Agirgola-oleadas"');
     // Las lineales, sin dibujo (su lista se lee bien).
     expect(tarjeta(html, "Gírgola")).not.toContain("flujo-grafo");
     expect(html.match(/<details class="vista-previa" data-previa-de=/g)).toHaveLength(RECETAS_PREDEFINIDAS.length);
@@ -310,6 +311,9 @@ describe("página /recetas", () => {
   it("una propia se edita con el editor visual o con el formulario, que trae sus transiciones", async () => {
     duplicarReceta(OLEADAS.id, db);
     const html = await pintar({ editar: "1" });
+    // La copia usa el perfil de la gírgola: va con ella, cuya sección se pinta abierta.
+    expect(html).toMatch(/<details class="seccion-plegable" data-plegable="girgola" open="">/);
+    expect(html).toMatch(/<section id="girgola" data-especie="Gírgola">[\s\S]*?data-receta="Gírgola por oleadas \(copia\)"/);
     const propia = tarjeta(html, "Gírgola por oleadas (copia)");
     expect(propia).toMatch(/<details class="editar-cultivo editar-receta" open="" data-editar-receta="1">/);
     // Sin JavaScript (como lo pinta el servidor), el editor visual solo avisa.
@@ -330,8 +334,8 @@ describe("página /recetas", () => {
     expect(boton).toContain('href="/recetas?panel=nueva-receta"');
     expect(boton).toContain('data-abre-panel="nueva-receta"');
     expect(cerrada).toMatch(/<a[^>]*href="\/recetas\?panel=nueva-receta"[^>]*>Crear una receta<\/a>/);
-    // Es una subsección de Cultivos: lleva sus pestañas con «Recetas» marcada.
-    expect(cerrada).toMatch(/<li data-pestana="recetas"><a aria-current="page" href="\/recetas">Recetas<\/a>/);
+    // Es una subsección de Cultivos: lleva sus pestañas con «Especies y recetas» marcada.
+    expect(cerrada).toMatch(/<li data-pestana="recetas"><a aria-current="page" href="\/recetas">Especies y recetas<\/a>/);
     const html = await pintar({ panel: "nueva-receta" });
     expect(html).toMatch(/<aside class="panel-derecho"[^>]*data-panel="nueva-receta"/);
     expect(html).toContain('<h2 id="panel-derecho-titulo">Nueva receta</h2>');

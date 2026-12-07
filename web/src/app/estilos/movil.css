@@ -303,6 +303,16 @@
     display: flex;
   }
 
+  /* El desplegable de la vista (componentes/vistas.css) va delante de la casilla: sale con «Más». */
+  body.con-barra .selector-vista {
+    display: none;
+    flex-basis: 100%;
+  }
+
+  body.con-barra:has(.menu-casilla:checked) .selector-vista {
+    display: grid;
+  }
+
   body.con-barra .cabecera-pie {
     margin-top: 0;
     padding: var(--espacio-3) 0;
@@ -698,5 +708,36 @@
 
   .guarda-demo {
     bottom: calc(var(--alto-nav-inferior) + var(--espacio-5));
+  }
+}
+
+/* «Placa y composición»: las tablas de salidas y sensores van en fichas (`tabla-fichas`, arriba)
+   en vez de desplazarse en horizontal, para que el estado y el motivo de cada salida se vean
+   sin arrastrar la tabla. */
+@media (max-width: 40rem) {
+  .tabla-placa.tabla-fichas {
+    overflow-x: visible;
+  }
+
+  .tabla-placa.tabla-fichas table {
+    min-width: 0;
+  }
+
+  .tabla-placa.tabla-fichas caption {
+    display: block;
+    text-align: left;
+  }
+
+  .tabla-placa.tabla-fichas .estado-salida {
+    display: block;
+    min-width: 0;
+  }
+
+  .tabla-placa.tabla-fichas .estado-salida::before {
+    display: block;
+  }
+
+  .tabla-placa.tabla-fichas tbody td.sin-partir {
+    white-space: normal;
   }
 }

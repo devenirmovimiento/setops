@@ -405,7 +405,7 @@ export function BloqueSensores({
         </Ayuda>
       }
     >
-      <div className="tabla-placa" tabIndex={0} role="region" aria-label="Sensores de la placa">
+      <div className="tabla-placa tabla-fichas" tabIndex={0} role="region" aria-label="Sensores de la placa">
         <table data-sensores>
           <caption>
             {enVivo
@@ -432,15 +432,16 @@ export function BloqueSensores({
                   {s.nombre}
                   <span className="detalle-fila">{s.mide}</span>
                 </th>
-                <td>
+                {/* `data-titulo`: en el móvil cada fila es una ficha y cada celda lleva delante su columna. */}
+                <td data-titulo="Estado">
                   <Insignia tono={s.estado.tono}>{s.estado.texto}</Insignia>
                 </td>
-                <td>{siNo(s.instalado)}</td>
-                <td>{s.detectado === null ? (s.instalado && ficha ? "no se puede saber" : "—") : siNo(s.detectado)}</td>
-                <td className="sin-partir">{s.conexion ?? "—"}</td>
-                {conPieza ? <td data-pieza-sensor={s.id}>{textoPieza(piezas, s.id, "sensor") ?? "—"}</td> : null}
-                {profundo ? <td>{s.serie ? <code>{s.serie}</code> : "—"}</td> : null}
-                <td>
+                <td data-titulo="Configurado">{siNo(s.instalado)}</td>
+                <td data-titulo="Detectado">{s.detectado === null ? (s.instalado && ficha ? "no se puede saber" : "—") : siNo(s.detectado)}</td>
+                <td data-titulo="Dirección o pin" className="sin-partir">{s.conexion ?? "—"}</td>
+                {conPieza ? <td data-titulo="Pieza" data-pieza-sensor={s.id}>{textoPieza(piezas, s.id, "sensor") ?? "—"}</td> : null}
+                {profundo ? <td data-titulo="N.º de serie">{s.serie ? <code>{s.serie}</code> : "—"}</td> : null}
+                <td data-titulo="Última lectura">
                   {s.lectura ?? "—"}
                   {s.lectura !== null && s.lecturaMs !== null ? (
                     <span className="detalle-fila">
@@ -448,7 +449,7 @@ export function BloqueSensores({
                     </span>
                   ) : null}
                 </td>
-                {profundo ? <td>{s.fallos ?? "—"}</td> : null}
+                {profundo ? <td data-titulo="Fallos">{s.fallos ?? "—"}</td> : null}
               </tr>
             ))}
           </tbody>
@@ -540,7 +541,7 @@ export function BloqueSalidas({
         </Ayuda>
       }
     >
-      <div className="tabla-placa" tabIndex={0} role="region" aria-label="Salidas de la placa">
+      <div className="tabla-placa tabla-fichas" tabIndex={0} role="region" aria-label="Salidas de la placa">
         <table data-salidas>
           <caption>
             {caducado && vivo.ultimaRespuesta !== null ? (
@@ -562,8 +563,9 @@ export function BloqueSalidas({
               {profundo ? <th scope="col">Polaridad</th> : null}
               {profundo ? <th scope="col">PWM</th> : null}
               <th scope="col">Instalada</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Motivo</th>
+              {/* Qué hace y por qué, en una sola columna: con el motivo aparte la tabla no cabía y lo
+                  que más se mira quedaba al fondo del desplazamiento. */}
+              <th scope="col">Estado y motivo</th>
             </tr>
           </thead>
           <tbody>
@@ -571,14 +573,14 @@ export function BloqueSalidas({
               <tr key={s.id} data-salida={s.id} data-motivo={s.motivo ?? undefined} className={s.tono ? CLASE_TONO[s.tono] || undefined : undefined}>
                 <th scope="row">{s.nombre}</th>
                 {conFuncion ? (
-                  <td data-funcion={s.funcion ?? undefined}>
+                  <td data-titulo="Función" data-funcion={s.funcion ?? undefined}>
                     {s.funcion ? (NOMBRES_FUNCION[s.funcion as FuncionConocida] ?? s.funcion) : "—"}
                   </td>
                 ) : null}
-                {conPieza ? <td data-pieza-salida={s.id}>{textoPieza(piezas, s.id, "carga") ?? "—"}</td> : null}
-                <td className="sin-partir">{s.pin === null ? "—" : `GPIO ${s.pin}`}</td>
+                {conPieza ? <td data-titulo="Pieza" data-pieza-salida={s.id}>{textoPieza(piezas, s.id, "carga") ?? "—"}</td> : null}
+                <td data-titulo="Pin" className="sin-partir">{s.pin === null ? "—" : `GPIO ${s.pin}`}</td>
                 {conConmutador ? (
-                  <td className="sin-partir" data-conmutador={s.conmutador ?? undefined}>
+                  <td data-titulo="Conmutador" className="sin-partir" data-conmutador={s.conmutador ?? undefined}>
                     {s.conmutador === null ? (
                       "—"
                     ) : s.conmutador === "sin_declarar" && s.instalada !== false ? (
@@ -589,22 +591,22 @@ export function BloqueSalidas({
                   </td>
                 ) : null}
                 {profundo ? (
-                  <td className="sin-partir">{s.activoBajo === null ? "—" : s.activoBajo ? "activa a nivel bajo" : "activa a nivel alto"}</td>
+                  <td data-titulo="Polaridad">{s.activoBajo === null ? "—" : s.activoBajo ? "activa a nivel bajo" : "activa a nivel alto"}</td>
                 ) : null}
                 {profundo ? (
-                  <td className="sin-partir">{s.pwm === null ? "—" : s.pwm ? `sí${s.canal !== null ? ` (canal ${s.canal})` : ""}` : "no"}</td>
+                  <td data-titulo="PWM" className="sin-partir">{s.pwm === null ? "—" : s.pwm ? `sí${s.canal !== null ? ` (canal ${s.canal})` : ""}` : "no"}</td>
                 ) : null}
-                <td>{siNo(s.instalada)}</td>
-                <td>
+                <td data-titulo="Instalada">{siNo(s.instalada)}</td>
+                <td data-titulo="Estado" className="estado-salida">
                   {s.encendida === null || s.instalada === false ? (
-                    "—"
+                    s.frase ? null : "—"
                   ) : (
                     <Insignia tono={s.encendida ? "bien" : "neutro"}>
                       {s.encendida ? `encendida${s.potencia_pct !== null ? ` al ${s.potencia_pct} %` : ""}` : "apagada"}
                     </Insignia>
                   )}
+                  {s.frase ? <span className="detalle-fila">{s.frase}</span> : null}
                 </td>
-                <td>{s.frase ?? "—"}</td>
               </tr>
             ))}
           </tbody>

@@ -5,19 +5,20 @@ import { plantillaRegla } from "@/lib/reglas";
 import { VALORES_VACIOS, valoresDeRegla } from "@/lib/reglas-formulario";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
-import { Migas } from "../../componentes/migas";
 import { EditorRegla } from "../editor";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Nueva regla · Reglas" };
 
 /** Una regla nueva, desde cero o desde una plantilla (`?plantilla=`). */
 export default async function NuevaRegla({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const plantilla = plantillaRegla((await searchParams).plantilla);
   const inicial = plantilla ? valoresDeRegla({ ...plantilla, ambito: "todos" }) : VALORES_VACIOS;
   return (
     <>
-      <Migas niveles={[{ texto: "Reglas", href: "/reglas" }, { texto: "Nueva regla" }]} />
       <CabeceraSeccion titulo={plantilla ? `Nueva regla: ${plantilla.titulo}` : "Nueva regla"} />
       <EditorRegla
         inicial={inicial}

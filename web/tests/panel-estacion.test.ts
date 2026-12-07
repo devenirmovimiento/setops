@@ -57,7 +57,7 @@ const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
   historico: ["historico"],
   diagnostico: ["diagnostico"],
   mantenimiento: ["mantenimiento", "tareas", "prueba", "firmware"],
-  configuracion: ["consignas", "nombre", "token", "instalacion", "funciones", "plazas", "quitar"],
+  configuracion: ["consignas", "funciones", "plazas", "instalacion", "nombre", "token", "quitar"],
   composicion: ["salidas", "sensores", "piezas", "cambios", "correccion", "consumo", "esquema", "placa", "salud"],
   registro: ["eventos", "arranques", "alertas", "informe"],
 };
@@ -79,7 +79,7 @@ describe("lista de secciones", () => {
     const sin = { token: false, pausa: false, anotar: false };
     expect(ids(seccionesDe(sin))).toEqual(ids(SECCIONES_ESTACION).filter((id) => !["token", "pausa", "anotar"].includes(id)));
     expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "servicio", "cultivo"]);
-    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "nombre", "instalacion", "funciones", "plazas", "quitar"]);
+    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "nombre", "quitar"]);
     // Un grupo que se queda sin secciones no se pinta.
     expect(gruposDe({ pausa: false, servicio: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
     expect(gruposDe().map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
@@ -148,8 +148,9 @@ describe("lista de secciones", () => {
       { id: "composicion", titulo: "Placa y composición", href: "/estaciones/7/composicion" },
       { id: "registro", titulo: "Registro", href: "/estaciones/7/registro" },
     ]);
-    // Lo que no se mira a diario en «Placa y composición» va plegado; lo de arriba, no.
-    expect([...SECCIONES_PLEGADAS]).toEqual(["piezas", "cambios", "correccion", "consumo", "esquema", "placa", "salud"]);
+    // Lo que no se mira a diario va plegado: la instalación en «Configuración» y, en «Placa y
+    // composición», todo menos las salidas y los sensores.
+    expect([...SECCIONES_PLEGADAS]).toEqual(["instalacion", "piezas", "cambios", "correccion", "consumo", "esquema", "placa", "salud"]);
     expect(SECCIONES_PLEGADAS.has("salidas")).toBe(false);
   });
 
@@ -322,9 +323,8 @@ describe("panel contra el simulador", () => {
   it("Diagnóstico: la identidad de la placa, las medidas derivadas y el pie de diagnóstico", async () => {
     const html = await panel({}, "diagnostico");
     expect(secciones(html)).toEqual(["diagnostico"]);
-    expect(html).toMatch(
-      /<nav class="migas"[^>]*><ol><li><a href="\/estaciones">Estaciones<\/a><\/li><li><a href="\/estaciones\/\d+">caja1<\/a><\/li><li><span aria-current="page">Diagnóstico<\/span><\/li><\/ol><\/nav>/,
-    );
+    // Sin migas: la cabecera de la estación, con sus pestañas, ya dice dónde se está.
+    expect(html).not.toContain('class="migas"');
     const diagnostico = /<section id="diagnostico"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     expect(diagnostico).toContain("<h2>Diagnóstico</h2>");
     // Identidad: dirección, MAC, firmware y origen.
@@ -529,14 +529,10 @@ describe("panel contra el simulador", () => {
     expect([...html.matchAll(/<div class="grupo-estacion" data-grupo="([^"]+)"/g)].map((m) => m[1])).toEqual(
       PAGINAS_ESTACION.flatMap((p) => GRUPOS_ESTACION.filter((g) => p.grupos.includes(g.id)).map((g) => g.id)),
     );
-    expect([...html.matchAll(/<p class="titulo-grupo"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual([
-      "Acciones",
-      "Mantenimiento",
-      "Configuración",
-      "Zona de peligro",
-      "Placa y composición",
-      "Registro",
-    ]);
+    // El que se llama como su subsección («Configuración» bajo la pestaña «Configuración») no lo
+    // repite a la vista: lo lleva solo para los lectores de pantalla.
+    expect([...html.matchAll(/<p class="titulo-grupo"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Acciones", "Zona de peligro"]);
+    expect(html).toContain('data-grupo="configuracion" role="group" aria-label="Configuración"');
     // «Quitar» está en Configuración, en la zona de peligro.
     const quitar = /<section id="quitar">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     expect(quitar).toContain(`href="/estaciones/${estacion.id}/quitar"`);
@@ -550,15 +546,10 @@ describe("panel contra el simulador", () => {
     expect(html).not.toContain('href="#anotar"');
   });
 
-  it("migas «Estaciones › caja1» y título de pestaña con el nombre, también en eventos y quitar", async () => {
-    const html = await panel();
-    expect(html).toMatch(
-      /<nav class="migas"[^>]*><ol><li><a href="\/estaciones">Estaciones<\/a><\/li><li><span aria-current="page">caja1<\/span><\/li><\/ol><\/nav>/,
-    );
-    // En las demás subpáginas, la estación es un enlace y detrás va la subpágina.
-    expect(await panel({}, "historico")).toMatch(
-      /<nav class="migas"[^>]*><ol><li><a href="\/estaciones">Estaciones<\/a><\/li><li><a href="\/estaciones\/\d+">caja1<\/a><\/li><li><span aria-current="page">Histórico<\/span><\/li><\/ol><\/nav>/,
-    );
+  it("sin migas, y título de pestaña con el nombre, también en eventos y quitar", async () => {
+    // Sin migas en ninguna subsección: la cabecera, con el nombre y las pestañas, ya dice dónde se está.
+    expect(await panel()).not.toContain('class="migas"');
+    expect(await panel({}, "historico")).not.toContain('class="migas"');
     const params = Promise.resolve({ id: String(estacion.id) });
     const { generateMetadata } = await import("@/app/estaciones/[id]/page");
     expect(await generateMetadata({ params })).toEqual({ title: "caja1 · Estaciones" });
@@ -572,8 +563,11 @@ describe("panel contra el simulador", () => {
     expect(await eventos.generateMetadata({ params })).toEqual({ title: "Eventos · caja1 · Estaciones" });
     const paginaEventos = renderToStaticMarkup(
       (await eventos.default({ params, searchParams: Promise.resolve({}) })) as ReactNode,
-    ).replace(/<[^>]+>/g, "|");
-    expect(paginaEventos).toMatch(/Estaciones\|+caja1\|+Eventos\|/);
+    );
+    // Sin migas: la cabecera de la estación con «Registro» marcada lleva de vuelta.
+    expect(paginaEventos).not.toContain('class="migas"');
+    expect(paginaEventos).toContain("<h1>Eventos de caja1</h1>");
+    expect(paginaEventos).toMatch(/<li data-pestana="registro"><a[^>]*aria-current="page"/);
 
     const quitar = await import("@/app/estaciones/[id]/quitar/page");
     expect(await quitar.generateMetadata({ params })).toEqual({ title: "Quitar · caja1 · Estaciones" });

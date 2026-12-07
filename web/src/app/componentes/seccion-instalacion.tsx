@@ -119,8 +119,11 @@ export function SeccionInstalacion({
   return (
     <Seccion id="instalacion" titulo="Ajustes de la instalación">
       <div className="consignas">
+        {/* El enlace a «Placa y composición» va primero: dice dónde está lo que antes vivía aquí. El
+            formulario de polaridad de los firmwares sin `composicion`, detrás de los ajustes. */}
+        {conComposicion ? contenidoPolaridad : null}
         {contenidoAjustes}
-        {contenidoPolaridad}
+        {conComposicion ? null : contenidoPolaridad}
         {contenidoCalibracion}
       </div>
     </Seccion>

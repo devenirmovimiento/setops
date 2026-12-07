@@ -1,0 +1,59 @@
+"use client";
+
+// El desplegable de la vista en la barra lateral (web/README.md, «Vistas»): qué vista usa
+// este navegador y el enlace a «Gestionar vistas». Es un formulario GET a /vistas/usar, que
+// deja la cookie y vuelve a la página: funciona sin JavaScript (con el botón «Usar») y en la
+// demo. Con JavaScript cambia al elegir y el botón no hace falta. La página de vuelta se lee
+// aquí y no en el layout, que no se vuelve a pintar al cambiar de página.
+
+import { usePathname, useSearchParams } from "next/navigation";
+import { useId, useSyncExternalStore } from "react";
+import type { VistaGuardada } from "@/lib/vistas-claves";
+import Link from "./enlace";
+
+const nada = () => () => {};
+
+export function SelectorVista({ vistas, actual, volverInicial }: { vistas: readonly Pick<VistaGuardada, "id" | "nombre">[]; actual: number; volverInicial: string }) {
+  const ruta = usePathname();
+  const busqueda = useSearchParams();
+  const id = useId();
+  // En el servidor (y sin JavaScript), `false`: sale el botón «Usar»; ya en el navegador, cambia al elegir.
+  const conJs = useSyncExternalStore(
+    nada,
+    () => true,
+    () => false,
+  );
+  const q = busqueda?.toString() ?? "";
+  const volver = ruta ? `${ruta}${q ? `?${q}` : ""}` : volverInicial;
+  return (
+    <form method="get" action="/vistas/usar" className="selector-vista" data-selector-vista>
+      <label htmlFor={id} className="selector-vista-etiqueta">
+        Vista
+      </label>
+      <div className="selector-vista-fila">
+        <select
+          id={id}
+          name="id"
+          defaultValue={String(actual)}
+          key={actual}
+          onChange={(e) => (conJs ? e.currentTarget.form?.requestSubmit() : undefined)}
+        >
+          {vistas.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.nombre}
+            </option>
+          ))}
+        </select>
+        <input type="hidden" name="volver" value={volver} />
+        {conJs ? null : (
+          <button type="submit" className="secundario pequeno">
+            Usar
+          </button>
+        )}
+      </div>
+      <Link href="/sistema/vistas" className="selector-vista-gestionar" data-gestionar-vistas>
+        Gestionar vistas
+      </Link>
+    </form>
+  );
+}

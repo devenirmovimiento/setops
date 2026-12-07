@@ -11,6 +11,38 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Web 0.3.0 — 2026-12-07
 
+- **Vistas: qué partes de la web se ven.** Cada sección y subsección lleva «Editar vista» en su
+  cabecera: en ese modo (`?editar-vista=1`, funciona sin JavaScript) cada sección enseña sus
+  casillas «Sección», «Datos» y «Explicación», cada pestaña y cada entrada de la barra la suya, y
+  lo oculto sale rayado para poder volver a enseñarlo; fuera de él, lo oculto no se pinta (ni se
+  calcula). Lo que se oculta vale por patrón de página: quitar la explicación de «Plazas» en la
+  configuración de una estación la quita en todas. Hay dos vistas de fábrica, «Todo» (lo enseña
+  todo y no se edita) y «Por defecto» (la que se usa si el navegador no ha elegido otra), y se
+  pueden crear, renombrar, duplicar y borrar más en Sistema › Vistas (`/sistema/vistas`). Las
+  vistas son de la web (migración 41, tablas `vistas` y `vistas_ocultos`) y se ven desde
+  cualquier dispositivo; cada navegador recuerda la suya (cookie `setops_vista_activa`) y se
+  cambia con el desplegable de la barra lateral, que en la demo también funciona (es un GET).
+  Las secciones de todas las páginas pasan por el componente compartido `Seccion`, con su
+  explicación (`ayuda`) aparte de sus datos.
+- **Especies y recetas, en una sola página.** Las pestañas «Recetas» y «Especies» de Cultivos
+  se juntan en «Especies y recetas» (`/recetas`): cada especie, plegada, con su ficha y debajo
+  sus recetas (la predefinida y las propias que usan su perfil de fructificación), cada una con
+  «Empezar un cultivo» y «Crear una receta a partir de esta». Un índice arriba dice cuántas
+  recetas tiene cada especie; se abren solas las que tienen recetas propias. Las propias con
+  perfiles propios van en «Recetas sin especie», y «Nueva receta» sigue en el panel derecho.
+  `/especies` redirige a `/recetas`, y sus anclas (`/especies#girgola`) llevan a la especie.
+- **Sin migas de pan.** Las páginas ya no llevan la línea «Cultivos › Gírgola otoño» encima de
+  la cabecera: dónde estás lo dicen la barra, la cabecera con su pestaña marcada y el título de
+  la pestaña del navegador (el de una acción rápida dice ahora cuál es).
+- **«Configuración» y «Placa y composición» de una estación, más claras.** Sin migas también en
+  sus subsecciones; sus páginas de eventos, quitar, etiqueta y armado llevan la cabecera de la
+  estación con la pestaña de la que cuelgan marcada. Configuración va en una columna, de lo que
+  más se toca a lo que se pone una vez (consignas; luz, aire y bomba; plazas; instalación,
+  ahora plegada; nombre y token), y en el móvil ya no se sale de la pantalla por el desplegable
+  de perfiles. Placa y composición va a todo el ancho: la tabla de salidas ya no se corta ni
+  estira las filas, el esquema se ve entero, en el móvil salidas y sensores van en fichas, y el
+  formulario pone una ficha por salida, titulada y en columnas, con «Qué la conmuta». El
+  supuesto del esquema ya no manda a «Configuración → Instalación» a declarar los conmutadores.
 - **«Lo último» se puede marcar como visto.** En el panel de inicio, cada entrada lleva
   «Marcar como visto» y la sección «Marcar todo como visto»: lo visto deja de salir y entra lo
   siguiente. Se guarda en la base (es de la web, no del navegador); en `/actividad` todo sigue

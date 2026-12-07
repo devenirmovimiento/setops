@@ -5,8 +5,10 @@ import { listarEventos, type GravedadEvento } from "@/lib/eventos";
 import { leerEstadoTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { ListaEventos, OPCIONES_TABLA_EVENTOS, columnasEventos } from "../../../componentes/lista-eventos";
-import { Migas } from "../../../componentes/migas";
-import { Vacio } from "@/app/componentes/compartidos";
+import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
+import { pestanasEstacion } from "@/lib/secciones-estacion";
+import { Seccion, Vacio } from "@/app/componentes/compartidos";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +34,8 @@ export default async function EventosEstacion({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const { id } = await params;
   const parametros = await searchParams;
   const estacion = estacionPedida(id);
@@ -49,16 +53,16 @@ export default async function EventosEstacion({
 
   return (
     <>
-      <Migas
-        niveles={[
-          { texto: "Estaciones", href: "/estaciones" },
-          { texto: estacion.nombre, href: `/estaciones/${estacion.id}` },
-          { texto: "Eventos" },
-        ]}
+      {/* Sin migas: la cabecera de la estación, con «Registro» marcada, lleva de vuelta. */}
+      <CabeceraSeccion
+        className="cabecera-estacion"
+        titulo={`Eventos de ${estacion.nombre}`}
+        pestanas={pestanasEstacion(estacion.id)}
+        actual="registro"
+        etiqueta="Subsecciones de la estación"
       />
 
-      <section>
-        <h1>Eventos de {estacion.nombre}</h1>
+      <Seccion id="eventos" titulo="Eventos" tituloSoloLector>
         {sinFiltrar === 0 ? (
           <Vacio>
             Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios y los cambios
@@ -78,7 +82,7 @@ export default async function EventosEstacion({
             />
           </>
         )}
-      </section>
+      </Seccion>
     </>
   );
 }
