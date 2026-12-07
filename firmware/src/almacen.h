@@ -29,11 +29,16 @@ uint8_t leer_polaridad();
 // Guarda y relee para comprobar. No escribe si ya es la guardada.
 bool guardar_polaridad(uint8_t activas_bajo);
 
-// Qué conmuta cada salida (composicion.h), en su propia clave. La primera vez que arranca un
-// firmware con composición (0.21.0) la deduce de la polaridad y de la potencia del
-// ventilador sin cambiar ningún nivel de pin, y la deja escrita; desde entonces manda lo
-// guardado. Se lee en setup() antes de configurar los pines, con la polaridad ya leída.
-setops::Composicion leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct);
+// La composición de la estación (composicion.h: salidas, qué las conmuta, sus pines y los de
+// los sensores), en su propia clave. La primera vez que arranca un firmware con composición
+// (0.21.0) la deduce de la polaridad y de la potencia del ventilador sin cambiar ningún nivel
+// de pin, con los pines de fábrica de config.h, y la deja escrita; desde entonces manda lo
+// guardado. Si lo guardado no se entiende, la misma deducción sin salidas añadidas y
+// `invalida` (no se sobrescribe). Se lee en setup() antes de configurar los pines, con la
+// polaridad ya leída.
+setops::ComposicionArranque leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct);
+// Los pines de fábrica de config.h.
+setops::PinesFabrica pines_de_fabrica();
 // Guarda y relee para comprobar. No escribe si ya es la guardada.
 bool guardar_composicion(const setops::Composicion& composicion);
 

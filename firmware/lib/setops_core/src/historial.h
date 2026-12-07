@@ -8,6 +8,9 @@
 #include <stdint.h>
 
 #include <string>
+#include <vector>
+
+#include "funcion.h"
 
 namespace setops {
 
@@ -17,13 +20,15 @@ constexpr size_t CAPACIDAD_HISTORIAL = 1440;
 // Muestras por respuesta de GET /api/historial, como mucho. Con la fila más larga posible
 // (FILA_HISTORIAL_MAXIMA) el cuerpo no pasa de RESPUESTA_HISTORIAL_MAXIMA.
 constexpr size_t LIMITE_HISTORIAL = 240;
-constexpr size_t FILA_HISTORIAL_MAXIMA = 56;
+// 56 con las cuatro salidas de siempre y 5 más («,0.55») por cada añadida.
+constexpr size_t FILA_HISTORIAL_MAXIMA = 56 + 5 * MAX_EXTRAS;
 constexpr size_t RESPUESTA_HISTORIAL_MAXIMA = 512 + LIMITE_HISTORIAL * FILA_HISTORIAL_MAXIMA;
 
 // Una muestra: lo que pasó en el minuto que termina en `uptime_s`. Temperatura, humedad
 // y CO2 son la media de las lecturas válidas de ese minuto (las que usa el lazo: T y HR
 // del SHT45, CO2 del SCD40); lo que no se pudo medir en todo el minuto no se tiene. De
-// cada actuador, la fracción del minuto que estuvo encendido, de 0 a 1.
+// cada actuador, la fracción del minuto que estuvo encendido, de 0 a 1; las salidas añadidas
+// van en `extras`, en el orden de la composición del arranque.
 struct MuestraHistorial {
   uint32_t uptime_s = 0;
   bool hay_temperatura = false;
@@ -36,12 +41,13 @@ struct MuestraHistorial {
   double atomizador_b = 0;
   double ventilador = 0;
   double calentador = 0;
+  double extras[MAX_EXTRAS] = {};
 };
 
 // Búfer circular de CAPACIDAD_HISTORIAL muestras en memoria estática (sin `new`): cada
-// una ocupa 16 bytes en enteros escalados (décimas de grado y de punto de humedad, ppm
-// y tantos por ciento), así que todo el historial son 22,5 KiB. Lleno, cada muestra
-// nueva pisa la más vieja.
+// una ocupa 20 bytes en enteros escalados (décimas de grado y de punto de humedad, ppm
+// y tantos por ciento de cada una de las MAX_SALIDAS salidas), así que todo el historial
+// son 28,1 KiB. Lleno, cada muestra nueva pisa la más vieja.
 class Historial {
  public:
   // Guarda la muestra con la resolución del búfer. Una que no sea posterior a la última
@@ -60,9 +66,10 @@ class Historial {
     int16_t temperatura_decimas;  // INT16_MIN = sin dato
     uint16_t humedad_decimas;     // UINT16_MAX = sin dato
     uint16_t co2_ppm;             // UINT16_MAX = sin dato
-    uint8_t encendido_pct[4];     // atomizador A, atomizador B, ventilador y calentador
+    // Atomizador A, atomizador B, ventilador, calentador y las añadidas.
+    uint8_t encendido_pct[MAX_SALIDAS];
   };
-  static_assert(sizeof(Empaquetada) <= 16, "cada muestra del historial cabe en 16 bytes");
+  static_assert(sizeof(Empaquetada) <= 20, "cada muestra del historial cabe en 20 bytes");
 
   const Empaquetada& en(size_t i) const { return datos_[(inicio_ + i) % CAPACIDAD_HISTORIAL]; }
 
@@ -74,11 +81,13 @@ class Historial {
 // El cuerpo de GET /api/historial: hasta `limite` muestras (nunca más de
 // LIMITE_HISTORIAL) desde la primera con `uptime_s >= desde_s`, en orden, como filas
 // `[uptime_s, temperatura_c, humedad_pct, co2_ppm, atomizador_a, atomizador_b,
-// ventilador, calentador]`, y `siguiente_s` con el `uptime_s` de la primera que no cupo
-// (o `null`). `uptime_s` es el de la estación ahora. Se escribe a mano, sin
-// JsonDocument, para que la respuesta ocupe solo su texto.
+// ventilador, calentador, <extras...>]`, y `siguiente_s` con el `uptime_s` de la primera que
+// no cupo (o `null`). `extras` son los ids de las salidas añadidas, en su orden (como mucho
+// MAX_EXTRAS): una columna más por cada una. `uptime_s` es el de la estación ahora. Se
+// escribe a mano, sin JsonDocument, para que la respuesta ocupe solo su texto.
 std::string serializar_historial(const Historial& historial, uint32_t uptime_s, uint32_t desde_s,
-                                 size_t limite);
+                                 size_t limite,
+                                 const std::vector<std::string>& extras = {});
 
 // Lo que el lazo ve en un ciclo, para ir haciendo la muestra del minuto.
 struct ObservacionHistorial {
@@ -91,6 +100,7 @@ struct ObservacionHistorial {
   bool atomizador_b = false;
   bool ventilador = false;
   bool calentador = false;
+  bool extras[MAX_EXTRAS] = {};
 };
 
 // Junta las observaciones de cada minuto del reloj de la estación (0-60 s, 60-120 s...) y
@@ -114,7 +124,7 @@ class MinutoHistorial {
   uint64_t anterior_ms_ = 0;
   ObservacionHistorial anterior_;
   uint32_t observado_ms_ = 0;
-  uint32_t encendido_ms_[4] = {0, 0, 0, 0};
+  uint32_t encendido_ms_[MAX_SALIDAS] = {};
   double suma_temperatura_ = 0;
   double suma_humedad_ = 0;
   uint32_t lecturas_sht45_ = 0;

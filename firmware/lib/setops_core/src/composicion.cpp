@@ -1,5 +1,7 @@
 #include "composicion.h"
 
+#include <cmath>
+
 #include "polaridad.h"
 #include "ventilador.h"
 
@@ -7,13 +9,71 @@ namespace setops {
 
 namespace {
 
-constexpr int VERSION_NVS = 1;
+constexpr int VERSION_NVS = 2;
 constexpr const char* CAMPO_SALIDAS = "salidas";
+constexpr const char* CAMPO_SENSORES = "sensores";
+constexpr const char* CAMPO_I2C = "i2c";
 constexpr const char* CAMPO_CONMUTADORES = "conmutadores";
+constexpr const char* CAMPO_FIJAS = "fijas";
+constexpr const char* CAMPO_EXTRAS = "extras";
 constexpr const char* CAMPO_CONMUTADOR = "conmutador";
 constexpr const char* CAMPO_ACTIVO_BAJO = "activo_bajo";
-constexpr const char* MOTIVO_CONMUTADOR =
-    "debe ser sin_declarar, mosfet, rele o ssr";
+constexpr const char* CAMPO_FUNCION = "funcion";
+constexpr const char* CAMPO_PIN = "pin";
+constexpr const char* CAMPO_PIN_PULSO = "pin_pulso";
+constexpr const char* CAMPO_INSTALADA = "instalada";
+constexpr const char* MOTIVO_CONMUTADOR = "debe ser sin_declarar, mosfet, rele o ssr";
+constexpr const char* MOTIVO_ID =
+    "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin "
+    "repetir el de otra salida ni usar un nombre de la API (sht45, scd40, bus, deposito, "
+    "sustrato, composicion, hora, rellenado ni las columnas del historial)";
+
+// Nombres que ya usa la API: sensores de `fallos` en /api/estado y columnas del historial.
+const char* const IDS_PROHIBIDOS[] = {"sht45",      "scd40",         "bus",        "deposito",
+                                      "sustrato",   "composicion",   "hora",       "rellenado",
+                                      "uptime_s",   "temperatura_c", "humedad_pct", "co2_ppm"};
+
+// Un número entero de JSON (no un booleano ni un decimal).
+bool entero_json(JsonVariantConst valor, int& resultado) {
+  if (valor.is<bool>() || !valor.is<double>()) return false;
+  double numero = valor.as<double>();
+  if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) return false;
+  if (numero < -1000 || numero > 1000) return false;
+  resultado = static_cast<int>(std::lround(numero));
+  return true;
+}
+
+void salida_fija(Composicion& c, int i, int pin, int pulso) {
+  SalidaConfigurada& s = c.salidas[i];
+  s = SalidaConfigurada();
+  s.id = IDS_SALIDAS_FIJAS[i];
+  s.funcion = FUNCIONES_FIJAS[i];
+  s.pin = pin;
+  s.pin_pulso = pulso;
+}
+
+// La migración de la decisión 3: no cambia ningún nivel de pin ni si el ventilador se regula.
+void deducir_conmutadores(Composicion& c, uint8_t activas_bajo, int ventilador_potencia_pct) {
+  for (int i = 0; i < SALIDAS_FIJAS; i++) {
+    Conmutador& conmutador = c.salidas[i].conmutador;
+    if (salida_activa_bajo(activas_bajo, ACTUADORES_FIJOS[i])) {
+      conmutador = Conmutador::Rele;
+    } else if (i == INDICE_VENTILADOR &&
+               ventilador_potencia_pct < VENTILADOR_POTENCIA_MAXIMA_PCT) {
+      conmutador = Conmutador::Mosfet;
+    } else {
+      conmutador = Conmutador::SinDeclarar;
+    }
+  }
+}
+
+int contar_pwm(const Composicion& c, uint8_t activas_bajo) {
+  int cuantas = 0;
+  for (int i = 0; i < c.cuantas; i++) {
+    if (salida_con_pwm(c, activas_bajo, i)) cuantas++;
+  }
+  return cuantas;
+}
 
 }  // namespace
 
@@ -43,32 +103,141 @@ int indice_salida(const std::string& id) {
   return -1;
 }
 
-bool operator==(const Composicion& a, const Composicion& b) {
-  for (int i = 0; i < SALIDAS_FIJAS; i++) {
-    if (a.conmutador[i] != b.conmutador[i]) return false;
+bool id_salida_valido(const std::string& id) {
+  if (id.size() < 2 || id.size() > 16) return false;
+  if (id[0] < 'a' || id[0] > 'z') return false;
+  for (char c : id) {
+    bool vale = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+    if (!vale) return false;
+  }
+  if (indice_salida(id) >= 0) return false;
+  for (const char* prohibido : IDS_PROHIBIDOS) {
+    if (id == prohibido) return false;
   }
   return true;
 }
 
-ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string& guardada,
-                                            uint8_t activas_bajo, int ventilador_potencia_pct) {
-  ComposicionArranque arranque;
-  if (hay_guardada && composicion_desde_texto(guardada, arranque.composicion)) {
-    arranque.guardar = false;
-    return arranque;
+bool operator==(const SalidaConfigurada& a, const SalidaConfigurada& b) {
+  return a.id == b.id && a.funcion == b.funcion && a.conmutador == b.conmutador &&
+         a.activo_bajo == b.activo_bajo && a.pin == b.pin && a.pin_pulso == b.pin_pulso &&
+         a.instalada == b.instalada;
+}
+
+Composicion::Composicion() {
+  PinesFabrica pines;
+  salida_fija(*this, 0, pines.atomizador_a, pines.pulso_atomizador_a);
+  salida_fija(*this, 1, pines.atomizador_b, pines.pulso_atomizador_b);
+  salida_fija(*this, 2, pines.ventilador, -1);
+  salida_fija(*this, 3, pines.calentador, -1);
+  pin_deposito = pines.deposito;
+  pin_sustrato = pines.sustrato;
+  pin_sda = pines.sda;
+  pin_scl = pines.scl;
+}
+
+bool operator==(const Composicion& a, const Composicion& b) {
+  if (a.cuantas != b.cuantas || a.pin_deposito != b.pin_deposito ||
+      a.pin_sustrato != b.pin_sustrato || a.pin_sda != b.pin_sda || a.pin_scl != b.pin_scl) {
+    return false;
   }
-  Composicion deducida;
-  for (int i = 0; i < SALIDAS_FIJAS; i++) {
-    if (salida_activa_bajo(activas_bajo, ACTUADORES_FIJOS[i])) {
-      deducida.conmutador[i] = Conmutador::Rele;
-    } else if (i == INDICE_VENTILADOR && ventilador_potencia_pct < VENTILADOR_POTENCIA_MAXIMA_PCT) {
-      deducida.conmutador[i] = Conmutador::Mosfet;
+  for (int i = 0; i < a.cuantas && i < MAX_SALIDAS; i++) {
+    if (a.salidas[i] != b.salidas[i]) return false;
+  }
+  return true;
+}
+
+Composicion composicion_de_fabrica(const PinesFabrica& pines) {
+  Composicion c;
+  salida_fija(c, 0, pines.atomizador_a, pines.pulso_atomizador_a);
+  salida_fija(c, 1, pines.atomizador_b, pines.pulso_atomizador_b);
+  salida_fija(c, 2, pines.ventilador, -1);
+  salida_fija(c, 3, pines.calentador, -1);
+  c.pin_deposito = pines.deposito;
+  c.pin_sustrato = pines.sustrato;
+  c.pin_sda = pines.sda;
+  c.pin_scl = pines.scl;
+  return c;
+}
+
+int indice_salida(const Composicion& composicion, const std::string& id) {
+  for (int i = 0; i < composicion.cuantas && i < MAX_SALIDAS; i++) {
+    if (composicion.salidas[i].id == id) return i;
+  }
+  return -1;
+}
+
+bool salida_activa_bajo(const Composicion& composicion, uint8_t activas_bajo, int i) {
+  if (i < 0 || i >= composicion.cuantas) return false;
+  if (i < SALIDAS_FIJAS) return salida_activa_bajo(activas_bajo, ACTUADORES_FIJOS[i]);
+  return composicion.salidas[i].activo_bajo;
+}
+
+bool salida_con_pwm(const Composicion& composicion, uint8_t activas_bajo, int i) {
+  if (i < 0 || i >= composicion.cuantas) return false;
+  const SalidaConfigurada& s = composicion.salidas[i];
+  return s.funcion == Funcion::Extraccion &&
+         admite_pwm(s.conmutador, salida_activa_bajo(composicion, activas_bajo, i));
+}
+
+std::vector<UsoPin> usos_pin(const Composicion& composicion) {
+  std::vector<UsoPin> usos;
+  for (int i = 0; i < composicion.cuantas && i < MAX_SALIDAS; i++) {
+    const SalidaConfigurada& s = composicion.salidas[i];
+    std::string campo = std::string(CAMPO_SALIDAS) + "." + s.id + ".";
+    usos.push_back({campo + CAMPO_PIN, s.pin});
+    if (s.pin_pulso >= 0) usos.push_back({campo + CAMPO_PIN_PULSO, s.pin_pulso});
+  }
+  usos.push_back({"sensores.deposito.pin", composicion.pin_deposito});
+  usos.push_back({"sensores.sustrato.pin", composicion.pin_sustrato});
+  usos.push_back({"i2c.sda", composicion.pin_sda});
+  usos.push_back({"i2c.scl", composicion.pin_scl});
+  return usos;
+}
+
+bool validar_composicion(const Composicion& composicion, std::vector<DetalleError>& errores) {
+  size_t antes = errores.size();
+  if (composicion.cuantas < SALIDAS_FIJAS || composicion.cuantas > MAX_SALIDAS) {
+    errores.push_back({CAMPO_SALIDAS, "debe haber entre " + std::to_string(SALIDAS_FIJAS) +
+                                          " y " + std::to_string(MAX_SALIDAS) + " salidas"});
+    return false;
+  }
+  for (int i = 0; i < composicion.cuantas; i++) {
+    const SalidaConfigurada& s = composicion.salidas[i];
+    std::string campo = std::string(CAMPO_SALIDAS) + "." + s.id;
+    if (i < SALIDAS_FIJAS) {
+      if (s.id != IDS_SALIDAS_FIJAS[i] || s.funcion != FUNCIONES_FIJAS[i]) {
+        errores.push_back({campo, "las cuatro salidas de siempre van primero y con su función"});
+      }
     } else {
-      deducida.conmutador[i] = Conmutador::SinDeclarar;
+      if (!id_salida_valido(s.id)) errores.push_back({campo, MOTIVO_ID});
+      for (int j = SALIDAS_FIJAS; j < i; j++) {
+        if (composicion.salidas[j].id == s.id) errores.push_back({campo, "id repetido"});
+      }
+      if (!funcion_soportada(s.funcion)) {
+        errores.push_back({campo + "." + CAMPO_FUNCION,
+                           std::string("las salidas de ") + id_funcion(s.funcion) +
+                               " llegan en una versión posterior del firmware"});
+      }
+    }
+    if (s.pin_pulso >= 0 && s.funcion != Funcion::Humedad) {
+      errores.push_back({campo + "." + CAMPO_PIN_PULSO, "solo lo llevan las salidas de humedad"});
     }
   }
-  arranque.composicion = deducida;
-  arranque.guardar = true;
+  validar_usos_pin(usos_pin(composicion), errores);
+  return errores.size() == antes;
+}
+
+ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string& guardada,
+                                            uint8_t activas_bajo, int ventilador_potencia_pct,
+                                            const PinesFabrica& fabrica) {
+  ComposicionArranque arranque;
+  if (hay_guardada && composicion_desde_texto(guardada, arranque.composicion, fabrica)) {
+    return arranque;
+  }
+  arranque.composicion = composicion_de_fabrica(fabrica);
+  deducir_conmutadores(arranque.composicion, activas_bajo, ventilador_potencia_pct);
+  arranque.guardar = !hay_guardada;
+  arranque.invalida = hay_guardada;
   return arranque;
 }
 
@@ -76,81 +245,331 @@ std::string serializar_composicion(const Composicion& composicion) {
   JsonDocument documento;
   documento["v"] = VERSION_NVS;
   JsonObject conmutadores = documento[CAMPO_CONMUTADORES].to<JsonObject>();
+  JsonObject fijas = documento[CAMPO_FIJAS].to<JsonObject>();
   for (int i = 0; i < SALIDAS_FIJAS; i++) {
-    conmutadores[IDS_SALIDAS_FIJAS[i]] = id_conmutador(composicion.conmutador[i]);
+    const SalidaConfigurada& s = composicion.salidas[i];
+    conmutadores[IDS_SALIDAS_FIJAS[i]] = id_conmutador(s.conmutador);
+    JsonObject fija = fijas[IDS_SALIDAS_FIJAS[i]].to<JsonObject>();
+    fija["pin"] = s.pin;
+    fija["pulso"] = s.pin_pulso;
   }
+  JsonArray extras = documento[CAMPO_EXTRAS].to<JsonArray>();
+  for (int i = SALIDAS_FIJAS; i < composicion.cuantas && i < MAX_SALIDAS; i++) {
+    const SalidaConfigurada& s = composicion.salidas[i];
+    JsonObject extra = extras.add<JsonObject>();
+    extra["id"] = s.id;
+    extra["funcion"] = id_funcion(s.funcion);
+    extra["conmutador"] = id_conmutador(s.conmutador);
+    extra["activo_bajo"] = s.activo_bajo;
+    extra["pin"] = s.pin;
+    extra["pulso"] = s.pin_pulso;
+    extra["instalada"] = s.instalada;
+  }
+  JsonObject sensores = documento[CAMPO_SENSORES].to<JsonObject>();
+  sensores["deposito"] = composicion.pin_deposito;
+  sensores["sustrato"] = composicion.pin_sustrato;
+  sensores["sda"] = composicion.pin_sda;
+  sensores["scl"] = composicion.pin_scl;
   std::string texto;
   serializeJson(documento, texto);
   return texto;
 }
 
-bool composicion_desde_texto(const std::string& texto, Composicion& resultado) {
+bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
+                             const PinesFabrica& fabrica) {
   JsonDocument documento;
   if (deserializeJson(documento, texto) || !documento.is<JsonObjectConst>()) return false;
   JsonVariantConst conmutadores = documento[CAMPO_CONMUTADORES];
   if (!conmutadores.is<JsonObjectConst>()) return false;
-  Composicion leida;
+  Composicion leida = composicion_de_fabrica(fabrica);
   for (JsonPairConst par : conmutadores.as<JsonObjectConst>()) {
     int i = indice_salida(par.key().c_str());
     // Una salida de un firmware posterior: no es de las que este conoce.
     if (i < 0) continue;
     if (!par.value().is<const char*>()) return false;
-    if (!conmutador_desde_id(par.value().as<const char*>(), leida.conmutador[i])) return false;
+    if (!conmutador_desde_id(par.value().as<const char*>(), leida.salidas[i].conmutador)) {
+      return false;
+    }
   }
+  // Sin `fijas` (la del 0.21.0): los pines de fábrica.
+  JsonVariantConst fijas = documento[CAMPO_FIJAS];
+  if (!fijas.isNull()) {
+    if (!fijas.is<JsonObjectConst>()) return false;
+    for (JsonPairConst par : fijas.as<JsonObjectConst>()) {
+      int i = indice_salida(par.key().c_str());
+      if (i < 0) continue;
+      if (!par.value().is<JsonObjectConst>()) return false;
+      JsonObjectConst fija = par.value().as<JsonObjectConst>();
+      if (!fija["pin"].isNull() && !entero_json(fija["pin"], leida.salidas[i].pin)) return false;
+      if (!fija["pulso"].isNull() && !entero_json(fija["pulso"], leida.salidas[i].pin_pulso)) {
+        return false;
+      }
+      if (leida.salidas[i].pin_pulso < 0) leida.salidas[i].pin_pulso = -1;
+    }
+  }
+  JsonVariantConst extras = documento[CAMPO_EXTRAS];
+  if (!extras.isNull()) {
+    if (!extras.is<JsonArrayConst>()) return false;
+    for (JsonVariantConst valor : extras.as<JsonArrayConst>()) {
+      if (leida.cuantas >= MAX_SALIDAS || !valor.is<JsonObjectConst>()) return false;
+      JsonObjectConst extra = valor.as<JsonObjectConst>();
+      SalidaConfigurada s;
+      if (!extra["id"].is<const char*>()) return false;
+      s.id = extra["id"].as<const char*>();
+      if (!extra["funcion"].is<const char*>() ||
+          !funcion_desde_id(extra["funcion"].as<const char*>(), s.funcion)) {
+        return false;
+      }
+      if (!extra["conmutador"].is<const char*>() ||
+          !conmutador_desde_id(extra["conmutador"].as<const char*>(), s.conmutador)) {
+        return false;
+      }
+      if (!extra["activo_bajo"].is<bool>() || !extra["instalada"].is<bool>()) return false;
+      s.activo_bajo = extra["activo_bajo"].as<bool>();
+      s.instalada = extra["instalada"].as<bool>();
+      if (!entero_json(extra["pin"], s.pin)) return false;
+      if (!extra["pulso"].isNull() && !entero_json(extra["pulso"], s.pin_pulso)) return false;
+      if (s.pin_pulso < 0) s.pin_pulso = -1;
+      leida.salidas[leida.cuantas++] = s;
+    }
+  }
+  JsonVariantConst sensores = documento[CAMPO_SENSORES];
+  if (!sensores.isNull()) {
+    if (!sensores.is<JsonObjectConst>()) return false;
+    struct {
+      const char* nombre;
+      int* pin;
+    } const campos[] = {{"deposito", &leida.pin_deposito},
+                        {"sustrato", &leida.pin_sustrato},
+                        {"sda", &leida.pin_sda},
+                        {"scl", &leida.pin_scl}};
+    for (const auto& campo : campos) {
+      JsonVariantConst valor = sensores[campo.nombre];
+      if (!valor.isNull() && !entero_json(valor, *campo.pin)) return false;
+    }
+  }
+  std::vector<DetalleError> errores;
+  if (!validar_composicion(leida, errores)) return false;
   resultado = leida;
   return true;
 }
+
+namespace {
+
+// Lee un pin de la API: un entero de 0 a 39 (si vale para lo que se quiere lo dice
+// validar_composicion()). `admite_null` para `pin_pulso`, donde null es «sin pulso».
+bool leer_pin(JsonVariantConst valor, const std::string& ruta, bool admite_null, int& pin,
+              std::vector<DetalleError>& errores) {
+  if (admite_null && valor.isNull()) {
+    pin = -1;
+    return true;
+  }
+  int leido = -1;
+  if (!entero_json(valor, leido) || leido < 0 || leido > 39) {
+    errores.push_back({ruta, admite_null ? "debe ser un GPIO (0 a 39) o null"
+                                         : "debe ser un GPIO (0 a 39)"});
+    return false;
+  }
+  pin = leido;
+  return true;
+}
+
+void leer_bool(JsonVariantConst valor, const std::string& ruta, bool& destino,
+               std::vector<DetalleError>& errores) {
+  if (!valor.is<bool>()) {
+    errores.push_back({ruta, "debe ser true o false"});
+    return;
+  }
+  destino = valor.as<bool>();
+}
+
+// Los datos de una salida, existente o nueva. `fija` para las cuatro de siempre.
+void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectConst datos,
+                     const std::string& campo, uint8_t& mascara,
+                     std::vector<DetalleError>& errores) {
+  bool fija = indice < SALIDAS_FIJAS;
+  bool hay_funcion = false;
+  bool hay_pin = false;
+  for (JsonPairConst dato : datos) {
+    std::string nombre = dato.key().c_str();
+    std::string ruta = campo + "." + nombre;
+    JsonVariantConst valor = dato.value();
+    if (nombre == CAMPO_CONMUTADOR) {
+      if (!valor.is<const char*>() || !conmutador_desde_id(valor.as<const char*>(), s.conmutador)) {
+        errores.push_back({ruta, MOTIVO_CONMUTADOR});
+      }
+    } else if (nombre == CAMPO_ACTIVO_BAJO) {
+      bool bajo = false;
+      size_t antes = errores.size();
+      leer_bool(valor, ruta, bajo, errores);
+      if (errores.size() != antes) continue;
+      if (fija) {
+        uint8_t bit = bit_salida(ACTUADORES_FIJOS[indice]);
+        mascara = bajo ? (mascara | bit) : (mascara & ~bit);
+      } else {
+        s.activo_bajo = bajo;
+      }
+    } else if (nombre == CAMPO_PIN) {
+      hay_pin = true;
+      leer_pin(valor, ruta, false, s.pin, errores);
+    } else if (nombre == CAMPO_PIN_PULSO) {
+      leer_pin(valor, ruta, true, s.pin_pulso, errores);
+    } else if (nombre == CAMPO_FUNCION) {
+      hay_funcion = true;
+      Funcion funcion = Funcion::Humedad;
+      if (!valor.is<const char*>() || !funcion_desde_id(valor.as<const char*>(), funcion)) {
+        errores.push_back({ruta, "debe ser humedad, extraccion o calor"});
+      } else if (!nueva && funcion != s.funcion) {
+        errores.push_back({ruta, "la función de una salida no cambia: quítala y crea otra"});
+      } else if (!funcion_soportada(funcion)) {
+        errores.push_back({ruta, std::string("las salidas de ") + id_funcion(funcion) +
+                                     " llegan en una versión posterior del firmware"});
+      } else {
+        s.funcion = funcion;
+      }
+    } else if (nombre == CAMPO_INSTALADA) {
+      if (fija) {
+        errores.push_back({ruta, indice == INDICE_CALENTADOR
+                                     ? "se cambia con calentador_instalado en /api/ajustes"
+                                     : "las cuatro salidas de siempre están siempre instaladas"});
+      } else {
+        leer_bool(valor, ruta, s.instalada, errores);
+      }
+    } else {
+      errores.push_back({ruta, "campo desconocido"});
+    }
+  }
+  if (nueva && !hay_funcion) errores.push_back({campo + "." + CAMPO_FUNCION, "falta"});
+  if (nueva && !hay_pin) errores.push_back({campo + "." + CAMPO_PIN, "falta"});
+}
+
+void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<DetalleError>& errores) {
+  if (!sensores.is<JsonObjectConst>()) {
+    errores.push_back({CAMPO_SENSORES, "debe ser un objeto"});
+    return;
+  }
+  for (JsonPairConst par : sensores.as<JsonObjectConst>()) {
+    std::string nombre = par.key().c_str();
+    std::string campo = std::string(CAMPO_SENSORES) + "." + nombre;
+    int* pin = nombre == "deposito" ? &c.pin_deposito
+               : nombre == "sustrato" ? &c.pin_sustrato
+                                      : nullptr;
+    if (pin == nullptr) {
+      errores.push_back({campo, "sensor desconocido: deposito o sustrato"});
+      continue;
+    }
+    if (!par.value().is<JsonObjectConst>()) {
+      errores.push_back({campo, "debe ser un objeto"});
+      continue;
+    }
+    for (JsonPairConst dato : par.value().as<JsonObjectConst>()) {
+      std::string ruta = campo + "." + dato.key().c_str();
+      if (std::string(dato.key().c_str()) == CAMPO_PIN) {
+        leer_pin(dato.value(), ruta, false, *pin, errores);
+      } else {
+        errores.push_back({ruta, "campo desconocido"});
+      }
+    }
+  }
+}
+
+void combinar_i2c(Composicion& c, JsonVariantConst i2c, std::vector<DetalleError>& errores) {
+  if (!i2c.is<JsonObjectConst>()) {
+    errores.push_back({CAMPO_I2C, "debe ser un objeto"});
+    return;
+  }
+  for (JsonPairConst par : i2c.as<JsonObjectConst>()) {
+    std::string nombre = par.key().c_str();
+    std::string ruta = std::string(CAMPO_I2C) + "." + nombre;
+    if (nombre == "sda") {
+      leer_pin(par.value(), ruta, false, c.pin_sda, errores);
+    } else if (nombre == "scl") {
+      leer_pin(par.value(), ruta, false, c.pin_scl, errores);
+    } else {
+      errores.push_back({ruta, "campo desconocido"});
+    }
+  }
+}
+
+}  // namespace
 
 bool combinar_composicion(const Composicion& actual, uint8_t activas_bajo_actual,
                           JsonObjectConst cambios, Composicion& composicion,
                           uint8_t& activas_bajo, std::vector<DetalleError>& errores) {
   Composicion nueva = actual;
   uint8_t mascara = activas_bajo_actual;
+  size_t antes = errores.size();
+  bool hay_algo = false;
   for (JsonPairConst par : cambios) {
-    if (std::string(par.key().c_str()) != CAMPO_SALIDAS) {
-      errores.push_back({par.key().c_str(), "campo desconocido"});
+    std::string nombre = par.key().c_str();
+    if (nombre == CAMPO_SALIDAS || nombre == CAMPO_SENSORES || nombre == CAMPO_I2C) {
+      hay_algo = true;
+    } else {
+      errores.push_back({nombre, "campo desconocido"});
     }
   }
+  if (!hay_algo) {
+    errores.push_back({CAMPO_SALIDAS, "falta: un objeto con lo que cambia (salidas, sensores o i2c)"});
+  }
+
   JsonVariantConst salidas = cambios[CAMPO_SALIDAS];
-  if (salidas.isNull()) {
-    errores.push_back({CAMPO_SALIDAS, "falta: un objeto con las salidas que cambian"});
-  } else if (!salidas.is<JsonObjectConst>()) {
+  if (!salidas.isNull() && !salidas.is<JsonObjectConst>()) {
     errores.push_back({CAMPO_SALIDAS, "debe ser un objeto"});
-  } else {
+  } else if (!salidas.isNull()) {
     for (JsonPairConst par : salidas.as<JsonObjectConst>()) {
       std::string id = par.key().c_str();
       std::string campo = std::string(CAMPO_SALIDAS) + "." + id;
-      int i = indice_salida(id);
-      if (i < 0) {
-        errores.push_back({campo, "salida desconocida"});
+      int i = indice_salida(nueva, id);
+      if (par.value().isNull()) {
+        // Quitar una añadida; las cuatro de siempre no se quitan.
+        if (i < 0) {
+          errores.push_back({campo, "salida desconocida"});
+        } else if (i < SALIDAS_FIJAS) {
+          errores.push_back({campo, "las cuatro salidas de siempre no se quitan"});
+        } else {
+          for (int j = i; j + 1 < nueva.cuantas; j++) nueva.salidas[j] = nueva.salidas[j + 1];
+          nueva.cuantas--;
+          nueva.salidas[nueva.cuantas] = SalidaConfigurada();
+        }
         continue;
       }
       if (!par.value().is<JsonObjectConst>()) {
-        errores.push_back({campo, "debe ser un objeto"});
+        errores.push_back({campo, "debe ser un objeto, o null para quitar una salida añadida"});
         continue;
       }
-      for (JsonPairConst dato : par.value().as<JsonObjectConst>()) {
-        std::string nombre = dato.key().c_str();
-        std::string ruta = campo + "." + nombre;
-        if (nombre == CAMPO_CONMUTADOR) {
-          if (!dato.value().is<const char*>() ||
-              !conmutador_desde_id(dato.value().as<const char*>(), nueva.conmutador[i])) {
-            errores.push_back({ruta, MOTIVO_CONMUTADOR});
-          }
-        } else if (nombre == CAMPO_ACTIVO_BAJO) {
-          if (!dato.value().is<bool>()) {
-            errores.push_back({ruta, "debe ser true o false"});
-          } else {
-            uint8_t bit = bit_salida(ACTUADORES_FIJOS[i]);
-            mascara = dato.value().as<bool>() ? (mascara | bit) : (mascara & ~bit);
-          }
-        } else {
-          errores.push_back({ruta, "campo desconocido"});
+      bool es_nueva = i < 0;
+      if (es_nueva) {
+        if (!id_salida_valido(id)) {
+          errores.push_back(
+              {campo, std::string("salida desconocida; el id de una salida nueva ") + MOTIVO_ID});
+          continue;
         }
+        if (nueva.cuantas >= MAX_SALIDAS) {
+          errores.push_back({campo, "no caben más salidas: como mucho " +
+                                        std::to_string(MAX_SALIDAS)});
+          continue;
+        }
+        i = nueva.cuantas++;
+        nueva.salidas[i] = SalidaConfigurada();
+        nueva.salidas[i].id = id;
       }
+      combinar_salida(nueva.salidas[i], i, es_nueva, par.value().as<JsonObjectConst>(), campo,
+                      mascara, errores);
     }
   }
-  if (!errores.empty()) return false;
+  if (!cambios[CAMPO_SENSORES].isNull()) combinar_sensores(nueva, cambios[CAMPO_SENSORES], errores);
+  if (!cambios[CAMPO_I2C].isNull()) combinar_i2c(nueva, cambios[CAMPO_I2C], errores);
+
+  // Lo de conjunto solo si cada dato vale: si no, saldrían errores repetidos o engañosos.
+  if (errores.size() == antes) {
+    validar_composicion(nueva, errores);
+    if (contar_pwm(nueva, mascara) > MAX_PWM) {
+      errores.push_back({CAMPO_SALIDAS, "como mucho " + std::to_string(MAX_PWM) +
+                                            " salidas regulables por PWM (MOSFET de "
+                                            "extracción activos a nivel alto)"});
+    }
+  }
+  if (errores.size() != antes) return false;
   composicion = nueva;
   activas_bajo = mascara;
   return true;
@@ -159,15 +578,40 @@ bool combinar_composicion(const Composicion& actual, uint8_t activas_bajo_actual
 void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
                         const SalidaComposicion* salidas, JsonObject destino) {
   JsonObject objeto = destino[CAMPO_SALIDAS].to<JsonObject>();
-  for (int i = 0; i < SALIDAS_FIJAS; i++) {
-    JsonObject salida = objeto[IDS_SALIDAS_FIJAS[i]].to<JsonObject>();
-    bool bajo = salida_activa_bajo(activas_bajo, ACTUADORES_FIJOS[i]);
-    salida[CAMPO_CONMUTADOR] = id_conmutador(composicion.conmutador[i]);
+  for (int i = 0; i < composicion.cuantas && i < MAX_SALIDAS; i++) {
+    const SalidaConfigurada& s = composicion.salidas[i];
+    JsonObject salida = objeto[s.id].to<JsonObject>();
+    bool bajo = salida_activa_bajo(composicion, activas_bajo, i);
+    salida[CAMPO_CONMUTADOR] = id_conmutador(s.conmutador);
     salida[CAMPO_ACTIVO_BAJO] = bajo;
-    salida["admite_pwm"] = admite_pwm(composicion.conmutador[i], bajo);
+    salida["admite_pwm"] = admite_pwm(s.conmutador, bajo);
     salida["pwm"] = salidas[i].pwm;
-    salida["pin"] = salidas[i].pin;
-    salida["instalada"] = salidas[i].instalada;
+    salida[CAMPO_PIN] = s.pin;
+    salida[CAMPO_INSTALADA] = salidas[i].instalada;
+    salida[CAMPO_FUNCION] = id_funcion(s.funcion);
+    salida["fija"] = i < SALIDAS_FIJAS;
+    if (s.funcion == Funcion::Humedad) {
+      if (s.pin_pulso >= 0) {
+        salida[CAMPO_PIN_PULSO] = s.pin_pulso;
+      } else {
+        salida[CAMPO_PIN_PULSO] = nullptr;
+      }
+    }
+  }
+  JsonObject sensores = destino[CAMPO_SENSORES].to<JsonObject>();
+  sensores["deposito"].to<JsonObject>()[CAMPO_PIN] = composicion.pin_deposito;
+  sensores["sustrato"].to<JsonObject>()[CAMPO_PIN] = composicion.pin_sustrato;
+  JsonObject i2c = destino[CAMPO_I2C].to<JsonObject>();
+  i2c["sda"] = composicion.pin_sda;
+  i2c["scl"] = composicion.pin_scl;
+  JsonObject limites = destino["limites"].to<JsonObject>();
+  limites["salidas"] = MAX_SALIDAS;
+  limites["pwm"] = MAX_PWM;
+  JsonArray funciones = destino["funciones"].to<JsonArray>();
+  const Funcion todas[] = {Funcion::Humedad, Funcion::Extraccion, Funcion::Calor,
+                           Funcion::Luz, Funcion::Recirculacion, Funcion::Rellenado};
+  for (Funcion funcion : todas) {
+    if (funcion_soportada(funcion)) funciones.add(id_funcion(funcion));
   }
 }
 

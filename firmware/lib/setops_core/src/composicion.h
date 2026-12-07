@@ -1,13 +1,17 @@
-// Composición de la estación: qué conmuta cada salida (un MOSFET, un relé, un relé de estado
-// sólido…), aparte de su polaridad. Hasta el 0.20.0 la placa solo sabía la polaridad y daba
-// por hecho que «activa a nivel bajo» era un relé y lo demás un MOSFET; un relé activo a
-// nivel alto (el KY-019) quedaba como MOSFET y podía recibir el PWM del ventilador. El tipo
-// de conmutador decide si una salida se puede regular por PWM: solo un MOSFET activo a nivel
-// alto. Lógica pura (sin Arduino). Contrato: docs/api.md, «/api/composicion».
+// Composición de la estación: qué salidas tiene, qué hace cada una (su función), qué la
+// conmuta (un MOSFET, un relé, un relé de estado sólido…), en qué pin va, y en qué pines van
+// el flotador, la sonda del sustrato y el bus I2C. Hasta el 0.20.0 todo eso era fijo y la
+// placa solo sabía la polaridad, dando por hecho que «activa a nivel bajo» era un relé y lo
+// demás un MOSFET; un relé activo a nivel alto (el KY-019) quedaba como MOSFET y podía recibir
+// el PWM del ventilador. El tipo de conmutador decide si una salida se puede regular por PWM:
+// solo un MOSFET activo a nivel alto. Lógica pura (sin Arduino). Contrato: docs/api.md,
+// «/api/composicion».
 //
-// Se guarda en su propia clave de la NVS (`compos`), nunca dentro de `ajustes`: un firmware
-// anterior que vuelva tras una reversión leería un campo desconocido en los ajustes y caería
-// a los de fábrica. La polaridad sigue en su clave (`sal_bajo`, polaridad.h).
+// Se guarda en su propia clave de la NVS (`compos`), nunca dentro de `ajustes` ni `consignas`:
+// un firmware anterior que vuelva tras una reversión leería un campo desconocido en los ajustes
+// y caería a los de fábrica. La polaridad de las cuatro salidas de siempre sigue en su clave
+// (`sal_bajo`, polaridad.h) y si hay calentador, en los ajustes (`calentador_instalado`): una
+// sola fuente por dato. La de las salidas añadidas va aquí.
 #pragma once
 
 #include <ArduinoJson.h>
@@ -18,7 +22,9 @@
 #include <vector>
 
 #include "consignas.h"  // DetalleError
-#include "prueba.h"     // Actuador
+#include "funcion.h"
+#include "pines.h"
+#include "prueba.h"  // Actuador
 
 namespace setops {
 
@@ -52,64 +58,147 @@ constexpr bool admite_pwm(Conmutador conmutador, bool activo_bajo) {
 }
 
 // Las cuatro salidas de siempre, en el orden de la API: atomizador_a, atomizador_b,
-// ventilador, calentador.
-constexpr int SALIDAS_FIJAS = 4;
+// ventilador, calentador. Ocupan siempre las posiciones 0 a 3.
 constexpr const char* const IDS_SALIDAS_FIJAS[SALIDAS_FIJAS] = {"atomizador_a", "atomizador_b",
                                                                 "ventilador", "calentador"};
 constexpr Actuador ACTUADORES_FIJOS[SALIDAS_FIJAS] = {Actuador::AtomizadorA, Actuador::AtomizadorB,
                                                       Actuador::Ventilador, Actuador::Calentador};
 constexpr int INDICE_VENTILADOR = 2;
+constexpr int INDICE_CALENTADOR = 3;
 
-// La posición de un id de salida en IDS_SALIDAS_FIJAS; -1 si no es ninguna.
+// La posición de un id de las cuatro de siempre; -1 si no es ninguna.
 int indice_salida(const std::string& id);
 
+// Si `id` vale para una salida añadida: `[a-z][a-z0-9_]{1,15}` y no es de las cuatro de
+// siempre ni un nombre que ya usa la API (un sensor de `fallos` o una columna del historial).
+bool id_salida_valido(const std::string& id);
+
+// Una salida de la composición.
+struct SalidaConfigurada {
+  std::string id;
+  Funcion funcion = Funcion::Humedad;
+  Conmutador conmutador = Conmutador::SinDeclarar;
+  // Solo las añadidas: la de las cuatro de siempre está en `sal_bajo` (polaridad.h).
+  bool activo_bajo = false;
+  int pin = -1;
+  // Solo las de humedad: contacto en paralelo con el botón de una placa de atomizador que
+  // pide pulsarlo tras recibir alimentación (atomizador.h). -1 = sin pulso.
+  int pin_pulso = -1;
+  // Solo las añadidas: si está montada. La de las cuatro de siempre: los atomizadores y el
+  // ventilador están siempre; el calentador, según `calentador_instalado` de los ajustes.
+  bool instalada = true;
+};
+
+bool operator==(const SalidaConfigurada& a, const SalidaConfigurada& b);
+inline bool operator!=(const SalidaConfigurada& a, const SalidaConfigurada& b) {
+  return !(a == b);
+}
+
+// Los pines con los que sale la placa de fábrica (firmware/include/config.h, docs/hardware.md).
+// src/ los rellena desde config.h; los valores de aquí son los mismos, para los tests.
+struct PinesFabrica {
+  int atomizador_a = 25;
+  int atomizador_b = 26;
+  int ventilador = 27;
+  int calentador = 33;
+  // -1 = atomizadores sin pulso (lo de fábrica).
+  int pulso_atomizador_a = -1;
+  int pulso_atomizador_b = -1;
+  int deposito = 32;
+  int sustrato = 4;
+  int sda = 21;
+  int scl = 22;
+};
+
 struct Composicion {
-  Conmutador conmutador[SALIDAS_FIJAS] = {Conmutador::SinDeclarar, Conmutador::SinDeclarar,
-                                          Conmutador::SinDeclarar, Conmutador::SinDeclarar};
+  // La de fábrica con los pines de PinesFabrica.
+  Composicion();
+
+  // Cuántas salidas hay: SALIDAS_FIJAS más las añadidas, hasta MAX_SALIDAS.
+  int cuantas = SALIDAS_FIJAS;
+  // Las cuatro de siempre en 0 a 3 (id y función fijos), las añadidas detrás.
+  SalidaConfigurada salidas[MAX_SALIDAS];
+  int pin_deposito = 32;  // flotador del depósito (ajuste `deposito_sensor`)
+  int pin_sustrato = 4;   // sonda DS18B20 (ajuste `sonda_sustrato`)
+  int pin_sda = 21;
+  int pin_scl = 22;
 };
 
 bool operator==(const Composicion& a, const Composicion& b);
 inline bool operator!=(const Composicion& a, const Composicion& b) { return !(a == b); }
 
-// Con qué composición arranca la placa. Si hay una guardada y se entiende, es esa. Si no
-// (primer arranque de un firmware con composición, o la guardada no vale), se deduce de lo
-// que ya había sin cambiar ningún nivel de pin ni lo que hace hoy el ventilador:
-// - lo activo a nivel bajo es un relé (hasta ahora no podía ser otra cosa);
-// - el ventilador activo a nivel alto con la potencia por debajo del 100 % era un MOSFET con
-//   PWM, y sigue siéndolo;
-// - lo demás queda `sin_declarar`, que no se regula: al 100 % el PWM y la salida digital
-//   dejan el mismo nivel fijo en el pin.
-// `guardar` pide dejarla escrita.
+Composicion composicion_de_fabrica(const PinesFabrica& pines = PinesFabrica());
+
+// La posición de la salida con ese id; -1 si no hay ninguna.
+int indice_salida(const Composicion& composicion, const std::string& id);
+// Si la salida `i` se activa con el pin a nivel bajo: la de las cuatro de siempre según la
+// máscara `sal_bajo`, la añadida según la composición.
+bool salida_activa_bajo(const Composicion& composicion, uint8_t activas_bajo, int i);
+// Si la salida `i` se regula por PWM: de extracción y con un conmutador que lo admite. Como
+// mucho MAX_PWM (validar_composicion); si con la polaridad hubiera más, las de detrás van
+// todo o nada (src/salidas.cpp).
+bool salida_con_pwm(const Composicion& composicion, uint8_t activas_bajo, int i);
+// Los pines que usa la composición, con su campo de la API.
+std::vector<UsoPin> usos_pin(const Composicion& composicion);
+
+// Comprueba lo que no puede pasar nunca: las cuatro de siempre en su sitio, ids válidos y sin
+// repetir, funciones que este firmware controla, pulso solo en las de humedad, pines válidos
+// (pines.h) y sin repetir. Apunta los errores con su campo; true si no hay ninguno.
+bool validar_composicion(const Composicion& composicion, std::vector<DetalleError>& errores);
+
+// Con qué composición arranca la placa.
+// - Sin ninguna guardada (primer arranque de un firmware con composición): la de fábrica, con
+//   el conmutador de las cuatro de siempre deducido de lo que ya había sin cambiar ningún
+//   nivel de pin ni lo que hace hoy el ventilador: lo activo a nivel bajo es un relé (hasta el
+//   0.20.0 no podía ser otra cosa); el ventilador activo a nivel alto con la potencia por
+//   debajo del 100 % era un MOSFET con PWM y sigue siéndolo; lo demás queda `sin_declarar`,
+//   que no se regula (al 100 % el PWM y la salida digital dejan el mismo nivel fijo). `guardar`
+//   pide dejarla escrita.
+// - Con una guardada que se entiende (también la del 0.21.0 sin pines, que toma los de
+//   fábrica): esa.
+// - Con una guardada que no se entiende: la misma deducción, sin salidas añadidas (sus pines
+//   se quedan en alta impedancia) e `invalida`, que /api/estado cuenta en `fallos`. No se
+//   sobrescribe: la arregla un PUT /api/composicion.
 struct ComposicionArranque {
   Composicion composicion;
   bool guardar = false;
+  bool invalida = false;
 };
 ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string& guardada,
-                                            uint8_t activas_bajo, int ventilador_potencia_pct);
+                                            uint8_t activas_bajo, int ventilador_potencia_pct,
+                                            const PinesFabrica& fabrica = PinesFabrica());
 
-// Para la NVS: {"v":1,"conmutadores":{"atomizador_a":"rele",...}}.
+// Para la NVS: {"v":2,"conmutadores":{"atomizador_a":"rele",...},"fijas":{"atomizador_a":
+// {"pin":25,"pulso":-1},...},"extras":[{"id":...,"funcion":...,"conmutador":...,
+// "activo_bajo":...,"pin":...,"pulso":...,"instalada":...}],"sensores":{"deposito":32,
+// "sustrato":4,"sda":21,"scl":22}}. `conmutadores` es la forma del 0.21.0 sin pines.
 std::string serializar_composicion(const Composicion& composicion);
-// Lee la de la NVS. Tolerante con lo que no conoce (claves o salidas de un firmware
-// posterior se ignoran); false, sin tocar `resultado`, si el texto no es un objeto o un
-// conmutador conocido trae un valor que no lo es.
-bool composicion_desde_texto(const std::string& texto, Composicion& resultado);
+// Lee la de la NVS. Tolerante con lo que no conoce de nivel superior (claves de un firmware
+// posterior se ignoran) y con lo que falta (los pines que no estén, los de `fabrica`); false,
+// sin tocar `resultado`, si no es un objeto, un dato conocido trae un valor que no vale o el
+// resultado no pasa validar_composicion() (una salida añadida de una función que este firmware
+// no controla, por ejemplo).
+bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
+                             const PinesFabrica& fabrica = PinesFabrica());
 
-// Combina un PUT /api/composicion (`{"salidas":{"<id>":{"conmutador":"rele","activo_bajo":false}}}`,
-// parcial) con lo actual. Todo o nada: true y rellena `composicion` y `activas_bajo` solo si
-// no hay ningún error. Rechaza ids de salida y campos desconocidos.
+// Combina un PUT /api/composicion con lo actual (docs/api.md): parcial por id de salida; una
+// salida con un id nuevo se crea (con `funcion` y `pin`), una añadida con `null` se quita; y
+// `sensores` e `i2c` cambian sus pines. Todo o nada: true y rellena `composicion` y
+// `activas_bajo` solo si no hay ningún error. Rechaza campos desconocidos, funciones que este
+// firmware aún no controla, más de MAX_SALIDAS salidas o de MAX_PWM con PWM, y lo que no pase
+// validar_composicion().
 bool combinar_composicion(const Composicion& actual, uint8_t activas_bajo_actual,
                           JsonObjectConst cambios, Composicion& composicion,
                           uint8_t& activas_bajo, std::vector<DetalleError>& errores);
 
 // Lo que GET /api/composicion cuenta de cada salida además de lo guardado.
 struct SalidaComposicion {
-  int pin = -1;
   bool instalada = true;
   // Se regula por PWM ahora mismo (lo que se configuró al arrancar).
   bool pwm = false;
 };
 
-// `salidas`: SALIDAS_FIJAS elementos, en el orden de IDS_SALIDAS_FIJAS.
+// `salidas`: composicion.cuantas elementos, en el orden de la composición.
 void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
                         const SalidaComposicion* salidas, JsonObject destino);
 

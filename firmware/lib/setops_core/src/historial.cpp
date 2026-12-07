@@ -68,6 +68,7 @@ void Historial::anadir(const MuestraHistorial& muestra) {
   e.encendido_pct[1] = a_pct(muestra.atomizador_b);
   e.encendido_pct[2] = a_pct(muestra.ventilador);
   e.encendido_pct[3] = a_pct(muestra.calentador);
+  for (int i = 0; i < MAX_EXTRAS; i++) e.encendido_pct[SALIDAS_FIJAS + i] = a_pct(muestra.extras[i]);
 
   if (cuantas_ < CAPACIDAD_HISTORIAL) {
     datos_[(inicio_ + cuantas_) % CAPACIDAD_HISTORIAL] = e;
@@ -92,6 +93,7 @@ MuestraHistorial Historial::muestra(size_t i) const {
   m.atomizador_b = e.encendido_pct[1] / 100.0;
   m.ventilador = e.encendido_pct[2] / 100.0;
   m.calentador = e.encendido_pct[3] / 100.0;
+  for (int i = 0; i < MAX_EXTRAS; i++) m.extras[i] = e.encendido_pct[SALIDAS_FIJAS + i] / 100.0;
   return m;
 }
 
@@ -111,8 +113,11 @@ size_t Historial::primera_desde(uint32_t desde_s) const {
 }
 
 std::string serializar_historial(const Historial& historial, uint32_t uptime_s, uint32_t desde_s,
-                                 size_t limite) {
+                                 size_t limite, const std::vector<std::string>& extras) {
   if (limite > LIMITE_HISTORIAL) limite = LIMITE_HISTORIAL;
+  const size_t columnas_extra = extras.size() < static_cast<size_t>(MAX_EXTRAS)
+                                    ? extras.size()
+                                    : static_cast<size_t>(MAX_EXTRAS);
   size_t primera = historial.primera_desde(desde_s);
   size_t ultima = primera + limite;
   if (ultima > historial.tamano()) ultima = historial.tamano();
@@ -124,7 +129,14 @@ std::string serializar_historial(const Historial& historial, uint32_t uptime_s, 
   texto += ",\"periodo_s\":";
   anadir_entero(texto, PERIODO_HISTORIAL_S);
   texto += ",\"campos\":[\"uptime_s\",\"temperatura_c\",\"humedad_pct\",\"co2_ppm\","
-           "\"atomizador_a\",\"atomizador_b\",\"ventilador\",\"calentador\"],\"muestras\":[";
+           "\"atomizador_a\",\"atomizador_b\",\"ventilador\",\"calentador\"";
+  for (size_t i = 0; i < columnas_extra; i++) {
+    // Los ids ya son `[a-z][a-z0-9_]*` (composicion.h): no hay nada que escapar.
+    texto += ",\"";
+    texto += extras[i];
+    texto += '"';
+  }
+  texto += "],\"muestras\":[";
   for (size_t i = primera; i < ultima; i++) {
     MuestraHistorial m = historial.muestra(i);
     if (i > primera) texto += ',';
@@ -152,6 +164,10 @@ std::string serializar_historial(const Historial& historial, uint32_t uptime_s, 
       texto += ',';
       anadir_centesimas(texto, std::lround(fraccion * 100.0));
     }
+    for (size_t j = 0; j < columnas_extra; j++) {
+      texto += ',';
+      anadir_centesimas(texto, std::lround(m.extras[j] * 100.0));
+    }
     texto += ']';
   }
   texto += "],\"siguiente_s\":";
@@ -171,6 +187,9 @@ void MinutoHistorial::sumar_encendido(uint64_t milisegundos) {
   if (anterior_.atomizador_b) encendido_ms_[1] += ms;
   if (anterior_.ventilador) encendido_ms_[2] += ms;
   if (anterior_.calentador) encendido_ms_[3] += ms;
+  for (int i = 0; i < MAX_EXTRAS; i++) {
+    if (anterior_.extras[i]) encendido_ms_[SALIDAS_FIJAS + i] += ms;
+  }
 }
 
 void MinutoHistorial::empezar(uint64_t minuto) {
@@ -218,6 +237,9 @@ bool MinutoHistorial::observar(uint64_t ahora_ms, const ObservacionHistorial& ob
         cerrada.atomizador_b = encendido_ms_[1] / total;
         cerrada.ventilador = encendido_ms_[2] / total;
         cerrada.calentador = encendido_ms_[3] / total;
+        for (int i = 0; i < MAX_EXTRAS; i++) {
+          cerrada.extras[i] = encendido_ms_[SALIDAS_FIJAS + i] / total;
+        }
       }
       hay_muestra = true;
 

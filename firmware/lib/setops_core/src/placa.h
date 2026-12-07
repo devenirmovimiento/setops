@@ -68,6 +68,14 @@ struct SalidaPlaca {
   int canal = -1;  // canal del periférico LEDC; solo con `pwm`
   // Qué la conmuta (composicion.h, `id_conmutador`); solo con la capacidad `composicion`.
   const char* conmutador = nullptr;
+  // Su función (funcion.h, `id_funcion`); con nullptr no sale.
+  const char* funcion = nullptr;
+};
+
+// Una salida añadida, con su id.
+struct SalidaPlacaExtra {
+  std::string id;
+  SalidaPlaca salida;
 };
 
 // Cadenas de `pines_reservados[].uso`. Estables: la web las compara.
@@ -77,14 +85,16 @@ constexpr const char* LED = "led";                // LED de la placa; además, p
 constexpr const char* FLASH = "flash";            // van a la memoria flash: nada conectado
 constexpr const char* SERIE_TX = "serie_tx";      // puerto serie del USB
 constexpr const char* SERIE_RX = "serie_rx";
-// Contacto en paralelo con el botón de una placa de atomizador (ATOMIZADOR_POR_PULSO).
+// Contacto en paralelo con el botón de una placa de atomizador (`pin_pulso` de la
+// composición). El de un atomizador añadido es "boton_<id>".
 constexpr const char* BOTON_ATOMIZADOR_A = "boton_atomizador_a";
 constexpr const char* BOTON_ATOMIZADOR_B = "boton_atomizador_b";
+constexpr const char* PREFIJO_BOTON = "boton_";
 }  // namespace uso_pin
 
 struct PinReservado {
   int pin;
-  const char* uso;
+  std::string uso;
 };
 
 struct FichaPlaca {
@@ -109,10 +119,18 @@ struct FichaPlaca {
   SalidaPlaca atomizador_b;
   SalidaPlaca ventilador;
   SalidaPlaca calentador;
+  // Las añadidas, detrás de las cuatro de siempre y en el orden de la composición.
+  std::vector<SalidaPlacaExtra> extras;
 
   // Pines que no son de un sensor ni de una salida y tampoco están libres. Salen ordenados
   // por número de pin, estén como estén aquí.
   std::vector<PinReservado> reservados;
+
+  // El grupo `pines` (capacidad `composicion_pines`): los GPIO que valen para una salida y no
+  // usa nadie, y los que solo son de entrada. Sin `hay_pines` no sale.
+  bool hay_pines = false;
+  std::vector<int> libres_salida;
+  std::vector<int> solo_entrada;
 };
 
 void placa_a_json(const FichaPlaca& ficha, JsonObject destino);

@@ -245,6 +245,8 @@ void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto) {
   foto.ventilador = salidas.ventilador;
   foto.ventilador_potencia_pct = salidas.ventilador_potencia_pct;
   foto.calentador = salidas.calentador;
+  foto.cuantas_extras = salidas.cuantas_extras;
+  for (int i = 0; i < MAX_EXTRAS; i++) foto.extras[i] = salidas.extras[i];
 }
 
 LazoControl::LazoControl() {
@@ -255,9 +257,38 @@ LazoControl::LazoControl() {
   salidas_.calentador = apagado(true, motivo::FALLO_SENSOR);
 }
 
+void LazoControl::configurar_extras(const ConfigExtraLazo* extras, int cuantas) {
+  if (cuantas < 0) cuantas = 0;
+  if (cuantas > MAX_EXTRAS) cuantas = MAX_EXTRAS;
+  cuantas_extras_ = cuantas;
+  salidas_.cuantas_extras = cuantas;
+  for (int i = 0; i < MAX_EXTRAS; i++) {
+    config_extras_[i] = i < cuantas ? extras[i] : ConfigExtraLazo();
+    guarda_extras_[i] = GuardaTiempo();
+    efecto_extras_[i] = VigilanteEfecto();
+    ActuadorExtra& extra = salidas_.extras[i];
+    extra = ActuadorExtra();
+    if (i >= cuantas) continue;
+    extra.id = config_extras_[i].id.c_str();
+    extra.funcion = config_extras_[i].funcion;
+    extra.estado = apagado(config_extras_[i].instalada, config_extras_[i].instalada
+                                                            ? motivo::FALLO_SENSOR
+                                                            : motivo::NO_INSTALADO);
+  }
+}
+
+void LazoControl::sin_instalar(int i, uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s) {
+  efecto_extras_[i].reiniciar();
+  guarda_extras_[i].actualizar(false, ahora_s, maximo_s, pausa_s);
+  salidas_.extras[i].estado = apagado(false, motivo::NO_INSTALADO);
+  salidas_.extras[i].potencia_pct = 0;
+}
+
 const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                                               const Consignas& consignas) {
   const uint32_t ahora = entradas.ahora_s;
+  // Los ids apuntan a la configuración de este lazo (también si se copió de otro).
+  for (int i = 0; i < cuantas_extras_; i++) salidas_.extras[i].id = config_extras_[i].id.c_str();
   const uint32_t pausa = segundos(consignas.max_pausa_s);
   // Fuera de servicio es, para el lazo, una pausa sin final y con otro motivo.
   const bool en_pausa = entradas.en_pausa || entradas.fuera_de_servicio;
@@ -298,7 +329,23 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
       en_reposo, entradas.sin_agua, mando_de(entradas, Actuador::AtomizadorB),
       entradas.humedad_pct,
       SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
-  rafagas_.atomizando(salidas_.atomizador_a.encendido || salidas_.atomizador_b.encendido);
+  bool atomizando = salidas_.atomizador_a.encendido || salidas_.atomizador_b.encendido;
+  // Los atomizadores añadidos: la misma decisión (histéresis, ráfagas, agua), cada uno con su
+  // tiempo máximo y su vigilante.
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Humedad) continue;
+    if (!config_extras_[i].instalada) {
+      sin_instalar(i, ahora, max_atomizadores, pausa);
+      continue;
+    }
+    ActuadorExtra& extra = salidas_.extras[i];
+    extra.estado = decidir_por_sensor(
+        guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok, pide_humedad_, motivo_parada,
+        en_reposo, entradas.sin_agua, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
+        entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+    atomizando = atomizando || extra.estado.encendido;
+  }
+  rafagas_.atomizando(atomizando);
 
   if (entradas.calentador_instalado) {
     salidas_.calentador = decidir_por_sensor(
@@ -310,6 +357,19 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     efecto_calentador_.reiniciar();
     guarda_calentador_.actualizar(false, ahora, segundos(consignas.max_calentador_s), pausa);
     salidas_.calentador = apagado(false, motivo::NO_INSTALADO);
+  }
+  // Los calentadores añadidos: la misma histéresis, cada uno con su guarda y su vigilante.
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Calor) continue;
+    if (!config_extras_[i].instalada) {
+      sin_instalar(i, ahora, segundos(consignas.max_calentador_s), pausa);
+      continue;
+    }
+    salidas_.extras[i].estado = decidir_por_sensor(
+        guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok, pide_calor_, motivo_parada,
+        false, false, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
+        entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
+        segundos(consignas.max_calentador_s), pausa);
   }
 
   // Ventilador: extra por CO2 (solo con el SCD40 bien) más la renovación periódica,
@@ -333,27 +393,49 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   if (en_pausa && en_renovacion) hubo_renovacion_ = false;
   // Con una prueba de salida el ventilador hace lo que diga la prueba. Una renovación
   // que tocaba empezar espera a que termine; la que estaba en marcha sigue contando su
-  // tiempo y pierde como mucho esos segundos.
-  const Mando mando = mando_de(entradas, Actuador::Ventilador);
-  const bool en_prueba = mando != Mando::Lazo;
-  bool pedido = en_prueba ? mando == Mando::PruebaEncendida
-                          : !en_pausa && (co2_alto_ || en_renovacion || toca_renovar);
-  bool ventilando =
-      guarda_ventilador_.actualizar(pedido, ahora, segundos(consignas.max_ventilador_s), pausa);
-  if (ventilando && toca_renovar && !en_prueba) {
+  // tiempo y pierde como mucho esos segundos. Los ventiladores añadidos comparten la
+  // decisión (CO2 y renovación), cada uno con su tiempo máximo y su prueba; la renovación
+  // cuenta como hecha si alguno ventila por el lazo.
+  const bool pedido_lazo = !en_pausa && (co2_alto_ || en_renovacion || toca_renovar);
+  const uint32_t max_ventilador = segundos(consignas.max_ventilador_s);
+  bool renovando = false;
+  auto ventilar = [&](GuardaTiempo& guarda, Actuador actuador) {
+    const Mando mando = mando_de(entradas, actuador);
+    const bool en_prueba = mando != Mando::Lazo;
+    bool pedido = en_prueba ? mando == Mando::PruebaEncendida : pedido_lazo;
+    bool ventilando = guarda.actualizar(pedido, ahora, max_ventilador, pausa);
+    if (ventilando && !en_prueba) renovando = true;
+    const char* motivo_ventilador =
+        ventilando ? (en_prueba ? motivo::PRUEBA : co2_alto_ ? motivo::CO2_ALTO : motivo::RENOVACION)
+        : en_pausa           ? motivo_parada
+        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
+        : en_prueba          ? motivo::PRUEBA
+        : !entradas.scd40_ok ? motivo::FALLO_SENSOR
+                             : motivo::EN_CONSIGNA;
+    return foto(guarda, ahora, motivo_ventilador);
+  };
+  salidas_.ventilador = ventilar(guarda_ventilador_, Actuador::Ventilador);
+  salidas_.ventilador_potencia_pct = salidas_.ventilador.encendido
+                                         ? potencia_ventilador_valida(entradas.ventilador_potencia_pct)
+                                         : 0;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Extraccion) continue;
+    if (!config_extras_[i].instalada) {
+      sin_instalar(i, ahora, max_ventilador, pausa);
+      continue;
+    }
+    ActuadorExtra& extra = salidas_.extras[i];
+    extra.estado = ventilar(guarda_extras_[i], actuador_de_indice(SALIDAS_FIJAS + i));
+    extra.potencia_pct =
+        !extra.estado.encendido ? 0
+        : config_extras_[i].regulable
+            ? potencia_ventilador_valida(entradas.extraccion_potencia_pct)
+            : VENTILADOR_POTENCIA_MAXIMA_PCT;
+  }
+  if (renovando && toca_renovar) {
     hubo_renovacion_ = true;
     renovacion_desde_s_ = ahora;
   }
-  const char* motivo_ventilador =
-      ventilando ? (en_prueba ? motivo::PRUEBA : co2_alto_ ? motivo::CO2_ALTO : motivo::RENOVACION)
-      : en_pausa                       ? motivo_parada
-      : guarda_ventilador_.bloqueado() ? motivo::TIEMPO_MAXIMO
-      : en_prueba                      ? motivo::PRUEBA
-      : !entradas.scd40_ok             ? motivo::FALLO_SENSOR
-                                       : motivo::EN_CONSIGNA;
-  salidas_.ventilador = foto(guarda_ventilador_, ahora, motivo_ventilador);
-  salidas_.ventilador_potencia_pct =
-      ventilando ? potencia_ventilador_valida(entradas.ventilador_potencia_pct) : 0;
 
   return salidas_;
 }

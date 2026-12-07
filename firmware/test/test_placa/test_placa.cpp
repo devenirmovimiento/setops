@@ -261,6 +261,43 @@ void test_la_ficha_no_lleva_nada_que_parezca_una_contrasena() {
   }
 }
 
+void test_salidas_anadidas_funcion_y_pines_libres() {
+  FichaPlaca f = ficha_base();
+  f.ventilador.funcion = "extraccion";
+  SalidaPlacaExtra extra;
+  extra.id = "ventilador_2";
+  extra.salida.pin = 13;
+  extra.salida.pwm = true;
+  extra.salida.canal = 1;
+  extra.salida.conmutador = "mosfet";
+  extra.salida.funcion = "extraccion";
+  f.extras.push_back(extra);
+  f.reservados.push_back({18, std::string(uso_pin::PREFIJO_BOTON) + "atomizador_c"});
+  f.hay_pines = true;
+  f.libres_salida = {14, 16};
+  f.solo_entrada = {34, 35, 36, 39};
+  JsonDocument d = json_de(f);
+  JsonObjectConst salidas = d["salidas"];
+  // Las cuatro de siempre primero, la añadida detrás.
+  const char* const orden[] = {"atomizador_a", "atomizador_b", "ventilador", "calentador",
+                               "ventilador_2"};
+  int i = 0;
+  for (JsonPairConst par : salidas) TEST_ASSERT_EQUAL_STRING(orden[i++], par.key().c_str());
+  TEST_ASSERT_EQUAL(5, i);
+  TEST_ASSERT_EQUAL_STRING("extraccion", salidas["ventilador"]["funcion"].as<const char*>());
+  TEST_ASSERT_FALSE(salidas["atomizador_a"]["funcion"].is<const char*>());
+  TEST_ASSERT_EQUAL(13, salidas["ventilador_2"]["pin"].as<int>());
+  TEST_ASSERT_EQUAL(1, salidas["ventilador_2"]["canal"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("mosfet", salidas["ventilador_2"]["conmutador"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("boton_atomizador_c", d["pines_reservados"][2]["uso"].as<const char*>());
+  TEST_ASSERT_EQUAL(2, d["pines"]["libres_salida"].size());
+  TEST_ASSERT_EQUAL(14, d["pines"]["libres_salida"][0].as<int>());
+  TEST_ASSERT_EQUAL(39, d["pines"]["solo_entrada"][3].as<int>());
+  // Sin `hay_pines` el grupo no sale (firmware sin la capacidad).
+  f.hay_pines = false;
+  TEST_ASSERT_TRUE(json_de(f)["pines"].isNull());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_cuerpo_exacto_de_una_caja_en_orden);
@@ -275,5 +312,6 @@ int main() {
   RUN_TEST(test_conmutador_de_cada_salida_solo_si_se_sabe);
   RUN_TEST(test_los_pines_reservados_salen_ordenados);
   RUN_TEST(test_la_ficha_no_lleva_nada_que_parezca_una_contrasena);
+  RUN_TEST(test_salidas_anadidas_funcion_y_pines_libres);
   return UNITY_END();
 }

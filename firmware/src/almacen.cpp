@@ -29,7 +29,8 @@ const char* const CLAVE_API_PROTEGIDA = "api_token";
 const char* const CLAVE_REGISTRO = "arranques";
 const char* const CLAVE_UPTIME = "uptime_s";
 const char* const CLAVE_POLARIDAD = "sal_bajo";
-// Qué conmuta cada salida (0.21.0). Clave propia: un firmware anterior no la lee.
+// La composición (0.21.0): qué conmuta cada salida, sus pines, los de los sensores y las
+// salidas añadidas. Clave propia: un firmware anterior no la lee.
 const char* const CLAVE_COMPOSICION = "compos";
 
 // La polaridad con la que se compiló este binario (config.h y el entorno
@@ -65,14 +66,29 @@ bool guardar_polaridad(uint8_t activas_bajo) {
   return preferencias.getUChar(CLAVE_POLARIDAD, 0xFF) == activas_bajo;
 }
 
-setops::Composicion leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct) {
+setops::PinesFabrica pines_de_fabrica() {
+  setops::PinesFabrica pines;
+  pines.atomizador_a = PIN_ATOMIZADOR_A;
+  pines.atomizador_b = PIN_ATOMIZADOR_B;
+  pines.ventilador = PIN_VENTILADOR;
+  pines.calentador = PIN_CALENTADOR;
+  pines.pulso_atomizador_a = ATOMIZADOR_POR_PULSO_DE_FABRICA ? PIN_BOTON_ATOMIZADOR_A : -1;
+  pines.pulso_atomizador_b = ATOMIZADOR_POR_PULSO_DE_FABRICA ? PIN_BOTON_ATOMIZADOR_B : -1;
+  pines.deposito = PIN_NIVEL_DEPOSITO;
+  pines.sustrato = PIN_SONDA_SUSTRATO;
+  pines.sda = PIN_I2C_SDA;
+  pines.scl = PIN_I2C_SCL;
+  return pines;
+}
+
+setops::ComposicionArranque leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct) {
   bool hay = preferencias.isKey(CLAVE_COMPOSICION);
   std::string guardada = hay ? preferencias.getString(CLAVE_COMPOSICION, "").c_str() : "";
-  setops::ComposicionArranque arranque =
-      setops::composicion_de_arranque(hay, guardada, activas_bajo, ventilador_potencia_pct);
+  setops::ComposicionArranque arranque = setops::composicion_de_arranque(
+      hay, guardada, activas_bajo, ventilador_potencia_pct, pines_de_fabrica());
   // Si no queda escrita se deduce otra vez, igual, en el siguiente arranque.
   if (arranque.guardar) guardar_composicion(arranque.composicion);
-  return arranque.composicion;
+  return arranque;
 }
 
 bool guardar_composicion(const setops::Composicion& composicion) {

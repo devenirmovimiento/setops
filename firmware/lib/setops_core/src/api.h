@@ -68,6 +68,13 @@ constexpr const char* CORRECCION_SHT45 = "correccion_sht45";
 // GET y PUT /api/composicion: qué conmuta cada salida (MOSFET, relé, SSR) aparte de su
 // polaridad, y `salidas.<id>.conmutador` en GET /api/placa
 constexpr const char* COMPOSICION = "composicion";
+// `PUT /api/composicion` cambia también los pines de las salidas, del flotador, de la sonda y
+// del bus I2C, y `pines` (libres y solo de entrada) en GET /api/placa
+constexpr const char* COMPOSICION_PINES = "composicion_pines";
+// `PUT /api/composicion` añade y quita salidas (humedad, extraccion, calor); las añadidas salen
+// en `actuadores` de /api/estado, en `salidas` de /api/placa, en el historial y en
+// POST /api/prueba, y `actuadores.<id>.funcion` dice qué hace cada una
+constexpr const char* SALIDAS_EXTRA = "salidas_extra";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -86,14 +93,19 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::PRUEBA_FUERA_DE_SERVICIO,
                                              capacidad::PLACA,
                                              capacidad::CORRECCION_SHT45,
-                                             capacidad::COMPOSICION};
+                                             capacidad::COMPOSICION,
+                                             capacidad::COMPOSICION_PINES,
+                                             capacidad::SALIDAS_EXTRA};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
 constexpr int REFERENCIA_CO2_MINIMA_PPM = 400;
 constexpr int REFERENCIA_CO2_MAXIMA_PPM = 2000;
 
-// Las capacidades unidas por comas, para el registro TXT de mDNS.
+// Las capacidades unidas por comas, para el registro TXT de mDNS: como mucho
+// TXT_CAPACIDADES_MAXIMO caracteres (255 de una cadena TXT menos «capacidades=»), cortando por
+// una coma; las que no caben solo salen en /api/info.
+constexpr size_t TXT_CAPACIDADES_MAXIMO = 255 - 12;
 std::string capacidades_txt();
 
 // Un parámetro de la cadena de consulta (`?desde_s=3600`), ya descodificado.
@@ -146,11 +158,14 @@ struct Entorno {
   // aún la de los pines: cambiarla reinicia la placa, como la polaridad.
   // `guardar_composicion` persiste la composición y la polaridad juntas (NVS; false = no se
   // pudo y no se cambia nada) y programa el reinicio si difieren de las del arranque.
-  // `salidas_composicion` da el pin, si está instalada y si se regula por PWM ahora, de las
-  // SALIDAS_FIJAS en su orden.
+  // `salidas_composicion` da, de cada salida de esa composición y en su orden, si está
+  // instalada y si se regula por PWM ahora (en la del arranque, buscada por id).
   Composicion* composicion = nullptr;
   std::function<bool(const Composicion&, uint8_t activas_bajo)> guardar_composicion;
-  std::function<void(SalidaComposicion* salidas)> salidas_composicion;
+  std::function<void(const Composicion&, SalidaComposicion* salidas)> salidas_composicion;
+  // La guardada en la NVS no se entendía al arrancar (composicion.h): un PUT que repite la
+  // que está en uso también la guarda, para que el fallo se arregle sin cambiar nada.
+  bool composicion_invalida = false;
   // Recalibra el SCD40 con esa concentración real de CO2 (ya validada). Bloquea cerca
   // de un segundo y deja el sensor sin datos hasta su siguiente medida.
   std::function<ResultadoCalibracionCo2(int referencia_ppm)> calibrar_co2;
@@ -174,6 +189,9 @@ struct Entorno {
   std::function<bool(bool)> guardar_fuera_de_servicio;
   // Las muestras por minuto de las últimas 24 h (GET /api/historial); las añade el lazo.
   const Historial* historial = nullptr;
+  // Los ids de las salidas añadidas de la composición del arranque, en su orden: las columnas
+  // del historial detrás de las cuatro de siempre.
+  std::vector<std::string> columnas_extra;
   // Los últimos arranques de la placa (GET /api/registro); src/main.cpp lo carga de la
   // NVS y lo cierra al arrancar.
   const RegistroArranques* registro = nullptr;

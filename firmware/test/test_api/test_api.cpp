@@ -218,10 +218,11 @@ void setUp() {
     ultima_polaridad_guardada = activas_bajo;
     return composicion_guardada_ok;
   };
-  entorno.salidas_composicion = [](SalidaComposicion* lista) {
-    const int pines[SALIDAS_FIJAS] = {25, 26, 27, 33};
-    for (int i = 0; i < SALIDAS_FIJAS; i++) lista[i] = {pines[i], true, false};
+  entorno.salidas_composicion = [](const Composicion& c, SalidaComposicion* lista) {
+    for (int i = 0; i < c.cuantas; i++) lista[i] = {true, false};
   };
+  entorno.columnas_extra.clear();
+  entorno.composicion_invalida = false;
   fuera_de_servicio = false;
   servicio_guardado_ok = true;
   servicios_guardados = 0;
@@ -264,7 +265,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -274,7 +275,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(20, lista.size());
+  TEST_ASSERT_EQUAL(22, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -297,7 +298,11 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::COMPOSICION, lista[19].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45,composicion", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45,composicion,composicion_pines", capacidades_txt().c_str());
+  // El TXT de mDNS no pasa de 255 bytes con su clave: `salidas_extra` ya no cabe y solo sale
+  // en /api/info.
+  TEST_ASSERT_TRUE(std::string("capacidades=").size() + capacidades_txt().size() <= 255);
+  TEST_ASSERT_EQUAL_STRING(capacidad::SALIDAS_EXTRA, lista[21].as<const char*>());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -2275,7 +2280,8 @@ void test_get_composicion() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(),
                               "\"ventilador\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":false,"
-                              "\"admite_pwm\":false,\"pwm\":false,\"pin\":27,\"instalada\":true}"));
+                              "\"admite_pwm\":false,\"pwm\":false,\"pin\":27,\"instalada\":true,"
+                              "\"funcion\":\"extraccion\",\"fija\":true}"));
   TEST_ASSERT_NULL(strstr(r.cuerpo.c_str(), "reinicio"));
   TEST_ASSERT_NOT_NULL(strstr(pedir("GET", "/api/info").cuerpo.c_str(), "\"composicion\""));
 }
@@ -2288,13 +2294,13 @@ void test_cambiar_la_composicion_pide_la_contrasena_y_reinicia() {
     TEST_ASSERT_EQUAL_STRING("Bearer", r.autenticar.c_str());
   }
   TEST_ASSERT_EQUAL(0, composiciones_guardadas);
-  TEST_ASSERT_TRUE(composicion.conmutador[INDICE_VENTILADOR] == Conmutador::SinDeclarar);
+  TEST_ASSERT_TRUE(composicion.salidas[INDICE_VENTILADOR].conmutador == Conmutador::SinDeclarar);
 
   Respuesta r = put_composicion(KY019, "Bearer clave-de-la-caja");
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL(1, composiciones_guardadas);
-  TEST_ASSERT_TRUE(composicion.conmutador[INDICE_VENTILADOR] == Conmutador::Rele);
-  TEST_ASSERT_TRUE(composicion.conmutador[3] == Conmutador::Rele);
+  TEST_ASSERT_TRUE(composicion.salidas[INDICE_VENTILADOR].conmutador == Conmutador::Rele);
+  TEST_ASSERT_TRUE(composicion.salidas[3].conmutador == Conmutador::Rele);
   TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"reinicio\":true"));
   // Repetir lo que ya hay no pide nada ni guarda.
   TEST_ASSERT_EQUAL(200, put_composicion(KY019, nullptr).codigo);
@@ -2325,11 +2331,181 @@ void test_composicion_que_no_vale_da_422_y_no_toca_nada() {
   TEST_ASSERT_EQUAL(0, composiciones_guardadas);
   composicion_guardada_ok = false;
   espera_error(put_composicion(KY019, "Bearer clave-de-la-caja"), 500, "error_interno");
-  TEST_ASSERT_TRUE(composicion.conmutador[INDICE_VENTILADOR] == Conmutador::SinDeclarar);
+  TEST_ASSERT_TRUE(composicion.salidas[INDICE_VENTILADOR].conmutador == Conmutador::SinDeclarar);
 }
 
 void test_composicion_solo_get_y_put() {
   espera_error(pedir("POST", "/api/composicion"), 405, "metodo_no_permitido");
+}
+
+// --- Composición: pines y salidas añadidas (fase 2) ---
+
+const char* const TERCER_ATOMIZADOR =
+    "{\"salidas\":{\"atomizador_c\":{\"funcion\":\"humedad\",\"pin\":13,\"conmutador\":\"rele\"}}}";
+
+void test_anadir_una_salida_pide_la_contrasena_y_reinicia() {
+  espera_error(put_composicion(TERCER_ATOMIZADOR, nullptr), 401, "no_autorizado");
+  TEST_ASSERT_EQUAL(4, composicion.cuantas);
+  Respuesta r = put_composicion(TERCER_ATOMIZADOR, "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, composiciones_guardadas);
+  TEST_ASSERT_EQUAL(5, composicion.cuantas);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_TRUE(d["reinicio"].as<bool>());
+  JsonObjectConst c = d["salidas"]["atomizador_c"];
+  TEST_ASSERT_EQUAL_STRING("humedad", c["funcion"].as<const char*>());
+  TEST_ASSERT_FALSE(c["fija"].as<bool>());
+  TEST_ASSERT_EQUAL(13, c["pin"].as<int>());
+  TEST_ASSERT_TRUE(c["pin_pulso"].isNull());
+  // Las cuatro de siempre siguen primero.
+  int i = 0;
+  for (JsonPairConst par : d["salidas"].as<JsonObjectConst>()) {
+    if (i < SALIDAS_FIJAS) TEST_ASSERT_EQUAL_STRING(IDS_SALIDAS_FIJAS[i], par.key().c_str());
+    i++;
+  }
+  TEST_ASSERT_EQUAL(5, i);
+  // Quitarla también pide la contraseña.
+  espera_error(put_composicion("{\"salidas\":{\"atomizador_c\":null}}", nullptr), 401, "no_autorizado");
+  TEST_ASSERT_EQUAL(200, put_composicion("{\"salidas\":{\"atomizador_c\":null}}",
+                                         "Bearer clave-de-la-caja").codigo);
+  TEST_ASSERT_EQUAL(4, composicion.cuantas);
+}
+
+void test_mover_un_pin_pide_la_contrasena() {
+  espera_error(put_composicion("{\"salidas\":{\"ventilador\":{\"pin\":14}}}", nullptr), 401,
+               "no_autorizado");
+  TEST_ASSERT_EQUAL(200, put_composicion("{\"salidas\":{\"ventilador\":{\"pin\":14}},"
+                                         "\"i2c\":{\"sda\":16,\"scl\":17}}",
+                                         "Bearer clave-de-la-caja")
+                             .codigo);
+  TEST_ASSERT_EQUAL(14, composicion.salidas[INDICE_VENTILADOR].pin);
+  TEST_ASSERT_EQUAL(16, composicion.pin_sda);
+}
+
+void test_composicion_con_pines_que_no_valen_o_funciones_futuras_da_422() {
+  const char* malas[] = {
+      "{\"salidas\":{\"ventilador\":{\"pin\":25}}}",
+      "{\"salidas\":{\"ventilador\":{\"pin\":12}}}",
+      "{\"salidas\":{\"ventilador\":{\"pin\":35}}}",
+      "{\"salidas\":{\"luz\":{\"funcion\":\"luz\",\"pin\":13}}}",
+      "{\"salidas\":{\"bomba\":{\"funcion\":\"rellenado\",\"pin\":13}}}",
+      "{\"salidas\":{\"calentador\":null}}",
+  };
+  for (const char* mala : malas) {
+    Respuesta r = put_composicion(mala, "Bearer clave-de-la-caja");
+    espera_error(r, 422, "composicion_invalida");
+  }
+  Respuesta r = put_composicion("{\"salidas\":{\"luz\":{\"funcion\":\"luz\",\"pin\":13}}}",
+                                "Bearer clave-de-la-caja");
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "versión posterior del firmware"));
+  TEST_ASSERT_EQUAL(0, composiciones_guardadas);
+  TEST_ASSERT_TRUE(composicion == Composicion());
+}
+
+// Una composición completa (diez salidas con todos sus campos e ids de 16 letras, sensores e
+// I2C) cabe en el cuerpo de 2 KiB de cualquier PUT.
+void test_una_composicion_completa_cabe_en_el_cuerpo() {
+  std::string cuerpo = "{\"salidas\":{";
+  const char* const fijas[] = {"atomizador_a", "atomizador_b", "ventilador", "calentador"};
+  const int pines_fijas[] = {25, 26, 27, 33};
+  for (int i = 0; i < SALIDAS_FIJAS; i++) {
+    cuerpo += std::string("\"") + fijas[i] + "\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":false,"
+              "\"pin\":" + std::to_string(pines_fijas[i]) + (i < 2 ? ",\"pin_pulso\":null" : "") + "},";
+  }
+  const char* const funciones[] = {"extraccion", "extraccion", "extraccion", "humedad", "humedad", "calor"};
+  const int pines[] = {13, 14, 16, 17, 18, 19};
+  for (int i = 0; i < MAX_EXTRAS; i++) {
+    std::string id = std::string("salida_extra_00") + std::to_string(i);  // 16 letras
+    cuerpo += "\"" + id + "\":{\"funcion\":\"" + funciones[i] +
+              "\",\"conmutador\":\"sin_declarar\",\"activo_bajo\":false,\"pin\":" +
+              std::to_string(pines[i]) + (i == 3 || i == 4 ? ",\"pin_pulso\":null" : "") +
+              ",\"instalada\":true}";
+    cuerpo += i + 1 < MAX_EXTRAS ? "," : "";
+  }
+  cuerpo += "},\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4}},"
+            "\"i2c\":{\"sda\":21,\"scl\":22}}";
+  TEST_ASSERT_TRUE(cuerpo.size() <= CUERPO_MAXIMO * 3 / 4);
+  Respuesta r = put_composicion(cuerpo, "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL_MESSAGE(200, r.codigo, r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(MAX_SALIDAS, composicion.cuantas);
+}
+
+void test_con_la_composicion_invalida_repetir_la_de_uso_la_guarda() {
+  entorno.composicion_invalida = true;
+  const char* igual = "{\"salidas\":{\"ventilador\":{\"pin\":27}}}";
+  espera_error(put_composicion(igual, nullptr), 401, "no_autorizado");
+  Respuesta r = put_composicion(igual, "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, composiciones_guardadas);
+  TEST_ASSERT_FALSE(entorno.composicion_invalida);
+  // Ya guardada, repetirla no escribe.
+  TEST_ASSERT_EQUAL(200, put_composicion(igual, nullptr).codigo);
+  TEST_ASSERT_EQUAL(1, composiciones_guardadas);
+}
+
+void test_salidas_activas_bajo_sigue_admitiendo_solo_las_cuatro() {
+  TEST_ASSERT_EQUAL(200, put_composicion(TERCER_ATOMIZADOR, "Bearer clave-de-la-caja").codigo);
+  espera_error(put_ajustes("{\"salidas_activas_bajo\":[\"atomizador_c\"]}"), 422, "ajuste_invalido");
+}
+
+// La foto con un tercer atomizador y un segundo ventilador detrás de las de siempre.
+void foto_con_anadidas() {
+  foto.cuantas_extras = 2;
+  foto.extras[0].id = "atomizador_c";
+  foto.extras[0].funcion = Funcion::Humedad;
+  foto.extras[0].estado.motivo = motivo::EN_CONSIGNA;
+  foto.extras[1].id = "ventilador_2";
+  foto.extras[1].funcion = Funcion::Extraccion;
+  foto.extras[1].estado.motivo = motivo::EN_CONSIGNA;
+}
+
+void test_prueba_de_una_salida_anadida_con_el_maximo_de_su_funcion() {
+  foto_con_anadidas();
+  espera_error(post_prueba("{\"actuador\":\"atomizador_c\",\"duracion_s\":6}"), 422, "prueba_invalida");
+  espera_error(post_prueba("{\"actuador\":\"atomizador_d\",\"duracion_s\":1}"), 422, "prueba_invalida");
+  Respuesta r = post_prueba("{\"actuador\":\"ventilador_2\",\"duracion_s\":10}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"activa\":true,\"actuador\":\"ventilador_2\",\"restante_s\":10}",
+                           r.cuerpo.c_str());
+  TEST_ASSERT_TRUE(prueba.actuador(reloj_ms) == actuador_de_indice(SALIDAS_FIJAS + 1));
+  reloj_ms += 10000;
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"atomizador_c\",\"duracion_s\":5}").codigo);
+  TEST_ASSERT_TRUE(prueba.actuador(reloj_ms) == actuador_de_indice(SALIDAS_FIJAS));
+}
+
+void test_prueba_de_un_atomizador_anadido_sin_agua_o_no_instalado_da_409() {
+  foto_con_anadidas();
+  foto.deposito_instalado = true;
+  foto.deposito_sin_agua = true;
+  espera_error(post_prueba("{\"actuador\":\"atomizador_c\",\"duracion_s\":1}"), 409, "sin_agua");
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador_2\",\"duracion_s\":1}").codigo);
+  reloj_ms += 2000;
+  foto.deposito_sin_agua = false;
+  foto.extras[0].estado = actuador_sin_control(false);
+  espera_error(post_prueba("{\"actuador\":\"atomizador_c\",\"duracion_s\":1}"), 409, "no_instalado");
+}
+
+void test_historial_con_columnas_de_las_anadidas() {
+  entorno.columnas_extra = {"atomizador_c", "ventilador_2"};
+  MuestraHistorial m;
+  m.uptime_s = 60;
+  m.extras[0] = 0.5;
+  m.extras[1] = 1;
+  historial.anadir(m);
+  Respuesta r = pedir_historial();
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  JsonArrayConst campos = d["campos"];
+  TEST_ASSERT_EQUAL(10, campos.size());
+  TEST_ASSERT_EQUAL_STRING("calentador", campos[7].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("atomizador_c", campos[8].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("ventilador_2", campos[9].as<const char*>());
+  JsonArrayConst ultima = d["muestras"][d["muestras"].size() - 1];
+  TEST_ASSERT_EQUAL(10, ultima.size());
+  TEST_ASSERT_EQUAL_DOUBLE(0.5, ultima[8].as<double>());
+  TEST_ASSERT_EQUAL_DOUBLE(1, ultima[9].as<double>());
 }
 
 int main(int, char**) {
@@ -2371,6 +2547,15 @@ int main(int, char**) {
   RUN_TEST(test_composicion_sin_contrasena_de_actualizacion);
   RUN_TEST(test_composicion_que_no_vale_da_422_y_no_toca_nada);
   RUN_TEST(test_composicion_solo_get_y_put);
+  RUN_TEST(test_anadir_una_salida_pide_la_contrasena_y_reinicia);
+  RUN_TEST(test_mover_un_pin_pide_la_contrasena);
+  RUN_TEST(test_composicion_con_pines_que_no_valen_o_funciones_futuras_da_422);
+  RUN_TEST(test_una_composicion_completa_cabe_en_el_cuerpo);
+  RUN_TEST(test_con_la_composicion_invalida_repetir_la_de_uso_la_guarda);
+  RUN_TEST(test_salidas_activas_bajo_sigue_admitiendo_solo_las_cuatro);
+  RUN_TEST(test_prueba_de_una_salida_anadida_con_el_maximo_de_su_funcion);
+  RUN_TEST(test_prueba_de_un_atomizador_anadido_sin_agua_o_no_instalado_da_409);
+  RUN_TEST(test_historial_con_columnas_de_las_anadidas);
   RUN_TEST(test_sin_contrasena_de_actualizacion_la_polaridad_no_se_cambia_por_la_api);
   RUN_TEST(test_repetir_la_polaridad_que_hay_no_pide_contrasena);
   RUN_TEST(test_una_polaridad_que_no_vale_da_422_antes_de_pedir_nada);

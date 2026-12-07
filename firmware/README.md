@@ -359,8 +359,9 @@ motivos, en [docs/api.md](../docs/api.md)):
   de `lib/setops_core/src/ventilador.h` (`ciclo_ventilador_pct`, `ArranqueVentilador` y
   `cuentas_pwm`, con tests nativos en `test_ventilador`). Los tiempos máximos y la
   renovación no cambian, y `actuadores.ventilador.potencia_pct` de `/api/estado` dice
-  la potencia real. Con el ventilador activo a nivel bajo (un relé) no hay PWM: es una
-  salida digital y gira al 100 %.
+  la potencia real. Solo hay PWM si el conmutador de la salida es un MOSFET activo a
+  nivel alto (composición, más abajo); con un relé, un SSR o sin declarar es una salida
+  digital y gira al 100 %.
 - **Polaridad de las salidas**: qué salidas se activan con el pin a nivel bajo es el
   ajuste `salidas_activas_bajo`, guardado en su propia clave de la NVS (`sal_bajo`).
   `setup()` lo lee antes que nada y configura cada pin ya apagado con su nivel
@@ -480,9 +481,47 @@ Salvaguardas, que no se pueden desactivar desde la API:
 - Si el bucle principal se cuelga, el perro guardián reinicia la placa a los 30 s
   (`PERRO_GUARDIAN_MS`).
 
-Si la placa de los atomizadores no nebuliza al recibir alimentación y pide pulsar su
-botón, pon `ATOMIZADOR_POR_PULSO = true` en `include/config.h`: tras alimentarla, el
-firmware le da un pulso por un segundo pin. Cableado en [docs/hardware.md](../docs/hardware.md).
+Si la placa de un atomizador no nebuliza al recibir alimentación y pide pulsar su botón,
+dale un `pin_pulso` en la composición (`PUT /api/composicion`): tras alimentarla, el firmware
+le da un pulso por ese pin. `ATOMIZADOR_POR_PULSO_DE_FABRICA` de `include/config.h` solo
+decide si los atomizadores A y B salen de fábrica con el pulso en 18 y 19. Cableado en
+[docs/hardware.md](../docs/hardware.md).
+
+## Composición: pines y salidas añadidas
+
+Qué salidas tiene la estación, qué conmuta cada una (MOSFET, relé, SSR o sin declarar), en
+qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²C es la
+**composición**, guardada en la placa en su propia clave de la NVS (`compos`; nunca dentro de
+`ajustes` ni `consignas`) y servida en `GET`/`PUT /api/composicion`
+([docs/api.md](../docs/api.md)). Los pines de `include/config.h` son **los de fábrica**.
+
+- **Las cuatro de siempre** (`atomizador_a`, `atomizador_b`, `ventilador`, `calentador`)
+  existen siempre, en las posiciones 0 a 3, con su función fija; su polaridad sigue en
+  `sal_bajo` y si hay calentador, en los ajustes. **Se pueden añadir** hasta seis más
+  (`MAX_SALIDAS = 10`) de las funciones `humedad`, `extraccion` y `calor`, con un id
+  `[a-z][a-z0-9_]{1,15}` que no cambia. `luz`, `recirculacion` y `rellenado` están en el
+  modelo pero el firmware aún no las controla y las rechaza.
+- **Pines**: `lib/setops_core/src/pines.*` tiene la tabla de la DevKit de 38 pines. Nada
+  en los reservados (0, 1, 2, 3, 5, 6–11, 12, 15) ni en los de solo entrada (34–39, sin
+  resistencias internas), y ningún pin dos veces. Como mucho cuatro salidas regulables por
+  PWM (`MAX_PWM`, canales LEDC 0 a 3): las de extracción con un MOSFET activo a nivel alto.
+- **Lazo**: cada salida añadida comparte la decisión de su función con las de siempre
+  (histéresis, ráfagas, CO₂ y renovación; la renovación cuenta si ventila cualquiera) y
+  lleva sus propias salvaguardas: su `GuardaTiempo`, su `VigilanteEfecto` (las que mojan o
+  calientan), las pausas, la prueba de salidas con el máximo de su función, `sin_agua` y el
+  apagado por fallo de su sensor (`LazoControl::configurar_extras`, tests en
+  `test_salidas_extra`). `SalidasControl` conserva los cuatro campos con nombre y añade
+  `extras[]`: `test_control` no cambia.
+- **Arranque**: `setup()` lee la polaridad, los ajustes y la composición y configura todas
+  las salidas apagadas antes que nada, en orden (los pines de las salidas, los de pulso y al
+  final el PWM): con la de fábrica es la misma secuencia que antes. Si la composición
+  guardada no se entiende, van las cuatro de siempre en sus pines de fábrica, las añadidas
+  quedan sin configurar (pines en alta impedancia) y `/api/estado` lleva el fallo
+  `{"sensor":"composicion","codigo":"invalida"}`; lo guardado no se sobrescribe.
+- **Cambiarla** pide siempre la contraseña de actualización y reinicia la placa.
+- **Volver a un firmware anterior** tras mover un pin o añadir salidas deja lo conectado en
+  los pines nuevos sin control y usa otra vez los de fábrica: antes de una reversión, deja
+  la composición como la de fábrica.
 
 ## Historial de las últimas 24 h
 
@@ -493,8 +532,8 @@ de su minuto, la media de las lecturas válidas de temperatura, humedad (SHT45) 
 (SCD40) —nulo lo que no se pudo medir en todo el minuto— y la fracción del minuto que
 estuvo encendido cada actuador.
 
-- Vive **en RAM, no en la flash**: un búfer circular de 1 440 muestras de 16 bytes
-  (22,5 KiB) en memoria estática, sin reservas dinámicas. **Un reinicio lo vacía**; no
+- Vive **en RAM, no en la flash**: un búfer circular de 1 440 muestras de 20 bytes
+  (28,1 KiB; una fracción por cada una de las diez salidas posibles) en memoria estática, sin reservas dinámicas. **Un reinicio lo vacía**; no
   gasta ciclos de escritura de la flash.
 - `src/main.cpp` le pasa en cada ciclo del lazo lo que el lazo ha visto y decidido
   (`MinutoHistorial`) y guarda la muestra al acabar cada minuto (`Historial`); las dos
@@ -546,16 +585,16 @@ libres. Solo informa: nada del lazo de control la mira.
   arranque; es aparte de la cuenta de fallos seguidos que da un sensor por caído, que no
   cambia.
 - El JSON es `lib/setops_core/src/placa.*`, con tests nativos (`test_placa`); `src/main.cpp`
-  lo rellena con los datos del ESP32 y los pines de `include/config.h`.
+  lo rellena con los datos del ESP32 y los pines de la composición del arranque.
 
 ## Organización del código
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración, números de serie de los sensores y escaneo del bus para la ficha de la placa |
-| `src/salidas.*` | Pines de los actuadores, con la polaridad de cada salida, y PWM del ventilador (LEDC) |
+| `src/salidas.*` | Pines de los actuadores según la composición, con la polaridad de cada salida, el pulso de los atomizadores y el PWM de los ventiladores (LEDC) |
 | `src/sonda_sustrato.*` | Bus de un hilo de la sonda del sustrato (OneWire y DallasTemperature): pide la conversión y la recoge sin bloquear |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
@@ -565,4 +604,4 @@ libres. Solo informa: nada del lazo de control la mira.
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_placa` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |

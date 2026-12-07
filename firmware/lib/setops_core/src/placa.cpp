@@ -65,6 +65,7 @@ void salida_a_json(const SalidaPlaca& salida, JsonObject destino) {
     destino["canal"] = nullptr;
   }
   if (salida.conmutador != nullptr) destino["conmutador"] = salida.conmutador;
+  if (salida.funcion != nullptr) destino["funcion"] = salida.funcion;
 }
 
 }  // namespace
@@ -125,6 +126,9 @@ void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
   salida_a_json(ficha.atomizador_b, salidas[id_actuador(Actuador::AtomizadorB)].to<JsonObject>());
   salida_a_json(ficha.ventilador, salidas[id_actuador(Actuador::Ventilador)].to<JsonObject>());
   salida_a_json(ficha.calentador, salidas[id_actuador(Actuador::Calentador)].to<JsonObject>());
+  for (const SalidaPlacaExtra& extra : ficha.extras) {
+    salida_a_json(extra.salida, salidas[extra.id].to<JsonObject>());
+  }
 
   std::vector<PinReservado> reservados = ficha.reservados;
   std::stable_sort(reservados.begin(), reservados.end(),
@@ -134,6 +138,14 @@ void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
     JsonObject objeto = lista.add<JsonObject>();
     objeto["pin"] = reservado.pin;
     objeto["uso"] = reservado.uso;
+  }
+
+  if (ficha.hay_pines) {
+    JsonObject pines = destino["pines"].to<JsonObject>();
+    JsonArray libres = pines["libres_salida"].to<JsonArray>();
+    for (int pin : ficha.libres_salida) libres.add(pin);
+    JsonArray entrada = pines["solo_entrada"].to<JsonArray>();
+    for (int pin : ficha.solo_entrada) entrada.add(pin);
   }
 }
 

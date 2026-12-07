@@ -102,6 +102,19 @@ void sustrato_a_json(const Instantanea& estado, uint32_t ahora_s, JsonArray fall
   fallo["desde_s"] = desde;
 }
 
+// Una composición guardada que no se entiende va en `fallos` con `sensor: "composicion"`:
+// la placa funciona con las cuatro salidas de siempre en sus pines de fábrica.
+void composicion_a_fallos(const Instantanea& estado, JsonArray fallos) {
+  if (!estado.composicion_invalida) return;
+  JsonObject fallo = fallos.add<JsonObject>();
+  fallo["sensor"] = "composicion";
+  fallo["codigo"] = "invalida";
+  fallo["mensaje"] =
+      "La composición guardada en la placa no vale: funcionan solo las cuatro salidas de "
+      "siempre, en sus pines de fábrica; las añadidas quedan sin controlar. Vuelve a guardarla";
+  fallo["desde_s"] = 0;
+}
+
 void actuador_a_json(const EstadoActuador& actuador, const int* potencia_pct,
                      JsonObject destino) {
   // Un actuador no instalado va siempre apagado, diga lo que diga quien lo rellenó.
@@ -112,6 +125,7 @@ void actuador_a_json(const EstadoActuador& actuador, const int* potencia_pct,
     int potencia = *potencia_pct < 0 ? 0 : (*potencia_pct > 100 ? 100 : *potencia_pct);
     destino["potencia_pct"] = encendido ? potencia : 0;
   }
+  if (actuador.funcion != nullptr) destino["funcion"] = actuador.funcion;
   destino["motivo"] = actuador.instalado ? actuador.motivo : motivo::NO_INSTALADO;
   destino["encendido_s"] = encendido ? actuador.encendido_s : 0;
   destino["bloqueo_restante_s"] = actuador.instalado ? actuador.bloqueo_restante_s : 0;
@@ -272,6 +286,16 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   actuador_a_json(estado.ventilador, &estado.ventilador_potencia_pct,
                   actuadores["ventilador"].to<JsonObject>());
   actuador_a_json(estado.calentador, nullptr, actuadores["calentador"].to<JsonObject>());
+  // Las añadidas, detrás y con su id. Las de extracción llevan su potencia, como el ventilador.
+  for (int i = 0; i < estado.cuantas_extras && i < MAX_EXTRAS; i++) {
+    const ActuadorExtra& extra = estado.extras[i];
+    if (extra.id == nullptr) continue;
+    EstadoActuador con_funcion = extra.estado;
+    con_funcion.funcion = id_funcion(extra.funcion);
+    actuador_a_json(con_funcion,
+                    extra.funcion == Funcion::Extraccion ? &extra.potencia_pct : nullptr,
+                    actuadores[extra.id].to<JsonObject>());
+  }
 
   JsonArray fallos = destino["fallos"].to<JsonArray>();
   bus_a_json(estado, fallos);
@@ -285,6 +309,22 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
                     estado.atomizador_b, fallos);
   sin_efecto_a_json("calentador", "El calentador no sube la temperatura", estado.calentador,
                     fallos);
+  for (int i = 0; i < estado.cuantas_extras && i < MAX_EXTRAS; i++) {
+    const ActuadorExtra& extra = estado.extras[i];
+    if (extra.id == nullptr) continue;
+    if (extra.funcion == Funcion::Humedad) {
+      sin_efecto_a_json(extra.id,
+                        (std::string("El atomizador ") + extra.id +
+                         " no sube la humedad: revisa el agua del depósito")
+                            .c_str(),
+                        extra.estado, fallos);
+    } else if (extra.funcion == Funcion::Calor) {
+      sin_efecto_a_json(extra.id,
+                        (std::string("El calentador ") + extra.id + " no sube la temperatura").c_str(),
+                        extra.estado, fallos);
+    }
+  }
+  composicion_a_fallos(estado, fallos);
 
   ota_a_json(estado.ota, destino["ota"].to<JsonObject>());
   diagnostico_a_json(estado.diagnostico, destino["diagnostico"].to<JsonObject>());

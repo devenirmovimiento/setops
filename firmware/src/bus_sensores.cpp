@@ -9,6 +9,10 @@ namespace bus_sensores {
 
 namespace {
 
+// Pines del bus: los de la composición del arranque (iniciar()); de fábrica, los de config.h.
+int pin_sda = PIN_I2C_SDA;
+int pin_scl = PIN_I2C_SCL;
+
 using setops::CodigoFallo;
 
 const uint8_t DIR_SHT45 = setops::DIRECCION_I2C_SHT45;
@@ -95,7 +99,7 @@ std::string scd40_serie;
 const uint8_t INTENTOS_SERIE = 3;
 
 void arrancar_wire() {
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, I2C_FRECUENCIA_HZ);
+  Wire.begin(pin_sda, pin_scl, I2C_FRECUENCIA_HZ);
   Wire.setTimeOut(I2C_TIEMPO_MAXIMO_MS);
 }
 
@@ -104,18 +108,18 @@ void arrancar_wire() {
 // tiene resistencia de subida externa: cable suelto o sensor sin alimentar). Las deja
 // como entradas con pull-up. Bloquea 2 ms.
 setops::LineasBus medir_lineas() {
-  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
-  pinMode(PIN_I2C_SCL, INPUT_PULLUP);
+  pinMode(pin_sda, INPUT_PULLUP);
+  pinMode(pin_scl, INPUT_PULLUP);
   delay(ASIENTO_LINEA_MS);
-  const bool sda_con_subida = digitalRead(PIN_I2C_SDA) == HIGH;
-  const bool scl_con_subida = digitalRead(PIN_I2C_SCL) == HIGH;
-  pinMode(PIN_I2C_SDA, INPUT_PULLDOWN);
-  pinMode(PIN_I2C_SCL, INPUT_PULLDOWN);
+  const bool sda_con_subida = digitalRead(pin_sda) == HIGH;
+  const bool scl_con_subida = digitalRead(pin_scl) == HIGH;
+  pinMode(pin_sda, INPUT_PULLDOWN);
+  pinMode(pin_scl, INPUT_PULLDOWN);
   delay(ASIENTO_LINEA_MS);
-  const bool sda_con_bajada = digitalRead(PIN_I2C_SDA) == HIGH;
-  const bool scl_con_bajada = digitalRead(PIN_I2C_SCL) == HIGH;
-  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
-  pinMode(PIN_I2C_SCL, INPUT_PULLUP);
+  const bool sda_con_bajada = digitalRead(pin_sda) == HIGH;
+  const bool scl_con_bajada = digitalRead(pin_scl) == HIGH;
+  pinMode(pin_sda, INPUT_PULLUP);
+  pinMode(pin_scl, INPUT_PULLUP);
   setops::LineasBus lineas;
   lineas.sda = setops::clasificar_linea(sda_con_subida, sda_con_bajada);
   lineas.scl = setops::clasificar_linea(scl_con_subida, scl_con_bajada);
@@ -132,7 +136,7 @@ void diagnosticar_bus(uint32_t ahora_s) {
     Serial.println("[sensores] bus I2C: SDA y SCL en reposo están bien");
   } else {
     Serial.printf("[sensores] bus I2C: %s\n",
-                  setops::mensaje_bus(lineas, PIN_I2C_SDA, PIN_I2C_SCL).c_str());
+                  setops::mensaje_bus(lineas, pin_sda, pin_scl).c_str());
   }
 }
 
@@ -144,24 +148,24 @@ void diagnosticar_bus(uint32_t ahora_s) {
 void recuperar_bus(uint32_t ahora_s) {
   Serial.println("[sensores] los dos sensores fallan en el bus: se libera el I2C");
   Wire.end();
-  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
-  pinMode(PIN_I2C_SCL, OUTPUT_OPEN_DRAIN);
-  digitalWrite(PIN_I2C_SCL, HIGH);
+  pinMode(pin_sda, INPUT_PULLUP);
+  pinMode(pin_scl, OUTPUT_OPEN_DRAIN);
+  digitalWrite(pin_scl, HIGH);
   delayMicroseconds(MEDIO_PULSO_US);
   for (int i = 0; i < 9; i++) {
-    digitalWrite(PIN_I2C_SCL, LOW);
+    digitalWrite(pin_scl, LOW);
     delayMicroseconds(MEDIO_PULSO_US);
-    digitalWrite(PIN_I2C_SCL, HIGH);
+    digitalWrite(pin_scl, HIGH);
     delayMicroseconds(MEDIO_PULSO_US);
   }
   // Parada: SDA sube mientras SCL está alta.
-  pinMode(PIN_I2C_SDA, OUTPUT_OPEN_DRAIN);
-  digitalWrite(PIN_I2C_SDA, LOW);
+  pinMode(pin_sda, OUTPUT_OPEN_DRAIN);
+  digitalWrite(pin_sda, LOW);
   delayMicroseconds(MEDIO_PULSO_US);
-  digitalWrite(PIN_I2C_SDA, HIGH);
+  digitalWrite(pin_sda, HIGH);
   delayMicroseconds(MEDIO_PULSO_US);
-  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
-  pinMode(PIN_I2C_SCL, INPUT_PULLUP);
+  pinMode(pin_sda, INPUT_PULLUP);
+  pinMode(pin_scl, INPUT_PULLUP);
   diagnosticar_bus(ahora_s);
   arrancar_wire();
   sht45_fallos_de_bus = 0;
@@ -434,7 +438,9 @@ void atender_scd40(uint32_t ahora_ms, uint32_t ahora_s) {
 
 }  // namespace
 
-void iniciar(uint32_t ahora_s) {
+void iniciar(uint32_t ahora_s, int sda, int scl) {
+  pin_sda = sda;
+  pin_scl = scl;
   arrancar_wire();
   sht45 = setops::SeguimientoSensor(ahora_s);
   scd40 = setops::SeguimientoSensor(ahora_s);

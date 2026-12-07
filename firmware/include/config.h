@@ -1,5 +1,7 @@
 // Constantes de compilación de la estación. Los pines salen de docs/hardware.md:
-// si cambias uno, cambia también ese documento.
+// si cambias uno, cambia también ese documento. Son los de fábrica: la composición guardada
+// en la placa (`PUT /api/composicion`, clave `compos` de la NVS) puede moverlos, y entonces
+// manda lo guardado (src/almacen.cpp, pines_de_fabrica()).
 #pragma once
 
 #include <stdint.h>
@@ -25,7 +27,9 @@ constexpr uint8_t PIN_CALENTADOR = 33;
 // PWM: un relé no conmuta a esa frecuencia y el ventilador va siempre al 100 %.
 constexpr uint32_t VENTILADOR_PWM_HZ = 25000;
 constexpr uint8_t VENTILADOR_PWM_BITS = 10;
-// Canal del periférico LEDC. Es el único PWM de la placa; `GET /api/placa` lo cuenta.
+// Canal del periférico LEDC del ventilador de siempre. Las salidas de extracción añadidas
+// que se regulan toman los siguientes, hasta MAX_PWM (lib/setops_core/src/funcion.h);
+// `GET /api/placa` los cuenta.
 constexpr uint8_t VENTILADOR_PWM_CANAL = 0;
 
 // Polaridad de fábrica de cada salida: 1 = se activa con el pin a nivel bajo (módulos de
@@ -60,10 +64,12 @@ constexpr uint8_t PIN_NIVEL_DEPOSITO = 32;
 constexpr uint8_t PIN_SONDA_SUSTRATO = 4;
 
 // Placas de atomizador que no nebulizan al recibir alimentación y piden pulsar su
-// botón: con `true`, tras alimentar cada placa el firmware le da un pulso por estos
-// pines (contacto en paralelo con el botón; nivel alto = pulsado). Apagar sigue
-// siendo cortar la alimentación. Con `false` estos pines no se tocan.
-constexpr bool ATOMIZADOR_POR_PULSO = false;
+// botón: tras alimentar la placa el firmware le da un pulso por otro pin (contacto en
+// paralelo con el botón; nivel alto = pulsado). Apagar sigue siendo cortar la
+// alimentación. Es `pin_pulso` de cada salida de humedad en la composición (`PUT
+// /api/composicion`); esto es solo lo de fábrica: con `true`, los atomizadores A y B salen
+// con el pulso en estos pines; con `false` (lo normal), sin pulso y estos pines libres.
+constexpr bool ATOMIZADOR_POR_PULSO_DE_FABRICA = false;
 constexpr uint8_t PIN_BOTON_ATOMIZADOR_A = 18;
 constexpr uint8_t PIN_BOTON_ATOMIZADOR_B = 19;
 constexpr uint32_t ATOMIZADOR_ESPERA_MS = 500;  // de la alimentación al pulso

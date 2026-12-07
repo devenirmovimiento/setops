@@ -133,8 +133,8 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
 }
 
 Respuesta respuesta_composicion(const Entorno& entorno, bool reinicio) {
-  SalidaComposicion salidas[SALIDAS_FIJAS];
-  if (entorno.salidas_composicion) entorno.salidas_composicion(salidas);
+  SalidaComposicion salidas[MAX_SALIDAS];
+  if (entorno.salidas_composicion) entorno.salidas_composicion(*entorno.composicion, salidas);
   JsonDocument documento;
   JsonObject raiz = documento.to<JsonObject>();
   composicion_a_json(*entorno.composicion, entorno.ajustes->salidas_activas_bajo, salidas, raiz);
@@ -161,7 +161,8 @@ Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
                            "Hay datos de la composición que no valen; no se ha cambiado nada",
                            errores);
   }
-  if (nueva == *entorno.composicion && activas_bajo == entorno.ajustes->salidas_activas_bajo) {
+  if (nueva == *entorno.composicion && activas_bajo == entorno.ajustes->salidas_activas_bajo &&
+      !entorno.composicion_invalida) {
     return respuesta_composicion(entorno, false);
   }
   if (entorno.clave_actualizacion.empty()) {
@@ -187,6 +188,7 @@ Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
   }
   *entorno.composicion = nueva;
   entorno.ajustes->salidas_activas_bajo = activas_bajo;
+  entorno.composicion_invalida = false;
   return respuesta_composicion(entorno, true);
 }
 
@@ -442,24 +444,64 @@ bool leer_entero(JsonVariantConst valor, const char* campo, uint32_t minimo, uin
   return true;
 }
 
+// Una salida de la estación tal como la ve /api/estado: las cuatro de siempre y las añadidas
+// de la composición del arranque.
+struct SalidaProbada {
+  Actuador actuador = Actuador::Ninguno;
+  Funcion funcion = Funcion::Humedad;
+  const char* id = nullptr;
+  const EstadoActuador* estado = nullptr;
+};
+
+bool buscar_salida(const Instantanea& foto, const char* id, SalidaProbada& salida) {
+  if (id == nullptr) return false;
+  Actuador fija = actuador_por_id(id);
+  if (fija != Actuador::Ninguno) {
+    const EstadoActuador* estados[SALIDAS_FIJAS] = {&foto.atomizador_a, &foto.atomizador_b,
+                                                    &foto.ventilador, &foto.calentador};
+    salida.actuador = fija;
+    salida.funcion = FUNCIONES_FIJAS[indice_de(fija)];
+    salida.id = id_actuador(fija);
+    salida.estado = estados[indice_de(fija)];
+    return true;
+  }
+  for (int i = 0; i < foto.cuantas_extras && i < MAX_EXTRAS; i++) {
+    const ActuadorExtra& extra = foto.extras[i];
+    if (extra.id == nullptr || std::strcmp(extra.id, id) != 0) continue;
+    salida.actuador = actuador_de_indice(SALIDAS_FIJAS + i);
+    salida.funcion = extra.funcion;
+    salida.id = extra.id;
+    salida.estado = &extra.estado;
+    return true;
+  }
+  return false;
+}
+
 // Lee el cuerpo de POST /api/prueba: `actuador` y `duracion_s` obligatorios,
-// `repeticiones` opcional (1 si falta) y ningún otro campo.
-bool leer_prueba(JsonObjectConst cuerpo, Actuador& actuador, uint32_t& duracion_s,
-                 uint32_t& repeticiones, std::vector<DetalleError>& errores) {
+// `repeticiones` opcional (1 si falta) y ningún otro campo. `actuador` es el id de una de
+// las salidas de `foto`.
+bool leer_prueba(JsonObjectConst cuerpo, const Instantanea& foto, SalidaProbada& salida,
+                 uint32_t& duracion_s, uint32_t& repeticiones, std::vector<DetalleError>& errores) {
   bool hay_actuador = false;
+  bool hay_salida = false;
   bool hay_duracion = false;
   bool duracion_leida = false;
   bool repeticiones_leidas = true;
   JsonVariantConst valor_duracion;
-  actuador = Actuador::Ninguno;
   repeticiones = 1;
   for (JsonPairConst par : cuerpo) {
     const char* campo = par.key().c_str();
     if (std::strcmp(campo, "actuador") == 0) {
       hay_actuador = true;
-      if (par.value().is<const char*>()) actuador = actuador_por_id(par.value().as<const char*>());
-      if (actuador == Actuador::Ninguno) {
-        errores.push_back({"actuador", "debe ser atomizador_a, atomizador_b, ventilador o calentador"});
+      if (par.value().is<const char*>()) {
+        hay_salida = buscar_salida(foto, par.value().as<const char*>(), salida);
+      }
+      if (!hay_salida) {
+        std::string ids = "atomizador_a, atomizador_b, ventilador";
+        for (int i = 0; i < foto.cuantas_extras && i < MAX_EXTRAS; i++) {
+          if (foto.extras[i].id != nullptr) ids += std::string(", ") + foto.extras[i].id;
+        }
+        errores.push_back({"actuador", "debe ser " + ids + " o calentador"});
       }
     } else if (std::strcmp(campo, "duracion_s") == 0) {
       hay_duracion = true;
@@ -477,24 +519,15 @@ bool leer_prueba(JsonObjectConst cuerpo, Actuador& actuador, uint32_t& duracion_
   } else {
     // Sin saber el actuador, el rango más ancho: el entero se comprueba igual.
     uint32_t maximo_s =
-        actuador == Actuador::Ninguno ? PRUEBA_MAXIMA_VENTILADOR_S : prueba_maxima_s(actuador);
+        hay_salida ? prueba_maxima_funcion_s(salida.funcion) : PRUEBA_MAXIMA_VENTILADOR_S;
     duracion_leida = leer_entero(valor_duracion, "duracion_s", 1, maximo_s, duracion_s, errores);
   }
-  if (actuador != Actuador::Ninguno && duracion_leida && repeticiones_leidas &&
-      !prueba_valida(actuador, duracion_s, repeticiones)) {
+  if (hay_salida && duracion_leida && repeticiones_leidas &&
+      !prueba_valida(salida.funcion, duracion_s, repeticiones)) {
     errores.push_back({"repeticiones", "duracion_s por repeticiones no puede pasar de " +
-                                           std::to_string(prueba_maxima_s(actuador))});
+                                           std::to_string(prueba_maxima_funcion_s(salida.funcion))});
   }
   return errores.empty();
-}
-
-const EstadoActuador& estado_de(const Instantanea& foto, Actuador actuador) {
-  switch (actuador) {
-    case Actuador::AtomizadorB: return foto.atomizador_b;
-    case Actuador::Ventilador: return foto.ventilador;
-    case Actuador::Calentador: return foto.calentador;
-    default: return foto.atomizador_a;
-  }
 }
 
 // POST /api/prueba. Pide siempre la contraseña de actualización, antes de mirar el
@@ -521,29 +554,29 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
   Respuesta error;
   if (!leer_objeto_json(peticion, documento, error)) return error;
 
-  Actuador actuador = Actuador::Ninguno;
+  // Fuera de servicio sí se puede probar (capacidad `prueba_fuera_de_servicio`): es cuando
+  // se comprueba el cableado de una caja montada y sin usar.
+  Instantanea foto = entorno.instantanea();
+  SalidaProbada salida;
   uint32_t duracion_s = 0;
   uint32_t repeticiones = 1;
   std::vector<DetalleError> errores;
-  if (!leer_prueba(documento.as<JsonObjectConst>(), actuador, duracion_s, repeticiones, errores)) {
+  if (!leer_prueba(documento.as<JsonObjectConst>(), foto, salida, duracion_s, repeticiones,
+                   errores)) {
     return respuesta_error(422, "prueba_invalida",
                            "La prueba no vale; no se ha encendido nada", errores);
   }
 
-  // Fuera de servicio sí se puede probar (capacidad `prueba_fuera_de_servicio`): es cuando
-  // se comprueba el cableado de una caja montada y sin usar.
-  Instantanea foto = entorno.instantanea();
   // El sensor de nivel manda también sobre la prueba: un atomizador no se enciende en seco
   // ni unos segundos. Sin sensor (o para probar el cableado sin agua), se desactiva el
   // ajuste `deposito_sensor`.
-  if (foto.deposito_instalado && foto.deposito_sin_agua &&
-      (actuador == Actuador::AtomizadorA || actuador == Actuador::AtomizadorB)) {
+  if (foto.deposito_instalado && foto.deposito_sin_agua && salida.funcion == Funcion::Humedad) {
     return respuesta_error(409, "sin_agua",
                            "El flotador no detecta agua en el depósito; no se ha encendido nada");
   }
   uint64_t ahora_ms = entorno.reloj_ms();
-  switch (entorno.prueba->pedir(actuador, duracion_s, repeticiones, ahora_ms,
-                                estado_de(foto, actuador), foto.pausa_activa)) {
+  switch (entorno.prueba->pedir(salida.actuador, salida.funcion, duracion_s, repeticiones,
+                                ahora_ms, *salida.estado, foto.pausa_activa)) {
     case ResultadoPrueba::Aceptada: break;
     case ResultadoPrueba::Invalida:
       return respuesta_error(422, "prueba_invalida", "La prueba no vale; no se ha encendido nada");
@@ -559,16 +592,15 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
       return respuesta_error(
           409, "bloqueado",
           "Ese actuador está en pausa de seguridad; faltan " +
-              std::to_string(estado_de(foto, actuador).bloqueo_restante_s) + " s");
+              std::to_string(salida.estado->bloqueo_restante_s) + " s");
     case ResultadoPrueba::Espera:
       return respuesta_error(
           409, "espera",
           "Hay que esperar entre dos pruebas del mismo actuador; faltan " +
-              std::to_string(entorno.prueba->espera_restante_s(actuador, ahora_ms)) + " s");
+              std::to_string(entorno.prueba->espera_restante_s(salida.actuador, ahora_ms)) + " s");
   }
   JsonDocument respuesta;
-  prueba_a_json(id_actuador(actuador), entorno.prueba->restante_s(ahora_ms),
-                respuesta.to<JsonObject>());
+  prueba_a_json(salida.id, entorno.prueba->restante_s(ahora_ms), respuesta.to<JsonObject>());
   return {200, serializar(respuesta), ""};
 }
 
@@ -615,7 +647,10 @@ Respuesta historial(const Peticion& peticion, const Entorno& entorno) {
                            "Hay parámetros de la consulta que no valen", errores);
   }
   if (limite > LIMITE_HISTORIAL) limite = LIMITE_HISTORIAL;
-  return {200, serializar_historial(*entorno.historial, entorno.reloj_s(), desde_s, limite), ""};
+  return {200,
+          serializar_historial(*entorno.historial, entorno.reloj_s(), desde_s, limite,
+                               entorno.columnas_extra),
+          ""};
 }
 
 }  // namespace
@@ -638,6 +673,10 @@ Respuesta respuesta_error(int codigo_http, const char* codigo, const std::string
 std::string capacidades_txt() {
   std::string texto;
   for (const char* nombre : CAPACIDADES) {
+    size_t largo = texto.size() + (texto.empty() ? 0 : 1) + std::strlen(nombre);
+    // Una cadena de un registro TXT no pasa de 255 bytes con su clave: las que no caben se
+    // quedan fuera (la lista completa está siempre en /api/info).
+    if (largo > TXT_CAPACIDADES_MAXIMO) break;
     if (!texto.empty()) texto += ',';
     texto += nombre;
   }

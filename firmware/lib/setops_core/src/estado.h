@@ -7,6 +7,7 @@
 
 #include "bus.h"
 #include "diagnostico.h"
+#include "funcion.h"
 #include "sensores.h"
 
 namespace setops {
@@ -45,6 +46,21 @@ struct EstadoActuador {
   // a nivel bajo. Lo pone quien conoce los pines (src/main.cpp); con -1 el grupo no sale.
   int pin = -1;
   bool activo_bajo = false;
+  // Su función (funcion.h, `id_funcion`) para `actuadores.<id>.funcion`. Lo pone quien conoce
+  // la composición (src/main.cpp); con nullptr no sale.
+  const char* funcion = nullptr;
+};
+
+// Una salida añadida (`PUT /api/composicion`): su id, su función, su estado y, si es de
+// extracción, la potencia a la que gira. El lazo las decide (control.h) y /api/estado las
+// cuenta detrás de las cuatro de siempre, en el orden de la composición.
+struct ActuadorExtra {
+  // Apunta a un texto que vive tanto como la composición del arranque (src/salidas.cpp) o el
+  // lazo; nunca se libera mientras la placa está en marcha.
+  const char* id = nullptr;
+  Funcion funcion = Funcion::Humedad;
+  EstadoActuador estado;
+  int potencia_pct = 0;
 };
 
 // Lo que /api/info y /api/estado cuentan de la actualización por WiFi (`POST /api/ota`).
@@ -97,6 +113,14 @@ struct Instantanea {
   EstadoActuador ventilador;
   int ventilador_potencia_pct = 0;
   EstadoActuador calentador;
+  // Las salidas añadidas, en el orden de la composición del arranque: la de la posición
+  // SALIDAS_FIJAS + i va en extras[i].
+  int cuantas_extras = 0;
+  ActuadorExtra extras[MAX_EXTRAS];
+
+  // La composición guardada en la NVS no se entendía al arrancar: van las cuatro de siempre
+  // con los pines de fábrica, ninguna añadida, y `fallos` lo dice (`sensor: "composicion"`).
+  bool composicion_invalida = false;
 
   InfoOta ota;
   Diagnostico diagnostico;
