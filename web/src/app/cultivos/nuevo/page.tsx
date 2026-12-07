@@ -286,7 +286,8 @@ function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsis
   if (cajas.length === 0) {
     return (
       <NoDisponible data-sin-cajas>
-        No hay ninguna caja dada de alta. Primero da de alta una en <Link href="/sistema">Sistema</Link>.
+        No hay ninguna estación dada de alta: el cultivo necesita una caja. Primero da de alta una en{" "}
+        <Link href="/estaciones">Estaciones</Link>.
       </NoDisponible>
     );
   }

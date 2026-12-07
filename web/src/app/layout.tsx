@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import Link from "@/app/componentes/enlace";
 import { AvisoDeLaAccion } from "./componentes/aviso-de-la-accion";
+import { AvisoNovedades } from "./componentes/aviso-novedades";
 import { BotonSalir } from "./componentes/boton-salir";
 import { ConmutadorTema } from "./componentes/conmutador-tema";
 import { ConmutadorVista } from "./componentes/conmutador-vista";
@@ -52,7 +53,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // pasa el proxy en una cabecera (src/proxy.ts); se entra en ella con una carga completa
   // (el enlace del panel es un <a> normal), porque al navegar dentro de la web el layout no
   // se vuelve a pintar.
-  if (rutaSinBarra((await headers()).get(CABECERA_RUTA))) {
+  const ruta = (await headers()).get(CABECERA_RUTA);
+  if (rutaSinBarra(ruta)) {
     const temaPared = leerTema(almacen.get(COOKIE_TEMA)?.value);
     return (
       <html lang="es" data-tema={atributoTema(temaPared)}>
@@ -132,6 +134,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
         </header>
         <main id="contenido" tabIndex={-1}>
           <EsperaNavegacion />
+          {/* Tras una actualización de la web, una línea con sus novedades (src/lib/novedades.ts). */}
+          {dentro && ruta !== "/sistema/novedades" ? <AvisoNovedades /> : null}
           {children}
         </main>
         {/* En el móvil: la navegación de abajo y el botón de las acciones rápidas (movil.css). */}

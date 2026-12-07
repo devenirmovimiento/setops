@@ -74,7 +74,29 @@ export default async function Tareas({
       <div className="tareas-rejilla">
         <div className="tareas-pendientes">
           {pendientes.length === 0 ? (
-            <Vacio>{tipo ? `No hay tareas pendientes de tipo «${TIPOS_TAREA[tipo]}».` : "No hay tareas pendientes."}</Vacio>
+            tipo ? (
+              <Vacio
+                motivo="filtro"
+                accion={
+                  <Link href="/tareas" className="boton secundario">
+                    Ver todas las tareas
+                  </Link>
+                }
+              >
+                No hay tareas pendientes de tipo «{TIPOS_TAREA[tipo]}».
+              </Vacio>
+            ) : (
+              <Vacio
+                para="Lo que hay que hacer en las cajas y los cultivos, con su fecha: las de las recetas y las reglas salen solas."
+                accion={
+                  <a href="#nueva" className="boton secundario">
+                    Apuntar una tarea
+                  </a>
+                }
+              >
+                No hay tareas pendientes.
+              </Vacio>
+            )
           ) : (
             GRUPOS.map((g) => {
               const suyas = pendientes.filter((t) => urgencia(t, ahora_s, zona) === g.id);

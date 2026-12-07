@@ -6,7 +6,7 @@ export const SECCIONES_CATALOGO = [
   { id: "botones", titulo: "Botones" },
   { id: "insignias", titulo: "Insignias" },
   { id: "resultado", titulo: "MensajeResultado" },
-  { id: "ayuda-y-estados", titulo: "Ayuda, Vacio y NoDisponible" },
+  { id: "ayuda-y-estados", titulo: "Ayuda, Vacio, NoDisponible y AyudaTermino" },
   { id: "avisos", titulo: "Avisos y alertas" },
   { id: "seccion", titulo: "Seccion" },
   { id: "tarjetas", titulo: "Tarjetas" },

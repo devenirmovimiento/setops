@@ -153,7 +153,9 @@ describe("catálogo de componentes", () => {
   it("lo que actuaría sobre datos reales no se puede pulsar", async () => {
     const html = await pintar();
     const inertes = html.split(/<div inert="">/).slice(1);
-    expect(inertes).toHaveLength(4);
+    // Las tareas, los dos flujos y el estado vacío con su botón de ejemplo.
+    expect(inertes).toHaveLength(5);
+    expect(inertes.filter((t) => t.startsWith('<div class="vacio vacio-completo"'))).toHaveLength(1);
     expect(inertes.filter((t) => t.startsWith('<ul class="lista-tareas"'))).toHaveLength(2);
     expect(inertes.filter((t) => t.startsWith('<div class="flujo-grafo"'))).toHaveLength(2);
     // Fuera de esos bloques no hay tareas ni cultivos de ejemplo.

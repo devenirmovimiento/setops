@@ -316,9 +316,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                           Fase: <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
                           {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
                           {linea.actual.estado === "pendiente"
-                            ? " (el perfil aún no se ha aplicado)"
+                            ? " (sus consignas aún no se han aplicado)"
                             : linea.actual.estado === "fallida"
-                              ? " (el perfil no se pudo aplicar)"
+                              ? " (sus consignas no se pudieron aplicar)"
                               : ""}
                           .
                         </>
@@ -354,10 +354,16 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </p>
           </>
         ) : (
-          <Vacio>
-            No hay ningún cultivo en curso en esta estación.{" "}
-            {/* El alta solo sale en día a día en /cultivos si no hay ningún cultivo en curso. */}
-            <Link href={enlaceNuevoCultivo(estacion.id, altaEnDiario(hayCultivosEnCurso() ? 1 : 0))}>Empezar uno</Link>
+          <Vacio
+            para="El cultivo de la caja: su fase, su día y, si manda, las consignas que pone su receta."
+            accion={
+              // El alta solo sale en día a día en /cultivos si no hay ningún cultivo en curso.
+              <Link href={enlaceNuevoCultivo(estacion.id, altaEnDiario(hayCultivosEnCurso() ? 1 : 0))} className="boton secundario">
+                Empezar un cultivo aquí
+              </Link>
+            }
+          >
+            No hay ningún cultivo en curso en esta estación.
           </Vacio>
         )}
         {profundo ? <FormularioPlazas estacionId={estacion.id} plazas={estacion.plazas} maximo={PLAZAS.maximo} /> : null}

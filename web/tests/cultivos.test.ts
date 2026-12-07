@@ -450,7 +450,7 @@ describe("páginas de cultivos en los dos modos", () => {
 
     const rendimiento = await paginaCultivo(c.id, {}, "rendimiento");
     const seccion = /<section id="micelio"[^>]*>([\s\S]*?)<\/section>/.exec(rendimiento)?.[1] ?? "";
-    expect(seccion).toContain("<h2>Actividad del micelio</h2>");
+    expect(seccion).toMatch(/<h2>Actividad del micelio<span class="termino-ayuda" data-ayuda-termino="actividad-micelio">/);
     expect(seccion).toContain("data-explicacion-micelio");
     expect(seccion).toContain("<figure");
     expect(seccion).toContain("Fructificación");
@@ -461,7 +461,7 @@ describe("páginas de cultivos en los dos modos", () => {
 
     const resumen = await paginaCultivo(c.id, {}, "resumen");
     const comoVa = /<section id="estado"[^>]*>([\s\S]*?)<\/section>/.exec(resumen)?.[1] ?? "";
-    expect(comoVa).toContain("<h3>Actividad del micelio</h3>");
+    expect(comoVa).toMatch(/<h3>Actividad del micelio<span class="termino-ayuda" data-ayuda-termino="actividad-micelio">/);
     expect(comoVa).toContain('data-micelio-tendencia="aumento"');
     expect(comoVa).toContain("Actividad en aumento");
     expect(comoVa).toContain("es la actividad de la caja entera");
@@ -576,7 +576,7 @@ describe("páginas de cultivos en los dos modos", () => {
     expect(html).toContain("<h1>Gírgola de prueba</h1>");
     expect(html).toContain("<dt>Día</dt>");
     expect(html).toContain("<dt>Cosechado</dt>");
-    expect(html).toContain("<dt>Eficiencia biológica</dt>");
+    expect(html).toMatch(/<dt>Eficiencia biológica<span class="termino-ayuda" data-ayuda-termino="eficiencia-biologica">/);
     // El formulario de anotar, sin el id de su sección (un solo id="anotar").
     expect(html.match(/id="anotar"/g)).toHaveLength(1);
     expect(html).toContain('name="tipo"');

@@ -37,7 +37,22 @@ export default function Reglas() {
         }
       >
         {reglas.length === 0 ? (
-          <Vacio data-reglas="0">Todavía no hay ninguna regla. Empieza por una plantilla o crea una desde cero.</Vacio>
+          <Vacio
+            data-reglas="0"
+            para="Una regla hace algo sola cuando pasa algo: crear una tarea, avisar o anotar en el diario."
+            accion={
+              <>
+                <a href="#plantillas" className="boton">
+                  Ver las plantillas
+                </a>
+                <Link href="/reglas/nueva" className="boton secundario">
+                  Crear una desde cero
+                </Link>
+              </>
+            }
+          >
+            Todavía no hay ninguna regla.
+          </Vacio>
         ) : (
           <ul className="lista-reglas" data-reglas={reglas.length}>
             {reglas.map((r) => (

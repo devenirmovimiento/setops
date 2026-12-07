@@ -7,6 +7,7 @@ import type { Conexion } from "@/lib/recolector";
 import type { Vista } from "@/lib/vista";
 import { FormularioPausa } from "./formulario-pausa";
 import { Ayuda, NoDisponible, Seccion } from "./compartidos";
+import { AyudaTermino } from "./ayuda-termino";
 
 export function SeccionPausa({
   estacion,
@@ -29,7 +30,12 @@ export function SeccionPausa({
   return (
     <Seccion
       id="pausa"
-      titulo="Pausar la caja"
+      titulo={
+        <>
+          Pausar la caja
+          <AyudaTermino clave="pausa" />
+        </>
+      }
       ayuda={
         <Ayuda larga vista={vista}>
           Para cosechar o limpiar sin que nebulice ni ventile con la tapa abierta: apaga los atomizadores, el

@@ -6,6 +6,7 @@ import { leerEstadoTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { ListaEventos, OPCIONES_TABLA_EVENTOS, columnasEventos } from "../../../componentes/lista-eventos";
 import { Migas } from "../../../componentes/migas";
+import { Vacio } from "@/app/componentes/compartidos";
 
 export const dynamic = "force-dynamic";
 
@@ -59,10 +60,10 @@ export default async function EventosEstacion({
       <section>
         <h1>Eventos de {estacion.nombre}</h1>
         {sinFiltrar === 0 ? (
-          <p className="vacio">
+          <Vacio>
             Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios y los cambios
             de consignas desde que la web la vigila.
-          </p>
+          </Vacio>
         ) : (
           <>
             <p className="meta">

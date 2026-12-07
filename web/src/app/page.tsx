@@ -7,6 +7,7 @@ import { listarEstaciones } from "@/lib/estaciones";
 import { historicoEnCache } from "@/lib/historico";
 import { estadoMantenimientoEnCache } from "@/lib/mantenimiento";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
+import { datosPrimerosPasos, mostrarPrimerosPasos, primerosPasos, primerosPasosDescartados } from "@/lib/primeros-pasos";
 import { listarProgramaciones } from "@/lib/programaciones";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
@@ -17,8 +18,9 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas } from "./componentes/alertas";
 import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
 import { AutoRefresco } from "./componentes/auto-refresco";
+import { AyudaTermino } from "./componentes/ayuda-termino";
 import { Avisos, EstadoConexion } from "./componentes/avisos";
-import { Insignia, Vacio } from "./componentes/compartidos";
+import { Insignia, NoDisponible, Vacio } from "./componentes/compartidos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "./componentes/panel-derecho";
 import { SeccionConsignas } from "./componentes/seccion-consignas";
 import { porcentaje } from "./componentes/lista-cultivos";
@@ -27,6 +29,7 @@ import { InsigniaFueraDeServicio } from "./componentes/seccion-servicio";
 import { ListaActividad } from "./componentes/lista-actividad";
 import { TarjetaEstado } from "./componentes/tarjeta-estado";
 import { ListaTareas } from "./componentes/tareas";
+import { PrimerosPasos } from "./componentes/primeros-pasos";
 import { FranjaVista } from "./componentes/vista";
 import { resumenTareas, sumarDias, tareasPendientes, textoResumenTareas } from "@/lib/tareas";
 
@@ -55,8 +58,12 @@ export default async function Panel({
   const zona = zonaHoraria();
   const r = recolector();
   const alertas = alertasActivas();
+  const estaciones = listarEstaciones();
+  // Primeros pasos: con la web recién instalada, lo que falta por hacer (src/lib/primeros-pasos.ts).
+  const pasosPrimerUso = primerosPasos(datosPrimerosPasos(estaciones));
+  const conPrimerosPasos = mostrarPrimerosPasos(pasosPrimerUso, primerosPasosDescartados());
   const cajas = await Promise.all(
-    listarEstaciones().map(async (estacion) => {
+    estaciones.map(async (estacion) => {
       const cultivos = cultivosEnCurso(estacion.id);
       const instantanea = await r.instantanea(estacion);
       const conDatos = cultivos.length > 0 && instantanea.conexion === "conectada" && instantanea.vivo.estado;
@@ -117,13 +124,32 @@ export default async function Panel({
         </div>
       </header>
 
+      {conPrimerosPasos ? <PrimerosPasos pasos={pasosPrimerUso} /> : null}
+
       {cajas.length === 0 ? (
-        <Vacio data-sin-estaciones>
-          Todavía no hay ninguna estación dada de alta. Empieza por <Link href="/estaciones">Estaciones</Link>.
+        <Vacio
+          data-sin-estaciones
+          para="Aquí se siguen los cultivos en marcha de cada caja: su clima, su fase y lo que viene."
+          accion={
+            <Link href="/estaciones" className="boton">
+              Dar de alta una estación
+            </Link>
+          }
+        >
+          Todavía no hay ninguna estación dada de alta: sin ella no hay cajas ni cultivos que seguir.
         </Vacio>
       ) : conCultivo.length === 0 ? (
-        <Vacio data-sin-cultivos>
-          No hay ningún cultivo en marcha. <Link href={enlaceNuevoCultivo(undefined, true)}>Empezar un cultivo</Link>
+        <Vacio
+          data-sin-cultivos
+          para="Aquí se siguen los cultivos en marcha de cada caja: su clima, su fase y lo que viene."
+          accion={
+            <Link href={enlaceNuevoCultivo(undefined, true)} className="boton">
+              Empezar un cultivo
+            </Link>
+          }
+        >
+          {cajas.length === 1 ? "La estación está dada de alta" : `Las ${cajas.length} estaciones están dadas de alta`}, pero
+          no hay ningún cultivo en marcha.
         </Vacio>
       ) : null}
 
@@ -198,7 +224,10 @@ export default async function Panel({
                       vista={vista.vista}
                     />
                   ) : (
-                    <Vacio>La caja no responde: no hay datos de ahora.</Vacio>
+                    <NoDisponible>
+                      La estación no responde: no hay datos de ahora.{" "}
+                      <Link href={`/placas/${c.estacion.id}`}>Ver su placa</Link>
+                    </NoDisponible>
                   )}
                   <p className="meta enlaces-tarjeta">
                     <Link href={`/estaciones/${c.estacion.id}`} className="enlace-panel">
@@ -233,9 +262,12 @@ export default async function Panel({
                             <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>
                           </h3>
                           {c.cultivos.length > 1 && cultivo.manda === 1 ? (
-                            <Insignia tono="bien" data-manda>
-                              Manda en las consignas
-                            </Insignia>
+                            <span>
+                              <Insignia tono="bien" data-manda>
+                                Manda en las consignas
+                              </Insignia>
+                              <AyudaTermino clave="manda" />
+                            </span>
                           ) : null}
                         </div>
                         <p className="meta">
@@ -250,9 +282,9 @@ export default async function Panel({
                               {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
                               {linea.actual.hasta ? ` (${linea.actual.hasta})` : ""}
                               {linea.actual.estado === "pendiente"
-                                ? " (el perfil aún no se ha aplicado)"
+                                ? " (sus consignas aún no se han aplicado)"
                                 : linea.actual.estado === "fallida"
-                                  ? " (el perfil no se pudo aplicar)"
+                                  ? " (sus consignas no se pudieron aplicar)"
                                   : ""}
                             </p>
                             {progreso !== null ? (
@@ -293,7 +325,10 @@ export default async function Panel({
                           </div>
                           {eficiencia ? (
                             <div>
-                              <dt>Eficiencia biológica</dt>
+                              <dt>
+                                Eficiencia biológica
+                                <AyudaTermino clave="eficiencia-biologica" />
+                              </dt>
                               <dd>{eficiencia}</dd>
                             </div>
                           ) : null}
@@ -339,9 +374,16 @@ export default async function Panel({
             <section id="proximos" data-proximos={pasos.length}>
               <h2>Próximos cambios de fase</h2>
               {pasos.length === 0 ? (
-                <Vacio>
-                  No hay ningún cambio de fase programado. Se programan desde la página de cada cultivo, o solos al
-                  empezarlo con una receta.
+                <Vacio
+                  para="Los cambios de fase que vienen, de todos los cultivos: cuándo cambiarán las consignas de cada caja."
+                  accion={
+                    <Link href="/flujo" className="boton secundario">
+                      Abrir el flujo de fases
+                    </Link>
+                  }
+                >
+                  No hay ningún cambio de fase programado. Se programan solos al empezar un cultivo con receta, o a mano
+                  desde la página de cada cultivo.
                 </Vacio>
               ) : (
                 <ol className="lista-pasos">

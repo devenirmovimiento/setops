@@ -24,6 +24,7 @@ import {
   type EstadoAccionCalibracion,
   type EstadoAccionPolaridad,
 } from "../estaciones/[id]/acciones";
+import { AyudaTermino } from "./ayuda-termino";
 
 function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
   return (
@@ -123,6 +124,7 @@ export function FormularioAjustes({
                 ? erroresAltitud.join(" · ")
                 : `${TEXTO_RANGO_ALTITUD}. Compensa la presión en la medida del CO₂.`}
             </small>
+            <AyudaTermino clave="altitud" />
           </div>
         </div>
         <div className={`casilla${cambiado("co2_autocalibracion") ? " cambiado" : ""}`}>
@@ -136,6 +138,7 @@ export function FormularioAjustes({
           />
           <div>
             <label htmlFor="ajuste-autocalibracion">Autocalibración del sensor de CO₂</label>
+            <AyudaTermino clave="autocalibracion-co2" />
             <small id="ajuste-autocalibracion-ayuda" className="ayuda">
               Supone que el sensor ve aire exterior (~420 ppm) al menos una vez por semana. En una caja de
               fructificación cerrada no pasa: déjala apagada y calibra a mano.

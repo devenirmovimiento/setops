@@ -64,7 +64,7 @@ export function ArrastrarTareas() {
           setMensaje({ ok: r.ok, texto: r.mensaje });
           router.refresh();
         })
-        .catch(() => setMensaje({ ok: false, texto: "No se pudo mover la tarea." }));
+        .catch(() => setMensaje({ ok: false, texto: "No se pudo mover la tarea: comprueba que la web sigue en marcha y vuelve a intentarlo, o cambia su fecha en la tarea." }));
     };
     document.addEventListener("dragstart", alEmpezar);
     document.addEventListener("dragover", alPasar);

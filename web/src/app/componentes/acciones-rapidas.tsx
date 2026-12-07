@@ -19,6 +19,7 @@ import { completar, completarConMantenimiento, reabrir } from "../tareas/accione
 import { marcarMantenimiento, type EstadoAccionMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { CampoFotos } from "./campo-fotos";
 import { MensajeResultado } from "./compartidos";
+import { AyudaTermino } from "./ayuda-termino";
 
 const UN_ANO_S = 365 * 24 * 3600;
 
@@ -143,6 +144,7 @@ export function AnotarRapido({
               </div>
               <div className="campo">
                 <label htmlFor="oleada-rapido">Oleada</label>
+                <AyudaTermino clave="oleada" />
                 <input
                   // key: tras apuntar una oleada nueva, propone esa.
                   key={ultimaOleada ?? 0}

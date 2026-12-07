@@ -45,7 +45,9 @@ export default async function Buscar({
         </p>
       ) : null}
       {grupos.length === 0 && consulta ? (
-        <Vacio>Prueba con otra palabra o con menos letras: se busca cada palabra por separado, en cualquier parte del texto.</Vacio>
+        <Vacio motivo="filtro">
+          Prueba con otra palabra o con menos letras: se busca cada palabra por separado, en cualquier parte del texto.
+        </Vacio>
       ) : null}
       {grupos.map((g) => (
         <section key={g.tipo} className="buscar-grupo" data-grupo={g.tipo}>

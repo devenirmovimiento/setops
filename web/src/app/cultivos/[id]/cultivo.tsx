@@ -79,7 +79,7 @@ import { InsigniaCultivo, dias, porcentaje } from "../../componentes/lista-culti
 import { Migas } from "../../componentes/migas";
 import { NavLateral } from "../../componentes/nav-lateral";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
-import { Ayuda, Insignia, Vacio, type TonoInsignia } from "../../componentes/compartidos";
+import { Ayuda, Insignia, NoDisponible, Vacio, type TonoInsignia } from "../../componentes/compartidos";
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
 import { FranjaVista, PieProfundidad } from "../../componentes/vista";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
@@ -98,6 +98,7 @@ import { CompararFotos } from "../../componentes/comparar-fotos";
 import { AutoRefresco } from "../../componentes/auto-refresco";
 import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
 import { ascendencia, avisoHermanos, descendencia, hermanos, opcionesOrigen } from "@/lib/genealogia";
+import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 
 const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
   pendiente: "aviso",
@@ -394,9 +395,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
                 {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
                 {linea.actual.estado === "pendiente"
-                  ? " (el perfil aún no se ha aplicado)"
+                  ? " (sus consignas aún no se han aplicado)"
                   : linea.actual.estado === "fallida"
-                    ? " (el perfil no se pudo aplicar)"
+                    ? " (sus consignas no se pudieron aplicar)"
                     : ""}
                 .
               </>
@@ -433,7 +434,10 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             </dd>
           </div>
           <div>
-            <dt>Eficiencia biológica</dt>
+            <dt>
+              Eficiencia biológica
+              <AyudaTermino clave="eficiencia-biologica" />
+            </dt>
             <dd>{eficiencia ?? "sin peso del sustrato"}</dd>
           </div>
           {gastoInsumos && gastoInsumos.lineas.length > 0 ? (
@@ -534,7 +538,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                     vista="diario"
                   />
                 ) : (
-                  <Vacio>La caja no responde: no hay datos de ahora.</Vacio>
+                  <NoDisponible>La estación no responde: no hay datos de ahora.</NoDisponible>
                 )}
                 {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} /> : null}
               </div>
@@ -587,7 +591,10 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 )}
                 {tendenciaMicelio ? (
                   <>
-                    <h3>Actividad del micelio</h3>
+                    <h3>
+                      Actividad del micelio
+                      <AyudaTermino clave="actividad-micelio" />
+                    </h3>
                     <ResumenActividadMicelio
                       resumen={tendenciaMicelio}
                       companeros={companeros.map((c) => ({ id: c.id, nombre: c.nombre, estacion_nombre: cultivo.estacion_nombre }))}
@@ -681,7 +688,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           ) : enCurso ? (
             <p className="meta" data-sin-flujo>
               Este cultivo no sigue ninguna receta. En el <Link href="/flujo">flujo de fases</Link> se puede arrastrar a
-              un paso de una receta para que la siga desde ahí.
+              una fase de una receta para que la siga desde ahí.
             </p>
           ) : null}
           <h2>{profundo ? "Cambios de fase programados" : "Cambios de fase pendientes"}</h2>
@@ -760,7 +767,10 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
 
       {micelio ? (
         <section id="micelio" className="micelio-cultivo">
-          <h2>Actividad del micelio</h2>
+          <h2>
+            Actividad del micelio
+            <AyudaTermino clave="actividad-micelio" />
+          </h2>
           <SeccionMicelio
             cultivoId={cultivo.id}
             datos={micelio}
@@ -886,10 +896,19 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           </p>
         ) : null}
         {anotaciones.length === 0 ? (
-          <p className="vacio">
+          <Vacio
+            para="El diario guarda las notas, las cosechas, las incidencias y los cambios de fase de este cultivo."
+            accion={
+              enCurso ? (
+                <Link href={`${rutaPaginaCultivo(cultivo.id, "resumen")}#anotar`} className="boton secundario">
+                  Anotar algo
+                </Link>
+              ) : null
+            }
+          >
             Todavía no hay anotaciones. Los cambios de fase y las cosechas salen también como marcas en las gráficas de
             la estación.
-          </p>
+          </Vacio>
         ) : anotacionesVistas.length === 0 ? null : (
           <ol className="eventos diario">
             {anotacionesVistas.map((a) => {
@@ -1014,6 +1033,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                       anotan en su diario.
                     </span>
                   )}
+                  <AyudaTermino clave="manda" />
                 </>
               )}
             </p>

@@ -93,12 +93,44 @@ export function Ayuda({
   );
 }
 
-/** Estado vacío: aquí no hay nada todavía (ni datos, ni cultivos, ni eventos…). */
-export function Vacio({ children, ...data }: { children?: ReactNode } & AtributosData) {
+/**
+ * Por qué está vacío: «todavía» no hay nada (lo normal al empezar) o no hay nada «con este
+ * filtro» (hay datos, pero ninguno pasa lo elegido). Lo que no se puede ahora no es un estado
+ * vacío: es `NoDisponible`.
+ */
+export type MotivoVacio = "todavia" | "filtro";
+
+/**
+ * Estado vacío: aquí no hay nada (ni datos, ni cultivos, ni eventos…). `children` dice por
+ * qué; `para`, para qué sirve la pantalla o el bloque, y `accion`, la primera acción (un
+ * botón o un enlace con clase `boton`). Sin `para` ni `accion` es un párrafo, como siempre;
+ * con alguno, un bloque con los tres en ese orden. Lleva `data-vacio` con su `motivo`.
+ */
+export function Vacio({
+  children,
+  para,
+  accion,
+  motivo = "todavia",
+  ...data
+}: {
+  children?: ReactNode;
+  para?: ReactNode;
+  accion?: ReactNode;
+  motivo?: MotivoVacio;
+} & AtributosData) {
+  if (!para && !accion) {
+    return (
+      <p className="vacio" data-vacio={motivo} {...data}>
+        {children}
+      </p>
+    );
+  }
   return (
-    <p className="vacio" {...data}>
-      {children}
-    </p>
+    <div className="vacio vacio-completo" data-vacio={motivo} {...data}>
+      {para ? <p className="vacio-para">{para}</p> : null}
+      {children ? <p>{children}</p> : null}
+      {accion ? <p className="vacio-accion">{accion}</p> : null}
+    </div>
   );
 }
 

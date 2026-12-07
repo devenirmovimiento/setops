@@ -76,9 +76,22 @@ describe("MensajeResultado", () => {
 describe("Ayuda, Vacio y NoDisponible", () => {
   it("cada una tiene su clase, distinta de las otras", () => {
     expect(pintar(createElement(Ayuda, null, "Para qué sirve"))).toBe('<p class="ayuda-seccion">Para qué sirve</p>');
-    expect(pintar(createElement(Vacio, null, "No hay nada"))).toBe('<p class="vacio">No hay nada</p>');
+    expect(pintar(createElement(Vacio, null, "No hay nada"))).toBe('<p class="vacio" data-vacio="todavia">No hay nada</p>');
     expect(pintar(createElement(NoDisponible, { "data-sin-capacidad": "nombre" }, "No se puede"))).toBe(
       '<p class="no-disponible" data-sin-capacidad="nombre">No se puede</p>',
+    );
+  });
+
+  it("el estado vacío distingue «todavía» de «con este filtro» y lleva para qué sirve y la primera acción", () => {
+    expect(pintar(createElement(Vacio, { motivo: "filtro" }, "Nada coincide"))).toBe(
+      '<p class="vacio" data-vacio="filtro">Nada coincide</p>',
+    );
+    const completo = pintar(
+      createElement(Vacio, { para: "Para qué sirve.", accion: createElement("a", { href: "/x", className: "boton" }, "Hacer") }, "Por qué."),
+    );
+    expect(completo).toBe(
+      '<div class="vacio vacio-completo" data-vacio="todavia"><p class="vacio-para">Para qué sirve.</p><p>Por qué.</p>' +
+        '<p class="vacio-accion"><a href="/x" class="boton">Hacer</a></p></div>',
     );
   });
 

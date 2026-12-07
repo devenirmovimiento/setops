@@ -263,8 +263,15 @@ function Cabecera({
         ))}
 
         {datos.estaciones.length === 0 ? (
-          <Vacio>
-            Todavía no hay ninguna estación dada de alta. <Link href="/sistema#alta">Dar de alta una estación</Link>.
+          <Vacio
+            para="El explorador compara las medidas de varias cajas a la vez, en cualquier rango de fechas."
+            accion={
+              <Link href="/estaciones" className="boton">
+                Dar de alta una estación
+              </Link>
+            }
+          >
+            Todavía no hay ninguna estación dada de alta.
           </Vacio>
         ) : (
           <form method="get" action="/graficas" className="formulario-explorador">

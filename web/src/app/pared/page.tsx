@@ -158,7 +158,7 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
         </>
       ) : (
         <p className="pared-sin-datos" data-sin-datos>
-          {conexion === "comprobando" ? "Esperando la primera lectura…" : "La caja no responde: no hay datos de ahora."}
+          {conexion === "comprobando" ? "Esperando la primera lectura…" : "La estación no responde: no hay datos de ahora."}
         </p>
       )}
       <Cultivo cultivos={caja.cultivos} ahora_s={ahora_s} zona={zona} />

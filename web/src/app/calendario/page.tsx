@@ -202,7 +202,20 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
           </section>
         ) : null}
         {conEventos.length === 0 ? (
-          <Vacio>{hayFiltros ? "Nada con estos filtros en este periodo." : "Nada con fecha en este periodo."}</Vacio>
+          hayFiltros ? (
+            <Vacio motivo="filtro">Nada con estos filtros en este periodo.</Vacio>
+          ) : (
+            <Vacio
+              para="El calendario junta lo que tiene fecha: tareas, cambios de fase programados y cosechas."
+              accion={
+                <Link href="/tareas#nueva" className="boton secundario">
+                  Apuntar una tarea
+                </Link>
+              }
+            >
+              Nada con fecha en este periodo.
+            </Vacio>
+          )
         ) : (
           <ol className="cal-agenda">
             {conEventos.map((d) => (

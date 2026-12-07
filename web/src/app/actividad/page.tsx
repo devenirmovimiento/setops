@@ -167,9 +167,32 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
       </form>
 
       {pagina.entradas.length === 0 ? (
-        <Vacio data-actividad-vacia>
-          {hayFiltro(filtro) || cursor ? "No hay nada que pase el filtro." : "Todavía no ha pasado nada que contar."}
-        </Vacio>
+        hayFiltro(filtro) || cursor ? (
+          <Vacio
+            data-actividad-vacia
+            motivo="filtro"
+            accion={
+              <Link href="/actividad" className="boton secundario">
+                Quitar los filtros
+              </Link>
+            }
+          >
+            No hay nada que pase el filtro.
+          </Vacio>
+        ) : (
+          <Vacio
+            data-actividad-vacia
+            para="Aquí sale lo que pasa en todas las cajas y cultivos: alertas, fases, anotaciones, tareas, consignas cambiadas…"
+            accion={
+              <Link href="/estaciones" className="boton">
+                Ver las estaciones
+              </Link>
+            }
+          >
+            Todavía no ha pasado nada que contar: se irá llenando solo según las estaciones respondan y se anote en los
+            cultivos.
+          </Vacio>
+        )
       ) : (
         <div className="linea-actividad" data-entradas={pagina.entradas.length}>
           {partes.nuevas.length > 0 ? (

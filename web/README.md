@@ -303,7 +303,9 @@ docker run -d --name setops --restart unless-stopped \
 Con compose, el `docker-compose.yml` trae comentada la línea `image:` de la imagen
 publicada: quita `build: .`, pon esa línea y `docker compose pull && docker compose up -d`.
 Fija una versión en vez de `latest` para actualizar cuando tú decidas; las migraciones
-de la versión nueva se aplican solas al arrancar. Mientras el repositorio sea privado, la
+de la versión nueva se aplican solas al arrancar. Tras actualizar, la web avisa arriba con
+una línea discreta y enseña lo nuevo en `/sistema/novedades` (ver «Ayuda, glosario y
+novedades»). Mientras el repositorio sea privado, la
 imagen también lo es: el servidor necesita `docker login ghcr.io` con un token con
 `read:packages`.
 
@@ -372,8 +374,9 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 |---|---|---|
 | `MensajeResultado` | `.region-resultado`, `.resultado-bien` / `.resultado-mal` | El resultado de una acción (lo que devuelve un `useActionState`). Es una región `role="status"` que está siempre en la página, vacía hasta que llega algo, así que el lector de pantalla lo anuncia al llegar. Lleva la lista de errores si la hay, no enseña el resultado anterior mientras se envía y, con `esperando`, dice lo que pasa mientras tanto. |
 | `Ayuda` | `.ayuda-seccion` | Qué es una sección y para qué sirve. Con `larga` y la `vista` de la pantalla, solo sale en profundidad. La ayuda de un campo sigue siendo `<small className="ayuda">`. |
-| `Vacio` | `.vacio` (recuadro discontinuo) | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… |
+| `Vacio` | `.vacio` (recuadro discontinuo), `.vacio-completo` | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… Con `motivo` dice si no hay nada **todavía** (por defecto) o nada **con este filtro** (`data-vacio="filtro"`, con el botón para quitarlo); lo que **no se puede ahora** no es un `Vacio`, es `NoDisponible`. En una pantalla o un bloque principal lleva además `para` (para qué sirve) y `accion` (la primera acción, un enlace con clase `boton`): entonces es un bloque con los tres, en ese orden. |
 | `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
+| `AyudaTermino` (`ayuda-termino.tsx`) | `.termino-ayuda`, `.boton-ayuda`, `.ayuda-desplegada` | El «?» junto a un término o un control (VPD, banda, «manda en la caja», oleada…): un botón que despliega la definición breve del glosario y «Más en el glosario». Ver «Ayuda, glosario y novedades». |
 | `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título y la ayuda debajo. En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
 | `Insignia` | `.insignia`, `.insignia-bien` / `-aviso` / `-grave` / `-neutro` | Un estado en una píldora, siempre con texto además del color: la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». |
 
@@ -476,7 +479,7 @@ de lo que se toca de vez en cuando:
 |---|---|---|
 | **Cultivo** | Panel (`/`), Actividad (`/actividad`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Calendario (`/calendario`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, la actividad de todas las cajas y cultivos, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
 | **Estaciones** | Todas (`/estaciones`), Gráficas (`/graficas`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar; y el explorador de gráficas de todas a la vez («Explorador de gráficas», abajo) |
-| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, las reglas («cuando pase esto, haz esto»), el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`, `/sistema/ayuda`, `/sistema/novedades`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, las reglas («cuando pase esto, haz esto»), el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
 
 **Buscar (Ctrl+K).** Arriba de la barra está «Buscar», que abre la **paleta de comandos**
 (`src/app/componentes/paleta.tsx`); también se abre desde cualquier página con Ctrl+K (⌘K
@@ -553,6 +556,18 @@ los cultivos (dice si solo se anotará porque en la caja manda otro) y las cajas
 libres, con su enlace para empezar un cultivo. La lista de estaciones que antes era la
 portada está en `/estaciones`; allí sale también el alta mientras no hay ninguna.
 
+**Primeros pasos** (`src/lib/primeros-pasos.ts`, `componentes/primeros-pasos.tsx`): con la web
+recién instalada, arriba del panel sale una lista de siete pasos, cada uno «Hecho» o
+«Pendiente» según los datos reales y con su botón a donde se hace: dar de alta una estación
+(hay alguna), comprobar sus sensores (cada estación ha guardado alguna lectura con humedad y
+CO₂; lleva a la ficha de su placa), poner su altitud y calibrar el CO₂ (cada estación tiene
+apuntada una calibración, en su mantenimiento o desde «Calibrar el sensor de CO₂»; lleva a
+sus ajustes de la instalación), empezar un cultivo (alguno, en curso o cerrado), configurar un
+canal de alertas, programar las copias de seguridad y poner contraseña de acceso (los tres
+según el entorno; llevan a su apartado de `/sistema`). No pregunta a ninguna estación. Se
+descarta con un botón (para toda la web: queda en `ajustes_web`, `primeros_pasos_descartados`)
+y se vuelve a enseñar desde `/sistema/ayuda`; desaparece sola cuando están todos hechos.
+
 **Panel derecho** (`src/app/componentes/panel-derecho.tsx`): un panel pegado a la derecha,
 encima del contenido, para hacer algo sin salir de la pantalla en la que se está. Lo abre
 un parámetro de la URL (`?panel=<id>`), así que lo pinta el servidor como cualquier página
@@ -624,6 +639,36 @@ servidor y sin JavaScript se vería solo el esqueleto. La señal es de los enlac
 ir atrás o adelante en el historial ni al enviar formularios. Los conmutadores de tema y de
 modo marcan con `aria-busy` (y borde discontinuo) el botón que se está enviando.
 
+### Ayuda, glosario y novedades
+
+- **Glosario** (`src/lib/glosario.ts`): la única fuente de los términos que se explican (VPD,
+  punto de rocío, banda de consigna, ráfagas, renovación, tiempo máximo, «manda en la caja»,
+  eficiencia biológica, oleada, autocalibración del CO₂, altitud, pausa, fuera de servicio,
+  fase, receta, actividad del micelio, ciclo día y noche…), cada uno con su clave, su
+  definición breve (como mucho 200 caracteres), su explicación y dónde se usa; y «cómo se
+  hace» de las tareas frecuentes (empezar un cultivo, trasladarlo, cambiar de fase, actualizar
+  el firmware y probar las salidas).
+- **Ayuda en su sitio** (`AyudaTermino`, `src/app/componentes/ayuda-termino.tsx`): un botón
+  «?» junto al término que despliega su definición breve y «Más en el glosario». Usa el
+  atributo `popover` del navegador: se abre y se cierra sin JavaScript, con el teclado (Intro o
+  Espacio; Escape lo cierra) y sin pasar el ratón; donde el navegador lo sabe anclar
+  (`position-area`) sale debajo del «?», y si no, centrado. No va dentro de un `<label>` ni de
+  un `<summary>`: junto a ellos. Un término nuevo se añade al glosario y se usa con su clave
+  (`<AyudaTermino clave="vpd" />`); `tests/glosario.test.ts` comprueba que cada clave usada
+  existe. La ayuda larga de cada sección sigue en el modo «En profundidad».
+- **`/sistema/ayuda`**: el glosario entero, en orden alfabético y con un ancla por término
+  (`/sistema/ayuda#vpd`, a donde lleva cada «?»), «Cómo se hace», el enlace a
+  `docs/problemas.md` y, si se descartaron, el botón para volver a enseñar los primeros pasos.
+- **`/sistema/novedades`** (`src/lib/novedades.ts`): las tres últimas entradas de la web en
+  `CHANGELOG.md` hasta la versión instalada (la de `web/package.json`), empezando por lo «Sin
+  publicar» que ya trae; lo del firmware no sale. El archivo se busca en la carpeta de la
+  web, en la de arriba o donde diga `SETOPS_CHANGELOG`; la imagen que construye
+  `scripts/publicar.sh` lo lleva (lo copia al contexto de `docker build`). Sin él, la página lo
+  dice y no hay aviso. **Aviso tras una actualización**: la web guarda en `ajustes_web`
+  (`novedades_vistas`) la huella de lo enseñado; la primera vez solo la apunta, y si cambia
+  sale arriba del contenido una línea «La web se ha actualizado» con «Ver las novedades» y
+  «Cerrar» (un formulario: funciona sin JavaScript), hasta que se abre la página o se cierra.
+
 ### Modo día a día y modo en profundidad
 
 Las pantallas de consulta se ven en dos modos: **Día a día** (interno `diario`, el modo por
@@ -685,8 +730,16 @@ comprobar que en día a día no se llama a ninguno.
 - **Consigna** es lo que se le pide a la estación (objetivo ± banda, máximo de CO₂,
   renovación); **objetivo** es solo el centro de una consigna con banda («objetivo 90 ±
   5 %»), nunca la consigna entera.
+- **Fase**, no «paso», para cada etapa de una receta (los pasos son los del asistente y los
+  primeros pasos); y lo que se aplica al cambiar de fase son **sus consignas**, no «el
+  perfil» (los perfiles son los juegos de consignas guardados del formulario).
+- Un mensaje de error dice qué hacer después («…: comprueba que la web sigue en marcha y
+  vuelve a intentarlo, o …»), y un botón dice lo que hace («Dar de alta una estación», no
+  «Empieza por…»).
 - Las ayudas largas (`Ayuda larga`) salen solo en profundidad; en día a día ninguna ayuda
   pasa de 200 caracteres (lo comprueba el e2e).
+- Los términos que necesitan explicación llevan su «?» (`AyudaTermino`), con el texto del
+  glosario: no se escribe a mano otra definición en la pantalla.
 - Los nombres de variables de entorno (`SETOPS_…`) solo salen en `/sistema`; las demás
   pantallas remiten a ella (lo comprueba el e2e).
 
@@ -2778,6 +2831,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/relleno-historial.ts` | Relleno de los huecos del histórico con el historial que guarda la estación (`/api/historial`) |
 | `src/lib/arranques.ts` | Eventos de los arranques de la placa que la web no había anotado (`/api/registro`) |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar, retención (`SETOPS_RETENCION_DIAS`) y purga diaria de la papelera |
+| `src/lib/glosario.ts`, `src/lib/primeros-pasos.ts`, `src/lib/novedades.ts`, `src/app/sistema/ayuda/`, `src/app/sistema/novedades/` | Ayuda: el glosario y «cómo se hace» (una sola fuente para el «?» y `/sistema/ayuda`), los primeros pasos de la portada y las novedades del CHANGELOG con su aviso tras actualizar |
 | `src/lib/papelera.ts`, `src/app/sistema/papelera/` | Papelera: lo borrado que se puede recuperar (tareas, anotaciones y cambios de fase cancelados), recuperarlo, borrarlo del todo y purgarlo a los 30 días |
 | `src/lib/aviso-temporal.ts`, `src/lib/aviso-servidor.ts` | El aviso temporal que deja una acción («Tarea borrada. Deshacer»): su cookie y cómo ponerlo |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |

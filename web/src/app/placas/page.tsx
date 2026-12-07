@@ -46,8 +46,15 @@ export default async function Placas({
           <Link href="/cableado">Cableado</Link>.
         </Ayuda>
         {placas.length === 0 ? (
-          <Vacio>
-            Todavía no hay estaciones: se dan de alta en <Link href="/estaciones">Estaciones</Link>.
+          <Vacio
+            para="Aquí se comprueba el hardware de cada estación: si responden sus sensores y en qué estado están sus salidas."
+            accion={
+              <Link href="/estaciones" className="boton">
+                Dar de alta una estación
+              </Link>
+            }
+          >
+            Todavía no hay estaciones.
           </Vacio>
         ) : (
           <ul className="estaciones placas">

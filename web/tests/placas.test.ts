@@ -461,7 +461,7 @@ describe("páginas contra el simulador", () => {
     await arrancar();
     db.exec("DELETE FROM estaciones");
     const html = await lista();
-    expect(html).toContain('class="vacio"');
+    expect(html).toContain('class="vacio vacio-completo"');
     expect(html).toContain('href="/estaciones"');
   });
 

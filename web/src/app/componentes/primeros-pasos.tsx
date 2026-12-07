@@ -1,0 +1,46 @@
+// Primeros pasos de la portada (src/lib/primeros-pasos.ts): cada paso con su estado en
+// palabra («Hecho» / «Pendiente») y en forma, y el enlace a donde se hace. «Descartar» es un
+// formulario: funciona sin JavaScript.
+
+import type { PasoPrimerUso } from "@/lib/primeros-pasos";
+import { textoAvance } from "@/lib/primeros-pasos";
+import { cambiarPrimerosPasos } from "../acciones-ayuda";
+import { Insignia } from "./compartidos";
+import Link from "./enlace";
+
+export function PrimerosPasos({ pasos }: { pasos: readonly PasoPrimerUso[] }) {
+  return (
+    <section id="primeros-pasos" className="primeros-pasos tarjeta" aria-labelledby="titulo-primeros-pasos" data-primeros-pasos={textoAvance(pasos)}>
+      <div className="tarjeta-cabecera">
+        <h2 id="titulo-primeros-pasos">Primeros pasos</h2>
+        <span className="meta">{textoAvance(pasos)}</span>
+      </div>
+      <p className="ayuda-seccion">
+        Lo que conviene hacer al instalar la web. Cada paso se marca solo al hacerlo; la lista desaparece cuando están
+        todos. Los términos, en la <Link href="/sistema/ayuda">ayuda</Link>.
+      </p>
+      <ol>
+        {pasos.map((p) => (
+          <li key={p.id} data-paso={p.id} data-hecho={p.hecho ? "si" : "no"}>
+            <Insignia tono={p.hecho ? "bien" : "neutro"}>{p.hecho ? "✓ Hecho" : "Pendiente"}</Insignia>
+            <span className="paso-texto">
+              <strong className="paso-titulo">{p.titulo}</strong>
+              <span className="meta paso-detalle">{p.detalle}</span>
+            </span>
+            {p.hecho ? null : (
+              <Link href={p.enlace.href} className="boton secundario">
+                {p.enlace.texto}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+      <form action={cambiarPrimerosPasos}>
+        <button type="submit" name="pasos" value="descartar" className="secundario pequeno">
+          Descartar los primeros pasos
+        </button>
+        <span className="meta"> Se pueden volver a enseñar desde la ayuda.</span>
+      </form>
+    </section>
+  );
+}

@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import Link from "@/app/componentes/enlace";
+import { NoDisponible } from "@/app/componentes/compartidos";
+import { EnLinea } from "@/app/componentes/en-linea";
+import { Migas } from "@/app/componentes/migas";
+import { VERSION_WEB, leerNovedades, marcarNovedadesVistas } from "@/lib/novedades";
+
+// Lee el CHANGELOG (una vez por proceso) y apunta las novedades como vistas en cada visita.
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Novedades" };
+
+/**
+ * Novedades (`/sistema/novedades`): las últimas entradas de CHANGELOG.md de la web instalada
+ * (src/lib/novedades.ts). Abrirla da por vistas las novedades: quita el aviso de arriba.
+ */
+export default function Novedades() {
+  const novedades = leerNovedades();
+  marcarNovedadesVistas(novedades.huella);
+  return (
+    <>
+      <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Novedades" }]} />
+      <section>
+        <h1>Novedades</h1>
+        <p className="ayuda-seccion">
+          Lo que ha cambiado en la web en las últimas versiones, de lo más nuevo a lo más antiguo. Esta es la versión{" "}
+          <strong data-version-web>{VERSION_WEB}</strong>. Lo del firmware de las estaciones va aparte, en su «Firmware».
+        </p>
+      </section>
+      {novedades.huella === null ? (
+        <NoDisponible data-sin-changelog>
+          Esta instalación no trae la lista de cambios (CHANGELOG.md): la web la busca en su carpeta, en la de arriba o
+          donde diga <code>SETOPS_CHANGELOG</code>. Las imágenes que publica <code>scripts/publicar.sh</code> la llevan.
+          Mientras, está en el repositorio.
+        </NoDisponible>
+      ) : novedades.entradas.length === 0 ? (
+        <NoDisponible data-sin-changelog>
+          La lista de cambios no tiene ninguna entrada de la web hasta la versión {VERSION_WEB}.
+        </NoDisponible>
+      ) : (
+        novedades.entradas.map((e) => (
+          <section key={e.version ?? "sin-publicar"} data-novedades={e.version ?? "sin-publicar"} className="novedades-version">
+            <h2>
+              {e.version ? `Versión ${e.version}` : "Aún sin versión"}
+              {e.nota ? <span className="meta"> · {e.nota}</span> : null}
+            </h2>
+            {e.version === null ? (
+              <p className="meta">Cambios que ya trae esta instalación y saldrán en la próxima versión publicada.</p>
+            ) : null}
+            <ul>
+              {e.cambios.map((c, i) => (
+                <li key={i}>
+                  <EnLinea texto={c} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+      <p className="meta">
+        La ayuda y el glosario de la web están en <Link href="/sistema/ayuda">Ayuda</Link>.
+      </p>
+    </>
+  );
+}

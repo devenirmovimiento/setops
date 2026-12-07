@@ -142,7 +142,7 @@ describe("página /flujo", () => {
     const a = crearCultivoConReceta(caja1, { nombre: "Bloque A", inicio: ahora - DIA }, GIRGOLA, ZONA, ahora, db).cultivo;
     const suelto = crearCultivo(caja1, { nombre: "Suelto", inicio: ahora - DIA }, db);
     const html = await pagina();
-    expect(html).toContain("<h1>Flujo de fases</h1>");
+    expect(html).toMatch(/<h1>Flujo de fases<span class="termino-ayuda"/);
     const carril = /<section class="carril-flujo" data-carril="Gírgola">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     // Los pasos, en orden, son destinos del arrastre.
     expect([...carril.matchAll(/<li class="nodo-flujo" data-fase="([^"]+)"[^>]*data-soltar-fase="(\d)"[^>]*data-receta-id="([^"]+)"/g)].map((m) => [m[1], m[2], m[3]])).toEqual([

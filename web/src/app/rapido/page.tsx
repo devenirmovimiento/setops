@@ -22,7 +22,9 @@ import { recolector } from "@/lib/recolector";
 import { tareasQueTocan, textoVence, urgencia } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AnotarRapido, MantenimientoRapido, RecordarEleccion, TareasRapidas } from "../componentes/acciones-rapidas";
-import { Vacio } from "../componentes/compartidos";
+import { NoDisponible, Vacio } from "../componentes/compartidos";
+import { rutaSeccion } from "@/lib/secciones-estacion";
+import { enlaceVista } from "@/lib/vista";
 import { Migas } from "../componentes/migas";
 import { SeccionPausa } from "../componentes/seccion-pausa";
 
@@ -106,8 +108,14 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
     const eleccion = elegir(enCurso, pedido, [ultimos.cultivo, ...deLaCaja]);
     if (eleccion.tipo === "ninguno") {
       cuerpo = (
-        <Vacio>
-          No hay ningún cultivo en curso. <Link href="/cultivos">Empieza uno</Link>.
+        <Vacio
+          accion={
+            <Link href="/cultivos/nuevo" className="boton">
+              Empezar un cultivo
+            </Link>
+          }
+        >
+          No hay ningún cultivo en curso al que anotar.
         </Vacio>
       );
     } else if (eleccion.tipo === "elegir") {
@@ -144,8 +152,14 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
     const eleccion = elegir(estaciones, estacionPedida, [ultimos.estacion]);
     if (eleccion.tipo === "ninguno") {
       cuerpo = (
-        <Vacio>
-          No hay ninguna caja dada de alta. <Link href="/estaciones">Da de alta una</Link>.
+        <Vacio
+          accion={
+            <Link href="/estaciones" className="boton">
+              Dar de alta una estación
+            </Link>
+          }
+        >
+          No hay ninguna estación dada de alta.
         </Vacio>
       );
     } else if (eleccion.tipo === "elegir") {
@@ -178,7 +192,10 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
             {tieneCapacidad(e, CAPACIDADES.pausa) ? (
               <SeccionPausa estacion={e} pausa={vivo.estado?.pausa} conexion={conexion} fuera={fueraDeServicio(vivo.estado)} vista="diario" />
             ) : (
-              <Vacio>El firmware de esta caja no admite la pausa de mantenimiento: actualízalo.</Vacio>
+              <NoDisponible>
+                El firmware de esta estación no admite la pausa de mantenimiento: actualízalo en su{" "}
+                <Link href={enlaceVista(rutaSeccion(e.id, "firmware"), {}, "profundo", "firmware")}>«Firmware»</Link>.
+              </NoDisponible>
             )}
           </>
         );
