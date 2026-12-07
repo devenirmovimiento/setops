@@ -53,7 +53,10 @@ export function leerPiezas(estacionId: number, db: DatabaseSync = dbCompartida()
       `SELECT elemento, rol, pieza, modelo, notas, actualizada_en FROM composicion_piezas
        WHERE estacion_id = ? ORDER BY elemento, rol`,
     )
-    .all(estacionId) as unknown as PiezaMontada[];
+    .all(estacionId)
+    // node:sqlite da filas sin prototipo, y Next no deja pasarlas a un componente cliente
+    // («Only plain objects… null prototypes are not supported»): se copian a objetos normales.
+    .map((fila) => ({ ...fila }) as unknown as PiezaMontada);
 }
 
 /** Las piezas de una estación, `elemento → rol → pieza`. */
