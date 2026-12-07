@@ -245,6 +245,6 @@ describe("páginas de etiquetas", () => {
     expect(fuente("cultivos/page.tsx")).toContain('href="/cultivos/etiquetas"');
     expect(fuente("cultivos/[id]/cultivo.tsx")).toContain("href={`/cultivos/${cultivo.id}/etiqueta`}");
     expect(fuente("estaciones/[id]/panel.tsx")).toContain("href={`/estaciones/${estacion.id}/etiqueta`}");
-    expect(fuente("sistema/page.tsx")).toContain('<section id="etiquetas" data-seccion-sistema="etiquetas">');
+    expect(fuente("sistema/page.tsx")).toContain('<Seccion id="etiquetas" data-seccion-sistema="etiquetas"');
   });
 });

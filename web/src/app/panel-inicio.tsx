@@ -24,7 +24,7 @@ import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
 import { AutoRefresco } from "./componentes/auto-refresco";
 import { AyudaTermino } from "./componentes/ayuda-termino";
 import { Avisos, EstadoConexion } from "./componentes/avisos";
-import { Insignia, NoDisponible, Vacio } from "./componentes/compartidos";
+import { Insignia, NoDisponible, Seccion, Vacio } from "./componentes/compartidos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "./componentes/panel-derecho";
 import { SeccionConsignas } from "./componentes/seccion-consignas";
 import { porcentaje } from "./componentes/lista-cultivos";
@@ -35,6 +35,7 @@ import { TarjetaEstado } from "./componentes/tarjeta-estado";
 import { ListaTareas } from "./componentes/tareas";
 import { PrimerosPasos } from "./componentes/primeros-pasos";
 import { CabeceraSeccion } from "./componentes/cabecera-seccion";
+import { cargarVista } from "@/lib/vista-activa";
 import { marcarEntradaVista, marcarLoUltimoVisto } from "./acciones-actividad";
 import { resumenTareas, sumarDias, tareasPendientes, textoResumenTareas } from "@/lib/tareas";
 
@@ -56,6 +57,7 @@ export async function PanelInicio({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const parametros = await searchParams;
+  await cargarVista();
   const zona = zonaHoraria();
   const r = recolector();
   const alertas = alertasActivas();
@@ -159,33 +161,45 @@ export async function PanelInicio({
       ) : null}
 
       {tareas.pendientes > 0 ? (
-        <section id="tareas" className="tareas-del-panel" data-tareas-urgentes={urgentes.length}>
-          <div className="tarjeta-cabecera">
-            <h2>Tareas</h2>
-            <Link href="/tareas">{textoResumenTareas(tareas)}</Link>
-          </div>
+        <Seccion
+          id="tareas"
+          className="tareas-del-panel"
+          data-tareas-urgentes={urgentes.length}
+          titulo="Tareas"
+          claseCabeza="tarjeta-cabecera"
+          acciones={<Link href="/tareas">{textoResumenTareas(tareas)}</Link>}
+        >
           {urgentes.length === 0 ? (
             <p className="meta">Nada para hoy.</p>
           ) : (
             <ListaTareas tareas={urgentes} ahora_s={ahora_s} zona={zona} compacta />
           )}
-        </section>
+        </Seccion>
       ) : null}
 
       {ultimo.length > 0 ? (
-        <section id="lo-ultimo" className="lo-ultimo" aria-labelledby="titulo-lo-ultimo" data-lo-ultimo={ultimo.length}>
-          <div className="tarjeta-cabecera">
-            <h2 id="titulo-lo-ultimo">Lo último</h2>
-            {/* Hasta la más reciente que se ve: lo que llegue después sigue saliendo. */}
-            <form action={marcarLoUltimoVisto} className="marcar-todo-visto">
-              <input type="hidden" name="ts" value={ultimo[0].ts} />
-              <input type="hidden" name="clave" value={ultimo[0].clave} />
-              <button type="submit" className="secundario pequeno" data-marcar-todo-visto>
-                Marcar todo como visto
-              </button>
-            </form>
-            <Link href="/actividad">Ver toda la actividad</Link>
-          </div>
+        <Seccion
+          id="lo-ultimo"
+          className="lo-ultimo"
+          aria-labelledby="titulo-lo-ultimo"
+          data-lo-ultimo={ultimo.length}
+          titulo="Lo último"
+          idTitulo="titulo-lo-ultimo"
+          claseCabeza="tarjeta-cabecera"
+          acciones={
+            <>
+              {/* Hasta la más reciente que se ve: lo que llegue después sigue saliendo. */}
+              <form action={marcarLoUltimoVisto} className="marcar-todo-visto">
+                <input type="hidden" name="ts" value={ultimo[0].ts} />
+                <input type="hidden" name="clave" value={ultimo[0].clave} />
+                <button type="submit" className="secundario pequeno" data-marcar-todo-visto>
+                  Marcar todo como visto
+                </button>
+              </form>
+              <Link href="/actividad">Ver toda la actividad</Link>
+            </>
+          }
+        >
           <ListaActividad
             entradas={ultimo}
             zona={zona}
@@ -204,7 +218,7 @@ export async function PanelInicio({
               </form>
             )}
           />
-        </section>
+        </Seccion>
       ) : null}
 
       {conCultivo.length > 0 && cajas.length > 1 ? (
@@ -402,8 +416,7 @@ export async function PanelInicio({
       {conCultivo.length > 0 || conSitio.length > 0 ? (
         <div className="panel-secundario">
           {conCultivo.length > 0 ? (
-            <section id="proximos" data-proximos={pasos.length}>
-              <h2>Próximos cambios de fase</h2>
+            <Seccion id="proximos" data-proximos={pasos.length} titulo="Próximos cambios de fase">
               {pasos.length === 0 ? (
                 <Vacio
                   para="Los cambios de fase que vienen, de todos los cultivos: cuándo cambiarán las consignas de cada caja."
@@ -430,11 +443,10 @@ export async function PanelInicio({
                   ))}
                 </ol>
               )}
-            </section>
+            </Seccion>
           ) : null}
           {conSitio.length > 0 ? (
-            <section id="sitio" data-con-sitio={conSitio.length}>
-              <h2>Cajas con sitio</h2>
+            <Seccion id="sitio" data-con-sitio={conSitio.length} titulo="Cajas con sitio">
               <ul className="lista-pasos">
                 {conSitio.map((c) => {
                   const libres = c.estacion.plazas - c.cultivos.length;
@@ -455,7 +467,7 @@ export async function PanelInicio({
                   );
                 })}
               </ul>
-            </section>
+            </Seccion>
           ) : null}
         </div>
       ) : null}

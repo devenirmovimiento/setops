@@ -9,6 +9,7 @@ import { armadoDeEstacion } from "@/lib/cableado/estacion";
 import { AVISO_PROPUESTA } from "@/lib/cableado/tabla";
 import { buscarEstacion } from "@/lib/estaciones";
 import { pestanasEstacion, rutaPagina, rutaPlaca } from "@/lib/secciones-estacion";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
  * ficha de «Placas». Pensado también para imprimir.
  */
 export default async function ArmadoEstacion({ params }: { params: Promise<{ id: string }> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const estacion = estacionPedida((await params).id);
   if (!estacion) notFound();
   const { resultado, error } = await armadoDeEstacion(estacion);

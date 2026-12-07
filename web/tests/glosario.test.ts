@@ -105,7 +105,7 @@ describe("glosario", () => {
 describe("/sistema/ayuda", () => {
   async function pagina(): Promise<string> {
     const { default: Ayuda } = await import("@/app/sistema/ayuda/page");
-    return renderToStaticMarkup(Ayuda());
+    return renderToStaticMarkup(await Ayuda());
   }
 
   it("enseña cada término con su ancla y su explicación, cómo se hacen las tareas frecuentes y la guía de problemas", async () => {

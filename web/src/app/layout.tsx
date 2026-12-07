@@ -11,6 +11,8 @@ import { ConmutadorTema } from "./componentes/conmutador-tema";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
+import { SelectorVista } from "./componentes/selector-vista";
+import { leerVista } from "@/lib/vista-activa";
 import { NavegacionInferior } from "./componentes/navegacion-inferior";
 import { BotonAccionRapida } from "./componentes/boton-accion-rapida";
 import { AtajosTeclado } from "./componentes/atajos-teclado";
@@ -108,6 +110,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
     // Una cookie mal codificada: el orden de fábrica.
   }
   const grupos = ordenarNav(entradas, orden);
+  // La vista de este navegador (src/lib/vista-activa.ts): el desplegable y lo que oculta de la barra.
+  const vista = dentro ? await leerVista() : null;
   return (
     <html lang="es" data-tema={atributoTema(tema)} {...atributosDemo}>
       <body className={dentro ? (barra === "plegada" ? "con-barra barra-plegada" : "con-barra") : undefined}>
@@ -138,7 +142,15 @@ export default async function Layout({ children }: { children: React.ReactNode }
               </form>
             ) : null}
           </div>
-          {dentro ? <Navegacion entradas={entradas} grupos={grupos} /> : null}
+          {vista?.vista ? <SelectorVista vistas={vista.vistas} actual={vista.vista.id} volverInicial={vista.url} /> : null}
+          {dentro ? (
+            <Navegacion
+              entradas={entradas}
+              grupos={grupos}
+              ocultas={[...(vista?.ocultos ?? [])].filter((c) => c.startsWith("nav:"))}
+              vistaEditable={vista?.editable && vista.vista ? vista.vista.id : null}
+            />
+          ) : null}
           <div className="cabecera-pie">
             <ConmutadorTema tema={tema} />
             <div className="acciones-cabecera">

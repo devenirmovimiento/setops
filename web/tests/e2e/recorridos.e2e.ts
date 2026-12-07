@@ -49,7 +49,7 @@ async function cultivoEntero(id: number, consulta = ""): Promise<string> {
 
 /** El HTML de un grupo de tareas pendientes de /tareas (su `<section data-grupo-tareas>`). */
 function grupoTareas(pagina: string, grupo: string): string {
-  return new RegExp(`<section data-grupo-tareas="${grupo}">[\\s\\S]*?</section>`).exec(pagina)?.[0] ?? "";
+  return new RegExp(`<section[^>]*data-grupo-tareas="${grupo}"[^>]*>[\\s\\S]*?</section>`).exec(pagina)?.[0] ?? "";
 }
 
 describe("recorridos de las olas 12 a 17 con los datos de demostración", () => {

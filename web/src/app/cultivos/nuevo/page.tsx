@@ -38,6 +38,7 @@ import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { CamposSustratoYGasto } from "../../componentes/campos-con-que";
 import { BotonesPaso, PasosAsistente } from "../../componentes/pasos-asistente";
 import { VistaPreviaReceta } from "../../componentes/vista-previa-receta";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,8 @@ type Busqueda = Record<string, string | string[] | undefined>;
  * cultivo de origen. El formulario único de siempre sigue en /cultivos («alta rápida»).
  */
 export default async function NuevoCultivo({ searchParams }: { searchParams: Promise<Busqueda> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const p = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();

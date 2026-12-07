@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
-import { Vacio } from "@/app/componentes/compartidos";
+import { Seccion, Vacio } from "@/app/componentes/compartidos";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { haceCuanto } from "@/lib/alertas";
 import { TIPOS_ANOTACION, ahoraSegundos, gramos } from "@/lib/cultivos";
@@ -11,6 +11,7 @@ import { TIPOS_TAREA } from "@/lib/tareas";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { borrarDefinitivamente, recuperar } from "./acciones";
+import { cargarVista } from "@/lib/vista-activa";
 
 // Lo que hay en la papelera cambia con cada borrado.
 export const dynamic = "force-dynamic";
@@ -79,12 +80,9 @@ function Fila({
 function Grupo({ tipo, cuantas, children }: { tipo: TipoPapelera; cuantas: number; children: ReactNode }) {
   if (cuantas === 0) return null;
   return (
-    <section id={tipo} data-papelera-grupo={tipo}>
-      <h2>
-        {TITULOS_PAPELERA[tipo]} <span className="meta">({cuantas})</span>
-      </h2>
+    <Seccion id={tipo} data-papelera-grupo={tipo} titulo={<>{TITULOS_PAPELERA[tipo]} <span className="meta">({cuantas})</span></>}>
       <ul className="papelera-lista">{children}</ul>
-    </section>
+    </Seccion>
   );
 }
 
@@ -93,7 +91,9 @@ function Grupo({ tipo, cuantas, children }: { tipo: TipoPapelera; cuantas: numbe
  * y cambios de fase cancelados), para recuperarlo o borrarlo del todo. Funciona sin
  * JavaScript: cada botón es un formulario.
  */
-export default function PaginaPapelera() {
+export default async function PaginaPapelera() {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const ahora_s = ahoraSegundos();
   const zona = zonaHoraria();
   const fechaHora = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone: zona });
@@ -110,14 +110,13 @@ export default function PaginaPapelera() {
         etiqueta="Subsecciones de Sistema"
       />
 
-      <section>
-        <p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Sobre la papelera" tituloSoloLector ayuda={<p className="ayuda-seccion">
           Lo que se borra sin preguntar (tareas, anotaciones del diario con sus fotos y cambios de fase cancelados)
           se queda aquí {DIAS_PAPELERA} días por si hace falta recuperarlo; después se borra solo. Lo que se borra con
           su cultivo o con su estación no pasa por aquí.
-        </p>
+        </p>}>
         {papelera.total === 0 ? <Vacio>La papelera está vacía.</Vacio> : null}
-      </section>
+      </Seccion>
 
       <Grupo tipo="tarea" cuantas={papelera.tareas.length}>
         {papelera.tareas.map((t) => (

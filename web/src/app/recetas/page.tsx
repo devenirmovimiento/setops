@@ -40,6 +40,7 @@ import { borrar, duplicar, type ValoresReceta } from "./acciones";
 import { FichaEspecie } from "./ficha-especie";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { Seccion, Vacio } from "@/app/componentes/compartidos";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -201,6 +202,8 @@ function cuentaRecetas(recetas: readonly Receta[]): string {
  * de una receta nueva es el panel derecho (`?panel=nueva-receta`), que abre el botón de la cabecera.
  */
 export default async function Recetas({ searchParams }: { searchParams?: Promise<Parametros> } = {}) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros: Parametros = (await searchParams) ?? {};
   const uno = (k: string) => (typeof parametros[k] === "string" ? (parametros[k] as string) : null);
   const editar = uno("editar");
@@ -304,12 +307,11 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
       />
       <AbrirPlegada />
 
-      <section>
-        <p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Especies y recetas" tituloSoloLector ayuda={<p className="ayuda-seccion">
           Cada especie con su ficha y sus recetas: la predefinida, que no se cambia, y las tuyas que usan su perfil de
           fructificación. Para adaptar una, «Crear una receta a partir de esta» y edita la copia. Las tuyas con perfiles
           propios van al final, en «Recetas sin especie».
-        </p>
+        </p>}>
         <nav aria-label="Índice de especies" className="indice-especies">
           <ul>
             {ESPECIES.map((e) => (
@@ -323,7 +325,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
             </li>
           </ul>
         </nav>
-      </section>
+      </Seccion>
 
       {ESPECIES.map((e) => {
         const recetas = porEspecie.get(e.clave)!;

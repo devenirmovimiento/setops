@@ -33,6 +33,7 @@ import { PanelDerecho, enlacePanel, panelPedido } from "../componentes/panel-der
 import { moverDesdePanel } from "./acciones";
 import { ArrastrarTareas } from "./arrastrar-tareas";
 import { IconoCalendario } from "./iconos";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Calendario" };
@@ -87,6 +88,8 @@ function Evento({
 }
 
 export default async function Calendario({ searchParams }: { searchParams: Promise<Parametros> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();

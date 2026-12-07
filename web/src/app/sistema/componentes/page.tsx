@@ -7,6 +7,8 @@ import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import type { ReactNode } from "react";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
+import { CasillaVista, ControlesSeccion } from "@/app/componentes/controles-vista";
+import { SelectorVista } from "@/app/componentes/selector-vista";
 import { Ayuda, Insignia, MensajeResultado, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
 import { FlujoReceta } from "@/app/componentes/flujo-receta";
 import { FormularioSalidas } from "@/app/componentes/formularios-cultivo";
@@ -51,6 +53,7 @@ import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { EsperaActualizacion } from "@/app/componentes/version-web";
 import { LeyendaDemo } from "@/app/componentes/leyenda-demo";
 import Link from "@/app/componentes/enlace";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const metadata: Metadata = { title: "Catálogo de componentes" };
 
@@ -569,6 +572,8 @@ export default async function Catalogo({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const panel = panelPedido(parametros);
 
@@ -910,6 +915,58 @@ export default async function Catalogo({
                 <p className="meta">Lo que no se mira a diario, plegado: un enlace a su ancla la abre.</p>
               </Seccion>
             </SeccionPlegable>
+          </Ejemplo>
+        </div>
+      </Pieza>
+
+      <Pieza
+        id="vistas"
+        origen={
+          <>
+            Las vistas (web/README.md, «Vistas»): <code>Seccion</code>, <code>SeccionPlegable</code>,{" "}
+            <code>CabeceraSeccion</code> y la barra obedecen solas a la vista de la página (la carga{" "}
+            <code>await cargarVista()</code>). En «Editar vista» pintan estas casillas (<code>controles-vista.tsx</code>):
+            un botón de un formulario por cada cosa, con <code>aria-pressed</code> si se ve. El desplegable de la barra
+            es <code>SelectorVista</code> (<code>selector-vista.tsx</code>), un formulario GET. Aquí no envían nada.
+          </>
+        }
+      >
+        <div className="ejemplos" inert>
+          <Ejemplo nombre={<code>ControlesSeccion</code>}>
+            <ControlesSeccion
+              vista={0}
+              clave="seccion:ejemplo/pausa"
+              visibilidad={{ seccion: true, datos: true, explicacion: false }}
+              conDatos
+              conExplicacion
+              nombre="Pausa"
+            />
+          </Ejemplo>
+          <Ejemplo nombre={<code>CasillaVista</code>}>
+            <ul className="lista-ejemplo-vistas">
+              <li>
+                Diagnóstico <CasillaVista vista={0} clave="pestana:ejemplo/diagnostico" visible nombre="Diagnóstico" />
+              </li>
+              <li>
+                Registro <CasillaVista vista={0} clave="pestana:ejemplo/registro" visible={false} nombre="Registro" />
+              </li>
+            </ul>
+          </Ejemplo>
+          <Ejemplo nombre={<code>SelectorVista</code>}>
+            <SelectorVista
+              vistas={[
+                { id: 1, nombre: "Todo" },
+                { id: 2, nombre: "Por defecto" },
+                { id: 3, nombre: "Solo lo diario" },
+              ]}
+              actual={2}
+              volverInicial="/sistema/componentes"
+            />
+          </Ejemplo>
+          <Ejemplo nombre="Lo oculto, al editar">
+            <div className="vista-oculto" data-vista-oculto="explicacion">
+              <p className="ayuda-seccion">Una explicación que la vista oculta: solo se ve mientras se edita.</p>
+            </div>
           </Ejemplo>
         </div>
       </Pieza>

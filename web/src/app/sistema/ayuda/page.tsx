@@ -6,6 +6,8 @@ import { primerosPasosDescartados } from "@/lib/primeros-pasos";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { cambiarPrimerosPasos } from "../../acciones-ayuda";
 import { TablaAtajos } from "@/app/componentes/atajos-teclado";
+import { Seccion } from "@/app/componentes/compartidos";
+import { cargarVista } from "@/lib/vista-activa";
 
 // Lee si los primeros pasos están descartados en cada visita.
 export const dynamic = "force-dynamic";
@@ -17,7 +19,9 @@ export const metadata: Metadata = { title: "Ayuda" };
  * ayuda en su sitio (src/lib/glosario.ts), cómo se hacen las tareas frecuentes y la guía de
  * problemas. Cada término tiene su ancla (`#vpd`), que es a donde lleva «Más en el glosario».
  */
-export default function Ayuda() {
+export default async function Ayuda() {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const descartados = primerosPasosDescartados();
   const terminos = [...TERMINOS].sort((a, b) => a.termino.localeCompare(b.termino, "es"));
   return (
@@ -29,11 +33,10 @@ export default function Ayuda() {
         etiqueta="Subsecciones de Sistema"
       />
 
-      <section>
-        <p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Sobre la ayuda" tituloSoloLector ayuda={<p className="ayuda-seccion">
           Qué significa cada término de la web y cómo se hacen las tareas de siempre. Junto a muchos términos hay un botón
           «?» que despliega aquí mismo su explicación breve.
-        </p>
+        </p>}>
         <nav aria-label="En esta página">
           <p className="meta enlaces-tarjeta">
             <a href="#glosario">Glosario</a> <a href="#como-se-hace">Cómo se hace</a> <a href="#problemas">Si algo falla</a>{" "}
@@ -41,10 +44,9 @@ export default function Ayuda() {
             <Link href="/sistema/novedades">Novedades de esta versión</Link>
           </p>
         </nav>
-      </section>
+      </Seccion>
 
-      <section id="glosario" data-glosario={terminos.length}>
-        <h2>Glosario</h2>
+      <Seccion id="glosario" data-glosario={terminos.length} titulo="Glosario">
         <dl className="glosario">
           {terminos.map((t) => (
             <div key={t.clave}>
@@ -69,10 +71,9 @@ export default function Ayuda() {
             </div>
           ))}
         </dl>
-      </section>
+      </Seccion>
 
-      <section id="como-se-hace">
-        <h2>Cómo se hace</h2>
+      <Seccion id="como-se-hace" titulo="Cómo se hace">
         <ul className="como-se-hace">
           {COMO_SE_HACE.map((c) => (
             <li key={c.id} id={c.id} data-como={c.id}>
@@ -88,39 +89,33 @@ export default function Ayuda() {
             </li>
           ))}
         </ul>
-      </section>
+      </Seccion>
 
-      <section id="problemas">
-        <h2>Si algo falla</h2>
-        <p className="ayuda-seccion">
+      <Seccion id="problemas" titulo="Si algo falla" ayuda={<p className="ayuda-seccion">
           La guía de problemas recoge los fallos conocidos con su causa y qué hacer: la estación que no aparece o sale
           desconectada, un sensor en fallo, los atomizadores que llegan a tiempo máximo, la actualización por WiFi que
           falla, los huecos en las gráficas…
-        </p>
+        </p>}>
         <p>
           <a href={URL_PROBLEMAS} className="boton secundario" rel="noreferrer" target="_blank">
             Abrir la guía de problemas (docs/problemas.md)
           </a>
         </p>
-      </section>
+      </Seccion>
 
-      <section id="atajos">
-        <h2>Atajos de teclado</h2>
-        <p className="ayuda-seccion">
+      <Seccion id="atajos" titulo="Atajos de teclado" ayuda={<p className="ayuda-seccion">
           Teclas sueltas, sin Ctrl ni Alt: no pisan las del navegador. Las de «Ir a» son dos, una detrás de otra:{" "}
           <kbd className="atajo">G</kbd> y luego <kbd className="atajo">C</kbd> lleva a Cultivos. No actúan mientras
           escribes en un campo ni con una ventana abierta, y <kbd className="atajo">?</kbd> enseña esta misma lista en
           cualquier página. Se encienden y se apagan, en cada dispositivo, en <Link href="/sistema#atajos">Sistema</Link>.
-        </p>
+        </p>}>
         <TablaAtajos />
-      </section>
+      </Seccion>
 
-      <section id="accesibilidad">
-        <h2>Accesibilidad</h2>
-        <p className="ayuda-seccion">
+      <Seccion id="accesibilidad" titulo="Accesibilidad" ayuda={<p className="ayuda-seccion">
           La web quiere poder usarse con el teclado, con un lector de pantalla, con el texto agrandado y en los dos temas.
           Esto es lo que se ha comprobado y lo que se sabe que falta.
-        </p>
+        </p>}>
         <h3>Qué se comprueba, y con qué</h3>
         <ul>
           <li>
@@ -164,15 +159,13 @@ export default function Ayuda() {
           </a>
           .
         </p>
-      </section>
+      </Seccion>
 
-      <section id="primeros-pasos-ayuda">
-        <h2>Primeros pasos</h2>
-        <p className="ayuda-seccion">
+      <Seccion id="primeros-pasos-ayuda" titulo="Primeros pasos" ayuda={<p className="ayuda-seccion">
           {descartados
             ? "Has descartado la lista de primeros pasos del panel de inicio."
             : "El panel de inicio enseña la lista de primeros pasos mientras quede alguno por hacer."}
-        </p>
+        </p>}>
         {descartados ? (
           <form action={cambiarPrimerosPasos}>
             <button type="submit" name="pasos" value="ensenar" className="secundario">
@@ -180,7 +173,7 @@ export default function Ayuda() {
             </button>
           </form>
         ) : null}
-      </section>
+      </Seccion>
     </>
   );
 }

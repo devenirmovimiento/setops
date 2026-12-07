@@ -543,11 +543,11 @@ describe("en la web", () => {
 
   it("/reglas enseña las reglas, su estado y las plantillas; la ficha, el ensayo y el registro", async () => {
     const Reglas = ReglasPagina;
-    expect(renderToStaticMarkup(Reglas())).toContain("Todavía no hay ninguna regla");
+    expect(renderToStaticMarkup(await Reglas())).toContain("Todavía no hay ninguna regla");
     const r = regla(CO2_ALTO, undefined, { ambito: "e:1" });
     lecturas(1, T0 - 40 * MIN, T0, () => ({ co2_ppm: 1600 }));
     await motor(() => T0).vuelta();
-    const html = renderToStaticMarkup(Reglas());
+    const html = renderToStaticMarkup(await Reglas());
     expect(html).toContain("CO₂ por encima de 1500 ppm durante 30 min");
     expect(html).toContain("Caja: caja1");
     expect(html).toContain('data-activa="1"');

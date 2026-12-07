@@ -1034,6 +1034,33 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX equipo_montado_equipo ON equipo_montado (equipo);
     `,
   },
+  {
+    id: 41,
+    nombre: "vistas guardadas",
+    sql: `
+      -- Vistas (src/lib/vistas.ts): qué partes de la web se ven. «Todo» (tipo 'todo') lo
+      -- enseña todo y no se edita; «Por defecto» ('defecto') es la que se usa si el navegador
+      -- no ha elegido otra (cookie setops_vista_activa); las demás son propias. Solo hay una
+      -- de cada tipo fijo.
+      CREATE TABLE vistas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (length(trim(nombre)) BETWEEN 1 AND 40),
+        tipo TEXT NOT NULL CHECK (tipo IN ('todo', 'defecto', 'propia')),
+        creada_en INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX vistas_tipo_fijo ON vistas (tipo) WHERE tipo <> 'propia';
+      -- Lo que oculta cada vista, por clave estable (src/lib/vistas-claves.ts:
+      -- 'seccion:estacion/ahora/pausa#explicacion', 'pestana:estacion/diagnostico', 'nav:actividad').
+      CREATE TABLE vistas_ocultos (
+        vista_id INTEGER NOT NULL REFERENCES vistas(id) ON DELETE CASCADE,
+        clave TEXT NOT NULL,
+        PRIMARY KEY (vista_id, clave)
+      );
+      INSERT INTO vistas (id, nombre, tipo, creada_en) VALUES
+        (1, 'Todo', 'todo', CAST(strftime('%s', 'now') AS INTEGER)),
+        (2, 'Por defecto', 'defecto', CAST(strftime('%s', 'now') AS INTEGER));
+    `,
+  },
 ];
 
 /**

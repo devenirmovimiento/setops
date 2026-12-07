@@ -554,7 +554,7 @@ describe("en pantalla", () => {
   it("/sistema/papelera lista lo borrado por tipo, con «Recuperar» y «Borrar del todo» con confirmación", async () => {
     const { default: Papelera, metadata } = await import("@/app/sistema/papelera/page");
     expect(metadata.title).toBe("Papelera");
-    expect(renderToStaticMarkup(Papelera())).toContain("La papelera está vacía.");
+    expect(renderToStaticMarkup(await Papelera())).toContain("La papelera está vacía.");
 
     const ahora = Math.floor(Date.now() / 1000);
     const t = crearTarea({ tipo: "compra", titulo: "Comprar paja" }, ZONA, ahora, db);
@@ -564,7 +564,7 @@ describe("en pantalla", () => {
     eliminarAnotacion(a.id, db, ahora - 2 * DIA);
     cancelarProgramacion(p.id, ahora - 60, db);
 
-    const html = renderToStaticMarkup(Papelera());
+    const html = renderToStaticMarkup(await Papelera());
     expect(html).not.toContain("La papelera está vacía.");
     expect([...html.matchAll(/data-papelera-grupo="([^"]+)"><h2>([^<]+)/g)].map((m) => [m[1], m[2].trim()])).toEqual([
       ["tarea", "Tareas"],
@@ -586,7 +586,7 @@ describe("en pantalla", () => {
 
     // Un cambio de fase que ya no se puede recuperar lo dice y no ofrece el botón.
     cerrarCultivo(cultivo, ahora, db);
-    const cerrado = renderToStaticMarkup(Papelera());
+    const cerrado = renderToStaticMarkup(await Papelera());
     expect(cerrado).toContain("no se puede recuperar: el cultivo está cerrado");
     expect(cerrado.match(/>Recuperar<\/button>/g)).toHaveLength(2);
   });

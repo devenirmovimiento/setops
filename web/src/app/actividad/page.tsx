@@ -20,9 +20,10 @@ import { COOKIE_ACTIVIDAD } from "@/lib/navegacion";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Vacio } from "../componentes/compartidos";
+import { Seccion, Vacio } from "../componentes/compartidos";
 import { DiasActividad } from "../componentes/lista-actividad";
 import { MarcarActividad } from "../componentes/marcar-actividad";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Actividad" };
@@ -53,6 +54,8 @@ function urlCon(p: Parametros, cursor: string | null): string {
  * (`?antes=`), y las entradas nuevas llegan solas con la actualización en vivo.
  */
 export default async function Actividad({ searchParams }: { searchParams: Promise<Parametros> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const p = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
@@ -83,8 +86,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
       />
       <MarcarActividad corte={corte} visto={ahora_s} />
 
-      <section className="resumen-actividad tarjeta" aria-labelledby="resumen-24h" data-resumen-actividad>
-        <h2 id="resumen-24h">Últimas 24 horas</h2>
+      <Seccion id="resumen" className="resumen-actividad tarjeta" aria-labelledby="resumen-24h" data-resumen-actividad titulo="Últimas 24 horas" idTitulo="resumen-24h">
         <p data-resumen-texto>{textoResumenActividad(resumen)}.</p>
         {resumen.fases.length > 0 || resumen.cosechas.length > 0 ? (
           <ul className="detalle-resumen-actividad">
@@ -104,7 +106,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
         <p className="meta">
           <Link href="/actividad?importante=1">Ver solo lo importante</Link>
         </p>
-      </section>
+      </Seccion>
 
       <form method="get" action="/actividad" className="tabla-filtros filtro-actividad" role="search" aria-label="Filtrar la actividad" data-filtro-actividad>
         <div className="campo">
@@ -197,24 +199,20 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
       ) : (
         <div className="linea-actividad" data-entradas={pagina.entradas.length}>
           {partes.nuevas.length > 0 ? (
-            <section className="nuevo-actividad" aria-labelledby="nuevo-actividad" data-nuevas={partes.cuantasNuevas}>
-              <h2 id="nuevo-actividad">
-                {primera ? "De las últimas 24 horas" : "Nuevo desde tu última visita"} ({partes.cuantasNuevas})
-              </h2>
+            <Seccion id="nuevo" className="nuevo-actividad" aria-labelledby="nuevo-actividad" data-nuevas={partes.cuantasNuevas} titulo={<>{primera ? "De las últimas 24 horas" : "Nuevo desde tu última visita"} ({partes.cuantasNuevas})</>} idTitulo="nuevo-actividad">
               <DiasActividad dias={partes.nuevas} zona={zona} nuevas />
-            </section>
+            </Seccion>
           ) : null}
           {partes.anteriores.length > 0 ? (
-            <section className="antes-actividad" aria-labelledby="antes-actividad" data-anteriores>
-              <h2 id="antes-actividad">{cursor
+            <Seccion id="antes" className="antes-actividad" aria-labelledby="antes-actividad" data-anteriores titulo={<>{cursor
                   ? "Más antiguo"
                   : partes.nuevas.length > 0
                     ? "Antes"
                     : primera
                       ? "Lo último"
-                      : "Sin novedades desde tu última visita"}</h2>
+                      : "Sin novedades desde tu última visita"}</>} idTitulo="antes-actividad">
               <DiasActividad dias={partes.anteriores} zona={zona} />
-            </section>
+            </Seccion>
           ) : null}
         </div>
       )}

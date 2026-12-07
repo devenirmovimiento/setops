@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "./enlace";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   COOKIE_ORDEN_NAV,
@@ -19,6 +19,8 @@ import {
   type GrupoNav,
   type GrupoOrdenado,
 } from "@/lib/navegacion";
+import { claveGrupoNav, claveNav, editandoEn } from "@/lib/vistas-claves";
+import { CasillaVista } from "./controles-vista";
 import { IconoNav } from "./icono-nav";
 import { Paleta } from "./paleta";
 
@@ -45,9 +47,27 @@ function guardar(grupos: readonly GrupoOrdenado[] | null) {
  * dispositivo: las entradas y los títulos de los grupos se arrastran con el ratón, y con el
  * teclado una entrada sube o baja con Alt+Mayús+↑/↓. Se guarda en una cookie; «Restablecer el
  * orden» vuelve al de fábrica.
+ *
+ * Vistas (web/README.md, «Vistas»): las entradas y los grupos que oculta la vista en uso
+ * (`ocultas`, claves `nav:…`) no salen; en «Editar vista» (`?editar-vista=1`, leído aquí
+ * porque el layout no se vuelve a pintar al cambiar de página) salen todos, lo oculto rayado,
+ * cada uno con su casilla. `vistaEditable` es el id de la vista en uso si se puede editar.
  */
-export function Navegacion({ entradas, grupos: iniciales }: { entradas: EntradaNav[]; grupos: GrupoOrdenado[] }) {
+export function Navegacion({
+  entradas,
+  grupos: iniciales,
+  ocultas = [],
+  vistaEditable = null,
+}: {
+  entradas: EntradaNav[];
+  grupos: GrupoOrdenado[];
+  ocultas?: readonly string[];
+  vistaEditable?: number | null;
+}) {
   const ruta = usePathname();
+  const busqueda = useSearchParams();
+  const editando = vistaEditable !== null && editandoEn(busqueda);
+  const ocultasSet = new Set(ocultas);
   const actual = entradaActiva(ruta, entradas);
   const casilla = useRef<HTMLInputElement>(null);
   // El orden de la barra; el layout no se vuelve a pintar al cambiar de página, así que lo
@@ -137,15 +157,19 @@ export function Navegacion({ entradas, grupos: iniciales }: { entradas: EntradaN
       <nav className="navegacion" aria-label="Secciones" data-arrastrando={arrastre?.tipo} onDragOver={(e) => arrastre?.tipo === "grupo" && encima(e, "fin")} onDrop={soltarAlFinal}>
         {/* El buscador global (paleta.tsx): un enlace a /buscar que, con JavaScript, abre la paleta (Ctrl+K). */}
         <Paleta />
-        {grupos.map((g) => (
+        {grupos.map((g) => {
+          const grupoOculto = ocultasSet.has(claveGrupoNav(g.id));
+          if (grupoOculto && !editando) return null;
+          const conEntradas = editando || g.entradas.some((x) => !ocultasSet.has(claveNav(x.id)));
+          return (
           <div
-            className="grupo-nav"
+            className={editando && grupoOculto ? "grupo-nav vista-oculto" : "grupo-nav"}
             data-grupo-nav={g.id}
             key={g.id}
             data-destino={destino === `grupo-${g.id}` ? "" : undefined}
             onDragOver={(e) => encima(e, `grupo-${g.id}`)}
             onDrop={(e) => soltarEnEntrada(e, g.id, null)}
-            hidden={g.entradas.length === 0 && !arrastre ? true : undefined}
+            hidden={!conEntradas && !arrastre ? true : undefined}
           >
             <p
               className="titulo-nav"
@@ -157,12 +181,16 @@ export function Navegacion({ entradas, grupos: iniciales }: { entradas: EntradaN
             >
               {g.titulo}
             </p>
+            {editando ? <CasillaVista vista={vistaEditable!} clave={claveGrupoNav(g.id)} visible={!grupoOculto} nombre={`Grupo ${g.titulo}`} /> : null}
             <ul aria-labelledby={`nav-${g.id}`}>
               {g.entradas.map((x) => {
                 const e = x.insignia && oculta(x) ? { ...x, insignia: undefined } : x;
+                const entradaOculta = ocultasSet.has(claveNav(e.id));
+                if (entradaOculta && !editando) return null;
                 return (
                   <li
                     key={e.id}
+                    className={editando && entradaOculta ? "vista-oculto" : undefined}
                     draggable
                     data-arrastrada={arrastre?.tipo === "entrada" && arrastre.id === e.id ? "" : undefined}
                     data-destino={destino === e.id ? "" : undefined}
@@ -196,12 +224,14 @@ export function Navegacion({ entradas, grupos: iniciales }: { entradas: EntradaN
                         </span>
                       ) : null}
                     </Link>
+                    {editando ? <CasillaVista vista={vistaEditable!} clave={claveNav(e.id)} visible={!entradaOculta} nombre={e.texto} /> : null}
                   </li>
                 );
               })}
             </ul>
           </div>
-        ))}
+          );
+        })}
         {personalizado ? (
           <button
             type="button"

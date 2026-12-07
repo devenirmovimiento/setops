@@ -135,7 +135,7 @@ describe("cambiar de fase", () => {
 describe("página /flujo", () => {
   const pagina = async () => {
     const { default: Flujo } = await import("@/app/flujo/page");
-    return renderToStaticMarkup(createElement("div", null, Flujo() as ReactNode));
+    return renderToStaticMarkup(createElement("div", null, (await Flujo()) as ReactNode));
   };
 
   it("un carril por receta con cultivos, cada cultivo arrastrable en su paso, y las demás recetas plegadas", async () => {

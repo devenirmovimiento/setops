@@ -32,6 +32,8 @@ export const SUBSECCIONES_SISTEMA = [
   { id: "sistema", titulo: "Ajustes", href: "/sistema" },
   { id: "integraciones", titulo: "Integraciones", href: "/sistema/integraciones" },
   { id: "papelera", titulo: "Papelera", href: "/sistema/papelera" },
+  // Las vistas: crear, renombrar, duplicar y borrar (web/README.md, «Vistas»).
+  { id: "vistas", titulo: "Vistas", href: "/sistema/vistas" },
   { id: "cableado", titulo: "Cableado", href: "/cableado" },
   { id: "novedades", titulo: "Novedades", href: "/sistema/novedades" },
   { id: "ayuda", titulo: "Ayuda", href: "/sistema/ayuda" },

@@ -106,6 +106,11 @@ apagadas (`sinClavesForaneas` en la migración: con ellas, el `DROP TABLE` borra
 los movimientos); `aplicarMigraciones` las apaga antes de su transacción, comprueba con
 `PRAGMA foreign_key_check` que no rompe ninguna antes del `COMMIT` y las vuelve a encender.
 
+La 41 crea las **vistas** (`src/lib/vistas.ts`, ver «Vistas»): `vistas` (nombre único sin
+mirar mayúsculas, tipo `todo`, `defecto` o `propia`; solo una de cada tipo fijo) con «Todo»
+(id 1) y «Por defecto» (id 2) ya dentro, y `vistas_ocultos` (la clave de lo que oculta cada
+una; se borra con su vista).
+
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, enlazada desde «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
 **anotaciones del diario** (con sus fotos) y los **cambios de fase que se cancelan** desde
@@ -468,7 +473,10 @@ exponer la web fuera de una red privada:
   `tests/acciones-protegidas.test.ts` comprueba que toda acción de servidor pasa por ahí.
   `GET /api/copia` da 403. Los botones que escribirían enseñan «En la demo no se puede
   modificar nada» sin enviar nada (`guarda-demo.tsx`); los filtros y la búsqueda funcionan.
-  Ni el tema ni plegar la barra se guardan: también son POST.
+  Ni el tema ni plegar la barra se guardan: también son POST. Las **vistas** se miran y se
+  cambian (el desplegable de la barra es un GET que deja una cookie, ver «Vistas»; la demo
+  siembra «Solo lo diario (demostración)» para que haya a cuál cambiar), pero no se editan:
+  las casillas de «Editar vista» y «Gestionar vistas» son POST y avisan como los demás botones.
 - **Lo que se apaga:** copias programadas, actualización automática del firmware,
   descubrimiento mDNS, informe semanal, resumen de tareas, comprobación de versiones y los
   canales de notificación (aunque haya variables). El aviso de novedades, el de versión,
@@ -583,7 +591,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Vacio` | `.vacio` (recuadro discontinuo), `.vacio-completo` | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… Con `motivo` dice si no hay nada **todavía** (por defecto) o nada **con este filtro** (`data-vacio="filtro"`, con el botón para quitarlo); lo que **no se puede ahora** no es un `Vacio`, es `NoDisponible`. En una pantalla o un bloque principal lleva además `para` (para qué sirve) y `accion` (la primera acción, un enlace con clase `boton`): entonces es un bloque con los tres, en ese orden. |
 | `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
 | `AyudaTermino` (`ayuda-termino.tsx`) | `.termino-ayuda`, `.boton-ayuda`, `.ayuda-desplegada` | El «?» junto a un término o un control (VPD, banda, «manda en la caja», oleada…): un botón que despliega la definición breve del glosario y «Más en el glosario». Ver «Ayuda, glosario y novedades». |
-| `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título y la ayuda debajo. En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
+| `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título, la ayuda (su **explicación**) debajo y su contenido (sus **datos**). Obedece a la vista de la página («Vistas»): con su `id` (o su `clave`) se puede ocultar entera, o solo sus datos o su explicación, y en «Editar vista» pinta sus casillas. Toda sección con título de la web es una `Seccion`: no se escribe `<section><h2>` a mano. Además: `ayudaAbajo` (la leyenda de unas gráficas, debajo de los datos), `tituloSoloLector` (una introducción o un bloque sin título a la vista: en «Editar vista» el título se ve), `idTitulo` y `claseCabeza` (la fila del título de una tarjeta, `tarjeta-cabecera`). En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
 | `Insignia` | `.insignia`, `.insignia-bien` / `-aviso` / `-grave` / `-neutro` | Un estado en una píldora, siempre con texto además del color: la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». |
 
 Los formularios que editan algo guardado en la estación (consignas y ajustes de la
@@ -594,7 +602,7 @@ en `tests/componentes-compartidos.test.ts`.
 
 **Catálogo de componentes** (`/sistema/componentes`, enlazado desde «Sistema»): una página
 que enseña cada pieza compartida con sus variantes y con datos de ejemplo fijos: botones,
-insignias, `MensajeResultado`, `Ayuda`, `Vacio`, `NoDisponible`, avisos, `Seccion`,
+insignias, `MensajeResultado`, `Ayuda`, `Vacio`, `NoDisponible`, avisos, `Seccion`, las casillas y el desplegable de las vistas,
 tarjetas, tabla, tabla de datos, campos de formulario, pestañas, panel derecho, modal de confirmación,
 aviso temporal, lista de tareas, flujo de fases (lineal y con ramas y vueltas), minigráfica y gráfica. Es la referencia antes de hacer una
 pantalla, y **lo nuevo que sea reutilizable se añade ahí**: una entrada en
@@ -674,7 +682,8 @@ gráficas, las secciones de un grupo), no las líneas de texto, que no pasan de 
 sesión en una web con contraseña (`/entrar`) no hay barra.
 
 La barra lleva la marca y el contador de alertas activas (enlaza a `/estaciones`, donde
-cada alerta sale en la tarjeta de su estación), las entradas por grupos y, al pie, el
+cada alerta sale en la tarjeta de su estación), el desplegable de la **vista** con
+«Gestionar vistas» (ver «Vistas»), las entradas por grupos y, al pie, el
 conmutador de tema, **Salir** si la web tiene contraseña y el lema. La entrada de la página
 actual va marcada (`aria-current="page"`); qué ruta es de qué entrada lo decide
 `entradaActiva` en `src/lib/navegacion.ts`. La estructura que propone la web (el orden de
@@ -922,7 +931,7 @@ los atajos marcan con `aria-busy` (y borde discontinuo) el botón que se está e
 ### Secciones y subsecciones
 
 No hay modos de vista (hasta diciembre de 2026 hubo un conmutador «Día a día / En
-profundidad»; se quitó). En su lugar, **cada sección enseña primero lo necesario para el día
+profundidad»; se quitó; las **vistas** de ahora son otra cosa: qué partes se ven, ver «Vistas»). En su lugar, **cada sección enseña primero lo necesario para el día
 a día, y lleva lo demás —más complejidad o más profundidad— a sus subsecciones**:
 
 - **Cabecera de sección** (`CabeceraSeccion`, `src/app/componentes/cabecera-seccion.tsx`, en
@@ -933,7 +942,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   con las flechas **← y →** se pasa a la subsección anterior o siguiente
   (`teclas-pestanas.tsx`), salvo escribiendo en un campo, con un modal o el panel derecho
   abiertos, con una tecla modificadora o si el foco está en algo que usa las flechas (un
-  deslizador, una tabla que se desplaza).
+  deslizador, una tabla que se desplaza). A la derecha lleva siempre «Editar vista» («Vistas»).
 - **La primera subsección es la del día a día.** Las páginas les pasan a sus componentes un
   nivel de detalle (`type Vista = "diario" | "profundo"`, `src/lib/vista.ts`): `diario` en la
   primera y `profundo` en las demás. Lo que no va se omite en el servidor, no se oculta con
@@ -950,7 +959,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 | Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion` —plegada—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`; arriba `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; debajo, plegados, `#piezas` —el formulario para cambiar la composición—, `#cambios`, `#correccion`, `#consumo`, `#esquema`, `#placa` —chip, red, diagnóstico y pines— y `#salud`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
-| Sistema (`/sistema`) | **Ajustes** | Integraciones, Papelera, Cableado, Novedades, Ayuda y Componentes |
+| Sistema (`/sistema`) | **Ajustes** | Integraciones, Papelera, Vistas, Cableado, Novedades, Ayuda y Componentes |
 | Estaciones (`/estaciones`) | Por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
 
 Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_ESTACION` y
@@ -1043,6 +1052,88 @@ trasladarlo a otra están en `#traslado`, en Ajustes. «Anotar» (en la cabecera
 subsecciones) abre el formulario del diario en el panel derecho (`enlaceAnotar`); desde el QR
 de su etiqueta (`?desde=qr`) los botones «Anotar», «Hacer una foto» y «Apuntar una cosecha»
 lo abren ya en su tipo.
+
+### Vistas
+
+Una **vista** dice qué partes de la web se ven. La web no tiene cuentas: las vistas son de la
+instalación (base de datos, migración 41) y se ven igual desde cualquier dispositivo, y **cada
+navegador recuerda cuál usa** (cookie `setops_vista_activa`, un año; `setops_vista` fue otra
+cosa hasta diciembre de 2026 y no se reutiliza).
+
+- **Dos de fábrica.** «Todo» lo enseña todo y no se edita, ni se renombra ni se borra.
+  «Por defecto» es la que usa un navegador que no ha elegido otra (o cuya vista se borró): se
+  edita, pero no se renombra ni se borra. Las demás («propias») se crean, se renombran, se
+  duplican (se crean «a partir de» otra, con lo que oculta) y se borran en **Sistema › Vistas**
+  (`/sistema/vistas`), donde también se ve lo que oculta cada una, con «Volver a enseñar», y
+  «Enseñarlo todo». Borrar pide confirmación; los navegadores que la usaban pasan solos a «Por
+  defecto».
+- **Cambiar de vista**: el desplegable «Vista» de la barra lateral (arriba; en el móvil, tras
+  «Más»; con la barra plegada no sale). Es un formulario `GET /vistas/usar?id=…&volver=…`, que
+  deja la cookie y vuelve a la página (`volver` solo vale si es una ruta de esta web): sin
+  JavaScript lleva su botón «Usar»; con él, cambia al elegir. Por ser un GET funciona también
+  en la demo.
+- **Qué se puede ocultar** (`src/lib/vistas-claves.ts`): cada **sección** entera, o solo sus
+  **datos** o su **explicación**; las **pestañas** de la cabecera de una sección (sus
+  subsecciones), y las **entradas** y los **grupos** de la barra lateral. Las claves son
+  estables y van **por patrón de página, no por cosa concreta**: ocultar la explicación de
+  «Plazas» en la configuración de una estación la quita en todas.
+
+  | Qué | Clave | Ejemplo |
+  |---|---|---|
+  | Una sección | `seccion:<ámbito>/<id>` | `seccion:estacion/ahora/pausa` |
+  | Sus datos / su explicación | `…#datos` / `…#explicacion` | `seccion:estacion/configuracion/plazas#explicacion` |
+  | Una pestaña | `pestana:<ámbito de su ruta>` | `pestana:estacion/diagnostico` |
+  | Una entrada de la barra | `nav:<id de la entrada>` | `nav:actividad`, `nav:estacion-3` |
+  | Un grupo de la barra | `nav:grupo-<id>` | `nav:grupo-gestion` |
+
+  El **ámbito** de una página sale de su ruta (`ambitoDeRuta`): sin los números y con la
+  primera subsección con nombre (`/estaciones/3` es `estacion/ahora`; `/estaciones/3/historico`,
+  `estacion/historico`; `/cultivos/7`, `cultivo/resumen`; `/cultivos`, `cultivos/en-curso`;
+  `/flujo`, `cultivos/flujo`; `/sistema`, `sistema/ajustes`). Las entradas de la barra de una
+  caja o de un cultivo concretos sí van una a una (`nav:estacion-3`): es la forma de quitar de
+  la barra una caja que no interesa; para todas a la vez está el grupo. Lo mismo los bloques
+  de cada caja en `/informes` (`seccion:informes/estacion-3`).
+- **Editar vista.** La cabecera de cada página (`CabeceraSeccion`, nivel 1) lleva «Editar
+  vista», que pone la página en ese modo con `?editar-vista=1` (también funciona sin
+  JavaScript). Sale una franja con la vista que se edita, «Terminar» y «Gestionar vistas»; cada
+  sección enseña sus casillas («Sección», y «Datos» y «Explicación» si los tiene), cada pestaña
+  y cada entrada y grupo de la barra la suya. Cada casilla es un botón de un formulario
+  (`alternarOcultoVista`, con `aria-pressed`): se envía y la página se vuelve a pintar. Lo oculto
+  sigue a la vista, rayado y con el letrero «Oculto en esta vista», para poder volver a
+  enseñarlo; una sección oculta entera se queda en su título y sus casillas. Las pestañas
+  siguen en modo edición al pasar de una a otra. Con «Todo» en uso no hay casillas: la franja
+  ofrece «Editar «Por defecto»» (cambia a ella y sigue editando) o «Crear una vista nueva».
+- **Lo oculto no se pinta**: no se esconde con CSS. Una pestaña oculta no sale (salvo la de la
+  página en la que se está, que sigue abriéndose por su enlace) y las flechas ← → se la saltan;
+  una entrada oculta no sale en la barra y un grupo sin entradas tampoco. El panel de una
+  estación y el de un cultivo, que pintan sus secciones de una lista, ni siquiera calculan las
+  ocultas (`seccionOculta`).
+
+**Cómo funciona por dentro.** El proxy pasa la ruta y la búsqueda de la página en una cabecera
+interna (`x-setops-url`). Cada página con cabecera llama al empezar a `await cargarVista()`
+(`src/lib/vista-activa.ts`), que lee la cookie, la vista y lo que oculta **una vez por
+petición** (`cache()` de React) y lo deja para el resto del pintado
+(`src/lib/vistas-estado.ts`); `Seccion`, `SeccionPlegable` y `CabeceraSeccion` lo leen sin
+`await` (siguen siendo síncronos: se pintan igual en los tests). Sin vista cargada (un test, el
+catálogo) se pinta todo, como siempre. El layout la lee aparte (`leerVista`, sin dejarla) para
+la barra, cuya parte de edición mira la URL en el navegador: el layout no se vuelve a pintar al
+cambiar de página. `tests/vistas.test.ts` comprueba que toda página con `CabeceraSeccion` llama a
+`cargarVista`.
+
+**Una sección nueva** es una `Seccion` con su `id` (o con `clave`: sin «/», dentro del ámbito
+de la página, como un `id`; con «/», entera; `false`, nunca se oculta). Su explicación va en
+`ayuda` (debajo del título, o con `ayudaAbajo` debajo de los datos) y sus datos, en los hijos:
+así se pueden ocultar por separado. Una explicación que solo vale en un caso concreto («3
+cultivos comparten esta caja») es parte de los datos.
+
+**Lo que no es una sección** y no se oculta: la cabecera de la página, los formularios sueltos
+de filtro o de búsqueda (`/actividad`, `/buscar`), los estados vacíos sueltos, las tarjetas de
+una lista (los bloques de cada caja en el panel de inicio, los carriles del flujo de fases, las
+versiones de las novedades, los días de la actividad), los bloques dentro de otra sección (la
+«Actividad» del histórico de una estación), el calendario, el asistente de un cultivo, la
+confirmación de quitar una estación, `/rapido` y las páginas para imprimir o sin barra
+(etiquetas, informe de cierre, vista de pared, la promoción, `/entrar` y las de error).
+`/cultivos/todos` deja fuera «Comparar» y el CSV (son formularios).
 
 ## Dar de alta estaciones
 
@@ -3290,6 +3381,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
 | `src/lib/inventario.ts`, `src/lib/inventario-formato.ts`, `src/app/inventario/`, `src/app/componentes/formularios-inventario.tsx` | Inventario de insumos: existencias por movimientos, tarea de compra, gasto de los cultivos y del mantenimiento, coste por cultivo (`inventario-formato.ts`, sin base de datos: lo usa también el navegador) |
 | `src/lib/equipo.ts` | El equipo de las cajas en el inventario (migración 40): lo que monta cada estación (`equipo_montado`), sus filas de categoría `equipo` y su «en uso» |
+| `src/lib/vistas.ts`, `src/lib/vistas-claves.ts`, `src/lib/vistas-estado.ts`, `src/lib/vista-activa.ts`, `src/app/acciones-vistas.ts`, `src/app/vistas/usar/`, `src/app/sistema/vistas/`, `src/app/componentes/controles-vista.tsx`, `src/app/componentes/selector-vista.tsx` | Vistas (migración 41): las vistas y lo que oculta cada una, sus claves por patrón de página, la vista de la petición, sus acciones, el cambio de vista por GET, «Gestionar vistas», las casillas de «Editar vista» y el desplegable de la barra |
 | `src/lib/exportar-inventario.ts`, `src/app/inventario/insumos.csv/`, `src/app/inventario/movimientos.csv/` | Exportación del inventario a CSV |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`) |

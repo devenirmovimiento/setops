@@ -417,7 +417,7 @@ describe("páginas", () => {
     const html = await pintar();
     expect(html).toContain("<h1>Actividad</h1>");
     expect(html).toMatch(/data-resumen-texto="true">0 alertas, 1 desconexión, 0 cambios de fase y 0 cosechas\./);
-    expect(html).toMatch(/<section class="nuevo-actividad"[^>]*data-nuevas="2"/);
+    expect(html).toMatch(/<section id="nuevo" class="nuevo-actividad"[^>]*data-nuevas="2"/);
     expect(html).toContain("Nuevo desde tu última visita (2)");
     const nuevo = html.slice(html.indexOf('class="nuevo-actividad"'), html.indexOf('class="antes-actividad"'));
     expect(nuevo).toContain("moho verde");

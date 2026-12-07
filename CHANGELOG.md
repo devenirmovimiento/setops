@@ -11,6 +11,19 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- **Vistas: qué partes de la web se ven.** Cada sección y subsección lleva «Editar vista» en su
+  cabecera: en ese modo (`?editar-vista=1`, funciona sin JavaScript) cada sección enseña sus
+  casillas «Sección», «Datos» y «Explicación», cada pestaña y cada entrada de la barra la suya, y
+  lo oculto sale rayado para poder volver a enseñarlo; fuera de él, lo oculto no se pinta (ni se
+  calcula). Lo que se oculta vale por patrón de página: quitar la explicación de «Plazas» en la
+  configuración de una estación la quita en todas. Hay dos vistas de fábrica, «Todo» (lo enseña
+  todo y no se edita) y «Por defecto» (la que se usa si el navegador no ha elegido otra), y se
+  pueden crear, renombrar, duplicar y borrar más en Sistema › Vistas (`/sistema/vistas`). Las
+  vistas son de la web (migración 41, tablas `vistas` y `vistas_ocultos`) y se ven desde
+  cualquier dispositivo; cada navegador recuerda la suya (cookie `setops_vista_activa`) y se
+  cambia con el desplegable de la barra lateral, que en la demo también funciona (es un GET).
+  Las secciones de todas las páginas pasan por el componente compartido `Seccion`, con su
+  explicación (`ayuda`) aparte de sus datos.
 - **Especies y recetas, en una sola página.** Las pestañas «Recetas» y «Especies» de Cultivos
   se juntan en «Especies y recetas» (`/recetas`): cada especie, plegada, con su ficha y debajo
   sus recetas (la predefinida y las propias que usan su perfil de fructificación), cada una con

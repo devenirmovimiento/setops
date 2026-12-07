@@ -7,7 +7,8 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { ListaEventos, OPCIONES_TABLA_EVENTOS, columnasEventos } from "../../../componentes/lista-eventos";
 import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
 import { pestanasEstacion } from "@/lib/secciones-estacion";
-import { Vacio } from "@/app/componentes/compartidos";
+import { Seccion, Vacio } from "@/app/componentes/compartidos";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,8 @@ export default async function EventosEstacion({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const { id } = await params;
   const parametros = await searchParams;
   const estacion = estacionPedida(id);
@@ -59,7 +62,7 @@ export default async function EventosEstacion({
         etiqueta="Subsecciones de la estación"
       />
 
-      <section>
+      <Seccion id="eventos" titulo="Eventos" tituloSoloLector>
         {sinFiltrar === 0 ? (
           <Vacio>
             Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios y los cambios
@@ -79,7 +82,7 @@ export default async function EventosEstacion({
             />
           </>
         )}
-      </section>
+      </Seccion>
     </>
   );
 }

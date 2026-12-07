@@ -13,6 +13,7 @@ import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
 import { activar, borrar, duplicar } from "../acciones";
 import { EditorRegla } from "../editor";
 import { ResultadoEnsayoVista, TablaDisparos } from "../piezas";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,8 @@ export async function generateMetadata({ params }: Pick<Parametros, "params">): 
 
 /** Una regla: qué hace, pausarla, duplicarla, probarla, editarla, borrarla y su registro de disparos. */
 export default async function FichaRegla({ params, searchParams }: Parametros) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const regla = reglaPedida((await params).id);
   if (!regla) notFound();
   const parametros = await searchParams;
@@ -46,8 +49,7 @@ export default async function FichaRegla({ params, searchParams }: Parametros) {
         junto={<Insignia tono={regla.activa ? "bien" : "neutro"}>{regla.activa ? "Activa" : "En pausa"}</Insignia>}
       />
 
-      <section id="resumen" className="panel">
-        <h2 className="solo-lector">Qué hace</h2>
+      <Seccion id="resumen" className="panel" titulo="Qué hace" tituloSoloLector>
         <dl className="datos-cultivo">
           <div>
             <dt>Cuando</dt>
@@ -100,7 +102,7 @@ export default async function FichaRegla({ params, searchParams }: Parametros) {
             aviso="Se borra la regla con su registro de disparos. Las tareas y anotaciones que ya creó se quedan. No se puede deshacer."
           />
         </div>
-      </section>
+      </Seccion>
 
       {ensayo ? (
         <Seccion id="probar" titulo="Prueba con los últimos 7 días">

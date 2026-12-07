@@ -1,0 +1,208 @@
+/* 4. Componentes · Vistas (web/README.md, «Vistas»): el desplegable de la barra, «Editar vista»
+   con su franja y las casillas de cada sección, pestaña y entrada de la barra, y lo oculto
+   marcado mientras se edita. */
+
+/* El desplegable de la vista en la barra lateral. */
+.selector-vista {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.selector-vista-etiqueta {
+  color: var(--suave);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.selector-vista-fila {
+  display: flex;
+  gap: var(--espacio-2);
+  align-items: center;
+}
+
+.selector-vista-fila select {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.selector-vista-gestionar {
+  font-size: var(--letra-pequena);
+}
+
+/* Plegada, la barra solo lleva iconos: el desplegable se guarda, como los conmutadores del pie. */
+@media (min-width: 56rem) {
+  body.barra-plegada .selector-vista {
+    display: none;
+  }
+}
+
+/* La franja de «Editar vista», bajo el título de la página. */
+.franja-vista {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3) var(--espacio-5);
+  margin-top: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px dashed var(--musgo);
+  border-radius: var(--radio-pequeno);
+  background: var(--musgo-claro);
+}
+
+.franja-vista p {
+  margin: 0;
+}
+
+/* Las casillas: un botón que dice si se ve, con la marca delante. */
+.controles-vista {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
+  margin: 0 0 var(--espacio-3);
+}
+
+.controles-vista-sueltos {
+  margin: 0;
+}
+
+.casilla-vista {
+  /* Su texto para lectores (`.solo-lector`) no se sale de la fila de pestañas, que se desplaza. */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  padding: var(--espacio-1) var(--espacio-3);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pildora);
+  background: var(--papel);
+  color: var(--tinta);
+  font-size: var(--letra-pequena);
+  font-weight: 400;
+}
+
+.casilla-vista::before {
+  content: "";
+  width: 0.9em;
+  height: 0.9em;
+  border: 1px solid currentColor;
+  border-radius: var(--radio-pequeno);
+  flex: none;
+}
+
+.casilla-vista[aria-pressed="true"] {
+  border-color: var(--musgo);
+  color: var(--musgo);
+}
+
+.casilla-vista[aria-pressed="true"]::before {
+  content: "✓";
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  font-size: var(--letra-minima);
+  background: var(--musgo);
+  color: var(--sobre-musgo);
+  border-color: var(--musgo);
+}
+
+/* Junto a una pestaña o una entrada de la barra: solo la casilla, en su zona táctil. */
+.casilla-vista-sola {
+  padding: var(--espacio-2);
+  border-radius: var(--radio-pequeno);
+}
+
+.casilla-vista[aria-pressed="false"] {
+  color: var(--suave);
+  text-decoration: line-through;
+}
+
+/* Al editar, cada sección se ve como un bloque que se puede marcar. */
+.vista-editable {
+  outline: 1px dashed var(--borde-campo);
+  outline-offset: var(--espacio-3);
+}
+
+/* Lo que la vista oculta, mientras se edita (fuera de «Editar vista» no se pinta): rayado y con
+   su letrero, sin bajar el contraste del texto (nada de opacidad: tests/accesibilidad.test.ts). */
+.vista-oculto {
+  outline: 2px dashed var(--ambar);
+  outline-offset: var(--espacio-2);
+  background: repeating-linear-gradient(135deg, transparent 0 0.75rem, var(--ambar-claro) 0.75rem 1.5rem);
+}
+
+section.vista-oculto::before,
+div.vista-oculto::before {
+  content: "Oculto en esta vista";
+  display: inline-block;
+  margin-bottom: var(--espacio-2);
+  padding: var(--espacio-1) var(--espacio-3);
+  border-radius: var(--radio-pildora);
+  background: var(--ambar-claro);
+  color: var(--tinta);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+}
+
+li.vista-oculto > a,
+.grupo-nav.vista-oculto .titulo-nav {
+  text-decoration: line-through;
+}
+
+/* Una sección oculta entera: al editar se queda en su título y sus casillas, para no ocupar la página. */
+.vista-editable.vista-oculto > :not(.titulo-seccion, .tarjeta-cabecera, h2, h3, .controles-vista) {
+  display: none;
+}
+
+/* La casilla de un grupo de la barra, a la altura de su título. */
+.grupo-nav {
+  position: relative;
+}
+
+.grupo-nav > .controles-vista {
+  position: absolute;
+  top: calc(-1 * var(--espacio-2));
+  right: 0;
+}
+
+/* La casilla de una pestaña o una entrada de la barra, junto a su enlace. */
+.pestanas li:has(.controles-vista),
+.navegacion li:has(.controles-vista) {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+}
+
+.navegacion li:has(.controles-vista) > a {
+  flex: 1;
+  min-width: 0;
+}
+
+/* El ejemplo de las casillas sueltas en el catálogo (/sistema/componentes#vistas). */
+.lista-ejemplo-vistas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.lista-ejemplo-vistas li {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+/* En papel no se edita nada. */
+@media print {
+  .boton-editar-vista,
+  .franja-vista,
+  .controles-vista {
+    display: none;
+  }
+}

@@ -8,6 +8,7 @@ import { Ayuda } from "../../../componentes/compartidos";
 import { HojasEtiquetas, OpcionesImpresion } from "../../../componentes/etiquetas";
 import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
 import { pestanasEstacion } from "@/lib/secciones-estacion";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,8 @@ export async function generateMetadata({ params }: Pick<Parametros, "params">): 
 
 /** Etiqueta imprimible de una estación (`?formato=` y `?copias=`), con el QR que abre su panel. */
 export default async function EtiquetaEstacion({ params, searchParams }: Parametros) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const estacion = estacionPedida((await params).id);
   if (!estacion) notFound();
   const parametros = await searchParams;

@@ -9,6 +9,7 @@ import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { eliminar } from "../../../acciones";
 import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export async function generateMetadata({ params }: Parametros): Promise<Metadata
  * acción `eliminar` no borra nada.
  */
 export default async function QuitarEstacion({ params }: Parametros) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const estacion = estacionPedida((await params).id);
   if (!estacion) notFound();
   // Se llega desde «Quitar esta estación», en la «Configuración» de la estación: allí se vuelve.

@@ -22,7 +22,8 @@ import {
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "../componentes/clima-cultivo";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { NoDisponible, Vacio } from "@/app/componentes/compartidos";
+import { NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
+import { cargarVista } from "@/lib/vista-activa";
 
 // Calcula el informe en cada visita: la semana en curso cambia cada minuto.
 export const dynamic = "force-dynamic";
@@ -33,10 +34,7 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
   const { estacion, estadisticas: e, alertas, cultivo } = informe;
   const actuadores = salidasConDato(e);
   return (
-    <section id={`estacion-${estacion.id}`} className="informe" data-informe-estacion={estacion.id}>
-      <h2>
-        <Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link>
-      </h2>
+    <Seccion id={`estacion-${estacion.id}`} className="informe" data-informe-estacion={estacion.id} titulo={<><Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link></>}>
       {e.minutos_con_dato === 0 ? (
         <p className="vacio">Sin lecturas guardadas esa semana: la web no recogió datos de esta estación.</p>
       ) : (
@@ -138,7 +136,7 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
           )}
         </dd>
       </dl>
-    </section>
+    </Seccion>
   );
 }
 
@@ -148,6 +146,8 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
  * grupo Registro del panel de cada estación. Es igual en los dos modos.
  */
 export default async function Informes({ searchParams }: { searchParams: Promise<{ semana?: string | string[] }> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const { semana: pedida } = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
@@ -173,7 +173,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
     <>
       <CabeceraSeccion titulo="Informe semanal" />
 
-      <section>
+      <Seccion id="semana" titulo="La semana" tituloSoloLector>
         <p className="meta" data-semana={semana.clave}>
           Semana {semana.numero} de {semana.anio}, {rangoSemana(semana)}.
           {enCurso ? " Aún no ha terminado: cuenta lo que va de ella." : ""}
@@ -196,7 +196,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
             <span />
           )}
         </nav>
-      </section>
+      </Seccion>
 
       {futura ? (
         <section>
@@ -219,9 +219,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
         informes.map((i) => <Informe key={i.estacion.id} informe={i} fechaHora={fechaHora} />)
       )}
 
-      <section>
-        <h2>Envío</h2>
-        <p className="ayuda-seccion">
+      <Seccion id="envio" titulo="Envío" ayuda={<p className="ayuda-seccion">
           {!informeActivado() ? (
             <>
               El envío está apagado en la configuración del servidor (ver <Link href="/sistema#informe">Sistema</Link>).
@@ -238,8 +236,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
               un mensaje por estación con el resumen de la semana anterior.
             </>
           )}
-        </p>
-      </section>
+        </p>} />
     </>
   );
 }

@@ -1,0 +1,39 @@
+/* 5. Páginas · Vistas (/sistema/vistas): la lista de vistas y el alta. */
+
+.lista-vistas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+}
+
+.vista-fila {
+  display: grid;
+  gap: var(--espacio-3);
+  align-content: start;
+}
+
+.vista-fila p,
+.vista-fila h3 {
+  margin: 0;
+}
+
+.vista-ocultos ul {
+  list-style: none;
+  margin: var(--espacio-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.vista-ocultos code {
+  word-break: break-all;
+}
+
+.formulario-vista {
+  display: grid;
+  gap: var(--espacio-4);
+  max-width: 32rem;
+}

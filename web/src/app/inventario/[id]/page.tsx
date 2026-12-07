@@ -9,6 +9,7 @@ import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
 import { FormularioInsumo, FormularioMovimiento } from "../../componentes/formularios-inventario";
 import { retirar } from "../acciones";
 import { Existencias, TablaMovimientos } from "../piezas";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,8 @@ export async function generateMetadata({ params }: Pick<Parametros, "params">): 
 
 /** Ficha de un insumo: sus datos, apuntar un movimiento, editarlo, retirarlo y todos sus movimientos. */
 export default async function FichaInsumo({ params, searchParams }: Parametros) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const insumo = insumoPedido((await params).id);
   if (!insumo) notFound();
   const parametros = await searchParams;
@@ -50,8 +53,7 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
         }
       />
 
-      <section id="datos" className="panel">
-        <h2 className="solo-lector">Datos</h2>
+      <Seccion id="datos" className="panel" titulo="Datos" tituloSoloLector>
         <dl className="datos-cultivo">
           {enUso ? (
             <div data-en-uso={enUso.total}>
@@ -100,7 +102,7 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
             En la lista de la compra: <Link href={`/tareas#tarea-${insumo.tarea_id}`}>su tarea</Link>.
           </p>
         ) : null}
-      </section>
+      </Seccion>
 
       {insumo.retirado_en === null ? (
         <Seccion

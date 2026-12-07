@@ -7,10 +7,11 @@ import { medidasMiniatura } from "@/lib/fotos-formato";
 import { rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
-import { Ayuda, Vacio } from "../../componentes/compartidos";
+import { Ayuda, Seccion, Vacio } from "../../componentes/compartidos";
 import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { nombreOleada } from "../../componentes/rendimiento-cultivo";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export default async function DiarioDeTodos({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const filtro = leerFiltroDiario(parametros);
   const zona = zonaHoraria();
@@ -53,12 +56,11 @@ export default async function DiarioDeTodos({
         actual="diario"
         etiqueta="Subsecciones de Cultivos"
       />
-      <section className="diario-todos" data-diario-todos>
-        <Ayuda>
+      <Seccion id="diario" className="diario-todos" data-diario-todos titulo="Diario de todos los cultivos" tituloSoloLector ayuda={<Ayuda>
           Busca en lo anotado de todos los cultivos, en curso o cerrados: por tipo, por texto (sin importar mayúsculas
           ni tildes, también en las etiquetas), por fechas, por etiqueta o solo lo que lleva fotos. Por ejemplo, todas
           las incidencias de este año.
-        </Ayuda>
+        </Ayuda>}>
         <FiltroDiarioFormulario
           filtro={filtro}
           accion={RUTA}
@@ -144,7 +146,7 @@ export default async function DiarioDeTodos({
             })}
           </ol>
         )}
-      </section>
+      </Seccion>
     </>
   );
 }

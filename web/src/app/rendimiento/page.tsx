@@ -39,6 +39,7 @@ import {
   textoMedia,
 } from "../componentes/tablero-rendimiento";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,8 @@ const RUTA = "/rendimiento";
  * src/lib/tablero-rendimiento.ts.
  */
 export default async function Rendimiento({ searchParams }: { searchParams: Promise<ParametrosPagina> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
@@ -65,20 +68,19 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
   return (
     <>
       <CabeceraSeccion titulo="Rendimiento" />
-      <section>
-        <Ayuda>
+      <Seccion id="intro" titulo="Sobre el rendimiento" tituloSoloLector ayuda={<Ayuda>
           Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta, caja, linaje o lote de origen, con sus curvas
           de cosecha, el clima de la fructificación y cuándo vendrá la próxima oleada. Para ver un cultivo a fondo, su
           página («Rendimiento y clima»); para poner unos pocos lado a lado,{" "}
           <Link href="/cultivos/todos#comparar">Comparar</Link> (en Todos).
-        </Ayuda>
+        </Ayuda>}>
         {t.total > 0 ? <FiltrosRendimiento t={t} /> : null}
         {peticion.avisos.map((a) => (
           <p key={a} className="error" role="alert">
             {a}
           </p>
         ))}
-      </section>
+      </Seccion>
 
       {t.total === 0 ? (
         <Vacio
@@ -261,7 +263,7 @@ function Indicadores({ t }: { t: Tablero }) {
   const i = t.indicadores;
   const filtrado = hayFiltrosRendimiento(t.peticion.filtros);
   return (
-    <section id="indicadores" aria-label="Indicadores">
+    <Seccion id="indicadores" titulo="Indicadores" tituloSoloLector>
       <dl className="indicadores-rendimiento" data-indicadores>
         <div>
           <dt>Cosechado este mes</dt>
@@ -299,7 +301,7 @@ function Indicadores({ t }: { t: Tablero }) {
         </div>
       </dl>
       {filtrado ? <p className="meta">Las cifras son de los cultivos que pasan el filtro.</p> : null}
-    </section>
+    </Seccion>
   );
 }
 

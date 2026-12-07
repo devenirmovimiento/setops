@@ -13,6 +13,8 @@ import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { ResultadoArmado } from "./armado";
 import { FormularioConfigurador } from "./formulario";
+import { Seccion } from "@/app/componentes/compartidos";
+import { cargarVista } from "@/lib/vista-activa";
 
 export const metadata: Metadata = { title: "Cableado" };
 
@@ -32,6 +34,8 @@ const hrefPreajuste = (id: string) => (id === "base" ? "/cableado" : `/cableado?
  * montada, con su estado en vivo, está en su «Placa y composición» (`/estaciones/<id>/composicion#esquema`).
  */
 export default async function Cableado({ searchParams }: { searchParams: Promise<Parametros> }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const parametros = await searchParams;
   const estaciones = listarEstaciones();
 
@@ -58,11 +62,10 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
     <>
       <CabeceraSeccion titulo="Cableado de una caja" pestanas={SUBSECCIONES_SISTEMA} actual="cableado" etiqueta="Subsecciones de Sistema" />
 
-      <section className="no-imprimir">
-        <p className="ayuda-seccion">
+      <Seccion id="intro" className="no-imprimir" titulo="Sobre el configurador" tituloSoloLector ayuda={<p className="ayuda-seccion">
           Elige las piezas que tienes (qué enciende cada salida, con qué se conmuta y en qué GPIO) y sale la lista de
           materiales, el esquema, la tabla de cables y los pasos de montaje. {NOTA_SERIGRAFIA}
-        </p>
+        </p>}>
         <ul className="avisos">
           <li>{AVISO_PROPUESTA}</li>
         </ul>
@@ -79,10 +82,9 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
             .
           </p>
         ) : null}
-      </section>
+      </Seccion>
 
-      <section className="cableado no-imprimir" aria-labelledby="titulo-preajustes">
-        <h2 id="titulo-preajustes">Partir de un preajuste</h2>
+      <Seccion id="preajustes" className="cableado no-imprimir" aria-labelledby="titulo-preajustes" titulo="Partir de un preajuste" idTitulo="titulo-preajustes">
         <nav className="rangos" aria-label="Preajustes">
           {VARIANTES.map((v) => (
             <Link key={v.id} href={hrefPreajuste(v.id)} aria-current={v.id === preajuste ? "page" : undefined}>
@@ -111,10 +113,9 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
             {errorEstacion}
           </p>
         ) : null}
-      </section>
+      </Seccion>
 
-      <section className="cableado no-imprimir" aria-labelledby="titulo-piezas">
-        <h2 id="titulo-piezas">Piezas de la caja</h2>
+      <Seccion id="piezas" className="cableado no-imprimir" aria-labelledby="titulo-piezas" titulo="Piezas de la caja" idTitulo="titulo-piezas">
         {errores.length > 0 ? (
           <div role="alert" className="errores-configurador" data-errores-configurador>
             <p className="error">Así no se puede montar:</p>
@@ -135,7 +136,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
           </ul>
         ) : null}
         <FormularioConfigurador configuracion={configuracion} errores={errores} />
-      </section>
+      </Seccion>
 
       {errores.length === 0 ? (
         <>
@@ -159,14 +160,11 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
         <p className="ayuda-seccion">Corrige lo de arriba para ver la lista de materiales, el esquema y los pasos.</p>
       )}
 
-      <section className="no-imprimir">
-        <h2>Antes de cablear</h2>
-        <p className="ayuda-seccion">
+      <Seccion id="antes" className="no-imprimir" titulo="Antes de cablear" ayuda={<p className="ayuda-seccion">
           Qué MOSFET sirve, las protecciones (diodo, fusible, condensador), cómo alimentar el ESP32 y el presupuesto de
           corriente están en <a href={URL_HARDWARE}>docs/hardware.md</a>, «Etapa de potencia y alimentación». Los
           preajustes, como archivos SVG, están en <code>docs/esquemas/</code> del repositorio.
-        </p>
-      </section>
+        </p>} />
     </>
   );
 }

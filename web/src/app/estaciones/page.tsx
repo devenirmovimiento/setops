@@ -12,7 +12,8 @@ import { AutoRefresco } from "../componentes/auto-refresco";
 import { FormularioAlta } from "../componentes/formulario-alta";
 import { TarjetaPortada } from "../componentes/tarjeta-portada";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Vacio } from "@/app/componentes/compartidos";
+import { Seccion, Vacio } from "@/app/componentes/compartidos";
+import { cargarVista } from "@/lib/vista-activa";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
@@ -31,6 +32,8 @@ export default async function Estaciones({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   await searchParams;
   const estaciones = listarEstaciones();
   const r = recolector();
@@ -60,7 +63,7 @@ export default async function Estaciones({
   return (
     <>
       <CabeceraSeccion titulo="Estaciones" junto={<AutoRefresco segundos={5} datos={datos} zona={zona} />} />
-      <section>
+      <Seccion id="estaciones" titulo="Las estaciones" tituloSoloLector>
         {lecturas.length > 0 ? (
           <p className="resumen-portada" data-resumen>
             {resumen}
@@ -106,13 +109,12 @@ export default async function Estaciones({
             «Diagnóstico»; su histórico y el CSV, en «Histórico».
           </p>
         ) : null}
-      </section>
+      </Seccion>
 
       {lecturas.length === 0 ? (
-        <section>
-          <h2>Añadir una estación</h2>
+        <Seccion id="alta" titulo="Añadir una estación">
           <FormularioAlta />
-        </section>
+        </Seccion>
       ) : null}
     </>
   );

@@ -137,7 +137,7 @@ describe("aviso tras una actualización", () => {
 describe("/sistema/novedades", () => {
   it("enseña la versión instalada y sus cambios, y las da por vistas", async () => {
     const { default: Novedades } = await import("@/app/sistema/novedades/page");
-    const html = renderToStaticMarkup(Novedades());
+    const html = renderToStaticMarkup(await Novedades());
     expect(html).toContain(`<strong data-version-web="true">${VERSION_WEB}</strong>`);
     expect(html).toMatch(/data-novedades="/);
     expect(hayNovedadesSinVer(leerNovedades().huella, db)).toBe(false);

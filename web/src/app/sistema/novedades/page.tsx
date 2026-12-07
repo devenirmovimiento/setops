@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
-import { NoDisponible } from "@/app/componentes/compartidos";
+import { NoDisponible, Seccion } from "@/app/componentes/compartidos";
 import { EnLinea } from "@/app/componentes/en-linea";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { VERSION_WEB, leerNovedades, marcarNovedadesVistas } from "@/lib/novedades";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { cargarVista } from "@/lib/vista-activa";
 
 // Lee el CHANGELOG (una vez por proceso) y apunta las novedades como vistas en cada visita.
 export const dynamic = "force-dynamic";
@@ -15,7 +16,9 @@ export const metadata: Metadata = { title: "Novedades" };
  * Novedades (`/sistema/novedades`): las últimas entradas de CHANGELOG.md de la web instalada
  * (src/lib/novedades.ts). Abrirla da por vistas las novedades: quita el aviso de arriba.
  */
-export default function Novedades() {
+export default async function Novedades() {
+  // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
+  await cargarVista();
   const novedades = leerNovedades();
   marcarNovedadesVistas(novedades.huella);
   return (
@@ -26,12 +29,10 @@ export default function Novedades() {
         actual="novedades"
         etiqueta="Subsecciones de Sistema"
       />
-      <section>
-        <p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Sobre las novedades" tituloSoloLector ayuda={<p className="ayuda-seccion">
           Lo que ha cambiado en la web en las últimas versiones, de lo más nuevo a lo más antiguo. Esta es la versión{" "}
           <strong data-version-web>{VERSION_WEB}</strong>. Lo del firmware de las estaciones va aparte, en su «Firmware».
-        </p>
-      </section>
+        </p>} />
       {novedades.huella === null ? (
         <NoDisponible data-sin-changelog>
           Esta instalación no trae la lista de cambios (CHANGELOG.md): la web la busca en su carpeta, en la de arriba o

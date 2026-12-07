@@ -77,8 +77,10 @@ import {
 } from "../../componentes/formularios-cultivo";
 import { InsigniaCultivo, dias, porcentaje } from "../../componentes/lista-cultivos";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
+import { cargarVista } from "@/lib/vista-activa";
+import { seccionOculta } from "@/lib/vistas-estado";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
-import { Ayuda, Insignia, NoDisponible, Vacio, type TonoInsignia } from "../../componentes/compartidos";
+import { Ayuda, Insignia, NoDisponible, Seccion, Vacio, type TonoInsignia } from "../../componentes/compartidos";
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
@@ -136,6 +138,8 @@ export async function tituloCultivo(params: ParametrosCultivo["params"], pagina:
  * Anotar se abre en el panel derecho (`?panel=anotar`) desde cualquiera de ellas.
  */
 export async function DetalleCultivo({ params, searchParams, pagina }: ParametrosCultivo & { pagina: PaginaCultivo }) {
+  // La vista de este navegador (src/lib/vista-activa.ts): lo que oculta no se pinta ni se calcula.
+  await cargarVista();
   const cultivo = cultivoPedido((await params).id);
   if (!cultivo) notFound();
   const parametros = await searchParams;
@@ -192,7 +196,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
     traslado: enCurso,
   };
   // Solo las secciones de esta subpágina; las pestañas, con todas.
-  const pintadas = new Set(seccionesCultivo(presentes, pagina).map((s) => s.id));
+  // Lo que oculta la vista tampoco: ni se pinta ni se calcula (el clima, la línea de vida…).
+  const pintadas = new Set(seccionesCultivo(presentes, pagina).filter((s) => !seccionOculta(s.id)).map((s) => s.id));
   // El clima del cultivo (consultas agregadas sobre sus lecturas) solo se calcula en su subpágina.
   const clima = pintadas.has("clima") ? climaCultivoEnCache(cultivo, anotaciones, ahora_s) : null;
   // Con su receta: en qué fase del grafo está y qué salidas esperan a un hito o a alguien.
@@ -342,8 +347,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       ) : null}
 
       {pintadas.has("resumen") ? (
-      <section id="resumen" className="panel" data-cultivo={cultivo.nombre}>
-        <h2 className="solo-lector">Resumen</h2>
+      <Seccion id="resumen" className="panel" data-cultivo={cultivo.nombre} titulo="Resumen" tituloSoloLector>
         {contaminacion ? <AvisoContaminacionHermanos cultivoId={cultivo.id} aviso={contaminacion} fecha={fecha} /> : null}
         {enCurso ? null : (
           // Cerrado, su resumen es el informe de cierre: lo primero que se ofrece.
@@ -473,22 +477,18 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             </p>
           </div>
         ) : null}
-      </section>
+      </Seccion>
       ) : null}
 
       {pintadas.has("estado") ? (
-        <section id="estado" className="como-va" data-como-va>
-          <div className="titulo-seccion">
-            <h2>Cómo va</h2>
-            {enCurso ? (
+        <Seccion id="estado" className="como-va" data-como-va titulo="Cómo va" acciones={<>{enCurso ? (
               <AutoRefresco
                 segundos={5}
                 datos={ahora_s * 1000}
                 zona={zona}
                 ambito={{ estaciones: [cultivo.estacion_id], cultivos: [cultivo.id] }}
               />
-            ) : null}
-          </div>
+            ) : null}</>}>
           {!enCurso ? (
             <p className="meta">
               Cultivo cerrado. Su clima por fases y lo cosechado por oleada están en{" "}
@@ -600,14 +600,13 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               </div>
             </div>
           )}
-        </section>
+        </Seccion>
       ) : null}
 
       {pintadas.has("programadas") ? (
-        <section id="programadas">
+        <Seccion id="programadas" titulo="Fases" tituloSoloLector>
           {flujo ? (
-            <div className="flujo-del-cultivo" data-flujo-del-cultivo>
-              <h2>Receta «{flujo.receta.nombre}»</h2>
+            <Seccion clave="programadas-receta" className="flujo-del-cultivo" data-flujo-del-cultivo titulo={<>Receta «{flujo.receta.nombre}»</>}>
               <ArrastrarFases />
               <FlujoReceta
                 recetaId={flujo.receta.id}
@@ -648,20 +647,25 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 fases={flujo.receta.fases.map((f, indice) => ({ indice, nombre: f.nombre }))}
                 actual={flujo.actual}
               />
-            </div>
+            </Seccion>
           ) : enCurso ? (
             <p className="meta" data-sin-flujo>
               Este cultivo no sigue ninguna receta. En el <Link href="/flujo">flujo de fases</Link> se puede arrastrar a
               una fase de una receta para que la siga desde ahí.
             </p>
           ) : null}
-          <h2>Cambios de fase programados</h2>
-          <Ayuda larga vista={vista}>
-            A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos
-            máximos) a la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto
-            durante 24 h. Necesita la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas
-            que tenía, y al volver se aplica si no han pasado más de 24 h.
-          </Ayuda>
+          <Seccion
+            clave="programadas-cambios"
+            titulo="Cambios de fase programados"
+            ayuda={
+              <Ayuda larga vista={vista}>
+                A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos
+                máximos) a la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto
+                durante 24 h. Necesita la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas
+                que tenía, y al volver se aplica si no han pasado más de 24 h.
+              </Ayuda>
+            }
+          >
           {programaciones.length > 0 ? (
             <ol className="eventos diario programaciones">
               {programaciones.map((p) => (
@@ -710,28 +714,24 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               zona={zona}
             />
           ) : null}
-        </section>
+          </Seccion>
+        </Seccion>
       ) : null}
 
       {vida ? (
-        <section id="vida" className="vida-cultivo">
-          <h2>Línea de vida</h2>
-          <Ayuda larga vista={vista}>
+        <Seccion id="vida" className="vida-cultivo" titulo="Línea de vida" ayuda={<Ayuda larga vista={vista}>
             Toda la historia del cultivo sobre un mismo eje de tiempo: sus fases (las que aún no han llegado, con
             trazo discontinuo), las cajas por las que ha pasado, lo anotado en el diario, cuánto de cada día estuvo
             cada magnitud en consigna y sus tareas. En un cultivo largo se puede acercar y desplazar; en el móvil se
             lee de arriba abajo.
-          </Ayuda>
+          </Ayuda>}>
           <LineaDeVidaCultivo linea={vida} zona={zona} />
-        </section>
+        </Seccion>
       ) : null}
 
       {micelio ? (
-        <section id="micelio" className="micelio-cultivo">
-          <h2>
-            Actividad del micelio
-            <AyudaTermino clave="actividad-micelio" />
-          </h2>
+        <Seccion id="micelio" className="micelio-cultivo" titulo={<>Actividad del micelio
+            <AyudaTermino clave="actividad-micelio" /></>}>
           <SeccionMicelio
             cultivoId={cultivo.id}
             datos={micelio}
@@ -740,12 +740,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             zona={zona}
             vista={vista}
           />
-        </section>
+        </Seccion>
       ) : null}
 
       {pintadas.has("rendimiento") ? (
-        <section id="rendimiento" className="rendimiento-cultivo">
-          <h2>Rendimiento</h2>
+        <Seccion id="rendimiento" className="rendimiento-cultivo" titulo="Rendimiento">
           <p data-rendimiento-resumen>
             Cosechado: <strong>{gramos(cosecha.total_g)}</strong> en {cosecha.cosechas}{" "}
             {cosecha.cosechas === 1 ? "cosecha" : "cosechas"}
@@ -777,18 +776,16 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               fases, cosechas y traslados marcados.
             </p>
           )}
-        </section>
+        </Seccion>
       ) : null}
 
       {clima ? (
-        <section id="clima" className="clima-cultivo">
-          <h2>Clima del cultivo</h2>
-          <p className="ayuda-seccion">
+        <Seccion id="clima" className="clima-cultivo" titulo="Clima del cultivo" ayuda={<p className="ayuda-seccion">
             Lo que ha medido la estación en cada fase (los tramos entre cambios de fase del diario) y en todo el
             cultivo. «En consigna» es el tiempo con la humedad y la temperatura dentro de la banda que había puesta en
             cada momento, y con el CO₂ sin pasar de su máximo; «cobertura», los minutos con lectura guardada sobre los
             del tramo.
-          </p>
+          </p>}>
           <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={fechaHora} />
           <p className="meta" data-enlace-graficas>
             <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Ver las gráficas de todo el cultivo</Link>: el clima de
@@ -806,12 +803,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             </Link>{" "}
             con el agua y la energía que le tocan (estimadas, a partes iguales si compartía la caja).
           </p>
-        </section>
+        </Seccion>
       ) : null}
 
       {pintadas.has("galeria") ? (
-        <section id="galeria" className="galeria-cultivo">
-          <h2>Fotos</h2>
+        <Seccion id="galeria" className="galeria-cultivo" titulo="Fotos">
           {comparadas ? (
             <CompararFotos a={comparadas[0]} b={comparadas[1]} quitar={conComparar([])} />
           ) : elegidas.length === 1 ? (
@@ -835,12 +831,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               }, [])}
             />
           )}
-        </section>
+        </Seccion>
       ) : null}
 
       {pintadas.has("diario") ? (
-      <section id="diario">
-        <h2>Diario</h2>
+      <Seccion id="diario" titulo="Diario">
         {anotaciones.length > 0 ? (
           <FiltroDiarioFormulario
             filtro={filtro}
@@ -934,12 +929,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             })}
           </ol>
         )}
-      </section>
+      </Seccion>
       ) : null}
 
       {pintadas.has("tareas") ? (
-        <section id="tareas">
-          <h2>Tareas</h2>
+        <Seccion id="tareas" titulo="Tareas">
           <BloqueTareas
             tareas={tareasPendientes({ cultivoId: cultivo.id })}
             ahora_s={ahora_s}
@@ -948,12 +942,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             cultivoId={cultivo.id}
             vacio="No hay tareas pendientes para este cultivo."
           />
-        </section>
+        </Seccion>
       ) : null}
 
       {pintadas.has("caja") ? (
-        <section id="caja" data-caja={cultivo.estacion_nombre}>
-          <h2>Caja</h2>
+        <Seccion id="caja" data-caja={cultivo.estacion_nombre} titulo="Caja">
           {enCurso ? (
             <p className="acciones-fila">
               <EnlacePanel ruta={ruta} parametros={parametros} panel="consignas">
@@ -1015,12 +1008,11 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               <Link href={`${rutaPaginaCultivo(cultivo.id, "ajustes")}#traslado`}>Ajustes</Link>.
             </p>
           ) : null}
-        </section>
+        </Seccion>
       ) : null}
 
       {pintadas.has("traslado") ? (
-        <section id="traslado">
-          <h2>Caja y traslado</h2>
+        <Seccion id="traslado" titulo="Caja y traslado">
           {companeros.length > 0 && cultivo.manda !== 1 ? <BotonMandar id={cultivo.id} /> : null}
           <p className="meta">
             En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
@@ -1042,22 +1034,20 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               <FormularioTraslado id={cultivo.id} destinos={destinos} ahora={fechaHoraFormulario(ahora_s, zona)} />
             </>
           )}
-        </section>
+        </Seccion>
       ) : null}
 
       {pintadas.has("cerrar") ? (
-        <section id="cerrar">
-          <h2>Cerrar el cultivo</h2>
-          <p className="ayuda-seccion">
+        <Seccion id="cerrar" titulo="Cerrar el cultivo" ayuda={<p className="ayuda-seccion">
             Al cerrarlo, deja libre su plaza en la estación y lleva a su informe de cierre, con el motivo y la valoración
             que escribas aquí. El diario se conserva y se puede seguir anotando.
-          </p>
+          </p>}>
           <FormularioCierre id={cultivo.id} hoy={fechaFormulario(ahora_s, zona)} />
-        </section>
+        </Seccion>
       ) : null}
 
       {pintadas.has("editar") ? (
-        <section id="editar">
+        <Seccion id="editar" titulo="Editar los datos del cultivo" tituloSoloLector>
           <details className="editar-cultivo">
             <summary>Editar los datos del cultivo</summary>
             <FormularioCultivo
@@ -1074,17 +1064,15 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               origenes={opcionesOrigen(cultivo.id)}
             />
           </details>
-        </section>
+        </Seccion>
       ) : null}
 
       {pintadas.has("borrar") ? (
-        <section id="borrar" className="zona-peligro">
-          <h2>Borrar el cultivo</h2>
-          <p className="ayuda-seccion">
+        <Seccion id="borrar" className="zona-peligro" titulo="Borrar el cultivo" ayuda={<p className="ayuda-seccion">
             Para limpiar un cultivo de prueba o uno dado de alta por error. Se borra con su diario, sus fotos y sus
             cambios de fase programados, y no se puede deshacer. Las lecturas de la caja no se tocan. Si solo ha
             terminado, mejor ciérralo: así se conserva.
-          </p>
+          </p>}>
           <BotonConfirmar
             accion={borrar}
             campos={{ id: cultivo.id }}
@@ -1095,7 +1083,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               cultivo.cosechas > 0 ? ` (${gramos(cultivo.cosechado_g)} cosechados)` : ""
             } y sus ${programaciones.length} ${programaciones.length === 1 ? "cambio de fase" : "cambios de fase"}. No se puede deshacer.`}
           />
-        </section>
+        </Seccion>
       ) : null}
 
       {anotarEnPanel ? (
