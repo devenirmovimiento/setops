@@ -10,7 +10,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { IDS_ACTUADOR, type IdActuador } from "./api-estacion/tipos";
 import type { Anotacion, Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
-import { inicioHora, primeraLecturaGuardada } from "./historico";
+import { HORA_S, inicioHora, primeraLecturaGuardada } from "./historico";
 
 export const VARIABLES_CLIMA = ["humedad", "temperatura", "co2"] as const;
 export type VariableClima = (typeof VARIABLES_CLIMA)[number];
@@ -160,6 +160,26 @@ export function estadisticasIntervalo(
   hasta_s: number,
   db: DatabaseSync = dbCompartida(),
 ): EstadisticasIntervalo {
+  return deSumas(sumasIntervalo(estacionId, desde_s, hasta_s, db));
+}
+
+/**
+ * Las sumas de las que salen las estadísticas de un intervalo, antes de dividir: se pueden
+ * juntar las de intervalos seguidos de la misma caja (`juntarSumas`) y dan lo mismo que las
+ * del intervalo entero.
+ */
+interface SumasIntervalo {
+  estacion_id: number;
+  desde: number;
+  hasta: number;
+  minutos: Parcial;
+  horas: Parcial | null;
+  /** Las salidas añadidas, en el orden en que aparecen. */
+  extras: Map<string, { suma: number; n: number }>;
+  eventos: { desconexiones: number; reinicios: number; fallos_sensor: number };
+}
+
+function sumasIntervalo(estacionId: number, desde_s: number, hasta_s: number, db: DatabaseSync): SumasIntervalo {
   const desde = Math.floor(desde_s);
   const hasta = Math.max(desde, Math.floor(hasta_s));
 
@@ -173,8 +193,102 @@ export function estadisticasIntervalo(
     topeHoras > desdeHoras
       ? (db.prepare(SELECT_HORAS).get({ estacion: estacionId, desde: desdeHoras, hasta: topeHoras }) as Parcial)
       : null;
-  const recortado = Number(horas?.horas ?? 0) > 0;
 
+  // Las salidas añadidas, de su tabla, con los mismos bordes que las demás.
+  const extras = new Map<string, { suma: number; n: number }>();
+  type SumaExtra = { salida: string; suma: number | null; n: number };
+  const sumarExtras = (filas: SumaExtra[]) => {
+    for (const f of filas) {
+      const e = extras.get(f.salida) ?? { suma: 0, n: 0 };
+      e.suma += Number(f.suma ?? 0);
+      e.n += Number(f.n ?? 0);
+      extras.set(f.salida, e);
+    }
+  };
+  // Sus minutos son varios por cada fila de `lecturas`: en las horas enteras que ya están
+  // resumidas (y con todos sus minutos, detrás de la primera fila por minuto que queda) se
+  // suma su resumen por hora, que da lo mismo (media × minutos con dato), y los minutos solo
+  // en los bordes. Como el histórico, se da por resumida toda hora anterior a la última que lo está.
+  const minutosExtras = db.prepare(
+    `SELECT salida, SUM(fraccion) AS suma, COUNT(fraccion) AS n FROM actividad_salidas
+      WHERE estacion_id = ? AND ts >= ? AND ts < ? GROUP BY salida ORDER BY MIN(ts), salida`,
+  );
+  const horasExtras = db.prepare(
+    `SELECT salida, SUM(fraccion_media * fraccion_n) AS suma, COALESCE(SUM(fraccion_n), 0) AS n FROM actividad_salidas_hora
+      WHERE estacion_id = ? AND hora >= ? AND hora < ? GROUP BY salida ORDER BY MIN(hora), salida`,
+  );
+  const ultimaResumida = (
+    db.prepare("SELECT MAX(hora) AS hora FROM actividad_salidas_hora WHERE estacion_id = ?").get(estacionId) as { hora: number | null }
+  ).hora;
+  const horasDesde = Math.ceil(Math.max(desde, primera ?? desde) / HORA_S) * HORA_S;
+  const horasHasta =
+    ultimaResumida === null ? horasDesde : Math.min(Math.floor(hasta / HORA_S) * HORA_S, Number(ultimaResumida) + HORA_S);
+  if (horasHasta > horasDesde) {
+    sumarExtras(minutosExtras.all(estacionId, desde, horasDesde) as SumaExtra[]);
+    sumarExtras(horasExtras.all(estacionId, horasDesde, horasHasta) as SumaExtra[]);
+    sumarExtras(minutosExtras.all(estacionId, horasHasta, hasta) as SumaExtra[]);
+  } else {
+    sumarExtras(minutosExtras.all(estacionId, desde, hasta) as SumaExtra[]);
+  }
+  if (horas) sumarExtras(horasExtras.all(estacionId, desdeHoras, topeHoras) as SumaExtra[]);
+
+  const eventos = db
+    .prepare(
+      `SELECT COALESCE(SUM(tipo = 'desconexion'), 0) AS desconexiones,
+              COALESCE(SUM(tipo = 'reinicio'), 0) AS reinicios,
+              COALESCE(SUM(tipo = 'fallo_sensor_inicio'), 0) AS fallos_sensor
+         FROM eventos
+        WHERE estacion_id = ? AND ts >= ? AND ts < ?
+          AND tipo IN ('desconexion', 'reinicio', 'fallo_sensor_inicio')`,
+    )
+    .get(estacionId, desde, hasta) as { desconexiones: number; reinicios: number; fallos_sensor: number };
+
+  return { estacion_id: estacionId, desde, hasta, minutos, horas, extras, eventos };
+}
+
+/** Junta dos sumas parciales de SQL: los extremos con mín./máx. y lo demás sumado (`null` + `null` = `null`). */
+function juntarParcial(a: Parcial, b: Parcial): Parcial {
+  const r: Parcial = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    r[k] = k.endsWith("_min") ? extremo(Math.min, r[k], v) : k.endsWith("_max") ? extremo(Math.max, r[k], v) : suma(r[k], v);
+  }
+  return r;
+}
+
+/**
+ * Junta las sumas de intervalos seguidos de una misma caja, por orden: dan lo mismo que las
+ * del intervalo que los abarca (las horas resumidas de la retención se reparten entre ellos
+ * sin repetirse, ver `estadisticasIntervalo`).
+ */
+function juntarSumas(partes: SumasIntervalo[]): SumasIntervalo {
+  const [primera, ...resto] = partes;
+  const total: SumasIntervalo = {
+    ...primera,
+    minutos: { ...primera.minutos },
+    horas: primera.horas && { ...primera.horas },
+    extras: new Map([...primera.extras].map(([id, e]) => [id, { ...e }])),
+    eventos: { ...primera.eventos },
+  };
+  for (const p of resto) {
+    total.hasta = p.hasta;
+    total.minutos = juntarParcial(total.minutos, p.minutos);
+    total.horas = total.horas && p.horas ? juntarParcial(total.horas, p.horas) : (total.horas ?? (p.horas && { ...p.horas }));
+    for (const [id, e] of p.extras) {
+      const t = total.extras.get(id) ?? { suma: 0, n: 0 };
+      t.suma += e.suma;
+      t.n += e.n;
+      total.extras.set(id, t);
+    }
+    total.eventos.desconexiones += Number(p.eventos.desconexiones);
+    total.eventos.reinicios += Number(p.eventos.reinicios);
+    total.eventos.fallos_sensor += Number(p.eventos.fallos_sensor);
+  }
+  return total;
+}
+
+/** Las estadísticas de unas sumas. */
+function deSumas({ estacion_id, desde, hasta, minutos, horas, extras, eventos }: SumasIntervalo): EstadisticasIntervalo {
+  const recortado = Number(horas?.horas ?? 0) > 0;
   const n = (clave: string) => Number(minutos[clave] ?? 0) + Number(horas?.[clave] ?? 0);
   const variable = (v: VariableClima): EstadisticaVariable => {
     const total = suma(minutos[`${v}_suma`], horas?.[`${v}_suma`]);
@@ -197,52 +311,13 @@ export function estadisticasIntervalo(
       ? { horas: total / 60, pct: (total / con) * 100, minutos: con }
       : { horas: null, pct: null, minutos: 0 };
   };
-  // Las salidas añadidas, de su tabla, con los mismos bordes que las demás.
-  const extras = new Map<string, { suma: number; n: number }>();
-  const sumarExtras = (filas: { salida: string; suma: number | null; n: number }[]) => {
-    for (const f of filas) {
-      const e = extras.get(f.salida) ?? { suma: 0, n: 0 };
-      e.suma += Number(f.suma ?? 0);
-      e.n += Number(f.n ?? 0);
-      extras.set(f.salida, e);
-    }
-  };
-  sumarExtras(
-    db
-      .prepare(
-        `SELECT salida, SUM(fraccion) AS suma, COUNT(fraccion) AS n FROM actividad_salidas
-          WHERE estacion_id = ? AND ts >= ? AND ts < ? GROUP BY salida ORDER BY MIN(ts), salida`,
-      )
-      .all(estacionId, desde, hasta) as { salida: string; suma: number | null; n: number }[],
-  );
-  if (horas) {
-    sumarExtras(
-      db
-        .prepare(
-          `SELECT salida, SUM(fraccion_media * fraccion_n) AS suma, COALESCE(SUM(fraccion_n), 0) AS n FROM actividad_salidas_hora
-            WHERE estacion_id = ? AND hora >= ? AND hora < ? GROUP BY salida ORDER BY MIN(hora), salida`,
-        )
-        .all(estacionId, desdeHoras, topeHoras) as { salida: string; suma: number | null; n: number }[],
-    );
-  }
-
-  const eventos = db
-    .prepare(
-      `SELECT COALESCE(SUM(tipo = 'desconexion'), 0) AS desconexiones,
-              COALESCE(SUM(tipo = 'reinicio'), 0) AS reinicios,
-              COALESCE(SUM(tipo = 'fallo_sensor_inicio'), 0) AS fallos_sensor
-         FROM eventos
-        WHERE estacion_id = ? AND ts >= ? AND ts < ?
-          AND tipo IN ('desconexion', 'reinicio', 'fallo_sensor_inicio')`,
-    )
-    .get(estacionId, desde, hasta) as { desconexiones: number; reinicios: number; fallos_sensor: number };
 
   const minutos_totales = (hasta - desde) / 60;
   const minutos_con_dato = n("filas");
   const vpdSuma = suma(minutos.vpd_suma, horas?.vpd_suma);
   const vpdN = n("vpd_n");
   return {
-    estacion_id: estacionId,
+    estacion_id,
     desde_s: desde,
     hasta_s: hasta,
     minutos_totales,
@@ -447,12 +522,29 @@ export function climaCultivo(
 ): ClimaCultivo {
   const fases = fasesCultivo(cultivo, anotaciones, ahora_s);
   if (fases.length === 0) return { fases: [], total: null };
+  // Cada fase, en las cajas por las que pasó; el total, juntando las sumas de sus trozos en
+  // cada caja en vez de volver a recorrer los minutos de todo el cultivo.
+  const porFase = fases.map((fase) =>
+    tramosCultivo(cultivo, Math.floor(fase.desde_s), Math.max(Math.floor(fase.desde_s), Math.floor(fase.hasta_s)), db).map((t) =>
+      sumasIntervalo(t.estacion_id, t.desde_s, t.hasta_s, db),
+    ),
+  );
+  const inicio = Math.floor(cultivo.inicio);
+  const tramosTotal = tramosCultivo(cultivo, inicio, Math.max(inicio, Math.floor(fases[fases.length - 1].hasta_s)), db);
+  const trozos = porFase.flat();
+  const total = tramosTotal.map((t) => {
+    const dentro = trozos.filter((p) => p.estacion_id === t.estacion_id && p.desde >= t.desde_s && p.hasta <= t.hasta_s && p.hasta > p.desde);
+    // Si las fases no lo cubren justo (no debería pasar), se recorre como antes.
+    const cubre =
+      dentro.length > 0 &&
+      dentro[0].desde === t.desde_s &&
+      dentro[dentro.length - 1].hasta === t.hasta_s &&
+      dentro.every((p, i) => i === 0 || p.desde === dentro[i - 1].hasta);
+    return deSumas(cubre ? { ...juntarSumas(dentro), desde: t.desde_s, hasta: t.hasta_s } : sumasIntervalo(t.estacion_id, t.desde_s, t.hasta_s, db));
+  });
   return {
-    fases: fases.map((fase) => ({
-      fase,
-      estadisticas: estadisticasCultivo(cultivo, fase.desde_s, fase.hasta_s, db),
-    })),
-    total: estadisticasCultivo(cultivo, cultivo.inicio, fases[fases.length - 1].hasta_s, db),
+    fases: fases.map((fase, i) => ({ fase, estadisticas: combinarEstadisticas(porFase[i].map(deSumas)) })),
+    total: combinarEstadisticas(total),
   };
 }
 

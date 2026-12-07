@@ -193,12 +193,34 @@ export function horasDeActuador(
       : conAnadidas
         ? `MAX(COALESCE(ventilador_on_media * ventilador_on_n, 0)${anadidaHora})`
         : "COALESCE(ventilador_on_media * ventilador_on_n, 0)";
-  const sumaMinutos = (desde: number) =>
-    (
-      db
-        .prepare(`SELECT COALESCE(SUM(${minuto}), 0) AS m FROM lecturas WHERE estacion_id = ? AND ts >= ? AND ts <= ?`)
-        .get(estacionId, desde, hasta_s) as { m: number }
-    ).m;
+  const sumaEntre = db.prepare(`SELECT COALESCE(SUM(${minuto}), 0) AS m FROM lecturas WHERE estacion_id = ? AND ts >= ? AND ts < ?`);
+  // Lo mismo de una hora entera ya resumida con su actividad (migración 42): sus minutos con
+  // algún atomizador, o los del ventilador. No con ventiladores de extracción añadidos: el
+  // mayor de cada minuto no se guarda por hora.
+  const deHoraResumida =
+    actuador === "atomizador" ? "atomizador_alguno_min" : conAnadidas ? null : "COALESCE(ventilador_on_media * ventilador_on_n, 0)";
+  const sumaMinutos = (desde: number) => {
+    const fin = Math.floor(hasta_s) + 1;
+    if (deHoraResumida === null) return (sumaEntre.get(estacionId, desde, fin) as { m: number }).m;
+    // Las horas enteras resumidas, de su resumen; lo demás (los bordes y lo que aún no se ha
+    // resumido), de sus minutos.
+    const horas = db
+      .prepare(
+        `SELECT hora, ${deHoraResumida} AS m FROM lecturas_hora
+          WHERE estacion_id = ? AND hora >= ? AND hora + ${HORA_S} <= ? AND atomizador_a_encendidos IS NOT NULL ORDER BY hora`,
+      )
+      .all(estacionId, desde, fin) as { hora: number; m: number | null }[];
+    let total = 0;
+    let cursor = desde;
+    for (const h of horas) {
+      const hora = Number(h.hora);
+      if (hora > cursor) total += (sumaEntre.get(estacionId, cursor, hora) as { m: number }).m;
+      total += Number(h.m ?? 0);
+      cursor = hora + HORA_S;
+    }
+    if (fin > cursor) total += (sumaEntre.get(estacionId, cursor, fin) as { m: number }).m;
+    return total;
+  };
 
   // La retención borra desde lo más antiguo: desde la primera fila por minuto que queda,
   // las lecturas están enteras.
