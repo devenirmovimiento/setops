@@ -130,7 +130,7 @@ export function ArrastrarFases() {
           setMensaje({ ok: r.ok, texto: r.mensaje });
           router.refresh();
         })
-        .catch(() => setMensaje({ ok: false, texto: "No se pudo cambiar la fase." }));
+        .catch(() => setMensaje({ ok: false, texto: "No se pudo cambiar la fase: comprueba que la web sigue en marcha y vuelve a intentarlo, o cámbiala desde la página del cultivo." }));
     };
 
     document.addEventListener("dragstart", alEmpezar);

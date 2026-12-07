@@ -13,6 +13,7 @@ import { AutoRefresco } from "../componentes/auto-refresco";
 import { FormularioAlta } from "../componentes/formulario-alta";
 import { OMITIDO_PORTADA, TarjetaPortada } from "../componentes/tarjeta-portada";
 import { FranjaVista, PieProfundidad } from "../componentes/vista";
+import { Vacio } from "@/app/componentes/compartidos";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
@@ -72,11 +73,19 @@ export default async function Estaciones({
           </p>
         ) : null}
         {lecturas.length === 0 ? (
-          <p className="vacio">
-            Todavía no hay estaciones. Se dan de alta solas cuando se anuncian por mDNS en la red; si no,
-            escribe abajo su IP o su nombre <code>setops-&lt;nombre&gt;.local</code>. Luego, las altas, las alertas y
-            la copia de seguridad están en <Link href="/sistema">Sistema</Link>.
-          </p>
+          <Vacio
+            data-sin-estaciones
+            para="Aquí se ve cómo está cada caja ahora: sus medidas frente a sus consignas, sus actuadores y sus alertas."
+            accion={
+              <a href="#direccion" className="boton">
+                Dar de alta una estación
+              </a>
+            }
+          >
+            Todavía no hay estaciones. Se dan de alta solas cuando se anuncian por mDNS en la red; si no, escribe abajo su
+            IP o su nombre <code>setops-&lt;nombre&gt;.local</code>. Luego, las altas, las alertas y la copia de seguridad
+            están en <Link href="/sistema">Sistema</Link>.
+          </Vacio>
         ) : (
           <ul className="estaciones">
             {lecturas.map((l) => (

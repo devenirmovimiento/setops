@@ -20,6 +20,7 @@ import {
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "../componentes/clima-cultivo";
 import { Migas } from "../componentes/migas";
+import { NoDisponible, Vacio } from "@/app/componentes/compartidos";
 
 // Calcula el informe en cada visita: la semana en curso cambia cada minuto.
 export const dynamic = "force-dynamic";
@@ -198,13 +199,20 @@ export default async function Informes({ searchParams }: { searchParams: Promise
 
       {futura ? (
         <section>
-          <p className="vacio">Esa semana todavía no ha empezado.</p>
+          <NoDisponible>Esa semana todavía no ha empezado.</NoDisponible>
         </section>
       ) : informes.length === 0 ? (
         <section>
-          <p className="vacio">
-            Todavía no hay estaciones. Se dan de alta en <Link href="/sistema#estaciones">Sistema</Link>.
-          </p>
+          <Vacio
+            para="El informe de cada semana resume, por caja, el clima frente a sus consignas, las alertas y lo anotado."
+            accion={
+              <Link href="/estaciones" className="boton">
+                Dar de alta una estación
+              </Link>
+            }
+          >
+            Todavía no hay estaciones.
+          </Vacio>
         </section>
       ) : (
         informes.map((i) => <Informe key={i.estacion.id} informe={i} fechaHora={fechaHora} />)

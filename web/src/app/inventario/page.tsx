@@ -174,7 +174,23 @@ export default async function Inventario({
         }
       >
         {insumos.length === 0 ? (
-          <Vacio>Aún no hay insumos. Empieza con la lista sugerida o da de alta uno.</Vacio>
+          <Vacio
+            para="El inventario lleva lo que se gasta y se compra, y avisa de lo que baja de su mínimo."
+            accion={
+              <>
+                {sugeridos.length > 0 ? (
+                  <a href="#sugeridos" className="boton">
+                    Empezar con la lista sugerida
+                  </a>
+                ) : null}
+                <a href="#nuevo" className="boton secundario">
+                  Dar de alta un insumo
+                </a>
+              </>
+            }
+          >
+            Aún no hay insumos.
+          </Vacio>
         ) : (
           <TablaDatos
             titulo="Insumos"

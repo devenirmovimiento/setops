@@ -11,6 +11,20 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Ayuda contextual, primer uso y estados vacíos: en la portada, con la web recién
+  instalada, los primeros pasos (dar de alta una estación, comprobar sus sensores, altitud y
+  calibración del CO₂, empezar un cultivo, canal de alertas, copias y contraseña), cada uno
+  hecho o pendiente según los datos y con su botón; se descartan y desaparecen solos al
+  terminar. Botón «?» junto a los términos (VPD, punto de rocío, banda, ráfagas, «manda en la
+  caja», eficiencia biológica, oleada, autocalibración del CO₂, pausa y fuera de servicio…)
+  que despliega su definición sin ratón ni JavaScript; glosario y «cómo se hace» en
+  `/sistema/ayuda`, de la misma fuente (`src/lib/glosario.ts`), con enlace a
+  `docs/problemas.md`. Las pantallas vacías dicen para qué sirven y ofrecen la primera acción,
+  y distinguen «todavía» de «con este filtro» y de «no se puede ahora». Novedades de la
+  versión instalada en `/sistema/novedades` y un aviso discreto tras actualizar
+  (`scripts/publicar.sh` mete `CHANGELOG.md` en la imagen). Textos unificados (fase y no
+  «paso», «sus consignas» y no «el perfil», «la estación no responde»; errores que dicen
+  qué hacer) y apartado «Contraseña de acceso» en `/sistema`.
 - Acciones rápidas en el móvil: un botón fijo abajo abre una hoja con anotar, foto (abre la
   cámara), cosecha (peso y oleada con teclado numérico), tarea hecha, pausar la caja y
   «Rellené el depósito»; cada una en una sola pantalla (`/rapido`, que es también lo que abre

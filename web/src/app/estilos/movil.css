@@ -369,6 +369,12 @@
   .solo-tactil {
     display: inline-flex;
   }
+
+  /* El «?» de la ayuda en su sitio, más fácil de acertar con el dedo. */
+  .boton-ayuda {
+    width: 2rem;
+    height: 2rem;
+  }
 }
 
 /* Tabla de datos (`Tabla`) con las filas en ficha: en pantallas estrechas cada fila es una

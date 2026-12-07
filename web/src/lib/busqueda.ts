@@ -122,6 +122,8 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Cableado", href: "/cableado", claves: "esquema conexiones", detalle: "Sistema" },
   { titulo: "Catálogo de componentes", href: "/sistema/componentes", detalle: "Sistema" },
   { titulo: "Papelera", href: "/sistema/papelera", detalle: "Sistema", claves: "borrado recuperar deshacer" },
+  { titulo: "Ayuda", href: "/sistema/ayuda", detalle: "Sistema", claves: "glosario términos cómo se hace vpd rocío banda oleada problemas" },
+  { titulo: "Novedades", href: "/sistema/novedades", detalle: "Sistema", claves: "cambios versión actualización changelog" },
 ];
 
 interface FilaCultivo {

@@ -168,8 +168,12 @@ else
   [ -z "$repo" ] || etiquetas_oci+=(--label "org.opencontainers.image.source=https://github.com/$repo")
 
   paso "Construir la imagen $imagen:$version"
+  # El contexto es web/: CHANGELOG.md (de la raíz) entra copiado, para /sistema/novedades.
+  cp CHANGELOG.md web/CHANGELOG.md
+  trap 'rm -f "$raiz/web/CHANGELOG.md"' EXIT
   docker build "${etiquetas_oci[@]}" \
     -t "$imagen:$version" -t "$imagen:latest" web/
+  rm -f web/CHANGELOG.md
 
   if [ "$en_seco" = si ]; then
     paso "En seco: no se publica nada"

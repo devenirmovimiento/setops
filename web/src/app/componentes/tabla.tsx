@@ -129,7 +129,7 @@ export function Tabla<F>({
 
       {pagina.filas.length === 0 ? (
         filtrada ? (
-          <Vacio data-tabla-vacia="filtro">
+          <Vacio motivo="filtro" data-tabla-vacia="filtro">
             Nada coincide con el filtro. <Link href={enlace({ texto: "", filtros: {} })} scroll={false}>Quitar el filtro</Link>
           </Vacio>
         ) : (

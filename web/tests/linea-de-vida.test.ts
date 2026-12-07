@@ -232,7 +232,7 @@ describe("con receta", () => {
     ]);
     expect(l.fases[0]).toMatchObject({ desde_s: inicio, hasta_s: AHORA, dias: 5, previstos: 14, texto: "Incubación · 5 días" });
     // El perfil de la fase nueva lo aplica el planificador en su siguiente vuelta.
-    expect(l.fases[1]).toMatchObject({ dia: 1, previstos: 4, aviso: "el perfil aún no se ha aplicado", texto: "Primordios · día 1 de 4" });
+    expect(l.fases[1]).toMatchObject({ dia: 1, previstos: 4, aviso: "sus consignas aún no se han aplicado", texto: "Primordios · día 1 de 4" });
     expect(l.fases[3].desde_s).toBeGreaterThan(AHORA + 3 * DIA);
     expect(l.fases[3].desde_s).toBeLessThan(AHORA + 5 * DIA);
     expect(pintar(cultivo.id)).toMatch(/data-momento="actual"[^>]*data-aviso="si"/);
@@ -307,7 +307,7 @@ describe("recién empezado", () => {
     expect(vida(cultivo.id).fases[0]).toMatchObject({
       nombre: "Incubación",
       estado: "actual",
-      aviso: "el perfil aún no se ha aplicado",
+      aviso: "sus consignas aún no se han aplicado",
       texto: "Incubación · día 1 de 14",
     });
   });

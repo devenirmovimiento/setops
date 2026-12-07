@@ -7,6 +7,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { ArrastrarFases } from "../componentes/arrastrar-fases";
 import { Vacio } from "../componentes/compartidos";
 import { FlujoReceta, TarjetaCultivoFlujo } from "../componentes/flujo-receta";
+import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Flujo de fases" };
@@ -26,7 +27,10 @@ export default function Flujo() {
   return (
     <>
       <header className="cabecera-panel">
-        <h1>Flujo de fases</h1>
+        <h1>
+          Flujo de fases
+          <AyudaTermino clave="fase" />
+        </h1>
         <p className="resumen-portada">
           Cada receta es un flujo: sus fases y las flechas por las que se pasa de una a otra, con cuándo (por días, al
           anotar una cosecha, a mano); las que vuelven atrás son arcos discontinuos con ↺. Cada cultivo está en la fase
@@ -38,8 +42,16 @@ export default function Flujo() {
       <ArrastrarFases />
 
       {!hayCultivos ? (
-        <Vacio data-sin-cultivos>
-          No hay ningún cultivo en marcha. <Link href={enlaceNuevoCultivo(undefined, true)}>Empezar un cultivo</Link>
+        <Vacio
+          data-sin-cultivos
+          para="El flujo enseña en qué fase de su receta está cada cultivo en marcha y deja pasarlo a la siguiente."
+          accion={
+            <Link href={enlaceNuevoCultivo(undefined, true)} className="boton">
+              Empezar un cultivo
+            </Link>
+          }
+        >
+          No hay ningún cultivo en marcha.
         </Vacio>
       ) : null}
 
@@ -65,7 +77,7 @@ export default function Flujo() {
         <section className="carril-flujo" data-carril-sin-receta>
           <h2>Sin receta</h2>
           <p className="ayuda-seccion">
-            Estos cultivos no siguen ninguna receta: sus fases se anotan a mano. Arrastra uno a un paso de una receta
+            Estos cultivos no siguen ninguna receta: sus fases se anotan a mano. Arrastra uno a una fase de una receta
             (abajo, en «Otras recetas», están todas) para que la siga desde ahí.
           </p>
           <ul className="cultivos-flujo">

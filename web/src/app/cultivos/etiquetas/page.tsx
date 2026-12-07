@@ -64,8 +64,14 @@ export default async function HojaDeEtiquetas({
           <Link href="/sistema#etiquetas">Sistema</Link>.
         </Ayuda>
         {cultivos.length === 0 && estaciones.length === 0 ? (
-          <Vacio>
-            No hay cultivos ni estaciones. <Link href="/cultivos#nuevo">Empezar un cultivo</Link>.
+          <Vacio
+            accion={
+              <Link href="/cultivos/nuevo" className="boton">
+                Empezar un cultivo
+              </Link>
+            }
+          >
+            No hay cultivos ni estaciones de los que imprimir etiquetas.
           </Vacio>
         ) : (
           <OpcionesImpresion accion="/cultivos/etiquetas" formato={formato} formatos={FORMATOS_ETIQUETA}>

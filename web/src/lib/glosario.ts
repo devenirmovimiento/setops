@@ -1,0 +1,293 @@
+// Glosario de la web: la única fuente de los términos que se explican. La ayuda contextual
+// (el botón «?» de `AyudaTermino`, src/app/componentes/ayuda-termino.tsx) y la página
+// /sistema/ayuda leen de aquí, así que no pueden decir cosas distintas. Un término nuevo se
+// añade a `TERMINOS` y se usa con su clave: `tests/glosario.test.ts` comprueba que cada
+// `<AyudaTermino clave="…">` del código tiene su entrada.
+//
+// Textos en el vocabulario de la interfaz (ver «Textos» en web/README.md): estación es lo que
+// la web vigila y caja el recinto físico; consigna es lo que se le pide, objetivo su centro.
+
+/** Dirección de la guía de problemas, en el repositorio. */
+export const URL_PROBLEMAS = "https://github.com/devenirmovimiento/setops/blob/main/docs/problemas.md";
+
+/** Dónde sale un término en la web. */
+export interface LugarTermino {
+  texto: string;
+  href: string;
+}
+
+export interface Termino {
+  /** Ancla en /sistema/ayuda y clave de `AyudaTermino`. Minúsculas, sin acentos, con guiones. */
+  clave: string;
+  /** Cómo se escribe en la interfaz. */
+  termino: string;
+  /** Una o dos frases: lo que despliega el «?». Como mucho 200 caracteres. */
+  breve: string;
+  /** Lo que añade el glosario: por qué importa, qué hacer con ello. */
+  explicacion: string;
+  /** Dónde se usa, con su enlace. */
+  usos: readonly LugarTermino[];
+}
+
+export const TERMINOS = [
+  {
+    clave: "consigna",
+    termino: "Consigna",
+    breve:
+      "Lo que se le pide a la estación: un objetivo con su banda para la humedad y la temperatura, un máximo para el CO₂ y cada cuánto renovar el aire.",
+    explicacion:
+      "Las consignas viven en la placa: la estación las cumple aunque la web esté apagada. Se cambian a mano en «Consignas» o solas, al cambiar de fase un cultivo con receta que manda en la caja.",
+    usos: [
+      { texto: "Consignas de una estación", href: "/estaciones" },
+      { texto: "Panel de inicio, «Cambiar consignas»", href: "/" },
+    ],
+  },
+  {
+    clave: "banda",
+    termino: "Banda de consigna",
+    breve:
+      "El margen alrededor del objetivo. Con objetivo 90 ± 5 %, los atomizadores encienden por debajo de 85 % y apagan al llegar a 95 %.",
+    explicacion:
+      "La banda evita que un actuador encienda y apague cada pocos segundos. Más estrecha, el clima se parece más al objetivo pero los actuadores trabajan más; más ancha, al revés. En las tarjetas, una medida «en consigna» está dentro de la banda.",
+    usos: [
+      { texto: "Formulario de consignas", href: "/estaciones" },
+      { texto: "Recetas, consignas de cada fase", href: "/recetas" },
+    ],
+  },
+  {
+    clave: "rafagas",
+    termino: "Ráfagas de niebla",
+    breve:
+      "Con reposo, los atomizadores nebulizan a golpes: una ráfaga, una pausa sin mirar la humedad y vuelta a decidir.",
+    explicacion:
+      "Sirven cuando la niebla seguida satura el sensor o se pasa del objetivo. Si el reposo es largo para lo que nebuliza cada ráfaga, la humedad no llega al objetivo. Son de la caja: los perfiles y las recetas no las cambian.",
+    usos: [{ texto: "Formulario de consignas, grupo Humedad", href: "/estaciones" }],
+  },
+  {
+    clave: "renovacion",
+    termino: "Renovación del aire",
+    breve: "Cada cuánto y durante cuánto enciende el ventilador para cambiar el aire, aunque el CO₂ esté bien.",
+    explicacion:
+      "Además de la renovación, el ventilador enciende si el CO₂ pasa de su máximo. Renovar seca el aire: si la humedad cae mucho tras cada renovación, alarga el periodo o acorta la duración.",
+    usos: [{ texto: "Formulario de consignas, grupo Renovación", href: "/estaciones" }],
+  },
+  {
+    clave: "vpd",
+    termino: "VPD",
+    breve:
+      "Déficit de presión de vapor, en kPa: cuánto le falta al aire para saturarse. Cuanto más bajo, menos seca el aire a las setas.",
+    explicacion:
+      "Junta temperatura y humedad en un solo número, que es lo que nota el cultivo: con la misma humedad, el aire más caliente seca más. La web lo calcula a partir de lo que mide el SHT45; la estación no regula por él.",
+    usos: [
+      { texto: "Tarjeta de cada estación, en profundidad", href: "/estaciones" },
+      { texto: "Explorador de gráficas", href: "/graficas" },
+    ],
+  },
+  {
+    clave: "punto-de-rocio",
+    termino: "Punto de rocío",
+    breve:
+      "La temperatura a la que el aire de la caja empezaría a condensar. Si queda a menos de 1 °C de la de dentro, se condensa agua en las paredes.",
+    explicacion:
+      "Lo calcula la web con la temperatura y la humedad. Cuando el punto de rocío se acerca a la temperatura, el aire está casi saturado: aparecen gotas en las paredes y en el sensor, que puede marcar 100 %.",
+    usos: [{ texto: "Tarjeta de cada estación, en profundidad", href: "/estaciones" }],
+  },
+  {
+    clave: "tiempo-maximo",
+    termino: "Tiempo máximo",
+    breve:
+      "Lo más que puede estar encendido seguido un actuador que calienta o moja. Al llegar, la estación lo apaga aunque la consigna no se cumpla.",
+    explicacion:
+      "Es una salvaguarda de la placa, no de la web. Si un actuador llega a su tiempo máximo una y otra vez, algo falla: depósito vacío, atomizador sucio o caja abierta. Ver «Los atomizadores llegan a tiempo máximo» en la guía de problemas.",
+    usos: [{ texto: "Formulario de consignas, salvaguardas", href: "/estaciones" }],
+  },
+  {
+    clave: "sin-efecto",
+    termino: "Actuador sin efecto",
+    breve: "Un actuador lleva un rato encendido y la medida que debería mover no se mueve. La estación lo apaga y avisa.",
+    explicacion:
+      "Suele ser un atomizador sin agua o con el disco gastado, un ventilador parado o un calentador desconectado. Se comprueba con la prueba de salidas de la estación.",
+    usos: [{ texto: "Avisos de cada estación", href: "/estaciones" }],
+  },
+  {
+    clave: "pausa",
+    termino: "Pausa de mantenimiento",
+    breve:
+      "Apaga atomizadores, ventilador y calentador unos minutos (10, 20 o 30) para abrir la caja, y después vuelve a regular sola.",
+    explicacion:
+      "Es para cosechar o limpiar sin que nebulice con la tapa abierta. Termina sola aunque cierres la página. Para dejar una caja parada días, usa «Fuera de servicio».",
+    usos: [
+      { texto: "Panel de una estación, «Pausar la caja»", href: "/estaciones" },
+      { texto: "Acciones rápidas, «Pausar la caja»", href: "/rapido" },
+    ],
+  },
+  {
+    clave: "fuera-de-servicio",
+    termino: "Fuera de servicio",
+    breve:
+      "La caja deja de regular hasta que la reactives, también tras un reinicio. Los sensores siguen midiendo. A diferencia de la pausa, no termina sola.",
+    explicacion:
+      "Para una caja montada que no usas. Mientras está fuera de servicio no saltan alertas de clima ni de actuadores; las de conexión, fallo de sensor y reinicio, sí. La prueba de salidas sigue disponible, para comprobar el cableado.",
+    usos: [{ texto: "Panel de una estación, «Servicio»", href: "/estaciones" }],
+  },
+  {
+    clave: "autocalibracion-co2",
+    termino: "Autocalibración del CO₂",
+    breve:
+      "El sensor de CO₂ se corrige solo suponiendo que alguna vez a la semana respira aire de fuera (unos 420 ppm). En una caja cerrada no pasa: déjala apagada.",
+    explicacion:
+      "Con la autocalibración apagada, calibra el sensor a mano: saca la caja o abre la tapa unos minutos al aire libre y usa «Calibrar el sensor de CO₂» en la configuración de la estación. La altitud de la caja también corrige la lectura: ponla antes.",
+    usos: [{ texto: "Configuración de una estación, «Ajustes de la instalación»", href: "/estaciones" }],
+  },
+  {
+    clave: "altitud",
+    termino: "Altitud",
+    breve: "Los metros sobre el nivel del mar a los que está la caja. El sensor de CO₂ la usa para corregir su lectura.",
+    explicacion:
+      "A más altitud el aire pesa menos y el sensor de CO₂ marcaría de menos si no la sabe. Se pone una vez, al instalar la caja, en «Ajustes de la instalación».",
+    usos: [{ texto: "Configuración de una estación, «Ajustes de la instalación»", href: "/estaciones" }],
+  },
+  {
+    clave: "fase",
+    termino: "Fase",
+    breve: "Cada etapa de un cultivo (incubación, inducción, fructificación…), con sus propias consignas y su duración.",
+    explicacion:
+      "Las fases salen de la receta del cultivo. Un cambio de fase se programa para una fecha o espera una condición; al aplicarse, cambia las consignas de la caja si el cultivo manda en ella. Sin receta, las fases se anotan a mano.",
+    usos: [
+      { texto: "Flujo de fases", href: "/flujo" },
+      { texto: "Página de cada cultivo, «Cambios de fase»", href: "/cultivos" },
+    ],
+  },
+  {
+    clave: "receta",
+    termino: "Receta",
+    breve: "La lista de fases de un cultivo con las consignas y la duración de cada una. Al empezar un cultivo con receta, sus cambios de fase se programan solos.",
+    explicacion:
+      "Hay recetas predefinidas para cada especie y se pueden crear propias, con ramas y vueltas atrás. Cambiar una receta no cambia los cultivos que ya la usan: sus cambios de fase ya están programados.",
+    usos: [{ texto: "Recetas", href: "/recetas" }],
+  },
+  {
+    clave: "manda",
+    termino: "Manda en la caja",
+    breve:
+      "Con varios cultivos en la misma caja, solo uno pone las consignas: el que manda. Los cambios de fase de los demás solo se anotan.",
+    explicacion:
+      "Al empezar el primer cultivo de una caja, ese manda. Si se cierra o se traslada, pasa a mandar el más antiguo de los que quedan. Al trasladar un cultivo puedes elegir que mande en la caja nueva y llevarse sus consignas.",
+    usos: [
+      { texto: "Panel de inicio", href: "/" },
+      { texto: "Página de cada cultivo, «Caja»", href: "/cultivos" },
+    ],
+  },
+  {
+    clave: "oleada",
+    termino: "Oleada",
+    breve: "Cada tanda de setas que da un mismo bloque de sustrato. Tras cosechar una, el micelio descansa y puede dar otra.",
+    explicacion:
+      "Las cosechas se anotan con su número de oleada. Así se ve cuánto da cada una (la primera suele ser la mayor) y cuántos días pasan entre ellas.",
+    usos: [
+      { texto: "Diario de cada cultivo, al anotar una cosecha", href: "/cultivos" },
+      { texto: "Rendimiento", href: "/rendimiento" },
+    ],
+  },
+  {
+    clave: "eficiencia-biologica",
+    termino: "Eficiencia biológica",
+    breve: "Gramos de setas cosechados por cada 100 g de sustrato. Necesita el peso del sustrato del cultivo.",
+    explicacion:
+      "Sirve para comparar cultivos de distinto tamaño. Se calcula con el peso del sustrato tal como lo apuntas al empezar el cultivo; si no lo apuntas, no sale.",
+    usos: [
+      { texto: "Panel de inicio y página de cada cultivo", href: "/" },
+      { texto: "Rendimiento", href: "/rendimiento" },
+    ],
+  },
+  {
+    clave: "actividad-micelio",
+    termino: "Actividad del micelio",
+    breve: "Cuánto CO₂ suelta el cultivo, estimado en los ratos en que el ventilador está parado. Más CO₂, micelio más activo.",
+    explicacion:
+      "Es una estimación: se calcula cada hora con los tramos de lecturas guardadas en los que la caja está cerrada y sin ventilar. Si el ventilador enciende muy a menudo, no hay tramos útiles.",
+    usos: [{ texto: "Página de cada cultivo, «Clima del cultivo»", href: "/cultivos" }],
+  },
+  {
+    clave: "ciclo-dia-noche",
+    termino: "Ciclo día y noche",
+    breve: "Una segunda tanda de consignas para la noche. La web cambia la estación de una a otra a las horas elegidas.",
+    explicacion:
+      "El horario vive en la web: si la web está parada, la estación se queda con las consignas del último tramo hasta que vuelva.",
+    usos: [{ texto: "Formulario de consignas", href: "/estaciones" }],
+  },
+] as const satisfies readonly Termino[];
+
+export type ClaveGlosario = (typeof TERMINOS)[number]["clave"];
+
+/** El término de una clave. */
+export function terminoDe(clave: ClaveGlosario): Termino {
+  return TERMINOS.find((t) => t.clave === clave)!;
+}
+
+/** Enlace a un término en el glosario. */
+export function enlaceGlosario(clave: ClaveGlosario): string {
+  return `/sistema/ayuda#${clave}`;
+}
+
+/** Una tarea frecuente, paso a paso. */
+export interface ComoSeHace {
+  id: string;
+  titulo: string;
+  pasos: readonly string[];
+  /** A dónde ir para hacerlo. */
+  enlace: LugarTermino;
+}
+
+export const COMO_SE_HACE: readonly ComoSeHace[] = [
+  {
+    id: "empezar-un-cultivo",
+    titulo: "Empezar un cultivo",
+    pasos: [
+      "Pulsa «Empezar un cultivo» en Cultivos (o en el panel de inicio).",
+      "Elige la especie, la receta y la caja con plazas libres; el asistente avisa si las consignas de la receta no casan con las de la caja.",
+      "Apunta el sustrato y su peso (sin él no sale la eficiencia biológica) y revisa el resumen antes de crearlo.",
+    ],
+    enlace: { texto: "Empezar un cultivo", href: "/cultivos/nuevo" },
+  },
+  {
+    id: "trasladar-un-cultivo",
+    titulo: "Trasladar un cultivo a otra caja",
+    pasos: [
+      "En el panel de inicio, arrástralo a otra caja con sitio; o abre el cultivo y, en profundidad, usa la sección «Caja».",
+      "Elige si debe mandar en la caja nueva: si manda, se lleva sus consignas.",
+      "El cultivo conserva su diario, sus cosechas y el clima que vivió en cada caja.",
+    ],
+    enlace: { texto: "Panel de inicio", href: "/" },
+  },
+  {
+    id: "cambiar-de-fase",
+    titulo: "Cambiar de fase",
+    pasos: [
+      "Con receta, los cambios se programan solos. Para adelantar uno, abre el cultivo, pestaña «Fases», y aplícalo o programa otro.",
+      "En el flujo de fases, cada tarjeta ofrece las salidas a mano de la fase en la que está.",
+      "Si el cultivo no manda en su caja, el cambio solo se anota: las consignas no cambian.",
+    ],
+    enlace: { texto: "Flujo de fases", href: "/flujo" },
+  },
+  {
+    id: "actualizar-el-firmware",
+    titulo: "Actualizar el firmware de una estación",
+    pasos: [
+      "Abre la estación, Mantenimiento, en profundidad: sección «Firmware».",
+      "Si la web tiene una carpeta de firmware configurada, sale el botón para actualizar con un clic; si no, sube el archivo .bin a mano.",
+      "La estación se reinicia y vuelve sola con sus consignas. Mira en «Registro» que el arranque fue bien.",
+    ],
+    enlace: { texto: "Estaciones", href: "/estaciones" },
+  },
+  {
+    id: "probar-las-salidas",
+    titulo: "Probar las salidas",
+    pasos: [
+      "Abre la estación, Mantenimiento, en profundidad: sección «Probar las salidas».",
+      "Elige un actuador y escribe la contraseña de actualización: se enciende unos segundos (5 como mucho los que calientan o mojan), uno cada vez.",
+      "Sirve también con la caja fuera de servicio, para comprobar el cableado; no en pausa.",
+    ],
+    enlace: { texto: "Estaciones", href: "/estaciones" },
+  },
+];

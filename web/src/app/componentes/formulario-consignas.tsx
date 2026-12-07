@@ -27,6 +27,7 @@ import {
 import { BotonConfirmar } from "./boton-confirmar";
 import { MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
+import { AyudaTermino } from "./ayuda-termino";
 
 /** Lo que necesita el navegador de un perfil (sin nada del servidor). */
 export interface PerfilFormulario {
@@ -163,6 +164,10 @@ export function FormularioConsignas({
       <fieldset key={g.grupo} data-grupo={g.grupo}>
         <legend>
           {g.titulo}
+          {g.grupo === "humedad" || g.grupo === "temperatura" ? <AyudaTermino clave="banda" /> : null}
+          {g.grupo === "humedad" && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? <AyudaTermino clave="rafagas" /> : null}
+          {g.grupo === "renovacion" ? <AyudaTermino clave="renovacion" /> : null}
+          {g.grupo === GRUPO_SALVAGUARDAS ? <AyudaTermino clave="tiempo-maximo" /> : null}
           {(GRUPOS_PERFIL as readonly string[]).includes(g.grupo) ? null : (
             <span className="ayuda"> · no lo cambian los perfiles</span>
           )}
@@ -311,7 +316,7 @@ export function FormularioConsignas({
               </span>
             </summary>
             <p className="ayuda">
-              Otras consignas para la noche, p. ej. unos grados menos para que fructifique mejor. La web pone cada
+              <AyudaTermino clave="ciclo-dia-noche" /> Otras consignas para la noche, p. ej. unos grados menos para que fructifique mejor. La web pone cada
               juego a su hora (zona horaria de la web) en la caja cuyo cultivo manda, al aplicar el perfil en un cambio
               de fase. Los perfiles predefinidos traen una noche prudente desactivada: márcala y guarda el perfil como
               propio para usarla.

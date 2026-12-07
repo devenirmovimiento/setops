@@ -254,9 +254,9 @@ export function fasesDeVida(
       previstos: p.fase_dias,
       aviso:
         p.estado === "pendiente"
-          ? "el perfil aún no se ha aplicado"
+          ? "sus consignas aún no se han aplicado"
           : p.estado === "fallida"
-            ? "el perfil no se pudo aplicar"
+            ? "sus consignas no se pudieron aplicar"
             : null,
     })),
   ].sort((a, b) => a.t - b.t || (a.origen === b.origen ? a.orden - b.orden : a.origen === "diario" ? -1 : 1));

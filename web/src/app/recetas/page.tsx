@@ -31,6 +31,8 @@ import { FormularioReceta } from "../componentes/formulario-receta";
 import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
 import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
 import { borrar, duplicar, type ValoresReceta } from "./acciones";
+import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { Vacio } from "@/app/componentes/compartidos";
 
 export const dynamic = "force-dynamic";
 
@@ -207,7 +209,10 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
       <SubnavegacionCultivos actual="recetas" />
 
       <section>
-        <h1>Recetas de cultivo</h1>
+        <h1>
+          Recetas de cultivo
+          <AyudaTermino clave="receta" />
+        </h1>
         <p className="ayuda-seccion">
           Una receta es una serie de fases, cada una con un perfil de consignas y una duración. De una fase se pasa a la
           siguiente al cumplir sus días, o, en las recetas con ramas, al anotar un hito (una cosecha) o a mano, y se
@@ -238,7 +243,16 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
       <section id="propias">
         <h2>Propias</h2>
         {propias.length === 0 ? (
-          <p className="vacio">Todavía no hay ninguna.</p>
+          <Vacio
+            para="Una receta propia guarda tus fases, con sus consignas y su duración, para usarla al empezar un cultivo."
+            accion={
+              <a href="#nueva" className="boton secundario">
+                Crear una receta
+              </a>
+            }
+          >
+            Todavía no hay ninguna: se crean desde cero o copiando una predefinida.
+          </Vacio>
         ) : (
           <ul className="cultivos recetas">
             {propias.map((r) => {

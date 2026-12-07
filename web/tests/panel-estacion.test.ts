@@ -262,7 +262,7 @@ describe("panel contra el simulador", () => {
     }
     // Ni identidad, ni derivadas, ni diagnóstico, ni índice.
     expect(html).not.toContain(estacion.mac);
-    expect(html).not.toContain("<dt>VPD</dt>");
+    expect(html).not.toContain("<dt>VPD<");
     expect(html).not.toContain("En marcha desde hace");
     expect(html).not.toContain("franja-vista");
     // La configuración, en día a día, solo dice que está en profundidad.
@@ -466,7 +466,7 @@ describe("panel contra el simulador", () => {
     expect(html).toContain("exportar.csv");
     expect(html).toContain(`href="/informes#estacion-${estacion.id}"`);
     expect(html).toContain(`${estacion.direccion} · ${estacion.mac} · firmware`);
-    expect(html).toContain("<dt>VPD</dt>");
+    expect(html).toContain("<dt>VPD<");
     expect(html).toContain("En marcha desde hace");
     expect(html).toContain("Para cosechar o limpiar");
     expect(eventosPintados(html)).toHaveLength(EVENTOS_EN_PANEL.profundo);

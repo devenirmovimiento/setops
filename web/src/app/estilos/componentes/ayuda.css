@@ -1,0 +1,154 @@
+/* 4. Componentes · Ayuda en su sitio (`AyudaTermino`, ayuda-termino.tsx), primeros pasos de la
+   portada (`PrimerosPasos`) y el estado vacío con su propósito y su primera acción (`Vacio`). */
+
+.termino-ayuda {
+  display: inline-block;
+  margin-left: var(--espacio-2);
+  vertical-align: middle;
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* El «?»: un círculo pequeño con borde, que no compite con el texto que acompaña. */
+.boton-ayuda {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pildora);
+  background: var(--papel);
+  color: var(--musgo);
+  font-size: var(--letra-minima);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.boton-ayuda:hover,
+.boton-ayuda:focus-visible {
+  border-color: var(--musgo);
+}
+
+/* La explicación desplegada (atributo `popover`): en la capa superior, centrada en la pantalla;
+   donde el navegador sabe anclarla, debajo del «?». */
+.ayuda-desplegada {
+  max-width: min(22rem, 90vw);
+  margin: auto;
+  padding: var(--espacio-4) var(--espacio-5);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+  color: var(--tinta);
+  font-size: var(--letra-pequena);
+  line-height: 1.45;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 18%, transparent);
+}
+
+.ayuda-desplegada:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+}
+
+@supports (position-area: bottom) {
+  .ayuda-desplegada {
+    inset: auto;
+    margin: var(--espacio-2);
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+.ayuda-desplegada-titulo {
+  font-size: var(--letra-base);
+}
+
+/* Primeros pasos de la portada: una lista con su estado en palabra y en forma. */
+.primeros-pasos {
+  max-width: 44rem;
+}
+
+.primeros-pasos ol {
+  list-style: none;
+  padding: 0;
+  margin: var(--espacio-4) 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.primeros-pasos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-2) var(--espacio-4);
+}
+
+.primeros-pasos li > .paso-texto {
+  flex: 1 1 18rem;
+}
+
+.primeros-pasos li[data-hecho="si"] .paso-titulo {
+  color: var(--suave);
+  text-decoration: line-through;
+}
+
+.primeros-pasos .paso-detalle {
+  display: block;
+}
+
+/* El estado vacío con su propósito y su primera acción (`Vacio` con `para` o `accion`). */
+.vacio-completo {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.vacio-completo > p {
+  margin: 0;
+}
+
+.vacio-para {
+  color: var(--tinta);
+}
+
+.vacio-accion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
+/* Glosario (/sistema/ayuda) y novedades (/sistema/novedades). */
+.glosario dt {
+  font-weight: 700;
+  margin-top: var(--espacio-5);
+}
+
+.glosario dd {
+  margin: var(--espacio-2) 0 0;
+  max-width: 44rem;
+}
+
+.glosario dt:target,
+.como-se-hace li:target {
+  outline: 2px solid var(--musgo);
+  outline-offset: var(--espacio-2);
+  border-radius: var(--radio-pequeno);
+}
+
+.aviso-novedades {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-5);
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pequeno);
+  background: var(--papel);
+  font-size: var(--letra-pequena);
+}
+
+.aviso-novedades form {
+  display: contents;
+}

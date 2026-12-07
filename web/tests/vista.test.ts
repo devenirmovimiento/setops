@@ -315,8 +315,8 @@ describe("portada en los dos modos", () => {
     const html = await portada({ vista: "profundo" });
     expect(html).toContain(MAC);
     expect(html).toContain("10.0.0.9 · ");
-    expect(html).toContain("<dt>VPD</dt>");
-    expect(html).toContain("<dt>Punto de rocío</dt>");
+    expect(html).toContain("<dt>VPD<");
+    expect(html).toContain("<dt>Punto de rocío<");
     expect(html).toContain("En marcha desde hace");
     expect(html).toContain('/exportar.csv" class="enlace-panel" download="">CSV de 30 días</a>');
     // Quitar la estación ya no está en la portada en ningún modo: está en su panel.

@@ -356,7 +356,7 @@ describe("la página", () => {
     expect(html).toContain('data-urgencia="sin_respuesta"');
     expect(html).toContain("No responde desde hace 3 min");
     expect(html).toContain('data-conexion="desconectada"');
-    expect(html).toContain("La caja no responde: no hay datos de ahora.");
+    expect(html).toContain("La estación no responde: no hay datos de ahora.");
     expect(html).not.toContain("pared-cifra");
     expect(html).toContain('data-cultivo="Shiitake"');
   });

@@ -479,11 +479,14 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(proximosPasos(1)).toHaveLength(1);
   });
 
-  it("Sistema tiene sus once secciones, con el alta, los canales, el informe, el precio del kWh, la copia, el calendario, las integraciones, las etiquetas, la papelera y los enlaces a Cableado y al catálogo", async () => {
+  it("Sistema tiene sus trece secciones, con el alta, los canales, el informe, el precio del kWh, la copia, la contraseña, el calendario, las integraciones, las etiquetas, la papelera y los enlaces a la ayuda, a Cableado y al catálogo", async () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = pintar(await Sistema());
     const titulos = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Contraseña de acceso", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Ayuda y novedades", "Montaje", "Para tocar el código"]);
+    expect(html).toContain('href="/sistema/ayuda"');
+    expect(html).toContain('href="/sistema/novedades"');
+    expect(html).toContain('data-clave="sin-definir"');
     expect(html).toContain('href="/sistema/papelera"');
     expect(html).toContain('href="/sistema/integraciones"');
     expect(html).toContain('href="/sistema/componentes"');

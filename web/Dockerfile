@@ -23,6 +23,8 @@ COPY . .
 RUN SETOPS_DB=/tmp/build.db SETOPS_MDNS=no npm run build
 # Avisos de licencias de los paquetes de npm que van en la imagen (los de producción).
 RUN node scripts/avisos-terceros.mjs /app/AVISOS-DE-TERCEROS.txt
+# CHANGELOG.md para /sistema/novedades, si viene en el contexto (scripts/publicar.sh lo copia).
+RUN mkdir -p /app/notas && if [ -f CHANGELOG.md ]; then cp CHANGELOG.md /app/notas/; fi
 
 FROM node:${NODE_VERSION} AS runtime
 LABEL org.opencontainers.image.licenses="MIT"
@@ -46,6 +48,7 @@ COPY --from=build --chown=setops:setops /app/public ./public
 # avisos de terceros: /app/LICENSE y /app/AVISOS-DE-TERCEROS.txt.
 COPY LICENSE ./LICENSE
 COPY --from=build /app/AVISOS-DE-TERCEROS.txt ./AVISOS-DE-TERCEROS.txt
+COPY --from=build /app/notas/ ./
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/setops-entrypoint
 
 USER setops

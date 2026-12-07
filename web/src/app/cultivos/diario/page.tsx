@@ -70,17 +70,29 @@ export default async function DiarioDeTodos({
               : `${total} ${total === 1 ? "anotación" : "anotaciones"}.`}
         </p>
         {anotaciones.length === 0 ? (
-          <Vacio>
-            {filtrado ? (
-              <>
-                Nada cumple el filtro. <Link href={RUTA}>Quitar los filtros</Link>
-              </>
-            ) : (
-              <>
-                Todavía no hay nada anotado. Se anota desde el <Link href="/cultivos">cultivo</Link>.
-              </>
-            )}
-          </Vacio>
+          filtrado ? (
+            <Vacio
+              motivo="filtro"
+              accion={
+                <Link href={RUTA} className="boton secundario">
+                  Quitar los filtros
+                </Link>
+              }
+            >
+              Nada cumple el filtro.
+            </Vacio>
+          ) : (
+            <Vacio
+              para="El diario de todos los cultivos a la vez: notas, cosechas, incidencias y cambios de fase."
+              accion={
+                <Link href="/cultivos" className="boton">
+                  Ir a los cultivos
+                </Link>
+              }
+            >
+              Todavía no hay nada anotado. Se anota desde la página de cada cultivo.
+            </Vacio>
+          )
         ) : (
           <ol className="eventos diario">
             {anotaciones.map((a) => {

@@ -94,7 +94,16 @@ export default async function Cultivos({
         </Ayuda>
         <h2>En curso</h2>
         {enCurso.length === 0 ? (
-          <Vacio>Ninguna estación tiene un cultivo en curso.</Vacio>
+          <Vacio
+            para="Cada cultivo es un lote en una caja, de su inicio a su cierre, con su diario, sus fases y sus cosechas."
+            accion={
+              <Link href="/cultivos/nuevo" className="boton">
+                Empezar un cultivo
+              </Link>
+            }
+          >
+            Ninguna estación tiene un cultivo en curso.
+          </Vacio>
         ) : (
           <ListaCultivos
             titulo="Cultivos en curso"

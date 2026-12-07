@@ -83,7 +83,7 @@ describe("web con una base sembrada", () => {
     const texto = pagina.replaceAll("<!-- -->", "");
     expect(texto).toMatch(/<dt>Cosechado<\/dt><dd>1,57 kg en 3 cosechas<\/dd>/);
     // 1570 g de 5000 g de sustrato.
-    expect(texto).toMatch(/<dt>Eficiencia biológica<\/dt><dd>31,4\s?%/);
+    expect(texto).toMatch(/<dt>Eficiencia biológica<span class="termino-ayuda"[\s\S]*?<\/dt><dd>31,4\s?%/);
     const diario = /<ol class="eventos diario">([\s\S]*?)<\/ol>/.exec(pagina)?.[1] ?? "";
     const tipos = [...diario.matchAll(/data-tipo="([a-z]+)"/g)].map((m) => m[1]);
     expect(tipos).toHaveLength(6);

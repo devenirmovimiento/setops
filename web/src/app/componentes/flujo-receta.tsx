@@ -62,9 +62,9 @@ export function TarjetaCultivoFlujo({
         {cultivo.fase?.hasta ? ` · ${cultivo.fase.hasta}` : ""}
       </span>
       {cultivo.fase?.estado === "pendiente" ? (
-        <Insignia tono="aviso">el perfil aún no se ha aplicado</Insignia>
+        <Insignia tono="aviso">sus consignas aún no se han aplicado</Insignia>
       ) : cultivo.fase?.estado === "fallida" ? (
-        <Insignia tono="grave">el perfil no se pudo aplicar</Insignia>
+        <Insignia tono="grave">sus consignas no se pudieron aplicar</Insignia>
       ) : null}
       {cultivo.fase && !cultivo.manda ? <span className="meta">No manda en su caja: la fase solo se anota.</span> : null}
       {salidas.length > 0 ? (

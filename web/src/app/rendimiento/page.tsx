@@ -37,6 +37,7 @@ import {
   NubeClima,
   textoMedia,
 } from "../componentes/tablero-rendimiento";
+import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 
 export const dynamic = "force-dynamic";
 
@@ -79,12 +80,28 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
       </section>
 
       {t.total === 0 ? (
-        <Vacio data-rendimiento-vacio>
-          Todavía no hay cultivos. <Link href="/cultivos#nuevo">Empezar un cultivo</Link>; sus cosechas saldrán aquí.
+        <Vacio
+          data-rendimiento-vacio
+          para="El rendimiento compara lo cosechado por cultivo, especie, receta y caja, y lo relaciona con el clima."
+          accion={
+            <Link href="/cultivos/nuevo" className="boton">
+              Empezar un cultivo
+            </Link>
+          }
+        >
+          Todavía no hay cultivos: sus cosechas saldrán aquí.
         </Vacio>
       ) : t.fichas.length === 0 ? (
-        <Vacio data-rendimiento-vacio="filtro">
-          Ningún cultivo pasa el filtro. <Link href={RUTA}>Quitar los filtros</Link>
+        <Vacio
+          data-rendimiento-vacio="filtro"
+          motivo="filtro"
+          accion={
+            <Link href={RUTA} className="boton secundario">
+              Quitar los filtros
+            </Link>
+          }
+        >
+          Ningún cultivo pasa el filtro.
         </Vacio>
       ) : (
         <>
@@ -256,7 +273,10 @@ function Indicadores({ t }: { t: Tablero }) {
           <dd className="meta">{i.anio}</dd>
         </div>
         <div>
-          <dt>Eficiencia biológica media</dt>
+          <dt>
+            Eficiencia biológica media
+            <AyudaTermino clave="eficiencia-biologica" />
+          </dt>
           <dd>{i.eficiencia.media === null ? SIN_DATO : `${decimal(i.eficiencia.media)} %`}</dd>
           <dd className="meta">
             {i.eficiencia.n === 0

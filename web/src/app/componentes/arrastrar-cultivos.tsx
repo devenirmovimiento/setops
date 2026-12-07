@@ -85,7 +85,7 @@ export function ArrastrarCultivos() {
           setMensaje({ ok: r.ok, texto: r.mensaje });
           router.refresh();
         })
-        .catch(() => setMensaje({ ok: false, texto: "No se pudo trasladar el cultivo." }));
+        .catch(() => setMensaje({ ok: false, texto: "No se pudo trasladar el cultivo: comprueba que la web sigue en marcha y vuelve a intentarlo, o usa «Trasladar a otra caja» en su página." }));
     };
 
     document.addEventListener("dragstart", alEmpezar);

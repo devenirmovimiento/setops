@@ -15,6 +15,7 @@ import type { PuntoHistorico } from "@/lib/historico";
 import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica } from "./minigrafica";
+import { AyudaTermino } from "./ayuda-termino";
 
 /**
  * Frase del último reinicio para la tarjeta, o `null` si no hay nada que contar: el
@@ -134,14 +135,20 @@ export function MedidasDerivadas({ control }: { control: EstadoEstacion["control
   return (
     <dl className="medidas secundarias">
       <div>
-        <dt>VPD</dt>
+        <dt>
+          VPD
+          <AyudaTermino clave="vpd" />
+        </dt>
         <dd>
           {numero(vpd_kPa(control.temperatura_c, control.humedad_pct), 2)}
           <small> kPa</small>
         </dd>
       </div>
       <div>
-        <dt>Punto de rocío</dt>
+        <dt>
+          Punto de rocío
+          <AyudaTermino clave="punto-de-rocio" />
+        </dt>
         <dd>
           {numero(puntoRocio_c(control.temperatura_c, control.humedad_pct), 1)}
           <small> °C</small>

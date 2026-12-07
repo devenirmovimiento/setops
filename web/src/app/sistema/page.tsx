@@ -18,6 +18,7 @@ import { leerHoraResumen } from "@/lib/resumen-tareas";
 import { headers } from "next/headers";
 import { RUTA_CALENDARIO_ICS, tokenApiConfigurado } from "@/lib/api-v1-acceso";
 import { CopiarDireccion } from "./copiar-direccion";
+import { claveConfigurada } from "@/lib/sesion";
 import { leerDireccionQr, origenDeCabeceras } from "@/lib/etiquetas";
 import { FormularioDireccionQr } from "../componentes/formularios-etiquetas";
 
@@ -206,6 +207,24 @@ export default async function Sistema({
         ) : null}
       </section>
 
+      <section id="acceso" data-seccion-sistema="acceso">
+        <h2>Contraseña de acceso</h2>
+        <p className="ayuda-seccion" data-clave={claveConfigurada() ? "definida" : "sin-definir"}>
+          {claveConfigurada() ? (
+            <>
+              La web <strong>pide contraseña</strong> (<code>SETOPS_CLAVE</code>): sin ella solo se ve la pantalla de
+              entrada.
+            </>
+          ) : (
+            <>
+              La web <strong>no pide contraseña</strong>: cualquiera que llegue a su dirección entra y puede cambiar
+              consignas. Para pedirla, define <code>SETOPS_CLAVE</code> y reinicia la web (web/README.md, «Contraseña de
+              acceso»). Sin TLS viaja en claro: úsala solo en una red privada.
+            </>
+          )}
+        </p>
+      </section>
+
       <section id="calendario" data-seccion-sistema="calendario">
         <h2>Calendario en otras aplicaciones</h2>
         <p className="ayuda-seccion">
@@ -271,6 +290,15 @@ export default async function Sistema({
           Las tareas, las anotaciones del diario y los cambios de fase cancelados no se borran al momento: van a la{" "}
           <Link href="/sistema/papelera">papelera</Link>, de donde se recuperan durante {DIAS_PAPELERA} días.{" "}
           {enPapelera === 0 ? "Ahora está vacía." : enPapelera === 1 ? "Ahora tiene 1 cosa." : `Ahora tiene ${enPapelera} cosas.`}
+        </p>
+      </section>
+
+      <section id="ayuda" data-seccion-sistema="ayuda">
+        <h2>Ayuda y novedades</h2>
+        <p className="ayuda-seccion">
+          Qué significa cada término (VPD, banda, oleada…) y cómo se hacen las tareas de siempre, en la{" "}
+          <Link href="/sistema/ayuda">ayuda</Link>. Lo que ha cambiado en esta versión de la web, en{" "}
+          <Link href="/sistema/novedades">novedades</Link>.
         </p>
       </section>
 

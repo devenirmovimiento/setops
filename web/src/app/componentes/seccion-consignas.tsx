@@ -7,12 +7,21 @@ import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estacion
 import { listarPerfiles } from "@/lib/perfiles";
 import { NoDisponible, Seccion } from "./compartidos";
 import { FormularioConsignas } from "./formulario-consignas";
+import { AyudaTermino } from "./ayuda-termino";
 
 export function SeccionConsignas({ estacion, consignas }: { estacion: Estacion; consignas: Consignas | null | undefined }) {
   const incompatible = avisoIncompatible(estacion);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
   return (
-    <Seccion id="consignas" titulo="Cambiar consignas">
+    <Seccion
+      id="consignas"
+      titulo={
+        <>
+          Cambiar consignas
+          <AyudaTermino clave="consigna" />
+        </>
+      }
+    >
       {incompatible ? (
         <NoDisponible>
           No se pueden cambiar las consignas de esta estación desde la web: {incompatible}. Sigue con las que tiene

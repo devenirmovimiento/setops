@@ -10,6 +10,7 @@ import { enlaceVista, type Vista } from "@/lib/vista";
 import { Insignia } from "./compartidos";
 import { FormularioServicio } from "./formulario-servicio";
 import { Ayuda, NoDisponible, Seccion } from "./compartidos";
+import { AyudaTermino } from "./ayuda-termino";
 
 /** Etiqueta «Fuera de servicio» para cabeceras y tarjetas: texto además de color. */
 export function InsigniaFueraDeServicio() {
@@ -44,7 +45,12 @@ export function SeccionServicio({
   return (
     <Seccion
       id="servicio"
-      titulo="Servicio"
+      titulo={
+        <>
+          Servicio
+          <AyudaTermino clave="fuera-de-servicio" />
+        </>
+      }
       ayuda={
         <Ayuda larga vista={vista}>
           Si la caja está montada pero no la usas, ponla fuera de servicio: deja de nebulizar, ventilar y calentar

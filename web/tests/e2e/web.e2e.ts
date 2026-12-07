@@ -116,7 +116,7 @@ describe("web contra el simulador", () => {
 
     const profundo = await html("/estaciones?vista=profundo");
     for (const mac of macs) expect(profundo).toContain(mac);
-    expect(profundo).toContain("<dt>VPD</dt>");
+    expect(profundo).toContain("<dt>VPD<");
     expect(profundo).toContain("/exportar.csv");
     // Quitar una estación ya no está en la portada: está en su panel, en profundidad.
     expect(profundo).not.toContain("Quitar de la lista");
@@ -730,10 +730,24 @@ describe("web contra el simulador", () => {
     expect((await e.pedir("/api/v1/alertas")).status).toBe(200);
   });
 
-  it("/sistema tiene sus once secciones", async () => {
+  it("ayuda, glosario y novedades: /sistema/ayuda con cada término, /sistema/novedades con la versión, y el «?» enlaza a su término", async () => {
+    const ayuda = await html("/sistema/ayuda");
+    for (const termino of ["vpd", "punto-de-rocio", "banda", "rafagas", "manda", "eficiencia-biologica", "oleada", "autocalibracion-co2", "pausa", "fuera-de-servicio"]) {
+      expect(ayuda).toContain(`<dt id="${termino}"`);
+    }
+    expect(ayuda).toContain("docs/problemas.md");
+    const novedades = await html("/sistema/novedades");
+    expect(novedades).toMatch(/data-version-web="true">\d+\.\d+\.\d+</);
+    // La ficha de una estación en profundidad lleva el «?» del VPD, que lleva a su término.
+    const estaciones = await html("/estaciones?vista=profundo");
+    expect(estaciones).toContain('data-ayuda-termino="vpd"');
+    expect(estaciones).toContain('href="/sistema/ayuda#vpd"');
+  });
+
+  it("/sistema tiene sus trece secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Contraseña de acceso", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Ayuda y novedades", "Montaje", "Para tocar el código"]);
     expect(pagina).toContain('href="/sistema/integraciones"');
     // Sin SETOPS_API_TOKEN, el calendario en iCal no responde.
     expect(pagina).toContain('data-calendario-ics="sin-token"');
