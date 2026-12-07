@@ -2810,6 +2810,15 @@ y la página de un cultivo con su diario, el panel en 90 días y en 1 año (las 
 con datos de `lecturas_hora`), la exportación CSV (cabecera, columnas y una fila por minuto),
 `GET /api/copia` (empieza por la firma `SQLite format 3`), la cookie de tema (`data-tema` en
 `<html>`), `/cableado`, `GET /api/v1/estaciones` y los eventos sembrados.
+`tests/e2e/recorridos.e2e.ts` siembra igual y recorre las pantallas de las olas 12 a 17 con
+esos datos: la línea de vida del cultivo en su segunda vuelta, `/tareas` por urgencia,
+`/inventario` con el insumo bajo mínimos en la lista de la compra, `/reglas` y los disparos
+de una, `/actividad`, `/rendimiento`, el informe de cierre completo, el linaje, la galería
+(y que cada foto se sirve), la búsqueda, la papelera y el calendario. Con navegador (se salta
+sin Chromium), un cambio de fase en la receta con ramas: anota una cosecha en el cultivo de la
+receta con oleadas y comprueba que sale por una rama, que se crean las tareas de la fase en la
+que entra y que la regla «tras la cosecha» de ese cultivo se dispara en la siguiente vuelta
+del motor. Nada depende de la hora ni de la zona de la máquina (pasa igual con `TZ=UTC`).
 `tests/e2e/clave.e2e.ts` arranca la web con `SETOPS_CLAVE` y comprueba la página de entrada,
 la redirección a `/entrar`, los 401 de la API, la copia y el CSV sin sesión, y que con una
 cookie de sesión firmada (`crearValorSesion`) todo se abre. Las páginas se piden con el modo
@@ -2853,6 +2862,20 @@ cultivo cerrado en caja1 con tres cosechas y otro en curso en caja2, con anotaci
 cuatro tipos; y eventos: el alta, un cambio de consignas, un corte de WiFi de 3 h (con su
 hueco en el histórico) y un fallo pasajero del SCD40. Las estaciones salen desconectadas;
 con `npm run simulador -- --estaciones 2` en otra terminal pasan a conectadas.
+
+Para las pantallas de las olas 12 a 17 deja además: una receta propia con oleadas
+(«Gírgola por oleadas (demostración)»: incubación, fructificación, reposo y vuelta a
+fructificar, con sus tareas por fase y su consumo de insumos) y un cultivo suyo en la segunda
+vuelta de fructificación, con fotos en el diario; cultivos con linaje (del lote de un
+proveedor, una división del cerrado y otro del mismo lote); tareas de varios tipos y
+urgencias (vencidas, para hoy, próximas, hechas, de fase, de mantenimiento, de compra y de
+reglas); un inventario con cinco insumos, sus movimientos y el grano por debajo del mínimo,
+en la lista de la compra; tres reglas, dos con disparos en el histórico y una en pausa; el
+consumo de las salidas de caja1; un mantenimiento hecho; y algo en la papelera (una tarea,
+una anotación y un cambio de fase cancelado). Todo se fecha desde el final del histórico en
+la zona de la web (`SETOPS_TZ`), así que las urgencias salen igual a cualquier hora. Lo de
+demostración lleva «demostración» en el nombre: `--forzar` lo quita y lo vuelve a crear, sin
+tocar lo demás.
 
 Si la base ya tiene alguna estación, se niega y no escribe nada (sale con código 1), para no
 mezclar datos de demostración con los reales. Con `--forzar` siembra igualmente: quita solo

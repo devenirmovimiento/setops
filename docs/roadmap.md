@@ -179,7 +179,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Acciones rápidas en el móvil
 - [x] Ayuda contextual, primer uso y estados vacíos
 - [x] Accesibilidad: auditoría automática y atajos de teclado
-- [ ] Cierre: pruebas de extremo a extremo de lo nuevo y documentación por pantalla
+- [x] Cierre: pruebas de extremo a extremo de lo nuevo y documentación por pantalla
 
 ## Fuera de las olas
 

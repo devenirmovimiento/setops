@@ -1,0 +1,214 @@
+// Recorridos de extremo a extremo de lo que entró en las olas 12 a 17, sobre una base
+// sembrada como `npm run sembrar` (scripts/sembrar.ts): línea de vida, tareas, inventario y
+// compra, reglas con disparos, actividad, rendimiento, informe de cierre, linaje, galería,
+// búsqueda y papelera con datos de demostración; y, en un navegador de verdad, un cambio de
+// fase en la receta con ramas: la cosecha sigue la rama, crea las tareas de la fase nueva y
+// dispara la regla de su cultivo. Placas, esquema, explorador, mapa de calor, calendario,
+// pared y acciones rápidas tienen ya su recorrido en web.e2e.ts, demostracion.e2e.ts y
+// acciones-rapidas.e2e.ts.
+//
+// Nada depende de la hora ni de la zona de la máquina: la siembra y la web usan las dos
+// `zonaHoraria()`, y lo que se compara son nombres y urgencias, no horas. Si no hay Chromium
+// instalado (`npx playwright install chromium`), el recorrido del navegador se salta.
+
+import { chromium, type Browser } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
+import { CULTIVOS_DEMOSTRACION, INSUMOS_DEMOSTRACION, REGLAS_DEMOSTRACION, TAREAS_DEMOSTRACION, sembrar, type ResultadoSembrado } from "../../scripts/sembrar";
+import { arrancarEntorno, type EntornoE2E } from "./entorno";
+
+const navegador: Browser | null = await chromium.launch().catch(() => null);
+
+let e: EntornoE2E;
+let s: ResultadoSembrado;
+
+beforeAll(async () => {
+  e = await arrancarEntorno([], (db) => {
+    s = sembrar(db, { dias: 20, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2" } });
+  });
+});
+
+afterAll(async () => {
+  await navegador?.close();
+  await e?.parar();
+});
+
+/** El HTML de una página, sin los comentarios con los que React separa los trozos de texto. */
+async function html(ruta: string): Promise<string> {
+  const r = await e.pedir(ruta);
+  expect(r.status, `GET ${ruta}`).toBe(200);
+  return (await r.text()).replaceAll("<!-- -->", "");
+}
+
+/** Un cultivo entero: sus subpáginas, una detrás de otra. */
+async function cultivoEntero(id: number, consulta = "?vista=profundo"): Promise<string> {
+  let todo = "";
+  for (const p of PAGINAS_CULTIVO) todo += await html(`${rutaPaginaCultivo(id, p.id)}${consulta}`);
+  return todo;
+}
+
+/** El HTML de un grupo de tareas pendientes de /tareas (su `<section data-grupo-tareas>`). */
+function grupoTareas(pagina: string, grupo: string): string {
+  return new RegExp(`<section data-grupo-tareas="${grupo}">[\\s\\S]*?</section>`).exec(pagina)?.[0] ?? "";
+}
+
+describe("recorridos de las olas 12 a 17 con los datos de demostración", () => {
+  it("la línea de vida del cultivo en su segunda vuelta enseña las fases repetidas y sus hitos", async () => {
+    const id = s.cultivos.segundaVuelta;
+    const cultivo = await cultivoEntero(id);
+    expect(cultivo).toContain(`data-linea-de-vida="${id}"`);
+    expect(cultivo).toContain("Fructificación");
+    expect(cultivo).toContain("Reposo");
+    // La receta con ramas: la fase en la que está dice su vuelta.
+    expect(cultivo).toMatch(/2\.ª vuelta/);
+  });
+
+  it("/tareas reparte las sembradas por urgencia, con las de fase, regla, mantenimiento y compra", async () => {
+    const pagina = await html("/tareas");
+    expect(pagina).toContain("data-resumen-tareas");
+    const vencidas = grupoTareas(pagina, "vencida");
+    for (const titulo of [TAREAS_DEMOSTRACION.vencida, TAREAS_DEMOSTRACION.mantenimiento, `Comprar ${INSUMOS_DEMOSTRACION.grano}`]) {
+      expect(vencidas, titulo).toContain(titulo);
+    }
+    expect(grupoTareas(pagina, "hoy")).toContain(TAREAS_DEMOSTRACION.hoy);
+    expect(pagina).toContain(TAREAS_DEMOSTRACION.futura);
+    // Lo de la papelera no sale.
+    expect(pagina).not.toContain(TAREAS_DEMOSTRACION.borrada);
+  });
+
+  it("/inventario pone el grano bajo mínimos en la lista de la compra, enlazado a su tarea", async () => {
+    const pagina = await html("/inventario");
+    expect(pagina).toContain("data-resumen-inventario");
+    expect(Number(/data-lista-compra="(\d+)"/.exec(pagina)?.[1])).toBeGreaterThanOrEqual(1);
+    expect(pagina).toContain(`data-compra="${s.insumos.bajoMinimo}"`);
+    for (const nombre of Object.values(INSUMOS_DEMOSTRACION)) expect(pagina, nombre).toContain(nombre);
+    // Su ficha, con los movimientos sembrados.
+    const ficha = await html(`/inventario/${s.insumos.bajoMinimo}`);
+    expect((ficha.match(/data-movimiento/g) ?? []).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("/reglas lista las tres, la pausada como tal, y la ficha de una enseña sus disparos", async () => {
+    const pagina = await html("/reglas");
+    expect(pagina).toContain('data-reglas="3"');
+    for (const nombre of Object.values(REGLAS_DEMOSTRACION)) expect(pagina, nombre).toContain(nombre);
+    expect(pagina).toMatch(new RegExp(`data-regla="${s.reglas.pausada}"[^>]*data-activa="0"|data-activa="0"[^>]*data-regla="${s.reglas.pausada}"`));
+    const ficha = await html(`/reglas/${s.reglas.cosecha}`);
+    expect(Number(/data-disparos="(\d+)"/.exec(ficha)?.[1])).toBeGreaterThanOrEqual(1);
+    expect(ficha).toContain("640 g");
+  });
+
+  it("/actividad junta lo que ha pasado: cosechas, fases y tareas", async () => {
+    const pagina = await html("/actividad");
+    expect(Number(/data-entradas="(\d+)"/.exec(pagina)?.[1])).toBeGreaterThan(5);
+    expect(pagina).not.toContain("data-actividad-vacia");
+    expect(pagina).toContain(CULTIVOS_DEMOSTRACION.segundaVuelta);
+  });
+
+  it("/rendimiento tiene indicadores y la tabla de cultivos con los cerrados", async () => {
+    const pagina = await html("/rendimiento");
+    expect(pagina).toContain("data-indicadores");
+    expect(pagina).not.toContain("data-rendimiento-vacio");
+    expect(pagina).toContain("data-tabla-cultivos");
+    expect(pagina).toContain(CULTIVOS_DEMOSTRACION.cerrado);
+    expect(pagina).toContain("Pleurotus ostreatus");
+  });
+
+  it("el informe de cierre del cultivo cerrado está completo: cosechas, eficiencia, clima y cronología", async () => {
+    const pagina = await html(`/cultivos/${s.cultivos.cerrado}/informe`);
+    expect(pagina).toContain(`data-informe="${s.cultivos.cerrado}"`);
+    expect(pagina).toContain('data-cerrado="true"');
+    expect(pagina).not.toContain("data-provisional");
+    expect(pagina).not.toContain("data-sin-cosechas");
+    expect(pagina).not.toContain("data-sin-clima");
+    expect(pagina).toContain("data-informe-eficiencia");
+    expect(pagina).toContain("1,57 kg");
+    expect(pagina).toContain("data-cronologia");
+  });
+
+  it("el linaje: la gírgola cerrada tiene descendencia y la división dice de quién viene", async () => {
+    const padre = await cultivoEntero(s.cultivos.cerrado);
+    expect(padre).toMatch(/data-genealogia(?!="vacia")/);
+    expect(padre).toContain(CULTIVOS_DEMOSTRACION.hijo);
+    expect(padre).toContain(CULTIVOS_DEMOSTRACION.segundaVuelta);
+    const hijo = await cultivoEntero(s.cultivos.hijo);
+    expect(hijo).toContain("data-linaje");
+    expect(hijo).toContain(CULTIVOS_DEMOSTRACION.cerrado);
+  });
+
+  it("la galería del diario enseña las fotos sembradas, y cada una se sirve como imagen", async () => {
+    const diario = await html(`/cultivos/${s.cultivos.segundaVuelta}/diario`);
+    expect(Number(/data-galeria="(\d+)"/.exec(diario)?.[1])).toBe(3);
+    const ruta = /\/cultivos\/fotos\/\d+[^"]*/.exec(diario)?.[0].replaceAll("&amp;", "&");
+    expect(ruta).toBeDefined();
+    const foto = await e.pedir(ruta!);
+    expect(foto.status).toBe(200);
+    expect(foto.headers.get("content-type")).toMatch(/^image\//);
+  });
+
+  it("la búsqueda global encuentra, sin mirar acentos, la receta y los cultivos sembrados", async () => {
+    // Lo que coincide va resaltado con <mark>: se compara el texto, sin etiquetas.
+    const texto = async (ruta: string) => (await html(ruta)).replace(/<[^>]+>/g, "");
+    const pagina = await texto("/buscar?q=oleadas");
+    expect(pagina).toContain(s.receta.nombre);
+    expect(pagina).toContain(CULTIVOS_DEMOSTRACION.segundaVuelta);
+    expect(await texto("/buscar?q=division")).toContain(CULTIVOS_DEMOSTRACION.hijo);
+  });
+
+  it("la papelera tiene lo borrado de demostración: una tarea, una anotación y un cambio de fase", async () => {
+    const pagina = await html("/sistema/papelera");
+    expect(pagina).toContain(TAREAS_DEMOSTRACION.borrada);
+    expect(pagina).toContain("Bloques sin la bolsa y a la caja (repetida).");
+    for (const grupo of ["tarea", "anotacion"]) expect(pagina).toContain(`data-papelera-grupo="${grupo}"`);
+  });
+
+  it("el calendario lleva las tareas, las fases y las cosechas sembradas", async () => {
+    const agenda = await html("/calendario?ver=agenda");
+    expect(agenda).toContain(TAREAS_DEMOSTRACION.futura);
+    expect(agenda).toContain(CULTIVOS_DEMOSTRACION.enCurso);
+  });
+
+  it.skipIf(!navegador)(
+    "receta con ramas: la cosecha sigue la rama, crea las tareas de la fase nueva y dispara la regla del cultivo",
+    { timeout: 120_000 },
+    async () => {
+      const id = s.cultivos.segundaVuelta;
+      // Antes: en la 2.ª vuelta de fructificación, con su salida manual a la vista.
+      const fases = await html(rutaPaginaCultivo(id, "fases"));
+      expect(fases).toContain('data-formulario="salidas"');
+      expect(fases).toContain("Terminar ya");
+      const pendientes = (pagina: string) => ["vencida", "hoy", "proxima", "sin_fecha"].map((g) => grupoTareas(pagina, g)).join("");
+      // La regla ya se disparó con la primera oleada, pero esa tarea está hecha.
+      expect(pendientes(await html("/tareas"))).not.toContain(`Rehidratar ${CULTIVOS_DEMOSTRACION.segundaVuelta}`);
+
+      const contexto = await navegador!.newContext({ locale: "es-ES" });
+      const p = await contexto.newPage();
+      await p.goto(`${e.url}${rutaPaginaCultivo(id, "resumen")}#anotar`);
+      const formulario = p.locator("form.formulario-anotacion");
+      await formulario.locator('label[data-tipo="cosecha"]').click();
+      await formulario.locator("#peso-anotacion").fill("410");
+      await formulario.locator("#texto-anotacion").fill("Segunda oleada: más pequeña.");
+      await formulario.locator('button[type="submit"]').click();
+      const resultado = formulario.locator(".region-resultado").last();
+      await expect.poll(() => resultado.textContent(), { timeout: 15_000 }).toMatch(/\S/);
+      expect(await resultado.locator("[data-resultado]").first().getAttribute("data-resultado")).toBe("bien");
+      await contexto.close();
+
+      // La cosecha es el hito de las dos ramas de la fructificación: ha salido por una de ellas.
+      const despues = await html(rutaPaginaCultivo(id, "fases"));
+      expect(despues).not.toContain('data-formulario="salidas"');
+      const tareas = await html("/tareas");
+      // Las tareas de la fase en la que entra, sea el reposo (otra oleada) o el final.
+      expect(tareas).toMatch(/Rehidratar el bloque si ha perdido peso|Retirar el bloque y cerrar el cultivo/);
+      // Y la regla «tras la cosecha» de ese cultivo se dispara en la siguiente vuelta del motor.
+      await expect
+        .poll(async () => pendientes(await html("/tareas")), {
+          timeout: 90_000,
+          interval: 2_000,
+        })
+        .toContain(`Rehidratar ${CULTIVOS_DEMOSTRACION.segundaVuelta}`);
+      const regla = await html(`/reglas/${s.reglas.cosecha}`);
+      expect(Number(/data-disparos="(\d+)"/.exec(regla)?.[1])).toBe(2);
+      expect(regla).toContain("410 g");
+    },
+  );
+});
