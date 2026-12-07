@@ -279,7 +279,7 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
         clave: `pin:${s.id}`,
         componente,
         mensaje: `La salida «${s.nombre}» está en el GPIO ${s.pin}, el mismo que ${otros.join(" y ")}: las dos cosas no pueden compartir pin.`,
-        mirar: [prueba, hardware("asignación-de-pines-propuesta-a-confirmar-con-la-placa-de-expansión", "«Asignación de pines» en docs/hardware.md")],
+        mirar: [prueba, hardware("asignación-de-pines-la-de-fábrica-se-cambia-en-la-placa-sin-recompilar", "«Asignación de pines» en docs/hardware.md")],
       });
     }
     if (SOLO_ENTRADA.has(s.pin!)) {
@@ -287,7 +287,7 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
         clave: `entrada:${s.id}`,
         componente,
         mensaje: `La salida «${s.nombre}» está en el GPIO ${s.pin}, que en el ESP32 solo es de entrada: no puede encender nada.`,
-        mirar: [prueba, hardware("asignación-de-pines-propuesta-a-confirmar-con-la-placa-de-expansión", "«Asignación de pines» en docs/hardware.md")],
+        mirar: [prueba, hardware("asignación-de-pines-la-de-fábrica-se-cambia-en-la-placa-sin-recompilar", "«Asignación de pines» en docs/hardware.md")],
       });
     }
   }

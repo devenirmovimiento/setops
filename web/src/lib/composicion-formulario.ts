@@ -2,15 +2,37 @@
 // composición de la estación (`GET /api/composicion`) a lo que enseña, de lo que se envía a
 // lo que se pide a la placa, cómo se describe un cambio y qué se dice de cada error.
 
-import { cambioDeComposicion, esConmutador, NOMBRES_CONMUTADOR, type Composicion } from "@/lib/api-estacion/composicion";
 import {
+  cambioDeComposicion,
+  cambioDeModelo,
+  combinarModelo,
+  esConmutador,
+  funcionesDisponibles,
+  modeloDeEstacion,
+  NOMBRES_CONMUTADOR,
+  pinesLibres,
+  tipoPin,
+  usosPin,
+  type AlcanceComposicion,
+  type Composicion,
+  type ModeloComposicion,
+  type SalidaModelo,
+} from "@/lib/api-estacion/composicion";
+import {
+  CAPACIDADES,
   IDS_ACTUADOR,
   NOMBRES_ACTUADOR,
+  esIdFijo,
+  nombreSalida,
   type ComposicionEstacion,
   type Conmutador,
+  type DetalleError,
+  type FuncionSalida,
   type IdActuador,
 } from "@/lib/api-estacion/tipos";
 import { PIEZAS_CONMUTADOR, piezaConmutador, piezaDe } from "@/lib/componentes/catalogo";
+// Solo el tipo: este módulo lo usan los formularios del navegador, que no pueden cargar la base.
+import type { PiezaMontada } from "@/lib/composicion";
 
 /** Opción del desplegable de una salida que no es una pieza del catálogo. */
 export const SIN_DECLARAR = "sin_declarar";
@@ -153,4 +175,280 @@ export function mensajeErrorComposicion(codigo: string, mensajeEstacion: string)
     default:
       return `No se ha podido cambiar la composición: ${mensajeEstacion}. La estación sigue con la que tenía.`;
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// La subsección «Composición» entera (capacidades `composicion_pines` y `salidas_extra`): cada
+// salida con su carga del catálogo, su conmutador, su polaridad, su pin y su pulso; las
+// añadidas, que se pueden desmontar o quitar; los pines de los sensores; y una salida nueva.
+// Con un firmware sin esas capacidades, lo mismo sin pines ni salidas añadidas.
+// ---------------------------------------------------------------------------------------------
+
+/** Lo que el formulario lleva de cada salida, además del conmutador y la polaridad. */
+export interface ValorSalidaCompleta extends ValorSalida {
+  id: string;
+  funcion: FuncionSalida;
+  fija: boolean;
+  pin: number;
+  pinPulso: number | null;
+  instalada: boolean;
+  /** Quitar esta salida añadida. */
+  quitar: boolean;
+  /** Pieza del catálogo de la carga (`""` sin decir). */
+  carga: string;
+  /** Marca y modelo, a mano. */
+  modelo: string;
+}
+
+/** La salida nueva que se está añadiendo (con `id` vacío, ninguna). */
+export interface ValorSalidaNueva extends ValorSalida {
+  id: string;
+  funcion: string;
+  pin: number | null;
+  carga: string;
+}
+
+export interface ValoresCompletos {
+  salidas: ValorSalidaCompleta[];
+  deposito: number;
+  sustrato: number;
+  sda: number;
+  scl: number;
+  nueva: ValorSalidaNueva;
+}
+
+export const NUEVA_VACIA: ValorSalidaNueva = {
+  id: "",
+  funcion: "humedad",
+  pin: null,
+  carga: "",
+  opcion: SIN_DECLARAR,
+  conmutador: "sin_declarar",
+  activoBajo: false,
+};
+
+export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly PiezaMontada[] = []): ValoresCompletos {
+  const m = modeloDeEstacion(c);
+  const de = new Map<string, Partial<Record<PiezaMontada["rol"], PiezaMontada>>>();
+  for (const p of piezas) de.set(p.elemento, { ...de.get(p.elemento), [p.rol]: p });
+  return {
+    salidas: m.salidas.map((s) => {
+      const p = de.get(s.id);
+      const conmutadorPieza = p?.conmutador?.pieza ? piezaConmutador(p.conmutador.pieza) : undefined;
+      // La pieza del conmutador guardada en la web, si sigue diciendo lo mismo que la placa.
+      const opcion =
+        conmutadorPieza && conmutadorPieza.conmutador === s.conmutador && conmutadorPieza.activoBajo === s.activoBajo
+          ? conmutadorPieza.id
+          : opcionDe(s.conmutador, s.activoBajo);
+      return {
+        id: s.id,
+        funcion: s.funcion,
+        fija: esIdFijo(s.id),
+        opcion,
+        conmutador: s.conmutador,
+        activoBajo: s.activoBajo,
+        pin: s.pin,
+        pinPulso: s.pinPulso,
+        instalada: s.instalada,
+        quitar: false,
+        carga: p?.carga?.pieza ?? "",
+        modelo: p?.carga?.modelo ?? "",
+      };
+    }),
+    deposito: m.deposito,
+    sustrato: m.sustrato,
+    sda: m.sda,
+    scl: m.scl,
+    nueva: { ...NUEVA_VACIA },
+  };
+}
+
+/** El modelo que piden los valores: sin las que se quitan y con la nueva, si tiene id. */
+export function modeloDeValores(v: ValoresCompletos): ModeloComposicion {
+  const salidas: SalidaModelo[] = v.salidas
+    .filter((s) => !s.quitar)
+    .map((s) => ({
+      id: s.id,
+      funcion: s.funcion,
+      conmutador: s.conmutador,
+      activoBajo: s.activoBajo,
+      pin: s.pin,
+      pinPulso: s.funcion === "humedad" ? s.pinPulso : null,
+      instalada: s.instalada,
+    }));
+  if (v.nueva.id.trim() !== "") {
+    salidas.push({
+      id: v.nueva.id.trim(),
+      funcion: v.nueva.funcion,
+      conmutador: v.nueva.conmutador,
+      activoBajo: v.nueva.activoBajo,
+      pin: v.nueva.pin ?? -1,
+      pinPulso: null,
+      instalada: true,
+    });
+  }
+  return { salidas, deposito: v.deposito, sustrato: v.sustrato, sda: v.sda, scl: v.scl };
+}
+
+/** Lo que la web guarda de cada salida que queda: su carga y la pieza de su conmutador. */
+export interface PiezaDelFormulario {
+  elemento: string;
+  rol: "carga" | "conmutador";
+  pieza: string | null;
+  modelo?: string | null;
+}
+
+export function piezasDeValores(v: ValoresCompletos): PiezaDelFormulario[] {
+  const piezas: PiezaDelFormulario[] = [];
+  for (const s of v.salidas) {
+    if (s.quitar) continue;
+    piezas.push({ elemento: s.id, rol: "carga", pieza: s.carga || null, modelo: s.modelo || null });
+    piezas.push({ elemento: s.id, rol: "conmutador", pieza: piezaConmutador(s.opcion) ? s.opcion : null });
+  }
+  const id = v.nueva.id.trim();
+  if (id) {
+    piezas.push({ elemento: id, rol: "carga", pieza: v.nueva.carga || null, modelo: null });
+    piezas.push({ elemento: id, rol: "conmutador", pieza: piezaConmutador(v.nueva.opcion) ? v.nueva.opcion : null });
+  }
+  return piezas;
+}
+
+/** Qué partes ofrece el formulario, según las capacidades de la estación. */
+export function alcanceDe(capacidades: readonly string[] | null | undefined, c?: Pick<ComposicionEstacion, "funciones"> | null): AlcanceComposicion {
+  const caps = capacidades ?? [];
+  return {
+    pines: caps.includes(CAPACIDADES.composicion_pines),
+    extras: caps.includes(CAPACIDADES.salidas_extra),
+    funciones: funcionesDisponibles(caps, c),
+  };
+}
+
+/**
+ * Lo que la estación rechazaría de los valores, con los motivos del firmware: se comprueba lo
+ * que se le va a mandar (`cambioDeModelo`) contra lo que tiene (`combinarModelo`).
+ */
+export function erroresDeValores(actual: ModeloComposicion, v: ValoresCompletos, alcance: AlcanceComposicion): DetalleError[] {
+  const errores: DetalleError[] = [];
+  const nueva = v.nueva.id.trim();
+  if (nueva) {
+    if (v.salidas.some((s) => s.id === nueva)) errores.push({ campo: `salidas.${nueva}`, motivo: "ya hay una salida con ese id" });
+    if (v.nueva.pin === null) errores.push({ campo: `salidas.${nueva}.pin`, motivo: "elige su GPIO" });
+  }
+  if (errores.length > 0) return errores;
+  const cambio = cambioDeModelo(actual, modeloDeValores(v));
+  if (!cambio) return [];
+  const r = combinarModelo(actual, cambio, alcance);
+  return r.ok ? [] : r.detalles;
+}
+
+/**
+ * Los GPIO que se pueden elegir para un elemento: el suyo, los libres que da la placa
+ * (`GET /api/placa`, o los que deja la composición guardada) y los que suelta lo editado, sin
+ * los que ya usa otra cosa en lo editado.
+ */
+export function pinesElegibles(
+  propio: number | null,
+  actual: ModeloComposicion,
+  v: ValoresCompletos,
+  libresPlaca?: readonly number[] | null,
+): number[] {
+  const deseado = modeloDeValores(v);
+  const usados = new Set(usosPin(deseado).map((u) => u.pin));
+  if (propio !== null) usados.delete(propio);
+  const candidatos = new Set<number>([...(libresPlaca ?? pinesLibres(actual)), ...usosPin(actual).map((u) => u.pin)]);
+  if (propio !== null) candidatos.add(propio);
+  return [...candidatos].filter((p) => !usados.has(p) && tipoPin(p) === "libre").sort((a, b) => a - b);
+}
+
+function pinDe(datos: FormData, nombre: string): number | undefined {
+  const v = datos.get(nombre);
+  if (typeof v !== "string" || !/^\d{1,2}$/.test(v)) return undefined;
+  return Number(v);
+}
+
+/** Lo enviado en el formulario completo: el modelo pedido y las piezas, sobre lo que hay. */
+export interface FormularioCompletoLeido {
+  modelo: ModeloComposicion;
+  piezas: PiezaDelFormulario[];
+}
+
+/**
+ * Lee el formulario de la subsección «Composición» sobre lo que tiene la estación (`actual`):
+ * lo que no venga se queda como está. Por salida, `conmutador_<id>` y `bajo_<id>` (como el
+ * formulario de antes) y, si vienen, `pieza_<id>`, `carga_<id>`, `modelo_<id>`, `pin_<id>`,
+ * `pulso_<id>` (vacío = sin pulso), `instalada_<id>` y `quitar_<id>`; `pin_deposito`,
+ * `pin_sustrato`, `pin_sda`, `pin_scl`; y la nueva en `nueva_id`, `nueva_funcion`,
+ * `nueva_pin`, `nueva_carga`, `nueva_pieza` y `nueva_conmutador`. `null` si un conmutador no
+ * es de los conocidos.
+ */
+export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicion): FormularioCompletoLeido | null {
+  const piezas: PiezaDelFormulario[] = [];
+  const salidas: SalidaModelo[] = [];
+  for (const s of actual.salidas) {
+    if (datos.get(`quitar_${s.id}`) !== null && !esIdFijo(s.id)) continue;
+    const enviado = datos.has(`conmutador_${s.id}`);
+    const conmutador = enviado ? datos.get(`conmutador_${s.id}`) : s.conmutador;
+    if (!esConmutador(conmutador)) return null;
+    const pulso = datos.get(`pulso_${s.id}`);
+    salidas.push({
+      ...s,
+      conmutador,
+      activoBajo: enviado ? datos.get(`bajo_${s.id}`) !== null : s.activoBajo,
+      pin: pinDe(datos, `pin_${s.id}`) ?? s.pin,
+      pinPulso: pulso === "" ? null : (pinDe(datos, `pulso_${s.id}`) ?? s.pinPulso),
+      instalada: datos.has(`pin_${s.id}`) && !esIdFijo(s.id) ? datos.get(`instalada_${s.id}`) !== null : s.instalada,
+    });
+    const carga = datos.get(`carga_${s.id}`);
+    if (typeof carga === "string") {
+      const modelo = datos.get(`modelo_${s.id}`);
+      piezas.push({ elemento: s.id, rol: "carga", pieza: carga || null, modelo: typeof modelo === "string" ? modelo : null });
+    }
+    const pieza = datos.get(`pieza_${s.id}`);
+    if (typeof pieza === "string") piezas.push({ elemento: s.id, rol: "conmutador", pieza: piezaConmutador(pieza) ? pieza : null });
+  }
+  const id = String(datos.get("nueva_id") ?? "").trim();
+  if (id) {
+    const conmutador = datos.get("nueva_conmutador") ?? "sin_declarar";
+    if (!esConmutador(conmutador)) return null;
+    salidas.push({
+      id,
+      funcion: String(datos.get("nueva_funcion") ?? ""),
+      conmutador,
+      activoBajo: datos.get("nueva_bajo") !== null,
+      pin: pinDe(datos, "nueva_pin") ?? -1,
+      pinPulso: null,
+      instalada: true,
+    });
+    const carga = String(datos.get("nueva_carga") ?? "");
+    const pieza = String(datos.get("nueva_pieza") ?? "");
+    piezas.push({ elemento: id, rol: "carga", pieza: carga || null, modelo: null });
+    piezas.push({ elemento: id, rol: "conmutador", pieza: piezaConmutador(pieza) ? pieza : null });
+  }
+  return {
+    modelo: {
+      salidas,
+      deposito: pinDe(datos, "pin_deposito") ?? actual.deposito,
+      sustrato: pinDe(datos, "pin_sustrato") ?? actual.sustrato,
+      sda: pinDe(datos, "pin_sda") ?? actual.sda,
+      scl: pinDe(datos, "pin_scl") ?? actual.scl,
+    },
+    piezas,
+  };
+}
+
+/** Texto de un error de la validación espejo, para la persona: «Atomizador C, GPIO: …». */
+export function textoDetalle(d: DetalleError): string {
+  const m = /^salidas\.([^.]+)(?:\.(.+))?$/.exec(d.campo);
+  if (m) {
+    const campo = m[2] === "pin" ? "GPIO" : m[2] === "pin_pulso" ? "GPIO del pulso" : m[2] === "funcion" ? "función" : m[2];
+    return `${nombreSalida(m[1])}${campo ? `, ${campo}` : ""}: ${d.motivo}`;
+  }
+  const nombres: Record<string, string> = {
+    "sensores.deposito.pin": "Flotador del depósito",
+    "sensores.sustrato.pin": "Sonda del sustrato",
+    "i2c.sda": "SDA del bus I²C",
+    "i2c.scl": "SCL del bus I²C",
+    salidas: "Salidas",
+  };
+  return `${nombres[d.campo] ?? d.campo}: ${d.motivo}`;
 }

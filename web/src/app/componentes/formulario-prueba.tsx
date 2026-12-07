@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { PRUEBAS_DEL_PANEL, nivelDe, type PruebaDelPanel } from "@/lib/api-estacion/prueba";
-import { IDS_ACTUADOR, NOMBRES_ACTUADOR, type EstadoEstacion, type IdActuador } from "@/lib/api-estacion/tipos";
+import { salidasInstaladas } from "@/lib/api-estacion/salidas";
+import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { probarSalida, type EstadoAccionPrueba } from "../estaciones/[id]/acciones";
 import { duracion } from "@/lib/duracion";
 import { MensajeResultado } from "./compartidos";
@@ -16,7 +17,7 @@ const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
  */
 function impedimento(
   estado: Pick<EstadoEstacion, "actuadores" | "pausa" | "fuera_de_servicio">,
-  id: IdActuador,
+  id: string,
   fueraPermitida: boolean,
 ): string | null {
   const a = estado.actuadores[id];
@@ -47,7 +48,8 @@ export function FormularioPrueba({
   fueraPermitida?: boolean;
 }) {
   const [resultado, accion, enviando] = useActionState<EstadoAccionPrueba | null, FormData>(probarSalida, null);
-  const instalados = IDS_ACTUADOR.filter((id) => estado.actuadores[id]?.instalado);
+  // Las de siempre y, con la capacidad `salidas_extra`, las añadidas: las que tenga la estación.
+  const instalados = salidasInstaladas(estado).filter((s) => estado.actuadores[s.id]);
 
   return (
     <form action={accion} className="formulario-prueba" data-prueba={estado.prueba?.activa ? "activa" : "no"}>
@@ -113,12 +115,11 @@ export function FormularioPrueba({
             </tr>
           </thead>
           <tbody>
-            {instalados.map((id) => {
+            {instalados.map(({ id, nombre }) => {
               const a = estado.actuadores[id];
-              const nombre = NOMBRES_ACTUADOR[id] ?? id;
               const pega = impedimento(estado, id, fueraPermitida);
               return (
-                <tr key={id} data-salida={id} data-encendido={a.encendido ? "si" : "no"}>
+                <tr key={id} data-salida={id} data-encendido={a.encendido ? "si" : "no"} id={`prueba-${id}`}>
                   <th scope="row">{nombre}</th>
                   <td>{a.salida ? `GPIO ${a.salida.pin}` : "—"}</td>
                   <td>{a.salida ? (a.salida.activo_bajo ? "bajo" : "alto") : "—"}</td>

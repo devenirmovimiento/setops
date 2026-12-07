@@ -112,6 +112,7 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   prueba_salida: "Prueba de salida",
   nombre: "Nombre",
   historial_recuperado: "Historial recuperado",
+  composicion: "Composición",
   mantenimiento: "Mantenimiento",
   ciclo_parado: "Ciclo parado",
   ciclo_manual: "Ciclo en manual",

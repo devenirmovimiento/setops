@@ -178,8 +178,17 @@ describe("web contra el simulador", () => {
     const registro = await html(rutaPagina(id, "registro"));
     expect(registro).toContain('<section id="eventos"');
     expect((registro.match(/<tr[^>]*data-evento="/g) ?? []).length).toBeLessThanOrEqual(EVENTOS_EN_PANEL);
-    // «Configuración» lleva las plazas.
-    expect(await html(rutaPagina(id, "configuracion"))).toContain('<section id="plazas"');
+    // «Configuración» lleva las plazas, y enlaza a «Composición», que lleva las salidas y los sensores
+    // con su formulario (pines y salidas añadidas, con un firmware que los admite) y los cambios.
+    const configuracion = await html(rutaPagina(id, "configuracion"));
+    expect(configuracion).toContain('<section id="plazas"');
+    expect(configuracion).toContain(`href="/estaciones/${id}/composicion"`);
+    const composicion = await html(rutaPagina(id, "composicion"));
+    expect(composicion).toContain('<section id="piezas"');
+    expect(composicion).toContain('<section id="cambios"');
+    expect(composicion).toContain("data-tabla-composicion");
+    expect(composicion).toContain('name="pin_ventilador"');
+    expect(composicion).toContain("data-salida-nueva");
   });
 
   it("las subsecciones de una caja muestran humedad, CO₂ y temperatura con valores, las cuatro gráficas y todas sus secciones", async () => {
@@ -187,7 +196,7 @@ describe("web contra el simulador", () => {
     const pagina = await panelEntero(id);
     expect(pagina).toContain("<h1>caja1</h1>");
     // Cada sección, en alguna de las subsecciones.
-    for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "diagnostico", "consignas", "nombre", "instalacion", "plazas", "prueba", "firmware", "eventos", "alertas", "quitar"]) {
+    for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "diagnostico", "consignas", "nombre", "instalacion", "plazas", "prueba", "firmware", "piezas", "cambios", "eventos", "alertas", "quitar"]) {
       expect(pagina, seccion).toMatch(new RegExp(`<section id="${seccion}"`));
     }
     // Desde el control, los botones que abren una sección en el panel derecho.

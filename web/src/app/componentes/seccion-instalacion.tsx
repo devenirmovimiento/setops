@@ -5,12 +5,9 @@
 import type { ReactNode } from "react";
 import { CAPACIDADES, type Ajustes, type ComposicionEstacion } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
-import {
-  FormularioAjustes,
-  FormularioCalibracion,
-  FormularioComposicion,
-  FormularioPolaridad,
-} from "./formularios-instalacion";
+import { rutaPagina } from "@/lib/secciones-estacion";
+import Link from "./enlace";
+import { FormularioAjustes, FormularioCalibracion, FormularioPolaridad } from "./formularios-instalacion";
 import { NoDisponible, Seccion } from "./compartidos";
 
 export function SeccionInstalacion({
@@ -83,20 +80,16 @@ export function SeccionInstalacion({
     );
   }
 
-  // Qué conmuta cada salida (capacidad `composicion`), que también cambia la polaridad; sin
-  // ella, la polaridad de las salidas si el firmware la guarda como ajuste (capacidad `polaridad`).
+  // Qué conmuta cada salida (capacidad `composicion`), que también cambia la polaridad, está en
+  // la subsección «Composición»; sin ella, la polaridad de las salidas si el firmware la guarda
+  // como ajuste (capacidad `polaridad`).
   let contenidoPolaridad: ReactNode = null;
-  if (!incompatible && conAjustes && ajustes && conComposicion) {
-    contenidoPolaridad = composicion ? (
-      <FormularioComposicion
-        estacionId={estacion.id}
-        composicion={composicion}
-        {...(ajustes.ventilador_potencia_pct !== undefined ? { potenciaVentilador: ajustes.ventilador_potencia_pct } : {})}
-      />
-    ) : (
-      <NoDisponible data-sin-composicion>
-        No se ha podido leer qué conmuta cada salida de esta estación. Cuando responda podrás declararlo aquí.
-      </NoDisponible>
+  if (!incompatible && conComposicion) {
+    contenidoPolaridad = (
+      <p className="meta" data-enlace-composicion>
+        Qué conmuta cada salida, su polaridad y sus pines se declaran en la subsección{" "}
+        <Link href={rutaPagina(estacion.id, "composicion")}>Composición</Link>.
+      </p>
     );
   } else if (!incompatible && conAjustes && ajustes) {
     contenidoPolaridad =

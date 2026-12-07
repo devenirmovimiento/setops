@@ -4,7 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { FuenteVivo } from "./api-v1";
-import { IDS_ACTUADOR } from "./api-estacion/tipos";
+import { salidasInstaladas } from "./api-estacion/salidas";
 import { db as dbCompartida } from "./db";
 import { listarEstaciones } from "./estaciones";
 import type { EquipoEstacion } from "./home-assistant";
@@ -18,12 +18,13 @@ export function equiposDeEstaciones(fuente: FuenteVivo, db: DatabaseSync = dbCom
   return listarEstaciones(db).map((e) => {
     const estado = fuente.vivo(e.id)?.estado ?? null;
     const base = { id: e.id, mac: e.mac, nombre: e.nombre };
-    if (!estado) return { ...base, actuadores: [...IDS_ACTUADOR], sustrato: false, deposito: false, conocido: false };
+    // Sin estado, las cuatro de siempre; con él, las instaladas, añadidas incluidas.
+    if (!estado) return { ...base, actuadores: salidasInstaladas(null).map((s) => s.id), sustrato: false, deposito: false, conocido: false };
     return {
       ...base,
-      actuadores: Object.entries(estado.actuadores)
-        .filter(([, a]) => a.instalado)
-        .map(([id]) => id),
+      actuadores: salidasInstaladas(estado)
+        .filter((s) => estado.actuadores[s.id])
+        .map((s) => s.id),
       sustrato: estado.sensores.sustrato !== undefined,
       deposito: estado.sensores.deposito?.instalado === true,
       conocido: true,

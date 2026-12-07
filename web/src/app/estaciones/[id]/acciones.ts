@@ -14,22 +14,34 @@ import { exigirSesion } from "@/lib/sesion-servidor";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
 import { cachePlaca } from "@/lib/placa-en-cache";
 import {
-  composicionDeEstacion,
-  describirCambiosComposicion,
-  leerFormularioComposicion,
+  alcanceDe,
+  leerFormularioCompleto,
   mensajeErrorComposicion,
+  textoDetalle,
 } from "@/lib/composicion-formulario";
-import { cambioDeComposicion } from "@/lib/api-estacion/composicion";
+import { cambioDeModelo, combinarModelo, modeloDeEstacion } from "@/lib/api-estacion/composicion";
+import { piezaCatalogo } from "@/lib/componentes/catalogo";
 import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
+import { salidasDe } from "@/lib/api-estacion/salidas";
+import {
+  borrarPiezasDe,
+  describirDiferencia,
+  fotoDe,
+  guardarPieza,
+  leerPiezas,
+  marcarProbado,
+  registrarCambioWeb,
+  type PiezaMontada,
+} from "@/lib/composicion";
 import {
   CAPACIDADES,
   IDS_ACTUADOR,
-  NOMBRES_ACTUADOR,
+  nombreSalida,
   type Ajustes,
   type ComposicionEstacion,
   type Consignas,
@@ -487,19 +499,29 @@ export interface EstadoAccionComposicion {
   mensaje: string;
   /** La composición que queda guardada en la estación tras un cambio aplicado (o la que ya tenía). */
   composicion?: ComposicionEstacion;
+  /** Las piezas que la web guarda de la estación tras el cambio. */
+  piezas?: PiezaMontada[];
   /** Se ha guardado algo y la estación se está reiniciando: es cuando se ofrece probar las salidas. */
   reinicio?: boolean;
+  /** Las salidas que han cambiado y siguen ahí: a cada una se le ofrece su prueba. */
+  cambiadas?: string[];
+  /** Los errores de la validación espejo, por campo de la API. */
+  detalles?: DetalleError[];
   /** Cambia en cada respuesta. */
   marca: number;
 }
 
 /**
- * Declara qué conmuta cada salida y su polaridad (`PUT /api/composicion`). Como la
- * polaridad, lo mal declarado deja una carga encendida cuando el control la quiere apagada o
- * manda el PWM a un relé, así que pide la casilla de confirmación y la contraseña de
- * actualización, que llega en el formulario y solo se usa para esta petición (no se guarda
- * ni se anota). Manda solo las salidas y los campos que cambian respecto a lo que la estación
- * tiene guardado ahora. La estación se reinicia para aplicarlo.
+ * Cambia la composición de la estación (`PUT /api/composicion`) y lo que la web sabe de sus
+ * piezas: qué conmuta cada salida y su polaridad y, con las capacidades `composicion_pines` y
+ * `salidas_extra`, sus pines, las salidas añadidas y los pines de los sensores; y la pieza del
+ * catálogo y el modelo de cada carga. Lo de la placa se comprueba antes con la validación
+ * espejo y, como la polaridad, lo mal declarado deja una carga encendida cuando el control la
+ * quiere apagada o manda el PWM a un relé: pide la casilla de confirmación y la contraseña de
+ * actualización, que llega en el formulario y solo se usa para esta petición (no se guarda ni
+ * se anota). Manda solo lo que cambia. La estación se reinicia para aplicarlo. Las piezas solas
+ * no tocan la placa y no piden nada. Cada elemento que cambia queda en el historial de la
+ * composición, con un evento en la estación.
  */
 export async function cambiarComposicion(
   _previo: EstadoAccionComposicion | null,
@@ -509,7 +531,7 @@ export async function cambiarComposicion(
   const respuesta = (
     ok: boolean,
     mensaje: string,
-    extra: { composicion?: ComposicionEstacion; reinicio?: boolean } = {},
+    extra: Omit<EstadoAccionComposicion, "ok" | "mensaje" | "marca"> = {},
   ): EstadoAccionComposicion => ({ ok, mensaje, ...extra, marca: Date.now() });
   const nada = "No se ha cambiado nada";
   const id = Number(datos.get("estacion_id"));
@@ -523,55 +545,96 @@ export async function cambiarComposicion(
       "El firmware de esta estación no sabe qué conmuta cada salida: actualízalo (0.21.0 o posterior) para declararlo desde aquí.",
     );
   }
-  const deseada = leerFormularioComposicion(datos);
-  if (!deseada) return respuesta(false, `${nada}: falta decir qué conmuta alguna salida.`);
 
   const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
   try {
     const leida = await cliente.composicion();
-    const actual = composicionDeEstacion(leida);
-    const cambio = cambioDeComposicion(actual, deseada);
-    if (!cambio) return respuesta(true, `«${estacion.nombre}» ya tenía eso declarado.`, { composicion: leida });
-    if (datos.get("confirmar") === null) {
-      return respuesta(
-        false,
-        `${nada}: marca la casilla para confirmar que has comprobado lo montado en cada salida y que las cargas con relé van al borne NO.`,
-      );
+    const actual = modeloDeEstacion(leida);
+    const pedido = leerFormularioCompleto(datos, actual);
+    if (!pedido) return respuesta(false, `${nada}: falta decir qué conmuta alguna salida.`);
+    const alcance = alcanceDe(estacion.capacidades, leida);
+    const cambio = cambioDeModelo(actual, pedido.modelo);
+    // Validación espejo: lo que la estación rechazaría no se le manda.
+    if (cambio) {
+      const r = combinarModelo(actual, cambio, alcance);
+      if (!r.ok) {
+        return respuesta(false, `${nada}: ${r.detalles.map(textoDetalle).join(" · ")}.`, { detalles: r.detalles });
+      }
     }
-    const clave = datos.get("clave");
-    if (typeof clave !== "string" || clave === "") {
-      return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+    for (const p of pedido.piezas) {
+      if (p.pieza !== null && !piezaCatalogo(p.pieza)) return respuesta(false, `${nada}: «${p.pieza}» no es una pieza del catálogo.`);
     }
-    const nueva = await cliente.cambiarComposicion(cambio, clave);
-    cacheAjustes().olvidar(estacion.id);
-    cachePlaca().olvidar(estacion.id);
-    const cambios = describirCambiosComposicion(actual, composicionDeEstacion(nueva));
+    const piezasAntes = leerPiezas(estacion.id);
+    const fotoAntes = fotoDe(actual, piezasAntes);
+    const deAntes = new Map(piezasAntes.map((p) => [`${p.elemento}|${p.rol}`, p]));
+    const piezasCambian = pedido.piezas.some((p) => {
+      const a = deAntes.get(`${p.elemento}|${p.rol}`);
+      return (a?.pieza ?? null) !== p.pieza || (p.modelo !== undefined && (a?.modelo ?? "") !== (p.modelo ?? "").trim());
+    });
+    if (!cambio && !piezasCambian) {
+      return respuesta(true, `«${estacion.nombre}» ya tenía eso declarado.`, { composicion: leida, piezas: piezasAntes });
+    }
+
+    let nueva = leida;
+    if (cambio) {
+      if (datos.get("confirmar") === null) {
+        return respuesta(
+          false,
+          `${nada}: marca la casilla para confirmar que has comprobado lo montado en cada salida y que las cargas con relé van al borne NO.`,
+        );
+      }
+      const clave = datos.get("clave");
+      if (typeof clave !== "string" || clave === "") {
+        return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+      }
+      nueva = await cliente.cambiarComposicion(cambio, clave);
+      cacheAjustes().olvidar(estacion.id);
+      cachePlaca().olvidar(estacion.id);
+    }
+
+    // Lo que la web sabe: las piezas de lo que queda y nada de lo que se ha quitado.
+    const modeloNuevo = modeloDeEstacion(nueva);
+    const quedan = new Set(modeloNuevo.salidas.map((s) => s.id));
+    let difs: ReturnType<typeof registrarCambioWeb> = [];
     try {
-      anotarEvento(estacion.id, {
-        tipo: "ajustes",
-        gravedad: "info",
-        mensaje: `Qué conmuta cada salida, cambiado desde la web: ${cambios.join("; ")}`,
-        datos: {
-          anterior: { composicion: cambioDeComposicion(deseada, actual)?.salidas ?? {} },
-          nuevo: { composicion: cambio.salidas },
-        },
-      });
+      for (const s of actual.salidas) if (!quedan.has(s.id)) borrarPiezasDe(estacion.id, s.id);
+      for (const p of pedido.piezas) {
+        if (!quedan.has(p.elemento)) continue;
+        const a = deAntes.get(`${p.elemento}|${p.rol}`);
+        guardarPieza(estacion.id, {
+          elemento: p.elemento,
+          rol: p.rol,
+          pieza: p.pieza,
+          modelo: p.modelo === undefined ? (a?.modelo ?? null) : p.modelo,
+          notas: a?.notas ?? null,
+        });
+      }
+      difs = registrarCambioWeb(estacion.id, fotoAntes, fotoDe(modeloNuevo, leerPiezas(estacion.id)));
     } catch (e) {
       // El cambio ya está guardado en la estación: no se informa como fallo.
-      console.error(`[setops] No se ha podido anotar el cambio de composición: ${(e as Error).message}`);
+      console.error(`[setops] No se ha podido apuntar el cambio de composición: ${(e as Error).message}`);
     }
     revalidarPaneles();
+    const frases = difs.map(describirDiferencia);
+    const cambiadas = difs.filter((d) => d.despues !== null && quedan.has(d.elemento)).map((d) => d.elemento);
     return respuesta(
       true,
-      `Guardado en «${estacion.nombre}»: ${cambios.join("; ")}. La estación se reinicia para aplicarlo y tarda ` +
-        "unos segundos en volver a responder. Comprueba cada salida con la prueba de salidas antes de dejar " +
-        "conectado lo que calienta o moja.",
-      { composicion: nueva, reinicio: nueva.reinicio === true },
+      `Guardado en «${estacion.nombre}»${frases.length ? `: ${frases.join("; ")}` : ""}.` +
+        (cambio
+          ? " La estación se reinicia para aplicarlo y tarda unos segundos en volver a responder. Comprueba cada " +
+            "salida con la prueba de salidas antes de dejar conectado lo que calienta o moja."
+          : ""),
+      {
+        composicion: nueva,
+        piezas: leerPiezas(estacion.id),
+        ...(cambio ? { reinicio: nueva.reinicio === true } : {}),
+        cambiadas,
+      },
     );
   } catch (e) {
     if (e instanceof ErrorEstacion) {
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
-      const detalles = e.detalles.map((d) => `${d.campo}: ${d.motivo}`).join(", ");
+      const detalles = e.detalles.map(textoDetalle).join(", ");
       return respuesta(false, mensajeErrorComposicion(e.codigo, (detalles || e.message).replace(/\.$/, "")));
     }
     // Sin el FormData en el registro: lleva la contraseña.
@@ -934,8 +997,12 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
   const pedida = Object.hasOwn(PRUEBAS_DEL_PANEL, modo ?? "")
     ? PRUEBAS_DEL_PANEL[modo as keyof typeof PRUEBAS_DEL_PANEL]
     : null;
+  // Las salidas que tiene ahora (las añadidas, con la capacidad `salidas_extra`), con su
+  // función, que decide cuántos segundos admite la prueba.
+  const { vivo } = await recolector().instantanea(estacion);
+  const salidas = salidasDe(vivo.estado).map((s) => ({ id: s.id, funcion: s.funcion }));
   const leida = pedida
-    ? validarPrueba({ actuador, duracion_s: pedida.duracion_s, repeticiones: pedida.repeticiones })
+    ? validarPrueba({ actuador, duracion_s: pedida.duracion_s, repeticiones: pedida.repeticiones }, salidas)
     : null;
   if (!leida?.ok) return respuesta(false, `${nada}: esa prueba no existe.`);
   // La estación pide su contraseña de actualización en cada prueba. Si la web la tiene
@@ -946,7 +1013,7 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
     return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`);
   }
 
-  const nombre = NOMBRES_ACTUADOR[leida.actuador] ?? leida.actuador;
+  const nombre = nombreSalida(leida.actuador);
   const prueba = { actuador: leida.actuador, duracion_s: leida.duracion_s, repeticiones: leida.repeticiones };
   try {
     await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).probarSalida(prueba, clave);
@@ -954,6 +1021,8 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
     if (escrita && datos.get("recordar") === "si") guardarClaveOta(estacion.id, escrita);
     try {
       anotarPruebaSalida(estacion.id, prueba);
+      // Los cambios de la composición de esa salida quedan probados.
+      marcarProbado(estacion.id, prueba.actuador);
     } catch (e) {
       console.error(`[setops] No se ha podido anotar la prueba de salida: ${(e as Error).message}`);
     }

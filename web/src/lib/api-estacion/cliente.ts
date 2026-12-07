@@ -3,7 +3,7 @@
 
 import { normalizarMac, urlBase } from "./direccion";
 import { leerSalidasActivasBajo } from "./ajustes";
-import { esConmutador } from "./composicion";
+import { esConmutador, idSalidaValido } from "./composicion";
 import { CAMPOS_HISTORIAL } from "./historial";
 import {
   CAPACIDAD_REGISTRO,
@@ -37,6 +37,7 @@ import {
   type Pausa,
   type Prueba,
   type RegistroArranques,
+  type SalidaComposicion,
   type SalidaPlaca,
   type SensorPlaca,
   type Servicio,
@@ -187,6 +188,8 @@ function leerActuador(a: Record<string, unknown>, ruta: string): EstadoActuador 
     bloqueo_restante_s: numero(a, "bloqueo_restante_s", ruta),
   };
   if ("potencia_pct" in a) actuador.potencia_pct = numero(a, "potencia_pct", ruta);
+  // Opcional: solo lo mandan los firmwares con la capacidad `salidas_extra`.
+  if ("funcion" in a && a.funcion !== null) actuador.funcion = texto(a, "funcion", ruta);
   // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
   if ("salida" in a && a.salida !== null) {
     const s = objeto(a, "salida", ruta);
@@ -492,6 +495,11 @@ export function comprobarHistorial(v: unknown): HistorialEstacion {
       columna[nombre] = i;
     }
 
+    const conocidas: readonly string[] = CAMPOS_HISTORIAL;
+    const extras = campos.flatMap((nombre: unknown, i): [number, string][] =>
+      typeof nombre === "string" && !conocidas.includes(nombre) && idSalidaValido(nombre) ? [[i, nombre]] : [],
+    );
+
     const filas = campo(v, "muestras", "");
     if (!Array.isArray(filas)) throw new CampoInvalido("muestras no es una lista");
     let anterior_s = -1;
@@ -528,6 +536,13 @@ export function comprobarHistorial(v: unknown): HistorialEstacion {
           calentador: fraccion("calentador"),
         },
       };
+      // Columnas de las salidas añadidas (capacidad `salidas_extra`): las que no son de la web y
+      // tienen nombre de salida. Una que no sea una fracción se ignora, como cualquier columna
+      // desconocida.
+      for (const [i, nombre] of extras) {
+        const valor: unknown = fila[i];
+        if (typeof valor === "number" && valor >= 0 && valor <= 1) (muestra.extras ??= {})[nombre] = valor;
+      }
       if (muestra.uptime_s <= anterior_s) throw new CampoInvalido(`${ruta}.uptime_s no es posterior al de la fila anterior`);
       anterior_s = muestra.uptime_s;
       return muestra;
@@ -642,7 +657,34 @@ function leerSalidaPlaca(s: Record<string, unknown>, ruta: string): SalidaPlaca 
     canal: canal === null ? null : enteroNoNegativo(canal, `${ruta}canal`),
     // Opcional: solo lo mandan los firmwares con la capacidad `composicion`.
     ...("conmutador" in s ? { conmutador: conmutador(s, "conmutador", ruta) } : {}),
+    // Opcional: solo con la capacidad `salidas_extra`.
+    ...("funcion" in s && s.funcion !== null ? { funcion: texto(s, "funcion", ruta) } : {}),
   };
+}
+
+function listaDePines(o: Record<string, unknown>, nombre: string, ruta: string): number[] {
+  const v = campo(o, nombre, ruta);
+  if (!Array.isArray(v)) throw new CampoInvalido(`${ruta}${nombre} no es una lista`);
+  return v.map((p: unknown, i) => pin({ [i]: p }, String(i), `${ruta}${nombre}.`));
+}
+
+/**
+ * Las salidas de un objeto `salidas` (`/api/placa`, `/api/composicion`): las cuatro de siempre,
+ * obligatorias y primero, y detrás las añadidas (capacidad `salidas_extra`) en su orden. Lo
+ * que no tiene id ni forma de salida se ignora, como los actuadores desconocidos del estado.
+ */
+function leerSalidas<T>(salidas: Record<string, unknown>, leer: (s: Record<string, unknown>, ruta: string) => T): Record<string, T> {
+  const leidas: Record<string, T> = {};
+  for (const id of IDS_ACTUADOR) leidas[id] = leer(objeto(salidas, id, "salidas."), `salidas.${id}.`);
+  for (const [id, s] of Object.entries(salidas)) {
+    if (id in leidas || !idSalidaValido(id) || !esObjeto(s)) continue;
+    try {
+      leidas[id] = leer(s, `salidas.${id}.`);
+    } catch (e) {
+      if (!(e instanceof CampoInvalido)) throw e;
+    }
+  }
+  return leidas;
 }
 
 function conmutador(o: Record<string, unknown>, nombre: string, ruta: string) {
@@ -660,24 +702,47 @@ export function comprobarComposicion(v: unknown): ComposicionEstacion {
     if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
     const salidas = objeto(v, "salidas");
     const composicion: ComposicionEstacion = {
-      salidas: Object.fromEntries(
-        IDS_ACTUADOR.map((id) => {
-          const ruta = `salidas.${id}.`;
-          const s = objeto(salidas, id, "salidas.");
-          return [
-            id,
-            {
-              conmutador: conmutador(s, "conmutador", ruta),
-              activo_bajo: booleano(s, "activo_bajo", ruta),
-              admite_pwm: booleano(s, "admite_pwm", ruta),
-              pwm: booleano(s, "pwm", ruta),
-              pin: pin(s, "pin", ruta),
-              instalada: booleano(s, "instalada", ruta),
-            },
-          ];
-        }),
-      ) as ComposicionEstacion["salidas"],
+      salidas: leerSalidas(salidas, (s, ruta): SalidaComposicion => {
+        const salida: SalidaComposicion = {
+          conmutador: conmutador(s, "conmutador", ruta),
+          activo_bajo: booleano(s, "activo_bajo", ruta),
+          admite_pwm: booleano(s, "admite_pwm", ruta),
+          pwm: booleano(s, "pwm", ruta),
+          pin: pin(s, "pin", ruta),
+          instalada: booleano(s, "instalada", ruta),
+        };
+        // Opcionales: los primeros firmwares con la capacidad no los mandan.
+        if ("funcion" in s) salida.funcion = texto(s, "funcion", ruta);
+        if ("fija" in s) salida.fija = booleano(s, "fija", ruta);
+        if ("pin_pulso" in s) salida.pin_pulso = s.pin_pulso === null ? null : pin(s, "pin_pulso", ruta);
+        return salida;
+      }) as ComposicionEstacion["salidas"],
     };
+    if ("sensores" in v) {
+      const sensores = objeto(v, "sensores");
+      composicion.sensores = {
+        deposito: { pin: pin(objeto(sensores, "deposito", "sensores."), "pin", "sensores.deposito.") },
+        sustrato: { pin: pin(objeto(sensores, "sustrato", "sensores."), "pin", "sensores.sustrato.") },
+      };
+    }
+    if ("i2c" in v) {
+      const i2c = objeto(v, "i2c");
+      composicion.i2c = { sda: pin(i2c, "sda", "i2c."), scl: pin(i2c, "scl", "i2c.") };
+    }
+    if ("limites" in v) {
+      const limites = objeto(v, "limites");
+      composicion.limites = {
+        salidas: enteroNoNegativo(campo(limites, "salidas", "limites."), "limites.salidas"),
+        pwm: enteroNoNegativo(campo(limites, "pwm", "limites."), "limites.pwm"),
+      };
+    }
+    if ("funciones" in v) {
+      const funciones = campo(v, "funciones", "");
+      if (!Array.isArray(funciones) || funciones.some((f) => typeof f !== "string")) {
+        throw new CampoInvalido("funciones no es una lista de textos");
+      }
+      composicion.funciones = funciones as string[];
+    }
     if ("reinicio" in v) composicion.reinicio = booleano(v, "reinicio");
     return composicion;
   });
@@ -733,14 +798,21 @@ export function comprobarPlaca(v: unknown): FichaPlaca {
       sensores: Object.fromEntries(
         IDS_SENSOR_PLACA.map((id) => [id, leerSensorPlaca(objeto(sensores, id, "sensores."), `sensores.${id}.`)]),
       ) as FichaPlaca["sensores"],
-      salidas: Object.fromEntries(
-        IDS_ACTUADOR.map((id) => [id, leerSalidaPlaca(objeto(salidas, id, "salidas."), `salidas.${id}.`)]),
-      ) as FichaPlaca["salidas"],
+      salidas: leerSalidas(salidas, leerSalidaPlaca) as FichaPlaca["salidas"],
       pines_reservados: reservados.map((r: unknown, i) => {
         if (!esObjeto(r)) throw new CampoInvalido(`pines_reservados[${i}] no es un objeto`);
         const ruta = `pines_reservados[${i}].`;
         return { pin: pin(r, "pin", ruta), uso: texto(r, "uso", ruta) };
       }),
+      // Opcional: solo con la capacidad `composicion_pines`.
+      ...("pines" in v && v.pines !== null
+        ? {
+            pines: {
+              libres_salida: listaDePines(objeto(v, "pines"), "libres_salida", "pines."),
+              solo_entrada: listaDePines(objeto(v, "pines"), "solo_entrada", "pines."),
+            },
+          }
+        : {}),
     };
   });
 }
@@ -1008,7 +1080,7 @@ export class ClienteEstacion {
    * actualización de la estación (`clave`), tenga o no token.
    */
   async probarSalida(
-    prueba: { actuador: IdActuador; duracion_s: number; repeticiones?: number },
+    prueba: { actuador: string; duracion_s: number; repeticiones?: number },
     clave: string,
   ): Promise<Prueba> {
     if (!apiCompatible(this.versionApi)) {

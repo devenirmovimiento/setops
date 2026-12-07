@@ -888,6 +888,53 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX eventos_ts ON eventos (ts DESC, id DESC);
     `,
   },
+  {
+    id: 38,
+    nombre: "composición de las estaciones: piezas y cambios",
+    sql: `
+      -- Qué pieza del catálogo (src/lib/componentes/catalogo.ts) hay en cada salida o sensor
+      -- de cada estación (src/lib/composicion.ts). Lo que decide el control (función,
+      -- conmutador, polaridad, pin) lo guarda la placa (GET /api/composicion); aquí va solo lo
+      -- que la placa no sabe: el modelo comercial y las notas.
+      CREATE TABLE composicion_piezas (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        -- Id de la salida (atomizador_a, atomizador_c…) o del sensor (sht45, scd40, deposito, sustrato).
+        elemento TEXT NOT NULL,
+        -- 'carga' (lo que enciende la salida), 'conmutador' (lo que la conmuta) o 'sensor'.
+        rol TEXT NOT NULL CHECK (rol IN ('carga', 'conmutador', 'sensor')),
+        -- Id de la pieza en el catálogo; NULL si solo hay modelo o notas.
+        pieza TEXT,
+        -- Marca y modelo, a mano («Noctua NF-A8 PWM»).
+        modelo TEXT,
+        notas TEXT,
+        actualizada_en INTEGER NOT NULL,
+        PRIMARY KEY (estacion_id, elemento, rol)
+      );
+      -- Historial de cambios de la composición: uno por elemento cambiado, con lo de antes y
+      -- lo de después en JSON (NULL si no existía o se quitó).
+      CREATE TABLE composicion_cambios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        ts INTEGER NOT NULL,
+        elemento TEXT NOT NULL,
+        antes TEXT,
+        despues TEXT,
+        -- 'web' (cambiado desde la subsección «Composición») o 'estacion' (visto distinto en la
+        -- placa sin que lo cambiara la web: el portal, otro firmware).
+        origen TEXT NOT NULL CHECK (origen IN ('web', 'estacion')),
+        -- Cuándo se probó la salida tras el cambio (POST /api/prueba); NULL si aún no.
+        probado_en INTEGER
+      );
+      CREATE INDEX composicion_cambios_estacion ON composicion_cambios (estacion_id, ts DESC, id DESC);
+      -- La última composición vista de cada estación (la foto de src/lib/composicion.ts, en
+      -- JSON): con ella se ve si ha cambiado sin pasar por la web.
+      CREATE TABLE composicion_vista (
+        estacion_id INTEGER PRIMARY KEY REFERENCES estaciones(id) ON DELETE CASCADE,
+        foto TEXT NOT NULL,
+        ts INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 /**

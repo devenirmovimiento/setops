@@ -1,9 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import Link from "./enlace";
-import { POTENCIAS_VENTILADOR, VENTILADOR_POTENCIA_MAXIMA_PCT, mismasSalidas } from "@/lib/api-estacion/ajustes";
-import { NOMBRES_CONMUTADOR, admitePwm } from "@/lib/api-estacion/composicion";
+import { POTENCIAS_VENTILADOR, mismasSalidas } from "@/lib/api-estacion/ajustes";
+import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
 import {
   IDS_ACTUADOR,
   NOMBRES_ACTUADOR,
@@ -11,17 +10,6 @@ import {
   type ComposicionEstacion,
   type IdActuador,
 } from "@/lib/api-estacion/tipos";
-import { piezaConmutador } from "@/lib/componentes/catalogo";
-import {
-  elegirOpcion,
-  mismosValores,
-  opcionesDe,
-  salidasSinDeclarar,
-  valoresComposicionDesde,
-  type ValoresComposicion,
-} from "@/lib/composicion-formulario";
-import { rutaSeccion } from "@/lib/secciones-estacion";
-import { enlaceCon } from "@/lib/vista";
 import {
   REFERENCIA_CO2_POR_DEFECTO_PPM,
   TEXTO_RANGO_ALTITUD,
@@ -38,11 +26,9 @@ import { useBaseEditable } from "./usar-base-editable";
 import {
   calibrarCo2,
   cambiarAjustes,
-  cambiarComposicion,
   cambiarPolaridad,
   type EstadoAccionAjustes,
   type EstadoAccionCalibracion,
-  type EstadoAccionComposicion,
   type EstadoAccionPolaridad,
 } from "../estaciones/[id]/acciones";
 import { AyudaTermino } from "./ayuda-termino";
@@ -256,7 +242,7 @@ export function FormularioAjustes({
                   {ventilador.activo_bajo ? " activo a nivel bajo" : ""}
                 </strong>{" "}
                 y solo un MOSFET activo a nivel alto se regula por PWM, así que gira siempre al 100 %. Si lo que lo
-                conmuta es un MOSFET, decláralo en «Qué conmuta cada salida», más abajo.
+                conmuta es un MOSFET, decláralo en la subsección «Composición» de la estación.
               </p>
             ) : null}
           </>
@@ -406,209 +392,6 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
       </div>
 
       <MensajeResultado resultado={resultado} />
-    </form>
-  );
-}
-
-/**
- * Qué conmuta cada salida (`PUT /api/composicion`, capacidad `composicion`): por salida, una
- * pieza del catálogo, que fija el tipo de conmutador y propone la polaridad. Sustituye al
- * formulario de polaridad, que se queda para los firmwares sin la capacidad. Como él, pide
- * confirmar y la contraseña de actualización, y reinicia la estación.
- */
-export function FormularioComposicion({
-  estacionId,
-  composicion,
-  potenciaVentilador,
-}: {
-  estacionId: number;
-  composicion: ComposicionEstacion;
-  /** `ventilador_potencia_pct` de los ajustes, si el firmware lo tiene. */
-  potenciaVentilador?: number;
-}) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionComposicion | null, FormData>(
-    cambiarComposicion,
-    null,
-  );
-  const [confirmado, setConfirmado] = useState(false);
-  const { base, valores, setValores, valoresBase, modificado } = useBaseEditable<ComposicionEstacion, ValoresComposicion>(
-    composicion,
-    resultado ? { marca: resultado.marca, ok: resultado.ok, valor: resultado.composicion ?? null } : null,
-    // Otra composición pide confirmar otra vez.
-    { valoresDe: valoresComposicionDesde, iguales: mismosValores, alConfirmar: () => setConfirmado(false) },
-  );
-
-  // Un <select> controlado vuelve a la opción con la que se cargó al terminar una acción:
-  // tras cada respuesta se le pone la que toca, como al de la potencia del ventilador.
-  const formulario = useRef<HTMLFormElement>(null);
-  const marca = resultado?.marca;
-  useEffect(() => {
-    for (const id of IDS_ACTUADOR) {
-      const selector = formulario.current?.elements.namedItem(`pieza_${id}`);
-      if (selector instanceof HTMLSelectElement) selector.value = valores[id].opcion;
-    }
-  }, [marca, valores]);
-
-  const sinDeclarar = salidasSinDeclarar(base);
-  const ventiladorConPwm = base.salidas.ventilador.conmutador === "mosfet" && base.salidas.ventilador.admite_pwm;
-  const potenciaReducida = potenciaVentilador !== undefined && potenciaVentilador < VENTILADOR_POTENCIA_MAXIMA_PCT;
-  const prueba = enlaceCon(rutaSeccion(estacionId, "prueba"), {}, "prueba");
-
-  return (
-    <form ref={formulario} action={accion} className="formulario-consignas formulario-composicion" data-composicion>
-      <input type="hidden" name="estacion_id" value={estacionId} />
-      <fieldset>
-        <legend>Qué conmuta cada salida</legend>
-        <p className="ayuda">
-          Lo que hay montado entre cada salida de la placa y su carga. La placa no lo puede adivinar: decide si la
-          salida se regula por PWM (solo un MOSFET activo a nivel alto) y con qué nivel del pin se enciende. Elegir
-          una pieza propone su polaridad; cámbiala si tu módulo es distinto (por ejemplo, con un puente H/L).
-        </p>
-        {sinDeclarar.length > 0 ? (
-          <p className="aviso-composicion" role="note" data-sin-declarar>
-            {sinDeclarar.length === 1 ? "La salida " : "Las salidas "}
-            <strong>{sinDeclarar.join(", ")}</strong> no {sinDeclarar.length === 1 ? "tiene" : "tienen"} declarado
-            qué {sinDeclarar.length === 1 ? "la" : "las"} conmuta: {sinDeclarar.length === 1 ? "va" : "van"} todo o
-            nada, sin PWM, y el esquema de la placa {sinDeclarar.length === 1 ? "la dibuja" : "las dibuja"} con un
-            MOSFET. Decláralo aquí.
-          </p>
-        ) : null}
-        {ventiladorConPwm && potenciaReducida ? (
-          <p className="aviso-composicion grave" role="note" data-ventilador-pwm>
-            El ventilador está declarado como <strong>MOSFET</strong> y recibe PWM de 25 kHz al {potenciaVentilador} %.
-            Si en esta caja lo conmuta un <strong>relé</strong> (como el KY-019), decláralo ya: un relé no conmuta a
-            25 kHz y se estropea. Mientras, pon la potencia del ventilador al 100 %.
-          </p>
-        ) : null}
-        <p className="aviso-prueba" role="note">
-          Con un relé, la carga va al borne <strong>NO</strong> (normalmente abierto), nunca al NC. Si lo declarado
-          aquí no coincide con lo montado, una salida puede quedar <strong>encendida cuando el control la quiere
-          apagada</strong>, sin tiempo máximo que la corte: desconecta el calentador y los atomizadores antes de
-          cambiarlo y comprueba cada salida con la prueba de salidas.
-        </p>
-        <div className="salidas-composicion">
-          {IDS_ACTUADOR.map((id) => {
-            const v = valores[id];
-            const guardado = valoresBase[id];
-            const pieza = piezaConmutador(v.opcion);
-            const salida = base.salidas[id];
-            const cambiada = v.conmutador !== guardado.conmutador || v.activoBajo !== guardado.activoBajo;
-            const pwm = admitePwm(v.conmutador, v.activoBajo);
-            return (
-              <div
-                key={id}
-                className={`salida-composicion${cambiada ? " cambiado" : ""}`}
-                data-salida-composicion={id}
-                data-conmutador={v.conmutador}
-              >
-                <div className="campo">
-                  <label htmlFor={`composicion-${id}`}>
-                    {NOMBRES_ACTUADOR[id]} (GPIO {salida.pin}){salida.instalada ? "" : ", sin instalar"}
-                  </label>
-                  <select
-                    id={`composicion-${id}`}
-                    name={`pieza_${id}`}
-                    value={v.opcion}
-                    onChange={(e) => setValores((todos) => ({ ...todos, [id]: elegirOpcion(todos[id], e.target.value) }))}
-                    aria-describedby={`composicion-${id}-ayuda`}
-                  >
-                    {opcionesDe(guardado).map((o) => (
-                      <option key={o.valor} value={o.valor}>
-                        {o.texto}
-                      </option>
-                    ))}
-                  </select>
-                  <input type="hidden" name={`conmutador_${id}`} value={v.conmutador} />
-                  <small id={`composicion-${id}-ayuda`} className="ayuda">
-                    {pieza
-                      ? `${pieza.resumen}. ${pieza.bornes}. ${pieza.alimentacion}.`
-                      : v.conmutador === "sin_declarar"
-                        ? "Sin declarar: va todo o nada y no se regula por PWM."
-                        : `${NOMBRES_CONMUTADOR[v.conmutador]}.`}
-                    {id === "ventilador" ? (pwm ? " Se regula por PWM." : " No se regula por PWM: gira al 100 %.") : ""}
-                  </small>
-                  {pieza ? (
-                    <ul className="notas-pieza ayuda">
-                      {pieza.notas.map((n) => (
-                        <li key={n}>{n}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-                <div className="casilla">
-                  <input
-                    id={`composicion-bajo-${id}`}
-                    type="checkbox"
-                    name={`bajo_${id}`}
-                    checked={v.activoBajo}
-                    onChange={(e) => setValores((todos) => ({ ...todos, [id]: { ...todos[id], activoBajo: e.target.checked } }))}
-                  />
-                  <label htmlFor={`composicion-bajo-${id}`}>Se activa a nivel bajo</label>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {modificado ? (
-          <>
-            <div className="casilla">
-              <input
-                id="composicion-confirmar"
-                type="checkbox"
-                name="confirmar"
-                checked={confirmado}
-                onChange={(e) => setConfirmado(e.target.checked)}
-              />
-              <label htmlFor="composicion-confirmar">
-                He comprobado lo montado en cada salida y las cargas con relé van al borne NO
-              </label>
-            </div>
-            <div className="campos">
-              <div className="campo">
-                <label htmlFor="composicion-clave">Contraseña de actualización de la estación</label>
-                <input
-                  id="composicion-clave"
-                  name="clave"
-                  type="password"
-                  required
-                  minLength={8}
-                  maxLength={64}
-                  autoComplete="off"
-                  disabled={enviando}
-                  aria-describedby="composicion-clave-ayuda"
-                />
-                <small id="composicion-clave-ayuda" className="ayuda">
-                  La que se puso en el portal de configuración de la caja. La web no la guarda.
-                </small>
-              </div>
-            </div>
-          </>
-        ) : null}
-      </fieldset>
-
-      <div className="fila acciones-consignas">
-        <button type="submit" disabled={enviando || !modificado || !confirmado}>
-          {enviando ? "Guardando…" : "Guardar y reiniciar la estación"}
-        </button>
-        <button type="button" className="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
-          Deshacer cambios
-        </button>
-        <span className="ayuda">
-          {modificado
-            ? confirmado
-              ? "Al guardar, la estación se reinicia y deja de responder unos segundos."
-              : "Marca la casilla de confirmación para poder guardar."
-            : "El formulario muestra lo declarado en la estación."}
-        </span>
-      </div>
-
-      <MensajeResultado resultado={resultado}>
-        {resultado?.ok && resultado.reinicio ? (
-          <p className="acciones-fila" data-probar-tras-composicion>
-            <Link href={prueba}>Probar las salidas</Link>
-          </p>
-        ) : null}
-      </MensajeResultado>
     </form>
   );
 }

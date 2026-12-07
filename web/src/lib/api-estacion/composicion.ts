@@ -5,7 +5,24 @@
 // preguntarle, si una salida admite PWM. Si cambia una regla, cambia en los tres sitios.
 
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "./ajustes";
-import { CONMUTADORES, IDS_ACTUADOR, type Conmutador, type DetalleError, type IdActuador } from "./tipos";
+import {
+  CAPACIDADES,
+  CONMUTADORES,
+  FUNCIONES_BASICAS,
+  FUNCIONES_CON_CAPACIDAD,
+  FUNCIONES_FIJAS,
+  FUNCIONES_SALIDA,
+  IDS_ACTUADOR,
+  esIdFijo,
+  type CambioComposicion,
+  type CambioSalidaComposicion,
+  type ComposicionEstacion,
+  type Conmutador,
+  type DetalleError,
+  type FuncionConocida,
+  type FuncionSalida,
+  type IdActuador,
+} from "./tipos";
 
 /** Motivo del firmware para un conmutador que no es ninguno de los conocidos. */
 export const MOTIVO_CONMUTADOR = "debe ser sin_declarar, mosfet, rele o ssr";
@@ -163,4 +180,607 @@ export function cambioDeComposicion(
     if (Object.keys(cambio).length > 0) salidas[id] = cambio;
   }
   return Object.keys(salidas).length > 0 ? { salidas } : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Composición completa (capacidades `composicion_pines` y `salidas_extra`): pines de cada
+// salida y sensor, salidas añadidas con su función. Copia de firmware/lib/setops_core/src/
+// {composicion,funcion,pines}.cpp: mismos límites, mismas reglas y mismos motivos.
+// ---------------------------------------------------------------------------------------------
+
+/** Salidas como mucho, contando las cuatro de siempre (`MAX_SALIDAS`). */
+export const MAX_SALIDAS = 10;
+/** Salidas regulables por PWM como mucho: canales LEDC 0 a 3 (`MAX_PWM`). */
+export const MAX_PWM = 4;
+
+/** GPIO de la ESP32 DevKit de 38 pines que valen para cualquier cosa de la composición. */
+export const PINES_LIBRES = [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33] as const;
+/** De arranque (0, 2, 5, 12, 15), del puerto serie (1, 3) y de la memoria flash (6 a 11). */
+export const PINES_RESERVADOS = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 15] as const;
+/** Solo de entrada y sin resistencias internas. */
+export const PINES_SOLO_ENTRADA = [34, 35, 36, 39] as const;
+/** Emite una señal al arrancar según la bibliografía: un relé en él puede hacer clic (sin confirmar). */
+export const PIN_SENAL_ARRANQUE = 14;
+
+export type TipoPin = "no_existe" | "reservado" | "solo_entrada" | "libre";
+
+export function tipoPin(pin: number): TipoPin {
+  if ((PINES_LIBRES as readonly number[]).includes(pin)) return "libre";
+  if ((PINES_RESERVADOS as readonly number[]).includes(pin)) return "reservado";
+  if ((PINES_SOLO_ENTRADA as readonly number[]).includes(pin)) return "solo_entrada";
+  return "no_existe";
+}
+
+/** El motivo del firmware para un pin que no vale (`pines.cpp`). */
+export function motivoPin(tipo: Exclude<TipoPin, "libre">): string {
+  switch (tipo) {
+    case "no_existe":
+      return "ese GPIO no está en la ESP32 DevKit de 38 pines";
+    case "reservado":
+      return "es un pin reservado de la placa (arranque, puerto serie o memoria flash): 0, 1, 2, 3, 5, 6 a 11, 12 y 15 no se usan";
+    case "solo_entrada":
+      return "los GPIO 34 a 39 son solo de entrada y no tienen resistencias internas: no valen para una salida, el flotador, la sonda ni el bus I2C";
+  }
+}
+
+/** Nombres que ya usa la API y no pueden ser el id de una salida añadida (`IDS_PROHIBIDOS`). */
+export const IDS_PROHIBIDOS = [
+  "sht45",
+  "scd40",
+  "bus",
+  "deposito",
+  "sustrato",
+  "composicion",
+  "hora",
+  "rellenado",
+  "uptime_s",
+  "temperatura_c",
+  "humedad_pct",
+  "co2_ppm",
+] as const;
+
+export const MOTIVO_ID =
+  "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin repetir el de otra " +
+  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, composicion, hora, rellenado ni " +
+  "las columnas del historial)";
+
+const FORMA_ID = /^[a-z][a-z0-9_]{1,15}$/;
+
+/** Si `id` vale para una salida añadida (`id_salida_valido`). */
+export function idSalidaValido(id: string): boolean {
+  return FORMA_ID.test(id) && !esIdFijo(id) && !(IDS_PROHIBIDOS as readonly string[]).includes(id);
+}
+
+export function esFuncionConocida(v: unknown): v is FuncionConocida {
+  return typeof v === "string" && (FUNCIONES_SALIDA as readonly string[]).includes(v);
+}
+
+/** La función de una salida: la que diga, o la de siempre de su id; `null` si no se sabe. */
+export function funcionDe(id: string, funcion?: FuncionSalida | null): FuncionSalida | null {
+  if (funcion) return funcion;
+  return esIdFijo(id) ? FUNCIONES_FIJAS[id] : null;
+}
+
+/**
+ * Las funciones con las que se pueden crear salidas en una estación: las que diga su
+ * `GET /api/composicion` (`funciones`), y si no lo dice, las básicas con la capacidad
+ * `salidas_extra` y cada una de las nuevas con su capacidad. Sin `salidas_extra`, ninguna.
+ */
+export function funcionesDisponibles(
+  capacidades: readonly string[] | null | undefined,
+  composicion?: Pick<ComposicionEstacion, "funciones"> | null,
+): FuncionConocida[] {
+  const caps = capacidades ?? [];
+  if (!caps.includes(CAPACIDADES.salidas_extra)) return [];
+  if (composicion?.funciones) return FUNCIONES_SALIDA.filter((f) => composicion.funciones!.includes(f));
+  return [...FUNCIONES_BASICAS, ...FUNCIONES_CON_CAPACIDAD.filter((f) => caps.includes(f))];
+}
+
+/** Segundos que admite una prueba de una salida de esa función (`prueba_maxima_funcion_s`). */
+export function pruebaMaximaFuncion_s(funcion: FuncionSalida | null): number {
+  return funcion === "extraccion" || funcion === "recirculacion" || funcion === "luz" ? 10 : 5;
+}
+
+/** Una salida del modelo completo. */
+export interface SalidaModelo {
+  id: string;
+  funcion: FuncionSalida;
+  conmutador: Conmutador;
+  activoBajo: boolean;
+  pin: number;
+  /** Solo las de humedad; `null` sin pulso. */
+  pinPulso: number | null;
+  instalada: boolean;
+}
+
+/** La composición entera, como la guarda el firmware: las cuatro de siempre primero. */
+export interface ModeloComposicion {
+  salidas: SalidaModelo[];
+  deposito: number;
+  sustrato: number;
+  sda: number;
+  scl: number;
+}
+
+/** Pines de fábrica (`firmware/include/config.h`, `PinesFabrica`). */
+export const PINES_FABRICA = {
+  atomizador_a: 25,
+  atomizador_b: 26,
+  ventilador: 27,
+  calentador: 33,
+  deposito: 32,
+  sustrato: 4,
+  sda: 21,
+  scl: 22,
+} as const;
+
+/** La composición de fábrica: las cuatro de siempre sin declarar en sus pines, sin añadidas. */
+export function modeloDeFabrica(conmutadores?: Partial<Record<IdActuador, Conmutador>>, activasBajo: readonly IdActuador[] = []): ModeloComposicion {
+  return {
+    salidas: IDS_ACTUADOR.map((id) => ({
+      id,
+      funcion: FUNCIONES_FIJAS[id],
+      conmutador: conmutadores?.[id] ?? "sin_declarar",
+      activoBajo: activasBajo.includes(id),
+      pin: PINES_FABRICA[id],
+      pinPulso: null,
+      instalada: true,
+    })),
+    deposito: PINES_FABRICA.deposito,
+    sustrato: PINES_FABRICA.sustrato,
+    sda: PINES_FABRICA.sda,
+    scl: PINES_FABRICA.scl,
+  };
+}
+
+/** El modelo de lo que dice `GET /api/composicion`; lo que no trae (firmware de la fase 1), de fábrica. */
+export function modeloDeEstacion(c: ComposicionEstacion): ModeloComposicion {
+  return {
+    salidas: Object.entries(c.salidas).map(([id, s]) => ({
+      id,
+      funcion: funcionDe(id, s.funcion) ?? "humedad",
+      conmutador: s.conmutador,
+      activoBajo: s.activo_bajo,
+      pin: s.pin,
+      pinPulso: s.pin_pulso ?? null,
+      instalada: s.instalada,
+    })),
+    deposito: c.sensores?.deposito.pin ?? PINES_FABRICA.deposito,
+    sustrato: c.sensores?.sustrato.pin ?? PINES_FABRICA.sustrato,
+    sda: c.i2c?.sda ?? PINES_FABRICA.sda,
+    scl: c.i2c?.scl ?? PINES_FABRICA.scl,
+  };
+}
+
+/** Un pin que usa la composición, con el campo de la API que lo pone (para el error). */
+export interface UsoPin {
+  campo: string;
+  pin: number;
+}
+
+/** Los pines que usa la composición, en el orden del firmware (`usos_pin`). */
+export function usosPin(m: ModeloComposicion): UsoPin[] {
+  const usos: UsoPin[] = [];
+  for (const s of m.salidas) {
+    usos.push({ campo: `salidas.${s.id}.pin`, pin: s.pin });
+    if (s.pinPulso !== null) usos.push({ campo: `salidas.${s.id}.pin_pulso`, pin: s.pinPulso });
+  }
+  usos.push({ campo: "sensores.deposito.pin", pin: m.deposito });
+  usos.push({ campo: "sensores.sustrato.pin", pin: m.sustrato });
+  usos.push({ campo: "i2c.sda", pin: m.sda });
+  usos.push({ campo: "i2c.scl", pin: m.scl });
+  return usos;
+}
+
+/** Todos tienen que ser libres y distintos (`validar_usos_pin`). */
+export function validarUsosPin(usos: readonly UsoPin[]): DetalleError[] {
+  const errores: DetalleError[] = [];
+  usos.forEach((uso, i) => {
+    const tipo = tipoPin(uso.pin);
+    if (tipo !== "libre") {
+      errores.push({ campo: uso.campo, motivo: motivoPin(tipo) });
+      return;
+    }
+    const antes = usos.slice(0, i).find((u) => u.pin === uso.pin);
+    if (antes) errores.push({ campo: uso.campo, motivo: `el GPIO ${uso.pin} ya lo usa ${antes.campo}` });
+  });
+  return errores;
+}
+
+/** Los pines libres que no usa la composición, de menor a mayor (`pines_libres`). */
+export function pinesLibres(m: ModeloComposicion, salvo?: readonly number[]): number[] {
+  const usados = new Set(usosPin(m).map((u) => u.pin));
+  for (const p of salvo ?? []) usados.delete(p);
+  return PINES_LIBRES.filter((p) => !usados.has(p));
+}
+
+/** Si la salida se regularía por PWM: de extracción y con un conmutador que lo admite. */
+export function salidaConPwm(s: Pick<SalidaModelo, "funcion" | "conmutador" | "activoBajo">): boolean {
+  return s.funcion === "extraccion" && admitePwm(s.conmutador, s.activoBajo);
+}
+
+export function contarPwm(m: ModeloComposicion): number {
+  return m.salidas.filter(salidaConPwm).length;
+}
+
+function motivoFuncionPosterior(funcion: string): string {
+  return `las salidas de ${funcion} llegan en una versión posterior del firmware`;
+}
+
+/**
+ * Lo que no puede pasar nunca (`validar_composicion`): las cuatro de siempre primero y con su
+ * función, ids válidos y sin repetir, funciones que la estación controla, pulso solo en las de
+ * humedad y pines válidos sin repetir.
+ */
+export function validarModelo(m: ModeloComposicion, funciones: readonly string[] = FUNCIONES_BASICAS): DetalleError[] {
+  const errores: DetalleError[] = [];
+  if (m.salidas.length < IDS_ACTUADOR.length || m.salidas.length > MAX_SALIDAS) {
+    return [{ campo: "salidas", motivo: `debe haber entre ${IDS_ACTUADOR.length} y ${MAX_SALIDAS} salidas` }];
+  }
+  m.salidas.forEach((s, i) => {
+    const campo = `salidas.${s.id}`;
+    if (i < IDS_ACTUADOR.length) {
+      if (s.id !== IDS_ACTUADOR[i] || s.funcion !== FUNCIONES_FIJAS[IDS_ACTUADOR[i]]) {
+        errores.push({ campo, motivo: "las cuatro salidas de siempre van primero y con su función" });
+      }
+    } else {
+      if (!idSalidaValido(s.id)) errores.push({ campo, motivo: MOTIVO_ID });
+      if (m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.id === s.id)) errores.push({ campo, motivo: "id repetido" });
+      if (!funciones.includes(s.funcion)) errores.push({ campo: `${campo}.funcion`, motivo: motivoFuncionPosterior(s.funcion) });
+    }
+    if (s.pinPulso !== null && s.funcion !== "humedad") {
+      errores.push({ campo: `${campo}.pin_pulso`, motivo: "solo lo llevan las salidas de humedad" });
+    }
+  });
+  errores.push(...validarUsosPin(usosPin(m)));
+  return errores;
+}
+
+/** Qué partes del `PUT` admite la estación, según sus capacidades. */
+export interface AlcanceComposicion {
+  /** Capacidad `composicion_pines`. */
+  pines: boolean;
+  /** Capacidad `salidas_extra`. */
+  extras: boolean;
+  /** Funciones con las que se pueden crear salidas. */
+  funciones: readonly string[];
+}
+
+export const ALCANCE_COMPLETO: AlcanceComposicion = { pines: true, extras: true, funciones: FUNCIONES_BASICAS };
+
+export type ResultadoModelo = { ok: true; modelo: ModeloComposicion } | { ok: false; detalles: DetalleError[] };
+
+function esObjetoPlano(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function leerPinApi(v: unknown, ruta: string, admiteNull: boolean, errores: DetalleError[]): number | null | undefined {
+  if (admiteNull && v === null) return null;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 39) {
+    errores.push({ campo: ruta, motivo: admiteNull ? "debe ser un GPIO (0 a 39) o null" : "debe ser un GPIO (0 a 39)" });
+    return undefined;
+  }
+  return v;
+}
+
+/**
+ * Combina un `PUT /api/composicion` con lo actual, como `combinar_composicion` del firmware.
+ * Todo o nada, con los mismos motivos. Con `alcance` se imita un firmware sin
+ * `composicion_pines` (rechaza `pin`, `pin_pulso`, `sensores` e `i2c` como desconocidos) o sin
+ * `salidas_extra` (rechaza ids nuevos, `null`, `funcion` e `instalada`).
+ */
+export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcance: AlcanceComposicion = ALCANCE_COMPLETO): ResultadoModelo {
+  if (!esObjetoPlano(cuerpo)) return { ok: false, detalles: [{ campo: "", motivo: "el cuerpo debe ser un objeto" }] };
+  const errores: DetalleError[] = [];
+  const nueva: ModeloComposicion = { ...actual, salidas: actual.salidas.map((s) => ({ ...s })) };
+  const grupos = alcance.pines ? ["salidas", "sensores", "i2c"] : ["salidas"];
+  let hayAlgo = false;
+  for (const clave of Object.keys(cuerpo)) {
+    if (grupos.includes(clave)) hayAlgo = true;
+    else errores.push({ campo: clave, motivo: "campo desconocido" });
+  }
+  if (!hayAlgo) errores.push({ campo: "salidas", motivo: "falta: un objeto con lo que cambia (salidas, sensores o i2c)" });
+
+  const salidas = cuerpo.salidas;
+  if (salidas !== undefined && salidas !== null && !esObjetoPlano(salidas)) {
+    errores.push({ campo: "salidas", motivo: "debe ser un objeto" });
+  } else if (esObjetoPlano(salidas)) {
+    for (const [id, datos] of Object.entries(salidas)) {
+      const campo = `salidas.${id}`;
+      let i = nueva.salidas.findIndex((s) => s.id === id);
+      if (datos === null && alcance.extras) {
+        if (i < 0) errores.push({ campo, motivo: "salida desconocida" });
+        else if (i < IDS_ACTUADOR.length) errores.push({ campo, motivo: "las cuatro salidas de siempre no se quitan" });
+        else nueva.salidas.splice(i, 1);
+        continue;
+      }
+      if (!esObjetoPlano(datos)) {
+        errores.push({ campo, motivo: alcance.extras ? "debe ser un objeto, o null para quitar una salida añadida" : "debe ser un objeto" });
+        continue;
+      }
+      const esNueva = i < 0;
+      if (esNueva) {
+        if (!alcance.extras) {
+          errores.push({ campo, motivo: "salida desconocida" });
+          continue;
+        }
+        if (!idSalidaValido(id)) {
+          errores.push({ campo, motivo: `salida desconocida; el id de una salida nueva ${MOTIVO_ID}` });
+          continue;
+        }
+        if (nueva.salidas.length >= MAX_SALIDAS) {
+          errores.push({ campo, motivo: `no caben más salidas: como mucho ${MAX_SALIDAS}` });
+          continue;
+        }
+        nueva.salidas.push({ id, funcion: "humedad", conmutador: "sin_declarar", activoBajo: false, pin: -1, pinPulso: null, instalada: true });
+        i = nueva.salidas.length - 1;
+      }
+      const s = nueva.salidas[i];
+      const fija = i < IDS_ACTUADOR.length;
+      let hayFuncion = false;
+      let hayPin = false;
+      for (const [nombre, valor] of Object.entries(datos)) {
+        const ruta = `${campo}.${nombre}`;
+        if (nombre === "conmutador") {
+          if (esConmutador(valor)) s.conmutador = valor;
+          else errores.push({ campo: ruta, motivo: MOTIVO_CONMUTADOR });
+        } else if (nombre === "activo_bajo") {
+          if (typeof valor !== "boolean") errores.push({ campo: ruta, motivo: "debe ser true o false" });
+          else s.activoBajo = valor;
+        } else if (nombre === "pin" && alcance.pines) {
+          hayPin = true;
+          const p = leerPinApi(valor, ruta, false, errores);
+          if (typeof p === "number") s.pin = p;
+        } else if (nombre === "pin_pulso" && alcance.pines) {
+          const p = leerPinApi(valor, ruta, true, errores);
+          if (p !== undefined) s.pinPulso = p;
+        } else if (nombre === "funcion" && alcance.extras) {
+          hayFuncion = true;
+          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion o calor" });
+          else if (!esNueva && valor !== s.funcion) {
+            errores.push({ campo: ruta, motivo: "la función de una salida no cambia: quítala y crea otra" });
+          } else if (!alcance.funciones.includes(valor)) errores.push({ campo: ruta, motivo: motivoFuncionPosterior(valor) });
+          else s.funcion = valor;
+        } else if (nombre === "instalada" && alcance.extras) {
+          if (fija) {
+            errores.push({
+              campo: ruta,
+              motivo: id === "calentador" ? "se cambia con calentador_instalado en /api/ajustes" : "las cuatro salidas de siempre están siempre instaladas",
+            });
+          } else if (typeof valor !== "boolean") errores.push({ campo: ruta, motivo: "debe ser true o false" });
+          else s.instalada = valor;
+        } else {
+          errores.push({ campo: ruta, motivo: "campo desconocido" });
+        }
+      }
+      if (esNueva && !hayFuncion) errores.push({ campo: `${campo}.funcion`, motivo: "falta" });
+      if (esNueva && !hayPin) errores.push({ campo: `${campo}.pin`, motivo: "falta" });
+    }
+  }
+
+  if (alcance.pines && cuerpo.sensores !== undefined && cuerpo.sensores !== null) {
+    if (!esObjetoPlano(cuerpo.sensores)) errores.push({ campo: "sensores", motivo: "debe ser un objeto" });
+    else {
+      for (const [nombre, datos] of Object.entries(cuerpo.sensores)) {
+        const campo = `sensores.${nombre}`;
+        if (nombre !== "deposito" && nombre !== "sustrato") {
+          errores.push({ campo, motivo: "sensor desconocido: deposito o sustrato" });
+          continue;
+        }
+        if (!esObjetoPlano(datos)) {
+          errores.push({ campo, motivo: "debe ser un objeto" });
+          continue;
+        }
+        for (const [dato, valor] of Object.entries(datos)) {
+          const ruta = `${campo}.${dato}`;
+          if (dato !== "pin") {
+            errores.push({ campo: ruta, motivo: "campo desconocido" });
+            continue;
+          }
+          const p = leerPinApi(valor, ruta, false, errores);
+          if (typeof p === "number") nueva[nombre] = p;
+        }
+      }
+    }
+  }
+  if (alcance.pines && cuerpo.i2c !== undefined && cuerpo.i2c !== null) {
+    if (!esObjetoPlano(cuerpo.i2c)) errores.push({ campo: "i2c", motivo: "debe ser un objeto" });
+    else {
+      for (const [nombre, valor] of Object.entries(cuerpo.i2c)) {
+        const ruta = `i2c.${nombre}`;
+        if (nombre !== "sda" && nombre !== "scl") {
+          errores.push({ campo: ruta, motivo: "campo desconocido" });
+          continue;
+        }
+        const p = leerPinApi(valor, ruta, false, errores);
+        if (typeof p === "number") nueva[nombre] = p;
+      }
+    }
+  }
+
+  // Lo de conjunto solo si cada dato vale: si no, saldrían errores repetidos o engañosos.
+  if (errores.length === 0) {
+    errores.push(...validarModelo(nueva, alcance.funciones));
+    if (contarPwm(nueva) > MAX_PWM) {
+      errores.push({
+        campo: "salidas",
+        motivo: `como mucho ${MAX_PWM} salidas regulables por PWM (MOSFET de extracción activos a nivel alto)`,
+      });
+    }
+  }
+  return errores.length > 0 ? { ok: false, detalles: errores } : { ok: true, modelo: nueva };
+}
+
+function mismaSalida(a: SalidaModelo, b: SalidaModelo): boolean {
+  return (
+    a.id === b.id &&
+    a.funcion === b.funcion &&
+    a.conmutador === b.conmutador &&
+    a.activoBajo === b.activoBajo &&
+    a.pin === b.pin &&
+    a.pinPulso === b.pinPulso &&
+    a.instalada === b.instalada
+  );
+}
+
+export function mismoModelo(a: ModeloComposicion, b: ModeloComposicion): boolean {
+  return (
+    a.salidas.length === b.salidas.length &&
+    a.salidas.every((s, i) => mismaSalida(s, b.salidas[i])) &&
+    a.deposito === b.deposito &&
+    a.sustrato === b.sustrato &&
+    a.sda === b.sda &&
+    a.scl === b.scl
+  );
+}
+
+/**
+ * El cuerpo mínimo de `PUT /api/composicion` para pasar de `actual` a `deseado`: las salidas
+ * que cambian con sus campos que cambian, las nuevas con todo lo que no es de fábrica (y su
+ * `funcion` y `pin`), las que desaparecen a `null`, y los pines de los sensores que cambian.
+ * `null` si no cambia nada. El orden de las añadidas no se puede cambiar: una nueva va detrás.
+ */
+export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposicion): CambioComposicion | null {
+  const salidas: Record<string, CambioSalidaComposicion | null> = {};
+  for (const s of actual.salidas) {
+    if (!deseado.salidas.some((d) => d.id === s.id)) salidas[s.id] = null;
+  }
+  for (const d of deseado.salidas) {
+    const a = actual.salidas.find((s) => s.id === d.id);
+    const fija = esIdFijo(d.id);
+    const cambio: CambioSalidaComposicion = {};
+    if (!a) {
+      cambio.funcion = d.funcion;
+      cambio.pin = d.pin;
+      if (d.conmutador !== "sin_declarar") cambio.conmutador = d.conmutador;
+      if (d.activoBajo) cambio.activo_bajo = true;
+      if (d.pinPulso !== null) cambio.pin_pulso = d.pinPulso;
+      if (!d.instalada) cambio.instalada = false;
+    } else {
+      if (a.conmutador !== d.conmutador) cambio.conmutador = d.conmutador;
+      if (a.activoBajo !== d.activoBajo) cambio.activo_bajo = d.activoBajo;
+      if (a.pin !== d.pin) cambio.pin = d.pin;
+      if (a.pinPulso !== d.pinPulso) cambio.pin_pulso = d.pinPulso;
+      if (!fija && a.instalada !== d.instalada) cambio.instalada = d.instalada;
+    }
+    if (Object.keys(cambio).length > 0) salidas[d.id] = cambio;
+  }
+  const cuerpo: CambioComposicion = {};
+  if (Object.keys(salidas).length > 0) cuerpo.salidas = salidas;
+  const sensores: NonNullable<CambioComposicion["sensores"]> = {};
+  if (actual.deposito !== deseado.deposito) sensores.deposito = { pin: deseado.deposito };
+  if (actual.sustrato !== deseado.sustrato) sensores.sustrato = { pin: deseado.sustrato };
+  if (Object.keys(sensores).length > 0) cuerpo.sensores = sensores;
+  const i2c: NonNullable<CambioComposicion["i2c"]> = {};
+  if (actual.sda !== deseado.sda) i2c.sda = deseado.sda;
+  if (actual.scl !== deseado.scl) i2c.scl = deseado.scl;
+  if (Object.keys(i2c).length > 0) cuerpo.i2c = i2c;
+  return Object.keys(cuerpo).length > 0 ? cuerpo : null;
+}
+
+/**
+ * `GET /api/composicion` de un modelo (lo usa el simulador). `pwmEnPines` dice qué salidas se
+ * regulan ahora mismo (lo configurado al arrancar); `instaladaFija` la del calentador.
+ */
+export function modeloAJson(
+  m: ModeloComposicion,
+  pwmEnPines: (id: string) => boolean,
+  calentadorInstalado: boolean,
+  funciones: readonly string[] = FUNCIONES_BASICAS,
+): ComposicionEstacion {
+  const salidas = {} as ComposicionEstacion["salidas"];
+  m.salidas.forEach((s, i) => {
+    const fija = i < IDS_ACTUADOR.length;
+    salidas[s.id] = {
+      conmutador: s.conmutador,
+      activo_bajo: s.activoBajo,
+      admite_pwm: admitePwm(s.conmutador, s.activoBajo),
+      pwm: pwmEnPines(s.id),
+      pin: s.pin,
+      instalada: s.id === "calentador" ? calentadorInstalado : fija ? true : s.instalada,
+      funcion: s.funcion,
+      fija,
+      ...(s.funcion === "humedad" ? { pin_pulso: s.pinPulso } : {}),
+    };
+  });
+  return {
+    salidas,
+    sensores: { deposito: { pin: m.deposito }, sustrato: { pin: m.sustrato } },
+    i2c: { sda: m.sda, scl: m.scl },
+    limites: { salidas: MAX_SALIDAS, pwm: MAX_PWM },
+    funciones: [...funciones],
+  };
+}
+
+/** Lo que se guarda en la NVS (`{"v":2,…}`, `serializar_composicion`) y en el archivo del simulador. */
+export function modeloParaGuardar(m: ModeloComposicion) {
+  const fijas = m.salidas.slice(0, IDS_ACTUADOR.length);
+  return {
+    v: 2 as const,
+    conmutadores: Object.fromEntries(fijas.map((s) => [s.id, s.conmutador])),
+    fijas: Object.fromEntries(fijas.map((s) => [s.id, { pin: s.pin, pulso: s.pinPulso ?? -1 }])),
+    extras: m.salidas.slice(IDS_ACTUADOR.length).map((s) => ({
+      id: s.id,
+      funcion: s.funcion,
+      conmutador: s.conmutador,
+      activo_bajo: s.activoBajo,
+      pin: s.pin,
+      pulso: s.pinPulso ?? -1,
+      instalada: s.instalada,
+    })),
+    sensores: { deposito: m.deposito, sustrato: m.sustrato, sda: m.sda, scl: m.scl },
+  };
+}
+
+/**
+ * Lee la composición guardada: la `v:1` (solo conmutadores, pines de fábrica) o la `v:2`.
+ * `null` si no se entiende o no pasa `validarModelo` (como `composicion_desde_texto`). La
+ * polaridad de las cuatro de siempre no está aquí: es `activasBajo`.
+ */
+export function leerModeloGuardado(v: unknown, activasBajo: readonly IdActuador[] = []): ModeloComposicion | null {
+  const conmutadores = leerComposicionGuardada(v);
+  if (!conmutadores) return null;
+  const m = modeloDeFabrica(conmutadores, activasBajo);
+  const o = v as Record<string, unknown>;
+  const entero = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x);
+  if (esObjetoPlano(o.fijas)) {
+    for (const s of m.salidas) {
+      const f = o.fijas[s.id];
+      if (!esObjetoPlano(f)) continue;
+      if (f.pin !== undefined) {
+        if (!entero(f.pin)) return null;
+        s.pin = f.pin;
+      }
+      if (f.pulso !== undefined) {
+        if (!entero(f.pulso)) return null;
+        s.pinPulso = f.pulso < 0 ? null : f.pulso;
+      }
+    }
+  }
+  if (Array.isArray(o.extras)) {
+    for (const e of o.extras) {
+      if (!esObjetoPlano(e) || typeof e.id !== "string" || !esFuncionConocida(e.funcion) || !esConmutador(e.conmutador)) return null;
+      if (typeof e.activo_bajo !== "boolean" || typeof e.instalada !== "boolean" || !entero(e.pin)) return null;
+      const pulso = e.pulso === undefined || e.pulso === null ? -1 : e.pulso;
+      if (!entero(pulso)) return null;
+      m.salidas.push({
+        id: e.id,
+        funcion: e.funcion,
+        conmutador: e.conmutador,
+        activoBajo: e.activo_bajo,
+        pin: e.pin,
+        pinPulso: pulso < 0 ? null : pulso,
+        instalada: e.instalada,
+      });
+    }
+  }
+  if (esObjetoPlano(o.sensores)) {
+    for (const k of ["deposito", "sustrato", "sda", "scl"] as const) {
+      const p = o.sensores[k];
+      if (p === undefined) continue;
+      if (!entero(p)) return null;
+      m[k] = p;
+    }
+  }
+  return validarModelo(m).length === 0 ? m : null;
 }

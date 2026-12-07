@@ -21,7 +21,8 @@ import {
   type AvisoPlaca,
   type DatosPlaca,
 } from "@/lib/placas";
-import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
+import { rutaPagina, rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
+import { NOMBRES_FUNCION, esIdFijo, type FuncionConocida } from "@/lib/api-estacion/tipos";
 import { enlaceCon, type Vista } from "@/lib/vista";
 
 export { rutaPlaca };
@@ -488,6 +489,8 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
   const prueba = enlaceCon(rutaSeccion(estacion.id, "prueba"), {}, "prueba");
   // Solo los firmwares con la capacidad `composicion` dicen qué conmuta cada salida.
   const conConmutador = datos.salidas.some((s) => s.conmutador !== null);
+  // Con salidas añadidas (capacidad `salidas_extra`), qué hace cada una.
+  const conFuncion = datos.salidas.some((s) => !esIdFijo(s.id));
   return (
     <Seccion
       id="salidas"
@@ -502,7 +505,9 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
         <Ayuda larga vista={vista}>
           El pin de cada actuador y cómo lo maneja la placa: qué lo conmuta (un MOSFET, un módulo de relé o un relé de
           estado sólido) y con qué nivel del pin se enciende. Solo un MOSFET activo a nivel alto se regula por PWM.
-          Para comprobar el cableado encendiendo cada una unos segundos está «Probar las salidas».
+          Para comprobar el cableado encendiendo cada una unos segundos está «Probar las salidas»; para cambiar qué
+          lleva cada una, sus pines o añadir salidas, la{" "}
+          <Link href={rutaPagina(estacion.id, "composicion")}>composición de la estación</Link>.
         </Ayuda>
       }
     >
@@ -521,6 +526,7 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
           <thead>
             <tr>
               <th scope="col">Salida</th>
+              {conFuncion ? <th scope="col">Función</th> : null}
               <th scope="col">Pin</th>
               {conConmutador ? <th scope="col">Conmutador</th> : null}
               {profundo ? <th scope="col">Polaridad</th> : null}
@@ -534,6 +540,11 @@ export function BloqueSalidas({ datos, vista, zona }: { datos: DatosPlaca; vista
             {datos.salidas.map((s) => (
               <tr key={s.id} data-salida={s.id} data-motivo={s.motivo ?? undefined} className={s.tono ? CLASE_TONO[s.tono] || undefined : undefined}>
                 <th scope="row">{s.nombre}</th>
+                {conFuncion ? (
+                  <td data-funcion={s.funcion ?? undefined}>
+                    {s.funcion ? (NOMBRES_FUNCION[s.funcion as FuncionConocida] ?? s.funcion) : "—"}
+                  </td>
+                ) : null}
                 <td className="sin-partir">{s.pin === null ? "—" : `GPIO ${s.pin}`}</td>
                 {conConmutador ? (
                   <td className="sin-partir" data-conmutador={s.conmutador ?? undefined}>

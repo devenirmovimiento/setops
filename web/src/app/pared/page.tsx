@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { alertasActivas } from "@/lib/alertas";
-import { NOMBRES_ACTUADOR, depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { nombreSalida, depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import { listarEstaciones, type Estacion } from "@/lib/estaciones";
 import { progresoFase, proximosPasos } from "@/lib/panel-cultivos";
@@ -88,7 +88,7 @@ function Medidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Con
 function Salidas({ estado }: { estado: EstadoEstacion }) {
   const encendidas = Object.entries(estado.actuadores)
     .filter(([, a]) => a.instalado && a.encendido)
-    .map(([id, a]) => `${NOMBRES_ACTUADOR[id] ?? id}${a.potencia_pct !== undefined ? ` al ${a.potencia_pct} %` : ""}`);
+    .map(([id, a]) => `${nombreSalida(id)}${a.potencia_pct !== undefined ? ` al ${a.potencia_pct} %` : ""}`);
   return (
     <p className="pared-salidas" data-salidas={encendidas.length}>
       <span className="pared-etiqueta">Encendido:</span> {encendidas.length > 0 ? encendidas.join(", ") : "nada"}

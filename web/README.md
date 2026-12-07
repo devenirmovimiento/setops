@@ -80,6 +80,12 @@ usa la imagen Docker; `SETOPS_DB` manda si están las dos. Un `DATABASE_URL` de 
 Las migraciones están en `src/lib/db/migraciones.ts`. Para cambiar el esquema se añade
 una al final con el siguiente número; las ya publicadas no se tocan.
 
+La 38 guarda la **composición** de cada estación que la placa no sabe (`src/lib/composicion.ts`):
+`composicion_piezas` (qué pieza del catálogo hay en cada salida o sensor, con su rol —carga,
+conmutador o sensor—, modelo y notas), `composicion_cambios` (historial: fecha, elemento,
+antes y después en JSON, origen `web` o `estacion` y `probado_en`) y `composicion_vista` (la
+última composición vista de cada estación, para notar los cambios que no pasan por la web).
+
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, enlazada desde «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
 **anotaciones del diario** (con sus fotos) y los **cambios de fase que se cancelan** desde
@@ -723,7 +729,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 
 | Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
-| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#nombre`, `#token`, `#instalacion`, `#plazas`, `#quitar`), **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) y **Placa** (`/placas/<id>`, la ficha entera) |
+| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#nombre`, `#token`, `#instalacion`, `#plazas`, `#quitar`), **Composición** (`/composicion`: `#piezas`, las salidas y los sensores con su pieza, su pin y lo que los conmuta, y el formulario para cambiarlos; `#cambios`, su historial), **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) y **Placa** (`/placas/<id>`, la ficha entera) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar y el CSV), **Diario**, **Comparar** y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes** | Integraciones, Papelera, Cableado, Novedades, Ayuda y Componentes |
@@ -733,7 +739,7 @@ Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_E
 `SECCIONES_CULTIVO`, con `PAGINAS_ESTACION`/`PAGINAS_CULTIVO` y `pestanasEstacion`/
 `pestanasCultivo`); las de Cultivos y Sistema, de `src/lib/secciones-web.ts`.
 `tests/secciones.test.ts` pinta cada subsección de una estación y de un cultivo con los
-cargadores caros vigilados (`ajustesDelPanel`, `listarPerfiles`, `climaCultivoEnCache`…):
+cargadores caros vigilados (`ajustesDelPanel`, `placaDeLaEstacion`, `listarPerfiles`, `climaCultivoEnCache`…):
 la del día a día no llama a ninguno, y cada uno solo se llama en su subsección.
 
 **Una subsección nueva** se añade a su lista (o a `secciones-web.ts`) y la página pone
@@ -1258,21 +1264,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Cómo calibrar, paso a paso» hasta que se va a calibrar; detalle en
   `docs/hardware.md`, «Altitud y calibración del CO₂»), pide la referencia en ppm (420
   por defecto, de 400 a 2000) y no envía nada sin marcar la casilla de confirmación. Los
-  Con la capacidad `composicion` (firmware 0.21.0) ese bloque es **«Qué conmuta cada
-  salida»** (`FormularioComposicion`, `src/lib/composicion-formulario.ts`): por salida, una
-  pieza del catálogo de conmutadores (`src/lib/componentes/catalogo.ts`: módulo MOSFET de
-  nivel lógico, relé KY-019, relé de un canal activo a nivel bajo y SSR de continua, con sus
-  bornes, su alimentación y sus notas de montaje) o «Sin declarar»; la pieza fija el
-  `conmutador` y propone la polaridad, que se puede corregir con la casilla «Se activa a nivel
-  bajo». Se lee en la misma caché de un minuto que los ajustes (`GET /api/composicion`) y se
-  guarda con `PUT /api/composicion`, mandando solo lo que cambia, con la misma casilla de
-  confirmación, la contraseña de actualización y el reinicio que la polaridad; tras guardar
-  sale el enlace a «Probar las salidas» y el cambio queda como evento `ajustes`. Mientras
-  haya salidas instaladas sin declarar hay un aviso, y uno grave si el ventilador está
-  declarado como MOSFET y recibe PWM por debajo del 100 % (un KY-019 no aguanta 25 kHz). En
-  «Instalación», «Potencia del ventilador» se desactiva, con la explicación, si su conmutador
-  no admite PWM (solo un MOSFET activo a nivel alto). Sin esa capacidad sigue el bloque de
-  polaridad de antes.
+  Con la capacidad `composicion` (firmware 0.21.0) lo que conmuta cada salida, su polaridad y
+  sus pines no están aquí: «Instalación» enlaza a la subsección **«Composición»** (abajo).
+  «Potencia del ventilador» se desactiva, con la explicación, si su conmutador no admite PWM
+  (solo un MOSFET activo a nivel alto). Sin esa capacidad sigue el bloque de polaridad.
   El bloque **«Polaridad de las salidas»** (firmware con la capacidad `polaridad` y sin la
   `composicion`, que trae `salidas_activas_bajo` en sus ajustes) va en su propio formulario: una casilla por
   salida para marcar las que se activan a nivel bajo, el aviso de que con un relé así la
@@ -2500,6 +2495,35 @@ perdido para esa semana, con el error en el registro. `SETOPS_INFORME_SEMANAL=no
 sin canales no envía nada. Como con las alertas, **ntfy.sh y Telegram sacan de tu red** el
 nombre de cada estación, sus medias y lo que se ha cosechado.
 
+### Composición de una estación
+
+La subsección **«Composición»** (`/estaciones/<id>/composicion`, `seccion-composicion.tsx` y
+`formulario-composicion.tsx`) dice qué lleva la caja y deja cambiarlo:
+
+- **Salidas y sensores** (`#piezas`): una tabla con cada salida (las cuatro de siempre y las
+  añadidas), su función, la pieza del catálogo de su carga (`src/lib/componentes/catalogo.ts`:
+  atomizadores normal y por pulso, ventilador USB, ventilador de PC de 4 hilos, almohadilla
+  calefactora, tiras LED de 5 y 12 V, ventilador interior, bomba de 5 V; con consumo típico,
+  tensión, diodo, pines y notas de montaje sacadas de `docs/hardware.md`), su pin, lo que la
+  conmuta y su polaridad; y los cuatro sensores (SHT45, SCD40, flotador, DS18B20). Los datos
+  salen de `GET /api/composicion` (misma caché de un minuto que los ajustes) y de la ficha de
+  la placa; sin la capacidad `composicion`, es de solo lectura con lo que diga la ficha.
+- El **formulario** (antes «Qué conmuta cada salida» en «Instalación»): por salida, la pieza
+  que la conmuta (fija el `conmutador` y propone la polaridad), la casilla de nivel bajo, la
+  carga y su modelo y, con `composicion_pines`, su GPIO y el del pulso elegidos entre los
+  libres que da `GET /api/placa` (`pines.libres_salida`); con `salidas_extra`, «Montada» y
+  «Quitar esta salida» en las añadidas y un bloque **«Añadir una salida»** (id, función de las
+  que dé la estación, GPIO, carga y conmutador), y los pines del flotador, la sonda y el bus
+  I²C. Todo se valida antes de enviar con la copia de las reglas del firmware
+  (`src/lib/api-estacion/composicion.ts`: tabla de pines de la DevKit, ids, 10 salidas y 4 con
+  PWM) y se manda solo lo que cambia. Lo que cambia en la placa pide la casilla de
+  confirmación y la contraseña de actualización y reinicia la estación; cambiar solo las
+  piezas no.
+- **Cambios** (`#cambios`): cada elemento cambiado queda en `composicion_cambios` con lo de
+  antes y lo de después, el origen (`web`, o `estacion` si la placa dice otra cosa que lo
+  último visto, `composicion_vista`) y un evento `composicion` en la estación. Tras un cambio
+  sale el enlace a probar cada salida cambiada; la prueba aceptada la marca `probado_en`.
+
 ## Placas
 
 La sección **Placas** junta lo que la web sabe del hardware de cada estación, que antes
@@ -2675,6 +2699,8 @@ npm run simulador -- --sin-nombre          # firmware anterior al 0.11.0: el nom
 npm run simulador -- --sin-placa           # firmware anterior al 0.19.0: sin GET /api/placa (la ficha de la placa)
 npm run simulador -- --sin-correccion      # firmware anterior al 0.20.0: sin la corrección de calibración del SHT45
 npm run simulador -- --sin-composicion     # firmware anterior al 0.21.0: sin /api/composicion; el panel ofrece la polaridad como antes
+npm run simulador -- --sin-salidas-extra   # primera versión con composición: sin composicion_pines ni salidas_extra (pines fijos, cuatro salidas)
+npm run simulador -- --salida-extra atomizador_c:humedad:13  # la primera caja arranca con un tercer atomizador en el GPIO 13
 npm run simulador -- --sesgo-sht45 2.5,-0.4  # el SHT45 de la primera caja mide 2,5 % y −0,4 °C de más: para probar la corrección
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
@@ -2693,7 +2719,11 @@ simulador. Si hay ajustes guardados, mandan sobre `--sin-calentador`. Qué conmu
 (`/api/composicion`) va aparte, en `<nombre>.composicion.json`, como la clave `compos` del
 firmware: sin ella, el primer arranque la deduce igual que el firmware 0.21.0 (lo activo a nivel
 bajo, relé; el ventilador con potencia por debajo del 100 %, MOSFET; lo demás, sin declarar), y
-el PWM del ventilador sigue al conmutador. Con
+el PWM del ventilador sigue al conmutador. Con las capacidades `composicion_pines` y
+`salidas_extra` guarda también los pines y las salidas añadidas (formato `v: 2` del firmware), y
+cada salida añadida sigue a las de siempre de su función con sus propias salvaguardas, sale en
+el estado, la ficha, el historial y la prueba de salidas; una composición guardada que no vale
+arranca con la de fábrica y el fallo `composicion`. Con
 `--sin-persistencia` arranca siempre con los de fábrica.
 También atiende `POST /api/calibracion/co2` con las reglas del firmware: responde
 `409 no_preparado` hasta que el SCD40 simulado lleva 3 minutos midiendo sin fallos (el
@@ -2893,7 +2923,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 |---|---|
 | `src/app/` | Páginas y acciones de servidor |
 | `src/lib/api-estacion/` | Cliente tipado de la API de la estación, tipos del contrato, validación de consignas y de la composición (`composicion.ts`, con `admitePwm`) y lectura del historial que guarda la estación (`historial.ts`) |
-| `src/lib/componentes/catalogo.ts`, `src/lib/composicion-formulario.ts` | Catálogo de piezas que conmutan una salida (datos sin React) y la lógica del formulario «Qué conmuta cada salida» |
+| `src/lib/componentes/catalogo.ts`, `src/lib/composicion-formulario.ts` | Catálogo de piezas (conmutadores, cargas y sensores; datos sin React) y la lógica del formulario de la subsección «Composición» |
+| `src/lib/composicion.ts`, `src/lib/api-estacion/salidas.ts` | Piezas montadas, historial de cambios y lo visto en la placa (migración 38); `salidasDe`, las salidas de una estación en su orden (las cuatro de siempre y las añadidas) |
 | `src/lib/db/` | Conexión SQLite y migraciones |
 | `src/lib/estaciones.ts` | Alta, listado y baja de estaciones |
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |

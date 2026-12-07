@@ -57,6 +57,10 @@ import { estadoCiclo } from "@/lib/ciclo";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { SeccionArranques } from "../../componentes/seccion-arranques";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
+import { SeccionCambiosComposicion, SeccionComposicion } from "../../componentes/seccion-composicion";
+import { modeloDeEstacion } from "@/lib/api-estacion/composicion";
+import { leerPiezas, listarCambios, sincronizarConPlaca } from "@/lib/composicion";
+import { placaDeLaEstacion } from "@/lib/placa-en-cache";
 import { AvisosMantenimiento, SeccionMantenimiento } from "../../componentes/seccion-mantenimiento";
 import { BloqueTareas } from "../../componentes/tareas";
 import { tareasPendientes } from "@/lib/tareas";
@@ -109,7 +113,7 @@ export async function tituloPanel(params: ParametrosPanel["params"], pagina: Pag
 
 /**
  * Panel de una estación, repartido en subsecciones: cada ruta (`page.tsx`, `historico/`,
- * `diagnostico/`, `mantenimiento/`, `configuracion/` y `registro/`) pinta la suya con
+ * `diagnostico/`, `mantenimiento/`, `configuracion/`, `composicion/` y `registro/`) pinta la suya con
  * `pagina`, con la misma cabecera (pegada arriba, con las pestañas; ← y → pasan de una a
  * otra). Qué secciones hay, en qué subpágina y en qué orden lo dice
  * `src/lib/secciones-estacion.ts`; aquí cada una recibe su contenido con el mismo `id`, y
@@ -605,6 +609,42 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         />
       );
     },
+
+    // La composición pregunta a la placa (con las mismas cachés que «Instalación» y la ficha)
+    // y apunta lo que haya cambiado sin pasar por la web.
+    piezas: async () => {
+      const [{ ajustes, error, composicion }, { ficha }] = await Promise.all([
+        ajustesDelPanel(estacion, conexion),
+        placaDeLaEstacion(estacion, conexion),
+      ]);
+      if (composicion) {
+        try {
+          sincronizarConPlaca(estacion.id, modeloDeEstacion(composicion));
+        } catch (e) {
+          console.error(`[setops] No se ha podido comparar la composición de ${estacion.nombre}: ${(e as Error).message}`);
+        }
+      }
+      return (
+        <SeccionComposicion
+          estacion={estacion}
+          {...(composicion ? { composicion } : {})}
+          error={error}
+          ficha={ficha}
+          estado={vivo.estado ?? null}
+          piezas={leerPiezas(estacion.id)}
+          {...(ajustes?.ventilador_potencia_pct !== undefined ? { potenciaVentilador: ajustes.ventilador_potencia_pct } : {})}
+        />
+      );
+    },
+
+    cambios: () => (
+      <SeccionCambiosComposicion
+        estacionId={estacion.id}
+        cambios={listarCambios(estacion.id)}
+        zona={zona}
+        conPrueba={tieneCapacidad(estacion, CAPACIDADES.prueba)}
+      />
+    ),
 
     mantenimiento: () => (
       <SeccionMantenimiento

@@ -28,6 +28,18 @@ import {
   conmutadoresSinDeclarar,
   leerComposicionGuardada,
   mismaComposicion,
+  combinarModelo,
+  leerModeloGuardado,
+  modeloAJson,
+  modeloDeFabrica,
+  modeloParaGuardar,
+  mismoModelo,
+  salidaConPwm,
+  MAX_PWM,
+  pinesLibres,
+  PINES_SOLO_ENTRADA,
+  type ModeloComposicion,
+  type SalidaModelo,
 } from "../src/lib/api-estacion/composicion";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas } from "../src/lib/api-estacion/consignas";
 import {
@@ -48,6 +60,11 @@ import {
   CONEXIONES_SENSOR,
   ORIGEN_BUS,
   type CodigoBus,
+  FUNCIONES_BASICAS,
+  FUNCIONES_FIJAS,
+  IDS_ACTUADOR,
+  ORIGEN_COMPOSICION,
+  type FuncionSalida,
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   MOTIVO_PRUEBA,
@@ -64,12 +81,10 @@ import {
   type Consignas,
   type MotivoReinicio,
   type RegistroArranques,
-  type EstadoActuador,
   type EstadoEstacion,
   type FalloSensor,
   type FichaPlaca,
   type PinReservado,
-  type SalidaPlaca,
   type SensorPlaca,
   type HistorialEstacion,
   type IdActuador,
@@ -191,6 +206,17 @@ export interface OpcionesSimulador {
    * (`composicionDeArranque`).
    */
   conmutadores?: Partial<Record<IdActuador, Conmutador>>;
+  /**
+   * Imita la primera versión del firmware con composición: sin las capacidades
+   * `composicion_pines` ni `salidas_extra` (pines fijos, solo las cuatro de siempre, y un
+   * `PUT /api/composicion` que rechaza `pin`, `sensores`, `i2c` y los ids nuevos).
+   */
+  sinSalidasExtra?: boolean;
+  /**
+   * Salidas añadidas, como si estuvieran guardadas en la composición (solo sin nada válido en
+   * `archivoComposicion`). Cada una con su id, función y pin; lo demás, de fábrica.
+   */
+  salidasExtra?: Array<Pick<SalidaModelo, "id" | "funcion" | "pin"> & Partial<SalidaModelo>>;
   /**
    * Imita un firmware anterior al 0.20.0: sin la capacidad `correccion_sht45`, sin
    * `correccion_humedad_pct` ni `correccion_temperatura_c` en `/api/ajustes` (un `PUT` con
@@ -384,12 +410,21 @@ function minutoVacio(minuto = 0) {
     minuto,
     observado_s: 0,
     encendido_s: { atomizador_a: 0, atomizador_b: 0, ventilador: 0, calentador: 0 } as Record<IdActuador, number>,
+    /** Lo mismo de las salidas añadidas, por su id. */
+    encendidoExtras_s: {} as Record<string, number>,
     temperatura_c: 0,
     humedad_pct: 0,
     lecturasSht45: 0,
     co2_ppm: 0,
     lecturasScd40: 0,
   };
+}
+
+/** Qué conmuta cada una de las cuatro de siempre en una composición. */
+function conmutadoresDe(m: ModeloComposicion): Record<IdActuador, Conmutador> {
+  const c = conmutadoresSinDeclarar();
+  for (const s of m.salidas) if ((IDS_ACTUADOR as readonly string[]).includes(s.id)) c[s.id as IdActuador] = s.conmutador;
+  return c;
 }
 
 function conEfecto(a: Actuador): void {
@@ -497,13 +532,35 @@ export class EstacionSimulada {
   readonly conPolaridad: boolean;
   /** Sabe qué conmuta cada salida (capacidad `composicion`, opción `sinComposicion`). */
   readonly conComposicion: boolean;
+  /** Pines configurables y salidas añadidas (capacidades `composicion_pines` y `salidas_extra`). */
+  readonly conSalidasExtra: boolean;
   /**
-   * Qué conmuta cada salida, lo guardado (`/api/composicion`). Sin la capacidad, todo sin
-   * declarar y sin uso. Se cambia con `PUT /api/composicion`, que reinicia la placa.
+   * La composición guardada (`/api/composicion`): salidas, conmutadores, pines. La polaridad
+   * de las cuatro de siempre no cuenta aquí: es la de los ajustes. Sin la capacidad, la de
+   * fábrica sin declarar. Se cambia con `PUT /api/composicion`, que reinicia la placa.
    */
-  conmutadores: Record<IdActuador, Conmutador> = conmutadoresSinDeclarar();
-  /** Lo que usan los pines: lo guardado al arrancar. Se cambia en los tests. */
-  conmutadoresEnPines: Record<IdActuador, Conmutador> = conmutadoresSinDeclarar();
+  modelo: ModeloComposicion = modeloDeFabrica();
+  /** La que usan los pines: la guardada al arrancar. */
+  modeloEnPines: ModeloComposicion = modeloDeFabrica();
+  /** La composición guardada no se entendía al arrancar (fallo `composicion`, código `invalida`). */
+  composicionInvalida = false;
+  /** Los actuadores de las salidas añadidas de `modeloEnPines`, en su orden. */
+  extras: { id: string; funcion: FuncionSalida; a: Actuador }[] = [];
+
+  /** Qué conmuta cada una de las cuatro de siempre, lo guardado. */
+  get conmutadores(): Record<IdActuador, Conmutador> {
+    return conmutadoresDe(this.modelo);
+  }
+  set conmutadores(c: Record<IdActuador, Conmutador>) {
+    for (const s of this.modelo.salidas) if (s.id in c) s.conmutador = c[s.id as IdActuador];
+  }
+  /** Lo que usan los pines de las cuatro de siempre: lo guardado al arrancar. Se cambia en los tests. */
+  get conmutadoresEnPines(): Record<IdActuador, Conmutador> {
+    return conmutadoresDe(this.modeloEnPines);
+  }
+  set conmutadoresEnPines(c: Record<IdActuador, Conmutador>) {
+    for (const s of this.modeloEnPines.salidas) if (s.id in c) s.conmutador = c[s.id as IdActuador];
+  }
   /** Fuera de servicio se puede probar una salida (capacidad `prueba_fuera_de_servicio`). */
   readonly conPruebaFuera: boolean;
   /** Grados que el sustrato está por encima del aire. Se cambia en los tests y con «f calor». */
@@ -586,9 +643,9 @@ export class EstacionSimulada {
   /** La pausa cortó una renovación o le tocaba otra: al terminar se hace entera. */
   private renovacionPendiente = false;
   /** Prueba de salida en curso; `null` si no hay. En RAM, como el firmware. */
-  private pruebaEnCurso: { actuador: IdActuador; desde_s: number; duracion_s: number; repeticiones: number } | null = null;
+  private pruebaEnCurso: { actuador: string; desde_s: number; duracion_s: number; repeticiones: number } | null = null;
   /** `uptime_s` en que terminó (o terminará) la última prueba de cada actuador. */
-  private finPrueba_s: Partial<Record<IdActuador, number>> = {};
+  private finPrueba_s: Partial<Record<string, number>> = {};
   /**
    * Antirrebote del flotador, como `NivelDeposito` en el firmware: lo que da por bueno, desde
    * cuándo le lleva la contraria la lectura y desde cuándo falta el agua. `null` sin sensor
@@ -634,6 +691,8 @@ export class EstacionSimulada {
     this.conCorreccionSht45 = this.conPolaridad && this.conPlaca && !(opciones.sinCorreccionSht45 ?? false);
     // Y la composición, después de la corrección del SHT45.
     this.conComposicion = this.conCorreccionSht45 && !(opciones.sinComposicion ?? false);
+    // Y los pines y las salidas añadidas, después del conmutador.
+    this.conSalidasExtra = this.conComposicion && !(opciones.sinSalidasExtra ?? false);
     this.sesgoSht45 = {
       humedad_pct: opciones.sesgoSht45?.humedad_pct ?? 0,
       temperatura_c: opciones.sesgoSht45?.temperatura_c ?? 0,
@@ -681,8 +740,8 @@ export class EstacionSimulada {
     // Y, como el firmware 0.21.0, la composición: después de los ajustes, que la migración
     // necesita la polaridad y la potencia del ventilador.
     if (this.conComposicion) {
-      this.conmutadores = this.leerComposicionGuardada(opciones.conmutadores);
-      this.conmutadoresEnPines = { ...this.conmutadores };
+      this.modelo = this.leerComposicionGuardada(opciones.conmutadores, opciones.salidasExtra);
+      this.modeloEnPines = structuredClone(this.modelo);
     }
     this.actuadores = {
       atomizador_a: actuador(),
@@ -690,6 +749,7 @@ export class EstacionSimulada {
       ventilador: actuador(),
       calentador: actuador(this.ajustes.calentador_instalado),
     };
+    this.crearExtras();
     for (const s of opciones.fallos ?? []) this.fallos.set(s, 0);
     if (opciones.bus) this.fallarBus(opciones.bus);
   }
@@ -753,22 +813,107 @@ export class EstacionSimulada {
    * La composición guardada en el archivo, la de `conmutadores` o, sin ninguna de las dos,
    * la deducida en el primer arranque, que se deja guardada como hace el firmware.
    */
-  private leerComposicionGuardada(declarados?: Partial<Record<IdActuador, Conmutador>>): Record<IdActuador, Conmutador> {
+  private leerComposicionGuardada(
+    declarados?: Partial<Record<IdActuador, Conmutador>>,
+    extras?: OpcionesSimulador["salidasExtra"],
+  ): ModeloComposicion {
     const archivo = this.archivoComposicion;
+    const activas = this.ajustes.salidas_activas_bajo ?? [];
     if (archivo && existsSync(archivo)) {
       try {
-        const leida = leerComposicionGuardada(JSON.parse(readFileSync(archivo, "utf8")));
+        const crudo: unknown = JSON.parse(readFileSync(archivo, "utf8"));
+        // La primera versión con composición solo entiende los conmutadores.
+        const leida = this.conSalidasExtra ? leerModeloGuardado(crudo, activas) : null;
         if (leida) return leida;
+        const conmutadores = leerComposicionGuardada(crudo);
+        if (conmutadores && !this.conSalidasExtra) return modeloDeFabrica(conmutadores, activas);
         console.warn(`[simulador] ${archivo} no tiene una composición válida; se deduce de los ajustes`);
       } catch (e) {
         console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se deduce de los ajustes`);
       }
+      // Como el firmware 0.21.0 con pines: arranca con la de fábrica, no la sobrescribe y lo
+      // cuenta en `fallos` hasta que un PUT la arregle.
+      if (this.conSalidasExtra) {
+        this.composicionInvalida = true;
+        return modeloDeFabrica(composicionDeArranque(activas, this.ajustes.ventilador_potencia_pct), activas);
+      }
     }
     const conmutadores = declarados
       ? { ...conmutadoresSinDeclarar(), ...declarados }
-      : composicionDeArranque(this.ajustes.salidas_activas_bajo ?? [], this.ajustes.ventilador_potencia_pct);
-    if (archivo) guardarJson(archivo, composicionParaGuardar(conmutadores));
-    return conmutadores;
+      : composicionDeArranque(activas, this.ajustes.ventilador_potencia_pct);
+    const modelo = modeloDeFabrica(conmutadores, activas);
+    if (this.conSalidasExtra) {
+      for (const e of extras ?? []) {
+        modelo.salidas.push({ conmutador: "sin_declarar", activoBajo: false, pinPulso: null, instalada: true, ...e });
+      }
+    }
+    if (archivo) guardarJson(archivo, this.conSalidasExtra ? modeloParaGuardar(modelo) : composicionParaGuardar(conmutadores));
+    return modelo;
+  }
+
+  /** Los actuadores de las salidas añadidas que usan los pines, en su orden. */
+  private crearExtras(): void {
+    this.extras = this.modeloEnPines.salidas
+      .filter((s) => !(IDS_ACTUADOR as readonly string[]).includes(s.id))
+      .map((s) => ({ id: s.id, funcion: s.funcion, a: actuador(s.instalada) }));
+  }
+
+  /** El actuador de una salida, de las de siempre o añadida; `undefined` si no existe. */
+  actuadorDe(id: string): Actuador | undefined {
+    return (this.actuadores as Record<string, Actuador>)[id] ?? this.extras.find((e) => e.id === id)?.a;
+  }
+
+  /** La función de una salida. */
+  funcionDe(id: string): FuncionSalida {
+    return (FUNCIONES_FIJAS as Record<string, FuncionSalida>)[id] ?? this.extras.find((e) => e.id === id)?.funcion ?? "humedad";
+  }
+
+  /** Las salidas que se pueden probar (`POST /api/prueba`): las de siempre y las añadidas en uso. */
+  salidasProbables(): { id: string; funcion: FuncionSalida }[] {
+    return [
+      ...IDS_ACTUADOR.map((id) => ({ id, funcion: FUNCIONES_FIJAS[id] as FuncionSalida })),
+      ...this.extras.map((e) => ({ id: e.id, funcion: e.funcion })),
+    ];
+  }
+
+  /** GPIO de una salida en uso. */
+  pinDe(id: string): number {
+    return this.modeloEnPines.salidas.find((s) => s.id === id)?.pin ?? PINES[id as IdActuador] ?? -1;
+  }
+
+  /** La polaridad que usan los pines de una salida. */
+  activoBajoDe(id: string): boolean {
+    if ((IDS_ACTUADOR as readonly string[]).includes(id)) return this.activoBajo[id as IdActuador] ?? false;
+    return this.modeloEnPines.salidas.find((s) => s.id === id)?.activoBajo ?? false;
+  }
+
+  /**
+   * Las salidas que van por PWM ahora, con su canal LEDC, como el firmware: las de extracción
+   * con un conmutador que lo admite, en su orden, hasta `MAX_PWM`. Sin la capacidad, solo el
+   * ventilador con la regla de antes.
+   */
+  canalesPwm(): Map<string, number> {
+    const canales = new Map<string, number>();
+    if (!this.conVentiladorPwm) return canales;
+    if (!this.conSalidasExtra) {
+      if (this.ventiladorRegulable()) canales.set("ventilador", 0);
+      return canales;
+    }
+    for (const s of this.modeloEnPines.salidas) {
+      if (canales.size >= MAX_PWM) break;
+      if (salidaConPwm({ ...s, activoBajo: this.activoBajoDe(s.id) })) canales.set(s.id, canales.size);
+    }
+    return canales;
+  }
+
+  /** La composición guardada con la polaridad de las cuatro de siempre de los ajustes. */
+  modeloGuardado(): ModeloComposicion {
+    const activas = this.ajustes.salidas_activas_bajo ?? [];
+    const m = structuredClone(this.modelo);
+    for (const s of m.salidas) {
+      if ((IDS_ACTUADOR as readonly string[]).includes(s.id)) s.activoBajo = activas.includes(s.id as IdActuador);
+    }
+    return m;
   }
 
   /** Lo guardado en el archivo, o `fabrica` si no hay nada válido. */
@@ -895,7 +1040,7 @@ export class EstacionSimulada {
   }
 
   /** La prueba en curso con lo que dura entera, o `null` si no hay o ya terminó. */
-  private pruebaVigente(): { actuador: IdActuador; pasado_s: number; total_s: number; duracion_s: number } | null {
+  private pruebaVigente(): { actuador: string; pasado_s: number; total_s: number; duracion_s: number } | null {
     const p = this.pruebaEnCurso;
     if (!p) return null;
     const total_s = duracionTotal_s(p.duracion_s, p.repeticiones);
@@ -916,16 +1061,17 @@ export class EstacionSimulada {
    * `duracion_s` segundos `repeticiones` veces y la apaga sola. Los mismos rechazos que el
    * firmware. Enciende al momento; en el firmware, en el siguiente ciclo del lazo.
    */
-  probar(actuador: IdActuador, duracion_s: number, repeticiones = 1): Prueba | RechazoPrueba {
+  probar(actuador: string, duracion_s: number, repeticiones = 1): Prueba | RechazoPrueba {
     const no = (codigo: string, mensaje: string): RechazoPrueba => ({ ok: false, codigo, mensaje });
-    const a = this.actuadores[actuador];
+    const a = this.actuadorDe(actuador);
+    if (!a) return no("no_instalado", "Esta caja no lleva ese actuador");
     if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
     if (this.fueraDeServicio && !this.conPruebaFuera) {
       return no("fuera_de_servicio", "La caja está fuera de servicio; ponla en servicio antes de probar");
     }
     if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
     if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
-    if (this.depositoSinAgua() && actuador.startsWith("atomizador")) {
+    if (this.depositoSinAgua() && this.funcionDe(actuador) === "humedad") {
       return no("sin_agua", "El flotador no detecta agua en el depósito; no se ha encendido nada");
     }
     if (a.bloqueo_restante_s > 0) {
@@ -978,6 +1124,7 @@ export class EstacionSimulada {
         ...(this.conPlaca ? [CAPACIDADES.placa] : []),
         ...(this.conCorreccionSht45 ? [CAPACIDADES.correccion_sht45] : []),
         ...(this.conComposicion ? [CAPACIDADES.composicion] : []),
+        ...(this.conSalidasExtra ? [CAPACIDADES.composicion_pines, CAPACIDADES.salidas_extra] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1017,7 +1164,8 @@ export class EstacionSimulada {
    */
   reiniciarPorPolaridad(): void {
     this.activoBajo = Object.fromEntries((this.ajustes.salidas_activas_bajo ?? []).map((id) => [id, true]));
-    this.conmutadoresEnPines = { ...this.conmutadores };
+    this.modeloEnPines = this.modeloGuardado();
+    this.crearExtras();
     this.reiniciar("reinicio_pedido");
   }
 
@@ -1047,6 +1195,7 @@ export class EstacionSimulada {
     // Un bus averiado lo sigue estando al arrancar, y `desde_s` cuenta desde el arranque.
     if (this.falloBus) this.falloBus.desde_s = 0;
     for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
+    for (const e of this.extras) Object.assign(e.a, actuador(e.a.instalado));
   }
 
   /**
@@ -1156,8 +1305,17 @@ export class EstacionSimulada {
     return this.conComposicion ? admitePwm(this.conmutadoresEnPines.ventilador, bajo) : !bajo;
   }
 
+  /** `true` si la salida `id` gira a la potencia regulada (va por PWM). */
+  private regulada(id: string): boolean {
+    return id === "ventilador" ? this.ventiladorRegulable() : this.canalesPwm().has(id);
+  }
+
   /** `GET /api/composicion` (y la respuesta de su `PUT`). */
   composicion(): ComposicionEstacion {
+    if (this.conSalidasExtra) {
+      const canales = this.canalesPwm();
+      return modeloAJson(this.modeloGuardado(), (id) => canales.has(id), this.actuadores.calentador.instalado, FUNCIONES_BASICAS);
+    }
     const salidas = {} as ComposicionEstacion["salidas"];
     for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
       const bajo = (this.ajustes.salidas_activas_bajo ?? []).includes(id);
@@ -1180,6 +1338,19 @@ export class EstacionSimulada {
   aplicarComposicion(conmutadores: Record<IdActuador, Conmutador>, activasBajo: IdActuador[]): void {
     if (this.archivoComposicion) guardarJson(this.archivoComposicion, composicionParaGuardar(conmutadores));
     this.conmutadores = { ...conmutadores };
+    if (!mismasSalidas(activasBajo, this.ajustes.salidas_activas_bajo ?? [])) {
+      this.aplicarAjustes({ ...this.ajustes, salidas_activas_bajo: activasBajo });
+    }
+  }
+
+  /** `PUT /api/composicion` completo (capacidad `salidas_extra`), ya validado y autorizado. */
+  aplicarModelo(modelo: ModeloComposicion): void {
+    if (this.archivoComposicion) guardarJson(this.archivoComposicion, modeloParaGuardar(modelo));
+    this.modelo = structuredClone(modelo);
+    this.composicionInvalida = false;
+    const activasBajo = modelo.salidas
+      .filter((s) => (IDS_ACTUADOR as readonly string[]).includes(s.id) && s.activoBajo)
+      .map((s) => s.id as IdActuador);
     if (!mismasSalidas(activasBajo, this.ajustes.salidas_activas_bajo ?? [])) {
       this.aplicarAjustes({ ...this.ajustes, salidas_activas_bajo: activasBajo });
     }
@@ -1248,19 +1419,26 @@ export class EstacionSimulada {
     const conFlotador = this.conDeposito && this.ajustes.deposito_sensor === true;
     const conSonda = this.conSustrato && this.ajustes.sonda_sustrato === true;
     const sondaDetectada = conSonda && this.sustratoCaidoDesde_s === null;
-    const salidas = {} as Record<IdActuador, SalidaPlaca>;
-    for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
-      // Solo el ventilador va por PWM, y solo si lo admite lo que lo conmuta.
-      const pwm = id === "ventilador" && this.ventiladorRegulable();
+    const salidas = {} as FichaPlaca["salidas"];
+    const canales = this.canalesPwm();
+    const todas: [string, Actuador][] = [
+      ...(Object.entries(this.actuadores) as [string, Actuador][]),
+      ...this.extras.map((e): [string, Actuador] => [e.id, e.a]),
+    ];
+    for (const [id, a] of todas) {
+      // Solo va por PWM lo de extracción, y solo si lo admite lo que lo conmuta.
+      const canal = canales.get(id) ?? null;
       salidas[id] = {
-        pin: PINES[id],
+        pin: this.pinDe(id),
         instalado: a.instalado,
-        activo_bajo: this.activoBajo[id] ?? false,
-        pwm,
-        canal: pwm ? 0 : null,
-        ...(this.conComposicion ? { conmutador: this.conmutadoresEnPines[id] } : {}),
+        activo_bajo: this.activoBajoDe(id),
+        pwm: canal !== null,
+        canal,
+        ...(this.conComposicion ? { conmutador: this.modeloEnPines.salidas.find((s) => s.id === id)?.conmutador ?? "sin_declarar" } : {}),
+        ...(this.conSalidasExtra ? { funcion: this.funcionDe(id) } : {}),
       };
     }
+    const enPines = this.modeloEnPines;
     return {
       chip: {
         modelo: "ESP32-D0WD-V3",
@@ -1281,8 +1459,8 @@ export class EstacionSimulada {
         rssi_dbm: this.rssiBase_dbm,
       },
       i2c: {
-        sda: PIN_I2C_SDA,
-        scl: PIN_I2C_SCL,
+        sda: this.conSalidasExtra ? enPines.sda : PIN_I2C_SDA,
+        scl: this.conSalidasExtra ? enPines.scl : PIN_I2C_SCL,
         frecuencia_hz: I2C_FRECUENCIA_HZ,
         escaneo: {
           edad_s: this.uptime_s - escaneo.hecho_s,
@@ -1297,7 +1475,7 @@ export class EstacionSimulada {
           instalado: conFlotador,
           detectado: null,
           conexion: CONEXIONES_SENSOR.digital,
-          pin: PIN_NIVEL_DEPOSITO,
+          pin: this.conSalidasExtra ? enPines.deposito : PIN_NIVEL_DEPOSITO,
           serie: null,
           fallos: conFlotador ? this.vecesSinAgua : 0,
         },
@@ -1305,13 +1483,20 @@ export class EstacionSimulada {
           instalado: conSonda,
           detectado: conSonda ? sondaDetectada : null,
           conexion: CONEXIONES_SENSOR.un_hilo,
-          pin: PIN_SONDA_SUSTRATO,
+          pin: this.conSalidasExtra ? enPines.sustrato : PIN_SONDA_SUSTRATO,
           serie: sondaDetectada ? this.serie("28", 16) : null,
           fallos: conSonda ? this.fallosDe("sustrato") : 0,
         },
       },
       salidas,
-      pines_reservados: structuredClone(PINES_RESERVADOS),
+      pines_reservados: [
+        ...structuredClone(PINES_RESERVADOS),
+        // Como el firmware: el contacto del botón de los atomizadores que lo llevan.
+        ...enPines.salidas.filter((s) => s.pinPulso !== null).map((s) => ({ pin: s.pinPulso!, uso: `boton_${s.id}` })),
+      ].sort((a, b) => a.pin - b.pin),
+      ...(this.conSalidasExtra
+        ? { pines: { libres_salida: pinesLibres(enPines), solo_entrada: [...PINES_SOLO_ENTRADA] } }
+        : {}),
     };
   }
 
@@ -1514,6 +1699,7 @@ export class EstacionSimulada {
     for (const id of Object.keys(m.encendido_s) as IdActuador[]) {
       if (this.actuadores[id].encendido) m.encendido_s[id] += dt;
     }
+    for (const e of this.extras) m.encendidoExtras_s[e.id] = (m.encendidoExtras_s[e.id] ?? 0) + (e.a.encendido ? dt : 0);
     // Sin ruido y sin tirar de this.aleatorio, para no mover la secuencia de los tests.
     if (this.sensorOk("sht45")) {
       // Como el firmware: el historial guarda lo corregido, que es con lo que se regula.
@@ -1542,6 +1728,13 @@ export class EstacionSimulada {
         ventilador: fraccion("ventilador"),
         calentador: fraccion("calentador"),
       },
+      ...(this.extras.length > 0
+        ? {
+            extras: Object.fromEntries(
+              this.extras.map((e) => [e.id, r2(Math.min(1, (m.encendidoExtras_s[e.id] ?? 0) / m.observado_s))]),
+            ),
+          }
+        : {}),
     });
     if (this.muestrasHistorial.length > CAPACIDAD_HISTORIAL) this.muestrasHistorial.shift();
     this.minutoHistorial = minutoVacio(minuto);
@@ -1586,8 +1779,9 @@ export class EstacionSimulada {
       this.mandar(atomizador_b, false, "", parada, m.atomizadores_s, dt);
       this.mandar(calentador, false, "", parada, m.calentador_s, dt);
       this.mandar(ventilador, false, "", parada, m.ventilador_s, dt);
+      for (const e of this.extras) this.mandar(e.a, false, "", parada, this.maximoDe(e.funcion), dt);
       // Un actuador bloqueado sigue bloqueado, pero lo que se ve es la parada.
-      for (const a of [atomizador_a, atomizador_b, calentador, ventilador]) {
+      for (const a of [atomizador_a, atomizador_b, calentador, ventilador, ...this.extras.map((e) => e.a)]) {
         if (a.instalado) a.motivo = parada;
       }
       // Fuera de servicio (no en pausa) una prueba de salida sí enciende la suya, como en
@@ -1595,9 +1789,8 @@ export class EstacionSimulada {
       // motivo de la parada.
       const enPrueba = parada === MOTIVO_FUERA_DE_SERVICIO ? this.pruebaVigente() : null;
       if (enPrueba) {
-        const a = this.actuadores[enPrueba.actuador];
-        const m = c.tiempos_maximos;
-        const maximo_s = a === ventilador ? m.ventilador_s : a === calentador ? m.calentador_s : m.atomizadores_s;
+        const a = this.actuadorDe(enPrueba.actuador)!;
+        const maximo_s = this.maximoDe(this.funcionDe(enPrueba.actuador));
         if (enPrueba.pasado_s % (enPrueba.duracion_s + PRUEBA_APAGADO_S) < enPrueba.duracion_s) {
           this.mandar(a, true, MOTIVO_PRUEBA, MOTIVO_PRUEBA, maximo_s, 0);
         }
@@ -1621,7 +1814,7 @@ export class EstacionSimulada {
     const vigente = this.pruebaVigente();
     if (!vigente) this.pruebaEnCurso = null;
     const enPrueba = (a: Actuador, maximo_s: number): boolean => {
-      if (!vigente || this.actuadores[vigente.actuador] !== a) return false;
+      if (!vigente || this.actuadorDe(vigente.actuador) !== a) return false;
       const encendida = vigente.pasado_s % (vigente.duracion_s + PRUEBA_APAGADO_S) < vigente.duracion_s;
       this.mandar(a, encendida, MOTIVO_PRUEBA, MOTIVO_PRUEBA, maximo_s, dt);
       return true;
@@ -1652,8 +1845,10 @@ export class EstacionSimulada {
       }
     }
 
-    // Humedad: histéresis sobre el SHT45. Sin SHT45, apagados.
-    for (const a of [atomizador_a, atomizador_b]) {
+    // Humedad: histéresis sobre el SHT45. Sin SHT45, apagados. Las añadidas de humedad
+    // comparten la decisión y cada una lleva sus salvaguardas, como en el firmware.
+    const deFuncion = (f: FuncionSalida) => this.extras.filter((e) => e.funcion === f).map((e) => e.a);
+    for (const a of [atomizador_a, atomizador_b, ...deFuncion("humedad")]) {
       if (sinAgua) {
         // Solo añade apagado, también para la prueba de salidas. Un bloqueo sigue contando
         // por debajo, pero lo que se ve es que falta el agua.
@@ -1686,21 +1881,23 @@ export class EstacionSimulada {
     }
 
     // Una ráfaga con todo apagado (bloqueo) no cuenta: empezará entera cuando puedan encender.
-    if (this.enRafaga && !atomizador_a.encendido && !atomizador_b.encendido) this.enRafaga = false;
+    if (this.enRafaga && ![atomizador_a, atomizador_b, ...deFuncion("humedad")].some((a) => a.encendido)) this.enRafaga = false;
 
     // Temperatura: histéresis sobre el SHT45, sin respaldo del SCD40.
-    if (enPrueba(calentador, c.tiempos_maximos.calentador_s)) {
-      // Lo manda la prueba.
-    } else if (!sht) {
-      this.mandar(calentador, false, "", "fallo_sensor", c.tiempos_maximos.calentador_s, dt);
-    } else {
-      const bajo = lectura.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
-      const alto = lectura.temperatura_c >= c.temperatura.objetivo_c + c.temperatura.banda_c;
-      const quiere = bajo || (calentador.encendido && !alto);
-      this.mandar(calentador, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.calentador_s, dt, {
-        valor: lectura.temperatura_c,
-        subidaMinima: SUBIDA_MINIMA_TEMPERATURA_C,
-      });
+    for (const a of [calentador, ...deFuncion("calor")]) {
+      if (enPrueba(a, c.tiempos_maximos.calentador_s)) {
+        // Lo manda la prueba.
+      } else if (!sht) {
+        this.mandar(a, false, "", "fallo_sensor", c.tiempos_maximos.calentador_s, dt);
+      } else {
+        const bajo = lectura.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
+        const alto = lectura.temperatura_c >= c.temperatura.objetivo_c + c.temperatura.banda_c;
+        const quiere = bajo || (a.encendido && !alto);
+        this.mandar(a, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.calentador_s, dt, {
+          valor: lectura.temperatura_c,
+          subidaMinima: SUBIDA_MINIMA_TEMPERATURA_C,
+        });
+      }
     }
 
     // CO₂ y renovación. Sin SCD40, solo el ciclo de renovación.
@@ -1710,8 +1907,19 @@ export class EstacionSimulada {
     } else {
       this.ventiladorPorCo2 = false;
     }
+    // Los ventiladores añadidos siguen al de siempre (CO₂ y renovación), cada uno con sus guardas.
+    const extraccion = () => {
+      for (const a of deFuncion("extraccion")) {
+        if (enPrueba(a, c.tiempos_maximos.ventilador_s)) continue;
+        const quiere = this.ventiladorPorCo2 || this.enRenovacion;
+        this.mandar(a, quiere, this.ventiladorPorCo2 ? "co2_alto" : "renovacion", "en_consigna", c.tiempos_maximos.ventilador_s, dt);
+      }
+    };
     // Con el ventilador en prueba, la renovación que tocaba empezar espera a que termine.
-    if (enPrueba(ventilador, c.tiempos_maximos.ventilador_s)) return;
+    if (enPrueba(ventilador, c.tiempos_maximos.ventilador_s)) {
+      extraccion();
+      return;
+    }
     const enCiclo = this.uptime_s - this.renovacionDesde_s;
     if (enCiclo >= c.renovacion.periodo_s || this.renovacionPendiente) this.renovacionDesde_s = this.uptime_s;
     this.renovacionPendiente = false;
@@ -1724,6 +1932,13 @@ export class EstacionSimulada {
       c.tiempos_maximos.ventilador_s,
       dt,
     );
+    extraccion();
+  }
+
+  /** El tiempo máximo de una función, de `tiempos_maximos`. */
+  private maximoDe(funcion: FuncionSalida): number {
+    const m = this.consignas.tiempos_maximos;
+    return funcion === "extraccion" ? m.ventilador_s : funcion === "calor" ? m.calentador_s : m.atomizadores_s;
   }
 
   estado(): EstadoEstacion {
@@ -1780,33 +1995,54 @@ export class EstacionSimulada {
       });
     }
 
+    if (this.composicionInvalida) {
+      fallos.push({
+        sensor: ORIGEN_COMPOSICION,
+        codigo: "invalida",
+        mensaje: "La composición guardada no vale: la placa usa la de fábrica hasta que se corrija",
+        desde_s: 0,
+      });
+    }
     if (this.nivel?.sinAgua) {
       fallos.push({ sensor: ORIGEN_DEPOSITO, codigo: CODIGO_SIN_AGUA, mensaje: MENSAJE_SIN_AGUA, desde_s: this.nivel.desde_s });
     }
 
-    const actuadores = {} as Record<IdActuador, EstadoActuador>;
-    for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
+    const actuadores = {} as EstadoEstacion["actuadores"];
+    const todas: [string, Actuador][] = [
+      ...(Object.entries(this.actuadores) as [string, Actuador][]),
+      ...this.extras.map((e): [string, Actuador] => [e.id, e.a]),
+    ];
+    for (const [id, a] of todas) {
+      const funcion = this.funcionDe(id);
       if (a.instalado && a.sinEfectoDesde_s !== null) {
         fallos.push({
           sensor: id,
           codigo: CODIGO_SIN_EFECTO,
-          mensaje: MENSAJES_SIN_EFECTO[id] ?? "No tiene efecto",
+          mensaje:
+            MENSAJES_SIN_EFECTO[id as IdActuador] ??
+            (funcion === "calor"
+              ? `El calentador ${id} no sube la temperatura: revisa su alimentación`
+              : `El atomizador ${id} no sube la humedad: revisa el agua del depósito`),
           desde_s: a.sinEfectoDesde_s,
         });
       }
+      const potencia = this.regulada(id) ? this.potenciaVentilador_pct() : 100;
       actuadores[id] = {
         instalado: a.instalado,
         encendido: a.encendido,
-        ...(id === "ventilador" ? { potencia_pct: a.encendido ? this.potenciaVentilador_pct() : 0 } : {}),
+        ...(funcion === "extraccion" && (id === "ventilador" || this.conSalidasExtra)
+          ? { potencia_pct: a.encendido ? (id === "ventilador" ? this.potenciaVentilador_pct() : potencia) : 0 }
+          : {}),
+        ...(this.conSalidasExtra ? { funcion } : {}),
         motivo: a.motivo,
         encendido_s: a.encendido_s,
         bloqueo_restante_s: a.bloqueo_restante_s,
         ...(this.conPrueba
           ? {
               salida: {
-                pin: PINES[id],
-                activo_bajo: this.activoBajo[id] ?? false,
-                nivel: nivelDe({ activo_bajo: this.activoBajo[id] ?? false }, a.encendido),
+                pin: this.pinDe(id),
+                activo_bajo: this.activoBajoDe(id),
+                nivel: nivelDe({ activo_bajo: this.activoBajoDe(id) }, a.encendido),
               },
             }
           : {}),
@@ -2045,7 +2281,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         return enviar(res, 200, {
           uptime_s: pagina.uptime_s,
           periodo_s: pagina.periodo_s,
-          campos: CAMPOS_HISTORIAL,
+          campos: [...CAMPOS_HISTORIAL, ...estacion.extras.map((e) => e.id)],
           muestras: pagina.muestras.map((m) => [
             m.uptime_s,
             m.temperatura_c,
@@ -2055,6 +2291,8 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
             m.actuadores.atomizador_b,
             m.actuadores.ventilador,
             m.actuadores.calentador,
+            // Cambiar la composición reinicia y vacía el historial: todas llevan las mismas.
+            ...estacion.extras.map((e) => m.extras?.[e.id] ?? 0),
           ]),
           siguiente_s: pagina.siguiente_s,
         });
@@ -2129,7 +2367,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         return error(res, 400, "json_invalido", "El cuerpo debe ser un objeto JSON");
       }
       if (ruta === "/api/prueba") {
-        const r = validarPrueba(cuerpo);
+        const r = validarPrueba(cuerpo, estacion.salidasProbables());
         if (!r.ok) return error(res, 422, "prueba_invalida", "La prueba no vale; no se ha encendido nada", r.detalles);
         const hecha = estacion.probar(r.actuador, r.duracion_s, r.repeticiones);
         if ("ok" in hecha) return error(res, 409, hecha.codigo, hecha.mensaje);
@@ -2202,6 +2440,42 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           return error(res, 500, "calibracion_rechazada", "El SCD40 ha rechazado la recalibración; sigue con la que tenía");
         }
         return enviar(res, 200, hecha);
+      }
+      if (ruta === "/api/composicion" && estacion.conSalidasExtra) {
+        const actual = estacion.modeloGuardado();
+        const r = combinarModelo(actual, cuerpo);
+        if (!r.ok) {
+          return error(res, 422, "composicion_invalida", "Hay datos de la composición que no valen; no se ha cambiado nada", r.detalles);
+        }
+        // Repetir lo que ya hay no pide la contraseña ni reinicia (salvo con la guardada inválida).
+        if (mismoModelo(actual, r.modelo) && !estacion.composicionInvalida) return enviar(res, 200, estacion.composicion());
+        if (estacion.claveOta === null) {
+          return error(
+            res,
+            403,
+            "composicion_protegida",
+            "Esta estación no tiene contraseña de actualización: ponle una en el portal para poder cambiar su composición. No se ha cambiado nada",
+          );
+        }
+        const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
+        if (!m || !mismaClave(m[1], estacion.claveOta)) {
+          return error(
+            res,
+            401,
+            "no_autorizado",
+            "Cambiar la composición pide la contraseña de actualización: falta o no es correcta; no se ha cambiado nada",
+            [],
+            { "WWW-Authenticate": "Bearer" },
+          );
+        }
+        try {
+          estacion.aplicarModelo(r.modelo);
+        } catch (e) {
+          return error(res, 500, "error_interno", `No se pudo guardar la composición: ${(e as Error).message}; sigue la anterior`);
+        }
+        enviar(res, 200, { ...estacion.composicion(), reinicio: true });
+        estacion.reiniciarPorPolaridad();
+        return;
       }
       if (ruta === "/api/composicion") {
         const actual = { conmutadores: estacion.conmutadores, activasBajo: estacion.ajustes.salidas_activas_bajo ?? [] };

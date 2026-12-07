@@ -19,7 +19,7 @@ import {
   ORIGEN_DEPOSITO,
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
-  NOMBRES_ACTUADOR,
+  nombreSalida,
   nombreOrigenFallo,
   ORIGEN_BUS,
   type Consignas,
@@ -769,7 +769,7 @@ export class Recolector {
         this.anotar(estacionId, {
           tipo: "tiempo_maximo",
           gravedad: "aviso",
-          mensaje: `${NOMBRES_ACTUADOR[id] ?? id}: llega a su tiempo máximo encendido; pausa de seguridad de ${a.bloqueo_restante_s} s`,
+          mensaje: `${nombreSalida(id)}: llega a su tiempo máximo encendido; pausa de seguridad de ${a.bloqueo_restante_s} s`,
           datos: { actuador: id, bloqueo_restante_s: a.bloqueo_restante_s },
         });
       }

@@ -3,7 +3,7 @@
 // web anotan lo que hace la persona (cambio de consignas, alta). Se borran con la estación.
 
 import type { DatabaseSync } from "node:sqlite";
-import { NOMBRES_ACTUADOR, type Ajustes, type CalibracionCo2, type Consignas } from "./api-estacion/tipos";
+import { nombreSalida, type Ajustes, type CalibracionCo2, type Consignas } from "./api-estacion/tipos";
 import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
 import { CAMPOS, formatearValor } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
@@ -360,7 +360,7 @@ export function anotarPruebaSalida(
   ts_s?: number,
   db?: DatabaseSync,
 ): number | null {
-  const nombre = NOMBRES_ACTUADOR[prueba.actuador] ?? prueba.actuador;
+  const nombre = nombreSalida(prueba.actuador);
   const mensaje =
     prueba.repeticiones > 1
       ? `Prueba de salida desde la web: ${nombre} encendido ${prueba.repeticiones} veces, ${prueba.duracion_s} s cada una`

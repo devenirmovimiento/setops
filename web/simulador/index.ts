@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion]
+//                      [--sin-composicion] [--sin-salidas-extra] [--salida-extra ID:FUNCION:PIN]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
@@ -81,6 +81,13 @@ Uso: npm run simulador -- [opciones]
                       GET/PUT /api/composicion (qué conmuta cada salida); el panel ofrece la
                       polaridad como antes. Con ella, la composición se deduce en el primer
                       arranque y se declara desde el panel con la contraseña de actualización.
+  --sin-salidas-extra Imita la primera versión con composición: sin las capacidades
+                      «composicion_pines» ni «salidas_extra» (pines fijos y solo las cuatro
+                      salidas de siempre). Sin esta opción, los pines se cambian y las salidas
+                      se añaden en la subsección «Composición» de la estación.
+  --salida-extra ID:FUNCION:PIN
+                      La primera estación arranca con esa salida añadida (si no tiene otra
+                      composición guardada), p. ej. «atomizador_c:humedad:13». Se puede repetir.
   --sesgo-sht45 HR,T  El SHT45 de la primera estación mide de más: tantos puntos de humedad y
                       tantos grados (p. ej. «2.5,-0.4»). Es lo que la corrección compensa.
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
@@ -154,6 +161,8 @@ const { values } = parseArgs({
     "sin-placa": { type: "boolean", default: false },
     "sin-correccion": { type: "boolean", default: false },
     "sin-composicion": { type: "boolean", default: false },
+    "sin-salidas-extra": { type: "boolean", default: false },
+    "salida-extra": { type: "string", multiple: true, default: [] },
     "sesgo-sht45": { type: "string" },
     "fuera-de-servicio": { type: "boolean", default: false },
     "sin-mdns": { type: "boolean", default: false },
@@ -252,6 +261,14 @@ for (const [i, nombre] of nombres.entries()) {
     ? undefined
     : path.resolve(values.datos, `${nombre}.composicion.json`);
   if (archivoComposicion && values.fabrica) rmSync(archivoComposicion, { force: true });
+  const salidasExtra = (values["salida-extra"] as string[]).map((texto) => {
+    const [id, funcion, pin] = texto.split(":");
+    if (!id || !funcion || !/^\d+$/.test(pin ?? "")) {
+      console.error(`--salida-extra «${texto}»: se escribe ID:FUNCION:PIN, p. ej. atomizador_c:humedad:13`);
+      process.exit(2);
+    }
+    return { id, funcion, pin: Number(pin) };
+  });
   const sim = await arrancarSimulador({
     archivoConsignas,
     archivoAjustes,
@@ -276,6 +293,8 @@ for (const [i, nombre] of nombres.entries()) {
     sinPlaca: values["sin-placa"],
     sinCorreccionSht45: values["sin-correccion"],
     sinComposicion: values["sin-composicion"],
+    sinSalidasExtra: values["sin-salidas-extra"],
+    ...(i === 0 ? { salidasExtra } : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),
     claveOta,
     tokenEnEscrituras: values.token,

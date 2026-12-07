@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SeccionComposicion } from "@/app/componentes/seccion-composicion";
 import { SeccionInstalacion } from "@/app/componentes/seccion-instalacion";
 import { AJUSTES_DE_FABRICA } from "@/lib/api-estacion/ajustes";
 import { ClienteEstacion, comprobarComposicion } from "@/lib/api-estacion/cliente";
@@ -201,9 +202,10 @@ describe("simulador: composición", () => {
       writeFileSync(archivoAjustes, JSON.stringify({ ventilador_potencia_pct: 50 }));
       const primera = new EstacionSimulada({ nombre: "caja1", archivoAjustes, archivoComposicion });
       expect(primera.composicion().salidas.ventilador).toMatchObject({ conmutador: "mosfet", admite_pwm: true, pwm: true });
-      expect(JSON.parse(readFileSync(archivoComposicion, "utf8"))).toEqual({
-        v: 1,
+      expect(JSON.parse(readFileSync(archivoComposicion, "utf8"))).toMatchObject({
+        v: 2,
         conmutadores: { ...conmutadoresSinDeclarar(), ventilador: "mosfet" },
+        extras: [],
       });
       // Otra declarada en el archivo: manda sobre la deducción.
       writeFileSync(archivoComposicion, JSON.stringify({ v: 1, conmutadores: { ventilador: "rele" } }));
@@ -255,7 +257,16 @@ describe("simulador y cliente por HTTP: PUT /api/composicion", () => {
   it("GET da las cuatro salidas, que el cliente valida", async () => {
     const c = await cliente().composicion();
     expect(Object.keys(c.salidas)).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
-    expect(c.salidas.ventilador).toEqual({ conmutador: "sin_declarar", activo_bajo: false, admite_pwm: false, pwm: false, pin: 27, instalada: true });
+    expect(c.salidas.ventilador).toEqual({
+      conmutador: "sin_declarar",
+      activo_bajo: false,
+      admite_pwm: false,
+      pwm: false,
+      pin: 27,
+      instalada: true,
+      funcion: "extraccion",
+      fija: true,
+    });
     expect(c.reinicio).toBeUndefined();
   });
 
@@ -348,15 +359,23 @@ describe("simulador y cliente por HTTP: PUT /api/composicion", () => {
     expect(r.ok).toBe(true);
     expect(r.reinicio).toBe(true);
     expect(r.composicion?.salidas.ventilador.conmutador).toBe("rele");
-    expect(r.mensaje).toContain("Ventilador: sin declarar (activo a nivel alto) → Relé KY-019 (activo a nivel alto)");
+    expect(r.mensaje).toContain("Ventilador: conmutador sin declarar → relé");
     expect(r.mensaje).toContain("se reinicia");
+    expect(r.cambiadas).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     expect(sim.estacion.conmutadores).toEqual(todo);
-    const [e] = listarEventos(estacion.id, { porPagina: 1000 }, db).eventos.filter((x) => x.tipo === "ajustes");
-    expect(e.mensaje).toMatch(/^Qué conmuta cada salida, cambiado desde la web: Atomizador A: /);
-    expect(e.datos).toMatchObject({
-      anterior: { composicion: { ventilador: { conmutador: "sin_declarar" } } },
-      nuevo: { composicion: { ventilador: { conmutador: "rele" } } },
-    });
+    // Un evento que lo resume y un cambio por salida en el historial de la composición.
+    const [e] = listarEventos(estacion.id, { porPagina: 1000 }, db).eventos.filter((x) => x.tipo === "composicion");
+    expect(e.mensaje).toMatch(/^Composición cambiada desde la web: Atomizador A: /);
+    expect(e.datos).toMatchObject({ origen: "web", elementos: ["atomizador_a", "atomizador_b", "ventilador", "calentador"] });
+    const cambios = db.prepare("SELECT elemento, antes, despues, origen FROM composicion_cambios ORDER BY id").all() as {
+      elemento: string;
+      antes: string;
+      despues: string;
+      origen: string;
+    }[];
+    expect(cambios.map((c) => c.elemento)).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
+    expect(JSON.parse(cambios[2].antes)).toMatchObject({ conmutador: "sin_declarar", pin: 27 });
+    expect(JSON.parse(cambios[2].despues)).toMatchObject({ conmutador: "rele", pin: 27 });
     const tablas = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[];
     const volcado = JSON.stringify(tablas.map((t) => db.prepare(`SELECT * FROM "${t.name}"`).all()));
     expect(volcado).not.toContain(CLAVE);
@@ -376,7 +395,7 @@ describe("simulador y cliente por HTTP: PUT /api/composicion", () => {
     const protegida = await cambiarComposicion(null, formulario({ confirmar: "on", clave: CLAVE }, ventilador));
     expect(protegida.mensaje).toMatch(/no tiene contraseña de actualización/);
     expect(sim.estacion.conmutadores.ventilador).toBe("sin_declarar");
-    expect(listarEventos(estacion.id, { porPagina: 1000 }, db).eventos.filter((x) => x.tipo === "ajustes")).toHaveLength(0);
+    expect(listarEventos(estacion.id, { porPagina: 1000 }, db).eventos.filter((x) => x.tipo === "composicion")).toHaveLength(0);
   });
 
   it("la acción no hace nada si ya es eso, ni pide la contraseña; y rechaza un conmutador que no existe", async () => {
@@ -466,7 +485,7 @@ describe("el formulario, sin React", () => {
   });
 });
 
-describe("sección «Ajustes de la instalación»: qué conmuta cada salida", () => {
+describe("subsección «Composición»: qué conmuta cada salida (y la potencia en «Instalación»)", () => {
   const CON = [CAPACIDADES.ajustes, CAPACIDADES.polaridad, CAPACIDADES.ventilador_pwm, CAPACIDADES.composicion];
   const render = (opciones: { ajustes?: Ajustes; composicion?: ComposicionEstacion; capacidades?: string[] } = {}) =>
     renderToStaticMarkup(
@@ -477,6 +496,15 @@ describe("sección «Ajustes de la instalación»: qué conmuta cada salida", ()
         ...(opciones.composicion ? { composicion: opciones.composicion } : {}),
       }),
     );
+  const renderComposicion = (opciones: { ajustes?: Ajustes; composicion?: ComposicionEstacion; capacidades?: string[] } = {}) =>
+    renderToStaticMarkup(
+      createElement(SeccionComposicion, {
+        estacion: { id: 1, capacidades: opciones.capacidades ?? CON, version_api: 1 },
+        ...(opciones.composicion ? { composicion: opciones.composicion } : {}),
+        piezas: [],
+        ...(opciones.ajustes?.ventilador_potencia_pct !== undefined ? { potenciaVentilador: opciones.ajustes.ventilador_potencia_pct } : {}),
+      }),
+    );
   const formulario = (html: string) => /<form[^>]*data-composicion[\s\S]*?<\/form>/.exec(html)?.[0] ?? "";
   const declarada = (cambios: Partial<Record<IdActuador, Partial<ComposicionEstacion["salidas"]["ventilador"]>>> = {}): ComposicionEstacion => {
     const c = structuredClone(EJEMPLO);
@@ -484,9 +512,15 @@ describe("sección «Ajustes de la instalación»: qué conmuta cada salida", ()
     return c;
   };
 
-  it("sustituye al formulario de polaridad: una pieza por salida, con su polaridad y el aviso del borne NO", () => {
-    const html = render({ composicion: declarada({ calentador: { activo_bajo: true } }) });
+  it("«Instalación» ya no lleva el formulario: enlaza a la subsección «Composición»", () => {
+    const html = render({ composicion: declarada() });
+    expect(html).not.toContain("data-composicion");
     expect(html).not.toContain("data-polaridad");
+    expect(html).toMatch(/data-enlace-composicion[^>]*>[\s\S]*href="\/estaciones\/1\/composicion"/);
+  });
+
+  it("una pieza por salida, con su polaridad y el aviso del borne NO", () => {
+    const html = renderComposicion({ composicion: declarada({ calentador: { activo_bajo: true } }) });
     const form = formulario(html);
     expect(form).toContain("<legend>Qué conmuta cada salida</legend>");
     expect(form).toMatch(/<select id="composicion-ventilador" name="pieza_ventilador"/);
@@ -498,6 +532,9 @@ describe("sección «Ajustes de la instalación»: qué conmuta cada salida", ()
     expect(form).toContain("Calentador (GPIO 33)");
     expect(form).toContain("borne <strong>NO</strong>");
     expect(form).toContain("S (señal), + y −");
+    // Sin las capacidades de pines y salidas añadidas, ni pines ni salida nueva.
+    expect(form).not.toContain('name="pin_ventilador"');
+    expect(form).not.toContain("data-salida-nueva");
     // Sin cambios no pide la contraseña ni deja guardar, y no hay avisos de lo sin declarar.
     expect(form).not.toContain("composicion-clave");
     expect(form).toMatch(/<button type="submit" disabled="">Guardar y reiniciar la estación<\/button>/);
@@ -506,16 +543,16 @@ describe("sección «Ajustes de la instalación»: qué conmuta cada salida", ()
   });
 
   it("avisa mientras haya salidas sin declarar", () => {
-    const html = formulario(render({ composicion: declarada({ ventilador: { conmutador: "sin_declarar" }, calentador: { conmutador: "sin_declarar", instalada: false } }) }));
+    const html = formulario(renderComposicion({ composicion: declarada({ ventilador: { conmutador: "sin_declarar" }, calentador: { conmutador: "sin_declarar", instalada: false } }) }));
     expect(html).toMatch(/data-sin-declarar[^>]*>La salida <strong>Ventilador<\/strong> no tiene declarado/);
     expect(html).toContain('<option value="sin_declarar" selected="">Sin declarar</option>');
   });
 
   it("aviso grave si el ventilador es un MOSFET con la potencia por debajo del 100 %", () => {
     const ventilador = { conmutador: "mosfet" as const, admite_pwm: true, pwm: true };
-    const conPwm = formulario(render({ ajustes: { ...AJUSTES_DE_FABRICA, ventilador_potencia_pct: 60 }, composicion: declarada({ ventilador }) }));
+    const conPwm = formulario(renderComposicion({ ajustes: { ...AJUSTES_DE_FABRICA, ventilador_potencia_pct: 60 }, composicion: declarada({ ventilador }) }));
     expect(conPwm).toMatch(/class="aviso-composicion grave"[^>]*data-ventilador-pwm[^>]*>El ventilador está declarado como <strong>MOSFET<\/strong> y recibe PWM de 25 kHz al 60 %/);
-    expect(formulario(render({ composicion: declarada({ ventilador }) }))).not.toContain("data-ventilador-pwm");
+    expect(formulario(renderComposicion({ composicion: declarada({ ventilador }) }))).not.toContain("data-ventilador-pwm");
   });
 
   it("la potencia del ventilador se desactiva, con la explicación, si no admite PWM", () => {
@@ -527,16 +564,21 @@ describe("sección «Ajustes de la instalación»: qué conmuta cada salida", ()
     expect(mosfet).not.toContain("data-potencia-sin-pwm");
   });
 
-  it("sin la capacidad, todo sigue como antes: el formulario de polaridad y la potencia libre", () => {
-    const html = render({ capacidades: [CAPACIDADES.ajustes, CAPACIDADES.polaridad, CAPACIDADES.ventilador_pwm], composicion: declarada() });
+  it("sin la capacidad, «Instalación» sigue como antes y «Composición» es de solo lectura", () => {
+    const capacidades = [CAPACIDADES.ajustes, CAPACIDADES.polaridad, CAPACIDADES.ventilador_pwm];
+    const html = render({ capacidades, composicion: declarada() });
     expect(html).toContain("data-polaridad");
     expect(html).not.toContain("data-composicion");
     expect(html).not.toMatch(/<select id="ajuste-potencia-ventilador"[^>]*disabled/);
+    const sola = renderComposicion({ capacidades });
+    expect(sola).toContain('data-sin-capacidad="composicion"');
+    expect(sola).toContain("data-tabla-composicion");
+    expect(sola).not.toContain("data-composicion");
   });
 
   it("con la capacidad pero sin haberla podido leer, lo dice", () => {
-    const html = render();
+    const html = renderComposicion();
     expect(html).toContain("data-sin-composicion");
-    expect(html).not.toContain("data-polaridad");
+    expect(html).not.toContain("data-composicion=");
   });
 });

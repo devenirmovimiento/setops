@@ -47,3 +47,48 @@
   color: var(--rojo);
   border-left-color: var(--rojo);
 }
+
+/* Subsección «Composición» (seccion-composicion.tsx y formulario-composicion.tsx): la salida
+   que se va a quitar, los errores de la validación espejo, las tablas de salidas y sensores
+   y el historial de cambios. */
+
+.salida-composicion.quitada {
+  border-style: dashed;
+  border-color: var(--rojo);
+  background: var(--rojo-claro);
+}
+
+.salida-composicion .campos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
+.errores-composicion {
+  margin: 0;
+  padding: var(--espacio-3) var(--espacio-4) var(--espacio-3) var(--espacio-6);
+  border-left: 4px solid var(--rojo);
+  background: var(--rojo-claro);
+  border-radius: var(--radio-pequeno);
+  max-width: 44rem;
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.tabla-composicion {
+  display: grid;
+  gap: var(--espacio-4);
+  margin-bottom: var(--espacio-4);
+}
+
+.lista-cambios-composicion {
+  margin: 0;
+  padding-left: var(--espacio-5);
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.lista-cambios-composicion li[data-probado="no"][data-origen="estacion"] {
+  border-left: 3px solid var(--ambar);
+  padding-left: var(--espacio-2);
+}

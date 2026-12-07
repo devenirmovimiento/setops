@@ -159,13 +159,15 @@ describe("GET /api/placa contra el simulador", () => {
     // Los mismos pines que el ejemplo del contrato (firmware/include/config.h).
     expect(ficha.i2c).toMatchObject({ sda: 21, scl: 22, frecuencia_hz: 100000 });
     expect(ficha.i2c.escaneo).toEqual({ edad_s: 0, completo: true, direcciones: ["0x44", "0x62"] });
-    // Con la capacidad `composicion`, cada salida dice además qué la conmuta.
+    // Con la capacidad `composicion`, cada salida dice además qué la conmuta; con
+    // `salidas_extra`, qué hace; y con `composicion_pines`, qué pines quedan libres.
     expect(ficha.salidas).toEqual({
-      atomizador_a: { ...EJEMPLO.salidas.atomizador_a, conmutador: "sin_declarar" },
-      atomizador_b: { ...EJEMPLO.salidas.atomizador_b, conmutador: "sin_declarar" },
-      ventilador: { ...EJEMPLO.salidas.ventilador, conmutador: "mosfet" },
-      calentador: { ...EJEMPLO.salidas.calentador, conmutador: "sin_declarar" },
+      atomizador_a: { ...EJEMPLO.salidas.atomizador_a, conmutador: "sin_declarar", funcion: "humedad" },
+      atomizador_b: { ...EJEMPLO.salidas.atomizador_b, conmutador: "sin_declarar", funcion: "humedad" },
+      ventilador: { ...EJEMPLO.salidas.ventilador, conmutador: "mosfet", funcion: "extraccion" },
+      calentador: { ...EJEMPLO.salidas.calentador, conmutador: "sin_declarar", funcion: "calor" },
     });
+    expect(ficha.pines).toEqual({ libres_salida: [13, 14, 16, 17, 18, 19, 23], solo_entrada: [34, 35, 36, 39] });
     expect(ficha.pines_reservados).toEqual(EJEMPLO.pines_reservados);
     expect(ficha.red).toMatchObject({ conectada: true, mdns: "setops-caja1.local" });
     expect(ficha.sensores.sht45).toMatchObject({ instalado: true, detectado: true, conexion: "i2c", direccion: "0x44", fallos: 0 });
@@ -250,9 +252,9 @@ describe("GET /api/placa contra el simulador", () => {
     const cliente = await arrancar({ conCalentador: false, salidasActivasBajo: ["ventilador", "calentador"] });
     const { salidas } = await cliente.placa();
     // Lo activo a nivel bajo pasa a relé en el primer arranque con composición.
-    expect(salidas.calentador).toEqual({ pin: 33, instalado: false, activo_bajo: true, pwm: false, canal: null, conmutador: "rele" });
+    expect(salidas.calentador).toEqual({ pin: 33, instalado: false, activo_bajo: true, pwm: false, canal: null, conmutador: "rele", funcion: "calor" });
     // En un relé no hay PWM.
-    expect(salidas.ventilador).toEqual({ pin: 27, instalado: true, activo_bajo: true, pwm: false, canal: null, conmutador: "rele" });
+    expect(salidas.ventilador).toEqual({ pin: 27, instalado: true, activo_bajo: true, pwm: false, canal: null, conmutador: "rele", funcion: "extraccion" });
     expect(salidas.atomizador_a.activo_bajo).toBe(false);
   });
 
@@ -260,7 +262,7 @@ describe("GET /api/placa contra el simulador", () => {
     const cliente = await arrancar({ conmutadores: { ventilador: "rele" } });
     sim!.estacion.aplicarAjustes({ ...sim!.estacion.ajustes, ventilador_potencia_pct: 50 });
     const { salidas } = await cliente.placa();
-    expect(salidas.ventilador).toEqual({ pin: 27, instalado: true, activo_bajo: false, pwm: false, canal: null, conmutador: "rele" });
+    expect(salidas.ventilador).toEqual({ pin: 27, instalado: true, activo_bajo: false, pwm: false, canal: null, conmutador: "rele", funcion: "extraccion" });
   });
 
   it("sin la capacidad composicion la ficha no trae conmutador y vale la regla de antes", async () => {

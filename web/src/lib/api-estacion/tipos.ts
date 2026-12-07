@@ -91,6 +91,26 @@ export const CAPACIDADES = {
    * polaridad, y `salidas.<id>.conmutador` en `GET /api/placa` (firmware 0.21.0).
    */
   composicion: "composicion",
+  /**
+   * `PUT /api/composicion` cambia también los pines (`pin`, `pin_pulso`, `sensores`, `i2c`) y
+   * `GET /api/placa` trae el grupo `pines` (firmware 0.21.0).
+   */
+  composicion_pines: "composicion_pines",
+  /**
+   * Salidas añadidas: `PUT /api/composicion` crea y quita salidas, que salen detrás de las
+   * cuatro de siempre en el estado, la ficha, el historial y la prueba, con su `funcion`
+   * (firmware 0.21.0).
+   */
+  salidas_extra: "salidas_extra",
+  /**
+   * Reservadas para las funciones que llegan en firmwares posteriores (docs/api.md, plan de la
+   * composición): la web las reconoce como funciones válidas de una salida cuando la estación
+   * las anuncia, pero aún no ofrece sus formularios.
+   */
+  hora: "hora",
+  luz: "luz",
+  recirculacion: "recirculacion",
+  rellenado: "rellenado",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -177,10 +197,58 @@ export interface EstadoActuador {
   potencia_pct?: number;
   /** Falta en firmwares anteriores a la capacidad `prueba`. */
   salida?: SalidaActuador;
+  /**
+   * Qué hace la salida: `humedad`, `extraccion`, `calor`… (`FUNCIONES_SALIDA`). Solo con la
+   * capacidad `salidas_extra`; sin ella, la de las cuatro de siempre se deduce de su id.
+   */
+  funcion?: FuncionSalida;
 }
 
+/**
+ * Qué hace una salida (`/api/composicion`, `actuadores.<id>.funcion`): `humedad`
+ * (atomizadores), `extraccion` (ventiladores que sacan aire), `calor` (calentadores) y, en
+ * firmwares posteriores, `luz`, `recirculacion` (ventilador interior) y `rellenado` (bomba del
+ * depósito). La web acepta otras cadenas: las trata como una función que no conoce.
+ */
+export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado"] as const;
+export type FuncionConocida = (typeof FUNCIONES_SALIDA)[number];
+export type FuncionSalida = FuncionConocida | (string & {});
+
+/** Las funciones que controla el firmware 0.21.0 (capacidad `salidas_extra`). */
+export const FUNCIONES_BASICAS = ["humedad", "extraccion", "calor"] as const satisfies readonly FuncionConocida[];
+
+/** Las que llegan con su propia capacidad, del mismo nombre que la función. */
+export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado"] as const satisfies readonly FuncionConocida[];
+
+/** Nombre para la persona de cada función, en singular. */
+export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
+  humedad: "Humedad (atomizador)",
+  extraccion: "Extracción (ventilador)",
+  calor: "Calor (calentador)",
+  luz: "Luz",
+  recirculacion: "Recirculación (ventilador interior)",
+  rellenado: "Rellenado (bomba del depósito)",
+};
+
+/**
+ * Las cuatro salidas de siempre, que están en todos los firmwares y siempre primero. Con la
+ * capacidad `salidas_extra` puede haber más detrás: lo que lista las salidas de una estación
+ * usa `salidasDe` (`api-estacion/salidas.ts`), no esta lista.
+ */
 export const IDS_ACTUADOR = ["atomizador_a", "atomizador_b", "ventilador", "calentador"] as const;
 export type IdActuador = (typeof IDS_ACTUADOR)[number];
+
+/** La función de cada una de las cuatro de siempre (fija: no cambia nunca). */
+export const FUNCIONES_FIJAS: Record<IdActuador, FuncionConocida> = {
+  atomizador_a: "humedad",
+  atomizador_b: "humedad",
+  ventilador: "extraccion",
+  calentador: "calor",
+};
+
+export function esIdFijo(id: string): id is IdActuador {
+  return (IDS_ACTUADOR as readonly string[]).includes(id);
+}
 
 /** Nombre legible de cada actuador (los de IDS_ACTUADOR y otros que puede traer). */
 export const NOMBRES_ACTUADOR: Record<string, string> = {
@@ -190,6 +258,20 @@ export const NOMBRES_ACTUADOR: Record<string, string> = {
   ventilador_interior: "Ventilador interior",
   calentador: "Calentador",
 };
+
+/**
+ * Nombre para la persona de una salida: el de `NOMBRES_ACTUADOR` o, el de una añadida, su id
+ * legible («atomizador_c» → «Atomizador C», «ventilador_2» → «Ventilador 2»).
+ */
+export function nombreSalida(id: string): string {
+  const conocido = NOMBRES_ACTUADOR[id];
+  if (conocido) return conocido;
+  const palabras = id.split("_").filter(Boolean);
+  if (palabras.length === 0) return id;
+  return palabras
+    .map((p, i) => (i === 0 ? p[0].toUpperCase() + p.slice(1) : p.length === 1 ? p.toUpperCase() : p))
+    .join(" ");
+}
 
 export type SensorId = "sht45" | "scd40";
 
@@ -230,6 +312,12 @@ export interface LecturaSustrato {
 export const ORIGEN_SUSTRATO = "sustrato";
 
 /**
+ * `fallos[].sensor` de una composición guardada que no vale (código `invalida`, capacidad
+ * `salidas_extra`): la placa arrancó con las cuatro de siempre en sus pines de fábrica.
+ */
+export const ORIGEN_COMPOSICION = "composicion";
+
+/**
  * Temperatura del sustrato que vale ahora: `null` si la caja no lleva sonda, si el firmware
  * no la conoce o si la sonda no está bien (nunca su último valor).
  */
@@ -266,7 +354,10 @@ export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_BUS) return "Bus I²C";
   if (id === ORIGEN_DEPOSITO) return "Depósito";
   if (id === ORIGEN_SUSTRATO) return "Sonda del sustrato";
-  return NOMBRES_ACTUADOR[id] ?? id.toUpperCase();
+  if (id === ORIGEN_COMPOSICION) return "Composición";
+  if (NOMBRES_ACTUADOR[id]) return NOMBRES_ACTUADOR[id];
+  // Los sensores (sht45, scd40) van en mayúsculas; lo demás es una salida añadida.
+  return id === "sht45" || id === "scd40" ? id.toUpperCase() : nombreSalida(id);
 }
 
 /** Código de `fallos[]` de un actuador que agota su tiempo máximo sin mover su variable. */
@@ -408,6 +499,11 @@ export interface MuestraHistorial {
   co2_ppm: number | null;
   /** Fracción del minuto que estuvo encendido cada actuador, de 0 a 1. */
   actuadores: Record<IdActuador, number>;
+  /**
+   * Lo mismo de cada salida añadida (capacidad `salidas_extra`), por su id: las columnas de
+   * `campos` que no son de las de siempre. Falta si no hay ninguna.
+   */
+  extras?: Record<string, number>;
 }
 
 /** Una página de `GET /api/historial`. Un reinicio de la estación vacía su historial. */
@@ -544,18 +640,62 @@ export interface SalidaComposicion {
   pin: number;
   /** La caja la lleva (el calentador, según `calentador_instalado`). */
   instalada: boolean;
+  /**
+   * Qué hace. Los firmwares de la fase 1 del 0.21.0 no lo mandan: la web la deduce del id de
+   * las cuatro de siempre (`FUNCIONES_FIJAS`).
+   */
+  funcion?: FuncionSalida;
+  /** Es una de las cuatro de siempre (no se quita). Falta en los primeros firmwares con composición. */
+  fija?: boolean;
+  /** Solo las de `humedad`: GPIO del contacto del botón del atomizador; `null` sin pulso. */
+  pin_pulso?: number | null;
 }
 
-/** `GET /api/composicion` (capacidad `composicion`): qué conmuta cada una de las cuatro salidas. */
+/** Pines de los sensores en `GET /api/composicion` (capacidad `composicion_pines`). */
+export interface SensoresComposicion {
+  deposito: { pin: number };
+  sustrato: { pin: number };
+}
+
+/**
+ * `GET /api/composicion` (capacidad `composicion`): las salidas (las cuatro de siempre primero
+ * y, con `salidas_extra`, las añadidas detrás, en su orden), qué las conmuta y en qué pin van,
+ * y los pines de los sensores. Los grupos que no son `salidas` faltan en los primeros firmwares
+ * con la capacidad.
+ */
 export interface ComposicionEstacion {
-  salidas: Record<IdActuador, SalidaComposicion>;
+  salidas: Record<IdActuador, SalidaComposicion> & Record<string, SalidaComposicion>;
+  sensores?: SensoresComposicion;
+  i2c?: { sda: number; scl: number };
+  limites?: { salidas: number; pwm: number };
+  /** Las funciones con las que el firmware deja crear salidas. */
+  funciones?: FuncionSalida[];
   /** Solo en la respuesta de un `PUT` que ha cambiado algo: la estación se reinicia. */
   reinicio?: boolean;
 }
 
-/** Cuerpo de `PUT /api/composicion`: solo las salidas y los campos que cambian. */
+/** Lo que cambia o crea de una salida un `PUT /api/composicion`. */
+export interface CambioSalidaComposicion {
+  conmutador?: Conmutador;
+  activo_bajo?: boolean;
+  /** Capacidad `composicion_pines`. */
+  pin?: number;
+  /** Capacidad `composicion_pines`; solo las de `humedad`. `null` lo quita. */
+  pin_pulso?: number | null;
+  /** Capacidad `salidas_extra`; solo las añadidas. */
+  instalada?: boolean;
+  /** Obligatoria al crear una salida (capacidad `salidas_extra`); no cambia nunca. */
+  funcion?: FuncionSalida;
+}
+
+/**
+ * Cuerpo de `PUT /api/composicion`: solo lo que cambia. Una salida a `null` se quita (solo las
+ * añadidas); un id nuevo, con `funcion` y `pin`, se crea.
+ */
 export type CambioComposicion = {
-  salidas: Partial<Record<IdActuador, { conmutador?: Conmutador; activo_bajo?: boolean }>>;
+  salidas?: Record<string, CambioSalidaComposicion | null>;
+  sensores?: { deposito?: { pin: number }; sustrato?: { pin: number } };
+  i2c?: { sda?: number; scl?: number };
 };
 
 /** La salida de un actuador en `GET /api/placa`. */
@@ -570,6 +710,16 @@ export interface SalidaPlaca {
   canal: number | null;
   /** Qué la conmuta (el del arranque). Solo con la capacidad `composicion`; sin ella falta. */
   conmutador?: Conmutador;
+  /** Qué hace. Solo con la capacidad `salidas_extra`. */
+  funcion?: FuncionSalida;
+}
+
+/** `pines` de `GET /api/placa` (capacidad `composicion_pines`). */
+export interface PinesPlaca {
+  /** Los GPIO que valen para una salida y no usa nada de la composición del arranque. */
+  libres_salida: number[];
+  /** Los de solo entrada: no valen para nada de la composición. */
+  solo_entrada: number[];
 }
 
 /** Un GPIO que no es de un sensor ni de una salida y tampoco está libre. */
@@ -588,10 +738,12 @@ export interface FichaPlaca {
   red: RedPlaca;
   i2c: BusI2cPlaca;
   sensores: Record<IdSensorPlaca, SensorPlaca>;
-  /** Los cuatro de `IDS_ACTUADOR`. */
-  salidas: Record<IdActuador, SalidaPlaca>;
+  /** Los cuatro de `IDS_ACTUADOR` y, con la capacidad `salidas_extra`, las añadidas detrás. */
+  salidas: Record<IdActuador, SalidaPlaca> & Record<string, SalidaPlaca>;
   /** Ordenados por número de pin. */
   pines_reservados: PinReservado[];
+  /** Solo con la capacidad `composicion_pines`. */
+  pines?: PinesPlaca;
 }
 
 /** GPIO más alto del ESP32: un pin de `GET /api/placa` va de 0 a este. */

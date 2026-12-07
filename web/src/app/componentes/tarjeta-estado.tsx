@@ -1,6 +1,6 @@
 import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
 import {
-  NOMBRES_ACTUADOR,
+  nombreSalida,
   fueraDeServicio,
   temperaturaSustrato,
   type Consignas,
@@ -39,7 +39,7 @@ function Salida({ id, a, contexto }: { id: string; a: EstadoActuador; contexto: 
   const potencia = a.encendido && a.potencia_pct !== undefined ? ` · al ${a.potencia_pct} %` : "";
   return (
     <li className={CLASE_TONO[tono]} data-salida={id} data-motivo={a.motivo}>
-      <span className="nombre">{NOMBRES_ACTUADOR[id] ?? id}</span>
+      <span className="nombre">{nombreSalida(id)}</span>
       <span className="estado">{a.encendido ? "encendido" : "apagado"}</span>
       <span className="detalle">
         {frase}

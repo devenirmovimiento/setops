@@ -38,7 +38,15 @@ export interface ContextoExplicacion {
 
 type Clase = "atomizador" | "calentador" | "ventilador" | "otro";
 
-function clase(id: string): Clase {
+/**
+ * Qué es la salida, por su función (`actuadores.<id>.funcion`, capacidad `salidas_extra`): un
+ * atomizador añadido se explica como los de siempre. Sin función, por su id.
+ */
+function clase(id: string, funcion?: string): Clase {
+  if (funcion === "humedad") return "atomizador";
+  if (funcion === "extraccion") return "ventilador";
+  if (funcion === "calor") return "calentador";
+  if (funcion !== undefined) return "otro";
   if (id.startsWith("atomizador")) return "atomizador";
   if (id.startsWith("ventilador")) return "ventilador";
   if (id === "calentador") return "calentador";
@@ -159,7 +167,7 @@ function falloSensor(c: Clase, ctx: ContextoExplicacion): string {
  * «Motivos»); uno que no conozca la web da una frase neutra con el motivo tal cual.
  */
 export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExplicacion): Explicacion {
-  const c = clase(id);
+  const c = clase(id, a.funcion);
   if (!a.instalado || a.motivo === "no_instalado") return { frase: "No está instalado en esta caja", tono: "detenido" };
 
   switch (a.motivo) {
