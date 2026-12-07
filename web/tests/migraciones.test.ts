@@ -83,6 +83,44 @@ describe("migraciones", () => {
     db.close();
   });
 
+  it("la 39 rehace consumo_salidas sin el CHECK de los cuatro ids y conserva lo que había", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    aplicarMigraciones(db, MIGRACIONES.filter((m) => m.id < 39));
+    db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:FF', 'caja1', 'x', 'manual')").run();
+    db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:00', 'caja2', 'y', 'manual')").run();
+    const poner = db.prepare("INSERT INTO consumo_salidas (estacion_id, salida, potencia_w, caudal_ml_h) VALUES (?, ?, ?, ?)");
+    poner.run(1, "atomizador_a", 2, 300);
+    poner.run(1, "ventilador", 3.5, null);
+    poner.run(2, "calentador", 40, null);
+    // Antes, una salida añadida no cabía.
+    expect(() => poner.run(1, "atomizador_c", 2, 250)).toThrow(/CHECK/);
+    const antes = db.prepare("SELECT * FROM consumo_salidas ORDER BY estacion_id, salida").all();
+
+    expect(aplicarMigraciones(db)).toEqual(MIGRACIONES.filter((m) => m.id >= 39).map((m) => m.id));
+    expect(db.prepare("SELECT * FROM consumo_salidas ORDER BY estacion_id, salida").all()).toEqual(antes);
+    poner.run(1, "atomizador_c", 2, 250);
+    poner.run(1, "luz", 12, null);
+    // Los límites siguen.
+    expect(() => poner.run(1, "bomba", 0, null)).toThrow(/CHECK/);
+    expect(() => poner.run(1, "bomba", null, 20_000)).toThrow(/CHECK/);
+    expect(() => poner.run(9, "bomba", 5, null)).toThrow(/FOREIGN KEY/);
+    // Y se borra con la estación, como la actividad de las salidas añadidas.
+    db.prepare("INSERT INTO actividad_salidas (estacion_id, ts, salida, funcion, fraccion) VALUES (1, 60, 'luz', 'luz', 1)").run();
+    db.prepare(
+      "INSERT INTO actividad_salidas_hora (estacion_id, hora, salida, funcion, fraccion_media, fraccion_n) VALUES (1, 0, 'luz', 'luz', 1, 1)",
+    ).run();
+    expect(() =>
+      db.prepare("INSERT INTO actividad_salidas (estacion_id, ts, salida, fraccion) VALUES (1, 120, 'luz', 1.5)").run(),
+    ).toThrow(/CHECK/);
+    db.prepare("DELETE FROM estaciones WHERE id = 1").run();
+    for (const tabla of ["consumo_salidas", "actividad_salidas", "actividad_salidas_hora"]) {
+      expect(db.prepare(`SELECT COUNT(*) AS n FROM ${tabla} WHERE estacion_id = 1`).get(), tabla).toEqual({ n: 0 });
+    }
+    expect(db.prepare("SELECT salida, potencia_w FROM consumo_salidas").all()).toEqual([{ salida: "calentador", potencia_w: 40 }]);
+    db.close();
+  });
+
   it("los números ya aplicados en producción no cambian de migración", () => {
     // El 2026-12-04 la web desplegada aplicó la 15 como «ajustes de la web»; un PR posterior
     // la renumeró a 16 y el despliegue falló con «table ajustes_web already exists». Un id

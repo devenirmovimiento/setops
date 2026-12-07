@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { actividadEnCache } from "@/lib/actividad-datos";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
-import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, esIdFijo, fueraDeServicio, nombreSalida, type FuncionSalida, type IdActuador } from "@/lib/api-estacion/tipos";
 import { PLAZAS, cultivosEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
 import { buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { duracion } from "@/lib/duracion";
@@ -14,7 +14,7 @@ import { ventiladorCitaRenovacion } from "@/lib/explicacion";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { listarProgramaciones } from "@/lib/programaciones";
 import { enlaceAGraficas } from "@/lib/explorador";
-import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, type RangoHistorico } from "@/lib/historico";
+import { RANGOS_HISTORICO, esRangoHistorico, historicoEnCache, salidasGuardadas, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { duracionDeposito, estadoMantenimientoEnCache } from "@/lib/mantenimiento";
 import { serieVpd } from "@/lib/psicrometria";
@@ -59,7 +59,7 @@ import { SeccionArranques } from "../../componentes/seccion-arranques";
 import { SeccionInstalacion } from "../../componentes/seccion-instalacion";
 import { SeccionFunciones } from "../../componentes/seccion-funciones";
 import { SeccionCambiosComposicion, SeccionComposicion } from "../../componentes/seccion-composicion";
-import { modeloDeEstacion } from "@/lib/api-estacion/composicion";
+import { funcionDe, modeloDeEstacion } from "@/lib/api-estacion/composicion";
 import { leerPiezas, listarCambios, sincronizarConPlaca } from "@/lib/composicion";
 import { placaDeLaEstacion } from "@/lib/placa-en-cache";
 import { AvisosMantenimiento, SeccionMantenimiento } from "../../componentes/seccion-mantenimiento";
@@ -87,6 +87,23 @@ const ACTUADORES_FRANJA = {
   ventilador: { campo: "ventilador_on", nombre: "Ventilador", corto: "Vent.", verbo: "ha ventilado" },
   calentador: { campo: "calentador_on", nombre: "Calentador", corto: "Calor", verbo: "ha calentado" },
 } satisfies Record<IdActuador, ActuadorFranja>;
+
+/** Qué hace una salida añadida en pasado, para el resumen de su franja. */
+const VERBO_FUNCION: Partial<Record<FuncionSalida, string>> = {
+  humedad: "ha nebulizado",
+  extraccion: "ha ventilado",
+  recirculacion: "ha movido el aire",
+  calor: "ha calentado",
+};
+
+/** La franja de una salida añadida: «Atomizador C», «Atom. C». */
+function franjaExtra(id: string, funcion: FuncionSalida | null): ActuadorFranja {
+  const nombre = nombreSalida(id);
+  const [cabeza, ...resto] = id.split("_");
+  const abreviada = { atomizador: "Atom.", ventilador: "Vent.", calentador: "Calor" }[cabeza];
+  const corto = abreviada && resto.length > 0 ? `${abreviada} ${resto.join(" ").toUpperCase().slice(0, 4)}` : nombre.slice(0, 8);
+  return { salida: id, nombre, corto, verbo: (funcion && VERBO_FUNCION[funcion]) ?? "ha estado encendida" };
+}
 
 function n(v: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
@@ -165,8 +182,26 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const alertasArriba = alertas.filter((a) => a.regla !== "mantenimiento");
   // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
   // está instalado no se dibuja; si no responde, deciden los datos del periodo.
-  const franjas = (...ids: IdActuador[]) =>
-    ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a) => ACTUADORES_FRANJA[a]);
+  // Las salidas añadidas van bajo la gráfica de lo que mueven (por su función): las del
+  // estado y, si la estación no responde, las que tienen actividad guardada en el periodo.
+  const extrasFranja =
+    pagina === "historico"
+      ? [
+          ...Object.entries(vivo.estado?.actuadores ?? {})
+            .filter(([id, a]) => !esIdFijo(id) && a?.instalado !== false)
+            .map(([id, a]) => ({ id, funcion: a?.funcion ?? null })),
+          ...salidasGuardadas(estacion.id, desde_s, hasta_s).filter((g) => !vivo.estado?.actuadores[g.id]),
+        ]
+      : [];
+  const franjas = (...ids: IdActuador[]) => {
+    const funciones = ids.map((a) => funcionDe(a));
+    return [
+      ...ids.filter((a) => vivo.estado?.actuadores[a]?.instalado !== false).map((a): ActuadorFranja => ACTUADORES_FRANJA[a]),
+      ...extrasFranja
+        .filter((e) => funciones.includes(e.funcion) || (e.funcion === "recirculacion" && funciones.includes("extraccion")))
+        .map((e) => franjaExtra(e.id, e.funcion)),
+    ];
+  };
   const loPide = pideToken(estacion);
   const fuera = fueraDeServicio(vivo.estado);
   const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });

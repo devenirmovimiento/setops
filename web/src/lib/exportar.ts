@@ -1,6 +1,8 @@
 // Exportación del histórico a CSV: las filas de `lecturas` de una estación tal cual (una
 // por minuto, sin agregar), con la marca de tiempo en ISO 8601 con la zona de la web.
-// La respuesta se genera por páginas mientras se envía, sin cargar todo en memoria.
+// La respuesta se genera por páginas mientras se envía, sin cargar todo en memoria. Las
+// salidas añadidas con actividad en el rango (`actividad_salidas`) van detrás, una columna
+// `<id>_on` cada una; sin ellas, la cabecera es `CABECERA_CSV`.
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
@@ -41,6 +43,23 @@ export const COLUMNAS_CSV = [
 ] as const;
 
 export const CABECERA_CSV = ["fecha_hora", ...COLUMNAS_CSV].join(",");
+
+/** La cabecera con las columnas de las salidas añadidas detrás (`<id>_on`). */
+export function cabeceraCsv(extras: readonly string[] = []): string {
+  return [CABECERA_CSV, ...extras.map((id) => `${id}_on`)].join(",");
+}
+
+/** Las salidas añadidas con actividad de una estación en `[desde_s, hasta_s)`, por orden de aparición. */
+export function salidasExtraCsv(db: DatabaseSync, estacionId: number, desde_s: number, hasta_s: number): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT salida FROM actividad_salidas WHERE estacion_id = ? AND ts >= ? AND ts < ?
+          GROUP BY salida ORDER BY MIN(ts), salida`,
+      )
+      .all(estacionId, desde_s, hasta_s) as { salida: string }[]
+  ).map((f) => f.salida);
+}
 
 export interface Dia {
   anio: number;
@@ -174,13 +193,16 @@ export function flujoCsv(
       ORDER BY ts, id
       LIMIT :limite`,
   );
+  const extrasDe = db.prepare(
+    "SELECT ts, salida, fraccion FROM actividad_salidas WHERE estacion_id = ? AND ts >= ? AND ts <= ?",
+  );
   let cursor = { ts: desde_s - 1, id: 0 };
-  let cabeceraEnviada = false;
+  let extras: string[] | null = null;
   return new ReadableStream<Uint8Array>({
     pull(controlador) {
-      if (!cabeceraEnviada) {
-        cabeceraEnviada = true;
-        controlador.enqueue(codificador.encode(CABECERA_CSV + "\n"));
+      if (extras === null) {
+        extras = salidasExtraCsv(db, estacionId, desde_s, hasta_s);
+        controlador.enqueue(codificador.encode(cabeceraCsv(extras) + "\n"));
         return;
       }
       const filas = consulta.all({
@@ -192,7 +214,24 @@ export function flujoCsv(
         limite: porPagina,
       }) as unknown as FilaLectura[];
       if (filas.length > 0) {
-        const lineas = filas.map((f) => [isoConZona(f.ts, zona), ...COLUMNAS_CSV.map((c) => celda(f[c]))].join(","));
+        const columnasExtra = extras;
+        const fraccion = new Map<string, number>();
+        if (columnasExtra.length > 0) {
+          for (const e of extrasDe.all(estacionId, filas[0].ts, filas[filas.length - 1].ts) as {
+            ts: number;
+            salida: string;
+            fraccion: number;
+          }[]) {
+            fraccion.set(`${e.ts}:${e.salida}`, e.fraccion);
+          }
+        }
+        const lineas = filas.map((f) =>
+          [
+            isoConZona(f.ts, zona),
+            ...COLUMNAS_CSV.map((c) => celda(f[c])),
+            ...columnasExtra.map((id) => celda(fraccion.get(`${f.ts}:${id}`))),
+          ].join(","),
+        );
         controlador.enqueue(codificador.encode(lineas.join("\n") + "\n"));
         const ultima = filas[filas.length - 1];
         cursor = { ts: ultima.ts, id: ultima.id };

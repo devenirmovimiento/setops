@@ -22,6 +22,12 @@
 // en los datos, así que sobreviven a un reinicio de la web. Sin lecturas suficientes no
 // hay veredicto: ni saltan ni se resuelven.
 //
+// Las que dependen de un actuador van por su función, no por su id: el tiempo máximo una y
+// otra vez vale para cualquier salida (con el texto de lo que hace), y el sensor congelado,
+// el CO₂ que no baja y los atomizadores forzados cuentan también las salidas añadidas de
+// humedad, extracción y calor (`actividad_salidas`). Sin salidas añadidas, las consultas son
+// las de siempre.
+//
 // Mantenimiento (gravedad «aviso», clave el tipo): toca rellenar el depósito, cambiar el
 // filtro o los discos, calibrar el CO₂ o limpiar la caja (src/lib/mantenimiento.ts). Sale
 // del uso guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no
@@ -46,15 +52,18 @@ import {
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
   CODIGO_SIN_FLOTADOR,
-  NOMBRES_ACTUADOR,
   ORIGEN_HORA,
   ORIGEN_RELLENADO,
   ORIGEN_SUSTRATO,
   esFalloDeBus,
   fueraDeServicio,
   nombreOrigenFallo,
+  nombreSalida,
   temperaturaSustrato,
+  type FuncionSalida,
 } from "./api-estacion/tipos";
+import { funcionDe } from "./api-estacion/composicion";
+import { sqlFraccionAnadidas, tieneSalidasAnadidas } from "./historico";
 import {
   canalesDesdeEntorno,
   describirErrorCanal,
@@ -387,6 +396,24 @@ function lecturasNecesarias(ventanaMs: number): number {
   return Math.ceil((ventanaMs / 60_000) * COBERTURA_MINIMA);
 }
 
+/**
+ * Por qué preocupa que una salida llegue una y otra vez a su tiempo máximo, según lo que hace:
+ * lo que regula una variable no consigue llevarla a la consigna; la luz y la recirculación
+ * no se apagan solas.
+ */
+export function porQueTiempoMaximo(funcion: FuncionSalida | null): string {
+  switch (funcion) {
+    case "luz":
+      return "la luz no se apaga a su hora; revisa su horario";
+    case "recirculacion":
+      return "la recirculación no para; revisa su ciclo";
+    case "rellenado":
+      return "la bomba no llena el depósito; revisa el flotador y el agua de reserva";
+    default:
+      return "no consigue llegar a la consigna";
+  }
+}
+
 function mediana(valores: number[]): number {
   const v = [...valores].sort((a, b) => a - b);
   const mitad = Math.floor(v.length / 2);
@@ -532,13 +559,16 @@ export class MotorAlertas {
    */
   private sensorCongelado(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
     const ventana = this.config.congeladoMs!;
+    // Cualquier atomizador y cualquier calentador, también los añadidos.
+    const humedadAnadida = tieneSalidasAnadidas(estacionId, "humedad", db) ? `, COALESCE(${sqlFraccionAnadidas("humedad")}, 0)` : "";
+    const calorAnadido = tieneSalidasAnadidas(estacionId, "calor", db) ? `, COALESCE(${sqlFraccionAnadidas("calor")}, 0)` : "";
     const f = db
       .prepare(
         `SELECT COUNT(*) AS n,
                 COUNT(humedad_pct) AS h_n, MIN(humedad_pct) AS h_min, MAX(humedad_pct) AS h_max,
-                MAX(MAX(COALESCE(atomizador_a_on, 0), COALESCE(atomizador_b_on, 0))) AS h_actuador,
+                MAX(MAX(COALESCE(atomizador_a_on, 0), COALESCE(atomizador_b_on, 0)${humedadAnadida})) AS h_actuador,
                 COUNT(temperatura_c) AS t_n, MIN(temperatura_c) AS t_min, MAX(temperatura_c) AS t_max,
-                MAX(COALESCE(calentador_on, 0)) AS t_actuador
+                MAX(${calorAnadido ? `MAX(COALESCE(calentador_on, 0)${calorAnadido})` : "COALESCE(calentador_on, 0)"}) AS t_actuador
            FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ?`,
       )
       .get(estacionId, Math.floor((ahora - ventana) / 1000), Math.floor(ahora / 1000)) as Record<string, number | null>;
@@ -567,10 +597,16 @@ export class MotorAlertas {
    */
   private co2NoBaja(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
     const ventana = this.config.co2NoBajaMs!;
+    // Cualquier ventilador de extracción: el más encendido de cada minuto.
+    const anadidos = tieneSalidasAnadidas(estacionId, "extraccion", db);
+    const ventilador = anadidos
+      ? `MAX(COALESCE(ventilador_on, 0), COALESCE(${sqlFraccionAnadidas("extraccion")}, 0))`
+      : "ventilador_on";
     const filas = db
       .prepare(
-        `SELECT co2_ppm, ventilador_on FROM lecturas
-          WHERE estacion_id = ? AND ts > ? AND ts <= ? AND co2_ppm IS NOT NULL AND ventilador_on IS NOT NULL
+        `SELECT co2_ppm, ${ventilador} AS ventilador_on FROM lecturas
+          WHERE estacion_id = ? AND ts > ? AND ts <= ? AND co2_ppm IS NOT NULL
+            AND ${anadidos ? `(ventilador_on IS NOT NULL OR ${sqlFraccionAnadidas("extraccion")} IS NOT NULL)` : "ventilador_on IS NOT NULL"}
           ORDER BY ts`,
       )
       .all(estacionId, Math.floor((ahora - ventana) / 1000), Math.floor(ahora / 1000)) as { co2_ppm: number; ventilador_on: number }[];
@@ -589,7 +625,9 @@ export class MotorAlertas {
         clave: "",
         gravedad: "aviso",
         titulo: "el CO₂ no baja con el ventilador encendido",
-        mensaje: `El ventilador ha estado encendido el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que el ventilador gire`,
+        mensaje: anadidos
+          ? `Los ventiladores de extracción han estado encendidos el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que los ventiladores giren`
+          : `El ventilador ha estado encendido el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que el ventilador gire`,
         desde: ahora - ventana,
       },
     ];
@@ -605,11 +643,15 @@ export class MotorAlertas {
   private atomizadoresForzados(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
     const ventana_s = VENTANA_ATOMIZADORES_MS / 1000;
     const ahora_s = Math.floor(ahora / 1000);
+    // Todos los atomizadores, también los añadidos: sus minutos se suman.
+    const anadidos = tieneSalidasAnadidas(estacionId, "humedad", db);
     const consulta = db.prepare(
-      `SELECT COUNT(*) AS n, SUM(COALESCE(atomizador_a_on, 0) + COALESCE(atomizador_b_on, 0)) AS minutos,
+      `SELECT COUNT(*) AS n,
+              SUM(COALESCE(atomizador_a_on, 0) + COALESCE(atomizador_b_on, 0)${anadidos ? ` + COALESCE(${sqlFraccionAnadidas("humedad", "SUM")}, 0)` : ""}) AS minutos,
               COUNT(hr_objetivo_pct) AS consigna_n, MIN(hr_objetivo_pct) AS consigna_min, MAX(hr_objetivo_pct) AS consigna_max
          FROM lecturas
-        WHERE estacion_id = ? AND ts > ? AND ts <= ? AND (atomizador_a_on IS NOT NULL OR atomizador_b_on IS NOT NULL)`,
+        WHERE estacion_id = ? AND ts > ? AND ts <= ?
+          AND (atomizador_a_on IS NOT NULL OR atomizador_b_on IS NOT NULL${anadidos ? ` OR ${sqlFraccionAnadidas("humedad")} IS NOT NULL` : ""})`,
     );
     type Tramo = { n: number; minutos: number | null; consigna_n: number; consigna_min: number | null; consigna_max: number | null };
     const tramo = (dias: number) => {
@@ -740,13 +782,15 @@ export class MotorAlertas {
       }
       for (const [actuador, cuantas] of veces) {
         if (cuantas < this.config.tiempoMaximoVeces!) continue;
-        const nombre = NOMBRES_ACTUADOR[actuador] ?? actuador;
+        const nombre = nombreSalida(actuador);
+        // Lo que dice depende de lo que hace la salida (las añadidas, con su función del estado).
+        const funcion = funcionDe(actuador, estado?.actuadores[actuador]?.funcion);
         condiciones.push({
           regla: "tiempo_maximo",
           clave: actuador,
           gravedad: "aviso",
           titulo: `${nombre.toLowerCase()} en tiempo máximo una y otra vez`,
-          mensaje: `${nombre} ha llegado a su tiempo máximo encendido ${cuantas} veces en ${duracion(this.config.tiempoMaximoVentanaMs)}: no consigue llegar a la consigna`,
+          mensaje: `${nombre} ha llegado a su tiempo máximo encendido ${cuantas} veces en ${duracion(this.config.tiempoMaximoVentanaMs)}: ${porQueTiempoMaximo(funcion)}`,
         });
       }
     }

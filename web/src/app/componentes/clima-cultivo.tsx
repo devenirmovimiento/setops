@@ -1,5 +1,6 @@
 import { duracion } from "@/lib/duracion";
-import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
+import { nombreSalida } from "@/lib/api-estacion/tipos";
+import { salidasConDato } from "@/lib/api-estacion/salidas";
 import type { ClimaCultivo, EstadisticaActuador, EstadisticaVariable, EstadisticasIntervalo } from "@/lib/estadisticas";
 
 export const SIN_DATO = "—";
@@ -60,7 +61,7 @@ export function TablaClima({
       </p>
     );
   }
-  const actuadores = IDS_ACTUADOR.filter((id) => total.actuadores[id].minutos > 0);
+  const actuadores = salidasConDato(total);
   const recortado = total.recortado;
   const celdas = (e: EstadisticasIntervalo) => (
     <>
@@ -87,7 +88,7 @@ export function TablaClima({
       <td>{e.cobertura_pct === null ? SIN_DATO : `${numero(e.cobertura_pct, 0)} %`}</td>
       {actuadores.map((id) => (
         <td key={id}>
-          <Actuador a={e.actuadores[id]} />
+          <Actuador a={e.actuadores[id] ?? { horas: null, pct: null, minutos: 0 }} />
         </td>
       ))}
       <td>{e.desconexiones}</td>
@@ -117,7 +118,7 @@ export function TablaClima({
               <th scope="col">Cobertura</th>
               {actuadores.map((id) => (
                 <th key={id} scope="col">
-                  {NOMBRES_ACTUADOR[id]}
+                  {nombreSalida(id)}
                 </th>
               ))}
               <th scope="col">Desconexiones</th>

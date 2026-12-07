@@ -9,6 +9,7 @@
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import {
+  consumoDe,
   datoDePartida,
   datosDePartida,
   esAtomizador,
@@ -21,10 +22,16 @@ import {
   type CifrasSalida,
   type ResumenActividad,
 } from "@/lib/actividad";
-import { NOMBRES_ACTUADOR, type IdActuador } from "@/lib/api-estacion/tipos";
+import { funcionDe } from "@/lib/api-estacion/composicion";
+import { nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
 
-/** Tono de las barras de cada salida: el de la magnitud que mueve. */
-const TONO: Record<IdActuador, string> = { atomizador_a: "hr", atomizador_b: "hr", ventilador: "co2", calentador: "temp" };
+/** Tono de las barras de cada salida: el de la magnitud que mueve (por su función). */
+const TONO: Partial<Record<FuncionSalida, string>> = { humedad: "hr", extraccion: "co2", recirculacion: "co2", calor: "temp", rellenado: "hr" };
+
+function tonoDe(id: string, r: ResumenActividad): string | undefined {
+  const funcion = funcionDe(id, r.funciones[id]);
+  return funcion === null ? undefined : TONO[funcion];
+}
 
 function porcentaje(ciclo: number): string {
   if (ciclo <= 0) return "0 %";
@@ -177,11 +184,12 @@ function Estimada({ valor, partida }: { valor: string | null; partida: string | 
   );
 }
 
-function filaSalida(id: IdActuador, c: CifrasSalida, r: ResumenActividad) {
-  const consumo = r.consumo[id];
+function filaSalida(id: string, c: CifrasSalida, r: ResumenActividad) {
+  const consumo = consumoDe(r.consumo, id);
+  const funcion = r.funciones[id] ?? null;
   return (
     <tr key={id} data-salida-actividad={id}>
-      <th scope="row">{NOMBRES_ACTUADOR[id]}</th>
+      <th scope="row">{nombreSalida(id)}</th>
       <td className="sin-partir">{textoTiempo(c.encendido_s)}</td>
       <td>
         {c.encendidos === null ? "—" : c.encendidos}
@@ -190,11 +198,14 @@ function filaSalida(id: IdActuador, c: CifrasSalida, r: ResumenActividad) {
       <td className="sin-partir">{c.ciclo === null ? "—" : porcentaje(c.ciclo)}</td>
       <td className="sin-partir">{c.media_s === null ? "—" : textoTiempo(c.media_s)}</td>
       <td>
-        <Estimada valor={c.energia_kwh === null ? null : textoEnergia(c.energia_kwh)} partida={datoDePartida(id, consumo, "energia")} />
+        <Estimada
+          valor={c.energia_kwh === null ? null : textoEnergia(c.energia_kwh)}
+          partida={datoDePartida(id, consumo, "energia", funcion)}
+        />
       </td>
       <td>
-        {esAtomizador(id) ? (
-          <Estimada valor={c.agua_l === null ? null : textoAgua(c.agua_l)} partida={datoDePartida(id, consumo, "agua")} />
+        {esAtomizador(id, funcion) ? (
+          <Estimada valor={c.agua_l === null ? null : textoAgua(c.agua_l)} partida={datoDePartida(id, consumo, "agua", funcion)} />
         ) : (
           "—"
         )}
@@ -273,7 +284,7 @@ export function BloqueActividad({
               <th scope="col">Agua (estimada)</th>
             </tr>
           </thead>
-          <tbody>{r.salidas.map((s) => filaSalida(s, total.salidas[s], r))}</tbody>
+          <tbody>{r.salidas.map((s) => filaSalida(s, total.salidas[s]!, r))}</tbody>
         </table>
       </div>
 
@@ -288,7 +299,7 @@ export function BloqueActividad({
               , unos {textoCoste(total.coste)} de electricidad a {numero(r.precio_kwh, 2)} el kWh
             </>
           ) : null}
-          . Sale del tiempo encendida de cada salida con lo puesto: {datosDePartida(r.consumo, r.salidas)}.
+          . Sale del tiempo encendida de cada salida con lo puesto: {datosDePartida(r.consumo, r.salidas, r.funciones)}.
           {total.energia_kwh !== null && r.precio_kwh === null ? (
             <>
               {" "}
@@ -315,7 +326,7 @@ export function BloqueActividad({
           Mantenimiento); al ritmo de este periodo, {numero(deposito.horasAlDia, 1)} h al día, dura unos{" "}
           {numero(deposito.dias, deposito.dias < 10 ? 1 : 0)} días ({numero(deposito.dias * 24, 0)} h).
         </p>
-      ) : deposito_h === null && r.salidas.some(esAtomizador) ? (
+      ) : deposito_h === null && r.salidas.some((s) => esAtomizador(s, r.funciones[s])) ? (
         <p className="meta" data-deposito-actividad="sin-dato">
           Para saber cuánto dura el depósito, pon en Mantenimiento las horas de atomizador que aguanta.
         </p>
@@ -357,14 +368,14 @@ export function BloqueActividad({
             <GraficaBarrasDias
               key={s}
               id={`${id}-${s}`}
-              titulo={`${NOMBRES_ACTUADOR[s]}: tiempo encendida por día`}
+              titulo={`${nombreSalida(s)}: tiempo encendida por día`}
               unidad="h"
-              tono={TONO[s]}
+              tono={tonoDe(s, r)}
               formato={(v) => `${numero(v, v > 0 && v < 10 && v % 1 !== 0 ? 1 : 0)} h`}
-              barras={r.dias.map((d) => ({
-                dia: d.dia,
-                valor: d.salidas[s].con_dato_s > 0 ? d.salidas[s].encendido_s / 3_600 : null,
-              }))}
+              barras={r.dias.map((d) => {
+                const c = d.salidas[s];
+                return { dia: d.dia, valor: c && c.con_dato_s > 0 ? c.encendido_s / 3_600 : null };
+              })}
             />
           ))}
           {total.energia_kwh !== null ? (
@@ -402,7 +413,7 @@ export function BloqueActividad({
                   <th scope="col">Día</th>
                   {r.salidas.map((s) => (
                     <th key={s} scope="col">
-                      {NOMBRES_ACTUADOR[s]}
+                      {nombreSalida(s)}
                     </th>
                   ))}
                   {total.energia_kwh !== null ? <th scope="col">Energía (estimada)</th> : null}
@@ -419,7 +430,7 @@ export function BloqueActividad({
                       const c = d.salidas[s];
                       return (
                         <td key={s} className="sin-partir">
-                          {c.con_dato_s === 0
+                          {!c || c.con_dato_s === 0
                             ? "—"
                             : `${textoTiempo(c.encendido_s)}${c.encendidos !== null ? ` · ${c.encendidos}×` : ""}${c.ciclo !== null ? ` · ${porcentaje(c.ciclo)}` : ""}`}
                         </td>

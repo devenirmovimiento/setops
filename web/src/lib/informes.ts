@@ -13,12 +13,13 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { datosDePartida, hayConsumo, lineaSalida, textoAgua, textoCoste, textoEnergia } from "./actividad";
 import { actividadEstacion } from "./actividad-datos";
-import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "./api-estacion/tipos";
+import { nombreSalida } from "./api-estacion/tipos";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
 import { diasTranscurridos, gramos } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones } from "./estaciones";
 import { estadisticasIntervalo, type EstadisticasIntervalo, type EstadisticaVariable } from "./estadisticas";
+import { salidasConDato } from "./api-estacion/salidas";
 import { soltarLiderazgo, tomarLiderazgo } from "./lider";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
@@ -265,12 +266,12 @@ export function informeSemanal(estacionId: number, semana: Semana, opciones: Opc
     a.salidas.length === 0
       ? null
       : {
-          lineas: a.salidas.map((id) => lineaSalida(id, a.total.salidas[id])),
+          lineas: a.salidas.map((id) => lineaSalida(id, a.total.salidas[id]!)),
           senales: a.senales.map((x) => x.texto),
           energia_kwh: a.total.energia_kwh,
           agua_l: a.total.agua_l,
           coste: a.total.coste,
-          partida: hayConsumo(a.consumo) ? datosDePartida(a.consumo, a.salidas) || null : null,
+          partida: hayConsumo(a.consumo) ? datosDePartida(a.consumo, a.salidas, a.funciones) || null : null,
         };
 
   return {
@@ -347,9 +348,9 @@ export function textoInforme(informe: InformeEstacion): { titulo: string; mensaj
     lineas.push(lineaVariable("Humedad", e.humedad, 1, "%", "en consigna", e.recortado));
     lineas.push(lineaVariable("Temperatura", e.temperatura, 1, "°C", "en consigna", e.recortado));
     lineas.push(lineaVariable("CO₂", e.co2, 0, "ppm", "bajo el máximo", e.recortado));
-    const actuadores = IDS_ACTUADOR.filter((id) => e.actuadores[id].horas !== null).map(
-      (id) => `${NOMBRES_ACTUADOR[id]} ${numero(e.actuadores[id].horas, 1)} h`,
-    );
+    const actuadores = salidasConDato(e)
+      .filter((id) => e.actuadores[id]?.horas != null)
+      .map((id) => `${nombreSalida(id)} ${numero(e.actuadores[id]!.horas!, 1)} h`);
     if (actuadores.length > 0) lineas.push(`Horas encendido: ${actuadores.join(", ")}.`);
   }
   const consumo = textoConsumoSemana(informe.actividad);

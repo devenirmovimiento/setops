@@ -1,12 +1,12 @@
 // Pruebas de extremo a extremo con una base sembrada como `npm run sembrar`
 // (scripts/sembrar.ts): cultivos y su diario, rangos largos del histórico, exportación,
-// copia de seguridad, tema y API de lectura. Las estaciones de demostración apuntan a
+// copia de seguridad, tema y API de lectura, y la caja ampliada (caja1, con salidas añadidas). Las estaciones de demostración apuntan a
 // puertos cerrados de 127.0.0.1: salen desconectadas y nada sale a la red.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
-import { sembrar, type ResultadoSembrado } from "../../scripts/sembrar";
-import { CABECERA_CSV, COLUMNAS_CSV } from "../../src/lib/exportar";
+import { SALIDAS_AMPLIADAS, sembrar, type ResultadoSembrado } from "../../scripts/sembrar";
+import { CABECERA_CSV, COLUMNAS_CSV, cabeceraCsv } from "../../src/lib/exportar";
 import { COOKIE_TEMA } from "../../src/lib/tema";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
@@ -187,14 +187,21 @@ describe("web con una base sembrada", () => {
   });
 
   it("la exportación CSV trae la cabecera y una fila por minuto con todas sus columnas", async () => {
+    // caja2, sin salidas añadidas: la cabecera de siempre.
+    const otra = await e.pedir(`/estaciones/${estacion("caja2").id}/exportar.csv`);
+    expect((await otra.text()).replace(/^﻿/, "").split(/\r?\n/)[0]).toBe(CABECERA_CSV);
+
     const { id, lecturas } = estacion("caja1");
     const r = await e.pedir(`/estaciones/${id}/exportar.csv`);
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toMatch(/^text\/csv/);
     expect(r.headers.get("content-disposition")).toMatch(/attachment; filename=".*caja1.*\.csv"/);
     const lineas = (await r.text()).replace(/^﻿/, "").trimEnd().split(/\r?\n/);
-    expect(lineas[0]).toBe(CABECERA_CSV);
-    const columnas = COLUMNAS_CSV.length + 1;
+    // caja1, la ampliada: detrás, una columna por salida añadida.
+    const extras = SALIDAS_AMPLIADAS.map((s) => s.id as string).sort();
+    expect(lineas[0]).toBe(cabeceraCsv(extras));
+    expect(lineas[0]).toContain(",atomizador_c_on,");
+    const columnas = COLUMNAS_CSV.length + 1 + extras.length;
     expect(lineas[0].split(",")).toHaveLength(columnas);
     // Sin fechas, los últimos 30 días: todo lo sembrado.
     expect(lineas.length - 1).toBe(lecturas);
@@ -202,6 +209,40 @@ describe("web con una base sembrada", () => {
       expect(linea.split(","), linea).toHaveLength(columnas);
       expect(linea).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2},\d/);
     }
+  });
+
+  it("la caja ampliada: actividad, franjas, consumo y composición de sus salidas añadidas", async () => {
+    const caja1 = estacion("caja1");
+    const historico = (await html(`/estaciones/${caja1.id}/historico?rango=7d`)).replaceAll("<!-- -->", "");
+    // Una fila por salida añadida en la actividad, detrás de las de siempre, con su estimación.
+    const filas = [...historico.matchAll(/<tr data-salida-actividad="([a-z_]+)">/g)].map((m) => m[1]);
+    expect(filas).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador", "atomizador_c", "bomba", "luz", "ventilador_interior"]);
+    expect(historico).toMatch(/<tr data-salida-actividad="atomizador_c"><th scope="row">Atomizador C<\/th>/);
+    expect(historico).toMatch(/<tr data-salida-actividad="atomizador_c">[\s\S]*?a 300 ml\/h[\s\S]*?<\/tr>/);
+    expect(historico).toContain("Luz: tiempo encendida por día");
+    // Franjas bajo las gráficas de lo que mueven: el tercer atomizador con la humedad, el
+    // ventilador interior con el CO₂.
+    expect(historico).toMatch(/<li>Atomizador C: ha nebulizado el [^<]+<\/li>/);
+    expect(historico).toMatch(/<li>Ventilador interior: ha movido el aire el [^<]+<\/li>/);
+    // El rango largo también, de actividad_salidas_hora.
+    const anual = (await html(`/estaciones/${caja1.id}/historico?rango=1a`)).replaceAll("<!-- -->", "");
+    expect(anual).toMatch(/<li>Atomizador C: ha nebulizado el [^<]+<\/li>/);
+
+    // La ficha deja poner el consumo de las añadidas (la placa no responde: salen de la composición vista).
+    const ficha = await html(`/placas/${caja1.id}`);
+    expect(ficha).toMatch(/<input id="consumo-caudal_atomizador_c"[^>]*name="caudal_atomizador_c"[^>]*value="300"/);
+    expect(ficha).toMatch(/<input id="consumo-potencia_luz"[^>]*name="potencia_luz"[^>]*value="6"/);
+    expect(ficha).not.toContain('name="caudal_luz"');
+
+    // Su composición: las cuatro añadidas al principio y el cambio de conmutador, ya probado.
+    const composicion = await html(`/estaciones/${caja1.id}/composicion`);
+    const cambios = [...composicion.matchAll(/<li data-cambio="([a-z_]+)" data-origen="web" data-probado="(si|no)"/g)].map((m) => `${m[1]}:${m[2]}`);
+    expect(cambios.filter((c) => c.startsWith("atomizador_c"))).toEqual(["atomizador_c:si", "atomizador_c:si"]);
+    expect(new Set(cambios.map((c) => c.split(":")[0]))).toEqual(new Set(SALIDAS_AMPLIADAS.map((s) => s.id)));
+
+    // Y caja2, sin salidas añadidas, sigue con las cuatro de siempre.
+    const otra = (await html(`/estaciones/${estacion("caja2").id}/historico?rango=7d`)).replaceAll("<!-- -->", "");
+    expect(otra).not.toContain('data-salida-actividad="atomizador_c"');
   });
 
   it("GET /api/copia devuelve una base SQLite entera", async () => {

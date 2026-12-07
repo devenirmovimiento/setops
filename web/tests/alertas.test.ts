@@ -346,6 +346,27 @@ describe("reglas, cada una con su espera", () => {
     expect(resueltas()).toMatchObject([{ regla: "tiempo_maximo", clave: "atomizador_a" }]);
   });
 
+  it("tiempo máximo una y otra vez de una salida añadida: con su nombre y lo que hace", async () => {
+    const motor = motorCon();
+    const conLuz = () => {
+      const e = estadoBueno();
+      e.actuadores.luz = { instalado: true, encendido: true, motivo: "horario", encendido_s: 0, bloqueo_restante_s: 0, funcion: "luz" };
+      return e;
+    };
+    for (let i = 0; i < 3; i++) {
+      anotarEvento(
+        estacion.id,
+        { tipo: "tiempo_maximo", gravedad: "aviso", mensaje: "x", datos: { actuador: "luz", bloqueo_restante_s: 300 } },
+        Math.floor(reloj / 1000),
+        db,
+      );
+      await durante(motor, 5 * MIN, conLuz);
+    }
+    expect(reglas()).toEqual(["tiempo_maximo:luz"]);
+    expect(activas()[0].titulo).toBe("luz en tiempo máximo una y otra vez");
+    expect(activas()[0].mensaje).toMatch(/^Luz ha llegado a su tiempo máximo encendido 3 veces en 1 h: la luz no se apaga a su hora/);
+  });
+
   it("reinicios repetidos: más de 3 arranques en 24 h; salta al cuarto, se resuelve al salir de la ventana", async () => {
     const motor = motorCon();
     const arranque = (hace_ms = 0) =>
@@ -509,6 +530,8 @@ describe("anomalías", () => {
     ventilador_on?: number | null;
     calentador_on?: number | null;
     hr_objetivo_pct?: number | null;
+    /** Una salida añadida en ese minuto (`actividad_salidas`). */
+    extra?: { salida: string; funcion: string; fraccion: number };
   };
 
   /** Guarda una lectura por minuto, como las del recolector, con valores normales salvo lo que se pida. */
@@ -540,6 +563,15 @@ describe("anomalías", () => {
       v.calentador_on,
       v.hr_objetivo_pct,
     );
+    if (l.extra) {
+      db.prepare("INSERT INTO actividad_salidas (estacion_id, ts, salida, funcion, fraccion) VALUES (?, ?, ?, ?, ?)").run(
+        estacion.id,
+        Math.floor(ts_ms / 1000),
+        l.extra.salida,
+        l.extra.funcion,
+        l.extra.fraccion,
+      );
+    }
   }
 
   /** Pasan `minutos`: una lectura guardada y una vuelta del motor en cada uno. `de(i)` da la del minuto i. */
@@ -656,6 +688,21 @@ describe("anomalías", () => {
     await minutos(motor, 6, (i) => ({ ...viva(i), co2_ppm: 1090 - i * 12, ventilador_on: 0.9 }));
     expect(activas()).toEqual([]);
     expect(resueltas()).toMatchObject([{ regla: "co2_no_baja", estado: "resuelta" }]);
+  });
+
+  it("por función: un atomizador añadido cuenta para el sensor congelado y uno de extracción para el CO₂ que no baja", async () => {
+    const motor = motorCon();
+    // Los de siempre apagados; el tercer atomizador trabajando y la humedad clavada.
+    await minutos(motor, 45, () => ({ humedad_pct: 88.4, extra: { salida: "atomizador_c", funcion: "humedad", fraccion: 0.3 } }));
+    expect(reglas()).toEqual(["sensor_congelado:humedad"]);
+    // Un ventilador interior (recirculación) encendido no es de extracción: no cuenta.
+    const otro = motorCon({ env: { SETOPS_ALERTA_CONGELADO_MIN: "no" } });
+    await minutos(otro, 40, (i) => ({ ...viva(i), co2_ppm: 1100, extra: { salida: "ventilador_interior", funcion: "recirculacion", fraccion: 1 } }));
+    expect(reglas().filter((r) => r === "co2_no_baja")).toEqual([]);
+    // Uno de extracción añadido, sí, aunque el de siempre esté apagado.
+    await minutos(otro, 30, (i) => ({ ...viva(i), co2_ppm: 1100, extra: { salida: "ventilador_c", funcion: "extraccion", fraccion: 0.9 } }));
+    expect(reglas()).toContain("co2_no_baja");
+    expect(activas().find((a) => a.regla === "co2_no_baja")!.mensaje).toMatch(/^Los ventiladores de extracción han estado encendidos el 8\d % de los últimos 30 min/);
   });
 
   it("CO₂ que no baja: cerca del aire de fuera no puede bajar más y no es alerta; con pocas lecturas, tampoco", async () => {

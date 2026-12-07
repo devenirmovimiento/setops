@@ -12,9 +12,11 @@
 //
 // Las horas de uso salen de las fracciones de actividad que guarda el recolector: en
 // `lecturas`, una fila por minuto; más atrás, si la retención ya las ha borrado, de los
-// agregados de `lecturas_hora`. «Horas de atomizador» son las de cualquiera de los dos
-// encendido (el más usado de cada minuto o de cada hora): los dos van a la vez y gastan el
-// mismo depósito. Una tarea que nunca se ha apuntado cuenta desde el alta de la estación.
+// agregados de `lecturas_hora`. «Horas de atomizador» son las de cualquiera de ellos
+// encendido (el más usado de cada minuto o de cada hora), también los añadidos con función
+// `humedad`: van a la vez y gastan el mismo depósito. «Horas de ventilador», igual con los de
+// extracción (el de siempre y los añadidos): el aire de todos pasa por el filtro. Una tarea
+// que nunca se ha apuntado cuenta desde el alta de la estación.
 //
 // Al pasar un umbral, el motor de alertas (src/lib/alertas.ts) da una alerta de regla
 // `mantenimiento` con el tipo como clave; «Hecho hoy» la resuelve al momento. El aviso de lo
@@ -25,7 +27,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
-import { HORA_S, inicioHora } from "./historico";
+import { HORA_S, inicioHora, sqlFraccionAnadidas, sqlMinutosAnadidasHora, tieneSalidasAnadidas } from "./historico";
 
 export type TipoMantenimiento = "deposito" | "filtro" | "discos" | "calibracion_co2" | "limpieza";
 
@@ -172,12 +174,25 @@ export function horasDeActuador(
   db: DatabaseSync = dbCompartida(),
 ): number {
   if (hasta_s <= desde_s) return 0;
+  // Por función: cualquier atomizador (humedad) o cualquier ventilador de extracción, también
+  // los añadidos, el más usado de cada minuto o de cada hora. Sin añadidos de esa función, solo
+  // las columnas de los de siempre.
+  const funcion = actuador === "atomizador" ? "humedad" : "extraccion";
+  const conAnadidas = tieneSalidasAnadidas(estacionId, funcion, db);
+  const anadidaMinuto = conAnadidas ? `, COALESCE(${sqlFraccionAnadidas(funcion)}, 0)` : "";
+  const anadidaHora = conAnadidas ? `, COALESCE(${sqlMinutosAnadidasHora(funcion)}, 0)` : "";
   const minuto =
-    actuador === "atomizador" ? "MAX(COALESCE(atomizador_a_on, 0), COALESCE(atomizador_b_on, 0))" : "COALESCE(ventilador_on, 0)";
+    actuador === "atomizador"
+      ? `MAX(COALESCE(atomizador_a_on, 0), COALESCE(atomizador_b_on, 0)${anadidaMinuto})`
+      : conAnadidas
+        ? `MAX(COALESCE(ventilador_on, 0)${anadidaMinuto})`
+        : "COALESCE(ventilador_on, 0)";
   const hora =
     actuador === "atomizador"
-      ? "MAX(COALESCE(atomizador_a_on_media * atomizador_a_on_n, 0), COALESCE(atomizador_b_on_media * atomizador_b_on_n, 0))"
-      : "COALESCE(ventilador_on_media * ventilador_on_n, 0)";
+      ? `MAX(COALESCE(atomizador_a_on_media * atomizador_a_on_n, 0), COALESCE(atomizador_b_on_media * atomizador_b_on_n, 0)${anadidaHora})`
+      : conAnadidas
+        ? `MAX(COALESCE(ventilador_on_media * ventilador_on_n, 0)${anadidaHora})`
+        : "COALESCE(ventilador_on_media * ventilador_on_n, 0)";
   const sumaMinutos = (desde: number) =>
     (
       db

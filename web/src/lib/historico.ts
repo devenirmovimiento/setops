@@ -2,13 +2,21 @@
 // leen las gráficas del panel, agregado en cubos según el rango pedido. Cada hora cerrada
 // se resume además en `lecturas_hora` (media, mínimo y máximo), que es lo que leen los
 // rangos largos y lo que queda cuando la retención borra las filas por minuto antiguas.
+//
+// Las cuatro salidas de siempre guardan su actividad en columnas de `lecturas`
+// (`<id>_on`); las añadidas (capacidad `salidas_extra`: atomizador_c, luz…), en la tabla
+// estrecha `actividad_salidas` (una fila por salida y minuto, con el mismo `ts`) y su
+// resumen por hora en `actividad_salidas_hora` (migración 39). Una estación sin salidas
+// añadidas no escribe nada en ellas.
 
 import type { DatabaseSync } from "node:sqlite";
 import {
   IDS_ACTUADOR,
+  esIdFijo,
   temperaturaSustrato,
   type Consignas,
   type EstadoEstacion,
+  type FuncionSalida,
   type IdActuador,
 } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
@@ -54,6 +62,11 @@ export interface PuntoHistorico {
   ventilador_on: number | null;
   calentador_on: number | null;
   /**
+   * Lo mismo de cada salida añadida con algún dato en el cubo, por su id
+   * (`actividad_salidas`). Falta si la estación no tiene salidas añadidas con dato.
+   */
+  salidas?: Record<string, number | null>;
+  /**
    * Actividad del micelio (subida del CO₂ con el ventilador apagado, ppm/min; src/lib/micelio.ts).
    * No sale de las lecturas: solo la pone el explorador de gráficas cuando se pide
    * (`anadirMicelio`, src/lib/micelio-datos.ts). `null` o sin poner: sin dato.
@@ -72,7 +85,22 @@ export type ActividadActuadores = Record<IdActuador, number | null>;
  * potencia del PWM a la que giraba (0–1). Es lo que se guarda en `ventilador_carga` para
  * estimar su energía (src/lib/actividad.ts). Sin ella (`undefined`), se guarda `NULL`.
  */
-export type ActividadDelMinuto = ActividadActuadores & { ventilador_carga?: number | null };
+export type ActividadDelMinuto = ActividadActuadores & {
+  ventilador_carga?: number | null;
+  /**
+   * Las salidas añadidas instaladas que venían en algún sondeo del minuto, por su id: la
+   * fracción encendida, su función y la carga (fracción por la potencia del PWM, `null` si
+   * la placa no la dice). Falta si no hay ninguna.
+   */
+  extras?: Record<string, ActividadSalidaExtra>;
+};
+
+/** La actividad de un minuto de una salida añadida (una fila de `actividad_salidas`). */
+export interface ActividadSalidaExtra {
+  funcion: FuncionSalida | null;
+  fraccion: number;
+  carga: number | null;
+}
 
 /** Muestras de los sondeos desde la última lectura guardada, para calcular la actividad. */
 export interface MuestrasActividad {
@@ -85,12 +113,20 @@ export interface MuestrasActividad {
    * encendido (1 si el firmware no la dice, que es todo o nada), 0 si apagado.
    */
   cargaVentilador: number;
+  /**
+   * Las salidas añadidas, por id: sondeos en que venía instalada, en cuántos encendida, su
+   * función (la última vista) y la suma de su carga (`null` si la placa no da su potencia).
+   * Falta mientras no se haya visto ninguna.
+   */
+  extras?: Record<string, { funcion: FuncionSalida | null; vistos: number; encendidos: number; carga: number | null }>;
 }
 
 export function muestrasVacias(): MuestrasActividad {
   const cero = () => Object.fromEntries(IDS_ACTUADOR.map((id) => [id, 0])) as Record<IdActuador, number>;
   return { vistos: cero(), encendidos: cero(), cargaVentilador: 0 };
 }
+
+
 
 /** Suma a las muestras el estado de los actuadores de un sondeo. */
 export function anotarMuestra(muestras: MuestrasActividad, estado: EstadoEstacion): void {
@@ -104,6 +140,19 @@ export function anotarMuestra(muestras: MuestrasActividad, estado: EstadoEstacio
       muestras.cargaVentilador += Math.min(100, Math.max(0, pct)) / 100;
     }
   }
+  // Las añadidas: detrás de las de siempre, con su función.
+  for (const [id, a] of Object.entries(estado.actuadores)) {
+    if (esIdFijo(id) || !a?.instalado) continue;
+    const m = ((muestras.extras ??= {})[id] ??= { funcion: null, vistos: 0, encendidos: 0, carga: null });
+    if (a.funcion) m.funcion = a.funcion;
+    m.vistos += 1;
+    if (a.encendido) m.encendidos += 1;
+    // La carga, solo de las que dicen su potencia (las de extracción): un sondeo sin ella la
+    // deja sin carga en todo el minuto, y la energía se cuenta con el tiempo encendida.
+    const conPotencia = typeof a.potencia_pct === "number" && Number.isFinite(a.potencia_pct);
+    if (!conPotencia) m.carga = null;
+    else if (m.carga !== null || m.vistos === 1) m.carga = (m.carga ?? 0) + (a.encendido ? Math.min(100, Math.max(0, a.potencia_pct!)) / 100 : 0);
+  }
 }
 
 export function actividadDe(muestras: MuestrasActividad): ActividadDelMinuto {
@@ -111,7 +160,42 @@ export function actividadDe(muestras: MuestrasActividad): ActividadDelMinuto {
     IDS_ACTUADOR.map((id) => [id, muestras.vistos[id] > 0 ? muestras.encendidos[id] / muestras.vistos[id] : null]),
   ) as ActividadActuadores;
   const vistos = muestras.vistos.ventilador;
-  return { ...actividad, ventilador_carga: vistos > 0 ? muestras.cargaVentilador / vistos : null };
+  const minuto: ActividadDelMinuto = { ...actividad, ventilador_carga: vistos > 0 ? muestras.cargaVentilador / vistos : null };
+  for (const [id, m] of Object.entries(muestras.extras ?? {})) {
+    if (m.vistos <= 0) continue;
+    (minuto.extras ??= {})[id] = {
+      funcion: m.funcion,
+      fraccion: m.encendidos / m.vistos,
+      carga: m.carga === null ? null : m.carga / m.vistos,
+    };
+  }
+  return minuto;
+}
+
+/**
+ * Guarda en `actividad_salidas` la actividad de un minuto de las salidas añadidas (las de
+ * siempre van en sus columnas de `lecturas`). Un minuto ya guardado de una salida no se toca.
+ */
+export function guardarActividadExtras(
+  estacionId: number,
+  ts_s: number,
+  extras: Record<string, ActividadSalidaExtra> | undefined,
+  db: DatabaseSync = dbCompartida(),
+): number {
+  const ids = Object.keys(extras ?? {});
+  if (ids.length === 0) return 0;
+  const poner = db.prepare(
+    `INSERT INTO actividad_salidas (estacion_id, ts, salida, funcion, fraccion, carga) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (estacion_id, salida, ts) DO NOTHING`,
+  );
+  let n = 0;
+  for (const id of ids) {
+    const e = extras![id];
+    if (!(e.fraccion >= 0 && e.fraccion <= 1)) continue;
+    const carga = e.carga !== null && e.carga >= 0 && e.carga <= 1 ? e.carga : null;
+    n += Number(poner.run(estacionId, Math.floor(ts_s), id, e.funcion ?? null, e.fraccion, carga).changes);
+  }
+  return n;
 }
 
 export function guardarLectura(
@@ -155,6 +239,41 @@ export function guardarLectura(
     temperaturaSustrato(estado),
     actividad?.ventilador_carga ?? null,
   );
+  guardarActividadExtras(estacionId, ts_s, actividad?.extras, db);
+}
+
+/** Funciones por las que se suman o se comparan salidas en SQL (alertas, mantenimiento, reglas). */
+export type FuncionAgregable = "humedad" | "extraccion" | "calor" | "luz" | "recirculacion" | "rellenado";
+
+/**
+ * ¿Tiene la estación actividad guardada de alguna salida añadida de esa función? Sin ninguna,
+ * las consultas por función se quedan en las columnas de las cuatro de siempre, como antes.
+ */
+export function tieneSalidasAnadidas(estacionId: number, funcion: FuncionAgregable, db: DatabaseSync = dbCompartida()): boolean {
+  return (
+    db
+      .prepare(
+        `SELECT 1 FROM actividad_salidas WHERE estacion_id = :e AND funcion = :f
+         UNION ALL SELECT 1 FROM actividad_salidas_hora WHERE estacion_id = :e AND funcion = :f LIMIT 1`,
+      )
+      .get({ e: estacionId, f: funcion }) !== undefined
+  );
+}
+
+/**
+ * Subconsulta SQL con la fracción del minuto de las salidas añadidas de una función, para una
+ * fila de `lecturas` (alias `tabla`): la mayor (`MAX`) o la suma (`SUM`) de las de ese minuto;
+ * `NULL` si no hay ninguna. `funcion` sale de una lista cerrada, nunca de un texto de fuera.
+ */
+export function sqlFraccionAnadidas(funcion: FuncionAgregable, agregado: "MAX" | "SUM" = "MAX", tabla = "lecturas"): string {
+  return `(SELECT ${agregado}(s.fraccion) FROM actividad_salidas s
+            WHERE s.estacion_id = ${tabla}.estacion_id AND s.ts = ${tabla}.ts AND s.funcion = '${funcion}')`;
+}
+
+/** Lo mismo para una fila de `lecturas_hora`: minutos encendida (media × minutos con dato). */
+export function sqlMinutosAnadidasHora(funcion: FuncionAgregable, agregado: "MAX" | "SUM" = "MAX", tabla = "lecturas_hora"): string {
+  return `(SELECT ${agregado}(s.fraccion_media * s.fraccion_n) FROM actividad_salidas_hora s
+            WHERE s.estacion_id = ${tabla}.estacion_id AND s.hora = ${tabla}.hora AND s.funcion = '${funcion}')`;
 }
 
 /** Marca de tiempo (s) de la última lectura guardada de una estación, o `null`. */
@@ -214,6 +333,19 @@ const SELECT_AGREGADO_HORARIO = `
    WHERE estacion_id = :estacion AND ts >= :desde AND ts < :hasta
    GROUP BY ts / ${HORA_S}`;
 
+/**
+ * Lo mismo para las salidas añadidas: resume por hora y salida las filas de
+ * `actividad_salidas` en `[:desde, :hasta)`, con las columnas de `actividad_salidas_hora`.
+ */
+const SELECT_AGREGADO_EXTRAS = `
+  SELECT estacion_id, (ts / ${HORA_S}) * ${HORA_S} AS hora, salida, MAX(funcion) AS funcion,
+         AVG(fraccion) AS fraccion_media, COUNT(fraccion) AS fraccion_n,
+         AVG(carga) AS carga_media, COUNT(carga) AS carga_n
+    FROM actividad_salidas
+   WHERE estacion_id = :estacion AND ts >= :desde AND ts < :hasta
+   GROUP BY ts / ${HORA_S}, salida`;
+const COLUMNAS_EXTRAS_HORA = ["funcion", "fraccion_media", "fraccion_n", "carga_media", "carga_n"];
+
 /** Una fila de `lecturas_hora`. */
 export type AgregadoHora = { estacion_id: number; hora: number; minutos: number; fallos_max: number | null } & Record<
   string,
@@ -249,6 +381,11 @@ export function agregarHoras(
        ON CONFLICT (estacion_id, hora) DO NOTHING`,
     )
     .run({ estacion: estacionId, desde, hasta });
+  db.prepare(
+    `INSERT INTO actividad_salidas_hora (estacion_id, hora, salida, ${COLUMNAS_EXTRAS_HORA.join(", ")})
+     ${SELECT_AGREGADO_EXTRAS}
+     ON CONFLICT (estacion_id, hora, salida) DO NOTHING`,
+  ).run({ estacion: estacionId, desde, hasta });
   return Number(r.changes);
 }
 
@@ -278,9 +415,17 @@ export function rehacerHoras(
        ${COLUMNAS_HORA.map((c) => `${c} = excluded.${c}`).join(",\n       ")}
      WHERE excluded.minutos >= lecturas_hora.minutos`,
   );
+  const rehacerExtras = db.prepare(
+    `INSERT INTO actividad_salidas_hora (estacion_id, hora, salida, ${COLUMNAS_EXTRAS_HORA.join(", ")})
+     ${SELECT_AGREGADO_EXTRAS}
+     ON CONFLICT (estacion_id, hora, salida) DO UPDATE SET
+       ${COLUMNAS_EXTRAS_HORA.map((c) => `${c} = excluded.${c}`).join(",\n       ")}
+     WHERE excluded.fraccion_n >= actividad_salidas_hora.fraccion_n`,
+  );
   let escritas = 0;
   for (const hora of horas) {
     escritas += Number(rehacer.run({ estacion: estacionId, desde: hora, hasta: hora + HORA_S }).changes);
+    rehacerExtras.run({ estacion: estacionId, desde: hora, hasta: hora + HORA_S });
   }
   return escritas;
 }
@@ -341,7 +486,7 @@ export function leerHistoricoEntre(
   const desde = Math.floor(desde_s);
   const hasta = Math.floor(hasta_s);
   if (horario) return leerHistoricoHorario(estacionId, desde, hasta, cubo_s, zona, db);
-  return db
+  const puntos = db
     .prepare(
       `SELECT (ts / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t,
               ${VARIABLES.map((v) => `AVG(${v}) AS ${v}`).join(",\n              ")}
@@ -351,6 +496,23 @@ export function leerHistoricoEntre(
         ORDER BY t`,
     )
     .all({ cubo: cubo_s, estacion: estacionId, desde, hasta }) as unknown as PuntoHistorico[];
+  // Las salidas añadidas, en los mismos cubos (solo donde hay punto de las lecturas).
+  const extras = db
+    .prepare(
+      `SELECT (ts / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t, salida, AVG(fraccion) AS f
+         FROM actividad_salidas
+        WHERE estacion_id = :estacion AND ts > :desde AND ts <= :hasta
+        GROUP BY ts / CAST(:cubo AS INTEGER), salida`,
+    )
+    .all({ cubo: cubo_s, estacion: estacionId, desde, hasta }) as { t: number; salida: string; f: number | null }[];
+  if (extras.length > 0) {
+    const porT = new Map(puntos.map((p) => [Number(p.t), p]));
+    for (const e of extras) {
+      const p = porT.get(Number(e.t));
+      if (p) (p.salidas ??= {})[e.salida] = e.f;
+    }
+  }
+  return puntos;
 }
 
 /**
@@ -401,16 +563,46 @@ function leerHistoricoHorario(
       hastaMas: hasta + 1,
     }) as unknown as AgregadoHora[];
 
+  // Las salidas añadidas, por hora: las resumidas y, desde `abiertas`, de las filas por minuto.
+  const extrasPorHora = new Map<number, { salida: string; media: number | null; n: number }[]>();
+  const extras = db
+    .prepare(
+      `SELECT hora, salida, fraccion_media AS media, fraccion_n AS n
+         FROM actividad_salidas_hora
+        WHERE estacion_id = :estacion AND hora >= :desdeHora AND hora < :abiertas AND hora <= :hasta
+       UNION ALL
+       SELECT (ts / ${HORA_S}) * ${HORA_S} AS hora, salida, AVG(fraccion) AS media, COUNT(fraccion) AS n
+         FROM actividad_salidas
+        WHERE estacion_id = :estacion AND ts >= :abiertas AND ts < :hastaMas
+        GROUP BY ts / ${HORA_S}, salida`,
+    )
+    .all({
+      estacion: estacionId,
+      desdeHora: inicioHora(desde),
+      abiertas,
+      hasta,
+      hastaMas: hasta + 1,
+    }) as { hora: number; salida: string; media: number | null; n: number }[];
+  for (const e of extras) {
+    const lista = extrasPorHora.get(Number(e.hora)) ?? [];
+    lista.push({ salida: e.salida, media: e.media, n: Number(e.n) });
+    extrasPorHora.set(Number(e.hora), lista);
+  }
+
   // Se agrupan aquí y no en SQL porque los cubos siguen el reloj de la zona. Las horas
   // vienen ordenadas: la zona solo se consulta al cambiar de cubo.
   const puntos: PuntoHistorico[] = [];
   let cubo: { inicio: number; fin: number } | null = null;
   let suma: Record<string, number> = {};
   let n: Record<string, number> = {};
+  let sumaExtra: Record<string, number> = {};
+  let nExtra: Record<string, number> = {};
   const cerrar = () => {
     if (!cubo) return;
-    const p = { t: cubo.inicio } as Record<string, number | null>;
+    const p = { t: cubo.inicio } as Record<string, unknown>;
     for (const v of VARIABLES) p[v] = n[v] > 0 ? suma[v] / n[v] : null;
+    const ids = Object.keys(nExtra);
+    if (ids.length > 0) p.salidas = Object.fromEntries(ids.map((id) => [id, nExtra[id] > 0 ? sumaExtra[id] / nExtra[id] : null]));
     puntos.push(p as unknown as PuntoHistorico);
   };
   for (const h of horas) {
@@ -419,6 +611,8 @@ function leerHistoricoHorario(
       cubo = cuboLocal(h.hora, cubo_s, zona);
       suma = {};
       n = {};
+      sumaExtra = {};
+      nExtra = {};
       for (const v of VARIABLES) {
         suma[v] = 0;
         n[v] = 0;
@@ -431,9 +625,51 @@ function leerHistoricoHorario(
       suma[v] += media * cuantas;
       n[v] += cuantas;
     }
+    for (const e of extrasPorHora.get(Number(h.hora)) ?? []) {
+      sumaExtra[e.salida] ??= 0;
+      nExtra[e.salida] ??= 0;
+      if (e.media === null || !e.n) continue;
+      sumaExtra[e.salida] += e.media * e.n;
+      nExtra[e.salida] += e.n;
+    }
   }
   cerrar();
   return puntos;
+}
+
+/**
+ * Las salidas añadidas con actividad guardada de una estación en `[desde_s, hasta_s)`, por
+ * su id, con la última función con que se guardaron (`null` si no se sabía). En el orden
+ * en que aparecieron por primera vez.
+ */
+export function salidasGuardadas(
+  estacionId: number,
+  desde_s: number,
+  hasta_s: number,
+  db: DatabaseSync = dbCompartida(),
+): { id: string; funcion: FuncionSalida | null }[] {
+  const filas = db
+    .prepare(
+      `SELECT salida, MIN(t) AS primera, MAX(t) AS ultima,
+              (SELECT x.funcion FROM (SELECT funcion, ts AS t FROM actividad_salidas a
+                                       WHERE a.estacion_id = :estacion AND a.salida = u.salida AND a.ts >= :desde AND a.ts < :hasta
+                                      UNION ALL
+                                      SELECT funcion, hora AS t FROM actividad_salidas_hora h
+                                       WHERE h.estacion_id = :estacion AND h.salida = u.salida AND h.hora + ${HORA_S} > :desde AND h.hora < :hasta) x
+                ORDER BY x.funcion IS NULL, x.t DESC LIMIT 1) AS funcion
+         FROM (SELECT salida, ts AS t FROM actividad_salidas
+                WHERE estacion_id = :estacion AND ts >= :desde AND ts < :hasta
+               UNION ALL
+               SELECT salida, hora AS t FROM actividad_salidas_hora
+                WHERE estacion_id = :estacion AND hora + ${HORA_S} > :desde AND hora < :hasta) u
+        GROUP BY salida
+        ORDER BY primera, salida`,
+    )
+    .all({ estacion: estacionId, desde: Math.floor(desde_s), hasta: Math.floor(hasta_s) }) as {
+    salida: string;
+    funcion: string | null;
+  }[];
+  return filas.map((f) => ({ id: f.salida, funcion: f.funcion }));
 }
 
 /** Primera lectura por minuto (s) que queda de una estación, o `null`. */

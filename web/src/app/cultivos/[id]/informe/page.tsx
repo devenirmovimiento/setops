@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
-import { NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
+import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { textoAgua, textoEnergia } from "@/lib/actividad";
 import { MOTIVOS_CIERRE, ahoraSegundos, cultivoConTotales, gramos } from "@/lib/cultivos";
 import { medidasMiniatura } from "@/lib/fotos-formato";
@@ -349,10 +349,10 @@ export default async function InformeCultivo({ params }: Props) {
               ) : null}
               {informe.consumo
                 ? Object.entries(informe.consumo.encendido_s)
-                    .filter(([, s]) => s > 0)
+                    .filter((e): e is [string, number] => (e[1] ?? 0) > 0)
                     .map(([a, s]) => (
                       <div key={a}>
-                        <dt>{NOMBRES_ACTUADOR[a as keyof typeof NOMBRES_ACTUADOR]}</dt>
+                        <dt>{nombreSalida(a)}</dt>
                         <dd>{duracion(s)} encendido</dd>
                       </div>
                     ))

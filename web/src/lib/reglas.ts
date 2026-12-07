@@ -34,8 +34,10 @@ import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion
 import { anotar, LONGITUD_MAXIMA } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
+import { sqlFraccionAnadidas } from "./historico";
 import { vpd_kPa } from "./psicrometria";
 import {
+  ACTUADORES_POR_FUNCION,
   ACTUADORES_REGLA,
   ESPERA_POR_DEFECTO_MIN,
   LIMITES_REGLA,
@@ -421,10 +423,28 @@ function clasificar(c: Extract<Condicion, { tipo: "medida" | "actuador" }>, f: F
   return { ts: f.ts, conValor: true, cumple: distancia > banda, despeja: distancia <= Math.max(0, banda - c.margen), texto };
 }
 
+/**
+ * La fracción de un minuto de todas las salidas de una función: la mayor de las columnas de
+ * siempre que la hacen y de las añadidas (`actividad_salidas`); `NULL` si ninguna tiene dato.
+ */
+function sqlPorFuncion(funcion: keyof typeof ACTUADORES_POR_FUNCION): string {
+  const valores = [...ACTUADORES_POR_FUNCION[funcion].map((id) => `${id}_on`), sqlFraccionAnadidas(funcion)];
+  // `COALESCE` pide dos argumentos como poco.
+  const alguno = valores.length === 1 ? valores[0] : `COALESCE(${valores.join(", ")})`;
+  return `CASE WHEN ${alguno} IS NULL THEN NULL
+               ELSE MAX(${valores.map((v) => `COALESCE(${v}, 0)`).join(", ")}, 0) END`;
+}
+
 /** Lecturas por minuto de una caja en (desde, hasta], con lo que hace falta para la condición. */
 function lecturas(c: Extract<Condicion, { tipo: "medida" | "actuador" }>, estacionId: number, desde: number, hasta: number, db: DatabaseSync): FilaLectura[] {
-  // La columna de la salida sale de una lista cerrada, no del texto guardado tal cual.
-  const on = c.tipo === "actuador" && Object.hasOwn(ACTUADORES_REGLA, c.actuador) ? `${c.actuador}_on` : "NULL";
+  // La columna de la salida sale de una lista cerrada, no del texto guardado tal cual. Por
+  // función: la más encendida de ese minuto entre las de siempre que la hacen y las añadidas.
+  const on =
+    c.tipo !== "actuador" || !Object.hasOwn(ACTUADORES_REGLA, c.actuador)
+      ? "NULL"
+      : Object.hasOwn(ACTUADORES_POR_FUNCION, c.actuador)
+        ? sqlPorFuncion(c.actuador as keyof typeof ACTUADORES_POR_FUNCION)
+        : `${c.actuador}_on`;
   return db
     .prepare(
       `SELECT ts, temperatura_c, humedad_pct, co2_ppm, sustrato_c, hr_objetivo_pct, hr_banda_pct, t_objetivo_c, t_banda_c,

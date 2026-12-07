@@ -46,7 +46,7 @@ import {
 } from "./eventos";
 import { liderActual, soltarLiderazgo, tomarLiderazgo } from "./lider";
 import { riesgoCondensacion } from "./psicrometria";
-import { instaladosDe, rellenarConHistorial, type ResultadoRelleno } from "./relleno-historial";
+import { funcionesDe, instaladosDe, rellenarConHistorial, type ResultadoRelleno } from "./relleno-historial";
 import {
   actividadDe,
   agregarHoras,
@@ -678,6 +678,7 @@ export class Recolector {
       uptime_s: estado.uptime_s,
       visto_s: this.ahora() / 1000,
       instalados: instaladosDe(estado.actuadores),
+      funciones: funcionesDe(estado.actuadores),
       db: this.db(),
       ahora: this.ahora,
       seguir: () => !this.enPausa.has(id) && this.escribe(),

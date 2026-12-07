@@ -2,14 +2,17 @@
 // base. Las filas por minuto de `lecturas` y, de lo que la retención ya borró, los resúmenes
 // de `lecturas_hora`, con los mismos bordes que las estadísticas y los patrones: lo anterior
 // a la hora de la primera fila por minuto que queda sale de las horas resumidas. El consumo
-// de cada salida (`consumo_salidas`, migración 27) y el precio del kWh (`ajustes_web`) los
-// pone la persona: la placa no los sabe.
+// de cada salida (`consumo_salidas`, migraciones 27 y 39) y el precio del kWh (`ajustes_web`) los
+// pone la persona: la placa no los sabe. Las salidas añadidas salen de `actividad_salidas` (por
+// minuto) y `actividad_salidas_hora` (lo resumido), con su función.
 
 import type { DatabaseSync } from "node:sqlite";
 import {
   calcularActividad,
   consumoVacio,
   duracionDelDeposito,
+  esAtomizador,
+  variableQuePide,
   piezasDeCultivo,
   repartirConsumo,
   type ConsumoCultivo,
@@ -19,7 +22,8 @@ import {
   type PiezaCultivo,
   type ResumenActividad,
 } from "./actividad";
-import { IDS_ACTUADOR, type IdActuador } from "./api-estacion/tipos";
+import { idSalidaValido } from "./api-estacion/composicion";
+import { IDS_ACTUADOR, esIdFijo, type FuncionSalida, type IdActuador } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import type { EstadoExplorador, Parametros, RangoExplorador, Ventana } from "./explorador";
 import { resolverExplorador, type OpcionesExplorador } from "./explorador-datos";
@@ -35,19 +39,26 @@ export function leerConsumo(estacionId: number, db: DatabaseSync = dbCompartida(
   const consumo = consumoVacio();
   const filas = db
     .prepare("SELECT salida, potencia_w, caudal_ml_h FROM consumo_salidas WHERE estacion_id = ?")
-    .all(estacionId) as { salida: IdActuador; potencia_w: number | null; caudal_ml_h: number | null }[];
+    .all(estacionId) as { salida: string; potencia_w: number | null; caudal_ml_h: number | null }[];
   for (const f of filas) {
-    if (!(IDS_ACTUADOR as readonly string[]).includes(f.salida)) continue;
+    if (!esIdFijo(f.salida) && !idSalidaValido(f.salida)) continue;
     consumo[f.salida] = { potencia_w: f.potencia_w, caudal_ml_h: f.caudal_ml_h };
   }
   return consumo;
 }
 
 /**
- * Guarda lo que gasta cada salida de una caja (todas a la vez). El caudal solo se guarda en
- * los atomizadores. Devuelve `false` si la estación ya no existe.
+ * Guarda lo que gasta cada salida de una caja (todas las que vengan a la vez: las cuatro de
+ * siempre y las añadidas que traiga `consumo`; las añadidas que no traiga no se tocan). El
+ * caudal solo se guarda en los atomizadores (las añadidas, si su función es `humedad` según
+ * `funciones`). Devuelve `false` si la estación ya no existe.
  */
-export function guardarConsumo(estacionId: number, consumo: ConsumoSalidas, db: DatabaseSync = dbCompartida()): boolean {
+export function guardarConsumo(
+  estacionId: number,
+  consumo: ConsumoSalidas,
+  db: DatabaseSync = dbCompartida(),
+  funciones: Partial<Record<string, FuncionSalida | null>> = {},
+): boolean {
   if (!db.prepare("SELECT 1 FROM estaciones WHERE id = ?").get(estacionId)) return false;
   const poner = db.prepare(
     `INSERT INTO consumo_salidas (estacion_id, salida, potencia_w, caudal_ml_h) VALUES (?, ?, ?, ?)
@@ -56,9 +67,12 @@ export function guardarConsumo(estacionId: number, consumo: ConsumoSalidas, db: 
   const quitar = db.prepare("DELETE FROM consumo_salidas WHERE estacion_id = ? AND salida = ?");
   db.exec("BEGIN");
   try {
-    for (const id of IDS_ACTUADOR) {
-      const { potencia_w } = consumo[id];
-      const caudal_ml_h = id === "atomizador_a" || id === "atomizador_b" ? consumo[id].caudal_ml_h : null;
+    const ids = [...IDS_ACTUADOR, ...Object.keys(consumo).filter((id) => !esIdFijo(id) && idSalidaValido(id))];
+    for (const id of ids) {
+      const c = consumo[id];
+      if (!c) continue;
+      const { potencia_w } = c;
+      const caudal_ml_h = esAtomizador(id, funciones[id]) ? c.caudal_ml_h : null;
       if (potencia_w === null && caudal_ml_h === null) quitar.run(estacionId, id);
       else poner.run(estacionId, id, potencia_w, caudal_ml_h);
     }
@@ -125,18 +139,43 @@ export function filasActividad(estacionId: number, desde_s: number, hasta_s: num
         ORDER BY ts`,
     )
     .all(estacionId, desde, hasta) as unknown as Minuto[];
+  // Las salidas añadidas de cada minuto, por su ts (el mismo que su fila de `lecturas`).
+  type Extra = { ts: number; salida: string; funcion: FuncionSalida | null; fraccion: number; carga: number | null };
+  const extrasPorMinuto = new Map<number, Extra[]>();
+  for (const e of db
+    .prepare("SELECT ts, salida, funcion, fraccion, carga FROM actividad_salidas WHERE estacion_id = ? AND ts >= ? AND ts < ? ORDER BY ts")
+    .all(estacionId, desde, hasta) as unknown as Extra[]) {
+    const lista = extrasPorMinuto.get(Number(e.ts)) ?? [];
+    lista.push(e);
+    extrasPorMinuto.set(Number(e.ts), lista);
+  }
   const filas: FilaActividad[] = minutos.map((m) => {
-    const on = Object.fromEntries(IDS_ACTUADOR.map((id) => [id, m[id]])) as Record<IdActuador, number | null>;
-    return {
+    const on = Object.fromEntries(IDS_ACTUADOR.map((id) => [id, m[id]])) as FilaActividad["on"];
+    const n = Object.fromEntries(IDS_ACTUADOR.map((id) => [id, on[id] === null ? 0 : 1])) as FilaActividad["n"];
+    const pidePor = { hr: m.pide_hr, co2: m.pide_co2, t: m.pide_t };
+    const pide: FilaActividad["pide"] = { atomizador_a: m.pide_hr, atomizador_b: m.pide_hr, ventilador: m.pide_co2, calentador: m.pide_t };
+    let atomizadorAlguno = Math.max(on.atomizador_a ?? 0, on.atomizador_b ?? 0);
+    const fila: FilaActividad = {
       t: Number(m.t),
       minuto: true,
       on,
-      n: Object.fromEntries(IDS_ACTUADOR.map((id) => [id, on[id] === null ? 0 : 1])) as Record<IdActuador, number>,
+      n,
       carga: m.ventilador_carga,
       cargaN: m.ventilador_carga === null ? 0 : 1,
-      atomizadorAlguno: Math.max(on.atomizador_a ?? 0, on.atomizador_b ?? 0),
-      pide: { atomizador_a: m.pide_hr, atomizador_b: m.pide_hr, ventilador: m.pide_co2, calentador: m.pide_t },
+      atomizadorAlguno,
+      pide,
     };
+    for (const e of extrasPorMinuto.get(Number(m.t)) ?? []) {
+      on[e.salida] = e.fraccion;
+      n[e.salida] = 1;
+      (fila.funciones ??= {})[e.salida] = e.funcion;
+      if (e.carga !== null) (fila.cargas ??= {})[e.salida] = { media: e.carga, n: 1 };
+      const v = variableQuePide(e.funcion);
+      pide[e.salida] = v === null ? 0 : pidePor[v];
+      if (e.funcion === "humedad") atomizadorAlguno = Math.max(atomizadorAlguno, e.fraccion);
+    }
+    fila.atomizadorAlguno = atomizadorAlguno;
+    return fila;
   });
 
   // Horas anteriores a la primera fila por minuto que queda: solo existen resumidas.
@@ -145,10 +184,27 @@ export function filasActividad(estacionId: number, desde_s: number, hasta_s: num
   const desdeHoras = inicioHora(desde);
   if (topeHoras > desdeHoras) {
     const num = (v: unknown) => (typeof v === "number" ? v : v === null || v === undefined ? null : Number(v));
+    type ExtraHora = {
+      hora: number;
+      salida: string;
+      funcion: FuncionSalida | null;
+      fraccion_media: number | null;
+      fraccion_n: number;
+      carga_media: number | null;
+      carga_n: number;
+    };
+    const extrasPorHora = new Map<number, ExtraHora[]>();
+    for (const e of db
+      .prepare("SELECT * FROM actividad_salidas_hora WHERE estacion_id = ? AND hora >= ? AND hora < ?")
+      .all(estacionId, desdeHoras, topeHoras) as unknown as ExtraHora[]) {
+      const lista = extrasPorHora.get(Number(e.hora)) ?? [];
+      lista.push(e);
+      extrasPorHora.set(Number(e.hora), lista);
+    }
     for (const h of leerAgregadosHora(estacionId, desdeHoras, topeHoras, db)) {
-      const on = Object.fromEntries(IDS_ACTUADOR.map((id) => [id, num(h[`${id}_on_media`])])) as Record<IdActuador, number | null>;
-      const n = Object.fromEntries(IDS_ACTUADOR.map((id) => [id, Number(h[`${id}_on_n`] ?? 0)])) as Record<IdActuador, number>;
-      const pide = CERO();
+      const on = Object.fromEntries(IDS_ACTUADOR.map((id) => [id, num(h[`${id}_on_media`])])) as FilaActividad["on"];
+      const n = Object.fromEntries(IDS_ACTUADOR.map((id) => [id, Number(h[`${id}_on_n`] ?? 0)])) as FilaActividad["n"];
+      const pide: FilaActividad["pide"] = CERO();
       const [hr, hrO, hrB] = [num(h.humedad_pct_media), num(h.hr_objetivo_pct_media), num(h.hr_banda_pct_media)];
       if (hr !== null && hrO !== null && hrB !== null && hr < hrO - hrB) {
         pide.atomizador_a = pide.atomizador_b = Number(h.humedad_pct_n ?? 0);
@@ -157,17 +213,32 @@ export function filasActividad(estacionId: number, desde_s: number, hasta_s: num
       if (co2 !== null && co2M !== null && co2 > co2M) pide.ventilador = Number(h.co2_ppm_n ?? 0);
       const [t, tO, tB] = [num(h.temperatura_c_media), num(h.t_objetivo_c_media), num(h.t_banda_c_media)];
       if (t !== null && tO !== null && tB !== null && t < tO - tB) pide.calentador = Number(h.temperatura_c_n ?? 0);
-      filas.push({
+      const pidePor = { hr: pide.atomizador_a, co2: pide.ventilador, t: pide.calentador };
+      // Como el uso del mantenimiento (`horasDeActuador`): el mayor de los atomizadores en la hora.
+      let atomizadorAlguno = Math.max((on.atomizador_a ?? 0) * n.atomizador_a, (on.atomizador_b ?? 0) * n.atomizador_b);
+      const fila: FilaActividad = {
         t: Number(h.hora),
         minuto: false,
         on,
         n,
         carga: num(h.ventilador_carga_media),
         cargaN: Number(h.ventilador_carga_n ?? 0),
-        // Como el uso del mantenimiento (`horasDeActuador`): el mayor de los dos en la hora.
-        atomizadorAlguno: Math.max((on.atomizador_a ?? 0) * n.atomizador_a, (on.atomizador_b ?? 0) * n.atomizador_b),
+        atomizadorAlguno,
         pide,
-      });
+      };
+      for (const e of extrasPorHora.get(Number(h.hora)) ?? []) {
+        const media = num(e.fraccion_media);
+        const cuantos = Number(e.fraccion_n ?? 0);
+        on[e.salida] = media;
+        n[e.salida] = cuantos;
+        (fila.funciones ??= {})[e.salida] = e.funcion;
+        if (Number(e.carga_n ?? 0) > 0) (fila.cargas ??= {})[e.salida] = { media: num(e.carga_media), n: Number(e.carga_n) };
+        const v = variableQuePide(e.funcion);
+        pide[e.salida] = v === null ? 0 : pidePor[v];
+        if (e.funcion === "humedad") atomizadorAlguno = Math.max(atomizadorAlguno, (media ?? 0) * cuantos);
+      }
+      fila.atomizadorAlguno = atomizadorAlguno;
+      filas.push(fila);
     }
   }
   return filas;
@@ -215,8 +286,12 @@ export function actividadDeTramos(
     { desde_s, hasta_s, zona, consumo: leerConsumo(estacionId, db), precio_kwh: leerPrecioKwh(db) },
   );
   const deposito_h = duracionDeposito(estacionId, db);
-  // Días con dato de los atomizadores: el mayor de los dos (pueden faltar en una caja con uno solo).
-  const conDato = Math.max(resumen.total.salidas.atomizador_a.con_dato_s, resumen.total.salidas.atomizador_b.con_dato_s);
+  // Días con dato de los atomizadores: el mayor de todos (pueden faltar en una caja con uno solo).
+  const conDato = Math.max(
+    ...Object.entries(resumen.total.salidas)
+      .filter(([id]) => esAtomizador(id, resumen.funciones[id]))
+      .map(([, c]) => c?.con_dato_s ?? 0),
+  );
   const ritmo = duracionDelDeposito(deposito_h, resumen.total.atomizador_alguno_s, conDato);
   return { ...resumen, deposito_h, deposito: ritmo && deposito_h !== null ? { horas: deposito_h, ...ritmo } : null };
 }

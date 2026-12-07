@@ -69,3 +69,12 @@ export function salidasAnadidas(
 ): SalidaEstacion[] {
   return salidasDe(estado, composicion).filter((s) => !s.fija);
 }
+
+/**
+ * Las salidas con algún minuto con dato en unas estadísticas (`EstadisticasIntervalo`): las de
+ * siempre en su orden y detrás las añadidas.
+ */
+export function salidasConDato(e: { actuadores: Partial<Record<string, { minutos: number }>> }): string[] {
+  const extras = Object.keys(e.actuadores).filter((id) => !esIdFijo(id));
+  return [...IDS_ACTUADOR, ...extras].filter((id) => (e.actuadores[id]?.minutos ?? 0) > 0);
+}

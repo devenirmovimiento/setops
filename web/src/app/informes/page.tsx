@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { Fragment } from "react";
 import { motorAlertas } from "@/lib/alertas";
-import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
+import { salidasConDato } from "@/lib/api-estacion/salidas";
+import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { ahoraSegundos, gramos } from "@/lib/cultivos";
 import {
   HORA_ENVIO,
@@ -30,7 +31,7 @@ export const metadata: Metadata = { title: "Informe semanal · Sistema" };
 
 function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: Intl.DateTimeFormat }) {
   const { estacion, estadisticas: e, alertas, cultivo } = informe;
-  const actuadores = IDS_ACTUADOR.filter((id) => e.actuadores[id].minutos > 0);
+  const actuadores = salidasConDato(e);
   return (
     <section id={`estacion-${estacion.id}`} className="informe" data-informe-estacion={estacion.id}>
       <h2>
@@ -61,9 +62,9 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
           <dd>{e.vpd_medio_kPa === null ? SIN_DATO : `${numero(e.vpd_medio_kPa, 2)} kPa`}</dd>
           {actuadores.map((id) => (
             <Fragment key={id}>
-              <dt>{NOMBRES_ACTUADOR[id]}</dt>
+              <dt>{nombreSalida(id)}</dt>
               <dd>
-                <Actuador a={e.actuadores[id]} />
+                <Actuador a={e.actuadores[id] ?? { horas: null, pct: null, minutos: 0 }} />
               </dd>
             </Fragment>
           ))}

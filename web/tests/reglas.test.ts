@@ -11,6 +11,7 @@ import type { Canal, Notificacion } from "@/lib/canales-alerta";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { anotar } from "@/lib/cultivos";
 import {
+  ACTUADORES_REGLA,
   MotorReglas,
   PLANTILLAS_REGLA,
   TIPOS_ACCION,
@@ -230,6 +231,29 @@ describe("salidas", () => {
     regla({ tipo: "actuador", actuador: "ventilador", modo: "encendido", minutos: 30 }, undefined, { ambito: "e:1" });
     lecturas(1, T0 - 40 * MIN, T0, (ts) => ({ ventilador_on: (ts / MIN) % 10 === 0 ? 0 : 1 }));
     expect((await motor(() => T0).vuelta()).disparos).toEqual([]);
+  });
+});
+
+describe("salidas por función", () => {
+  it("«algún atomizador» y «algún ventilador de extracción» miran también las salidas añadidas", async () => {
+    regla({ tipo: "actuador", actuador: "humedad", modo: "encendido", minutos: 30 }, undefined, { ambito: "e:1" });
+    regla({ tipo: "actuador", actuador: "extraccion", modo: "sin_encender", minutos: 60 }, undefined, { ambito: "e:2" });
+    regla({ tipo: "actuador", actuador: "luz", modo: "encendido", minutos: 30 }, undefined, { ambito: "e:2" });
+    // caja1: los de siempre apagados y el tercer atomizador sin parar.
+    lecturas(1, T0 - 40 * MIN, T0, () => ({ atomizador_a_on: 0, atomizador_b_on: 0 }));
+    // caja2: el de siempre apagado, pero uno de extracción añadido sí ventila; la luz sin dato.
+    lecturas(2, T0 - 70 * MIN, T0, () => ({ ventilador_on: 0 }));
+    const extra = db.prepare("INSERT INTO actividad_salidas (estacion_id, ts, salida, funcion, fraccion) VALUES (?, ?, ?, ?, ?)");
+    for (let ts = T0 - 39 * MIN; ts <= T0; ts += MIN) extra.run(1, ts, "atomizador_c", "humedad", 1);
+    for (let ts = T0 - 69 * MIN; ts <= T0; ts += MIN) extra.run(2, ts, "ventilador_c", "extraccion", ts % (10 * MIN) === 0 ? 1 : 0);
+    const res = await motor(() => T0).vuelta();
+    expect(enviadas.map((n) => n.mensaje)).toEqual(["caja1: Algún atomizador encendido más de 30 min"]);
+    expect(res.disparos).toHaveLength(1);
+  });
+
+  it("las opciones por función van detrás de las de siempre, que no cambian", () => {
+    expect(Object.keys(ACTUADORES_REGLA).slice(0, 4)).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
+    expect(Object.keys(ACTUADORES_REGLA)).toEqual(expect.arrayContaining(["humedad", "extraccion", "calor", "recirculacion", "luz"]));
   });
 });
 

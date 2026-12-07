@@ -209,6 +209,8 @@ Añadida el 2026-12-07. Cada estación se arma con las piezas que haya y crece c
 - [ ] Sensores de otros modelos (SHT31, SCD41, BME280)
 - [ ] Llevar a la placa el cambio de consignas del ciclo día y noche
 - [ ] Varias bombas o varios depósitos
+- [ ] Una serie por salida añadida en el explorador de gráficas (hoy, solo su bloque de actividad)
+- [ ] La tabla de «Composición» con las salidas añadidas cuando la placa no responde
 - [ ] Comprobar en las cajas reales el GPIO 14 al arrancar y el umbral del KY-019 con 3,3 V
 
 ## Fuera de las olas
