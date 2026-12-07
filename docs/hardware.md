@@ -276,7 +276,9 @@ Si en el panel salen los dos sensores como «no responde» (`sin_respuesta` en 0
 0x62), casi nunca están rotos los dos: es el cableado. Desde el firmware 0.10.0 la
 estación mide las dos líneas del bus y lo dice en el mismo panel, medio minuto después,
 con un aviso «Bus I²C» delante de los otros dos (códigos y detalle en `docs/api.md`,
-«Diagnóstico del bus I²C»). Al corregir el cable el aviso se va solo, sin reiniciar.
+«Diagnóstico del bus I²C»). Al corregir el cable el aviso se va solo, sin reiniciar. La
+ficha de la placa en la web (`/placas/<id>#sensores`) dice qué direcciones I²C contestan,
+y su esquema (`/placas/<id>#esquema`) en qué pines va cada cable de esa caja.
 
 | El aviso dice | Qué pasa | Qué revisar |
 |---|---|---|
@@ -472,7 +474,8 @@ sola. No necesita los sensores, así que vale antes de conectarlos.
 2. Conecta **una carga cada vez**, con la caja a la vista. Los atomizadores, con agua: en
    seco el disco se estropea, aunque sean 5 s. El calentador, sin nada encima.
 3. En la tabla de la sección, mira el **pin** de esa salida, a qué nivel **se activa** y
-   el **nivel ahora**. Con un polímetro entre ese GPIO y masa tienes que leer lo mismo
+   el **nivel ahora** (el pin de cada salida y por dónde va su cable están también en la
+   ficha de la placa: `/placas/<id>#salidas` y su esquema, `/placas/<id>#esquema`). Con un polímetro entre ese GPIO y masa tienes que leer lo mismo
    (alto ≈ 3,3 V, bajo ≈ 0 V) antes de pulsar nada.
 4. Pulsa **«Parpadear 3 veces»** y mira el LED del módulo (relé o MOSFET) y la carga.
    «Encender 5 s» da tiempo a medir la tensión en la carga.
@@ -512,7 +515,7 @@ hay un punto, y cada uno lleva un código que lo identifica en la tabla de conex
 
 Esos esquemas son la referencia genérica, por variantes. El de **cada caja tal como está
 montada** lo dibuja la web en la ficha de su placa (**Placas** → la estación → «Esquema de
-conexión»), con el mismo generador y a partir de lo que la placa dice de sí misma: solo
+conexión»: `/placas/<id>#esquema`, y el SVG suelto en `/placas/<id>/esquema.svg`), con el mismo generador y a partir de lo que la placa dice de sí misma: solo
 las salidas y los sensores que tiene, cada salida en su pin y con un MOSFET o, si está
 marcada como activa a nivel bajo, un módulo de relé (entrada en IN, la carga entre COM y
 NO, y el módulo alimentado del 5V de la placa). Encima enseña qué responde y qué está
@@ -529,4 +532,5 @@ cd web && npm run esquemas
 
 Un test de la web (`tests/cableado.test.ts`) falla si lo versionado no coincide con lo que
 produce el generador, o si un GPIO de esos datos deja de coincidir con
-`firmware/include/config.h`. La web muestra los mismos esquemas en su página «Cableado».
+`firmware/include/config.h`. La web muestra los mismos esquemas, con los pines por defecto,
+en su página «Cableado» (`/cableado`), que enlaza a la ficha de cada estación dada de alta.

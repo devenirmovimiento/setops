@@ -56,7 +56,7 @@ Cada estación se anuncia con:
 | `api` | `1` | Versión de este contrato |
 | `ruta` | `/api` | Prefijo de la API |
 | `auth` | `ninguna` | `ninguna`, o `token` si las escrituras lo piden (ver «Autenticación»). El token no se anuncia nunca |
-| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
+| `capacidades` | `consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45` | Las mismas cadenas que `capacidades` de `/api/info`, separadas por comas. Falta en los firmwares anteriores a este campo |
 
 `<nombre>`: de 1 a 24 caracteres `[a-z0-9-]`, sin guion al principio ni al final. De
 fábrica son los 4 últimos dígitos hexadecimales de la MAC en minúsculas (p. ej. `b2c3`).
@@ -109,7 +109,7 @@ Host: setops-caja1.local
   "api": 1,
   "hardware": "esp32-devkit-38",
   "auth": "ninguna",
-  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato"],
+  "capacidades": ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45"],
   "ota": {
     "habilitado": true,
     "particion": "app0",
@@ -169,11 +169,14 @@ Reglas:
   vacía y no ofrece nada opcional.
 - Las cadenas son en minúsculas, `snake_case`, sin tildes, y no se reutilizan con otro
   significado.
-- El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy
-  `consignas`, `ota`, `diagnostico`, `ajustes`, `calibracion_co2`, `pausa`, `prueba`, `fuera_de_servicio`, `rafagas`, `historial`, `nombre`, `registro` y `placa`. Reproduce también el
+- El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy todas
+  las de esta tabla. Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`), un firmware anterior a las
   ráfagas (`--sin-rafagas`), uno que no sabe cambiar el nombre (`--sin-nombre`), uno sin
-  la ficha de la placa (`--sin-placa`) y uno sin la corrección del SHT45
+  la ficha de la placa (`--sin-placa`), uno sin sensor de nivel (`--sin-deposito`), sin
+  potencia regulable del ventilador (`--sin-ventilador-pwm`), con la polaridad fijada al
+  compilar (`--sin-polaridad`), uno anterior al 0.17.0 que no deja probar fuera de
+  servicio (`--sin-prueba-fuera`) y uno sin la corrección del SHT45
   (`--sin-correccion`; con `--sesgo-sht45` su sensor mide de más, para probarla).
 
 ### `GET /api/estado`
@@ -386,8 +389,8 @@ Si en el futuro se añade el ventilador interior de mezcla, entrará como
 | `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s` |
 | `sin_agua` | apagado | Atomizadores: el sensor de nivel del depósito no detecta agua (ver «Depósito sin agua» en las salvaguardas). Manda sobre `tiempo_maximo`, `sin_efecto`, `prueba`, `fallo_sensor`, `reposo` y `en_consigna`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s`. `pausa` y `fuera_de_servicio` mandan sobre él. Solo con la capacidad `deposito` y el ajuste `deposito_sensor` activado |
 | `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
-| `fuera_de_servicio` | apagado | Caja fuera de servicio (`PUT /api/servicio`): todos los actuadores instalados, mientras `fuera_de_servicio` sea `true`. Manda sobre todos los demás motivos salvo `no_instalado`, también sobre `pausa` y `fallo_sensor`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
-| `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto` y `pausa` mandan sobre él |
+| `fuera_de_servicio` | apagado | Caja fuera de servicio (`PUT /api/servicio`): todos los actuadores instalados, mientras `fuera_de_servicio` sea `true`. Manda sobre todos los demás motivos salvo `no_instalado` y los tramos encendidos de una prueba de salida, también sobre `pausa` y `fallo_sensor`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
+| `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto`, `sin_agua` y `pausa` mandan sobre él; con la caja fuera de servicio, entre repeticiones el motivo es `fuera_de_servicio` |
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído |
 | `no_instalado` | apagado | La caja no tiene esa pieza |
 | `sin_control` | apagado | El firmware no tiene lazo de control (solo la versión `0.1.0`; desde la `0.2.0` no aparece): todos los actuadores instalados van apagados con este motivo |
@@ -512,8 +515,9 @@ desactivar desde la API:
   mientras tanto se hace entera. Vive en RAM: un reinicio la termina, y dura como mucho
   30 minutos por petición, así que una caja olvidada en pausa vuelve sola a regular.
 - **Fuera de servicio** (`PUT /api/servicio`): como la pausa, solo añade apagado, pero
-  sin final y guardado en NVS. Mientras dura no se enciende nada, ni la renovación de
-  aire, ni una prueba de salida; los sensores siguen midiendo y `GET /api/estado` los
+  sin final y guardado en NVS. Mientras dura el lazo no enciende nada, ni la renovación de
+  aire; solo la prueba de salidas puede encender la suya, con sus límites (capacidad
+  `prueba_fuera_de_servicio`). Los sensores siguen midiendo y `GET /api/estado` los
   sigue dando. Se lee de la NVS antes del primer ciclo del lazo y antes de aplicar
   ninguna salida, así que ni un reinicio, ni un corte de luz, ni una actualización por
   WiFi (que no toca la NVS) encienden nada: la caja arranca ya fuera de servicio. Los
@@ -531,8 +535,9 @@ desactivar desde la API:
   prueba a la vez; 60 s de espera entre el final de una y la siguiente del mismo
   actuador; siempre con la contraseña de actualización, y no se admite con el actuador
   bloqueado (`tiempo_maximo` o `sin_efecto`), no instalado, ni con la caja en pausa de
-  mantenimiento o fuera de servicio, ni un atomizador con el depósito sin agua según su
-  sensor de nivel. Las demás salvaguardas siguen mandando: el tiempo de la prueba cuenta
+  mantenimiento, ni un atomizador con el depósito sin agua según su sensor de nivel. Con
+  la caja fuera de servicio sí se admite (desde el 0.17.0, capacidad
+  `prueba_fuera_de_servicio`): es cuando se comprueba el cableado. Las demás salvaguardas siguen mandando: el tiempo de la prueba cuenta
   para el tiempo máximo acumulado como cualquier otro tramo, y si lo agota la salida se
   apaga y se bloquea. No dice nada del efecto del actuador (puede ir sin sensor): ni
   cuenta ciclos sin efecto ni los perdona. Los demás actuadores siguen con el lazo.
@@ -969,7 +974,7 @@ Content-Type: application/json; charset=utf-8
 {
   "error": {
     "codigo": "consigna_invalida",
-    "mensaje": "Hay consignas fuera de rango; no se ha cambiado nada",
+    "mensaje": "Hay consignas que no valen; no se ha cambiado nada",
     "detalles": [
       {
         "campo": "humedad",
@@ -1361,7 +1366,8 @@ hubiera, y mientras dure `POST /api/pausa` responde `409 fuera_de_servicio`. La 
 de salidas sí se admite (desde el firmware 0.17.0, capacidad `prueba_fuera_de_servicio`):
 fuera de servicio es cuando se comprueba el cableado de una caja montada y sin usar. La
 prueba enciende solo su salida, con sus mismos límites (segundos, una cada vez, contraseña
-de actualización), con el motivo `prueba`; las demás siguen con `fuera_de_servicio` y la
+de actualización), con el motivo `prueba` en sus tramos encendidos (entre repeticiones
+vuelve a `fuera_de_servicio`); las demás siguen con `fuera_de_servicio` y la
 caja no deja de estar fuera de servicio. Un firmware anterior responde
 `409 fuera_de_servicio` también a `POST /api/prueba`. Reactivarla (`false`) devuelve el control al lazo con las
 consignas vigentes; qué sigue contando mientras tanto y cómo se retoma, en
@@ -1520,7 +1526,7 @@ petición vale pero ahora no se puede:
 | `no_instalado` | La caja no lleva ese actuador (`calentador_instalado: false`) |
 | `bloqueado` | El actuador está en pausa de seguridad por `tiempo_maximo` o `sin_efecto` (`bloqueo_restante_s` mayor que 0) |
 | `en_pausa` | La caja está en pausa de mantenimiento: hay alguien con ella abierta |
-| `fuera_de_servicio` | La caja está fuera de servicio (`PUT /api/servicio`): hay que ponerla en servicio antes |
+| `fuera_de_servicio` | Solo en firmwares anteriores al 0.17.0 (sin la capacidad `prueba_fuera_de_servicio`): la caja está fuera de servicio (`PUT /api/servicio`) y hay que ponerla en servicio antes |
 | `sin_agua` | Un atomizador con el sensor de nivel del depósito sin detectar agua (`sensores.deposito.ok: false`). Para probar su cableado sin agua, desactiva antes `deposito_sensor` en `/api/ajustes` |
 
 En todos los casos no se ha encendido nada.
@@ -1542,7 +1548,8 @@ conexión para descargarlo (las estaciones viven en una red que no puede iniciar
 conexiones hacia fuera). Lo normal es usar `firmware/tools/ota.sh`, que hace esta
 petición.
 
-Es la única ruta que pide autenticación siempre. La contraseña (de 8 a 64 caracteres ASCII sin
+Pide autenticación siempre, como `POST /api/prueba` y el cambio de `salidas_activas_bajo`
+en `PUT /api/ajustes`. La contraseña (de 8 a 64 caracteres ASCII sin
 espacios) se fija en el portal de configuración o con `OTA_CLAVE` en `secrets.h` (ver
 `firmware/README.md`) y se envía como `Authorization: Bearer`. **Sin contraseña
 configurada la ruta está desactivada** y responde `403`. Sin TLS viaja en claro por la
@@ -1569,7 +1576,7 @@ Expect: 100-continue
 | `Expect` | recomendada | `100-continue`. La estación no responde `100`, pero el cliente espera un momento antes de mandar el cuerpo y así recibe limpio un rechazo |
 
 Respuesta `200`, cuando el firmware está escrito y comprobado. La estación se reinicia
-unos 2 s después:
+un segundo y medio después (`reinicio_s` lo da redondeado, siempre `2`):
 
 ```json
 {
@@ -1612,7 +1619,7 @@ Errores propios de esta ruta (la forma es la común, ver más abajo):
 | 413 | `cuerpo_demasiado_grande` | El firmware no cabe en la partición libre |
 | 415 | `tipo_no_soportado` | `Content-Type` distinto de `application/octet-stream` |
 | 422 | `firmware_invalido` | El archivo no es un firmware de ESP32, el MD5 no coincide o la imagen no pasa la validación. Sigue en uso el anterior |
-| 500 | `error_interno` | Fallo al escribir en la flash. Sigue en uso el anterior |
+| 500 | `error_interno` | Fallo al escribir en la flash, o la placa no tiene partición libre para actualizar. Sigue en uso el anterior |
 | 503 | `ocupado` | El firmware en marcha aún está a prueba, o la estación ya se está reiniciando con uno nuevo |
 
 ## Errores
@@ -1668,8 +1675,9 @@ Un sensor caído **no** es un error HTTP: `/api/estado` responde `200` y lo cuen
 De fábrica la API no pide nada para leer ni para cambiar consignas: cualquiera en la LAN
 puede hacerlo. Es aceptable porque los tiempos máximos tienen tope en el firmware y no
 hay forma de saltarse las salvaguardas desde la API. Las excepciones son `POST /api/ota`,
-que cambia el firmware entero, y `POST /api/prueba`, que enciende una salida sin mirar
-los sensores: las dos piden siempre la contraseña de actualización (ver sus apartados).
+que cambia el firmware entero, `POST /api/prueba`, que enciende una salida sin mirar
+los sensores, y cambiar `salidas_activas_bajo` en `PUT /api/ajustes`: las tres piden
+siempre la contraseña de actualización (ver sus apartados).
 
 ### Token opcional de las escrituras
 
@@ -1707,8 +1715,9 @@ Apagado de fábrica.
   }
   ```
 
-- **Los `GET` siguen abiertos**: `/api/info`, `/api/estado`, `/api/consignas`,
-  `/api/ajustes` y `/api/servicio` no piden token, con él activo o no. Un método equivocado (`405`) o una
+- **Los `GET` siguen abiertos**: `/api/info`, `/api/estado`, `/api/historial`,
+  `/api/registro`, `/api/placa`, `/api/consignas`, `/api/ajustes` y `/api/servicio` no
+  piden token, con él activo o no. Un método equivocado (`405`) o una
   ruta que no existe (`404`) tampoco.
 - `/api/info` y el TXT de mDNS anuncian `auth: "token"` (si no, `"ninguna"`), para que
   la web sepa que tiene que pedirlo. La versión `api` no cambia: sin token activo todo

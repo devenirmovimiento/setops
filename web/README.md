@@ -477,9 +477,24 @@ de lo que se toca de vez en cuando:
 
 | Grupo | Entradas | Qué hay |
 |---|---|---|
-| **Cultivo** | Panel (`/`), Actividad (`/actividad`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Calendario (`/calendario`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, la actividad de todas las cajas y cultivos, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Recetas \| Especies \| Comparar» |
+| **Cultivo** | Panel (`/`), Actividad (`/actividad`), Flujo de fases (`/flujo`), Tareas (`/tareas`), Calendario (`/calendario`), Cultivos (`/cultivos/*`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`), Recetas (`/recetas`), Especies (`/especies`) y Rendimiento (`/rendimiento`) | El panel de los cultivos en marcha, la actividad de todas las cajas y cultivos, el flujo de fases, todo lo del cultivo y el tablero de rendimiento de todos a la vez; Cultivos conserva su subnavegación «Cultivos \| Diario \| Recetas \| Especies \| Comparar \| Etiquetas» (`/cultivos/diario`, el diario de todos; `/cultivos/etiquetas`, las etiquetas con QR para imprimir) |
 | **Estaciones** | Todas (`/estaciones`), Gráficas (`/graficas`) y una por estación (`/estaciones/<id>` y su `/historico`) | Cómo está cada caja ahora y su histórico: lo que se mira para controlar; y el explorador de gráficas de todas a la vez («Explorador de gráficas», abajo) |
-| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/componentes`, `/sistema/papelera`, `/sistema/ayuda`, `/sistema/novedades`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, las reglas («cuando pase esto, haz esto»), el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+| **Mantenimiento y configuración** | Una por estación (`/estaciones/<id>/mantenimiento`, `/configuracion`, `/registro`, y sus `/eventos` y `/quitar`), Inventario (`/inventario` y `/inventario/<id>`), Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`), Placas (`/placas` y `/placas/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/integraciones`, `/sistema/componentes`, `/sistema/papelera`, `/sistema/ayuda`, `/sistema/novedades`) | El mantenimiento, la configuración y el registro de cada caja, los insumos y la lista de la compra, las reglas («cuando pase esto, haz esto»), el hardware de cada una (su placa, sus sensores y sus salidas), los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+
+**Sin entrada en la barra.** Algunas páginas no tienen entrada propia: se llega a ellas
+desde otra. Las que cuelgan de una entrada la marcan (`entradaActiva`); las demás no marcan
+ninguna.
+
+| Página | Se llega desde | Marca |
+|---|---|---|
+| Asistente para empezar un cultivo (`/cultivos/nuevo`) | «Empezar un cultivo» en Cultivos, en Etiquetas y en las acciones rápidas, y los enlaces al alta de otras páginas | Cultivos |
+| Informe de cierre (`/cultivos/<id>/informe`) y etiqueta de un cultivo (`/cultivos/<id>/etiqueta`) | La página del cultivo (el informe, también Comparar y Rendimiento) | Cultivos (o el cultivo, si tiene entrada) |
+| Diario de todos (`/cultivos/diario`), Comparar (`/cultivos/comparar`) y Etiquetas (`/cultivos/etiquetas`) | La subnavegación de Cultivos | Cultivos |
+| Etiqueta de una caja (`/estaciones/<id>/etiqueta`) | El panel de la estación | Su mantenimiento |
+| Integraciones, componentes, papelera, ayuda y novedades (`/sistema/…`) | Sistema (la ayuda, también cada «?»; las novedades, el aviso tras actualizar) | Sistema |
+| Buscar (`/buscar`) | «Buscar» sin JavaScript y «Ver todos los resultados» de la paleta (abajo) | Ninguna |
+| Acciones rápidas (`/rapido`) | El botón de acción del móvil («Acciones rápidas», abajo) | Ninguna |
+| Vista de pared (`/pared`) | «Vista de pared» en el panel de inicio; se pinta sin barra («Vista de pared», abajo) | Ninguna |
 
 **Buscar (Ctrl+K).** Arriba de la barra está «Buscar», que abre la **paleta de comandos**
 (`src/app/componentes/paleta.tsx`); también se abre desde cualquier página con Ctrl+K (⌘K
@@ -693,9 +708,9 @@ Todo vive en `src/lib/vista.ts`:
   conserva su orden.
 - **Se omite en el servidor, no se oculta con CSS:** lo que no toca en el modo no se
   calcula ni se envía.
-- **Solo en las pantallas de consulta:** portada, estación, lista de cultivos, cultivo y
-  placas.
-  Sistema, Recetas, Cableado, Eventos, Quitar y Entrar se ven igual en los dos modos.
+- **Solo en las pantallas de consulta:** portada, estaciones, estación, lista de cultivos,
+  cultivo y placas. Las demás se ven igual en los dos modos (la lista, en la última fila de
+  la tabla de abajo).
 - **El estado vacío manda:** si en día a día no hay nada, se enseña la acción principal
   aunque sea de profundidad (la portada sin estaciones ofrece el alta en los dos modos).
 
@@ -710,7 +725,7 @@ en las tablas de abajo y en «Panel e histórico».
 | Cultivos (`/cultivos`) | Los cultivos en curso con su fase y su día, y el botón «Empezar un cultivo» (el formulario `#nuevo` si no hay ninguno en curso) | `#nuevo`, `#cerrados`, `#comparar` y `#exportar` |
 | Un cultivo (`/cultivos/<id>` y sus subpáginas `/diario`, `/fases`, `/rendimiento` y `/ajustes`) | `#resumen`, `#anotar`, `#caja`, `#diario` (las 10 últimas), `#programadas` (los pendientes) y `#rendimiento` (con alguna cosecha: total y última oleada) | `#clima`, `#cerrar` (si está en curso), `#editar` y `#borrar`; y en las del día a día, lo que dice su fila de la tabla de abajo |
 | Placas (`/placas` y `/placas/<id>`) | Por placa: chip, IP, firmware, tiempo encendida, señal WiFi, sensores que responden, salidas y avisos; en la ficha, `#placa` con el diagnóstico, `#sensores` (estado, configurado, detectado, dirección o pin y última lectura, y `#correccion`, la corrección de calibración del SHT45), `#salidas` (pin, instalada, estado y motivo) y `#salud` (los últimos 30 días de sensores, señal WiFi, reinicios y comparación entre cajas) | En la lista, la MAC, la red WiFi y el mDNS; en la ficha, los detalles del chip y de la red, la memoria mínima, `#pines`, el número de serie y los fallos de cada sensor, el bus I²C, la polaridad y el PWM de cada salida, y cada hueco de los sensores con su causa |
-| Sistema, Recetas, Especies, Comparar, Rendimiento, Gráficas, Cableado, Informes, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
+| Actividad, Flujo de fases, Tareas, Calendario, Recetas, Especies, Comparar, Diario de todos, Etiquetas (y la de cada cultivo o caja), el asistente (`/cultivos/nuevo`), el informe de cierre, Rendimiento, Gráficas, Inventario, Reglas, Informes, Sistema y sus subpáginas (Integraciones, Componentes, Papelera, Ayuda y Novedades), Cableado, Buscar, Acciones rápidas, Vista de pared, Eventos, Quitar y Entrar | Todo | Lo mismo: no tienen modo |
 
 `npm run test:e2e` pide cada pantalla con modo en los dos, por cookie y por `?vista=`, y
 comprueba que el profundo contiene todos los `id` de sección del día a día (en la portada,
@@ -2507,7 +2522,7 @@ estación enlaza a su ficha.
   tiempo encendida, la señal WiFi con palabras además del número («−58 dBm (muy buena)»),
   cuántos sensores responden y cuántas salidas tiene instaladas. En profundidad, además la
   MAC, la red WiFi y el nombre mDNS.
-- **`/placas/<id>`**: la ficha, en cinco bloques. **Placa**: lo de `GET /api/placa` (chip,
+- **`/placas/<id>`**: la ficha, en seis bloques. **Placa**: lo de `GET /api/placa` (chip,
   red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
   lazo); en profundidad, también los pines ocupados. **Sensores**: una fila por sensor
   (SHT45, SCD40, nivel del depósito y sonda del sustrato) con si está configurado, si se ha
@@ -2795,6 +2810,15 @@ y la página de un cultivo con su diario, el panel en 90 días y en 1 año (las 
 con datos de `lecturas_hora`), la exportación CSV (cabecera, columnas y una fila por minuto),
 `GET /api/copia` (empieza por la firma `SQLite format 3`), la cookie de tema (`data-tema` en
 `<html>`), `/cableado`, `GET /api/v1/estaciones` y los eventos sembrados.
+`tests/e2e/recorridos.e2e.ts` siembra igual y recorre las pantallas de las olas 12 a 17 con
+esos datos: la línea de vida del cultivo en su segunda vuelta, `/tareas` por urgencia,
+`/inventario` con el insumo bajo mínimos en la lista de la compra, `/reglas` y los disparos
+de una, `/actividad`, `/rendimiento`, el informe de cierre completo, el linaje, la galería
+(y que cada foto se sirve), la búsqueda, la papelera y el calendario. Con navegador (se salta
+sin Chromium), un cambio de fase en la receta con ramas: anota una cosecha en el cultivo de la
+receta con oleadas y comprueba que sale por una rama, que se crean las tareas de la fase en la
+que entra y que la regla «tras la cosecha» de ese cultivo se dispara en la siguiente vuelta
+del motor. Nada depende de la hora ni de la zona de la máquina (pasa igual con `TZ=UTC`).
 `tests/e2e/clave.e2e.ts` arranca la web con `SETOPS_CLAVE` y comprueba la página de entrada,
 la redirección a `/entrar`, los 401 de la API, la copia y el CSV sin sesión, y que con una
 cookie de sesión firmada (`crearValorSesion`) todo se abre. Las páginas se piden con el modo
@@ -2838,6 +2862,20 @@ cultivo cerrado en caja1 con tres cosechas y otro en curso en caja2, con anotaci
 cuatro tipos; y eventos: el alta, un cambio de consignas, un corte de WiFi de 3 h (con su
 hueco en el histórico) y un fallo pasajero del SCD40. Las estaciones salen desconectadas;
 con `npm run simulador -- --estaciones 2` en otra terminal pasan a conectadas.
+
+Para las pantallas de las olas 12 a 17 deja además: una receta propia con oleadas
+(«Gírgola por oleadas (demostración)»: incubación, fructificación, reposo y vuelta a
+fructificar, con sus tareas por fase y su consumo de insumos) y un cultivo suyo en la segunda
+vuelta de fructificación, con fotos en el diario; cultivos con linaje (del lote de un
+proveedor, una división del cerrado y otro del mismo lote); tareas de varios tipos y
+urgencias (vencidas, para hoy, próximas, hechas, de fase, de mantenimiento, de compra y de
+reglas); un inventario con cinco insumos, sus movimientos y el grano por debajo del mínimo,
+en la lista de la compra; tres reglas, dos con disparos en el histórico y una en pausa; el
+consumo de las salidas de caja1; un mantenimiento hecho; y algo en la papelera (una tarea,
+una anotación y un cambio de fase cancelado). Todo se fecha desde el final del histórico en
+la zona de la web (`SETOPS_TZ`), así que las urgencias salen igual a cualquier hora. Lo de
+demostración lleva «demostración» en el nombre: `--forzar` lo quita y lo vuelve a crear, sin
+tocar lo demás.
 
 Si la base ya tiene alguna estación, se niega y no escribe nada (sale con código 1), para no
 mezclar datos de demostración con los reales. Con `--forzar` siembra igualmente: quita solo

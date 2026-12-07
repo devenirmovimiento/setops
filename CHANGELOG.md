@@ -11,6 +11,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Cierre de las olas 12 a 17: los datos de demostración (`npm run sembrar`) llenan las
+  pantallas nuevas (receta con oleadas y un cultivo en su segunda vuelta, linaje, fotos,
+  tareas de todos los tipos y urgencias, inventario con algo bajo mínimos, reglas con
+  disparos y papelera), un recorrido de extremo a extremo por cada flujo nuevo con esos datos
+  (`tests/e2e/recorridos.e2e.ts`), y `docs/api.md`, `docs/api-web.md`, `docs/hardware.md`,
+  `docs/problemas.md` y `web/README.md` al día con lo que de verdad responden el firmware y la
+  web y con la ficha y el esquema de cada placa.
 - Accesibilidad: auditoría automática en `npm run test:e2e` (axe-core y reglas propias sobre
   el HTML de más de cuarenta pantallas, en los dos temas y los dos modos, y en el navegador
   con estilos y con los modales abiertos). Atajos de teclado (`G` y otra tecla para ir a
