@@ -44,21 +44,25 @@
   align-self: center;
 }
 
-/* Conmutador de tema (Auto / Claro / Oscuro): el activo, relleno como el botón principal. */
-.conmutador-tema {
+/* Conmutador de tema (Auto / Claro / Oscuro): el activo, relleno como el botón principal. El
+   de los atajos de teclado (/sistema) es igual. */
+.conmutador-tema,
+.conmutador-atajos {
   align-self: center;
   display: inline-flex;
   gap: var(--espacio-2);
 }
 
-.conmutador-tema button[aria-pressed="true"] {
+.conmutador-tema button[aria-pressed="true"],
+.conmutador-atajos button[aria-pressed="true"] {
   background: var(--musgo);
   color: var(--sobre-musgo);
 }
 
 /* El botón de un conmutador que se está enviando, también a la vista. */
 .conmutador-vista button[aria-busy="true"],
-.conmutador-tema button[aria-busy="true"] {
+.conmutador-tema button[aria-busy="true"],
+.conmutador-atajos button[aria-busy="true"] {
   border-style: dashed;
 }
 

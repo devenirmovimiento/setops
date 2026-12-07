@@ -216,6 +216,7 @@ export function BloqueActividad({
   deposito_h = null,
   cultivos,
   graficas = true,
+  etiqueta = "Actividad de cada salida",
 }: {
   id: string;
   actividad: ResumenActividad;
@@ -226,6 +227,8 @@ export function BloqueActividad({
   cultivos?: CultivoActividad[];
   /** Con las barras y la tabla de cada día (no en 24 h, que son uno o dos días a medias). */
   graficas?: boolean;
+  /** Nombre de la región desplazable de la tabla: distinto si hay dos bloques en la misma página. */
+  etiqueta?: string;
 }) {
   if (r.salidas.length === 0) {
     return (
@@ -253,7 +256,7 @@ export function BloqueActividad({
         </ul>
       ) : null}
 
-      <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Actividad de cada salida">
+      <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={etiqueta}>
         <table className="tabla-actividad">
           <caption>
             Lo que trabajó cada salida en el periodo. El ciclo de trabajo es la parte del tiempo con dato en que estuvo

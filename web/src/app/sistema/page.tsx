@@ -15,7 +15,10 @@ import { FormularioPrecioKwh } from "../componentes/formulario-consumo";
 import { PruebaAlertas } from "../componentes/prueba-alertas";
 import { FormularioResumenTareas } from "../componentes/formulario-resumen-tareas";
 import { leerHoraResumen } from "@/lib/resumen-tareas";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { cambiarAtajos } from "../acciones";
+import { BotonConmutador } from "../componentes/boton-conmutador";
+import { COOKIE_ATAJOS, atajosActivos } from "@/lib/atajos";
 import { RUTA_CALENDARIO_ICS, tokenApiConfigurado } from "@/lib/api-v1-acceso";
 import { CopiarDireccion } from "./copiar-direccion";
 import { claveConfigurada } from "@/lib/sesion";
@@ -51,6 +54,7 @@ export default async function Sistema({
   const tokenApi = tokenApiConfigurado();
   const origen = await origenDeLaPeticion();
   const direccionIcs = (token: string) => `${origen ?? ""}${RUTA_CALENDARIO_ICS}?token=${encodeURIComponent(token)}`;
+  const atajos = atajosActivos((await cookies()).get(COOKIE_ATAJOS)?.value);
   const estaciones = listarEstaciones().length;
   const firmware = firmwareDisponible();
   const alertas = alertasActivas().length;
@@ -300,6 +304,24 @@ export default async function Sistema({
           <Link href="/sistema/ayuda">ayuda</Link>. Lo que ha cambiado en esta versión de la web, en{" "}
           <Link href="/sistema/novedades">novedades</Link>.
         </p>
+      </section>
+
+      <section id="atajos" data-seccion-sistema="atajos">
+        <h2>Atajos de teclado</h2>
+        <p className="ayuda-seccion">
+          Teclas sueltas para ir a las secciones (<kbd className="atajo">G</kbd> y luego <kbd className="atajo">C</kbd>,
+          Cultivos), buscar, anotar o apuntar una tarea; <kbd className="atajo">?</kbd> enseña todos. No actúan mientras
+          se escribe en un campo. Si molestan (por ejemplo, con un lector de pantalla o un programa de dictado), se apagan
+          aquí, solo en este dispositivo. La lista está también en la <Link href="/sistema/ayuda#atajos">ayuda</Link>.
+        </p>
+        <form action={cambiarAtajos} className="conmutador-atajos" aria-label="Atajos de teclado">
+          <BotonConmutador name="atajos" value="si" aria-pressed={atajos} className="secundario pequeno" data-atajos-si>
+            Encendidos
+          </BotonConmutador>
+          <BotonConmutador name="atajos" value="no" aria-pressed={!atajos} className="secundario pequeno" data-atajos-no>
+            Apagados
+          </BotonConmutador>
+        </form>
       </section>
 
       <section id="montaje" data-seccion-sistema="montaje">

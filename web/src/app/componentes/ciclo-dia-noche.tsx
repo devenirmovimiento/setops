@@ -15,10 +15,10 @@ const n = (v: number) => String(v).replace(".", ",");
 function Juego({ titulo, desde, consignas, vigente }: { titulo: string; desde: number; consignas: ConsignasPerfil; vigente: boolean }) {
   return (
     <div className={vigente ? "juego-ciclo vigente" : "juego-ciclo"} data-juego={titulo.toLowerCase()}>
-      <h4>
+      <h3>
         {titulo} <span className="meta">desde las {textoHora(desde)}</span>
         {vigente ? <span className="solo-lector"> (en vigor)</span> : null}
-      </h4>
+      </h3>
       <p className="meta">
         HR {n(consignas.humedad.objetivo_pct)} ± {n(consignas.humedad.banda_pct)} % · CO₂ máx. {n(consignas.co2.maximo_ppm)} ppm ·{" "}
         {n(consignas.temperatura.objetivo_c)} ± {n(consignas.temperatura.banda_c)} °C · renovación{" "}

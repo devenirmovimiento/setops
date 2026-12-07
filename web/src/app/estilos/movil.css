@@ -365,11 +365,6 @@
     visibility: visible;
   }
 
-  /* El arrastre no funciona con el dedo: «Trasladar» en cada cultivo del panel de inicio. */
-  .solo-tactil {
-    display: inline-flex;
-  }
-
   /* El «?» de la ayuda en su sitio, más fácil de acertar con el dedo. */
   .boton-ayuda {
     width: 2rem;

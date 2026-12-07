@@ -91,6 +91,11 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
   it("en el panel: botón fijo, navegación de abajo con cinco destinos y todo lo que se toca de 44 px", async () => {
     const p = await abrir("/");
     await expect.poll(() => p.locator("[data-boton-accion]").isVisible()).toBe(true);
+    // Abajo a la derecha, entero y encima de la navegación de abajo (va dentro de ella).
+    const caja = (await p.locator("[data-boton-accion]").boundingBox())!;
+    expect(caja.x).toBeGreaterThan(390 / 2);
+    expect(caja.x + caja.width).toBeLessThanOrEqual(390);
+    expect(caja.y + caja.height).toBeLessThanOrEqual(844 - 56);
     expect(await p.locator(".nav-inferior [data-destino]").count()).toBe(5);
     expect(await p.locator('.nav-inferior [data-destino="panel"]').getAttribute("aria-current")).toBe("page");
     // La barra de arriba ya no lleva «Menú»: lo demás está tras «Más».

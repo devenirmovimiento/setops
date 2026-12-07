@@ -64,7 +64,7 @@ export function DialogoConfirmar({
   const botones = (
     <div className="dialogo-botones">
       {/* Cancelar va primero y recibe el foco: Intro no confirma por accidente. */}
-      <button type="button" className="secundario" onClick={alCancelar} autoFocus data-cancelar>
+      <button type="button" className="secundario" onClick={alCancelar} autoFocus data-autofoco data-cancelar>
         {cancelar}
       </button>
       {accion ? (

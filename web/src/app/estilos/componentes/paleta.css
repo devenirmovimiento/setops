@@ -1,4 +1,4 @@
-/* 4. Componentes · Paleta de comandos (`paleta.tsx`): «Buscar» en la barra, el modal con el campo y la lista, y lo resaltado. */
+/* 4. Componentes · Paleta de comandos (`paleta.tsx`): «Buscar» en la barra, el modal con el campo y la lista, y lo resaltado. Y los atajos de teclado (`atajos-teclado.tsx`): su hoja y sus tablas. */
 
 /* «Buscar» en la barra lateral: una entrada más, con su atajo a la derecha. */
 .buscar-nav .atajo {
@@ -124,4 +124,49 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-2) var(--espacio-5);
+}
+
+/* La hoja de los atajos (un `.dialogo`, `?`): algo más ancha que la confirmación, con su
+   contenido desplazándose dentro si no cabe (texto grande, pantalla baja). */
+.hoja-atajos {
+  width: min(52rem, calc(100vw - 2 * var(--espacio-5)));
+  max-height: calc(100vh - 2 * var(--espacio-5));
+  overflow-y: auto;
+}
+
+/* Los dos grupos, uno al lado del otro si caben (así la hoja cabe en una pantalla). */
+.tablas-atajos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: var(--espacio-4) var(--espacio-6);
+}
+
+.grupo-atajos h2,
+.grupo-atajos h3 {
+  margin: 0 0 var(--espacio-2);
+  font-size: var(--letra-base);
+}
+
+.tabla-atajos {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tabla-atajos th,
+.tabla-atajos td {
+  padding: var(--espacio-2) var(--espacio-3);
+  border-bottom: 1px solid var(--borde);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabla-atajos th {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+  font-weight: 600;
+}
+
+.tabla-atajos td:first-child {
+  white-space: nowrap;
 }

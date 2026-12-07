@@ -11,6 +11,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- Accesibilidad: auditoría automática en `npm run test:e2e` (axe-core y reglas propias sobre
+  el HTML de más de cuarenta pantallas, en los dos temas y los dos modos, y en el navegador
+  con estilos y con los modales abiertos). Atajos de teclado (`G` y otra tecla para ir a
+  las secciones, `B` buscar, `N` anotar, `T` apuntar una tarea, `M` cambiar de modo, `P`
+  plegar la barra, `?` la hoja con todos), que no actúan en los campos y se apagan en
+  Sistema. El foco vuelve a su sitio al cerrar la búsqueda, una confirmación o la hoja de
+  atajos, y entra en el panel derecho al abrirlo. «Trasladar» se ve en cada cultivo del
+  panel también con ratón y teclado, «más contraste» del sistema oscurece el texto
+  secundario y los bordes, y una declaración de accesibilidad en la ayuda.
 - Ayuda contextual, primer uso y estados vacíos: en la portada, con la web recién
   instalada, los primeros pasos (dar de alta una estación, comprobar sus sensores, altitud y
   calibración del CO₂, empezar un cultivo, canal de alertas, copias y contraseña), cada uno
