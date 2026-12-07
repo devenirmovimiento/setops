@@ -27,7 +27,9 @@ import { fechaHora } from "@/lib/grafica";
 import { RANGOS_HISTORICO } from "@/lib/historico";
 import { cargarPatrones } from "@/lib/patrones-datos";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
+import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { GraficaExplorador } from "../componentes/grafica-explorador";
 import { Migas } from "../componentes/migas";
 import { ExplicacionMicelio } from "../componentes/micelio";
@@ -44,6 +46,8 @@ export const metadata: Metadata = { title: "Gráficas" };
  * (src/lib/explorador.ts), así que el formulario es un GET y funciona sin JavaScript; con
  * él, además, se acerca arrastrando sobre una gráfica y se descarga como imagen. Lo mismo se
  * puede ver como mapa de calor por día y hora o como distribución (`tipo`, ./patrones.tsx).
+ * Qué se ve se elige en el panel derecho (`?panel=configurar`), que solo se abre cuando hace
+ * falta: la cabecera dice en una línea lo que se está viendo.
  */
 export default async function Graficas({ searchParams }: { searchParams: Promise<Parametros> }) {
   const zona = zonaHoraria();
@@ -53,7 +57,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
     const actividad = cargarActividadExplorador(parametros, { zona });
     return (
       <>
-        <Cabecera datos={actividad} cultivos={cultivos} />
+        <Cabecera datos={actividad} cultivos={cultivos} parametros={parametros} />
         {actividad.estaciones.length > 0 ? <SeccionActividad datos={actividad} zona={zona} /> : null}
       </>
     );
@@ -62,7 +66,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
     const patrones = cargarPatrones(parametros, { zona });
     return (
       <>
-        <Cabecera datos={patrones} cultivos={cultivos} />
+        <Cabecera datos={patrones} cultivos={cultivos} parametros={parametros} />
         {patrones.estaciones.length > 0 ? <SeccionPatrones datos={patrones} zona={zona} /> : null}
       </>
     );
@@ -91,7 +95,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Cabecera datos={datos} cultivos={cultivos} />
+      <Cabecera datos={datos} cultivos={cultivos} parametros={parametros} />
 
       {series.length > 0 ? (
         <section id="graficas" className="explorador" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s}>
@@ -236,25 +240,71 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   );
 }
 
-/** Lo de arriba de la página, igual para los tres tipos de gráfica: migas, avisos y el formulario. */
+/** «Humedad relativa» → «humedad relativa», pero «CO₂» y «VPD» se quedan como están. */
+function enMinuscula(titulo: string): string {
+  return /^\p{Lu}\p{Ll}/u.test(titulo) ? titulo[0].toLowerCase() + titulo.slice(1) : titulo;
+}
+
+/** Lo que se está viendo, en una línea: el tipo, las cajas o el cultivo, las magnitudes y el periodo. */
+function resumenDeLoQueSeVe(
+  datos: Pick<DatosExplorador, "estado" | "estaciones">,
+  cultivos: ReturnType<typeof listarCultivos>,
+): string {
+  const { estado } = datos;
+  const quien =
+    estado.cultivo !== null
+      ? `el cultivo «${cultivos.find((c) => c.id === estado.cultivo)?.nombre ?? estado.cultivo}»`
+      : datos.estaciones
+          .filter((e) => estado.estaciones.includes(e.id))
+          .map((e) => e.nombre)
+          .join(", ") || "ninguna estación";
+  const periodo =
+    estado.rango === "cultivo"
+      ? "todo el cultivo"
+      : estado.rango === "libre"
+        ? `del ${estado.desde ?? "?"} al ${estado.hasta ?? "?"}`
+        : RANGOS_HISTORICO[estado.rango].etiqueta.toLowerCase();
+  const magnitudes =
+    estado.tipo === "actividad" ? "" : ` · ${estado.magnitudes.map((m) => enMinuscula(MAGNITUDES[m].titulo)).join(", ")}`;
+  return `${TIPOS_GRAFICA[estado.tipo]} · ${quien}${magnitudes} · ${periodo}`;
+}
+
+/**
+ * Lo de arriba de la página, igual para los tres tipos de gráfica: migas, la cabecera con lo
+ * que se ve y el botón «Configurar», los avisos y, si está abierto, el panel con el formulario.
+ */
 function Cabecera({
   datos,
   cultivos,
+  parametros,
 }: {
   datos: Pick<DatosExplorador, "estado" | "estaciones" | "avisos">;
   cultivos: ReturnType<typeof listarCultivos>;
+  parametros: Parametros;
 }) {
   const { estado } = datos;
   const patron = estado.tipo !== "lineas";
+  const configurar = panelPedido(parametros) === "configurar" && datos.estaciones.length > 0;
   return (
     <>
       <Migas niveles={[{ texto: "Estaciones", href: "/estaciones" }, { texto: "Gráficas" }]} />
 
-      <section>
-        <h1>Gráficas</h1>
+      <CabeceraSeccion
+        titulo="Gráficas"
+        debajo={datos.estaciones.length > 0 ? <p data-lo-que-se-ve>{resumenDeLoQueSeVe(datos, cultivos)}</p> : null}
+        acciones={
+          datos.estaciones.length > 0 ? (
+            <EnlacePanel ruta="/graficas" parametros={parametros} panel="configurar" className="boton pequeno">
+              Configurar
+            </EnlacePanel>
+          ) : null
+        }
+      />
+
+      <section className="intro-explorador">
         <p className="ayuda-seccion">
-          Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas.
-          La dirección de la página guarda lo que ves: cópiala para compartirlo.
+          Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas
+          con «Configurar». La dirección de la página guarda lo que ves: cópiala para compartirlo.
         </p>
         {datos.avisos.map((a) => (
           <p key={a} className="error" role="alert">
@@ -273,7 +323,11 @@ function Cabecera({
           >
             Todavía no hay ninguna estación dada de alta.
           </Vacio>
-        ) : (
+        ) : null}
+      </section>
+
+      {configurar ? (
+        <PanelDerecho id="configurar" titulo="Configurar la gráfica" subtitulo="Qué se ve, el periodo y cómo" ruta="/graficas" parametros={parametros}>
           <form method="get" action="/graficas" className="formulario-explorador">
             <fieldset>
               <legend>Tipo de gráfica</legend>
@@ -412,8 +466,8 @@ function Cabecera({
               <button type="submit">Ver</button>
             </p>
           </form>
-        )}
-      </section>
+        </PanelDerecho>
+      ) : null}
     </>
   );
 }

@@ -5,7 +5,7 @@ import { actividadEnCache } from "@/lib/actividad-datos";
 import { alertasActivas, alertasResueltas } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { CAPACIDADES, fueraDeServicio, type IdActuador } from "@/lib/api-estacion/tipos";
-import { PLAZAS, cultivosEnCurso, diasTranscurridos, hayCultivosEnCurso, marcasCultivo } from "@/lib/cultivos";
+import { PLAZAS, cultivosEnCurso, diasTranscurridos, marcasCultivo } from "@/lib/cultivos";
 import { buscarEstacion, listarEstaciones, pideToken, tieneCapacidad } from "@/lib/estaciones";
 import { duracion } from "@/lib/duracion";
 import { listarEventos } from "@/lib/eventos";
@@ -20,24 +20,21 @@ import { duracionDeposito, estadoMantenimientoEnCache } from "@/lib/mantenimient
 import { serieVpd } from "@/lib/psicrometria";
 import { lineaDeTiempo } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
-import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import {
-  AREAS_ESTACION,
   EVENTOS_EN_PANEL,
   PAGINAS_ESTACION,
-  areaDePagina,
   SECCIONES_ESTACION,
   gruposDe,
-  omitidoEnDiario,
-  paginasDe,
+  nivelDePagina,
+  pestanasEstacion,
   rutaPagina,
   rutaSeccion,
   seccionesDe,
   type IdSeccionEstacion,
   type PaginaEstacion,
 } from "@/lib/secciones-estacion";
-import { comoVista, enlaceVista } from "@/lib/vista";
-import { vistaDePagina } from "@/lib/vista-servidor";
+import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { BloqueActividad } from "../../componentes/actividad";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
@@ -52,7 +49,7 @@ import { Grafica, type ActuadorFranja } from "../../componentes/grafica";
 import { resumenCosecha } from "../../componentes/lista-cultivos";
 import { ListaEventos } from "../../componentes/lista-eventos";
 import { Migas } from "../../componentes/migas";
-import { NavLateral } from "../../componentes/nav-lateral";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
 import { CicloDiaNoche } from "../../componentes/ciclo-dia-noche";
@@ -69,9 +66,8 @@ import { SeccionPausa } from "../../componentes/seccion-pausa";
 import { SeccionPrueba } from "../../componentes/seccion-prueba";
 import { InsigniaFueraDeServicio, SeccionServicio } from "../../componentes/seccion-servicio";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
-import { FranjaVista, PieProfundidad } from "../../componentes/vista";
 
-/** Secciones de la otra mitad de la estación que se pueden abrir en el panel derecho desde el control. */
+/** Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico». */
 const PANELES_DE_CONTROL = ["consignas", "instalacion", "mantenimiento", "prueba", "firmware", "nombre", "token"] as const;
 /** Las que llevan botón propio junto a las pestañas; las demás se abren por su enlace. */
 const BOTONES_DE_PANEL: Partial<Record<IdSeccionEstacion, string>> = {
@@ -112,31 +108,28 @@ export async function tituloPanel(params: ParametrosPanel["params"], pagina: Pag
 }
 
 /**
- * Panel de una estación, repartido en subpáginas: cada ruta (`page.tsx`, `historico/`,
- * `configuracion/`, `mantenimiento/` y `registro/`) pinta la suya con `pagina`, con la
- * misma cabecera y la misma lista lateral para pasar de una a otra. Qué secciones hay, en
- * qué subpágina, en qué orden y en qué modo sale cada una lo dice
+ * Panel de una estación, repartido en subsecciones: cada ruta (`page.tsx`, `historico/`,
+ * `diagnostico/`, `mantenimiento/`, `configuracion/` y `registro/`) pinta la suya con
+ * `pagina`, con la misma cabecera (pegada arriba, con las pestañas; ← y → pasan de una a
+ * otra). Qué secciones hay, en qué subpágina y en qué orden lo dice
  * `src/lib/secciones-estacion.ts`; aquí cada una recibe su contenido con el mismo `id`, y
- * solo se calcula lo de la subpágina pedida. En día a día no se pregunta nada a la placa:
- * todo sale del recolector y de la base.
+ * solo se calcula lo de la subpágina pedida. «Ahora» es la del día a día y no pregunta nada
+ * a la placa: todo sale del recolector y de la base.
  */
 export async function PanelEstacion({ params, searchParams, pagina }: ParametrosPanel & { pagina: PaginaEstacion }) {
   const { id } = await params;
   const parametros = await searchParams;
   const estacion = estacionPedida(id);
   if (!estacion) notFound();
-  const vista = await vistaDePagina(parametros);
-  const profundo = vista.vista === "profundo";
-  // En día a día el histórico son siempre las últimas 24 h: no hay selector y `?rango=` no cuenta.
-  const rango: RangoHistorico =
-    pagina === "historico" && profundo && esRangoHistorico(parametros.rango) ? parametros.rango : "24h";
+  // Nivel de detalle de la subpágina: «Ahora» es la del día a día; las demás llevan todo.
+  const vista = nivelDePagina(pagina);
+  const profundo = vista === "profundo";
+  const rango: RangoHistorico = pagina === "historico" && esRangoHistorico(parametros.rango) ? parametros.rango : "24h";
   /** La primera subpágina: de ella cuelgan las demás, los eventos y quitar. */
   const base = rutaPagina(estacion.id, "ahora");
   const ruta = rutaPagina(estacion.id, pagina);
-  // Lo que conservan los enlaces a esta misma página (la franja y el pie).
   // Un mapa de calor o una distribución de un solo día dicen poco: como poco, 30 días.
   const rangoPatrones: RangoHistorico = rango === "24h" || rango === "7d" ? "30d" : rango;
-  const conservar = { rango: rango === "24h" ? undefined : rango };
 
   const { vivo, conexion, avisos, ahora } = await recolector().instantanea(estacion);
 
@@ -159,9 +152,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const plazasLibres = estacion.plazas - cultivos.length;
   const c = vivo.consignas;
   const eventos =
-    pagina === "registro" ? listarEventos(estacion.id, { porPagina: EVENTOS_EN_PANEL[vista.vista] }) : { eventos: [], total: 0 };
+    pagina === "registro" ? listarEventos(estacion.id, { porPagina: EVENTOS_EN_PANEL }) : { eventos: [], total: 0 };
   const alertas = alertasActivas(estacion.id);
-  // Lo que toca de mantenimiento sale arriba como aviso en los dos modos (con caché de un
+  // Lo que toca de mantenimiento sale arriba como aviso (con caché de un
   // minuto: suma horas de actividad). Sus alertas no se repiten encima: dicen lo mismo.
   const mantenimiento = estadoMantenimientoEnCache(estacion.id);
   const alertasArriba = alertas.filter((a) => a.regla !== "mantenimiento");
@@ -182,43 +175,35 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     token: loPide || estacion.tiene_token,
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
   };
-  const grupos = gruposDe(vista.vista, presentes, pagina);
-  // Las pestañas son las subpáginas de su misma mitad: control o mantenimiento y configuración.
-  const area = areaDePagina(pagina);
-  const paginas = paginasDe(vista.vista, presentes, area);
-  const otraArea = area === "control" ? "mantenimiento" : "control";
+  const grupos = gruposDe(presentes, pagina);
   const actualizacionPendiente = actualizacionPara(estacion);
-  // Panel derecho (`?panel=<sección>`): desde las subpáginas de control se puede abrir una
+  // Panel derecho (`?panel=<sección>`): desde «Ahora» y «Histórico» se puede abrir una
   // sección de configuración o de mantenimiento sin salir de ellas.
-  const abribles = area === "control" ? seccionesDe("profundo", presentes).filter((x) => (PANELES_DE_CONTROL as readonly string[]).includes(x.id)) : [];
+  const abribles =
+    pagina === "ahora" || pagina === "historico"
+      ? seccionesDe(presentes).filter((x) => (PANELES_DE_CONTROL as readonly string[]).includes(x.id))
+      : [];
   const enPanel = abribles.find((x) => x.id === panelPedido(parametros)) ?? null;
   const titulo = PAGINAS_ESTACION.find((p) => p.id === pagina)!.titulo;
-  // El `?vista=` con el que se llegó se conserva al pasar de una subpágina a otra.
-  const vistaPedida = comoVista(parametros.vista) ?? undefined;
 
-  // El contenido de cada sección, que solo se calcula si la sección se pinta: lo de
-  // profundidad (ajustes de la placa, alertas resueltas, perfiles, retención) no se lee en
-  // día a día.
+  // El contenido de cada sección, que solo se calcula si la sección se pinta: lo de otras
+  // subpáginas (ajustes de la placa, alertas resueltas, perfiles, retención) no se lee en
+  // «Ahora».
   const contenido: Record<IdSeccionEstacion, () => ReactNode | Promise<ReactNode>> = {
     ahora: () => (
       <section id="ahora" className="panel" data-estacion={estacion.nombre}>
         <h2 className="solo-lector">Ahora</h2>
-        {profundo ? (
-          <p className="meta" data-identidad>
-            {estacion.direccion} · {estacion.mac} · firmware {vivo.estado?.version ?? estacion.version_firmware ?? "?"}
-          </p>
-        ) : null}
 
         <AlertasActivas alertas={alertasArriba} ahora={ahora} />
         <Avisos avisos={avisos} />
-        <AvisosMantenimiento estacionId={estacion.id} estado={mantenimiento} enlace={enlaceVista(rutaSeccion(estacion.id, "mantenimiento"), { vista: vistaPedida }, undefined, "mantenimiento")} />
+        <AvisosMantenimiento estacionId={estacion.id} estado={mantenimiento} enlace={enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento")} />
 
         {vivo.estado ? (
           <div className={conexion === "desconectada" ? "tarjeta caducada" : "tarjeta"}>
             {conexion === "desconectada" ? (
               <p className="meta">Último estado conocido, ya no es actual:</p>
             ) : null}
-            <TarjetaEstado estado={vivo.estado} consignas={c} vista={vista.vista} />
+            <TarjetaEstado estado={vivo.estado} consignas={c} vista="diario" />
           </div>
         ) : null}
 
@@ -240,13 +225,38 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       </section>
     ),
 
+    diagnostico: () => (
+      <section id="diagnostico" className="panel" data-estacion={estacion.nombre}>
+        <h2>Diagnóstico</h2>
+        <p className="meta" data-identidad>
+          {estacion.direccion} · {estacion.mac} · firmware {vivo.estado?.version ?? estacion.version_firmware ?? "?"} ·{" "}
+          {estacion.origen === "mdns" ? "descubierta por mDNS" : "alta manual"}
+        </p>
+        {vivo.estado ? (
+          <div className={conexion === "desconectada" ? "tarjeta caducada" : "tarjeta"}>
+            {conexion === "desconectada" ? (
+              <p className="meta">Último estado conocido, ya no es actual:</p>
+            ) : null}
+            {/* Todo: las medidas derivadas (punto de rocío, VPD) y el pie con el diagnóstico de la placa. */}
+            <TarjetaEstado estado={vivo.estado} consignas={c} vista="profundo" />
+          </div>
+        ) : (
+          <Vacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</Vacio>
+        )}
+        <p className="meta" data-enlace-placa>
+          Sus sensores, sus salidas y su salud en el último mes, en la{" "}
+          <Link href={`/placas/${estacion.id}`}>ficha de la placa</Link>.
+        </p>
+      </section>
+    ),
+
     pausa: () => (
       <SeccionPausa
         estacion={estacion}
         pausa={vivo.estado?.pausa}
         conexion={conexion}
         fuera={fuera}
-        vista={vista.vista}
+        vista={vista}
       />
     ),
 
@@ -255,7 +265,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         estacion={estacion}
         fuera={vivo.estado?.fuera_de_servicio}
         conexion={conexion}
-        vista={vista.vista}
+        vista={vista}
       />
     ),
 
@@ -264,7 +274,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         <Seccion id="anotar" titulo="Diario de cultivo">
           <p className="acciones-fila">
             {cultivos.map((c) => (
-              <Link key={c.id} href={`/cultivos/${c.id}#anotar`} className="boton">
+              <Link key={c.id} href={`/cultivos/${c.id}?panel=anotar`} className="boton">
                 {cultivos.length === 1 ? "Anotar" : `Anotar en «${c.nombre}»`}
               </Link>
             ))}
@@ -357,8 +367,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           <Vacio
             para="El cultivo de la caja: su fase, su día y, si manda, las consignas que pone su receta."
             accion={
-              // El alta solo sale en día a día en /cultivos si no hay ningún cultivo en curso.
-              <Link href={enlaceNuevoCultivo(estacion.id, altaEnDiario(hayCultivosEnCurso() ? 1 : 0))} className="boton secundario">
+              <Link href={enlaceNuevoCultivo(estacion.id)} className="boton secundario">
                 Empezar un cultivo aquí
               </Link>
             }
@@ -366,7 +375,13 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             No hay ningún cultivo en curso en esta estación.
           </Vacio>
         )}
-        {profundo ? <FormularioPlazas estacionId={estacion.id} plazas={estacion.plazas} maximo={PLAZAS.maximo} /> : null}
+      </Seccion>
+    ),
+
+    plazas: () => (
+      <Seccion id="plazas" titulo="Plazas">
+        <Ayuda>Cuántos cultivos caben a la vez en la caja. Comparten su clima: las consignas las lleva el que manda.</Ayuda>
+        <FormularioPlazas estacionId={estacion.id} plazas={estacion.plazas} maximo={PLAZAS.maximo} />
       </Seccion>
     ),
 
@@ -379,21 +394,19 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           // Un valor que no vale no borra nada (se avisa en el registro al arrancar).
         }
       }
-      // Solo en profundidad: recorre los minutos del periodo (con caché de un minuto).
+      // Solo en «Histórico»: recorre los minutos del periodo (con caché de un minuto).
       const actividad = profundo ? actividadEnCache(estacion.id, desde_s, hasta_s, zona) : null;
       return (
         <Seccion
           id="historico"
-          titulo={profundo ? "Histórico" : "Últimas 24 horas"}
+          titulo="Histórico"
           acciones={
             profundo ? (
               <nav className="rangos" aria-label="Periodo">
                 {(Object.keys(RANGOS_HISTORICO) as RangoHistorico[]).map((r) => (
                   <Link
                     key={r}
-                    // Conserva el `?vista=` con el que se llegó: sin él, cambiar de periodo
-                    // devolvería al día a día a quien entró por un enlace a profundidad.
-                    href={enlaceVista(ruta, { rango: r, vista: comoVista(parametros.vista) })}
+                    href={enlaceCon(ruta, { rango: r === "24h" ? undefined : r })}
                     aria-current={r === rango ? "page" : undefined}
                     scroll={false}
                   >
@@ -579,7 +592,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
     // Los ajustes de la instalación no los guarda el recolector: salen de una caché de un
     // minuto por estación, no de una petición a la placa en cada refresco de 5 s. Es lo
-    // único del panel que pregunta a la placa, y solo en profundidad.
+    // único del panel que pregunta a la placa, y solo en «Configuración» o en el panel derecho.
     instalacion: async () => {
       const { ajustes, error: errorAjustes } = await ajustesDelPanel(estacion, conexion);
       return (
@@ -684,9 +697,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     eventos: () => (
       <Seccion
         id="eventos"
-        titulo={profundo ? "Eventos" : "Últimos eventos"}
+        titulo="Eventos"
         acciones={
-          profundo && eventos.total > 0 ? (
+          eventos.total > 0 ? (
             <Link href={`${base}/eventos`}>
               {eventos.total > eventos.eventos.length ? `Ver los ${eventos.total} eventos` : "Ver en su página"}
             </Link>
@@ -719,7 +732,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             guardián o caída de tensión o más de 3 arranques en 24 h. Con la caja fuera de servicio solo saltan las de
             conexión, fallo de sensor y reinicio.
           </Ayuda>
-          <Ayuda larga vista={vista.vista}>
+          <Ayuda larga>
             También avisa de lo que no es un fallo declarado pero huele a avería: un sensor congelado (la humedad o la
             temperatura repiten el mismo valor 45 min con los atomizadores o el calentador encendidos), los dos
             sensores que discrepan (más de 3 °C entre el SHT45 y el SCD40 durante 30 min), el CO₂ que no baja (el
@@ -731,7 +744,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           <Ayuda>
             Y recuerda el mantenimiento: rellenar el depósito, cambiar el filtro o los discos, calibrar el CO₂ o limpiar la
             caja cuando pasa su recordatorio. Esas salen arriba como aviso y se resuelven al pulsar «Hecho hoy» en{" "}
-            <Link href={enlaceVista(rutaSeccion(estacion.id, "mantenimiento"), { vista: vistaPedida }, undefined, "mantenimiento")}>
+            <Link href={enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento")}>
               Mantenimiento
             </Link>
             .
@@ -787,22 +800,42 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             : [{ texto: "Estaciones", href: "/estaciones" }, { texto: estacion.nombre, href: base }, { texto: titulo }]
         }
       />
-      <FranjaVista vista={vista} ruta={ruta} parametros={conservar} />
 
-      <header className="cabecera-estacion titulo-seccion" data-estacion={estacion.nombre} data-pagina={pagina} data-area={area}>
-        <div className="tarjeta-cabecera">
-          <h1>{estacion.nombre}</h1>
-          {fuera ? <InsigniaFueraDeServicio /> : null}
-          <EstadoConexion conexion={conexion} />
-        </div>
-        <AutoRefresco segundos={5} datos={ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
-      </header>
+      <CabeceraSeccion
+        className="cabecera-estacion"
+        data-estacion={estacion.nombre}
+        data-pagina={pagina}
+        titulo={estacion.nombre}
+        junto={
+          <>
+            {fuera ? <InsigniaFueraDeServicio /> : null}
+            <EstadoConexion conexion={conexion} />
+            <AutoRefresco segundos={5} datos={ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
+          </>
+        }
+        acciones={
+          abribles.some((x) => BOTONES_DE_PANEL[x.id as IdSeccionEstacion]) ? (
+            <span className="botones-panel" data-botones-panel>
+              {(Object.keys(BOTONES_DE_PANEL) as IdSeccionEstacion[])
+                .flatMap((id) => abribles.filter((x) => x.id === id))
+                .map((x) => (
+                  <EnlacePanel key={x.id} ruta={ruta} parametros={parametros} panel={x.id}>
+                    {BOTONES_DE_PANEL[x.id as IdSeccionEstacion]}
+                  </EnlacePanel>
+                ))}
+            </span>
+          ) : null
+        }
+        pestanas={pestanasEstacion(estacion.id)}
+        actual={pagina}
+        etiqueta="Subsecciones de la estación"
+      />
 
       {actualizacionPendiente && !estacion.ota_auto ? (
-        <p className="franja-vista" data-firmware-pendiente={actualizacionPendiente.version}>
+        <p className="franja-aviso" data-firmware-pendiente={actualizacionPendiente.version}>
           Hay un firmware nuevo para esta estación ({actualizacionPendiente.version}; tiene el{" "}
           {estacion.version_firmware ?? "?"}).{" "}
-          <Link href={enlaceVista(rutaSeccion(estacion.id, "firmware"), {}, "profundo", "firmware")}>Actualizar</Link>
+          <Link href={enlaceCon(rutaSeccion(estacion.id, "firmware"), {}, "firmware")}>Actualizar</Link>
         </p>
       ) : null}
 
@@ -815,53 +848,14 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         />
       ) : null}
 
-      <div className="barra-pestanas">
-        <NavLateral
-          etiqueta={`${AREAS_ESTACION[area]} de la estación`}
-          paginas={paginas.map((p) => ({
-            id: p.id,
-            titulo: p.titulo,
-            // La que en este modo no tiene nada se abre en profundidad.
-            href: enlaceVista(rutaPagina(estacion.id, p.id), {}, p.soloProfundo ? "profundo" : vistaPedida),
-            actual: p.id === pagina,
-            secciones: [],
-          }))}
-        />
-        {abribles.length > 0 ? (
-          <span className="botones-panel" data-botones-panel>
-            {abribles
-              .filter((x) => BOTONES_DE_PANEL[x.id as IdSeccionEstacion])
-              .map((x) => (
-                <EnlacePanel key={x.id} ruta={ruta} parametros={parametros} panel={x.id}>
-                  {BOTONES_DE_PANEL[x.id as IdSeccionEstacion]}
-                </EnlacePanel>
-              ))}
-          </span>
-        ) : null}
-        {/* La otra mitad de la estación, que en la barra lateral está en otro grupo. */}
-        <Link
-          className="enlace-area"
-          data-otra-area={otraArea}
-          href={enlaceVista(rutaPagina(estacion.id, otraArea === "control" ? "ahora" : "mantenimiento"), {}, otraArea === "mantenimiento" ? "profundo" : vistaPedida)}
-        >
-          {otraArea === "control" ? "← Cómo está ahora" : "Mantenimiento y configuración →"}
-        </Link>
-      </div>
-
       <div className="con-pestanas">
         <div className="contenido-pagina" data-pagina-estacion={pagina}>
           {pagina === "mantenimiento" ? (
             <p className="meta" data-enlace-placa>
               El hardware de esta caja (la placa, sus sensores y sus salidas):{" "}
-              <Link href={enlaceVista(`/placas/${estacion.id}`, {}, vistaPedida)}>ficha de la placa</Link>. Para pegar en
+              <Link href={`/placas/${estacion.id}`}>ficha de la placa</Link>. Para pegar en
               la caja, su <Link href={`/estaciones/${estacion.id}/etiqueta`} data-enlace-etiqueta>etiqueta con QR</Link>.
             </p>
-          ) : null}
-          {pintados.length === 0 ? (
-            <Vacio data-solo-profundo>
-              «{titulo}» solo tiene contenido en profundidad.{" "}
-              <Link href={enlaceVista(ruta, {}, "profundo")}>Ver esta página en profundidad</Link>
-            </Vacio>
           ) : null}
       {pintados.map((g) => (
         <div
@@ -890,8 +884,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           {await contenido[enPanel.id as IdSeccionEstacion]()}
         </PanelDerecho>
       ) : null}
-
-      <PieProfundidad vista={vista.vista} omitido={omitidoEnDiario(presentes, pagina)} ruta={ruta} parametros={conservar} />
     </>
   );
 }

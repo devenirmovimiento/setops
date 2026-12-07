@@ -24,8 +24,9 @@ import {
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { TIPOS_TAREA, buscarTarea, fechaParaCampo, inicioDelDia, resumenTareas, textoVence } from "@/lib/tareas";
-import { enlaceVista } from "@/lib/vista";
+import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
 import { PanelDerecho, enlacePanel, panelPedido } from "../componentes/panel-derecho";
@@ -102,11 +103,11 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const resumen = resumenTareas(ahora_s, zona);
 
   const base = parametrosCalendario({ ...peticion, fecha_s: peticion.fechaPedida ? fecha_s : null }, zona);
-  const enlace = (cambios: Parametros) => enlaceVista("/calendario", { ...base, ...cambios });
+  const enlace = (cambios: Parametros) => enlaceCon("/calendario", { ...base, ...cambios });
   const enlaceDia = (fecha: number, m: ModoCalendario) => enlace({ fecha: fechaParaCampo(fecha, zona), ver: m === "mes" ? undefined : m });
   const enlaceTarea = (id: number) => enlacePanel("/calendario", parametros, `tarea-${id}`);
   const enlaceNueva = (dia: number) =>
-    enlaceVista("/calendario", { ...parametros, panel: "nueva-tarea", dia: fechaParaCampo(dia, zona) });
+    enlaceCon("/calendario", { ...parametros, panel: "nueva-tarea", dia: fechaParaCampo(dia, zona) });
   const hayFiltros = filtro.tipos.length > 0 || filtro.estacionId !== undefined || filtro.cultivoId !== undefined;
   const mesDeLaFecha = fechaParaCampo(fecha_s, zona).slice(0, 7);
   const titulo = tituloPeriodo(modo, fecha_s, zona);
@@ -156,7 +157,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
             {pendiente && tarea.vence !== null ? (
               <form action={moverDesdePanel} className="formulario-cultivo" data-formulario="mover-tarea">
                 <input type="hidden" name="id" value={tarea.id} />
-                <input type="hidden" name="volver" value={enlaceVista("/calendario", parametros)} />
+                <input type="hidden" name="volver" value={enlaceCon("/calendario", parametros)} />
                 <div className="campos">
                   <div className="campo">
                     <label htmlFor={`mover-tarea-${tarea.id}`}>Mover a</label>
@@ -244,17 +245,19 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <header className="cabecera-panel">
-        <h1>Calendario</h1>
-        <p className="resumen-portada">
-          Lo que tiene fecha, junto: cambios de fase, tareas, cosechas, mantenimientos e inicio y cierre de cultivos.{" "}
-          {resumen.vencidas > 0 ? (
-            <Link href="/tareas" data-vencidas={resumen.vencidas}>
-              {resumen.vencidas === 1 ? "Hay 1 tarea vencida" : `Hay ${resumen.vencidas} tareas vencidas`}
-            </Link>
-          ) : null}
-        </p>
-      </header>
+      <CabeceraSeccion
+        titulo="Calendario"
+        debajo={
+          <p className="resumen-portada">
+            Lo que tiene fecha, junto: cambios de fase, tareas, cosechas, mantenimientos e inicio y cierre de cultivos.{" "}
+            {resumen.vencidas > 0 ? (
+              <Link href="/tareas" data-vencidas={resumen.vencidas}>
+                {resumen.vencidas === 1 ? "Hay 1 tarea vencida" : `Hay ${resumen.vencidas} tareas vencidas`}
+              </Link>
+            ) : null}
+          </p>
+        }
+      />
 
       <div className="cal-barra">
         <nav className="cal-navegacion" aria-label="Periodo">
@@ -319,7 +322,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
             Filtrar
           </button>
           {hayFiltros ? (
-            <Link href={enlaceVista("/calendario", { ver: base.ver, fecha: base.fecha })} data-quitar-filtros>
+            <Link href={enlaceCon("/calendario", { ver: base.ver, fecha: base.fecha })} data-quitar-filtros>
               Quitar los filtros
             </Link>
           ) : null}

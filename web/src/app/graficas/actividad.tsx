@@ -60,7 +60,7 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
       {datos.cajas.map((c) => (
         <div key={c.id} className="actividad-caja" data-actividad-caja={c.id}>
           <h3>
-            <Link href={`/estaciones/${c.id}/historico?vista=profundo#actividad`}>{c.nombre}</Link>
+            <Link href={`/estaciones/${c.id}/historico#actividad`}>{c.nombre}</Link>
           </h3>
           <BloqueActividad
             id={`actividad-e${c.id}`}

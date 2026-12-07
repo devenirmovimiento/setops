@@ -1,5 +1,5 @@
-// Navegación: la barra lateral (grupos, entradas y cuál se marca), migas, subnavegación de
-// Cultivos, la página de estaciones sin administración, el panel de inicio de los cultivos
+// Navegación: la barra lateral (grupos, entradas, cuál se marca y el orden propio de cada
+// dispositivo), migas, las subsecciones de Cultivos, la página de estaciones sin administración, el panel de inicio de los cultivos
 // en marcha, la página «Sistema» y los títulos de cada página.
 
 import { createElement, type ReactNode } from "react";
@@ -34,15 +34,29 @@ vi.mock("@/lib/recolector", () => ({
   }),
 }));
 
-const { GRUPOS_NAV, entradaActiva, entradasNav, grupoActivo, insigniaActividad, leerBarra, siglas, textoContadorAlertas } = await import(
-  "@/lib/navegacion"
-);
+const {
+  GRUPOS_NAV,
+  desplazarEnNav,
+  entradaActiva,
+  entradasNav,
+  escribirOrdenNav,
+  esOrdenDeFabrica,
+  grupoActivo,
+  insigniaActividad,
+  leerBarra,
+  leerOrdenNav,
+  moverEnNav,
+  ordenDe,
+  ordenarNav,
+  siglas,
+  textoContadorAlertas,
+} = await import("@/lib/navegacion");
 const { iconoDe } = await import("@/app/componentes/icono-nav");
 const { progresoFase, proximosPasos, resumenPanel } = await import("@/lib/panel-cultivos");
 const { programar } = await import("@/lib/programaciones");
 const { Migas } = await import("@/app/componentes/migas");
 const { Navegacion } = await import("@/app/componentes/navegacion");
-const { SubnavegacionCultivos } = await import("@/app/componentes/subnavegacion-cultivos");
+const { SUBSECCIONES_CULTIVOS } = await import("@/lib/secciones-web");
 const { default: Panel } = await import("@/app/page");
 const { default: Inicio, metadata: metaEstaciones } = await import("@/app/estaciones/page");
 const { default: Sistema, metadata: metaSistema } = await import("@/app/sistema/page");
@@ -54,6 +68,9 @@ const { metadata: metaLayout } = await import("@/app/layout");
 const { guardarEstacion, listarEstaciones, eliminarEstacion } = await import("@/lib/estaciones");
 const { crearCultivo } = await import("@/lib/cultivos");
 const { EstacionSimulada } = await import("../simulador/estacion-simulada");
+
+/** La barra con el orden de fábrica. */
+const nav = (entradas: ReturnType<typeof entradasNav>) => createElement(Navegacion, { entradas, grupos: ordenarNav(entradas) });
 
 const pintar = (nodo: ReactNode) => renderToStaticMarkup(createElement("div", null, nodo));
 
@@ -78,16 +95,17 @@ describe("entradaActiva", () => {
     ["/rendimiento?agrupar=caja", "rendimiento"],
     ["/calendario?ver=semana&fecha=2026-12-01", "calendario"],
     ["/estaciones", "todas"],
-    // De una estación, cómo está y su histórico son «Estaciones»…
+    // Todo lo de una estación marca su única entrada, también la ficha de su placa.
     ["/estaciones/3", "estacion-3"],
     ["/estaciones/3?panel=consignas", "estacion-3"],
     ["/estaciones/3/historico?rango=7d", "estacion-3"],
-    // …y lo demás, «Mantenimiento y configuración».
-    ["/estaciones/3/mantenimiento", "mantenimiento-3"],
-    ["/estaciones/3/configuracion#consignas", "mantenimiento-3"],
-    ["/estaciones/3/registro", "mantenimiento-3"],
-    ["/estaciones/3/eventos", "mantenimiento-3"],
-    ["/estaciones/3/quitar?x=1", "mantenimiento-3"],
+    ["/estaciones/3/diagnostico", "estacion-3"],
+    ["/estaciones/3/mantenimiento", "estacion-3"],
+    ["/estaciones/3/configuracion#consignas", "estacion-3"],
+    ["/estaciones/3/registro", "estacion-3"],
+    ["/estaciones/3/eventos", "estacion-3"],
+    ["/estaciones/3/quitar?x=1", "estacion-3"],
+    ["/placas/3", "estacion-3"],
     ["/informes?semana=2026-W48", "informes"],
     ["/placas", "placas"],
     ["/inventario", "inventario"],
@@ -95,7 +113,6 @@ describe("entradaActiva", () => {
     ["/reglas", "reglas"],
     ["/reglas/3?probar=1", "reglas"],
     ["/graficas?c=2", "graficas"],
-    ["/placas/3?vista=profundo", "placas"],
     ["/sistema#alertas", "sistema"],
     ["/cableado?variante=con-calentador", "sistema"],
   ])("%s es %s", (ruta, entrada) => {
@@ -109,13 +126,15 @@ describe("entradaActiva", () => {
     }
   });
 
-  it("cada ruta cae en su grupo: cultivo, estaciones o mantenimiento y configuración", () => {
-    expect(grupoActivo("/")).toBe("cultivo");
+  it("cada ruta cae en su grupo de fábrica: día a día, cultivos, estaciones o gestión", () => {
+    expect(grupoActivo("/")).toBe("dia");
+    expect(grupoActivo("/tareas")).toBe("dia");
     expect(grupoActivo("/recetas")).toBe("cultivo");
     expect(grupoActivo("/estaciones")).toBe("estaciones");
     expect(grupoActivo("/estaciones/3/historico")).toBe("estaciones");
-    expect(grupoActivo("/estaciones/3/configuracion")).toBe("mantenimiento");
-    expect(grupoActivo("/sistema")).toBe("mantenimiento");
+    expect(grupoActivo("/estaciones/3/configuracion")).toBe("estaciones");
+    expect(grupoActivo("/reglas")).toBe("estaciones");
+    expect(grupoActivo("/sistema")).toBe("gestion");
   });
 });
 
@@ -124,7 +143,7 @@ describe("barra lateral", () => {
     [...html.matchAll(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)<\/span><\/a>/g)].map((m) => m[1]);
   const barra = (ruta: string, cajas = CAJAS) => {
     navegacion.ruta = ruta;
-    return renderToStaticMarkup(createElement(Navegacion, { entradas: entradasNav(cajas) }));
+    return renderToStaticMarkup(nav(entradasNav(cajas)));
   };
   const grupo = (html: string, id: string) =>
     [
@@ -133,41 +152,44 @@ describe("barra lateral", () => {
       ),
     ].map((m) => [m[2], m[1]]);
 
-  it("tres grupos: el cultivo, las estaciones y, aparte, el mantenimiento y la configuración", () => {
+  it("la estructura propuesta: día a día, cultivos, estaciones (cada una una sola vez) y gestión", () => {
     const html = barra("/");
     expect([...html.matchAll(/<p class="titulo-nav"[^>]*>([^<]*)<\/p>/g)].map((m) => m[1])).toEqual(GRUPOS_NAV.map((g) => g.titulo));
-    expect(GRUPOS_NAV.map((g) => g.titulo)).toEqual(["Cultivo", "Estaciones", "Mantenimiento y configuración"]);
-    expect(grupo(html, "cultivo")).toEqual([
+    expect(GRUPOS_NAV.map((g) => g.titulo)).toEqual(["Día a día", "Cultivos", "Estaciones", "Gestión"]);
+    expect(grupo(html, "dia")).toEqual([
       ["Panel", "/"],
       ["Actividad", "/actividad"],
-      ["Flujo de fases", "/flujo"],
       ["Tareas", "/tareas"],
       ["Calendario", "/calendario"],
+    ]);
+    expect(grupo(html, "cultivo")).toEqual([
       ["Cultivos", "/cultivos"],
+      ["Flujo de fases", "/flujo"],
       ["Recetas", "/recetas"],
       ["Especies", "/especies"],
       ["Rendimiento", "/rendimiento"],
     ]);
-    // Cada estación sale dos veces: su control, y su mantenimiento y configuración.
     expect(grupo(html, "estaciones")).toEqual([
       ["Todas", "/estaciones"],
-      ["Gráficas", "/graficas"],
       ["caja1", "/estaciones/3"],
       ["caja2", "/estaciones/4"],
-    ]);
-    expect(grupo(html, "mantenimiento")).toEqual([
-      ["caja1", "/estaciones/3/mantenimiento"],
-      ["caja2", "/estaciones/4/mantenimiento"],
-      ["Inventario", "/inventario"],
-      ["Reglas", "/reglas"],
+      ["Gráficas", "/graficas"],
       ["Placas", "/placas"],
+      ["Reglas", "/reglas"],
+    ]);
+    expect(grupo(html, "gestion")).toEqual([
+      ["Inventario", "/inventario"],
       ["Informes", "/informes"],
       ["Sistema", "/sistema"],
     ]);
-    // Sin estaciones siguen los tres grupos, con lo fijo.
+    // Ninguna estación sale dos veces.
+    expect(html.match(/href="\/estaciones\/3[^"]*"/g)).toHaveLength(1);
+    // Sin estaciones sigue el grupo, con lo fijo.
     expect(grupo(barra("/", []), "estaciones")).toEqual([
       ["Todas", "/estaciones"],
       ["Gráficas", "/graficas"],
+      ["Placas", "/placas"],
+      ["Reglas", "/reglas"],
     ]);
   });
 
@@ -179,10 +201,10 @@ describe("barra lateral", () => {
     expect(actuales(barra("/cultivos/3/rendimiento"))).toEqual(["Cultivos"]);
     expect(actuales(barra("/cableado"))).toEqual(["Sistema"]);
     expect(actuales(barra("/placas"))).toEqual(["Placas"]);
-    expect(actuales(barra("/placas/4"))).toEqual(["Placas"]);
+    expect(actuales(barra("/placas/4"))).toEqual(["caja2"]);
     expect(actuales(barra("/graficas?e=3,4&r=7d"))).toEqual(["Gráficas"]);
     expect(barra("/estaciones/4/historico")).toMatch(/aria-current="page"[^>]*data-entrada="estacion-4"|data-entrada="estacion-4"[^>]*aria-current="page"/);
-    expect(barra("/estaciones/4/registro")).toMatch(/aria-current="page"[^>]*data-entrada="mantenimiento-4"|data-entrada="mantenimiento-4"[^>]*aria-current="page"/);
+    expect(barra("/estaciones/4/registro")).toMatch(/aria-current="page"[^>]*data-entrada="estacion-4"|data-entrada="estacion-4"[^>]*aria-current="page"/);
     expect(actuales(barra("/estaciones/4"))).toEqual(["caja2"]);
     expect(actuales(barra("/entrar"))).toEqual([]);
   });
@@ -198,22 +220,20 @@ describe("barra lateral", () => {
     expect(iconos).toEqual([
       ["panel", "panel"],
       ["actividad", "actividad"],
-      ["flujo", "flujo"],
       ["tareas", "tareas"],
       ["calendario", "calendario"],
       ["cultivos", "cultivos"],
+      ["flujo", "flujo"],
       ["recetas", "recetas"],
       ["especies", "especies"],
       ["rendimiento", "rendimiento"],
       ["todas", "todas"],
-      ["graficas", "graficas"],
       ["estacion-3", "C1"],
       ["estacion-4", "PR"],
-      ["mantenimiento-3", "C1"],
-      ["mantenimiento-4", "PR"],
-      ["inventario", "inventario"],
-      ["reglas", "reglas"],
+      ["graficas", "graficas"],
       ["placas", "placas"],
+      ["reglas", "reglas"],
+      ["inventario", "inventario"],
       ["informes", "informes"],
       ["sistema", "sistema"],
     ]);
@@ -241,9 +261,9 @@ describe("barra lateral", () => {
       entradasNav(CAJAS).map((e) => (e.id === "actividad" ? { ...e, insignia: insigniaActividad({ n, ultima }) } : e));
     const marca = (html: string) => /data-entrada="actividad"[^>]*>[\s\S]*?<\/a>/.exec(html)?.[0].includes("insignia-nav") ?? false;
     navegacion.ruta = "/";
-    expect(marca(renderToStaticMarkup(createElement(Navegacion, { entradas: conInsignia(2, 100) })))).toBe(true);
+    expect(marca(renderToStaticMarkup(nav(conInsignia(2, 100))))).toBe(true);
     navegacion.ruta = "/actividad";
-    expect(marca(renderToStaticMarkup(createElement(Navegacion, { entradas: conInsignia(2, 100) })))).toBe(false);
+    expect(marca(renderToStaticMarkup(nav(conInsignia(2, 100))))).toBe(false);
     // Es otra cosa que el contador de alertas activas: no se mezclan.
     expect(textoContadorAlertas(2)).toBe("2 alertas activas");
   });
@@ -252,16 +272,12 @@ describe("barra lateral", () => {
     const cuatro = [1, 2, 3, 4].map((id) => ({ id, nombre: `Lote ${id}` }));
     const entradas = entradasNav(CAJAS, cuatro);
     expect(entradas.filter((e) => e.grupo === "cultivo").map((e) => e.id)).toEqual([
-      "panel",
-      "actividad",
-      "flujo",
-      "tareas",
-      "calendario",
       "cultivos",
       "cultivo-1",
       "cultivo-2",
       "cultivo-3",
       "cultivo-4",
+      "flujo",
       "recetas",
       "especies",
       "rendimiento",
@@ -269,7 +285,7 @@ describe("barra lateral", () => {
     expect(entradas.find((e) => e.id === "cultivo-3")).toMatchObject({ texto: "Lote 3", href: "/cultivos/3" });
     // Su página y sus subpáginas marcan su entrada; la de uno que no está en la barra, «Cultivos».
     expect(entradaActiva("/cultivos/3", entradas)).toBe("cultivo-3");
-    expect(entradaActiva("/cultivos/3/diario?vista=profundo", entradas)).toBe("cultivo-3");
+    expect(entradaActiva("/cultivos/3/diario?q=pie", entradas)).toBe("cultivo-3");
     expect(entradaActiva("/cultivos/9/fases", entradas)).toBe("cultivos");
     expect(entradaActiva("/cultivos/comparar", entradas)).toBe("cultivos");
     expect(entradaActiva("/cultivos", entradas)).toBe("cultivos");
@@ -281,9 +297,77 @@ describe("barra lateral", () => {
     expect(entradaActiva("/cultivos/3", entradasNav(CAJAS, cinco))).toBe("cultivos");
     // En la barra llevan sus siglas, como las estaciones.
     navegacion.ruta = "/cultivos/2/diario";
-    const html = renderToStaticMarkup(createElement(Navegacion, { entradas }));
+    const html = renderToStaticMarkup(nav(entradas));
     expect(html).toMatch(/aria-current="page"[^>]*data-entrada="cultivo-2"|data-entrada="cultivo-2"[^>]*aria-current="page"/);
     expect(html).toMatch(/data-entrada="cultivo-2"[^>]*>\s*<span[^>]*data-siglas="true">L2</);
+  });
+
+  it("el orden propio se guarda compacto y se lee con tolerancia: lo raro es el de fábrica", () => {
+    const grupos = ordenarNav(entradasNav(CAJAS));
+    const valor = escribirOrdenNav(ordenDe(grupos));
+    expect(valor.startsWith("dia:panel,actividad,tareas,calendario|cultivo:cultivos,")).toBe(true);
+    expect(leerOrdenNav(valor)).toEqual(ordenDe(grupos));
+    for (const raro of ["", "x", "otro:panel", 3, null, "a".repeat(4000)]) expect(leerOrdenNav(raro)).toBeNull();
+    // Un id repetido o con caracteres raros se descarta; un grupo repetido, también.
+    expect(leerOrdenNav("dia:panel,panel,<b>|dia:tareas|gestion:sistema")).toEqual([
+      { grupo: "dia", entradas: ["panel"] },
+      { grupo: "gestion", entradas: ["sistema"] },
+    ]);
+  });
+
+  it("mover entradas y grupos (también de un grupo a otro) y aplicar el orden guardado", () => {
+    const entradas = entradasNav(CAJAS);
+    let grupos = ordenarNav(entradas);
+    expect(esOrdenDeFabrica(grupos, entradas)).toBe(true);
+    // «Sistema» al principio de «Día a día» y «Gestión» antes que todo.
+    grupos = moverEnNav(grupos, { tipo: "entrada", id: "sistema", grupo: "dia", antesDe: "panel" });
+    grupos = moverEnNav(grupos, { tipo: "grupo", id: "gestion", antesDe: "dia" });
+    expect(grupos.map((g) => g.id)).toEqual(["gestion", "dia", "cultivo", "estaciones"]);
+    expect(grupos[1].entradas.map((e) => e.id)).toEqual(["sistema", "panel", "actividad", "tareas", "calendario"]);
+    expect(grupos[1].entradas[0].grupo).toBe("dia");
+    expect(esOrdenDeFabrica(grupos, entradas)).toBe(false);
+    // Guardado y vuelto a aplicar, sale igual; con una caja nueva, cae tras su vecina de fábrica.
+    const orden = leerOrdenNav(escribirOrdenNav(ordenDe(grupos)));
+    expect(ordenDe(ordenarNav(entradas, orden))).toEqual(ordenDe(grupos));
+    const conOtra = ordenarNav(entradasNav([...CAJAS, { id: 9, nombre: "caja9" }]), orden);
+    expect(conOtra.find((g) => g.id === "estaciones")!.entradas.map((e) => e.id)).toEqual([
+      "todas",
+      "estacion-3",
+      "estacion-4",
+      "estacion-9",
+      "graficas",
+      "placas",
+      "reglas",
+    ]);
+    // Una caja que ya no existe desaparece sin más.
+    expect(ordenarNav(entradasNav([CAJAS[0]]), orden).flatMap((g) => g.entradas).some((e) => e.id === "estacion-4")).toBe(false);
+  });
+
+  it("con el teclado, una entrada sube y baja, y al pasar del borde entra en el grupo de al lado", () => {
+    const grupos = ordenarNav(entradasNav(CAJAS));
+    const ids = (g: ReturnType<typeof ordenarNav>, grupo: string) => g.find((x) => x.id === grupo)!.entradas.map((e) => e.id);
+    const abajo = desplazarEnNav(grupos, "actividad", 1)!;
+    expect(ids(abajo, "dia")).toEqual(["panel", "tareas", "actividad", "calendario"]);
+    const fuera = desplazarEnNav(grupos, "calendario", 1)!;
+    expect(ids(fuera, "dia")).toEqual(["panel", "actividad", "tareas"]);
+    expect(ids(fuera, "cultivo")[0]).toBe("calendario");
+    const arriba = desplazarEnNav(grupos, "cultivos", -1)!;
+    expect(ids(arriba, "dia").at(-1)).toBe("cultivos");
+    expect(desplazarEnNav(grupos, "panel", -1)).toBeNull();
+    expect(desplazarEnNav(grupos, "sistema", 1)).toBeNull();
+  });
+
+  it("la barra pinta el orden que le llega, con las entradas arrastrables y sin «Restablecer» si es el de fábrica", () => {
+    navegacion.ruta = "/";
+    const entradas = entradasNav(CAJAS);
+    const fabrica = renderToStaticMarkup(nav(entradas));
+    expect(fabrica).toMatch(/<li draggable="true"/);
+    expect(fabrica).toMatch(/<p class="titulo-nav" id="nav-dia" draggable="true"/);
+    expect(fabrica).not.toContain("data-restablecer-nav");
+    const propio = moverEnNav(ordenarNav(entradas), { tipo: "grupo", id: "gestion", antesDe: "dia" });
+    const html = renderToStaticMarkup(createElement(Navegacion, { entradas, grupos: propio }));
+    expect([...html.matchAll(/data-grupo-nav="([^"]+)"/g)].map((m) => m[1])).toEqual(["gestion", "dia", "cultivo", "estaciones"]);
+    expect(html).toContain("Restablecer el orden");
   });
 
   it("las siglas salen de las dos primeras palabras, o de las dos primeras letras", () => {
@@ -348,28 +432,15 @@ describe("Migas", () => {
   });
 });
 
-describe("subnavegación de Cultivos", () => {
-  it("Cultivos | Diario | Recetas | Especies | Comparar | Etiquetas, con la actual marcada", () => {
-    for (const [actual, texto] of [
-      ["cultivos", "Cultivos"],
-      ["diario", "Diario"],
-      ["recetas", "Recetas"],
-      ["especies", "Especies"],
-      ["comparar", "Comparar"],
-      ["etiquetas", "Etiquetas"],
-    ] as const) {
-      const html = renderToStaticMarkup(createElement(SubnavegacionCultivos, { actual }));
-      expect(html).toMatch(/^<nav class="subnavegacion" aria-label="Páginas de Cultivos">/);
-      expect([...html.matchAll(/<a[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], m[2]])).toEqual([
-        ["/cultivos", "Cultivos"],
-        ["/cultivos/diario", "Diario"],
-        ["/recetas", "Recetas"],
-        ["/especies", "Especies"],
-        ["/cultivos/comparar", "Comparar"],
-        ["/cultivos/etiquetas", "Etiquetas"],
-      ]);
-      expect([...html.matchAll(/<a[^>]*aria-current="page"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1])).toEqual([texto]);
-    }
+describe("subsecciones de Cultivos", () => {
+  it("En curso (el día a día) | Todos | Diario | Comparar | Etiquetas", () => {
+    expect(SUBSECCIONES_CULTIVOS.map((p) => [p.titulo, p.href])).toEqual([
+      ["En curso", "/cultivos"],
+      ["Todos", "/cultivos/todos"],
+      ["Diario", "/cultivos/diario"],
+      ["Comparar", "/cultivos/comparar"],
+      ["Etiquetas", "/cultivos/etiquetas"],
+    ]);
   });
 });
 
@@ -420,7 +491,7 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect([...html.matchAll(/<section class="bloque-caja[^"]*" data-caja="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1"]);
     expect([...html.matchAll(/<li class="cultivo-en-marcha" data-cultivo="([^"]+)"/g)].map((m) => m[1])).toEqual(["Bloque A", "Bloque B"]);
     expect((html.match(/data-manda/g) ?? []).length).toBe(1);
-    expect(html).toContain(`href="/cultivos/${a.id}#anotar"`);
+    expect(html).toContain(`href="/cultivos/${a.id}?panel=anotar"`);
     expect(html).toContain(`href="/cultivos/${b.id}"`);
     // Lo siguiente y las cajas con sitio.
     const proximos = /<section id="proximos"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";

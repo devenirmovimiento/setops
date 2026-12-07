@@ -3,12 +3,13 @@ import Link from "@/app/componentes/enlace";
 import { MAXIMO_COMPARAR, compararCultivos, leerIdsComparar } from "@/lib/comparar";
 import { gruposDeOrigen } from "@/lib/genealogia";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
-import { altaEnDiario, enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
 import { Migas } from "../../componentes/migas";
-import { SubnavegacionCultivos } from "../../componentes/subnavegacion-cultivos";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +35,15 @@ export default async function CompararCultivos({
 
   return (
     <>
-      <SubnavegacionCultivos actual="comparar" />
       <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Comparar" }]} />
+      <CabeceraSeccion
+        titulo="Comparar cultivos"
+        pestanas={SUBSECCIONES_CULTIVOS}
+        actual="comparar"
+        etiqueta="Subsecciones de Cultivos"
+      />
 
       <section>
-        <h1>Comparar cultivos</h1>
         <p className="ayuda-seccion">
           De dos a cuatro cultivos lado a lado: lo cosechado, cuánto duraron y el clima que tuvieron. Las
           gráficas ponen a todos en el mismo punto de partida: el eje horizontal son los días desde el inicio de cada
@@ -106,7 +111,7 @@ function FormularioElegir({ elegidos, ahora_s, zona }: { elegidos: number[]; aho
       <section>
         <p className="vacio">
           Para comparar hacen falta al menos dos cultivos, y {cultivos.length === 0 ? "no hay ninguno" : "solo hay uno"}.{" "}
-          <Link href={enlaceNuevoCultivo(undefined, altaEnDiario(cultivos.filter((c) => c.fin === null).length))}>
+          <Link href={enlaceNuevoCultivo()}>
             Empezar un cultivo
           </Link>.
         </p>

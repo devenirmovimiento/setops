@@ -25,10 +25,10 @@ import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { instanteLocal, zonaHoraria } from "@/lib/zona-horaria";
 import { BotonConfirmar } from "../componentes/boton-confirmar";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { EditorReceta } from "../componentes/editor-receta";
 import { FlujoReceta } from "../componentes/flujo-receta";
 import { FormularioReceta } from "../componentes/formulario-receta";
-import { SubnavegacionCultivos } from "../componentes/subnavegacion-cultivos";
 import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
 import { borrar, duplicar, type ValoresReceta } from "./acciones";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
@@ -206,13 +206,16 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
 
   return (
     <>
-      <SubnavegacionCultivos actual="recetas" />
+      <CabeceraSeccion
+        titulo={
+          <>
+            Recetas de cultivo
+            <AyudaTermino clave="receta" />
+          </>
+        }
+      />
 
       <section>
-        <h1>
-          Recetas de cultivo
-          <AyudaTermino clave="receta" />
-        </h1>
         <p className="ayuda-seccion">
           Una receta es una serie de fases, cada una con un perfil de consignas y una duración. De una fase se pasa a la
           siguiente al cumplir sus días, o, en las recetas con ramas, al anotar un hito (una cosecha) o a mano, y se

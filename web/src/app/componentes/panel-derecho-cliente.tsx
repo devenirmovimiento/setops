@@ -57,6 +57,9 @@ export const CLAVE_ANCHO_PANEL = "setops_panel_ancho";
 /** Límites del ancho, en píxeles; el máximo real es además el 95 % de la ventana. */
 export const ANCHO_PANEL = { minimo: 320, maximo: 1400, paso: 32 } as const;
 
+/** El ancho del panel antes de cambiarlo (38rem de panel-derecho.css), para el valor del asa. */
+export const ANCHO_PANEL_INICIAL = 608;
+
 /** El ancho que se puede poner en una ventana de `ventana` píxeles, dentro de los límites. */
 export function anchoPermitido(pedido: number, ventana: number): number {
   const tope = Math.max(ANCHO_PANEL.minimo, Math.min(ANCHO_PANEL.maximo, Math.floor(ventana * 0.95)));
@@ -91,6 +94,8 @@ export function AsaAncho() {
     } catch {
       // Sin almacenamiento: el ancho de siempre.
     }
+    // El valor del asa, también con el ancho de siempre.
+    asa.setAttribute("aria-valuenow", String(Math.round(panel.getBoundingClientRect().width)));
 
     let arrastrando = false;
     const alBajar = (e: PointerEvent) => {
@@ -139,6 +144,8 @@ export function AsaAncho() {
       aria-label="Ancho del panel: arrastra o usa las flechas izquierda y derecha"
       aria-valuemin={ANCHO_PANEL.minimo}
       aria-valuemax={ANCHO_PANEL.maximo}
+      // Sin JavaScript, el ancho de siempre (38rem en panel-derecho.css); con él, el real.
+      aria-valuenow={ANCHO_PANEL_INICIAL}
       tabIndex={0}
       title="Arrastra para cambiar el ancho del panel"
     />

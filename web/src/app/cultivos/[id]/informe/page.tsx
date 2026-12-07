@@ -85,7 +85,7 @@ export default async function InformeCultivo({ params }: Props) {
           {informe.cerrado ? null : (
             <p className="aviso-informe" data-provisional>
               El cultivo sigue en curso: el informe llega hasta hoy. Al cerrarlo (en sus{" "}
-              <Link href={`${rutaPaginaCultivo(cultivo.id, "ajustes")}?vista=profundo#cerrar`}>Ajustes</Link>) se pide el
+              <Link href={`${rutaPaginaCultivo(cultivo.id, "ajustes")}#cerrar`}>Ajustes</Link>) se pide el
               motivo y la valoración.
             </p>
           )}

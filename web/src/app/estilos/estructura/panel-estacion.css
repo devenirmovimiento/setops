@@ -1,4 +1,4 @@
-/* 3. Estructura · El panel de una estación: grupos de secciones, subpáginas y su cabecera. */
+/* 3. Estructura · El panel de una estación: grupos de secciones y el contenido de cada subsección. */
 
 /* Panel de una estación (src/lib/secciones-estacion.ts): cada grupo de secciones, con su
    título si lo lleva. Las «Acciones» van en columnas cuando caben. */
@@ -30,61 +30,11 @@
   color: var(--rojo);
 }
 
-/* Subpáginas de una estación (src/lib/secciones-estacion.ts): la cabecera con el nombre y,
-   debajo, las pestañas de su mitad (control, o mantenimiento y configuración), los botones
-   que abren el panel derecho y el enlace a la otra mitad. */
-.cabecera-estacion h1 {
-  margin: 0;
-}
-
-.barra-pestanas {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-3) var(--espacio-5);
-  padding-bottom: var(--espacio-4);
-  border-bottom: 1px solid var(--borde);
-}
-
-.nav-lateral ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-3);
-}
-
-.nav-lateral a {
-  display: block;
-  padding: var(--espacio-3) var(--espacio-5);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-pequeno);
-  color: var(--tinta);
-  text-decoration: none;
-  line-height: 1.25;
-}
-
-.nav-lateral a:hover {
-  border-color: var(--musgo);
-}
-
-.nav-lateral a[aria-current="page"] {
-  background: var(--musgo);
-  border-color: var(--musgo);
-  color: var(--sobre-musgo);
-  font-weight: 700;
-}
-
+/* Los botones que abren el panel derecho, en la cabecera de la estación o del cultivo. */
 .botones-panel {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--espacio-3);
-  margin-left: auto;
-}
-
-.enlace-area {
-  font-size: var(--letra-pequena);
 }
 
 .con-pestanas,

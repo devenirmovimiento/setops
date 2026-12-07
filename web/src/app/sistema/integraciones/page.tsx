@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "@/app/componentes/enlace";
+import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Migas } from "@/app/componentes/migas";
 import { PREFIJO_API_V1, RUTA_CALENDARIO_ICS, tokenApiConfigurado } from "@/lib/api-v1-acceso";
 import { leerDireccionQr, origenDeCabeceras } from "@/lib/etiquetas";
 import { normalizarBase } from "@/lib/home-assistant";
 import { equiposDeEstaciones } from "@/lib/integraciones";
 import { recolector } from "@/lib/recolector";
+import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { claveConfigurada } from "@/lib/sesion";
 import { GeneradorIntegraciones } from "./generador";
 
@@ -31,9 +33,14 @@ export default async function Integraciones() {
   return (
     <>
       <Migas niveles={[{ texto: "Sistema", href: "/sistema" }, { texto: "Integraciones" }]} />
+      <CabeceraSeccion
+        titulo="Integraciones"
+        pestanas={SUBSECCIONES_SISTEMA}
+        actual="integraciones"
+        etiqueta="Subsecciones de Sistema"
+      />
 
       <section>
-        <h1>Integraciones</h1>
         <p className="ayuda-seccion">
           Para ver las cajas en Home Assistant, Prometheus u otro programa. Todo pasa por la API de lectura (
           <code>{PREFIJO_API_V1}</code>, en <code>docs/api-web.md</code>): solo lee, y no pregunta a las estaciones. Esta

@@ -13,7 +13,6 @@ import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { rutaSeccion } from "@/lib/secciones-estacion";
-import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AlertasActivas } from "./componentes/alertas";
 import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
@@ -30,7 +29,7 @@ import { ListaActividad } from "./componentes/lista-actividad";
 import { TarjetaEstado } from "./componentes/tarjeta-estado";
 import { ListaTareas } from "./componentes/tareas";
 import { PrimerosPasos } from "./componentes/primeros-pasos";
-import { FranjaVista } from "./componentes/vista";
+import { CabeceraSeccion } from "./componentes/cabecera-seccion";
 import { resumenTareas, sumarDias, tareasPendientes, textoResumenTareas } from "@/lib/tareas";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
@@ -54,7 +53,6 @@ export default async function Panel({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const parametros = await searchParams;
-  const vista = await vistaDePagina(parametros);
   const zona = zonaHoraria();
   const r = recolector();
   const alertas = alertasActivas();
@@ -104,25 +102,27 @@ export default async function Panel({
 
   return (
     <>
-      <FranjaVista vista={vista} ruta="/" />
-      <header className="titulo-seccion cabecera-panel">
-        <div>
-          <h1>Cultivos en marcha</h1>
-          {cajas.length > 0 ? (
+      <CabeceraSeccion
+        className="cabecera-panel"
+        titulo="Cultivos en marcha"
+        debajo={
+          cajas.length > 0 ? (
             <p className="resumen-portada" data-resumen>
               {resumen}
             </p>
-          ) : null}
-        </div>
-        <div className="acciones-cabecera-panel">
-          <AutoRefresco segundos={5} datos={ahora} zona={zona} />
-          {/* Un <a> y no el enlace de la web: la vista de pared se pinta sin la barra, y eso
-              lo decide el layout, que solo se vuelve a pintar con una carga completa. */}
-          <a href="/pared" className="enlace-panel" data-enlace-pared>
-            Vista de pared
-          </a>
-        </div>
-      </header>
+          ) : null
+        }
+        acciones={
+          <span className="acciones-cabecera-panel">
+            <AutoRefresco segundos={5} datos={ahora} zona={zona} />
+            {/* Un <a> y no el enlace de la web: la vista de pared se pinta sin la barra, y eso
+                lo decide el layout, que solo se vuelve a pintar con una carga completa. */}
+            <a href="/pared" className="enlace-panel" data-enlace-pared>
+              Vista de pared
+            </a>
+          </span>
+        }
+      />
 
       {conPrimerosPasos ? <PrimerosPasos pasos={pasosPrimerUso} /> : null}
 
@@ -143,7 +143,7 @@ export default async function Panel({
           data-sin-cultivos
           para="Aquí se siguen los cultivos en marcha de cada caja: su clima, su fase y lo que viene."
           accion={
-            <Link href={enlaceNuevoCultivo(undefined, true)} className="boton">
+            <Link href={enlaceNuevoCultivo()} className="boton">
               Empezar un cultivo
             </Link>
           }
@@ -221,7 +221,7 @@ export default async function Panel({
                       estado={c.vivo.estado}
                       consignas={c.vivo.consignas}
                       historico={c.historico ? { puntos: c.historico, desde_s: ahora_s - 86_400, hasta_s: ahora_s } : undefined}
-                      vista={vista.vista}
+                      vista="diario"
                     />
                   ) : (
                     <NoDisponible>
@@ -344,7 +344,7 @@ export default async function Panel({
                           </div>
                         </dl>
                         <p className="acciones-fila">
-                          <Link href={`/cultivos/${cultivo.id}#anotar`} className="boton">
+                          <Link href={`/cultivos/${cultivo.id}?panel=anotar`} className="boton">
                             Anotar
                           </Link>
                           <Link href={`/cultivos/${cultivo.id}`} className="boton secundario">
@@ -354,7 +354,7 @@ export default async function Panel({
                               arrastre de HTML no funciona en una pantalla táctil), el formulario de
                               traslado de su página («Caja»). */}
                           {cajas.length > 1 ? (
-                            <Link href={`/cultivos/${cultivo.id}?vista=profundo#caja`} className="boton secundario" data-trasladar>
+                            <Link href={`/cultivos/${cultivo.id}/ajustes#traslado`} className="boton secundario" data-trasladar>
                               Trasladar
                             </Link>
                           ) : null}
@@ -420,7 +420,7 @@ export default async function Panel({
                         {libres === 1 ? "una plaza libre" : `${libres} plazas libres`}
                         {c.cultivos.length === 0 ? ", vacía" : ""}
                       </span>
-                      <Link href={enlaceNuevoCultivo(c.estacion.id, conCultivo.length === 0)}>Empezar un cultivo aquí</Link>
+                      <Link href={enlaceNuevoCultivo(c.estacion.id)}>Empezar un cultivo aquí</Link>
                     </li>
                   );
                 })}

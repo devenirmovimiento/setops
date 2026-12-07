@@ -38,6 +38,12 @@ vi.mock("@/lib/db", async (original) => ({
 vi.mock("@/lib/sesion-servidor", () => ({ exigirSesion: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+// La cabecera de la sección lleva las flechas entre pestañas, que usan el router.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => "/cultivos",
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
 
 const ZONA = "Europe/Madrid";
 const DIA = 86_400;
@@ -117,7 +123,7 @@ describe("estado de la tabla en la URL", () => {
     expect(clavesTabla("b").filtro("caja")).toBe("b-filtro-caja");
     expect(parametrosDeTabla(parametros)).toEqual({ orden: "peso" });
     expect(parametrosDeTabla(parametros, "b")).toEqual({ "b-orden": "nombre", "b-buscar": "eno", "b-filtro-caja": "caja1", "b-pagina": "2" });
-    expect(parametrosDeTabla({ vista: "profundo", estacion: "3", orden: ["a", "b"], buscar: "" })).toEqual({});
+    expect(parametrosDeTabla({ desde: "qr", estacion: "3", orden: ["a", "b"], buscar: "" })).toEqual({});
   });
 
   it("los parámetros de un estado omiten lo que vale lo de por defecto, y leerlos devuelve el mismo estado", () => {
@@ -137,8 +143,8 @@ describe("estado de la tabla en la URL", () => {
     }
   });
 
-  it("los enlaces conservan los demás parámetros de la página (vista, panel, otra tabla) y el ancla", () => {
-    const parametros = { vista: "profundo", panel: "consignas", estacion: "3", "b-orden": "peso", pagina: "3", buscar: "eno" };
+  it("los enlaces conservan los demás parámetros de la página (panel, otra tabla, cualquier otro) y el ancla", () => {
+    const parametros = { desde: "qr", panel: "consignas", estacion: "3", "b-orden": "peso", pagina: "3", buscar: "eno" };
     const estado = leerEstadoTabla(parametros, COLUMNAS);
     const enlace = enlaceTabla("/cultivos", parametros, conCambio(estado, { orden: { columna: "peso", sentido: "desc" } }), COLUMNAS, {}, "cerrados");
     const url = new URL(enlace, "http://x");
@@ -146,7 +152,7 @@ describe("estado de la tabla en la URL", () => {
     expect(url.hash).toBe("#cerrados");
     // Cambiar el orden vuelve a la primera página y no toca el filtro.
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      vista: "profundo",
+      desde: "qr",
       panel: "consignas",
       estacion: "3",
       "b-orden": "peso",
@@ -260,20 +266,20 @@ describe("componente Tabla", () => {
   });
 
   it("el filtro es un formulario GET que conserva los demás parámetros y vuelve a la primera página", () => {
-    const html = pintar({ vista: "profundo", orden: "peso", pagina: "2", buscar: "Eno", "filtro-caja": "caja2" });
+    const html = pintar({ desde: "qr", orden: "peso", pagina: "2", buscar: "Eno", "filtro-caja": "caja2" });
     const form = /<form[^>]*class="tabla-filtros"[\s\S]*?<\/form>/.exec(html)![0];
     expect(form).toMatch(/<form[^>]*action="\/setas#lista"/);
     expect(form).not.toMatch(/method="post"/i);
     expect(form).toContain('role="search"');
     expect([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
-      ["vista", "profundo"],
+      ["desde", "qr"],
       ["orden", "peso"],
     ]);
     expect(form).toMatch(/<label for="tabla-buscar">Buscar<\/label><input id="tabla-buscar" type="search" maxLength="100" name="buscar" value="Eno"\/>/i);
     expect(form).toMatch(/<select id="tabla-filtro-caja" name="filtro-caja"><option value="">Todas<\/option><option value="caja1">caja1<\/option><option value="caja2" selected="">caja2<\/option>/);
     expect(form).toContain('<button type="submit" class="secundario pequeno">Filtrar</button>');
     // Quitar el filtro conserva el orden.
-    expect(form).toMatch(/<a[^>]*href="\/setas\?vista=profundo&amp;orden=peso#lista"[^>]*>Quitar el filtro/);
+    expect(form).toMatch(/<a[^>]*href="\/setas\?desde=qr&amp;orden=peso#lista"[^>]*>Quitar el filtro/);
     expect(filas(html)).toEqual([4]);
     expect(html).toContain("Del 1 al 1 de 1 (filtrado de 5)");
     expect(pintar()).not.toContain("Quitar el filtro");
@@ -432,22 +438,29 @@ describe("las tres pantallas que usan la tabla", () => {
       expect(soloOrden).not.toMatch(/<form|tabla-pie/);
     });
 
-    it("/cultivos: las dos listas son tablas con sus propios parámetros, y el conmutador de modo los conserva", async () => {
+    it("/cultivos/todos: las dos listas son tablas con sus propios parámetros, y cada enlace conserva los de la otra", async () => {
       sembrar();
-      const { default: Cultivos } = await import("@/app/cultivos/page");
+      const { default: Todos } = await import("@/app/cultivos/todos/page");
       const html = renderToStaticMarkup(
-        createElement("div", null, (await Cultivos({ searchParams: Promise.resolve({ vista: "profundo", orden: "eficiencia", "curso-orden": "nombre" }) })) as ReactNode),
+        createElement("div", null, (await Todos({ searchParams: Promise.resolve({ orden: "eficiencia", "curso-orden": "nombre" }) })) as ReactNode),
       );
       expect(html).toContain('<caption class="solo-lector">Cultivos en curso</caption>');
       expect(html).toContain('<caption class="solo-lector">Cultivos cerrados</caption>');
       const cerrados = /<section[^>]*id="cerrados"[\s\S]*?<\/section>/.exec(html)![0];
       expect(cerrados).toMatch(/aria-sort="descending" data-columna="eficiencia"/);
-      expect(cerrados).toContain('href="/cultivos?vista=profundo&amp;orden=eficiencia.asc&amp;curso-orden=nombre#cerrados"');
-      expect(html).toMatch(/aria-sort="ascending" data-columna="nombre"><a[^>]*href="\/cultivos\?vista=profundo&amp;orden=eficiencia&amp;curso-orden=nombre\.desc"/);
+      expect(cerrados).toContain('href="/cultivos/todos?orden=eficiencia.asc&amp;curso-orden=nombre#cerrados"');
+      expect(html).toMatch(/aria-sort="ascending" data-columna="nombre"><a[^>]*href="\/cultivos\/todos\?orden=eficiencia&amp;curso-orden=nombre\.desc#en-curso"/);
       // Las casillas de comparar siguen en las dos tablas.
       expect((html.match(/<input type="checkbox"[^>]*form="comparar-cultivos" name="ids"/g) ?? []).length).toBe(2);
-      // Volver al modo de siempre no pierde el orden.
-      expect(html).toMatch(/href="\/cultivos\?orden=eficiencia&amp;curso-orden=nombre"/);
+    });
+
+    it("/cultivos enseña solo los en curso, en tabla, sin casillas de comparar", async () => {
+      sembrar();
+      const { default: Cultivos } = await import("@/app/cultivos/page");
+      const html = renderToStaticMarkup(createElement("div", null, (await Cultivos({ searchParams: Promise.resolve({}) })) as ReactNode));
+      expect(html).not.toContain("Cultivos cerrados");
+      expect(html).not.toContain('id="cerrados"');
+      expect(html).not.toContain('form="comparar-cultivos"');
     });
   });
 

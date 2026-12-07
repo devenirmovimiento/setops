@@ -13,7 +13,7 @@ function textoDuracion(duracion_s: number | null, enCurso: boolean): string {
 
 /**
  * Los últimos arranques de la placa (`GET /api/registro`), del más nuevo al más viejo, en
- * el panel en profundidad. Sale del último registro que leyó el recolector: en el primer
+ * la subsección «Registro» de la estación. Sale del último registro que leyó el recolector: en el primer
  * sondeo y tras cada reinicio, que es cuando cambia.
  */
 export function SeccionArranques({ registro }: { registro: RegistroArranques | undefined }) {

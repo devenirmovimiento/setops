@@ -275,7 +275,7 @@ export class Recolector {
    * estación (src/lib/arranques.ts): mientras no cambie, no se vuelve a pedir.
    */
   private readonly arranquesLeidos = new Map<number, number>();
-  /** El último registro de arranques leído de cada estación, para el panel en profundidad. */
+  /** El último registro de arranques leído de cada estación, para la subsección «Registro» de la estación. */
   private readonly registros = new Map<number, RegistroArranques>();
   /** Lecturas del registro en marcha, en segundo plano: una por estación como mucho. */
   private readonly lecturasRegistro = new Map<number, Promise<void>>();

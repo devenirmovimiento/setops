@@ -1,9 +1,9 @@
-// Las listas de secciones de las pantallas con modo (src/lib/secciones-estacion.ts y
-// src/lib/secciones-cultivo.ts): cada sección declara su nivel, lo de profundidad sale en
-// el pie, y ninguna sección del día a día depende de datos que solo se cargan en
-// profundidad. Para esto último se pintan el panel y la página de un cultivo con los
-// cargadores de profundidad vigilados: en día a día no se llama a ninguno, y en
-// profundidad se llama a todos (así la tabla de abajo no se queda vieja).
+// Las listas de secciones de una estación y de un cultivo (src/lib/secciones-estacion.ts y
+// src/lib/secciones-cultivo.ts): cada sección está en una subsección, y la del día a día
+// (la primera) no depende de datos caros que solo usan las demás. Para esto se pintan
+// todas las subsecciones de una estación y de un cultivo con esos cargadores vigilados: en
+// la primera no se llama a ninguno, y cada uno se llama en la suya (así la tabla de abajo
+// no se queda vieja).
 
 import type { DatabaseSync } from "node:sqlite";
 import { createElement, type ReactNode } from "react";
@@ -15,7 +15,6 @@ import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { programar } from "@/lib/programaciones";
 import { SECCIONES_CULTIVO, PAGINAS_CULTIVO } from "@/lib/secciones-cultivo";
 import { SECCIONES_ESTACION, PAGINAS_ESTACION } from "@/lib/secciones-estacion";
-import { VISTAS, type Vista } from "@/lib/vista";
 import { arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
 
 const compartida = vi.hoisted(() => ({
@@ -82,26 +81,20 @@ vi.mock("@/lib/recolector", async (original) => {
 
 type Pagina = "estacion" | "cultivo";
 
-/**
- * Lo que solo se carga en profundidad y la sección que lo usa. Una sección de nivel
- * `diario` puede usarlo solo para lo que gana en profundidad (y entonces lo declara en
- * `enProfundidad`); el pintado de abajo comprueba que en día a día no se llama.
- */
-const CARGAS_DE_PROFUNDIDAD: readonly { pagina: Pagina; carga: string; seccion: string }[] = [
-  { pagina: "estacion", carga: "ajustesDelPanel", seccion: "instalacion" },
-  { pagina: "estacion", carga: "listarPerfiles", seccion: "consignas" },
-  { pagina: "estacion", carga: "registroArranques", seccion: "arranques" },
-  { pagina: "estacion", carga: "alertasResueltas", seccion: "alertas" },
-  { pagina: "estacion", carga: "leerRetencion", seccion: "historico" },
-  { pagina: "cultivo", carga: "climaCultivoEnCache", seccion: "clima" },
-  { pagina: "cultivo", carga: "listarPerfiles", seccion: "programadas" },
+/** Lo que es caro de cargar, la sección que lo usa y la subsección en la que está. */
+const CARGAS: readonly { pagina: Pagina; carga: string; seccion: string; subpagina: string }[] = [
+  { pagina: "estacion", carga: "ajustesDelPanel", seccion: "instalacion", subpagina: "configuracion" },
+  { pagina: "estacion", carga: "listarPerfiles", seccion: "consignas", subpagina: "configuracion" },
+  { pagina: "estacion", carga: "registroArranques", seccion: "arranques", subpagina: "registro" },
+  { pagina: "estacion", carga: "alertasResueltas", seccion: "alertas", subpagina: "registro" },
+  { pagina: "estacion", carga: "leerRetencion", seccion: "historico", subpagina: "historico" },
+  { pagina: "cultivo", carga: "climaCultivoEnCache", seccion: "clima", subpagina: "rendimiento" },
+  { pagina: "cultivo", carga: "listarPerfiles", seccion: "programadas", subpagina: "fases" },
 ];
 
 interface SeccionDeLista {
   id: string;
   titulo: string;
-  nivel: Vista;
-  enProfundidad?: string;
 }
 
 const LISTAS: Record<Pagina, readonly SeccionDeLista[]> = {
@@ -110,32 +103,20 @@ const LISTAS: Record<Pagina, readonly SeccionDeLista[]> = {
 };
 
 describe.each(Object.entries(LISTAS) as [Pagina, readonly SeccionDeLista[]][])("lista de secciones de %s", (pagina, lista) => {
-  it("cada sección declara un nivel válido, un id único y un título", () => {
+  it("cada sección tiene un id único y un título", () => {
     expect(lista.length).toBeGreaterThan(0);
     expect(new Set(lista.map((s) => s.id)).size).toBe(lista.length);
-    for (const s of lista) {
-      expect(VISTAS, `${s.id}: nivel`).toContain(s.nivel);
-      expect(s.titulo.trim(), `${s.id}: título`).not.toBe("");
-    }
+    for (const s of lista) expect(s.titulo.trim(), `${s.id}: título`).not.toBe("");
   });
 
-  it("toda sección de profundidad dice en el pie lo que añade", () => {
-    for (const s of lista.filter((s) => s.nivel === "profundo")) {
-      expect(s.enProfundidad?.trim(), `${s.id}: enProfundidad`).toBeTruthy();
-    }
-  });
-
-  it("ninguna sección del día a día depende de datos que solo se cargan en profundidad", () => {
-    for (const c of CARGAS_DE_PROFUNDIDAD.filter((c) => c.pagina === pagina)) {
-      const s = lista.find((s) => s.id === c.seccion);
-      expect(s, `${c.carga}: la sección ${c.seccion} no está en la lista`).toBeDefined();
-      // Una del día a día solo lo usa para lo que añade en profundidad, y lo anuncia en el pie.
-      if (s!.nivel === "diario") expect(s!.enProfundidad, `${c.seccion} usa ${c.carga}`).toBeTruthy();
+  it("las cargas caras son de secciones que existen", () => {
+    for (const c of CARGAS.filter((c) => c.pagina === pagina)) {
+      expect(lista.find((s) => s.id === c.seccion), `${c.carga}: la sección ${c.seccion} no está en la lista`).toBeDefined();
     }
   });
 });
 
-describe("pintado en los dos modos", () => {
+describe("pintado de las subsecciones", () => {
   let sim: SimuladorEnMarcha;
   let db: DatabaseSync;
   let estacion: Estacion;
@@ -153,8 +134,8 @@ describe("pintado en los dos modos", () => {
     compartida.db = db;
     limpiarGlobales();
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
-    // Un cultivo en curso con una cosecha y un cambio de fase pendiente: así salen en día a
-    // día todas las secciones que pueden salir (anotar, rendimiento, programadas).
+    // Un cultivo en curso con una cosecha y un cambio de fase pendiente: así salen todas
+    // las secciones que pueden salir (rendimiento, programadas, traslado).
     const ahora = Math.floor(Date.now() / 1000);
     const cultivo = crearCultivo(estacion.id, { nombre: "Gírgola de prueba", inicio: ahora - 86_400 }, db);
     cultivoId = cultivo.id;
@@ -168,57 +149,49 @@ describe("pintado en los dos modos", () => {
     limpiarGlobales();
   });
 
-  async function pintar(pagina: Pagina, vista: Vista): Promise<{ html: string; llamadas: string[] }> {
+  /** Pinta una subsección y dice lo que ha cargado. */
+  async function pintar(pagina: Pagina, subpagina: string): Promise<{ html: string; llamadas: string[] }> {
     compartida.llamadas = [];
-    let html: string;
+    let nodo: ReactNode;
     if (pagina === "estacion") {
-      // El panel de una estación son varias subpáginas: se pintan todas, una detrás de otra.
       const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
-      const nodos: ReactNode[] = [];
-      for (const p of PAGINAS_ESTACION) {
-        nodos.push(
-          (await PanelEstacion({
-            params: Promise.resolve({ id: String(estacion.id) }),
-            searchParams: Promise.resolve({ vista }),
-            pagina: p.id,
-          })) as ReactNode,
-        );
-      }
-      html = nodos.map((n) => renderToStaticMarkup(createElement("div", null, n))).join("");
+      nodo = (await PanelEstacion({
+        params: Promise.resolve({ id: String(estacion.id) }),
+        searchParams: Promise.resolve({}),
+        pagina: subpagina as (typeof PAGINAS_ESTACION)[number]["id"],
+      })) as ReactNode;
     } else {
-      // Un cultivo también son varias subpáginas.
       const { DetalleCultivo } = await import("@/app/cultivos/[id]/cultivo");
-      const nodos: ReactNode[] = [];
-      for (const p of PAGINAS_CULTIVO) {
-        nodos.push(
-          (await DetalleCultivo({
-            params: Promise.resolve({ id: String(cultivoId) }),
-            searchParams: Promise.resolve({ vista }),
-            pagina: p.id,
-          })) as ReactNode,
-        );
-      }
-      html = nodos.map((n) => renderToStaticMarkup(createElement("div", null, n))).join("");
+      nodo = (await DetalleCultivo({
+        params: Promise.resolve({ id: String(cultivoId) }),
+        searchParams: Promise.resolve({}),
+        pagina: subpagina as (typeof PAGINAS_CULTIVO)[number]["id"],
+      })) as ReactNode;
     }
-    return { html, llamadas: [...new Set(compartida.llamadas)] };
+    return { html: renderToStaticMarkup(createElement("div", null, nodo)), llamadas: [...new Set(compartida.llamadas)] };
   }
 
   const secciones = (html: string) => [...html.matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
+  const SUBPAGINAS: Record<Pagina, readonly string[]> = {
+    estacion: PAGINAS_ESTACION.map((p) => p.id),
+    cultivo: PAGINAS_CULTIVO.map((p) => p.id),
+  };
 
-  it.each(["estacion", "cultivo"] as const)("%s: día a día no llama a ningún cargador de profundidad", async (pagina) => {
-    const { html, llamadas } = await pintar(pagina, "diario");
+  it.each(["estacion", "cultivo"] as const)("%s: la subsección del día a día no carga nada caro", async (pagina) => {
+    const { llamadas } = await pintar(pagina, SUBPAGINAS[pagina][0]);
     expect(llamadas).toEqual([]);
-    // Y pinta todas sus secciones del día a día.
-    const diarias = LISTAS[pagina].filter((s) => s.nivel === "diario").map((s) => s.id);
-    expect(secciones(html)).toEqual(expect.arrayContaining(diarias));
   });
 
-  it.each(["estacion", "cultivo"] as const)("%s: en profundidad llama a todos los de la tabla", async (pagina) => {
-    const { html, llamadas } = await pintar(pagina, "profundo");
-    const esperadas = CARGAS_DE_PROFUNDIDAD.filter((c) => c.pagina === pagina).map((c) => c.carga);
-    expect([...llamadas].sort()).toEqual(expect.arrayContaining(esperadas));
+  it.each(["estacion", "cultivo"] as const)("%s: cada carga cara solo en su subsección, y entre todas salen todas las secciones", async (pagina) => {
+    const pintadas: string[] = [];
+    for (const sub of SUBPAGINAS[pagina]) {
+      const { html, llamadas } = await pintar(pagina, sub);
+      pintadas.push(...secciones(html));
+      const suyas = CARGAS.filter((c) => c.pagina === pagina && c.subpagina === sub).map((c) => c.carga);
+      expect([...llamadas].sort(), sub).toEqual([...new Set(suyas)].sort());
+    }
     // Todas menos el token, que solo sale si la estación lo pide o hay uno guardado.
     const todas = LISTAS[pagina].map((s) => s.id).filter((id) => id !== "token");
-    expect(secciones(html)).toEqual(expect.arrayContaining(todas));
+    expect(pintadas).toEqual(expect.arrayContaining(todas));
   });
 });

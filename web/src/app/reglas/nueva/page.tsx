@@ -4,6 +4,7 @@ import { listarEstaciones } from "@/lib/estaciones";
 import { plantillaRegla } from "@/lib/reglas";
 import { VALORES_VACIOS, valoresDeRegla } from "@/lib/reglas-formulario";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Migas } from "../../componentes/migas";
 import { EditorRegla } from "../editor";
 
@@ -17,9 +18,7 @@ export default async function NuevaRegla({ searchParams }: { searchParams: Promi
   return (
     <>
       <Migas niveles={[{ texto: "Reglas", href: "/reglas" }, { texto: "Nueva regla" }]} />
-      <header className="cabecera-panel">
-        <h1>{plantilla ? `Nueva regla: ${plantilla.titulo}` : "Nueva regla"}</h1>
-      </header>
+      <CabeceraSeccion titulo={plantilla ? `Nueva regla: ${plantilla.titulo}` : "Nueva regla"} />
       <EditorRegla
         inicial={inicial}
         cajas={listarEstaciones().map((e) => ({ id: e.id, nombre: e.nombre }))}

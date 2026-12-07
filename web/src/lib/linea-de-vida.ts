@@ -30,7 +30,7 @@ import { listarProgramaciones, type Programacion } from "./programaciones";
 import { etiquetaFase, lineaDeTiempo } from "./recetas";
 import { rutaPaginaCultivo } from "./secciones-cultivo";
 import { inicioDelDia, sumarDias, tareasHechas, tareasPendientes, type Tarea } from "./tareas";
-import { enlaceVista } from "./vista";
+import { enlaceCon } from "./vista";
 
 export { PASOS_EJE, nivelesZoom, pasoEje } from "./linea-de-vida-eje";
 
@@ -387,7 +387,7 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
   const fin_s = Math.max(cultivo.fin ?? ahora_s, inicio_s);
   const fases = fasesDeVida(cultivo, entrada.programaciones, entrada.anotaciones, ahora_s, zona);
   const cajas = cajasDeVida(cultivo, entrada.estancias, ahora_s, zona);
-  const hrefDiario = (id: number) => enlaceVista(rutaPaginaCultivo(cultivo.id, "diario"), {}, "profundo", `anotacion-${id}`);
+  const hrefDiario = (id: number) => enlaceCon(rutaPaginaCultivo(cultivo.id, "diario"), {}, `anotacion-${id}`);
 
   // Hasta dónde puede alargarse el eje por lo que cae fuera de la vida del cultivo.
   const suelo = inicio_s - MARGEN_HITOS_DIAS * DIA_S;
@@ -488,7 +488,7 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
     hitos_fuera: candidatos.length - hitos.length,
     tareas_fuera: pendientes - tareas.filter((t) => t.estado !== "hecha").length,
     conClima: dias.some((d) => d.clima !== null),
-    hrefFases: enlaceVista(rutaPaginaCultivo(cultivo.id, "fases"), {}, "profundo", "programadas"),
+    hrefFases: enlaceCon(rutaPaginaCultivo(cultivo.id, "fases"), {}, "programadas"),
     hrefGraficas,
   };
 }

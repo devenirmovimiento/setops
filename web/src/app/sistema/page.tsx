@@ -6,10 +6,12 @@ import { fechaHoraFormulario } from "@/lib/cultivos";
 import { informeActivado } from "@/lib/informes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { DIAS_PAPELERA, contarPapelera } from "@/lib/papelera";
+import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
 import { carpetaFirmware, firmwareDisponible } from "@/lib/firmware-disponible";
 import { leerPrecioKwh } from "@/lib/actividad-datos";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { FormularioAlta } from "../componentes/formulario-alta";
 import { FormularioPrecioKwh } from "../componentes/formulario-consumo";
 import { PruebaAlertas } from "../componentes/prueba-alertas";
@@ -70,8 +72,13 @@ export default async function Sistema({
 
   return (
     <>
+      <CabeceraSeccion
+        titulo="Sistema"
+        pestanas={SUBSECCIONES_SISTEMA}
+        actual="sistema"
+        etiqueta="Subsecciones de Sistema"
+      />
       <section>
-        <h1>Sistema</h1>
         <p className="ayuda-seccion">Lo que no hace falta en el día a día: altas, avisos fuera de la web, copias y montaje.</p>
       </section>
 
@@ -84,8 +91,8 @@ export default async function Sistema({
               ? "Hay 1 estación dada de alta."
               : `Hay ${estaciones} estaciones dadas de alta.`}{" "}
           Se dan de alta solas cuando se anuncian por mDNS en la red; si no, escribe su IP o su nombre{" "}
-          <code>setops-&lt;nombre&gt;.local</code>. Para quitar una, usa «Quitar de la lista…» al final de su panel,
-          en la vista en profundidad.
+          <code>setops-&lt;nombre&gt;.local</code>. Para quitar una, usa «Quitar de la lista…» al final de su
+          «Configuración».
         </p>
         <FormularioAlta />
         <p className="ayuda-seccion" data-firmware-disponible={firmware?.version ?? ""}>

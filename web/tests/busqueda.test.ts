@@ -65,7 +65,7 @@ const { default: PaginaBuscar, metadata } = await import("@/app/buscar/page");
 const { DialogoPaleta, Paleta, esAtajoPaleta, moverActiva, rutaBuscar } = await import("@/app/componentes/paleta");
 const { Navegacion } = await import("@/app/componentes/navegacion");
 const { Resaltado } = await import("@/app/componentes/resaltado");
-const { entradasNav } = await import("@/lib/navegacion");
+const { entradasNav, ordenarNav } = await import("@/lib/navegacion");
 const { iconoDe } = await import("@/app/componentes/icono-nav");
 
 const ZONA = "Europe/Madrid";
@@ -231,7 +231,7 @@ describe("buscar", () => {
     const moho = grupo("MOHO verde", "anotacion")!.resultados[0];
     expect(moho.titulo).toContain("moho verde");
     expect(moho.detalle).toBe("Incidencia · Gírgola de otoño · 8 jun 2026");
-    expect(moho.href).toBe(`/cultivos/${girgola}/diario?vista=profundo#anotacion-1`);
+    expect(moho.href).toBe(`/cultivos/${girgola}/diario#anotacion-1`);
     expect(titulos("primordios", "anotacion")).toEqual(["Primordios a la vista."]);
   });
 
@@ -246,15 +246,15 @@ describe("buscar", () => {
   });
 
   it("ofrece las acciones frecuentes: empezar un cultivo, apuntar una tarea, anotar en uno en curso y las consignas de una caja", () => {
-    expect(grupo("empezar", "accion")!.resultados[0]).toMatchObject({ titulo: "Empezar un cultivo", href: "/cultivos?vista=profundo#nuevo" });
+    expect(grupo("empezar", "accion")!.resultados[0]).toMatchObject({ titulo: "Empezar un cultivo", href: "/cultivos?panel=nuevo" });
     expect(grupo("apuntar", "accion")!.resultados[0]).toMatchObject({ titulo: "Apuntar una tarea", href: "/tareas#nueva" });
     // Anotar: solo en los que están en curso.
     expect(titulos("anotar", "accion")).toEqual(["Anotar en SHIITAKE en serrín", "Anotar en Gírgola de otoño"]);
-    expect(grupo("anotar girgola", "accion")!.resultados[0].href).toBe(`/cultivos/${girgola}#anotar`);
+    expect(grupo("anotar girgola", "accion")!.resultados[0].href).toBe(`/cultivos/${girgola}?panel=anotar`);
     expect(titulos("anotar melena", "accion")).toEqual([]);
     expect(grupo("consignas sotano", "accion")!.resultados[0]).toMatchObject({
       titulo: "Abrir las consignas de Caja del sótano",
-      href: "/estaciones/1/configuracion?vista=profundo#consignas",
+      href: "/estaciones/1/configuracion#consignas",
     });
   });
 
@@ -384,7 +384,8 @@ describe("paleta", () => {
   const nada = () => {};
 
   it("«Buscar» va en la barra lateral: un enlace a /buscar (sin JavaScript) que anuncia su atajo", () => {
-    const html = renderToStaticMarkup(createElement(Navegacion, { entradas: entradasNav([{ id: 1, nombre: "caja1" }]) }));
+    const entradas = entradasNav([{ id: 1, nombre: "caja1" }]);
+    const html = renderToStaticMarkup(createElement(Navegacion, { entradas, grupos: ordenarNav(entradas) }));
     const enlace = /<a[^>]*data-buscar="true"[^>]*>[\s\S]*?<\/a>/.exec(html)?.[0] ?? "";
     expect(enlace).toContain('href="/buscar"');
     expect(enlace).toContain('aria-keyshortcuts="Control+K Meta+K"');

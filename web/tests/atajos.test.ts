@@ -12,6 +12,7 @@ import {
   TECLA_IR,
   atajosActivos,
   esCampo,
+  nombreTecla,
   resolverAtajo,
   teclaDeAtajo,
   textoTeclas,
@@ -20,6 +21,8 @@ import {
 const fuente = (ruta: string) => readFileSync(new URL(`../src/app/${ruta}`, import.meta.url), "utf8");
 const tecla = (key: string, extra: Partial<Parameters<typeof teclaDeAtajo>[0]> = {}) =>
   teclaDeAtajo({ key, ctrlKey: false, metaKey: false, altKey: false, ...extra });
+
+const SOLO_EN_LA_AYUDA = ["subseccion-anterior", "subseccion-siguiente", "ordenar-barra"];
 
 describe("la lista de atajos", () => {
   it("no repite combinaciones ni ids", () => {
@@ -34,6 +37,9 @@ describe("la lista de atajos", () => {
 
   it("no usa las teclas de la búsqueda rápida de Firefox ni modificadores", () => {
     for (const a of ATAJOS) {
+      // Las flechas y el orden de la barra no pasan por `resolverAtajo`: los atienden la
+      // cabecera de sección y la barra lateral, y solo están para la hoja de ayuda.
+      if (SOLO_EN_LA_AYUDA.includes(a.id)) continue;
       for (const t of a.teclas) {
         expect(t, a.id).toHaveLength(1);
         expect(["/", "'", " "]).not.toContain(t);
@@ -41,9 +47,11 @@ describe("la lista de atajos", () => {
     }
   });
 
-  it("tiene ir a las secciones principales, buscar, anotar, apuntar una tarea, cambiar de modo, plegar la barra y la ayuda", () => {
-    const tipos = new Set(ATAJOS.map((a) => a.accion.tipo));
-    for (const t of ["ir", "buscar", "anotar", "tarea", "modo", "barra", "ayuda"]) expect(tipos).toContain(t);
+  it("tiene ir a las secciones principales, buscar, anotar, apuntar una tarea, cambiar de subsección, ordenar y plegar la barra y la ayuda", () => {
+    const tipos = new Set<string>(ATAJOS.map((a) => a.accion.tipo));
+    for (const t of ["ir", "buscar", "anotar", "tarea", "subseccion", "ordenar-barra", "barra", "ayuda"]) expect(tipos).toContain(t);
+    expect(tipos).not.toContain("modo");
+    expect(ATAJOS.some((a) => a.teclas.join(" ") === "m")).toBe(false);
     const destinos = ATAJOS.flatMap((a) => (a.accion.tipo === "ir" ? [a.accion.href] : []));
     for (const d of ["/", "/cultivos", "/estaciones", "/tareas", "/sistema"]) expect(destinos).toContain(d);
     expect(ATAJOS.find((a) => a.accion.tipo === "ayuda")?.teclas).toEqual(["?"]);
@@ -125,6 +133,21 @@ describe("secuencias", () => {
   it("una tecla suelta sin atajo no hace nada", () => {
     expect(resolverAtajo("z", null, 0)).toEqual({ atajo: null, secuencia: null });
     expect(resolverAtajo("?", null, 0).atajo?.id).toBe("ayuda");
+  });
+
+  it("las flechas y el orden de la barra no se disparan como letras sueltas", () => {
+    // `teclaDeAtajo` las descarta antes de llegar a `resolverAtajo`.
+    expect(tecla("ArrowLeft")).toBeNull();
+    expect(tecla("ArrowRight")).toBeNull();
+    expect(tecla("ArrowUp", { altKey: true })).toBeNull();
+  });
+
+  it("en la hoja de ayuda las flechas se pintan como ←, → y «Alt+Mayús+↑»", () => {
+    expect(nombreTecla("ArrowLeft")).toBe("←");
+    expect(nombreTecla("ArrowRight")).toBe("→");
+    expect(nombreTecla("Alt+Shift+ArrowUp")).toBe("Alt+Mayús+↑");
+    expect(nombreTecla("g")).toBe("G");
+    expect(textoTeclas({ teclas: ["ArrowLeft"] })).toBe("flecha izquierda");
   });
 
   it("se leen como «G y luego T»", () => {

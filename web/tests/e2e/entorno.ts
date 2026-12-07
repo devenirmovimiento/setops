@@ -34,7 +34,7 @@ export interface EntornoE2E {
   estaciones: Record<string, EstacionDeAlta>;
   /**
    * `fetch` a la web con la ruta relativa (y, si se dan, las opciones de `fetch`). Sin
-   * `cookie` va sin cookies, como un navegador nuevo; con ella (`"setops_vista=profundo"`),
+   * `cookie` va sin cookies, como un navegador nuevo; con ella (`"setops_tema=oscuro"`),
    * la manda en la cabecera `Cookie`.
    */
   pedir: (ruta: string, opciones?: OpcionesPedir) => Promise<Response>;

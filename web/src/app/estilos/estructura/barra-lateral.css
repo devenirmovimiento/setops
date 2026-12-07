@@ -1,4 +1,4 @@
-/* 3. Estructura · La barra lateral (`.cabecera`): marca, navegación por grupos, plegado y conmutador de vista. */
+/* 3. Estructura · La barra lateral (`.cabecera`): marca, navegación por grupos, su orden arrastrable y el plegado. */
 
 /* La barra lateral: fija a la izquierda, a toda la altura, con su propio desplazamiento. */
 body.con-barra .cabecera {
@@ -67,6 +67,7 @@ a.marca {
 }
 
 .titulo-nav {
+  cursor: grab;
   margin: 0 0 var(--espacio-2);
   color: var(--suave);
   font-size: var(--letra-minima);
@@ -88,6 +89,39 @@ a.marca {
 
 .navegacion a:hover {
   background: var(--fondo);
+}
+
+/* Reordenar la barra (componentes/navegacion.tsx): lo que se arrastra queda tenue y donde se
+   soltaría se marca con una línea encima (delante de esa entrada) o con el grupo resaltado. */
+.grupo-nav li[draggable] {
+  cursor: grab;
+}
+
+.grupo-nav li[data-arrastrada] {
+  opacity: 0.45;
+}
+
+.grupo-nav li[data-destino] {
+  box-shadow: 0 -2px 0 var(--musgo);
+}
+
+.navegacion[data-arrastrando] .grupo-nav {
+  border-radius: var(--radio-pequeno);
+  outline: 1px dashed transparent;
+}
+
+.navegacion[data-arrastrando] .grupo-nav[data-destino] {
+  outline-color: var(--musgo);
+}
+
+/* Un grupo que se ha quedado vacío solo se ve mientras se arrastra: es donde soltar. */
+.navegacion[data-arrastrando] .grupo-nav ul:empty {
+  min-height: var(--espacio-7);
+}
+
+.restablecer-nav {
+  align-self: flex-start;
+  font-size: var(--letra-pequena);
 }
 
 /* Delante de cada entrada, su icono (icono-nav.tsx); en las estaciones, sus siglas. */
@@ -152,6 +186,7 @@ a.marca {
   body.barra-plegada .cabecera .contador-alertas,
   body.barra-plegada .texto-nav,
   body.barra-plegada .titulo-nav,
+  body.barra-plegada .restablecer-nav,
   body.barra-plegada .cabecera-pie {
     display: none;
   }
@@ -199,21 +234,8 @@ a.marca {
   gap: var(--espacio-4);
 }
 
-/* Conmutador «Día a día / En profundidad» (src/lib/vista.ts), al pie de la barra; el
-   activo, relleno como en el del tema. */
-.conmutador-vista {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-2);
-}
-
-.conmutador-vista button[aria-pressed="true"] {
-  background: var(--musgo);
-  color: var(--sobre-musgo);
-}
-
-/* La URL (?vista=) manda sobre la preferencia: se dice arriba, con el enlace para volver. */
-.franja-vista {
+/* Franja de aviso bajo la cabecera de una sección (p. ej. «Hay un firmware nuevo»). */
+.franja-aviso {
   margin: 0 0 var(--espacio-5);
   padding: var(--espacio-3) var(--espacio-4);
   border: 1px solid var(--borde);

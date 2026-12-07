@@ -1,6 +1,6 @@
 // Auditoría automática de accesibilidad (`npm run test:e2e`): recorre las pantallas principales
-// en los dos temas (claro y oscuro) y en los dos modos (día a día y en profundidad), y pasa
-// axe-core y las reglas propias (auditoria.ts) por el HTML servido. Falla con cualquier fallo
+// (cada subsección una vez, y los paneles derechos que se abren por la URL) en los dos temas
+// (claro y oscuro), y pasa axe-core y las reglas propias (auditoria.ts) por el HTML servido. Falla con cualquier fallo
 // grave: lo que axe da por serio o crítico, las reglas del mínimo (REGLAS_EXIGIDAS) y las propias.
 // No necesita navegador.
 
@@ -51,15 +51,18 @@ function pantallas(): string[] {
     "/cultivos/diario",
     "/cultivos/etiquetas",
     "/cultivos/nuevo",
+    "/cultivos/todos",
+    "/cultivos?panel=nuevo",
+    `/cultivos/${cultivo}?panel=anotar`,
     ...PAGINAS_CULTIVO.map((p) => rutaPaginaCultivo(cultivo, p.id)),
     `/cultivos/${cultivo}/informe`,
     "/especies",
     "/estaciones",
     ...PAGINAS_ESTACION.map((p) => rutaPagina(caja1, p.id)),
     `/estaciones/${caja1}/eventos`,
-    `/estaciones/${caja1}/mantenimiento`,
     "/flujo",
     "/graficas",
+    "/graficas?panel=configurar",
     "/informes",
     "/inventario",
     `/inventario/${insumo}`,
@@ -82,17 +85,17 @@ function pantallas(): string[] {
   ];
 }
 
-const COMBINACIONES = [
-  { tema: "claro", vista: "diario" },
-  { tema: "oscuro", vista: "profundo" },
-  { tema: "oscuro", vista: "diario" },
-  { tema: "claro", vista: "profundo" },
-] as const;
+const TEMAS = ["claro", "oscuro"] as const;
 
 describe("auditoría automática de accesibilidad", () => {
-  for (const { tema, vista } of COMBINACIONES) {
-    it(`las pantallas principales en tema ${tema} y modo ${vista} no tienen fallos graves`, { timeout: 600_000 }, async () => {
-      const cookie = `setops_tema=${tema}; setops_vista=${vista}`;
+  it("la lista lleva todas las subsecciones de una caja, incluido «Diagnóstico»", () => {
+    expect(pantallas()).toContain(`/estaciones/${caja1}/diagnostico`);
+    expect(pantallas()).toContain(`/estaciones/${caja1}/mantenimiento`);
+  });
+
+  for (const tema of TEMAS) {
+    it(`las pantallas principales en tema ${tema} no tienen fallos graves`, { timeout: 600_000 }, async () => {
+      const cookie = `setops_tema=${tema}`;
       const informe: string[] = [];
       for (const ruta of new Set(pantallas())) {
         const r = await e.pedir(ruta, { cookie });

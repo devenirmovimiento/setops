@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { LIMITE_PAGINA, LONGITUD_CONSULTA, buscar, terminosDe, textoTotal } from "@/lib/busqueda";
 import { RUTA_ENTRAR } from "@/lib/sesion";
 import { haySesion } from "@/lib/sesion-servidor";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
 import { EnlaceResultado, Resaltado } from "../componentes/resaltado";
 
@@ -25,13 +26,16 @@ export default async function Buscar({
   const terminos = terminosDe(consulta);
   return (
     <>
-      <header className="cabecera-panel">
-        <h1>Buscar</h1>
-        <p className="resumen-portada">
-          Cultivos, estaciones, tareas, recetas, especies, anotaciones del diario y las páginas de la web. No distingue
-          mayúsculas ni acentos. Desde cualquier página, con <kbd className="atajo">Ctrl</kbd> <kbd className="atajo">K</kbd>.
-        </p>
-      </header>
+      <CabeceraSeccion
+        titulo="Buscar"
+        debajo={
+          <p className="resumen-portada">
+            Cultivos, estaciones, tareas, recetas, especies, anotaciones del diario y las páginas de la web. No distingue
+            mayúsculas ni acentos. Desde cualquier página, con <kbd className="atajo">Ctrl</kbd>{" "}
+            <kbd className="atajo">K</kbd>.
+          </p>
+        }
+      />
       <form className="fila buscar-formulario" action="/buscar" method="get" role="search">
         <label htmlFor="buscar-q" className="solo-lector">
           Qué buscar

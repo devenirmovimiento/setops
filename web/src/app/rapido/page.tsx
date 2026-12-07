@@ -24,7 +24,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { AnotarRapido, MantenimientoRapido, RecordarEleccion, TareasRapidas } from "../componentes/acciones-rapidas";
 import { NoDisponible, Vacio } from "../componentes/compartidos";
 import { rutaSeccion } from "@/lib/secciones-estacion";
-import { enlaceVista } from "@/lib/vista";
+import { enlaceCon } from "@/lib/vista";
 import { Migas } from "../componentes/migas";
 import { SeccionPausa } from "../componentes/seccion-pausa";
 
@@ -194,7 +194,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
             ) : (
               <NoDisponible>
                 El firmware de esta estación no admite la pausa de mantenimiento: actualízalo en su{" "}
-                <Link href={enlaceVista(rutaSeccion(e.id, "firmware"), {}, "profundo", "firmware")}>«Firmware»</Link>.
+                <Link href={enlaceCon(rutaSeccion(e.id, "firmware"), {}, "firmware")}>«Firmware»</Link>.
               </NoDisponible>
             )}
           </>

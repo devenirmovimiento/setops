@@ -371,7 +371,7 @@ describe("página del cultivo", () => {
     expect(linaje).toMatch(/data-hermanos="1"[\s\S]*>E</);
     expect(linaje).toContain(`href="/cultivos/${B.id}/etiqueta"`);
     expect(linaje).toContain(`/cultivos/comparar?ids=${B.id},`);
-    expect(linaje).toMatch(new RegExp(`href="/cultivos\\?origen=${B.id}&amp;vista=profundo#nuevo"`));
+    expect(linaje).toContain(`href="/cultivos?panel=nuevo&amp;origen=${B.id}"`);
   });
 
   it("sin origen ni descendencia lo dice en una línea", async () => {
@@ -389,16 +389,22 @@ describe("página del cultivo", () => {
     expect(await paginaCultivo(D.id)).not.toContain("data-aviso-hermanos");
   });
 
-  it("abierto desde el QR (?desde=qr), lleva primero a anotar, hacer una foto o apuntar una cosecha", async () => {
+  it("abierto desde el QR (?desde=qr), lleva primero a anotar, hacer una foto o apuntar una cosecha en el panel derecho", async () => {
     const c = crearCultivo(caja1, { nombre: "Bloque", inicio: DIA1 }, db);
     expect(await paginaCultivo(c.id)).not.toContain("data-desde-qr");
+    // Sin el panel abierto, las tres acciones son enlaces que lo abren.
     const html = await paginaCultivo(c.id, { desde: "qr" });
     expect(html.indexOf("data-desde-qr")).toBeLessThan(html.indexOf('id="resumen"'));
     expect([...html.matchAll(/data-accion-qr="(\w+)"/g)].map((m) => m[1])).toEqual(["anotar", "foto", "cosecha"]);
-    expect(html).toMatch(/<label for="fotos-anotacion"[^>]*data-accion-qr="foto"/);
-    expect(html).toContain('id="fotos-anotacion"');
-    expect(html).toContain('data-tipo-anotacion="nota"');
-    const cosecha = await paginaCultivo(c.id, { desde: "qr", anotar: "cosecha" });
+    expect(html).toContain(`href="/cultivos/${c.id}?desde=qr&amp;panel=anotar" class="boton" data-accion-qr="anotar"`);
+    expect(html).toContain(`href="/cultivos/${c.id}?desde=qr&amp;panel=anotar&amp;anotar=cosecha" class="boton secundario" data-accion-qr="cosecha"`);
+    expect(html).not.toContain('id="fotos-anotacion"');
+    // Con el panel abierto, «Hacer una foto» es la etiqueta del campo de fotos del formulario.
+    const conPanel = await paginaCultivo(c.id, { desde: "qr", panel: "anotar" });
+    expect(conPanel).toMatch(/<label for="fotos-anotacion"[^>]*data-accion-qr="foto"/);
+    expect(conPanel).toContain('id="fotos-anotacion"');
+    expect(conPanel).toContain('data-tipo-anotacion="nota"');
+    const cosecha = await paginaCultivo(c.id, { desde: "qr", panel: "anotar", anotar: "cosecha" });
     expect(cosecha).toContain('data-tipo-anotacion="cosecha"');
     expect(cosecha).toContain('id="peso-anotacion"');
   });

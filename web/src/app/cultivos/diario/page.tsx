@@ -5,11 +5,12 @@ import { buscarAnotaciones, etiquetasUsadas } from "@/lib/diario";
 import { describirFiltro, hayFiltro, leerFiltroDiario, parametrosFiltro, textoResultado } from "@/lib/diario-filtro";
 import { medidasMiniatura } from "@/lib/fotos-formato";
 import { rutaPaginaCultivo } from "@/lib/secciones-cultivo";
+import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, Vacio } from "../../componentes/compartidos";
 import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
 import { Migas } from "../../componentes/migas";
-import { SubnavegacionCultivos } from "../../componentes/subnavegacion-cultivos";
+import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { nombreOleada } from "../../componentes/rendimiento-cultivo";
 
 export const dynamic = "force-dynamic";
@@ -47,10 +48,14 @@ export default async function DiarioDeTodos({
 
   return (
     <>
-      <SubnavegacionCultivos actual="diario" />
       <Migas niveles={[{ texto: "Cultivos", href: "/cultivos" }, { texto: "Diario" }]} />
+      <CabeceraSeccion
+        titulo="Diario de todos los cultivos"
+        pestanas={SUBSECCIONES_CULTIVOS}
+        actual="diario"
+        etiqueta="Subsecciones de Cultivos"
+      />
       <section className="diario-todos" data-diario-todos>
-        <h1>Diario de todos los cultivos</h1>
         <Ayuda>
           Busca en lo anotado de todos los cultivos, en curso o cerrados: por tipo, por texto (sin importar mayúsculas
           ni tildes, también en las etiquetas), por fechas, por etiqueta o solo lo que lleva fotos. Por ejemplo, todas
@@ -102,7 +107,7 @@ export default async function DiarioDeTodos({
                   <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
                   <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
                   <span className="mensaje">
-                    <Link href={`${rutaPaginaCultivo(a.cultivo_id, "diario")}?vista=profundo#anotacion-${a.id}`}>
+                    <Link href={`${rutaPaginaCultivo(a.cultivo_id, "diario")}#anotacion-${a.id}`}>
                       {a.cultivo_nombre}
                     </Link>
                     <span className="meta"> · día {diasTranscurridos(a.cultivo_inicio, a.ts, zona)}</span>

@@ -26,10 +26,10 @@ import { TIPOS_ANOTACION, type TipoAnotacion } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { ESPECIES } from "./especies";
 import { RECETAS_PREDEFINIDAS, anclaReceta } from "./recetas";
-import { enlaceNuevoCultivo, rutaSeccionCultivo } from "./secciones-cultivo";
+import { enlaceAnotar, enlaceNuevoCultivo } from "./secciones-cultivo";
 import { PAGINAS_ESTACION, rutaPagina, rutaSeccion } from "./secciones-estacion";
 import { TIPOS_TAREA, type TipoTarea } from "./tareas-formato";
-import { enlaceVista } from "./vista";
+import { enlaceCon } from "./vista";
 import { zonaHoraria } from "./zona-horaria";
 
 export * from "./busqueda-formato";
@@ -200,13 +200,13 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
       id: `accion-anotar-${c.id}`,
       titulo: `Anotar en ${c.nombre}`,
       detalle: "Diario del cultivo",
-      href: `${rutaSeccionCultivo(c.id, "anotar")}#anotar`,
+      href: enlaceAnotar(c.id),
     })),
     ...estaciones.map((e) => ({
       id: `accion-consignas-${e.id}`,
       titulo: `Abrir las consignas de ${e.nombre}`,
       detalle: "Configuración de la estación",
-      href: enlaceVista(rutaSeccion(e.id, "consignas"), {}, "profundo", "consignas"),
+      href: enlaceCon(rutaSeccion(e.id, "consignas"), {}, "consignas"),
     })),
   ];
   const suyas = filtrar(acciones, (a) => a.titulo, terminos, limite);
@@ -372,8 +372,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
         id: `anotacion-${a.id}`,
         titulo: extracto(a.texto, terminos),
         detalle: unir(TIPOS_ANOTACION[a.tipo], a.cultivo, fecha.format(new Date(a.ts * 1000))),
-        // En profundidad: el día a día solo enseña las últimas del diario.
-        href: enlaceVista(`/cultivos/${a.cultivo_id}/diario`, {}, "profundo", `anotacion-${a.id}`),
+        href: enlaceCon(`/cultivos/${a.cultivo_id}/diario`, {}, `anotacion-${a.id}`),
       })),
       anotaciones.total,
     );

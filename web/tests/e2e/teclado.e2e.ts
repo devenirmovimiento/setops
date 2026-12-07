@@ -1,6 +1,6 @@
 // Teclado y accesibilidad en un navegador de verdad (Chromium de Playwright, `playwright-core`),
 // contra la web compilada y las estaciones simuladas: los atajos (van, no actúan en los campos,
-// se apagan en /sistema), la hoja de `?`, que el foco entra y vuelve en los modales, el enlace
+// se apagan en /sistema), las flechas ← y → de las pestañas de cada sección, la hoja de `?`, que el foco entra y vuelve en los modales, el enlace
 // «Saltar al contenido», el foco visible, el texto al 200 % y axe-core sobre la página ya
 // hidratada (con los estilos de verdad: aquí sí se mide el contraste) y con los modales
 // abiertos. Si no hay Chromium instalado (`npx playwright install chromium`), se salta.
@@ -18,10 +18,12 @@ const navegador: Browser | null = await chromium.launch().catch(() => null);
 let e: EntornoE2E;
 let contexto: BrowserContext;
 let cultivo = 0;
+let estacion = 0;
 
 beforeAll(async () => {
   if (!navegador) return;
   e = await arrancarEntorno([{ nombre: "caja1" }], (db, estaciones) => {
+    estacion = estaciones.caja1.id;
     const ahora = Math.floor(Date.now() / 1000);
     cultivo = crearCultivo(estaciones.caja1.id, { nombre: "Bloque A", inicio: ahora - 86_400 }, db).id;
     crearTarea({ tipo: "cultivo", titulo: "Girar los bloques", cultivo_id: cultivo, vence: ahora - 86_400 }, "Europe/Madrid", ahora, db);
@@ -106,18 +108,63 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
     await p.close();
   });
 
-  it("P pliega la barra y M cambia de modo", async () => {
+  it("P pliega la barra y la despliega", async () => {
     const ctx = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
     const p = await abrir("/", ctx);
     await p.keyboard.press("p");
     await expect.poll(() => p.evaluate(() => document.body.classList.contains("barra-plegada"))).toBe(true);
     await p.keyboard.press("p");
     await expect.poll(() => p.evaluate(() => document.body.classList.contains("barra-plegada"))).toBe(false);
-    const modo = () => p.locator('.conmutador-vista button[aria-pressed="true"]').getAttribute("value");
-    const antes = await modo();
+    // Ya no hay modo que cambiar: M no hace nada.
     await p.keyboard.press("m");
-    await expect.poll(modo).not.toBe(antes);
+    await p.waitForTimeout(300);
+    expect(p.url()).toBe(`${e.url}/`);
+    expect(await p.locator(".conmutador-vista").count()).toBe(0);
     await ctx.close();
+  });
+
+  it("→ y ← pasan a la subsección siguiente y a la anterior de la cabecera", async () => {
+    const p = await abrir(`/cultivos/${cultivo}`);
+    await p.keyboard.press("ArrowRight");
+    await p.waitForURL(new RegExp(`/cultivos/${cultivo}/diario$`));
+    await expect.poll(() => p.locator('nav[data-pestanas] a[aria-current="page"]').textContent()).toBe("Diario");
+    await p.keyboard.press("ArrowLeft");
+    await p.waitForURL(new RegExp(`/cultivos/${cultivo}$`));
+    // En la primera, ← no tiene adónde ir.
+    await p.waitForLoadState("networkidle");
+    await p.keyboard.press("ArrowLeft");
+    await p.waitForTimeout(500);
+    expect(p.url()).toBe(`${e.url}/cultivos/${cultivo}`);
+    // En la última de una estación (la ficha de su placa), → tampoco.
+    const placa = await abrir(`/placas/${estacion}`);
+    await placa.keyboard.press("ArrowRight");
+    await placa.waitForTimeout(500);
+    expect(placa.url()).toBe(`${e.url}/placas/${estacion}`);
+    await placa.keyboard.press("ArrowLeft");
+    await placa.waitForURL(new RegExp(`/estaciones/${estacion}/registro$`));
+    await placa.close();
+    await p.close();
+  });
+
+  it("en un campo de texto, o con el panel derecho abierto, → no cambia de subsección", async () => {
+    const p = await abrir(`/estaciones/${estacion}/configuracion`);
+    const campo = p.locator("#nombre-estacion");
+    await campo.focus();
+    await campo.press("End");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("ArrowLeft");
+    await p.waitForTimeout(500);
+    expect(p.url()).toBe(`${e.url}/estaciones/${estacion}/configuracion`);
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe("nombre-estacion");
+    await p.close();
+
+    const conPanel = await abrir(`/cultivos/${cultivo}?panel=anotar`);
+    await conPanel.locator('aside[data-panel="anotar"]').waitFor();
+    await conPanel.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await conPanel.keyboard.press("ArrowRight");
+    await conPanel.waitForTimeout(500);
+    expect(conPanel.url()).toBe(`${e.url}/cultivos/${cultivo}?panel=anotar`);
+    await conPanel.close();
   });
 
   it("? abre la hoja con todos los atajos, con el foco dentro; Escape la cierra y el foco vuelve", async () => {
@@ -224,7 +271,7 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
 
   it("con el texto al 200 % nada se sale por los lados", async () => {
     const anchas: string[] = [];
-    for (const ruta of ["/", "/cultivos", `/cultivos/${cultivo}`, "/tareas", "/sistema", "/sistema/ayuda", "/calendario"]) {
+    for (const ruta of ["/", "/cultivos", `/cultivos/${cultivo}`, `/estaciones/${estacion}`, "/tareas", "/sistema", "/sistema/ayuda", "/calendario"]) {
       const p = await abrir(ruta);
       await p.addStyleTag({ content: "html { font-size: 200% !important; }" });
       const sobra = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -234,12 +281,26 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
     expect(anchas).toEqual([]);
   });
 
-  it("axe-core sobre las pantallas hidratadas, con estilos y contraste, en los dos temas", { timeout: 120_000 }, async () => {
+  it("axe-core sobre las pantallas hidratadas, con estilos y contraste, en los dos temas", { timeout: 240_000 }, async () => {
     const informe: string[] = [];
     for (const tema of ["claro", "oscuro"]) {
       const ctx = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
       await ctx.addCookies([{ name: "setops_tema", value: tema, url: e.url }]);
-      for (const ruta of ["/", "/cultivos", `/cultivos/${cultivo}`, "/tareas", "/calendario", "/actividad", "/sistema", "/sistema/ayuda"]) {
+      for (const ruta of [
+        "/",
+        "/cultivos",
+        "/cultivos/todos",
+        `/cultivos/${cultivo}`,
+        `/cultivos/${cultivo}?panel=anotar`,
+        `/estaciones/${estacion}`,
+        `/estaciones/${estacion}/diagnostico`,
+        "/graficas?panel=configurar",
+        "/tareas",
+        "/calendario",
+        "/actividad",
+        "/sistema",
+        "/sistema/ayuda",
+      ]) {
         const p = await abrir(ruta, ctx);
         const graves = (await auditar(p)).filter(esGrave);
         if (graves.length) informe.push(`${ruta} (${tema})\n${describirFallos(graves)}`);

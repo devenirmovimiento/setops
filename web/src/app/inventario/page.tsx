@@ -15,6 +15,7 @@ import {
 } from "@/lib/inventario";
 import { parametrosDeTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
 import { BotonCopiarLista, BotonImprimir, FormularioInsumo, FormularioMovimiento, FormularioSugeridos } from "../componentes/formularios-inventario";
 import { TablaDatos, type ColumnaTabla } from "../componentes/tabla";
@@ -95,17 +96,19 @@ export default async function Inventario({
 
   return (
     <>
-      <header className="cabecera-panel">
-        <h1>Inventario</h1>
-        <p className="resumen-portada" data-resumen-inventario>
-          {insumos.length === 0
-            ? "Aún no hay insumos."
-            : `${insumos.length === 1 ? "1 insumo" : `${insumos.length} insumos`}; ${
-                compra.length === 0 ? "no falta nada" : compra.length === 1 ? "1 por debajo de su mínimo" : `${compra.length} por debajo de su mínimo`
-              }.`}{" "}
-          Lo que se gasta y se compra: sustrato, grano, bolsas, filtros, discos de los atomizadores…
-        </p>
-      </header>
+      <CabeceraSeccion
+        titulo="Inventario"
+        debajo={
+          <p className="resumen-portada" data-resumen-inventario>
+            {insumos.length === 0
+              ? "Aún no hay insumos."
+              : `${insumos.length === 1 ? "1 insumo" : `${insumos.length} insumos`}; ${
+                  compra.length === 0 ? "no falta nada" : compra.length === 1 ? "1 por debajo de su mínimo" : `${compra.length} por debajo de su mínimo`
+                }.`}{" "}
+            Lo que se gasta y se compra: sustrato, grano, bolsas, filtros, discos de los atomizadores…
+          </p>
+        }
+      />
 
       <div className="inventario-rejilla">
         <Seccion

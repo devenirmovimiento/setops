@@ -162,14 +162,19 @@ describe("catálogo de componentes", () => {
     expect(html.split(/<div inert="">/)[0]).not.toMatch(/data-tarea=|data-cultivo-fase-id=/);
   });
 
-  it("las pestañas marcan la actual según la URL, sin JavaScript", async () => {
-    const actual = (html: string) =>
-      /<nav class="nav-lateral" aria-label="Pestañas de ejemplo"[^>]*>([\s\S]*?)<\/nav>/
-        .exec(html)?.[1]
-        .match(/aria-current="page"[^>]*>([^<]*)</)?.[1];
-    expect(actual(await pintar())).toBe("Resumen");
-    expect(actual(await pintar({ pestana: "fases" }))).toBe("Fases");
-    expect(actual(await pintar({ pestana: "otra" }))).toBe("Resumen");
+  it("la cabecera de sección de ejemplo es un <h3> que no se pega, con sus pestañas y la actual marcada", async () => {
+    const html = await pintar();
+    const pieza = /<header class="cabecera-seccion no-pegada"[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? "";
+    expect(pieza).toContain("<h3>Cultivo de ejemplo</h3>");
+    const pestanas = /<nav class="pestanas" aria-label="Pestañas de ejemplo"[^>]*>([\s\S]*?)<\/nav>/.exec(pieza)?.[1] ?? "";
+    expect([...pestanas.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1])).toEqual(["Resumen", "Fases", "Diario"]);
+    expect(pestanas.match(/aria-current="page"[^>]*>([^<]*)</)?.[1]).toBe("Resumen");
+    // Dentro de la página no le quita las flechas a la cabecera de arriba.
+    expect(pestanas).not.toContain("aria-keyshortcuts");
+    // Ni `?pestana=` ni la navegación lateral de antes.
+    const conPestana = await pintar({ pestana: "fases" });
+    expect(/aria-label="Pestañas de ejemplo"[\s\S]*?aria-current="page"[^>]*>([^<]*)</.exec(conPestana)?.[1]).toBe("Resumen");
+    expect(html).not.toContain("nav-lateral");
   });
 
   it("el panel derecho se abre con ?panel=ejemplo y se cierra con un enlace", async () => {

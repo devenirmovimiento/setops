@@ -30,6 +30,12 @@ vi.mock("@/lib/db", async (original) => ({
 vi.mock("@/lib/sesion-servidor", () => ({ exigirSesion: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+// La cabecera de la sección lleva las flechas entre pestañas, que usan el router.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => "/cultivos/todos",
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
 
 const ZONA = "Europe/Madrid";
 // 2026-12-01 00:00 en Madrid.
@@ -261,8 +267,8 @@ describe("orden de los cultivos cerrados", () => {
     expect(ordenados({ orden: "nada" })).toEqual(["media", "alta", "sin sustrato", "baja"]);
   });
 
-  it("/cultivos en profundidad enlaza el orden por eficiencia y lo aplica con ?orden=eficiencia", async () => {
-    const { default: Lista } = await import("@/app/cultivos/page");
+  it("/cultivos/todos enlaza el orden por eficiencia y lo aplica con ?orden=eficiencia", async () => {
+    const { default: Lista } = await import("@/app/cultivos/todos/page");
     const pintar = async (busqueda: Record<string, string>) =>
       renderToStaticMarkup(createElement("div", null, (await Lista({ searchParams: Promise.resolve(busqueda) })) as ReactNode));
     for (const [nombre, inicio, peso] of [
@@ -276,14 +282,14 @@ describe("orden de los cultivos cerrados", () => {
     const orden = (html: string) =>
       [.../<section[^>]*id="cerrados"[\s\S]*?<\/section>/.exec(html)![0].matchAll(/data-cultivo="([^"]+)"/g)].map((m) => m[1]);
 
-    const reciente = await pintar({ vista: "profundo" });
+    const reciente = await pintar({});
     expect(orden(reciente)).toEqual(["dos", "uno"]);
-    expect(reciente).toContain('href="/cultivos?vista=profundo&amp;orden=eficiencia#cerrados"');
+    expect(reciente).toContain('href="/cultivos/todos?orden=eficiencia#cerrados"');
     expect(reciente).not.toContain("aria-sort");
 
-    const porEficiencia = await pintar({ vista: "profundo", orden: "eficiencia" });
+    const porEficiencia = await pintar({ orden: "eficiencia" });
     expect(orden(porEficiencia)).toEqual(["uno", "dos"]);
     // La cabecera por la que se ordena lo dice y enlaza el sentido contrario.
-    expect(porEficiencia).toMatch(/<th[^>]*aria-sort="descending" data-columna="eficiencia"><a[^>]*href="\/cultivos\?vista=profundo&amp;orden=eficiencia\.asc#cerrados"/);
+    expect(porEficiencia).toMatch(/<th[^>]*aria-sort="descending" data-columna="eficiencia"><a[^>]*href="\/cultivos\/todos\?orden=eficiencia\.asc#cerrados"/);
   });
 });

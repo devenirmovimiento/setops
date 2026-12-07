@@ -445,13 +445,13 @@ describe("páginas contra el simulador", () => {
       expect(dato(html, "salidas")).toMatch(/de 4 salidas instaladas$/);
       expect(html).toContain('data-conexion="conectada"');
       expect(html).not.toContain("data-avisos-placa");
-      // Día a día: sin MAC; en profundidad, con ella y con la red.
+      // La lista es la del día a día: sin la MAC ni la red, que van en la ficha (la pestaña
+      // «Placa» de cada estación), y lo dice.
+      expect(html).toMatch(/<header class="cabecera-seccion"[^>]*>.*<h1>Placas<\/h1>/);
       expect(dato(html, "mac")).toBeNull();
-      expect(html).toContain("En profundidad hay además");
-      const profundo = await lista({ vista: "profundo" });
-      expect(dato(profundo, "mac")).toBe(estacion.mac);
-      expect(dato(profundo, "red")).toMatch(/\(canal \d+\)$/);
-      expect(dato(profundo, "mdns")).toBe("setops-caja1.local");
+      expect(dato(html, "red")).toBeNull();
+      expect(html).toContain("en su ficha: la pestaña «Placa» de su estación");
+      expect(html).not.toContain("En profundidad hay además");
     } finally {
       await otro.parar();
     }
@@ -469,7 +469,7 @@ describe("páginas contra el simulador", () => {
     await arrancar();
     await lista();
     await ficha();
-    await ficha({ vista: "profundo" });
+    await ficha();
     await lista();
     expect(peticiones.filter((p) => p === "GET /api/placa")).toHaveLength(1);
   });
@@ -478,46 +478,55 @@ describe("páginas contra el simulador", () => {
     await arrancar();
     const html = await ficha();
     expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(["placa", "sensores", "salidas", "consumo", "esquema", "salud"]);
-    expect(html).toContain("<h1>Placa de caja1</h1>");
-    expect(html).toContain('href="/placas"');
+    // Es una subsección de su estación: migas Estaciones › estación › Placa, el título es el
+    // nombre de la estación y las pestañas son las suyas, con «Placa» marcada.
+    expect(html).toContain(
+      `<ol><li><a href="/estaciones">Estaciones</a></li><li><a href="/estaciones/${estacion.id}">caja1</a></li><li><span aria-current="page">Placa</span></li></ol>`,
+    );
+    expect(html).toMatch(/<header class="cabecera-seccion cabecera-estacion"[^>]*data-placa="caja1"/);
+    expect(html).toContain("<h1>caja1</h1>");
+    expect(html).toMatch(new RegExp(`<a aria-current="page" href="/placas/${estacion.id}">Placa</a>`));
+    expect(html).toContain(`href="/estaciones/${estacion.id}/configuracion"`);
+    // Sin la fila de enlaces a las subsecciones de antes.
+    expect(html).not.toContain("Cómo está ahora");
     // El bloque «Salud» (tests/salud.test.ts) va en la ficha, con su enlace arriba.
     expect(html).toContain('<a href="#salud">');
     expect(html).toContain('<section id="salud"');
     expect(html).toContain("data-salud-periodo");
     expect(html).not.toContain("data-sin-ficha");
     // Placa: lo de /api/placa y el diagnóstico de /api/estado.
-    expect(dato(html, "chip")).toBe("ESP32-D0WD-V3");
+    expect(dato(html, "chip")).toBe("ESP32-D0WD-V3 (revisión v3.1)");
     expect(dato(html, "mac")).toBe(estacion.mac);
     expect(dato(html, "ip")).toBe("127.0.0.1");
     expect(dato(html, "senal")).toBe("−60 dBm (muy buena)");
     expect(dato(html, "reinicio")).toBeTruthy();
-    expect(dato(html, "memoria")).toMatch(/kB$/);
+    expect(dato(html, "memoria")).toMatch(/kB/);
     expect(dato(html, "lazo")).toBeTruthy();
     // Sensores: una fila por sensor.
     expect([...html.matchAll(/<tr data-sensor="([^"]+)"/g)].map((m) => m[1])).toEqual(["sht45", "scd40", "deposito", "sustrato"]);
     const sht45 = celdas(fila(html, "sensor", "sht45"));
     expect(sht45[0]).toContain("SHT45");
     expect(sht45.slice(1, 5)).toEqual(["responde", "sí", "sí", "I²C 0x44"]);
-    expect(sht45[5]).toMatch(/°C · .* %/);
+    expect(sht45[6]).toMatch(/°C · .* %/);
     expect(fila(html, "sensor", "sht45")).toContain("<time dateTime=");
     expect(celdas(fila(html, "sensor", "deposito")).slice(1, 5)).toEqual(["no instalado", "no", "—", "GPIO 32 (contacto)"]);
     // Salidas: una fila por actuador, con su pin, su estado y el enlace a la prueba.
     expect([...html.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     const ventilador = celdas(fila(html, "salida", "ventilador"));
-    expect(ventilador.slice(0, 3)).toEqual(["Ventilador", "GPIO 27", "sí"]);
-    expect(ventilador[3]).toMatch(/^(encendida|apagada)/);
-    expect(ventilador[4].length).toBeGreaterThan(5);
+    expect([ventilador[0], ventilador[1], ventilador[4]]).toEqual(["Ventilador", "GPIO 27", "sí"]);
+    expect(ventilador[5]).toMatch(/^(encendida|apagada)/);
+    expect(ventilador[6].length).toBeGreaterThan(5);
     expect(fila(html, "salida", "ventilador")).toContain(`data-motivo="${sim.estacion.estado().actuadores.ventilador.motivo}"`);
-    expect(html).toContain(`href="/estaciones/${estacion.id}/mantenimiento?vista=profundo#prueba"`);
-    // Día a día: sin los detalles; el pie dice lo que hay en profundidad.
-    expect(dato(html, "sdk")).toBeNull();
-    expect(html).not.toContain("data-pines");
-    expect(html).toContain("En profundidad hay además");
+    expect(html).toContain(`href="/estaciones/${estacion.id}/mantenimiento#prueba"`);
+    // Va siempre con todo el detalle y sin el pie de lo que había en profundidad.
+    expect(dato(html, "sdk")).toBeTruthy();
+    expect(html).toContain("data-pines");
+    expect(html).not.toContain("En profundidad hay además");
   });
 
-  it("en profundidad añade el chip entero, los pines ocupados, la serie, los fallos, la polaridad y el PWM", async () => {
+  it("la ficha lleva el chip entero, los pines ocupados, la serie, los fallos, la polaridad y el PWM", async () => {
     await arrancar();
-    const html = await ficha({ vista: "profundo" });
+    const html = await ficha();
     expect(dato(html, "chip")).toBe("ESP32-D0WD-V3 (revisión v3.1)");
     expect(dato(html, "procesador")).toBe("2 núcleos a 240 MHz");
     expect(dato(html, "flash")).toBe("4 MB");
@@ -548,7 +557,7 @@ describe("páginas contra el simulador", () => {
     const tarjeta = await lista();
     expect(tarjeta).toContain('data-aviso="sensor:scd40"');
     expect(dato(tarjeta, "sensores")).toBe("1 de 2 sensores responden");
-    const html = await ficha({ vista: "profundo" });
+    const html = await ficha();
     expect(html).toMatch(/<li class="grave" data-aviso="sensor:scd40">SCD40 \(CO₂\): sin respuesta<\/li>/);
     const scd40 = celdas(fila(html, "sensor", "scd40"));
     expect(scd40.slice(1, 5)).toEqual(["sin respuesta", "sí", "no", "I²C 0x62"]);
@@ -591,7 +600,7 @@ describe("páginas contra el simulador", () => {
   it("firmware sin la capacidad `placa`: lo dice, no pide la ficha y enseña lo que da el estado", async () => {
     await arrancar({ sinPlaca: true });
     expect(estacion.capacidades).not.toContain(CAPACIDADES.placa);
-    const html = await ficha({ vista: "profundo" });
+    const html = await ficha();
     expect(peticiones).not.toContain("GET /api/placa");
     expect(html).toMatch(/data-sin-ficha="sin_capacidad"[^>]*>Su firmware \([^)]+\) no tiene la ficha de la placa/);
     expect(html).toContain("0.19.0");
@@ -621,7 +630,7 @@ describe("páginas contra el simulador", () => {
     await ficha();
     await sim.parar();
     reloj += 60_000;
-    const html = await ficha({ vista: "profundo" });
+    const html = await ficha();
     expect(html).toContain('data-conexion="desconectada"');
     expect(html).toContain('data-aviso="desconectada"');
     expect(html).toMatch(/data-sin-ficha="desconectada"[^>]*>La estación no responde.*Se enseña la última ficha que leyó la web, del <time/);
@@ -663,7 +672,7 @@ describe("páginas contra el simulador", () => {
     await expect(ficha({}, "999")).rejects.toThrow("NO_ENCONTRADA");
     await expect(ficha({}, "abc")).rejects.toThrow("NO_ENCONTRADA");
     const { generateMetadata } = await import("@/app/placas/[id]/page");
-    expect(await generateMetadata({ params: Promise.resolve({ id: String(estacion.id) }) })).toEqual({ title: "caja1 · Placas" });
+    expect(await generateMetadata({ params: Promise.resolve({ id: String(estacion.id) }) })).toEqual({ title: "Placa · caja1 · Estaciones" });
     expect(await generateMetadata({ params: Promise.resolve({ id: "999" }) })).toEqual({ title: "Placa no encontrada" });
     const { metadata } = await import("@/app/placas/page");
     expect(metadata.title).toBe("Placas");

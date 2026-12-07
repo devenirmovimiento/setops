@@ -5,6 +5,7 @@ import { flujoDeCultivos } from "@/lib/flujo";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { ArrastrarFases } from "../componentes/arrastrar-fases";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
 import { FlujoReceta, TarjetaCultivoFlujo } from "../componentes/flujo-receta";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
@@ -26,19 +27,23 @@ export default function Flujo() {
 
   return (
     <>
-      <header className="cabecera-panel">
-        <h1>
-          Flujo de fases
-          <AyudaTermino clave="fase" />
-        </h1>
-        <p className="resumen-portada">
+      <CabeceraSeccion
+        titulo={
+          <>
+            Flujo de fases
+            <AyudaTermino clave="fase" />
+          </>
+        }
+        debajo={
+          <p className="resumen-portada">
           Cada receta es un flujo: sus fases y las flechas por las que se pasa de una a otra, con cuándo (por días, al
           anotar una cosecha, a mano); las que vuelven atrás son arcos discontinuos con ↺. Cada cultivo está en la fase
           que le toca. Para cambiarlo de fase, arrástralo a otra: se destacan las que siguen la receta, y si lo sueltas
           en otra te avisa de que se salta el flujo. Las salidas a mano tienen además su botón en la tarjeta, y en su
           página (pestaña Fases) está «Pasar a la fase…».
-        </p>
-      </header>
+          </p>
+        }
+      />
       <ArrastrarFases />
 
       {!hayCultivos ? (
@@ -46,7 +51,7 @@ export default function Flujo() {
           data-sin-cultivos
           para="El flujo enseña en qué fase de su receta está cada cultivo en marcha y deja pasarlo a la siguiente."
           accion={
-            <Link href={enlaceNuevoCultivo(undefined, true)} className="boton">
+            <Link href={enlaceNuevoCultivo()} className="boton">
               Empezar un cultivo
             </Link>
           }

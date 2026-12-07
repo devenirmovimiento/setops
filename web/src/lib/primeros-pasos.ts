@@ -11,7 +11,7 @@ import { db as dbCompartida } from "@/lib/db";
 import { leerAjusteWeb } from "@/lib/informes";
 import { rutaSeccion } from "@/lib/secciones-estacion";
 import { claveConfigurada } from "@/lib/sesion";
-import { enlaceVista } from "@/lib/vista";
+import { enlaceCon } from "@/lib/vista";
 
 /** Clave de `ajustes_web` que dice que se han descartado los primeros pasos. */
 export const AJUSTE_PRIMEROS_PASOS = "primeros_pasos_descartados";
@@ -93,7 +93,7 @@ export function primerosPasos(d: DatosPrimerosPasos): PasoPrimerUso[] {
       enlace: {
         href:
           sinCalibrar.length > 0
-            ? enlaceVista(rutaSeccion(sinCalibrar[0].id, "instalacion"), {}, "profundo", "instalacion")
+            ? enlaceCon(rutaSeccion(sinCalibrar[0].id, "instalacion"), {}, "instalacion")
             : "/estaciones",
         texto: "Abrir los ajustes de la instalación",
       },

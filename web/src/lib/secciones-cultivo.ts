@@ -1,11 +1,11 @@
-// Secciones de un cultivo y de la lista (`/cultivos`) en los dos modos de vista
-// (src/lib/vista.ts), con el mismo patrón que el panel de una estación
+// Subsecciones y secciones de un cultivo, con el mismo patrón que las de una estación
 // (src/lib/secciones-estacion.ts): una lista única de la que salen las subpáginas del
-// cultivo (`/cultivos/<id>`, `…/diario`, `…/fases`, `…/rendimiento` y `…/ajustes`), sus
-// pestañas, el orden en que se pinta cada una y el pie «En profundidad hay además». Sin
+// cultivo (`/cultivos/<id>`, `…/diario`, `…/fases`, `…/rendimiento` y `…/ajustes`), las
+// pestañas de su cabecera, el orden en que se pinta cada sección y el nivel de detalle de
+// cada subpágina: «Resumen» es la del día a día; las demás añaden profundidad. Sin
 // dependencias de React ni de Next: la usan las páginas y los tests.
 
-import { enlaceVista, type Vista } from "./vista";
+import { enlaceCon, type Vista } from "./vista";
 
 /**
  * Informe de un cultivo (`/cultivos/<id>/informe`, src/lib/informe-cultivo.ts): no es una
@@ -27,6 +27,14 @@ export const PAGINAS_CULTIVO: readonly { id: PaginaCultivo; titulo: string; sufi
   { id: "ajustes", titulo: "Ajustes", sufijo: "/ajustes" },
 ];
 
+/**
+ * Nivel de detalle con el que se pintan los componentes de una subpágina: la primera es la
+ * del día a día; en las demás va todo.
+ */
+export function nivelDePaginaCultivo(pagina: PaginaCultivo): Vista {
+  return pagina === "resumen" ? "diario" : "profundo";
+}
+
 export interface SeccionCultivo {
   /** El `id` del `<section>` y el ancla de sus enlaces. */
   id: string;
@@ -34,81 +42,51 @@ export interface SeccionCultivo {
   pagina: PaginaCultivo;
   /** Texto del índice. */
   titulo: string;
-  /** Nivel mínimo: `diario` sale en los dos modos; `profundo`, solo en profundidad. */
-  nivel: Vista;
-  /**
-   * Lo que el modo en profundidad tiene de esta sección y el día a día no, para el pie: la
-   * sección entera si es de nivel `profundo`, o lo que se le añade si es de nivel `diario`.
-   */
-  enProfundidad?: string;
 }
 
-/** Las secciones de `/cultivos/<id>`, en el orden en que se pintan. */
+/**
+ * Las secciones de `/cultivos/<id>`, en el orden en que se pintan. Anotar no es una
+ * sección: es un formulario del panel derecho (`?panel=anotar`), que se abre desde la
+ * cabecera de cualquier subpágina.
+ */
 export const SECCIONES_CULTIVO = [
-  { id: "resumen", pagina: "resumen", titulo: "Resumen", nivel: "diario" },
+  { id: "resumen", pagina: "resumen", titulo: "Resumen" },
   // Lo inmediato para evaluar el cultivo: el clima de su caja ahora, cómo le ha ido el
   // último día y lo último anotado.
-  { id: "estado", pagina: "resumen", titulo: "Cómo va", nivel: "diario" },
-  { id: "anotar", pagina: "resumen", titulo: "Anotar", nivel: "diario" },
+  { id: "estado", pagina: "resumen", titulo: "Cómo va" },
   // Lo que hay que hacerle a este cultivo (src/lib/tareas.ts).
-  { id: "tareas", pagina: "resumen", titulo: "Tareas", nivel: "diario" },
-  {
-    id: "caja",
-    pagina: "resumen",
-    titulo: "Caja",
-    nivel: "diario",
-    enProfundidad: "trasladarlo a otra caja y elegir qué cultivo manda en las consignas",
-  },
+  { id: "tareas", pagina: "resumen", titulo: "Tareas" },
+  // En qué caja está, con quién la comparte y quién manda en sus consignas.
+  { id: "caja", pagina: "resumen", titulo: "Caja" },
   // Las fotos de todas sus anotaciones, por fecha y fase, con el visor y la comparación
   // (src/lib/diario.ts).
-  { id: "galeria", pagina: "diario", titulo: "Fotos", nivel: "diario" },
-  { id: "diario", pagina: "diario", titulo: "Diario", nivel: "diario", enProfundidad: "el diario completo" },
-  {
-    id: "programadas",
-    pagina: "fases",
-    titulo: "Cambios de fase",
-    nivel: "diario",
-    enProfundidad: "los cambios de fase ya aplicados o cancelados y programar otro",
-  },
+  { id: "galeria", pagina: "diario", titulo: "Fotos" },
+  { id: "diario", pagina: "diario", titulo: "Diario" },
+  { id: "programadas", pagina: "fases", titulo: "Cambios de fase" },
   // Su historia de un vistazo: fases, cajas, hitos del diario, clima de cada día y tareas
   // sobre un mismo eje (src/lib/linea-de-vida.ts).
-  { id: "vida", pagina: "rendimiento", titulo: "Línea de vida", nivel: "diario" },
+  { id: "vida", pagina: "rendimiento", titulo: "Línea de vida" },
   // La subida del CO₂ con el ventilador parado a lo largo de su vida (src/lib/micelio.ts).
-  { id: "micelio", pagina: "rendimiento", titulo: "Actividad del micelio", nivel: "diario" },
-  {
-    id: "rendimiento",
-    pagina: "rendimiento",
-    titulo: "Rendimiento",
-    nivel: "diario",
-    enProfundidad: "la tabla y el gráfico del rendimiento por oleada",
-  },
-  {
-    id: "clima",
-    pagina: "rendimiento",
-    titulo: "Clima del cultivo",
-    nivel: "profundo",
-    enProfundidad: "la tabla «Clima del cultivo»",
-  },
-  { id: "cerrar", pagina: "ajustes", titulo: "Cerrar", nivel: "profundo", enProfundidad: "cerrar el cultivo" },
-  { id: "editar", pagina: "ajustes", titulo: "Editar", nivel: "profundo", enProfundidad: "editar sus datos" },
-  { id: "borrar", pagina: "ajustes", titulo: "Borrar", nivel: "profundo", enProfundidad: "borrar el cultivo" },
+  { id: "micelio", pagina: "rendimiento", titulo: "Actividad del micelio" },
+  { id: "rendimiento", pagina: "rendimiento", titulo: "Rendimiento" },
+  { id: "clima", pagina: "rendimiento", titulo: "Clima del cultivo" },
+  // Mandar en las consignas de la caja y trasladarlo a otra.
+  { id: "traslado", pagina: "ajustes", titulo: "Caja y traslado" },
+  { id: "cerrar", pagina: "ajustes", titulo: "Cerrar" },
+  { id: "editar", pagina: "ajustes", titulo: "Editar" },
+  { id: "borrar", pagina: "ajustes", titulo: "Borrar" },
 ] as const satisfies readonly SeccionCultivo[];
 
 export type IdSeccionCultivo = (typeof SECCIONES_CULTIVO)[number]["id"];
 
-/** Anotaciones del diario que se ven en día a día; el resto, en profundidad. */
-export const ANOTACIONES_EN_DIARIO = 10;
-
 type Marcas = Partial<Record<IdSeccionCultivo, boolean>>;
 
 /**
- * Las secciones que se pintan en un modo, en orden. `presentes` quita las que este cultivo
- * no tiene (p. ej. `cerrar: false` si ya está cerrado); lo que no se nombra, está.
+ * Las secciones que se pintan, en orden. `presentes` quita las que este cultivo no tiene
+ * (p. ej. `cerrar: false` si ya está cerrado); lo que no se nombra, está.
  */
-export function seccionesCultivo(vista: Vista, presentes: Marcas = {}, pagina?: PaginaCultivo): SeccionCultivo[] {
-  return SECCIONES_CULTIVO.filter(
-    (s) => (vista === "profundo" || s.nivel === "diario") && presentes[s.id] !== false && (pagina === undefined || s.pagina === pagina),
-  );
+export function seccionesCultivo(presentes: Marcas = {}, pagina?: PaginaCultivo): SeccionCultivo[] {
+  return SECCIONES_CULTIVO.filter((s) => presentes[s.id] !== false && (pagina === undefined || s.pagina === pagina));
 }
 
 /** Ruta de una subpágina de un cultivo. */
@@ -116,53 +94,23 @@ export function rutaPaginaCultivo(cultivoId: number, pagina: PaginaCultivo): str
   return `/cultivos/${cultivoId}${PAGINAS_CULTIVO.find((p) => p.id === pagina)!.sufijo}`;
 }
 
-/** Ruta de la subpágina en la que está una sección (sin el ancla ni el modo). */
+/** Ruta de la subpágina en la que está una sección (sin el ancla). */
 export function rutaSeccionCultivo(cultivoId: number, id: IdSeccionCultivo): string {
   return rutaPaginaCultivo(cultivoId, SECCIONES_CULTIVO.find((s) => s.id === id)!.pagina);
 }
 
-export interface PaginaCultivoConSecciones {
-  id: PaginaCultivo;
-  titulo: string;
-  secciones: SeccionCultivo[];
-  /** En ese modo no tiene nada: su pestaña lleva `?vista=profundo`. */
-  soloProfundo: boolean;
+/** Las pestañas de la cabecera de un cultivo, en su orden; no sale la subpágina que se quedaría vacía. */
+export function pestanasCultivo(cultivoId: number, presentes: Marcas = {}): { id: PaginaCultivo; titulo: string; href: string }[] {
+  return PAGINAS_CULTIVO.filter((p) => seccionesCultivo(presentes, p.id).length > 0).map((p) => ({
+    id: p.id,
+    titulo: p.titulo,
+    href: rutaPaginaCultivo(cultivoId, p.id),
+  }));
 }
 
-/** Las subpáginas para las pestañas, en su orden; no sale la que no tendría nada ni en profundidad. */
-export function paginasCultivo(vista: Vista, presentes: Marcas = {}): PaginaCultivoConSecciones[] {
-  return PAGINAS_CULTIVO.filter((p) => seccionesCultivo("profundo", presentes, p.id).length > 0).map((p) => {
-    const secciones = seccionesCultivo(vista, presentes, p.id);
-    return { id: p.id, titulo: p.titulo, secciones, soloProfundo: secciones.length === 0 };
-  });
-}
-
-/**
- * Lo que el día a día deja fuera de un cultivo, para `PieProfundidad`. `completas` marca
- * las secciones de nivel `diario` que en este cultivo ya se ven enteras en día a día (un
- * diario de pocas anotaciones), para no anunciar en el pie algo que no añade nada.
- */
-export function omitidoCultivo(
-  presentes: Marcas = {},
-  completas: Marcas = {},
-  pagina?: PaginaCultivo,
-): { texto: string; ancla: string }[] {
-  return SECCIONES_CULTIVO.filter(
-    (s: SeccionCultivo) =>
-      s.enProfundidad &&
-      (pagina === undefined || s.pagina === pagina) &&
-      presentes[s.id as IdSeccionCultivo] !== false &&
-      !(s.nivel === "diario" && completas[s.id as IdSeccionCultivo]),
-  ).map((s: SeccionCultivo) => ({ texto: s.enProfundidad!, ancla: s.id }));
-}
-
-/**
- * En `/cultivos`, el formulario de alta sale también en día a día cuando no hay ningún
- * cultivo en curso (el estado vacío manda: es lo único que hay que hacer). Si hay alguno,
- * en día a día solo hay un botón que lleva al formulario en profundidad.
- */
-export function altaEnDiario(cultivosEnCurso: number): boolean {
-  return cultivosEnCurso === 0;
+/** Enlace que abre el formulario de anotar de un cultivo en el panel derecho. */
+export function enlaceAnotar(cultivoId: number, tipo?: "cosecha"): string {
+  return enlaceCon(`/cultivos/${cultivoId}`, { panel: "anotar", anotar: tipo });
 }
 
 /** Enlace al asistente para empezar un cultivo (`/cultivos/nuevo`), con la caja ya elegida si se da. */
@@ -171,15 +119,13 @@ export function enlaceAsistente(estacionId?: number): string {
 }
 
 /**
- * Enlace al formulario de alta rápida (`/cultivos#nuevo`), con la estación ya elegida si se da.
- * Fuerza `?vista=profundo` salvo que se sepa que el formulario también se ve en día a día
- * (`enDiario`), para no llevar a un ancla que en ese modo no existe.
+ * Enlace al formulario de alta rápida, que se abre en el panel derecho de `/cultivos`
+ * (`?panel=nuevo`), con la estación ya elegida si se da y, si se da, el cultivo del que sale.
  */
-export function enlaceNuevoCultivo(estacionId?: number, enDiario = false): string {
-  return enlaceVista(
-    "/cultivos",
-    { estacion: estacionId === undefined ? undefined : String(estacionId) },
-    enDiario ? undefined : "profundo",
-    "nuevo",
-  );
+export function enlaceNuevoCultivo(estacionId?: number, origenId?: number): string {
+  return enlaceCon("/cultivos", {
+    panel: "nuevo",
+    estacion: estacionId === undefined ? undefined : String(estacionId),
+    origen: origenId === undefined ? undefined : String(origenId),
+  });
 }

@@ -109,7 +109,7 @@ describe("primerosPasos", () => {
     expect(sensores.enlace.href).toBe("/placas/4");
     const calibracion = pasos.find((p) => p.id === "calibracion")!;
     expect(calibracion.detalle).toContain("«caja1» y «caja2»");
-    expect(calibracion.enlace.href).toBe("/estaciones/3/configuracion?vista=profundo#instalacion");
+    expect(calibracion.enlace.href).toBe("/estaciones/3/configuracion#instalacion");
     expect(textoAvance(pasos)).toBe("1 de 7 hecho");
   });
 

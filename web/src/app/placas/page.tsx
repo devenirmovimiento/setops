@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { listarEstaciones } from "@/lib/estaciones";
 import { leerPlaca } from "@/lib/placas";
-import { vistaDePagina } from "@/lib/vista-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { Ayuda, Vacio } from "../componentes/compartidos";
-import { FranjaVista, PieProfundidad } from "../componentes/vista";
-import { OMITIDO_PLACAS, TarjetaPlaca } from "./piezas";
+import { CabeceraSeccion } from "../componentes/cabecera-seccion";
+import { TarjetaPlaca } from "./piezas";
 
 // Lee la base de datos, el recolector y la caché de la ficha en cada visita.
 export const dynamic = "force-dynamic";
@@ -29,18 +28,14 @@ export default async function Placas({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const vista = await vistaDePagina(await searchParams);
+  await searchParams;
   const placas = await Promise.all(listarEstaciones().map((estacion) => leerPlaca(estacion)));
   const datos = horaDeLosDatos(placas);
 
   return (
     <>
-      <FranjaVista vista={vista} ruta="/placas" />
+      <CabeceraSeccion titulo="Placas" junto={<AutoRefresco segundos={5} datos={datos} zona={zonaHoraria()} />} />
       <section>
-        <div className="titulo-seccion">
-          <h1>Placas</h1>
-          <AutoRefresco segundos={5} datos={datos} zona={zonaHoraria()} />
-        </div>
         <Ayuda>
           El hardware de cada estación: la placa, sus sensores y sus salidas. Cómo se cablea una caja está en{" "}
           <Link href="/cableado">Cableado</Link>.
@@ -59,11 +54,13 @@ export default async function Placas({
         ) : (
           <ul className="estaciones placas">
             {placas.map((p) => (
-              <TarjetaPlaca key={p.estacion.id} datos={p} vista={vista.vista} />
+              <TarjetaPlaca key={p.estacion.id} datos={p} vista="diario" />
             ))}
           </ul>
         )}
-        {placas.length > 0 ? <PieProfundidad vista={vista.vista} omitido={OMITIDO_PLACAS} ruta="/placas" /> : null}
+        {placas.length > 0 ? (
+          <p className="meta">La MAC, la red WiFi, los pines y la salud de cada placa, en su ficha: la pestaña «Placa» de su estación.</p>
+        ) : null}
       </section>
     </>
   );

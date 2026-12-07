@@ -1,0 +1,115 @@
+/* 3. Estructura · La cabecera de cada sección (componentes/cabecera-seccion.tsx): título, botones
+   y pestañas de sus subsecciones, pegada arriba al desplazarse. */
+
+/* Ocupa todo el ancho del contenido (sale del relleno de <main>) para que, pegada arriba,
+   tape lo que pasa por debajo; el fondo es el de la página. */
+.cabecera-seccion {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  /* Una columna que no crece con las pestañas: si no caben, se desplazan ellas. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-3);
+  margin-inline: calc(-1 * var(--espacio-5));
+  padding: var(--espacio-4) var(--espacio-5) 0;
+  background: var(--fondo);
+  border-bottom: 1px solid var(--borde);
+}
+
+body.con-barra .cabecera-seccion {
+  margin-inline: calc(-1 * var(--espacio-7));
+  padding-inline: var(--espacio-7);
+}
+
+/* Enseñada dentro de otra página (el catálogo): no se queda pegada ni sale del ancho de su caja. */
+.cabecera-seccion.no-pegada {
+  position: static;
+}
+
+.cabecera-seccion.no-pegada,
+body.con-barra .cabecera-seccion.no-pegada {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+/* Sin pestañas, un poco de aire bajo el título antes del borde. */
+.cabecera-seccion:not(:has(.pestanas)) {
+  padding-bottom: var(--espacio-4);
+}
+
+.cabecera-seccion-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3) var(--espacio-5);
+}
+
+.cabecera-seccion-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3) var(--espacio-4);
+  min-width: 0;
+}
+
+/* El título, sea h1 o (en un ejemplo) h2/h3, con el tamaño del h1. */
+.cabecera-seccion-titulo > :is(h1, h2, h3) {
+  margin: 0;
+  font-size: var(--letra-grande);
+}
+
+.cabecera-seccion-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.cabecera-seccion-debajo {
+  color: var(--suave);
+  font-size: var(--letra-pequena);
+}
+
+.cabecera-seccion-debajo p {
+  margin: 0;
+}
+
+/* Pestañas: una fila que, si no cabe, se desplaza en horizontal en vez de partirse. La
+   actual, subrayada con el color de la web. */
+.pestanas ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: var(--espacio-2);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.pestanas a {
+  display: block;
+  padding: var(--espacio-3) var(--espacio-4);
+  border-bottom: 3px solid transparent;
+  color: var(--suave);
+  text-decoration: none;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.pestanas a:hover {
+  color: var(--tinta);
+  border-bottom-color: var(--borde-campo);
+}
+
+.pestanas a[aria-current="page"] {
+  color: var(--tinta);
+  font-weight: 700;
+  border-bottom-color: var(--musgo);
+}
+
+/* Un ancla de la página no queda escondida bajo la cabecera pegada. */
+main :target {
+  scroll-margin-top: calc(6 * var(--espacio-6));
+}

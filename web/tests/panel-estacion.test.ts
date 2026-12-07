@@ -1,6 +1,6 @@
-// Panel de una estación en los dos modos (src/lib/secciones-estacion.ts): la lista única de
-// secciones, sus subpáginas y la lista lateral, lo que entra en día a día y en profundidad,
-// los enlaces que conservan el modo y que en día a día no se pregunta nada a la placa.
+// Panel de una estación (src/lib/secciones-estacion.ts): la lista única de secciones, sus
+// subsecciones y las pestañas de la cabecera; lo que va en «Ahora» (el día a día) y lo que
+// lleva la profundidad a las demás subsecciones, y que «Ahora» no pregunta nada a la placa.
 
 import { readFileSync, readdirSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
@@ -19,16 +19,15 @@ import {
   PAGINAS_ESTACION,
   SECCIONES_ESTACION,
   gruposDe,
-  omitidoEnDiario,
-  areaDePagina,
+  nivelDePagina,
   paginaDeSeccion,
-  paginasDe,
+  pestanasEstacion,
   rutaPagina,
+  rutaPlaca,
   rutaSeccion,
   seccionesDe,
   type PaginaEstacion,
 } from "@/lib/secciones-estacion";
-import { COOKIE_VISTA } from "@/lib/vista";
 import { arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
 
 const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, cookies: new Map<string, string>() }));
@@ -51,6 +50,16 @@ vi.mock("next/navigation", async (original) => ({
 
 const ids = (secciones: readonly { id: string }[]) => secciones.map((s) => s.id);
 
+/** Las secciones de cada subsección, tal como las reparte la lista. */
+const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
+  ahora: ["ahora", "pausa", "servicio", "anotar", "cultivo"],
+  historico: ["historico"],
+  diagnostico: ["diagnostico"],
+  mantenimiento: ["mantenimiento", "tareas", "prueba", "firmware"],
+  configuracion: ["consignas", "nombre", "token", "instalacion", "plazas", "quitar"],
+  registro: ["eventos", "arranques", "alertas", "informe"],
+};
+
 describe("lista de secciones", () => {
   it("no repite ningún id y cada sección es de un grupo que existe", () => {
     expect(new Set(ids(SECCIONES_ESTACION)).size).toBe(SECCIONES_ESTACION.length);
@@ -63,82 +72,75 @@ describe("lista de secciones", () => {
     expect(vistos).toEqual(GRUPOS_ESTACION.map((g) => g.id));
   });
 
-  it("día a día: ahora, acciones, cultivo, histórico, mantenimiento y eventos; en profundidad, todas", () => {
-    expect(ids(seccionesDe("diario"))).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo", "historico", "mantenimiento", "tareas", "eventos"]);
-    expect(ids(seccionesDe("profundo"))).toEqual(ids(SECCIONES_ESTACION));
-    expect(gruposDe("diario").map((g) => g.id)).toEqual(["ahora", "acciones", "cultivo", "historico", "mantenimiento", "registro"]);
-    expect(gruposDe("profundo").map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
-  });
-
-  it("el profundo añade y nunca sustituye: lo del día a día es un subconjunto en el mismo orden", () => {
-    const profundo = ids(seccionesDe("profundo"));
-    const diario = ids(seccionesDe("diario"));
-    expect(profundo.filter((id) => diario.includes(id))).toEqual(diario);
-  });
-
-  it("las secciones que la estación no tiene salen de la lista, del índice y del pie", () => {
+  it("sin nada que quitar están todas, y las que la estación no tiene salen de la lista y de su subsección", () => {
+    expect(ids(seccionesDe())).toEqual(ids(SECCIONES_ESTACION));
     const sin = { token: false, pausa: false, anotar: false };
-    expect(ids(seccionesDe("profundo", sin))).not.toContain("token");
-    expect(ids(seccionesDe("diario", sin))).toEqual(["ahora", "servicio", "cultivo", "historico", "mantenimiento", "tareas", "eventos"]);
-    expect(omitidoEnDiario(sin).map((o) => o.ancla)).not.toContain("token");
-    expect(omitidoEnDiario().map((o) => o.ancla)).toContain("token");
+    expect(ids(seccionesDe(sin))).toEqual(ids(SECCIONES_ESTACION).filter((id) => !["token", "pausa", "anotar"].includes(id)));
+    expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "servicio", "cultivo"]);
+    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "nombre", "instalacion", "plazas", "quitar"]);
     // Un grupo que se queda sin secciones no se pinta.
-    expect(gruposDe("diario", { pausa: false, servicio: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
+    expect(gruposDe({ pausa: false, servicio: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
+    expect(gruposDe().map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
   });
 
-  it("el pie nombra todo lo que solo hay en profundidad, con su ancla", () => {
-    const anclas = omitidoEnDiario().map((o) => o.ancla);
-    for (const s of SECCIONES_ESTACION) if (s.nivel === "profundo") expect(anclas, s.id).toContain(s.id);
-    // Y lo que una sección del día a día gana en profundidad.
-    expect(anclas).toEqual(expect.arrayContaining(["ahora", "historico", "eventos"]));
+  it("solo lleva título el grupo que no se llama como su única sección, tenga la estación lo que tenga", () => {
+    const conTitulo = (presentes: Parameters<typeof gruposDe>[0]) => gruposDe(presentes).filter((g) => g.conTitulo).map((g) => g.id);
+    expect(conTitulo({})).toEqual(["acciones", "mantenimiento", "configuracion", "registro", "peligro"]);
+    // «Diagnóstico», «Cultivo» e «Histórico» se llaman como su sección: no repiten el encabezado.
+    expect(conTitulo({ pausa: false, servicio: false, token: false })).toEqual(conTitulo({}));
   });
 
-  it("solo lleva título el grupo que no se llama como su única sección, en los dos modos", () => {
-    const conTitulo = (vista: "diario" | "profundo") => gruposDe(vista).filter((g) => g.conTitulo).map((g) => g.id);
-    expect(conTitulo("profundo")).toEqual(["acciones", "configuracion", "mantenimiento", "registro", "peligro"]);
-    expect(conTitulo("diario")).toEqual(["acciones", "mantenimiento", "registro"]);
-  });
-
-  it("cada grupo va en una subpágina y solo en una; las subpáginas reparten todas las secciones", () => {
+  it("cada grupo va en una subsección y solo en una; las subsecciones reparten todas las secciones", () => {
     const repartidos = PAGINAS_ESTACION.flatMap((p) => p.grupos);
     expect([...repartidos].sort()).toEqual(GRUPOS_ESTACION.map((g) => g.id).sort());
     expect(new Set(repartidos).size).toBe(repartidos.length);
-    expect(PAGINAS_ESTACION.map((p) => [p.id, p.area])).toEqual([
-      ["ahora", "control"],
-      ["historico", "control"],
-      ["mantenimiento", "mantenimiento"],
-      ["configuracion", "mantenimiento"],
-      ["registro", "mantenimiento"],
+    expect(PAGINAS_ESTACION.map((p) => [p.id, p.titulo, p.sufijo])).toEqual([
+      ["ahora", "Ahora", ""],
+      ["historico", "Histórico", "/historico"],
+      ["diagnostico", "Diagnóstico", "/diagnostico"],
+      ["mantenimiento", "Mantenimiento", "/mantenimiento"],
+      ["configuracion", "Configuración", "/configuracion"],
+      ["registro", "Registro", "/registro"],
     ]);
-    // Entre todas pintan lo mismo que la lista entera, cada una lo suyo y en su orden.
-    for (const vista of ["diario", "profundo"] as const) {
-      const porPaginas = PAGINAS_ESTACION.flatMap((p) => gruposDe(vista, {}, p.id).flatMap((g) => ids(g.secciones)));
-      expect([...porPaginas].sort()).toEqual(ids(seccionesDe(vista)).sort());
-    }
+    // Cada una lo suyo y en su orden; entre todas, la lista entera.
+    for (const p of PAGINAS_ESTACION) expect(gruposDe({}, p.id).flatMap((g) => ids(g.secciones)), p.id).toEqual(DE_CADA_PAGINA[p.id]);
+    // «Quitar» va en Configuración, aunque en la lista sea la última.
+    expect(Object.values(DE_CADA_PAGINA).flat().sort()).toEqual(ids(SECCIONES_ESTACION).sort());
     expect(paginaDeSeccion("consignas")).toBe("configuracion");
+    expect(paginaDeSeccion("plazas")).toBe("configuracion");
     expect(paginaDeSeccion("quitar")).toBe("configuracion");
+    expect(paginaDeSeccion("diagnostico")).toBe("diagnostico");
     expect(paginaDeSeccion("firmware")).toBe("mantenimiento");
+    expect(paginaDeSeccion("cultivo")).toBe("ahora");
     expect(rutaPagina(7, "ahora")).toBe("/estaciones/7");
+    expect(rutaPagina(7, "diagnostico")).toBe("/estaciones/7/diagnostico");
     expect(rutaSeccion(7, "eventos")).toBe("/estaciones/7/registro");
+    expect(rutaSeccion(7, "plazas")).toBe("/estaciones/7/configuracion");
+    expect(rutaPlaca(7)).toBe("/placas/7");
   });
 
-  it("las pestañas son las de su mitad: control, o mantenimiento y configuración; en día a día, la configuración solo existe en profundidad", () => {
-    expect(paginasDe("profundo").map((p) => [p.id, p.soloProfundo])).toEqual(PAGINAS_ESTACION.map((p) => [p.id, false]));
-    expect(paginasDe("diario").map((p) => [p.id, p.soloProfundo])).toEqual([
-      ["ahora", false],
-      ["historico", false],
-      ["mantenimiento", false],
-      ["configuracion", true],
-      ["registro", false],
+  it("la primera subsección es la del día a día; las demás llevan la profundidad", () => {
+    expect(PAGINAS_ESTACION.map((p) => [p.id, nivelDePagina(p.id)])).toEqual([
+      ["ahora", "diario"],
+      ["historico", "profundo"],
+      ["diagnostico", "profundo"],
+      ["mantenimiento", "profundo"],
+      ["configuracion", "profundo"],
+      ["registro", "profundo"],
     ]);
-    expect(paginasDe("diario", {}, "control").map((p) => p.id)).toEqual(["ahora", "historico"]);
-    expect(paginasDe("diario", {}, "mantenimiento").map((p) => p.id)).toEqual(["mantenimiento", "configuracion", "registro"]);
-    expect(areaDePagina("historico")).toBe("control");
-    expect(areaDePagina("registro")).toBe("mantenimiento");
-    expect(ids(paginasDe("diario", { anotar: false })[0].secciones)).toEqual(["ahora", "pausa", "servicio", "cultivo"]);
-    // El pie de cada subpágina solo nombra lo suyo.
-    expect(omitidoEnDiario({}, "mantenimiento").map((o) => o.ancla)).toEqual(["prueba", "firmware"]);
-    expect(omitidoEnDiario().every((o) => o.pagina === paginaDeSeccion(o.ancla as never))).toBe(true);
+    expect(EVENTOS_EN_PANEL).toBe(20);
+  });
+
+  it("las pestañas de la estación son sus seis subsecciones y, la última, la ficha de su placa", () => {
+    expect(pestanasEstacion(7)).toEqual([
+      { id: "ahora", titulo: "Ahora", href: "/estaciones/7" },
+      { id: "historico", titulo: "Histórico", href: "/estaciones/7/historico" },
+      { id: "diagnostico", titulo: "Diagnóstico", href: "/estaciones/7/diagnostico" },
+      { id: "mantenimiento", titulo: "Mantenimiento", href: "/estaciones/7/mantenimiento" },
+      { id: "configuracion", titulo: "Configuración", href: "/estaciones/7/configuracion" },
+      { id: "registro", titulo: "Registro", href: "/estaciones/7/registro" },
+      { id: "placa", titulo: "Placa", href: "/placas/7" },
+    ]);
   });
 
   it("todo <section id> (o <Seccion id>) del panel y de sus bloques está en la lista, y toda la lista tiene su sección", () => {
@@ -188,7 +190,7 @@ describe("panel contra el simulador", () => {
     limpiarGlobales();
   });
 
-  /** Una subpágina del panel (la primera, si no se dice otra). */
+  /** Una subsección del panel (la primera, si no se dice otra). */
   async function panel(parametros: Record<string, string | string[]> = {}, pagina: PaginaEstacion = "ahora"): Promise<string> {
     const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
     const nodo = (await PanelEstacion({
@@ -199,16 +201,12 @@ describe("panel contra el simulador", () => {
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
 
-  /** Todas las subpáginas, una detrás de otra: lo que antes era la página entera. */
+  /** Todas las subsecciones, una detrás de otra: lo que antes era la página entera. */
   async function entero(parametros: Record<string, string | string[]> = {}): Promise<string> {
     let html = "";
     for (const p of PAGINAS_ESTACION) html += await panel(parametros, p.id);
     return html;
   }
-
-  /** Las secciones de cada subpágina en un modo, para comparar con lo pintado. */
-  const esperadas = (vista: "diario" | "profundo", presentes: Parameters<typeof gruposDe>[1], pagina: PaginaEstacion) =>
-    gruposDe(vista, presentes, pagina).flatMap((g) => ids(g.secciones));
 
   const secciones = (html: string) => [...html.matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
   const graficas = (html: string) => html.match(/<figure class="grafica [^"]*"/g) ?? [];
@@ -227,103 +225,137 @@ describe("panel contra el simulador", () => {
     return cultivo;
   }
 
-  it("día a día (sin cookie): pausa, cultivo, tres gráficas y 5 eventos; nada de configuración ni selector", async () => {
+  it("Ahora: el estado, las acciones y el cultivo; ni gráficas, ni eventos, ni configuración", async () => {
     const cultivo = sembrar();
-    const html = await entero();
-    expect(secciones(html)).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo", "historico", "mantenimiento", "tareas", "eventos"]);
-    expect(secciones(await panel({}, "mantenimiento"))).toEqual(["mantenimiento", "tareas"]);
-    // Cada cosa en su subpágina.
-    expect(secciones(await panel())).toEqual(["ahora", "pausa", "servicio", "anotar", "cultivo"]);
-    expect(secciones(await panel({}, "historico"))).toEqual(["historico"]);
-    expect(secciones(await panel({}, "registro"))).toEqual(["eventos"]);
+    const html = await panel();
+    expect(secciones(html)).toEqual(DE_CADA_PAGINA.ahora);
     expect(html).toContain("<h1>caja1</h1>");
     expect(html).toContain('<dl class="medidas">');
     expect(html).toContain('<ul class="actuadores">');
-    // Acciones: pausar sin el párrafo que lo explica, el interruptor de servicio y «Anotar».
+    // Acciones: pausar sin el párrafo que lo explica, el interruptor de servicio y «Anotar»,
+    // que abre el panel de anotar del cultivo.
     expect(html).toContain(">Pausar 10 min</button>");
     expect(html).not.toContain("Para cosechar o limpiar");
     expect(html).toContain(">Poner fuera de servicio…</button>");
     expect(html).not.toContain("Si la caja está montada pero no la usas");
-    expect(html).toContain(`<a class="boton" href="/cultivos/${cultivo.id}#anotar">Anotar</a>`);
+    expect(html).toContain(`<a class="boton" href="/cultivos/${cultivo.id}?panel=anotar">Anotar</a>`);
     // Cultivo: nombre, día y cosecha.
     expect(html).toContain('data-cultivo="Gírgola de prueba"');
     expect(html).toMatch(/Día 1 · [^<]*120 g/);
     const fases = (/<p class="meta" data-linea-de-tiempo="true">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "").replace(/<[^>]+>/g, "");
     expect(fases).toMatch(/^Fase: Incubación, día \d de 5[^.]*\. Siguiente: Fructificación, el \d/);
 
-    expect(graficas(html)).toHaveLength(3);
-    expect(html).not.toContain("Déficit de presión de vapor");
+    // Lo demás, en sus subsecciones.
+    expect(graficas(html)).toHaveLength(0);
     expect(html).not.toContain('class="rangos"');
     expect(html).not.toContain("exportar.csv");
-    expect(eventosPintados(html)).toHaveLength(EVENTOS_EN_PANEL.diario);
-    expect(html).not.toContain(`/estaciones/${estacion.id}/eventos`);
-    for (const id of ["consignas", "instalacion", "firmware", "nombre", "prueba", "alertas", "quitar", "token"]) {
+    expect(eventosPintados(html)).toHaveLength(0);
+    for (const id of ["historico", "diagnostico", "consignas", "instalacion", "firmware", "nombre", "prueba", "alertas", "quitar", "token", "plazas", "eventos"]) {
       expect(html, id).not.toContain(`id="${id}"`);
     }
-    // Ni identidad, ni derivadas, ni diagnóstico, ni índice.
+    // Ni identidad, ni derivadas, ni diagnóstico, ni nada del modo de antes.
     expect(html).not.toContain(estacion.mac);
     expect(html).not.toContain("<dt>VPD<");
     expect(html).not.toContain("En marcha desde hace");
-    expect(html).not.toContain("franja-vista");
-    // La configuración, en día a día, solo dice que está en profundidad.
-    for (const p of ["configuracion"] as const) {
-      const vacia = await panel({}, p);
-      expect(secciones(vacia)).toEqual([]);
-      expect(vacia).toContain("data-solo-profundo");
-      expect(vacia).toContain(`href="${rutaPagina(estacion.id, p)}?vista=profundo"`);
-    }
+    expect(html).not.toContain("pie-profundidad");
+    expect(html).not.toContain("vista=");
   });
 
-  it("las pestañas llevan a las subpáginas de su mitad y marcan la actual; un enlace lleva a la otra mitad", async () => {
-    const pestanas = (html: string) => /<nav class="nav-lateral"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
-    const enlaces = (html: string) =>
-      [...pestanas(html).matchAll(/<li data-pagina="([^"]+)"><a([^>]*)>([^<]+)<\/a>/g)].map((m) => ({
+  it("cada subsección pinta las suyas, en el orden de la lista", async () => {
+    sembrar();
+    guardarToken(estacion.id, "un-token-cualquiera", db);
+    for (const p of PAGINAS_ESTACION) expect(secciones(await panel({}, p.id)), p.id).toEqual(DE_CADA_PAGINA[p.id]);
+  });
+
+  it("las pestañas de la cabecera son las 7, de Ahora a Placa, con la actual marcada y sus vecinas para ← y →", async () => {
+    const pestanas = (html: string) => {
+      const nav = /<header class="cabecera-seccion cabecera-estacion"[\s\S]*?<nav class="pestanas" aria-label="Subsecciones de la estación" data-pestanas="true">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+      return [...nav.matchAll(/<li data-pestana="([^"]+)"><a([^>]*)>([^<]+)<\/a>/g)].map((m) => ({
         id: m[1],
         href: /href="([^"]+)"/.exec(m[2])?.[1],
         actual: m[2].includes('aria-current="page"'),
+        anterior: m[2].includes("data-pestana-anterior"),
+        siguiente: m[2].includes("data-pestana-siguiente"),
         titulo: m[3],
       }));
-    const otra = (html: string) => /<a[^>]*class="enlace-area"[^>]*>/.exec(html)?.[0] ?? "";
+    };
     const base = `/estaciones/${estacion.id}`;
-
-    // Control: Ahora e Histórico, y el enlace a mantenimiento y configuración.
-    const ahora = await panel();
-    expect(enlaces(ahora).map((e) => [e.titulo, e.href])).toEqual([
-      ["Ahora", base],
-      ["Histórico", `${base}/historico`],
-    ]);
-    expect(enlaces(ahora).filter((e) => e.actual).map((e) => e.id)).toEqual(["ahora"]);
-    expect(ahora).toContain('data-area="control"');
-    expect(otra(ahora)).toContain(`href="${base}/mantenimiento?vista=profundo"`);
-    expect(otra(ahora)).toContain('data-otra-area="mantenimiento"');
-
-    // Mantenimiento y configuración: sus tres subpáginas; en día a día la configuración se abre en profundidad.
-    const registro = await panel({}, "registro");
-    expect(enlaces(registro).map((e) => [e.titulo, e.href])).toEqual([
-      ["Mantenimiento", `${base}/mantenimiento`],
-      ["Configuración", `${base}/configuracion?vista=profundo`],
-      ["Registro", `${base}/registro`],
-    ]);
-    expect(enlaces(registro).filter((e) => e.actual).map((e) => e.id)).toEqual(["registro"]);
-    expect(registro).toContain('data-area="mantenimiento"');
-    expect(otra(registro)).toContain(`href="${base}"`);
-
-    // Con ?vista=profundo en la URL, todos los enlaces lo conservan.
-    const profundo = await panel({ vista: "profundo" }, "mantenimiento");
-    expect(enlaces(profundo).map((e) => e.href)).toEqual(
-      ["/mantenimiento", "/configuracion", "/registro"].map((s) => `${base}${s}?vista=profundo`),
-    );
-    expect(otra(profundo)).toContain(`href="${base}?vista=profundo"`);
-    // Y con el modo en la cookie, ninguno lo necesita.
-    compartida.cookies.set(COOKIE_VISTA, "profundo");
-    expect(enlaces(await panel({}, "historico")).map((e) => e.href)).toEqual([base, `${base}/historico`]);
+    const orden = ["ahora", "historico", "diagnostico", "mantenimiento", "configuracion", "registro", "placa"];
+    for (const [i, p] of PAGINAS_ESTACION.entries()) {
+      const html = await panel({}, p.id);
+      const todas = pestanas(html);
+      expect(todas.map((t) => [t.titulo, t.href]), p.id).toEqual([
+        ["Ahora", base],
+        ["Histórico", `${base}/historico`],
+        ["Diagnóstico", `${base}/diagnostico`],
+        ["Mantenimiento", `${base}/mantenimiento`],
+        ["Configuración", `${base}/configuracion`],
+        ["Registro", `${base}/registro`],
+        ["Placa", `/placas/${estacion.id}`],
+      ]);
+      expect(todas.filter((t) => t.actual).map((t) => t.id), p.id).toEqual([p.id]);
+      expect(todas.filter((t) => t.anterior).map((t) => t.id), p.id).toEqual(i > 0 ? [orden[i - 1]] : []);
+      expect(todas.filter((t) => t.siguiente).map((t) => t.id), p.id).toEqual([orden[i + 1]]);
+      expect(html).toContain(`data-pagina="${p.id}"`);
+      // Ni la navegación lateral ni las dos mitades de antes.
+      expect(html).not.toContain("nav-lateral");
+      expect(html).not.toContain("enlace-area");
+      expect(html).not.toContain("data-area=");
+    }
   });
 
-  it("desde el control, el panel derecho abre una sección de configuración o de mantenimiento sin salir", async () => {
+  it("Diagnóstico: la identidad de la placa, las medidas derivadas y el pie de diagnóstico", async () => {
+    const html = await panel({}, "diagnostico");
+    expect(secciones(html)).toEqual(["diagnostico"]);
+    expect(html).toMatch(
+      /<nav class="migas"[^>]*><ol><li><a href="\/estaciones">Estaciones<\/a><\/li><li><a href="\/estaciones\/\d+">caja1<\/a><\/li><li><span aria-current="page">Diagnóstico<\/span><\/li><\/ol><\/nav>/,
+    );
+    const diagnostico = /<section id="diagnostico"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    expect(diagnostico).toContain("<h2>Diagnóstico</h2>");
+    // Identidad: dirección, MAC, firmware y origen.
+    const identidad = /<p class="meta" data-identidad="true">([\s\S]*?)<\/p>/.exec(diagnostico)?.[1] ?? "";
+    expect(identidad).toBe(`${estacion.direccion} · ${estacion.mac} · firmware ${sim.estacion.info().version} · alta manual`);
+    // La tarjeta de estado entera: VPD, punto de rocío y el pie con el diagnóstico.
+    expect(diagnostico).toContain("<dt>VPD<");
+    expect(diagnostico).toContain("Punto de rocío");
+    expect(diagnostico).toContain("En marcha desde hace");
+    expect(diagnostico).toContain(`href="/placas/${estacion.id}"`);
+    // Ni gráficas, ni el panel derecho, ni peticiones a la placa.
+    expect(graficas(html)).toHaveLength(0);
+    expect(html).not.toContain("data-botones-panel");
+    expect(await panel({ panel: "consignas" }, "diagnostico")).not.toContain('class="panel-derecho"');
+    expect(peticiones.filter((p) => p.includes("/api/ajustes"))).toEqual([]);
+    const { generateMetadata } = await import("@/app/estaciones/[id]/diagnostico/page");
+    expect(await generateMetadata({ params: Promise.resolve({ id: String(estacion.id) }) })).toEqual({ title: "Diagnóstico · caja1 · Estaciones" });
+  });
+
+  it("Histórico: siempre con el selector de rango, cuatro gráficas con el VPD, la actividad y el CSV", async () => {
+    const html = await panel({}, "historico");
+    expect(secciones(html)).toEqual(["historico"]);
+    expect(graficas(html)).toHaveLength(4);
+    expect(html).toContain("Déficit de presión de vapor");
+    expect(html).toContain('<div class="bloque-actividad-estacion" id="actividad">');
+    expect(html).toContain(`href="/estaciones/${estacion.id}/exportar.csv"`);
+    const rangos = (h: string) => [...(/<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? "").matchAll(/<a([^>]*)>/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+    const base = `/estaciones/${estacion.id}/historico`;
+    expect(rangos(html).map((a) => /href="([^"]+)"/.exec(a)?.[1])).toEqual([base, ...["7d", "30d", "90d", "1a"].map((r) => `${base}?rango=${r}`)]);
+    expect(rangos(html).filter((a) => a.includes('aria-current="page"')).map((a) => /href="([^"]+)"/.exec(a)?.[1])).toEqual([base]);
+    // El rango elegido se marca y los enlaces no llevan nada más.
+    const siete = await panel({ rango: "7d" }, "historico");
+    expect(rangos(siete).filter((a) => a.includes('aria-current="page"')).map((a) => /href="([^"]+)"/.exec(a)?.[1])).toEqual([`${base}?rango=7d`]);
+    expect(siete).not.toContain("vista=");
+    // Un rango que no existe vale como 24 h.
+    expect(rangos(await panel({ rango: "2y" }, "historico")).filter((a) => a.includes('aria-current="page"'))).toHaveLength(1);
+  });
+
+  it("desde Ahora e Histórico, el panel derecho abre una sección de configuración o de mantenimiento sin salir", async () => {
     const base = `/estaciones/${estacion.id}`;
     const ahora = await panel();
-    const botones = /<span class="botones-panel"[^>]*>([\s\S]*?)<\/span>/.exec(ahora)?.[1] ?? "";
+    // Los botones van en las acciones de la cabecera.
+    const acciones = /<div class="cabecera-seccion-acciones">([\s\S]*?)<\/div>/.exec(ahora)?.[1] ?? "";
+    const botones = /<span class="botones-panel"[^>]*>([\s\S]*?)<\/span>/.exec(acciones)?.[1] ?? "";
     expect([...botones.matchAll(/href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[2], m[1]])).toEqual([
+      // En el orden de BOTONES_DE_PANEL: primero lo que más se cambia.
       ["Consignas", `${base}?panel=consignas`],
       ["Instalación", `${base}?panel=instalacion`],
       ["Mantenimiento", `${base}?panel=mantenimiento`],
@@ -335,21 +367,30 @@ describe("panel contra el simulador", () => {
     expect(conPanel).toMatch(/<aside class="panel-derecho"[^>]*data-panel="consignas"/);
     expect(lateral).toContain('<section id="consignas"');
     expect(lateral).toContain(">caja1</p>");
-    // Cerrar vuelve a la misma subpágina, sin el parámetro; la página sigue debajo.
+    // Cerrar vuelve a la misma subsección, sin el parámetro; la página sigue debajo.
     expect(lateral).toMatch(new RegExp(`href="${base}"[^>]*data-cierra-panel|data-cierra-panel[^>]*href="${base}"`));
     expect(secciones(conPanel)).toEqual(["ahora", "pausa", "servicio", "cultivo", "consignas"]);
     // También desde el histórico, conservando su rango.
-    const enHistorico = await panel({ panel: "mantenimiento", rango: "7d", vista: "profundo" }, "historico");
+    const enHistorico = await panel({ panel: "mantenimiento", rango: "7d" }, "historico");
     expect(enHistorico).toMatch(/<aside class="panel-derecho"[^>]*data-panel="mantenimiento"/);
+    expect(enHistorico).toContain("data-botones-panel");
     const cerrar = (/<a[^>]*data-cierra-panel[^>]*>/.exec(enHistorico)?.[0] ?? "").replace(/&amp;/g, "&");
-    expect(cerrar).toMatch(/href="\/estaciones\/\d+\/historico\?(?:vista=profundo&rango=7d|rango=7d&vista=profundo)"/);
+    expect(cerrar).toContain(`href="${base}/historico?rango=7d"`);
+    // Los demás que se pueden abrir, por su enlace.
+    for (const p of ["prueba", "firmware", "nombre"]) {
+      expect(await panel({ panel: p }), p).toMatch(new RegExp(`<aside class="panel-derecho"[^>]*data-panel="${p}"`));
+    }
 
-    // Lo que no es una sección que se pueda abrir, o no es del control, no abre nada.
-    for (const p of ["quitar", "eventos", "ahora", "no-existe", "token"]) {
+    // Lo que no es una sección que se pueda abrir, o no la tiene la estación, no abre nada.
+    for (const p of ["quitar", "eventos", "ahora", "plazas", "no-existe", "token"]) {
       expect(await panel({ panel: p }), p).not.toContain('class="panel-derecho"');
     }
-    expect(await panel({ panel: "consignas" }, "registro")).not.toContain('class="panel-derecho"');
-    expect(await panel({}, "registro")).not.toContain("data-botones-panel");
+    // Y en las demás subsecciones no hay panel ni botones.
+    for (const p of ["diagnostico", "mantenimiento", "configuracion", "registro"] as const) {
+      const html = await panel({ panel: "consignas" }, p);
+      expect(html, p).not.toContain('class="panel-derecho"');
+      expect(html, p).not.toContain("data-botones-panel");
+    }
   });
 
   it("las anclas de cuando el panel era una sola página llevan a su subpágina", async () => {
@@ -364,46 +405,30 @@ describe("panel contra el simulador", () => {
       firmware: `/estaciones/${estacion.id}/mantenimiento`,
       historico: `/estaciones/${estacion.id}/historico`,
       eventos: `/estaciones/${estacion.id}/registro`,
+      diagnostico: `/estaciones/${estacion.id}/diagnostico`,
+      plazas: `/estaciones/${estacion.id}/configuracion`,
     });
     expect(destinos).not.toHaveProperty("cultivo");
     expect(destinos).not.toHaveProperty("pausa");
   });
 
-  it("día a día: el pie de cada subpágina enlaza a lo suyo de profundidad con ?vista=profundo#<id>", async () => {
-    const todos: string[] = [];
-    for (const p of PAGINAS_ESTACION) {
-      const html = await panel({}, p.id);
-      const pie = /<p class="pie-profundidad"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "";
-      const enlaces = [...pie.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-      // Sin cultivo ni token, esas dos no cuentan.
-      expect(enlaces, p.id).toEqual(
-        omitidoEnDiario({ token: false }, p.id).map((o) => `${rutaPagina(estacion.id, p.id)}?vista=profundo#${o.ancla}`),
-      );
-      todos.push(...enlaces);
-    }
-    expect(todos).toContain(`/estaciones/${estacion.id}/configuracion?vista=profundo#consignas`);
-    expect(todos).not.toContain(`/estaciones/${estacion.id}/configuracion?vista=profundo#token`);
-    expect(todos).toHaveLength(omitidoEnDiario({ token: false }).length);
-    expect(secciones(await panel())).not.toContain("anotar");
-  });
-
-  it("en profundidad, los últimos arranques de la placa, del más nuevo al más viejo", async () => {
+  it("Registro: los últimos arranques de la placa, del más nuevo al más viejo", async () => {
     sim.estacion.paso(7200);
     sim.estacion.reiniciar("perro_guardian");
-    let html = await panel({ vista: "profundo" }, "registro");
+    let html = await panel({}, "registro");
     expect(secciones(html)).toContain("arranques");
     await recolector().registrosLeidos();
-    html = await panel({ vista: "profundo" }, "registro");
+    html = await panel({}, "registro");
     const tabla = /<table data-arranques[^>]*>([\s\S]*?)<\/table>/.exec(html)?.[1] ?? "";
     expect([...tabla.matchAll(/data-arranque="(\d+)"/g)].map((m) => m[1])).toEqual(["2", "1"]);
     expect(tabla).toContain("perro guardián (el firmware se colgó)");
     expect(tabla).toContain("en marcha");
     expect(tabla).toContain("2 h o más");
-    // En día a día no sale.
-    expect(secciones(await panel({}, "registro"))).not.toContain("arranques");
+    // Solo en su subsección.
+    expect(secciones(await panel())).not.toContain("arranques");
   });
 
-  it("con dos cultivos en la caja los lista los dos, dice cuál manda y, en profundidad, deja cambiar las plazas", async () => {
+  it("con dos cultivos en la caja Ahora los lista los dos y dice cuál manda; las plazas se cambian en Configuración", async () => {
     const ahora = Math.floor(Date.now() / 1000);
     crearCultivo(estacion.id, { nombre: "Bloque A", inicio: ahora - 3 * 86_400 }, db);
     const uno = await panel();
@@ -411,18 +436,20 @@ describe("panel contra el simulador", () => {
     expect(cultivo(uno)).toContain('data-cultivo="Bloque A"');
     expect(cultivo(uno)).not.toContain("data-manda");
     expect(cultivo(uno)).toContain("Queda una plaza libre");
-    expect(cultivo(uno)).not.toContain('data-formulario="plazas"');
+    expect(uno).not.toContain('data-formulario="plazas"');
 
     crearCultivo(estacion.id, { nombre: "Bloque B", inicio: ahora - 86_400 }, db);
-    const dos = cultivo(await panel({ vista: "profundo" }));
+    const dos = cultivo(await panel());
     expect(dos).toContain("data-comparten-caja");
     expect([...dos.matchAll(/data-cultivo="([^"]+)"/g)].map((m) => m[1])).toEqual(["Bloque A", "Bloque B"]);
     expect((dos.match(/data-manda/g) ?? []).length).toBe(1);
     expect(dos).toContain("sus 2 plazas ocupadas");
-    expect(dos).toContain('data-formulario="plazas"');
+    expect(dos).not.toContain('data-formulario="plazas"');
+    const plazas = /<section[^>]*\sid="plazas"[^>]*>([\s\S]*?)<\/section>/.exec(await panel({}, "configuracion"))?.[1] ?? "";
+    expect(plazas).toContain('data-formulario="plazas"');
   });
 
-  it("día a día no hace ninguna petición a la placa; en profundidad, solo la lectura de ajustes", async () => {
+  it("Ahora no hace ninguna petición a la placa; de las demás subsecciones, solo Configuración lee los ajustes", async () => {
     // El primer sondeo es del recolector (aquí no hay sondeo periódico en marcha), no del panel.
     await panel();
     // Ese primer sondeo lee además el registro de arranques, en segundo plano.
@@ -430,37 +457,32 @@ describe("panel contra el simulador", () => {
     expect(peticiones.filter((p) => p.includes("/api/ajustes"))).toEqual([]);
     peticiones.length = 0;
 
-    await entero();
+    await panel();
     await panel({ rango: "7d" }, "historico");
+    for (const p of PAGINAS_ESTACION) if (p.id !== "configuracion") await panel({}, p.id);
     expect(peticiones).toEqual([]);
-
-    // En profundidad, solo la subpágina de configuración y solo los ajustes.
-    for (const p of PAGINAS_ESTACION) if (p.id !== "configuracion") await panel({ vista: "profundo" }, p.id);
-    expect(peticiones).toEqual([]);
-    await panel({ vista: "profundo" }, "configuracion");
+    await panel({}, "configuracion");
     expect(peticiones).toEqual(["GET /api/ajustes"]);
   });
 
-  it("día a día no consulta las alertas resueltas", async () => {
+  it("solo Registro consulta las alertas resueltas", async () => {
     const alertas = await import("@/lib/alertas");
     const espia = vi.spyOn(alertas, "alertasResueltas");
     try {
-      await entero();
+      for (const p of PAGINAS_ESTACION) if (p.id !== "registro") await panel({}, p.id);
       expect(espia).not.toHaveBeenCalled();
+      await panel({}, "registro");
+      expect(espia).toHaveBeenCalled();
     } finally {
       espia.mockRestore();
     }
   });
 
-  it("en profundidad: todas las secciones en el orden de la lista, cuatro gráficas, 20 eventos y el índice", async () => {
+  it("entre todas las subsecciones: todas las secciones, cuatro gráficas, 20 eventos en Registro y los grupos con su título", async () => {
     sembrar();
     guardarToken(estacion.id, "un-token-cualquiera", db);
-    const html = await entero({ vista: "profundo" });
-    expect([...secciones(html)].sort()).toEqual(ids(SECCIONES_ESTACION).sort());
-    // Cada subpágina, las suyas y en el orden de la lista.
-    for (const p of PAGINAS_ESTACION) {
-      expect(secciones(await panel({ vista: "profundo" }, p.id)), p.id).toEqual(esperadas("profundo", {}, p.id));
-    }
+    const html = await entero();
+    expect(secciones(html)).toEqual(Object.values(DE_CADA_PAGINA).flat());
     expect(graficas(html)).toHaveLength(4);
     expect(html).toContain('<nav class="rangos" aria-label="Periodo">');
     expect(html).toContain("exportar.csv");
@@ -468,14 +490,15 @@ describe("panel contra el simulador", () => {
     expect(html).toContain(`${estacion.direccion} · ${estacion.mac} · firmware`);
     expect(html).toContain("<dt>VPD<");
     expect(html).toContain("En marcha desde hace");
-    expect(html).toContain("Para cosechar o limpiar");
-    expect(eventosPintados(html)).toHaveLength(EVENTOS_EN_PANEL.profundo);
-    expect(html).toMatch(new RegExp(`<a href="/estaciones/${estacion.id}/eventos">Ver los 3\\d eventos</a>`));
+    const registro = await panel({}, "registro");
+    expect(eventosPintados(registro)).toHaveLength(EVENTOS_EN_PANEL);
+    expect(eventosPintados(html)).toHaveLength(EVENTOS_EN_PANEL);
+    expect(registro).toMatch(new RegExp(`<a href="/estaciones/${estacion.id}/eventos">Ver los 3\\d eventos</a>`));
     expect(html).toContain("Ahora no hay ninguna alerta activa en esta estación.");
     expect(html).not.toContain("pie-profundidad");
     expect(html).not.toContain("un-token-cualquiera");
 
-    // Los grupos, cada uno en su subpágina, con su título donde lo llevan.
+    // Los grupos, cada uno en su subsección, con su título donde lo llevan.
     expect([...html.matchAll(/<div class="grupo-estacion" data-grupo="([^"]+)"/g)].map((m) => m[1])).toEqual(
       PAGINAS_ESTACION.flatMap((p) => GRUPOS_ESTACION.filter((g) => p.grupos.includes(g.id)).map((g) => g.id)),
     );
@@ -486,48 +509,17 @@ describe("panel contra el simulador", () => {
       "Zona de peligro",
       "Registro",
     ]);
-    // «Quitar» está aquí, en la zona de peligro.
+    // «Quitar» está en Configuración, en la zona de peligro.
     const quitar = /<section id="quitar">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     expect(quitar).toContain(`href="/estaciones/${estacion.id}/quitar"`);
   });
 
-  it("sin token que pedir ni guardado, ni la sección ni su entrada en el índice", async () => {
-    const html = await entero({ vista: "profundo" });
-    expect([...secciones(html)].sort()).toEqual(ids(seccionesDe("profundo", { token: false, anotar: false })).sort());
-    expect(secciones(await panel({ vista: "profundo" }, "configuracion"))).toEqual(
-      esperadas("profundo", { token: false }, "configuracion"),
-    );
+  it("sin token que pedir ni guardado, ni la sección ni un enlace a ella", async () => {
+    const html = await entero();
+    expect([...secciones(html)].sort()).toEqual(ids(seccionesDe({ token: false, anotar: false })).sort());
+    expect(secciones(await panel({}, "configuracion"))).toEqual(DE_CADA_PAGINA.configuracion.filter((id) => id !== "token"));
     expect(html).not.toContain('href="#token"');
     expect(html).not.toContain('href="#anotar"');
-  });
-
-  it("los enlaces de rango conservan ?vista= y la franja conserva el rango", async () => {
-    const html = await panel({ rango: "7d", vista: "profundo" }, "historico");
-    const rangos = /<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
-    const enlaces = [...rangos.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
-    expect(enlaces).toHaveLength(5);
-    for (const e of enlaces) expect(e).toMatch(new RegExp(`^/estaciones/${estacion.id}/historico\\?rango=\\w+&vista=profundo$`));
-    expect(rangos).toMatch(/<a[^>]*aria-current="page"[^>]*href="[^"]*rango=7d[^"]*"|<a[^>]*href="[^"]*rango=7d[^"]*"[^>]*aria-current="page"/);
-    expect(html).toContain(`<a href="/estaciones/${estacion.id}/historico?rango=7d">Volver a la vista día a día</a>`);
-
-    // Con el modo guardado en la cookie no hay `?vista=` que conservar.
-    compartida.cookies.set(COOKIE_VISTA, "profundo");
-    const conCookie = await panel({ rango: "7d" }, "historico");
-    expect(conCookie).toContain(`href="/estaciones/${estacion.id}/historico?rango=30d"`);
-    expect(conCookie).not.toContain("franja-vista");
-    // Y el día a día de la URL manda sobre la cookie: 24 h fijas, sin selector.
-    const diario = await panel({ rango: "7d", vista: "diario" }, "historico");
-    expect(diario).not.toContain('class="rangos"');
-    expect(graficas(diario)).toHaveLength(3);
-  });
-
-  it("el profundo añade sin quitar: las secciones del día a día siguen, en el mismo orden", async () => {
-    sembrar();
-    for (const p of PAGINAS_ESTACION) {
-      const diario = secciones(await panel({}, p.id));
-      const profundo = secciones(await panel({ vista: "profundo" }, p.id));
-      expect(profundo.filter((id) => diario.includes(id)), p.id).toEqual(diario);
-    }
   });
 
   it("migas «Estaciones › caja1» y título de pestaña con el nombre, también en eventos y quitar", async () => {

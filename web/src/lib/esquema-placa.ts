@@ -20,7 +20,7 @@ import { NOTA_CRUCES, NOTA_SERIGRAFIA, esquemaSvgDe, type EstadoComponente, type
 import { tablaDe, type FilaConexion } from "@/lib/cableado/tabla";
 import { direccionesDesconocidas, type DatosPlaca, type FilaSalida, type FilaSensor } from "@/lib/placas";
 import { rutaSeccion } from "@/lib/secciones-estacion";
-import { enlaceVista } from "@/lib/vista";
+import { enlaceCon } from "@/lib/vista";
 
 /** Dónde se lee la documentación del repositorio: la web no la lleva dentro. */
 const URL_DOCS = "https://github.com/devenirmovimiento/setops/blob/main/docs";
@@ -200,7 +200,7 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
   const hardware = (ancla: string, texto: string) => ({ texto, href: `${URL_DOCS}/hardware.md#${ancla}` });
   const prueba = {
     texto: "Probar las salidas",
-    href: enlaceVista(rutaSeccion(datos.estacion.id, "prueba"), {}, "profundo", "prueba"),
+    href: enlaceCon(rutaSeccion(datos.estacion.id, "prueba"), {}, "prueba"),
   };
 
   for (const f of datos.enVivo ? (datos.vivo.estado?.fallos ?? []) : []) {
