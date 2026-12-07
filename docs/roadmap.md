@@ -193,6 +193,24 @@ Añadida el 2026-12-07.
 - [x] «Empezar un cultivo», «Anotar» y la configuración de las gráficas, en el panel derecho
 - [ ] Arrastrar para reordenar la barra también con el dedo (hoy, ratón y teclado)
 
+## Composición de las estaciones
+
+Añadida el 2026-12-07. Cada estación se arma con las piezas que haya y crece con el tiempo.
+
+- [x] Qué conmuta cada salida (MOSFET, relé, SSR), aparte de su polaridad; un relé nunca recibe PWM
+- [x] Pines de cada salida y sensor guardados en la placa, sin recompilar
+- [x] Varias salidas por función (atomizadores, ventiladores, calentadores), cada una con sus salvaguardas
+- [x] Luz con horario (la hora la pone la web), recirculación interior y bomba de rellenado con enclavamiento
+- [x] Subsección «Composición» con historial de cambios y catálogo de piezas
+- [x] Instrucciones de armado por estación y configurador en `/cableado`, con el preajuste KY-019
+- [x] Histórico, actividad y alertas de las salidas añadidas
+- [ ] Conservar la hora tras un reinicio por software (hoy la luz espera a que la web la ponga)
+- [ ] Potencia propia por ventilador y brillo de la luz por PWM
+- [ ] Sensores de otros modelos (SHT31, SCD41, BME280)
+- [ ] Llevar a la placa el cambio de consignas del ciclo día y noche
+- [ ] Varias bombas o varios depósitos
+- [ ] Comprobar en las cajas reales el GPIO 14 al arrancar y el umbral del KY-019 con 3,3 V
+
 ## Fuera de las olas
 
 - [ ] Idea: llevar el horario del ciclo día y noche a la placa, para que siga cambiando de tramo con la web parada (hoy vive en la web)
@@ -226,7 +244,6 @@ Depende del servidor donde corra la web, no del código.
 |---|---|
 | MQTT y cualquier flujo iniciado por la placa | La red de las estaciones no puede iniciar conexiones: siempre es la web la que llama |
 | Control PID | Los actuadores son todo o nada y el proceso es lento: basta la histéresis |
-| Control de luz | No hay hardware para ello |
 | Notificaciones push del navegador | Exigen HTTPS y la web se sirve por HTTP en la red privada |
 | Internacionalización (i18n) | El proyecto es en español |
 | Cámara y fotos automáticas (timelapse con ESP32-CAM) | No hay hardware para ello; las fotos se suben a mano al diario |

@@ -190,8 +190,11 @@ Reglas:
 - El TXT de mDNS no pasa de 255 bytes: las capacidades que no caben (hoy desde
   `salidas_extra`) solo salen en `/api/info`.
 - El simulador de la web (`web/simulador/`) solo anuncia las que implementa: hoy todas
-  las de esta tabla salvo `composicion_pines`, `salidas_extra`, `hora`, `luz`,
-  `recirculacion` y `rellenado`, que aún no imita. Reproduce también el
+  las de esta tabla. Imita también un firmware sin la composición (`--sin-composicion`),
+  sin pines ni salidas añadidas (`--sin-salidas-extra`), anterior a la hora, la luz, la
+  recirculación y la bomba (`--sin-hora`), con salidas añadidas al arrancar
+  (`--salida-extra ID:FUNCION:PIN`) y con el flotador roto, que se lee siempre «sin agua»
+  (`--flotador-roto`). Reproduce también el
   actuador sin efecto (`npm run simulador -- --sin-agua`), un firmware anterior a las
   ráfagas (`--sin-rafagas`), uno que no sabe cambiar el nombre (`--sin-nombre`), uno sin
   la ficha de la placa (`--sin-placa`), uno sin sensor de nivel (`--sin-deposito`), sin

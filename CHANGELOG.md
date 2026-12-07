@@ -11,6 +11,33 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ### Web
 
+- **Composición de las estaciones** (con el firmware 0.21.0): cada estación se arma con las
+  piezas que haya y crece con el tiempo.
+  - **Qué conmuta cada salida**: formulario con las piezas del catálogo (MOSFET, relé
+    KY-019 activo a nivel alto, relé activo a nivel bajo, SSR), columna «Conmutador» en la
+    ficha de la placa y esquema que dibuja lo que hay de verdad. «Potencia del ventilador»
+    se desactiva si el ventilador va en un relé.
+  - **Subsección «Composición»** de cada estación: salidas y sensores con su pieza, su
+    función, su pin (de los libres que da la placa) y su conmutador; añadir y quitar
+    salidas (atomizadores, ventiladores, calentadores, luz, ventilador interior, bomba);
+    historial de cambios con enlace a probar cada salida cambiada (migración 38). Catálogo
+    de conmutadores, cargas y sensores con consumo, tensión, diodo y notas de montaje.
+  - **Armado**: `/cableado` pasa a ser un configurador (piezas por salida, salidas
+    añadidas, sensores, validación de pines) con lista de materiales, presupuesto de
+    corriente con la fuente y el fusible recomendados, esquema, tabla de cables y pasos de
+    montaje, para imprimir; «Partir de mi estación», y «Armado» en la subsección
+    «Composición». Preajuste y esquema «Con relés KY-019», el de las cajas del proyecto.
+  - **Hora, luz, recirculación y bomba**: el recolector pone la hora a las placas (con el
+    próximo cambio de horario de `SETOPS_TZ`); sección «Luz, aire y bomba» en
+    «Configuración» con el horario de la luz, la recirculación, los límites de la bomba y
+    «Rearmar la bomba»; alertas `bomba_bloqueada` y `sin_hora` (`SETOPS_ALERTA_BOMBA_MIN`,
+    `SETOPS_ALERTA_SIN_HORA_MIN`). Una bomba no se monta sin flotador.
+  - **Salidas añadidas en todas partes**: prueba de salidas con el máximo de cada función,
+    estado, explicación de cada motivo, integraciones y Home Assistant; su actividad, su
+    consumo y su histórico (migración 39), y las alertas y el mantenimiento por función.
+  - Simulador: `/api/composicion`, `/api/hora`, `/api/funciones` y
+    `/api/rellenado/rearmar`, con `--sin-composicion`, `--sin-salidas-extra`, `--sin-hora`,
+    `--salida-extra` y `--flotador-roto`.
 - Navegación por secciones y subsecciones, sin el conmutador «Día a día / En profundidad»:
   cada sección enseña primero lo necesario para el día a día y lleva lo demás a sus
   subsecciones. Todas las secciones usan una cabecera reutilizable (`CabeceraSeccion`) que

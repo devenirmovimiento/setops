@@ -400,6 +400,11 @@ Cómo medir el consumo:
 
 ### Lista de la compra por caja
 
+La lista de materiales de una caja con otras piezas (relés en vez de MOSFET, más
+atomizadores, luz, bomba…) la genera la web en el configurador `/cableado`. La de abajo es la
+de la caja base.
+
+
 Lo que añade esta sección, además de las piezas de la lista de materiales:
 
 | Pieza | Cantidad por caja |
@@ -577,6 +582,8 @@ Es un esquema de **conexión**, no de posición: cada borne del ESP32 va por su 
 confirma la posición con la serigrafía de tu placa. Dos cables solo están unidos donde
 hay un punto, y cada uno lleva un código que lo identifica en la tabla de conexiones.
 
+- **Las cajas de este proyecto**, con relés KY-019 en las cuatro salidas y calentador:
+  [esquemas/con-reles-ky019.svg](esquemas/con-reles-ky019.svg).
 - Caja con calentador: [esquemas/con-calentador.svg](esquemas/con-calentador.svg).
 - Placas de atomizador que piden pulsar su botón (`ATOMIZADOR_POR_PULSO`, GPIO 18 y 19):
   [esquemas/atomizador-por-pulso.svg](esquemas/atomizador-por-pulso.svg).
@@ -587,12 +594,22 @@ hay un punto, y cada uno lleva un código que lo identifica en la tabla de conex
 - Tabla de conexiones de todas las variantes (de, a, cable y nota):
   [esquemas/conexiones.md](esquemas/conexiones.md).
 
-Esos esquemas son la referencia genérica, por variantes. El de **cada caja tal como está
+Esos esquemas son la referencia genérica, por variantes. Para **otra combinación de
+piezas**, la web tiene un **configurador** en `/cableado`: se elige por salida la carga, qué
+la conmuta (MOSFET, KY-019, relé activo a nivel bajo, SSR) y el pin, se añaden salidas
+(un tercer atomizador, una luz, un ventilador interior, una bomba) y sensores, y da la
+**lista de materiales**, el presupuesto de corriente con la fuente y el fusible
+recomendados, el esquema, la tabla de cables y los **pasos de montaje**, para imprimir. El
+de una estación que ya existe está en su subsección «Composición» → «Armado»
+(`/estaciones/<id>/composicion/armado`).
+
+El de **cada caja tal como está
 montada** lo dibuja la web en la ficha de su placa (**Placas** → la estación → «Esquema de
 conexión»: `/placas/<id>#esquema`, y el SVG suelto en `/placas/<id>/esquema.svg`), con el mismo generador y a partir de lo que la placa dice de sí misma: solo
-las salidas y los sensores que tiene, cada salida en su pin y con un MOSFET o, si está
-marcada como activa a nivel bajo, un módulo de relé (entrada en IN, la carga entre COM y
-NO, y el módulo alimentado del 5V de la placa). Encima enseña qué responde y qué está
+las salidas y los sensores que tiene, cada salida en su pin y con lo que la conmuta según
+su composición (un MOSFET, un módulo de relé con la carga entre COM y NO y alimentado del
+5V de la placa, o un SSR; una salida «sin declarar» se dibuja como antes: relé si es activa a
+nivel bajo, MOSFET si no, y lo avisa). Encima enseña qué responde y qué está
 encendido, avisa si lo configurado y lo detectado no cuadran, y se puede descargar o
 imprimir para tenerlo junto a la caja.
 
