@@ -1061,6 +1061,90 @@ export const MIGRACIONES: Migracion[] = [
         (2, 'Por defecto', 'defecto', CAST(strftime('%s', 'now') AS INTEGER));
     `,
   },
+  {
+    id: 42,
+    nombre: "actividad en las horas resumidas",
+    sql: `
+      -- Lo que la actividad de las salidas (src/lib/actividad.ts) contaba recorriendo cada
+      -- minuto, guardado también en cada hora resumida para no tener que leer meses de
+      -- minutos (src/lib/actividad-sql.ts lo calcula al resumir cada hora). NULL = sin
+      -- calcular: las horas cuyos minutos ya no están enteros siguen como antes.
+      -- encendidos: minutos encendida cuyo minuto anterior (aunque sea de la hora de antes) no
+      -- lo estaba, no tenía dato o quedaba a más de 90 s. pide_*_min: minutos en que la humedad
+      -- estaba por debajo de su banda, el CO2 por encima del máximo o la temperatura por debajo
+      -- de su banda. atomizador_alguno_min: minutos con algún atomizador encendido (también
+      -- las añadidas de humedad). ventilador_plena_min y plena_min: minutos a plena potencia
+      -- (la carga del PWM si se guardó; si no, la fracción encendida).
+      ALTER TABLE lecturas_hora ADD COLUMN atomizador_a_encendidos INTEGER;
+      ALTER TABLE lecturas_hora ADD COLUMN atomizador_b_encendidos INTEGER;
+      ALTER TABLE lecturas_hora ADD COLUMN ventilador_encendidos INTEGER;
+      ALTER TABLE lecturas_hora ADD COLUMN calentador_encendidos INTEGER;
+      ALTER TABLE lecturas_hora ADD COLUMN pide_hr_min INTEGER;
+      ALTER TABLE lecturas_hora ADD COLUMN pide_co2_min INTEGER;
+      ALTER TABLE lecturas_hora ADD COLUMN pide_t_min INTEGER;
+      ALTER TABLE lecturas_hora ADD COLUMN atomizador_alguno_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ventilador_plena_min REAL;
+      ALTER TABLE actividad_salidas_hora ADD COLUMN encendidos INTEGER;
+      ALTER TABLE actividad_salidas_hora ADD COLUMN pide_min INTEGER;
+      ALTER TABLE actividad_salidas_hora ADD COLUMN plena_min REAL;
+
+      -- Las horas ya resumidas, con los minutos que quedan (solo si siguen todos).
+      UPDATE lecturas_hora SET
+        atomizador_a_encendidos = g.a_e, atomizador_b_encendidos = g.b_e,
+        ventilador_encendidos = g.v_e, calentador_encendidos = g.c_e,
+        pide_hr_min = g.pide_hr, pide_co2_min = g.pide_co2, pide_t_min = g.pide_t,
+        atomizador_alguno_min = g.alguno, ventilador_plena_min = g.plena
+      FROM (
+        WITH m AS (
+          SELECT l.estacion_id, l.ts, l.atomizador_a_on AS a, l.atomizador_b_on AS b,
+                 l.ventilador_on AS v, l.calentador_on AS c, l.ventilador_carga AS vc,
+                 CASE WHEN l.humedad_pct < l.hr_objetivo_pct - l.hr_banda_pct THEN 1 ELSE 0 END AS pide_hr,
+                 CASE WHEN l.co2_ppm > l.co2_maximo_ppm THEN 1 ELSE 0 END AS pide_co2,
+                 CASE WHEN l.temperatura_c < l.t_objetivo_c - l.t_banda_c THEN 1 ELSE 0 END AS pide_t,
+                 LAG(l.ts) OVER w AS ant_ts,
+                 LAG(l.atomizador_a_on) OVER w AS ant_a, LAG(l.atomizador_b_on) OVER w AS ant_b,
+                 LAG(l.ventilador_on) OVER w AS ant_v, LAG(l.calentador_on) OVER w AS ant_c,
+                 MAX(COALESCE(l.atomizador_a_on, 0), COALESCE(l.atomizador_b_on, 0), COALESCE(
+                   (SELECT MAX(s.fraccion) FROM actividad_salidas s
+                     WHERE s.estacion_id = l.estacion_id AND s.ts = l.ts AND s.funcion = 'humedad'), 0)) AS alguno
+            FROM lecturas l
+          WINDOW w AS (PARTITION BY l.estacion_id ORDER BY l.ts)
+        )
+        SELECT estacion_id, (ts / 3600) * 3600 AS hora, COUNT(*) AS minutos,
+               SUM(CASE WHEN a > 0 AND NOT (ant_ts IS NOT NULL AND ts - ant_ts <= 90 AND COALESCE(ant_a, 0) > 0) THEN 1 ELSE 0 END) AS a_e,
+               SUM(CASE WHEN b > 0 AND NOT (ant_ts IS NOT NULL AND ts - ant_ts <= 90 AND COALESCE(ant_b, 0) > 0) THEN 1 ELSE 0 END) AS b_e,
+               SUM(CASE WHEN v > 0 AND NOT (ant_ts IS NOT NULL AND ts - ant_ts <= 90 AND COALESCE(ant_v, 0) > 0) THEN 1 ELSE 0 END) AS v_e,
+               SUM(CASE WHEN c > 0 AND NOT (ant_ts IS NOT NULL AND ts - ant_ts <= 90 AND COALESCE(ant_c, 0) > 0) THEN 1 ELSE 0 END) AS c_e,
+               SUM(pide_hr) AS pide_hr, SUM(pide_co2) AS pide_co2, SUM(pide_t) AS pide_t, SUM(alguno) AS alguno,
+               SUM(CASE WHEN v IS NOT NULL THEN COALESCE(vc, v) END) AS plena
+          FROM m
+         GROUP BY estacion_id, ts / 3600
+      ) g
+      WHERE lecturas_hora.estacion_id = g.estacion_id AND lecturas_hora.hora = g.hora AND lecturas_hora.minutos = g.minutos;
+
+      UPDATE actividad_salidas_hora SET encendidos = g.e, pide_min = g.pide, plena_min = g.plena
+      FROM (
+        WITH m AS (
+          SELECT estacion_id, ts,
+                 CASE WHEN humedad_pct < hr_objetivo_pct - hr_banda_pct THEN 1 ELSE 0 END AS pide_hr,
+                 CASE WHEN co2_ppm > co2_maximo_ppm THEN 1 ELSE 0 END AS pide_co2,
+                 CASE WHEN temperatura_c < t_objetivo_c - t_banda_c THEN 1 ELSE 0 END AS pide_t,
+                 LAG(ts) OVER (PARTITION BY estacion_id ORDER BY ts) AS ant
+            FROM lecturas
+        )
+        SELECT m.estacion_id, (m.ts / 3600) * 3600 AS hora, e.salida, COUNT(*) AS n,
+               SUM(CASE WHEN e.fraccion > 0 AND NOT (m.ant IS NOT NULL AND m.ts - m.ant <= 90 AND COALESCE(a.fraccion, 0) > 0) THEN 1 ELSE 0 END) AS e,
+               SUM(CASE e.funcion WHEN 'humedad' THEN m.pide_hr WHEN 'extraccion' THEN m.pide_co2 WHEN 'calor' THEN m.pide_t ELSE 0 END) AS pide,
+               SUM(COALESCE(e.carga, e.fraccion)) AS plena
+          FROM m
+          JOIN actividad_salidas e ON e.estacion_id = m.estacion_id AND e.ts = m.ts
+          LEFT JOIN actividad_salidas a ON a.estacion_id = e.estacion_id AND a.salida = e.salida AND a.ts = m.ant
+         GROUP BY m.estacion_id, m.ts / 3600, e.salida
+      ) g
+      WHERE actividad_salidas_hora.estacion_id = g.estacion_id AND actividad_salidas_hora.hora = g.hora
+        AND actividad_salidas_hora.salida = g.salida AND actividad_salidas_hora.fraccion_n = g.n;
+    `,
+  },
 ];
 
 /**

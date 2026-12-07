@@ -69,6 +69,9 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 const ZONA = "Europe/Madrid";
+// Las páginas usan la zona de la web (`SETOPS_TZ`): la misma que los datos de estos tests, o
+// entre las 23:00 y las 24:00 UTC, con el proceso en UTC, el día de una fase sale distinto.
+process.env.SETOPS_TZ = ZONA;
 // 2026-12-01 00:00 en Madrid.
 const DIA1 = Date.UTC(2026, 10, 30, 23, 0) / 1000;
 
