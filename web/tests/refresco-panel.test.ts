@@ -36,7 +36,7 @@ describe("CacheAjustes", () => {
     const cache = new CacheAjustes(async (e) => {
       lecturas.push(e.id);
       if (fallar) throw new ErrorEstacion("timeout", "tiempo agotado");
-      return AJUSTES_DE_FABRICA;
+      return { ajustes: AJUSTES_DE_FABRICA };
     }, () => reloj.ahora);
     return { cache, reloj, lecturas, fallar: (v: boolean) => (fallar = v) };
   }

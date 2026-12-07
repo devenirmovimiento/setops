@@ -17,6 +17,7 @@ import {
   configuracionDe,
   esquema,
   esquemaDe,
+  montajeDe,
   type Configuracion,
   type IdSalida,
   type SalidaConfigurada,
@@ -66,6 +67,9 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const MOSFET: SalidaConfigurada = { instalada: true, activoBajo: false, pwm: false };
 const RELE: SalidaConfigurada = { instalada: true, activoBajo: true, pwm: false };
 const NO: SalidaConfigurada = { instalada: false, activoBajo: false, pwm: false };
+/** Un relé activo a nivel alto, como el KY-019: solo se sabe por el conmutador. */
+const KY019: SalidaConfigurada = { instalada: true, activoBajo: false, conmutador: "rele", pwm: false };
+const SSR: SalidaConfigurada = { instalada: true, activoBajo: false, conmutador: "ssr", pwm: false };
 
 function configuracion(cambios: Partial<Omit<Configuracion, "salidas">> & { salidas?: Partial<Record<IdSalida, SalidaConfigurada>> } = {}): Configuracion {
   return {
@@ -81,6 +85,8 @@ function configuracion(cambios: Partial<Omit<Configuracion, "salidas">> & { sali
 const CONFIGURACIONES: Record<string, Configuracion> = {
   "sin calentador": configuracion({ salidas: { calentador: NO } }),
   "relés a nivel bajo": configuracion({ salidas: { ventilador: RELE, calentador: RELE } }),
+  "relés KY-019": configuracion({ salidas: { atomizador_a: KY019, atomizador_b: KY019, ventilador: KY019, calentador: KY019 } }),
+  "con SSR": configuracion({ salidas: { atomizador_a: SSR, ventilador: SSR, calentador: RELE } }),
   "todo con relés": configuracion({ salidas: { atomizador_a: RELE, atomizador_b: RELE, ventilador: RELE, calentador: RELE } }),
   "con depósito y sustrato": configuracion({ flotador: true, sonda: true }),
   "ventilador por PWM": configuracion({ salidas: { ventilador: { ...MOSFET, pwm: true, canal: 0 } } }),
@@ -206,6 +212,52 @@ describe("generador con una configuración cualquiera", () => {
     expect(filas.find((f) => f.etiqueta === "GND-RC")).toMatchObject({ de: "ESP32 DevKit · GND", a: "Relé calentador · GND" });
     // Ni un cable de MOSFET para esas dos salidas.
     expect(filas.map((f) => f.etiqueta).filter((c) => /^[GDS]-[VC]$/.test(c))).toEqual([]);
+  });
+
+  it("lo que se dibuja lo decide el conmutador; sin él o sin declarar, la polaridad", () => {
+    expect(montajeDe({ activoBajo: false, conmutador: "rele" })).toBe("rele");
+    expect(montajeDe({ activoBajo: true, conmutador: "rele" })).toBe("rele");
+    expect(montajeDe({ activoBajo: false, conmutador: "ssr" })).toBe("ssr");
+    expect(montajeDe({ activoBajo: false, conmutador: "mosfet" })).toBe("mosfet");
+    expect(montajeDe({ activoBajo: false, conmutador: "sin_declarar" })).toBe("mosfet");
+    expect(montajeDe({ activoBajo: true, conmutador: "sin_declarar" })).toBe("rele");
+    expect(montajeDe({ activoBajo: true })).toBe("rele");
+    expect(montajeDe({ activoBajo: false })).toBe("mosfet");
+  });
+
+  it("un relé activo a nivel alto (KY-019) es un módulo de relé, con la nota de nivel alto", () => {
+    const e = esquemaDe(CONFIGURACIONES["relés KY-019"]);
+    const reles = e.componentes.filter((c) => c.tipo === "rele");
+    expect(reles).toHaveLength(4);
+    expect(reles.every((c) => c.detalle === "módulo activo a nivel alto")).toBe(true);
+    expect(e.componentes.filter((c) => c.tipo === "mosfet")).toEqual([]);
+    const filas = tablaDe(e);
+    const entrada = filas.find((f) => f.etiqueta === "IN-V")!.nota!;
+    expect(entrada).toContain("Nivel alto = encendido");
+    expect(entrada).toContain("KY-019");
+    expect(entrada).not.toContain("Nivel bajo");
+    expect(filas.find((f) => f.etiqueta === "NO-V")!.nota).toContain("nunca en NC");
+    expect(filas.find((f) => f.etiqueta === "VCC-V")).toMatchObject({ de: "ESP32 DevKit · 5V", a: "Relé ventilador · VCC" });
+    expect(filas.find((f) => f.etiqueta === "DI-A")!.nota).toContain("borne NO del relé");
+    // El de nivel bajo sigue con la suya.
+    const bajo = tablaDe(esquemaDe(CONFIGURACIONES["relés a nivel bajo"])).find((f) => f.etiqueta === "IN-V")!.nota!;
+    expect(bajo).toContain("Nivel bajo = encendido");
+  });
+
+  it("un SSR ocupa el sitio del MOSFET, con la masa de su entrada y sin alimentación", () => {
+    const e = esquemaDe(CONFIGURACIONES["con SSR"]);
+    const ssr = e.componentes.find((c) => c.id === "mosfet_v")!;
+    expect(ssr).toMatchObject({ tipo: "rele", nombre: "SSR ventilador" });
+    expect(ssr.bornes.map((b) => b.rotulo)).toEqual(["IN +", "IN −", "OUT +", "OUT −"]);
+    const filas = tablaDe(e);
+    expect(filas.find((f) => f.etiqueta === "OUT-V")).toMatchObject({ de: "SSR ventilador · OUT +", a: "Ventilador · −" });
+    expect(filas.find((f) => f.etiqueta === "GND-RV")).toMatchObject({ de: "ESP32 DevKit · GND", a: "SSR ventilador · IN −" });
+    expect(filas.find((f) => f.etiqueta === "GND-OV")).toMatchObject({ a: "Borna GND" });
+    expect(filas.find((f) => f.etiqueta === "VCC-V")).toBeUndefined();
+    expect(filas.find((f) => f.etiqueta === "DI-A")!.nota).toContain("salida + del SSR");
+    // Y se dibuja: cada cable sale en el SVG con su código.
+    const svg = esquemaSvgDe(e, { ...OPCIONES, marcas: true });
+    for (const c of ["IN-V", "GND-RV", "OUT-V", "GND-OV", "IN-A", "VCC-C"]) expect(svg).toContain(`data-cable="${c}"`);
   });
 
   it("el ventilador por PWM lo dice en su pin y en la nota de su puerta", () => {
@@ -406,7 +458,13 @@ function datosDe(
 
 describe("configuración de una estación", () => {
   it("sale de su ficha: salidas instaladas, polaridad, PWM, opcionales y pines", () => {
-    const sim = simulada({ conCalentador: false, sensorDeposito: true, sondaSustrato: true, salidasActivasBajo: ["atomizador_b"] });
+    const sim = simulada({
+      conCalentador: false,
+      sensorDeposito: true,
+      sondaSustrato: true,
+      salidasActivasBajo: ["atomizador_b"],
+      conmutadores: { atomizador_a: "mosfet", atomizador_b: "rele", ventilador: "mosfet" },
+    });
     const conf = configuracionDePlaca(datosDe(sim))!;
     expect(conf.supuestos).toEqual([]);
     expect(conf.configuracion.salidas).toMatchObject({
@@ -427,7 +485,7 @@ describe("configuración de una estación", () => {
   });
 
   it("los contactos de botón (atomizador por pulso) y los pines que no son de fábrica salen de la ficha", () => {
-    const datos = datosDe(simulada(), {
+    const datos = datosDe(simulada({ conmutadores: { ventilador: "mosfet" } }), {
       ficha: (f) => {
         f.salidas.ventilador.pin = 14;
         f.pines_reservados.push({ pin: 18, uso: "boton_atomizador_a" }, { pin: 23, uso: "boton_atomizador_b" });
@@ -437,6 +495,41 @@ describe("configuración de una estación", () => {
     expect(dibujo.esquema.configuracion.porPulso).toBe(true);
     expect(dibujo.esquema.componentes.filter((c) => c.tipo === "contacto")).toHaveLength(2);
     expect(dibujo.pinesPropios).toEqual(["GPIO 23 (de fábrica, el 19)", "GPIO 14 · PWM (de fábrica, el 27)"]);
+  });
+
+  it("un KY-019 declarado se dibuja como relé aunque sea activo a nivel alto", () => {
+    const sim = simulada({ conmutadores: { atomizador_a: "rele", atomizador_b: "rele", ventilador: "rele", calentador: "rele" } });
+    const conf = configuracionDePlaca(datosDe(sim))!;
+    expect(conf.supuestos).toEqual([]);
+    expect(conf.configuracion.salidas.ventilador).toMatchObject({ activoBajo: false, conmutador: "rele", pwm: false });
+    const dibujo = esquemaDePlaca(datosDe(sim))!;
+    expect(dibujo.esquema.componentes.filter((c) => c.tipo === "rele").map((c) => c.detalle)).toEqual(
+      Array(4).fill("módulo activo a nivel alto"),
+    );
+    expect(dibujo.filas.find((f) => f.etiqueta === "IN-V")!.nota).toContain("Nivel alto = encendido");
+  });
+
+  it("las salidas sin declarar se dibujan como antes y lo dicen en un supuesto", () => {
+    // De fábrica, sin nada a nivel bajo ni potencia por debajo del 100 %: todo sin declarar.
+    const sim = simulada({ conCalentador: false });
+    const conf = configuracionDePlaca(datosDe(sim))!;
+    expect(conf.supuestos).toHaveLength(1);
+    // El calentador no está instalado: no cuenta.
+    expect(conf.supuestos[0]).toMatch(/^«Atomizador A», «Atomizador B» y «Ventilador» no tienen declarado qué las conmuta: se dibujan con un MOSFET/);
+    expect(conf.supuestos[0]).toContain("Qué conmuta cada salida");
+    expect(esquemaDePlaca(datosDe(sim))!.esquema.componentes.filter((c) => c.tipo === "rele")).toEqual([]);
+    // Una sola, en singular.
+    const una = configuracionDePlaca(datosDe(simulada({ conmutadores: { atomizador_a: "mosfet", atomizador_b: "mosfet", ventilador: "rele", calentador: "sin_declarar" } })))!;
+    expect(una.supuestos).toEqual([expect.stringMatching(/^«Calentador» no tiene declarado qué la conmuta: se dibuja con un MOSFET, o con un relé si es activa/)]);
+  });
+
+  it("un firmware sin la capacidad composicion: la regla de antes, con su supuesto", () => {
+    const sim = simulada({ sinComposicion: true, salidasActivasBajo: ["calentador"] });
+    const conf = configuracionDePlaca(datosDe(sim))!;
+    expect(conf.supuestos).toEqual([expect.stringContaining("las activas a nivel bajo se dibujan con un relé y las demás con un MOSFET")]);
+    expect(conf.configuracion.salidas.calentador.conmutador).toBeUndefined();
+    const tipos = Object.fromEntries(esquemaDePlaca(datosDe(sim))!.esquema.componentes.map((c) => [c.id, c.tipo]));
+    expect(tipos).toMatchObject({ mosfet_c: "rele", mosfet_v: "mosfet", mosfet_a: "mosfet" });
   });
 
   it("sin la ficha se dibuja con lo que da el estado, y dice lo que supone", () => {
@@ -653,7 +746,12 @@ describe("la ficha y el archivo SVG contra el simulador", () => {
   const componentes = (svg: string) => [...svg.matchAll(/<g data-componente="([^"]+)"/g)].map((m) => m[1]);
 
   it("dibuja solo lo que la estación tiene, con su polaridad, y la tabla enlazada con el dibujo", async () => {
-    await arrancar({ conCalentador: false, sensorDeposito: true, salidasActivasBajo: ["ventilador"] });
+    await arrancar({
+      conCalentador: false,
+      sensorDeposito: true,
+      salidasActivasBajo: ["ventilador"],
+      conmutadores: { atomizador_a: "mosfet", atomizador_b: "mosfet", ventilador: "rele" },
+    });
     const html = await ficha();
     const svg = svgDe(html);
     const idSvg = idEsquema(estacion.id);

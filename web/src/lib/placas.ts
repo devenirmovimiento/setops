@@ -14,6 +14,7 @@ import {
   IDS_SENSOR_PLACA,
   NOMBRES_ACTUADOR,
   esFalloDeBus,
+  type Conmutador,
   type EstadoEstacion,
   type FichaPlaca,
   type IdSensorPlaca,
@@ -224,8 +225,10 @@ export interface FilaSalida {
   nombre: string;
   /** GPIO; `null` si ni la ficha ni el estado lo dicen. */
   pin: number | null;
-  /** Se activa a nivel bajo (módulo de relé). `null` si no se sabe. */
+  /** Se activa a nivel bajo. `null` si no se sabe. */
   activoBajo: boolean | null;
+  /** Qué la conmuta; solo lo dice la ficha de un firmware con la capacidad `composicion`. */
+  conmutador: Conmutador | null;
   /** Se regula por PWM; solo lo dice la ficha. */
   pwm: boolean | null;
   /** Canal LEDC del PWM; `null` sin PWM o sin ficha. */
@@ -269,6 +272,7 @@ export function filasSalidas(ficha: FichaPlaca | null, vivo: Pick<EstadoVivo, "e
       nombre: NOMBRES_ACTUADOR[id] ?? id,
       pin: deFicha?.pin ?? a?.salida?.pin ?? null,
       activoBajo: deFicha?.activo_bajo ?? a?.salida?.activo_bajo ?? null,
+      conmutador: deFicha?.conmutador ?? null,
       pwm: deFicha?.pwm ?? null,
       canal: deFicha?.canal ?? null,
       instalada: deFicha?.instalado ?? a?.instalado ?? null,

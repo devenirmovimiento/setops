@@ -449,7 +449,7 @@ describe("panel contra el simulador", () => {
     expect(plazas).toContain('data-formulario="plazas"');
   });
 
-  it("Ahora no hace ninguna petición a la placa; de las demás subsecciones, solo Configuración lee los ajustes", async () => {
+  it("Ahora no hace ninguna petición a la placa; de las demás subsecciones, solo Configuración lee los ajustes (y su composición)", async () => {
     // El primer sondeo es del recolector (aquí no hay sondeo periódico en marcha), no del panel.
     await panel();
     // Ese primer sondeo lee además el registro de arranques, en segundo plano.
@@ -462,7 +462,12 @@ describe("panel contra el simulador", () => {
     for (const p of PAGINAS_ESTACION) if (p.id !== "configuracion") await panel({}, p.id);
     expect(peticiones).toEqual([]);
     await panel({}, "configuracion");
-    expect(peticiones).toEqual(["GET /api/ajustes"]);
+    // Con la capacidad `composicion`, en la misma lectura de la caché, una detrás de otra.
+    expect(peticiones).toEqual(["GET /api/ajustes", "GET /api/composicion"]);
+    // Y la caché vale para los dos: otro refresco no pregunta nada.
+    peticiones.length = 0;
+    await panel({}, "configuracion");
+    expect(peticiones).toEqual([]);
   });
 
   it("solo Registro consulta las alertas resueltas", async () => {

@@ -10,7 +10,7 @@
 // sigue el tema (las variables están en src/app/globals.css y un test comprueba que los
 // respaldos son sus valores claros).
 
-import { buscarBorne, datosVariante, esquema, type ColorCable, type Conexion, type Esquema, type IdSalida, type Variante } from "./datos";
+import { buscarBorne, datosVariante, esquema, montajeDe, type ColorCable, type Conexion, type Esquema, type IdSalida, type Variante } from "./datos";
 import { AVISO_PROPUESTA } from "./tabla";
 
 /** Variable de globals.css y su valor de respaldo (el del tema claro). */
@@ -150,8 +150,8 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   const cables: Cable[] = [];
   const { porPulso, flotador: conFlotador, salidas } = e.configuracion;
   const nombre = e.variante ?? "de esta configuración";
-  /** Alto de lo que conmuta una salida: un MOSFET o, si es activa a nivel bajo, un relé. */
-  const altoConmutador = (id: IdSalida) => (salidas[id].activoBajo ? H_RELE : H_SIMPLE);
+  /** Alto de lo que conmuta una salida: un MOSFET o, más alto, un relé o un SSR. */
+  const altoConmutador = (id: IdSalida) => (montajeDe(salidas[id]) === "mosfet" ? H_SIMPLE : H_RELE);
 
   const caja = (id: string, x: number, y: number, w: number, h: number, bornes: Record<string, DondeBorne>) => {
     const componente = e.componentes.find((c) => c.id === id);
@@ -265,25 +265,26 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
 
   /**
    * MOSFET de una fila con su puerta, su drenador a la carga, su fuente a GND y el +5 V de la
-   * carga. Si la salida es activa a nivel bajo, en su sitio va el módulo de relé (IN, NO y
-   * COM donde G, D y S), con su VCC y su GND al ESP32.
+   * carga. Si la conmuta un relé, en su sitio va el módulo (IN, NO y COM donde G, D y S),
+   * con su VCC y su GND al ESP32; si un SSR, el SSR (IN +, OUT + y OUT −), con su IN − al GND.
    */
   const salida = (borneEsp: IdSalida, idMosfet: string, carga: string, top: number, yMosfet: number, fin: number, yMenos: number) => {
     const yPuerta = yMosfet + Y_BORNE;
     const alto = altoConmutador(borneEsp);
-    if (salidas[borneEsp].activoBajo) {
+    const montaje = montajeDe(salidas[borneEsp]);
+    if (montaje !== "mosfet") {
       caja(idMosfet, X_MOSFET, yMosfet, W_CAJA, alto, {
         ...bornesMosfet,
         vcc: ["izq", Y_BORNE + PASO_BORNE],
         gnd: ["izq", Y_BORNE + 2 * PASO_BORNE],
       });
-      (
-        [
-          [`v5_${borneEsp}`, "vcc"],
-          [`gnd_${borneEsp}`, "gnd"],
-        ] as const
-      ).forEach(([deEsp, aRele], k) => {
-        const yHilo = yPuerta + PASO_BORNE * (k + 1);
+      // El SSR no lleva VCC: solo el hilo de masa de su entrada, a la misma altura.
+      const hilos = [
+        [`v5_${borneEsp}`, "vcc", 1],
+        [`gnd_${borneEsp}`, "gnd", 2],
+      ] as const;
+      hilos.filter(([, aRele]) => montaje === "rele" || aRele === "gnd").forEach(([deEsp, aRele, k]) => {
+        const yHilo = yPuerta + PASO_BORNE * k;
         bornesEsp[deEsp] = ["der", yHilo - Y_SENSORES];
         cable(`esp32.${deEsp}`, `${idMosfet}.${aRele}`, [
           [X_SALIDA_ESP, yHilo],

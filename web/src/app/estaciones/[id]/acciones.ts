@@ -1,7 +1,8 @@
 "use server";
 
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
-// ajustes de instalación y la polaridad de sus salidas (PUT /api/ajustes), recalibrar el CO₂ (POST /api/calibracion/co2),
+// ajustes de instalación y la polaridad de sus salidas (PUT /api/ajustes), qué conmuta cada salida
+// (PUT /api/composicion), recalibrar el CO₂ (POST /api/calibracion/co2),
 // pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), ponerla fuera de
 // servicio y reactivarla (PUT /api/servicio), renombrarla (PUT /api/nombre), probar sus salidas
 // al cablear (POST /api/prueba), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
@@ -11,6 +12,14 @@
 import { revalidatePath } from "next/cache";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
+import { cachePlaca } from "@/lib/placa-en-cache";
+import {
+  composicionDeEstacion,
+  describirCambiosComposicion,
+  leerFormularioComposicion,
+  mensajeErrorComposicion,
+} from "@/lib/composicion-formulario";
+import { cambioDeComposicion } from "@/lib/api-estacion/composicion";
 import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
@@ -22,6 +31,7 @@ import {
   IDS_ACTUADOR,
   NOMBRES_ACTUADOR,
   type Ajustes,
+  type ComposicionEstacion,
   type Consignas,
   type DetalleError,
 } from "@/lib/api-estacion/tipos";
@@ -468,6 +478,104 @@ export async function cambiarPolaridad(
     }
     // Sin el FormData en el registro: lleva la contraseña.
     console.error(`[setops] Fallo al cambiar la polaridad de ${estacion.nombre}: ${(e as Error).message}`);
+    return respuesta(false, `${nada} por un error de la web.`);
+  }
+}
+
+export interface EstadoAccionComposicion {
+  ok: boolean;
+  mensaje: string;
+  /** La composición que queda guardada en la estación tras un cambio aplicado (o la que ya tenía). */
+  composicion?: ComposicionEstacion;
+  /** Se ha guardado algo y la estación se está reiniciando: es cuando se ofrece probar las salidas. */
+  reinicio?: boolean;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Declara qué conmuta cada salida y su polaridad (`PUT /api/composicion`). Como la
+ * polaridad, lo mal declarado deja una carga encendida cuando el control la quiere apagada o
+ * manda el PWM a un relé, así que pide la casilla de confirmación y la contraseña de
+ * actualización, que llega en el formulario y solo se usa para esta petición (no se guarda
+ * ni se anota). Manda solo las salidas y los campos que cambian respecto a lo que la estación
+ * tiene guardado ahora. La estación se reinicia para aplicarlo.
+ */
+export async function cambiarComposicion(
+  _previo: EstadoAccionComposicion | null,
+  datos: FormData,
+): Promise<EstadoAccionComposicion> {
+  await exigirSesion();
+  const respuesta = (
+    ok: boolean,
+    mensaje: string,
+    extra: { composicion?: ComposicionEstacion; reinicio?: boolean } = {},
+  ): EstadoAccionComposicion => ({ ok, mensaje, ...extra, marca: Date.now() });
+  const nada = "No se ha cambiado nada";
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.composicion)) {
+    return respuesta(
+      false,
+      "El firmware de esta estación no sabe qué conmuta cada salida: actualízalo (0.21.0 o posterior) para declararlo desde aquí.",
+    );
+  }
+  const deseada = leerFormularioComposicion(datos);
+  if (!deseada) return respuesta(false, `${nada}: falta decir qué conmuta alguna salida.`);
+
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const leida = await cliente.composicion();
+    const actual = composicionDeEstacion(leida);
+    const cambio = cambioDeComposicion(actual, deseada);
+    if (!cambio) return respuesta(true, `«${estacion.nombre}» ya tenía eso declarado.`, { composicion: leida });
+    if (datos.get("confirmar") === null) {
+      return respuesta(
+        false,
+        `${nada}: marca la casilla para confirmar que has comprobado lo montado en cada salida y que las cargas con relé van al borne NO.`,
+      );
+    }
+    const clave = datos.get("clave");
+    if (typeof clave !== "string" || clave === "") {
+      return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+    }
+    const nueva = await cliente.cambiarComposicion(cambio, clave);
+    cacheAjustes().olvidar(estacion.id);
+    cachePlaca().olvidar(estacion.id);
+    const cambios = describirCambiosComposicion(actual, composicionDeEstacion(nueva));
+    try {
+      anotarEvento(estacion.id, {
+        tipo: "ajustes",
+        gravedad: "info",
+        mensaje: `Qué conmuta cada salida, cambiado desde la web: ${cambios.join("; ")}`,
+        datos: {
+          anterior: { composicion: cambioDeComposicion(deseada, actual)?.salidas ?? {} },
+          nuevo: { composicion: cambio.salidas },
+        },
+      });
+    } catch (e) {
+      // El cambio ya está guardado en la estación: no se informa como fallo.
+      console.error(`[setops] No se ha podido anotar el cambio de composición: ${(e as Error).message}`);
+    }
+    revalidarPaneles();
+    return respuesta(
+      true,
+      `Guardado en «${estacion.nombre}»: ${cambios.join("; ")}. La estación se reinicia para aplicarlo y tarda ` +
+        "unos segundos en volver a responder. Comprueba cada salida con la prueba de salidas antes de dejar " +
+        "conectado lo que calienta o moja.",
+      { composicion: nueva, reinicio: nueva.reinicio === true },
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+      const detalles = e.detalles.map((d) => `${d.campo}: ${d.motivo}`).join(", ");
+      return respuesta(false, mensajeErrorComposicion(e.codigo, (detalles || e.message).replace(/\.$/, "")));
+    }
+    // Sin el FormData en el registro: lleva la contraseña.
+    console.error(`[setops] Fallo al cambiar la composición de ${estacion.nombre}: ${(e as Error).message}`);
     return respuesta(false, `${nada} por un error de la web.`);
   }
 }

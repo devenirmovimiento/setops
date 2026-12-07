@@ -1,11 +1,16 @@
 // Sección «Ajustes de la instalación» del panel de una estación: los formularios si el
-// firmware anuncia las capacidades `ajustes`, `polaridad` y `calibracion_co2`, y si no, qué
-// hace falta.
+// firmware anuncia las capacidades `ajustes`, `composicion` (o, antes, `polaridad`) y
+// `calibracion_co2`, y si no, qué hace falta.
 
 import type { ReactNode } from "react";
-import { CAPACIDADES, type Ajustes } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, type Ajustes, type ComposicionEstacion } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
-import { FormularioAjustes, FormularioCalibracion, FormularioPolaridad } from "./formularios-instalacion";
+import {
+  FormularioAjustes,
+  FormularioCalibracion,
+  FormularioComposicion,
+  FormularioPolaridad,
+} from "./formularios-instalacion";
 import { NoDisponible, Seccion } from "./compartidos";
 
 export function SeccionInstalacion({
@@ -13,6 +18,7 @@ export function SeccionInstalacion({
   ajustes,
   errorAjustes,
   sensorConfigurado,
+  composicion,
 }: {
   estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
   /** Lo que devuelve `GET /api/ajustes`, o `null` si no se ha podido leer. */
@@ -21,10 +27,13 @@ export function SeccionInstalacion({
   errorAjustes: string | null;
   /** `sensores.scd40.configurado` del último estado; `undefined` si no lo manda. */
   sensorConfigurado?: boolean;
+  /** Lo que devuelve `GET /api/composicion`, con la capacidad `composicion` y los ajustes leídos. */
+  composicion?: ComposicionEstacion;
 }) {
   const incompatible = avisoIncompatible(estacion);
   const conAjustes = tieneCapacidad(estacion, CAPACIDADES.ajustes);
   const conCalibracion = tieneCapacidad(estacion, CAPACIDADES.calibracion_co2);
+  const conComposicion = tieneCapacidad(estacion, CAPACIDADES.composicion);
 
   let contenidoAjustes: ReactNode;
   if (incompatible) {
@@ -51,7 +60,12 @@ export function SeccionInstalacion({
   } else if (ajustes) {
     contenidoAjustes = (
       <>
-        <FormularioAjustes estacionId={estacion.id} ajustes={ajustes} sensorConfigurable={conCalibracion} />
+        <FormularioAjustes
+          estacionId={estacion.id}
+          ajustes={ajustes}
+          sensorConfigurable={conCalibracion}
+          {...(conComposicion && composicion ? { ventilador: composicion.salidas.ventilador } : {})}
+        />
         {conCalibracion && sensorConfigurado === false ? (
           <p className="ayuda">
             El sensor de CO₂ todavía no ha aplicado la altitud y la autocalibración (tarda unos segundos tras un
@@ -69,9 +83,22 @@ export function SeccionInstalacion({
     );
   }
 
-  // La polaridad de las salidas, si el firmware la guarda como ajuste (capacidad `polaridad`).
+  // Qué conmuta cada salida (capacidad `composicion`), que también cambia la polaridad; sin
+  // ella, la polaridad de las salidas si el firmware la guarda como ajuste (capacidad `polaridad`).
   let contenidoPolaridad: ReactNode = null;
-  if (!incompatible && conAjustes && ajustes) {
+  if (!incompatible && conAjustes && ajustes && conComposicion) {
+    contenidoPolaridad = composicion ? (
+      <FormularioComposicion
+        estacionId={estacion.id}
+        composicion={composicion}
+        {...(ajustes.ventilador_potencia_pct !== undefined ? { potenciaVentilador: ajustes.ventilador_potencia_pct } : {})}
+      />
+    ) : (
+      <NoDisponible data-sin-composicion>
+        No se ha podido leer qué conmuta cada salida de esta estación. Cuando responda podrás declararlo aquí.
+      </NoDisponible>
+    );
+  } else if (!incompatible && conAjustes && ajustes) {
     contenidoPolaridad =
       ajustes.salidas_activas_bajo !== undefined ? (
         <FormularioPolaridad estacionId={estacion.id} salidas={ajustes.salidas_activas_bajo} />

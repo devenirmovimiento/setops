@@ -3,6 +3,7 @@
 
 import { normalizarMac, urlBase } from "./direccion";
 import { leerSalidasActivasBajo } from "./ajustes";
+import { esConmutador } from "./composicion";
 import { CAMPOS_HISTORIAL } from "./historial";
 import {
   CAPACIDAD_REGISTRO,
@@ -14,7 +15,9 @@ import {
   type Ajustes,
   type AjustesParciales,
   type CalibracionCo2,
+  type CambioComposicion,
   type CambioNombre,
+  type ComposicionEstacion,
   type Consignas,
   type ConsignasParciales,
   type CuerpoError,
@@ -637,7 +640,47 @@ function leerSalidaPlaca(s: Record<string, unknown>, ruta: string): SalidaPlaca 
     activo_bajo: booleano(s, "activo_bajo", ruta),
     pwm: booleano(s, "pwm", ruta),
     canal: canal === null ? null : enteroNoNegativo(canal, `${ruta}canal`),
+    // Opcional: solo lo mandan los firmwares con la capacidad `composicion`.
+    ...("conmutador" in s ? { conmutador: conmutador(s, "conmutador", ruta) } : {}),
   };
+}
+
+function conmutador(o: Record<string, unknown>, nombre: string, ruta: string) {
+  const v = campo(o, nombre, ruta);
+  if (!esConmutador(v)) throw new CampoInvalido(`${ruta}${nombre} no es sin_declarar, mosfet, rele ni ssr`);
+  return v;
+}
+
+/**
+ * Valida `GET /api/composicion` y la respuesta de su `PUT`: las cuatro salidas, cada una con
+ * su conmutador conocido, su polaridad, si admite PWM y su pin. Lo desconocido se ignora.
+ */
+export function comprobarComposicion(v: unknown): ComposicionEstacion {
+  return validar("/api/composicion", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const salidas = objeto(v, "salidas");
+    const composicion: ComposicionEstacion = {
+      salidas: Object.fromEntries(
+        IDS_ACTUADOR.map((id) => {
+          const ruta = `salidas.${id}.`;
+          const s = objeto(salidas, id, "salidas.");
+          return [
+            id,
+            {
+              conmutador: conmutador(s, "conmutador", ruta),
+              activo_bajo: booleano(s, "activo_bajo", ruta),
+              admite_pwm: booleano(s, "admite_pwm", ruta),
+              pwm: booleano(s, "pwm", ruta),
+              pin: pin(s, "pin", ruta),
+              instalada: booleano(s, "instalada", ruta),
+            },
+          ];
+        }),
+      ) as ComposicionEstacion["salidas"],
+    };
+    if ("reinicio" in v) composicion.reinicio = booleano(v, "reinicio");
+    return composicion;
+  });
 }
 
 /**
@@ -722,7 +765,7 @@ export class ClienteEstacion {
 
   /**
    * `clave`: la contraseña de actualización, para lo que la pide siempre
-   * (`POST /api/prueba` y cambiar la polaridad de las salidas). Va en lugar del token guardado y no se guarda en ningún sitio.
+   * (`POST /api/prueba`, cambiar la polaridad de las salidas y su composición). Va en lugar del token guardado y no se guarda en ningún sitio.
    */
   private async peticion(
     metodo: "GET" | "PUT" | "POST" | "DELETE",
@@ -875,6 +918,29 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarAjustes(await this.peticion("PUT", "/api/ajustes", { salidas_activas_bajo: salidas }, clave));
+  }
+
+  /**
+   * `GET /api/composicion` (capacidad `composicion`): qué conmuta cada salida (MOSFET, relé,
+   * SSR o sin declarar), su polaridad y si admite PWM.
+   */
+  async composicion(): Promise<ComposicionEstacion> {
+    return comprobarComposicion(await this.peticion("GET", "/api/composicion"));
+  }
+
+  /**
+   * `PUT /api/composicion` (capacidad `composicion`): cambia el conmutador o la polaridad de
+   * una o varias salidas; lo que no se nombra queda como está. Pide siempre la contraseña de
+   * actualización (`clave`), como la polaridad; falla con `composicion_protegida` (403) si la
+   * estación no tiene ninguna y con `composicion_invalida` (422) si algo no vale. Devuelve la
+   * composición guardada, con `reinicio: true` si ha cambiado algo: la estación se reinicia
+   * enseguida para aplicarla y deja de responder unos segundos.
+   */
+  async cambiarComposicion(cambio: CambioComposicion, clave: string): Promise<ComposicionEstacion> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarComposicion(await this.peticion("PUT", "/api/composicion", cambio, clave));
   }
 
   /**

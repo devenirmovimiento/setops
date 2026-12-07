@@ -1258,8 +1258,23 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Cómo calibrar, paso a paso» hasta que se va a calibrar; detalle en
   `docs/hardware.md`, «Altitud y calibración del CO₂»), pide la referencia en ppm (420
   por defecto, de 400 a 2000) y no envía nada sin marcar la casilla de confirmación. Los
-  El bloque **«Polaridad de las salidas»** (firmware con la capacidad `polaridad`, que
-  trae `salidas_activas_bajo` en sus ajustes) va en su propio formulario: una casilla por
+  Con la capacidad `composicion` (firmware 0.21.0) ese bloque es **«Qué conmuta cada
+  salida»** (`FormularioComposicion`, `src/lib/composicion-formulario.ts`): por salida, una
+  pieza del catálogo de conmutadores (`src/lib/componentes/catalogo.ts`: módulo MOSFET de
+  nivel lógico, relé KY-019, relé de un canal activo a nivel bajo y SSR de continua, con sus
+  bornes, su alimentación y sus notas de montaje) o «Sin declarar»; la pieza fija el
+  `conmutador` y propone la polaridad, que se puede corregir con la casilla «Se activa a nivel
+  bajo». Se lee en la misma caché de un minuto que los ajustes (`GET /api/composicion`) y se
+  guarda con `PUT /api/composicion`, mandando solo lo que cambia, con la misma casilla de
+  confirmación, la contraseña de actualización y el reinicio que la polaridad; tras guardar
+  sale el enlace a «Probar las salidas» y el cambio queda como evento `ajustes`. Mientras
+  haya salidas instaladas sin declarar hay un aviso, y uno grave si el ventilador está
+  declarado como MOSFET y recibe PWM por debajo del 100 % (un KY-019 no aguanta 25 kHz). En
+  «Instalación», «Potencia del ventilador» se desactiva, con la explicación, si su conmutador
+  no admite PWM (solo un MOSFET activo a nivel alto). Sin esa capacidad sigue el bloque de
+  polaridad de antes.
+  El bloque **«Polaridad de las salidas»** (firmware con la capacidad `polaridad` y sin la
+  `composicion`, que trae `salidas_activas_bajo` en sus ajustes) va en su propio formulario: una casilla por
   salida para marcar las que se activan a nivel bajo, el aviso de que con un relé así la
   carga va al borne **NO** y de que una polaridad que no coincide con lo montado deja la
   salida encendida, una casilla de confirmación y la contraseña de actualización, que se
@@ -2510,8 +2525,9 @@ estación (pestaña «Placa»).
   y, con otras cajas, la diferencia media con cada una en los últimos 30 días (la de
   «Salud») como pista para elegirla. La estación regula con el valor corregido y el
   histórico lo guarda así; el cambio queda como evento `ajustes` de la estación, que es lo
-  que explica un escalón en la gráfica. **Salidas**: una fila por actuador con su pin, si está
-  instalada, qué hace ahora y por qué, su polaridad y su PWM, y el enlace a
+  que explica un escalón en la gráfica. **Salidas**: una fila por actuador con su pin, qué la
+  conmuta (columna «Conmutador», solo con la capacidad `composicion`; «sin declarar» en ámbar),
+  si está instalada, qué hace ahora y por qué, su polaridad y su PWM, y el enlace a
   «Probar las salidas». **Consumo de las salidas** (`#consumo`): la potencia de cada salida
   en vatios (el ventilador, a plena potencia) y el caudal de los atomizadores en ml/h, que la
   web guarda (tabla `consumo_salidas`, migración 27; la placa no los sabe) para estimar la
@@ -2522,8 +2538,12 @@ estación (pestaña «Placa»).
 **El esquema de cada estación** (`/placas/<id>#esquema`). Lo dibuja el mismo generador que
 `/cableado` (`src/lib/cableado/`), pero no de una variante sino de la configuración de la
 estación, que `src/lib/esquema-placa.ts` saca de su ficha: las salidas instaladas, cada una
-en su pin y con un MOSFET o, si es activa a nivel bajo, un módulo de relé (IN, VCC, GND, NO
-y COM); el ventilador por PWM; los contactos de botón de los atomizadores por pulso; y el
+en su pin y con lo que dice su `conmutador` (`montajeDe` en `datos.ts`): un MOSFET, un módulo
+de relé (IN, VCC, GND, NO y COM, con la nota de «nivel alto = encendido» si es activo a nivel
+alto, como el KY-019, o la de «nivel bajo» si no) o un SSR de continua (IN +, IN −, OUT + y
+OUT −). Las salidas sin declarar, y todas con un firmware sin la capacidad `composicion`, se
+dibujan con la regla de antes (activa a nivel bajo, un relé; si no, un MOSFET) y el bloque lo
+dice en «Lo que el esquema supone»; el ventilador por PWM; los contactos de botón de los atomizadores por pulso; y el
 flotador y la sonda del sustrato si los lleva. Lo que la caja no tiene no se dibuja.
 
 - **Estado en vivo**: en el sitio del detalle de cada componente va una píldora con texto y
@@ -2654,6 +2674,7 @@ npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: s
 npm run simulador -- --sin-nombre          # firmware anterior al 0.11.0: el nombre solo se cambia en el portal
 npm run simulador -- --sin-placa           # firmware anterior al 0.19.0: sin GET /api/placa (la ficha de la placa)
 npm run simulador -- --sin-correccion      # firmware anterior al 0.20.0: sin la corrección de calibración del SHT45
+npm run simulador -- --sin-composicion     # firmware anterior al 0.21.0: sin /api/composicion; el panel ofrece la polaridad como antes
 npm run simulador -- --sesgo-sht45 2.5,-0.4  # el SHT45 de la primera caja mide 2,5 % y −0,4 °C de más: para probar la corrección
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
@@ -2668,7 +2689,11 @@ npm run simulador -- --ayuda
 Como el firmware con su NVS, cada estación simulada guarda sus consignas y sus ajustes
 de instalación (`/api/ajustes`) al cambiarlos (en `datos/simulador/<nombre>.json` y
 `<nombre>.ajustes.json`, o en la carpeta de `--datos`) y los recupera al reiniciar el
-simulador. Si hay ajustes guardados, mandan sobre `--sin-calentador`. Con
+simulador. Si hay ajustes guardados, mandan sobre `--sin-calentador`. Qué conmuta cada salida
+(`/api/composicion`) va aparte, en `<nombre>.composicion.json`, como la clave `compos` del
+firmware: sin ella, el primer arranque la deduce igual que el firmware 0.21.0 (lo activo a nivel
+bajo, relé; el ventilador con potencia por debajo del 100 %, MOSFET; lo demás, sin declarar), y
+el PWM del ventilador sigue al conmutador. Con
 `--sin-persistencia` arranca siempre con los de fábrica.
 También atiende `POST /api/calibracion/co2` con las reglas del firmware: responde
 `409 no_preparado` hasta que el SCD40 simulado lleva 3 minutos midiendo sin fallos (el
@@ -2867,7 +2892,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | Ruta | Qué hay |
 |---|---|
 | `src/app/` | Páginas y acciones de servidor |
-| `src/lib/api-estacion/` | Cliente tipado de la API de la estación, tipos del contrato, validación de consignas y lectura del historial que guarda la estación (`historial.ts`) |
+| `src/lib/api-estacion/` | Cliente tipado de la API de la estación, tipos del contrato, validación de consignas y de la composición (`composicion.ts`, con `admitePwm`) y lectura del historial que guarda la estación (`historial.ts`) |
+| `src/lib/componentes/catalogo.ts`, `src/lib/composicion-formulario.ts` | Catálogo de piezas que conmutan una salida (datos sin React) y la lógica del formulario «Qué conmuta cada salida» |
 | `src/lib/db/` | Conexión SQLite y migraciones |
 | `src/lib/estaciones.ts` | Alta, listado y baja de estaciones |
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |

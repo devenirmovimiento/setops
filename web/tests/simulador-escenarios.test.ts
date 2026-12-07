@@ -3,6 +3,9 @@
 // los escenarios de fallo, cada uno produciendo el fallo que anuncia. Sin opciones
 // nuevas, todo sigue como estaba.
 
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
 import {
@@ -59,6 +62,71 @@ describe("sin opciones nuevas", () => {
     expect(serie(dicha, 3600)).toEqual(serie(callada, 3600));
     expect(callada.deposito_ml).toBeNull();
     expect(callada.sinAgua).toBe(false);
+  });
+});
+
+describe("composición: qué conmuta cada salida", () => {
+  /** Cuánto gira el ventilador encendido a lo largo de una hora con CO₂ alto. */
+  function potencias(e: EstacionSimulada): Set<number> {
+    const vistas = new Set<number>();
+    e.co2_ppm = 2500;
+    avanzar(e, 3600, () => {
+      const v = e.estado().actuadores.ventilador;
+      if (v.encendido) vistas.add(v.potencia_pct!);
+    });
+    return vistas;
+  }
+
+  it("cajas con KY-019 y potencia por debajo del 100 %: el ventilador nunca va por PWM", () => {
+    const e = estacion({ conmutadores: { atomizador_a: "rele", atomizador_b: "rele", ventilador: "rele", calentador: "rele" } });
+    e.aplicarAjustes({ ...e.ajustes, ventilador_potencia_pct: 40 });
+    expect(potencias(e)).toEqual(new Set([100]));
+    expect(e.placa().salidas.ventilador).toMatchObject({ pwm: false, canal: null, conmutador: "rele" });
+  });
+
+  it("con un MOSFET declarado sí, a la potencia del ajuste", () => {
+    const e = estacion({ conmutadores: { ventilador: "mosfet" } });
+    e.aplicarAjustes({ ...e.ajustes, ventilador_potencia_pct: 40 });
+    expect(potencias(e)).toEqual(new Set([40]));
+  });
+
+  it("primer arranque de unas cajas como las del proyecto (nada a nivel bajo, potencia 100): todo sin declarar y nada cambia", () => {
+    const nueva = estacion({ semilla: 3 });
+    const vieja = estacion({ semilla: 3, sinComposicion: true });
+    expect(Object.values(nueva.conmutadores)).toEqual(["sin_declarar", "sin_declarar", "sin_declarar", "sin_declarar"]);
+    // Los mismos niveles en los pines y la misma regulación, segundo a segundo.
+    const pines = (e: EstacionSimulada) =>
+      Object.values(e.estado().actuadores).map((a) => `${a.salida?.nivel}/${a.potencia_pct ?? ""}`).join(" ");
+    for (let s = 0; s < 1800; s++) {
+      nueva.paso(1);
+      vieja.paso(1);
+      expect(pines(nueva), `segundo ${s}`).toBe(pines(vieja));
+    }
+  });
+
+  it("primer arranque con el ventilador ya regulado (potencia < 100): sigue como MOSFET y a su potencia", () => {
+    const dir = mkdtempSync(join(tmpdir(), "setops-escenario-composicion-"));
+    try {
+      const archivoAjustes = join(dir, "ajustes.json");
+      writeFileSync(archivoAjustes, JSON.stringify({ ventilador_potencia_pct: 60 }));
+      const e = estacion({ archivoAjustes });
+      expect(e.conmutadores).toMatchObject({ ventilador: "mosfet", atomizador_a: "sin_declarar" });
+      expect(potencias(e)).toEqual(new Set([60]));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("sin la capacidad, la ruta no existe y la ficha no dice el conmutador", async () => {
+    const sim = await arrancarSimulador({ nombre: "x", reloj: false, sinComposicion: true, host: "127.0.0.1" });
+    try {
+      const r = await fetch(`http://127.0.0.1:${sim.puerto}/api/composicion`);
+      expect(r.status).toBe(404);
+      const ficha = await new ClienteEstacion(`127.0.0.1:${sim.puerto}`).placa();
+      expect(ficha.salidas.ventilador.conmutador).toBeUndefined();
+    } finally {
+      await sim.parar();
+    }
   });
 });
 

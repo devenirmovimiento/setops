@@ -4,7 +4,7 @@
 // src/lib/cableado/, el estado en vivo de cada componente y las discrepancias entre lo
 // configurado y lo detectado. Sin React y sin pedir nada a la placa.
 
-import { esFalloDeBus } from "@/lib/api-estacion/tipos";
+import { esFalloDeBus, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
 import {
   GPIO,
   IDS_SALIDA,
@@ -67,14 +67,21 @@ export function configuracionDePlaca(datos: Pick<DatosPlaca, "placa" | "vivo" | 
   const salidas = {} as Record<IdSalida, SalidaConfigurada>;
   let sinPin = false;
   let sinPolaridad = false;
+  let sinConmutador = false;
+  const sinDeclarar: string[] = [];
   for (const id of IDS_SALIDA) {
     const fila = datos.salidas.find((s) => s.id === id);
     if (fila?.pin !== null && fila?.pin !== undefined) pines[PIN_DE_SALIDA[id]] = fila.pin;
     else sinPin = true;
     if (fila?.activoBajo === null || fila?.activoBajo === undefined) sinPolaridad = true;
+    const instalada = fila?.instalada ?? id !== "calentador";
+    const conmutador = fila?.conmutador ?? null;
+    if (instalada && conmutador === null) sinConmutador = true;
+    if (instalada && conmutador === "sin_declarar") sinDeclarar.push(NOMBRES_ACTUADOR[id]);
     salidas[id] = {
-      instalada: fila?.instalada ?? id !== "calentador",
+      instalada,
       activoBajo: fila?.activoBajo ?? false,
+      ...(conmutador !== null ? { conmutador } : {}),
       pwm: fila?.pwm ?? false,
       canal: fila?.canal ?? null,
     };
@@ -99,11 +106,27 @@ export function configuracionDePlaca(datos: Pick<DatosPlaca, "placa" | "vivo" | 
       "no se sabe si el ventilador va por PWM ni si las placas de atomizador piden pulsar su botón, y se dibuja sin ninguna de las dos cosas",
     );
   }
+  // Qué conmuta cada salida: sin saberlo, la regla de antes (activa a nivel bajo, un relé).
+  if (sinDeclarar.length > 0) {
+    const una = sinDeclarar.length === 1;
+    supuestos.push(
+      `${listaY(sinDeclarar.map((n) => `«${n}»`))} no ${una ? "tiene" : "tienen"} declarado qué ${una ? "la" : "las"} conmuta: se ${una ? "dibuja" : "dibujan"} con un MOSFET, o con un relé si ${una ? "es activa" : "son activas"} a nivel bajo (se declara en Configuración → Instalación, «Qué conmuta cada salida»)`,
+    );
+  } else if (sinConmutador && !sinPolaridad) {
+    supuestos.push(
+      "no se sabe qué conmuta cada salida: las activas a nivel bajo se dibujan con un relé y las demás con un MOSFET, aunque sean un relé activo a nivel alto como el KY-019",
+    );
+  }
   const instalado = (id: FilaSensor["id"]) => datos.sensores.find((s) => s.id === id)?.instalado === true;
   return {
     configuracion: { salidas, porPulso, flotador: instalado("deposito"), sonda: instalado("sustrato"), pines },
     supuestos,
   };
+}
+
+/** «a», «a y b», «a, b y c». */
+function listaY(partes: string[]): string {
+  return partes.length <= 1 ? (partes[0] ?? "") : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
 }
 
 const SIMBOLO: Record<TonoEstado, string> = { bien: "✓", aviso: "!", grave: "✕", neutro: "?" };

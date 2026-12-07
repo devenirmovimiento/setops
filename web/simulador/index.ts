@@ -1,5 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
+//                      [--sin-composicion]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
@@ -76,12 +77,16 @@ Uso: npm run simulador -- [opciones]
                       GET /api/placa (la ficha de la placa).
   --sin-correccion    Imita un firmware anterior al 0.20.0: sin la capacidad «correccion_sht45»,
                       sin la corrección del SHT45 en los ajustes ni «sensores.sht45.medido».
+  --sin-composicion   Imita un firmware anterior al 0.21.0: sin la capacidad «composicion» ni
+                      GET/PUT /api/composicion (qué conmuta cada salida); el panel ofrece la
+                      polaridad como antes. Con ella, la composición se deduce en el primer
+                      arranque y se declara desde el panel con la contraseña de actualización.
   --sesgo-sht45 HR,T  El SHT45 de la primera estación mide de más: tantos puntos de humedad y
                       tantos grados (p. ej. «2.5,-0.4»). Es lo que la corrección compensa.
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
   --fuera-de-servicio La última estación arranca fuera de servicio (montada pero sin usar:
                       no regula nada), si no tiene otra cosa guardada.
-  --datos DIR         Carpeta donde cada estación guarda sus consignas, sus ajustes y si
+  --datos DIR         Carpeta donde cada estación guarda sus consignas, sus ajustes, su composición y si
                       está fuera de servicio, como la NVS del ESP32 (por defecto
                       datos/simulador): sobreviven a reiniciarlo.
   --fabrica           Borra lo guardado y arranca con los valores de fábrica.
@@ -148,6 +153,7 @@ const { values } = parseArgs({
     "sin-nombre": { type: "boolean", default: false },
     "sin-placa": { type: "boolean", default: false },
     "sin-correccion": { type: "boolean", default: false },
+    "sin-composicion": { type: "boolean", default: false },
     "sesgo-sht45": { type: "string" },
     "fuera-de-servicio": { type: "boolean", default: false },
     "sin-mdns": { type: "boolean", default: false },
@@ -242,10 +248,15 @@ for (const [i, nombre] of nombres.entries()) {
     : path.resolve(values.datos, `${nombre}.servicio.json`);
   if (archivoAjustes && values.fabrica) rmSync(archivoAjustes, { force: true });
   if (archivoServicio && values.fabrica) rmSync(archivoServicio, { force: true });
+  const archivoComposicion = values["sin-persistencia"]
+    ? undefined
+    : path.resolve(values.datos, `${nombre}.composicion.json`);
+  if (archivoComposicion && values.fabrica) rmSync(archivoComposicion, { force: true });
   const sim = await arrancarSimulador({
     archivoConsignas,
     archivoAjustes,
     archivoServicio,
+    archivoComposicion,
     fueraDeServicio: values["fuera-de-servicio"] && i === nombres.length - 1,
     nombre,
     puerto: puertoBase + i,
@@ -264,6 +275,7 @@ for (const [i, nombre] of nombres.entries()) {
     sinNombre: values["sin-nombre"],
     sinPlaca: values["sin-placa"],
     sinCorreccionSht45: values["sin-correccion"],
+    sinComposicion: values["sin-composicion"],
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),
     claveOta,
     tokenEnEscrituras: values.token,

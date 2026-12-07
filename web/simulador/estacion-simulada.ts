@@ -20,6 +20,15 @@ import {
   sinSensorDeposito,
   sinSondaSustrato,
 } from "../src/lib/api-estacion/ajustes";
+import {
+  admitePwm,
+  combinarComposicion,
+  composicionDeArranque,
+  composicionParaGuardar,
+  conmutadoresSinDeclarar,
+  leerComposicionGuardada,
+  mismaComposicion,
+} from "../src/lib/api-estacion/composicion";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas } from "../src/lib/api-estacion/consignas";
 import {
   CAMPOS_HISTORIAL,
@@ -50,6 +59,8 @@ import {
   REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
   type CalibracionCo2,
+  type ComposicionEstacion,
+  type Conmutador,
   type Consignas,
   type MotivoReinicio,
   type RegistroArranques,
@@ -167,6 +178,20 @@ export interface OpcionesSimulador {
   /** Imita un firmware anterior al 0.19.0: sin la capacidad `placa` ni `GET /api/placa`. */
   sinPlaca?: boolean;
   /**
+   * Imita un firmware anterior al 0.21.0: sin la capacidad `composicion`, sin
+   * `GET`/`PUT /api/composicion` ni `salidas.<id>.conmutador` en `GET /api/placa`, y con la
+   * regla de antes para el PWM del ventilador (todo lo que no es activo a nivel bajo admite
+   * PWM). También lo hacen `sinCorreccionSht45` y los que imitan firmwares aún anteriores.
+   */
+  sinComposicion?: boolean;
+  /**
+   * Qué conmuta cada salida, como si estuviera guardado en la NVS (clave `compos`): lo que
+   * falte queda sin declarar. Si hay algo válido en `archivoComposicion`, manda eso. Sin
+   * ninguno de los dos, la placa lo deduce en el primer arranque como el firmware
+   * (`composicionDeArranque`).
+   */
+  conmutadores?: Partial<Record<IdActuador, Conmutador>>;
+  /**
    * Imita un firmware anterior al 0.20.0: sin la capacidad `correccion_sht45`, sin
    * `correccion_humedad_pct` ni `correccion_temperatura_c` en `/api/ajustes` (un `PUT` con
    * ellos se rechaza como campo desconocido) y sin `sensores.sht45.medido` en `/api/estado`.
@@ -213,6 +238,8 @@ export interface OpcionesSimulador {
   archivoAjustes?: string;
   /** Igual, para si la caja está fuera de servicio (`/api/servicio`). */
   archivoServicio?: string;
+  /** Igual, para qué conmuta cada salida (`/api/composicion`). */
+  archivoComposicion?: string;
   /** Arranca fuera de servicio (si no hay nada guardado en `archivoServicio`). */
   fueraDeServicio?: boolean;
   /**
@@ -468,6 +495,15 @@ export class EstacionSimulada {
   sesgoSht45 = { humedad_pct: 0, temperatura_c: 0 };
   /** La polaridad es un ajuste (capacidad `polaridad`); si no, se fija «al compilar». */
   readonly conPolaridad: boolean;
+  /** Sabe qué conmuta cada salida (capacidad `composicion`, opción `sinComposicion`). */
+  readonly conComposicion: boolean;
+  /**
+   * Qué conmuta cada salida, lo guardado (`/api/composicion`). Sin la capacidad, todo sin
+   * declarar y sin uso. Se cambia con `PUT /api/composicion`, que reinicia la placa.
+   */
+  conmutadores: Record<IdActuador, Conmutador> = conmutadoresSinDeclarar();
+  /** Lo que usan los pines: lo guardado al arrancar. Se cambia en los tests. */
+  conmutadoresEnPines: Record<IdActuador, Conmutador> = conmutadoresSinDeclarar();
   /** Fuera de servicio se puede probar una salida (capacidad `prueba_fuera_de_servicio`). */
   readonly conPruebaFuera: boolean;
   /** Grados que el sustrato está por encima del aire. Se cambia en los tests y con «f calor». */
@@ -575,6 +611,7 @@ export class EstacionSimulada {
   private readonly archivoConsignas: string | null;
   private readonly archivoAjustes: string | null;
   private readonly archivoServicio: string | null;
+  private readonly archivoComposicion: string | null;
 
   constructor(opciones: OpcionesSimulador) {
     this.nombre = opciones.nombre;
@@ -595,6 +632,8 @@ export class EstacionSimulada {
     this.conPlaca = !(opciones.sinPlaca ?? false);
     // Y la corrección del SHT45, después de la polaridad y de la ficha de la placa.
     this.conCorreccionSht45 = this.conPolaridad && this.conPlaca && !(opciones.sinCorreccionSht45 ?? false);
+    // Y la composición, después de la corrección del SHT45.
+    this.conComposicion = this.conCorreccionSht45 && !(opciones.sinComposicion ?? false);
     this.sesgoSht45 = {
       humedad_pct: opciones.sesgoSht45?.humedad_pct ?? 0,
       temperatura_c: opciones.sesgoSht45?.temperatura_c ?? 0,
@@ -615,6 +654,7 @@ export class EstacionSimulada {
     this.archivoConsignas = opciones.archivoConsignas ?? null;
     this.archivoAjustes = opciones.archivoAjustes ?? null;
     this.archivoServicio = opciones.archivoServicio ?? null;
+    this.archivoComposicion = opciones.archivoComposicion ?? null;
     this.fueraDeServicio = this.leerServicioGuardado(opciones.fueraDeServicio ?? false);
     this.claveOta = opciones.claveOta ?? null;
     this.tokenEnEscrituras = opciones.tokenEnEscrituras ?? false;
@@ -638,6 +678,12 @@ export class EstacionSimulada {
     this.activoBajo = Object.fromEntries(
       (this.ajustes.salidas_activas_bajo ?? opciones.salidasActivasBajo ?? []).map((id) => [id, true]),
     );
+    // Y, como el firmware 0.21.0, la composición: después de los ajustes, que la migración
+    // necesita la polaridad y la potencia del ventilador.
+    if (this.conComposicion) {
+      this.conmutadores = this.leerComposicionGuardada(opciones.conmutadores);
+      this.conmutadoresEnPines = { ...this.conmutadores };
+    }
     this.actuadores = {
       atomizador_a: actuador(),
       atomizador_b: actuador(),
@@ -701,6 +747,28 @@ export class EstacionSimulada {
       console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usan los de fábrica`);
     }
     return fabrica;
+  }
+
+  /**
+   * La composición guardada en el archivo, la de `conmutadores` o, sin ninguna de las dos,
+   * la deducida en el primer arranque, que se deja guardada como hace el firmware.
+   */
+  private leerComposicionGuardada(declarados?: Partial<Record<IdActuador, Conmutador>>): Record<IdActuador, Conmutador> {
+    const archivo = this.archivoComposicion;
+    if (archivo && existsSync(archivo)) {
+      try {
+        const leida = leerComposicionGuardada(JSON.parse(readFileSync(archivo, "utf8")));
+        if (leida) return leida;
+        console.warn(`[simulador] ${archivo} no tiene una composición válida; se deduce de los ajustes`);
+      } catch (e) {
+        console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se deduce de los ajustes`);
+      }
+    }
+    const conmutadores = declarados
+      ? { ...conmutadoresSinDeclarar(), ...declarados }
+      : composicionDeArranque(this.ajustes.salidas_activas_bajo ?? [], this.ajustes.ventilador_potencia_pct);
+    if (archivo) guardarJson(archivo, composicionParaGuardar(conmutadores));
+    return conmutadores;
   }
 
   /** Lo guardado en el archivo, o `fabrica` si no hay nada válido. */
@@ -909,6 +977,7 @@ export class EstacionSimulada {
         ...(this.conServicio && this.conPruebaFuera ? [CAPACIDADES.prueba_fuera_de_servicio] : []),
         ...(this.conPlaca ? [CAPACIDADES.placa] : []),
         ...(this.conCorreccionSht45 ? [CAPACIDADES.correccion_sht45] : []),
+        ...(this.conComposicion ? [CAPACIDADES.composicion] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -948,6 +1017,7 @@ export class EstacionSimulada {
    */
   reiniciarPorPolaridad(): void {
     this.activoBajo = Object.fromEntries((this.ajustes.salidas_activas_bajo ?? []).map((id) => [id, true]));
+    this.conmutadoresEnPines = { ...this.conmutadores };
     this.reiniciar("reinicio_pedido");
   }
 
@@ -1071,8 +1141,48 @@ export class EstacionSimulada {
    * un relé activo a nivel bajo (`activoBajo.ventilador`), que no admite PWM.
    */
   potenciaVentilador_pct(): number {
-    if (!this.conVentiladorPwm || this.activoBajo.ventilador) return 100;
+    if (!this.ventiladorRegulable()) return 100;
     return this.ajustes.ventilador_potencia_pct ?? 100;
+  }
+
+  /**
+   * El ventilador va por PWM: con la capacidad `composicion`, si lo que hay en los pines es
+   * un MOSFET activo a nivel alto; sin ella, la regla de antes (todo lo que no es activo a
+   * nivel bajo).
+   */
+  ventiladorRegulable(): boolean {
+    if (!this.conVentiladorPwm) return false;
+    const bajo = this.activoBajo.ventilador ?? false;
+    return this.conComposicion ? admitePwm(this.conmutadoresEnPines.ventilador, bajo) : !bajo;
+  }
+
+  /** `GET /api/composicion` (y la respuesta de su `PUT`). */
+  composicion(): ComposicionEstacion {
+    const salidas = {} as ComposicionEstacion["salidas"];
+    for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
+      const bajo = (this.ajustes.salidas_activas_bajo ?? []).includes(id);
+      salidas[id] = {
+        conmutador: this.conmutadores[id],
+        activo_bajo: bajo,
+        admite_pwm: admitePwm(this.conmutadores[id], bajo),
+        pwm: id === "ventilador" && this.ventiladorRegulable(),
+        pin: PINES[id],
+        instalada: a.instalado,
+      };
+    }
+    return { salidas };
+  }
+
+  /**
+   * `PUT /api/composicion` ya validado y autorizado: guarda qué conmuta cada salida y su
+   * polaridad. Como el firmware, se aplica reiniciando (`reiniciarPorPolaridad`).
+   */
+  aplicarComposicion(conmutadores: Record<IdActuador, Conmutador>, activasBajo: IdActuador[]): void {
+    if (this.archivoComposicion) guardarJson(this.archivoComposicion, composicionParaGuardar(conmutadores));
+    this.conmutadores = { ...conmutadores };
+    if (!mismasSalidas(activasBajo, this.ajustes.salidas_activas_bajo ?? [])) {
+      this.aplicarAjustes({ ...this.ajustes, salidas_activas_bajo: activasBajo });
+    }
   }
 
   /**
@@ -1140,14 +1250,15 @@ export class EstacionSimulada {
     const sondaDetectada = conSonda && this.sustratoCaidoDesde_s === null;
     const salidas = {} as Record<IdActuador, SalidaPlaca>;
     for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
-      // Solo el ventilador va por PWM, y no en un relé activo a nivel bajo.
-      const pwm = id === "ventilador" && this.conVentiladorPwm && !this.activoBajo.ventilador;
+      // Solo el ventilador va por PWM, y solo si lo admite lo que lo conmuta.
+      const pwm = id === "ventilador" && this.ventiladorRegulable();
       salidas[id] = {
         pin: PINES[id],
         instalado: a.instalado,
         activo_bajo: this.activoBajo[id] ?? false,
         pwm,
         canal: pwm ? 0 : null,
+        ...(this.conComposicion ? { conmutador: this.conmutadoresEnPines[id] } : {}),
       };
     }
     return {
@@ -1903,6 +2014,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       ...(estacion.conHistorial ? { "/api/historial": ["GET"] } : {}),
       ...(estacion.conRegistro ? { "/api/registro": ["GET"] } : {}),
       ...(estacion.conPlaca ? { "/api/placa": ["GET"] } : {}),
+      ...(estacion.conComposicion ? { "/api/composicion": ["GET", "PUT"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -1922,6 +2034,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/servicio") return enviar(res, 200, estacion.servicio());
       if (ruta === "/api/registro") return enviar(res, 200, estacion.registroArranques());
       if (ruta === "/api/placa") return enviar(res, 200, estacion.placa());
+      if (ruta === "/api/composicion") return enviar(res, 200, estacion.composicion());
       if (ruta === "/api/historial") {
         const consulta = validarConsultaHistorial(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
         if (!consulta.ok) {
@@ -1973,7 +2086,9 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           { "WWW-Authenticate": "Bearer" },
         );
       }
-    } else if (token !== null) {
+    } else if (token !== null && ruta !== "/api/composicion") {
+      // La composición no pide el token de las escrituras sino la contraseña de
+      // actualización, y después de mirar el cuerpo, como el firmware.
       const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
       if (!m || !mismaClave(m[1], token)) {
         return error(
@@ -2087,6 +2202,49 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           return error(res, 500, "calibracion_rechazada", "El SCD40 ha rechazado la recalibración; sigue con la que tenía");
         }
         return enviar(res, 200, hecha);
+      }
+      if (ruta === "/api/composicion") {
+        const actual = { conmutadores: estacion.conmutadores, activasBajo: estacion.ajustes.salidas_activas_bajo ?? [] };
+        const r = combinarComposicion(actual, cuerpo);
+        if (!r.ok) {
+          return error(
+            res,
+            422,
+            "composicion_invalida",
+            "Hay datos de la composición que no valen; no se ha cambiado nada",
+            r.detalles,
+          );
+        }
+        // Repetir lo que ya hay no pide la contraseña ni reinicia.
+        if (mismaComposicion(actual, r)) return enviar(res, 200, estacion.composicion());
+        if (estacion.claveOta === null) {
+          return error(
+            res,
+            403,
+            "composicion_protegida",
+            "Esta estación no tiene contraseña de actualización: ponle una en el portal para poder cambiar qué conmuta cada salida. No se ha cambiado nada",
+          );
+        }
+        const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
+        if (!m || !mismaClave(m[1], estacion.claveOta)) {
+          return error(
+            res,
+            401,
+            "no_autorizado",
+            "Cambiar la composición pide la contraseña de actualización: falta o no es correcta; no se ha cambiado nada",
+            [],
+            { "WWW-Authenticate": "Bearer" },
+          );
+        }
+        try {
+          estacion.aplicarComposicion(r.conmutadores, r.activasBajo);
+        } catch (e) {
+          return error(res, 500, "error_interno", `No se pudo guardar la composición: ${(e as Error).message}; sigue la anterior`);
+        }
+        // Lo guardado, con lo que usan los pines hasta el reinicio, que viene enseguida.
+        enviar(res, 200, { ...estacion.composicion(), reinicio: true });
+        estacion.reiniciarPorPolaridad();
+        return;
       }
       if (ruta === "/api/ajustes") {
         const r = combinarYValidarAjustes(estacion.ajustes, cuerpo);

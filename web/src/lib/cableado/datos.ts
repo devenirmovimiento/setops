@@ -6,6 +6,8 @@
 // la tabla de pines de docs/hardware.md. Refleja su sección «Etapa de potencia y
 // alimentación»: si cambia una, cambia la otra.
 
+import type { Conmutador } from "@/lib/api-estacion/tipos";
+
 /**
  * GPIO de la estación, con el nombre de su constante en `firmware/include/config.h`.
  * Los números se escriben aquí una sola vez; `tests/cableado.test.ts` falla si alguno deja
@@ -100,8 +102,13 @@ export const PIN_DE_SALIDA: Record<IdSalida, NombrePin> = {
 export interface SalidaConfigurada {
   /** La caja la lleva: una salida sin instalar no se dibuja. */
   instalada: boolean;
-  /** Se activa con el pin a nivel bajo: va a un módulo de relé, no a un MOSFET. */
+  /** Se activa con el pin a nivel bajo. */
   activoBajo: boolean;
+  /**
+   * Qué la conmuta, si se sabe (capacidad `composicion`). Sin él, o `sin_declarar`, se dibuja
+   * con la regla de antes: activa a nivel bajo, un módulo de relé; si no, un MOSFET.
+   */
+  conmutador?: Conmutador;
   /** Se regula por PWM (hoy, solo el ventilador con MOSFET). */
   pwm: boolean;
   /** Canal LEDC del PWM, si se sabe. */
@@ -123,6 +130,24 @@ export interface Configuracion {
   sonda: boolean;
   /** GPIO de cada pin cuando no es el de fábrica (`GPIO`). */
   pines?: Partial<Record<NombrePin, number>>;
+}
+
+/** Qué se dibuja en el sitio del conmutador de una salida. */
+export type Montaje = "mosfet" | "rele" | "ssr";
+
+/**
+ * Lo que se dibuja para conmutar una salida: lo que diga su conmutador y, si no se sabe o
+ * está sin declarar, la regla de antes (activa a nivel bajo, un relé; si no, un MOSFET).
+ */
+export function montajeDe(salida: Pick<SalidaConfigurada, "activoBajo" | "conmutador">): Montaje {
+  switch (salida.conmutador) {
+    case "rele":
+    case "ssr":
+    case "mosfet":
+      return salida.conmutador;
+    default:
+      return salida.activoBajo ? "rele" : "mosfet";
+  }
 }
 
 const SALIDA_CON_MOSFET: SalidaConfigurada = { instalada: true, activoBajo: false, pwm: false };
@@ -259,24 +284,48 @@ const NOTA_DRENADOR = "El MOSFET corta el lado de masa: el «−» de la carga v
 const NOTA_FUENTE_MOSFET = "Fuente (S) del MOSFET a la masa común.";
 const NOTA_ENTRADA_RELE =
   "Nivel bajo = encendido (ajuste «Polaridad de las salidas»). Un módulo de 5 V puede no ver como «alto» los 3,3 V del ESP32 y no llegar a apagar: compruébalo con «Probar las salidas».";
+const NOTA_ENTRADA_RELE_ALTO =
+  "Nivel alto = encendido, como el KY-019 (borne S). Un módulo de 5 V suele conmutar con los 3,3 V del ESP32, pero no todos: compruébalo con «Probar las salidas». Un relé nunca va por PWM.";
+const NOTA_ENTRADA_SSR =
+  "Entrada + del SSR al GPIO: nivel alto = encendido. Un SSR no va por PWM.";
+const NOTA_ENTRADA_MENOS_SSR = "Entrada − del SSR a un GND del ESP32.";
+const NOTA_SALIDA_SSR =
+  "Salida + del SSR al «−» de la carga: corta el lado de masa, como un MOSFET. Uno de continua (DC-DC), nunca de alterna.";
+const NOTA_SALIDA_MENOS_SSR = "Salida − del SSR a la masa común.";
 const NOTA_NO_RELE =
   "La carga, entre COM y NO; nunca en NC: quedaría encendida mientras la placa arranca o se reinicia.";
 const NOTA_COM_RELE = "COM del relé a la masa común: corta el lado de masa de la carga, igual que un MOSFET.";
 const NOTA_VCC_RELE = "El módulo de relé se alimenta del 5V de la placa (la bobina gasta 60–80 mA), no de un GPIO.";
 
-/** Módulo de relé de una salida activa a nivel bajo: ocupa el sitio del MOSFET, con su alimentación. */
-function rele(id: string, de: string): Componente {
+/** Módulo de relé de una salida: ocupa el sitio del MOSFET, con su alimentación. */
+function rele(id: string, de: string, activoBajo: boolean): Componente {
   return {
     id,
     tipo: "rele",
     nombre: `Relé ${de}`,
-    detalle: "módulo activo a nivel bajo",
+    detalle: activoBajo ? "módulo activo a nivel bajo" : "módulo activo a nivel alto",
     bornes: [
       { id: "g", rotulo: "IN" },
       { id: "vcc", rotulo: "VCC" },
       { id: "gnd", rotulo: "GND" },
       { id: "d", rotulo: "NO" },
       { id: "s", rotulo: "COM" },
+    ],
+  };
+}
+
+/** Relé de estado sólido de continua de una salida: ocupa el sitio del MOSFET, sin alimentación propia. */
+function ssr(id: string, de: string): Componente {
+  return {
+    id,
+    tipo: "rele",
+    nombre: `SSR ${de}`,
+    detalle: "relé de estado sólido, continua",
+    bornes: [
+      { id: "g", rotulo: "IN +" },
+      { id: "gnd", rotulo: "IN −" },
+      { id: "d", rotulo: "OUT +" },
+      { id: "s", rotulo: "OUT −" },
     ],
   };
 }
@@ -303,14 +352,27 @@ export function esquemaDe(configuracion: Configuracion): Esquema {
   const componentes: Componente[] = [];
   const conexiones: Conexion[] = [];
   /**
-   * Lo que conmuta una salida, con sus cables: un MOSFET o, si es activa a nivel bajo, un
-   * módulo de relé (mismo sitio y mismos tres cables, más su alimentación). `k` es la letra
-   * de la salida en los códigos de los cables y `carga`, el componente que enciende.
+   * Lo que conmuta una salida, con sus cables (`montajeDe`): un MOSFET, un módulo de relé
+   * (mismo sitio y mismos tres cables, más su alimentación) o un SSR (los mismos tres, más
+   * la masa de su entrada). `k` es la letra de la salida en los códigos de los cables y
+   * `carga`, el componente que enciende.
    */
   const conmutar = (id: IdSalida, k: string, de: string, carga: string, extraBorne = "", notaPuerta = NOTA_PUERTA) => {
     const m = `mosfet_${k.toLowerCase()}`;
     bornesEsp.push(borneGpio(id, PIN_DE_SALIDA[id], extraBorne, true));
-    if (!salidas[id].activoBajo) {
+    const montaje = montajeDe(salidas[id]);
+    if (montaje === "ssr") {
+      bornesEsp.push({ id: `gnd_${id}`, rotulo: "GND" });
+      componentes.push(ssr(m, de));
+      conexiones.push(
+        { de: `esp32.${id}`, a: `${m}.g`, red: "puerta", cable: "verde", etiqueta: `IN-${k}`, nota: NOTA_ENTRADA_SSR },
+        { de: `esp32.gnd_${id}`, a: `${m}.gnd`, red: "gnd", cable: "negro", etiqueta: `GND-R${k}`, nota: NOTA_ENTRADA_MENOS_SSR },
+        { de: `${m}.d`, a: `${carga}.menos`, red: "carga", cable: "violeta", etiqueta: `OUT-${k}`, nota: NOTA_SALIDA_SSR },
+        { de: `${m}.s`, a: "borna_gnd.gnd", red: "gnd", cable: "negro", etiqueta: `GND-O${k}`, nota: NOTA_SALIDA_MENOS_SSR },
+      );
+      return;
+    }
+    if (montaje === "mosfet") {
       componentes.push(mosfet(m, de));
       conexiones.push(
         { de: `esp32.${id}`, a: `${m}.g`, red: "puerta", cable: "verde", etiqueta: `G-${k}`, nota: notaPuerta },
@@ -319,10 +381,18 @@ export function esquemaDe(configuracion: Configuracion): Esquema {
       );
       return;
     }
+    const bajo = salidas[id].activoBajo;
     bornesEsp.push({ id: `v5_${id}`, rotulo: "5V" }, { id: `gnd_${id}`, rotulo: "GND" });
-    componentes.push(rele(m, de));
+    componentes.push(rele(m, de, bajo));
     conexiones.push(
-      { de: `esp32.${id}`, a: `${m}.g`, red: "puerta", cable: "verde", etiqueta: `IN-${k}`, nota: NOTA_ENTRADA_RELE },
+      {
+        de: `esp32.${id}`,
+        a: `${m}.g`,
+        red: "puerta",
+        cable: "verde",
+        etiqueta: `IN-${k}`,
+        nota: bajo ? NOTA_ENTRADA_RELE : NOTA_ENTRADA_RELE_ALTO,
+      },
       { de: `esp32.v5_${id}`, a: `${m}.vcc`, red: "vcc", cable: "rojo", etiqueta: `VCC-${k}`, nota: NOTA_VCC_RELE },
       { de: `esp32.gnd_${id}`, a: `${m}.gnd`, red: "gnd", cable: "negro", etiqueta: `GND-R${k}` },
       { de: `${m}.d`, a: `${carga}.menos`, red: "carga", cable: "violeta", etiqueta: `NO-${k}`, nota: NOTA_NO_RELE },
@@ -496,9 +566,11 @@ export function esquemaDe(configuracion: Configuracion): Esquema {
         red: "carga",
         cable: "violeta",
         etiqueta: "DI-A",
-        nota: salidas.ventilador.activoBajo
-          ? "El ánodo al «−» del ventilador, que es el borne NO del relé."
-          : "El ánodo al «−» del ventilador, que es el drenador del MOSFET.",
+        nota: {
+          rele: "El ánodo al «−» del ventilador, que es el borne NO del relé.",
+          ssr: "El ánodo al «−» del ventilador, que es la salida + del SSR.",
+          mosfet: "El ánodo al «−» del ventilador, que es el drenador del MOSFET.",
+        }[montajeDe(salidas.ventilador)],
       },
     );
   }

@@ -594,12 +594,13 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     // minuto por estación, no de una petición a la placa en cada refresco de 5 s. Es lo
     // único del panel que pregunta a la placa, y solo en «Configuración» o en el panel derecho.
     instalacion: async () => {
-      const { ajustes, error: errorAjustes } = await ajustesDelPanel(estacion, conexion);
+      const { ajustes, error: errorAjustes, composicion } = await ajustesDelPanel(estacion, conexion);
       return (
         <SeccionInstalacion
           estacion={estacion}
           ajustes={ajustes}
           errorAjustes={errorAjustes}
+          {...(composicion ? { composicion } : {})}
           sensorConfigurado={vivo.estado?.sensores.scd40.configurado}
         />
       );

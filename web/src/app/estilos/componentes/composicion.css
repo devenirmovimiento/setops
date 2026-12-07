@@ -1,0 +1,49 @@
+/* 4. Componentes · «Qué conmuta cada salida» (formularios-instalacion.tsx): una ficha por
+   salida con la pieza que la conmuta y su polaridad, y los avisos de lo sin declarar. */
+
+.salidas-composicion {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.salida-composicion {
+  display: grid;
+  gap: var(--espacio-3);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  max-width: 44rem;
+}
+
+.salida-composicion.cambiado {
+  border-color: var(--ambar);
+  background: var(--ambar-claro);
+}
+
+.salida-composicion .campo {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.notas-pieza {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.aviso-composicion {
+  background: var(--ambar-claro);
+  color: var(--ambar);
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-3) var(--espacio-4);
+  margin: 0;
+  max-width: 44rem;
+}
+
+.aviso-composicion.grave {
+  background: var(--rojo-claro);
+  color: var(--rojo);
+  border-left-color: var(--rojo);
+}

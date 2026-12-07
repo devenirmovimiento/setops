@@ -86,6 +86,11 @@ export const CAPACIDADES = {
    * en `/api/ajustes` y `sensores.sht45.medido` en `GET /api/estado` (firmware 0.20.0).
    */
   correccion_sht45: "correccion_sht45",
+  /**
+   * `GET` y `PUT /api/composicion`: qué conmuta cada salida (MOSFET, relé, SSR), aparte de su
+   * polaridad, y `salidas.<id>.conmutador` en `GET /api/placa` (firmware 0.21.0).
+   */
+  composicion: "composicion",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -517,16 +522,54 @@ export interface SensorPlaca {
 export const IDS_SENSOR_PLACA = ["sht45", "scd40", "deposito", "sustrato"] as const;
 export type IdSensorPlaca = (typeof IDS_SENSOR_PLACA)[number];
 
+/**
+ * Qué conmuta una salida (capacidad `composicion`): `sin_declarar` (nadie lo ha dicho; va todo
+ * o nada), `mosfet` (MOSFET de canal N de nivel lógico o un módulo con él), `rele` (módulo de
+ * relé electromecánico, de cualquier polaridad) o `ssr` (relé de estado sólido). Solo un
+ * MOSFET activo a nivel alto se regula por PWM.
+ */
+export const CONMUTADORES = ["sin_declarar", "mosfet", "rele", "ssr"] as const;
+export type Conmutador = (typeof CONMUTADORES)[number];
+
+/** Una salida en `GET /api/composicion` (y en la respuesta del `PUT`). */
+export interface SalidaComposicion {
+  /** Lo guardado: si difiere del que usan los pines, la placa se está reiniciando. */
+  conmutador: Conmutador;
+  /** La polaridad guardada, la misma de `salidas_activas_bajo` en `/api/ajustes`. */
+  activo_bajo: boolean;
+  /** Con lo guardado se podría regular por PWM: solo `mosfet` y activa a nivel alto. */
+  admite_pwm: boolean;
+  /** Se regula por PWM ahora mismo (lo configurado al arrancar). */
+  pwm: boolean;
+  pin: number;
+  /** La caja la lleva (el calentador, según `calentador_instalado`). */
+  instalada: boolean;
+}
+
+/** `GET /api/composicion` (capacidad `composicion`): qué conmuta cada una de las cuatro salidas. */
+export interface ComposicionEstacion {
+  salidas: Record<IdActuador, SalidaComposicion>;
+  /** Solo en la respuesta de un `PUT` que ha cambiado algo: la estación se reinicia. */
+  reinicio?: boolean;
+}
+
+/** Cuerpo de `PUT /api/composicion`: solo las salidas y los campos que cambian. */
+export type CambioComposicion = {
+  salidas: Partial<Record<IdActuador, { conmutador?: Conmutador; activo_bajo?: boolean }>>;
+};
+
 /** La salida de un actuador en `GET /api/placa`. */
 export interface SalidaPlaca {
   pin: number;
   instalado: boolean;
   /** La polaridad que usan los pines, como `actuadores.<id>.salida.activo_bajo` del estado. */
   activo_bajo: boolean;
-  /** La salida se regula por PWM (hoy, solo el ventilador y no en relé). */
+  /** La salida se regula por PWM (hoy, solo el ventilador, y solo con un MOSFET activo a nivel alto). */
   pwm: boolean;
   /** Canal del periférico LEDC; `null` sin PWM. */
   canal: number | null;
+  /** Qué la conmuta (el del arranque). Solo con la capacidad `composicion`; sin ella falta. */
+  conmutador?: Conmutador;
 }
 
 /** Un GPIO que no es de un sensor ni de una salida y tampoco está libre. */

@@ -28,7 +28,7 @@ import {
   textoSinFicha,
 } from "@/lib/placas";
 import { Recolector, type EstadoVivo } from "@/lib/recolector";
-import { EstacionSimulada, arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
+import { EstacionSimulada, arrancarSimulador, type OpcionesSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
 
 const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, cookies: new Map<string, string>() }));
 vi.mock("@/lib/db", async (original) => ({
@@ -383,7 +383,7 @@ describe("páginas contra el simulador", () => {
     delete (globalThis as { __setopsCachePlaca?: unknown }).__setopsCachePlaca;
   };
 
-  async function arrancar(opciones: { sinPlaca?: boolean } = {}): Promise<void> {
+  async function arrancar(opciones: Partial<OpcionesSimulador> = {}): Promise<void> {
     sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5, ...opciones });
     sim.estacion.conHistorial = false;
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
@@ -513,9 +513,10 @@ describe("páginas contra el simulador", () => {
     // Salidas: una fila por actuador, con su pin, su estado y el enlace a la prueba.
     expect([...html.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     const ventilador = celdas(fila(html, "salida", "ventilador"));
-    expect([ventilador[0], ventilador[1], ventilador[4]]).toEqual(["Ventilador", "GPIO 27", "sí"]);
-    expect(ventilador[5]).toMatch(/^(encendida|apagada)/);
-    expect(ventilador[6].length).toBeGreaterThan(5);
+    // Con la columna «Conmutador» (capacidad `composicion`): sin declarar, de fábrica.
+    expect([ventilador[0], ventilador[1], ventilador[2], ventilador[5]]).toEqual(["Ventilador", "GPIO 27", "sin declarar", "sí"]);
+    expect(ventilador[6]).toMatch(/^(encendida|apagada)/);
+    expect(ventilador[7].length).toBeGreaterThan(5);
     expect(fila(html, "salida", "ventilador")).toContain(`data-motivo="${sim.estacion.estado().actuadores.ventilador.motivo}"`);
     expect(html).toContain(`href="/estaciones/${estacion.id}/mantenimiento#prueba"`);
     // Va siempre con todo el detalle y sin el pie de lo que había en profundidad.
@@ -525,7 +526,7 @@ describe("páginas contra el simulador", () => {
   });
 
   it("la ficha lleva el chip entero, los pines ocupados, la serie, los fallos, la polaridad y el PWM", async () => {
-    await arrancar();
+    await arrancar({ conmutadores: { ventilador: "mosfet" } });
     const html = await ficha();
     expect(dato(html, "chip")).toBe("ESP32-D0WD-V3 (revisión v3.1)");
     expect(dato(html, "procesador")).toBe("2 núcleos a 240 MHz");
@@ -543,8 +544,14 @@ describe("páginas contra el simulador", () => {
     expect(scd40[5]).toMatch(/^[0-9A-F]{12}$/);
     expect(scd40[7]).toBe("0");
     const ventilador = celdas(fila(html, "salida", "ventilador"));
-    expect(ventilador.slice(1, 4)).toEqual(["GPIO 27", "activa a nivel alto", "sí (canal 0)"]);
-    expect(celdas(fila(html, "salida", "calentador"))[3]).toBe("no");
+    expect(ventilador.slice(1, 5)).toEqual(["GPIO 27", "MOSFET", "activa a nivel alto", "sí (canal 0)"]);
+    expect(celdas(fila(html, "salida", "calentador"))[4]).toBe("no");
+    // Un firmware sin la capacidad `composicion` no tiene la columna.
+    await sim.parar();
+    await arrancar({ sinComposicion: true });
+    const vieja = await ficha();
+    expect(vieja).not.toContain("<th scope=\"col\">Conmutador</th>");
+    expect(celdas(fila(vieja, "salida", "ventilador")).slice(1, 4)).toEqual(["GPIO 27", "activa a nivel alto", "sí (canal 0)"]);
     expect(html).toContain("data-i2c");
     expect(html).toContain("contestaron 0x44, 0x62");
     expect(html).not.toContain("En profundidad hay además");
