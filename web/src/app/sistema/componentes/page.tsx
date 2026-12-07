@@ -48,6 +48,9 @@ import { PASOS_ASISTENTE } from "@/lib/asistente-cultivo";
 import { CampoEtiquetas } from "@/app/componentes/campo-etiquetas";
 import { EtiquetasAnotacion } from "@/app/componentes/filtro-diario";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { EsperaActualizacion } from "@/app/componentes/version-web";
+import { LeyendaDemo } from "@/app/componentes/leyenda-demo";
+import Link from "@/app/componentes/enlace";
 
 export const metadata: Metadata = { title: "Catálogo de componentes" };
 
@@ -1802,6 +1805,45 @@ export default async function Catalogo({
         <form action="/sistema/componentes" method="get" className="formulario-cultivo">
           <BotonesPaso anterior={PASOS_ASISTENTE[1]} siguiente={PASOS_ASISTENTE[3]} />
         </form>
+      </Pieza>
+
+      <Pieza
+        id="version"
+        origen={
+          <>
+            <code>AvisoVersion</code> (<code>aviso-version.tsx</code>): la línea de arriba cuando se ha publicado una versión
+            nueva, con «Ver» y «Ahora no». <code>EsperaActualizacion</code> (<code>version-web.tsx</code>): mientras la web
+            se reinicia con el botón de «Versión» de <Link href="/sistema#version">Sistema</Link>, pregunta a{" "}
+            <code>/api/salud</code> hasta ver la versión nueva y recarga.
+          </>
+        }
+      >
+        <div className="aviso-version" role="note" data-ejemplo-aviso-version>
+          <span>Hay una versión nueva de setops (0.3.0).</span>
+          <a href="/sistema/componentes#version" className="boton secundario pequeno">
+            Ver
+          </a>
+          <button type="button" className="secundario pequeno">
+            Ahora no
+          </button>
+        </div>
+        <EsperaActualizacion hacia="0.3.0" sondear={false} />
+      </Pieza>
+
+      <Pieza
+        id="demo"
+        origen={
+          <>
+            <code>LeyendaDemo</code> (<code>leyenda-demo.tsx</code>): la franja fija de arriba en modo demo (
+            <code>SETOPS_DEMO</code>), en todas las páginas. <code>GuardaDemo</code> (<code>guarda-demo.tsx</code>): el aviso
+            que sale abajo al pulsar un botón que escribiría; en la demo no se envía nada.
+          </>
+        }
+      >
+        <LeyendaDemo ejemplo />
+        <p className="aviso-demo" data-ejemplo-aviso-demo>
+          En la demo no se puede modificar nada. Es una instancia de demostración.
+        </p>
       </Pieza>
 
       {panel === "ejemplo" ? (

@@ -90,6 +90,23 @@ describe("web contra el simulador", () => {
     expect(cuerpo.copia).toEqual({ configuradas: false, ultima: null, ok: null, error: null });
   });
 
+  it("sin SETOPS_DEMO todo sigue igual: la portada es el panel, /inicio lleva a ella y no hay leyenda ni bloqueo", async () => {
+    const portada = await e.pedir("/");
+    expect(portada.status).toBe(200);
+    const pagina = await portada.text();
+    expect(pagina).toContain("Cultivos en marcha");
+    expect(pagina).not.toContain("data-promocion");
+    expect(pagina).not.toContain("data-leyenda-demo");
+    expect(pagina).not.toContain("data-demo");
+    expect(pagina).toMatch(/<meta name="robots" content="noindex, nofollow"/);
+    const inicio = await e.pedir("/inicio?panel=consignas-1", { redirect: "manual" });
+    expect([303, 307, 308]).toContain(inicio.status);
+    const destino = new URL(inicio.headers.get("location")!, e.url);
+    expect(destino.pathname + destino.search).toBe("/?panel=consignas-1");
+    // Sin demo el proxy no corta los POST ni la copia (las acciones deciden; aquí no hay contraseña).
+    expect((await e.pedir("/api/copia")).status).toBe(200);
+  });
+
   it("la portada lista las estaciones con su nombre y conectadas", async () => {
     const pagina = await html("/estaciones");
     for (const nombre of ["caja1", "caja2"]) {
@@ -859,10 +876,10 @@ describe("web contra el simulador", () => {
     expect(diagnostico).toContain('href="/sistema/ayuda#vpd"');
   });
 
-  it("/sistema tiene sus catorce secciones", async () => {
+  it("/sistema tiene sus quince secciones", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Copia de seguridad", "Contraseña de acceso", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Ayuda y novedades", "Atajos de teclado", "Montaje", "Para tocar el código"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Versión", "Copia de seguridad", "Contraseña de acceso", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Ayuda y novedades", "Atajos de teclado", "Montaje", "Para tocar el código"]);
     expect(pagina).toContain('href="/sistema/integraciones"');
     // Sin SETOPS_API_TOKEN, el calendario en iCal no responde.
     expect(pagina).toContain('data-calendario-ics="sin-token"');

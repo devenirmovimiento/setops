@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { mover } from "../cultivos/acciones";
 import { useConfirmacion } from "./dialogo-confirmar";
+import { avisarSiDemo } from "@/app/componentes/guarda-demo";
 
 interface Arrastrado {
   id: string;
@@ -68,6 +69,8 @@ export function ArrastrarCultivos() {
       terminar();
       if (!zona || !cultivo) return;
       e.preventDefault();
+      // En la demo no se mueve nada: el aviso y fuera (src/app/componentes/guarda-demo.tsx).
+      if (avisarSiDemo()) return;
       const destino = zona.dataset.cajaNombre ?? "esa caja";
       const aceptado = await confirmar({
         titulo: `¿Trasladar «${cultivo.nombre}» a «${destino}»?`,

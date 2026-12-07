@@ -31,6 +31,7 @@ import { PAGINAS_ESTACION, rutaPagina, rutaSeccion } from "./secciones-estacion"
 import { TIPOS_TAREA, type TipoTarea } from "./tareas-formato";
 import { enlaceCon } from "./vista";
 import { zonaHoraria } from "./zona-horaria";
+import { rutaInicio } from "./demo";
 
 export * from "./busqueda-formato";
 
@@ -103,7 +104,7 @@ interface Pagina {
 
 /** Las páginas fijas de la web, por su nombre. */
 const PAGINAS: readonly Pagina[] = [
-  { titulo: "Panel", href: "/", claves: "inicio portada", detalle: "Los cultivos en marcha" },
+  { titulo: "Panel", href: rutaInicio(), claves: "inicio portada", detalle: "Los cultivos en marcha" },
   { titulo: "Flujo de fases", href: "/flujo", claves: "tablero" },
   { titulo: "Tareas", href: "/tareas", claves: "pendientes" },
   { titulo: "Calendario", href: "/calendario", claves: "agenda fechas mes semana ical" },

@@ -5,6 +5,8 @@
 // navegación inferior. Las acciones en sí son las de siempre (cultivos/acciones.ts,
 // tareas/acciones.ts y las de la estación): aquí no se escribe nada.
 
+import { RUTA_PANEL_DEMO, rutaInicio } from "./demo";
+
 export type IdAccionRapida = "anotar" | "foto" | "cosecha" | "tarea" | "pausa" | "deposito";
 
 /** Sobre qué se hace: un cultivo en curso, una caja o nada (las tareas se eligen en la lista). */
@@ -162,7 +164,7 @@ export function mensajeHecho(accion: IdAccionRapida, nombre: string, delServidor
 
 /** Los cuatro destinos de la barra de abajo del móvil; lo demás, tras «Más» (la barra entera). */
 export const DESTINOS_INFERIORES: readonly { id: "panel" | "tareas" | "cultivos" | "estaciones"; texto: string; href: string; icono: string }[] = [
-  { id: "panel", texto: "Panel", href: "/", icono: "panel" },
+  { id: "panel", texto: "Panel", href: rutaInicio(), icono: "panel" },
   { id: "tareas", texto: "Tareas", href: "/tareas", icono: "tareas" },
   { id: "cultivos", texto: "Cultivos", href: "/cultivos", icono: "cultivos" },
   { id: "estaciones", texto: "Estaciones", href: "/estaciones", icono: "todas" },
@@ -172,7 +174,7 @@ export const DESTINOS_INFERIORES: readonly { id: "panel" | "tareas" | "cultivos"
 export function destinoInferior(ruta: string | null | undefined): (typeof DESTINOS_INFERIORES)[number]["id"] | null {
   if (!ruta) return null;
   const limpia = ruta.replace(/[?#].*$/, "").replace(/(.)\/+$/, "$1");
-  if (limpia === "/") return "panel";
+  if (limpia === "/" || limpia === RUTA_PANEL_DEMO) return "panel";
   const bajo = (base: string) => limpia === base || limpia.startsWith(`${base}/`);
   if (bajo("/tareas")) return "tareas";
   if (bajo("/cultivos")) return "cultivos";

@@ -9,6 +9,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { moverTareaA } from "./acciones";
+import { avisarSiDemo } from "@/app/componentes/guarda-demo";
 
 export function ArrastrarTareas() {
   const router = useRouter();
@@ -58,6 +59,8 @@ export function ArrastrarTareas() {
       terminar();
       if (!dia || !tarea) return;
       e.preventDefault();
+      // En la demo no se mueve nada: el aviso y fuera (src/app/componentes/guarda-demo.tsx).
+      if (avisarSiDemo()) return;
       setMensaje({ ok: true, texto: `Moviendo «${tarea.titulo}»…` });
       void moverTareaA(tarea.id, dia.dataset.soltarDia!)
         .then((r) => {

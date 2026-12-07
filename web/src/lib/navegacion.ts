@@ -17,6 +17,8 @@
 // ordenada, y `ordenarNav` lo aplica sobre las entradas de ahora (las estaciones y cultivos
 // nuevos caen junto a sus vecinos de fábrica).
 
+import { RUTA_PANEL_DEMO, rutaInicio } from "./demo";
+
 export type GrupoNav = "dia" | "cultivo" | "estaciones" | "gestion";
 
 export const GRUPOS_NAV: readonly { id: GrupoNav; titulo: string }[] = [
@@ -54,7 +56,7 @@ export function entradasNav(
 ): EntradaNav[] {
   const enLaBarra = cultivos.length < CULTIVOS_EN_LA_BARRA ? cultivos : [];
   return [
-    { id: "panel", texto: "Panel", href: "/", grupo: "dia" },
+    { id: "panel", texto: "Panel", href: rutaInicio(), grupo: "dia" },
     { id: "actividad", texto: "Actividad", href: "/actividad", grupo: "dia" },
     { id: "tareas", texto: "Tareas", href: "/tareas", grupo: "dia" },
     { id: "calendario", texto: "Calendario", href: "/calendario", grupo: "dia" },
@@ -234,7 +236,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   if (!ruta) return null;
   // Sin consulta ni ancla, y sin la barra final que puede traer.
   const limpia = ruta.replace(/[?#].*$/, "").replace(/(.)\/+$/, "$1");
-  if (limpia === "/") return "panel";
+  if (limpia === "/" || limpia === RUTA_PANEL_DEMO) return "panel";
   if (bajo(limpia, "/actividad")) return "actividad";
   if (bajo(limpia, "/flujo")) return "flujo";
   if (bajo(limpia, "/tareas")) return "tareas";

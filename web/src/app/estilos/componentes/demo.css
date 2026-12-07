@@ -1,0 +1,74 @@
+/* 4. Componentes · Modo demo (src/lib/demo.ts): la leyenda fija de arriba
+   (src/app/componentes/leyenda-demo.tsx) y el aviso de «no se puede modificar nada»
+   (guarda-demo.tsx). Solo salen con `data-demo` en <html>. */
+
+/* Alto de la leyenda: lo que bajan la barra lateral y las cabeceras pegadas para no quedar debajo. */
+html[data-demo] {
+  --alto-leyenda-demo: 2.5rem;
+}
+
+.leyenda-demo {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  height: var(--alto-leyenda-demo);
+  padding: 0 var(--espacio-5);
+  overflow: hidden;
+  background: var(--ambar-claro);
+  color: var(--tinta);
+  border-bottom: 1px solid var(--ambar);
+  font-size: var(--letra-pequena);
+}
+
+/* Enseñada en el catálogo: dentro de su caja, sin pegarse arriba. */
+.leyenda-demo.no-pegada {
+  position: static;
+}
+
+.leyenda-demo p {
+  margin: 0;
+  max-width: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leyenda-demo a {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+/* Con la barra lateral, la leyenda ocupa las dos columnas de la página, encima de las dos. */
+body.con-barra .leyenda-demo {
+  grid-column: 1 / -1;
+}
+
+html[data-demo] body.con-barra .cabecera {
+  top: var(--alto-leyenda-demo);
+  height: calc(100vh - var(--alto-leyenda-demo));
+}
+
+html[data-demo] .cabecera-seccion {
+  top: var(--alto-leyenda-demo);
+}
+
+/* El aviso de los botones que escribirían: abajo, en el centro, unos segundos. */
+.guarda-demo {
+  position: fixed;
+  left: 50%;
+  bottom: var(--espacio-7);
+  z-index: 36;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--espacio-5));
+}
+
+.aviso-demo {
+  margin: 0;
+  padding: var(--espacio-4) var(--espacio-5);
+  border-radius: var(--radio);
+  background: var(--tinta);
+  color: var(--papel);
+}

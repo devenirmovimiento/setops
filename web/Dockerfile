@@ -50,6 +50,9 @@ COPY LICENSE ./LICENSE
 COPY --from=build /app/AVISOS-DE-TERCEROS.txt ./AVISOS-DE-TERCEROS.txt
 COPY --from=build /app/notas/ ./
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/setops-entrypoint
+# Restauración de la copia de antes de actualizar, que lanza el actualizador si una versión
+# nueva no arranca (docker/restaurar.sh).
+COPY --chmod=755 docker/restaurar.sh /usr/local/bin/setops-restaurar
 
 USER setops
 VOLUME ["/data"]

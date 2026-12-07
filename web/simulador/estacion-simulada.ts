@@ -348,7 +348,9 @@ export function versionFirmwareSimulada(
   configH = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../firmware/include/config.h"),
 ): string {
   try {
-    const m = readFileSync(configH, "utf8").match(/^\s*#define\s+SETOPS_VERSION\s+"([^"]+)"/m);
+    // Empaquetado en la web (modo demo, src/lib/demo-arranque.ts), que Next no rastree el
+    // proyecto entero por esta lectura: fuera del repositorio no hay config.h y da igual.
+    const m = readFileSync(/*turbopackIgnore: true*/ configH, "utf8").match(/^\s*#define\s+SETOPS_VERSION\s+"([^"]+)"/m);
     if (m) return `${m[1]}-sim`;
   } catch {
     // sin el firmware al lado: no se inventa una versión

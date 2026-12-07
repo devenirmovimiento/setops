@@ -59,7 +59,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { deflateSync } from "node:zlib";
-import { EstacionSimulada } from "../simulador/estacion-simulada";
+import { EstacionSimulada, type OpcionesSimulador } from "../simulador/estacion-simulada";
 import { abrirBaseDeDatos, rutaBaseDeDatos } from "../src/lib/db";
 import { anotar, buscarCultivo, cerrarCultivo, crearCultivo, eliminarAnotacion, type NuevaAnotacion } from "../src/lib/cultivos";
 import { eliminarEstacion, guardarEstacion } from "../src/lib/estaciones";
@@ -573,6 +573,32 @@ function sembrarComposicion(estacionId: number, sim: EstacionSimulada, inicio: n
   guardarFotoVista(estacionId, despues, cambio, db);
 }
 
+/**
+ * Las opciones del simulador de una estación de demostración: las mismas para la siembra y
+ * para las estaciones vivas del modo demo (src/lib/demo-arranque.ts), para que la web las
+ * reconozca como las sembradas.
+ */
+export function opcionesSimuladorDemostracion(d: (typeof ESTACIONES_DEMOSTRACION)[number]): OpcionesSimulador {
+  return {
+    nombre: d.nombre,
+    conCalentador: d.conCalentador,
+    semilla: d.semilla,
+    ambiente: "ciclo",
+    // caja1, la ampliada: sus salidas añadidas y el flotador que pide la bomba.
+    ...(d.nombre === "caja1"
+      ? {
+          salidasExtra: SALIDAS_AMPLIADAS.map(({ id, funcion, pin, conmutador }) => ({
+            id,
+            funcion,
+            pin,
+            conmutador: piezaConmutador(conmutador)?.conmutador ?? "sin_declarar",
+          })),
+          sensorDeposito: true,
+        }
+      : {}),
+  };
+}
+
 /** Siembra la base. Lanza `BaseConDatos` si ya tiene estaciones y no se pide `forzar`. */
 export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): ResultadoSembrado {
   const dias = opciones.dias ?? DIAS_POR_DEFECTO;
@@ -582,27 +608,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
   const fin = Math.floor((opciones.ahora_s ?? Date.now() / 1000) / MINUTO_S) * MINUTO_S;
   const inicio = fin - dias * DIA_S;
 
-  const sims = ESTACIONES_DEMOSTRACION.map(
-    (d) =>
-      new EstacionSimulada({
-        nombre: d.nombre,
-        conCalentador: d.conCalentador,
-        semilla: d.semilla,
-        ambiente: "ciclo",
-        // caja1, la ampliada: sus salidas añadidas y el flotador que pide la bomba.
-        ...(d.nombre === "caja1"
-          ? {
-              salidasExtra: SALIDAS_AMPLIADAS.map(({ id, funcion, pin, conmutador }) => ({
-                id,
-                funcion,
-                pin,
-                conmutador: piezaConmutador(conmutador)?.conmutador ?? "sin_declarar",
-              })),
-              sensorDeposito: true,
-            }
-          : {}),
-      }),
-  );
+  const sims = ESTACIONES_DEMOSTRACION.map((d) => new EstacionSimulada(opcionesSimuladorDemostracion(d)));
   const macs = sims.map((s) => s.mac);
 
   const { n: existentes } = db.prepare("SELECT COUNT(*) AS n FROM estaciones").get() as { n: number };

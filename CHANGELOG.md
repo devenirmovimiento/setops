@@ -9,7 +9,29 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
-### Web
+## Web 0.2.0 — 2026-12-07
+
+Primera versión publicada de la web (la 0.1.0 nunca se publicó).
+
+- **Instalar y actualizar**: `instalar.sh` deja la web funcionando con Docker Compose
+  (`instalacion/docker-compose.yml` y `.env.ejemplo`, en cada GitHub Release de la web)
+  preguntando lo justo. Una vez al día la web pregunta a la API pública de GitHub si hay una
+  versión nueva (sin enviar ningún dato; `SETOPS_BUSCAR_VERSIONES=no` lo apaga), avisa
+  arriba y en `/sistema#version` enseña sus novedades. Con el **actualizador** (contenedor
+  opcional, sin puertos, con token) un botón la instala: copia de la base, imagen nueva,
+  comprobación de salud y, si no arranca, vuelta sola a la anterior con la copia; también
+  «Volver a la versión anterior». Baja además el firmware de la release, comprobado con
+  `SHA256SUMS`, a `SETOPS_FIRMWARE_DIR` para que las estaciones se actualicen. Sin Docker,
+  `scripts/actualizar.sh`. `/api/salud` dice la versión. Imágenes para amd64 y arm64.
+- **Modo demo** (`SETOPS_DEMO`): la misma imagen sirve una demo pública con datos de
+  ejemplo y dos estaciones simuladas dentro del proceso, en una base propia desechable que
+  se resiembra cada madrugada (ignora `SETOPS_DB` y `DATABASE_URL`). La portada es una
+  página de promoción (qué hace, vistas en vivo, cómo instalarlo) y el panel pasa a
+  `/inicio`; se entra sin contraseña, una leyenda fija dice en todas las páginas que es una
+  demo y no se puede modificar nada: el servidor rechaza toda petición que no sea GET o HEAD
+  y `/api/copia`, y los botones lo avisan. Demo en https://setops.devenirmovimiento.es.
+- Corregido: la subsección «Composición» de una estación daba «Algo ha fallado» en cuanto
+  tenía una pieza guardada.
 
 - **Composición de las estaciones** (con el firmware 0.21.0): cada estación se arma con las
   piezas que haya y crece con el tiempo.
@@ -709,7 +731,7 @@ publica: «Publicar una versión» en [README.md](README.md).
   traducidos. Cada cambio y cada calibración quedan en el registro de eventos; con un
   firmware sin esas capacidades, la sección dice que hay que actualizarlo.
 
-### Firmware
+## Firmware 0.21.0 — 2026-12-07
 
 - 0.21.0. **Composición de la estación**: la placa sabe qué conmuta cada salida y la estación
   se puede ampliar sin recompilar.
@@ -946,7 +968,7 @@ publica: «Publicar una versión» en [README.md](README.md).
 - `ota.habilitado`, `ota.particion` y `ota.confirmado` en `/api/info` y `/api/estado`.
 - `firmware/tools/ota.sh` compila y sube leyendo la contraseña de `SETOPS_OTA_CLAVE`.
 
-## Web 0.1.0 — sin publicar todavía
+## Web 0.1.0 — nunca publicada
 
 - Alta de estaciones por IP o nombre `.local`, identificadas por MAC, y descubrimiento
   por mDNS.

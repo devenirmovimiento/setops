@@ -31,6 +31,8 @@ export type OpcionesPedir = RequestInit & { cookie?: string };
 
 export interface EntornoE2E {
   url: string;
+  /** La base de `SETOPS_DB` del proceso de la web (la que sembró `sembrar`). */
+  base: string;
   estaciones: Record<string, EstacionDeAlta>;
   /**
    * `fetch` a la web con la ruta relativa (y, si se dan, las opciones de `fetch`). Sin
@@ -67,7 +69,8 @@ function hayQueCompilar(): boolean {
   const buildId = path.join(WEB, ".next", "BUILD_ID");
   if (!existsSync(buildId)) return true;
   const compilado = statSync(buildId).mtimeMs;
-  const fuentes = [path.join(WEB, "src"), path.join(WEB, "next.config.ts"), path.join(WEB, "package-lock.json")];
+  // scripts/ y simulador/ también: el modo demo los lleva dentro (src/lib/demo-arranque.ts).
+  const fuentes = ["src", "scripts", "simulador", "next.config.ts", "package-lock.json"].map((f) => path.join(WEB, f));
   return fuentes.some((f) => existsSync(f) && ultimaModificacion(f) > compilado);
 }
 
@@ -181,6 +184,7 @@ export async function arrancarEntorno(
 
     return {
       url,
+      base: env.SETOPS_DB!,
       estaciones: deAlta,
       pedir: (ruta, { cookie, ...opciones } = {}) => {
         const cabeceras = new Headers(opciones.headers);

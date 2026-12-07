@@ -11,6 +11,8 @@
 //   botones…) antes de que lleguen a la página: no se pisan, mandan las suyas.
 // - Se pueden desactivar en /sistema (cookie `setops_atajos`, del dispositivo).
 
+import { rutaInicio } from "./demo";
+
 export type GrupoAtajo = "ir" | "hacer";
 
 export type AccionAtajo =
@@ -53,7 +55,7 @@ const ir = (id: string, tecla: string, texto: string, href: string): Atajo => ({
 });
 
 export const ATAJOS: readonly Atajo[] = [
-  ir("ir-panel", "i", "Inicio (el panel)", "/"),
+  ir("ir-panel", "i", "Inicio (el panel)", rutaInicio()),
   ir("ir-actividad", "a", "Actividad", "/actividad"),
   ir("ir-tareas", "t", "Tareas", "/tareas"),
   ir("ir-calendario", "l", "Calendario", "/calendario"),

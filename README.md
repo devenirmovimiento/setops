@@ -41,11 +41,39 @@ ejecuta en local para monitorizarlas y ajustarlas.
 **Red**: la web tiene que poder llegar a las estaciones (HTTP, puerto 80); las estaciones
 no necesitan llegar a la web, porque la conexión nunca la inician ellas.
 
+## Instalar
+
+Para instalar setops en un servidor de tu red (un mini PC, una Raspberry Pi, un NAS con
+Docker), baja `instalar.sh`, **léelo** y ejecútalo:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/devenirmovimiento/setops/main/instalar.sh
+less instalar.sh
+sh instalar.sh
+```
+
+Pregunta lo justo (dónde escucha, la zona horaria, si quieres contraseña y si instalas el
+actualizador), baja la última versión publicada y la arranca con Docker Compose. Luego, en
+`/sistema`, la web avisa de las versiones nuevas y, con el actualizador, se actualiza con un
+botón (copia de la base antes y vuelta atrás si no arranca). Sin Docker, desde un clon:
+`scripts/actualizar.sh`. Detalle en [web/README.md](web/README.md), «Instalar desde lo
+publicado». El firmware de las placas, la primera vez por USB con la imagen completa de la
+release (`firmware/README.md`); después se actualizan solas por WiFi desde la web.
+
+**Demo**: [setops.devenirmovimiento.es](https://setops.devenirmovimiento.es), con datos de
+ejemplo y estaciones simuladas, de solo lectura.
+
 ## Publicar una versión
 
 El firmware y la web se versionan por separado y se publican a mano, sin GitHub Actions,
 con `scripts/publicar.sh` desde un PC con [`gh`](https://cli.github.com/) y Docker con
-sesión iniciada. Cada versión vive en varios archivos, que tienen que coincidir:
+`buildx` y sesión iniciada en GHCR. Las dos tienen GitHub Release: la del firmware con el
+binario para WiFi y la imagen completa para USB; la de la web con
+`instalacion/docker-compose.yml`, `.env.ejemplo`, `instalar.sh` y `SHA256SUMS`. Las imágenes
+`setops-web` y `setops-actualizador` se publican para `linux/amd64` y `linux/arm64`
+(`SETOPS_PLATAFORMAS` cambia la lista; `--en-seco` con varias pide un builder
+`docker-container`: `docker buildx create --use`). `--desde-dist` publica el firmware ya
+compilado en `dist/`. Cada versión vive en varios archivos, que tienen que coincidir:
 
 | Pieza | Archivos con la versión | Etiqueta | Se publica como |
 |---|---|---|---|
@@ -87,7 +115,7 @@ Instalar desde lo publicado: el firmware, en «Desde una versión publicada» de
 
 ## Estado y hoja de ruta
 
-El firmware (0.20.0, pendiente de publicar) y la web tienen tests, y la web se prueba con
+El firmware (0.21.0) y la web tienen tests, y la web se prueba con
 un simulador de estación. El firmware se ha flasheado en una placa real, todavía sin sensores ni actuadores cableados: el control no está probado
 con hardware. Lo que falta y lo que se ha descartado está en
 [docs/roadmap.md](docs/roadmap.md).

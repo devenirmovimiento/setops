@@ -642,7 +642,7 @@ en `esquema.svg`, la redirección a `/entrar`), salvo `GET /api/salud`, libre. D
 
 | Ruta | Qué da |
 |---|---|
-| `GET /api/salud` | JSON para el `HEALTHCHECK`: `ok`, `migraciones`, `estaciones`, `ultimaLectura`, `recolector`, `copia`. `200`, o `503` si faltan migraciones o falla la base. |
+| `GET /api/salud` | JSON para el `HEALTHCHECK`: `ok`, `version` (la de la web), `migraciones`, `estaciones`, `ultimaLectura`, `recolector`, `copia`. `200`, o `503` si faltan migraciones o falla la base. |
 | `GET /api/copia` | Copia de la base SQLite (`application/vnd.sqlite3`, adjunto). |
 | `GET /api/buscar?q=…` | Búsqueda de la paleta (Ctrl+K), en JSON. |
 | `GET /api/eventos` | Flujo SSE (`text/event-stream`) de la actualización en vivo: `event: hola`, un `data:` por cambio y `event: latido`. `429` con demasiadas pestañas. |
