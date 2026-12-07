@@ -9,6 +9,8 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.4.1 — 2026-12-08
+
 - **La actividad de las salidas, sin leer cada minuto.** Con un año de histórico, el informe de
   un cultivo de 6 meses, la actividad de dos cajas a 90 días en Gráficas y el primer histórico
   de un año de una estación tardaban de 3 a 11 s; ahora, menos de 1 s. Las horas enteras salen
