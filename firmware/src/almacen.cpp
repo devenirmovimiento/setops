@@ -2,6 +2,7 @@
 
 #include <Preferences.h>
 
+#include "composicion.h"
 #include "config.h"
 #include "nombre.h"
 #include "ota.h"
@@ -28,6 +29,8 @@ const char* const CLAVE_API_PROTEGIDA = "api_token";
 const char* const CLAVE_REGISTRO = "arranques";
 const char* const CLAVE_UPTIME = "uptime_s";
 const char* const CLAVE_POLARIDAD = "sal_bajo";
+// Qué conmuta cada salida (0.21.0). Clave propia: un firmware anterior no la lee.
+const char* const CLAVE_COMPOSICION = "compos";
 
 // La polaridad con la que se compiló este binario (config.h y el entorno
 // esp32dev-reles): solo vale mientras la placa no tenga ninguna guardada.
@@ -60,6 +63,26 @@ bool guardar_polaridad(uint8_t activas_bajo) {
   }
   if (preferencias.putUChar(CLAVE_POLARIDAD, activas_bajo) != 1) return false;
   return preferencias.getUChar(CLAVE_POLARIDAD, 0xFF) == activas_bajo;
+}
+
+setops::Composicion leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct) {
+  bool hay = preferencias.isKey(CLAVE_COMPOSICION);
+  std::string guardada = hay ? preferencias.getString(CLAVE_COMPOSICION, "").c_str() : "";
+  setops::ComposicionArranque arranque =
+      setops::composicion_de_arranque(hay, guardada, activas_bajo, ventilador_potencia_pct);
+  // Si no queda escrita se deduce otra vez, igual, en el siguiente arranque.
+  if (arranque.guardar) guardar_composicion(arranque.composicion);
+  return arranque.composicion;
+}
+
+bool guardar_composicion(const setops::Composicion& composicion) {
+  std::string texto = setops::serializar_composicion(composicion);
+  if (preferencias.isKey(CLAVE_COMPOSICION) &&
+      preferencias.getString(CLAVE_COMPOSICION, "") == texto.c_str()) {
+    return true;
+  }
+  if (preferencias.putString(CLAVE_COMPOSICION, texto.c_str()) != texto.size()) return false;
+  return preferencias.getString(CLAVE_COMPOSICION, "") == texto.c_str();
 }
 
 setops::Consignas leer_consignas() {

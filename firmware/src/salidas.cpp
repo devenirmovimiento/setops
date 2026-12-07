@@ -19,6 +19,7 @@ setops::SecuenciaAtomizador atomizador_b(ATOMIZADOR_POR_PULSO, ATOMIZADOR_ESPERA
 // Salidas que se activan con el pin a nivel bajo (ajuste `salidas_activas_bajo`). Se fija
 // en iniciar() y no cambia hasta el siguiente arranque.
 uint8_t activas_bajo = 0;
+setops::Composicion composicion_arranque;
 
 bool activo_bajo(uint8_t pin) {
   if (pin == PIN_ATOMIZADOR_A) return (activas_bajo & setops::SALIDA_ATOMIZADOR_A) != 0;
@@ -68,17 +69,20 @@ void escribir_ventilador(bool encendido, int potencia_pct, uint32_t ahora_ms) {
 
 }  // namespace
 
-void iniciar(uint8_t polaridad_guardada) {
+void iniciar(uint8_t polaridad_guardada, const setops::Composicion& composicion) {
   activas_bajo = polaridad_guardada & setops::SALIDAS_TODAS;
+  composicion_arranque = composicion;
   const uint8_t pines[] = {PIN_ATOMIZADOR_A, PIN_ATOMIZADOR_B, PIN_VENTILADOR, PIN_CALENTADOR};
   for (uint8_t pin : pines) salida_apagada(pin);
   if (ATOMIZADOR_POR_PULSO) {
     salida_apagada(PIN_BOTON_ATOMIZADOR_A);
     salida_apagada(PIN_BOTON_ATOMIZADOR_B);
   }
-  // El pin ya está a nivel bajo; el PWM lo toma con el ciclo de trabajo a 0. Con relé
-  // activo a nivel bajo se queda en digital (el nivel de reposo sería el alto).
-  if (!activo_bajo(PIN_VENTILADOR)) {
+  // El pin ya está a nivel bajo; el PWM lo toma con el ciclo de trabajo a 0. Solo con un
+  // MOSFET activo a nivel alto: un relé (activo a nivel alto o bajo), un SSR o una salida sin
+  // declarar se quedan en digital, todo o nada.
+  if (setops::admite_pwm(composicion.conmutador[setops::INDICE_VENTILADOR],
+                         activo_bajo(PIN_VENTILADOR))) {
     ventilador_pwm = ledcAttachChannel(PIN_VENTILADOR, VENTILADOR_PWM_HZ, VENTILADOR_PWM_BITS,
                                        VENTILADOR_PWM_CANAL);
     if (ventilador_pwm) {
@@ -91,6 +95,8 @@ void iniciar(uint8_t polaridad_guardada) {
 }
 
 uint8_t polaridad() { return activas_bajo; }
+
+const setops::Composicion& composicion() { return composicion_arranque; }
 
 bool ventilador_regulable() { return ventilador_pwm; }
 

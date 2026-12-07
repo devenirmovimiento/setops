@@ -224,6 +224,21 @@ void test_salidas_con_rele_y_sin_calentador() {
   TEST_ASSERT_TRUE(d["salidas"]["calentador"]["activo_bajo"].as<bool>());
 }
 
+void test_conmutador_de_cada_salida_solo_si_se_sabe() {
+  FichaPlaca f = ficha_base();
+  // Sin composición (firmware o entorno que no la rellena) no se dice nada.
+  JsonDocument sin = json_de(f);
+  TEST_ASSERT_TRUE(sin["salidas"]["ventilador"]["conmutador"].isNull());
+  // Un KY-019: relé activo a nivel alto.
+  f.ventilador.conmutador = "rele";
+  f.ventilador.activo_bajo = false;
+  f.ventilador.pwm = false;
+  JsonDocument d = json_de(f);
+  TEST_ASSERT_EQUAL_STRING("rele", d["salidas"]["ventilador"]["conmutador"].as<const char*>());
+  TEST_ASSERT_FALSE(d["salidas"]["ventilador"]["activo_bajo"].as<bool>());
+  TEST_ASSERT_FALSE(d["salidas"]["ventilador"]["pwm"].as<bool>());
+}
+
 void test_los_pines_reservados_salen_ordenados() {
   FichaPlaca f = ficha_base();
   f.reservados = {{11, uso_pin::FLASH}, {3, uso_pin::SERIE_RX}, {0, uso_pin::BOTON_BOOT},
@@ -257,6 +272,7 @@ int main() {
   RUN_TEST(test_sensores_opcionales_activados);
   RUN_TEST(test_una_sonda_desactivada_no_cuenta_lo_que_quedara_de_antes);
   RUN_TEST(test_salidas_con_rele_y_sin_calentador);
+  RUN_TEST(test_conmutador_de_cada_salida_solo_si_se_sabe);
   RUN_TEST(test_los_pines_reservados_salen_ordenados);
   RUN_TEST(test_la_ficha_no_lleva_nada_que_parezca_una_contrasena);
   return UNITY_END();

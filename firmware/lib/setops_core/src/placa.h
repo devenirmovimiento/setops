@@ -66,6 +66,8 @@ struct SalidaPlaca {
   bool activo_bajo = false;
   bool pwm = false;
   int canal = -1;  // canal del periférico LEDC; solo con `pwm`
+  // Qué la conmuta (composicion.h, `id_conmutador`); solo con la capacidad `composicion`.
+  const char* conmutador = nullptr;
 };
 
 // Cadenas de `pines_reservados[].uso`. Estables: la web las compara.

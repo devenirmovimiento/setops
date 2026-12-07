@@ -12,6 +12,7 @@
 #include "arranques.h"
 #include "consignas.h"
 #include "control.h"
+#include "composicion.h"
 #include "estado.h"
 #include "historial.h"
 #include "placa.h"
@@ -64,6 +65,9 @@ constexpr const char* PLACA = "placa";
 // `correccion_humedad_pct` y `correccion_temperatura_c` en /api/ajustes: lo que se suma a
 // la lectura del SHT45, y `sensores.sht45.medido` (sin corregir) en GET /api/estado
 constexpr const char* CORRECCION_SHT45 = "correccion_sht45";
+// GET y PUT /api/composicion: qué conmuta cada salida (MOSFET, relé, SSR) aparte de su
+// polaridad, y `salidas.<id>.conmutador` en GET /api/placa
+constexpr const char* COMPOSICION = "composicion";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -81,7 +85,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::POLARIDAD,
                                              capacidad::PRUEBA_FUERA_DE_SERVICIO,
                                              capacidad::PLACA,
-                                             capacidad::CORRECCION_SHT45};
+                                             capacidad::CORRECCION_SHT45,
+                                             capacidad::COMPOSICION};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -137,6 +142,15 @@ struct Entorno {
   // `salidas_activas_bajo`, quien lo implementa programa además el reinicio que la
   // aplica: los pines siguen con la polaridad del arranque hasta entonces.
   std::function<bool(const Ajustes&)> guardar_ajustes;
+  // Composición guardada (GET y PUT /api/composicion): qué conmuta cada salida. Puede no ser
+  // aún la de los pines: cambiarla reinicia la placa, como la polaridad.
+  // `guardar_composicion` persiste la composición y la polaridad juntas (NVS; false = no se
+  // pudo y no se cambia nada) y programa el reinicio si difieren de las del arranque.
+  // `salidas_composicion` da el pin, si está instalada y si se regula por PWM ahora, de las
+  // SALIDAS_FIJAS en su orden.
+  Composicion* composicion = nullptr;
+  std::function<bool(const Composicion&, uint8_t activas_bajo)> guardar_composicion;
+  std::function<void(SalidaComposicion* salidas)> salidas_composicion;
   // Recalibra el SCD40 con esa concentración real de CO2 (ya validada). Bloquea cerca
   // de un segundo y deja el sensor sin datos hasta su siguiente medida.
   std::function<ResultadoCalibracionCo2(int referencia_ppm)> calibrar_co2;

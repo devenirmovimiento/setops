@@ -82,6 +82,8 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `PUT` | `/api/consignas` | Cambiar consignas |
 | `GET` | `/api/ajustes` | Ajustes de la instalación (calentador, altitud, autocalibración del CO₂) |
 | `PUT` | `/api/ajustes` | Cambiar ajustes de la instalación |
+| `GET` | `/api/composicion` | Qué conmuta cada salida (MOSFET, relé, SSR) y su polaridad |
+| `PUT` | `/api/composicion` | Declarar qué conmuta cada salida (con contraseña; reinicia) |
 | `POST` | `/api/calibracion/co2` | Recalibrar el SCD40 con una concentración de CO₂ conocida |
 | `POST` | `/api/pausa` | Empezar o alargar la pausa de mantenimiento (todo apagado unos minutos) |
 | `DELETE` | `/api/pausa` | Terminar la pausa de mantenimiento |
@@ -156,6 +158,7 @@ para que la web no tenga que deducirlo de `version`:
 | `ventilador_pwm` | Potencia del ventilador regulable por PWM: el ajuste `ventilador_potencia_pct` de `/api/ajustes`, y `actuadores.ventilador.potencia_pct` de `GET /api/estado` dice la potencia real en vez de solo `0` o `100`. Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y el ventilador es todo o nada |
 | `polaridad` | La polaridad de cada salida es un ajuste guardado en la placa: `salidas_activas_bajo` de `/api/ajustes`. Sin ella se fija al compilar (entornos `esp32dev` y `esp32dev-reles`) y solo se ve en `actuadores.<id>.salida.activo_bajo` |
 | `prueba_fuera_de_servicio` | `POST /api/prueba` se admite también con la caja fuera de servicio (desde el 0.17.0). Sin ella responde `409 fuera_de_servicio`. |
+| `composicion` | `GET` y `PUT /api/composicion` (desde el 0.21.0): qué conmuta cada salida, aparte de su polaridad, y `salidas.<id>.conmutador` en `GET /api/placa`. Solo un MOSFET activo a nivel alto se regula por PWM: un relé, aunque sea activo a nivel alto (KY-019), nunca. Sin ella la placa supone que lo activo a nivel bajo es un relé y lo demás un MOSFET |
 | `correccion_sht45` | Corrección de calibración del SHT45 (desde el 0.20.0): los ajustes `correccion_humedad_pct` y `correccion_temperatura_c` de `/api/ajustes`, que se suman a lo que mide el sensor antes de publicarlo y de regular con ello, y el grupo `sensores.sht45.medido` de `GET /api/estado`, con lo medido sin corregir. Sin ella `GET /api/ajustes` no trae esos campos, `PUT` los rechaza como desconocidos y la estación publica y regula con lo que mide el sensor, tal cual |
 
 Reglas:
@@ -343,7 +346,7 @@ fallo:
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45 (ya corregidas, con la capacidad `correccion_sht45`), CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja: `calentador_instalado` de `/api/ajustes`). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
 | `actuadores.<id>.encendido` | booleano | Estado real de la salida |
-| `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo el ventilador lo tiene. Con la capacidad `ventilador_pwm`, encendido vale la potencia a la que gira: el ajuste `ventilador_potencia_pct` de `/api/ajustes` (de 30 a 100), sea cual sea el motivo (también en la prueba de salidas), o `100` si la salida va en un relé y no se puede regular. No cuenta el medio segundo al 100 % con el que arranca el motor en cada encendido. Sin esa capacidad es todo o nada: `0` o `100` |
+| `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo el ventilador lo tiene. Con la capacidad `ventilador_pwm`, encendido vale la potencia a la que gira: el ajuste `ventilador_potencia_pct` de `/api/ajustes` (de 30 a 100), sea cual sea el motivo (también en la prueba de salidas), o `100` si la salida no se puede regular (su conmutador no es un MOSFET activo a nivel alto, ver `/api/composicion`). No cuenta el medio segundo al 100 % con el que arranca el motor en cada encendido. Sin esa capacidad es todo o nada: `0` o `100` |
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
 | `actuadores.<id>.encendido_s` | entero | Segundos que lleva encendido en este tramo; `0` si está apagado |
 | `actuadores.<id>.bloqueo_restante_s` | entero | Segundos que le quedan de pausa de seguridad o, con `motivo: "sin_efecto"`, del bloqueo largo; `0` si no está bloqueado |
@@ -772,7 +775,8 @@ pines son números de GPIO (de 0 a 39).
 | `salidas.<id>.pin` | entero | Su GPIO, el mismo de `actuadores.<id>.salida.pin` de `/api/estado`. Se da también con `instalado: false`: el firmware lo sigue manejando (apagado) |
 | `salidas.<id>.instalado` | booleano | Como `actuadores.<id>.instalado` de `/api/estado` |
 | `salidas.<id>.activo_bajo` | booleano | La polaridad que usan los pines (la del arranque), como `actuadores.<id>.salida.activo_bajo` |
-| `salidas.<id>.pwm` | booleano | La salida se regula por PWM. Hoy solo el ventilador, y no cuando va en un relé activo a nivel bajo |
+| `salidas.<id>.pwm` | booleano | La salida se regula por PWM. Hoy solo el ventilador, y solo si su conmutador es un MOSFET activo a nivel alto (`/api/composicion`) |
+| `salidas.<id>.conmutador` | string | Qué la conmuta: `sin_declarar`, `mosfet`, `rele` o `ssr` (el del arranque). Solo con la capacidad `composicion`; sin ella falta |
 | `salidas.<id>.canal` | entero \| null | Canal del periférico LEDC que usa. `null` sin PWM |
 | `pines_reservados` | lista | Los GPIO que no son de un sensor ni de una salida y tampoco están libres, ordenados por `pin`. Junto con los de `i2c`, `sensores` y `salidas` son todos los que no se pueden ofrecer para otra cosa |
 | `pines_reservados[].uso` | string | `boton_boot` (botón BOOT, abre el portal; pin de arranque), `led` (LED de la placa; pin de arranque), `flash` (van a la memoria flash: nada conectado ahí), `serie_tx` y `serie_rx` (puerto serie del USB), y `boton_atomizador_a` y `boton_atomizador_b` solo en un firmware compilado con `ATOMIZADOR_POR_PULSO`. Quien lo lea ha de aceptar cadenas nuevas |
@@ -1027,10 +1031,10 @@ Host: setops-caja1.local
 | `co2_autocalibracion` | booleano | `true` / `false` | `false` | Autocalibración automática del SCD40. Supone que el sensor ve aire de ~400 ppm al menos una vez por semana, cosa que en una cámara de fructificación cerrada no ocurre: por eso de fábrica va apagada |
 | `deposito_sensor` | booleano | `true` / `false` | `false` | El depósito lleva un interruptor de flotador en el GPIO 32 (cierra a masa cuando hay agua): con `true`, sin agua los atomizadores no encienden (motivo `sin_agua`, ver las salvaguardas de `/api/estado`). De fábrica apagado: en una caja sin flotador el pin se lee siempre «sin agua». Tiene efecto en el siguiente ciclo del lazo. Solo con la capacidad `deposito` |
 | `sonda_sustrato` | booleano | `true` / `false` | `false` | Hay una sonda DS18B20 en el sustrato, con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V: con `true`, `/api/estado` añade `sensores.sustrato` y, si la sonda falla, un fallo `sustrato`. Solo informa: no cambia lo que hace ningún actuador. De fábrica apagado: una caja sin sonda daría siempre fallo, y con `false` el pin ni se usa. La primera lectura llega unos segundos después de activarlo. Solo con la capacidad `sustrato` |
-| `ventilador_potencia_pct` | entero | 30 a 100, múltiplo de 5 | `100` | Potencia a la que gira el ventilador cuando el lazo lo enciende (PWM de 25 kHz en el GPIO 27). **No cambia cuándo se enciende ni cuánto**: la histéresis del CO₂, la renovación y el tiempo máximo son los mismos; solo cambia el ciclo de trabajo. En cada encendido va medio segundo al 100 % para arrancar el motor y después a este valor. Con `100` la salida no conmuta: es todo o nada, como antes. Por debajo de cierta potencia un ventilador puede no girar (se comprueba con la prueba de salidas, que usa esta potencia). Tiene efecto en el siguiente ciclo del lazo, también con el ventilador en marcha. Con el ventilador activo a nivel bajo (`salidas_activas_bajo`, un relé) se guarda pero no se aplica: gira al 100 %. Fuera del rango o con otro paso, `422` (`debe estar entre 30 y 100`, `debe ser múltiplo de 5`). Solo con la capacidad `ventilador_pwm` |
+| `ventilador_potencia_pct` | entero | 30 a 100, múltiplo de 5 | `100` | Potencia a la que gira el ventilador cuando el lazo lo enciende (PWM de 25 kHz en el GPIO 27). **No cambia cuándo se enciende ni cuánto**: la histéresis del CO₂, la renovación y el tiempo máximo son los mismos; solo cambia el ciclo de trabajo. En cada encendido va medio segundo al 100 % para arrancar el motor y después a este valor. Con `100` la salida no conmuta: es todo o nada, como antes. Por debajo de cierta potencia un ventilador puede no girar (se comprueba con la prueba de salidas, que usa esta potencia). Tiene efecto en el siguiente ciclo del lazo, también con el ventilador en marcha. Si el conmutador del ventilador no es un MOSFET activo a nivel alto (un relé, de cualquier polaridad, un SSR o `sin_declarar`, ver `/api/composicion`; sin esa capacidad, si es activo a nivel bajo) se guarda pero no se aplica: gira al 100 %. Fuera del rango o con otro paso, `422` (`debe estar entre 30 y 100`, `debe ser múltiplo de 5`). Solo con la capacidad `ventilador_pwm` |
 | `correccion_humedad_pct` | número | −10 a 10, con un decimal como mucho | `0` | Corrección de calibración del SHT45: puntos de humedad relativa que se **suman** a cada lectura válida (negativo si el sensor mide de más). El resultado, recortado a 0–100 %, es lo que publica `/api/estado`, lo que guarda `/api/historial` y **con lo que regula el lazo**; lo medido sin corregir va en `sensores.sht45.medido`. Sirve para igualar dos sensores que difieren unas décimas, no para tapar uno roto: por eso el margen es estrecho. Tiene efecto en el siguiente ciclo del lazo (250 ms), sin reiniciar. Fuera del rango, `422` (`debe estar entre -10 y 10`); con más decimales, `debe tener un decimal como mucho`. No toca el SCD40 (ni su humedad de contraste ni el CO₂, que se recalibra con `POST /api/calibracion/co2`). Solo con la capacidad `correccion_sht45` |
 | `correccion_temperatura_c` | número | −3 a 3, con un decimal como mucho | `0` | Lo mismo para la temperatura del SHT45, en °C. Fuera del rango, `422` (`debe estar entre -3 y 3`). Solo con la capacidad `correccion_sht45` |
-| `salidas_activas_bajo` | lista de strings | `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`, sin repetir | `[]` | Las salidas que se activan con el pin a **nivel bajo**: módulos de relé que cierran con la entrada a masa y no traen puente H/L, con la carga en el borne **NO**. Las que no están en la lista se activan a nivel alto (MOSFET y relés normales). La lista sustituye entera a la anterior y se devuelve siempre en ese orden. Se guarda en la placa, aparte del binario: una actualización no la cambia. **Cambiarla pide la contraseña de actualización y reinicia la estación** (ver «Polaridad de las salidas», abajo). Otra cosa que no sea una lista de esos ids, `422` (`debe ser una lista con atomizador_a, atomizador_b, ventilador o calentador, sin repetir`). Solo con la capacidad `polaridad` |
+| `salidas_activas_bajo` | lista de strings | `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`, sin repetir | `[]` | Las salidas que se activan con el pin a **nivel bajo**: módulos de relé que cierran con la entrada a masa y no traen puente H/L, con la carga en el borne **NO**. Las que no están en la lista se activan a nivel alto (MOSFET y relés activos a nivel alto, como el KY-019). La polaridad no dice si hay un relé o un MOSFET: eso es el `conmutador` de `/api/composicion`, que también cambia la polaridad. La lista sustituye entera a la anterior y se devuelve siempre en ese orden. Se guarda en la placa, aparte del binario: una actualización no la cambia. **Cambiarla pide la contraseña de actualización y reinicia la estación** (ver «Polaridad de las salidas», abajo). Otra cosa que no sea una lista de esos ids, `422` (`debe ser una lista con atomizador_a, atomizador_b, ventilador o calentador, sin repetir`). Solo con la capacidad `polaridad` |
 
 Con la capacidad `calibracion_co2` el firmware envía `altitud_m` y
 `co2_autocalibracion` al SCD40 cada vez que arranca la medida (al encender, tras un
@@ -1178,6 +1182,67 @@ Los booleanos solo admiten `true` o `false` (ni `0`/`1` ni cadenas) y `altitud_m
 enteros: `620.5` es un error, no se redondea. Los errores de forma (`400`, `401` si la
 estación pide token, `405` con `Allow: GET, PUT`, `413`, `415`, `500`, `503`) son los
 mismos que en `/api/consignas`.
+
+### `GET /api/composicion` y `PUT /api/composicion`
+
+Qué **conmuta** cada salida, aparte de su polaridad. Solo con la capacidad `composicion`
+(firmware 0.21.0). Hasta el 0.20.0 la placa solo sabía la polaridad y suponía que «activa a
+nivel bajo» era un relé y lo demás un MOSFET; un relé activo a nivel alto (el KY-019) quedaba
+como MOSFET y podía recibir el PWM de 25 kHz del ventilador. El conmutador decide si una
+salida se puede regular por PWM: **solo un MOSFET activo a nivel alto**.
+
+```http
+GET /api/composicion HTTP/1.1
+```
+
+```json
+{
+  "salidas": {
+    "atomizador_a": { "conmutador": "rele", "activo_bajo": false, "admite_pwm": false, "pwm": false, "pin": 25, "instalada": true },
+    "atomizador_b": { "conmutador": "rele", "activo_bajo": false, "admite_pwm": false, "pwm": false, "pin": 26, "instalada": true },
+    "ventilador": { "conmutador": "rele", "activo_bajo": false, "admite_pwm": false, "pwm": false, "pin": 27, "instalada": true },
+    "calentador": { "conmutador": "rele", "activo_bajo": false, "admite_pwm": false, "pwm": false, "pin": 33, "instalada": true }
+  }
+}
+```
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `salidas.<id>.conmutador` | string | `sin_declarar` (nadie lo ha dicho; todo o nada), `mosfet` (MOSFET de canal N de nivel lógico o un módulo con él), `rele` (módulo de relé electromecánico, de cualquier polaridad) o `ssr` (relé de estado sólido). Lo guardado: si difiere del de los pines, la placa ya se está reiniciando |
+| `salidas.<id>.activo_bajo` | booleano | La polaridad guardada, la misma de `salidas_activas_bajo` en `/api/ajustes` |
+| `salidas.<id>.admite_pwm` | booleano | Con lo guardado, la salida se podría regular por PWM: solo `mosfet` y activa a nivel alto |
+| `salidas.<id>.pwm` | booleano | Se regula por PWM ahora mismo (lo configurado al arrancar). Hoy solo puede serlo el ventilador |
+| `salidas.<id>.pin` | entero | GPIO de la salida |
+| `salidas.<id>.instalada` | booleano | La caja la lleva (el calentador, según `calentador_instalado`) |
+
+Las cuatro salidas salen siempre, en ese orden.
+
+**`PUT /api/composicion`** cambia el conmutador o la polaridad de una o varias salidas; lo
+que no se nombra se queda como está. Es todo o nada:
+
+```json
+{ "salidas": { "ventilador": { "conmutador": "rele" }, "calentador": { "conmutador": "rele", "activo_bajo": false } } }
+```
+
+- Ids de salida, campos o valores desconocidos: `422 composicion_invalida` con su
+  `detalles` (`salidas.ventilador.conmutador: debe ser sin_declarar, mosfet, rele o ssr`).
+- **Pide siempre la contraseña de actualización** en `Authorization: Bearer <contraseña>`,
+  como la polaridad (abajo): `401 no_autorizado` sin ella o con otra, y `403
+  composicion_protegida` si la estación no tiene ninguna. Repetir lo que ya hay responde
+  `200` sin pedirla y sin guardar nada.
+- Responde `200` con el mismo cuerpo que `GET` y `"reinicio": true`: **la estación se
+  reinicia** para aplicarlo, con todo apagado antes, igual que al cambiar la polaridad.
+  Cámbialo con las cargas que calientan o mojan desconectadas y compruébalas después con
+  `POST /api/prueba`.
+- `500 error_interno` si no quedó guardado: sigue lo anterior.
+
+**Primer arranque de un 0.21.0.** La placa no sabe qué hay montado, así que deduce la
+composición sin cambiar ningún nivel de pin ni lo que hacía el ventilador: lo activo a nivel
+bajo pasa a `rele`; el ventilador activo a nivel alto con `ventilador_potencia_pct` por
+debajo de 100 (que ya recibía PWM) pasa a `mosfet`; lo demás, a `sin_declarar`, que no se
+regula (al 100 % el PWM y la salida digital dejaban el mismo nivel fijo). Se guarda en su
+propia clave de la NVS (`compos`), no dentro de los ajustes: un firmware anterior que vuelva
+por una reversión la ignora y sigue como antes.
 
 ### `POST /api/calibracion/co2`
 
@@ -1642,18 +1707,20 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | HTTP | `codigo` | Cuándo |
 |---|---|---|
 | 400 | `json_invalido` | El cuerpo no es JSON o no es un objeto |
-| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota`, en `POST /api/prueba` y al cambiar `salidas_activas_bajo` en `PUT /api/ajustes` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
+| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota`, en `POST /api/prueba`, al cambiar `salidas_activas_bajo` en `PUT /api/ajustes` y al cambiar algo en `PUT /api/composicion` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
 | 404 | `no_encontrado` | Ruta que no existe |
 | 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
 | 403 | `prueba_desactivada` | `POST /api/prueba` en una estación sin contraseña de actualización |
 | 403 | `polaridad_protegida` | `PUT /api/ajustes` que cambia `salidas_activas_bajo` en una estación sin contraseña de actualización |
+| 403 | `composicion_protegida` | `PUT /api/composicion` que cambia algo en una estación sin contraseña de actualización |
 | 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
 | 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
 | 409 | `fuera_de_servicio` | `POST /api/pausa` con la caja fuera de servicio (y `POST /api/prueba` en un firmware anterior al 0.17.0) |
 | 415 | `tipo_no_soportado` | `PUT` o `POST` sin `Content-Type: application/json` |
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
 | 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |
+| 422 | `composicion_invalida` | Lo mismo en `PUT /api/composicion` |
 | 422 | `calibracion_invalida` | Lo mismo en `POST /api/calibracion/co2` |
 | 422 | `pausa_invalida` | Lo mismo en `POST /api/pausa` |
 | 422 | `servicio_invalido` | Lo mismo en `PUT /api/servicio` |

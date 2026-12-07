@@ -132,6 +132,64 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
   return {200, serializar_ajustes(nuevos), ""};
 }
 
+Respuesta respuesta_composicion(const Entorno& entorno, bool reinicio) {
+  SalidaComposicion salidas[SALIDAS_FIJAS];
+  if (entorno.salidas_composicion) entorno.salidas_composicion(salidas);
+  JsonDocument documento;
+  JsonObject raiz = documento.to<JsonObject>();
+  composicion_a_json(*entorno.composicion, entorno.ajustes->salidas_activas_bajo, salidas, raiz);
+  if (reinicio) raiz["reinicio"] = true;
+  std::string texto;
+  serializeJson(documento, texto);
+  return {200, texto, ""};
+}
+
+// Cambiar qué conmuta una salida o su polaridad decide qué nivel lleva su pin y si se le
+// aplica PWM: lo mal declarado puede dejar una carga encendida sin que la cubra el tiempo
+// máximo o mandar 25 kHz a un relé. Pide siempre la contraseña de actualización, como la
+// polaridad en /api/ajustes, y se aplica reiniciando. Repetir lo que ya hay no la pide.
+Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+  Composicion nueva;
+  uint8_t activas_bajo = 0;
+  std::vector<DetalleError> errores;
+  if (!combinar_composicion(*entorno.composicion, entorno.ajustes->salidas_activas_bajo,
+                            documento.as<JsonObjectConst>(), nueva, activas_bajo, errores)) {
+    return respuesta_error(422, "composicion_invalida",
+                           "Hay datos de la composición que no valen; no se ha cambiado nada",
+                           errores);
+  }
+  if (nueva == *entorno.composicion && activas_bajo == entorno.ajustes->salidas_activas_bajo) {
+    return respuesta_composicion(entorno, false);
+  }
+  if (entorno.clave_actualizacion.empty()) {
+    return respuesta_error(403, "composicion_protegida",
+                           "Esta estación no tiene contraseña de actualización: ponle una en el "
+                           "portal para poder cambiar qué conmuta cada salida. No se ha cambiado "
+                           "nada");
+  }
+  std::string clave;
+  bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
+  bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
+  if (!hay_clave || !coincide) {
+    Respuesta respuesta = respuesta_error(
+        401, "no_autorizado",
+        "Cambiar la composición pide la contraseña de actualización: falta o no es correcta; no "
+        "se ha cambiado nada");
+    respuesta.autenticar = "Bearer";
+    return respuesta;
+  }
+  if (!entorno.guardar_composicion || !entorno.guardar_composicion(nueva, activas_bajo)) {
+    return respuesta_error(500, "error_interno",
+                           "No se pudo guardar la composición; sigue la anterior");
+  }
+  *entorno.composicion = nueva;
+  entorno.ajustes->salidas_activas_bajo = activas_bajo;
+  return respuesta_composicion(entorno, true);
+}
+
 // Lee `referencia_ppm` del cuerpo: obligatorio, entero y dentro de rango. Cualquier otro
 // campo es un error, como en las consignas: una errata no pasa por buena.
 bool leer_referencia_co2(JsonObjectConst cuerpo, int& referencia_ppm,
@@ -650,6 +708,14 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     }
     if (metodo == "GET") return {200, serializar_ajustes(*entorno.ajustes), ""};
     if (metodo == "PUT") return cambiar_ajustes(peticion, entorno);
+    return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+  }
+  if (ruta == "/api/composicion") {
+    if (entorno.composicion == nullptr || entorno.ajustes == nullptr) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return respuesta_composicion(entorno, false);
+    if (metodo == "PUT") return cambiar_composicion(peticion, entorno);
     return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
   }
   if (ruta == "/api/calibracion/co2") {

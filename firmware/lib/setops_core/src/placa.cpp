@@ -64,6 +64,7 @@ void salida_a_json(const SalidaPlaca& salida, JsonObject destino) {
   } else {
     destino["canal"] = nullptr;
   }
+  if (salida.conmutador != nullptr) destino["conmutador"] = salida.conmutador;
 }
 
 }  // namespace

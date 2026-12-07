@@ -11,6 +11,7 @@
 
 #include "ajustes.h"
 #include "arranques.h"
+#include "composicion.h"
 #include "consignas.h"
 
 namespace almacen {
@@ -27,6 +28,14 @@ bool iniciar();
 uint8_t leer_polaridad();
 // Guarda y relee para comprobar. No escribe si ya es la guardada.
 bool guardar_polaridad(uint8_t activas_bajo);
+
+// Qué conmuta cada salida (composicion.h), en su propia clave. La primera vez que arranca un
+// firmware con composición (0.21.0) la deduce de la polaridad y de la potencia del
+// ventilador sin cambiar ningún nivel de pin, y la deja escrita; desde entonces manda lo
+// guardado. Se lee en setup() antes de configurar los pines, con la polaridad ya leída.
+setops::Composicion leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct);
+// Guarda y relee para comprobar. No escribe si ya es la guardada.
+bool guardar_composicion(const setops::Composicion& composicion);
 
 // Consignas guardadas; las de fábrica si no hay ninguna o no valen.
 setops::Consignas leer_consignas();

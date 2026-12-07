@@ -42,6 +42,10 @@ int nombres_anunciados;
 std::string ultimo_nombre_anunciado;
 FichaPlaca ficha;
 int fichas_pedidas;
+Composicion composicion;
+bool composicion_guardada_ok;
+int composiciones_guardadas;
+uint8_t ultima_polaridad_guardada;
 
 Instantanea foto_base() {
   Instantanea f;
@@ -204,6 +208,20 @@ void setUp() {
   entorno.prueba = &prueba;
   entorno.reloj_ms = []() { return reloj_ms; };
   entorno.clave_actualizacion = "clave-de-la-caja";
+  composicion = Composicion();
+  composicion_guardada_ok = true;
+  composiciones_guardadas = 0;
+  ultima_polaridad_guardada = 0xFF;
+  entorno.composicion = &composicion;
+  entorno.guardar_composicion = [](const Composicion&, uint8_t activas_bajo) {
+    composiciones_guardadas++;
+    ultima_polaridad_guardada = activas_bajo;
+    return composicion_guardada_ok;
+  };
+  entorno.salidas_composicion = [](SalidaComposicion* lista) {
+    const int pines[SALIDAS_FIJAS] = {25, 26, 27, 33};
+    for (int i = 0; i < SALIDAS_FIJAS; i++) lista[i] = {pines[i], true, false};
+  };
   fuera_de_servicio = false;
   servicio_guardado_ok = true;
   servicios_guardados = 0;
@@ -246,7 +264,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -256,7 +274,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(19, lista.size());
+  TEST_ASSERT_EQUAL(20, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -276,9 +294,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::PRUEBA_FUERA_DE_SERVICIO, lista[16].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PLACA, lista[17].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CORRECCION_SHT45, lista[18].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::COMPOSICION, lista[19].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45,composicion", capacidades_txt().c_str());
 }
 
 void test_estado_lleva_la_misma_mac_que_info() {
@@ -2231,6 +2250,88 @@ void test_es_ruta_api() {
   TEST_ASSERT_FALSE(es_ruta_api("/guardar"));
 }
 
+// --- Composición: qué conmuta cada salida ---
+
+Respuesta put_composicion(const std::string& cuerpo, const char* autorizacion) {
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/composicion";
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+const char* const KY019 =
+    "{\"salidas\":{\"ventilador\":{\"conmutador\":\"rele\"},\"calentador\":{\"conmutador\":\"rele\"}}}";
+
+void test_get_composicion() {
+  Respuesta r = pedir("GET", "/api/composicion");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(),
+                              "\"ventilador\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":false,"
+                              "\"admite_pwm\":false,\"pwm\":false,\"pin\":27,\"instalada\":true}"));
+  TEST_ASSERT_NULL(strstr(r.cuerpo.c_str(), "reinicio"));
+  TEST_ASSERT_NOT_NULL(strstr(pedir("GET", "/api/info").cuerpo.c_str(), "\"composicion\""));
+}
+
+void test_cambiar_la_composicion_pide_la_contrasena_y_reinicia() {
+  const char* malas[] = {nullptr, "Bearer otra-clave-mas", "clave-de-la-caja", "Bearer "};
+  for (const char* mala : malas) {
+    Respuesta r = put_composicion(KY019, mala);
+    espera_error(r, 401, "no_autorizado");
+    TEST_ASSERT_EQUAL_STRING("Bearer", r.autenticar.c_str());
+  }
+  TEST_ASSERT_EQUAL(0, composiciones_guardadas);
+  TEST_ASSERT_TRUE(composicion.conmutador[INDICE_VENTILADOR] == Conmutador::SinDeclarar);
+
+  Respuesta r = put_composicion(KY019, "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, composiciones_guardadas);
+  TEST_ASSERT_TRUE(composicion.conmutador[INDICE_VENTILADOR] == Conmutador::Rele);
+  TEST_ASSERT_TRUE(composicion.conmutador[3] == Conmutador::Rele);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"reinicio\":true"));
+  // Repetir lo que ya hay no pide nada ni guarda.
+  TEST_ASSERT_EQUAL(200, put_composicion(KY019, nullptr).codigo);
+  TEST_ASSERT_EQUAL(1, composiciones_guardadas);
+}
+
+void test_la_composicion_cambia_tambien_la_polaridad() {
+  Respuesta r = put_composicion("{\"salidas\":{\"calentador\":{\"conmutador\":\"rele\",\"activo_bajo\":true}}}",
+                                "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(SALIDA_CALENTADOR, ultima_polaridad_guardada);
+  TEST_ASSERT_EQUAL(SALIDA_CALENTADOR, ajustes.salidas_activas_bajo);
+  TEST_ASSERT_NOT_NULL(strstr(pedir("GET", "/api/ajustes").cuerpo.c_str(),
+                              "\"salidas_activas_bajo\":[\"calentador\"]"));
+}
+
+void test_composicion_sin_contrasena_de_actualizacion() {
+  entorno.clave_actualizacion = "";
+  espera_error(put_composicion(KY019, "Bearer loquesea1"), 403, "composicion_protegida");
+  TEST_ASSERT_EQUAL(0, composiciones_guardadas);
+}
+
+void test_composicion_que_no_vale_da_422_y_no_toca_nada() {
+  Respuesta r = put_composicion("{\"salidas\":{\"ventilador\":{\"conmutador\":\"triac\"}}}",
+                                "Bearer clave-de-la-caja");
+  espera_error(r, 422, "composicion_invalida");
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "salidas.ventilador.conmutador"));
+  TEST_ASSERT_EQUAL(0, composiciones_guardadas);
+  composicion_guardada_ok = false;
+  espera_error(put_composicion(KY019, "Bearer clave-de-la-caja"), 500, "error_interno");
+  TEST_ASSERT_TRUE(composicion.conmutador[INDICE_VENTILADOR] == Conmutador::SinDeclarar);
+}
+
+void test_composicion_solo_get_y_put() {
+  espera_error(pedir("POST", "/api/composicion"), 405, "metodo_no_permitido");
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_info);
@@ -2264,6 +2365,12 @@ int main(int, char**) {
   RUN_TEST(test_put_ajustes_cuerpo_demasiado_grande);
   RUN_TEST(test_put_ajustes_fallo_al_guardar);
   RUN_TEST(test_cambiar_la_polaridad_pide_la_contrasena_de_actualizacion);
+  RUN_TEST(test_get_composicion);
+  RUN_TEST(test_cambiar_la_composicion_pide_la_contrasena_y_reinicia);
+  RUN_TEST(test_la_composicion_cambia_tambien_la_polaridad);
+  RUN_TEST(test_composicion_sin_contrasena_de_actualizacion);
+  RUN_TEST(test_composicion_que_no_vale_da_422_y_no_toca_nada);
+  RUN_TEST(test_composicion_solo_get_y_put);
   RUN_TEST(test_sin_contrasena_de_actualizacion_la_polaridad_no_se_cambia_por_la_api);
   RUN_TEST(test_repetir_la_polaridad_que_hay_no_pide_contrasena);
   RUN_TEST(test_una_polaridad_que_no_vale_da_422_antes_de_pedir_nada);

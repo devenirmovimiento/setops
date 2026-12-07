@@ -56,6 +56,9 @@ setops::Entorno entorno;
 // Ajustes de la instalación. PUT /api/ajustes los cambia y el lazo los lee en cada ciclo:
 // quitar el calentador lo apaga en el siguiente.
 setops::Ajustes ajustes = setops::ajustes_de_fabrica();
+// La composición guardada (GET y PUT /api/composicion). La de los pines es la del arranque,
+// salidas::composicion(): un cambio se aplica reiniciando.
+setops::Composicion composicion;
 setops::LazoControl lazo;
 // Sensor de nivel del depósito (ajuste `deposito_sensor`): antirrebote del flotador. En
 // RAM: tras un reinicio vale la primera lectura.
@@ -270,6 +273,13 @@ setops::FichaPlaca ficha_placa() {
   ficha.calentador.pin = PIN_CALENTADOR;
   ficha.calentador.instalado = ajustes.calentador_instalado;
   ficha.calentador.activo_bajo = (polaridad & setops::SALIDA_CALENTADOR) != 0;
+  // Qué conmuta cada salida, también la del arranque.
+  const setops::Composicion& montada = salidas::composicion();
+  setops::SalidaPlaca* fichas[setops::SALIDAS_FIJAS] = {&ficha.atomizador_a, &ficha.atomizador_b,
+                                                         &ficha.ventilador, &ficha.calentador};
+  for (int i = 0; i < setops::SALIDAS_FIJAS; i++) {
+    fichas[i]->conmutador = setops::id_conmutador(montada.conmutador[i]);
+  }
 
   ficha.reservados.push_back({PIN_BOTON_PORTAL, setops::uso_pin::BOTON_BOOT});
   ficha.reservados.push_back({PIN_SERIE_TX, setops::uso_pin::SERIE_TX});
@@ -325,7 +335,13 @@ void setup() {
   // se hace antes, ni abrir el puerto serie. Hasta aquí los pines siguen como los deja el
   // reset, en alta impedancia, y la etapa de potencia en reposo (docs/hardware.md).
   bool nvs_abierta = almacen::iniciar();
-  salidas::iniciar(almacen::leer_polaridad());
+  // La composición se deduce, la primera vez, de la polaridad y de la potencia del
+  // ventilador: hay que leer los ajustes antes de configurar los pines.
+  uint8_t polaridad_arranque = almacen::leer_polaridad();
+  setops::Ajustes ajustes_arranque = almacen::leer_ajustes();
+  salidas::iniciar(polaridad_arranque,
+                   almacen::leer_composicion(polaridad_arranque,
+                                             ajustes_arranque.ventilador_potencia_pct));
   pinMode(PIN_BOTON_PORTAL, INPUT_PULLUP);
   // Se configura siempre, lleve o no flotador la caja: solo se lee con el ajuste activado.
   pinMode(PIN_NIVEL_DEPOSITO, INPUT_PULLUP);
@@ -353,7 +369,8 @@ void setup() {
   almacen::guardar_uptime(0);
   Serial.printf("[setops] Arranque n.º %lu\n", static_cast<unsigned long>(registro.arranques()));
   consignas = almacen::leer_consignas();
-  ajustes = almacen::leer_ajustes();
+  ajustes = ajustes_arranque;
+  composicion = salidas::composicion();
   fuera_de_servicio = almacen::leer_fuera_de_servicio();
   if (fuera_de_servicio) Serial.println("[setops] Caja fuera de servicio: no se regula nada");
 #ifdef OTA_CLAVE
@@ -383,6 +400,31 @@ void setup() {
     if (!almacen::guardar_ajustes(nuevos)) return false;
     if (nuevos.salidas_activas_bajo != salidas::polaridad()) servidor::programar_reinicio();
     return true;
+  };
+  entorno.composicion = &composicion;
+  // Como la polaridad: no se lleva a los pines en marcha. Se guarda (primero la composición,
+  // luego la polaridad; si la polaridad no queda escrita se deja la composición como estaba)
+  // y, si difiere de la del arranque, la placa se reinicia con todo apagado antes.
+  entorno.guardar_composicion = [](const setops::Composicion& nueva, uint8_t activas_bajo) {
+    setops::Composicion anterior = composicion;
+    if (!almacen::guardar_composicion(nueva)) return false;
+    if (!almacen::guardar_polaridad(activas_bajo)) {
+      almacen::guardar_composicion(anterior);
+      return false;
+    }
+    if (nueva != salidas::composicion() || activas_bajo != salidas::polaridad()) {
+      servidor::programar_reinicio();
+    }
+    return true;
+  };
+  entorno.salidas_composicion = [](setops::SalidaComposicion* lista) {
+    const uint8_t pines[setops::SALIDAS_FIJAS] = {PIN_ATOMIZADOR_A, PIN_ATOMIZADOR_B,
+                                                  PIN_VENTILADOR, PIN_CALENTADOR};
+    for (int i = 0; i < setops::SALIDAS_FIJAS; i++) {
+      lista[i].pin = pines[i];
+      lista[i].instalada = i != 3 || ajustes.calentador_instalado;
+      lista[i].pwm = i == setops::INDICE_VENTILADOR && salidas::ventilador_regulable();
+    }
   };
   entorno.calibrar_co2 = [](int referencia_ppm) {
     return bus_sensores::recalibrar_co2(referencia_ppm, uptime_s());
