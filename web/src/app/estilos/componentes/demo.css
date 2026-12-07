@@ -45,12 +45,23 @@ body.con-barra .leyenda-demo {
   grid-column: 1 / -1;
 }
 
-html[data-demo] body.con-barra .cabecera {
-  top: var(--alto-leyenda-demo);
-  height: calc(100vh - var(--alto-leyenda-demo));
+/* Solo con la barra a la izquierda (56 rem o más, como en movil.css): en pantallas estrechas la
+   cabecera es una fila de arriba con `height: auto`, y esta altura la estiraba hasta casi toda la
+   pantalla, dejando la primera vacía. */
+@media (min-width: 56rem) {
+  html[data-demo] body.con-barra .cabecera {
+    top: var(--alto-leyenda-demo);
+    height: calc(100vh - var(--alto-leyenda-demo));
+  }
 }
 
 html[data-demo] .cabecera-seccion {
+  top: var(--alto-leyenda-demo);
+}
+
+/* La vista de pared ocupa la ventana entera (position: fixed): en la demo empieza debajo de la
+   leyenda, para que la leyenda no tape su barra de arriba. */
+html[data-demo] .pared {
   top: var(--alto-leyenda-demo);
 }
 
