@@ -665,9 +665,17 @@ la tabla de cualquier lista que haya que ordenar, filtrar o paginar. No se arma 
   el prefijo `curso`, y la de cerrados, con búsqueda, filtro por estación y paginación;
   `?orden=eficiencia` sigue valiendo), los eventos de una estación (`ListaEventos`: en
   `/estaciones/<id>/eventos` con orden por fecha o gravedad, filtro por gravedad y texto,
-  y 25, 50 o 100 por página; en el panel, los últimos sin controles) y las tareas hechas de
-  `/tareas` (`TablaTareasHechas`, prefijo `hechas`). El resto de tablas siguen como
-  estaban. Tests en `tests/tabla.test.ts`.
+  y 25, 50 o 100 por página; en el panel, los últimos sin controles), las tareas hechas de
+  `/tareas` (`TablaTareasHechas`, prefijo `hechas`), y en «Registro» de una estación los
+  arranques de la placa (`SeccionArranques`, prefijo `arranques`, filtro por motivo) y las
+  alertas resueltas (`AlertasResueltas`, prefijo `alertas`). Las casillas de comparar de
+  `/cultivos/todos` van dentro de sus tablas y ordenar o filtrar conserva `ids`.
+- **Qué no se migra.** Las tablas cortas de la placa (pines, sensores y salidas, en
+  `src/app/placas/piezas.tsx`: una fila por pieza, en el orden del cableado y con columnas
+  que dependen del firmware) y el rendimiento por oleada (pocas filas y una fila de total)
+  no ganan nada con ordenar, filtrar ni paginar; las tablas de datos de una gráfica, «Clima
+  del cultivo» y la comparación lado a lado son matrices, no listas. Tests en
+  `tests/tabla.test.ts`.
 
 Las clases de estado no se mezclan: `.avisos` (ámbar) son los avisos de una estación,
 `.advertencia` una advertencia suelta de una página y `.error` el texto de un campo inválido;
@@ -1316,7 +1324,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Diagnóstico (`#diagnostico`) | La línea dirección · MAC · firmware · origen, las medidas con VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
   | Mantenimiento | Mantenimiento de la caja (`#mantenimiento`), sus tareas (`#tareas`), prueba de salidas (`#prueba`) y firmware (`#firmware`) |
   | Configuración | De lo que más se toca a lo que se pone una vez, en una sola columna de lectura: consignas y perfiles (`#consignas`), luz, aire y bomba (`#funciones`, con las capacidades `luz`, `recirculacion` o `rellenado`), plazas (`#plazas`), instalación y calibración (`#instalacion`, **plegada**: se ajusta al montar la caja; arriba lleva el enlace a «Placa y composición», donde se declara qué conmuta cada salida), nombre (`#nombre`) y token (`#token`, si lo pide o hay uno guardado) |
-  | Registro | 20 eventos con el enlace a todos (`#eventos`), los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa), la explicación de las alertas con las resueltas (`#alertas`) y el enlace al informe semanal (`#informe`) |
+  | Registro | 20 eventos con el enlace a todos (`#eventos`), los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa; tabla de datos que se ordena y se filtra por motivo, prefijo `arranques`), la explicación de las alertas con las resueltas (`#alertas`: las últimas 200 en una tabla de datos de 10 por página, con búsqueda, filtro por gravedad y orden, prefijo `alertas`) y el enlace al informe semanal (`#informe`) |
   | Zona de peligro | «Quitar de la lista…» (`#quitar`) |
 
   **Ahora no pregunta nada a la placa:** todo sale del recolector, de la caché del

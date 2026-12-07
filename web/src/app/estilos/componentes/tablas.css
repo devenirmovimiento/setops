@@ -38,14 +38,10 @@
   min-width: 9rem;
 }
 
-/* Arranques de la placa: el motivo es texto, no una cifra. */
-.tabla-arranques th[scope="row"] {
-  min-width: 3rem;
-}
-
-.tabla-arranques td:first-of-type {
-  text-align: left;
-  white-space: normal;
+/* Alertas resueltas: el mensaje de cada una, debajo de su título. */
+.alertas-resueltas .mensaje-alerta {
+  display: block;
+  font-weight: 400;
 }
 
 .tabla-clima th .desde {

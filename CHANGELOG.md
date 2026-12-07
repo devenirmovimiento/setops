@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **Registro de una estación: arranques y alertas resueltas en tablas de datos.** Los
+  arranques de la placa se ordenan por número, motivo o duración y se filtran por motivo; las
+  alertas resueltas pasan de las 10 últimas a las 200 últimas, 10 por página, con búsqueda,
+  filtro por gravedad, orden por cualquier columna y cuánto duró cada una. Todo va en la URL
+  (`arranques-…` y `alertas-…`) y funciona sin JavaScript.
+
 ## Web 0.4.0 — 2026-12-07
 
 - **Vistas: qué partes de la web se ven.** Cada sección y subsección lleva «Editar vista» en su

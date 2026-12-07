@@ -90,6 +90,9 @@ import { InsigniaFueraDeServicio, SeccionServicio } from "../../componentes/secc
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 
 /** Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico». */
+/** Cuántas alertas resueltas lee «Registro», de la última resuelta hacia atrás. */
+const ALERTAS_RESUELTAS = 200;
+
 const PANELES_DE_CONTROL = ["consignas", "instalacion", "mantenimiento", "prueba", "firmware", "nombre", "token"] as const;
 /** Las que llevan botón propio junto a las pestañas; las demás se abren por su enlace. */
 const BOTONES_DE_PANEL: Partial<Record<IdSeccionEstacion, string>> = {
@@ -958,10 +961,13 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       </Seccion>
     ),
 
-    arranques: () => <SeccionArranques registro={recolector().registroArranques(estacion.id)} />,
+    arranques: () => (
+      <SeccionArranques registro={recolector().registroArranques(estacion.id)} url={{ ruta, parametros, ancla: "arranques" }} />
+    ),
 
     alertas: () => {
-      const resueltas = alertasResueltas(estacion.id, 10);
+      // Las últimas resueltas, en una tabla de 10 por página que se filtra y se ordena en memoria.
+      const resueltas = alertasResueltas(estacion.id, ALERTAS_RESUELTAS);
       return (
         <Seccion
           id="alertas"
@@ -999,8 +1005,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         >
           {resueltas.length > 0 ? (
             <>
-              <h3>Últimas resueltas</h3>
-              <AlertasResueltas alertas={resueltas} zona={zona} />
+              <h3>Resueltas</h3>
+              <AlertasResueltas alertas={resueltas} zona={zona} url={{ ruta, parametros, ancla: "alertas" }} />
             </>
           ) : null}
         </Seccion>

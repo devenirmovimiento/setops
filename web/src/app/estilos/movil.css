@@ -48,11 +48,6 @@
     display: none;
   }
 
-  .alertas-resueltas .evento {
-    grid-template-columns: 1fr;
-    gap: var(--espacio-1);
-  }
-
   /* Actividad (/actividad y «Lo último»): el tipo y la hora arriba, lo que pasó debajo. */
   .entrada-actividad,
   .lista-actividad.compacta .entrada-actividad {

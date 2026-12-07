@@ -1,7 +1,10 @@
-import { haceCuanto, type Alerta } from "@/lib/alertas";
+import { haceCuanto, type Alerta, type GravedadAlerta } from "@/lib/alertas";
+import { duracion } from "@/lib/duracion";
+import type { OpcionesTabla } from "@/lib/tabla";
 import { anunciablesDeAlertas } from "@/lib/anuncios";
 import { AnuncioNuevos } from "./anuncio";
 import { Insignia } from "./compartidos";
+import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 
 /**
  * Alertas activas de una estación (src/lib/alertas.ts): lo que lleva mal más que su
@@ -32,25 +35,90 @@ function ListaAlertas({ alertas, ahora }: { alertas: Alerta[]; ahora: number }) 
   );
 }
 
-/** Historial corto de alertas ya resueltas, de la más nueva a la más vieja. */
-export function AlertasResueltas({ alertas, zona }: { alertas: Alerta[]; zona: string }) {
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
-  const hora = (s: number) => fecha.format(new Date(s * 1000));
+/** Tabla de alertas resueltas: 10 por página, de la última resuelta a la primera. Parámetros `alertas-…`. */
+export const OPCIONES_TABLA_ALERTAS: OpcionesTabla = {
+  prefijo: "alertas",
+  ordenInicial: { columna: "resuelta", sentido: "desc" },
+  porPagina: 10,
+  tamanos: [10, 25, 50],
+};
+
+const GRAVEDADES_ALERTA: readonly { valor: GravedadAlerta; texto: string }[] = [
+  { valor: "grave", texto: "Grave" },
+  { valor: "aviso", texto: "Aviso" },
+];
+
+/** Columnas de la tabla de alertas resueltas. */
+export function columnasAlertasResueltas(zona: string): ColumnaTabla<Alerta>[] {
+  const formato = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
+  const fecha = (s: number) => <time dateTime={new Date(s * 1000).toISOString()}>{formato.format(new Date(s * 1000))}</time>;
+  const dura = (a: Alerta) => (a.resuelta_en === null ? null : Math.max(0, a.resuelta_en - a.activada_en));
+  return [
+    {
+      id: "alerta",
+      titulo: "Alerta",
+      cabeceraDeFila: true,
+      orden: (a) => a.titulo,
+      texto: (a) => `${a.titulo} ${a.mensaje}`,
+      celda: (a) => (
+        <>
+          {a.titulo}
+          <span className="meta mensaje-alerta">{a.mensaje}</span>
+        </>
+      ),
+    },
+    {
+      id: "gravedad",
+      titulo: "Gravedad",
+      primero: "desc",
+      orden: (a) => (a.gravedad === "grave" ? 1 : 0),
+      filtro: { valor: (a) => a.gravedad, opciones: GRAVEDADES_ALERTA, todos: "Todas" },
+      celda: (a) => (
+        <Insignia tono={a.gravedad === "grave" ? "grave" : "aviso"} className="gravedad">
+          {a.gravedad}
+        </Insignia>
+      ),
+    },
+    { id: "activada", titulo: "Activada", primero: "desc", orden: (a) => a.activada_en, celda: (a) => fecha(a.activada_en) },
+    {
+      id: "resuelta",
+      titulo: "Resuelta",
+      primero: "desc",
+      orden: (a) => a.resuelta_en,
+      celda: (a) => (a.resuelta_en === null ? "?" : fecha(a.resuelta_en)),
+    },
+    {
+      id: "duracion",
+      titulo: "Duró",
+      numerica: true,
+      primero: "desc",
+      orden: dura,
+      celda: (a) => {
+        const s = dura(a);
+        return s === null ? "?" : duracion(s);
+      },
+    },
+  ];
+}
+
+/**
+ * Historial de alertas ya resueltas, en una tabla (`TablaDatos`): de la última resuelta a la
+ * primera, 10 por página, con búsqueda, filtro por gravedad y orden por cualquier columna. Con
+ * `url` (la subsección «Registro»), sus parámetros llevan el prefijo `alertas-`; sin ella, sin controles.
+ */
+export function AlertasResueltas({ alertas, zona, url }: { alertas: Alerta[]; zona: string; url?: UrlTabla }) {
   return (
-    <ol className="eventos alertas-resueltas">
-      {alertas.map((a) => (
-        <li key={a.id} className="evento evento-info" data-regla={a.regla}>
-          <time dateTime={new Date(a.activada_en * 1000).toISOString()}>
-            {hora(a.activada_en)} – {a.resuelta_en === null ? "?" : hora(a.resuelta_en)}
-          </time>
-          <Insignia tono="neutro" className="gravedad">
-            resuelta
-          </Insignia>
-          <span className="mensaje">
-            {a.titulo}: {a.mensaje}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <TablaDatos
+      titulo="Alertas resueltas"
+      className="alertas-resueltas"
+      columnas={columnasAlertasResueltas(zona)}
+      filas={alertas}
+      clave={(a) => a.id}
+      fila={(a) => ({ "data-regla": a.regla, "data-alerta": a.id })}
+      url={url ? { ...url, ancla: url.ancla ?? "alertas" } : undefined}
+      opciones={OPCIONES_TABLA_ALERTAS}
+      buscar="Buscar en las alertas"
+      vacio="Ninguna alerta resuelta todavía."
+    />
   );
 }
