@@ -963,21 +963,38 @@ mitades (`AREAS_ESTACION` en `src/lib/secciones-estacion.ts`). Dentro de una est
 pestañas son solo las de su mitad («Ahora | Histórico», o «Mantenimiento | Configuración |
 Registro») y un enlace lleva a la otra.
 
-**Panel de inicio** (`/`, `src/app/page.tsx` y `src/lib/panel-cultivos.ts`): los cultivos
-en marcha, que es lo que se viene a controlar. Arriba, una línea de resumen («2 cultivos en
-marcha en 2 cajas · sin alertas activas · 2 plazas libres»). Después, un bloque por caja con
-cultivo: a un lado el clima que comparten sus cultivos (las tres medidas frente a su
-consigna con la minigráfica de 24 h y cada salida con su frase, más las alertas, los avisos
-y el mantenimiento pendiente de la caja) y al otro cada cultivo, con su día, la fase de la
-receta y su avance, la fase siguiente, lo cosechado, la última anotación y los botones
-«Anotar» y «Abrir el cultivo». Un cultivo se **traslada arrastrándolo** a otra caja con
-plazas libres (a su bloque o a su línea de «Cajas con sitio»): pide confirmación y hace lo
-mismo que el formulario de traslado de su página, llevándose las consignas si va a mandar
-allí (`arrastrar-cultivos.tsx`). El arrastre necesita ratón y JavaScript; con el teclado o
-en una pantalla táctil se usa ese formulario. Debajo, los próximos cambios de fase programados de todos
-los cultivos (dice si solo se anotará porque en la caja manda otro) y las cajas con plazas
-libres, con su enlace para empezar un cultivo. La lista de estaciones que antes era la
-portada está en `/estaciones`; allí sale también el alta mientras no hay ninguna.
+**Panel de inicio** (`/`, `src/app/panel-inicio.tsx`, `src/lib/panel-cultivos.ts` y
+`src/lib/que-toca.ts`): un cuadro de mandos de las cajas y sus cultivos. Arriba, una línea de
+resumen («2 cultivos en marcha en 2 cajas · sin alertas activas · 2 plazas libres»; en el móvil
+no sale, para que quepan las cajas). Después, **una tesela por caja** (también las vacías): su
+conexión, sus tres medidas con su indicador de franja (`Medida` compacta), los puntos de sus
+salidas (`EstadoActuador` en punto; en un hueco estrecho, solo el icono y la forma, con el
+nombre en su `title` y para el lector), sus cultivos (el que manda señalado si hay varios, con
+su fase, su día y el avance, y los enlaces «Anotar» y «Trasladar») y sus plazas libres con
+«Empezar un cultivo», «Histórico» y «Consignas». De las alertas, la tesela solo dice cuántas
+hay, con un enlace a la cola. A 1440 y a 390 px las medidas y las salidas de las dos cajas de
+la demo caben en la primera pantalla (`tests/e2e/demo.e2e.ts`). Un cultivo se **traslada
+arrastrándolo** a otra caja con plazas libres: pide confirmación y hace lo mismo que el
+formulario de traslado de su página, llevándose las consignas si va a mandar allí
+(`arrastrar-cultivos.tsx`). El arrastre necesita ratón y JavaScript; con el teclado o en una
+pantalla táctil se usa «Trasladar».
+
+Debajo, **«Qué toca ahora»**: una sola cola con las tareas vencidas y las de hoy y lo que pasa
+ahora en las cajas (alertas activas, caja que no responde, depósito sin agua, avisos del
+recolector, pausa y fuera de servicio), priorizada: lo grave, las tareas vencidas, los avisos y
+mantenimientos, las tareas de hoy y lo que solo informa. Cada cosa sale **una vez**: la caja
+caída es un solo elemento aunque estén su alerta y su aviso de desconexión, el depósito vacío
+tapa el fallo de su sensor y un mantenimiento vencido con su tarea pendiente sale como la tarea.
+Cada elemento lleva su acción, con formularios y enlaces (sin JavaScript): la casilla para
+hacer la tarea (o «Hecha y apuntar» si sale de un mantenimiento), «Mañana» para pasarla un día,
+«Apuntarlo» para un mantenimiento y «Ir» a la caja, al cultivo o al inventario. Después,
+**«Lo próximo»** (los cambios de fase programados, que dicen si solo se anotarán porque en la
+caja manda otro; las cosechas esperadas, con la fecha aproximada del fin de la fase si tiene
+duración, y las tareas de los próximos tres días) y **«Lo último»** (ver «Actividad»), sin las
+alertas que siguen activas: esas ya están en la cola. Desde unos 1600 px de ventana (80rem de
+contenido), lo próximo y lo último van en un lateral. Las cuatro partes son secciones que se
+ocultan con las vistas (`seccion:inicio/cajas`, `…/que-toca`, `…/proximos` y `…/lo-ultimo`).
+La lista de estaciones con su alta está en `/estaciones`.
 
 **Primeros pasos** (`src/lib/primeros-pasos.ts`, `componentes/primeros-pasos.tsx`): con la web
 recién instalada, arriba del panel sale una lista de siete pasos, cada uno «Hecho» o
@@ -1004,7 +1021,7 @@ con el contenido que quiera. Hoy lo usan:
 
 | Dónde | Parámetro | Qué abre |
 |---|---|---|
-| Panel de inicio, en cada caja («Cambiar consignas») | `?panel=consignas-<id de la estación>` | Las consignas de esa caja |
+| Panel de inicio, en cada caja («Consignas») | `?panel=consignas-<id de la estación>` | Las consignas de esa caja |
 | Una estación, en Ahora e Histórico (botones «Consignas», «Instalación» y «Mantenimiento») | `?panel=consignas`, `instalacion`, `mantenimiento` (y, sin botón, `prueba`, `firmware`, `nombre` y `token`) | Esa sección de la otra mitad de la estación, tal cual |
 | Un cultivo en curso, sección «Caja» («Consignas de la caja») | `?panel=consignas` | Las consignas de la caja en la que está |
 
@@ -1330,7 +1347,7 @@ La clave va por lo que es el bloque cuando son fijos (`seccion:cultivo/informe/c
 
 **Lo que no es una sección** y no se oculta: la cabecera de la página, los formularios sueltos
 de filtro o de búsqueda (`/actividad`, `/buscar`), los estados vacíos sueltos fuera de una
-sección, las tarjetas de una lista (los bloques de cada caja en el panel de inicio), los bloques
+sección, las tarjetas de una lista (las teselas de cada caja en el panel de inicio), los bloques
 dentro de otra sección (la «Actividad» del histórico de una estación, los grupos por fase de
 «Fotos»), el calendario, el asistente de un cultivo, la confirmación de quitar una estación,
 `/rapido` y las páginas para imprimir o sin barra (etiquetas, armado, vista de pared, la
@@ -1951,8 +1968,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   no vio (apagada sin historial en la placa) no cuenta, así que el uso puede quedarse algo
   corto. En las variables, `no` quita ese recordatorio y un valor que no vale deja el de
   por defecto con un aviso en el registro. Al pasar un recordatorio, arriba en el panel
-  sale un aviso en «Ahora» y en el panel de inicio («Toca cambiar el filtro HEPA…», con enlace a la
-  sección) y el motor de alertas da una alerta `mantenimiento` (ver «Alertas y
+  sale un aviso en «Ahora» y en «Qué toca ahora» del panel de inicio («Toca cambiar el filtro HEPA…», con
+  «Apuntarlo») y el motor de alertas da una alerta `mantenimiento` (ver «Alertas y
   notificaciones»). El panel guarda el cálculo un minuto por estación; apuntar un
   mantenimiento, cambiar el depósito o recalibrar el CO₂ lo rehace al momento.
 - **Actualizar el firmware** (sección «Firmware» del panel): muestra la versión instalada
@@ -2010,7 +2027,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   y borrar (sin preguntar: va a la papelera y el aviso que sale ofrece deshacerlo; ver
   «Papelera»). Se ven en `/tareas` (agrupadas en vencidas, hoy, próximas y sin fecha, con
   filtro por tipo y las hechas plegadas, en una tabla de datos), en el panel de inicio (las vencidas y las
-  de los próximos tres días), en el Resumen de su cultivo y en el Mantenimiento de su
+  de hoy en «Qué toca ahora», donde se hacen o se pasan a mañana, y las de los tres días siguientes
+  en «Lo próximo»), en el Resumen de su cultivo y en el Mantenimiento de su
   estación. En la barra lateral, junto a «Tareas», un contador dice cuántas hay vencidas o
   para hoy (rojo si alguna está vencida). No son alertas, pero en «Alertas» de `/sistema`
   se puede pedir un **resumen diario** a una hora (`src/lib/resumen-tareas.ts`): las
@@ -2936,7 +2954,8 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
   solo las que están activas.
 - **Arriba**, el resumen de las últimas 24 h: cuántas alertas y desconexiones, qué fases han
   cambiado y qué se ha cosechado. En el **panel de inicio**, el bloque «Lo último» enseña las
-  cinco entradas importantes más recientes que no se hayan marcado como vistas, con un enlace
+  cinco entradas importantes más recientes que no se hayan marcado como vistas (sin las alertas que
+  siguen activas, que salen en «Qué toca ahora»), con un enlace
   a la actividad. Cada una lleva «Marcar como visto» y el bloque «Marcar todo como visto»
   (formularios: funcionan sin JavaScript; en la demo no escriben): lo visto deja de salir ahí
   y entra la siguiente, pero en `/actividad` sigue saliendo todo. Lo visto es de la web, no

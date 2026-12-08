@@ -1,4 +1,4 @@
-/* 5. Páginas · Página /tareas: la rejilla, las del panel de inicio y los filtros por tipo. */
+/* 5. Páginas · Página /tareas: la rejilla y los filtros por tipo. */
 
 /* Tareas (/tareas): las pendientes a un lado y apuntar una al otro; filtros por tipo. */
 .tareas-rejilla {
@@ -14,25 +14,14 @@
 }
 
 .tareas-pendientes section,
-.tareas-nueva,
-.tareas-del-panel {
+.tareas-nueva {
   display: grid;
   gap: var(--espacio-4);
   align-content: start;
 }
 
 .tareas-pendientes h2,
-.tareas-nueva h2,
-.tareas-del-panel h2,
-.tareas-del-panel p {
+.tareas-nueva h2 {
   margin: 0;
-}
-
-.tareas-del-panel h2 {
-  flex: 1;
-}
-
-.tareas-del-panel .lista-tareas {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
 }
 

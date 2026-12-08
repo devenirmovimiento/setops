@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Panel de inicio como cuadro de mandos.** Arriba, una tesela por caja (también las
+  vacías) con sus tres medidas y su indicador de franja, los puntos de sus salidas, sus cultivos
+  con su fase y su avance, sus plazas libres y su conexión: a 1440 y a 390 px se ven todas en la
+  primera pantalla. Debajo, una sola cola «Qué toca ahora» con las tareas vencidas y de hoy y lo
+  que pasa en las cajas, priorizada, con cada alerta una sola vez y sus acciones sin JavaScript
+  (hacer, pasar a mañana, apuntar, ir). Después, «Lo próximo» (cambios de fase, cosechas
+  esperadas y tareas de los próximos días) y «Lo último», sin las alertas que siguen activas;
+  desde unos 1600 px, en un lateral. Cada bloque se oculta con las vistas.
 - (web) **Configuración y Sistema con índice lateral, y un grupo «Referencia».** Sistema ›
   Ajustes y la Configuración de una estación llevan un índice fijo a la izquierda en escritorio,
   con un enlace a cada grupo y el que se está viendo marcado; en el móvil, cada grupo es un
