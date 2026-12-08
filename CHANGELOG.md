@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **La imagen de la web vuelve a compilar.** `scripts/capturas-direcciones.ts` importa de
+  `tests/`, que no entra en la imagen, y `next build` fallaba en la comprobación de tipos: los
+  dos últimos despliegues de atlas se cayeron así. El script queda fuera de la imagen y un test
+  falla si algo que entra en ella vuelve a importar de `tests/`.
+
 - **Avisos, tarjetas, plegables y chips con sus primitivas.** Todo aviso es un `Aviso` (cuatro
   tonos: información, éxito, aviso y peligro; en línea o en bloque con título y acciones), toda
   caja de papel una `Tarjeta` (cabecera, acciones, pie y variante enlace), todo `<details>` un
