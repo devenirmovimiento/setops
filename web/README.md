@@ -587,6 +587,21 @@ todas las hojas. Todos los tokens se enseñan en «Fundamentos» del catálogo
 (`/sistema/componentes/fundamentos`), los colores en los dos temas; `tests/catalogo.test.ts`
 falla si falta alguno.
 
+**Direcciones visuales de prueba.** Para elegir la identidad nueva (roadmap de la interfaz,
+fase 2) hay tres juegos de tokens alternativos en `src/lib/direcciones.ts`: «cuaderno de
+campo», «instrumento de laboratorio» y «editorial de alto contraste», cada uno con su letra,
+sus colores en claro y en oscuro, su escala, sus radios, sus sombras y su densidad. Se aplican
+con `data-direccion="<id>"` en `<html>` o en un contenedor, sin tocar las páginas, y se ven en
+`/sistema/componentes/direcciones` (`?direccion=<id>`), con una maqueta del panel de inicio
+como cuadro de mandos y seis pantallas hechas con los componentes de verdad. Es la única
+excepción a «no hay más CSS que el índice»: esa página inyecta la hoja que genera
+`cssDirecciones()`, que solo vale bajo el atributo, así que el resto de la web no cambia. Las
+letras están en `public/fuentes/<familia>/` con su licencia (OFL) al lado. Contraste AA de
+cada una en `tests/direcciones.test.ts`; capturas y comparación en
+[`docs/interfaz/direcciones/`](../docs/interfaz/direcciones/README.md), que se rehacen con
+`npx tsx scripts/capturas-direcciones.ts`. Cuando se elija una, sus valores pasan a
+`paleta.ts` y `variables.css` y este módulo se borra.
+
 Los tamaños de letra, los espaciados (`gap`, `padding`, `margin`) y los radios salen de
 estas escalas de `:root`:
 

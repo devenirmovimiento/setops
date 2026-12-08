@@ -5,7 +5,7 @@ import { PERFILES_PREDEFINIDOS } from "@/lib/perfiles";
 import { Ejemplo, Pieza } from "../pieza";
 
 /** Una estación de ejemplo que entiende las consignas: id negativo, no coincide con ninguna real. */
-const ESTACION: Estacion = {
+export const ESTACION: Estacion = {
   id: -1,
   mac: "AA:BB:CC:DD:EE:01",
   nombre: "caja1",
@@ -27,7 +27,7 @@ const ESTACION: Estacion = {
   vista_en: null,
 };
 
-const CONSIGNAS: Consignas = {
+export const CONSIGNAS: Consignas = {
   humedad: { objetivo_pct: 90, banda_pct: 3 },
   co2: { maximo_ppm: 800 },
   temperatura: { objetivo_c: 20, banda_c: 1 },
