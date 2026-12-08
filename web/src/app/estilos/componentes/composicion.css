@@ -13,7 +13,7 @@
 .salida-composicion {
   display: grid;
   gap: var(--espacio-3);
-  border: 1px solid var(--borde-campo);
+  border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
   min-width: 0;
@@ -22,12 +22,12 @@
 /* El nombre de la salida, título de su ficha. */
 .titulo-salida-composicion {
   margin: 0;
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
 }
 
 .salida-composicion.cambiado {
-  border-color: var(--ambar);
-  background: var(--ambar-claro);
+  border-color: var(--aviso-borde);
+  background: var(--aviso-fondo);
 }
 
 .salida-composicion .campo {
@@ -43,19 +43,19 @@
 }
 
 .aviso-composicion {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-left: 4px solid var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+  border-left: var(--grosor-marca) solid var(--aviso-borde);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
   margin: 0;
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
 }
 
 .aviso-composicion.grave {
-  background: var(--rojo-claro);
-  color: var(--rojo);
-  border-left-color: var(--rojo);
+  background: var(--peligro-fondo);
+  color: var(--peligro);
+  border-left-color: var(--peligro-borde);
 }
 
 /* Subsección «Composición» (seccion-composicion.tsx y formulario-composicion.tsx): la salida
@@ -64,8 +64,8 @@
 
 .salida-composicion.quitada {
   border-style: dashed;
-  border-color: var(--rojo);
-  background: var(--rojo-claro);
+  border-color: var(--peligro-borde);
+  background: var(--peligro-fondo);
 }
 
 .salida-composicion .campos {
@@ -77,10 +77,10 @@
 .errores-composicion {
   margin: 0;
   padding: var(--espacio-3) var(--espacio-4) var(--espacio-3) var(--espacio-6);
-  border-left: 4px solid var(--rojo);
-  background: var(--rojo-claro);
+  border-left: var(--grosor-marca) solid var(--peligro-borde);
+  background: var(--peligro-fondo);
   border-radius: var(--radio-pequeno);
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
   display: grid;
   gap: var(--espacio-1);
 }
@@ -99,6 +99,6 @@
 }
 
 .lista-cambios-composicion li[data-probado="no"][data-origen="estacion"] {
-  border-left: 3px solid var(--ambar);
+  border-left: var(--grosor-grueso) solid var(--aviso-borde);
   padding-left: var(--espacio-2);
 }

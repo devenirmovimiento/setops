@@ -1,14 +1,14 @@
 /* 4. Componentes · Variantes de botón (secundario, discreto, peligro, enlace con aspecto de botón), `.fila`, `.error` y `.alta`. */
 
 .error {
-  color: var(--rojo);
+  color: var(--peligro);
   margin: 0;
 }
 
 .alta {
   display: grid;
   gap: var(--espacio-4);
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
 }
 
 .fila {
@@ -27,7 +27,7 @@
 
 button.secundario {
   background: transparent;
-  color: var(--musgo);
+  color: var(--acento);
 }
 
 button.discreto,
@@ -35,21 +35,21 @@ a.discreto {
   background: transparent;
   border: none;
   padding: 0;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
   text-decoration: underline;
 }
 
 button.peligro {
-  background: var(--rojo);
-  border-color: var(--rojo);
+  background: var(--peligro);
+  border-color: var(--peligro-borde);
 }
 
 a.boton {
   padding: var(--espacio-2) var(--espacio-5);
   border-radius: var(--radio-pequeno);
-  background: var(--musgo);
-  color: var(--sobre-musgo);
+  background: var(--acento);
+  color: var(--sobre-acento);
   text-decoration: none;
   font-size: var(--letra-pequena);
 }
@@ -58,10 +58,10 @@ a.boton {
 a.boton.secundario,
 label.boton.secundario {
   padding: var(--espacio-2) var(--espacio-4);
-  border: 1px solid var(--musgo);
+  border: var(--grosor-fino) solid var(--acento);
   border-radius: var(--radio-pequeno);
   background: transparent;
-  color: var(--musgo);
+  color: var(--acento);
   font-size: var(--letra-pequena);
   cursor: pointer;
 }

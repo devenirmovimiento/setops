@@ -35,14 +35,14 @@
   gap: var(--espacio-3);
   min-height: 3.5rem;
   padding: 0 var(--espacio-4);
-  border: 1px solid var(--borde-campo);
+  border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio);
 }
 
 .opciones-rapidas .tipo-anotacion:has(:checked) {
-  border-color: var(--musgo);
-  background: var(--musgo-claro);
-  font-weight: 700;
+  border-color: var(--acento);
+  background: var(--acento-fondo);
+  font-weight: var(--peso-fuerte);
 }
 
 /* El botón que termina la acción, a lo ancho. */
@@ -69,11 +69,11 @@
   justify-content: space-between;
   gap: var(--espacio-3) var(--espacio-5);
   padding: var(--espacio-4) var(--espacio-5);
-  border: 1px solid var(--musgo);
-  border-left-width: 4px;
+  border: var(--grosor-fino) solid var(--exito-borde);
+  border-left-width: var(--grosor-marca);
   border-radius: var(--radio);
-  background: var(--musgo-claro);
-  color: var(--tinta);
+  background: var(--exito-fondo);
+  color: var(--texto);
   font-size: var(--letra-titulo);
   animation: entrar var(--mov) var(--curva);
 }
@@ -98,13 +98,13 @@
   align-items: center;
   gap: var(--espacio-4);
   padding: var(--espacio-3) var(--espacio-3) var(--espacio-3) var(--espacio-5);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 .tareas-rapidas li[data-urgencia="vencida"] {
-  border-left: 4px solid var(--rojo);
+  border-left: var(--grosor-marca) solid var(--peligro-borde);
 }
 
 .tareas-rapidas form {
@@ -123,5 +123,5 @@
 
 .vacio-rapido {
   margin: 0;
-  color: var(--suave);
+  color: var(--texto-secundario);
 }

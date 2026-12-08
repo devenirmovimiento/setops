@@ -10,8 +10,8 @@
 }
 
 .avisos li {
-  background: var(--ambar-claro);
-  color: var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-2) var(--espacio-3);
 }
@@ -21,9 +21,9 @@
 }
 
 .avisos li.grave {
-  background: var(--rojo-claro);
-  color: var(--rojo);
-  font-weight: 600;
+  background: var(--peligro-fondo);
+  color: var(--peligro);
+  font-weight: var(--peso-medio);
 }
 
 .alertas {
@@ -38,17 +38,17 @@
 .alertas li {
   display: grid;
   gap: var(--espacio-1);
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-left: 4px solid var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+  border-left: var(--grosor-marca) solid var(--aviso-borde);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-3);
 }
 
 .alertas li.grave {
-  background: var(--rojo-claro);
-  color: var(--rojo);
-  border-left-color: var(--rojo);
+  background: var(--peligro-fondo);
+  color: var(--peligro);
+  border-left-color: var(--peligro-borde);
 }
 
 /* Versión nueva de la web: el aviso de arriba (aviso-version.tsx), como el de novedades, y
@@ -61,10 +61,10 @@
   gap: var(--espacio-3);
   margin-bottom: var(--espacio-5);
   padding: var(--espacio-3) var(--espacio-4);
-  border: 1px solid var(--borde);
-  border-left: 4px solid var(--musgo);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-left: var(--grosor-marca) solid var(--info-borde);
   border-radius: var(--radio-pequeno);
-  background: var(--papel);
+  background: var(--superficie-papel);
   font-size: var(--letra-pequena);
 }
 
@@ -75,9 +75,9 @@
 .version-nueva {
   margin-block: var(--espacio-4);
   padding: var(--espacio-3) var(--espacio-4);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pequeno);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 .version-nueva h3 {
@@ -95,14 +95,14 @@
   margin: 0;
   padding: var(--espacio-2) var(--espacio-3);
   border-radius: var(--radio-pequeno);
-  background: var(--ambar-claro);
-  color: var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
   font-size: var(--letra-pequena);
 }
 
 .espera-actualizacion.lista {
-  background: var(--musgo-claro);
-  color: var(--musgo);
+  background: var(--exito-fondo);
+  color: var(--exito);
 }
 
 .registro-actualizacion pre {

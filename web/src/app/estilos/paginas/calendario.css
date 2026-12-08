@@ -7,7 +7,7 @@
 }
 
 [data-tipo="tarea"] {
-  --color-evento: var(--musgo);
+  --color-evento: var(--acento);
 }
 
 [data-tipo="cosecha"] {
@@ -24,7 +24,7 @@
 
 .icono-calendario {
   flex: none;
-  color: var(--color-evento, var(--suave));
+  color: var(--color-evento, var(--texto-secundario));
 }
 
 .cal-barra {
@@ -83,7 +83,7 @@
 
 .cal-cabecera li {
   padding: var(--espacio-2) var(--espacio-3);
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-minima);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -91,8 +91,8 @@
 
 /* Las líneas entre días: borde derecho e inferior de cada uno, y el de arriba y la izquierda de la rejilla. */
 .cal-dias {
-  border-top: 1px solid var(--borde);
-  border-left: 1px solid var(--borde);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+  border-left: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pequeno);
   overflow: hidden;
 }
@@ -104,9 +104,9 @@
   min-width: 0;
   min-height: 7.5rem;
   padding: var(--espacio-2) var(--espacio-3) var(--espacio-3);
-  border-right: 1px solid var(--borde);
-  border-bottom: 1px solid var(--borde);
-  background: var(--papel);
+  border-right: var(--grosor-fino) solid var(--borde-sutil);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+  background: var(--superficie-papel);
   transition:
     outline-color var(--mov-rapido) var(--curva),
     background-color var(--mov-rapido) var(--curva);
@@ -117,19 +117,19 @@
 }
 
 .cal-dia[data-fuera="si"] {
-  background: var(--fondo);
+  background: var(--superficie-hundida);
 }
 
 .cal-dia[data-fuera="si"] .cal-fecha {
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .cal-dia[data-hoy="si"] .cal-fecha span[aria-hidden] {
   display: inline-block;
   padding: 0 var(--espacio-3);
   border-radius: var(--radio-pildora);
-  background: var(--musgo);
-  color: var(--sobre-musgo);
+  background: var(--acento);
+  color: var(--sobre-acento);
 }
 
 .cal-dia-cabecera {
@@ -142,16 +142,16 @@
 .cal-fecha {
   margin: 0;
   font-size: var(--letra-pequena);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }
 
 /* «+»: discreto hasta que se pasa por el día; en un día vacío, siempre a la vista. */
 .cal-apuntar {
   padding: 0 var(--espacio-3);
   border-radius: var(--radio-pildora);
-  color: var(--suave);
+  color: var(--texto-secundario);
   text-decoration: none;
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
   visibility: hidden;
 }
 
@@ -162,8 +162,8 @@
 }
 
 .cal-apuntar:hover {
-  background: var(--musgo-claro);
-  color: var(--tinta);
+  background: var(--acento-fondo);
+  color: var(--texto);
 }
 
 /* La fase en la que está cada cultivo: una franja de fondo, sin borde, detrás de lo demás. */
@@ -179,7 +179,7 @@
   overflow: hidden;
   padding: 0 var(--espacio-2);
   border-radius: var(--radio-pequeno);
-  background: color-mix(in srgb, var(--serie-vpd) 14%, var(--papel));
+  background: color-mix(in srgb, var(--serie-vpd) 14%, var(--superficie-papel));
   font-size: var(--letra-minima);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -188,13 +188,13 @@
 .cal-fondo li[data-estado="prevision"] {
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--serie-vpd) 12%, var(--papel)) 0 6px,
-    var(--papel) 6px 10px
+    color-mix(in srgb, var(--serie-vpd) 12%, var(--superficie-papel)) 0 6px,
+    var(--superficie-papel) 6px 10px
   );
 }
 
 .cal-fondo a {
-  color: var(--tinta);
+  color: var(--texto);
   text-decoration: none;
 }
 
@@ -213,11 +213,11 @@
   gap: var(--espacio-2);
   min-width: 0;
   padding: var(--espacio-1) var(--espacio-2);
-  border-left: 3px solid var(--color-evento, var(--borde-campo));
+  border-left: var(--grosor-grueso) solid var(--color-evento, var(--borde-control));
   border-radius: var(--radio-pequeno);
-  background: var(--papel);
+  background: var(--superficie-papel);
   font-size: var(--letra-pequena);
-  line-height: 1.3;
+  line-height: var(--interlinea-media);
 }
 
 .cal-evento .icono-calendario {
@@ -227,7 +227,7 @@
 .cal-evento a {
   min-width: 0;
   overflow-wrap: break-word;
-  color: var(--tinta);
+  color: var(--texto);
   text-decoration: none;
 }
 
@@ -237,12 +237,12 @@
 
 /* Vencida: en rojo y en negrita (y «vencida» en el texto). Prevista: borde a rayas y cursiva. */
 .cal-evento[data-estado="vencida"] {
-  border-left-color: var(--rojo);
-  background: var(--rojo-claro);
+  border-left-color: var(--peligro-borde);
+  background: var(--peligro-fondo);
 }
 
 .cal-evento[data-estado="vencida"] a {
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
 }
 
 .cal-evento[data-estado="prevision"] {
@@ -254,7 +254,7 @@
 }
 
 .cal-evento[data-estado="hecha"] a {
-  color: var(--suave);
+  color: var(--texto-secundario);
   text-decoration: line-through;
 }
 
@@ -266,17 +266,18 @@
 .cal-nombre-tipo,
 .cal-marca {
   flex: none;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-minima);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
 .cal-marca {
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
 }
 
 .cal-evento[data-estado="vencida"] .cal-marca {
-  color: var(--rojo);
+  color: var(--peligro);
 }
 
 .cal-mas {
@@ -285,9 +286,9 @@
 
 /* Arrastrando una tarea: el día sobre el que se soltaría. */
 [data-soltar-dia].soltar-aqui {
-  outline: 2px dashed var(--musgo);
+  outline: var(--grosor-medio) dashed var(--acento);
   outline-offset: -3px;
-  background: var(--musgo-claro);
+  background: var(--acento-fondo);
 }
 
 /* La agenda: los días con algo, en lista. En la rejilla de mes y semana es la de pantallas
@@ -320,7 +321,7 @@
 }
 
 .cal-agenda > li[data-hoy="si"] h3 {
-  color: var(--musgo);
+  color: var(--acento);
 }
 
 .cal-agenda > li p {

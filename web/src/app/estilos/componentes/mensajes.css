@@ -3,7 +3,7 @@
 .refresco,
 .meta,
 .ayuda {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -16,11 +16,11 @@
 
 /* La web ha dejado de traer datos nuevos: como los avisos de una estación. */
 .refresco-aviso {
-  background: var(--ambar-claro);
-  color: var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-1) var(--espacio-3);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }
 
 button.pequeno {
@@ -30,69 +30,69 @@ button.pequeno {
 
 /* Ayuda de una sección (componente Ayuda de compartidos.tsx): qué es y para qué sirve. */
 .ayuda-seccion {
-  color: var(--suave);
-  max-width: 44rem;
+  color: var(--texto-secundario);
+  max-width: var(--ancho-lectura);
 }
 
 /* Estado vacío (Vacio): aquí no hay nada todavía. Recuadro discontinuo, para no confundirlo
    con la ayuda. */
 .vacio {
-  color: var(--suave);
-  max-width: 44rem;
-  border: 1px dashed var(--borde-campo);
+  color: var(--texto-secundario);
+  max-width: var(--ancho-lectura);
+  border: var(--grosor-fino) dashed var(--borde-control);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
 }
 
 /* Lo que no se puede usar ahora, con el porqué (NoDisponible). */
 .no-disponible {
-  color: var(--suave);
-  max-width: 44rem;
-  border-left: 4px solid var(--borde-campo);
+  color: var(--texto-secundario);
+  max-width: var(--ancho-lectura);
+  border-left: var(--grosor-marca) solid var(--borde-control);
   padding: var(--espacio-1) var(--espacio-4);
 }
 
 /* Insignia de estado (Insignia): píldora con texto, el color solo refuerza. */
 .insignia {
   display: inline-block;
-  border: 1px solid currentColor;
+  border: var(--grosor-fino) solid currentColor;
   border-radius: var(--radio-pildora);
   padding: 0 var(--espacio-3);
   font-size: var(--letra-minima);
-  font-weight: 600;
-  line-height: 1.6;
+  font-weight: var(--peso-medio);
+  line-height: var(--interlinea-holgada);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
 .insignia-bien {
-  background: var(--musgo-claro);
-  color: var(--musgo);
+  background: var(--exito-fondo);
+  color: var(--exito);
 }
 
 .insignia-aviso {
-  background: var(--ambar-claro);
-  color: var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
 }
 
 .insignia-grave {
-  background: var(--rojo-claro);
-  color: var(--rojo);
+  background: var(--peligro-fondo);
+  color: var(--peligro);
 }
 
 .insignia-neutro {
-  background: var(--fondo);
-  color: var(--suave);
+  background: var(--superficie-hundida);
+  color: var(--texto-secundario);
 }
 
 /* Resultado de una acción (MensajeResultado): bien en verde, mal en rojo, con borde a la
    izquierda además del fondo. */
 .resultado {
   border-radius: var(--radio-pequeno);
-  border-left: 4px solid var(--borde-campo);
+  border-left: var(--grosor-marca) solid var(--borde-control);
   padding: var(--espacio-3) var(--espacio-4);
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
 }
 
 .resultado p {
@@ -106,33 +106,33 @@ button.pequeno {
 }
 
 .resultado-bien {
-  background: var(--musgo-claro);
-  border-left-color: var(--musgo);
+  background: var(--exito-fondo);
+  border-left-color: var(--exito-borde);
 }
 
 .resultado-mal {
-  background: var(--rojo-claro);
-  border-left-color: var(--rojo);
+  background: var(--peligro-fondo);
+  border-left-color: var(--peligro-borde);
 }
 
 .resultado ul {
   margin: var(--espacio-2) 0 0;
   padding-left: var(--espacio-6);
-  color: var(--rojo);
+  color: var(--peligro);
 }
 
 /* Algo que se cuenta y no es un resultado: un perfil cargado en el formulario. */
 .nota-perfil {
-  color: var(--musgo);
+  color: var(--info);
   margin: 0;
 }
 
 /* Una advertencia suelta de una página (p. ej. una semana mal escrita en /informes). */
 .advertencia {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-left: 4px solid var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+  border-left: var(--grosor-marca) solid var(--aviso-borde);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
 }

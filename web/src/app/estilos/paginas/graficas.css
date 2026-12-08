@@ -39,9 +39,9 @@
 /* Un paso que ahora no se puede dar (ya está en el borde, o no hay nada acercado). */
 .zoom-explorador .paso-inactivo {
   padding: var(--espacio-2) var(--espacio-4);
-  border: 1px dashed var(--borde);
+  border: var(--grosor-fino) dashed var(--borde-sutil);
   border-radius: var(--radio-pildora);
-  color: var(--suave);
+  color: var(--texto-tenue);
   font-size: var(--letra-pequena);
 }
 
@@ -52,9 +52,9 @@
 }
 
 .grafica .seleccion-zoom {
-  fill: var(--musgo);
+  fill: var(--acento);
   fill-opacity: 0.18;
-  stroke: var(--musgo);
+  stroke: var(--acento);
   stroke-width: 1;
 }
 
@@ -67,7 +67,7 @@
 }
 
 .grafica .marcador-explorador {
-  fill: var(--papel);
+  fill: var(--superficie-papel);
   stroke: var(--serie);
   stroke-width: 1.4;
 }
@@ -89,11 +89,11 @@
 }
 
 .grafica .serie-e4 {
-  --serie: var(--tinta);
+  --serie: var(--texto);
 }
 
 .grafica .serie-e5 {
-  --serie: var(--musgo);
+  --serie: var(--acento);
 }
 
 .grafica .serie-explorador.serie-e1 {
@@ -118,16 +118,16 @@
 }
 
 .grafica .nombre-serie {
-  fill: var(--tinta);
+  fill: var(--texto);
 }
 
 /* Marcas del periodo: una línea vertical y, arriba, una forma por tipo. */
 .lista-marcas li {
-  --marca: var(--suave);
+  --marca: var(--texto-secundario);
 }
 
 .grafica .marca-explorador {
-  --marca: var(--suave);
+  --marca: var(--texto-secundario);
 }
 
 .grafica .marca-explorador .linea-marca {
@@ -151,21 +151,21 @@
 
 .grafica .marca-explorador.marca-fase,
 .lista-marcas .marca-fase {
-  --marca: var(--musgo);
+  --marca: var(--acento);
 }
 
 .grafica .marca-explorador.marca-cosecha,
 .lista-marcas .marca-cosecha,
 .grafica .marca-explorador.marca-traslado,
 .lista-marcas .marca-traslado {
-  --marca: var(--ambar);
+  --marca: var(--aviso);
 }
 
 .grafica .marca-explorador.marca-alerta,
 .lista-marcas .marca-alerta,
 .grafica .marca-explorador.marca-incidencia,
 .lista-marcas .marca-incidencia {
-  --marca: var(--rojo);
+  --marca: var(--peligro);
 }
 
 .etiqueta-explorador {
@@ -177,7 +177,7 @@
 }
 
 .etiqueta-explorador .marca-lectura {
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .resumen-series {
@@ -209,5 +209,5 @@
 
 .lista-marcas time {
   color: var(--marca);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }

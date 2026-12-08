@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **Capa semántica de tokens y `@layer` en los estilos.** Los colores tienen una sola fuente,
+  `web/src/lib/paleta.ts`, de la que salen `variables.css` (`npm run paleta`), el icono, la
+  barra del navegador, el manifiesto y los esquemas SVG. Sobre la paleta, una capa semántica
+  (acento, enlace, foco, éxito, aviso, peligro, información, superficies, texto, bordes,
+  sombras, capas, familias, pesos, interlineados, grosores, toque mínimo y anchos de lectura y
+  de datos) que es lo único que usan las hojas, y la cascada ordenada en capas (`@layer`
+  variables, base, componentes, páginas y móvil). Se ven en «Fundamentos» del catálogo. Las
+  páginas no cambian.
 - **Regresión visual por capturas.** `npm run test:visual` (en `web/`) captura cada sección
   del catálogo de componentes en claro y oscuro a 1440 y 390 px, y nueve pantallas de la demo
   (inicio, una estación en Ahora, Configuración y Placa y composición, un cultivo, Cultivos,

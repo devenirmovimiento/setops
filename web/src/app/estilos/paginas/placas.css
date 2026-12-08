@@ -6,6 +6,7 @@
   grid-template-columns: minmax(8rem, max-content) 1fr;
   gap: var(--espacio-2) var(--espacio-5);
   margin: 0;
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
@@ -14,7 +15,7 @@
 }
 
 .datos-placa dt {
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .datos-placa dd {
@@ -49,9 +50,9 @@
 /* Segunda línea de una celda: qué mide un sensor, la hora de su lectura. */
 .tabla-placa .detalle-fila {
   display: block;
-  font-weight: 400;
+  font-weight: var(--peso-normal);
   font-size: var(--letra-pequena);
-  color: var(--suave);
+  color: var(--texto-secundario);
   white-space: normal;
 }
 
@@ -63,22 +64,23 @@
 .ayuda-correccion {
   margin-top: var(--espacio-4);
   font-size: var(--letra-pequena);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .ayuda-correccion ul {
   margin: var(--espacio-2) 0;
   padding-left: var(--espacio-5);
-  color: var(--tinta);
+  color: var(--texto);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
 .tabla-placa .salida-alerta td:last-child {
-  color: var(--rojo);
+  color: var(--peligro);
 }
 
 .tabla-placa .salida-detenida td:last-child {
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 /* Bloque «Salud»: los huecos de cada sensor, uno por línea. */
@@ -86,7 +88,7 @@
   margin: var(--espacio-3) 0 0;
   padding-left: var(--espacio-5);
   font-size: var(--letra-pequena);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .bloque-salud .grafica {

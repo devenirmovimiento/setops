@@ -6,9 +6,9 @@
   align-items: center;
   gap: var(--espacio-3);
   padding: var(--espacio-3) var(--espacio-5);
-  border: 1px solid var(--borde-campo);
+  border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio-pildora);
-  background: var(--papel);
+  background: var(--superficie-papel);
   cursor: pointer;
   transition:
     background-color var(--mov-rapido) var(--curva),
@@ -16,17 +16,17 @@
 }
 
 .tipo-anotacion:hover {
-  border-color: var(--musgo);
+  border-color: var(--acento);
 }
 
 .tipo-anotacion:has(input:checked) {
-  border-color: var(--musgo);
-  background: var(--musgo-claro);
-  font-weight: 600;
+  border-color: var(--acento);
+  background: var(--acento-fondo);
+  font-weight: var(--peso-medio);
 }
 
 .tipo-anotacion:has(input:focus-visible) {
-  outline: 2px solid var(--musgo);
+  outline: var(--grosor-medio) solid var(--foco);
   outline-offset: 2px;
 }
 

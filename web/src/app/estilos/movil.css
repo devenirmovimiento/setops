@@ -77,13 +77,13 @@
   a.boton {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 
   .navegacion a {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 
   /* La paleta de búsqueda: más cerca del borde, opciones altas para el dedo y sin la ayuda del teclado. */
@@ -93,7 +93,7 @@
 
   .paleta-opcion {
     align-content: center;
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 
   .paleta-ayuda [aria-hidden="true"],
@@ -109,13 +109,13 @@
   .zoom-explorador .paso-inactivo {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 
   button,
   select,
   input:not([type="checkbox"], [type="radio"]) {
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 
   button.pequeno {
@@ -127,8 +127,8 @@
   a.discreto {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--toque-min);
+    min-width: var(--toque-min);
   }
 
   summary {
@@ -140,8 +140,8 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--toque-min);
+    min-width: var(--toque-min);
     padding: 0;
   }
 
@@ -154,7 +154,7 @@
 
   /* La casilla, a la altura de la primera línea de su etiqueta (que ya mide 44 px). */
   .casilla input {
-    margin-top: calc((44px - 1.35rem) / 2);
+    margin-top: calc((var(--toque-min) - 1.35rem) / 2);
   }
 
   .casilla label,
@@ -162,7 +162,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--espacio-3);
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 }
 
@@ -218,7 +218,7 @@
   .tarjeta-placa .tarjeta-cabecera a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 }
 
@@ -275,7 +275,7 @@
     gap: var(--espacio-3) var(--espacio-4);
     padding: var(--espacio-3) var(--espacio-5);
     border-right: 0;
-    border-bottom: 1px solid var(--borde);
+    border-bottom: var(--grosor-fino) solid var(--borde-sutil);
   }
 
   .cabecera-marca {
@@ -317,8 +317,9 @@
     padding: var(--espacio-5) var(--espacio-5) var(--espacio-7);
   }
 
-  /* La cabecera de cada sección sale del relleno de <main>, que en el móvil es más estrecho. */
-  body.con-barra .cabecera-seccion {
+  /* La cabecera de cada sección sale del relleno de <main>, que en el móvil es más estrecho
+     (la que se enseña dentro de otra página, no: estructura/cabecera-seccion.css). */
+  body.con-barra .cabecera-seccion:not(.no-pegada) {
     margin-inline: calc(-1 * var(--espacio-5));
     padding-inline: var(--espacio-5);
   }
@@ -326,7 +327,7 @@
   .pestanas a {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 
   .botones-panel {
@@ -360,19 +361,19 @@
   body.con-barra:has(.menu-casilla:checked) .cabecera {
     position: fixed;
     inset: 0 0 var(--alto-nav-inferior);
-    z-index: 26;
+    z-index: var(--capa-cabecera-menu);
     align-content: flex-start;
     overflow-y: auto;
-    background: var(--fondo);
+    background: var(--superficie-fondo);
   }
 
   body.con-barra:has(.menu-casilla:checked) .mas-nav {
-    color: var(--musgo);
-    font-weight: 700;
+    color: var(--acento);
+    font-weight: var(--peso-fuerte);
   }
 
   body.con-barra:has(.menu-casilla:focus-visible) .mas-nav {
-    outline: 2px solid var(--musgo);
+    outline: var(--grosor-medio) solid var(--foco);
     outline-offset: -2px;
   }
 
@@ -426,7 +427,7 @@
 
   .tabla-fichas thead tr::before {
     content: "Ordenar:";
-    color: var(--suave);
+    color: var(--texto-secundario);
   }
 
   .tabla-fichas thead th {
@@ -441,14 +442,14 @@
 
   .tabla-fichas .orden-columna {
     align-items: center;
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 
   .tabla-fichas tbody tr {
     padding: var(--espacio-4) var(--espacio-5);
     margin-bottom: var(--espacio-3);
-    background: var(--papel);
-    border: 1px solid var(--borde);
+    background: var(--superficie-papel);
+    border: var(--grosor-fino) solid var(--borde-sutil);
     border-radius: var(--radio);
   }
 
@@ -478,7 +479,7 @@
   .tabla-fichas tbody td[data-titulo]::before {
     content: attr(data-titulo);
     flex: 0 0 6.5rem;
-    color: var(--suave);
+    color: var(--texto-secundario);
   }
 
   .tabla-fichas .acciones-de-fila {
@@ -487,7 +488,7 @@
 
   /* La franja de «en curso» pasa de la celda a la ficha entera. */
   .tabla-cultivos tr.en-curso {
-    border-left: 4px solid var(--musgo);
+    border-left: var(--grosor-marca) solid var(--acento);
   }
 
   .tabla-cultivos tr.en-curso > th {
@@ -506,8 +507,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--toque-min);
+    min-width: var(--toque-min);
   }
 }
 
@@ -535,7 +536,7 @@
     flex-direction: column;
     min-width: 0;
     border-bottom: 0;
-    border-right: 1px solid var(--borde);
+    border-right: var(--grosor-fino) solid var(--borde-sutil);
   }
 
   .linea-de-vida:not([data-compacta]) .lv-banda:last-child {
@@ -565,7 +566,7 @@
     justify-content: center;
     padding: var(--espacio-2) 0;
     border-right: 0;
-    border-bottom: 1px solid var(--borde);
+    border-bottom: var(--grosor-fino) solid var(--borde-sutil);
     writing-mode: vertical-rl;
   }
 
@@ -586,7 +587,7 @@
     display: block;
     height: calc(var(--l) * 1%);
     border-left: 0;
-    border-top: 1px solid var(--borde);
+    border-top: var(--grosor-fino) solid var(--borde-sutil);
   }
 
   .linea-de-vida:not([data-compacta]) .lv-marca .lv-dia {
@@ -594,7 +595,7 @@
   }
 
   .linea-de-vida:not([data-compacta]) .lv-marca[data-hoy] .lv-fecha {
-    font-weight: 700;
+    font-weight: var(--peso-fuerte);
   }
 
   /* En la columna de las fechas, hoy va en negrita: la raya taparía el texto. */
@@ -605,7 +606,7 @@
   .linea-de-vida:not([data-compacta]) .lv-pista .lv-hoy {
     height: 0;
     border-left: 0;
-    border-top: 2px dashed var(--tinta);
+    border-top: var(--grosor-medio) dashed var(--texto);
   }
 
   .linea-de-vida:not([data-compacta]) .lv-pista .lv-tramo {
@@ -613,7 +614,7 @@
     min-height: var(--espacio-2);
     margin: 0 var(--espacio-1);
     font-size: var(--letra-minima);
-    line-height: 1.25;
+    line-height: var(--interlinea-compacta);
     white-space: normal;
   }
 
@@ -637,7 +638,7 @@
   .linea-de-vida:not([data-compacta]) .lv-pista .lv-celda {
     height: calc(var(--l) * 1%);
     border-left: 0;
-    border-top: 1px solid var(--papel);
+    border-top: var(--grosor-fino) solid var(--superficie-papel);
   }
 
   .linea-de-vida:not([data-compacta]) .lv-pista .lv-celda::before {
@@ -666,7 +667,7 @@
   .cal-fases-agenda a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 }
 
@@ -730,7 +731,7 @@
 
   .tabla-prueba.tabla-fichas .fila button {
     flex: 1 1 8rem;
-    min-height: 44px;
+    min-height: var(--toque-min);
   }
 }
 
@@ -762,5 +763,11 @@
 
   .tabla-placa.tabla-fichas tbody td.sin-partir {
     white-space: normal;
+  }
+
+  /* El nombre de cada fila de la placa (el pin) sigue sin partirse, como en escritorio
+     (paginas/placas.css). */
+  .tabla-placa.tabla-fichas tbody th[scope="row"] {
+    white-space: nowrap;
   }
 }

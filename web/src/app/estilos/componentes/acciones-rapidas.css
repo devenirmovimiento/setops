@@ -11,7 +11,7 @@
    de <body>; el botón se coloca solo. Con su z-index, el botón queda encima de lo demás. */
 .region-accion {
   position: fixed;
-  z-index: 25;
+  z-index: var(--capa-accion);
 }
 
 /* El botón de acción: redondo, a la derecha y encima de la navegación de abajo. */
@@ -19,22 +19,22 @@
   position: fixed;
   right: var(--espacio-5);
   bottom: calc(var(--alto-nav-inferior) + var(--espacio-5));
-  z-index: 25;
+  z-index: var(--capa-accion);
   align-items: center;
   justify-content: center;
   width: 3.5rem;
   height: 3.5rem;
   border-radius: var(--radio-pildora);
-  background: var(--musgo);
-  color: var(--sobre-musgo);
+  background: var(--acento);
+  color: var(--sobre-acento);
   text-decoration: none;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 24%, transparent);
+  box-shadow: var(--sombra-3);
 }
 
 .mas-accion {
   font-size: var(--letra-grande);
-  font-weight: 700;
-  line-height: 1;
+  font-weight: var(--peso-fuerte);
+  line-height: var(--interlinea-justa);
 }
 
 /* La hoja de las acciones: pegada abajo, a lo ancho, como las de los móviles. */
@@ -44,16 +44,16 @@
   max-height: 85vh;
   margin: auto auto 0;
   padding: 0;
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-bottom: 0;
   border-radius: var(--radio) var(--radio) 0 0;
-  background: var(--papel);
-  color: var(--tinta);
+  background: var(--superficie-elevada);
+  color: var(--texto);
   animation: entrar var(--mov) var(--curva);
 }
 
 .hoja-acciones::backdrop {
-  background: color-mix(in srgb, var(--tinta) 45%, transparent);
+  background: var(--velo);
 }
 
 .hoja-cuerpo {
@@ -90,21 +90,21 @@
   align-content: center;
   min-height: 3.5rem;
   padding: var(--espacio-3) var(--espacio-5);
-  border: 1px solid var(--borde-campo);
+  border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio);
-  background: var(--papel);
-  color: var(--tinta);
+  background: var(--superficie-papel);
+  color: var(--texto);
   text-decoration: none;
 }
 
 .opcion-grande:focus-visible,
 .opcion-grande:active {
-  border-color: var(--musgo);
-  background: var(--musgo-claro);
+  border-color: var(--acento);
+  background: var(--acento-fondo);
 }
 
 .titulo-opcion {
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
   font-size: var(--letra-titulo);
 }
 
@@ -114,9 +114,9 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 24;
-  border-top: 1px solid var(--borde);
-  background: var(--papel);
+  z-index: var(--capa-nav-inferior);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+  background: var(--superficie-elevada);
 }
 
 .nav-inferior ul {
@@ -136,15 +136,15 @@
   justify-content: center;
   gap: var(--espacio-1);
   min-height: var(--alto-nav-inferior);
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-minima);
   text-decoration: none;
   cursor: pointer;
 }
 
 .nav-inferior a[aria-current="page"] {
-  color: var(--musgo);
-  font-weight: 700;
+  color: var(--acento);
+  font-weight: var(--peso-fuerte);
 }
 
 .nav-inferior a[aria-current="page"] .icono-nav {

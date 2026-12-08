@@ -10,15 +10,15 @@ html[data-demo] {
 .leyenda-demo {
   position: sticky;
   top: 0;
-  z-index: 35;
+  z-index: var(--capa-demo);
   display: flex;
   align-items: center;
   height: var(--alto-leyenda-demo);
   padding: 0 var(--espacio-5);
   overflow: hidden;
-  background: var(--ambar-claro);
-  color: var(--tinta);
-  border-bottom: 1px solid var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--texto);
+  border-bottom: var(--grosor-fino) solid var(--aviso-borde);
   font-size: var(--letra-pequena);
 }
 
@@ -36,8 +36,8 @@ html[data-demo] {
 }
 
 .leyenda-demo a {
-  color: var(--tinta);
-  font-weight: 700;
+  color: var(--texto);
+  font-weight: var(--peso-fuerte);
 }
 
 /* Con la barra lateral, la leyenda ocupa las dos columnas de la página, encima de las dos. */
@@ -59,18 +59,15 @@ html[data-demo] .cabecera-seccion {
   top: var(--alto-leyenda-demo);
 }
 
-/* La vista de pared ocupa la ventana entera (position: fixed): en la demo empieza debajo de la
-   leyenda, para que la leyenda no tape su barra de arriba. */
-html[data-demo] .pared {
-  top: var(--alto-leyenda-demo);
-}
+/* La vista de pared empieza debajo de la leyenda: en su hoja (paginas/pared.css), porque la capa
+   de páginas manda sobre esta. */
 
 /* El aviso de los botones que escribirían: abajo, en el centro, unos segundos. */
 .guarda-demo {
   position: fixed;
   left: 50%;
   bottom: var(--espacio-7);
-  z-index: 36;
+  z-index: var(--capa-demo-guarda);
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100vw - 2 * var(--espacio-5));
@@ -80,6 +77,6 @@ html[data-demo] .pared {
   margin: 0;
   padding: var(--espacio-4) var(--espacio-5);
   border-radius: var(--radio);
-  background: var(--tinta);
-  color: var(--papel);
+  background: var(--superficie-invertida);
+  color: var(--texto-invertido);
 }

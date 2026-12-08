@@ -17,19 +17,19 @@
 .promocion-cabecera h1 {
   margin: 0;
   font-size: var(--letra-grande);
-  line-height: 1.25;
+  line-height: var(--interlinea-compacta);
 }
 
 .promocion-marca {
   margin: 0;
-  color: var(--musgo);
-  font-weight: 700;
+  color: var(--acento);
+  font-weight: var(--peso-fuerte);
   font-size: var(--letra-titulo);
 }
 
 .promocion-lema {
   margin: 0;
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .promocion-rasgos {
@@ -43,9 +43,9 @@
 
 .promocion-rasgos li {
   padding: var(--espacio-4) var(--espacio-5);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 .promocion-rasgos h3 {
@@ -54,7 +54,7 @@
 
 .promocion-rasgos p {
   margin: 0;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -63,8 +63,8 @@
   padding: var(--espacio-4) var(--espacio-5);
   overflow-x: auto;
   border-radius: var(--radio-pequeno);
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 .promocion-pie {

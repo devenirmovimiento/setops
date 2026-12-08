@@ -19,25 +19,25 @@
 }
 
 .actuador .estado {
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .actuador .detalle {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
 .actuador.encendido {
-  background: var(--musgo-claro);
+  background: var(--exito-fondo);
 }
 
 .actuador.encendido .estado {
-  color: var(--musgo);
-  font-weight: 600;
+  color: var(--exito);
+  font-weight: var(--peso-medio);
 }
 
 .actuador.alerta {
-  background: var(--ambar-claro);
+  background: var(--aviso-fondo);
 }
 
 /* Parada a propósito (pausa, fuera de servicio, entre repeticiones de una prueba). */
@@ -46,8 +46,8 @@
 }
 
 .fallos li {
-  background: var(--ambar-claro);
-  color: var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-2) var(--espacio-3);
 }

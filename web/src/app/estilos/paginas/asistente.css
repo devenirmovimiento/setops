@@ -23,27 +23,28 @@
   column-gap: var(--espacio-3);
   align-items: baseline;
   padding: var(--espacio-3) var(--espacio-4);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  background: var(--papel);
-  color: var(--suave);
+  background: var(--superficie-papel);
+  color: var(--texto-secundario);
   text-decoration: none;
   height: 100%;
 }
 
 .pasos-asistente li > a:hover {
-  border-color: var(--borde-campo);
-  color: var(--tinta);
+  border-color: var(--borde-control);
+  color: var(--texto);
 }
 
 .pasos-asistente .numero-paso {
   grid-row: span 2;
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
 .pasos-asistente .titulo-paso {
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }
 
 .pasos-asistente .detalle-paso {
@@ -51,14 +52,14 @@
 }
 
 .pasos-asistente [data-estado="hecho"] > a {
-  color: var(--tinta);
+  color: var(--texto);
 }
 
 /* El paso en el que se está: borde y fondo musgo, y el texto también lo dice (aria-current). */
 .pasos-asistente [data-estado="actual"] > span {
-  border: 2px solid var(--musgo);
-  background: var(--musgo-claro);
-  color: var(--tinta);
+  border: var(--grosor-medio) solid var(--acento);
+  background: var(--acento-fondo);
+  color: var(--texto);
 }
 
 .paso-asistente {
@@ -72,7 +73,7 @@
 .paso-asistente > legend {
   padding: 0;
   font-size: var(--letra-titulo);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
   margin-bottom: var(--espacio-4);
 }
 
@@ -90,21 +91,21 @@
   gap: var(--espacio-4);
   align-items: flex-start;
   padding: var(--espacio-4);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  background: var(--papel);
+  background: var(--superficie-papel);
   cursor: pointer;
 }
 
 .opcion-asistente:has(input:checked) {
-  border-color: var(--musgo);
-  box-shadow: inset 0 0 0 1px var(--musgo);
+  border-color: var(--acento);
+  box-shadow: var(--sombra-anillo-acento);
 }
 
 .opcion-asistente:has(input:disabled) {
   cursor: not-allowed;
-  background: var(--fondo);
-  color: var(--suave);
+  background: var(--superficie-hundida);
+  color: var(--texto-tenue);
 }
 
 .opcion-asistente input {
@@ -119,7 +120,7 @@
 
 .vista-previa-asistente {
   padding: var(--espacio-4);
-  border: 1px dashed var(--borde-campo);
+  border: var(--grosor-fino) dashed var(--borde-control);
   border-radius: var(--radio);
   margin-bottom: var(--espacio-4);
 }
@@ -166,7 +167,7 @@
 }
 
 .fases-resumen [data-saltada] {
-  color: var(--suave);
+  color: var(--texto-secundario);
   text-decoration: line-through;
 }
 

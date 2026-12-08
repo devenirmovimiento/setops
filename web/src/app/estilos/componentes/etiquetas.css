@@ -27,7 +27,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--espacio-2) var(--espacio-5);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
 }
@@ -53,7 +53,7 @@
   align-content: center;
   background: var(--etiqueta-papel);
   color: var(--etiqueta-tinta);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   page: etiquetas;
 }
 
@@ -63,7 +63,7 @@
 }
 
 .hoja-etiquetas.recortable .etiqueta {
-  outline: 1px dashed var(--etiqueta-tinta);
+  outline: var(--grosor-fino) dashed var(--etiqueta-tinta);
 }
 
 .etiqueta {
@@ -75,7 +75,7 @@
   padding: var(--espacio-3);
   overflow: hidden;
   /* En pantalla se ve el borde de cada una; al imprimir, no. */
-  box-shadow: inset 0 0 0 1px var(--borde);
+  box-shadow: var(--sombra-anillo);
 }
 
 /* El QR, tan alto como la etiqueta (menos el relleno) sin pasar del 45 % de su ancho: el
@@ -89,7 +89,7 @@
   display: grid;
   gap: var(--espacio-1);
   min-width: 0;
-  line-height: 1.2;
+  line-height: var(--interlinea-titulo);
 }
 
 .etiqueta-titulo {

@@ -19,11 +19,11 @@ main:has(> .esqueleto) > :not(.esqueleto, .anuncio-navegacion) {
 .esqueleto-titulo {
   width: 40%;
   height: 2rem;
-  background: var(--borde);
+  background: var(--borde-sutil);
 }
 
 .esqueleto-bloque {
   height: 8rem;
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
 }

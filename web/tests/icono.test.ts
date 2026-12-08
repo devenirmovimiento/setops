@@ -99,8 +99,9 @@ describe("manifiesto", () => {
 
   it("el color de fondo es --fondo del tema claro, el mismo que la barra del navegador", () => {
     expect(CSS).toMatch(new RegExp(`--fondo: ${COLOR_FONDO};`));
+    // La barra del navegador toma el mismo valor de la paleta (tests/paleta.test.ts).
     const layout = readFileSync(path.join(WEB, "src/app/layout.tsx"), "utf8");
-    expect(layout).toContain(`color: "${COLOR_FONDO}"`);
+    expect(layout).toContain('color: valorEn("fondo", "claro")');
   });
 });
 

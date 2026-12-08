@@ -12,16 +12,16 @@
 }
 
 .formulario-prueba .campo {
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
 }
 
 .aviso-prueba {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-left: 4px solid var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+  border-left: var(--grosor-marca) solid var(--aviso-borde);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
 }
 
 .tabla-prueba {
@@ -37,11 +37,11 @@
 .tabla-prueba th,
 .tabla-prueba td {
   padding: var(--espacio-3) var(--espacio-4) var(--espacio-3) 0;
-  border-bottom: 1px solid var(--borde-campo);
+  border-bottom: var(--grosor-fino) solid var(--borde-control);
 }
 
 .tabla-prueba tr[data-encendido="si"] th[scope="row"] {
-  color: var(--musgo);
+  color: var(--exito);
 }
 
 .tabla-prueba .fila {
@@ -58,5 +58,5 @@
 }
 
 .ayuda-prueba {
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
 }

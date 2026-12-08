@@ -29,6 +29,7 @@ import { cambiarBarra } from "./acciones";
 import { BotonConmutador } from "./componentes/boton-conmutador";
 import { claveConfigurada } from "@/lib/sesion";
 import { haySesion } from "@/lib/sesion-servidor";
+import { valorEn } from "@/lib/paleta";
 import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import "./globals.css";
@@ -41,15 +42,15 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Mismos colores que --fondo en globals.css (claro y oscuro): barra del navegador del móvil.
+// Los --fondo de la paleta (claro y oscuro, src/lib/paleta.ts): barra del navegador del móvil.
 export const viewport: Viewport = {
   colorScheme: "light dark",
   // Con el teclado en pantalla abierto, la página se encoge en vez de quedar debajo: el botón
   // de enviar de un formulario se puede llevar a la vista (Chrome en Android; Safari ya lo hace).
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f1ea" },
-    { media: "(prefers-color-scheme: dark)", color: "#171613" },
+    { media: "(prefers-color-scheme: light)", color: valorEn("fondo", "claro") },
+    { media: "(prefers-color-scheme: dark)", color: valorEn("fondo", "oscuro") },
   ],
 };
 

@@ -16,8 +16,8 @@
   gap: var(--espacio-3);
   align-content: start;
   padding: var(--espacio-5);
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
 }
 
@@ -39,7 +39,7 @@
 }
 
 .tarjeta-regla .suave {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -69,15 +69,15 @@
 .plantillas-regla a {
   display: inline-block;
   padding: var(--espacio-2) var(--espacio-5);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pildora);
-  background: var(--papel);
-  color: var(--tinta);
+  background: var(--superficie-papel);
+  color: var(--texto);
   text-decoration: none;
 }
 
 .plantillas-regla a:hover {
-  border-color: var(--musgo);
+  border-color: var(--acento);
 }
 
 .editor-regla {
@@ -90,13 +90,13 @@
   gap: var(--espacio-4);
   margin: 0;
   padding: var(--espacio-5);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
 }
 
 .bloque-regla legend {
   padding: 0 var(--espacio-2);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }
 
 .bloque-regla .ayuda {

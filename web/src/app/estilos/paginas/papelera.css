@@ -15,8 +15,8 @@
   align-items: start;
   max-width: none;
   padding: var(--espacio-4) var(--espacio-5);
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pequeno);
 }
 
@@ -32,7 +32,7 @@
 }
 
 .papelera-titulo {
-  font-weight: 600;
+  font-weight: var(--peso-medio);
   white-space: pre-line;
 }
 

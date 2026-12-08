@@ -17,7 +17,9 @@ const { default: Catalogo, metadata } = await import("@/app/sistema/componentes/
 const { SECCIONES_CATALOGO } = await import("@/app/sistema/componentes/secciones");
 const { PIEZAS } = await import("@/app/sistema/componentes/piezas");
 const { default: SeccionCatalogo, generateMetadata } = await import("@/app/sistema/componentes/[seccion]/page");
-const { GRUPOS_COLOR, LETRAS, ESPACIOS, RADIOS, OTROS_TOKENS } = await import("@/app/sistema/componentes/piezas/fundamentos");
+const { GRUPOS_COLOR, GRUPOS_SEMANTICOS, SOMBRAS, CAPAS, FUENTES, PESOS, INTERLINEAS, GROSORES, LETRAS, ESPACIOS, RADIOS, OTROS_TOKENS } =
+  await import("@/app/sistema/componentes/piezas/fundamentos");
+const { PALETA } = await import("@/lib/paleta");
 
 const pintar = async (parametros: Record<string, string> = {}) =>
   renderToStaticMarkup(await Catalogo({ searchParams: Promise.resolve(parametros) }));
@@ -216,21 +218,39 @@ describe("catálogo de componentes", () => {
     const variables = readFileSync(path.join(SRC, "app/estilos/variables.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const raiz = /:root\s*\{([^}]*)\}/.exec(variables)?.[1] ?? "";
     const tokens = [...raiz.matchAll(/--([\w-]+):/g)].map((m) => m[1]);
-    const colores = GRUPOS_COLOR.flatMap((g) => g.tokens.map(([t]) => t));
-    const enseñados = [...colores, ...LETRAS, ...ESPACIOS, ...RADIOS, ...OTROS_TOKENS.map(([t]) => t)];
+    const paleta = GRUPOS_COLOR.flatMap((g) => g.tokens.map(([t]) => t));
+    const semanticos = GRUPOS_SEMANTICOS.flatMap((g) => g.tokens.map(([t]) => t));
+    const conNombre = (l: readonly (readonly [string, string])[]) => l.map(([t]) => t);
+    const enseñados = [
+      ...paleta,
+      ...semanticos,
+      ...conNombre(SOMBRAS),
+      ...conNombre(CAPAS),
+      ...conNombre(FUENTES),
+      ...PESOS,
+      ...INTERLINEAS,
+      ...GROSORES,
+      ...LETRAS,
+      ...ESPACIOS,
+      ...RADIOS,
+      ...conNombre(OTROS_TOKENS),
+    ];
     expect([...enseñados].sort()).toEqual([...tokens].sort());
-    // Los colores son los que tienen par claro/oscuro, más los de las etiquetas, que no lo tienen.
-    const conPar = [...variables.matchAll(/--([\w-]+):\s*light-dark\(/g)].map((m) => m[1]);
-    expect([...colores].sort()).toEqual([...conPar, "etiqueta-papel", "etiqueta-tinta"].sort());
+    // La paleta es la de src/lib/paleta.ts; los colores semánticos, alias de ella.
+    expect([...paleta].sort()).toEqual(Object.keys(PALETA).sort());
+    for (const token of semanticos) expect(raiz, token).toMatch(new RegExp(`--${token}: (?:var\\(--|color-mix\\()`));
 
     const html = await pintarSeccion("fundamentos");
-    for (const token of colores) {
+    for (const token of [...paleta, ...semanticos]) {
       for (const tema of ["claro", "oscuro"]) {
         expect(html, `${token} ${tema}`).toContain(`data-token="${token}" data-tema-token="${tema}"`);
       }
       expect(html).toContain(`style="--muestra:var(--${token})"`);
     }
-    for (const token of [...LETRAS, ...ESPACIOS, ...RADIOS]) expect(html).toContain(`data-token="${token}"`);
+    for (const token of [...conNombre(SOMBRAS), ...conNombre(FUENTES), ...PESOS, ...INTERLINEAS, ...GROSORES]) {
+      expect(html, token).toContain(`style="--muestra:var(--${token})"`);
+    }
+    for (const token of [...LETRAS, ...ESPACIOS, ...RADIOS, ...conNombre(CAPAS)]) expect(html).toContain(`data-token="${token}"`);
   });
 
   it("enseña cada componente compartido que se usa en tres archivos o más", () => {

@@ -15,7 +15,7 @@
 /* El dato del que sale una estimación («a 24 W»), debajo del valor y más discreto. */
 .dato-partida {
   display: block;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-minima);
 }
 
@@ -29,5 +29,5 @@
 }
 
 .grafica .base-barras {
-  stroke: var(--borde-campo);
+  stroke: var(--borde-control);
 }

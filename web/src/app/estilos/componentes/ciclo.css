@@ -6,9 +6,9 @@
   gap: var(--espacio-3);
   margin-top: var(--espacio-4);
   padding: var(--espacio-4);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 .ciclo-dia-noche p {
@@ -31,13 +31,13 @@
 .juego-ciclo {
   padding: var(--espacio-3);
   border-radius: var(--radio-pequeno);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 /* El juego en vigor, marcado con el borde además del texto «(en vigor)» para el lector. */
 .juego-ciclo.vigente {
-  border-color: var(--musgo);
-  background: var(--musgo-claro);
+  border-color: var(--acento);
+  background: var(--acento-fondo);
 }
 
 .juego-ciclo h3 {
@@ -52,6 +52,6 @@
   gap: var(--espacio-4);
   padding: var(--espacio-3);
   border-radius: var(--radio-pequeno);
-  background: var(--ambar-claro);
-  color: var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
 }

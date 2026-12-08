@@ -18,16 +18,16 @@
   grid-column: 1 / -1;
   margin: 0 0 calc(-1 * var(--espacio-5));
   padding-top: var(--espacio-3);
-  border-top: 1px solid var(--borde);
-  color: var(--suave);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .grupo-estacion[data-grupo="peligro"] .titulo-grupo {
-  color: var(--rojo);
+  color: var(--peligro);
 }
 
 /* Los botones que abren el panel derecho, en la cabecera de la estación o del cultivo. */

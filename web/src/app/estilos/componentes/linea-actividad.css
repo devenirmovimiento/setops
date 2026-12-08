@@ -7,8 +7,8 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
 }
 
@@ -18,8 +18,8 @@
   gap: var(--espacio-4);
   align-items: baseline;
   padding: var(--espacio-3) var(--espacio-5);
-  border-top: 1px solid var(--borde);
-  border-left: 3px solid transparent;
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+  border-left: var(--grosor-grueso) solid transparent;
 }
 
 .entrada-actividad:first-child {
@@ -27,16 +27,16 @@
 }
 
 .entrada-actividad[data-gravedad="aviso"] {
-  border-left-color: var(--ambar);
+  border-left-color: var(--aviso-borde);
 }
 
 .entrada-actividad[data-gravedad="grave"],
 .entrada-actividad[data-tipo="alerta"][data-gravedad="grave"] {
-  border-left-color: var(--rojo);
+  border-left-color: var(--peligro-borde);
 }
 
 .entrada-actividad[data-nueva="1"] {
-  background: var(--musgo-claro);
+  background: var(--acento-fondo);
 }
 
 .tipo-actividad {
@@ -44,8 +44,8 @@
   align-items: center;
   gap: var(--espacio-2);
   font-size: var(--letra-pequena);
-  font-weight: 600;
-  color: var(--suave);
+  font-weight: var(--peso-medio);
+  color: var(--texto-secundario);
 }
 
 .icono-actividad {
@@ -54,11 +54,11 @@
 }
 
 .entrada-actividad[data-importante="1"] .tipo-actividad {
-  color: var(--tinta);
+  color: var(--texto);
 }
 
 .entrada-actividad[data-gravedad="grave"] .tipo-actividad {
-  color: var(--rojo);
+  color: var(--peligro);
 }
 
 .que-actividad {
@@ -70,12 +70,13 @@
 
 .donde-actividad {
   font-size: var(--letra-pequena);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .entrada-actividad time {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

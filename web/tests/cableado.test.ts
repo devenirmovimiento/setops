@@ -247,7 +247,8 @@ describe("esquema SVG", () => {
     const svg = esquemaSvg("atomizador-por-pulso");
     const pares = [...Object.values(COLORES), ...Object.values(COLORES_CABLE)];
     for (const [nombre, respaldo] of pares) {
-      expect(css, nombre).toMatch(new RegExp(`\\n  ${nombre}: ${respaldo};`));
+      // La variable existe en los estilos; que lleve al tono de su respaldo lo dice tests/paleta.test.ts.
+      expect(css, nombre).toMatch(new RegExp(`\\n  ${nombre}: `));
       expect(svg).toContain(`var(${nombre}, ${respaldo})`);
     }
     // Fuera de esos respaldos, el SVG no lleva colores escritos a mano.

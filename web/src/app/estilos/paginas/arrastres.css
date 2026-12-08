@@ -17,7 +17,7 @@
 
 [draggable="true"]:hover {
   transform: translateY(-1px);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 14%, transparent);
+  box-shadow: var(--sombra-1);
 }
 
 /* El paso en el que está el cultivo, y el cultivo recién movido, entran. */

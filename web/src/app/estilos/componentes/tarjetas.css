@@ -1,8 +1,8 @@
 /* 4. Componentes · Tarjetas (`.tarjeta`), su cabecera y la fila de acciones. */
 
 .tarjeta {
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
   padding: var(--espacio-5) var(--espacio-5);
   display: grid;
@@ -45,7 +45,7 @@
 
 /* Último estado conocido de una estación caída: atenuado sin bajar el contraste del texto. */
 .tarjeta.caducada {
-  background: var(--fondo);
+  background: var(--superficie-hundida);
   border-style: dashed;
-  border-color: var(--borde-campo);
+  border-color: var(--borde-control);
 }
