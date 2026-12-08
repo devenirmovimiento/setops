@@ -15,7 +15,7 @@ import {
 import { parametrosDeTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Seccion, Vacio } from "../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
 import { ListaTareas, PREFIJO_HECHAS, TablaTareasHechas } from "../componentes/tareas";
 import { cargarVista } from "@/lib/vista-activa";
@@ -86,7 +86,7 @@ export default async function Tareas({
         <div className="tareas-pendientes">
           {pendientes.length === 0 ? (
             tipo ? (
-              <Vacio
+              <EstadoVacio
                 motivo="filtro"
                 accion={
                   <BotonEnlace href="/tareas" variante="secundario">
@@ -95,9 +95,10 @@ export default async function Tareas({
                 }
               >
                 No hay tareas pendientes de tipo «{TIPOS_TAREA[tipo]}».
-              </Vacio>
+              </EstadoVacio>
             ) : (
-              <Vacio
+              <EstadoVacio
+                dibujo="en-orden"
                 para="Lo que hay que hacer en las cajas y los cultivos, con su fecha: las de las recetas y las reglas salen solas."
                 accion={
                   <BotonEnlace nativo href="#nueva" variante="secundario">
@@ -106,7 +107,7 @@ export default async function Tareas({
                 }
               >
                 No hay tareas pendientes.
-              </Vacio>
+              </EstadoVacio>
             )
           ) : (
             GRUPOS.map((g) => {

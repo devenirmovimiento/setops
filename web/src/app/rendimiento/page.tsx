@@ -26,7 +26,7 @@ import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { numero, SIN_DATO } from "../componentes/clima-cultivo";
-import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "../componentes/compartidos";
 import { dias, InsigniaCultivo, porcentaje } from "../componentes/lista-cultivos";
 import { TablaDatos, type ColumnaTabla } from "../componentes/tabla";
 import {
@@ -90,7 +90,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
       </Seccion>
 
       {t.total === 0 ? (
-        <Vacio
+        <EstadoVacio
           data-rendimiento-vacio
           para="El rendimiento compara lo cosechado por cultivo, especie, receta y caja, y lo relaciona con el clima."
           accion={
@@ -100,9 +100,9 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
           }
         >
           Todavía no hay cultivos: sus cosechas saldrán aquí.
-        </Vacio>
+        </EstadoVacio>
       ) : t.fichas.length === 0 ? (
-        <Vacio
+        <EstadoVacio
           data-rendimiento-vacio="filtro"
           motivo="filtro"
           accion={
@@ -112,7 +112,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
           }
         >
           Ningún cultivo pasa el filtro.
-        </Vacio>
+        </EstadoVacio>
       ) : (
         <>
           <Indicadores t={t} />
@@ -171,7 +171,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
             }
           >
             {t.curvas.curvas.length === 0 ? (
-              <Vacio>Ningún cultivo tiene todavía una cosecha pesada.</Vacio>
+              <EstadoVacio>Ningún cultivo tiene todavía una cosecha pesada.</EstadoVacio>
             ) : (
               <CurvasCosecha curvas={t.curvas.curvas} />
             )}
@@ -196,7 +196,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
             }
           >
             {t.tiempo === null ? (
-              <Vacio>Ninguna cosecha pesada en el rango.</Vacio>
+              <EstadoVacio>Ninguna cosecha pesada en el rango.</EstadoVacio>
             ) : (
               <>
                 {t.tiempo.forzado ? (
@@ -493,7 +493,7 @@ function SeccionClima({ puntos }: { puntos: PuntoClima[] }) {
       }
     >
       {puntos.length === 0 ? (
-        <Vacio>Ningún cultivo cerrado con peso de sustrato y con fructificación que medir.</Vacio>
+        <EstadoVacio>Ningún cultivo cerrado con peso de sustrato y con fructificación que medir.</EstadoVacio>
       ) : (
         <>
           <div className="graficas nubes-clima">
@@ -565,7 +565,7 @@ function SeccionProximas({ proximas, fecha }: { proximas: EstimacionOleada[]; fe
       }
     >
       {proximas.length === 0 ? (
-        <Vacio>Ningún cultivo en curso tiene todavía una oleada cosechada.</Vacio>
+        <EstadoVacio>Ningún cultivo en curso tiene todavía una oleada cosechada.</EstadoVacio>
       ) : (
         <ul className="lista-proximas" data-proximas>
           {proximas.map((p) => (

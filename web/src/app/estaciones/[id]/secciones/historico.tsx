@@ -14,7 +14,7 @@ import { rutaPlaca } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { BloqueActividad } from "../../../componentes/actividad";
 import { Boton } from "../../../componentes/boton";
-import { Seccion, Vacio } from "../../../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { Grafica, type ActuadorFranja } from "../../../componentes/grafica";
 import { SelectorSegmentado } from "../../../componentes/selector-segmentado";
 import type { ContextoPanel, Pintores } from "./contexto";
@@ -122,10 +122,10 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
       }
     >
       {puntos.length === 0 ? (
-        <Vacio>
+        <EstadoVacio dibujo="sin-datos">
           Todavía no hay histórico en este periodo. Mientras la web está en marcha guarda una lectura por minuto
           de cada estación que responde.
-        </Vacio>
+        </EstadoVacio>
       ) : null}
       <div className="graficas">
         <Grafica

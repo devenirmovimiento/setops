@@ -25,6 +25,7 @@ import { CatalogoSeccionConsignas } from "./seccion-consignas";
 import { CatalogoFormularioTarea } from "./formulario-tarea";
 import { CatalogoPestanas } from "./pestanas";
 import { CatalogoIconos } from "./iconos";
+import { CatalogoIlustraciones } from "./ilustraciones";
 import { CatalogoPanelDerecho } from "./panel-derecho";
 import { CatalogoConfirmacion } from "./confirmacion";
 import { CatalogoAvisoTemporal } from "./aviso-temporal";
@@ -71,6 +72,7 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   "formulario-tarea": CatalogoFormularioTarea,
   pestanas: CatalogoPestanas,
   iconos: CatalogoIconos,
+  ilustraciones: CatalogoIlustraciones,
   "panel-derecho": CatalogoPanelDerecho,
   confirmacion: CatalogoConfirmacion,
   "aviso-temporal": CatalogoAvisoTemporal,

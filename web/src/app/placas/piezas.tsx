@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { EstadoConexion } from "@/app/componentes/avisos";
-import { Ayuda, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
+import { Ayuda, NoDisponible, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
@@ -265,11 +265,11 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
 
       <h3>Diagnóstico</h3>
       {!estado ? (
-        <Vacio data-sin-estado>
+        <EstadoVacio data-sin-estado>
           {conexion === "comprobando"
             ? "Todavía no ha llegado su primer estado: aparece con el siguiente sondeo."
             : "La web no tiene ningún estado de esta estación: no ha respondido desde que la web arrancó."}
-        </Vacio>
+        </EstadoVacio>
       ) : (
         <>
           {caducado && vivo.ultimaRespuesta !== null ? (

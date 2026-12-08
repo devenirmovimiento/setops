@@ -26,6 +26,7 @@ import { funcionDe } from "@/lib/api-estacion/composicion";
 import { nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
 import { Plegable } from "./plegable";
 import { Aviso, ListaAvisos } from "./aviso";
+import { EstadoVacio } from "./compartidos";
 
 /** Tono de las barras de cada salida: el de la magnitud que mueve (por su función). */
 const TONO: Partial<Record<FuncionSalida, string>> = { humedad: "hr", extraccion: "co2", recirculacion: "co2", calor: "temp", rellenado: "hr" };
@@ -245,10 +246,10 @@ export function BloqueActividad({
 }) {
   if (r.salidas.length === 0) {
     return (
-      <p className="vacio" data-actividad-vacia>
+      <EstadoVacio data-actividad-vacia>
         Sin actividad de las salidas en este periodo: el histórico guarda, cada minuto, qué parte del tiempo estuvo
         encendida cada una.
-      </p>
+      </EstadoVacio>
     );
   }
   const conConsumo = hayConsumo(r.consumo);

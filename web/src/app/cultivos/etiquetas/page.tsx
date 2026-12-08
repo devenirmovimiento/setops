@@ -16,7 +16,7 @@ import { baseQrDeLaPeticion } from "@/lib/etiquetas-servidor";
 import { ascendencia } from "@/lib/genealogia";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
-import { Ayuda, Vacio } from "../../componentes/compartidos";
+import { Ayuda, EstadoVacio } from "../../componentes/compartidos";
 import { HojasEtiquetas, OpcionesImpresion } from "../../componentes/etiquetas";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { cargarVista } from "@/lib/vista-activa";
@@ -71,13 +71,13 @@ export default async function HojaDeEtiquetas({
           <Link href="/sistema#etiquetas">Sistema</Link>.
         </Ayuda>
         {cultivos.length === 0 && estaciones.length === 0 ? (
-          <Vacio
+          <EstadoVacio
             accion={
               <BotonEnlace href="/cultivos/nuevo">Empezar un cultivo</BotonEnlace>
             }
           >
             No hay cultivos ni estaciones de los que imprimir etiquetas.
-          </Vacio>
+          </EstadoVacio>
         ) : (
           <OpcionesImpresion accion="/cultivos/etiquetas" formato={formato} formatos={FORMATOS_ETIQUETA}>
             {/* Un campo vacío para que «nada marcado» no vuelva a proponer los en curso. */}
@@ -119,7 +119,7 @@ export default async function HojaDeEtiquetas({
             de {porHoja(formato)}.
           </p>
         ) : cultivos.length > 0 || estaciones.length > 0 ? (
-          <Vacio>Marca algún cultivo o alguna estación.</Vacio>
+          <EstadoVacio>Marca algún cultivo o alguna estación.</EstadoVacio>
         ) : null}
       </section>
       {etiquetas.length > 0 ? <HojasEtiquetas etiquetas={etiquetas} formato={formato} /> : null}

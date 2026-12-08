@@ -10,7 +10,7 @@ import { AlertasActivas } from "../../../componentes/alertas";
 import { Avisos } from "../../../componentes/avisos";
 import { BotonEnlace } from "../../../componentes/boton";
 import { CicloDiaNoche } from "../../../componentes/ciclo-dia-noche";
-import { Seccion, Vacio } from "../../../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { AvisosMantenimiento } from "../../../componentes/seccion-mantenimiento";
 import { SeccionPausa } from "../../../componentes/seccion-pausa";
 import { SeccionServicio } from "../../../componentes/seccion-servicio";
@@ -75,7 +75,7 @@ export function SeccionDiagnostico({ ctx }: { ctx: ContextoPanel }) {
           <TarjetaEstado estado={vivo.estado} consignas={ctx.consignas} funciones={vivo.funciones} vista="profundo" />
         </Tarjeta>
       ) : (
-        <Vacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</Vacio>
+        <EstadoVacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</EstadoVacio>
       )}
       <p className="meta" data-enlace-placa>
         Sus sensores, sus salidas y su salud en el último mes, en{" "}

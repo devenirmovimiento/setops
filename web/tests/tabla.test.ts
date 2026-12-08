@@ -387,7 +387,7 @@ describe("las tres pantallas que usan la tabla", () => {
       sembrar();
       const html = lista();
       const cerrado = fila(html, "Gírgola A");
-      expect(cerrado).toMatch(/<th scope="row"[^>]*><a href="\/cultivos\/\d+">Gírgola A<\/a> <span[^>]*data-estado-cultivo="cerrado"[^>]*>cerrado<\/span><span[^>]*>Pleurotus ostreatus · paja<\/span><\/th>/);
+      expect(cerrado).toMatch(/<th scope="row"[^>]*><svg[^>]*data-ilustracion="girgola"[\s\S]*?<\/svg> <a href="\/cultivos\/\d+">Gírgola A<\/a> <span[^>]*data-estado-cultivo="cerrado"[^>]*>cerrado<\/span><span[^>]*>Pleurotus ostreatus · paja<\/span><\/th>/);
       expect(cerrado).toContain(`<a href="/estaciones/${caja1}">caja1</a>`);
       expect(texto(cerrado)).toContain("1 oct 2026");
       expect(texto(cerrado)).toContain("21 oct 2026");

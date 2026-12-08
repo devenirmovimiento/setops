@@ -18,16 +18,17 @@ import { enlaceAnotar } from "@/lib/secciones-cultivo";
 import { borrarAnotacion, borrarFoto } from "../../acciones";
 import { BotonConfirmar } from "../../../componentes/boton-confirmar";
 import { CompararFotos } from "../../../componentes/comparar-fotos";
-import { Seccion, Vacio } from "../../../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { EtiquetasAnotacion, FiltroDiarioFormulario, InsigniaAnotacion } from "../../../componentes/filtro-diario";
 import { BotonBorrar, MenuAcciones } from "../../../componentes/menu-acciones";
 import { GaleriaDiario, type FotoVista } from "../../../componentes/galeria-diario";
 import { EnlacePanel } from "../../../componentes/panel-derecho";
+import { ilustracionDeEspecie } from "../../../componentes/ilustracion";
 import { nombreOleada } from "../../../componentes/rendimiento-cultivo";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
 
 export function SeccionGaleria({ ctx }: { ctx: ContextoCultivo }) {
-  const { cultivo, pagina, zona, ahora_s, fechaHora, filtro, ruta, parametros } = ctx;
+  const { cultivo, pagina, zona, ahora_s, fechaHora, filtro, ruta, parametros, enCurso } = ctx;
   // Galería de fotos (pestaña Diario), con las dos elegidas para comparar (`?comparar=a,b`).
   const galeria = pagina === "diario" ? galeriaDeCultivo(cultivo, zona, ahora_s) : null;
   const elegidas = leerComparacion(parametros.comparar).filter((id) => galeria?.fotos.some((f) => f.id === id));
@@ -76,10 +77,19 @@ export function SeccionGaleria({ ctx }: { ctx: ContextoCultivo }) {
         </p>
       ) : null}
       {fotosGaleria.length === 0 ? (
-        <Vacio>
-          Todavía no hay fotos. Se añaden al anotar en el diario, con el{" "}
-          <EnlacePanel ruta={ruta} parametros={parametros} panel="anotar" comoEnlace>formulario de anotar</EnlacePanel>.
-        </Vacio>
+        <EstadoVacio
+          data-sin-fotos
+          dibujo={ilustracionDeEspecie(cultivo.especie)}
+          accion={
+            enCurso ? (
+              <EnlacePanel ruta={ruta} parametros={parametros} panel="anotar" variante="secundario" tamano="normal">
+                Anotar con una foto
+              </EnlacePanel>
+            ) : null
+          }
+        >
+          Todavía no hay fotos. Se añaden al anotar en el diario, y aquí se ordenan por día y fase.
+        </EstadoVacio>
       ) : (
         <GaleriaDiario
           fotos={fotosGaleria}
@@ -113,7 +123,8 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
         </p>
       ) : null}
       {anotaciones.length === 0 ? (
-        <Vacio
+        <EstadoVacio
+          dibujo={ilustracionDeEspecie(cultivo.especie)}
           para="El diario guarda las notas, las cosechas, las incidencias y los cambios de fase de este cultivo."
           accion={
             enCurso ? (
@@ -125,7 +136,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
         >
           Todavía no hay anotaciones. Los cambios de fase y las cosechas salen también como marcas en las gráficas de
           la estación.
-        </Vacio>
+        </EstadoVacio>
       ) : anotacionesVistas.length === 0 ? null : (
         <ol className="eventos diario" data-diario>
           {anotacionesVistas.map((a) => {

@@ -9,7 +9,7 @@ import { ESTILOS_SERIE, enlaceAGraficas, type MarcaExplorador } from "@/lib/expl
 import { fechaHora } from "@/lib/grafica";
 import { TEXTOS_TENDENCIA, textoPendiente } from "@/lib/micelio";
 import { puntosParaGrafica, type CompanieroMicelio, type MicelioCultivo, type ResumenMicelio } from "@/lib/micelio-datos";
-import { Vacio } from "./compartidos";
+import { EstadoVacio } from "./compartidos";
 import { GraficaExplorador, type SerieGrafica } from "./grafica-explorador";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica, textoMinigrafica } from "./minigrafica";
@@ -91,13 +91,13 @@ export function SeccionMicelio(props: {
       <ExplicacionMicelio vista={props.vista} />
       <AvisoCompartida companeros={datos.compartida} />
       {conDato.length === 0 ? (
-        <Vacio data-micelio-vacio>
+        <EstadoVacio data-micelio-vacio>
           Todavía no hay ningún tramo útil con el ventilador parado en las cajas de este cultivo. Se calcula cada hora a
           partir de las lecturas guardadas.
           {datos.descartados > 0
             ? ` Hay ${datos.descartados} ${datos.descartados === 1 ? "tramo que no ha servido" : "tramos que no han servido"} (cortos, con lecturas que faltan…): si el ventilador se enciende cada pocos minutos porque el CO₂ sube muy deprisa, no para lo bastante para medir la subida.`
             : ""}
-        </Vacio>
+        </EstadoVacio>
       ) : (
         <>
           <GraficaExplorador

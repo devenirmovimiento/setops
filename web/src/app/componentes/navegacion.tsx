@@ -8,19 +8,18 @@ import {
   DURACION_ORDEN_NAV_S,
   desplazarEnNav,
   entradaActiva,
-  esEntradaDeCosa,
   esOrdenDeFabrica,
   escribirOrdenNav,
   moverEnNav,
   ordenDe,
   ordenarNav,
-  siglas,
   type EntradaNav,
   type GrupoNav,
   type GrupoOrdenado,
 } from "@/lib/navegacion";
 import { claveGrupoNav, claveNav, editandoEn } from "@/lib/vistas-claves";
 import { CasillaVista } from "./controles-vista";
+import { IlustracionEspecie } from "./ilustracion";
 import { IconoNav } from "./icono-nav";
 import { Paleta } from "./paleta";
 import { Boton } from "./boton";
@@ -200,7 +199,7 @@ export function Navegacion({
                     onDragOver={(ev) => arrastre?.tipo === "entrada" && encima(ev, e.id)}
                     onDrop={(ev) => arrastre?.tipo === "entrada" && soltarEnEntrada(ev, g.id, e.id)}
                   >
-                    {/* `title`: con la barra plegada solo se ve el icono (o las siglas de la estación). */}
+                    {/* `title`: con la barra plegada solo se ve el icono (o el distintivo de la estación o el cultivo). */}
                     <Link
                       href={e.href}
                       aria-current={e.id === actual ? "page" : undefined}
@@ -210,10 +209,12 @@ export function Navegacion({
                       draggable={false}
                       onKeyDown={(ev) => conTeclado(ev, e)}
                     >
-                      {esEntradaDeCosa(e.id) ? (
-                        <span className="icono-nav siglas-nav" aria-hidden="true" data-siglas>
-                          {siglas(e.texto)}
+                      {e.distintivo?.tipo === "caja" ? (
+                        <span className="caja-nav" aria-hidden="true" data-caja-nav={e.distintivo.numero}>
+                          {e.distintivo.numero}
                         </span>
+                      ) : e.distintivo?.tipo === "especie" ? (
+                        <IlustracionEspecie especie={e.distintivo.especie} tamano="pequena" />
                       ) : (
                         <IconoNav entrada={e.id} />
                       )}

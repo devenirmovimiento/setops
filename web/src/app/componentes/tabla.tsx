@@ -29,7 +29,7 @@ import {
   type PaginaTabla,
   type ParametrosPagina,
 } from "@/lib/tabla";
-import { Vacio } from "./compartidos";
+import { EstadoVacio } from "./compartidos";
 import Link from "./enlace";
 import { Campo } from "@/app/componentes/campo";
 import { BarraFiltros } from "./barra-filtros";
@@ -68,6 +68,8 @@ interface PropiedadesComunes<F> {
   fila?: (fila: F) => ({ className?: string } & AtributosData) | undefined;
   /** Lo que se dice si no hay ninguna fila (sin filtros puestos). */
   vacio?: ReactNode;
+  /** La acción para salir del vacío (un `BotonEnlace`), si la hay: el vacío pasa a bloque con dibujo. */
+  vacioAccion?: ReactNode;
   /** Filtro de texto. Un texto: la etiqueta del campo (por defecto, «Buscar»). */
   buscar?: boolean | string;
   /**
@@ -89,6 +91,7 @@ export function Tabla<F>({
   acciones,
   fila: atributosFila,
   vacio = "No hay nada todavía.",
+  vacioAccion,
   buscar = false,
   estrecho = "fichas",
   opciones = {},
@@ -130,11 +133,13 @@ export function Tabla<F>({
 
       {pagina.filas.length === 0 ? (
         filtrada ? (
-          <Vacio motivo="filtro" data-tabla-vacia="filtro">
+          <EstadoVacio motivo="filtro" data-tabla-vacia="filtro">
             Nada coincide con el filtro. <Link href={enlace({ texto: "", filtros: {} })} scroll={false}>Quitar el filtro</Link>
-          </Vacio>
+          </EstadoVacio>
         ) : (
-          <Vacio data-tabla-vacia="sin-datos">{vacio}</Vacio>
+          <EstadoVacio data-tabla-vacia="sin-datos" accion={vacioAccion}>
+            {vacio}
+          </EstadoVacio>
         )
       ) : (
         <div className="tabla-caja" tabIndex={0} role="region" aria-label={titulo}>

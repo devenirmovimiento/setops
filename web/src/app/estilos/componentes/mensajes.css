@@ -1,4 +1,4 @@
-/* 4. Componentes · Textos de apoyo y estados: `.meta`, `.ayuda`, `Vacio`, `NoDisponible`, `Chip` (insignias), `Aviso` y `MensajeResultado`. */
+/* 4. Componentes · Textos de apoyo y estados: `.meta`, `.ayuda`, `EstadoVacio`, `NoDisponible`, `Chip` (insignias), `Aviso` y `MensajeResultado`. */
 
 .refresco,
 .meta,
@@ -29,7 +29,7 @@
   max-width: var(--ancho-lectura);
 }
 
-/* Estado vacío (Vacio): aquí no hay nada todavía. Recuadro discontinuo, para no confundirlo
+/* Estado vacío (EstadoVacio): aquí no hay nada todavía. Recuadro discontinuo, para no confundirlo
    con la ayuda. */
 .vacio {
   color: var(--texto-secundario);

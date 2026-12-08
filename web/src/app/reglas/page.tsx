@@ -5,7 +5,7 @@ import { fechaHora } from "@/lib/grafica";
 import { PLANTILLAS_REGLA, describirAccion, describirCondicion, listarReglas } from "@/lib/reglas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "../componentes/compartidos";
 
 import { activar } from "./acciones";
 import { cargarVista } from "@/lib/vista-activa";
@@ -47,22 +47,25 @@ export default async function Reglas() {
         }
       >
         {reglas.length === 0 ? (
-          <Vacio
+          <EstadoVacio
             data-reglas="0"
+            dibujo="en-orden"
             para="Una regla hace algo sola cuando pasa algo: crear una tarea, avisar o anotar en el diario."
             accion={
               <>
-                <BotonEnlace nativo href="#plantillas">
-                  Ver las plantillas
-                </BotonEnlace>
-                <BotonEnlace href="/reglas/nueva" variante="secundario">
+                {PLANTILLAS_REGLA.map((p) => (
+                  <BotonEnlace key={p.id} href={`/reglas/nueva?plantilla=${p.id}`} variante="secundario" data-plantilla-vacio={p.id}>
+                    {p.titulo}
+                  </BotonEnlace>
+                ))}
+                <BotonEnlace href="/reglas/nueva" variante="discreto">
                   Crear una desde cero
                 </BotonEnlace>
               </>
             }
           >
-            Todavía no hay ninguna regla.
-          </Vacio>
+            Todavía no hay ninguna regla. Empieza por una plantilla: abre el editor ya relleno.
+          </EstadoVacio>
         ) : (
           <ul className="lista-reglas" data-reglas={reglas.length}>
             {reglas.map((r) => (

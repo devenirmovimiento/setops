@@ -200,7 +200,7 @@ describe("portada", () => {
     expect(html).toContain("Descartar los primeros pasos");
     const vacio = /<div[^>]*data-vacio="todavia" data-sin-estaciones[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
     // Primero para qué sirve el panel, y luego la primera acción.
-    expect(vacio).toMatch(/^<p[^>]*>Aquí se siguen los cultivos en marcha de cada caja/);
+    expect(vacio).toMatch(/^<svg[^>]*data-ilustracion="caja"[\s\S]*?<\/svg><div[^>]*><p[^>]*>Aquí se siguen los cultivos en marcha de cada caja/);
     expect(vacio).toMatch(/<a(?=[^>]*href="\/estaciones")[^>]*>Dar de alta una estación<\/a>/);
   });
 

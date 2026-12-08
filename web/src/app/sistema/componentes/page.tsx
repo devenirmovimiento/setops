@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { Vacio } from "@/app/componentes/compartidos";
+import { EstadoVacio } from "@/app/componentes/compartidos";
 import { PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
 import Link from "@/app/componentes/enlace";
 import { cargarVista } from "@/lib/vista-activa";
@@ -23,7 +23,7 @@ export function PanelEjemplo({ ruta, parametros }: { ruta: string; parametros: P
           Aquí va el contenido: un formulario, casi siempre. Se cierra con «Cerrar», con Escape o pulsando fuera, y su
           ancho se cambia arrastrando el borde izquierdo.
         </p>
-        <Vacio>El panel de ejemplo no tiene nada que guardar.</Vacio>
+        <EstadoVacio>El panel de ejemplo no tiene nada que guardar.</EstadoVacio>
       </section>
     </PanelDerecho>
   );

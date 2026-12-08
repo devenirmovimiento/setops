@@ -12,7 +12,7 @@ import {
 import { abreviaturaUnidad } from "@/lib/inventario-formato";
 import { completarConEntrada } from "../inventario/acciones";
 import { borrar, completar, completarConMantenimiento, posponer, reabrir } from "../tareas/acciones";
-import { Vacio } from "./compartidos";
+import { EstadoVacio } from "./compartidos";
 import { BotonHecha, FormularioTarea } from "./formulario-tarea";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Boton } from "@/app/componentes/boton";
@@ -238,7 +238,7 @@ export function BloqueTareas({
 }) {
   return (
     <>
-      {tareas.length === 0 ? <Vacio>{vacio}</Vacio> : <ListaTareas tareas={tareas} ahora_s={ahora_s} zona={zona} conVinculo={false} />}
+      {tareas.length === 0 ? <EstadoVacio>{vacio}</EstadoVacio> : <ListaTareas tareas={tareas} ahora_s={ahora_s} zona={zona} conVinculo={false} />}
       <Plegable resumen="Apuntar una tarea">
         <FormularioTarea tipo={tipo} cultivoId={cultivoId} estacionId={estacionId} />
       </Plegable>
