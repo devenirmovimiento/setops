@@ -159,7 +159,7 @@ describe("página «Especies y recetas» (/recetas)", () => {
 
   it("una sección plegada por especie, con su ficha (aviso de valores de partida) y debajo sus recetas", async () => {
     const html = await pintar();
-    expect(metadata.title).toBe("Especies y recetas");
+    expect(metadata.title).toBe("Especies y recetas · Cultivos");
     const plegadas = [...html.matchAll(/<details [^>]*data-plegable="([^"]+)"( open="")?>/g)];
     expect(plegadas.map((p) => p[1])).toEqual(ESPECIES.map((e) => e.clave));
     // Sin recetas propias, todas plegadas: la página no es interminable.
@@ -181,7 +181,7 @@ describe("página «Especies y recetas» (/recetas)", () => {
 
   it("lleva la cabecera con «Especies y recetas» marcada, sin pestaña «Especies», y un índice de las especies", async () => {
     const html = await pintar();
-    expect(html).toMatch(/<header [^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>Especies y recetas<[\s\S]*?<\/header>/);
+    expect(html).toMatch(/<header [^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>Cultivos<[\s\S]*?<\/header>/);
     expect(html).toMatch(/<nav [^>]*aria-label="Subsecciones de Cultivos"/);
     expect(html).toMatch(/<li data-pestana="recetas"><a aria-current="page" href="\/recetas">Especies y recetas<\/a>/);
     expect(html).not.toContain('data-pestana="especies"');

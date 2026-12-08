@@ -14,7 +14,7 @@ import {
 } from "@/lib/etiquetas";
 import { baseQrDeLaPeticion } from "@/lib/etiquetas-servidor";
 import { ascendencia } from "@/lib/genealogia";
-import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
+import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, Vacio } from "../../componentes/compartidos";
 import { HojasEtiquetas, OpcionesImpresion } from "../../componentes/etiquetas";
@@ -23,7 +23,7 @@ import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Etiquetas · Cultivos" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "etiquetas") };
 
 /**
  * Hoja de etiquetas de varios cultivos y estaciones a la vez (`?ids=1,2` y `?estaciones=1`,
@@ -58,7 +58,7 @@ export default async function HojaDeEtiquetas({
   return (
     <>
       <CabeceraSeccion
-        titulo="Etiquetas con QR"
+        titulo={TITULO_CULTIVOS}
         pestanas={SUBSECCIONES_CULTIVOS}
         actual="etiquetas"
         etiqueta="Subsecciones de Cultivos"

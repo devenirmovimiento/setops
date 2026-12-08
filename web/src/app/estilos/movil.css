@@ -70,14 +70,12 @@
   }
 
   /* Lo que se toca y no es un botón, al menos tan alto como la zona táctil: enlaces de la
-     subnavegación, migas y rangos, los pasos inactivos del explorador, los enlaces de una
-     placa y los de la agenda del calendario. */
-  .subnavegacion a,
+     migas, las opciones de un selector (activas o no), los enlaces de una placa y los de la
+     agenda del calendario. */
   .indice-estacion a,
   .migas a,
   .contador-alertas,
-  .rangos a,
-  .zoom-explorador .paso-inactivo,
+  .selector-segmentado :is(a, [aria-disabled="true"]),
   .enlaces-placa a,
   .tarjeta-placa .tarjeta-cabecera a,
   .cal-agenda a,
@@ -106,10 +104,6 @@
   .paleta-ayuda [aria-hidden="true"],
   .buscar-nav .atajo {
     display: none;
-  }
-
-  .rangos {
-    flex-wrap: wrap;
   }
 
   .boton,
@@ -523,7 +517,7 @@
 
   .tabla-paginas a,
   .tabla-tamanos a,
-  .tabla-filtros > a {
+  .barra-filtros-acciones > a {
     display: inline-flex;
     align-items: center;
     justify-content: center;

@@ -1,6 +1,8 @@
 // Lógica del refresco automático de las páginas (src/app/componentes/auto-refresco.tsx),
 // aparte para poder probarla sin navegador.
 
+import { formatearMs } from "./fechas";
+
 /** Intervalos seguidos sin datos nuevos a partir de los cuales se avisa. */
 export const INTERVALOS_SIN_RESPUESTA = 3;
 
@@ -52,13 +54,7 @@ export interface SalidaRefresco {
 
 /** «14:05:09» en la zona dada. */
 export function horaDe(ms: number, zona: string): string {
-  return new Date(ms).toLocaleTimeString("es-ES", {
-    timeZone: zona,
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  return formatearMs(ms, "horaSegundos", zona);
 }
 
 /**

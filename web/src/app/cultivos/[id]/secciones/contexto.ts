@@ -13,6 +13,7 @@ import { listarProgramaciones } from "@/lib/programaciones";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { nivelDePaginaCultivo, rutaPaginaCultivo, type IdSeccionCultivo, type PaginaCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { formatoFecha } from "@/lib/fechas";
 
 export type ParametrosBusqueda = Record<string, string | string[] | undefined>;
 
@@ -60,8 +61,8 @@ export function contextoCultivo(
     anotaciones: listarAnotaciones(cultivo.id),
     fotos: fotosDeCultivo(cultivo.id),
     cosecha: rendimiento(cultivo.id, zona, undefined, ahora_s)!,
-    fecha: new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" }),
-    fechaHora: new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" }),
+    fecha: formatoFecha("fecha", zona),
+    fechaHora: formatoFecha("fechaHora", zona),
     programaciones,
     // Búsqueda en el diario (`?q=…&tipo=…`, src/lib/diario-filtro.ts): con filtro salen las
     // que lo cumplen; sin él, todas.

@@ -8,17 +8,18 @@ import { haceCuanto } from "@/lib/alertas";
 import { TIPOS_ANOTACION, ahoraSegundos, gramos } from "@/lib/cultivos";
 import { DIAS_PAPELERA, TITULOS_PAPELERA, diasQueQuedan, listarPapelera, type TipoPapelera } from "@/lib/papelera";
 import { TIPOS_TAREA } from "@/lib/tareas";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { borrarDefinitivamente, recuperar } from "./acciones";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { formatoFecha } from "@/lib/fechas";
 
 // Lo que hay en la papelera cambia con cada borrado.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Papelera" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "papelera") };
 
 /** Una fila de la papelera: qué es, cuándo se borró y sus dos botones. */
 function Fila({
@@ -98,15 +99,15 @@ export default async function PaginaPapelera() {
   await cargarVista();
   const ahora_s = ahoraSegundos();
   const zona = zonaHoraria();
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone: zona });
-  const fecha = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeZone: zona });
+  const fechaHora = formatoFecha("fechaHora", zona);
+  const fecha = formatoFecha("fecha", zona);
   const cuando = (t_s: number) => fechaHora.format(new Date(t_s * 1000));
   const papelera = listarPapelera(ahora_s);
 
   return (
     <>
       <CabeceraSeccion
-        titulo="Papelera"
+        titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="papelera"
         etiqueta="Subsecciones de Sistema"

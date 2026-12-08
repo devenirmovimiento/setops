@@ -36,6 +36,8 @@ import { IconoCalendario } from "./iconos";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
+import { BarraFiltros } from "@/app/componentes/barra-filtros";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Calendario" };
@@ -278,18 +280,25 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         <h2 className="cal-titulo" data-periodo={modo === "semana" ? fechaParaCampo(desde_s, zona) : mesDeLaFecha}>
           {titulo.charAt(0).toUpperCase() + titulo.slice(1)}
         </h2>
-        <nav className="cal-modos rangos" aria-label="Vista">
-          {(Object.keys(MODOS_CALENDARIO) as ModoCalendario[]).map((m) => (
-            <Link key={m} href={enlace({ ver: m === "mes" ? undefined : m })} aria-current={modo === m ? "page" : undefined} data-modo={m}>
-              {MODOS_CALENDARIO[m]}
-            </Link>
-          ))}
-        </nav>
+        <SelectorSegmentado
+          etiqueta="Vista"
+          actual={modo}
+          opciones={(Object.keys(MODOS_CALENDARIO) as ModoCalendario[]).map((m) => ({
+            id: m,
+            texto: MODOS_CALENDARIO[m],
+            href: enlace({ ver: m === "mes" ? undefined : m }),
+            datos: { "data-modo": m },
+          }))}
+        />
       </div>
 
-      <form method="get" action="/calendario" className="cal-filtros" data-filtros-calendario>
-        {modo !== "mes" ? <input type="hidden" name="ver" value={modo} /> : null}
-        {peticion.fechaPedida ? <input type="hidden" name="fecha" value={fechaParaCampo(fecha_s, zona)} /> : null}
+      <BarraFiltros
+        accion="/calendario"
+        etiqueta="Filtrar el calendario"
+        ocultos={[...(modo !== "mes" ? [["ver", modo] as const] : []), ...(peticion.fechaPedida ? [["fecha", fechaParaCampo(fecha_s, zona)] as const] : [])]}
+        quitar={hayFiltros ? enlaceCon("/calendario", { ver: base.ver, fecha: base.fecha }) : null}
+        data-filtros-calendario
+      >
         <fieldset>
           <legend>Qué sale</legend>
           {(Object.keys(TIPOS_CALENDARIO) as TipoCalendario[]).map((t) => (
@@ -319,17 +328,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
             ))}
           </select>
         </Campo>
-        <div className="fila">
-          <Boton type="submit" variante="secundario">
-            Filtrar
-          </Boton>
-          {hayFiltros ? (
-            <Link href={enlaceCon("/calendario", { ver: base.ver, fecha: base.fecha })} data-quitar-filtros>
-              Quitar los filtros
-            </Link>
-          ) : null}
-        </div>
-      </form>
+      </BarraFiltros>
 
       {modo === "agenda" ? (
         listaAgenda("cal-agenda-sola")

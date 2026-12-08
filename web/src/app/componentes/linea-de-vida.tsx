@@ -39,6 +39,7 @@ import {
 } from "@/lib/linea-de-vida";
 import { ZoomLineaDeVida } from "./zoom-linea-de-vida";
 import { Plegable } from "./plegable";
+import { formatoFecha } from "@/lib/fechas";
 
 const SIMBOLO_HITO: Record<TipoHito, string> = { cosecha: "◆", incidencia: "▲", nota: "●" };
 const SIMBOLO_TAREA: Record<TareaVida["estado"], string> = { hecha: "✓", pendiente: "○", vencida: "!" };
@@ -99,9 +100,9 @@ export function LineaDeVidaCultivo({
   zona: string;
   compacta?: boolean;
 }) {
-  const fechaCorta = new Intl.DateTimeFormat("es-ES", { timeZone: zona, day: "numeric", month: "short" });
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium", timeStyle: "short" });
+  const fechaCorta = formatoFecha("corta", zona);
+  const fecha = formatoFecha("fecha", zona);
+  const fechaHora = formatoFecha("fechaHora", zona);
   const d = (t: number) => new Date(t * 1000);
   const pos = (t: number) => posicion(linea, t);
   const largo = (desde: number, hasta: number) => Math.max(0, Math.round((pos(hasta) - pos(desde)) * 1000) / 1000);
@@ -392,7 +393,7 @@ function Pct({ dia, variable }: { dia: DiaVida; variable: VariableClima }) {
 
 /** La línea de vida como tabla: un renglón por día, con las mismas cosas y los mismos enlaces. */
 export function TablaVida({ linea, zona }: { linea: LineaDeVida; zona: string }) {
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  const fecha = formatoFecha("fecha", zona);
   const nombreFase = (f: FaseVida) =>
     f.estado === "programada" ? `${f.nombre} (programada)` : f.estado === "prevista" ? `${f.nombre} (sigue)` : f.nombre;
   const entradas = (x: DiaVida): (HitoVida | TareaVida)[] => [...x.hitos, ...x.tareas];

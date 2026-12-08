@@ -228,27 +228,6 @@
   max-width: 48rem;
 }
 
-/* Filtro del diario. */
-.filtro-diario {
-  margin-bottom: var(--espacio-5);
-}
-
-.filtro-tipos {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-2) var(--espacio-4);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.filtro-tipos legend {
-  float: left;
-  margin-right: var(--espacio-3);
-  font-weight: var(--peso-medio);
-}
-
 /* Etiquetas de una anotación: pastillas que filtran el diario por ellas. */
 .etiquetas-anotacion {
   list-style: none;

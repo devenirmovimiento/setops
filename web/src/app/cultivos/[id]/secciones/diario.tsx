@@ -2,7 +2,7 @@
 // su búsqueda.
 
 import Link from "@/app/componentes/enlace";
-import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { BotonEnlace } from "@/app/componentes/boton";
 import { TIPOS_ANOTACION, gramos } from "@/lib/cultivos";
 import { buscarAnotaciones, etiquetasDe, galeriaDeCultivo, textoClima, type FotoGaleria } from "@/lib/diario";
 import {
@@ -19,7 +19,8 @@ import { borrarAnotacion, borrarFoto } from "../../acciones";
 import { BotonConfirmar } from "../../../componentes/boton-confirmar";
 import { CompararFotos } from "../../../componentes/comparar-fotos";
 import { Seccion, Vacio } from "../../../componentes/compartidos";
-import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../../componentes/filtro-diario";
+import { EtiquetasAnotacion, FiltroDiarioFormulario, InsigniaAnotacion } from "../../../componentes/filtro-diario";
+import { BotonBorrar, MenuAcciones } from "../../../componentes/menu-acciones";
 import { GaleriaDiario, type FotoVista } from "../../../componentes/galeria-diario";
 import { EnlacePanel } from "../../../componentes/panel-derecho";
 import { nombreOleada } from "../../../componentes/rendimiento-cultivo";
@@ -134,7 +135,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
               // El `id` es el ancla a la que lleva la búsqueda global (src/lib/busqueda.ts).
               <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo} id={`anotacion-${a.id}`}>
                 <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
-                <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
+                <InsigniaAnotacion tipo={a.tipo} />
                 <span className="mensaje">
                   {a.tipo === "cosecha" ? (
                     <span className="oleada" data-oleada={a.oleada ?? "sin"}>
@@ -148,12 +149,9 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
                   <EtiquetasAnotacion etiquetas={etiquetasVistas.get(a.id) ?? []} enlace={enlaceEtiqueta} />
                 </span>
                 {/* Sin preguntar: va a la papelera (con sus fotos) y el aviso que sale ofrece deshacerlo. */}
-                <form action={borrarAnotacion} className="accion-fila">
-                  <input type="hidden" name="id" value={a.id} />
-                  <Boton type="submit" variante="discreto" tamano="pequeno" aria-label={`Borrar la anotación del ${cuando}`}>
-                    Borrar
-                  </Boton>
-                </form>
+                <MenuAcciones nombre={`la anotación del ${cuando}`} className="accion-fila">
+                  <BotonBorrar accion={borrarAnotacion} campos={{ id: a.id }} objeto={`la anotación del ${cuando}`} />
+                </MenuAcciones>
                 {suyas.length > 0 ? (
                   <ul className="fotos-anotacion" data-fotos={suyas.length}>
                     {suyas.map((f, i) => {

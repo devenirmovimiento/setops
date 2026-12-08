@@ -2,7 +2,6 @@
 // mapa de calor por día y hora y la distribución de cada magnitud. La página (page.tsx) pone
 // el formulario, que es el mismo que el de las líneas; aquí va lo que se dibuja debajo.
 
-import Link from "@/app/componentes/enlace";
 import { MAGNITUDES, enlaceExplorador } from "@/lib/explorador";
 import { duracion } from "@/lib/duracion";
 import { fechaHora } from "@/lib/grafica";
@@ -11,6 +10,7 @@ import type { DatosPatrones, PatronMagnitud } from "@/lib/patrones-datos";
 import { Seccion, Vacio } from "../componentes/compartidos";
 import { GraficaDistribucion } from "../componentes/grafica-distribucion";
 import { MapaCalor } from "../componentes/mapa-calor";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 
 export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: string }) {
   const { estado, visible, cultivo } = datos;
@@ -24,33 +24,30 @@ export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: s
   const calor = estado.tipo === "calor";
   const acercado = estado.zoom !== null;
   return (
-    <Seccion id="graficas" className="explorador patrones" data-tipo={estado.tipo} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<><nav className="rangos" aria-label="Otras vistas de este periodo">
+    <Seccion id="graficas" className="explorador patrones" data-tipo={estado.tipo} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<>
           {calor ? (
-            <>
-              <Link href={enlaceExplorador(estado, { color: "valor" })} scroll={false} aria-current={estado.color === "valor" ? "page" : undefined}>
-                Color por valor
-              </Link>
-              <Link
-                href={enlaceExplorador(estado, { color: "consigna" })}
-                scroll={false}
-                aria-current={estado.color === "consigna" ? "page" : undefined}
-              >
-                Color por consigna
-              </Link>
-            </>
+            <SelectorSegmentado
+              etiqueta="Color de las celdas"
+              desplazar={false}
+              actual={estado.color}
+              opciones={[
+                { id: "valor", texto: "Color por valor", href: enlaceExplorador(estado, { color: "valor" }) },
+                { id: "consigna", texto: "Color por consigna", href: enlaceExplorador(estado, { color: "consigna" }) },
+              ]}
+            />
           ) : null}
-          <Link href={enlaceExplorador(estado, { tipo: calor ? "distribucion" : "calor" })} scroll={false}>
-            {calor ? "Ver la distribución" : "Ver el mapa de calor"}
-          </Link>
-          <Link href={enlaceExplorador(estado, { tipo: "lineas" })} scroll={false}>
-            Ver las líneas
-          </Link>
-          {acercado ? (
-            <Link href={enlaceExplorador(estado, { zoom: null })} scroll={false}>
-              Ver todo el periodo
-            </Link>
-          ) : null}
-        </nav></>}>
+          <SelectorSegmentado
+            etiqueta="Otras vistas de este periodo"
+            desplazar={false}
+            opciones={[
+              calor
+                ? { id: "distribucion", texto: "Ver la distribución", href: enlaceExplorador(estado, { tipo: "distribucion" }) }
+                : { id: "calor", texto: "Ver el mapa de calor", href: enlaceExplorador(estado, { tipo: "calor" }) },
+              { id: "lineas", texto: "Ver las líneas", href: enlaceExplorador(estado, { tipo: "lineas" }) },
+              ...(acercado ? [{ id: "todo", texto: "Ver todo el periodo", href: enlaceExplorador(estado, { zoom: null }) }] : []),
+            ]}
+          />
+        </>}>
       <p className="meta">
         {calor ? (
           <>

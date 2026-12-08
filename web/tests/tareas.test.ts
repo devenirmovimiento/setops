@@ -223,7 +223,7 @@ describe("las tareas en pantalla", () => {
 
     const compras = await pagina("compra");
     expect([...compras.matchAll(/data-tarea="(\d+)" data-urgencia="(?!hecha)/g)].map((m) => Number(m[1]))).toEqual([vencida.id]);
-    expect(compras).toMatch(/aria-current="page" data-filtro="compra"|data-filtro="compra"[^>]*aria-current="page"/);
+    expect(compras).toMatch(/aria-current="page"[^>]*data-filtro="compra"|data-filtro="compra"[^>]*aria-current="page"/);
     // Un tipo que no existe es «todas».
     expect(await pagina("nada")).toContain("3 tareas pendientes");
   });

@@ -512,7 +512,7 @@ describe("las tres pantallas que usan la tabla", () => {
       const { eventos } = listarEventos(caja1, { porPagina: 5 }, db);
       const html = renderToStaticMarkup(createElement(ListaEventos, { eventos, zona: ZONA }));
       expect((html.match(/<tr[^>]*data-evento="/g) ?? []).length).toBe(5);
-      expect(html).toMatch(/<tr role="row"[^>]* data-evento="\d+" data-tipo="desconexion"><td role="cell"><time dateTime="2096-10-02T07:07:39\.000Z">2\/10\/96, 9:07:39<\/time><\/td><td role="cell"><span[^>]* data-tono="peligro">grave<\/span><\/td><td role="cell"><span[^>]*>Evento 59 de la caja 100%<\/span><\/td><\/tr>/i);
+      expect(html).toMatch(/<tr role="row"[^>]* data-evento="\d+" data-tipo="desconexion"><td role="cell"><time dateTime="2096-10-02T07:07:39\.000Z">2 oct 2096, 09:07:39<\/time><\/td><td role="cell"><span[^>]* data-tono="peligro">grave<\/span><\/td><td role="cell"><span[^>]*>Evento 59 de la caja 100%<\/span><\/td><\/tr>/i);
       expect(html).not.toMatch(/<form|<a |aria-label="Páginas de/);
     });
 
@@ -595,7 +595,19 @@ describe("las tres pantallas que usan la tabla", () => {
       const { default: Tareas } = await import("@/app/tareas/page");
       const pintar = async (parametros: Record<string, string> = {}) =>
         renderToStaticMarkup(createElement("div", null, (await Tareas({ searchParams: Promise.resolve(parametros) })) as ReactNode));
-      const hechas = (html: string) => /<details id="hechas"[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+      // El plegable entero, con los que lleva dentro (el menú «⋯» de cada fila también es un <details>).
+      const hechas = (html: string) => {
+        const inicio = html.indexOf('<details id="hechas"');
+        if (inicio < 0) return "";
+        const marcas = /<details\b|<\/details>/g;
+        marcas.lastIndex = inicio;
+        let profundidad = 0;
+        for (let m = marcas.exec(html); m; m = marcas.exec(html)) {
+          profundidad += m[0] === "</details>" ? -1 : 1;
+          if (profundidad === 0) return html.slice(inicio, marcas.lastIndex);
+        }
+        return "";
+      };
 
       const cerrada = hechas(await pintar());
       expect(cerrada).toMatch(/^<details id="hechas"(?: [\w-]+="[^"]*")*><summary>Hechas \(3\)<\/summary>/);

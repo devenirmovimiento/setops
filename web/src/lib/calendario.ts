@@ -25,6 +25,7 @@ import { fichasRendimiento, proximasOleadas } from "./tablero-rendimiento";
 import { fechaParaCampo, inicioDelDia, sumarDias, tareasDeMantenimiento, type TareaConNombres } from "./tareas";
 import { TIPOS_TAREA } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import { formatoFecha } from "./fechas";
 
 export type TipoCalendario = "fase" | "tarea" | "cosecha" | "mantenimiento" | "cultivo";
 
@@ -619,33 +620,26 @@ export function fechaVecina(modo: ModoCalendario, fecha_s: number, sentido: -1 |
   return modo === "semana" ? sumarDias(fecha_s, 7 * sentido, zona) : inicioDeMes(fecha_s, zona, sentido);
 }
 
-const formatos = new Map<string, Intl.DateTimeFormat>();
-function formato(zona: string, opciones: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const clave = `${zona}|${JSON.stringify(opciones)}`;
-  let f = formatos.get(clave);
-  if (!f) formatos.set(clave, (f = new Intl.DateTimeFormat("es-ES", { ...opciones, timeZone: zona })));
-  return f;
-}
 
 /** «diciembre de 2026», «semana del 30 nov al 6 dic de 2026». */
 export function tituloPeriodo(modo: ModoCalendario, fecha_s: number, zona: string): string {
   if (modo === "semana") {
     const lunes = inicioDeSemana(fecha_s, zona);
     const domingo = sumarDias(lunes, 6, zona);
-    const corto = formato(zona, { day: "numeric", month: "short" });
+    const corto = formatoFecha("corta", zona);
     return `Semana del ${corto.format(new Date(lunes * 1000))} al ${corto.format(new Date(domingo * 1000))} de ${partesLocales(domingo, zona).anio}`;
   }
-  return formato(zona, { month: "long", year: "numeric" }).format(new Date(fecha_s * 1000));
+  return formatoFecha("mes", zona).format(new Date(fecha_s * 1000));
 }
 
 /** «domingo, 6 de diciembre». */
 export function textoDia(dia_s: number, zona: string): string {
-  return formato(zona, { weekday: "long", day: "numeric", month: "long" }).format(new Date(dia_s * 1000));
+  return formatoFecha("diaLargo", zona).format(new Date(dia_s * 1000));
 }
 
 /** «10:30» en la zona de la web. */
 export function textoHora(t_s: number, zona: string): string {
-  return formato(zona, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(t_s * 1000));
+  return formatoFecha("hora", zona).format(new Date(t_s * 1000));
 }
 
 export const DIAS_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"] as const;

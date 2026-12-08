@@ -32,19 +32,6 @@
   margin-top: var(--espacio-4);
 }
 
-.zoom-explorador {
-  flex-wrap: wrap;
-}
-
-/* Un paso que ahora no se puede dar (ya está en el borde, o no hay nada acercado). */
-.zoom-explorador .paso-inactivo {
-  padding: var(--espacio-2) var(--espacio-4);
-  border: var(--grosor-fino) dashed var(--borde-sutil);
-  border-radius: var(--radio-pildora);
-  color: var(--texto-tenue);
-  font-size: var(--letra-pequena);
-}
-
 /* Arrastrar sobre la gráfica elige un tramo: ni selecciona texto ni desplaza de lado. */
 .lienzo-explorador.con-zoom {
   cursor: crosshair;

@@ -6,6 +6,7 @@ import { AnuncioNuevos } from "./anuncio";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Chip } from "./chip";
 import { Aviso, ListaAvisos } from "./aviso";
+import { formatoFecha } from "@/lib/fechas";
 
 /**
  * Alertas activas de una estación (src/lib/alertas.ts): lo que lleva mal más que su
@@ -50,7 +51,7 @@ const GRAVEDADES_ALERTA: readonly { valor: GravedadAlerta; texto: string }[] = [
 
 /** Columnas de la tabla de alertas resueltas. */
 export function columnasAlertasResueltas(zona: string): ColumnaTabla<Alerta>[] {
-  const formato = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
+  const formato = formatoFecha("fechaHora", zona);
   const fecha = (s: number) => <time dateTime={new Date(s * 1000).toISOString()}>{formato.format(new Date(s * 1000))}</time>;
   const dura = (a: Alerta) => (a.resuelta_en === null ? null : Math.max(0, a.resuelta_en - a.activada_en));
   return [

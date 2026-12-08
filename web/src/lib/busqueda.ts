@@ -32,6 +32,7 @@ import { TIPOS_TAREA, type TipoTarea } from "./tareas-formato";
 import { enlaceCon } from "./vista";
 import { zonaHoraria } from "./zona-horaria";
 import { rutaInicio } from "./demo";
+import { formatoFecha } from "@/lib/fechas";
 
 export * from "./busqueda-formato";
 
@@ -352,7 +353,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
       especies.total,
     );
 
-    const fecha = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeZone: zona });
+    const fecha = formatoFecha("fecha", zona);
     const anotaciones = filasDe<FilaAnotacion>(
       db,
       {

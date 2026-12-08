@@ -13,6 +13,7 @@ import type { DatosPlaca } from "@/lib/placas";
 import type { Vista } from "@/lib/vista";
 import { EsquemaEnlazado } from "./esquema-enlazado";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
+import { formatoFecha } from "@/lib/fechas";
 
 /** Ruta del SVG de la estación, para abrirlo solo o descargarlo. */
 export function rutaSvgPlaca(estacionId: number, descargar = false): string {
@@ -90,7 +91,7 @@ export function BloqueEsquema({ datos, vista, zona }: { datos: DatosPlaca; vista
   const { estacion } = datos;
   const dibujo = esquemaDePlaca(datos);
   const idSvg = idEsquema(estacion.id);
-  const hora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, timeStyle: "medium" }).format(new Date(datos.ahora));
+  const hora = formatoFecha("horaSegundos", zona).format(new Date(datos.ahora));
   const sinDibujar = salidasSinDibujar(datos);
   return (
     <Seccion

@@ -9,6 +9,7 @@ import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { modeloDeEstacion } from "@/lib/api-estacion/composicion";
 import { estadoCiclo } from "@/lib/ciclo";
+import { formatoFecha } from "@/lib/fechas";
 import { leerPiezas, sincronizarConPlaca } from "@/lib/composicion";
 import { cultivosEnCurso } from "@/lib/cultivos";
 import { opcionalesDeEstado, recalcularEquipo } from "@/lib/equipo";
@@ -117,7 +118,7 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     alertasArriba: alertas.filter((a) => a.regla !== "mantenimiento"),
     loPide: pideToken(estacion),
     fuera: fueraDeServicio(vivo.estado),
-    fechaHora: new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" }),
+    fechaHora: formatoFecha("fechaHora", zona),
     actualizacionPendiente,
     datosPlaca,
     saludPlaca,

@@ -2,6 +2,7 @@
 // del eje X. Separado del componente para poder probarlo.
 
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import { formatearFecha } from "./fechas";
 
 export interface PuntoSerie {
   t: number;
@@ -142,10 +143,7 @@ export function marcasX(desde_s: number, hasta_s: number, zona: string): number[
 
 /** Etiqueta del eje X en la hora de reloj de `zona`: «08:00» con hora, «3 dic» sin ella. */
 export function etiquetaX(t: number, conHora: boolean, zona: string): string {
-  const opciones: Intl.DateTimeFormatOptions = conHora
-    ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
-    : { day: "numeric", month: "short" };
-  return new Intl.DateTimeFormat("es-ES", { ...opciones, timeZone: zona }).format(new Date(t * 1000));
+  return formatearFecha(t, conHora ? "hora" : "corta", zona);
 }
 
 /**
@@ -154,7 +152,7 @@ export function etiquetaX(t: number, conHora: boolean, zona: string): string {
  */
 export function etiquetaTiempo(t: number, duracion_s: number, zona: string): string {
   if (duracion_s <= 400 * 86_400) return etiquetaX(t, duracion_s <= 2 * 86_400, zona);
-  return new Intl.DateTimeFormat("es-ES", { month: "short", year: "2-digit", timeZone: zona }).format(new Date(t * 1000));
+  return formatearFecha(t, "mesCorto", zona);
 }
 
 /** Un tramo de la franja de actividad: cubos seguidos con la misma fracción (redondeada). */
@@ -338,12 +336,5 @@ export function puntoMasCercano(
 
 /** «3 dic, 14:00» en el reloj de `zona`. */
 export function fechaHora(t: number, zona: string): string {
-  return new Intl.DateTimeFormat("es-ES", {
-    timeZone: zona,
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(t * 1000));
+  return formatearFecha(t, "cortaHora", zona);
 }

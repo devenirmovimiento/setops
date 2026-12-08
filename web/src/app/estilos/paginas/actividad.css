@@ -19,10 +19,6 @@
   font-size: var(--letra-pequena);
 }
 
-.filtro-actividad {
-  margin-bottom: var(--espacio-5);
-}
-
 .linea-actividad {
   display: grid;
   gap: var(--espacio-6);

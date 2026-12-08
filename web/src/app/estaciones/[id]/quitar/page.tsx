@@ -12,6 +12,7 @@ import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
 import { Aviso } from "@/app/componentes/aviso";
+import { formatoFecha } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function QuitarEstacion({ params }: Parametros) {
   // Se llega desde «Quitar esta estación», en la «Configuración» de la estación: allí se vuelve.
   const panel = enlaceCon(rutaSeccion(estacion.id, "quitar"), {}, "quitar");
   const resumen = resumenHistorico(estacion.id);
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zonaHoraria(), dateStyle: "long", timeStyle: "short" });
+  const fecha = formatoFecha("fechaHora", zonaHoraria());
   const lecturas = resumen.lecturas.toLocaleString("es-ES");
   // En curso y cerrados: todos se borran en cascada con la estación, con su diario.
   const cultivos = contarCultivos(estacion.id);

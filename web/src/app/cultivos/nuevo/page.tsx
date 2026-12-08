@@ -44,6 +44,7 @@ import { VistaPreviaReceta } from "../../componentes/vista-previa-receta";
 import { cargarVista } from "@/lib/vista-activa";
 import { Chip } from "@/app/componentes/chip";
 import { Aviso } from "@/app/componentes/aviso";
+import { formatoFecha } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
 
@@ -463,7 +464,7 @@ function Resumen({
   const inicio = leerFecha(estado.inicio, zona);
   const manda = caja.compatibilidad.tipo === "manda";
   const r = resumenAsistente(receta, inicio, manda, ahora_s, zona, perfiles);
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const fecha = formatoFecha("diaSemana", zona);
   const dia = (t: number) => fecha.format(new Date(t * 1000));
   const peso = leerGramos(estado.sustrato_g);
   const gastos = gastosEscritos(estado);

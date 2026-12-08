@@ -22,6 +22,7 @@ export const SECCIONES_CATALOGO = [
   { id: "tabla", titulo: "Tabla" },
   { id: "tabla-datos", titulo: "Tabla de datos" },
   { id: "campos", titulo: "Campos de formulario" },
+  { id: "selectores", titulo: "Selectores, filtros, acciones de tarjeta y fechas" },
   { id: "seccion-consignas", titulo: "Cambiar consignas" },
   { id: "formulario-tarea", titulo: "Formulario de tarea" },
   { id: "pestanas", titulo: "Pestañas" },

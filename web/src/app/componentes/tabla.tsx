@@ -13,7 +13,6 @@
 // Sin hooks ni "use client". Sus clases están en src/app/estilos/componentes/tablas.css y
 // se enseña en /sistema/componentes.
 
-import Form from "next/form";
 import type { ReactNode } from "react";
 import {
   aplicarTabla,
@@ -32,8 +31,8 @@ import {
 } from "@/lib/tabla";
 import { Vacio } from "./compartidos";
 import Link from "./enlace";
-import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { BarraFiltros } from "./barra-filtros";
 
 /** Atributos `data-*` que se pasan tal cual al elemento (los usan los tests y el e2e). */
 type AtributosData = { [k: `data-${string}`]: string | number | boolean | undefined };
@@ -292,16 +291,14 @@ function FiltrosTabla<F>({
   );
   const id = (campo: string) => `tabla-${opciones.prefijo ? `${opciones.prefijo}-` : ""}${campo}`;
   return (
-    <Form
-      action={`${url.ruta}${url.ancla ? `#${url.ancla}` : ""}`}
-      scroll={false}
-      className="tabla-filtros"
-      role="search"
-      aria-label={`Filtrar ${titulo.toLowerCase()}`}
+    <BarraFiltros
+      accion={`${url.ruta}${url.ancla ? `#${url.ancla}` : ""}`}
+      etiqueta={`Filtrar ${titulo.toLowerCase()}`}
+      ocultos={ocultos}
+      quitar={quitar}
+      textoQuitar="Quitar el filtro"
+      desplazar={false}
     >
-      {ocultos.map(([clave, valor], i) => (
-        <input key={`${clave}-${i}`} type="hidden" name={clave} value={valor} />
-      ))}
       {buscar !== false ? (
         <Campo etiqueta={typeof buscar === "string" ? buscar : "Buscar"}>
           <input id={id("buscar")} type="search" name={claves.buscar} defaultValue={estado.texto} maxLength={100} />
@@ -321,15 +318,7 @@ function FiltrosTabla<F>({
           </Campo>
         ) : null,
       )}
-      <Boton type="submit" variante="secundario" tamano="pequeno">
-        Filtrar
-      </Boton>
-      {quitar ? (
-        <Link href={quitar} scroll={false} data-quitar-filtro>
-          Quitar el filtro
-        </Link>
-      ) : null}
-    </Form>
+    </BarraFiltros>
   );
 }
 

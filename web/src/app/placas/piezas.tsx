@@ -32,6 +32,7 @@ import { enlaceCon, type Vista } from "@/lib/vista";
 import { Chip } from "@/app/componentes/chip";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { formatoFecha } from "@/lib/fechas";
 
 export { rutaPlaca };
 
@@ -47,7 +48,7 @@ const USOS_PIN: Record<string, string> = {
 
 /** La hora de un dato: solo la hora si es de ahora; con la fecha si es de una estación caída. */
 function formatoHora(zona: string, conFecha: boolean): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat("es-ES", { timeZone: zona, timeStyle: "medium", ...(conFecha ? { dateStyle: "short" } : {}) });
+  return formatoFecha(conFecha ? "fechaHoraSegundos" : "horaSegundos", zona);
 }
 
 function Hora({ ms, formato }: { ms: number; formato: Intl.DateTimeFormat }) {

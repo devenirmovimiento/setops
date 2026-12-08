@@ -40,10 +40,13 @@ import {
 } from "../componentes/tablero-rendimiento";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { cargarVista } from "@/lib/vista-activa";
-import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { Plegable } from "@/app/componentes/plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { formatoFecha } from "@/lib/fechas";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
+import { BarraFiltros } from "@/app/componentes/barra-filtros";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +68,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
   const ahora_s = ahoraSegundos();
   const peticion = leerPeticionRendimiento(parametros, zona);
   const t = tableroRendimiento(peticion, zona, ahora_s);
-  const fecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: zona });
+  const fecha = formatoFecha("fecha", zona);
   const enlace = (cambio: Partial<{ agrupar: Agrupacion; periodo: Periodo | null }>, ancla?: string) =>
     enlaceCon(RUTA, { ...parametros, ...parametrosRendimiento({ ...peticion, ...cambio }) }, ancla);
 
@@ -128,13 +131,12 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
               </Ayuda>
             }
           >
-            <nav className="subnavegacion" aria-label="Agrupar los cultivos">
-              {(Object.keys(AGRUPACIONES) as Agrupacion[]).map((a) => (
-                <Link key={a} href={enlace({ agrupar: a }, "grupos")} scroll={false} aria-current={a === peticion.agrupar ? "page" : undefined}>
-                  {AGRUPACIONES[a]}
-                </Link>
-              ))}
-            </nav>
+            <SelectorSegmentado
+              etiqueta="Agrupar los cultivos"
+              desplazar={false}
+              actual={peticion.agrupar}
+              opciones={(Object.keys(AGRUPACIONES) as Agrupacion[]).map((a) => ({ id: a, texto: AGRUPACIONES[a], href: enlace({ agrupar: a }, "grupos") }))}
+            />
             <TablaGrupos grupos={t.grupos} parametros={parametros} agrupar={peticion.agrupar} />
             <BarrasRendimiento grupos={t.grupos} />
           </Seccion>
@@ -180,13 +182,16 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
             titulo="Cosechas en el tiempo"
             acciones={
               t.tiempo ? (
-                <nav className="subnavegacion" aria-label="Agrupar las cosechas">
-                  {(["semana", "mes"] as const).map((p) => (
-                    <Link key={p} href={enlace({ periodo: p }, "tiempo")} scroll={false} aria-current={t.tiempo?.periodo === p ? "page" : undefined}>
-                      {p === "semana" ? "Por semanas" : "Por meses"}
-                    </Link>
-                  ))}
-                </nav>
+                <SelectorSegmentado
+                  etiqueta="Agrupar las cosechas"
+                  desplazar={false}
+                  actual={t.tiempo?.periodo}
+                  opciones={(["semana", "mes"] as const).map((p) => ({
+                    id: p,
+                    texto: p === "semana" ? "Por semanas" : "Por meses",
+                    href: enlace({ periodo: p }, "tiempo"),
+                  }))}
+                />
               ) : null
             }
           >
@@ -215,47 +220,49 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
 function FiltrosRendimiento({ t }: { t: Tablero }) {
   const { filtros, agrupar, periodo } = t.peticion;
   return (
-    <form method="get" action={RUTA} className="tabla-filtros filtros-rendimiento" role="search" aria-label="Filtrar los cultivos del tablero">
-      {agrupar !== "especie" ? <input type="hidden" name="agrupar" value={agrupar} /> : null}
-      {periodo ? <input type="hidden" name="periodo" value={periodo} /> : null}
-      <Campo etiqueta="Desde">
-        <input id="rendimiento-desde" type="date" name="desde" defaultValue={filtros.desde ?? ""} />
-      </Campo>
-      <Campo etiqueta="Hasta">
-        <input id="rendimiento-hasta" type="date" name="hasta" defaultValue={filtros.hasta ?? ""} />
-      </Campo>
-      <Campo etiqueta="Especie">
-        <select id="rendimiento-especie" name="especie" defaultValue={filtros.especie ?? ""}>
-          <option value="">Todas</option>
-          {t.opciones.especies.map((o) => (
-            <option key={o.valor} value={o.valor}>
-              {o.texto}
-            </option>
-          ))}
-        </select>
-      </Campo>
-      <Campo etiqueta="Caja">
-        <select id="rendimiento-caja" name="caja" defaultValue={filtros.caja === null ? "" : String(filtros.caja)}>
-          <option value="">Todas</option>
-          {t.opciones.cajas.map((o) => (
-            <option key={o.valor} value={o.valor}>
-              {o.texto}
-            </option>
-          ))}
-        </select>
-      </Campo>
-      <Boton type="submit" variante="secundario" tamano="pequeno">
-        Filtrar
-      </Boton>
-      {hayFiltrosRendimiento(filtros) ? (
-        <Link href={enlaceCon(RUTA, { agrupar: agrupar === "especie" ? undefined : agrupar, periodo: periodo ?? undefined })} data-quitar-filtro>
-          Quitar los filtros
-        </Link>
-      ) : null}
+    <>
+      <BarraFiltros
+        accion={RUTA}
+        etiqueta="Filtrar los cultivos del tablero"
+        className="filtros-rendimiento"
+        ocultos={[...(agrupar !== "especie" ? [["agrupar", agrupar] as const] : []), ...(periodo ? [["periodo", periodo] as const] : [])]}
+        quitar={
+          hayFiltrosRendimiento(filtros)
+            ? enlaceCon(RUTA, { agrupar: agrupar === "especie" ? undefined : agrupar, periodo: periodo ?? undefined })
+            : null
+        }
+      >
+        <Campo etiqueta="Desde">
+          <input id="rendimiento-desde" type="date" name="desde" defaultValue={filtros.desde ?? ""} />
+        </Campo>
+        <Campo etiqueta="Hasta">
+          <input id="rendimiento-hasta" type="date" name="hasta" defaultValue={filtros.hasta ?? ""} />
+        </Campo>
+        <Campo etiqueta="Especie">
+          <select id="rendimiento-especie" name="especie" defaultValue={filtros.especie ?? ""}>
+            <option value="">Todas</option>
+            {t.opciones.especies.map((o) => (
+              <option key={o.valor} value={o.valor}>
+                {o.texto}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo etiqueta="Caja">
+          <select id="rendimiento-caja" name="caja" defaultValue={filtros.caja === null ? "" : String(filtros.caja)}>
+            <option value="">Todas</option>
+            {t.opciones.cajas.map((o) => (
+              <option key={o.valor} value={o.valor}>
+                {o.texto}
+              </option>
+            ))}
+          </select>
+        </Campo>
+      </BarraFiltros>
       <p className="meta">
         Entra un cultivo si estuvo en marcha algún día del rango: {t.fichas.length} de {t.total}.
       </p>
-    </form>
+    </>
   );
 }
 
