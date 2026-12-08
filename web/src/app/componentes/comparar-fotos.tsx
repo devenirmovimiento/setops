@@ -8,6 +8,8 @@
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Boton, BotonEnlace } from "./boton";
 import { altFoto, sinSuscripcion, type FotoVista } from "./galeria-diario";
+import { CabeceraTarjeta } from "./tarjeta";
+import { Tarjeta } from "./tarjeta";
 
 type Modo = "lado" | "deslizador";
 
@@ -33,42 +35,47 @@ export function CompararFotos({ a, b, quitar }: { a: FotoVista; b: FotoVista; qu
   const dias = despues.dia - antes.dia;
 
   return (
-    <div className="comparar-fotos" data-comparar-fotos={`${antes.id},${despues.id}`} data-modo={modo}>
-      <div className="tarjeta-cabecera">
-        <h3>
-          Día {antes.dia} frente a día {despues.dia}
-          <span className="meta">
-            {" "}
-            · {dias === 0 ? "el mismo día" : `${dias} ${dias === 1 ? "día" : "días"} después`}
-          </span>
-        </h3>
-        <div className="acciones-fila">
-          <div className="conmutador-comparar" role="group" aria-label="Cómo comparar" hidden={!conJs}>
-            <Boton
-              type="button"
-              variante="secundario"
-              tamano="pequeno"
-              aria-pressed={modo === "lado"}
-              onClick={() => setModo("lado")}
-            >
-              Lado a lado
-            </Boton>
-            <Boton
-              type="button"
-              variante="secundario"
-              tamano="pequeno"
-              aria-pressed={modo === "deslizador"}
-              onClick={() => setModo("deslizador")}
-              data-modo-deslizador
-            >
-              Deslizador
-            </Boton>
-          </div>
-          <BotonEnlace href={quitar} scroll={false} variante="discreto" tamano="pequeno" data-quitar-comparacion>
-            Dejar de comparar
-          </BotonEnlace>
-        </div>
-      </div>
+    <Tarjeta className="comparar-fotos" data-comparar-fotos={`${antes.id},${despues.id}`} data-modo={modo}>
+      <CabeceraTarjeta
+        nivel={3}
+        titulo={
+          <>
+            Día {antes.dia} frente a día {despues.dia}
+            <span className="meta">
+              {" "}
+              · {dias === 0 ? "el mismo día" : `${dias} ${dias === 1 ? "día" : "días"} después`}
+            </span>
+          </>
+        }
+        acciones={
+          <>
+            <div className="conmutador-comparar" role="group" aria-label="Cómo comparar" hidden={!conJs}>
+              <Boton
+                type="button"
+                variante="secundario"
+                tamano="pequeno"
+                aria-pressed={modo === "lado"}
+                onClick={() => setModo("lado")}
+              >
+                Lado a lado
+              </Boton>
+              <Boton
+                type="button"
+                variante="secundario"
+                tamano="pequeno"
+                aria-pressed={modo === "deslizador"}
+                onClick={() => setModo("deslizador")}
+                data-modo-deslizador
+              >
+                Deslizador
+              </Boton>
+            </div>
+            <BotonEnlace href={quitar} scroll={false} variante="discreto" tamano="pequeno" data-quitar-comparacion>
+              Dejar de comparar
+            </BotonEnlace>
+          </>
+        }
+      />
       {modo === "lado" ? (
         <div className="comparar-lado">
           {[antes, despues].map((f) => (
@@ -82,7 +89,7 @@ export function CompararFotos({ a, b, quitar }: { a: FotoVista; b: FotoVista; qu
           ))}
         </div>
       ) : (
-        <figure className="comparar-deslizador" style={{ "--corte": `${corte}%` } as CSSProperties}>
+        <figure className="comparar-deslizador pila" style={{ "--corte": `${corte}%` } as CSSProperties}>
           <div className="comparar-capas">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={antes.original} width={antes.ancho} height={antes.alto} alt={altFoto(antes)} />
@@ -115,6 +122,6 @@ export function CompararFotos({ a, b, quitar }: { a: FotoVista; b: FotoVista; qu
           </figcaption>
         </figure>
       )}
-    </div>
+    </Tarjeta>
   );
 }

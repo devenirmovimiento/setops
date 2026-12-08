@@ -8,6 +8,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
+import { Aviso } from "./aviso";
 
 interface ResultadoVersion {
   ok: boolean;
@@ -58,13 +59,19 @@ export function EsperaActualizacion({ hacia, sondear = true }: { hacia: string; 
     };
   }, [hacia, sondear]);
   return (
-    <p className={`espera-actualizacion ${fase}`} role="status" data-espera-actualizacion={fase}>
+    <Aviso
+      como="p"
+      tono={fase === "lista" ? "exito" : "aviso"}
+      className="espera-actualizacion"
+      role="status"
+      data-espera-actualizacion={fase}
+    >
       {fase === "lista"
         ? `La web ya está en la versión ${hacia}. Recargando…`
         : fase === "tarde"
           ? `La web no ha vuelto con la versión ${hacia} en 5 minutos. Recarga la página: si no arrancó, el actualizador habrá vuelto a la anterior y lo dirá aquí.`
           : `Actualizando a la versión ${hacia}: se baja la imagen y la web se reinicia. Esta página se recargará sola.`}
-    </p>
+    </Aviso>
   );
 }
 

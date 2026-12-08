@@ -50,7 +50,7 @@ export function FormularioDireccionQr({ guardada, actual }: { guardada: string |
 export function BotonRevisarHermanos({ cultivoId, pendientes }: { cultivoId: number; pendientes: number }) {
   const [resultado, accion, enviando] = useActionState<EstadoEtiquetas | null, FormData>(revisarHermanos, null);
   return (
-    <form action={accion} className="formulario-cultivo" data-revisar-hermanos>
+    <form action={accion} className="formulario-cultivo pila hueco-4" data-revisar-hermanos>
       <input type="hidden" name="cultivo" value={cultivoId} />
       <div className="fila">
         <Boton type="submit" variante="secundario" tamano="pequeno" disabled={enviando || pendientes === 0}>

@@ -4,14 +4,6 @@
   max-width: 38rem;
 }
 
-.buscar-resultados {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--espacio-3);
-}
-
 .buscar-resultados li {
   display: grid;
   gap: var(--espacio-1);

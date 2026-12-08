@@ -6,6 +6,8 @@ import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estacion
 import type { Conexion } from "@/lib/recolector";
 import { FormularioPrueba } from "./formulario-prueba";
 import { Ayuda, NoDisponible, Seccion } from "./compartidos";
+import { Plegable } from "./plegable";
+import { Aviso } from "./aviso";
 
 export function SeccionPrueba({
   estacion,
@@ -31,12 +33,12 @@ export function SeccionPrueba({
         </Ayuda>
       }
     >
-      <p className="aviso-prueba" role="note">
+      <Aviso tono="aviso" como="p" role="note">
         <strong>Enciende la salida de verdad y sin mirar los sensores.</strong> El calentador calienta y los
         atomizadores vibran aunque no haya agua: pruébalos con el depósito lleno y la caja a la vista. Por eso dura
         como mucho 5 s (10 s el ventilador), solo se prueba una salida cada vez, hay que esperar 1 min para repetir la
         misma. La estación exige su contraseña de actualización; la web pone la que tiene guardada.
-      </p>
+      </Aviso>
       {incompatible ? (
         <NoDisponible>No se pueden probar las salidas de esta estación desde la web: {incompatible}.</NoDisponible>
       ) : conexion === "desconectada" || !estado ? (
@@ -64,8 +66,7 @@ export function SeccionPrueba({
           />
         </>
       )}
-      <details className="ayuda-prueba">
-        <summary>Qué significa cada resultado</summary>
+      <Plegable className="ayuda-prueba" resumen="Qué significa cada resultado">
         <ul>
           <li>
             <strong>El LED del relé cambia y la carga también:</strong> esa salida está bien cableada.
@@ -87,7 +88,7 @@ export function SeccionPrueba({
           «Nivel ahora» es el que el firmware pone en el pin, no una medida: con un polímetro entre el pin y masa
           tienes que leer lo mismo.
         </p>
-      </details>
+      </Plegable>
     </Seccion>
   );
 }

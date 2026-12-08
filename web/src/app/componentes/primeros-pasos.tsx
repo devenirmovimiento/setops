@@ -5,20 +5,22 @@
 import type { PasoPrimerUso } from "@/lib/primeros-pasos";
 import { textoAvance } from "@/lib/primeros-pasos";
 import { cambiarPrimerosPasos } from "../acciones-ayuda";
-import { Insignia, Seccion } from "./compartidos";
+import { Seccion } from "./compartidos";
+
 import Link from "./enlace";
 import { Boton, BotonEnlace } from "./boton";
+import { Chip } from "@/app/componentes/chip";
 
 export function PrimerosPasos({ pasos }: { pasos: readonly PasoPrimerUso[] }) {
   return (
     <Seccion
       id="primeros-pasos"
-      className="primeros-pasos tarjeta"
+      className="primeros-pasos"
+      enTarjeta
       aria-labelledby="titulo-primeros-pasos"
       data-primeros-pasos={textoAvance(pasos)}
       titulo="Primeros pasos"
       idTitulo="titulo-primeros-pasos"
-      claseCabeza="tarjeta-cabecera"
       acciones={<span className="meta">{textoAvance(pasos)}</span>}
       ayuda={
         <p className="ayuda-seccion" data-ayuda-seccion>
@@ -29,8 +31,8 @@ export function PrimerosPasos({ pasos }: { pasos: readonly PasoPrimerUso[] }) {
     >
       <ol>
         {pasos.map((p) => (
-          <li key={p.id} data-paso={p.id} data-hecho={p.hecho ? "si" : "no"}>
-            <Insignia tono={p.hecho ? "bien" : "neutro"}>{p.hecho ? "✓ Hecho" : "Pendiente"}</Insignia>
+          <li key={p.id} className="fila alinear-base" data-paso={p.id} data-hecho={p.hecho ? "si" : "no"}>
+            <Chip tono={p.hecho ? "exito" : "neutro"}>{p.hecho ? "✓ Hecho" : "Pendiente"}</Chip>
             <span className="paso-texto">
               <strong className="paso-titulo">{p.titulo}</strong>
               <span className="meta paso-detalle">{p.detalle}</span>

@@ -4,7 +4,7 @@
 // /recetas y el editor visual en el navegador.
 
 import { etiquetaFase, type VistaPrevia } from "@/lib/grafo-receta";
-import { Insignia } from "./compartidos";
+import { Chip } from "@/app/componentes/chip";
 
 const ESPERA: Record<NonNullable<VistaPrevia["pasos"][number]["espera"]>["tipo"], string> = {
   hito: "espera un hito",
@@ -29,7 +29,7 @@ export function VistaPreviaReceta({ previa, zona }: { previa: VistaPrevia; zona:
           {p.espera ? (
             <>
               {" "}
-              <Insignia tono={p.espera.tipo === "cierre" ? "neutro" : "aviso"}>{ESPERA[p.espera.tipo]}</Insignia>{" "}
+              <Chip tono={p.espera.tipo === "cierre" ? "neutro" : "aviso"}>{ESPERA[p.espera.tipo]}</Chip>{" "}
               <span className="meta">
                 {p.espera.texto}
                 {p.espera.tipo !== "cierre" && p.dias !== null && i < previa.pasos.length - 1

@@ -138,7 +138,7 @@ export function Campo({
   });
   const control =
     unidad !== undefined ? (
-      <div className="con-unidad">
+      <div className="con-unidad fila fila-continua">
         {conProps}
         <span className="unidad">{unidad}</span>
       </div>

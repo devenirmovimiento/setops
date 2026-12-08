@@ -82,7 +82,7 @@ export function FormularioConsumo({
           });
         })}
       </div>
-      <p className="acciones-fila">
+      <p className="fila hueco-2">
         <Boton type="submit" disabled={enviando}>
           {enviando ? "Guardando…" : "Guardar el consumo"}
         </Boton>

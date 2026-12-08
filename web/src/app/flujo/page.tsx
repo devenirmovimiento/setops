@@ -12,6 +12,7 @@ import { FlujoReceta, TarjetaCultivoFlujo } from "../componentes/flujo-receta";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
+import { Plegable } from "@/app/componentes/plegable";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Flujo de fases" };
@@ -102,8 +103,7 @@ export default async function Flujo() {
       ) : null}
 
       {sinCultivos.length > 0 ? (
-        <details className="otras-recetas" data-otras-recetas open={!hayCultivos || conCultivos.length === 0}>
-          <summary>Otras recetas ({sinCultivos.length})</summary>
+        <Plegable className="otras-recetas" data-otras-recetas abierto={!hayCultivos || conCultivos.length === 0} resumen={`Otras recetas (${sinCultivos.length})`}>
           {sinCultivos.map((c) => (
             <section key={c.receta.id} className="carril-flujo" data-carril={c.receta.nombre}>
               <h3>{c.receta.nombre}</h3>
@@ -113,7 +113,7 @@ export default async function Flujo() {
           <p className="meta">
             Las recetas se crean y se editan en <Link href="/recetas">Recetas</Link>.
           </p>
-        </details>
+        </Plegable>
       ) : null}
     </>
   );

@@ -122,7 +122,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         {demo ? <LeyendaDemo /> : null}
         {/* La barra lateral: a la izquierda en pantallas anchas; arriba, plegada tras «Menú», en el móvil. */}
         <header className="cabecera" data-barra-lateral>
-          <div className="cabecera-marca">
+          <div className="cabecera-marca fila fila-extremos">
             <Link href={rutaInicio()} className="marca">
               setops
             </Link>
@@ -153,9 +153,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
               vistaEditable={vista?.editable && vista.vista ? vista.vista.id : null}
             />
           ) : null}
-          <div className="cabecera-pie">
+          <div className="cabecera-pie fila hueco-4">
             <ConmutadorTema tema={tema} />
-            <div className="acciones-cabecera">
+            <div className="acciones-cabecera fila fila-continua hueco-4">
               <BotonSalir />
             </div>
             <span className="lema">estaciones de fructificación</span>

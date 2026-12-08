@@ -6,11 +6,14 @@ import { CATEGORIAS_INSUMO, buscarInsumo, listarMovimientos, textoCantidad, text
 import { rutaPagina } from "@/lib/secciones-estacion";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
-import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
+import { Ayuda, Seccion } from "../../componentes/compartidos";
+
 import { FormularioInsumo, FormularioMovimiento } from "../../componentes/formularios-inventario";
 import { retirar } from "../acciones";
 import { Existencias, TablaMovimientos } from "../piezas";
 import { cargarVista } from "@/lib/vista-activa";
+import { Chip } from "@/app/componentes/chip";
+import { Plegable } from "@/app/componentes/plegable";
 
 export const dynamic = "force-dynamic";
 
@@ -47,9 +50,9 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
         data-insumo={String(insumo.id)}
         junto={
           insumo.retirado_en !== null ? (
-            <Insignia tono="neutro">Retirado</Insignia>
+            <Chip tono="neutro">Retirado</Chip>
           ) : insumo.falta ? (
-            <Insignia tono="aviso">Por debajo del mínimo</Insignia>
+            <Chip tono="aviso">Por debajo del mínimo</Chip>
           ) : null
         }
       />
@@ -124,8 +127,7 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
         />
       </Seccion>
 
-      <details id="editar" className="inventario-nuevo">
-        <summary>Editar el insumo</summary>
+      <Plegable id="editar" className="inventario-nuevo" resumen="Editar el insumo">
         <FormularioInsumo
           valores={{
             id: insumo.id,
@@ -138,7 +140,7 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
           }}
         />
         <p className="meta">Las existencias no se editan aquí: se corrigen con un ajuste, que queda en los movimientos.</p>
-      </details>
+      </Plegable>
 
       {enUso && enUso.total > 0 ? null : (
       <Seccion

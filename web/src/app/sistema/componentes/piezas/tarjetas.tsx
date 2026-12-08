@@ -1,5 +1,6 @@
-import { Insignia } from "@/app/componentes/compartidos";
-import { Pieza } from "../pieza";
+import { Ejemplo, Pieza } from "../pieza";
+import { Chip } from "@/app/componentes/chip";
+import { CabeceraTarjeta, Tarjeta } from "@/app/componentes/tarjeta";
 
 export function CatalogoTarjetas() {
   return (
@@ -7,20 +8,28 @@ export function CatalogoTarjetas() {
       id="tarjetas"
       origen={
         <>
-          <code>.tarjeta</code>: una caja de papel con <code>.tarjeta-cabecera</code> (título e insignia),{" "}
-          <code>dl.medidas</code> y <code>.pie-tarjeta</code>. <code>.tarjeta.caducada</code> es el último estado
-          conocido de algo que ya no responde.
+          <code>Tarjeta</code> (<code>tarjeta.tsx</code>): la única caja de papel de la web, con su cabecera (
+          <code>titulo</code>, lo que va <code>junto</code> y sus <code>acciones</code>) y su <code>pie</code>. Con{" "}
+          <code>href</code> la tarjeta entera es un enlace. Variantes: <code>caducada</code> (el último estado conocido
+          de algo que ya no responde), <code>destacada</code> (lo que está en curso) y <code>aviso</code> (lo que pide
+          atención). <code>CabeceraTarjeta</code> es su cabecera sola, para un bloque que no es una caja.
         </>
       }
     >
-      <ul className="estaciones">
-        <li className="tarjeta">
-          <div className="tarjeta-cabecera">
-            <h3>
-              <a href="#tarjetas">caja1</a>
-            </h3>
-            <Insignia tono="bien">conectada</Insignia>
-          </div>
+      <ul className="estaciones lista-limpia rejilla rejilla-ancha">
+        <Tarjeta
+          como="li"
+          nivel={3}
+          titulo={<a href="#tarjetas">caja1</a>}
+          junto={<Chip tono="exito">conectada</Chip>}
+          pie={
+            <span className="enlaces-tarjeta">
+              <a href="#tarjetas" className="enlace-panel">
+                Panel e histórico →
+              </a>
+            </span>
+          }
+        >
           <p className="meta">192.168.1.40 · firmware 1.9.0</p>
           <dl className="medidas">
             <div>
@@ -48,7 +57,7 @@ export function CatalogoTarjetas() {
               <dd className="objetivo-medida">objetivo 19,5 ± 1 °C</dd>
             </div>
           </dl>
-          <ul className="actuadores">
+          <ul className="actuadores lista-limpia pila hueco-2">
             <li className="actuador encendido">
               <span>Ventilador</span> <span className="estado">encendido</span>{" "}
               <span className="detalle">renovando el aire</span>
@@ -57,21 +66,14 @@ export function CatalogoTarjetas() {
               <span>Atomizador A</span> <span className="estado">apagado</span>
             </li>
           </ul>
-          <div className="pie-tarjeta">
-            <span className="enlaces-tarjeta">
-              <a href="#tarjetas" className="enlace-panel">
-                Panel e histórico →
-              </a>
-            </span>
-          </div>
-        </li>
-        <li className="tarjeta caducada">
-          <div className="tarjeta-cabecera">
-            <h3>
-              <a href="#tarjetas">caja2</a>
-            </h3>
-            <Insignia tono="grave">sin conexión</Insignia>
-          </div>
+        </Tarjeta>
+        <Tarjeta
+          como="li"
+          variante="caducada"
+          nivel={3}
+          titulo={<a href="#tarjetas">caja2</a>}
+          junto={<Chip tono="peligro">sin conexión</Chip>}
+        >
           <p className="meta">Último estado conocido, de hace 2 h.</p>
           <dl className="medidas">
             <div>
@@ -93,8 +95,22 @@ export function CatalogoTarjetas() {
               </dd>
             </div>
           </dl>
-        </li>
+        </Tarjeta>
+        <Tarjeta como="li" nivel={3} titulo="Gírgola de ejemplo" href="#tarjetas" variante="destacada" junto={<Chip tono="exito">en curso</Chip>}>
+          <p className="meta">Variante enlace y destacada: toda la tarjeta lleva al cultivo.</p>
+        </Tarjeta>
+        <Tarjeta como="li" nivel={3} titulo="Filtro HEPA" variante="aviso">
+          <p className="meta">
+            <strong>Toca cambiarlo:</strong> lleva 2.100 h de las 2.000 que aguanta.
+          </p>
+        </Tarjeta>
       </ul>
+      <div className="ejemplos">
+        <Ejemplo nombre={<code>CabeceraTarjeta</code>}>
+          <CabeceraTarjeta nivel={3} titulo="Mantenimiento" junto={<Chip tono="aviso">1 pendiente</Chip>} />
+          <p className="meta">La cabecera de una tarjeta, sola, para un bloque que no es una caja.</p>
+        </Ejemplo>
+      </div>
     </Pieza>
   );
 }

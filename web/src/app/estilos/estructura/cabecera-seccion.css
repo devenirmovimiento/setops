@@ -60,13 +60,6 @@ body.con-barra .cabecera-seccion.no-pegada {
   font-size: var(--letra-grande);
 }
 
-.cabecera-seccion-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
 .cabecera-seccion-debajo {
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);

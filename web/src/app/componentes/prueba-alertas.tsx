@@ -9,7 +9,7 @@ import { Boton } from "./boton";
 export function PruebaAlertas({ hayCanales }: { hayCanales: boolean }) {
   const [resultado, accion, enviando] = useActionState<EstadoFormulario | null>(probarNotificacion, null);
   return (
-    <div className="alta">
+    <div className="alta pila hueco-4">
       <form action={accion} className="fila">
         <Boton type="submit" disabled={enviando || !hayCanales} variante="secundario">
           {enviando ? "Enviando…" : "Enviar notificación de prueba"}

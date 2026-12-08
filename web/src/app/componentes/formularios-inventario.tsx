@@ -44,7 +44,7 @@ export function FormularioInsumo({ valores }: { valores?: ValoresInsumo }) {
   const id = (campo: string) => `insumo-${campo}-${sufijo}`;
   const [unidad, setUnidad] = useState<UnidadInsumo>(valores?.unidad ?? "unidades");
   return (
-    <form action={accion} className="formulario-cultivo formulario-insumo" data-formulario={alta ? "insumo" : "editar-insumo"}>
+    <form action={accion} className="formulario-cultivo pila hueco-4 formulario-insumo" data-formulario={alta ? "insumo" : "editar-insumo"}>
       {alta ? null : <input type="hidden" name="id" value={valores!.id} />}
       <div className="campos">
         <Campo etiqueta="Nombre" className="campo-ancho">
@@ -167,7 +167,7 @@ export function FormularioMovimiento({ insumos }: { insumos: InsumoElegible[] })
   const quedarian = insumo && tipo === "salida" && valor !== null && !Number.isNaN(valor) ? insumo.existencias - valor : null;
   const negativo = (quedarian !== null && quedarian < -1e-9) || (estado?.negativo === true && tipo === "salida");
   return (
-    <form action={accion} className="formulario-cultivo formulario-movimiento" data-formulario="movimiento">
+    <form action={accion} className="formulario-cultivo pila hueco-4 formulario-movimiento" data-formulario="movimiento">
       {fijo ? <input type="hidden" name="id" value={fijo.id} /> : null}
       <div className="campos">
         {fijo ? null : (
@@ -255,7 +255,7 @@ export interface Sugerido {
 export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
   const [estado, accion, enviando] = useActionState<EstadoInventario | null, FormData>(crearSugeridos, null);
   return (
-    <form action={accion} className="formulario-cultivo formulario-sugeridos" data-formulario="sugeridos">
+    <form action={accion} className="formulario-cultivo pila hueco-4 formulario-sugeridos" data-formulario="sugeridos">
       <table className="tabla-sugeridos">
         <caption className="solo-lector">Insumos sugeridos</caption>
         <thead>
@@ -283,13 +283,13 @@ export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
                   </span>
                 </th>
                 <td>
-                  <span className="con-unidad">
+                  <span className="con-unidad fila fila-continua">
                     <input name={`${campo}-existencias`} inputMode="decimal" autoComplete="off" aria-label={`Cuánto hay de «${s.nombre}»`} />
                     <span className="unidad">{abreviaturaUnidad(s.unidad)}</span>
                   </span>
                 </td>
                 <td>
-                  <span className="con-unidad">
+                  <span className="con-unidad fila fila-continua">
                     <input
                       name={`${campo}-minimo`}
                       inputMode="decimal"

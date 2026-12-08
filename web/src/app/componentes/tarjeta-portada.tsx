@@ -22,6 +22,7 @@ import { Avisos, EstadoConexion } from "./avisos";
 import { resumenCosecha } from "./lista-cultivos";
 import { InsigniaFueraDeServicio } from "./seccion-servicio";
 import { TarjetaEstado } from "./tarjeta-estado";
+import { Tarjeta } from "./tarjeta";
 
 export function TarjetaPortada(props: {
   estacion: Estacion;
@@ -47,14 +48,29 @@ export function TarjetaPortada(props: {
   // Lo último que dijo: fuera de servicio no cambia sola, así que vale aunque ya no responda.
   const fuera = fueraDeServicio(vivo.estado);
   return (
-    <li className="tarjeta" data-estacion={estacion.nombre}>
-      <div className="tarjeta-cabecera">
-        <h2>
-          <Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link>
-        </h2>
-        {fuera ? <InsigniaFueraDeServicio /> : null}
-        <EstadoConexion conexion={conexion} />
-      </div>
+    <Tarjeta
+      como="li"
+      data-estacion={estacion.nombre}
+      titulo={<Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link>}
+      junto={
+        <>
+          {fuera ? <InsigniaFueraDeServicio /> : null}
+          <EstadoConexion conexion={conexion} />
+        </>
+      }
+      pie={
+        <span className="enlaces-tarjeta">
+          <Link href={`/estaciones/${estacion.id}`} className="enlace-panel">
+            Panel e histórico →
+          </Link>
+          {profundo ? (
+            <a href={`/estaciones/${estacion.id}/exportar.csv`} className="enlace-panel" download>
+              CSV de 30 días
+            </a>
+          ) : null}
+        </span>
+      }
+    >
       {profundo ? (
         <p className="meta" data-identidad>
           {estacion.direccion} · {estacion.mac} · firmware {estacion.version_firmware ?? "?"} ·{" "}
@@ -90,18 +106,6 @@ export function TarjetaPortada(props: {
           {diasTranscurridos(c.inicio, ahora_s, zona)} · {resumenCosecha(c)}
         </p>
       ))}
-      <div className="pie-tarjeta">
-        <span className="enlaces-tarjeta">
-          <Link href={`/estaciones/${estacion.id}`} className="enlace-panel">
-            Panel e histórico →
-          </Link>
-          {profundo ? (
-            <a href={`/estaciones/${estacion.id}/exportar.csv`} className="enlace-panel" download>
-              CSV de 30 días
-            </a>
-          ) : null}
-        </span>
-      </div>
-    </li>
+    </Tarjeta>
   );
 }

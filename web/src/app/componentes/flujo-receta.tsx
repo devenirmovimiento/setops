@@ -15,9 +15,9 @@ import Link from "./enlace";
 import type { CultivoEnFlujo, NodoFlujo } from "@/lib/flujo";
 import { aristasDeReceta, colocarGrafo, transicionesLineales } from "@/lib/grafo-receta";
 import type { TransicionReceta } from "@/lib/recetas";
-import { Insignia } from "./compartidos";
 import { FlechasFlujo } from "./flechas-flujo";
 import { FormularioSalidas } from "./formularios-cultivo";
+import { Chip } from "@/app/componentes/chip";
 
 function duracion(dias: number | null, hasta: string): string {
   return dias === null ? hasta : dias === 1 ? "1 día" : `${dias} días`;
@@ -62,9 +62,9 @@ export function TarjetaCultivoFlujo({
         {cultivo.fase?.hasta ? ` · ${cultivo.fase.hasta}` : ""}
       </span>
       {cultivo.fase?.estado === "pendiente" ? (
-        <Insignia tono="aviso">sus consignas aún no se han aplicado</Insignia>
+        <Chip tono="aviso">sus consignas aún no se han aplicado</Chip>
       ) : cultivo.fase?.estado === "fallida" ? (
-        <Insignia tono="grave">sus consignas no se pudieron aplicar</Insignia>
+        <Chip tono="peligro">sus consignas no se pudieron aplicar</Chip>
       ) : null}
       {cultivo.fase && !cultivo.manda ? <span className="meta">No manda en su caja: la fase solo se anota.</span> : null}
       {salidas.length > 0 ? (
@@ -128,7 +128,7 @@ export function FlujoReceta({
               data-nivel={pos?.nivel}
               style={{ "--col": (pos?.nivel ?? n.indice) + 1, "--fil": (pos?.fila ?? 0) + 1, "--ord": (pos?.orden ?? n.indice) + 1 } as CSSProperties}
             >
-              <div className="nodo-flujo-cabecera">
+              <div className="nodo-flujo-cabecera fila fila-continua">
                 <span className="nodo-flujo-paso" aria-hidden="true">
                   {n.indice + 1}
                 </span>

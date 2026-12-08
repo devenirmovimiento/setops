@@ -75,14 +75,6 @@
 }
 
 /* Las acciones y las opciones (qué cultivo, qué caja): una debajo de otra, grandes. */
-.acciones-rapidas,
-.opciones-grandes {
-  display: grid;
-  gap: var(--espacio-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
 .opcion-grande {
   display: grid;

@@ -1,6 +1,6 @@
 // Piezas que se repiten en todas las pantallas: el resultado de una acción, la ayuda de una
-// sección, el estado vacío, lo que no se puede usar ahora, la sección con su título y la
-// insignia de estado. Sin hooks ni "use client": sirven igual en el servidor y dentro de un
+// sección, el estado vacío, lo que no se puede usar ahora y la sección con su título (la
+// insignia es `Chip`, chip.tsx; el aviso, `Aviso`, aviso.tsx). Sin hooks ni "use client": sirven igual en el servidor y dentro de un
 // formulario del navegador. `Seccion` obedece a la vista de la página (src/lib/vistas-estado.ts),
 // que en el navegador no hay: allí se pinta entera. Sus clases están en
 // src/app/estilos/componentes/mensajes.css y se enseñan en /sistema/componentes.
@@ -9,6 +9,7 @@ import { isValidElement, type ReactNode } from "react";
 import type { Vista } from "@/lib/vista";
 import { visibilidad } from "@/lib/vistas-claves";
 import { claveDeSeccion, editandoVista, estadoVista } from "@/lib/vistas-estado";
+import { Aviso } from "./aviso";
 import { ControlesSeccion } from "./controles-vista";
 
 /** Atributos `data-*` que se pasan tal cual al elemento (los usan los tests y el e2e). */
@@ -49,15 +50,12 @@ export function MensajeResultado({
   return (
     <div role="status" className="region-resultado">
       {enviando && esperando ? (
-        <div className="resultado resultado-esperando" data-resultado="esperando">
+        <Aviso tono="info" data-resultado="esperando">
           {esperando}
-        </div>
+        </Aviso>
       ) : visible ? (
         <>
-          <div
-            className={`resultado ${visible.ok ? "resultado-bien" : "resultado-mal"}`}
-            data-resultado={visible.ok ? "bien" : "mal"}
-          >
+          <Aviso tono={visible.ok ? "exito" : "peligro"} data-resultado={visible.ok ? "bien" : "mal"}>
             <p id={id}>{visible.mensaje}</p>
             {visible.errores?.length ? (
               <ul>
@@ -66,7 +64,7 @@ export function MensajeResultado({
                 ))}
               </ul>
             ) : null}
-          </div>
+          </Aviso>
           {children}
         </>
       ) : null}
@@ -133,7 +131,7 @@ export function Vacio({
     <div className="vacio vacio-completo" data-vacio={motivo} {...data}>
       {para ? <p className="vacio-para">{para}</p> : null}
       {children ? <p>{children}</p> : null}
-      {accion ? <p className="vacio-accion">{accion}</p> : null}
+      {accion ? <p className="vacio-accion fila">{accion}</p> : null}
     </div>
   );
 }
@@ -188,8 +186,9 @@ export function Seccion({
   ayudaAbajo = false,
   tituloSoloLector = false,
   idTitulo,
-  claseCabeza = "titulo-seccion",
-  className,
+  cabeza: formaCabeza,
+  enTarjeta = false,
+  className: claseSeccion,
   children,
   ...data
 }: {
@@ -208,8 +207,10 @@ export function Seccion({
   tituloSoloLector?: boolean;
   /** `id` del título (para un `aria-labelledby`). */
   idTitulo?: string;
-  /** Clase de la fila del título con sus acciones (`tarjeta-cabecera` en una tarjeta). */
-  claseCabeza?: string;
+  /** La fila del título con sus acciones: la de una sección o la de una tarjeta (`CabeceraTarjeta`); con `enTarjeta`, la de tarjeta. */
+  cabeza?: "seccion" | "tarjeta";
+  /** La sección es una tarjeta (`Tarjeta`, tarjeta.tsx): su caja y su cabecera. */
+  enTarjeta?: boolean;
   className?: string;
   /** Los datos de la sección: en las vistas, «Datos». */
   children?: ReactNode;
@@ -217,6 +218,8 @@ export function Seccion({
   const estado = estadoVista();
   const claveVista = claveDeSeccion(id, clave, estado);
   const ve = visibilidad(estado.ocultos, claveVista);
+  const className = [enTarjeta ? "tarjeta" : null, claseSeccion].filter(Boolean).join(" ") || undefined;
+  const cabezaFila = (formaCabeza ?? (enTarjeta ? "tarjeta" : "seccion")) === "tarjeta" ? "tarjeta-cabecera fila" : "titulo-seccion";
   const editando = claveVista !== null && editandoVista(estado);
   if (!editando && !ve.seccion) return null;
   const Titulo = `h${nivel}` as const;
@@ -225,7 +228,7 @@ export function Seccion({
   const conAyuda = hayAyuda(ayuda);
   const conDatos = children !== null && children !== undefined && children !== false;
   const cabeza = acciones ? (
-    <div className={claseCabeza}>
+    <div className={cabezaFila}>
       <Titulo className={claseTitulo} id={idTitulo}>
         {titulo}
       </Titulo>
@@ -269,29 +272,5 @@ export function Seccion({
       {conDatos ? atenuar(ve.datos, "datos", children) : null}
       {conAyuda && ayudaAbajo ? atenuar(ve.explicacion, "explicacion", ayuda) : null}
     </section>
-  );
-}
-
-/** Tonos de una insignia: bien (verde), aviso (ámbar), grave (rojo) y neutro (gris). */
-export type TonoInsignia = "bien" | "aviso" | "grave" | "neutro";
-
-/**
- * Insignia de estado (conexión, estado del cultivo, gravedad de un evento, fuera de
- * servicio): una píldora con texto, nunca solo color.
- */
-export function Insignia({
-  tono,
-  className,
-  children,
-  ...data
-}: {
-  tono: TonoInsignia;
-  className?: string;
-  children?: ReactNode;
-} & AtributosData) {
-  return (
-    <span className={`insignia insignia-${tono}${className ? ` ${className}` : ""}`} data-tono={tono} {...data}>
-      {children}
-    </span>
   );
 }

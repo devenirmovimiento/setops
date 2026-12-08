@@ -24,7 +24,8 @@ import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
 import { AutoRefresco } from "./componentes/auto-refresco";
 import { AyudaTermino } from "./componentes/ayuda-termino";
 import { Avisos, EstadoConexion } from "./componentes/avisos";
-import { Insignia, NoDisponible, Seccion, Vacio } from "./componentes/compartidos";
+import { NoDisponible, Seccion, Vacio } from "./componentes/compartidos";
+
 import { EnlacePanel, PanelDerecho, panelPedido } from "./componentes/panel-derecho";
 import { SeccionConsignas } from "./componentes/seccion-consignas";
 import { porcentaje } from "./componentes/lista-cultivos";
@@ -39,6 +40,8 @@ import { cargarVista } from "@/lib/vista-activa";
 import { marcarEntradaVista, marcarLoUltimoVisto } from "./acciones-actividad";
 import { resumenTareas, sumarDias, tareasPendientes, textoResumenTareas } from "@/lib/tareas";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { Chip } from "@/app/componentes/chip";
+import { CabeceraTarjeta, Tarjeta } from "./componentes/tarjeta";
 
 
 /** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
@@ -121,7 +124,7 @@ export async function PanelInicio({
           ) : null
         }
         acciones={
-          <span className="acciones-cabecera-panel">
+          <span className="acciones-cabecera-panel fila hueco-4">
             <AutoRefresco segundos={5} datos={ahora} zona={zona} />
             {/* Un <a> y no el enlace de la web: la vista de pared se pinta sin la barra, y eso
                 lo decide el layout, que solo se vuelve a pintar con una carga completa. */}
@@ -164,10 +167,10 @@ export async function PanelInicio({
       {tareas.pendientes > 0 ? (
         <Seccion
           id="tareas"
-          className="tareas-del-panel"
+          className="tareas-del-panel pila hueco-4"
           data-tareas-urgentes={urgentes.length}
           titulo="Tareas"
-          claseCabeza="tarjeta-cabecera"
+          cabeza="tarjeta"
           acciones={<Link href="/tareas">{textoResumenTareas(tareas)}</Link>}
         >
           {urgentes.length === 0 ? (
@@ -186,7 +189,7 @@ export async function PanelInicio({
           data-lo-ultimo={ultimo.length}
           titulo="Lo último"
           idTitulo="titulo-lo-ultimo"
-          claseCabeza="tarjeta-cabecera"
+          cabeza="tarjeta"
           acciones={
             <>
               {/* Hasta la más reciente que se ve: lo que llegue después sigue saliendo. */}
@@ -232,26 +235,27 @@ export async function PanelInicio({
         </>
       ) : null}
 
-      <div className="panel-cultivos">
+      <div className="panel-cultivos pila hueco-6">
         {conCultivo.map((c) => {
           const fuera = fueraDeServicio(c.vivo.estado);
           return (
-            <section
-              className="bloque-caja tarjeta"
+            <Tarjeta
+              como="section"
+              className="bloque-caja"
               key={c.estacion.id}
               data-caja={c.estacion.nombre}
               // Destino del arrastre de un cultivo (arrastrar-cultivos.tsx).
               data-soltar-caja={c.estacion.id}
               data-caja-nombre={c.estacion.nombre}
               data-plazas-libres={c.estacion.plazas - c.cultivos.length}
+              titulo={<Link href={`/estaciones/${c.estacion.id}`}>{c.estacion.nombre}</Link>}
+              junto={
+                <>
+                  {fuera ? <InsigniaFueraDeServicio /> : null}
+                  <EstadoConexion conexion={c.conexion} />
+                </>
+              }
             >
-              <div className="tarjeta-cabecera">
-                <h2>
-                  <Link href={`/estaciones/${c.estacion.id}`}>{c.estacion.nombre}</Link>
-                </h2>
-                {fuera ? <InsigniaFueraDeServicio /> : null}
-                <EstadoConexion conexion={c.conexion} />
-              </div>
               <AlertasActivas alertas={c.alertas.filter((a) => a.regla !== "mantenimiento")} ahora={c.ahora} />
               <Avisos avisos={c.avisos} />
               <AvisosMantenimiento
@@ -260,7 +264,7 @@ export async function PanelInicio({
                 enlace={`${rutaSeccion(c.estacion.id, "mantenimiento")}#mantenimiento`}
               />
               <div className="bloque-caja-cuerpo">
-                <div className="clima-caja" data-clima>
+                <div className="clima-caja pila" data-clima>
                   <h3 className="solo-lector">Clima de la caja</h3>
                   {c.conexion === "conectada" && c.vivo.estado ? (
                     <TarjetaEstado
@@ -303,19 +307,20 @@ export async function PanelInicio({
                         data-cultivo-id={cultivo.id}
                         data-caja-id={c.estacion.id}
                       >
-                        <div className="tarjeta-cabecera">
-                          <h3>
-                            <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>
-                          </h3>
-                          {c.cultivos.length > 1 && cultivo.manda === 1 ? (
-                            <span>
-                              <Insignia tono="bien" data-manda>
-                                Manda en las consignas
-                              </Insignia>
-                              <AyudaTermino clave="manda" />
-                            </span>
-                          ) : null}
-                        </div>
+                        <CabeceraTarjeta
+                          nivel={3}
+                          titulo={<Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>}
+                          junto={
+                            c.cultivos.length > 1 && cultivo.manda === 1 ? (
+                              <span>
+                                <Chip tono="exito" data-manda>
+                                  Manda en las consignas
+                                </Chip>
+                                <AyudaTermino clave="manda" />
+                              </span>
+                            ) : null
+                          }
+                        />
                         <p className="meta">
                           Día {diasTranscurridos(cultivo.inicio, ahora_s, zona)}
                           {cultivo.especie ? ` · ${cultivo.especie}` : ""}
@@ -389,7 +394,7 @@ export async function PanelInicio({
                             </dd>
                           </div>
                         </dl>
-                        <p className="acciones-fila">
+                        <p className="fila hueco-2">
                           <BotonEnlace href={`/cultivos/${cultivo.id}?panel=anotar`}>
                             Anotar
                           </BotonEnlace>
@@ -410,7 +415,7 @@ export async function PanelInicio({
                   })}
                 </ul>
               </div>
-            </section>
+            </Tarjeta>
           );
         })}
       </div>

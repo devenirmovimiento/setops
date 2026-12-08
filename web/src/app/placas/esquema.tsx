@@ -12,6 +12,7 @@ import { discrepancias, esquemaDePlaca, idEsquema, salidasSinDibujar, svgDePlaca
 import type { DatosPlaca } from "@/lib/placas";
 import type { Vista } from "@/lib/vista";
 import { EsquemaEnlazado } from "./esquema-enlazado";
+import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 
 /** Ruta del SVG de la estación, para abrirlo solo o descargarlo. */
 export function rutaSvgPlaca(estacionId: number, descargar = false): string {
@@ -24,9 +25,9 @@ function Discrepancias({ lista }: { lista: readonly Discrepancia[] }) {
   return (
     <div data-discrepancias>
       <h3>Lo configurado y lo detectado no cuadran</h3>
-      <ul className="avisos discrepancias">
+      <ListaAvisos className="discrepancias">
         {lista.map((d) => (
-          <li key={d.clave} className="grave" data-discrepancia={d.clave} data-componente={d.componente}>
+          <Aviso key={d.clave} como="li" tono="peligro" data-discrepancia={d.clave} data-componente={d.componente}>
             {d.mensaje}{" "}
             <span className="mirar">
               Mira{" "}
@@ -38,9 +39,9 @@ function Discrepancias({ lista }: { lista: readonly Discrepancia[] }) {
               ))}
               .
             </span>
-          </li>
+          </Aviso>
         ))}
-      </ul>
+      </ListaAvisos>
     </div>
   );
 }
@@ -98,7 +99,7 @@ export function BloqueEsquema({ datos, vista, zona }: { datos: DatosPlaca; vista
       className="bloque-placa cableado"
       acciones={
         dibujo ? (
-          <span className="acciones-fila acciones-esquema">
+          <span className="fila hueco-2 acciones-esquema">
             <a href={rutaSvgPlaca(estacion.id, true)} download data-descargar-esquema>
               Descargar el SVG
             </a>

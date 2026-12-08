@@ -6,6 +6,7 @@ import { cambiarNombre, type EstadoAccionNombre } from "../estaciones/[id]/accio
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { Aviso } from "./aviso";
 
 /**
  * Campo para cambiar el nombre de la estación (`PUT /api/nombre`). Valida mientras se
@@ -78,9 +79,9 @@ export function FormularioNombre({
         />
       </Campo>
       {avisoRepetido ? (
-        <p className="aviso-nombre" data-nombre-repetido>
+        <Aviso tono="aviso" como="p" data-nombre-repetido>
           {avisoRepetido}
-        </p>
+        </Aviso>
       ) : null}
       <div className="fila">
         <Boton type="submit" disabled={enviando || !validacion.ok || sinCambios}>
@@ -99,7 +100,11 @@ export function FormularioNombre({
         </Boton>
       </div>
       <MensajeResultado resultado={resultado} enviando={enviando}>
-        {resultado?.aviso ? <p className="aviso-nombre">{resultado.aviso}</p> : null}
+        {resultado?.aviso ? (
+          <Aviso tono="aviso" como="p">
+            {resultado.aviso}
+          </Aviso>
+        ) : null}
       </MensajeResultado>
     </form>
   );

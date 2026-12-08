@@ -43,9 +43,6 @@
 
 .promocion-rasgos li {
   padding: var(--espacio-4) var(--espacio-5);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-  background: var(--superficie-papel);
 }
 
 .promocion-rasgos h3 {

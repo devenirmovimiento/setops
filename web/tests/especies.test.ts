@@ -199,7 +199,7 @@ describe("página «Especies y recetas» (/recetas)", () => {
       ],
     });
     const html = await pintar();
-    expect(html).toMatch(/<details [^>]*data-plegable="shiitake" open="">/);
+    expect(html).toMatch(/<details(?=[^>]*data-plegable="shiitake")[^>]*open=""/);
     expect(html).toMatch(/<details [^>]*data-plegable="girgola">/);
     expect(seccion(html, "shiitake")).toContain('data-receta="Shiitake corto"');
     expect(seccion(html, "shiitake")).toContain(`href="/cultivos/nuevo?especie=Shiitake&amp;receta=${encodeURIComponent(shiitake.id)}"`);

@@ -9,6 +9,7 @@ import { duracion } from "@/lib/duracion";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { Plegable } from "./plegable";
 
 const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
 
@@ -56,11 +57,10 @@ export function FormularioPrueba({
   const instalados = salidasInstaladas(estado).filter((s) => estado.actuadores[s.id]);
 
   return (
-    <form action={accion} className="formulario-prueba" data-prueba={estado.prueba?.activa ? "activa" : "no"}>
+    <form action={accion} className="formulario-prueba pila" data-prueba={estado.prueba?.activa ? "activa" : "no"}>
       <input type="hidden" name="estacion_id" value={estacionId} />
       {tieneClave ? (
-        <details className="otra-clave" data-clave="guardada">
-          <summary>La web usa la contraseña de la estación que tiene guardada</summary>
+        <Plegable data-clave="guardada" forma="discreto" resumen="La web usa la contraseña de la estación que tiene guardada">
           <Campo
             etiqueta="Contraseña de actualización de la estación"
             ayuda={
@@ -80,7 +80,7 @@ export function FormularioPrueba({
               disabled={enviando}
             />
           </Campo>
-        </details>
+        </Plegable>
       ) : (
         <div className="aparece" data-clave="pedida">
           <Campo

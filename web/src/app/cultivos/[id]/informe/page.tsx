@@ -14,11 +14,16 @@ import { duracion } from "@/lib/duracion";
 import { BotonImprimirInforme } from "../../../componentes/boton-imprimir-informe";
 import { EnConsigna, Medida, SIN_DATO } from "../../../componentes/clima-cultivo";
 import { GraficaComparar } from "../../../componentes/comparar-cultivos";
-import { Insignia, Vacio } from "../../../componentes/compartidos";
+import { Vacio } from "../../../componentes/compartidos";
+
 import { FormularioValoracion } from "../../../componentes/formularios-cultivo";
 import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
 import { InsigniaCultivo, dias, porcentaje } from "../../../componentes/lista-cultivos";
 import { BarrasOleadas, TablaRendimiento } from "../../../componentes/rendimiento-cultivo";
+import { Chip } from "@/app/componentes/chip";
+import { Plegable } from "@/app/componentes/plegable";
+import { Aviso } from "@/app/componentes/aviso";
+import { CabeceraTarjeta } from "@/app/componentes/tarjeta";
 
 export const dynamic = "force-dynamic";
 
@@ -67,19 +72,16 @@ export default async function InformeCultivo({ params }: Props) {
 
   return (
     <>
-      <article className="informe-cultivo" data-informe={cultivo.id} data-cerrado={informe.cerrado}>
+      <article className="informe-cultivo hoja-impresion" data-informe={cultivo.id} data-cerrado={informe.cerrado}>
         <header className="cabecera-informe">
           <p className="meta">{informe.cerrado ? "Informe de cierre" : "Informe provisional"}</p>
-          <div className="tarjeta-cabecera">
-            <h1>{cultivo.nombre}</h1>
-            <InsigniaCultivo enCurso={!informe.cerrado} />
-          </div>
+          <CabeceraTarjeta nivel={1} titulo={cultivo.nombre} junto={<InsigniaCultivo enCurso={!informe.cerrado} />} />
           {informe.cerrado ? null : (
-            <p className="aviso-informe" data-provisional>
+            <Aviso tono="aviso" como="p" data-provisional>
               El cultivo sigue en curso: el informe llega hasta hoy. Al cerrarlo (en sus{" "}
               <Link href={`${rutaPaginaCultivo(cultivo.id, "ajustes")}#cerrar`}>Ajustes</Link>) se pide el
               motivo y la valoración.
-            </p>
+            </Aviso>
           )}
           <div className="acciones-informe no-imprimir" data-acciones-informe>
             <BotonImprimirInforme />
@@ -371,10 +373,9 @@ export default async function InformeCultivo({ params }: Props) {
             </p>
           )}
           {informe.cerrado ? (
-            <details className="editar-valoracion no-imprimir" data-editar-valoracion>
-              <summary>{cultivo.cierre_valoracion || cultivo.cierre_motivo ? "Cambiar el motivo o la valoración" : "Escribir el motivo y la valoración"}</summary>
+            <Plegable className="editar-valoracion no-imprimir" data-editar-valoracion resumen={cultivo.cierre_valoracion || cultivo.cierre_motivo ? "Cambiar el motivo o la valoración" : "Escribir el motivo y la valoración"}>
               <FormularioValoracion id={cultivo.id} motivo={cultivo.cierre_motivo ?? ""} valoracion={cultivo.cierre_valoracion} />
-            </details>
+            </Plegable>
           ) : null}
         </section>
 
@@ -384,7 +385,7 @@ export default async function InformeCultivo({ params }: Props) {
             {informe.cerrado ? null : (
               <>
                 {" "}
-                · <Insignia tono="aviso">provisional</Insignia>
+                · <Chip tono="aviso">provisional</Chip>
               </>
             )}
           </p>

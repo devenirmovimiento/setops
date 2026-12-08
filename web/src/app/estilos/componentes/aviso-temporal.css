@@ -21,19 +21,27 @@
   align-items: center;
   gap: var(--espacio-3) var(--espacio-4);
   max-width: min(100%, 34rem);
-  padding: var(--espacio-3) var(--espacio-3) var(--espacio-3) var(--espacio-5);
+  padding: var(--espacio-3) var(--espacio-3) var(--espacio-3) var(--espacio-4);
   background: var(--superficie-elevada);
   color: var(--texto);
-  border: var(--grosor-fino) solid var(--borde-control);
-  border-left: var(--grosor-marca) solid var(--info-borde);
+  border: var(--grosor-fino) solid var(--info-borde);
   border-radius: var(--radio);
   box-shadow: var(--sombra-1);
   font-size: var(--letra-pequena);
   animation: entrar var(--mov) var(--curva);
 }
 
+/* El tono va en el icono (IconoTono, aviso.tsx) y en el borde completo. */
+.aviso-temporal .aviso-icono {
+  color: var(--info);
+}
+
 .aviso-temporal-error {
-  border-left-color: var(--peligro-borde);
+  border-color: var(--peligro-borde);
+}
+
+.aviso-temporal-error .aviso-icono {
+  color: var(--peligro);
 }
 
 .aviso-temporal p,

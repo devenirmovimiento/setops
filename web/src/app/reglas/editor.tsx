@@ -66,7 +66,7 @@ export function EditorRegla({
   const pideDias = tipo === "dias_en_fase" || tipo === "fecha";
 
   return (
-    <form action={accionGuardar} className="formulario-cultivo editor-regla" data-formulario="regla">
+    <form action={accionGuardar} className="formulario-cultivo pila hueco-4 editor-regla" data-formulario="regla">
       {id !== undefined ? <input type="hidden" name="id" value={id} /> : null}
       <div className="campos">
         <Campo etiqueta="Nombre" className="campo-ancho">

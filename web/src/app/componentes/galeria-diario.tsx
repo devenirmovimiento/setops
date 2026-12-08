@@ -91,7 +91,7 @@ export function GaleriaDiario({ fotos, tramos }: { fotos: FotoVista[]; tramos: T
   return (
     <div className="galeria-diario" data-galeria={fotos.length} ref={caja}>
       {fotos.length > 1 ? (
-        <p className="acciones-fila">
+        <p className="fila hueco-2">
           <Boton
             type="button"
             variante="secundario"
@@ -277,11 +277,11 @@ export function VisorFotos({
       data-visor
       data-indice={indice}
     >
-      <div className="visor-barra">
+      <div className="visor-barra fila fila-extremos">
         <p className="visor-posicion" aria-live="polite" data-posicion>
           Foto {indice + 1} de {total} · día {f.dia}
         </p>
-        <div className="visor-botones">
+        <div className="visor-botones fila">
           <Boton
             type="button"
             variante="secundario"

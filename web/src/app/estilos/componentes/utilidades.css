@@ -1,0 +1,112 @@
+/* 4. Componentes · Utilidades de composición: pila, fila, rejilla y lista sin viñetas, con
+   los huecos de la escala. Es la primera hoja del bloque a propósito: una utilidad es lo más
+   general, y la regla de un componente con la misma especificidad la puede afinar (un
+   `gap` propio, un `align-items`) sin pelearse con ella. Se combinan en el marcado
+   (`className="lista-limpia pila hueco-2"`) en vez de repetir sus declaraciones en una
+   regla con nombre propio. Se enseñan en el catálogo (/sistema/componentes/composicion). */
+
+/* Pila: uno debajo de otro, con hueco. */
+.pila {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+/* Fila: uno al lado de otro, centrados, y que bajen a la siguiente si no caben. */
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+/* En una fila (etiqueta, campo y botón), el campo se lleva el sitio que sobra. */
+.fila > input,
+.fila > select {
+  flex: 1;
+  min-width: 14rem;
+}
+
+/* Fila con un extremo a cada lado (título y acciones). */
+.fila-extremos {
+  justify-content: space-between;
+}
+
+/* Fila que no baja a la siguiente línea (un campo con su unidad, una leyenda). */
+.fila-continua {
+  flex-wrap: nowrap;
+}
+
+/* Fila alineada por la línea de base del texto, no por el centro. */
+.alinear-base {
+  align-items: baseline;
+}
+
+/* Rejilla: tantas columnas como quepan, ninguna más estrecha que 16rem (o 26rem, ancha). */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--espacio-5);
+}
+
+.rejilla-ancha {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+}
+
+/* Lista sin viñetas ni sangría. */
+.lista-limpia {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Huecos de la escala, para cualquiera de las de arriba. */
+.hueco-1 {
+  gap: var(--espacio-1);
+}
+
+.hueco-2 {
+  gap: var(--espacio-2);
+}
+
+.hueco-3 {
+  gap: var(--espacio-3);
+}
+
+.hueco-4 {
+  gap: var(--espacio-4);
+}
+
+.hueco-5 {
+  gap: var(--espacio-5);
+}
+
+.hueco-6 {
+  gap: var(--espacio-6);
+}
+
+/* Hoja para imprimir (el armado de una caja, el informe de un cultivo): al imprimir sale solo
+   ella, en claro y sin la barra ni el resto de la página. */
+@media print {
+  html:has(.hoja-impresion) {
+    color-scheme: light;
+  }
+
+  html:has(.hoja-impresion),
+  body:has(.hoja-impresion) {
+    display: block;
+    background: var(--etiqueta-papel);
+    color: var(--etiqueta-tinta);
+  }
+
+  body:has(.hoja-impresion) > :not(main),
+  body:has(.hoja-impresion) main > :not(.hoja-impresion) {
+    display: none;
+  }
+
+  body:has(.hoja-impresion) main {
+    display: block;
+    padding: 0;
+    margin: 0;
+    max-width: none;
+  }
+}

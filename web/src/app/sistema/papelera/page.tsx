@@ -13,6 +13,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { borrarDefinitivamente, recuperar } from "./acciones";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 
 // Lo que hay en la papelera cambia con cada borrado.
 export const dynamic = "force-dynamic";
@@ -46,8 +47,8 @@ function Fila({
 }) {
   const quedan = diasQueQuedan(borrada_en, ahora_s);
   return (
-    <li className="papelera-fila" data-papelera={`${tipo}-${id}`}>
-      <div className="papelera-cuerpo">
+    <Tarjeta como="li" className="papelera-fila" data-papelera={`${tipo}-${id}`}>
+      <div className="papelera-cuerpo pila hueco-1">
         <p className="papelera-titulo">{titulo}</p>
         <p className="meta">{detalle}</p>
         <p className="meta" data-papelera-plazo>
@@ -74,7 +75,7 @@ function Fila({
           aviso={`${pierde} No se puede deshacer.`}
         />
       </div>
-    </li>
+    </Tarjeta>
   );
 }
 
@@ -82,7 +83,7 @@ function Grupo({ tipo, cuantas, children }: { tipo: TipoPapelera; cuantas: numbe
   if (cuantas === 0) return null;
   return (
     <Seccion id={tipo} data-papelera-grupo={tipo} titulo={<>{TITULOS_PAPELERA[tipo]} <span className="meta">({cuantas})</span></>}>
-      <ul className="papelera-lista">{children}</ul>
+      <ul className="papelera-lista lista-limpia pila">{children}</ul>
     </Seccion>
   );
 }

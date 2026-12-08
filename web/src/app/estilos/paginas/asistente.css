@@ -91,9 +91,6 @@
   gap: var(--espacio-4);
   align-items: flex-start;
   padding: var(--espacio-4);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-  background: var(--superficie-papel);
   cursor: pointer;
 }
 

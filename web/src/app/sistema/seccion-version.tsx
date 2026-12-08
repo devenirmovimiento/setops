@@ -17,15 +17,16 @@ import { EnLinea } from "@/app/componentes/en-linea";
 import { FormularioVersion } from "@/app/componentes/version-web";
 import { actualizarWeb, comprobarVersionesAhora, descargarFirmwareDeRelease, volverAVersionAnterior } from "./acciones-version";
 import { Seccion } from "@/app/componentes/compartidos";
+import { Plegable } from "@/app/componentes/plegable";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 
 const cuando = (t_s: number) => `${fechaHoraFormulario(t_s, zonaHoraria()).replace("T", " ")} (hace ${haceCuanto(t_s, Date.now())})`;
 
 function UltimaOperacionTexto({ u }: { u: UltimaOperacion }) {
   const registro = u.registro?.trim() ? (
-    <details className="registro-actualizacion">
-      <summary>Últimas líneas del registro</summary>
+    <Plegable className="registro-actualizacion" resumen="Últimas líneas del registro">
       <pre>{u.registro}</pre>
-    </details>
+    </Plegable>
   ) : null;
   switch (u.estado) {
     case "en_curso":
@@ -146,7 +147,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
           ) : null}
           <FormularioVersion accion={comprobarVersionesAhora} etiqueta="Comprobar ahora" esperando="Preguntando a GitHub…" nombre="comprobar" />
           {nueva ? (
-            <div className="version-nueva" data-version-nueva={nueva.version}>
+            <Tarjeta className="version-nueva" data-version-nueva={nueva.version}>
               <h3>Versión {nueva.version} disponible</h3>
               {cambios.length > 0 ? (
                 <ul>
@@ -190,7 +191,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
                   )}
                 </p>
               ) : null}
-            </div>
+            </Tarjeta>
           ) : v.web ? (
             <p className="meta" data-al-dia>
               Estás en la última versión publicada ({v.web.version}).

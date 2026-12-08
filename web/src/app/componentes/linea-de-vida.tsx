@@ -38,6 +38,7 @@ import {
   type TipoHito,
 } from "@/lib/linea-de-vida";
 import { ZoomLineaDeVida } from "./zoom-linea-de-vida";
+import { Plegable } from "./plegable";
 
 const SIMBOLO_HITO: Record<TipoHito, string> = { cosecha: "◆", incidencia: "▲", nota: "●" };
 const SIMBOLO_TAREA: Record<TareaVida["estado"], string> = { hecha: "✓", pendiente: "○", vencida: "!" };
@@ -320,14 +321,14 @@ export function LineaDeVidaCultivo({
       {compacta ? null : (
         <>
           <ul className="lv-leyenda" aria-label="Cómo se lee">
-            <li>
+            <li className="fila fila-continua hueco-2">
               <span className="lv-muestra lv-tramo lv-fase" data-momento="pasada" data-par="true" aria-hidden="true" /> fase ya vivida
             </li>
-            <li>
+            <li className="fila fila-continua hueco-2">
               <span className="lv-muestra lv-tramo lv-fase" data-momento="programada" aria-hidden="true" /> programada (trazo discontinuo)
             </li>
             {CARRILES.map(({ tipo, titulo }) => (
-              <li key={tipo}>
+              <li key={tipo} className="fila fila-continua hueco-2">
                 <span className="lv-hito lv-muestra-hito" data-tipo={tipo} aria-hidden="true">
                   {SIMBOLO_HITO[tipo]}
                 </span>{" "}
@@ -335,20 +336,20 @@ export function LineaDeVidaCultivo({
               </li>
             ))}
             {linea.tareas.length > 0 ? (
-              <li>
+              <li className="fila fila-continua hueco-2">
                 <span aria-hidden="true">✓ ○ !</span> tarea hecha, pendiente y vencida
               </li>
             ) : null}
             {linea.conClima
               ? (Object.keys(NIVELES_CLIMA) as NivelClima[]).map((n) => (
-                  <li key={n}>
+                  <li key={n} className="fila fila-continua hueco-2">
                     <span className="lv-muestra lv-celda" data-nivel={n} style={{ "--pct": n === "bien" ? 100 : n === "regular" ? 70 : n === "mal" ? 35 : 0 } as CSSProperties} aria-hidden="true" />{" "}
                     {NIVELES_CLIMA[n]}
                   </li>
                 ))
               : null}
             {linea.hoy_s !== null ? (
-              <li>
+              <li className="fila fila-continua hueco-2">
                 <span className="lv-muestra lv-muestra-hoy" aria-hidden="true" /> hoy
               </li>
             ) : null}
@@ -396,8 +397,7 @@ export function TablaVida({ linea, zona }: { linea: LineaDeVida; zona: string })
     f.estado === "programada" ? `${f.nombre} (programada)` : f.estado === "prevista" ? `${f.nombre} (sigue)` : f.nombre;
   const entradas = (x: DiaVida): (HitoVida | TareaVida)[] => [...x.hitos, ...x.tareas];
   return (
-    <details className="tabla-grafica tabla-vida" data-tabla-vida>
-      <summary>Ver la línea de vida como tabla, día a día</summary>
+    <Plegable className="tabla-grafica tabla-vida" data-tabla-vida resumen="Ver la línea de vida como tabla, día a día">
       <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={`Tabla cronológica de ${linea.nombre}`}>
         <table>
           <caption>
@@ -451,7 +451,7 @@ export function TablaVida({ linea, zona }: { linea: LineaDeVida; zona: string })
                     {entradas(x).length === 0 ? (
                       "—"
                     ) : (
-                      <ul className="lv-lista">
+                      <ul className="lv-lista lista-limpia">
                         {entradas(x).map((e) => (
                           <li key={`${"tipo" in e ? "a" : "t"}${e.id}`}>
                             <Link href={e.href}>{e.etiqueta}</Link>
@@ -471,6 +471,6 @@ export function TablaVida({ linea, zona }: { linea: LineaDeVida; zona: string })
           </tbody>
         </table>
       </div>
-    </details>
+    </Plegable>
   );
 }

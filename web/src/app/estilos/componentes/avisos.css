@@ -1,5 +1,7 @@
-/* 4. Componentes · Avisos de una estación (`.avisos`), alertas (`.alertas`) y aviso de versión nueva. */
+/* 4. Componentes · Lista de avisos (`ListaAvisos`: avisos de una estación, alertas, mantenimiento) y la sección «Versión». */
 
+/* Lista de avisos (ListaAvisos, aviso.tsx): avisos de una estación, alertas activas,
+   mantenimiento vencido. Cada uno es un Aviso, más compacto que uno suelto. */
 .avisos {
   list-style: none;
   padding: 0;
@@ -9,75 +11,23 @@
   font-size: var(--letra-pequena);
 }
 
-.avisos li {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-radius: var(--radio-pequeno);
+.avisos > .aviso {
+  max-width: none;
   padding: var(--espacio-2) var(--espacio-3);
-}
-
-.avisos li a {
-  color: inherit;
-}
-
-.avisos li.grave {
-  background: var(--peligro-fondo);
-  color: var(--peligro);
-  font-weight: var(--peso-medio);
-}
-
-.alertas {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
   gap: var(--espacio-2);
-  font-size: var(--letra-pequena);
 }
 
-.alertas li {
-  display: grid;
-  gap: var(--espacio-1);
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-left: var(--grosor-marca) solid var(--aviso-borde);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-3);
+.avisos > .aviso .aviso-icono {
+  width: 1rem;
+  height: 1rem;
 }
 
-.alertas li.grave {
-  background: var(--peligro-fondo);
-  color: var(--peligro);
-  border-left-color: var(--peligro-borde);
-}
-
-/* Versión nueva de la web: el aviso de arriba (aviso-version.tsx), como el de novedades, y
-   las piezas de la sección «Versión» de /sistema (seccion-version.tsx, version-web.tsx). */
-
-.aviso-version {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-3);
-  margin-bottom: var(--espacio-5);
-  padding: var(--espacio-3) var(--espacio-4);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-left: var(--grosor-marca) solid var(--info-borde);
-  border-radius: var(--radio-pequeno);
-  background: var(--superficie-papel);
-  font-size: var(--letra-pequena);
-}
-
-.aviso-version form {
-  display: contents;
-}
+/* Versión nueva de la web: las piezas de la sección «Versión» de /sistema
+   (seccion-version.tsx, version-web.tsx). El aviso de arriba (aviso-version.tsx) es un Aviso. */
 
 .version-nueva {
   margin-block: var(--espacio-4);
   padding: var(--espacio-3) var(--espacio-4);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio-pequeno);
-  background: var(--superficie-papel);
 }
 
 .version-nueva h3 {
@@ -92,17 +42,7 @@
 }
 
 .espera-actualizacion {
-  margin: 0;
-  padding: var(--espacio-2) var(--espacio-3);
-  border-radius: var(--radio-pequeno);
-  background: var(--aviso-fondo);
-  color: var(--aviso);
   font-size: var(--letra-pequena);
-}
-
-.espera-actualizacion.lista {
-  background: var(--exito-fondo);
-  color: var(--exito);
 }
 
 .registro-actualizacion pre {

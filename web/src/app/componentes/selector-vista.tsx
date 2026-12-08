@@ -31,7 +31,7 @@ export function SelectorVista({ vistas, actual, volverInicial }: { vistas: reado
       <label htmlFor={id} className="selector-vista-etiqueta">
         Vista
       </label>
-      <div className="selector-vista-fila">
+      <div className="selector-vista-fila fila fila-continua hueco-2">
         <select
           id={id}
           name="id"

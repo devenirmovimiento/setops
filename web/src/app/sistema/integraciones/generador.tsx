@@ -31,7 +31,7 @@ function BloqueGenerado({ titulo, archivo, texto, children }: { titulo: string; 
   };
   return (
     <div className="integracion-bloque" data-bloque-generado={archivo}>
-      <div className="integracion-cabecera">
+      <div className="integracion-cabecera fila fila-extremos">
         <h3 id={id}>{titulo}</h3>
         <div className="fila">
           <Boton

@@ -544,21 +544,21 @@ describe("subsección «Composición»: qué conmuta cada salida (y la potencia 
 
   it("avisa mientras haya salidas sin declarar", () => {
     const html = formulario(renderComposicion({ composicion: declarada({ ventilador: { conmutador: "sin_declarar" }, calentador: { conmutador: "sin_declarar", instalada: false } }) }));
-    expect(html).toMatch(/data-sin-declarar[^>]*>La salida <strong>Ventilador<\/strong> no tiene declarado/);
+    expect(html).toMatch(/data-sin-declarar[^>]*>(?:<svg.*?<\/svg>)?<(?:div|span)[^>]*>La salida <strong>Ventilador<\/strong> no tiene declarado/);
     expect(html).toContain('<option value="sin_declarar" selected="">Sin declarar</option>');
   });
 
   it("aviso grave si el ventilador es un MOSFET con la potencia por debajo del 100 %", () => {
     const ventilador = { conmutador: "mosfet" as const, admite_pwm: true, pwm: true };
     const conPwm = formulario(renderComposicion({ ajustes: { ...AJUSTES_DE_FABRICA, ventilador_potencia_pct: 60 }, composicion: declarada({ ventilador }) }));
-    expect(conPwm).toMatch(/<p[^>]*role="note" data-ventilador-pwm[^>]*>El ventilador está declarado como <strong>MOSFET<\/strong> y recibe PWM de 25 kHz al 60 %/);
+    expect(conPwm).toMatch(/<p[^>]*role="note"[^>]*data-ventilador-pwm[^>]*>(?:<svg.*?<\/svg>)?<(?:div|span)[^>]*>El ventilador está declarado como <strong>MOSFET<\/strong> y recibe PWM de 25 kHz al 60 %/);
     expect(formulario(renderComposicion({ composicion: declarada({ ventilador }) }))).not.toContain("data-ventilador-pwm");
   });
 
   it("la potencia del ventilador se desactiva, con la explicación, si no admite PWM", () => {
     const html = render({ ajustes: { ...AJUSTES_DE_FABRICA, ventilador_potencia_pct: 60 }, composicion: declarada() });
     expect(html).toMatch(/<select id="ajuste-potencia-ventilador" name="ventilador_potencia_pct" disabled=""/);
-    expect(html).toMatch(/data-potencia-sin-pwm[^>]*>La potencia no se puede cambiar: el ventilador está declarado como <strong>relé<\/strong>/);
+    expect(html).toMatch(/data-potencia-sin-pwm[^>]*>(?:<svg.*?<\/svg>)?<(?:div|span)[^>]*>La potencia no se puede cambiar: el ventilador está declarado como <strong>relé<\/strong>/);
     const mosfet = render({ composicion: declarada({ ventilador: { conmutador: "mosfet", admite_pwm: true } }) });
     expect(mosfet).not.toMatch(/<select id="ajuste-potencia-ventilador"[^>]*disabled/);
     expect(mosfet).not.toContain("data-potencia-sin-pwm");

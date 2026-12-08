@@ -8,7 +8,7 @@
   gap: var(--espacio-5);
 }
 
-.galeria-diario > .acciones-fila {
+.galeria-diario > .fila {
   margin: 0;
 }
 
@@ -31,9 +31,6 @@
   display: grid;
   gap: var(--espacio-2);
   padding: var(--espacio-2);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-  background: var(--superficie-papel);
 }
 
 .galeria-foto.elegida {
@@ -108,23 +105,9 @@
   background: var(--superficie-fondo);
 }
 
-.visor-barra {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-3);
-}
-
 .visor-posicion {
   margin: 0;
   font-weight: var(--peso-medio);
-}
-
-.visor-botones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-3);
 }
 
 .visor-figura {
@@ -164,13 +147,8 @@
 
 /* Dos fotos frente a frente. */
 .comparar-fotos {
-  display: grid;
   gap: var(--espacio-4);
   margin-bottom: var(--espacio-6);
-  padding: var(--espacio-5);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-  background: var(--superficie-papel);
 }
 
 .comparar-fotos h3 {
@@ -202,7 +180,8 @@
 }
 
 .comparar-lado img,
-.comparar-capas img {
+.comparar-capas img,
+.fotos-informe img {
   display: block;
   width: 100%;
   height: auto;

@@ -8,17 +8,9 @@
 }
 
 /* La hora de los datos y el enlace a la vista de pared, juntos a la derecha. */
-.acciones-cabecera-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-4);
-}
 
 .panel-cultivos {
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--espacio-6);
 }
 
 .bloque-caja-cuerpo {
@@ -29,8 +21,6 @@
 }
 
 .clima-caja {
-  display: grid;
-  gap: var(--espacio-3);
   min-width: 0;
 }
 
@@ -97,13 +87,6 @@
   border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
-.lista-pasos time {
-  color: var(--texto-secundario);
-  font-size: var(--letra-pequena);
-  font-family: var(--fuente-datos);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Arrastrar un cultivo a otra caja (arrastrar-cultivos.tsx): la tarjeta se puede coger y,
    mientras se arrastra, las cajas con sitio se señalan; sobre la que se va a soltar, más. */
 .cultivo-en-marcha[draggable="true"] {
@@ -122,12 +105,4 @@ body.arrastrando-cultivo [data-soltar-caja][data-plazas-libres="0"] {
 [data-soltar-caja].soltar-aqui {
   outline: var(--grosor-grueso) solid var(--acento);
   background: var(--superficie-hundida);
-}
-
-.resultado-arrastre {
-  margin: 0;
-  padding: var(--espacio-3) var(--espacio-4);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio-pequeno);
-  background: var(--superficie-papel);
 }

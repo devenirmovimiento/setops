@@ -20,9 +20,7 @@
 
 /* Las variantes que necesitan todo el ancho (una tabla de datos), una debajo de otra. */
 .ejemplos-apilados {
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--espacio-6);
 }
 
 /* minmax(0, 1fr): un ejemplo ancho (una tabla, un flujo) no ensancha la página. */
@@ -68,16 +66,6 @@
 
 .tema-muestra[data-tema-muestra="oscuro"] {
   color-scheme: dark;
-}
-
-.muestras-color,
-.muestras-escala,
-.muestras-sombra {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--espacio-3);
 }
 
 .muestras-color li,
@@ -194,8 +182,6 @@
 
 .muestras-otros {
   margin: 0;
-  display: grid;
-  gap: var(--espacio-3);
 }
 
 .muestras-otros dd {
@@ -210,10 +196,4 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   gap: var(--espacio-4);
-}
-
-.muestras-iconos li {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
 }

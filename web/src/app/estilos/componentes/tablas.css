@@ -122,9 +122,6 @@
 .tabla-caja {
   min-width: 0;
   overflow-x: auto;
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
 }
 
 .tabla-caja table {
@@ -216,13 +213,6 @@
   margin: 0;
 }
 
-.tabla-paginas,
-.tabla-tamanos {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-4);
-}
-
 .tabla-pie .inactivo {
   color: var(--texto-tenue);
 }
@@ -232,7 +222,7 @@
   box-shadow: var(--sombra-marca-lateral);
 }
 
-.tabla-cultivos th .insignia {
+.tabla-cultivos th .chip {
   margin-left: var(--espacio-2);
 }
 

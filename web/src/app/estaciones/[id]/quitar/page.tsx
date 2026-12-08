@@ -11,6 +11,7 @@ import { eliminar } from "../../../acciones";
 import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
+import { Aviso } from "@/app/componentes/aviso";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +79,7 @@ export default async function QuitarEstacion({ params }: Parametros) {
           </p>
         )}
 
-        <p className="aviso-borrado">
+        <Aviso tono="peligro" como="p">
           Al quitarla se <strong>borra todo su histórico</strong> (lecturas, eventos, alertas y mantenimientos)
           {cultivos > 0 ? (
             <>
@@ -105,15 +106,15 @@ export default async function QuitarEstacion({ params }: Parametros) {
           </a>{" "}
           o una <a href="/api/copia" download>copia de la base de datos</a>
           {resumen.fotos > 0 ? " (las fotos solo van en la copia)" : ""}.
-        </p>
+        </Aviso>
         {dePaso > 0 ? (
-          <p className="aviso-borrado" data-cultivos-de-paso={dePaso}>
+          <Aviso tono="aviso" como="p" data-cultivos-de-paso={dePaso}>
             {dePaso === 1
               ? "Un cultivo que pasó por esta caja y ahora está en otra se conserva"
               : `${dePaso.toLocaleString("es-ES")} cultivos que pasaron por esta caja y ahora están en otra se conservan`}
             , pero {dePaso === 1 ? "pierde" : "pierden"} el clima del tiempo que {dePaso === 1 ? "estuvo" : "estuvieron"}{" "}
             aquí.
-          </p>
+          </Aviso>
         ) : null}
         <p className="meta">
           La estación sigue funcionando sola. Si sigue anunciándose por mDNS en la red, la web la volverá a dar de

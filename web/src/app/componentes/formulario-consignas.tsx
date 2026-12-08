@@ -30,6 +30,8 @@ import { useBaseEditable } from "./usar-base-editable";
 import { AyudaTermino } from "./ayuda-termino";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { Plegable } from "./plegable";
+import { Aviso } from "./aviso";
 
 /** Lo que necesita el navegador de un perfil (sin nada del servidor). */
 export interface PerfilFormulario {
@@ -251,15 +253,15 @@ export function FormularioConsignas({
 
         {gruposCultivo.map(grupo)}
 
-        <details
+        <Plegable
           className="salvaguardas"
           data-salvaguardas
-          open={salvaguardasAbiertas ?? salvaguardasConAlgo}
+          abierto={salvaguardasAbiertas ?? salvaguardasConAlgo}
           onToggle={(e) => setSalvaguardasAbiertas(e.currentTarget.open)}
-        >
-          <summary>
-            Salvaguardas: tiempos máximos
-            <span className="ayuda">
+          resumen={
+            <>
+              Salvaguardas: tiempos máximos
+              <span className="ayuda">
               {salvaguardasConError
                 ? " · revisa los errores"
                 : salvaguardasCambiadas === 1
@@ -267,10 +269,12 @@ export function FormularioConsignas({
                   : salvaguardasCambiadas > 1
                     ? ` · ${salvaguardasCambiadas} cambios sin aplicar`
                     : " · casi nunca hace falta tocarlas"}
-            </span>
-          </summary>
+              </span>
+            </>
+          }
+        >
           {grupo(grupoSalvaguardas)}
-        </details>
+        </Plegable>
 
         <div className="pendientes-consignas" data-pendientes={pendientes.length}>
           {pendientes.length ? (
@@ -308,22 +312,27 @@ export function FormularioConsignas({
           {campos.filter(esDePerfil).map((c) => (
             <input key={c.ruta} type="hidden" name={c.ruta} value={valores[c.ruta] ?? ""} />
           ))}
-          <details className="variante-noche" data-variante-noche={noche.activa ? "activa" : "desactivada"}>
-            <summary>
-              Variante de noche
-              <span className="ayuda">
-                {noche.activa ? ` · de noche desde las ${noche.noche_desde} hasta las ${noche.dia_desde}` : " · desactivada"}
-              </span>
-            </summary>
+          <Plegable
+            className="variante-noche"
+            data-variante-noche={noche.activa ? "activa" : "desactivada"}
+            resumen={
+              <>
+                Variante de noche
+                <span className="ayuda">
+                  {noche.activa ? ` · de noche desde las ${noche.noche_desde} hasta las ${noche.dia_desde}` : " · desactivada"}
+                </span>
+              </>
+            }
+          >
             <p className="ayuda">
               <AyudaTermino clave="ciclo-dia-noche" /> Otras consignas para la noche, p. ej. unos grados menos para que fructifique mejor. La web pone cada
               juego a su hora (zona horaria de la web) en la caja cuyo cultivo manda, al aplicar el perfil en un cambio
               de fase. Los perfiles predefinidos traen una noche prudente desactivada: márcala y guarda el perfil como
               propio para usarla.
             </p>
-            <p className="aviso-ciclo" data-aviso-ciclo>
+            <Aviso tono="aviso" como="p" data-aviso-ciclo>
               {AVISO_LIMITE_CICLO}
-            </p>
+            </Aviso>
             <label className="casilla">
               <input
                 type="checkbox"
@@ -382,7 +391,7 @@ export function FormularioConsignas({
                 );
               })}
             </div>
-          </details>
+          </Plegable>
           <div className="fila">
             <label htmlFor="nombre_perfil">Guardar como perfil propio</label>
             <input
@@ -404,8 +413,7 @@ export function FormularioConsignas({
         </form>
 
         {propios.length > 0 ? (
-          <details className="perfiles-propios">
-            <summary>Tus perfiles ({propios.length})</summary>
+          <Plegable className="perfiles-propios" resumen={`Tus perfiles (${propios.length})`}>
             <ul>
               {propios.map((p) => (
                 <li key={p.id}>
@@ -431,7 +439,7 @@ export function FormularioConsignas({
                 </li>
               ))}
             </ul>
-          </details>
+          </Plegable>
         ) : (
           <p className="ayuda">Todavía no hay perfiles propios.</p>
         )}

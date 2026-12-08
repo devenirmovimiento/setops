@@ -81,7 +81,8 @@ import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { cargarVista } from "@/lib/vista-activa";
 import { seccionOculta } from "@/lib/vistas-estado";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
-import { Ayuda, Insignia, NoDisponible, Seccion, Vacio, type TonoInsignia } from "../../componentes/compartidos";
+import { Ayuda, NoDisponible, Seccion, Vacio } from "../../componentes/compartidos";
+
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
@@ -100,11 +101,16 @@ import { AutoRefresco } from "../../componentes/auto-refresco";
 import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
 import { ascendencia, avisoHermanos, descendencia, hermanos, opcionesOrigen } from "@/lib/genealogia";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { Chip } from "@/app/componentes/chip";
+import type { TonoChip } from "@/app/componentes/tono";
+import { Plegable } from "@/app/componentes/plegable";
+import { CabeceraTarjeta } from "@/app/componentes/tarjeta";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 
-const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoInsignia> = {
+const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoChip> = {
   pendiente: "aviso",
-  aplicada: "bien",
-  fallida: "grave",
+  aplicada: "exito",
+  fallida: "peligro",
   cancelada: "neutro",
 };
 
@@ -326,7 +332,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       ) : null}
 
       {desdeQr ? (
-        <nav className="acciones-qr" aria-label="Con el bloque delante" data-desde-qr>
+        <nav className="acciones-qr fila" aria-label="Con el bloque delante" data-desde-qr>
           <p className="meta">Con el bloque delante:</p>
           <BotonEnlace href={conQr({})} nativo data-accion-qr="anotar">
             Anotar
@@ -453,7 +459,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               hermanos={linaje.hermanos}
               fecha={fecha}
             />
-            <p className="acciones-fila">
+            <p className="fila hueco-2">
               <BotonEnlace href={`/cultivos/${cultivo.id}/etiqueta`} variante="secundario" tamano="pequeno" data-enlace-etiqueta>
                 Etiqueta con QR
               </BotonEnlace>
@@ -498,13 +504,16 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             </p>
           ) : (
             <div className="como-va-rejilla">
-              <div className="como-va-bloque" data-bloque="caja">
-                <div className="tarjeta-cabecera">
-                  <h3>
-                    Ahora en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
-                  </h3>
-                  {vivoCaja ? <EstadoConexion conexion={vivoCaja.conexion} /> : null}
-                </div>
+              <Tarjeta className="como-va-bloque" data-bloque="caja">
+                <CabeceraTarjeta
+                  nivel={3}
+                  titulo={
+                    <>
+                      Ahora en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+                    </>
+                  }
+                  junto={vivoCaja ? <EstadoConexion conexion={vivoCaja.conexion} /> : null}
+                />
                 <AlertasActivas alertas={alertasCaja} ahora={vivoCaja?.ahora ?? ahora_s * 1000} />
                 {vivoCaja ? <Avisos avisos={vivoCaja.avisos} /> : null}
                 {vivoCaja?.conexion === "conectada" && vivoCaja.vivo.estado ? (
@@ -518,8 +527,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                   <NoDisponible>La estación no responde: no hay datos de ahora.</NoDisponible>
                 )}
                 {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} /> : null}
-              </div>
-              <div className="como-va-bloque" data-bloque="evaluacion">
+              </Tarjeta>
+              <Tarjeta className="como-va-bloque" data-bloque="evaluacion">
                 <h3>Fase</h3>
                 {linea?.actual ? (
                   <div className="fase-en-marcha" data-fase={linea.actual.nombre}>
@@ -583,7 +592,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 {anotaciones.length === 0 ? (
                   <p className="meta">Nada todavía.</p>
                 ) : (
-                  <ul className="ultimas-anotaciones" data-ultimas-anotaciones>
+                  <ul className="ultimas-anotaciones lista-limpia pila" data-ultimas-anotaciones>
                     {anotaciones.slice(0, 3).map((a) => (
                       <li key={a.id}>
                         <span className="meta">
@@ -598,7 +607,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 <p className="meta">
                   <Link href={rutaPaginaCultivo(cultivo.id, "diario")}>Ver el diario</Link>
                 </p>
-              </div>
+              </Tarjeta>
             </div>
           )}
         </Seccion>
@@ -674,9 +683,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                   <time dateTime={new Date(p.cuando * 1000).toISOString()}>
                     {fechaHora.format(new Date(p.cuando * 1000))}
                   </time>
-                  <Insignia tono={TONO_PROGRAMACION[p.estado]} className="gravedad">
+                  <Chip tono={TONO_PROGRAMACION[p.estado]} className="gravedad">
                     {ESTADOS_PROGRAMACION[p.estado]}
-                  </Insignia>
+                  </Chip>
                   <span className="mensaje">
                     {p.fase ? `${p.fase}: ` : ""}
                     {p.perfil_nombre}
@@ -950,7 +959,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       {pintadas.has("caja") ? (
         <Seccion id="caja" data-caja={cultivo.estacion_nombre} titulo="Caja">
           {enCurso ? (
-            <p className="acciones-fila">
+            <p className="fila hueco-2">
               <EnlacePanel ruta={ruta} parametros={parametros} panel="consignas">
                 Consignas de la caja
               </EnlacePanel>
@@ -1050,8 +1059,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
 
       {pintadas.has("editar") ? (
         <Seccion id="editar" titulo="Editar los datos del cultivo" tituloSoloLector>
-          <details className="editar-cultivo">
-            <summary>Editar los datos del cultivo</summary>
+          <Plegable resumen="Editar los datos del cultivo">
             <FormularioCultivo
               valores={{
                 id: cultivo.id,
@@ -1065,7 +1073,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               }}
               origenes={opcionesOrigen(cultivo.id)}
             />
-          </details>
+          </Plegable>
         </Seccion>
       ) : null}
 

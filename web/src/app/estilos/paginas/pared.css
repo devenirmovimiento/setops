@@ -87,36 +87,29 @@ html[data-demo] .pared {
 .pared-sin-conexion {
   flex-basis: 100%;
   order: 1;
+  max-width: none;
   font-size: var(--letra-pared-titulo);
-  background: var(--peligro-fondo);
-  color: var(--peligro);
-  border: var(--grosor-grueso) solid var(--peligro-borde);
+  border-width: var(--grosor-grueso);
   border-radius: var(--radio);
   padding: var(--espacio-5) var(--espacio-6);
 }
 
 /* Lo urgente arriba y grande. */
-.pared-urgente ul {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: var(--espacio-3);
-}
-
-.pared-urgente li {
+/* Lo urgente, en avisos (Aviso) a la medida de la pared: letra grande y a todo lo ancho. */
+.pared-urgente .aviso {
+  max-width: none;
+  padding: var(--espacio-3) var(--espacio-5);
+  border-width: var(--grosor-grueso);
+  border-radius: var(--radio);
   font-size: var(--letra-pared-titulo);
   font-weight: var(--peso-medio);
-  border-radius: var(--radio);
-  padding: var(--espacio-3) var(--espacio-5);
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border: var(--grosor-grueso) solid var(--aviso-borde);
 }
 
-.pared-urgente li.grave {
-  background: var(--peligro-fondo);
-  color: var(--peligro);
-  border-color: var(--peligro-borde);
+/* En la pared el icono de un aviso crece con su letra. */
+.pared-urgente .aviso-icono,
+.pared-sin-conexion .aviso-icono {
+  width: 1em;
+  height: 1em;
 }
 
 /* Sin conexión con la web no se sabe si todo va bien: la franja de «todo en orden» se calla. */
@@ -154,23 +147,12 @@ html[data-demo] .pared {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-5);
-  background: var(--superficie-papel);
   border: var(--grosor-medio) solid var(--borde-sutil);
-  border-radius: var(--radio);
   padding: var(--espacio-5) var(--espacio-6);
-  min-width: 0;
 }
 
 .pared-caja[data-conexion="desconectada"] {
   border-color: var(--peligro-borde);
-}
-
-.pared-caja-cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--espacio-3);
 }
 
 .pared-conexion {
@@ -270,12 +252,6 @@ html[data-demo] .pared {
   gap: var(--espacio-3);
   border-top: var(--grosor-medio) solid var(--borde-sutil);
   padding-top: var(--espacio-5);
-}
-
-.pared-avance {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-4);
 }
 
 .pared-avance progress {

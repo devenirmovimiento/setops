@@ -18,14 +18,6 @@
   margin: 0 0 var(--espacio-6);
 }
 
-.integracion-cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-3);
-}
-
 .integracion-cabecera h3 {
   margin: 0;
   font-size: var(--letra-base);

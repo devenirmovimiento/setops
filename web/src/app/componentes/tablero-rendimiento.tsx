@@ -19,6 +19,7 @@ import {
 } from "@/lib/tablero-rendimiento";
 import { numero } from "./clima-cultivo";
 import { TRAZOS } from "./comparar-cultivos";
+import { Plegable } from "./plegable";
 
 /** «12,5 %», «3,2 oleadas»… con un decimal como mucho. */
 export function decimal(v: number): string {
@@ -210,8 +211,7 @@ export function CurvasCosecha({ curvas }: { curvas: CurvaCosecha[] }) {
           <li key={r}>{r}</li>
         ))}
       </ul>
-      <details className="tabla-grafica">
-        <summary>Ver los datos en una tabla (gramos acumulados)</summary>
+      <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla (gramos acumulados)">
         <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Tabla de la cosecha acumulada">
           <table>
             <caption>Gramos acumulados de cada cultivo el día de cada cosecha (días desde el inicio).</caption>
@@ -238,7 +238,7 @@ export function CurvasCosecha({ curvas }: { curvas: CurvaCosecha[] }) {
             </tbody>
           </table>
         </div>
-      </details>
+      </Plegable>
     </figure>
   );
 }
@@ -315,8 +315,7 @@ export function CosechasApiladas({ datos }: { datos: CosechasEnElTiempo }) {
         {`${gramos(Math.round(total * 10) / 10)} en ${cubos.length} ${datos.periodo === "semana" ? (cubos.length === 1 ? "semana" : "semanas") : cubos.length === 1 ? "mes" : "meses"}, ${conCosecha.length} con cosecha`}
         {mejor ? `; el que más, ${mejor.etiqueta} con ${gramos(mejor.total)}` : ""}.
       </p>
-      <details className="tabla-grafica">
-        <summary>Ver los datos en una tabla</summary>
+      <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla">
         <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={`Tabla de cosechas por ${nombrePeriodo}`}>
           <table>
             <caption>
@@ -347,7 +346,7 @@ export function CosechasApiladas({ datos }: { datos: CosechasEnElTiempo }) {
             </tbody>
           </table>
         </div>
-      </details>
+      </Plegable>
     </figure>
   );
 }

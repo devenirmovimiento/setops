@@ -5,7 +5,9 @@
 import { fechaHora } from "@/lib/grafica";
 import type { Disparo, ResultadoEnsayo } from "@/lib/reglas";
 import { TIPOS_ACCION } from "@/lib/reglas-formato";
-import { Insignia, Vacio } from "../componentes/compartidos";
+import { Vacio } from "../componentes/compartidos";
+import { Chip } from "@/app/componentes/chip";
+
 
 /** Disparos del ensayo que se enseñan uno a uno; del resto, solo cuántos. */
 const DISPAROS_A_LA_VISTA = 30;
@@ -27,7 +29,7 @@ export function ResultadoEnsayoVista({ ensayo, zona }: { ensayo: ResultadoEnsayo
                 : `se habría disparado ${n} veces:`}
       </p>
       {n > 0 ? (
-        <ul className="lista-ensayo">
+        <ul className="lista-ensayo pila hueco-2">
           {ensayo.disparos.slice(0, DISPAROS_A_LA_VISTA).map((d, i) => (
             <li key={`${d.ts}-${i}`}>
               <time dateTime={new Date(d.ts * 1000).toISOString()}>{fechaHora(d.ts, zona)}</time>
@@ -67,10 +69,10 @@ export function TablaDisparos({ disparos, zona }: { disparos: Disparo[]; zona: s
               <td>{d.sujeto}</td>
               <td>{d.valor || "—"}</td>
               <td>
-                <ul className="resultados-disparo">
+                <ul className="resultados-disparo pila hueco-2">
                   {d.resultados.map((r, i) => (
                     <li key={i} data-resultado-accion={r.ok ? "bien" : "mal"}>
-                      <Insignia tono={r.ok ? "bien" : "grave"}>{r.ok ? "Hecho" : "Falló"}</Insignia>
+                      <Chip tono={r.ok ? "exito" : "peligro"}>{r.ok ? "Hecho" : "Falló"}</Chip>
                       {` ${TIPOS_ACCION[r.accion]}: ${r.detalle}`}
                     </li>
                   ))}

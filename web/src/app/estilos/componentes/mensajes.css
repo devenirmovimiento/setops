@@ -1,4 +1,4 @@
-/* 4. Componentes · Textos de apoyo y estados: `.meta`, `.ayuda`, `Vacio`, `NoDisponible`, `Insignia`, `MensajeResultado` y advertencias. */
+/* 4. Componentes · Textos de apoyo y estados: `.meta`, `.ayuda`, `Vacio`, `NoDisponible`, `Chip` (insignias), `Aviso` y `MensajeResultado`. */
 
 .refresco,
 .meta,
@@ -39,16 +39,20 @@
   padding: var(--espacio-3) var(--espacio-4);
 }
 
-/* Lo que no se puede usar ahora, con el porqué (NoDisponible). */
+/* Lo que no se puede usar ahora, con el porqué (NoDisponible): gris y hundido, con borde
+   completo; no es un aviso, así que no lleva icono. */
 .no-disponible {
   color: var(--texto-secundario);
   max-width: var(--ancho-lectura);
-  border-left: var(--grosor-marca) solid var(--borde-control);
-  padding: var(--espacio-1) var(--espacio-4);
+  background: var(--superficie-hundida);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio-pequeno);
+  padding: var(--espacio-2) var(--espacio-4);
 }
 
-/* Insignia de estado (Insignia): píldora con texto, el color solo refuerza. */
-.insignia {
+/* Insignia de estado (Chip, chip.tsx): píldora con texto, el color solo refuerza. Un tono
+   por estado (tono.ts): éxito, aviso, peligro, información y neutro. */
+.chip {
   display: inline-block;
   border: var(--grosor-fino) solid currentColor;
   border-radius: var(--radio-pildora);
@@ -61,73 +65,144 @@
   white-space: nowrap;
 }
 
-.insignia-bien {
+.chip-exito {
   background: var(--exito-fondo);
   color: var(--exito);
 }
 
-.insignia-aviso {
+.chip-aviso {
   background: var(--aviso-fondo);
   color: var(--aviso);
 }
 
-.insignia-grave {
+.chip-peligro {
   background: var(--peligro-fondo);
   color: var(--peligro);
 }
 
-.insignia-neutro {
+.chip-info {
+  background: var(--info-fondo);
+  color: var(--info);
+}
+
+.chip-neutro {
   background: var(--superficie-hundida);
   color: var(--texto-secundario);
 }
 
-/* Resultado de una acción (MensajeResultado): bien en verde, mal en rojo, con borde a la
-   izquierda además del fondo. */
-.resultado {
-  border-radius: var(--radio-pequeno);
-  border-left: var(--grosor-marca) solid var(--borde-control);
-  padding: var(--espacio-3) var(--espacio-4);
+/* Aviso (aviso.tsx), y el resultado de una acción (MensajeResultado), que es un aviso de
+   éxito o de peligro. El tono se lee por el icono, el fondo y el borde completo, nunca por
+   un borde lateral solo. En línea: icono y frase. Bloque: título, texto y acciones. */
+.aviso {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--espacio-3);
   max-width: var(--ancho-lectura);
+  margin: 0;
+  padding: var(--espacio-3) var(--espacio-4);
+  border: var(--grosor-fino) solid var(--aviso-borde);
+  border-radius: var(--radio-pequeno);
+  background: var(--aviso-fondo);
+  color: var(--texto);
 }
 
-.resultado p {
+.aviso-sin-icono {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.aviso-icono {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--aviso);
+}
+
+/* El cuerpo es texto corrido (un enlace en medio de la frase sigue en la frase); lo que es
+   un bloque (párrafo, lista, acciones) se separa del anterior. En un aviso en `<p>` el
+   cuerpo es un `<span>`. */
+.aviso-cuerpo {
+  display: block;
+  min-width: 0;
+}
+
+.aviso-cuerpo > :is(p, ul, ol, div, form) {
   margin: 0;
 }
 
+.aviso-cuerpo > * + :is(p, ul, ol, div, form) {
+  margin-top: var(--espacio-2);
+}
+
+.aviso-cuerpo > ul,
+.aviso-cuerpo > ol {
+  padding-left: var(--espacio-6);
+}
+
+.aviso-titulo {
+  display: block;
+  font-weight: var(--peso-medio);
+}
+
+/* Un aviso arriba del contenido de la página (versión nueva, novedades). */
+.aviso-de-pagina {
+  margin-bottom: var(--espacio-5);
+}
+
+/* En línea: la frase y sus acciones en una fila, que baja si no cabe. */
+.aviso-en-linea {
+  max-width: none;
+  align-items: center;
+}
+
+.aviso-en-linea > .aviso-cuerpo > * {
+  margin: 0;
+}
+
+/* Un formulario de acciones no rompe la fila: sus botones son de ella. */
+.aviso-acciones > form {
+  display: contents;
+}
+
+.aviso a {
+  color: inherit;
+}
+
+.aviso-info {
+  background: var(--info-fondo);
+  border-color: var(--info-borde);
+}
+
+.aviso-info .aviso-icono {
+  color: var(--info);
+}
+
+.aviso-exito {
+  background: var(--exito-fondo);
+  border-color: var(--exito-borde);
+}
+
+.aviso-exito .aviso-icono {
+  color: var(--exito);
+}
+
+.aviso-peligro {
+  background: var(--peligro-fondo);
+  border-color: var(--peligro-borde);
+}
+
+.aviso-peligro .aviso-icono,
+.aviso-peligro .aviso-titulo {
+  color: var(--peligro);
+}
+
 /* El resultado de una acción entra: se nota que ha llegado algo nuevo. */
-.resultado,
+.region-resultado > .aviso,
 .aparece {
   animation: entrar var(--mov) var(--curva);
-}
-
-.resultado-bien {
-  background: var(--exito-fondo);
-  border-left-color: var(--exito-borde);
-}
-
-.resultado-mal {
-  background: var(--peligro-fondo);
-  border-left-color: var(--peligro-borde);
-}
-
-.resultado ul {
-  margin: var(--espacio-2) 0 0;
-  padding-left: var(--espacio-6);
-  color: var(--peligro);
 }
 
 /* Algo que se cuenta y no es un resultado: un perfil cargado en el formulario. */
 .nota-perfil {
   color: var(--info);
   margin: 0;
-}
-
-/* Una advertencia suelta de una página (p. ej. una semana mal escrita en /informes). */
-.advertencia {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-left: var(--grosor-marca) solid var(--aviso-borde);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-4);
-  max-width: var(--ancho-lectura);
 }

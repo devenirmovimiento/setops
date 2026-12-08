@@ -50,8 +50,6 @@
    resaltan a la vez (src/app/placas/esquema-enlazado.tsx). Dentro del SVG el resaltado es
    más grosor (reglas de src/lib/cableado/svg.ts); en la tabla, fondo y contorno. */
 .esquema-enlazado {
-  display: grid;
-  gap: var(--espacio-3);
   min-width: 0;
 }
 
@@ -121,18 +119,6 @@
   color: var(--peligro);
 }
 
-.errores-configurador {
-  padding: var(--espacio-3) var(--espacio-4);
-  border-left: var(--grosor-marca) solid var(--peligro-borde);
-  background: var(--peligro-fondo);
-  border-radius: var(--radio-pequeno);
-  margin-bottom: var(--espacio-4);
-}
-
-.errores-configurador ul {
-  margin: var(--espacio-2) 0 0;
-}
-
 .partir-de-estacion {
   margin-top: var(--espacio-4);
 }
@@ -194,11 +180,7 @@
 }
 
 .aviso-paso {
-  margin: var(--espacio-2) 0 0;
-  padding: var(--espacio-2) var(--espacio-3);
-  border-left: var(--grosor-marca) solid var(--aviso-borde);
-  background: var(--aviso-fondo);
-  border-radius: var(--radio-pequeno);
+  margin-top: var(--espacio-2);
 }
 
 .cables-paso {
@@ -220,29 +202,6 @@
 
 /* Al imprimir: solo la hoja del armado (materiales, esquema, cables y pasos), en claro. */
 @media print {
-  html:has(.hoja-armado) {
-    color-scheme: light;
-  }
-
-  html:has(.hoja-armado),
-  body:has(.hoja-armado) {
-    display: block;
-    background: var(--etiqueta-papel);
-    color: var(--etiqueta-tinta);
-  }
-
-  body:has(.hoja-armado) > :not(main),
-  body:has(.hoja-armado) main > :not(.hoja-armado) {
-    display: none;
-  }
-
-  body:has(.hoja-armado) main {
-    display: block;
-    padding: 0;
-    margin: 0;
-    max-width: none;
-  }
-
   .hoja-armado {
     font-size: var(--letra-pequena);
   }

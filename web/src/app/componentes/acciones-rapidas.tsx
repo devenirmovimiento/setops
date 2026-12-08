@@ -22,6 +22,7 @@ import { MensajeResultado } from "./compartidos";
 import { AyudaTermino } from "./ayuda-termino";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { Tarjeta } from "./tarjeta";
 
 const UN_ANO_S = 365 * 24 * 3600;
 
@@ -204,9 +205,9 @@ export function TareasRapidas({ tareas }: { tareas: TareaRapida[] }) {
       {tareas.length === 0 ? (
         <p className="vacio-rapido">No queda ninguna tarea para hoy ni vencida.</p>
       ) : (
-        <ul className="tareas-rapidas">
+        <ul className="tareas-rapidas lista-limpia pila">
           {tareas.map((t) => (
-            <li key={t.id} data-tarea-rapida={t.id} data-urgencia={t.vencida ? "vencida" : "hoy"}>
+            <Tarjeta como="li" key={t.id} data-tarea-rapida={t.id} data-urgencia={t.vencida ? "vencida" : "hoy"}>
               <div className="texto-tarea-rapida">
                 <strong>{t.titulo}</strong>
                 <span className="meta">
@@ -223,7 +224,7 @@ export function TareasRapidas({ tareas }: { tareas: TareaRapida[] }) {
                   Hecha
                 </Boton>
               </form>
-            </li>
+            </Tarjeta>
           ))}
         </ul>
       )}

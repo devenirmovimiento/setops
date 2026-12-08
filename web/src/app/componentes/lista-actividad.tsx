@@ -186,7 +186,7 @@ export function ListaActividad({
 }) {
   const hora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
   return (
-    <ol className="lista-actividad compacta">
+    <ol className="lista-actividad lista-limpia compacta">
       {entradas.map((e) => (
         <EntradaActividadFila key={e.clave} entrada={e} hora={hora} accion={accion?.(e)} />
       ))}
@@ -202,7 +202,7 @@ export function DiasActividad({ dias, zona, nuevas = false }: { dias: readonly D
       {dias.map((d) => (
         <section key={d.dia} className="dia-actividad" data-dia={d.dia} aria-labelledby={`dia-${nuevas ? "n" : "a"}-${d.dia}`}>
           <h3 id={`dia-${nuevas ? "n" : "a"}-${d.dia}`}>{d.titulo}</h3>
-          <ol className="lista-actividad">
+          <ol className="lista-actividad lista-limpia">
             {d.entradas.map((e) => (
               <EntradaActividadFila key={e.clave} entrada={e} hora={hora} nueva={nuevas} />
             ))}

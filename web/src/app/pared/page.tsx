@@ -20,6 +20,8 @@ import { inicioDelDia, tareasPendientes } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { ParedCliente } from "./pared-cliente";
+import { Tarjeta } from "@/app/componentes/tarjeta";
+import { Aviso } from "@/app/componentes/aviso";
 
 // Lee el estado del recolector y la base de datos en cada visita, como el panel.
 export const dynamic = "force-dynamic";
@@ -124,7 +126,7 @@ function Cultivo({ cultivos, ahora_s, zona }: { cultivos: CultivoConTotales[]; a
         · día {diasTranscurridos(manda.inicio, ahora_s, zona)} del cultivo
       </p>
       {avance !== null ? (
-        <p className="pared-avance">
+        <p className="pared-avance fila fila-continua hueco-4">
           <progress max={100} value={avance} aria-label={`Avance de la fase: ${avance} %`} />
           <span>{avance} %</span>
         </p>
@@ -143,8 +145,8 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
   const { estacion, conexion, estado } = caja;
   const conDatos = conexion === "conectada" && estado !== null;
   return (
-    <section className="pared-caja" data-caja={estacion.nombre} data-conexion={conexion} aria-labelledby={`pared-caja-${estacion.id}`}>
-      <header className="pared-caja-cabecera">
+    <Tarjeta como="section" className="pared-caja" data-caja={estacion.nombre} data-conexion={conexion} aria-labelledby={`pared-caja-${estacion.id}`}>
+      <header className="pared-caja-cabecera fila fila-extremos alinear-base">
         <h2 id={`pared-caja-${estacion.id}`}>{estacion.nombre}</h2>
         <span className={`pared-conexion ${conexion}`}>
           <span aria-hidden="true">{conexion === "conectada" ? "●" : conexion === "desconectada" ? "■" : "○"}</span>{" "}
@@ -162,7 +164,7 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
         </p>
       )}
       <Cultivo cultivos={caja.cultivos} ahora_s={ahora_s} zona={zona} />
-    </section>
+    </Tarjeta>
   );
 }
 
@@ -183,11 +185,11 @@ function Urgente({ urgencias, ultimoDato, zona }: { urgencias: UrgenciaPared[]; 
       <h2 id="pared-urgente" className="solo-lector">
         Lo urgente
       </h2>
-      <ul>
+      <ul className="lista-limpia pila">
         {urgencias.map((u) => (
-          <li key={u.clave} className={u.grave ? "grave" : "aviso"} data-urgencia={u.tipo} data-gravedad={u.grave ? "grave" : "aviso"}>
-            <span aria-hidden="true">{u.grave ? "■" : "▲"}</span> <strong>{u.caja}</strong>: {u.texto}
-          </li>
+          <Aviso key={u.clave} como="li" tono={u.grave ? "peligro" : "aviso"} data-urgencia={u.tipo} data-gravedad={u.grave ? "grave" : "aviso"}>
+            <strong>{u.caja}</strong>: {u.texto}
+          </Aviso>
         ))}
       </ul>
     </section>

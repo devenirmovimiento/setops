@@ -20,6 +20,7 @@ import {
   type MapaCalor as DatosMapa,
 } from "@/lib/patrones";
 import { LecturaMapa } from "./lectura-mapa";
+import { Plegable } from "./plegable";
 
 interface Props {
   /** Único en la página: va en los `id` del resumen. */
@@ -189,8 +190,7 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
         )}
       </p>
       {conDatos ? (
-        <details className="tabla-grafica">
-          <summary>Ver los datos en una tabla (media de cada hora)</summary>
+        <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla (media de cada hora)">
           {/* Desplazable con el teclado: recibe el foco. */}
           <div className="tabla-desplazable tabla-mapa" tabIndex={0} role="region" aria-label={`Tabla de ${titulo}`}>
             <table>
@@ -230,7 +230,7 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
               </tfoot>
             </table>
           </div>
-        </details>
+        </Plegable>
       ) : null}
     </figure>
   );

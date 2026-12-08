@@ -312,7 +312,7 @@ describe("página /recetas", () => {
     duplicarReceta(OLEADAS.id, db);
     const html = await pintar({ editar: "1" });
     // La copia usa el perfil de la gírgola: va con ella, cuya sección se pinta abierta.
-    expect(html).toMatch(/<details[^>]*data-plegable="girgola" open="">/);
+    expect(html).toMatch(/<details(?=[^>]*data-plegable="girgola")[^>]*open=""/);
     expect(html).toMatch(/<section id="girgola" data-especie="Gírgola">[\s\S]*?data-receta="Gírgola por oleadas \(copia\)"/);
     const propia = tarjeta(html, "Gírgola por oleadas (copia)");
     expect(propia).toMatch(/<details[^>]*open="" data-editar-receta="1">/);

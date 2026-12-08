@@ -11,31 +11,12 @@
   list-style: none;
 }
 
-.tarjeta-regla {
-  display: grid;
-  gap: var(--espacio-3);
-  align-content: start;
-  padding: var(--espacio-5);
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-}
-
 .tarjeta-regla[data-activa="0"] {
   border-style: dashed;
 }
 
-.tarjeta-regla p,
-.tarjeta-regla h3 {
+.tarjeta-regla p {
   margin: 0;
-}
-
-.titulo-regla {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-3);
 }
 
 .tarjeta-regla .suave {
@@ -46,8 +27,6 @@
 .acciones-regla,
 .lista-ensayo,
 .resultados-disparo {
-  display: grid;
-  gap: var(--espacio-2);
   margin: 0;
   padding-left: var(--espacio-6);
 }

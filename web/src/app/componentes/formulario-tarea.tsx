@@ -11,6 +11,7 @@ import { crear, type EstadoTarea } from "../tareas/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
+import { Plegable } from "./plegable";
 
 export function FormularioTarea({
   tipo: tipoInicial = "general",
@@ -44,7 +45,7 @@ export function FormularioTarea({
   }
   const sufijo = `${cultivoId ?? "c"}-${estacionId ?? "e"}`;
   return (
-    <form action={accion} className="formulario-cultivo formulario-tarea" data-formulario="tarea">
+    <form action={accion} className="formulario-cultivo pila hueco-4 formulario-tarea" data-formulario="tarea">
       {cultivoId !== undefined ? <input type="hidden" name="cultivo" value={cultivoId} /> : null}
       {cultivoId === undefined && estacionId !== undefined ? <input type="hidden" name="estacion" value={estacionId} /> : null}
       <div className="campos">
@@ -100,7 +101,7 @@ export function FormularioTarea({
           etiqueta="Se repite"
           extra={
             repite ? (
-              <span className="con-unidad aparece">
+              <span className="con-unidad fila fila-continua aparece">
                 <span className="unidad">cada</span>
                 <input
                   name="repetir_dias"
@@ -118,8 +119,7 @@ export function FormularioTarea({
           <input type="checkbox" checked={repite} onChange={(e) => setRepite(e.target.checked)} />
         </CampoCasilla>
       </div>
-      <details className="mas-campos">
-        <summary>Añadir detalle</summary>
+      <Plegable className="pila hueco-4" resumen="Añadir detalle">
         <Campo etiqueta="Detalle">
           <textarea
             id={`detalle-tarea-${sufijo}`}
@@ -129,7 +129,7 @@ export function FormularioTarea({
             placeholder={tipo === "compra" ? "Cantidad, dónde comprarlo, enlace…" : undefined}
           />
         </Campo>
-      </details>
+      </Plegable>
       <div className="fila">
         <Boton type="submit" disabled={enviando}>
           {enviando ? "Apuntando…" : "Apuntar la tarea"}

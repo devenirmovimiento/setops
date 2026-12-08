@@ -24,6 +24,8 @@ import {
 } from "@/lib/actividad";
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
+import { Plegable } from "./plegable";
+import { Aviso, ListaAvisos } from "./aviso";
 
 /** Tono de las barras de cada salida: el de la magnitud que mueve (por su función). */
 const TONO: Partial<Record<FuncionSalida, string>> = { humedad: "hr", extraccion: "co2", recirculacion: "co2", calor: "temp", rellenado: "hr" };
@@ -258,13 +260,13 @@ export function BloqueActividad({
   return (
     <div className="bloque-actividad" data-actividad={id}>
       {r.senales.length > 0 ? (
-        <ul className="avisos senales-actividad" aria-label="Lo que destacar">
+        <ListaAvisos etiqueta="Lo que destacar">
           {r.senales.map((s) => (
-            <li key={`${s.salida}-${s.tipo}-${s.dia ?? ""}`} data-senal={s.tipo} data-salida={s.salida}>
+            <Aviso key={`${s.salida}-${s.tipo}-${s.dia ?? ""}`} como="li" tono="aviso" data-senal={s.tipo} data-salida={s.salida}>
               {s.texto}
-            </li>
+            </Aviso>
           ))}
-        </ul>
+        </ListaAvisos>
       ) : null}
 
       <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={etiqueta}>
@@ -403,8 +405,7 @@ export function BloqueActividad({
       ) : null}
 
       {graficas && !unDia ? (
-        <details className="tabla-grafica">
-          <summary>Ver cada día en una tabla</summary>
+        <Plegable className="tabla-grafica" resumen="Ver cada día en una tabla">
           <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Actividad por día">
             <table>
               <caption>Tiempo encendida y encendidos de cada salida por día{conConsumo ? ", con lo estimado" : ""}.</caption>
@@ -443,7 +444,7 @@ export function BloqueActividad({
               </tbody>
             </table>
           </div>
-        </details>
+        </Plegable>
       ) : null}
     </div>
   );

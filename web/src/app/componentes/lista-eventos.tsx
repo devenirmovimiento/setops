@@ -1,7 +1,8 @@
 import { EVENTOS_POR_PAGINA, type Evento, type GravedadEvento } from "@/lib/eventos";
 import type { EstadoTabla, OpcionesTabla, PaginaTabla } from "@/lib/tabla";
-import { Insignia, type TonoInsignia } from "./compartidos";
 import { Tabla, type ColumnaTabla, type UrlTabla } from "./tabla";
+import { Chip } from "@/app/componentes/chip";
+import type { TonoChip } from "@/app/componentes/tono";
 
 const TEXTO_GRAVEDAD: Record<GravedadEvento, string> = {
   info: "info",
@@ -9,18 +10,18 @@ const TEXTO_GRAVEDAD: Record<GravedadEvento, string> = {
   grave: "grave",
 };
 
-const TONO_GRAVEDAD: Record<GravedadEvento, TonoInsignia> = {
+const TONO_GRAVEDAD: Record<GravedadEvento, TonoChip> = {
   info: "neutro",
   aviso: "aviso",
-  grave: "grave",
+  grave: "peligro",
 };
 
 /** Insignia con la gravedad de un evento. */
 export function InsigniaGravedad({ gravedad }: { gravedad: GravedadEvento }) {
   return (
-    <Insignia tono={TONO_GRAVEDAD[gravedad] ?? "neutro"} className="gravedad">
+    <Chip tono={TONO_GRAVEDAD[gravedad] ?? "neutro"} className="gravedad">
       {TEXTO_GRAVEDAD[gravedad] ?? gravedad}
-    </Insignia>
+    </Chip>
   );
 }
 

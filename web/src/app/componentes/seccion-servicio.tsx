@@ -7,17 +7,18 @@ import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estacion
 import type { Conexion } from "@/lib/recolector";
 import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon, type Vista } from "@/lib/vista";
-import { Insignia } from "./compartidos";
 import { FormularioServicio } from "./formulario-servicio";
 import { Ayuda, NoDisponible, Seccion } from "./compartidos";
+
 import { AyudaTermino } from "./ayuda-termino";
+import { Chip } from "@/app/componentes/chip";
 
 /** Etiqueta «Fuera de servicio» para cabeceras y tarjetas: texto además de color. */
 export function InsigniaFueraDeServicio() {
   return (
-    <Insignia tono="aviso" className="insignia-servicio" data-servicio="fuera">
+    <Chip tono="aviso" className="insignia-servicio" data-servicio="fuera">
       Fuera de servicio
-    </Insignia>
+    </Chip>
   );
 }
 

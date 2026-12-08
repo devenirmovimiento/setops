@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DURACION_AVISO_MS } from "@/lib/aviso-temporal";
 import { Boton } from "./boton";
+import { IconoTono } from "./aviso";
 
 /**
  * Aviso temporal: una frase corta que sale abajo tras una acción («Tarea borrada.») con, si
@@ -68,6 +69,7 @@ export function AvisoTemporal({
       onFocus={() => setParado(true)}
       onBlur={() => setParado(false)}
     >
+      <IconoTono tono={error ? "peligro" : "info"} />
       <p className="aviso-temporal-texto">{texto}</p>
       {children}
       {accionCerrar ? (

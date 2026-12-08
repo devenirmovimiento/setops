@@ -32,6 +32,8 @@ import { guardarDesdeEditor, type EstadoReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
 import { FlechasFlujo } from "./flechas-flujo";
 import { VistaPreviaReceta } from "./vista-previa-receta";
+import { Plegable } from "./plegable";
+import { Aviso } from "./aviso";
 
 const sinSuscripcion = () => () => {};
 
@@ -198,12 +200,12 @@ export function EditorReceta({
         o usa «Unir con otra fase».
       </p>
       {uniendo !== null ? (
-        <p className="aviso-union" role="status">
+        <Aviso tono="info" como="p" role="status">
           Pulsa la fase a la que lleva «{nombreDe(uniendo)}».{" "}
           <Boton type="button" variante="discreto" tamano="pequeno" onClick={() => setUniendo(null)}>
             Cancelar
           </Boton>
-        </p>
+        </Aviso>
       ) : null}
 
       <div
@@ -509,8 +511,7 @@ export function EditorReceta({
         </ul>
       ) : null}
 
-      <details className="vista-previa" open>
-        <summary>Vista previa del calendario</summary>
+      <Plegable className="vista-previa" abierto forma="titulo" resumen="Vista previa del calendario">
         <div className="fila">
           <label htmlFor={campo("previa")}>Empezando el</label>
           <input id={campo("previa")} type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
@@ -520,7 +521,7 @@ export function EditorReceta({
         ) : previa ? (
           <VistaPreviaReceta previa={previa} zona={zona} />
         ) : null}
-      </details>
+      </Plegable>
 
       <div className="fila">
         <Boton type="submit" disabled={enviando || graves.length > 0}>

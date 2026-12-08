@@ -1,33 +1,47 @@
-/* 4. Componentes · Tarjetas (`.tarjeta`), su cabecera y la fila de acciones. */
+/* 4. Componentes · Tarjetas (`Tarjeta`, tarjeta.tsx): la caja de papel, su cabecera, su pie,
+   la variante enlace y las variantes caducada y destacada. */
 
 .tarjeta {
   background: var(--superficie-papel);
   border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  padding: var(--espacio-5) var(--espacio-5);
+  padding: var(--espacio-5);
   display: grid;
   gap: var(--espacio-3);
   align-content: start;
   min-width: 0;
 }
 
-.acciones-fila {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-2);
+/* La misma caja de papel para los marcos que no son una tarjeta (no llevan cabecera ni su
+   relleno): la figura de una gráfica, el marco de una tabla o de una lista, una foto, un nodo
+   del flujo, un indicador. Se declara aquí una vez; su hoja pone solo lo suyo. */
+.grafica,
+.tabla-caja,
+.lista-actividad,
+.eventos,
+.lv-desplazable,
+.galeria-foto,
+.barras-oleadas,
+.nodo-flujo,
+.opcion-asistente,
+.indicadores-rendimiento > div {
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
 }
 
-.tarjeta-cabecera {
-  display: flex;
-  /* Si no cabe en una fila (una insignia larga en el móvil), la insignia baja a la siguiente. */
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
-.tarjeta-cabecera h2 {
+/* La cabecera es una `fila` (utilidades.css): si no cabe (un chip largo en el móvil), lo de
+   al lado baja a la siguiente línea. */
+.tarjeta-cabecera > :is(h1, h2, h3) {
   margin: 0;
   flex: 1;
+}
+
+.tarjeta-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
 }
 
 .tarjeta .meta {
@@ -43,9 +57,49 @@
   text-decoration: underline;
 }
 
-/* Último estado conocido de una estación caída: atenuado sin bajar el contraste del texto. */
-.tarjeta.caducada {
+/* Al pie: los enlaces a un lado y la hora al otro. */
+.tarjeta-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-3) var(--espacio-5);
+}
+
+/* Variante enlace: el enlace del título cubre la tarjeta; lo demás que se pulsa, por encima. */
+.tarjeta-enlace {
+  position: relative;
+}
+
+.tarjeta-enlace .tarjeta-cabecera a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.tarjeta-enlace:hover {
+  border-color: var(--borde-control);
+}
+
+.tarjeta-enlace :is(a, button, input, select, textarea, summary):not(.tarjeta-cabecera a) {
+  position: relative;
+  z-index: var(--capa-resalte);
+}
+
+/* Último estado conocido de algo que ya no responde: atenuado sin bajar el contraste del texto. */
+.tarjeta-caducada {
   background: var(--superficie-hundida);
   border-style: dashed;
   border-color: var(--borde-control);
+}
+
+/* Lo que está en curso (el cultivo de una caja): borde del acento. */
+.tarjeta-destacada {
+  border-color: var(--acento);
+}
+
+/* Lo que pide atención (un mantenimiento vencido): borde del aviso; el porqué va en el texto. */
+.tarjeta-aviso {
+  border-color: var(--aviso-borde);
 }

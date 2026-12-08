@@ -15,7 +15,7 @@ export function CatalogoIconos() {
     >
       <ul className="muestras-iconos">
         {ICONOS_NAV.map((clave) => (
-          <li key={clave}>
+          <li key={clave} className="fila fila-continua">
             <IconoNav entrada={clave} />
             <code>{clave}</code>
           </li>

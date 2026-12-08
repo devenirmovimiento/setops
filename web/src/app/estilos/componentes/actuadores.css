@@ -1,12 +1,6 @@
-/* 4. Componentes · Actuadores (`.actuadores`) y fallos de sensores (`.fallos`). */
+/* 4. Componentes · Actuadores (`.actuadores`, una `lista-limpia pila`). */
 
-.actuadores,
-.fallos {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: var(--espacio-2);
+.actuadores {
   font-size: var(--letra-pequena);
 }
 
@@ -43,11 +37,4 @@
 /* Parada a propósito (pausa, fuera de servicio, entre repeticiones de una prueba). */
 .actuador.detenido .detalle {
   font-style: italic;
-}
-
-.fallos li {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-2) var(--espacio-3);
 }

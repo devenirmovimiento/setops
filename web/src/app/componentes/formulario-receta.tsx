@@ -13,6 +13,7 @@ import { useActionState } from "react";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { guardar, type EstadoReceta, type TareaEscrita, type TransicionEscrita, type ValoresReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
+import { Plegable } from "./plegable";
 
 const TAREA_VACIA: TareaEscrita = { titulo: "", tipo: "cultivo", dia: "", repetir: "" };
 const TRANSICION_VACIA: TransicionEscrita = { desde: "", a: "", condicion: "dias", hito_tipo: "", hito_marca: "", vueltas: "", nombre: "" };
@@ -46,7 +47,7 @@ export function FormularioReceta({
   const sufijo = id === undefined ? "alta" : `edicion-${id}`;
   const campo = (nombre: string) => `${nombre}-receta-${sufijo}`;
   return (
-    <form action={accion} className="formulario-cultivo formulario-receta" key={estado?.marca ?? 0}>
+    <form action={accion} className="formulario-cultivo pila hueco-4 formulario-receta" key={estado?.marca ?? 0}>
       {id === undefined ? null : <input type="hidden" name="id" value={id} />}
       <div className="campos">
         <Campo etiqueta="Nombre">
@@ -168,10 +169,13 @@ function TareasDeLaFase({
   const escritas = tareas.filter((t) => t.titulo.trim()).length;
   const ayuda = campo(`fase-${fase}-tareas-ayuda`);
   return (
-    <details className="tareas-fase" open={escritas > 0} data-tareas-fase={fase}>
-      <summary>
-        Tareas al entrar en la fase{escritas > 0 ? ` (${escritas})` : ""}
-      </summary>
+    <Plegable
+      className="tareas-fase"
+      forma="titulo"
+      abierto={escritas > 0}
+      data-tareas-fase={fase}
+      resumen={`Tareas al entrar en la fase${escritas > 0 ? ` (${escritas})` : ""}`}
+    >
       <p className="ayuda" id={ayuda}>
         Se crean solas, ligadas al cultivo, cuando entra en esta fase. El día cuenta desde el inicio de la fase (0 = el
         mismo día) y tiene que caer dentro de ella. Deja en blanco el título de las que sobren.
@@ -232,7 +236,7 @@ function TareasDeLaFase({
           </div>
         );
       })}
-    </details>
+    </Plegable>
   );
 }
 
@@ -256,8 +260,13 @@ function Transiciones({
   const escritas = valores.filter((t) => t.desde || t.a).length;
   const ayuda = campo("transiciones-ayuda");
   return (
-    <details className="transiciones-receta" open={escritas > 0} data-transiciones-receta>
-      <summary>Transiciones: ramas y vueltas{escritas > 0 ? ` (${escritas})` : ""}</summary>
+    <Plegable
+      className="transiciones-receta"
+      forma="titulo"
+      abierto={escritas > 0}
+      data-transiciones-receta
+      resumen={`Transiciones: ramas y vueltas${escritas > 0 ? ` (${escritas})` : ""}`}
+    >
       <p className="ayuda" id={ayuda}>
         Para una receta que no es una lista: cada fila une dos fases. «Por días» pasa al acabar la fase de la que sale
         (que necesita duración); «A mano», cuando alguien la pase (un botón en el cultivo); «Al anotar», al anotar en el
@@ -339,6 +348,6 @@ function Transiciones({
           </div>
         );
       })}
-    </details>
+    </Plegable>
   );
 }

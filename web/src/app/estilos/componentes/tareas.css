@@ -1,14 +1,8 @@
 /* 4. Componentes · Lista de tareas (`tareas.tsx`): la tarea, marcarla hecha y lo que se despliega para apuntar una. */
 
 /* Tareas (tareas.tsx): cada una con su círculo para marcarla hecha, lo que es y, a la
-   derecha, posponer y borrar. El borde izquierdo dice cuándo toca. */
-.lista-tareas {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--espacio-3);
-}
+   derecha, posponer y borrar. Lo vencido y lo de hoy llevan el borde de su tono, y la fecha
+   en negrita y del mismo color. */
 
 .tarea {
   display: grid;
@@ -19,14 +13,13 @@
   padding: var(--espacio-4) var(--espacio-5);
   background: var(--superficie-papel);
   border: var(--grosor-fino) solid var(--borde-sutil);
-  border-left: var(--grosor-marca) solid var(--borde-control);
   border-radius: var(--radio-pequeno);
   animation: entrar var(--mov) var(--curva);
   transition: border-color var(--mov) var(--curva);
 }
 
 .tarea[data-urgencia="vencida"] {
-  border-left-color: var(--peligro-borde);
+  border-color: var(--peligro-borde);
 }
 
 .tarea[data-urgencia="vencida"] .tarea-vence {
@@ -35,16 +28,12 @@
 }
 
 .tarea[data-urgencia="hoy"] {
-  border-left-color: var(--aviso-borde);
+  border-color: var(--aviso-borde);
 }
 
 .tarea[data-urgencia="hoy"] .tarea-vence {
   color: var(--aviso);
   font-weight: var(--peso-fuerte);
-}
-
-.tarea[data-urgencia="proxima"] {
-  border-left-color: var(--acento);
 }
 
 .tarea[data-urgencia="hecha"] .tarea-titulo {
@@ -58,8 +47,6 @@
 }
 
 .tarea-cuerpo {
-  display: grid;
-  gap: var(--espacio-1);
   min-width: 0;
 }
 
@@ -104,26 +91,6 @@
   border-color: var(--acento);
   background: var(--acento-fondo);
   color: var(--acento);
-}
-
-.nueva-tarea,
-.tareas-hechas,
-.mas-campos {
-  display: grid;
-  gap: var(--espacio-4);
-}
-
-.nueva-tarea summary,
-.tareas-hechas summary,
-.mas-campos summary {
-  cursor: pointer;
-  color: var(--enlace);
-}
-
-.tareas-hechas[open] summary,
-.nueva-tarea[open] summary,
-.mas-campos[open] summary {
-  margin-bottom: var(--espacio-4);
 }
 
 .formulario-tarea .campo-ancho {

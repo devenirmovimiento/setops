@@ -4,6 +4,7 @@ import { EstadoConexion } from "@/app/componentes/avisos";
 import { InsigniaFueraDeServicio } from "@/app/componentes/seccion-servicio";
 import { AHORA_S, DIA_S, PUNTOS } from "../datos";
 import { Ejemplo, Pieza } from "../pieza";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 
 /** Las consignas de la caja de ejemplo. */
 const CONSIGNAS: Consignas = {
@@ -88,13 +89,9 @@ export function CatalogoEstadoEstacion() {
             </>
           }
         >
-          <div className="tarjeta">
-            <div className="tarjeta-cabecera">
-              <h3>caja1</h3>
-              <EstadoConexion conexion="conectada" />
-            </div>
+          <Tarjeta titulo="caja1" nivel={3} junto={<EstadoConexion conexion="conectada" />}>
             <TarjetaEstado estado={ESTADO} consignas={CONSIGNAS} historico={HISTORICO} vista="diario" />
-          </div>
+          </Tarjeta>
         </Ejemplo>
         <Ejemplo
           nombre={
@@ -103,23 +100,19 @@ export function CatalogoEstadoEstacion() {
             </>
           }
         >
-          <div className="tarjeta">
+          <Tarjeta>
             <TarjetaEstado estado={ESTADO} consignas={CONSIGNAS} vista="profundo" />
-          </div>
+          </Tarjeta>
         </Ejemplo>
         <Ejemplo nombre="Fuera de servicio: no se compara con ninguna consigna">
-          <div className="tarjeta">
-            <div className="tarjeta-cabecera">
-              <h3>caja2</h3>
-              <InsigniaFueraDeServicio />
-            </div>
+          <Tarjeta titulo="caja2" nivel={3} junto={<InsigniaFueraDeServicio />}>
             <TarjetaEstado estado={FUERA} consignas={CONSIGNAS} vista="diario" />
-          </div>
+          </Tarjeta>
         </Ejemplo>
         <Ejemplo nombre="En pausa de mantenimiento">
-          <div className="tarjeta">
+          <Tarjeta>
             <TarjetaEstado estado={PAUSA} consignas={CONSIGNAS} vista="diario" />
-          </div>
+          </Tarjeta>
         </Ejemplo>
       </div>
     </Pieza>

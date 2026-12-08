@@ -1,0 +1,59 @@
+/* 4. Componentes · Plegables (`Plegable`, plegable.tsx): todo `<details>` de la web, y la
+   sección plegada (`SeccionPlegable`, seccion-plegable.tsx), que es uno de ellos. */
+
+/* Forma «enlace», la de siempre: el resumen se lee como un enlace (base.css). Abierto, deja
+   aire entre el resumen y lo de dentro. */
+.plegable[open] > summary {
+  margin-bottom: var(--espacio-3);
+}
+
+/* Forma «titulo»: el resumen en negrita, del color del texto. */
+.plegable-titulo > summary {
+  color: var(--texto);
+  font-weight: var(--peso-medio);
+}
+
+/* Forma «discreto»: pequeño y gris, para lo que casi nadie necesita. */
+.plegable-discreto > summary {
+  color: var(--texto-secundario);
+  font-size: var(--letra-pequena);
+}
+
+/* Sección plegada: el resumen lleva el título de la sección como <h2>. Dentro va la sección
+   entera; su propio título no se repite (como en el panel derecho), pero sus acciones sí. */
+.seccion-plegable {
+  margin-top: var(--espacio-5);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+  padding-top: var(--espacio-3);
+}
+
+.seccion-plegable > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-2) var(--espacio-4);
+}
+
+/* El triángulo del <summary> se pierde al ponerle display: flex: se dibuja aquí. */
+.seccion-plegable > summary::before {
+  content: "▸";
+  color: var(--acento);
+}
+
+.seccion-plegable[open] > summary::before {
+  content: "▾";
+}
+
+.seccion-plegable > summary::-webkit-details-marker {
+  display: none;
+}
+
+.seccion-plegable .titulo-plegable {
+  display: inline;
+  margin: 0;
+}
+
+.seccion-plegable > section > h2,
+.seccion-plegable > section > .titulo-seccion > h2 {
+  display: none;
+}

@@ -21,6 +21,7 @@ import { FormularioTarea } from "../componentes/formulario-tarea";
 import { ListaTareas, PREFIJO_HECHAS, TablaTareasHechas } from "../componentes/tareas";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
+import { Plegable } from "@/app/componentes/plegable";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tareas" };
@@ -68,7 +69,7 @@ export default async function Tareas({
           </p>
         }
       />
-      <nav className="filtros-tareas" aria-label="Tipo de tarea">
+      <nav className="filtros-tareas fila" aria-label="Tipo de tarea">
         <Link href="/tareas" aria-current={tipo === undefined ? "page" : undefined}>
           {`Todas (${todas.length})`}
         </Link>
@@ -116,15 +117,12 @@ export default async function Tareas({
             })
           )}
           {hechas.length > 0 ? (
-            <details id="hechas" className="tareas-hechas" open={hechasAbierta}>
-              <summary>
-                {hechas.length === MAXIMO_HECHAS ? `Hechas (las últimas ${hechas.length})` : `Hechas (${hechas.length})`}
-              </summary>
+            <Plegable id="hechas" abierto={hechasAbierta} resumen={hechas.length === MAXIMO_HECHAS ? `Hechas (las últimas ${hechas.length})` : `Hechas (${hechas.length})`}>
               <TablaTareasHechas tareas={hechas} url={{ ruta: "/tareas", parametros, ancla: "hechas" }} />
-            </details>
+            </Plegable>
           ) : null}
         </div>
-        <Seccion id="nueva" className="tareas-nueva" titulo="Apuntar una tarea">
+        <Seccion id="nueva" className="tareas-nueva pila hueco-4" titulo="Apuntar una tarea">
           {/* key: al cambiar de filtro, el tipo propuesto es el del filtro. */}
           <FormularioTarea
             key={tipo ?? "todas"}

@@ -3,15 +3,6 @@
    tipo, qué pasó con dónde (cultivo y caja) y la hora. Lo importante lleva una raya de color
    a la izquierda, además del texto del tipo: nunca solo color. */
 
-.lista-actividad {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-}
-
 .entrada-actividad {
   display: grid;
   grid-template-columns: 11rem 1fr auto;

@@ -42,6 +42,9 @@ import { FichaEspecie } from "./ficha-especie";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { Seccion, Vacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
+import { Plegable } from "@/app/componentes/plegable";
+import { Aviso } from "@/app/componentes/aviso";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 
 export const dynamic = "force-dynamic";
 
@@ -136,8 +139,7 @@ function PreviaDeReceta({ receta, desde, abierta, zona }: { receta: Receta; desd
   const [a, m, d] = desde.split("-").map(Number);
   const ancla = anclaReceta(receta.id);
   return (
-    <details className="vista-previa" open={abierta} data-previa-de={receta.nombre}>
-      <summary>Vista previa del calendario</summary>
+    <Plegable className="vista-previa" abierto={abierta} data-previa-de={receta.nombre} forma="titulo" resumen="Vista previa del calendario">
       <form method="get" action={`/recetas#${ancla}`} className="fila">
         <input type="hidden" name="previa" value={receta.id} />
         <label htmlFor={`${ancla}-desde`}>Empezando el</label>
@@ -147,7 +149,7 @@ function PreviaDeReceta({ receta, desde, abierta, zona }: { receta: Receta; desd
         </Boton>
       </form>
       <VistaPreviaReceta previa={previsualizar(receta, instanteLocal(a, m, d, 12, zona), zona)} zona={zona} />
-    </details>
+    </Plegable>
   );
 }
 
@@ -245,30 +247,27 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     const id = idPropio(r.id);
     const valores = id === null ? null : valoresDe(r);
     return (
-      <li key={r.id} id={anclaReceta(r.id)} className="tarjeta" data-receta={r.nombre} data-propia={r.propia ? "" : undefined}>
-        <h3>{r.nombre}</h3>
+      <Tarjeta como="li" key={r.id} id={anclaReceta(r.id)} data-receta={r.nombre} data-propia={r.propia ? "" : undefined} titulo={r.nombre} nivel={3}>
         <p className="meta">{r.propia ? "Propia" : "Predefinida"}{r.descripcion ? ` · ${r.descripcion}` : ""}</p>
         <Dibujo receta={r} perfiles={nombres} />
         <Fases receta={r} perfiles={nombres} />
         <PreviaDeReceta receta={r} desde={desdeDe(r)} abierta={previaPedida === r.id} zona={zona} />
         {id !== null && valores ? (
-          <details className="editar-cultivo editar-receta" open={editar === String(id)} data-editar-receta={id}>
-            <summary>Editar</summary>
+          <Plegable className="editar-receta" abierto={editar === String(id)} data-editar-receta={id} resumen="Editar">
             <EditorReceta
               id={id}
               inicial={{ nombre: r.nombre, descripcion: r.descripcion, fases: r.fases, transiciones: r.transiciones }}
               {...delEditor}
             />
-            <details className="formulario-alternativo">
-              <summary>Editar con el formulario (sin arrastrar)</summary>
+            <Plegable className="formulario-alternativo" forma="titulo" resumen="Editar con el formulario (sin arrastrar)">
               <FormularioReceta
                 id={id}
                 valores={valores}
                 filasTransiciones={filasTransiciones(valores.transiciones?.length ?? 0)}
                 {...comunes}
               />
-            </details>
-          </details>
+            </Plegable>
+          </Plegable>
         ) : null}
         <div className="fila acciones-receta">
           <BotonEnlace href={enlaceEmpezar(r, especie)} tamano="pequeno" data-empezar-con={r.id}>
@@ -284,7 +283,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
             />
           ) : null}
         </div>
-      </li>
+      </Tarjeta>
     );
   };
 
@@ -344,7 +343,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           >
             <Seccion id={e.clave} titulo={e.nombre} data-especie={e.nombre}>
               <FichaEspecie especie={e} />
-              <ul className="cultivos recetas" aria-label={`Recetas de ${e.nombre}`}>
+              <ul className="cultivos lista-limpia rejilla rejilla-ancha recetas" aria-label={`Recetas de ${e.nombre}`}>
                 {recetas.map((r) => tarjeta(r, e))}
               </ul>
             </Seccion>
@@ -367,7 +366,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         ) : sinEspecie.length === 0 ? (
           <p className="meta">Todas tus recetas usan el perfil de una especie: están con ella, más arriba.</p>
         ) : (
-          <ul className="cultivos recetas">{sinEspecie.map((r) => tarjeta(r, null))}</ul>
+          <ul className="cultivos lista-limpia rejilla rejilla-ancha recetas">{sinEspecie.map((r) => tarjeta(r, null))}</ul>
         )}
         <p className="ayuda-seccion" data-ayuda-seccion>
           Editar o borrar una receta no cambia los cultivos que ya se empezaron con ella: sus cambios de fase están en
@@ -375,8 +374,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         </p>
       </Seccion>
 
-      <details className="como-funcionan-recetas" data-como-funcionan>
-        <summary>Cómo funciona una receta y de dónde salen los valores</summary>
+      <Plegable className="como-funcionan-recetas" data-como-funcionan forma="titulo" resumen="Cómo funciona una receta y de dónde salen los valores">
         <p className="ayuda-seccion" data-ayuda-seccion>
           Una receta es una serie de fases, cada una con un perfil de consignas y una duración. De una fase se pasa a la
           siguiente al cumplir sus días, o, en las recetas con ramas, al anotar un hito (una cosecha) o a mano, y se
@@ -388,14 +386,14 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           puede llevar además sus tareas (revisar, abrir la bolsa…), que se crean solas en el cultivo al entrar en ella;
           si sale de la fase, las que aún no tocaban van a la papelera.
         </p>
-        <p className="aviso-valores">
+        <Aviso tono="info" como="p" className="aviso-valores">
           <strong>Valores de partida a ajustar.</strong> Las fichas y las recetas predefinidas salen de la bibliografía
           (Stamets, <i>Growing Gourmet and Medicinal Mushrooms</i>, y guías de productores) y cada cepa, sustrato y caja
           piden los suyos: revísalos antes de fiarte de ellos y guarda tus ajustes en un perfil o una receta propios. Las
           cajas calientan pero no enfrían: lo que pida menos de {TEMPERATURA_HABITACION_FRESCA_C} °C solo se consigue en
           una habitación fresca. No hay cifras de rendimiento: dependen demasiado de la cepa y del sustrato.
-        </p>
-      </details>
+        </Aviso>
+      </Plegable>
 
       {conAlta ? (
         <PanelDerecho
@@ -407,14 +405,13 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         >
           <div id="nueva" data-nueva-receta>
             <EditorReceta inicial={nueva} {...delEditor} />
-            <details className="formulario-alternativo">
-              <summary>Crearla con el formulario (sin arrastrar)</summary>
+            <Plegable className="formulario-alternativo" forma="titulo" resumen="Crearla con el formulario (sin arrastrar)">
               <FormularioReceta
                 valores={{ nombre: "", descripcion: "", fases: [], transiciones: [] }}
                 filasTransiciones={filasTransiciones(0)}
                 {...comunes}
               />
-            </details>
+            </Plegable>
           </div>
         </PanelDerecho>
       ) : null}

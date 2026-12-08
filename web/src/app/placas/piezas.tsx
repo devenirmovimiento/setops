@@ -8,7 +8,8 @@
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { EstadoConexion } from "@/app/componentes/avisos";
-import { Ayuda, Insignia, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
+import { Ayuda, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
+
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
@@ -28,6 +29,9 @@ import {
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { NOMBRES_FUNCION, esIdFijo, type FuncionConocida } from "@/lib/api-estacion/tipos";
 import { enlaceCon, type Vista } from "@/lib/vista";
+import { Chip } from "@/app/componentes/chip";
+import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 
 export { rutaPlaca };
 
@@ -54,13 +58,13 @@ function Hora({ ms, formato }: { ms: number; formato: Intl.DateTimeFormat }) {
 export function AvisosPlaca({ avisos }: { avisos: readonly AvisoPlaca[] }) {
   if (avisos.length === 0) return null;
   return (
-    <ul className="avisos" aria-label="Avisos de la placa" data-avisos-placa>
+    <ListaAvisos etiqueta="Avisos de la placa" data-avisos-placa>
       {avisos.map((a) => (
-        <li key={a.clave} className={a.grave ? "grave" : undefined} data-aviso={a.clave} data-gravedad={a.grave ? "grave" : "aviso"}>
+        <Aviso key={a.clave} como="li" tono={a.grave ? "peligro" : "aviso"} data-aviso={a.clave} data-gravedad={a.grave ? "grave" : "aviso"}>
           {a.mensaje}
-        </li>
+        </Aviso>
       ))}
-    </ul>
+    </ListaAvisos>
   );
 }
 
@@ -86,13 +90,20 @@ export function TarjetaPlaca({ datos, vista }: { datos: DatosPlaca; vista: Vista
   const salidas = resumenSalidas(datos.salidas);
   const sinFicha = textoSinFichaCorto(datos);
   return (
-    <li className="tarjeta tarjeta-placa" data-placa={estacion.nombre}>
-      <div className="tarjeta-cabecera">
-        <h2>
-          <Link href={rutaPlaca(estacion.id)}>{estacion.nombre}</Link>
-        </h2>
-        <EstadoConexion conexion={conexion} />
-      </div>
+    <Tarjeta
+      como="li"
+      className="tarjeta-placa"
+      data-placa={estacion.nombre}
+      titulo={<Link href={rutaPlaca(estacion.id)}>{estacion.nombre}</Link>}
+      junto={<EstadoConexion conexion={conexion} />}
+      pie={
+        <span className="enlaces-tarjeta">
+          <Link href={rutaPlaca(estacion.id)} className="enlace-panel">
+            Sensores y salidas →
+          </Link>
+        </span>
+      }
+    >
       <AvisosPlaca avisos={datos.avisos} />
       <dl className="datos-placa">
         <Dato termino="Placa" data-dato="chip">
@@ -131,14 +142,7 @@ export function TarjetaPlaca({ datos, vista }: { datos: DatosPlaca; vista: Vista
         </Dato>
       </dl>
       {sinFicha ? <NoDisponible data-sin-ficha={placa.motivo ?? ""}>{sinFicha}</NoDisponible> : null}
-      <div className="pie-tarjeta">
-        <span className="enlaces-tarjeta">
-          <Link href={rutaPlaca(estacion.id)} className="enlace-panel">
-            Sensores y salidas →
-          </Link>
-        </span>
-      </div>
-    </li>
+    </Tarjeta>
   );
 }
 
@@ -434,7 +438,7 @@ export function BloqueSensores({
                 </th>
                 {/* `data-titulo`: en el móvil cada fila es una ficha y cada celda lleva delante su columna. */}
                 <td data-titulo="Estado">
-                  <Insignia tono={s.estado.tono}>{s.estado.texto}</Insignia>
+                  <Chip tono={s.estado.tono}>{s.estado.texto}</Chip>
                 </td>
                 <td data-titulo="Configurado">{siNo(s.instalado)}</td>
                 <td data-titulo="Detectado">{s.detectado === null ? (s.instalado && ficha ? "no se puede saber" : "—") : siNo(s.detectado)}</td>
@@ -584,7 +588,7 @@ export function BloqueSalidas({
                     {s.conmutador === null ? (
                       "—"
                     ) : s.conmutador === "sin_declarar" && s.instalada !== false ? (
-                      <Insignia tono="aviso">sin declarar</Insignia>
+                      <Chip tono="aviso">sin declarar</Chip>
                     ) : (
                       (textoPieza(piezas, s.id, "conmutador") ?? NOMBRES_CONMUTADOR[s.conmutador])
                     )}
@@ -601,9 +605,9 @@ export function BloqueSalidas({
                   {s.encendida === null || s.instalada === false ? (
                     s.frase ? null : "—"
                   ) : (
-                    <Insignia tono={s.encendida ? "bien" : "neutro"}>
+                    <Chip tono={s.encendida ? "exito" : "neutro"}>
                       {s.encendida ? `encendida${s.potencia_pct !== null ? ` al ${s.potencia_pct} %` : ""}` : "apagada"}
-                    </Insignia>
+                    </Chip>
                   )}
                   {s.frase ? <span className="detalle-fila">{s.frase}</span> : null}
                 </td>

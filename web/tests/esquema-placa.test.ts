@@ -288,7 +288,7 @@ describe("SVG con estado y marcas", () => {
       descripcion: malo,
       notas: [malo],
       marcas: true,
-      estados: { sht45: { texto: malo, tono: "bien", explicacion: malo } },
+      estados: { sht45: { texto: malo, tono: "exito", explicacion: malo } },
       bus: { lineas: [malo, malo], tono: "aviso" },
     });
     expect(svg).not.toMatch(/<script|<\/script/);
@@ -325,13 +325,13 @@ describe("SVG con estado y marcas", () => {
       ...OPCIONES,
       marcas: true,
       estados: {
-        sht45: { texto: "0x44 ✓ responde", tono: "bien" },
-        scd40: { texto: "0x62 ✕ no responde", tono: "grave" },
-        ventilador: { texto: "● encendido al 60 %", tono: "bien", explicacion: "Renueva el aire." },
+        sht45: { texto: "0x44 ✓ responde", tono: "exito" },
+        scd40: { texto: "0x62 ✕ no responde", tono: "peligro" },
+        ventilador: { texto: "● encendido al 60 %", tono: "exito", explicacion: "Renueva el aire." },
       },
       bus: { lineas: ["! responden 0x3C, 0x44", "SDA en el GPIO 21"], tono: "aviso" },
     });
-    expect(svg).toMatch(/<rect [^>]*data-tono="bien"/);
+    expect(svg).toMatch(/<rect [^>]*data-tono="exito"/);
     expect(svg).toContain(">0x62 ✕ no responde</text>");
     expect(svg).toContain(">● encendido al 60 %</text>");
     expect(svg).toContain("<title>Ventilador: ● encendido al 60 %. Renueva el aire.</title>");
@@ -341,12 +341,12 @@ describe("SVG con estado y marcas", () => {
     expect(svg).toContain(">Bus I²C</text>");
     expect(svg).toContain(">! responden 0x3C, 0x44</text>");
     expect(svg).toMatch(/<rect [^>]*data-tono="aviso"/);
-    expect(svg).toMatch(/<rect [^>]*data-tono="grave"/);
+    expect(svg).toMatch(/<rect [^>]*data-tono="peligro"/);
   });
 
   it("los tonos del estado son variables de los estilos, con su valor claro de respaldo", () => {
     const css = leerEstilos();
-    const svg = esquemaSvgDe(e, { ...OPCIONES, estados: { sht45: { texto: "✓", tono: "bien" } } });
+    const svg = esquemaSvgDe(e, { ...OPCIONES, estados: { sht45: { texto: "✓", tono: "exito" } } });
     for (const [nombre, respaldo] of Object.values(COLORES_ESTADO)) {
       // La variable existe en los estilos; que lleve al tono de su respaldo lo dice tests/paleta.test.ts.
       expect(css, nombre).toMatch(new RegExp(`\\n  ${nombre}: `));
@@ -550,9 +550,9 @@ describe("estado en vivo sobre el esquema", () => {
     const datos = datosDe(sim);
     const dibujo = esquemaDePlaca(datos)!;
     const estados = estadosDelEsquema(datos, dibujo.esquema);
-    expect(estados.sht45).toMatchObject({ texto: "0x44 ✓ responde", tono: "bien" });
-    expect(estados.scd40).toMatchObject({ texto: "0x62 ✕ no responde", tono: "grave" });
-    expect(estados.sonda).toMatchObject({ texto: "✓ responde", tono: "bien" });
+    expect(estados.sht45).toMatchObject({ texto: "0x44 ✓ responde", tono: "exito" });
+    expect(estados.scd40).toMatchObject({ texto: "0x62 ✕ no responde", tono: "peligro" });
+    expect(estados.sonda).toMatchObject({ texto: "✓ responde", tono: "exito" });
     // El flotador no está instalado: ni se dibuja ni tiene estado.
     expect(estados.flotador).toBeUndefined();
     for (const [id, componente] of [
@@ -581,14 +581,14 @@ describe("estado en vivo sobre el esquema", () => {
     const datos = datosDe(sim);
     const ventilador = datos.salidas.find((s) => s.id === "ventilador")!;
     Object.assign(ventilador, { encendida: true, potencia_pct: 60, tono: "activo" });
-    expect(estadosDelEsquema(datos, esquemaDePlaca(datos)!.esquema).ventilador).toMatchObject({ texto: "● encendido al 60 %", tono: "bien" });
+    expect(estadosDelEsquema(datos, esquemaDePlaca(datos)!.esquema).ventilador).toMatchObject({ texto: "● encendido al 60 %", tono: "exito" });
     Object.assign(ventilador, { encendida: false, potencia_pct: null, tono: "alerta" });
-    expect(estadosDelEsquema(datos, esquemaDePlaca(datos)!.esquema).ventilador).toMatchObject({ texto: "○ apagado · !", tono: "grave" });
+    expect(estadosDelEsquema(datos, esquemaDePlaca(datos)!.esquema).ventilador).toMatchObject({ texto: "○ apagado · !", tono: "peligro" });
   });
 
   it("el bus dice qué direcciones responden, cuál no es de nadie y si está averiado", () => {
     const sim = simulada();
-    expect(estadoDelBus(datosDe(sim))).toEqual({ tono: "bien", lineas: ["✓ responden 0x44, 0x62", "SDA en el GPIO 21 · SCL en el GPIO 22 · 100 kHz"] });
+    expect(estadoDelBus(datosDe(sim))).toEqual({ tono: "exito", lineas: ["✓ responden 0x44, 0x62", "SDA en el GPIO 21 · SCL en el GPIO 22 · 100 kHz"] });
     const conIntruso = estadoDelBus(datosDe(sim, { ficha: (f) => f.i2c.escaneo.direcciones.unshift("0x3C") }))!;
     expect(conIntruso.tono).toBe("aviso");
     expect(conIntruso.lineas[0]).toBe("! responden 0x3C, 0x44, 0x62");
@@ -596,7 +596,7 @@ describe("estado en vivo sobre el esquema", () => {
     const averiado = simulada();
     averiado.fallarBus("bus_sda_bajo");
     avanzar(averiado, 60);
-    expect(estadoDelBus(datosDe(averiado))).toMatchObject({ tono: "grave", lineas: expect.arrayContaining(["✕ averiado"]) });
+    expect(estadoDelBus(datosDe(averiado))).toMatchObject({ tono: "peligro", lineas: expect.arrayContaining(["✕ averiado"]) });
     // Con la estación caída no se da nada por actual; sin ficha, no hay recuadro.
     expect(estadoDelBus(datosDe(sim, { conexion: "desconectada" }))!.lineas[0]).toBe("? sin datos de ahora");
     expect(estadoDelBus(datosDe(sim, { sinFicha: true }))).toBeUndefined();
@@ -797,7 +797,7 @@ describe("la ficha y el archivo SVG contra el simulador", () => {
     };
     const html = bloque(await ficha());
     expect([...html.matchAll(/data-discrepancia="([^"]+)"/g)].map((m) => m[1])).toEqual(["sensor:scd40", "i2c:0x3C"]);
-    expect(html).toMatch(/data-discrepancia="sensor:scd40" data-componente="scd40">SCD40 está configurado \(I²C 0x62\) pero no responde/);
+    expect(html).toMatch(/data-discrepancia="sensor:scd40" data-componente="scd40"[^>]*>(?:<svg.*?<\/svg>)?<(?:div|span)[^>]*>SCD40 está configurado \(I²C 0x62\) pero no responde/);
     expect(html).toContain('href="https://github.com/devenirmovimiento/setops/blob/main/docs/problemas.md#un-sensor-sale-en-fallo"');
     expect(html.indexOf("data-discrepancias")).toBeLessThan(html.indexOf("<figure"));
     expect(html).toContain(">0x62 ✕ no responde</text>");

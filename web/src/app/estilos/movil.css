@@ -69,11 +69,19 @@
     grid-row: 3;
   }
 
+  /* Lo que se toca y no es un botón, al menos tan alto como la zona táctil: enlaces de la
+     subnavegación, migas y rangos, los pasos inactivos del explorador, los enlaces de una
+     placa y los de la agenda del calendario. */
   .subnavegacion a,
   .indice-estacion a,
   .migas a,
   .contador-alertas,
-  .rangos a {
+  .rangos a,
+  .zoom-explorador .paso-inactivo,
+  .enlaces-placa a,
+  .tarjeta-placa .tarjeta-cabecera a,
+  .cal-agenda a,
+  .cal-fases-agenda a {
     display: inline-flex;
     align-items: center;
     min-height: var(--toque-min);
@@ -102,13 +110,6 @@
 
   .rangos {
     flex-wrap: wrap;
-  }
-
-  /* Explorador de gráficas: los pasos inactivos, tan altos como los enlaces de al lado. */
-  .zoom-explorador .paso-inactivo {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--toque-min);
   }
 
   .boton,
@@ -212,13 +213,6 @@
 
   .datos-placa dd {
     margin-bottom: var(--espacio-3);
-  }
-
-  .enlaces-placa a,
-  .tarjeta-placa .tarjeta-cabecera a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--toque-min);
   }
 }
 
@@ -661,13 +655,6 @@
 
   .cal-agenda-movil {
     display: block;
-  }
-
-  .cal-agenda a,
-  .cal-fases-agenda a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--toque-min);
   }
 }
 

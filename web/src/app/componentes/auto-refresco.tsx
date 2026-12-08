@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { afecta, esperaParaRefrescar, FlujoEnVivo, type AmbitoVista, type ModoActualizacion } from "@/lib/en-vivo";
 import { estadoRefresco, horaDe, intervaloMs, sinRespuesta } from "@/lib/refresco";
 import { Boton } from "./boton";
+import { Aviso } from "./aviso";
 
 /** Clave de localStorage: la pausa se mantiene al cambiar de página y al recargar. */
 const CLAVE_PAUSA = "setops:refresco-pausado";
@@ -245,9 +246,9 @@ export function AutoRefresco({
           {estado === "sin-respuesta" ? null : texto}
         </span>
         {estado === "sin-respuesta" ? (
-          <p className="pared-sin-conexion" role="alert" data-sin-conexion>
+          <Aviso como="p" tono="peligro" className="pared-sin-conexion" role="alert" data-sin-conexion>
             <strong>Sin conexión con la web</strong> desde las {horaDe(datos, zona)}: lo que se ve es de entonces. Se reconecta sola.
-          </p>
+          </Aviso>
         ) : null}
       </>
     );

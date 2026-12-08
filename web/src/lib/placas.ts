@@ -19,14 +19,15 @@ import {
   type FichaPlaca,
   type IdSensorPlaca,
 } from "@/lib/api-estacion/tipos";
+import type { TonoChip } from "@/app/componentes/tono";
 import type { Estacion } from "@/lib/estaciones";
 import { contextoDe, explicarActuador, type TonoExplicacion } from "@/lib/explicacion";
 import { actualizacionPara, type FirmwareDisponible } from "@/lib/firmware-disponible";
 import { placaDeLaEstacion, type MotivoSinFicha, type PlacaLeida } from "@/lib/placa-en-cache";
 import { recolector, type Conexion, type EstadoVivo } from "@/lib/recolector";
 
-/** Tono de una insignia (el de `Insignia` en compartidos.tsx). */
-type Tono = "bien" | "aviso" | "grave" | "neutro";
+/** Tono de una insignia (el de `Chip`, src/app/componentes/tono.ts). */
+type Tono = Exclude<TonoChip, "info">;
 
 /** Por debajo de esto la señal WiFi se da por floja y sale como aviso. */
 export const WIFI_FLOJA_DBM = -70;
@@ -178,15 +179,15 @@ export function filasSensores(
       insignia =
         enVivo && lectura.ok !== null
           ? lectura.ok
-            ? { texto: "hay agua", tono: "bien" }
+            ? { texto: "hay agua", tono: "exito" }
             : { texto: "sin agua", tono: "aviso" }
           : { texto: "sin datos", tono: "neutro" };
     } else if (enVivo && lectura.ok !== null) {
       responde = lectura.ok;
-      insignia = lectura.ok ? { texto: "responde", tono: "bien" } : { texto: "sin respuesta", tono: "grave" };
+      insignia = lectura.ok ? { texto: "responde", tono: "exito" } : { texto: "sin respuesta", tono: "peligro" };
     } else if (fichaActual && detectado !== null) {
       responde = detectado;
-      insignia = detectado ? { texto: "detectado", tono: "bien" } : { texto: "no detectado", tono: "grave" };
+      insignia = detectado ? { texto: "detectado", tono: "exito" } : { texto: "no detectado", tono: "peligro" };
     } else {
       insignia = { texto: "sin datos", tono: "neutro" };
     }

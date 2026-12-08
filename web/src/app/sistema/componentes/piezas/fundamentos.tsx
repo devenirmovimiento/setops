@@ -254,7 +254,7 @@ export function CatalogoFundamentos() {
         <Ejemplo key={g.titulo} nombre={g.titulo}>
           <DosTemas>
             {(tema) => (
-              <ul className="muestras-color">
+              <ul className="muestras-color lista-limpia pila">
                 {g.tokens.map(([token, uso]) => (
                   <li key={token} data-token={token} data-tema-token={tema}>
                     <span className="muestra-color" style={muestra(token)} aria-hidden="true" />
@@ -270,7 +270,7 @@ export function CatalogoFundamentos() {
 
       <div className="ejemplos">
         <Ejemplo nombre="Escala de letra">
-          <ul className="muestras-escala">
+          <ul className="muestras-escala lista-limpia pila">
             {LETRAS.map((token) => (
               <li key={token} data-token={token}>
                 <code>--{token}</code>
@@ -282,7 +282,7 @@ export function CatalogoFundamentos() {
           </ul>
         </Ejemplo>
         <Ejemplo nombre="Espacios">
-          <ul className="muestras-escala">
+          <ul className="muestras-escala lista-limpia pila">
             {ESPACIOS.map((token) => (
               <li key={token} data-token={token}>
                 <code>--{token}</code>
@@ -292,7 +292,7 @@ export function CatalogoFundamentos() {
           </ul>
         </Ejemplo>
         <Ejemplo nombre="Radios">
-          <ul className="muestras-escala">
+          <ul className="muestras-escala lista-limpia pila">
             {RADIOS.map((token) => (
               <li key={token} data-token={token}>
                 <code>--{token}</code>
@@ -304,7 +304,7 @@ export function CatalogoFundamentos() {
         <Ejemplo nombre="Sombras">
           <DosTemas>
             {() => (
-              <ul className="muestras-sombra">
+              <ul className="muestras-sombra lista-limpia pila">
                 {SOMBRAS.map(([token, uso]) => (
                   <li key={token} className="muestra-sombra" data-token={token} style={muestra(token)}>
                     <code>--{token}</code>
@@ -316,7 +316,7 @@ export function CatalogoFundamentos() {
           </DosTemas>
         </Ejemplo>
         <Ejemplo nombre="Familias, pesos e interlineados">
-          <ul className="muestras-escala">
+          <ul className="muestras-escala lista-limpia pila">
             {FUENTES.map(([token, uso]) => (
               <li key={token} data-token={token}>
                 <code>--{token}</code>
@@ -345,7 +345,7 @@ export function CatalogoFundamentos() {
           </ul>
         </Ejemplo>
         <Ejemplo nombre="Grosores de borde">
-          <ul className="muestras-escala">
+          <ul className="muestras-escala lista-limpia pila">
             {GROSORES.map((token) => (
               <li key={token} data-token={token}>
                 <code>--{token}</code>
@@ -355,7 +355,7 @@ export function CatalogoFundamentos() {
           </ul>
         </Ejemplo>
         <Ejemplo nombre="Capas">
-          <dl className="muestras-otros">
+          <dl className="muestras-otros pila">
             {CAPAS.map(([token, uso]) => (
               <div key={token} data-token={token}>
                 <dt>
@@ -367,7 +367,7 @@ export function CatalogoFundamentos() {
           </dl>
         </Ejemplo>
         <Ejemplo nombre="Medidas y movimiento">
-          <dl className="muestras-otros">
+          <dl className="muestras-otros pila">
             {OTROS_TOKENS.map(([token, uso]) => (
               <div key={token} data-token={token}>
                 <dt>

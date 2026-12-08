@@ -60,13 +60,13 @@ export const COLORES_CABLE: Record<ColorCable, readonly [variable: string, respa
 };
 
 /** Tono del estado de un componente: cada uno lleva además su símbolo en el texto. */
-export type TonoEstado = "bien" | "aviso" | "grave" | "neutro";
+export type TonoEstado = "exito" | "aviso" | "peligro" | "neutro";
 
 /** Color del borde de la píldora de estado: variable de los estilos y su valor de respaldo. */
 export const COLORES_ESTADO: Record<TonoEstado, readonly [variable: string, respaldo: string]> = {
-  bien: deLaPaleta("--exito", "musgo"),
+  exito: deLaPaleta("--exito", "musgo"),
   aviso: deLaPaleta("--aviso", "ambar"),
-  grave: deLaPaleta("--peligro", "rojo"),
+  peligro: deLaPaleta("--peligro", "rojo"),
   neutro: deLaPaleta("--texto-secundario", "suave"),
 };
 
@@ -730,7 +730,7 @@ export function esquemaSvgDe(e: Esquema, opciones: OpcionesEsquema): string {
           `.esq-estado-texto{font-size:10px;font-weight:700}`,
           ...Object.entries(COLORES_ESTADO).map(([tono, par]) => `.esq-estado-${tono}{stroke:${variable(par)}}`),
           // Lo grave, además de su símbolo, con el borde a trazos.
-          `.esq-estado-grave{stroke-dasharray:4 2;stroke-width:2}`,
+          `.esq-estado-peligro{stroke-dasharray:4 2;stroke-width:2}`,
         ]
       : []),
     ...(marcas

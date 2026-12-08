@@ -76,7 +76,7 @@ export function CatalogoTablaDatos({ ruta, parametros }: PropsPieza) {
         </>
       }
     >
-      <div className="ejemplos-apilados">
+      <div className="ejemplos-apilados pila hueco-6">
         <Ejemplo nombre="Con filtros, acciones y paginación (filas en ficha en el móvil)">
           <div id="tabla-ejemplo">
             <TablaDatos

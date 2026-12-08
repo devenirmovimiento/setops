@@ -50,20 +50,7 @@
   margin-top: var(--espacio-3);
 }
 
-.otra-clave summary {
-  cursor: pointer;
-  color: var(--texto-secundario);
-  font-size: var(--letra-pequena);
-}
-
-.otra-clave[open] summary {
-  margin-bottom: var(--espacio-4);
-}
-
-.boton-confirmar summary {
-  cursor: pointer;
-  color: var(--texto-secundario);
-  font-size: var(--letra-pequena);
+.boton-confirmar > summary {
   text-decoration: underline;
   list-style: none;
 }
@@ -81,7 +68,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-3) var(--espacio-4);
-  margin-top: var(--espacio-3);
   padding: var(--espacio-3) var(--espacio-4);
   border: var(--grosor-fino) solid var(--peligro-borde);
   border-radius: var(--radio);

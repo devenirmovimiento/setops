@@ -1,7 +1,9 @@
 import { anunciablesDeAvisos } from "@/lib/anuncios";
 import type { Aviso, Conexion } from "@/lib/recolector";
 import { AnuncioNuevos } from "./anuncio";
-import { Insignia, type TonoInsignia } from "./compartidos";
+import { Aviso as CajaAviso, ListaAvisos } from "./aviso";
+import { Chip } from "./chip";
+import type { TonoChip } from "./tono";
 
 const TEXTO_CONEXION: Record<Conexion, string> = {
   conectada: "conectada",
@@ -9,18 +11,18 @@ const TEXTO_CONEXION: Record<Conexion, string> = {
   comprobando: "comprobando…",
 };
 
-const TONO_CONEXION: Record<Conexion, TonoInsignia> = {
-  conectada: "bien",
-  desconectada: "grave",
+const TONO_CONEXION: Record<Conexion, TonoChip> = {
+  conectada: "exito",
+  desconectada: "peligro",
   comprobando: "neutro",
 };
 
 /** Insignia con el estado de la conexión: color y texto. */
 export function EstadoConexion({ conexion }: { conexion: Conexion }) {
   return (
-    <Insignia tono={TONO_CONEXION[conexion]} className="conexion" data-conexion={conexion}>
+    <Chip tono={TONO_CONEXION[conexion]} className="conexion" data-conexion={conexion}>
       {TEXTO_CONEXION[conexion]}
-    </Insignia>
+    </Chip>
   );
 }
 
@@ -34,13 +36,13 @@ export function Avisos({ avisos }: { avisos: Aviso[] }) {
     <>
       <AnuncioNuevos elementos={anunciablesDeAvisos(avisos)} />
       {avisos.length ? (
-        <ul className="avisos" aria-label="Avisos">
+        <ListaAvisos etiqueta="Avisos">
           {avisos.map((a) => (
-            <li key={a.clave ?? a.mensaje} className={a.grave ? "grave" : undefined}>
+            <CajaAviso key={a.clave ?? a.mensaje} como="li" tono={a.grave ? "peligro" : "aviso"}>
               {a.mensaje}
-            </li>
+            </CajaAviso>
           ))}
-        </ul>
+        </ListaAvisos>
       ) : null}
     </>
   );

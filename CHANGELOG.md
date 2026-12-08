@@ -9,6 +9,17 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **Avisos, tarjetas, plegables y chips con sus primitivas.** Todo aviso es un `Aviso` (cuatro
+  tonos: información, éxito, aviso y peligro; en línea o en bloque con título y acciones), toda
+  caja de papel una `Tarjeta` (cabecera, acciones, pie y variante enlace), todo `<details>` un
+  `Plegable` (`SeccionPlegable` es uno de sus usos) y todo estado en píldora un `Chip`, con un
+  solo vocabulario de tonos en los dos (`data-tono`). Utilidades de composición (`pila`, `fila`,
+  `rejilla`, `lista-limpia` y los huecos de la escala) en vez de repetir reglas. Lo que se ve:
+  los avisos y resultados llevan icono, fondo y borde completo del tono en vez de un borde
+  lateral grueso, y las tareas vencidas, el mantenimiento pendiente y lo urgente de la pared
+  también pierden ese borde lateral. Las hojas bajan de 1555 a 1485 reglas y ya no repiten
+  bloques idénticos (había 39 grupos); un test lo vigila. En el catálogo, secciones nuevas
+  «Plegables» y «Composición».
 - **Botones y campos con sus primitivas.** Todo botón es `Boton` o `BotonEnlace` (variantes
   primario, secundario, discreto, peligro y plano; tamaños normal y pequeño; icono; ocupado), y
   todo campo `Campo`, `CampoCasilla` o `GrupoOpciones`: un test falla si vuelve un `<button>`,
