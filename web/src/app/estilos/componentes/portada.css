@@ -13,3 +13,11 @@
 .cabecera-panel .resumen-portada {
   margin: 0;
 }
+
+/* En el móvil, el panel de inicio no lo repite: lo dicen sus teselas y su cola, que así caben
+   en la primera pantalla. */
+@media (width <= 40rem) {
+  .cabecera-panel .resumen-portada {
+    display: none;
+  }
+}

@@ -14,6 +14,14 @@
   gap: var(--espacio-3);
 }
 
+/* En la cabecera del panel de inicio, en el móvil, el texto y el botón se reparten con los
+   demás botones de la cabecera en vez de ocupar dos filas propias: las cajas suben. */
+@media (width <= 40rem) {
+  .acciones-cabecera-panel .refresco {
+    display: contents;
+  }
+}
+
 /* La web ha dejado de traer datos nuevos: como los avisos de una estación. */
 .refresco-aviso {
   background: var(--aviso-fondo);

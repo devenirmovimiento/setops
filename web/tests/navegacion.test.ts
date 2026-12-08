@@ -510,17 +510,22 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(html).not.toMatch(VARIABLES);
   });
 
-  it("el panel de inicio es el de los cultivos en marcha: un bloque por caja con cultivo, lo siguiente y las cajas con sitio", async () => {
+  it("el panel de inicio es un cuadro de mandos: una tesela por caja, con sus cultivos y sus plazas libres, y lo próximo", async () => {
     // Sin estaciones manda a darlas de alta; con ellas y sin cultivos, a empezar uno.
     let html = pintar(await Panel({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("<h1>Cultivos en marcha</h1>");
     expect(html).toContain("data-sin-estaciones");
+    expect(html).not.toContain('id="que-toca"');
     const caja1 = guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual").estacion;
     const caja2 = guardarEstacion(new EstacionSimulada({ nombre: "caja2" }).info(), "10.0.0.10", "manual").estacion;
     html = pintar(await Panel({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("data-sin-cultivos");
     expect(html).toContain("Ningún cultivo en marcha · sin alertas activas · 4 plazas libres");
-    expect(html).not.toMatch(/<section[^>]*\sdata-caja=/);
+    // Las cajas vacías también tienen su tesela, con sus plazas libres.
+    expect([...html.matchAll(/<section[^>]*\sdata-caja="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1", "caja2"]);
+    expect(html).toContain("Vacía, 2 plazas libres");
+    // Y la cola, vacía.
+    expect(html).toContain("data-nada-que-toca");
 
     const ahora = Math.floor(Date.now() / 1000);
     const a = crearCultivo(caja1.id, { nombre: "Bloque A", inicio: ahora - 3 * 86_400 });
@@ -528,20 +533,18 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     programar(a.id, { perfil: "predefinido:girgola", cuando: ahora + 5 * 86_400, fase: { nombre: "Fructificación", dias: null } }, ahora);
     html = pintar(await Panel({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("2 cultivos en marcha en 1 caja · sin alertas activas · 2 plazas libres");
-    // Solo la caja con cultivo tiene bloque, con sus dos cultivos y el que manda señalado.
-    expect([...html.matchAll(/<section[^>]*\sdata-caja="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1"]);
+    // Una tesela por caja; la de caja1 con sus dos cultivos y el que manda señalado.
+    expect([...html.matchAll(/<section[^>]*\sdata-caja="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1", "caja2"]);
     expect([...html.matchAll(/<li[^>]*?\sdata-cultivo="([^"]+)"/g)].map((m) => m[1])).toEqual(["Bloque A", "Bloque B"]);
     expect((html.match(/data-manda/g) ?? []).length).toBe(1);
     expect(html).toContain(`href="/cultivos/${a.id}?panel=anotar"`);
     expect(html).toContain(`href="/cultivos/${b.id}"`);
-    // Lo siguiente y las cajas con sitio.
+    const tesela1 = new RegExp(`<section[^>]*data-tesela="${caja1.id}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? "";
+    expect(tesela1).toContain("Sin plazas libres");
+    // Lo próximo.
     const proximos = /<section id="proximos"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     expect(proximos).toContain("Bloque A");
     expect(proximos).toContain("<strong>Fructificación</strong>");
-    const sitio = /<section id="sitio"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
-    expect(sitio).toContain("caja2");
-    expect(sitio).toContain("2 plazas libres, vacía");
-    expect(sitio).not.toContain(">caja1<");
     // Cada cultivo se puede arrastrar, y las cajas con sitio lo reciben (la que está llena, no).
     const tarjetas = [...html.matchAll(/<li[^>]*\sdata-cultivo="[^>]*>/g)].map((m) => m[0]);
     expect(tarjetas).toHaveLength(2);
@@ -551,20 +554,22 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     }
     expect(tarjetas[0]).toContain(`data-cultivo-id="${a.id}"`);
     expect(html).toMatch(new RegExp(`<section[^>]*data-soltar-caja="${caja1.id}"[^>]*data-plazas-libres="0"`));
-    expect(html).toMatch(new RegExp(`<li[^>]*data-soltar-caja="${caja2.id}"[^>]*data-caja-nombre="caja2"[^>]*data-plazas-libres="2"`));
-    expect(html).toContain("data-ayuda-arrastre");
+    expect(html).toMatch(new RegExp(`<section[^>]*data-soltar-caja="${caja2.id}"[^>]*data-caja-nombre="caja2"[^>]*data-plazas-libres="2"`));
+    expect(html).toContain("data-trasladar");
     // No es la página de estaciones: ni alta ni identidad de las placas.
     expect(html).not.toContain('id="direccion"');
     expect(html).not.toContain(caja2.mac);
 
-    // El panel derecho con las consignas de la caja se abre con ?panel=consignas-<id>.
+    // El panel derecho con las consignas de cada caja se abre con ?panel=consignas-<id>.
     expect(html).toContain(`href="/?panel=consignas-${caja1.id}"`);
+    expect(html).toContain(`href="/?panel=consignas-${caja2.id}"`);
     expect(html).not.toMatch(/<aside[^>]*data-panel=/);
     const conPanel = pintar(await Panel({ searchParams: Promise.resolve({ panel: `consignas-${caja1.id}` }) }));
     expect(conPanel).toMatch(new RegExp(`<aside[^>]*data-panel="consignas-${caja1.id}"`));
     expect(conPanel).toMatch(/<a[^>]*href="\/"[^>]*data-cierra-panel="true"[^>]*>Cerrar<\/a>|<a[^>]*data-cierra-panel="true"[^>]*href="\/"[^>]*>Cerrar<\/a>/);
-    // De una caja sin cultivo (o que no existe) no se abre nada.
-    for (const panel of [`consignas-${caja2.id}`, "consignas-999", "otra-cosa"]) {
+    // También de una caja sin cultivo; de una que no existe, nada.
+    expect(pintar(await Panel({ searchParams: Promise.resolve({ panel: `consignas-${caja2.id}` }) }))).toMatch(new RegExp(`<aside[^>]*data-panel="consignas-${caja2.id}"`));
+    for (const panel of ["consignas-999", "otra-cosa"]) {
       expect(pintar(await Panel({ searchParams: Promise.resolve({ panel }) }))).not.toMatch(/<aside[^>]*data-panel=/);
     }
   });
