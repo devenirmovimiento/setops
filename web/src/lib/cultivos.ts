@@ -344,6 +344,46 @@ function heredarMando(estacionId: number, db: DatabaseSync): void {
 }
 
 /**
+ * Apunta en `mandos` (si mandaba en cada estancia) lo que vale ahora `manda` en los cultivos
+ * en curso de una caja, a partir de `ts`, en los que haya cambiado. Se llama después de todo
+ * lo que puede cambiar quién manda en ella. Nunca antes de su llegada ni de lo ya apuntado.
+ */
+function apuntarMandos(estacionId: number, ts: number, db: DatabaseSync): void {
+  const filas = db
+    .prepare(
+      `SELECT s.id AS estancia_id, s.desde, c.manda,
+              (SELECT m.manda FROM mandos m WHERE m.estancia_id = s.id ORDER BY m.desde DESC, m.id DESC LIMIT 1) AS antes,
+              (SELECT MAX(m.desde) FROM mandos m WHERE m.estancia_id = s.id) AS ultimo
+         FROM cultivos c JOIN estancias s ON s.cultivo_id = c.id AND s.hasta IS NULL
+        WHERE c.estacion_id = ? AND c.fin IS NULL`,
+    )
+    .all(estacionId) as { estancia_id: number; desde: number; manda: number; antes: number | null; ultimo: number | null }[];
+  const apuntar = db.prepare("INSERT INTO mandos (estancia_id, desde, manda) VALUES (?, ?, ?)");
+  for (const f of filas) {
+    if (f.antes !== null && Number(f.antes) === Number(f.manda)) continue;
+    apuntar.run(f.estancia_id, Math.max(ts, Number(f.desde), Number(f.ultimo ?? f.desde)), f.manda);
+  }
+}
+
+/** Tramos de una estancia en los que se sabe si el cultivo mandaba, por orden. */
+export interface Mando {
+  estancia_id: number;
+  /** Segundos Unix. */
+  desde: number;
+  manda: number;
+}
+
+/** Lo apuntado en `mandos` de las estancias de un cultivo, por orden. */
+export function mandosDe(cultivoId: number, db: DatabaseSync = dbCompartida()): Mando[] {
+  return db
+    .prepare(
+      `SELECT m.estancia_id, m.desde, m.manda FROM mandos m JOIN estancias s ON s.id = m.estancia_id
+        WHERE s.cultivo_id = ? ORDER BY m.estancia_id, m.desde, m.id`,
+    )
+    .all(cultivoId) as unknown as Mando[];
+}
+
+/**
  * Empieza un cultivo en una estación. Falla si la estación no existe o no le quedan plazas.
  * Si es el único en curso de la caja, manda en sus consignas.
  */
@@ -376,6 +416,7 @@ export function crearCultivo(estacionId: number, datos: DatosCultivo, db: Databa
     const id = Number(r.lastInsertRowid);
     db.prepare("INSERT INTO estancias (cultivo_id, estacion_id, desde) VALUES (?, ?, ?)").run(id, estacionId, d.inicio);
     heredarMando(estacionId, db);
+    apuntarMandos(estacionId, d.inicio, db);
     return buscarCultivo(id, db)!;
   });
   // Un cultivo nuevo es una entrada de la actividad (/actividad): que la vean las pestañas abiertas.
@@ -408,7 +449,16 @@ export function editarCultivo(id: number, datos: DatosCultivo, db: DatabaseSync 
           WHERE id = ?`,
       ).run(o.origen_cultivo_id, o.origen_relacion, o.lote_proveedor, o.lote_referencia, o.lote_fecha, id);
     }
-    if (primera) db.prepare("UPDATE estancias SET desde = ? WHERE id = ?").run(d.inicio, primera.id);
+    if (primera) {
+      db.prepare("UPDATE estancias SET desde = ? WHERE id = ?").run(d.inicio, primera.id);
+      // Lo apuntado desde su llegada (o antes del nuevo inicio) pasa a valer desde el inicio.
+      db.prepare("UPDATE mandos SET desde = ? WHERE estancia_id = ? AND (desde = ? OR desde < ?)").run(
+        d.inicio,
+        primera.id,
+        primera.desde,
+        d.inicio,
+      );
+    }
     return buscarCultivo(id, db)!;
   });
 }
@@ -443,6 +493,7 @@ export function cerrarCultivo(
     db.prepare("UPDATE estancias SET hasta = ? WHERE cultivo_id = ? AND hasta IS NULL").run(fin, id);
     // Si mandaba y quedan otros en la caja, manda el más antiguo.
     heredarMando(actual.estacion_id, db);
+    apuntarMandos(actual.estacion_id, fin, db);
     return buscarCultivo(id, db)!;
   });
   avisarCambio({ tipo: "evento", estacion: actual.estacion_id, cultivo: id });
@@ -475,13 +526,18 @@ export function valorarCierre(id: number, cierre: DatosCierre, db: DatabaseSync 
  * pierden el linaje: pasan a colgar del origen que tenía él (`soltarDescendencia`).
  * Devuelve el cultivo borrado, o `null` si no existía.
  */
-export function eliminarCultivo(id: number, db: DatabaseSync = dbCompartida()): Cultivo | null {
+export function eliminarCultivo(
+  id: number,
+  db: DatabaseSync = dbCompartida(),
+  ahora_s: number = Math.floor(Date.now() / 1000),
+): Cultivo | null {
   const actual = buscarCultivo(id, db);
   if (!actual) return null;
   return atomico(db, () => {
     soltarDescendencia(actual, db);
     db.prepare("DELETE FROM cultivos WHERE id = ?").run(id);
     heredarMando(actual.estacion_id, db);
+    apuntarMandos(actual.estacion_id, ahora_s, db);
     return actual;
   });
 }
@@ -597,6 +653,8 @@ export function moverCultivo(
     db.prepare("UPDATE cultivos SET estacion_id = ?, manda = 0 WHERE id = ?").run(destinoId, id);
     heredarMando(origen.id, db);
     heredarMando(destinoId, db);
+    apuntarMandos(origen.id, cuando, db);
+    apuntarMandos(destinoId, cuando, db);
     db.prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto) VALUES (?, ?, 'nota', ?)").run(
       id,
       cuando,
@@ -610,13 +668,18 @@ export function moverCultivo(
 }
 
 /** Hace que un cultivo en curso sea el que manda en las consignas de su caja, en vez del que mandaba. */
-export function hacerMandar(id: number, db: DatabaseSync = dbCompartida()): Cultivo {
+export function hacerMandar(
+  id: number,
+  db: DatabaseSync = dbCompartida(),
+  ahora_s: number = Math.floor(Date.now() / 1000),
+): Cultivo {
   const actual = buscarCultivo(id, db);
   if (!actual) throw new CultivoInvalido("Ese cultivo no existe.");
   if (actual.fin !== null) throw new CultivoInvalido("Ese cultivo ya está cerrado.");
   return atomico(db, () => {
     db.prepare("UPDATE cultivos SET manda = 0 WHERE estacion_id = ? AND fin IS NULL AND id <> ?").run(actual.estacion_id, id);
     db.prepare("UPDATE cultivos SET manda = 1 WHERE id = ?").run(id);
+    apuntarMandos(actual.estacion_id, ahora_s, db);
     return buscarCultivo(id, db)!;
   });
 }

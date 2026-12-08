@@ -1145,6 +1145,30 @@ export const MIGRACIONES: Migracion[] = [
         AND actividad_salidas_hora.salida = g.salida AND actividad_salidas_hora.fraccion_n = g.n;
     `,
   },
+  {
+    id: 43,
+    nombre: "si un cultivo mandaba en cada estancia",
+    sql: `
+      -- mandos: si el cultivo mandaba en las consignas de la caja durante cada estancia, y
+      -- desde cuándo (src/lib/cultivos.ts lo apunta al crearlo, trasladarlo, cerrar o borrar
+      -- otro de la caja y al hacerlo mandar). Cada fila vale desde 'desde' hasta la siguiente
+      -- de la misma estancia o el final de esta. Lo que pasa a la línea de vida
+      -- (src/lib/linea-de-vida.ts): un tramo de la estancia sin fila delante es «no se sabe».
+      CREATE TABLE mandos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estancia_id INTEGER NOT NULL REFERENCES estancias(id) ON DELETE CASCADE,
+        -- Segundos Unix.
+        desde INTEGER NOT NULL,
+        manda INTEGER NOT NULL CHECK (manda IN (0, 1))
+      );
+      CREATE INDEX mandos_estancia ON mandos (estancia_id, desde);
+      -- Hasta ahora solo se sabía de la última estancia (cultivos.manda): se da por buena
+      -- para toda ella, como ya hacía la línea de vida. Las anteriores siguen sin saberse.
+      INSERT INTO mandos (estancia_id, desde, manda)
+        SELECT s.id, s.desde, c.manda FROM estancias s JOIN cultivos c ON c.id = s.cultivo_id
+         WHERE s.id = (SELECT u.id FROM estancias u WHERE u.cultivo_id = c.id ORDER BY u.desde DESC, u.id DESC LIMIT 1);
+    `,
+  },
 ];
 
 /**
