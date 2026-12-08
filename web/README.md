@@ -499,6 +499,7 @@ exponer la web fuera de una red privada:
 | `SETOPS_DEMO_PUERTO` | `8081` | Puerto de la primera caja simulada (la segunda, el siguiente); `0`, libres |
 | `SETOPS_DEMO_REINICIO` | `04:30` | Hora del reinicio diario, o `no` |
 | `SETOPS_DEMO_DB` | `<temporal>/setops-demo.db` | Dónde va la base desechable |
+| `SETOPS_DEMO_CONGELADA` | (apagada) | `si` congela las cajas simuladas (sin tic ni ruido); para las capturas de `npm run test:visual` |
 
 ```sh
 docker run -d --name setops-demo --restart unless-stopped -p 127.0.0.1:3000:3000 \
@@ -621,7 +622,9 @@ secciones están en `datos.ts`. `tests/catalogo.test.ts` falla si un componente 
 `compartidos.tsx`, o cualquiera de `componentes/` que importen tres archivos o más, no sale
 (salvo `AutoRefresco`, que recargaría la página sin parar), o si a «Fundamentos» le falta un
 token. Nada de lo que se pulsa en el catálogo cambia datos: los ejemplos que actuarían sobre
-tareas, cultivos o estaciones de verdad van dentro de un `inert`.
+tareas, cultivos o estaciones de verdad van dentro de un `inert`. Cada sección se captura en claro y
+oscuro y a dos anchos en `npm run test:visual` (abajo, «Regresión visual»): una sección
+nueva necesita su referencia (`npm run test:visual -- --actualizar`).
 
 **Modales** (`src/app/componentes/usar-modal.ts`): el de confirmación
 (`dialogo-confirmar.tsx`) y la paleta de búsqueda (`paleta.tsx`, ver «Navegación») son un
@@ -3275,6 +3278,7 @@ npm run lint
 npm test           # tests rápidos (tests/*.test.ts), sin red ni servidores
 npm run build
 npm run test:e2e   # pruebas de humo de extremo a extremo (más lentas)
+npm run test:visual   # capturas comparadas con sus referencias (ver «Regresión visual»)
 npm run sembrar -- --dias 60   # base con datos de demostración (ver «Probar la web con datos de ejemplo»)
 npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-version.mjs)
 npm run esquemas   # regenera docs/esquemas/ desde src/lib/cableado/datos.ts
@@ -3351,6 +3355,65 @@ página, sus pestañas (y las fichas y paneles que no salen en ellas), y falla s
 se salen de un padre que sí cabe. Lo ancho (una tabla, unas órdenes) se desplaza dentro de
 su caja o pasa a fichas; una rejilla o una fila flexible que no deba crecer con su contenido
 lleva `minmax(0, 1fr)` o `flex-wrap: wrap`.
+
+### Regresión visual
+
+`npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
+captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 178: cada sección
+del catálogo (`/sistema/componentes/<id>`, solo el contenido, sin la barra) en claro y en
+oscuro a 1440 y a 390 px, y nueve pantallas en claro a los dos anchos (inicio, una estación
+en Ahora, Configuración y Placa y composición, un cultivo, Cultivos, Gráficas, Tareas y
+Sistema). Tarda unos cuatro minutos, más la compilación si hace falta; no entra en
+`npm test` ni en `npm run test:e2e`, y es un paso aparte: no hay CI en el repositorio que lo
+corra, así que se lanza a mano antes y después de tocar estilos o componentes. Sin Chromium
+(`npx playwright install chromium`) se salta.
+
+Para que dos ejecuciones salgan iguales píxel a píxel, la web corre en modo demo con 7 días
+sembrados y:
+
+- **la fecha parada** en el servidor (`tests/visual/reloj-fijo.mjs`, cargado con
+  `NODE_OPTIONS=--import`: `Date.now()` y `new Date()` dan siempre el 12 de mayo de 2026 a
+  las 10:30 en `Europe/Madrid`) y en el navegador (`context.clock.setFixedTime`);
+- **las cajas simuladas congeladas** (`SETOPS_DEMO_CONGELADA=si`: sin el tic de cada segundo
+  y sin ruido en las medidas);
+- el navegador con movimiento reducido, animaciones apagadas, sin cursor de texto, escala de
+  píxel 1, `es-ES` y la zona horaria fija; la ventana se agranda hasta el alto de la página
+  antes de capturar, para que lo fijo (la barra lateral, la de abajo del móvil, el botón «+»)
+  salga una vez y en su sitio;
+- los puertos libres (`127.0.0.1:43797`) y la versión de la web se cambian en el texto por
+  `127.0.0.1:3000` y `0.0.0` antes de capturar, para que no fallen al publicar.
+
+El render de la letra cambia entre máquinas (sistema, tipos instalados, versión de Chromium),
+así que las referencias van **por plataforma**: el sistema de `/etc/os-release` y la versión
+mayor de Chromium, por ejemplo `fedora-45-chromium-158`, o lo que diga
+`SETOPS_VISUAL_PLATAFORMA`. Se comparan solo en la misma plataforma en que se generaron; en
+otra, la batería falla diciendo que no hay referencias para ella.
+
+**Umbral** (`tests/visual/comparar.ts`): un píxel cuenta como distinto si alguno de sus
+canales se mueve más de 4 (de 255), y una captura falla con un solo píxel distinto. En la
+misma plataforma dos ejecuciones dan exactamente lo mismo, así que no hace falta más margen;
+con más, se colarían cambios reales (mover 5 unidades el azul de `--musgo` ya hace fallar las
+capturas de «Botones»).
+
+**Cuando falla**, deja en `tests/visual/resultados/` (fuera de git) tres imágenes por
+captura: `<nombre>.actual.png`, `<nombre>.referencia.png` y `<nombre>.diferencias.png`, la
+referencia en gris claro con los píxeles que cambian en rojo (y en magenta lo que sobra o
+falta si cambia el tamaño). El mensaje de error dice cuántos píxeles y dónde está la imagen.
+
+**Regenerar las referencias a propósito**, tras un cambio visual buscado o en una plataforma
+nueva:
+
+```sh
+npm run test:visual -- --actualizar              # todas
+npm run test:visual -- --actualizar -t botones   # solo las que casan con «botones»
+```
+
+Reescribe solo las que cambian más allá del umbral (las demás no se tocan, para no ensuciar
+el diff), añade las que faltan y, si se corre la batería entera, borra las que ya no se
+capturan. Mira las nuevas antes de hacer commit: son lo que la batería dará por bueno. Una
+sección nueva del catálogo entra sola (sale de `SECCIONES_CATALOGO`); una pantalla nueva se
+añade a `PANTALLAS` en `tests/visual/capturas.visual.ts`.
 
 ### Probar la web con datos de ejemplo
 

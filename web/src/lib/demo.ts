@@ -95,6 +95,16 @@ export function reinicioDemo(env: Entorno = process.env): { hora: number; minuto
 }
 
 /**
+ * ¿Se congelan las estaciones simuladas de la demo? (`SETOPS_DEMO_CONGELADA=si`). Sus medidas
+ * y salidas se quedan como al arrancar, sin ruido, en vez de avanzar un segundo simulado por
+ * segundo real: lo usan las capturas de `npm run test:visual`, que tienen que salir iguales siempre.
+ */
+export function demoCongelada(env: Entorno = process.env): boolean {
+  const valor = env.SETOPS_DEMO_CONGELADA?.trim().toLowerCase();
+  return valor !== undefined && ENCENDIDA.has(valor);
+}
+
+/**
  * ¿Pide escribir esta petición? Todo lo que no es GET ni HEAD: las acciones de servidor van
  * por POST, y en la demo no pasa ninguna, sin excepciones.
  */

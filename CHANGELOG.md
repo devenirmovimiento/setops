@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **Regresión visual por capturas.** `npm run test:visual` (en `web/`) captura cada sección
+  del catálogo de componentes en claro y oscuro a 1440 y 390 px, y nueve pantallas de la demo
+  (inicio, una estación en Ahora, Configuración y Placa y composición, un cultivo, Cultivos,
+  Gráficas, Tareas y Sistema), y las compara con referencias guardadas en el repositorio; si
+  algo cambia, deja la imagen de diferencias. Corre con la fecha parada y las cajas de la demo
+  congeladas (nueva `SETOPS_DEMO_CONGELADA`), y las referencias se regeneran a propósito con
+  `npm run test:visual -- --actualizar`. Las páginas no cambian.
 - **Catálogo de componentes por secciones, con «Fundamentos».** Cada sección de
   `/sistema/componentes` vive en su archivo y tiene su propia dirección
   (`/sistema/componentes/<id>`). Nueva sección «Fundamentos» con todos los colores en claro y
