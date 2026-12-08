@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import Link from "./enlace";
 import type { DiaActividad, EntradaActividad, TipoActividad } from "@/lib/centro-actividad";
+import { Bloque, claveBloque } from "./bloque";
 
 /** Un icono por tipo, dibujado a mano como los de la barra (icono-nav.tsx). Decorativos: el nombre va al lado. */
 const TRAZOS: Record<TipoActividad, ReactNode> = {
@@ -200,14 +201,21 @@ export function DiasActividad({ dias, zona, nuevas = false }: { dias: readonly D
   return (
     <>
       {dias.map((d) => (
-        <section key={d.dia} className="dia-actividad" data-dia={d.dia} aria-labelledby={`dia-${nuevas ? "n" : "a"}-${d.dia}`}>
-          <h3 id={`dia-${nuevas ? "n" : "a"}-${d.dia}`}>{d.titulo}</h3>
+        <Bloque
+          key={d.dia}
+          clave={claveBloque("dia", d.dia)}
+          titulo={d.titulo}
+          nivel={3}
+          idTitulo={`dia-${nuevas ? "n" : "a"}-${d.dia}`}
+          className="dia-actividad"
+          data-dia={d.dia}
+        >
           <ol className="lista-actividad lista-limpia">
             {d.entradas.map((e) => (
               <EntradaActividadFila key={e.clave} entrada={e} hora={hora} nueva={nuevas} />
             ))}
           </ol>
-        </section>
+        </Bloque>
       ))}
     </>
   );

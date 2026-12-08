@@ -8,6 +8,7 @@ import { Vacio } from "../componentes/compartidos";
 import { EnlaceResultado, Resaltado } from "../componentes/resaltado";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
+import { Bloque, claveBloque } from "@/app/componentes/bloque";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Buscar" };
@@ -58,8 +59,7 @@ export default async function Buscar({
         </Vacio>
       ) : null}
       {grupos.map((g) => (
-        <section key={g.tipo} className="buscar-grupo" data-grupo={g.tipo}>
-          <h2>{g.titulo}</h2>
+        <Bloque key={g.tipo} clave={claveBloque("grupo", g.tipo)} titulo={g.titulo} className="buscar-grupo" data-grupo={g.tipo}>
           <ul className="buscar-resultados lista-limpia pila">
             {g.resultados.map((r) => (
               <li key={r.id} data-resultado={r.id}>
@@ -77,7 +77,7 @@ export default async function Buscar({
           {g.total > g.resultados.length ? (
             <p className="meta">{`Se ven ${g.resultados.length} de ${g.total}: afina la búsqueda para ver el resto.`}</p>
           ) : null}
-        </section>
+        </Bloque>
       ))}
     </>
   );

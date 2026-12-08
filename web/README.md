@@ -1227,16 +1227,28 @@ cambiar de página. `tests/vistas.test.ts` comprueba que toda página con `Cabec
 de la página, como un `id`; con «/», entera; `false`, nunca se oculta). Su explicación va en
 `ayuda` (debajo del título, o con `ayudaAbajo` debajo de los datos) y sus datos, en los hijos:
 así se pueden ocultar por separado. Una explicación que solo vale en un caso concreto («3
-cultivos comparten esta caja») es parte de los datos.
+cultivos comparten esta caja») es parte de los datos. Una sección sin título a la vista (un
+formulario suelto como «Comparar» en `/cultivos/todos`, el estado vacío de `/graficas`) lleva
+igualmente el suyo con `tituloSoloLector`: es el que se marca en «Editar vista».
+
+**Un bloque repetido con título** (el carril de cada receta en `/flujo`, cada día de
+`/actividad`, cada grupo de resultados de `/buscar`, cada versión de las novedades, cada bloque
+del informe de cierre) es un `Bloque` (`src/app/componentes/bloque.tsx`): una `Seccion` sin
+ancla, con el título enlazado por `aria-labelledby` (`idTitulo`) y una `clave` que dice qué es.
+La clave va por lo que es el bloque cuando son fijos (`seccion:cultivo/informe/cosechas`,
+`seccion:buscar/grupo-cultivos`) y, cuando hay uno por cosa, por esa cosa, como los bloques de
+cada caja en `/informes` (`seccion:cultivos/flujo/carril-3`, `seccion:sistema/novedades/version-0-4-1`);
+`claveBloque` la limpia de lo que una clave no admite.
 
 **Lo que no es una sección** y no se oculta: la cabecera de la página, los formularios sueltos
-de filtro o de búsqueda (`/actividad`, `/buscar`), los estados vacíos sueltos, las tarjetas de
-una lista (los bloques de cada caja en el panel de inicio, los carriles del flujo de fases, las
-versiones de las novedades, los días de la actividad), los bloques dentro de otra sección (la
-«Actividad» del histórico de una estación), el calendario, el asistente de un cultivo, la
-confirmación de quitar una estación, `/rapido` y las páginas para imprimir o sin barra
-(etiquetas, informe de cierre, vista de pared, la promoción, `/entrar` y las de error).
-`/cultivos/todos` deja fuera «Comparar» y el CSV (son formularios).
+de filtro o de búsqueda (`/actividad`, `/buscar`), los estados vacíos sueltos fuera de una
+sección, las tarjetas de una lista (los bloques de cada caja en el panel de inicio), los bloques
+dentro de otra sección (la «Actividad» del histórico de una estación, los grupos por fase de
+«Fotos»), el calendario, el asistente de un cultivo, la confirmación de quitar una estación,
+`/rapido` y las páginas para imprimir o sin barra (etiquetas, armado, vista de pared, la
+promoción, `/entrar` y las de error). El informe de cierre sí carga la vista: sus bloques se
+ocultan como los demás (`seccion:cultivo/informe/<bloque>`). `tests/vistas.test.ts` falla si
+aparece una `<section>` a mano fuera de esa lista.
 
 ## Dar de alta estaciones
 
@@ -1405,10 +1417,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   dice qué secciones tiene el panel, en qué grupo va cada una y en qué subsección va cada
   grupo (`PAGINAS_ESTACION`). De ella salen las subsecciones, sus pestañas
   (`pestanasEstacion`) y el orden en que se pintan. El módulo compartido
-  `src/app/estaciones/[id]/panel.tsx` le da contenido a cada `id`, y cada ruta
-  (`page.tsx`, `historico/page.tsx`…) lo llama con su subsección. Una sección nueva se
-  añade a la lista y a `panel.tsx` con el mismo `id`: `tests/panel-estacion.test.ts` falla
-  si hay un `<section id>` fuera de la lista o una entrada sin su sección.
+  `src/app/estaciones/[id]/panel.tsx` es el índice: decide qué secciones van según la
+  subsección y la vista, y cada ruta (`page.tsx`, `historico/page.tsx`…) lo llama con su
+  subsección. El contenido de cada `id` está en `src/app/estaciones/[id]/secciones/`, un
+  archivo por grupo (`ahora.tsx`, `historico.tsx`, `composicion.tsx`…), con lo común de la
+  petición en `contexto.ts`; lo que solo usa una sección lo calcula ella. Una sección nueva
+  se añade a la lista y al archivo de su grupo con el mismo `id` (el tipo de
+  `secciones/index.ts` no deja que falte ninguna): `tests/panel-estacion.test.ts` falla si
+  hay un `<section id>` fuera de la lista o una entrada sin su sección.
 
   | Grupo | Qué lleva |
   |---|---|
@@ -2063,7 +2079,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Cultivos en la barra lateral.** Con menos de cinco cultivos en curso, cada uno tiene su
   entrada bajo «Cultivos», con sus siglas, y sus páginas la marcan (`CULTIVOS_EN_LA_BARRA`).
 - **Un cultivo, en cinco subsecciones con pestañas** (`src/lib/secciones-cultivo.ts` y
-  `src/app/cultivos/[id]/cultivo.tsx`, con el mismo patrón que la estación): Resumen
+  `src/app/cultivos/[id]/cultivo.tsx`, con el mismo patrón que la estación: la página es el
+  índice y cada sección está en `src/app/cultivos/[id]/secciones/`, un archivo por
+  subsección): Resumen
   (`/cultivos/<id>`: sus datos, cómo va, sus tareas y su caja), Diario (`/diario`), Fases
   (`/fases`: los cambios de fase programados), Rendimiento y clima (`/rendimiento`: su
   línea de vida, lo cosechado por oleada y el clima por fases) y Ajustes (`/ajustes`:

@@ -111,7 +111,7 @@ export default async function TodosLosCultivos({
       ) : null}
 
       {comparar ? (
-        <section id="comparar">
+        <Seccion id="comparar" titulo="Elegir los cultivos que comparar" tituloSoloLector>
           {/* Las casillas de las dos listas apuntan a este formulario con su atributo form. */}
           {/* La comparación sale en esta misma página: el ancla lleva a ella. El orden y los
               filtros de las tablas viajan en campos ocultos para no perderlos. */}
@@ -132,11 +132,11 @@ export default async function TodosLosCultivos({
             <span className="meta">Marca de dos a cuatro cultivos, en curso o cerrados, para verlos lado a lado.</span>
           </form>
           <PorOrigen />
-        </section>
+        </Seccion>
       ) : null}
 
       {cultivos.length > 0 ? (
-        <section id="exportar" className="exportar">
+        <Seccion id="exportar" className="exportar" titulo="Descargar en CSV" tituloSoloLector>
           <p>
             Descargar en CSV los cultivos de todas las estaciones, con lo cosechado y la eficiencia:{" "}
             <a href="/cultivos/cultivos.csv" download>
@@ -148,7 +148,7 @@ export default async function TodosLosCultivos({
             </a>
             . Los une la columna <code>cultivo_id</code>.
           </p>
-        </section>
+        </Seccion>
       ) : null}
     </>
   );

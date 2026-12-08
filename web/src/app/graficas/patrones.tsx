@@ -16,9 +16,9 @@ export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: s
   const { estado, visible, cultivo } = datos;
   if (!datos.hayCajas) {
     return (
-      <section>
+      <Seccion id="graficas" titulo="Gráficas" tituloSoloLector>
         <Vacio>No hay nada que enseñar con lo elegido.</Vacio>
-      </section>
+      </Seccion>
     );
   }
   const calor = estado.tipo === "calor";

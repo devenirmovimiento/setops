@@ -186,6 +186,7 @@ export function Seccion({
   ayudaAbajo = false,
   tituloSoloLector = false,
   idTitulo,
+  etiquetadaPorTitulo = false,
   cabeza: formaCabeza,
   enTarjeta = false,
   className: claseSeccion,
@@ -207,6 +208,8 @@ export function Seccion({
   tituloSoloLector?: boolean;
   /** `id` del título (para un `aria-labelledby`). */
   idTitulo?: string;
+  /** La `<section>` lleva `aria-labelledby` con el `idTitulo` (los bloques repetidos de `Bloque`). */
+  etiquetadaPorTitulo?: boolean;
   /** La fila del título con sus acciones: la de una sección o la de una tarjeta (`CabeceraTarjeta`); con `enTarjeta`, la de tarjeta. */
   cabeza?: "seccion" | "tarjeta";
   /** La sección es una tarjeta (`Tarjeta`, tarjeta.tsx): su caja y su cabecera. */
@@ -221,6 +224,7 @@ export function Seccion({
   const className = [enTarjeta ? "tarjeta" : null, claseSeccion].filter(Boolean).join(" ") || undefined;
   const cabezaFila = (formaCabeza ?? (enTarjeta ? "tarjeta" : "seccion")) === "tarjeta" ? "tarjeta-cabecera fila" : "titulo-seccion";
   const editando = claveVista !== null && editandoVista(estado);
+  const etiqueta = etiquetadaPorTitulo && idTitulo ? idTitulo : undefined;
   if (!editando && !ve.seccion) return null;
   const Titulo = `h${nivel}` as const;
   // Al editar la vista, el título se ve aunque sea solo para lectores: es lo que se marca.
@@ -241,7 +245,7 @@ export function Seccion({
   );
   if (!editando) {
     return (
-      <section id={id} className={className} {...data}>
+      <section id={id} className={className} aria-labelledby={etiqueta} {...data}>
         {cabeza}
         {ve.explicacion && !ayudaAbajo ? ayuda : null}
         {ve.datos ? children : null}
@@ -258,7 +262,7 @@ export function Seccion({
       </div>
     );
   return (
-    <section id={id} className={clases} data-vista-clave={claveVista} data-vista-oculta={ve.seccion ? undefined : ""} {...data}>
+    <section id={id} className={clases} aria-labelledby={etiqueta} data-vista-clave={claveVista} data-vista-oculta={ve.seccion ? undefined : ""} {...data}>
       {cabeza}
       <ControlesSeccion
         vista={estado.vista!.id}
