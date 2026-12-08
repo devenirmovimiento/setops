@@ -168,7 +168,7 @@ function Comparacion({
   comparados: CultivoComparado[] | null;
 }) {
   return (
-    <Seccion id={ANCLA_COMPARACION} className="comparacion-cultivos" titulo="Comparar" ayuda={<p className="ayuda-seccion">
+    <Seccion id={ANCLA_COMPARACION} className="comparacion-cultivos" titulo="Comparar" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
         De dos a cuatro cultivos lado a lado: lo cosechado, cuánto duraron y el clima que tuvieron. Las gráficas ponen a
         todos en el mismo punto de partida: el eje horizontal son los días desde el inicio de cada cultivo.
       </p>}>
@@ -184,7 +184,7 @@ function Comparacion({
             <TablaComparar cultivos={comparados} />
           </div>
           <h3>Clima por día de cultivo</h3>
-          <p className="ayuda-seccion">
+          <p className="ayuda-seccion" data-ayuda-seccion>
             Media de cada día, sacada de los resúmenes por hora del histórico (la hora en curso aún no cuenta). Un día sin
             datos corta la línea.
           </p>

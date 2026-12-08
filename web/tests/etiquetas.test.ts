@@ -158,7 +158,7 @@ const pintar = (nodo: unknown) => renderToStaticMarkup(nodo as ReactNode);
 
 /** Los QR pintados: lo que dicen llevar y su trazado. */
 function qrs(html: string): { texto: string; d: string }[] {
-  return [...html.matchAll(/<svg class="codigo-qr"[^>]*data-qr="([^"]*)"[^>]*>[\s\S]*?<path class="modulos-qr" d="([^"]*)"/g)].map((m) => ({
+  return [...html.matchAll(/<svg[^>]*data-qr="([^"]*)"[^>]*>[\s\S]*?<path[^>]*d="([^"]*)"/g)].map((m) => ({
     texto: m[1].replaceAll("&amp;", "&"),
     d: m[2],
   }));
@@ -176,7 +176,7 @@ describe("páginas de etiquetas", () => {
     const url = `http://setops.local:3000/cultivos/${c.id}?desde=qr`;
     expect(qrs(html)).toEqual([{ texto: url, d: trazadoQr(generarQr(url)) }]);
     expect(html).toContain('data-formato="adhesiva-70x37"');
-    expect(html).toMatch(/<strong class="etiqueta-titulo">Bloque 1<\/strong><span class="etiqueta-linea">Hericium<\/span>/);
+    expect(html).toMatch(/<strong[^>]*>Bloque 1<\/strong><span[^>]*>Hericium<\/span>/);
     expect(html).toContain('role="img" aria-label="Código QR que abre «Bloque 1»"');
     // Las medidas van en línea solo como números; las unidades, en la hoja de estilos.
     expect(html).toMatch(/style="--ancho:70;--alto:37;--columnas:3;--filas:8"/);
@@ -188,7 +188,7 @@ describe("páginas de etiquetas", () => {
     guardarDireccionQr("https://setops.ts.net", db);
     const html = await paginaEtiquetaCultivo(c.id, { formato: "recortable", copias: "3" });
     expect(qrs(html).map((q) => q.texto)).toEqual(Array(3).fill(`https://setops.ts.net/cultivos/${c.id}?desde=qr`));
-    expect(html).toContain('class="hoja-etiquetas recortable"');
+    expect(html).toContain('data-formato="recortable"');
     expect(html).toMatch(/<option value="recortable" selected="">/);
     expect(html).toMatch(/max="8"[^>]*name="copias" value="3"/);
   });

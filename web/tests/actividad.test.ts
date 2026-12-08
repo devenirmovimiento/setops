@@ -120,7 +120,7 @@ describe("Grafica con franjas de actividad", () => {
 
   it("dibuja la franja con su alternativa en texto", () => {
     const salida = html([punto(0, 0), punto(60, 1), punto(120, 0.5), punto(180, 0)]);
-    expect(salida).toContain('class="franja-actividad"');
+    expect(salida).toContain("data-franja-actividad=");
     expect(salida).toContain("Ventilador: ha ventilado el 38 % del tiempo; 1 ciclo");
     expect(salida).toMatch(/aria-label="[^"]*Actividad: Ventilador: ha ventilado el 38 %/);
   });

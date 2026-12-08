@@ -151,7 +151,7 @@ export function GraficaExplorador(props: Props) {
   const conValor = (serie: PuntoSerie[]) => serie.filter((p) => p.v !== null);
 
   return (
-    <figure className="grafica grafica-explorador" data-magnitud={magnitud} data-grafica={id}>
+    <figure className="grafica grafica-explorador" data-grafica-explorador data-magnitud={magnitud} data-grafica={id}>
       <figcaption>
         <span className="titulo-grafica">{titulo}</span>
         <span className="meta">{mag.unidad}</span>
@@ -189,7 +189,7 @@ export function GraficaExplorador(props: Props) {
             const yL = 12 + Math.floor(i / POR_FILA) * FILA_LEYENDA;
             return (
               <g key={`l${d.indice}`} className="leyenda-serie">
-                <path className={`serie-explorador serie-e${d.indice}`} d={`M${x},${yL}h30`} />
+                <path className={`serie-explorador serie-e${d.indice}`} data-indice-serie={d.indice} d={`M${x},${yL}h30`} />
                 <path className={`marcador-explorador serie-e${d.indice}`} d={trazoMarcador(d.indice, x + 15, yL)} />
                 <text className="eje nombre-serie" x={x + 36} y={yL + 4}>
                   {nombreCorto(d.nombre)}
@@ -221,15 +221,15 @@ export function GraficaExplorador(props: Props) {
                 tipoConsigna === "banda" ? (
                   <g key={`c${d.indice}-${i}`}>
                     <path
-                      className="banda"
+                      className="banda" data-consigna="banda"
                       d={
                         escalon(tr, (p) => p.arriba) + escalon(tr, (p) => p.abajo, { inverso: true, continuar: true }) + "Z"
                       }
                     />
-                    <path className="objetivo" d={escalon(tr, (p) => p.v as number)} />
+                    <path className="objetivo" data-consigna="objetivo" d={escalon(tr, (p) => p.v as number)} />
                   </g>
                 ) : (
-                  <path key={`c${d.indice}-${i}`} className="maximo" d={escalon(tr, (p) => p.v as number)} />
+                  <path key={`c${d.indice}-${i}`} className="maximo" data-consigna="maximo" d={escalon(tr, (p) => p.v as number)} />
                 ),
               ),
             )}
@@ -244,7 +244,7 @@ export function GraficaExplorador(props: Props) {
               return (
                 <g key={`s${d.indice}`} data-serie={d.nombre}>
                   {partes.map((tr, i) =>
-                    tr.length > 1 ? <path key={i} className={`serie-explorador serie-e${d.indice}`} d={linea(tr)} /> : null,
+                    tr.length > 1 ? <path key={i} className={`serie-explorador serie-e${d.indice}`} data-indice-serie={d.indice} d={linea(tr)} /> : null,
                   )}
                   {conDato.map((p, i) =>
                     i % cada === desfase % cada || sueltos.has(p.t) ? (
@@ -261,7 +261,7 @@ export function GraficaExplorador(props: Props) {
           </g>
 
           {marcas.map((m, i) => (
-            <g key={`k${i}`} className={`marca-explorador marca-${m.tipo}`} data-t={m.t}>
+            <g key={`k${i}`} className={`marca-explorador marca-${m.tipo}`} data-marca={m.tipo} data-t={m.t}>
               <title>{`${m.texto}, ${fechaHora(m.t, zona)}`}</title>
               {/* Una franja ancha e invisible, para poder señalarla sin puntería. */}
               <line className="zona-marca" x1={m.x.toFixed(1)} x2={m.x.toFixed(1)} y1={arr} y2={y1} />

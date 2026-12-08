@@ -29,7 +29,7 @@ export default async function Novedades() {
         actual="novedades"
         etiqueta="Subsecciones de Sistema"
       />
-      <Seccion id="intro" titulo="Sobre las novedades" tituloSoloLector ayuda={<p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Sobre las novedades" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Lo que ha cambiado en la web en las últimas versiones, de lo más nuevo a lo más antiguo. Esta es la versión{" "}
           <strong data-version-web>{VERSION_WEB}</strong>. Lo del firmware de las estaciones va aparte, en su «Firmware».
         </p>} />

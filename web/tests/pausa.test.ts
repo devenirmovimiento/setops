@@ -550,7 +550,7 @@ describe("lo que se ve en el panel", () => {
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado: e.estado() }));
     expect(html).toMatch(/En pausa de mantenimiento: todo apagado, vuelve a regular en unos 10 min\./);
     expect(
-      html.match(/<span class="detalle">Parado por la pausa de mantenimiento; vuelve en unos 10 min</g),
+      html.match(/<span[^>]*data-detalle-salida[^>]*>Parado por la pausa de mantenimiento; vuelve en unos 10 min</g),
     ).toHaveLength(4);
     expect(html).not.toContain(">encendido<");
   });

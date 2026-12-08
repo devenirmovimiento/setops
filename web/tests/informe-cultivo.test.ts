@@ -183,15 +183,15 @@ describe("informe", () => {
     expect(html).toContain('data-informe-eficiencia="true">20 %');
     expect(html).toContain("data-tabla-oleadas");
     expect(html).toContain("data-tabla-clima-informe");
-    expect((html.match(/class="grafica grafica-comparar"/g) ?? []).length).toBe(3);
-    expect(html).toContain('class="lv');
+    expect((html.match(/<figure [^>]*data-grafica-comparar="true"/g) ?? []).length).toBe(3);
+    expect(html).toContain("data-linea-de-vida=");
     expect(html).toMatch(/data-tipo="traslado"[\s\S]*Se traslada a caja2/);
     expect(html).toContain('data-fotos-informe="1"');
     expect(html).toMatch(/src="\/cultivos\/fotos\/\d+\?miniatura=1"/);
     expect(html).toContain('data-valoracion="true">Repetir tal cual.');
-    // Los controles no se imprimen.
-    expect(html).toMatch(/class="acciones-informe no-imprimir"/);
-    expect(html).toMatch(/<details class="editar-valoracion no-imprimir"/);
+    // Los controles: las acciones del informe y la edición de la valoración.
+    expect(html).toContain('data-acciones-informe="true"');
+    expect(html).toMatch(/<details [^>]*data-editar-valoracion="true"/);
   });
 
   it("sin cosechas, sin fotos, sin lecturas y sin valoración: lo dice en cada sitio", async () => {
@@ -228,7 +228,7 @@ describe("informe", () => {
     const { DetalleCultivo } = await import("@/app/cultivos/[id]/cultivo");
     const nodo = (await DetalleCultivo({ params: Promise.resolve({ id: String(c.id) }), searchParams: Promise.resolve({}), pagina: "resumen" })) as ReactNode;
     const html = renderToStaticMarkup(createElement("div", null, nodo));
-    expect(html).toMatch(new RegExp(`data-enlace-informe="true"><a class="boton" href="/cultivos/${c.id}/informe">Ver el informe de cierre`));
+    expect(html).toMatch(new RegExp(`data-enlace-informe="true"><a [^>]*href="/cultivos/${c.id}/informe"[^>]*>Ver el informe de cierre`));
     expect(html).toContain("Cerrado: agotado.");
   });
 });

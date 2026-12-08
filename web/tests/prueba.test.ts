@@ -518,9 +518,9 @@ describe("panel: sección, acción y evento", () => {
     expect(fila("calentador")).toContain('<td data-titulo="Pin">GPIO 33</td><td data-titulo="Se activa a nivel">alto</td>');
     expect(fila("calentador")).toContain('data-nivel="bajo">bajo (0 V)</td>');
     expect(fila("calentador")).toContain("en reposo: su LED, apagado");
-    // En el móvil es una ficha por salida, con los botones debajo (movil.css).
-    expect(html).toContain('class="tabla-desplazable tabla-prueba tabla-fichas"');
-    expect(fila("calentador")).toContain('<td class="celda-probar">');
+    // Cada salida lleva en su fila sus botones de prueba.
+    expect(fila("calentador")).toContain('value="calentador:encender" aria-label="Encender 5 s: Calentador"');
+    expect(fila("calentador")).toContain('value="calentador:parpadear"');
     // Y qué significa cada resultado.
     expect(html).toContain("el relé no recibe la señal o necesita otra alimentación");
     expect(html).toContain("revisa COM y NO");
@@ -564,7 +564,7 @@ describe("panel: sección, acción y evento", () => {
   it("la tarjeta de estado dice que la salida está en prueba y lo que le queda", () => {
     sim.estacion.probar("ventilador", 5);
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado: sim.estacion.estado() }));
-    expect(html).toContain('<span class="detalle">Encendido por la prueba de salida (quedan 5 s)');
+    expect(html).toMatch(/<span[^>]*data-detalle-salida[^>]*>Encendido por la prueba de salida \(quedan 5 s\)/);
   });
 
   it("la prueba se lanza, el panel la enseña ya y queda en los eventos", async () => {

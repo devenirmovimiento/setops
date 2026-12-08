@@ -85,14 +85,14 @@ export function CabeceraSeccion({
     </Link>
   ) : null;
   return (
-    <header className={clases} data-cabecera-seccion {...datos}>
+    <header className={clases} data-cabecera-seccion data-pegada={pegada ? undefined : "no"} {...datos}>
       <div className="cabecera-seccion-fila">
         <div className="cabecera-seccion-titulo">
           <Titulo>{titulo}</Titulo>
           {junto}
         </div>
         {acciones || botonVista ? (
-          <div className="cabecera-seccion-acciones">
+          <div className="cabecera-seccion-acciones" data-cabecera-acciones>
             {acciones}
             {botonVista}
           </div>

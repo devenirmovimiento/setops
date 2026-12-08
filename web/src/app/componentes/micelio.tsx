@@ -25,13 +25,13 @@ export const EXPLICACION_CORTA_MICELIO =
 export function ExplicacionMicelio({ children, vista }: { children?: ReactNode; vista?: Vista }) {
   if (vista === "diario") {
     return (
-      <p className="ayuda-seccion" data-explicacion-micelio="corta">
+      <p className="ayuda-seccion" data-ayuda-seccion data-explicacion-micelio="corta">
         {EXPLICACION_CORTA_MICELIO}
       </p>
     );
   }
   return (
-    <p className="ayuda-seccion" data-explicacion-micelio>
+    <p className="ayuda-seccion" data-ayuda-seccion data-explicacion-micelio>
       Es la velocidad a la que sube el CO₂ de la caja mientras el ventilador está parado (la mediana de los
       tramos entre ventilaciones, en ppm por minuto): el micelio respira, y cuanto más activo está, más deprisa
       sube. Es una estimación indirecta: depende del volumen y de lo estanca que sea la caja, de la temperatura

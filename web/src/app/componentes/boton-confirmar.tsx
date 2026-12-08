@@ -39,7 +39,7 @@ export function BotonConfirmar({
   const [abierto, setAbierto] = useState(false);
   return (
     <>
-      <details className="boton-confirmar">
+      <details className="boton-confirmar" data-boton-confirmar>
         <summary
           aria-label={`${etiqueta} ${objeto}`}
           // Con JavaScript, el modal en vez del desplegable.

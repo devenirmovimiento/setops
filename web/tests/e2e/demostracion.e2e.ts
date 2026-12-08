@@ -73,13 +73,13 @@ describe("web con una base sembrada", () => {
   it("la página de un cultivo cerrado muestra sus datos y el diario completo", async () => {
     const pagina = await cultivoEntero(siembra.cultivos.cerrado);
     expect(pagina).toContain("<title>Gírgola de demostración · Cultivos · setops</title>");
-    expect(pagina).toMatch(/<span class="insignia insignia-neutro estado-cultivo">cerrado<\/span>/);
+    expect(pagina).toMatch(/<span[^>]*data-estado-cultivo="cerrado"[^>]*>cerrado<\/span>/);
     // React separa los trozos de texto con comentarios <!-- -->: se quitan para comparar.
     const texto = pagina.replaceAll("<!-- -->", "");
     expect(texto).toMatch(/<dt>Cosechado<\/dt><dd>1,57 kg en 3 cosechas<\/dd>/);
     // 1570 g de 5000 g de sustrato.
-    expect(texto).toMatch(/<dt>Eficiencia biológica<span class="termino-ayuda"[\s\S]*?<\/dt><dd>31,4\s?%/);
-    const diario = /<ol class="eventos diario">([\s\S]*?)<\/ol>/.exec(pagina)?.[1] ?? "";
+    expect(texto).toMatch(/<dt>Eficiencia biológica<span[^>]*data-ayuda-termino=[\s\S]*?<\/dt><dd>31,4\s?%/);
+    const diario = /<ol[^>]*data-diario[^>]*>([\s\S]*?)<\/ol>/.exec(pagina)?.[1] ?? "";
     const tipos = [...diario.matchAll(/data-tipo="([a-z]+)"/g)].map((m) => m[1]);
     expect(tipos).toHaveLength(6);
     expect(new Set(tipos)).toEqual(new Set(["nota", "fase", "cosecha", "incidencia"]));
@@ -93,7 +93,7 @@ describe("web con una base sembrada", () => {
 
   it("la página del cultivo en curso dice el día en «Resumen» y ofrece cerrarlo en «Ajustes»", async () => {
     const resumen = await html(rutaPaginaCultivo(siembra.cultivos.enCurso, "resumen"));
-    expect(resumen).toMatch(/<span class="insignia insignia-bien estado-cultivo">en curso<\/span>/);
+    expect(resumen).toMatch(/<span[^>]*data-estado-cultivo="en-curso"[^>]*>en curso<\/span>/);
     expect(resumen.replaceAll("<!-- -->", "")).toMatch(/<dt>Día<\/dt><dd>\d+, desde el /);
     expect(resumen).toContain("Primeras setas");
     expect(resumen).not.toContain("<h2>Cerrar el cultivo</h2>");
@@ -116,10 +116,10 @@ describe("web con una base sembrada", () => {
     it(`el panel en ${etiqueta} dibuja las cuatro gráficas con datos de lecturas_hora`, async () => {
       const { id } = estacion("caja1");
       const pagina = await html(`/estaciones/${id}/historico?rango=${rango}`);
-      const periodo = /<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
+      const periodo = /<nav[^>]*aria-label="Periodo"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
       expect(periodo).toMatch(new RegExp(`<a[^>]*aria-current="page"[^>]*>${etiqueta}</a>`));
       // Las cuatro de líneas; las barras por día son del bloque «Actividad».
-      const graficas = pagina.match(/<figure class="grafica (?!grafica-barras)[^"]*"/g) ?? [];
+      const graficas = pagina.match(/<figure[^>]*data-grafica-lineas=/g) ?? [];
       expect(graficas).toHaveLength(4);
       for (const titulo of ["Humedad relativa", "CO₂", "Temperatura", "Déficit de presión de vapor"]) {
         expect(pagina, titulo).toContain(`aria-label="${titulo}: histórico`);
@@ -127,7 +127,7 @@ describe("web con una base sembrada", () => {
       }
       expect(pagina).not.toContain("Sin datos en este periodo");
       // Una línea de valores por gráfica, como mínimo.
-      expect((pagina.match(/<path class="serie" d="M/g) ?? []).length).toBeGreaterThanOrEqual(4);
+      expect((pagina.match(/<path[^>]*d="M[^"]*"[^>]*data-serie/g) ?? []).length).toBeGreaterThanOrEqual(4);
     });
   }
 
@@ -140,23 +140,23 @@ describe("web con una base sembrada", () => {
     expect(enlace(historico, "distribucion")).toContain(`href="/graficas?tipo=distribucion&amp;e=${id}&amp;`);
 
     const calor = (await html(`/graficas?tipo=calor&e=${id}&m=humedad,co2&r=7d`)).replaceAll("<!-- -->", "");
-    expect([...calor.matchAll(/<figure class="grafica mapa-de-calor" data-magnitud="([^"]+)"/g)].map((m) => m[1])).toEqual(["humedad", "co2"]);
+    expect([...calor.matchAll(/<figure[^>]*data-mapa-calor[^>]*data-magnitud="([^"]+)"/g)].map((m) => m[1])).toEqual(["humedad", "co2"]);
     expect(calor).toContain('data-color="valor"');
-    expect(calor).toMatch(/<ul class="leyenda-calor"/);
+    expect(calor).toMatch(/<ul[^>]*aria-label="Leyenda"/);
     // Cada celda con dato dice su día, su hora y su valor; y hay una sola parada de tabulador por mapa.
-    expect(calor).toMatch(/<td class="calor-[1-5]" data-celda="dato" title="[^"]+, \d\d:00: [\d,]+ %/);
-    expect(calor.match(/data-celda="[^"]*" title="[^"]*" tabindex="0"/g)).toHaveLength(2);
+    expect(calor).toMatch(/<td[^>]*data-celda="dato" title="[^"]+, \d\d:00: [\d,]+ %/);
+    expect(calor.match(/data-celda="[^"]*"[^>]*tabindex="0"/g)).toHaveLength(2);
     expect(calor).toContain("Ver los datos en una tabla (media de cada hora)");
     // Por consigna: dentro o fuera, y la leyenda lo dice en texto.
     const consigna = (await html(`/graficas?tipo=calor&color=consigna&e=${id}&m=humedad&r=7d`)).replaceAll("<!-- -->", "");
     expect(consigna).toContain('data-color="consigna"');
-    expect(consigna).toMatch(/<td class="calor-(?:dentro|encima|debajo)" data-celda="dato"/);
+    expect(consigna).toMatch(/<td[^>]*data-celda="dato" title="[^"]*(?:dentro de|por encima de|por debajo de) la consigna/);
     expect(consigna).toContain("dentro de la consigna");
 
     const distribucion = (await html(`/graficas?tipo=distribucion&e=${id}&m=humedad&r=7d`)).replaceAll("<!-- -->", "");
-    expect(distribucion.match(/<figure class="grafica grafica-distribucion/g)).toHaveLength(1);
+    expect(distribucion.match(/<figure[^>]*data-grafica-distribucion/g)).toHaveLength(1);
     expect(distribucion).toMatch(/Dentro de la consigna el [\d,]+ % del tiempo, por encima el [\d,]+ % y por debajo el [\d,]+ %\. Mediana [\d,]+ %/);
-    expect(distribucion).toMatch(/<g class="franja-consigna">/);
+    expect(distribucion).toMatch(/<g[^>]*data-franja-consigna/);
     expect(distribucion).toContain("Ver los datos en una tabla (tiempo en cada intervalo)");
 
     // Un cultivo: sus enlaces, y un histograma por fase.
@@ -164,7 +164,7 @@ describe("web con una base sembrada", () => {
     expect(enlace(cultivo, "calor")).toContain(`href="/graficas?tipo=calor&amp;c=${siembra.cultivos.cerrado}&amp;`);
     expect(enlace(cultivo, "distribucion")).toContain(`href="/graficas?tipo=distribucion&amp;c=${siembra.cultivos.cerrado}&amp;`);
     const fases = (await html(`/graficas?tipo=distribucion&c=${siembra.cultivos.cerrado}&m=humedad&r=cultivo`)).replaceAll("<!-- -->", "");
-    expect((fases.match(/<figure class="grafica grafica-distribucion/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect((fases.match(/<figure[^>]*data-grafica-distribucion/g) ?? []).length).toBeGreaterThanOrEqual(1);
     expect(fases).not.toMatch(/SETOPS_[A-Z_]+/);
   });
 
@@ -176,7 +176,7 @@ describe("web con una base sembrada", () => {
     expect(historico).toMatch(/<tr data-salida-actividad="ventilador"><th scope="row">Ventilador<\/th>/);
     // caja1 tiene el consumo sembrado: estima, con su dato de partida.
     expect(historico).toContain("data-estimacion");
-    expect(historico).toContain('<small class="dato-partida">a 300 ml/h</small>');
+    expect(historico).toMatch(/<small[^>]*data-dato-partida[^>]*>a 300 ml\/h<\/small>/);
     expect(historico).toContain("Energía estimada por día");
     expect(historico).toContain(`href="/graficas?tipo=actividad&amp;e=${caja1.id}&amp;`);
     // caja2 no: solo los tiempos y la invitación a ponerlo.
@@ -186,7 +186,7 @@ describe("web con una base sembrada", () => {
 
     const explorador = (await html(`/graficas?tipo=actividad&e=${caja1.id},${caja2.id}&r=7d`)).replaceAll("<!-- -->", "");
     expect([...explorador.matchAll(/data-actividad-caja="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([caja1.id, caja2.id]);
-    expect(explorador.match(/<figure class="grafica grafica-barras/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(explorador.match(/<figure[^>]*data-grafica-barras/g)?.length).toBeGreaterThanOrEqual(4);
 
     const cultivo = (await html(`/graficas?tipo=actividad&c=${siembra.cultivos.cerrado}&r=cultivo`)).replaceAll("<!-- -->", "");
     expect(cultivo).toContain('data-tipo="actividad"');

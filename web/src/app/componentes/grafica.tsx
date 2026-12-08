@@ -213,7 +213,7 @@ export function Grafica(props: Props) {
   const etiquetaMarcas = marcas.length ? `. ${props.tituloMarcas ?? "Diario"}: ${marcas.map((m) => m.texto).join(". ")}` : "";
 
   return (
-    <figure className={`grafica ${tono}`}>
+    <figure className={`grafica ${tono}`} data-grafica-lineas={tono}>
       <figcaption>
         <span className="titulo-grafica">{titulo}</span>
         {ultimo ? (
@@ -280,15 +280,15 @@ export function Grafica(props: Props) {
             consigna.tipo === "banda" ? (
               <g key={`c${i}`}>
                 <path
-                  className="banda"
+                  className="banda" data-consigna="banda"
                   d={
                     escalon(tr, (p) => p.arriba) + escalon(tr, (p) => p.abajo, { inverso: true, continuar: true }) + "Z"
                   }
                 />
-                <path className="objetivo" d={escalon(tr, (p) => p.v as number)} />
+                <path className="objetivo" data-consigna="objetivo" d={escalon(tr, (p) => p.v as number)} />
               </g>
             ) : consigna.tipo === "maximo" ? (
-              <path key={`c${i}`} className="maximo" d={escalon(tr, (p) => p.v as number)} />
+              <path key={`c${i}`} className="maximo" data-consigna="maximo" d={escalon(tr, (p) => p.v as number)} />
             ) : null,
           )}
 
@@ -296,7 +296,7 @@ export function Grafica(props: Props) {
             tr.length === 1 ? (
               <circle key={`s${i}`} className="punto-serie" cx={xc(tr[0].t)} cy={py(tr[0].v as number)} r={2} />
             ) : (
-              <path key={`s${i}`} className="serie" d={linea(tr)} />
+              <path key={`s${i}`} className="serie" d={linea(tr)} data-serie="principal" />
             ),
           )}
 
@@ -304,12 +304,12 @@ export function Grafica(props: Props) {
             tr.length === 1 ? (
               <circle key={`g${i}`} className="punto-serie" cx={xc(tr[0].t)} cy={py(tr[0].v as number)} r={2} />
             ) : (
-              <path key={`g${i}`} className="serie serie-segunda" d={linea(tr)} />
+              <path key={`g${i}`} className="serie serie-segunda" d={linea(tr)} data-serie="segunda" />
             ),
           )}
 
           {marcas.map((m, i) => (
-            <g key={`m${i}`} className={`marca-cultivo marca-${m.tipo}`} data-t={m.t}>
+            <g key={`m${i}`} className={`marca-cultivo marca-${m.tipo}`} data-marca={m.tipo} data-t={m.t}>
               <title>{m.texto}</title>
               <line x1={m.x.toFixed(1)} x2={m.x.toFixed(1)} y1={M.arr} y2={ALTO - M.aba} />
               {m.tipo === "cosecha" ? (
@@ -325,7 +325,7 @@ export function Grafica(props: Props) {
           {franjas.map((f, i) => {
             const y0 = yFranja(i);
             return (
-              <g key={f.campo ?? f.salida} className="franja-actividad">
+              <g key={f.campo ?? f.salida} className="franja-actividad" data-franja-actividad={f.campo ?? f.salida}>
                 <title>{f.texto}</title>
                 <text className="eje" x={M.izq - 6} y={y0 + FRANJA - 4} textAnchor="end">
                   {f.corto}
@@ -358,7 +358,7 @@ export function Grafica(props: Props) {
         </svg>
       </LecturaGrafica>
       {segunda ? (
-        <ul className="leyenda-comparar leyenda-series">
+        <ul className="leyenda-comparar leyenda-series" data-leyenda-series>
           <li>
             <svg className="muestra-trazo" viewBox="0 0 36 10" width="36" height="10" aria-hidden="true">
               <path className="serie" d="M0,5H36" />

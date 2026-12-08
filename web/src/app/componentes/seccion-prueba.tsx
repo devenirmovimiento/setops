@@ -45,7 +45,7 @@ export function SeccionPrueba({
         <>
           {estado.fuera_de_servicio ? (
             tieneCapacidad(estacion, CAPACIDADES.prueba_fuera_de_servicio) ? (
-              <p className="ayuda-seccion" data-prueba-fuera="si">
+              <p className="ayuda-seccion" data-ayuda-seccion data-prueba-fuera="si">
                 La caja está fuera de servicio: es buen momento para probar el cableado. La prueba enciende solo esa
                 salida esos segundos; la caja sigue fuera de servicio y no regula nada.
               </p>

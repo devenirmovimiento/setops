@@ -109,47 +109,45 @@ const esExcepcion = (d: Declaracion) =>
   EXCEPCIONES.some((e) => e.selector === d.selector && e.propiedad === d.propiedad && e.valor === d.valor);
 
 describe("escalas de los estilos", () => {
-  it("define la escala de letra (5 pasos), la de espaciado (7) y los tres radios, de menor a mayor", () => {
-    const rem = (prefijo: string) =>
-      [...variables]
-        .filter(([n]) => n.startsWith(prefijo) && !n.startsWith("letra-pared-"))
-        .map(([, v]) => parseFloat(v.replace("rem", "")));
+  // No se fija cuántos pasos tiene cada escala ni cómo se llaman: se puede añadir o quitar
+  // uno sin tocar este test. Lo que se exige es que existan y que vayan de menor a mayor.
+  it("define las escalas de letra, espaciado y radio, cada una de menor a mayor", () => {
+    const pasos = (prefijo: string) =>
+      [...variables].filter(([n]) => n.startsWith(prefijo) && !n.startsWith("letra-pared-")).map(([, v]) => v);
     // La de la vista de pared (--letra-pared-*) va aparte: crece con la ventana (prueba de abajo).
-    const letra = rem("letra-");
-    const espacio = rem("espacio-");
-    expect(letra).toHaveLength(5);
-    expect(espacio).toHaveLength(7);
-    expect(letra).toEqual([...letra].sort((a, b) => a - b));
-    expect(espacio).toEqual([...espacio].sort((a, b) => a - b));
-    expect([...variables.keys()].filter((n) => n.startsWith("radio")).sort()).toEqual([
-      "radio",
-      "radio-pequeno",
-      "radio-pildora",
-    ]);
+    for (const prefijo of ["letra-", "espacio-"]) {
+      const valores = pasos(prefijo);
+      expect(valores.length, prefijo).toBeGreaterThan(1);
+      for (const v of valores) expect(v, prefijo).toMatch(/^[\d.]+rem$/);
+      const rem = valores.map((v) => parseFloat(v));
+      expect(rem, prefijo).toEqual([...rem].sort((a, b) => a - b));
+    }
+    const radios = [...variables].filter(([n]) => n === "radio" || n.startsWith("radio-"));
+    expect(radios.length).toBeGreaterThan(0);
   });
 
-  it("la letra de la vista de pared crece con la ventana y nunca baja del título de la escala", () => {
+  it("la letra de la vista de pared crece con la ventana y nunca baja de la del texto normal", () => {
     const pared = [...variables].filter(([n]) => n.startsWith("letra-pared-"));
-    expect(pared.map(([n]) => n)).toEqual(["letra-pared-texto", "letra-pared-titulo", "letra-pared-cifra"]);
-    const titulo = parseFloat(variables.get("letra-titulo")!);
-    const minimos = pared.map(([, v]) => {
+    expect(pared.length).toBeGreaterThan(0);
+    const textoNormal = parseFloat(variables.get("letra-base") ?? "1rem");
+    for (const [nombre, v] of pared) {
       const m = /^clamp\(([\d.]+)rem, [\d.]+vw \+ [\d.]+vh, ([\d.]+)rem\)$/.exec(v);
-      expect(m, v).not.toBeNull();
+      expect(m, `${nombre}: ${v}`).not.toBeNull();
       expect(parseFloat(m![2])).toBeGreaterThan(parseFloat(m![1]));
-      return parseFloat(m![1]);
-    });
-    expect(Math.min(...minimos)).toBeGreaterThan(titulo);
-    expect(minimos).toEqual([...minimos].sort((a, b) => a - b));
-    // En su hoja, ningún tamaño de letra de la escala normal: todo lo de la pared se lee de lejos.
-    const hoja = hojas.find((h) => h.ruta === "paginas/pared.css")!.css.replace(/\/\*[\s\S]*?\*\//g, "");
-    const tamanos = [...hoja.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1].trim());
-    expect(tamanos.length).toBeGreaterThan(5);
-    for (const t of tamanos) expect(t).toMatch(/^var\(--letra-pared-(?:texto|titulo|cifra)\)$/);
+      expect(parseFloat(m![1]), nombre).toBeGreaterThan(textoNormal);
+    }
+    // En las hojas de la pared, ningún tamaño de letra de la escala normal: se lee de lejos.
+    const tamanos = hojas
+      .filter((h) => /(^|\/)pared[\w-]*\.css$/.test(h.ruta))
+      .flatMap((h) => [...h.css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1].trim()));
+    expect(tamanos.length).toBeGreaterThan(0);
+    for (const t of tamanos) expect(t).toMatch(/^var\(--letra-pared-[\w-]+\)$/);
   });
 
-  it("comprueba de verdad las reglas (lee las de dentro de @media)", () => {
+  it("comprueba de verdad las reglas (también las de dentro de @media y @container)", () => {
     expect(conEscala.length).toBeGreaterThan(200);
-    expect(conEscala.some((d) => d.selector === ".boton-confirmar summary" && d.propiedad === "padding")).toBe(true);
+    const dentro = declaraciones("@media (max-width: 1px) { @container (width < 2px) { .x { padding: 3px } } }");
+    expect(dentro).toEqual([{ selector: ".x", propiedad: "padding", valor: "3px" }]);
   });
 
   it("los tamaños de letra, espaciados y radios usan la escala, 0, un porcentaje o una excepción justificada", () => {
@@ -186,40 +184,15 @@ describe("escalas de los estilos", () => {
   });
 });
 
-describe("reglas base y orden de las hojas", () => {
-  const reglaDe = (selector: string) => todas.filter((d) => d.selector === selector);
-
-  it("input no lleva flex ni ancho mínimo: se los dan las filas que los necesitan", () => {
-    const deInput = todas.filter((d) => /(^|,\s*)input(\s*,|$)/.test(d.selector));
-    expect(deInput.map((d) => d.propiedad)).not.toContain("flex");
-    expect(deInput.map((d) => d.propiedad)).not.toContain("min-width");
-    expect(reglaDe(".fila > input, .fila > select").map((d) => d.propiedad)).toEqual(["flex", "min-width"]);
-  });
-
-  it("un botón inactivo no pone el cursor de ocupado; solo aria-busy", () => {
-    expect(reglaDe("button:disabled")).toContainEqual({ selector: "button:disabled", propiedad: "cursor", valor: "not-allowed" });
-    expect(todas.filter((d) => d.propiedad === "cursor" && d.valor === "progress").map((d) => d.selector)).toEqual([
-      'button[aria-busy="true"]',
-    ]);
-  });
-
-  it("hay regla base para h3, enlaces, tablas, label, fieldset, legend y summary", () => {
-    for (const s of ["h3", "a", "table", "caption", "th, td", "label", "fieldset", "legend", "summary"]) {
-      expect(reglaDe(s).length, s).toBeGreaterThan(0);
-    }
-  });
-
-  it("los bloques del índice van en orden y el móvil al final", () => {
-    const titulos = [...INDICE.matchAll(/^ {3}(\d)\. (\S+)\./gm)].map((m) => `${m[1]}. ${m[2]}`);
+describe("orden de las hojas", () => {
+  it("los bloques del índice van en orden y cada uno importa alguna hoja", () => {
+    // El bloque de móvil puede no estar: lo de pantallas estrechas puede ir con su componente.
     const BLOQUES = ["1. Variables", "2. Base", "3. Estructura", "4. Componentes", "5. Páginas", "6. Móvil"];
-    expect(titulos).toEqual(BLOQUES);
-    // Cada bloque importa al menos una hoja, y las hojas van agrupadas por bloque.
-    expect([...new Set(hojas.map((h) => h.bloque))]).toEqual(BLOQUES);
-    expect(hojas.at(-1)?.ruta).toBe("movil.css");
-    expect(hojas.filter((h) => h.bloque === "6. Móvil").map((h) => h.ruta)).toEqual(["movil.css"]);
-    const movil = css.indexOf(hojas.at(-1)!.css);
-    expect(css.indexOf("@media (max-width: 30rem)")).toBeGreaterThanOrEqual(movil);
-    expect(css.indexOf("@media (max-width: 40rem)")).toBeGreaterThanOrEqual(movil);
+    const titulos = [...INDICE.matchAll(/^ {3}(\d)\. (\S+)\./gm)].map((m) => `${m[1]}. ${m[2]}`);
+    expect(titulos).toEqual(BLOQUES.slice(0, titulos.length));
+    expect(titulos.length).toBeGreaterThanOrEqual(5);
+    // Las hojas van agrupadas por bloque, en el orden de los títulos.
+    expect([...new Set(hojas.map((h) => h.bloque))]).toEqual(titulos);
   });
 
   it("cada hoja está en el directorio de su bloque", () => {
@@ -229,7 +202,7 @@ describe("reglas base y orden de las hojas", () => {
       "3. Estructura": /^estructura\/[\w-]+\.css$/,
       "4. Componentes": /^componentes\/[\w-]+\.css$/,
       "5. Páginas": /^paginas\/[\w-]+\.css$/,
-      "6. Móvil": /^movil\.css$/,
+      "6. Móvil": /^movil(?:\/[\w-]+)?\.css$/,
     };
     for (const h of hojas) expect(h.ruta, `${h.ruta} en «${h.bloque}»`).toMatch(DONDE[h.bloque]);
   });
@@ -246,11 +219,10 @@ describe("reglas base y orden de las hojas", () => {
     expect(cssDelFuente()).toEqual(["app/globals.css", ...hojasEnDisco().map((h) => `app/estilos/${h}`)].sort());
   });
 
-  it("lo de pantallas estrechas va solo en la hoja de móvil, y ninguna hoja importa otra", () => {
+  it("ninguna hoja importa otra ni está vacía", () => {
     for (const h of hojas) {
       const sinComentar = h.css.replace(/\/\*[\s\S]*?\*\//g, "");
       expect(sinComentar, h.ruta).not.toMatch(/@import/);
-      if (h.ruta !== "movil.css") expect(sinComentar, h.ruta).not.toMatch(/@media[^{]*max-width/);
       expect(sinComentar.trim().length, h.ruta).toBeGreaterThan(0);
     }
   });

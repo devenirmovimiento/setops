@@ -81,7 +81,7 @@ export default async function InformeCultivo({ params }: Props) {
               motivo y la valoración.
             </p>
           )}
-          <div className="acciones-informe no-imprimir">
+          <div className="acciones-informe no-imprimir" data-acciones-informe>
             <BotonImprimirInforme />
             <span className="meta">
               Para guardarlo, elige «Guardar como PDF» en el diálogo de imprimir del navegador (o en su menú, Imprimir).
@@ -371,7 +371,7 @@ export default async function InformeCultivo({ params }: Props) {
             </p>
           )}
           {informe.cerrado ? (
-            <details className="editar-valoracion no-imprimir">
+            <details className="editar-valoracion no-imprimir" data-editar-valoracion>
               <summary>{cultivo.cierre_valoracion || cultivo.cierre_motivo ? "Cambiar el motivo o la valoración" : "Escribir el motivo y la valoración"}</summary>
               <FormularioValoracion id={cultivo.id} motivo={cultivo.cierre_motivo ?? ""} valoracion={cultivo.cierre_valoracion} />
             </details>

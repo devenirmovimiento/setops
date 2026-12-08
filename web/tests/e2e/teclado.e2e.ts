@@ -112,14 +112,14 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
     const ctx = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
     const p = await abrir("/", ctx);
     await p.keyboard.press("p");
-    await expect.poll(() => p.evaluate(() => document.body.classList.contains("barra-plegada"))).toBe(true);
+    const plegar = p.locator('button[name="barra"]');
+    await expect.poll(() => plegar.getAttribute("aria-pressed")).toBe("true");
     await p.keyboard.press("p");
-    await expect.poll(() => p.evaluate(() => document.body.classList.contains("barra-plegada"))).toBe(false);
+    await expect.poll(() => plegar.getAttribute("aria-pressed")).toBe("false");
     // Ya no hay modo que cambiar: M no hace nada.
     await p.keyboard.press("m");
     await p.waitForTimeout(300);
     expect(p.url()).toBe(`${e.url}/`);
-    expect(await p.locator(".conmutador-vista").count()).toBe(0);
     await ctx.close();
   });
 

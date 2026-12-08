@@ -315,7 +315,7 @@ describe("marcas de fase y cosecha en las gráficas", () => {
       }),
     );
     // Mitad del rango: x = 52 + 656 / 2 = 380.
-    expect(html).toMatch(/<g class="marca-cultivo marca-fase"[^>]*><title>Fase: Fructificación, 1 dic, 12:00<\/title><line x1="380.0" x2="380.0"/);
+    expect(html).toMatch(/<g[^>]*data-marca="fase"[^>]*><title>Fase: Fructificación, 1 dic, 12:00<\/title><line x1="380.0" x2="380.0"/);
     expect(html).not.toContain("fuera de rango");
     expect(html).toContain("Diario: Fase: Fructificación, 1 dic, 12:00");
   });
@@ -456,7 +456,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
 
   const secciones = (html: string) => [...html.matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
   const anotacionesPintadas = (html: string) =>
-    (/<section id="diario">([\s\S]*?)<\/section>/.exec(html)?.[1].match(/<li class="evento anotacion-/g) ?? []).length;
+    (/<section id="diario">([\s\S]*?)<\/section>/.exec(html)?.[1].match(/<li[^>]*\sid="anotacion-\d+"/g) ?? []).length;
 
   /** Un cultivo en curso con 15 anotaciones, un cambio de fase ya aplicado y otro pendiente. */
   function sembrar() {
@@ -484,7 +484,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
 
     const rendimiento = await paginaCultivo(c.id, {}, "rendimiento");
     const seccion = /<section id="micelio"[^>]*>([\s\S]*?)<\/section>/.exec(rendimiento)?.[1] ?? "";
-    expect(seccion).toMatch(/<h2>Actividad del micelio<span class="termino-ayuda" data-ayuda-termino="actividad-micelio">/);
+    expect(seccion).toMatch(/<h2>Actividad del micelio<span[^>]*data-ayuda-termino="actividad-micelio">/);
     expect(seccion).toContain("data-explicacion-micelio");
     expect(seccion).toContain("<figure");
     expect(seccion).toContain("Fructificación");
@@ -495,7 +495,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
 
     const resumen = await paginaCultivo(c.id, {}, "resumen");
     const comoVa = /<section id="estado"[^>]*>([\s\S]*?)<\/section>/.exec(resumen)?.[1] ?? "";
-    expect(comoVa).toMatch(/<h3>Actividad del micelio<span class="termino-ayuda" data-ayuda-termino="actividad-micelio">/);
+    expect(comoVa).toMatch(/<h3>Actividad del micelio<span[^>]*data-ayuda-termino="actividad-micelio">/);
     expect(comoVa).toContain('data-micelio-tendencia="aumento"');
     expect(comoVa).toContain("Actividad en aumento");
     expect(comoVa).toContain("es la actividad de la caja entera");
@@ -516,7 +516,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(comoVa).toMatch(/<progress[^>]*value="29"/);
     expect(comoVa).toContain("Siguiente: <strong>Fructificación</strong>");
     // Lo último anotado, lo más nuevo primero, con el peso de la cosecha.
-    const ultimas = /<ul class="ultimas-anotaciones"[^>]*>([\s\S]*?)<\/ul>/.exec(comoVa)?.[1] ?? "";
+    const ultimas = /<ul[^>]*data-ultimas-anotaciones[^>]*>([\s\S]*?)<\/ul>/.exec(comoVa)?.[1] ?? "";
     expect((ultimas.match(/<li>/g) ?? []).length).toBe(2);
     expect(ultimas.indexOf("80 g")).toBeGreaterThan(-1);
     expect(ultimas.indexOf("80 g")).toBeLessThan(ultimas.indexOf("primordios a la vista"));
@@ -527,8 +527,8 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
 
     // En Fases, la receta como flujo, con su paso resaltado, el cultivo arrastrable y el desplegable.
     const fases = await paginaCultivo(c.id, {}, "fases");
-    const flujo = /<ol class="flujo"[^>]*>([\s\S]*?)<\/ol>/.exec(fases)?.[1] ?? "";
-    expect([...flujo.matchAll(/<li class="nodo-flujo" data-fase="([^"]+)"([^>]*)>/g)].map((m) => [m[1], m[2].includes('aria-current="step"')])).toEqual([
+    const flujo = /<ol[^>]*aria-label="Fases de la receta[^"]*"[^>]*>([\s\S]*?)<\/ol>/.exec(fases)?.[1] ?? "";
+    expect([...flujo.matchAll(/<li[^>]*?\sdata-fase="([^"]+)"([^>]*)>/g)].map((m) => [m[1], m[2].includes('aria-current="step"')])).toEqual([
       ["Incubación", true],
       ["Fructificación", false],
     ]);
@@ -539,7 +539,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     const suelto = crearCultivo(caja2, { nombre: "Suelto", inicio: ahora - 86_400 }, db);
     const sinFlujo = await paginaCultivo(suelto.id, {}, "fases");
     expect(sinFlujo).toContain("data-sin-flujo");
-    expect(sinFlujo).not.toContain('class="flujo"');
+    expect(sinFlujo).not.toContain('aria-label="Fases de la receta');
     // Cerrado, «Cómo va» remite al rendimiento y al clima.
     cerrarCultivo(c.id, ahora, db);
     expect(await paginaCultivo(c.id, {}, "resumen")).toContain("Cultivo cerrado.");
@@ -580,7 +580,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     moverCultivo(b.id, caja2, ahora - 86_400, db);
     const trasladado = caja(await paginaCultivo(b.id, {}, "resumen"));
     expect(trasladado).toContain("sin compartirla");
-    expect((/<ol class="estancias"[^>]*>([\s\S]*?)<\/ol>/.exec(trasladado)?.[1].match(/<li>/g) ?? []).length).toBe(2);
+    expect((/<ol[^>]*data-estancias[^>]*>([\s\S]*?)<\/ol>/.exec(trasladado)?.[1].match(/<li>/g) ?? []).length).toBe(2);
     cerrarCultivo(b.id, ahora, db);
     const cerrado = await paginaCultivo(b.id);
     expect(caja(cerrado)).toContain("data-estancias");
@@ -597,14 +597,14 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     const c = sembrar();
     const html = await paginaCultivo(c.id, {}, "resumen");
     expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "caja"]);
-    expect(html).toMatch(/<header class="cabecera-seccion[^"]*"[^>]*data-cabecera-seccion[\s\S]*?<h1>Gírgola de prueba<\/h1>/);
+    expect(html).toMatch(/<header[^>]*data-cabecera-seccion[\s\S]*?<h1>Gírgola de prueba<\/h1>/);
     expect(html).toContain("<dt>Día</dt>");
     expect(html).toContain("<dt>Cosechado</dt>");
-    expect(html).toMatch(/<dt>Eficiencia biológica<span class="termino-ayuda" data-ayuda-termino="eficiencia-biologica">/);
+    expect(html).toMatch(/<dt>Eficiencia biológica<span[^>]*data-ayuda-termino="eficiencia-biologica">/);
     // «Anotar» abre el panel derecho; el formulario no se pinta hasta abrirlo.
-    expect(html).toContain(`<a class="boton pequeno" data-abre-panel="anotar" href="/cultivos/${c.id}?panel=anotar">Anotar</a>`);
+    expect(html).toMatch(new RegExp(`<a[^>]*data-abre-panel="anotar" href="/cultivos/${c.id}\\?panel=anotar">Anotar</a>`));
     expect(html).not.toContain("data-tipo-anotacion");
-    expect(html).not.toContain('class="panel-derecho"');
+    expect(html).not.toMatch(/<aside[^>]*data-panel=/);
     // Ni el diario, ni los cambios de fase, ni el rendimiento, ni el clima, ni los ajustes.
     expect(html).not.toContain('id="anotacion-');
     expect(html).not.toContain('name="perfil"');
@@ -613,7 +613,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(html).not.toContain("Cerrar el cultivo");
     expect(html).not.toContain("Editar los datos del cultivo");
     // Las pestañas: las cinco subsecciones, con Resumen marcada.
-    const pestanas = [...(/<nav class="pestanas"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "").matchAll(/<li data-pestana="([^"]+)"><a([^>]*)>([^<]+)</g)];
+    const pestanas = [...(/<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "").matchAll(/<li data-pestana="([^"]+)"><a([^>]*)>([^<]+)</g)];
     expect(pestanas.map((m) => [m[3], /href="([^"]+)"/.exec(m[2])?.[1]])).toEqual([
       ["Resumen", `/cultivos/${c.id}`],
       ["Diario", `/cultivos/${c.id}/diario`],
@@ -650,7 +650,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(secciones(rendimiento)).toEqual(["vida", "micelio", "rendimiento", "clima"]);
     expect(rendimiento).toMatch(/data-rendimiento-resumen="true">Cosechado: <strong>120 g<\/strong> en 1 cosecha · última oleada: <strong>la 1<\/strong>/);
     expect(rendimiento).toContain("data-tabla-oleadas");
-    expect(rendimiento).toMatch(/<figure class="barras-oleadas"[^>]*><figcaption id="barras-oleadas-\d+">Gramos por oleada\. Oleada 1: 120 g\.<\/figcaption><svg[^>]*role="img"/);
+    expect(rendimiento).toMatch(/<figure[^>]*data-barras-oleadas[^>]*><figcaption id="barras-oleadas-\d+">Gramos por oleada\. Oleada 1: 120 g\.<\/figcaption><svg[^>]*role="img"/);
     expect(rendimiento).toContain("Clima del cultivo</h2>");
 
     const ajustes = await paginaCultivo(c.id, {}, "ajustes");
@@ -660,7 +660,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(ajustes).toContain("Sí, borrar el cultivo");
     expect(ajustes).toMatch(/<li data-pestana="ajustes"><a aria-current="page" href="\/cultivos\/\d+\/ajustes">Ajustes<\/a>/);
     // Sin migas: dónde estás lo dicen la cabecera (el nombre del cultivo) y su pestaña marcada.
-    expect(ajustes).not.toContain('class="migas"');
+    expect(ajustes).not.toContain('aria-label="Migas de pan"');
     expect(ajustes).toMatch(/<h1>Gírgola de prueba<\/h1>/);
 
     for (const html of [diario, fases, rendimiento, ajustes]) {
@@ -678,7 +678,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
       // El botón de la cabecera abre el panel sin salir de la subsección.
       expect(cerrado, p.id).toContain(`data-abre-panel="anotar" href="${rutaPaginaCultivo(c.id, p.id)}?panel=anotar"`);
       const abierto = await paginaCultivo(c.id, { panel: "anotar" }, p.id);
-      expect(abierto, p.id).toMatch(/<aside class="panel-derecho"[^>]*data-panel="anotar"/);
+      expect(abierto, p.id).toMatch(/<aside[^>]*data-panel="anotar"/);
       expect(abierto.match(/data-tipo-anotacion=/g), p.id).toHaveLength(1);
       expect(abierto, p.id).toContain('data-tipo-anotacion="nota"');
     }
@@ -710,7 +710,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(html).toContain('href="/cultivos?panel=nuevo"');
     expect(html).not.toContain('data-cultivo="Viejo"');
     expect(html).not.toContain('<select');
-    expect(html).not.toContain('class="panel-derecho"');
+    expect(html).not.toMatch(/<aside[^>]*data-panel=/);
     // Las pestañas de Cultivos, con «En curso» marcada.
     expect([...html.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["cultivos", "todos", "diario", "flujo", "recetas", "etiquetas"]);
     expect(html).toMatch(/<li data-pestana="cultivos"><a aria-current="page"/);
@@ -728,7 +728,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     // El botón de la cabecera abre el panel y conserva la caja elegida.
     expect(html).toMatch(new RegExp(`data-abre-panel="nuevo" href="/cultivos\\?estacion=${caja2}&amp;panel=nuevo">Empezar un cultivo</a>`));
     expect(html).toContain("data-empezar-cultivo");
-    expect(html).not.toContain('class="panel-derecho"');
+    expect(html).not.toMatch(/<aside[^>]*data-panel=/);
     expect(html).not.toContain('data-cultivo="Viejo"');
     expect(html).not.toContain('name="ids"');
     expect(html).not.toContain("cultivos.csv");
@@ -740,7 +740,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     const origen = crearCultivo(caja1, { nombre: "Madre", inicio: ahora - 3 * 86_400 }, db);
 
     const html = await listaCultivos({ panel: "nuevo" });
-    expect(html).toMatch(/<aside class="panel-derecho"[^>]*data-panel="nuevo"/);
+    expect(html).toMatch(/<aside[^>]*data-panel="nuevo"/);
     // Sin pedir caja, con dos libres, no elige ninguna; tampoco origen.
     expect(html).toMatch(/<select[^>]*name="estacion"[^>]*><option value="" disabled="" selected="">Elige una<\/option>/);
     expect(html).toContain('data-origen="sin"');
@@ -773,7 +773,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(html).toContain("Cada cultivo es un lote");
     expect(html).toMatch(/<li data-pestana="todos"><a aria-current="page" href="\/cultivos\/todos">Todos<\/a>/);
     // El alta no vive aquí.
-    expect(html).not.toContain('class="panel-derecho"');
+    expect(html).not.toMatch(/<aside[^>]*data-panel=/);
 
     // Con uno solo no hay nada que comparar.
     db.prepare("DELETE FROM cultivos WHERE id = ?").run(viejo.id);

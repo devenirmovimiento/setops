@@ -110,7 +110,7 @@ export default async function PaginaPapelera() {
         etiqueta="Subsecciones de Sistema"
       />
 
-      <Seccion id="intro" titulo="Sobre la papelera" tituloSoloLector ayuda={<p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Sobre la papelera" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Lo que se borra sin preguntar (tareas, anotaciones del diario con sus fotos y cambios de fase cancelados)
           se queda aquí {DIAS_PAPELERA} días por si hace falta recuperarlo; después se borra solo. Lo que se borra con
           su cultivo o con su estación no pasa por aquí.

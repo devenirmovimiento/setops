@@ -79,7 +79,7 @@ export function GraficaDistribucion(props: Props) {
   const descripcionConsigna = franja ? (franja.tipo === "banda" ? ", con la franja de la consigna" : ", con el máximo de la consigna") : "";
 
   return (
-    <figure className={`grafica grafica-distribucion ${TONO[magnitud] ?? ""}`} data-magnitud={magnitud} data-grafica={id}>
+    <figure className={`grafica grafica-distribucion ${TONO[magnitud] ?? ""}`} data-magnitud={magnitud} data-grafica={id} data-grafica-distribucion>
       <figcaption>
         <span className="titulo-grafica">{titulo}</span>
         <span className="meta">{mag.unidad}</span>
@@ -113,10 +113,10 @@ export function GraficaDistribucion(props: Props) {
           : null}
 
         {conDatos && franja?.tipo === "banda" ? (
-          <g className="franja-consigna">
-            <rect className="banda" x={px(franja.abajo)} y={M.arr} width={Math.max(0, px(franja.arriba) - px(franja.abajo))} height={alto} />
-            <line className="objetivo" x1={px(franja.abajo)} x2={px(franja.abajo)} y1={M.arr} y2={y1} />
-            <line className="objetivo" x1={px(franja.arriba)} x2={px(franja.arriba)} y1={M.arr} y2={y1} />
+          <g className="franja-consigna" data-franja-consigna>
+            <rect className="banda" data-consigna="banda" x={px(franja.abajo)} y={M.arr} width={Math.max(0, px(franja.arriba) - px(franja.abajo))} height={alto} />
+            <line className="objetivo" data-consigna="objetivo" x1={px(franja.abajo)} x2={px(franja.abajo)} y1={M.arr} y2={y1} />
+            <line className="objetivo" data-consigna="objetivo" x1={px(franja.arriba)} x2={px(franja.arriba)} y1={M.arr} y2={y1} />
           </g>
         ) : null}
 
@@ -126,6 +126,7 @@ export function GraficaDistribucion(props: Props) {
                 <rect
                   key={i}
                   className="barra-distribucion"
+                  data-barra-distribucion
                   x={px(bordeIntervalo(intervalos, i)) + 0.5}
                   y={py(pct)}
                   width={Math.max(1, ancho / n - 1)}
@@ -138,7 +139,7 @@ export function GraficaDistribucion(props: Props) {
           : null}
 
         {conDatos && franja?.tipo === "maximo" ? (
-          <line className="maximo" x1={px(franja.maximo)} x2={px(franja.maximo)} y1={M.arr} y2={y1} />
+          <line className="maximo" data-consigna="maximo" x1={px(franja.maximo)} x2={px(franja.maximo)} y1={M.arr} y2={y1} />
         ) : null}
 
         {rotulos.map((r, i) => (

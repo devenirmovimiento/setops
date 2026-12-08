@@ -18,7 +18,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
   return (
     <section className="entrar">
       <h1>Entrar</h1>
-      <p className="ayuda-seccion">Esta web tiene contraseña de acceso. La sesión dura 30 días en este navegador.</p>
+      <p className="ayuda-seccion" data-ayuda-seccion>Esta web tiene contraseña de acceso. La sesión dura 30 días en este navegador.</p>
       <FormularioEntrar desde={destino} />
     </section>
   );

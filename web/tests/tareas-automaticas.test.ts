@@ -535,7 +535,7 @@ describe("API y barra lateral", () => {
     entradas.find((e) => e.id === "tareas")!.insignia = insigniaTareas({ vencidas: 1, hoy: 0 });
     const html = renderToStaticMarkup(createElement(Navegacion, { entradas, grupos: ordenarNav(entradas) }));
     expect(html).toMatch(/data-entrada="tareas"[^>]*title="Tareas \(1 tarea: 1 vencida\)"/);
-    expect(html).toContain('<span class="insignia-nav" data-insignia="urgente"><span aria-hidden="true">1</span><span class="solo-lector">1 tarea: 1 vencida</span></span>');
-    expect(html.match(/insignia-nav/g)).toHaveLength(1);
+    expect(html).toMatch(/<span[^>]*data-insignia="urgente"><span aria-hidden="true">1<\/span><span[^>]*>1 tarea: 1 vencida<\/span><\/span>/);
+    expect(html.match(/data-insignia=/g)).toHaveLength(1);
   });
 });

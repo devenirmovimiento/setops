@@ -441,7 +441,7 @@ describe("páginas contra el simulador", () => {
       otro.estacion.conHistorial = false;
       guardarEstacion(otro.estacion.info(), `127.0.0.1:${otro.puerto}`, "manual", db);
       const html = await lista();
-      expect([...html.matchAll(/<li class="tarjeta tarjeta-placa" data-placa="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1", "caja2"]);
+      expect([...html.matchAll(/<li [^>]*data-placa="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1", "caja2"]);
       expect(html).toContain(`href="/estaciones/${estacion.id}/composicion"`);
       expect(dato(html, "chip")).toBe("ESP32-D0WD-V3");
       expect(dato(html, "ip")).toBe("127.0.0.1");
@@ -497,7 +497,7 @@ describe("páginas contra el simulador", () => {
       "salud",
     ]);
     // Arriba, abiertas, las salidas y los sensores; lo demás, en un <details> plegado.
-    expect([...html.matchAll(/<details class="seccion-plegable" data-plegable="([^"]+)"/g)].map((m) => m[1])).toEqual([
+    expect([...html.matchAll(/<details [^>]*data-plegable="([^"]+)"/g)].map((m) => m[1])).toEqual([
       "piezas",
       "cambios",
       "correccion",
@@ -509,8 +509,8 @@ describe("páginas contra el simulador", () => {
     expect(html).not.toMatch(/<details[^>]*data-plegable="salidas"/);
     // Es una subsección de su estación: sin migas, el título es el nombre de la estación y su
     // pestaña es la marcada.
-    expect(html).not.toContain('class="migas"');
-    expect(html).toMatch(/<header class="cabecera-seccion cabecera-estacion"[^>]*data-pagina="composicion"/);
+    expect(html).not.toContain('aria-label="Migas de pan"');
+    expect(html).toMatch(/<header [^>]*data-cabecera-seccion="true"[^>]*data-pagina="composicion"/);
     expect(html).toContain("<h1>caja1</h1>");
     expect(html).toMatch(new RegExp(`<a aria-current="page" href="/estaciones/${estacion.id}/composicion">Placa y composición</a>`));
     expect(html).not.toContain('data-pestana="placa"');
@@ -593,7 +593,7 @@ describe("páginas contra el simulador", () => {
     expect(tarjeta).toContain('data-aviso="sensor:scd40"');
     expect(dato(tarjeta, "sensores")).toBe("1 de 2 sensores responden");
     const html = await ficha();
-    expect(html).toMatch(/<li class="grave" data-aviso="sensor:scd40">SCD40 \(CO₂\): sin respuesta<\/li>/);
+    expect(html).toMatch(/<li [^>]*data-aviso="sensor:scd40" data-gravedad="grave">SCD40 \(CO₂\): sin respuesta<\/li>/);
     const scd40 = celdas(fila(html, "sensor", "scd40"));
     expect(scd40.slice(1, 5)).toEqual(["sin respuesta", "sí", "no", "I²C 0x62"]);
     expect(scd40[5]).toBe("—");
@@ -626,7 +626,7 @@ describe("páginas contra el simulador", () => {
     const html = await lista();
     expect(html).toContain('data-aviso="senal"');
     expect(dato(html, "senal")).toBe("−76 dBm (floja)");
-    expect(html).toMatch(/data-aviso="firmware">Firmware atrasado: tiene el [^<]* y hay el 99\.0\.0</);
+    expect(html).toMatch(/data-aviso="firmware"[^>]*>Firmware atrasado: tiene el [^<]* y hay el 99\.0\.0</);
     const detalle = await ficha();
     expect(detalle).toContain('data-aviso="firmware"');
     expect(detalle).toContain("Actualizar al 99.0.0");

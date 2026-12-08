@@ -55,7 +55,7 @@ function Elegir({ accion, sobre, opciones }: { accion: IdAccionRapida; sobre: "c
         {opciones.map((o) => (
           <li key={o.id}>
             <Link href={enlaceRapido(accion, { [sobre]: o.id })} className="opcion-grande" data-opcion={o.id}>
-              <span className="titulo-opcion">{o.nombre}</span>
+              <span className="titulo-opcion" data-titulo-opcion>{o.nombre}</span>
               {o.detalle ? <span className="meta">{o.detalle}</span> : null}
             </Link>
           </li>

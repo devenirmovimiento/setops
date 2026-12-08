@@ -114,7 +114,7 @@ export function Tabla<F>({
   const rol = <R extends string>(r: R): R | undefined => (fichas ? r : undefined);
 
   return (
-    <div className={`tabla-datos tabla-${estrecho}${className ? ` ${className}` : ""}`} {...data}>
+    <div className={`tabla-datos tabla-${estrecho}${className ? ` ${className}` : ""}`} data-estrecho={estrecho} {...data}>
       {conFiltros && viva && (pagina.sinFiltrar > 0 || filtrada) ? (
         <FiltrosTabla
           titulo={titulo}

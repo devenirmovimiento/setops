@@ -142,24 +142,24 @@ describe("página /flujo", () => {
     const a = crearCultivoConReceta(caja1, { nombre: "Bloque A", inicio: ahora - DIA }, GIRGOLA, ZONA, ahora, db).cultivo;
     const suelto = crearCultivo(caja1, { nombre: "Suelto", inicio: ahora - DIA }, db);
     const html = await pagina();
-    expect(html).toMatch(/<h1>Flujo de fases<span class="termino-ayuda"/);
-    const carril = /<section class="carril-flujo" data-carril="Gírgola">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    expect(html).toMatch(/<h1>Flujo de fases<span [^>]*data-ayuda-termino=/);
+    const carril = /<section [^>]*data-carril="Gírgola">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     // Los pasos, en orden, son destinos del arrastre.
-    expect([...carril.matchAll(/<li class="nodo-flujo" data-fase="([^"]+)"[^>]*data-soltar-fase="(\d)"[^>]*data-receta-id="([^"]+)"/g)].map((m) => [m[1], m[2], m[3]])).toEqual([
+    expect([...carril.matchAll(/<li [^>]*data-fase="([^"]+)"[^>]*data-soltar-fase="(\d)"[^>]*data-receta-id="([^"]+)"/g)].map((m) => [m[1], m[2], m[3]])).toEqual([
       ["Incubación", "0", GIRGOLA],
       ["Fructificación", "1", GIRGOLA],
     ]);
-    const tarjeta = /<li class="cultivo-flujo"[^>]*>/.exec(carril)?.[0] ?? "";
+    const tarjeta = /<li [^>]*data-cultivo="[^"]*"[^>]*>/.exec(carril)?.[0] ?? "";
     expect(tarjeta).toContain('draggable="true"');
     expect(tarjeta).toContain(`data-cultivo-fase-id="${a.id}"`);
     expect(tarjeta).toContain(`data-receta-actual="${GIRGOLA}"`);
     expect(tarjeta).toContain('data-fase-actual="0"');
     // El que no tiene receta, aparte y también arrastrable.
-    const sinReceta = /<section class="carril-flujo" data-carril-sin-receta="true">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    const sinReceta = /<section [^>]*data-carril-sin-receta="true">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     expect(sinReceta).toContain(`data-cultivo-fase-id="${suelto.id}"`);
     expect(sinReceta).toContain('data-receta-actual=""');
     // Las recetas sin cultivos, plegadas.
-    expect(html).toMatch(/<details class="otras-recetas">/);
+    expect(html).toMatch(/<details [^>]*data-otras-recetas="true">/);
     expect(html).toContain('data-carril="Shiitake"');
   });
 
@@ -168,9 +168,9 @@ describe("página /flujo", () => {
     // Hace 20 días: pasó la incubación (14) y espera en Fructificación a una cosecha o a una decisión.
     const b = crearCultivoConReceta(caja1, { nombre: "Bloque", inicio: ahora - 20 * DIA }, OLEADAS, ZONA, ahora, db).cultivo;
     const html = await pagina();
-    const carril = /<section class="carril-flujo" data-carril="Gírgola por oleadas">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    const carril = /<section [^>]*data-carril="Gírgola por oleadas">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     expect(carril).toContain('data-vueltas="si"');
-    const tarjeta = /<li class="cultivo-flujo"[^>]*>/.exec(carril)?.[0] ?? "";
+    const tarjeta = /<li [^>]*data-cultivo="[^"]*"[^>]*>/.exec(carril)?.[0] ?? "";
     expect(tarjeta).toContain(`data-cultivo-fase-id="${b.id}"`);
     expect(tarjeta).toContain('data-fase-actual="1"');
     // Reposo (2) y Bloque agotado (3): los que se destacan al arrastrarlo.
@@ -202,7 +202,7 @@ describe("página /flujo", () => {
   it("sin cultivos lo dice y enseña todas las recetas", async () => {
     const html = await pagina();
     expect(html).toContain("data-sin-cultivos");
-    expect(html).toMatch(/<details class="otras-recetas" open="">/);
+    expect(html).toMatch(/<details [^>]*data-otras-recetas="true" open="">/);
   });
 });
 

@@ -30,7 +30,7 @@ export interface OpcionesConfirmacion {
 function BotonEnviar({ texto, peligro }: { texto: string; peligro: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className={peligro ? "peligro" : undefined} disabled={pending} aria-busy={pending || undefined} data-confirmar>
+    <button type="submit" className={peligro ? "peligro" : undefined} data-peligro={peligro || undefined} disabled={pending} aria-busy={pending || undefined} data-confirmar>
       {texto}
     </button>
   );
@@ -70,7 +70,7 @@ export function DialogoConfirmar({
       {accion ? (
         <BotonEnviar texto={confirmar} peligro={peligro} />
       ) : (
-        <button type="button" className={peligro ? "peligro" : undefined} onClick={alConfirmar} data-confirmar>
+        <button type="button" className={peligro ? "peligro" : undefined} data-peligro={peligro || undefined} onClick={alConfirmar} data-confirmar>
           {confirmar}
         </button>
       )}

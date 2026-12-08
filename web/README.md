@@ -545,8 +545,9 @@ Dónde va lo nuevo:
 
 Los tests leen todas las hojas, en el orden del índice (`tests/hojas.ts`), y
 `tests/escalas.test.ts` comprueba además lo de arriba: el orden de los bloques, que cada
-hoja está en el directorio de su bloque, que el índice importa todas las de `estilos/` una
-vez y no lleva reglas, y que lo de móvil solo está en `movil.css`.
+hoja está en el directorio de su bloque y que el índice importa todas las de `estilos/` una
+vez y no lleva reglas. No fija cuántos pasos tiene cada escala ni en qué hoja va lo de
+pantallas estrechas: eso lo vigila la regresión visual.
 
 Los tamaños de letra, los espaciados (`gap`, `padding`, `margin`) y los radios salen de
 estas escalas de `:root`:
@@ -3291,6 +3292,17 @@ npm run iconos     # regenera el icono (src/app/icon.svg, apple-icon.png, public
 del orden; para comprobarlo, `npx vitest run --sequence.shuffle`. Lo que reciba una conexión
 hecha en la prueba (`abrirBaseDeDatos(":memory:")`) tiene que pasársela a todo lo que llame,
 porque el valor por defecto de `src/lib` es la conexión compartida.
+
+**Los tests no miran el aspecto.** Prueban lo que la página enseña y hace, y buscan cada
+pieza por su rol, su texto accesible (`aria-label`, el texto visible), su `id` o un atributo
+`data-*` estable que diga qué es (`data-medidas`, `data-salida="ventilador"`,
+`data-tono="aviso"`), nunca por una clase: las clases son de los estilos y cambian con el
+diseño. Si una pieza no tiene gancho, se le añade un `data-*` en el componente, sin tocar
+sus clases. Tampoco leen valores de CSS, salvo los que comprueban los tokens (que las
+escalas y los colores salen de las variables de `:root`, el contraste de cada par de colores
+en los dos temas): el aspecto lo protege la regresión visual (`npm run test:visual`, abajo).
+`tests/tests-sin-clases.test.ts` falla si un test unitario o e2e vuelve a citar una clase
+(`class=`, `className`, `classList` o un selector `.clase`).
 
 `npm run test:e2e` (configuración en `vitest.e2e.config.ts`, tests en `tests/e2e/`) levanta
 la web de verdad contra el simulador y la comprueba por HTTP, sin navegador: arranca dos

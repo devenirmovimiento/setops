@@ -102,7 +102,7 @@ export function GraficaBarrasDias({
   const total = conDato.reduce((s, b) => s + b.valor, 0);
   const mayor = conDato.reduce<{ dia: string; valor: number } | null>((m, b) => (m === null || b.valor > m.valor ? b : m), null);
   return (
-    <figure className={`grafica grafica-barras ${tono ?? ""}`} data-grafica={id}>
+    <figure className={`grafica grafica-barras ${tono ?? ""}`} data-grafica={id} data-grafica-barras>
       <figcaption>
         <span className="titulo-grafica">{titulo}</span>
         <span className="meta">{unidad}</span>
@@ -179,7 +179,7 @@ function Estimada({ valor, partida }: { valor: string | null; partida: string | 
   return (
     <>
       ≈ {valor}
-      <small className="dato-partida">{partida}</small>
+      <small className="dato-partida" data-dato-partida>{partida}</small>
     </>
   );
 }

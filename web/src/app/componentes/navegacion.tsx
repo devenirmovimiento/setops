@@ -216,7 +216,9 @@ export function Navegacion({
                       ) : (
                         <IconoNav entrada={e.id} />
                       )}
-                      <span className="texto-nav">{e.texto}</span>
+                      <span className="texto-nav" data-texto-nav>
+                        {e.texto}
+                      </span>
                       {e.insignia ? (
                         <span className="insignia-nav" data-insignia={e.insignia.urgente ? "urgente" : "hoy"}>
                           <span aria-hidden="true">{e.insignia.texto}</span>

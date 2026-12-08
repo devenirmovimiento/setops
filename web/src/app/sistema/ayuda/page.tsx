@@ -33,7 +33,7 @@ export default async function Ayuda() {
         etiqueta="Subsecciones de Sistema"
       />
 
-      <Seccion id="intro" titulo="Sobre la ayuda" tituloSoloLector ayuda={<p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Sobre la ayuda" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Qué significa cada término de la web y cómo se hacen las tareas de siempre. Junto a muchos términos hay un botón
           «?» que despliega aquí mismo su explicación breve.
         </p>}>
@@ -91,7 +91,7 @@ export default async function Ayuda() {
         </ul>
       </Seccion>
 
-      <Seccion id="problemas" titulo="Si algo falla" ayuda={<p className="ayuda-seccion">
+      <Seccion id="problemas" titulo="Si algo falla" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           La guía de problemas recoge los fallos conocidos con su causa y qué hacer: la estación que no aparece o sale
           desconectada, un sensor en fallo, los atomizadores que llegan a tiempo máximo, la actualización por WiFi que
           falla, los huecos en las gráficas…
@@ -103,7 +103,7 @@ export default async function Ayuda() {
         </p>
       </Seccion>
 
-      <Seccion id="atajos" titulo="Atajos de teclado" ayuda={<p className="ayuda-seccion">
+      <Seccion id="atajos" titulo="Atajos de teclado" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Teclas sueltas, sin Ctrl ni Alt: no pisan las del navegador. Las de «Ir a» son dos, una detrás de otra:{" "}
           <kbd className="atajo">G</kbd> y luego <kbd className="atajo">C</kbd> lleva a Cultivos. No actúan mientras
           escribes en un campo ni con una ventana abierta, y <kbd className="atajo">?</kbd> enseña esta misma lista en
@@ -112,7 +112,7 @@ export default async function Ayuda() {
         <TablaAtajos />
       </Seccion>
 
-      <Seccion id="accesibilidad" titulo="Accesibilidad" ayuda={<p className="ayuda-seccion">
+      <Seccion id="accesibilidad" titulo="Accesibilidad" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           La web quiere poder usarse con el teclado, con un lector de pantalla, con el texto agrandado y en los dos temas.
           Esto es lo que se ha comprobado y lo que se sabe que falta.
         </p>}>
@@ -161,7 +161,7 @@ export default async function Ayuda() {
         </p>
       </Seccion>
 
-      <Seccion id="primeros-pasos-ayuda" titulo="Primeros pasos" ayuda={<p className="ayuda-seccion">
+      <Seccion id="primeros-pasos-ayuda" titulo="Primeros pasos" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           {descartados
             ? "Has descartado la lista de primeros pasos del panel de inicio."
             : "El panel de inicio enseña la lista de primeros pasos mientras quede alguno por hacer."}

@@ -39,10 +39,12 @@ function Salida({ id, a, contexto }: { id: string; a: EstadoActuador; contexto: 
   const { frase, tono } = explicarActuador(id, a, contexto);
   const potencia = a.encendido && a.potencia_pct !== undefined ? ` · al ${a.potencia_pct} %` : "";
   return (
-    <li className={CLASE_TONO[tono]} data-salida={id} data-motivo={a.motivo}>
+    <li className={CLASE_TONO[tono]} data-salida={id} data-tono={tono} data-motivo={a.motivo}>
       <span className="nombre">{nombreSalida(id)}</span>
-      <span className="estado">{a.encendido ? "encendido" : "apagado"}</span>
-      <span className="detalle">
+      <span className="estado" data-estado-salida={a.encendido ? "encendido" : "apagado"}>
+        {a.encendido ? "encendido" : "apagado"}
+      </span>
+      <span className="detalle" data-detalle-salida>
         {frase}
         {potencia}
       </span>
@@ -93,7 +95,7 @@ export function MedidasPrincipales({
   const { control } = estado;
   const frente = fueraDeServicio(estado) ? null : consignas;
   return (
-    <dl className="medidas">
+    <dl className="medidas" data-medidas>
       {MEDIDAS.map((m) => {
         const v = control[m.campo];
         const estadoMedida = frenteConsigna(m.magnitud, v, frente);
@@ -106,11 +108,13 @@ export function MedidasPrincipales({
               <small> {m.unidad}</small>
             </dd>
             {estadoMedida ? (
-              <dd className={estadoMedida === "en consigna" ? "frente-consigna" : "frente-consigna fuera"}>
+              <dd className={estadoMedida === "en consigna" ? "frente-consigna" : "frente-consigna fuera"} data-frente-consigna>
                 {estadoMedida}
               </dd>
             ) : null}
-            {objetivo ? <dd className="objetivo-medida">{objetivo}</dd> : null}
+            {objetivo ? <dd className="objetivo-medida" data-objetivo-medida>
+                {objetivo}
+              </dd> : null}
             {historico ? (
               <dd className="mini">
                 <Minigrafica
@@ -178,7 +182,9 @@ export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
           {numero(sustrato, 1)}
           <small> °C</small>
         </dd>
-        {sustrato === null ? <dd className="frente-consigna fuera">sonda sin lectura</dd> : null}
+        {sustrato === null ? <dd className="frente-consigna fuera" data-frente-consigna>
+            sonda sin lectura
+          </dd> : null}
       </div>
       <div>
         <dt>Sustrato frente al aire</dt>
@@ -222,7 +228,7 @@ export function ListaSalidas({
           {`En pausa de mantenimiento: ${conLuz ? "todo apagado salvo la luz, que sigue su horario" : "todo apagado"}, vuelve a regular en unos ${duracion(estado.pausa.restante_s)}.`}
         </p>
       ) : null}
-      <ul className="actuadores">
+      <ul className="actuadores" data-actuadores>
         {Object.entries(estado.actuadores).map(([id, a]) => (
           <Salida key={id} id={id} a={a} contexto={contexto} />
         ))}

@@ -314,7 +314,7 @@ describe("climaCultivo", () => {
     const clima = climaCultivo(cultivo, listarAnotaciones(cultivo.id, db), AHORA, db);
     const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" });
     const html = renderToStaticMarkup(createElement(TablaClima, { clima, nombre: cultivo.nombre, fechaHora }));
-    expect(html).toContain('class="tabla-desplazable tabla-clima"');
+    expect(html).toMatch(/tabindex="0" role="region" aria-label="Tabla del clima de /);
     expect(html).toContain("<caption>");
     expect(html.match(/<tr data-fase=/g)).toHaveLength(4);
     expect(html.match(/<th scope="row">/g)).toHaveLength(4);

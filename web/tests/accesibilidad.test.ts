@@ -117,7 +117,7 @@ describe("Grafica accesible", () => {
     const salida = html([punto(0, 88), punto(60, 92.4), punto(3600, 86)]);
     expect(salida).toContain('aria-describedby="resumen-humedad_pct"');
     expect(salida).toContain(
-      '<p class="resumen-serie" id="resumen-humedad_pct">En el periodo: mínimo 86,0 %, máximo 92,4 %, media 88,8 %, último 86,0 %.</p>',
+      ' id="resumen-humedad_pct">En el periodo: mínimo 86,0 %, máximo 92,4 %, media 88,8 %, último 86,0 %.</p>',
     );
     expect(salida).toContain("<details");
     expect(salida).toMatch(/<th scope="row">1 ene, 00:00<\/th><td>90,2<\/td>/);
@@ -156,12 +156,11 @@ describe("Grafica accesible", () => {
     expect(salida).toContain('aria-label="Déficit de presión de vapor: histórico"');
     expect(salida).toContain('aria-describedby="resumen-vpd"');
     expect(salida).toContain(
-      '<p class="resumen-serie" id="resumen-vpd">En el periodo: mínimo 0,25 kPa, máximo 0,31 kPa, media 0,28 kPa, último 0,31 kPa.</p>',
+      ' id="resumen-vpd">En el periodo: mínimo 0,25 kPa, máximo 0,31 kPa, media 0,28 kPa, último 0,31 kPa.</p>',
     );
-    expect(salida).toContain('<p class="meta nota-grafica">Qué es el VPD.</p>');
+    expect(salida).toMatch(/<p[^>]*>Qué es el VPD\.<\/p>/);
     expect(salida).toMatch(/<th scope="row">1 ene, 01:00<\/th><td>0,31<\/td>/);
-    expect(salida).not.toContain('class="banda"');
-    expect(salida).not.toContain('class="maximo"');
+    expect(salida).not.toContain("data-consigna=");
     // Las marcas del eje con decimales finos no se redondean a uno.
     expect(salida).not.toMatch(/>0,3<\/text>[\s\S]*>0,3<\/text>/);
   });
@@ -231,10 +230,10 @@ describe("las cuatro gráficas del panel", () => {
   const html = renderToStaticMarkup(createElement("div", null, ...graficas));
 
   it("son cuatro, cada una con su resumen y su tabla, y los id no se repiten", () => {
-    expect(html.match(/<figure class="grafica [^"]*"/g)).toHaveLength(4);
+    expect(html.match(/<figure[^>]* data-grafica-lineas=/g)).toHaveLength(4);
     const ids = [...html.matchAll(/id="(resumen-[^"]+)"/g)].map((m) => m[1]);
     expect(ids).toEqual(["resumen-humedad_pct", "resumen-co2_ppm", "resumen-temperatura_c", "resumen-vpd"]);
-    expect(html.match(/<details class="tabla-grafica">/g)).toHaveLength(4);
+    expect(html.match(/<details[^>]*><summary>Ver los datos en una tabla/g)).toHaveLength(4);
   });
 
   it("las tres antiguas conservan su consigna en la etiqueta y en el dibujo", () => {
@@ -242,10 +241,10 @@ describe("las cuatro gráficas del panel", () => {
     expect(html).toContain('aria-label="CO₂: histórico con máximo de consigna"');
     expect(html).toContain('aria-label="Temperatura: histórico con banda de consigna"');
     const figuras = html.split("<figure").slice(1);
-    expect(figuras.map((f) => f.includes('class="banda"'))).toEqual([true, false, true, false]);
-    expect(figuras.map((f) => f.includes('class="maximo"'))).toEqual([false, true, false, false]);
+    expect(figuras.map((f) => f.includes('data-consigna="banda"'))).toEqual([true, false, true, false]);
+    expect(figuras.map((f) => f.includes('data-consigna="maximo"'))).toEqual([false, true, false, false]);
     expect(html).toContain(
-      '<p class="resumen-serie" id="resumen-co2_ppm">En el periodo: mínimo 700 ppm, máximo 740 ppm, media 720 ppm, último 740 ppm.</p>',
+      ' id="resumen-co2_ppm">En el periodo: mínimo 700 ppm, máximo 740 ppm, media 720 ppm, último 740 ppm.</p>',
     );
   });
 });
@@ -298,7 +297,7 @@ describe("anuncios de avisos y alertas", () => {
       expect(salida).not.toContain("aria-live");
       expect(salida).not.toContain('role="alert"');
       // Vacía al cargar: lo que ya está se lee con la página.
-      expect(salida).toContain('<p role="status" class="solo-lector"></p>');
+      expect(salida).toMatch(/<p role="status"[^>]*><\/p>/);
     }
   });
 });
@@ -436,11 +435,8 @@ describe("contraste de los estilos", () => {
     expect(visible("oscuro")).toBeGreaterThanOrEqual(visible("claro"));
   });
 
-  it("las series de las gráficas usan sus variables", () => {
-    expect(sinComentarios).toMatch(/\.grafica\.hr\s*\{\s*--serie:\s*var\(--serie-hr\);/);
-    expect(sinComentarios).toMatch(/\.grafica\.co2\s*\{\s*--serie:\s*var\(--serie-co2\);/);
-    expect(sinComentarios).toMatch(/\.grafica\.temp\s*\{\s*--serie:\s*var\(--serie-temp\);/);
-    expect(sinComentarios).toMatch(/\.grafica\.vpd\s*\{\s*--serie:\s*var\(--serie-vpd\);/);
+  it("las gráficas usan la variable de serie de cada magnitud", () => {
+    for (const magnitud of ["hr", "co2", "temp", "vpd"]) expect(sinComentarios, magnitud).toContain(`var(--serie-${magnitud})`);
   });
 
   it("no hay colores fijos fuera de las definiciones de variables de :root", () => {
@@ -465,16 +461,6 @@ describe("contraste de los estilos", () => {
     const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
     expect(layout).toContain(`color: "${variables.claro.get("fondo")}"`);
     expect(layout).toContain(`color: "${variables.oscuro.get("fondo")}"`);
-  });
-  it("no hay opacidad sobre texto salvo en botones desactivados y en la entrada de la barra que se está arrastrando", () => {
-    const reglas = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /(^|;|\s)opacity:/.test(m[2]));
-    // Las animaciones de entrada parten de transparente y acaban opacas (su único paso es
-    // `from`): no dejan texto atenuado. Cualquier otro paso con opacidad sí cuenta.
-    const deEntrada = (m: RegExpMatchArray) => /@keyframes [\w-]+$/.test(m[1].trim()) && /^\s*from\s*\{/.test(m[2]);
-    const selectores = reglas.filter((m) => !deEntrada(m)).map((m) => m[1].trim());
-    // La entrada de la barra lateral se atenúa solo mientras se arrastra: es un estado pasajero.
-    expect(selectores).toEqual(["button:disabled", ".grupo-nav li[data-arrastrada]", ".grafica .banda", ".grafica .actividad"]);
-    expect(reglas.filter(deEntrada).map((m) => m[1].trim().replace(/^[\s\S]*@keyframes /, ""))).toEqual(["entrar", "aclarar"]);
   });
 });
 

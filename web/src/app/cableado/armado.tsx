@@ -90,7 +90,7 @@ export function ResultadoArmado({
         </div>
 
         <h3>Presupuesto de corriente</h3>
-        <p className="ayuda-seccion">
+        <p className="ayuda-seccion" data-ayuda-seccion>
           Valores típicos a medir con las piezas compradas. Fuente de las cargas de 5 V:{" "}
           <strong data-fuente-5v>{textoFuente(presupuesto.fuente5)}</strong>, con un fusible de{" "}
           {amperios(presupuesto.fuente5.recomendada_a)} A.

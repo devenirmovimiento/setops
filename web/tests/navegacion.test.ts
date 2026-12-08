@@ -144,7 +144,7 @@ describe("entradaActiva", () => {
 
 describe("barra lateral", () => {
   const actuales = (html: string) =>
-    [...html.matchAll(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)<\/span><\/a>/g)].map((m) => m[1]);
+    [...html.matchAll(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span[^>]*data-texto-nav="true">([^<]*)<\/span><\/a>/g)].map((m) => m[1]);
   const barra = (ruta: string, cajas = CAJAS) => {
     navegacion.ruta = ruta;
     return renderToStaticMarkup(nav(entradasNav(cajas)));
@@ -152,13 +152,13 @@ describe("barra lateral", () => {
   const grupo = (html: string, id: string) =>
     [
       ...(new RegExp(`data-grupo-nav="${id}">([\\s\\S]*?)</div>`).exec(html)?.[1] ?? "").matchAll(
-        /<a[^>]*href="([^"]*)"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)<\/span><\/a>/g,
+        /<a[^>]*href="([^"]*)"[^>]*>[\s\S]*?<span[^>]*data-texto-nav="true">([^<]*)<\/span><\/a>/g,
       ),
     ].map((m) => [m[2], m[1]]);
 
   it("la estructura propuesta: día a día, cultivos, estaciones (cada una una sola vez) y gestión", () => {
     const html = barra("/");
-    expect([...html.matchAll(/<p class="titulo-nav"[^>]*>([^<]*)<\/p>/g)].map((m) => m[1])).toEqual(GRUPOS_NAV.map((g) => g.titulo));
+    expect([...html.matchAll(/<p[^>]*\sid="nav-[\w-]+"[^>]*>([^<]*)<\/p>/g)].map((m) => m[1])).toEqual(GRUPOS_NAV.map((g) => g.titulo));
     expect(GRUPOS_NAV.map((g) => g.titulo)).toEqual(["Día a día", "Cultivos", "Estaciones", "Gestión"]);
     expect(grupo(html, "dia")).toEqual([
       ["Panel", "/"],
@@ -389,7 +389,7 @@ describe("barra lateral", () => {
     const entradas = entradasNav(CAJAS);
     const fabrica = renderToStaticMarkup(nav(entradas));
     expect(fabrica).toMatch(/<li draggable="true"/);
-    expect(fabrica).toMatch(/<p class="titulo-nav" id="nav-dia" draggable="true"/);
+    expect(fabrica).toMatch(/<p[^>]*\sid="nav-dia" draggable="true"/);
     expect(fabrica).not.toContain("data-restablecer-nav");
     const propio = moverEnNav(ordenarNav(entradas), { tipo: "grupo", id: "gestion", antesDe: "dia" });
     const html = renderToStaticMarkup(createElement(Navegacion, { entradas, grupos: propio }));
@@ -433,11 +433,9 @@ describe("Migas", () => {
     const html = renderToStaticMarkup(
       createElement(Migas, { niveles: [{ texto: "Cultivos", href: "/cultivos" }, { texto: "Gírgola otoño" }] }),
     );
-    expect(html).toBe(
-      '<nav class="migas" aria-label="Migas de pan"><ol>' +
-        '<li><a href="/cultivos">Cultivos</a></li>' +
-        '<li><span aria-current="page">Gírgola otoño</span></li>' +
-        "</ol></nav>",
+    expect(html).toMatch(/^<nav[^>]*aria-label="Migas de pan"><ol>/);
+    expect(html).toMatch(
+      /<ol><li><a href="\/cultivos">Cultivos<\/a><\/li><li><span aria-current="page">Gírgola otoño<\/span><\/li><\/ol><\/nav>$/,
     );
   });
 
@@ -508,7 +506,7 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     html = pintar(await Panel({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("data-sin-cultivos");
     expect(html).toContain("Ningún cultivo en marcha · sin alertas activas · 4 plazas libres");
-    expect(html).not.toContain('class="bloque-caja');
+    expect(html).not.toMatch(/<section[^>]*\sdata-caja=/);
 
     const ahora = Math.floor(Date.now() / 1000);
     const a = crearCultivo(caja1.id, { nombre: "Bloque A", inicio: ahora - 3 * 86_400 });
@@ -517,8 +515,8 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     html = pintar(await Panel({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("2 cultivos en marcha en 1 caja · sin alertas activas · 2 plazas libres");
     // Solo la caja con cultivo tiene bloque, con sus dos cultivos y el que manda señalado.
-    expect([...html.matchAll(/<section class="bloque-caja[^"]*" data-caja="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1"]);
-    expect([...html.matchAll(/<li class="cultivo-en-marcha" data-cultivo="([^"]+)"/g)].map((m) => m[1])).toEqual(["Bloque A", "Bloque B"]);
+    expect([...html.matchAll(/<section[^>]*\sdata-caja="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1"]);
+    expect([...html.matchAll(/<li[^>]*?\sdata-cultivo="([^"]+)"/g)].map((m) => m[1])).toEqual(["Bloque A", "Bloque B"]);
     expect((html.match(/data-manda/g) ?? []).length).toBe(1);
     expect(html).toContain(`href="/cultivos/${a.id}?panel=anotar"`);
     expect(html).toContain(`href="/cultivos/${b.id}"`);
@@ -531,7 +529,7 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(sitio).toContain("2 plazas libres, vacía");
     expect(sitio).not.toContain(">caja1<");
     // Cada cultivo se puede arrastrar, y las cajas con sitio lo reciben (la que está llena, no).
-    const tarjetas = [...html.matchAll(/<li class="cultivo-en-marcha"[^>]*>/g)].map((m) => m[0]);
+    const tarjetas = [...html.matchAll(/<li[^>]*\sdata-cultivo="[^>]*>/g)].map((m) => m[0]);
     expect(tarjetas).toHaveLength(2);
     for (const t of tarjetas) {
       expect(t).toContain('draggable="true"');
@@ -547,13 +545,13 @@ describe("estaciones, panel de cultivos y Sistema", () => {
 
     // El panel derecho con las consignas de la caja se abre con ?panel=consignas-<id>.
     expect(html).toContain(`href="/?panel=consignas-${caja1.id}"`);
-    expect(html).not.toContain('class="panel-derecho"');
+    expect(html).not.toMatch(/<aside[^>]*data-panel=/);
     const conPanel = pintar(await Panel({ searchParams: Promise.resolve({ panel: `consignas-${caja1.id}` }) }));
-    expect(conPanel).toMatch(new RegExp(`<aside class="panel-derecho"[^>]*data-panel="consignas-${caja1.id}"`));
+    expect(conPanel).toMatch(new RegExp(`<aside[^>]*data-panel="consignas-${caja1.id}"`));
     expect(conPanel).toMatch(/<a[^>]*href="\/"[^>]*data-cierra-panel="true"[^>]*>Cerrar<\/a>|<a[^>]*data-cierra-panel="true"[^>]*href="\/"[^>]*>Cerrar<\/a>/);
     // De una caja sin cultivo (o que no existe) no se abre nada.
     for (const panel of [`consignas-${caja2.id}`, "consignas-999", "otra-cosa"]) {
-      expect(pintar(await Panel({ searchParams: Promise.resolve({ panel }) }))).not.toContain('class="panel-derecho"');
+      expect(pintar(await Panel({ searchParams: Promise.resolve({ panel }) }))).not.toMatch(/<aside[^>]*data-panel=/);
     }
   });
 

@@ -551,7 +551,7 @@ describe("subsección «Composición»: qué conmuta cada salida (y la potencia 
   it("aviso grave si el ventilador es un MOSFET con la potencia por debajo del 100 %", () => {
     const ventilador = { conmutador: "mosfet" as const, admite_pwm: true, pwm: true };
     const conPwm = formulario(renderComposicion({ ajustes: { ...AJUSTES_DE_FABRICA, ventilador_potencia_pct: 60 }, composicion: declarada({ ventilador }) }));
-    expect(conPwm).toMatch(/class="aviso-composicion grave"[^>]*data-ventilador-pwm[^>]*>El ventilador está declarado como <strong>MOSFET<\/strong> y recibe PWM de 25 kHz al 60 %/);
+    expect(conPwm).toMatch(/<p[^>]*role="note" data-ventilador-pwm[^>]*>El ventilador está declarado como <strong>MOSFET<\/strong> y recibe PWM de 25 kHz al 60 %/);
     expect(formulario(renderComposicion({ composicion: declarada({ ventilador }) }))).not.toContain("data-ventilador-pwm");
   });
 

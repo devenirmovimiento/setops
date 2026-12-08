@@ -79,10 +79,10 @@ describe("página de confirmación", () => {
 
   it("lleva la cabecera de la estación (sin migas) y «Cancelar» vuelve a ella, a la zona de peligro", async () => {
     const { html } = await pagina(caja1);
-    expect(html).not.toContain('class="migas"');
+    expect(html).not.toContain('aria-label="Migas de pan"');
     expect(html).toContain("<h1>Quitar «caja1»</h1>");
     expect(html).toMatch(/<li data-pestana="configuracion"><a[^>]*aria-current="page"/);
-    expect(html).toContain(`<a class="enlace-panel" href="/estaciones/${caja1}/configuracion#quitar">Cancelar</a>`);
+    expect(html).toMatch(new RegExp(`<a[^>]*href="/estaciones/${caja1}/configuracion#quitar">Cancelar</a>`));
   });
 
   it("sin cultivos no los menciona", async () => {

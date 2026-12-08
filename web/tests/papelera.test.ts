@@ -445,19 +445,19 @@ describe("aviso temporal", () => {
   it("el layout lo pinta en una región status que está siempre, con «Deshacer» y «Cerrar» como formularios", async () => {
     const { AvisoDeLaAccion } = await import("@/app/componentes/aviso-de-la-accion");
     const vacio = renderToStaticMarkup(await AvisoDeLaAccion());
-    expect(vacio).toBe('<div class="avisos-temporales" role="status" aria-live="polite" data-avisos-temporales="true"></div>');
+    expect(vacio).toMatch(/^<div [^>]*role="status" aria-live="polite" data-avisos-temporales="true"><\/div>$/);
 
     compartida.cookies.set(COOKIE_AVISO, codificarAviso({ texto: "Tarea borrada.", marca: 42, deshacer: { tipo: "tarea", id: 7 } }));
     const html = renderToStaticMarkup(await AvisoDeLaAccion());
-    expect(html).toMatch(/^<div class="avisos-temporales" role="status"/);
-    expect(html).toContain('<div class="aviso-temporal" data-aviso-temporal="42">');
-    expect(html).toContain('<p class="aviso-temporal-texto">Tarea borrada.</p>');
+    expect(html).toMatch(/^<div [^>]*role="status"[^>]*data-avisos-temporales="true">/);
+    expect(html).toMatch(/<div [^>]*data-aviso-temporal="42"><p[^>]*>Tarea borrada\.<\/p>/);
+    expect(html).not.toContain("data-error");
     expect(html).toMatch(/<form[^>]*><input type="hidden" name="tipo" value="tarea"\/><input type="hidden" name="id" value="7"\/><button type="submit"[^>]*>Deshacer<\/button><\/form>/);
     expect(html).toMatch(/<form[^>]*><button type="submit"[^>]*aria-label="Cerrar el aviso"/);
 
     compartida.cookies.set(COOKIE_AVISO, codificarAviso({ texto: "No se ha recuperado.", marca: 43, error: true }));
     const error = renderToStaticMarkup(await AvisoDeLaAccion());
-    expect(error).toContain('class="aviso-temporal aviso-temporal-error"');
+    expect(error).toMatch(/<div [^>]*data-aviso-temporal="43" data-error="true">/);
     expect(error).not.toContain("Deshacer");
     // El layout lo lleva, y solo con sesión.
     expect(fuente("app/layout.tsx")).toContain("{dentro ? <AvisoDeLaAccion /> : null}");
@@ -578,9 +578,9 @@ describe("en pantalla", () => {
     expect(html).toContain("se borra del todo en 28 días");
     expect(html).toContain("se borra del todo en 30 días");
     // Recuperar: un formulario por fila, sin preguntar. Borrar del todo: con su confirmación.
-    expect(html.match(/<button type="submit" class="secundario pequeno" aria-label="Recuperar [^"]+">Recuperar<\/button>/g)).toHaveLength(3);
+    expect(html.match(/<button type="submit"[^>]*aria-label="Recuperar [^"]+">Recuperar<\/button>/g)).toHaveLength(3);
     expect(html).toContain('aria-label="Recuperar la tarea «Comprar paja»"');
-    expect(html.match(/<details class="boton-confirmar"><summary aria-label="Borrar del todo [^"]+">Borrar del todo…<\/summary>/g)).toHaveLength(3);
+    expect(html.match(/<details[^>]*data-boton-confirmar[^>]*><summary aria-label="Borrar del todo [^"]+">Borrar del todo…<\/summary>/g)).toHaveLength(3);
     expect(html).toContain("La anotación se borra de verdad, con su foto. No se puede deshacer.");
     expect(html.match(/Sí, borrar del todo<\/button>/g)).toHaveLength(3);
 
@@ -594,8 +594,8 @@ describe("en pantalla", () => {
   it("lo reversible ya no pregunta y lo irreversible sigue con su confirmación", () => {
     const cultivoTsx = fuente("app/cultivos/[id]/cultivo.tsx");
     // Borrar una anotación y cancelar un cambio de fase: formularios directos.
-    expect(cultivoTsx).toMatch(/<form action=\{borrarAnotacion\} className="accion-fila">/);
-    expect(cultivoTsx).toMatch(/<form action=\{cancelarFase\} className="accion-fila">/);
+    expect(cultivoTsx).toMatch(/<form action=\{borrarAnotacion\}[^>]*>/);
+    expect(cultivoTsx).toMatch(/<form action=\{cancelarFase\}[^>]*>/);
     expect(cultivoTsx).not.toMatch(/<BotonConfirmar\s+accion=\{(borrarAnotacion|cancelarFase)\}/);
     // Borrar una foto suelta y borrar el cultivo: con el modal.
     expect(cultivoTsx).toMatch(/<BotonConfirmar\s+accion=\{borrarFoto\}/);

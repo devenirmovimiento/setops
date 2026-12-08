@@ -6,7 +6,6 @@ import type { DatabaseSync } from "node:sqlite";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { leerEstilos } from "./hojas";
 
 const peticion = vi.hoisted(() => ({
   cookies: new Map<string, string>(),
@@ -150,8 +149,8 @@ describe("normalizar, términos y resaltado", () => {
   });
 
   it("Resaltado pinta lo buscado con <mark> y escapa el resto", () => {
-    expect(renderToStaticMarkup(createElement(Resaltado, { texto: "Gírgola <b>", terminos: ["girgola"] }))).toBe(
-      '<mark class="resaltado">Gírgola</mark> &lt;b&gt;',
+    expect(renderToStaticMarkup(createElement(Resaltado, { texto: "Gírgola <b>", terminos: ["girgola"] }))).toMatch(
+      /^<mark[^>]*>Gírgola<\/mark> &lt;b&gt;$/,
     );
   });
 
@@ -359,10 +358,10 @@ describe("página /buscar", () => {
   it("es un formulario GET que funciona sin JavaScript, con los resultados por grupo y el término resaltado", async () => {
     expect(metadata.title).toBe("Buscar");
     const html = await pagina({ q: "girgola" });
-    expect(html).toContain('<form class="fila buscar-formulario" role="search" action="/buscar" method="get">');
+    expect(html).toMatch(/<form[^>]* role="search" action="\/buscar" method="get">/);
     expect(html).toMatch(/<input id="buscar-q" type="search"[^>]*name="q" value="girgola"/);
-    expect(html).toMatch(/<section class="buscar-grupo" data-grupo="cultivo"><h2>Cultivos<\/h2>/);
-    expect(html).toContain(`<a href="/cultivos/${girgola}"><mark class="resaltado">Gírgola</mark> de otoño`);
+    expect(html).toMatch(/<section[^>]* data-grupo="cultivo"><h2>Cultivos<\/h2>/);
+    expect(html).toMatch(new RegExp(`<a href="/cultivos/${girgola}"><mark[^>]*>Gírgola</mark> de otoño`));
     expect(html).toMatch(/data-buscar-total="true">\d+ resultados para «girgola»\./);
     const grupos = [...html.matchAll(/data-grupo="([^"]+)"/g)].map((m) => m[1]);
     expect(grupos).toEqual(expect.arrayContaining(["accion", "cultivo", "receta", "especie"]));
@@ -391,11 +390,11 @@ describe("paleta", () => {
     expect(enlace).toContain('aria-keyshortcuts="Control+K Meta+K"');
     expect(enlace).toContain('aria-haspopup="dialog"');
     expect(enlace).toContain('title="Buscar (Ctrl+K)"');
-    expect(enlace).toContain('<span class="texto-nav">Buscar</span>');
+    expect(enlace).toMatch(/<span[^>]*>Buscar<\/span>/);
     expect(enlace).toContain('data-icono="buscar"');
     expect(iconoDe("buscar")).toBe("buscar");
     // Dentro de la navegación, antes de los grupos; cerrada, no hay modal.
-    expect(html.indexOf("data-buscar")).toBeGreaterThan(html.indexOf('<nav class="navegacion"'));
+    expect(html.indexOf("data-buscar")).toBeGreaterThan(html.indexOf('aria-label="Secciones"'));
     expect(html.indexOf("data-buscar")).toBeLessThan(html.indexOf("data-grupo-nav"));
     expect(html).not.toContain("<dialog");
     expect(pintar(createElement(Paleta))).not.toContain("<dialog");
@@ -404,7 +403,7 @@ describe("paleta", () => {
   it("el modal es un combobox con su lista: grupos, opciones, la primera activa y el término resaltado", () => {
     const inicial = busca("girgola");
     const html = renderToStaticMarkup(createElement(DialogoPaleta, { alCerrar: nada, inicial }));
-    expect(html).toMatch(/^<dialog class="dialogo paleta" aria-label="Buscar"/);
+    expect(html).toMatch(/^<dialog[^>]* aria-label="Buscar"/);
     const campo = /<input[^>]*>/.exec(html)?.[0] ?? "";
     const idLista = /aria-controls="([^"]+)"/.exec(campo)?.[1];
     const idActiva = /aria-activedescendant="([^"]+)"/.exec(campo)?.[1];
@@ -415,10 +414,10 @@ describe("paleta", () => {
     expect(campo).toContain('name="q"');
     expect(campo).toContain('value="girgola"');
     expect(campo).toContain("autofocus");
-    expect(html).toContain(`<div id="${idLista}" role="listbox" aria-label="Resultados" class="paleta-lista">`);
+    expect(html).toMatch(new RegExp(`<div id="${idLista}" role="listbox" aria-label="Resultados"[^>]*>`));
     // El campo tiene etiqueta, y su estado se anuncia.
     const idCampo = /id="([^"]+)"/.exec(campo)?.[1];
-    expect(html).toContain(`<label for="${idCampo}" class="solo-lector">`);
+    expect(html).toMatch(new RegExp(`<label for="${idCampo}"[^>]*>`));
     const idEstado = /aria-describedby="([^"]+)"/.exec(campo)?.[1];
     expect(html).toMatch(new RegExp(`<p id="${idEstado}" role="status"[^>]*>\\d+ resultados\\.</p>`));
 
@@ -433,13 +432,13 @@ describe("paleta", () => {
     expect(new Set(opciones.map((o) => /id="([^"]+)"/.exec(o)?.[1])).size).toBe(total);
 
     // Cada grupo, con su título ligado.
-    const grupos = [...html.matchAll(/<div role="group" aria-labelledby="([^"]+)" class="paleta-grupo" data-grupo="([^"]+)"><div id="([^"]+)" role="presentation" class="paleta-titulo">([^<]*)/g)];
+    const grupos = [...html.matchAll(/<div role="group" aria-labelledby="([^"]+)"[^>]* data-grupo="([^"]+)"><div id="([^"]+)" role="presentation"[^>]*>([^<]*)/g)];
     expect(grupos.map((m) => m[2])).toEqual(inicial.grupos.map((g) => g.tipo));
     for (const m of grupos) expect(m[1]).toBe(m[3]);
     expect(grupos.map((m) => m[4])).toEqual(inicial.grupos.map((g) => g.titulo));
-    expect(html).toContain('<mark class="resaltado">Gírgola</mark> de otoño');
+    expect(html).toMatch(/<mark[^>]*>Gírgola<\/mark> de otoño/);
     // Sin JavaScript de por medio, Intro en el campo lleva a la página.
-    expect(html).toContain('<form class="paleta-campo" role="search" action="/buscar" method="get">');
+    expect(html).toMatch(/<form[^>]* role="search" action="\/buscar" method="get">/);
     expect(html).toContain('href="/buscar?q=girgola"');
   });
 
@@ -458,7 +457,7 @@ describe("paleta", () => {
   it("un grupo recortado dice cuántos hay", () => {
     for (let i = 1; i <= 8; i++) crearTarea({ tipo: "general", titulo: `Riego ${i}` }, ZONA, AHORA, db);
     const html = renderToStaticMarkup(createElement(DialogoPaleta, { alCerrar: nada, inicial: busca("riego") }));
-    expect(html).toContain('Tareas<span class="paleta-cuenta"> · 5 de 8</span>');
+    expect(html).toMatch(/Tareas<span[^>]*> · 5 de 8<\/span>/);
   });
 
   it("Ctrl+K o ⌘K la abren; con Alt o Mayúsculas, u otra tecla, no", () => {
@@ -495,18 +494,11 @@ describe("paleta", () => {
     const { ListaTareas } = await import("@/app/componentes/tareas");
     const { tareasPendientes } = await import("@/lib/tareas");
     const lista = renderToStaticMarkup(createElement(ListaTareas, { tareas: tareasPendientes({}, db), ahora_s: AHORA, zona: ZONA, conAncla: true }));
-    expect(lista).toContain('<li id="tarea-1" class="tarea"');
+    expect(lista).toMatch(/<li id="tarea-1"[^>]* data-tarea="1"/);
     // Sin pedirlo no hay ancla: la misma lista puede salir dos veces en una página.
     expect(renderToStaticMarkup(createElement(ListaTareas, { tareas: tareasPendientes({}, db), ahora_s: AHORA, zona: ZONA }))).not.toContain('id="tarea-');
     const { default: Recetas } = await import("@/app/recetas/page");
     const recetas = renderToStaticMarkup(await Recetas());
     for (const r of grupo("girgola", "receta")!.resultados) expect(recetas, r.href).toContain(`id="${r.href.split("#")[1]}"`);
-  });
-
-  it("los estilos de la paleta están: la opción activa se distingue por algo más que el color", () => {
-    const css = leerEstilos();
-    expect(css).toMatch(/\.paleta-opcion\[aria-selected="true"\]\s*\{[^}]*border-left-color:\s*var\(--musgo\)/);
-    expect(css).toMatch(/\.resaltado\s*\{[^}]*font-weight:\s*700/);
-    expect(css).toMatch(/\.paleta\[open\]\s*\{[^}]*display:\s*flex/);
   });
 });

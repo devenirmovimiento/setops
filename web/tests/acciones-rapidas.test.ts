@@ -127,8 +127,8 @@ describe("botón de acción y navegación de abajo", () => {
   it("el botón es un enlace a /rapido (sin JavaScript) con el cultivo de la página, y la hoja lleva las acciones", () => {
     estado.ruta = "/cultivos/5";
     const html = pintar(createElement(BotonAccionRapida, { hayDeposito: false }));
-    expect(html).toMatch(/<a href="\/rapido\?cultivo=5" class="boton-accion"[^>]*data-boton-accion/);
-    expect(html).toContain('<dialog class="hoja-acciones"');
+    expect(html).toMatch(/<a href="\/rapido\?cultivo=5"[^>]*data-boton-accion/);
+    expect(html).toMatch(/<dialog [^>]*aria-labelledby="titulo-hoja-acciones"/);
     for (const a of ["anotar", "foto", "cosecha", "tarea", "pausa"]) {
       expect(html).toContain(`href="/rapido?accion=${a}&amp;cultivo=5"`);
     }
@@ -145,7 +145,7 @@ describe("botón de acción y navegación de abajo", () => {
     expect(html).toMatch(/<a [^>]*href="\/tareas"[^>]*aria-current="page"[^>]*data-destino="tareas"|<a [^>]*aria-current="page"[^>]*href="\/tareas"/);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain("2 tareas: 2 para hoy");
-    expect(html).toMatch(/<label for="menu-abierto" class="mas-nav" data-destino="mas">[\s\S]*Más<\/span><\/label>/);
+    expect(html).toMatch(/<label for="menu-abierto"[^>]*data-destino="mas">[\s\S]*Más<\/span><\/label>/);
   });
 });
 
@@ -221,14 +221,14 @@ describe("página /rapido", () => {
     expect(html).toContain("Bloque A");
     html = await pagina({ accion: "pausa", cultivo: String(bloqueB.id) });
     expect(html).toContain(`data-sobre-estacion="${caja2.id}"`);
-    expect(html).toContain('class="formulario-pausa"');
+    expect(html).toMatch(/<form [^>]*data-pausa="(activa|no)"/);
     expect(html).toContain("Pausar 10 min");
   });
 
   it("rellené el depósito: el botón grande si la caja lo tiene apuntado, y los otros mantenimientos debajo", async () => {
     guardarDuracionDeposito(caja1.id, 40);
     const html = await pagina({ accion: "deposito", estacion: String(caja1.id) });
-    expect(html).toMatch(/<button type="submit" value="deposito" class="boton-enviar-rapido"[^>]*>Rellené el depósito<\/button>/);
+    expect(html).toMatch(/<button type="submit" value="deposito"[^>]*>Rellené el depósito<\/button>/);
     expect(html).toContain('value="filtro"');
     const sin = await pagina({ accion: "deposito", estacion: String(caja2.id) });
     expect(sin).not.toContain('value="deposito"');

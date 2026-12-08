@@ -113,7 +113,7 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
         </table>
       </div>
       {recortado ? (
-        <p className="ayuda-seccion nota-clima">
+        <p className="ayuda-seccion nota-clima" data-ayuda-seccion>
           Las lecturas por minuto de parte de algún cultivo ya se han borrado (retención del histórico): ahí las medias y
           las horas de actuador salen de los resúmenes por hora, y el tiempo en consigna no está disponible.
         </p>
@@ -185,7 +185,7 @@ export function GraficaComparar({
   });
 
   return (
-    <figure className="grafica grafica-comparar" data-variable={variable}>
+    <figure className="grafica grafica-comparar" data-grafica-comparar data-variable={variable}>
       <figcaption>
         <span className="titulo-grafica">{titulo}</span>
         <span className="meta">media de cada día, en {unidad}</span>
@@ -239,6 +239,7 @@ export function GraficaComparar({
                 <path
                   key={j}
                   className={`linea-comparar linea-${i}`}
+                  data-trazo={i}
                   d={tr.map((p, k) => `${k ? "L" : "M"}${px(p.t).toFixed(1)},${py(p.v as number).toFixed(1)}`).join("")}
                 />
               ),

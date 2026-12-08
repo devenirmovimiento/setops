@@ -175,14 +175,14 @@ describe("comparar en «Todos» (/cultivos/todos?ids=…)", () => {
     expect(seccion).toContain("Hasta la primera cosecha");
     expect(seccion).toContain("sin cosechas");
     expect(seccion).toContain("40 %");
-    const graficas = [...seccion.matchAll(/<figure class="grafica grafica-comparar" data-variable="([^"]+)">([\s\S]*?)<\/figure>/g)];
+    const graficas = [...seccion.matchAll(/<figure[^>]*data-grafica-comparar[^>]*data-variable="([^"]+)">([\s\S]*?)<\/figure>/g)];
     expect(graficas.map((g) => g[1])).toEqual(["humedad", "temperatura", "co2"]);
     for (const [, , cuerpo] of graficas) {
       const series = [...cuerpo.matchAll(/<g data-serie="([^"]+)">/g)].map((m) => m[1]);
       expect(series).toEqual(["Gírgola A", "Shiitake B"]);
       // Trazos distintos y leyenda en texto.
-      expect(cuerpo).toContain('class="linea-comparar linea-0"');
-      expect(cuerpo).toContain('class="linea-comparar linea-1"');
+      expect(cuerpo).toContain('data-trazo="0"');
+      expect(cuerpo).toContain('data-trazo="1"');
       expect(cuerpo).toContain("Línea continua: Gírgola A");
       expect(cuerpo).toContain("Línea discontinua: Shiitake B");
       expect(cuerpo).toContain("Ver los datos en una tabla (media de cada día)");

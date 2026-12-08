@@ -426,7 +426,7 @@ describe("bloque «Actividad»", () => {
     // Una gráfica de barras por salida con dato, y la tabla por día.
     expect([...html.matchAll(/data-grafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["a-atomizador_a", "a-ventilador"]);
     expect(html).toContain("Ver cada día en una tabla");
-    expect(html).toMatch(/<tr data-salida-actividad="ventilador"><th scope="row">Ventilador<\/th><td class="sin-partir">18 h<\/td><td>72<\/td><td class="sin-partir">25 %<\/td><td class="sin-partir">15 min<\/td>/);
+    expect(html).toMatch(/<tr data-salida-actividad="ventilador"><th scope="row">Ventilador<\/th><td[^>]*>18 h<\/td><td>72<\/td><td[^>]*>25 %<\/td><td[^>]*>15 min<\/td>/);
   });
 
   it("con consumo, lo estimado va marcado y con su dato de partida", () => {
@@ -436,8 +436,8 @@ describe("bloque «Actividad»", () => {
     );
     // 18 h a 24 W = 0,43 kWh; 432 min de atomizador a 300 ml/h = 2,16 L.
     expect(html).toContain("≈ 0,43 kWh");
-    expect(html).toContain('<small class="dato-partida">a 24 W a plena potencia, proporcional a la del PWM</small>');
-    expect(html).toContain('<small class="dato-partida">a 300 ml/h</small>');
+    expect(html).toMatch(/<small[^>]*data-dato-partida[^>]*>a 24 W a plena potencia, proporcional a la del PWM<\/small>/);
+    expect(html).toMatch(/<small[^>]*data-dato-partida[^>]*>a 300 ml\/h<\/small>/);
     expect(html).toContain("Estimación del periodo:");
     expect(html).toContain("Energía estimada por día");
     expect(html).toContain("Agua estimada por día");

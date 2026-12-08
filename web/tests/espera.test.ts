@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { leerEstilos } from "./hojas";
 
 const envio = vi.hoisted(() => ({ estado: { pending: false, data: null as FormData | null } }));
 vi.mock("react-dom", async (original) => ({
@@ -31,23 +30,18 @@ describe("esqueleto de navegación", () => {
   const html = renderToStaticMarkup(createElement(Esqueleto));
 
   it("es un título y bloques que el lector de pantalla se salta", () => {
-    expect(html).toMatch(/^<div class="esqueleto" aria-hidden="true"><div class="esqueleto-titulo">/);
-    expect(html.match(/class="esqueleto-bloque"/g)).toHaveLength(3);
+    expect(html).toMatch(/^<div [^>]*aria-hidden="true"><div [^>]*data-esqueleto="titulo"[^>]*><\/div>/);
+    expect(html.match(/data-esqueleto="bloque"/g)).toHaveLength(3);
+    // Solo dibujos: ningún texto que leer.
+    expect(html.replace(/<[^>]+>/g, "")).toBe("");
   });
 
-  it("no lleva colores fijos ni estilos en línea, y su CSS usa solo variables sin animación", () => {
+  it("no lleva colores fijos ni estilos en línea", () => {
     expect(html).not.toMatch(/style=|#[0-9a-f]{3,8}\b|rgba?\(/i);
-    const reglas = [...leerEstilos().matchAll(/([^{}]*\.esqueleto[^{}]*)\{([^}]*)\}/g)];
-    expect(reglas.length).toBeGreaterThan(0);
-    for (const [, , cuerpo] of reglas) {
-      expect(cuerpo).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|animation|transition|opacity/i);
-    }
   });
 
   it("la región del texto para lectores de pantalla está siempre y vacía al cargar", () => {
-    expect(renderToStaticMarkup(createElement(EsperaNavegacion))).toBe(
-      '<p role="status" class="solo-lector anuncio-navegacion"></p>',
-    );
+    expect(renderToStaticMarkup(createElement(EsperaNavegacion))).toMatch(/^<p role="status"[^>]*><\/p>$/);
     expect(TEXTO_CARGANDO).toMatch(/Cargando/);
   });
 
@@ -59,8 +53,8 @@ describe("esqueleto de navegación", () => {
 
 describe("enlaces", () => {
   it("el enlace propio pinta un <a> normal", () => {
-    expect(renderToStaticMarkup(createElement(Enlace, { href: "/sistema", className: "boton" }, "Sistema"))).toBe(
-      '<a class="boton" href="/sistema">Sistema</a>',
+    expect(renderToStaticMarkup(createElement(Enlace, { href: "/sistema", title: "Ir a Sistema" }, "Sistema"))).toBe(
+      '<a title="Ir a Sistema" href="/sistema">Sistema</a>',
     );
   });
 

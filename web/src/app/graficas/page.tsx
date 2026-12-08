@@ -295,7 +295,7 @@ function Cabecera({
         }
       />
 
-      <Seccion id="intro" className="intro-explorador" titulo="Sobre el explorador" tituloSoloLector ayuda={<p className="ayuda-seccion">
+      <Seccion id="intro" className="intro-explorador" titulo="Sobre el explorador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas
           con «Configurar». La dirección de la página guarda lo que ves: cópiala para compartirlo.
         </p>}>

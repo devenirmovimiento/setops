@@ -123,7 +123,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
   const cambios = nueva ? cambiosDeNotas(nueva.notas) : [];
 
   return (
-    <Seccion id="version" data-seccion-sistema="version" titulo="Versión" ayuda={<p className="ayuda-seccion">
+    <Seccion id="version" data-seccion-sistema="version" titulo="Versión" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
         Esta es la versión <strong data-version-instalada>{VERSION_WEB}</strong> de la web. Lo que trae, en{" "}
         <Link href="/sistema/novedades">novedades</Link>.
       </p>}>
@@ -162,7 +162,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
               </p>
               {actualizador.configurado && actualizador.ok && !actualizador.en_curso ? (
                 <>
-                  <p className="ayuda-seccion">
+                  <p className="ayuda-seccion" data-ayuda-seccion>
                     Al actualizar se hace una copia de seguridad de la base, se baja la versión nueva y la web se reinicia;
                     si no arranca, vuelve sola a la {VERSION_WEB} con sus datos.
                   </p>
@@ -174,7 +174,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
                   />
                 </>
               ) : !actualizador.configurado ? (
-                <p className="ayuda-seccion" data-instrucciones-actualizar={instalacionDocker() ? "docker" : "codigo"}>
+                <p className="ayuda-seccion" data-ayuda-seccion data-instrucciones-actualizar={instalacionDocker() ? "docker" : "codigo"}>
                   {instalacionDocker() ? (
                     <>
                       Para actualizar: descarga antes una copia (abajo, «Copia de seguridad»); en la carpeta de la instalación
@@ -198,7 +198,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
           ) : null}
           {firmwareNuevo ? (
             <div data-firmware-release={firmwareNuevo.version}>
-              <p className="ayuda-seccion">
+              <p className="ayuda-seccion" data-ayuda-seccion>
                 Hay un firmware publicado más nuevo para las estaciones: <strong>{firmwareNuevo.version}</strong>. Se baja a la
                 carpeta de <code>SETOPS_FIRMWARE_DIR</code> comprobando su suma; las estaciones con la actualización
                 automática se actualizarán solas.

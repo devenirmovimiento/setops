@@ -19,7 +19,7 @@ export function PanelEjemplo({ ruta, parametros }: { ruta: string; parametros: P
   return (
     <PanelDerecho id="ejemplo" titulo="Panel de ejemplo" subtitulo="Lo que se hace sin salir de la pantalla" ruta={ruta} parametros={parametros}>
       <section>
-        <p className="ayuda-seccion">
+        <p className="ayuda-seccion" data-ayuda-seccion>
           Aquí va el contenido: un formulario, casi siempre. Se cierra con «Cerrar», con Escape o pulsando fuera, y su
           ancho se cambia arrastrando el borde izquierdo.
         </p>
@@ -50,7 +50,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
       />
 
       <section>
-        <p className="ayuda-seccion">
+        <p className="ayuda-seccion" data-ayuda-seccion>
           Las piezas que se repiten en la web, con sus variantes y con datos de ejemplo. Para quien toca el código:
           antes de escribir algo nuevo, mira si ya está aquí; y lo nuevo que sirva en más de una pantalla, añádelo.
           Nada de lo que se pulsa en esta página cambia ningún dato. Cada sección se puede abrir también sola, por

@@ -96,13 +96,13 @@ function estado(temperatura_c: number | null, humedad_pct: number | null): Estad
 describe("tarjeta de estado", () => {
   const medida = (html: string, nombre: string) =>
     // El «?» de la ayuda va dentro del <dt>, detrás del nombre.
-    new RegExp(`<dt>${nombre}(?:<span class="termino-ayuda"[\\s\\S]*?</span></span>)?</dt><dd>([^<]*)<small> ([^<]*)</small>`).exec(html)?.slice(1);
+    new RegExp(`<dt>${nombre}(?:<span[\\s\\S]*?</span></span>)?</dt><dd>([^<]*)<small> ([^<]*)</small>`).exec(html)?.slice(1);
 
   it("muestra el VPD con dos decimales y el punto de rocío con uno, aparte de las tres principales", () => {
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado: estado(20, 50) }));
     expect(medida(html, "VPD")).toEqual(["1,17", "kPa"]);
     expect(medida(html, "Punto de rocío")).toEqual(["9,3", "°C"]);
-    const principales = /<dl class="medidas">([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
+    const principales = /<dl[^>]*data-medidas[^>]*>([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
     expect(principales).not.toContain("VPD");
     // La pieza suelta de las derivadas da lo mismo y nada más.
     const derivadas = renderToStaticMarkup(createElement(MedidasDerivadas, { control: estado(20, 50).control }));

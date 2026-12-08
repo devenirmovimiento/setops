@@ -50,7 +50,7 @@ export function CatalogoVistas() {
         </Ejemplo>
         <Ejemplo nombre="Lo oculto, al editar">
           <div className="vista-oculto" data-vista-oculto="explicacion">
-            <p className="ayuda-seccion">Una explicación que la vista oculta: solo se ve mientras se edita.</p>
+            <p className="ayuda-seccion" data-ayuda-seccion>Una explicación que la vista oculta: solo se ve mientras se edita.</p>
           </div>
         </Ejemplo>
       </div>

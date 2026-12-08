@@ -42,13 +42,13 @@ export default async function Integraciones() {
         etiqueta="Subsecciones de Sistema"
       />
 
-      <Seccion id="intro" titulo="Sobre las integraciones" tituloSoloLector ayuda={<p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Sobre las integraciones" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Para ver las cajas en Home Assistant, Prometheus u otro programa. Todo pasa por la API de lectura (
           <code>{PREFIJO_API_V1}</code>, en <code>docs/api-web.md</code>): solo lee, y no pregunta a las estaciones. Esta
           página solo genera texto para copiar; no se conecta a nada.
         </p>} />
 
-      <Seccion id="api" data-seccion-integraciones="api" titulo="API de lectura" ayuda={<p className="ayuda-seccion" data-token-api={conToken ? "definido" : "sin-definir"}>
+      <Seccion id="api" data-seccion-integraciones="api" titulo="API de lectura" ayuda={<p className="ayuda-seccion" data-ayuda-seccion data-token-api={conToken ? "definido" : "sin-definir"}>
           {conToken ? (
             <>
               El token de la API (<code>SETOPS_API_TOKEN</code>) está <strong>definido</strong>. No se enseña aquí: lo
@@ -75,14 +75,14 @@ export default async function Integraciones() {
         </p>
       </Seccion>
 
-      <Seccion id="generador" data-seccion-integraciones="generador" titulo="Configuración generada" ayuda={<p className="ayuda-seccion">
+      <Seccion id="generador" data-seccion-integraciones="generador" titulo="Configuración generada" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Un paquete con sensores <code>rest</code>: por cada estación, sus medidas, el estado de cada salida, la
           conexión, el cultivo y su fase; y en general, las alertas activas y las tareas pendientes. Una petición por
           estación cada 30 s y tres generales cada minuto. El token va como <code>!secret setops_api</code>, nunca en el
           archivo.
         </p>}>
         {sinEstado.length > 0 ? (
-          <p className="ayuda-seccion" data-sin-estado>
+          <p className="ayuda-seccion" data-ayuda-seccion data-sin-estado>
             {sinEstado.map((e) => e.nombre).join(", ")}{" "}
             {sinEstado.length === 1 ? "no ha respondido" : "no han respondido"} desde que arrancó la web: van con las
             cuatro salidas de siempre y sin sensores opcionales. Vuelve a generarlo cuando respondan.
@@ -91,7 +91,7 @@ export default async function Integraciones() {
         <GeneradorIntegraciones equipos={equipos} baseInicial={baseInicial} conToken={conToken} />
       </Seccion>
 
-      <Seccion id="calendario" data-seccion-integraciones="calendario" titulo="Calendario" ayuda={<p className="ayuda-seccion" data-calendario-integraciones={conToken ? "disponible" : "sin-token"}>
+      <Seccion id="calendario" data-seccion-integraciones="calendario" titulo="Calendario" ayuda={<p className="ayuda-seccion" data-ayuda-seccion data-calendario-integraciones={conToken ? "disponible" : "sin-token"}>
           {conToken ? (
             <>
               El calendario se suscribe en iCal en <code>{`${baseInicial}${RUTA_CALENDARIO_ICS}?token=••••••••`}</code>. La

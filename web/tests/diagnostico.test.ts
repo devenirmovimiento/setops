@@ -84,7 +84,7 @@ describe("diagnostico en /api/estado", () => {
     expect(salida).toContain(texto);
     // El pie de diagnóstico, suelto, dice lo mismo.
     const pie = renderToStaticMarkup(createElement(PieDiagnostico, { estado: comprobarEstado(e) }));
-    expect(pie).toContain(`<p class="meta reinicio">Último reinicio: `);
+    expect(pie).toMatch(/<p[^>]*>Último reinicio: /);
     expect(pie).toContain(texto);
     expect(pie).not.toContain("<dl");
   });
