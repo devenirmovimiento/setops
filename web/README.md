@@ -601,15 +601,27 @@ editar, el formulario se pone al día. Su lógica, sin React, está en `ponerAlD
 en `tests/componentes-compartidos.test.ts`.
 
 **Catálogo de componentes** (`/sistema/componentes`, enlazado desde «Sistema»): una página
-que enseña cada pieza compartida con sus variantes y con datos de ejemplo fijos: botones,
-insignias, `MensajeResultado`, `Ayuda`, `Vacio`, `NoDisponible`, avisos, `Seccion`, las casillas y el desplegable de las vistas,
-tarjetas, tabla, tabla de datos, campos de formulario, pestañas, panel derecho, modal de confirmación,
-aviso temporal, lista de tareas, flujo de fases (lineal y con ramas y vueltas), minigráfica y gráfica. Es la referencia antes de hacer una
-pantalla, y **lo nuevo que sea reutilizable se añade ahí**: una entrada en
-`src/app/sistema/componentes/secciones.ts` y su sección en `page.tsx`
-(`tests/catalogo.test.ts` falla si un componente de `compartidos.tsx` no sale). Nada de lo
-que se pulsa en el catálogo cambia datos: los ejemplos que actuarían sobre tareas o cultivos
-de verdad van dentro de un `inert`.
+que enseña cada pieza compartida con sus variantes y con datos de ejemplo fijos (nada de la
+hora actual ni de la base, para que una captura salga siempre igual). Empieza por
+**Fundamentos**: todos los tokens de `variables.css` (los colores en claro y en oscuro, uno al
+lado del otro, con su `color-scheme`), la escala de letra, los espacios, los radios y las
+sombras. Luego las piezas: botones (también `BotonConmutador` y `BotonImprimirInforme`),
+insignias (`EstadoConexion`, `InsigniaCultivo`, `InsigniaFueraDeServicio`), `MensajeResultado`,
+`Ayuda`, `Vacio`, `NoDisponible`, `Avisos` y `AlertasActivas`, `TarjetaEstado`, `Medida`,
+`EnConsigna` y `Actuador`, `Seccion`, las vistas, tarjetas, tablas, campos,
+`SeccionConsignas`, `FormularioTarea`, pestañas, `IconoNav`, panel derecho, modal de
+confirmación (`DialogoConfirmar`), gráficas, etiquetas, etc. Es la referencia antes de hacer
+una pantalla, y **lo nuevo que sea reutilizable se añade ahí**.
+
+Cada sección vive en su archivo, `src/app/sistema/componentes/piezas/<id>.tsx`, con su ancla
+(`/sistema/componentes#<id>`) y su propia dirección (`/sistema/componentes/<id>`, solo esa
+sección: para mirarla o capturarla). Una nueva lleva su entrada en `secciones.ts`, su archivo
+en `piezas/` y su línea en `piezas/index.ts`; los datos de ejemplo que comparten varias
+secciones están en `datos.ts`. `tests/catalogo.test.ts` falla si un componente de
+`compartidos.tsx`, o cualquiera de `componentes/` que importen tres archivos o más, no sale
+(salvo `AutoRefresco`, que recargaría la página sin parar), o si a «Fundamentos» le falta un
+token. Nada de lo que se pulsa en el catálogo cambia datos: los ejemplos que actuarían sobre
+tareas, cultivos o estaciones de verdad van dentro de un `inert`.
 
 **Modales** (`src/app/componentes/usar-modal.ts`): el de confirmación
 (`dialogo-confirmar.tsx`) y la paleta de búsqueda (`paleta.tsx`, ver «Navegación») son un

@@ -14,6 +14,14 @@ publica: «Publicar una versión» en [README.md](README.md).
   él parado servía y la base de `npm run sembrar` y el modo demo solo enseñaban el estado
   vacío. Ahora el micelio produce de 6 a 30 ppm por minuto (`--micelio bajo|medio|alto`), lo
   de una caja de unos 60 l, y sale la gráfica en «Rendimiento y clima» de cada cultivo.
+- **Catálogo de componentes por secciones, con «Fundamentos».** Cada sección de
+  `/sistema/componentes` vive en su archivo y tiene su propia dirección
+  (`/sistema/componentes/<id>`). Nueva sección «Fundamentos» con todos los colores en claro y
+  oscuro, la escala de letra, los espacios, los radios y las sombras, y nuevos ejemplos con
+  datos fijos de la tarjeta de estado de una estación, avisos y alertas activas, insignias de
+  conexión, cultivo y fuera de servicio, el clima de un cultivo, «Cambiar consignas», el
+  formulario de tarea, los iconos de la barra, el modal de confirmación, el conmutador y las
+  opciones de impresión de etiquetas. Las páginas no cambian.
 - **La línea de vida dice si el cultivo mandaba en cada caja por la que pasó.** Hasta ahora
   solo se sabía de la caja en la que está (o en la que estaba al cerrarse); ahora se guarda
   por estancia, con sus cambios (migración 43), y la banda «Cajas» y su tabla se parten en

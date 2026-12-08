@@ -1,0 +1,90 @@
+// Una sección del catálogo por archivo (piezas/<id>.tsx). Una sección nueva se añade a
+// `secciones.ts` y aquí; `tests/catalogo.test.ts` comprueba que coinciden.
+
+import type { ComponentType } from "react";
+import type { IdSeccion } from "../secciones";
+import type { PropsPieza } from "../pieza";
+import { CatalogoFundamentos } from "./fundamentos";
+import { CatalogoBotones } from "./botones";
+import { CatalogoInsignias } from "./insignias";
+import { CatalogoResultado } from "./resultado";
+import { CatalogoAyudaYEstados } from "./ayuda-y-estados";
+import { CatalogoAvisos } from "./avisos";
+import { CatalogoEstadoEstacion } from "./estado-estacion";
+import { CatalogoClimaCultivo } from "./clima-cultivo";
+import { CatalogoSeccion } from "./seccion";
+import { CatalogoVistas } from "./vistas";
+import { CatalogoTarjetas } from "./tarjetas";
+import { CatalogoTabla } from "./tabla";
+import { CatalogoTablaDatos } from "./tabla-datos";
+import { CatalogoCampos } from "./campos";
+import { CatalogoSeccionConsignas } from "./seccion-consignas";
+import { CatalogoFormularioTarea } from "./formulario-tarea";
+import { CatalogoPestanas } from "./pestanas";
+import { CatalogoIconos } from "./iconos";
+import { CatalogoPanelDerecho } from "./panel-derecho";
+import { CatalogoConfirmacion } from "./confirmacion";
+import { CatalogoAvisoTemporal } from "./aviso-temporal";
+import { CatalogoPaleta } from "./paleta";
+import { CatalogoTareas } from "./tareas";
+import { CatalogoLineaActividad } from "./linea-actividad";
+import { CatalogoFlujo } from "./flujo";
+import { CatalogoMinigrafica } from "./minigrafica";
+import { CatalogoGrafica } from "./grafica";
+import { CatalogoGraficaExplorador } from "./grafica-explorador";
+import { CatalogoMapaCalor } from "./mapa-calor";
+import { CatalogoDistribucion } from "./distribucion";
+import { CatalogoLineaDeVida } from "./linea-de-vida";
+import { CatalogoActividad } from "./actividad";
+import { CatalogoMicelio } from "./micelio";
+import { CatalogoCiclo } from "./ciclo";
+import { CatalogoGenealogia } from "./genealogia";
+import { CatalogoEtiquetas } from "./etiquetas";
+import { CatalogoGaleria } from "./galeria";
+import { CatalogoPasos } from "./pasos";
+import { CatalogoVersion } from "./version";
+import { CatalogoDemo } from "./demo";
+
+/** El componente que pinta cada sección del catálogo. */
+export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
+  fundamentos: CatalogoFundamentos,
+  botones: CatalogoBotones,
+  insignias: CatalogoInsignias,
+  resultado: CatalogoResultado,
+  "ayuda-y-estados": CatalogoAyudaYEstados,
+  avisos: CatalogoAvisos,
+  "estado-estacion": CatalogoEstadoEstacion,
+  "clima-cultivo": CatalogoClimaCultivo,
+  seccion: CatalogoSeccion,
+  vistas: CatalogoVistas,
+  tarjetas: CatalogoTarjetas,
+  tabla: CatalogoTabla,
+  "tabla-datos": CatalogoTablaDatos,
+  campos: CatalogoCampos,
+  "seccion-consignas": CatalogoSeccionConsignas,
+  "formulario-tarea": CatalogoFormularioTarea,
+  pestanas: CatalogoPestanas,
+  iconos: CatalogoIconos,
+  "panel-derecho": CatalogoPanelDerecho,
+  confirmacion: CatalogoConfirmacion,
+  "aviso-temporal": CatalogoAvisoTemporal,
+  paleta: CatalogoPaleta,
+  tareas: CatalogoTareas,
+  "linea-actividad": CatalogoLineaActividad,
+  flujo: CatalogoFlujo,
+  minigrafica: CatalogoMinigrafica,
+  grafica: CatalogoGrafica,
+  "grafica-explorador": CatalogoGraficaExplorador,
+  "mapa-calor": CatalogoMapaCalor,
+  distribucion: CatalogoDistribucion,
+  "linea-de-vida": CatalogoLineaDeVida,
+  actividad: CatalogoActividad,
+  micelio: CatalogoMicelio,
+  ciclo: CatalogoCiclo,
+  genealogia: CatalogoGenealogia,
+  etiquetas: CatalogoEtiquetas,
+  galeria: CatalogoGaleria,
+  pasos: CatalogoPasos,
+  version: CatalogoVersion,
+  demo: CatalogoDemo,
+};

@@ -1,0 +1,127 @@
+import type { Consignas, EstadoActuador, EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { TarjetaEstado } from "@/app/componentes/tarjeta-estado";
+import { EstadoConexion } from "@/app/componentes/avisos";
+import { InsigniaFueraDeServicio } from "@/app/componentes/seccion-servicio";
+import { AHORA_S, DIA_S, PUNTOS } from "../datos";
+import { Ejemplo, Pieza } from "../pieza";
+
+/** Las consignas de la caja de ejemplo. */
+const CONSIGNAS: Consignas = {
+  humedad: { objetivo_pct: 90, banda_pct: 3 },
+  co2: { maximo_ppm: 800 },
+  temperatura: { objetivo_c: 20, banda_c: 1 },
+  renovacion: { periodo_s: 900, duracion_s: 60 },
+  tiempos_maximos: { atomizadores_s: 600, ventilador_s: 600, calentador_s: 600, pausa_s: 60 },
+};
+
+const salida = (datos: Partial<EstadoActuador> & Pick<EstadoActuador, "encendido" | "motivo">): EstadoActuador => ({
+  instalado: true,
+  encendido_s: 0,
+  bloqueo_restante_s: 0,
+  ...datos,
+});
+
+/**
+ * Una caja de ejemplo trabajando: húmeda por debajo de la consigna (el atomizador A echa
+ * niebla), CO₂ en consigna, el ventilador renovando al 60 % y el calentador en reposo.
+ */
+const ESTADO: EstadoEstacion = {
+  nombre: "caja1",
+  version: "0.4.0",
+  uptime_s: 3 * DIA_S + 4 * 3_600,
+  wifi_rssi_dbm: -61,
+  sensores: {
+    sht45: { ok: true, temperatura_c: 19.6, humedad_pct: 85.4, edad_s: 2 },
+    scd40: { ok: true, co2_ppm: 720, temperatura_c: 19.9, humedad_pct: 84.8, edad_s: 4 },
+  },
+  control: { temperatura_c: 19.6, humedad_pct: 85.4, co2_ppm: 720 },
+  actuadores: {
+    atomizador_a: salida({ encendido: true, motivo: "bajo_consigna", encendido_s: 40 }),
+    atomizador_b: salida({ instalado: false, encendido: false, motivo: "en_consigna" }),
+    ventilador: salida({ encendido: true, motivo: "renovacion", encendido_s: 25, potencia_pct: 60 }),
+    calentador: salida({ encendido: false, motivo: "en_consigna" }),
+  },
+  fallos: [],
+  diagnostico: { motivo_reinicio: "perro_guardian", memoria_libre_bytes: 182_000, memoria_minima_bytes: 160_000, ciclo_maximo_ms: 12 },
+  pausa: { activa: false, restante_s: 0 },
+  fuera_de_servicio: false,
+};
+
+/** La misma caja, apagada a propósito. */
+const FUERA: EstadoEstacion = {
+  ...ESTADO,
+  fuera_de_servicio: true,
+  actuadores: Object.fromEntries(
+    Object.entries(ESTADO.actuadores).map(([id, a]) => [id, { ...a, encendido: false, motivo: "fuera_de_servicio" as const, encendido_s: 0 }]),
+  ) as EstadoEstacion["actuadores"],
+};
+
+/** La misma caja en pausa de mantenimiento, con 12 minutos por delante. */
+const PAUSA: EstadoEstacion = {
+  ...ESTADO,
+  pausa: { activa: true, restante_s: 12 * 60 },
+  actuadores: Object.fromEntries(
+    Object.entries(ESTADO.actuadores).map(([id, a]) => [id, { ...a, encendido: false, motivo: "pausa" as const, encendido_s: 0 }]),
+  ) as EstadoEstacion["actuadores"],
+};
+
+const HISTORICO = { puntos: PUNTOS, desde_s: AHORA_S - DIA_S, hasta_s: AHORA_S };
+
+export function CatalogoEstadoEstacion() {
+  return (
+    <Pieza
+      id="estado-estacion"
+      origen={
+        <>
+          <code>TarjetaEstado</code> (<code>tarjeta-estado.tsx</code>): la tarjeta principal de la web, con las medidas
+          frente a su consigna, las salidas con la frase de qué hacen y por qué y, en la vista a fondo, VPD, rocío y el
+          pie de diagnóstico. En la cabecera, <code>EstadoConexion</code> (<code>avisos.tsx</code>) y, si la caja está
+          apagada a propósito, <code>InsigniaFueraDeServicio</code> (<code>seccion-servicio.tsx</code>).
+        </>
+      }
+    >
+      <div className="ejemplos">
+        <Ejemplo
+          nombre={
+            <>
+              <code>vista=&quot;diario&quot;</code>, con <code>consignas</code> e <code>historico</code>
+            </>
+          }
+        >
+          <div className="tarjeta">
+            <div className="tarjeta-cabecera">
+              <h3>caja1</h3>
+              <EstadoConexion conexion="conectada" />
+            </div>
+            <TarjetaEstado estado={ESTADO} consignas={CONSIGNAS} historico={HISTORICO} vista="diario" />
+          </div>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>vista=&quot;profundo&quot;</code>: con derivadas y diagnóstico
+            </>
+          }
+        >
+          <div className="tarjeta">
+            <TarjetaEstado estado={ESTADO} consignas={CONSIGNAS} vista="profundo" />
+          </div>
+        </Ejemplo>
+        <Ejemplo nombre="Fuera de servicio: no se compara con ninguna consigna">
+          <div className="tarjeta">
+            <div className="tarjeta-cabecera">
+              <h3>caja2</h3>
+              <InsigniaFueraDeServicio />
+            </div>
+            <TarjetaEstado estado={FUERA} consignas={CONSIGNAS} vista="diario" />
+          </div>
+        </Ejemplo>
+        <Ejemplo nombre="En pausa de mantenimiento">
+          <div className="tarjeta">
+            <TarjetaEstado estado={PAUSA} consignas={CONSIGNAS} vista="diario" />
+          </div>
+        </Ejemplo>
+      </div>
+    </Pieza>
+  );
+}
