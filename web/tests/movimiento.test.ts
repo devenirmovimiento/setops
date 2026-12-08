@@ -101,8 +101,10 @@ describe("con «reducir movimiento» no se anima nada", () => {
 describe("las microinteracciones", () => {
   it("una lectura en vivo destella al cambiar (con el token del destello)", () => {
     expect(hoja("componentes/medidas.css")).toMatch(/\.valor-vivo\[data-destello\]\s*\{[^}]*animation: destello var\(--mov-destello\) var\(--curva\);/);
+    // La cifra de `Medida` es un `ValorVivo` cuando la lectura va en vivo (`vivo`): la tarjeta y la pared.
+    expect(fuente("app/componentes/medida.tsx")).toContain("<ValorVivo valor=");
     for (const archivo of ["app/componentes/tarjeta-estado.tsx", "app/pared/page.tsx"]) {
-      expect(fuente(archivo), archivo).toContain("<ValorVivo valor=");
+      expect(fuente(archivo), archivo).toMatch(/<Medida\b[^>]*\bvivo\b/);
     }
   });
 

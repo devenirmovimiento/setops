@@ -14,6 +14,8 @@ export const SECCIONES_CATALOGO = [
   { id: "avisos", titulo: "Avisos y alertas" },
   { id: "plegables", titulo: "Plegables" },
   { id: "estado-estacion", titulo: "Estado de una estación" },
+  { id: "medida", titulo: "Medida en vivo e indicador de franja" },
+  { id: "estado-actuador", titulo: "Estado de una salida" },
   { id: "clima-cultivo", titulo: "Clima de un cultivo: medida, consigna y actuador" },
   { id: "seccion", titulo: "Seccion" },
   { id: "vistas", titulo: "Vistas: casillas y desplegable" },

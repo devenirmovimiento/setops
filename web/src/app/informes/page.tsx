@@ -20,7 +20,7 @@ import {
   type InformeEstacion,
 } from "@/lib/informes";
 import { zonaHoraria } from "@/lib/zona-horaria";
-import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "../componentes/clima-cultivo";
+import { ActuadorResumen, EnConsignaResumen, MedidaResumen, SIN_DATO, numero } from "../componentes/clima-cultivo";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { NoDisponible, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
@@ -46,18 +46,18 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
           <dd>{e.cobertura_pct === null ? SIN_DATO : `${numero(e.cobertura_pct, 0)} % del tiempo`}</dd>
           <dt>Humedad</dt>
           <dd>
-            <Medida e={e.humedad} decimales={1} unidad="%" /> · en consigna{" "}
-            <EnConsigna e={e.humedad} recortado={e.recortado} />
+            <MedidaResumen e={e.humedad} decimales={1} unidad="%" /> · en consigna{" "}
+            <EnConsignaResumen e={e.humedad} recortado={e.recortado} />
           </dd>
           <dt>Temperatura</dt>
           <dd>
-            <Medida e={e.temperatura} decimales={1} unidad="°C" /> · en consigna{" "}
-            <EnConsigna e={e.temperatura} recortado={e.recortado} />
+            <MedidaResumen e={e.temperatura} decimales={1} unidad="°C" /> · en consigna{" "}
+            <EnConsignaResumen e={e.temperatura} recortado={e.recortado} />
           </dd>
           <dt>CO₂</dt>
           <dd>
-            <Medida e={e.co2} decimales={0} unidad="ppm" /> · bajo el máximo{" "}
-            <EnConsigna e={e.co2} recortado={e.recortado} />
+            <MedidaResumen e={e.co2} decimales={0} unidad="ppm" /> · bajo el máximo{" "}
+            <EnConsignaResumen e={e.co2} recortado={e.recortado} />
           </dd>
           <dt>VPD medio</dt>
           <dd>{e.vpd_medio_kPa === null ? SIN_DATO : `${numero(e.vpd_medio_kPa, 2)} kPa`}</dd>
@@ -65,7 +65,7 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
             <Fragment key={id}>
               <dt>{nombreSalida(id)}</dt>
               <dd>
-                <Actuador a={e.actuadores[id] ?? { horas: null, pct: null, minutos: 0 }} />
+                <ActuadorResumen a={e.actuadores[id] ?? { horas: null, pct: null, minutos: 0 }} />
               </dd>
             </Fragment>
           ))}

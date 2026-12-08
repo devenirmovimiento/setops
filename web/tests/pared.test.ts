@@ -311,7 +311,12 @@ describe("la página", () => {
     expect(html).toMatch(/data-medida="temperatura" data-frente="en consigna"/);
     expect(html).toContain("●</span> en consigna");
     expect(html).toMatch(/data-medida="humedad"[^>]*><dt>[^<]*<\/dt><dd[^>]*>70/);
-    expect(html).toContain("Encendido:");
+    // Cada salida en su punto (`EstadoActuador`): icono, forma del estado y nombre.
+    expect(html).toMatch(/<span[^>]*data-punto-salida[^>]*data-salida="atomizador_a"[^>]*data-estado-salida="(encendido|apagado)"/);
+    expect(html).toMatch(/data-salida="ventilador"[^>]*><svg[^>]*data-icono-salida="ventilador"/);
+    // La franja de cada medida, con su texto: «Humedad: 70 %, por debajo (franja de …)».
+    expect(html).toMatch(/role="img" aria-label="Humedad: 70 %, por debajo \(franja de \d+ a \d+ %, objetivo \d+ %\)"/);
+    expect(html).toContain('data-tamano="enorme"');
     expect(html).toContain('data-cultivo="Ostra gris"');
     expect(html).toContain('data-fase="Incubación"');
     expect(html).toContain("día 5 de 14");

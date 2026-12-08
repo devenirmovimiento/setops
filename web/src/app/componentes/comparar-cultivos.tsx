@@ -12,7 +12,7 @@ import { gramos } from "@/lib/cultivos";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import type { VariableClima } from "@/lib/estadisticas";
 import { escalaY, tramos } from "@/lib/grafica";
-import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "./clima-cultivo";
+import { ActuadorResumen, EnConsignaResumen, MedidaResumen, SIN_DATO, numero } from "./clima-cultivo";
 import { dias, porcentaje } from "./lista-cultivos";
 import { Plegable } from "./plegable";
 
@@ -72,14 +72,14 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             {fila("Cosechas", (c) => String(c.cultivo.cosechas))}
             {fila("Eficiencia biológica", (c) => porcentaje(c.cultivo.eficiencia_pct) ?? "sin peso de sustrato")}
             {fila("Incidencias", (c) => String(c.incidencias))}
-            {fila("Humedad", (c) => <Medida e={c.clima.humedad} decimales={1} unidad="%" />)}
-            {fila("Humedad en consigna", (c) => <EnConsigna e={c.clima.humedad} recortado={c.clima.recortado} />)}
-            {fila("Temperatura", (c) => <Medida e={c.clima.temperatura} decimales={1} unidad="°C" />)}
+            {fila("Humedad", (c) => <MedidaResumen e={c.clima.humedad} decimales={1} unidad="%" />)}
+            {fila("Humedad en consigna", (c) => <EnConsignaResumen e={c.clima.humedad} recortado={c.clima.recortado} />)}
+            {fila("Temperatura", (c) => <MedidaResumen e={c.clima.temperatura} decimales={1} unidad="°C" />)}
             {fila("Temperatura en consigna", (c) => (
-              <EnConsigna e={c.clima.temperatura} recortado={c.clima.recortado} />
+              <EnConsignaResumen e={c.clima.temperatura} recortado={c.clima.recortado} />
             ))}
-            {fila("CO₂", (c) => <Medida e={c.clima.co2} decimales={0} unidad="ppm" />)}
-            {fila("CO₂ bajo el máximo", (c) => <EnConsigna e={c.clima.co2} recortado={c.clima.recortado} />)}
+            {fila("CO₂", (c) => <MedidaResumen e={c.clima.co2} decimales={0} unidad="ppm" />)}
+            {fila("CO₂ bajo el máximo", (c) => <EnConsignaResumen e={c.clima.co2} recortado={c.clima.recortado} />)}
             {fila("VPD medio", (c) =>
               c.clima.vpd_medio_kPa === null ? SIN_DATO : `${numero(c.clima.vpd_medio_kPa, 2)} kPa`,
             )}
@@ -91,7 +91,7 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
                 <th scope="row">{NOMBRES_ACTUADOR[id]}</th>
                 {cultivos.map((c) => (
                   <td key={c.cultivo.id}>
-                    <Actuador a={c.clima.actuadores[id]} />
+                    <ActuadorResumen a={c.clima.actuadores[id]} />
                   </td>
                 ))}
               </tr>

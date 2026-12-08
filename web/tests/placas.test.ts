@@ -542,8 +542,8 @@ describe("páginas contra el simulador", () => {
     const ventilador = celdas(fila(html, "salida", "ventilador"));
     // Sin pieza apuntada; con la columna «Conmutador» (capacidad `composicion`): sin declarar, de fábrica.
     expect([ventilador[0], ventilador[1], ventilador[2], ventilador[3], ventilador[6]]).toEqual(["Ventilador", "—", "GPIO 27", "sin declarar", "sí"]);
-    // «Estado y motivo»: la insignia y, debajo, la frase de por qué.
-    expect(ventilador[7]).toMatch(/^(encendida|apagada)\S*.{5,}/);
+    // «Estado y motivo»: `EstadoActuador` en punto (forma y palabra) y, debajo, la frase de por qué.
+    expect(ventilador[7]).toMatch(/^[●○‖◆] (encendido|apagado)\S*.{5,}/);
     expect(ventilador).toHaveLength(8);
     expect(fila(html, "salida", "ventilador")).toContain(`data-motivo="${sim.estacion.estado().actuadores.ventilador.motivo}"`);
     expect(html).toContain(`href="/estaciones/${estacion.id}/mantenimiento#prueba"`);

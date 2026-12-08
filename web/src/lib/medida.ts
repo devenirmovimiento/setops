@@ -1,0 +1,130 @@
+// Lo que pinta una medida en vivo (`Medida`, src/app/componentes/medida.tsx), sin React para
+// poder probarlo: su estado frente a la consigna, la forma que lo dice sin color y el
+// indicador de franja (dónde cae el valor dentro de su banda, con objetivo y límites) y su
+// texto alternativo.
+
+import type { Consignas } from "./api-estacion/tipos";
+import { frenteConsigna, type FrenteConsigna, type Magnitud } from "./portada";
+
+/** El estado de una medida: frente a su consigna o, si no hay lectura, «sin datos». */
+export type EstadoMedida = FrenteConsigna | "sin datos";
+
+/**
+ * La forma que acompaña a cada estado, para que se lea sin color: un círculo lleno en
+ * consigna, un triángulo hacia donde se ha ido y un círculo hueco sin lectura.
+ */
+export const FORMA_ESTADO_MEDIDA: Record<EstadoMedida, string> = {
+  "en consigna": "●",
+  "por debajo": "▼",
+  "por encima": "▲",
+  "sin datos": "○",
+};
+
+/**
+ * El estado de una medida: `null` si no hay con qué compararla (sin consignas leídas o la
+ * caja fuera de servicio) y hay lectura; «sin datos» si falta la lectura, haya o no consignas.
+ */
+export function estadoMedida(magnitud: Magnitud, valor: number | null, consignas: Consignas | null | undefined): EstadoMedida | null {
+  if (valor === null || !Number.isFinite(valor)) return "sin datos";
+  return frenteConsigna(magnitud, valor, consignas);
+}
+
+/**
+ * La banda de una magnitud: HR y temperatura van de objetivo − banda a objetivo + banda; el
+ * CO₂ solo tiene máximo (`desde` es `null`: por debajo del máximo, todo está en consigna).
+ */
+export interface Banda {
+  desde: number | null;
+  hasta: number;
+  objetivo: number | null;
+}
+
+export function bandaDe(magnitud: Magnitud, consignas: Consignas | null | undefined): Banda | null {
+  if (!consignas) return null;
+  if (magnitud === "co2") return { desde: null, hasta: consignas.co2.maximo_ppm, objetivo: null };
+  const { objetivo, banda } =
+    magnitud === "humedad"
+      ? { objetivo: consignas.humedad.objetivo_pct, banda: consignas.humedad.banda_pct }
+      : { objetivo: consignas.temperatura.objetivo_c, banda: consignas.temperatura.banda_c };
+  return { desde: objetivo - banda, hasta: objetivo + banda, objetivo };
+}
+
+/** Lo que dibuja el indicador: posiciones de 0 a 100 dentro de su escala. */
+export interface IndicadorFranja {
+  /** Dónde empieza y acaba la banda. */
+  desde: number;
+  hasta: number;
+  /** El objetivo (HR y temperatura); `null` en el CO₂. */
+  objetivo: number | null;
+  /** El valor; `null` sin lectura. Fuera de la escala, pegado al borde (`fueraDeEscala`). */
+  valor: number | null;
+  fueraDeEscala: "abajo" | "arriba" | null;
+  /** Los límites de la banda, ya con su texto («87», «93»; en el CO₂ solo el máximo). */
+  limiteBajo: string | null;
+  limiteAlto: string;
+  /** El texto alternativo del dibujo entero. */
+  texto: string;
+}
+
+/** La anchura mínima de media escala, para que una banda de 0 no se vuelva un punto. */
+const MEDIA_ESCALA_MINIMA: Record<Magnitud, number> = { humedad: 4, co2: 200, temperatura: 2 };
+
+function num(v: number): string {
+  return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+}
+
+function redondo(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+/**
+ * El indicador de franja de una medida, o `null` sin banda (sin consignas o fuera de
+ * servicio). La escala va de tres bandas por debajo del objetivo a tres por encima (HR
+ * dentro de 0–100 %); la del CO₂, del 40 % de su máximo a una vez y media. Un valor fuera de
+ * la escala se pinta en el borde, con `fueraDeEscala`, y su texto lo dice igual.
+ */
+export function indicadorFranja(
+  magnitud: Magnitud,
+  titulo: string,
+  valor: number | null,
+  unidad: string,
+  decimales: number,
+  consignas: Consignas | null | undefined,
+): IndicadorFranja | null {
+  const banda = bandaDe(magnitud, consignas);
+  if (!banda) return null;
+  let min: number;
+  let max: number;
+  if (banda.desde === null) {
+    min = banda.hasta * 0.4;
+    max = banda.hasta * 1.5;
+  } else {
+    const media = Math.max((banda.hasta - banda.desde) * 1.5, MEDIA_ESCALA_MINIMA[magnitud]);
+    const centro = banda.objetivo ?? (banda.desde + banda.hasta) / 2;
+    min = centro - media;
+    max = centro + media;
+    if (magnitud === "humedad") {
+      // La HR no sale de 0–100: se corre la ventana en vez de recortarla.
+      if (max > 100) [min, max] = [min - (max - 100), 100];
+      if (min < 0) [min, max] = [0, max - min];
+    }
+  }
+  const pos = (v: number) => redondo(Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100)));
+  const leido = valor !== null && Number.isFinite(valor) ? valor : null;
+  const estado = estadoMedida(magnitud, leido, consignas);
+  const cifra = leido === null ? null : leido.toLocaleString("es-ES", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+  const franja =
+    banda.desde === null
+      ? `máximo ${num(banda.hasta)} ${unidad}`
+      : `franja de ${num(banda.desde)} a ${num(banda.hasta)} ${unidad}, objetivo ${num(banda.objetivo!)} ${unidad}`;
+  return {
+    desde: banda.desde === null ? 0 : pos(banda.desde),
+    hasta: pos(banda.hasta),
+    objetivo: banda.objetivo === null ? null : pos(banda.objetivo),
+    valor: leido === null ? null : pos(leido),
+    fueraDeEscala: leido === null ? null : leido < min ? "abajo" : leido > max ? "arriba" : null,
+    limiteBajo: banda.desde === null ? null : num(banda.desde),
+    limiteAlto: num(banda.hasta),
+    texto: `${titulo}: ${cifra === null ? "sin datos" : `${cifra} ${unidad}, ${estado}`} (${franja})`,
+  };
+}

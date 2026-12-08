@@ -32,6 +32,8 @@ import { enlaceCon, type Vista } from "@/lib/vista";
 import { Chip } from "@/app/componentes/chip";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { EstadoActuador } from "@/app/componentes/estado-actuador";
+import { contextoDe } from "@/lib/explicacion";
 import { formatoFecha } from "@/lib/fechas";
 
 export { rutaPlaca };
@@ -529,6 +531,7 @@ export function BloqueSalidas({
   // Con salidas añadidas (capacidad `salidas_extra`), qué hace cada una.
   const conFuncion = datos.salidas.some((s) => !esIdFijo(s.id));
   const conPieza = piezas !== undefined;
+  const contexto = vivo.estado ? contextoDe(vivo.estado, vivo.consignas, vivo.funciones) : null;
   return (
     <Seccion
       id="salidas"
@@ -605,12 +608,10 @@ export function BloqueSalidas({
                 ) : null}
                 <td data-titulo="Instalada">{siNo(s.instalada)}</td>
                 <td data-titulo="Estado" className="estado-salida">
-                  {s.encendida === null || s.instalada === false ? (
+                  {s.encendida === null || s.instalada === false || !vivo.estado?.actuadores[s.id] ? (
                     s.frase ? null : "—"
                   ) : (
-                    <Chip tono={s.encendida ? "exito" : "neutro"}>
-                      {s.encendida ? `encendida${s.potencia_pct !== null ? ` al ${s.potencia_pct} %` : ""}` : "apagada"}
-                    </Chip>
+                    <EstadoActuador id={s.id} actuador={vivo.estado.actuadores[s.id]} contexto={contexto!} forma="punto" rotulo="estado" />
                   )}
                   {/* El motivo, tras su «?» en la vista «Por defecto»: la insignia ya dice qué hace. */}
                   {s.frase ? (

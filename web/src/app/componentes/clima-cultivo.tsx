@@ -12,7 +12,7 @@ export function numero(v: number | null, decimales: number): string {
     : v.toLocaleString("es-ES", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 }
 
-export function Medida({ e, decimales, unidad }: { e: EstadisticaVariable; decimales: number; unidad: string }) {
+export function MedidaResumen({ e, decimales, unidad }: { e: EstadisticaVariable; decimales: number; unidad: string }) {
   if (e.media === null) return <>{SIN_DATO}</>;
   return (
     <>
@@ -24,12 +24,12 @@ export function Medida({ e, decimales, unidad }: { e: EstadisticaVariable; decim
   );
 }
 
-export function EnConsigna({ e, recortado }: { e: EstadisticaVariable; recortado: boolean }) {
+export function EnConsignaResumen({ e, recortado }: { e: EstadisticaVariable; recortado: boolean }) {
   if (recortado) return <span className="no-disponible">no disponible</span>;
   return <>{e.en_consigna_pct === null ? SIN_DATO : `${numero(e.en_consigna_pct, 0)} %`}</>;
 }
 
-export function Actuador({ a }: { a: EstadisticaActuador }) {
+export function ActuadorResumen({ a }: { a: EstadisticaActuador }) {
   if (a.horas === null) return <>{SIN_DATO}</>;
   return (
     <>
@@ -68,28 +68,28 @@ export function TablaClima({
     <>
       <td>{duracion(e.hasta_s - e.desde_s)}</td>
       <td>
-        <Medida e={e.humedad} decimales={1} unidad="%" />
+        <MedidaResumen e={e.humedad} decimales={1} unidad="%" />
       </td>
       <td>
-        <EnConsigna e={e.humedad} recortado={e.recortado} />
+        <EnConsignaResumen e={e.humedad} recortado={e.recortado} />
       </td>
       <td>
-        <Medida e={e.temperatura} decimales={1} unidad="°C" />
+        <MedidaResumen e={e.temperatura} decimales={1} unidad="°C" />
       </td>
       <td>
-        <EnConsigna e={e.temperatura} recortado={e.recortado} />
+        <EnConsignaResumen e={e.temperatura} recortado={e.recortado} />
       </td>
       <td>
-        <Medida e={e.co2} decimales={0} unidad="ppm" />
+        <MedidaResumen e={e.co2} decimales={0} unidad="ppm" />
       </td>
       <td>
-        <EnConsigna e={e.co2} recortado={e.recortado} />
+        <EnConsignaResumen e={e.co2} recortado={e.recortado} />
       </td>
       <td>{e.vpd_medio_kPa === null ? SIN_DATO : `${numero(e.vpd_medio_kPa, 2)} kPa`}</td>
       <td>{e.cobertura_pct === null ? SIN_DATO : `${numero(e.cobertura_pct, 0)} %`}</td>
       {actuadores.map((id) => (
         <td key={id}>
-          <Actuador a={e.actuadores[id] ?? { horas: null, pct: null, minutos: 0 }} />
+          <ActuadorResumen a={e.actuadores[id] ?? { horas: null, pct: null, minutos: 0 }} />
         </td>
       ))}
       <td>{e.desconexiones}</td>

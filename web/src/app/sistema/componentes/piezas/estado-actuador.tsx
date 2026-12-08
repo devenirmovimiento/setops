@@ -1,0 +1,99 @@
+import type { EstadoActuador as DatosActuador, FuncionSalida, MotivoActuador } from "@/lib/api-estacion/tipos";
+import { EstadoActuador } from "@/app/componentes/estado-actuador";
+import { contextoDe } from "@/lib/explicacion";
+import { Ejemplo, Pieza } from "../pieza";
+import { CONSIGNAS, ESTADO } from "./estado-estacion";
+
+const salida = (encendido: boolean, motivo: MotivoActuador, extra: Partial<DatosActuador> = {}): DatosActuador => ({
+  instalado: true,
+  encendido,
+  motivo,
+  encendido_s: encendido ? 40 : 0,
+  bloqueo_restante_s: 0,
+  ...extra,
+});
+
+/** Una salida en cada estado y con cada motivo que cambia su aspecto. */
+const CASOS: { id: string; nombre?: string; a: DatosActuador; caso: string }[] = [
+  { id: "atomizador_a", a: salida(true, "bajo_consigna"), caso: "encendido" },
+  { id: "ventilador", a: salida(true, "renovacion", { potencia_pct: 60 }), caso: "encendido con PWM" },
+  { id: "calentador", a: salida(false, "en_consigna"), caso: "apagado" },
+  { id: "atomizador_b", a: salida(false, "sin_agua"), caso: "apagado por una salvaguarda" },
+  { id: "calentador", a: salida(false, "tiempo_maximo", { bloqueo_restante_s: 300 }), caso: "tiempo máximo" },
+  { id: "atomizador_a", a: salida(false, "pausa"), caso: "pausado" },
+  { id: "ventilador", a: salida(false, "fuera_de_servicio"), caso: "fuera de servicio" },
+  { id: "ventilador", a: salida(true, "prueba"), caso: "en prueba" },
+];
+
+const funcion = (f: FuncionSalida) => ({ funcion: f });
+
+/** Las funciones que añade `salidas_extra`, cada una con su icono. */
+const FUNCIONES: { id: string; a: DatosActuador }[] = [
+  { id: "luz", a: salida(true, "horario", funcion("luz")) },
+  { id: "ventilador_interior", a: salida(false, "en_consigna", funcion("recirculacion")) },
+  { id: "bomba", a: salida(true, "rellenando", funcion("rellenado")) },
+  { id: "enchufe", a: salida(false, "en_consigna", funcion("otra")) },
+];
+
+export function CatalogoEstadoActuador() {
+  const contexto = contextoDe(ESTADO, CONSIGNAS);
+  const pausa = contextoDe({ ...ESTADO, pausa: { activa: true, restante_s: 600 } }, CONSIGNAS);
+  const prueba = contextoDe({ ...ESTADO, prueba: { activa: true, actuador: "ventilador", restante_s: 4 } }, CONSIGNAS);
+  const ctx = (a: DatosActuador) => (a.motivo === "pausa" ? pausa : a.motivo === "prueba" ? prueba : contexto);
+  return (
+    <Pieza
+      id="estado-actuador"
+      origen={
+        <>
+          <code>EstadoActuador</code> (<code>estado-actuador.tsx</code>): la única forma de pintar una salida. El icono
+          de su función (<code>IconoSalida</code>), su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖
+          pausado, ◆ en prueba) y el motivo breve; la frase entera de qué hace y por qué, al desplegarlo. En{" "}
+          <code>forma=&quot;fila&quot;</code> va en la lista de salidas; en <code>forma=&quot;punto&quot;</code>, en línea
+          (la vista de pared), y con <code>rotulo=&quot;estado&quot;</code> en una tabla que ya la nombra (placa,
+          prueba de salidas).
+        </>
+      }
+    >
+      <div className="ejemplos">
+        <Ejemplo nombre={<code>forma=&quot;fila&quot;</code>}>
+          <ul className="actuadores lista-limpia pila hueco-2">
+            {CASOS.map(({ id, a, caso }) => (
+              <EstadoActuador key={caso} id={id} actuador={a} contexto={ctx(a)} />
+            ))}
+          </ul>
+        </Ejemplo>
+        <Ejemplo nombre="Con el detalle desplegado (vista a fondo) y las demás funciones">
+          <ul className="actuadores lista-limpia pila hueco-2">
+            {FUNCIONES.map(({ id, a }) => (
+              <EstadoActuador key={id} id={id} actuador={a} contexto={contexto} detalleAbierto />
+            ))}
+          </ul>
+        </Ejemplo>
+        <Ejemplo nombre={<code>forma=&quot;punto&quot;</code>}>
+          <ul className="lista-limpia fila hueco-4">
+            {CASOS.map(({ id, a, caso }) => (
+              <li key={caso}>
+                <EstadoActuador id={id} actuador={a} contexto={ctx(a)} forma="punto" />
+              </li>
+            ))}
+          </ul>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>forma=&quot;punto&quot; rotulo=&quot;estado&quot;</code>
+            </>
+          }
+        >
+          <ul className="lista-limpia fila hueco-4">
+            {CASOS.map(({ id, a, caso }) => (
+              <li key={caso}>
+                <EstadoActuador id={id} actuador={a} contexto={ctx(a)} forma="punto" rotulo="estado" />
+              </li>
+            ))}
+          </ul>
+        </Ejemplo>
+      </div>
+    </Pieza>
+  );
+}
