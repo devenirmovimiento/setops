@@ -16,6 +16,7 @@ import {
 } from "@/lib/home-assistant";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { Plegable } from "@/app/componentes/plegable";
 
 /** Un bloque de texto generado, con su título y sus botones. */
 function BloqueGenerado({ titulo, archivo, texto, children }: { titulo: string; archivo: string; texto: string; children?: React.ReactNode }) {
@@ -59,9 +60,12 @@ function BloqueGenerado({ titulo, archivo, texto, children }: { titulo: string; 
         </div>
       </div>
       {children}
-      <pre className="integracion-codigo" tabIndex={0} aria-labelledby={id}>
-        <code>{texto}</code>
-      </pre>
+      {/* El texto entero, plegado: con «Copiar» y «Descargar» casi nunca hace falta leerlo aquí. */}
+      <Plegable resumen={`Ver el texto (${texto.split("\n").length} líneas)`}>
+        <pre className="integracion-codigo" tabIndex={0} aria-labelledby={id}>
+          <code>{texto}</code>
+        </pre>
+      </Plegable>
     </div>
   );
 }
@@ -93,7 +97,7 @@ export function GeneradorIntegraciones({
         ayuda={
           base === null
             ? undefined
-            : "Es con la que estás viendo la web. Cámbiala si Home Assistant la alcanza por otra (la IP de la red local en vez de localhost, o su nombre en Tailscale). No se guarda: solo cambia el texto generado."
+            : "Cámbiala si Home Assistant alcanza la web por otra (la IP de la red local, su nombre en Tailscale). No se guarda."
         }
       >
         <input

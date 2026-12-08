@@ -268,8 +268,8 @@ describe("con la estación", () => {
     const html = renderToStaticMarkup(SeccionMantenimiento({ estacionId: caja, estado, deposito_h: null, zona: "Europe/Madrid" }));
     expect(html).toContain('id="mantenimiento"');
     expect(html).toMatch(/data-tipo="limpieza" data-vencido="true"/);
-    expect(html).toContain("Toca ya: el recordatorio era a los 30 días.");
-    expect(html).toContain("Faltan 140 días (recordatorio a los 180 días).");
+    expect(html).toContain("Toca ya (aviso a los 30 días).");
+    expect(html).toContain("Faltan 140 días (aviso a los 180 días).");
     expect(html).toContain("Sin recordatorio: define abajo lo que aguanta el depósito.");
     expect(html.match(/>Hecho hoy</g)).toHaveLength(5);
     const avisos = renderToStaticMarkup(AvisosMantenimiento({ estado, enlace: "/estaciones/1?vista=profundo#mantenimiento" }));

@@ -11,6 +11,7 @@ import { visibilidad } from "@/lib/vistas-claves";
 import { claveDeSeccion, editandoVista, estadoVista } from "@/lib/vistas-estado";
 import { Aviso } from "./aviso";
 import { ControlesSeccion } from "./controles-vista";
+import { Plegable } from "./plegable";
 
 /** Atributos `data-*` que se pasan tal cual al elemento (los usan los tests y el e2e). */
 type AtributosData = { [k: `data-${string}`]: string | number | boolean | undefined };
@@ -166,26 +167,58 @@ function textoDe(nodo: ReactNode): string {
 }
 
 /**
- * El «?» del título de una sección con la explicación plegada: un `<details>` sin contenido
- * cuyo `<summary>` abre y cierra la explicación, que va justo debajo del título (la hoja la
- * esconde mientras el «?» esté cerrado: estilos/componentes/ayuda.css). Sin JavaScript: el
- * navegador abre y cierra el `<details>`, con el teclado también, y dice si está desplegado.
- * Sin hoja de estilos (o en un navegador sin `:has()`), la explicación se ve siempre.
+ * El «?» que pliega una explicación: un `Plegable` (forma `ayuda`) sin contenido cuyo resumen
+ * abre y cierra la explicación, que va a su lado (`.ayuda-plegable`; la hoja la esconde
+ * mientras el «?» esté cerrado: estilos/componentes/ayuda.css). Sin JavaScript: el navegador
+ * abre y cierra el `<details>`, con el teclado también, y dice si está desplegado. Sin hoja de
+ * estilos (o en un navegador sin `:has()`), la explicación se ve siempre. `texto` va a la
+ * vista junto al «?»; si no, el nombre es solo para lectores de pantalla.
  */
-function InterruptorAyuda({ nombre, controla, conTexto }: { nombre: string; controla?: string; conTexto: boolean }) {
+function InterruptorAyuda({ nombre, controla, texto }: { nombre: string; controla?: string; texto?: string }) {
   return (
-    <details className="interruptor-ayuda" data-interruptor-ayuda="">
-      {conTexto ? (
-        // Sin título a la vista (el de la sección es solo para lectores), el «?» lleva texto.
-        <summary className="boton-ayuda boton-ayuda-texto" aria-controls={controla}>
-          <span aria-hidden="true">?</span> Cómo funciona
-        </summary>
-      ) : (
-        <summary className="boton-ayuda" aria-label={`Explicación de «${nombre}»`} aria-controls={controla}>
-          ?
-        </summary>
-      )}
-    </details>
+    <Plegable
+      forma="ayuda"
+      data-interruptor-ayuda=""
+      propsResumen={controla ? { "aria-controls": controla } : undefined}
+      resumen={
+        <>
+          <span className="boton-ayuda" aria-hidden="true">
+            ?
+          </span>
+          {texto ? <span>{texto}</span> : <span className="solo-lector">{nombre}</span>}
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Una explicación larga dentro de un bloque que no es una `Seccion` (un grupo de un
+ * formulario, el pie de una tabla): tras un «?» con `resumen` («Cómo funciona») en las vistas
+ * que pliegan las explicaciones, y abierta en las demás. Quién pliega lo dice `<html
+ * data-explicaciones="plegadas">`, que pone el layout con la vista del navegador: así sirve
+ * igual en el servidor y dentro de un formulario del navegador. Para una sección entera, su
+ * `ayuda`; para variables de entorno y rutas, un `Plegable` «Detalles técnicos».
+ */
+export function Explicacion({ resumen = "Cómo funciona", children, ...data }: { resumen?: string; children?: ReactNode } & AtributosData) {
+  return (
+    <div className="explicacion" data-explicacion="" {...data}>
+      <InterruptorAyuda nombre={resumen} texto={resumen} />
+      <div className="ayuda-plegable">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Lo que solo necesita quien instala o mantiene la web (variables de entorno, rutas de
+ * archivos, la documentación del repositorio): plegado tras «Detalles técnicos» en cualquier
+ * vista, para que una página de ajustes no se lea como un manual.
+ */
+export function DetallesTecnicos({ children, ...data }: { children?: ReactNode } & AtributosData) {
+  return (
+    <Plegable forma="discreto" resumen="Detalles técnicos" className="detalles-tecnicos" {...data}>
+      {children}
+    </Plegable>
   );
 }
 
@@ -271,7 +304,14 @@ export function Seccion({
     acciones || plegada ? (
       <div className={cabezaFila}>
         {elTitulo}
-        {plegada ? <InterruptorAyuda nombre={nombre} controla={idAyuda} conTexto={tituloSoloLector} /> : null}
+        {plegada ? (
+          <InterruptorAyuda
+            nombre={`Explicación de «${nombre}»`}
+            controla={idAyuda}
+            // Sin título a la vista (el de la sección es solo para lectores), el «?» lleva texto.
+            texto={tituloSoloLector ? "Cómo funciona" : undefined}
+          />
+        ) : null}
         {acciones}
       </div>
     ) : (
@@ -286,7 +326,7 @@ export function Seccion({
       ayuda
     );
     return (
-      <section id={id} className={className} aria-labelledby={etiqueta} data-explicacion-plegada={plegada ? "" : undefined} {...data}>
+      <section id={id} className={className} aria-labelledby={etiqueta} {...data}>
         {cabeza}
         {!ayudaAbajo ? laAyuda : null}
         {ve.datos ? children : null}

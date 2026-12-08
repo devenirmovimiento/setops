@@ -94,8 +94,7 @@ export function FormularioPreferenciasOta({
         etiqueta={tieneClave ? "Cambiar la contraseña de actualización guardada" : "Contraseña de actualización de la estación"}
         ayuda={
           <>
-            La que se puso en el portal de configuración de la caja. La web la guarda en su base de datos para no
-            pedirla en cada actualización; no se enseña en ninguna página.
+            La del portal de configuración de la caja. La web la guarda y no la enseña en ninguna página.
           </>
         }
       >
@@ -114,8 +113,7 @@ export function FormularioPreferenciasOta({
       <label className="casilla">
         <input type="checkbox" name="auto" value="si" defaultChecked={auto} />
         <span>
-          Actualizar sola esta estación cuando haya un firmware nuevo (la caja deja de regular menos de un minuto
-          mientras se actualiza; no lo hace si está en pausa o con una prueba en marcha)
+          Actualizar sola esta estación cuando haya un firmware nuevo (nunca en pausa ni con una prueba en marcha)
         </span>
       </label>
       <div className="fila">

@@ -66,7 +66,7 @@ const migraciones = await import("@/lib/db/migraciones");
 const vistas = await import("@/lib/vistas");
 const claves = await import("@/lib/vistas-claves");
 const estado = await import("@/lib/vistas-estado");
-const { Seccion, Ayuda } = await import("@/app/componentes/compartidos");
+const { Seccion, Ayuda, Explicacion } = await import("@/app/componentes/compartidos");
 const { CabeceraSeccion } = await import("@/app/componentes/cabecera-seccion");
 const { SeccionPlegable } = await import("@/app/componentes/seccion-plegable");
 const { Bloque, claveBloque } = await import("@/app/componentes/bloque");
@@ -295,31 +295,39 @@ describe("lo oculto no se pinta", () => {
   it("con las explicaciones plegadas, la ayuda va tras el «?» del título, en el HTML (sin JavaScript) y en su sitio", () => {
     conVista([], { plegar: true });
     const html = seccion();
-    expect(html).toContain("data-explicacion-plegada");
-    expect(html).toMatch(/<details class="interruptor-ayuda" data-interruptor-ayuda=""><summary class="boton-ayuda" aria-label="Explicación de «Pausa»" aria-controls="pausa-explicacion">\?<\/summary><\/details>/);
+    expect(html).toContain("data-ayuda-plegable");
+    expect(html).toMatch(
+      /<details[^>]* data-interruptor-ayuda=""><summary aria-controls="pausa-explicacion"><span[^>]* aria-hidden="true">\?<\/span><span[^>]*>Explicación de «Pausa»<\/span><\/summary><\/details>/,
+    );
     // El «?» va en la fila del título; la explicación, entera, justo debajo y antes de los datos.
-    expect(html.indexOf("<h2>Pausa</h2>")).toBeLessThan(html.indexOf("interruptor-ayuda"));
-    expect(html).toMatch(/<div class="ayuda-plegable" id="pausa-explicacion" data-ayuda-plegable=""><p class="ayuda-seccion"[^>]*>Cómo leerla<\/p><\/div><p data-datos="">/);
+    expect(html).toMatch(/<h2>Pausa<\/h2><details[^>]* data-interruptor-ayuda/);
+    expect(html).toMatch(/<div[^>]* id="pausa-explicacion" data-ayuda-plegable=""><p[^>]*>Cómo leerla<\/p><\/div><p data-datos="">/);
     // Oculta en la vista, ni «?»; sin ayuda, tampoco.
     conVista(["seccion:estacion/ahora/pausa#explicacion"], { plegar: true });
-    expect(seccion()).not.toContain("interruptor-ayuda");
-    expect(pintar(createElement(Seccion, { id: "pausa", titulo: "Pausa" }, "datos"))).not.toContain("interruptor-ayuda");
+    expect(seccion()).not.toContain("data-interruptor-ayuda");
+    expect(pintar(createElement(Seccion, { id: "pausa", titulo: "Pausa" }, "datos"))).not.toContain("data-interruptor-ayuda");
     // Sin plegar (la vista «Todo», o una que las tiene abiertas), como siempre.
     conVista([], { plegar: false });
-    expect(seccion()).not.toContain("interruptor-ayuda");
+    expect(seccion()).not.toContain("data-interruptor-ayuda");
     expect(seccion()).toContain("Cómo leerla");
     // Al editar la vista, abierta, para ver su casilla.
     conVista([], { plegar: true, editando: true });
-    expect(seccion()).not.toContain("interruptor-ayuda");
+    expect(seccion()).not.toContain("data-interruptor-ayuda");
     expect(seccion()).toContain("Cómo leerla");
   });
 
   it("una sección sin título a la vista lleva el «?» con texto", () => {
     conVista([], { plegar: true });
     const html = pintar(createElement(Seccion, { id: "intro", titulo: "Sobre esto", tituloSoloLector: true, ayuda: createElement(Ayuda, null, "Qué es") }));
-    expect(html).toContain('class="boton-ayuda boton-ayuda-texto"');
-    expect(html).toContain("Cómo funciona");
+    expect(html).toContain('aria-hidden="true">?</span><span>Cómo funciona</span>');
     expect(html).toContain("Qué es");
+  });
+
+  it("una explicación de un bloque (`Explicacion`) va siempre en el HTML, con su «?»: la vista del <html> decide si se pliega", () => {
+    const html = pintar(createElement(Explicacion, { resumen: "Cómo se reparte" }, createElement("p", null, "El detalle")));
+    expect(html).toMatch(/<div[^>]* data-explicacion=""><details[^>]* data-interruptor-ayuda="">/);
+    expect(html).toContain("<span>Cómo se reparte</span>");
+    expect(html).toMatch(/<\/details><div[^>]*><p>El detalle<\/p><\/div><\/div>/);
   });
 
   it("al editar, todo sale con sus casillas y lo oculto marcado", () => {

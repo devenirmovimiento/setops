@@ -12,7 +12,7 @@ import { micelioDeCultivo } from "@/lib/micelio-datos";
 import { TablaClima } from "../../../componentes/clima-cultivo";
 import { Ayuda, Seccion } from "../../../componentes/compartidos";
 import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
-import { SeccionMicelio } from "../../../componentes/micelio";
+import { ExplicacionMicelio, SeccionMicelio } from "../../../componentes/micelio";
 import { BarrasOleadas, TablaRendimiento } from "../../../componentes/rendimiento-cultivo";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
 
@@ -53,6 +53,7 @@ export function SeccionMicelioCultivo({ ctx }: { ctx: ContextoCultivo }) {
     <Seccion
       id="micelio"
       className="micelio-cultivo"
+      ayuda={<ExplicacionMicelio vista={ctx.vista} />}
       titulo={
         <>
           Actividad del micelio
@@ -67,6 +68,7 @@ export function SeccionMicelioCultivo({ ctx }: { ctx: ContextoCultivo }) {
         marcas={marcasMicelio}
         zona={zona}
         vista={ctx.vista}
+        conExplicacion={false}
       />
     </Seccion>
   );
@@ -76,7 +78,20 @@ export function SeccionRendimiento({ ctx }: { ctx: ContextoCultivo }) {
   const { cultivo, cosecha, profundo, vista, fecha } = ctx;
   const ultima = cosecha.oleadas.find((o) => o.oleada !== null && o.oleada === cosecha.ultima_oleada) ?? null;
   return (
-    <Seccion id="rendimiento" className="rendimiento-cultivo" titulo="Rendimiento">
+    <Seccion
+      id="rendimiento"
+      className="rendimiento-cultivo"
+      titulo="Rendimiento"
+      ayuda={
+        profundo ? (
+          <Ayuda larga vista={vista}>
+            Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar. Los días
+            son de calendario. Las cosechas apuntadas antes de que hubiera oleadas salen como «sin oleada» y no
+            cuentan para los días entre oleadas.
+          </Ayuda>
+        ) : null
+      }
+    >
       <p data-rendimiento-resumen>
         Cosechado: <strong>{gramos(cosecha.total_g)}</strong> en {cosecha.cosechas}{" "}
         {cosecha.cosechas === 1 ? "cosecha" : "cosechas"}
@@ -93,11 +108,6 @@ export function SeccionRendimiento({ ctx }: { ctx: ContextoCultivo }) {
       </p>
       {profundo ? (
         <>
-          <Ayuda larga vista={vista}>
-            Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar. Los días
-            son de calendario. Las cosechas apuntadas antes de que hubiera oleadas salen como «sin oleada» y no
-            cuentan para los días entre oleadas.
-          </Ayuda>
           <TablaRendimiento rendimiento={cosecha} nombre={cultivo.nombre} fecha={fecha} />
           <BarrasOleadas oleadas={cosecha.oleadas} id={`barras-oleadas-${cultivo.id}`} />
         </>
@@ -127,26 +137,26 @@ export function SeccionClima({ ctx }: { ctx: ContextoCultivo }) {
           Lo que ha medido la estación en cada fase (los tramos entre cambios de fase del diario) y en todo el
           cultivo. «En consigna» es el tiempo con la humedad y la temperatura dentro de la banda que había puesta en
           cada momento, y con el CO₂ sin pasar de su máximo; «cobertura», los minutos con lectura guardada sobre los
-          del tramo.
+          del tramo. En las gráficas de todo el cultivo, el clima de cada caja durante su estancia lleva marcadas las
+          fases, las cosechas y los traslados, y la actividad de las salidas, el agua y la energía que le tocan
+          (estimadas, a partes iguales si compartía la caja).
         </p>
       }
     >
       <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={ctx.fechaHora} />
       <p className="meta" data-enlace-graficas>
-        <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Ver las gráficas de todo el cultivo</Link>: el clima de
-        cada caja durante su estancia, con las fases, las cosechas y los traslados marcados. También su{" "}
+        <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Gráficas de todo el cultivo</Link> ·{" "}
         <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "calor" })} data-enlace-patron="calor">
-          mapa de calor por día y hora
+          mapa de calor
         </Link>{" "}
-        y la{" "}
+        ·{" "}
         <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "distribucion" })} data-enlace-patron="distribucion">
-          distribución de cada fase
-        </Link>
-        , y la{" "}
+          distribución por fase
+        </Link>{" "}
+        ·{" "}
         <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "actividad" })} data-enlace-patron="actividad">
           actividad de las salidas
-        </Link>{" "}
-        con el agua y la energía que le tocan (estimadas, a partes iguales si compartía la caja).
+        </Link>
       </p>
     </Seccion>
   );

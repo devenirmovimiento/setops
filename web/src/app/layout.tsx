@@ -14,6 +14,7 @@ import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
 import { SelectorVista } from "./componentes/selector-vista";
 import { leerVista } from "@/lib/vista-activa";
+import { editandoVista } from "@/lib/vistas-estado";
 import { NavegacionInferior } from "./componentes/navegacion-inferior";
 import { BotonAccionRapida } from "./componentes/boton-accion-rapida";
 import { AtajosTeclado } from "./componentes/atajos-teclado";
@@ -117,7 +118,14 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // La vista de este navegador (src/lib/vista-activa.ts): el desplegable y lo que oculta de la barra.
   const vista = dentro ? await leerVista() : null;
   return (
-    <html lang="es" data-tema={atributoTema(tema)} data-densidad={atributoDensidad(densidad)} {...atributosDemo}>
+    <html
+      lang="es"
+      data-tema={atributoTema(tema)}
+      data-densidad={atributoDensidad(densidad)}
+      // La vista pliega las explicaciones de los bloques (`Explicacion`, compartidos.tsx); al editarla, abiertas.
+      data-explicaciones={vista?.plegarExplicaciones && !editandoVista(vista) ? "plegadas" : undefined}
+      {...atributosDemo}
+    >
       <body className={dentro ? (barra === "plegada" ? "con-barra barra-plegada" : "con-barra") : undefined}>
         <a className="saltar" href="#contenido">
           Saltar al contenido

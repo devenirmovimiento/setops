@@ -83,8 +83,7 @@ export function FormularioDeposito({ estacionId, horas }: { estacionId: number; 
         etiqueta="Horas de atomizador que aguanta el depósito"
         ayuda={
           <>
-            Lo que dura un depósito lleno en esta caja, contado en horas con algún atomizador encendido. Vacío: sin
-            recordatorio del depósito.
+            Horas con algún atomizador encendido que dura uno lleno. Vacío: sin recordatorio.
           </>
         }
         accion={

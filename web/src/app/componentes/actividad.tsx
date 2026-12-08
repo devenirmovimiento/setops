@@ -25,6 +25,7 @@ import {
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
 import { Plegable } from "./plegable";
+import { Explicacion } from "./compartidos";
 import { Aviso, ListaAvisos } from "./aviso";
 
 /** Tono de las barras de cada salida: el de la magnitud que mueve (por su función). */
@@ -271,10 +272,7 @@ export function BloqueActividad({
 
       <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={etiqueta}>
         <table className="tabla-actividad">
-          <caption>
-            Lo que trabajó cada salida en el periodo. El ciclo de trabajo es la parte del tiempo con dato en que estuvo
-            encendida; los encendidos se cuentan por minuto.
-          </caption>
+          <caption>Lo que trabajó cada salida en el periodo</caption>
           <thead>
             <tr>
               <th scope="col">Salida</th>
@@ -289,6 +287,12 @@ export function BloqueActividad({
           <tbody>{r.salidas.map((s) => filaSalida(s, total.salidas[s]!, r))}</tbody>
         </table>
       </div>
+      <Explicacion resumen="Qué es cada columna">
+        <p className="meta">
+          El ciclo de trabajo es la parte del tiempo con dato en que estuvo encendida; los encendidos se cuentan por
+          minuto.
+        </p>
+      </Explicacion>
 
       {conConsumo ? (
         <p className="meta" data-estimacion>
@@ -301,7 +305,7 @@ export function BloqueActividad({
               , unos {textoCoste(total.coste)} de electricidad a {numero(r.precio_kwh, 2)} el kWh
             </>
           ) : null}
-          . Sale del tiempo encendida de cada salida con lo puesto: {datosDePartida(r.consumo, r.salidas, r.funciones)}.
+          .
           {total.energia_kwh !== null && r.precio_kwh === null ? (
             <>
               {" "}
@@ -309,6 +313,13 @@ export function BloqueActividad({
             </>
           ) : null}
         </p>
+      ) : null}
+      {conConsumo ? (
+        <Explicacion resumen="De dónde sale">
+          <p className="meta">
+            Sale del tiempo encendida de cada salida con lo puesto: {datosDePartida(r.consumo, r.salidas, r.funciones)}.
+          </p>
+        </Explicacion>
       ) : (
         <p className="meta" data-sin-consumo>
           Solo los tiempos: para estimar la energía y el agua, pon la potencia de cada salida y el caudal de los

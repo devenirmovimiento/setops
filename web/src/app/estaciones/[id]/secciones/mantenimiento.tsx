@@ -9,7 +9,7 @@ import { duracionDeposito } from "@/lib/mantenimiento";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { tareasPendientes } from "@/lib/tareas";
 import { Aviso } from "../../../componentes/aviso";
-import { NoDisponible, Seccion } from "../../../componentes/compartidos";
+import { DetallesTecnicos, Explicacion, NoDisponible, Seccion } from "../../../componentes/compartidos";
 import { FormularioActualizar, FormularioPreferenciasOta } from "../../../componentes/formulario-actualizacion";
 import { FormularioFirmware } from "../../../componentes/formulario-firmware";
 import { Plegable } from "../../../componentes/plegable";
@@ -54,15 +54,16 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
         <>
           <Aviso tono="aviso" className="aviso-de-pagina">
             <p>
-              <strong>Mientras se actualiza, la caja no controla:</strong> apaga los atomizadores, el ventilador y el
-              calentador hasta que arranca con el firmware nuevo (unos 15–30 s de subida y unos segundos de
-              reinicio).
+              <strong>Mientras se actualiza, la caja no regula</strong>: <strong>no la desenchufes</strong> hasta un
+              minuto después.
             </p>
-            <p>
-              <strong>No cortes la alimentación de la caja</strong> durante la actualización ni en el minuto
-              siguiente: el firmware nuevo queda a prueba 60 s y, si se reinicia en ese rato, vuelve solo al
-              anterior.
-            </p>
+            <Explicacion resumen="Por qué">
+              <p>
+                Apaga los atomizadores, el ventilador y el calentador hasta que arranca con el firmware nuevo (unos 15–30
+                s de subida y unos segundos de reinicio). El firmware nuevo queda a prueba 60 s y, si se reinicia en ese
+                rato, vuelve solo al anterior.
+              </p>
+            </Explicacion>
           </Aviso>
           {pendiente ? (
             <div data-actualizacion={pendiente.version}>
@@ -74,21 +75,31 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
               Está al día: la web no tiene un firmware más nuevo (el último es el {disponible.version}).
             </p>
           ) : (
-            <p className="meta" data-sin-carpeta>
-              La web no tiene firmwares que ofrecer: para actualizar con un clic o sola, deja los{" "}
-              <code>setops-firmware-X.Y.Z.bin</code> en la carpeta de <code>SETOPS_FIRMWARE_DIR</code> (ver
-              Sistema). Mientras tanto se puede subir el archivo a mano, abajo.
-            </p>
+            <>
+              <p className="meta" data-sin-carpeta>
+                La web no tiene firmwares que ofrecer: se puede subir el archivo a mano, abajo.
+              </p>
+              <DetallesTecnicos>
+                <p className="meta">
+                  Para actualizar con un clic o sola, deja los <code>setops-firmware-X.Y.Z.bin</code> en la carpeta de{" "}
+                  <code>SETOPS_FIRMWARE_DIR</code> (ver Sistema).
+                </p>
+              </DetallesTecnicos>
+            </>
           )}
-          <h3>Actualizaciones automáticas</h3>
-          <p className="ayuda-seccion" data-ayuda-seccion>
-            {estacion.ota_auto
-              ? "La web actualiza sola esta estación cuando hay un firmware nuevo."
-              : estacion.tiene_clave_ota
-                ? "La web recuerda la contraseña de actualización: se actualiza con un clic. No lo hace sola."
-                : "La web no guarda la contraseña de actualización de esta estación: hay que escribirla en cada actualización."}
-          </p>
-          <FormularioPreferenciasOta estacionId={estacion.id} tieneClave={estacion.tiene_clave_ota} auto={estacion.ota_auto} />
+          {/* Un ajuste que se toca una vez: plegado, con lo que hay ahora en su resumen. */}
+          <Plegable
+            resumen={`Actualizaciones automáticas: ${estacion.ota_auto ? "sí" : estacion.tiene_clave_ota ? "no, pero con un clic" : "no"}`}
+          >
+            <p className="ayuda-seccion" data-ayuda-seccion>
+              {estacion.ota_auto
+                ? "La web actualiza sola esta estación cuando hay un firmware nuevo."
+                : estacion.tiene_clave_ota
+                  ? "La web recuerda la contraseña de actualización: se actualiza con un clic. No lo hace sola."
+                  : "La web no guarda su contraseña de actualización: se escribe en cada una."}
+            </p>
+            <FormularioPreferenciasOta estacionId={estacion.id} tieneClave={estacion.tiene_clave_ota} auto={estacion.ota_auto} />
+          </Plegable>
           <Plegable resumen="Subir un archivo de firmware a mano">
             <FormularioFirmware estacionId={estacion.id} maximoBytes={TAMANO_MAXIMO_FIRMWARE} />
           </Plegable>

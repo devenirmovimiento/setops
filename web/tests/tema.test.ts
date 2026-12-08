@@ -45,9 +45,14 @@ beforeEach(() => {
   peticion.revalidadas = [];
 });
 
-/** Pinta la etiqueta <html> del layout (sin su contenido, que lleva componentes asíncronos). */
+/**
+ * Pinta la etiqueta <html> del layout (sin su contenido, que lleva componentes asíncronos). Sin
+ * `data-explicaciones`, que depende de la vista (tests/vistas.test.ts), no del tema.
+ */
 async function etiquetaHtml(): Promise<string> {
-  return renderToStaticMarkup(cloneElement(await html(), {}, null)).replace(/<head><\/head>/, "");
+  return renderToStaticMarkup(cloneElement(await html(), {}, null))
+    .replace(/<head><\/head>/, "")
+    .replace(/ data-explicaciones="[^"]*"/, "");
 }
 
 async function html(): Promise<ReactElement<Record<string, unknown>>> {
@@ -151,6 +156,10 @@ describe("densidad, junto al tema", () => {
     expect(await etiquetaHtml()).toBe('<html lang="es" data-densidad="compacta"></html>');
     peticion.cookies.set(COOKIE_DENSIDAD, "apretada");
     expect(await etiquetaHtml()).toBe('<html lang="es"></html>');
+  });
+
+  it("la vista «Por defecto» de fábrica pliega las explicaciones de los bloques: data-explicaciones en <html>", async () => {
+    expect((await html()).props["data-explicaciones"]).toBe("plegadas");
   });
 
   it("el conmutador es un formulario con dos botones de envío, sin JavaScript", () => {

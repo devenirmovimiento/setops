@@ -179,7 +179,7 @@ export function resumenLuz(luz: FuncionesEstacion["luz"]): string {
 export const AYUDAS_FUNCIONES = {
   luz: `Puede cruzar la medianoche (de 20:00 a 08:00). Encendida como mucho ${LUZ_TRAMO_MAXIMO_MIN / 60} h al día.`,
   periodo: `De ${RANGOS_FUNCIONES.recirculacion.periodo_s[0] / 60} a ${RANGOS_FUNCIONES.recirculacion.periodo_s[1] / 60} min.`,
-  duracion: `De ${RANGOS_FUNCIONES.recirculacion.duracion_s[0]} a ${RANGOS_FUNCIONES.recirculacion.duracion_s[1]} s, menos que el periodo y no más que el tiempo máximo del ventilador.`,
+  duracion: `De ${RANGOS_FUNCIONES.recirculacion.duracion_s[0]} a ${RANGOS_FUNCIONES.recirculacion.duracion_s[1]} s, menos que el periodo y que el máximo del ventilador.`,
   max: `De ${RANGOS_FUNCIONES.rellenado.max_s[0]} a ${RANGOS_FUNCIONES.rellenado.max_s[1]} s.`,
   pausa: `De ${RANGOS_FUNCIONES.rellenado.pausa_s[0] / 60} a ${RANGOS_FUNCIONES.rellenado.pausa_s[1] / 60} min.`,
   dia: `De ${RANGOS_FUNCIONES.rellenado.rellenados_dia_max[0]} a ${RANGOS_FUNCIONES.rellenado.rellenados_dia_max[1]}.`,

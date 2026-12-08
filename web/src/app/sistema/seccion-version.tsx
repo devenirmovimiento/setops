@@ -16,7 +16,7 @@ import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { EnLinea } from "@/app/componentes/en-linea";
 import { FormularioVersion } from "@/app/componentes/version-web";
 import { actualizarWeb, comprobarVersionesAhora, descargarFirmwareDeRelease, volverAVersionAnterior } from "./acciones-version";
-import { Seccion } from "@/app/componentes/compartidos";
+import { DetallesTecnicos, Seccion } from "@/app/componentes/compartidos";
 import { Plegable } from "@/app/componentes/plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 
@@ -129,17 +129,27 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
         <Link href="/sistema/novedades">novedades</Link>.
       </p>}>
       {!activa ? (
-        <p className="meta" data-busqueda-versiones="apagada">
-          La comprobación de versiones nuevas está apagada (<code>SETOPS_BUSCAR_VERSIONES=no</code>): la web no pregunta a
-          nadie. Las versiones publicadas están en <a href={releases}>GitHub</a>.
-        </p>
+        <>
+          <p className="meta" data-busqueda-versiones="apagada">
+            La web no busca versiones nuevas. Las publicadas están en <a href={releases}>GitHub</a>.
+          </p>
+          <DetallesTecnicos>
+            <p className="meta">
+              La comprobación está apagada con <code>SETOPS_BUSCAR_VERSIONES=no</code>: la web no pregunta a nadie.
+            </p>
+          </DetallesTecnicos>
+        </>
       ) : (
         <>
           <p className="meta" data-busqueda-versiones="encendida">
-            Una vez al día esta web pregunta a GitHub si hay una versión nueva. No envía ningún dato tuyo. Se apaga con{" "}
-            <code>SETOPS_BUSCAR_VERSIONES=no</code>.{" "}
+            Una vez al día esta web pregunta a GitHub si hay una versión nueva, sin enviar ningún dato tuyo.{" "}
             {v.comprobado_en !== null ? `Última comprobación: ${cuando(v.comprobado_en)}.` : "Todavía no se ha comprobado."}
           </p>
+          <DetallesTecnicos>
+            <p className="meta">
+              Se apaga con <code>SETOPS_BUSCAR_VERSIONES=no</code>.
+            </p>
+          </DetallesTecnicos>
           {v.error ? (
             <p className="error" data-error-versiones>
               La última comprobación falló: {v.error}
@@ -200,9 +210,8 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
           {firmwareNuevo ? (
             <div data-firmware-release={firmwareNuevo.version}>
               <p className="ayuda-seccion" data-ayuda-seccion>
-                Hay un firmware publicado más nuevo para las estaciones: <strong>{firmwareNuevo.version}</strong>. Se baja a la
-                carpeta de <code>SETOPS_FIRMWARE_DIR</code> comprobando su suma; las estaciones con la actualización
-                automática se actualizarán solas.
+                Hay un firmware publicado más nuevo para las estaciones: <strong>{firmwareNuevo.version}</strong>. Se baja
+                comprobando su suma; las estaciones con la actualización automática se actualizarán solas.
               </p>
               <FormularioVersion
                 accion={descargarFirmwareDeRelease}
@@ -210,6 +219,11 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
                 esperando="Descargando y comprobando…"
                 nombre="firmware"
               />
+              <DetallesTecnicos>
+                <p className="meta">
+                  Se guarda en la carpeta de <code>SETOPS_FIRMWARE_DIR</code>.
+                </p>
+              </DetallesTecnicos>
             </div>
           ) : null}
         </>

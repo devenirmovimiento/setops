@@ -1,4 +1,4 @@
-import { Ayuda, NoDisponible, Vacio } from "@/app/componentes/compartidos";
+import { Ayuda, DetallesTecnicos, Explicacion, NoDisponible, Vacio } from "@/app/componentes/compartidos";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { Ejemplo, Pieza } from "../pieza";
 import { BotonEnlace } from "@/app/componentes/boton";
@@ -14,7 +14,11 @@ export function CatalogoAyudaYEstados() {
           qué. <code>Vacio</code> distingue «todavía» de «con este filtro» (<code>motivo</code>) y, en una pantalla,
           lleva para qué sirve (<code>para</code>) y la primera acción (<code>accion</code>). <code>AyudaTermino</code>{" "}
           (<code>ayuda-termino.tsx</code>) es el «?» junto a un término: despliega su definición del glosario
-          (<code>src/lib/glosario.ts</code>) con el teclado o el dedo, sin pasar el ratón.
+          (<code>src/lib/glosario.ts</code>) con el teclado o el dedo, sin pasar el ratón. <code>Explicacion</code>{" "}
+          es el cómo se lee de un bloque: en las vistas que pliegan las explicaciones («Por defecto») queda tras su
+          «?», que la abre en su sitio, y en «Todo» va abierta; la <code>Ayuda</code> de una <code>Seccion</code> hace
+          lo mismo tras el «?» del título. <code>DetallesTecnicos</code> guarda, plegado en cualquier vista, lo que
+          solo necesita quien instala la web (variables de entorno, rutas).
         </>
       }
     >
@@ -54,6 +58,20 @@ export function CatalogoAyudaYEstados() {
               </dd>
             </div>
           </dl>
+        </Ejemplo>
+        <Ejemplo nombre={<code>Explicacion resumen=&quot;Cómo leerla&quot;</code>}>
+          <p>Cosecha de cada oleada, en gramos.</p>
+          <Explicacion resumen="Cómo leerla">
+            <p className="meta">Cada barra es una oleada; la raya, la media de los cultivos cerrados de la especie.</p>
+          </Explicacion>
+        </Ejemplo>
+        <Ejemplo nombre={<code>DetallesTecnicos</code>}>
+          <p>La web busca versiones nuevas una vez al día.</p>
+          <DetallesTecnicos>
+            <p className="meta">
+              Se apaga con <code>SETOPS_BUSCAR_VERSIONES=no</code>.
+            </p>
+          </DetallesTecnicos>
         </Ejemplo>
         <Ejemplo nombre={<code>NoDisponible</code>}>
           <NoDisponible>La estación no responde: las consignas no se pueden cambiar hasta que vuelva.</NoDisponible>

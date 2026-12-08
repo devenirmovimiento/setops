@@ -19,6 +19,36 @@
   font-size: var(--letra-pequena);
 }
 
+/* Forma «ayuda»: el «?» que abre una explicación (`Seccion` con la explicación plegada,
+   `Explicacion`). En la fila de un título, pegado a él: lo que sobra queda a su derecha. El
+   círculo es `.boton-ayuda` (ayuda.css). */
+.plegable-ayuda {
+  display: inline-block;
+  margin-right: auto;
+  align-self: center;
+}
+
+.plegable-ayuda > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.plegable-ayuda > summary::-webkit-details-marker {
+  display: none;
+}
+
+.plegable-ayuda[open] > summary {
+  margin-bottom: 0;
+}
+
+/* Una `Explicacion` en una vista que no pliega: sin «?», el texto abierto (ayuda.css). */
+:root:not([data-explicaciones="plegadas"]) .explicacion > .plegable-ayuda {
+  display: none;
+}
+
 /* Sección plegada: el resumen lleva el título de la sección como <h2>. Dentro va la sección
    entera; su propio título no se repite (como en el panel derecho), pero sus acciones sí. */
 .seccion-plegable {

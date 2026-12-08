@@ -13,6 +13,7 @@ import {
   separarNovedades,
   textoCursor,
   textoResumenActividad,
+  type DiaActividad,
 } from "@/lib/centro-actividad";
 import { ahoraSegundos, gramos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -21,6 +22,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Seccion, Vacio } from "../componentes/compartidos";
+import { SeccionPlegable } from "../componentes/seccion-plegable";
 import { DiasActividad } from "../componentes/lista-actividad";
 import { MarcarActividad } from "../componentes/marcar-actividad";
 import { cargarVista } from "@/lib/vista-activa";
@@ -48,6 +50,12 @@ function urlCon(p: Parametros, cursor: string | null): string {
   if (cursor) q.set("antes", cursor);
   const s = q.toString();
   return s ? `/actividad?${s}` : "/actividad";
+}
+
+/** «12 entradas»: las de unos días de la actividad. */
+function cuantasEntradas(dias: readonly DiaActividad[]): string {
+  const n = dias.reduce((t, d) => t + d.entradas.length, 0);
+  return n === 1 ? "1 entrada" : `${n} entradas`;
 }
 
 /**
@@ -82,8 +90,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
         junto={cursor ? null : <AutoRefresco segundos={10} datos={ahora_s * 1000} zona={zona} />}
         debajo={
           <p className="resumen-portada">
-            Lo que ha pasado en todas las cajas y cultivos, de lo más reciente a lo más antiguo: alertas, conexiones,
-            consignas, fases, diario, tareas, firmware, copias y reglas.
+            Lo que ha pasado en todas las cajas y cultivos, de lo más reciente a lo más antiguo.
           </p>
         }
       />
@@ -193,15 +200,22 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
             </Seccion>
           ) : null}
           {partes.anteriores.length > 0 ? (
-            <Seccion id="antes" className="antes-actividad" aria-labelledby="antes-actividad" data-anteriores titulo={<>{cursor
-                  ? "Más antiguo"
-                  : partes.nuevas.length > 0
-                    ? "Antes"
+            partes.nuevas.length > 0 ? (
+              // Con novedades, lo de antes va plegado: lo que se viene a ver es lo nuevo.
+              <SeccionPlegable id="antes" titulo="Antes" resumen={cuantasEntradas(partes.anteriores)}>
+                <Seccion id="antes" className="antes-actividad" aria-labelledby="antes-actividad" data-anteriores titulo="Antes" idTitulo="antes-actividad">
+                  <DiasActividad dias={partes.anteriores} zona={zona} />
+                </Seccion>
+              </SeccionPlegable>
+            ) : (
+              <Seccion id="antes" className="antes-actividad" aria-labelledby="antes-actividad" data-anteriores titulo={<>{cursor
+                    ? "Más antiguo"
                     : primera
                       ? "Lo último"
                       : "Sin novedades desde tu última visita"}</>} idTitulo="antes-actividad">
-              <DiasActividad dias={partes.anteriores} zona={zona} />
-            </Seccion>
+                <DiasActividad dias={partes.anteriores} zona={zona} />
+              </Seccion>
+            )
           ) : null}
         </div>
       )}

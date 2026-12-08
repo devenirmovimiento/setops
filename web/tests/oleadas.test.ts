@@ -188,7 +188,7 @@ describe("rendimiento de un cultivo", () => {
     const r = rendimiento(c.id, ZONA, db)!;
     expect(resumenOleadas(r.oleadas)).toBe("Oleada 1: 400 g; oleada 2: 1,5 kg.");
     const html = renderToStaticMarkup(createElement(BarrasOleadas, { oleadas: r.oleadas, id: "b" }));
-    expect(html).toContain('<figcaption id="b">Gramos por oleada. Oleada 1: 400 g; oleada 2: 1,5 kg.</figcaption>');
+    expect(html).toContain('<figcaption id="b">Gramos por oleada. <span data-resumen-lista="">Oleada 1: 400 g; oleada 2: 1,5 kg.</span></figcaption>');
     expect(html).toContain('role="img" aria-labelledby="b"');
     expect(html.match(/<rect /g)).toHaveLength(2);
     // La más alta llena el alto útil (140 - 18 - 22 = 100).

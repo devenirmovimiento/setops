@@ -28,7 +28,7 @@ import { estadoActualizador } from "@/lib/actualizacion-web";
 import { claveConfigurada } from "@/lib/sesion";
 import { leerDireccionQr, origenDeCabeceras } from "@/lib/etiquetas";
 import { FormularioDireccionQr } from "../componentes/formularios-etiquetas";
-import { Seccion } from "@/app/componentes/compartidos";
+import { DetallesTecnicos, Seccion } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 
@@ -100,26 +100,34 @@ export default async function Sistema({
           «Configuración».
         </p>}>
         <FormularioAlta />
-        <p className="ayuda-seccion" data-ayuda-seccion data-firmware-disponible={firmware?.version ?? ""}>
+        <p className="meta" data-firmware-disponible={firmware?.version ?? ""}>
           {firmware ? (
             <>
-              Firmware disponible para las estaciones: <strong>{firmware.version}</strong> (<code>{firmware.archivo}</code>,
-              en la carpeta de <code>SETOPS_FIRMWARE_DIR</code>). Cada estación se actualiza desde su «Firmware», con
-              un clic o sola.
-            </>
-          ) : carpetaFirmware() ? (
-            <>
-              La carpeta de <code>SETOPS_FIRMWARE_DIR</code> no tiene ningún <code>setops-firmware-X.Y.Z.bin</code>: no
-              hay actualizaciones que ofrecer a las estaciones.
+              Firmware disponible para las estaciones: <strong>{firmware.version}</strong>. Cada una se actualiza desde su
+              «Firmware», con un clic o sola.
             </>
           ) : (
-            <>
-              Para actualizar el firmware de las estaciones con un clic o solas, define{" "}
-              <code>SETOPS_FIRMWARE_DIR</code> con una carpeta en la que dejar los{" "}
-              <code>setops-firmware-X.Y.Z.bin</code>. Sin ella, se sube el archivo a mano en cada estación.
-            </>
+            "Sin firmware que ofrecer a las estaciones: se sube a mano en cada una."
           )}
         </p>
+        <DetallesTecnicos data-detalles-firmware="">
+          <p className="meta">
+            {firmware ? (
+              <>
+                El archivo es <code>{firmware.archivo}</code>, en la carpeta de <code>SETOPS_FIRMWARE_DIR</code>.
+              </>
+            ) : carpetaFirmware() ? (
+              <>
+                La carpeta de <code>SETOPS_FIRMWARE_DIR</code> no tiene ningún <code>setops-firmware-X.Y.Z.bin</code>.
+              </>
+            ) : (
+              <>
+                Para actualizar las estaciones con un clic o solas, define <code>SETOPS_FIRMWARE_DIR</code> con una carpeta
+                en la que dejar los <code>setops-firmware-X.Y.Z.bin</code>.
+              </>
+            )}
+          </p>
+        </DetallesTecnicos>
       </Seccion>
 
       <Seccion id="alertas" data-seccion-sistema="alertas" titulo="Alertas" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
@@ -141,14 +149,16 @@ export default async function Sistema({
             </>
           )}
         </p>}>
-        <p className="meta" data-variables-mantenimiento>
-          Los recordatorios de mantenimiento comunes a todas las cajas se cambian con{" "}
-          <code>SETOPS_MANTENIMIENTO_FILTRO_H</code>, <code>SETOPS_MANTENIMIENTO_DISCOS_H</code>,{" "}
-          <code>SETOPS_MANTENIMIENTO_CALIBRACION_DIAS</code> y <code>SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS</code>; el del
-          depósito, en el panel de cada estación.
-        </p>
         <PruebaAlertas hayCanales={canales.length > 0} />
         <FormularioResumenTareas hora={leerHoraResumen()} hayCanales={canales.length > 0} />
+        <DetallesTecnicos>
+          <p className="meta" data-variables-mantenimiento>
+            Los recordatorios de mantenimiento comunes a todas las cajas se cambian con{" "}
+            <code>SETOPS_MANTENIMIENTO_FILTRO_H</code>, <code>SETOPS_MANTENIMIENTO_DISCOS_H</code>,{" "}
+            <code>SETOPS_MANTENIMIENTO_CALIBRACION_DIAS</code> y <code>SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS</code>; el del
+            depósito, en el panel de cada estación.
+          </p>
+        </DetallesTecnicos>
       </Seccion>
 
       <Seccion id="informe" data-seccion-sistema="informe" titulo="Informe semanal" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
@@ -178,38 +188,53 @@ export default async function Sistema({
 
       <SeccionVersion actualizador={actualizador} />
 
-      <Seccion id="copia" data-seccion-sistema="copia" titulo="Copia de seguridad">
+      <Seccion
+        id="copia"
+        data-seccion-sistema="copia"
+        titulo="Copia de seguridad"
+        ayuda={
+          <p className="ayuda-seccion" data-ayuda-seccion>
+            La copia lleva las estaciones, el histórico y los perfiles en un archivo SQLite. Se hace en caliente: la web
+            sigue guardando lecturas mientras tanto.
+          </p>
+        }
+      >
         <p className="meta">
           <a href="/api/copia" className="enlace-panel" download>
             Descargar una copia de la base de datos
-          </a>{" "}
-          (estaciones, histórico y perfiles en un archivo SQLite). Se hace en caliente: la web sigue guardando
-          lecturas mientras tanto.
+          </a>
         </p>
-        <p className="ayuda-seccion" data-ayuda-seccion data-copias={copias.configuradas ? (copias.ok === false ? "fallo" : "ok") : "sin-configurar"}>
+        <p className="meta" data-copias={copias.configuradas ? (copias.ok === false ? "fallo" : "ok") : "sin-configurar"}>
           {!copias.configuradas ? (
-            <>
-              Las copias automáticas no están configuradas. Para tener una cada día en una carpeta, define{" "}
-              <code>SETOPS_COPIAS_DIR</code> (web/README.md, «Base de datos y migraciones»).
-            </>
+            "Copias automáticas: sin configurar."
           ) : copias.ultima !== null ? (
             <>
               Última copia automática: <strong>{fechaHoraFormulario(copias.ultima, zonaHoraria()).replace("T", " ")}</strong>{" "}
-              (hace {haceDesdeAhora(copias.ultima)}), en <code>{copias.dir}</code>.
+              (hace {haceDesdeAhora(copias.ultima)}).
             </>
           ) : (
-            <>
-              Copias automáticas en <code>{copias.dir}</code>: todavía no se ha hecho ninguna.
-            </>
+            "Copias automáticas: todavía no se ha hecho ninguna."
           )}
         </p>
-        <p className="meta" data-retencion>
-          {retencion === null
-            ? "Las lecturas de cada minuto se guardan sin límite"
-            : `Las lecturas de cada minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}`}{" "}
-          (<code>SETOPS_RETENCION_DIAS</code>); los resúmenes por hora, que usan los rangos de 90 días y 1 año, se
-          guardan siempre.
-        </p>
+        <DetallesTecnicos>
+          {copias.configuradas ? (
+            <p className="meta">
+              Las copias automáticas van a <code>{copias.dir}</code>.
+            </p>
+          ) : (
+            <p className="meta">
+              Para tener una copia cada día en una carpeta, define <code>SETOPS_COPIAS_DIR</code> (web/README.md, «Base de
+              datos y migraciones»).
+            </p>
+          )}
+          <p className="meta" data-retencion>
+            {retencion === null
+              ? "Las lecturas de cada minuto se guardan sin límite"
+              : `Las lecturas de cada minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}`}{" "}
+            (<code>SETOPS_RETENCION_DIAS</code>); los resúmenes por hora, que usan los rangos de 90 días y 1 año, se
+            guardan siempre.
+          </p>
+        </DetallesTecnicos>
         {copias.error ? (
           <p className="error" role="alert">
             La última copia automática falló: {copias.error}
@@ -238,10 +263,16 @@ export default async function Sistema({
           que se actualiza sola.
         </p>}>
         {tokenApi === null ? (
-          <p className="ayuda-seccion" data-ayuda-seccion data-calendario-ics="sin-token">
-            Para suscribirse hace falta el token de la API: define <code>SETOPS_API_TOKEN</code> (web/README.md, «API de
-            lectura») y vuelve aquí a por la dirección.
-          </p>
+          <>
+            <p className="meta" data-calendario-ics="sin-token">
+              Para suscribirse hace falta el token de la API.
+            </p>
+            <DetallesTecnicos>
+              <p className="meta">
+                Define <code>SETOPS_API_TOKEN</code> (web/README.md, «API de lectura») y vuelve aquí a por la dirección.
+              </p>
+            </DetallesTecnicos>
+          </>
         ) : verToken ? (
           <div className="fila" data-calendario-ics="visible">
             <input

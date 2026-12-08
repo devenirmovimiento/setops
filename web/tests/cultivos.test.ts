@@ -650,7 +650,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(secciones(rendimiento)).toEqual(["vida", "micelio", "rendimiento", "clima"]);
     expect(rendimiento).toMatch(/data-rendimiento-resumen="true">Cosechado: <strong>120 g<\/strong> en 1 cosecha · última oleada: <strong>la 1<\/strong>/);
     expect(rendimiento).toContain("data-tabla-oleadas");
-    expect(rendimiento).toMatch(/<figure[^>]*data-barras-oleadas[^>]*><figcaption id="barras-oleadas-\d+">Gramos por oleada\. Oleada 1: 120 g\.<\/figcaption><svg[^>]*role="img"/);
+    expect(rendimiento).toMatch(/<figure[^>]*data-barras-oleadas[^>]*><figcaption id="barras-oleadas-\d+">Gramos por oleada\. <span data-resumen-lista="">Oleada 1: 120 g\.<\/span><\/figcaption><svg[^>]*role="img"/);
     expect(rendimiento).toContain("Clima del cultivo</h2>");
 
     const ajustes = await paginaCultivo(c.id, {}, "ajustes");
