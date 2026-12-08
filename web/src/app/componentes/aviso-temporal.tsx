@@ -61,6 +61,7 @@ export function AvisoTemporal({
     <div
       className={error ? "aviso-temporal aviso-temporal-error" : "aviso-temporal"}
       data-aviso-temporal={clave}
+      data-error={error || undefined}
       onMouseEnter={() => setParado(true)}
       onMouseLeave={() => setParado(false)}
       onFocus={() => setParado(true)}

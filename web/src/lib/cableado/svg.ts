@@ -634,7 +634,7 @@ const anchoEstado = (texto: string) => Math.round(texto.length * 5.9 + 14);
 function dibujarCaja(k: Caja, estado?: EstadoComponente): string[] {
   const centro = k.x + k.w / 2;
   const lineas = [
-    `<rect class="esq-caja" x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}" rx="6"/>`,
+    `<rect class="esq-caja" data-pieza="caja" x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}" rx="6"/>`,
     `<text class="esq-nombre" x="${centro}" y="${k.y + 17}" text-anchor="middle">${escapar(k.nombre)}</text>`,
   ];
   if (estado) {
@@ -642,7 +642,7 @@ function dibujarCaja(k: Caja, estado?: EstadoComponente): string[] {
     // lleva su símbolo, en tinta.
     const ancho = Math.min(anchoEstado(estado.texto), k.w - 6);
     lineas.push(
-      `<rect class="esq-estado esq-estado-${estado.tono}" x="${centro - ancho / 2}" y="${k.y + 22}" width="${ancho}" height="14" rx="7"/>`,
+      `<rect class="esq-estado esq-estado-${estado.tono}" data-tono="${estado.tono}" x="${centro - ancho / 2}" y="${k.y + 22}" width="${ancho}" height="14" rx="7"/>`,
       `<text class="esq-estado-texto" x="${centro}" y="${k.y + 32.5}" text-anchor="middle">${escapar(estado.texto)}</text>`,
     );
   } else if (k.detalle) {
@@ -758,10 +758,10 @@ export function esquemaSvgDe(e: Esquema, opciones: OpcionesEsquema): string {
     const marca = marcas
       ? ` id="${idCable(id, e.conexiones.indexOf(c.conexion))}" ${marcaCable(c.conexion)} data-texto="${escapar(textoCable(c.conexion))}"`
       : "";
-    lineas.push(`<path class="esq-cable esq-${c.conexion.cable}"${marca} d="${trazado}"/>`);
+    lineas.push(`<path class="esq-cable esq-${c.conexion.cable}" data-pieza="cable"${marca} d="${trazado}"/>`);
   }
   for (const { punto, cable } of nudos(cables)) {
-    lineas.push(`<circle class="esq-nudo-${cable.conexion.cable}" cx="${punto.x}" cy="${punto.y}" r="4"/>`);
+    lineas.push(`<circle class="esq-nudo-${cable.conexion.cable}" data-pieza="nudo" data-color-cable="${cable.conexion.cable}" cx="${punto.x}" cy="${punto.y}" r="4"/>`);
   }
   for (const k of cajas) {
     const estado = estados[k.id];
@@ -781,14 +781,14 @@ export function esquemaSvgDe(e: Esquema, opciones: OpcionesEsquema): string {
     const ancho = ANCHO - MARGEN - X_BUS;
     const centro = X_BUS + ancho / 2;
     lineas.push(
-      `<rect class="esq-caja" x="${X_BUS}" y="${Y_SENSORES}" width="${ancho}" height="${42 + 16 * bus.lineas.length}" rx="6"/>`,
+      `<rect class="esq-caja" data-pieza="caja" x="${X_BUS}" y="${Y_SENSORES}" width="${ancho}" height="${42 + 16 * bus.lineas.length}" rx="6"/>`,
       `<text class="esq-nombre" x="${centro}" y="${Y_SENSORES + 17}" text-anchor="middle">Bus I²C</text>`,
       ...bus.lineas.map((linea, i) => {
         const y = Y_SENSORES + 22 + 18 * i;
         if (i > 0) return `<text class="esq-rotulo" x="${centro}" y="${y + 12}" text-anchor="middle">${escapar(linea)}</text>`;
         const anchoLinea = Math.min(anchoEstado(linea), ancho - 6);
         return [
-          `<rect class="esq-estado esq-estado-${bus.tono}" x="${centro - anchoLinea / 2}" y="${y}" width="${anchoLinea}" height="14" rx="7"/>`,
+          `<rect class="esq-estado esq-estado-${bus.tono}" data-tono="${bus.tono}" x="${centro - anchoLinea / 2}" y="${y}" width="${anchoLinea}" height="14" rx="7"/>`,
           `<text class="esq-estado-texto" x="${centro}" y="${y + 10.5}" text-anchor="middle">${escapar(linea)}</text>`,
         ].join("\n");
       }),
@@ -801,7 +801,7 @@ export function esquemaSvgDe(e: Esquema, opciones: OpcionesEsquema): string {
       [c.conexion.a, c.puntos[c.puntos.length - 1]],
     ];
     for (const [extremo, p] of extremos) {
-      if (enBorna(extremo)) lineas.push(`<circle class="esq-nudo-${c.conexion.cable}" cx="${p.x}" cy="${p.y}" r="3.5"/>`);
+      if (enBorna(extremo)) lineas.push(`<circle class="esq-nudo-${c.conexion.cable}" data-pieza="nudo" data-color-cable="${c.conexion.cable}" cx="${p.x}" cy="${p.y}" r="3.5"/>`);
     }
   }
   for (const c of cables) {

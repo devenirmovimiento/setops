@@ -376,7 +376,7 @@ describe("página /informes", () => {
     expect(html.match(/data-informe-estacion="/g)).toHaveLength(2);
     expect(html).toContain("Sin lecturas guardadas esa semana");
     // Sin migas: la cabecera dice dónde estás.
-    expect(html).not.toContain('class="migas"');
+    expect(html).not.toContain('aria-label="Migas de pan"');
     expect(html).toMatch(/<h1>Informe semanal<\/h1>/);
   });
 
@@ -387,7 +387,7 @@ describe("página /informes", () => {
     const cultivo = crearCultivo(1, { nombre: "Gírgola", inicio: s.desde_s - 10 * 86_400 }, db);
     anotar(cultivo.id, { tipo: "cosecha", peso_g: 250, ts: s.desde_s + 2 * 86_400 }, db);
     const html = await pagina("2026-W48");
-    expect(html).toContain('<dl class="datos-informe">');
+    expect(html).toMatch(/<dl[^>]*><dt>Datos<\/dt>/);
     expect(html).toContain("87,5 %");
     expect(html).toContain("Atomizador A");
     expect(html).toContain("Humedad baja");

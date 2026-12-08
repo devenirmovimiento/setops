@@ -439,7 +439,7 @@ describe("página /calendario", () => {
     expect(html).toContain("<h1>Calendario</h1>");
     expect(html).toContain('data-periodo="2026-10"');
     expect(html).toContain("Octubre de 2026");
-    const dias = [...html.matchAll(/class="cal-dia"[^>]*data-dia="([^"]+)"/g)].map((m) => m[1]);
+    const dias = [...html.matchAll(/<li[^>]* data-dia="([^"]+)" data-soltar-dia=/g)].map((m) => m[1]);
     expect(dias).toHaveLength(35);
     expect(dias[0]).toBe("2026-09-28");
     expect(html).toMatch(/data-dia="2026-10-21"[^>]*data-hoy="si"/);
@@ -447,14 +447,14 @@ describe("página /calendario", () => {
     // La tarea vencida: arrastrable, con su panel y «vencida» en el texto.
     expect(html).toMatch(new RegExp(`data-estado="vencida"[^>]*draggable="true" data-tarea-mover="${t.id}"`));
     expect(html).toContain(`href="/calendario?panel=tarea-${t.id}"`);
-    expect(html).toContain('<span class="solo-lector">Tarea: </span>');
-    expect(html).toContain('<span class="solo-lector"> (vencida)</span>');
+    expect(html).toMatch(/<span[^>]*>Tarea: <\/span>/);
+    expect(html).toMatch(/<span[^>]*> \(vencida\)<\/span>/);
     // El cambio de fase lleva a su cultivo, con su hora.
     expect(html).toContain(`href="/cultivos/${cultivo}/fases"`);
-    expect(html).toContain('<time class="cal-hora">18:00</time>');
+    expect(html).toMatch(/<time[^>]*>18:00<\/time>/);
     // La leyenda: cada tipo con su icono y su nombre.
     for (const nombre of ["Cambios de fase", "Tareas", "Cosechas", "Mantenimiento", "Inicio y cierre de cultivos"]) expect(html).toContain(nombre);
-    expect([...html.matchAll(/<label class="casilla cal-leyenda" data-tipo="([a-z]+)"><input[^>]*\/><svg[^>]*data-icono="([a-z]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
+    expect([...html.matchAll(/<label[^>]* data-tipo="([a-z]+)"><input[^>]*\/><svg[^>]*data-icono="([a-z]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
       ["fase", "fase"],
       ["tarea", "tarea"],
       ["cosecha", "cosecha"],
@@ -469,14 +469,16 @@ describe("página /calendario", () => {
     expect(html).toContain('href="/calendario?fecha=2026-11-01"');
     expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*data-modo="mes"/);
     expect(html).toContain('href="/calendario?ver=semana"');
-    expect(html).toContain('class="cal-agenda-movil"');
+    // Además de la rejilla, la agenda (la que se ve en el móvil).
+    expect(html).toMatch(/aria-label="Calendario: [^"]+"/);
+    expect(html).toContain("data-agenda");
     expect(html).toContain('href="/sistema#calendario"');
   });
 
   it("la semana del cambio de hora y la agenda, con los filtros en los enlaces", async () => {
     crearTarea({ tipo: "general", titulo: "Domingo", vence: dia("2026-10-25") }, ZONA, AHORA, db);
     const semana = await pagina({ ver: "semana", tipo: "tarea" });
-    expect([...semana.matchAll(/class="cal-dia"[^>]*data-dia="([^"]+)"/g)].map((m) => m[1])).toEqual([
+    expect([...semana.matchAll(/<li[^>]* data-dia="([^"]+)" data-soltar-dia=/g)].map((m) => m[1])).toEqual([
       "2026-10-19",
       "2026-10-20",
       "2026-10-21",
@@ -490,10 +492,11 @@ describe("página /calendario", () => {
     expect(semana).not.toContain("Se cierra Bloque viejo");
     expect(semana).toContain("Quitar los filtros");
     const agenda = await pagina({ ver: "agenda" });
-    expect(agenda).not.toContain('class="cal-rejilla"');
+    expect(agenda).not.toContain('aria-label="Calendario: ');
+    expect(agenda).toContain("data-agenda");
     expect(agenda).toMatch(/<li data-dia="2026-10-25"><h3>domingo, 25 de octubre<\/h3>/);
-    expect(agenda).toContain('<span class="cal-nombre-tipo">Tarea: </span>');
-    expect(agenda).toContain('<span class="cal-nombre-tipo">Cultivo: </span>');
+    expect(agenda).toMatch(/<span[^>]*>Tarea: <\/span>/);
+    expect(agenda).toMatch(/<span[^>]*>Cultivo: <\/span>/);
     const vacia = await pagina({ ver: "agenda", fecha: "2030-01-01" });
     expect(vacia).toContain("Nada con fecha en este periodo.");
   });

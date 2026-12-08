@@ -213,7 +213,7 @@ describe("/inventario", () => {
     expect([...seccion.matchAll(/data-equipo="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(
       ["pieza:scd40", "pieza:sht45", "pieza:ventilador-usb", "placa:esp32"],
     );
-    expect(seccion).toMatch(/<span data-en-uso="1">1<span class="meta insumo-notas"><span><a href="\/estaciones\/1\/composicion">caja1<\/a>/);
+    expect(seccion).toMatch(/<span data-en-uso="1">1<span[^>]*><span><a href="\/estaciones\/1\/composicion">caja1<\/a>/);
     expect(seccion).toContain(">Repuestos<");
     // Sin mínimo, el equipo no se compra; y no se mezcla con los insumos.
     expect(pagina).toContain('data-lista-compra="0"');
@@ -236,7 +236,7 @@ describe("/inventario", () => {
     const { default: Inventario } = await import("@/app/inventario/page");
     const pagina = html(await Inventario({ searchParams: Promise.resolve({}) }));
     expect(pagina).toContain("Empezar con la lista sugerida");
-    expect(pagina).toMatch(/<details id="sugeridos" class="inventario-sugeridos" open/);
+    expect(pagina).toMatch(/<details id="sugeridos"[^>]*open/);
     expect(pagina).toContain('data-lista-compra="0"');
   });
 });

@@ -62,7 +62,7 @@ describe("catálogo de componentes", () => {
     expect(secciones.map((m) => m[1])).toEqual(SECCIONES_CATALOGO.map((s) => s.id));
     expect(secciones.map((m) => m[3])).toEqual(SECCIONES_CATALOGO.map((s) => s.titulo));
     for (const m of secciones) expect(m[2]).toBe(m[1]);
-    const indice = /<ul class="indice-catalogo">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "";
+    const indice = /<nav aria-label="Componentes del catálogo">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
     expect([...indice.matchAll(/<a href="#([^"]+)">/g)].map((m) => m[1])).toEqual(SECCIONES_CATALOGO.map((s) => s.id));
     expect(new Set(SECCIONES_CATALOGO.map((s) => s.id)).size).toBe(SECCIONES_CATALOGO.length);
   });
@@ -101,42 +101,47 @@ describe("catálogo de componentes", () => {
   it("enseña las variantes de cada pieza", async () => {
     const html = await pintar();
     // Botones: el principal, las tres variantes, el pequeño, inactivo, ocupado y el enlace.
-    for (const clase of ["secundario", "discreto", "peligro", "pequeno", "secundario pequeno"]) {
-      expect(html).toContain(`<button type="button" class="${clase}">`);
+    const botones = /<section id="botones"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    for (const texto of ["Aplicar a la estación", "Guardar como perfil", "Descartar los cambios", "Sí, borrar", "Hecho hoy", "Editar"]) {
+      expect(botones, texto).toMatch(new RegExp(`<button type="button"[^>]*>${texto}</button>`));
     }
-    expect(html).toContain('<button type="button">Aplicar a la estación</button>');
-    expect(html).toMatch(/<button type="button" disabled="">/);
-    expect(html).toMatch(/<button type="button" disabled="" aria-busy="true">/);
-    expect(html).toContain('class="boton secundario"');
+    expect(botones).toMatch(/<button type="button"[^>]*disabled="">/);
+    expect(botones).toMatch(/<button type="button"[^>]*disabled="" aria-busy="true">/);
+    expect(botones).toMatch(/<a href="#botones"[^>]*>Cambiar consignas<\/a>/);
     // Insignias: los cuatro tonos.
-    for (const tono of ["bien", "aviso", "grave", "neutro"]) expect(html).toContain(`class="insignia insignia-${tono}"`);
+    for (const tono of ["bien", "aviso", "grave", "neutro"]) expect(html).toContain(`data-tono="${tono}"`);
     // MensajeResultado: bien, mal, con errores y esperando.
     expect(html.match(/data-resultado="bien"/g)).toHaveLength(1);
     expect(html.match(/data-resultado="mal"/g)).toHaveLength(2);
     expect(html.match(/data-resultado="esperando"/g)).toHaveLength(1);
     expect(html).toContain("<li>Humedad objetivo: entre 40 y 99 %.</li>");
-    // Ayuda, Vacio, NoDisponible.
-    for (const clase of ["ayuda-seccion", "vacio", "no-disponible", "advertencia", "avisos", "alertas"]) {
-      expect(html).toContain(`class="${clase}"`);
+    // Ayuda, Vacio, NoDisponible, la advertencia y las listas de avisos y de alertas.
+    for (const gancho of ["data-ayuda-seccion", "data-vacio=", "data-no-disponible", 'aria-label="Avisos"', 'aria-label="Alertas activas"']) {
+      expect(html).toContain(gancho);
     }
-    // Seccion con acciones.
-    expect(html).toContain('<div class="titulo-seccion"><h3>Eventos</h3>');
-    // Tarjetas, tabla y campos.
-    expect(html).toContain('<li class="tarjeta">');
-    expect(html).toContain('<li class="tarjeta caducada">');
+    expect(html).toContain(">La semana «2026-W60» no existe: se enseña la última.</p>");
+    // Seccion con acciones: el título y, a su lado, el enlace.
+    expect(html).toMatch(/<h3>Eventos<\/h3><a href="#seccion"[^>]*>Ver todos →<\/a>/);
+    // Tarjetas: una al día y otra con el último estado conocido de una caja que no responde.
+    const tarjetas = /<section id="tarjetas"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    expect(tarjetas).toContain(">caja1</a>");
+    expect(tarjetas).toMatch(/>caja2<\/a><\/h3><span[^>]*data-tono="grave">sin conexión<\/span><\/div><p[^>]*>Último estado conocido/);
     expect(html).toContain("<caption>Cosechas del cultivo, por oleada</caption>");
-    for (const clase of ["campo", "campo cambiado", "campo invalido", "con-unidad", "casilla"]) {
-      expect(html).toContain(`class="${clase}"`);
-    }
+    // Campos: con unidad, cambiado, no válido (aria-invalid y su error) y la casilla.
+    expect(html).toMatch(/<input id="ej-objetivo" type="number"[^>]*><span[^>]*>%<\/span>/);
+    expect(html).toContain('<label for="ej-banda">Banda (cambiado)</label>');
+    expect(html).toMatch(/<input id="ej-maximo" type="number" aria-invalid="true" aria-describedby="ej-maximo-ayuda"/);
+    expect(html).toMatch(/<small id="ej-maximo-ayuda"[^>]*>Entre 400 y 5000 ppm\.<\/small>/);
+    expect(html).toContain('<input id="ej-casilla" type="checkbox"');
     // Lista de tareas: una de cada urgencia, completa y compacta.
     const urgencias = [...html.matchAll(/data-urgencia="([^"]+)"/g)].map((m) => m[1]);
     expect(urgencias).toEqual(["vencida", "hoy", "proxima", "sin_fecha", "hecha", "vencida", "hoy", "proxima"]);
     // Flujo: tres fases, la segunda resaltada y con sus dos cultivos; y uno con ramas (cuatro
     // fases, salidas en lista y un cultivo en su segunda vuelta), con los botones de salida.
-    expect(html.match(/class="nodo-flujo"/g)).toHaveLength(7);
+    expect(html.match(/<li[^>]*data-nodo-grafo=/g)).toHaveLength(7);
     expect(html).toMatch(/data-fase="Inducción" data-fase-actual="si" aria-current="step"/);
-    expect(html.match(/class="cultivo-flujo"/g)).toHaveLength(3);
-    expect(html.match(/<ul class="salidas-flujo"/g)).toHaveLength(3);
+    expect(html.match(/<li[^>]*data-cultivo-fase-id=/g)).toHaveLength(3);
+    expect(html.match(/<ul[^>]*aria-label="Salidas de [^"]+"/g)).toHaveLength(3);
     expect(html).toContain("2.ª vuelta");
     expect(html).toContain('data-formulario="salidas"');
     // El dibujo: la lineal en una fila de tres niveles; la de oleadas, con la rama tras la
@@ -146,7 +151,7 @@ describe("catálogo de componentes", () => {
       'style="--col:2;--fil:1;--ord:2"',
       'style="--col:3;--fil:1;--ord:3"',
     ]);
-    const oleadas = /<div class="flujo-grafo" data-flujo="ejemplo-oleadas"([^>]*)>([\s\S]*?)<\/ol>/.exec(html);
+    const oleadas = /<div[^>]* data-flujo="ejemplo-oleadas"([^>]*)>([\s\S]*?)<\/ol>/.exec(html);
     expect(oleadas?.[1]).toContain('data-vueltas="si"');
     expect(oleadas?.[1]).not.toContain("data-lineal");
     expect([...(oleadas?.[2] ?? "").matchAll(/data-fase="([^"]+)"[\s\S]*?style="([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
@@ -160,20 +165,20 @@ describe("catálogo de componentes", () => {
       ["Incubación", null],
       ["Fructificación", "hito-o-decision"],
     ]);
-    // Las flechas se trazan en el navegador: en el HTML va el SVG vacío y oculto.
-    expect(html.match(/<svg class="flechas-flujo" aria-hidden="true"/g)).toHaveLength(2);
+    // Las flechas se trazan en el navegador: en el HTML va el SVG oculto, solo con la punta.
+    expect(html.match(/<svg[^>]*aria-hidden="true" focusable="false" width="0" height="0"><defs><marker id="punta-/g)).toHaveLength(2);
     // Minigráficas: los tres tonos (y la de la actividad del micelio). Gráficas: banda, máximo y sin datos.
     // Las tres primeras, las de la tarjeta de estado.
     expect([...html.matchAll(/data-minigrafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["hr", "co2", "temp", "hr", "co2", "temp", "co2"]);
-    expect(html.match(/<figure class="grafica (?:hr|co2|temp)"/g)).toHaveLength(3);
+    expect(html.match(/<figure[^>]*data-grafica-lineas="(?:hr|co2|temp)"/g)).toHaveLength(3);
     // La de varias cajas (y la de la actividad del micelio, que es la misma): una línea por
     // caja, cada una con su trazo, y las marcas del periodo.
-    expect(html.match(/<figure class="grafica grafica-explorador"/g)).toHaveLength(2);
+    expect(html.match(/<figure[^>]*data-grafica-explorador/g)).toHaveLength(2);
     expect(html).toContain("data-explicacion-micelio");
-    expect(html).toContain('class="serie-explorador serie-e1"');
-    expect(html).toContain('class="marca-explorador marca-alerta"');
-    expect(html).toContain('class="banda"');
-    expect(html).toContain('class="maximo"');
+    expect(html).toContain('data-indice-serie="1"');
+    expect(html).toContain('data-marca="alerta"');
+    expect(html).toContain('data-consigna="banda"');
+    expect(html).toContain('data-consigna="maximo"');
     expect(html).toContain("Sin datos en este periodo.");
     // Modal de confirmación: sin JavaScript, el desplegable de BotonConfirmar.
     expect(html).toMatch(/<details[^>]*data-boton-confirmar/);
@@ -201,7 +206,7 @@ describe("catálogo de componentes", () => {
     // Lo que se envía a la propia página se queda en la dirección de la sección.
     expect(await pintarSeccion("campos")).toContain('action="/sistema/componentes/campos#campos"');
     const panel = await pintarSeccion("panel-derecho", { panel: "ejemplo" });
-    expect(panel).toMatch(/<aside class="panel-derecho"[^>]*data-panel="ejemplo"/);
+    expect(panel).toMatch(/<aside[^>]*data-panel="ejemplo"/);
     expect(/<a[^>]*data-cierra-panel[^>]*>/.exec(panel)?.[0]).toContain('href="/sistema/componentes/panel-derecho"');
     // Una sección que no existe es un 404.
     await expect(pintarSeccion("no-existe")).rejects.toThrow();
@@ -272,7 +277,7 @@ describe("catálogo de componentes", () => {
     for (const c of ["conectada", "desconectada", "comprobando"]) expect(html).toContain(`data-conexion="${c}"`);
     expect(html).toContain(">en curso</span>");
     expect(html).toContain(">cerrado</span>");
-    expect(html).toContain('class="insignia insignia-aviso insignia-servicio" data-servicio="fuera"');
+    expect(html).toContain('data-tono="aviso" data-servicio="fuera">Fuera de servicio</span>');
     // TarjetaEstado: diaria, a fondo (con VPD y el último reinicio), fuera de servicio y en pausa.
     const tarjetas = /<section id="estado-estacion"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
     expect(tarjetas.match(/<dl[^>]*data-medidas/g)).toHaveLength(4);
@@ -282,19 +287,19 @@ describe("catálogo de componentes", () => {
     // Medida, EnConsigna y Actuador: con datos, recortado y sin datos.
     const clima = /<table data-ejemplo-clima[\s\S]*?<\/table>/.exec(html)?.[0] ?? "";
     expect(clima).toContain("89,6 %");
-    expect(clima).toContain('<span class="no-disponible">no disponible</span>');
+    expect(clima).toMatch(/<span[^>]*>no disponible<\/span>/);
     expect(clima).toContain("41,5 h");
     expect(clima).toContain("—");
     // Avisos y AlertasActivas, con el «desde hace…» contado desde el ahora fijo.
-    expect(html).toContain('<ul class="avisos" aria-label="Avisos">');
-    expect(html).toContain('<ul class="alertas" aria-label="Alertas activas">');
+    expect(html).toMatch(/<ul[^>]* aria-label="Avisos">/);
+    expect(html).toMatch(/<ul[^>]* aria-label="Alertas activas">/);
     expect(html).toContain("desde hace 25 min");
     // SeccionConsignas: el formulario y los tres «no se puede».
     for (const id of ["ejemplo-consignas", "ejemplo-consignas-sin-leer", "ejemplo-consignas-sin-capacidad", "ejemplo-consignas-incompatible"]) {
       expect(html).toContain(`<section id="${id}"`);
     }
     // IconoNav: todos los iconos.
-    expect(html.match(/<svg class="icono-nav"/g)?.length).toBeGreaterThanOrEqual(15);
+    expect(html.match(/<svg[^>]* data-icono="/g)?.length).toBeGreaterThanOrEqual(15);
     // BotonConmutador: el pulsado lleva aria-pressed, y lo pulsado queda en la dirección.
     expect(html).toMatch(/value="si" aria-pressed="true"[^>]*name="ejemplo-conmutador"/);
     expect(await pintar({ "ejemplo-conmutador": "no" })).toMatch(/value="no" aria-pressed="true"[^>]*name="ejemplo-conmutador"/);
@@ -310,39 +315,40 @@ describe("catálogo de componentes", () => {
     // Las tareas, los dos flujos, el estado vacío con su botón de ejemplo, el formulario de
     // consignas y los dos de tarea.
     expect(inertes).toHaveLength(8);
-    expect(inertes.filter((t) => t.startsWith('<form class="formulario-cultivo formulario-tarea"'))).toHaveLength(2);
+    const empieza = (patron: RegExp) => inertes.filter((t) => patron.test(/^<[^>]*>/.exec(t)?.[0] ?? "")).length;
+    expect(empieza(/^<form[^>]* data-formulario="tarea"/)).toBe(2);
     expect(inertes.filter((t) => t.startsWith('<section id="ejemplo-consignas"'))).toHaveLength(1);
-    expect(inertes.filter((t) => t.startsWith('<div class="vacio vacio-completo"'))).toHaveLength(1);
-    expect(inertes.filter((t) => t.startsWith('<ul class="lista-tareas"'))).toHaveLength(2);
-    expect(inertes.filter((t) => t.startsWith('<div class="flujo-grafo"'))).toHaveLength(2);
+    expect(empieza(/^<div[^>]* data-vacio=/)).toBe(1);
+    expect(empieza(/^<ul[^>]* data-tareas=/)).toBe(2);
+    expect(empieza(/^<div[^>]* data-flujo=/)).toBe(2);
     // Fuera de esos bloques no hay tareas ni cultivos de ejemplo.
     expect(html.split(/<div inert="">/)[0]).not.toMatch(/data-tarea=|data-cultivo-fase-id=/);
   });
 
-  it("la cabecera de sección de ejemplo es un <h3> que no se pega, con sus pestañas y la actual marcada", async () => {
+  it("la cabecera de sección de ejemplo es un <h3>, con sus pestañas y la actual marcada", async () => {
     const html = await pintar();
-    const pieza = /<header class="cabecera-seccion no-pegada"[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? "";
+    const pieza =
+      [...html.matchAll(/<header[^>]*data-cabecera-seccion[^>]*>([\s\S]*?)<\/header>/g)].map((m) => m[1]).find((h) => h.includes("Cultivo de ejemplo")) ?? "";
     expect(pieza).toContain("<h3>Cultivo de ejemplo</h3>");
-    const pestanas = /<nav class="pestanas" aria-label="Pestañas de ejemplo"[^>]*>([\s\S]*?)<\/nav>/.exec(pieza)?.[1] ?? "";
+    const pestanas = /<nav[^>]* aria-label="Pestañas de ejemplo"[^>]*>([\s\S]*?)<\/nav>/.exec(pieza)?.[1] ?? "";
     expect([...pestanas.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1])).toEqual(["Resumen", "Fases", "Diario"]);
     expect(pestanas.match(/aria-current="page"[^>]*>([^<]*)</)?.[1]).toBe("Resumen");
     // Dentro de la página no le quita las flechas a la cabecera de arriba.
     expect(pestanas).not.toContain("aria-keyshortcuts");
-    // Ni `?pestana=` ni la navegación lateral de antes.
+    // `?pestana=` no cambia la pestaña marcada.
     const conPestana = await pintar({ pestana: "fases" });
     expect(/aria-label="Pestañas de ejemplo"[\s\S]*?aria-current="page"[^>]*>([^<]*)</.exec(conPestana)?.[1]).toBe("Resumen");
-    expect(html).not.toContain("nav-lateral");
   });
 
   it("el panel derecho se abre con ?panel=ejemplo y se cierra con un enlace", async () => {
     const cerrado = await pintar();
     expect(cerrado).toContain('href="/sistema/componentes?panel=ejemplo"');
-    expect(cerrado).not.toContain('class="panel-derecho"');
+    expect(cerrado).not.toMatch(/<aside[^>]*data-panel=/);
     const abierto = await pintar({ panel: "ejemplo" });
-    expect(abierto).toMatch(/<aside class="panel-derecho"[^>]*data-panel="ejemplo"/);
+    expect(abierto).toMatch(/<aside[^>]*data-panel="ejemplo"/);
     const cerrar = /<a[^>]*data-cierra-panel[^>]*>/.exec(abierto)?.[0] ?? "";
     expect(cerrar).toContain('href="/sistema/componentes"');
-    expect(await pintar({ panel: "otro" })).not.toContain('class="panel-derecho"');
+    expect(await pintar({ panel: "otro" })).not.toMatch(/<aside[^>]*data-panel=/);
   });
 
   it("no lleva estilos en línea ni colores escritos a mano", async () => {

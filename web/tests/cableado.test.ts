@@ -128,7 +128,7 @@ describe("datos del cableado", () => {
     expect(e.conexiones.some((c) => c.red === "5v" && (deLaSonda(c.de) || deLaSonda(c.a)))).toBe(false);
     // En el dibujo, la resistencia se une con un nudo al cable de 3,3 V y otro al de datos:
     // dos nudos más de esos colores que en la caja base (que tiene los del 3V3 y el SCL del bus).
-    const nudos = (id: Variante) => esquemaSvg(id).match(/<circle class="esq-nudo-(naranja|amarillo)" [^>]*r="4"\/>/g)!.length;
+    const nudos = (id: Variante) => esquemaSvg(id).match(/<circle[^>]*data-pieza="nudo" data-color-cable="(?:naranja|amarillo)" [^>]*r="4"\/>/g)!.length;
     expect(nudos("sonda-sustrato")).toBe(nudos("base") + 2);
   });
 
@@ -219,7 +219,7 @@ describe("esquema SVG", () => {
     const svg = esquemaSvg(id);
     const textos = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
     for (const c of e.conexiones) expect(textos.filter((t) => t === c.etiqueta), c.etiqueta).toHaveLength(1);
-    expect(svg.match(/<path class="esq-cable /g)).toHaveLength(e.conexiones.length);
+    expect(svg.match(/<path[^>]*data-pieza="cable"/g)).toHaveLength(e.conexiones.length);
     for (const c of e.componentes) {
       expect(textos, c.nombre).toContain(c.nombre);
       for (const b of c.bornes) if (c.tipo !== "borna") expect(textos, `${c.id}.${b.id}`).toContain(b.rotulo);
@@ -229,7 +229,7 @@ describe("esquema SVG", () => {
   it.each(IDS)("%s: los cables van en tramos horizontales y verticales, dentro del dibujo", (id) => {
     const svg = esquemaSvg(id);
     const [, ancho, alto] = svg.match(/viewBox="0 0 (\d+) (\d+)"/)!.map(Number);
-    for (const [, d] of svg.matchAll(/<path class="esq-cable [\w-]+" d="([^"]+)"/g)) {
+    for (const [, d] of svg.matchAll(/<path[^>]*data-pieza="cable"[^>]*d="([^"]+)"/g)) {
       const puntos = d.split(/[ML]/).filter(Boolean).map((p) => p.trim().split(" ").map(Number));
       expect(puntos.length).toBeGreaterThanOrEqual(2);
       puntos.forEach(([x, y], i) => {

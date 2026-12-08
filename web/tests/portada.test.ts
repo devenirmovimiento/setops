@@ -176,9 +176,9 @@ describe("tarjeta de la portada", () => {
     expect(minis).toEqual(['data-minigrafica="hr"', 'data-minigrafica="co2"', 'data-minigrafica="temp"']);
     expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(3);
     expect(html).toMatch(/<path d="M[^"]+"/);
-    expect(html).toContain('<span class="solo-lector">últimas 24 h: de 86 a 93 %</span>');
-    expect(html).toContain('<span class="solo-lector">últimas 24 h: de 800 a 859 ppm</span>');
-    expect(html).toContain('<span class="solo-lector">últimas 24 h: 21,5 °C</span>');
+    expect(html).toContain('>últimas 24 h: de 86 a 93 %</span>');
+    expect(html).toContain('>últimas 24 h: de 800 a 859 ppm</span>');
+    expect(html).toContain('>últimas 24 h: 21,5 °C</span>');
     // HR 85 % con 90 ± 3: por debajo; CO₂ 1200 con máximo 1000: por encima; 22 °C: en consigna.
     expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*>por debajo<\/dd>/);
     expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*>por encima<\/dd>/);

@@ -185,7 +185,7 @@ export function GraficaComparar({
   });
 
   return (
-    <figure className="grafica grafica-comparar" data-variable={variable}>
+    <figure className="grafica grafica-comparar" data-grafica-comparar data-variable={variable}>
       <figcaption>
         <span className="titulo-grafica">{titulo}</span>
         <span className="meta">media de cada día, en {unidad}</span>
@@ -239,6 +239,7 @@ export function GraficaComparar({
                 <path
                   key={j}
                   className={`linea-comparar linea-${i}`}
+                  data-trazo={i}
                   d={tr.map((p, k) => `${k ? "L" : "M"}${px(p.t).toFixed(1)},${py(p.v as number).toFixed(1)}`).join("")}
                 />
               ),

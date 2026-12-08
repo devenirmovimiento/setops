@@ -144,7 +144,7 @@ export function Vacio({
  */
 export function NoDisponible({ children, ...data }: { children?: ReactNode } & AtributosData) {
   return (
-    <p className="no-disponible" {...data}>
+    <p className="no-disponible" data-no-disponible {...data}>
       {children}
     </p>
   );
@@ -290,7 +290,7 @@ export function Insignia({
   children?: ReactNode;
 } & AtributosData) {
   return (
-    <span className={`insignia insignia-${tono}${className ? ` ${className}` : ""}`} {...data}>
+    <span className={`insignia insignia-${tono}${className ? ` ${className}` : ""}`} data-tono={tono} {...data}>
       {children}
     </span>
   );

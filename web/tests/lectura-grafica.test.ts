@@ -70,7 +70,7 @@ describe("Capa de lectura de la gráfica", () => {
 
   it("en el servidor solo añade un contenedor alrededor del SVG", () => {
     const salida = html();
-    expect(salida).toMatch(/<div class="lienzo-grafica"><svg viewBox="0 0 720 220" role="img"/);
+    expect(salida).toMatch(/<\/figcaption><div[^>]*><svg viewBox="0 0 720 220" role="img"/);
     expect(salida).toContain("</svg></div>");
     // Sin interacción no hay capa, y nada de la capa es una región viva.
     expect(salida).not.toContain("capa-lectura");

@@ -824,7 +824,7 @@ describe("lo que se ve", () => {
     expect(tarjeta("conectada")).not.toContain("insignia-servicio");
     e.cambiarServicio(true);
     const html = tarjeta("conectada");
-    expect(html).toContain('<span class="insignia insignia-aviso insignia-servicio" data-servicio="fuera">Fuera de servicio</span>');
+    expect(html).toMatch(/<span[^>]*data-tono="aviso"[^>]*data-servicio="fuera">Fuera de servicio<\/span>/);
     expect(html).toContain('href="/estaciones/7#servicio"');
     // Sin conexión se sigue diciendo: fuera de servicio no cambia sola.
     expect(tarjeta("desconectada")).toContain("insignia-servicio");

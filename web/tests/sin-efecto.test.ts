@@ -152,7 +152,7 @@ describe("la web ante un actuador sin efecto", () => {
     sim.estacion.paso(60);
     const estado = await new ClienteEstacion(`127.0.0.1:${sim.puerto}`).estado();
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado }));
-    expect(html).toMatch(/<li class="actuador alerta"[^>]*><span class="nombre">Atomizador A<\/span>/);
+    expect(html).toMatch(/<li[^>]*data-tono="alerta"[^>]*><span[^>]*>Atomizador A<\/span>/);
     expect(html).toContain("Bloqueado 29 min: llegó a su tiempo máximo sin subir la humedad (¿depósito vacío?)");
   });
 

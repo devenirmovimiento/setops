@@ -39,7 +39,7 @@ function Salida({ id, a, contexto }: { id: string; a: EstadoActuador; contexto: 
   const { frase, tono } = explicarActuador(id, a, contexto);
   const potencia = a.encendido && a.potencia_pct !== undefined ? ` · al ${a.potencia_pct} %` : "";
   return (
-    <li className={CLASE_TONO[tono]} data-salida={id} data-motivo={a.motivo}>
+    <li className={CLASE_TONO[tono]} data-salida={id} data-tono={tono} data-motivo={a.motivo}>
       <span className="nombre">{nombreSalida(id)}</span>
       <span className="estado" data-estado-salida={a.encendido ? "encendido" : "apagado"}>
         {a.encendido ? "encendido" : "apagado"}
@@ -228,7 +228,7 @@ export function ListaSalidas({
           {`En pausa de mantenimiento: ${conLuz ? "todo apagado salvo la luz, que sigue su horario" : "todo apagado"}, vuelve a regular en unos ${duracion(estado.pausa.restante_s)}.`}
         </p>
       ) : null}
-      <ul className="actuadores">
+      <ul className="actuadores" data-actuadores>
         {Object.entries(estado.actuadores).map(([id, a]) => (
           <Salida key={id} id={id} a={a} contexto={contexto} />
         ))}

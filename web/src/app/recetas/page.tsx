@@ -153,7 +153,7 @@ function PreviaDeReceta({ receta, desde, abierta, zona }: { receta: Receta; desd
 /** Botón para duplicar una receta como propia y adaptarla. */
 function Duplicar({ receta, texto }: { receta: Receta; texto: string }) {
   return (
-    <form action={duplicar} className="duplicar-receta">
+    <form action={duplicar} className="duplicar-receta" data-duplicar-receta>
       <input type="hidden" name="receta" value={receta.id} />
       <button type="submit" className="secundario pequeno">
         {texto}

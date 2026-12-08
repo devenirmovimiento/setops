@@ -281,15 +281,13 @@ describe("sin barra lateral", () => {
     compartida.ruta = "/pared";
     const sin = renderToStaticMarkup(await Layout({ children: createElement("p", null, "contenido") }));
     expect(sin).toContain("contenido");
-    expect(sin).not.toContain('class="cabecera"');
-    expect(sin).not.toContain("con-barra");
-    expect(sin).toContain('class="sin-barra"');
+    expect(sin).not.toContain("data-barra-lateral");
+    expect(sin).not.toContain("<nav");
     // El de siempre lleva componentes que esperan datos: se mira el árbol, sin pintarlo.
     compartida.ruta = "/";
-    const con = (await Layout({ children: createElement("p", null, "contenido") })) as ReactElement<{ children: ReactElement<{ className?: string; children: ReactElement[] }> }>;
+    const con = (await Layout({ children: createElement("p", null, "contenido") })) as ReactElement<{ children: ReactElement<{ children: ReactElement[] }> }>;
     const cuerpo = con.props.children;
-    expect(cuerpo.props.className).toBe("con-barra");
-    expect(cuerpo.props.children.some((h) => (h?.props as { className?: string } | undefined)?.className === "cabecera")).toBe(true);
+    expect(cuerpo.props.children.some((h) => (h?.props as Record<string, unknown> | undefined)?.["data-barra-lateral"] === true)).toBe(true);
   });
 });
 
@@ -312,7 +310,7 @@ describe("la página", () => {
     expect(html).toContain("▼</span> por debajo");
     expect(html).toMatch(/data-medida="temperatura" data-frente="en consigna"/);
     expect(html).toContain("●</span> en consigna");
-    expect(html).toContain('class="pared-cifra">70');
+    expect(html).toMatch(/data-medida="humedad"[^>]*><dt>[^<]*<\/dt><dd[^>]*>70/);
     expect(html).toContain("Encendido:");
     expect(html).toContain('data-cultivo="Ostra gris"');
     expect(html).toContain('data-fase="Incubación"');
@@ -343,7 +341,7 @@ describe("la página", () => {
     const aviso = html.indexOf("humedad fuera de consigna");
     expect(grave).toBeGreaterThan(-1);
     expect(grave).toBeLessThan(aviso);
-    expect(html).toMatch(/<li class="grave" data-urgencia="alerta"><span aria-hidden="true">■<\/span> <strong>Caja 1<\/strong>: Alerta: fallo del sensor SHT45/);
+    expect(html).toMatch(/<li [^>]*data-urgencia="alerta" data-gravedad="grave"><span aria-hidden="true">■<\/span> <strong>Caja 1<\/strong>: Alerta: fallo del sensor SHT45/);
     // Lo urgente va antes que las cajas.
     expect(html.indexOf("data-urgencias")).toBeLessThan(html.indexOf('data-caja="Caja 1"'));
   });
@@ -386,8 +384,8 @@ describe("la página", () => {
     for (const id of ids) conectada(id);
     const html = await pintar();
     // En el servidor (y sin JavaScript) van todas; el cliente mide y enseña un grupo cada vez.
-    expect(html.match(/class="pared-caja"/g)).toHaveLength(7);
-    expect(html).toContain('class="pared-cajas"');
+    expect(html.match(/<section [^>]*data-caja="/g)).toHaveLength(7);
+    expect(html).toContain('data-grupo-cajas="true"');
     const porPagina = cajasPorPagina(1280, 26 * 16);
     expect(porPagina).toBe(3);
     expect(numeroPaginas(7, porPagina)).toBe(3);

@@ -48,10 +48,10 @@ export function ListaTareas({
               <BotonHecha titulo={t.titulo} hecha={hecha} />
             </form>
             <div className="tarea-cuerpo">
-              <p className="tarea-titulo">{t.titulo}</p>
-              {t.detalle ? <p className="meta tarea-detalle">{t.detalle}</p> : null}
+              <p className="tarea-titulo" data-tarea-titulo>{t.titulo}</p>
+              {t.detalle ? <p className="meta tarea-detalle" data-tarea-detalle>{t.detalle}</p> : null}
               <p className="meta tarea-datos">
-                <span className="tarea-tipo">{TIPOS_TAREA[t.tipo]}</span>
+                <span className="tarea-tipo" data-tarea-tipo>{TIPOS_TAREA[t.tipo]}</span>
                 {hecha ? (
                   <span> · hecha el {fechaHecha.format(new Date(t.hecha_en! * 1000))}</span>
                 ) : (
@@ -158,10 +158,10 @@ export function TablaTareasHechas({ tareas, url }: { tareas: TareaConNombres[]; 
       texto: (t) => `${t.titulo} ${t.detalle} ${TIPOS_TAREA[t.tipo]} ${t.cultivo_nombre ?? t.estacion_nombre ?? ""}`,
       celda: (t) => (
         <>
-          <span className="tarea-titulo">{t.titulo}</span>
-          {t.detalle ? <span className="meta tarea-detalle">{t.detalle}</span> : null}
+          <span className="tarea-titulo" data-tarea-titulo>{t.titulo}</span>
+          {t.detalle ? <span className="meta tarea-detalle" data-tarea-detalle>{t.detalle}</span> : null}
           <span className="meta tarea-datos">
-            <span className="tarea-tipo">{TIPOS_TAREA[t.tipo]}</span>
+            <span className="tarea-tipo" data-tarea-tipo>{TIPOS_TAREA[t.tipo]}</span>
             {t.repetir_dias !== null ? ` · cada ${t.repetir_dias === 1 ? "día" : `${t.repetir_dias} días`}` : null}
             {t.cultivo_id !== null ? (
               <>

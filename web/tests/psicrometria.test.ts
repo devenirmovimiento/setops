@@ -96,7 +96,7 @@ function estado(temperatura_c: number | null, humedad_pct: number | null): Estad
 describe("tarjeta de estado", () => {
   const medida = (html: string, nombre: string) =>
     // El «?» de la ayuda va dentro del <dt>, detrás del nombre.
-    new RegExp(`<dt>${nombre}(?:<span class="termino-ayuda"[\\s\\S]*?</span></span>)?</dt><dd>([^<]*)<small> ([^<]*)</small>`).exec(html)?.slice(1);
+    new RegExp(`<dt>${nombre}(?:<span[\\s\\S]*?</span></span>)?</dt><dd>([^<]*)<small> ([^<]*)</small>`).exec(html)?.slice(1);
 
   it("muestra el VPD con dos decimales y el punto de rocío con uno, aparte de las tres principales", () => {
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado: estado(20, 50) }));

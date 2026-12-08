@@ -160,7 +160,7 @@ describe("página «Especies y recetas» (/recetas)", () => {
   it("una sección plegada por especie, con su ficha (aviso de valores de partida) y debajo sus recetas", async () => {
     const html = await pintar();
     expect(metadata.title).toBe("Especies y recetas");
-    const plegadas = [...html.matchAll(/<details class="seccion-plegable" data-plegable="([^"]+)"( open="")?>/g)];
+    const plegadas = [...html.matchAll(/<details [^>]*data-plegable="([^"]+)"( open="")?>/g)];
     expect(plegadas.map((p) => p[1])).toEqual(ESPECIES.map((e) => e.clave));
     // Sin recetas propias, todas plegadas: la página no es interminable.
     expect(plegadas.every((p) => p[2] === undefined)).toBe(true);
@@ -168,7 +168,7 @@ describe("página «Especies y recetas» (/recetas)", () => {
       const s = seccion(html, e.clave);
       expect(s, e.clave).toContain(`data-ficha-especie="${e.clave}"`);
       expect(s, e.clave).toContain("Valores de partida a ajustar");
-      expect(s, e.clave).not.toContain('class="error"');
+      expect(s, e.clave).not.toMatch(/perfil que no existe|perfil borrado/);
       expect(s.includes("Solo en una habitación fresca"), e.clave).toBe(necesitaHabitacionFresca(e));
       // La ficha va antes que las recetas, y la receta de partida está entre ellas.
       expect(s.indexOf("data-ficha-especie"), e.clave).toBeLessThan(s.indexOf("data-receta="));
@@ -181,8 +181,8 @@ describe("página «Especies y recetas» (/recetas)", () => {
 
   it("lleva la cabecera con «Especies y recetas» marcada, sin pestaña «Especies», y un índice de las especies", async () => {
     const html = await pintar();
-    expect(html).toMatch(/<header class="cabecera-seccion[^"]*"[^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>Especies y recetas<[\s\S]*?<\/header>/);
-    expect(html).toMatch(/<nav class="pestanas" aria-label="Subsecciones de Cultivos"/);
+    expect(html).toMatch(/<header [^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>Especies y recetas<[\s\S]*?<\/header>/);
+    expect(html).toMatch(/<nav [^>]*aria-label="Subsecciones de Cultivos"/);
     expect(html).toMatch(/<li data-pestana="recetas"><a aria-current="page" href="\/recetas">Especies y recetas<\/a>/);
     expect(html).not.toContain('data-pestana="especies"');
     for (const e of ESPECIES) expect(html).toContain(`href="#${e.clave}"`);
@@ -199,8 +199,8 @@ describe("página «Especies y recetas» (/recetas)", () => {
       ],
     });
     const html = await pintar();
-    expect(html).toMatch(/<details class="seccion-plegable" data-plegable="shiitake" open="">/);
-    expect(html).toMatch(/<details class="seccion-plegable" data-plegable="girgola">/);
+    expect(html).toMatch(/<details [^>]*data-plegable="shiitake" open="">/);
+    expect(html).toMatch(/<details [^>]*data-plegable="girgola">/);
     expect(seccion(html, "shiitake")).toContain('data-receta="Shiitake corto"');
     expect(seccion(html, "shiitake")).toContain(`href="/cultivos/nuevo?especie=Shiitake&amp;receta=${encodeURIComponent(shiitake.id)}"`);
     const sin = seccion(html, "propias");

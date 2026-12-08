@@ -101,7 +101,7 @@ export default async function Flujo() {
       ) : null}
 
       {sinCultivos.length > 0 ? (
-        <details className="otras-recetas" open={!hayCultivos || conCultivos.length === 0}>
+        <details className="otras-recetas" data-otras-recetas open={!hayCultivos || conCultivos.length === 0}>
           <summary>Otras recetas ({sinCultivos.length})</summary>
           {sinCultivos.map((c) => (
             <section key={c.receta.id} className="carril-flujo" data-carril={c.receta.nombre}>

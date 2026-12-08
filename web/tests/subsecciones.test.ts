@@ -123,10 +123,10 @@ describe("cabecera de sección", () => {
         etiqueta: "Subsecciones de la estación",
       }),
     );
-    expect(html).toMatch(/^<div><header class="cabecera-seccion" data-cabecera-seccion="true">/);
+    expect(html).toMatch(/^<div><header [^>]*data-cabecera-seccion="true">/);
     expect(html).toContain("<h1>caja1</h1><span data-junto=\"\">Conectada</span>");
-    expect(html).toContain('<div class="cabecera-seccion-acciones"><a href="?panel=consignas">Consignas</a></div>');
-    expect(html).toContain('<nav class="pestanas" aria-label="Subsecciones de la estación" data-pestanas="true">');
+    expect(html).toMatch(/<div [^>]*data-cabecera-acciones="true"><a href="\?panel=consignas">Consignas<\/a><\/div>/);
+    expect(html).toMatch(/<nav [^>]*aria-label="Subsecciones de la estación" data-pestanas="true">/);
     // La anterior y la siguiente llevan su flecha; la actual, aria-current.
     expect(html).toContain('<a data-pestana-anterior="" aria-keyshortcuts="ArrowLeft" href="/x">Ahora</a>');
     expect(html).toContain('<a aria-current="page" href="/x/b">Histórico</a>');
@@ -146,7 +146,7 @@ describe("cabecera de sección", () => {
 
   it("dentro de otra página (el catálogo) va con h2, sin flechas y sin pegarse", () => {
     const html = pintar(createElement(CabeceraSeccion, { titulo: "T", pestanas: PESTANAS, actual: "b", nivel: 2, pegada: false }));
-    expect(html).toContain('class="cabecera-seccion no-pegada"');
+    expect(html).toContain('data-pegada="no"');
     expect(html).toContain("<h2>T</h2>");
     expect(html).not.toContain("aria-keyshortcuts");
   });
@@ -168,7 +168,7 @@ describe("lo del día a día primero; lo demás, en las subsecciones", () => {
     expect(html).not.toContain("<dt>Punto de rocío<");
     expect(html).not.toContain("exportar.csv");
     const medidas = html.indexOf("data-medidas");
-    const salidas = html.indexOf('<ul class="actuadores">');
+    const salidas = html.indexOf("data-actuadores");
     const panel = html.indexOf("Panel e histórico");
     expect(medidas).toBeGreaterThan(-1);
     expect(salidas).toBeGreaterThan(medidas);

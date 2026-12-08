@@ -394,14 +394,14 @@ describe("gráfica de temperatura con el sustrato", () => {
   it("con datos de la sonda dibuja una segunda serie con otro trazo, leyenda en texto y su resumen", () => {
     const html = grafica(Array.from({ length: 120 }, (_, i) => punto(i * 60, i < 60 ? 25 : 27)));
     // Un tramo de cada serie (la muestra de la leyenda no lleva «L»).
-    expect(html.match(/<path class="serie serie-segunda" d="M[\d.,L]+"/g)).toHaveLength(1);
-    expect(html.match(/<path class="serie" d="M[\d.,L]+"/g)).toHaveLength(1);
-    expect(html).toContain('<ul class="leyenda-comparar leyenda-series">');
+    expect(html.match(/<path [^>]*d="M[\d.,L]+" data-serie="segunda"/g)).toHaveLength(1);
+    expect(html.match(/<path [^>]*d="M[\d.,L]+" data-serie="principal"/g)).toHaveLength(1);
+    expect(html).toContain('data-leyenda-series="true"');
     expect(html).toContain("Aire (línea continua)");
     expect(html).toContain("Sustrato (raya y punto)");
     expect(html).toContain("con aire en línea continua y sustrato en línea de raya y punto");
     expect(html).toContain(
-      '<p class="resumen-serie" id="resumen-temperatura_c">Aire. En el periodo: mínimo 21,0 °C, máximo 21,0 °C, media 21,0 °C, ' +
+      ' id="resumen-temperatura_c">Aire. En el periodo: mínimo 21,0 °C, máximo 21,0 °C, media 21,0 °C, ' +
         "último 21,0 °C. Sustrato. En el periodo: mínimo 25,0 °C, máximo 27,0 °C, media 26,0 °C, último 27,0 °C.</p>",
     );
     // La tabla alternativa lleva las dos columnas.
@@ -414,18 +414,18 @@ describe("gráfica de temperatura con el sustrato", () => {
 
   it("un hueco de la sonda corta su línea y la tabla dice «sin dato»", () => {
     const html = grafica(Array.from({ length: 120 }, (_, i) => punto(i * 60, i >= 40 && i < 80 ? null : 25)));
-    expect(html.match(/<path class="serie serie-segunda" d="M[\d.,L]+"/g)).toHaveLength(2);
+    expect(html.match(/<path [^>]*d="M[\d.,L]+" data-serie="segunda"/g)).toHaveLength(2);
     const sinDato = grafica(Array.from({ length: 120 }, (_, i) => punto(i * 60, i < 60 ? 25 : null)));
     expect(sinDato).toContain("<td>21,0</td><td>sin dato</td>");
   });
 
   it("sin ningún dato de la sonda la gráfica es la de siempre: ni línea ni leyenda", () => {
     const html = grafica(Array.from({ length: 120 }, (_, i) => punto(i * 60, null)));
-    expect(html).not.toContain("serie-segunda");
-    expect(html).not.toContain("leyenda-series");
+    expect(html).not.toContain('data-serie="segunda"');
+    expect(html).not.toContain("data-leyenda-series");
     expect(html).not.toContain("Sustrato");
     expect(html).toContain(
-      '<p class="resumen-serie" id="resumen-temperatura_c">En el periodo: mínimo 21,0 °C, máximo 21,0 °C, media 21,0 °C, último 21,0 °C.</p>',
+      ' id="resumen-temperatura_c">En el periodo: mínimo 21,0 °C, máximo 21,0 °C, media 21,0 °C, último 21,0 °C.</p>',
     );
     expect(html).toContain('<th scope="col">Temperatura (°C)</th>');
   });

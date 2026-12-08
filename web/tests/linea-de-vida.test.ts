@@ -108,7 +108,7 @@ describe("sin receta: las fases salen del diario", () => {
     expect(html).toContain(`href="/cultivos/${id}/fases#programadas"`);
     expect(html).toMatch(/href="\/graficas\?c=\d+&amp;m=[^"]*&amp;r=libre&amp;desde=2026-11-25&amp;hasta=2026-11-25"/);
     // Dos cosechas el mismo día: una sola marca, que las cuenta y las nombra.
-    expect(html).toMatch(/class="lv-hito" data-tipo="cosecha"[^>]*aria-label="[^"]*300 g; Cosecha, oleada 1: 120 g\. Abre la primera de 2 en el diario"/);
+    expect(html).toMatch(/data-tipo="cosecha"[^>]*aria-label="[^"]*300 g; Cosecha, oleada 1: 120 g\. Abre la primera de 2 en el diario"/);
     expect(html).toContain("11 días · 2 fases · 1 caja · 2 cosechas (420 g) · 1 incidencia");
     const tabla = /<details[^>]*data-tabla-vida[\s\S]*<\/details>/.exec(html)![0];
     expect([...tabla.matchAll(/<tr data-dia="/g)]).toHaveLength(11);
@@ -120,13 +120,13 @@ describe("sin receta: las fases salen del diario", () => {
 
   it("las celdas del clima no reciben el foco ni se anuncian: lo mismo está en la tabla", () => {
     const html = pintar(id);
-    const pista = /data-banda="clima-humedad"[\s\S]*?<div class="lv-pista"([^>]*)>([\s\S]*?)<\/div><\/div>/.exec(html)!;
+    const pista = /data-banda="clima-humedad"[\s\S]*?<div [^>]*data-pista="true"([^>]*)>([\s\S]*?)<\/div><\/div>/.exec(html)!;
     expect(pista[1]).toContain('aria-hidden="true"');
-    const celdas = [...pista[2].matchAll(/<a [^>]*class="lv-celda"[^>]*>/g)].map((m) => m[0]);
+    const celdas = [...pista[2].matchAll(/<a [^>]*data-nivel="[^"]*"[^>]*>/g)].map((m) => m[0]);
     expect(celdas).toHaveLength(11);
     for (const c of celdas) expect(c).toContain('tabindex="-1"');
     // Las marcas del diario sí: son pocas y cada una dice qué es.
-    expect(html).toMatch(/<a [^>]*class="lv-hito" data-tipo="incidencia"[^>]*aria-label="[^"]*Incidencia: Moho verde"/);
+    expect(html).toMatch(/<a [^>]*data-tipo="incidencia"[^>]*aria-label="[^"]*Incidencia: Moho verde"/);
   });
 
   it("la compacta no lleva enlaces, botones ni tabla", () => {
@@ -164,8 +164,8 @@ describe("con traslado", () => {
     expect(l.hitos.map((h) => h.etiqueta)).toEqual(["Nota: Trasladado de «caja1» a «caja2»."]);
 
     const html = pintar(id);
-    expect(html).toMatch(/class="lv-celda"[^>]*data-nivel="bien"[^>]*title="29 nov 2026\. Humedad: 100 % del día en consigna"/);
-    expect(html).toMatch(/class="lv-celda"[^>]*data-nivel="mal"[^>]*title="1 dic 2026\. Humedad: 50 % del día en consigna"/);
+    expect(html).toMatch(/<a [^>]*data-nivel="bien"[^>]*title="29 nov 2026\. Humedad: 100 % del día en consigna"/);
+    expect(html).toMatch(/<a [^>]*data-nivel="mal"[^>]*title="1 dic 2026\. Humedad: 50 % del día en consigna"/);
     // Se sabe de las dos: en la anterior, en pasado.
     expect(html).not.toContain("no se sabe si mandaba");
     expect(html).not.toContain('data-manda="sin-dato"');
@@ -259,7 +259,7 @@ describe("con receta", () => {
     expect(l.dias.at(-1)!.fases.map((f) => f.estado)).toEqual(["programada"]);
     expect(l.dias.length).toBeGreaterThan(15);
     const html = pintar(cultivo.id);
-    expect(html).toMatch(/class="lv-tramo lv-fase" data-momento="programada"[^>]*title="Fructificación · programada, previsto del /);
+    expect(html).toMatch(/data-momento="programada"[^>]*title="Fructificación · programada, previsto del /);
     expect(html).toContain("1 fase y 1 programada");
     expect(html).toContain("Fructificación (programada)");
   });
@@ -329,7 +329,7 @@ describe("cerrado", () => {
     const html = pintar(id);
     expect(html).toContain("16 días · 2 fases · 1 caja · 1 cosecha (1,2 kg) · 0 incidencias");
     expect(html).toContain("mandaba");
-    expect(html).not.toContain('class="lv-hoy"');
+    expect(html).not.toContain("data-marca-hoy");
   });
 
   it("lo anotado poco después del cierre alarga el eje; lo fechado muy lejos se queda fuera y se dice", () => {
@@ -403,7 +403,7 @@ describe("tareas", () => {
     // La pendiente alarga el eje tres días más allá de hoy.
     expect(l.dias.at(-1)).toMatchObject({ fecha: "2026-12-06", futuro: true });
     const html = pintar(id);
-    expect(html).toMatch(/class="lv-hito lv-tarea" data-momento="vencida"[^>]*aria-label="1 dic 2026: Tarea vencida: Revisar el filtro"/);
+    expect(html).toMatch(/data-momento="vencida"[^>]*aria-label="1 dic 2026: Tarea vencida: Revisar el filtro"/);
     expect(html).toContain("1 tarea pendiente sin fecha");
   });
 });
@@ -420,12 +420,12 @@ describe("eje y acercamiento", () => {
     expect(nivelesZoom(5000)).toHaveLength(7);
   });
 
-  it("un cultivo largo lleva una marca por día, con la clase de cada paso en el que sale", () => {
+  it("un cultivo largo lleva una marca por día, con los pasos del eje en los que sale", () => {
     const id = crearCultivo(caja1, { nombre: "Largo", inicio: AHORA - 100 * DIA }, db).id;
     const html = pintar(id);
     expect(html).toContain('data-paso="14"');
-    expect([...html.matchAll(/class="lv-marca[^"]*"/g)]).toHaveLength(101);
-    expect(html).toContain('class="lv-marca p2 p7 p14 p28 p56 p112"');
-    expect(html).toContain('class="lv-marca p2 p7 p14"');
+    expect([...html.matchAll(/data-pasos-eje="[^"]*"/g)]).toHaveLength(101);
+    expect(html).toContain('data-pasos-eje="2 7 14 28 56 112"');
+    expect(html).toContain('data-pasos-eje="2 7 14"');
   });
 });

@@ -74,7 +74,7 @@ describe("layout y cookie del tema", () => {
 describe("conmutador de tema", () => {
   it("es un formulario con tres botones de envío, el activo con aria-pressed, sin onClick", () => {
     const salida = renderToStaticMarkup(createElement(ConmutadorTema, { tema: "oscuro" }));
-    expect(salida).toMatch(/^<form[^>]*class="conmutador-tema"/);
+    expect(salida).toMatch(/^<form[^>]*aria-label="Tema de colores"/);
     expect(salida).not.toMatch(/onclick/i);
     const botones = [...salida.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)];
     expect(botones.map((b) => b[2])).toEqual(["Auto", "Claro", "Oscuro"]);

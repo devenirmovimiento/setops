@@ -56,7 +56,7 @@ export function AvisosPlaca({ avisos }: { avisos: readonly AvisoPlaca[] }) {
   return (
     <ul className="avisos" aria-label="Avisos de la placa" data-avisos-placa>
       {avisos.map((a) => (
-        <li key={a.clave} className={a.grave ? "grave" : undefined} data-aviso={a.clave}>
+        <li key={a.clave} className={a.grave ? "grave" : undefined} data-aviso={a.clave} data-gravedad={a.grave ? "grave" : "aviso"}>
           {a.mensaje}
         </li>
       ))}

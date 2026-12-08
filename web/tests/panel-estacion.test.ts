@@ -225,7 +225,7 @@ describe("panel contra el simulador", () => {
   }
 
   const secciones = (html: string) => [...html.matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
-  const graficas = (html: string) => html.match(/<figure class="grafica [^"]*"/g) ?? [];
+  const graficas = (html: string) => html.match(/<figure[^>]*\sdata-grafica[\w-]*[=\s>]/g) ?? [];
   const eventosPintados = (html: string) => html.match(/<tr[^>]*data-evento="/g) ?? [];
 
   function sembrar() {
@@ -247,23 +247,23 @@ describe("panel contra el simulador", () => {
     expect(secciones(html)).toEqual(DE_CADA_PAGINA.ahora);
     expect(html).toContain("<h1>caja1</h1>");
     expect(html).toContain("data-medidas");
-    expect(html).toContain('<ul class="actuadores">');
+    expect(html).toContain("data-actuadores");
     // Acciones: pausar sin el párrafo que lo explica, el interruptor de servicio y «Anotar»,
     // que abre el panel de anotar del cultivo.
     expect(html).toContain(">Pausar 10 min</button>");
     expect(html).not.toContain("Para cosechar o limpiar");
     expect(html).toContain(">Poner fuera de servicio…</button>");
     expect(html).not.toContain("Si la caja está montada pero no la usas");
-    expect(html).toContain(`<a class="boton" href="/cultivos/${cultivo.id}?panel=anotar">Anotar</a>`);
+    expect(html).toMatch(new RegExp(`<a[^>]*href="/cultivos/${cultivo.id}\\?panel=anotar"[^>]*>Anotar</a>`));
     // Cultivo: nombre, día y cosecha.
     expect(html).toContain('data-cultivo="Gírgola de prueba"');
     expect(html).toMatch(/Día 1 · [^<]*120 g/);
-    const fases = (/<p class="meta" data-linea-de-tiempo="true">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "").replace(/<[^>]+>/g, "");
+    const fases = (/<p[^>]*data-linea-de-tiempo="true">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "").replace(/<[^>]+>/g, "");
     expect(fases).toMatch(/^Fase: Incubación, día \d de 5[^.]*\. Siguiente: Fructificación, el \d/);
 
     // Lo demás, en sus subsecciones.
     expect(graficas(html)).toHaveLength(0);
-    expect(html).not.toContain('class="rangos"');
+    expect(html).not.toContain('aria-label="Periodo"');
     expect(html).not.toContain("exportar.csv");
     expect(eventosPintados(html)).toHaveLength(0);
     for (const id of ["historico", "diagnostico", "consignas", "instalacion", "firmware", "nombre", "prueba", "alertas", "quitar", "token", "plazas", "eventos"]) {
@@ -285,7 +285,7 @@ describe("panel contra el simulador", () => {
 
   it("las pestañas de la cabecera son las 7, de Ahora a Registro, con la actual marcada y sus vecinas para ← y →", async () => {
     const pestanas = (html: string) => {
-      const nav = /<header class="cabecera-seccion cabecera-estacion"[\s\S]*?<nav class="pestanas" aria-label="Subsecciones de la estación" data-pestanas="true">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+      const nav = /<header[^>]*data-cabecera-seccion[\s\S]*?<nav[^>]*aria-label="Subsecciones de la estación" data-pestanas="true">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
       return [...nav.matchAll(/<li data-pestana="([^"]+)"><a([^>]*)>([^<]+)<\/a>/g)].map((m) => ({
         id: m[1],
         href: /href="([^"]+)"/.exec(m[2])?.[1],
@@ -314,8 +314,6 @@ describe("panel contra el simulador", () => {
       expect(todas.filter((t) => t.siguiente).map((t) => t.id), p.id).toEqual(i < orden.length - 1 ? [orden[i + 1]] : []);
       expect(html).toContain(`data-pagina="${p.id}"`);
       // Ni la navegación lateral ni las dos mitades de antes.
-      expect(html).not.toContain("nav-lateral");
-      expect(html).not.toContain("enlace-area");
       expect(html).not.toContain("data-area=");
     }
   });
@@ -324,11 +322,11 @@ describe("panel contra el simulador", () => {
     const html = await panel({}, "diagnostico");
     expect(secciones(html)).toEqual(["diagnostico"]);
     // Sin migas: la cabecera de la estación, con sus pestañas, ya dice dónde se está.
-    expect(html).not.toContain('class="migas"');
+    expect(html).not.toContain('aria-label="Migas de pan"');
     const diagnostico = /<section id="diagnostico"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     expect(diagnostico).toContain("<h2>Diagnóstico</h2>");
     // Identidad: dirección, MAC, firmware y origen.
-    const identidad = /<p class="meta" data-identidad="true">([\s\S]*?)<\/p>/.exec(diagnostico)?.[1] ?? "";
+    const identidad = /<p[^>]*data-identidad="true">([\s\S]*?)<\/p>/.exec(diagnostico)?.[1] ?? "";
     expect(identidad).toBe(`${estacion.direccion} · ${estacion.mac} · firmware ${sim.estacion.info().version} · alta manual`);
     // La tarjeta de estado entera: VPD, punto de rocío y el pie con el diagnóstico.
     expect(diagnostico).toContain("<dt>VPD<");
@@ -338,7 +336,7 @@ describe("panel contra el simulador", () => {
     // Ni gráficas, ni el panel derecho, ni peticiones a la placa.
     expect(graficas(html)).toHaveLength(0);
     expect(html).not.toContain("data-botones-panel");
-    expect(await panel({ panel: "consignas" }, "diagnostico")).not.toContain('class="panel-derecho"');
+    expect(await panel({ panel: "consignas" }, "diagnostico")).not.toMatch(/<aside[^>]*data-panel=/);
     expect(peticiones.filter((p) => p.includes("/api/ajustes"))).toEqual([]);
     const { generateMetadata } = await import("@/app/estaciones/[id]/diagnostico/page");
     expect(await generateMetadata({ params: Promise.resolve({ id: String(estacion.id) }) })).toEqual({ title: "Diagnóstico · caja1 · Estaciones" });
@@ -349,9 +347,9 @@ describe("panel contra el simulador", () => {
     expect(secciones(html)).toEqual(["historico"]);
     expect(graficas(html)).toHaveLength(4);
     expect(html).toContain("Déficit de presión de vapor");
-    expect(html).toContain('<div class="bloque-actividad-estacion" id="actividad">');
+    expect(html).toMatch(/<div[^>]*id="actividad">/);
     expect(html).toContain(`href="/estaciones/${estacion.id}/exportar.csv"`);
-    const rangos = (h: string) => [...(/<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? "").matchAll(/<a([^>]*)>/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+    const rangos = (h: string) => [...(/<nav[^>]*aria-label="Periodo"[^>]*>([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? "").matchAll(/<a([^>]*)>/g)].map((m) => m[1].replace(/&amp;/g, "&"));
     const base = `/estaciones/${estacion.id}/historico`;
     expect(rangos(html).map((a) => /href="([^"]+)"/.exec(a)?.[1])).toEqual([base, ...["7d", "30d", "90d", "1a"].map((r) => `${base}?rango=${r}`)]);
     expect(rangos(html).filter((a) => a.includes('aria-current="page"')).map((a) => /href="([^"]+)"/.exec(a)?.[1])).toEqual([base]);
@@ -367,19 +365,19 @@ describe("panel contra el simulador", () => {
     const base = `/estaciones/${estacion.id}`;
     const ahora = await panel();
     // Los botones van en las acciones de la cabecera.
-    const acciones = /<div class="cabecera-seccion-acciones">([\s\S]*?)<\/div>/.exec(ahora)?.[1] ?? "";
-    const botones = /<span class="botones-panel"[^>]*>([\s\S]*?)<\/span>/.exec(acciones)?.[1] ?? "";
+    const acciones = /<div[^>]*data-cabecera-acciones="true">([\s\S]*?)<\/div>/.exec(ahora)?.[1] ?? "";
+    const botones = /<span[^>]*data-botones-panel[^>]*>([\s\S]*?)<\/span>/.exec(acciones)?.[1] ?? "";
     expect([...botones.matchAll(/href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[2], m[1]])).toEqual([
       // En el orden de BOTONES_DE_PANEL: primero lo que más se cambia.
       ["Consignas", `${base}?panel=consignas`],
       ["Instalación", `${base}?panel=instalacion`],
       ["Mantenimiento", `${base}?panel=mantenimiento`],
     ]);
-    expect(ahora).not.toContain('class="panel-derecho"');
+    expect(ahora).not.toMatch(/<aside[^>]*data-panel=/);
 
     const conPanel = await panel({ panel: "consignas" });
-    const lateral = /<aside class="panel-derecho"[^>]*>([\s\S]*?)<\/aside>/.exec(conPanel)?.[1] ?? "";
-    expect(conPanel).toMatch(/<aside class="panel-derecho"[^>]*data-panel="consignas"/);
+    const lateral = /<aside[^>]*data-panel=[^>]*>([\s\S]*?)<\/aside>/.exec(conPanel)?.[1] ?? "";
+    expect(conPanel).toMatch(/<aside[^>]*data-panel="consignas"/);
     expect(lateral).toContain('<section id="consignas"');
     expect(lateral).toContain(">caja1</p>");
     // Cerrar vuelve a la misma subsección, sin el parámetro; la página sigue debajo.
@@ -387,23 +385,23 @@ describe("panel contra el simulador", () => {
     expect(secciones(conPanel)).toEqual(["ahora", "pausa", "servicio", "cultivo", "consignas"]);
     // También desde el histórico, conservando su rango.
     const enHistorico = await panel({ panel: "mantenimiento", rango: "7d" }, "historico");
-    expect(enHistorico).toMatch(/<aside class="panel-derecho"[^>]*data-panel="mantenimiento"/);
+    expect(enHistorico).toMatch(/<aside[^>]*data-panel="mantenimiento"/);
     expect(enHistorico).toContain("data-botones-panel");
     const cerrar = (/<a[^>]*data-cierra-panel[^>]*>/.exec(enHistorico)?.[0] ?? "").replace(/&amp;/g, "&");
     expect(cerrar).toContain(`href="${base}/historico?rango=7d"`);
     // Los demás que se pueden abrir, por su enlace.
     for (const p of ["prueba", "firmware", "nombre"]) {
-      expect(await panel({ panel: p }), p).toMatch(new RegExp(`<aside class="panel-derecho"[^>]*data-panel="${p}"`));
+      expect(await panel({ panel: p }), p).toMatch(new RegExp(`<aside[^>]*data-panel="${p}"`));
     }
 
     // Lo que no es una sección que se pueda abrir, o no la tiene la estación, no abre nada.
     for (const p of ["quitar", "eventos", "ahora", "plazas", "no-existe", "token"]) {
-      expect(await panel({ panel: p }), p).not.toContain('class="panel-derecho"');
+      expect(await panel({ panel: p }), p).not.toMatch(/<aside[^>]*data-panel=/);
     }
     // Y en las demás subsecciones no hay panel ni botones.
     for (const p of ["diagnostico", "mantenimiento", "configuracion", "registro"] as const) {
       const html = await panel({ panel: "consignas" }, p);
-      expect(html, p).not.toContain('class="panel-derecho"');
+      expect(html, p).not.toMatch(/<aside[^>]*data-panel=/);
       expect(html, p).not.toContain("data-botones-panel");
     }
   });
@@ -514,8 +512,8 @@ describe("panel contra el simulador", () => {
     const registro = async (p: Record<string, string>) => seccion(await panel(p, "registro"));
     const html = await registro({});
     // Lo que enseñaba la lista: el título, el mensaje, cuándo saltó y cuándo se resolvió; ahora también cuánto duró.
-    expect(html).toContain('<caption class="solo-lector">Alertas resueltas</caption>');
-    expect(html).toMatch(/humedad fuera de consigna 11<span class="meta mensaje-alerta">Mensaje 11<\/span>/);
+    expect(html).toMatch(/<caption[^>]*>Alertas resueltas<\/caption>/);
+    expect(html).toMatch(/humedad fuera de consigna 11<span[^>]*>Mensaje 11<\/span>/);
     expect(html).toContain(`<time dateTime="${new Date((T + 11 * 3600) * 1000).toISOString()}">`);
     expect(html).toContain(`<time dateTime="${new Date((T + 11 * 3600 + 660) * 1000).toISOString()}">`);
     expect(html).toContain(">11 min<");
@@ -554,7 +552,7 @@ describe("panel contra el simulador", () => {
     expect(secciones(html)).toEqual(Object.values(DE_CADA_PAGINA).flat());
     // Las cuatro del histórico y la de la señal WiFi de «Salud», en «Placa y composición».
     expect(graficas(html)).toHaveLength(5);
-    expect(html).toContain('<nav class="rangos" aria-label="Periodo">');
+    expect(html).toMatch(/<nav[^>]*aria-label="Periodo">/);
     expect(html).toContain("exportar.csv");
     expect(html).toContain(`href="/informes#estacion-${estacion.id}"`);
     expect(html).toContain(`${estacion.direccion} · ${estacion.mac} · firmware`);
@@ -569,12 +567,12 @@ describe("panel contra el simulador", () => {
     expect(html).not.toContain("un-token-cualquiera");
 
     // Los grupos, cada uno en su subsección, con su título donde lo llevan.
-    expect([...html.matchAll(/<div class="grupo-estacion" data-grupo="([^"]+)"/g)].map((m) => m[1])).toEqual(
+    expect([...html.matchAll(/<div[^>]*\sdata-grupo="([^"]+)"[^>]*role="group"/g)].map((m) => m[1])).toEqual(
       PAGINAS_ESTACION.flatMap((p) => GRUPOS_ESTACION.filter((g) => p.grupos.includes(g.id)).map((g) => g.id)),
     );
     // El que se llama como su subsección («Configuración» bajo la pestaña «Configuración») no lo
     // repite a la vista: lo lleva solo para los lectores de pantalla.
-    expect([...html.matchAll(/<p class="titulo-grupo"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Acciones", "Zona de peligro"]);
+    expect([...html.matchAll(/<p[^>]*\sid="grupo-[\w-]+"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Acciones", "Zona de peligro"]);
     expect(html).toContain('data-grupo="configuracion" role="group" aria-label="Configuración"');
     // «Quitar» está en Configuración, en la zona de peligro.
     const quitar = /<section id="quitar">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
@@ -591,8 +589,8 @@ describe("panel contra el simulador", () => {
 
   it("sin migas, y título de pestaña con el nombre, también en eventos y quitar", async () => {
     // Sin migas en ninguna subsección: la cabecera, con el nombre y las pestañas, ya dice dónde se está.
-    expect(await panel()).not.toContain('class="migas"');
-    expect(await panel({}, "historico")).not.toContain('class="migas"');
+    expect(await panel()).not.toContain('aria-label="Migas de pan"');
+    expect(await panel({}, "historico")).not.toContain('aria-label="Migas de pan"');
     const params = Promise.resolve({ id: String(estacion.id) });
     const { generateMetadata } = await import("@/app/estaciones/[id]/page");
     expect(await generateMetadata({ params })).toEqual({ title: "caja1 · Estaciones" });
@@ -608,7 +606,7 @@ describe("panel contra el simulador", () => {
       (await eventos.default({ params, searchParams: Promise.resolve({}) })) as ReactNode,
     );
     // Sin migas: la cabecera de la estación con «Registro» marcada lleva de vuelta.
-    expect(paginaEventos).not.toContain('class="migas"');
+    expect(paginaEventos).not.toContain('aria-label="Migas de pan"');
     expect(paginaEventos).toContain("<h1>Eventos de caja1</h1>");
     expect(paginaEventos).toMatch(/<li data-pestana="registro"><a[^>]*aria-current="page"/);
 

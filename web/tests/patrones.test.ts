@@ -512,7 +512,7 @@ describe("lo que se lee de la base", () => {
     const pintar = (p: Record<string, string>) =>
       renderToStaticMarkup(createElement(SeccionPatrones, { datos: cargarPatrones(p, opciones()), zona: MADRID }));
     const calor = pintar({ tipo: "calor", color: "consigna", m: "humedad", r: "7d" });
-    expect(calor.match(/<figure class="grafica mapa-de-calor"/g)).toHaveLength(2);
+    expect(calor.match(/<figure[^>]* data-mapa-calor/g)).toHaveLength(2);
     expect(calor).toContain('data-color="consigna"');
     expect(calor).toContain('href="/graficas?tipo=calor&amp;e=1,2&amp;m=humedad&amp;r=7d" aria-current="page"'.replace(' aria-current="page"', ""));
     expect(calor).toMatch(/<a[^>]*aria-current="page"[^>]*>Color por consigna<\/a>/);
@@ -520,11 +520,11 @@ describe("lo que se lee de la base", () => {
     expect(calor).toContain('href="/graficas?e=1,2&amp;m=humedad&amp;r=7d"');
 
     const dist = pintar({ tipo: "distribucion", m: "humedad", r: "7d" });
-    expect(dist.match(/<figure class="grafica grafica-distribucion hr"/g)).toHaveLength(2);
+    expect(dist.match(/<figure[^>]* data-magnitud="humedad"[^>]* data-grafica-distribucion/g)).toHaveLength(2);
     // La tabla que los compara: una fila por caja.
     expect(dist).toContain("Humedad relativa: comparación");
-    expect(dist).toMatch(/<th scope="row">caja1<span class="desde">[^<]*<\/span><\/th><td>0 %<\/td><td>0 %<\/td><td>100 %<\/td><td>84,0<\/td>/);
-    expect(dist).toMatch(/<th scope="row">caja2<span class="desde">[^<]*<\/span><\/th><td>100 %<\/td>/);
+    expect(dist).toMatch(/<th scope="row">caja1<span[^>]*>[^<]*<\/span><\/th><td>0 %<\/td><td>0 %<\/td><td>100 %<\/td><td>84,0<\/td>/);
+    expect(dist).toMatch(/<th scope="row">caja2<span[^>]*>[^<]*<\/span><\/th><td>100 %<\/td>/);
   });
 });
 
@@ -547,20 +547,20 @@ describe("MapaCalor accesible", () => {
 
   it("es una tabla con sus cabeceras: una fila por día y una columna por hora", () => {
     const salida = html("valor");
-    expect(salida).toContain('<table class="mapa-calor" aria-describedby="resumen-hr-caja1">');
-    expect(salida).toContain('<th scope="col"><span aria-hidden="true">16</span><span class="solo-lector">16:00</span></th>');
+    expect(salida).toMatch(/<table[^>]* aria-describedby="resumen-hr-caja1">/);
+    expect(salida).toMatch(/<th scope="col"><span aria-hidden="true">16<\/span><span[^>]*>16:00<\/span><\/th>/);
     expect(salida.match(/<th scope="row">(mar, 1 dic|mié, 2 dic)<\/th>/g)).toHaveLength(4); // el mapa y la tabla de cifras
-    expect(salida.match(/<td class="[^"]*" data-celda=/g)).toHaveLength(48);
+    expect(salida.match(/<td[^>]* data-celda=/g)).toHaveLength(48);
   });
 
   it("cada celda dice su día, su hora y su valor al señalarla (title) y al lector de pantalla", () => {
     const salida = html("valor");
-    expect(salida).toContain(
-      'title="mar, 1 dic, 16:00: 82,0 %, 5,0 % por debajo de la consigna (87,0–93,0 %)" tabindex="-1"><span class="solo-lector">82,0 %, 5,0 % por debajo de la consigna (87,0–93,0 %)</span></td>',
+    expect(salida).toMatch(
+      /title="mar, 1 dic, 16:00: 82,0 %, 5,0 % por debajo de la consigna \(87,0–93,0 %\)" tabindex="-1"><span[^>]*>82,0 %, 5,0 % por debajo de la consigna \(87,0–93,0 %\)<\/span><\/td>/,
     );
     expect(salida).toContain('data-celda="sin-dato" title="mié, 2 dic, 06:00: sin dato"');
     // Todas las celdas llevan su texto; ninguna depende solo del color.
-    expect(salida.match(/data-celda="[^"]*" title="[^"]+" tabindex="(?:0|-1)">(?:<span aria-hidden="true">[^<]<\/span>)?<span class="solo-lector">[^<]+<\/span><\/td>/g)).toHaveLength(48);
+    expect(salida.match(/data-celda="[^"]*" title="[^"]+" tabindex="(?:0|-1)">(?:<span aria-hidden="true">[^<]<\/span>)?<span(?! aria-hidden)[^>]*>[^<]+<\/span><\/td>/g)).toHaveLength(48);
   });
 
   it("se enfoca: una sola parada de tabulador, y las demás celdas con las flechas", () => {
@@ -573,17 +573,10 @@ describe("MapaCalor accesible", () => {
   it("por valor: cinco pasos de la escala, y la leyenda dice a qué valores corresponde cada uno", () => {
     const salida = html("valor");
     expect(salida).toContain('data-color="valor"');
-    expect(salida).toContain('<td class="calor-1" data-celda="dato" title="mar, 1 dic, 16:00');
-    expect(salida).toContain('<td class="calor-5" data-celda="dato" title="mar, 1 dic, 03:00');
-    const leyenda = /<ul class="leyenda-calor"[^>]*>([\s\S]*?)<\/ul>/.exec(salida)![1];
-    expect([...leyenda.matchAll(/class="muestra-calor (calor-[\w-]+)"/g)].map((m) => m[1])).toEqual([
-      "calor-1",
-      "calor-2",
-      "calor-3",
-      "calor-4",
-      "calor-5",
-      "calor-sin-dato",
-    ]);
+    expect(salida).toMatch(/<td[^>]* data-calor="1" data-celda="dato" title="mar, 1 dic, 16:00/);
+    expect(salida).toMatch(/<td[^>]* data-calor="5" data-celda="dato" title="mar, 1 dic, 03:00/);
+    const leyenda = /<ul[^>]* aria-label="Leyenda">([\s\S]*?)<\/ul>/.exec(salida)![1];
+    expect([...leyenda.matchAll(/data-calor="([\w-]+)"/g)].map((m) => m[1])).toEqual(["1", "2", "3", "4", "5", "sin-dato"]);
     expect(leyenda).toContain("82,0–84,6 %");
     expect(leyenda).toContain("sin dato");
   });
@@ -591,11 +584,11 @@ describe("MapaCalor accesible", () => {
   it("por consigna: dentro o fuera, y fuera con una flecha además del color", () => {
     const salida = html("consigna");
     expect(salida).toContain('data-color="consigna"');
-    expect(salida).toContain('<td class="calor-debajo" data-celda="dato" title="mar, 1 dic, 16:00: 82,0 %, 5,0 % por debajo de la consigna (87,0–93,0 %)" tabindex="-1"><span aria-hidden="true">▼</span>');
-    expect(salida).toContain('<td class="calor-encima" data-celda="dato" title="mar, 1 dic, 03:00: 95,0 %, 2,0 % por encima de la consigna (87,0–93,0 %)" tabindex="-1"><span aria-hidden="true">▲</span>');
-    expect(salida).toContain('<td class="calor-sin-consigna" data-celda="dato" title="mar, 1 dic, 20:00: 90,0 %, sin consigna guardada" tabindex="-1"><span aria-hidden="true">·</span>');
-    expect(salida.match(/<td class="calor-dentro"/g)).toHaveLength(27);
-    const leyenda = /<ul class="leyenda-calor"[^>]*>([\s\S]*?)<\/ul>/.exec(salida)![1];
+    expect(salida).toContain(' data-calor="debajo" data-celda="dato" title="mar, 1 dic, 16:00: 82,0 %, 5,0 % por debajo de la consigna (87,0–93,0 %)" tabindex="-1"><span aria-hidden="true">▼</span>');
+    expect(salida).toContain(' data-calor="encima" data-celda="dato" title="mar, 1 dic, 03:00: 95,0 %, 2,0 % por encima de la consigna (87,0–93,0 %)" tabindex="-1"><span aria-hidden="true">▲</span>');
+    expect(salida).toContain(' data-calor="sin-consigna" data-celda="dato" title="mar, 1 dic, 20:00: 90,0 %, sin consigna guardada" tabindex="-1"><span aria-hidden="true">·</span>');
+    expect(salida.match(/<td[^>]* data-calor="dentro"/g)).toHaveLength(27);
+    const leyenda = /<ul[^>]* aria-label="Leyenda">([\s\S]*?)<\/ul>/.exec(salida)![1];
     expect(leyenda).toContain("dentro de la consigna");
     expect(leyenda).toContain("▲</span> por encima");
     expect(leyenda).toContain("▼</span> por debajo");
@@ -606,7 +599,7 @@ describe("MapaCalor accesible", () => {
     const sin = mapaDeCalor(puntos.map((p) => ({ ...p, hr_objetivo_pct: null })), "humedad", ventana, MADRID);
     const salida = html("consigna", sin);
     expect(salida).toContain('data-color="valor"');
-    expect(salida).not.toContain("calor-dentro");
+    expect(salida).not.toContain('data-calor="dentro"');
     expect(salida).toContain("No hay consigna guardada en este periodo: se colorea por su valor.");
     const vpd = mapaDeCalor(puntos, "vpd", ventana, MADRID);
     const escalaVpd = escalaCalor(vpd.filas.flatMap((f) => f.celdas.flatMap((c) => (c.v === null ? [] : [c.v]))), 2);
@@ -615,9 +608,9 @@ describe("MapaCalor accesible", () => {
 
   it("lleva un resumen en texto ligado a la tabla y la tabla con las cifras, con la media de cada hora", () => {
     const salida = html("valor");
-    expect(salida).toContain('<p class="resumen-serie" id="resumen-hr-caja1">De media entre todos los días, la hora más baja es la de las 16:00 (82,0 %) y la más alta la de las 03:00 (92,5 %).');
+    expect(salida).toContain(' id="resumen-hr-caja1">De media entre todos los días, la hora más baja es la de las 16:00 (82,0 %) y la más alta la de las 03:00 (92,5 %).');
     expect(salida).toContain("La hora que más veces estuvo fuera: las 03:00 (1 de 2 días).");
-    expect(salida).toContain('<details class="tabla-grafica"><summary>Ver los datos en una tabla (media de cada hora)</summary>');
+    expect(salida).toMatch(/<details[^>]*><summary>Ver los datos en una tabla \(media de cada hora\)<\/summary>/);
     expect(salida).toMatch(/<th scope="row">mar, 1 dic<\/th><td>90,0<\/td><td>90,0<\/td><td>90,0<\/td><td>95,0<\/td>/);
     expect(salida).toMatch(/<tfoot><tr><th scope="row">Media<\/th><td>90,0<\/td>/);
   });
@@ -627,7 +620,7 @@ describe("MapaCalor accesible", () => {
     const h = instanteLocal(2026, 3, 30, 0, MADRID);
     const m = mapaDeCalor(horas(d, h), "humedad", { desde_s: d, hasta_s: h }, MADRID);
     const salida = html("valor", m, escalaCalor([90], 1));
-    expect(salida).toContain('<td class="calor-no-existe" data-celda="no-existe" title="dom, 29 mar, 02:00: esa hora no existió (cambio de hora)"');
+    expect(salida).toContain(' data-calor="no-existe" data-celda="no-existe" title="dom, 29 mar, 02:00: esa hora no existió (cambio de hora)"');
     expect(salida).toContain("hora que no existió (cambio de hora)</li>");
     expect(salida).toMatch(/<td>90,0<\/td><td>no existió<\/td>/);
   });
@@ -667,10 +660,10 @@ describe("GraficaDistribucion accesible", () => {
 
   it("una barra por intervalo con datos, la franja de la consigna y la mediana y los percentiles rotulados", () => {
     const salida = html();
-    expect(salida.match(/<rect class="barra-distribucion"/g)).toHaveLength(4);
+    expect(salida.match(/<rect[^>]* data-barra-distribucion/g)).toHaveLength(4);
     expect(salida).toContain("<title>De 90,0 a 95,0 %: 55 % del tiempo</title>");
-    expect(salida.match(/class="banda"/g)).toHaveLength(1);
-    expect(salida.match(/class="objetivo"/g)).toHaveLength(2);
+    expect(salida.match(/data-consigna="banda"/g)).toHaveLength(1);
+    expect(salida.match(/data-consigna="objetivo"/g)).toHaveLength(2);
     expect(salida).toContain("P5 80,0</text>");
     expect(salida).toContain("mediana 90,0</text>");
     expect(salida).toContain("P95 92,0</text>");
@@ -681,13 +674,13 @@ describe("GraficaDistribucion accesible", () => {
     const salida = html();
     expect(salida).toContain('aria-describedby="resumen-humedad-e1"');
     expect(salida).toContain(
-      '<p class="resumen-serie" id="resumen-humedad-e1">Dentro de la consigna el 85 % del tiempo, por encima el 5,0 % y por debajo el 10 %. Mediana 90,0 %; el 90 % del tiempo estuvo entre 80,0 % (percentil 5) y 92,0 % (percentil 95). Consigna marcada: 87,0–93,0 %.</p>',
+      ' id="resumen-humedad-e1">Dentro de la consigna el 85 % del tiempo, por encima el 5,0 % y por debajo el 10 %. Mediana 90,0 %; el 90 % del tiempo estuvo entre 80,0 % (percentil 5) y 92,0 % (percentil 95). Consigna marcada: 87,0–93,0 %.</p>',
     );
   });
 
   it("lleva la tabla con el tiempo de cada intervalo", () => {
     const salida = html();
-    expect(salida).toContain('<details class="tabla-grafica"><summary>Ver los datos en una tabla (tiempo en cada intervalo)</summary>');
+    expect(salida).toMatch(/<details[^>]*><summary>Ver los datos en una tabla \(tiempo en cada intervalo\)<\/summary>/);
     expect([...salida.matchAll(/<th scope="row">de (?:<!-- -->)?([\d,]+)(?:<!-- -->)? a (?:<!-- -->)?([\d,]+)<\/th><td>([^<]+)<\/td>/g)].map((m) => m.slice(1))).toEqual([
       ["80,0", "85,0", "10 %"],
       ["85,0", "90,0", "30 %"],
@@ -698,12 +691,12 @@ describe("GraficaDistribucion accesible", () => {
 
   it("un máximo es una línea, y sin consigna no se dibuja ninguna", () => {
     const co2 = html({ magnitud: "co2", franja: { tipo: "maximo", maximo: 800 }, intervalos: { desde: 600, paso: 100, n: 4 } });
-    expect(co2).toContain('class="grafica grafica-distribucion co2"');
-    expect(co2.match(/class="maximo"/g)).toHaveLength(1);
-    expect(co2).not.toContain('class="banda"');
+    expect(co2).toMatch(/<figure[^>]* data-magnitud="co2"[^>]* data-grafica-distribucion/);
+    expect(co2.match(/data-consigna="maximo"/g)).toHaveLength(1);
+    expect(co2).not.toContain('data-consigna="banda"');
     expect(co2).toContain("Consigna marcada: máximo 800 ppm.");
     const sin = html({ franja: null });
-    expect(sin).not.toContain('class="banda"');
+    expect(sin).not.toContain("data-consigna=");
     expect(sin).not.toContain("Consigna marcada");
   });
 

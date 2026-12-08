@@ -396,7 +396,7 @@ describe("página /rendimiento", () => {
     expect([...html.matchAll(/data-curva="([^"]+)"/g)].map((m) => m[1])).toEqual(["E", "D", "B", "C", "A"]);
     expect(html).toContain("Ver los datos en una tabla (gramos acumulados)");
     expect(html).toContain('data-periodo="semana"');
-    expect([...html.matchAll(/class="grafica nube-clima [a-z0-9]+" data-variable="([^"]+)"/g)].map((m) => m[1])).toEqual([
+    expect([...html.matchAll(/data-nube-clima="true" data-variable="([^"]+)"/g)].map((m) => m[1])).toEqual([
       "humedad",
       "temperatura",
       "co2",

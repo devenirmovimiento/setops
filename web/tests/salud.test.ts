@@ -445,7 +445,7 @@ describe("con la base de datos", () => {
     expect(html).toContain('data-grafica-lineas="wifi"');
     expect(html).toContain("Ver los datos en una tabla (media de cada hora)");
     expect(html).toMatch(/aria-label="Señal WiFi: histórico\. Reinicios: Reinicio: caída de tensión, /);
-    expect(html).toContain('class="marca-cultivo marca-reinicio"');
+    expect(html).toContain('data-marca="reinicio"');
     const frase = texto(html);
     expect(frase).toContain("Señal media de -62 dBm (buena); la peor lectura, -62 dBm.");
     expect(frase).toMatch(/Hay lecturas guardadas desde el \d+ \w+ \d{4} : lo de antes no cuenta\./);
@@ -455,7 +455,7 @@ describe("con la base de datos", () => {
     // El detalle de cada hueco, solo en profundidad.
     expect(html).not.toContain("data-salud-huecos");
     const profundo = pintar(id, "profundo");
-    expect(texto(/<ul class="huecos-salud"[^>]*>(.*?)<\/ul>/.exec(profundo)?.[1] ?? "")).toMatch(
+    expect(texto(/<ul[^>]*data-salud-huecos[^>]*>(.*?)<\/ul>/.exec(profundo)?.[1] ?? "")).toMatch(
       /^ SCD40: 2 h 5 min, del .* al .*; el sensor no daba dato en 24 lecturas guardadas\. $/,
     );
   });
@@ -465,8 +465,8 @@ describe("con la base de datos", () => {
     const html = pintar(a);
     expect(html).toContain(`data-comparacion="${b}"`);
     expect(html).toContain(`href="/estaciones/${b}/composicion"`);
-    expect(html).toMatch(/<tr data-variable="humedad" data-deriva="true">.*?<td>36<\/td><td class="sin-partir">\+3,5 %<\/td>.*?posible deriva/);
-    expect(html).toMatch(/<tr data-variable="temperatura" data-deriva="false">.*?<td class="sin-partir">0,0 °C<\/td>.*?sin indicio/);
+    expect(html).toMatch(/<tr data-variable="humedad" data-deriva="true">.*?<td>36<\/td><td[^>]*>\+3,5 %<\/td>.*?posible deriva/);
+    expect(html).toMatch(/<tr data-variable="temperatura" data-deriva="false">.*?<td[^>]*>0,0 °C<\/td>.*?sin indicio/);
     const aviso = texto(/<p data-deriva-aviso="true">(.*?)<\/p>/.exec(html)?.[1] ?? "");
     expect(aviso).toContain("Humedad: la diferencia con caja2 se mantiene");
     expect(aviso).toContain("es solo un indicio, no un diagnóstico");

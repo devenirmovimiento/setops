@@ -7,10 +7,10 @@ export const TEXTO_CARGANDO = "Cargando la página…";
 export function Esqueleto() {
   return (
     <div className="esqueleto" aria-hidden="true">
-      <div className="esqueleto-titulo" />
-      <div className="esqueleto-bloque" />
-      <div className="esqueleto-bloque" />
-      <div className="esqueleto-bloque" />
+      <div className="esqueleto-titulo" data-esqueleto="titulo" />
+      <div className="esqueleto-bloque" data-esqueleto="bloque" />
+      <div className="esqueleto-bloque" data-esqueleto="bloque" />
+      <div className="esqueleto-bloque" data-esqueleto="bloque" />
     </div>
   );
 }

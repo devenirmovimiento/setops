@@ -94,7 +94,7 @@ describe("glosario", () => {
     const id = /popoverTarget="([^"]+)"|popovertarget="([^"]+)"/i.exec(html);
     expect(id).not.toBeNull();
     const destino = id![1] ?? id![2];
-    expect(html).toMatch(/<button type="button" class="boton-ayuda"/);
+    expect(html).toMatch(/<button type="button"[^>]*popovertarget=/i);
     expect(html).toContain(`aria-label="Qué es «VPD»"`);
     expect(html).toContain(`id="${destino}" popover="auto"`);
     expect(html).toContain(terminoDe("vpd").breve);

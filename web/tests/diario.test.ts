@@ -416,7 +416,7 @@ describe("páginas", () => {
     expect([...html.matchAll(/data-fase="([^"]+)"/g)].map((m) => m[1])).toEqual(["Inicio", "Fructificación"]);
     expect([...html.matchAll(/data-dia="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([5, 12]);
     expect(html).toMatch(/src="\/cultivos\/fotos\/\d+\?miniatura=1"[^>]*loading="lazy"/);
-    expect(html).toMatch(/href="\/cultivos\/fotos\/\d+" class="galeria-abrir"/);
+    expect(html).toMatch(/<a[^>]*href="\/cultivos\/fotos\/\d+"/);
     // Las etiquetas de la anotación, como enlaces que filtran el diario.
     expect(html).toContain('data-etiquetas="primordios"');
     expect(html).toContain(`href="/cultivos/${cultivo}/diario?etiqueta=primordios#diario"`);

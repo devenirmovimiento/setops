@@ -278,48 +278,48 @@ describe("página /recetas", () => {
   /** El HTML de la ficha de una receta: hasta la siguiente ficha o el final de su sección. */
   const tarjeta = (html: string, nombre: string) =>
     html
-      .split(/<li id="[^"]+" class="tarjeta" data-receta="/)
+      .split(/<li id="[^"]+"[^>]*?\sdata-receta="/)
       .find((x) => x.startsWith(`${nombre}"`))
       ?.split("</section>")[0] ?? "";
 
   it("cada predefinida se puede duplicar, con su vista previa; la de oleadas, con su dibujo", async () => {
     const html = await pintar();
-    expect(html.match(/class="duplicar-receta"/g)).toHaveLength(RECETAS_PREDEFINIDAS.length);
+    expect(html.match(/<form[^>]*data-duplicar-receta/g)).toHaveLength(RECETAS_PREDEFINIDAS.length);
     const oleadas = tarjeta(html, "Gírgola por oleadas");
     expect(oleadas).toContain('data-flujo="predefinida:girgola-oleadas"');
     expect(oleadas).toContain('data-vueltas="si"');
     expect(oleadas).toContain("Crear una receta a partir de esta");
     expect(oleadas).toContain('href="/cultivos/nuevo?especie=G%C3%ADrgola&amp;receta=predefinida%3Agirgola-oleadas"');
     // Las lineales, sin dibujo (su lista se lee bien).
-    expect(tarjeta(html, "Gírgola")).not.toContain("flujo-grafo");
-    expect(html.match(/<details class="vista-previa" data-previa-de=/g)).toHaveLength(RECETAS_PREDEFINIDAS.length);
+    expect(tarjeta(html, "Gírgola")).not.toContain("data-flujo=");
+    expect(html.match(/<details[^>]*data-previa-de=/g)).toHaveLength(RECETAS_PREDEFINIDAS.length);
   });
 
   it("la vista previa pedida se abre con su fecha y marca dónde espera", async () => {
     const html = await pintar({ previa: OLEADAS.id, desde: "2026-12-07" });
     const oleadas = tarjeta(html, "Gírgola por oleadas");
-    expect(oleadas).toMatch(/<details class="vista-previa" open="" data-previa-de="Gírgola por oleadas">/);
+    expect(oleadas).toMatch(/<details[^>]*open="" data-previa-de="Gírgola por oleadas">/);
     expect(oleadas).toContain('value="2026-12-07"');
     expect(oleadas).toMatch(/7 dic 2026<\/span> <strong>Incubación<\/strong>/);
     expect(oleadas).toMatch(/21 dic 2026<\/span> <strong>Fructificación<\/strong>/);
     expect(oleadas).toContain("espera un hito o una decisión");
     expect(oleadas).toContain("hasta la cosecha o hasta pasarla a mano");
     // Las demás, plegadas y con hoy.
-    expect(tarjeta(html, "Gírgola")).toMatch(/<details class="vista-previa" data-previa-de="Gírgola">/);
+    expect(tarjeta(html, "Gírgola")).toMatch(/<details(?![^>]*open)[^>]*data-previa-de="Gírgola">/);
   });
 
   it("una propia se edita con el editor visual o con el formulario, que trae sus transiciones", async () => {
     duplicarReceta(OLEADAS.id, db);
     const html = await pintar({ editar: "1" });
     // La copia usa el perfil de la gírgola: va con ella, cuya sección se pinta abierta.
-    expect(html).toMatch(/<details class="seccion-plegable" data-plegable="girgola" open="">/);
+    expect(html).toMatch(/<details[^>]*data-plegable="girgola" open="">/);
     expect(html).toMatch(/<section id="girgola" data-especie="Gírgola">[\s\S]*?data-receta="Gírgola por oleadas \(copia\)"/);
     const propia = tarjeta(html, "Gírgola por oleadas (copia)");
-    expect(propia).toMatch(/<details class="editar-cultivo editar-receta" open="" data-editar-receta="1">/);
+    expect(propia).toMatch(/<details[^>]*open="" data-editar-receta="1">/);
     // Sin JavaScript (como lo pinta el servidor), el editor visual solo avisa.
     expect(propia).toContain("data-editor-sin-js");
     expect(propia).toContain("Editar con el formulario (sin arrastrar)");
-    expect(propia).toMatch(/<details class="transiciones-receta" open="" data-transiciones-receta="true">/);
+    expect(propia).toMatch(/<details[^>]*open="" data-transiciones-receta="true">/);
     expect(propia).toContain("Transiciones: ramas y vueltas (5)");
     expect(propia).toMatch(/name="tr_1_hito_tipo"[^>]*>[\s\S]*?<option value="cosecha" selected="">/);
     expect(await pintar()).not.toMatch(/data-editar-receta="1" open/);
@@ -328,21 +328,21 @@ describe("página /recetas", () => {
   it("una nueva, en el panel derecho: editor visual y, como alternativa, el formulario con las transiciones plegadas", async () => {
     // Cerrado, el alta no está en la página: la abre el botón de la cabecera (y el del estado vacío).
     const cerrada = await pintar();
-    expect(cerrada).not.toContain('class="panel-derecho"');
+    expect(cerrada).not.toMatch(/<aside[^>]*data-panel=/);
     expect(cerrada).not.toContain('id="nueva"');
-    const boton = /<div class="cabecera-seccion-acciones"><a([^>]*)>Nueva receta<\/a>/.exec(cerrada)?.[1] ?? "";
+    const boton = /<div[^>]*data-cabecera-acciones="true"><a([^>]*)>Nueva receta<\/a>/.exec(cerrada)?.[1] ?? "";
     expect(boton).toContain('href="/recetas?panel=nueva-receta"');
     expect(boton).toContain('data-abre-panel="nueva-receta"');
     expect(cerrada).toMatch(/<a[^>]*href="\/recetas\?panel=nueva-receta"[^>]*>Crear una receta<\/a>/);
     // Es una subsección de Cultivos: lleva sus pestañas con «Especies y recetas» marcada.
     expect(cerrada).toMatch(/<li data-pestana="recetas"><a aria-current="page" href="\/recetas">Especies y recetas<\/a>/);
     const html = await pintar({ panel: "nueva-receta" });
-    expect(html).toMatch(/<aside class="panel-derecho"[^>]*data-panel="nueva-receta"/);
+    expect(html).toMatch(/<aside[^>]*data-panel="nueva-receta"/);
     expect(html).toContain('<h2 id="panel-derecho-titulo">Nueva receta</h2>');
-    const nueva = /<aside class="panel-derecho"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
+    const nueva = /<aside[^>]*data-panel=[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
     expect(nueva).toContain("data-editor-sin-js");
     expect(nueva).toContain("Crearla con el formulario (sin arrastrar)");
-    expect(nueva).toMatch(/<details class="transiciones-receta" data-transiciones-receta="true">/);
+    expect(nueva).toMatch(/<details(?![^>]*open)[^>]*data-transiciones-receta="true">/);
     expect(nueva.match(/name="tr_\d+_desde"/g)).toHaveLength(8);
   });
 });

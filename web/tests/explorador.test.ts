@@ -687,7 +687,7 @@ describe("página /graficas", () => {
     expect(html).toMatch(/<a[^>]*href="\/graficas\?panel=configurar"[^>]*>Configurar<\/a>/);
     expect(/<p data-lo-que-se-ve="true">([^<]*)<\/p>/.exec(html)?.[1]).toMatch(LO_QUE_SE_VE);
     const panel = await pagina({ panel: "configurar" });
-    expect(panel).toMatch(/<aside class="panel-derecho"[^>]*data-panel="configurar"/);
+    expect(panel).toMatch(/<aside[^>]*data-panel="configurar"/);
     expect(panel).toMatch(/<form[^>]*action="\/graficas" method="get"/);
     // Las dos cajas marcadas, y las magnitudes y el periodo que se ven.
     expect(panel).toMatch(new RegExp(`<input type="checkbox" name="e" checked="" value="${caja1}"/>`));
@@ -697,13 +697,13 @@ describe("página /graficas", () => {
     expect(panel).toContain('<input type="radio" name="modo" checked="" value="juntas"/>');
     // Cada caja, con su trazo y su marcador, dicho también en texto.
     const humedad = figuras(html)[0];
-    expect(humedad).toContain('class="serie-explorador serie-e0"');
-    expect(humedad).toContain('class="serie-explorador serie-e1"');
+    expect(humedad).toContain('data-indice-serie="0"');
+    expect(humedad).toContain('data-indice-serie="1"');
     expect(humedad).toContain("caja1 (línea continua, círculos): mínimo 88,0 %, máximo 88,0 %, media 88,0 %, último 88,0 %.");
     expect(humedad).toContain("caja2 &lt;b&gt; (línea discontinua, cuadrados): mínimo 93,0 %");
     // La consigna de fondo: banda en humedad, máximo en CO₂.
-    expect(humedad).toContain('class="banda"');
-    expect(figuras(html)[2]).toContain('class="maximo"');
+    expect(humedad).toContain('data-consigna="banda"');
+    expect(figuras(html)[2]).toContain('data-consigna="maximo"');
   });
 
   it("cada gráfica conserva su alternativa accesible: resumen ligado al SVG y tabla, con ids que no se repiten", async () => {
@@ -711,7 +711,7 @@ describe("página /graficas", () => {
     const fs = figuras(html);
     // Tres magnitudes por dos cajas, cada una en su figura.
     expect(fs).toHaveLength(6);
-    expect(fs.map((f) => /<span class="titulo-grafica">([^<]*)</.exec(f)?.[1])).toEqual([
+    expect(fs.map((f) => /<figcaption[^>]*><span[^>]*>([^<]*)</.exec(f)?.[1])).toEqual([
       "Humedad relativa · caja1",
       "Humedad relativa · caja2 &lt;b&gt;",
       "Déficit de presión de vapor · caja1",
@@ -729,25 +729,25 @@ describe("página /graficas", () => {
       expect(f).toContain('<th scope="row">4 dic, 06:00</th>');
     }
     // La misma caja, el mismo trazo en todas sus gráficas.
-    expect(fs[1]).toContain("serie-e1");
-    expect(fs[1]).not.toContain("serie-e0");
+    expect(fs[1]).toContain('data-indice-serie="1"');
+    expect(fs[1]).not.toContain('data-indice-serie="0"');
     expect(fs[4]).toContain("mínimo 50 %");
   });
 
   it("las anotaciones del diario y los cambios de fase salen como marcas, con su texto, y se pueden ocultar", async () => {
     const html = await pagina();
     const humedad = figuras(html)[0];
-    expect(humedad).toContain('class="marca-explorador marca-fase"');
+    expect(humedad).toMatch(/<g[^>]* data-marca="fase"/);
     expect(humedad).toContain("<title>Fase de «Gírgola»: Fructificación (caja1), 4 dic, 09:00</title>");
     expect(humedad).toContain("<title>Nota de «Gírgola»: Primordios (caja1), 4 dic, 10:00</title>");
     expect(humedad).toMatch(/aria-label="[^"]*y 2 marcas del periodo"/);
     expect(html).toContain("<h3>Marcas del periodo</h3>");
-    expect([...html.matchAll(/<li class="marca-(\w+)" data-marca="\1">/g)].map((m) => m[1])).toEqual(["fase", "nota"]);
+    expect([...html.matchAll(/<li[^>]* data-marca="(\w+)">/g)].map((m) => m[1])).toEqual(["fase", "nota"]);
 
     const sin = await pagina({ marcas: "no", consigna: "no", panel: "configurar" });
-    expect(sin).not.toContain("marca-explorador");
+    expect(sin).not.toMatch(/<g[^>]* data-marca=/);
     expect(sin).not.toContain("Marcas del periodo");
-    expect(sin).not.toContain('class="banda"');
+    expect(sin).not.toContain('data-consigna="banda"');
     expect(sin).toContain('<input type="checkbox" name="marcas" checked="" value="no"/>');
   });
 
@@ -757,7 +757,7 @@ describe("página /graficas", () => {
     // Sin acercar: solo «Acercar» es un enlace.
     expect(html).toContain(`<a href="${base}&amp;z=${AHORA - 18 * HORA}-${AHORA - 6 * HORA}">Acercar`);
     for (const texto of ["← Antes", "Alejar", "Después →", "Ver todo el periodo"]) {
-      expect(html).toContain(`<span class="paso-inactivo" aria-disabled="true">${texto}</span>`);
+      expect(html).toMatch(new RegExp(`<span[^>]* aria-disabled="true">${texto}</span>`));
     }
     expect(html).toContain(`href="/graficas/exportar.csv?e=${caja1}&amp;m=humedad,temperatura,co2&amp;r=24h"`);
 
@@ -792,7 +792,7 @@ describe("página /graficas", () => {
     db().exec("DELETE FROM estaciones");
     const html = await pagina({ panel: "configurar" });
     expect(html).not.toContain("panel=configurar");
-    expect(html).not.toContain('class="panel-derecho"');
+    expect(html).not.toMatch(/<aside[^>]*data-panel=/);
     expect(html).not.toContain("data-lo-que-se-ve");
     expect(html).toContain("Todavía no hay ninguna estación dada de alta.");
     expect(html).not.toContain("<form");

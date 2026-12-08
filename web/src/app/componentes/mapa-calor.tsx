@@ -100,7 +100,7 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
                         // Una sola parada de tabulador: la primera celda (las flechas llevan a las demás).
                         const foco = i === 0 && c.hora === 0 ? 0 : -1;
                         return (
-                          <td key={c.hora} className={clase} data-celda={c.estado} title={texto} tabIndex={foco}>
+                          <td key={c.hora} className={clase} data-calor={clase.replace(/^calor-/, "")} data-celda={c.estado} title={texto} tabIndex={foco}>
                             {signo ? <span aria-hidden="true">{signo}</span> : null}
                             <span className="solo-lector">{texto.slice(texto.indexOf(": ") + 2)}</span>
                           </td>
@@ -116,17 +116,17 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
             {porConsigna ? (
               <>
                 <li>
-                  <span className="muestra-calor calor-dentro" aria-hidden="true" /> dentro de la consigna
+                  <span className="muestra-calor calor-dentro" data-calor="dentro" aria-hidden="true" /> dentro de la consigna
                 </li>
                 <li>
-                  <span className="muestra-calor calor-encima" aria-hidden="true">
+                  <span className="muestra-calor calor-encima" data-calor="encima" aria-hidden="true">
                     ▲
                   </span>{" "}
                   por encima
                 </li>
                 {mag.consigna.tipo === "banda" ? (
                   <li>
-                    <span className="muestra-calor calor-debajo" aria-hidden="true">
+                    <span className="muestra-calor calor-debajo" data-calor="debajo" aria-hidden="true">
                       ▼
                     </span>{" "}
                     por debajo
@@ -134,7 +134,7 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
                 ) : null}
                 {haySinConsigna ? (
                   <li>
-                    <span className="muestra-calor calor-sin-consigna" aria-hidden="true">
+                    <span className="muestra-calor calor-sin-consigna" data-calor="sin-consigna" aria-hidden="true">
                       ·
                     </span>{" "}
                     sin consigna guardada
@@ -144,19 +144,19 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
             ) : (
               escala.pasos.map((p, i) => (
                 <li key={i}>
-                  <span className={`muestra-calor calor-${i + 1}`} aria-hidden="true" /> {formatoNumero(p.desde, mag.decimales)}–
+                  <span className={`muestra-calor calor-${i + 1}`} data-calor={i + 1} aria-hidden="true" /> {formatoNumero(p.desde, mag.decimales)}–
                   {formatoNumero(p.hasta, mag.decimales)} {mag.unidad}
                 </li>
               ))
             )}
             {haySinDato ? (
               <li>
-                <span className="muestra-calor calor-sin-dato" aria-hidden="true" /> sin dato
+                <span className="muestra-calor calor-sin-dato" data-calor="sin-dato" aria-hidden="true" /> sin dato
               </li>
             ) : null}
             {hayInexistentes ? (
               <li>
-                <span className="muestra-calor calor-no-existe" aria-hidden="true" /> hora que no existió (cambio de hora)
+                <span className="muestra-calor calor-no-existe" data-calor="no-existe" aria-hidden="true" /> hora que no existió (cambio de hora)
               </li>
             ) : null}
           </ul>

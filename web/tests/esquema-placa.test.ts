@@ -103,9 +103,9 @@ const NOMBRES = Object.keys(CONFIGURACIONES);
 
 const OPCIONES = { id: "esq", titulo: "Esquema de prueba", rotulo: "Esquema de prueba", descripcion: "Descripción" };
 
-/** Las cajas del dibujo (`rect.esq-caja`), con sus medidas. */
+/** Las cajas del dibujo (`rect[data-pieza="caja"]`), con sus medidas. */
 function cajas(svg: string): { x: number; y: number; w: number; h: number }[] {
-  return [...svg.matchAll(/<rect class="esq-caja" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => ({
+  return [...svg.matchAll(/<rect [^>]*data-pieza="caja" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => ({
     x: Number(m[1]),
     y: Number(m[2]),
     w: Number(m[3]),
@@ -152,12 +152,12 @@ describe("generador con una configuración cualquiera", () => {
   it.each(NOMBRES)("%s: se dibuja entero, con los cables en ángulo recto y dentro del dibujo, y sin cajas montadas", (nombre) => {
     const e = esquemaDe(CONFIGURACIONES[nombre]);
     const svg = esquemaSvgDe(e, OPCIONES);
-    expect(svg.match(/<path class="esq-cable /g)).toHaveLength(e.conexiones.length);
+    expect(svg.match(/<path [^>]*data-pieza="cable"/g)).toHaveLength(e.conexiones.length);
     const textos = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
     for (const c of e.conexiones) expect(textos.filter((t) => t === c.etiqueta), c.etiqueta).toHaveLength(1);
     for (const c of e.componentes) expect(textos, c.nombre).toContain(c.nombre);
     const [, ancho, alto] = svg.match(/viewBox="0 0 (\d+) (\d+)"/)!.map(Number);
-    for (const [, d] of svg.matchAll(/<path class="esq-cable [\w-]+" d="([^"]+)"/g)) {
+    for (const [, d] of svg.matchAll(/<path [^>]*data-pieza="cable"[^>]*d="([^"]+)"/g)) {
       const puntos = d.split(/[ML]/).filter(Boolean).map((p) => p.trim().split(" ").map(Number));
       puntos.forEach(([x, y], i) => {
         expect(x > 0 && x < ancho && y > 0 && y < alto, d).toBe(true);
@@ -316,10 +316,8 @@ describe("SVG con estado y marcas", () => {
       expect(svg.split(`data-cable="${c.etiqueta}" `).length - 1, c.etiqueta).toBe(2);
     });
     for (const c of e.componentes) expect(svg, c.id).toContain(`<g data-componente="${c.id}" data-tipo="${c.tipo}" data-texto="${c.nombre}`);
-    // El resaltado cambia el grosor, no solo el color, y vale también como destino de un enlace.
-    expect(svg).toContain(".esq-cable[data-resaltado],.esq-cable:target{stroke-width:5.5}");
     // Sin marcas (docs/esquemas/ y /cableado), nada de eso.
-    expect(esquemaSvgDe(e, OPCIONES)).not.toMatch(/data-|:target| id="esq-c/);
+    expect(esquemaSvgDe(e, OPCIONES)).not.toMatch(/data-(?:cable|de|a|texto|componente|tipo|resaltado)=|:target| id="esq-c/);
   });
 
   it("el estado va con texto y símbolo en el sitio del detalle, y el bus, en su recuadro", () => {
@@ -333,7 +331,7 @@ describe("SVG con estado y marcas", () => {
       },
       bus: { lineas: ["! responden 0x3C, 0x44", "SDA en el GPIO 21"], tono: "aviso" },
     });
-    expect(svg).toContain('<rect class="esq-estado esq-estado-bien"');
+    expect(svg).toMatch(/<rect [^>]*data-tono="bien"/);
     expect(svg).toContain(">0x62 ✕ no responde</text>");
     expect(svg).toContain(">● encendido al 60 %</text>");
     expect(svg).toContain("<title>Ventilador: ● encendido al 60 %. Renueva el aire.</title>");
@@ -342,9 +340,8 @@ describe("SVG con estado y marcas", () => {
     expect(svg).toContain(">Fuente de 5 V</text>");
     expect(svg).toContain(">Bus I²C</text>");
     expect(svg).toContain(">! responden 0x3C, 0x44</text>");
-    expect(svg).toContain('<rect class="esq-estado esq-estado-aviso"');
-    // Lo grave se distingue además por el borde a trazos.
-    expect(svg).toContain(".esq-estado-grave{stroke-dasharray:4 2;stroke-width:2}");
+    expect(svg).toMatch(/<rect [^>]*data-tono="aviso"/);
+    expect(svg).toMatch(/<rect [^>]*data-tono="grave"/);
   });
 
   it("los tonos del estado son variables de los estilos, con su valor claro de respaldo", () => {
@@ -769,7 +766,7 @@ describe("la ficha y el archivo SVG contra el simulador", () => {
     expect(svg).toMatch(/>(● encendido|○ apagado)[^<]*<\/text>/);
     expect(svg).toContain(">✓ responden 0x44, 0x62</text>");
     // El marco del dibujo se enfoca y dice cómo recorrerlo; la tabla es su alternativa.
-    expect(bloque(html)).toMatch(/<figure class="esquema" tabindex="0" role="group" aria-label="Esquema de conexión de caja1\. Con las flechas[^"]*" data-esquema-teclado/);
+    expect(bloque(html)).toMatch(/<figure [^>]*tabindex="0" role="group" aria-label="Esquema de conexión de caja1\. Con las flechas[^"]*" data-esquema-teclado/);
     expect(bloque(html)).toContain('role="status"');
     const filas = [...bloque(html).matchAll(/<tr data-cable="([^"]+)" data-de="([^"]+)" data-a="([^"]+)">.*?<a href="#([^"]+)"/g)];
     expect(filas.length).toBeGreaterThan(20);

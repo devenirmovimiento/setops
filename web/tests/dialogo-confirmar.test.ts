@@ -18,12 +18,12 @@ describe("modal de confirmación", () => {
     const idTitulo = /aria-labelledby="([^"]+)"/.exec(dialogo)?.[1];
     const idTexto = /aria-describedby="([^"]+)"/.exec(dialogo)?.[1];
     expect(html).toContain(`<h2 id="${idTitulo}">¿Trasladar «A» a «caja2»?</h2>`);
-    expect(html).toContain(`<div id="${idTexto}" class="dialogo-texto">Su clima se conserva.</div>`);
+    expect(html).toMatch(new RegExp(`<div id="${idTexto}"[^>]*>Su clima se conserva\\.</div>`));
     const botones = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => [m[1], m[0]]);
     expect(botones.map((b) => b[0])).toEqual(["Cancelar", "Trasladar"]);
     expect(botones[0][1]).toContain("autofocus");
     // Sin `peligro`, el botón que confirma no va en rojo.
-    expect(botones[1][1]).not.toContain("peligro");
+    expect(botones[1][1]).not.toContain("data-peligro");
   });
 
   it("con una acción, confirmar envía un formulario con sus campos; con `peligro`, en rojo", () => {
@@ -31,7 +31,7 @@ describe("modal de confirmación", () => {
       createElement(DialogoConfirmar, { titulo: "¿Borrar?", confirmar: "Sí, borrar", peligro: true, accion: nada, campos: { id: 7 }, alConfirmar: nada, alCancelar: nada }),
     );
     expect(html).toMatch(/<form[^>]*><input type="hidden" name="id" value="7"\/>/);
-    expect(html).toMatch(/<button type="submit" class="peligro"[^>]*>Sí, borrar<\/button>/);
+    expect(html).toMatch(/<button type="submit"[^>]*data-peligro="true"[^>]*>Sí, borrar<\/button>/);
     expect(html).not.toContain("aria-describedby");
   });
 

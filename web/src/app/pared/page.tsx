@@ -185,7 +185,7 @@ function Urgente({ urgencias, ultimoDato, zona }: { urgencias: UrgenciaPared[]; 
       </h2>
       <ul>
         {urgencias.map((u) => (
-          <li key={u.clave} className={u.grave ? "grave" : "aviso"} data-urgencia={u.tipo}>
+          <li key={u.clave} className={u.grave ? "grave" : "aviso"} data-urgencia={u.tipo} data-gravedad={u.grave ? "grave" : "aviso"}>
             <span aria-hidden="true">{u.grave ? "■" : "▲"}</span> <strong>{u.caja}</strong>: {u.texto}
           </li>
         ))}

@@ -89,17 +89,17 @@ describe("esquema de una configuración con salidas añadidas", () => {
 
   it("se dibuja entero, en ángulo recto, dentro del dibujo y sin cajas montadas", () => {
     const svg = esquemaSvgDe(e, OPCIONES);
-    expect(svg.match(/<path class="esq-cable /g)).toHaveLength(e.conexiones.length);
+    expect(svg.match(/<path[^>]*data-pieza="cable"/g)).toHaveLength(e.conexiones.length);
     const [, ancho, alto] = svg.match(/viewBox="0 0 (\d+) (\d+)"/)!.map(Number);
     expect(ancho).toBe(1160);
-    for (const [, d] of svg.matchAll(/<path class="esq-cable [\w-]+" d="([^"]+)"/g)) {
+    for (const [, d] of svg.matchAll(/<path[^>]*data-pieza="cable"[^>]*d="([^"]+)"/g)) {
       const puntos = d.split(/[ML]/).filter(Boolean).map((p) => p.trim().split(" ").map(Number));
       puntos.forEach(([x, y], i) => {
         expect(x > 0 && x < ancho && y > 0 && y < alto, d).toBe(true);
         if (i > 0) expect(x === puntos[i - 1][0] || y === puntos[i - 1][1], d).toBe(true);
       });
     }
-    const cajas = [...svg.matchAll(/<rect class="esq-caja" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => m.slice(1).map(Number));
+    const cajas = [...svg.matchAll(/<rect[^>]*data-pieza="caja" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => m.slice(1).map(Number));
     expect(cajas).toHaveLength(e.componentes.length);
     cajas.forEach(([x, y, w, h], i) => {
       for (const [x2, y2, w2, h2] of cajas.slice(i + 1)) expect(x + w <= x2 || x2 + w2 <= x || y + h <= y2 || y2 + h2 <= y).toBe(true);

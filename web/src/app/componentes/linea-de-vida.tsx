@@ -82,7 +82,7 @@ function Banda({ id, titulo, children, decorativa = false }: { id: string; titul
       <div className="lv-etiqueta">
         <span>{titulo}</span>
       </div>
-      <div className="lv-pista" aria-hidden={decorativa || undefined}>
+      <div className="lv-pista" data-pista aria-hidden={decorativa || undefined}>
         {children}
       </div>
     </div>
@@ -109,7 +109,7 @@ export function LineaDeVidaCultivo({
     `del ${fechaHora.format(d(x.desde_s))} al ${fechaHora.format(d(x.hasta_s))}`;
 
   const dias = linea.dias.length;
-  const hoy = linea.hoy_s === null ? null : <span className="lv-hoy" style={sitio(pos(linea.hoy_s))} aria-hidden="true" />;
+  const hoy = linea.hoy_s === null ? null : <span className="lv-hoy" data-marca-hoy style={sitio(pos(linea.hoy_s))} aria-hidden="true" />;
   const cosechado = linea.hitos.reduce((s, h) => s + (h.peso_g ?? 0), 0);
   const cuenta = (tipo: TipoHito) => linea.hitos.filter((h) => h.tipo === tipo).length;
   const ocurridas = linea.fases.filter((f) => f.estado === "pasada" || f.estado === "actual");
@@ -128,6 +128,7 @@ export function LineaDeVidaCultivo({
           <span
             key={x.indice}
             className={["lv-marca", ...PASOS_EJE.filter((p) => p > 1 && x.indice % p === 0).map((p) => `p${p}`)].join(" ")}
+            data-pasos-eje={PASOS_EJE.filter((p) => p > 1 && x.indice % p === 0).join(" ")}
             data-hoy={x.hoy || undefined}
             style={sitio(pos(x.desde_s), largo(x.desde_s, x.hasta_s))}
           >

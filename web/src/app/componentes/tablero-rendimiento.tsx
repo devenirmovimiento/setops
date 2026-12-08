@@ -376,7 +376,7 @@ export function NubeClima({ puntos, variable }: { puntos: PuntoClima[]; variable
   const py = (e: number) => MN.arr + (1 - (e - y.min) / (y.max - y.min)) * alto;
   const id = `nube-${variable}`;
   return (
-    <figure className={`grafica nube-clima ${v.clase}`} data-variable={variable}>
+    <figure className={`grafica nube-clima ${v.clase}`} data-nube-clima data-variable={variable}>
       <figcaption>
         <span className="titulo-grafica">{v.titulo}</span>
         <span className="meta">{con.length === 1 ? "1 cultivo" : `${con.length} cultivos`}</span>

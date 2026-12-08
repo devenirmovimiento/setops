@@ -157,6 +157,7 @@ function Rotacion({ cajas }: { cajas: ReactNode[] }) {
         {/* Con otra `key` en cada página, el grupo nuevo entra con su animación. */}
         <div
           className="pared-cajas"
+          data-grupo-cajas
           data-columnas={columnas}
           data-pagina={paginas > 1 ? actual + 1 : undefined}
           style={columnas ? ({ "--pared-columnas": columnas } as React.CSSProperties) : undefined}
