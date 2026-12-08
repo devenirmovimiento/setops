@@ -163,7 +163,7 @@ describe.skipIf(!navegador)("movimiento sin preferencia", () => {
   });
 
   it("el panel derecho sale por la derecha al cerrarse", async () => {
-    const p = await abrir(ctx, "/sistema/componentes");
+    const p = await abrir(ctx, "/referencia/componentes");
     const hechas = await abrirYCerrarPanel(p);
     expect(nombres(hechas.flat())).toEqual(expect.arrayContaining(["salir-por-la-derecha", "apagar"]));
     await p.close();
@@ -197,7 +197,7 @@ describe.skipIf(!navegador)("con «reducir movimiento» no se anima nada", () =>
     expect(queSeMueven((await cambiarDePestana(estacionP)).flat())).toEqual([]);
     await estacionP.close();
 
-    const panel = await abrir(ctx, "/sistema/componentes");
+    const panel = await abrir(ctx, "/referencia/componentes");
     expect(queSeMueven((await abrirYCerrarPanel(panel)).flat())).toEqual([]);
     await panel.close();
 

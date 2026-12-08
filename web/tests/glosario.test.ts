@@ -1,5 +1,5 @@
 // Glosario y ayuda en su sitio (src/lib/glosario.ts, componentes/ayuda-termino.tsx y
-// /sistema/ayuda): cada «?» del código tiene su término en el glosario, los textos breves
+// /referencia/ayuda): cada «?» del código tiene su término en el glosario, los textos breves
 // caben en la ayuda del día a día, y la página enseña todos los términos con su ancla.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -16,7 +16,7 @@ vi.mock("@/lib/db", async (original) => ({
 }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
-  usePathname: () => "/sistema/ayuda",
+  usePathname: () => "/referencia/ayuda",
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -102,9 +102,9 @@ describe("glosario", () => {
   });
 });
 
-describe("/sistema/ayuda", () => {
+describe("/referencia/ayuda", () => {
   async function pagina(): Promise<string> {
-    const { default: Ayuda } = await import("@/app/sistema/ayuda/page");
+    const { default: Ayuda } = await import("@/app/referencia/ayuda/page");
     return renderToStaticMarkup(await Ayuda());
   }
 

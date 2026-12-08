@@ -63,7 +63,7 @@ const { default: Inicio, metadata: metaEstaciones } = await import("@/app/estaci
 const { default: Sistema, metadata: metaSistema } = await import("@/app/sistema/page");
 const { metadata: metaCultivos } = await import("@/app/cultivos/page");
 const { metadata: metaRecetas } = await import("@/app/recetas/page");
-const { metadata: metaCableado } = await import("@/app/cableado/page");
+const { metadata: metaCableado } = await import("@/app/referencia/cableado/page");
 const { generateMetadata: metaCultivo } = await import("@/app/cultivos/[id]/page");
 const { metadata: metaLayout } = await import("@/app/layout");
 const { guardarEstacion, listarEstaciones, eliminarEstacion } = await import("@/lib/estaciones");
@@ -118,7 +118,14 @@ describe("entradaActiva", () => {
     ["/reglas/3?probar=1", "reglas"],
     ["/graficas?c=2", "graficas"],
     ["/sistema#alertas", "sistema"],
-    ["/cableado?variante=con-calentador", "sistema"],
+    ["/sistema/version", "sistema"],
+    ["/referencia/cableado?variante=con-calentador", "referencia"],
+    ["/referencia/ayuda#vpd", "referencia"],
+    ["/referencia/componentes/botones", "referencia"],
+    // Las direcciones de antes, que redirigen a Referencia, marcan ya su destino.
+    ["/cableado", "referencia"],
+    ["/sistema/ayuda", "referencia"],
+    ["/sistema/componentes/botones", "referencia"],
   ])("%s es %s", (ruta, entrada) => {
     expect(entradaActiva(ruta)).toBe(entrada);
   });
@@ -183,6 +190,7 @@ describe("barra lateral", () => {
       ["Inventario", "/inventario"],
       ["Informes", "/informes"],
       ["Sistema", "/sistema"],
+      ["Referencia", "/referencia/ayuda"],
     ]);
     // Ninguna estación sale dos veces.
     expect(html.match(/href="\/estaciones\/3[^"]*"/g)).toHaveLength(1);
@@ -202,7 +210,8 @@ describe("barra lateral", () => {
     expect(actuales(barra("/rendimiento"))).toEqual(["Rendimiento"]);
     // El rendimiento de un cultivo es de «Cultivos», no del tablero.
     expect(actuales(barra("/cultivos/3/rendimiento"))).toEqual(["Cultivos"]);
-    expect(actuales(barra("/cableado"))).toEqual(["Sistema"]);
+    expect(actuales(barra("/referencia/cableado"))).toEqual(["Referencia"]);
+    expect(actuales(barra("/sistema/version"))).toEqual(["Sistema"]);
     expect(actuales(barra("/placas"))).toEqual([]);
     // Sin «Todas» en la barra, /estaciones no marca nada.
     expect(actuales(barra("/estaciones"))).toEqual([]);
@@ -236,6 +245,7 @@ describe("barra lateral", () => {
       ["inventario", "inventario"],
       ["informes", "informes"],
       ["sistema", "sistema"],
+      ["referencia", "referencia"],
     ]);
     expect(html).toMatch(/data-entrada="estacion-3"[^>]*title="Caja 1 · Gírgola"|title="Caja 1 · Gírgola"[^>]*data-entrada="estacion-3"/);
     // Los iconos son decorativos.
@@ -382,7 +392,7 @@ describe("barra lateral", () => {
     const arriba = desplazarEnNav(grupos, "cultivos", -1)!;
     expect(ids(arriba, "dia").at(-1)).toBe("cultivos");
     expect(desplazarEnNav(grupos, "panel", -1)).toBeNull();
-    expect(desplazarEnNav(grupos, "sistema", 1)).toBeNull();
+    expect(desplazarEnNav(grupos, "referencia", 1)).toBeNull();
   });
 
   it("la barra pinta el orden que le llega, con las entradas arrastrables y sin «Restablecer» si es el de fábrica", () => {
@@ -586,24 +596,41 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(proximosPasos(1)).toHaveLength(1);
   });
 
-  it("Sistema tiene sus quince secciones, con el alta, los canales, el informe, el precio del kWh, la versión, la copia, la contraseña, el calendario, las integraciones, las etiquetas, la papelera, los enlaces a la ayuda, los atajos de teclado, Cableado y el catálogo", async () => {
+  it("Sistema › Ajustes son nueve grupos con su índice, cada uno con su estado y sus controles, y lo del despliegue en una tabla plegada", async () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = pintar(await Sistema());
     const titulos = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Versión", "Copia de seguridad", "Contraseña de acceso", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Ayuda y novedades", "Atajos de teclado", "Montaje", "Para tocar el código"]);
-    expect(html).toContain('href="/sistema/ayuda"');
-    expect(html).toContain('href="/sistema/novedades"');
+    const grupos = ["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Acceso", "Solo desde el despliegue"];
+    expect(titulos).toEqual(grupos);
+    // El índice lateral, con un enlace al ancla de cada grupo, en su orden.
+    const indice = /<nav[^>]*aria-label="Grupos de ajustes"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+    expect([...indice.matchAll(/<a href="#([^"]+)"[^>]*>([^<]*)<\/a>/g)].map((m) => m[2])).toEqual(grupos);
+    // Cada grupo es un acordeón en el móvil: el primero, abierto.
+    expect([...html.matchAll(/<details\b([^>]*)data-plegable="([^"]+)"/g)].map((m) => [m[2], m[1].includes('open=""')])).toEqual([
+      ["estaciones", true],
+      ["alertas", false],
+      ["consumo", false],
+      ["etiquetas", false],
+      ["calendario", false],
+      ["copia", false],
+      ["atajos", false],
+      ["acceso", false],
+      ["despliegue", false],
+    ]);
+    // Lo que tiene pestaña propia o está en Referencia ya no está aquí: sus anclas de antes llevan allí.
+    expect(html).not.toContain('id="version"');
+    expect(html).not.toContain('id="papelera"');
     expect(html).toContain('data-clave="sin-definir"');
-    expect(html).toContain('href="/sistema/papelera"');
-    expect(html).toContain('href="/sistema/integraciones"');
-    expect(html).toContain('href="/sistema/componentes"');
     expect(html).toContain("Hay 1 estación dada de alta.");
     expect(html).toContain('id="direccion"');
     expect(html).toContain("Enviar notificación de prueba");
-    expect(html).toContain("SETOPS_NTFY_URL");
     expect(html).toContain('href="/informes"');
     expect(html).toContain('href="/api/copia"');
-    expect(html).toContain('href="/cableado"');
+    // Las variables de entorno, solo en la tabla plegada, con su estado.
+    const despliegue = /<details[^>]*data-variables-despliegue[^>]*>([\s\S]*?)<\/details>/.exec(html)?.[1] ?? "";
+    expect(despliegue).toContain("SETOPS_NTFY_URL");
+    expect(despliegue).toContain("SETOPS_RETENCION_DIAS");
+    expect(html.replace(despliegue, "")).not.toMatch(/SETOPS_/);
   });
 });
 
@@ -617,7 +644,7 @@ describe("títulos", () => {
     const cultivo = crearCultivo(estacion.id, { nombre: "Gírgola otoño", inicio: 1_780_000_000 });
     const deCultivo = await metaCultivo({ params: Promise.resolve({ id: String(cultivo.id) }) });
     const titulos = [metaCultivos.title, metaRecetas.title, metaSistema.title, metaCableado.title, metaEstaciones.title, deCultivo.title];
-    expect(titulos).toEqual(["Cultivos", "Especies y recetas · Cultivos", "Sistema", "Cableado · Sistema", "Estaciones", "Gírgola otoño · Cultivos"]);
+    expect(titulos).toEqual(["Cultivos", "Especies y recetas · Cultivos", "Sistema", "Cableado · Referencia", "Estaciones", "Gírgola otoño · Cultivos"]);
     expect(new Set(titulos).size).toBe(titulos.length);
     expect((await metaCultivo({ params: Promise.resolve({ id: "999999" }) })).title).toBe("Cultivo no encontrado");
   });

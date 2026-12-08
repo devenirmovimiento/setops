@@ -42,7 +42,7 @@
   hoja: lo que pinta una clase, también en pantallas estrechas (`@container contenido` o
   `@media`, con los cortes de `variables.css`) y al imprimir, va en la hoja de esa clase
   (`tests/reparto-estilos.test.ts`). Un componente reutilizable nuevo se enseña en el
-  catálogo (`/sistema/componentes`). Detalle en `web/README.md`, «Estilos».
+  catálogo (`/referencia/componentes`). Detalle en `web/README.md`, «Estilos».
 - Sin hardware en el sandbox: el firmware tiene que compilar (`pio run`) y su lógica de
   control tiene tests nativos (`pio test -e native`). La web, `npm run build` y tests.
 - Hardware, cableado y materiales: `docs/hardware.md`. Mantenlo al día.

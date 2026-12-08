@@ -14,8 +14,8 @@ export function CatalogoPasos() {
         </>
       }
     >
-      <PasosAsistente pasos={PASOS_ASISTENTE} actual="donde" enlace={() => "/sistema/componentes#pasos"} etiqueta="Pasos de ejemplo" />
-      <form action="/sistema/componentes" method="get" className="formulario-cultivo pila hueco-4">
+      <PasosAsistente pasos={PASOS_ASISTENTE} actual="donde" enlace={() => "/referencia/componentes#pasos"} etiqueta="Pasos de ejemplo" />
+      <form action="/referencia/componentes" method="get" className="formulario-cultivo pila hueco-4">
         <BotonesPaso anterior={PASOS_ASISTENTE[1]} siguiente={PASOS_ASISTENTE[3]} />
       </form>
     </Pieza>

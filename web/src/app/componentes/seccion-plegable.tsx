@@ -5,6 +5,11 @@
 // subsección larga («Placa y composición» de una estación: el esquema, la salud…). Un enlace
 // a su ancla, o a algo de dentro, la abre (`AbrirPlegada`, una vez por página).
 //
+// Con `soloEstrecho` se pliega solo en pantallas estrechas: es un grupo de una página con
+// índice lateral (`ConIndice`, indice-lateral.tsx), que en escritorio se ve abierto, con su
+// título de siempre y sin el resumen, y en el móvil hace de acordeón. Lo hace la hoja
+// (`::details-content`), así que sale bien también sin JavaScript.
+//
 // Vistas: si la vista oculta la sección que envuelve (misma clave, por su `id`), no se pinta
 // ni el `<details>`; en «Editar vista» se pinta abierta, para ver sus casillas.
 
@@ -19,6 +24,7 @@ export function SeccionPlegable({
   resumen,
   children,
   clave,
+  soloEstrecho = false,
 }: {
   /** El `id` de la sección que envuelve: va en `data-plegable`. */
   id: string;
@@ -30,6 +36,8 @@ export function SeccionPlegable({
   children: ReactNode;
   /** La clave de la sección que envuelve, si no es la de su `id` (como en `Seccion`). */
   clave?: string | false;
+  /** Plegada solo en pantallas estrechas (un grupo de una página con `ConIndice`). */
+  soloEstrecho?: boolean;
 }) {
   const estado = estadoVista();
   const claveVista = claveDeSeccion(id, clave, estado);
@@ -37,7 +45,7 @@ export function SeccionPlegable({
   if (claveVista && !editando && estado.ocultos.has(claveVista)) return null;
   return (
     <Plegable
-      className="seccion-plegable"
+      className={soloEstrecho ? "seccion-plegable plegable-estrecho" : "seccion-plegable"}
       data-plegable={id}
       abierto={abierta || editando}
       resumen={

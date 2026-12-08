@@ -1,7 +1,7 @@
 "use client";
 
 // Ayuda en su sitio: un botón «?» junto a un término o un control que despliega su definición
-// breve y el enlace a su entrada del glosario (/sistema/ayuda). El texto sale de
+// breve y el enlace a su entrada del glosario (/referencia/ayuda). El texto sale de
 // src/lib/glosario.ts, la misma fuente que el glosario, así que no pueden decir cosas
 // distintas.
 //

@@ -2,7 +2,7 @@
 // fuera de servicio…), una píldora con texto, nunca solo color. Sus tonos son los de los
 // avisos más `neutro` (`tono.ts`): no hay otra forma de decir «bien», «grave» o «vencida».
 // Lleva `data-tono` para los tests. Estilos en `estilos/componentes/mensajes.css`; se enseña
-// en el catálogo (/sistema/componentes/insignias).
+// en el catálogo (/referencia/componentes/insignias).
 
 import type { ReactNode } from "react";
 import { clases, type AtributosData, type TonoChip } from "./tono";

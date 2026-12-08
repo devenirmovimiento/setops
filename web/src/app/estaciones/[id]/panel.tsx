@@ -27,6 +27,7 @@ import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { AbrirPlegada } from "../../componentes/abrir-plegada";
 import { SeccionPlegable } from "../../componentes/seccion-plegable";
+import { ConIndice } from "../../componentes/indice-lateral";
 import { AvisosPlaca, NotaSinFicha } from "../../placas/piezas";
 import { InsigniaFueraDeServicio } from "../../componentes/seccion-servicio";
 import { Aviso } from "@/app/componentes/aviso";
@@ -134,6 +135,46 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     })),
   );
 
+  // «Configuración» es una página de ajustes larga: índice lateral en escritorio y, en el
+  // móvil, cada sección es un acordeón (la primera, abierta). Lo que ya va plegado
+  // (Instalación) sigue plegado en los dos.
+  const conIndice = pagina === "configuracion";
+  const gruposPintados = pintados.map((g) => (
+        <div
+          key={g.id}
+          className="grupo-estacion"
+          data-grupo={g.id}
+          role="group"
+          aria-label={g.conTitulo && g.titulo !== titulo ? undefined : g.titulo}
+          aria-labelledby={g.conTitulo && g.titulo !== titulo ? `grupo-${g.id}` : undefined}
+        >
+          {/* El título del grupo no repite el de la pestaña marcada («Configuración» bajo «Configuración»). */}
+          {g.conTitulo && g.titulo !== titulo ? (
+            <p className="titulo-grupo" id={`grupo-${g.id}`}>
+              {g.titulo}
+            </p>
+          ) : null}
+          {g.secciones.map((s, i) =>
+            SECCIONES_PLEGADAS.has(s.id as IdSeccionEstacion) ? (
+              <SeccionPlegable
+                key={s.id}
+                id={s.id}
+                titulo={s.titulo}
+                resumen={resumenPlegada(s.id as IdSeccionEstacion, sinProbar.length)}
+              >
+                {g.nodos[i]}
+              </SeccionPlegable>
+            ) : conIndice ? (
+              <SeccionPlegable key={s.id} id={s.id} titulo={s.titulo} soloEstrecho abierta={g === pintados[0] && i === 0}>
+                {g.nodos[i]}
+              </SeccionPlegable>
+            ) : (
+              <Fragment key={s.id}>{g.nodos[i]}</Fragment>
+            ),
+          )}
+        </div>
+      ));
+
   return (
     <>
       <CabeceraSeccion
@@ -185,7 +226,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
       <div className="con-pestanas">
         <div className="contenido-pagina" data-pagina-estacion={pagina}>
-          {conPlegadas ? <AbrirPlegada /> : null}
+          {conPlegadas || conIndice ? <AbrirPlegada /> : null}
           {cabezaPlaca ? (
             <>
               <AvisosPlaca avisos={cabezaPlaca.avisos} />
@@ -213,37 +254,13 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
               </Link>
             </p>
           ) : null}
-      {pintados.map((g) => (
-        <div
-          key={g.id}
-          className="grupo-estacion"
-          data-grupo={g.id}
-          role="group"
-          aria-label={g.conTitulo && g.titulo !== titulo ? undefined : g.titulo}
-          aria-labelledby={g.conTitulo && g.titulo !== titulo ? `grupo-${g.id}` : undefined}
-        >
-          {/* El título del grupo no repite el de la pestaña marcada («Configuración» bajo «Configuración»). */}
-          {g.conTitulo && g.titulo !== titulo ? (
-            <p className="titulo-grupo" id={`grupo-${g.id}`}>
-              {g.titulo}
-            </p>
-          ) : null}
-          {g.secciones.map((s, i) =>
-            SECCIONES_PLEGADAS.has(s.id as IdSeccionEstacion) ? (
-              <SeccionPlegable
-                key={s.id}
-                id={s.id}
-                titulo={s.titulo}
-                resumen={resumenPlegada(s.id as IdSeccionEstacion, sinProbar.length)}
-              >
-                {g.nodos[i]}
-              </SeccionPlegable>
-            ) : (
-              <Fragment key={s.id}>{g.nodos[i]}</Fragment>
-            ),
-          )}
-        </div>
-      ))}
+      {conIndice ? (
+        <ConIndice entradas={grupos.flatMap((g) => g.secciones.map((x) => ({ id: x.id, titulo: x.titulo })))} etiqueta="Secciones de la configuración" data-indice-estacion={pagina}>
+          {gruposPintados}
+        </ConIndice>
+      ) : (
+        gruposPintados
+      )}
         </div>
       </div>
 

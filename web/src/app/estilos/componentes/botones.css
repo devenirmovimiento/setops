@@ -39,7 +39,7 @@
 }
 
 /* `data-muestra` («hover», «activo», «foco») fija un estado para enseñarlo en el catálogo
-   (`/sistema/componentes/botones`) sin pasar el puntero ni el teclado. */
+   (`/referencia/componentes/botones`) sin pasar el puntero ni el teclado. */
 .boton[data-muestra="foco"] {
   outline: var(--grosor-grueso) solid var(--foco);
   outline-offset: 2px;

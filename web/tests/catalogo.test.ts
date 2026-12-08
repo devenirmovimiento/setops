@@ -1,5 +1,5 @@
-// Catálogo de componentes (/sistema/componentes): enseña cada componente compartido con sus
-// variantes, con datos fijos, y está enlazado desde /sistema.
+// Catálogo de componentes (/referencia/componentes): enseña cada componente compartido con sus
+// variantes, con datos fijos, y es una pestaña de Referencia.
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -13,12 +13,12 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 const compartidos = await import("@/app/componentes/compartidos");
-const { default: Catalogo, metadata } = await import("@/app/sistema/componentes/page");
-const { SECCIONES_CATALOGO } = await import("@/app/sistema/componentes/secciones");
-const { PIEZAS } = await import("@/app/sistema/componentes/piezas");
-const { default: SeccionCatalogo, generateMetadata } = await import("@/app/sistema/componentes/[seccion]/page");
+const { default: Catalogo, metadata } = await import("@/app/referencia/componentes/page");
+const { SECCIONES_CATALOGO } = await import("@/app/referencia/componentes/secciones");
+const { PIEZAS } = await import("@/app/referencia/componentes/piezas");
+const { default: SeccionCatalogo, generateMetadata } = await import("@/app/referencia/componentes/[seccion]/page");
 const { GRUPOS_COLOR, GRUPOS_SEMANTICOS, SOMBRAS, CAPAS, FUENTES, PESOS, INTERLINEAS, GROSORES, LETRAS, ESPACIOS, RADIOS, OTROS_TOKENS } =
-  await import("@/app/sistema/componentes/piezas/fundamentos");
+  await import("@/app/referencia/componentes/piezas/fundamentos");
 const { PALETA } = await import("@/lib/paleta");
 
 const pintar = async (parametros: Record<string, string> = {}) =>
@@ -43,9 +43,9 @@ function archivos(carpeta: string): string[] {
   recorrer(path.join(SRC, carpeta));
   return res;
 }
-const CATALOGO = path.join(SRC, "app/sistema/componentes");
+const CATALOGO = path.join(SRC, "app/referencia/componentes");
 /** Todo el código del catálogo: la página, sus secciones y sus ejemplos. */
-const fuenteCatalogo = () => archivos("app/sistema/componentes").map((f) => readFileSync(f, "utf8")).join("\n");
+const fuenteCatalogo = () => archivos("app/referencia/componentes").map((f) => readFileSync(f, "utf8")).join("\n");
 
 /**
  * Compartidos que el catálogo no enseña, cada uno con su porqué. Uno nuevo aquí tiene que
@@ -54,12 +54,14 @@ const fuenteCatalogo = () => archivos("app/sistema/componentes").map((f) => read
 const FUERA_DEL_CATALOGO: Record<string, string> = {
   AutoRefresco:
     "pide la página cada pocos segundos y abre el flujo de eventos del servidor: en el catálogo la recargaría sin parar y su hora no sería fija",
+  AbrirPlegada: "no pinta nada: abre la sección plegada a la que apunta el ancla de la dirección",
+  RedirigirAncla: "no pinta nada: lleva a otra página a quien llega con el ancla de una sección que se mudó",
 };
 
 describe("catálogo de componentes", () => {
   it("tiene una sección por componente, en el orden del índice, cada una con su ancla", async () => {
     const html = await pintar();
-    expect(metadata.title).toBe("Componentes · Sistema");
+    expect(metadata.title).toBe("Componentes · Referencia");
     const secciones = [...html.matchAll(/<section id="([^"]+)" data-catalogo="([^"]+)"><h2>([^<]*)<\/h2>/g)];
     expect(secciones.map((m) => m[1])).toEqual(SECCIONES_CATALOGO.map((s) => s.id));
     expect(secciones.map((m) => m[3])).toEqual(SECCIONES_CATALOGO.map((s) => s.titulo));
@@ -196,22 +198,22 @@ describe("catálogo de componentes", () => {
       expect(archivo, id).toContain(`id="${id}"`);
     }
     // La página solo monta las secciones: ningún ejemplo vive en ella.
-    expect(fuente("sistema/componentes/page.tsx").split("\n").length).toBeLessThan(120);
+    expect(fuente("referencia/componentes/page.tsx").split("\n").length).toBeLessThan(120);
   });
 
-  it("cada sección tiene también su propia dirección, /sistema/componentes/<id>, con solo esa sección", async () => {
+  it("cada sección tiene también su propia dirección, /referencia/componentes/<id>, con solo esa sección", async () => {
     for (const { id, titulo } of SECCIONES_CATALOGO) {
       const html = await pintarSeccion(id);
       const secciones = [...html.matchAll(/<section id="([^"]+)" data-catalogo="([^"]+)">/g)].map((m) => m[1]);
       expect(secciones, id).toEqual([id]);
-      expect(html).toContain(`href="/sistema/componentes#${id}"`);
-      expect((await generateMetadata({ params: Promise.resolve({ seccion: id }) })).title).toBe(`${titulo} · Componentes · Sistema`);
+      expect(html).toContain(`href="/referencia/componentes#${id}"`);
+      expect((await generateMetadata({ params: Promise.resolve({ seccion: id }) })).title).toBe(`${titulo} · Componentes · Referencia`);
     }
     // Lo que se envía a la propia página se queda en la dirección de la sección.
-    expect(await pintarSeccion("campos")).toContain('action="/sistema/componentes/campos#campos"');
+    expect(await pintarSeccion("campos")).toContain('action="/referencia/componentes/campos#campos"');
     const panel = await pintarSeccion("panel-derecho", { panel: "ejemplo" });
     expect(panel).toMatch(/<aside[^>]*data-panel="ejemplo"/);
-    expect(/<a[^>]*data-cierra-panel[^>]*>/.exec(panel)?.[0]).toContain('href="/sistema/componentes/panel-derecho"');
+    expect(/<a[^>]*data-cierra-panel[^>]*>/.exec(panel)?.[0]).toContain('href="/referencia/componentes/panel-derecho"');
     // Una sección que no existe es un 404.
     await expect(pintarSeccion("no-existe")).rejects.toThrow();
   });
@@ -364,12 +366,12 @@ describe("catálogo de componentes", () => {
 
   it("el panel derecho se abre con ?panel=ejemplo y se cierra con un enlace", async () => {
     const cerrado = await pintar();
-    expect(cerrado).toContain('href="/sistema/componentes?panel=ejemplo"');
+    expect(cerrado).toContain('href="/referencia/componentes?panel=ejemplo"');
     expect(cerrado).not.toMatch(/<aside[^>]*data-panel=/);
     const abierto = await pintar({ panel: "ejemplo" });
     expect(abierto).toMatch(/<aside[^>]*data-panel="ejemplo"/);
     const cerrar = /<a[^>]*data-cierra-panel[^>]*>/.exec(abierto)?.[0] ?? "";
-    expect(cerrar).toContain('href="/sistema/componentes"');
+    expect(cerrar).toContain('href="/referencia/componentes"');
     expect(await pintar({ panel: "otro" })).not.toMatch(/<aside[^>]*data-panel=/);
   });
 
@@ -384,7 +386,9 @@ describe("catálogo de componentes", () => {
     expect(enLinea.filter(esMuestra).length).toBeGreaterThan(0);
   });
 
-  it("está enlazado desde /sistema", () => {
-    expect(fuente("sistema/page.tsx")).toContain('<Link href="/sistema/componentes">catálogo de componentes</Link>');
+  it("es una pestaña de Referencia, y /sistema/componentes lleva a ella", async () => {
+    const { SUBSECCIONES_REFERENCIA, REDIRECCIONES_REFERENCIA } = await import("@/lib/secciones-web");
+    expect(SUBSECCIONES_REFERENCIA.map((s) => s.href)).toContain("/referencia/componentes");
+    expect(REDIRECCIONES_REFERENCIA).toContainEqual({ source: "/sistema/componentes/:resto*", destination: "/referencia/componentes/:resto*" });
   });
 });

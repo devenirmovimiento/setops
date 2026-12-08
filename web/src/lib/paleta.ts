@@ -91,7 +91,7 @@ export const GRUPOS_PALETA = {
   },
   cables: {
     nota:
-      "Cables de los esquemas de /cableado: 3:1 sobre papel (tests/cableado.test.ts). Los valores claros son " +
+      "Cables de los esquemas de /referencia/cableado: 3:1 sobre papel (tests/cableado.test.ts). Los valores claros son " +
       "también el respaldo de los SVG de docs/esquemas/.",
     colores: {
       "cable-rojo": { claro: "#c0392b", oscuro: "#f0705f" },

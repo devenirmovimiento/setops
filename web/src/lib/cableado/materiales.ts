@@ -3,7 +3,7 @@
 // (resistencias de un MOSFET, diodo de un motor, contacto de un atomizador por pulso,
 // conector USB), las protecciones y la alimentación de docs/hardware.md («Lista de la compra
 // por caja», «Protecciones», «Alimentación del ESP32»), los cables por color del esquema y el
-// presupuesto de corriente con la fuente recomendada. Sin React: la pintan /cableado y el
+// presupuesto de corriente con la fuente recomendada. Sin React: la pintan /referencia/cableado y el
 // «Armado» de cada estación, y la comprueba tests/armado.test.ts.
 
 import { PIEZAS_CARGA, PIEZAS_SENSOR, piezaConmutador } from "@/lib/componentes/catalogo";

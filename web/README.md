@@ -113,7 +113,7 @@ una; se borra con su vista). La 44 añade a `vistas` la columna `explicaciones` 
 `plegadas`, ver «Vistas») y pliega «Por defecto» solo si no ocultaba nada: una vista que alguien
 ya había editado se queda como estaba.
 
-**Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, enlazada desde «Sistema»). Lo que
+**Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, una pestaña de «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
 **anotaciones del diario** (con sus fotos) y los **cambios de fase que se cancelan** desde
 la web se marcan con la columna `borrada_en` (segundos Unix; migración 25) y dejan de
@@ -230,7 +230,7 @@ token no abre nada más (ni páginas, ni `/api/copia`, ni acciones). El calendar
 también en la URL (`?token=`) porque las aplicaciones de calendario no ponen cabeceras; su
 dirección para copiar está en `/sistema#calendario`. Rutas, acceso, ejemplos
 de respuesta, un sensor `rest` de Home Assistant y un `scrape_config` de Prometheus: [`docs/api-web.md`](../docs/api-web.md).
-**Integraciones** (`/sistema/integraciones`, enlazada desde Sistema) dice si
+**Integraciones** (`/sistema/integraciones`, una pestaña de Sistema) dice si
 `SETOPS_API_TOKEN` está definido (sin enseñarlo) y genera, con la dirección base editable,
 el paquete de Home Assistant con sensores `rest` de cada estación dada de alta (sus medidas,
 cada salida instalada, la conexión, el cultivo y su fase, y en general alertas y tareas), el
@@ -363,7 +363,7 @@ docker run -d --name setops --restart unless-stopped \
 
 Fija siempre una versión en vez de `latest`, para actualizar cuando tú decidas; las
 migraciones de la versión nueva se aplican solas al arrancar. Tras actualizar, la web avisa
-arriba con una línea discreta y enseña lo nuevo en `/sistema/novedades` (ver «Ayuda,
+arriba con una línea discreta y enseña lo nuevo en `/referencia/novedades` (ver «Ayuda,
 glosario y novedades»).
 
 El firmware de una placa nueva (la imagen completa, `setops-firmware-X.Y.Z-completo.bin`)
@@ -385,7 +385,7 @@ mira otro repositorio (una copia propia).
 
 Con una versión de la web mayor que la instalada, arriba sale «Hay una versión nueva de
 setops (X.Y.Z)» con «Ver» y «Ahora no» (no vuelve a salir hasta la siguiente), y la sección
-**Versión** de `/sistema` (`#version`) enseña sus novedades (las notas de la release),
+pestaña **Versión** de Sistema (`/sistema/version`) enseña sus novedades (las notas de la release),
 «Comprobar ahora» y, según la instalación, el botón de actualizar (con el actualizador) o
 cómo hacerlo a mano:
 
@@ -619,7 +619,7 @@ SVG. Cada token semántico es un alias; cambiar la identidad es cambiar a qué a
 **Fuera de `variables.css` no se escriben** colores, sombras, `z-index`, pesos,
 interlineados ni familias, ni se usa un tono crudo: `tests/paleta.test.ts` lo comprueba en
 todas las hojas. Todos los tokens se enseñan en «Fundamentos» del catálogo
-(`/sistema/componentes/fundamentos`), los colores en los dos temas; `tests/catalogo.test.ts`
+(`/referencia/componentes/fundamentos`), los colores en los dos temas; `tests/catalogo.test.ts`
 falla si falta alguno.
 
 **Identidad.** La web lleva la dirección «cuaderno de campo» con la letra del «instrumento de
@@ -701,6 +701,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Chip` (`chip.tsx`) | `.chip`, `.chip-info` / `-exito` / `-aviso` / `-peligro` / `-neutro` | Un estado en una píldora, siempre con texto además del color, con el mismo vocabulario de tonos que `Aviso` más `neutro` (el tipo es `TonoChip`, en `tono.ts`). Lo envuelven la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». El tono va en `data-tono`. |
 | `Tarjeta`, `CabeceraTarjeta` (`tarjeta.tsx`) | `.tarjeta`, `.tarjeta-cabecera`, `.tarjeta-acciones`, `.tarjeta-pie`; `.tarjeta-enlace`, `-caducada`, `-destacada`, `-aviso` | La única caja de papel: cabecera opcional (`titulo` con su `nivel`, lo que va `junto` y sus `acciones`), contenido y `pie`. Con `href`, la tarjeta entera lleva al enlace del título (lo demás que se pulsa queda por encima). `variante`: `caducada` (último estado conocido de algo que no responde), `destacada` (lo que está en curso) y `aviso` (lo que pide atención: borde completo del tono, no lateral). `CabeceraTarjeta` es la cabecera sola. Los marcos que no son tarjeta (gráfica, tabla, foto, nodo del flujo) comparten la caja de papel en `tarjetas.css`. |
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
+| `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
 | `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. |
 | `MenuAcciones`, `BotonBorrar` (`menu-acciones.tsx`) | `.menu-acciones`, `.menu-acciones-lista`, `.boton-borrar` | Las acciones de una tarjeta o fila (posponer, borrar, cancelar) tras «⋯», un `Plegable` que se abre sin JavaScript, en vez de varios enlaces sueltos. `BotonBorrar` es el único «Borrar» de lo que va a la papelera (un formulario con su `Boton` discreto, `data-borrar`); lo irreversible sigue con `BotonConfirmar`, cuyo «Borrar…» tiene el mismo aspecto (discreto y del color de peligro). |
@@ -727,7 +728,7 @@ si no caben; con `fila-extremos`, `fila-continua` y `alinear-base`), `rejilla` y
 huecos `hueco-1` a `hueco-6` de la escala de espacios. Se combinan en el marcado
 (`className="lista-limpia pila hueco-2"`) en vez de repetir `display: grid; gap: …` o
 `list-style: none; padding: 0` en una regla con nombre propio; la regla de un componente
-pone solo lo suyo. Se enseñan en el catálogo (`/sistema/componentes/composicion`).
+pone solo lo suyo. Se enseñan en el catálogo (`/referencia/componentes/composicion`).
 
 Los formularios que editan algo guardado en la estación (consignas y ajustes de la
 instalación) comparten `useBaseEditable` (`src/app/componentes/usar-base-editable.ts`): lo
@@ -735,7 +736,7 @@ que confirma la estación pasa a ser la base, y si cambia por otro lado sin nada
 editar, el formulario se pone al día. Su lógica, sin React, está en `ponerAlDia`, con tests
 en `tests/componentes-compartidos.test.ts`.
 
-**Catálogo de componentes** (`/sistema/componentes`, enlazado desde «Sistema»): una página
+**Catálogo de componentes** (`/referencia/componentes`, una pestaña de «Referencia»): una página
 que enseña cada pieza compartida con sus variantes y con datos de ejemplo fijos (nada de la
 hora actual ni de la base, para que una captura salga siempre igual). Empieza por
 **Fundamentos**: todos los tokens de `variables.css` (los colores en claro y en oscuro, uno al
@@ -749,8 +750,8 @@ el indicador de franja) y `EstadoActuador` en todos sus estados, `MedidaResumen`
 confirmación (`DialogoConfirmar`), gráficas, etiquetas, etc. Es la referencia antes de hacer
 una pantalla, y **lo nuevo que sea reutilizable se añade ahí**.
 
-Cada sección vive en su archivo, `src/app/sistema/componentes/piezas/<id>.tsx`, con su ancla
-(`/sistema/componentes#<id>`) y su propia dirección (`/sistema/componentes/<id>`, solo esa
+Cada sección vive en su archivo, `src/app/referencia/componentes/piezas/<id>.tsx`, con su ancla
+(`/referencia/componentes#<id>`) y su propia dirección (`/referencia/componentes/<id>`, solo esa
 sección: para mirarla o capturarla). Una nueva lleva su entrada en `secciones.ts`, su archivo
 en `piezas/` y su línea en `piezas/index.ts`; los datos de ejemplo que comparten varias
 secciones están en `datos.ts`. `tests/catalogo.test.ts` falla si un componente de
@@ -868,7 +869,7 @@ su estación. Después, Recetas y Especies se juntaron en una sola pestaña, «E
 (`/recetas`; `/especies` redirige a ella con su ancla). «Todas» (`/estaciones`) solo sale en la barra sin ninguna estación (para dar
 de alta la primera) o con `ESTACIONES_SIN_TODAS` (5) o más; con menos, cada caja ya tiene
 su entrada y la página sigue existiendo (la enlazan el contador de alertas y otras).
-| **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`) y Sistema (`/sistema`, `/cableado`, `/sistema/integraciones`, `/sistema/componentes`, `/sistema/papelera`, `/sistema/ayuda`, `/sistema/novedades`) | Los insumos y la lista de la compra, los informes semanales y lo del sistema: altas, canales de alerta, copias y montaje |
+| **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`), Sistema (`/sistema`, `/sistema/vistas`, `/sistema/integraciones`, `/sistema/version`, `/sistema/papelera`) y Referencia (`/referencia/ayuda`, `/referencia/novedades`, `/referencia/cableado`, `/referencia/componentes`) | Los insumos y la lista de la compra, los informes semanales, los ajustes de la web (altas, canales de alerta, copias, versión) y lo que se consulta (ayuda, novedades, montaje y el catálogo) |
 
 **Orden propio.** Cada dispositivo puede reordenar la barra **arrastrando** las entradas
 (dentro de su grupo o a otro) y los títulos de los grupos; con el teclado, Alt+Mayús+↑/↓ con
@@ -895,7 +896,8 @@ ninguna.
 | Todos (`/cultivos/todos`, con la comparación), Diario de todos (`/cultivos/diario`), Flujo de fases (`/flujo`), Especies y recetas (`/recetas`) y Etiquetas (`/cultivos/etiquetas`) | Las pestañas de Cultivos (y los atajos, la búsqueda y los enlaces de otras páginas) | Cultivos |
 | Estaciones (`/estaciones`), con menos de cinco | El contador de alertas, las migas y los enlaces de otras páginas | Ninguna (con «Todas» en la barra, «Todas») |
 | Etiqueta de una caja (`/estaciones/<id>/etiqueta`) | La subsección «Mantenimiento» de la estación | La estación |
-| Integraciones, componentes, papelera, ayuda y novedades (`/sistema/…`) | Sistema (la ayuda, también cada «?»; las novedades, el aviso tras actualizar) | Sistema |
+| Vistas, integraciones, versión y papelera (`/sistema/…`) | Las pestañas de Sistema (la versión, también el aviso de versión nueva) | Sistema |
+| Ayuda, novedades, cableado y componentes (`/referencia/…`) | Las pestañas de Referencia (la ayuda, también cada «?» y la tecla `G` `Y`; las novedades, el aviso tras actualizar) | Referencia |
 | Buscar (`/buscar`) | «Buscar» sin JavaScript y «Ver todos los resultados» de la paleta (abajo) | Ninguna |
 | Acciones rápidas (`/rapido`) | El botón de acción del móvil («Acciones rápidas», abajo) | Ninguna |
 | Vista de pared (`/pared`) | «Vista de pared» en el panel de inicio; se pinta sin barra («Vista de pared», abajo) | Ninguna |
@@ -1004,7 +1006,7 @@ sus ajustes de la instalación), empezar un cultivo (alguno, en curso o cerrado)
 canal de alertas, programar las copias de seguridad y poner contraseña de acceso (los tres
 según el entorno; llevan a su apartado de `/sistema`). No pregunta a ninguna estación. Se
 descarta con un botón (para toda la web: queda en `ajustes_web`, `primeros_pasos_descartados`)
-y se vuelve a enseñar desde `/sistema/ayuda`; desaparece sola cuando están todos hechos.
+y se vuelve a enseñar desde `/referencia/ayuda`; desaparece sola cuando están todos hechos.
 
 **Panel derecho** (`src/app/componentes/panel-derecho.tsx`): un panel pegado a la derecha,
 encima del contenido, para hacer algo sin salir de la pantalla en la que se está. Lo abre
@@ -1097,10 +1099,10 @@ los atajos marcan con `aria-busy` (y borde discontinuo) el botón que se está e
   un `<summary>`: junto a ellos. Un término nuevo se añade al glosario y se usa con su clave
   (`<AyudaTermino clave="vpd" />`); `tests/glosario.test.ts` comprueba que cada clave usada
   existe. La ayuda larga de cada sección no sale en la subsección del día a día.
-- **`/sistema/ayuda`**: el glosario entero, en orden alfabético y con un ancla por término
-  (`/sistema/ayuda#vpd`, a donde lleva cada «?»), «Cómo se hace», el enlace a
+- **`/referencia/ayuda`**: el glosario entero, en orden alfabético y con un ancla por término
+  (`/referencia/ayuda#vpd`, a donde lleva cada «?»), «Cómo se hace», el enlace a
   `docs/problemas.md` y, si se descartaron, el botón para volver a enseñar los primeros pasos.
-- **`/sistema/novedades`** (`src/lib/novedades.ts`): las tres últimas entradas de la web en
+- **`/referencia/novedades`** (`src/lib/novedades.ts`): las tres últimas entradas de la web en
   `CHANGELOG.md` hasta la versión instalada (la de `web/package.json`), empezando por lo «Sin
   publicar» que ya trae; lo del firmware no sale. El archivo se busca en la carpeta de la
   web, en la de arriba o donde diga `SETOPS_CHANGELOG`; la imagen que construye
@@ -1148,12 +1150,18 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 | Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna y actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion` —plegada—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`; arriba `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; debajo, plegados, `#piezas` —el formulario para cambiar la composición—, `#cambios`, `#correccion`, `#consumo`, `#esquema`, `#placa` —chip, red, diagnóstico y pines— y `#salud`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
-| Sistema (`/sistema`) | **Ajustes** | Integraciones, Papelera, Vistas, Cableado, Novedades, Ayuda y Componentes |
+| Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
+| Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Cableado y Componentes. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
 | Estaciones (`/estaciones`) | Por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
 
 Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_ESTACION` y
 `SECCIONES_CULTIVO`, con `PAGINAS_ESTACION`/`PAGINAS_CULTIVO` y `pestanasEstacion`/
-`pestanasCultivo`); las de Cultivos y Sistema, de `src/lib/secciones-web.ts`.
+`pestanasCultivo`); las de Cultivos, Sistema y Referencia, de `src/lib/secciones-web.ts`.
+Las dos páginas de ajustes largas, Sistema › Ajustes y la Configuración de una estación, llevan
+índice lateral (`ConIndice`, `componentes/indice-lateral.tsx`): fijo a la izquierda en
+escritorio, con un enlace al ancla de cada grupo y el que se está viendo marcado; en el móvil
+no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, un acordeón con el
+primero abierto. En escritorio ningún grupo pasa de dos pantallas.
 `tests/secciones.test.ts` pinta cada subsección de una estación y de un cultivo con los
 cargadores caros vigilados (`ajustesDelPanel`, `placaDeLaEstacion`, `listarPerfiles`, `climaCultivoEnCache`…):
 la del día a día no llama a ninguno, y cada uno solo se llama en su subsección.
@@ -1730,12 +1738,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   panel derecho lo recibe al abrirse y lo devuelve al botón que lo abrió (`FocoPanel`). La
   **auditoría automática** (axe-core y reglas propias en `tests/e2e/auditoria.ts`) corre
   con `npm run test:e2e`; qué se comprueba y qué limitaciones se conocen está en la
-  declaración de `/sistema/ayuda#accesibilidad`.
+  declaración de `/referencia/ayuda#accesibilidad`.
 - **Atajos de teclado** (`src/lib/atajos.ts`, la única lista; `componentes/atajos-teclado.tsx`
   los escucha): `G` y luego otra tecla para ir a las secciones (`G` `C` Cultivos, `G` `T`
   Tareas…), `B` buscar, `N` anotar (en el cultivo que se está viendo, por `/rapido`), `T`
   apuntar una tarea, `M` cambiar de modo, `P` plegar la barra y `?` la hoja con todos (la
-  misma tabla sale en `/sistema/ayuda#atajos`). Teclas sueltas sin Ctrl, Alt ni ⌘ (ni `/`
+  misma tabla sale en `/referencia/ayuda#atajos`). Teclas sueltas sin Ctrl, Alt ni ⌘ (ni `/`
   ni `'`, que son de Firefox); no actúan con el foco en un campo, con un modal abierto ni si
   otro componente ya usó la tecla. Se apagan por dispositivo en `/sistema#atajos` (cookie
   `setops_atajos=no`, con las mismas opciones que la del tema); apagados, el layout no
@@ -3257,7 +3265,7 @@ estación»); no tiene pestaña ni entrada propia en la barra.
   su configuración (abajo). **Salud**: cómo ha ido en los últimos 30 días (más abajo).
 
 **El esquema de cada estación** (`/estaciones/<id>/composicion#esquema`). Lo dibuja el mismo generador que
-`/cableado` (`src/lib/cableado/`), pero no de una variante sino de la configuración de la
+`/referencia/cableado` (`src/lib/cableado/`), pero no de una variante sino de la configuración de la
 estación, que `src/lib/esquema-placa.ts` saca de su ficha: las salidas instaladas, cada una
 en su pin y con lo que dice su `conmutador` (`montajeDe` en `datos.ts`): un MOSFET, un módulo
 de relé (IN, VCC, GND, NO y COM, con la nota de «nivel alto = encendido» si es activo a nivel
@@ -3294,7 +3302,7 @@ flotador y la sonda del sustrato si los lleva. Lo que la caja no tiene no se dib
   sus colores de respaldo, así que se ve igual fuera de la web.
 - Sin la ficha (firmware anterior al 0.19.0) se dibuja con lo que da el estado y se dice
   qué se supone (pines de fábrica, sin PWM); sin ficha ni estado no se dibuja nada
-  inventado y se enlaza a `/cableado`.
+  inventado y se enlaza a `/referencia/cableado`.
 - El nombre de la estación y lo que llega de la placa se escapan antes de entrar en el SVG
   (`escapar` en `svg.ts`). Tests: `tests/esquema-placa.test.ts`.
 
@@ -3353,7 +3361,7 @@ actuales; tras reiniciar la web solo queda lo de su alta, y también se dice.
 
 ## Cableado
 
-La página **Cableado** (`/cableado`) muestra el esquema de conexión de una caja —ESP32,
+La página **Cableado** (`/referencia/cableado`) muestra el esquema de conexión de una caja —ESP32,
 sensores, un MOSFET por salida, cargas y la fuente de 5 V con su fusible y su
 condensador— y la tabla de cables, en cinco variantes que se eligen con `?variante=`:
 `base` (sin calentador), `con-calentador`, `atomizador-por-pulso`, `sensor-deposito`
@@ -3367,7 +3375,7 @@ Todo sale de `src/lib/cableado/datos.ts`, donde los GPIO se escriben una sola ve
 generador dibuja una **configuración** (`Configuracion`: salidas instaladas con su
 polaridad y su PWM, opcionales y pines; `esquemaDe`, `esquemaSvgDe`, `tablaDe`) y cada
 variante es una configuración concreta (`configuracionDe`), así que el dibujo no está
-duplicado entre `/cableado` y las fichas.
+duplicado entre `/referencia/cableado` y las fichas.
 `svg.ts` dibuja el esquema (SVG sin dependencias, con los colores de `estilos/variables.css`),
 `tabla.ts` saca la tabla y `npm run esquemas` escribe los mismos esquemas en
 `docs/esquemas/` (tres SVG y `conexiones.md`), que se versionan. Tras cambiar los datos,
@@ -3557,7 +3565,7 @@ con datos de `lecturas_hora`), la exportación CSV (cabecera, columnas y una fil
 la caja ampliada (caja1: actividad, franjas, consumo, columnas del CSV y cambios de la
 composición de sus salidas añadidas),
 `GET /api/copia` (empieza por la firma `SQLite format 3`), la cookie de tema (`data-tema` en
-`<html>`), `/cableado`, `GET /api/v1/estaciones` y los eventos sembrados.
+`<html>`), `/referencia/cableado`, `GET /api/v1/estaciones` y los eventos sembrados.
 `tests/e2e/recorridos.e2e.ts` siembra igual y recorre las pantallas de las olas 12 a 17 con
 esos datos: la línea de vida del cultivo en su segunda vuelta, `/tareas` por urgencia,
 `/inventario` con el insumo bajo mínimos en la lista de la compra, `/reglas` y los disparos
@@ -3605,7 +3613,7 @@ lleva `minmax(0, 1fr)` o `flex-wrap: wrap`.
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
 guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 208: cada sección
-del catálogo (`/sistema/componentes/<id>`, solo el contenido, sin la barra) en claro y en
+del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra) en claro y en
 oscuro a 1440 y a 390 px, y nueve pantallas en claro a 390, 1440, 1920 y 2560 px (inicio,
 una estación en Ahora, Configuración y Placa y composición, un cultivo, Cultivos, Gráficas,
 Tareas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
@@ -3725,8 +3733,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/relleno-historial.ts` | Relleno de los huecos del histórico con el historial que guarda la estación (`/api/historial`) |
 | `src/lib/arranques.ts` | Eventos de los arranques de la placa que la web no había anotado (`/api/registro`) |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar, retención (`SETOPS_RETENCION_DIAS`) y purga diaria de la papelera |
-| `src/lib/glosario.ts`, `src/lib/primeros-pasos.ts`, `src/lib/novedades.ts`, `src/app/sistema/ayuda/`, `src/app/sistema/novedades/` | Ayuda: el glosario y «cómo se hace» (una sola fuente para el «?» y `/sistema/ayuda`), los primeros pasos de la portada y las novedades del CHANGELOG con su aviso tras actualizar |
-| `src/lib/version-disponible.ts`, `src/lib/firmware-release.ts`, `src/lib/actualizacion-web.ts`, `src/app/sistema/seccion-version.tsx`, `src/app/sistema/acciones-version.ts`, `src/app/componentes/aviso-version.tsx`, `src/app/componentes/version-web.tsx` | Versiones nuevas: la comprobación diaria en GitHub (`SETOPS_BUSCAR_VERSIONES`), su aviso, la sección «Versión» de `/sistema`, la descarga verificada del firmware de la release y la petición al actualizador con la copia previa |
+| `src/lib/glosario.ts`, `src/lib/primeros-pasos.ts`, `src/lib/novedades.ts`, `src/app/referencia/ayuda/`, `src/app/referencia/novedades/` | Ayuda: el glosario y «cómo se hace» (una sola fuente para el «?» y `/referencia/ayuda`), los primeros pasos de la portada y las novedades del CHANGELOG con su aviso tras actualizar |
+| `src/lib/version-disponible.ts`, `src/lib/firmware-release.ts`, `src/lib/actualizacion-web.ts`, `src/app/sistema/seccion-version.tsx`, `src/app/sistema/acciones-version.ts`, `src/app/componentes/aviso-version.tsx`, `src/app/componentes/version-web.tsx` | Versiones nuevas: la comprobación diaria en GitHub (`SETOPS_BUSCAR_VERSIONES`), su aviso, la pestaña «Versión» de Sistema (`src/app/sistema/version/`), la descarga verificada del firmware de la release y la petición al actualizador con la copia previa |
 | `../actualizador/`, `../instalacion/`, `../instalar.sh`, `../scripts/actualizar.sh`, `docker/restaurar.sh` | Actualizador (Node sin dependencias + Compose), instalación de referencia, instalador, actualización de un clon con Node, y la restauración de la copia dentro de la imagen (`setops-restaurar`) |
 | `src/lib/papelera.ts`, `src/app/sistema/papelera/` | Papelera: lo borrado que se puede recuperar (tareas, anotaciones y cambios de fase cancelados), recuperarlo, borrarlo del todo y purgarlo a los 30 días |
 | `src/lib/aviso-temporal.ts`, `src/lib/aviso-servidor.ts` | El aviso temporal que deja una acción («Tarea borrada. Deshacer»): su cookie y cómo ponerlo |
@@ -3782,7 +3790,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/lib/fotos.ts`, `src/lib/fotos-formato.ts`, `src/app/componentes/campo-fotos.tsx`, `src/app/cultivos/fotos/[id]/` | Fotos de las anotaciones del diario: validación y guardado en la tabla `fotos`, reconocimiento del formato por el contenido, reducción y miniaturas en el navegador y la ruta que las sirve |
 | `src/lib/diario.ts`, `src/lib/diario-filtro.ts`, `src/app/componentes/galeria-diario.tsx`, `comparar-fotos.tsx`, `filtro-diario.tsx`, `campo-etiquetas.tsx`, `src/app/cultivos/diario/` | Diario como algo que se busca y se mira: filtro en la URL y búsqueda, etiquetas, galería con visor y evolución, comparación de dos fotos, clima en el momento de cada foto y el diario de todos los cultivos |
-| `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/componentes/navegacion.tsx`, `migas.tsx` | La barra lateral: sus grupos, cuál es la actual y el orden propio arrastrable; la página «Sistema» y las migas |
+| `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/referencia/`, `src/app/componentes/navegacion.tsx`, `migas.tsx` | La barra lateral: sus grupos, cuál es la actual y el orden propio arrastrable; las páginas de «Sistema» y de «Referencia» y las migas |
 | `src/app/componentes/cabecera-seccion.tsx`, `teclas-pestanas.tsx`, `src/lib/secciones-web.ts` | La cabecera pegada de cada sección con las pestañas de sus subsecciones y las flechas ← → |
 | `src/app/componentes/enlace.tsx`, `espera-navegacion.tsx`, `esqueleto.tsx`, `boton-conmutador.tsx` | Señales de espera: el `Link` propio, el esqueleto al navegar y el botón de los conmutadores |
 | `src/lib/secciones-estacion.ts`, `src/lib/secciones-cultivo.ts` | Listas únicas de las subsecciones y secciones de una estación y de un cultivo: grupo, subsección, orden y pestañas |

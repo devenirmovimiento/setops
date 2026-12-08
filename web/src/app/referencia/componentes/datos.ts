@@ -4,7 +4,7 @@
 import type { PuntoHistorico } from "@/lib/historico";
 
 /** La dirección del catálogo entero; cada sección tiene además la suya, `${RUTA_CATALOGO}/<id>`. */
-export const RUTA_CATALOGO = "/sistema/componentes";
+export const RUTA_CATALOGO = "/referencia/componentes";
 
 export const ZONA = "Europe/Madrid";
 

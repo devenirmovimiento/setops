@@ -78,6 +78,7 @@
 @import "./estilos/componentes/ayuda.css" layer(componentes);
 @import "./estilos/componentes/composicion.css" layer(componentes);
 @import "./estilos/componentes/plegables.css" layer(componentes);
+@import "./estilos/componentes/indice-lateral.css" layer(componentes);
 @import "./estilos/componentes/demo.css" layer(componentes);
 @import "./estilos/componentes/vistas.css" layer(componentes);
 @import "./estilos/componentes/portada.css" layer(componentes);

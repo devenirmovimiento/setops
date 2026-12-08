@@ -1,6 +1,6 @@
 "use server";
 
-// Acciones de la sección «Versión» de /sistema (src/app/sistema/seccion-version.tsx):
+// Acciones de la pestaña «Versión» de Sistema (src/app/sistema/seccion-version.tsx):
 // comprobar ahora si hay versión nueva, cerrar su aviso, bajar el firmware de la release y,
 // con actualizador, actualizar la web o volver a la anterior. Todas piden sesión.
 
@@ -24,7 +24,7 @@ export async function comprobarVersionesAhora(): Promise<ResultadoVersion> {
     return { ok: false, mensaje: "La comprobación de versiones está apagada (SETOPS_BUSCAR_VERSIONES=no)." };
   }
   const v = await buscarVersiones();
-  revalidatePath("/sistema");
+  revalidatePath("/sistema/version");
   revalidatePath("/", "layout");
   if (v.error) return { ok: false, mensaje: `No se ha podido comprobar: ${v.error}` };
   return {
@@ -47,7 +47,7 @@ export async function descargarFirmwareDeRelease(): Promise<ResultadoVersion> {
   const firmware = leerVersionDisponible().firmware;
   if (!firmware) return { ok: false, mensaje: "No se sabe de ningún firmware publicado: comprueba antes si hay versiones." };
   const r = await descargarFirmware(firmware.version);
-  revalidatePath("/sistema");
+  revalidatePath("/sistema/version");
   return r;
 }
 
@@ -62,5 +62,5 @@ export async function volverAVersionAnterior(datos: FormData): Promise<void> {
   await exigirSesion();
   const r = await pedirVuelta(datos.get("restaurar") === "si");
   await ponerAviso({ texto: r.mensaje, error: !r.ok });
-  revalidatePath("/sistema");
+  revalidatePath("/sistema/version");
 }

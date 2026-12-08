@@ -1,5 +1,5 @@
 // La configuración de caja de una estación dada de alta, para «Partir de mi estación» en
-// /cableado y para su «Armado» (/estaciones/<id>/composicion/armado): su composición y sus
+// /referencia/cableado y para su «Armado» (/estaciones/<id>/composicion/armado): su composición y sus
 // ajustes, de la misma caché de un minuto que la subsección «Placa y composición»
 // (src/lib/ajustes-en-cache.ts), y las piezas que la web tiene apuntadas. Solo en el servidor.
 

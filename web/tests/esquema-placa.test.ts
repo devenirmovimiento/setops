@@ -316,7 +316,7 @@ describe("SVG con estado y marcas", () => {
       expect(svg.split(`data-cable="${c.etiqueta}" `).length - 1, c.etiqueta).toBe(2);
     });
     for (const c of e.componentes) expect(svg, c.id).toContain(`<g data-componente="${c.id}" data-tipo="${c.tipo}" data-texto="${c.nombre}`);
-    // Sin marcas (docs/esquemas/ y /cableado), nada de eso.
+    // Sin marcas (docs/esquemas/ y /referencia/cableado), nada de eso.
     expect(esquemaSvgDe(e, OPCIONES)).not.toMatch(/data-(?:cable|de|a|texto|componente|tipo|resaltado)=|:target| id="esq-c/);
   });
 
@@ -776,12 +776,12 @@ describe("la ficha y el archivo SVG contra el simulador", () => {
     }
     expect(filas.map((f) => f[1])).toEqual(expect.arrayContaining(["IN-V", "NO-V", "COM-V", "VCC-V", "NIV", "G-A"]));
     expect(filas.map((f) => f[1]).filter((c) => /-C$/.test(c))).toEqual([]);
-    // Sin discrepancias ni supuestos; con los enlaces al archivo y a /cableado.
+    // Sin discrepancias ni supuestos; con los enlaces al archivo y a /referencia/cableado.
     expect(html).not.toContain("data-discrepancias");
     expect(html).not.toContain("data-supuestos");
     expect(bloque(html)).toContain(`href="/placas/${estacion.id}/esquema.svg?descargar=1" download=""`);
     expect(bloque(html)).toContain(`href="/placas/${estacion.id}/esquema.svg"`);
-    expect(bloque(html)).toContain('href="/cableado"');
+    expect(bloque(html)).toContain('href="/referencia/cableado"');
     expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toContain("esquema");
   });
 
@@ -846,9 +846,9 @@ describe("la ficha y el archivo SVG contra el simulador", () => {
     expect((await archivo("", "abc")).status).toBe(404);
   });
 
-  it("/cableado sigue siendo la referencia genérica y enlaza a las fichas", async () => {
+  it("/referencia/cableado sigue siendo la referencia genérica y enlaza a las fichas", async () => {
     await arrancar();
-    const { default: Cableado } = await import("@/app/cableado/page");
+    const { default: Cableado } = await import("@/app/referencia/cableado/page");
     const html = renderToStaticMarkup(createElement("div", null, (await Cableado({ searchParams: Promise.resolve({}) })) as ReactNode));
     expect(html).toMatch(new RegExp(`data-esquemas-de-estaciones[^>]*>.*?<a href="/estaciones/${estacion.id}/composicion#esquema">caja1</a>`));
     expect(html).toContain('aria-labelledby="esquema-base-titulo esquema-base-desc"');

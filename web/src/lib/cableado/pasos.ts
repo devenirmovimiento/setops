@@ -3,7 +3,7 @@
 // común, sensores, cada salida según lo que la conmuta, protecciones, flashear y declarar la
 // composición en la placa, y la prueba de cada salida (con lo que calienta o moja
 // desconectado al principio). Cada paso dice qué cables del esquema se ponen en él, por su
-// código. Sin React: lo pintan /cableado y el «Armado» de cada estación.
+// código. Sin React: lo pintan /referencia/cableado y el «Armado» de cada estación.
 
 import { NOMBRES_FUNCION } from "@/lib/api-estacion/tipos";
 import { PINES_FABRICA, pruebaMaximaFuncion_s } from "@/lib/api-estacion/composicion";

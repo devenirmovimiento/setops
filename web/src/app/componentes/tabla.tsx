@@ -11,7 +11,7 @@
 //   `url`, es una tabla quieta: mismas columnas y mismo aspecto, sin controles.
 //
 // Sin hooks ni "use client". Sus clases están en src/app/estilos/componentes/tablas.css y
-// se enseña en /sistema/componentes.
+// se enseña en /referencia/componentes.
 
 import type { ReactNode } from "react";
 import {

@@ -4,7 +4,7 @@
 
 import { TEXTO_LEYENDA_DEMO } from "@/lib/demo";
 
-/** `ejemplo`: la del catálogo (/sistema/componentes), sin pegarse arriba y con otro nombre. */
+/** `ejemplo`: la del catálogo (/referencia/componentes), sin pegarse arriba y con otro nombre. */
 export function LeyendaDemo({ ejemplo = false }: { ejemplo?: boolean }) {
   return (
     // Un <aside> con nombre: es un punto de referencia, y lo que lleva no queda fuera de ninguno.

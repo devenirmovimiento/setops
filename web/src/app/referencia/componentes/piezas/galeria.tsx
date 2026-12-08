@@ -36,7 +36,7 @@ const FOTOS_EJEMPLO: FotoVista[] = (
   clima: "88 % de humedad · 21,5 °C · 720 ppm de CO₂",
   climaAproximado: dia === 5,
   anotacion: "#galeria",
-  comparar: "/sistema/componentes#galeria",
+  comparar: "/referencia/componentes#galeria",
   elegida: i > 0,
 }));
 
@@ -61,7 +61,7 @@ export function CatalogoGaleria() {
         ]}
       />
       <h3>Dos fotos comparadas</h3>
-      <CompararFotos a={FOTOS_EJEMPLO[1]} b={FOTOS_EJEMPLO[2]} quitar="/sistema/componentes#galeria" />
+      <CompararFotos a={FOTOS_EJEMPLO[1]} b={FOTOS_EJEMPLO[2]} quitar="/referencia/componentes#galeria" />
       <h3>Campo de etiquetas y etiquetas de una anotación</h3>
       <CampoEtiquetas id="ej-etiquetas" usadas={["primordios", "riego", "contaminación"]} valorInicial="primordios, " />
       <EtiquetasAnotacion etiquetas={["primordios", "riego"]} />

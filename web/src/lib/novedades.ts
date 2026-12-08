@@ -1,4 +1,4 @@
-// Novedades de la web (/sistema/novedades): las últimas entradas de CHANGELOG.md que tocan a
+// Novedades de la web (/referencia/novedades): las últimas entradas de CHANGELOG.md que tocan a
 // la web de la versión instalada, y el aviso discreto tras una actualización.
 //
 // CHANGELOG.md está en la raíz del repositorio: se lee de la carpeta de la web o de la de

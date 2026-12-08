@@ -111,7 +111,7 @@ describe("sin desbordes horizontales a 390 px", () => {
       "/rapido?accion=anotar",
       "/rapido?accion=compra",
       "/buscar?q=girgola",
-      "/cableado?preajuste=con-reles-ky019",
+      "/referencia/cableado?preajuste=con-reles-ky019",
       "/estaciones",
       "/pared",
       // Los paneles derechos que se abren por la URL.
@@ -139,7 +139,7 @@ describe("sin desbordes horizontales a 390 px", () => {
     }
     // Que el recorrido no se quede corto: la barra, las subsecciones de una caja y las de Sistema.
     expect(vistas).toContain(`/estaciones/${estacion}/mantenimiento`);
-    expect(vistas).toContain("/sistema/novedades");
+    expect(vistas).toContain("/referencia/novedades");
     expect(vistas).toContain("/flujo");
     expect(vistas.size).toBeGreaterThan(50);
     expect(informe.join("\n"), "páginas que desbordan en horizontal").toBe("");

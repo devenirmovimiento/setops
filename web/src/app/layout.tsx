@@ -181,7 +181,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <main id="contenido" tabIndex={-1}>
           <EsperaNavegacion />
           {/* Tras una actualización de la web, una línea con sus novedades (src/lib/novedades.ts). */}
-          {dentro && !demo && ruta !== "/sistema/novedades" ? <AvisoNovedades /> : null}
+          {dentro && !demo && ruta !== "/referencia/novedades" ? <AvisoNovedades /> : null}
           {/* Una versión nueva publicada (src/lib/version-disponible.ts); nunca con la comprobación apagada. */}
           {dentro && !demo && ruta !== "/sistema" ? <AvisoVersion /> : null}
           {/* Al pasar de una pestaña a otra (enlaces con `transitionTypes={["pestana"]}`), la
