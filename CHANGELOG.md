@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **«Ahora» de una estación con la caja dibujada.** Las medidas llevan su minigráfica de
+  la última hora, y debajo va un esquema de la caja generado de su composición (las salidas que
+  tiene y de qué función, sus sensores y el depósito): cada salida en su sitio, iluminada o
+  animada según su estado real y con su motivo al tocarla o enfocarla; al lado, la pausa, el
+  depósito, la luz y el cultivo en curso con un enlace a donde se hace cada cosa. Lo que dice el
+  dibujo está también en texto (su pie y la lista de salidas), sin JavaScript. El mismo esquema,
+  en estático, encabeza las salidas de «Placa y composición». No añade ninguna forma de encender
+  una salida.
 - (web) **Configuración y Sistema con índice lateral, y un grupo «Referencia».** Sistema ›
   Ajustes y la Configuración de una estación llevan un índice fijo a la izquierda en escritorio,
   con un enlace a cada grupo y el que se está viendo marcado; en el móvil, cada grupo es un

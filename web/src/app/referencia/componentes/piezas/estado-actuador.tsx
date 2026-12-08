@@ -1,5 +1,7 @@
 import type { EstadoActuador as DatosActuador, FuncionSalida, MotivoActuador } from "@/lib/api-estacion/tipos";
 import { EstadoActuador } from "@/app/componentes/estado-actuador";
+import { EsquemaCaja } from "@/app/componentes/esquema-caja";
+import { esquemaDeEstado, esquemaDePlaca } from "@/lib/esquema-caja";
 import { contextoDe } from "@/lib/explicacion";
 import { Ejemplo, Pieza } from "../pieza";
 import { CONSIGNAS, ESTADO } from "./estado-estacion";
@@ -39,6 +41,17 @@ export function CatalogoEstadoActuador() {
   const contexto = contextoDe(ESTADO, CONSIGNAS);
   const pausa = contextoDe({ ...ESTADO, pausa: { activa: true, restante_s: 600 } }, CONSIGNAS);
   const prueba = contextoDe({ ...ESTADO, prueba: { activa: true, actuador: "ventilador", restante_s: 4 } }, CONSIGNAS);
+  // Una caja con ocho salidas, para ver cada función en el esquema.
+  const ocho = {
+    ...ESTADO,
+    sensores: { ...ESTADO.sensores, deposito: { instalado: true, ok: true } },
+    actuadores: {
+      ...ESTADO.actuadores,
+      atomizador_b: salida(false, "reposo"),
+      calentador: salida(true, "bajo_consigna"),
+      ...Object.fromEntries(FUNCIONES.map(({ id, a }) => [id, a])),
+    },
+  } as typeof ESTADO;
   const ctx = (a: DatosActuador) => (a.motivo === "pausa" ? pausa : a.motivo === "prueba" ? prueba : contexto);
   return (
     <Pieza
@@ -50,7 +63,9 @@ export function CatalogoEstadoActuador() {
           pausado, ◆ en prueba) y el motivo breve; la frase entera de qué hace y por qué, al desplegarlo. En{" "}
           <code>forma=&quot;fila&quot;</code> va en la lista de salidas; en <code>forma=&quot;punto&quot;</code>, en línea
           (la vista de pared), y con <code>rotulo=&quot;estado&quot;</code> en una tabla que ya la nombra (placa,
-          prueba de salidas).
+          prueba de salidas). <code>EsquemaCaja</code> (<code>esquema-caja.tsx</code>) dibuja la caja entera con sus
+          salidas, generada de su composición (<code>src/lib/esquema-caja.ts</code>): en vivo en «Ahora», cada pieza
+          en su estado y con su motivo al enfocarla; en estático en «Placa y composición».
         </>
       }
     >
@@ -77,6 +92,20 @@ export function CatalogoEstadoActuador() {
               </li>
             ))}
           </ul>
+        </Ejemplo>
+        <Ejemplo nombre={<code>EsquemaCaja</code>}>
+          <EsquemaCaja esquema={esquemaDeEstado(ocho, contextoDe(ocho, CONSIGNAS))} />
+        </Ejemplo>
+        <Ejemplo nombre={<>EsquemaCaja estático (<code>esquemaDePlaca</code>)</>}>
+          <EsquemaCaja
+            esquema={esquemaDePlaca({
+              salidas: Object.entries(ESTADO.actuadores).map(([id, a]) => ({ id, funcion: a.funcion ?? null, instalada: a.instalado })),
+              sensores: [
+                { id: "sht45", instalado: true, responde: null },
+                { id: "scd40", instalado: true, responde: null },
+              ],
+            })}
+          />
         </Ejemplo>
         <Ejemplo
           nombre={
