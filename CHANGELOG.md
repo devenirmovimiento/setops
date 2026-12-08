@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- 0.21.1 (firmware) y web. **Pequeñas incoherencias de las dos API.** El firmware decía
+  `reinicio_s: 2` tras un `POST /api/ota` pero se reiniciaba a los 1,5 s; ahora espera los
+  2 s que dice (`OTA_REINICIO_MS`). En la web, las rutas de `/api/v1` responden `405` a
+  `OPTIONS` (Next daba `204`), el `401` con que el proxy corta esas rutas es el mismo que el de
+  las rutas (con `WWW-Authenticate` y, en el calendario, el mensaje de lo que falta), y
+  `/graficas/exportar.csv` comprueba la sesión por su cuenta, como las demás exportaciones.
 - **Regresión visual por capturas.** `npm run test:visual` (en `web/`) captura cada sección
   del catálogo de componentes en claro y oscuro a 1440 y 390 px, y nueve pantallas de la demo
   (inicio, una estación en Ahora, Configuración y Placa y composición, un cultivo, Cultivos,

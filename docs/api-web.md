@@ -13,9 +13,10 @@ y solo la web.
   histórico) de su SQLite. Da igual cada cuánto pregunte la integración: las estaciones
   reciben la misma carga. El precio es que el dato puede tener hasta unos 10 s; cada
   respuesta dice su antigüedad en `edad_dato_s`.
-- **Solo `GET`** (y `HEAD`, que Next responde con el mismo `GET`). `POST`, `PUT`, `PATCH`
-  y `DELETE` responden `405` (`{"error":"metodo_no_permitido",…}`) con `Allow: GET, HEAD`,
-  si la petición tiene acceso; sin él, antes da `401`. Para cambiar consignas está el panel.
+- **Solo `GET`** (y `HEAD`, que Next responde con el mismo `GET`). `POST`, `PUT`, `PATCH`,
+  `DELETE` y `OPTIONS` responden `405` (`{"error":"metodo_no_permitido",…}`) con
+  `Allow: GET, HEAD`, si la petición tiene acceso; sin él, antes da `401`. No hay CORS: un
+  `OPTIONS` de comprobación previa también es `405`. Para cambiar consignas está el panel.
 - Todas las respuestas llevan `Cache-Control: no-store`.
 - Nombres de campo en español y `snake_case`, con la unidad en el nombre (`_c`, `_pct`,
   `_ppm`, `_kpa`, `_s`, `_g`), como en [api.md](api.md). Las fechas van en ISO 8601 UTC
@@ -56,9 +57,8 @@ WWW-Authenticate: Bearer realm="setops"
 ```
 
 Con `SETOPS_CLAVE`, una petición sin `Bearer` ni sesión (o al calendario sin `?token=`) la
-corta antes el proxy de la web: también `401` con `Cache-Control: no-store` y
-`"error":"no_autorizado"`, pero con el mensaje «Hace falta iniciar sesión en la web.» y sin
-`WWW-Authenticate`. Una integración debe mirar el código y `error`, no el mensaje.
+corta antes el proxy de la web, con la misma respuesta (en el calendario, con su mensaje).
+Aun así, una integración debe mirar el código y `error`, no el mensaje.
 
 ## `GET /api/v1/estaciones`
 
