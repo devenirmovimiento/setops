@@ -21,17 +21,6 @@
   margin: 0;
 }
 
-.acciones-compra {
-  align-items: center;
-}
-
-.lista-compra {
-  display: grid;
-  gap: var(--espacio-3);
-  margin: 0;
-  padding-left: var(--espacio-6);
-}
-
 .inventario-sugeridos,
 .inventario-nuevo,
 .inventario-movimientos,
@@ -45,6 +34,8 @@
   body:has(.inventario-compra) main > :not(.inventario-rejilla),
   .inventario-rejilla > :not(.inventario-compra),
   .inventario-compra .acciones-compra,
+  .inventario-compra .progreso-compra,
+  .inventario-compra .comprado,
   .inventario-compra .ayuda-seccion {
     display: none;
   }

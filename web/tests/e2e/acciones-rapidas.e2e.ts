@@ -8,6 +8,7 @@
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearCultivo } from "../../src/lib/cultivos";
+import { crearInsumo } from "../../src/lib/inventario";
 import { guardarDuracionDeposito } from "../../src/lib/mantenimiento";
 import { crearTarea } from "../../src/lib/tareas";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
@@ -32,6 +33,7 @@ let e: EntornoE2E;
 let contexto: BrowserContext;
 let bloqueA = 0;
 let caja1 = 0;
+let paja = 0;
 
 beforeAll(async () => {
   if (!navegador) return;
@@ -42,6 +44,11 @@ beforeAll(async () => {
     crearCultivo(estaciones.caja2.id, { nombre: "Bloque B", inicio: ahora - 86_400 }, db);
     crearTarea({ tipo: "cultivo", titulo: "Girar los bloques", cultivo_id: bloqueA, vence: ahora - 2 * 86_400 }, "Europe/Madrid", ahora, db);
     guardarDuracionDeposito(estaciones.caja1.id, 40, db);
+    paja = crearInsumo(
+      { nombre: "Paja picada", categoria: "sustrato", unidad: "kg", minimo: 4, precio: 0.5 },
+      { existenciasIniciales: 1, zona: "Europe/Madrid", ahora_s: ahora },
+      db,
+    ).id;
   });
   contexto = await navegador.newContext({
     viewport: { width: 390, height: 844 },
@@ -202,6 +209,36 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.close();
   });
 
+  it("lista de la compra: se marca con el dedo, se recuerda, y «Comprado» apunta la entrada", async () => {
+    const p = await abrir("/");
+    await desdeElBoton(p, "compra");
+    const fila = p.locator(`[data-compra="${paja}"]`);
+    expect(await fila.textContent()).toContain("Paja picada: 3 kg");
+    // La casilla y «Comprado», con zona táctil de dedo.
+    const casilla = (await fila.locator("[data-marcar-compra]").locator("..").boundingBox())!;
+    expect(casilla.height).toBeGreaterThanOrEqual(44);
+    expect((await fila.locator("[data-comprado] > summary").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await fila.getByRole("checkbox").check();
+    await expect.poll(() => fila.getAttribute("data-en-carro")).toBe("si");
+    expect(await p.locator("[data-en-carro]").first().getAttribute("data-en-carro")).toBe("1");
+    // Se recuerda en el dispositivo.
+    await p.reload();
+    await p.waitForLoadState("networkidle");
+    await expect.poll(() => p.locator(`[data-compra="${paja}"]`).getAttribute("data-en-carro")).toBe("si");
+    // «Comprado»: cuánto (lo que falta, de partida) y lo pagado.
+    await p.getByText("Comprado", { exact: true }).click();
+    expect(await fila.locator('input[name="cantidad"]').inputValue()).toBe("3");
+    expect(await fila.locator('input[name="cantidad"]').getAttribute("inputmode")).toBe("decimal");
+    await fila.locator('input[name="precio"]').fill("2,1");
+    await fila.getByRole("button", { name: "Apuntar la compra" }).click();
+    await expect.poll(() => p.locator(`[data-compra="${paja}"]`).count()).toBe(0);
+    expect(await p.locator("body").textContent()).toContain("Apuntada la compra de Paja picada: quedan 4 kg.");
+    const ficha = await (await e.pedir(`/inventario/${paja}`)).text();
+    expect(ficha).toContain("Compra (desde la lista de la compra)");
+    expect(ficha).toMatch(/coste (<!-- -->)?2,10/);
+    await p.close();
+  });
+
   it("con el teclado abierto (un campo con el foco) la navegación de abajo y el botón se apartan", async () => {
     const p = await abrir(`/rapido?accion=anotar&cultivo=${bloqueA}`);
     expect(await p.locator('nav[aria-label="Principal"]').isVisible()).toBe(true);
@@ -217,7 +254,7 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.goto(`${e.url}/cultivos/${bloqueA}`);
     await p.locator("[data-boton-accion]").click();
     await p.waitForURL(new RegExp(`/rapido\\?cultivo=${bloqueA}$`));
-    expect(await p.locator("[data-acciones-rapidas] [data-accion]").count()).toBe(6);
+    expect(await p.locator("[data-acciones-rapidas] [data-accion]").count()).toBe(7);
     await sinJs.close();
   });
 });

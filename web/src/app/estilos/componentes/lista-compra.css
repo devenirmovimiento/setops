@@ -1,0 +1,57 @@
+/* 4. Componentes · La lista de la compra (lista-compra.tsx), en /inventario y en la acción
+   rápida «Lista de la compra»: una fila por insumo con su casilla «en el carro», «Comprado»
+   debajo, y compartir o copiar al final. */
+
+.articulos-compra {
+  gap: var(--espacio-3);
+}
+
+.articulo-compra {
+  display: grid;
+  gap: var(--espacio-2);
+  padding: var(--espacio-3) var(--espacio-4);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+  background: var(--superficie-papel);
+}
+
+/* La casilla, grande: se marca con el pulgar mientras se compra. */
+.marca-compra {
+  align-items: center;
+}
+
+.marca-compra input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  flex: none;
+}
+
+.marca-compra label {
+  cursor: pointer;
+}
+
+/* Lo que ya está en el carro: tachado y más tenue, para ver de un vistazo lo que queda. */
+.articulo-compra[data-en-carro="si"] {
+  background: var(--exito-fondo);
+  border-color: var(--exito-borde);
+}
+
+.articulo-compra[data-en-carro="si"] .marca-compra label {
+  text-decoration: line-through;
+  color: var(--texto-tenue);
+}
+
+.formulario-comprado {
+  display: grid;
+  gap: var(--espacio-4);
+  padding-top: var(--espacio-3);
+}
+
+.progreso-compra {
+  margin: 0;
+}
+
+.acciones-compra {
+  align-items: center;
+}

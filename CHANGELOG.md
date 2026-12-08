@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **Lista de la compra marcable en el móvil.** En Inventario y en la acción rápida nueva
+  «Lista de la compra», cada insumo bajo su mínimo lleva lo que falta, una casilla grande para
+  marcarlo «en el carro» (se recuerda en el dispositivo) y «Comprado», que pide cuánto y lo
+  pagado y apunta la entrada (con lo pagado, pone al día su precio). La lista se comparte con
+  la hoja del móvil o se copia como texto.
 - **Un concepto, una forma: fechas, selectores, filtros, acciones de tarjeta y títulos.** Todas
   las fechas salen de un solo módulo (`src/lib/fechas.ts`): «7 dic 2026» para un día, «7 dic
   2026, 23:12» para un suceso y «hace 3 h» para lo reciente de «Lo último», en vez de seis

@@ -161,6 +161,27 @@
   }
 }
 
+/* La lista de la compra en el móvil: la casilla, «Comprado» y los botones de compartir y
+   copiar con zona táctil de dedo. */
+@media (max-width: 40rem) {
+  .marca-compra {
+    min-height: var(--toque-min);
+  }
+
+  .comprado > summary {
+    padding-block: var(--espacio-4);
+  }
+
+  .marca-compra input {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .acciones-compra .boton {
+    min-height: var(--toque-min);
+  }
+}
+
 /* En pantallas estrechas, los botones de una fila de la papelera van debajo de su texto. */
 @media (max-width: 40rem) {
   .papelera-fila {

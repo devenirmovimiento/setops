@@ -1,8 +1,9 @@
 "use client";
 
 // Formularios del inventario (src/lib/inventario.ts): alta y edición de un insumo, alta
-// desde la lista sugerida, apuntar un movimiento (entrada, salida o ajuste) y los botones
-// de copiar e imprimir la lista de la compra. Validan en el servidor (src/app/inventario/acciones.ts).
+// desde la lista sugerida, apuntar un movimiento (entrada, salida o ajuste) y el botón de
+// imprimir la lista de la compra (la lista en sí está en lista-compra.tsx). Validan en el
+// servidor (src/app/inventario/acciones.ts).
 
 import { Boton } from "./boton";
 import { Campo } from "./campo";
@@ -312,34 +313,6 @@ export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
       </div>
       <MensajeResultado resultado={estado} enviando={enviando} />
     </form>
-  );
-}
-
-/** Copia la lista de la compra como texto. */
-export function BotonCopiarLista({ texto }: { texto: string }) {
-  const [copiada, setCopiada] = useState<boolean | null>(null);
-  return (
-    <>
-      <Boton
-        type="button"
-        variante="secundario"
-        tamano="pequeno"
-        data-copiar-lista
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(texto);
-            setCopiada(true);
-          } catch {
-            setCopiada(false);
-          }
-        }}
-      >
-        Copiar la lista
-      </Boton>
-      <span role="status" className="meta">
-        {copiada === true ? "Copiada." : copiada === false ? "No se pudo copiar: selecciona el texto a mano." : ""}
-      </span>
-    </>
   );
 }
 

@@ -71,6 +71,7 @@ function pantallas(): string[] {
     "/pared",
     "/rapido",
     "/rapido?accion=anotar",
+    "/rapido?accion=compra",
     "/recetas",
     "/recetas?panel=nueva-receta",
     "/reglas",
