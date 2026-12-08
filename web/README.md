@@ -1236,8 +1236,8 @@ igualmente el suyo con `tituloSoloLector`: es el que se marca en «Editar vista�
 del informe de cierre) es un `Bloque` (`src/app/componentes/bloque.tsx`): una `Seccion` sin
 ancla, con el título enlazado por `aria-labelledby` (`idTitulo`) y una `clave` que dice qué es.
 La clave va por lo que es el bloque cuando son fijos (`seccion:cultivo/informe/cosechas`,
-`seccion:buscar/grupo-cultivos`) y, cuando hay uno por cosa, por esa cosa, como los bloques de
-cada caja en `/informes` (`seccion:cultivos/flujo/carril-3`, `seccion:sistema/novedades/version-0-4-1`);
+`seccion:buscar/grupo-cultivo`) y, cuando hay uno por cosa, por esa cosa
+(`seccion:cultivos/flujo/carril-3`, `seccion:sistema/novedades/version-0-4-1`);
 `claveBloque` la limpia de lo que una clave no admite.
 
 **Lo que no es una sección** y no se oculta: la cabecera de la página, los formularios sueltos
