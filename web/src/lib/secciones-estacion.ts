@@ -10,8 +10,9 @@
 // misma página. La primera, «Ahora», es la del día a día; las demás añaden profundidad
 // (web/README.md, «Secciones y subsecciones»).
 //
-// Una sección nueva se añade aquí, en su grupo, y `panel.tsx` le da contenido con el mismo
-// `id`: un test comprueba que no hay `<section id>` en el panel fuera de la lista. Un enlace
+// Una sección nueva se añade aquí, en su grupo, y el archivo de su grupo en
+// `src/app/estaciones/[id]/secciones/` le da contenido con el mismo `id`: un test comprueba que
+// no hay `<section id>` en el panel fuera de la lista. Un enlace
 // a una sección se hace con `rutaSeccion`, que sabe en qué subpágina está.
 
 import type { Vista } from "./vista";

@@ -158,6 +158,10 @@ describe("lista de secciones", () => {
     const raiz = new URL("../src/app/", import.meta.url);
     const archivos = [
       new URL("estaciones/[id]/panel.tsx", raiz),
+      // Las secciones del panel, un archivo por grupo.
+      ...readdirSync(new URL("estaciones/[id]/secciones/", raiz))
+        .filter((f) => f.endsWith(".tsx"))
+        .map((f) => new URL(`estaciones/[id]/secciones/${f}`, raiz)),
       ...readdirSync(new URL("componentes/", raiz))
         .filter((f) => /^seccion-.*\.tsx$/.test(f))
         .map((f) => new URL(`componentes/${f}`, raiz)),
@@ -167,8 +171,10 @@ describe("lista de secciones", () => {
     const enCodigo = archivos.flatMap((a) => [...readFileSync(a, "utf8").matchAll(/<(?:section|Seccion)\s+id="([^"]+)"/g)].map((m) => m[1]));
     expect(enCodigo.length).toBeGreaterThan(10);
     expect([...new Set(enCodigo)].sort()).toEqual(ids(SECCIONES_ESTACION).sort());
-    // Ninguna sección sin id en la página: quedaría fuera del índice.
-    expect(readFileSync(archivos[0], "utf8")).not.toMatch(/<(?:section|Seccion)\b(?![^>]*\bid=)/);
+    // Ninguna sección sin id en la página ni en sus secciones: quedaría fuera del índice.
+    for (const a of archivos.filter((x) => x.pathname.includes("/estaciones/"))) {
+      expect(readFileSync(a, "utf8"), a.pathname).not.toMatch(/<(?:section|Seccion)\b(?![^>]*\bid=)/);
+    }
   });
 });
 

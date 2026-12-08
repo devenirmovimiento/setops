@@ -592,7 +592,8 @@ describe("en pantalla", () => {
   });
 
   it("lo reversible ya no pregunta y lo irreversible sigue con su confirmación", () => {
-    const cultivoTsx = fuente("app/cultivos/[id]/cultivo.tsx");
+    // Las secciones de la página de un cultivo, cada una en su archivo de secciones/.
+    const cultivoTsx = ["diario", "fases", "ajustes"].map((f) => fuente(`app/cultivos/[id]/secciones/${f}.tsx`)).join("\n");
     // Borrar una anotación y cancelar un cambio de fase: formularios directos (BotonBorrar).
     expect(cultivoTsx).toMatch(/<BotonBorrar\s+accion=\{borrarAnotacion\}/);
     expect(cultivoTsx).toMatch(/<BotonBorrar\s+accion=\{cancelarFase\}/);

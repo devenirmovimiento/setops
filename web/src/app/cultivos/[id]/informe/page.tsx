@@ -10,11 +10,13 @@ import { textoCantidad, textoCoste } from "@/lib/inventario";
 import { lineaDeVida } from "@/lib/linea-de-vida";
 import { rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { cargarVista } from "@/lib/vista-activa";
 import { duracion } from "@/lib/duracion";
 import { BotonImprimirInforme } from "../../../componentes/boton-imprimir-informe";
 import { EnConsigna, Medida, SIN_DATO } from "../../../componentes/clima-cultivo";
 import { GraficaComparar } from "../../../componentes/comparar-cultivos";
 import { Vacio } from "../../../componentes/compartidos";
+import { Bloque } from "../../../componentes/bloque";
 
 import { FormularioValoracion } from "../../../componentes/formularios-cultivo";
 import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
@@ -55,6 +57,8 @@ const TIPO_CRONOLOGIA: Record<EntradaCronologia["tipo"], string> = {
 export default async function InformeCultivo({ params }: Props) {
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
+  // La vista de este navegador: un bloque que oculta (`seccion:cultivo/informe/<bloque>`) no sale.
+  await cargarVista();
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
   const informe = informeCultivo(Number(id), ahora_s, zona);
@@ -92,8 +96,7 @@ export default async function InformeCultivo({ params }: Props) {
           </div>
         </header>
 
-        <section className="bloque-informe" data-informe-bloque="ficha">
-          <h2>Ficha</h2>
+        <Bloque clave="ficha" titulo="Ficha" className="bloque-informe" data-informe-bloque="ficha">
           <dl className="datos-cultivo datos-informe">
             <div>
               <dt>Especie</dt>
@@ -141,10 +144,9 @@ export default async function InformeCultivo({ params }: Props) {
             ) : null}
           </dl>
           {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
-        </section>
+        </Bloque>
 
-        <section className="bloque-informe" data-informe-bloque="cosechas">
-          <h2>Cosechas</h2>
+        <Bloque clave="cosechas" titulo="Cosechas" className="bloque-informe" data-informe-bloque="cosechas">
           <dl className="datos-cultivo datos-informe cifras-informe">
             <div>
               <dt>Cosechado</dt>
@@ -165,10 +167,9 @@ export default async function InformeCultivo({ params }: Props) {
               <BarrasOleadas oleadas={r.oleadas} id={`barras-informe-${cultivo.id}`} />
             </div>
           )}
-        </section>
+        </Bloque>
 
-        <section className="bloque-informe" data-informe-bloque="clima">
-          <h2>Clima por fase</h2>
+        <Bloque clave="clima" titulo="Clima por fase" className="bloque-informe" data-informe-bloque="clima">
           {!conClima ? (
             <Vacio data-sin-clima>No hay lecturas guardadas de la caja en las fechas de este cultivo.</Vacio>
           ) : (
@@ -230,10 +231,9 @@ export default async function InformeCultivo({ params }: Props) {
               ) : null}
             </>
           )}
-        </section>
+        </Bloque>
 
-        <section className="bloque-informe" data-informe-bloque="vida">
-          <h2>Línea de vida</h2>
+        <Bloque clave="vida" titulo="Línea de vida" className="bloque-informe" data-informe-bloque="vida">
           <div className="vida-informe">
             <LineaDeVidaCultivo linea={vida} zona={zona} compacta />
           </div>
@@ -245,10 +245,9 @@ export default async function InformeCultivo({ params }: Props) {
               </li>
             ))}
           </ol>
-        </section>
+        </Bloque>
 
-        <section className="bloque-informe" data-informe-bloque="diario">
-          <h2>Incidencias y notas destacadas</h2>
+        <Bloque clave="diario" titulo="Incidencias y notas destacadas" className="bloque-informe" data-informe-bloque="diario">
           <h3>Incidencias</h3>
           {informe.incidencias.length === 0 ? (
             <p className="meta" data-sin-incidencias>
@@ -277,10 +276,9 @@ export default async function InformeCultivo({ params }: Props) {
               ))}
             </ul>
           )}
-        </section>
+        </Bloque>
 
-        <section className="bloque-informe" data-informe-bloque="fotos">
-          <h2>Fotos</h2>
+        <Bloque clave="fotos" titulo="Fotos" className="bloque-informe" data-informe-bloque="fotos">
           {informe.fotos.length === 0 ? (
             <p className="meta" data-sin-fotos>
               El diario no tiene fotos.
@@ -313,11 +311,10 @@ export default async function InformeCultivo({ params }: Props) {
               ) : null}
             </>
           )}
-        </section>
+        </Bloque>
 
         {informe.insumos.lineas.length > 0 || informe.consumo ? (
-          <section className="bloque-informe" data-informe-bloque="consumos">
-            <h2>Consumos y coste</h2>
+          <Bloque clave="consumos" titulo="Consumos y coste" className="bloque-informe" data-informe-bloque="consumos">
             <dl className="datos-cultivo datos-informe">
               {informe.insumos.lineas.length > 0 ? (
                 <div>
@@ -359,11 +356,10 @@ export default async function InformeCultivo({ params }: Props) {
                 </div>
               ) : null}
             </dl>
-          </section>
+          </Bloque>
         ) : null}
 
-        <section className="bloque-informe" data-informe-bloque="valoracion">
-          <h2>Qué haría distinto</h2>
+        <Bloque clave="valoracion" titulo="Qué haría distinto" className="bloque-informe" data-informe-bloque="valoracion">
           {cultivo.cierre_valoracion ? (
             <blockquote className="valoracion-informe" data-valoracion>
               {cultivo.cierre_valoracion}
@@ -378,7 +374,7 @@ export default async function InformeCultivo({ params }: Props) {
               <FormularioValoracion id={cultivo.id} motivo={cultivo.cierre_motivo ?? ""} valoracion={cultivo.cierre_valoracion} />
             </Plegable>
           ) : null}
-        </section>
+        </Bloque>
 
         <footer className="pie-informe">
           <p className="meta">

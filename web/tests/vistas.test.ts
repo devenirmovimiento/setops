@@ -67,6 +67,7 @@ const estado = await import("@/lib/vistas-estado");
 const { Seccion, Ayuda } = await import("@/app/componentes/compartidos");
 const { CabeceraSeccion } = await import("@/app/componentes/cabecera-seccion");
 const { SeccionPlegable } = await import("@/app/componentes/seccion-plegable");
+const { Bloque, claveBloque } = await import("@/app/componentes/bloque");
 
 let db: DatabaseSync;
 beforeEach(() => {
@@ -274,6 +275,28 @@ describe("lo oculto no se pinta", () => {
     expect(pintar(createElement(CabeceraSeccion, { titulo: "x", pestanas, actual: "ahora", nivel: 2 }))).toContain('data-pestana="diagnostico"');
   });
 
+  it("un bloque repetido con título se oculta por su clave, y sin vista se pinta como una <section> con su título", () => {
+    expect(claveBloque("version", "0.4.1")).toBe("version-0-4-1");
+    expect(claveBloque("grupo", "Anotaciones del día")).toBe("grupo-anotaciones-del-dia");
+    expect(claveBloque("dia", "2026-12-08")).toBe("dia-2026-12-08");
+    const bloque = (clave: string) =>
+      pintar(
+        createElement(
+          Bloque,
+          { clave, titulo: "Gírgola", nivel: 3, idTitulo: "t-1", "data-carril": "Gírgola" },
+          createElement("p", null, "Sus fases"),
+        ),
+      );
+    expect(bloque("carril-3")).toBe(
+      '<div><section aria-labelledby="t-1" data-carril="Gírgola"><h3 id="t-1">Gírgola</h3><p>Sus fases</p></section></div>',
+    );
+    conVista(["seccion:cultivos/flujo/carril-3"], { url: "/flujo" });
+    expect(bloque("carril-3")).toBe("<div></div>");
+    expect(bloque("carril-4")).toContain("Sus fases");
+    conVista(["seccion:cultivos/flujo/carril-3"], { url: "/flujo", editando: true });
+    expect(bloque("carril-3")).toContain('data-casilla-vista="seccion:cultivos/flujo/carril-3"');
+  });
+
   it("una sección plegada oculta no pinta ni su <details>", () => {
     conVista(["seccion:estacion/ahora/esquema"]);
     expect(pintar(SeccionPlegable({ id: "esquema", titulo: "Esquema", children: "dentro" }))).toBe("<div></div>");
@@ -318,6 +341,47 @@ describe("acciones y cambio de vista", () => {
     // «Por defecto» (o una que no existe) es no llevar cookie.
     const defecto = GET(new NextRequest("http://setops.local/vistas/usar?id=99999"));
     expect(defecto.headers.get("set-cookie")).toMatch(new RegExp(`${claves.COOKIE_VISTA}=;`));
+  });
+});
+
+describe("las secciones con título usan Seccion o Bloque", () => {
+  const APP = path.join(__dirname, "..", "src", "app");
+  const todos = (carpeta: string): string[] =>
+    readdirSync(carpeta).flatMap((n) => {
+      const r = path.join(carpeta, n);
+      return statSync(r).isDirectory() ? todos(r) : n.endsWith(".tsx") ? [r] : [];
+    });
+  /**
+   * Lo que sigue con su <section> a mano porque no es una sección que se oculte (web/README.md,
+   * «Vistas»): las páginas sin barra o para imprimir, el calendario, el asistente, la confirmación
+   * de quitar una estación, los grupos de fotos dentro de «Fotos», la portada, las maquetas y el catálogo.
+   */
+  const A_MANO = new Set(
+    [
+      "componentes/compartidos.tsx",
+      "componentes/galeria-diario.tsx",
+      "componentes/promocion.tsx",
+      "calendario/page.tsx",
+      "cultivos/[id]/etiqueta/page.tsx",
+      "cultivos/etiquetas/page.tsx",
+      "cultivos/nuevo/page.tsx",
+      "entrar/page.tsx",
+      "error.tsx",
+      "global-error.tsx",
+      "not-found.tsx",
+      "estaciones/[id]/composicion/armado/page.tsx",
+      "estaciones/[id]/etiqueta/page.tsx",
+      "estaciones/[id]/quitar/page.tsx",
+      "pared/page.tsx",
+      "sistema/componentes/page.tsx",
+      "sistema/componentes/direcciones/page.tsx",
+      "sistema/componentes/direcciones/cuadro-mandos.tsx",
+    ].map((r) => path.normalize(r)),
+  );
+
+  it.each(todos(APP).map((r) => [path.relative(APP, r)]))("%s", (ruta) => {
+    if (A_MANO.has(ruta)) return;
+    expect(readFileSync(path.join(APP, ruta), "utf8")).not.toMatch(/<section\b/);
   });
 });
 

@@ -1,0 +1,182 @@
+// «Cómo va» (Resumen de un cultivo): el clima de su caja ahora, con las 24 h de las
+// minigráficas, sus alertas, su fase, cuánto del último día ha estado en consigna (en las
+// cajas por las que pasó), la actividad del micelio y lo último anotado.
+
+import Link from "@/app/componentes/enlace";
+import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
+import { CabeceraTarjeta, Tarjeta } from "@/app/componentes/tarjeta";
+import { alertasActivas } from "@/lib/alertas";
+import { TIPOS_ANOTACION, gramos } from "@/lib/cultivos";
+import { buscarEstacion } from "@/lib/estaciones";
+import { estadisticasCultivo } from "@/lib/estadisticas";
+import { historicoEnCache } from "@/lib/historico";
+import { resumenMicelio } from "@/lib/micelio-datos";
+import { progresoFase } from "@/lib/panel-cultivos";
+import { recolector } from "@/lib/recolector";
+import { rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
+import { AlertasActivas } from "../../../componentes/alertas";
+import { AutoRefresco } from "../../../componentes/auto-refresco";
+import { Avisos, EstadoConexion } from "../../../componentes/avisos";
+import { NoDisponible, Seccion } from "../../../componentes/compartidos";
+import { porcentaje } from "../../../componentes/lista-cultivos";
+import { ResumenActividadMicelio } from "../../../componentes/micelio";
+import { TarjetaEstado } from "../../../componentes/tarjeta-estado";
+import type { ContextoCultivo, PintoresCultivo } from "./contexto";
+
+type Instantanea = Awaited<ReturnType<ReturnType<typeof recolector>["instantanea"]>>;
+
+export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaja: Instantanea | null }) {
+  const { cultivo, enCurso, ahora_s, zona, linea, fechaHora, anotaciones, cicloCaja, companeros } = ctx;
+  const caja = vivoCaja !== null;
+  const historicoCaja = caja && vivoCaja?.conexion === "conectada" && vivoCaja.vivo.estado ? historicoEnCache(cultivo.estacion_id, "24h") : null;
+  const alertasCaja = caja ? alertasActivas(cultivo.estacion_id).filter((a) => a.regla !== "mantenimiento") : [];
+  const ultimoDia = enCurso ? estadisticasCultivo(cultivo, Math.max(cultivo.inicio, ahora_s - 86_400), ahora_s) : null;
+  const progreso = linea?.actual ? progresoFase(linea.actual.dia, linea.actual.de) : null;
+  // La tendencia del micelio de su caja en los últimos días.
+  const tendenciaMicelio = caja ? resumenMicelio(cultivo.estacion_id, ahora_s, zona, cultivo.inicio) : null;
+  return (
+    <Seccion
+      id="estado"
+      className="como-va"
+      data-como-va
+      titulo="Cómo va"
+      acciones={
+        <>
+          {enCurso ? (
+            <AutoRefresco
+              segundos={5}
+              datos={ahora_s * 1000}
+              zona={zona}
+              ambito={{ estaciones: [cultivo.estacion_id], cultivos: [cultivo.id] }}
+            />
+          ) : null}
+        </>
+      }
+    >
+      {!enCurso ? (
+        <p className="meta">
+          Cultivo cerrado. Su clima por fases y lo cosechado por oleada están en{" "}
+          <Link href={rutaPaginaCultivo(cultivo.id, "rendimiento")}>Rendimiento y clima</Link>{" "}
+          y, todo junto, en su <Link href={rutaInformeCultivo(cultivo.id)}>informe de cierre</Link>.
+        </p>
+      ) : (
+        <div className="como-va-rejilla">
+          <Tarjeta className="como-va-bloque" data-bloque="caja">
+            <CabeceraTarjeta
+              nivel={3}
+              titulo={
+                <>
+                  Ahora en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+                </>
+              }
+              junto={vivoCaja ? <EstadoConexion conexion={vivoCaja.conexion} /> : null}
+            />
+            <AlertasActivas alertas={alertasCaja} ahora={vivoCaja?.ahora ?? ahora_s * 1000} />
+            {vivoCaja ? <Avisos avisos={vivoCaja.avisos} /> : null}
+            {vivoCaja?.conexion === "conectada" && vivoCaja.vivo.estado ? (
+              <TarjetaEstado
+                estado={vivoCaja.vivo.estado}
+                consignas={vivoCaja.vivo.consignas}
+                historico={historicoCaja ? { puntos: historicoCaja, desde_s: ahora_s - 86_400, hasta_s: ahora_s } : undefined}
+                vista="diario"
+              />
+            ) : (
+              <NoDisponible>La estación no responde: no hay datos de ahora.</NoDisponible>
+            )}
+            {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} /> : null}
+          </Tarjeta>
+          <Tarjeta className="como-va-bloque" data-bloque="evaluacion">
+            <h3>Fase</h3>
+            {linea?.actual ? (
+              <div className="fase-en-marcha" data-fase={linea.actual.nombre}>
+                <p>
+                  <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
+                  {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+                </p>
+                {progreso !== null ? (
+                  <progress max={100} value={progreso} aria-label={`Avance de la fase: ${progreso} %`} />
+                ) : null}
+                {linea.siguiente ? (
+                  <p className="meta">
+                    Siguiente: <strong>{linea.siguiente.nombre}</strong>, el {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
+                  </p>
+                ) : (
+                  <p className="meta">Es la última fase de la receta.</p>
+                )}
+              </div>
+            ) : (
+              <p className="meta">
+                Sin receta en marcha. <Link href={rutaPaginaCultivo(cultivo.id, "fases")}>Ver sus fases</Link>
+              </p>
+            )}
+            <h3>Últimas 24 horas</h3>
+            {ultimoDia && ultimoDia.minutos_con_dato > 0 ? (
+              <dl className="datos-cultivo" data-ultimo-dia>
+                {(
+                  [
+                    ["Humedad en consigna", ultimoDia.humedad],
+                    ["Temperatura en consigna", ultimoDia.temperatura],
+                    ["CO₂ en consigna", ultimoDia.co2],
+                  ] as const
+                ).map(([etiqueta, e]) => (
+                  <div key={etiqueta}>
+                    <dt>{etiqueta}</dt>
+                    <dd>{e.en_consigna_pct === null ? "sin datos" : (porcentaje(e.en_consigna_pct) ?? "sin datos")}</dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>Lecturas guardadas</dt>
+                  <dd>{ultimoDia.cobertura_pct === null ? "sin datos" : (porcentaje(ultimoDia.cobertura_pct) ?? "sin datos")}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="meta">Todavía no hay lecturas de las últimas 24 horas.</p>
+            )}
+            {tendenciaMicelio ? (
+              <>
+                <h3>
+                  Actividad del micelio
+                  <AyudaTermino clave="actividad-micelio" />
+                </h3>
+                <ResumenActividadMicelio
+                  resumen={tendenciaMicelio}
+                  companeros={companeros.map((c) => ({ id: c.id, nombre: c.nombre, estacion_nombre: cultivo.estacion_nombre }))}
+                  href={`${rutaPaginaCultivo(cultivo.id, "rendimiento")}#micelio`}
+                />
+              </>
+            ) : null}
+            <h3>Lo último anotado</h3>
+            {anotaciones.length === 0 ? (
+              <p className="meta">Nada todavía.</p>
+            ) : (
+              <ul className="ultimas-anotaciones lista-limpia pila" data-ultimas-anotaciones>
+                {anotaciones.slice(0, 3).map((a) => (
+                  <li key={a.id}>
+                    <span className="meta">
+                      {fechaHora.format(new Date(a.ts * 1000))} · {TIPOS_ANOTACION[a.tipo]}
+                      {a.peso_g !== null ? ` · ${gramos(a.peso_g)}` : ""}
+                    </span>{" "}
+                    {a.texto.length > 140 ? `${a.texto.slice(0, 139)}…` : a.texto}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="meta">
+              <Link href={rutaPaginaCultivo(cultivo.id, "diario")}>Ver el diario</Link>
+            </p>
+          </Tarjeta>
+        </div>
+      )}
+    </Seccion>
+  );
+}
+
+export const PINTORES_COMO_VA: PintoresCultivo<"estado"> = {
+  // La caja solo se pregunta (al recolector, sin ir a la placa) con el cultivo en curso.
+  estado: async (ctx) => {
+    const caja = ctx.enCurso ? buscarEstacion(ctx.cultivo.estacion_id) : null;
+    const vivoCaja = caja ? await recolector().instantanea(caja) : null;
+    return <SeccionComoVa ctx={ctx} vivoCaja={vivoCaja} />;
+  },
+};

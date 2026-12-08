@@ -7,6 +7,7 @@ import { VERSION_WEB, leerNovedades, marcarNovedadesVistas } from "@/lib/novedad
 import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
 import { formatearDia } from "@/lib/fechas";
+import { Bloque, claveBloque } from "@/app/componentes/bloque";
 
 // Lee el CHANGELOG (una vez por proceso) y apunta las novedades como vistas en cada visita.
 export const dynamic = "force-dynamic";
@@ -46,17 +47,24 @@ export default async function Novedades() {
         </NoDisponible>
       ) : (
         novedades.entradas.map((e) => (
-          <section key={e.version ?? "sin-publicar"} data-novedades={e.version ?? "sin-publicar"} className="novedades-version">
-            <h2>
-              {e.version ? `Versión ${e.version}` : "Aún sin versión"}
-              {e.nota ? (
-                <span className="meta">
-                  {" "}
-                  ·{" "}
-                  {/^\d{4}-\d{2}-\d{2}$/.test(e.nota) ? <time dateTime={e.nota}>{formatearDia(e.nota, "fecha")}</time> : e.nota}
-                </span>
-              ) : null}
-            </h2>
+          <Bloque
+            key={e.version ?? "sin-publicar"}
+            clave={claveBloque("version", e.version ?? "sin-publicar")}
+            titulo={
+              <>
+                {e.version ? `Versión ${e.version}` : "Aún sin versión"}
+                {e.nota ? (
+                  <span className="meta">
+                    {" "}
+                    ·{" "}
+                    {/^\d{4}-\d{2}-\d{2}$/.test(e.nota) ? <time dateTime={e.nota}>{formatearDia(e.nota, "fecha")}</time> : e.nota}
+                  </span>
+                ) : null}
+              </>
+            }
+            data-novedades={e.version ?? "sin-publicar"}
+            className="novedades-version"
+          >
             {e.version === null ? (
               <p className="meta">Cambios que ya trae esta instalación y saldrán en la próxima versión publicada.</p>
             ) : null}
@@ -67,7 +75,7 @@ export default async function Novedades() {
                 </li>
               ))}
             </ul>
-          </section>
+          </Bloque>
         ))
       )}
       <p className="meta">
