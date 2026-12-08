@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Panel de inicio como cuadro de mandos.** Arriba, una tesela por caja (también las
+  vacías) con sus tres medidas y su indicador de franja, los puntos de sus salidas, sus cultivos
+  con su fase y su avance, sus plazas libres y su conexión: a 1440 y a 390 px se ven todas en la
+  primera pantalla. Debajo, una sola cola «Qué toca ahora» con las tareas vencidas y de hoy y lo
+  que pasa en las cajas, priorizada, con cada alerta una sola vez y sus acciones sin JavaScript
+  (hacer, pasar a mañana, apuntar, ir). Después, «Lo próximo» (cambios de fase, cosechas
+  esperadas y tareas de los próximos días) y «Lo último», sin las alertas que siguen activas;
+  desde unos 1600 px, en un lateral. Cada bloque se oculta con las vistas.
 - (web) **Una sola forma de medida y de salida, con indicador de franja.** Toda lectura en vivo
   (tarjeta de una caja, «Ahora» y «Diagnóstico» de la estación, el cultivo, la vista de pared) es
   `Medida`: el valor con el color de su magnitud, su estado en palabra y forma (● ▼ ▲ y ○ sin

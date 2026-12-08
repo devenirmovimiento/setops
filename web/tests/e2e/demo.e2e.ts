@@ -291,6 +291,37 @@ describe("modo demo", () => {
     }
   });
 
+  it.skipIf(!navegador)("a 1440 y a 390 px, las medidas en vivo de todas las cajas se ven en la primera pantalla de /inicio", { timeout: 60_000 }, async () => {
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      const contexto = await navegador!.newContext({ locale: "es-ES", viewport });
+      const p = await contexto.newPage();
+      await p.goto(`${e.url}/inicio`);
+      // Lo que tapa la navegación fija de abajo del móvil no se ve.
+      const alto = await p.evaluate(() => {
+        const nav = document.querySelector(`nav[aria-label="Principal"]`);
+        const r = nav?.getBoundingClientRect();
+        return r && r.height > 0 ? r.top : window.innerHeight;
+      });
+      const cajas = await p.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("[data-tesela]")].map((t) => ({
+          caja: t.dataset.caja,
+          medidas: t.querySelector("[data-medidas]")?.getBoundingClientRect().bottom ?? null,
+          salidas: t.querySelector("[data-salidas]")?.getBoundingClientRect().bottom ?? null,
+        })),
+      );
+      expect(cajas.length, `${viewport.width} px`).toBe(2);
+      for (const c of cajas) {
+        expect(c.medidas, `${viewport.width} px, ${c.caja}: sus medidas`).not.toBeNull();
+        expect(c.medidas!, `${viewport.width} px, ${c.caja}: sus medidas`).toBeLessThanOrEqual(alto);
+        expect(c.salidas!, `${viewport.width} px, ${c.caja}: sus salidas`).toBeLessThanOrEqual(alto);
+      }
+      await contexto.close();
+    }
+  });
+
   it.skipIf(!navegador)("la leyenda no tapa la barra de la vista de pared", { timeout: 60_000 }, async () => {
     for (const viewport of [
       { width: 390, height: 844 },

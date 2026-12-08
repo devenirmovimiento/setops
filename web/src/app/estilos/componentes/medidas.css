@@ -131,6 +131,29 @@
   font-size: var(--letra-titulo);
 }
 
+/* En la tesela de una caja del panel de inicio, en un hueco estrecho, sin la línea del
+   objetivo: la franja ya lo enseña, y así caben todas las cajas en la primera pantalla. */
+@container contenido (width <= 40rem) {
+  .medidas[data-medidas-tesela] .medida-objetivo {
+    display: none;
+  }
+
+  .medidas[data-medidas-tesela] {
+    gap: var(--espacio-2);
+  }
+
+  .medidas[data-medidas-tesela] .medida {
+    padding: var(--espacio-2);
+  }
+
+  /* El rótulo en una línea: en mayúsculas espaciadas, «Temperatura» no cabe en su tercio. */
+  .medidas[data-medidas-tesela] .medida > dt {
+    text-transform: none;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
+
 /* Las secundarias, del tamaño del texto: a ese tamaño la cifra ya no es «texto grande», va en
    tinta y la magnitud queda en su muestra. */
 .medidas.secundarias .medida > dt + dd {

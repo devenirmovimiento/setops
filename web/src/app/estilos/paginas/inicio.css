@@ -1,25 +1,33 @@
-/* 5. Páginas · Panel de inicio (/): los cultivos en marcha, por caja, y arrastrarlos a otra caja. */
+/* 5. Páginas · Panel de inicio (/): las teselas de las cajas, «Qué toca ahora», lo próximo y
+   lo último, y arrastrar un cultivo a otra caja. */
 
-/* Panel de inicio (/): los cultivos en marcha. Un bloque por caja con cultivo: su clima a
-   un lado y sus cultivos al otro; en pantallas estrechas, uno debajo del otro. */
 .cabecera-panel h1 {
   margin: 0;
 }
 
-/* La hora de los datos y el enlace a la vista de pared, juntos a la derecha. */
+/* La vista de pared es para una tablet o un monitor: en el móvil no se ofrece, y la cabecera
+   deja sitio a las cajas. */
+@media (width <= 40rem) {
+  .enlace-pared {
+    display: none;
+  }
 
-/* El panel en dos partes: el lateral (tareas y lo último) y lo principal (las cajas con sus
-   cultivos y los próximos cambios). Hasta 80rem de contenido, uno encima del otro, como
-   siempre; desde ahí (unos 1600 px de ventana), el lateral a la derecha con su propio ancho, en
-   vez de estirar las tareas en seis columnas y las filas de lo último a todo lo ancho. El
-   lateral es un contenedor `contenido`: lo de dentro (las filas de lo último, las tarjetas de
-   las tareas) se pone en estrecho por su hueco, como en el panel derecho. */
+  .acciones-cabecera-panel {
+    display: contents;
+  }
+}
+
+/* El panel en dos partes: lo principal (las teselas de las cajas y la cola) y el lateral (lo
+   próximo y lo último). Hasta 80rem de contenido, uno encima del otro; desde ahí (unos
+   1600 px de ventana), el lateral a la derecha con su propio ancho, en vez de estirar lo
+   secundario a todo lo ancho. El lateral es un contenedor `contenido`: lo de dentro se pone en
+   estrecho por su hueco, como en el panel derecho. */
 .panel-inicio,
 .panel-principal,
 .panel-lateral {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--espacio-7);
+  gap: var(--espacio-6);
   align-items: start;
   align-content: start;
 }
@@ -30,80 +38,227 @@
 
 @container contenido (width >= 80rem) {
   .panel-inicio:has(> .panel-lateral) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
-  }
-
-  .panel-lateral {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .panel-principal {
-    grid-column: 1;
-    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
   }
 }
 
-.panel-cultivos {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.bloque-caja-cuerpo {
+/* Las teselas: una por caja, tantas por fila como quepan (dos en un portátil, una en el
+   móvil). Lo justo para que el estado de todas se vea en la primera pantalla. */
+.cajas-ahora {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: var(--espacio-6);
-  align-items: start;
+  gap: var(--espacio-4);
 }
 
-.clima-caja {
+.teselas-cajas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--espacio-5);
+  align-items: stretch;
+}
+
+.tesela-caja {
+  display: grid;
+  gap: var(--espacio-4);
+  align-content: start;
   min-width: 0;
 }
 
-.cultivos-caja {
-  list-style: none;
+.tesela-estado {
+  margin-left: auto;
+}
+
+.tesela-alertas {
+  text-decoration: none;
+}
+
+.tesela-salidas ul {
+  row-gap: var(--espacio-2);
+}
+
+/* En un hueco estrecho, las salidas son solo puntos (icono y forma del estado) en una fila: el
+   nombre queda para el lector de pantalla y en el `title` de cada punto. */
+@container contenido (width <= 40rem) {
+  .teselas-cajas {
+    gap: var(--espacio-3);
+  }
+
+  .tesela-caja {
+    gap: var(--espacio-2);
+    padding: var(--espacio-3) var(--espacio-4);
+  }
+
+  .tesela-pie {
+    padding-top: var(--espacio-2);
+  }
+
+  .tesela-salidas ul {
+    gap: 0 var(--espacio-4);
+  }
+
+  .tesela-salidas [data-nombre-salida] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+.tesela-pie {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--espacio-2) var(--espacio-5);
   margin: 0;
-  padding: 0;
+  padding-top: var(--espacio-3);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.tesela-enlaces {
+  display: inline-flex;
+  gap: var(--espacio-4);
+}
+
+/* Los cultivos de una caja, dentro de su tesela: nombre, fase con su avance y dos enlaces. */
+.cultivos-caja {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--espacio-5);
+  gap: var(--espacio-2);
 }
 
 .cultivo-en-marcha {
   display: grid;
-  gap: var(--espacio-3);
-  align-content: start;
-  padding: var(--espacio-5);
+  gap: var(--espacio-1);
+  padding: var(--espacio-3) var(--espacio-4);
   background: var(--superficie-hundida);
   border-radius: var(--radio-pequeno);
   min-width: 0;
 }
 
-.cultivo-en-marcha h3,
-.cultivo-en-marcha p,
-.fase-en-marcha p {
+.cultivo-en-marcha p {
   margin: 0;
 }
 
-.cultivo-en-marcha h3 {
-  flex: 1;
-}
-
-.fase-en-marcha {
-  display: grid;
+.cultivo-en-marcha-nombre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--espacio-2);
+  font-weight: var(--peso-medio);
 }
 
-.fase-en-marcha progress {
+.cultivo-en-marcha progress {
   width: 100%;
-  height: 0.5rem;
+  height: 0.4rem;
   accent-color: var(--acento);
 }
 
-.panel-secundario {
+.cultivo-en-marcha-acciones {
+  display: flex;
+  gap: var(--espacio-4);
+}
+
+/* Arrastrar un cultivo a otra caja (arrastrar-cultivos.tsx): la tarjeta se puede coger. */
+.cultivo-en-marcha[draggable="true"] {
+  cursor: grab;
+}
+
+.opcion-asistente .cultivos-caja {
+  display: block;
+  margin-top: var(--espacio-2);
+}
+
+/* «Qué toca ahora»: una fila por cosa, con su marca de gravedad (forma y color), lo que es y
+   sus acciones a la derecha; en un hueco estrecho, las acciones debajo. */
+.que-toca-ahora {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
-  gap: var(--espacio-7);
-  align-items: start;
+  gap: var(--espacio-4);
+}
+
+.que-toca-ahora h2 {
+  margin: 0;
+  flex: 1;
+}
+
+.cola-que-toca {
+  display: grid;
+}
+
+.que-toca {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-4);
+  padding: var(--espacio-3) 0;
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.que-toca:last-child {
+  border-bottom: 0;
+}
+
+.que-toca-hecha {
+  align-self: start;
+  margin: 0;
+}
+
+.que-toca-marca {
+  align-self: start;
+  width: 1.25rem;
+  text-align: center;
+  color: var(--texto-secundario);
+}
+
+.que-toca-marca[data-gravedad="grave"] {
+  color: var(--peligro);
+}
+
+.que-toca-marca[data-gravedad="aviso"] {
+  color: var(--aviso);
+}
+
+.que-toca-cuerpo {
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 0;
+}
+
+.que-toca-cuerpo p {
+  margin: 0;
+}
+
+.que-toca-etiqueta {
+  vertical-align: 0.1em;
+}
+
+.que-toca-acciones {
+  justify-content: flex-end;
+}
+
+.que-toca-acciones form {
+  margin: 0;
+}
+
+@container contenido (width <= 40rem) {
+  .que-toca {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .que-toca-acciones {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+/* Lo próximo: fecha y qué, en filas. */
+.lo-proximo {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.lo-proximo h2 {
+  margin: 0;
+  flex: 1;
 }
 
 .lista-pasos {
@@ -114,21 +269,19 @@
 }
 
 .lista-pasos li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
   gap: var(--espacio-2) var(--espacio-5);
   padding: var(--espacio-3) 0;
   border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
-/* Arrastrar un cultivo a otra caja (arrastrar-cultivos.tsx): la tarjeta se puede coger y,
-   mientras se arrastra, las cajas con sitio se señalan; sobre la que se va a soltar, más. */
-.cultivo-en-marcha[draggable="true"] {
-  cursor: grab;
+@container contenido (width <= 40rem) {
+  .lista-pasos li {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.opcion-asistente .cultivos-caja {
-  display: block;
-  margin-top: var(--espacio-2);
+.lista-pasos li:last-child {
+  border-bottom: 0;
 }
