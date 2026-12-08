@@ -35,6 +35,7 @@ import { ExplicacionMicelio } from "../componentes/micelio";
 import { SeccionActividad } from "./actividad";
 import { SeccionPatrones } from "./patrones";
 import { cargarVista } from "@/lib/vista-activa";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 
 export const dynamic = "force-dynamic";
 
@@ -288,7 +289,7 @@ function Cabecera({
         debajo={datos.estaciones.length > 0 ? <p data-lo-que-se-ve>{resumenDeLoQueSeVe(datos, cultivos)}</p> : null}
         acciones={
           datos.estaciones.length > 0 ? (
-            <EnlacePanel ruta="/graficas" parametros={parametros} panel="configurar" className="boton pequeno">
+            <EnlacePanel ruta="/graficas" parametros={parametros} panel="configurar" variante="primario">
               Configurar
             </EnlacePanel>
           ) : null
@@ -309,9 +310,9 @@ function Cabecera({
           <Vacio
             para="El explorador compara las medidas de varias cajas a la vez, en cualquier rango de fechas."
             accion={
-              <Link href="/estaciones" className="boton">
+              <BotonEnlace href="/estaciones">
                 Dar de alta una estación
-              </Link>
+              </BotonEnlace>
             }
           >
             Todavía no hay ninguna estación dada de alta.
@@ -456,7 +457,7 @@ function Cabecera({
             </fieldset>
 
             <p className="enviar-explorador">
-              <button type="submit">Ver</button>
+              <Boton type="submit">Ver</Boton>
             </p>
           </form>
         </PanelDerecho>

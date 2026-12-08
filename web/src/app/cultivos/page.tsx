@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { BotonEnlace } from "@/app/componentes/boton";
 import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
@@ -71,10 +72,10 @@ export default async function Cultivos({
         acciones={
           libres.length > 0 ? (
             <span className="botones-panel">
-              <Link href={enlaceAsistente(elegida)} className="boton secundario pequeno" data-empezar-cultivo>
+              <BotonEnlace href={enlaceAsistente(elegida)} variante="secundario" tamano="pequeno" data-empezar-cultivo>
                 Paso a paso
-              </Link>
-              <EnlacePanel ruta={ruta} parametros={abrir} panel="nuevo" className="boton pequeno">
+              </BotonEnlace>
+              <EnlacePanel ruta={ruta} parametros={abrir} panel="nuevo" variante="primario">
                 Empezar un cultivo
               </EnlacePanel>
             </span>
@@ -93,7 +94,7 @@ export default async function Cultivos({
           <Vacio
             para="Cada cultivo es un lote en una caja, de su inicio a su cierre, con su diario, sus fases y sus cosechas."
             accion={
-              <EnlacePanel ruta={ruta} parametros={abrir} panel="nuevo" className="boton">
+              <EnlacePanel ruta={ruta} parametros={abrir} panel="nuevo" variante="primario" tamano="normal">
                 Empezar un cultivo
               </EnlacePanel>
             }
@@ -136,9 +137,9 @@ export default async function Cultivos({
           ) : (
             <>
               <p className="aviso-asistente" data-enlace-asistente>
-                <Link href={enlaceAsistente(elegida)} className="boton secundario">
+                <BotonEnlace href={enlaceAsistente(elegida)} variante="secundario">
                   Paso a paso, con el asistente
-                </Link>{" "}
+                </BotonEnlace>{" "}
                 <span className="meta">
                   Te enseña el calendario de la receta, qué cajas tienen sitio y si casan sus consignas, y lo que se va a
                   crear antes de empezar. Con una <Link href="/recetas">receta</Link>, los cambios de perfil de cada fase

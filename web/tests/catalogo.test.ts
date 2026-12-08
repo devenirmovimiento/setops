@@ -102,14 +102,15 @@ describe("catálogo de componentes", () => {
 
   it("enseña las variantes de cada pieza", async () => {
     const html = await pintar();
-    // Botones: el principal, las tres variantes, el pequeño, inactivo, ocupado y el enlace.
+    // Botones: las cuatro variantes con sus estados, el pequeño, inactivo, ocupado y el enlace.
     const botones = /<section id="botones"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
-    for (const texto of ["Aplicar a la estación", "Guardar como perfil", "Descartar los cambios", "Sí, borrar", "Hecho hoy", "Editar"]) {
+    for (const texto of ["Aplicar a la estación", "Guardar como perfil", "Descartar los cambios", "Sí, borrar", "hover", "foco", "Pequeño"]) {
       expect(botones, texto).toMatch(new RegExp(`<button type="button"[^>]*>${texto}</button>`));
     }
     expect(botones).toMatch(/<button type="button"[^>]*disabled="">/);
     expect(botones).toMatch(/<button type="button"[^>]*disabled="" aria-busy="true">/);
-    expect(botones).toMatch(/<a href="#botones"[^>]*>Cambiar consignas<\/a>/);
+    expect(botones).toMatch(/<a href="#botones"[^>]*>Enlace<\/a>/);
+    expect(botones).toMatch(/<a [^>]*aria-disabled="true">Enlace sin destino<\/a>/);
     // Insignias: los cuatro tonos.
     for (const tono of ["bien", "aviso", "grave", "neutro"]) expect(html).toContain(`data-tono="${tono}"`);
     // MensajeResultado: bien, mal, con errores y esperando.
@@ -132,9 +133,10 @@ describe("catálogo de componentes", () => {
     // Campos: con unidad, cambiado, no válido (aria-invalid y su error) y la casilla.
     expect(html).toMatch(/<input id="ej-objetivo" type="number"[^>]*><span[^>]*>%<\/span>/);
     expect(html).toContain('<label for="ej-banda">Banda (cambiado)</label>');
-    expect(html).toMatch(/<input id="ej-maximo" type="number" aria-invalid="true" aria-describedby="ej-maximo-ayuda"/);
-    expect(html).toMatch(/<small id="ej-maximo-ayuda"[^>]*>Entre 400 y 5000 ppm\.<\/small>/);
+    expect(html).toMatch(/<input id="ej-maximo" type="number"[^>]*aria-describedby="ej-maximo-error" aria-invalid="true"/);
+    expect(html).toMatch(/<small id="ej-maximo-error"[^>]*>Entre 400 y 5000 ppm\.<\/small>/);
     expect(html).toContain('<input id="ej-casilla" type="checkbox"');
+    expect(html).toMatch(/<fieldset[^>]*role="radiogroup"/);
     // Lista de tareas: una de cada urgencia, completa y compacta.
     const urgencias = [...html.matchAll(/data-urgencia="([^"]+)"/g)].map((m) => m[1]);
     expect(urgencias).toEqual(["vencida", "hoy", "proxima", "sin_fecha", "hecha", "vencida", "hoy", "proxima"]);

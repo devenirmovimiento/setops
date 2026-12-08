@@ -6,6 +6,8 @@ import { consumoDe, esAtomizador, type ConsumoSalidas } from "@/lib/actividad";
 import { IDS_ACTUADOR, esIdFijo, nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
 import { guardarConsumoSalidas, guardarPrecio, type EstadoAccionConsumo } from "../acciones-consumo";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 
 const texto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 
@@ -55,38 +57,35 @@ export function FormularioConsumo({
           return campos.map(({ campo, etiqueta, unidad, valor }) => {
             const error = errorDe(campo);
             return (
-              <div key={campo} className={`campo${error ? " invalido" : ""}`} data-campo-consumo={campo}>
-                <label htmlFor={`consumo-${campo}`}>
-                  {etiqueta}
-                  {sinInstalar ? " (no instalada)" : ""}
-                </label>
-                <div className="con-unidad">
-                  <input
-                    id={`consumo-${campo}`}
-                    name={campo}
-                    inputMode="decimal"
-                    defaultValue={texto(valor)}
-                    key={`${campo}-${marca}-${valor ?? ""}`}
-                    autoComplete="off"
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? `consumo-${campo}-error` : undefined}
-                  />
-                  <span className="unidad">{unidad}</span>
-                </div>
-                {error ? (
-                  <small id={`consumo-${campo}-error`} className="error">
-                    {error}
-                  </small>
-                ) : null}
-              </div>
+              <Campo
+                key={campo}
+                etiqueta={
+                  <>
+                    {etiqueta}
+                    {sinInstalar ? " (no instalada)" : ""}
+                  </>
+                }
+                unidad={unidad}
+                error={error}
+              >
+                <input
+                  id={`consumo-${campo}`}
+                  name={campo}
+                  inputMode="decimal"
+                  defaultValue={texto(valor)}
+                  key={`${campo}-${marca}-${valor ?? ""}`}
+                  autoComplete="off"
+                  data-campo-consumo={campo}
+                />
+              </Campo>
             );
           });
         })}
       </div>
       <p className="acciones-fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Guardando…" : "Guardar el consumo"}
-        </button>
+        </Boton>
       </p>
       <MensajeResultado resultado={resultado} enviando={enviando} />
     </form>
@@ -98,27 +97,29 @@ export function FormularioPrecioKwh({ precio }: { precio: number | null }) {
   const [resultado, accion, enviando] = useActionState<EstadoAccionConsumo | null, FormData>(guardarPrecio, null);
   return (
     <form action={accion} className="formulario-mantenimiento" data-formulario-precio>
-      <div className="campo">
-        <label htmlFor="precio-kwh">Precio del kWh</label>
-        <div className="fila">
-          <input
-            id="precio-kwh"
-            name="precio_kwh"
-            inputMode="decimal"
-            defaultValue={texto(precio)}
-            key={`${precio ?? "vacio"}-${resultado?.marca ?? 0}`}
-            aria-describedby="precio-kwh-ayuda"
-            autoComplete="off"
-          />
-          <button type="submit" className="secundario" disabled={enviando}>
+      <Campo
+        etiqueta="Precio del kWh"
+        ayuda={
+          <>
+            En la moneda que uses (p. ej. 0,18). Vacío: sin coste. Se usa para el coste estimado de la energía que
+            gastan las salidas.
+          </>
+        }
+        accion={
+          <Boton type="submit" variante="secundario" disabled={enviando}>
             {enviando ? "Guardando…" : "Guardar"}
-          </button>
-        </div>
-        <small id="precio-kwh-ayuda" className="ayuda">
-          En la moneda que uses (p. ej. 0,18). Vacío: sin coste. Se usa para el coste estimado de la energía que gastan
-          las salidas.
-        </small>
-      </div>
+          </Boton>
+        }
+      >
+        <input
+          id="precio-kwh"
+          name="precio_kwh"
+          inputMode="decimal"
+          defaultValue={texto(precio)}
+          key={`${precio ?? "vacio"}-${resultado?.marca ?? 0}`}
+          autoComplete="off"
+        />
+      </Campo>
       <MensajeResultado resultado={resultado} enviando={enviando} />
     </form>
   );

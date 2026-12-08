@@ -10,6 +10,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, type MouseEvent } from "react";
 import { accionesDisponibles, contextoDeRuta, enlaceRapido, sinBotonDeAccion } from "@/lib/acciones-rapidas";
 import Link from "./enlace";
+import { Boton } from "./boton";
 
 export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
   const ruta = usePathname();
@@ -51,9 +52,9 @@ export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
           <div className="hoja-cabecera">
             <h2 id="titulo-hoja-acciones">Acciones rápidas</h2>
             <form method="dialog">
-              <button type="submit" className="secundario">
+              <Boton type="submit" variante="secundario">
                 Cerrar
-              </button>
+              </Boton>
             </form>
           </div>
           <ul className="acciones-rapidas">

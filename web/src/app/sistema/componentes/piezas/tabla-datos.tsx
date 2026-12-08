@@ -1,5 +1,6 @@
 import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
+import { Boton } from "@/app/componentes/boton";
 
 /** Lotes de ejemplo para la tabla de datos: bastantes para que se pagine. */
 interface Lote {
@@ -85,9 +86,9 @@ export function CatalogoTablaDatos({ ruta, parametros }: PropsPieza) {
               clave={(l) => l.id}
               fila={(l) => ({ "data-lote": l.id })}
               acciones={(l) => (
-                <button type="button" className="discreto pequeno" aria-label={`Ver el lote ${l.nombre}`}>
+                <Boton type="button" variante="discreto" tamano="pequeno" aria-label={`Ver el lote ${l.nombre}`}>
                   Ver
-                </button>
+                </Boton>
               )}
               url={{ ruta, parametros, ancla: "tabla-ejemplo" }}
               opciones={{ prefijo: "lotes", porPagina: 5, tamanos: [5, 10, 25] }}

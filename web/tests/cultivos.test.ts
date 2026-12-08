@@ -602,7 +602,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(html).toContain("<dt>Cosechado</dt>");
     expect(html).toMatch(/<dt>Eficiencia biológica<span[^>]*data-ayuda-termino="eficiencia-biologica">/);
     // «Anotar» abre el panel derecho; el formulario no se pinta hasta abrirlo.
-    expect(html).toMatch(new RegExp(`<a[^>]*data-abre-panel="anotar" href="/cultivos/${c.id}\\?panel=anotar">Anotar</a>`));
+    expect(html).toMatch(new RegExp(`<a[^>]*data-abre-panel="anotar"[^>]* href="/cultivos/${c.id}\\?panel=anotar">Anotar</a>`));
     expect(html).not.toContain("data-tipo-anotacion");
     expect(html).not.toMatch(/<aside[^>]*data-panel=/);
     // Ni el diario, ni los cambios de fase, ni el rendimiento, ni el clima, ni los ajustes.
@@ -676,7 +676,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
       const cerrado = await paginaCultivo(c.id, {}, p.id);
       expect(cerrado, p.id).not.toContain("data-tipo-anotacion");
       // El botón de la cabecera abre el panel sin salir de la subsección.
-      expect(cerrado, p.id).toContain(`data-abre-panel="anotar" href="${rutaPaginaCultivo(c.id, p.id)}?panel=anotar"`);
+      expect(cerrado, p.id).toMatch(new RegExp(`data-abre-panel="anotar"[^>]* href="${rutaPaginaCultivo(c.id, p.id)}\\?panel=anotar"`));
       const abierto = await paginaCultivo(c.id, { panel: "anotar" }, p.id);
       expect(abierto, p.id).toMatch(/<aside[^>]*data-panel="anotar"/);
       expect(abierto.match(/data-tipo-anotacion=/g), p.id).toHaveLength(1);
@@ -726,7 +726,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     const html = await listaCultivos({ estacion: String(caja2) });
     expect(html).toMatch(/<tr[^>]*data-cultivo="Gírgola"[\s\S]*?<span data-fase="true">Fase: <strong>Fructificación<\/strong>, día 2\.<\/span>/);
     // El botón de la cabecera abre el panel y conserva la caja elegida.
-    expect(html).toMatch(new RegExp(`data-abre-panel="nuevo" href="/cultivos\\?estacion=${caja2}&amp;panel=nuevo">Empezar un cultivo</a>`));
+    expect(html).toMatch(new RegExp(`data-abre-panel="nuevo"[^>]* href="/cultivos\\?estacion=${caja2}&amp;panel=nuevo">Empezar un cultivo</a>`));
     expect(html).toContain("data-empezar-cultivo");
     expect(html).not.toMatch(/<aside[^>]*data-panel=/);
     expect(html).not.toContain('data-cultivo="Viejo"');

@@ -12,6 +12,8 @@ import {
   type EstadoAccionFirmware,
 } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 
 function Esperando() {
   const [segundos, setSegundos] = useState(0);
@@ -47,8 +49,7 @@ export function FormularioActualizar({
       <input type="hidden" name="estacion_id" value={estacionId} />
       {tieneClave ? null : (
         <>
-          <div className="campo">
-            <label htmlFor="actualizar-clave">Contraseña de actualización de la estación</label>
+          <Campo etiqueta="Contraseña de actualización de la estación">
             <input
               id="actualizar-clave"
               name="clave"
@@ -59,16 +60,16 @@ export function FormularioActualizar({
               autoComplete="off"
               disabled={enviando}
             />
-          </div>
+          </Campo>
           <label className="casilla">
             <input type="checkbox" name="recordar" value="si" defaultChecked />
             <span>Recordarla en la web, para que la próxima vez baste un clic</span>
           </label>
         </>
       )}
-      <button type="submit" disabled={enviando}>
+      <Boton type="submit" disabled={enviando}>
         {enviando ? "Actualizando…" : `Actualizar a la ${version}`}
-      </button>
+      </Boton>
       {enviando ? <Esperando /> : null}
       <MensajeResultado resultado={resultado} />
     </form>
@@ -89,10 +90,15 @@ export function FormularioPreferenciasOta({
   return (
     <form action={accion} className="formulario-firmware" data-formulario="preferencias-ota">
       <input type="hidden" name="estacion_id" value={estacionId} />
-      <div className="campo">
-        <label htmlFor="ota-clave-guardada">
-          {tieneClave ? "Cambiar la contraseña de actualización guardada" : "Contraseña de actualización de la estación"}
-        </label>
+      <Campo
+        etiqueta={tieneClave ? "Cambiar la contraseña de actualización guardada" : "Contraseña de actualización de la estación"}
+        ayuda={
+          <>
+            La que se puso en el portal de configuración de la caja. La web la guarda en su base de datos para no
+            pedirla en cada actualización; no se enseña en ninguna página.
+          </>
+        }
+      >
         <input
           id="ota-clave-guardada"
           name="clave"
@@ -103,13 +109,8 @@ export function FormularioPreferenciasOta({
           autoComplete="off"
           disabled={enviando}
           placeholder={tieneClave ? "La web ya tiene una guardada" : undefined}
-          aria-describedby="ota-clave-guardada-ayuda"
         />
-        <small id="ota-clave-guardada-ayuda" className="ayuda">
-          La que se puso en el portal de configuración de la caja. La web la guarda en su base de datos para no
-          pedirla en cada actualización; no se enseña en ninguna página.
-        </small>
-      </div>
+      </Campo>
       <label className="casilla">
         <input type="checkbox" name="auto" value="si" defaultChecked={auto} />
         <span>
@@ -118,13 +119,13 @@ export function FormularioPreferenciasOta({
         </span>
       </label>
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Guardando…" : "Guardar"}
-        </button>
+        </Boton>
         {tieneClave ? (
-          <button type="submit" name="orden" value="olvidar" className="secundario" disabled={enviando} formNoValidate>
+          <Boton type="submit" name="orden" value="olvidar" variante="secundario" disabled={enviando} formNoValidate>
             Olvidar la contraseña
-          </button>
+          </Boton>
         ) : null}
       </div>
       <MensajeResultado resultado={resultado} />

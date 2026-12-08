@@ -1,4 +1,5 @@
 import Link from "@/app/componentes/enlace";
+import { Boton, BotonEnlace, clasesBoton } from "@/app/componentes/boton";
 import { notFound } from "next/navigation";
 import {
   MOTIVOS_CIERRE_CORTOS,
@@ -300,7 +301,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         junto={<InsigniaCultivo enCurso={enCurso} />}
         acciones={
           <span className="botones-panel" data-botones-panel>
-            <EnlacePanel ruta={ruta} parametros={parametros} panel="anotar" className="boton pequeno">
+            <EnlacePanel ruta={ruta} parametros={parametros} panel="anotar" variante="primario">
               Anotar
             </EnlacePanel>
             {enCurso ? (
@@ -327,22 +328,22 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       {desdeQr ? (
         <nav className="acciones-qr" aria-label="Con el bloque delante" data-desde-qr>
           <p className="meta">Con el bloque delante:</p>
-          <a href={conQr({})} className="boton" data-accion-qr="anotar">
+          <BotonEnlace href={conQr({})} nativo data-accion-qr="anotar">
             Anotar
-          </a>
+          </BotonEnlace>
           {/* Con el panel de anotar abierto, la etiqueta de su campo de fotos: al tocarla, el móvil ofrece la cámara. */}
           {anotarEnPanel ? (
-            <label htmlFor="fotos-anotacion" className="boton secundario" data-accion-qr="foto">
+            <label htmlFor="fotos-anotacion" className={clasesBoton({ variante: "secundario" })} data-accion-qr="foto">
               Hacer una foto
             </label>
           ) : (
-            <a href={conQr({})} className="boton secundario" data-accion-qr="foto">
+            <BotonEnlace href={conQr({})} nativo variante="secundario" data-accion-qr="foto">
               Hacer una foto
-            </a>
+            </BotonEnlace>
           )}
-          <a href={conQr({ anotar: "cosecha" })} className="boton secundario" data-accion-qr="cosecha">
+          <BotonEnlace href={conQr({ anotar: "cosecha" })} nativo variante="secundario" data-accion-qr="cosecha">
             Apuntar una cosecha
-          </a>
+          </BotonEnlace>
         </nav>
       ) : null}
 
@@ -352,9 +353,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         {enCurso ? null : (
           // Cerrado, su resumen es el informe de cierre: lo primero que se ofrece.
           <p className="enlace-informe" data-enlace-informe>
-            <Link href={rutaInformeCultivo(cultivo.id)} className="boton">
-              Ver el informe de cierre
-            </Link>{" "}
+            <BotonEnlace href={rutaInformeCultivo(cultivo.id)}>Ver el informe de cierre</BotonEnlace>{" "}
             <span className="meta">
               {cultivo.cierre_motivo ? `Cerrado: ${MOTIVOS_CIERRE_CORTOS[cultivo.cierre_motivo]}. ` : ""}Ficha, cosechas, clima
               por fase, fotos y la valoración, en una página para imprimir o guardar como PDF.
@@ -455,24 +454,26 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               fecha={fecha}
             />
             <p className="acciones-fila">
-              <Link href={`/cultivos/${cultivo.id}/etiqueta`} className="boton secundario pequeno" data-enlace-etiqueta>
+              <BotonEnlace href={`/cultivos/${cultivo.id}/etiqueta`} variante="secundario" tamano="pequeno" data-enlace-etiqueta>
                 Etiqueta con QR
-              </Link>
-              <Link
+              </BotonEnlace>
+              <BotonEnlace
                 href={enlaceNuevoCultivo(undefined, cultivo.id)}
-                className="boton secundario pequeno"
+                variante="secundario"
+                tamano="pequeno"
                 data-enlace-derivar
               >
                 Empezar uno que salga de este
-              </Link>
+              </BotonEnlace>
               {linaje.hermanos.length > 0 ? (
-                <Link
+                <BotonEnlace
                   href={enlaceComparar([cultivo.id, ...linaje.hermanos.slice(0, 3).map((h) => h.id)])}
-                  className="boton secundario pequeno"
+                  variante="secundario"
+                  tamano="pequeno"
                   data-comparar-hermanos
                 >
                   Comparar con sus hermanos
-                </Link>
+                </BotonEnlace>
               ) : null}
             </p>
           </div>
@@ -690,13 +691,14 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                     // Sin preguntar: va a la papelera y el aviso que sale ofrece deshacerlo.
                     <form action={cancelarFase} className="accion-fila">
                       <input type="hidden" name="id" value={p.id} />
-                      <button
+                      <Boton
                         type="submit"
-                        className="discreto pequeno"
+                        variante="discreto"
+                        tamano="pequeno"
                         aria-label={`Cancelar «${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
                       >
                         Cancelar
-                      </button>
+                      </Boton>
                     </form>
                   ) : null}
                 </li>
@@ -819,7 +821,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           {fotosGaleria.length === 0 ? (
             <Vacio>
               Todavía no hay fotos. Se añaden al anotar en el diario, con el{" "}
-              <EnlacePanel ruta={ruta} parametros={parametros} panel="anotar" className="">formulario de anotar</EnlacePanel>.
+              <EnlacePanel ruta={ruta} parametros={parametros} panel="anotar" comoEnlace>formulario de anotar</EnlacePanel>.
             </Vacio>
           ) : (
             <GaleriaDiario
@@ -855,9 +857,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             para="El diario guarda las notas, las cosechas, las incidencias y los cambios de fase de este cultivo."
             accion={
               enCurso ? (
-                <Link href={enlaceAnotar(cultivo.id)} className="boton secundario">
+                <BotonEnlace href={enlaceAnotar(cultivo.id)} variante="secundario">
                   Anotar algo
-                </Link>
+                </BotonEnlace>
               ) : null
             }
           >
@@ -889,9 +891,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
 {/* Sin preguntar: va a la papelera (con sus fotos) y el aviso que sale ofrece deshacerlo. */}
                   <form action={borrarAnotacion} className="accion-fila">
                     <input type="hidden" name="id" value={a.id} />
-                    <button type="submit" className="discreto pequeno" aria-label={`Borrar la anotación del ${cuando}`}>
+                    <Boton type="submit" variante="discreto" tamano="pequeno" aria-label={`Borrar la anotación del ${cuando}`}>
                       Borrar
-                    </button>
+                    </Boton>
                   </form>
                   {suyas.length > 0 ? (
                     <ul className="fotos-anotacion" data-fotos={suyas.length}>
@@ -952,9 +954,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               <EnlacePanel ruta={ruta} parametros={parametros} panel="consignas">
                 Consignas de la caja
               </EnlacePanel>
-              <Link href={`/estaciones/${cultivo.estacion_id}`} className="boton secundario pequeno">
+              <BotonEnlace href={`/estaciones/${cultivo.estacion_id}`} variante="secundario" tamano="pequeno">
                 Ver la caja
-              </Link>
+              </BotonEnlace>
             </p>
           ) : null}
           {enCurso ? (

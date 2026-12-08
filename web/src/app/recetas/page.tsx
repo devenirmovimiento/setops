@@ -1,3 +1,4 @@
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { ESPECIES, TEMPERATURA_HABITACION_FRESCA_C, recetasPorEspecie, type Especie } from "@/lib/especies";
@@ -141,9 +142,9 @@ function PreviaDeReceta({ receta, desde, abierta, zona }: { receta: Receta; desd
         <input type="hidden" name="previa" value={receta.id} />
         <label htmlFor={`${ancla}-desde`}>Empezando el</label>
         <input id={`${ancla}-desde`} type="date" name="desde" defaultValue={desde} required />
-        <button type="submit" className="secundario pequeno">
+        <Boton type="submit" variante="secundario" tamano="pequeno">
           Ver
-        </button>
+        </Boton>
       </form>
       <VistaPreviaReceta previa={previsualizar(receta, instanteLocal(a, m, d, 12, zona), zona)} zona={zona} />
     </details>
@@ -155,9 +156,9 @@ function Duplicar({ receta, texto }: { receta: Receta; texto: string }) {
   return (
     <form action={duplicar} className="duplicar-receta" data-duplicar-receta>
       <input type="hidden" name="receta" value={receta.id} />
-      <button type="submit" className="secundario pequeno">
+      <Boton type="submit" variante="secundario" tamano="pequeno">
         {texto}
-      </button>
+      </Boton>
     </form>
   );
 }
@@ -270,9 +271,9 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           </details>
         ) : null}
         <div className="fila acciones-receta">
-          <Link href={enlaceEmpezar(r, especie)} className="boton pequeno" data-empezar-con={r.id}>
+          <BotonEnlace href={enlaceEmpezar(r, especie)} tamano="pequeno" data-empezar-con={r.id}>
             Empezar un cultivo
-          </Link>
+          </BotonEnlace>
           <Duplicar receta={r} texto="Crear una receta a partir de esta" />
           {id !== null ? (
             <BotonConfirmar
@@ -297,7 +298,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           </>
         }
         acciones={
-          <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} className="boton pequeno">
+          <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} variante="primario">
             Nueva receta
           </EnlacePanel>
         }
@@ -356,7 +357,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           <Vacio
             para="Una receta propia guarda tus fases, con sus consignas y su duración, para usarla al empezar un cultivo."
             accion={
-              <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} className="boton secundario">
+              <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} tamano="normal">
                 Crear una receta
               </EnlacePanel>
             }

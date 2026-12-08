@@ -9,6 +9,7 @@ import { tareasDeMantenimiento } from "@/lib/tareas";
 import { crearTareaMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { FormularioDeposito, FormularioHechoHoy } from "./formularios-mantenimiento";
 import { Ayuda, Seccion } from "./compartidos";
+import { Boton } from "./boton";
 
 /**
  * La tarea de un aviso vencido: «Crear tarea» si aún no la hay, o el enlace a la que ya está
@@ -26,9 +27,9 @@ export function TareaDelAviso({ estacionId, tipo, tareaId }: { estacionId: numbe
     <form action={crearTareaMantenimiento} className="tarea-del-aviso" data-crear-tarea={tipo}>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="tipo" value={tipo} />
-      <button type="submit" className="discreto pequeno">
+      <Boton type="submit" variante="discreto" tamano="pequeno">
         Crear tarea
-      </button>
+      </Boton>
     </form>
   );
 }

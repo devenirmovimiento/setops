@@ -73,8 +73,7 @@
   .indice-estacion a,
   .migas a,
   .contador-alertas,
-  .rangos a,
-  a.boton {
+  .rangos a {
     display: inline-flex;
     align-items: center;
     min-height: var(--toque-min);
@@ -112,24 +111,25 @@
     min-height: var(--toque-min);
   }
 
-  button,
+  .boton,
   select,
   input:not([type="checkbox"], [type="radio"]) {
     min-height: var(--toque-min);
   }
 
-  button.pequeno {
+  .boton:where(.pequeno) {
     padding: var(--espacio-2) var(--espacio-4);
   }
 
-  /* Los botones con aspecto de enlace («Borrar», «Quitar») y los enlaces que los imitan. */
-  button.discreto,
+  /* Los botones con aspecto de enlace («Borrar», «Quitar»): tan fáciles de tocar como los demás. */
+  .boton:where(.discreto),
   a.discreto {
     display: inline-flex;
     align-items: center;
     min-height: var(--toque-min);
     min-width: var(--toque-min);
   }
+
 
   summary {
     padding: var(--espacio-4) 0;
@@ -188,7 +188,7 @@
     justify-content: flex-start;
   }
 
-  button.marcar-tarea {
+  .boton.marcar-tarea {
     width: 2rem;
     height: 2rem;
   }
@@ -729,9 +729,8 @@
     flex-wrap: wrap;
   }
 
-  .tabla-prueba.tabla-fichas .fila button {
+  .tabla-prueba.tabla-fichas .fila .boton {
     flex: 1 1 8rem;
-    min-height: var(--toque-min);
   }
 }
 

@@ -133,7 +133,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
                 <BotonConmutador
                   name="barra"
                   value={barra === "plegada" ? "abierta" : "plegada"}
-                  className="secundario pequeno"
+                  variante="secundario"
+          tamano="pequeno"
                   aria-label={barra === "plegada" ? "Desplegar la barra lateral" : "Plegar la barra lateral"}
                   aria-pressed={barra === "plegada"}
                   title={barra === "plegada" ? "Desplegar la barra" : "Plegar la barra"}

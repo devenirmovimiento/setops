@@ -34,6 +34,8 @@ import { moverDesdePanel } from "./acciones";
 import { ArrastrarTareas } from "./arrastrar-tareas";
 import { IconoCalendario } from "./iconos";
 import { cargarVista } from "@/lib/vista-activa";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Calendario" };
@@ -162,13 +164,12 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                 <input type="hidden" name="id" value={tarea.id} />
                 <input type="hidden" name="volver" value={enlaceCon("/calendario", parametros)} />
                 <div className="campos">
-                  <div className="campo">
-                    <label htmlFor={`mover-tarea-${tarea.id}`}>Mover a</label>
+                  <Campo etiqueta="Mover a">
                     <input id={`mover-tarea-${tarea.id}`} name="fecha" type="date" required defaultValue={fechaParaCampo(tarea.vence, zona)} />
-                  </div>
+                  </Campo>
                 </div>
                 <div className="fila">
-                  <button type="submit">Mover</button>
+                  <Boton type="submit">Mover</Boton>
                 </div>
               </form>
             ) : null}
@@ -212,9 +213,9 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
             <Vacio
               para="El calendario junta lo que tiene fecha: tareas, cambios de fase programados y cosechas."
               accion={
-                <Link href="/tareas#nueva" className="boton secundario">
+                <BotonEnlace href="/tareas#nueva" variante="secundario">
                   Apuntar una tarea
-                </Link>
+                </BotonEnlace>
               }
             >
               Nada con fecha en este periodo.
@@ -264,15 +265,15 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
 
       <div className="cal-barra">
         <nav className="cal-navegacion" aria-label="Periodo">
-          <Link href={enlace({ fecha: fechaParaCampo(fechaVecina(modo, fecha_s, -1, zona), zona) })} className="boton secundario pequeno" rel="prev">
+          <BotonEnlace href={enlace({ fecha: fechaParaCampo(fechaVecina(modo, fecha_s, -1, zona), zona) })} variante="secundario" tamano="pequeno" rel="prev">
             {modo === "semana" ? "Semana anterior" : "Mes anterior"}
-          </Link>
-          <Link href={enlace({ fecha: undefined })} className="boton secundario pequeno" aria-current={!peticion.fechaPedida ? "page" : undefined}>
+          </BotonEnlace>
+          <BotonEnlace href={enlace({ fecha: undefined })} variante="secundario" tamano="pequeno" aria-current={!peticion.fechaPedida ? "page" : undefined}>
             Hoy
-          </Link>
-          <Link href={enlace({ fecha: fechaParaCampo(fechaVecina(modo, fecha_s, 1, zona), zona) })} className="boton secundario pequeno" rel="next">
+          </BotonEnlace>
+          <BotonEnlace href={enlace({ fecha: fechaParaCampo(fechaVecina(modo, fecha_s, 1, zona), zona) })} variante="secundario" tamano="pequeno" rel="next">
             {modo === "semana" ? "Semana siguiente" : "Mes siguiente"}
-          </Link>
+          </BotonEnlace>
         </nav>
         <h2 className="cal-titulo" data-periodo={modo === "semana" ? fechaParaCampo(desde_s, zona) : mesDeLaFecha}>
           {titulo.charAt(0).toUpperCase() + titulo.slice(1)}
@@ -298,8 +299,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
             </label>
           ))}
         </fieldset>
-        <div className="campo">
-          <label htmlFor="cal-caja">Caja</label>
+        <Campo etiqueta="Caja">
           <select id="cal-caja" name="caja" defaultValue={filtro.estacionId ?? ""}>
             <option value="">Todas</option>
             {estaciones.map((e) => (
@@ -308,9 +308,8 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               </option>
             ))}
           </select>
-        </div>
-        <div className="campo">
-          <label htmlFor="cal-cultivo">Cultivo</label>
+        </Campo>
+        <Campo etiqueta="Cultivo">
           <select id="cal-cultivo" name="cultivo" defaultValue={filtro.cultivoId ?? ""}>
             <option value="">Todos</option>
             {cultivos.map((c) => (
@@ -319,11 +318,11 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               </option>
             ))}
           </select>
-        </div>
+        </Campo>
         <div className="fila">
-          <button type="submit" className="secundario">
+          <Boton type="submit" variante="secundario">
             Filtrar
-          </button>
+          </Boton>
           {hayFiltros ? (
             <Link href={enlaceCon("/calendario", { ver: base.ver, fecha: base.fecha })} data-quitar-filtros>
               Quitar los filtros

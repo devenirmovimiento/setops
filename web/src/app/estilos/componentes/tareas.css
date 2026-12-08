@@ -83,7 +83,8 @@
   gap: var(--espacio-2);
 }
 
-button.marcar-tarea {
+/* El círculo de «hecha» (BotonHecha, un Boton plano): su aspecto y su hover son estos. */
+.boton.marcar-tarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -96,10 +97,10 @@ button.marcar-tarea {
   color: transparent;
 }
 
-button.marcar-tarea:hover,
-button.marcar-tarea:focus-visible,
-button.marcar-tarea[aria-busy="true"],
-button.marcar-tarea[data-hecha="si"] {
+.boton.marcar-tarea:hover,
+.boton.marcar-tarea:focus-visible,
+.boton.marcar-tarea[aria-busy="true"],
+.boton.marcar-tarea[data-hecha="si"] {
   border-color: var(--acento);
   background: var(--acento-fondo);
   color: var(--acento);

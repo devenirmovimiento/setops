@@ -46,15 +46,18 @@
   gap: var(--espacio-2);
 }
 
-.conmutador-tema button[aria-pressed="true"],
-.conmutador-atajos button[aria-pressed="true"] {
+/* También al pasar por encima: el hover de `secundario` no lo aclara. */
+.conmutador-tema .boton[aria-pressed="true"],
+.conmutador-atajos .boton[aria-pressed="true"],
+.conmutador-tema .boton[aria-pressed="true"]:hover,
+.conmutador-atajos .boton[aria-pressed="true"]:hover {
   background: var(--acento);
   color: var(--sobre-acento);
 }
 
 /* El botón de un conmutador que se está enviando, también a la vista. */
-.conmutador-tema button[aria-busy="true"],
-.conmutador-atajos button[aria-busy="true"] {
+.conmutador-tema .boton[aria-busy="true"],
+.conmutador-atajos .boton[aria-busy="true"] {
   border-style: dashed;
 }
 

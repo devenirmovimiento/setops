@@ -10,6 +10,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { eliminar } from "../../../acciones";
 import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
 import { cargarVista } from "@/lib/vista-activa";
+import { Boton } from "@/app/componentes/boton";
 
 export const dynamic = "force-dynamic";
 
@@ -122,9 +123,9 @@ export default async function QuitarEstacion({ params }: Parametros) {
         <form action={eliminar} className="botones-confirmar">
           <input type="hidden" name="id" value={estacion.id} />
           <input type="hidden" name="confirmar" value={CONFIRMACION_QUITAR} />
-          <button type="submit" className="peligro">
+          <Boton type="submit" variante="peligro">
             Quitar y borrar el histórico
-          </button>
+          </Boton>
           <Link href={panel} className="enlace-panel">
             Cancelar
           </Link>

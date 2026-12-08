@@ -9,6 +9,7 @@ import { duracion } from "@/lib/duracion";
 import { textoHora } from "@/lib/perfiles";
 import { volverAlCicloAhora } from "../estaciones/[id]/acciones";
 import { Insignia } from "./compartidos";
+import { Boton } from "@/app/componentes/boton";
 
 const n = (v: number) => String(v).replace(".", ",");
 
@@ -61,9 +62,9 @@ export function CicloDiaNoche({
           </p>
           <form action={volverAlCicloAhora}>
             <input type="hidden" name="estacion_id" value={ciclo.estacion_id} />
-            <button type="submit" className="secundario">
+            <Boton type="submit" variante="secundario">
               Volver al ciclo ya
-            </button>
+            </Boton>
           </form>
         </div>
       ) : ciclo.fallo ? (

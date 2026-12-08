@@ -1,3 +1,5 @@
+import { Boton } from "@/app/componentes/boton";
+import { Campo, CampoCasilla, GrupoOpciones, Opcion } from "@/app/componentes/campo";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
 
 export function CatalogoCampos({ ruta }: PropsPieza) {
@@ -6,10 +8,12 @@ export function CatalogoCampos({ ruta }: PropsPieza) {
       id="campos"
       origen={
         <>
-          Un campo es <code>.campo</code> (etiqueta, control y ayuda) dentro de una rejilla <code>.campos</code>. Con
-          unidad, el control va en <code>.con-unidad</code>. <code>.cambiado</code> marca lo que aún no se ha
-          enviado e <code>.invalido</code> lo que no vale. Un grupo es un <code>&lt;fieldset&gt;</code> con su{" "}
-          <code>&lt;legend&gt;</code>.
+          Todo campo es <code>Campo</code> (etiqueta, control, <code>unidad</code>, <code>ayuda</code> y{" "}
+          <code>error</code>), <code>CampoCasilla</code> o <code>GrupoOpciones</code> con <code>Opcion</code>, de{" "}
+          <code>campo.tsx</code>, dentro de una rejilla <code>.campos</code>. El control va como hijo; el campo le pone el{" "}
+          <code>id</code>, <code>aria-describedby</code> (ayuda y error) y, con error, <code>aria-invalid</code>.{" "}
+          <code>estado=&quot;cambiado&quot;</code> marca lo que aún no se ha enviado y <code>obligatorio</code>, lo
+          que no puede quedar vacío. Un grupo es un <code>&lt;fieldset&gt;</code> con su <code>&lt;legend&gt;</code>.
         </>
       }
     >
@@ -19,81 +23,94 @@ export function CatalogoCampos({ ruta }: PropsPieza) {
           <legend>Humedad</legend>
           <p className="ayuda">La ayuda del grupo: qué hace la caja con estos valores.</p>
           <div className="campos">
-            <div className="campo">
-              <label htmlFor="ej-objetivo">Objetivo</label>
-              <div className="con-unidad">
-                <input id="ej-objetivo" type="number" defaultValue={90} aria-describedby="ej-objetivo-ayuda" />
-                <span className="unidad">%</span>
-              </div>
-              <small id="ej-objetivo-ayuda" className="ayuda">
-                Entre 40 y 99 %.
-              </small>
-            </div>
-            <div className="campo cambiado">
-              <label htmlFor="ej-banda">Banda (cambiado)</label>
-              <div className="con-unidad">
-                <input id="ej-banda" type="number" defaultValue={4} aria-describedby="ej-banda-ayuda" />
-                <span className="unidad">%</span>
-              </div>
-              <small id="ej-banda-ayuda" className="ayuda">
-                Antes: 3 %.
-              </small>
-            </div>
-            <div className="campo invalido">
-              <label htmlFor="ej-maximo">CO₂ máximo (no vale)</label>
-              <div className="con-unidad">
-                <input
-                  id="ej-maximo"
-                  type="number"
-                  defaultValue={90000}
-                  aria-invalid="true"
-                  aria-describedby="ej-maximo-ayuda"
-                />
-                <span className="unidad">ppm</span>
-              </div>
-              <small id="ej-maximo-ayuda" className="error">
-                Entre 400 y 5000 ppm.
-              </small>
-            </div>
+            <Campo etiqueta="Objetivo" unidad="%" ayuda="Entre 40 y 99 %.">
+              <input id="ej-objetivo" type="number" defaultValue={90} />
+            </Campo>
+            <Campo etiqueta="Banda (cambiado)" unidad="%" ayuda="Antes: 3 %." estado="cambiado">
+              <input id="ej-banda" type="number" defaultValue={4} />
+            </Campo>
+            <Campo etiqueta="CO₂ máximo (no vale)" unidad="ppm" error="Entre 400 y 5000 ppm.">
+              <input id="ej-maximo" type="number" defaultValue={90000} />
+            </Campo>
           </div>
         </fieldset>
         <fieldset>
           <legend>Otros controles</legend>
           <div className="campos">
-            <div className="campo">
-              <label htmlFor="ej-nombre">Texto</label>
+            <Campo etiqueta="Texto" obligatorio ayuda="Obligatorio: el asterisco es solo para la vista.">
               <input id="ej-nombre" type="text" defaultValue="Gírgola de ejemplo" />
-            </div>
-            <div className="campo">
-              <label htmlFor="ej-especie">Desplegable</label>
+            </Campo>
+            <Campo etiqueta="Desplegable">
               <select id="ej-especie" defaultValue="girgola">
                 <option value="girgola">Gírgola (Pleurotus ostreatus)</option>
                 <option value="shiitake">Shiitake (Lentinula edodes)</option>
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor="ej-fecha">Fecha</label>
+            </Campo>
+            <Campo etiqueta="Fecha">
               <input id="ej-fecha" type="date" defaultValue="2026-12-05" />
-            </div>
-            <div className="campo">
-              <label htmlFor="ej-nota">Texto largo</label>
-              <textarea id="ej-nota" rows={3} defaultValue="Primordios en los dos bloques." />
-            </div>
-            <div className="campo">
-              <label htmlFor="ej-inactivo">Desactivado</label>
+            </Campo>
+            <Campo etiqueta="Texto largo" error="Escribe algo más de dos palabras.">
+              <textarea id="ej-nota" rows={3} defaultValue="Primordios." />
+            </Campo>
+            <Campo etiqueta="Desactivado">
               <input id="ej-inactivo" type="text" defaultValue="No se puede cambiar" disabled />
-            </div>
+            </Campo>
           </div>
-          <div className="casilla">
-            <input id="ej-casilla" type="checkbox" defaultChecked aria-describedby="ej-casilla-ayuda" />
-            <div>
-              <label htmlFor="ej-casilla">Esta caja lleva calentador</label>
-              <small id="ej-casilla-ayuda" className="ayuda">
-                <code>.casilla</code>: la casilla a la izquierda, y a su lado la etiqueta con su ayuda.
-              </small>
-            </div>
-          </div>
+          <CampoCasilla
+            etiqueta="Esta caja lleva calentador"
+            ayuda={
+              <>
+                <code>CampoCasilla</code>: la casilla a la izquierda, y a su lado la etiqueta con su ayuda.
+              </>
+            }
+          >
+            <input id="ej-casilla" type="checkbox" defaultChecked />
+          </CampoCasilla>
+          <CampoCasilla etiqueta="Avisar al quedarse sin agua (cambiado)" estado="cambiado">
+            <input id="ej-casilla-cambiada" type="checkbox" />
+          </CampoCasilla>
+          <CampoCasilla etiqueta="Tengo el relé conectado (no vale)" error="Sin relé, el calentador no se enciende.">
+            <input id="ej-casilla-error" type="checkbox" />
+          </CampoCasilla>
         </fieldset>
+        <GrupoOpciones leyenda="Origen" radios ayuda="GrupoOpciones con radios: un radiogroup.">
+          <Opcion etiqueta="Sin indicar">
+            <input type="radio" name="ej-origen" value="" defaultChecked />
+          </Opcion>
+          <Opcion etiqueta="Otro cultivo">
+            <input type="radio" name="ej-origen" value="cultivo" />
+          </Opcion>
+          <Opcion etiqueta="Lote externo">
+            <input type="radio" name="ej-origen" value="lote" />
+          </Opcion>
+        </GrupoOpciones>
+        <GrupoOpciones leyenda="Avisar por (no vale)" error="Elige al menos una forma de avisar.">
+          <Opcion etiqueta="Correo">
+            <input type="checkbox" name="ej-avisos" value="correo" />
+          </Opcion>
+          <Opcion etiqueta="Telegram">
+            <input type="checkbox" name="ej-avisos" value="telegram" />
+          </Opcion>
+        </GrupoOpciones>
+        <Ejemplo
+          nombre={
+            <>
+              <code>accion</code>: un botón en la misma línea que el control
+            </>
+          }
+        >
+          <Campo
+            etiqueta="Precio del kWh"
+            ayuda="Vacío: sin coste."
+            accion={
+              <Boton type="button" variante="secundario">
+                Guardar
+              </Boton>
+            }
+          >
+            <input id="ej-precio" type="text" inputMode="decimal" defaultValue="0,18" />
+          </Campo>
+        </Ejemplo>
         <Ejemplo
           nombre={
             <>
@@ -104,7 +121,7 @@ export function CatalogoCampos({ ruta }: PropsPieza) {
           <div className="fila">
             <label htmlFor="ej-direccion">Dirección</label>
             <input id="ej-direccion" type="text" placeholder="setops-caja1.local" />
-            <button type="button">Añadir</button>
+            <Boton type="button">Añadir</Boton>
           </div>
         </Ejemplo>
       </form>

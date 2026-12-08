@@ -3,10 +3,10 @@
 // salir hasta la siguiente versión). Funciona sin JavaScript. Con la
 // comprobación apagada (`SETOPS_BUSCAR_VERSIONES=no`) o en modo demo no sale nunca.
 
-import Link from "@/app/componentes/enlace";
 import { VERSION_WEB } from "@/lib/novedades";
 import { avisarDeVersion } from "@/lib/version-disponible";
 import { descartarVersion } from "../sistema/acciones-version";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 
 export function AvisoVersion() {
   const nueva = avisarDeVersion(VERSION_WEB);
@@ -16,12 +16,12 @@ export function AvisoVersion() {
       <span>Hay una versión nueva de setops ({nueva.version}).</span>
       <form action={descartarVersion}>
         <input type="hidden" name="version" value={nueva.version} />
-        <Link href="/sistema#version" className="boton secundario pequeno">
+        <BotonEnlace href="/sistema#version" variante="secundario" tamano="pequeno">
           Ver
-        </Link>
-        <button type="submit" className="secundario pequeno" aria-label="Ahora no: cerrar el aviso de la versión nueva">
+        </BotonEnlace>
+        <Boton type="submit" variante="secundario" tamano="pequeno" aria-label="Ahora no: cerrar el aviso de la versión nueva">
           Ahora no
-        </button>
+        </Boton>
       </form>
     </div>
   );

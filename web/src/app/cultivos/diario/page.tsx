@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { BotonEnlace } from "@/app/componentes/boton";
 import { TIPOS_ANOTACION, diasTranscurridos, gramos, listarCultivos } from "@/lib/cultivos";
 import { buscarAnotaciones, etiquetasUsadas } from "@/lib/diario";
 import { describirFiltro, hayFiltro, leerFiltroDiario, parametrosFiltro, textoResultado } from "@/lib/diario-filtro";
@@ -79,9 +80,9 @@ export default async function DiarioDeTodos({
             <Vacio
               motivo="filtro"
               accion={
-                <Link href={RUTA} className="boton secundario">
+                <BotonEnlace href={RUTA} variante="secundario">
                   Quitar los filtros
-                </Link>
+                </BotonEnlace>
               }
             >
               Nada cumple el filtro.
@@ -90,9 +91,7 @@ export default async function DiarioDeTodos({
             <Vacio
               para="El diario de todos los cultivos a la vez: notas, cosechas, incidencias y cambios de fase."
               accion={
-                <Link href="/cultivos" className="boton">
-                  Ir a los cultivos
-                </Link>
+                <BotonEnlace href="/cultivos">Ir a los cultivos</BotonEnlace>
               }
             >
               Todavía no hay nada anotado. Se anota desde la página de cada cultivo.

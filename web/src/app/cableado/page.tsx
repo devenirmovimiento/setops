@@ -15,6 +15,7 @@ import { ResultadoArmado } from "./armado";
 import { FormularioConfigurador } from "./formulario";
 import { Seccion } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
+import { Boton } from "@/app/componentes/boton";
 
 export const metadata: Metadata = { title: "Cableado" };
 
@@ -103,9 +104,9 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
                 </option>
               ))}
             </select>
-            <button type="submit" className="secundario">
+            <Boton type="submit" variante="secundario">
               Partir de mi estación
-            </button>
+            </Boton>
           </form>
         ) : null}
         {errorEstacion ? (

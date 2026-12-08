@@ -14,6 +14,8 @@ import {
   tarjetaLovelace,
   type EquipoEstacion,
 } from "@/lib/home-assistant";
+import { Boton } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 
 /** Un bloque de texto generado, con su título y sus botones. */
 function BloqueGenerado({ titulo, archivo, texto, children }: { titulo: string; archivo: string; texto: string; children?: React.ReactNode }) {
@@ -32,9 +34,10 @@ function BloqueGenerado({ titulo, archivo, texto, children }: { titulo: string; 
       <div className="integracion-cabecera">
         <h3 id={id}>{titulo}</h3>
         <div className="fila">
-          <button
+          <Boton
             type="button"
-            className="secundario pequeno"
+            variante="secundario"
+            tamano="pequeno"
             data-copiar={archivo}
             onClick={async () => {
               try {
@@ -46,10 +49,10 @@ function BloqueGenerado({ titulo, archivo, texto, children }: { titulo: string; 
             }}
           >
             Copiar
-          </button>
-          <button type="button" className="secundario pequeno" data-descargar={archivo} onClick={descargar}>
+          </Boton>
+          <Boton type="button" variante="secundario" tamano="pequeno" data-descargar={archivo} onClick={descargar}>
             Descargar
-          </button>
+          </Boton>
           <span role="status" className="meta">
             {copiado === true ? "Copiado." : copiado === false ? "No se pudo copiar: selecciona el texto a mano." : ""}
           </span>
@@ -84,8 +87,15 @@ export function GeneradorIntegraciones({
 
   return (
     <>
-      <div className="campo" data-direccion-base>
-        <label htmlFor="direccion-base">Dirección de la web vista desde Home Assistant</label>
+      <Campo
+        etiqueta="Dirección de la web vista desde Home Assistant"
+        error={base === null ? `No es una dirección http(s) válida: lo de abajo sigue con ${ultimaBuena}.` : undefined}
+        ayuda={
+          base === null
+            ? undefined
+            : "Es con la que estás viendo la web. Cámbiala si Home Assistant la alcanza por otra (la IP de la red local en vez de localhost, o su nombre en Tailscale). No se guarda: solo cambia el texto generado."
+        }
+      >
         <input
           id="direccion-base"
           type="url"
@@ -96,17 +106,10 @@ export function GeneradorIntegraciones({
             const nueva = normalizarBase(ev.target.value);
             if (nueva !== null) setUltimaBuena(nueva);
           }}
-          aria-describedby="direccion-base-ayuda"
-          aria-invalid={base === null}
           autoComplete="off"
           className="campo-ancho"
         />
-        <small id="direccion-base-ayuda" className="ayuda">
-          {base === null
-            ? `No es una dirección http(s) válida: lo de abajo sigue con ${ultimaBuena}.`
-            : "Es con la que estás viendo la web. Cámbiala si Home Assistant la alcanza por otra (la IP de la red local en vez de localhost, o su nombre en Tailscale). No se guarda: solo cambia el texto generado."}
-        </small>
-      </div>
+      </Campo>
 
       <h3 className="integracion-subtitulo">Home Assistant</h3>
       {equipos.length === 0 ? (
@@ -136,8 +139,15 @@ export function GeneradorIntegraciones({
 
       {estacion ? (
         <BloqueGenerado titulo="Tarjeta de Lovelace de ejemplo" archivo={`tarjeta-${estacion.id}.yaml`} texto={tarjetaLovelace(estacion)}>
-          <div className="campo">
-            <label htmlFor="tarjeta-estacion">Estación de la tarjeta</label>
+          <Campo
+            etiqueta="Estación de la tarjeta"
+            ayuda={
+              <>
+                Pégala en un panel con «Editar panel», «Añadir tarjeta», «Manual». Usa los nombres de entidad que Home
+                Assistant pone por defecto: si renombras alguna, cámbiala también aquí.
+              </>
+            }
+          >
             <select id="tarjeta-estacion" value={estacion.id} onChange={(ev) => setElegida(Number(ev.target.value))}>
               {equipos.map((e) => (
                 <option key={e.id} value={e.id}>
@@ -145,11 +155,7 @@ export function GeneradorIntegraciones({
                 </option>
               ))}
             </select>
-            <small className="ayuda">
-              Pégala en un panel con «Editar panel», «Añadir tarjeta», «Manual». Usa los nombres de entidad que Home
-              Assistant pone por defecto: si renombras alguna, cámbiala también aquí.
-            </small>
-          </div>
+          </Campo>
         </BloqueGenerado>
       ) : null}
 

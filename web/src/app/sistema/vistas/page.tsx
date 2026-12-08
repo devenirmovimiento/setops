@@ -7,6 +7,8 @@ import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
 import { describirClave, enlaceEditarVista, LARGO_NOMBRE_VISTA, rutaDeVuelta, type VistaGuardada } from "@/lib/vistas-claves";
 import { cuentaOcultos, ocultosDe } from "@/lib/vistas";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 
 export const dynamic = "force-dynamic";
 
@@ -74,14 +76,14 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                 </p>
                 <p className="acciones-fila">
                   {enUso?.id === v.id ? null : (
-                    <a className="boton secundario pequeno" href={enlaceUsar(v.id, "/sistema/vistas")} data-usar-vista>
+                    <BotonEnlace nativo variante="secundario" tamano="pequeno" href={enlaceUsar(v.id, "/sistema/vistas")} data-usar-vista>
                       Usar en este navegador
-                    </a>
+                    </BotonEnlace>
                   )}
                   {v.tipo === "todo" ? null : (
-                    <a className="boton secundario pequeno" href={enlaceUsar(v.id, enlaceEditarVista("/", true))}>
+                    <BotonEnlace nativo variante="secundario" tamano="pequeno" href={enlaceUsar(v.id, enlaceEditarVista("/", true))}>
                       Editar en el panel
-                    </a>
+                    </BotonEnlace>
                   )}
                 </p>
                 {v.tipo === "propia" ? (
@@ -93,9 +95,9 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                         Nombre nuevo de {objeto}
                       </label>
                       <input id={`nombre-${v.id}`} name="nombre" defaultValue={v.nombre} required maxLength={LARGO_NOMBRE_VISTA} />
-                      <button type="submit" className="pequeno">
+                      <Boton type="submit" tamano="pequeno">
                         Guardar el nombre
-                      </button>
+                      </Boton>
                     </form>
                   </details>
                 ) : null}
@@ -110,9 +112,9 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                             <span>
                               {describirClave(clave)} <code className="meta">{clave}</code>
                             </span>
-                            <button type="submit" name="clave" value={clave} className="secundario pequeno">
+                            <Boton type="submit" name="clave" value={clave} variante="secundario" tamano="pequeno">
                               Volver a enseñar
-                            </button>
+                            </Boton>
                           </form>
                         </li>
                       ))}
@@ -153,12 +155,10 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
       >
         <form action={crearVistaNueva} className="formulario-vista" data-crear-vista>
           {volver ? <input type="hidden" name="volver" value={volver} /> : null}
-          <div className="campo">
-            <label htmlFor="vista-nombre">Nombre</label>
+          <Campo etiqueta="Nombre">
             <input id="vista-nombre" name="nombre" required maxLength={LARGO_NOMBRE_VISTA} placeholder="Por ejemplo, «Solo lo diario»" />
-          </div>
-          <div className="campo">
-            <label htmlFor="vista-desde">A partir de</label>
+          </Campo>
+          <Campo etiqueta="A partir de">
             <select id="vista-desde" name="desde" defaultValue={desde ? String(desde.id) : undefined}>
               {vistas.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -166,7 +166,7 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                 </option>
               ))}
             </select>
-          </div>
+          </Campo>
           {volver ? (
             <p className="meta">Al crearla, este navegador pasa a usarla y vuelves a la página para editarla.</p>
           ) : (
@@ -175,7 +175,7 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
             </label>
           )}
           <p>
-            <button type="submit">Crear la vista</button>
+            <Boton type="submit">Crear la vista</Boton>
           </p>
         </form>
       </Seccion>

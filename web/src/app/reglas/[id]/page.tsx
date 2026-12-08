@@ -1,6 +1,6 @@
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "@/app/componentes/enlace";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { fechaHora } from "@/lib/grafica";
@@ -82,19 +82,19 @@ export default async function FichaRegla({ params, searchParams }: Parametros) {
           <form action={activar}>
             <input type="hidden" name="id" value={regla.id} />
             <input type="hidden" name="activa" value={regla.activa ? "0" : "1"} />
-            <button type="submit" className="secundario">
+            <Boton type="submit" variante="secundario">
               {regla.activa ? "Pausar" : "Reanudar"}
-            </button>
+            </Boton>
           </form>
           <form action={duplicar}>
             <input type="hidden" name="id" value={regla.id} />
-            <button type="submit" className="secundario">
+            <Boton type="submit" variante="secundario">
               Duplicar
-            </button>
+            </Boton>
           </form>
-          <Link className="boton secundario" href={`/reglas/${regla.id}?probar=1#probar`}>
+          <BotonEnlace variante="secundario" href={`/reglas/${regla.id}?probar=1#probar`}>
             Probar con los últimos 7 días
-          </Link>
+          </BotonEnlace>
           <BotonConfirmar
             accion={borrar}
             campos={{ id: regla.id }}

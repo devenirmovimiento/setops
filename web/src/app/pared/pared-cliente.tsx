@@ -11,6 +11,7 @@ import {
   numeroPaginas,
   siguientePagina,
 } from "@/lib/pared";
+import { Boton } from "@/app/componentes/boton";
 
 // ------------------------------------------------------------------ pantalla completa
 
@@ -34,16 +35,17 @@ function BotonPantallaCompleta() {
   const visible = useSyncExternalStore(suscribirPantallaCompleta, puedePantallaCompleta, () => true);
   if (!visible) return null;
   return (
-    <button
+    <Boton
       type="button"
-      className="secundario pared-boton"
+      variante="secundario"
+      className="pared-boton"
       data-pantalla-completa
       onClick={() => {
         void document.documentElement.requestFullscreen?.().catch(() => {});
       }}
     >
       Pantalla completa
-    </button>
+    </Boton>
   );
 }
 

@@ -5,6 +5,7 @@
 // rápida) sigue a lo que se escribe; sin él, sale el que el servidor calculó con lo enviado.
 
 import { useState } from "react";
+import { Campo } from "./campo";
 import { propuestaDeGasto } from "@/lib/inventario-formato";
 import { CamposGasto, type InsumoDelAlta } from "./formularios-inventario";
 
@@ -31,8 +32,7 @@ export function CamposSustratoYGasto({
   return (
     <>
       <div className="campos">
-        <div className="campo">
-          <label htmlFor="sustrato-asistente">Sustrato</label>
+        <Campo etiqueta="Sustrato">
           <input
             id="sustrato-asistente"
             name="sustrato"
@@ -42,25 +42,17 @@ export function CamposSustratoYGasto({
             placeholder="Paja pasteurizada"
             autoComplete="off"
           />
-        </div>
-        <div className="campo">
-          <label htmlFor="sustrato_g-asistente">Peso del sustrato</label>
-          <span className="con-unidad">
-            <input
-              id="sustrato_g-asistente"
-              name="sustrato_g"
-              defaultValue={inicialPeso}
-              onChange={(e) => setPeso(e.target.value)}
-              inputMode="decimal"
-              autoComplete="off"
-              aria-describedby="ayuda-sustrato-asistente"
-            />
-            <span className="unidad">g</span>
-          </span>
-          <small className="ayuda" id="ayuda-sustrato-asistente">
-            Opcional. En seco, para calcular la eficiencia biológica.
-          </small>
-        </div>
+        </Campo>
+        <Campo etiqueta="Peso del sustrato" unidad="g" ayuda="Opcional. En seco, para calcular la eficiencia biológica.">
+          <input
+            id="sustrato_g-asistente"
+            name="sustrato_g"
+            defaultValue={inicialPeso}
+            onChange={(e) => setPeso(e.target.value)}
+            inputMode="decimal"
+            autoComplete="off"
+          />
+        </Campo>
       </div>
       {insumos.length > 0 ? <CamposGasto insumos={insumos} propuesta={propuesta} receta={receta} sufijo="asistente" /> : null}
     </>

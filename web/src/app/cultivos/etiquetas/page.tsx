@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { BotonEnlace } from "@/app/componentes/boton";
 import { listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import {
@@ -72,9 +73,7 @@ export default async function HojaDeEtiquetas({
         {cultivos.length === 0 && estaciones.length === 0 ? (
           <Vacio
             accion={
-              <Link href="/cultivos/nuevo" className="boton">
-                Empezar un cultivo
-              </Link>
+              <BotonEnlace href="/cultivos/nuevo">Empezar un cultivo</BotonEnlace>
             }
           >
             No hay cultivos ni estaciones de los que imprimir etiquetas.

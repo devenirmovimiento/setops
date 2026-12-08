@@ -3,6 +3,8 @@
 import { useActionState, useEffect, useState } from "react";
 import { actualizarFirmwareEstacion, type EstadoAccionFirmware } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 
 /** Comprobación en el navegador, para no subir a la web algo que la estación no aceptará. */
 async function problemaDelArchivo(archivo: File, maximo: number): Promise<string | null> {
@@ -41,8 +43,11 @@ export function FormularioFirmware({ estacionId, maximoBytes }: { estacionId: nu
   return (
     <form action={accion} className="formulario-firmware">
       <input type="hidden" name="estacion_id" value={estacionId} />
-      <div className="campo">
-        <label htmlFor="firmware-archivo">Archivo del firmware (.bin)</label>
+      <Campo
+        etiqueta="Archivo del firmware (.bin)"
+        // role="alert": el problema se anuncia en cuanto se elige el archivo.
+        error={problema ? <span role="alert">{problema}</span> : undefined}
+      >
         <input
           id="firmware-archivo"
           name="firmware"
@@ -50,21 +55,16 @@ export function FormularioFirmware({ estacionId, maximoBytes }: { estacionId: nu
           accept=".bin,application/octet-stream"
           required
           disabled={enviando}
-          aria-invalid={problema ? true : undefined}
-          aria-describedby={problema ? "firmware-problema" : undefined}
           onChange={async (e) => {
             const archivo = e.currentTarget.files?.[0];
             setProblema(archivo ? await problemaDelArchivo(archivo, maximoBytes) : null);
           }}
         />
-        {problema ? (
-          <p className="error" id="firmware-problema" role="alert">
-            {problema}
-          </p>
-        ) : null}
-      </div>
-      <div className="campo">
-        <label htmlFor="firmware-clave">Contraseña de actualización de la estación</label>
+      </Campo>
+      <Campo
+        etiqueta="Contraseña de actualización de la estación"
+        ayuda="La que se puso en el portal de configuración de la caja. Se usa solo para este envío: la web no la guarda."
+      >
         <input
           id="firmware-clave"
           name="clave"
@@ -74,16 +74,12 @@ export function FormularioFirmware({ estacionId, maximoBytes }: { estacionId: nu
           maxLength={64}
           autoComplete="off"
           disabled={enviando}
-          aria-describedby="firmware-clave-ayuda"
         />
-        <small id="firmware-clave-ayuda" className="ayuda">
-          La que se puso en el portal de configuración de la caja. Se usa solo para este envío: la web no la guarda.
-        </small>
-      </div>
+      </Campo>
       <div className="fila">
-        <button type="submit" disabled={enviando || problema !== null}>
+        <Boton type="submit" disabled={enviando || problema !== null}>
           {enviando ? "Actualizando…" : "Actualizar el firmware"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={resultado} enviando={enviando} esperando={<Esperando />} />
     </form>

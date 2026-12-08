@@ -1,6 +1,7 @@
 import { EsperaActualizacion } from "@/app/componentes/version-web";
 import Link from "@/app/componentes/enlace";
 import { Pieza } from "../pieza";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 
 export function CatalogoVersion() {
   return (
@@ -17,12 +18,12 @@ export function CatalogoVersion() {
     >
       <div className="aviso-version" role="note" data-ejemplo-aviso-version>
         <span>Hay una versión nueva de setops (0.3.0).</span>
-        <a href="#version" className="boton secundario pequeno">
+        <BotonEnlace nativo href="#version" variante="secundario" tamano="pequeno">
           Ver
-        </a>
-        <button type="button" className="secundario pequeno">
+        </BotonEnlace>
+        <Boton type="button" variante="secundario" tamano="pequeno">
           Ahora no
-        </button>
+        </Boton>
       </div>
       <EsperaActualizacion hacia="0.3.0" sondear={false} />
     </Pieza>

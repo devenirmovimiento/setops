@@ -57,7 +57,7 @@
   gap: var(--espacio-3);
 }
 
-.otros-mantenimientos button {
+.otros-mantenimientos .boton {
   min-height: 3rem;
 }
 
@@ -111,7 +111,7 @@
   margin: 0;
 }
 
-.tareas-rapidas button {
+.tareas-rapidas .boton {
   min-width: 5.5rem;
   min-height: 3rem;
 }

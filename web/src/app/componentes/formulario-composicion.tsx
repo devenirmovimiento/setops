@@ -41,6 +41,8 @@ import { enlaceCon } from "@/lib/vista";
 import { cambiarComposicion, type EstadoAccionComposicion } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 
 interface Base {
   composicion: ComposicionEstacion;
@@ -191,15 +193,37 @@ export function FormularioComposicion({
                   {nombre} (GPIO {salida?.pin ?? v.pin}){salida && !salida.instalada ? ", sin instalar" : ""}
                   {v.fija ? "" : ` · ${NOMBRES_FUNCION[v.funcion as FuncionConocida] ?? v.funcion}`}
                 </p>
-                <div className="campo">
-                  <label htmlFor={`composicion-${v.id}`}>Qué la conmuta</label>
+                <Campo
+                  etiqueta="Qué la conmuta"
+                  ayuda={
+                    <>
+                      {pieza
+                        ? `${pieza.resumen}. ${pieza.bornes}. ${pieza.alimentacion}.`
+                        : v.conmutador === "sin_declarar"
+                          ? "Sin declarar: va todo o nada y no se regula por PWM."
+                          : `${NOMBRES_CONMUTADOR[v.conmutador]}.`}
+                      {v.funcion === "extraccion" ? (pwm ? " Se regula por PWM." : " No se regula por PWM: gira al 100 %.") : ""}
+                    </>
+                  }
+                  extra={
+                    <>
+                      <input type="hidden" name={`conmutador_${v.id}`} value={v.conmutador} />
+                      {pieza ? (
+                        <ul className="notas-pieza ayuda">
+                          {pieza.notas.map((n) => (
+                            <li key={n}>{n}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </>
+                  }
+                >
                   <select
                     id={`composicion-${v.id}`}
                     name={`pieza_${v.id}`}
                     value={v.opcion}
                     disabled={v.quitar}
                     onChange={(e) => cambiar(v.id, elegirOpcion(v, e.target.value))}
-                    aria-describedby={`composicion-${v.id}-ayuda`}
                   >
                     {opcionesDe(guardado ?? v).map((o) => (
                       <option key={o.valor} value={o.valor}>
@@ -207,23 +231,7 @@ export function FormularioComposicion({
                       </option>
                     ))}
                   </select>
-                  <input type="hidden" name={`conmutador_${v.id}`} value={v.conmutador} />
-                  <small id={`composicion-${v.id}-ayuda`} className="ayuda">
-                    {pieza
-                      ? `${pieza.resumen}. ${pieza.bornes}. ${pieza.alimentacion}.`
-                      : v.conmutador === "sin_declarar"
-                        ? "Sin declarar: va todo o nada y no se regula por PWM."
-                        : `${NOMBRES_CONMUTADOR[v.conmutador]}.`}
-                    {v.funcion === "extraccion" ? (pwm ? " Se regula por PWM." : " No se regula por PWM: gira al 100 %.") : ""}
-                  </small>
-                  {pieza ? (
-                    <ul className="notas-pieza ayuda">
-                      {pieza.notas.map((n) => (
-                        <li key={n}>{n}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
+                </Campo>
                 <div className="casilla">
                   <input
                     id={`composicion-bajo-${v.id}`}
@@ -236,8 +244,17 @@ export function FormularioComposicion({
                   <label htmlFor={`composicion-bajo-${v.id}`}>Se activa a nivel bajo</label>
                 </div>
                 <div className="campos">
-                  <div className="campo">
-                    <label htmlFor={`composicion-carga-${v.id}`}>Carga</label>
+                  <Campo
+                    etiqueta="Carga"
+                    extra={
+                      carga ? (
+                        <small className="ayuda" data-carga={carga.id}>
+                          {textoConsumo(carga)}
+                          {carga.diodo ? " · con diodo en antiparalelo" : ""} · {TEXTO_PINES[carga.pines]}.
+                        </small>
+                      ) : null
+                    }
+                  >
                     <select
                       id={`composicion-carga-${v.id}`}
                       name={`carga_${v.id}`}
@@ -252,15 +269,8 @@ export function FormularioComposicion({
                         </option>
                       ))}
                     </select>
-                    {carga ? (
-                      <small className="ayuda" data-carga={carga.id}>
-                        {textoConsumo(carga)}
-                        {carga.diodo ? " · con diodo en antiparalelo" : ""} · {TEXTO_PINES[carga.pines]}.
-                      </small>
-                    ) : null}
-                  </div>
-                  <div className="campo">
-                    <label htmlFor={`composicion-modelo-${v.id}`}>Marca y modelo</label>
+                  </Campo>
+                  <Campo etiqueta="Marca y modelo">
                     <input
                       id={`composicion-modelo-${v.id}`}
                       name={`modelo_${v.id}`}
@@ -270,38 +280,35 @@ export function FormularioComposicion({
                       disabled={v.quitar}
                       onChange={(e) => cambiar(v.id, { modelo: e.target.value })}
                     />
-                  </div>
+                  </Campo>
                   {alcance.pines ? (
-                    <div className={`campo${errorDe(`salidas.${v.id}.pin`).length ? " invalido" : ""}`}>
-                      <label htmlFor={`composicion-pin-${v.id}`}>GPIO</label>
+                    // El error del pin sale abajo, con los de toda la salida (data-error-salida): se enlaza con él.
+                    <Campo etiqueta="GPIO" className={errorDe(`salidas.${v.id}.pin`).length ? "invalido" : undefined}>
                       <select
                         id={`composicion-pin-${v.id}`}
                         name={`pin_${v.id}`}
                         value={String(v.pin)}
                         disabled={v.quitar}
                         onChange={(e) => cambiar(v.id, { pin: Number(e.target.value) })}
+                        aria-invalid={errorDe(`salidas.${v.id}.pin`).length > 0 || undefined}
+                        aria-describedby={errorDe(`salidas.${v.id}.pin`).length ? `composicion-error-${v.id}` : undefined}
                       >
                         <OpcionesPin pines={elegibles(v.pin)} />
                       </select>
-                    </div>
+                    </Campo>
                   ) : null}
                   {alcance.pines && v.funcion === "humedad" ? (
-                    <div className="campo">
-                      <label htmlFor={`composicion-pulso-${v.id}`}>GPIO del pulso</label>
+                    <Campo etiqueta="GPIO del pulso" ayuda="Solo si la placa del atomizador pide pulsar su botón tras recibir alimentación.">
                       <select
                         id={`composicion-pulso-${v.id}`}
                         name={`pulso_${v.id}`}
                         value={v.pinPulso === null ? "" : String(v.pinPulso)}
                         disabled={v.quitar}
                         onChange={(e) => cambiar(v.id, { pinPulso: e.target.value === "" ? null : Number(e.target.value) })}
-                        aria-describedby={`composicion-pulso-${v.id}-ayuda`}
                       >
                         <OpcionesPin pines={elegibles(v.pinPulso)} vacia="Sin pulso" />
                       </select>
-                      <small id={`composicion-pulso-${v.id}-ayuda`} className="ayuda">
-                        Solo si la placa del atomizador pide pulsar su botón tras recibir alimentación.
-                      </small>
-                    </div>
+                    </Campo>
                   ) : null}
                 </div>
                 {alcance.extras && !v.fija ? (
@@ -330,7 +337,7 @@ export function FormularioComposicion({
                   </div>
                 ) : null}
                 {fallos.length ? (
-                  <small className="error" data-error-salida={v.id}>
+                  <small className="error" id={`composicion-error-${v.id}`} data-error-salida={v.id}>
                     {fallos.map((f) => f.motivo).join(" · ")}
                   </small>
                 ) : null}
@@ -352,17 +359,19 @@ export function FormularioComposicion({
                 ["scl", "SCL del bus I²C", "i2c.scl"],
               ] as const
             ).map(([clave, texto, campo]) => (
-              <div key={clave} className={`campo${errorDe(campo).length ? " invalido" : ""}`}>
-                <label htmlFor={`composicion-pin-${clave}`}>{texto}</label>
+              // El error sale en la lista de abajo (data-errores-composicion): se enlaza con ella.
+              <Campo key={clave} etiqueta={texto} className={errorDe(campo).length ? "invalido" : undefined}>
                 <select
                   id={`composicion-pin-${clave}`}
                   name={`pin_${clave}`}
                   value={String(valores[clave])}
                   onChange={(e) => setValores((v) => ({ ...v, [clave]: Number(e.target.value) }))}
+                  aria-invalid={errorDe(campo).length > 0 || undefined}
+                  aria-describedby={errorDe(campo).length ? "composicion-errores" : undefined}
                 >
                   <OpcionesPin pines={elegibles(valores[clave])} />
                 </select>
-              </div>
+              </Campo>
             ))}
           </div>
         </fieldset>
@@ -376,8 +385,11 @@ export function FormularioComposicion({
             de su función (la humedad, el CO₂, la temperatura) y lleva sus propias salvaguardas. Su id no cambia nunca.
           </p>
           <div className="campos">
-            <div className={`campo${valores.nueva.id && !idSalidaValido(valores.nueva.id) ? " invalido" : ""}`}>
-              <label htmlFor="composicion-nueva-id">Id</label>
+            <Campo
+              etiqueta="Id"
+              className={valores.nueva.id && !idSalidaValido(valores.nueva.id) ? "invalido" : undefined}
+              ayuda="Minúsculas, cifras y _, de 2 a 16 (empieza por letra)."
+            >
               <input
                 id="composicion-nueva-id"
                 name="nueva_id"
@@ -387,14 +399,11 @@ export function FormularioComposicion({
                 autoComplete="off"
                 placeholder="atomizador_c"
                 onChange={(e) => setValores((v) => ({ ...v, nueva: { ...v.nueva, id: e.target.value.trim() } }))}
-                aria-describedby="composicion-nueva-id-ayuda"
+                // Un id que no vale: la ayuda dice el formato.
+                aria-invalid={(valores.nueva.id && !idSalidaValido(valores.nueva.id)) || undefined}
               />
-              <small id="composicion-nueva-id-ayuda" className="ayuda">
-                Minúsculas, cifras y _, de 2 a 16 (empieza por letra).
-              </small>
-            </div>
-            <div className="campo">
-              <label htmlFor="composicion-nueva-funcion">Función</label>
+            </Campo>
+            <Campo etiqueta="Función">
               <select
                 id="composicion-nueva-funcion"
                 name="nueva_funcion"
@@ -407,9 +416,8 @@ export function FormularioComposicion({
                   </option>
                 ))}
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor="composicion-nueva-pin">GPIO</label>
+            </Campo>
+            <Campo etiqueta="GPIO">
               <select
                 id="composicion-nueva-pin"
                 name="nueva_pin"
@@ -420,9 +428,8 @@ export function FormularioComposicion({
               >
                 <OpcionesPin pines={elegibles(valores.nueva.pin)} vacia="Elige un GPIO" />
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor="composicion-nueva-carga">Carga</label>
+            </Campo>
+            <Campo etiqueta="Carga">
               <select
                 id="composicion-nueva-carga"
                 name="nueva_carga"
@@ -436,9 +443,11 @@ export function FormularioComposicion({
                   </option>
                 ))}
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor="composicion-nueva-pieza">Qué la conmuta</label>
+            </Campo>
+            <Campo
+              etiqueta="Qué la conmuta"
+              extra={<input type="hidden" name="nueva_conmutador" value={valores.nueva.conmutador} />}
+            >
               <select
                 id="composicion-nueva-pieza"
                 name="nueva_pieza"
@@ -451,8 +460,7 @@ export function FormularioComposicion({
                   </option>
                 ))}
               </select>
-              <input type="hidden" name="nueva_conmutador" value={valores.nueva.conmutador} />
-            </div>
+            </Campo>
           </div>
           {valores.nueva.funcion === "rellenado" ? (
             <p className={alcance.depositoSensor === false ? "error" : "ayuda"} data-bomba-flotador>
@@ -476,7 +484,7 @@ export function FormularioComposicion({
       ) : null}
 
       {errores.length > 0 ? (
-        <ul className="errores-composicion error" role="alert" data-errores-composicion>
+        <ul className="errores-composicion error" id="composicion-errores" role="alert" data-errores-composicion>
           {errores.map((e) => (
             <li key={`${e.campo}:${e.motivo}`}>{textoDetalle(e)}</li>
           ))}
@@ -498,8 +506,10 @@ export function FormularioComposicion({
             </label>
           </div>
           <div className="campos">
-            <div className="campo">
-              <label htmlFor="composicion-clave">Contraseña de actualización de la estación</label>
+            <Campo
+              etiqueta="Contraseña de actualización de la estación"
+              ayuda="La que se puso en el portal de configuración de la caja. La web no la guarda."
+            >
               <input
                 id="composicion-clave"
                 name="clave"
@@ -509,23 +519,19 @@ export function FormularioComposicion({
                 maxLength={64}
                 autoComplete="off"
                 disabled={enviando}
-                aria-describedby="composicion-clave-ayuda"
               />
-              <small id="composicion-clave-ayuda" className="ayuda">
-                La que se puso en el portal de configuración de la caja. La web no la guarda.
-              </small>
-            </div>
+            </Campo>
           </div>
         </>
       ) : null}
 
       <div className="fila acciones-consignas">
-        <button type="submit" disabled={enviando || !modificado || errores.length > 0 || (cambiaPlaca && !confirmado)}>
+        <Boton type="submit" disabled={enviando || !modificado || errores.length > 0 || (cambiaPlaca && !confirmado)}>
           {enviando ? "Guardando…" : cambiaPlaca || !modificado ? "Guardar y reiniciar la estación" : "Guardar"}
-        </button>
-        <button type="button" className="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
+        </Boton>
+        <Boton type="button" variante="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
           Deshacer cambios
-        </button>
+        </Boton>
         <span className="ayuda">
           {!modificado
             ? "El formulario muestra lo declarado en la estación."

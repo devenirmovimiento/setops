@@ -22,6 +22,8 @@ import {
   type ValoresAjustes,
 } from "@/lib/ajustes-formulario";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 import { useBaseEditable } from "./usar-base-editable";
 import {
   calibrarCo2,
@@ -118,28 +120,23 @@ export function FormularioAjustes({
           </div>
         </div>
         <div className="campos">
-          <div className={`campo${cambiado("altitud_m") ? " cambiado" : ""}${erroresAltitud.length ? " invalido" : ""}`}>
-            <label htmlFor="ajuste-altitud">Altitud</label>
-            <div className="con-unidad">
-              <input
-                id="ajuste-altitud"
-                name="altitud_m"
-                inputMode="numeric"
-                autoComplete="off"
-                value={valores.altitud_m}
-                onChange={(e) => setValores((v) => ({ ...v, altitud_m: e.target.value }))}
-                aria-invalid={erroresAltitud.length > 0 || undefined}
-                aria-describedby="ajuste-altitud-ayuda"
-              />
-              <span className="unidad">m</span>
-            </div>
-            <small id="ajuste-altitud-ayuda" className={erroresAltitud.length ? "error" : "ayuda"}>
-              {erroresAltitud.length
-                ? erroresAltitud.join(" · ")
-                : `${TEXTO_RANGO_ALTITUD}. Compensa la presión en la medida del CO₂.`}
-            </small>
-            <AyudaTermino clave="altitud" />
-          </div>
+          <Campo
+            etiqueta="Altitud"
+            unidad="m"
+            estado={cambiado("altitud_m") ? "cambiado" : undefined}
+            error={erroresAltitud.length ? erroresAltitud.join(" · ") : undefined}
+            ayuda={erroresAltitud.length ? undefined : `${TEXTO_RANGO_ALTITUD}. Compensa la presión en la medida del CO₂.`}
+            extra={<AyudaTermino clave="altitud" />}
+          >
+            <input
+              id="ajuste-altitud"
+              name="altitud_m"
+              inputMode="numeric"
+              autoComplete="off"
+              value={valores.altitud_m}
+              onChange={(e) => setValores((v) => ({ ...v, altitud_m: e.target.value }))}
+            />
+          </Campo>
         </div>
         <div className={`casilla${cambiado("co2_autocalibracion") ? " cambiado" : ""}`}>
           <input
@@ -202,32 +199,30 @@ export function FormularioAjustes({
         {valores.ventilador_potencia_pct === undefined ? null : (
           <>
             <div className="campos">
-              <div className={`campo${cambiado("ventilador_potencia_pct") ? " cambiado" : ""}`}>
-                <label htmlFor="ajuste-potencia-ventilador">Potencia del ventilador</label>
-                <div className="con-unidad">
-                  <select
-                    ref={selectorPotencia}
-                    id="ajuste-potencia-ventilador"
-                    name="ventilador_potencia_pct"
-                    value={valores.ventilador_potencia_pct}
-                    onChange={(e) => setValores((v) => ({ ...v, ventilador_potencia_pct: e.target.value }))}
-                    disabled={sinPwm}
-                    aria-describedby={`ajuste-potencia-ventilador-rango ajuste-potencia-ventilador-ayuda${sinPwm ? " ajuste-potencia-ventilador-sin-pwm" : ""}`}
-                  >
-                    {POTENCIAS_VENTILADOR.map((p) => (
-                      <option key={p} value={String(p)}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="unidad">%</span>
-                </div>
-                <small id="ajuste-potencia-ventilador-rango" className="ayuda">
-                  De 30 a 100 %, de 5 en 5.
-                </small>
-              </div>
+              <Campo
+                etiqueta="Potencia del ventilador"
+                unidad="%"
+                estado={cambiado("ventilador_potencia_pct") ? "cambiado" : undefined}
+                ayuda="De 30 a 100 %, de 5 en 5."
+              >
+                <select
+                  ref={selectorPotencia}
+                  id="ajuste-potencia-ventilador"
+                  name="ventilador_potencia_pct"
+                  value={valores.ventilador_potencia_pct}
+                  onChange={(e) => setValores((v) => ({ ...v, ventilador_potencia_pct: e.target.value }))}
+                  disabled={sinPwm}
+                  aria-describedby={`ajuste-potencia-ventilador-explicacion${sinPwm ? " ajuste-potencia-ventilador-sin-pwm" : ""}`}
+                >
+                  {POTENCIAS_VENTILADOR.map((p) => (
+                    <option key={p} value={String(p)}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
             </div>
-            <p id="ajuste-potencia-ventilador-ayuda" className="ayuda">
+            <p id="ajuste-potencia-ventilador-explicacion" className="ayuda">
               A qué potencia gira el ventilador cuando el control lo enciende; no cambia cuándo se enciende ni
               cuánto tiempo. Con menos potencia hace menos ruido y renueva el aire más despacio. Al encender va
               medio segundo al 100 % para arrancar, pero{" "}
@@ -256,17 +251,17 @@ export function FormularioAjustes({
       </fieldset>
 
       <div className="fila acciones-consignas">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Aplicando…" : "Aplicar a la estación"}
-        </button>
-        <button
+        </Boton>
+        <Boton
           type="button"
-          className="secundario"
+          variante="secundario"
           onClick={() => setValores(valoresBase)}
           disabled={!modificado}
         >
           Deshacer cambios
-        </button>
+        </Boton>
         <span className="ayuda">
           {modificado ? "Hay cambios sin aplicar." : "El formulario muestra los ajustes en uso."}
         </span>
@@ -353,8 +348,10 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
               </label>
             </div>
             <div className="campos">
-              <div className="campo">
-                <label htmlFor="polaridad-clave">Contraseña de actualización de la estación</label>
+              <Campo
+                etiqueta="Contraseña de actualización de la estación"
+                ayuda="La que se puso en el portal de configuración de la caja. La web no la guarda."
+              >
                 <input
                   id="polaridad-clave"
                   name="clave"
@@ -364,24 +361,20 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
                   maxLength={64}
                   autoComplete="off"
                   disabled={enviando}
-                  aria-describedby="polaridad-clave-ayuda"
                 />
-                <small id="polaridad-clave-ayuda" className="ayuda">
-                  La que se puso en el portal de configuración de la caja. La web no la guarda.
-                </small>
-              </div>
+              </Campo>
             </div>
           </>
         ) : null}
       </fieldset>
 
       <div className="fila acciones-consignas">
-        <button type="submit" disabled={enviando || !modificado || !confirmado}>
+        <Boton type="submit" disabled={enviando || !modificado || !confirmado}>
           {enviando ? "Guardando…" : "Guardar y reiniciar la estación"}
-        </button>
-        <button type="button" className="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
+        </Boton>
+        <Boton type="button" variante="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
           Deshacer cambios
-        </button>
+        </Boton>
         <span className="ayuda">
           {modificado
             ? confirmado
@@ -442,25 +435,21 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
           </ol>
         </details>
         <div className="campos">
-          <div className={`campo${erroresReferencia.length ? " invalido" : ""}`}>
-            <label htmlFor="calibracion-referencia">Referencia</label>
-            <div className="con-unidad">
-              <input
-                id="calibracion-referencia"
-                name="referencia_ppm"
-                inputMode="numeric"
-                autoComplete="off"
-                value={referencia}
-                onChange={(e) => setReferencia(e.target.value)}
-                aria-invalid={erroresReferencia.length > 0 || undefined}
-                aria-describedby="calibracion-referencia-ayuda"
-              />
-              <span className="unidad">ppm</span>
-            </div>
-            <small id="calibracion-referencia-ayuda" className={erroresReferencia.length ? "error" : "ayuda"}>
-              {erroresReferencia.length ? erroresReferencia.join(" · ") : TEXTO_RANGO_REFERENCIA}
-            </small>
-          </div>
+          <Campo
+            etiqueta="Referencia"
+            unidad="ppm"
+            error={erroresReferencia.length ? erroresReferencia.join(" · ") : undefined}
+            ayuda={erroresReferencia.length ? undefined : TEXTO_RANGO_REFERENCIA}
+          >
+            <input
+              id="calibracion-referencia"
+              name="referencia_ppm"
+              inputMode="numeric"
+              autoComplete="off"
+              value={referencia}
+              onChange={(e) => setReferencia(e.target.value)}
+            />
+          </Campo>
         </div>
         <div className="casilla">
           <input
@@ -477,9 +466,9 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
       </fieldset>
 
       <div className="fila acciones-consignas">
-        <button type="submit" disabled={enviando || !confirmado}>
+        <Boton type="submit" disabled={enviando || !confirmado}>
           {enviando ? "Calibrando…" : "Calibrar"}
-        </button>
+        </Boton>
         {confirmado ? null : <span className="ayuda">Marca la casilla para poder calibrar.</span>}
       </div>
 

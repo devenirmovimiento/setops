@@ -3,6 +3,8 @@
 // (src/lib/diario-filtro.ts). Lo resuelve el servidor (src/lib/diario.ts).
 
 import Link from "./enlace";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 import { TIPOS_ANOTACION, type TipoAnotacion } from "@/lib/cultivos";
 import { hayFiltro, type FiltroDiario } from "@/lib/diario-filtro";
 
@@ -44,13 +46,11 @@ export function FiltroDiarioFormulario({
       data-filtro-diario
     >
       {Object.entries(ocultos).map(([k, v]) => (v === undefined ? null : <input key={k} type="hidden" name={k} value={v} />))}
-      <div className="campo">
-        <label htmlFor={id("q")}>Texto</label>
+      <Campo etiqueta="Texto">
         <input id={id("q")} type="search" name="q" defaultValue={filtro.texto} maxLength={100} placeholder="moho, primordios…" />
-      </div>
+      </Campo>
       {cultivos ? (
-        <div className="campo">
-          <label htmlFor={id("cultivo")}>Cultivo</label>
+        <Campo etiqueta="Cultivo">
           <select id={id("cultivo")} name="cultivo" defaultValue={filtro.cultivo === null ? "" : String(filtro.cultivo)}>
             <option value="">Todos</option>
             {cultivos.map((c) => (
@@ -59,10 +59,9 @@ export function FiltroDiarioFormulario({
               </option>
             ))}
           </select>
-        </div>
+        </Campo>
       ) : null}
-      <div className="campo">
-        <label htmlFor={id("etiqueta")}>Etiqueta</label>
+      <Campo etiqueta="Etiqueta">
         <select id={id("etiqueta")} name="etiqueta" defaultValue={filtro.etiqueta}>
           <option value="">Cualquiera</option>
           {opcionesEtiqueta.map((e) => (
@@ -71,15 +70,13 @@ export function FiltroDiarioFormulario({
             </option>
           ))}
         </select>
-      </div>
-      <div className="campo">
-        <label htmlFor={id("desde")}>Desde</label>
+      </Campo>
+      <Campo etiqueta="Desde">
         <input id={id("desde")} type="date" name="desde" defaultValue={filtro.desde} />
-      </div>
-      <div className="campo">
-        <label htmlFor={id("hasta")}>Hasta</label>
+      </Campo>
+      <Campo etiqueta="Hasta">
         <input id={id("hasta")} type="date" name="hasta" defaultValue={filtro.hasta} />
-      </div>
+      </Campo>
       <fieldset className="filtro-tipos">
         <legend>Tipo</legend>
         {(Object.keys(TIPOS_ANOTACION) as TipoAnotacion[]).map((t) => (
@@ -93,9 +90,9 @@ export function FiltroDiarioFormulario({
           Solo con fotos
         </label>
       </fieldset>
-      <button type="submit" className="secundario pequeno">
+      <Boton type="submit" variante="secundario" tamano="pequeno">
         Buscar
-      </button>
+      </Boton>
       {hayFiltro(filtro) ? (
         <Link href={`${accion}${quitar ? `?${quitar}` : ""}${ancla ? `#${ancla}` : ""}`} data-quitar-filtro>
           Quitar los filtros

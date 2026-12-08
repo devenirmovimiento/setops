@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { DURACION_AVISO_MS } from "@/lib/aviso-temporal";
+import { Boton } from "./boton";
 
 /**
  * Aviso temporal: una frase corta que sale abajo tras una acción («Tarea borrada.») con, si
@@ -53,9 +54,9 @@ export function AvisoTemporal({
     alCerrar?.();
   };
   const botonCerrar = (tipo: "submit" | "button") => (
-    <button type={tipo} className="discreto pequeno aviso-temporal-cerrar" aria-label="Cerrar el aviso" onClick={tipo === "button" ? cerrar : undefined}>
+    <Boton type={tipo} variante="discreto" tamano="pequeno" className="aviso-temporal-cerrar" aria-label="Cerrar el aviso" onClick={tipo === "button" ? cerrar : undefined}>
       <span aria-hidden="true">×</span>
-    </button>
+    </Boton>
   );
   return (
     <div

@@ -20,6 +20,7 @@ import { Seccion, Vacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
 import { ListaTareas, PREFIJO_HECHAS, TablaTareasHechas } from "../componentes/tareas";
 import { cargarVista } from "@/lib/vista-activa";
+import { BotonEnlace } from "@/app/componentes/boton";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tareas" };
@@ -84,9 +85,9 @@ export default async function Tareas({
               <Vacio
                 motivo="filtro"
                 accion={
-                  <Link href="/tareas" className="boton secundario">
+                  <BotonEnlace href="/tareas" variante="secundario">
                     Ver todas las tareas
-                  </Link>
+                  </BotonEnlace>
                 }
               >
                 No hay tareas pendientes de tipo «{TIPOS_TAREA[tipo]}».
@@ -95,9 +96,9 @@ export default async function Tareas({
               <Vacio
                 para="Lo que hay que hacer en las cajas y los cultivos, con su fecha: las de las recetas y las reglas salen solas."
                 accion={
-                  <a href="#nueva" className="boton secundario">
+                  <BotonEnlace nativo href="#nueva" variante="secundario">
                     Apuntar una tarea
-                  </a>
+                  </BotonEnlace>
                 }
               >
                 No hay tareas pendientes.
@@ -108,7 +109,7 @@ export default async function Tareas({
               const suyas = pendientes.filter((t) => urgencia(t, ahora_s, zona) === g.id);
               if (suyas.length === 0) return null;
               return (
-                <Seccion key={g.id} id={`grupo-${g.id.replace(/_/g, "-")}`} data-grupo-tareas={g.id} titulo={<>{`${g.titulo} (${suyas.length})`}</>}>
+                <Seccion key={g.id} id={`grupo-${g.id.replace(/_/g, "-")}`} data-grupo-tareas={g.id} titulo={`${g.titulo} (${suyas.length})`}>
                   <ListaTareas tareas={suyas} ahora_s={ahora_s} zona={zona} conAncla />
                 </Seccion>
               );

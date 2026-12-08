@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { BotonEnlace } from "@/app/componentes/boton";
 import { alertasActivas } from "@/lib/alertas";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -74,9 +75,9 @@ export default async function Estaciones({
             data-sin-estaciones
             para="Aquí se ve cómo está cada caja ahora: sus medidas frente a sus consignas, sus actuadores y sus alertas."
             accion={
-              <a href="#direccion" className="boton">
+              <BotonEnlace href="#direccion" nativo>
                 Dar de alta una estación
-              </a>
+              </BotonEnlace>
             }
           >
             Todavía no hay estaciones. Se dan de alta solas cuando se anuncian por mDNS en la red; si no, escribe abajo su

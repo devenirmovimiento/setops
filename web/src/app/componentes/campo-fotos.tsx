@@ -11,6 +11,7 @@
 // originales. Si alguna no sale, o no caben en el envío, no se manda ninguna.
 
 import { useRef, useState, type ChangeEvent } from "react";
+import { Campo } from "./campo";
 import {
   CALIDAD_JPEG,
   CALIDAD_MINIATURA,
@@ -188,8 +189,31 @@ export function CampoFotos({
   }
 
   return (
-    <div className="campo campo-fotos">
-      <label htmlFor="fotos-anotacion">{camara ? "Hacer la foto" : "Fotos"}</label>
+    <Campo
+      etiqueta={camara ? "Hacer la foto" : "Fotos"}
+      className="campo-fotos"
+      ayuda={
+        <>
+          {camara ? "" : "Opcional. "}Hasta {MAX_FOTOS_POR_ANOTACION}, en JPEG, PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px
+          antes de enviarlas.
+        </>
+      }
+      extra={
+        <>
+          {/* Las miniaturas para la galería, que rellena el navegador; nadie las elige a mano. */}
+          <input ref={campoMiniaturas} name="miniaturas" type="file" multiple hidden tabIndex={-1} aria-hidden="true" />
+          {/* Siempre en la página (región status): el estado de la reducción o el problema de lo elegido. */}
+          <small
+            className={problema ? "ayuda error-campo" : "ayuda"}
+            id="estado-fotos-anotacion"
+            role="status"
+            data-estado-fotos={problema ? "mal" : reduciendo ? "reduciendo" : resumen ? "listas" : "vacio"}
+          >
+            {problema || (reduciendo ? "Reduciendo las fotos…" : resumen)}
+          </small>
+        </>
+      }
+    >
       <input
         id="fotos-anotacion"
         name="fotos"
@@ -199,22 +223,9 @@ export function CampoFotos({
         capture={camara ? "environment" : undefined}
         required={camara}
         onChange={alElegir}
-        aria-describedby="ayuda-fotos-anotacion estado-fotos-anotacion"
+        aria-describedby="estado-fotos-anotacion"
+        aria-invalid={problema ? true : undefined}
       />
-      {/* Las miniaturas para la galería, que rellena el navegador; nadie las elige a mano. */}
-      <input ref={campoMiniaturas} name="miniaturas" type="file" multiple hidden tabIndex={-1} aria-hidden="true" />
-      <small className="ayuda" id="ayuda-fotos-anotacion">
-        {camara ? "" : "Opcional. "}Hasta {MAX_FOTOS_POR_ANOTACION}, en JPEG, PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px antes de
-        enviarlas.
-      </small>
-      <small
-        className={problema ? "ayuda error-campo" : "ayuda"}
-        id="estado-fotos-anotacion"
-        role="status"
-        data-estado-fotos={problema ? "mal" : reduciendo ? "reduciendo" : resumen ? "listas" : "vacio"}
-      >
-        {problema || (reduciendo ? "Reduciendo las fotos…" : resumen)}
-      </small>
-    </div>
+    </Campo>
   );
 }

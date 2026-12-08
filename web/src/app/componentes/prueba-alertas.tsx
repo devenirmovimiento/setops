@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { probarNotificacion, type EstadoFormulario } from "../acciones";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
 
 /** Botón «Enviar notificación de prueba» y su resultado, canal por canal. */
 export function PruebaAlertas({ hayCanales }: { hayCanales: boolean }) {
@@ -10,9 +11,9 @@ export function PruebaAlertas({ hayCanales }: { hayCanales: boolean }) {
   return (
     <div className="alta">
       <form action={accion} className="fila">
-        <button type="submit" disabled={enviando || !hayCanales} className="secundario">
+        <Boton type="submit" disabled={enviando || !hayCanales} variante="secundario">
           {enviando ? "Enviando…" : "Enviar notificación de prueba"}
-        </button>
+        </Boton>
       </form>
       <MensajeResultado resultado={resultado} enviando={enviando} />
     </div>

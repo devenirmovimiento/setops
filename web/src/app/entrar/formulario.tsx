@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { entrar, type EstadoEntrar } from "./acciones";
 import { MensajeResultado } from "../componentes/compartidos";
+import { Boton } from "../componentes/boton";
+import { Campo } from "../componentes/campo";
 
 export function FormularioEntrar({ desde }: { desde: string }) {
   const [resultado, accion, enviando] = useActionState<EstadoEntrar | null, FormData>(entrar, null);
@@ -10,8 +12,7 @@ export function FormularioEntrar({ desde }: { desde: string }) {
   return (
     <form action={accion} className="formulario-entrar">
       <input type="hidden" name="desde" value={desde} />
-      <div className="campo">
-        <label htmlFor="clave-acceso">Contraseña</label>
+      <Campo etiqueta="Contraseña">
         <input
           id="clave-acceso"
           name="clave"
@@ -23,11 +24,11 @@ export function FormularioEntrar({ desde }: { desde: string }) {
           aria-invalid={resultado ? true : undefined}
           aria-describedby={resultado ? "clave-acceso-error" : undefined}
         />
-      </div>
+      </Campo>
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Comprobando…" : "Entrar"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={resultado ? { ok: false, mensaje: resultado.mensaje } : null} enviando={enviando} id="clave-acceso-error" />
     </form>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { afecta, esperaParaRefrescar, FlujoEnVivo, type AmbitoVista, type ModoActualizacion } from "@/lib/en-vivo";
 import { estadoRefresco, horaDe, intervaloMs, sinRespuesta } from "@/lib/refresco";
+import { Boton } from "./boton";
 
 /** Clave de localStorage: la pausa se mantiene al cambiar de página y al recargar. */
 const CLAVE_PAUSA = "setops:refresco-pausado";
@@ -264,9 +265,9 @@ export function AutoRefresco({
       <span role="status" className="solo-lector">
         {estado === "sin-respuesta" ? texto : ""}
       </span>
-      <button type="button" className="secundario pequeno" onClick={alternar}>
+      <Boton type="button" variante="secundario" tamano="pequeno" onClick={alternar}>
         {pausado ? "Reanudar la actualización" : "Pausar la actualización"}
-      </button>
+      </Boton>
     </span>
   );
 }

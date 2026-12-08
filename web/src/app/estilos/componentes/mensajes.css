@@ -23,11 +23,6 @@
   font-weight: var(--peso-medio);
 }
 
-button.pequeno {
-  padding: var(--espacio-1) var(--espacio-3);
-  font-size: var(--letra-pequena);
-}
-
 /* Ayuda de una sección (componente Ayuda de compartidos.tsx): qué es y para qué sirve. */
 .ayuda-seccion {
   color: var(--texto-secundario);

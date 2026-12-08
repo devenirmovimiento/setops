@@ -24,6 +24,8 @@ import { Seccion, Vacio } from "../componentes/compartidos";
 import { DiasActividad } from "../componentes/lista-actividad";
 import { MarcarActividad } from "../componentes/marcar-actividad";
 import { cargarVista } from "@/lib/vista-activa";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Actividad" };
@@ -109,12 +111,10 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
       </Seccion>
 
       <form method="get" action="/actividad" className="tabla-filtros filtro-actividad" role="search" aria-label="Filtrar la actividad" data-filtro-actividad>
-        <div className="campo">
-          <label htmlFor="actividad-q">Texto</label>
+        <Campo etiqueta="Texto">
           <input id="actividad-q" type="search" name="q" defaultValue={filtro.texto ?? ""} maxLength={200} placeholder="humedad, moho, caja 1…" />
-        </div>
-        <div className="campo">
-          <label htmlFor="actividad-tipo">Tipo</label>
+        </Campo>
+        <Campo etiqueta="Tipo">
           <select id="actividad-tipo" name="tipo" defaultValue={tipo}>
             <option value="">Todos</option>
             {TIPOS_ACTIVIDAD.map((t) => (
@@ -123,9 +123,8 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
               </option>
             ))}
           </select>
-        </div>
-        <div className="campo">
-          <label htmlFor="actividad-caja">Caja</label>
+        </Campo>
+        <Campo etiqueta="Caja">
           <select id="actividad-caja" name="caja" defaultValue={filtro.estacion !== undefined ? String(filtro.estacion) : ""}>
             <option value="">Todas</option>
             {estaciones.map((e) => (
@@ -134,9 +133,8 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
               </option>
             ))}
           </select>
-        </div>
-        <div className="campo">
-          <label htmlFor="actividad-cultivo">Cultivo</label>
+        </Campo>
+        <Campo etiqueta="Cultivo">
           <select id="actividad-cultivo" name="cultivo" defaultValue={filtro.cultivo !== undefined ? String(filtro.cultivo) : ""}>
             <option value="">Todos</option>
             {cultivos.map((c) => (
@@ -146,22 +144,20 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
               </option>
             ))}
           </select>
-        </div>
-        <div className="campo">
-          <label htmlFor="actividad-desde">Desde</label>
+        </Campo>
+        <Campo etiqueta="Desde">
           <input id="actividad-desde" type="date" name="desde" defaultValue={filtro.desde !== undefined ? uno(p, "desde") : ""} />
-        </div>
-        <div className="campo">
-          <label htmlFor="actividad-hasta">Hasta</label>
+        </Campo>
+        <Campo etiqueta="Hasta">
           <input id="actividad-hasta" type="date" name="hasta" defaultValue={filtro.hasta !== undefined ? uno(p, "hasta") : ""} />
-        </div>
+        </Campo>
         <label className="casilla">
           <input type="checkbox" name="importante" value="1" defaultChecked={filtro.importante === true} />
           Solo lo importante (alertas, incidencias y desconexiones)
         </label>
-        <button type="submit" className="secundario pequeno">
+        <Boton type="submit" variante="secundario" tamano="pequeno">
           Filtrar
-        </button>
+        </Boton>
         {hayFiltro(filtro) ? (
           <Link href="/actividad" data-quitar-filtro>
             Quitar los filtros
@@ -175,9 +171,9 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
             data-actividad-vacia
             motivo="filtro"
             accion={
-              <Link href="/actividad" className="boton secundario">
+              <BotonEnlace href="/actividad" variante="secundario">
                 Quitar los filtros
-              </Link>
+              </BotonEnlace>
             }
           >
             No hay nada que pase el filtro.
@@ -187,9 +183,9 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
             data-actividad-vacia
             para="Aquí sale lo que pasa en todas las cajas y cultivos: alertas, fases, anotaciones, tareas, consignas cambiadas…"
             accion={
-              <Link href="/estaciones" className="boton">
+              <BotonEnlace href="/estaciones">
                 Ver las estaciones
-              </Link>
+              </BotonEnlace>
             }
           >
             Todavía no ha pasado nada que contar: se irá llenando solo según las estaciones respondan y se anote en los

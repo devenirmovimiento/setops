@@ -24,6 +24,8 @@ import {
 } from "@/lib/ajustes-formulario";
 import type { AyudaComparacion, ParSht45 } from "@/lib/correccion-sht45";
 import { cambiarCorreccionSht45, type EstadoAccionCorreccion } from "./acciones";
+import { Boton } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 
 const CAMPOS: { campo: CampoCorreccion; clave: keyof ParSht45; nombre: string; unidad: string }[] = [
   { campo: "correccion_humedad_pct", clave: "humedad_pct", nombre: "Humedad", unidad: "%" },
@@ -138,25 +140,23 @@ export function FormularioCorreccion({
             const errores = erroresDe(campo);
             const cambiado = valores[campo].trim() !== valoresBase[campo].trim();
             return (
-              <div key={campo} className={`campo${cambiado ? " cambiado" : ""}${errores.length ? " invalido" : ""}`}>
-                <label htmlFor={`placa-${campo}`}>{variable}: sumar</label>
-                <div className="con-unidad">
-                  <input
-                    id={`placa-${campo}`}
-                    name={campo}
-                    inputMode="text"
-                    autoComplete="off"
-                    value={valores[campo]}
-                    onChange={(e) => setValores((v) => ({ ...v, [campo]: e.target.value }))}
-                    aria-invalid={errores.length > 0 || undefined}
-                    aria-describedby={`placa-${campo}-ayuda`}
-                  />
-                  <span className="unidad">{unidad}</span>
-                </div>
-                <small id={`placa-${campo}-ayuda`} className={errores.length ? "error" : "ayuda"}>
-                  {errores.length ? errores.join(" · ") : `${TEXTO_RANGO_CORRECCION[campo]}. Negativo si el sensor mide de más.`}
-                </small>
-              </div>
+              <Campo
+                key={campo}
+                etiqueta={`${variable}: sumar`}
+                unidad={unidad}
+                estado={cambiado ? "cambiado" : undefined}
+                error={errores.length ? errores.join(" · ") : undefined}
+                ayuda={errores.length ? undefined : `${TEXTO_RANGO_CORRECCION[campo]}. Negativo si el sensor mide de más.`}
+              >
+                <input
+                  id={`placa-${campo}`}
+                  name={campo}
+                  inputMode="text"
+                  autoComplete="off"
+                  value={valores[campo]}
+                  onChange={(e) => setValores((v) => ({ ...v, [campo]: e.target.value }))}
+                />
+              </Campo>
             );
           })}
         </div>
@@ -204,12 +204,12 @@ export function FormularioCorreccion({
       </fieldset>
 
       <div className="fila acciones-consignas">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Aplicando…" : "Aplicar la corrección"}
-        </button>
-        <button type="button" className="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
+        </Boton>
+        <Boton type="button" variante="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
           Deshacer cambios
-        </button>
+        </Boton>
         <span className="ayuda">
           {modificado ? "Hay cambios sin aplicar." : "El formulario muestra la corrección en uso."}
         </span>
