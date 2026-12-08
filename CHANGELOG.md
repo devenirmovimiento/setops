@@ -9,6 +9,18 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Dos anchos de página y formularios en dos columnas.** La columna de cada página es
+  una de dos: la de datos (todo el ancho útil, con tope de 1920 px en una pantalla muy ancha) o
+  la de lectura (unos 70 caracteres: Ayuda, Novedades, Buscar, Acciones rápidas, quitar una
+  estación, error), y ninguna página pone ya su propio ancho máximo; el texto corrido no pasa
+  del de lectura en ninguna. Configuración de una estación, Sistema y el paso «Con qué» del alta
+  de un cultivo van en dos columnas en escritorio (Configuración pasa de 4 870 a 3 000 px de alto
+  a 1920). Desde unos 1600 px, el panel de inicio pone las tareas y lo último en un lateral junto
+  a las cajas. Las filas de «Lo último» y de la actividad ya no se cortan a 960 px, los títulos
+  de columna largos parten en dos líneas (la tabla «Por grupos» de Rendimiento y la de salidas
+  de «Placa y composición» caben a 1440) y las secciones de una estación no bajan de 40rem
+  (a 2560, «Probar las salidas» no pierde la columna de los botones). `npm run test:visual`
+  captura también las pantallas a 1920 y a 2560 px.
 - (web) **La identidad nueva: cuaderno de campo con letra IBM Plex.** Crema y pardo en claro y
   «invernadero de noche» en oscuro; IBM Plex Sans en títulos y texto e IBM Plex Mono en las
   cifras y los datos, servidas desde la propia web (licencia OFL). Escala con más contraste

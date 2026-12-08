@@ -1,10 +1,6 @@
 /* 5. Páginas · Informe de un cultivo (/cultivos/<id>/informe): en pantalla y, sobre todo,
    impreso o guardado como PDF desde el navegador. */
 
-.informe-cultivo {
-  max-width: 62rem;
-}
-
 .acciones-informe {
   display: flex;
   flex-wrap: wrap;
@@ -117,7 +113,6 @@
 
   .informe-cultivo {
     page: informe-cultivo;
-    max-width: none;
     font-size: var(--letra-pequena);
   }
 

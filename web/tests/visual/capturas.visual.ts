@@ -4,7 +4,8 @@
 //   en claro y en oscuro, a 1440 y a 390 px;
 // - las pantallas principales (inicio, una estación en Ahora, Configuración y Placa y
 //   composición, un cultivo, cultivos, gráficas, tareas y sistema), enteras, en claro, a 1440
-//   y a 390 px;
+//   y a 390 px, y también a 1920 y a 2560 (los dos anchos de página, el lateral del panel y
+//   las dos columnas de los formularios en pantallas anchas);
 // y compara cada una con su referencia de `tests/visual/referencias/<plataforma>/`. Si no
 // coincide (comparar.ts dice el umbral), deja en `tests/visual/resultados/` la captura nueva,
 // la referencia y la imagen de diferencias, y falla diciendo dónde están.
@@ -32,7 +33,7 @@ import { escribirPng, leerPng } from "./png";
 const AHORA_MS = Date.UTC(2026, 4, 12, 8, 30, 0);
 const ZONA = "Europe/Madrid";
 const ALTO_VENTANA = 900;
-const ANCHOS = { escritorio: 1440, movil: 390 } as const;
+const ANCHOS = { escritorio: 1440, movil: 390, ancho: 1920, muyAncho: 2560 } as const;
 type Ancho = keyof typeof ANCHOS;
 type Tema = "claro" | "oscuro";
 
@@ -237,7 +238,9 @@ async function capturar(nombre: string, p: Page, selector?: string): Promise<voi
 }
 
 const TEMAS: Tema[] = ["claro", "oscuro"];
-const ANCHOS_PRUEBA = Object.keys(ANCHOS) as Ancho[];
+/** El catálogo, a 1440 y a 390; las pantallas, además, a 1920 y a 2560. */
+const ANCHOS_CATALOGO: Ancho[] = ["escritorio", "movil"];
+const ANCHOS_PANTALLAS = Object.keys(ANCHOS) as Ancho[];
 
 /** Las pantallas reales, en claro y a los dos anchos. `ruta` recibe los id de la demo. */
 const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: number }) => string }[] = [
@@ -252,11 +255,11 @@ const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: numb
   { nombre: "sistema", ruta: () => "/sistema" },
 ];
 
-totalPrevisto = SECCIONES_CATALOGO.length * TEMAS.length * ANCHOS_PRUEBA.length + PANTALLAS.length * ANCHOS_PRUEBA.length;
+totalPrevisto = SECCIONES_CATALOGO.length * TEMAS.length * ANCHOS_CATALOGO.length + PANTALLAS.length * ANCHOS_PANTALLAS.length;
 
 describe.skipIf(!navegador)("regresión visual", () => {
   for (const tema of TEMAS) {
-    for (const ancho of ANCHOS_PRUEBA) {
+    for (const ancho of ANCHOS_CATALOGO) {
       describe(`catálogo, ${tema}, ${ANCHOS[ancho]} px`, () => {
         for (const { id } of SECCIONES_CATALOGO) {
           it(id, async () => {
@@ -273,7 +276,7 @@ describe.skipIf(!navegador)("regresión visual", () => {
     }
   }
 
-  for (const ancho of ANCHOS_PRUEBA) {
+  for (const ancho of ANCHOS_PANTALLAS) {
     describe(`pantallas, claro, ${ANCHOS[ancho]} px`, () => {
       for (const pantalla of PANTALLAS) {
         it(pantalla.nombre, async () => {

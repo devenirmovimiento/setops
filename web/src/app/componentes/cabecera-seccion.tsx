@@ -11,6 +11,10 @@
 // `nivel` 2 o 3 el título es un `<h2>`/`<h3>` y las flechas no hacen nada (son de la cabecera de
 // la página, la del `<h1>`); con `pegada={false}` no se queda arriba.
 //
+// `ancho="lectura"` pide para la página el ancho de lectura en vez del de datos (estructura/
+// pagina.css, «los dos anchos de página»): se dice en la cabecera y no con un `max-width` en
+// la hoja de la página.
+//
 // Vistas (web/README.md, «Vistas»): la de la página (`nivel` 1) lleva el botón «Editar vista»
 // y, en ese modo, la franja que dice qué vista se edita; las pestañas que la vista oculta no
 // salen (salvo la de la página en la que se está) y, al editar, cada una lleva su casilla.
@@ -39,6 +43,7 @@ export function CabeceraSeccion({
   debajo,
   nivel = 1,
   pegada = true,
+  ancho = "datos",
   className,
   ...datos
 }: {
@@ -60,6 +65,8 @@ export function CabeceraSeccion({
   nivel?: 1 | 2 | 3;
   /** Si se queda pegada arriba al desplazarse (sí, salvo en un ejemplo). */
   pegada?: boolean;
+  /** El ancho de la página: el de datos (todo el ancho útil) o el de lectura (unos 70 caracteres). Solo con `nivel` 1. */
+  ancho?: "datos" | "lectura";
   className?: string;
 } & { [dato: `data-${string}`]: string | undefined }) {
   const estado = estadoVista();
@@ -88,7 +95,13 @@ export function CabeceraSeccion({
     </BotonEnlace>
   ) : null;
   return (
-    <header className={clases} data-cabecera-seccion data-pegada={pegada ? undefined : "no"} {...datos}>
+    <header
+      className={clases}
+      data-cabecera-seccion
+      data-pegada={pegada ? undefined : "no"}
+      data-ancho-pagina={nivel === 1 && ancho === "lectura" ? "lectura" : undefined}
+      {...datos}
+    >
       <div className="cabecera-seccion-fila">
         <div className="cabecera-seccion-titulo">
           <Titulo>{titulo}</Titulo>

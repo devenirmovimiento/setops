@@ -14,8 +14,10 @@ export function CatalogoComposicion() {
           vez de repetir sus declaraciones en una regla propia. <code>pila</code> (uno debajo de otro),{" "}
           <code>fila</code> (uno al lado de otro, y que bajen si no caben; con <code>fila-extremos</code>,{" "}
           <code>fila-continua</code> y <code>alinear-base</code>), <code>rejilla</code> (tantas columnas como quepan;{" "}
-          <code>rejilla-ancha</code>), <code>lista-limpia</code> (sin viñetas ni sangría) y los huecos de la escala,{" "}
-          <code>hueco-1</code> a <code>hueco-6</code>.
+          <code>rejilla-ancha</code>), <code>dos-columnas</code> (las secciones de una página de ajustes o los bloques
+          de un formulario largo, en dos columnas cuando el contenido pasa de 56rem; lo que va a lo ancho de las dos,
+          con <code>ancho-completo</code>), <code>lista-limpia</code> (sin viñetas ni sangría) y los huecos de la
+          escala, <code>hueco-1</code> a <code>hueco-6</code>.
         </>
       }
     >
@@ -50,6 +52,14 @@ export function CatalogoComposicion() {
               </Tarjeta>
             ))}
           </ul>
+        </Ejemplo>
+        <Ejemplo nombre={<code>dos-columnas</code>}>
+          <div className="dos-columnas hueco-3">
+            {MUESTRAS.slice(0, 2).map((m) => (
+              <Tarjeta key={m}>{m}</Tarjeta>
+            ))}
+            <Tarjeta className="ancho-completo">{MUESTRAS[2]}, con ancho-completo</Tarjeta>
+          </div>
         </Ejemplo>
       </div>
     </Pieza>

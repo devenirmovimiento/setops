@@ -8,6 +8,42 @@
 
 /* La hora de los datos y el enlace a la vista de pared, juntos a la derecha. */
 
+/* El panel en dos partes: el lateral (tareas y lo último) y lo principal (las cajas con sus
+   cultivos y los próximos cambios). Hasta 80rem de contenido, uno encima del otro, como
+   siempre; desde ahí (unos 1600 px de ventana), el lateral a la derecha con su propio ancho, en
+   vez de estirar las tareas en seis columnas y las filas de lo último a todo lo ancho. El
+   lateral es un contenedor `contenido`: lo de dentro (las filas de lo último, las tarjetas de
+   las tareas) se pone en estrecho por su hueco, como en el panel derecho. */
+.panel-inicio,
+.panel-principal,
+.panel-lateral {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-7);
+  align-items: start;
+  align-content: start;
+}
+
+.panel-lateral {
+  container: contenido / inline-size;
+}
+
+@container contenido (width >= 80rem) {
+  .panel-inicio:has(> .panel-lateral) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+  }
+
+  .panel-lateral {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .panel-principal {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
 .panel-cultivos {
   grid-template-columns: minmax(0, 1fr);
 }

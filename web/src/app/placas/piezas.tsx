@@ -585,7 +585,7 @@ export function BloqueSalidas({
                 {conPieza ? <td data-titulo="Pieza" data-pieza-salida={s.id}>{textoPieza(piezas, s.id, "carga") ?? "—"}</td> : null}
                 <td data-titulo="Pin" className="sin-partir">{s.pin === null ? "—" : `GPIO ${s.pin}`}</td>
                 {conConmutador ? (
-                  <td data-titulo="Conmutador" className="sin-partir" data-conmutador={s.conmutador ?? undefined}>
+                  <td data-titulo="Conmutador" data-conmutador={s.conmutador ?? undefined}>
                     {s.conmutador === null ? (
                       "—"
                     ) : s.conmutador === "sin_declarar" && s.instalada !== false ? (

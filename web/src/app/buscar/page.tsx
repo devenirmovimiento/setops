@@ -32,6 +32,7 @@ export default async function Buscar({
   return (
     <>
       <CabeceraSeccion
+        ancho="lectura"
         titulo="Buscar"
         debajo={
           <p className="resumen-portada">

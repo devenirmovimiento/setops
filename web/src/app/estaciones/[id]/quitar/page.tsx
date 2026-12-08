@@ -52,6 +52,7 @@ export default async function QuitarEstacion({ params }: Parametros) {
     <>
       {/* Sin migas: la cabecera de la estación, con «Configuración» (de donde se llega) marcada, lleva de vuelta. */}
       <CabeceraSeccion
+        ancho="lectura"
         className="cabecera-estacion"
         titulo={`Quitar «${estacion.nombre}»`}
         pestanas={pestanasEstacion(estacion.id)}

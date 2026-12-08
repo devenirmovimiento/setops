@@ -274,25 +274,34 @@
   --radio-pildora: 999px;
   /* Zona táctil mínima (WCAG 2.5.5): lo que se toca en el móvil no baja de aquí. */
   --toque-min: 44px;
-  /* Ancho de lectura: el tope de un párrafo, un aviso o un formulario de una columna. */
-  --ancho-lectura: 44rem;
-  /* Ancho de datos: el tope de una gráfica (componentes/graficas.css). Sus SVG tienen viewBox
-     y ocupan el ancho que les dan, así que crecen a escala, en alto y en letra: sin tope, en
-     un monitor de 2560 px una gráfica de viewBox 720 se iba a 800 px de alto con letra de
-     35 px. Con el tope, escala como mucho ×1,4 (letra de 11 → 15 px). El de un esquema de
-     conexión (componentes/cableado.css) es algo mayor: el de /placas se iba a 2500 px y con el
-     tope escala ×1,1. */
-  --ancho-datos: 64rem;
-  --ancho-max-grafica: var(--ancho-datos);
+  /* Los dos anchos de página (estructura/pagina.css): la columna de `main` es uno de los dos.
+     - Lectura, unos 70 caracteres por línea: el de una página de texto o de una sola acción
+       (Ayuda, Novedades, Buscar, Acciones rápidas…) y el tope de un párrafo, un aviso o un
+       formulario de una columna en cualquier página.
+     - Datos: el de las demás, todo el ancho útil, con tope en una pantalla muy ancha (a 2560 px
+       la columna se queda en 1920 en vez de estirar tarjetas y filas hasta 2240). */
+  --ancho-lectura: 42rem;
+  --ancho-datos: 120rem;
+  /* El tope de una gráfica (componentes/graficas.css). Sus SVG tienen viewBox y ocupan el
+     ancho que les dan, así que crecen a escala, en alto y en letra: sin tope, en un monitor de
+     2560 px una gráfica de viewBox 720 se iba a 800 px de alto con letra de 35 px. Con el
+     tope, escala como mucho ×1,4 (letra de 11 → 15 px). El de un esquema de conexión
+     (componentes/cableado.css) es algo mayor: el de /placas se iba a 2500 px y con el tope
+     escala ×1,1. */
+  --ancho-max-grafica: 64rem;
   --ancho-max-esquema: 72rem;
   /* Cortes de anchura. Una variable no vale dentro de @media ni de @container, y @custom-media
      no lo entienden ni el navegador ni la compilación, así que se escriben a mano y solo
-     pueden ser estos tres (tests/reparto-estilos.test.ts):
+     pueden ser estos cuatro (tests/reparto-estilos.test.ts):
      - estrecho, 30rem: un móvil pequeño o un hueco así de estrecho;
      - móvil, 40rem: el móvil, 360 px incluidos;
-     - barra, 56rem: desde aquí cabe la barra lateral.
+     - barra, 56rem: desde aquí cabe la barra lateral;
+     - amplio, 80rem: solo como `@container contenido`; desde aquí (unos 1600 px de ventana
+       con la barra) una página de datos pone a un lado lo secundario (la actividad junto a las
+       cajas en el panel) en vez de estirar sus tarjetas.
      Lo que se adapta al hueco que le dan (tarjetas, tablas, listas, formularios) pregunta al
-     contenedor `contenido`, que son `main` y el cuerpo del panel derecho:
+     contenedor `contenido`, que son `main`, el cuerpo del panel derecho y el lateral del panel
+     de inicio:
      `@container contenido (width <= 40rem)`. Lo que depende de la pantalla (la barra, la
      navegación de abajo, las zonas táctiles, lo fijo) pregunta a la ventana:
      `@media (width <= 40rem)`, `@media (width < 56rem)`. */
