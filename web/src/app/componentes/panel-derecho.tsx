@@ -7,7 +7,7 @@
 // Para usarlo en una página: leer `panelPedido(parametros)`, poner `EnlacePanel` donde se
 // abre y, si hay uno pedido, `<PanelDerecho>` con su contenido al final de la página.
 
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
 import Link from "./enlace";
 import { BotonEnlace, type TamanoBoton, type VarianteBoton } from "./boton";
 import { enlaceCon } from "@/lib/vista";
@@ -90,24 +90,31 @@ export function PanelDerecho({
   const cerrar = enlacePanel(ruta, parametros, null);
   return (
     <>
-      <Link href={cerrar} className="panel-derecho-fondo" scroll={false} aria-label="Cerrar el panel" tabIndex={-1} />
-      {/* tabIndex -1: recibe el foco al abrirse (FocoPanel), sin entrar en el orden del tabulador. */}
-      <aside className="panel-derecho" aria-labelledby="panel-derecho-titulo" data-panel={id} tabIndex={-1}>
-        <CerrarConEscape href={cerrar} />
-        <FocoPanel id={id} />
-        {/* Su ancho se cambia arrastrando el borde y se recuerda en el navegador. */}
-        <AsaAncho />
-        <header className="panel-derecho-cabecera">
-          <div>
-            <h2 id="panel-derecho-titulo">{titulo}</h2>
-            {subtitulo ? <p className="meta">{subtitulo}</p> : null}
-          </div>
-          <BotonEnlace href={cerrar} variante="secundario" tamano="pequeno" scroll={false} data-cierra-panel>
-            Cerrar
-          </BotonEnlace>
-        </header>
-        <div className="panel-derecho-cuerpo">{children}</div>
-      </aside>
+      {/* Al cerrarse, el velo se apaga y el panel sale por la derecha (transición de vista, con
+          JavaScript y donde el navegador la tenga; estructura/panel-derecho.css). Al abrirse
+          entra con su animación de CSS, que no necesita JavaScript. */}
+      <ViewTransition default="none" exit="velo-sale">
+        <Link href={cerrar} className="panel-derecho-fondo" scroll={false} aria-label="Cerrar el panel" tabIndex={-1} />
+      </ViewTransition>
+      <ViewTransition default="none" exit="panel-sale">
+        {/* tabIndex -1: recibe el foco al abrirse (FocoPanel), sin entrar en el orden del tabulador. */}
+        <aside className="panel-derecho" aria-labelledby="panel-derecho-titulo" data-panel={id} tabIndex={-1}>
+          <CerrarConEscape href={cerrar} />
+          <FocoPanel id={id} />
+          {/* Su ancho se cambia arrastrando el borde y se recuerda en el navegador. */}
+          <AsaAncho />
+          <header className="panel-derecho-cabecera">
+            <div>
+              <h2 id="panel-derecho-titulo">{titulo}</h2>
+              {subtitulo ? <p className="meta">{subtitulo}</p> : null}
+            </div>
+            <BotonEnlace href={cerrar} variante="secundario" tamano="pequeno" scroll={false} data-cierra-panel>
+              Cerrar
+            </BotonEnlace>
+          </header>
+          <div className="panel-derecho-cuerpo">{children}</div>
+        </aside>
+      </ViewTransition>
     </>
   );
 }

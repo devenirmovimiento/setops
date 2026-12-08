@@ -7,8 +7,9 @@
 // Sin JavaScript quedan las pestañas, que son enlaces.
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { esCampo } from "@/lib/atajos";
+import { TIPO_PESTANA } from "./transiciones-vista";
 
 /** Roles que usan las flechas para moverse dentro de sí mismos. */
 const ROLES_CON_FLECHAS = new Set(["slider", "separator", "tablist", "tab", "listbox", "option", "menu", "menubar", "menuitem", "radiogroup", "grid", "gridcell", "tree", "treeitem", "application"]);
@@ -27,7 +28,10 @@ export function flechaDeOtro(el: Element | null): boolean {
 
 export function TeclasPestanas({ anterior, siguiente }: { anterior: string | null; siguiente: string | null }) {
   const router = useRouter();
-  useEffect(() => {
+  // De maquetación y no `useEffect`: al pasar de pestaña, la página nueva entra con una
+  // transición de vista y React deja los efectos normales para cuando acaba; mientras, la
+  // flecha seguiría llevando a las vecinas de la pestaña anterior.
+  useLayoutEffect(() => {
     const alPulsar = (e: KeyboardEvent) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
@@ -43,8 +47,9 @@ export function TeclasPestanas({ anterior, siguiente }: { anterior: string | nul
         if (x.scrollWidth > x.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(x).overflowX)) return;
       }
       e.preventDefault();
-      // Como al pulsar la pestaña: Next anuncia la página nueva a los lectores de pantalla.
-      router.push(destino);
+      // Como al pulsar la pestaña: Next anuncia la página nueva a los lectores de pantalla, y
+      // la página se funde con la siguiente (transiciones-vista.ts).
+      router.push(destino, { transitionTypes: [TIPO_PESTANA] });
     };
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);

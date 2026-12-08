@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Microinteracciones.** Una lectura en vivo que cambia destella un momento con el
+  color de su magnitud (en la tarjeta de la caja y en `/pared`), y el punto de «conectada» late
+  mientras lo está. Al marcar una tarea hecha, la casilla se rellena y dibuja la marca, y la
+  tarjeta se pliega mientras las de debajo suben a su sitio. El panel derecho sale por su borde
+  al cerrarse y, al pasar de pestaña (con el ratón o con ← y →), la página se funde con la
+  siguiente: transiciones de vista, solo donde el navegador las tiene; si no, de golpe. El
+  esqueleto de una página que tarda tiene la forma de lo que llega (pestañas y tarjetas con sus
+  teselas). Todo con tokens de duración y curva (`--mov-destello`, `--mov-pulso`,
+  `--curva-salida`, nuevos) y nada con «reducir movimiento», tampoco las transiciones de vista.
 - (web) **Menos texto: las explicaciones, tras su «?», y densidad cómoda o compacta.** En la
   vista «Por defecto» la explicación de cada sección sale plegada tras el «?» de su título, que
   la abre en su sitio (sin JavaScript); en «Todo», abiertas. Cada vista lo guarda y se cambia en

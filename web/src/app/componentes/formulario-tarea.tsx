@@ -12,6 +12,7 @@ import { MensajeResultado } from "./compartidos";
 import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { Plegable } from "./plegable";
+import { prepararPlegado } from "./transicion-tarea";
 
 export function FormularioTarea({
   tipo: tipoInicial = "general",
@@ -140,7 +141,11 @@ export function FormularioTarea({
   );
 }
 
-/** El círculo que marca una tarea como hecha; mientras se envía, la tarea se atenúa (CSS). */
+/**
+ * El círculo que marca una tarea como hecha; mientras se envía, se rellena y la marca se
+ * dibuja, y la tarea se tacha (componentes/tareas.css). `pathLength` 1: el trazo de la marca
+ * mide 1, para dibujarlo con `stroke-dasharray`.
+ */
 export function BotonHecha({ titulo, hecha = false }: { titulo: string; hecha?: boolean }) {
   const { pending } = useFormStatus();
   return (
@@ -152,9 +157,11 @@ export function BotonHecha({ titulo, hecha = false }: { titulo: string; hecha?: 
       aria-label={hecha ? `Volver a dejar pendiente: ${titulo}` : `Marcar como hecha: ${titulo}`}
       title={hecha ? "Volver a dejarla pendiente" : "Marcar como hecha"}
       data-hecha={hecha ? "si" : "no"}
+      // Cuando la tarea se vaya de la lista, su tarjeta se plegará (transicion-tarea.tsx).
+      onClick={prepararPlegado}
     >
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-        <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M3.5 8.5l3 3 6-7" pathLength={1} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </Boton>
   );

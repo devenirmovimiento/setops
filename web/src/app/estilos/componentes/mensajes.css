@@ -90,6 +90,28 @@
   color: var(--texto-secundario);
 }
 
+/* El estado de la conexión de una caja (EstadoConexion, avisos.tsx): «conectada» lleva un
+   punto que late despacio mientras lo está, como un piloto encendido. Con «reducir
+   movimiento», el punto se queda quieto. */
+.chip.conexion[data-conexion="conectada"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: var(--espacio-2);
+  border-radius: var(--radio-pildora);
+  background: currentColor;
+  vertical-align: 0.05em;
+  animation: latido var(--mov-pulso) var(--curva) infinite;
+}
+
+@keyframes latido {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+
 /* Aviso (aviso.tsx), y el resultado de una acción (MensajeResultado), que es un aviso de
    éxito o de peligro. El tono se lee por el icono, el fondo y el borde completo, nunca por
    un borde lateral solo. En línea: icono y frase. Bloque: título, texto y acciones. */

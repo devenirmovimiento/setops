@@ -16,6 +16,7 @@ import type { PuntoHistorico } from "@/lib/historico";
 import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica } from "./minigrafica";
+import { ValorVivo } from "./valor-vivo";
 import { AyudaTermino } from "./ayuda-termino";
 import { Aviso } from "./aviso";
 
@@ -105,7 +106,7 @@ export function MedidasPrincipales({
           <div key={m.magnitud} data-medida={m.magnitud}>
             <dt>{m.titulo}</dt>
             <dd>
-              {numero(v, m.decimales)}
+              <ValorVivo valor={numero(v, m.decimales)} />
               <small> {m.unidad}</small>
             </dd>
             {estadoMedida ? (
@@ -146,7 +147,7 @@ export function MedidasDerivadas({ control }: { control: EstadoEstacion["control
           <AyudaTermino clave="vpd" />
         </dt>
         <dd>
-          {numero(vpd_kPa(control.temperatura_c, control.humedad_pct), 2)}
+          <ValorVivo valor={numero(vpd_kPa(control.temperatura_c, control.humedad_pct), 2)} />
           <small> kPa</small>
         </dd>
       </div>
@@ -156,7 +157,7 @@ export function MedidasDerivadas({ control }: { control: EstadoEstacion["control
           <AyudaTermino clave="punto-de-rocio" />
         </dt>
         <dd>
-          {numero(puntoRocio_c(control.temperatura_c, control.humedad_pct), 1)}
+          <ValorVivo valor={numero(puntoRocio_c(control.temperatura_c, control.humedad_pct), 1)} />
           <small> °C</small>
         </dd>
       </div>

@@ -25,6 +25,7 @@ import { editandoVista, estadoVista, type EstadoVista } from "@/lib/vistas-estad
 import { CasillaVista } from "./controles-vista";
 import Link from "./enlace";
 import { TeclasPestanas } from "./teclas-pestanas";
+import { TIPO_PESTANA } from "./transiciones-vista";
 import { BotonEnlace } from "./boton";
 
 export interface Pestana {
@@ -126,6 +127,7 @@ export function CabeceraSeccion({
               <li key={p.id} data-pestana={p.id} className={editando && !visible ? "vista-oculto" : undefined}>
                 <Link
                   href={hrefDe(p)}
+                  transitionTypes={[TIPO_PESTANA]}
                   aria-current={p.id === actual ? "page" : undefined}
                   data-pestana-anterior={p === anterior ? "" : undefined}
                   data-pestana-siguiente={p === siguiente ? "" : undefined}

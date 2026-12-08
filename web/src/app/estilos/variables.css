@@ -313,12 +313,22 @@
   --alto-contador: 1.5rem;
   --alto-contador-plegado: 1.25rem;
   --alto-muestra-calor: 1rem;
-  /* Movimiento: dos duraciones y una curva para todas las transiciones y animaciones. Son
+  /* Movimiento: las duraciones y las curvas de todas las transiciones y animaciones. Son
      cortas y sirven para explicar un cambio (algo entra, algo se ha guardado, dónde se puede
-     soltar), no para adornar. Con «reducir movimiento» en el sistema no se ve ninguna. */
+     soltar, una lectura ha cambiado), no para adornar. Con «reducir movimiento» en el sistema
+     no se ve ninguna (base.css), tampoco las transiciones de vista. Ninguna hoja escribe una
+     duración ni una curva a mano (tests/movimiento.test.ts).
+     - rápido: lo que responde a la mano (hover, pulsar, marcar una casilla);
+     - normal: lo que entra o sale (el panel derecho, una tarjeta que se pliega, una pestaña);
+     - destello: lo que tarda en apagarse el fondo de una lectura en vivo que acaba de cambiar;
+     - pulso: un latido del punto de «conectada», que se repite mientras lo está.
+     La curva de entrada frena al llegar; la de salida acelera al irse. */
   --mov-rapido: 120ms;
   --mov: 220ms;
+  --mov-destello: 900ms;
+  --mov-pulso: 2400ms;
   --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --curva-salida: cubic-bezier(0.4, 0, 1, 1);
   color-scheme: light;
   font-family: var(--fuente-texto);
   color: var(--texto);
