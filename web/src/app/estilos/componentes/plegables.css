@@ -57,6 +57,14 @@
   padding-top: var(--espacio-3);
 }
 
+/* En una página de una estación que reparte sus secciones en dos columnas (Configuración,
+   estructura/panel-estacion.css), la sección plegada va a lo ancho de las dos: abierta es larga. */
+@container contenido (width > 56rem) {
+  .grupo-estacion > .seccion-plegable {
+    grid-column: 1 / -1;
+  }
+}
+
 .seccion-plegable > summary {
   display: flex;
   flex-wrap: wrap;

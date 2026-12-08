@@ -156,10 +156,12 @@
   border-bottom: 0;
 }
 
+/* Los títulos de columna largos («Días hasta la primera cosecha») parten en dos líneas en vez
+   de ensanchar la tabla hasta recortar su última columna a 1440 px. */
 .tabla-caja thead th {
   color: var(--texto-secundario);
   font-weight: var(--peso-medio);
-  white-space: nowrap;
+  text-wrap: balance;
   vertical-align: bottom;
 }
 
@@ -169,6 +171,10 @@
 
 .tabla-caja .numerica {
   text-align: right;
+}
+
+/* Una cifra no se parte; su título de columna sí (arriba). */
+.tabla-caja tbody .numerica {
   white-space: nowrap;
 }
 

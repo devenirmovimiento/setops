@@ -1,8 +1,10 @@
 /* 3. Estructura · La cabecera de cada sección (componentes/cabecera-seccion.tsx): título, botones
    y pestañas de sus subsecciones, pegada arriba al desplazarse. */
 
-/* Ocupa todo el ancho del contenido (sale del relleno de <main>) para que, pegada arriba,
-   tape lo que pasa por debajo; el fondo es el de la página. */
+/* Ocupa todo el ancho de <main>, también fuera de la columna de la página (estructura/
+   pagina.css) y de su relleno, para que, pegada arriba, tape lo que pasa por debajo; el fondo
+   es el de la página. `100cqi` es el ancho de <main> sin relleno (es el contenedor
+   `contenido`); la columna puede ser más estrecha y, sin la barra, ir centrada. */
 .cabecera-seccion {
   position: sticky;
   top: 0;
@@ -11,15 +13,22 @@
   /* Una columna que no crece con las pestañas: si no caben, se desplazan ellas. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-3);
-  margin-inline: calc(-1 * var(--espacio-5));
-  padding: var(--espacio-4) var(--espacio-5) 0;
+  justify-self: start;
+  width: calc(100cqi + 2 * var(--espacio-5));
+  margin-inline: calc((100% - 100cqi) / 2 - var(--espacio-5)) 0;
+  /* El fondo y el borde, a todo lo ancho; el título, los botones y las pestañas, como mucho en
+     el ancho de datos: en una pantalla más ancha que su tope, alineados con las páginas de
+     datos. Con el de datos y no con el de la columna: las pestañas de una sección no cambian de
+     sitio al pasar a una página de lectura. */
+  padding: var(--espacio-4) max(var(--espacio-5), calc(var(--espacio-5) + (100cqi - var(--ancho-datos)) / 2)) 0;
   background: var(--superficie-fondo);
   border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 body.con-barra .cabecera-seccion {
-  margin-inline: calc(-1 * var(--espacio-7));
-  padding-inline: var(--espacio-7);
+  width: calc(100cqi + 2 * var(--espacio-7));
+  margin-inline: calc(-1 * var(--espacio-7)) 0;
+  padding-inline: var(--espacio-7) max(var(--espacio-7), calc(var(--espacio-7) + 100cqi - var(--ancho-datos)));
 }
 
 /* Enseñada dentro de otra página (el catálogo): no se queda pegada ni sale del ancho de su
@@ -30,6 +39,8 @@ body.con-barra .cabecera-seccion {
 
 .cabecera-seccion.no-pegada,
 body.con-barra .cabecera-seccion.no-pegada {
+  width: auto;
+  justify-self: stretch;
   margin-inline: 0;
   padding-inline: 0;
 }
@@ -117,7 +128,8 @@ html[data-demo] .cabecera-seccion {
    como la zona táctil. */
 @media (width < 56rem) {
   body.con-barra .cabecera-seccion:not(.no-pegada) {
-    margin-inline: calc(-1 * var(--espacio-5));
+    width: calc(100cqi + 2 * var(--espacio-5));
+    margin-inline: calc(-1 * var(--espacio-5)) 0;
     padding-inline: var(--espacio-5);
   }
 

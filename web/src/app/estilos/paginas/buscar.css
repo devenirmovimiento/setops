@@ -1,9 +1,5 @@
 /* 5. Páginas · Buscar (`/buscar`): el formulario y los resultados por grupo. */
 
-.buscar-formulario {
-  max-width: 38rem;
-}
-
 .buscar-resultados li {
   display: grid;
   gap: var(--espacio-1);
