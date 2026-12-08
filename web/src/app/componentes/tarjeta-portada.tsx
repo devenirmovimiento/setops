@@ -85,6 +85,7 @@ export function TarjetaPortada(props: {
           consignas={vivo.consignas}
           historico={historico ? { puntos: historico, desde_s: ahora_s - 86_400, hasta_s: ahora_s } : undefined}
           vista={vista}
+          tamano="compacta"
         />
       ) : null}
       {fuera ? (

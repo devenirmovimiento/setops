@@ -381,7 +381,7 @@ describe("la web ante el depósito sin agua (contra el simulador)", () => {
     const estado = await new ClienteEstacion(`127.0.0.1:${sim.puerto}`).estado();
     expect(estado.actuadores.atomizador_a.motivo).toBe("sin_agua");
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado }));
-    expect(html).toMatch(/<li[^>]*data-tono="alerta"[^>]*><span[^>]*>Atomizador A<\/span>/);
+    expect(html).toMatch(/<li[^>]*data-tono="alerta"[^>]*><svg[^>]*data-icono-salida="atomizador"[\s\S]*?<\/svg><span[^>]*>Atomizador A<\/span>/);
     expect(html).toContain("Apagado: el flotador no detecta agua en el depósito; al rellenarlo vuelve solo en medio minuto");
   });
 

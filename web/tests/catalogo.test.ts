@@ -174,8 +174,8 @@ describe("catálogo de componentes", () => {
     // Las flechas se trazan en el navegador: en el HTML va el SVG oculto, solo con la punta.
     expect(html.match(/<svg[^>]*aria-hidden="true" focusable="false" width="0" height="0"><defs><marker id="punta-/g)).toHaveLength(2);
     // Minigráficas: los tres tonos (y la de la actividad del micelio). Gráficas: banda, máximo y sin datos.
-    // Las tres primeras, las de la tarjeta de estado.
-    expect([...html.matchAll(/data-minigrafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["hr", "co2", "temp", "hr", "co2", "temp", "co2"]);
+    // Las tres primeras, las de la tarjeta de estado; luego las de `Medida` compacta.
+    expect([...html.matchAll(/data-minigrafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["hr", "co2", "temp", "hr", "co2", "temp", "hr", "co2", "temp", "co2"]);
     expect(html.match(/<figure[^>]*data-grafica-lineas="(?:hr|co2|temp)"/g)).toHaveLength(3);
     // La de varias cajas (y la de la actividad del micelio, que es la misma): una línea por
     // caja, cada una con su trazo, y las marcas del periodo.
@@ -284,13 +284,13 @@ describe("catálogo de componentes", () => {
       });
     // Los de la auditoría (docs/interfaz/auditoria-codigo.md, §3) tienen que salir en la cuenta.
     expect(componentes).toEqual(
-      expect.arrayContaining(["TarjetaEstado", "EstadoConexion", "Medida", "EnConsigna", "Avisos", "AlertasActivas", "SeccionConsignas", "IconoNav"]),
+      expect.arrayContaining(["TarjetaEstado", "EstadoConexion", "MedidaResumen", "EnConsignaResumen", "Avisos", "AlertasActivas", "SeccionConsignas", "IconoNav"]),
     );
     for (const nombre of componentes) {
       if (nombre in FUERA_DEL_CATALOGO) continue;
       expect(catalogo, nombre).toContain(`<${nombre}`);
     }
-    for (const nombre of ["Aviso", "Chip", "Plegable", "Tarjeta", "Actuador", "InsigniaCultivo", "DialogoConfirmar", "BotonConmutador", "FormularioTarea", "InsigniaFueraDeServicio", "BotonImprimirInforme", "OpcionesImpresion"]) {
+    for (const nombre of ["Aviso", "Chip", "Plegable", "Tarjeta", "ActuadorResumen", "Medida", "GrupoMedidas", "EstadoActuador", "InsigniaCultivo", "DialogoConfirmar", "BotonConmutador", "FormularioTarea", "InsigniaFueraDeServicio", "BotonImprimirInforme", "OpcionesImpresion"]) {
       expect(catalogo, nombre).toContain(`<${nombre}`);
     }
   });
@@ -308,7 +308,7 @@ describe("catálogo de componentes", () => {
     expect(tarjetas).toContain("Último reinicio:");
     expect(tarjetas).toContain('data-servicio="fuera"');
     expect(tarjetas).toContain("En pausa de mantenimiento");
-    // Medida, EnConsigna y Actuador: con datos, recortado y sin datos.
+    // MedidaResumen, EnConsignaResumen y ActuadorResumen: con datos, recortado y sin datos.
     const clima = /<table data-ejemplo-clima[\s\S]*?<\/table>/.exec(html)?.[0] ?? "";
     expect(clima).toContain("89,6 %");
     expect(clima).toMatch(/<span[^>]*>no disponible<\/span>/);

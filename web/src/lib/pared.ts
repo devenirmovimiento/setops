@@ -197,21 +197,3 @@ export function desplazamiento(n: number): { x: number; y: number } {
   const [x, y] = PASOS[i];
   return { x: x - 3, y: y - 3 };
 }
-
-// ------------------------------------------------------------------ medidas
-
-export type FormaFrente = "en consigna" | "por debajo" | "por encima";
-
-/** La forma que acompaña al estado frente a la consigna: se ve de lejos sin depender del color. */
-export const FORMA_FRENTE: Record<FormaFrente, string> = {
-  "en consigna": "●",
-  "por debajo": "▼",
-  "por encima": "▲",
-};
-
-/** Un número para la pared: con coma decimal y la raya si no hay dato. */
-export function cifra(valor: number | null, decimales: number): string {
-  return valor === null
-    ? "—"
-    : valor.toLocaleString("es-ES", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
-}

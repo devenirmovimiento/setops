@@ -12,6 +12,8 @@ import { CatalogoAyudaYEstados } from "./ayuda-y-estados";
 import { CatalogoAvisos } from "./avisos";
 import { CatalogoPlegables } from "./plegables";
 import { CatalogoEstadoEstacion } from "./estado-estacion";
+import { CatalogoMedida } from "./medida";
+import { CatalogoEstadoActuador } from "./estado-actuador";
 import { CatalogoClimaCultivo } from "./clima-cultivo";
 import { CatalogoSeccion } from "./seccion";
 import { CatalogoVistas } from "./vistas";
@@ -59,6 +61,8 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   avisos: CatalogoAvisos,
   plegables: CatalogoPlegables,
   "estado-estacion": CatalogoEstadoEstacion,
+  medida: CatalogoMedida,
+  "estado-actuador": CatalogoEstadoActuador,
   "clima-cultivo": CatalogoClimaCultivo,
   seccion: CatalogoSeccion,
   vistas: CatalogoVistas,

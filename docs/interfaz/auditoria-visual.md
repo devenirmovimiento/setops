@@ -207,9 +207,10 @@ Estado de cada fila tras la tarea «Interfaz 2.8» (diciembre de 2026):
   variantes; acciones de tarjeta tras «⋯» con `MenuAcciones` y un solo «Borrar»), **Cabecera de
   sección** (el `<h1>` no cambia al cambiar de pestaña y el `<title>` es «Pestaña · Sección»),
   **Insignia** (el tipo de anotación del diario también es un `Chip`), **Aviso** y **Tarjeta**
-  (primitivas `Aviso` y `Tarjeta`) y **Botón principal** (`Boton`, con dos tamaños).
-- **En otras tareas del roadmap**: **Medida en vivo** y **Estado de un actuador** (3.1), **Texto
-  de ayuda** (2.5), y las alertas como centro propio (4.1).
+  (primitivas `Aviso` y `Tarjeta`) y **Botón principal** (`Boton`, con dos tamaños). Tras la
+  3.1, también **Medida en vivo** (`Medida`, con indicador de franja, en tres tamaños) y
+  **Estado de un actuador** (`EstadoActuador`, en fila y en punto).
+- **En otras tareas del roadmap**: **Texto de ayuda** (2.5) y las alertas como centro propio (4.1).
 - **Sin cerrar ni tarea propia**: **Tabla** (la de actividad del histórico, la lista de
   definición de los informes y la rejilla de actuadores aún no son la tabla de `TablaDatos`).
 

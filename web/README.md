@@ -631,7 +631,7 @@ laboratorio», elegida entre tres maquetas (registro y capturas en
   información en azul y la marca (el icono de la seta y la palabra «setops») en tinta.
 - **Un color por magnitud.** Humedad azul (`--serie-hr`), CO₂ ocre (`--serie-co2`), temperatura
   teja (`--serie-temp`) y VPD violeta (`--serie-vpd`), siempre que aparece esa magnitud: la cifra
-  y la muestra de la tesela (`.medidas`, `data-medida`), la pared, las series y minigráficas, la
+  y la muestra de la tesela (`Medida`, `data-medida`), la pared, las series y minigráficas, la
   actividad de las salidas que la mueven y las filas de clima de la línea de vida. Esos cuatro
   colores no se usan para otra cosa: lo que necesita un color por elemento sin ser una magnitud
   (una caja en el explorador, un cultivo al comparar, una especie apilada, un tipo de evento del
@@ -705,6 +705,8 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
 | `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. |
 | `MenuAcciones`, `BotonBorrar` (`menu-acciones.tsx`) | `.menu-acciones`, `.menu-acciones-lista`, `.boton-borrar` | Las acciones de una tarjeta o fila (posponer, borrar, cancelar) tras «⋯», un `Plegable` que se abre sin JavaScript, en vez de varios enlaces sueltos. `BotonBorrar` es el único «Borrar» de lo que va a la papelera (un formulario con su `Boton` discreto, `data-borrar`); lo irreversible sigue con `BotonConfirmar`, cuyo «Borrar…» tiene el mismo aspecto (discreto y del color de peligro). |
+| `Medida`, `GrupoMedidas` (`medida.tsx`) | `.medidas`, `.medida`, `.franja`, `.forma-estado` | Toda lectura en vivo (la tarjeta de una caja, «Ahora» y «Diagnóstico» de la estación, el cultivo, la vista de pared): el valor grande con su unidad y el color de su magnitud (`data-medida`), su estado frente a la consigna en palabra y forma (● en consigna, ▼ por debajo, ▲ por encima, ○ sin datos), el **indicador de franja** (la banda de la consigna, la raya del objetivo, la marca del valor y los límites, una imagen con su texto alternativo) y el objetivo; con `minigrafica`, las últimas 24 h. Tamaños `compacta` (tarjeta de una caja), `normal` (estación) y `enorme` (pared). Sin consignas (o fuera de servicio), solo el valor y una `nota`. Va siempre dentro de un `GrupoMedidas` (un `<dl>`). La lógica, en `src/lib/medida.ts`. No se escribe una tesela a mano (`tests/medida-y-actuador.test.ts`). |
+| `EstadoActuador` (`estado-actuador.tsx`) | `.estado-actuador`, `.estado-actuador-punto`, `.icono-salida` | Toda salida de la caja: el icono de su función, su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖ pausado, ◆ en prueba; `estadoSalida`) y el motivo breve (`motivoBreve`), con la frase de qué hace y por qué al desplegarlo. `forma="fila"` en la lista de salidas; `forma="punto"` en línea (la pared), y con `rotulo="estado"` en una tabla que ya nombra la salida (placa, prueba de salidas). |
 | `Fecha` (`fecha.tsx`) | — | Una fecha en pantalla: un `<time datetime>` con el instante completo y el texto en uno de los estilos de `src/lib/fechas.ts` (`fecha` «7 dic 2026», `fechaHora` «7 dic 2026, 23:12», `corta` «7 dic»…); con `ahora`, relativa si es cercana («hace 3 h»). Si el texto abrevia, la fecha entera sale al pasar por encima. |
 
 **Fechas**: todas salen de `src/lib/fechas.ts`, con un conjunto cerrado de estilos
@@ -742,8 +744,8 @@ lado del otro, con su `color-scheme`), la escala de letra, los espacios, los rad
 sombras. Luego las piezas: botones (también `BotonConmutador` y `BotonImprimirInforme`),
 `Chip` (y `EstadoConexion`, `InsigniaCultivo`, `InsigniaFueraDeServicio`), `MensajeResultado`,
 `Ayuda`, `EstadoVacio`, `NoDisponible`, `Aviso` en sus cuatro tonos y dos formas, `Avisos` y
-`AlertasActivas`, `Plegable` en sus tres formas, las utilidades de composición, `TarjetaEstado`, `Medida`,
-`EnConsigna` y `Actuador`, `Seccion`, las vistas, tarjetas, tablas, campos,
+`AlertasActivas`, `Plegable` en sus tres formas, las utilidades de composición, `TarjetaEstado`, `Medida` (con
+el indicador de franja) y `EstadoActuador` en todos sus estados, `MedidaResumen`, `EnConsignaResumen` y `ActuadorResumen`, `Seccion`, las vistas, tarjetas, tablas, campos,
 `SeccionConsignas`, `FormularioTarea`, pestañas, `IconoNav`, panel derecho, modal de
 confirmación (`DialogoConfirmar`), gráficas, etiquetas, etc. Es la referencia antes de hacer
 una pantalla, y **lo nuevo que sea reutilizable se añade ahí**.
@@ -2960,7 +2962,8 @@ tablet o un monitor junto a las cajas y leerla de lejos sin tocar nada. Se entra
   inicio»).
 - **Una columna por caja**, de todo el alto: el nombre y si responde, las tres medidas en
   cifras grandes con su estado frente a la consigna en palabra y forma además del color
-  (● en consigna, ▼ por debajo, ▲ por encima) y el objetivo, lo que está encendido y, abajo,
+  (● en consigna, ▼ por debajo, ▲ por encima), su indicador de franja y el objetivo (`Medida`
+  en tamaño `enorme`), cada salida en su punto (`EstadoActuador`: icono, forma y nombre) y, abajo,
   el cultivo que manda con su fase, su día y el avance de la fase, y los nombres de los demás
   cultivos de la caja. Sin datos de ahora, «La caja no responde» en vez de cifras viejas.
 - **Lo urgente arriba y grande**: caja sin respuesta, depósito sin agua y alertas graves

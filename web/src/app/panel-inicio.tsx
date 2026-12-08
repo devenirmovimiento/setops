@@ -284,6 +284,7 @@ export async function PanelInicio({
                           consignas={c.vivo.consignas}
                           historico={c.historico ? { puntos: c.historico, desde_s: ahora_s - 86_400, hasta_s: ahora_s } : undefined}
                           vista="diario"
+                          tamano="compacta"
                         />
                       ) : (
                         <NoDisponible>

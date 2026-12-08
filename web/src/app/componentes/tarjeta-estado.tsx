@@ -1,24 +1,23 @@
 import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
 import {
-  nombreSalida,
   fueraDeServicio,
   temperaturaSustrato,
   type Consignas,
   type Diagnostico,
-  type EstadoActuador,
   type EstadoEstacion,
   type FuncionesEstacion,
 } from "@/lib/api-estacion/tipos";
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
-import { contextoDe, explicarActuador, type ContextoExplicacion, type TonoExplicacion } from "@/lib/explicacion";
+import { contextoDe, type ContextoExplicacion } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
-import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
+import type { Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica } from "./minigrafica";
-import { ValorVivo } from "./valor-vivo";
 import { AyudaTermino } from "./ayuda-termino";
 import { Aviso } from "./aviso";
+import { EstadoActuador } from "./estado-actuador";
+import { GrupoMedidas, Medida, type TamanoMedida } from "./medida";
 
 /**
  * Frase del último reinicio para la tarjeta, o `null` si no hay nada que contar: el
@@ -30,36 +29,6 @@ export function textoReinicio(diagnostico: Diagnostico | undefined): string | nu
   const motivo = textoMotivo(diagnostico.motivo_reinicio);
   return `Último reinicio: ${motivo}`;
 }
-
-function numero(valor: number | null, decimales: number): string {
-  return valor === null ? "—" : valor.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
-}
-
-/** Una salida instalada: nombre, encendida o apagada, y la frase de qué hace y por qué. */
-function Salida({ id, a, contexto }: { id: string; a: EstadoActuador; contexto: ContextoExplicacion }) {
-  if (!a.instalado) return null;
-  const { frase, tono } = explicarActuador(id, a, contexto);
-  const potencia = a.encendido && a.potencia_pct !== undefined ? ` · al ${a.potencia_pct} %` : "";
-  return (
-    <li className={CLASE_TONO[tono]} data-salida={id} data-tono={tono} data-motivo={a.motivo}>
-      <span className="nombre">{nombreSalida(id)}</span>
-      <span className="estado" data-estado-salida={a.encendido ? "encendido" : "apagado"}>
-        {a.encendido ? "encendido" : "apagado"}
-      </span>
-      <span className="detalle" data-detalle-salida>
-        {frase}
-        {potencia}
-      </span>
-    </li>
-  );
-}
-
-const CLASE_TONO: Record<TonoExplicacion, string> = {
-  activo: "actuador encendido",
-  normal: "actuador",
-  alerta: "actuador alerta",
-  detenido: "actuador detenido",
-};
 
 /** Las tres medidas principales, con lo que necesita su minigráfica. */
 const MEDIDAS = [
@@ -80,95 +49,97 @@ const MEDIDAS = [
 type Historico24h = { puntos: PuntoHistorico[]; desde_s: number; hasta_s: number };
 
 /**
- * Las tres medidas principales. Con `consignas`, junto a cada una su objetivo y si está en
- * consigna, por debajo o por encima (en texto, no solo con color); con `historico` (las
- * últimas 24 h de la caché), su minigráfica. Fuera de servicio no se compara con nada:
+ * Las tres medidas principales, cada una una `Medida`. Con `consignas`, su estado frente a
+ * la consigna (en palabra y forma), el indicador de franja y su objetivo; con `historico`
+ * (las últimas 24 h de la caché), su minigráfica. Fuera de servicio no se compara con nada:
  * decir «por debajo» de una consigna que nadie persigue confunde.
  */
 export function MedidasPrincipales({
   estado,
   consignas,
   historico,
+  tamano = "normal",
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
   historico?: Historico24h;
+  tamano?: TamanoMedida;
 }) {
   const { control } = estado;
-  const frente = fueraDeServicio(estado) ? null : consignas;
+  const fuera = fueraDeServicio(estado);
   return (
-    <dl className="medidas" data-medidas>
-      {MEDIDAS.map((m) => {
-        const v = control[m.campo];
-        const estadoMedida = frenteConsigna(m.magnitud, v, frente);
-        const objetivo = objetivoMedida(m.magnitud, frente);
-        return (
-          <div key={m.magnitud} data-medida={m.magnitud}>
-            <dt>{m.titulo}</dt>
-            <dd>
-              <ValorVivo valor={numero(v, m.decimales)} />
-              <small> {m.unidad}</small>
-            </dd>
-            {estadoMedida ? (
-              <dd className={estadoMedida === "en consigna" ? "frente-consigna" : "frente-consigna fuera"} data-frente-consigna>
-                {estadoMedida}
-              </dd>
-            ) : null}
-            {objetivo ? <dd className="objetivo-medida" data-objetivo-medida>
-                {objetivo}
-              </dd> : null}
-            {historico ? (
-              <dd className="mini">
-                <Minigrafica
-                  serie={historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] }))}
-                  desde_s={historico.desde_s}
-                  hasta_s={historico.hasta_s}
-                  unidad={m.unidad}
-                  decimales={m.decimalesMini}
-                  minimoRango={m.minimoRango}
-                  tono={m.tono}
-                />
-              </dd>
-            ) : null}
-          </div>
-        );
-      })}
-    </dl>
+    <GrupoMedidas tamano={tamano} data-medidas>
+      {MEDIDAS.map((m) => (
+        <Medida
+          key={m.magnitud}
+          magnitud={m.magnitud}
+          titulo={m.titulo}
+          valor={control[m.campo]}
+          unidad={m.unidad}
+          decimales={m.decimales}
+          consignas={fuera ? null : consignas}
+          tamano={tamano}
+          vivo
+          nota={fuera ? "fuera de servicio" : undefined}
+          minigrafica={
+            historico ? (
+              <Minigrafica
+                serie={historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] }))}
+                desde_s={historico.desde_s}
+                hasta_s={historico.hasta_s}
+                unidad={m.unidad}
+                decimales={m.decimalesMini}
+                minimoRango={m.minimoRango}
+                tono={m.tono}
+              />
+            ) : undefined
+          }
+        />
+      ))}
+    </GrupoMedidas>
   );
 }
 
 /** VPD y punto de rocío, derivadas de la temperatura y la humedad: sin una de las dos, la raya de «sin dato». */
 export function MedidasDerivadas({ control }: { control: EstadoEstacion["control"] }) {
   return (
-    <dl className="medidas secundarias">
-      <div data-medida="vpd">
-        <dt>
-          VPD
-          <AyudaTermino clave="vpd" />
-        </dt>
-        <dd>
-          <ValorVivo valor={numero(vpd_kPa(control.temperatura_c, control.humedad_pct), 2)} />
-          <small> kPa</small>
-        </dd>
-      </div>
-      <div>
-        <dt>
-          Punto de rocío
-          <AyudaTermino clave="punto-de-rocio" />
-        </dt>
-        <dd>
-          <ValorVivo valor={numero(puntoRocio_c(control.temperatura_c, control.humedad_pct), 1)} />
-          <small> °C</small>
-        </dd>
-      </div>
-    </dl>
+    <GrupoMedidas columnas={2} tamano="compacta" className="secundarias">
+      <Medida
+        magnitud="vpd"
+        titulo={
+          <>
+            VPD
+            <AyudaTermino clave="vpd" />
+          </>
+        }
+        valor={vpd_kPa(control.temperatura_c, control.humedad_pct)}
+        unidad="kPa"
+        decimales={2}
+        tamano="compacta"
+        vivo
+      />
+      <Medida
+        magnitud="rocio"
+        titulo={
+          <>
+            Punto de rocío
+            <AyudaTermino clave="punto-de-rocio" />
+          </>
+        }
+        valor={puntoRocio_c(control.temperatura_c, control.humedad_pct)}
+        unidad="°C"
+        decimales={1}
+        tamano="compacta"
+        vivo
+      />
+    </GrupoMedidas>
   );
 }
 
 /**
  * Temperatura del sustrato y cuánto se separa de la del aire, si la caja lleva sonda
  * (`sensores.sustrato`). Solo informa: el control no la usa. Con la sonda caída, la raya de
- * «sin dato» y una nota; sin sonda, nada.
+ * «sin dato» y «sonda sin lectura»; sin sonda, nada.
  */
 export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
   const sonda = estado.sensores.sustrato;
@@ -177,25 +148,10 @@ export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
   const aire = estado.control.temperatura_c;
   const diferencia = sustrato === null || aire === null ? null : sustrato - aire;
   return (
-    <dl className="medidas secundarias" data-medida="sustrato">
-      <div>
-        <dt>Sustrato</dt>
-        <dd>
-          {numero(sustrato, 1)}
-          <small> °C</small>
-        </dd>
-        {sustrato === null ? <dd className="frente-consigna fuera" data-frente-consigna>
-            sonda sin lectura
-          </dd> : null}
-      </div>
-      <div>
-        <dt>Sustrato frente al aire</dt>
-        <dd>
-          {diferencia === null ? "—" : `${diferencia > 0 ? "+" : diferencia < 0 ? "−" : ""}${numero(Math.abs(diferencia), 1)}`}
-          <small> °C</small>
-        </dd>
-      </div>
-    </dl>
+    <GrupoMedidas columnas={2} tamano="compacta" className="secundarias" data-medida-sustrato>
+      <Medida magnitud="sustrato" titulo="Sustrato" valor={sustrato} unidad="°C" decimales={1} tamano="compacta" textoSinDatos="sonda sin lectura" />
+      <Medida magnitud="sustrato-aire" titulo="Sustrato frente al aire" valor={diferencia} unidad="°C" decimales={1} tamano="compacta" conSigno />
+    </GrupoMedidas>
   );
 }
 
@@ -208,11 +164,14 @@ export function ListaSalidas({
   estado,
   consignas,
   funciones,
+  detalleAbierto,
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
   /** `/api/funciones`, si se ha leído: las frases de la luz, la recirculación y la bomba citan sus horas y tiempos. */
   funciones?: FuncionesEstacion | null;
+  /** La frase de cada salida, desplegada (la vista a fondo). */
+  detalleAbierto?: boolean;
 }) {
   const contexto: ContextoExplicacion = contextoDe(estado, consignas, funciones);
   // Las luces siguen su horario en la pausa de mantenimiento: quien abre la caja necesita ver.
@@ -232,7 +191,7 @@ export function ListaSalidas({
       ) : null}
       <ul className="actuadores lista-limpia pila hueco-2" data-actuadores>
         {Object.entries(estado.actuadores).map(([id, a]) => (
-          <Salida key={id} id={id} a={a} contexto={contexto} />
+          <EstadoActuador key={id} id={id} actuador={a} contexto={contexto} detalleAbierto={detalleAbierto} />
         ))}
       </ul>
     </>
@@ -267,21 +226,24 @@ export function TarjetaEstado({
   historico,
   vista = "profundo",
   funciones,
+  tamano = "normal",
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
   historico?: Historico24h;
   vista?: Vista;
+  /** El de las medidas: `compacta` en la tarjeta de una caja (inicio, estaciones), `normal` en la estación. */
+  tamano?: TamanoMedida;
   /** `/api/funciones`, si se ha leído (para las frases de la luz, la recirculación y la bomba). */
   funciones?: FuncionesEstacion | null;
 }) {
   const profundo = vista === "profundo";
   return (
     <>
-      <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} />
+      <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} tamano={tamano} />
       <MedidaSustrato estado={estado} />
       {profundo ? <MedidasDerivadas control={estado.control} /> : null}
-      <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} />
+      <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} detalleAbierto={profundo} />
       {profundo ? <PieDiagnostico estado={estado} /> : null}
     </>
   );

@@ -13,7 +13,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { cargarVista } from "@/lib/vista-activa";
 import { duracion } from "@/lib/duracion";
 import { BotonImprimirInforme } from "../../../componentes/boton-imprimir-informe";
-import { EnConsigna, Medida, SIN_DATO } from "../../../componentes/clima-cultivo";
+import { EnConsignaResumen, MedidaResumen, SIN_DATO } from "../../../componentes/clima-cultivo";
 import { GraficaComparar } from "../../../componentes/comparar-cultivos";
 import { EstadoVacio } from "../../../componentes/compartidos";
 import { Bloque } from "../../../componentes/bloque";
@@ -199,22 +199,22 @@ export default async function InformeCultivo({ params }: Props) {
                           </th>
                           <td>{duracion(e.hasta_s - e.desde_s)}</td>
                           <td>
-                            <Medida e={e.humedad} decimales={1} unidad="%" />
+                            <MedidaResumen e={e.humedad} decimales={1} unidad="%" />
                           </td>
                           <td>
-                            <EnConsigna e={e.humedad} recortado={e.recortado} />
+                            <EnConsignaResumen e={e.humedad} recortado={e.recortado} />
                           </td>
                           <td>
-                            <Medida e={e.temperatura} decimales={1} unidad="°C" />
+                            <MedidaResumen e={e.temperatura} decimales={1} unidad="°C" />
                           </td>
                           <td>
-                            <EnConsigna e={e.temperatura} recortado={e.recortado} />
+                            <EnConsignaResumen e={e.temperatura} recortado={e.recortado} />
                           </td>
                           <td>
-                            <Medida e={e.co2} decimales={0} unidad="ppm" />
+                            <MedidaResumen e={e.co2} decimales={0} unidad="ppm" />
                           </td>
                           <td>
-                            <EnConsigna e={e.co2} recortado={e.recortado} />
+                            <EnConsignaResumen e={e.co2} recortado={e.recortado} />
                           </td>
                         </tr>
                       ),

@@ -231,10 +231,12 @@ describe("web contra el simulador", () => {
       expect(dd).toMatch(/^\d[\d.]*(,\d+)?$/);
     }
     // Junto a cada medida, su estado frente a la consigna en texto y su objetivo.
-    const bloques = [...medidas.matchAll(/<div data-medida="([^"]+)">([\s\S]*?)<\/div>/g)];
+    const bloques = [...medidas.matchAll(/<div[^>]* data-medida="([^"]+)"[^>]*>([\s\S]*?<\/dd>)<\/div>(?=<div[^>]* data-medida=|$)/g)];
     expect(bloques.map((b) => b[1])).toEqual(["humedad", "co2", "temperatura"]);
     for (const [, magnitud, bloque] of bloques) {
-      expect(bloque, `estado de ${magnitud}`).toMatch(/data-frente-consigna[^>]*>(en consigna|por debajo|por encima)</);
+      expect(bloque, `estado de ${magnitud}`).toMatch(/data-frente-consigna[^>]*><span[^>]*aria-hidden="true">[●▼▲]<\/span> (en consigna|por debajo|por encima)</);
+      // El indicador de franja, una imagen con su texto.
+      expect(bloque, `franja de ${magnitud}`).toMatch(/<div[^>]* role="img" aria-label="[^"]+\((franja de|máximo)/);
       expect(bloque, `objetivo de ${magnitud}`).toMatch(/data-objetivo-medida[^>]*>(objetivo \d[\d,]* ± \d[\d,]* (%|°C)|máx\. \d+ ppm)</);
     }
     // Cada salida dice qué hace y por qué con una frase, no con el motivo de dos palabras.
