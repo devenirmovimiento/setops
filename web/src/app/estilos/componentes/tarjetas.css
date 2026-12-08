@@ -19,6 +19,8 @@
 
 .tarjeta-cabecera {
   display: flex;
+  /* Si no cabe en una fila (una insignia larga en el móvil), la insignia baja a la siguiente. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-3);
 }

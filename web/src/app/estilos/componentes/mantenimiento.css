@@ -26,6 +26,9 @@
 
 .formulario-mantenimiento {
   display: grid;
+  /* Su columna no se ensancha con el texto de la opción más larga de «Descontar del
+     inventario»: el desplegable baja a su fila y se queda en el ancho de la tarjeta. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-3);
   max-width: 32rem;
 }

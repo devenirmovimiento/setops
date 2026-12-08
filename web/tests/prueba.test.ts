@@ -512,12 +512,15 @@ describe("panel: sección, acción y evento", () => {
     expect(html.match(/>Parpadear 3 veces<\/button>/g)).toHaveLength(4);
     // El pin, la polaridad y el nivel de cada salida, para comparar con el LED del relé.
     const fila = (id: string) => new RegExp(`<tr data-salida="${id}"[^>]*>([\\s\\S]*?)</tr>`).exec(html)?.[1] ?? "";
-    expect(fila("ventilador")).toContain("<td>GPIO 27</td><td>bajo</td>");
+    expect(fila("ventilador")).toContain('<td data-titulo="Pin">GPIO 27</td><td data-titulo="Se activa a nivel">bajo</td>');
     expect(fila("ventilador")).toContain('data-nivel="alto">alto (3,3 V)</td>');
     expect(fila("ventilador")).toContain("Durante la prueba el pin pasa a nivel bajo.");
-    expect(fila("calentador")).toContain("<td>GPIO 33</td><td>alto</td>");
+    expect(fila("calentador")).toContain('<td data-titulo="Pin">GPIO 33</td><td data-titulo="Se activa a nivel">alto</td>');
     expect(fila("calentador")).toContain('data-nivel="bajo">bajo (0 V)</td>');
     expect(fila("calentador")).toContain("en reposo: su LED, apagado");
+    // En el móvil es una ficha por salida, con los botones debajo (movil.css).
+    expect(html).toContain('class="tabla-desplazable tabla-prueba tabla-fichas"');
+    expect(fila("calentador")).toContain('<td class="celda-probar">');
     // Y qué significa cada resultado.
     expect(html).toContain("el relé no recibe la señal o necesita otra alimentación");
     expect(html).toContain("revisa COM y NO");

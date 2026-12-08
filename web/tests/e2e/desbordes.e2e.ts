@@ -1,0 +1,145 @@
+// Ninguna página desborda en horizontal en un móvil (`npm run test:e2e`): con Chromium de
+// Playwright (`playwright-core`) a 390 × 844, táctil, sobre la web en modo demo (que trae
+// cultivos, tareas, reglas, inventario y dos cajas con datos), se recorren la portada de
+// promoción, todas las rutas de la barra y, de cada página, sus subsecciones (las pestañas de
+// la cabecera), más las fichas que no salen en la barra. En cada una,
+// `document.documentElement.scrollWidth` no puede pasar del ancho de la ventana: si pasa, el
+// mensaje dice qué elementos se salen. Si no hay Chromium instalado
+// (`npx playwright install chromium`), se salta.
+
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { arrancarEntorno, type EntornoE2E } from "./entorno";
+
+const navegador: Browser | null = await chromium.launch().catch(() => null);
+
+const ANCHO = 390;
+const carpeta = mkdtempSync(path.join(os.tmpdir(), "setops-e2e-desbordes-"));
+const BASE_DEMO = path.join(carpeta, "demo.db");
+let e: EntornoE2E;
+let contexto: BrowserContext;
+
+beforeAll(async () => {
+  if (!navegador) return;
+  e = await arrancarEntorno([], undefined, {
+    SETOPS_DEMO: "si",
+    SETOPS_DEMO_DB: BASE_DEMO,
+    SETOPS_DEMO_PUERTO: "0",
+    SETOPS_DEMO_DIAS: "3",
+    SETOPS_DEMO_REINICIO: "no",
+  });
+  contexto = await navegador.newContext({ viewport: { width: ANCHO, height: 844 }, isMobile: true, hasTouch: true, locale: "es-ES" });
+});
+
+afterAll(async () => {
+  await contexto?.close();
+  await navegador?.close();
+  await e?.parar();
+  rmSync(carpeta, { recursive: true, force: true });
+});
+
+/** El primer id de una consulta sobre la base de la demo. */
+function primerId(consulta: string): number {
+  const db = new DatabaseSync(BASE_DEMO, { readOnly: true });
+  try {
+    return (db.prepare(consulta).get() as { id: number }).id;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Ancho del documento y, si se sale, los culpables: los elementos que pasan del borde derecho
+ * de la ventana saliéndose de un padre que sí cabe (lo que hay dentro de algo que se desplaza o
+ * recorta no cuenta: no ensancha la página).
+ */
+async function medir(p: Page): Promise<{ ancho: number; ventana: number; culpables: string[] }> {
+  return p.evaluate(() => {
+    const ventana = document.documentElement.clientWidth;
+    const ancho = document.documentElement.scrollWidth;
+    const culpables: string[] = [];
+    const recortado = (el: Element) => {
+      for (let x = el.parentElement; x && x !== document.body; x = x.parentElement) if (getComputedStyle(x).overflowX !== "visible") return true;
+      return false;
+    };
+    if (ancho > ventana) {
+      for (const el of document.querySelectorAll("body *")) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.right <= ventana + 0.5) continue;
+        const padre = el.parentElement;
+        if (padre && padre !== document.body && padre.getBoundingClientRect().right > ventana + 0.5) continue;
+        if (recortado(el)) continue;
+        const clase = typeof el.className === "string" && el.className ? `.${el.className.trim().split(/\s+/).join(".")}` : "";
+        culpables.push(`${el.tagName.toLowerCase()}${clase} «${(el.textContent ?? "").trim().slice(0, 40)}» hasta x=${Math.round(r.right)}`);
+        if (culpables.length >= 5) break;
+      }
+    }
+    return { ancho, ventana, culpables };
+  });
+}
+
+/** Las rutas internas (sin consulta) de los enlaces de la barra y de las pestañas de la página. */
+async function enlacesDeNavegacion(p: Page): Promise<string[]> {
+  return p.$$eval("header.cabecera nav a[href], [data-pestanas] a[href]", (as) =>
+    as.map((a) => new URL((a as HTMLAnchorElement).href)).filter((u) => u.origin === location.origin).map((u) => u.pathname),
+  );
+}
+
+describe("sin desbordes horizontales a 390 px", () => {
+  it.skipIf(!navegador)("ninguna página de la barra, ni sus subsecciones, es más ancha que la ventana", { timeout: 900_000 }, async () => {
+    const cultivo = primerId("SELECT id FROM cultivos WHERE fin IS NULL ORDER BY id");
+    const insumo = primerId("SELECT id FROM insumos ORDER BY id");
+    const regla = primerId("SELECT id FROM reglas ORDER BY id");
+    const estacion = primerId("SELECT id FROM estaciones ORDER BY id");
+    // Lo que no está en la barra ni en las pestañas: la portada de promoción, fichas y paneles.
+    const pendientes = [
+      "/",
+      "/inicio",
+      `/cultivos/${cultivo}/informe`,
+      `/inventario/${insumo}`,
+      `/reglas/${regla}`,
+      "/reglas/nueva",
+      `/estaciones/${estacion}/eventos`,
+      `/estaciones/${estacion}/composicion/armado`,
+      "/cultivos/nuevo",
+      "/rapido",
+      "/rapido?accion=anotar",
+      "/buscar?q=girgola",
+      "/cableado?preajuste=con-reles-ky019",
+      "/estaciones",
+      "/pared",
+      // Los paneles derechos que se abren por la URL.
+      "/cultivos?panel=nuevo",
+      `/cultivos/${cultivo}?panel=anotar`,
+      "/graficas?panel=configurar",
+      "/recetas?panel=nueva-receta",
+    ];
+    const vistas = new Set<string>();
+    const informe: string[] = [];
+    const p = await contexto.newPage();
+    try {
+      while (pendientes.length) {
+        const ruta = pendientes.shift()!;
+        if (vistas.has(ruta)) continue;
+        vistas.add(ruta);
+        const r = await p.goto(`${e.url}${ruta}`, { waitUntil: "load" });
+        expect(r?.status(), `GET ${ruta}`).toBe(200);
+        const { ancho, ventana, culpables } = await medir(p);
+        if (ancho > ventana) informe.push(`${ruta}: ${ancho} px en una ventana de ${ventana}\n    ${culpables.join("\n    ")}`);
+        for (const enlace of await enlacesDeNavegacion(p)) if (!vistas.has(enlace)) pendientes.push(enlace);
+      }
+    } finally {
+      await p.close();
+    }
+    // Que el recorrido no se quede corto: la barra, las subsecciones de una caja y las de Sistema.
+    expect(vistas).toContain(`/estaciones/${estacion}/mantenimiento`);
+    expect(vistas).toContain("/sistema/novedades");
+    expect(vistas).toContain("/flujo");
+    expect(vistas.size).toBeGreaterThan(50);
+    expect(informe.join("\n"), "páginas que desbordan en horizontal").toBe("");
+  });
+});

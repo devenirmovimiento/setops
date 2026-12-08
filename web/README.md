@@ -3328,6 +3328,13 @@ chromium`, y si no está el archivo se salta) en una ventana de móvil táctil d
 Recorre cada acción rápida de principio a fin contra el simulador (anotar con «Deshacer»,
 foto, cosecha, tarea hecha, pausar y reanudar, depósito), la hoja del botón, «Más», que todo
 lo que se toca mida al menos 44 px, el teclado en pantalla y el botón sin JavaScript.
+`tests/e2e/desbordes.e2e.ts` usa el mismo navegador y la misma ventana de 390 px sobre la
+web en modo demo: recorre la portada de promoción, todas las rutas de la barra y, de cada
+página, sus pestañas (y las fichas y paneles que no salen en ellas), y falla si en alguna
+`document.documentElement.scrollWidth` pasa del ancho de la ventana, diciendo qué elementos
+se salen de un padre que sí cabe. Lo ancho (una tabla, unas órdenes) se desplaza dentro de
+su caja o pasa a fichas; una rejilla o una fila flexible que no deba crecer con su contenido
+lleva `minmax(0, 1fr)` o `flex-wrap: wrap`.
 
 ### Probar la web con datos de ejemplo
 
