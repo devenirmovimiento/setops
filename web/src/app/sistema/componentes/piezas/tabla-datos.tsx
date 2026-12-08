@@ -2,7 +2,7 @@ import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
 
 /** Lotes de ejemplo para la tabla de datos: bastantes para que se pagine. */
-interface Lote {
+export interface Lote {
   id: number;
   nombre: string;
   especie: string;
@@ -11,7 +11,7 @@ interface Lote {
   cosechado_g: number | null;
 }
 
-const LOTES: Lote[] = [
+export const LOTES: Lote[] = [
   ["Gírgola en paja", "Gírgola", "caja1", 41, 1570],
   ["Shiitake en serrín", "Shiitake", "caja2", 96, 820],
   ["Melena de león", "Melena de león", "caja1", 38, 410],
@@ -26,7 +26,7 @@ const LOTES: Lote[] = [
   ["Enoki", "Enoki", "caja2", 44, 260],
 ].map(([nombre, especie, caja, dias, cosechado_g], i) => ({ id: i + 1, nombre, especie, caja, dias, cosechado_g }) as Lote);
 
-const COLUMNAS_LOTES: ColumnaTabla<Lote>[] = [
+export const COLUMNAS_LOTES: ColumnaTabla<Lote>[] = [
   { id: "lote", titulo: "Lote", cabeceraDeFila: true, orden: (l) => l.nombre, texto: (l) => l.nombre, celda: (l) => l.nombre },
   {
     id: "especie",

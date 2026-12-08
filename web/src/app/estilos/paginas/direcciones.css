@@ -1,0 +1,380 @@
+/* 5. Páginas · Direcciones visuales (/sistema/componentes/direcciones): la ficha de la
+   dirección, la maqueta del cuadro de mandos y las pantallas de muestra. Solo usa la capa
+   semántica: cada dirección cambia los tokens (src/lib/direcciones.ts) y esto se adapta. Los dos
+   rasgos propios de la maqueta (`--direccion-rotulos` y `--direccion-espaciado-rotulos`) los
+   da cada dirección; sin ninguna, valen lo de la web de hoy. */
+
+.direcciones-selector {
+  flex-wrap: wrap;
+}
+
+.muestra-direccion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-6);
+  padding: var(--espacio-5) 0;
+}
+
+.direccion-ficha h2 {
+  font-size: var(--letra-grande);
+  margin-bottom: var(--espacio-3);
+}
+
+.direccion-lema {
+  font-family: var(--fuente-titulos);
+  font-size: var(--letra-titulo);
+  line-height: var(--interlinea-titulo);
+  max-width: var(--ancho-lectura);
+  margin: 0 0 var(--espacio-3);
+}
+
+/* --- Cuadro de mandos ------------------------------------------------------------------- */
+
+.cuadro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  grid-template-areas:
+    "cabecera cabecera"
+    "cajas lateral";
+  gap: var(--espacio-5);
+  align-items: start;
+}
+
+.cuadro-cabecera {
+  grid-area: cabecera;
+}
+
+.cuadro-cajas {
+  grid-area: cajas;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--espacio-5);
+}
+
+.cuadro-lateral {
+  grid-area: lateral;
+  display: grid;
+  gap: var(--espacio-5);
+}
+
+.cuadro-rotulo,
+.cuadro-medida dt,
+.cuadro-cola-etiqueta,
+.cuadro-ultimo-hora,
+.cuadro-conexion {
+  font-size: var(--letra-minima);
+  text-transform: var(--direccion-rotulos, none);
+  letter-spacing: var(--direccion-espaciado-rotulos, 0);
+  color: var(--texto-secundario);
+}
+
+.cuadro-rotulo {
+  margin: 0;
+}
+
+.cuadro-titular {
+  font-family: var(--fuente-titulos);
+  font-size: var(--letra-grande);
+  line-height: var(--interlinea-titulo);
+  margin: var(--espacio-2) 0 var(--espacio-3);
+}
+
+.cuadro-resumen {
+  margin: 0;
+  color: var(--texto-secundario);
+}
+
+.cuadro-caja,
+.cuadro-cola,
+.cuadro-ultimo {
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra-1);
+  padding: var(--espacio-5);
+}
+
+.cuadro-caja {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.cuadro-caja-cabecera {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-4);
+}
+
+.cuadro-caja h3,
+.cuadro-cola h3,
+.cuadro-ultimo h3 {
+  font-size: var(--letra-titulo);
+  margin: 0;
+}
+
+.cuadro-conexion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  color: var(--exito);
+}
+
+.cuadro-conexion::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radio-pildora);
+  background: currentColor;
+}
+
+.cuadro-cultivo {
+  margin: 0;
+}
+
+.cuadro-progreso {
+  height: 0.375rem;
+  border-radius: var(--radio-pildora);
+  background: var(--superficie-hundida);
+  overflow: hidden;
+}
+
+.cuadro-progreso span {
+  display: block;
+  width: var(--progreso);
+  height: 100%;
+  background: var(--acento);
+}
+
+.cuadro-medidas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espacio-4);
+  margin: 0;
+}
+
+/* Cada medida lleva el color de su magnitud: el mismo que su serie en las gráficas. */
+.cuadro-medida {
+  --magnitud: var(--texto);
+  display: grid;
+  gap: var(--espacio-2);
+  align-content: start;
+  min-width: 0;
+}
+
+.cuadro-medida[data-magnitud="hr"] {
+  --magnitud: var(--serie-hr);
+}
+
+.cuadro-medida[data-magnitud="co2"] {
+  --magnitud: var(--serie-co2);
+}
+
+.cuadro-medida[data-magnitud="temp"] {
+  --magnitud: var(--serie-temp);
+}
+
+.cuadro-medida dd {
+  margin: 0;
+}
+
+.cuadro-cifra {
+  font-family: var(--fuente-titulos);
+  font-size: calc(var(--letra-grande) * 0.8);
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: var(--interlinea-justa);
+  white-space: nowrap;
+  color: var(--magnitud);
+}
+
+.cuadro-unidad {
+  font-family: var(--fuente-datos);
+  font-size: var(--letra-pequena);
+  color: var(--texto-secundario);
+  margin-left: var(--espacio-1);
+}
+
+/* El indicador de franja: la escala, la banda de consigna y el valor de ahora. */
+.cuadro-franja {
+  position: relative;
+  height: 0.5rem;
+  border-radius: var(--radio-pildora);
+  background: var(--superficie-hundida);
+}
+
+.cuadro-franja-banda {
+  position: absolute;
+  inset: 0 auto 0 var(--desde);
+  width: calc(var(--hasta) - var(--desde));
+  border-radius: var(--radio-pildora);
+  background: color-mix(in srgb, var(--magnitud) 30%, transparent);
+}
+
+.cuadro-franja-valor {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  left: var(--valor);
+  width: 0.1875rem;
+  translate: -50% 0;
+  border-radius: var(--radio-pildora);
+  background: var(--magnitud);
+}
+
+.cuadro-consigna {
+  font-family: var(--fuente-datos);
+  font-size: var(--letra-minima);
+  color: var(--texto-secundario);
+}
+
+.cuadro-medida[data-estado="bajo"] .cuadro-consigna,
+.cuadro-medida[data-estado="alto"] .cuadro-consigna {
+  color: var(--aviso);
+  font-weight: var(--peso-medio);
+}
+
+.cuadro-salidas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-3);
+  font-size: var(--letra-pequena);
+}
+
+.cuadro-salidas li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  padding: var(--espacio-1) var(--espacio-3);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio-pildora);
+}
+
+.cuadro-salidas li::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radio-pildora);
+  border: var(--grosor-fino) solid var(--borde-control);
+}
+
+.cuadro-salidas li[data-encendida="si"] {
+  border-color: var(--acento);
+  background: var(--acento-fondo);
+}
+
+.cuadro-salidas li[data-encendida="si"]::before {
+  border-color: var(--acento);
+  background: var(--acento);
+}
+
+.cuadro-salida-estado {
+  font-family: var(--fuente-datos);
+  color: var(--texto-secundario);
+}
+
+.cuadro-pie {
+  margin: 0;
+  padding-top: var(--espacio-3);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+  font-size: var(--letra-pequena);
+  color: var(--texto-secundario);
+}
+
+.cuadro-cola ol,
+.cuadro-ultimo ol {
+  list-style: none;
+  margin: var(--espacio-4) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.cuadro-cola li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--espacio-3);
+  align-items: baseline;
+}
+
+.cuadro-cola-etiqueta {
+  grid-row: span 2;
+  min-width: 4.5rem;
+  padding: var(--espacio-1) var(--espacio-2);
+  border-radius: var(--radio-pequeno);
+  background: var(--superficie-hundida);
+  color: var(--texto);
+  text-align: center;
+}
+
+.cuadro-cola li[data-tipo="alerta"] .cuadro-cola-etiqueta {
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+}
+
+.cuadro-cola li[data-tipo="vencida"] .cuadro-cola-etiqueta {
+  background: var(--peligro-fondo);
+  color: var(--peligro);
+}
+
+.cuadro-cola li[data-tipo="hoy"] .cuadro-cola-etiqueta {
+  background: var(--acento-fondo);
+  color: var(--acento);
+}
+
+.cuadro-cola-donde {
+  font-size: var(--letra-pequena);
+  color: var(--texto-secundario);
+}
+
+.cuadro-ultimo li {
+  font-size: var(--letra-pequena);
+}
+
+.cuadro-ultimo-hora {
+  font-family: var(--fuente-datos);
+  font-variant-numeric: tabular-nums;
+  margin-right: var(--espacio-2);
+}
+
+/* --- Pantallas de muestra --------------------------------------------------------------- */
+
+.muestra-inicio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--espacio-5);
+  align-items: start;
+}
+
+.muestra-cultivo {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.muestra-cultivo > .meta {
+  margin: 0;
+}
+
+.muestra-cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-5) var(--espacio-7);
+  margin: 0;
+}
+
+.muestra-cifras dt {
+  font-size: var(--letra-minima);
+  text-transform: var(--direccion-rotulos, none);
+  letter-spacing: var(--direccion-espaciado-rotulos, 0);
+  color: var(--texto-secundario);
+}
+
+.muestra-cifras dd {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: var(--letra-grande);
+  line-height: var(--interlinea-titulo);
+  font-variant-numeric: tabular-nums lining-nums;
+}

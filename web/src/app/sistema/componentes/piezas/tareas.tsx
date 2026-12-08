@@ -24,7 +24,7 @@ const tarea = (id: number, datos: Partial<TareaConNombres> & Pick<TareaConNombre
 });
 
 /** Una tarea de cada urgencia. Los id son negativos: no coinciden con ninguna tarea real. */
-const TAREAS: TareaConNombres[] = [
+export const TAREAS: TareaConNombres[] = [
   tarea(-1, { titulo: "Cambiar el filtro HEPA", tipo: "mantenimiento", vence: HOY_S - 2 * DIA_S, detalle: "El repuesto está en el cajón de la caja 1." }),
   tarea(-2, { titulo: "Rellenar el depósito", tipo: "mantenimiento", vence: HOY_S, repetir_dias: 3 }),
   tarea(-3, { titulo: "Revisar si hay contaminación", vence: HOY_S + 2 * DIA_S, fase: "Incubación" }),

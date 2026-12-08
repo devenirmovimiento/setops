@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **Tres direcciones visuales para elegir la identidad de la web.** En
+  `/sistema/componentes/direcciones`, «cuaderno de campo», «instrumento de laboratorio» y
+  «editorial de alto contraste», cada una un juego de tokens (letra servida desde la propia web,
+  colores en claro y en oscuro, escala, radios, sombras y densidad) que se aplica con un atributo
+  en `<html>`, con una maqueta del panel de inicio como cuadro de mandos y seis pantallas de
+  muestra. Contraste AA comprobado. Capturas, pros y contras y recomendación en
+  `docs/interfaz/direcciones/`. El aspecto de la web no cambia.
 - **Capa semántica de tokens y `@layer` en los estilos.** Los colores tienen una sola fuente,
   `web/src/lib/paleta.ts`, de la que salen `variables.css` (`npm run paleta`), el icono, la
   barra del navegador, el manifiesto y los esquemas SVG. Sobre la paleta, una capa semántica
