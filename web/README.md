@@ -2212,7 +2212,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   siguiente vuelta si el cultivo manda en su caja; si no, solo se anota) y las siguientes a
   las 9:00 del día que toque contando desde hoy. Vale hacia delante y hacia atrás, y a una
   fase de otra receta: entonces el cultivo pasa a seguir esa receta.
-- **«Cómo va»** (`#estado`, lo primero del Resumen de un cultivo): lo inmediato para
+- **Cabecera del Resumen de un cultivo** (`FocoCultivo`, `src/app/componentes/foco-cultivo.tsx`):
+  lo primero que se ve. La ilustración de su especie, la especie y dónde está, la fase en la
+  que va con un anillo de avance («día 3 de 7»; con «~» si la duración es orientativa porque
+  la fase sale por un hito o a mano), **lo siguiente**: el próximo cambio de fase programado,
+  la salida que espera («Pasa a Reposo al anotar una cosecha») o, sin ninguno, su próxima
+  tarea; y su **última foto** (la primera de la anotación más reciente que lleva alguna),
+  enlazada a su anotación en el diario. Sin fotos, un enlace para anotar una. El mismo avance
+  (`ProgresoFase`, en barra) va bajo la fase en las listas de cultivos.
+- **«Cómo va»** (`#estado`, en el Resumen de un cultivo, tras sus datos): lo inmediato para
   evaluarlo. A un lado, el clima de su caja ahora (las tres medidas frente a su consigna con
   la minigráfica de 24 h y cada salida con su frase), con sus alertas y avisos; al otro, su
   fase con el avance y la siguiente, cuánto de las últimas 24 h ha estado cada medida en
@@ -2366,7 +2374,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   La sección **Clima del cultivo** de esa página es una tabla con una fila por **fase** y
   otra del total (`src/lib/estadisticas.ts`). Las fases son los tramos entre cambios de
   fase consecutivos del diario, del inicio al cierre (o a ahora): la primera se llama
-  «Inicio» y las demás, como el texto de la anotación que las abre. Cada cifra sale de
+  «Inicio» y las demás, con el nombre corto de la anotación que las abre
+  (`partirTextoFase`, `src/lib/nombre-fase.ts`): de «Fructificación: Fructificación de gírgola
+  (programado, sin cambiar las consignas: …)», que es lo que anota el planificador, solo
+  «Fructificación»; el resto (el perfil y por qué no se tocaron las consignas) queda en el
+  diario y, en la tabla, al pasar por encima. Un texto libre de más de 40 caracteres se
+  recorta. Ese nombre corto es el de la fase en todas partes (tablas, línea de vida, listas,
+  informe, marcas de las gráficas). Las columnas de cada magnitud llevan una raya y un fondo
+  tenue de su color (`ColumnasClima`). Cada cifra sale de
   consultas agregadas sobre las lecturas por minuto del tramo `[desde, hasta)`:
   - **Media (mínimo–máximo)** de humedad, temperatura y CO₂: de los minutos con dato.
   - **En consigna**: porcentaje de los minutos con dato y con consigna guardada en que
@@ -2850,6 +2865,8 @@ tiempo, del inicio a hoy o al cierre, en bandas alineadas
   crear un cultivo, trasladarlo, cerrar o borrar otro de la caja y al hacerlo mandar. De las
   estancias anteriores a esa migración solo se sabe la última (la de ahora o la del cierre);
   las demás dicen que no se sabe.
+- **Fotos**, justo bajo el eje: la miniatura de la primera foto de cada día, enlazada a su
+  anotación, con cuántas hay si son más de una. Sin fotos, la banda no sale.
 - **Cosechas, incidencias, notas y fotos.** Una marca por día y tipo, cada una con su
   símbolo; varias el mismo día se cuentan en la marca. Una anotación fechada hasta 30 días
   antes del inicio o después del cierre alarga el eje; más lejos, se queda fuera y se dice.

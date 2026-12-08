@@ -34,8 +34,33 @@
   min-width: 5.5rem;
 }
 
+/* La fase en dos renglones como mucho: su nombre (corto, src/lib/nombre-fase.ts) y desde cuándo. */
 .tabla-clima th[scope="row"] {
   min-width: 9rem;
+  white-space: nowrap;
+}
+
+/* Columnas de una magnitud (`ColumnasClima`): su media y su tiempo en consigna, con una raya
+   arriba y un fondo muy tenue del color de su serie, para leer la tabla por magnitudes. */
+.col-magnitud[data-magnitud="hr"] {
+  --magnitud: var(--serie-hr);
+}
+
+.col-magnitud[data-magnitud="temp"] {
+  --magnitud: var(--serie-temp);
+}
+
+.col-magnitud[data-magnitud="co2"] {
+  --magnitud: var(--serie-co2);
+}
+
+.col-magnitud[data-magnitud="vpd"] {
+  --magnitud: var(--serie-vpd);
+}
+
+.col-magnitud {
+  border-top: var(--grosor-grueso) solid var(--magnitud);
+  background: color-mix(in srgb, var(--magnitud) 6%, transparent);
 }
 
 /* Alertas resueltas: el mensaje de cada una, debajo de su título. */

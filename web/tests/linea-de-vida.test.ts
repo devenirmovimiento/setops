@@ -13,6 +13,7 @@ import { lineaDeVida, nivelClima, nivelesZoom, pasoEje, posicion, textoClima } f
 import { programar } from "@/lib/programaciones";
 import { crearCultivoConReceta, guardarReceta } from "@/lib/recetas";
 import { completarTarea, crearTarea } from "@/lib/tareas";
+import { fotosDeCultivo, guardarFotos, validarFotos } from "@/lib/fotos";
 
 // 2026-12-03 12:00 UTC, en punto.
 const AHORA = Date.UTC(2026, 11, 3, 12, 0, 0) / 1000;
@@ -427,5 +428,29 @@ describe("eje y acercamiento", () => {
     expect([...html.matchAll(/data-pasos-eje="[^"]*"/g)]).toHaveLength(101);
     expect(html).toContain('data-pasos-eje="2 7 14 28 56 112"');
     expect(html).toContain('data-pasos-eje="2 7 14"');
+  });
+});
+
+describe("fotos sobre el eje", () => {
+  const PNG = Uint8Array.from(
+    atob("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVR4nGM8UaHBwMDAwMDAxAADABosAWwXscVVAAAAAElFTkSuQmCC"),
+    (ch) => ch.charCodeAt(0),
+  );
+
+  it("la primera foto de cada día sale en miniatura en su banda, enlazada a su anotación", () => {
+    const id = crearCultivo(caja1, { nombre: "Con fotos", inicio: AHORA - 6 * DIA }, db).id;
+    expect(pintar(id)).not.toContain('data-banda="fotos"');
+    const a = anotar(id, { tipo: "nota", texto: "Primordios", ts: AHORA - 2 * DIA }, db);
+    guardarFotos(a.id, validarFotos([{ nombre: "a.png", bytes: PNG }, { nombre: "b.png", bytes: PNG }]), db);
+    const [primera] = fotosDeCultivo(id, db).get(a.id)!;
+    const l = vida(id);
+    expect(l.hitos.find((h) => h.id === a.id)?.foto).toEqual({ id: primera.id, mini: `/cultivos/fotos/${primera.id}?miniatura=1` });
+    const html = pintar(id);
+    const banda = /<div [^>]*data-banda="fotos">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "";
+    expect(banda).toContain(`src="/cultivos/fotos/${primera.id}?miniatura=1"`);
+    expect(banda).toContain(`#anotacion-${a.id}`);
+    expect(banda).toContain("2 fotos");
+    // Va justo debajo del eje, antes de las fases.
+    expect(html.indexOf('data-banda="fotos"')).toBeLessThan(html.indexOf('data-banda="fases"'));
   });
 });

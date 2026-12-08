@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Resumen del cultivo con foco.** Arriba, una cabecera con la ilustración de su especie,
+  la fase con su anillo de avance («día 3 de ~7»), lo siguiente que toca y su última foto. Los
+  nombres de fase ya no arrastran la nota del planificador («Fructificación: … (programado, sin
+  cambiar las consignas: …)»): en todas partes, solo «Fructificación», y lo demás queda en el
+  diario. «Clima del cultivo» lleva cada magnitud con su color y la fase en dos renglones como
+  mucho; la línea de vida enseña las fotos del diario en miniatura sobre el eje, y las listas de
+  cultivos, el avance de la fase.
 - (web) **«Ahora» de una estación con la caja dibujada.** Las medidas llevan su minigráfica de
   la última hora, y debajo va un esquema de la caja generado de su composición (las salidas que
   tiene y de qué función, sus sensores y el depósito): cada salida en su sitio, iluminada o

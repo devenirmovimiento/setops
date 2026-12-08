@@ -15,6 +15,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { partirTextoFase } from "./nombre-fase";
 import { avisarCambio, avisarCultivo } from "./en-vivo-servidor";
 import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
@@ -927,7 +928,7 @@ export function rendimiento(
     ultima_oleada: numeradas.length ? numeradas[numeradas.length - 1].oleada : null,
     primera_cosecha: primera,
     dias_hasta_primera: primera === null ? null : diasTranscurridos(cultivo.inicio, primera, zona),
-    fase_previa: fase ? fase.texto : null,
+    fase_previa: fase ? partirTextoFase(fase.texto).nombre : null,
     dias_desde_fase: fase && primera !== null ? diasTranscurridos(fase.ts, primera, zona) : null,
     dias_entre_oleadas: intervalos.length ? intervalos.reduce((s, d) => s + d, 0) / intervalos.length : null,
     dias_cultivo,

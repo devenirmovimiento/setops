@@ -142,6 +142,38 @@ export function LineaDeVidaCultivo({
         {hoy}
       </Banda>
 
+      {/* Las fotos del diario sobre el eje: la primera de cada día, en miniatura, enlazada a su anotación. */}
+      {linea.hitos.some((h) => h.foto) ? (
+        <Banda id="fotos" titulo="Fotos">
+          {linea.dias.map((x) => {
+            const conFoto = x.hitos.filter((h) => h.foto);
+            if (conFoto.length === 0) return null;
+            const total = conFoto.reduce((n, h) => n + h.fotos, 0);
+            const etiqueta = `${fecha.format(d(x.desde_s))}: ${plural(total, "foto", "fotos")} (${conFoto.map((h) => h.etiqueta).join("; ")})`;
+            return (
+              <Pieza
+                key={x.indice}
+                href={conFoto[0].href}
+                compacta={compacta}
+                className="lv-foto"
+                style={sitio(centro(x))}
+                title={etiqueta}
+                aria-label={etiqueta}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- miniatura ya pequeña, servida por la propia web */}
+                <img src={conFoto[0].foto!.mini} alt="" loading="lazy" decoding="async" />
+                {total > 1 ? (
+                  <span className="lv-cuenta" aria-hidden="true">
+                    {total}
+                  </span>
+                ) : null}
+              </Pieza>
+            );
+          })}
+          {hoy}
+        </Banda>
+      ) : null}
+
       <Banda id="fases" titulo="Fases">
         {linea.fases.map((f, i) => (
           <Pieza

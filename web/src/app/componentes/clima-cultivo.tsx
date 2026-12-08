@@ -39,6 +39,23 @@ export function ActuadorResumen({ a }: { a: EstadisticaActuador }) {
 }
 
 /**
+ * Las columnas de una tabla del clima agrupadas por magnitud, con su color (el de su serie en
+ * las gráficas): fase y duración; humedad, temperatura y CO₂, cada una con su media y su
+ * tiempo en consigna, y el VPD si la tabla lo lleva. Las columnas de después no se declaran.
+ */
+export function ColumnasClima({ vpd = true }: { vpd?: boolean }) {
+  return (
+    <colgroup>
+      <col span={2} />
+      <col span={2} className="col-magnitud" data-magnitud="hr" />
+      <col span={2} className="col-magnitud" data-magnitud="temp" />
+      <col span={2} className="col-magnitud" data-magnitud="co2" />
+      {vpd ? <col className="col-magnitud" data-magnitud="vpd" /> : null}
+    </colgroup>
+  );
+}
+
+/**
  * Tabla «Clima del cultivo»: una fila por fase y otra con el total. Solo salen las
  * columnas de los actuadores que tienen algún dato en el cultivo.
  */
@@ -105,6 +122,7 @@ export function TablaClima({
             Clima de «{nombre}» por fase: media (mínimo–máximo), tiempo en consigna, horas de cada actuador e
             incidencias.
           </caption>
+          <ColumnasClima />
           <thead>
             <tr>
               <th scope="col">Fase</th>
@@ -130,7 +148,9 @@ export function TablaClima({
           <tbody>
             {clima.fases.map(({ fase, estadisticas }) => (
               <tr key={fase.desde_s} data-fase={fase.nombre}>
-                <th scope="row">
+                {/* Solo el nombre corto; lo demás de su anotación (el perfil, por qué no cambió las
+                    consignas) está en el diario y, al pasar por encima, aquí. */}
+                <th scope="row" title={fase.nota ?? undefined}>
                   {fase.nombre}
                   <span className="desde">
                     desde el{" "}

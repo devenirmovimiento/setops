@@ -168,6 +168,51 @@ a.lv-tramo:focus-visible {
   border-color: var(--aviso-borde);
 }
 
+/* Fotos del diario sobre el eje: la miniatura de la primera de cada día, centrada en él, con
+   cuántas hay si son más de una. */
+.lv-banda[data-banda="fotos"] {
+  --alto-banda: 3rem;
+}
+
+.lv-foto {
+  width: 2.5rem;
+  transform: translateX(-50%);
+  padding: var(--espacio-1) 0;
+  text-decoration: none;
+}
+
+.lv-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  box-sizing: border-box;
+  border: var(--grosor-fino) solid var(--borde-control);
+  border-radius: var(--radio-pequeno);
+  background: var(--superficie-hundida);
+}
+
+a.lv-foto:hover,
+a.lv-foto:focus-visible {
+  z-index: var(--capa-resalte);
+}
+
+a.lv-foto:hover img,
+a.lv-foto:focus-visible img {
+  border-color: var(--texto);
+}
+
+.lv-foto .lv-cuenta {
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--espacio-1));
+  padding: 0 var(--espacio-1);
+  border-radius: var(--radio-pildora);
+  background: var(--superficie-papel);
+  line-height: var(--interlinea-compacta);
+  vertical-align: baseline;
+}
+
 /* Hitos y tareas: un símbolo por día, centrado en él. */
 .lv-hito {
   width: 1.5rem;
@@ -363,6 +408,10 @@ details.tabla-vida .lv-numero {
   margin: var(--espacio-1) 0;
 }
 
+.linea-de-vida[data-compacta] .lv-banda[data-banda="fotos"] {
+  --alto-banda: 1.75rem;
+}
+
 /* Todas las etiquetas igual de anchas y en un renglón: las bandas tienen que quedar alineadas. */
 .linea-de-vida[data-compacta] .lv-etiqueta {
   min-width: 0;
@@ -419,6 +468,10 @@ details.tabla-vida .lv-numero {
 
   .linea-de-vida:not([data-compacta]) .lv-banda[data-banda^="clima-"] {
     flex-basis: 1.125rem;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-banda[data-banda="fotos"] {
+    flex-basis: 2.75rem;
   }
 
   .linea-de-vida:not([data-compacta]) .lv-etiqueta {
@@ -495,6 +548,13 @@ details.tabla-vida .lv-numero {
   .linea-de-vida:not([data-compacta]) .lv-pista .lv-hito {
     height: var(--alto-dia);
     transform: translateY(-50%);
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-pista .lv-foto {
+    width: auto;
+    height: var(--alto-dia);
+    transform: translateY(-50%);
+    padding: 0 var(--espacio-1);
   }
 
   .linea-de-vida:not([data-compacta]) .lv-pista .lv-celda {

@@ -13,7 +13,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { cargarVista } from "@/lib/vista-activa";
 import { duracion } from "@/lib/duracion";
 import { BotonImprimirInforme } from "../../../componentes/boton-imprimir-informe";
-import { EnConsignaResumen, MedidaResumen, SIN_DATO } from "../../../componentes/clima-cultivo";
+import { ColumnasClima, EnConsignaResumen, MedidaResumen, SIN_DATO } from "../../../componentes/clima-cultivo";
 import { GraficaComparar } from "../../../componentes/comparar-cultivos";
 import { EstadoVacio } from "../../../componentes/compartidos";
 import { Bloque } from "../../../componentes/bloque";
@@ -177,6 +177,7 @@ export default async function InformeCultivo({ params }: Props) {
               <div className="tabla-desplazable tabla-clima" tabIndex={0} role="region" aria-label={`Clima por fase de ${cultivo.nombre}`}>
                 <table data-tabla-clima-informe>
                   <caption>Media (mínimo–máximo) y porcentaje del tiempo en consigna de cada fase.</caption>
+                  <ColumnasClima vpd={false} />
                   <thead>
                     <tr>
                       <th scope="col">Fase</th>
