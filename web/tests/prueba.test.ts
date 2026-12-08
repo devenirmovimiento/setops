@@ -514,10 +514,11 @@ describe("panel: sección, acción y evento", () => {
     const fila = (id: string) => new RegExp(`<tr data-salida="${id}"[^>]*>([\\s\\S]*?)</tr>`).exec(html)?.[1] ?? "";
     expect(fila("ventilador")).toContain('<td data-titulo="Pin">GPIO 27</td><td data-titulo="Se activa a nivel">bajo</td>');
     expect(fila("ventilador")).toContain('data-nivel="alto">alto (3,3 V)</td>');
-    expect(fila("ventilador")).toContain("Durante la prueba el pin pasa a nivel bajo.");
+    // Al probarla, el pin pasa al nivel de «Se activa a nivel»: lo dice una vez el título de la tabla.
+    expect(html).toContain("al probarla, pasa a «Se activa a nivel»");
     expect(fila("calentador")).toContain('<td data-titulo="Pin">GPIO 33</td><td data-titulo="Se activa a nivel">alto</td>');
     expect(fila("calentador")).toContain('data-nivel="bajo">bajo (0 V)</td>');
-    expect(fila("calentador")).toContain("en reposo: su LED, apagado");
+    expect(fila("calentador")).toContain("en reposo (LED apagado)");
     // Cada salida lleva en su fila sus botones de prueba.
     expect(fila("calentador")).toContain('value="calentador:encender" aria-label="Encender 5 s: Calentador"');
     expect(fila("calentador")).toContain('value="calentador:parpadear"');
@@ -538,7 +539,7 @@ describe("panel: sección, acción y evento", () => {
     const enPrueba = seccion(estacion);
     expect(enPrueba).toContain('data-prueba="activa"');
     expect(enPrueba.match(/En prueba ahora mismo\./g)).toHaveLength(1);
-    expect(enPrueba).toContain("activado: su LED, encendido");
+    expect(enPrueba).toContain("activado (LED encendido)");
     // Una prueba dura segundos y el estado puede ir con retraso: no desactiva nada.
     expect(enPrueba).not.toContain('disabled=""');
 

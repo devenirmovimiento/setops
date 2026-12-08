@@ -572,14 +572,14 @@ describe("páginas contra el simulador", () => {
     expect(scd40[5]).toMatch(/^[0-9A-F]{12}$/);
     expect(scd40[7]).toBe("0");
     const ventilador = celdas(fila(html, "salida", "ventilador"));
-    expect(ventilador.slice(2, 6)).toEqual(["GPIO 27", "MOSFET", "activa a nivel alto", "sí (canal 0)"]);
+    expect(ventilador.slice(2, 6)).toEqual(["GPIO 27", "MOSFET", "alto", "sí (canal 0)"]);
     expect(celdas(fila(html, "salida", "calentador"))[5]).toBe("no");
     // Un firmware sin la capacidad `composicion` no tiene la columna.
     await sim.parar();
     await arrancar({ sinComposicion: true });
     const vieja = await ficha();
     expect(vieja).not.toContain("<th scope=\"col\">Conmutador</th>");
-    expect(celdas(fila(vieja, "salida", "ventilador")).slice(2, 5)).toEqual(["GPIO 27", "activa a nivel alto", "sí (canal 0)"]);
+    expect(celdas(fila(vieja, "salida", "ventilador")).slice(2, 5)).toEqual(["GPIO 27", "alto", "sí (canal 0)"]);
     expect(html).toContain("data-i2c");
     expect(html).toContain("contestaron 0x44, 0x62");
     expect(html).not.toContain("En profundidad hay además");
@@ -650,7 +650,7 @@ describe("páginas contra el simulador", () => {
     expect(sht45[6]).toMatch(/°C/);
     expect(html).toContain("data-sin-bus");
     const ventilador = celdas(fila(html, "salida", "ventilador"));
-    expect(ventilador.slice(2, 5)).toEqual(["GPIO 27", "activa a nivel alto", "—"]);
+    expect(ventilador.slice(2, 5)).toEqual(["GPIO 27", "alto", "—"]);
     expect(html).not.toContain("data-pines");
     // Y en la lista, la tarjeta lo dice en corto.
     const tarjeta = await lista();
@@ -678,8 +678,8 @@ describe("páginas contra el simulador", () => {
     expect(sht45[1]).toBe("sin datos");
     expect(sht45[4]).toBe("I²C 0x44");
     expect(sht45[6]).toMatch(/°C/);
-    expect(html).toContain("las lecturas son las últimas que guardó la web");
-    expect(html).toContain("El estado es el último conocido");
+    expect(html).toContain("su última lectura guardada: la estación no está dando datos ahora");
+    expect(html).toContain("Cada actuador y su último estado conocido");
     const tarjeta = await lista();
     expect(tarjeta).toContain('data-aviso="desconectada"');
     expect(dato(tarjeta, "sensores")).toBe("sin datos");

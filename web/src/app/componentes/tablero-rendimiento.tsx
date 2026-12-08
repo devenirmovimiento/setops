@@ -122,7 +122,8 @@ export function BarrasGrupos({ grupos, metrica }: { grupos: GrupoRendimiento[]; 
           );
         })}
       </svg>
-      <p className="resumen-grafica meta" id={`resumen-${id}`}>
+      {/* Los valores de cada barra en palabras: lo que lee el lector de pantalla (aria-describedby). */}
+      <p className="resumen-grafica meta" id={`resumen-${id}`} data-resumen-lista="">
         {resumen}.
       </p>
     </figure>
@@ -206,7 +207,7 @@ export function CurvasCosecha({ curvas }: { curvas: CurvaCosecha[] }) {
           );
         })}
       </svg>
-      <ul className="resumen-actividad" id="resumen-curvas">
+      <ul className="resumen-actividad" id="resumen-curvas" data-resumen-lista="">
         {resumen.map((r) => (
           <li key={r}>{r}</li>
         ))}
@@ -415,7 +416,7 @@ export function NubeClima({ puntos, variable }: { puntos: PuntoClima[]; variable
           </text>
         ) : null}
       </svg>
-      <p className="resumen-grafica meta" id={`resumen-${id}`}>
+      <p className="resumen-grafica meta" id={`resumen-${id}`} data-resumen-lista={con.length === 0 ? undefined : ""}>
         {con.length === 0
           ? "Ningún cultivo tiene el tiempo en consigna de esta magnitud (sin lecturas por minuto o sin consigna guardada)."
           : con

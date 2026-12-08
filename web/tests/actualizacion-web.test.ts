@@ -120,7 +120,7 @@ describe("sin actualizador (la instancia de atlas)", () => {
       const { SeccionVersion } = await import("@/app/sistema/seccion-version");
       const html = renderToStaticMarkup(createElement(SeccionVersion, { actualizador: await estadoActualizador() }));
       expect(html).toContain('data-busqueda-versiones="encendida"');
-      expect(html).toContain("No envía ningún dato tuyo");
+      expect(html).toContain("sin enviar ningún dato tuyo");
       expect(html).toContain('data-version-nueva="99.0.0"');
       expect(html).toContain("<strong>Nuevo</strong> botón");
       expect(html).toMatch(/data-instrucciones-actualizar="(docker|codigo)"/);

@@ -1,4 +1,5 @@
-/* 4. Componentes · Ayuda en su sitio (`AyudaTermino`, ayuda-termino.tsx), primeros pasos de la
+/* 4. Componentes · Ayuda en su sitio (`AyudaTermino`, ayuda-termino.tsx), la explicación de una
+   sección plegada tras su «?» (`Seccion`, compartidos.tsx), primeros pasos de la
    portada (`PrimerosPasos`) y el estado vacío con su propósito y su primera acción (`Vacio`). */
 
 .termino-ayuda {
@@ -29,6 +30,57 @@
 .boton-ayuda:hover,
 .boton-ayuda:focus-visible {
   border-color: var(--acento);
+}
+
+/* El «?» de un `Plegable` de forma «ayuda» abierto: con el fondo y el borde del acento. */
+.plegable-ayuda[open] .boton-ayuda {
+  border-color: var(--acento);
+  background: var(--acento-fondo);
+}
+
+/* La explicación plegada de una sección (`Seccion` en una vista que pliega): oculta mientras
+   su «?» esté cerrado. Escrito al revés (se esconde si está cerrado) para que, sin `:has()`,
+   se vea siempre en vez de no poder abrirse. En el panel derecho no se pinta la fila del título
+   (estructura/navegacion.css), y con ella el «?»: allí la explicación sale abierta. */
+section:not(.panel-derecho-cuerpo > *):has(> :first-child > .plegable-ayuda:not([open])) > .ayuda-plegable {
+  display: none;
+}
+
+/* La de un bloque (`Explicacion`): igual, pero solo si la vista del navegador pliega (el layout
+   pone data-explicaciones en <html>); si no, sin «?» (plegables.css) y abierta. */
+:root[data-explicaciones="plegadas"] .explicacion:has(> .plegable-ayuda:not([open])) > .ayuda-plegable {
+  display: none;
+}
+
+/* Lo que una gráfica dibuja, dicho en palabras punto por punto (`data-resumen-lista`: los
+   valores de cada barra, de cada curva o de cada cultivo de una nube). Es su texto alternativo
+   (aria-describedby) y lo mismo está en su tabla «Ver los datos en una tabla»: en las vistas
+   que pliegan las explicaciones, solo para lectores de pantalla. */
+:root[data-explicaciones="plegadas"] [data-resumen-lista] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ayuda-plegable,
+.explicacion {
+  margin-block: var(--espacio-3);
+}
+
+.explicacion > .ayuda-plegable {
+  margin-bottom: 0;
+}
+
+.ayuda-plegable > :first-child {
+  margin-top: 0;
+}
+
+.ayuda-plegable > :last-child {
+  margin-bottom: 0;
 }
 
 /* La explicación desplegada (atributo `popover`): en la capa superior, centrada en la pantalla;

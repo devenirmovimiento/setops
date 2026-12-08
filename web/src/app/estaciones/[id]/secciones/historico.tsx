@@ -14,7 +14,7 @@ import { rutaPlaca } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { BloqueActividad } from "../../../componentes/actividad";
 import { Boton } from "../../../componentes/boton";
-import { Seccion, Vacio } from "../../../componentes/compartidos";
+import { Explicacion, Seccion, Vacio } from "../../../componentes/compartidos";
 import { Grafica, type ActuadorFranja } from "../../../componentes/grafica";
 import { SelectorSegmentado } from "../../../componentes/selector-segmentado";
 import type { ContextoPanel, Pintores } from "./contexto";
@@ -183,25 +183,25 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
         ) : null}
       </div>
       <p className="meta" data-enlace-graficas>
-        <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango })}>Abrir este periodo en el explorador de gráficas</Link>
-        : otras cajas a la vez, más magnitudes, fechas libres y acercar un tramo. Para ver lo que se repite cada día
-        y cuánto tiempo pasa la caja en cada valor:{" "}
+        <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango })}>Abrir en el explorador de gráficas</Link> ·{" "}
         <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rangoPatrones, tipo: "calor" })} data-enlace-patron="calor">
-          mapa de calor por día y hora
+          mapa de calor
         </Link>{" "}
-        y{" "}
+        ·{" "}
         <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rangoPatrones, tipo: "distribucion" })} data-enlace-patron="distribucion">
           distribución
         </Link>
-        .
       </p>
       {actividad ? (
         <div className="bloque-actividad-estacion" id="actividad">
           <h3>Actividad</h3>
-          <p className="ayuda-seccion" data-ayuda-seccion>
-            Cuánto trabajó cada salida en este periodo y, con la potencia y el caudal puestos en «Placa y composición»,
-            la energía y el agua que gastó (estimadas).
-          </p>
+          <Explicacion>
+            <p className="ayuda-seccion" data-ayuda-seccion>
+              Cuánto trabajó cada salida en este periodo y, con la potencia y el caudal puestos en «Placa y composición»,
+              la energía y el agua que gastó (estimadas). En el explorador de gráficas (abajo), varias cajas a la vez y
+              fechas libres.
+            </p>
+          </Explicacion>
           <BloqueActividad
             id="actividad-estacion"
             actividad={actividad}
@@ -222,7 +222,6 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
             <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rango === "24h" ? "7d" : rango, tipo: "actividad" })}>
               Actividad en el explorador de gráficas
             </Link>
-            : varias cajas a la vez y fechas libres.
           </p>
         </div>
       ) : null}

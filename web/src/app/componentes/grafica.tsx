@@ -31,6 +31,7 @@ import {
 import type { PuntoHistorico } from "@/lib/historico";
 import { LecturaGrafica } from "./lectura-grafica";
 import { Plegable } from "./plegable";
+import { Explicacion } from "./compartidos";
 
 type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
 
@@ -223,7 +224,11 @@ export function Grafica(props: Props) {
           </span>
         ) : null}
       </figcaption>
-      {props.nota ? <p className="meta nota-grafica">{props.nota}</p> : null}
+      {props.nota ? (
+        <Explicacion resumen="Qué es">
+          <p className="meta nota-grafica">{props.nota}</p>
+        </Explicacion>
+      ) : null}
       <LecturaGrafica
         geometria={{
           ancho: ANCHO,
@@ -374,16 +379,27 @@ export function Grafica(props: Props) {
           </li>
         </ul>
       ) : null}
-      <p className="resumen-serie" id={idResumen}>
-        {textoResumen}
-      </p>
-      {franjas.length ? (
-        <ul className="resumen-actividad">
-          {franjas.map((f) => (
-            <li key={f.campo ?? f.salida}>{f.texto}</li>
-          ))}
-        </ul>
-      ) : null}
+      {/* El mínimo, el máximo, la media y el último, y lo que trabajó cada salida: su texto
+          alternativo (aria-describedby), tras un «?» en las vistas que pliegan las explicaciones.
+          Sin nada que contar, «Sin datos» a la vista: no hay cifras que plegar. */}
+      {!conDatos && !segunda && franjas.length === 0 ? (
+        <p className="resumen-serie" id={idResumen}>
+          {textoResumen}
+        </p>
+      ) : (
+        <Explicacion resumen="En cifras">
+          <p className="resumen-serie" id={idResumen}>
+            {textoResumen}
+          </p>
+          {franjas.length ? (
+            <ul className="resumen-actividad">
+              {franjas.map((f) => (
+                <li key={f.campo ?? f.salida}>{f.texto}</li>
+              ))}
+            </ul>
+          ) : null}
+        </Explicacion>
+      )}
       {marcas.length ? (
         <ul className="resumen-actividad resumen-marcas">
           {marcas.map((m, i) => (

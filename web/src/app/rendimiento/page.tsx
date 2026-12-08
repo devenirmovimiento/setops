@@ -26,7 +26,7 @@ import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { numero, SIN_DATO } from "../componentes/clima-cultivo";
-import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
+import { Ayuda, Explicacion, Seccion, Vacio } from "../componentes/compartidos";
 import { dias, InsigniaCultivo, porcentaje } from "../componentes/lista-cultivos";
 import { TablaDatos, type ColumnaTabla } from "../componentes/tabla";
 import {
@@ -260,7 +260,7 @@ function FiltrosRendimiento({ t }: { t: Tablero }) {
         </Campo>
       </BarraFiltros>
       <p className="meta">
-        Entra un cultivo si estuvo en marcha algún día del rango: {t.fichas.length} de {t.total}.
+        En marcha en el rango: {t.fichas.length} de {t.total} cultivos.
       </p>
     </>
   );
@@ -578,10 +578,12 @@ function SeccionProximas({ proximas, fecha }: { proximas: EstimacionOleada[]; fe
                 {dias(p.dias_desde_ultima)}.
               </p>
               {p.base === null ? (
-                <p className="meta">
-                  Sin estimación: hace falta una segunda oleada en este cultivo
-                  {p.especie ? ` o algún cultivo cerrado de «${p.especie}» con dos o más` : " (no tiene especie, así que no se puede mirar a otros)"}.
-                </p>
+                <Explicacion resumen="Sin estimación">
+                  <p className="meta">
+                    Sin estimación: hace falta una segunda oleada en este cultivo
+                    {p.especie ? ` o algún cultivo cerrado de «${p.especie}» con dos o más` : " (no tiene especie, así que no se puede mirar a otros)"}.
+                  </p>
+                </Explicacion>
               ) : (
                 <>
                   <p>
@@ -595,15 +597,17 @@ function SeccionProximas({ proximas, fecha }: { proximas: EstimacionOleada[]; fe
                       ? "(aún no toca)"
                       : p.base.estado === "en-rango"
                         ? "(ya puede llegar)"
-                        : "(ya ha pasado el rango: puede que se retrase o que el bloque se esté agotando)"}
+                        : "(ya ha pasado el rango: se retrasa o el bloque se agota)"}
                     .
                   </p>
-                  <p className="meta">
-                    {p.base.minimo === p.base.maximo
-                      ? `${dias(p.base.minimo)} después`
-                      : `De ${p.base.minimo} a ${p.base.maximo} días después (lo típico, ${decimal(p.base.tipico)})`}
-                    , según {explicarBase(p.base, p.especie)}.
-                  </p>
+                  <Explicacion resumen="De dónde sale">
+                    <p className="meta">
+                      {p.base.minimo === p.base.maximo
+                        ? `${dias(p.base.minimo)} después`
+                        : `De ${p.base.minimo} a ${p.base.maximo} días después (lo típico, ${decimal(p.base.tipico)})`}
+                      , según {explicarBase(p.base, p.especie)}.
+                    </p>
+                  </Explicacion>
                 </>
               )}
             </Tarjeta>

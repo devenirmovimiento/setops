@@ -41,7 +41,10 @@ export function BarrasOleadas({ oleadas, id }: { oleadas: OleadaRendimiento[]; i
   const alto = ALTO - MARGEN_ARRIBA - MARGEN_ABAJO;
   return (
     <figure className="barras-oleadas" data-barras-oleadas>
-      <figcaption id={id}>Gramos por oleada. {resumenOleadas(oleadas)}</figcaption>
+      {/* Los gramos de cada oleada en palabras: lo que lee el lector de pantalla; a la vista, sobre cada barra. */}
+      <figcaption id={id}>
+        Gramos por oleada. <span data-resumen-lista="">{resumenOleadas(oleadas)}</span>
+      </figcaption>
       <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} role="img" aria-labelledby={id} focusable="false" fontSize={11}>
         <line className="base" x1={0} x2={ANCHO} y1={ALTO - MARGEN_ABAJO} y2={ALTO - MARGEN_ABAJO} />
         {oleadas.map((o, i) => {

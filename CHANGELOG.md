@@ -9,6 +9,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Menos texto: las explicaciones, tras su «?», y densidad cómoda o compacta.** En la
+  vista «Por defecto» la explicación de cada sección sale plegada tras el «?» de su título, que
+  la abre en su sitio (sin JavaScript); en «Todo», abiertas. Cada vista lo guarda y se cambia en
+  Sistema › Vistas. La migración 44 deja plegada «Por defecto» solo si nadie le había ocultado
+  nada: una vista ya editada sigue como estaba. Las páginas con más texto (Integraciones,
+  Sistema, Rendimiento, Actividad, Recetas, Mantenimiento, Configuración, Histórico, Placa y
+  composición y el rendimiento de un cultivo) se quedan en la mitad de palabras o menos: cada
+  bloque dice qué es en una frase, y el cómo se lee va tras un «?» (`Explicacion`); las variables
+  de entorno, en «Detalles técnicos». Junto al tema, la **densidad** (cookie
+  `setops_densidad`, por dispositivo) aprieta los espacios y el interlineado solo con tokens.
 - (web) **Dos anchos de página y formularios en dos columnas.** La columna de cada página es
   una de dos: la de datos (todo el ancho útil, con tope de 1920 px en una pantalla muy ancha) o
   la de lectura (unos 70 caracteres: Ayuda, Novedades, Buscar, Acciones rápidas, quitar una

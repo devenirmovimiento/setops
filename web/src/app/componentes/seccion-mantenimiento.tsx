@@ -3,7 +3,7 @@
 // de lo vencido, que salen arriba en los dos modos.
 
 import Link from "./enlace";
-import { textoUmbral, textoUso, textosVencido, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
+import { textoUso, textosVencido, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
 import { REPUESTO_DE_MANTENIMIENTO, listarInsumos } from "@/lib/inventario";
 import { tareasDeMantenimiento } from "@/lib/tareas";
 import { crearTareaMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
@@ -41,17 +41,23 @@ function fecha(ts_s: number, zona: string): string {
   return formatoFecha("fecha", zona).format(new Date(ts_s * 1000));
 }
 
+/** «a las 500 h» o «a los 30 días»: la clase de horas ya la dice el uso de la misma frase. */
+function umbralCorto(valor: number, unidad: EstadoMantenimiento["unidad"], conArticulo = true): string {
+  const texto = unidad === "dias" ? textoUso(valor, unidad) : textoUso(valor, unidad).replace(/ de \S+$/, "");
+  return conArticulo ? `${unidad === "dias" ? "a los" : "a las"} ${texto}` : texto;
+}
+
 function Falta({ e }: { e: EstadoMantenimiento }) {
   if (e.umbral === null) {
     return <>{e.tipo === "deposito" ? "Sin recordatorio: define abajo lo que aguanta el depósito." : "Sin recordatorio."}</>;
   }
-  if (e.vencido) return <strong>Toca ya: el recordatorio era {textoUmbral(e.umbral, e.unidad)}.</strong>;
+  if (e.vencido) return <strong>Toca ya (aviso {umbralCorto(e.umbral, e.unidad)}).</strong>;
   // En días, lo que falta se redondea hacia arriba: con medio día por delante no faltan «0 días».
   const falta = e.unidad === "dias" ? Math.ceil(e.falta!) : e.falta!;
   return (
     <>
-      {falta === 1 && e.unidad === "dias" ? "Falta" : "Faltan"} {textoUso(falta, e.unidad)} (recordatorio{" "}
-      {textoUmbral(e.umbral, e.unidad)}).
+      {falta === 1 && e.unidad === "dias" ? "Falta" : "Faltan"} {umbralCorto(falta, e.unidad, false)} (aviso{" "}
+      {umbralCorto(e.umbral, e.unidad)}).
     </>
   );
 }
@@ -112,7 +118,9 @@ export function SeccionMantenimiento({
         de los atomizadores y del ventilador; lo que nunca se ha apuntado cuenta desde el alta de la estación. Al pasar
         un recordatorio salta una alerta, que se resuelve al pulsar «Hecho hoy». Lo vencido se puede pasar a una tarea
         («Crear tarea», una por aviso); «Hecho hoy» la da por hecha. Al cambiar el filtro o los discos se ofrece
-        descontar el repuesto del <Link href="/inventario">inventario</Link>.
+        descontar el repuesto del <Link href="/inventario">inventario</Link>. Los recordatorios del filtro, los discos,
+        la calibración y la limpieza son comunes a todas las cajas y se cambian en la configuración del servidor (ver{" "}
+        <Link href="/sistema#alertas">Sistema</Link>); el del depósito, aquí abajo.
         </Ayuda>
       }
     >
@@ -143,10 +151,6 @@ export function SeccionMantenimiento({
         ))}
       </ul>
       <FormularioDeposito estacionId={estacionId} horas={deposito_h} />
-      <p className="meta">
-        Los recordatorios del filtro, los discos, la calibración y la limpieza son comunes a todas las cajas y se cambian
-        en la configuración del servidor (ver <Link href="/sistema#alertas">Sistema</Link>).
-      </p>
     </Seccion>
   );
 }

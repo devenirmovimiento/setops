@@ -25,7 +25,7 @@ import {
   type EstadoAccionConsignas,
 } from "../estaciones/[id]/acciones";
 import { BotonConfirmar } from "./boton-confirmar";
-import { MensajeResultado } from "./compartidos";
+import { Explicacion, MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
 import { AyudaTermino } from "./ayuda-termino";
 import { Boton } from "./boton";
@@ -176,10 +176,17 @@ export function FormularioConsignas({
             <span className="ayuda"> · no lo cambian los perfiles</span>
           )}
         </legend>
-        <p className="ayuda">
-          {g.ayuda}
-          {g.ayudaRafagas && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? ` ${g.ayudaRafagas}` : null}
-        </p>
+        {g.grupo === "tiempos_maximos" ? (
+          // Ya va dentro del plegable de las salvaguardas: su explicación, a la vista al abrirlo.
+          <p className="ayuda">{g.ayuda}</p>
+        ) : (
+          <Explicacion resumen="Cómo regula">
+            <p className="ayuda">
+              {g.ayuda}
+              {g.ayudaRafagas && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? ` ${g.ayudaRafagas}` : null}
+            </p>
+          </Explicacion>
+        )}
         <div className="campos">
           {campos
             .filter((c) => c.grupo === g.grupo)
@@ -404,11 +411,13 @@ export function FormularioConsignas({
               {guardando ? "Guardando…" : "Guardar"}
             </Boton>
           </div>
-          <p className="ayuda">
-            Se queda en la web, no se manda a la estación. Guarda humedad, CO₂, temperatura y renovación tal como
-            están en el formulario de arriba, y la variante de noche si la rellenas; las salvaguardas y la ráfaga y el
-            reposo de la niebla son de cada caja y no entran.
-          </p>
+          <Explicacion resumen="Qué guarda">
+            <p className="ayuda">
+              Se queda en la web, no se manda a la estación. Guarda humedad, CO₂, temperatura y renovación tal como
+              están en el formulario de arriba, y la variante de noche si la rellenas; las salvaguardas y la ráfaga y el
+              reposo de la niebla son de cada caja y no entran.
+            </p>
+          </Explicacion>
           <MensajeResultado resultado={guardado} />
         </form>
 

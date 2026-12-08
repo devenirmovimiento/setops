@@ -1168,6 +1168,20 @@ export const MIGRACIONES: Migracion[] = [
         SELECT s.id, s.desde, c.manda FROM estancias s JOIN cultivos c ON c.id = s.cultivo_id
          WHERE s.id = (SELECT u.id FROM estancias u WHERE u.cultivo_id = c.id ORDER BY u.desde DESC, u.id DESC LIMIT 1);
     `,
+  },  {
+    id: 44,
+    nombre: "explicaciones plegadas en las vistas",
+    sql: `
+      -- Cómo enseña cada vista las explicaciones de las secciones (src/lib/vistas.ts):
+      -- 'abiertas', debajo del título como siempre, o 'plegadas', tras el «?» de la sección.
+      -- «Todo» las enseña siempre abiertas, valga lo que valga aquí.
+      ALTER TABLE vistas ADD COLUMN explicaciones TEXT NOT NULL DEFAULT 'abiertas'
+        CHECK (explicaciones IN ('abiertas', 'plegadas'));
+      -- «Por defecto» nace con ellas plegadas; si alguien ya la editó (oculta algo), se queda
+      -- como la dejó: con las explicaciones que no ocultó, abiertas. Las propias, igual.
+      UPDATE vistas SET explicaciones = 'plegadas'
+       WHERE tipo = 'defecto' AND NOT EXISTS (SELECT 1 FROM vistas_ocultos o WHERE o.vista_id = vistas.id);
+    `,
   },
 ];
 

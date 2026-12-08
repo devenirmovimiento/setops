@@ -22,6 +22,7 @@ import { escalaY, etiquetaTiempo, fechaHora, marcasX, posicionarMarcas, resumenS
 import type { PuntoHistorico } from "@/lib/historico";
 import { LienzoExplorador } from "./lienzo-explorador";
 import { Plegable } from "./plegable";
+import { Explicacion } from "./compartidos";
 
 export interface SerieGrafica {
   nombre: string;
@@ -278,16 +279,19 @@ export function GraficaExplorador(props: Props) {
           ) : null}
         </svg>
       </LienzoExplorador>
-      <ul className="resumen-serie resumen-series" id={idResumen}>
-        {datos.map((d) => (
-          <li key={d.indice}>
-            {d.nombre} (línea {d.estilo.trazo}, {d.estilo.marcador}):{" "}
-            {d.resumen
-              ? `mínimo ${conUnidad(d.resumen.minimo)}, máximo ${conUnidad(d.resumen.maximo)}, media ${conUnidad(d.resumen.media)}, último ${conUnidad(d.resumen.ultimo)}.`
-              : "sin datos en este periodo."}
-          </li>
-        ))}
-      </ul>
+      {/* El mínimo, el máximo, la media y el último de cada serie: su texto alternativo (aria-describedby). */}
+      <Explicacion resumen="En cifras">
+        <ul className="resumen-serie resumen-series" id={idResumen}>
+          {datos.map((d) => (
+            <li key={d.indice}>
+              {d.nombre} (línea {d.estilo.trazo}, {d.estilo.marcador}):{" "}
+              {d.resumen
+                ? `mínimo ${conUnidad(d.resumen.minimo)}, máximo ${conUnidad(d.resumen.maximo)}, media ${conUnidad(d.resumen.media)}, último ${conUnidad(d.resumen.ultimo)}.`
+                : "sin datos en este periodo."}
+            </li>
+          ))}
+        </ul>
+      </Explicacion>
       {tabla && tabla.filas.length ? (
         <Plegable className="tabla-grafica" resumen={`Ver los datos en una tabla (media de ${tabla.nombre})`}>
           {/* Desplazable con el teclado: recibe el foco. */}

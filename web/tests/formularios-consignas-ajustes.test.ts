@@ -40,8 +40,15 @@ function elemento(texto: string, etiqueta: string, marca: string): string {
   const i = texto.indexOf(marca);
   expect(i, `no está ${marca}`).toBeGreaterThanOrEqual(0);
   const inicio = texto.lastIndexOf(`<${etiqueta}`, i);
-  const fin = texto.indexOf(`</${etiqueta}>`, i);
-  return texto.slice(inicio, fin + etiqueta.length + 3);
+  // Con otros del mismo tipo dentro (un «?» es un <details>), el cierre que le corresponde.
+  const marcas = new RegExp(`<${etiqueta}[\\s>]|</${etiqueta}>`, "g");
+  marcas.lastIndex = inicio + 1;
+  let abiertos = 1;
+  for (let m = marcas.exec(texto); m; m = marcas.exec(texto)) {
+    abiertos += m[0].startsWith("</") ? -1 : 1;
+    if (abiertos === 0) return texto.slice(inicio, m.index + m[0].length);
+  }
+  return texto.slice(inicio);
 }
 
 describe("cambiosPendientes", () => {

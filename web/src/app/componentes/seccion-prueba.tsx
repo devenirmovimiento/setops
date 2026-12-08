@@ -5,7 +5,7 @@ import { CAPACIDADES, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import type { Conexion } from "@/lib/recolector";
 import { FormularioPrueba } from "./formulario-prueba";
-import { Ayuda, NoDisponible, Seccion } from "./compartidos";
+import { Ayuda, Explicacion, NoDisponible, Seccion } from "./compartidos";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
 
@@ -33,11 +33,18 @@ export function SeccionPrueba({
         </Ayuda>
       }
     >
-      <Aviso tono="aviso" como="p" role="note">
-        <strong>Enciende la salida de verdad y sin mirar los sensores.</strong> El calentador calienta y los
-        atomizadores vibran aunque no haya agua: pruébalos con el depósito lleno y la caja a la vista. Por eso dura
-        como mucho 5 s (10 s el ventilador), solo se prueba una salida cada vez, hay que esperar 1 min para repetir la
-        misma. La estación exige su contraseña de actualización; la web pone la que tiene guardada.
+      <Aviso tono="aviso" role="note">
+        <p>
+          <strong>Enciende la salida de verdad y sin mirar los sensores.</strong> Prueba el calentador y los atomizadores
+          con el depósito lleno y la caja a la vista.
+        </p>
+        <Explicacion resumen="Por qué y sus límites">
+          <p>
+            El calentador calienta y los atomizadores vibran aunque no haya agua. Por eso dura como mucho 5 s (10 s el
+            ventilador), solo se prueba una salida cada vez y hay que esperar 1 min para repetir la misma. La estación
+            exige su contraseña de actualización; la web pone la que tiene guardada.
+          </p>
+        </Explicacion>
       </Aviso>
       {incompatible ? (
         <NoDisponible>No se pueden probar las salidas de esta estación desde la web: {incompatible}.</NoDisponible>

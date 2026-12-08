@@ -39,6 +39,7 @@ import {
 } from "@/lib/linea-de-vida";
 import { ZoomLineaDeVida } from "./zoom-linea-de-vida";
 import { Plegable } from "./plegable";
+import { Explicacion } from "./compartidos";
 import { formatoFecha } from "@/lib/fechas";
 
 const SIMBOLO_HITO: Record<TipoHito, string> = { cosecha: "◆", incidencia: "▲", nota: "●" };
@@ -355,22 +356,29 @@ export function LineaDeVidaCultivo({
               </li>
             ) : null}
           </ul>
-          <p className="meta lv-notas">
-            Cada elemento lleva a su detalle: una anotación, al diario; una fase, a la pestaña Fases; una caja o un día
-            del clima, a las gráficas de ese tramo.{" "}
-            {linea.conClima
-              ? "La barra de cada día, del color de su magnitud (el mismo que en las gráficas), es más alta cuanto más tiempo estuvo en consigna: llena si fue bien, más clara si regular y solo el contorno si mal. "
-              : "Todavía no hay clima que resumir. "}
-            {linea.cajas.some((c) => c.manda === null)
-              ? "De las estancias de antes de que se guardara no se sabe si mandaba en sus consignas. "
-              : ""}
-            {linea.hitos_fuera > 0
-              ? `${plural(linea.hitos_fuera, "anotación fechada", "anotaciones fechadas")} muy lejos del cultivo no ${linea.hitos_fuera === 1 ? "cabe" : "caben"} en el eje: ${linea.hitos_fuera === 1 ? "está" : "están"} en el diario. `
-              : ""}
-            {linea.tareas_fuera > 0
-              ? `${plural(linea.tareas_fuera, "tarea pendiente", "tareas pendientes")} sin fecha (o con una muy lejana) no ${linea.tareas_fuera === 1 ? "sale" : "salen"} en el eje. `
-              : ""}
-          </p>
+          {linea.conClima ? null : <p className="meta lv-notas">Todavía no hay clima que resumir.</p>}
+          <Explicacion resumen="Cómo leerla">
+            <p className="meta lv-notas">
+              Cada elemento lleva a su detalle: una anotación, al diario; una fase, a la pestaña Fases; una caja o un día
+              del clima, a las gráficas de ese tramo.{" "}
+              {linea.conClima
+                ? "La barra de cada día, del color de su magnitud (el mismo que en las gráficas), es más alta cuanto más tiempo estuvo en consigna: llena si fue bien, más clara si regular y solo el contorno si mal. "
+                : null}
+              {linea.cajas.some((c) => c.manda === null)
+                ? "De las estancias de antes de que se guardara no se sabe si mandaba en sus consignas. "
+                : ""}
+            </p>
+          </Explicacion>
+          {linea.hitos_fuera > 0 || linea.tareas_fuera > 0 ? (
+            <p className="meta lv-notas">
+              {linea.hitos_fuera > 0
+                ? `${plural(linea.hitos_fuera, "anotación fechada", "anotaciones fechadas")} muy lejos del cultivo no ${linea.hitos_fuera === 1 ? "cabe" : "caben"} en el eje: ${linea.hitos_fuera === 1 ? "está" : "están"} en el diario. `
+                : ""}
+              {linea.tareas_fuera > 0
+                ? `${plural(linea.tareas_fuera, "tarea pendiente", "tareas pendientes")} sin fecha (o con una muy lejana) no ${linea.tareas_fuera === 1 ? "sale" : "salen"} en el eje. `
+                : ""}
+            </p>
+          ) : null}
           <TablaVida linea={linea} zona={zona} />
         </>
       )}
