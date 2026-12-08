@@ -413,7 +413,11 @@ describe("iCal", () => {
     expect(proxy(peticion(`/api/v1/calendario.ics?token=${TOKEN}`)).headers.get("x-middleware-next")).toBe("1");
     expect(proxy(peticion(`/api/v1/tareas?token=${TOKEN}`)).status).toBe(401);
     expect(proxy(peticion(`/calendario?token=${TOKEN}`)).status).toBe(307);
-    expect(proxy(peticion("/api/v1/calendario.ics")).status).toBe(401);
+    // El 401 del proxy es el mismo que el de la ruta: con WWW-Authenticate y lo que falta.
+    const cortada = proxy(peticion("/api/v1/calendario.ics"));
+    expect(cortada.status).toBe(401);
+    expect(cortada.headers.get("www-authenticate")).toBe('Bearer realm="setops"');
+    expect(await cortada.json()).toEqual({ error: "no_autorizado", mensaje: "Hace falta el token de la API (Authorization: Bearer o ?token=)." });
     expect(traeTokenEnUrl("/api/v1/calendario.ics", new URLSearchParams({ token: "x" }), {})).toBe(false);
     // Con sesión pasa el proxy, pero la ruta sigue pidiendo el token.
     const sesion = crearValorSesion("una clave de prueba");
@@ -422,6 +426,9 @@ describe("iCal", () => {
     expect((await GET(new Request("http://setops.lan:3000/api/v1/calendario.ics"))).status).toBe(401);
     expect((await GET(new Request(`http://setops.lan:3000/api/v1/calendario.ics?token=${TOKEN}`))).status).toBe(200);
     expect(POST().status).toBe(405);
+    const directa = await GET(new Request("http://setops.lan:3000/api/v1/calendario.ics"));
+    expect(directa.headers.get("www-authenticate")).toBe('Bearer realm="setops"');
+    expect((await directa.json()).mensaje).toBe("Hace falta el token de la API (Authorization: Bearer o ?token=).");
     expect(accesoCalendario(new Headers(), new URLSearchParams(), { SETOPS_API_TOKEN: TOKEN })).toBe("sin_token");
   });
 });

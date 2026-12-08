@@ -22,6 +22,11 @@ constexpr uint32_t OTA_TIEMPO_MAXIMO_MS = 180000;
 // El firmware nuevo se da por bueno cuando el bucle principal lleva este tiempo
 // dando vueltas. Si se reinicia antes, el cargador de arranque vuelve al anterior.
 constexpr uint32_t OTA_CONFIRMACION_S = 60;
+// Tras aceptar un firmware, la estación se reinicia este tiempo después de responder, para
+// que la respuesta llegue entera. Es lo que dice `reinicio_s`: múltiplo de 1000 para que
+// el número entero de segundos sea exacto.
+constexpr uint32_t OTA_REINICIO_MS = 2000;
+static_assert(OTA_REINICIO_MS % 1000 == 0, "reinicio_s tiene que ser exacto");
 // Primer byte de toda imagen de aplicación del ESP32.
 constexpr uint8_t OTA_BYTE_MAGICO = 0xE9;
 constexpr const char* TIPO_BINARIO = "application/octet-stream";

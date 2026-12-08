@@ -801,7 +801,7 @@ describe("página /graficas", () => {
 
   it("GET /graficas/exportar.csv devuelve lo que se ve", async () => {
     const { GET } = await import("@/app/graficas/exportar.csv/route");
-    const r = GET(new Request(`http://web.test/graficas/exportar.csv?e=${caja1}&m=humedad&r=24h`));
+    const r = await GET(new Request(`http://web.test/graficas/exportar.csv?e=${caja1}&m=humedad&r=24h`));
     expect(r.status).toBe(200);
     const lineas = (await r.text()).trimEnd().split("\n");
     expect(lineas[0]).toBe("fecha_hora,estacion,humedad_pct");

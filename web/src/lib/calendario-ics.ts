@@ -2,7 +2,7 @@
 // aparte de la ruta para probarla sin Next. Sirve del día 90 antes de hoy al 366 después.
 
 import type { DatabaseSync } from "node:sqlite";
-import { accesoCalendario, respuestaNoAutorizado } from "./api-v1-acceso";
+import { MENSAJES_CALENDARIO, accesoCalendario, respuestaNoAutorizado } from "./api-v1-acceso";
 import { eventosCalendario, leerPeticionCalendario, type OpcionesCalendario } from "./calendario";
 import { calendarioIcal } from "./ical";
 import { sumarDias, inicioDelDia } from "./tareas";
@@ -11,19 +11,13 @@ import { zonaHoraria } from "./zona-horaria";
 /** Días hacia atrás y hacia delante que lleva el archivo. */
 export const DIAS_ICAL = { antes: 90, despues: 366 } as const;
 
-const MENSAJES: Record<string, string> = {
-  sin_configurar: "El calendario necesita el token de la API: define SETOPS_API_TOKEN en la web.",
-  sin_token: "Hace falta el token de la API (Authorization: Bearer o ?token=).",
-  token_invalido: "Hace falta el token de la API (Authorization: Bearer o ?token=).",
-};
-
 export function respuestaCalendarioIcal(
   peticion: Request,
   opciones: { db?: DatabaseSync; ahora_s?: number; zona?: string; entorno?: Record<string, string | undefined>; mantenimiento?: OpcionesCalendario["mantenimiento"] } = {},
 ): Response {
   const url = new URL(peticion.url);
   const acceso = accesoCalendario(peticion.headers, url.searchParams, opciones.entorno ?? process.env);
-  if (acceso !== "token") return respuestaNoAutorizado(MENSAJES[acceso]);
+  if (acceso !== "token") return respuestaNoAutorizado(MENSAJES_CALENDARIO[acceso]);
   const zona = opciones.zona ?? zonaHoraria();
   const ahora_s = opciones.ahora_s ?? Math.floor(Date.now() / 1000);
   const p = leerPeticionCalendario(Object.fromEntries([...new Set(url.searchParams.keys())].map((k) => [k, url.searchParams.getAll(k)])), zona, ahora_s);

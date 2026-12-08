@@ -286,6 +286,8 @@ void test_subida_completa() {
   TEST_ASSERT_TRUE(escritor->marcado_para_arrancar);
   TEST_ASSERT_EQUAL(0, escritor->abortos);
   TEST_ASSERT_TRUE(escritor->escrito == datos);
+  // `reinicio_s` es el mismo plazo con el que servidor.cpp programa el reinicio.
+  TEST_ASSERT_EQUAL_UINT32(2000, OTA_REINICIO_MS);
   TEST_ASSERT_EQUAL_STRING(
       "{\"ok\":true,\"bytes\":1000,\"md5\":\"0123456789abcdef0123456789abcdef\","
       "\"reinicio_s\":2}",

@@ -297,6 +297,22 @@ describe("proxy con SETOPS_CLAVE", () => {
     expect(conSesion.status).toBe(200);
     await conSesion.arrayBuffer();
   });
+
+  it("todas las exportaciones CSV comprueban la sesión por su cuenta", async () => {
+    const { globSync } = await import("node:fs");
+    const raiz = new URL("../src/app/", import.meta.url).pathname;
+    const rutas = globSync("**/*.csv/route.ts", { cwd: raiz });
+    expect(rutas.length).toBeGreaterThanOrEqual(7);
+    for (const archivo of rutas) {
+      const modulo = (await import(/* @vite-ignore */ `${raiz}${archivo}`)) as {
+        GET: (peticion: Request, contexto: { params: Promise<{ id: string }> }) => Response | Promise<Response>;
+      };
+      const ruta = `/${archivo.replace(/\/route\.ts$/, "").replace("[id]", "1")}`;
+      const r = await modulo.GET(new Request(`${BASE}${ruta}`), { params: Promise.resolve({ id: "1" }) });
+      expect(r.status, ruta).toBe(401);
+    }
+    expect(peticion.dbTocada).toBe(false);
+  });
 });
 
 describe("acciones de servidor", () => {

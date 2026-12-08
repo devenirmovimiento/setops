@@ -115,7 +115,7 @@ Instalar desde lo publicado: el firmware, en «Desde una versión publicada» de
 
 ## Estado y hoja de ruta
 
-El firmware (0.21.0) y la web tienen tests, y la web se prueba con
+El firmware (0.21.1, pendiente de publicar) y la web tienen tests, y la web se prueba con
 un simulador de estación. El firmware se ha flasheado en una placa real, todavía sin sensores ni actuadores cableados: el control no está probado
 con hardware. Lo que falta y lo que se ha descartado está en
 [docs/roadmap.md](docs/roadmap.md).

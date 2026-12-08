@@ -107,7 +107,33 @@ export function respuestaNoAutorizado(
   );
 }
 
-/** 405 para todo lo que no sea `GET` (o `HEAD`, que Next responde con el mismo `GET`). */
+/** Lo que dice el 401 del calendario según lo que falte (`accesoCalendario`). */
+export const MENSAJES_CALENDARIO: Record<Exclude<ReturnType<typeof accesoCalendario>, "token">, string> = {
+  sin_configurar: "El calendario necesita el token de la API: define SETOPS_API_TOKEN en la web.",
+  sin_token: "Hace falta el token de la API (Authorization: Bearer o ?token=).",
+  token_invalido: "Hace falta el token de la API (Authorization: Bearer o ?token=).",
+};
+
+/**
+ * El 401 de una ruta de `/api/v1` cuando el proxy la corta antes de llegar a la ruta: el
+ * mismo que daría la ruta (con `WWW-Authenticate` y, en el calendario, el mensaje de lo que
+ * falta), para que una integración vea siempre la misma respuesta.
+ */
+export function respuestaNoAutorizadoApiV1(
+  ruta: string,
+  cabeceras: Headers,
+  busqueda: URLSearchParams,
+  entorno: Record<string, string | undefined> = process.env,
+): Response {
+  if (ruta !== RUTA_CALENDARIO_ICS) return respuestaNoAutorizado();
+  const acceso = accesoCalendario(cabeceras, busqueda, entorno);
+  return respuestaNoAutorizado(MENSAJES_CALENDARIO[acceso === "token" ? "token_invalido" : acceso]);
+}
+
+/**
+ * 405 para todo lo que no sea `GET` (o `HEAD`, que Next responde con el mismo `GET`).
+ * También `OPTIONS`: sin exportarlo, Next respondería `204` por su cuenta.
+ */
 export function metodoNoPermitido(): Response {
   return respuestaJson(
     { error: "metodo_no_permitido", mensaje: "Esta API solo admite GET." },
