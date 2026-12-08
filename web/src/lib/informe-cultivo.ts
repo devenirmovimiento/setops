@@ -27,6 +27,7 @@ import { textoOrigen } from "./etiquetas";
 import { ascendencia } from "./genealogia";
 import { costeDeCultivo, type CosteDeCultivo } from "./inventario";
 import type { ConsumoCultivo } from "./actividad";
+import { formatoFecha } from "@/lib/fechas";
 
 /** Fotos que entran en el informe, como mucho. */
 export const FOTOS_EN_INFORME = 8;
@@ -118,7 +119,7 @@ export function informeCultivo(
   const conEtiquetas: AnotacionConEtiquetas[] = anotaciones.map((a) => ({ ...a, etiquetas: etiquetas.get(a.id) ?? [] }));
   const galeria = galeriaDeCultivo(cultivo, zona, ahora_s, db, { conClima: false });
   const conFoto = new Set(galeria.fotos.map((f) => f.anotacion_id));
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  const fecha = formatoFecha("fecha", zona);
 
   const cronologia: EntradaCronologia[] = [
     { ts: cultivo.inicio, tipo: "inicio", texto: `Empieza en ${estancias[0]?.estacion_nombre ?? cultivo.estacion_nombre}` },

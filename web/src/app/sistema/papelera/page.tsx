@@ -14,6 +14,7 @@ import { borrarDefinitivamente, recuperar } from "./acciones";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { formatoFecha } from "@/lib/fechas";
 
 // Lo que hay en la papelera cambia con cada borrado.
 export const dynamic = "force-dynamic";
@@ -98,8 +99,8 @@ export default async function PaginaPapelera() {
   await cargarVista();
   const ahora_s = ahoraSegundos();
   const zona = zonaHoraria();
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone: zona });
-  const fecha = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeZone: zona });
+  const fechaHora = formatoFecha("fechaHora", zona);
+  const fecha = formatoFecha("fecha", zona);
   const cuando = (t_s: number) => fechaHora.format(new Date(t_s * 1000));
   const papelera = listarPapelera(ahora_s);
 

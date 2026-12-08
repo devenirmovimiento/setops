@@ -17,8 +17,9 @@ import { BotonHecha, FormularioTarea } from "./formulario-tarea";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Boton } from "@/app/componentes/boton";
 import { Plegable } from "./plegable";
+import { formatoFecha } from "@/lib/fechas";
 
-const fechaHecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
+const fechaHecha = formatoFecha("corta");
 
 /** Una lista de tareas. `conVinculo`: enseña de qué cultivo o estación es cada una. */
 export function ListaTareas({
@@ -144,7 +145,7 @@ export function ListaTareas({
 /** Prefijo de los parámetros de la tabla de tareas hechas (`?hechas-orden=…`). */
 export const PREFIJO_HECHAS = "hechas";
 
-const fechaHechaLarga = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric" });
+const fechaHechaLarga = formatoFecha("fecha");
 
 /**
  * Las tareas hechas, en una tabla que se ordena, se filtra por texto y se pagina desde la

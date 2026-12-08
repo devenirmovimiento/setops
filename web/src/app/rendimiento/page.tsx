@@ -44,6 +44,7 @@ import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { Plegable } from "@/app/componentes/plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { formatoFecha } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
   const ahora_s = ahoraSegundos();
   const peticion = leerPeticionRendimiento(parametros, zona);
   const t = tableroRendimiento(peticion, zona, ahora_s);
-  const fecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: zona });
+  const fecha = formatoFecha("fecha", zona);
   const enlace = (cambio: Partial<{ agrupar: Agrupacion; periodo: Periodo | null }>, ancla?: string) =>
     enlaceCon(RUTA, { ...parametros, ...parametrosRendimiento({ ...peticion, ...cambio }) }, ancla);
 

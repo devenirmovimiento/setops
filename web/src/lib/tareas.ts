@@ -20,6 +20,7 @@ import { avisarTarea } from "./en-vivo-servidor";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 
 import { LONGITUD_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
+import { formatoFecha } from "@/lib/fechas";
 
 export { EJEMPLOS_TAREA, LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 
@@ -442,7 +443,7 @@ export function textoVence(tarea: Pick<Tarea, "vence">, ahora_s: number, zona: s
   if (dias < 7) return `en ${dias} días`;
   let f = fechaCorta.get(zona);
   if (!f) {
-    f = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: zona });
+    f = formatoFecha("corta", zona);
     fechaCorta.set(zona, f);
   }
   return `el ${f.format(new Date(tarea.vence * 1000))}`;

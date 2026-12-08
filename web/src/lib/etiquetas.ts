@@ -14,6 +14,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { textoLote, textoRelacion, type Ascendencia } from "./genealogia";
+import { formatoFecha } from "@/lib/fechas";
 
 export type IdFormatoEtiqueta = "adhesiva-70x37" | "adhesiva-105x57" | "adhesiva-105x74" | "recortable";
 
@@ -227,7 +228,7 @@ export function etiquetaCultivo(
   base: string,
   zona: string,
 ): DatosEtiqueta {
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  const fecha = formatoFecha("fecha", zona);
   const origen = textoOrigen(c, ascendencia, fecha);
   return {
     clave: `cultivo-${c.id}`,

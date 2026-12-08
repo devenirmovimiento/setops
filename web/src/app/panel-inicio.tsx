@@ -42,6 +42,7 @@ import { resumenTareas, sumarDias, tareasPendientes, textoResumenTareas } from "
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Chip } from "@/app/componentes/chip";
 import { CabeceraTarjeta, Tarjeta } from "./componentes/tarjeta";
+import { formatoFecha } from "@/lib/fechas";
 
 
 /** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
@@ -102,8 +103,8 @@ export async function PanelInicio({
   // «Lo último»: las cinco entradas importantes más recientes de la actividad que no se
   // hayan marcado como vistas (src/lib/lo-ultimo-visto.ts). En /actividad salen todas.
   const ultimo = loUltimo();
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium", timeStyle: "short" });
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  const fechaHora = formatoFecha("fechaHora", zona);
+  const fecha = formatoFecha("fecha", zona);
   const resumen = resumenPanel({
     cultivos: conCultivo.reduce((n, c) => n + c.cultivos.length, 0),
     cajas: conCultivo.length,
@@ -207,6 +208,7 @@ export async function PanelInicio({
           <ListaActividad
             entradas={ultimo}
             zona={zona}
+            ahora={ahora_s}
             accion={(e) => (
               <form action={marcarEntradaVista}>
                 <input type="hidden" name="ts" value={e.ts} />

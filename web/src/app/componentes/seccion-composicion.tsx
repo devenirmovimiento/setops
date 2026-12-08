@@ -14,6 +14,7 @@ import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { Ayuda, NoDisponible, Seccion, Vacio } from "./compartidos";
 import { FormularioComposicion } from "./formulario-composicion";
+import { formatoFecha } from "@/lib/fechas";
 
 export function SeccionComposicion({
   estacion,
@@ -86,7 +87,7 @@ export function SeccionComposicion({
   );
 }
 
-const fecha = (zona: string) => new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
+const fecha = (zona: string) => formatoFecha("fechaHora", zona);
 
 /** Historial de cambios de la composición, con el enlace a probar cada salida cambiada. */
 export function SeccionCambiosComposicion({

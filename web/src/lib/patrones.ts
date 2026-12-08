@@ -9,6 +9,7 @@
 import { MAGNITUDES, type IdMagnitud, type Magnitud, type Ventana } from "./explorador";
 import type { PuntoHistorico } from "./historico";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import { formatearDia } from "./fechas";
 
 /** Las magnitudes que tienen mapa de calor y distribución. */
 export const MAGNITUDES_PATRON: readonly IdMagnitud[] = ["humedad", "temperatura", "co2", "vpd"];
@@ -268,10 +269,7 @@ export function pasoCalor(v: number, escala: EscalaCalor): number {
 
 /** «mié 3 dic» del día de una fila. */
 export function etiquetaDia(fila: Pick<FilaCalor, "dia">): string {
-  const [a, m, d] = fila.dia.split("-").map(Number);
-  return new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(
-    new Date(Date.UTC(a, m - 1, d)),
-  );
+  return formatearDia(fila.dia, "diaSemanaCorta");
 }
 
 export const etiquetaHora = (hora: number) => `${dos(hora)}:00`;

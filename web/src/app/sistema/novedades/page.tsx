@@ -6,6 +6,7 @@ import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { VERSION_WEB, leerNovedades, marcarNovedadesVistas } from "@/lib/novedades";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
+import { formatearDia } from "@/lib/fechas";
 
 // Lee el CHANGELOG (una vez por proceso) y apunta las novedades como vistas en cada visita.
 export const dynamic = "force-dynamic";
@@ -48,7 +49,13 @@ export default async function Novedades() {
           <section key={e.version ?? "sin-publicar"} data-novedades={e.version ?? "sin-publicar"} className="novedades-version">
             <h2>
               {e.version ? `Versión ${e.version}` : "Aún sin versión"}
-              {e.nota ? <span className="meta"> · {e.nota}</span> : null}
+              {e.nota ? (
+                <span className="meta">
+                  {" "}
+                  ·{" "}
+                  {/^\d{4}-\d{2}-\d{2}$/.test(e.nota) ? <time dateTime={e.nota}>{formatearDia(e.nota, "fecha")}</time> : e.nota}
+                </span>
+              ) : null}
             </h2>
             {e.version === null ? (
               <p className="meta">Cambios que ya trae esta instalación y saldrán en la próxima versión publicada.</p>

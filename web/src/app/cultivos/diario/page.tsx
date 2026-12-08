@@ -13,6 +13,7 @@ import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/fi
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { nombreOleada } from "../../componentes/rendimiento-cultivo";
 import { cargarVista } from "@/lib/vista-activa";
+import { formatoFecha } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ export default async function DiarioDeTodos({
     .map((c) => ({ id: c.id, nombre: c.nombre }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const cultivoElegido = filtro.cultivo === null ? null : (cultivos.find((c) => c.id === filtro.cultivo) ?? null);
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium", timeStyle: "short" });
+  const fechaHora = formatoFecha("fechaHora", zona);
   const enlaceEtiqueta = (e: string) => `${RUTA}?${parametrosFiltro({ ...filtro, etiqueta: e })}`;
   const descripcion = [describirFiltro(filtro, TIPOS_ANOTACION), cultivoElegido ? `de «${cultivoElegido.nombre}»` : ""]
     .filter(Boolean)

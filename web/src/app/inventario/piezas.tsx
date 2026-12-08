@@ -11,6 +11,7 @@ import {
   type MovimientoConNombres,
   type TipoMovimiento,
 } from "@/lib/inventario";
+import { formatoFecha } from "@/lib/fechas";
 
 /** Prefijo de los parámetros de la tabla de movimientos (`?mov-orden=…`). */
 export const PREFIJO_MOVIMIENTOS = "mov";
@@ -33,7 +34,7 @@ export function TablaMovimientos({
   conInsumo?: boolean;
   url?: UrlTabla;
 }) {
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium", timeStyle: "short" });
+  const fecha = formatoFecha("fechaHora", zona);
   const columnas: ColumnaTabla<MovimientoConNombres>[] = [
     {
       id: "fecha",

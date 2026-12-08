@@ -25,6 +25,7 @@ import {
 import type { Vista } from "@/lib/vista";
 import { rutaPlaca } from "./piezas";
 import { Chip } from "@/app/componentes/chip";
+import { formatoFecha } from "@/lib/fechas";
 
 const VARIABLES: Record<VariableComparada, { nombre: string; unidad: string; decimales: number }> = {
   humedad: { nombre: "Humedad", unidad: "%", decimales: 1 },
@@ -119,8 +120,8 @@ function TablaComparacion({ c, propia }: { c: ComparacionCajas; propia: string }
 /** Bloque «Salud»: sensores, señal WiFi con reinicios y comparación con las otras cajas. */
 export function BloqueSalud({ salud, nombre, vista, zona }: { salud: SaludPlaca; nombre: string; vista: Vista; zona: string }) {
   const profundo = vista === "profundo";
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
+  const fecha = formatoFecha("fecha", zona);
+  const fechaHora = formatoFecha("fechaHora", zona);
   const { wifi, reinicios, sensores, bus } = salud;
   // Con menos de un día de margen sobre el inicio del periodo, el periodo está entero.
   const recortado = salud.primera_lectura !== null && salud.primera_lectura > salud.desde + 86_400;

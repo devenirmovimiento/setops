@@ -4,6 +4,8 @@
 import type { ReactNode } from "react";
 import Link from "./enlace";
 import type { DiaActividad, EntradaActividad, TipoActividad } from "@/lib/centro-actividad";
+import { fechaIso, formatoFecha } from "@/lib/fechas";
+import { Fecha } from "./fecha";
 
 /** Un icono por tipo, dibujado a mano como los de la barra (icono-nav.tsx). Decorativos: el nombre va al lado. */
 const TRAZOS: Record<TipoActividad, ReactNode> = {
@@ -127,12 +129,15 @@ export function IconoActividad({ tipo }: { tipo: TipoActividad }) {
 export function EntradaActividadFila({
   entrada,
   hora,
+  relativa,
   nueva = false,
   accion = null,
 }: {
   entrada: EntradaActividad;
   /** Cómo se escribe su hora: solo la hora en la lista por días, fecha y hora en «Lo último». */
   hora: Intl.DateTimeFormat;
+  /** Con ella, la hora sale relativa si es cercana («hace 3 h»), como en «Lo último». */
+  relativa?: { ahora: number; zona: string };
   nueva?: boolean;
   /** Algo que hacer con la entrada, al final de la fila («Marcar como visto» en «Lo último»). */
   accion?: ReactNode;
@@ -168,7 +173,11 @@ export function EntradaActividadFila({
           </span>
         ) : null}
       </span>
-      <time dateTime={new Date(e.ts * 1000).toISOString()}>{hora.format(new Date(e.ts * 1000))}</time>
+      {relativa ? (
+        <Fecha t={e.ts} ahora={relativa.ahora} zona={relativa.zona} />
+      ) : (
+        <time dateTime={fechaIso(e.ts)}>{hora.format(new Date(e.ts * 1000))}</time>
+      )}
       {accion ? <span className="accion-actividad">{accion}</span> : null}
     </li>
   );
@@ -178,17 +187,21 @@ export function EntradaActividadFila({
 export function ListaActividad({
   entradas,
   zona,
+  ahora,
   accion,
 }: {
   entradas: readonly EntradaActividad[];
   zona: string;
+  /** El momento de referencia (segundos Unix): con él, lo de las últimas horas sale «hace 3 h». */
+  ahora?: number;
   accion?: (e: EntradaActividad) => ReactNode;
 }) {
-  const hora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
+  const hora = formatoFecha("fechaHora", zona);
+  const relativa = ahora !== undefined ? { ahora, zona } : undefined;
   return (
     <ol className="lista-actividad lista-limpia compacta">
       {entradas.map((e) => (
-        <EntradaActividadFila key={e.clave} entrada={e} hora={hora} accion={accion?.(e)} />
+        <EntradaActividadFila key={e.clave} entrada={e} hora={hora} relativa={relativa} accion={accion?.(e)} />
       ))}
     </ol>
   );
@@ -196,7 +209,7 @@ export function ListaActividad({
 
 /** Entradas por días, cada día con su título (la lista de /actividad). */
 export function DiasActividad({ dias, zona, nuevas = false }: { dias: readonly DiaActividad[]; zona: string; nuevas?: boolean }) {
-  const hora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, timeStyle: "short" });
+  const hora = formatoFecha("hora", zona);
   return (
     <>
       {dias.map((d) => (

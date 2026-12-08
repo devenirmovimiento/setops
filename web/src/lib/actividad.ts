@@ -27,6 +27,7 @@ import { funcionDe } from "./api-estacion/composicion";
 import { IDS_ACTUADOR, esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "./api-estacion/tipos";
 import { duracion } from "./duracion";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import { formatearDia } from "./fechas";
 
 /** Las salidas que llevan agua: las únicas con caudal. */
 export const ATOMIZADORES = ["atomizador_a", "atomizador_b"] as const satisfies readonly IdActuador[];
@@ -467,7 +468,7 @@ export function variableQuePide(funcion: FuncionSalida | null): "hr" | "co2" | "
 /** Fecha corta de un día `AAAA-MM-DD`: «3 dic». */
 export function textoDia(dia: string): string {
   const [a, m, d] = dia.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d)).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
+  return formatearDia(dia, "corta");
 }
 
 /**

@@ -26,6 +26,7 @@ import { NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Aviso } from "@/app/componentes/aviso";
+import { formatoFecha } from "@/lib/fechas";
 
 // Calcula el informe en cada visita: la semana en curso cambia cada minuto.
 export const dynamic = "force-dynamic";
@@ -162,13 +163,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
   const futura = semana.clave > actual.clave;
   const informes = futura ? [] : informesSemana(semana, { zona, ahora_s });
   const enCurso = semana.clave === actual.clave;
-  const fechaHora = new Intl.DateTimeFormat("es-ES", {
-    timeZone: zona,
-    weekday: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const fechaHora = formatoFecha("diaSemanaHora", zona);
   const canales = motorAlertas().canales();
 
   return (

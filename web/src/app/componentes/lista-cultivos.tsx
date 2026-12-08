@@ -3,6 +3,7 @@ import { diasTranscurridos, gramos, type CultivoConTotales } from "@/lib/cultivo
 import type { FaseCultivo } from "@/lib/recetas";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Chip } from "@/app/componentes/chip";
+import { formatoFecha } from "@/lib/fechas";
 
 /** Insignia «en curso» o «cerrado» de un cultivo. */
 export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
@@ -82,7 +83,7 @@ export function ListaCultivos({
   titulo?: string;
   tabla?: TablaCultivos;
 }) {
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  const fecha = formatoFecha("fecha", zona);
   const duracion = (c: CultivoConTotales) => diasTranscurridos(c.inicio, c.fin ?? ahora_s, zona);
   const hayCerrados = cultivos.some((c) => c.fin !== null);
   const estaciones = [...new Map(cultivos.map((c) => [c.estacion_id, c.estacion_nombre]))].sort((a, b) => a[1].localeCompare(b[1], "es"));

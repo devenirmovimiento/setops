@@ -512,7 +512,7 @@ describe("las tres pantallas que usan la tabla", () => {
       const { eventos } = listarEventos(caja1, { porPagina: 5 }, db);
       const html = renderToStaticMarkup(createElement(ListaEventos, { eventos, zona: ZONA }));
       expect((html.match(/<tr[^>]*data-evento="/g) ?? []).length).toBe(5);
-      expect(html).toMatch(/<tr role="row"[^>]* data-evento="\d+" data-tipo="desconexion"><td role="cell"><time dateTime="2096-10-02T07:07:39\.000Z">2\/10\/96, 9:07:39<\/time><\/td><td role="cell"><span[^>]* data-tono="peligro">grave<\/span><\/td><td role="cell"><span[^>]*>Evento 59 de la caja 100%<\/span><\/td><\/tr>/i);
+      expect(html).toMatch(/<tr role="row"[^>]* data-evento="\d+" data-tipo="desconexion"><td role="cell"><time dateTime="2096-10-02T07:07:39\.000Z">2 oct 2096, 09:07:39<\/time><\/td><td role="cell"><span[^>]* data-tono="peligro">grave<\/span><\/td><td role="cell"><span[^>]*>Evento 59 de la caja 100%<\/span><\/td><\/tr>/i);
       expect(html).not.toMatch(/<form|<a |aria-label="Páginas de/);
     });
 

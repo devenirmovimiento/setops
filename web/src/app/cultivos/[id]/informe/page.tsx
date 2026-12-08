@@ -24,6 +24,7 @@ import { Chip } from "@/app/componentes/chip";
 import { Plegable } from "@/app/componentes/plegable";
 import { Aviso } from "@/app/componentes/aviso";
 import { CabeceraTarjeta } from "@/app/componentes/tarjeta";
+import { formatoFecha } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
 
@@ -59,8 +60,8 @@ export default async function InformeCultivo({ params }: Props) {
   const informe = informeCultivo(Number(id), ahora_s, zona);
   if (!informe) notFound();
   const { cultivo, rendimiento: r, clima } = informe;
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
+  const fecha = formatoFecha("fecha", zona);
+  const fechaHora = formatoFecha("fechaHora", zona);
   const dia = (t: number) => fecha.format(new Date(t * 1000));
   const vida = lineaDeVida(cultivo, ahora_s, zona);
   const comparado = [{ cultivo, duracion_dias: informe.duracion_dias, medias: informe.medias }];

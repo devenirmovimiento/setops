@@ -1,6 +1,7 @@
 import { ArbolGenealogia, AvisoContaminacionHermanos } from "@/app/componentes/genealogia";
 import { AHORA_S, ZONA } from "../datos";
 import { Pieza } from "../pieza";
+import { formatoFecha } from "@/lib/fechas";
 
 export function CatalogoGenealogia() {
   return (
@@ -38,7 +39,7 @@ export function CatalogoGenealogia() {
         hermanos={[
           { id: 5, nombre: "Gírgola lote 4", especie: "Pleurotus ostreatus", inicio: AHORA_S - 9 * 86_400, fin: null, estacion_nombre: "caja2", relacion: "inoculo", en_curso: true },
         ]}
-        fecha={new Intl.DateTimeFormat("es-ES", { timeZone: ZONA, dateStyle: "medium" })}
+        fecha={formatoFecha("fecha", ZONA)}
       />
       <h3>Aviso de un cultivo contaminado</h3>
       <AvisoContaminacionHermanos
@@ -50,7 +51,7 @@ export function CatalogoGenealogia() {
             { id: 7, nombre: "Gírgola lote 5", especie: "Pleurotus ostreatus", inicio: AHORA_S - 8 * 86_400, fin: null, estacion_nombre: "caja1", relacion: "inoculo", en_curso: true, con_tarea: true },
           ],
         }}
-        fecha={new Intl.DateTimeFormat("es-ES", { timeZone: ZONA, dateStyle: "medium", timeStyle: "short" })}
+        fecha={formatoFecha("fechaHora", ZONA)}
       />
       <h3>Sin origen ni descendencia</h3>
       <ArbolGenealogia
@@ -58,7 +59,7 @@ export function CatalogoGenealogia() {
         ascendencia={{ antepasados: [], lote: null }}
         descendencia={[]}
         hermanos={[]}
-        fecha={new Intl.DateTimeFormat("es-ES", { timeZone: ZONA, dateStyle: "medium" })}
+        fecha={formatoFecha("fecha", ZONA)}
       />
     </Pieza>
   );

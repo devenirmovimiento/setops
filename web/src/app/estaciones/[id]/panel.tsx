@@ -94,6 +94,7 @@ import { Chip } from "@/app/componentes/chip";
 import { Plegable } from "@/app/componentes/plegable";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { formatoFecha } from "@/lib/fechas";
 
 /** Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico». */
 /** Cuántas alertas resueltas lee «Registro», de la última resuelta hacia atrás. */
@@ -242,7 +243,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   };
   const loPide = pideToken(estacion);
   const fuera = fueraDeServicio(vivo.estado);
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
+  const fechaHora = formatoFecha("fechaHora", zona);
 
   // Las secciones que esta estación no tiene: las mismas condiciones con las que su
   // componente no pinta nada. `capacidades` null = aún sin leer (alta anterior).

@@ -106,6 +106,7 @@ import type { TonoChip } from "@/app/componentes/tono";
 import { Plegable } from "@/app/componentes/plegable";
 import { CabeceraTarjeta } from "@/app/componentes/tarjeta";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { formatoFecha } from "@/lib/fechas";
 
 const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoChip> = {
   pendiente: "aviso",
@@ -168,8 +169,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   const fotos = fotosDeCultivo(cultivo.id);
   const cosecha = rendimiento(cultivo.id, zona, undefined, ahora_s)!;
   const ultima = cosecha.oleadas.find((o) => o.oleada !== null && o.oleada === cosecha.ultima_oleada) ?? null;
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "short" });
+  const fecha = formatoFecha("fecha", zona);
+  const fechaHora = formatoFecha("fechaHora", zona);
   const enCurso = cultivo.fin === null;
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
   const programaciones = listarProgramaciones(cultivo.id);
