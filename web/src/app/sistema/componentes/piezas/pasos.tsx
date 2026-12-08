@@ -1,0 +1,23 @@
+import { BotonesPaso, PasosAsistente } from "@/app/componentes/pasos-asistente";
+import { PASOS_ASISTENTE } from "@/lib/asistente-cultivo";
+import { Pieza } from "../pieza";
+
+export function CatalogoPasos() {
+  return (
+    <Pieza
+      id="pasos"
+      origen={
+        <>
+          <code>PasosAsistente</code> y <code>BotonesPaso</code> (<code>pasos-asistente.tsx</code>): el asistente para
+          empezar un cultivo (<code>/cultivos/nuevo</code>). Los pasos hechos son enlaces para volver; cada botón envía el
+          formulario del paso con <code>name=&quot;paso&quot;</code>, así que funciona sin JavaScript.
+        </>
+      }
+    >
+      <PasosAsistente pasos={PASOS_ASISTENTE} actual="donde" enlace={() => "/sistema/componentes#pasos"} etiqueta="Pasos de ejemplo" />
+      <form action="/sistema/componentes" method="get" className="formulario-cultivo">
+        <BotonesPaso anterior={PASOS_ASISTENTE[1]} siguiente={PASOS_ASISTENTE[3]} />
+      </form>
+    </Pieza>
+  );
+}

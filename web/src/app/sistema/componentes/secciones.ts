@@ -1,20 +1,29 @@
-// Las secciones del catálogo de componentes (/sistema/componentes). Un componente compartido
-// nuevo se añade aquí y en la página; `tests/catalogo.test.ts` comprueba que las dos coinciden.
+// Las secciones del catálogo de componentes (/sistema/componentes). Cada una vive en su archivo,
+// `piezas/<id>.tsx`, y tiene su ancla (`/sistema/componentes#<id>`) y su propia dirección
+// (`/sistema/componentes/<id>`). Un componente compartido nuevo se añade a la sección que le toca
+// o en una nueva: aquí, en `piezas/<id>.tsx` y en `piezas/index.ts`. `tests/catalogo.test.ts`
+// comprueba que coinciden.
 
 /** Las secciones del catálogo, en su orden: el índice de arriba y los `id` de las anclas. */
 export const SECCIONES_CATALOGO = [
+  { id: "fundamentos", titulo: "Fundamentos: colores, letra, espacios, radios y sombras" },
   { id: "botones", titulo: "Botones" },
   { id: "insignias", titulo: "Insignias" },
   { id: "resultado", titulo: "MensajeResultado" },
   { id: "ayuda-y-estados", titulo: "Ayuda, Vacio, NoDisponible y AyudaTermino" },
   { id: "avisos", titulo: "Avisos y alertas" },
+  { id: "estado-estacion", titulo: "Estado de una estación" },
+  { id: "clima-cultivo", titulo: "Clima de un cultivo: medida, consigna y actuador" },
   { id: "seccion", titulo: "Seccion" },
   { id: "vistas", titulo: "Vistas: casillas y desplegable" },
   { id: "tarjetas", titulo: "Tarjetas" },
   { id: "tabla", titulo: "Tabla" },
   { id: "tabla-datos", titulo: "Tabla de datos" },
   { id: "campos", titulo: "Campos de formulario" },
+  { id: "seccion-consignas", titulo: "Cambiar consignas" },
+  { id: "formulario-tarea", titulo: "Formulario de tarea" },
   { id: "pestanas", titulo: "Pestañas" },
+  { id: "iconos", titulo: "Iconos de la barra lateral" },
   { id: "panel-derecho", titulo: "Panel derecho" },
   { id: "confirmacion", titulo: "Modal de confirmación" },
   { id: "aviso-temporal", titulo: "Aviso temporal" },

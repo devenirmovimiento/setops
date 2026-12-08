@@ -41,3 +41,168 @@
 .qr-catalogo {
   width: 8rem;
 }
+
+/* Fundamentos: cada muestra de color o de espacio lleva en línea solo a qué token apunta
+   (`--muestra: var(--musgo)`); la letra y los radios, un paso por regla, porque esas
+   propiedades solo admiten variables de su escala (tests/escalas.test.ts). */
+.dos-temas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--espacio-5);
+}
+
+/* Cada tema con su color-scheme: los light-dark() de variables.css se resuelven aquí dentro. */
+.tema-muestra {
+  background: var(--fondo);
+  color: var(--tinta);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: var(--espacio-4);
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.tema-muestra[data-tema-muestra="claro"] {
+  color-scheme: light;
+}
+
+.tema-muestra[data-tema-muestra="oscuro"] {
+  color-scheme: dark;
+}
+
+.muestras-color,
+.muestras-escala,
+.muestras-sombra {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.muestras-color li,
+.muestras-escala li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-4);
+}
+
+.muestra-color {
+  flex: none;
+  width: 2.5rem;
+  height: 1.75rem;
+  border-radius: var(--radio-pequeno);
+  border: 1px solid var(--borde);
+  background: var(--muestra);
+}
+
+.muestra-espacio {
+  display: inline-block;
+  height: 1rem;
+  width: var(--muestra);
+  background: var(--musgo);
+}
+
+.muestra-letra {
+  line-height: 1.2;
+}
+
+.muestra-letra[data-paso="letra-minima"] {
+  font-size: var(--letra-minima);
+}
+
+.muestra-letra[data-paso="letra-pequena"] {
+  font-size: var(--letra-pequena);
+}
+
+.muestra-letra[data-paso="letra-base"] {
+  font-size: var(--letra-base);
+}
+
+.muestra-letra[data-paso="letra-titulo"] {
+  font-size: var(--letra-titulo);
+}
+
+.muestra-letra[data-paso="letra-grande"] {
+  font-size: var(--letra-grande);
+}
+
+.muestra-letra[data-paso="letra-pared-texto"] {
+  font-size: var(--letra-pared-texto);
+}
+
+.muestra-letra[data-paso="letra-pared-titulo"] {
+  font-size: var(--letra-pared-titulo);
+}
+
+.muestra-letra[data-paso="letra-pared-cifra"] {
+  font-size: var(--letra-pared-cifra);
+}
+
+.muestra-radio {
+  display: inline-block;
+  width: 4rem;
+  height: 2.5rem;
+  background: var(--musgo-claro);
+  border: 1px solid var(--musgo);
+}
+
+.muestra-radio[data-paso="radio-pequeno"] {
+  border-radius: var(--radio-pequeno);
+}
+
+.muestra-radio[data-paso="radio"] {
+  border-radius: var(--radio);
+}
+
+.muestra-radio[data-paso="radio-pildora"] {
+  border-radius: var(--radio-pildora);
+}
+
+/* Las sombras que hay hoy, con los mismos valores que en sus hojas. */
+.muestra-sombra {
+  display: grid;
+  gap: var(--espacio-1);
+  background: var(--papel);
+  border-radius: var(--radio);
+  padding: var(--espacio-4);
+}
+
+.muestra-sombra[data-paso="baja"] {
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 14%, transparent);
+}
+
+.muestra-sombra[data-paso="media"] {
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 18%, transparent);
+}
+
+.muestra-sombra[data-paso="alta"] {
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 24%, transparent);
+}
+
+.muestras-otros {
+  margin: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.muestras-otros dd {
+  margin: 0;
+}
+
+/* IconoNav: todos los iconos de la barra lateral, cada uno con su clave. */
+.muestras-iconos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--espacio-4);
+}
+
+.muestras-iconos li {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}

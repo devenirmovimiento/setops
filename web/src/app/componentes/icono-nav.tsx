@@ -102,6 +102,9 @@ const TRAZOS: Record<string, ReactNode> = {
   ),
 };
 
+/** Las claves de todos los iconos, en su orden (el catálogo los enseña todos). */
+export const ICONOS_NAV = Object.keys(TRAZOS);
+
 /** La clave del icono de una entrada: su `id`, sin el número de la estación. */
 export function iconoDe(idEntrada: string): keyof typeof TRAZOS {
   const clave = idEntrada.replace(/-\d+$/, "");

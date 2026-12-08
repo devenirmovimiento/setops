@@ -611,6 +611,6 @@ describe("en pantalla", () => {
   it("el aviso temporal está en el catálogo de componentes", async () => {
     const { SECCIONES_CATALOGO } = await import("@/app/sistema/componentes/secciones");
     expect(SECCIONES_CATALOGO.map((s) => s.id)).toContain("aviso-temporal");
-    expect(fuente("app/sistema/componentes/page.tsx")).toContain("<EjemploAvisoTemporal />");
+    expect(fuente("app/sistema/componentes/piezas/aviso-temporal.tsx")).toContain("<EjemploAvisoTemporal />");
   });
 });

@@ -1,12 +1,13 @@
 "use client";
 
-// Los ejemplos del catálogo que necesitan estado en el navegador: el modal de confirmación,
+// Los ejemplos del catálogo que necesitan estado en el navegador: el modal de confirmación
+// (con `useConfirmacion()` y con `DialogoConfirmar` a pelo),
 // el aviso temporal y la paleta de búsqueda.
 
 import { useState } from "react";
 import { AvisoTemporal, RegionAvisos } from "@/app/componentes/aviso-temporal";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
-import { useConfirmacion } from "@/app/componentes/dialogo-confirmar";
+import { DialogoConfirmar, useConfirmacion } from "@/app/componentes/dialogo-confirmar";
 import { DialogoPaleta } from "@/app/componentes/paleta";
 import { accionDeEjemplo } from "./acciones";
 
@@ -46,6 +47,39 @@ export function EjemploConfirmacion() {
         {respuesta}
       </p>
       {dialogo}
+    </>
+  );
+}
+
+/** `DialogoConfirmar` a pelo: quien lo usa lleva su propio estado de abierto. */
+export function EjemploDialogoConfirmar() {
+  const [abierto, setAbierto] = useState(false);
+  const [respuesta, setRespuesta] = useState<string | null>(null);
+  const cerrar = (texto: string) => {
+    setAbierto(false);
+    setRespuesta(texto);
+  };
+  return (
+    <>
+      <div className="fila">
+        <button type="button" className="secundario" onClick={() => setAbierto(true)} data-ejemplo-dialogo>
+          Abrir DialogoConfirmar
+        </button>
+      </div>
+      <p className="meta" role="status" data-ejemplo-respuesta-dialogo>
+        {respuesta}
+      </p>
+      {abierto ? (
+        <DialogoConfirmar
+          titulo="¿Quitar la anotación de ejemplo?"
+          confirmar="Sí, quitar"
+          peligro
+          alConfirmar={() => cerrar("Se confirmó.")}
+          alCancelar={() => cerrar("Se canceló.")}
+        >
+          <p>Es un ejemplo: no se quita nada.</p>
+        </DialogoConfirmar>
+      ) : null}
     </>
   );
 }

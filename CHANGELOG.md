@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **Catálogo de componentes por secciones, con «Fundamentos».** Cada sección de
+  `/sistema/componentes` vive en su archivo y tiene su propia dirección
+  (`/sistema/componentes/<id>`). Nueva sección «Fundamentos» con todos los colores en claro y
+  oscuro, la escala de letra, los espacios, los radios y las sombras, y nuevos ejemplos con
+  datos fijos de la tarjeta de estado de una estación, avisos y alertas activas, insignias de
+  conexión, cultivo y fuera de servicio, el clima de un cultivo, «Cambiar consignas», el
+  formulario de tarea, los iconos de la barra, el modal de confirmación, el conmutador y las
+  opciones de impresión de etiquetas. Las páginas no cambian.
 - **Nada desborda en horizontal en el móvil.** A 390 px la portada de promoción se pintaba a
   801 px (el bloque de las órdenes para instalar no se desplazaba dentro), Mantenimiento de una
   estación a 489 px (el desplegable «Descontar del inventario» ensanchaba la tarjeta) y el panel
