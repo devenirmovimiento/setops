@@ -16,6 +16,7 @@ import { Vacio } from "./compartidos";
 import { BotonHecha, FormularioTarea } from "./formulario-tarea";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Boton } from "@/app/componentes/boton";
+import { Plegable } from "./plegable";
 
 const fechaHecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
 
@@ -38,7 +39,7 @@ export function ListaTareas({
   conAncla?: boolean;
 }) {
   return (
-    <ul className="lista-tareas" data-tareas={tareas.length}>
+    <ul className="lista-tareas lista-limpia pila" data-tareas={tareas.length}>
       {tareas.map((t) => {
         const hecha = t.hecha_en !== null;
         const cuando = hecha ? "hecha" : urgencia(t, ahora_s, zona);
@@ -48,7 +49,7 @@ export function ListaTareas({
               <input type="hidden" name="id" value={t.id} />
               <BotonHecha titulo={t.titulo} hecha={hecha} />
             </form>
-            <div className="tarea-cuerpo">
+            <div className="tarea-cuerpo pila hueco-1">
               <p className="tarea-titulo" data-tarea-titulo>{t.titulo}</p>
               {t.detalle ? <p className="meta tarea-detalle" data-tarea-detalle>{t.detalle}</p> : null}
               <p className="meta tarea-datos">
@@ -84,9 +85,9 @@ export function ListaTareas({
               ) : null}
               {!compacta && !hecha && t.insumo_id !== null ? (
                 // Hacer la tarea de compra de un insumo ofrece apuntar lo comprado a la vez.
-                <form action={completarConEntrada} className="tarea-mantenimiento tarea-compra" data-compra-insumo={t.insumo_id}>
+                <form action={completarConEntrada} className="tarea-mantenimiento tarea-compra fila" data-compra-insumo={t.insumo_id}>
                   <input type="hidden" name="id" value={t.id} />
-                  <span className="con-unidad">
+                  <span className="con-unidad fila fila-continua">
                     <input
                       name="cantidad"
                       inputMode="decimal"
@@ -244,10 +245,9 @@ export function BloqueTareas({
   return (
     <>
       {tareas.length === 0 ? <Vacio>{vacio}</Vacio> : <ListaTareas tareas={tareas} ahora_s={ahora_s} zona={zona} conVinculo={false} />}
-      <details className="nueva-tarea">
-        <summary>Apuntar una tarea</summary>
+      <Plegable resumen="Apuntar una tarea">
         <FormularioTarea tipo={tipo} cultivoId={cultivoId} estacionId={estacionId} />
-      </details>
+      </Plegable>
       <p className="meta">
         <Link href="/tareas">Todas las tareas</Link>
       </p>

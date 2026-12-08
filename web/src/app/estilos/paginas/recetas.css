@@ -13,10 +13,6 @@
   gap: var(--espacio-2);
 }
 
-.recetas .tarjeta h3 {
-  margin: 0;
-}
-
 /* Las tareas plantilla de una fase: bajo la fase en la ficha y, en el formulario, plegadas
    dentro de su fase, una fila por tarea (título ancho; tipo, día y repetición estrechos). */
 /* Las salidas de cada fase de una receta con ramas. */
@@ -29,11 +25,6 @@
 
 .tareas-fase {
   margin-top: var(--espacio-4);
-}
-
-.tareas-fase > summary {
-  cursor: pointer;
-  font-weight: var(--peso-medio);
 }
 
 .tareas-fase > .ayuda {
@@ -49,13 +40,6 @@
    por transición (fases y condición estrechas; la palabra y el nombre de la rama, más anchos). */
 .transiciones-receta {
   margin-top: var(--espacio-5);
-}
-
-.transiciones-receta > summary,
-.formulario-alternativo > summary,
-.vista-previa > summary {
-  cursor: pointer;
-  font-weight: var(--peso-medio);
 }
 
 .transiciones-receta > .ayuda {
@@ -106,13 +90,6 @@
 
 .barra-editor {
   flex-wrap: wrap;
-}
-
-.aviso-union {
-  margin: 0;
-  padding: var(--espacio-3) var(--espacio-4);
-  background: var(--acento-fondo);
-  border-radius: var(--radio-pequeno);
 }
 
 .nodo-editor {
@@ -202,8 +179,6 @@
 /* «Especies y recetas»: la ficha de cada especie (recetas/ficha-especie.tsx), con sus recetas
    debajo, dentro de su sección plegada; el índice de arriba y la explicación plegada del final. */
 .ficha-de-especie {
-  display: grid;
-  gap: var(--espacio-3);
   max-width: var(--ancho-lectura);
 }
 
@@ -219,33 +194,12 @@
   margin-top: var(--espacio-6);
 }
 
-.como-funcionan-recetas > summary {
-  cursor: pointer;
-  font-weight: var(--peso-medio);
-}
-
-.como-funcionan-recetas > .aviso-valores {
-  margin: var(--espacio-4) 0;
-}
-
-.aviso-valores,
-.aviso-fresca {
-  margin: 0;
-  max-width: var(--ancho-lectura);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-4);
+/* Los avisos de una ficha de especie y de «Cómo funciona una receta», en letra pequeña. */
+.aviso-valores {
   font-size: var(--letra-pequena);
 }
 
-.aviso-valores {
-  background: var(--acento-fondo);
-}
-
-.aviso-fresca {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-}
-
+.plegable > .aviso-valores,
 section > .aviso-valores {
   margin: var(--espacio-4) 0;
 }
@@ -265,8 +219,6 @@ section > .aviso-valores {
 
 .ficha-especie {
   margin: 0;
-  display: grid;
-  gap: var(--espacio-3);
 }
 
 .ficha-especie dt {

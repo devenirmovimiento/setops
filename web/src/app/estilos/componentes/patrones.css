@@ -110,17 +110,6 @@
   background: repeating-linear-gradient(135deg, var(--borde-sutil) 0 2px, var(--superficie-papel) 2px 5px);
 }
 
-.leyenda-calor {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-2) var(--espacio-5);
-  margin: var(--espacio-3) 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--texto-secundario);
-  font-size: var(--letra-pequena);
-}
-
 .muestra-calor {
   display: inline-block;
   width: 1.4rem;

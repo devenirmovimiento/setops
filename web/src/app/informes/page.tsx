@@ -25,6 +25,7 @@ import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
+import { Aviso } from "@/app/componentes/aviso";
 
 // Calcula el informe en cada visita: la semana en curso cambia cada minuto.
 export const dynamic = "force-dynamic";
@@ -180,9 +181,9 @@ export default async function Informes({ searchParams }: { searchParams: Promise
           {enCurso ? " Aún no ha terminado: cuenta lo que va de ella." : ""}
         </p>
         {invalida ? (
-          <p className="advertencia" role="status">
+          <Aviso tono="aviso" como="p" role="status">
             «{pedida}» no es una semana (se escribe AAAA-Www, p. ej. {actual.clave}): se muestra la última completa.
-          </p>
+          </Aviso>
         ) : null}
         <nav className="paginacion" aria-label="Semanas">
           <Link href={rutaInforme(anterior.clave)} rel="prev">

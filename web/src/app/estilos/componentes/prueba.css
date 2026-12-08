@@ -6,21 +6,10 @@
 }
 
 .formulario-prueba {
-  display: grid;
-  gap: var(--espacio-3);
   min-width: 0;
 }
 
 .formulario-prueba .campo {
-  max-width: var(--ancho-lectura);
-}
-
-.aviso-prueba {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-left: var(--grosor-marca) solid var(--aviso-borde);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-4);
   max-width: var(--ancho-lectura);
 }
 

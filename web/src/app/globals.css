@@ -39,6 +39,7 @@
    4. Componentes. Piezas que se repiten entre páginas: tarjetas, avisos, medidas, botones,
    gráficas, tablas y formularios.
    ========================================================================== */
+@import "./estilos/componentes/utilidades.css" layer(componentes);
 @import "./estilos/componentes/mensajes.css" layer(componentes);
 @import "./estilos/componentes/esqueleto.css" layer(componentes);
 @import "./estilos/componentes/tarjetas.css" layer(componentes);
@@ -73,7 +74,7 @@
 @import "./estilos/componentes/acciones-rapidas.css" layer(componentes);
 @import "./estilos/componentes/ayuda.css" layer(componentes);
 @import "./estilos/componentes/composicion.css" layer(componentes);
-@import "./estilos/componentes/seccion-plegable.css" layer(componentes);
+@import "./estilos/componentes/plegables.css" layer(componentes);
 @import "./estilos/componentes/demo.css" layer(componentes);
 @import "./estilos/componentes/vistas.css" layer(componentes);
 

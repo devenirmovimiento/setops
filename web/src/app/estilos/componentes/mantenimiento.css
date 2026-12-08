@@ -15,12 +15,7 @@
   margin: 0;
 }
 
-.mantenimientos .vencido {
-  border-color: var(--aviso-borde);
-  border-left-width: var(--grosor-marca);
-}
-
-.mantenimientos .vencido strong {
+.mantenimientos .tarjeta-aviso strong {
   color: var(--aviso);
 }
 
@@ -36,15 +31,6 @@
 /* La nota y «Hecho hoy» caben juntas en la tarjeta: la nota no pide su ancho de fila. */
 .formulario-mantenimiento .fila > input {
   min-width: 0;
-}
-
-.aviso-nombre {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-left: var(--grosor-marca) solid var(--aviso-borde);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-4);
-  margin: 0;
 }
 
 /* «Crear tarea» de un aviso vencido (seccion-mantenimiento.tsx): en la línea del aviso. */

@@ -25,6 +25,7 @@ import { TablaDatos, type ColumnaTabla } from "../componentes/tabla";
 import { retirar } from "./acciones";
 import { Existencias, PREFIJO_MOVIMIENTOS, TablaMovimientos } from "./piezas";
 import { cargarVista } from "@/lib/vista-activa";
+import { Plegable } from "@/app/componentes/plegable";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inventario" };
@@ -163,7 +164,7 @@ export default async function Inventario({
         <Seccion
           id="compra"
           titulo={`Lista de la compra (${compra.length})`}
-          className="inventario-compra"
+          className="inventario-compra pila hueco-4"
           data-lista-compra={compra.length}
           acciones={
             compra.length > 0 ? (
@@ -206,7 +207,7 @@ export default async function Inventario({
         </Seccion>
 
         {todos.length > 0 ? (
-          <Seccion id="apuntar" titulo="Apuntar un movimiento" className="inventario-apuntar">
+          <Seccion id="apuntar" titulo="Apuntar un movimiento" className="inventario-apuntar pila hueco-4">
             <FormularioMovimiento
               insumos={todos.map((i) => ({ id: i.id, nombre: i.nombre, unidad: i.unidad, existencias: i.existencias }))}
             />
@@ -217,7 +218,7 @@ export default async function Inventario({
       <Seccion
         id="insumos"
         titulo="Insumos"
-        className="inventario-insumos"
+        className="inventario-insumos pila hueco-4"
         ayuda={
           <Ayuda>
             Las existencias salen de las entradas, las salidas y los ajustes apuntados; para corregirlas, un ajuste con lo que
@@ -267,7 +268,7 @@ export default async function Inventario({
         <Seccion
           id="equipo"
           titulo="Equipo de las cajas"
-          className="inventario-insumos"
+          className="inventario-insumos pila hueco-4"
           ayuda={
             <Ayuda>
               Lo que monta cada caja, al día solo: la placa, los sensores y las piezas de su composición. «En uso» se
@@ -295,10 +296,7 @@ export default async function Inventario({
       ) : null}
 
       {sugeridos.length > 0 ? (
-        <details id="sugeridos" className="inventario-sugeridos" open={insumos.length === 0}>
-          <summary>
-            {insumos.length === 0 ? "Empezar con la lista sugerida" : `Lista sugerida (${sugeridos.length} que no tienes)`}
-          </summary>
+        <Plegable id="sugeridos" className="inventario-sugeridos" abierto={insumos.length === 0} resumen={insumos.length === 0 ? "Empezar con la lista sugerida" : `Lista sugerida (${sugeridos.length} que no tienes)`}>
           <Ayuda>
             Lo que suele hacer falta. Marca lo que uses, apunta cuánto hay y ajusta el mínimo; luego se edita cada uno en su
             ficha.
@@ -313,18 +311,14 @@ export default async function Inventario({
               indice: INSUMOS_SUGERIDOS.indexOf(s),
             }))}
           />
-        </details>
+        </Plegable>
       ) : null}
 
-      <details id="nuevo" className="inventario-nuevo" open={insumos.length === 0 && sugeridos.length === 0}>
-        <summary>Dar de alta un insumo</summary>
+      <Plegable id="nuevo" className="inventario-nuevo" abierto={insumos.length === 0 && sugeridos.length === 0} resumen="Dar de alta un insumo">
         <FormularioInsumo />
-      </details>
+      </Plegable>
 
-      <details id="movimientos" className="inventario-movimientos" open={movimientosAbiertos || undefined}>
-        <summary>
-          {movimientos.length === MAXIMO_MOVIMIENTOS ? `Movimientos (los últimos ${movimientos.length})` : `Movimientos (${movimientos.length})`}
-        </summary>
+      <Plegable id="movimientos" className="inventario-movimientos" abierto={movimientosAbiertos || undefined} resumen={movimientos.length === MAXIMO_MOVIMIENTOS ? `Movimientos (los últimos ${movimientos.length})` : `Movimientos (${movimientos.length})`}>
         <TablaMovimientos movimientos={movimientos} zona={zona} url={{ ruta: "/inventario", parametros, ancla: "movimientos" }} />
         <p className="meta">
           Exportar a CSV: <a href="/inventario/insumos.csv" download>insumos</a> ·{" "}
@@ -332,15 +326,14 @@ export default async function Inventario({
             movimientos
           </a>
         </p>
-      </details>
+      </Plegable>
 
       {retirados.length > 0 ? (
-        <details id="retirados" className="inventario-retirados">
-          <summary>{`Retirados (${retirados.length})`}</summary>
+        <Plegable id="retirados" className="inventario-retirados" resumen={`Retirados (${retirados.length})`}>
           <Ayuda>Ya no se usan: no salen en la lista ni en el alta de los cultivos, y sus movimientos se conservan.</Ayuda>
-          <ul className="lista-retirados">
+          <ul className="lista-retirados lista-limpia pila">
             {retirados.map((i) => (
-              <li key={i.id} data-retirado={i.id}>
+              <li key={i.id} className="fila" data-retirado={i.id}>
                 <Link href={`/inventario/${i.id}`}>{i.nombre}</Link>
                 <span className="meta"> · quedan {textoCantidad(i.existencias, i.unidad)}</span>
                 <form action={retirar}>
@@ -353,7 +346,7 @@ export default async function Inventario({
               </li>
             ))}
           </ul>
-        </details>
+        </Plegable>
       ) : null}
     </>
   );

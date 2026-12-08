@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { cambiarServicio, type EstadoAccionServicio } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
+import { Aviso } from "./aviso";
 
 /**
  * Interruptor «En servicio / Fuera de servicio» (`PUT /api/servicio`). En dos pasos: el
@@ -20,19 +21,36 @@ export function FormularioServicio({ estacionId, fuera }: { estacionId: number; 
         setConfirmando(false);
         accion(datos);
       }}
-      className="formulario-servicio"
+      className="formulario-servicio pila"
       data-servicio={fuera ? "fuera" : "en-servicio"}
     >
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="fuera" value={fuera ? "0" : "1"} />
-      <p className={fuera ? "estado-servicio fuera" : "estado-servicio"} data-estado-servicio>
-        Estado: <strong>{fuera ? "Fuera de servicio" : "En servicio"}</strong>
-        {fuera
-          ? " · no nebuliza, no ventila y no calienta; los sensores siguen midiendo."
-          : " · regula con sus consignas."}
-      </p>
+      {fuera ? (
+        <Aviso tono="aviso" como="p" data-estado-servicio>
+          Estado: <strong>Fuera de servicio</strong> · no nebuliza, no ventila y no calienta; los sensores siguen midiendo.
+        </Aviso>
+      ) : (
+        <p data-estado-servicio>
+          Estado: <strong>En servicio</strong> · regula con sus consignas.
+        </p>
+      )}
       {confirmando ? (
-        <div className="confirmacion" role="group" aria-labelledby="servicio-confirmar">
+        <Aviso
+          tono="aviso"
+          role="group"
+          aria-labelledby="servicio-confirmar"
+          acciones={
+            <>
+              <Boton type="submit" disabled={enviando} data-confirmar-servicio>
+                {fuera ? "Sí, poner en servicio" : "Sí, poner fuera de servicio"}
+              </Boton>
+              <Boton type="button" variante="secundario" onClick={() => setConfirmando(false)}>
+                Cancelar
+              </Boton>
+            </>
+          }
+        >
           <p id="servicio-confirmar">
             {fuera ? (
               <>
@@ -48,15 +66,7 @@ export function FormularioServicio({ estacionId, fuera }: { estacionId: number; 
               </>
             )}
           </p>
-          <div className="fila">
-            <Boton type="submit" disabled={enviando} data-confirmar-servicio>
-              {fuera ? "Sí, poner en servicio" : "Sí, poner fuera de servicio"}
-            </Boton>
-            <Boton type="button" variante="secundario" onClick={() => setConfirmando(false)}>
-              Cancelar
-            </Boton>
-          </div>
-        </div>
+        </Aviso>
       ) : (
         <div className="fila">
           <Boton

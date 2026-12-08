@@ -17,6 +17,7 @@ import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica } from "./minigrafica";
 import { AyudaTermino } from "./ayuda-termino";
+import { Aviso } from "./aviso";
 
 /**
  * Frase del último reinicio para la tarjeta, o `null` si no hay nada que contar: el
@@ -218,17 +219,17 @@ export function ListaSalidas({
   return (
     <>
       {fueraDeServicio(estado) ? (
-        <p className="nota-pausa nota-servicio" data-servicio="fuera">
+        <Aviso tono="aviso" como="p" className="nota-pausa" data-servicio="fuera">
           <strong>Fuera de servicio:</strong> la caja no regula nada (atomizadores, ventilador y calentador apagados)
           hasta que la reactives. Los sensores siguen midiendo.
-        </p>
+        </Aviso>
       ) : null}
       {estado.pausa?.activa ? (
-        <p className="nota-pausa">
+        <Aviso tono="aviso" como="p" className="nota-pausa">
           {`En pausa de mantenimiento: ${conLuz ? "todo apagado salvo la luz, que sigue su horario" : "todo apagado"}, vuelve a regular en unos ${duracion(estado.pausa.restante_s)}.`}
-        </p>
+        </Aviso>
       ) : null}
-      <ul className="actuadores" data-actuadores>
+      <ul className="actuadores lista-limpia pila hueco-2" data-actuadores>
         {Object.entries(estado.actuadores).map(([id, a]) => (
           <Salida key={id} id={id} a={a} contexto={contexto} />
         ))}

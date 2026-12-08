@@ -14,6 +14,7 @@ import type { VariableClima } from "@/lib/estadisticas";
 import { escalaY, tramos } from "@/lib/grafica";
 import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "./clima-cultivo";
 import { dias, porcentaje } from "./lista-cultivos";
+import { Plegable } from "./plegable";
 
 /** Trazo de la línea de cada cultivo, por su posición; el dibujo va en globals.css. */
 export const TRAZOS = ["continua", "discontinua", "punteada", "de raya y punto"] as const;
@@ -258,8 +259,7 @@ export function GraficaComparar({
         ))}
       </ul>
       {diasTabla.length ? (
-        <details className="tabla-grafica">
-          <summary>Ver los datos en una tabla (media de cada día)</summary>
+        <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla (media de cada día)">
           <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={`Tabla de ${titulo}`}>
             <table>
               <caption>
@@ -287,7 +287,7 @@ export function GraficaComparar({
               </tbody>
             </table>
           </div>
-        </details>
+        </Plegable>
       ) : null}
     </figure>
   );

@@ -10,11 +10,13 @@ import { CatalogoInsignias } from "./insignias";
 import { CatalogoResultado } from "./resultado";
 import { CatalogoAyudaYEstados } from "./ayuda-y-estados";
 import { CatalogoAvisos } from "./avisos";
+import { CatalogoPlegables } from "./plegables";
 import { CatalogoEstadoEstacion } from "./estado-estacion";
 import { CatalogoClimaCultivo } from "./clima-cultivo";
 import { CatalogoSeccion } from "./seccion";
 import { CatalogoVistas } from "./vistas";
 import { CatalogoTarjetas } from "./tarjetas";
+import { CatalogoComposicion } from "./composicion";
 import { CatalogoTabla } from "./tabla";
 import { CatalogoTablaDatos } from "./tabla-datos";
 import { CatalogoCampos } from "./campos";
@@ -53,11 +55,13 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   resultado: CatalogoResultado,
   "ayuda-y-estados": CatalogoAyudaYEstados,
   avisos: CatalogoAvisos,
+  plegables: CatalogoPlegables,
   "estado-estacion": CatalogoEstadoEstacion,
   "clima-cultivo": CatalogoClimaCultivo,
   seccion: CatalogoSeccion,
   vistas: CatalogoVistas,
   tarjetas: CatalogoTarjetas,
+  composicion: CatalogoComposicion,
   tabla: CatalogoTabla,
   "tabla-datos": CatalogoTablaDatos,
   campos: CatalogoCampos,

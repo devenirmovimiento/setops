@@ -643,15 +643,33 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 
 | Componente | Clase | Para qué |
 |---|---|---|
-| `MensajeResultado` | `.region-resultado`, `.resultado-bien` / `.resultado-mal` | El resultado de una acción (lo que devuelve un `useActionState`). Es una región `role="status"` que está siempre en la página, vacía hasta que llega algo, así que el lector de pantalla lo anuncia al llegar. Lleva la lista de errores si la hay, no enseña el resultado anterior mientras se envía y, con `esperando`, dice lo que pasa mientras tanto. |
+| `MensajeResultado` | `.region-resultado` y dentro un `Aviso` (`exito` o `peligro`) | El resultado de una acción (lo que devuelve un `useActionState`). Es una región `role="status"` que está siempre en la página, vacía hasta que llega algo, así que el lector de pantalla lo anuncia al llegar. Lleva la lista de errores si la hay, no enseña el resultado anterior mientras se envía y, con `esperando`, dice lo que pasa mientras tanto. |
 | `Ayuda` | `.ayuda-seccion` | Qué es una sección y para qué sirve. Con `larga` y `vista="diario"` (la subsección del día a día), no sale. La ayuda de un campo es la de `Campo`. |
 | `Vacio` | `.vacio` (recuadro discontinuo), `.vacio-completo` | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… Con `motivo` dice si no hay nada **todavía** (por defecto) o nada **con este filtro** (`data-vacio="filtro"`, con el botón para quitarlo); lo que **no se puede ahora** no es un `Vacio`, es `NoDisponible`. En una pantalla o un bloque principal lleva además `para` (para qué sirve) y `accion` (la primera acción, un `BotonEnlace`): entonces es un bloque con los tres, en ese orden. |
 | `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
 | `AyudaTermino` (`ayuda-termino.tsx`) | `.termino-ayuda`, `.boton-ayuda`, `.ayuda-desplegada` | El «?» junto a un término o un control (VPD, banda, «manda en la caja», oleada…): un botón que despliega la definición breve del glosario y «Más en el glosario». Ver «Ayuda, glosario y novedades». |
-| `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título, la ayuda (su **explicación**) debajo y su contenido (sus **datos**). Obedece a la vista de la página («Vistas»): con su `id` (o su `clave`) se puede ocultar entera, o solo sus datos o su explicación, y en «Editar vista» pinta sus casillas. Toda sección con título de la web es una `Seccion`: no se escribe `<section><h2>` a mano. Además: `ayudaAbajo` (la leyenda de unas gráficas, debajo de los datos), `tituloSoloLector` (una introducción o un bloque sin título a la vista: en «Editar vista» el título se ve), `idTitulo` y `claseCabeza` (la fila del título de una tarjeta, `tarjeta-cabecera`). En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
+| `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título, la ayuda (su **explicación**) debajo y su contenido (sus **datos**). Obedece a la vista de la página («Vistas»): con su `id` (o su `clave`) se puede ocultar entera, o solo sus datos o su explicación, y en «Editar vista» pinta sus casillas. Toda sección con título de la web es una `Seccion`: no se escribe `<section><h2>` a mano. Además: `ayudaAbajo` (la leyenda de unas gráficas, debajo de los datos), `tituloSoloLector` (una introducción o un bloque sin título a la vista: en «Editar vista» el título se ve), `idTitulo`, `cabeza="tarjeta"` (el título en la cabecera de una tarjeta, `CabeceraTarjeta`) y `enTarjeta` (la sección entera es una `Tarjeta`). En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
 | `Boton`, `BotonEnlace`, `clasesBoton` (`boton.tsx`) | `.boton` + `primario` / `secundario` / `discreto` / `peligro` / `plano`, y `pequeno` | Todo botón. `Boton` es un `<button>` (sin `type`, el del HTML: `submit` en un formulario); `BotonEnlace`, un enlace con el mismo aspecto (el `Enlace` de la web, o `nativo` para descargas, CSV, la API o fuera de la web; `deshabilitado` lo deja sin `href`). Con la misma `variante` y `tamano`, un `<button>` y un `<a>` miden lo mismo. `icono` va delante del texto; `ocupado` pone `aria-busy` y lo desactiva. `plano` es para el que pinta su propio componente (la «?» de la ayuda, la casilla de una tarea, un nodo del editor de recetas), que pone su hover. `clasesBoton` es para cuando el elemento lo pinta otro (la etiqueta de un selector de archivos). No se escribe `<button>` ni `className="boton…"` a mano: lo comprueba `tests/primitivas-boton-campo.test.ts`. |
 | `Campo`, `CampoCasilla`, `GrupoOpciones`, `Opcion` (`campo.tsx`) | `.campo`, `.con-unidad`, `.casilla`, `.grupo-opciones` | Todo campo de formulario. El control va como hijo, tal cual; el campo pinta la etiqueta, la `unidad`, la `ayuda` y el `error`, y le pone al control el `id`, `aria-describedby` (lo que ya traía, el error y la ayuda) y, con error, `aria-invalid`. `estado="cambiado"` marca lo que aún no se ha enviado; `obligatorio` pone `required` y un asterisco fuera del nombre accesible; `accion`, un botón en la misma línea; `trasEtiqueta`, la «?» de un término; `extra`, lo que va al final; `etiquetaComo="texto"`, para un control que no se etiqueta con `for`. `CampoCasilla` es una casilla con su texto al lado y `GrupoOpciones` un `<fieldset>` de radios (`radios`: un `radiogroup`) o casillas, cada una en una `Opcion`. No se escribe `className="campo"` a mano (mismo test). |
-| `Insignia` | `.insignia`, `.insignia-bien` / `-aviso` / `-grave` / `-neutro` | Un estado en una píldora, siempre con texto además del color: la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». |
+| `Aviso`, `ListaAvisos`, `IconoTono` (`aviso.tsx`) | `.aviso`, `.aviso-info` / `-exito` / `-aviso` / `-peligro`, `.aviso-en-linea`; `.avisos` (la lista) | Todo aviso, resultado o advertencia. Cuatro tonos (`tono`: `info`, `exito`, `aviso`, `peligro`) que se leen por el icono, el fondo y el borde completo, nunca por un borde lateral solo. Dos formas: en línea (`enLinea`: icono y frase) y bloque (con `titulo` y `acciones`). `como` elige el elemento (`div`, `p`, `li`, `section`, `aside`), `role` lo anuncia (`alert`, `status`, `note`) e `icono={false}` lo quita. `ListaAvisos` es la `<ul>` con su `aria-label` para varios. El tono va en `data-tono`. |
+| `Chip` (`chip.tsx`) | `.chip`, `.chip-info` / `-exito` / `-aviso` / `-peligro` / `-neutro` | Un estado en una píldora, siempre con texto además del color, con el mismo vocabulario de tonos que `Aviso` más `neutro` (el tipo es `TonoChip`, en `tono.ts`). Lo envuelven la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». El tono va en `data-tono`. |
+| `Tarjeta`, `CabeceraTarjeta` (`tarjeta.tsx`) | `.tarjeta`, `.tarjeta-cabecera`, `.tarjeta-acciones`, `.tarjeta-pie`; `.tarjeta-enlace`, `-caducada`, `-destacada`, `-aviso` | La única caja de papel: cabecera opcional (`titulo` con su `nivel`, lo que va `junto` y sus `acciones`), contenido y `pie`. Con `href`, la tarjeta entera lleva al enlace del título (lo demás que se pulsa queda por encima). `variante`: `caducada` (último estado conocido de algo que no responde), `destacada` (lo que está en curso) y `aviso` (lo que pide atención: borde completo del tono, no lateral). `CabeceraTarjeta` es la cabecera sola. Los marcos que no son tarjeta (gráfica, tabla, foto, nodo del flujo) comparten la caja de papel en `tarjetas.css`. |
+| `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
+
+No se escribe a mano un `<details>`, un `<summary>` ni las clases de estas cuatro primitivas
+(`aviso`, `tarjeta`, `chip`, `plegable` y sus partes): lo comprueba
+`tests/primitivas-aviso-tarjeta.test.ts`, que además falla si un aviso vuelve a llevar como
+único acento un borde lateral grueso o si dos reglas de las hojas repiten el mismo bloque de
+declaraciones.
+
+**Utilidades de composición** (`estilos/componentes/utilidades.css`, la primera hoja del
+bloque de componentes): `pila` (uno debajo de otro), `fila` (uno al lado de otro, y que bajen
+si no caben; con `fila-extremos`, `fila-continua` y `alinear-base`), `rejilla` y
+`rejilla-ancha` (tantas columnas como quepan), `lista-limpia` (sin viñetas ni sangría) y los
+huecos `hueco-1` a `hueco-6` de la escala de espacios. Se combinan en el marcado
+(`className="lista-limpia pila hueco-2"`) en vez de repetir `display: grid; gap: …` o
+`list-style: none; padding: 0` en una regla con nombre propio; la regla de un componente
+pone solo lo suyo. Se enseñan en el catálogo (`/sistema/componentes/composicion`).
 
 Los formularios que editan algo guardado en la estación (consignas y ajustes de la
 instalación) comparten `useBaseEditable` (`src/app/componentes/usar-base-editable.ts`): lo
@@ -665,8 +683,9 @@ hora actual ni de la base, para que una captura salga siempre igual). Empieza po
 **Fundamentos**: todos los tokens de `variables.css` (los colores en claro y en oscuro, uno al
 lado del otro, con su `color-scheme`), la escala de letra, los espacios, los radios y las
 sombras. Luego las piezas: botones (también `BotonConmutador` y `BotonImprimirInforme`),
-insignias (`EstadoConexion`, `InsigniaCultivo`, `InsigniaFueraDeServicio`), `MensajeResultado`,
-`Ayuda`, `Vacio`, `NoDisponible`, `Avisos` y `AlertasActivas`, `TarjetaEstado`, `Medida`,
+`Chip` (y `EstadoConexion`, `InsigniaCultivo`, `InsigniaFueraDeServicio`), `MensajeResultado`,
+`Ayuda`, `Vacio`, `NoDisponible`, `Aviso` en sus cuatro tonos y dos formas, `Avisos` y
+`AlertasActivas`, `Plegable` en sus tres formas, las utilidades de composición, `TarjetaEstado`, `Medida`,
 `EnConsigna` y `Actuador`, `Seccion`, las vistas, tarjetas, tablas, campos,
 `SeccionConsignas`, `FormularioTarea`, pestañas, `IconoNav`, panel derecho, modal de
 confirmación (`DialogoConfirmar`), gráficas, etiquetas, etc. Es la referencia antes de hacer
@@ -750,9 +769,12 @@ la tabla de cualquier lista que haya que ordenar, filtrar o paginar. No se arma 
   del cultivo» y la comparación lado a lado son matrices, no listas. Tests en
   `tests/tabla.test.ts`.
 
-Las clases de estado no se mezclan: `.avisos` (ámbar) son los avisos de una estación,
-`.advertencia` una advertencia suelta de una página y `.error` el texto de un campo inválido;
-ya no hay una clase `.aviso` de éxito.
+Los estados tienen un solo vocabulario, el de `tono.ts`: `info`, `exito`, `aviso` y
+`peligro` (y `neutro` en un `Chip`), con sus tokens `--info`, `--exito`, `--aviso` y
+`--peligro` (más `-fondo` y `-borde`). Un aviso es siempre un `Aviso` (los de una estación,
+en una `ListaAvisos`; una advertencia suelta de una página, `Aviso tono="aviso"`) y `.error`
+es solo el texto de un campo inválido. Los tests leen el tono en `data-tono`, nunca en la
+clase.
 
 ## Navegación
 

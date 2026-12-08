@@ -42,22 +42,6 @@
   gap: var(--espacio-1);
 }
 
-.aviso-composicion {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-left: var(--grosor-marca) solid var(--aviso-borde);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-4);
-  margin: 0;
-  max-width: var(--ancho-lectura);
-}
-
-.aviso-composicion.grave {
-  background: var(--peligro-fondo);
-  color: var(--peligro);
-  border-left-color: var(--peligro-borde);
-}
-
 /* Subsección «Composición» (seccion-composicion.tsx y formulario-composicion.tsx): la salida
    que se va a quitar, los errores de la validación espejo, las tablas de salidas y sensores
    y el historial de cambios. */
@@ -74,17 +58,6 @@
   gap: var(--espacio-3);
 }
 
-.errores-composicion {
-  margin: 0;
-  padding: var(--espacio-3) var(--espacio-4) var(--espacio-3) var(--espacio-6);
-  border-left: var(--grosor-marca) solid var(--peligro-borde);
-  background: var(--peligro-fondo);
-  border-radius: var(--radio-pequeno);
-  max-width: var(--ancho-lectura);
-  display: grid;
-  gap: var(--espacio-1);
-}
-
 .tabla-composicion {
   display: grid;
   gap: var(--espacio-4);
@@ -98,7 +71,9 @@
   gap: var(--espacio-2);
 }
 
+/* Un cambio visto en la placa y sin probar: resaltado en el fondo del aviso. */
 .lista-cambios-composicion li[data-probado="no"][data-origen="estacion"] {
-  border-left: var(--grosor-grueso) solid var(--aviso-borde);
-  padding-left: var(--espacio-2);
+  background: var(--aviso-fondo);
+  border-radius: var(--radio-pequeno);
+  padding-inline: var(--espacio-2);
 }

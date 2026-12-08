@@ -5,9 +5,12 @@ import { fechaHora } from "@/lib/grafica";
 import { PLANTILLAS_REGLA, describirAccion, describirCondicion, listarReglas } from "@/lib/reglas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Ayuda, Insignia, Seccion, Vacio } from "../componentes/compartidos";
+import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
+
 import { activar } from "./acciones";
 import { cargarVista } from "@/lib/vista-activa";
+import { Chip } from "@/app/componentes/chip";
+import { Tarjeta } from "../componentes/tarjeta";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Reglas" };
@@ -63,17 +66,20 @@ export default async function Reglas() {
         ) : (
           <ul className="lista-reglas" data-reglas={reglas.length}>
             {reglas.map((r) => (
-              <li key={r.id} className="tarjeta-regla" data-regla={r.id} data-activa={r.activa ? "1" : "0"}>
-                <div className="titulo-regla">
-                  <h3>
-                    <Link href={`/reglas/${r.id}`}>{r.nombre}</Link>
-                  </h3>
-                  <Insignia tono={r.activa ? "bien" : "neutro"}>{r.activa ? "Activa" : "En pausa"}</Insignia>
-                </div>
+              <Tarjeta
+                como="li"
+                key={r.id}
+                className="tarjeta-regla"
+                data-regla={r.id}
+                data-activa={r.activa ? "1" : "0"}
+                nivel={3}
+                titulo={<Link href={`/reglas/${r.id}`}>{r.nombre}</Link>}
+                junto={<Chip tono={r.activa ? "exito" : "neutro"}>{r.activa ? "Activa" : "En pausa"}</Chip>}
+              >
                 <p>
                   <strong>Cuando</strong> {describirCondicion(r.condicion)} <span className="suave">· {r.ambito}</span>
                 </p>
-                <ul className="acciones-regla">
+                <ul className="acciones-regla pila hueco-2">
                   {r.acciones.map((a) => (
                     <li key={a.tipo}>{describirAccion(a)}</li>
                   ))}
@@ -93,7 +99,7 @@ export default async function Reglas() {
                     Ver y editar
                   </BotonEnlace>
                 </form>
-              </li>
+              </Tarjeta>
             ))}
           </ul>
         )}

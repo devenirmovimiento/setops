@@ -9,11 +9,13 @@ import { valoresDeRegla } from "@/lib/reglas-formulario";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { BotonConfirmar } from "../../componentes/boton-confirmar";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
-import { Ayuda, Insignia, Seccion } from "../../componentes/compartidos";
+import { Ayuda, Seccion } from "../../componentes/compartidos";
+
 import { activar, borrar, duplicar } from "../acciones";
 import { EditorRegla } from "../editor";
 import { ResultadoEnsayoVista, TablaDisparos } from "../piezas";
 import { cargarVista } from "@/lib/vista-activa";
+import { Chip } from "@/app/componentes/chip";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +48,7 @@ export default async function FichaRegla({ params, searchParams }: Parametros) {
       <CabeceraSeccion
         titulo={regla.nombre}
         data-regla={String(regla.id)}
-        junto={<Insignia tono={regla.activa ? "bien" : "neutro"}>{regla.activa ? "Activa" : "En pausa"}</Insignia>}
+        junto={<Chip tono={regla.activa ? "exito" : "neutro"}>{regla.activa ? "Activa" : "En pausa"}</Chip>}
       />
 
       <Seccion id="resumen" className="panel" titulo="Qué hace" tituloSoloLector>
@@ -62,7 +64,7 @@ export default async function FichaRegla({ params, searchParams }: Parametros) {
           <div>
             <dt>Hace</dt>
             <dd>
-              <ul className="acciones-regla">
+              <ul className="acciones-regla pila hueco-2">
                 {regla.acciones.map((a) => (
                   <li key={a.tipo}>{describirAccion(a)}</li>
                 ))}

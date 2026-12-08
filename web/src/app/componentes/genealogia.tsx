@@ -5,6 +5,7 @@
 import Link from "./enlace";
 import { textoLote, type Ascendencia, type AvisoHermanos, type Hermano, type NodoDescendencia, type NodoLinaje } from "@/lib/genealogia";
 import { BotonRevisarHermanos } from "./formularios-etiquetas";
+import { Aviso } from "./aviso";
 
 function Enlace({ n, fecha }: { n: NodoLinaje; fecha: Intl.DateTimeFormat }) {
   return (
@@ -27,7 +28,7 @@ function Prefijo({ relacion, delLote = false }: { relacion: NodoLinaje["relacion
 
 function Rama({ nodos, fecha }: { nodos: readonly NodoDescendencia[]; fecha: Intl.DateTimeFormat }) {
   return (
-    <ul>
+    <ul className="lista-limpia">
       {nodos.map((n) => (
         <li key={n.id} data-descendiente={n.id}>
           <Prefijo relacion={n.relacion} />
@@ -68,7 +69,7 @@ export function ArbolGenealogia({
   }
   return (
     <div className="genealogia" data-genealogia>
-      <ol className="ascendencia" aria-label="Ascendencia, del origen a este cultivo">
+      <ol className="ascendencia lista-limpia" aria-label="Ascendencia, del origen a este cultivo">
         {lote ? (
           <li className="lote-origen" data-lote>
             <span className="relacion-linaje">Lote externo:</span> {textoLote(lote)}
@@ -118,7 +119,7 @@ export function AvisoContaminacionHermanos({
 }) {
   const pendientes = aviso.hermanos.filter((h) => !h.con_tarea).length;
   return (
-    <div className="advertencia aviso-hermanos" role="note" data-aviso-hermanos={aviso.hermanos.length}>
+    <Aviso tono="aviso" role="note" className="aviso-hermanos" data-aviso-hermanos={aviso.hermanos.length}>
       <p>
         <strong>Contaminación anotada</strong> el {fecha.format(new Date(aviso.incidencia.ts * 1000))}: «
         {aviso.incidencia.texto.length > 140 ? `${aviso.incidencia.texto.slice(0, 139)}…` : aviso.incidencia.texto}». Conviene
@@ -134,6 +135,6 @@ export function AvisoContaminacionHermanos({
         .
       </p>
       <BotonRevisarHermanos cultivoId={cultivoId} pendientes={pendientes} />
-    </div>
+    </Aviso>
   );
 }

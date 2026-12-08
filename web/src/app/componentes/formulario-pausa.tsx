@@ -7,6 +7,7 @@ import { pausarCaja, type EstadoAccionPausa } from "../estaciones/[id]/acciones"
 import { duracion } from "@/lib/duracion";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
+import { Aviso } from "./aviso";
 
 /**
  * Botones de la pausa de mantenimiento (`POST` y `DELETE /api/pausa`): 10, 20 o 30
@@ -16,13 +17,13 @@ export function FormularioPausa({ estacionId, pausa }: { estacionId: number; pau
   const [resultado, accion, enviando] = useActionState<EstadoAccionPausa | null, FormData>(pausarCaja, null);
 
   return (
-    <form action={accion} className="formulario-pausa" data-pausa={pausa.activa ? "activa" : "no"}>
+    <form action={accion} className="formulario-pausa pila" data-pausa={pausa.activa ? "activa" : "no"}>
       <input type="hidden" name="estacion_id" value={estacionId} />
       {pausa.activa ? (
-        <p className="nota-pausa">
+        <Aviso tono="aviso" como="p" className="nota-pausa">
           <strong>La caja está en pausa:</strong> atomizadores, ventilador y calentador apagados. Vuelve a regular
           sola en unos {duracion(pausa.restante_s)}.
-        </p>
+        </Aviso>
       ) : null}
       <div className="fila" role="group" aria-label={pausa.activa ? "Alargar la pausa o reanudar" : "Duración de la pausa"}>
         {pausa.activa ? (

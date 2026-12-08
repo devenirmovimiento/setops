@@ -95,7 +95,7 @@ export function CabeceraSeccion({
           {junto}
         </div>
         {acciones || botonVista ? (
-          <div className="cabecera-seccion-acciones" data-cabecera-acciones>
+          <div className="cabecera-seccion-acciones fila" data-cabecera-acciones>
             {acciones}
             {botonVista}
           </div>
@@ -146,7 +146,7 @@ function FranjaEdicion({ estado }: { estado: EstadoVista }) {
         <p>
           La vista <strong>«{vista.nombre}»</strong> enseña siempre todo y no se edita.
         </p>
-        <p className="acciones-fila">
+        <p className="fila hueco-2">
           {/* Cambiar de vista es un GET con cookie: una carga completa, para que la barra también cambie. */}
           <BotonEnlace nativo tamano="pequeno" href={`/vistas/usar?id=defecto&volver=${encodeURIComponent(aqui)}`} data-editar-defecto>
             Editar «Por defecto»
@@ -171,7 +171,7 @@ function FranjaEdicion({ estado }: { estado: EstadoVista }) {
         Editando la vista <strong>«{vista.nombre}»</strong>: marca lo que quieres ver en cada sección, en las pestañas y
         en la barra. Lo oculto sale rayado y solo se ve mientras editas.
       </p>
-      <p className="acciones-fila">
+      <p className="fila hueco-2">
         <BotonEnlace tamano="pequeno" href={terminar}>
           Terminar
         </BotonEnlace>

@@ -34,6 +34,8 @@ import {
   type EstadoAccionPolaridad,
 } from "../estaciones/[id]/acciones";
 import { AyudaTermino } from "./ayuda-termino";
+import { Plegable } from "./plegable";
+import { Aviso } from "./aviso";
 
 function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
   return (
@@ -230,7 +232,7 @@ export function FormularioAjustes({
               de salidas después de cambiarla. Con el ventilador en un relé no se regula: gira siempre al 100 %.
             </p>
             {sinPwm ? (
-              <p id="ajuste-potencia-ventilador-sin-pwm" className="aviso-composicion" data-potencia-sin-pwm>
+              <Aviso tono="aviso" como="p" id="ajuste-potencia-ventilador-sin-pwm" data-potencia-sin-pwm>
                 La potencia no se puede cambiar: el ventilador está declarado como{" "}
                 <strong>
                   {NOMBRES_CONMUTADOR[ventilador.conmutador]}
@@ -238,7 +240,7 @@ export function FormularioAjustes({
                 </strong>{" "}
                 y solo un MOSFET activo a nivel alto se regula por PWM, así que gira siempre al 100 %. Si lo que lo
                 conmuta es un MOSFET, decláralo en la subsección «Placa y composición» de la estación.
-              </p>
+              </Aviso>
             ) : null}
           </>
         )}
@@ -307,13 +309,13 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
           salidas que lleven un módulo de relé que cierra con la entrada a masa (activo a nivel bajo) y no tenga
           puente H/L.
         </p>
-        <p className="aviso-prueba" role="note">
+        <Aviso tono="aviso" como="p" role="note">
           Con un relé activo a nivel bajo la carga va al borne <strong>NO</strong> (normalmente abierto), nunca al
           NC: así sigue apagada mientras la placa arranca, se reinicia o se queda sin alimentación. Si lo marcado
           aquí no coincide con lo montado, esa salida queda <strong>encendida cuando el control la quiere
           apagada</strong>, sin tiempo máximo que la corte: desconecta el calentador y los atomizadores antes de
           cambiarlo y comprueba cada salida con la prueba de salidas.
-        </p>
+        </Aviso>
         {IDS_ACTUADOR.map((id) => (
           <div key={id} className={`casilla${valores.includes(id) !== valoresBase.includes(id) ? " cambiado" : ""}`}>
             <input
@@ -418,9 +420,8 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
           caja <strong>abierta y ventilada al aire exterior durante varios minutos</strong> (lejos de personas,
           ventanas de cocina o tubos de escape), o al lado de un medidor de referencia.
         </p>
-        <details className="pasos-calibracion-plegados" data-pasos-calibracion>
-          <summary>Cómo calibrar, paso a paso</summary>
-          <ol className="ayuda pasos-calibracion">
+        <Plegable data-pasos-calibracion resumen="Cómo calibrar, paso a paso">
+          <ol className="ayuda pasos-calibracion pila hueco-2">
             <li>Pon antes la altitud correcta en «Instalación»: la calibración se hace con ella.</li>
             <li>
               Lleva la caja al aire libre o abre la tapa junto a una ventana abierta de par en par, y no respires
@@ -433,7 +434,7 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
             <li>Escribe la referencia: al aire libre, entre 420 y 430 ppm; si tienes un medidor al lado, lo que marque.</li>
             <li>Marca la casilla y pulsa «Calibrar». La medida del CO₂ vuelve en unos segundos.</li>
           </ol>
-        </details>
+        </Plegable>
         <div className="campos">
           <Campo
             etiqueta="Referencia"

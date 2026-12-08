@@ -120,7 +120,7 @@ export function EsquemaEnlazado({ esquema, tabla, children }: { esquema: ReactNo
   return (
     <div
       ref={raiz}
-      className="esquema-enlazado"
+      className="esquema-enlazado pila"
       onPointerOver={alPasar}
       onPointerLeave={() => setEncima(null)}
       onFocus={alEnfocar}

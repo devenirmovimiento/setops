@@ -8,17 +8,6 @@
   align-items: start;
 }
 
-.como-va-bloque {
-  display: grid;
-  gap: var(--espacio-3);
-  align-content: start;
-  padding: var(--espacio-5);
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-  min-width: 0;
-}
-
 .como-va-bloque h3,
 .como-va-bloque p {
   margin: 0;
@@ -26,14 +15,6 @@
 
 .como-va-bloque h3 {
   flex: 1;
-}
-
-.ultimas-anotaciones {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--espacio-3);
 }
 
 /* Actividad del micelio en «Cómo va»: la frase de la tendencia y su minigráfica, corta. */

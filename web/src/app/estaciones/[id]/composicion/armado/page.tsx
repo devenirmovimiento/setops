@@ -10,6 +10,7 @@ import { AVISO_PROPUESTA } from "@/lib/cableado/tabla";
 import { buscarEstacion } from "@/lib/estaciones";
 import { pestanasEstacion, rutaPagina, rutaPlaca } from "@/lib/secciones-estacion";
 import { cargarVista } from "@/lib/vista-activa";
+import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 
 export const dynamic = "force-dynamic";
 
@@ -54,13 +55,23 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
           cables y pasos. Para cambiar una pieza o añadir una salida, en <Link href={composicion}>Placa y composición</Link>; el
           esquema con lo que hace ahora cada salida, en <Link href={`${rutaPlaca(estacion.id)}#esquema`}>su «Placa y composición»</Link>.
         </p>
-        <ul className="avisos">
-          <li>{AVISO_PROPUESTA}</li>
+        <ListaAvisos>
+          <Aviso como="li" tono="aviso">
+            {AVISO_PROPUESTA}
+          </Aviso>
           {resultado?.supuestos.map((s) => (
-            <li key={s}>{s}</li>
+            <Aviso key={s} como="li" tono="aviso">
+              {s}
+            </Aviso>
           ))}
-          {resultado ? avisosDe(resultado.configuracion).map((a) => <li key={a}>{a}</li>) : null}
-        </ul>
+          {resultado
+            ? avisosDe(resultado.configuracion).map((a) => (
+                <Aviso key={a} como="li" tono="aviso">
+                  {a}
+                </Aviso>
+              ))
+            : null}
+        </ListaAvisos>
       </section>
 
       {resultado ? (
@@ -69,7 +80,7 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
             <BotonImprimirInforme />
             <Link href={`/cableado?${parametrosDe(resultado.configuracion).toString()}`}>Probar otras piezas en el configurador</Link>
           </div>
-          <div className="hoja-armado">
+          <div className="hoja-armado hoja-impresion">
             <p className="titulo-impresion">Armado de {estacion.nombre}</p>
             <ResultadoArmado
               configuracion={resultado.configuracion}

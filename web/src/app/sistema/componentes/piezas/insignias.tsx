@@ -1,8 +1,8 @@
-import { Insignia } from "@/app/componentes/compartidos";
 import { EstadoConexion } from "@/app/componentes/avisos";
 import { InsigniaCultivo } from "@/app/componentes/lista-cultivos";
 import { InsigniaFueraDeServicio } from "@/app/componentes/seccion-servicio";
 import { Ejemplo, Pieza } from "../pieza";
+import { Chip } from "@/app/componentes/chip";
 
 export function CatalogoInsignias() {
   return (
@@ -10,21 +10,23 @@ export function CatalogoInsignias() {
       id="insignias"
       origen={
         <>
-          <code>Insignia</code> (<code>compartidos.tsx</code>): un estado en una píldora, siempre con texto además
-          del color. Las de un estado concreto la envuelven: <code>EstadoConexion</code> (<code>avisos.tsx</code>),{" "}
+          <code>Chip</code> (<code>chip.tsx</code>): un estado en una píldora, siempre con texto además del color,
+          con el mismo vocabulario de tonos que <code>Aviso</code>. Las de un estado concreto la envuelven: <code>EstadoConexion</code> (<code>avisos.tsx</code>),{" "}
           <code>InsigniaCultivo</code> (<code>lista-cultivos.tsx</code>) e <code>InsigniaFueraDeServicio</code> (
           <code>seccion-servicio.tsx</code>).
         </>
       }
     >
       <div className="fila">
-        <Insignia tono="bien">conectada</Insignia>
-        <Insignia tono="aviso">sin datos recientes</Insignia>
-        <Insignia tono="grave">sin conexión</Insignia>
-        <Insignia tono="neutro">cerrado</Insignia>
+        <Chip tono="info">en curso</Chip>
+        <Chip tono="exito">conectada</Chip>
+        <Chip tono="aviso">sin datos recientes</Chip>
+        <Chip tono="peligro">sin conexión</Chip>
+        <Chip tono="neutro">cerrado</Chip>
       </div>
       <p className="meta">
-        Tonos: <code>bien</code>, <code>aviso</code>, <code>grave</code> y <code>neutro</code>.
+        Tonos: <code>info</code>, <code>exito</code>, <code>aviso</code>, <code>peligro</code> y <code>neutro</code>; se
+        leen en <code>data-tono</code>.
       </p>
       <div className="ejemplos">
         <Ejemplo nombre={<code>EstadoConexion</code>}>

@@ -21,9 +21,6 @@
 
 .lv-desplazable {
   overflow-x: auto;
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-  background: var(--superficie-papel);
 }
 
 .lv-lienzo {
@@ -259,7 +256,8 @@ a.lv-celda:hover {
 }
 
 /* Leyenda y notas. */
-.lv-leyenda {
+.lv-leyenda,
+.leyenda-calor {
   display: flex;
   flex-wrap: wrap;
   gap: var(--espacio-2) var(--espacio-5);
@@ -268,12 +266,6 @@ a.lv-celda:hover {
   list-style: none;
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);
-}
-
-.lv-leyenda li {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-2);
 }
 
 .lv-muestra {
@@ -338,12 +330,6 @@ details.tabla-vida .lv-numero {
 .tabla-vida tr[data-futuro] th,
 .tabla-vida tr[data-futuro] td {
   font-style: italic;
-}
-
-.lv-lista {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 /* Compacta (para un informe): en pequeño y sin interacción. */

@@ -17,6 +17,7 @@ import {
   type FranjaConsigna,
   type Intervalos,
 } from "@/lib/patrones";
+import { Plegable } from "./plegable";
 
 interface Props {
   /** Único en la página: va en los `id` del resumen. */
@@ -169,8 +170,7 @@ export function GraficaDistribucion(props: Props) {
           : ""}
       </p>
       {conDatos ? (
-        <details className="tabla-grafica">
-          <summary>Ver los datos en una tabla (tiempo en cada intervalo)</summary>
+        <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla (tiempo en cada intervalo)">
           {/* Desplazable con el teclado: recibe el foco. */}
           <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={`Tabla de ${titulo}`}>
             <table>
@@ -195,7 +195,7 @@ export function GraficaDistribucion(props: Props) {
               </tbody>
             </table>
           </div>
-        </details>
+        </Plegable>
       ) : null}
     </figure>
   );

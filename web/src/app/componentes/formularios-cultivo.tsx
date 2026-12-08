@@ -96,7 +96,7 @@ export function FormularioCultivo({
     );
   };
   return (
-    <form action={accion} className="formulario-cultivo">
+    <form action={accion} className="formulario-cultivo pila hueco-4">
       {alta ? null : <input type="hidden" name="id" value={valores.id} />}
       <div className="campos">
         {estaciones ? (
@@ -350,7 +350,7 @@ export function FormularioTraslado({
 }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(mover, null);
   return (
-    <form action={accion} className="formulario-cultivo" data-formulario="traslado">
+    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="traslado">
       <input type="hidden" name="id" value={id} />
       <div className="fila">
         <label htmlFor={`destino-${id}`}>Trasladar a</label>
@@ -403,7 +403,7 @@ export function FormularioCambioFase({
 }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(cambiarDeFase, null);
   return (
-    <form action={accion} className="formulario-cultivo" data-formulario="cambio-fase">
+    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="cambio-fase">
       <input type="hidden" name="cultivo" value={cultivoId} />
       <input type="hidden" name="receta" value={recetaId} />
       <div className="fila">
@@ -448,10 +448,10 @@ export function FormularioSalidas({
 }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(seguirSalida, null);
   return (
-    <form action={accion} className={compacto ? "formulario-cultivo salidas-compactas" : "formulario-cultivo"} data-formulario="salidas">
+    <form action={accion} className={compacto ? "formulario-cultivo pila hueco-4 salidas-compactas" : "formulario-cultivo"} data-formulario="salidas">
       <input type="hidden" name="cultivo" value={cultivoId} />
       {compacto ? null : <p className="meta">Esta fase no acaba por días. Sigue cuando toque:</p>}
-      <ul className="salidas-fase">
+      <ul className="salidas-fase lista-limpia pila hueco-2">
         {salidas.map((s) => (
           <li key={s.transicion} data-salida={s.fase}>
             <Boton
@@ -486,7 +486,7 @@ export function FormularioSalidas({
 export function BotonMandar({ id }: { id: number }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(mandar, null);
   return (
-    <form action={accion} className="formulario-cultivo" data-formulario="mandar">
+    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="mandar">
       <input type="hidden" name="id" value={id} />
       <Boton type="submit" variante="secundario" disabled={enviando}>
         {enviando ? "Cambiando…" : "Hacer que mande este cultivo"}
@@ -500,7 +500,7 @@ export function BotonMandar({ id }: { id: number }) {
 export function FormularioPlazas({ estacionId, plazas: actuales, maximo }: { estacionId: number; plazas: number; maximo: number }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(plazas, null);
   return (
-    <form action={accion} className="formulario-cultivo" data-formulario="plazas">
+    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="plazas">
       <input type="hidden" name="estacion" value={estacionId} />
       <div className="fila">
         <label htmlFor={`plazas-${estacionId}`}>Plazas de la caja</label>
@@ -554,7 +554,7 @@ function CamposCierre({ id, motivo, valoracion }: { id: string; motivo: string; 
 export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(cerrar, null);
   return (
-    <form action={accion} className="formulario-cultivo" data-formulario="cierre">
+    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="cierre">
       <input type="hidden" name="id" value={id} />
       <div className="campos">
         <Campo etiqueta="Fecha de cierre">
@@ -576,7 +576,7 @@ export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
 export function FormularioValoracion({ id, motivo, valoracion }: { id: number; motivo: string; valoracion: string }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(valorar, null);
   return (
-    <form action={accion} className="formulario-cultivo" data-formulario="valoracion">
+    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="valoracion">
       <input type="hidden" name="id" value={id} />
       <div className="campos">
         <CamposCierre id={`valorar-${id}`} motivo={motivo} valoracion={valoracion} />
@@ -657,7 +657,7 @@ export function FormularioAnotacion({
     </Campo>
   );
   return (
-    <form action={accion} className="formulario-cultivo formulario-anotacion" data-tipo-anotacion={tipo}>
+    <form action={accion} className="formulario-cultivo pila hueco-4 formulario-anotacion" data-tipo-anotacion={tipo}>
       <input type="hidden" name="cultivo" value={cultivoId} />
       <fieldset className="tipos-anotacion">
         <legend>Qué anotas</legend>
@@ -749,7 +749,7 @@ export function FormularioProgramacion({
 }) {
   const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(programarFase, null);
   return (
-    <form action={accion} className="formulario-cultivo" id="programar">
+    <form action={accion} className="formulario-cultivo pila hueco-4" id="programar">
       <input type="hidden" name="cultivo" value={cultivoId} />
       <div className="campos">
         <Campo etiqueta="Perfil">

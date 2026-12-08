@@ -450,7 +450,7 @@ describe("aviso temporal", () => {
     compartida.cookies.set(COOKIE_AVISO, codificarAviso({ texto: "Tarea borrada.", marca: 42, deshacer: { tipo: "tarea", id: 7 } }));
     const html = renderToStaticMarkup(await AvisoDeLaAccion());
     expect(html).toMatch(/^<div [^>]*role="status"[^>]*data-avisos-temporales="true">/);
-    expect(html).toMatch(/<div [^>]*data-aviso-temporal="42"><p[^>]*>Tarea borrada\.<\/p>/);
+    expect(html).toMatch(/<div [^>]*data-aviso-temporal="42"><svg.*?<\/svg><p[^>]*>Tarea borrada\.<\/p>/);
     expect(html).not.toContain("data-error");
     expect(html).toMatch(/<form[^>]*><input type="hidden" name="tipo" value="tarea"\/><input type="hidden" name="id" value="7"\/><button type="submit"[^>]*>Deshacer<\/button><\/form>/);
     expect(html).toMatch(/<form[^>]*><button type="submit"[^>]*aria-label="Cerrar el aviso"/);

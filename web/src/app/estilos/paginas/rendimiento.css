@@ -19,9 +19,6 @@
 }
 
 .indicadores-rendimiento > div {
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
   padding: var(--espacio-4) var(--espacio-5);
 }
 
@@ -63,12 +60,6 @@
 
 .barras-grupos .barra-grupo {
   fill: var(--acento);
-}
-
-.barras-grupos .valor {
-  fill: var(--texto);
-  font-family: var(--fuente-datos);
-  font-variant-numeric: tabular-nums;
 }
 
 .barras-grupos .poco {
@@ -119,12 +110,6 @@
 }
 
 /* Nube de clima y rendimiento: el color de la magnitud (.grafica.hr, .temp, .co2). */
-.nube-clima .punto-nube {
-  fill: var(--serie);
-  stroke: var(--superficie-papel);
-  stroke-width: 1.5;
-}
-
 .lista-proximas {
   list-style: none;
   margin: 0;
@@ -134,9 +119,6 @@
 }
 
 .lista-proximas li {
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
   padding: var(--espacio-4) var(--espacio-5);
 }
 

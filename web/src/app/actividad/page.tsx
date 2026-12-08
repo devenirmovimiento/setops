@@ -88,7 +88,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
       />
       <MarcarActividad corte={corte} visto={ahora_s} />
 
-      <Seccion id="resumen" className="resumen-actividad tarjeta" aria-labelledby="resumen-24h" data-resumen-actividad titulo="Últimas 24 horas" idTitulo="resumen-24h">
+      <Seccion id="resumen" className="resumen-actividad" enTarjeta aria-labelledby="resumen-24h" data-resumen-actividad titulo="Últimas 24 horas" idTitulo="resumen-24h">
         <p data-resumen-texto>{textoResumenActividad(resumen)}.</p>
         {resumen.fases.length > 0 || resumen.cosechas.length > 0 ? (
           <ul className="detalle-resumen-actividad">

@@ -751,7 +751,7 @@ describe("web contra el simulador", () => {
     const id = e.estaciones.caja2.id;
     const ficha = await html(`/estaciones/${id}/composicion`);
     const bloque = /<section id="esquema"[^>]*>([\s\S]*?)<\/section>/.exec(ficha)?.[1] ?? "";
-    const svg = /<svg [\s\S]*?<\/svg>/.exec(bloque)?.[0] ?? "";
+    const svg = /<svg [^>]*role="img"[\s\S]*?<\/svg>/.exec(bloque)?.[0] ?? "";
     expect(svg).toContain('role="img"');
     expect(svg).toContain("Esquema de conexión de caja2, tal como está montada");
     // caja2 no lleva calentador y tiene el SHT45 caído.

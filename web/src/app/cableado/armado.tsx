@@ -11,6 +11,7 @@ import { GRUPOS_MATERIAL, materialesDe } from "@/lib/cableado/materiales";
 import { pasosDe } from "@/lib/cableado/pasos";
 import { amperios, textoCorriente, textoFuente } from "@/lib/cableado/corriente";
 import { Seccion } from "@/app/componentes/compartidos";
+import { Aviso } from "@/app/componentes/aviso";
 
 const ORIGEN: Record<string, string> = {
   cargas_5v: "Fuente de 5 V",
@@ -190,7 +191,7 @@ export function ResultadoArmado({
                   <li key={i}>{t}</li>
                 ))}
               </ul>
-              {p.aviso ? <p className="aviso-paso">{p.aviso}</p> : null}
+              {p.aviso ? <Aviso tono="aviso" como="p" className="aviso-paso">{p.aviso}</Aviso> : null}
               {p.cables.length > 0 ? (
                 <p className="cables-paso">
                   Cables: <span className="codigos">{p.cables.join(", ")}</span>

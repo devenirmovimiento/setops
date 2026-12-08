@@ -5,19 +5,14 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  Ayuda,
-  Insignia,
-  MensajeResultado,
-  NoDisponible,
-  Seccion,
-  Vacio,
-} from "@/app/componentes/compartidos";
+import { Ayuda, MensajeResultado, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
+
 import { EstadoConexion } from "@/app/componentes/avisos";
 import { InsigniaGravedad } from "@/app/componentes/lista-eventos";
 import { InsigniaCultivo } from "@/app/componentes/lista-cultivos";
 import { InsigniaFueraDeServicio } from "@/app/componentes/seccion-servicio";
 import { estadoInicial, ponerAlDia } from "@/app/componentes/usar-base-editable";
+import { Chip } from "@/app/componentes/chip";
 
 const pintar = (nodo: ReactNode) => renderToStaticMarkup(nodo);
 
@@ -28,7 +23,7 @@ describe("MensajeResultado", () => {
 
   it("pinta la variante bien con su mensaje", () => {
     const html = pintar(createElement(MensajeResultado, { resultado: { ok: true, mensaje: "Consignas aplicadas." } }));
-    expect(html).toMatch(/^<div role="status"[^>]*><div[^>]*data-resultado="bien"><p>Consignas aplicadas\.<\/p><\/div><\/div>$/);
+    expect(html).toMatch(/^<div role="status"[^>]*><div[^>]*data-tono="exito"[^>]*data-resultado="bien"><svg[^>]*aria-hidden="true"[^>]*>.*<\/svg><div[^>]*><p>Consignas aplicadas\.<\/p><\/div><\/div><\/div>$/);
   });
 
   it("pinta la variante mal con la lista de errores", () => {
@@ -65,7 +60,7 @@ describe("MensajeResultado", () => {
     const html = pintar(
       createElement(MensajeResultado, { resultado: { ok: true, mensaje: "Renombrada." } }, createElement("p", null, "Ojo")),
     );
-    expect(html).toMatch(/Renombrada\.<\/p><\/div><p>Ojo<\/p><\/div>$/);
+    expect(html).toMatch(/Renombrada\.<\/p><\/div><\/div><p>Ojo<\/p><\/div>$/);
   });
 });
 
@@ -123,8 +118,10 @@ describe("Seccion", () => {
 });
 
 describe("insignias", () => {
-  it("Insignia lleva su texto y los data-* que se le pasen", () => {
-    expect(pintar(createElement(Insignia, { tono: "grave", "data-x": "1" }, "grave"))).toMatch(/^<span[^>]*data-x="1">grave<\/span>$/);
+  it("Chip lleva su texto, su tono en data-tono y los data-* que se le pasen", () => {
+    expect(pintar(createElement(Chip, { tono: "peligro", "data-x": "1" }, "sin conexión"))).toMatch(
+      /^<span[^>]*data-tono="peligro"[^>]*data-x="1">sin conexión<\/span>$/,
+    );
   });
 
   it("conexión: data-conexion igual que antes y texto además del color", () => {

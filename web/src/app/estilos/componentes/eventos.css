@@ -4,9 +4,6 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
   font-size: var(--letra-pequena);
 }
 
@@ -23,7 +20,8 @@
   border-top: none;
 }
 
-.evento time {
+.evento time,
+.lista-pasos time {
   color: var(--texto-secundario);
   font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
@@ -39,7 +37,7 @@
   letter-spacing: 0.04em;
 }
 
-.evento .insignia {
+.evento .chip {
   justify-self: start;
 }
 

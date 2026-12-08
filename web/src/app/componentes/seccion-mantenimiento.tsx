@@ -10,6 +10,8 @@ import { crearTareaMantenimiento } from "../estaciones/[id]/acciones-mantenimien
 import { FormularioDeposito, FormularioHechoHoy } from "./formularios-mantenimiento";
 import { Ayuda, Seccion } from "./compartidos";
 import { Boton } from "./boton";
+import { Aviso, ListaAvisos } from "./aviso";
+import { Tarjeta } from "./tarjeta";
 
 /**
  * La tarea de un aviso vencido: «Crear tarea» si aún no la hay, o el enlace a la que ya está
@@ -62,11 +64,11 @@ export function AvisosMantenimiento({ estado, enlace, estacionId }: { estado: Es
   if (vencidos.length === 0) return null;
   const tareas = estacionId === undefined ? {} : tareasDeMantenimiento(estacionId);
   return (
-    <ul className="avisos" aria-label="Mantenimiento pendiente" data-mantenimiento-vencido>
+    <ListaAvisos etiqueta="Mantenimiento pendiente" data-mantenimiento-vencido>
       {vencidos.map((e) => {
         const { titulo, mensaje } = textosVencido(e);
         return (
-          <li key={e.tipo} data-tipo={e.tipo}>
+          <Aviso key={e.tipo} como="li" tono="aviso" data-tipo={e.tipo}>
             {titulo[0].toUpperCase() + titulo.slice(1)}. {mensaje}. <Link href={enlace}>Apuntarlo</Link>
             {estacionId === undefined ? null : (
               <>
@@ -74,10 +76,10 @@ export function AvisosMantenimiento({ estado, enlace, estacionId }: { estado: Es
                 <TareaDelAviso estacionId={estacionId} tipo={e.tipo} tareaId={tareas[e.tipo]} />
               </>
             )}
-          </li>
+          </Aviso>
         );
       })}
-    </ul>
+    </ListaAvisos>
   );
 }
 
@@ -115,8 +117,7 @@ export function SeccionMantenimiento({
     >
       <ul className="mantenimientos">
         {estado.map((e) => (
-          <li key={e.tipo} className={`tarjeta${e.vencido ? " vencido" : ""}`} data-tipo={e.tipo} data-vencido={e.vencido || undefined}>
-            <h3>{e.nombre}</h3>
+          <Tarjeta como="li" key={e.tipo} variante={e.vencido ? "aviso" : "normal"} data-tipo={e.tipo} data-vencido={e.vencido || undefined} titulo={e.nombre} nivel={3}>
             <p className="meta">
               {e.ultimo ? (
                 <>
@@ -137,7 +138,7 @@ export function SeccionMantenimiento({
                 <TareaDelAviso estacionId={estacionId} tipo={e.tipo} tareaId={tareas[e.tipo]} />
               </p>
             ) : null}
-          </li>
+          </Tarjeta>
         ))}
       </ul>
       <FormularioDeposito estacionId={estacionId} horas={deposito_h} />

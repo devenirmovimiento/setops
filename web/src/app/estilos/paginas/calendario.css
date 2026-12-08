@@ -35,12 +35,6 @@
   margin-bottom: var(--espacio-5);
 }
 
-.cal-navegacion {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-2);
-}
-
 .cal-titulo {
   flex: 1;
   margin: 0;
@@ -167,13 +161,6 @@
 }
 
 /* La fase en la que está cada cultivo: una franja de fondo, sin borde, detrás de lo demás. */
-.cal-fondo {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--espacio-1);
-}
 
 .cal-fondo li {
   overflow: hidden;
@@ -196,14 +183,6 @@
 .cal-fondo a {
   color: var(--texto);
   text-decoration: none;
-}
-
-.cal-lista {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--espacio-1);
 }
 
 .cal-evento {

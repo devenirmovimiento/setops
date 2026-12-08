@@ -44,7 +44,8 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { BloqueActividad } from "../../componentes/actividad";
 import { AlertasActivas, AlertasResueltas } from "../../componentes/alertas";
 import { AutoRefresco } from "../../componentes/auto-refresco";
-import { Ayuda, Insignia, NoDisponible, Seccion, Vacio } from "../../componentes/compartidos";
+import { Ayuda, NoDisponible, Seccion, Vacio } from "../../componentes/compartidos";
+
 import { FormularioPlazas } from "../../componentes/formularios-cultivo";
 import { Avisos, EstadoConexion } from "../../componentes/avisos";
 import { FormularioActualizar, FormularioPreferenciasOta } from "../../componentes/formulario-actualizacion";
@@ -89,6 +90,10 @@ import { SeccionPrueba } from "../../componentes/seccion-prueba";
 import { InsigniaFueraDeServicio, SeccionServicio } from "../../componentes/seccion-servicio";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { Chip } from "@/app/componentes/chip";
+import { Plegable } from "@/app/componentes/plegable";
+import { Aviso } from "@/app/componentes/aviso";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 
 /** Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico». */
 /** Cuántas alertas resueltas lee «Registro», de la última resuelta hacia atrás. */
@@ -308,12 +313,12 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         <AvisosMantenimiento estacionId={estacion.id} estado={mantenimiento} enlace={enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento")} />
 
         {vivo.estado ? (
-          <div className={conexion === "desconectada" ? "tarjeta caducada" : "tarjeta"}>
+          <Tarjeta variante={conexion === "desconectada" ? "caducada" : "normal"}>
             {conexion === "desconectada" ? (
               <p className="meta">Último estado conocido, ya no es actual:</p>
             ) : null}
             <TarjetaEstado estado={vivo.estado} consignas={c} funciones={vivo.funciones} vista="diario" />
-          </div>
+          </Tarjeta>
         ) : null}
 
         {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} /> : null}
@@ -341,13 +346,13 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           {estacion.origen === "mdns" ? "descubierta por mDNS" : "alta manual"}
         </p>
         {vivo.estado ? (
-          <div className={conexion === "desconectada" ? "tarjeta caducada" : "tarjeta"}>
+          <Tarjeta variante={conexion === "desconectada" ? "caducada" : "normal"}>
             {conexion === "desconectada" ? (
               <p className="meta">Último estado conocido, ya no es actual:</p>
             ) : null}
             {/* Todo: las medidas derivadas (punto de rocío, VPD) y el pie con el diagnóstico de la placa. */}
             <TarjetaEstado estado={vivo.estado} consignas={c} funciones={vivo.funciones} vista="profundo" />
-          </div>
+          </Tarjeta>
         ) : (
           <Vacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</Vacio>
         )}
@@ -380,7 +385,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     anotar: () =>
       cultivo ? (
         <Seccion id="anotar" titulo="Diario de cultivo">
-          <p className="acciones-fila">
+          <p className="fila hueco-2">
             {cultivos.map((c) => (
               <BotonEnlace key={c.id} href={`/cultivos/${c.id}?panel=anotar`}>
                 {cultivos.length === 1 ? "Anotar" : `Anotar en «${c.nombre}»`}
@@ -411,17 +416,20 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             {cultivos.map((cultivo) => {
               const linea = lineas.get(cultivo.id) ?? null;
               return (
-                <div className="tarjeta en-curso" data-cultivo={cultivo.nombre} key={cultivo.id}>
-                  <div className="tarjeta-cabecera">
-                    <h3>
-                      <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>
-                    </h3>
-                    {cultivos.length > 1 && cultivo.manda === 1 ? (
-                      <Insignia tono="bien" data-manda>
+                <Tarjeta
+                  variante="destacada"
+                  data-cultivo={cultivo.nombre}
+                  key={cultivo.id}
+                  nivel={3}
+                  titulo={<Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>}
+                  junto={
+                    cultivos.length > 1 && cultivo.manda === 1 ? (
+                      <Chip tono="exito" data-manda>
                         Manda en las consignas
-                      </Insignia>
-                    ) : null}
-                  </div>
+                      </Chip>
+                    ) : null
+                  }
+                >
                   <p className="meta">
                     Día {diasTranscurridos(cultivo.inicio, hasta_s, zona)}
                     {cultivo.especie ? ` · ${cultivo.especie}` : ""}
@@ -457,7 +465,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                       )}
                     </p>
                   ) : null}
-                </div>
+                </Tarjeta>
               );
             })}
             <p className="meta" data-plazas>
@@ -892,7 +900,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </NoDisponible>
           ) : (
             <>
-              <div className="nota-firmware">
+              <Aviso tono="aviso" className="aviso-de-pagina">
                 <p>
                   <strong>Mientras se actualiza, la caja no controla:</strong> apaga los atomizadores, el ventilador y el
                   calentador hasta que arranca con el firmware nuevo (unos 15–30 s de subida y unos segundos de
@@ -903,7 +911,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                   siguiente: el firmware nuevo queda a prueba 60 s y, si se reinicia en ese rato, vuelve solo al
                   anterior.
                 </p>
-              </div>
+              </Aviso>
               {pendiente ? (
                 <div data-actualizacion={pendiente.version}>
                   <h3>Hay una versión nueva: {pendiente.version}</h3>
@@ -929,10 +937,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                     : "La web no guarda la contraseña de actualización de esta estación: hay que escribirla en cada actualización."}
               </p>
               <FormularioPreferenciasOta estacionId={estacion.id} tieneClave={estacion.tiene_clave_ota} auto={estacion.ota_auto} />
-              <details className="subir-firmware">
-                <summary>Subir un archivo de firmware a mano</summary>
+              <Plegable resumen="Subir un archivo de firmware a mano">
                 <FormularioFirmware estacionId={estacion.id} maximoBytes={TAMANO_MAXIMO_FIRMWARE} />
-              </details>
+              </Plegable>
             </>
           )}
         </Seccion>
@@ -1099,11 +1106,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       />
 
       {actualizacionPendiente && !estacion.ota_auto ? (
-        <p className="franja-aviso" data-firmware-pendiente={actualizacionPendiente.version}>
+        <Aviso tono="info" como="p" className="aviso-de-pagina" data-firmware-pendiente={actualizacionPendiente.version}>
           Hay un firmware nuevo para esta estación ({actualizacionPendiente.version}; tiene el{" "}
           {estacion.version_firmware ?? "?"}).{" "}
           <Link href={enlaceCon(rutaSeccion(estacion.id, "firmware"), {}, "firmware")}>Actualizar</Link>
-        </p>
+        </Aviso>
       ) : null}
 
       {pagina === "ahora" ? (
@@ -1123,11 +1130,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
               <AvisosPlaca avisos={cabezaPlaca.avisos} />
               <NotaSinFicha datos={cabezaPlaca} zona={zona} />
               {/* Lo que está en otras páginas, y aparte los atajos a lo plegado de más abajo. */}
-              <p className="acciones-fila enlaces-placa" data-enlace-armado>
+              <p className="fila hueco-2 enlaces-placa" data-enlace-armado>
                 <Link href={rutaArmado(estacion.id)}>Armado: materiales, esquema y pasos de montaje</Link>
                 <Link href="/inventario#equipo">Equipo en el inventario</Link>
               </p>
-              <p className="acciones-fila enlaces-placa atajos-plegadas" data-atajos-plegadas>
+              <p className="fila hueco-2 enlaces-placa atajos-plegadas" data-atajos-plegadas>
                 <span className="meta">Más abajo:</span>
                 <a href="#piezas">Cambiar la composición</a>
                 <a href="#correccion">Corregir el SHT45</a>

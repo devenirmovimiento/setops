@@ -63,12 +63,6 @@
 }
 
 /* «Hecha y apuntar la compra»: la cantidad, el botón y el enlace al insumo en una fila. */
-.tarea-compra {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-3);
-}
 
 .tarea-compra .con-unidad input {
   width: 6rem;

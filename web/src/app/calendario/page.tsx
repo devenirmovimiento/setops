@@ -160,7 +160,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               {tarea.repetir_dias !== null ? <li>{`Se repite cada ${tarea.repetir_dias} ${tarea.repetir_dias === 1 ? "día" : "días"}.`}</li> : null}
             </ul>
             {pendiente && tarea.vence !== null ? (
-              <form action={moverDesdePanel} className="formulario-cultivo" data-formulario="mover-tarea">
+              <form action={moverDesdePanel} className="formulario-cultivo pila hueco-4" data-formulario="mover-tarea">
                 <input type="hidden" name="id" value={tarea.id} />
                 <input type="hidden" name="volver" value={enlaceCon("/calendario", parametros)} />
                 <div className="campos">
@@ -190,7 +190,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         {tramos.length > 0 ? (
           <section className="cal-fases-agenda" aria-labelledby={`${clase}-fases`}>
             <h3 id={`${clase}-fases`}>Fases de los cultivos en este periodo</h3>
-            <ul className="cal-lista">
+            <ul className="cal-lista lista-limpia pila hueco-1">
               {tramos.map((t) => (
                 <li key={t.uid} className="cal-tramo-agenda" data-uid={t.uid} data-estado={t.estado}>
                   <IconoCalendario tipo="fase" />
@@ -229,7 +229,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                   {textoDia(d, zona)}
                   {d === hoy ? <span className="meta"> · hoy</span> : null}
                 </h3>
-                <ul className="cal-lista">
+                <ul className="cal-lista lista-limpia pila hueco-1">
                   {eventosDelDia(puntuales, d).map((e) => (
                     <Evento key={e.uid} e={e} zona={zona} conNombre enlaceTarea={enlaceTarea} />
                   ))}
@@ -264,7 +264,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
       />
 
       <div className="cal-barra">
-        <nav className="cal-navegacion" aria-label="Periodo">
+        <nav className="cal-navegacion fila hueco-2" aria-label="Periodo">
           <BotonEnlace href={enlace({ fecha: fechaParaCampo(fechaVecina(modo, fecha_s, -1, zona), zona) })} variante="secundario" tamano="pequeno" rel="prev">
             {modo === "semana" ? "Semana anterior" : "Mes anterior"}
           </BotonEnlace>
@@ -368,7 +368,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                       </Link>
                     </div>
                     {fondo.length > 0 ? (
-                      <ul className="cal-fondo">
+                      <ul className="cal-fondo lista-limpia pila hueco-1">
                         {fondo.map((t) => (
                           <li key={t.uid} data-uid={t.uid} data-estado={t.estado} title={t.detalle}>
                             <span className="solo-lector">Fase: </span>
@@ -378,7 +378,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                       </ul>
                     ) : null}
                     {visibles.length > 0 ? (
-                      <ul className="cal-lista">
+                      <ul className="cal-lista lista-limpia pila hueco-1">
                         {visibles.map((e) => (
                           <Evento key={e.uid} e={e} zona={zona} conNombre={false} enlaceTarea={enlaceTarea} />
                         ))}

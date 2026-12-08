@@ -21,6 +21,7 @@ import { rutaPagina } from "@/lib/secciones-estacion";
 import Link from "./enlace";
 import { Ayuda, NoDisponible, Seccion } from "./compartidos";
 import { FormularioLuz, FormularioRecirculacion, FormularioRellenado, RearmarBomba } from "./formularios-funciones";
+import { Aviso } from "./aviso";
 
 const QUE_ES: Record<"luz" | "recirculacion" | "rellenado", { titulo: string; pieza: string }> = {
   luz: { titulo: "Luz", pieza: "una tira LED u otra luz" },
@@ -82,7 +83,7 @@ export function SeccionFunciones({
       if (g === "luz") {
         const sinHora = estado.hora && !estado.hora.valida;
         return (
-          <div key={g} className="bloque-funcion" data-bloque-funcion="luz">
+          <div key={g} className="bloque-funcion pila" data-bloque-funcion="luz">
             <p className="meta">
               {nombres}: encendida {resumenLuz(funciones.luz)}.
               {sinHora ? " Ahora la placa no tiene hora: la luz está apagada hasta que la web se la ponga." : ""}
@@ -93,7 +94,7 @@ export function SeccionFunciones({
       }
       if (g === "recirculacion") {
         return (
-          <div key={g} className="bloque-funcion" data-bloque-funcion="recirculacion">
+          <div key={g} className="bloque-funcion pila" data-bloque-funcion="recirculacion">
             <p className="meta">{nombres}.</p>
             <FormularioRecirculacion
               estacionId={estacion.id}
@@ -105,11 +106,17 @@ export function SeccionFunciones({
       }
       const r = estado.rellenado;
       return (
-        <div key={g} className="bloque-funcion" data-bloque-funcion="rellenado">
+        <div key={g} className="bloque-funcion pila" data-bloque-funcion="rellenado">
           {r ? (
-            <p className={r.estado === "bloqueada" ? "aviso-composicion" : "meta"} data-estado-bomba={r.estado}>
-              <strong>{nombres}:</strong> {estadoBomba(r)}
-            </p>
+            r.estado === "bloqueada" ? (
+              <Aviso tono="aviso" como="p" data-estado-bomba={r.estado}>
+                <strong>{nombres}:</strong> {estadoBomba(r)}
+              </Aviso>
+            ) : (
+              <p className="meta" data-estado-bomba={r.estado}>
+                <strong>{nombres}:</strong> {estadoBomba(r)}
+              </p>
+            )
           ) : null}
           {r?.estado === "bloqueada" ? (
             <RearmarBomba

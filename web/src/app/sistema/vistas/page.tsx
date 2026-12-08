@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { Ayuda, Insignia, Seccion } from "@/app/componentes/compartidos";
+import { Ayuda, Seccion } from "@/app/componentes/compartidos";
+
 import { alternarOcultoVista, borrarVistaGuardada, crearVistaNueva, renombrarVistaGuardada, restablecerVistaGuardada } from "@/app/acciones-vistas";
 import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
@@ -9,6 +10,9 @@ import { describirClave, enlaceEditarVista, LARGO_NOMBRE_VISTA, rutaDeVuelta, ty
 import { cuentaOcultos, ocultosDe } from "@/lib/vistas";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { Chip } from "@/app/componentes/chip";
+import { Plegable } from "@/app/componentes/plegable";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 
 export const dynamic = "force-dynamic";
 
@@ -62,19 +66,26 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
             const n = v.tipo === "todo" ? 0 : (cuentas.get(v.id) ?? 0);
             const objeto = `la vista «${v.nombre}»`;
             return (
-              <li key={v.id} className="tarjeta vista-fila" data-vista={v.nombre} data-vista-tipo={v.tipo}>
-                <div className="tarjeta-cabecera">
-                  <h3>{v.nombre}</h3>
-                  {enUso?.id === v.id ? (
-                    <Insignia tono="bien" data-en-uso>
+              <Tarjeta
+                como="li"
+                key={v.id}
+                className="vista-fila"
+                data-vista={v.nombre}
+                data-vista-tipo={v.tipo}
+                titulo={v.nombre}
+                nivel={3}
+                junto={
+                  enUso?.id === v.id ? (
+                    <Chip tono="exito" data-en-uso>
                       En uso en este navegador
-                    </Insignia>
-                  ) : null}
-                </div>
+                    </Chip>
+                  ) : null
+                }
+              >
                 <p className="meta">
                   {TIPOS[v.tipo]} · {v.tipo === "todo" ? "no oculta nada" : n === 0 ? "no oculta nada todavía" : n === 1 ? "oculta 1 cosa" : `oculta ${n} cosas`}
                 </p>
-                <p className="acciones-fila">
+                <p className="fila hueco-2">
                   {enUso?.id === v.id ? null : (
                     <BotonEnlace nativo variante="secundario" tamano="pequeno" href={enlaceUsar(v.id, "/sistema/vistas")} data-usar-vista>
                       Usar en este navegador
@@ -87,8 +98,7 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                   )}
                 </p>
                 {v.tipo === "propia" ? (
-                  <details className="vista-renombrar">
-                    <summary>Renombrar</summary>
+                  <Plegable resumen="Renombrar">
                     <form action={renombrarVistaGuardada} className="fila">
                       <input type="hidden" name="vista" value={v.id} />
                       <label className="solo-lector" htmlFor={`nombre-${v.id}`}>
@@ -99,11 +109,10 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                         Guardar el nombre
                       </Boton>
                     </form>
-                  </details>
+                  </Plegable>
                 ) : null}
                 {ocultos.length > 0 ? (
-                  <details className="vista-ocultos" data-ocultos-de={v.nombre}>
-                    <summary>Lo que oculta</summary>
+                  <Plegable className="vista-ocultos" data-ocultos-de={v.nombre} resumen="Lo que oculta">
                     <ul>
                       {ocultos.map((clave) => (
                         <li key={clave}>
@@ -119,9 +128,9 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                         </li>
                       ))}
                     </ul>
-                  </details>
+                  </Plegable>
                 ) : null}
-                <div className="acciones-fila">
+                <div className="fila hueco-2">
                   {v.tipo !== "todo" && n > 0 ? (
                     <BotonConfirmar
                       accion={restablecerVistaGuardada}
@@ -142,7 +151,7 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                     />
                   ) : null}
                 </div>
-              </li>
+              </Tarjeta>
             );
           })}
         </ul>

@@ -42,6 +42,8 @@ import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { Plegable } from "@/app/componentes/plegable";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 
 export const dynamic = "force-dynamic";
 
@@ -492,8 +494,7 @@ function SeccionClima({ puntos }: { puntos: PuntoClima[] }) {
               <NubeClima key={v} puntos={puntos} variable={v} />
             ))}
           </div>
-          <details className="tabla-grafica">
-            <summary>Ver los datos en una tabla</summary>
+          <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla">
             <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Tabla de clima y rendimiento">
               <table data-tabla-clima-rendimiento>
                 <caption>
@@ -528,7 +529,7 @@ function SeccionClima({ puntos }: { puntos: PuntoClima[] }) {
                 </tbody>
               </table>
             </div>
-          </details>
+          </Plegable>
           {puntos.some((p) => p.recortado) ? (
             <p className="meta">
               «No disponible»: la retención del histórico ya borró las lecturas por minuto de ese tramo, y los resúmenes por
@@ -561,7 +562,7 @@ function SeccionProximas({ proximas, fecha }: { proximas: EstimacionOleada[]; fe
       ) : (
         <ul className="lista-proximas" data-proximas>
           {proximas.map((p) => (
-            <li key={p.id} data-proxima={p.nombre} data-estado={p.base?.estado ?? "sin-base"}>
+            <Tarjeta como="li" key={p.id} data-proxima={p.nombre} data-estado={p.base?.estado ?? "sin-base"}>
               <p>
                 <Link href={`/cultivos/${p.id}/rendimiento`}>
                   <strong>{p.nombre}</strong>
@@ -598,7 +599,7 @@ function SeccionProximas({ proximas, fecha }: { proximas: EstimacionOleada[]; fe
                   </p>
                 </>
               )}
-            </li>
+            </Tarjeta>
           ))}
         </ul>
       )}

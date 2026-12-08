@@ -149,7 +149,7 @@ describe("filas de sensores", () => {
     avanzar(sim, 60);
     const filas = filasSensores(sim.placa(), vivoDe(sim.estado()), true);
     const scd40 = filas.find((f) => f.id === "scd40")!;
-    expect(scd40.estado).toEqual({ texto: "sin respuesta", tono: "grave" });
+    expect(scd40.estado).toEqual({ texto: "sin respuesta", tono: "peligro" });
     expect(scd40.responde).toBe(false);
     expect(scd40.detectado).toBe(false);
     expect(scd40.serie).toBeNull();
@@ -593,7 +593,7 @@ describe("páginas contra el simulador", () => {
     expect(tarjeta).toContain('data-aviso="sensor:scd40"');
     expect(dato(tarjeta, "sensores")).toBe("1 de 2 sensores responden");
     const html = await ficha();
-    expect(html).toMatch(/<li [^>]*data-aviso="sensor:scd40" data-gravedad="grave">SCD40 \(CO₂\): sin respuesta<\/li>/);
+    expect(html).toMatch(/<li [^>]*data-aviso="sensor:scd40" data-gravedad="grave"[^>]*>(?:<svg.*?<\/svg>)?<(?:div|span)[^>]*>SCD40 \(CO₂\): sin respuesta<\/div><\/li>/);
     const scd40 = celdas(fila(html, "sensor", "scd40"));
     expect(scd40.slice(1, 5)).toEqual(["sin respuesta", "sí", "no", "I²C 0x62"]);
     expect(scd40[5]).toBe("—");
@@ -626,7 +626,7 @@ describe("páginas contra el simulador", () => {
     const html = await lista();
     expect(html).toContain('data-aviso="senal"');
     expect(dato(html, "senal")).toBe("−76 dBm (floja)");
-    expect(html).toMatch(/data-aviso="firmware"[^>]*>Firmware atrasado: tiene el [^<]* y hay el 99\.0\.0</);
+    expect(html).toMatch(/data-aviso="firmware"[^>]*>(?:<svg.*?<\/svg>)?<(?:div|span)[^>]*>Firmware atrasado: tiene el [^<]* y hay el 99\.0\.0</);
     const detalle = await ficha();
     expect(detalle).toContain('data-aviso="firmware"');
     expect(detalle).toContain("Actualizar al 99.0.0");

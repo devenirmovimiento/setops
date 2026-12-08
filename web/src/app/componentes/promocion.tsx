@@ -15,6 +15,7 @@ import { EstadoConexion } from "./avisos";
 import { NoDisponible } from "./compartidos";
 import { TarjetaEstado } from "./tarjeta-estado";
 import { BotonEnlace } from "./boton";
+import { Tarjeta } from "./tarjeta";
 
 /** Lo que hace setops, en pocas líneas. */
 const QUE_HACE: readonly { titulo: string; texto: string; ruta: string }[] = [
@@ -58,13 +59,18 @@ async function VistaEnVivo() {
   const ahora_s = Math.floor(ahora / 1000);
   const conDatos = conexion === "conectada" && vivo.estado;
   return (
-    <section className="tarjeta promocion-vivo" aria-labelledby="titulo-promocion-vivo" data-promocion-vivo={estacion.nombre}>
-      <div className="tarjeta-cabecera">
-        <h2 id="titulo-promocion-vivo">
+    <Tarjeta
+      como="section"
+      className="promocion-vivo"
+      idTitulo="titulo-promocion-vivo"
+      data-promocion-vivo={estacion.nombre}
+      titulo={
+        <>
           <a href={`/estaciones/${estacion.id}`}>{estacion.nombre}</a>, ahora mismo
-        </h2>
-        <EstadoConexion conexion={conexion} />
-      </div>
+        </>
+      }
+      junto={<EstadoConexion conexion={conexion} />}
+    >
       {conDatos && vivo.estado ? (
         <TarjetaEstado
           estado={vivo.estado}
@@ -76,7 +82,7 @@ async function VistaEnVivo() {
         <NoDisponible>La caja simulada está arrancando: en unos segundos se ven sus datos.</NoDisponible>
       )}
       <p className="meta">Una estación simulada dentro de esta demo, con el mismo contrato que el firmware de verdad.</p>
-    </section>
+    </Tarjeta>
   );
 }
 
@@ -91,7 +97,7 @@ export async function Promocion() {
           Firmware para cajas de fructificación con un ESP32 y una web para seguirlas: clima, histórico, cultivos,
           recetas y alertas. Todo corre en tu casa o en tu servidor, sin nube. Libre, con licencia MIT.
         </p>
-        <p className="acciones-fila">
+        <p className="fila hueco-2">
           <BotonEnlace nativo href={RUTA_PANEL_DEMO} data-ver-demo>
             Ver la demo
           </BotonEnlace>
@@ -105,12 +111,12 @@ export async function Promocion() {
         <h2 id="titulo-que-hace">Qué hace</h2>
         <ul className="promocion-rasgos">
           {QUE_HACE.map((r) => (
-            <li key={r.titulo}>
+            <Tarjeta como="li" key={r.titulo}>
               <h3>
                 <a href={r.ruta}>{r.titulo}</a>
               </h3>
               <p>{r.texto}</p>
-            </li>
+            </Tarjeta>
           ))}
         </ul>
       </section>

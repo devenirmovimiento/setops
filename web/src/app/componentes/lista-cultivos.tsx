@@ -1,15 +1,15 @@
 import Link from "./enlace";
 import { diasTranscurridos, gramos, type CultivoConTotales } from "@/lib/cultivos";
 import type { FaseCultivo } from "@/lib/recetas";
-import { Insignia } from "./compartidos";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
+import { Chip } from "@/app/componentes/chip";
 
 /** Insignia «en curso» o «cerrado» de un cultivo. */
 export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
   return (
-    <Insignia tono={enCurso ? "bien" : "neutro"} className="estado-cultivo" data-estado-cultivo={enCurso ? "en-curso" : "cerrado"}>
+    <Chip tono={enCurso ? "exito" : "neutro"} className="estado-cultivo" data-estado-cultivo={enCurso ? "en-curso" : "cerrado"}>
       {enCurso ? "en curso" : "cerrado"}
-    </Insignia>
+    </Chip>
   );
 }
 

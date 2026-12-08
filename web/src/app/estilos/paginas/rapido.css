@@ -84,13 +84,6 @@
 }
 
 /* Tarea hecha: el texto y, a la derecha, «Hecha». */
-.tareas-rapidas {
-  display: grid;
-  gap: var(--espacio-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
 .tareas-rapidas li {
   display: grid;
@@ -98,13 +91,10 @@
   align-items: center;
   gap: var(--espacio-4);
   padding: var(--espacio-3) var(--espacio-3) var(--espacio-3) var(--espacio-5);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-  background: var(--superficie-papel);
 }
 
 .tareas-rapidas li[data-urgencia="vencida"] {
-  border-left: var(--grosor-marca) solid var(--peligro-borde);
+  border-color: var(--peligro-borde);
 }
 
 .tareas-rapidas form {

@@ -1,4 +1,4 @@
-/* 4. Componentes · Botones (`Boton`, `BotonEnlace` y `clasesBoton` de `componentes/boton.tsx`), `.fila`, `.error` y `.alta`. */
+/* 4. Componentes · Botones (`Boton`, `BotonEnlace` y `clasesBoton` de `componentes/boton.tsx`), `.error` y `.alta`. */
 
 .error {
   color: var(--peligro);
@@ -6,23 +6,7 @@
 }
 
 .alta {
-  display: grid;
-  gap: var(--espacio-4);
   max-width: var(--ancho-lectura);
-}
-
-.fila {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
-/* En una fila (etiqueta, campo y botón), el campo se lleva el sitio que sobra. */
-.fila > input,
-.fila > select {
-  flex: 1;
-  min-width: 14rem;
 }
 
 /* Un botón: `.boton` más su variante (`primario`, `secundario`, `discreto`, `peligro` o
@@ -84,7 +68,9 @@
 }
 
 /* Primario: la acción principal, relleno de acento. */
-.boton:where(.primario) {
+/* El rango elegido (enlaces-y-rangos.css) se pinta como el botón primario. */
+.boton:where(.primario),
+.rangos a[aria-current="page"] {
   border-color: var(--acento);
   background: var(--acento);
   color: var(--sobre-acento);

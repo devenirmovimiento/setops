@@ -5,7 +5,8 @@
 // aquí solo se pinta. Estilos en src/app/estilos/paginas/placas.css.
 
 import Link from "@/app/componentes/enlace";
-import { Ayuda, Insignia, Seccion, Vacio } from "@/app/componentes/compartidos";
+import { Ayuda, Seccion, Vacio } from "@/app/componentes/compartidos";
+
 import { Grafica } from "@/app/componentes/grafica";
 import { duracion } from "@/lib/duracion";
 import { HORA_S } from "@/lib/historico";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/salud";
 import type { Vista } from "@/lib/vista";
 import { rutaPlaca } from "./piezas";
+import { Chip } from "@/app/componentes/chip";
 
 const VARIABLES: Record<VariableComparada, { nombre: string; unidad: string; decimales: number }> = {
   humedad: { nombre: "Humedad", unidad: "%", decimales: 1 },
@@ -58,10 +60,10 @@ function textoHueco(h: Hueco): string {
   return `${duracion(h.duracion_s)}${h.abierto ? " (sigue)" : ""}`;
 }
 
-function indicio(d: DiferenciaVariable): { texto: string; tono: "aviso" | "neutro" | "bien" } {
+function indicio(d: DiferenciaVariable): { texto: string; tono: "aviso" | "neutro" | "exito" } {
   if (d.deriva) return { texto: "posible deriva", tono: "aviso" };
   if (d.horas < HORAS_MINIMAS_DERIVA) return { texto: "pocas horas para decirlo", tono: "neutro" };
-  return { texto: "sin indicio", tono: "bien" };
+  return { texto: "sin indicio", tono: "exito" };
 }
 
 function TablaComparacion({ c, propia }: { c: ComparacionCajas; propia: string }) {
@@ -94,7 +96,7 @@ function TablaComparacion({ c, propia }: { c: ComparacionCajas; propia: string }
                   <th scope="row">{v.nombre}</th>
                   <td>{numero(d.horas)}</td>
                   <td className="sin-partir">{d.media === null ? "—" : conSigno(d.media, v.decimales, v.unidad)}</td>
-                  <td>{d.horas === 0 ? "—" : <Insignia tono={i.tono}>{i.texto}</Insignia>}</td>
+                  <td>{d.horas === 0 ? "—" : <Chip tono={i.tono}>{i.texto}</Chip>}</td>
                 </tr>
               );
             })}

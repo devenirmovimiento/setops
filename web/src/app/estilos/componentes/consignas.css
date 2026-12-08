@@ -31,10 +31,6 @@
   gap: var(--espacio-4);
 }
 
-.salvaguardas[open] > summary {
-  margin-bottom: var(--espacio-4);
-}
-
 /* Lo que se va a mandar al pulsar «Aplicar a la estación», con el mismo dato que marca
    cada campo en ámbar. */
 .pendientes-consignas p {
@@ -77,18 +73,6 @@
   gap: var(--espacio-3);
 }
 
-.variante-noche[open] > summary {
-  margin-bottom: var(--espacio-3);
-}
-
 .variante-noche > p {
   margin: 0;
-}
-
-.aviso-ciclo {
-  padding: var(--espacio-3);
-  border-radius: var(--radio-pequeno);
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  font-size: var(--letra-pequena);
 }

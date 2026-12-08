@@ -8,8 +8,10 @@ import type { ConsignasPerfil } from "@/lib/consignas-formulario";
 import { duracion } from "@/lib/duracion";
 import { textoHora } from "@/lib/perfiles";
 import { volverAlCicloAhora } from "../estaciones/[id]/acciones";
-import { Insignia } from "./compartidos";
 import { Boton } from "@/app/componentes/boton";
+import { Chip } from "@/app/componentes/chip";
+import { Tarjeta } from "./tarjeta";
+import { Aviso } from "./aviso";
 
 const n = (v: number) => String(v).replace(".", ",");
 
@@ -42,11 +44,11 @@ export function CicloDiaNoche({
   const { perfil, tramo } = ciclo;
   const siguiente = tramo.tramo === "dia" ? "empieza la noche" : "empieza el día";
   return (
-    <div className="ciclo-dia-noche" data-ciclo={tramo.tramo} data-manual={ciclo.manual ? "si" : undefined}>
+    <Tarjeta className="ciclo-dia-noche" data-ciclo={tramo.tramo} data-manual={ciclo.manual ? "si" : undefined}>
       <p className="ciclo-tramo">
-        <Insignia tono={ciclo.manual ? "aviso" : "neutro"} data-tramo>
+        <Chip tono={ciclo.manual ? "aviso" : "neutro"} data-tramo>
           {textoTramo(tramo, zona)}
-        </Insignia>{" "}
+        </Chip>{" "}
         {conPerfil ? (
           <span className="meta">
             Ciclo día y noche del perfil «{perfil.nombre}» de «{ciclo.cultivo_nombre}».
@@ -56,17 +58,24 @@ export function CicloDiaNoche({
         )}
       </p>
       {ciclo.manual ? (
-        <div className="ciclo-manual" data-ciclo-manual>
+        <Aviso
+          tono="aviso"
+          enLinea
+          className="ciclo-manual"
+          data-ciclo-manual
+          acciones={
+            <form action={volverAlCicloAhora}>
+              <input type="hidden" name="estacion_id" value={ciclo.estacion_id} />
+              <Boton type="submit" variante="secundario">
+                Volver al ciclo ya
+              </Boton>
+            </form>
+          }
+        >
           <p>
             Consignas cambiadas a mano: el ciclo no las toca hasta las {horaDe(tramo.fin, zona)}, cuando {siguiente}.
           </p>
-          <form action={volverAlCicloAhora}>
-            <input type="hidden" name="estacion_id" value={ciclo.estacion_id} />
-            <Boton type="submit" variante="secundario">
-              Volver al ciclo ya
-            </Boton>
-          </form>
-        </div>
+        </Aviso>
       ) : ciclo.fallo ? (
         <p className="error" data-ciclo-fallo>
           No se ha podido aplicar este tramo: {ciclo.fallo}. Se vuelve a intentar a las {horaDe(tramo.fin, zona)}.
@@ -84,6 +93,6 @@ export function CicloDiaNoche({
       <p className="meta" data-aviso-ciclo>
         {AVISO_LIMITE_CICLO}
       </p>
-    </div>
+    </Tarjeta>
   );
 }

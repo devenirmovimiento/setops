@@ -1,23 +1,6 @@
 /* 5. Páginas · Cultivos (/cultivos y la página de un cultivo): datos, rendimiento, diario, fotos y programaciones. */
 
 /* Cultivos (src/app/cultivos/) y el cultivo en curso del panel. */
-.cultivos {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
-  gap: var(--espacio-5);
-}
-
-.tarjeta-cabecera h3 {
-  margin: 0;
-  flex: 1;
-}
-
-.tarjeta.en-curso {
-  border-left: var(--grosor-marca) solid var(--acento);
-}
 
 .datos-cultivo {
   display: flex;
@@ -51,21 +34,12 @@
 .barras-oleadas {
   margin: var(--espacio-4) 0 0;
   max-width: 24rem;
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
   padding: var(--espacio-3) var(--espacio-4);
 }
 
 .barras-oleadas figcaption {
   font-size: var(--letra-pequena);
   color: var(--texto-secundario);
-}
-
-.barras-oleadas svg {
-  display: block;
-  width: 100%;
-  height: auto;
 }
 
 .barras-oleadas .base {
@@ -82,19 +56,11 @@
 }
 
 /* El tamaño de letra va en el atributo font-size del SVG: unidades del viewBox, que se escala con la figura. */
-.barras-oleadas text {
-  fill: var(--texto);
-  font-family: var(--fuente-datos);
-  font-variant-numeric: tabular-nums;
-}
-
 .barras-oleadas .eje {
   fill: var(--texto-secundario);
 }
 
 .formulario-cultivo {
-  display: grid;
-  gap: var(--espacio-4);
   max-width: var(--ancho-lectura);
 }
 
@@ -188,10 +154,6 @@
   margin-bottom: var(--espacio-5);
 }
 
-.editar-cultivo summary {
-  margin-bottom: var(--espacio-4);
-}
-
 /* Trazabilidad (componentes/genealogia.tsx): el origen y el linaje en el resumen, el aviso de
    los hermanos de un cultivo contaminado y, al llegar desde el QR, lo que se hace con el
    bloque delante. */
@@ -204,13 +166,6 @@
 .linaje-cultivo h3 {
   margin: 0;
   font-size: var(--letra-base);
-}
-
-.genealogia ol,
-.genealogia ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .genealogia li {
@@ -238,20 +193,7 @@
 }
 
 .aviso-hermanos {
-  display: grid;
-  gap: var(--espacio-3);
   margin-bottom: var(--espacio-5);
-}
-
-.aviso-hermanos p {
-  margin: 0;
-}
-
-.acciones-qr {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-3);
 }
 
 .acciones-qr .meta {

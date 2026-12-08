@@ -59,13 +59,6 @@
 }
 
 /* Cada caja, su color, su trazo y su marcador (ESTILOS_SERIE en src/lib/explorador.ts). */
-.grafica .serie-explorador {
-  fill: none;
-  stroke: var(--serie);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-}
-
 .grafica .marcador-explorador {
   fill: var(--superficie-papel);
   stroke: var(--serie);

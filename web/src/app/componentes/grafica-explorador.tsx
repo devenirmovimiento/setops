@@ -21,6 +21,7 @@ import {
 import { escalaY, etiquetaTiempo, fechaHora, marcasX, posicionarMarcas, resumenSerie, tramos, caminoEscalones, type PuntoSerie } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 import { LienzoExplorador } from "./lienzo-explorador";
+import { Plegable } from "./plegable";
 
 export interface SerieGrafica {
   nombre: string;
@@ -288,8 +289,7 @@ export function GraficaExplorador(props: Props) {
         ))}
       </ul>
       {tabla && tabla.filas.length ? (
-        <details className="tabla-grafica">
-          <summary>Ver los datos en una tabla (media de {tabla.nombre})</summary>
+        <Plegable className="tabla-grafica" resumen={`Ver los datos en una tabla (media de ${tabla.nombre})`}>
           {/* Desplazable con el teclado: recibe el foco. */}
           <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={`Tabla de ${titulo}`}>
             <table>
@@ -318,7 +318,7 @@ export function GraficaExplorador(props: Props) {
               </tbody>
             </table>
           </div>
-        </details>
+        </Plegable>
       ) : null}
     </figure>
   );

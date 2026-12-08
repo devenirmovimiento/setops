@@ -9,9 +9,6 @@
 
 .grafica {
   margin: 0;
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
   padding: var(--espacio-4) var(--espacio-5) var(--espacio-3);
   --serie: var(--texto);
   /* El SVG escala con el ancho, alto y letra incluidos: con tope (variables.css) para que en
@@ -52,7 +49,8 @@
   font-weight: var(--peso-medio);
 }
 
-.grafica svg {
+.grafica svg,
+.barras-oleadas svg {
   display: block;
   width: 100%;
   height: auto;
@@ -80,7 +78,8 @@
   stroke-width: 1;
 }
 
-.grafica .punto-lectura {
+.grafica .punto-lectura,
+.nube-clima .punto-nube {
   fill: var(--serie);
   stroke: var(--superficie-papel);
   stroke-width: 1.5;
@@ -126,7 +125,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.grafica .serie {
+.grafica .serie,
+.grafica .serie-explorador {
   fill: none;
   stroke: var(--serie);
   stroke-width: 1.6;
@@ -173,4 +173,12 @@
 .grafica .sin-datos {
   fill: var(--texto-secundario);
   font-size: 13px;
+}
+
+/* Las cifras escritas sobre las barras (oleadas de un cultivo, cosecha por grupo). */
+.barras-oleadas text,
+.barras-grupos .valor {
+  fill: var(--texto);
+  font-family: var(--fuente-datos);
+  font-variant-numeric: tabular-nums;
 }

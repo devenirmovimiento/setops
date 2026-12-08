@@ -10,7 +10,7 @@ export function FormularioAlta() {
   const [busqueda, accionBuscar, buscando] = useActionState<EstadoFormulario | null>(buscar, null);
 
   return (
-    <div className="alta">
+    <div className="alta pila hueco-4">
       <form action={accionAlta} className="fila">
         <label htmlFor="direccion">IP o nombre</label>
         <input

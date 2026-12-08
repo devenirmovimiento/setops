@@ -222,7 +222,7 @@ export function Tabla<F>({
             {pagina.total !== pagina.sinFiltrar ? ` (filtrado de ${pagina.sinFiltrar})` : ""}
           </p>
           {pagina.paginas > 1 ? (
-            <p className="tabla-paginas">
+            <p className="tabla-paginas fila fila-continua hueco-4">
               {pagina.pagina > 1 ? (
                 <Link href={enlace({ pagina: pagina.pagina - 1 })} rel="prev" scroll={false}>
                   ← Anterior
@@ -243,7 +243,7 @@ export function Tabla<F>({
             </p>
           ) : null}
           {pagina.total > Math.min(...tamanos) ? (
-            <p className="tabla-tamanos">
+            <p className="tabla-tamanos fila fila-continua hueco-4">
               Por página:{" "}
               {tamanos.map((n) =>
                 n === pagina.porPagina ? (

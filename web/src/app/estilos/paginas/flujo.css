@@ -43,9 +43,6 @@
   align-content: start;
   max-width: none;
   padding: var(--espacio-4) var(--espacio-5);
-  background: var(--superficie-papel);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
   min-width: 0;
 }
 
@@ -112,12 +109,6 @@
   outline: var(--grosor-medio) solid var(--acento);
 }
 
-.nodo-flujo-cabecera {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
 .nodo-flujo-paso {
   display: inline-flex;
   align-items: center;
@@ -140,13 +131,6 @@
 }
 
 /* Los botones de las salidas de la fase actual (pestaña Fases de un cultivo). */
-.salidas-fase {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--espacio-2);
-}
 
 .cultivos-flujo {
   list-style: none;
@@ -166,7 +150,7 @@
 }
 
 /* Dentro de una fase (de ancho fijo) nada la desborda: taparía las flechas de al lado. */
-.cultivo-flujo .insignia {
+.cultivo-flujo .chip {
   white-space: normal;
   border-radius: var(--radio-pequeno);
 }

@@ -16,6 +16,7 @@ import { FormularioConfigurador } from "./formulario";
 import { Seccion } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
+import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 
 export const metadata: Metadata = { title: "Cableado" };
 
@@ -67,9 +68,11 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
           Elige las piezas que tienes (qué enciende cada salida, con qué se conmuta y en qué GPIO) y sale la lista de
           materiales, el esquema, la tabla de cables y los pasos de montaje. {NOTA_SERIGRAFIA}
         </p>}>
-        <ul className="avisos">
-          <li>{AVISO_PROPUESTA}</li>
-        </ul>
+        <ListaAvisos>
+          <Aviso como="li" tono="aviso">
+            {AVISO_PROPUESTA}
+          </Aviso>
+        </ListaAvisos>
         {estaciones.length > 0 ? (
           <p className="ayuda-seccion" data-ayuda-seccion data-esquemas-de-estaciones>
             El esquema de cada estación tal como está montada, con sus pines, su polaridad y lo que hace ahora, está en su
@@ -118,8 +121,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
 
       <Seccion id="piezas" className="cableado no-imprimir" aria-labelledby="titulo-piezas" titulo="Piezas de la caja" idTitulo="titulo-piezas">
         {errores.length > 0 ? (
-          <div role="alert" className="errores-configurador" data-errores-configurador>
-            <p className="error">Así no se puede montar:</p>
+          <Aviso tono="peligro" role="alert" titulo="Así no se puede montar:" data-errores-configurador>
             <ul>
               {errores.map((e, i) => (
                 <li key={i}>
@@ -127,14 +129,16 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
                 </li>
               ))}
             </ul>
-          </div>
+          </Aviso>
         ) : null}
         {avisos.length > 0 ? (
-          <ul className="avisos" data-avisos-configurador>
+          <ListaAvisos data-avisos-configurador>
             {avisos.map((a) => (
-              <li key={a}>{a}</li>
+              <Aviso key={a} como="li" tono="aviso">
+                {a}
+              </Aviso>
             ))}
-          </ul>
+          </ListaAvisos>
         ) : null}
         <FormularioConfigurador configuracion={configuracion} errores={errores} />
       </Seccion>
@@ -147,7 +151,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
               Para tenerlo junto a la caja: imprime la página (sin el formulario) o guárdala como PDF desde el menú del navegador.
             </p>
           </div>
-          <div className="hoja-armado">
+          <div className="hoja-armado hoja-impresion">
             <p className="titulo-impresion">Armado de una caja de setops</p>
             <ResultadoArmado
               configuracion={configuracion}

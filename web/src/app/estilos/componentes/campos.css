@@ -22,12 +22,6 @@
   min-width: 0;
 }
 
-.con-unidad {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
 .con-unidad input {
   width: 100%;
   font-family: var(--fuente-datos);
@@ -114,8 +108,4 @@
 
 .grupo-opciones.invalido {
   border-color: var(--peligro-borde);
-}
-
-.pasos-calibracion-plegados[open] > summary {
-  margin-bottom: var(--espacio-3);
 }

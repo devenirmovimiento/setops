@@ -43,6 +43,7 @@ import { MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { Aviso } from "./aviso";
 
 interface Base {
   composicion: ComposicionEstacion;
@@ -144,22 +145,22 @@ export function FormularioComposicion({
           {alcance.pines ? " Cada salida va en el GPIO que elijas entre los libres." : ""}
         </p>
         {sinDeclarar.length > 0 ? (
-          <p className="aviso-composicion" role="note" data-sin-declarar>
+          <Aviso tono="aviso" como="p" role="note" data-sin-declarar>
             {sinDeclarar.length === 1 ? "La salida " : "Las salidas "}
             <strong>{sinDeclarar.join(", ")}</strong> no {sinDeclarar.length === 1 ? "tiene" : "tienen"} declarado
             qué {sinDeclarar.length === 1 ? "la" : "las"} conmuta: {sinDeclarar.length === 1 ? "va" : "van"} todo o
             nada, sin PWM, y el esquema de la placa {sinDeclarar.length === 1 ? "la dibuja" : "las dibuja"} con un
             MOSFET. Decláralo aquí.
-          </p>
+          </Aviso>
         ) : null}
         {ventiladorConPwm && potenciaReducida ? (
-          <p className="aviso-composicion grave" role="note" data-ventilador-pwm>
+          <Aviso tono="peligro" como="p" role="note" data-ventilador-pwm>
             El ventilador está declarado como <strong>MOSFET</strong> y recibe PWM de 25 kHz al {potenciaVentilador} %.
             Si en esta caja lo conmuta un <strong>relé</strong> (como el KY-019), decláralo ya: un relé no conmuta a
             25 kHz y se estropea. Mientras, pon la potencia del ventilador al 100 %.
-          </p>
+          </Aviso>
         ) : null}
-        <p className="aviso-prueba" role="note">
+        <Aviso tono="aviso" como="p" role="note">
           Con un relé, la carga va al borne <strong>NO</strong> (normalmente abierto), nunca al NC. Si lo declarado
           aquí no coincide con lo montado, una salida puede quedar <strong>encendida cuando el control la quiere
           apagada</strong>, sin tiempo máximo que la corte: desconecta el calentador y los atomizadores antes de
@@ -167,7 +168,7 @@ export function FormularioComposicion({
           {alcance.pines
             ? " Antes de volver a un firmware anterior, deja los pines como los de fábrica: uno anterior vuelve a ellos y lo movido queda sin control."
             : ""}
-        </p>
+        </Aviso>
         <div className="salidas-composicion">
           {valores.salidas.map((v) => {
             const guardado = valoresBase.salidas.find((s) => s.id === v.id);
@@ -484,11 +485,13 @@ export function FormularioComposicion({
       ) : null}
 
       {errores.length > 0 ? (
-        <ul className="errores-composicion error" id="composicion-errores" role="alert" data-errores-composicion>
+        <Aviso tono="peligro" id="composicion-errores" role="alert" data-errores-composicion>
+          <ul>
           {errores.map((e) => (
             <li key={`${e.campo}:${e.motivo}`}>{textoDetalle(e)}</li>
           ))}
         </ul>
+        </Aviso>
       ) : null}
 
       {modificado && cambiaPlaca ? (
@@ -547,7 +550,7 @@ export function FormularioComposicion({
 
       <MensajeResultado resultado={resultado}>
         {resultado?.ok && resultado.cambiadas?.length ? (
-          <p className="acciones-fila" data-probar-tras-composicion>
+          <p className="fila hueco-2" data-probar-tras-composicion>
             Prueba lo cambiado:{" "}
             {resultado.cambiadas.map((id, i) => (
               <span key={id}>
@@ -559,7 +562,7 @@ export function FormularioComposicion({
             ))}
           </p>
         ) : resultado?.ok && resultado.reinicio ? (
-          <p className="acciones-fila" data-probar-tras-composicion>
+          <p className="fila hueco-2" data-probar-tras-composicion>
             <Link href={enlaceCon(rutaSeccion(estacionId, "prueba"), {}, "prueba")}>Probar las salidas</Link>
           </p>
         ) : null}

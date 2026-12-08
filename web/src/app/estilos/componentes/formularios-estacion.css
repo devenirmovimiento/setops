@@ -3,8 +3,6 @@
 .pasos-calibracion {
   margin: 0;
   padding-left: var(--espacio-6);
-  display: grid;
-  gap: var(--espacio-2);
 }
 
 .formulario-firmware,
@@ -18,31 +16,11 @@
   border-style: dashed;
 }
 
-.nota-firmware {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-4);
-  margin-bottom: var(--espacio-5);
-  max-width: var(--ancho-lectura);
-}
-
-.nota-firmware p {
-  margin: var(--espacio-2) 0;
-}
-
 .nota-pausa {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-4);
-  margin: 0 0 var(--espacio-3);
-  max-width: var(--ancho-lectura);
+  margin-bottom: var(--espacio-3);
 }
 
 .formulario-servicio {
-  display: grid;
-  gap: var(--espacio-3);
   max-width: var(--ancho-lectura);
 }
 
@@ -50,25 +28,7 @@
   margin: 0;
 }
 
-.estado-servicio.fuera {
-  background: var(--aviso-fondo);
-  color: var(--aviso);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-4);
-}
-
-.formulario-servicio .confirmacion {
-  display: grid;
-  gap: var(--espacio-3);
-  border: var(--grosor-fino) solid var(--borde-control);
-  border-left: var(--grosor-marca) solid var(--aviso-borde);
-  border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-4);
-}
-
 .formulario-pausa {
-  display: grid;
-  gap: var(--espacio-3);
   max-width: var(--ancho-lectura);
 }
 
@@ -102,8 +62,6 @@
 
 /* Luz, aire y bomba (sección «funciones» de «Configuración»). */
 .bloque-funcion {
-  display: grid;
-  gap: var(--espacio-3);
   max-width: var(--ancho-lectura);
 }
 

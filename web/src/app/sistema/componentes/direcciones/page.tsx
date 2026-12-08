@@ -4,6 +4,7 @@ import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Ayuda, Seccion } from "@/app/componentes/compartidos";
 import Link from "@/app/componentes/enlace";
 import { TarjetaEstado } from "@/app/componentes/tarjeta-estado";
+import { Tarjeta } from "@/app/componentes/tarjeta";
 import { EstadoConexion } from "@/app/componentes/avisos";
 import { Grafica } from "@/app/componentes/grafica";
 import { SeccionConsignas } from "@/app/componentes/seccion-consignas";
@@ -110,28 +111,20 @@ export default async function Direcciones({ searchParams }: { searchParams: Prom
             <div inert>
               <ListaTareas tareas={TAREAS.slice(0, 3)} ahora_s={AHORA_S} zona={ZONA} compacta />
             </div>
-            <div className="tarjeta">
-              <div className="tarjeta-cabecera">
-                <h3>caja1</h3>
-                <EstadoConexion conexion="conectada" />
-              </div>
+            <Tarjeta titulo="caja1" nivel={3} junto={<EstadoConexion conexion="conectada" />}>
               <TarjetaEstado estado={ESTADO} consignas={CONSIGNAS} historico={HISTORICO} vista="diario" />
-            </div>
+            </Tarjeta>
           </div>
         </Seccion>
 
         <Seccion id="muestra-ahora" clave={false} titulo="«Ahora» de una estación">
-          <div className="tarjeta">
-            <div className="tarjeta-cabecera">
-              <h3>caja1 · ahora</h3>
-              <EstadoConexion conexion="conectada" />
-            </div>
+          <Tarjeta titulo="caja1 · ahora" nivel={3} junto={<EstadoConexion conexion="conectada" />}>
             <TarjetaEstado estado={ESTADO} consignas={CONSIGNAS} vista="profundo" />
-          </div>
+          </Tarjeta>
         </Seccion>
 
         <Seccion id="muestra-cultivo" clave={false} titulo="Resumen de un cultivo">
-          <div className="tarjeta muestra-cultivo">
+          <Tarjeta className="muestra-cultivo">
             <p className="meta">Gírgola de ejemplo · en caja2 desde hace 15 días · receta «Gírgola de ejemplo»</p>
             <dl className="muestra-cifras">
               <div>
@@ -148,7 +141,7 @@ export default async function Direcciones({ searchParams }: { searchParams: Prom
               </div>
             </dl>
             <LineaDeVidaCultivo linea={VIDA} zona={ZONA} compacta />
-          </div>
+          </Tarjeta>
         </Seccion>
 
         <Seccion id="muestra-grafica" clave={false} titulo="Una gráfica">

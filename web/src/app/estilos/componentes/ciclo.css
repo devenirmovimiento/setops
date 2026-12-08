@@ -2,13 +2,8 @@
    dos juegos de consignas y el aviso de cambio a mano. */
 
 .ciclo-dia-noche {
-  display: grid;
-  gap: var(--espacio-3);
   margin-top: var(--espacio-4);
   padding: var(--espacio-4);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio);
-  background: var(--superficie-papel);
 }
 
 .ciclo-dia-noche p {
@@ -43,15 +38,4 @@
 .juego-ciclo h3 {
   margin: 0 0 var(--espacio-2);
   font-size: var(--letra-base);
-}
-
-.ciclo-manual {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-4);
-  padding: var(--espacio-3);
-  border-radius: var(--radio-pequeno);
-  background: var(--aviso-fondo);
-  color: var(--aviso);
 }

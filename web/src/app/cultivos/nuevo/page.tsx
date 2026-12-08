@@ -35,12 +35,15 @@ import { recolector } from "@/lib/recolector";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { crearConAsistente } from "../acciones";
-import { Insignia, NoDisponible, Vacio } from "../../componentes/compartidos";
+import { NoDisponible, Vacio } from "../../componentes/compartidos";
+
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { CamposSustratoYGasto } from "../../componentes/campos-con-que";
 import { BotonesPaso, PasosAsistente } from "../../componentes/pasos-asistente";
 import { VistaPreviaReceta } from "../../componentes/vista-previa-receta";
 import { cargarVista } from "@/lib/vista-activa";
+import { Chip } from "@/app/componentes/chip";
+import { Aviso } from "@/app/componentes/aviso";
 
 export const dynamic = "force-dynamic";
 
@@ -107,7 +110,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
       <section className="asistente-cultivo" data-asistente={paso}>
         <PasosAsistente pasos={PASOS_ASISTENTE} actual={paso} enlace={(id) => rutaAsistente(estado, id as PasoAsistente)} etiqueta="Pasos para empezar un cultivo" />
         {errores.length > 0 || errorAlta ? (
-          <div className="resultado resultado-mal" role="alert" data-errores-paso>
+          <Aviso tono="peligro" role="alert" data-errores-paso>
             <p>{errorAlta ?? "Falta algo en este paso:"}</p>
             {errores.length > 0 ? (
               <ul>
@@ -116,7 +119,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
                 ))}
               </ul>
             ) : null}
-          </div>
+          </Aviso>
         ) : null}
 
         {paso === "resumen" ? (
@@ -135,7 +138,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
             </div>
           </Resumen>
         ) : (
-          <form method="get" action="/cultivos/nuevo" className="formulario-cultivo" data-formulario={`asistente-${paso}`}>
+          <form method="get" action="/cultivos/nuevo" className="formulario-cultivo pila hueco-4" data-formulario={`asistente-${paso}`}>
             {ocultos(paso)}
             {paso === "que" ? <PasoQue estado={estado} /> : null}
             {paso === "como" ? <PasoComo estado={estado} zona={zona} /> : null}
@@ -227,9 +230,9 @@ function PasoComo({ estado, zona }: { estado: EstadoAsistente; zona: string }) {
               <span>
                 <strong>{receta.nombre}</strong>{" "}
                 {recomendada ? (
-                  <Insignia tono="bien" data-recomendada>
+                  <Chip tono="exito" data-recomendada>
                     {receta.id === especie?.receta ? "la de esta especie" : "encaja con esta especie"}
-                  </Insignia>
+                  </Chip>
                 ) : null}
                 <span className="meta"> {resumenReceta(receta)}</span>
               </span>
@@ -281,7 +284,7 @@ function TextoCompatibilidad({ c }: { c: Compatibilidad }) {
   return <>{comparte} No se sabe si sus consignas casan con las de la receta.</>;
 }
 
-const TONO_COMPATIBILIDAD = { manda: "bien", compatible: "bien", distinta: "aviso", "sin-datos": "neutro" } as const;
+const TONO_COMPATIBILIDAD = { manda: "exito", compatible: "exito", distinta: "aviso", "sin-datos": "neutro" } as const;
 const TEXTO_COMPATIBILIDAD = { manda: "manda", compatible: "consignas compatibles", distinta: "consignas distintas", "sin-datos": "sin datos" } as const;
 
 function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsistente[] }) {
@@ -314,13 +317,13 @@ function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsis
                   {c.ocupadas} de {c.plazas} {c.plazas === 1 ? "plaza ocupada" : "plazas ocupadas"}
                 </span>{" "}
                 {c.libre ? (
-                  <Insignia tono={TONO_COMPATIBILIDAD[c.compatibilidad.tipo]} data-compatibilidad={c.compatibilidad.tipo}>
+                  <Chip tono={TONO_COMPATIBILIDAD[c.compatibilidad.tipo]} data-compatibilidad={c.compatibilidad.tipo}>
                     {TEXTO_COMPATIBILIDAD[c.compatibilidad.tipo]}
-                  </Insignia>
+                  </Chip>
                 ) : (
-                  <Insignia tono="grave" data-llena>
+                  <Chip tono="peligro" data-llena>
                     sin sitio
-                  </Insignia>
+                  </Chip>
                 )}
                 {c.cultivos.length > 0 ? (
                   <span className="cultivos-caja">

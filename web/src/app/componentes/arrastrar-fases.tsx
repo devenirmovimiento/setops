@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { cambiarDeFase } from "../cultivos/acciones";
 import { useConfirmacion } from "./dialogo-confirmar";
 import { avisarSiDemo } from "@/app/componentes/guarda-demo";
+import { Aviso } from "./aviso";
 
 interface Arrastrado {
   id: string;
@@ -152,9 +153,13 @@ export function ArrastrarFases() {
   return (
     <>
       {dialogo}
-      <p className={mensaje ? (mensaje.ok ? "resultado-arrastre" : "resultado-arrastre error") : "solo-lector"} role="status" data-resultado-arrastre>
-      {mensaje?.texto ?? ""}
-    </p>
+      <div className={mensaje ? undefined : "solo-lector"} role="status" data-resultado-arrastre>
+        {mensaje ? (
+          <Aviso tono={mensaje.ok ? "exito" : "peligro"} como="p">
+            {mensaje.texto}
+          </Aviso>
+        ) : null}
+      </div>
     </>
   );
 }

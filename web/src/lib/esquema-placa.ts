@@ -129,7 +129,7 @@ function listaY(partes: string[]): string {
   return partes.length <= 1 ? (partes[0] ?? "") : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
 }
 
-const SIMBOLO: Record<TonoEstado, string> = { bien: "✓", aviso: "!", grave: "✕", neutro: "?" };
+const SIMBOLO: Record<TonoEstado, string> = { exito: "✓", aviso: "!", peligro: "✕", neutro: "?" };
 
 /** Estado de un sensor en el dibujo: su insignia de «Placas», con símbolo además del tono. */
 function estadoSensor(s: FilaSensor): EstadoComponente {
@@ -149,7 +149,7 @@ function estadoSalida(s: FilaSalida, enVivo: boolean): EstadoComponente {
   const texto = s.encendida ? `● encendido${s.potencia_pct !== null ? ` al ${s.potencia_pct} %` : ""}` : "○ apagado";
   return {
     texto: alerta ? `${texto} · !` : texto,
-    tono: alerta ? "grave" : s.encendida ? "bien" : "neutro",
+    tono: alerta ? "peligro" : s.encendida ? "exito" : "neutro",
     explicacion: s.frase ?? undefined,
   };
 }
@@ -181,16 +181,16 @@ export function estadoDelBus(datos: Pick<DatosPlaca, "placa" | "vivo" | "enVivo"
   const lineas: string[] = [];
   let tono: TonoEstado;
   if (averia) {
-    tono = "grave";
+    tono = "peligro";
     lineas.push("✕ averiado");
   } else if (escaneo.edad_s === null) {
     tono = "neutro";
     lineas.push("? sin escanear todavía");
   } else if (escaneo.direcciones.length === 0) {
-    tono = "grave";
+    tono = "peligro";
     lineas.push("✕ no responde ninguna dirección");
   } else {
-    tono = desconocidas.length > 0 ? "aviso" : "bien";
+    tono = desconocidas.length > 0 ? "aviso" : "exito";
     lineas.push(`${SIMBOLO[tono]} responden ${escaneo.direcciones.join(", ")}`);
   }
   lineas.push(pines);

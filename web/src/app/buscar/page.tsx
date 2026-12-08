@@ -60,7 +60,7 @@ export default async function Buscar({
       {grupos.map((g) => (
         <section key={g.tipo} className="buscar-grupo" data-grupo={g.tipo}>
           <h2>{g.titulo}</h2>
-          <ul className="buscar-resultados">
+          <ul className="buscar-resultados lista-limpia pila">
             {g.resultados.map((r) => (
               <li key={r.id} data-resultado={r.id}>
                 <EnlaceResultado href={r.href}>

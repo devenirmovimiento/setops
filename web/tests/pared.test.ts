@@ -341,7 +341,7 @@ describe("la página", () => {
     const aviso = html.indexOf("humedad fuera de consigna");
     expect(grave).toBeGreaterThan(-1);
     expect(grave).toBeLessThan(aviso);
-    expect(html).toMatch(/<li [^>]*data-urgencia="alerta" data-gravedad="grave"><span aria-hidden="true">■<\/span> <strong>Caja 1<\/strong>: Alerta: fallo del sensor SHT45/);
+    expect(html).toMatch(/<li [^>]*data-tono="peligro"[^>]*data-urgencia="alerta" data-gravedad="grave"><svg.*?<\/svg><div[^>]*><strong>Caja 1<\/strong>: Alerta: fallo del sensor SHT45/);
     // Lo urgente va antes que las cajas.
     expect(html.indexOf("data-urgencias")).toBeLessThan(html.indexOf('data-caja="Caja 1"'));
   });

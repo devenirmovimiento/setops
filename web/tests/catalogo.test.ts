@@ -96,7 +96,7 @@ describe("catálogo de componentes", () => {
     const componentes = Object.entries(compartidos)
       .filter(([nombre, valor]) => typeof valor === "function" && /^[A-Z]/.test(nombre))
       .map(([nombre]) => nombre);
-    expect(componentes).toEqual(expect.arrayContaining(["MensajeResultado", "Ayuda", "Vacio", "NoDisponible", "Seccion", "Insignia"]));
+    expect(componentes).toEqual(expect.arrayContaining(["MensajeResultado", "Ayuda", "Vacio", "NoDisponible", "Seccion"]));
     for (const nombre of componentes) expect(pagina, nombre).toContain(`<${nombre}`);
   });
 
@@ -111,8 +111,8 @@ describe("catálogo de componentes", () => {
     expect(botones).toMatch(/<button type="button"[^>]*disabled="" aria-busy="true">/);
     expect(botones).toMatch(/<a href="#botones"[^>]*>Enlace<\/a>/);
     expect(botones).toMatch(/<a [^>]*aria-disabled="true">Enlace sin destino<\/a>/);
-    // Insignias: los cuatro tonos.
-    for (const tono of ["bien", "aviso", "grave", "neutro"]) expect(html).toContain(`data-tono="${tono}"`);
+    // Chip y Aviso: el mismo vocabulario de tonos.
+    for (const tono of ["info", "exito", "aviso", "peligro", "neutro"]) expect(html).toContain(`data-tono="${tono}"`);
     // MensajeResultado: bien, mal, con errores y esperando.
     expect(html.match(/data-resultado="bien"/g)).toHaveLength(1);
     expect(html.match(/data-resultado="mal"/g)).toHaveLength(2);
@@ -122,13 +122,13 @@ describe("catálogo de componentes", () => {
     for (const gancho of ["data-ayuda-seccion", "data-vacio=", "data-no-disponible", 'aria-label="Avisos"', 'aria-label="Alertas activas"']) {
       expect(html).toContain(gancho);
     }
-    expect(html).toContain(">La semana «2026-W60» no existe: se enseña la última.</p>");
+    expect(html).toContain(">La semana «2026-W60» no existe: se enseña la última.<");
     // Seccion con acciones: el título y, a su lado, el enlace.
     expect(html).toMatch(/<h3>Eventos<\/h3><a href="#seccion"[^>]*>Ver todos →<\/a>/);
     // Tarjetas: una al día y otra con el último estado conocido de una caja que no responde.
     const tarjetas = /<section id="tarjetas"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
     expect(tarjetas).toContain(">caja1</a>");
-    expect(tarjetas).toMatch(/>caja2<\/a><\/h3><span[^>]*data-tono="grave">sin conexión<\/span><\/div><p[^>]*>Último estado conocido/);
+    expect(tarjetas).toMatch(/>caja2<\/a><\/h3><span[^>]*data-tono="peligro">sin conexión<\/span><\/div><p[^>]*>Último estado conocido/);
     expect(html).toContain("<caption>Cosechas del cultivo, por oleada</caption>");
     // Campos: con unidad, cambiado, no válido (aria-invalid y su error) y la casilla.
     expect(html).toMatch(/<input id="ej-objetivo" type="number"[^>]*><span[^>]*>%<\/span>/);
@@ -288,7 +288,7 @@ describe("catálogo de componentes", () => {
       if (nombre in FUERA_DEL_CATALOGO) continue;
       expect(catalogo, nombre).toContain(`<${nombre}`);
     }
-    for (const nombre of ["Actuador", "InsigniaCultivo", "DialogoConfirmar", "BotonConmutador", "FormularioTarea", "InsigniaFueraDeServicio", "BotonImprimirInforme", "OpcionesImpresion"]) {
+    for (const nombre of ["Aviso", "Chip", "Plegable", "Tarjeta", "Actuador", "InsigniaCultivo", "DialogoConfirmar", "BotonConmutador", "FormularioTarea", "InsigniaFueraDeServicio", "BotonImprimirInforme", "OpcionesImpresion"]) {
       expect(catalogo, nombre).toContain(`<${nombre}`);
     }
   });

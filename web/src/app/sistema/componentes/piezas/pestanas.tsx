@@ -1,8 +1,8 @@
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { Insignia } from "@/app/componentes/compartidos";
 import { RUTA_CATALOGO } from "../datos";
 import { Ejemplo, Pieza } from "../pieza";
 import { BotonEnlace } from "@/app/componentes/boton";
+import { Chip } from "@/app/componentes/chip";
 
 export function CatalogoPestanas() {
   return (
@@ -25,7 +25,7 @@ export function CatalogoPestanas() {
           titulo="Cultivo de ejemplo"
           nivel={3}
           pegada={false}
-          junto={<Insignia tono="bien">En curso</Insignia>}
+          junto={<Chip tono="exito">En curso</Chip>}
           acciones={
             <BotonEnlace nativo href="#pestanas" variante="secundario" tamano="pequeno">
               Una acción

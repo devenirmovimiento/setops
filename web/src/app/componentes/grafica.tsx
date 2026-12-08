@@ -30,6 +30,7 @@ import {
 } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 import { LecturaGrafica } from "./lectura-grafica";
+import { Plegable } from "./plegable";
 
 type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
 
@@ -393,8 +394,7 @@ export function Grafica(props: Props) {
         </ul>
       ) : null}
       {porHora.length ? (
-        <details className="tabla-grafica">
-          <summary>Ver los datos en una tabla (media de cada hora)</summary>
+        <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla (media de cada hora)">
           {/* Desplazable con el teclado: recibe el foco. */}
           <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={`Tabla de ${titulo}`}>
             <table>
@@ -429,7 +429,7 @@ export function Grafica(props: Props) {
               </tbody>
             </table>
           </div>
-        </details>
+        </Plegable>
       ) : null}
     </figure>
   );

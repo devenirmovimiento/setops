@@ -3,8 +3,9 @@ import { duracion } from "@/lib/duracion";
 import type { OpcionesTabla } from "@/lib/tabla";
 import { anunciablesDeAlertas } from "@/lib/anuncios";
 import { AnuncioNuevos } from "./anuncio";
-import { Insignia } from "./compartidos";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
+import { Chip } from "./chip";
+import { Aviso, ListaAvisos } from "./aviso";
 
 /**
  * Alertas activas de una estación (src/lib/alertas.ts): lo que lleva mal más que su
@@ -22,16 +23,15 @@ export function AlertasActivas({ alertas, ahora }: { alertas: Alerta[]; ahora: n
 
 function ListaAlertas({ alertas, ahora }: { alertas: Alerta[]; ahora: number }) {
   return (
-    <ul className="alertas" aria-label="Alertas activas">
+    <ListaAvisos etiqueta="Alertas activas">
       {alertas.map((a) => (
-        <li key={a.id} className={a.gravedad === "grave" ? "grave" : undefined} data-regla={a.regla}>
-          <strong>Alerta: {a.titulo}</strong>
+        <Aviso key={a.id} como="li" tono={a.gravedad === "grave" ? "peligro" : "aviso"} titulo={`Alerta: ${a.titulo}`} data-regla={a.regla}>
           <span>
             {a.mensaje} · desde hace {haceCuanto(a.desde, ahora)}
           </span>
-        </li>
+        </Aviso>
       ))}
-    </ul>
+    </ListaAvisos>
   );
 }
 
@@ -74,9 +74,9 @@ export function columnasAlertasResueltas(zona: string): ColumnaTabla<Alerta>[] {
       orden: (a) => (a.gravedad === "grave" ? 1 : 0),
       filtro: { valor: (a) => a.gravedad, opciones: GRAVEDADES_ALERTA, todos: "Todas" },
       celda: (a) => (
-        <Insignia tono={a.gravedad === "grave" ? "grave" : "aviso"} className="gravedad">
+        <Chip tono={a.gravedad === "grave" ? "peligro" : "aviso"} className="gravedad">
           {a.gravedad}
-        </Insignia>
+        </Chip>
       ),
     },
     { id: "activada", titulo: "Activada", primero: "desc", orden: (a) => a.activada_en, celda: (a) => fecha(a.activada_en) },

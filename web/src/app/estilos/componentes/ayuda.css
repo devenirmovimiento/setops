@@ -79,9 +79,6 @@
 }
 
 .primeros-pasos li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
   gap: var(--espacio-2) var(--espacio-4);
 }
 
@@ -112,12 +109,6 @@
   color: var(--texto);
 }
 
-.vacio-accion {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-3);
-}
-
 /* Glosario (/sistema/ayuda) y novedades (/sistema/novedades). */
 .glosario dt {
   font-weight: var(--peso-fuerte);
@@ -134,21 +125,4 @@
   outline: var(--grosor-medio) solid var(--foco);
   outline-offset: var(--espacio-2);
   border-radius: var(--radio-pequeno);
-}
-
-.aviso-novedades {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-3);
-  margin-bottom: var(--espacio-5);
-  padding: var(--espacio-3) var(--espacio-4);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio-pequeno);
-  background: var(--superficie-papel);
-  font-size: var(--letra-pequena);
-}
-
-.aviso-novedades form {
-  display: contents;
 }

@@ -14,21 +14,7 @@ body.con-barra .cabecera {
   border-right: var(--grosor-fino) solid var(--borde-sutil);
 }
 
-.cabecera-marca {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-3);
-}
-
 /* Al pie de la barra: el modo de vista, el tema, «Salir» y el lema. */
-.cabecera-pie {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-4);
-}
 
 body.con-barra .cabecera-pie {
   margin-top: auto;
@@ -226,20 +212,4 @@ a.marca {
   background: var(--acento);
   color: var(--sobre-acento);
   font-weight: var(--peso-fuerte);
-}
-
-.acciones-cabecera {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-4);
-}
-
-/* Franja de aviso bajo la cabecera de una sección (p. ej. «Hay un firmware nuevo»). */
-.franja-aviso {
-  margin: 0 0 var(--espacio-5);
-  padding: var(--espacio-3) var(--espacio-4);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio-pequeno);
-  background: var(--superficie-papel);
-  font-size: var(--letra-pequena);
 }

@@ -202,7 +202,7 @@ describe("página /flujo", () => {
   it("sin cultivos lo dice y enseña todas las recetas", async () => {
     const html = await pagina();
     expect(html).toContain("data-sin-cultivos");
-    expect(html).toMatch(/<details [^>]*data-otras-recetas="true" open="">/);
+    expect(html).toMatch(/<details(?=[^>]*data-otras-recetas="true")[^>]*open=""/);
   });
 });
 

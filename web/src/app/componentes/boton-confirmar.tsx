@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Boton } from "./boton";
 import { DialogoConfirmar } from "./dialogo-confirmar";
+import { Plegable } from "./plegable";
 
 /**
  * Botón que pregunta antes de hacer lo que no se puede deshacer (borrar un cultivo, una
@@ -10,7 +11,7 @@ import { DialogoConfirmar } from "./dialogo-confirmar";
  * formulario a una acción de servidor. Lo que sí se puede recuperar (una tarea, una
  * anotación, un cambio de fase cancelado) no pregunta: va a la papelera y ofrece «Deshacer»
  * (aviso-temporal.tsx). Con JavaScript abre el modal de confirmación (dialogo-confirmar.tsx). Sin
- * JavaScript sigue funcionando: es un `<details>` cuyo `summary` («Borrar…») despliega lo
+ * JavaScript sigue funcionando: es un `Plegable` cuyo resumen («Borrar…») despliega lo
  * que se pierde y el botón que envía.
  */
 export function BotonConfirmar({
@@ -40,15 +41,20 @@ export function BotonConfirmar({
   const [abierto, setAbierto] = useState(false);
   return (
     <>
-      <details className="boton-confirmar" data-boton-confirmar>
-        <summary
-          aria-label={`${etiqueta} ${objeto}`}
+      <Plegable
+        className="boton-confirmar"
+        forma="discreto"
+        data-boton-confirmar
+        resumen={`${etiqueta}…`}
+        propsResumen={{
+          "aria-label": `${etiqueta} ${objeto}`,
           // Con JavaScript, el modal en vez del desplegable.
-          onClick={(e) => {
+          onClick: (e) => {
             e.preventDefault();
             setAbierto(true);
-          }}
-        >{`${etiqueta}…`}</summary>
+          },
+        }}
+      >
         <div className="confirmacion">
           <p>{aviso}</p>
           <form action={accion}>
@@ -60,7 +66,7 @@ export function BotonConfirmar({
             </Boton>
           </form>
         </div>
-      </details>
+      </Plegable>
       {abierto ? (
         <DialogoConfirmar
           titulo={`¿${etiqueta} ${objeto}?`}

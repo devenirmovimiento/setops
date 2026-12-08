@@ -61,7 +61,8 @@
 .cuadro-medida dt,
 .cuadro-cola-etiqueta,
 .cuadro-ultimo-hora,
-.cuadro-conexion {
+.cuadro-conexion,
+.muestra-cifras dt {
   font-size: var(--letra-minima);
   text-transform: var(--direccion-rotulos, none);
   letter-spacing: var(--direccion-espaciado-rotulos, 0);
@@ -362,13 +363,6 @@
   flex-wrap: wrap;
   gap: var(--espacio-5) var(--espacio-7);
   margin: 0;
-}
-
-.muestra-cifras dt {
-  font-size: var(--letra-minima);
-  text-transform: var(--direccion-rotulos, none);
-  letter-spacing: var(--direccion-espaciado-rotulos, 0);
-  color: var(--texto-secundario);
 }
 
 .muestra-cifras dd {
