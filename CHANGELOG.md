@@ -17,6 +17,11 @@ publica: «Publicar una versión» en [README.md](README.md).
   conexión, cultivo y fuera de servicio, el clima de un cultivo, «Cambiar consignas», el
   formulario de tarea, los iconos de la barra, el modal de confirmación, el conmutador y las
   opciones de impresión de etiquetas. Las páginas no cambian.
+- **La línea de vida dice si el cultivo mandaba en cada caja por la que pasó.** Hasta ahora
+  solo se sabía de la caja en la que está (o en la que estaba al cerrarse); ahora se guarda
+  por estancia, con sus cambios (migración 43), y la banda «Cajas» y su tabla se parten en
+  tramos cuando pasa a mandar o deja de hacerlo. Las estancias de antes siguen diciendo que
+  no se sabe.
 - **Nada desborda en horizontal en el móvil.** A 390 px la portada de promoción se pintaba a
   801 px (el bloque de las órdenes para instalar no se desplazaba dentro), Mantenimiento de una
   estación a 489 px (el desplegable «Descontar del inventario» ensanchaba la tarjeta) y el panel

@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LineaDeVidaCultivo } from "@/app/componentes/linea-de-vida";
-import { anotar, cerrarCultivo, crearCultivo, cultivoConTotales, moverCultivo } from "@/lib/cultivos";
+import { anotar, cerrarCultivo, crearCultivo, cultivoConTotales, editarCultivo, hacerMandar, moverCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { leerEstado } from "@/lib/explorador";
 import { cambiarFase } from "@/lib/flujo";
@@ -150,8 +150,8 @@ describe("con traslado", () => {
     moverCultivo(id, caja2, traslado, db, AHORA);
     const l = vida(id);
     expect(l.cajas).toMatchObject([
-      { nombre: "caja1", desde_s: inicio, hasta_s: traslado, abierta: false, manda: null },
-      { nombre: "caja2", desde_s: traslado, hasta_s: AHORA, abierta: true, manda: true },
+      { nombre: "caja1", estancia: 0, desde_s: inicio, hasta_s: traslado, abierta: false, manda: true },
+      { nombre: "caja2", estancia: 1, desde_s: traslado, hasta_s: AHORA, abierta: true, manda: true },
     ]);
     expect(l.cajas[0].href).toContain("desde=2026-11-29&hasta=2026-12-01");
     expect(l.cajas[1].href).toContain("desde=2026-12-01&hasta=2026-12-03");
@@ -166,10 +166,70 @@ describe("con traslado", () => {
     const html = pintar(id);
     expect(html).toMatch(/class="lv-celda"[^>]*data-nivel="bien"[^>]*title="29 nov 2026\. Humedad: 100 % del día en consigna"/);
     expect(html).toMatch(/class="lv-celda"[^>]*data-nivel="mal"[^>]*title="1 dic 2026\. Humedad: 50 % del día en consigna"/);
-    expect(html).toContain("De las cajas anteriores no se guarda si mandaba");
-    expect(html).toMatch(/data-manda="sin-dato"[\s\S]*data-manda="si"/);
+    // Se sabe de las dos: en la anterior, en pasado.
+    expect(html).not.toContain("no se sabe si mandaba");
+    expect(html).not.toContain('data-manda="sin-dato"');
+    expect(html).toMatch(/data-manda="si"[\s\S]*data-manda="si"/);
     const tabla = /<details[^>]*data-tabla-vida[\s\S]*<\/details>/.exec(html)![0];
-    expect(tabla).toMatch(/<tr data-dia="2026-12-01">[\s\S]*?caja1<\/a><\/span><span> → <a[^>]*>caja2<\/a> \(manda\)[\s\S]*?50 %/);
+    expect(tabla).toMatch(/<tr data-dia="2026-12-01">[\s\S]*?caja1<\/a> \(mandaba\)<\/span><span> → <a[^>]*>caja2<\/a> \(manda\)[\s\S]*?50 %/);
+  });
+
+  it("si pasa a mandar o deja de hacerlo a mitad de una estancia, la caja se parte en tramos", () => {
+    const inicio = AHORA - 4 * DIA;
+    const traslado = AHORA - 3 * DIA;
+    const cierre = AHORA - 2 * DIA;
+    const otro = AHORA - 1.5 * DIA;
+    const cambio = AHORA - DIA;
+    const id = crearCultivo(caja1, { nombre: "Viajero", inicio }, db).id;
+    const local = crearCultivo(caja2, { nombre: "Local", inicio }, db).id;
+    // Llega a caja2, donde ya manda «Local»; al cerrarse este, hereda el mando, y lo pierde
+    // cuando se hace mandar a uno que llegó después.
+    moverCultivo(id, caja2, traslado, db, AHORA);
+    cerrarCultivo(local, cierre, db);
+    const nuevo = crearCultivo(caja2, { nombre: "Nuevo", inicio: otro }, db).id;
+    hacerMandar(nuevo, db, cambio);
+    const l = vida(id);
+    expect(l.cajas.map((c) => [c.nombre, c.estancia, c.desde_s, c.hasta_s, c.manda, c.abierta])).toEqual([
+      ["caja1", 0, inicio, traslado, true, false],
+      ["caja2", 1, traslado, cierre, false, false],
+      ["caja2", 1, cierre, cambio, true, false],
+      ["caja2", 1, cambio, AHORA, false, true],
+    ]);
+    // Cada tramo lleva a las gráficas de sus días.
+    expect(l.cajas[2].href).toContain("desde=2026-12-01&hasta=2026-12-02");
+
+    const html = pintar(id);
+    expect([...html.matchAll(/data-manda="([^"]+)"/g)].map((m) => m[1])).toEqual(["si", "no", "si", "no"]);
+    // Son dos cajas aunque la segunda vaya en tres tramos, y se sabe de todas.
+    expect(html).toMatch(/· 2 cajas ·/);
+    expect(html).not.toContain("no se sabe si mandaba");
+    expect(html).toMatch(/aria-label="Caja caja2, no manda en sus consignas, [^"]*\(sigue en ella\)/);
+    const tabla = /<details[^>]*data-tabla-vida[\s\S]*<\/details>/.exec(html)![0];
+    expect(tabla).toMatch(/<tr data-dia="2026-12-01">[\s\S]*?caja2<\/a> \(no mandaba\)<\/span><span> → <a[^>]*>caja2<\/a> \(mandaba\)/);
+    expect(tabla).toMatch(/<tr data-dia="2026-12-03">[\s\S]*?caja2<\/a> \(no manda\)/);
+  });
+
+  it("las estancias de antes de que se guardara el mando siguen sin saberse; la última, por lo de ahora", () => {
+    const inicio = Date.UTC(2026, 10, 29) / 1000;
+    const traslado = Date.UTC(2026, 11, 1, 12) / 1000;
+    const id = crearCultivo(caja1, { nombre: "Antiguo", inicio }, db).id;
+    moverCultivo(id, caja2, traslado, db, AHORA);
+    // Como una base de antes de la migración 43: nada apuntado más que la última estancia.
+    db.prepare("DELETE FROM mandos WHERE estancia_id IN (SELECT id FROM estancias WHERE cultivo_id = ? AND hasta IS NOT NULL)").run(id);
+    const l = vida(id);
+    expect(l.cajas.map((c) => c.manda)).toEqual([null, true]);
+    const html = pintar(id);
+    expect(html).toContain("De las estancias de antes de que se guardara no se sabe si mandaba");
+    expect(html).toMatch(/data-manda="sin-dato"[\s\S]*data-manda="si"/);
+  });
+
+  it("al cambiar el inicio, lo apuntado desde su llegada a la primera caja se mueve con él", () => {
+    const inicio = AHORA - 2 * DIA;
+    const id = crearCultivo(caja1, { nombre: "Adelantado", inicio }, db).id;
+    editarCultivo(id, { nombre: "Adelantado", inicio: inicio - DIA }, db);
+    expect(vida(id).cajas).toMatchObject([{ desde_s: inicio - DIA, hasta_s: AHORA, manda: true }]);
+    editarCultivo(id, { nombre: "Adelantado", inicio: inicio + DIA / 2 }, db);
+    expect(vida(id).cajas).toMatchObject([{ desde_s: inicio + DIA / 2, hasta_s: AHORA, manda: true }]);
   });
 
   it("textoClima y nivelClima dicen lo mismo que la barra", () => {

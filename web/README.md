@@ -2602,8 +2602,12 @@ tiempo, del inicio a hoy o al cierre, en bandas alineadas
   aún no han llegado van con trazo discontinuo, y el eje se alarga hasta ellas (y hasta la
   última tarea con fecha), con una raya en «hoy». Una fase cuyo perfil aún no se ha aplicado
   o no se pudo aplicar lo dice.
-- **Cajas.** Una por estancia (`estanciasDe`). Si manda en las consignas solo se sabe de la
-  caja en la que está (o en la que estaba al cerrarse): de las anteriores no se guarda.
+- **Cajas.** Una por estancia (`estanciasDe`), partida en tramos si mientras estuvo en ella
+  pasó a mandar en las consignas o dejó de hacerlo. Si mandaba sale de la tabla `mandos`
+  (migración 43, `mandosDe`): `src/lib/cultivos.ts` apunta el cambio, con su instante, al
+  crear un cultivo, trasladarlo, cerrar o borrar otro de la caja y al hacerlo mandar. De las
+  estancias anteriores a esa migración solo se sabe la última (la de ahora o la del cierre);
+  las demás dicen que no se sabe.
 - **Cosechas, incidencias, notas y fotos.** Una marca por día y tipo, cada una con su
   símbolo; varias el mismo día se cuentan en la marca. Una anotación fechada hasta 30 días
   antes del inicio o después del cierre alarga el eje; más lejos, se queda fuera y se dice.
