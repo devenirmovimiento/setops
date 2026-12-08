@@ -51,8 +51,13 @@ export function ambienteEn(tipo: TipoAmbiente, reloj_s: number): Ambiente {
   };
 }
 
-/** CO₂ que produce el micelio, en ppm por segundo. `medio` es lo que producía siempre el simulador. */
-export const PRODUCCION_CO2_PPM_S: Record<NivelMicelio, number> = { bajo: 0.4, medio: 1.2, alto: 3 };
+/**
+ * CO₂ que produce el micelio, en ppm por segundo: de unos 6 a 30 ppm por minuto, lo que
+ * sube una caja de unos 60 l con un bloque colonizado. Así, entre una renovación y otra
+ * (o entre dos ventilaciones por CO₂ alto) la caja pasa varios minutos cerrada y deja
+ * tramos que sirven para estimar la actividad del micelio (src/lib/micelio.ts).
+ */
+export const PRODUCCION_CO2_PPM_S: Record<NivelMicelio, number> = { bajo: 0.1, medio: 0.22, alto: 0.5 };
 
 /** Agua que saca del depósito cada atomizador encendido: unos 250 ml por hora. */
 export const CONSUMO_ATOMIZADOR_ML_S = 0.07;

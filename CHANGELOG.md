@@ -16,6 +16,11 @@ publica: «Publicar una versión» en [README.md](README.md).
   algo cambia, deja la imagen de diferencias. Corre con la fecha parada y las cajas de la demo
   congeladas (nueva `SETOPS_DEMO_CONGELADA`), y las referencias se regeneran a propósito con
   `npm run test:visual -- --actualizar`. Las páginas no cambian.
+- **La demostración enseña la actividad del micelio.** El simulador subía el CO₂ de 24 a
+  180 ppm por minuto y el ventilador se encendía cada 1-3 minutos, así que ningún tramo con
+  él parado servía y la base de `npm run sembrar` y el modo demo solo enseñaban el estado
+  vacío. Ahora el micelio produce de 6 a 30 ppm por minuto (`--micelio bajo|medio|alto`), lo
+  de una caja de unos 60 l, y sale la gráfica en «Rendimiento y clima» de cada cultivo.
 - **Catálogo de componentes por secciones, con «Fundamentos».** Cada sección de
   `/sistema/componentes` vive en su archivo y tiene su propia dirección
   (`/sistema/componentes/<id>`). Nueva sección «Fundamentos» con todos los colores en claro y
