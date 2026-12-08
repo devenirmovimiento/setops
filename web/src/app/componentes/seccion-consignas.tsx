@@ -4,17 +4,31 @@
 
 import { CAPACIDADES, type Consignas } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
-import { listarPerfiles } from "@/lib/perfiles";
+import { listarPerfiles, type Perfil } from "@/lib/perfiles";
 import { NoDisponible, Seccion } from "./compartidos";
 import { FormularioConsignas } from "./formulario-consignas";
 import { AyudaTermino } from "./ayuda-termino";
 
-export function SeccionConsignas({ estacion, consignas }: { estacion: Estacion; consignas: Consignas | null | undefined }) {
+export function SeccionConsignas({
+  estacion,
+  consignas,
+  id,
+  perfiles,
+}: {
+  estacion: Estacion;
+  consignas: Consignas | null | undefined;
+  /** El ancla de la sección, si no es `consignas`: solo cuando hay varias en la página (el catálogo). */
+  id?: string;
+  /** Los perfiles del desplegable; sin él, los de la base (`listarPerfiles`). */
+  perfiles?: Perfil[];
+}) {
   const incompatible = avisoIncompatible(estacion);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
   return (
     <Seccion
       id="consignas"
+      // Otro ancla solo si se pide (las varias del catálogo); en las páginas, siempre «consignas».
+      {...(id ? { id } : {})}
       titulo={
         <>
           Cambiar consignas
@@ -33,7 +47,7 @@ export function SeccionConsignas({ estacion, consignas }: { estacion: Estacion; 
           <code>consignas</code>). Actualiza su firmware para cambiarlas desde aquí.
         </NoDisponible>
       ) : consignas ? (
-        <FormularioConsignas estacionId={estacion.id} consignas={consignas} perfiles={listarPerfiles()} />
+        <FormularioConsignas estacionId={estacion.id} consignas={consignas} perfiles={perfiles ?? listarPerfiles()} />
       ) : (
         <NoDisponible>
           Todavía no se han podido leer las consignas de esta estación. Cuando responda podrás cambiarlas aquí;

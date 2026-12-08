@@ -940,6 +940,11 @@ describe("web contra el simulador", () => {
     // El panel derecho va por la URL: funciona sin JavaScript.
     expect(pagina).not.toContain('class="panel-derecho"');
     expect(await html("/sistema/componentes?panel=ejemplo")).toMatch(/<aside class="panel-derecho"[^>]*data-panel="ejemplo"/);
+    // Cada sección tiene también su propia dirección, con solo esa sección (para mirarla o capturarla).
+    const sola = await html("/sistema/componentes/fundamentos");
+    expect([...sola.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1])).toEqual(["fundamentos"]);
+    expect(/<title>([^<]*)<\/title>/.exec(sola)?.[1]).toBe(`${SECCIONES_CATALOGO[0].titulo} · Catálogo de componentes · setops`);
+    expect((await e.pedir("/sistema/componentes/no-existe")).status).toBe(404);
   });
 
   it("la búsqueda global encuentra por nombre sin mirar acentos, en /buscar (sin JavaScript) y en la ruta de la paleta", async () => {
