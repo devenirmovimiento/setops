@@ -95,9 +95,15 @@ export function opcionesCookie(https: boolean) {
   };
 }
 
+/**
+ * Las letras de la web (public/fuentes/<familia>/<archivo>.woff2): las pide también la
+ * página de entrar, antes de tener sesión, y no dicen nada de las estaciones.
+ */
+const RUTA_FUENTE = /^\/fuentes\/[a-z0-9-]+\/[a-z0-9-]+\.woff2$/;
+
 /** ¿Hay que pedir sesión para esta ruta? */
 export function rutaLibre(ruta: string): boolean {
-  return RUTAS_LIBRES.has(ruta);
+  return RUTAS_LIBRES.has(ruta) || RUTA_FUENTE.test(ruta);
 }
 
 /**

@@ -8,6 +8,44 @@
    tests/paleta.test.ts comprueba que las hojas solo usan la capa semántica y que fuera de
    aquí no se escriben colores, sombras, capas, pesos ni interlineados a mano. */
 
+/* Letras de la web (identidad «cuaderno de campo» con la letra del «instrumento de
+   laboratorio», docs/interfaz/direcciones/): IBM Plex Sans en títulos y texto e IBM Plex Mono
+   en las cifras y los datos. Servidas desde public/fuentes/ (subconjunto latino, WOFF2, de los
+   paquetes de Fontsource), con su licencia SIL Open Font License 1.1 al lado: la web no tiene
+   red. Nombre propio («… setops») para no chocar con una instalada. Lo que les falta (el «₂»
+   de CO₂) sale de la familia de respaldo. */
+@font-face {
+  font-family: "IBM Plex Sans setops";
+  src: url("/fuentes/ibm-plex-sans/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans setops";
+  src: url("/fuentes/ibm-plex-sans/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono setops";
+  src: url("/fuentes/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono setops";
+  src: url("/fuentes/ibm-plex-mono/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* Tema: los valores de :root son los del tema claro y el respaldo de los navegadores sin
    light-dark(). Dentro de @supports cada color lleva su par claro/oscuro, y manda
    color-scheme: el del sistema (prefers-color-scheme) o el que fija data-tema en <html>
@@ -17,33 +55,51 @@
 :root {
   /* Paleta (src/lib/paleta.ts). La escribe `npm run paleta`: no se edita a mano. */
   /* Tonos crudos: solo los usa esta hoja, para la capa semántica de más abajo. */
-  --fondo: #f4f1ea;
-  --papel: #fffdf8;
-  --tinta: #2b2721;
-  --suave: #6f675b;
-  --borde: #ddd5c6;
+  --fondo: #efe7d6;
+  --papel: #fbf6ea;
+  --hundido: #e6dcc6;
+  --elevado: #fffaf0;
+  --tinta: #2a2118;
+  --suave: #65553f;
+  --borde: #d8cbb0;
   /* Borde de campos y botones: 3:1 sobre papel, fondo y ámbar claro (WCAG 1.4.11). */
-  --borde-campo: #8a8070;
-  --musgo: #4d6b3c;
-  --musgo-claro: #e3ecd9;
+  --borde-campo: #8a785c;
+  /* Musgo: solo acción y «en consigna». */
+  --musgo: #435a2e;
+  --musgo-claro: #e1e5cc;
   /* Texto sobre fondo musgo (botón principal, rango activo, «Saltar al contenido»). */
-  --sobre-musgo: #fff;
+  --sobre-musgo: #fbf6ea;
+  /* Sepia: enlaces y anillo de foco. */
+  --sepia: #7d3c17;
   /* Contraste de texto comprobado (AA, 4,5:1). */
-  --ambar: #8c5316;
-  --ambar-claro: #f6e7d2;
-  --rojo: #a23b2a;
-  --rojo-claro: #f5ddd7;
-  /* Series de las gráficas, una por magnitud: 3:1 sobre papel. */
-  --serie-hr: #2f6f8f;
-  --serie-co2: #6b5a3c;
-  --serie-temp: #a3452a;
-  --serie-vpd: #6a4c93;
+  --ambar: #87500f;
+  --ambar-claro: #f3e2c2;
+  --rojo: #9b3122;
+  --rojo-claro: #f4d9cd;
+  /* Azul: información (una versión nueva, un aviso que se va solo). */
+  --azul: #2c5c75;
+  --azul-claro: #dde7e8;
+  /* Un color por magnitud (humedad azul, CO₂ ocre, temperatura teja, VPD violeta): el mismo
+     en la tesela, la gráfica, la línea de vida y el icono. Solo para esa magnitud; 3:1 sobre
+     papel y sobre lo hundido. */
+  --serie-hr: #2b6987;
+  --serie-co2: #7c5c14;
+  --serie-temp: #a8412a;
+  --serie-vpd: #6b4a8e;
+  /* Categorías: lo que no es una magnitud y necesita un color por elemento (una caja en el
+     explorador, un cultivo al comparar, una especie apilada, un tipo de evento del
+     calendario). Tonos distintos de los de las magnitudes, para no confundirlos; siempre con
+     trazo, icono o texto además del color. 3:1 sobre papel. */
+  --categoria-1: #22685f;
+  --categoria-2: #93315a;
+  --categoria-3: #4a5a6f;
+  --categoria-4: #5b6516;
   /* Mapa de calor (componentes/patrones.css): un solo tono en cinco pasos, del valor más
      bajo al más alto. Cada paso se distingue del anterior (y el primero del papel) por
      luminosidad, no por tono, así que se lee igual con daltonismo; el último lleva texto del
      color del papel encima. Comprobado en tests/patrones.test.ts. */
-  --calor-1: #cbdfe9;
-  --calor-2: #a2c5d6;
+  --calor-1: #c6dce7;
+  --calor-2: #9cc0d2;
   --calor-3: #6ca3be;
   --calor-4: #3d7c9b;
   --calor-5: #1c4f6b;
@@ -66,15 +122,18 @@
   /* Fin de la paleta. */
 
   /* --- Capa semántica: colores ------------------------------------------------------ */
-  /* Acento: la marca, lo elegido o activo y el botón principal. El enlace y el anillo de
-     foco tienen el suyo aunque hoy valgan lo mismo. */
+  /* Acento: la acción (el botón principal), lo elegido o activo. El musgo es solo para eso y
+     para «en consigna»; el enlace y el anillo de foco van en sepia, y la marca en tinta. */
   --acento: var(--musgo);
   --acento-fondo: var(--musgo-claro);
   --sobre-acento: var(--sobre-musgo);
   /* El hover de lo relleno (botón principal y de peligro): el color, un poco hacia el texto. */
   --acento-hover: color-mix(in srgb, var(--acento) 82%, var(--texto));
-  --enlace: var(--musgo);
-  --foco: var(--musgo);
+  --enlace: var(--sepia);
+  --foco: var(--sepia);
+  /* «En consigna»: la banda y el objetivo de las gráficas, lo que está dentro de su franja. */
+  --consigna: var(--musgo);
+  --consigna-fondo: var(--musgo-claro);
   /* Estados: cada uno con su color (texto e iconos), su fondo y su borde. «Información» es
      lo que se cuenta sin que nada vaya mal (una versión nueva, un aviso que se va solo). */
   --exito: var(--musgo);
@@ -87,17 +146,17 @@
   --peligro-fondo: var(--rojo-claro);
   --peligro-borde: var(--rojo);
   --peligro-hover: color-mix(in srgb, var(--peligro) 82%, var(--texto));
-  --info: var(--musgo);
-  --info-fondo: var(--musgo-claro);
-  --info-borde: var(--musgo);
+  --info: var(--azul);
+  --info-fondo: var(--azul-claro);
+  --info-borde: var(--azul);
   /* Superficies: la página (fondo), lo que va encima (papel: tarjetas, campos, gráficas),
      lo hundido dentro de una tarjeta (una celda, un paso, una zona donde soltar), lo que
      flota sobre todo (diálogos, menús, avisos temporales, el panel derecho) y lo invertido
      (la franja de la demo). */
   --superficie-fondo: var(--fondo);
   --superficie-papel: var(--papel);
-  --superficie-hundida: var(--fondo);
-  --superficie-elevada: var(--papel);
+  --superficie-hundida: var(--hundido);
+  --superficie-elevada: var(--elevado);
   --superficie-invertida: var(--tinta);
   /* Texto: principal, secundario (meta, ayudas, ejes), tenue (lo desactivado) e invertido
      (sobre un color oscuro o saturado). También para las líneas del color de la tinta. */
@@ -114,10 +173,17 @@
 
   /* --- Sombras ------------------------------------------------------------------------ */
   /* Elevación, de menos a más: lo que se arrastra y el aviso temporal; la ayuda desplegada;
-     el botón de acción del móvil. */
-  --sombra-1: 0 2px 6px color-mix(in srgb, var(--tinta) 14%, transparent);
-  --sombra-2: 0 2px 6px color-mix(in srgb, var(--tinta) 18%, transparent);
-  --sombra-3: 0 2px 6px color-mix(in srgb, var(--tinta) 24%, transparent);
+     el botón de acción del móvil. Suaves, de papel apoyado: un filo de 1 px y una sombra
+     difusa que no se sale por los lados. */
+  --sombra-1:
+    0 1px 0 color-mix(in srgb, var(--tinta) 5%, transparent),
+    0 4px 10px -5px color-mix(in srgb, var(--tinta) 16%, transparent);
+  --sombra-2:
+    0 1px 0 color-mix(in srgb, var(--tinta) 7%, transparent),
+    0 8px 18px -9px color-mix(in srgb, var(--tinta) 20%, transparent);
+  --sombra-3:
+    0 1px 0 color-mix(in srgb, var(--tinta) 9%, transparent),
+    0 12px 28px -14px color-mix(in srgb, var(--tinta) 26%, transparent);
   /* Anillos y marcas dibujados con sombra (no ocupan sitio, a diferencia de un borde). */
   --sombra-anillo: inset 0 0 0 1px var(--borde-sutil);
   --sombra-anillo-control: inset 0 0 0 1px var(--borde-control);
@@ -145,11 +211,12 @@
   --capa-panel: 41;
 
   /* --- Letra: familias, pesos e interlineados ------------------------------------------- */
-  /* Hoy las tres de texto son la del sistema; --fuente-datos es la de las cifras. */
-  --fuente-texto: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* IBM Plex Sans en texto y títulos; IBM Plex Mono en las cifras de las medidas y los datos
+     (--fuente-datos, con tabular-nums) y en el código. */
+  --fuente-texto: "IBM Plex Sans setops", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --fuente-titulos: var(--fuente-texto);
-  --fuente-datos: var(--fuente-texto);
-  --fuente-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --fuente-mono: "IBM Plex Mono setops", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --fuente-datos: var(--fuente-mono);
   --peso-normal: 400;
   --peso-medio: 600;
   --peso-fuerte: 700;
@@ -160,7 +227,7 @@
   --interlinea-compacta: 1.25;
   --interlinea-media: 1.3;
   --interlinea-lectura: 1.45;
-  --interlinea-texto: 1.5;
+  --interlinea-texto: 1.55;
   --interlinea-holgada: 1.6;
 
   /* --- Grosores de borde ---------------------------------------------------------------- */
@@ -170,14 +237,22 @@
   /* La raya de color del lado izquierdo (una tarjeta en curso, un aviso). */
   --grosor-marca: 4px;
 
+  /* --- Rótulos -------------------------------------------------------------------------- */
+  /* Los rótulos de las medidas y los metadatos breves (HUMEDAD, CO₂, el título de un grupo
+     de la barra) van en versalitas pequeñas espaciadas: `text-transform: uppercase`,
+     --letra-minima y este espaciado. */
+  --espaciado-rotulo: 0.08em;
+
   /* --- Medidas -------------------------------------------------------------------------- */
   /* Escalas de letra, espaciado y radio (web/README.md, «Estilos»). Fuera de :root no se
      escriben medidas sueltas de esas tres cosas: lo comprueba tests/escalas.test.ts. */
-  --letra-minima: 0.75rem;
-  --letra-pequena: 0.875rem;
-  --letra-base: 1rem;
-  --letra-titulo: 1.15rem;
-  --letra-grande: 1.5rem;
+  --letra-minima: 0.8125rem;
+  --letra-pequena: 0.9375rem;
+  --letra-base: 1.0625rem;
+  --letra-titulo: 1.5rem;
+  /* La cifra de una medida en su tesela (85,4 %, 1 450 ppm), en Plex Mono. */
+  --letra-cifra: 2rem;
+  --letra-grande: 2.5rem;
   /* Letra de la vista de pared (/pared, paginas/pared.css), para leerla a tres metros:
      crece con la ventana (más con el alto, que es lo que se acaba antes) y nunca baja del
      título de la escala. */
@@ -185,14 +260,17 @@
   --letra-pared-titulo: clamp(1.4rem, 0.7vw + 1.8vh, 3rem);
   --letra-pared-cifra: clamp(2.25rem, 1.5vw + 3.6vh, 7rem);
   --espacio-1: 0.125rem;
-  --espacio-2: 0.25rem;
-  --espacio-3: 0.5rem;
-  --espacio-4: 0.75rem;
-  --espacio-5: 1rem;
-  --espacio-6: 1.5rem;
-  --espacio-7: 2rem;
-  --radio-pequeno: 6px;
-  --radio: 10px;
+  --espacio-2: 0.3rem;
+  --espacio-3: 0.6rem;
+  --espacio-4: 0.875rem;
+  --espacio-5: 1.15rem;
+  --espacio-6: 1.75rem;
+  --espacio-7: 2.5rem;
+  /* Por arriba, para separar bloques grandes de una página (una portada, un cuadro de mandos). */
+  --espacio-8: 3.5rem;
+  --espacio-9: 5rem;
+  --radio-pequeno: 3px;
+  --radio: 6px;
   --radio-pildora: 999px;
   /* Zona táctil mínima (WCAG 2.5.5): lo que se toca en el móvil no baja de aquí. */
   --toque-min: 44px;
@@ -242,25 +320,34 @@
   :root {
     color-scheme: light dark;
     /* Paleta (src/lib/paleta.ts). La escribe `npm run paleta`: no se edita a mano. */
-    --fondo: light-dark(#f4f1ea, #171613);
-    --papel: light-dark(#fffdf8, #211f1b);
-    --tinta: light-dark(#2b2721, #ece7dc);
-    --suave: light-dark(#6f675b, #a89f90);
-    --borde: light-dark(#ddd5c6, #3a362f);
-    --borde-campo: light-dark(#8a8070, #8a8172);
-    --musgo: light-dark(#4d6b3c, #9cc083);
-    --musgo-claro: light-dark(#e3ecd9, #2a3a22);
-    --sobre-musgo: light-dark(#fff, #14180f);
-    --ambar: light-dark(#8c5316, #e0a55c);
-    --ambar-claro: light-dark(#f6e7d2, #3d2c14);
-    --rojo: light-dark(#a23b2a, #f0907f);
-    --rojo-claro: light-dark(#f5ddd7, #45211b);
-    --serie-hr: light-dark(#2f6f8f, #6fb3d6);
-    --serie-co2: light-dark(#6b5a3c, #c9b48a);
-    --serie-temp: light-dark(#a3452a, #ef8f6f);
-    --serie-vpd: light-dark(#6a4c93, #b9a0e0);
-    --calor-1: light-dark(#cbdfe9, #27414f);
-    --calor-2: light-dark(#a2c5d6, #30627a);
+    --fondo: light-dark(#efe7d6, #15120e);
+    --papel: light-dark(#fbf6ea, #1f1b15);
+    --hundido: light-dark(#e6dcc6, #292319);
+    --elevado: light-dark(#fffaf0, #27221a);
+    --tinta: light-dark(#2a2118, #efe6d4);
+    --suave: light-dark(#65553f, #b6a88f);
+    --borde: light-dark(#d8cbb0, #3b3329);
+    --borde-campo: light-dark(#8a785c, #8f8270);
+    --musgo: light-dark(#435a2e, #adc78c);
+    --musgo-claro: light-dark(#e1e5cc, #2b3820);
+    --sobre-musgo: light-dark(#fbf6ea, #141a0e);
+    --sepia: light-dark(#7d3c17, #e8ab7f);
+    --ambar: light-dark(#87500f, #e8ae5f);
+    --ambar-claro: light-dark(#f3e2c2, #3e2c13);
+    --rojo: light-dark(#9b3122, #f2957f);
+    --rojo-claro: light-dark(#f4d9cd, #47211a);
+    --azul: light-dark(#2c5c75, #8ec3dc);
+    --azul-claro: light-dark(#dde7e8, #1b3240);
+    --serie-hr: light-dark(#2b6987, #77badb);
+    --serie-co2: light-dark(#7c5c14, #d8b46a);
+    --serie-temp: light-dark(#a8412a, #f09574);
+    --serie-vpd: light-dark(#6b4a8e, #bea5e4);
+    --categoria-1: light-dark(#22685f, #72c6b9);
+    --categoria-2: light-dark(#93315a, #eb93b8);
+    --categoria-3: light-dark(#4a5a6f, #a9b7c8);
+    --categoria-4: light-dark(#5b6516, #bdc867);
+    --calor-1: light-dark(#c6dce7, #27414f);
+    --calor-2: light-dark(#9cc0d2, #30627a);
     --calor-3: light-dark(#6ca3be, #4588a7);
     --calor-4: light-dark(#3d7c9b, #78b4d2);
     --calor-5: light-dark(#1c4f6b, #bfe0f1);
@@ -282,6 +369,15 @@
 
   :root[data-tema="oscuro"] {
     color-scheme: dark;
+  }
+}
+
+/* En el móvil, los dos pasos más grandes bajan para que quepan tres cifras en fila. */
+@media (width <= 40rem) {
+  :root {
+    --letra-titulo: 1.375rem;
+    --letra-cifra: 1.625rem;
+    --letra-grande: 2rem;
   }
 }
 

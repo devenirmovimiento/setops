@@ -220,7 +220,22 @@ a.lv-hito:focus-visible {
   border-radius: var(--radio-pequeno);
 }
 
-/* Clima: una celda por día, con una barra tan alta como el % del día en consigna. */
+/* Clima: una celda por día, con una barra tan alta como el % del día en consigna, del color de
+   su magnitud (el de su serie en las gráficas y en la tesela). Cuánto se cumplió se lee por
+   el alto y por el relleno, no por otro color: tenue si fue bien (un mapa de calor que no se
+   come lo demás), más claro aún si regular y solo el contorno si mal. */
+.lv-banda[data-banda="clima-humedad"] {
+  --magnitud: var(--serie-hr);
+}
+
+.lv-banda[data-banda="clima-temperatura"] {
+  --magnitud: var(--serie-temp);
+}
+
+.lv-banda[data-banda="clima-co2"] {
+  --magnitud: var(--serie-co2);
+}
+
 .lv-celda {
   width: calc(var(--l) * 1%);
   border-left: var(--grosor-fino) solid var(--superficie-papel);
@@ -233,15 +248,17 @@ a.lv-hito:focus-visible {
   right: 0;
   bottom: 0;
   height: calc(var(--pct) * 1%);
-  background: var(--acento);
+  background: color-mix(in srgb, var(--magnitud, var(--texto-secundario)) 65%, var(--superficie-papel));
 }
 
 .lv-celda[data-nivel="regular"]::before {
-  background: var(--aviso);
+  background: color-mix(in srgb, var(--magnitud, var(--texto-secundario)) 30%, var(--superficie-papel));
 }
 
 .lv-celda[data-nivel="mal"]::before {
-  background: var(--peligro);
+  box-sizing: border-box;
+  border: var(--grosor-fino) solid var(--magnitud, var(--texto-secundario));
+  background: var(--superficie-papel);
 }
 
 .lv-celda[data-nivel="sin-dato"]::before {

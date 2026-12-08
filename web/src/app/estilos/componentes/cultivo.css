@@ -13,9 +13,11 @@
   font-size: var(--letra-pequena);
 }
 
+/* Los datos de la ficha son frases (fechas, insumos, procedencia): en la letra del texto, con
+   las cifras tabulares. */
 .datos-cultivo dd {
   margin: 0;
-  font-family: var(--fuente-datos);
+  font-family: var(--fuente-texto);
   font-variant-numeric: tabular-nums;
 }
 

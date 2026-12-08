@@ -117,7 +117,6 @@
 @import "./estilos/paginas/integraciones.css" layer(paginas);
 @import "./estilos/paginas/graficas.css" layer(paginas);
 @import "./estilos/paginas/catalogo.css" layer(paginas);
-@import "./estilos/paginas/direcciones.css" layer(paginas);
 @import "./estilos/paginas/rapido.css" layer(paginas);
 @import "./estilos/paginas/promocion.css" layer(paginas);
 @import "./estilos/paginas/vistas.css" layer(paginas);

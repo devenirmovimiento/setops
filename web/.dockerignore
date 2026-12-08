@@ -6,9 +6,6 @@ datos
 .env
 .env*.local
 tests
-# Scripts de desarrollo que importan de tests/ (que no entra en la imagen): con ellos, la
-# comprobación de tipos de `next build` falla dentro de Docker aunque el CI pase.
-scripts/capturas-direcciones.ts
 docker-compose.yml
 Dockerfile
 .dockerignore

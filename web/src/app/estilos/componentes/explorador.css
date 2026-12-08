@@ -22,19 +22,19 @@
 }
 
 .grafica .serie-e0 {
-  --serie: var(--serie-hr);
+  --serie: var(--categoria-1);
 }
 
 .grafica .serie-e1 {
-  --serie: var(--serie-temp);
+  --serie: var(--categoria-2);
 }
 
 .grafica .serie-e2 {
-  --serie: var(--serie-co2);
+  --serie: var(--categoria-3);
 }
 
 .grafica .serie-e3 {
-  --serie: var(--serie-vpd);
+  --serie: var(--categoria-4);
 }
 
 .grafica .serie-e4 {

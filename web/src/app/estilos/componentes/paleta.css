@@ -67,7 +67,7 @@
   color: var(--texto-secundario);
   font-size: var(--letra-minima);
   font-weight: var(--peso-fuerte);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--espaciado-rotulo);
   text-transform: uppercase;
 }
 

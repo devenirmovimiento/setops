@@ -1,11 +1,37 @@
-# Tres direcciones visuales para la web
+# Tres direcciones visuales para la web (registro)
 
-Roadmap de la interfaz, fase 2 (identidad), paso 2.1. Parte de la [auditoría visual](../auditoria-visual.md)
-(«Diagnóstico global» y «Oportunidades › Dirección de marca»): la web es correcta pero de
-plantilla. Aquí hay tres identidades posibles, bien distintas, para que la persona elija una
-(paso 2.2). **La web no cambia**: ninguna se aplica fuera de su página de muestra.
+Roadmap de la interfaz, fase 2 (identidad). Paso 2.1: tres identidades posibles, bien distintas,
+para que la persona eligiera una, a partir de la [auditoría visual](../auditoria-visual.md)
+(«Diagnóstico global» y «Oportunidades › Dirección de marca»). Paso 2.2: la elección. Paso 2.3:
+aplicarla a toda la web. **Este documento es ya solo el registro**: las maquetas, su página de
+muestra (`/sistema/componentes/direcciones`) y las letras de las direcciones no elegidas se
+retiraron al aplicar la elegida; las capturas de abajo se quedan para comparar.
 
-## Cómo verlas
+## La decisión (paso 2.2, 2026-12-08)
+
+**Cuaderno de campo, con la letra del instrumento de laboratorio.** Aplicada en el paso 2.3
+(cómo queda, en `web/README.md`, «Estilos» › «Identidad»):
+
+- Del cuaderno, todo menos la letra: los colores en claro y en oscuro (crema y pardo; oscuro
+  «invernadero de noche»), el musgo solo para la acción y «en consigna», los enlaces en sepia, un
+  color por magnitud (humedad azul, CO₂ ocre, temperatura teja, VPD violeta), la escala, los
+  radios de 3 y 6 px, las sombras suaves de papel, la densidad holgada.
+- La letra del laboratorio: IBM Plex Sans en títulos (seminegra), cifras y texto, e IBM Plex Mono
+  en los datos y en las cifras de las medidas. Fraunces, Source Sans 3, Instrument Serif y Archivo
+  no se usan.
+- Del laboratorio, además: los rótulos de las medidas y los metadatos en versalitas pequeñas
+  espaciadas (aplicado en el 2.3) y la densidad compacta como ajuste opcional (paso 2.5).
+- De la editorial: el titular grande del panel de inicio («Todo en su sitio salvo…», paso 3.2,
+  «Panel de inicio como cuadro de mandos») y la portada de promoción en negro y crema a tamaño de
+  cartel, en Plex Sans y sin la serif editorial (paso 3.10).
+
+Lo que se aplicó además del juego de tokens, por lo que la maqueta no alcanzaba: la banda y el
+objetivo de las gráficas usan `--consigna` (el musgo de «en consigna») y no el acento; la línea de
+vida pinta cada fila de clima con su magnitud; y lo que antes tomaba prestados los colores de las
+magnitudes para otra cosa (las cajas del explorador, los cultivos al comparar, las especies
+apiladas, los tipos de evento del calendario) tiene sus propios `--categoria-1…4`.
+
+## Cómo se veían (ya retirado)
 
 - En la web: **`/sistema/componentes/direcciones`** (enlazada desde el catálogo de componentes).
   El selector de arriba cambia de dirección (`?direccion=cuaderno`, `laboratorio`, `editorial`;
@@ -103,7 +129,8 @@ Para comparar, la web de hoy en la misma página: [claro 1440](hoy-claro-1440.jp
 
 Comprobado de dos formas, en claro y en oscuro:
 
-1. **En los tokens** (`web/tests/direcciones.test.ts`, en `npm test`): 32 pares de texto sobre su
+1. **En los tokens** (`web/tests/direcciones.test.ts`, retirado con las maquetas; la identidad
+   aplicada la comprueba hoy `web/tests/accesibilidad.test.ts`): 32 pares de texto sobre su
    fondo (texto, secundario, acento, enlace, los cuatro estados sobre papel, fondo y su fondo
    propio, texto sobre el botón principal…) llegan a 4,5:1, y 9 de elementos gráficos (borde de los
    campos, anillo de foco, las cuatro series) a 3:1; las series siguen en 3:1 al 75 % de opacidad.
@@ -143,14 +170,9 @@ color de «en consigna» y no el del acento (con un acento que no sea verde se l
 las cifras de cuatro dígitos con unidad quepan en la tesela, y el fondo de los avisos frente al
 crema del fondo de la página.
 
-## Rehacer las capturas
+## Las capturas
 
-```sh
-cd web
-npx tsx scripts/capturas-direcciones.ts
-```
-
-Compila si hace falta, arranca la web en modo demo con el reloj parado (como `npm run test:visual`)
-y deja aquí las catorce capturas de página entera en JPEG, en claro y oscuro: las tres direcciones a
-1440 y a 390 px, y la de hoy a 1440. De paso dice qué letras se han cargado, el ancho de cada página
-y los fallos de contraste que encuentre axe-core; si hay alguno, acaba con error.
+Las catorce capturas de esta carpeta (las tres direcciones en claro y oscuro a 1440 y 390 px, y la
+web de antes a 1440) se hicieron con `web/scripts/capturas-direcciones.ts`, retirado con la página
+de muestra: no se pueden rehacer y no hace falta. El aspecto actual de la web lo guardan las
+referencias de la regresión visual (`web/tests/visual/referencias/`).

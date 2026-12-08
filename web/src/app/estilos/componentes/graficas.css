@@ -152,13 +152,13 @@
 }
 
 .grafica .banda {
-  fill: var(--acento-fondo);
+  fill: var(--consigna-fondo);
   opacity: 0.8;
 }
 
 .grafica .objetivo {
   fill: none;
-  stroke: var(--acento);
+  stroke: var(--consigna);
   stroke-width: 1;
   stroke-dasharray: 2 3;
 }

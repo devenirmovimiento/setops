@@ -69,7 +69,7 @@ html[data-demo] .pared {
 
 .pared-marca {
   font-weight: var(--peso-fuerte);
-  color: var(--acento);
+  color: var(--texto);
 }
 
 .pared-boton {
@@ -151,12 +151,26 @@ html[data-demo] .pared {
   gap: var(--espacio-4);
 }
 
-/* Cada medida en dos líneas: nombre y estado; cifra y objetivo. */
+/* Cada medida en dos líneas: nombre y estado; cifra y objetivo. La cifra, del color de su
+   magnitud, como en la tesela y en las gráficas. */
 .pared-medidas > div {
+  --magnitud: var(--texto);
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: baseline;
   column-gap: var(--espacio-5);
+}
+
+.pared-medidas > div[data-medida="humedad"] {
+  --magnitud: var(--serie-hr);
+}
+
+.pared-medidas > div[data-medida="co2"] {
+  --magnitud: var(--serie-co2);
+}
+
+.pared-medidas > div[data-medida="temperatura"] {
+  --magnitud: var(--serie-temp);
 }
 
 .pared-medidas dt {
@@ -191,6 +205,7 @@ html[data-demo] .pared {
   line-height: var(--interlinea-justa);
   font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
+  color: var(--magnitud);
 }
 
 .pared-unidad {

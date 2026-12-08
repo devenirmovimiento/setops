@@ -3,7 +3,7 @@
 /* Cada tipo tiene su color (además de su icono y su nombre): lo toman el icono y el borde
    de cada evento. El texto sigue en --tinta, así que el contraste no depende del color. */
 [data-tipo="fase"] {
-  --color-evento: var(--serie-vpd);
+  --color-evento: var(--categoria-4);
 }
 
 [data-tipo="tarea"] {
@@ -11,15 +11,15 @@
 }
 
 [data-tipo="cosecha"] {
-  --color-evento: var(--serie-temp);
+  --color-evento: var(--categoria-2);
 }
 
 [data-tipo="mantenimiento"] {
-  --color-evento: var(--serie-hr);
+  --color-evento: var(--categoria-3);
 }
 
 [data-tipo="cultivo"] {
-  --color-evento: var(--serie-co2);
+  --color-evento: var(--categoria-1);
 }
 
 .icono-calendario {
@@ -61,7 +61,7 @@
   color: var(--texto-secundario);
   font-size: var(--letra-minima);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--espaciado-rotulo);
 }
 
 /* Las líneas entre días: borde derecho e inferior de cada uno, y el de arriba y la izquierda
@@ -148,7 +148,7 @@
   overflow: hidden;
   padding: 0 var(--espacio-2);
   border-radius: var(--radio-pequeno);
-  background: color-mix(in srgb, var(--serie-vpd) 14%, var(--superficie-papel));
+  background: color-mix(in srgb, var(--categoria-4) 14%, var(--superficie-papel));
   font-size: var(--letra-minima);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -157,7 +157,7 @@
 .cal-fondo li[data-estado="prevision"] {
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--serie-vpd) 12%, var(--superficie-papel)) 0 6px,
+    color-mix(in srgb, var(--categoria-4) 12%, var(--superficie-papel)) 0 6px,
     var(--superficie-papel) 6px 10px
   );
 }
@@ -293,7 +293,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-2);
-  --color-evento: var(--serie-vpd);
+  --color-evento: var(--categoria-4);
 }
 
 .cal-panel-tarea {

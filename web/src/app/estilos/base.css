@@ -112,6 +112,7 @@ h1,
 h2,
 h3 {
   font-family: var(--fuente-titulos);
+  font-weight: var(--peso-medio);
   line-height: var(--interlinea-titulo);
   margin: 0 0 var(--espacio-4);
 }
