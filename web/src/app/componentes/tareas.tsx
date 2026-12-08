@@ -17,6 +17,7 @@ import { BotonHecha, FormularioTarea } from "./formulario-tarea";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Boton } from "@/app/componentes/boton";
 import { Plegable } from "./plegable";
+import { BotonBorrar, MenuAcciones } from "./menu-acciones";
 import { formatoFecha } from "@/lib/fechas";
 
 const fechaHecha = formatoFecha("corta");
@@ -108,32 +109,27 @@ export function ListaTareas({
               ) : null}
             </div>
             {compacta ? null : (
-              <div className="tarea-acciones">
+              <MenuAcciones nombre={`la tarea: ${t.titulo}`} className="tarea-acciones">
                 {hecha ? null : (
                   <>
                     <form action={posponer}>
                       <input type="hidden" name="id" value={t.id} />
                       <input type="hidden" name="dias" value="1" />
                       <Boton type="submit" variante="discreto" tamano="pequeno" title="Pasarla a mañana (o un día más)">
-                        +1 día
+                        Posponer 1 día
                       </Boton>
                     </form>
                     <form action={posponer}>
                       <input type="hidden" name="id" value={t.id} />
                       <input type="hidden" name="dias" value="7" />
                       <Boton type="submit" variante="discreto" tamano="pequeno" title="Pasarla una semana">
-                        +1 semana
+                        Posponer 1 semana
                       </Boton>
                     </form>
                   </>
                 )}
-                <form action={borrar}>
-                  <input type="hidden" name="id" value={t.id} />
-                  <Boton type="submit" variante="discreto" tamano="pequeno" aria-label={`Borrar la tarea: ${t.titulo}`}>
-                    Borrar
-                  </Boton>
-                </form>
-              </div>
+                <BotonBorrar accion={borrar} campos={{ id: t.id }} objeto={`la tarea: ${t.titulo}`} />
+              </MenuAcciones>
             )}
           </li>
         );
@@ -206,12 +202,9 @@ export function TablaTareasHechas({ tareas, url }: { tareas: TareaConNombres[]; 
             <input type="hidden" name="id" value={t.id} />
             <BotonHecha titulo={t.titulo} hecha />
           </form>
-          <form action={borrar}>
-            <input type="hidden" name="id" value={t.id} />
-            <Boton type="submit" variante="discreto" tamano="pequeno" aria-label={`Borrar la tarea: ${t.titulo}`}>
-              Borrar
-            </Boton>
-          </form>
+          <MenuAcciones nombre={`la tarea: ${t.titulo}`}>
+            <BotonBorrar accion={borrar} campos={{ id: t.id }} objeto={`la tarea: ${t.titulo}`} />
+          </MenuAcciones>
         </>
       )}
       url={url}

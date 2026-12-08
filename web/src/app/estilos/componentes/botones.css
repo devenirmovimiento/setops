@@ -68,9 +68,7 @@
 }
 
 /* Primario: la acción principal, relleno de acento. */
-/* El rango elegido (enlaces-y-rangos.css) se pinta como el botón primario. */
-.boton:where(.primario),
-.rangos a[aria-current="page"] {
+.boton:where(.primario) {
   border-color: var(--acento);
   background: var(--acento);
   color: var(--sobre-acento);
@@ -104,6 +102,70 @@
 
 .boton:where(.discreto):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
   color: var(--texto);
+}
+
+/* «Borrar» (`BotonBorrar` y el resumen de `BotonConfirmar`): siempre discreto y en el color de
+   peligro, sea lo que sea lo que borra. */
+.boton.boton-borrar,
+.boton-confirmar > summary {
+  color: var(--peligro);
+}
+
+/* Las acciones de una tarjeta o fila (`MenuAcciones`): «⋯» y, al abrirlo, una columna de
+   acciones flotando bajo él, una por fila. */
+.menu-acciones {
+  position: relative;
+}
+
+.menu-acciones > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 1.75rem;
+  padding: 0 var(--espacio-2);
+  border-radius: var(--radio-pequeno);
+  color: var(--texto-secundario);
+  font-size: var(--letra-base);
+  font-weight: var(--peso-fuerte);
+  list-style: none;
+  cursor: pointer;
+}
+
+.menu-acciones > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-acciones > summary:hover,
+.menu-acciones[open] > summary {
+  background: var(--superficie-hundida);
+  color: var(--texto);
+}
+
+.menu-acciones-lista {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: var(--capa-rotulo);
+  min-width: 11rem;
+  margin-top: var(--espacio-1);
+  padding: var(--espacio-2);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio-pequeno);
+  background: var(--superficie-papel);
+  box-shadow: var(--sombra-2);
+}
+
+.menu-acciones-lista :is(.boton, a) {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  padding: var(--espacio-2) var(--espacio-3);
+  text-align: start;
+  text-decoration: none;
+}
+
+.menu-acciones-lista :is(.boton, a):hover {
+  background: var(--superficie-hundida);
 }
 
 /* Peligro: lo que borra o no se deshace. */

@@ -95,6 +95,7 @@ import { Plegable } from "@/app/componentes/plegable";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { formatoFecha } from "@/lib/fechas";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 
 /** Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico». */
 /** Cuántas alertas resueltas lee «Registro», de la última resuelta hacia atrás. */
@@ -518,18 +519,16 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           titulo="Histórico"
           acciones={
             profundo ? (
-              <nav className="rangos" aria-label="Periodo">
-                {(Object.keys(RANGOS_HISTORICO) as RangoHistorico[]).map((r) => (
-                  <Link
-                    key={r}
-                    href={enlaceCon(ruta, { rango: r === "24h" ? undefined : r })}
-                    aria-current={r === rango ? "page" : undefined}
-                    scroll={false}
-                  >
-                    {RANGOS_HISTORICO[r].etiqueta}
-                  </Link>
-                ))}
-              </nav>
+              <SelectorSegmentado
+                etiqueta="Periodo"
+                desplazar={false}
+                actual={rango}
+                opciones={(Object.keys(RANGOS_HISTORICO) as RangoHistorico[]).map((r) => ({
+                  id: r,
+                  texto: RANGOS_HISTORICO[r].etiqueta,
+                  href: enlaceCon(ruta, { rango: r === "24h" ? undefined : r }),
+                }))}
+              />
             ) : null
           }
           ayudaAbajo

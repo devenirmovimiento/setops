@@ -24,8 +24,9 @@ import { Seccion, Vacio } from "../componentes/compartidos";
 import { DiasActividad } from "../componentes/lista-actividad";
 import { MarcarActividad } from "../componentes/marcar-actividad";
 import { cargarVista } from "@/lib/vista-activa";
-import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { BarraFiltros } from "@/app/componentes/barra-filtros";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Actividad" };
@@ -110,7 +111,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
         </p>
       </Seccion>
 
-      <form method="get" action="/actividad" className="tabla-filtros filtro-actividad" role="search" aria-label="Filtrar la actividad" data-filtro-actividad>
+      <BarraFiltros accion="/actividad" etiqueta="Filtrar la actividad" quitar={hayFiltro(filtro) ? "/actividad" : null} data-filtro-actividad>
         <Campo etiqueta="Texto">
           <input id="actividad-q" type="search" name="q" defaultValue={filtro.texto ?? ""} maxLength={200} placeholder="humedad, moho, caja 1…" />
         </Campo>
@@ -155,15 +156,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
           <input type="checkbox" name="importante" value="1" defaultChecked={filtro.importante === true} />
           Solo lo importante (alertas, incidencias y desconexiones)
         </label>
-        <Boton type="submit" variante="secundario" tamano="pequeno">
-          Filtrar
-        </Boton>
-        {hayFiltro(filtro) ? (
-          <Link href="/actividad" data-quitar-filtro>
-            Quitar los filtros
-          </Link>
-        ) : null}
-      </form>
+      </BarraFiltros>
 
       {pagina.entradas.length === 0 ? (
         hayFiltro(filtro) || cursor ? (

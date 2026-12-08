@@ -28,15 +28,7 @@
   font-size: var(--letra-pequena);
 }
 
-/* La de los eventos y las programaciones es una Insignia; la del diario, un texto en color. */
-.diario .anotacion-fase .gravedad,
-.diario .anotacion-cosecha .gravedad,
-.diario .anotacion-incidencia .gravedad {
-  font-size: var(--letra-minima);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
+/* La gravedad de un evento, el estado de una programación y el tipo de una anotación: un Chip. */
 .evento .chip {
   justify-self: start;
 }

@@ -4,14 +4,14 @@ import { NoDisponible, Seccion } from "@/app/componentes/compartidos";
 import { EnLinea } from "@/app/componentes/en-linea";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { VERSION_WEB, leerNovedades, marcarNovedadesVistas } from "@/lib/novedades";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
 import { formatearDia } from "@/lib/fechas";
 
 // Lee el CHANGELOG (una vez por proceso) y apunta las novedades como vistas en cada visita.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Novedades" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "novedades") };
 
 /**
  * Novedades (`/sistema/novedades`): las últimas entradas de CHANGELOG.md de la web instalada
@@ -25,7 +25,7 @@ export default async function Novedades() {
   return (
     <>
       <CabeceraSeccion
-        titulo="Novedades"
+        titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="novedades"
         etiqueta="Subsecciones de Sistema"

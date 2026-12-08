@@ -3,7 +3,7 @@ import Link from "@/app/componentes/enlace";
 import { ahoraSegundos } from "@/lib/cultivos";
 import { flujoDeCultivos } from "@/lib/flujo";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
-import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
+import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { ArrastrarFases } from "../componentes/arrastrar-fases";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
@@ -15,7 +15,7 @@ import { BotonEnlace } from "@/app/componentes/boton";
 import { Plegable } from "@/app/componentes/plegable";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Flujo de fases" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "flujo") };
 
 /**
  * El flujo de fases: cada receta dibujada como su grafo de fases (con ramas y vueltas), con
@@ -34,12 +34,8 @@ export default async function Flujo() {
   return (
     <>
       <CabeceraSeccion
-        titulo={
-          <>
-            Flujo de fases
-            <AyudaTermino clave="fase" />
-          </>
-        }
+        titulo={TITULO_CULTIVOS}
+        junto={<AyudaTermino clave="fase" />}
         pestanas={SUBSECCIONES_CULTIVOS}
         actual="flujo"
         etiqueta="Subsecciones de Cultivos"

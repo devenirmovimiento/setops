@@ -96,12 +96,37 @@
   min-width: 0;
 }
 
+/* La barra de filtros (`BarraFiltros`, barra-filtros.tsx): la misma en todas las listas. Los
+   campos en fila, que bajan si no caben; los grupos de casillas en un `fieldset` con la leyenda
+   delante; al final «Filtrar» y «Quitar los filtros». */
 .tabla-filtros {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: var(--espacio-3) var(--espacio-5);
+  margin-bottom: var(--espacio-5);
   font-size: var(--letra-pequena);
+}
+
+.barra-filtros fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.barra-filtros legend {
+  float: left;
+  margin-right: var(--espacio-3);
+  font-weight: var(--peso-medio);
+}
+
+.barra-filtros-acciones {
+  align-items: center;
+  gap: var(--espacio-4);
 }
 
 .tabla-filtros .campo {
@@ -114,7 +139,7 @@
 }
 
 /* A la altura de los campos, no de sus etiquetas. */
-.tabla-filtros > a {
+.barra-filtros-acciones > a {
   padding: var(--espacio-3) 0;
 }
 

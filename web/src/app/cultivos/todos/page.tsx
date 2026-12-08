@@ -13,7 +13,7 @@ import {
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { gruposDeOrigen } from "@/lib/genealogia";
 import { faseDelCultivo } from "@/lib/recetas";
-import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
+import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Seccion, Vacio } from "../../componentes/compartidos";
@@ -23,7 +23,7 @@ import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Todos los cultivos" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "todos") };
 
 /**
  * «Todos», la subsección de Cultivos que va más allá del día a día: los en curso y los
@@ -59,7 +59,7 @@ export default async function TodosLosCultivos({
 
   return (
     <>
-      <CabeceraSeccion titulo="Cultivos" pestanas={SUBSECCIONES_CULTIVOS} actual="todos" etiqueta="Subsecciones de Cultivos" />
+      <CabeceraSeccion titulo={TITULO_CULTIVOS} pestanas={SUBSECCIONES_CULTIVOS} actual="todos" etiqueta="Subsecciones de Cultivos" />
 
       <Ayuda>
         Cada cultivo es un lote en una estación, de su inicio a su cierre, con un diario de notas, cambios de fase,

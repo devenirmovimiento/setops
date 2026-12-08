@@ -608,7 +608,7 @@ describe("títulos", () => {
     const cultivo = crearCultivo(estacion.id, { nombre: "Gírgola otoño", inicio: 1_780_000_000 });
     const deCultivo = await metaCultivo({ params: Promise.resolve({ id: String(cultivo.id) }) });
     const titulos = [metaCultivos.title, metaRecetas.title, metaSistema.title, metaCableado.title, metaEstaciones.title, deCultivo.title];
-    expect(titulos).toEqual(["Cultivos", "Especies y recetas", "Sistema", "Cableado", "Estaciones", "Gírgola otoño · Cultivos"]);
+    expect(titulos).toEqual(["Cultivos", "Especies y recetas · Cultivos", "Sistema", "Cableado · Sistema", "Estaciones", "Gírgola otoño · Cultivos"]);
     expect(new Set(titulos).size).toBe(titulos.length);
     expect((await metaCultivo({ params: Promise.resolve({ id: "999999" }) })).title).toBe("Cultivo no encontrado");
   });

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "@/app/componentes/enlace";
 import { listarCultivos } from "@/lib/cultivos";
 import {
   ESTILOS_SERIE,
@@ -36,6 +35,7 @@ import { SeccionActividad } from "./actividad";
 import { SeccionPatrones } from "./patrones";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +78,8 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   const { estado, rango, visible, resolucion, series } = datos;
   const acercado = estado.zoom !== null;
   const hrefSinZoom = enlaceExplorador(estado, { zoom: null });
+  // El enlace de un paso del zoom, o ninguno (inactivo) si ese paso no se puede dar.
+  const paso = (a: Ventana | null, activo: boolean) => (a && activo ? enlaceExplorador(estado, { zoom: a }) : null);
   const consulta = consultaExplorador(estado);
   const variasCajas = series.length > 1;
 
@@ -102,31 +104,17 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
 
       {series.length > 0 ? (
         <Seccion id="graficas" className="explorador" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{datos.cultivo ? `«${datos.cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al{" "}
-              {fechaHora(visible.hasta_s, zona)}</>} acciones={<><nav className="rangos zoom-explorador" aria-label="Acercar y desplazar">
-              <Paso a={desplazar(visible, rango, -1)} href={(z) => enlaceExplorador(estado, { zoom: z })} activo={acercado}>
-                ← Antes
-              </Paso>
-              <Paso a={acercar(visible, rango)} href={(z) => enlaceExplorador(estado, { zoom: z })} activo>
-                Acercar
-              </Paso>
-              {acercado ? (
-                <Link href={enlaceExplorador(estado, { zoom: alejar(visible, rango) })} scroll={false}>
-                  Alejar
-                </Link>
-              ) : (
-                <Inactivo>Alejar</Inactivo>
-              )}
-              <Paso a={desplazar(visible, rango, 1)} href={(z) => enlaceExplorador(estado, { zoom: z })} activo={acercado}>
-                Después →
-              </Paso>
-              {acercado ? (
-                <Link href={hrefSinZoom} scroll={false} data-volver>
-                  Ver todo el periodo
-                </Link>
-              ) : (
-                <Inactivo>Ver todo el periodo</Inactivo>
-              )}
-            </nav></>}>
+              {fechaHora(visible.hasta_s, zona)}</>} acciones={<SelectorSegmentado
+              etiqueta="Acercar y desplazar"
+              desplazar={false}
+              opciones={[
+                { id: "antes", texto: "← Antes", href: paso(desplazar(visible, rango, -1), acercado) },
+                { id: "acercar", texto: "Acercar", href: paso(acercar(visible, rango), true) },
+                { id: "alejar", texto: "Alejar", href: acercado ? enlaceExplorador(estado, { zoom: alejar(visible, rango) }) : null },
+                { id: "despues", texto: "Después →", href: paso(desplazar(visible, rango, 1), acercado) },
+                { id: "todo", texto: "Ver todo el periodo", href: acercado ? hrefSinZoom : null, datos: { "data-volver": "" } },
+              ]}
+            />}>
           <p className="meta">
             {acercado
               ? `Tramo acercado dentro del periodo elegido (del ${fechaHora(rango.desde_s, zona)} al ${fechaHora(rango.hasta_s, zona)}). `
@@ -477,31 +465,3 @@ function CasillaMagnitud({ id, marcada, corto = false }: { id: (typeof IDS_MAGNI
 }
 
 /** Un botón de la barra que no se puede usar ahora: se ve, pero no es un enlace. */
-function Inactivo({ children }: { children: ReactNode }) {
-  return (
-    <span className="paso-inactivo" aria-disabled="true">
-      {children}
-    </span>
-  );
-}
-
-/** Enlace a un tramo acercado, o el mismo texto inactivo si ese paso no se puede dar. */
-function Paso({
-  a,
-  href,
-  activo,
-  children,
-}: {
-  a: Ventana | null;
-  href: (zoom: Ventana) => string;
-  activo: boolean;
-  children: ReactNode;
-}) {
-  return a && activo ? (
-    <Link href={href(a)} scroll={false}>
-      {children}
-    </Link>
-  ) : (
-    <Inactivo>{children}</Inactivo>
-  );
-}

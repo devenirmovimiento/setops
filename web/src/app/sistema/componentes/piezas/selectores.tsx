@@ -1,0 +1,109 @@
+import { BarraFiltros } from "@/app/componentes/barra-filtros";
+import { Boton } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
+import { Fecha } from "@/app/componentes/fecha";
+import { BotonBorrar, MenuAcciones } from "@/app/componentes/menu-acciones";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
+import { accionDeEjemplo } from "../acciones";
+import { AHORA_S, ZONA } from "../datos";
+import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
+
+export function CatalogoSelectores({ ruta }: PropsPieza) {
+  const aqui = `${ruta}#selectores`;
+  return (
+    <Pieza
+      id="selectores"
+      origen={
+        <>
+          Un concepto, una forma. <code>SelectorSegmentado</code> (<code>selector-segmentado.tsx</code>): elegir una
+          opción que cambia lo que se ve (periodo, tipo, vista, cómo agrupar, el paso del zoom); cada opción es un
+          enlace, la elegida lleva <code>aria-current</code> y una sin <code>href</code> sale inactiva. Las pestañas de
+          la cabecera son otra cosa: cambian de subsección. <code>BarraFiltros</code> (<code>barra-filtros.tsx</code>):
+          el formulario GET con el que se filtra una lista, siempre con «Filtrar» y, si hay algo filtrado, «Quitar los
+          filtros». <code>MenuAcciones</code> (<code>menu-acciones.tsx</code>): las acciones de una tarjeta o fila tras
+          «⋯»; <code>BotonBorrar</code>, el «Borrar» de lo que va a la papelera (lo irreversible usa{" "}
+          <code>BotonConfirmar</code>, con el mismo aspecto). <code>Fecha</code> (<code>fecha.tsx</code>): una fecha en
+          un <code>&lt;time&gt;</code>, en uno de los estilos de <code>lib/fechas.ts</code>. Todo funciona sin
+          JavaScript; aquí nada cambia ningún dato.
+        </>
+      }
+    >
+      <div className="ejemplos">
+        <Ejemplo nombre={<code>SelectorSegmentado actual=&quot;7d&quot;</code>}>
+          <SelectorSegmentado
+            etiqueta="Periodo de ejemplo"
+            actual="7d"
+            desplazar={false}
+            opciones={[
+              { id: "24h", texto: "24 h", href: aqui },
+              { id: "7d", texto: "7 días", href: aqui },
+              { id: "30d", texto: "30 días", href: aqui },
+            ]}
+          />
+        </Ejemplo>
+        <Ejemplo nombre={<code>SelectorSegmentado sin actual, con una opción inactiva</code>}>
+          <SelectorSegmentado
+            etiqueta="Pasos de ejemplo"
+            desplazar={false}
+            opciones={[
+              { id: "antes", texto: "← Antes", href: null },
+              { id: "acercar", texto: "Acercar", href: aqui },
+              { id: "despues", texto: "Después →", href: null },
+            ]}
+          />
+        </Ejemplo>
+        <Ejemplo nombre={<code>BarraFiltros quitar</code>}>
+          <BarraFiltros accion={aqui} etiqueta="Filtro de ejemplo" quitar={aqui} desplazar={false}>
+            <Campo etiqueta="Texto">
+              <input id="catalogo-filtro-q" type="search" name="q" defaultValue="humedad" />
+            </Campo>
+            <Campo etiqueta="Caja">
+              <select id="catalogo-filtro-caja" name="caja" defaultValue="">
+                <option value="">Todas</option>
+                <option value="1">Caja 1</option>
+              </select>
+            </Campo>
+            <fieldset>
+              <legend>Tipo</legend>
+              <label className="casilla">
+                <input type="checkbox" name="tipo" value="nota" defaultChecked /> Nota
+              </label>
+              <label className="casilla">
+                <input type="checkbox" name="tipo" value="cosecha" /> Cosecha
+              </label>
+            </fieldset>
+          </BarraFiltros>
+        </Ejemplo>
+        <Ejemplo nombre={<code>MenuAcciones con BotonBorrar</code>}>
+          <div className="fila">
+            <span>Regar el bloque</span>
+            <MenuAcciones nombre="la tarea de ejemplo">
+              <form action={accionDeEjemplo}>
+                <Boton type="submit" variante="discreto" tamano="pequeno">
+                  Posponer 1 día
+                </Boton>
+              </form>
+              <BotonBorrar accion={accionDeEjemplo} campos={{ id: 1 }} objeto="la tarea de ejemplo" />
+            </MenuAcciones>
+          </div>
+        </Ejemplo>
+        <Ejemplo nombre={<code>Fecha estilo=&quot;fecha&quot; | &quot;fechaHora&quot; | &quot;corta&quot; | ahora</code>}>
+          <ul className="lista-limpia pila hueco-1">
+            <li>
+              <Fecha t={AHORA_S} zona={ZONA} />
+            </li>
+            <li>
+              <Fecha t={AHORA_S} estilo="fechaHora" zona={ZONA} />
+            </li>
+            <li>
+              <Fecha t={AHORA_S} estilo="corta" zona={ZONA} />
+            </li>
+            <li>
+              <Fecha t={AHORA_S - 3 * 3600} ahora={AHORA_S} zona={ZONA} />
+            </li>
+          </ul>
+        </Ejemplo>
+      </div>
+    </Pieza>
+  );
+}

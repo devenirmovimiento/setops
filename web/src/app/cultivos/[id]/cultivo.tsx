@@ -1,5 +1,5 @@
 import Link from "@/app/componentes/enlace";
-import { Boton, BotonEnlace, clasesBoton } from "@/app/componentes/boton";
+import { BotonEnlace, clasesBoton } from "@/app/componentes/boton";
 import { notFound } from "next/navigation";
 import {
   MOTIVOS_CIERRE_CORTOS,
@@ -107,6 +107,8 @@ import { Plegable } from "@/app/componentes/plegable";
 import { CabeceraTarjeta } from "@/app/componentes/tarjeta";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { formatoFecha } from "@/lib/fechas";
+import { BotonBorrar, MenuAcciones } from "@/app/componentes/menu-acciones";
+import { InsigniaAnotacion } from "@/app/componentes/filtro-diario";
 
 const TONO_PROGRAMACION: Record<EstadoProgramacion, TonoChip> = {
   pendiente: "aviso",
@@ -699,17 +701,14 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                   </span>
                   {p.estado === "pendiente" ? (
                     // Sin preguntar: va a la papelera y el aviso que sale ofrece deshacerlo.
-                    <form action={cancelarFase} className="accion-fila">
-                      <input type="hidden" name="id" value={p.id} />
-                      <Boton
-                        type="submit"
-                        variante="discreto"
-                        tamano="pequeno"
-                        aria-label={`Cancelar «${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
-                      >
-                        Cancelar
-                      </Boton>
-                    </form>
+                    <MenuAcciones nombre={`«${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`} className="accion-fila">
+                      <BotonBorrar
+                        accion={cancelarFase}
+                        campos={{ id: p.id }}
+                        texto="Cancelar"
+                        objeto={`«${p.perfil_nombre}» del ${fechaHora.format(new Date(p.cuando * 1000))}`}
+                      />
+                    </MenuAcciones>
                   ) : null}
                 </li>
               ))}
@@ -885,7 +884,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                 // El `id` es el ancla a la que lleva la búsqueda global (src/lib/busqueda.ts).
                 <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo} id={`anotacion-${a.id}`}>
                   <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
-                  <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
+                  <InsigniaAnotacion tipo={a.tipo} />
                   <span className="mensaje">
                     {a.tipo === "cosecha" ? (
                       <span className="oleada" data-oleada={a.oleada ?? "sin"}>
@@ -899,12 +898,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
                     <EtiquetasAnotacion etiquetas={etiquetasVistas.get(a.id) ?? []} enlace={enlaceEtiqueta} />
                   </span>
 {/* Sin preguntar: va a la papelera (con sus fotos) y el aviso que sale ofrece deshacerlo. */}
-                  <form action={borrarAnotacion} className="accion-fila">
-                    <input type="hidden" name="id" value={a.id} />
-                    <Boton type="submit" variante="discreto" tamano="pequeno" aria-label={`Borrar la anotación del ${cuando}`}>
-                      Borrar
-                    </Boton>
-                  </form>
+                  <MenuAcciones nombre={`la anotación del ${cuando}`} className="accion-fila">
+                    <BotonBorrar accion={borrarAnotacion} campos={{ id: a.id }} objeto={`la anotación del ${cuando}`} />
+                  </MenuAcciones>
                   {suyas.length > 0 ? (
                     <ul className="fotos-anotacion" data-fotos={suyas.length}>
                       {suyas.map((f, i) => {

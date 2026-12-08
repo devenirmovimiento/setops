@@ -552,7 +552,7 @@ describe("panel contra el simulador", () => {
     expect(secciones(html)).toEqual(Object.values(DE_CADA_PAGINA).flat());
     // Las cuatro del histórico y la de la señal WiFi de «Salud», en «Placa y composición».
     expect(graficas(html)).toHaveLength(5);
-    expect(html).toMatch(/<nav[^>]*aria-label="Periodo">/);
+    expect(html).toMatch(/<nav[^>]*aria-label="Periodo"[^>]*>/);
     expect(html).toContain("exportar.csv");
     expect(html).toContain(`href="/informes#estacion-${estacion.id}"`);
     expect(html).toContain(`${estacion.direccion} · ${estacion.mac} · firmware`);

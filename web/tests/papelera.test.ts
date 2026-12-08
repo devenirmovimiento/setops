@@ -553,7 +553,7 @@ describe("acciones", () => {
 describe("en pantalla", () => {
   it("/sistema/papelera lista lo borrado por tipo, con «Recuperar» y «Borrar del todo» con confirmación", async () => {
     const { default: Papelera, metadata } = await import("@/app/sistema/papelera/page");
-    expect(metadata.title).toBe("Papelera");
+    expect(metadata.title).toBe("Papelera · Sistema");
     expect(renderToStaticMarkup(await Papelera())).toContain("La papelera está vacía.");
 
     const ahora = Math.floor(Date.now() / 1000);
@@ -593,15 +593,15 @@ describe("en pantalla", () => {
 
   it("lo reversible ya no pregunta y lo irreversible sigue con su confirmación", () => {
     const cultivoTsx = fuente("app/cultivos/[id]/cultivo.tsx");
-    // Borrar una anotación y cancelar un cambio de fase: formularios directos.
-    expect(cultivoTsx).toMatch(/<form action=\{borrarAnotacion\}[^>]*>/);
-    expect(cultivoTsx).toMatch(/<form action=\{cancelarFase\}[^>]*>/);
+    // Borrar una anotación y cancelar un cambio de fase: formularios directos (BotonBorrar).
+    expect(cultivoTsx).toMatch(/<BotonBorrar\s+accion=\{borrarAnotacion\}/);
+    expect(cultivoTsx).toMatch(/<BotonBorrar\s+accion=\{cancelarFase\}/);
     expect(cultivoTsx).not.toMatch(/<BotonConfirmar\s+accion=\{(borrarAnotacion|cancelarFase)\}/);
     // Borrar una foto suelta y borrar el cultivo: con el modal.
     expect(cultivoTsx).toMatch(/<BotonConfirmar\s+accion=\{borrarFoto\}/);
     expect(cultivoTsx).toMatch(/<BotonConfirmar\s+accion=\{borrar\}/);
-    // Borrar una tarea: un formulario directo, como antes.
-    expect(fuente("app/componentes/tareas.tsx")).toMatch(/<form action=\{borrar\}>/);
+    // Borrar una tarea: un formulario directo, como antes (BotonBorrar).
+    expect(fuente("app/componentes/tareas.tsx")).toMatch(/<BotonBorrar accion=\{borrar\}/);
     // Quitar una estación: su página de confirmación.
     expect(fuente("app/acciones.ts")).toContain('if (datos.get("confirmar") !== CONFIRMACION_QUITAR) return;');
     // Borrar del todo: con el modal.

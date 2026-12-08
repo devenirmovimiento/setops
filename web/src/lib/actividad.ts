@@ -467,7 +467,6 @@ export function variableQuePide(funcion: FuncionSalida | null): "hr" | "co2" | "
 
 /** Fecha corta de un día `AAAA-MM-DD`: «3 dic». */
 export function textoDia(dia: string): string {
-  const [a, m, d] = dia.split("-").map(Number);
   return formatearDia(dia, "corta");
 }
 

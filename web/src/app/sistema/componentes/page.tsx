@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Vacio } from "@/app/componentes/compartidos";
 import { PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
@@ -9,7 +9,7 @@ import { SECCIONES_CATALOGO } from "./secciones";
 import { PIEZAS } from "./piezas";
 import { RUTA_CATALOGO } from "./datos";
 
-export const metadata: Metadata = { title: "Catálogo de componentes" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "componentes") };
 
 type Parametros = Record<string, string | string[] | undefined>;
 
@@ -43,7 +43,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   return (
     <>
       <CabeceraSeccion
-        titulo="Catálogo de componentes"
+        titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="componentes"
         etiqueta="Subsecciones de Sistema"

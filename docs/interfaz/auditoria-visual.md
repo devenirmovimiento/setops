@@ -199,6 +199,20 @@ Prioridad: **A** alta, **M** media, **B** baja. Rutas de captura relativas a `/t
 | **Fechas** | «7/12/26, 23:12», «6 dic 2026, 19:00», «17 nov 2026», «2026-12-07», «Lunes, 7 de diciembre», «7 dic, 23:12» | actividad, diario, cultivos, novedades, calendario, gráficas |
 | **Insignia** | Píldora en versalitas con borde (estados); contador redondo (barra); «INFO / AVISO» (eventos); «Cambio de fase / Cosecha» en versalitas sin píldora (diario) | `hojas/d11.png`, `hojas/d12.png` |
 
+Estado de cada fila tras la tarea «Interfaz 2.8» (diciembre de 2026):
+
+- **Cerradas**: **Fechas** (todas salen de `web/src/lib/fechas.ts`, con `<time datetime>`;
+  `tests/fechas.test.ts` lo vigila), **Selector de opción** (`SelectorSegmentado`), **Filtros**
+  (`BarraFiltros`, siempre «Filtrar»), **Acción secundaria** y «Borrar» (`Boton` en sus
+  variantes; acciones de tarjeta tras «⋯» con `MenuAcciones` y un solo «Borrar»), **Cabecera de
+  sección** (el `<h1>` no cambia al cambiar de pestaña y el `<title>` es «Pestaña · Sección»),
+  **Insignia** (el tipo de anotación del diario también es un `Chip`), **Aviso** y **Tarjeta**
+  (primitivas `Aviso` y `Tarjeta`) y **Botón principal** (`Boton`, con dos tamaños).
+- **En otras tareas del roadmap**: **Medida en vivo** y **Estado de un actuador** (3.1), **Texto
+  de ayuda** (2.5), y las alertas como centro propio (4.1).
+- **Sin cerrar ni tarea propia**: **Tabla** (la de actividad del histórico, la lista de
+  definición de los informes y la rejilla de actuadores aún no son la tabla de `TablaDatos`).
+
 ---
 
 ## 4. Oportunidades

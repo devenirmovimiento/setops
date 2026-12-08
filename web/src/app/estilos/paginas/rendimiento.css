@@ -5,11 +5,6 @@
   margin-top: var(--espacio-4);
 }
 
-.filtros-rendimiento .meta {
-  flex-basis: 100%;
-  margin: 0;
-}
-
 /* Indicadores: una cifra grande por tarjeta, con su detalle debajo. */
 .indicadores-rendimiento {
   display: grid;

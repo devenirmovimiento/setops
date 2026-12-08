@@ -7,7 +7,7 @@ import { leerDireccionQr, origenDeCabeceras } from "@/lib/etiquetas";
 import { normalizarBase } from "@/lib/home-assistant";
 import { equiposDeEstaciones } from "@/lib/integraciones";
 import { recolector } from "@/lib/recolector";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { claveConfigurada } from "@/lib/sesion";
 import { GeneradorIntegraciones } from "./generador";
 import { Seccion } from "@/app/componentes/compartidos";
@@ -16,7 +16,7 @@ import { cargarVista } from "@/lib/vista-activa";
 // Lee las estaciones y su último estado en cada visita.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Integraciones" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "integraciones") };
 
 /**
  * Integraciones (`/sistema/integraciones`): el estado de la API de lectura y el texto para
@@ -36,7 +36,7 @@ export default async function Integraciones() {
   return (
     <>
       <CabeceraSeccion
-        titulo="Integraciones"
+        titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="integraciones"
         etiqueta="Subsecciones de Sistema"

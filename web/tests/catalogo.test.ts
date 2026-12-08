@@ -59,7 +59,7 @@ const FUERA_DEL_CATALOGO: Record<string, string> = {
 describe("catálogo de componentes", () => {
   it("tiene una sección por componente, en el orden del índice, cada una con su ancla", async () => {
     const html = await pintar();
-    expect(metadata.title).toBe("Catálogo de componentes");
+    expect(metadata.title).toBe("Componentes · Sistema");
     const secciones = [...html.matchAll(/<section id="([^"]+)" data-catalogo="([^"]+)"><h2>([^<]*)<\/h2>/g)];
     expect(secciones.map((m) => m[1])).toEqual(SECCIONES_CATALOGO.map((s) => s.id));
     expect(secciones.map((m) => m[3])).toEqual(SECCIONES_CATALOGO.map((s) => s.titulo));
@@ -205,7 +205,7 @@ describe("catálogo de componentes", () => {
       const secciones = [...html.matchAll(/<section id="([^"]+)" data-catalogo="([^"]+)">/g)].map((m) => m[1]);
       expect(secciones, id).toEqual([id]);
       expect(html).toContain(`href="/sistema/componentes#${id}"`);
-      expect((await generateMetadata({ params: Promise.resolve({ seccion: id }) })).title).toBe(`${titulo} · Catálogo de componentes`);
+      expect((await generateMetadata({ params: Promise.resolve({ seccion: id }) })).title).toBe(`${titulo} · Componentes · Sistema`);
     }
     // Lo que se envía a la propia página se queda en la dirección de la sección.
     expect(await pintarSeccion("campos")).toContain('action="/sistema/componentes/campos#campos"');

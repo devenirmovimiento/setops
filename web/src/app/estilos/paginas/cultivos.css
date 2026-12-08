@@ -88,18 +88,6 @@
   grid-template-columns: 8rem 7.5rem 1fr auto;
 }
 
-.diario .anotacion-fase .gravedad {
-  color: var(--acento);
-}
-
-.diario .anotacion-cosecha .gravedad {
-  color: var(--aviso);
-}
-
-.diario .anotacion-incidencia .gravedad {
-  color: var(--peligro);
-}
-
 .diario .mensaje {
   white-space: pre-line;
 }
