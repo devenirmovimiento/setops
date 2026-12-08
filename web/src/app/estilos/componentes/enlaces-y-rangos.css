@@ -31,10 +31,6 @@
   margin: 0;
 }
 
-.panel > .meta {
-  margin: 0;
-}
-
 /* El selector de una opción (`SelectorSegmentado`, selector-segmentado.tsx): la única forma
    de elegir el periodo, el tipo, la vista o el paso del zoom. Píldoras con borde; la elegida,
    rellena de acento (como el botón primario); una inactiva, tenue y sin borde que la marque. */

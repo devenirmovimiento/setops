@@ -14,6 +14,14 @@ publica: «Publicar una versión» en [README.md](README.md).
   marcarlo «en el carro» (se recuerda en el dispositivo) y «Comprado», que pide cuánto y lo
   pagado y apunta la entrada (con lo pagado, pone al día su precio). La lista se comparte con
   la hoja del móvil o se copia como texto.
+- (web) **Lo de pantallas estrechas, con cada pieza, y según el hueco que tiene.** `movil.css`
+  desaparece: cada regla de pantallas estrechas vive en la hoja de su componente. Lo que se
+  adapta a su hueco (tablas en fichas, la línea de vida, el flujo de fases, las tareas, la
+  actividad…) pregunta al contenedor `contenido` (`main` y el cuerpo del panel derecho) y no a
+  la ventana: con el panel derecho abierto, lo de dentro se pone en estrecho aunque la pantalla
+  sea ancha. Lo que comparten varias páginas sale de `paginas/` a `componentes/`, y cada clase
+  tiene sus reglas en una sola hoja (`tests/reparto-estilos.test.ts`). A 1440 y a 390 px se ve
+  igual que antes.
 - **Un concepto, una forma: fechas, selectores, filtros, acciones de tarjeta y títulos.** Todas
   las fechas salen de un solo módulo (`src/lib/fechas.ts`): «7 dic 2026» para un día, «7 dic
   2026, 23:12» para un suceso y «hace 3 h» para lo reciente de «Lo último», en vez de seis

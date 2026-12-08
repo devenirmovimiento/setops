@@ -1,4 +1,5 @@
-/* 5. Páginas · Comparar cultivos (/cultivos/comparar). */
+/* 4. Componentes · Comparar cultivos (comparar-cultivos.tsx): en /cultivos/comparar, en el
+   tablero de rendimiento y en el informe de un cultivo. */
 
 /* Comparar cultivos (/cultivos/comparar): una línea por cultivo, distinta por el trazo y
    por el color; la leyenda repite el mismo trazo en pequeño. */
@@ -86,4 +87,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-3) var(--espacio-5);
+}
+
+@media print {
+  .informe-cultivo .linea-comparar {
+    stroke: var(--etiqueta-tinta);
+  }
+
+  .informe-cultivo .punto-comparar {
+    fill: var(--etiqueta-tinta);
+  }
 }

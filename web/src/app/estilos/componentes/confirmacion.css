@@ -83,7 +83,8 @@
   margin: 0;
 }
 
-/* En una fila del diario o de los perfiles propios, la confirmación abierta ocupa todo el ancho. */
+/* En una fila del diario o de los perfiles propios, la confirmación abierta ocupa todo el
+   ancho. */
 .evento > .boton-confirmar {
   justify-self: end;
   text-align: right;
@@ -97,4 +98,26 @@
 
 .perfiles-propios .boton-confirmar[open] {
   flex-basis: 100%;
+}
+
+.fotos-anotacion .boton-confirmar[open] {
+  max-width: 18rem;
+}
+
+/* La confirmación abierta (sin JavaScript) ocupa todo el ancho de la fila. */
+.papelera-acciones .boton-confirmar[open] {
+  flex-basis: 100%;
+}
+
+/* Pantallas estrechas: el «Borrar…» de la confirmación, tan fácil de tocar como un botón
+   discreto. */
+@media (width <= 40rem) {
+  .boton-confirmar summary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: var(--toque-min);
+    min-width: var(--toque-min);
+    padding: 0;
+  }
 }

@@ -8,10 +8,6 @@
   gap: var(--espacio-5);
 }
 
-.galeria-diario > .fila {
-  margin: 0;
-}
-
 .galeria-fase h3 {
   margin: 0 0 var(--espacio-3);
   font-size: var(--letra-base);
@@ -255,9 +251,30 @@
   text-decoration: underline;
 }
 
-/* Las transiciones ya las anula base.css con «reducir movimiento»; el zoom, además, no se hace. */
+/* Las transiciones ya las anula base.css con «reducir movimiento»; el zoom, además, no se
+   hace. */
 @media (prefers-reduced-motion: reduce) {
   .galeria-abrir:hover img {
     transform: none;
+  }
+}
+
+/* Pantallas estrechas (contenido de hasta 30rem): miniaturas más pequeñas. */
+@container contenido (width <= 30rem) {
+  /* Galería del diario: miniaturas más pequeñas y el visor sin márgenes. */
+  .galeria-rejilla {
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: var(--espacio-3);
+  }
+}
+
+/* Pantallas estrechas (hasta 30rem): el visor, sin márgenes y con los botones a lo ancho. */
+@media (width <= 30rem) {
+  .visor-fotos {
+    padding: var(--espacio-3);
+  }
+
+  .visor-botones {
+    width: 100%;
   }
 }

@@ -62,7 +62,10 @@ body.cambiando-ancho {
   margin: 0;
 }
 
+/* El cuerpo es el contenedor `contenido` (como `main`, estructura/pagina.css): lo de dentro se
+   adapta al ancho del panel, que se cambia con el asa (de 320 a 1400 px). */
 .panel-derecho-cuerpo {
+  container: contenido / inline-size;
   flex: 1;
   overflow-y: auto;
   padding: var(--espacio-5) var(--espacio-6) var(--espacio-7);
@@ -73,7 +76,13 @@ body.cambiando-ancho {
 }
 
 /* Dentro del panel el título ya lo dice su cabecera. */
-.panel-derecho-cuerpo > section > .titulo-seccion,
 .panel-derecho-cuerpo > section > h2 {
   display: none;
+}
+
+/* Al imprimir, como `main` (estructura/pagina.css): el cuerpo deja de ser contenedor. */
+@media print {
+  .panel-derecho-cuerpo {
+    container-type: normal;
+  }
 }

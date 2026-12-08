@@ -9,10 +9,6 @@
   min-width: 0;
 }
 
-.formulario-prueba .campo {
-  max-width: var(--ancho-lectura);
-}
-
 .tabla-prueba {
   max-height: none;
   overflow-x: auto;
@@ -33,19 +29,26 @@
   color: var(--exito);
 }
 
-.tabla-prueba .fila {
-  flex-wrap: nowrap;
-}
-
-.tabla-prueba .boton {
-  white-space: nowrap;
-}
-
-.tabla-prueba .ayuda {
-  display: block;
-  margin-top: var(--espacio-2);
-}
-
 .ayuda-prueba {
   max-width: var(--ancho-lectura);
+}
+
+/* Contenido estrecho: en «Probar las salidas» cada salida es una ficha (`tabla-fichas`,
+   componentes/tablas.css) con sus botones debajo, a la vista y a todo el ancho, en vez de una
+   tabla que se desplaza con los botones al final. */
+@container contenido (width <= 40rem) {
+  .tabla-prueba.tabla-fichas {
+    overflow: visible;
+  }
+
+  .tabla-prueba.tabla-fichas caption {
+    display: block;
+    text-align: left;
+    margin-bottom: var(--espacio-3);
+  }
+
+  .tabla-prueba.tabla-fichas tbody td.celda-probar {
+    display: block;
+    padding-top: var(--espacio-3);
+  }
 }

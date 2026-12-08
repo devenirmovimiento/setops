@@ -64,7 +64,8 @@
   letter-spacing: 0.04em;
 }
 
-/* Las líneas entre días: borde derecho e inferior de cada uno, y el de arriba y la izquierda de la rejilla. */
+/* Las líneas entre días: borde derecho e inferior de cada uno, y el de arriba y la izquierda
+   de la rejilla. */
 .cal-dias {
   border-top: var(--grosor-fino) solid var(--borde-sutil);
   border-left: var(--grosor-fino) solid var(--borde-sutil);
@@ -244,15 +245,8 @@
   align-self: start;
 }
 
-/* Arrastrando una tarea: el día sobre el que se soltaría. */
-[data-soltar-dia].soltar-aqui {
-  outline: var(--grosor-medio) dashed var(--acento);
-  outline-offset: -3px;
-  background: var(--acento-fondo);
-}
-
 /* La agenda: los días con algo, en lista. En la rejilla de mes y semana es la de pantallas
-   estrechas (movil.css); en el modo «Agenda», la única. */
+   estrechas (al final de esta hoja); en el modo «Agenda», la única. */
 .cal-agenda-movil {
   display: none;
 }
@@ -314,4 +308,23 @@
 
 .cal-vinculos {
   padding-left: var(--espacio-5);
+}
+
+/* Pantallas táctiles (sin ratón que pase por encima): el «+» para apuntar una tarea en un día,
+   siempre a la vista. */
+@media (hover: none) {
+  .cal-apuntar {
+    visibility: visible;
+  }
+}
+
+/* Contenido estrecho: la rejilla de mes y de semana no cabe; se ve la agenda en lista. */
+@container contenido (width <= 40rem) {
+  .cal-rejilla {
+    display: none;
+  }
+
+  .cal-agenda-movil {
+    display: block;
+  }
 }

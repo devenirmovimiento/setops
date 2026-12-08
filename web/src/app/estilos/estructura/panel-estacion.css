@@ -67,3 +67,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-6);
 }
+
+/* Hasta 56rem (sin barra lateral): los botones del panel, sin margen a la izquierda. */
+@media (width < 56rem) {
+  .botones-panel {
+    margin-left: 0;
+  }
+}

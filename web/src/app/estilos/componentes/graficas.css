@@ -182,3 +182,20 @@
   font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
+
+/* El tamaño de letra va en el atributo font-size del SVG: unidades del viewBox, que se escala
+   con la figura. */
+.barras-oleadas .eje {
+  fill: var(--texto-secundario);
+}
+
+@media print {
+  .informe-cultivo .grafica {
+    background: var(--etiqueta-papel);
+    print-color-adjust: exact;
+  }
+}
+
+.bloque-salud .grafica {
+  margin-top: var(--espacio-3);
+}

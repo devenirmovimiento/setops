@@ -34,7 +34,13 @@
   margin: 0;
 }
 
-/* La confirmación abierta (sin JavaScript) ocupa todo el ancho de la fila. */
-.papelera-acciones .boton-confirmar[open] {
-  flex-basis: 100%;
+/* Contenido estrecho: los botones de una fila de la papelera van debajo de su texto. */
+@container contenido (width <= 40rem) {
+  .papelera-fila {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .papelera-acciones {
+    justify-content: flex-start;
+  }
 }

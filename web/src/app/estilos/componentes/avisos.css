@@ -11,17 +11,6 @@
   font-size: var(--letra-pequena);
 }
 
-.avisos > .aviso {
-  max-width: none;
-  padding: var(--espacio-2) var(--espacio-3);
-  gap: var(--espacio-2);
-}
-
-.avisos > .aviso .aviso-icono {
-  width: 1rem;
-  height: 1rem;
-}
-
 /* Versión nueva de la web: las piezas de la sección «Versión» de /sistema
    (seccion-version.tsx, version-web.tsx). El aviso de arriba (aviso-version.tsx) es un Aviso. */
 

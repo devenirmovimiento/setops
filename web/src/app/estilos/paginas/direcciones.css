@@ -350,10 +350,6 @@
   gap: var(--espacio-4);
 }
 
-.muestra-cultivo > .meta {
-  margin: 0;
-}
-
 .muestra-cifras {
   display: flex;
   flex-wrap: wrap;
@@ -367,4 +363,29 @@
   font-size: var(--letra-grande);
   line-height: var(--interlinea-titulo);
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Hasta 56rem: el cuadro de mandos y la muestra del panel de inicio, en una columna. */
+@media (width < 56rem) {
+  .cuadro {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "cabecera"
+      "cajas"
+      "lateral";
+  }
+
+  .muestra-inicio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Pantallas estrechas: las cifras de la maqueta, a tamaño de título para que quepan tres. */
+@media (width <= 40rem) {
+  .cuadro-cifra {
+    font-size: var(--letra-titulo);
+  }
+
+  .cuadro-titular {
+    font-size: var(--letra-titulo);
+  }
 }

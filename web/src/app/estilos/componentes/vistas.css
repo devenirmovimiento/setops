@@ -27,8 +27,9 @@
   font-size: var(--letra-pequena);
 }
 
-/* Plegada, la barra solo lleva iconos: el desplegable se guarda, como los conmutadores del pie. */
-@media (min-width: 56rem) {
+/* Plegada, la barra solo lleva iconos: el desplegable se guarda, como los conmutadores del
+   pie. */
+@media (width >= 56rem) {
   body.barra-plegada .selector-vista {
     display: none;
   }
@@ -66,7 +67,8 @@
 }
 
 .casilla-vista {
-  /* Su texto para lectores (`.solo-lector`) no se sale de la fila de pestañas, que se desplaza. */
+  /* Su texto para lectores (`.solo-lector`) no se sale de la fila de pestañas, que se
+     desplaza. */
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -147,19 +149,14 @@ div.vista-oculto::before {
   font-weight: var(--peso-fuerte);
 }
 
-li.vista-oculto > a,
-.grupo-nav.vista-oculto .titulo-nav {
+li.vista-oculto > a {
   text-decoration: line-through;
 }
 
-/* Una sección oculta entera: al editar se queda en su título y sus casillas, para no ocupar la página. */
+/* Una sección oculta entera: al editar se queda en su título y sus casillas, para no ocupar la
+   página. */
 .vista-editable.vista-oculto > :not(.titulo-seccion, .tarjeta-cabecera, h2, h3, .controles-vista) {
   display: none;
-}
-
-/* La casilla de un grupo de la barra, a la altura de su título. */
-.grupo-nav {
-  position: relative;
 }
 
 .grupo-nav > .controles-vista {
@@ -189,5 +186,18 @@ li.vista-oculto > a,
   .franja-vista,
   .controles-vista {
     display: none;
+  }
+}
+
+/* Hasta 56rem (sin barra lateral): el desplegable de la vista va delante de la casilla del
+   menú y sale con «Más». */
+@media (width < 56rem) {
+  body.con-barra .selector-vista {
+    display: none;
+    flex-basis: 100%;
+  }
+
+  body.con-barra:has(.menu-casilla:checked) .selector-vista {
+    display: grid;
   }
 }

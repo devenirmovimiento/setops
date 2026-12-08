@@ -68,3 +68,10 @@
   margin: 0;
   text-align: center;
 }
+
+/* Pantallas estrechas: la portada de promoción, más ceñida. */
+@media (width <= 40rem) {
+  .promocion-cabecera {
+    padding-top: var(--espacio-3);
+  }
+}

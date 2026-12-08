@@ -38,3 +38,14 @@
 .actuador.detenido .detalle {
   font-style: italic;
 }
+
+/* Contenido estrecho (hasta 30rem): el detalle del actuador baja a su propia línea. */
+@container contenido (width <= 30rem) {
+  .actuador {
+    grid-template-columns: 1fr auto;
+  }
+
+  .actuador .detalle {
+    grid-column: 1 / -1;
+  }
+}

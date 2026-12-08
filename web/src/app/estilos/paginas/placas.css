@@ -24,7 +24,8 @@
   overflow-wrap: anywhere;
 }
 
-/* main es una rejilla: sin min-width, una tabla ancha ensancha la página en vez de desplazarse. */
+/* main es una rejilla: sin min-width, una tabla ancha ensancha la página en vez de
+   desplazarse. */
 .bloque-placa {
   min-width: 0;
 }
@@ -91,10 +92,6 @@
   color: var(--texto-secundario);
 }
 
-.bloque-salud .grafica {
-  margin-top: var(--espacio-3);
-}
-
 .enlaces-placa {
   margin: var(--espacio-3) 0;
   gap: var(--espacio-2) var(--espacio-5);
@@ -115,4 +112,53 @@
 
 .tabla-placa .estado-salida .detalle-fila {
   margin-top: var(--espacio-1);
+}
+
+/* Contenido estrecho: en «Placas» el valor va debajo de su término. */
+@container contenido (width <= 40rem) {
+  .datos-placa {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .datos-placa dd {
+    margin-bottom: var(--espacio-3);
+  }
+}
+
+/* Contenido estrecho: en «Placa y composición» las tablas de salidas y sensores van en fichas
+   (`tabla-fichas`, componentes/tablas.css) en vez de desplazarse en horizontal, para que el
+   estado y el motivo de cada salida se vean sin arrastrar la tabla. */
+@container contenido (width <= 40rem) {
+  .tabla-placa.tabla-fichas {
+    overflow-x: visible;
+  }
+
+  .tabla-placa.tabla-fichas table {
+    min-width: 0;
+  }
+
+  .tabla-placa.tabla-fichas caption {
+    display: block;
+    text-align: left;
+  }
+
+  .tabla-placa.tabla-fichas .estado-salida {
+    display: block;
+    min-width: 0;
+  }
+
+  .tabla-placa.tabla-fichas .estado-salida::before {
+    display: block;
+  }
+
+  .tabla-placa.tabla-fichas tbody td.sin-partir {
+    white-space: normal;
+  }
+
+  /* El nombre de cada fila de la placa (el pin) sigue sin partirse, como en escritorio
+     (paginas/placas.css). */
+  .tabla-placa.tabla-fichas tbody th[scope="row"] {
+    white-space: nowrap;
+  }
 }

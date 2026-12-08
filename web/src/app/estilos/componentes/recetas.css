@@ -1,0 +1,135 @@
+/* 4. Componentes · Recetas: el formulario (formulario-receta.tsx), el editor visual
+   (editor-receta.tsx) y la vista previa del calendario (vista-previa-receta.tsx). */
+
+.tareas-fase {
+  margin-top: var(--espacio-4);
+}
+
+.tarea-plantilla {
+  grid-template-columns: minmax(min(100%, 14rem), 3fr) repeat(3, minmax(min(100%, 7rem), 1fr));
+  margin-bottom: var(--espacio-3);
+}
+
+/* Las transiciones del formulario de una receta (formulario-receta.tsx): plegadas, una fila
+   por transición (fases y condición estrechas; la palabra y el nombre de la rama, más anchos). */
+.transiciones-receta {
+  margin-top: var(--espacio-5);
+}
+
+.transicion-escrita {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  margin-bottom: var(--espacio-3);
+  padding-bottom: var(--espacio-3);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.formulario-alternativo,
+.vista-previa {
+  margin-top: var(--espacio-4);
+}
+
+/* Vista previa del calendario (vista-previa-receta.tsx): una fase por línea, con su fecha. */
+.vista-previa-receta {
+  margin: var(--espacio-3) 0 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.vista-previa-fecha {
+  font-family: var(--fuente-datos);
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-secundario);
+}
+
+/* Editor visual de una receta (editor-receta.tsx): el dibujo del flujo de fases con cada
+   fase como un botón; la pulsada, con borde grueso; las que tienen algo mal, con un texto
+   («Error: no se llega aquí») y borde de su tono, para que no dependa del color. */
+.editor-receta {
+  display: grid;
+  gap: var(--espacio-4);
+  max-width: none;
+}
+
+.barra-editor {
+  flex-wrap: wrap;
+}
+
+.nodo-editor {
+  cursor: grab;
+}
+
+.nodo-editor-boton {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--espacio-3);
+  width: 100%;
+  color: var(--texto);
+  text-align: left;
+}
+
+.nodo-editor:has(.nodo-editor-boton:hover) {
+  border-color: var(--acento);
+}
+
+.nodo-editor[data-seleccionada="si"] {
+  border-color: var(--acento);
+  outline: var(--grosor-grueso) solid var(--acento);
+}
+
+.nodo-editor[data-destino-union="si"] {
+  outline: var(--grosor-medio) dashed var(--acento);
+}
+
+.nodo-editor[data-problema="aviso"] {
+  border-color: var(--aviso-borde);
+}
+
+.nodo-editor[data-problema="grave"] {
+  border-color: var(--peligro-borde);
+}
+
+.nodo-problema {
+  font-size: var(--letra-minima);
+  font-weight: var(--peso-medio);
+  color: var(--aviso);
+}
+
+.nodo-problema.grave {
+  color: var(--peligro);
+}
+
+.fase-editor {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.fase-editor h4 {
+  margin: var(--espacio-3) 0 0;
+}
+
+.salidas-editor {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.problemas-receta {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.problemas-receta [data-grave] {
+  color: var(--peligro);
+}
+
+@container contenido (width <= 40rem) {
+  .tarea-plantilla {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

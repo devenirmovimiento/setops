@@ -2,7 +2,8 @@
    (src/app/componentes/leyenda-demo.tsx) y el aviso de «no se puede modificar nada»
    (guarda-demo.tsx). Solo salen con `data-demo` en <html>. */
 
-/* Alto de la leyenda: lo que bajan la barra lateral y las cabeceras pegadas para no quedar debajo. */
+/* Alto de la leyenda: lo que bajan la barra lateral y las cabeceras pegadas para no quedar
+   debajo. */
 html[data-demo] {
   --alto-leyenda-demo: 2.5rem;
 }
@@ -45,20 +46,6 @@ body.con-barra .leyenda-demo {
   grid-column: 1 / -1;
 }
 
-/* Solo con la barra a la izquierda (56 rem o más, como en movil.css): en pantallas estrechas la
-   cabecera es una fila de arriba con `height: auto`, y esta altura la estiraba hasta casi toda la
-   pantalla, dejando la primera vacía. */
-@media (min-width: 56rem) {
-  html[data-demo] body.con-barra .cabecera {
-    top: var(--alto-leyenda-demo);
-    height: calc(100vh - var(--alto-leyenda-demo));
-  }
-}
-
-html[data-demo] .cabecera-seccion {
-  top: var(--alto-leyenda-demo);
-}
-
 /* La vista de pared empieza debajo de la leyenda: en su hoja (paginas/pared.css), porque la capa
    de páginas manda sobre esta. */
 
@@ -79,4 +66,25 @@ html[data-demo] .cabecera-seccion {
   border-radius: var(--radio);
   background: var(--superficie-invertida);
   color: var(--texto-invertido);
+}
+
+/* Pantallas estrechas: la leyenda de la demo cabe en dos líneas y la guarda deja sitio a la
+   barra de abajo. */
+@media (width <= 40rem) {
+  html[data-demo] {
+    --alto-leyenda-demo: 3.5rem;
+  }
+
+  .leyenda-demo {
+    padding: 0 var(--espacio-4);
+    font-size: var(--letra-minima);
+  }
+
+  .leyenda-demo p {
+    white-space: normal;
+  }
+
+  .guarda-demo {
+    bottom: calc(var(--alto-nav-inferior) + var(--espacio-5));
+  }
 }

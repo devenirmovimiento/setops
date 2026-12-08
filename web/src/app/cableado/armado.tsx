@@ -2,7 +2,7 @@
 // corriente, el esquema de conexión, la tabla de cables y los pasos de montaje. Lo pintan
 // el configurador de /cableado y el «Armado» de cada estación
 // (/estaciones/<id>/composicion/armado), con los mismos datos (src/lib/cableado/). Sin
-// JavaScript; pensado también para imprimir (paginas/cableado.css, `@media print`).
+// JavaScript; pensado también para imprimir (componentes/cableado.css, `@media print`).
 
 import { COLORES_CABLE, NOTA_CRUCES, NOTA_SERIGRAFIA, esquemaSvgDe } from "@/lib/cableado/svg";
 import { AVISO_PROPUESTA, tablaDe } from "@/lib/cableado/tabla";

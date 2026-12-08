@@ -110,3 +110,32 @@
     max-width: none;
   }
 }
+
+.muestra-color {
+  flex: none;
+  width: 2.5rem;
+  height: 1.75rem;
+  border-radius: var(--radio-pequeno);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  background: var(--muestra);
+}
+
+.cosechas-tiempo .muestra-color {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.galeria-diario > .fila {
+  margin: 0;
+}
+
+.tabla-prueba .fila {
+  flex-wrap: nowrap;
+}
+
+@container contenido (width <= 40rem) {
+  .tabla-prueba.tabla-fichas .fila {
+    flex-wrap: wrap;
+  }
+}

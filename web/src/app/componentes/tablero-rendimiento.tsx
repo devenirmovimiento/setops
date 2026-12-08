@@ -3,7 +3,7 @@
 // nube de clima y rendimiento. SVG generado en el servidor, sin JavaScript. Cada figura
 // lleva un resumen en texto ligado al SVG y, desplegable, una tabla con las mismas cifras;
 // las series no se distinguen solo por el color (trazo, número o leyenda en texto). Los
-// estilos están en src/app/estilos/paginas/rendimiento.css.
+// estilos están en src/app/estilos/componentes/tablero-rendimiento.css.
 
 import { marcasDias } from "@/lib/comparar";
 import { gramos } from "@/lib/cultivos";

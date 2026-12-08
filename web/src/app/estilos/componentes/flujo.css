@@ -1,0 +1,214 @@
+/* 4. Componentes · Flujo de fases (`flujo-receta.tsx`, `flechas-flujo.tsx`), en /flujo, en
+   las recetas y en la pestaña Fases de un cultivo. */
+
+/* Flujo de fases (flujo-receta.tsx): las fases de una receta colocadas por niveles
+   (`--col`, de izquierda a derecha) y filas (`--fil`), que calcula colocarGrafo
+   (src/lib/grafo-receta.ts); las flechas, en un SVG debajo (flechas-flujo.tsx), con la
+   condición escrita en el hueco entre niveles. Los arcos de las vueltas pasan por encima del
+   dibujo y los saltos de más de un nivel, por debajo: el relleno les deja sitio. En pantallas
+   estrechos, de arriba abajo (al final de esta hoja). */
+.flujo-grafo {
+  --orientacion: horizontal;
+  position: relative;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.flujo {
+  position: relative;
+  z-index: var(--capa-resalte);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-columns: minmax(13rem, 17rem);
+  align-items: start;
+  column-gap: calc(4 * var(--espacio-7));
+  row-gap: var(--espacio-6);
+}
+
+.flujo-dibujado[data-vueltas] > .flujo {
+  padding-top: calc(3 * var(--espacio-7));
+}
+
+.flujo-dibujado[data-saltos] > .flujo {
+  padding-bottom: calc(3 * var(--espacio-7));
+}
+
+.nodo-flujo {
+  position: relative;
+  grid-column: var(--col);
+  grid-row: var(--fil);
+  display: grid;
+  gap: var(--espacio-2);
+  align-content: start;
+  max-width: none;
+  padding: var(--espacio-4) var(--espacio-5);
+  min-width: 0;
+}
+
+/* Sin JavaScript (sin flechas), una receta lineal pone una «→» en el hueco entre fases. */
+.flujo-grafo[data-lineal]:not(.flujo-dibujado) .nodo-flujo + .nodo-flujo::before {
+  content: "→";
+  position: absolute;
+  left: calc(-4 * var(--espacio-7));
+  top: var(--espacio-4);
+  width: calc(4 * var(--espacio-7));
+  text-align: center;
+  color: var(--texto-secundario);
+}
+
+/* Las flechas: avance continuo, vuelta discontinua (y ↺ en su etiqueta), salto punteado. */
+.flechas-flujo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--capa-base);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.arista-flujo path {
+  fill: none;
+  stroke: var(--texto-secundario);
+  stroke-width: 1.5;
+}
+
+.arista-vuelta path {
+  stroke-dasharray: 6 4;
+}
+
+.arista-salto path {
+  stroke-dasharray: 2 3;
+}
+
+.punta-flujo {
+  fill: var(--texto-secundario);
+}
+
+.arista-flujo text {
+  fill: var(--texto);
+  font-size: var(--letra-minima);
+  paint-order: stroke;
+  stroke: var(--superficie-fondo);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* Con el dibujo, la lista de salidas de cada fase queda solo para los lectores de pantalla. */
+.flujo-dibujado .salidas-flujo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.nodo-flujo[data-fase-actual="si"] {
+  border-color: var(--acento);
+  outline: var(--grosor-medio) solid var(--acento);
+}
+
+.nodo-flujo-paso {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radio-pildora);
+  background: var(--superficie-hundida);
+  font-size: var(--letra-minima);
+  font-weight: var(--peso-fuerte);
+}
+
+/* Receta con ramas: las salidas de cada paso, en lista bajo su duración. */
+.salidas-flujo {
+  list-style: none;
+  margin: var(--espacio-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+/* Los botones de las salidas de la fase actual (pestaña Fases de un cultivo). */
+
+.cultivos-flujo {
+  list-style: none;
+  margin: var(--espacio-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.cultivo-flujo {
+  display: grid;
+  gap: var(--espacio-1);
+  max-width: none;
+  padding: var(--espacio-3) var(--espacio-4);
+  background: var(--superficie-hundida);
+  border-radius: var(--radio-pequeno);
+}
+
+.cultivo-flujo,
+.nodo-flujo {
+  overflow-wrap: anywhere;
+}
+
+.cultivo-flujo[draggable="true"] {
+  cursor: grab;
+}
+
+/* Los botones de las salidas a mano en la tarjeta de un cultivo (/flujo). */
+.salidas-compactas {
+  margin: var(--espacio-2) 0 0;
+}
+
+.salidas-compactas .salidas-fase {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+/* El cultivo de una fase entra al aparecer, también al moverlo de fase
+   (componentes/arrastres.css). */
+.cultivo-flujo {
+  animation: entrar var(--mov) var(--curva);
+}
+
+/* Contenido estrecho: el flujo de fases de arriba abajo, una fase por fila (`--ord`, por
+   niveles). Las flechas a la fila siguiente bajan por el hueco con la condición a la derecha;
+   las vueltas y los saltos rodean el dibujo por la derecha, y el relleno deja sitio a sus
+   etiquetas. */
+@container contenido (width <= 40rem) {
+  .flujo-grafo {
+    --orientacion: vertical;
+  }
+
+  .flujo {
+    grid-auto-columns: minmax(0, 1fr);
+    row-gap: calc(2 * var(--espacio-7));
+  }
+
+  .nodo-flujo {
+    grid-column: 1;
+    grid-row: var(--ord);
+  }
+
+  .flujo-dibujado[data-vueltas] > .flujo,
+  .flujo-dibujado[data-saltos] > .flujo {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .flujo-dibujado[data-arcos-vertical] > .flujo {
+    padding-right: calc(5 * var(--espacio-7));
+  }
+
+  .flujo-grafo[data-lineal]:not(.flujo-dibujado) .nodo-flujo + .nodo-flujo::before {
+    content: "↓";
+    left: 0;
+    top: calc(-2 * var(--espacio-7));
+    width: 100%;
+  }
+}

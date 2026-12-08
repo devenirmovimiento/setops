@@ -32,11 +32,7 @@
 @media print {
   body:has(.inventario-compra) > :not(main),
   body:has(.inventario-compra) main > :not(.inventario-rejilla),
-  .inventario-rejilla > :not(.inventario-compra),
-  .inventario-compra .acciones-compra,
-  .inventario-compra .progreso-compra,
-  .inventario-compra .comprado,
-  .inventario-compra .ayuda-seccion {
+  .inventario-rejilla > :not(.inventario-compra) {
     display: none;
   }
 

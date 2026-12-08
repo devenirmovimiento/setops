@@ -517,43 +517,64 @@ son lo único que se puede abusar.
 ## Estilos
 
 El aspecto está repartido en hojas, en `src/app/estilos/`. `src/app/globals.css` es solo el
-índice: las importa en el orden de la cascada, en seis bloques con su cabecera de
+índice: las importa en el orden de la cascada, en cinco bloques con su cabecera de
 comentario, y no lleva reglas propias. Cada bloque va en una capa (`@layer`), declaradas al
 principio del índice en este orden: `variables`, `base`, `componentes` (la de estructura y
-componentes, que comparten capa y entre ellas mandan el orden y la especificidad de siempre),
-`paginas` y `movil`. Una regla de una capa posterior gana a las de las anteriores sea cual sea
-su especificidad: una página o el móvil no necesitan alargar el selector para pisar un
-componente, y si una página no debe pisar algo de un componente, lo excluye en su regla
-(`.resumen-portada:not(.cabecera-seccion-debajo *)`).
+componentes, que comparten capa y entre ellas mandan el orden y la especificidad de siempre)
+y `paginas`. Una regla de una capa posterior gana a las de las anteriores sea cual sea su
+especificidad: una página no necesita alargar el selector para pisar un componente, y si no
+debe pisar algo de un componente, lo excluye en su regla
+(`.resumen-portada:not(.cabecera-seccion-debajo *)`,
+`.indicadores-rendimiento dd:not(.meta)`).
 
 | Bloque | Hojas | Qué va |
 |---|---|---|
-| **1. Variables** | `variables.css` | Los tokens: la paleta (de `src/lib/paleta.ts`) y la capa semántica. |
+| **1. Variables** | `variables.css` | Los tokens: la paleta (de `src/lib/paleta.ts`), la capa semántica y los cortes de anchura. |
 | **2. Base** | `base.css` | Elementos HTML sin clase: títulos, enlaces, tablas, `label`, `fieldset`/`legend`, `summary`, campos, botones y animaciones. |
-| **3. Estructura** | `estructura/*.css` | Página, barra lateral, panel de una estación, panel derecho, migas y subnavegación. |
-| **4. Componentes** | `componentes/*.css` | Lo que se repite entre páginas, una hoja por familia: mensajes, tarjetas, avisos, medidas, botones, confirmación, gráficas, tablas, campos, tareas… |
+| **3. Estructura** | `estructura/*.css` | Página, barra lateral (y, en el móvil, la cabecera de arriba), panel de una estación, panel derecho, migas y subnavegación. |
+| **4. Componentes** | `componentes/*.css` | Todo lo que sale en más de una página o lo pinta un componente de `src/app/componentes/`, una hoja por familia: mensajes, tarjetas, avisos, medidas, botones, gráficas, tablas, campos, tareas, el flujo de fases, el editor de recetas… |
 | **5. Páginas** | `paginas/*.css` | Lo que solo usa una página, una hoja por página. |
-| **6. Móvil** | `movil.css` | Todas las `@media (max-width: …)`. |
 
 Dónde va lo nuevo:
 
-- Una regla va en la hoja de su componente o de su página; si algo vale para todos los
-  elementos de un tipo, va en `base.css` y no en una regla por contexto.
+- **Una clase, una hoja.** Todo lo que pinta una clase va en la hoja de su componente o de
+  su página, también lo que cambia en pantallas estrechas y al imprimir. Si otra pieza
+  necesita retocarla (`.tarjeta .meta`, `.acciones-qr .boton`), el retoque va en la hoja de
+  esa clase (`.meta` en `componentes/mensajes.css`, `.boton` en `componentes/botones.css`),
+  no en la de quien la contiene: así, cambiar una pieza es abrir un archivo. Se mira el
+  sujeto del selector, su último compuesto; un sujeto con varias clases
+  (`.boton.marcar-tarea`) va en la hoja de cualquiera de ellas. Las pocas excepciones
+  (las clases que comparten la caja de papel de `componentes/tarjetas.css` y dos nombres
+  homónimos) están listadas, con su porqué, en `tests/reparto-estilos.test.ts`.
+- Si algo vale para todos los elementos de un tipo, va en `base.css` y no en una regla por
+  contexto. Lo que se usa en más de una página va en `componentes/`, aunque hoy lo pinte una
+  página: `paginas/` es solo para lo de esa página.
 - Un componente o una página nuevos estrenan hoja (`componentes/<familia>.css`,
-  `paginas/<pagina>.css`), que se añade al índice dentro de su bloque. Así dos cambios a
-  la vez no tocan el mismo archivo.
-- **Lo de pantallas estrechas va siempre en `movil.css`**, la última hoja, para que mande
-  sobre todo lo anterior: ninguna otra hoja lleva `@media (max-width: …)`. (Las `@media` que
-  no son de móvil, como `prefers-reduced-motion` o `min-width`, van con su regla.)
+  `paginas/<pagina>.css`), que se añade al final de su bloque en el índice. Así dos cambios
+  a la vez no tocan el mismo archivo.
+- **Pantallas estrechas, en la hoja de su componente**, al final de ella:
+  - lo que se adapta al hueco que le dan (tarjetas, tablas en fichas, listas, la línea de
+    vida, formularios) pregunta a su contenedor, `@container contenido (width <= 40rem)`.
+    El contenedor `contenido` es `main` (`estructura/pagina.css`) y el cuerpo del panel
+    derecho (`estructura/panel-derecho.css`): con el panel abierto, lo de dentro se pone en
+    estrecho aunque la pantalla sea ancha;
+  - lo que depende de la pantalla y no del hueco (la barra lateral que pasa arriba, la
+    navegación de abajo, lo fijo, las zonas táctiles de 44 px) pregunta a la ventana,
+    `@media (width <= 40rem)` o `@media (width < 56rem)`.
+  Los cortes son tres y tienen nombre (`variables.css`, «Cortes de anchura»): estrecho
+  (30rem), móvil (40rem) y barra (56rem). Una variable no vale dentro de `@media` ni de
+  `@container`, y `@custom-media` no lo entienden ni Chromium ni la compilación, así que se
+  escriben a mano; `tests/reparto-estilos.test.ts` falla con cualquier otra anchura o con
+  otro contenedor.
 - Dentro de un bloque el orden de las hojas es el de la cascada: a igual especificidad
   gana la que se importa después. Una hoja nueva va al final de su bloque.
 - No hay más CSS que este: ni módulos CSS ni hojas importadas desde un componente.
 
-Los tests leen todas las hojas, en el orden del índice (`tests/hojas.ts`), y
-`tests/escalas.test.ts` comprueba además lo de arriba: el orden de los bloques, que cada
-hoja está en el directorio y en la capa de su bloque y que el índice importa todas las de
-`estilos/` una vez y no lleva reglas. No fija cuántos pasos tiene cada escala ni en qué hoja va lo de
-pantallas estrechas: eso lo vigila la regresión visual.
+Los tests leen todas las hojas, en el orden del índice (`tests/hojas.ts`).
+`tests/escalas.test.ts` comprueba el orden de los bloques, que cada hoja está en el
+directorio y en la capa de su bloque y que el índice importa todas las de `estilos/` una vez
+y no lleva reglas; `tests/reparto-estilos.test.ts`, «una clase, una hoja» y los cortes. No
+fijan cuántos pasos tiene cada escala: eso lo vigila la regresión visual.
 
 **Tokens: paleta y capa semántica.** Los colores tienen una sola fuente,
 `src/lib/paleta.ts`. De ahí salen los dos bloques de paleta de `variables.css` (los escribe
@@ -997,7 +1018,7 @@ ya va elegido (`?cultivo=` o `?estacion=`); desde un cultivo, las acciones de ca
 suya, y desde una caja con un solo cultivo, las de cultivo van a ese. **Sin JavaScript** el
 botón es un enlace a `/rapido`, que tiene la misma lista. En `/rapido` el botón no sale.
 
-En las pantallas táctiles (`@media (hover: none)`, en `movil.css`) no hay nada que dependa de
+En las pantallas táctiles (`@media (hover: none)`, en la hoja de cada pieza) no hay nada que dependa de
 pasar el ratón: el «+» de cada día del calendario está siempre a la vista y, como el arrastre
 de un cultivo a otra caja no funciona con el dedo, cada cultivo del panel de inicio lleva
 «Trasladar», que abre la sección «Caja y traslado» de sus «Ajustes». En el flujo de fases
@@ -2084,7 +2105,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   navegador y las traza con `trazarArista`, con la condición escrita («14 días», «al
   cosechar», «Terminar ya: a mano»): las de vuelta, arco discontinuo por encima con ↺; las
   que se saltan un nivel, punteado por debajo. En pantallas estrechas va de arriba abajo, una
-  fase por fila, y los arcos rodean por la derecha (`--orientacion` en `movil.css`). Sin
+  fase por fila, y los arcos rodean por la derecha (`--orientacion` en `componentes/flujo.css`). Sin
   JavaScript no hay flechas: una receta lineal pone «→» entre fases y una con ramas dice sus
   salidas en lista en cada fase (que con dibujo quedan para los lectores de pantalla).
   **Cambiar de fase es mover el cultivo a otra**: arrastrándolo (pide confirmación) o, sin

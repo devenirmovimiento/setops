@@ -24,15 +24,14 @@
 
 .indicadores-rendimiento dd {
   margin: var(--espacio-1) 0 0;
-  font-size: var(--letra-grande);
-  font-weight: var(--peso-medio);
   font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
-.indicadores-rendimiento dd.meta {
-  font-size: var(--letra-pequena);
-  font-weight: var(--peso-normal);
+/* La cifra; el detalle de debajo (`dd.meta`, componentes/mensajes.css) va en pequeño. */
+.indicadores-rendimiento dd:not(.meta) {
+  font-size: var(--letra-grande);
+  font-weight: var(--peso-medio);
 }
 
 .poco-para-comparar {
@@ -51,57 +50,6 @@
 .barras-rendimiento .grafica svg,
 .nubes-clima .grafica svg {
   max-width: 30rem;
-}
-
-.barras-grupos .barra-grupo {
-  fill: var(--acento);
-}
-
-.barras-grupos .poco {
-  fill: var(--texto-secundario);
-  font-style: italic;
-}
-
-.resumen-grafica {
-  margin: var(--espacio-2) 0 0;
-}
-
-/* Número al final de cada curva de cosecha acumulada. */
-.curvas-cosecha .numero-curva {
-  fill: var(--texto);
-  font-weight: var(--peso-medio);
-}
-
-/* Cosechas apiladas por especie: cada especie, un color de serie; separadas por una raya del color del papel. */
-.cosechas-tiempo .segmento {
-  stroke: var(--superficie-papel);
-  stroke-width: 1;
-}
-
-.cosechas-tiempo .apilada-0 {
-  fill: var(--serie-hr);
-}
-
-.cosechas-tiempo .apilada-1 {
-  fill: var(--serie-temp);
-}
-
-.cosechas-tiempo .apilada-2 {
-  fill: var(--serie-co2);
-}
-
-.cosechas-tiempo .apilada-3 {
-  fill: var(--serie-vpd);
-}
-
-.cosechas-tiempo .apilada-otras {
-  fill: var(--texto-secundario);
-}
-
-.cosechas-tiempo .muestra-color {
-  flex: none;
-  width: 12px;
-  height: 12px;
 }
 
 /* Nube de clima y rendimiento: el color de la magnitud (.grafica.hr, .temp, .co2). */

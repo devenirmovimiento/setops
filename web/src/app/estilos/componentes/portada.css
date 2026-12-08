@@ -1,4 +1,5 @@
-/* 5. Páginas · La lista de estaciones y el resumen de la portada. */
+/* 4. Componentes · El resumen bajo el título de una página (`resumen-portada`), en la
+   lista de estaciones, en el panel de inicio y en las demás portadas de sección. */
 
 .resumen-portada {
   color: var(--texto-secundario);
@@ -7,4 +8,8 @@
 /* Bajo el título de una cabecera de sección va sin margen (estructura/cabecera-seccion.css). */
 .resumen-portada:not(.cabecera-seccion-debajo *) {
   margin: var(--espacio-3) 0 var(--espacio-4);
+}
+
+.cabecera-panel .resumen-portada {
+  margin: 0;
 }

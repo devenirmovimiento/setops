@@ -1,4 +1,5 @@
-/* 2. Base · Elementos HTML sin clase: foco, animaciones, títulos, enlaces, tablas, campos y botones. */
+/* 2. Base · Elementos HTML sin clase: foco, animaciones, títulos, enlaces, tablas, campos y
+   botones. */
 
 * {
   box-sizing: border-box;
@@ -207,4 +208,11 @@ button {
 
 button:disabled {
   cursor: not-allowed;
+}
+
+/* Pantallas estrechas: el resumen de un desplegable, más fácil de tocar. */
+@media (width <= 40rem) {
+  summary {
+    padding: var(--espacio-4) 0;
+  }
 }

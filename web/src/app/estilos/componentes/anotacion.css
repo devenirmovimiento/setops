@@ -36,3 +36,34 @@
   gap: var(--espacio-4);
   animation: entrar var(--mov) var(--curva);
 }
+
+.tipos-anotacion {
+  border: none;
+  padding: 0;
+  background: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3) var(--espacio-5);
+}
+
+.tipos-anotacion legend {
+  font-size: var(--letra-pequena);
+  padding: 0;
+  margin-bottom: var(--espacio-2);
+}
+
+.opciones-rapidas .tipo-anotacion {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-height: 3.5rem;
+  padding: 0 var(--espacio-4);
+  border: var(--grosor-fino) solid var(--borde-control);
+  border-radius: var(--radio);
+}
+
+.opciones-rapidas .tipo-anotacion:has(:checked) {
+  border-color: var(--acento);
+  background: var(--acento-fondo);
+  font-weight: var(--peso-fuerte);
+}

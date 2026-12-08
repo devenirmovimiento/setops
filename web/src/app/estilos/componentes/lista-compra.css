@@ -55,3 +55,30 @@
 .acciones-compra {
   align-items: center;
 }
+
+/* En el móvil, la casilla y «Comprado» con zona táctil de dedo (los botones de compartir y
+   copiar ya la tienen, como todo `.boton`, en componentes/botones.css). */
+@media (width <= 40rem) {
+  .marca-compra {
+    min-height: var(--toque-min);
+  }
+
+  .comprado > summary {
+    padding-block: var(--espacio-4);
+  }
+
+  .marca-compra input {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}
+
+/* Al imprimir /inventario (paginas/inventario.css) sale la lista sola, sin los botones,
+   el progreso ni «Comprado». */
+@media print {
+  .inventario-compra .acciones-compra,
+  .inventario-compra .progreso-compra,
+  .inventario-compra .comprado {
+    display: none;
+  }
+}

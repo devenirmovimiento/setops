@@ -1,7 +1,7 @@
 /* 4. Componentes · Línea de vida de un cultivo (`LineaDeVidaCultivo`): bandas alineadas sobre un eje de tiempo. */
 
 /* Cada elemento trae su sitio en el eje en `--i` (dónde empieza) y `--l` (cuánto ocupa), en
-   %. Aquí el eje va a lo ancho; en el móvil, a lo alto (movil.css). */
+   %. Aquí el eje va a lo ancho; en un hueco estrecho, a lo alto (al final de esta hoja). */
 
 .linea-de-vida {
   margin-top: var(--espacio-3);
@@ -301,12 +301,6 @@ a.lv-celda:hover {
   margin-top: var(--espacio-3);
 }
 
-/* Tabla cronológica. */
-.tabla-vida .tabla-desplazable {
-  max-height: 28rem;
-  overflow-x: auto;
-}
-
 details.tabla-vida th,
 details.tabla-vida td {
   vertical-align: top;
@@ -322,8 +316,7 @@ details.tabla-vida .lv-numero {
   text-align: right;
 }
 
-.tabla-vida .lv-dia,
-.tabla-vida .no-disponible {
+.tabla-vida .lv-dia {
   color: var(--texto-secundario);
 }
 
@@ -362,4 +355,145 @@ details.tabla-vida .lv-numero {
 
 .linea-de-vida[data-compacta] .lv-detalle {
   display: none;
+}
+
+/* Línea de vida de un cultivo (`LineaDeVidaCultivo`) en un hueco estrecho: el eje baja en
+   vertical, con un renglón por día y una columna por banda; los mismos `--i` y `--l` pasan de
+   colocar a lo ancho a colocar a lo alto. La compacta se queda como está. */
+@container contenido (width <= 40rem) {
+  .linea-de-vida:not([data-compacta]) .lv-zoom {
+    display: none;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-desplazable {
+    overflow-x: visible;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-lienzo {
+    --alto-dia: 1.75rem;
+    --alto-etiqueta: 6.5rem;
+    display: flex;
+    width: 100%;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-banda {
+    flex: 0 0 1.5rem;
+    flex-direction: column;
+    min-width: 0;
+    border-bottom: 0;
+    border-right: var(--grosor-fino) solid var(--borde-sutil);
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-banda:last-child {
+    border-right: 0;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-banda[data-banda="eje"] {
+    flex-basis: 3.25rem;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-banda[data-banda="fases"] {
+    flex: 1.4 1 0;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-banda[data-banda="cajas"] {
+    flex: 1 1 0;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-banda[data-banda^="clima-"] {
+    flex-basis: 1.125rem;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-etiqueta {
+    flex: 0 0 var(--alto-etiqueta);
+    top: 0;
+    left: auto;
+    justify-content: center;
+    padding: var(--espacio-2) 0;
+    border-right: 0;
+    border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+    writing-mode: vertical-rl;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-pista {
+    flex: none;
+    height: calc(var(--dias) * var(--alto-dia));
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-pista > * {
+    top: calc(var(--i) * 1%);
+    bottom: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-lienzo[data-paso] .lv-marca.lv-marca {
+    display: block;
+    height: calc(var(--l) * 1%);
+    border-left: 0;
+    border-top: var(--grosor-fino) solid var(--borde-sutil);
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-marca .lv-dia {
+    display: none;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-marca[data-hoy] .lv-fecha {
+    font-weight: var(--peso-fuerte);
+  }
+
+  /* En la columna de las fechas, hoy va en negrita: la raya taparía el texto. */
+  .linea-de-vida:not([data-compacta]) .lv-banda[data-banda="eje"] .lv-hoy {
+    display: none;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-pista .lv-hoy {
+    height: 0;
+    border-left: 0;
+    border-top: var(--grosor-medio) dashed var(--texto);
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-pista .lv-tramo {
+    height: calc(var(--l) * 1%);
+    min-height: var(--espacio-2);
+    margin: 0 var(--espacio-1);
+    font-size: var(--letra-minima);
+    line-height: var(--interlinea-compacta);
+    white-space: normal;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-texto {
+    top: var(--alto-etiqueta);
+    left: auto;
+    display: block;
+    padding: var(--espacio-1) var(--espacio-2);
+    overflow-wrap: anywhere;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-detalle {
+    display: block;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-pista .lv-hito {
+    height: var(--alto-dia);
+    transform: translateY(-50%);
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-pista .lv-celda {
+    height: calc(var(--l) * 1%);
+    border-left: 0;
+    border-top: var(--grosor-fino) solid var(--superficie-papel);
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-pista .lv-celda::before {
+    top: 0;
+    right: auto;
+    width: calc(var(--pct) * 1%);
+    height: auto;
+  }
+
+  .linea-de-vida:not([data-compacta]) .lv-pista .lv-celda[data-nivel="sin-dato"]::before {
+    width: 100%;
+  }
 }

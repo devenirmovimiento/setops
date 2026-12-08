@@ -1,0 +1,76 @@
+/* 4. Componentes · Arrastres (un cultivo a otra caja o a otra fase, una tarea a otro día):
+   los destinos y lo que se puede coger. */
+
+/* Arrastres: los destinos se anuncian y el elegido se marca sin saltos; lo que se puede
+   arrastrar se levanta un poco al pasar por encima. */
+[data-soltar-caja],
+[data-soltar-fase] {
+  transition:
+    outline-color var(--mov-rapido) var(--curva),
+    background-color var(--mov-rapido) var(--curva);
+}
+
+[draggable="true"] {
+  transition:
+    transform var(--mov-rapido) var(--curva),
+    box-shadow var(--mov-rapido) var(--curva);
+}
+
+[draggable="true"]:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--sombra-1);
+}
+
+/* El paso en el que está el cultivo, y el cultivo recién movido, entran (el cultivo de una
+   fase, `.cultivo-flujo`, en componentes/flujo.css). */
+.como-va-bloque {
+  animation: entrar var(--mov) var(--curva);
+}
+
+body.arrastrando-fase [data-soltar-fase] {
+  outline: var(--grosor-medio) dashed var(--borde-control);
+  outline-offset: 2px;
+}
+
+[data-soltar-fase].soltar-aqui {
+  outline: var(--grosor-grueso) solid var(--acento);
+  background: var(--superficie-hundida);
+}
+
+/* Al arrastrar un cultivo, las fases a las que su fase tiene transición en la receta: borde
+   continuo y un texto, para que no dependa del color. Las demás siguen admitiendo el
+   arrastre (con aviso de que se salta el flujo). */
+body.arrastrando-fase [data-soltar-fase].destino-valido {
+  outline: var(--grosor-medio) solid var(--acento);
+}
+
+[data-soltar-fase].destino-valido > .nodo-flujo-cabecera::after {
+  content: "sigue la receta";
+  margin-left: auto;
+  padding: 0 var(--espacio-3);
+  border-radius: var(--radio-pildora);
+  background: var(--acento-fondo);
+  color: var(--texto);
+  font-size: var(--letra-minima);
+}
+
+body.arrastrando-cultivo [data-soltar-caja] {
+  outline: var(--grosor-medio) dashed var(--borde-control);
+  outline-offset: 2px;
+}
+
+body.arrastrando-cultivo [data-soltar-caja][data-plazas-libres="0"] {
+  outline-style: none;
+}
+
+[data-soltar-caja].soltar-aqui {
+  outline: var(--grosor-grueso) solid var(--acento);
+  background: var(--superficie-hundida);
+}
+
+/* Arrastrando una tarea: el día sobre el que se soltaría. */
+[data-soltar-dia].soltar-aqui {
+  outline: var(--grosor-medio) dashed var(--acento);
+  outline-offset: -3px;
+  background: var(--acento-fondo);
+}
