@@ -7,7 +7,7 @@ import { duracion } from "@/lib/duracion";
 import { fechaHora } from "@/lib/grafica";
 import { formatoNumero, textoPorcentaje } from "@/lib/patrones";
 import type { DatosPatrones, PatronMagnitud } from "@/lib/patrones-datos";
-import { Seccion, Vacio } from "../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../componentes/compartidos";
 import { GraficaDistribucion } from "../componentes/grafica-distribucion";
 import { MapaCalor } from "../componentes/mapa-calor";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
@@ -17,7 +17,7 @@ export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: s
   if (!datos.hayCajas) {
     return (
       <Seccion id="graficas" titulo="Gráficas" tituloSoloLector>
-        <Vacio>No hay nada que enseñar con lo elegido.</Vacio>
+        <EstadoVacio>No hay nada que enseñar con lo elegido.</EstadoVacio>
       </Seccion>
     );
   }

@@ -24,7 +24,7 @@ import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
 import { AutoRefresco } from "./componentes/auto-refresco";
 import { AyudaTermino } from "./componentes/ayuda-termino";
 import { Avisos, EstadoConexion } from "./componentes/avisos";
-import { NoDisponible, Seccion, Vacio } from "./componentes/compartidos";
+import { NoDisponible, Seccion, EstadoVacio } from "./componentes/compartidos";
 
 import { EnlacePanel, PanelDerecho, panelPedido } from "./componentes/panel-derecho";
 import { SeccionConsignas } from "./componentes/seccion-consignas";
@@ -43,6 +43,7 @@ import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Chip } from "@/app/componentes/chip";
 import { CabeceraTarjeta, Tarjeta } from "./componentes/tarjeta";
 import { formatoFecha } from "@/lib/fechas";
+import { IlustracionEspecie } from "./componentes/ilustracion";
 
 
 /** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
@@ -139,8 +140,9 @@ export async function PanelInicio({
       {conPrimerosPasos ? <PrimerosPasos pasos={pasosPrimerUso} /> : null}
 
       {cajas.length === 0 ? (
-        <Vacio
+        <EstadoVacio
           data-sin-estaciones
+          dibujo="caja"
           para="Aquí se siguen los cultivos en marcha de cada caja: su clima, su fase y lo que viene."
           accion={
             <BotonEnlace href="/estaciones">
@@ -149,10 +151,11 @@ export async function PanelInicio({
           }
         >
           Todavía no hay ninguna estación dada de alta: sin ella no hay cajas ni cultivos que seguir.
-        </Vacio>
+        </EstadoVacio>
       ) : conCultivo.length === 0 ? (
-        <Vacio
+        <EstadoVacio
           data-sin-cultivos
+          dibujo="sin-cultivos"
           para="Aquí se siguen los cultivos en marcha de cada caja: su clima, su fase y lo que viene."
           accion={
             <BotonEnlace href={enlaceNuevoCultivo()}>
@@ -162,7 +165,7 @@ export async function PanelInicio({
         >
           {cajas.length === 1 ? "La estación está dada de alta" : `Las ${cajas.length} estaciones están dadas de alta`}, pero
           no hay ningún cultivo en marcha.
-        </Vacio>
+        </EstadoVacio>
       ) : null}
 
       {/* A partir de 80rem de contenido (unos 1600 px de ventana), las tareas y lo último van en
@@ -316,25 +319,30 @@ export async function PanelInicio({
                             data-cultivo-id={cultivo.id}
                             data-caja-id={c.estacion.id}
                           >
-                            <CabeceraTarjeta
-                              nivel={3}
-                              titulo={<Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>}
-                              junto={
-                                c.cultivos.length > 1 && cultivo.manda === 1 ? (
-                                  <span>
-                                    <Chip tono="exito" data-manda>
-                                      Manda en las consignas
-                                    </Chip>
-                                    <AyudaTermino clave="manda" />
-                                  </span>
-                                ) : null
-                              }
-                            />
-                            <p className="meta">
-                              Día {diasTranscurridos(cultivo.inicio, ahora_s, zona)}
-                              {cultivo.especie ? ` · ${cultivo.especie}` : ""}
-                              {cultivo.receta ? ` · receta «${cultivo.receta}»` : ""}
-                            </p>
+                            <div className="con-ilustracion">
+                              <IlustracionEspecie especie={cultivo.especie} />
+                              <div className="pila hueco-2">
+                                <CabeceraTarjeta
+                                  nivel={3}
+                                  titulo={<Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>}
+                                  junto={
+                                    c.cultivos.length > 1 && cultivo.manda === 1 ? (
+                                      <span>
+                                        <Chip tono="exito" data-manda>
+                                          Manda en las consignas
+                                        </Chip>
+                                        <AyudaTermino clave="manda" />
+                                      </span>
+                                    ) : null
+                                  }
+                                />
+                                <p className="meta">
+                                  Día {diasTranscurridos(cultivo.inicio, ahora_s, zona)}
+                                  {cultivo.especie ? ` · ${cultivo.especie}` : ""}
+                                  {cultivo.receta ? ` · receta «${cultivo.receta}»` : ""}
+                                </p>
+                              </div>
+                            </div>
                             {linea?.actual ? (
                               <div className="fase-en-marcha" data-fase={linea.actual.nombre}>
                                 <p>
@@ -434,7 +442,7 @@ export async function PanelInicio({
               {conCultivo.length > 0 ? (
                 <Seccion id="proximos" data-proximos={pasos.length} titulo="Próximos cambios de fase">
                   {pasos.length === 0 ? (
-                    <Vacio
+                    <EstadoVacio
                       para="Los cambios de fase que vienen, de todos los cultivos: cuándo cambiarán las consignas de cada caja."
                       accion={
                         <BotonEnlace href="/flujo" variante="secundario">
@@ -444,7 +452,7 @@ export async function PanelInicio({
                     >
                       No hay ningún cambio de fase programado. Se programan solos al empezar un cultivo con receta, o a mano
                       desde la página de cada cultivo.
-                    </Vacio>
+                    </EstadoVacio>
                   ) : (
                     <ol className="lista-pasos">
                       {pasos.map((p) => (

@@ -27,7 +27,7 @@ import { TIPOS_TAREA, buscarTarea, fechaParaCampo, inicioDelDia, resumenTareas, 
 import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Vacio } from "../componentes/compartidos";
+import { EstadoVacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
 import { PanelDerecho, enlacePanel, panelPedido } from "../componentes/panel-derecho";
 import { moverDesdePanel } from "./acciones";
@@ -210,9 +210,9 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         ) : null}
         {conEventos.length === 0 ? (
           hayFiltros ? (
-            <Vacio motivo="filtro">Nada con estos filtros en este periodo.</Vacio>
+            <EstadoVacio motivo="filtro">Nada con estos filtros en este periodo.</EstadoVacio>
           ) : (
-            <Vacio
+            <EstadoVacio
               para="El calendario junta lo que tiene fecha: tareas, cambios de fase programados y cosechas."
               accion={
                 <BotonEnlace href="/tareas#nueva" variante="secundario">
@@ -221,7 +221,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               }
             >
               Nada con fecha en este periodo.
-            </Vacio>
+            </EstadoVacio>
           )
         ) : (
           <ol className="cal-agenda">

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Ayuda, MensajeResultado, NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
+import { Ayuda, MensajeResultado, NoDisponible, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 
 import { EstadoConexion } from "@/app/componentes/avisos";
 import { InsigniaGravedad } from "@/app/componentes/lista-eventos";
@@ -64,10 +64,10 @@ describe("MensajeResultado", () => {
   });
 });
 
-describe("Ayuda, Vacio y NoDisponible", () => {
+describe("Ayuda, EstadoVacio y NoDisponible", () => {
   it("cada una se distingue de las otras por su atributo", () => {
     expect(pintar(createElement(Ayuda, null, "Para qué sirve"))).toMatch(/^<p[^>]*data-ayuda-seccion="true">Para qué sirve<\/p>$/);
-    const vacio = pintar(createElement(Vacio, null, "No hay nada"));
+    const vacio = pintar(createElement(EstadoVacio, null, "No hay nada"));
     expect(vacio).toMatch(/^<p[^>]*data-vacio="todavia">No hay nada<\/p>$/);
     expect(vacio).not.toMatch(/data-ayuda-seccion|data-no-disponible/);
     const noDisponible = pintar(createElement(NoDisponible, { "data-sin-capacidad": "nombre" }, "No se puede"));
@@ -76,12 +76,16 @@ describe("Ayuda, Vacio y NoDisponible", () => {
   });
 
   it("el estado vacío distingue «todavía» de «con este filtro» y lleva para qué sirve y la primera acción", () => {
-    expect(pintar(createElement(Vacio, { motivo: "filtro" }, "Nada coincide"))).toMatch(/^<p[^>]*data-vacio="filtro">Nada coincide<\/p>$/);
-    const completo = pintar(createElement(Vacio, { para: "Para qué sirve.", accion: createElement("a", { href: "/x" }, "Hacer") }, "Por qué."));
-    // Primero para qué sirve, luego el porqué y al final la acción.
+    expect(pintar(createElement(EstadoVacio, { motivo: "filtro" }, "Nada coincide"))).toMatch(/^<p[^>]*data-vacio="filtro">Nada coincide<\/p>$/);
+    const completo = pintar(createElement(EstadoVacio, { para: "Para qué sirve.", accion: createElement("a", { href: "/x" }, "Hacer") }, "Por qué."));
+    // El dibujo (por defecto, «sin datos») y al lado: para qué sirve, el porqué y la acción.
     expect(completo).toMatch(
-      /^<div[^>]*data-vacio="todavia"><p[^>]*>Para qué sirve\.<\/p><p>Por qué\.<\/p><p[^>]*><a href="\/x">Hacer<\/a><\/p><\/div>$/,
+      /^<div[^>]*data-vacio="todavia"><svg[^>]*data-ilustracion="sin-datos"[^>]*>.*<\/svg><div[^>]*><p[^>]*>Para qué sirve\.<\/p><p>Por qué\.<\/p><p[^>]*><a href="\/x">Hacer<\/a><\/p><\/div><\/div>$/,
     );
+    // Con otro dibujo, ese; con el filtro o `dibujo={null}`, ninguno.
+    expect(pintar(createElement(EstadoVacio, { dibujo: "sin-cultivos" }, "Nada"))).toMatch(/data-ilustracion="sin-cultivos"/);
+    expect(pintar(createElement(EstadoVacio, { motivo: "filtro", accion: "Quitar" }, "Nada"))).not.toMatch(/<svg/);
+    expect(pintar(createElement(EstadoVacio, { dibujo: null, accion: "Hacer" }, "Nada"))).not.toMatch(/<svg/);
   });
 
   it("la ayuda larga solo sale en profundidad, y sin modo sale siempre", () => {

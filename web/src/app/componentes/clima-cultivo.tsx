@@ -2,6 +2,7 @@ import { duracion } from "@/lib/duracion";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { salidasConDato } from "@/lib/api-estacion/salidas";
 import type { ClimaCultivo, EstadisticaActuador, EstadisticaVariable, EstadisticasIntervalo } from "@/lib/estadisticas";
+import { EstadoVacio } from "./compartidos";
 
 export const SIN_DATO = "—";
 
@@ -52,13 +53,13 @@ export function TablaClima({
   fechaHora: Intl.DateTimeFormat;
 }) {
   const { total } = clima;
-  if (total === null) return <p className="vacio">El cultivo todavía no ha empezado.</p>;
+  if (total === null) return <EstadoVacio>El cultivo todavía no ha empezado.</EstadoVacio>;
   if (total.minutos_con_dato === 0) {
     return (
-      <p className="vacio">
+      <EstadoVacio>
         No hay lecturas guardadas de la estación en las fechas de este cultivo: la web no estaba recogiendo datos o el
         cultivo acaba de empezar.
-      </p>
+      </EstadoVacio>
     );
   }
   const actuadores = salidasConDato(total);

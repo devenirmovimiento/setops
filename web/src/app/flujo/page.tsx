@@ -7,7 +7,7 @@ import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { ArrastrarFases } from "../componentes/arrastrar-fases";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Vacio } from "../componentes/compartidos";
+import { EstadoVacio } from "../componentes/compartidos";
 import { FlujoReceta, TarjetaCultivoFlujo } from "../componentes/flujo-receta";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { cargarVista } from "@/lib/vista-activa";
@@ -53,7 +53,7 @@ export default async function Flujo() {
       <ArrastrarFases />
 
       {!hayCultivos ? (
-        <Vacio
+        <EstadoVacio
           data-sin-cultivos
           para="El flujo enseña en qué fase de su receta está cada cultivo en marcha y deja pasarlo a la siguiente."
           accion={
@@ -63,7 +63,7 @@ export default async function Flujo() {
           }
         >
           No hay ningún cultivo en marcha.
-        </Vacio>
+        </EstadoVacio>
       ) : null}
 
       {conCultivos.map((c) => (

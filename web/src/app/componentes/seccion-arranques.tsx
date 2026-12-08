@@ -2,7 +2,7 @@ import type { ArranquePlaca as Arranque, RegistroArranques } from "@/lib/api-est
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import type { OpcionesTabla } from "@/lib/tabla";
-import { Ayuda, Seccion, Vacio } from "./compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "./compartidos";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 
 /** Cuánto estuvo encendida en un arranque: la placa guarda su uptime una vez por hora. */
@@ -68,9 +68,9 @@ export function SeccionArranques({ registro, url }: { registro: RegistroArranque
       }
     >
       {!registro ? (
-        <Vacio>Todavía no se ha leído su registro: llega con el siguiente sondeo.</Vacio>
+        <EstadoVacio>Todavía no se ha leído su registro: llega con el siguiente sondeo.</EstadoVacio>
       ) : registro.reinicios.length === 0 ? (
-        <Vacio>El registro está vacío.</Vacio>
+        <EstadoVacio>El registro está vacío.</EstadoVacio>
       ) : (
         <>
           <p className="meta" data-arranques-total>

@@ -4,7 +4,7 @@ import { LIMITE_PAGINA, LONGITUD_CONSULTA, buscar, terminosDe, textoTotal } from
 import { RUTA_ENTRAR } from "@/lib/sesion";
 import { haySesion } from "@/lib/sesion-servidor";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Vacio } from "../componentes/compartidos";
+import { EstadoVacio } from "../componentes/compartidos";
 import { EnlaceResultado, Resaltado } from "../componentes/resaltado";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
@@ -55,9 +55,9 @@ export default async function Buscar({
         </p>
       ) : null}
       {grupos.length === 0 && consulta ? (
-        <Vacio motivo="filtro">
+        <EstadoVacio motivo="filtro">
           Prueba con otra palabra o con menos letras: se busca cada palabra por separado, en cualquier parte del texto.
-        </Vacio>
+        </EstadoVacio>
       ) : null}
       {grupos.map((g) => (
         <Bloque key={g.tipo} clave={claveBloque("grupo", g.tipo)} titulo={g.titulo} className="buscar-grupo" data-grupo={g.tipo}>

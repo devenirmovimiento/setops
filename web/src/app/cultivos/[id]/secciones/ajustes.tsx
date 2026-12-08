@@ -9,7 +9,7 @@ import { opcionesOrigen } from "@/lib/genealogia";
 import { valoresOrigen } from "@/lib/origen-formulario";
 import { borrar } from "../../acciones";
 import { BotonConfirmar } from "../../../componentes/boton-confirmar";
-import { Seccion, Vacio } from "../../../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { BotonMandar, FormularioCierre, FormularioCultivo, FormularioTraslado } from "../../../componentes/formularios-cultivo";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
 
@@ -36,7 +36,7 @@ export function SeccionTraslado({ ctx }: { ctx: ContextoCultivo }) {
       </p>
       <h3>Trasladar a otra caja</h3>
       {destinos.length === 0 ? (
-        <Vacio>No hay otra caja dada de alta a la que trasladarlo.</Vacio>
+        <EstadoVacio>No hay otra caja dada de alta a la que trasladarlo.</EstadoVacio>
       ) : (
         <>
           <p className="ayuda-seccion" data-ayuda-seccion>

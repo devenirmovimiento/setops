@@ -22,7 +22,7 @@ import {
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "../componentes/clima-cultivo";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
+import { NoDisponible, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Aviso } from "@/app/componentes/aviso";
@@ -39,7 +39,7 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
   return (
     <Seccion id={`estacion-${estacion.id}`} className="informe" data-informe-estacion={estacion.id} titulo={<><Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link></>}>
       {e.minutos_con_dato === 0 ? (
-        <p className="vacio">Sin lecturas guardadas esa semana: la web no recogió datos de esta estación.</p>
+        <EstadoVacio>Sin lecturas guardadas esa semana: la web no recogió datos de esta estación.</EstadoVacio>
       ) : (
         <dl className="datos-informe">
           <dt>Datos</dt>
@@ -201,7 +201,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
         </Seccion>
       ) : informes.length === 0 ? (
         <Seccion id="estaciones" titulo="Informes de cada estación" tituloSoloLector>
-          <Vacio
+          <EstadoVacio
             para="El informe de cada semana resume, por caja, el clima frente a sus consignas, las alertas y lo anotado."
             accion={
               <BotonEnlace href="/estaciones">
@@ -210,7 +210,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
             }
           >
             Todavía no hay estaciones.
-          </Vacio>
+          </EstadoVacio>
         </Seccion>
       ) : (
         informes.map((i) => <Informe key={i.estacion.id} informe={i} fechaHora={fechaHora} />)

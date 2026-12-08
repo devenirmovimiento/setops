@@ -49,7 +49,7 @@ const {
   moverEnNav,
   ordenDe,
   ordenarNav,
-  siglas,
+  numerosCajas,
   textoContadorAlertas,
 } = await import("@/lib/navegacion");
 const { iconoDe } = await import("@/app/componentes/icono-nav");
@@ -214,12 +214,12 @@ describe("barra lateral", () => {
     expect(actuales(barra("/entrar"))).toEqual([]);
   });
 
-  it("cada entrada lleva su icono; las estaciones, sus siglas, y su nombre en el title para la barra plegada", () => {
+  it("cada entrada lleva su icono; las estaciones, una cajita con su número, y su nombre en el title para la barra plegada", () => {
     const html = barra("/", [
       { id: 3, nombre: "Caja 1 · Gírgola" },
       { id: 4, nombre: "primula" },
     ]);
-    const iconos = [...html.matchAll(/data-entrada="([^"]+)"[^>]*>\s*<(?:svg[^>]*data-icono="([^"]+)"|span[^>]*data-siglas="true">([^<]*))/g)].map(
+    const iconos = [...html.matchAll(/data-entrada="([^"]+)"[^>]*>\s*<(?:svg[^>]*data-icono="([^"]+)"|span[^>]*data-caja-nav="[^"]*">([^<]*))/g)].map(
       (m) => [m[1], m[2] ?? m[3]],
     );
     expect(iconos).toEqual([
@@ -229,8 +229,8 @@ describe("barra lateral", () => {
       ["calendario", "calendario"],
       ["cultivos", "cultivos"],
       ["rendimiento", "rendimiento"],
-      ["estacion-3", "C1"],
-      ["estacion-4", "PR"],
+      ["estacion-3", "1"],
+      ["estacion-4", "2"],
       ["graficas", "graficas"],
       ["reglas", "reglas"],
       ["inventario", "inventario"],
@@ -269,7 +269,7 @@ describe("barra lateral", () => {
   });
 
   it("con menos de cinco cultivos en curso, cada uno tiene su entrada bajo «Cultivos» y se marca en sus páginas", () => {
-    const cuatro = [1, 2, 3, 4].map((id) => ({ id, nombre: `Lote ${id}` }));
+    const cuatro = [1, 2, 3, 4].map((id) => ({ id, nombre: `Lote ${id}`, especie: id === 2 ? "Lentinula edodes" : "" }));
     const entradas = entradasNav(CAJAS, cuatro);
     expect(entradas.filter((e) => e.grupo === "cultivo").map((e) => e.id)).toEqual([
       "cultivos",
@@ -292,11 +292,12 @@ describe("barra lateral", () => {
     const cinco = [...cuatro, { id: 5, nombre: "Lote 5" }];
     expect(entradasNav(CAJAS, cinco).some((e) => e.id.startsWith("cultivo-"))).toBe(false);
     expect(entradaActiva("/cultivos/3", entradasNav(CAJAS, cinco))).toBe("cultivos");
-    // En la barra llevan sus siglas, como las estaciones.
+    // En la barra llevan el dibujo de su especie (la genérica si no es del catálogo).
     navegacion.ruta = "/cultivos/2/diario";
     const html = renderToStaticMarkup(nav(entradas));
     expect(html).toMatch(/aria-current="page"[^>]*data-entrada="cultivo-2"|data-entrada="cultivo-2"[^>]*aria-current="page"/);
-    expect(html).toMatch(/data-entrada="cultivo-2"[^>]*>\s*<span[^>]*data-siglas="true">L2</);
+    expect(html).toMatch(/data-entrada="cultivo-2"[^>]*>\s*<svg[^>]*data-ilustracion="shiitake"/);
+    expect(html).toMatch(/data-entrada="cultivo-3"[^>]*>\s*<svg[^>]*data-ilustracion="generica"/);
   });
 
   it("el orden propio se guarda compacto y se lee con tolerancia: lo raro es el de fábrica", () => {
@@ -397,16 +398,19 @@ describe("barra lateral", () => {
     expect(html).toContain("Restablecer el orden");
   });
 
-  it("las siglas salen de las dos primeras palabras, o de las dos primeras letras", () => {
-    expect([siglas("Caja 1 · Gírgola"), siglas("primula"), siglas("estacion2"), siglas("Ñu"), siglas("a"), siglas("·· !!"), siglas("Sala   norte")]).toEqual([
-      "C1",
-      "PR",
-      "ES",
-      "ÑU",
-      "A",
-      "?",
-      "SN",
-    ]);
+  it("dos cajas nunca comparten número en la barra: el de su nombre si es único, si no el menor libre", () => {
+    const n = (nombres: string[]) => {
+      const numeros = numerosCajas(nombres.map((nombre, i) => ({ id: i + 10, nombre })));
+      return nombres.map((_, i) => numeros.get(i + 10));
+    };
+    // «Caja A» y «Caja B» daban las dos «CA».
+    expect(n(["Caja A", "Caja B"])).toEqual(["1", "2"]);
+    expect(n(["Caja 2 · Shiitake", "Caja 1 · Gírgola"])).toEqual(["2", "1"]);
+    // El número del nombre manda, y los que no lo tienen toman los libres.
+    expect(n(["Sala norte", "Caja 1", "Sala sur"])).toEqual(["2", "1", "3"]);
+    // Repetido en dos nombres, no vale para ninguna.
+    expect(n(["Caja 1 arriba", "Caja 1 abajo", "Caja 03"])).toEqual(["1", "2", "3"]);
+    expect(new Set(n(["Caja 1", "Caja 1", "Caja 2", "x", "y"])).size).toBe(5);
   });
 
   it("la barra se pliega con una cookie; cualquier otro valor la deja abierta", () => {

@@ -5,7 +5,7 @@
 // aquí solo se pinta. Estilos en src/app/estilos/paginas/placas.css.
 
 import Link from "@/app/componentes/enlace";
-import { Ayuda, Seccion, Vacio } from "@/app/componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 
 import { Grafica } from "@/app/componentes/grafica";
 import { duracion } from "@/lib/duracion";
@@ -155,10 +155,10 @@ export function BloqueSalud({ salud, nombre, vista, zona }: { salud: SaludPlaca;
 
       <h3 id="salud-sensores">Sensores</h3>
       {salud.primera_lectura === null ? (
-        <Vacio data-salud-sin-lecturas>
+        <EstadoVacio data-salud-sin-lecturas>
           Todavía no hay lecturas guardadas de esta estación en el periodo: la salud de sus sensores se irá viendo
           según lleguen.
-        </Vacio>
+        </EstadoVacio>
       ) : (
         <>
           <p className="meta">

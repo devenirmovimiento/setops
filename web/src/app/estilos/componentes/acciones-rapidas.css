@@ -211,11 +211,6 @@
   gap: var(--espacio-1);
 }
 
-.vacio-rapido {
-  margin: 0;
-  color: var(--texto-secundario);
-}
-
 /* Hasta 56rem (sin barra lateral): la navegación de abajo y el botón de las acciones rápidas;
    con el teclado en pantalla (un campo con el foco) se ocultan para no tapar el botón de
    enviar. La hoja de las acciones, pegada al borde de abajo. */

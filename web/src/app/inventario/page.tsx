@@ -19,7 +19,7 @@ import { rutaPagina } from "@/lib/secciones-estacion";
 import { parametrosDeTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "../componentes/compartidos";
 import { BotonImprimir, FormularioInsumo, FormularioMovimiento, FormularioSugeridos } from "../componentes/formularios-inventario";
 import { ListaCompra } from "../componentes/lista-compra";
 import { TablaDatos, type ColumnaTabla } from "../componentes/tabla";
@@ -176,7 +176,7 @@ export default async function Inventario({
             </Ayuda>
           }
         >
-          {compra.length === 0 ? <Vacio>No falta nada.</Vacio> : <ListaCompra articulos={compra.map(articuloCompra)} />}
+          {compra.length === 0 ? <EstadoVacio dibujo="en-orden">No falta nada.</EstadoVacio> : <ListaCompra articulos={compra.map(articuloCompra)} />}
         </Seccion>
 
         {todos.length > 0 ? (
@@ -200,7 +200,7 @@ export default async function Inventario({
         }
       >
         {insumos.length === 0 ? (
-          <Vacio
+          <EstadoVacio
             para="El inventario lleva lo que se gasta y se compra, y avisa de lo que baja de su mínimo."
             accion={
               <>
@@ -216,7 +216,7 @@ export default async function Inventario({
             }
           >
             Aún no hay insumos.
-          </Vacio>
+          </EstadoVacio>
         ) : (
           <TablaDatos
             titulo="Insumos"
@@ -292,7 +292,22 @@ export default async function Inventario({
       </Plegable>
 
       <Plegable id="movimientos" className="inventario-movimientos" abierto={movimientosAbiertos || undefined} resumen={movimientos.length === MAXIMO_MOVIMIENTOS ? `Movimientos (los últimos ${movimientos.length})` : `Movimientos (${movimientos.length})`}>
-        <TablaMovimientos movimientos={movimientos} zona={zona} url={{ ruta: "/inventario", parametros, ancla: "movimientos" }} />
+        <TablaMovimientos
+          movimientos={movimientos}
+          zona={zona}
+          url={{ ruta: "/inventario", parametros, ancla: "movimientos" }}
+          vacioAccion={
+            todos.length > 0 ? (
+              <BotonEnlace nativo href="#apuntar" variante="secundario">
+                Apuntar un movimiento
+              </BotonEnlace>
+            ) : (
+              <BotonEnlace nativo href="#nuevo" variante="secundario">
+                Dar de alta un insumo
+              </BotonEnlace>
+            )
+          }
+        />
         <p className="meta">
           Exportar a CSV: <a href="/inventario/insumos.csv" download>insumos</a> ·{" "}
           <a href="/inventario/movimientos.csv" download>

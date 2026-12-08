@@ -41,6 +41,12 @@ export interface EntradaNav {
    * al abrir la entrada y no vuelve a enseñar ese mismo contador (componentes/navegacion.tsx).
    */
   insignia?: { texto: string; etiqueta: string; urgente: boolean; clave?: string };
+  /**
+   * Lo que va delante en vez del icono en la entrada de una cosa concreta: una estación lleva
+   * una cajita con su número (`numerosCajas`: distinto en cada caja) y un cultivo, el dibujo
+   * de su especie (componentes/ilustracion.tsx). Sin él, el icono de la entrada.
+   */
+  distintivo?: { tipo: "caja"; numero: string } | { tipo: "especie"; especie: string };
 }
 
 /** Con menos cultivos en curso que estos, cada uno tiene su entrada en la barra. */
@@ -61,8 +67,9 @@ export const ESTACIONES_SIN_TODAS = 5;
  */
 export function entradasNav(
   estaciones: readonly { id: number; nombre: string }[] = [],
-  cultivos: readonly { id: number; nombre: string }[] = [],
+  cultivos: readonly { id: number; nombre: string; especie?: string }[] = [],
 ): EntradaNav[] {
+  const numeros = numerosCajas(estaciones);
   const enLaBarra = cultivos.length < CULTIVOS_EN_LA_BARRA ? cultivos : [];
   const conTodas = estaciones.length === 0 || estaciones.length >= ESTACIONES_SIN_TODAS;
   return [
@@ -71,10 +78,26 @@ export function entradasNav(
     { id: "tareas", texto: "Tareas", href: "/tareas", grupo: "dia" },
     { id: "calendario", texto: "Calendario", href: "/calendario", grupo: "dia" },
     { id: "cultivos", texto: "Cultivos", href: "/cultivos", grupo: "cultivo" },
-    ...enLaBarra.map((c): EntradaNav => ({ id: `cultivo-${c.id}`, texto: c.nombre, href: `/cultivos/${c.id}`, grupo: "cultivo" })),
+    ...enLaBarra.map(
+      (c): EntradaNav => ({
+        id: `cultivo-${c.id}`,
+        texto: c.nombre,
+        href: `/cultivos/${c.id}`,
+        grupo: "cultivo",
+        distintivo: { tipo: "especie", especie: c.especie ?? "" },
+      }),
+    ),
     { id: "rendimiento", texto: "Rendimiento", href: "/rendimiento", grupo: "cultivo" },
     ...(conTodas ? [{ id: "todas", texto: "Todas", href: "/estaciones", grupo: "estaciones" } satisfies EntradaNav] : []),
-    ...estaciones.map((e): EntradaNav => ({ id: `estacion-${e.id}`, texto: e.nombre, href: `/estaciones/${e.id}`, grupo: "estaciones" })),
+    ...estaciones.map(
+      (e): EntradaNav => ({
+        id: `estacion-${e.id}`,
+        texto: e.nombre,
+        href: `/estaciones/${e.id}`,
+        grupo: "estaciones",
+        distintivo: { tipo: "caja", numero: numeros.get(e.id)! },
+      }),
+    ),
     { id: "graficas", texto: "Gráficas", href: "/graficas", grupo: "estaciones" },
     { id: "reglas", texto: "Reglas", href: "/reglas", grupo: "estaciones" },
     { id: "inventario", texto: "Inventario", href: "/inventario", grupo: "gestion" },
@@ -83,9 +106,33 @@ export function entradasNav(
   ];
 }
 
-/** ¿La entrada es de una cosa concreta (una caja, un cultivo)? Llevan siglas en vez de icono. */
-export function esEntradaDeCosa(id: string): boolean {
-  return /^(estacion|cultivo)-\d+$/.test(id);
+/**
+ * El número de cada caja en la barra, distinto en cada una aunque sus nombres se parezcan
+ * («Caja A» y «Caja B» empezaban las dos por «CA»). Si el nombre lleva un número y ninguna
+ * otra caja lleva el mismo («Caja 2 · Shiitake» → «2»), ese; si no, el menor que quede libre,
+ * en el orden en que llegan las cajas.
+ */
+export function numerosCajas(estaciones: readonly { id: number; nombre: string }[]): Map<number, string> {
+  const delNombre = estaciones.map((e) => /\d{1,3}/.exec(e.nombre)?.[0].replace(/^0+(?=\d)/, "") ?? null);
+  const veces = new Map<string, number>();
+  for (const n of delNombre) if (n !== null) veces.set(n, (veces.get(n) ?? 0) + 1);
+  const numeros = new Map<number, string>();
+  const usados = new Set<string>();
+  estaciones.forEach((e, i) => {
+    const n = delNombre[i];
+    if (n !== null && veces.get(n) === 1) {
+      numeros.set(e.id, n);
+      usados.add(n);
+    }
+  });
+  let siguiente = 1;
+  for (const e of estaciones) {
+    if (numeros.has(e.id)) continue;
+    while (usados.has(String(siguiente))) siguiente++;
+    numeros.set(e.id, String(siguiente));
+    usados.add(String(siguiente));
+  }
+  return numeros;
 }
 
 /* ---------- Orden propio de cada dispositivo ---------- */
@@ -279,8 +326,8 @@ export function grupoActivo(ruta: string | null | undefined): GrupoNav | null {
 }
 
 /**
- * La barra se puede plegar para dejar más sitio al contenido: quedan los iconos y, de cada
- * estación, sus siglas. La preferencia va en una cookie, como el tema, para que el servidor
+ * La barra se puede plegar para dejar más sitio al contenido: quedan los iconos (y, de cada
+ * estación y cultivo, su distintivo). La preferencia va en una cookie, como el tema, para que el servidor
  * la pinte ya plegada en el primer HTML, sin parpadeo.
  */
 export const COOKIE_BARRA = "setops_barra";
@@ -289,17 +336,6 @@ export type Barra = "abierta" | "plegada";
 /** Interpreta el valor de la cookie o del formulario; cualquier otra cosa es «abierta». */
 export function leerBarra(valor: unknown): Barra {
   return valor === "plegada" ? "plegada" : "abierta";
-}
-
-/**
- * Siglas de una estación para la barra plegada: las iniciales de sus dos primeras palabras
- * («Caja 1 · Gírgola» → «C1»), o sus dos primeras letras si es una sola («primula» → «PR»).
- */
-export function siglas(nombre: string): string {
-  const palabras = nombre.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  if (palabras.length === 0) return "?";
-  const letras = palabras.length === 1 ? [...palabras[0]].slice(0, 2) : [[...palabras[0]][0], [...palabras[1]][0]];
-  return letras.join("").toUpperCase();
 }
 
 /**

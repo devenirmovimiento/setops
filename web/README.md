@@ -688,10 +688,11 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 |---|---|---|
 | `MensajeResultado` | `.region-resultado` y dentro un `Aviso` (`exito` o `peligro`) | El resultado de una acción (lo que devuelve un `useActionState`). Es una región `role="status"` que está siempre en la página, vacía hasta que llega algo, así que el lector de pantalla lo anuncia al llegar. Lleva la lista de errores si la hay, no enseña el resultado anterior mientras se envía y, con `esperando`, dice lo que pasa mientras tanto. |
 | `Ayuda` | `.ayuda-seccion` | Qué es una sección y para qué sirve. Con `larga` y `vista="diario"` (la subsección del día a día), no sale. La ayuda de un campo es la de `Campo`. |
-| `Vacio` | `.vacio` (recuadro discontinuo), `.vacio-completo` | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… Con `motivo` dice si no hay nada **todavía** (por defecto) o nada **con este filtro** (`data-vacio="filtro"`, con el botón para quitarlo); lo que **no se puede ahora** no es un `Vacio`, es `NoDisponible`. En una pantalla o un bloque principal lleva además `para` (para qué sirve) y `accion` (la primera acción, un `BotonEnlace`): entonces es un bloque con los tres, en ese orden. |
+| `EstadoVacio` | `.vacio` (recuadro discontinuo), `.vacio-completo` | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… Con `motivo` dice si no hay nada **todavía** (por defecto) o nada **con este filtro** (`data-vacio="filtro"`, con el botón para quitarlo); lo que **no se puede ahora** no es un `EstadoVacio`, es `NoDisponible`. En una pantalla o un bloque principal lleva además `para` (para qué sirve), `accion` (la primera acción, un `BotonEnlace`: si hay algo que hacer para salir del vacío, va) y `dibujo` (una escena o una especie de `ilustracion.tsx`; por defecto «sin datos», ninguno con el filtro): entonces es un bloque con el dibujo y al lado los tres textos, en ese orden. `TablaDatos` lo pasa con `vacioAccion`. |
 | `Explicacion` | `.explicacion`, `.ayuda-plegable`; el «?», `.plegable-ayuda` | El cómo se lee de un bloque (una leyenda, de dónde sale una cifra, por qué está así una salida), con un `resumen` de dos o tres palabras. Tras su «?» en las vistas que pliegan las explicaciones; abierto, sin «?», en las demás. Lo que dice qué es el bloque va fuera, a la vista, en una frase. |
 | `DetallesTecnicos` | `.detalles-tecnicos` (un `Plegable` discreto) | Variables de entorno, rutas y lo que solo necesita quien instala la web: plegado en cualquier vista, nunca en mitad de una página de ajustes. |
 | `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
+| `Ilustracion`, `IlustracionEspecie` | `.ilustracion` | Dibujos a línea propios (`ilustracion.tsx`): uno por especie del catálogo, el genérico, el de la caja y tres escenas de estado vacío, con `currentColor` para los dos temas. Decorativos salvo con `titulo`. Tres tamaños: `pequena` (barra y listas, sin los trazos de detalle), `media` (tarjetas) y `grande` (escenas). Una especie nueva del catálogo necesita su dibujo (`tests/ilustraciones.test.ts`). |
 | `AyudaTermino` (`ayuda-termino.tsx`) | `.termino-ayuda`, `.boton-ayuda`, `.ayuda-desplegada` | El «?» junto a un término o un control (VPD, banda, «manda en la caja», oleada…): un botón que despliega la definición breve del glosario y «Más en el glosario». Ver «Ayuda, glosario y novedades». |
 | `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título, la ayuda (su **explicación**) debajo y su contenido (sus **datos**). Obedece a la vista de la página («Vistas»): con su `id` (o su `clave`) se puede ocultar entera, o solo sus datos o su explicación, y en «Editar vista» pinta sus casillas. Toda sección con título de la web es una `Seccion`: no se escribe `<section><h2>` a mano. Además: `ayudaAbajo` (la leyenda de unas gráficas, debajo de los datos), `tituloSoloLector` (una introducción o un bloque sin título a la vista: en «Editar vista» el título se ve), `idTitulo`, `cabeza="tarjeta"` (el título en la cabecera de una tarjeta, `CabeceraTarjeta`) y `enTarjeta` (la sección entera es una `Tarjeta`). En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
 | `Boton`, `BotonEnlace`, `clasesBoton` (`boton.tsx`) | `.boton` + `primario` / `secundario` / `discreto` / `peligro` / `plano`, y `pequeno` | Todo botón. `Boton` es un `<button>` (sin `type`, el del HTML: `submit` en un formulario); `BotonEnlace`, un enlace con el mismo aspecto (el `Enlace` de la web, o `nativo` para descargas, CSV, la API o fuera de la web; `deshabilitado` lo deja sin `href`). Con la misma `variante` y `tamano`, un `<button>` y un `<a>` miden lo mismo. `icono` va delante del texto; `ocupado` pone `aria-busy` y lo desactiva. `plano` es para el que pinta su propio componente (la «?» de la ayuda, la casilla de una tarea, un nodo del editor de recetas), que pone su hover. `clasesBoton` es para cuando el elemento lo pinta otro (la etiqueta de un selector de archivos). No se escribe `<button>` ni `className="boton…"` a mano: lo comprueba `tests/primitivas-boton-campo.test.ts`. |
@@ -739,7 +740,7 @@ hora actual ni de la base, para que una captura salga siempre igual). Empieza po
 lado del otro, con su `color-scheme`), la escala de letra, los espacios, los radios y las
 sombras. Luego las piezas: botones (también `BotonConmutador` y `BotonImprimirInforme`),
 `Chip` (y `EstadoConexion`, `InsigniaCultivo`, `InsigniaFueraDeServicio`), `MensajeResultado`,
-`Ayuda`, `Vacio`, `NoDisponible`, `Aviso` en sus cuatro tonos y dos formas, `Avisos` y
+`Ayuda`, `EstadoVacio`, `NoDisponible`, `Aviso` en sus cuatro tonos y dos formas, `Avisos` y
 `AlertasActivas`, `Plegable` en sus tres formas, las utilidades de composición, `TarjetaEstado`, `Medida`,
 `EnConsigna` y `Actuador`, `Seccion`, las vistas, tarjetas, tablas, campos,
 `SeccionConsignas`, `FormularioTarea`, pestañas, `IconoNav`, panel derecho, modal de
@@ -788,7 +789,7 @@ la tabla de cualquier lista que haya que ordenar, filtrar o paginar. No se arma 
 - **Qué hace.** Ordena al pulsar la cabecera de una columna (un enlace; la que manda lleva
   `aria-sort` y una flecha), filtra por texto y, si una columna declara `filtro`, por su
   valor (un desplegable), pagina con tamaño de página elegible, lleva una columna de
-  «Acciones» si se le da `acciones` y, sin filas, el estado vacío (`Vacio`; con un filtro
+  «Acciones» si se le da `acciones` y, sin filas, el estado vacío (`EstadoVacio`; con un filtro
   puesto, «Nada coincide» y el enlace para quitarlo).
 - **El estado va en la URL y lo resuelve el servidor**, así que funciona sin JavaScript y
   el enlace se puede compartir: `orden=<columna>` (en el sentido propio de la columna, o
@@ -943,10 +944,12 @@ los resultados» lleva a la página **`/buscar?q=…`**, que da lo mismo con 25 
   (`busqueda-formato.ts`) y su consulta en `buscar()`; una página nueva, en `PAGINAS`
   (`busqueda.ts`). Tests en `tests/busqueda.test.ts`.
 
-Cada entrada lleva delante su **icono** (`icono-nav.tsx`, SVG propios, sin librería); las de
-una estación, sus **siglas** («Caja 1 · Gírgola» → «C1», «primula» → «PR»). La barra se
-puede **plegar** con el botón ««» que hay junto a la marca: se queda en 4,5rem con solo los
-iconos y las siglas (el nombre sale al pasar el ratón), para dejar más sitio al contenido.
+Cada entrada lleva delante su **icono** (`icono-nav.tsx`, SVG propios, sin librería); la de
+un cultivo, el **dibujo de su especie** (`ilustracion.tsx`, la genérica si no es del catálogo),
+y la de una estación, una **cajita con su número** (`numerosCajas` en `src/lib/navegacion.ts`:
+el número de su nombre si ninguna otra lo lleva, si no el menor libre; dos cajas nunca
+comparten número). La barra se puede **plegar** con el botón ««» que hay junto a la marca: se
+queda en 4,5rem con solo los iconos y los distintivos (el nombre sale al pasar el ratón), para dejar más sitio al contenido.
 La preferencia va en la cookie `setops_barra`, como el tema, así que el servidor la pinta
 ya plegada, sin parpadeo; plegada, los conmutadores del pie se guardan. En el móvil no
 aplica: allí ya se pliega tras «Más».

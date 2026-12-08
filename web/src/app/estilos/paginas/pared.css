@@ -238,6 +238,11 @@ html[data-demo] .pared {
   color: var(--peligro);
 }
 
+/* Sin ninguna caja: el estado vacío, con la letra de la pared. */
+.pared-vacia {
+  font-size: var(--letra-pared-texto);
+}
+
 /* El cultivo, abajo de la columna. */
 .pared-cultivo {
   margin-top: auto;

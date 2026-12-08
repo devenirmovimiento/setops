@@ -12,7 +12,7 @@ import { alcanceDe } from "@/lib/composicion-formulario";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
-import { Ayuda, NoDisponible, Seccion, Vacio } from "./compartidos";
+import { Ayuda, NoDisponible, Seccion, EstadoVacio } from "./compartidos";
 import { FormularioComposicion } from "./formulario-composicion";
 import { formatoFecha } from "@/lib/fechas";
 
@@ -106,7 +106,7 @@ export function SeccionCambiosComposicion({
   return (
     <Seccion id="cambios" titulo="Cambios">
       {cambios.length === 0 ? (
-        <Vacio>Todavía no hay cambios apuntados: salen aquí los que se hagan desde la web y los que se vean en la placa.</Vacio>
+        <EstadoVacio>Todavía no hay cambios apuntados: salen aquí los que se hagan desde la web y los que se vean en la placa.</EstadoVacio>
       ) : (
         <ul className="lista-cambios-composicion" data-cambios-composicion>
           {cambios.map((c) => {

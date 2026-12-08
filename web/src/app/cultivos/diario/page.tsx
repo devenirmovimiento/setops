@@ -8,7 +8,7 @@ import { medidasMiniatura } from "@/lib/fotos-formato";
 import { rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
-import { Ayuda, Seccion, Vacio } from "../../componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "../../componentes/compartidos";
 import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { nombreOleada } from "../../componentes/rendimiento-cultivo";
@@ -79,7 +79,7 @@ export default async function DiarioDeTodos({
         </p>
         {anotaciones.length === 0 ? (
           filtrado ? (
-            <Vacio
+            <EstadoVacio
               motivo="filtro"
               accion={
                 <BotonEnlace href={RUTA} variante="secundario">
@@ -88,16 +88,16 @@ export default async function DiarioDeTodos({
               }
             >
               Nada cumple el filtro.
-            </Vacio>
+            </EstadoVacio>
           ) : (
-            <Vacio
+            <EstadoVacio
               para="El diario de todos los cultivos a la vez: notas, cosechas, incidencias y cambios de fase."
               accion={
                 <BotonEnlace href="/cultivos">Ir a los cultivos</BotonEnlace>
               }
             >
               Todavía no hay nada anotado. Se anota desde la página de cada cultivo.
-            </Vacio>
+            </EstadoVacio>
           )
         ) : (
           <ol className="eventos diario">
