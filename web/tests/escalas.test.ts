@@ -50,6 +50,23 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
     valor: "calc((var(--toque-min) - 1.35rem) / 2)",
     porque: "en el móvil centra la casilla en la zona táctil de 44 px de su etiqueta",
   },
+  ...[
+    { selector: ".cabecera-seccion", propiedad: "margin-inline", valor: "calc((100% - 100cqi) / 2 - var(--espacio-5)) 0" },
+    {
+      selector: ".cabecera-seccion",
+      propiedad: "padding",
+      valor: "var(--espacio-4) max(var(--espacio-5), calc(var(--espacio-5) + (100cqi - var(--ancho-datos)) / 2)) 0",
+    },
+    {
+      selector: "body.con-barra .cabecera-seccion",
+      propiedad: "padding-inline",
+      valor: "var(--espacio-7) max(var(--espacio-7), calc(var(--espacio-7) + 100cqi - var(--ancho-datos)))",
+    },
+  ].map((d) => ({
+    ...d,
+    porque:
+      "la cabecera de la sección sale de la columna de la página a todo el ancho de <main> (100cqi) y alinea su contenido con el ancho de datos: es un espaciado de la escala más la diferencia entre dos anchos",
+  })),
 ];
 
 /** Variables definidas en :root (la primera regla :root, la del tema claro y las escalas). */

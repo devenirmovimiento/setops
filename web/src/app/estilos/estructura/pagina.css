@@ -2,9 +2,8 @@
 
 /* Una sola columna que puede encoger: sin minmax(0, …), una sección con algo ancho (un
    desplegable con un texto largo, una tabla) ensancha toda la página en el móvil. */
-/* Con sesión, la página son dos columnas: la barra lateral (.cabecera) y el contenido, que
-   ocupa todo el ancho que quede, también en un monitor grande. Sin sesión (/entrar) no hay
-   barra y el contenido va centrado. */
+/* Con sesión, la página son dos columnas: la barra lateral (.cabecera) y el contenido. Sin
+   sesión (/entrar) no hay barra y el contenido va centrado. */
 body.con-barra {
   display: grid;
   grid-template-columns: 15rem minmax(0, 1fr);
@@ -13,31 +12,42 @@ body.con-barra {
   transition: grid-template-columns var(--mov) var(--curva);
 }
 
-/* `main` es el contenedor `contenido`: lo que vive dentro se adapta al ancho que le queda
-   (`@container contenido (width <= 40rem)`), no al de la ventana. El cuerpo del panel derecho
-   es otro contenedor con el mismo nombre (estructura/panel-derecho.css). */
+/* `main` es el contenedor de la página y el contenedor `contenido`: lo que vive dentro se
+   adapta al ancho que le queda (`@container contenido (width <= 40rem)`), no al de la
+   ventana. El cuerpo del panel derecho es otro contenedor con el mismo nombre
+   (estructura/panel-derecho.css).
+
+   Su columna tiene uno de los dos anchos de página (variables.css): el de datos, todo el ancho
+   útil hasta su tope, o el de lectura en una página que lo pide con `data-ancho-pagina="lectura"`
+   en cualquier elemento suyo (la `CabeceraSeccion` con `ancho="lectura"`, o la raíz de la
+   página si no tiene). Ninguna página pone su propio `max-width`: lo que cambia es esta
+   columna. La cabecera de la sección sí ocupa todo el ancho (estructura/cabecera-seccion.css). */
 main {
+  --ancho-pagina: var(--ancho-datos);
   container: contenido / inline-size;
-  max-width: 64rem;
-  margin: 0 auto;
   padding: var(--espacio-6) var(--espacio-5) var(--espacio-7);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--ancho-pagina));
+  justify-content: center;
   gap: var(--espacio-7);
   align-content: start;
 }
 
+main:has([data-ancho-pagina="lectura"]) {
+  --ancho-pagina: var(--ancho-lectura);
+}
+
+/* Con la barra, la columna empieza junto a ella y, en una pantalla más ancha que su tope, el
+   hueco queda a la derecha. */
 body.con-barra main {
-  max-width: none;
-  width: 100%;
-  margin: 0;
+  justify-content: start;
   padding: var(--espacio-6) var(--espacio-7) var(--espacio-7);
 }
 
-/* El texto corrido no se estira con la pantalla: lo que se ensancha son las rejillas. */
-main p,
-main li {
-  max-width: 60rem;
+/* El texto corrido no pasa del ancho de lectura, también en una página de datos: lo que se
+   ensancha son las rejillas, las tablas y las tarjetas. */
+main p {
+  max-width: var(--ancho-lectura);
 }
 
 /* Al imprimir manda el papel: `main` deja de ser contenedor y nada se pone en estrecho por el

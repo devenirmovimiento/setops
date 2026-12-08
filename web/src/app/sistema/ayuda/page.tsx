@@ -28,6 +28,7 @@ export default async function Ayuda() {
   return (
     <>
       <CabeceraSeccion
+        ancho="lectura"
         titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="ayuda"

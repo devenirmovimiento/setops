@@ -26,6 +26,7 @@ export default async function Novedades() {
   return (
     <>
       <CabeceraSeccion
+        ancho="lectura"
         titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="novedades"

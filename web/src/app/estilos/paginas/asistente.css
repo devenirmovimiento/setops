@@ -62,6 +62,13 @@
   color: var(--texto);
 }
 
+/* El formulario de cada paso ocupa el ancho de la página (el de datos), no el de lectura de los
+   demás formularios de cultivo (componentes/campos.css): sus campos se reparten en filas y el
+   paso «Con qué» va en dos columnas. */
+.formulario-asistente {
+  max-width: none;
+}
+
 .paso-asistente {
   background: none;
   border: none;
@@ -83,6 +90,7 @@
   padding: 0;
   margin: 0 0 var(--espacio-5);
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
   gap: var(--espacio-3);
 }
 

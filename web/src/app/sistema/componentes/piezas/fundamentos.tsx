@@ -223,8 +223,8 @@ export const RADIOS = ["radio-pequeno", "radio", "radio-pildora"] as const;
 export const OTROS_TOKENS: readonly (readonly [string, string])[] = [
   ["toque-min", "zona táctil mínima"],
   ["espaciado-rotulo", "espaciado de los rótulos en versalitas (HUMEDAD, CO₂)"],
-  ["ancho-lectura", "ancho máximo de un párrafo, un aviso o un formulario"],
-  ["ancho-datos", "ancho máximo de los datos (una gráfica)"],
+  ["ancho-lectura", "ancho de página de lectura (unos 70 caracteres) y tope de un párrafo, un aviso o un formulario"],
+  ["ancho-datos", "ancho de página de datos: todo el ancho útil, con tope en pantallas muy anchas"],
   ["ancho-max-grafica", "ancho máximo de una gráfica"],
   ["ancho-max-esquema", "ancho máximo de un esquema de conexión"],
   ["alto-nav-inferior", "alto de la navegación de abajo del móvil"],

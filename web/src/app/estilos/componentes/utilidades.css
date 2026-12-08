@@ -52,6 +52,29 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
 }
 
+/* Dos columnas en escritorio: las secciones de una página de ajustes (Sistema) o los bloques de
+   un formulario largo (Configuración de una estación, el paso «Con qué» del alta de un cultivo)
+   se reparten en dos columnas cuando el contenido pasa de 56rem, en vez de apilarse en una
+   columna estrecha con media pantalla vacía. Se leen por filas, de izquierda a derecha, como el
+   orden del teclado. Lo que no se parte (un plegable grande, unas notas) va con
+   `.ancho-completo`, a lo ancho de las dos. */
+.dos-columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-7) var(--espacio-8);
+  align-items: start;
+}
+
+.ancho-completo {
+  grid-column: 1 / -1;
+}
+
+@container contenido (width > 56rem) {
+  .dos-columnas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Lista sin viñetas ni sangría. */
 .lista-limpia {
   list-style: none;

@@ -139,7 +139,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
             </div>
           </Resumen>
         ) : (
-          <form method="get" action="/cultivos/nuevo" className="formulario-cultivo pila hueco-4" data-formulario={`asistente-${paso}`}>
+          <form method="get" action="/cultivos/nuevo" className="formulario-cultivo formulario-asistente pila hueco-4" data-formulario={`asistente-${paso}`}>
             {ocultos(paso)}
             {paso === "que" ? <PasoQue estado={estado} /> : null}
             {paso === "como" ? <PasoComo estado={estado} zona={zona} /> : null}
@@ -360,74 +360,79 @@ function PasoConQue({
     <fieldset className="paso-asistente">
       <legend>Con qué</legend>
       <input type="hidden" name="marca_gastos" value="1" />
-      <CamposSustratoYGasto
-        sustrato={estado.sustrato}
-        sustratoG={estado.sustrato_g}
-        insumos={insumos}
-        consumoReceta={receta ? consumosDeRecetas()[receta.id] : undefined}
-        escritos={estado.gastos ? Object.fromEntries(gastosEscritos(estado).map((g) => [g.insumo_id, g.cantidad])) : null}
-        receta={receta?.nombre ?? null}
-      />
-      <fieldset className="campos-origen origen-asistente" data-origen={o.tipo || "sin"}>
-        <legend>Origen</legend>
-        <div className="tipos-origen">
-          {(
-            [
-              ["", "Sin indicar"],
-              ["cultivo", "Otro cultivo"],
-              ["lote", "Lote externo"],
-            ] as const
-          ).map(([valor, texto]) => (
-            <label key={valor} className="casilla">
-              <input
-                type="radio"
-                name="origen_tipo"
-                value={valor}
-                defaultChecked={o.tipo === valor}
-                disabled={valor === "cultivo" && origenes.length === 0}
-              />
-              <span>{texto}</span>
-            </label>
-          ))}
+      {/* En escritorio, el sustrato y lo que se gasta junto al origen (utilidades.css). */}
+      <div className="dos-columnas">
+        <div className="pila hueco-4">
+          <CamposSustratoYGasto
+            sustrato={estado.sustrato}
+            sustratoG={estado.sustrato_g}
+            insumos={insumos}
+            consumoReceta={receta ? consumosDeRecetas()[receta.id] : undefined}
+            escritos={estado.gastos ? Object.fromEntries(gastosEscritos(estado).map((g) => [g.insumo_id, g.cantidad])) : null}
+            receta={receta?.nombre ?? null}
+          />
         </div>
-        {/* Sin JavaScript se ven los dos grupos; con :has(), solo el del tipo marcado. */}
-        <div className="campos origen-de-cultivo">
-          <Campo etiqueta="Cómo">
-            <select id="origen-relacion-asistente" name="origen_relacion" defaultValue={o.relacion}>
-              {Object.entries(RELACIONES_ORIGEN).map(([v, t]) => (
-                <option key={v} value={v}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo etiqueta="Cultivo">
-            <select id="origen-cultivo-asistente" name="origen_cultivo" defaultValue={o.cultivo ?? ""}>
-              <option value="">Elige uno</option>
-              {origenes.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.nombre} ({x.detalle})
-                </option>
-              ))}
-            </select>
-          </Campo>
-        </div>
-        <div className="campos origen-de-lote">
-          <Campo etiqueta="Proveedor">
-            <input id="lote-proveedor-asistente" name="lote_proveedor" defaultValue={o.proveedor} maxLength={80} placeholder="Micelios del Norte" autoComplete="off" />
-          </Campo>
-          <Campo etiqueta="Referencia">
-            <input id="lote-referencia-asistente" name="lote_referencia" defaultValue={o.referencia} maxLength={80} placeholder="Grano PO-2211, cepa HK35" autoComplete="off" />
-          </Campo>
-          <Campo etiqueta="Fecha del lote">
-            <input id="lote-fecha-asistente" name="lote_fecha" type="date" defaultValue={o.fecha} />
-          </Campo>
-        </div>
-        <small className="ayuda">
-          Opcional: de qué cultivo o de qué lote comprado viene, para seguir su linaje y, si uno se contamina, avisar de
-          los que vienen del mismo.
-        </small>
-      </fieldset>
+        <fieldset className="campos-origen origen-asistente" data-origen={o.tipo || "sin"}>
+          <legend>Origen</legend>
+          <div className="tipos-origen">
+            {(
+              [
+                ["", "Sin indicar"],
+                ["cultivo", "Otro cultivo"],
+                ["lote", "Lote externo"],
+              ] as const
+            ).map(([valor, texto]) => (
+              <label key={valor} className="casilla">
+                <input
+                  type="radio"
+                  name="origen_tipo"
+                  value={valor}
+                  defaultChecked={o.tipo === valor}
+                  disabled={valor === "cultivo" && origenes.length === 0}
+                />
+                <span>{texto}</span>
+              </label>
+            ))}
+          </div>
+          {/* Sin JavaScript se ven los dos grupos; con :has(), solo el del tipo marcado. */}
+          <div className="campos origen-de-cultivo">
+            <Campo etiqueta="Cómo">
+              <select id="origen-relacion-asistente" name="origen_relacion" defaultValue={o.relacion}>
+                {Object.entries(RELACIONES_ORIGEN).map(([v, t]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+            <Campo etiqueta="Cultivo">
+              <select id="origen-cultivo-asistente" name="origen_cultivo" defaultValue={o.cultivo ?? ""}>
+                <option value="">Elige uno</option>
+                {origenes.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nombre} ({x.detalle})
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          </div>
+          <div className="campos origen-de-lote">
+            <Campo etiqueta="Proveedor">
+              <input id="lote-proveedor-asistente" name="lote_proveedor" defaultValue={o.proveedor} maxLength={80} placeholder="Micelios del Norte" autoComplete="off" />
+            </Campo>
+            <Campo etiqueta="Referencia">
+              <input id="lote-referencia-asistente" name="lote_referencia" defaultValue={o.referencia} maxLength={80} placeholder="Grano PO-2211, cepa HK35" autoComplete="off" />
+            </Campo>
+            <Campo etiqueta="Fecha del lote">
+              <input id="lote-fecha-asistente" name="lote_fecha" type="date" defaultValue={o.fecha} />
+            </Campo>
+          </div>
+          <small className="ayuda">
+            Opcional: de qué cultivo o de qué lote comprado viene, para seguir su linaje y, si uno se contamina, avisar de
+            los que vienen del mismo.
+          </small>
+        </fieldset>
+      </div>
       {insumos.length === 0 ? (
         <p className="meta" data-sin-insumos>
           No hay insumos de cultivo en el <Link href="/inventario">inventario</Link>: no se descuenta nada.

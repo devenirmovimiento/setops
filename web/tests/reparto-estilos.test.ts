@@ -133,7 +133,7 @@ function incumplimientos(lista: Selector[]): string[] {
 }
 
 /** Los cortes de anchura con nombre (variables.css, «Cortes de anchura»). */
-const CORTES: Record<string, string> = { estrecho: "30rem", movil: "40rem", barra: "56rem" };
+const CORTES: Record<string, string> = { estrecho: "30rem", movil: "40rem", barra: "56rem", amplio: "80rem" };
 
 /** Las condiciones de anchura de cada @media y @container: `width <= 40rem`, `min-width: 56rem`… */
 function condicionesDeAnchura(css: string): { regla: string; anchura: string; contenedor: string | null }[] {
@@ -156,14 +156,19 @@ describe("cortes con nombre", () => {
     expect(otras).toEqual([]);
   });
 
-  it("los @container preguntan al contenedor `contenido`, el de `main` y el del panel derecho", () => {
+  it("los @container preguntan al contenedor `contenido`, el de `main`, el del panel derecho y el lateral del panel de inicio", () => {
     const otros = condiciones.filter((c) => c.contenedor !== null && c.contenedor !== "contenido").map((c) => `${c.hoja}: ${c.regla}`);
     expect(otros).toEqual([]);
     const declaran = leerHojas()
       .filter((h) => /container:\s*contenido\s*\/\s*inline-size/.test(h.css))
       .map((h) => h.ruta)
       .sort();
-    expect(declaran).toEqual(["estructura/pagina.css", "estructura/panel-derecho.css"]);
+    expect(declaran).toEqual(["estructura/pagina.css", "estructura/panel-derecho.css", "paginas/inicio.css"]);
+  });
+
+  it("el corte amplio solo se pregunta al contenedor: es el de una página de datos que usa el lateral", () => {
+    const enVentana = condiciones.filter((c) => c.anchura === CORTES.amplio && c.contenedor === null).map((c) => `${c.hoja}: ${c.regla}`);
+    expect(enVentana).toEqual([]);
   });
 
   it("los cortes de variables.css son los del test", () => {
@@ -177,6 +182,49 @@ describe("cortes con nombre", () => {
       { regla: "@container contenido (width > 30rem)", anchura: "30rem", contenedor: "contenido" },
       { regla: "@media (min-width: 56rem) and (hover: none)", anchura: "56rem", contenedor: null },
     ]);
+  });
+});
+
+/**
+ * Los `max-width` con medida propia que hay en las hojas de página y de estructura: son de una
+ * pieza dentro de la página, no de la página, cada uno con su porqué.
+ */
+const TOPES_DE_PIEZA: { hoja: string; selector: string; porque: string }[] = [
+  { hoja: "paginas/entrar.css", selector: ".formulario-entrar", porque: "un solo campo de contraseña y su botón, no el ancho de la página" },
+  { hoja: "paginas/rendimiento.css", selector: ".barras-rendimiento .grafica svg, .nubes-clima .grafica svg", porque: "las gráficas pequeñas de rendimiento, que escalarían con su tarjeta" },
+  { hoja: "paginas/vistas.css", selector: ".formulario-vista", porque: "el formulario corto de una vista (nombre y poco más) dentro de su página" },
+];
+
+/** Los `max-width` de una hoja, con el selector de la regla en la que van. */
+function topesDe(css: string): { selector: string; valor: string }[] {
+  const limpio = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  return [...limpio.matchAll(/([^{};]+)\{[^{}]*?max-width:\s*([^;]+);/g)].map((m) => ({ selector: m[1].trim().replace(/\s+/g, " "), valor: m[2].trim() }));
+}
+
+describe("dos anchos de página", () => {
+  it("la columna de `main` es la de uno de los dos anchos con nombre", () => {
+    const pagina = leerHojas().find((h) => h.ruta === "estructura/pagina.css")!.css;
+    expect(pagina).toMatch(/--ancho-pagina:\s*var\(--ancho-datos\)/);
+    expect(pagina).toMatch(/grid-template-columns:\s*minmax\(0, var\(--ancho-pagina\)\)/);
+    expect(pagina).toMatch(/main:has\(\[data-ancho-pagina="lectura"\]\)\s*\{\s*--ancho-pagina:\s*var\(--ancho-lectura\)/);
+  });
+
+  it("ninguna hoja de página ni de estructura pone su propio ancho de página", () => {
+    const sueltos = leerHojas()
+      .filter((h) => h.ruta.startsWith("paginas/") || h.ruta.startsWith("estructura/"))
+      .flatMap((h) => topesDe(h.css).map((t) => ({ ...t, hoja: h.ruta })))
+      .filter((t) => !/^(none|100%|100vw|var\(--ancho-[\w-]+\))$/.test(t.valor))
+      .filter((t) => !TOPES_DE_PIEZA.some((e) => e.hoja === t.hoja && e.selector === t.selector))
+      .map((t) => `${t.hoja}: ${t.selector} { max-width: ${t.valor} }`);
+    expect(sueltos).toEqual([]);
+  });
+
+  it("cada tope de pieza sigue existiendo y dice por qué", () => {
+    for (const e of TOPES_DE_PIEZA) {
+      expect(e.porque.length, e.selector).toBeGreaterThan(30);
+      const hoja = leerHojas().find((h) => h.ruta === e.hoja)!;
+      expect(topesDe(hoja.css).map((t) => t.selector), e.hoja).toContain(e.selector);
+    }
   });
 });
 

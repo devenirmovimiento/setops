@@ -28,7 +28,7 @@ export default function ErrorGlobal({ reset }: { error: Error & { digest?: strin
           <span className="lema">estaciones de fructificación</span>
         </header>
         <main id="contenido">
-          <section className="panel pagina-error" data-pagina-error="500">
+          <section className="panel pagina-error" data-ancho-pagina="lectura" data-pagina-error="500">
             <h1>Algo ha fallado</h1>
             <p>
               No se ha podido mostrar la web. Las estaciones siguen funcionando solas: el control vive en cada caja,

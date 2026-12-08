@@ -1,10 +1,7 @@
 /* 5. Páginas · Páginas de «no encontrado» y de error. */
 
-/* Páginas de «no encontrado» y de error (not-found.tsx, error.tsx y global-error.tsx). */
-.pagina-error {
-  max-width: 40rem;
-}
-
+/* Páginas de «no encontrado» y de error (not-found.tsx, error.tsx y global-error.tsx): con el
+   ancho de lectura de la página (`data-ancho-pagina`, estructura/pagina.css). */
 .pagina-error p {
   margin: 0;
 }

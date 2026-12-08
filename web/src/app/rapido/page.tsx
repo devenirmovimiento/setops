@@ -90,7 +90,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
   if (!accion) {
     return (
       <>
-        <header className="cabecera-panel">
+        <header className="cabecera-panel" data-ancho-pagina="lectura">
           <h1>Acciones rápidas</h1>
           <p className="resumen-portada">Lo que se hace delante de las cajas, cada cosa en una sola pantalla.</p>
         </header>
@@ -256,7 +256,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
 
   return (
     <>
-      <header className="cabecera-panel">
+      <header className="cabecera-panel" data-ancho-pagina="lectura">
         <h1>{accion.titulo}</h1>
       </header>
       <div className="pantalla-rapida" data-pantalla-rapida={accion.id}>

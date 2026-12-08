@@ -14,7 +14,7 @@ export default function NoEncontrado() {
       <p className="migas">
         <Link href="/">← Portada</Link>
       </p>
-      <section className="panel pagina-error" data-pagina-error="404">
+      <section className="panel pagina-error" data-ancho-pagina="lectura" data-pagina-error="404">
         <h1>Página no encontrada</h1>
         <p>
           Esta dirección no lleva a ninguna página de la web. Puede que la estación o el cultivo que buscabas se haya

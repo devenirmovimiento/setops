@@ -10,7 +10,7 @@ export function FormularioEntrar({ desde }: { desde: string }) {
   const [resultado, accion, enviando] = useActionState<EstadoEntrar | null, FormData>(entrar, null);
 
   return (
-    <form action={accion} className="formulario-entrar">
+    <form action={accion} className="formulario-entrar" data-ancho-pagina="lectura">
       <input type="hidden" name="desde" value={desde} />
       <Campo etiqueta="Contraseña">
         <input

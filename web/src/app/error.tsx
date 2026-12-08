@@ -10,7 +10,7 @@ import { Boton } from "@/app/componentes/boton";
  */
 export default function ErrorPagina({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <section className="panel pagina-error" data-pagina-error="500">
+    <section className="panel pagina-error" data-ancho-pagina="lectura" data-pagina-error="500">
       <h1>Algo ha fallado</h1>
       <p>
         No se ha podido mostrar esta página. Las estaciones siguen funcionando solas: el control vive en cada caja, no

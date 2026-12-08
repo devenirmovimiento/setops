@@ -3,7 +3,6 @@
 .pantalla-rapida {
   display: grid;
   gap: var(--espacio-5);
-  max-width: 34rem;
 }
 
 .pregunta-rapida,

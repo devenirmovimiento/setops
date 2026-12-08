@@ -555,17 +555,30 @@ Dónde va lo nuevo:
 - **Pantallas estrechas, en la hoja de su componente**, al final de ella:
   - lo que se adapta al hueco que le dan (tarjetas, tablas en fichas, listas, la línea de
     vida, formularios) pregunta a su contenedor, `@container contenido (width <= 40rem)`.
-    El contenedor `contenido` es `main` (`estructura/pagina.css`) y el cuerpo del panel
-    derecho (`estructura/panel-derecho.css`): con el panel abierto, lo de dentro se pone en
-    estrecho aunque la pantalla sea ancha;
+    El contenedor `contenido` es `main` (`estructura/pagina.css`), el cuerpo del panel
+    derecho (`estructura/panel-derecho.css`) y el lateral del panel de inicio
+    (`paginas/inicio.css`): con el panel abierto, lo de dentro se pone en estrecho aunque la
+    pantalla sea ancha;
   - lo que depende de la pantalla y no del hueco (la barra lateral que pasa arriba, la
     navegación de abajo, lo fijo, las zonas táctiles de 44 px) pregunta a la ventana,
     `@media (width <= 40rem)` o `@media (width < 56rem)`.
-  Los cortes son tres y tienen nombre (`variables.css`, «Cortes de anchura»): estrecho
-  (30rem), móvil (40rem) y barra (56rem). Una variable no vale dentro de `@media` ni de
+  Los cortes son cuatro y tienen nombre (`variables.css`, «Cortes de anchura»): estrecho
+  (30rem), móvil (40rem), barra (56rem) y amplio (80rem, solo como `@container contenido`:
+  desde ahí una página de datos pone a un lado lo secundario). Una variable no vale dentro de `@media` ni de
   `@container`, y `@custom-media` no lo entienden ni Chromium ni la compilación, así que se
   escriben a mano; `tests/reparto-estilos.test.ts` falla con cualquier otra anchura o con
   otro contenedor.
+- **Dos anchos de página.** La columna de `main` (`estructura/pagina.css`) tiene uno de los
+  dos anchos con nombre de `variables.css`: `--ancho-datos` (todo el ancho útil, con tope de
+  120rem en una pantalla muy ancha), el de casi todas las páginas, o `--ancho-lectura` (42rem,
+  unos 70 caracteres), el de las de texto o de una sola acción (Ayuda, Novedades, Buscar,
+  Acciones rápidas, quitar una estación, error, entrar). La página lo pide con
+  `ancho="lectura"` en su `CabeceraSeccion` o, si no tiene, con `data-ancho-pagina="lectura"`
+  en su raíz; ninguna hoja de página pone su propio `max-width`. El texto corrido (`main p`)
+  no pasa del ancho de lectura en ninguna página: lo que se ensancha son las rejillas, las
+  tablas y las tarjetas. Los formularios largos y las páginas de ajustes van en dos columnas
+  en escritorio (`.dos-columnas`, `utilidades.css`), y a partir del corte amplio el panel de
+  inicio pone las tareas y lo último en un lateral en vez de estirarlos.
 - Dentro de un bloque el orden de las hojas es el de la cascada: a igual especificidad
   gana la que se importa después. Una hoja nueva va al final de su bloque.
 - No hay más CSS que este: ni módulos CSS ni hojas importadas desde un componente.
@@ -599,7 +612,7 @@ SVG. Cada token semántico es un alias; cambiar la identidad es cambiar a qué a
 | Sombras | `--sombra-1`, `-2` y `-3` (elevación, de menos a más) · anillos y marcas dibujados con sombra: `--sombra-anillo`, `-anillo-control`, `-anillo-acento`, `--sombra-seleccion`, `--sombra-marca-lateral`, `--sombra-marca-encima` |
 | Capas | `z-index` con nombre: dentro de un componente `--capa-base`, `-resalte`, `-linea`, `-rotulo`; de la página, de abajo arriba, `--capa-saltar`, `-cabecera`, `-nav-inferior`, `-accion`, `-cabecera-menu`, `-avisos`, `-demo`, `-demo-guarda`, `-velo`, `-panel` |
 | Letra | `--fuente-texto` y `--fuente-titulos` (IBM Plex Sans; los `h1`–`h3` en seminegra), `--fuente-datos` (las cifras de las medidas y los datos, con `tabular-nums`) y `--fuente-mono` (IBM Plex Mono) · `--peso-normal`, `-medio`, `-fuerte` · `--interlinea-nula`, `-justa`, `-titulo`, `-compacta`, `-media`, `-lectura`, `-texto`, `-holgada` · `--espaciado-rotulo` (rótulos en versalitas) |
-| Medidas | `--grosor-fino`, `-medio`, `-grueso`, `-marca` (bordes) · `--toque-min` (44 px, zona táctil) · `--ancho-lectura` (44rem: un párrafo, un aviso, un formulario) · `--ancho-datos` (64rem: una gráfica) |
+| Medidas | `--grosor-fino`, `-medio`, `-grueso`, `-marca` (bordes) · `--toque-min` (44 px, zona táctil) · `--ancho-lectura` (42rem, unos 70 caracteres: página de lectura, un párrafo, un aviso, un formulario) · `--ancho-datos` (120rem: página de datos) · `--ancho-max-grafica` (64rem) y `--ancho-max-esquema` (72rem) |
 
 **Fuera de `variables.css` no se escriben** colores, sombras, `z-index`, pesos,
 interlineados ni familias, ni se usa un tono crudo: `tests/paleta.test.ts` lo comprueba en
@@ -651,8 +664,8 @@ alturas y columnas de rejilla no entran en la regla.
 dan (`width: 100%; height: auto`), así que crecen a escala: en alto y también en letra. Sin
 tope, en un monitor de 2560 px una gráfica sola en su fila (las de `/graficas`, las de
 `/rendimiento`, la de salud de `/placas/<id>`) llegaba a 2200 × 800 px con letra de 35 px y el
-esquema de conexión a 2250 × 2500. Por eso `.grafica` no pasa de `--ancho-max-grafica` (el
-`--ancho-datos`, 64rem: la gráfica escala como mucho ×1,4) y `.esquema` de `--ancho-max-esquema` (72rem). Se pone
+esquema de conexión a 2250 × 2500. Por eso `.grafica` no pasa de `--ancho-max-grafica` (64rem:
+la gráfica escala como mucho ×1,4) y `.esquema` de `--ancho-max-esquema` (72rem). Se pone
 tope al ancho y no al alto para no deformar nada: nada de `preserveAspectRatio="none"` en una
 gráfica con texto (solo la minigráfica, que no lleva). Una gráfica nueva usa `.grafica` y
 hereda el tope.
@@ -818,8 +831,9 @@ clase.
 
 La web tiene una **barra lateral** a la izquierda (el `<header class="cabecera">` del
 layout), fija y a toda la altura, y el contenido ocupa **todo el ancho que queda**, también
-en un monitor grande: lo que se ensancha son las rejillas (los bloques del panel, las
-gráficas, las secciones de un grupo), no las líneas de texto, que no pasan de 60rem. Sin
+en un monitor grande, hasta el tope del ancho de datos (ver «Estilos», «Dos anchos de
+página»): lo que se ensancha son las rejillas (los bloques del panel, las gráficas, las
+secciones de un grupo), no las líneas de texto, que no pasan del ancho de lectura. Sin
 sesión en una web con contraseña (`/entrar`) no hay barra.
 
 La barra lleva la marca y el contador de alertas activas (enlaza a `/estaciones`, donde
@@ -3526,11 +3540,12 @@ lleva `minmax(0, 1fr)` o `flex-wrap: wrap`.
 
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
-guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 178: cada sección
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 208: cada sección
 del catálogo (`/sistema/componentes/<id>`, solo el contenido, sin la barra) en claro y en
-oscuro a 1440 y a 390 px, y nueve pantallas en claro a los dos anchos (inicio, una estación
-en Ahora, Configuración y Placa y composición, un cultivo, Cultivos, Gráficas, Tareas y
-Sistema). Tarda unos cuatro minutos, más la compilación si hace falta; no entra en
+oscuro a 1440 y a 390 px, y nueve pantallas en claro a 390, 1440, 1920 y 2560 px (inicio,
+una estación en Ahora, Configuración y Placa y composición, un cultivo, Cultivos, Gráficas,
+Tareas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
+formularios en dos columnas. Tarda unos cuatro minutos, más la compilación si hace falta; no entra en
 `npm test` ni en `npm run test:e2e`, y es un paso aparte: no hay CI en el repositorio que lo
 corra, así que se lanza a mano antes y después de tocar estilos o componentes. Sin Chromium
 (`npx playwright install chromium`) se salta.
