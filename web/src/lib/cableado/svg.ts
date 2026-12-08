@@ -40,7 +40,7 @@ const deLaPaleta = (variable: string, tono: NombreColor) => [variable, valorEn(t
 /** Colores del dibujo: variable de los estilos y su valor de respaldo. */
 export const COLORES = {
   papel: deLaPaleta("--superficie-papel", "papel"),
-  caja: deLaPaleta("--superficie-hundida", "fondo"),
+  caja: deLaPaleta("--superficie-hundida", "hundido"),
   tinta: deLaPaleta("--texto", "tinta"),
   suave: deLaPaleta("--texto-secundario", "suave"),
   borde: deLaPaleta("--borde-control", "borde-campo"),

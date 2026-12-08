@@ -140,7 +140,7 @@ export function MedidasPrincipales({
 export function MedidasDerivadas({ control }: { control: EstadoEstacion["control"] }) {
   return (
     <dl className="medidas secundarias">
-      <div>
+      <div data-medida="vpd">
         <dt>
           VPD
           <AyudaTermino clave="vpd" />

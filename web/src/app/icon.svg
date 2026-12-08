@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <title>setops</title>
-  <rect width="512" height="512" rx="112" fill="#4d6b3c"/>
-  <rect x="212" y="262" width="88" height="130" rx="34" fill="#fffdf8"/>
-  <path d="M106 252A150 122 0 0 1 406 252A150 26 0 0 1 106 252Z" fill="#e0a55c"/>
-  <circle cx="198" cy="196" r="22" fill="#fffdf8"/>
-  <circle cx="286" cy="166" r="17" fill="#fffdf8"/>
-  <circle cx="332" cy="222" r="14" fill="#fffdf8"/>
+  <rect width="512" height="512" rx="112" fill="#435a2e"/>
+  <rect x="212" y="262" width="88" height="130" rx="34" fill="#fbf6ea"/>
+  <path d="M106 252A150 122 0 0 1 406 252A150 26 0 0 1 106 252Z" fill="#e8ae5f"/>
+  <circle cx="198" cy="196" r="22" fill="#fbf6ea"/>
+  <circle cx="286" cy="166" r="17" fill="#fbf6ea"/>
+  <circle cx="332" cy="222" r="14" fill="#fbf6ea"/>
 </svg>

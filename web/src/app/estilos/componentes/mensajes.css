@@ -61,7 +61,7 @@
   font-weight: var(--peso-medio);
   line-height: var(--interlinea-holgada);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--espaciado-rotulo);
   white-space: nowrap;
 }
 
@@ -225,7 +225,7 @@
 .cabecera-informe > .meta {
   margin: 0;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--espaciado-rotulo);
   font-size: var(--letra-minima);
 }
 

@@ -54,9 +54,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
           Las piezas que se repiten en la web, con sus variantes y con datos de ejemplo. Para quien toca el código:
           antes de escribir algo nuevo, mira si ya está aquí; y lo nuevo que sirva en más de una pantalla, añádelo.
           Nada de lo que se pulsa en esta página cambia ningún dato. Cada sección se puede abrir también sola, por
-          ejemplo <Link href={`${RUTA_CATALOGO}/fundamentos`}>{`${RUTA_CATALOGO}/fundamentos`}</Link>. Las tres
-          direcciones visuales que se están probando, con las pantallas de muestra, están en{" "}
-          <Link href={`${RUTA_CATALOGO}/direcciones`}>Direcciones visuales</Link>.
+          ejemplo <Link href={`${RUTA_CATALOGO}/fundamentos`}>{`${RUTA_CATALOGO}/fundamentos`}</Link>.
         </p>
         <nav aria-label="Componentes del catálogo">
           <ul className="indice-catalogo">

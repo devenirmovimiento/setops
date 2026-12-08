@@ -14,8 +14,10 @@ export const GRUPOS_COLOR: readonly Grupo[] = [
   {
     titulo: "Paleta: superficies y texto",
     tokens: [
-      ["fondo", "fondo de la página"],
+      ["fondo", "fondo de la página (crema tostado; de noche, «invernadero»)"],
       ["papel", "tarjetas, secciones y campos"],
+      ["hundido", "lo hundido dentro de una tarjeta"],
+      ["elevado", "lo que flota encima (diálogos, menús)"],
       ["tinta", "texto principal"],
       ["suave", "texto secundario"],
       ["borde", "bordes finos"],
@@ -25,22 +27,34 @@ export const GRUPOS_COLOR: readonly Grupo[] = [
   {
     titulo: "Paleta: acento y estados",
     tokens: [
-      ["musgo", "acento, enlace, foco, «bien» e información"],
+      ["musgo", "acción, lo elegido, «bien» y «en consigna»"],
       ["musgo-claro", "fondo de lo que va bien"],
       ["sobre-musgo", "texto sobre musgo"],
+      ["sepia", "enlaces y anillo de foco"],
       ["ambar", "aviso"],
       ["ambar-claro", "fondo de un aviso"],
       ["rojo", "grave y peligro"],
       ["rojo-claro", "fondo de lo grave"],
+      ["azul", "información"],
+      ["azul-claro", "fondo de una información"],
     ],
   },
   {
-    titulo: "Series de las gráficas",
+    titulo: "Un color por magnitud (tesela, gráfica, línea de vida, icono)",
     tokens: [
       ["serie-hr", "humedad relativa"],
       ["serie-co2", "CO₂"],
       ["serie-temp", "temperatura"],
       ["serie-vpd", "VPD"],
+    ],
+  },
+  {
+    titulo: "Categorías (una caja, un cultivo, una especie, un tipo de evento)",
+    tokens: [
+      ["categoria-1", "la primera"],
+      ["categoria-2", "la segunda"],
+      ["categoria-3", "la tercera"],
+      ["categoria-4", "la cuarta"],
     ],
   },
   {
@@ -81,12 +95,14 @@ export const GRUPOS_SEMANTICOS: readonly Grupo[] = [
   {
     titulo: "Acento",
     tokens: [
-      ["acento", "marca, lo elegido o activo, botón principal"],
+      ["acento", "acción (botón principal), lo elegido o activo"],
       ["acento-fondo", "fondo de lo elegido"],
       ["sobre-acento", "texto sobre el acento"],
       ["acento-hover", "botón principal con el puntero encima"],
       ["enlace", "enlaces"],
       ["foco", "anillo de foco"],
+      ["consigna", "«en consigna»: objetivo de las gráficas"],
+      ["consigna-fondo", "banda de consigna de las gráficas"],
     ],
   },
   {
@@ -165,10 +181,10 @@ export const CAPAS: readonly (readonly [string, string])[] = [
 
 /** Familias de letra. */
 export const FUENTES: readonly (readonly [string, string])[] = [
-  ["fuente-texto", "el texto"],
-  ["fuente-titulos", "los títulos"],
-  ["fuente-datos", "las cifras"],
-  ["fuente-mono", "código y nombres de red"],
+  ["fuente-texto", "el texto (IBM Plex Sans)"],
+  ["fuente-titulos", "los títulos (IBM Plex Sans seminegra)"],
+  ["fuente-datos", "las cifras y los datos (IBM Plex Mono)"],
+  ["fuente-mono", "código y nombres de red (IBM Plex Mono)"],
 ];
 
 export const PESOS = ["peso-normal", "peso-medio", "peso-fuerte"] as const;
@@ -193,18 +209,20 @@ export const LETRAS = [
   "letra-base",
   "letra-titulo",
   "letra-grande",
+  "letra-cifra",
   "letra-pared-texto",
   "letra-pared-titulo",
   "letra-pared-cifra",
 ] as const;
 
-export const ESPACIOS = ["espacio-1", "espacio-2", "espacio-3", "espacio-4", "espacio-5", "espacio-6", "espacio-7"] as const;
+export const ESPACIOS = ["espacio-1", "espacio-2", "espacio-3", "espacio-4", "espacio-5", "espacio-6", "espacio-7", "espacio-8", "espacio-9"] as const;
 
 export const RADIOS = ["radio-pequeno", "radio", "radio-pildora"] as const;
 
 /** Medidas sueltas y movimiento: se enseñan con su nombre y para qué sirven. */
 export const OTROS_TOKENS: readonly (readonly [string, string])[] = [
   ["toque-min", "zona táctil mínima"],
+  ["espaciado-rotulo", "espaciado de los rótulos en versalitas (HUMEDAD, CO₂)"],
   ["ancho-lectura", "ancho máximo de un párrafo, un aviso o un formulario"],
   ["ancho-datos", "ancho máximo de los datos (una gráfica)"],
   ["ancho-max-grafica", "ancho máximo de una gráfica"],

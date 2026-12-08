@@ -124,6 +124,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <header className="cabecera" data-barra-lateral>
           <div className="cabecera-marca fila fila-extremos">
             <Link href={rutaInicio()} className="marca">
+              {/* El icono de la web, un SVG de 1 kB: sin optimizar a propósito. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icon.svg" alt="" width={28} height={28} className="marca-icono" />
               setops
             </Link>
             <ContadorAlertas />

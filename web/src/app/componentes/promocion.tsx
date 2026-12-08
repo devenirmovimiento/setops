@@ -129,7 +129,8 @@ export async function Promocion() {
           Necesitas un ordenador o servidor siempre encendido con Docker, en la misma red que las cajas. Baja el
           instalador, léelo y ejecútalo: pregunta lo justo, deja la web en marcha y te dice su dirección.
         </p>
-        <pre className="promocion-ordenes">
+        {/* Se desplaza de lado en el móvil: con el foco, también con el teclado. */}
+        <pre className="promocion-ordenes" tabIndex={0} aria-label="Órdenes para instalar">
           <code>{`curl -fsSLO ${URL_INSTALAR}\nless instalar.sh\nsh instalar.sh`}</code>
         </pre>
         <p>

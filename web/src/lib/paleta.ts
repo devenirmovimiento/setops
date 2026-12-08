@@ -25,36 +25,55 @@ export const GRUPOS_PALETA = {
   tonos: {
     nota: "Tonos crudos: solo los usa esta hoja, para la capa semántica de más abajo.",
     colores: {
-      fondo: { claro: "#f4f1ea", oscuro: "#171613" },
-      papel: { claro: "#fffdf8", oscuro: "#211f1b" },
-      tinta: { claro: "#2b2721", oscuro: "#ece7dc" },
-      suave: { claro: "#6f675b", oscuro: "#a89f90" },
-      borde: { claro: "#ddd5c6", oscuro: "#3a362f" },
+      fondo: { claro: "#efe7d6", oscuro: "#15120e" },
+      papel: { claro: "#fbf6ea", oscuro: "#1f1b15" },
+      hundido: { claro: "#e6dcc6", oscuro: "#292319" },
+      elevado: { claro: "#fffaf0", oscuro: "#27221a" },
+      tinta: { claro: "#2a2118", oscuro: "#efe6d4" },
+      suave: { claro: "#65553f", oscuro: "#b6a88f" },
+      borde: { claro: "#d8cbb0", oscuro: "#3b3329" },
       "borde-campo": {
-        claro: "#8a8070",
-        oscuro: "#8a8172",
+        claro: "#8a785c",
+        oscuro: "#8f8270",
         nota: "Borde de campos y botones: 3:1 sobre papel, fondo y ámbar claro (WCAG 1.4.11).",
       },
-      musgo: { claro: "#4d6b3c", oscuro: "#9cc083" },
-      "musgo-claro": { claro: "#e3ecd9", oscuro: "#2a3a22" },
+      musgo: { claro: "#435a2e", oscuro: "#adc78c", nota: "Musgo: solo acción y «en consigna»." },
+      "musgo-claro": { claro: "#e1e5cc", oscuro: "#2b3820" },
       "sobre-musgo": {
-        claro: "#fff",
-        oscuro: "#14180f",
+        claro: "#fbf6ea",
+        oscuro: "#141a0e",
         nota: "Texto sobre fondo musgo (botón principal, rango activo, «Saltar al contenido»).",
       },
-      ambar: { claro: "#8c5316", oscuro: "#e0a55c", nota: "Contraste de texto comprobado (AA, 4,5:1)." },
-      "ambar-claro": { claro: "#f6e7d2", oscuro: "#3d2c14" },
-      rojo: { claro: "#a23b2a", oscuro: "#f0907f" },
-      "rojo-claro": { claro: "#f5ddd7", oscuro: "#45211b" },
+      sepia: { claro: "#7d3c17", oscuro: "#e8ab7f", nota: "Sepia: enlaces y anillo de foco." },
+      ambar: { claro: "#87500f", oscuro: "#e8ae5f", nota: "Contraste de texto comprobado (AA, 4,5:1)." },
+      "ambar-claro": { claro: "#f3e2c2", oscuro: "#3e2c13" },
+      rojo: { claro: "#9b3122", oscuro: "#f2957f" },
+      "rojo-claro": { claro: "#f4d9cd", oscuro: "#47211a" },
+      azul: { claro: "#2c5c75", oscuro: "#8ec3dc", nota: "Azul: información (una versión nueva, un aviso que se va solo)." },
+      "azul-claro": { claro: "#dde7e8", oscuro: "#1b3240" },
     },
   },
   series: {
-    nota: "Series de las gráficas, una por magnitud: 3:1 sobre papel.",
+    nota:
+      "Un color por magnitud (humedad azul, CO₂ ocre, temperatura teja, VPD violeta): el mismo en la tesela, la " +
+      "gráfica, la línea de vida y el icono. Solo para esa magnitud; 3:1 sobre papel y sobre lo hundido.",
     colores: {
-      "serie-hr": { claro: "#2f6f8f", oscuro: "#6fb3d6" },
-      "serie-co2": { claro: "#6b5a3c", oscuro: "#c9b48a" },
-      "serie-temp": { claro: "#a3452a", oscuro: "#ef8f6f" },
-      "serie-vpd": { claro: "#6a4c93", oscuro: "#b9a0e0" },
+      "serie-hr": { claro: "#2b6987", oscuro: "#77badb" },
+      "serie-co2": { claro: "#7c5c14", oscuro: "#d8b46a" },
+      "serie-temp": { claro: "#a8412a", oscuro: "#f09574" },
+      "serie-vpd": { claro: "#6b4a8e", oscuro: "#bea5e4" },
+    },
+  },
+  categorias: {
+    nota:
+      "Categorías: lo que no es una magnitud y necesita un color por elemento (una caja en el explorador, un " +
+      "cultivo al comparar, una especie apilada, un tipo de evento del calendario). Tonos distintos de los de las " +
+      "magnitudes, para no confundirlos; siempre con trazo, icono o texto además del color. 3:1 sobre papel.",
+    colores: {
+      "categoria-1": { claro: "#22685f", oscuro: "#72c6b9" },
+      "categoria-2": { claro: "#93315a", oscuro: "#eb93b8" },
+      "categoria-3": { claro: "#4a5a6f", oscuro: "#a9b7c8" },
+      "categoria-4": { claro: "#5b6516", oscuro: "#bdc867" },
     },
   },
   calor: {
@@ -63,8 +82,8 @@ export const GRUPOS_PALETA = {
       "Cada paso se distingue del anterior (y el primero del papel) por luminosidad, no por tono, así que se lee " +
       "igual con daltonismo; el último lleva texto del color del papel encima. Comprobado en tests/patrones.test.ts.",
     colores: {
-      "calor-1": { claro: "#cbdfe9", oscuro: "#27414f" },
-      "calor-2": { claro: "#a2c5d6", oscuro: "#30627a" },
+      "calor-1": { claro: "#c6dce7", oscuro: "#27414f" },
+      "calor-2": { claro: "#9cc0d2", oscuro: "#30627a" },
       "calor-3": { claro: "#6ca3be", oscuro: "#4588a7" },
       "calor-4": { claro: "#3d7c9b", oscuro: "#78b4d2" },
       "calor-5": { claro: "#1c4f6b", oscuro: "#bfe0f1" },

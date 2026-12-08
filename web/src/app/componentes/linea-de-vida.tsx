@@ -359,7 +359,7 @@ export function LineaDeVidaCultivo({
             Cada elemento lleva a su detalle: una anotación, al diario; una fase, a la pestaña Fases; una caja o un día
             del clima, a las gráficas de ese tramo.{" "}
             {linea.conClima
-              ? "La barra de cada día es más alta cuanto más tiempo estuvo esa magnitud en consigna. "
+              ? "La barra de cada día, del color de su magnitud (el mismo que en las gráficas), es más alta cuanto más tiempo estuvo en consigna: llena si fue bien, más clara si regular y solo el contorno si mal. "
               : "Todavía no hay clima que resumir. "}
             {linea.cajas.some((c) => c.manda === null)
               ? "De las estancias de antes de que se guardara no se sabe si mandaba en sus consignas. "

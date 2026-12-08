@@ -9,6 +9,21 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **La identidad nueva: cuaderno de campo con letra IBM Plex.** Crema y pardo en claro y
+  «invernadero de noche» en oscuro; IBM Plex Sans en títulos y texto e IBM Plex Mono en las
+  cifras y los datos, servidas desde la propia web (licencia OFL). Escala con más contraste
+  (títulos de página a 40 px, la cifra de cada medida a 32 en su tesela), radios de 3 y 6 px,
+  sombras suaves y más aire, con dos pasos más de espacio por arriba. El musgo queda para la
+  acción y «en consigna» (banda y objetivo de las gráficas); los enlaces y el foco pasan a sepia,
+  la información a azul y la marca es el icono de la seta con «setops» en tinta. **Un color por
+  magnitud** en toda la web: humedad azul, CO₂ ocre, temperatura teja y VPD violeta en la tesela
+  (la cifra y su muestra, con el rótulo en versalitas), la pared, las gráficas y las filas de
+  clima de la línea de vida, que dejan de usar verde, ámbar y rojo (ahora se leen por el alto y
+  el relleno); las cajas del explorador, los cultivos al comparar, las especies apiladas y los
+  tipos de evento del calendario tienen colores propios de categoría. El icono, el favicon y el
+  manifiesto toman los colores nuevos. Se retiran las tres maquetas de
+  `/sistema/componentes/direcciones` y sus letras; `docs/interfaz/direcciones/` queda como
+  registro de la decisión.
 - **Lista de la compra marcable en el móvil.** En Inventario y en la acción rápida nueva
   «Lista de la compra», cada insumo bajo su mínimo lleva lo que falta, una casilla grande para
   marcarlo «en el carro» (se recuerda en el dispositivo) y «Comprado», que pide cuánto y lo

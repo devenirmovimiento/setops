@@ -20,7 +20,7 @@
   font-weight: var(--peso-medio);
 }
 
-/* Cosechas apiladas por especie: cada especie, un color de serie; separadas por una raya del
+/* Cosechas apiladas por especie: cada especie, un color de categoría; separadas por una raya del
    color del papel. */
 .cosechas-tiempo .segmento {
   stroke: var(--superficie-papel);
@@ -28,19 +28,19 @@
 }
 
 .cosechas-tiempo .apilada-0 {
-  fill: var(--serie-hr);
+  fill: var(--categoria-1);
 }
 
 .cosechas-tiempo .apilada-1 {
-  fill: var(--serie-temp);
+  fill: var(--categoria-2);
 }
 
 .cosechas-tiempo .apilada-2 {
-  fill: var(--serie-co2);
+  fill: var(--categoria-3);
 }
 
 .cosechas-tiempo .apilada-3 {
-  fill: var(--serie-vpd);
+  fill: var(--categoria-4);
 }
 
 .cosechas-tiempo .apilada-otras {

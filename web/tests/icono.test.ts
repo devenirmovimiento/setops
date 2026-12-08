@@ -97,6 +97,22 @@ describe("manifiesto", () => {
     expect(rutaLibre("/apple-icon.png")).toBe(true);
   });
 
+  it("las letras de la web se sirven sin sesión (las pide la página de entrar) y existen en public/", () => {
+    const caras = [...CSS.matchAll(/url\("(\/fuentes\/[^"]+)"\)/g)].map((m) => m[1]);
+    expect(caras.length).toBeGreaterThanOrEqual(4);
+    for (const ruta of caras) {
+      expect(rutaLibre(ruta), ruta).toBe(true);
+      expect(readFileSync(path.join(WEB, "public", ruta)).subarray(0, 4).toString("latin1"), ruta).toBe("wOF2");
+    }
+    // Cada familia lleva su licencia al lado.
+    for (const familia of new Set(caras.map((r) => r.split("/")[2]))) {
+      expect(readFileSync(path.join(WEB, "public/fuentes", familia, "OFL.txt"), "utf8")).toContain("SIL OPEN FONT LICENSE");
+    }
+    // Solo los .woff2 de public/fuentes/: nada más queda libre por parecerse.
+    expect(rutaLibre("/fuentes/../api/estado.woff2")).toBe(false);
+    expect(rutaLibre("/fuentes/ibm-plex-sans/OFL.txt")).toBe(false);
+  });
+
   it("el color de fondo es --fondo del tema claro, el mismo que la barra del navegador", () => {
     expect(CSS).toMatch(new RegExp(`--fondo: ${COLOR_FONDO};`));
     // La barra del navegador toma el mismo valor de la paleta (tests/paleta.test.ts).

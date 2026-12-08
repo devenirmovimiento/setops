@@ -129,6 +129,11 @@
   font-size: var(--letra-grande);
 }
 
+.muestra-letra[data-paso="letra-cifra"] {
+  font-size: var(--letra-cifra);
+  font-family: var(--fuente-datos);
+}
+
 .muestra-letra[data-paso="letra-pared-texto"] {
   font-size: var(--letra-pared-texto);
 }

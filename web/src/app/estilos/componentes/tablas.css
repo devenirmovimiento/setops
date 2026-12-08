@@ -388,7 +388,7 @@
   grid-template-columns: minmax(7rem, max-content) 1fr;
   gap: var(--espacio-2) var(--espacio-5);
   margin: var(--espacio-3) 0 0;
-  font-family: var(--fuente-datos);
+  font-family: var(--fuente-texto);
   font-variant-numeric: tabular-nums;
 }
 

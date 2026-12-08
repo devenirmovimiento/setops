@@ -351,11 +351,19 @@ function leerVariables(fuente: string): Record<NombreTema, Map<string, string>> 
 }
 
 const variables = leerVariables(sinComentarios);
-const color = (nombre: string, tema: NombreTema) => {
+/** Los alias de la capa semántica (`--enlace: var(--sepia)`), del primer :root. */
+const alias = new Map(
+  [...(/:root\s*\{([^}]*)\}/.exec(sinComentarios)?.[1] ?? "").matchAll(/--([\w-]+):\s*var\(--([\w-]+)\)\s*;/g)].map(
+    (m) => [m[1], m[2]],
+  ),
+);
+const color = (nombre: string, tema: NombreTema): string => {
   if (nombre.startsWith("#")) return nombre;
   const v = variables[tema].get(nombre);
-  if (!v) throw new Error(`Los estilos no definen --${nombre}`);
-  return v;
+  if (v) return v;
+  const a = alias.get(nombre);
+  if (a) return color(a, tema);
+  throw new Error(`Los estilos no definen --${nombre}`);
 };
 
 /** Mezcla un color con opacidad sobre su fondo (lo que se ve). */
@@ -371,39 +379,64 @@ function mezcla(arriba: string, fondo: string, opacidad: number): string {
 
 const TEMAS_CSS: NombreTema[] = ["claro", "oscuro"];
 
-/** Texto sobre fondo, tal como aparecen en los estilos. Mínimo 4,5:1. */
+/** Texto sobre fondo, tal como aparecen en los estilos (capa semántica). Mínimo 4,5:1. */
 const PARES_TEXTO: [texto: string, fondo: string, donde: string][] = [
-  ["tinta", "fondo", "texto general"],
-  ["tinta", "papel", "tarjetas, gráficas, campos"],
-  ["tinta", "musgo-claro", "actuador encendido, .aviso-exito, .aviso-info"],
-  ["tinta", "ambar-claro", "campo cambiado, .aviso (tono aviso)"],
-  ["tinta", "rojo-claro", "campo inválido, .aviso-peligro"],
-  ["suave", "fondo", ".meta, .ayuda, .ayuda-seccion, .vacio, .refresco sobre el fondo; .medidas dt, .chip-neutro"],
-  ["suave", "papel", ".meta en tarjetas, ejes de las gráficas, resumen y tabla"],
-  ["suave", "musgo-claro", ".actuador .detalle encendido"],
-  ["suave", "ambar-claro", ".actuador.alerta .detalle"],
-  ["musgo", "papel", "enlaces, marca, botones secundarios"],
-  ["musgo", "fondo", "enlaces fuera de tarjeta, .nota-perfil"],
-  ["musgo", "musgo-claro", ".actuador.encendido .estado, .chip-exito, .chip-info"],
-  ["sobre-musgo", "musgo", "botón principal, rango activo, «Saltar al contenido», tema activo"],
-  ["ambar", "ambar-claro", ".chip-aviso, icono de .aviso"],
-  ["ambar", "papel", "texto ámbar en tarjetas"],
-  ["ambar", "fondo", "texto ámbar fuera de tarjeta"],
-  ["rojo", "rojo-claro", ".chip-peligro, icono de .aviso-peligro"],
-  ["rojo", "papel", ".error, .evento-grave .mensaje"],
-  ["rojo", "fondo", ".error fuera de tarjeta"],
+  ["texto", "superficie-fondo", "texto general"],
+  ["texto", "superficie-papel", "tarjetas, gráficas, campos"],
+  ["texto", "superficie-hundida", "una celda, una tesela de medida"],
+  ["texto", "superficie-elevada", "diálogos, menús, avisos temporales"],
+  ["texto", "acento-fondo", "lo elegido, actuador encendido"],
+  ["texto", "exito-fondo", ".aviso-exito"],
+  ["texto", "aviso-fondo", "campo cambiado, .aviso (tono aviso)"],
+  ["texto", "peligro-fondo", "campo inválido, .aviso-peligro"],
+  ["texto", "info-fondo", ".aviso-info"],
+  ["texto-secundario", "superficie-fondo", ".meta, .ayuda, .vacio sobre el fondo"],
+  ["texto-secundario", "superficie-papel", ".meta en tarjetas, ejes de las gráficas"],
+  ["texto-secundario", "superficie-hundida", "rótulo de una medida (.medidas dt)"],
+  ["texto-secundario", "superficie-elevada", "meta en un diálogo"],
+  ["texto-secundario", "acento-fondo", ".actuador .detalle encendido"],
+  ["texto-secundario", "aviso-fondo", ".actuador.alerta .detalle"],
+  ["texto-tenue", "superficie-papel", "lo desactivado"],
+  ["texto-invertido", "superficie-invertida", "la franja de la demo"],
+  ["acento", "superficie-papel", "botón secundario, lo elegido"],
+  ["acento", "superficie-fondo", "lo elegido fuera de tarjeta"],
+  ["acento", "acento-fondo", ".actuador.encendido .estado"],
+  ["sobre-acento", "acento", "botón principal, rango activo, «Saltar al contenido»"],
+  ["enlace", "superficie-papel", "enlaces en tarjetas"],
+  ["enlace", "superficie-fondo", "enlaces fuera de tarjeta"],
+  ["enlace", "superficie-hundida", "enlaces en lo hundido"],
+  ["exito", "exito-fondo", ".chip-exito"],
+  ["exito", "superficie-papel", "texto «bien» en tarjetas"],
+  ["aviso", "aviso-fondo", ".chip-aviso, icono de .aviso"],
+  ["aviso", "superficie-papel", "texto ámbar en tarjetas"],
+  ["aviso", "superficie-fondo", "texto ámbar fuera de tarjeta"],
+  ["aviso", "superficie-hundida", "«fuera de consigna» en una tesela"],
+  ["peligro", "peligro-fondo", ".chip-peligro, icono de .aviso-peligro"],
+  ["peligro", "superficie-papel", ".error, .evento-grave .mensaje"],
+  ["peligro", "superficie-fondo", ".error fuera de tarjeta"],
+  ["info", "info-fondo", ".chip-info, icono de .aviso-info"],
+  ["info", "superficie-papel", "texto de información"],
 ];
 
 /** Elementos gráficos y bordes de controles sobre su fondo. Mínimo 3:1 (WCAG 1.4.11). */
 const PARES_GRAFICOS: [color: string, fondo: string, donde: string][] = [
-  ["borde-campo", "papel", "borde de campos y selects"],
-  ["borde-campo", "ambar-claro", "borde de un campo cambiado (ámbar encima)"],
-  ["musgo", "papel", "anillo de foco"],
-  ["musgo", "fondo", "anillo de foco"],
-  ["serie-hr", "papel", "serie de humedad"],
-  ["serie-co2", "papel", "serie de CO₂"],
-  ["serie-temp", "papel", "serie de temperatura"],
-  ["serie-vpd", "papel", "serie de VPD"],
+  ["borde-control", "superficie-papel", "borde de campos y selects"],
+  ["borde-control", "superficie-fondo", "borde de un campo fuera de tarjeta"],
+  ["borde-control", "aviso-fondo", "borde de un campo cambiado (ámbar encima)"],
+  ["foco", "superficie-papel", "anillo de foco"],
+  ["foco", "superficie-fondo", "anillo de foco"],
+  ["foco", "superficie-hundida", "anillo de foco en lo hundido"],
+  ["consigna", "superficie-papel", "objetivo de las gráficas"],
+  ...(["serie-hr", "serie-co2", "serie-temp", "serie-vpd"] as const).flatMap((s): [string, string, string][] => [
+    [s, "superficie-papel", "serie de su magnitud"],
+    // La cifra de una tesela (32 px, seminegra: texto grande) va del color de su magnitud.
+    [s, "superficie-hundida", "cifra de una tesela"],
+  ]),
+  ...(["categoria-1", "categoria-2", "categoria-3", "categoria-4"] as const).map((c): [string, string, string] => [
+    c,
+    "superficie-papel",
+    "una caja, un cultivo, una especie, un tipo de evento",
+  ]),
 ];
 
 const COMBINACIONES_TEXTO = TEMAS_CSS.flatMap((tema) => PARES_TEXTO.map((p) => [tema, ...p] as const));
@@ -424,7 +457,7 @@ describe("contraste de los estilos", () => {
   });
 
   it.each(TEMAS_CSS)("tema %s: la actividad de los actuadores (75 %% de opacidad) llega a 3:1 sobre papel", (tema) => {
-    const papel = color("papel", tema);
+    const papel = color("superficie-papel", tema);
     for (const serie of ["serie-hr", "serie-co2", "serie-temp", "serie-vpd"]) {
       expect(contraste(mezcla(color(serie, tema), papel, 0.75), papel)).toBeGreaterThanOrEqual(3);
     }
@@ -432,7 +465,7 @@ describe("contraste de los estilos", () => {
 
   it("la banda de consigna se distingue del papel en oscuro al menos tanto como en claro", () => {
     const visible = (tema: NombreTema) =>
-      contraste(mezcla(color("musgo-claro", tema), color("papel", tema), 0.8), color("papel", tema));
+      contraste(mezcla(color("consigna-fondo", tema), color("superficie-papel", tema), 0.8), color("superficie-papel", tema));
     expect(visible("oscuro")).toBeGreaterThanOrEqual(visible("claro"));
   });
 

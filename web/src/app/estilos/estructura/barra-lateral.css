@@ -22,10 +22,24 @@ body.con-barra .cabecera-pie {
   align-items: flex-start;
 }
 
+/* La marca: el icono de la web (la seta, src/lib/icono.ts) y la palabra «setops» en tinta, en
+   la letra de los títulos. El musgo queda para la acción. */
 .marca {
-  font-weight: var(--peso-fuerte);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  font-family: var(--fuente-titulos);
+  font-weight: var(--peso-medio);
   font-size: var(--letra-titulo);
-  color: var(--acento);
+  line-height: var(--interlinea-justa);
+  color: var(--texto);
+}
+
+.marca-icono {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radio);
 }
 
 .lema {
@@ -58,7 +72,7 @@ a.marca {
   color: var(--texto-secundario);
   font-size: var(--letra-minima);
   font-weight: var(--peso-fuerte);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--espaciado-rotulo);
   text-transform: uppercase;
 }
 

@@ -11,39 +11,39 @@
 }
 
 .linea-comparar.linea-0 {
-  stroke: var(--serie-hr);
+  stroke: var(--categoria-1);
 }
 
 .linea-comparar.linea-1 {
-  stroke: var(--serie-temp);
+  stroke: var(--categoria-2);
   stroke-dasharray: 7 4;
 }
 
 .linea-comparar.linea-2 {
-  stroke: var(--serie-co2);
+  stroke: var(--categoria-3);
   stroke-dasharray: 0.5 4;
   stroke-width: 2.6;
 }
 
 .linea-comparar.linea-3 {
-  stroke: var(--serie-vpd);
+  stroke: var(--categoria-4);
   stroke-dasharray: 9 3 0.5 3;
 }
 
 .punto-comparar.linea-0 {
-  fill: var(--serie-hr);
+  fill: var(--categoria-1);
 }
 
 .punto-comparar.linea-1 {
-  fill: var(--serie-temp);
+  fill: var(--categoria-2);
 }
 
 .punto-comparar.linea-2 {
-  fill: var(--serie-co2);
+  fill: var(--categoria-3);
 }
 
 .punto-comparar.linea-3 {
-  fill: var(--serie-vpd);
+  fill: var(--categoria-4);
 }
 
 .leyenda-comparar {

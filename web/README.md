@@ -584,22 +584,21 @@ puede leer variables CSS: el icono (`src/lib/icono.ts`), la barra del navegador
 SVG (`src/lib/cableado/svg.ts`). Un color se cambia en `paleta.ts` y luego `npm run paleta`
 (y `npm run iconos` y `npm run esquemas` si cambia uno de los suyos).
 
-En la paleta, los **tonos crudos** llevan nombre de color (`--musgo`, `--ambar`, `--rojo`,
-`--papel`, `--tinta`, `--suave`, `--borde`…) y **solo los usa `variables.css`**, para definir
-encima la **capa semántica**, que es lo que usan las hojas y los SVG. Hoy cada token
-semántico es un alias (no cambia un píxel); cambiar la identidad es cambiar a qué apunta cada
-uno:
+En la paleta, los **tonos crudos** llevan nombre de color (`--musgo`, `--sepia`, `--ambar`,
+`--rojo`, `--azul`, `--papel`, `--hundido`, `--tinta`, `--suave`, `--borde`…) y **solo los usa
+`variables.css`**, para definir encima la **capa semántica**, que es lo que usan las hojas y los
+SVG. Cada token semántico es un alias; cambiar la identidad es cambiar a qué apunta cada uno:
 
 | Grupo | Tokens |
 |---|---|
-| Acento | `--acento` (marca, lo elegido o activo, botón principal) · `--acento-fondo` · `--sobre-acento` (texto encima) · `--enlace` · `--foco` (anillo de foco) |
+| Acento | `--acento` (la acción: botón principal; lo elegido o activo) · `--acento-fondo` · `--sobre-acento` (texto encima) · `--enlace` y `--foco` (anillo de foco), en sepia · `--consigna` y `--consigna-fondo` («en consigna»: objetivo y banda de las gráficas) |
 | Estados | `--exito`, `--aviso`, `--peligro` e `--info` (información: una versión nueva, un aviso que se va solo), cada uno con su `-fondo` y su `-borde` |
 | Superficies | `--superficie-fondo` (la página) · `--superficie-papel` (tarjetas, campos, gráficas) · `--superficie-hundida` (lo hundido dentro de una tarjeta) · `--superficie-elevada` (diálogos, menús, avisos temporales, panel derecho) · `--superficie-invertida` · `--velo` y `--velo-ligero` (detrás de un diálogo o del panel) |
 | Texto y bordes | `--texto` · `--texto-secundario` (meta, ayudas, ejes) · `--texto-tenue` (lo desactivado) · `--texto-invertido` · `--borde-sutil` · `--borde-control` (campos y botones, 3:1) |
-| Series y demás | `--serie-hr`, `--serie-co2`, `--serie-temp` y `--serie-vpd` (un color por magnitud), `--calor-1…5`, `--cable-*` y `--etiqueta-*`: ya tienen nombre de función y se usan tal cual |
+| Series y demás | `--serie-hr`, `--serie-co2`, `--serie-temp` y `--serie-vpd` (un color por magnitud, ver abajo), `--categoria-1…4` (lo que no es una magnitud), `--calor-1…5`, `--cable-*` y `--etiqueta-*`: ya tienen nombre de función y se usan tal cual |
 | Sombras | `--sombra-1`, `-2` y `-3` (elevación, de menos a más) · anillos y marcas dibujados con sombra: `--sombra-anillo`, `-anillo-control`, `-anillo-acento`, `--sombra-seleccion`, `--sombra-marca-lateral`, `--sombra-marca-encima` |
 | Capas | `z-index` con nombre: dentro de un componente `--capa-base`, `-resalte`, `-linea`, `-rotulo`; de la página, de abajo arriba, `--capa-saltar`, `-cabecera`, `-nav-inferior`, `-accion`, `-cabecera-menu`, `-avisos`, `-demo`, `-demo-guarda`, `-velo`, `-panel` |
-| Letra | `--fuente-texto`, `--fuente-titulos` (los `h1`–`h3`), `--fuente-datos` (las cifras con `tabular-nums`), `--fuente-mono` · `--peso-normal`, `-medio`, `-fuerte` · `--interlinea-nula`, `-justa`, `-titulo`, `-compacta`, `-media`, `-lectura`, `-texto`, `-holgada` |
+| Letra | `--fuente-texto` y `--fuente-titulos` (IBM Plex Sans; los `h1`–`h3` en seminegra), `--fuente-datos` (las cifras de las medidas y los datos, con `tabular-nums`) y `--fuente-mono` (IBM Plex Mono) · `--peso-normal`, `-medio`, `-fuerte` · `--interlinea-nula`, `-justa`, `-titulo`, `-compacta`, `-media`, `-lectura`, `-texto`, `-holgada` · `--espaciado-rotulo` (rótulos en versalitas) |
 | Medidas | `--grosor-fino`, `-medio`, `-grueso`, `-marca` (bordes) · `--toque-min` (44 px, zona táctil) · `--ancho-lectura` (44rem: un párrafo, un aviso, un formulario) · `--ancho-datos` (64rem: una gráfica) |
 
 **Fuera de `variables.css` no se escriben** colores, sombras, `z-index`, pesos,
@@ -608,29 +607,37 @@ todas las hojas. Todos los tokens se enseñan en «Fundamentos» del catálogo
 (`/sistema/componentes/fundamentos`), los colores en los dos temas; `tests/catalogo.test.ts`
 falla si falta alguno.
 
-**Direcciones visuales de prueba.** Para elegir la identidad nueva (roadmap de la interfaz,
-fase 2) hay tres juegos de tokens alternativos en `src/lib/direcciones.ts`: «cuaderno de
-campo», «instrumento de laboratorio» y «editorial de alto contraste», cada uno con su letra,
-sus colores en claro y en oscuro, su escala, sus radios, sus sombras y su densidad. Se aplican
-con `data-direccion="<id>"` en `<html>` o en un contenedor, sin tocar las páginas, y se ven en
-`/sistema/componentes/direcciones` (`?direccion=<id>`), con una maqueta del panel de inicio
-como cuadro de mandos y seis pantallas hechas con los componentes de verdad. Es la única
-excepción a «no hay más CSS que el índice»: esa página inyecta la hoja que genera
-`cssDirecciones()`, que solo vale bajo el atributo, así que el resto de la web no cambia. Las
-letras están en `public/fuentes/<familia>/` con su licencia (OFL) al lado. Contraste AA de
-cada una en `tests/direcciones.test.ts`; capturas y comparación en
-[`docs/interfaz/direcciones/`](../docs/interfaz/direcciones/README.md), que se rehacen con
-`npx tsx scripts/capturas-direcciones.ts`. Cuando se elija una, sus valores pasan a
-`paleta.ts` y `variables.css` y este módulo se borra.
+**Identidad.** La web lleva la dirección «cuaderno de campo» con la letra del «instrumento de
+laboratorio», elegida entre tres maquetas (registro y capturas en
+[`docs/interfaz/direcciones/`](../docs/interfaz/direcciones/README.md)):
+
+- **Color.** Crema y pardo en claro; en oscuro, «invernadero de noche». El musgo (`--acento`,
+  `--consigna`) es solo para la acción y «en consigna»; los enlaces y el foco van en sepia, la
+  información en azul y la marca (el icono de la seta y la palabra «setops») en tinta.
+- **Un color por magnitud.** Humedad azul (`--serie-hr`), CO₂ ocre (`--serie-co2`), temperatura
+  teja (`--serie-temp`) y VPD violeta (`--serie-vpd`), siempre que aparece esa magnitud: la cifra
+  y la muestra de la tesela (`.medidas`, `data-medida`), la pared, las series y minigráficas, la
+  actividad de las salidas que la mueven y las filas de clima de la línea de vida. Esos cuatro
+  colores no se usan para otra cosa: lo que necesita un color por elemento sin ser una magnitud
+  (una caja en el explorador, un cultivo al comparar, una especie apilada, un tipo de evento del
+  calendario) usa `--categoria-1…4`, siempre con trazo, icono o texto además del color.
+- **Letra.** IBM Plex Sans en títulos y texto e IBM Plex Mono en las cifras y los datos, servidas
+  desde `public/fuentes/<familia>/` (WOFF2, subconjunto latino, con su licencia SIL Open Font
+  License 1.1 al lado) y declaradas en `variables.css`. Sin red, como el resto de la web; las
+  rutas `/fuentes/*.woff2` no piden sesión (las usa también `/entrar`). Los rótulos de las
+  medidas y los metadatos breves van en versalitas pequeñas espaciadas (`--espaciado-rotulo`).
+- **Forma.** Radios de 3 y 6 px, sombras suaves de papel apoyado y espaciado holgado.
+
+Contraste AA de la capa semántica en los dos temas en `tests/accesibilidad.test.ts`.
 
 Los tamaños de letra, los espaciados (`gap`, `padding`, `margin`) y los radios salen de
 estas escalas de `:root`:
 
 | Escala | Variables |
 |---|---|
-| Letra | `--letra-minima` 0.75rem (mayúsculas pequeñas, `dt` de las medidas) · `--letra-pequena` 0.875rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1rem (`h3`) · `--letra-titulo` 1.15rem (`h2`, marca) · `--letra-grande` 1.5rem (`h1`, cifras de las medidas). Aparte, la de la vista de pared (`--letra-pared-texto`, `--letra-pared-titulo` y `--letra-pared-cifra`, con `clamp()` que crece con la ventana): solo para `/pared` |
-| Espaciado | `--espacio-1` 0.125rem · `--espacio-2` 0.25rem · `--espacio-3` 0.5rem · `--espacio-4` 0.75rem · `--espacio-5` 1rem · `--espacio-6` 1.5rem · `--espacio-7` 2rem |
-| Radio | `--radio-pequeno` 6px (campos, botones, avisos) · `--radio` 10px (tarjetas, gráficas, grupos de campos) · `--radio-pildora` 999px (insignias, rangos) |
+| Letra | `--letra-minima` 0.8125rem (versalitas, `dt` de las medidas) · `--letra-pequena` 0.9375rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1.0625rem (`h3`) · `--letra-titulo` 1.5rem (`h2`, marca) · `--letra-cifra` 2rem (la cifra de una tesela de medida) · `--letra-grande` 2.5rem (`h1`). En el móvil (hasta 40rem) los tres más grandes bajan a 1.375, 1.625 y 2rem. El texto corrido va a 16 px, el del navegador. Aparte, la de la vista de pared (`--letra-pared-texto`, `--letra-pared-titulo` y `--letra-pared-cifra`, con `clamp()` que crece con la ventana): solo para `/pared` |
+| Espaciado | `--espacio-1` 0.125rem · `--espacio-2` 0.3rem · `--espacio-3` 0.6rem · `--espacio-4` 0.875rem · `--espacio-5` 1.15rem · `--espacio-6` 1.75rem · `--espacio-7` 2.5rem · `--espacio-8` 3.5rem · `--espacio-9` 5rem (bloques grandes de una página) |
+| Radio | `--radio-pequeno` 3px (campos, botones, avisos) · `--radio` 6px (tarjetas, gráficas, grupos de campos) · `--radio-pildora` 999px (insignias, rangos) |
 
 **No se escriben medidas sueltas** de esas tres cosas: solo una variable de su escala, `0`,
 `auto`, un porcentaje o un `calc()` sin unidades sobre variables de la escala
