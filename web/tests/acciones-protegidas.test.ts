@@ -20,6 +20,7 @@ const SIN_SESION: Record<string, string> = {
   salir: "solo borra la cookie de sesión",
   cambiarTema: "cookie de presentación; tiene que ir también en /entrar",
   cambiarBarra: "cookie de presentación",
+  cambiarDensidad: "cookie de presentación, como el tema",
   cambiarAtajos: "cookie de presentación",
 };
 
@@ -115,7 +116,7 @@ describe("acciones de servidor protegidas", () => {
     const vistas = deServidor.find((a) => a.ruta === "acciones-vistas.ts");
     expect(vistas, "acciones-vistas.ts").toBeDefined();
     const { acciones, desprotegidas } = accionesDesprotegidas(vistas!.fuente);
-    expect([...acciones].sort()).toEqual(["alternarOcultoVista", "borrarVistaGuardada", "crearVistaNueva", "renombrarVistaGuardada", "restablecerVistaGuardada"]);
+    expect([...acciones].sort()).toEqual(["alternarOcultoVista", "borrarVistaGuardada", "cambiarExplicacionesVista", "crearVistaNueva", "renombrarVistaGuardada", "restablecerVistaGuardada"]);
     expect(desprotegidas).toEqual([]);
     for (const nombre of acciones) expect(Object.keys(SIN_SESION)).not.toContain(nombre);
   });

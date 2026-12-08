@@ -372,6 +372,24 @@
   }
 }
 
+/* Densidad compacta (preferencia del dispositivo junto al tema: cookie setops_densidad,
+   src/lib/densidad.ts, que pone data-densidad en <html>). Solo cambia tokens: la escala de
+   espaciado, del paso 3 al 9 (el aire entre bloques, el relleno de tarjetas, campos y celdas,
+   que es el alto de una fila), y los interlineados de lectura. La letra no cambia, ni la zona
+   táctil (--toque-min): en el móvil lo que se toca sigue midiendo 44 px. */
+:root[data-densidad="compacta"] {
+  --espacio-3: 0.4rem;
+  --espacio-4: 0.6rem;
+  --espacio-5: 0.8rem;
+  --espacio-6: 1.2rem;
+  --espacio-7: 1.75rem;
+  --espacio-8: 2.5rem;
+  --espacio-9: 3.5rem;
+  --interlinea-lectura: 1.35;
+  --interlinea-texto: 1.4;
+  --interlinea-holgada: 1.45;
+}
+
 /* En el móvil, los dos pasos más grandes bajan para que quepan tres cifras en fila. */
 @media (width <= 40rem) {
   :root {

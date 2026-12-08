@@ -5,7 +5,7 @@
 
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
-import { ambitoDeRuta, CABECERA_URL, COOKIE_VISTA, editandoEn } from "./vistas-claves";
+import { ambitoDeRuta, CABECERA_URL, COOKIE_VISTA, editandoEn, plegaExplicaciones } from "./vistas-claves";
 import { fijarEstadoVista, ESTADO_NEUTRO, type EstadoVista } from "./vistas-estado";
 import { listarVistas, ocultosDe, resolverVista } from "./vistas";
 
@@ -37,6 +37,7 @@ export const leerVista = cache(async (): Promise<EstadoVista> => {
       ocultos: ocultosDe(vista),
       editando: editandoEn(url.split("?")[1] ?? ""),
       editable: vista.tipo !== "todo",
+      plegarExplicaciones: plegaExplicaciones(vista),
       ambito: ambitoDeRuta(url),
       url,
     };

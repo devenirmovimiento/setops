@@ -8,6 +8,7 @@ import { BotonSalir } from "./componentes/boton-salir";
 import { GuardaDemo } from "./componentes/guarda-demo";
 import { LeyendaDemo } from "./componentes/leyenda-demo";
 import { ConmutadorTema } from "./componentes/conmutador-tema";
+import { ConmutadorDensidad } from "./componentes/conmutador-densidad";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { Navegacion } from "./componentes/navegacion";
@@ -31,6 +32,7 @@ import { claveConfigurada } from "@/lib/sesion";
 import { haySesion } from "@/lib/sesion-servidor";
 import { valorEn } from "@/lib/paleta";
 import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
+import { COOKIE_DENSIDAD, atributoDensidad, leerDensidad } from "@/lib/densidad";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import "./globals.css";
 
@@ -68,7 +70,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   if (rutaSinBarra(ruta) || (demo && ruta === "/")) {
     const temaPared = leerTema(almacen.get(COOKIE_TEMA)?.value);
     return (
-      <html lang="es" data-tema={atributoTema(temaPared)} {...atributosDemo}>
+      <html lang="es" data-tema={atributoTema(temaPared)} data-densidad={atributoDensidad(leerDensidad(almacen.get(COOKIE_DENSIDAD)?.value))} {...atributosDemo}>
         <body className="sin-barra">
           {demo ? <LeyendaDemo /> : null}
           {demo ? <GuardaDemo /> : null}
@@ -80,6 +82,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     );
   }
   const tema = leerTema(almacen.get(COOKIE_TEMA)?.value);
+  const densidad = leerDensidad(almacen.get(COOKIE_DENSIDAD)?.value);
   const barra = leerBarra(almacen.get(COOKIE_BARRA)?.value);
   // Sin sesión en una web con contraseña (/entrar) no hay barra: no se dice ni qué cajas hay.
   const dentro = !claveConfigurada() || (await haySesion());
@@ -114,7 +117,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // La vista de este navegador (src/lib/vista-activa.ts): el desplegable y lo que oculta de la barra.
   const vista = dentro ? await leerVista() : null;
   return (
-    <html lang="es" data-tema={atributoTema(tema)} {...atributosDemo}>
+    <html lang="es" data-tema={atributoTema(tema)} data-densidad={atributoDensidad(densidad)} {...atributosDemo}>
       <body className={dentro ? (barra === "plegada" ? "con-barra barra-plegada" : "con-barra") : undefined}>
         <a className="saltar" href="#contenido">
           Saltar al contenido
@@ -158,6 +161,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           ) : null}
           <div className="cabecera-pie fila hueco-4">
             <ConmutadorTema tema={tema} />
+            <ConmutadorDensidad densidad={densidad} />
             <div className="acciones-cabecera fila fila-continua hueco-4">
               <BotonSalir />
             </div>

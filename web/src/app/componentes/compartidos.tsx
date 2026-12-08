@@ -166,6 +166,30 @@ function textoDe(nodo: ReactNode): string {
 }
 
 /**
+ * El «?» del título de una sección con la explicación plegada: un `<details>` sin contenido
+ * cuyo `<summary>` abre y cierra la explicación, que va justo debajo del título (la hoja la
+ * esconde mientras el «?» esté cerrado: estilos/componentes/ayuda.css). Sin JavaScript: el
+ * navegador abre y cierra el `<details>`, con el teclado también, y dice si está desplegado.
+ * Sin hoja de estilos (o en un navegador sin `:has()`), la explicación se ve siempre.
+ */
+function InterruptorAyuda({ nombre, controla, conTexto }: { nombre: string; controla?: string; conTexto: boolean }) {
+  return (
+    <details className="interruptor-ayuda" data-interruptor-ayuda="">
+      {conTexto ? (
+        // Sin título a la vista (el de la sección es solo para lectores), el «?» lleva texto.
+        <summary className="boton-ayuda boton-ayuda-texto" aria-controls={controla}>
+          <span aria-hidden="true">?</span> Cómo funciona
+        </summary>
+      ) : (
+        <summary className="boton-ayuda" aria-label={`Explicación de «${nombre}»`} aria-controls={controla}>
+          ?
+        </summary>
+      )}
+    </details>
+  );
+}
+
+/**
  * Sección de una página: `<section id>` (el ancla de sus enlaces y del índice), su título,
  * las acciones a la derecha del título, la ayuda debajo y su contenido. En el panel de una
  * estación el `id` es el de su entrada en src/lib/secciones-estacion.ts.
@@ -173,8 +197,10 @@ function textoDe(nodo: ReactNode): string {
  * **Vistas** (web/README.md, «Vistas»): la sección se puede ocultar entera, o solo sus datos
  * (`children`) o su explicación (`ayuda`), con la clave `seccion:<ámbito de la página>/<id>`
  * (o la `clave` que se le dé; `clave={false}`, nunca). Lo oculto no se pinta (no es CSS); en
- * «Editar vista» salen sus casillas y lo oculto, rayado. Lee la vista que la página cargó con
- * `cargarVista()`; sin ella (un test, el catálogo) se pinta todo, como siempre.
+ * «Editar vista» salen sus casillas y lo oculto, rayado. Si la vista pliega las explicaciones
+ * («Por defecto» de fábrica), la `ayuda` va tras un «?» junto al título que la despliega en su
+ * sitio. Lee la vista que la página cargó con `cargarVista()`; sin ella (un test, el catálogo)
+ * se pinta todo, abierto, como siempre.
  */
 export function Seccion({
   id,
@@ -231,25 +257,40 @@ export function Seccion({
   const claseTitulo = tituloSoloLector && !editando ? "solo-lector" : undefined;
   const conAyuda = hayAyuda(ayuda);
   const conDatos = children !== null && children !== undefined && children !== false;
-  const cabeza = acciones ? (
-    <div className={cabezaFila}>
-      <Titulo className={claseTitulo} id={idTitulo}>
-        {titulo}
-      </Titulo>
-      {acciones}
-    </div>
-  ) : (
+  // La vista pliega las explicaciones (src/lib/vistas-claves.ts, `plegaExplicaciones`): la
+  // ayuda va tras el «?» del título, que la despliega en su sitio. Al editar la vista, abierta.
+  const plegada = !editando && conAyuda && ve.explicacion && estado.plegarExplicaciones;
+  const nombre = textoDe(titulo) || id || "esta sección";
+  const idAyuda = plegada && id ? `${id}-explicacion` : undefined;
+  const elTitulo = (
     <Titulo className={claseTitulo} id={idTitulo}>
       {titulo}
     </Titulo>
   );
+  const cabeza =
+    acciones || plegada ? (
+      <div className={cabezaFila}>
+        {elTitulo}
+        {plegada ? <InterruptorAyuda nombre={nombre} controla={idAyuda} conTexto={tituloSoloLector} /> : null}
+        {acciones}
+      </div>
+    ) : (
+      elTitulo
+    );
   if (!editando) {
+    const laAyuda = !ve.explicacion ? null : plegada ? (
+      <div className="ayuda-plegable" id={idAyuda} data-ayuda-plegable="">
+        {ayuda}
+      </div>
+    ) : (
+      ayuda
+    );
     return (
-      <section id={id} className={className} aria-labelledby={etiqueta} {...data}>
+      <section id={id} className={className} aria-labelledby={etiqueta} data-explicacion-plegada={plegada ? "" : undefined} {...data}>
         {cabeza}
-        {ve.explicacion && !ayudaAbajo ? ayuda : null}
+        {!ayudaAbajo ? laAyuda : null}
         {ve.datos ? children : null}
-        {ve.explicacion && ayudaAbajo ? ayuda : null}
+        {ayudaAbajo ? laAyuda : null}
       </section>
     );
   }
@@ -270,7 +311,7 @@ export function Seccion({
         visibilidad={ve}
         conDatos={conDatos}
         conExplicacion={conAyuda}
-        nombre={textoDe(titulo) || id || "esta sección"}
+        nombre={nombre}
       />
       {conAyuda && !ayudaAbajo ? atenuar(ve.explicacion, "explicacion", ayuda) : null}
       {conDatos ? atenuar(ve.datos, "datos", children) : null}

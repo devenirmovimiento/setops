@@ -25,6 +25,8 @@ export interface EstadoVista {
   editando: boolean;
   /** Se puede editar la vista en uso (todas menos «Todo»). */
   editable: boolean;
+  /** La vista en uso pliega las explicaciones de las secciones tras su «?» (src/lib/vistas-claves.ts, `plegaExplicaciones`). */
+  plegarExplicaciones: boolean;
   /** El ámbito de la página (src/lib/vistas-claves.ts, `ambitoDeRuta`). */
   ambito: string | null;
   /** La ruta y la búsqueda de la página, para los enlaces de «Editar vista». */
@@ -38,6 +40,7 @@ export const ESTADO_NEUTRO: EstadoVista = {
   ocultos: new Set(),
   editando: false,
   editable: false,
+  plegarExplicaciones: false,
   ambito: null,
   url: "/",
 };

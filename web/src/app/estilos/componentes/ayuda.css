@@ -1,4 +1,5 @@
-/* 4. Componentes · Ayuda en su sitio (`AyudaTermino`, ayuda-termino.tsx), primeros pasos de la
+/* 4. Componentes · Ayuda en su sitio (`AyudaTermino`, ayuda-termino.tsx), la explicación de una
+   sección plegada tras su «?» (`Seccion`, compartidos.tsx), primeros pasos de la
    portada (`PrimerosPasos`) y el estado vacío con su propósito y su primera acción (`Vacio`). */
 
 .termino-ayuda {
@@ -29,6 +30,60 @@
 .boton-ayuda:hover,
 .boton-ayuda:focus-visible {
   border-color: var(--acento);
+}
+
+/* El «?» de una sección con la explicación plegada (`Seccion` en una vista que las pliega):
+   un <details> sin contenido junto al título; su <summary> es el «?». Pegado al título: lo que
+   sobra de la fila queda a su derecha, antes de las acciones. */
+.interruptor-ayuda {
+  display: inline-block;
+  margin-right: auto;
+  align-self: center;
+}
+
+.interruptor-ayuda > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.interruptor-ayuda > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Abierto: relleno, como un conmutador pulsado. */
+.interruptor-ayuda[open] > summary {
+  border-color: var(--acento);
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+/* El «?» con texto (la sección sin título a la vista): una píldora a su medida. */
+.boton-ayuda-texto {
+  width: auto;
+  padding: 0 var(--espacio-3);
+  gap: var(--espacio-2);
+  grid-auto-flow: column;
+  font-weight: var(--peso-medio);
+}
+
+/* La explicación plegada: oculta mientras su «?» esté cerrado. Escrito al revés (se esconde
+   si está cerrado) para que, sin `:has()`, se vea siempre en vez de no poder abrirse. En el
+   panel derecho no se pinta la fila del título (estructura/navegacion.css), y con ella el «?»:
+   allí la explicación sale abierta. */
+[data-explicacion-plegada]:not(.panel-derecho-cuerpo > *):has(> :first-child > .interruptor-ayuda:not([open])) > .ayuda-plegable {
+  display: none;
+}
+
+.ayuda-plegable {
+  margin-block: var(--espacio-3);
+}
+
+.ayuda-plegable > :first-child {
+  margin-top: 0;
+}
+
+.ayuda-plegable > :last-child {
+  margin-bottom: 0;
 }
 
 /* La explicación desplegada (atributo `popover`): en la capa superior, centrada en la pantalla;

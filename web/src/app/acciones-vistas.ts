@@ -1,7 +1,8 @@
 "use server";
 
 // Acciones de las vistas (src/lib/vistas.ts; web/README.md, «Vistas»): ocultar y volver a
-// enseñar algo en «Editar vista», y crear, renombrar, duplicar, restablecer y borrar vistas en
+// enseñar algo en «Editar vista», y crear, renombrar, duplicar, restablecer, borrar y elegir
+// cómo salen las explicaciones (abiertas o tras su «?») en
 // «Gestionar vistas» (/sistema/vistas). Todas piden sesión y en la demo no escriben nada.
 // Cambiar de vista no es una acción: es un GET (/vistas/usar), así que funciona también en la
 // demo y sin JavaScript.
@@ -11,8 +12,17 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { exigirSesion } from "@/lib/sesion-servidor";
-import { COOKIE_VISTA, DURACION_COOKIE_VISTA_S, enlaceEditarVista, rutaDeVuelta } from "@/lib/vistas-claves";
-import { alternarOculto, borrarVista, buscarVista, crearVista, ErrorVista, renombrarVista, restablecerVista } from "@/lib/vistas";
+import { COOKIE_VISTA, DURACION_COOKIE_VISTA_S, enlaceEditarVista, leerModoExplicaciones, rutaDeVuelta } from "@/lib/vistas-claves";
+import {
+  alternarOculto,
+  borrarVista,
+  buscarVista,
+  crearVista,
+  ErrorVista,
+  ponerExplicaciones,
+  renombrarVista,
+  restablecerVista,
+} from "@/lib/vistas";
 
 /** El id de vista de un formulario, o `null`. */
 function idDe(datos: FormData, campo = "vista"): number | null {
@@ -80,6 +90,22 @@ export async function renombrarVistaGuardada(datos: FormData): Promise<void> {
     await ponerAviso({ texto: `Vista renombrada: «${v.nombre}».` });
   } catch (e) {
     await avisarError(e, "renombrar la vista");
+  }
+  revalidarTodo();
+}
+
+/** Explicaciones de las secciones tras su «?» o abiertas, en una vista (no toca lo que oculta). */
+export async function cambiarExplicacionesVista(datos: FormData): Promise<void> {
+  await exigirSesion();
+  try {
+    const id = idDe(datos);
+    if (id === null) throw new ErrorVista("No se sabe qué vista cambiar.");
+    const v = ponerExplicaciones(id, leerModoExplicaciones(datos.get("explicaciones")));
+    await ponerAviso({
+      texto: v.explicaciones === "plegadas" ? `«${v.nombre}» enseña las explicaciones tras su «?».` : `«${v.nombre}» enseña las explicaciones abiertas.`,
+    });
+  } catch (e) {
+    await avisarError(e, "cambiar las explicaciones de la vista");
   }
   revalidarTodo();
 }
