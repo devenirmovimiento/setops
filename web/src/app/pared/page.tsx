@@ -23,6 +23,7 @@ import { ParedCliente } from "./pared-cliente";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
+import { ValorVivo } from "../componentes/valor-vivo";
 import { EstadoVacio } from "@/app/componentes/compartidos";
 import { clasesBoton } from "@/app/componentes/boton";
 
@@ -71,7 +72,7 @@ function Medidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Con
           <div key={m.magnitud} data-medida={m.magnitud} data-frente={f ?? undefined}>
             <dt>{m.titulo}</dt>
             <dd className="pared-cifra">
-              {cifra(v, m.decimales)}
+              <ValorVivo valor={cifra(v, m.decimales)} />
               <span className="pared-unidad"> {m.unidad}</span>
             </dd>
             {f ? (

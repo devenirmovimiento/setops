@@ -114,6 +114,17 @@ body.con-barra .cabecera-seccion.no-pegada {
   border-bottom-color: var(--acento);
 }
 
+/* Al pasar de una pestaña a otra (TIPO_PESTANA, componentes/transiciones-vista.ts) la página que
+   se va se apaga deprisa y la que llega aparece subiendo un poco: se ve que es otra
+   subsección de la misma sección. Solo con transiciones de vista; si no, de golpe. */
+::view-transition-old(.pestana) {
+  animation: apagar var(--mov-rapido) var(--curva-salida) both;
+}
+
+::view-transition-new(.pestana) {
+  animation: entrar var(--mov) var(--curva) both;
+}
+
 /* Un ancla de la página no queda escondida bajo la cabecera pegada. */
 main :target {
   scroll-margin-top: calc(6 * var(--espacio-6));

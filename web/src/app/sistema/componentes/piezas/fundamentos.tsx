@@ -231,9 +231,12 @@ export const OTROS_TOKENS: readonly (readonly [string, string])[] = [
   ["alto-contador", "alto del contador de la barra"],
   ["alto-contador-plegado", "alto del contador con la barra plegada"],
   ["alto-muestra-calor", "alto de la muestra de la leyenda del mapa de calor"],
-  ["mov-rapido", "duración corta (un botón, un resaltado)"],
-  ["mov", "duración normal (algo que entra o sale)"],
-  ["curva", "curva de todas las transiciones"],
+  ["mov-rapido", "duración corta (un botón, un resaltado, marcar una tarea)"],
+  ["mov", "duración normal (algo que entra o sale: el panel, una pestaña, una tarjeta que se pliega)"],
+  ["mov-destello", "lo que tarda en apagarse el destello de una lectura en vivo que cambia"],
+  ["mov-pulso", "un latido del punto de «conectada»"],
+  ["curva", "curva de entrada de todas las transiciones (frena al llegar)"],
+  ["curva-salida", "curva de lo que se va (acelera al irse)"],
 ];
 
 /** Un estilo en línea que solo apunta a un token: `--muestra: var(--acento)`. */

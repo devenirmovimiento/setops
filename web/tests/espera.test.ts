@@ -29,9 +29,12 @@ afterEach(() => {
 describe("esqueleto de navegación", () => {
   const html = renderToStaticMarkup(createElement(Esqueleto));
 
-  it("es un título y bloques que el lector de pantalla se salta", () => {
+  it("tiene la forma de la página (título, pestañas y tarjetas con sus teselas) y el lector de pantalla se lo salta", () => {
     expect(html).toMatch(/^<div [^>]*aria-hidden="true"><div [^>]*data-esqueleto="titulo"[^>]*><\/div>/);
-    expect(html.match(/data-esqueleto="bloque"/g)).toHaveLength(3);
+    expect(html).toContain('data-esqueleto="pestanas"');
+    expect(html.match(/data-esqueleto="tarjeta"/g)).toHaveLength(2);
+    // Tres teselas de medida en cada tarjeta, como las de una caja.
+    expect(html.match(/data-esqueleto="tesela"/g)).toHaveLength(6);
     // Solo dibujos: ningún texto que leer.
     expect(html.replace(/<[^>]+>/g, "")).toBe("");
   });

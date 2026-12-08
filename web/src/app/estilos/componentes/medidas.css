@@ -144,3 +144,16 @@
 .micelio-resumen .minigrafica {
   max-width: 16rem;
 }
+
+/* Una cifra en vivo (ValorVivo, valor-vivo.tsx) que acaba de cambiar: su fondo se enciende con
+   el color de su magnitud y se apaga despacio. Sin cambio (al cargar), quieta y sin envoltorio. */
+.valor-vivo[data-destello] {
+  border-radius: var(--radio-pequeno);
+  animation: destello var(--mov-destello) var(--curva);
+}
+
+@keyframes destello {
+  from {
+    background-color: color-mix(in srgb, var(--magnitud, var(--acento)) 24%, transparent);
+  }
+}

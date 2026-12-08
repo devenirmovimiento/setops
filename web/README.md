@@ -1054,8 +1054,8 @@ las salidas a mano de cada tarjeta ya son botones.
 
 **Esperas.** Los enlaces internos usan el `Link` de `src/app/componentes/enlace.tsx`, no el de
 `next/link` (lo comprueba `tests/espera.test.ts`). Si la página tarda más de 150 ms, en su
-sitio sale un esqueleto quieto (título y bloques) y los lectores de pantalla oyen «Cargando
-la página…». No hay `loading.tsx` a propósito: con él Next manda la primera carga por
+sitio sale un esqueleto quieto con la forma de la página (título, pestañas y tarjetas con
+sus teselas) y los lectores de pantalla oyen «Cargando la página…». No hay `loading.tsx` a propósito: con él Next manda la primera carga por
 partes, así que una estación inexistente respondería 200, `/entrar` no redirigiría desde el
 servidor y sin JavaScript se vería solo el esqueleto. La señal es de los enlaces: no sale al
 ir atrás o adelante en el historial ni al enviar formularios. Los conmutadores de tema y de
@@ -2127,14 +2127,33 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Anotar**: se elige el tipo (cuatro botones) y el formulario enseña solo sus campos, con
   su ejemplo y su ayuda; en una cosecha, el peso y la oleada van delante del comentario. Tras
   anotar, vuelve entero a «Nota».
-- **Animaciones** (`src/app/estilos/base.css`, variables `--mov-rapido`, `--mov`, `--curva`).
-  Cortas y con un motivo: el panel derecho entra desde su borde y su fondo se aclara; lo que
-  llega por una acción (el resultado, una tarea nueva, los campos del tipo de anotación, lo
-  que despliega un `<details>`) entra con un pequeño desplazamiento; la barra lateral se
-  desliza al plegarla; botones, enlaces y campos cambian de color sin saltos; los destinos de
-  un arrastre se marcan y lo arrastrable se levanta al pasar. Nada atenúa texto de forma
-  permanente (lo comprueba `accesibilidad.test.ts`) y con «reducir movimiento» en el sistema
-  no se ve ninguna.
+- **Animaciones y movimiento** (`src/app/estilos/base.css`; tokens `--mov-rapido`, `--mov`,
+  `--mov-destello`, `--mov-pulso`, `--curva` y `--curva-salida` en `variables.css`: ninguna
+  hoja escribe una duración ni una curva a mano). Cortas y con un motivo: el panel derecho
+  entra desde su borde y su fondo se aclara; lo que llega por una acción (el resultado, una
+  tarea nueva, los campos del tipo de anotación, lo que despliega un `<details>`) entra con un
+  pequeño desplazamiento; la barra lateral se desliza al plegarla; botones, enlaces y campos
+  cambian de color sin saltos; los destinos de un arrastre se marcan y lo arrastrable se
+  levanta al pasar. Microinteracciones:
+  - una **lectura en vivo que cambia** destella un momento con el color de su magnitud
+    (`ValorVivo`, `valor-vivo.tsx`, en las teselas de la caja y en `/pared`); al cargar no;
+  - el punto de **«conectada»** late despacio mientras lo está (`.chip.conexion`);
+  - al **marcar una tarea hecha**, la casilla se rellena y dibuja la marca y, cuando la tarea se
+    va de la lista, su tarjeta se pliega y las de debajo suben (`transicion-tarea.tsx`: solo
+    tras pulsar la casilla, nunca en el refresco en vivo ni al irse a otra página);
+  - el **panel derecho** sale por su borde al cerrarse y, al **pasar de pestaña** (las de
+    `CabeceraSeccion` y sus flechas, con `transitionTypes={[TIPO_PESTANA]}`,
+    `transiciones-vista.ts`), la página se funde con la siguiente. Son transiciones de vista
+    (`<ViewTransition>` de React): solo donde el navegador las tiene y con JavaScript; si no,
+    el cambio es de golpe y todo funciona igual. El resto de la pantalla no se funde;
+  - el **esqueleto** de una página que tarda tiene la forma de lo que llega (título,
+    pestañas, tarjetas con sus teselas de medida) y entra apagándose.
+
+  Nada atenúa texto de forma permanente (lo comprueba `accesibilidad.test.ts`) y con
+  «reducir movimiento» en el sistema no se ve ninguna, tampoco las transiciones de vista
+  (`tests/movimiento.test.ts` mira las hojas; `tests/e2e/movimiento.e2e.ts`, un Chromium de
+  verdad con y sin la preferencia). La regresión visual corre con movimiento reducido y
+  animaciones apagadas, así que no depende de ellas.
 - **Las fases como un flujo** (`src/lib/flujo.ts`, `flujo-receta.tsx`). Una receta es un
   flujo: sus fases, cada una con lo que dura y su perfil, y las transiciones entre ellas.
   **`/flujo`** (pestaña «Flujo de fases» de Cultivos) dibuja un carril por receta y coloca cada
