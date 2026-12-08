@@ -2,7 +2,8 @@
 
 // Acciones del inventario (src/lib/inventario.ts): dar de alta y editar insumos, darlos de
 // alta desde la lista sugerida, apuntar entradas, salidas y ajustes, retirar un insumo (o
-// volverlo a usar) y apuntar la entrada al hacer su tarea de compra.
+// volverlo a usar), «comprado» desde la lista de la compra y apuntar la entrada al hacer su
+// tarea de compra.
 
 import { revalidatePath } from "next/cache";
 import { ponerAviso } from "@/lib/aviso-servidor";
@@ -10,6 +11,7 @@ import {
   ExistenciasInsuficientes,
   INSUMOS_SUGERIDOS,
   InsumoInvalido,
+  apuntarCompra,
   buscarInsumo,
   crearInsumo,
   crearVarios,
@@ -174,6 +176,33 @@ export async function retirar(datos: FormData): Promise<void> {
     await ponerAviso({
       texto: volver ? `«${insumo?.nombre}» vuelve a estar en uso.` : `«${insumo?.nombre}» retirado: sigue en «Retirados», abajo, por si vuelves a usarlo.`,
     });
+  }
+  revalidar();
+}
+
+/**
+ * «Comprado» desde la lista de la compra: apunta la entrada de lo comprado con lo que se pagó
+ * (opcional, en total). El resultado va en el aviso de la página, porque si el insumo vuelve
+ * a su mínimo sale de la lista y su formulario desaparece.
+ */
+export async function comprar(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const id = entero(datos, "id");
+  const cantidad = leerCantidad(datos.get("cantidad"));
+  const precio = leerCantidad(datos.get("precio"));
+  try {
+    if (!Number.isInteger(id)) throw new InsumoInvalido("Ese insumo ya no existe.");
+    if (cantidad === null || Number.isNaN(cantidad) || cantidad <= 0) throw new InsumoInvalido("Escribe cuánto has comprado (un número mayor que 0).");
+    if (Number.isNaN(precio)) throw new InsumoInvalido("El precio tiene que ser un número de 0 en adelante, o vacío.");
+    const { insumo } = apuntarCompra(id, { cantidad, precio }, zonaHoraria());
+    await ponerAviso({
+      texto: `Apuntada la compra de ${insumo.nombre}: quedan ${textoCantidad(insumo.existencias, insumo.unidad)}.${
+        insumo.falta ? " Aún no llega a su mínimo: sigue en la lista." : " Ya llega a su mínimo: sale de la lista."
+      }`,
+    });
+  } catch (e) {
+    if (!(e instanceof InsumoInvalido)) throw e;
+    await ponerAviso({ texto: `No se apuntó la compra: ${e.message}`, error: true });
   }
   revalidar();
 }

@@ -109,6 +109,7 @@ describe("sin desbordes horizontales a 390 px", () => {
       "/cultivos/nuevo",
       "/rapido",
       "/rapido?accion=anotar",
+      "/rapido?accion=compra",
       "/buscar?q=girgola",
       "/cableado?preajuste=con-reles-ky019",
       "/estaciones",

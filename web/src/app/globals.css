@@ -72,6 +72,7 @@
 @import "./estilos/componentes/anotacion.css" layer(componentes);
 @import "./estilos/componentes/galeria.css" layer(componentes);
 @import "./estilos/componentes/inventario.css" layer(componentes);
+@import "./estilos/componentes/lista-compra.css" layer(componentes);
 @import "./estilos/componentes/etiquetas.css" layer(componentes);
 @import "./estilos/componentes/acciones-rapidas.css" layer(componentes);
 @import "./estilos/componentes/ayuda.css" layer(componentes);

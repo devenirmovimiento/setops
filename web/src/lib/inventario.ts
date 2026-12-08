@@ -36,6 +36,7 @@ import {
   type TipoMovimiento,
   type UnidadInsumo,
 } from "./inventario-formato";
+import { textoCompra, type ArticuloCompra } from "./lista-compra";
 import { completarTarea, crearTarea, type TareaConNombres } from "./tareas";
 
 export * from "./inventario-formato";
@@ -76,7 +77,10 @@ export interface Movimiento {
   motivo: string;
   cultivo_id: number | null;
   estacion_id: number | null;
-  /** Coste de una salida al precio de ese momento; `null` sin precio o si no es salida. */
+  /**
+   * Salida: su coste al precio de ese momento. Entrada: lo que se pagó, si se apuntó al
+   * comprarla (`apuntarCompra`). `null` sin precio y en los ajustes.
+   */
   coste: number | null;
 }
 
@@ -338,6 +342,8 @@ export interface DatosMovimiento {
   estacion_id?: number | null;
   /** Apuntar una salida aunque deje las existencias en negativo. */
   forzar?: boolean;
+  /** Entrada: lo que se pagó por ella (en total). En las salidas se calcula con el precio del insumo. */
+  coste?: number | null;
 }
 
 function validarCantidad(cantidad: number, tipo: TipoMovimiento): void {
@@ -394,7 +400,12 @@ export function registrarMovimiento(
       delta = redondear(datos.cantidad - insumo.existencias);
       if (delta === 0) throw new InsumoInvalido(`Ya constan ${textoCantidad(insumo.existencias, insumo.unidad)}: no hay nada que ajustar.`);
     }
-    const coste = datos.tipo === "salida" && insumo.precio !== null ? redondear(datos.cantidad * insumo.precio) : null;
+    const coste =
+      datos.tipo === "salida" && insumo.precio !== null
+        ? redondear(datos.cantidad * insumo.precio)
+        : datos.tipo === "entrada" && datos.coste !== undefined && datos.coste !== null
+          ? redondear(datos.coste)
+          : null;
     const id = Number(
       db
         .prepare(
@@ -538,20 +549,64 @@ export function listaDeCompra(db: DatabaseSync = dbCompartida()): LineaCompra[] 
     .map((insumo) => ({ insumo, cantidad: cantidadSugerida(insumo) }));
 }
 
+/** Una línea de la lista de la compra con lo que necesita el navegador (src/lib/lista-compra.ts). */
+export function articuloCompra({ insumo, cantidad }: LineaCompra): ArticuloCompra {
+  return {
+    id: insumo.id,
+    nombre: insumo.nombre,
+    unidad: insumo.unidad,
+    cantidad,
+    quedan: insumo.existencias,
+    precio: insumo.precio,
+    notas: insumo.notas,
+    tarea_id: insumo.tarea_id,
+  };
+}
+
 /** La lista de la compra como texto, para copiarla: una línea por insumo. */
 export function textoListaCompra(lista: LineaCompra[]): string {
-  if (lista.length === 0) return "No falta nada.";
-  return [
-    "Lista de la compra",
-    ...lista.map(({ insumo, cantidad }) => {
-      const extra = [
-        `quedan ${textoCantidad(insumo.existencias, insumo.unidad)}`,
-        insumo.precio !== null ? `unos ${textoCoste(insumo.precio * cantidad)}` : "",
-        insumo.notas,
-      ].filter(Boolean);
-      return `- ${insumo.nombre}: ${textoCantidad(cantidad, insumo.unidad)} (${extra.join("; ")})`;
-    }),
-  ].join("\n");
+  return textoCompra(lista.map(articuloCompra));
+}
+
+export interface DatosCompra {
+  /** Cuánto se compró, en la unidad del insumo (mayor que 0). */
+  cantidad: number;
+  /** Lo que se pagó en total; `null` si no se apunta. */
+  precio: number | null;
+}
+
+/**
+ * «Comprado» desde la lista de la compra: apunta la entrada de lo comprado con lo que se
+ * pagó y, si se pagó algo, pone al día el precio orientativo del insumo (precio por unidad
+ * de esta compra). La tarea de compra se da por hecha sola si vuelve a su mínimo
+ * (`revisarCompra`); si aún no llega, sigue pendiente y el insumo sigue en la lista.
+ */
+export function apuntarCompra(
+  insumoId: number,
+  datos: DatosCompra,
+  zona: string,
+  ahora_s: number = Math.floor(Date.now() / 1000),
+  db: DatabaseSync = dbCompartida(),
+): { insumo: InsumoConExistencias; movimiento: Movimiento } {
+  validarCantidad(datos.cantidad, "entrada");
+  const precio = datos.precio;
+  if (precio !== null && (!Number.isFinite(precio) || precio < 0 || precio > CANTIDAD_MAXIMA)) {
+    throw new InsumoInvalido("El precio tiene que ser un número de 0 en adelante.");
+  }
+  return enTransaccion(db, "compra_insumo", () => {
+    if (!buscarInsumo(insumoId, db)) throw new InsumoInvalido("Ese insumo ya no existe.");
+    if (precio !== null) {
+      db.prepare("UPDATE insumos SET precio = ? WHERE id = ?").run(redondear(precio / datos.cantidad), insumoId);
+    }
+    const { movimiento } = registrarMovimiento(
+      insumoId,
+      { tipo: "entrada", cantidad: datos.cantidad, motivo: "Compra (desde la lista de la compra)", coste: precio },
+      zona,
+      ahora_s,
+      db,
+    );
+    return { insumo: buscarInsumo(insumoId, db)!, movimiento };
+  });
 }
 
 // ------------------------------------------------------------------ cultivos y recetas

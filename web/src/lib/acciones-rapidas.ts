@@ -3,13 +3,13 @@
 // Next, lo que decide qué se enseña: qué acciones hay, sobre qué se hace cada una, qué cultivo
 // o caja ya viene elegido (por la página de la que se viene o por el último usado) y la
 // navegación inferior. Las acciones en sí son las de siempre (cultivos/acciones.ts,
-// tareas/acciones.ts y las de la estación): aquí no se escribe nada.
+// tareas/acciones.ts, inventario/acciones.ts y las de la estación): aquí no se escribe nada.
 
 import { RUTA_PANEL_DEMO, rutaInicio } from "./demo";
 
-export type IdAccionRapida = "anotar" | "foto" | "cosecha" | "tarea" | "pausa" | "deposito";
+export type IdAccionRapida = "anotar" | "foto" | "cosecha" | "tarea" | "compra" | "pausa" | "deposito";
 
-/** Sobre qué se hace: un cultivo en curso, una caja o nada (las tareas se eligen en la lista). */
+/** Sobre qué se hace: un cultivo en curso, una caja o nada (las tareas y la compra se eligen en su lista). */
 export type SobreQue = "cultivo" | "estacion" | "nada";
 
 export interface AccionRapida {
@@ -27,6 +27,7 @@ export const ACCIONES_RAPIDAS: readonly AccionRapida[] = [
   { id: "foto", titulo: "Foto", detalle: "Abre la cámara y la guarda en el diario", sobre: "cultivo", hecho: "Foto guardada en" },
   { id: "cosecha", titulo: "Cosecha", detalle: "Peso y oleada", sobre: "cultivo", hecho: "Cosecha apuntada en" },
   { id: "tarea", titulo: "Tarea hecha", detalle: "Las de hoy y las vencidas, de un toque", sobre: "nada", hecho: "Hecha" },
+  { id: "compra", titulo: "Lista de la compra", detalle: "Lo que falta: márcalo en la tienda y apunta lo comprado", sobre: "nada", hecho: "Apuntado" },
   { id: "pausa", titulo: "Pausar la caja", detalle: "Para abrirla sin que nebulice ni ventile; y reanudar", sobre: "estacion", hecho: "Pausada" },
   { id: "deposito", titulo: "Rellené el depósito", detalle: "U otro mantenimiento rápido de la caja", sobre: "estacion", hecho: "Apuntado en" },
 ];
