@@ -7,7 +7,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SUBSECCIONES_CULTIVOS, SUBSECCIONES_SISTEMA, TITULO_CULTIVOS, TITULO_SISTEMA, tituloSubseccion } from "../src/lib/secciones-web";
+import {
+  SUBSECCIONES_CULTIVOS,
+  SUBSECCIONES_REFERENCIA,
+  SUBSECCIONES_SISTEMA,
+  TITULO_CULTIVOS,
+  TITULO_REFERENCIA,
+  TITULO_SISTEMA,
+  tituloSubseccion,
+} from "../src/lib/secciones-web";
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "app");
 
@@ -19,12 +27,14 @@ describe("títulos de las secciones con pestañas", () => {
     expect(tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "cultivos")).toBe("Cultivos");
     expect(tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "diario")).toBe("Diario · Cultivos");
     expect(tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "sistema")).toBe("Sistema");
-    expect(tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "componentes", "Botones")).toBe("Botones · Componentes · Sistema");
+    expect(tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "version")).toBe("Versión · Sistema");
+    expect(tituloSubseccion(TITULO_REFERENCIA, SUBSECCIONES_REFERENCIA, "componentes", "Botones")).toBe("Botones · Componentes · Referencia");
   });
 
   for (const [seccion, lista, constante] of [
     ["Cultivos", SUBSECCIONES_CULTIVOS, "TITULO_CULTIVOS"],
     ["Sistema", SUBSECCIONES_SISTEMA, "TITULO_SISTEMA"],
+    ["Referencia", SUBSECCIONES_REFERENCIA, "TITULO_REFERENCIA"],
   ] as const) {
     it(`cada pestaña de ${seccion}: el <h1> de la sección y el <title> de su pestaña`, async () => {
       for (const p of lista) {

@@ -1,8 +1,8 @@
-/* 5. Páginas · Página /cableado (configurador), «Armado» de cada estación y bloque «Esquema de conexión» de /placas/<id>: el formulario de piezas, la lista de materiales, el esquema, la tabla de conexiones, los pasos y su impresión. */
+/* 5. Páginas · Página /referencia/cableado (configurador), «Armado» de cada estación y bloque «Esquema de conexión» de /placas/<id>: el formulario de piezas, la lista de materiales, el esquema, la tabla de conexiones, los pasos y su impresión. */
 
-/* Página /cableado: el esquema (SVG generado, en línea) y la tabla de conexiones. */
+/* Página /referencia/cableado: el esquema (SVG generado, en línea) y la tabla de conexiones. */
 
-/* Configurador de /cableado (src/app/cableado/formulario.tsx): una caja de campos por salida. */
+/* Configurador de /referencia/cableado (src/app/referencia/cableado/formulario.tsx): una caja de campos por salida. */
 .configurador {
   display: grid;
   gap: var(--espacio-4);

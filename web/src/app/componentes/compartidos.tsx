@@ -3,7 +3,7 @@
 // insignia es `Chip`, chip.tsx; el aviso, `Aviso`, aviso.tsx). Sin hooks ni "use client": sirven igual en el servidor y dentro de un
 // formulario del navegador. `Seccion` obedece a la vista de la página (src/lib/vistas-estado.ts),
 // que en el navegador no hay: allí se pinta entera. Sus clases están en
-// src/app/estilos/componentes/mensajes.css y se enseñan en /sistema/componentes.
+// src/app/estilos/componentes/mensajes.css y se enseñan en /referencia/componentes.
 
 import { isValidElement, type ReactNode } from "react";
 import type { Vista } from "@/lib/vista";

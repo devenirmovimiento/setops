@@ -1,4 +1,4 @@
-// Sección «Versión» de /sistema (`#version`): la versión instalada, lo que dijo la última
+// La pestaña «Versión» de Sistema (/sistema/version): la versión instalada, lo que dijo la última
 // comprobación de versiones (src/lib/version-disponible.ts) con sus novedades, el firmware de
 // la release y, en las instalaciones con actualizador (src/lib/actualizacion-web.ts), el
 // botón de actualizar y la vuelta a la anterior. Sin búsqueda ni actualizador (la instancia
@@ -126,7 +126,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
   return (
     <Seccion id="version" data-seccion-sistema="version" titulo="Versión" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
         Esta es la versión <strong data-version-instalada>{VERSION_WEB}</strong> de la web. Lo que trae, en{" "}
-        <Link href="/sistema/novedades">novedades</Link>.
+        <Link href="/referencia/novedades">novedades</Link>.
       </p>}>
       {!activa ? (
         <>
@@ -188,7 +188,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
                 <p className="ayuda-seccion" data-ayuda-seccion data-instrucciones-actualizar={instalacionDocker() ? "docker" : "codigo"}>
                   {instalacionDocker() ? (
                     <>
-                      Para actualizar: descarga antes una copia (abajo, «Copia de seguridad»); en la carpeta de la instalación
+                      Para actualizar: descarga antes una copia (en «Ajustes», «Copia de seguridad»); en la carpeta de la instalación
                       pon <code>SETOPS_WEB_VERSION={nueva.version}</code> en el <code>.env</code> y ejecuta{" "}
                       <code>docker compose pull &amp;&amp; docker compose up -d</code>. Con el actualizador instalado (
                       <code>instalar.sh</code>) basta un botón.

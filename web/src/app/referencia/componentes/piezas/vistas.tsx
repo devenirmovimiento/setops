@@ -45,7 +45,7 @@ export function CatalogoVistas() {
               { id: 3, nombre: "Solo lo diario" },
             ]}
             actual={2}
-            volverInicial="/sistema/componentes"
+            volverInicial="/referencia/componentes"
           />
         </Ejemplo>
         <Ejemplo nombre="Lo oculto, al editar">

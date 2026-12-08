@@ -5,7 +5,7 @@
 // filtrado, «Quitar los filtros». Es un formulario GET normal: funciona sin JavaScript, y la
 // URL dice lo filtrado. Los campos los pone quien la usa, con `Campo`; los grupos de casillas,
 // en un `<fieldset>` con su leyenda. Estilos en `estilos/componentes/tablas.css`; se enseña en
-// el catálogo (/sistema/componentes/selectores).
+// el catálogo (/referencia/componentes/selectores).
 
 import Form from "next/form";
 import type { ReactNode } from "react";

@@ -227,7 +227,7 @@ describe("el aviso de arriba", () => {
     try {
       const html = renderToStaticMarkup(AvisoVersion());
       expect(html).toContain('data-aviso-version="99.0.0"');
-      expect(html).toContain('href="/sistema#version"');
+      expect(html).toContain('href="/sistema/version"');
       expect(html).toContain("Ahora no");
       process.env.SETOPS_BUSCAR_VERSIONES = "no";
       expect(AvisoVersion()).toBeNull();

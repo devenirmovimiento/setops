@@ -95,3 +95,43 @@
 .seccion-plegable > section > .titulo-seccion > h2 {
   display: none;
 }
+
+/* Sección plegada solo en pantallas estrechas (`SeccionPlegable` con `soloEstrecho`): un grupo
+   de una página con índice lateral (indice-lateral.css). Con sitio para el índice se ve
+   abierta, sin el resumen y con su título de siempre; plegada o no, `::details-content` deja
+   ver lo de dentro. En el móvil es un acordeón. Al imprimir, abierta. */
+@container contenido (width > 56rem) {
+  .plegable-estrecho {
+    margin-top: 0;
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .plegable-estrecho > summary {
+    display: none;
+  }
+
+  .plegable-estrecho::details-content {
+    content-visibility: visible;
+  }
+
+  .plegable-estrecho > section > h2,
+  .plegable-estrecho > section > .titulo-seccion > h2 {
+    display: revert;
+  }
+}
+
+@media print {
+  .plegable-estrecho > summary {
+    display: none;
+  }
+
+  .plegable-estrecho::details-content {
+    content-visibility: visible;
+  }
+
+  .plegable-estrecho > section > h2,
+  .plegable-estrecho > section > .titulo-seccion > h2 {
+    display: revert;
+  }
+}

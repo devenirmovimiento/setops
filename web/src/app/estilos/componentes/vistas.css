@@ -178,7 +178,7 @@ li.vista-oculto > a {
   min-width: 0;
 }
 
-/* El ejemplo de las casillas sueltas en el catálogo (/sistema/componentes#vistas). */
+/* El ejemplo de las casillas sueltas en el catálogo (/referencia/componentes#vistas). */
 
 /* En papel no se edita nada. */
 @media print {

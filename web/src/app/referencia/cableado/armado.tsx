@@ -1,6 +1,6 @@
 // Lo que sale de una configuración de caja: la lista de materiales con el presupuesto de
 // corriente, el esquema de conexión, la tabla de cables y los pasos de montaje. Lo pintan
-// el configurador de /cableado y el «Armado» de cada estación
+// el configurador de /referencia/cableado y el «Armado» de cada estación
 // (/estaciones/<id>/composicion/armado), con los mismos datos (src/lib/cableado/). Sin
 // JavaScript; pensado también para imprimir (componentes/cableado.css, `@media print`).
 

@@ -25,7 +25,7 @@ export function PrimerosPasos({ pasos }: { pasos: readonly PasoPrimerUso[] }) {
       ayuda={
         <p className="ayuda-seccion" data-ayuda-seccion>
           Lo que conviene hacer al instalar la web. Cada paso se marca solo al hacerlo; la lista desaparece cuando están
-          todos. Los términos, en la <Link href="/sistema/ayuda">ayuda</Link>.
+          todos. Los términos, en la <Link href="/referencia/ayuda">ayuda</Link>.
         </p>
       }
     >

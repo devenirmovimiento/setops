@@ -7,7 +7,7 @@
 // `BotonBorrar` es la única forma de «Borrar» lo que se puede recuperar (va a la papelera y
 // el aviso ofrece «Deshacer», web/src/lib/papelera.ts); lo irreversible usa `BotonConfirmar`,
 // que pinta su «Borrar…» con el mismo aspecto. Estilos en `estilos/componentes/botones.css`;
-// se enseñan en el catálogo (/sistema/componentes/selectores).
+// se enseñan en el catálogo (/referencia/componentes/selectores).
 
 import type { ReactNode } from "react";
 import { Boton } from "./boton";

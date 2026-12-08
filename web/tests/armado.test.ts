@@ -1,13 +1,13 @@
 // Armado de una caja (src/lib/cableado/): el esquema de una configuración con salidas
 // añadidas y cargas de 12 V, la lista de materiales con su presupuesto de corriente, los
-// pasos de montaje, el configurador de /cableado (URL, validación, añadir y quitar) y la
+// pasos de montaje, el configurador de /referencia/cableado (URL, validación, añadir y quitar) y la
 // configuración de una estación sacada de su composición y sus piezas.
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ResultadoArmado } from "@/app/cableado/armado";
-import { FormularioConfigurador } from "@/app/cableado/formulario";
+import { ResultadoArmado } from "@/app/referencia/cableado/armado";
+import { FormularioConfigurador } from "@/app/referencia/cableado/formulario";
 import { MAX_SALIDAS } from "@/lib/api-estacion/composicion";
 import {
   VARIANTES,
@@ -287,7 +287,7 @@ describe("configurador", () => {
   it("el formulario y el resultado se pintan, con los errores en su campo", () => {
     const estado = leerConfigurador({ ...Object.fromEntries(parametrosDe(configuracionDe("base"))), e: "1", p2: "25" });
     const form = renderToStaticMarkup(createElement(FormularioConfigurador, { configuracion: estado.configuracion, errores: estado.errores }));
-    expect(form).toMatch(/<form [^>]*action="\/cableado" method="get"/);
+    expect(form).toMatch(/<form [^>]*action="\/referencia\/cableado" method="get"/);
     expect(form).toMatch(/id="cfg-p2"[^>]*aria-invalid="true"/);
     const html = renderToStaticMarkup(createElement(ResultadoArmado, { configuracion: configuracionDe("con-reles-ky019"), id: "x", titulo: "Caja <1>", descripcion: "d" }));
     for (const marca of ["data-materiales", "data-presupuesto", "data-conexiones", "data-pasos"]) expect(html).toContain(marca);

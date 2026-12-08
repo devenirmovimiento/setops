@@ -1,6 +1,6 @@
-// Las secciones del catálogo de componentes (/sistema/componentes). Cada una vive en su archivo,
-// `piezas/<id>.tsx`, y tiene su ancla (`/sistema/componentes#<id>`) y su propia dirección
-// (`/sistema/componentes/<id>`). Un componente compartido nuevo se añade a la sección que le toca
+// Las secciones del catálogo de componentes (/referencia/componentes). Cada una vive en su archivo,
+// `piezas/<id>.tsx`, y tiene su ancla (`/referencia/componentes#<id>`) y su propia dirección
+// (`/referencia/componentes/<id>`). Un componente compartido nuevo se añade a la sección que le toca
 // o en una nueva: aquí, en `piezas/<id>.tsx` y en `piezas/index.ts`. `tests/catalogo.test.ts`
 // comprueba que coinciden.
 

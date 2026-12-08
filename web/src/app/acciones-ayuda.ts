@@ -16,7 +16,7 @@ export async function cambiarPrimerosPasos(datos: FormData): Promise<void> {
   if (valor !== "descartar" && valor !== "ensenar") return;
   descartarPrimerosPasos(valor === "descartar");
   revalidatePath("/");
-  revalidatePath("/sistema/ayuda");
+  revalidatePath("/referencia/ayuda");
 }
 
 /** Cierra el aviso de novedades; con `ir=1`, además lleva a ellas. */
@@ -24,5 +24,5 @@ export async function cerrarAvisoNovedades(datos: FormData): Promise<void> {
   await exigirSesion();
   marcarNovedadesVistas(leerNovedades().huella);
   revalidatePath("/", "layout");
-  if (datos.get("ir") === "1") redirect("/sistema/novedades");
+  if (datos.get("ir") === "1") redirect("/referencia/novedades");
 }

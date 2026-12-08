@@ -24,9 +24,10 @@ export function tituloSubseccion(seccion: string, lista: readonly Subseccion[], 
   return partes.join(" · ");
 }
 
-/** El `<h1>` de Cultivos y de Sistema en todas sus pestañas. */
+/** El `<h1>` de Cultivos, de Sistema y de Referencia en todas sus pestañas. */
 export const TITULO_CULTIVOS = "Cultivos";
 export const TITULO_SISTEMA = "Sistema";
+export const TITULO_REFERENCIA = "Referencia";
 
 /**
  * Cultivos: los en curso, todos (con los cerrados, la comparación y el CSV), el diario de
@@ -45,17 +46,43 @@ export const SUBSECCIONES_CULTIVOS = [
 
 export type SubseccionCultivos = (typeof SUBSECCIONES_CULTIVOS)[number]["id"];
 
-/** Sistema: los ajustes de la web y, detrás, lo que se usa de vez en cuando. */
+/**
+ * Sistema: los ajustes de la web y, detrás, lo que se usa de vez en cuando. Lo que es
+ * referencia (ayuda, novedades, cableado y el catálogo de componentes) está en Referencia.
+ */
 export const SUBSECCIONES_SISTEMA = [
   { id: "sistema", titulo: "Ajustes", href: "/sistema" },
-  { id: "integraciones", titulo: "Integraciones", href: "/sistema/integraciones" },
-  { id: "papelera", titulo: "Papelera", href: "/sistema/papelera" },
   // Las vistas: crear, renombrar, duplicar y borrar (web/README.md, «Vistas»).
   { id: "vistas", titulo: "Vistas", href: "/sistema/vistas" },
-  { id: "cableado", titulo: "Cableado", href: "/cableado" },
-  { id: "novedades", titulo: "Novedades", href: "/sistema/novedades" },
-  { id: "ayuda", titulo: "Ayuda", href: "/sistema/ayuda" },
-  { id: "componentes", titulo: "Componentes", href: "/sistema/componentes" },
+  { id: "integraciones", titulo: "Integraciones", href: "/sistema/integraciones" },
+  // La versión de la web, las novedades de GitHub y la actualización.
+  { id: "version", titulo: "Versión", href: "/sistema/version" },
+  { id: "papelera", titulo: "Papelera", href: "/sistema/papelera" },
 ] as const satisfies readonly Subseccion[];
 
 export type SubseccionSistema = (typeof SUBSECCIONES_SISTEMA)[number]["id"];
+
+/**
+ * Referencia: lo que se consulta y no se configura. Hasta diciembre de 2026 eran pestañas de
+ * Sistema (/sistema/ayuda, /sistema/novedades, /cableado y /sistema/componentes): esas
+ * direcciones redirigen aquí (`REDIRECCIONES_REFERENCIA`, next.config.ts) y su ámbito en las
+ * vistas sigue siendo el de entonces (src/lib/vistas-claves.ts). `/referencia` lleva a la ayuda
+ * (src/app/referencia/page.tsx).
+ */
+export const SUBSECCIONES_REFERENCIA = [
+  { id: "ayuda", titulo: "Ayuda", href: "/referencia/ayuda" },
+  { id: "novedades", titulo: "Novedades", href: "/referencia/novedades" },
+  { id: "cableado", titulo: "Cableado", href: "/referencia/cableado" },
+  { id: "componentes", titulo: "Componentes", href: "/referencia/componentes" },
+] as const satisfies readonly Subseccion[];
+
+export type SubseccionReferencia = (typeof SUBSECCIONES_REFERENCIA)[number]["id"];
+
+/** Las direcciones antiguas de lo que ahora está en Referencia, con su destino (`:resto*` sigue igual). */
+export const REDIRECCIONES_REFERENCIA = [
+  { source: "/sistema/ayuda", destination: "/referencia/ayuda" },
+  { source: "/sistema/novedades", destination: "/referencia/novedades" },
+  { source: "/cableado", destination: "/referencia/cableado" },
+  { source: "/sistema/componentes", destination: "/referencia/componentes" },
+  { source: "/sistema/componentes/:resto*", destination: "/referencia/componentes/:resto*" },
+] as const;

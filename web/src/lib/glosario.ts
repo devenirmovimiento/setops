@@ -1,6 +1,6 @@
 // Glosario de la web: la única fuente de los términos que se explican. La ayuda contextual
 // (el botón «?» de `AyudaTermino`, src/app/componentes/ayuda-termino.tsx) y la página
-// /sistema/ayuda leen de aquí, así que no pueden decir cosas distintas. Un término nuevo se
+// /referencia/ayuda leen de aquí, así que no pueden decir cosas distintas. Un término nuevo se
 // añade a `TERMINOS` y se usa con su clave: `tests/glosario.test.ts` comprueba que cada
 // `<AyudaTermino clave="…">` del código tiene su entrada.
 //
@@ -19,7 +19,7 @@ export interface LugarTermino {
 }
 
 export interface Termino {
-  /** Ancla en /sistema/ayuda y clave de `AyudaTermino`. Minúsculas, sin acentos, con guiones. */
+  /** Ancla en /referencia/ayuda y clave de `AyudaTermino`. Minúsculas, sin acentos, con guiones. */
   clave: string;
   /** Cómo se escribe en la interfaz. */
   termino: string;
@@ -229,7 +229,7 @@ export function terminoDe(clave: ClaveGlosario): Termino {
 
 /** Enlace a un término en el glosario. */
 export function enlaceGlosario(clave: ClaveGlosario): string {
-  return `/sistema/ayuda#${clave}`;
+  return `/referencia/ayuda#${clave}`;
 }
 
 /** Una tarea frecuente, paso a paso. */

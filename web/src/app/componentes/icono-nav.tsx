@@ -100,6 +100,13 @@ const TRAZOS: Record<string, ReactNode> = {
       <circle cx="8" cy="14" r="2" />
     </>
   ),
+  // Referencia: un libro abierto (lo que se consulta).
+  referencia: (
+    <>
+      <path d="M10 5.5C8.5 4.3 6 3.8 3 4v11.5c3-.2 5.5.3 7 1.5 1.5-1.2 4-1.7 7-1.5V4c-3-.2-5.5.3-7 1.5z" />
+      <path d="M10 5.5V17" />
+    </>
+  ),
 };
 
 /** Las claves de todos los iconos, en su orden (el catálogo los enseña todos). */

@@ -53,22 +53,9 @@
   align-items: start;
 }
 
-/* «Configuración» es una pila de formularios: en escritorio, en dos columnas (consignas junto a
-   luz, aire y bomba; plazas junto al nombre), con lo plegado (Instalación) a lo ancho de las dos
-   (componentes/plegables.css).
-   Se leen por filas; `dense` sube a su hueco lo que va después de un plegado. Cada formulario
-   ya pone sus campos de dos en dos. La zona de peligro, en una columna. */
-.contenido-pagina > .grupo-estacion[data-grupo="configuracion"],
-.contenido-pagina > .grupo-estacion[data-grupo="peligro"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@container contenido (width > 56rem) {
-  .contenido-pagina > .grupo-estacion[data-grupo="configuracion"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-flow: row dense;
-  }
-}
+/* «Configuración» lleva índice lateral (componentes/indice-lateral.css): sus secciones van una
+   debajo de otra, cada una a todo el ancho que deja el índice, y cada formulario pone sus
+   campos de dos en dos. */
 
 /* «Placa y composición»: las tablas de salidas y sensores, el esquema y sus conexiones necesitan
    todo el ancho, y lo plegado se lee como una lista de títulos. Una sola columna. */

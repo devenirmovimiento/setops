@@ -1,5 +1,5 @@
 // Aviso de una versión nueva publicada (src/lib/version-disponible.ts): una línea arriba del
-// contenido con «Ver» (un enlace a /sistema#version) y «Ahora no» (un formulario: no vuelve a
+// contenido con «Ver» (un enlace a /sistema/version) y «Ahora no» (un formulario: no vuelve a
 // salir hasta la siguiente versión). Funciona sin JavaScript. Con la
 // comprobación apagada (`SETOPS_BUSCAR_VERSIONES=no`) o en modo demo no sale nunca.
 
@@ -22,7 +22,7 @@ export function AvisoVersion() {
       acciones={
         <form action={descartarVersion}>
           <input type="hidden" name="version" value={nueva.version} />
-          <BotonEnlace href="/sistema#version" variante="secundario" tamano="pequeno">
+          <BotonEnlace href="/sistema/version" variante="secundario" tamano="pequeno">
             Ver
           </BotonEnlace>
           <Boton type="submit" variante="secundario" tamano="pequeno" aria-label="Ahora no: cerrar el aviso de la versión nueva">

@@ -1,5 +1,5 @@
-/* 4. Componentes · Esquema de conexión y armado (src/app/cableado/): el esquema y la tabla
-   de conexiones de /cableado, de /placas/<id> y del armado de cada estación, que se imprime. */
+/* 4. Componentes · Esquema de conexión y armado (src/app/referencia/cableado/): el esquema y la tabla
+   de conexiones de /referencia/cableado, de /placas/<id> y del armado de cada estación, que se imprime. */
 
 /* main es una rejilla: sin esto, el esquema ensancha la página en el móvil en vez de
    desplazarse. */
@@ -87,7 +87,7 @@
   font-size: var(--letra-pequena);
 }
 
-/* Lo que sale de una configuración (src/app/cableado/armado.tsx): materiales, presupuesto y
+/* Lo que sale de una configuración (src/app/referencia/cableado/armado.tsx): materiales, presupuesto y
    pasos. */
 .armado {
   display: grid;

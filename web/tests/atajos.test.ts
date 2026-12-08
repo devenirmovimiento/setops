@@ -179,6 +179,6 @@ describe("hoja de ayuda y tabla", () => {
   it("el layout solo los monta con sesión y encendidos; /sistema los apaga y la ayuda los lista", () => {
     expect(fuente("layout.tsx")).toContain("dentro && atajosActivos(almacen.get(COOKIE_ATAJOS)?.value) ? <AtajosTeclado /> : null");
     expect(fuente("sistema/page.tsx")).toContain("<form action={cambiarAtajos}");
-    expect(fuente("sistema/ayuda/page.tsx")).toContain("<TablaAtajos />");
+    expect(fuente("referencia/ayuda/page.tsx")).toContain("<TablaAtajos />");
   });
 });

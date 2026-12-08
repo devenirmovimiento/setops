@@ -207,7 +207,7 @@ describe("claves", () => {
       "/recetas": "cultivos/recetas",
       "/sistema": "sistema/ajustes",
       "/sistema/vistas": "sistema/vistas",
-      "/cableado": "sistema/cableado",
+      "/referencia/cableado": "sistema/cableado",
       "/inventario/4": "inventario/insumo",
       "/reglas/2": "reglas/regla",
       "/tareas": "tareas",
@@ -461,9 +461,9 @@ describe("las secciones con título usan Seccion o Bloque", () => {
       "estaciones/[id]/etiqueta/page.tsx",
       "estaciones/[id]/quitar/page.tsx",
       "pared/page.tsx",
-      "sistema/componentes/page.tsx",
-      "sistema/componentes/direcciones/page.tsx",
-      "sistema/componentes/direcciones/cuadro-mandos.tsx",
+      "referencia/componentes/page.tsx",
+      "referencia/componentes/direcciones/page.tsx",
+      "referencia/componentes/direcciones/cuadro-mandos.tsx",
     ].map((r) => path.normalize(r)),
   );
 

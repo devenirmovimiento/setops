@@ -4,7 +4,7 @@ import { NoDisponible, Seccion } from "@/app/componentes/compartidos";
 import { EnLinea } from "@/app/componentes/en-linea";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { VERSION_WEB, leerNovedades, marcarNovedadesVistas } from "@/lib/novedades";
-import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_REFERENCIA, tituloSubseccion, TITULO_REFERENCIA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
 import { formatearDia } from "@/lib/fechas";
 import { Bloque, claveBloque } from "@/app/componentes/bloque";
@@ -12,10 +12,10 @@ import { Bloque, claveBloque } from "@/app/componentes/bloque";
 // Lee el CHANGELOG (una vez por proceso) y apunta las novedades como vistas en cada visita.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "novedades") };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_REFERENCIA, SUBSECCIONES_REFERENCIA, "novedades") };
 
 /**
- * Novedades (`/sistema/novedades`): las últimas entradas de CHANGELOG.md de la web instalada
+ * Novedades (`/referencia/novedades`): las últimas entradas de CHANGELOG.md de la web instalada
  * (src/lib/novedades.ts). Abrirla da por vistas las novedades: quita el aviso de arriba.
  */
 export default async function Novedades() {
@@ -27,10 +27,10 @@ export default async function Novedades() {
     <>
       <CabeceraSeccion
         ancho="lectura"
-        titulo={TITULO_SISTEMA}
-        pestanas={SUBSECCIONES_SISTEMA}
+        titulo={TITULO_REFERENCIA}
+        pestanas={SUBSECCIONES_REFERENCIA}
         actual="novedades"
-        etiqueta="Subsecciones de Sistema"
+        etiqueta="Subsecciones de Referencia"
       />
       <Seccion id="intro" titulo="Sobre las novedades" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Lo que ha cambiado en la web en las últimas versiones, de lo más nuevo a lo más antiguo. Esta es la versión{" "}
@@ -80,7 +80,7 @@ export default async function Novedades() {
         ))
       )}
       <p className="meta">
-        La ayuda y el glosario de la web están en <Link href="/sistema/ayuda">Ayuda</Link>.
+        La ayuda y el glosario de la web están en <Link href="/referencia/ayuda">Ayuda</Link>.
       </p>
     </>
   );
