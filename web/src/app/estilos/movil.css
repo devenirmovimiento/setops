@@ -379,6 +379,32 @@
 
 /* Pantallas táctiles (sin ratón que pase por encima): lo que en el escritorio sale al pasar el
    ratón, aquí está siempre a la vista. */
+/* Direcciones visuales (paginas/direcciones.css): el cuadro de mandos y la muestra del panel
+   de inicio, en una columna; las cifras de la maqueta, a tamaño de título para que quepan tres. */
+@media (max-width: 55.99rem) {
+  .cuadro {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "cabecera"
+      "cajas"
+      "lateral";
+  }
+
+  .muestra-inicio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .cuadro-cifra {
+    font-size: var(--letra-titulo);
+  }
+
+  .cuadro-titular {
+    font-size: var(--letra-titulo);
+  }
+}
+
 @media (hover: none) {
   /* «+» para apuntar una tarea en un día del calendario. */
   .cal-apuntar {

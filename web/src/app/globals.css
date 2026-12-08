@@ -109,6 +109,7 @@
 @import "./estilos/paginas/graficas.css" layer(paginas);
 @import "./estilos/paginas/arrastres.css" layer(paginas);
 @import "./estilos/paginas/catalogo.css" layer(paginas);
+@import "./estilos/paginas/direcciones.css" layer(paginas);
 @import "./estilos/paginas/rapido.css" layer(paginas);
 @import "./estilos/paginas/promocion.css" layer(paginas);
 @import "./estilos/paginas/vistas.css" layer(paginas);

@@ -26,7 +26,7 @@ function faseDeEjemplo(id: number, fase: string, cuando: number, dias: number | 
 }
 
 /** Un cultivo de 24 días con traslado, tres fases (una programada), cosechas, una incidencia y tareas. */
-const VIDA = construirLineaDeVida(
+export const VIDA = construirLineaDeVida(
   {
     cultivo: { id: 7, nombre: "Gírgola de ejemplo", inicio: AHORA_S - 24 * DIA_S, fin: null, manda: 1, estacion_id: 2, estacion_nombre: "caja2" },
     programaciones: [

@@ -7,7 +7,7 @@ import { Ejemplo, Pieza } from "../pieza";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 
 /** Las consignas de la caja de ejemplo. */
-const CONSIGNAS: Consignas = {
+export const CONSIGNAS: Consignas = {
   humedad: { objetivo_pct: 90, banda_pct: 3 },
   co2: { maximo_ppm: 800 },
   temperatura: { objetivo_c: 20, banda_c: 1 },
@@ -26,7 +26,7 @@ const salida = (datos: Partial<EstadoActuador> & Pick<EstadoActuador, "encendido
  * Una caja de ejemplo trabajando: húmeda por debajo de la consigna (el atomizador A echa
  * niebla), CO₂ en consigna, el ventilador renovando al 60 % y el calentador en reposo.
  */
-const ESTADO: EstadoEstacion = {
+export const ESTADO: EstadoEstacion = {
   nombre: "caja1",
   version: "0.4.0",
   uptime_s: 3 * DIA_S + 4 * 3_600,
@@ -66,7 +66,7 @@ const PAUSA: EstadoEstacion = {
   ) as EstadoEstacion["actuadores"],
 };
 
-const HISTORICO = { puntos: PUNTOS, desde_s: AHORA_S - DIA_S, hasta_s: AHORA_S };
+export const HISTORICO = { puntos: PUNTOS, desde_s: AHORA_S - DIA_S, hasta_s: AHORA_S };
 
 export function CatalogoEstadoEstacion() {
   return (

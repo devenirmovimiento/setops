@@ -20,6 +20,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   también pierden ese borde lateral. Las hojas bajan de 1555 a 1485 reglas y ya no repiten
   bloques idénticos (había 39 grupos); un test lo vigila. En el catálogo, secciones nuevas
   «Plegables» y «Composición».
+- **Tres direcciones visuales para elegir la identidad de la web.** En
+  `/sistema/componentes/direcciones`, «cuaderno de campo», «instrumento de laboratorio» y
+  «editorial de alto contraste», cada una un juego de tokens (letra servida desde la propia web,
+  colores en claro y en oscuro, escala, radios, sombras y densidad) que se aplica con un atributo
+  en `<html>`, con una maqueta del panel de inicio como cuadro de mandos y seis pantallas de
+  muestra. Contraste AA comprobado. Capturas, pros y contras y recomendación en
+  `docs/interfaz/direcciones/`. El aspecto de la web no cambia.
 - **Botones y campos con sus primitivas.** Todo botón es `Boton` o `BotonEnlace` (variantes
   primario, secundario, discreto, peligro y plano; tamaños normal y pequeño; icono; ocupado), y
   todo campo `Campo`, `CampoCasilla` o `GrupoOpciones`: un test falla si vuelve un `<button>`,
