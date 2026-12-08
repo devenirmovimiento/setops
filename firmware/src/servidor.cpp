@@ -176,7 +176,7 @@ class ManejadorOta : public RequestHandler {
     if (subida.reinicio_pendiente()) {
       Serial.println("[ota] Firmware recibido y validado");
       reiniciar = true;
-      reiniciar_en_ms = millis() + 1500;
+      reiniciar_en_ms = millis() + setops::OTA_REINICIO_MS;
     } else if (!respondida_) {
       Serial.printf("[ota] Petición rechazada (%d)\n", subida.respuesta().codigo);
     }

@@ -17,3 +17,4 @@ export const POST = metodoNoPermitido;
 export const PUT = metodoNoPermitido;
 export const PATCH = metodoNoPermitido;
 export const DELETE = metodoNoPermitido;
+export const OPTIONS = metodoNoPermitido;

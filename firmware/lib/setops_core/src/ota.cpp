@@ -239,7 +239,7 @@ void ActualizacionOta::terminar() {
   documento["ok"] = true;
   documento["bytes"] = recibidos_;
   documento["md5"] = md5_;
-  documento["reinicio_s"] = 2;
+  documento["reinicio_s"] = OTA_REINICIO_MS / 1000;
   Respuesta respuesta;
   serializeJson(documento, respuesta.cuerpo);
   respuesta_ = respuesta;

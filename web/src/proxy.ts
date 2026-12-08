@@ -7,7 +7,8 @@
 // La API de lectura (`/api/v1/`, src/lib/api-v1.ts) admite además el token de
 // `SETOPS_API_TOKEN`: una petición a esas rutas con `Authorization: Bearer` pasa sin cookie
 // y es la ruta quien comprueba el token. En cualquier otra ruta el `Bearer` no cuenta. El
-// calendario en iCal (`/api/v1/calendario.ics`) admite además el token en `?token=`.
+// calendario en iCal (`/api/v1/calendario.ics`) admite además el token en `?token=`. Su 401
+// es el mismo que el de las rutas, con `WWW-Authenticate`.
 //
 // En modo demo (`SETOPS_DEMO`, src/lib/demo.ts) lo primero es otra cosa: toda petición que no
 // sea GET ni HEAD responde 403 sin llegar a Next, sin excepciones (todas las escrituras de la
@@ -15,7 +16,7 @@
 // contraseña: `claveConfigurada()` es `null` en demo.
 
 import { NextResponse, type NextRequest } from "next/server";
-import { rutaApiV1, traeBearerDeApi, traeTokenEnUrl } from "@/lib/api-v1-acceso";
+import { respuestaNoAutorizadoApiV1, rutaApiV1, traeBearerDeApi, traeTokenEnUrl } from "@/lib/api-v1-acceso";
 import { TEXTO_SOLO_LECTURA, metodoQueEscribe, modoDemo, rutaVetadaEnDemo } from "@/lib/demo";
 import { CABECERA_RUTA } from "@/lib/pared";
 import { CABECERA_URL } from "@/lib/vistas-claves";
@@ -90,6 +91,8 @@ export function proxy(peticion: NextRequest) {
   if (traeTokenEnUrl(ruta, peticion.nextUrl.searchParams)) return seguir(peticion);
   if (sesionValida(peticion.cookies.get(COOKIE_SESION)?.value, clave)) return seguir(peticion);
 
+  // La API de lectura responde el mismo 401 que darían sus rutas (src/lib/api-v1-acceso.ts).
+  if (rutaApiV1(ruta)) return respuestaNoAutorizadoApiV1(ruta, peticion.headers, peticion.nextUrl.searchParams);
   if (respondeCon401(ruta, peticion.method)) {
     return NextResponse.json(
       { error: "no_autorizado", mensaje: "Hace falta iniciar sesión en la web." },

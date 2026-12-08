@@ -156,7 +156,7 @@ async function llamar(ruta: string, opciones: Parameters<typeof pedir>[1] = {}):
   if (delProxy.headers.get("x-middleware-next") !== "1") return delProxy;
   const url = new URL(ruta, BASE);
   const partes = url.pathname.split("/");
-  const metodo = (opciones.metodo ?? "GET") as "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  const metodo = (opciones.metodo ?? "GET") as "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS";
   if (url.pathname === "/api/v1/estaciones") return (await rutas.lista())[metodo](peticion);
   if (url.pathname === "/api/v1/metricas") return (await rutas.metricas())[metodo](peticion);
   if (url.pathname === "/api/v1/tareas") return (await rutas.tareas())[metodo](peticion);
@@ -242,6 +242,21 @@ describe("acceso con SETOPS_CLAVE y SETOPS_API_TOKEN", () => {
     }
   });
 
+  it("el 401 del proxy es el mismo que el de la ruta", async () => {
+    for (const ruta of RUTAS_V1()) {
+      // Sin Bearer ni sesión lo corta el proxy; con otro token, la ruta.
+      const delProxy = proxy(pedir(ruta));
+      expect(delProxy.headers.get("x-middleware-next"), ruta).toBeNull();
+      const deLaRuta = await llamar(ruta, { token: "otro-token" });
+      for (const r of [delProxy, deLaRuta]) {
+        expect(r.status, ruta).toBe(401);
+        expect(r.headers.get("cache-control"), ruta).toBe("no-store");
+        expect(r.headers.get("www-authenticate"), ruta).toBe('Bearer realm="setops"');
+      }
+      expect(await delProxy.json(), ruta).toEqual(await deLaRuta.json());
+    }
+  });
+
   it("un token equivocado da 401 aunque haya sesión", async () => {
     prueba.cookies.set(COOKIE_SESION, crearValorSesion(CLAVE));
     expect((await llamar("/api/v1/estaciones", { token: "otro-token" })).status).toBe(401);
@@ -279,11 +294,11 @@ describe("acceso sin SETOPS_CLAVE", () => {
 });
 
 describe("solo GET", () => {
-  it("POST, PUT, PATCH y DELETE responden 405 en todas las rutas", async () => {
+  it("POST, PUT, PATCH, DELETE y OPTIONS responden 405 en todas las rutas", async () => {
     process.env.SETOPS_CLAVE = CLAVE;
     process.env.SETOPS_API_TOKEN = TOKEN;
     for (const ruta of RUTAS_V1()) {
-      for (const metodo of ["POST", "PUT", "PATCH", "DELETE"]) {
+      for (const metodo of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
         const r = await llamar(ruta, { metodo, token: TOKEN });
         expect(r.status, `${metodo} ${ruta}`).toBe(405);
         expect(r.headers.get("allow")).toBe("GET, HEAD");
@@ -292,7 +307,10 @@ describe("solo GET", () => {
   });
 
   it("405 también sin ninguna variable", async () => {
-    for (const ruta of RUTAS_V1()) expect((await llamar(ruta, { metodo: "POST" })).status, ruta).toBe(405);
+    for (const ruta of RUTAS_V1()) {
+      expect((await llamar(ruta, { metodo: "POST" })).status, ruta).toBe(405);
+      expect((await llamar(ruta, { metodo: "OPTIONS" })).status, ruta).toBe(405);
+    }
   });
 });
 

@@ -1922,7 +1922,8 @@ Expect: 100-continue
 | `Expect` | recomendada | `100-continue`. La estación no responde `100`, pero el cliente espera un momento antes de mandar el cuerpo y así recibe limpio un rechazo |
 
 Respuesta `200`, cuando el firmware está escrito y comprobado. La estación se reinicia
-un segundo y medio después (`reinicio_s` lo da redondeado, siempre `2`):
+`reinicio_s` segundos después de responder (hoy, `2`; antes del 0.21.1 decía `2` pero se
+reiniciaba a los 1,5 s):
 
 ```json
 {
