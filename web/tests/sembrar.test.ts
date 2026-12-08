@@ -87,6 +87,10 @@ describe("npm run sembrar", () => {
     };
     expect(calorCaja2.n).toBeNull();
     expect(contar(db, "SELECT MAX(fallos) AS n FROM lecturas WHERE estacion_id = ?", caja2.id)).toBe(1);
+    // El CO₂ sube despacio: entre ventilaciones quedan tramos útiles para la actividad del micelio.
+    for (const caja of [caja1, caja2]) {
+      expect(contar(db, "SELECT COUNT(*) AS n FROM micelio_hora WHERE estacion_id = ? AND tramos > 0", caja.id)).toBeGreaterThan(24);
+    }
 
     const cultivos = listarCultivos({}, db);
     expect(cultivos).toHaveLength(5);

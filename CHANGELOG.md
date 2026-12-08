@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **La demostración enseña la actividad del micelio.** El simulador subía el CO₂ de 24 a
+  180 ppm por minuto y el ventilador se encendía cada 1-3 minutos, así que ningún tramo con
+  él parado servía y la base de `npm run sembrar` y el modo demo solo enseñaban el estado
+  vacío. Ahora el micelio produce de 6 a 30 ppm por minuto (`--micelio bajo|medio|alto`), lo
+  de una caja de unos 60 l, y sale la gráfica en «Rendimiento y clima» de cada cultivo.
 - **La línea de vida dice si el cultivo mandaba en cada caja por la que pasó.** Hasta ahora
   solo se sabía de la caja en la que está (o en la que estaba al cerrarse); ahora se guarda
   por estancia, con sus cambios (migración 43), y la banda «Cajas» y su tabla se parten en
