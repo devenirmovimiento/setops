@@ -9,6 +9,17 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Ilustraciones de las especies y estados vacíos con acción.** Un dibujo a línea propio
+  por especie del catálogo (gírgola, gírgola de verano, rosa y amarilla, cardo, shiitake, melena
+  de león, reishi y seta de chopo), uno genérico, el de la caja y tres escenas (sin cultivos, sin
+  datos, todo en orden), con el color del texto en los dos temas. Salen en las tarjetas de los
+  cultivos, en la lista de cultivos, en «Especies y recetas» y en la barra lateral, donde los
+  cultivos ya no llevan siglas y cada caja lleva una cajita con su número, distinto en cada una
+  («caja A» y «caja B» ya no comparten «CA»). El paso «Qué» del alta de un cultivo elige la
+  especie entre tarjetas ilustradas, con «Otra» para escribirla. Todos los estados vacíos son
+  `EstadoVacio`: con su dibujo y, cuando hay algo que hacer, su acción (las reglas enseñan sus
+  plantillas, las fotos «Anotar con una foto», los movimientos del inventario «Apuntar un
+  movimiento», la vista de pared «Dar de alta una estación»).
 - (web) **Menos texto: las explicaciones, tras su «?», y densidad cómoda o compacta.** En la
   vista «Por defecto» la explicación de cada sección sale plegada tras el «?» de su título, que
   la abre en su sitio (sin JavaScript); en «Todo», abiertas. Cada vista lo guarda y se cambia en

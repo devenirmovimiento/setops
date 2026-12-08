@@ -7,7 +7,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { ListaEventos, OPCIONES_TABLA_EVENTOS, columnasEventos } from "../../../componentes/lista-eventos";
 import { CabeceraSeccion } from "../../../componentes/cabecera-seccion";
 import { pestanasEstacion } from "@/lib/secciones-estacion";
-import { Seccion, Vacio } from "@/app/componentes/compartidos";
+import { Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
@@ -64,10 +64,10 @@ export default async function EventosEstacion({
 
       <Seccion id="eventos" titulo="Eventos" tituloSoloLector>
         {sinFiltrar === 0 ? (
-          <Vacio>
+          <EstadoVacio dibujo="en-orden">
             Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios y los cambios
             de consignas desde que la web la vigila.
-          </Vacio>
+          </EstadoVacio>
         ) : (
           <>
             <p className="meta">

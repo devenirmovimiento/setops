@@ -40,11 +40,12 @@ import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
 import { borrar, duplicar, type ValoresReceta } from "./acciones";
 import { FichaEspecie } from "./ficha-especie";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
-import { Seccion, Vacio } from "@/app/componentes/compartidos";
+import { Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
 import { Plegable } from "@/app/componentes/plegable";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { IlustracionEspecie } from "../componentes/ilustracion";
 
 export const dynamic = "force-dynamic";
 
@@ -321,7 +322,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           <ul>
             {ESPECIES.map((e) => (
               <li key={e.clave}>
-                <a href={`#${e.clave}`}>{e.nombre}</a>{" "}
+                <IlustracionEspecie especie={e.nombre} tamano="pequena" /> <a href={`#${e.clave}`}>{e.nombre}</a>{" "}
                 <span className="meta">({cuentaRecetas(porEspecie.get(e.clave)!)})</span>
               </li>
             ))}
@@ -358,7 +359,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
 
       <Seccion id="propias" titulo="Recetas sin especie" className="recetas-sin-especie">
         {propias.length === 0 ? (
-          <Vacio
+          <EstadoVacio
             para="Una receta propia guarda tus fases, con sus consignas y su duración, para usarla al empezar un cultivo."
             accion={
               <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} tamano="normal">
@@ -367,7 +368,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
             }
           >
             Todavía no hay ninguna: se crean desde cero o a partir de la de una especie.
-          </Vacio>
+          </EstadoVacio>
         ) : sinEspecie.length === 0 ? (
           <p className="meta">Todas tus recetas usan el perfil de una especie: están con ella, más arriba.</p>
         ) : (

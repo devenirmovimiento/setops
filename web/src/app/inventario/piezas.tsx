@@ -1,6 +1,7 @@
 // Piezas de las páginas del inventario (/inventario y /inventario/<id>): la tabla de los
 // movimientos y el texto de las existencias. Sin "use client".
 
+import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "@/app/componentes/tabla";
 import {
@@ -28,11 +29,14 @@ export function TablaMovimientos({
   zona,
   conInsumo = true,
   url,
+  vacioAccion,
 }: {
   movimientos: MovimientoConNombres[];
   zona: string;
   conInsumo?: boolean;
   url?: UrlTabla;
+  /** La acción del estado vacío: apuntar el primer movimiento o dar de alta un insumo. */
+  vacioAccion?: ReactNode;
 }) {
   const fecha = formatoFecha("fechaHora", zona);
   const columnas: ColumnaTabla<MovimientoConNombres>[] = [
@@ -116,6 +120,7 @@ export function TablaMovimientos({
       opciones={{ prefijo: PREFIJO_MOVIMIENTOS, ordenInicial: { columna: "fecha", sentido: "desc" }, porPagina: 20, tamanos: [20, 50, 100] }}
       buscar="Buscar un movimiento"
       vacio="Aún no hay movimientos."
+      vacioAccion={vacioAccion}
     />
   );
 }

@@ -10,6 +10,7 @@ import type { Vista } from "@/lib/vista";
 import { visibilidad } from "@/lib/vistas-claves";
 import { claveDeSeccion, editandoVista, estadoVista } from "@/lib/vistas-estado";
 import { Aviso } from "./aviso";
+import { Ilustracion, type ClaveIlustracion } from "./ilustracion";
 import { ControlesSeccion } from "./controles-vista";
 import { Plegable } from "./plegable";
 
@@ -75,7 +76,7 @@ export function MensajeResultado({
 
 /**
  * Ayuda de una sección: qué es y para qué sirve. No es un estado: para «no hay nada» está
- * `Vacio`. La `larga` no sale con `vista="diario"` (la subsección del día a día); sin
+ * `EstadoVacio`. La `larga` no sale con `vista="diario"` (la subsección del día a día); sin
  * `vista`, sale siempre.
  */
 export function Ayuda({
@@ -106,33 +107,42 @@ export type MotivoVacio = "todavia" | "filtro";
 /**
  * Estado vacío: aquí no hay nada (ni datos, ni cultivos, ni eventos…). `children` dice por
  * qué; `para`, para qué sirve la pantalla o el bloque, y `accion`, la primera acción (un
- * botón o un enlace con clase `boton`). Sin `para` ni `accion` es un párrafo, como siempre;
- * con alguno, un bloque con los tres en ese orden. Lleva `data-vacio` con su `motivo`.
+ * botón o un enlace con clase `boton`): si hay algo que hacer para salir del vacío, va.
+ * Sin `para`, `accion` ni `dibujo` es un párrafo (dentro de una tabla, una lista o una
+ * tarjeta); con alguno, un bloque con el dibujo (`dibujo`, una escena o una especie de
+ * ilustracion.tsx; por defecto «sin datos», y ninguno con `motivo="filtro"` o `dibujo={null}`)
+ * y al lado los tres textos en ese orden. Lleva `data-vacio` con su `motivo`.
  */
-export function Vacio({
+export function EstadoVacio({
   children,
   para,
   accion,
+  dibujo,
   motivo = "todavia",
   ...data
 }: {
   children?: ReactNode;
   para?: ReactNode;
   accion?: ReactNode;
+  dibujo?: ClaveIlustracion | null;
   motivo?: MotivoVacio;
 } & AtributosData) {
-  if (!para && !accion) {
+  if (!para && !accion && !dibujo) {
     return (
       <p className="vacio" data-vacio={motivo} {...data}>
         {children}
       </p>
     );
   }
+  const escena = dibujo === undefined ? (motivo === "filtro" ? null : "sin-datos") : dibujo;
   return (
     <div className="vacio vacio-completo" data-vacio={motivo} {...data}>
-      {para ? <p className="vacio-para">{para}</p> : null}
-      {children ? <p>{children}</p> : null}
-      {accion ? <p className="vacio-accion fila">{accion}</p> : null}
+      {escena ? <Ilustracion nombre={escena} tamano="grande" /> : null}
+      <div className="vacio-texto">
+        {para ? <p className="vacio-para">{para}</p> : null}
+        {children ? <p>{children}</p> : null}
+        {accion ? <p className="vacio-accion fila">{accion}</p> : null}
+      </div>
     </div>
   );
 }

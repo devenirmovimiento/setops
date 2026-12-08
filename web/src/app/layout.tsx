@@ -94,7 +94,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         // Los cultivos en curso: si son pocos, cada uno tiene su entrada en la barra.
         listarCultivos()
           .filter((c) => c.fin === null)
-          .map((c) => ({ id: c.id, nombre: c.nombre })),
+          .map((c) => ({ id: c.id, nombre: c.nombre, especie: c.especie })),
       )
     : [];
   // Junto a «Tareas», cuántas hay vencidas o para hoy (como el contador de alertas).

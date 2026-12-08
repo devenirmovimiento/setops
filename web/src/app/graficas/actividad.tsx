@@ -11,7 +11,7 @@ import type { DatosActividadExplorador } from "@/lib/actividad-datos";
 import { enlaceExplorador } from "@/lib/explorador";
 import { fechaHora } from "@/lib/grafica";
 import { BloqueActividad } from "../componentes/actividad";
-import { Seccion, Vacio } from "../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../componentes/compartidos";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 
 export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplorador; zona: string }) {
@@ -19,7 +19,7 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
   if (datos.cajas.length === 0) {
     return (
       <Seccion id="graficas" titulo="Gráficas" tituloSoloLector>
-        <Vacio>No hay nada que enseñar con lo elegido.</Vacio>
+        <EstadoVacio>No hay nada que enseñar con lo elegido.</EstadoVacio>
       </Seccion>
     );
   }

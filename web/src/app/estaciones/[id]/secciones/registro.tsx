@@ -8,7 +8,7 @@ import { recolector } from "@/lib/recolector";
 import { EVENTOS_EN_PANEL, rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { AlertasResueltas } from "../../../componentes/alertas";
-import { Ayuda, Seccion, Vacio } from "../../../componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { ListaEventos } from "../../../componentes/lista-eventos";
 import { SeccionArranques } from "../../../componentes/seccion-arranques";
 import type { ContextoPanel, Pintores } from "./contexto";
@@ -32,10 +32,10 @@ export function SeccionEventos({ ctx }: { ctx: ContextoPanel }) {
       }
     >
       {eventos.eventos.length === 0 ? (
-        <Vacio>
+        <EstadoVacio dibujo="en-orden">
           Todavía no hay eventos. Aquí aparecen las desconexiones, los fallos de sensor, los reinicios, las pausas,
           las pruebas de salida, los cambios de servicio y los cambios de consignas desde que la web la vigila.
-        </Vacio>
+        </EstadoVacio>
       ) : (
         <ListaEventos eventos={eventos.eventos} zona={ctx.zona} />
       )}

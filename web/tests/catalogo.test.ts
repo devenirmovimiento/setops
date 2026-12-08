@@ -96,7 +96,7 @@ describe("catálogo de componentes", () => {
     const componentes = Object.entries(compartidos)
       .filter(([nombre, valor]) => typeof valor === "function" && /^[A-Z]/.test(nombre))
       .map(([nombre]) => nombre);
-    expect(componentes).toEqual(expect.arrayContaining(["MensajeResultado", "Ayuda", "Vacio", "NoDisponible", "Seccion"]));
+    expect(componentes).toEqual(expect.arrayContaining(["MensajeResultado", "Ayuda", "EstadoVacio", "NoDisponible", "Seccion"]));
     for (const nombre of componentes) expect(pagina, nombre).toContain(`<${nombre}`);
   });
 
@@ -118,7 +118,7 @@ describe("catálogo de componentes", () => {
     expect(html.match(/data-resultado="mal"/g)).toHaveLength(2);
     expect(html.match(/data-resultado="esperando"/g)).toHaveLength(1);
     expect(html).toContain("<li>Humedad objetivo: entre 40 y 99 %.</li>");
-    // Ayuda, Vacio, NoDisponible, la advertencia y las listas de avisos y de alertas.
+    // Ayuda, EstadoVacio, NoDisponible, la advertencia y las listas de avisos y de alertas.
     for (const gancho of ["data-ayuda-seccion", "data-vacio=", "data-no-disponible", 'aria-label="Avisos"', 'aria-label="Alertas activas"']) {
       expect(html).toContain(gancho);
     }
@@ -334,13 +334,13 @@ describe("catálogo de componentes", () => {
   it("lo que actuaría sobre datos reales no se puede pulsar", async () => {
     const html = await pintar();
     const inertes = html.split(/<div inert="">/).slice(1);
-    // Las tareas, los dos flujos, el estado vacío con su botón de ejemplo, el formulario de
-    // consignas y los dos de tarea.
-    expect(inertes).toHaveLength(8);
+    // Las tareas, los dos flujos, los dos estados vacíos con su botón de ejemplo, el formulario
+    // de consignas y los dos de tarea.
+    expect(inertes).toHaveLength(9);
     const empieza = (patron: RegExp) => inertes.filter((t) => patron.test(/^<[^>]*>/.exec(t)?.[0] ?? "")).length;
     expect(empieza(/^<form[^>]* data-formulario="tarea"/)).toBe(2);
     expect(inertes.filter((t) => t.startsWith('<section id="ejemplo-consignas"'))).toHaveLength(1);
-    expect(empieza(/^<div[^>]* data-vacio=/)).toBe(1);
+    expect(empieza(/^<div[^>]* data-vacio=/)).toBe(2);
     expect(empieza(/^<ul[^>]* data-tareas=/)).toBe(2);
     expect(empieza(/^<div[^>]* data-flujo=/)).toBe(2);
     // Fuera de esos bloques no hay tareas ni cultivos de ejemplo.

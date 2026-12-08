@@ -21,7 +21,7 @@ import { COOKIE_ACTIVIDAD } from "@/lib/navegacion";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Seccion, Vacio } from "../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../componentes/compartidos";
 import { SeccionPlegable } from "../componentes/seccion-plegable";
 import { DiasActividad } from "../componentes/lista-actividad";
 import { MarcarActividad } from "../componentes/marcar-actividad";
@@ -167,7 +167,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
 
       {pagina.entradas.length === 0 ? (
         hayFiltro(filtro) || cursor ? (
-          <Vacio
+          <EstadoVacio
             data-actividad-vacia
             motivo="filtro"
             accion={
@@ -177,9 +177,9 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
             }
           >
             No hay nada que pase el filtro.
-          </Vacio>
+          </EstadoVacio>
         ) : (
-          <Vacio
+          <EstadoVacio
             data-actividad-vacia
             para="Aquí sale lo que pasa en todas las cajas y cultivos: alertas, fases, anotaciones, tareas, consignas cambiadas…"
             accion={
@@ -190,7 +190,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
           >
             Todavía no ha pasado nada que contar: se irá llenando solo según las estaciones respondan y se anote en los
             cultivos.
-          </Vacio>
+          </EstadoVacio>
         )
       ) : (
         <div className="linea-actividad" data-entradas={pagina.entradas.length}>

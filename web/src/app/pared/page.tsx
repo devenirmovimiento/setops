@@ -23,6 +23,8 @@ import { ParedCliente } from "./pared-cliente";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
+import { EstadoVacio } from "@/app/componentes/compartidos";
+import { clasesBoton } from "@/app/componentes/boton";
 
 // Lee el estado del recolector y la base de datos en cada visita, como el panel.
 export const dynamic = "force-dynamic";
@@ -269,9 +271,20 @@ export default async function Pared({
         cajas={
           cajas.length === 0
             ? [
-                <p key="vacio" className="pared-sin-datos" data-sin-estaciones>
-                  {pedidas ? "Ninguna de las cajas de la dirección existe." : "Todavía no hay ninguna caja dada de alta."}
-                </p>,
+                <div key="vacio" className="pared-vacia">
+                  <EstadoVacio
+                    data-sin-estaciones
+                    dibujo="caja"
+                    motivo={pedidas ? "filtro" : "todavia"}
+                    accion={
+                      <a href={pedidas ? "/pared" : "/estaciones"} className={clasesBoton({ variante: "secundario" })}>
+                        {pedidas ? "Ver todas las cajas" : "Dar de alta una estación"}
+                      </a>
+                    }
+                  >
+                    {pedidas ? "Ninguna de las cajas de la dirección existe." : "Todavía no hay ninguna caja dada de alta."}
+                  </EstadoVacio>
+                </div>,
               ]
             : cajas.map((c) => <ColumnaCaja key={c.estacion.id} caja={c} ahora_s={ahora_s} zona={zona} />)
         }

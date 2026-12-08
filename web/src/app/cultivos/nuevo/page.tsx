@@ -35,7 +35,7 @@ import { recolector } from "@/lib/recolector";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { crearConAsistente } from "../acciones";
-import { NoDisponible, Vacio } from "../../componentes/compartidos";
+import { NoDisponible, EstadoVacio } from "../../componentes/compartidos";
 
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { CamposSustratoYGasto } from "../../componentes/campos-con-que";
@@ -43,6 +43,7 @@ import { BotonesPaso, PasosAsistente } from "../../componentes/pasos-asistente";
 import { VistaPreviaReceta } from "../../componentes/vista-previa-receta";
 import { cargarVista } from "@/lib/vista-activa";
 import { Chip } from "@/app/componentes/chip";
+import { Ilustracion, ilustracionDeEspecie } from "@/app/componentes/ilustracion";
 import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
 
@@ -159,38 +160,55 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
 
 function PasoQue({ estado }: { estado: EstadoAsistente }) {
   const propuesta = nombrePropuesto(estado.especie, listarCultivos().map((c) => c.nombre));
+  // La especie elegida, si es del catálogo; si no, lo escrito va en «Otra».
+  const delCatalogo = buscarEspecie(estado.especie);
   return (
     <fieldset className="paso-asistente">
       <legend>Qué vas a cultivar</legend>
-      <div className="campos">
-        <Campo
-          etiqueta="Especie"
-          ayuda={
-            <>
-              Una del <Link href="/recetas">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
-              cualquier otra.
-            </>
-          }
-          extra={
-            <datalist id="especies-asistente">
-              {ESPECIES.map((e) => (
-                <option key={e.clave} value={e.cientifico}>
-                  {e.nombre}
-                </option>
-              ))}
-            </datalist>
-          }
-        >
+      <fieldset className="especies-asistente">
+        <legend>Especie</legend>
+        <p className="meta">
+          Una del <Link href="/recetas">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
+          cualquier otra.
+        </p>
+        <ul className="opciones-asistente opciones-especie" data-especies={ESPECIES.length}>
+          {ESPECIES.map((e) => (
+            <li key={e.clave}>
+              <label className="opcion-asistente opcion-especie" data-especie-opcion={e.clave}>
+                <input type="radio" name="especie" value={e.cientifico} defaultChecked={delCatalogo?.clave === e.clave} />
+                <Ilustracion nombre={ilustracionDeEspecie(e.nombre)} />
+                <span>
+                  <strong>{e.nombre}</strong>
+                  <span className="meta dato-especie">
+                    <i>{e.cientifico}</i> · {e.notas.dificultad}
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+          <li>
+            <label className="opcion-asistente opcion-especie" data-especie-opcion="otra">
+              <input type="radio" name="especie" value="" defaultChecked={!delCatalogo && estado.especie !== ""} />
+              <Ilustracion nombre="generica" />
+              <span>
+                <strong>Otra</strong>
+                <span className="meta dato-especie">la que escribas debajo</span>
+              </span>
+            </label>
+          </li>
+        </ul>
+        <Campo etiqueta="Otra especie" ayuda="Solo cuenta si eliges «Otra».">
           <input
-            id="especie-asistente"
-            name="especie"
-            defaultValue={estado.especie}
+            id="especie-otra-asistente"
+            name="especie_otra"
+            defaultValue={delCatalogo ? "" : estado.especie}
             maxLength={80}
-            list="especies-asistente"
             autoComplete="off"
-            placeholder="Pleurotus ostreatus"
+            placeholder="Agaricus bisporus"
           />
         </Campo>
+      </fieldset>
+      <div className="campos">
         <Campo etiqueta="Nombre" ayuda={<>Vacío: «{propuesta}» (la especie y su número de lote).</>}>
           <input
             id="nombre-asistente"
@@ -205,7 +223,6 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
           <input id="inicio-asistente" name="inicio" type="date" defaultValue={estado.inicio} required />
         </Campo>
       </div>
-      <p className="meta">Catálogo: {ESPECIES.map((e) => `${e.nombre} (${e.cientifico})`).join(", ")}.</p>
     </fieldset>
   );
 }
@@ -250,7 +267,7 @@ function PasoComo({ estado, zona }: { estado: EstadoAsistente; zona: string }) {
           </label>
         </li>
       </ul>
-      {ordenadas.length === 0 ? <Vacio data-sin-recetas>No hay recetas: el cultivo empezará sin receta.</Vacio> : null}
+      {ordenadas.length === 0 ? <EstadoVacio data-sin-recetas>No hay recetas: el cultivo empezará sin receta.</EstadoVacio> : null}
       {elegida && !Number.isNaN(inicio) ? (
         <div className="vista-previa-asistente" data-vista-previa-asistente={elegida.id}>
           <h3>Calendario de «{elegida.nombre}» desde el inicio</h3>
@@ -314,7 +331,7 @@ function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsis
               <input type="radio" name="estacion" value={c.id} defaultChecked={estado.estacion === c.id} disabled={!c.libre} />
               <span>
                 <strong>{c.nombre}</strong>{" "}
-                <span className="meta">
+                <span className="meta dato-especie">
                   {c.ocupadas} de {c.plazas} {c.plazas === 1 ? "plaza ocupada" : "plazas ocupadas"}
                 </span>{" "}
                 {c.libre ? (

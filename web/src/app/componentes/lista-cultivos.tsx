@@ -4,6 +4,7 @@ import type { FaseCultivo } from "@/lib/recetas";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Chip } from "@/app/componentes/chip";
 import { formatoFecha } from "@/lib/fechas";
+import { IlustracionEspecie } from "./ilustracion";
 
 /** Insignia «en curso» o «cerrado» de un cultivo. */
 export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
@@ -97,6 +98,7 @@ export function ListaCultivos({
       texto: (c) => `${c.nombre} ${c.especie} ${c.sustrato}`,
       celda: (c) => (
         <>
+          <IlustracionEspecie especie={c.especie} tamano="pequena" />{" "}
           <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link> <InsigniaCultivo enCurso={c.fin === null} />
           <span className="meta especie-cultivo">{[c.especie, c.sustrato].filter(Boolean).join(" · ") || "Sin especie ni sustrato"}</span>
         </>

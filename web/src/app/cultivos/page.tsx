@@ -8,7 +8,7 @@ import { faseDelCultivo, listarRecetas, resumenReceta } from "@/lib/recetas";
 import { enlaceAsistente } from "@/lib/secciones-cultivo";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
-import { Ayuda, NoDisponible, Seccion, Vacio } from "../componentes/compartidos";
+import { Ayuda, NoDisponible, Seccion, EstadoVacio } from "../componentes/compartidos";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { FormularioCultivo } from "../componentes/formularios-cultivo";
 import { ListaCultivos } from "../componentes/lista-cultivos";
@@ -91,7 +91,8 @@ export default async function Cultivos({
           cosechas e incidencias.
         </Ayuda>}>
         {enCurso.length === 0 ? (
-          <Vacio
+          <EstadoVacio
+            dibujo="sin-cultivos"
             para="Cada cultivo es un lote en una caja, de su inicio a su cierre, con su diario, sus fases y sus cosechas."
             accion={
               <EnlacePanel ruta={ruta} parametros={abrir} panel="nuevo" variante="primario" tamano="normal">
@@ -100,7 +101,7 @@ export default async function Cultivos({
             }
           >
             Ninguna estación tiene un cultivo en curso.
-          </Vacio>
+          </EstadoVacio>
         ) : (
           <ListaCultivos
             titulo="Cultivos en curso"

@@ -16,7 +16,7 @@ import { faseDelCultivo } from "@/lib/recetas";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
-import { Ayuda, Seccion, Vacio } from "../../componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "../../componentes/compartidos";
 import { GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
 import { cargarVista } from "@/lib/vista-activa";
@@ -71,14 +71,14 @@ export default async function TodosLosCultivos({
       ) : null}
 
       {cultivos.length === 0 ? (
-        <Vacio
+        <EstadoVacio
           para="Aquí salen todos los cultivos, en curso y cerrados, para ordenarlos, filtrarlos, compararlos y descargarlos."
           accion={
             <BotonEnlace href="/cultivos?panel=nuevo">Empezar un cultivo</BotonEnlace>
           }
         >
           Todavía no hay ningún cultivo.
-        </Vacio>
+        </EstadoVacio>
       ) : null}
 
       {enCurso.length > 0 ? (

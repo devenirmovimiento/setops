@@ -23,7 +23,7 @@ import { recolector } from "@/lib/recolector";
 import { tareasQueTocan, textoVence, urgencia } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AnotarRapido, MantenimientoRapido, RecordarEleccion, TareasRapidas } from "../componentes/acciones-rapidas";
-import { NoDisponible, Vacio } from "../componentes/compartidos";
+import { NoDisponible, EstadoVacio } from "../componentes/compartidos";
 import { ListaCompra } from "../componentes/lista-compra";
 import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
@@ -121,7 +121,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
     const eleccion = elegir(enCurso, pedido, [ultimos.cultivo, ...deLaCaja]);
     if (eleccion.tipo === "ninguno") {
       cuerpo = (
-        <Vacio
+        <EstadoVacio
           accion={
             <BotonEnlace href="/cultivos/nuevo">
               Empezar un cultivo
@@ -129,7 +129,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
           }
         >
           No hay ningún cultivo en curso al que anotar.
-        </Vacio>
+        </EstadoVacio>
       );
     } else if (eleccion.tipo === "elegir") {
       cuerpo = (
@@ -165,7 +165,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
     const eleccion = elegir(estaciones, estacionPedida, [ultimos.estacion]);
     if (eleccion.tipo === "ninguno") {
       cuerpo = (
-        <Vacio
+        <EstadoVacio
           accion={
             <BotonEnlace href="/estaciones">
               Dar de alta una estación
@@ -173,7 +173,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
           }
         >
           No hay ninguna estación dada de alta.
-        </Vacio>
+        </EstadoVacio>
       );
     } else if (eleccion.tipo === "elegir") {
       const conCultivo = (id: number) => enCurso.filter((c) => c.estacion_id === id).map((c) => c.nombre).join(", ");
@@ -228,7 +228,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
     const compra = listaDeCompra();
     cuerpo =
       compra.length === 0 ? (
-        <Vacio accion={<BotonEnlace href="/inventario">Ver el inventario</BotonEnlace>}>No falta nada.</Vacio>
+        <EstadoVacio accion={<BotonEnlace href="/inventario">Ver el inventario</BotonEnlace>}>No falta nada.</EstadoVacio>
       ) : (
         <>
           <ListaCompra articulos={compra.map(articuloCompra)} conTareas={false} />

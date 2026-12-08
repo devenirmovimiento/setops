@@ -5,7 +5,7 @@
 import { fechaHora } from "@/lib/grafica";
 import type { Disparo, ResultadoEnsayo } from "@/lib/reglas";
 import { TIPOS_ACCION } from "@/lib/reglas-formato";
-import { Vacio } from "../componentes/compartidos";
+import { EstadoVacio } from "../componentes/compartidos";
 import { Chip } from "@/app/componentes/chip";
 
 
@@ -48,7 +48,7 @@ export function ResultadoEnsayoVista({ ensayo, zona }: { ensayo: ResultadoEnsayo
 }
 
 export function TablaDisparos({ disparos, zona }: { disparos: Disparo[]; zona: string }) {
-  if (disparos.length === 0) return <Vacio data-disparos="0">Todavía no se ha disparado.</Vacio>;
+  if (disparos.length === 0) return <EstadoVacio data-disparos="0">Todavía no se ha disparado.</EstadoVacio>;
   return (
     <div className="tabla-desplazable">
       <table className="tabla-disparos" data-disparos={disparos.length}>

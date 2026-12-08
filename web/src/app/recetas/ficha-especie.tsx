@@ -7,6 +7,7 @@ import { TEMPERATURA_HABITACION_FRESCA_C, necesitaHabitacionFresca, textoRango, 
 import { PERFILES_PREDEFINIDOS, type Perfil } from "@/lib/perfiles";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { IlustracionEspecie } from "@/app/componentes/ilustracion";
 import { Plegable } from "@/app/componentes/plegable";
 
 const FASES = [
@@ -34,9 +35,12 @@ export function FichaEspecie({ especie }: { especie: Especie }) {
   const frias = FASES.filter((f) => especie.temperatura[f.clave].min < TEMPERATURA_HABITACION_FRESCA_C);
   return (
     <Tarjeta className="ficha-de-especie" data-ficha-especie={especie.clave}>
-      <p className="meta">
-        <i>{especie.cientifico}</i> · dificultad {especie.notas.dificultad}
-      </p>
+      <div className="con-ilustracion">
+        <IlustracionEspecie especie={especie.nombre} />
+        <p className="meta">
+          <i>{especie.cientifico}</i> · dificultad {especie.notas.dificultad}
+        </p>
+      </div>
       <Aviso tono="info" como="p" className="aviso-valores">
         Valores de partida a ajustar: revísalos con tu cepa y tu caja.
       </Aviso>

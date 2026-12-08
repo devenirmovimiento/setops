@@ -94,6 +94,33 @@
   gap: var(--espacio-3);
 }
 
+/* Las especies del paso «Qué»: tarjetas más pequeñas, con su dibujo y su nombre. */
+.opciones-especie {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+
+.opcion-especie {
+  align-items: center;
+}
+
+.dato-especie {
+  display: block;
+}
+
+.especies-asistente {
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0 0 var(--espacio-5);
+  min-width: 0;
+}
+
+.especies-asistente > legend {
+  padding: 0;
+  font-weight: var(--peso-fuerte);
+  margin-bottom: var(--espacio-2);
+}
+
 .opcion-asistente {
   display: flex;
   gap: var(--espacio-4);

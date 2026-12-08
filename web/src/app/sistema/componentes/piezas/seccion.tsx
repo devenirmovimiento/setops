@@ -1,5 +1,5 @@
 import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
-import { Ayuda, Seccion, Vacio } from "@/app/componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { Ejemplo, Pieza } from "../pieza";
 
 export function CatalogoSeccion() {
@@ -27,7 +27,7 @@ export function CatalogoSeccion() {
             }
             ayuda={<Ayuda>Lo último que ha pasado en la caja.</Ayuda>}
           >
-            <Vacio>No hay eventos en este periodo.</Vacio>
+            <EstadoVacio>No hay eventos en este periodo.</EstadoVacio>
           </Seccion>
         </Ejemplo>
         <Ejemplo nombre="Solo con título">

@@ -1,0 +1,56 @@
+/* Ilustraciones a línea (componentes/ilustracion.tsx): especies, caja y escenas de los estados
+   vacíos. Toman el color del texto (`currentColor`) y el trazo no escala con el dibujo: la
+   línea mide lo mismo en la barra que en un estado vacío. En tamaño pequeño se esconden los
+   trazos de detalle (láminas, anillos, motas), que ahí solo emborronan. */
+.ilustracion {
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+  stroke-width: 1.5;
+  overflow: visible;
+}
+
+.ilustracion * {
+  vector-effect: non-scaling-stroke;
+}
+
+.ilustracion-pequena {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 1.4;
+}
+
+.ilustracion-pequena .trazo-detalle {
+  display: none;
+}
+
+.ilustracion-media {
+  width: 3rem;
+  height: 3rem;
+  color: var(--acento);
+}
+
+.ilustracion-grande {
+  width: 7.5rem;
+  height: 5rem;
+  stroke-width: 1.75;
+  color: var(--texto-secundario);
+}
+
+/* Una especie junto a su nombre o su tarjeta: el dibujo a la izquierda y el texto al lado. */
+.con-ilustracion {
+  display: flex;
+  gap: var(--espacio-4);
+  align-items: flex-start;
+}
+
+.con-ilustracion > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+@media print {
+  .ilustracion-grande {
+    display: none;
+  }
+}

@@ -11,7 +11,7 @@ import { listarPerfiles } from "@/lib/perfiles";
 import { ESTADOS_PROGRAMACION, type EstadoProgramacion } from "@/lib/programaciones";
 import { cancelarFase } from "../../acciones";
 import { ArrastrarFases } from "../../../componentes/arrastrar-fases";
-import { Ayuda, Seccion, Vacio } from "../../../componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { FlujoReceta } from "../../../componentes/flujo-receta";
 import { FormularioCambioFase, FormularioProgramacion, FormularioSalidas } from "../../../componentes/formularios-cultivo";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
@@ -128,7 +128,7 @@ export function SeccionFases({ ctx }: { ctx: ContextoCultivo }) {
             ))}
           </ol>
         ) : (
-          <Vacio>Ningún cambio de fase programado todavía.</Vacio>
+          <EstadoVacio>Ningún cambio de fase programado todavía.</EstadoVacio>
         )}
         {enCurso ? (
           <FormularioProgramacion

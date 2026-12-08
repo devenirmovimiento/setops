@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
-import { Seccion, Vacio } from "@/app/componentes/compartidos";
+import { Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { haceCuanto } from "@/lib/alertas";
 import { TIPOS_ANOTACION, ahoraSegundos, gramos } from "@/lib/cultivos";
@@ -118,7 +118,7 @@ export default async function PaginaPapelera() {
           se queda aquí {DIAS_PAPELERA} días por si hace falta recuperarlo; después se borra solo. Lo que se borra con
           su cultivo o con su estación no pasa por aquí.
         </p>}>
-        {papelera.total === 0 ? <Vacio>La papelera está vacía.</Vacio> : null}
+        {papelera.total === 0 ? <EstadoVacio>La papelera está vacía.</EstadoVacio> : null}
       </Seccion>
 
       <Grupo tipo="tarea" cuantas={papelera.tareas.length}>

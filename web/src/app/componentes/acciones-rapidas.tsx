@@ -18,7 +18,7 @@ import { anotarEnDiario, borrarAnotacion, type EstadoCultivo } from "../cultivos
 import { completar, completarConMantenimiento, reabrir } from "../tareas/acciones";
 import { marcarMantenimiento, type EstadoAccionMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { CampoFotos } from "./campo-fotos";
-import { MensajeResultado } from "./compartidos";
+import { EstadoVacio, MensajeResultado } from "./compartidos";
 import { AyudaTermino } from "./ayuda-termino";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
@@ -203,7 +203,7 @@ export function TareasRapidas({ tareas }: { tareas: TareaRapida[] }) {
     <>
       {hecha ? <Hecho key={hecha.marca} mensaje={`Hecha: «${hecha.titulo}».`} deshacer={{ accion: reabrir, id: hecha.id }} /> : null}
       {tareas.length === 0 ? (
-        <p className="vacio-rapido">No queda ninguna tarea para hoy ni vencida.</p>
+        <EstadoVacio dibujo="en-orden">No queda ninguna tarea para hoy ni vencida.</EstadoVacio>
       ) : (
         <ul className="tareas-rapidas lista-limpia pila">
           {tareas.map((t) => (

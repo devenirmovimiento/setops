@@ -1,6 +1,6 @@
 /* 4. Componentes · Ayuda en su sitio (`AyudaTermino`, ayuda-termino.tsx), la explicación de una
    sección plegada tras su «?» (`Seccion`, compartidos.tsx), primeros pasos de la
-   portada (`PrimerosPasos`) y el estado vacío con su propósito y su primera acción (`Vacio`). */
+   portada (`PrimerosPasos`) y el estado vacío con su propósito y su primera acción (`EstadoVacio`). */
 
 .termino-ayuda {
   display: inline-block;
@@ -147,13 +147,25 @@ section:not(.panel-derecho-cuerpo > *):has(> :first-child > .plegable-ayuda:not(
   display: block;
 }
 
-/* El estado vacío con su propósito y su primera acción (`Vacio` con `para` o `accion`). */
+/* El estado vacío como bloque (`EstadoVacio` con `para`, `accion` o `dibujo`): el dibujo a
+   un lado y, al otro, para qué sirve, por qué no hay nada y la primera acción. En un hueco
+   estrecho el dibujo va encima. */
 .vacio-completo {
-  display: grid;
-  gap: var(--espacio-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3) var(--espacio-5);
+  align-items: center;
+  max-width: calc(var(--ancho-lectura) + 10rem);
 }
 
-.vacio-completo > p {
+.vacio-texto {
+  display: grid;
+  gap: var(--espacio-3);
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.vacio-texto > p {
   margin: 0;
 }
 

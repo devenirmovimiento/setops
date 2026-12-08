@@ -124,24 +124,27 @@ a.marca {
   font-size: var(--letra-pequena);
 }
 
-/* Delante de cada entrada, su icono (icono-nav.tsx); en las estaciones, sus siglas. */
+/* Delante de cada entrada, su icono (icono-nav.tsx); en un cultivo, el dibujo de su especie
+   (ilustracion.tsx) y en una estación, una cajita con su número, distinto en cada caja. */
 .icono-nav {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
 }
 
-.siglas-nav {
+.caja-nav {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.375rem;
+  height: 1.25rem;
   border: var(--grosor-fino) solid currentColor;
+  border-top-width: 3px;
   border-radius: var(--radio-pequeno);
   font-size: var(--letra-minima);
   font-weight: var(--peso-fuerte);
   line-height: var(--interlinea-justa);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Contador de una entrada (el de «Tareas»: vencidas o para hoy), al final de su fila. Rojo si
@@ -169,8 +172,8 @@ a.marca {
   margin-left: auto;
 }
 
-/* Barra plegada (src/lib/navegacion.ts): solo en pantallas anchas, quedan los iconos y las
-   siglas; los nombres salen al pasar el ratón (title). Los conmutadores del pie se guardan:
+/* Barra plegada (src/lib/navegacion.ts): solo en pantallas anchas, quedan los iconos, los
+   dibujos y las cajitas numeradas; los nombres salen al pasar el ratón (title). Los conmutadores del pie se guardan:
    se despliega para usarlos. */
 @media (width >= 56rem) {
   body.con-barra.barra-plegada {

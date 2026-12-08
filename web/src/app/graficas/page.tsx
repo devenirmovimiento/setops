@@ -27,7 +27,7 @@ import { RANGOS_HISTORICO } from "@/lib/historico";
 import { cargarPatrones } from "@/lib/patrones-datos";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Seccion, Vacio } from "../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../componentes/compartidos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { GraficaExplorador } from "../componentes/grafica-explorador";
 import { ExplicacionMicelio } from "../componentes/micelio";
@@ -218,7 +218,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
         </Seccion>
       ) : datos.estaciones.length > 0 ? (
         <Seccion id="graficas" titulo="Gráficas" tituloSoloLector>
-          <Vacio>No hay nada que enseñar con lo elegido.</Vacio>
+          <EstadoVacio motivo="filtro">No hay nada que enseñar con lo elegido.</EstadoVacio>
         </Seccion>
       ) : null}
     </>
@@ -295,7 +295,7 @@ function Cabecera({
         ))}
 
         {datos.estaciones.length === 0 ? (
-          <Vacio
+          <EstadoVacio
             para="El explorador compara las medidas de varias cajas a la vez, en cualquier rango de fechas."
             accion={
               <BotonEnlace href="/estaciones">
@@ -304,7 +304,7 @@ function Cabecera({
             }
           >
             Todavía no hay ninguna estación dada de alta.
-          </Vacio>
+          </EstadoVacio>
         ) : null}
       </Seccion>
 

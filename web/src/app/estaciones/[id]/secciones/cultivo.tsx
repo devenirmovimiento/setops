@@ -6,10 +6,11 @@ import { diasTranscurridos } from "@/lib/cultivos";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { BotonEnlace } from "../../../componentes/boton";
 import { Chip } from "../../../componentes/chip";
-import { Seccion, Vacio } from "../../../componentes/compartidos";
+import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { resumenCosecha } from "../../../componentes/lista-cultivos";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import type { ContextoPanel, Pintores } from "./contexto";
+import { IlustracionEspecie } from "../../../componentes/ilustracion";
 
 export function SeccionCultivo({ ctx }: { ctx: ContextoPanel }) {
   const { estacion, cultivos, lineas, hasta_s, zona, fechaHora } = ctx;
@@ -45,41 +46,46 @@ export function SeccionCultivo({ ctx }: { ctx: ContextoPanel }) {
                   ) : null
                 }
               >
-                <p className="meta">
-                  Día {diasTranscurridos(cultivo.inicio, hasta_s, zona)}
-                  {cultivo.especie ? ` · ${cultivo.especie}` : ""}
-                  {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""} · {resumenCosecha(cultivo)}
-                </p>
-                {linea ? (
-                  <p className="meta" data-linea-de-tiempo>
-                    {linea.actual ? (
-                      <>
-                        Fase: <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
-                        {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
-                        {linea.actual.estado === "pendiente"
-                          ? " (sus consignas aún no se han aplicado)"
-                          : linea.actual.estado === "fallida"
-                            ? " (sus consignas no se pudieron aplicar)"
-                            : ""}
-                        .
-                      </>
-                    ) : (
-                      "Todavía no ha empezado ninguna fase."
-                    )}
-                    {linea.siguiente ? (
-                      <>
-                        {" "}
-                        Siguiente: <strong>{linea.siguiente.nombre}</strong>, el{" "}
-                        <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
-                          {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
-                        </time>
-                        .
-                      </>
-                    ) : (
-                      " Es la última fase de la receta."
-                    )}
-                  </p>
-                ) : null}
+                <div className="con-ilustracion">
+                  <IlustracionEspecie especie={cultivo.especie} />
+                  <div className="pila hueco-2">
+                    <p className="meta">
+                      Día {diasTranscurridos(cultivo.inicio, hasta_s, zona)}
+                      {cultivo.especie ? ` · ${cultivo.especie}` : ""}
+                      {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""} · {resumenCosecha(cultivo)}
+                    </p>
+                    {linea ? (
+                      <p className="meta" data-linea-de-tiempo>
+                        {linea.actual ? (
+                          <>
+                            Fase: <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
+                            {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+                            {linea.actual.estado === "pendiente"
+                              ? " (sus consignas aún no se han aplicado)"
+                              : linea.actual.estado === "fallida"
+                                ? " (sus consignas no se pudieron aplicar)"
+                                : ""}
+                            .
+                          </>
+                        ) : (
+                          "Todavía no ha empezado ninguna fase."
+                        )}
+                        {linea.siguiente ? (
+                          <>
+                            {" "}
+                            Siguiente: <strong>{linea.siguiente.nombre}</strong>, el{" "}
+                            <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
+                              {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
+                            </time>
+                            .
+                          </>
+                        ) : (
+                          " Es la última fase de la receta."
+                        )}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
               </Tarjeta>
             );
           })}
@@ -95,7 +101,8 @@ export function SeccionCultivo({ ctx }: { ctx: ContextoPanel }) {
           </p>
         </>
       ) : (
-        <Vacio
+        <EstadoVacio
+          dibujo="sin-cultivos"
           para="El cultivo de la caja: su fase, su día y, si manda, las consignas que pone su receta."
           accion={
             <BotonEnlace href={enlaceNuevoCultivo(estacion.id)} variante="secundario">
@@ -104,7 +111,7 @@ export function SeccionCultivo({ ctx }: { ctx: ContextoPanel }) {
           }
         >
           No hay ningún cultivo en curso en esta estación.
-        </Vacio>
+        </EstadoVacio>
       )}
     </Seccion>
   );

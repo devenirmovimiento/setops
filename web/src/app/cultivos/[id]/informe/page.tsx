@@ -15,7 +15,7 @@ import { duracion } from "@/lib/duracion";
 import { BotonImprimirInforme } from "../../../componentes/boton-imprimir-informe";
 import { EnConsigna, Medida, SIN_DATO } from "../../../componentes/clima-cultivo";
 import { GraficaComparar } from "../../../componentes/comparar-cultivos";
-import { Vacio } from "../../../componentes/compartidos";
+import { EstadoVacio } from "../../../componentes/compartidos";
 import { Bloque } from "../../../componentes/bloque";
 
 import { FormularioValoracion } from "../../../componentes/formularios-cultivo";
@@ -160,7 +160,7 @@ export default async function InformeCultivo({ params }: Props) {
             </div>
           </dl>
           {r.cosechas === 0 ? (
-            <Vacio data-sin-cosechas>No se anotó ninguna cosecha.</Vacio>
+            <EstadoVacio data-sin-cosechas>No se anotó ninguna cosecha.</EstadoVacio>
           ) : (
             <div className="rendimiento-informe">
               <TablaRendimiento rendimiento={r} nombre={cultivo.nombre} fecha={fecha} />
@@ -171,7 +171,7 @@ export default async function InformeCultivo({ params }: Props) {
 
         <Bloque clave="clima" titulo="Clima por fase" className="bloque-informe" data-informe-bloque="clima">
           {!conClima ? (
-            <Vacio data-sin-clima>No hay lecturas guardadas de la caja en las fechas de este cultivo.</Vacio>
+            <EstadoVacio data-sin-clima>No hay lecturas guardadas de la caja en las fechas de este cultivo.</EstadoVacio>
           ) : (
             <>
               <div className="tabla-desplazable tabla-clima" tabIndex={0} role="region" aria-label={`Clima por fase de ${cultivo.nombre}`}>

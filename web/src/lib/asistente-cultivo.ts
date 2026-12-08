@@ -84,7 +84,9 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
     if (v) gastos[Number(m[1])] = v;
   }
   return {
-    especie: uno(p, "especie"),
+    // En «Qué», las especies del catálogo son opciones (`especie`) y la de «Otra» va vacía:
+    // entonces cuenta lo escrito en `especie_otra`.
+    especie: uno(p, "especie") || uno(p, "especie_otra"),
     nombre: uno(p, "nombre"),
     inicio: uno(p, "inicio") || inicioPorDefecto,
     receta: p.receta === undefined ? null : uno(p, "receta"),

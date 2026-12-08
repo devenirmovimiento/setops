@@ -193,3 +193,13 @@
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   gap: var(--espacio-4);
 }
+
+/* Las ilustraciones de las especies, cada una en tamaño medio y pequeño. */
+.muestras-ilustraciones {
+  list-style: none;
+  margin: 0 0 var(--espacio-5);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--espacio-5);
+}
